@@ -23,6 +23,7 @@ import {
   uploadPhoto,
   who,
 } from './efectivo'
+import { docApi } from '@/documentos/api'
 
 function guarded(fn) {
   const one = oneInstruction()
@@ -633,6 +634,9 @@ export function cancelHand(transfer, safe) {
 
 export function authorize(row, people, currency = 'MXN') {
   const verb = row.event === 'cancel' ? 'cancelar' : 'registrar'
+  // An approved cancellation is finished here when the approver may cancel:
+  // the request asked for the cancellation, not for a second visit.
+  const finishes = row.event === 'cancel' && !!row.can_cancel
   return {
     sheet: 'paso',
     props: {
@@ -646,18 +650,35 @@ export function authorize(row, people, currency = 'MXN') {
           key: 'password',
           label: 'Tu contraseña',
           kind: 'password',
-          hint: 'Firma la autorización. Vale una hora y una sola vez.',
+          hint: finishes
+            ? 'Firmas y el documento se cancela en el mismo paso.'
+            : 'Firma la autorización. Vale una hora y una sola vez.',
         },
       ],
-      confirmLabel: 'Autorizar',
+      confirmLabel: finishes ? 'Autorizar y cancelar' : 'Autorizar',
     },
     submit: async (v) => {
+      let result
       try {
-        const result = await authorizePosting(row, v.reason, v.password)
-        return { ...result, toast: 'Autorizado por una hora' }
+        result = await authorizePosting(row, v.reason, v.password)
       } catch (error) {
         throw new Error(errorText(error), { cause: error })
       }
+      if (!finishes) return { ...result, toast: 'Autorizado por una hora' }
+      try {
+        await docApi('act', {
+          doctype: row.document_type,
+          name: row.document_name,
+          action: 'cancel',
+        })
+      } catch (error) {
+        // The signature stands for an hour: whoever asked can cancel it now.
+        throw new Error(
+          `Quedó autorizado por una hora, pero no se canceló: ${errorText(error)}`,
+          { cause: error },
+        )
+      }
+      return { ...result, toast: 'Autorizado y cancelado' }
     },
   }
 }

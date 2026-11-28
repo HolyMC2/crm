@@ -222,6 +222,60 @@ describe('steps send the custody commands', () => {
   })
 })
 
+describe('an approved cancellation', () => {
+  beforeEach(() => {
+    calls.length = 0
+    answer = async () => ({})
+  })
+  const row = {
+    document_type: 'Sales Invoice',
+    document_name: 'ACC-SINV-1',
+    event: 'cancel',
+    amount_minor: '25000',
+    requested_by: 'jenni@x',
+    request_reason: 'Ticket duplicado',
+  }
+
+  it('signs and cancels in one step when the approver may cancel', async () => {
+    const step = steps.authorize({ ...row, can_cancel: true }, people)
+    expect(step.props.confirmLabel).toBe('Autorizar y cancelar')
+    const out = await step.submit({ reason: 'Revisado', password: 'secreto' })
+    expect(calls.map((c) => c.method.split('.').pop())).toEqual([
+      'authorize_posting',
+      'act',
+    ])
+    expect(calls[1].args).toMatchObject({
+      doctype: 'Sales Invoice',
+      name: 'ACC-SINV-1',
+      action: 'cancel',
+    })
+    expect(out.toast).toBe('Autorizado y cancelado')
+  })
+
+  it('only signs when the approver may not cancel', async () => {
+    const step = steps.authorize(row, people)
+    expect(step.props.confirmLabel).toBe('Autorizar')
+    await step.submit({ reason: 'Revisado', password: 'secreto' })
+    expect(calls).toHaveLength(1)
+  })
+
+  it('says the signature stands when the cancel itself fails', async () => {
+    answer = async (method) => {
+      if (method.endsWith('.act'))
+        throw Object.assign(new Error('x'), {
+          messages: ['Cancela primero el pago PE-1.'],
+        })
+      return {}
+    }
+    const step = steps.authorize({ ...row, can_cancel: true }, people)
+    await expect(
+      step.submit({ reason: 'Revisado', password: 'secreto' }),
+    ).rejects.toThrow(
+      'Quedó autorizado por una hora, pero no se canceló: Cancela primero el pago PE-1.',
+    )
+  })
+})
+
 describe('several bags, one instruction', () => {
   const pair = {
     safe: 'CASH-SAFE-2',

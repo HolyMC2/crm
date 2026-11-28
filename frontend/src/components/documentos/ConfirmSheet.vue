@@ -8,6 +8,8 @@
     @update:open="(v) => !busy && emit('update:open', v)"
   >
     <p class="pb-2 text-base text-ink-gray-8">{{ copy?.message }}</p>
+    <!-- What the action still needs from the worker (a reason, a signature). -->
+    <slot />
     <p v-if="error" role="alert" class="pb-2 text-base text-ink-red-7">
       {{ error }}
     </p>
