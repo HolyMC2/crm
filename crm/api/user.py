@@ -80,6 +80,9 @@ def update_user_role(user: str, new_role: str):
 	frappe.only_for(["System Manager", "Sales Manager"], True)
 	is_system_manager = "System Manager" in frappe.get_roles()
 
+	if user == frappe.session.user:
+		frappe.throw(_("You cannot change your own role."), frappe.PermissionError)
+
 	if new_role not in ["System Manager", "Sales Manager", "Sales User"]:
 		frappe.throw(_("Cannot assign this role"))
 

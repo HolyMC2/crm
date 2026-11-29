@@ -54655,3 +54655,7 @@ msgstr "La foto del producto no es una imagen pública de esta tienda."
 #: crm/api/outbox_media.py
 msgid "View product"
 msgstr "Ver producto"
+
+#: crm/api/user.py
+msgid "You cannot change your own role."
+msgstr "No puedes cambiar tu propio rol."

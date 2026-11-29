@@ -81,10 +81,17 @@ class TestCrmRoles(IntegrationTestCase):
 			self.as_user(MANAGER, user_api.remove_crm_roles_from_user, OWNER)
 		self.assertEqual(roles(OWNER), {"System Manager", "Sales Manager", "Sales User"})
 
-	def test_a_manager_cannot_remove_themselves(self):
-		with self.assertRaises(frappe.PermissionError):
-			self.as_user(MANAGER, user_api.remove_crm_roles_from_user, MANAGER)
+	def test_nobody_removes_or_demotes_themselves(self):
+		calls = (
+			(MANAGER, user_api.remove_crm_roles_from_user, MANAGER),
+			(MANAGER, user_api.update_user_role, MANAGER, "Sales User"),
+			(OWNER, user_api.update_user_role, OWNER, "Sales Manager"),
+		)
+		for caller, method, *args in calls:
+			with self.assertRaises(frappe.PermissionError):
+				self.as_user(caller, method, *args)
 		self.assertEqual(roles(MANAGER), {"Sales Manager", "Sales User"})
+		self.assertEqual(roles(OWNER), {"System Manager", "Sales Manager", "Sales User"})
 
 	def test_who_leads_part_of_the_sales_tree_stays_a_manager(self):
 		frappe.get_doc({"doctype": "CRM Sales Hierarchy", "user": MANAGER}).insert(ignore_permissions=True)
