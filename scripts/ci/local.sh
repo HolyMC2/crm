@@ -50,7 +50,8 @@ shell_image=$(git show "$sha:.github/workflows/server-tests.yml" | sed -n 's/^ *
 companion_sha=$(git show "$sha:.github/actions/setup-native-environment/action.yml" |
 	sed -n '/repository: HolyMC2\/frappe_whatsapp/{n;s/^ *ref: *\([0-9a-f]\{40\}\).*/\1/p}' | head -1)
 ruff_pin=$(git show "$sha:.github/workflows/server-tests.yml" | grep -o 'ruff==[0-9.]*' | head -1)
-for v in shell_image companion_sha ruff_pin; do
+semgrep_pin=$(git show "$sha:.github/workflows/linters.yml" | grep -o 'semgrep==[0-9.]*' | head -1)
+for v in shell_image companion_sha ruff_pin semgrep_pin; do
 	[ -n "${!v}" ] || { echo "local ci: could not read $v from the workflow files; the script and the workflows drifted apart" >&2; exit 2; }
 done
 
@@ -140,7 +141,7 @@ step build ci_step frontend-tests.yml "Build frontend"
 # frontend-tests.yml «Unit Tests & Coverage», .github/actions/frontend-tests «Run tests (with coverage)»
 step unit-tests bash -c 'cd frontend && yarn test:coverage'
 # linters.yml «Semgrep Rules»; a dispatch's base is the merge base, as here
-semgrep_run() { SEMGREP_BASELINE_REF="$base" ci_step linters.yml "Run Semgrep rules" semgrep; }
+semgrep_run() { SEMGREP_BASELINE_REF="$base" ci_step linters.yml "Run Semgrep rules" "$semgrep_pin"; }
 step semgrep-rules ci_step linters.yml "Download Semgrep rules"
 step semgrep semgrep_run
 rm -rf "$fast"
