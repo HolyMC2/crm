@@ -224,6 +224,24 @@ describe('writing views through the upstream API', () => {
     expect(api.calls[0]).toEqual([`${SETTINGS}.set_as_default`, { name: 11 }])
   })
 
+  it('offers a team view’s pin, default and delete to a manager only', async () => {
+    const labelled = (root, label) =>
+      buttons(root).filter((b) => b.getAttribute('aria-label') === label)
+    const ACTIONS = ['Fijar', 'Usar como predeterminada', 'Eliminar vista']
+    let el = await open()
+    expect(ACTIONS.map((label) => labelled(el, label).length)).toEqual([
+      1, 1, 1,
+    ])
+    session.manager = true
+    el = await open()
+    expect(ACTIONS.map((label) => labelled(el, label).length)).toEqual([
+      2, 2, 2,
+    ])
+    labelled(el, 'Usar como predeterminada')[1].click()
+    await flush()
+    expect(api.calls[0]).toEqual([`${SETTINGS}.set_as_default`, { name: 12 }])
+  })
+
   it('offers publishing to a manager only', async () => {
     let el = await open()
     expect(byLabel(el, 'Publicar para el equipo')).toBeFalsy()

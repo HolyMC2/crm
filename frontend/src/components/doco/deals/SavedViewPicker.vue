@@ -104,6 +104,7 @@
                 >
               </button>
               <button
+                v-if="canEdit(v)"
                 class="press flex-none px-1 text-[12px]"
                 :class="v.pinned ? 'text-ink-green-8' : 'text-ink-gray-4'"
                 :title="v.pinned ? __('Quitar de fijadas') : __('Fijar')"
@@ -113,7 +114,7 @@
                 📌
               </button>
               <button
-                v-if="!v.is_default"
+                v-if="!v.is_default && canEdit(v)"
                 class="press flex-none px-1 text-[12px] text-ink-gray-4"
                 :title="__('Usar como predeterminada')"
                 :aria-label="__('Usar como predeterminada')"
@@ -140,6 +141,7 @@
                 👥
               </button>
               <button
+                v-if="canEdit(v)"
                 class="press flex-none px-1 text-[12px] text-ink-gray-4 hover:text-ink-red-8"
                 :title="__('Eliminar vista')"
                 :aria-label="__('Eliminar vista')"
@@ -242,6 +244,7 @@ const emit = defineEmits([
 const SETTINGS = 'crm.fcrm.doctype.crm_view_settings.crm_view_settings'
 const { isManager } = usersStore()
 const canPublish = computed(() => isManager())
+const canEdit = (v) => !v.public || canPublish.value
 const open = ref(false)
 const busy = ref(false)
 // The panel is 320 px: it opens toward the side of the trigger with room

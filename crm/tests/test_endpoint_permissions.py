@@ -7,6 +7,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date, nowdate
 
 from crm.api import doc as doc_api
+from crm.fcrm.doctype.crm_view_settings import crm_view_settings as views
 from crm.fcrm.doctype.erpnext_crm_settings import erpnext_crm_settings as erp
 
 SALES_USER = "permisos-vendedor@example.com"
@@ -149,3 +150,70 @@ class TestQuotationFromDeal(EndpointPermissionCase):
 		for method in (erp.get_quotation_url, erp.get_customer_link):
 			with self.assertRaises(frappe.PermissionError):
 				method(self.other)
+
+
+class TestViewSettings(EndpointPermissionCase):
+	def view(self, user="", public=0, view_type="list"):
+		return (
+			frappe.get_doc(
+				{
+					"doctype": "CRM View Settings",
+					"label": "Vista " + frappe.generate_hash(length=6),
+					"dt": "CRM Deal",
+					"type": view_type,
+					"column_field": "status" if view_type == "kanban" else None,
+					"user": user,
+					"public": public,
+				}
+			)
+			.insert(ignore_permissions=True)
+			.name
+		)
+
+	def is_default(self, name):
+		return frappe.db.get_value("CRM View Settings", name, "is_default")
+
+	def test_a_seller_sets_only_their_own_view_as_default(self):
+		own = self.view(user=SALES_USER)
+		others = self.view(user=SALES_MANAGER)
+		team = self.view(public=1)
+		frappe.set_user(SALES_USER)
+		views.set_as_default(name=own)
+		for name in (others, team):
+			with self.assertRaises(frappe.PermissionError):
+				views.set_as_default(name=name)
+		frappe.set_user("Administrator")
+		self.assertEqual(
+			[self.is_default(name) for name in (own, others, team)],
+			[1, 0, 0],
+		)
+
+	def test_a_manager_sets_the_team_view_as_default(self):
+		team = self.view(public=1)
+		frappe.set_user(SALES_MANAGER)
+		views.set_as_default(name=team)
+		frappe.set_user("Administrator")
+		self.assertEqual(self.is_default(team), 1)
+
+	def kanban_columns(self, name):
+		return frappe.db.get_value("CRM View Settings", name, "kanban_columns")
+
+	def test_a_seller_reloads_a_team_board_without_changing_it(self):
+		team = self.view(public=1, view_type="kanban")
+		before = self.kanban_columns(team)
+		frappe.set_user(SALES_USER)
+		self.assertTrue(json.loads(views.fetch_and_update_kanban_columns(team)))
+		frappe.set_user("Administrator")
+		self.assertEqual(self.kanban_columns(team), before)
+		frappe.set_user(SALES_MANAGER)
+		columns = views.fetch_and_update_kanban_columns(team)
+		frappe.set_user("Administrator")
+		self.assertEqual(self.kanban_columns(team), columns)
+
+	def test_someone_elses_board_and_a_customer_account_are_refused(self):
+		others = self.view(user=SALES_MANAGER, view_type="kanban")
+		team = self.view(public=1, view_type="kanban")
+		for user, name in ((SALES_USER, others), (CUSTOMER, team)):
+			frappe.set_user(user)
+			with self.assertRaises(frappe.PermissionError):
+				views.fetch_and_update_kanban_columns(name)

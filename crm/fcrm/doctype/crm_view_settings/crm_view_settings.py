@@ -150,17 +150,21 @@ def pin(name: str | int, value: bool | int):
 	doc.save()
 
 
-def check_permission(doc):
+def can_edit(doc) -> bool:
 	"""Administrator and System Manager can edit any view.
 	If view is public, Sales Manager can edit.
 	If view is private, only the view owner can edit."""
-	if frappe.session.user == "Administrator" or "System Manager" in frappe.get_roles():
-		pass
-	elif doc.public and "Sales Manager" in frappe.get_roles():
-		pass
-	elif doc.user and doc.user == frappe.session.user:
-		pass
-	else:
+	roles = frappe.get_roles()
+	return (
+		frappe.session.user == "Administrator"
+		or "System Manager" in roles
+		or bool(doc.public and "Sales Manager" in roles)
+		or bool(doc.user and doc.user == frappe.session.user)
+	)
+
+
+def check_permission(doc):
+	if not can_edit(doc):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
 
@@ -202,6 +206,7 @@ def sync_default_columns(view):
 @frappe.whitelist()
 def set_as_default(name: str | int | None = None, type: str | None = None, doctype: str | None = None):
 	if name:
+		check_permission(frappe.get_doc("CRM View Settings", name))
 		frappe.db.set_value("CRM View Settings", name, "is_default", 1)
 	else:
 		doc = create_or_update_standard_view({"type": type, "doctype": doctype, "is_default": 1})
@@ -292,6 +297,9 @@ def create_or_update_standard_view(view: dict):
 @frappe.whitelist()
 def fetch_and_update_kanban_columns(name: str | int):
 	doc = frappe.get_doc("CRM View Settings", name)
+	frappe.has_permission("CRM View Settings", "read", doc=doc, throw=True)
+	if not doc.public:
+		check_permission(doc)
 	if doc.type != "kanban":
 		return
 
@@ -303,7 +311,8 @@ def fetch_and_update_kanban_columns(name: str | int):
 			existing_columns.append({"name": column.get("name"), "delete": True})
 
 	doc.kanban_columns = json.dumps(existing_columns)
-	doc.save(ignore_permissions=True)
+	if can_edit(doc):
+		doc.save()
 	return doc.kanban_columns
 
 
