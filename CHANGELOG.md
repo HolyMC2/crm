@@ -8,6 +8,10 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Change:** `frontend/vitest.config.js` sets `testTimeout` and `hookTimeout` to 20 s, the limit seven tests had already chosen; their per-test `20000` and `10000` overrides and the comments about them are gone. No assertion changed.
 - **Tests:** the seven files whose overrides went pass (47 tests); the fast tier's full vitest run at land. The flakes named above were not reproduced on purpose: they happen only under load.
 - **Review (code-review high):** added `hookTimeout`, since `shellF12Records` imports in a `beforeEach`. Answered: a test that hangs now takes 20 s to fail instead of 5 s; a red land from a cold import costs the whole shared gate, which is the dearer of the two.
+## 2026-11-28 — Scorecard status at the end of the session (lane crm-madurez-estado; docs only)
+
+- **Change:** `docs/MATURITY_2026_11_28.md` gains a status table: A1–A4 and A6 fixed (`01a414be6..e385004b1`), A5 does not reproduce, C2 and C3 (`af2e28758`, `c38c6867c`), Q1 (2c521e285), the role rules tested and self-change refused (`3845f032f`, `5d1a7add6`), A8 waiting for Marco, the rest open. A note at the top says the verdicts are from 6ba63a535. New finding C5 (coverage measures 7 files). A7 says its 51 are scanner hits, names two cases to fix (`fetch_and_store_pages_from_facebook`, `run_product_sync`) and one to review (`create_email_account`). «Cómo se midió» says the 57 were read where they write or read a record by a client-sent name, not one by one, and where the scanners live (`~/muelle-host/qc-proof/crm-madurez-20261128/scanners/`).
+- **Review (code-review high):** fixed the SHAs (they pointed at changelog commits, now the fix commits), the A7 wording, the 405/529 gap in C3, the old verdicts (note at the top) and the A5 nit; added `create_email_account` to review.
 
 ## 2026-11-28 — Whitelisted methods check the caller's permission on the server (lane crm-permisos-api; not deployed)
 
