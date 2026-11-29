@@ -214,6 +214,7 @@ def get_quick_filters(doctype: str, cached: bool = True):
 
 @frappe.whitelist()
 def update_quick_filters(quick_filters: str, old_filters: str, doctype: str):
+	frappe.only_for(("System Manager", "Sales Manager"), message=True)
 	quick_filters = json.loads(quick_filters)
 	old_filters = json.loads(old_filters)
 
