@@ -7,6 +7,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date, nowdate
 
 from crm.api import doc as doc_api
+from crm.fcrm.doctype.erpnext_crm_settings import erpnext_crm_settings as erp
 
 SALES_USER = "permisos-vendedor@example.com"
 SALES_MANAGER = "permisos-gerente@example.com"
@@ -129,3 +130,22 @@ class TestLinkedDocs(EndpointPermissionCase):
 		frappe.set_user(CUSTOMER)
 		with self.assertRaises(frappe.PermissionError):
 			self.linked()
+
+
+class TestQuotationFromDeal(EndpointPermissionCase):
+	def setUp(self):
+		super().setUp()
+		self.own = self.make_deal(SALES_USER)
+		self.other = self.make_deal(SALES_MANAGER)
+
+	def test_quotation_lines_need_read_on_the_deal(self):
+		frappe.set_user(SALES_USER)
+		self.assertEqual(erp.prefill_quotation_items(self.own), [])
+		with self.assertRaises(frappe.PermissionError):
+			erp.prefill_quotation_items(self.other)
+
+	def test_the_quotation_and_customer_links_need_read_on_the_deal(self):
+		frappe.set_user(SALES_USER)
+		for method in (erp.get_quotation_url, erp.get_customer_link):
+			with self.assertRaises(frappe.PermissionError):
+				method(self.other)

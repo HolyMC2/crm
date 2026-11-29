@@ -357,6 +357,7 @@ def get_local_customer(crm_deal: str):
 
 @frappe.whitelist()
 def get_customer_link(crm_deal: str):
+	frappe.has_permission("CRM Deal", "read", crm_deal, throw=True)
 	erpnext_crm_settings = _get_enabled_settings()
 
 	if not erpnext_crm_settings.is_erpnext_in_different_site:
@@ -383,6 +384,7 @@ def get_customer_link(crm_deal: str):
 
 @frappe.whitelist()
 def get_quotation_url(crm_deal: str, organization: str | None = None):
+	frappe.has_permission("CRM Deal", "read", crm_deal, throw=True)
 	erpnext_crm_settings = _get_enabled_settings()
 
 	contact = get_primary_contact(crm_deal)
@@ -458,6 +460,7 @@ def prefill_quotation_items(crm_deal: str):
 	if not frappe.db.exists("CRM Deal", crm_deal):
 		return []
 	deal = frappe.get_doc("CRM Deal", crm_deal)
+	frappe.has_permission("CRM Deal", "read", doc=deal, throw=True)
 	items = []
 	for row in deal.products:
 		item_code = frappe.db.get_value("CRM Product", row.product_code, "erpnext_item_code")
@@ -563,6 +566,7 @@ def check_customer_for_quotation(quotation: str):
 	crm_deal = _quotation_deal(quotation)
 	if not crm_deal:
 		return None
+	frappe.has_permission("Quotation", "read", quotation, throw=True)
 	return check_customer_for_deal(crm_deal)
 
 
