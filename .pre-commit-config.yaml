@@ -50,6 +50,12 @@ repos:
             entry: python3 scripts/ci/check_po_duplicates.py
             language: system
             files: ^crm/locale/.*\.po$
+          - id: server-translations
+            name: server messages have an es-MX msgstr
+            entry: python3 scripts/ci/check_server_translations.py
+            language: system
+            always_run: true
+            pass_filenames: false
           - id: eslint
             name: eslint
             entry: bash -c 'cd frontend && eslint --fix src/**/*.{js,ts,vue}'
