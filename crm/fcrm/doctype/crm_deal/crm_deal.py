@@ -513,5 +513,5 @@ def create_deal(doc: dict):
 
 	deal.update(doc)
 
-	deal.insert(ignore_permissions=True)
+	deal.insert()
 	return deal.name

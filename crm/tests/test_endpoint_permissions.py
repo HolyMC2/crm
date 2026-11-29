@@ -7,6 +7,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date, nowdate
 
 from crm.api import doc as doc_api
+from crm.fcrm.doctype.crm_deal.crm_deal import create_deal
 from crm.fcrm.doctype.crm_view_settings import crm_view_settings as views
 from crm.fcrm.doctype.erpnext_crm_settings import erpnext_crm_settings as erp
 
@@ -217,3 +218,19 @@ class TestViewSettings(EndpointPermissionCase):
 			frappe.set_user(user)
 			with self.assertRaises(frappe.PermissionError):
 				views.fetch_and_update_kanban_columns(name)
+
+
+class TestCreateDeal(EndpointPermissionCase):
+	def test_a_seller_creates_a_deal(self):
+		frappe.set_user(SALES_USER)
+		name = create_deal(self.deal_fields(SALES_USER))
+		frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.get_value("CRM Deal", name, "deal_owner"), SALES_USER)
+
+	def test_a_customer_account_cannot_create_deals(self):
+		before = frappe.db.count("CRM Deal")
+		frappe.set_user(CUSTOMER)
+		with self.assertRaises(frappe.PermissionError):
+			create_deal(self.deal_fields(SALES_USER))
+		frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.count("CRM Deal"), before)
