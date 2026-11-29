@@ -82,3 +82,50 @@ class TestQuickFilters(EndpointPermissionCase):
 		self.update()
 		frappe.set_user("Administrator")
 		self.assertEqual(str(self.property_setter()), "1")
+
+
+class TestLinkedDocs(EndpointPermissionCase):
+	def setUp(self):
+		super().setUp()
+		self.deal = self.make_deal(SALES_USER)
+		self.note = (
+			frappe.get_doc(
+				{
+					"doctype": "FCRM Note",
+					"title": "Llamar el lunes",
+					"reference_doctype": "CRM Deal",
+					"reference_docname": self.deal,
+				}
+			)
+			.insert(ignore_permissions=True)
+			.name
+		)
+		self.notification = (
+			frappe.get_doc(
+				{
+					"doctype": "CRM Notification",
+					"type": "Mention",
+					"from_user": "Administrator",
+					"to_user": SALES_MANAGER,
+					"reference_doctype": "CRM Deal",
+					"reference_name": self.deal,
+				}
+			)
+			.insert(ignore_permissions=True)
+			.name
+		)
+
+	def linked(self):
+		rows = doc_api.get_linked_docs_of_document("CRM Deal", self.deal)
+		return {row["reference_docname"] for row in rows}
+
+	def test_the_seller_sees_only_the_linked_records_they_may_read(self):
+		frappe.set_user(SALES_USER)
+		linked = self.linked()
+		self.assertIn(self.note, linked)
+		self.assertNotIn(self.notification, linked)
+
+	def test_someone_who_cannot_read_the_deal_sees_nothing_linked_to_it(self):
+		frappe.set_user(CUSTOMER)
+		with self.assertRaises(frappe.PermissionError):
+			self.linked()

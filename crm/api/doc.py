@@ -776,12 +776,15 @@ def get_linked_docs_of_document(doctype: str, docname: str):
 		doc = frappe.get_doc(doctype, docname)
 	except frappe.DoesNotExistError:
 		return []
+	frappe.has_permission(doctype, "read", doc=doc, throw=True)
 
 	linked_docs = get_linked_docs(doc)
 	dynamic_linked_docs = get_dynamic_linked_docs(doc)
 
 	linked_docs.extend(dynamic_linked_docs)
-	linked_docs = list({doc["reference_docname"]: doc for doc in linked_docs}.values())
+	linked_docs = list(
+		{(doc["reference_doctype"], doc["reference_docname"]): doc for doc in linked_docs}.values()
+	)
 
 	docs_data = []
 	for doc in linked_docs:
@@ -791,6 +794,8 @@ def get_linked_docs_of_document(doctype: str, docname: str):
 		try:
 			data = frappe.get_doc(doc["reference_doctype"], doc["reference_docname"])
 		except (frappe.DoesNotExistError, frappe.ValidationError):
+			continue
+		if not frappe.has_permission(data.doctype, "read", doc=data):
 			continue
 
 		title = data.get("title")
