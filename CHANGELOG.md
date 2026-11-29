@@ -2,6 +2,13 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-11-28 — One vitest timeout for cold page imports (lane crm-vitest-timeout; tests only)
+
+- **Why:** maturity scorecard Q1 (`docs/MATURITY_2026_11_28.md`). A test file's first test imports the page it mounts, and on a loaded workstation that alone passed vitest's 5 s default: lands went red on tests that pass alone (shellF12Records, archivosPage, assistant, cuenta, perfilSeguridad, productoRecord, 2026-11-06 to 11-12). Each file that hit it raised its own limit.
+- **Change:** `frontend/vitest.config.js` sets `testTimeout` and `hookTimeout` to 20 s, the limit seven tests had already chosen; their per-test `20000` and `10000` overrides and the comments about them are gone. No assertion changed.
+- **Tests:** the seven files whose overrides went pass (47 tests); the fast tier's full vitest run at land. The flakes named above were not reproduced on purpose: they happen only under load.
+- **Review (code-review high):** added `hookTimeout`, since `shellF12Records` imports in a `beforeEach`. Answered: a test that hangs now takes 20 s to fail instead of 5 s; a red land from a cold import costs the whole shared gate, which is the dearer of the two.
+
 ## 2026-11-28 — Whitelisted methods check the caller's permission on the server (lane crm-permisos-api; not deployed)
 
 - **Why:** the maturity scorecard (`docs/MATURITY_2026_11_28.md`, A1–A6): several methods trusted the SPA to hide a button. Any logged-in account, a Website User included, could call them directly.

@@ -274,8 +274,7 @@ describe('Tienda on a person', () => {
     state.person.tiendas = null
     const again = await mount()
     expect(row(again)).toBeNull()
-    // The first test pays the Equipo page's cold import (see equipoFacturacion).
-  }, 20000)
+  })
 
   it('without a shop it says they see no stock or prices', async () => {
     const root = await mount()

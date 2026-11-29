@@ -28,6 +28,10 @@ export default defineConfig({
       happyDOM: { settings: { disableIframePageLoading: true } },
     },
     root: __dirname,
+    // A file's first test (or its beforeEach) pays the cold import of the page it
+    // mounts; on a loaded workstation that alone passed vitest's 5 s default.
+    testTimeout: 20000,
+    hookTimeout: 20000,
     setupFiles: ['./tests/setup.js'],
     // Exercise the pinned resource client through Vite's resolution, as the
     // browser build does; its source imports use extensionless TS/JS paths.

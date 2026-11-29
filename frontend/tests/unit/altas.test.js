@@ -136,7 +136,7 @@ describe('Registrar algo nuevo', () => {
     })
     expect(state.photos).toEqual([['ALTA-00001', 'etiqueta.jpg']])
     expect(root.querySelector('[data-alta-enviada]')).not.toBeNull()
-  }, 20000)
+  })
 })
 
 describe('Altas por revisar', () => {
@@ -216,7 +216,7 @@ describe('Una alta', () => {
         codigo: '43009948',
       },
     })
-  }, 20000)
+  })
 
   it('who waits sees no way to decide, only who decides it', async () => {
     state.detalle = detalle({ can_decide: false })

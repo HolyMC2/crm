@@ -139,8 +139,7 @@ describe('Toma fotos de productos', () => {
       'Jessica Cajera can add and change product photos now, without editing the products.',
     )
     expect(said(root).getAttribute('aria-live')).toBe('polite')
-    // The first test pays the Equipo page's cold import (see equipoFacturacion).
-  }, 20000)
+  })
 
   it('a refusal puts the switch back and says why', async () => {
     state.answer = Object.assign(

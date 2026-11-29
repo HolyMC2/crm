@@ -254,7 +254,7 @@ describe('DealWorkspace tabs', () => {
     // fresh from the warm-up: no second read, only its newest message
     expect(mounts.refresh).not.toHaveBeenCalled()
     expect(mounts.toLatest).toHaveBeenCalledOnce()
-  }, 10000)
+  })
 
   it('does not warm a deal the worker left at once', async () => {
     inbox.activeTab.value = 'overview'
@@ -265,7 +265,7 @@ describe('DealWorkspace tabs', () => {
     await flush()
     expect(mounts.activities).toBe(0)
     expect(el.querySelector('[data-testid="pane-conversation"]')).toBeNull()
-  }, 10000)
+  })
 
   it('holds the extras while a conversation opens', async () => {
     inbox.activeDeal.value = 'CRM-DEAL-1'

@@ -138,8 +138,7 @@ describe('Ve el dinero del negocio', () => {
       'Jenni Encargada no longer sees Bancos, Resultados, today’s sales or costs.',
     )
     expect(said(root).getAttribute('aria-live')).toBe('polite')
-    // The first test pays the Equipo page's cold import (see equipoFacturacion).
-  }, 20000)
+  })
 
   it('a refusal puts the switch back and says why', async () => {
     state.answer = Object.assign(
