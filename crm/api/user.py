@@ -101,7 +101,6 @@ def update_user_role(user: str, new_role: str):
 
 	if new_role == "System Manager":
 		user_doc.append_roles("System Manager", "Sales Manager", "Sales User")
-		user_doc.set("block_modules", [])
 	if new_role == "Sales Manager":
 		user_doc.append_roles("Sales Manager", "Sales User")
 		remove_roles(user_doc, "System Manager")
@@ -117,7 +116,6 @@ def update_user_role(user: str, new_role: str):
 				)
 		user_doc.append_roles("Sales User")
 		remove_roles(user_doc, "Sales Manager", "System Manager")
-		update_module_in_user(user_doc, "FCRM")
 
 	user_doc.save(ignore_permissions=True)
 
@@ -152,7 +150,6 @@ def remove_crm_roles_from_user(user: str):
 		remove_roles(user_doc, "Sales Manager")
 	if "System Manager" in roles and current_user_is_system_manager:
 		remove_roles(user_doc, "System Manager")
-		update_module_in_user(user_doc, "FCRM")
 
 	user_doc.save(ignore_permissions=True)
 
@@ -168,14 +165,3 @@ def remove_roles(self, *roles):
 	for role in roles:
 		if role in existing_roles:
 			self.get("roles").remove(existing_roles[role])
-
-
-def update_module_in_user(user, module):
-	block_modules = frappe.get_all(
-		"Module Def",
-		fields=["name as module"],
-		filters={"name": ["!=", module]},
-	)
-
-	if block_modules:
-		user.set("block_modules", block_modules)

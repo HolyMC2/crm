@@ -1,5 +1,7 @@
 """Who may change whose CRM role (crm/api/user.py), as the people who use the Users settings."""
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 
@@ -30,11 +32,23 @@ def make_user(email, *roles):
 	return email
 
 
+def hidden(email):
+	return sorted(
+		frappe.get_all("Block Module", filters={"parent": email, "parenttype": "User"}, pluck="module")
+	)
+
+
+def hide(email, *modules):
+	user = frappe.get_doc("User", email)
+	user.set("block_modules", [{"module": module} for module in modules])
+	user.save(ignore_permissions=True)
+
+
 def roles(email):
 	return set(frappe.get_roles(email)) & {"System Manager", "Sales Manager", "Sales User"}
 
 
-class TestCrmRoles(IntegrationTestCase):
+class CrmRolesCase(IntegrationTestCase):
 	def setUp(self):
 		super().setUp()
 		frappe.set_user("Administrator")
@@ -55,6 +69,8 @@ class TestCrmRoles(IntegrationTestCase):
 		finally:
 			frappe.set_user("Administrator")
 
+
+class TestCrmRoles(CrmRolesCase):
 	def test_a_seller_changes_no_roles(self):
 		calls = (
 			(user_api.update_user_role, OTHER_MANAGER, "Sales User"),
@@ -111,3 +127,22 @@ class TestCrmRoles(IntegrationTestCase):
 	def test_a_manager_removes_a_seller_from_crm(self):
 		self.as_user(MANAGER, user_api.remove_crm_roles_from_user, SELLER)
 		self.assertEqual(roles(SELLER), set())
+
+
+class TestCrmRolesLeaveModulesAlone(CrmRolesCase):
+	def test_role_changes_keep_each_persons_modules(self):
+		hide(SELLER, "Website")
+		self.as_user(OWNER, user_api.update_user_role, OTHER_MANAGER, "Sales User")
+		self.as_user(OWNER, user_api.update_user_role, SELLER, "System Manager")
+		self.as_user(OWNER, user_api.remove_crm_roles_from_user, SELLER)
+		self.assertEqual(hidden(OTHER_MANAGER), [])
+		self.assertEqual(hidden(SELLER), ["Website"])
+
+	def test_an_accepted_invitation_hides_no_modules(self):
+		with patch("frappe.sendmail"):
+			invitation = frappe.get_doc(
+				{"doctype": "CRM Invitation", "email": "roles-invitado@example.com", "role": "Sales User"}
+			).insert(ignore_permissions=True)
+		invitation.accept()
+		self.assertEqual(roles("roles-invitado@example.com"), {"Sales User"})
+		self.assertEqual(hidden("roles-invitado@example.com"), [])

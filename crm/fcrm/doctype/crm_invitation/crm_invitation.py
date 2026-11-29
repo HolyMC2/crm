@@ -68,8 +68,6 @@ class CRMInvitation(Document):
 			user.append_roles("Sales Manager", "Sales User")
 		elif self.role == "Sales Manager":
 			user.append_roles("Sales User")
-		if self.role == "Sales User":
-			self.update_module_in_user(user, "FCRM")
 		user.save(ignore_permissions=True)
 
 		self.status = "Accepted"
@@ -78,16 +76,6 @@ class CRMInvitation(Document):
 		self.save(ignore_permissions=True)
 
 		return is_new_user
-
-	def update_module_in_user(self, user, module):
-		block_modules = frappe.get_all(
-			"Module Def",
-			fields=["name as module"],
-			filters={"name": ["!=", module]},
-		)
-
-		if block_modules:
-			user.set("block_modules", block_modules)
 
 	def create_user_if_not_exists(self):
 		if not frappe.db.exists("User", self.email):
