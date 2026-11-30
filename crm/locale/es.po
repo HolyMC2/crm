@@ -54659,3 +54659,23 @@ msgstr "Ver producto"
 #: crm/api/user.py
 msgid "You cannot change your own role."
 msgstr "No puedes cambiar tu propio rol."
+
+#: frontend/src/components/Settings/Users.vue
+msgid "Doesn't see 1 module you see"
+msgstr "No ve 1 módulo que tú ves"
+
+#: frontend/src/components/Settings/Users.vue
+msgid "Doesn't see {0} modules you see"
+msgstr "No ve {0} módulos que tú ves"
+
+#: frontend/src/components/Settings/Users.vue
+msgid "Show the modules you see"
+msgstr "Mostrar los módulos que tú ves"
+
+#: frontend/src/components/Settings/Users.vue
+msgid "Showing {0} the modules you see"
+msgstr "Se muestran a {0} los módulos que tú ves"
+
+#: crm/api/user.py
+msgid "{0}'s modules come from the module profile {1}."
+msgstr "Los módulos de {0} los fija el perfil de módulos {1}."

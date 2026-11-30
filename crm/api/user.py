@@ -101,6 +101,8 @@ def update_user_role(user: str, new_role: str):
 
 	if new_role == "System Manager":
 		user_doc.append_roles("System Manager", "Sales Manager", "Sales User")
+		if not user_doc.module_profile:
+			_show_callers_modules(user_doc)
 	if new_role == "Sales Manager":
 		user_doc.append_roles("Sales Manager", "Sales User")
 		remove_roles(user_doc, "System Manager")
@@ -165,3 +167,69 @@ def remove_roles(self, *roles):
 	for role in roles:
 		if role in existing_roles:
 			self.get("roles").remove(existing_roles[role])
+
+
+@frappe.whitelist()
+def hidden_modules() -> dict[str, int]:
+	"""For each enabled CRM user, how many installed modules they don't see that the owner
+	asking sees (`User.block_modules`), for the Users settings. What the owner hides too is the
+	shop's choice and is not counted; a Module Profile or a custom User Type sets a person's
+	modules, so those people are left out."""
+	frappe.only_for("System Manager", True)
+	from crm.api.session import CRM_ALLOWED_ROLES
+
+	people = set(
+		frappe.get_all(
+			"User",
+			filters={
+				"enabled": 1,
+				"user_type": "System User",
+				"module_profile": ["is", "not set"],
+				"name": ["in", _crm_users(CRM_ALLOWED_ROLES)],
+			},
+			pluck="name",
+		)
+	)
+	seen = _modules_seen_by(frappe.session.user)
+	counts = {}
+	for row in frappe.get_all(
+		"Block Module",
+		filters={"parenttype": "User", "parentfield": "block_modules", "parent": ["in", list(people)]},
+		fields=["parent", "module"],
+	):
+		if row.module in seen:
+			counts[row.parent] = counts.get(row.parent, 0) + 1
+	return counts
+
+
+def _crm_users(roles) -> list[str]:
+	return frappe.get_all(
+		"Has Role", filters={"parenttype": "User", "role": ["in", roles]}, pluck="parent", distinct=True
+	)
+
+
+def _modules_seen_by(user: str) -> set[str]:
+	blocked = set(frappe.get_cached_doc("User", user).get_blocked_modules())
+	return set(frappe.get_all("Module Def", pluck="name")) - blocked
+
+
+@frappe.whitelist(methods=["POST"])
+def show_my_modules(user: str):
+	"""Show `user` every module the caller sees; what the caller hides stays hidden for them."""
+	frappe.only_for("System Manager", True)
+	user_doc = frappe.get_doc("User", user)
+	if user_doc.module_profile:
+		frappe.throw(
+			_("{0}'s modules come from the module profile {1}.").format(
+				user_doc.full_name, user_doc.module_profile
+			)
+		)
+	_show_callers_modules(user_doc)
+	user_doc.save()
+
+
+def _show_callers_modules(user_doc):
+	seen = _modules_seen_by(frappe.session.user)
+	user_doc.set(
+		"block_modules", [{"module": row.module} for row in user_doc.block_modules if row.module not in seen]
+	)

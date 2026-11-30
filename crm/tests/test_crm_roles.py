@@ -11,6 +11,7 @@ OWNER = "roles-dueno@example.com"
 MANAGER = "roles-gerente@example.com"
 SELLER = "roles-vendedor@example.com"
 OTHER_MANAGER = "roles-otro-gerente@example.com"
+CLERK = "roles-contadora@example.com"
 
 
 def make_user(email, *roles):
@@ -133,9 +134,15 @@ class TestCrmRolesLeaveModulesAlone(CrmRolesCase):
 	def test_role_changes_keep_each_persons_modules(self):
 		hide(SELLER, "Website")
 		self.as_user(OWNER, user_api.update_user_role, OTHER_MANAGER, "Sales User")
-		self.as_user(OWNER, user_api.update_user_role, SELLER, "System Manager")
+		self.as_user(OWNER, user_api.update_user_role, SELLER, "Sales Manager")
 		self.as_user(OWNER, user_api.remove_crm_roles_from_user, SELLER)
 		self.assertEqual(hidden(OTHER_MANAGER), [])
+		self.assertEqual(hidden(SELLER), ["Website"])
+
+	def test_a_new_admin_sees_what_the_owner_sees(self):
+		hide(OWNER, "Website")
+		hide(SELLER, "Website", "Contacts")
+		self.as_user(OWNER, user_api.update_user_role, SELLER, "System Manager")
 		self.assertEqual(hidden(SELLER), ["Website"])
 
 	def test_an_accepted_invitation_hides_no_modules(self):
@@ -146,3 +153,42 @@ class TestCrmRolesLeaveModulesAlone(CrmRolesCase):
 		invitation.accept()
 		self.assertEqual(roles("roles-invitado@example.com"), {"Sales User"})
 		self.assertEqual(hidden("roles-invitado@example.com"), [])
+
+
+class TestHiddenModules(CrmRolesCase):
+	def setUp(self):
+		super().setUp()
+		hide(OWNER, "Website")
+		hide(SELLER, "Website", "Contacts")
+		frappe.get_doc(
+			{
+				"doctype": "Module Profile",
+				"module_profile_name": "roles-perfil-caja",
+				"block_modules": [{"module": "Contacts"}],
+			}
+		).insert(ignore_permissions=True)
+		profiled = frappe.get_doc("User", OTHER_MANAGER)
+		profiled.module_profile = "roles-perfil-caja"
+		profiled.save(ignore_permissions=True)
+
+	def test_the_owner_counts_what_they_see_and_a_crm_user_does_not(self):
+		make_user(CLERK, "Accounts User")
+		hide(CLERK, "Contacts")
+		counts = self.as_user(OWNER, user_api.hidden_modules)
+		self.assertEqual(counts.get(SELLER), 1)
+		self.assertNotIn(OTHER_MANAGER, counts)
+		self.assertNotIn(CLERK, counts)
+		with self.assertRaises(frappe.PermissionError):
+			self.as_user(MANAGER, user_api.hidden_modules)
+
+	def test_the_owner_shows_what_they_see_and_keeps_what_they_hide(self):
+		with self.assertRaises(frappe.PermissionError):
+			self.as_user(MANAGER, user_api.show_my_modules, SELLER)
+		self.assertEqual(hidden(SELLER), ["Contacts", "Website"])
+		self.as_user(OWNER, user_api.show_my_modules, SELLER)
+		self.assertEqual(hidden(SELLER), ["Website"])
+
+	def test_a_module_profile_keeps_its_modules(self):
+		with self.assertRaises(frappe.ValidationError):
+			self.as_user(OWNER, user_api.show_my_modules, OTHER_MANAGER)
+		self.assertEqual(hidden(OTHER_MANAGER), ["Contacts"])

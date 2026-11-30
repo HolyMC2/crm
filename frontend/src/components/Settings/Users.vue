@@ -104,6 +104,19 @@
                 <div class="text-p-sm text-ink-gray-5">
                   {{ user.name }}
                 </div>
+                <div
+                  v-if="hiddenCount(user)"
+                  class="text-p-sm text-ink-gray-6"
+                  data-testid="hidden-modules"
+                >
+                  {{
+                    hiddenCount(user) === 1
+                      ? __("Doesn't see 1 module you see")
+                      : __("Doesn't see {0} modules you see", [
+                          hiddenCount(user),
+                        ])
+                  }}
+                </div>
               </div>
             </div>
             <div class="flex gap-2 items-center flex-row-reverse">
@@ -169,17 +182,19 @@ import AddExistingUserModal from '@/components/Modals/AddExistingUserModal.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import { activeSettingsPage } from '@/composables/settings'
 import { usersStore } from '@/stores/users'
-import { DropdownOption } from '@/utils'
+import { DropdownOption, TemplateOption } from '@/utils'
+import { errorText } from '@/utils/errorText'
 import {
   Dropdown,
   Avatar,
   TextInput,
   toast,
   call,
+  createResource,
   Tooltip,
   Select,
 } from 'frappe-ui'
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { ConfirmDelete } from '../../utils'
 import LucidePlus from '~icons/lucide/plus'
 import LucideEllipsis from '~icons/lucide/ellipsis'
@@ -189,6 +204,16 @@ import LucideBriefcase from '~icons/lucide/briefcase'
 import LucideUserCheck from '~icons/lucide/user-check'
 
 const { users, isAdmin, isManager } = usersStore()
+
+const hiddenModules = createResource({
+  url: 'crm.api.user.hidden_modules',
+  auto: isAdmin(),
+})
+watch(
+  () => users.data,
+  () => isAdmin() && hiddenModules.reload(),
+)
+const hiddenCount = (user) => hiddenModules.data?.[user.name] || 0
 
 const showAddExistingModal = ref(false)
 const searchRef = ref(null)
@@ -221,6 +246,17 @@ const confirmRemove = ref(false)
 
 function getMoreOptions(user) {
   return [
+    {
+      label: __('Show the modules you see'),
+      component: (props) =>
+        TemplateOption({
+          option: __('Show the modules you see'),
+          icon: 'eye',
+          active: props.active,
+          onClick: () => showMyModules(user),
+        }),
+      condition: () => isAdmin() && hiddenCount(user) > 0,
+    },
     ...ConfirmDelete({
       onConfirmDelete: () => removeUser(user),
       isConfirmingDelete: confirmRemove,
@@ -287,6 +323,15 @@ function updateRole(user, newRole) {
     .catch((e) => {
       toast.error(e?.messages?.[0] || __('Something went wrong'))
     })
+}
+
+function showMyModules(user) {
+  call('crm.api.user.show_my_modules', { user: user.name })
+    .then(() => {
+      toast.success(__('Showing {0} the modules you see', [user.full_name]))
+      hiddenModules.reload()
+    })
+    .catch((e) => toast.error(errorText(e, __('Something went wrong'))))
 }
 
 function removeUser(user) {
