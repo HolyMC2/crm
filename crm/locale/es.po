@@ -54679,3 +54679,38 @@ msgstr "Se muestran a {0} los módulos que tú ves"
 #: crm/api/user.py
 msgid "{0}'s modules come from the module profile {1}."
 msgstr "Los módulos de {0} los fija el perfil de módulos {1}."
+#: frontend/src/pages/Tiendas.vue
+msgid "Stores"
+msgstr "Tiendas"
+
+#: frontend/src/pages/Tiendas.vue
+msgid "Managers through the assistant"
+msgstr "Encargados por el asistente"
+
+#: frontend/src/pages/Tiendas.vue
+msgid "Each manager does their store’s cash, waste, stock and team cards in their chat, up to their limits in Equipo; above them, it comes to you to approve."
+msgstr "Cada encargado hace en su chat las tarjetas de efectivo, mermas, entradas y equipo de su tienda, hasta sus topes en Equipo; lo que pase de ellos te llega para aprobar."
+
+#: frontend/src/pages/Tiendas.vue
+msgid "Off: only you run the assistant’s cards."
+msgstr "Apagado: solo tú haces las tarjetas del asistente."
+
+#: frontend/src/pages/Tiendas.vue
+msgid "No stores yet"
+msgstr "Todavía no hay tiendas"
+
+#: frontend/src/pages/Tiendas.vue
+msgid "Moves no money through the assistant"
+msgstr "No mueve dinero por el asistente"
+
+#: frontend/src/pages/Tiendas.vue
+msgid "{0} per card, {1} a day"
+msgstr "{0} por tarjeta, {1} al día"
+
+#: frontend/src/pages/Tiendas.vue
+msgid "The stores could not open. Try again."
+msgstr "Las tiendas no se pudieron abrir. Intenta otra vez."
+
+#: frontend/src/pages/Tiendas.vue
+msgid "no limit"
+msgstr "sin tope"

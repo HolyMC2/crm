@@ -1230,6 +1230,18 @@ const routes = [
     },
   },
   {
+    // Más › Tiendas (doco erp_experience/tiendas.py, S50): the business's
+    // stores, who runs each and the store switches; the owner's page.
+    path: '/tiendas',
+    name: 'Tiendas',
+    component: () => import('@/pages/Tiendas.vue'),
+    meta: {
+      app: 'avisos',
+      title: 'Tiendas',
+      ownPhoneHeader: true,
+    },
+  },
+  {
     // Más › Configuración › Avisos del asistente (doco assistant/ronda): what
     // Muelle watches for each person and tells them each morning. The owner
     // and every person with the assistant see it; each sees their own part.

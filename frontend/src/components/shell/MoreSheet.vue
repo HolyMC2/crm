@@ -411,6 +411,20 @@
               />
               Disparadores
             </RouterLink>
+            <!-- S50: the business's stores, who runs each, the store switches. -->
+            <RouterLink
+              v-if="user.is_admin || user.nav_role === 'dueno'"
+              to="/tiendas"
+              :class="ROW"
+              data-testid="more-tiendas"
+              @click="close"
+            >
+              <span
+                class="lucide-store size-4 text-ink-gray-6"
+                aria-hidden="true"
+              />
+              {{ __('Stores') }}
+            </RouterLink>
             <!-- Shell Wave D (DD17): the assistant's tools, flags edited by the owner. -->
             <RouterLink
               v-if="user.is_admin || user.nav_role === 'dueno'"
