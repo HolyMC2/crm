@@ -14,7 +14,13 @@ vi.mock('frappe-ui', async () => {
   return {
     call: (...args) => state.call(...args),
     toast: { success: vi.fn(), error: (...args) => state.error(...args) },
-    Button: { props: ['label'], setup: (p) => () => h('button', p.label) },
+    Button: {
+      props: ['label'],
+      setup:
+        (p, { attrs }) =>
+        () =>
+          h('button', { ...attrs }, p.label),
+    },
   }
 })
 vi.mock('@/composables/breakpoint', async () => {
@@ -25,6 +31,37 @@ vi.mock('@/components/ui', async () => {
   const { h } = await import('vue')
   return {
     AppBar: { render: () => null },
+    Fab: {
+      props: ['label'],
+      setup:
+        (p, { attrs }) =>
+        () =>
+          h('button', { ...attrs }, p.label),
+    },
+    BottomSheet: {
+      props: ['open', 'title'],
+      setup:
+        (p, { slots }) =>
+        () =>
+          p.open
+            ? h('section', { 'data-sheet': '' }, [
+                slots.default?.(),
+                h('footer', slots.actions?.()),
+              ])
+            : null,
+    },
+    Field: {
+      props: ['modelValue', 'label'],
+      emits: ['update:modelValue'],
+      setup:
+        (p, { emit, attrs }) =>
+        () =>
+          h('input', {
+            ...attrs,
+            value: p.modelValue,
+            onInput: (e) => emit('update:modelValue', e.target.value),
+          }),
+    },
     EmptyState: {
       props: ['title'],
       setup: (p) => () => h('p', { 'data-empty': '' }, p.title),
@@ -201,6 +238,53 @@ describe('Tiendas', () => {
         'aria-pressed',
       ),
     ).toBe('true')
+  })
+
+  it('opens another store after showing what it makes', async () => {
+    await mount()
+    $('[data-tiendas-abrir]').click()
+    await flush()
+    const name = $('[data-tiendas-abrir-nombre]')
+    name.value = 'Mazatlán'
+    name.dispatchEvent(new Event('input'))
+    await flush()
+    state.call.mockResolvedValueOnce({
+      ok: true,
+      plan: { notes: [] },
+      summary: { Como: 'Centro', Caja: 'Mazatlán' },
+    })
+    $('[data-tiendas-abrir-boton]').click()
+    await flush()
+    expect(state.call).toHaveBeenLastCalledWith(
+      'doco.erp_experience.abrir_tienda.preparar',
+      { nombre: 'Mazatlán', como: 'Centro', encargado: null },
+    )
+    expect($('[data-tiendas-abrir-resumen]').textContent).toContain('Mazatlán')
+    state.call.mockResolvedValueOnce(PAGE)
+    $('[data-tiendas-abrir-boton]').click()
+    await flush()
+    expect(state.call).toHaveBeenLastCalledWith(
+      'doco.erp_experience.abrir_tienda.abrir',
+      { nombre: 'Mazatlán', como: 'Centro', encargado: null },
+    )
+    expect($('[data-sheet]')).toBeNull()
+  })
+
+  it('says why a store cannot be opened', async () => {
+    await mount()
+    $('[data-tiendas-abrir]').click()
+    await flush()
+    const name = $('[data-tiendas-abrir-nombre]')
+    name.value = 'Centro'
+    name.dispatchEvent(new Event('input'))
+    await flush()
+    state.call.mockResolvedValueOnce({
+      ok: false,
+      message: 'ya hay una tienda que se llama «Centro»',
+    })
+    $('[data-tiendas-abrir-boton]').click()
+    await flush()
+    expect($('[data-tiendas-abrir-error]').textContent).toContain('ya hay')
   })
 
   it('says when there is no store', async () => {

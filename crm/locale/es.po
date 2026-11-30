@@ -54746,3 +54746,36 @@ msgstr "junto con otra tienda"
 #: frontend/src/pages/Tiendas.vue
 msgid "Each store now has its own profit."
 msgstr "Cada tienda ya lleva su propia utilidad."
+
+#: frontend/src/pages/Tiendas.vue
+msgid "Open another store"
+msgstr "Abrir otra tienda"
+
+#: frontend/src/pages/Tiendas.vue
+msgid "Name of the new store"
+msgstr "Nombre de la tienda nueva"
+
+#: frontend/src/pages/Tiendas.vue
+msgid "Who runs it"
+msgstr "Quién la lleva"
+
+#: frontend/src/pages/Tiendas.vue
+msgid "Open the store"
+msgstr "Abrir la tienda"
+
+#: frontend/src/pages/Tiendas.vue
+msgctxt "Tiendas"
+msgid "Review"
+msgstr "Revisar"
+
+#: frontend/src/pages/Tiendas.vue
+msgid "It could not be checked. Try again."
+msgstr "No se pudo revisar. Intenta otra vez."
+
+#: frontend/src/pages/Tiendas.vue
+msgid "{0} is open."
+msgstr "{0} ya está abierta."
+
+#: frontend/src/pages/Tiendas.vue
+msgid "It was not opened. Try again."
+msgstr "No se abrió. Intenta otra vez."

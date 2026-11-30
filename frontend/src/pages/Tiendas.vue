@@ -186,12 +186,113 @@
         </template>
       </div>
     </div>
+    <!-- The one filled action: open another store like one the business has. -->
+    <Fab
+      v-if="page && page.tiendas.length"
+      :label="__('Open another store')"
+      icon="lucide-store"
+      dock="extended"
+      data-tiendas-abrir
+      @click="openSheet"
+    />
+    <BottomSheet
+      :open="sheet"
+      :title="__('Open another store')"
+      :dismissible="!busy.has('abrir')"
+      @update:open="(v) => !v && closeSheet()"
+    >
+      <div class="space-y-3" data-tiendas-abrir-hoja>
+        <Field
+          v-model="draft.nombre"
+          :label="__('Name of the new store')"
+          data-autofocus
+          data-tiendas-abrir-nombre
+          @update:model-value="preview = null"
+        />
+        <ChipRow
+          v-if="page && page.tiendas.length > 1"
+          :label="__('Like')"
+          :options="
+            page.tiendas.map((t) => ({ value: t.label, label: t.label }))
+          "
+          :selected="[draft.como]"
+          testid="tiendas-abrir-como"
+          @pick="(keys) => ((draft.como = keys[0]), (preview = null))"
+        />
+        <Field
+          v-model="draft.encargado"
+          :label="__('Who runs it')"
+          data-tiendas-abrir-encargado
+          @update:model-value="preview = null"
+        />
+        <ul
+          v-if="preview?.ok"
+          class="space-y-1 rounded-6 bg-surface-gray-1 p-3"
+          data-tiendas-abrir-resumen
+        >
+          <li
+            v-for="(value, key) in preview.summary"
+            :key="key"
+            class="flex gap-2 text-sm"
+          >
+            <span class="w-28 flex-none text-ink-gray-6">{{ key }}</span>
+            <span class="min-w-0 flex-1 break-words text-ink-gray-9">{{
+              value
+            }}</span>
+          </li>
+          <li
+            v-for="note in preview.plan.notes"
+            :key="note"
+            class="text-sm text-ink-gray-7"
+          >
+            {{ note }}
+          </li>
+        </ul>
+        <p
+          v-if="preview && !preview.ok"
+          role="alert"
+          class="text-sm text-ink-red-7"
+          data-tiendas-abrir-error
+        >
+          {{ preview.message }}
+        </p>
+      </div>
+      <template #actions>
+        <Button
+          variant="ghost"
+          class="min-h-11"
+          :label="__('Cancel')"
+          :disabled="busy.has('abrir')"
+          @click="closeSheet"
+        />
+        <Button
+          variant="solid"
+          class="min-h-11"
+          :label="
+            preview?.ok ? __('Open the store') : __('Review', null, 'Tiendas')
+          "
+          :loading="busy.has('abrir') || busy.has('preparar')"
+          :disabled="!draft.nombre.trim()"
+          data-dialog-submit
+          data-tiendas-abrir-boton
+          @click="preview?.ok ? openStore() : review()"
+        />
+      </template>
+    </BottomSheet>
   </div>
 </template>
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Button, call, toast } from 'frappe-ui'
-import { AppBar, EmptyState, ListGroup, Switch } from '@/components/ui'
+import {
+  AppBar,
+  BottomSheet,
+  EmptyState,
+  Fab,
+  Field,
+  ListGroup,
+  Switch,
+} from '@/components/ui'
 import ChipRow from '@/components/asistente/ChipRow.vue'
 import { isMobile as isPhone } from '@/composables/breakpoint'
 import { errorText } from '@/utils/errorText'
@@ -246,6 +347,61 @@ async function separate() {
     toast.error(errorText(error, __('It was not saved. Try again.')))
   } finally {
     busy.delete('separar')
+  }
+}
+
+const OPEN = 'doco.erp_experience.abrir_tienda.'
+const sheet = ref(false)
+const preview = ref(null)
+const draft = reactive({ nombre: '', como: '', encargado: '' })
+
+function openSheet() {
+  draft.nombre = ''
+  draft.encargado = ''
+  draft.como = page.value?.tiendas?.[0]?.label || ''
+  preview.value = null
+  sheet.value = true
+}
+function closeSheet() {
+  if (busy.has('abrir')) return
+  sheet.value = false
+}
+function args() {
+  return {
+    nombre: draft.nombre.trim(),
+    como: draft.como || null,
+    encargado: draft.encargado.trim() || null,
+  }
+}
+async function review() {
+  if (busy.has('preparar') || !draft.nombre.trim()) return
+  busy.add('preparar')
+  try {
+    preview.value = await call(OPEN + 'preparar', args())
+  } catch (error) {
+    preview.value = {
+      ok: false,
+      message: errorText(error, __('It could not be checked. Try again.')),
+    }
+  } finally {
+    busy.delete('preparar')
+  }
+}
+async function openStore() {
+  if (busy.has('abrir')) return
+  busy.add('abrir')
+  try {
+    page.value = await call(OPEN + 'abrir', args())
+    toast.success(__('{0} is open.', [draft.nombre.trim()]))
+    busy.delete('abrir')
+    closeSheet()
+  } catch (error) {
+    preview.value = {
+      ok: false,
+      message: errorText(error, __('It was not opened. Try again.')),
+    }
+  } finally {
+    busy.delete('abrir')
   }
 }
 
