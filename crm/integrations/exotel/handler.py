@@ -93,6 +93,7 @@ def publish_exotel_call(call_payload, *, publish=None) -> list[str]:
 # Outgoing Call
 @frappe.whitelist()
 def make_a_call(to_number: str, from_number: str | None = None, caller_id: str | None = None):
+	frappe.has_permission("CRM Call Log", "create", throw=True)
 	if not is_integration_enabled():
 		frappe.throw(_("Please setup Exotel intergration"), title=_("Integration Not Enabled"))
 
