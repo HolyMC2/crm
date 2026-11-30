@@ -141,6 +141,8 @@ class FacebookSyncSource:
 
 @frappe.whitelist()
 def fetch_and_store_pages_from_facebook(access_token: str) -> list[dict]:
+	frappe.has_permission("Facebook Page", "create", throw=True)
+	frappe.has_permission("Facebook Lead Form", "create", throw=True)
 	if not access_token:
 		frappe.throw(frappe._("Access token is required"))
 
@@ -219,8 +221,8 @@ def create_facebook_lead_form_in_db(form: dict, page_id: str) -> None:
 
 @frappe.whitelist()
 def get_pages_with_forms() -> list[dict]:
-	pages = frappe.db.get_all("Facebook Page", fields=["id", "name"])
+	pages = frappe.get_list("Facebook Page", fields=["id", "name"])
 	for page in pages:
-		forms = frappe.db.get_all("Facebook Lead Form", filters={"page": page["id"]}, fields=["id", "name"])
+		forms = frappe.get_list("Facebook Lead Form", filters={"page": page["id"]}, fields=["id", "name"])
 		page["forms"] = forms
 	return pages

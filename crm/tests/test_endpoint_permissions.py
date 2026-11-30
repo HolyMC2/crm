@@ -10,6 +10,7 @@ from crm.api import doc as doc_api
 from crm.fcrm.doctype.crm_deal.crm_deal import create_deal
 from crm.fcrm.doctype.crm_view_settings import crm_view_settings as views
 from crm.fcrm.doctype.erpnext_crm_settings import erpnext_crm_settings as erp
+from crm.lead_syncing.doctype.lead_sync_source import facebook
 
 SALES_USER = "permisos-vendedor@example.com"
 SALES_MANAGER = "permisos-gerente@example.com"
@@ -234,3 +235,30 @@ class TestCreateDeal(EndpointPermissionCase):
 			create_deal(self.deal_fields(SALES_USER))
 		frappe.set_user("Administrator")
 		self.assertEqual(frappe.db.count("CRM Deal"), before)
+
+
+class TestFacebookPages(EndpointPermissionCase):
+	def setUp(self):
+		super().setUp()
+		frappe.get_doc(
+			{
+				"doctype": "Facebook Page",
+				"page_name": "Tienda de prueba",
+				"id": "9990001",
+				"category": "Retail",
+				"account_id": "9990000",
+			}
+		).insert(ignore_permissions=True)
+
+	def test_storing_pages_needs_their_create_permission(self):
+		for user in (SALES_USER, CUSTOMER):
+			frappe.set_user(user)
+			with self.assertRaises(frappe.PermissionError):
+				facebook.fetch_and_store_pages_from_facebook("token-de-prueba")
+
+	def test_the_page_list_follows_read_permission(self):
+		frappe.set_user(SALES_USER)
+		with self.assertRaises(frappe.PermissionError):
+			facebook.get_pages_with_forms()
+		frappe.set_user(SALES_MANAGER)
+		self.assertIn("9990001", [page["id"] for page in facebook.get_pages_with_forms()])
