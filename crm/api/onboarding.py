@@ -3,7 +3,9 @@ import frappe
 
 @frappe.whitelist()
 def get_first_lead():
-	lead = frappe.get_all(
+	if not frappe.has_permission("CRM Lead", "read"):
+		return None
+	lead = frappe.get_list(
 		"CRM Lead",
 		filters={"converted": 0},
 		fields=["name"],
@@ -15,7 +17,9 @@ def get_first_lead():
 
 @frappe.whitelist()
 def get_first_deal():
-	deal = frappe.get_all(
+	if not frappe.has_permission("CRM Deal", "read"):
+		return None
+	deal = frappe.get_list(
 		"CRM Deal",
 		fields=["name"],
 		order_by="creation",

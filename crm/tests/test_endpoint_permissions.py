@@ -7,6 +7,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date, nowdate
 
 from crm.api import doc as doc_api
+from crm.api import onboarding
 from crm.api import settings as settings_api
 from crm.fcrm.doctype.crm_deal.crm_deal import create_deal
 from crm.fcrm.doctype.crm_products import crm_products
@@ -316,3 +317,14 @@ class TestExotelCall(EndpointPermissionCase):
 		frappe.set_user(CUSTOMER)
 		with self.assertRaises(frappe.PermissionError):
 			exotel.make_a_call("+525500000000", "+525511111111", "+525522222222")
+
+
+class TestOnboardingRecords(EndpointPermissionCase):
+	def test_the_first_deal_is_one_the_seller_may_read(self):
+		self.make_deal(SALES_MANAGER)
+		own = self.make_deal(SALES_USER)
+		frappe.set_user(SALES_USER)
+		self.assertEqual(onboarding.get_first_deal(), own)
+		frappe.set_user(CUSTOMER)
+		self.assertIsNone(onboarding.get_first_lead())
+		self.assertIsNone(onboarding.get_first_deal())
