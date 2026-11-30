@@ -9,6 +9,7 @@ from frappe.utils import add_to_date, nowdate
 from crm.api import doc as doc_api
 from crm.api import settings as settings_api
 from crm.fcrm.doctype.crm_deal.crm_deal import create_deal
+from crm.fcrm.doctype.crm_products import crm_products
 from crm.fcrm.doctype.crm_view_settings import crm_view_settings as views
 from crm.fcrm.doctype.erpnext_crm_settings import erpnext_crm_settings as erp
 from crm.lead_syncing.doctype.lead_sync_source import facebook
@@ -289,3 +290,21 @@ class TestEmailAccountSetup(EndpointPermissionCase):
 			settings_api.create_email_account(
 				{"service": "GMail", "email_id": "ventas@example.com", "password": "x"}
 			)
+
+
+class TestProductRate(EndpointPermissionCase):
+	def test_product_prices_need_product_read(self):
+		frappe.set_user(CUSTOMER)
+		with self.assertRaises(frappe.PermissionError):
+			crm_products.get_product_rate_details("PERMISOS-NO-EXISTE")
+		frappe.set_user(SALES_USER)
+		self.assertEqual(crm_products.get_product_rate_details("PERMISOS-NO-EXISTE")["rate"], None)
+
+	def test_a_deal_s_price_list_needs_read_on_the_deal(self):
+		other = self.make_deal(SALES_MANAGER)
+		frappe.set_user(SALES_USER)
+		with self.assertRaises(frappe.PermissionError):
+			crm_products.get_product_rate_details("PERMISOS-NO-EXISTE", deal=other)
+		self.assertEqual(
+			crm_products.get_product_rate_details("PERMISOS-NO-EXISTE", deal="new-crm-deal-1")["rate"], None
+		)

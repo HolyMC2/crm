@@ -32,6 +32,11 @@ class CRMProducts(Document):
 
 @frappe.whitelist()
 def get_product_rate_details(product_code: str, deal: str | None = None) -> dict:
+	frappe.has_permission("CRM Product", "read", throw=True)
+	if frappe.db.exists("CRM Product", product_code):
+		frappe.has_permission("CRM Product", "read", product_code, throw=True)
+	if deal and frappe.db.exists("CRM Deal", deal):
+		frappe.has_permission("CRM Deal", "read", deal, throw=True)
 	product = (
 		frappe.db.get_value("CRM Product", product_code, ["product_name", "standard_rate"], as_dict=True)
 		or {}
