@@ -7,6 +7,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date, nowdate
 
 from crm.api import doc as doc_api
+from crm.api import settings as settings_api
 from crm.fcrm.doctype.crm_deal.crm_deal import create_deal
 from crm.fcrm.doctype.crm_view_settings import crm_view_settings as views
 from crm.fcrm.doctype.erpnext_crm_settings import erpnext_crm_settings as erp
@@ -279,3 +280,12 @@ class TestSettingsActions(EndpointPermissionCase):
 		for action in actions:
 			with self.assertRaises(frappe.PermissionError):
 				action()
+
+
+class TestEmailAccountSetup(EndpointPermissionCase):
+	def test_only_who_may_create_an_account_tries_its_login(self):
+		frappe.set_user(SALES_USER)
+		with self.assertRaises(frappe.PermissionError):
+			settings_api.create_email_account(
+				{"service": "GMail", "email_id": "ventas@example.com", "password": "x"}
+			)
