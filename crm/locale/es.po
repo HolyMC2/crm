@@ -54714,3 +54714,35 @@ msgstr "Las tiendas no se pudieron abrir. Intenta otra vez."
 #: frontend/src/pages/Tiendas.vue
 msgid "no limit"
 msgstr "sin tope"
+
+#: frontend/src/pages/Tiendas.vue
+msgid "Shared expenses in the profit per store"
+msgstr "Gastos compartidos en la utilidad por tienda"
+
+#: frontend/src/pages/Tiendas.vue
+msgid "On their own line"
+msgstr "En su propia línea"
+
+#: frontend/src/pages/Tiendas.vue
+msgid "Spread by sales"
+msgstr "Repartidos por ventas"
+
+#: frontend/src/pages/Tiendas.vue
+msgid "Some stores share one cost center, so their profit reads together."
+msgstr "Algunas tiendas comparten un centro de costo y su utilidad sale junta."
+
+#: frontend/src/pages/Tiendas.vue
+msgid "Separate the profit per store"
+msgstr "Separar la utilidad por tienda"
+
+#: frontend/src/pages/Tiendas.vue
+msgid "This month: sales {0}, profit {1}"
+msgstr "Este mes: ventas {0}, utilidad {1}"
+
+#: frontend/src/pages/Tiendas.vue
+msgid "together with another store"
+msgstr "junto con otra tienda"
+
+#: frontend/src/pages/Tiendas.vue
+msgid "Each store now has its own profit."
+msgstr "Cada tienda ya lleva su propia utilidad."

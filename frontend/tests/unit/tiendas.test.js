@@ -60,13 +60,17 @@ globalThis.__ ??= (text, args = []) =>
   String(text).replace(/\{(\d+)\}/g, (_, index) => args[index] ?? '')
 
 const PAGE = {
-  ajustes: { encargados_asistente: 0 },
+  ajustes: { encargados_asistente: 0, gastos_compartidos: 'aparte' },
+  separar: true,
   tiendas: [
     {
       key: 'TIENDA1',
       label: 'Centro',
       company: 'Grupo Ejemplo',
       currency: 'USD',
+      ventas_mes: 12000,
+      utilidad_mes: 2500,
+      comparte_centro: true,
       registros: ['Caja Centro'],
       almacenes: ['Centro - GE'],
       cajas_fuertes: [{ name: 'CASH-SAFE-1', title: 'Caja fuerte Centro' }],
@@ -163,6 +167,40 @@ describe('Tiendas', () => {
     await flush()
     expect(state.error).toHaveBeenCalled()
     expect(sw().getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('says the month per store and separates the profit', async () => {
+    await mount()
+    const month = $('[data-tienda="TIENDA1"] [data-tienda-mes]').textContent
+    expect(month).toMatch(/12,000/)
+    expect(month).toMatch(/2,500/)
+    expect(month).toContain('together with another store')
+    state.call.mockResolvedValueOnce({ ...PAGE, separar: false })
+    $('[data-tiendas-separar] button').click()
+    await flush()
+    expect(state.call).toHaveBeenLastCalledWith(
+      'doco.erp_experience.tiendas.separar_utilidad',
+    )
+    expect($('[data-tiendas-separar]')).toBeNull()
+  })
+
+  it('picks how the shared expenses read', async () => {
+    await mount()
+    state.call.mockResolvedValueOnce({
+      ...PAGE,
+      ajustes: { ...PAGE.ajustes, gastos_compartidos: 'por_ventas' },
+    })
+    $('[data-testid="tiendas-gastos-por_ventas"]').click()
+    await flush()
+    expect(state.call).toHaveBeenLastCalledWith(
+      'doco.erp_experience.tiendas.guardar',
+      { cambios: { gastos_compartidos: 'por_ventas' } },
+    )
+    expect(
+      $('[data-testid="tiendas-gastos-por_ventas"]').getAttribute(
+        'aria-pressed',
+      ),
+    ).toBe('true')
   })
 
   it('says when there is no store', async () => {

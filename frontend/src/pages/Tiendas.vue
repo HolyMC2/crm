@@ -51,6 +51,37 @@
                 {{ managersLine }}
               </p>
             </div>
+            <div class="px-4 py-2" data-tiendas-utilidad>
+              <ChipRow
+                :label="__('Shared expenses in the profit per store')"
+                :options="[
+                  { value: 'aparte', label: __('On their own line') },
+                  { value: 'por_ventas', label: __('Spread by sales') },
+                ]"
+                :selected="[page.ajustes.gastos_compartidos || 'aparte']"
+                testid="tiendas-gastos"
+                @pick="(keys) => save({ gastos_compartidos: keys[0] })"
+              />
+              <div
+                v-if="page.separar"
+                class="flex flex-wrap items-center gap-3 py-2"
+                data-tiendas-separar
+              >
+                <p class="min-w-0 flex-1 text-sm text-ink-gray-7">
+                  {{
+                    __(
+                      'Some stores share one cost center, so their profit reads together.',
+                    )
+                  }}
+                </p>
+                <Button
+                  class="min-h-11"
+                  :label="__('Separate the profit per store')"
+                  :loading="busy.has('separar')"
+                  @click="separate"
+                />
+              </div>
+            </div>
           </ListGroup>
 
           <EmptyState
@@ -75,6 +106,9 @@
                 class="block text-sm text-ink-gray-6"
                 >{{ store.company }}</span
               >
+              <span class="num block text-sm text-ink-gray-7" data-tienda-mes>{{
+                monthLine(store)
+              }}</span>
             </li>
             <li
               v-if="store.registros.length"
@@ -158,6 +192,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Button, call, toast } from 'frappe-ui'
 import { AppBar, EmptyState, ListGroup, Switch } from '@/components/ui'
+import ChipRow from '@/components/asistente/ChipRow.vue'
 import { isMobile as isPhone } from '@/composables/breakpoint'
 import { errorText } from '@/utils/errorText'
 import { formatMoney } from '@/utils/display'
@@ -189,6 +224,29 @@ function reach(person, currency) {
     amount(person.tope_tarjeta, currency),
     amount(person.tope_dia, currency),
   ])
+}
+
+function monthLine(store) {
+  const line = __('This month: sales {0}, profit {1}', [
+    formatMoney(store.ventas_mes, store.currency),
+    formatMoney(store.utilidad_mes, store.currency),
+  ])
+  return store.comparte_centro
+    ? `${line} · ${__('together with another store')}`
+    : line
+}
+
+async function separate() {
+  if (busy.has('separar')) return
+  busy.add('separar')
+  try {
+    page.value = await call(API + 'separar_utilidad')
+    toast.success(__('Each store now has its own profit.'))
+  } catch (error) {
+    toast.error(errorText(error, __('It was not saved. Try again.')))
+  } finally {
+    busy.delete('separar')
+  }
 }
 
 async function load() {
