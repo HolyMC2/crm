@@ -56,6 +56,12 @@ repos:
             language: system
             always_run: true
             pass_filenames: false
+          - id: whitelist-permissions
+            name: whitelisted methods check permission or say why not
+            entry: python3 scripts/ci/check_whitelist_permissions.py
+            language: system
+            always_run: true
+            pass_filenames: false
           - id: eslint
             name: eslint
             entry: bash -c 'cd frontend && eslint --fix src/**/*.{js,ts,vue}'
