@@ -2,6 +2,14 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-11-29 — Más › Tiendas grows with the business: month profit, a new store, and the owner's other businesses (lanes utilidad-por-tienda, abrir-tienda, mis-negocios; not deployed)
+
+- **Why:** S50 «De una tienda a muchas» (doco P2, P4, P7). The page that P1 opened (each store, who runs it, the managers' switch) is where the owner runs the stores.
+- **Change:**
+  - Each store shows this month's sales and profit (and when it shares its cost center with another); «Gastos compartidos» picks how the business's own expenses read in the profit per store (on their own line, or spread by sales), and «Separar la utilidad por tienda» gives each store sharing one a cost center of its own (doco `tiendas.separar_utilidad`).
+  - «Abrir otra tienda» is the page's primary action: name, the model store and who runs it, «Revisar» shows what it makes, «Abrir la tienda» makes it (doco `abrir_tienda.preparar` / `abrir`).
+  - «Mostrar este negocio en mis otros negocios» (off): the owner's other businesses on Muelle see this one's sales, profit, cash and stock in their assistant (doco `assistant/negocios.py`).
+- **Tests:** `tests/unit/tiendas.test.js` (the month per store and the separation, the shared-expenses choice, opening a store, the businesses switch).
 ## 2026-11-29 — Every whitelisted method checks permission or says why not (lane crm-a7-permisos; not deployed)
 
 - **Why:** maturity scorecard A7 (`docs/MATURITY_2026_11_28.md`): A1–A6 shared one cause, a server that trusted what the SPA offered, and nothing stopped the next one.

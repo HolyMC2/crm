@@ -206,6 +206,26 @@ describe('Tiendas', () => {
     expect(sw().getAttribute('aria-checked')).toBe('true')
   })
 
+  it('the businesses switch says what the other businesses see', async () => {
+    await mount()
+    const sw = () => $('[data-tiendas-negocios] [role="switch"]')
+    const line = () => $('[data-tiendas-negocios-estado]').textContent
+    expect(sw().getAttribute('aria-checked')).toBe('false')
+    expect(line()).toContain('do not see this one')
+    state.call.mockResolvedValueOnce({
+      ...PAGE,
+      ajustes: { ...PAGE.ajustes, mostrar_en_mis_negocios: 1 },
+    })
+    sw().click()
+    await flush()
+    expect(state.call).toHaveBeenLastCalledWith(
+      'doco.erp_experience.tiendas.guardar',
+      { cambios: { mostrar_en_mis_negocios: 1 } },
+    )
+    expect(sw().getAttribute('aria-checked')).toBe('true')
+    expect(line()).toContain('sales, profit, cash and stock')
+  })
+
   it('says the month per store and separates the profit', async () => {
     await mount()
     const month = $('[data-tienda="TIENDA1"] [data-tienda-mes]').textContent

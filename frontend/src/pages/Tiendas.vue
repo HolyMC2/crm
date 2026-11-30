@@ -51,6 +51,23 @@
                 {{ managersLine }}
               </p>
             </div>
+            <div class="px-4 py-2">
+              <Switch
+                :model-value="Boolean(page.ajustes.mostrar_en_mis_negocios)"
+                :label="__('Show this business in my other businesses')"
+                :disabled="busy.has('mostrar_en_mis_negocios')"
+                data-tiendas-negocios
+                @update:model-value="
+                  (v) => save({ mostrar_en_mis_negocios: v ? 1 : 0 })
+                "
+              />
+              <p
+                class="pb-1 text-sm text-ink-gray-6"
+                data-tiendas-negocios-estado
+              >
+                {{ businessesLine }}
+              </p>
+            </div>
             <div class="px-4 py-2" data-tiendas-utilidad>
               <ChipRow
                 :label="__('Shared expenses in the profit per store')"
@@ -312,6 +329,14 @@ const managersLine = computed(() =>
         'Each manager does their store’s cash, waste, stock and team cards in their chat, up to their limits in Equipo; above them, it comes to you to approve.',
       )
     : __('Off: only you run the assistant’s cards.'),
+)
+
+const businessesLine = computed(() =>
+  page.value?.ajustes?.mostrar_en_mis_negocios
+    ? __(
+        'Your other businesses on Muelle see this one’s sales, profit, cash and stock in their assistant.',
+      )
+    : __('Off: your other businesses do not see this one.'),
 )
 
 function amount(value, currency) {

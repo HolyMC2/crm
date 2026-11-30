@@ -54695,6 +54695,15 @@ msgstr "Cada encargado hace en su chat las tarjetas de efectivo, mermas, entrada
 msgid "Off: only you run the assistant’s cards."
 msgstr "Apagado: solo tú haces las tarjetas del asistente."
 
+msgid "Show this business in my other businesses"
+msgstr "Mostrar este negocio en mis otros negocios"
+
+msgid "Your other businesses on Muelle see this one’s sales, profit, cash and stock in their assistant."
+msgstr "Tus otros negocios en Muelle ven en su asistente las ventas, la utilidad, el efectivo y el inventario de este."
+
+msgid "Off: your other businesses do not see this one."
+msgstr "Apagado: tus otros negocios no ven este."
+
 #: frontend/src/pages/Tiendas.vue
 msgid "No stores yet"
 msgstr "Todavía no hay tiendas"
