@@ -46,10 +46,12 @@ class FCRMSettings(Document):
 
 	@frappe.whitelist()
 	def restore_defaults(self, force: bool = False):
+		self.check_permission("write")
 		after_install(force)
 
 	@frappe.whitelist()
 	def restore_demo_data(self):
+		self.check_permission("write")
 		create_demo_data()
 
 	def validate(self):

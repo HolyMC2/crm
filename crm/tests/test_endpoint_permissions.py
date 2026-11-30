@@ -262,3 +262,20 @@ class TestFacebookPages(EndpointPermissionCase):
 			facebook.get_pages_with_forms()
 		frappe.set_user(SALES_MANAGER)
 		self.assertIn("9990001", [page["id"] for page in facebook.get_pages_with_forms()])
+
+
+class TestSettingsActions(EndpointPermissionCase):
+	def test_a_seller_who_reads_the_settings_cannot_run_their_actions(self):
+		frappe.set_user(SALES_USER)
+		erpnext = frappe.get_single("ERPNext CRM Settings")
+		fcrm = frappe.get_single("FCRM Settings")
+		actions = (
+			erpnext.run_product_sync,
+			erpnext.reset_erpnext_form_script,
+			erpnext.get_external_companies,
+			fcrm.restore_defaults,
+			fcrm.restore_demo_data,
+		)
+		for action in actions:
+			with self.assertRaises(frappe.PermissionError):
+				action()
