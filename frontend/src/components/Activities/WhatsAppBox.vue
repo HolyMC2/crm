@@ -99,13 +99,28 @@
 
   <!-- pending attach (catálogo photo etc.) — sent together with the edited text -->
   <div
-    v-if="mode === 'reply' && whatsapp.attach"
+    v-if="mode === 'reply' && (whatsapp.attach || attaching)"
     class="flex items-center px-3 pt-2 sm:px-10"
   >
     <span
+      v-if="attaching"
+      role="status"
       class="inline-flex items-center gap-1.5 rounded-full bg-surface-gray-2 px-2.5 py-1 text-xs text-ink-gray-7"
     >
-      📎 {{ __('Foto adjunta — se envía con tu mensaje') }}
+      📎 {{ __('Subiendo archivo…') }}
+    </span>
+    <span
+      v-else
+      class="inline-flex items-center gap-1.5 rounded-full bg-surface-gray-2 px-2.5 py-1 text-xs text-ink-gray-7"
+      data-testid="pending-attach"
+    >
+      📎
+      {{
+        __('{0} — se envía con tu mensaje', [
+          attachKindLabel(whatsapp.content_type || 'image') ||
+            attachKindLabel('document'),
+        ])
+      }}
       <button
         type="button"
         class="press text-[13px] leading-none"
@@ -156,7 +171,13 @@
   <!-- input row -->
   <div
     class="relative flex items-end gap-2 px-3 py-2.5 sm:px-10"
+    :class="dropping && 'bg-surface-gray-2'"
     v-bind="$attrs"
+    data-testid="composer-drop"
+    @dragenter.prevent="onDragOver"
+    @dragover.prevent="onDragOver"
+    @dragleave="onDragLeave"
+    @drop.prevent="onDrop"
   >
     <SlashCommandMenu
       v-if="slashEnabled && slashOpen"
@@ -316,6 +337,7 @@
       @focus="rows = isMobile ? 3 : 6"
       @blur="onBlur"
       @input="onTyping"
+      @paste="onPaste"
       @click="onCaretMove"
       @keydown="onSlashKeydown"
       @keydown.enter.stop="(e) => onEnter(e)"
@@ -493,6 +515,12 @@ import LucideTrash2 from '~icons/lucide/trash-2'
 import LucidePlus from '~icons/lucide/plus'
 import LucidePackage from '~icons/lucide/package'
 import { afterThread } from '@/utils/threadGate'
+import {
+  attachKind,
+  attachKindLabel,
+  attachProblem,
+  firstFile,
+} from '@/utils/composerAttach'
 
 const props = defineProps({
   doctype: { type: String, default: '' },
@@ -925,30 +953,91 @@ async function sendRecording() {
 // upload_file path as voice notes, then rides whatsapp.attach as a pending
 // image the agent can caption before sending (NOT auto-sent).
 const cameraInput = ref(null)
+// A file for the reply, filed on the record: its URL, or an error.
+async function uploadForReply(f, fallbackName) {
+  const fd = new FormData()
+  fd.append('file', f, f.name || fallbackName)
+  fd.append('is_private', '0')
+  fd.append('doctype', props.doctype)
+  fd.append('docname', doc.value.name || '')
+  const r = await fetch('/api/method/upload_file', {
+    method: 'POST',
+    headers: { 'X-Frappe-CSRF-Token': window.csrf_token || '' },
+    body: fd,
+    credentials: 'include',
+  })
+  const j = await r.json()
+  const url = j.message?.file_url
+  if (!r.ok || !url) throw new Error('upload failed')
+  return url
+}
+
 async function onCameraCapture(ev) {
   const f = ev.target?.files?.[0]
   ev.target.value = '' // same photo twice must re-fire change
   if (!f) return
   try {
-    const fd = new FormData()
-    fd.append('file', f, f.name || `foto-${Date.now()}.jpg`)
-    fd.append('is_private', '0')
-    fd.append('doctype', props.doctype)
-    fd.append('docname', doc.value.name || '')
-    const r = await fetch('/api/method/upload_file', {
-      method: 'POST',
-      headers: { 'X-Frappe-CSRF-Token': window.csrf_token || '' },
-      body: fd,
-      credentials: 'include',
-    })
-    const j = await r.json()
-    const url = j.message?.file_url
-    if (!r.ok || !url) throw new Error('upload failed')
-    whatsapp.value.attach = url
+    whatsapp.value.attach = await uploadForReply(f, `foto-${Date.now()}.jpg`)
     whatsapp.value.content_type = 'image'
     capture('whatsapp_camera_attach')
-  } catch (e) {
+  } catch {
     toast.error(__('No se pudo subir la foto'))
+  }
+}
+
+// A file dropped on the composer or pasted into it waits over the composer, like
+// the camera's photo, and goes out with the text. A file can only go to the
+// customer, so a note or a comment turns into the reply.
+const dropping = ref(false)
+const attaching = ref(false)
+let _dropLeave = null
+function carriesFiles(ev) {
+  return [...(ev.dataTransfer?.types || [])].includes('Files')
+}
+function onDragOver(ev) {
+  if (!carriesFiles(ev) || recording.value) return
+  clearTimeout(_dropLeave)
+  dropping.value = true
+}
+function onDragLeave() {
+  // dragleave fires when the pointer crosses into a child; settle on the next frame.
+  clearTimeout(_dropLeave)
+  _dropLeave = setTimeout(() => (dropping.value = false), 60)
+}
+function onDrop(ev) {
+  dropping.value = false
+  if (!carriesFiles(ev) || recording.value) return
+  const { file, more } = firstFile(ev.dataTransfer)
+  attachDropped(file, more, 'drop')
+}
+function onPaste(ev) {
+  if (mode.value !== 'reply' || recording.value) return
+  const { file, more } = firstFile(ev.clipboardData)
+  if (!file) return // plain text pastes as usual
+  ev.preventDefault()
+  attachDropped(file, more, 'paste')
+}
+async function attachDropped(file, more, how) {
+  if (!file || attaching.value) return
+  const problem = attachProblem(file)
+  if (problem) return toast.error(problem)
+  mode.value = 'reply'
+  attaching.value = true
+  const kind = attachKind(file)
+  try {
+    const url = await uploadForReply(file, `archivo-${Date.now()}`)
+    whatsapp.value.attach = url
+    whatsapp.value.content_type = kind
+    if (more)
+      toast.success(
+        __('Va el primer archivo; manda los demás en otro mensaje.'),
+      )
+    nextTick(() => composerEl()?.focus())
+    capture(`whatsapp_${how}_attach`)
+  } catch {
+    toast.error(__('No se pudo subir el archivo'))
+  } finally {
+    attaching.value = false
   }
 }
 

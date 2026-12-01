@@ -2,7 +2,8 @@
 // The composer's «Fotos del taller»: offered on a deal or lead conversation of a
 // tenant with Taller (the «+» menu), never on an unassigned thread; the
 // Reparación tab's «Enviar al chat» opens it on that same deal's conversation.
-// And its saved replies and templates: one button, never rows of chips.
+// And its saved replies and templates: one button, never rows of chips. And a
+// file dropped on it waits over the composer as the reply’s attachment.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, reactive } from 'vue'
 
@@ -313,5 +314,71 @@ describe('WhatsApp composer replies and templates', () => {
       ...root.querySelectorAll('[data-testid="attach-menu"] button'),
     ].map((b) => b.textContent.trim())
     expect(items).toContain('Catálogo')
+  })
+})
+
+describe('WhatsApp composer: a dropped file', () => {
+  const MB = 1024 * 1024
+  const zone = () => root.querySelector('[data-testid="composer-drop"]')
+  const chip = () => root.querySelector('[data-testid="pending-attach"]')
+  let fetchSpy, toast
+  beforeEach(async () => {
+    ;({ toast } = await import('frappe-ui'))
+    toast.error.mockReset()
+    toast.success.mockReset()
+    fetchSpy = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ message: { file_url: '/files/cotizacion.pdf' } }),
+    }))
+    vi.stubGlobal('fetch', fetchSpy)
+  })
+  afterEach(() => vi.unstubAllGlobals())
+  function drop(files) {
+    const event = new Event('drop', { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'dataTransfer', {
+      value: { types: ['Files'], files },
+    })
+    zone().dispatchEvent(event)
+    return event
+  }
+  const pdf = (size = 200 * 1024) =>
+    new File([new Uint8Array(size)], 'cotizacion.pdf', {
+      type: 'application/pdf',
+    })
+
+  it('waits over the composer as the reply’s file, filed on the record', async () => {
+    await mount()
+    expect(drop([pdf()]).defaultPrevented).toBe(true)
+    await settle()
+    expect(fetchSpy).toHaveBeenCalledOnce()
+    const [url, init] = fetchSpy.mock.calls[0]
+    expect(url).toBe('/api/method/upload_file')
+    expect(init.body.get('doctype')).toBe('CRM Deal')
+    expect(init.body.get('docname')).toBe('DEAL-1')
+    expect(chip().textContent).toContain('Archivo adjunto')
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it('takes the first of several and says so', async () => {
+    await mount()
+    drop([pdf(), pdf()])
+    await settle()
+    expect(fetchSpy).toHaveBeenCalledOnce()
+    expect(toast.success).toHaveBeenCalledWith(
+      'Va el primer archivo; manda los demás en otro mensaje.',
+    )
+  })
+
+  it('refuses a photo past WhatsApp’s limit before uploading it', async () => {
+    await mount()
+    drop([
+      new File([new Uint8Array(6 * MB)], 'foto.png', { type: 'image/png' }),
+    ])
+    await settle()
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledWith(
+      'WhatsApp acepta fotos de hasta 5 MB; este pesa 6.0 MB.',
+    )
+    expect(chip()).toBeNull()
   })
 })
