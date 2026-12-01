@@ -665,6 +665,69 @@
               {{ photosSaid?.text }}
             </p>
           </section>
+          <!-- «Supervisa la caja»: the owner's switch; on gives the register's
+               supervisor role on top of the person's puesto. -->
+          <section
+            v-if="person.caja"
+            class="px-4"
+            aria-labelledby="equipo-caja"
+            data-testid="equipo-caja"
+          >
+            <h2
+              id="equipo-caja"
+              class="pb-1 text-base font-semibold text-ink-gray-9"
+            >
+              {{ __('Register', null, 'Equipo') }}
+            </h2>
+            <div class="flex min-h-14 items-center gap-3 py-2">
+              <label
+                for="equipo-caja-switch"
+                class="flex min-w-0 flex-1 flex-col"
+              >
+                <span class="text-base text-ink-gray-9">{{
+                  __('Supervises the register')
+                }}</span>
+                <span class="text-sm text-ink-gray-6">{{
+                  __(
+                    "Sees every cashier's sales, continues their tickets, closes their shift and authorizes what the register asks a supervisor for.",
+                  )
+                }}</span>
+              </label>
+              <AjustesSwitch
+                id="equipo-caja-switch"
+                :model-value="person.caja.on"
+                :label="__('Supervises the register')"
+                :disabled="!person.caja.can_change || registerBusy"
+                :aria-describedby="
+                  person.caja.reason ? 'equipo-caja-motivo' : undefined
+                "
+                @update:model-value="setRegister"
+              />
+            </div>
+            <p
+              v-if="person.caja.reason"
+              id="equipo-caja-motivo"
+              class="text-sm text-ink-gray-6"
+            >
+              {{ person.caja.reason }}
+            </p>
+            <p
+              v-if="registerSaid?.error"
+              role="alert"
+              class="text-sm text-ink-red-7"
+              data-testid="equipo-caja-dicho"
+            >
+              {{ registerSaid.text }}
+            </p>
+            <p
+              v-else
+              aria-live="polite"
+              class="text-sm text-ink-green-8"
+              data-testid="equipo-caja-dicho"
+            >
+              {{ registerSaid?.text }}
+            </p>
+          </section>
           <!-- «Límites»: how far this person goes on their own (the discount at
                the register…), from the apps that enforce them; owner only. -->
           <section
@@ -867,6 +930,9 @@ const moneySaid = ref(null)
 const photosBusy = ref(false)
 // The photos switch's last answer, said beside it: {text, error}.
 const photosSaid = ref(null)
+const registerBusy = ref(false)
+// The register switch's last answer, said beside it: {text, error}.
+const registerSaid = ref(null)
 const limitBusy = ref(false)
 // The limits' last answer, said under them: {text, error}.
 const limitSaid = ref(null)
@@ -1243,6 +1309,30 @@ async function setPhotos(allow) {
     photosSaid.value = { text: problemOf(error).detail, error: true }
   } finally {
     photosBusy.value = false
+  }
+}
+async function setRegister(allow) {
+  const caja = person.value?.caja
+  if (!caja?.can_change || registerBusy.value) return
+  const before = caja.on
+  caja.on = allow
+  registerBusy.value = true
+  registerSaid.value = null
+  try {
+    const answer = await equipoApi(
+      'doco.erp_experience.equipo.set_register_supervisor',
+      {
+        user: person.value.user,
+        allow: allow ? 1 : 0,
+      },
+    )
+    if (answer?.caja) person.value.caja = answer.caja
+    registerSaid.value = { text: answer?.message || '', error: false }
+  } catch (error) {
+    caja.on = before
+    registerSaid.value = { text: problemOf(error).detail, error: true }
+  } finally {
+    registerBusy.value = false
   }
 }
 async function setLimit(row, value) {

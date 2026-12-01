@@ -22776,6 +22776,19 @@ msgid "Sees the money of the business"
 msgstr "Ve el dinero del negocio"
 
 #: frontend/src/pages/EquipoPersona.vue
+msgctxt "Equipo"
+msgid "Register"
+msgstr "Caja"
+
+#: frontend/src/pages/EquipoPersona.vue
+msgid "Supervises the register"
+msgstr "Supervisa la caja"
+
+#: frontend/src/pages/EquipoPersona.vue
+msgid "Sees every cashier's sales, continues their tickets, closes their shift and authorizes what the register asks a supervisor for."
+msgstr "Ve las ventas de todos los cajeros, sigue sus tickets, cierra su turno y autoriza lo que la caja le pide a un supervisor."
+
+#: frontend/src/pages/EquipoPersona.vue
 msgid "Takes product photos"
 msgstr "Toma fotos de productos"
 
