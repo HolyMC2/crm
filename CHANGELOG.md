@@ -2,6 +2,14 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-01 — Paste and drop files into «Pregúntale a Muelle» (lane pegar-archivos, with taller and doco; not deployed)
+
+- **Why:** Marco 12-01: paste photos from the clipboard and files into the books bot on every path (shell, Taller, Desk). The shell's sheet took files only from «+».
+- **Change:** `AssistantComposer.vue` + `assistantFiles.js` (`pastedFiles`, `draggingFiles`, `clipboardText`): a screenshot, a copied photo or files copied in the file manager paste into the composer, and files dropped anywhere on the dock, sheet or workspace attach. They wait with the picked ones (up to five) until the message goes. Cells copied from a spreadsheet still paste as text; a card's own field keeps its paste. Without the clip (`can_attach`, owner only) a paste or drop gets the same reason as «+». The drop shows «Suelta los archivos para adjuntarlos» on the composer.
+- **Commit:** 02004a9d1.
+- **Tests:** `tests/unit/assistantFiles.test.js` (+7: screenshot, «Copy image», file-manager copy with paths, spreadsheet cells, items-only clipboards, drags), `tests/unit/assistantComposer.test.js` (+8: paste waits with the note, several pastes add up, text stays text, paste on the conversation, refusal, drop anywhere, drag leave, refused drop).
+- **Migrate:** none. Rollback: revert.
+
 ## 2026-12-01 — Settings › Assistant lists the supplier names it learned (lane alias-proveedores-spa, with doco captura-vendedor; not deployed)
 
 - **Why:** a printed name learned from one wrong answer («DANIEL OMAR FIGUEROA BURCIAGA → XMovil») booked two Perfeccel tickets ($51.9k) on XMovil for months, and nobody could see it.
