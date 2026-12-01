@@ -14,6 +14,15 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Why:** the customer bot now lets the customer have the last word after «ok» or «👍» (doco_marketing `customer_agent.stays_quiet`). The owner's test chat must show that too.
 - **Change:** `decisionText` says «No contestaría: el cliente solo cerró la plática.» for the `quiet` decision.
 - **Tests:** `tests/unit/asistenteClientes.test.js` (6).
+## 2026-11-30 — Chatwoot parity: «Mejorar el texto», a file dropped on the reply, «escribiendo…» and «Visto» for the customer (lane chatwoot-paridad, with doco_marketing, frappe_whatsapp and muelle-storefront; not deployed)
+
+- **Why:** «work towards chatwoot parity». What Chatwoot 4.11–4.20.2 has and the inbox lacked (`docs/CHATWOOT_PARITY.md`): Copilot's rewrite tools, the typing indicator and read receipts, and drag-and-drop attachments.
+- **Change:**
+  - «Mejorar el texto» (pencil icon) in both composers while there is a draft and Marketing AI is on: «Que se entienda mejor», «Corregir ortografía», «Más corto», «Más amable», «Más formal». The draft is replaced, with «Deshacer»; a draft changed while the server answers keeps the person's words (`components/doco/inbox/RewriteMenu.vue`, doco_marketing `rewrite_reply`).
+  - A file dropped on the WhatsApp composer or pasted into it waits over the composer and goes with the text, as WhatsApp Cloud takes it (JPEG/PNG photo, MP4/3GP video, audio, the rest as a file); a file past Meta's limit is refused before it uploads (`utils/composerAttach.js`).
+  - Settings › Customer inbox › «What the customer sees», both off: «Show the customer when someone is writing to them» and «Mark messages from the customer as read when someone opens the chat». `crm.api.conversation_signals`: only a person who may answer sends one, «escribiendo…» only on their own or nobody's conversation with a person in control, inside the 24-hour window, throttled per conversation; a short-queue job takes the conversation fence (a send in flight wins) and lends the owning transport an exact grant (WhatsApp `status: read` + `typing_indicator` on the customer's newest message; Messenger/Instagram `sender_action` while this app has the thread; Webchat through its history read). Nothing is stored or retried.
+- **Commits:** 5c0a287b1, 44764e23d, f2eea10bb, 822f37a47.
+- **Tests:** vitest `rewriteMenu`, `composerAttach`, `customerSignals`, the drop cases in `whatsappBoxTallerPhotos` (full run 6961 passed); site `crm.tests.test_conversation_signals` and `test_webchat` on a `full-retail` lease; `test_conversation_signals_pure.py`. Bundle: entry 159.0 KB, CSS 68.1 KB.
 
 ## 2026-11-30 — Equipo › persona «Supervisa la caja» (lane supervisa-caja, with doco and posawesome; not deployed)
 
