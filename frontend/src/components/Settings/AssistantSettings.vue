@@ -110,6 +110,21 @@
           class="!w-56"
         />
       </div>
+      <div class="flex items-center justify-between gap-4 py-3 px-2">
+        <div class="flex flex-col">
+          <div class="text-p-base-medium text-ink-gray-7 truncate">
+            {{ __('Hand off when it gets stuck') }}
+          </div>
+          <div class="text-p-sm text-ink-gray-5">
+            {{
+              __(
+                'If the default model gets stuck on a question (two errors, an empty answer or «I cannot see it»), the money model finishes that answer.',
+              )
+            }}
+          </div>
+        </div>
+        <Switch v-model="relevoOn" />
+      </div>
       <div class="h-px border-t mx-2 border-outline-elevation-2" />
       <AssistantSupplierNames />
     </div>
@@ -133,6 +148,7 @@ const FIELDS = [
   'assistant_money_path',
   'assistant_money_model',
   'assistant_money_effort',
+  'assistant_relevo_off',
 ]
 const MONEY_MODEL = 'claude-opus-5-5'
 const MODELS = [
@@ -153,6 +169,14 @@ const moneyOn = computed({
   },
   set: (on) => {
     settings.doc.assistant_money_path = on ? 1 : 0
+  },
+})
+
+// Stored as its inverse (assistant/relevo.py): a Check never saved reads 0, which means on.
+const relevoOn = computed({
+  get: () => !Number(settings.doc?.assistant_relevo_off || 0),
+  set: (on) => {
+    settings.doc.assistant_relevo_off = on ? 0 : 1
   },
 })
 

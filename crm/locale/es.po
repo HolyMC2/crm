@@ -34528,6 +34528,14 @@ msgid "Recommended: high."
 msgstr "Recomendado: alto."
 
 #: frontend/src/components/Settings/AssistantSettings.vue
+msgid "Hand off when it gets stuck"
+msgstr "Relevo si se atora"
+
+#: frontend/src/components/Settings/AssistantSettings.vue
+msgid "If the default model gets stuck on a question (two errors, an empty answer or «I cannot see it»), the money model finishes that answer."
+msgstr "Si el modelo por defecto se atora en una pregunta (dos errores, una respuesta vacía o «no puedo verlo»), el modelo de dinero termina esa respuesta."
+
+#: frontend/src/components/Settings/AssistantSettings.vue
 msgid "Same as the assistant"
 msgstr "El mismo del asistente"
 
