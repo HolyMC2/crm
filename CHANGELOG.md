@@ -8,6 +8,11 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Change:** Ajustes › Asistente para clientes: the owner's list «Nunca le dice a un cliente» (one name per line), with one chip per kind the shop already keeps (`28 proveedores`, `27 herramientas`…). Review rows say «Asistente: menciona «UnlockTool», IMEI; revísala antes de mandarla» and the same for a technician's answer; «Probar» says «Esperaría revisión: menciona …».
 - **Tests:** `tests/unit/agentDraft.test.js` +1, `tests/unit/asistenteClientes.test.js` +2.
 - **Migrate:** none. Rollback: revert.
+## 2026-12-01 — Bancos › Transferencias: the cards customers transfer to and the WhatsApp line for receipts (lane comprobante-waba, with doco and posawesome; not deployed)
+
+- **Why:** Doco prod 2026-12-01: customers transfer to the BBVA debit card, which Banxico finds only when asked with the card, and Marco wants the receipt sent to the shop's WhatsApp as the bank's PDF.
+- **Change:** `TransferenciasAjustesSheet.vue`: each receiving account lists its cards («Tarjeta •0002», two taps to take one off) and adds one with its 16 digits checked as they are typed (`tarjetaValida`, doco `guardar_tarjetas`); «Comprobantes por WhatsApp» on or off and, with two or more lines, which one the PDF goes to. `TransferenciaSheet.vue`: a check that came by WhatsApp says so («Llegó por WhatsApp •4567», «La tomó en caja»), the number the receipt named («Enviada a») and opens the PDF.
+- **Tests:** `tests/unit/transferencias.test.js` (+4: card check digit, add a card with the ones it has, two-tap removal, picking the line); look guards green; `vite build` within budget (CSS 68.1 KB); shots at 305/412/1280, light and dark, in the lane's `.scratch/shots`.
 
 ## 2026-12-01 — Paste and drop files into «Pregúntale a Muelle» (lane pegar-archivos, with taller and doco; not deployed)
 
