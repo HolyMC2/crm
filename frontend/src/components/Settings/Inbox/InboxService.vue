@@ -102,6 +102,38 @@
       />
     </section>
 
+    <section
+      v-if="'show_typing_to_customer' in doc"
+      :aria-labelledby="`${id}-customer`"
+      class="flex flex-col gap-2"
+    >
+      <h3 :id="`${id}-customer`" class="title-face text-lg font-semibold">
+        {{ __('What the customer sees') }}
+      </h3>
+      <SettingSwitch
+        v-model="doc.show_typing_to_customer"
+        :label="__('Show the customer when someone is writing to them')"
+        :description="
+          __(
+            'WhatsApp, Messenger, Instagram and the web chat show «escribiendo…» while the person who answers types. On WhatsApp it also marks their last message as read.',
+          )
+        "
+      />
+      <SettingSwitch
+        v-model="doc.send_read_receipts"
+        :label="
+          __(
+            'Mark messages from the customer as read when someone opens the chat',
+          )
+        "
+        :description="
+          __(
+            'WhatsApp shows the blue ticks, Messenger and Instagram «Visto», and the web chat «Visto».',
+          )
+        "
+      />
+    </section>
+
     <section :aria-labelledby="`${id}-csat`" class="flex flex-col gap-2">
       <h3 :id="`${id}-csat`" class="title-face text-lg font-semibold">
         {{ __('Customer satisfaction') }}

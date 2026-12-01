@@ -2,6 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, reactive } from 'vue'
 const api = vi.hoisted(() => ({ call: vi.fn() }))
 vi.mock('frappe-ui', () => ({ call: (...args) => api.call(...args) }))
+// «Escribiendo…» and «Visto» have their own test (customerSignals.test.js); the
+// sends here count only the composer's own calls.
+vi.mock('@/composables/customerSignals', () => ({
+  sendCustomerSignal: () => false,
+}))
 import Composer from '@/components/Inbox/ConversationComposer.vue'
 import Outbox from '@/components/Inbox/ConversationOutbox.vue'
 const actor = 'operator@example.invalid'

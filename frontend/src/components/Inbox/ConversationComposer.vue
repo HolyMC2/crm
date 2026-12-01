@@ -17,6 +17,8 @@
           :aria-invalid="!pending && !!problem"
           :aria-describedby="`${id}-rules`"
           aria-label="Texto de respuesta"
+          @input="onTyping"
+          @focus="markRead"
         />
       </label>
       <div :id="`${id}-rules`" aria-live="polite">
@@ -86,6 +88,7 @@ import {
   useId,
 } from 'vue'
 import { call } from 'frappe-ui'
+import { sendCustomerSignal } from '@/composables/customerSignals'
 import CannedReplyPicker from '@/components/doco/inbox/CannedReplyPicker.vue'
 // «Mejorar el texto» lives in the marketing add-on, like the saved replies.
 const RewriteMenu = defineAsyncComponent(
@@ -156,9 +159,26 @@ const problem = computed(() =>
     ? `La respuesta supera el límite de ${maxLength.value} caracteres de este canal.`
     : textProblem(body.value, STRICT.includes(provider.value)),
 )
+// «Escribiendo…» and «Visto» for the customer, when the shop turned them on; the
+// server decides whether this person may send them.
+const signalTarget = () =>
+  props.conversation?.name ? { conversation: props.conversation.name } : null
+function onTyping() {
+  if (eligible.value && body.value.trim())
+    sendCustomerSignal('typing', signalTarget())
+}
+function markRead() {
+  sendCustomerSignal('read', signalTarget())
+}
+function onVisible() {
+  if (!document.hidden) markRead()
+}
+watch(() => props.conversation?.name, markRead, { immediate: true })
+document.addEventListener('visibilitychange', onVisible)
 onUnmounted(() => {
   epoch++
   emit('pending', false)
+  document.removeEventListener('visibilitychange', onVisible)
 })
 const owner = computed(
   () =>

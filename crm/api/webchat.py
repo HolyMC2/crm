@@ -644,11 +644,20 @@ def _history(session, conversation, cursor=None):
 	)
 	selected = rows[:PAGE_SIZE]
 	state = frappe.db.get_value("CRM Conversation", conversation, "control_state", for_update=True)
-	return {
+	out = {
 		"messages": [_message_projection(row) for row in reversed(selected)],
 		"next_cursor": selected[-1].name if len(rows) > PAGE_SIZE else None,
 		"control_state": state if state in {"Human", "Bot", "Paused", "Closed"} else None,
 	}
+	if cursor is None:
+		# «Escribiendo…» and «Visto», only for the switches the shop turned on.
+		from crm.api.conversation_signals import webchat_state
+
+		signals = webchat_state(conversation)
+		if signals.get("seen_at"):
+			signals["seen_at"] = _public_time(signals["seen_at"])
+		out.update(signals)
+	return out
 
 
 # Security review: Exact Guest JSON plus constant-time capability/session/expiry checks in _visitor; no cross-session history.

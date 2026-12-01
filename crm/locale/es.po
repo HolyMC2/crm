@@ -54801,3 +54801,36 @@ msgstr "{0} ya está abierta."
 #: frontend/src/pages/Tiendas.vue
 msgid "It was not opened. Try again."
 msgstr "No se abrió. Intenta otra vez."
+
+#: crm/fcrm/doctype/crm_inbox_settings/crm_inbox_settings.json
+#: frontend/src/components/Settings/Inbox/InboxService.vue
+msgid "What the customer sees"
+msgstr "Lo que ve el cliente"
+
+#: crm/fcrm/doctype/crm_inbox_settings/crm_inbox_settings.json
+#: frontend/src/components/Settings/Inbox/InboxService.vue
+msgid "Show the customer when someone is writing to them"
+msgstr "Mostrar al cliente cuando alguien le está escribiendo"
+
+#: crm/fcrm/doctype/crm_inbox_settings/crm_inbox_settings.json
+#: frontend/src/components/Settings/Inbox/InboxService.vue
+msgid "WhatsApp, Messenger, Instagram and the web chat show «escribiendo…» while the person who answers types. On WhatsApp it also marks their last message as read."
+msgstr "WhatsApp, Messenger, Instagram y el chat de la página muestran «escribiendo…» mientras escribe quien atiende. En WhatsApp también marca como leído su último mensaje."
+
+#: crm/fcrm/doctype/crm_inbox_settings/crm_inbox_settings.json
+#: frontend/src/components/Settings/Inbox/InboxService.vue
+msgid "Mark messages from the customer as read when someone opens the chat"
+msgstr "Marcar como leídos los mensajes del cliente cuando alguien abre el chat"
+
+#: crm/fcrm/doctype/crm_inbox_settings/crm_inbox_settings.json
+#: frontend/src/components/Settings/Inbox/InboxService.vue
+msgid "WhatsApp shows the blue ticks, Messenger and Instagram «Visto», and the web chat «Visto»."
+msgstr "WhatsApp muestra las palomitas azules; Messenger, Instagram y el chat de la página, «Visto»."
+
+#: crm/api/conversation_signals.py
+msgid "Invalid conversation signal."
+msgstr "Aviso de conversación no válido."
+
+#: crm/api/conversation_signals.py
+msgid "Conversation signals are sent by the worker."
+msgstr "Los avisos de la conversación solo los envía el proceso en segundo plano."

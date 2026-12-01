@@ -334,7 +334,7 @@
       class="min-h-8 w-full"
       :rows="rows"
       :placeholder="placeholder"
-      @focus="rows = isMobile ? 3 : 6"
+      @focus="(rows = isMobile ? 3 : 6), markRead()"
       @blur="onBlur"
       @input="onTyping"
       @paste="onPaste"
@@ -515,6 +515,7 @@ import LucideTrash2 from '~icons/lucide/trash-2'
 import LucidePlus from '~icons/lucide/plus'
 import LucidePackage from '~icons/lucide/package'
 import { afterThread } from '@/utils/threadGate'
+import { sendCustomerSignal } from '@/composables/customerSignals'
 import {
   attachKind,
   attachKindLabel,
@@ -1103,9 +1104,50 @@ function onTyping(e) {
   if (
     mode.value === 'reply' &&
     ['CRM Deal', 'CRM Lead'].includes(props.doctype)
-  )
+  ) {
     notifyTyping()
+    if (content.value.trim()) sendCustomerSignal('typing', customerTarget())
+  }
 }
+
+// «Escribiendo…» and «Visto» for the customer, when the shop turned them on
+// (Ajustes › Bandeja de clientes). The thread's own WhatsApp conversation; the
+// server decides whether this person may send them.
+function customerTarget() {
+  if (!['CRM Deal', 'CRM Lead'].includes(props.doctype) || !doc.value?.name)
+    return null
+  return {
+    reference_doctype: props.doctype,
+    reference_name: doc.value.name,
+    phone: props.toOverride || doc.value.mobile_no || '',
+    ...(props.whatsappAccount
+      ? { whatsapp_account: props.whatsappAccount }
+      : {}),
+  }
+}
+function markRead() {
+  sendCustomerSignal('read', customerTarget())
+}
+function onVisible() {
+  if (!document.hidden) markRead()
+}
+watch(
+  () => [doc.value?.name, props.toOverride, props.whatsappAccount],
+  markRead,
+  { immediate: true },
+)
+// A customer message arriving while the chat is open is read too.
+watch(
+  () =>
+    Array.isArray(whatsapp.value?.data)
+      ? whatsapp.value.data.filter((row) => row?.type === 'Incoming').length
+      : 0,
+  (count, before) => count > before && markRead(),
+)
+document.addEventListener('visibilitychange', onVisible)
+onBeforeUnmount(() =>
+  document.removeEventListener('visibilitychange', onVisible),
+)
 
 function onEnter(event) {
   if (slashOpen.value && slash.onKeydown(event)) return

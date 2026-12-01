@@ -7,6 +7,11 @@ const context = vi.hoisted(() => ({
   conversation: null,
 }))
 vi.mock('frappe-ui', () => ({ call: (...args) => context.call(...args) }))
+// «Escribiendo…» and «Visto» have their own test (customerSignals.test.js); the
+// sends here count only the composer's own calls.
+vi.mock('@/composables/customerSignals', () => ({
+  sendCustomerSignal: () => false,
+}))
 vi.mock('vue-router', () => ({
   useRoute: () => ({ query: { conversation: 'conv-ig' } }),
   useRouter: () => ({ replace: context.replace }),

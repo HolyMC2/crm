@@ -1,7 +1,7 @@
 {
  "actions": [],
  "creation": "2026-11-03 15:00:00.000000",
- "modified": "2026-11-27 10:00:00.000000",
+ "modified": "2026-11-30 20:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -49,6 +49,9 @@
   "csat_enabled",
   "csat_message",
   "csat_valid_days",
+  "section_customer_view",
+  "show_typing_to_customer",
+  "send_read_receipts",
   "section_assign",
   "auto_assign_enabled",
   "auto_assign_max_open",
@@ -131,6 +134,25 @@
    "label": "Rating link valid for (days)",
    "default": "7",
    "non_negative": 1
+  },
+  {
+   "fieldname": "section_customer_view",
+   "fieldtype": "Section Break",
+   "label": "What the customer sees"
+  },
+  {
+   "fieldname": "show_typing_to_customer",
+   "fieldtype": "Check",
+   "label": "Show the customer when someone is writing to them",
+   "default": "0",
+   "description": "WhatsApp, Messenger, Instagram and the web chat show «escribiendo…» while the person who answers types. On WhatsApp it also marks their last message as read."
+  },
+  {
+   "fieldname": "send_read_receipts",
+   "fieldtype": "Check",
+   "label": "Mark messages from the customer as read when someone opens the chat",
+   "default": "0",
+   "description": "WhatsApp shows the blue ticks, Messenger and Instagram «Visto», and the web chat «Visto»."
   },
   {
    "fieldname": "section_assign",
