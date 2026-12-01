@@ -22,3 +22,52 @@ export function fileSizeText(bytes) {
 export function canSendDraft(draft, files = []) {
   return Boolean(String(draft || '').trim() || files?.length)
 }
+
+/** One kind of a paste's text («text/plain»), or '' when it has none. */
+export function clipboardText(data, type) {
+  try {
+    return String(data?.getData?.(type) || '')
+  } catch {
+    return ''
+  }
+}
+
+// A file manager's copy and a browser's «Copy image» may bring the files'
+// paths or the picture's address as text: that text only names the files.
+const ADDRESS = /^(file:\/\/|https?:\/\/\S+$|\/|~\/|[A-Za-z]:\\)/
+
+function onlyAddresses(text) {
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('#'))
+  return lines.length > 0 && lines.every((line) => ADDRESS.test(line))
+}
+
+/** The files a paste brings, or none when it is text to type. A screenshot,
+ *  a «Copy image» from a page or a chat, a file copied in the file manager:
+ *  files. A selection copied from a spreadsheet or a document also brings a
+ *  picture of itself beside its text; the text is what was meant, so it pastes
+ *  as text. (The Desk bubble reads a paste the same way: assistant_bubble.js
+ *  pastedFiles.) */
+export function pastedFiles(data) {
+  if (!data) return []
+  let files = Array.from(data.files || [])
+  if (!files.length)
+    files = Array.from(data.items || [])
+      .filter((item) => item?.kind === 'file')
+      .map((item) => item.getAsFile?.())
+      .filter(Boolean)
+  if (!files.length) return []
+  const text = clipboardText(data, 'text/plain').trim()
+  if (text && files.every(isImageFile) && !onlyAddresses(text)) return []
+  return files
+}
+
+/** Whether a drag carries files (while it moves, the browser shows only the
+ *  kinds it carries, not the files themselves). */
+export function draggingFiles(dataTransfer) {
+  if (!dataTransfer) return false
+  if (Array.from(dataTransfer.types || []).includes('Files')) return true
+  return Boolean(dataTransfer.files?.length)
+}

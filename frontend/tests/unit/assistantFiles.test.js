@@ -8,8 +8,10 @@ import {
   ASSISTANT_FILE_ACCEPT,
   ASSISTANT_MAX_FILES,
   canSendDraft,
+  draggingFiles,
   fileSizeText,
   isImageFile,
+  pastedFiles,
 } from '@/components/assistant/assistantFiles'
 import {
   _resetAssistant,
@@ -88,6 +90,101 @@ describe('assistant file rules', () => {
 
   it('takes up to five files in one message, as the Desk composer does', () => {
     expect(ASSISTANT_MAX_FILES).toBe(5)
+  })
+})
+
+// what a paste event carries: its files and its text by type
+function clipboard({ files = [], text = {}, items } = {}) {
+  return {
+    files,
+    items,
+    types: [...Object.keys(text), ...(files.length ? ['Files'] : [])],
+    getData: (type) => text[type] || '',
+  }
+}
+
+describe('what a paste brings', () => {
+  const shot = () => new File(['png'], 'image.png', { type: 'image/png' })
+
+  it('a screenshot is a file', () => {
+    const file = shot()
+    expect(pastedFiles(clipboard({ files: [file] }))).toEqual([file])
+  })
+
+  it('«Copy image» from a page is a file, with its markup or its address beside it', () => {
+    const file = shot()
+    expect(
+      pastedFiles(
+        clipboard({
+          files: [file],
+          text: { 'text/html': '<img src="https://x.test/a.png">' },
+        }),
+      ),
+    ).toEqual([file])
+    expect(
+      pastedFiles(
+        clipboard({
+          files: [file],
+          text: { 'text/plain': 'https://x.test/a.png' },
+        }),
+      ),
+    ).toEqual([file])
+  })
+
+  it('files copied in the file manager are files, even with their paths as text', () => {
+    const pdf = new File(['%PDF'], 'factura.pdf', { type: 'application/pdf' })
+    const photo = new File(['jpg'], 'ticket.jpg', { type: 'image/jpeg' })
+    expect(
+      pastedFiles(
+        clipboard({
+          files: [pdf, photo],
+          text: {
+            'text/plain': '/home/ana/factura.pdf\n/home/ana/ticket.jpg',
+          },
+        }),
+      ),
+    ).toEqual([pdf, photo])
+    expect(
+      pastedFiles(
+        clipboard({
+          files: [photo],
+          text: { 'text/plain': 'file:///home/ana/ticket.jpg' },
+        }),
+      ),
+    ).toEqual([photo])
+  })
+
+  it('cells copied from a spreadsheet paste as text, not as their picture', () => {
+    expect(
+      pastedFiles(
+        clipboard({
+          files: [shot()],
+          text: { 'text/plain': 'Pantalla\t450\nBatería\t300' },
+        }),
+      ),
+    ).toEqual([])
+  })
+
+  it('plain text is text', () => {
+    expect(pastedFiles(clipboard({ text: { 'text/plain': 'hola' } }))).toEqual(
+      [],
+    )
+    expect(pastedFiles(null)).toEqual([])
+  })
+
+  it('reads the items when a browser lists the picture only there', () => {
+    const file = shot()
+    const items = [
+      { kind: 'string', getAsFile: () => null },
+      { kind: 'file', getAsFile: () => file },
+    ]
+    expect(pastedFiles(clipboard({ items }))).toEqual([file])
+  })
+
+  it('tells a drag of files from a drag of text', () => {
+    expect(draggingFiles({ types: ['Files'] })).toBe(true)
+    expect(draggingFiles({ types: ['text/plain'] })).toBe(false)
+    expect(draggingFiles(null)).toBe(false)
   })
 })
 

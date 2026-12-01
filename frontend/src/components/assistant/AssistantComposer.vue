@@ -5,8 +5,11 @@
        of the thumb, while nothing is typed. One card holds the text and its
        tools: the screen the question is about as a chip, the files waiting to go,
        the text, then «+» and the mic on the left, the model and send on the
-       right. -->
+       right. Files also come by paste (a screenshot, a copied photo or file)
+       and by dropping them anywhere on the assistant; they wait here like
+       the picked ones. -->
   <form
+    ref="form"
     class="pb-3 pt-1"
     :class="docked ? 'px-4' : 'px-5'"
     @submit.prevent="submit"
@@ -30,8 +33,16 @@
       </button>
     </div>
     <div
-      class="rounded-8 border border-outline-gray-2 bg-surface-base shadow-sm focus-within:border-outline-gray-3"
+      class="relative rounded-8 border border-outline-gray-2 bg-surface-base shadow-sm focus-within:border-outline-gray-3"
     >
+      <div
+        v-if="dragging"
+        class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center gap-2 rounded-8 border-2 border-dashed border-outline-gray-4 bg-surface-base text-base font-medium text-ink-gray-9"
+        data-testid="assistant-drop"
+      >
+        <span class="lucide-paperclip size-5" aria-hidden="true" />
+        {{ __('Drop the files to attach them') }}
+      </div>
       <div
         v-if="chipTitle"
         class="flex min-w-0 px-2 pt-2"
@@ -185,7 +196,7 @@
   </form>
 </template>
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { chipsFor } from './assistantText'
 import AssistantAttachment from './AssistantAttachment.vue'
 import AssistantMic from './AssistantMic.vue'
@@ -194,6 +205,9 @@ import {
   ASSISTANT_FILE_ACCEPT,
   ASSISTANT_MAX_FILES,
   canSendDraft,
+  clipboardText,
+  draggingFiles,
+  pastedFiles,
 } from './assistantFiles'
 import {
   closeComplete,
@@ -320,13 +334,14 @@ function pick(index) {
   })
 }
 
+function refuseFiles() {
+  assistant.error = __(
+    'Only the owner can send files to Muelle. Type what the file says, or ask the owner to send it.',
+  )
+}
+
 function attach() {
-  if (!canAttach.value) {
-    assistant.error = __(
-      'Only the owner can send files to Muelle. Type what the file says, or ask the owner to send it.',
-    )
-    return
-  }
+  if (!canAttach.value) return refuseFiles()
   if (assistant.attachments.length >= ASSISTANT_MAX_FILES) {
     assistant.error = __(
       'A message takes up to {0} files. Remove one to add another.',
@@ -342,6 +357,102 @@ function picked(event) {
   event.target.value = '' // the same photo twice in a row still fires
   if (files.length) attachFiles(files)
 }
+
+// A pasted or dropped file waits with the picked ones (past five the sheet
+// says so); the note is still to write, so the focus goes back to it.
+function takeFiles(files) {
+  if (!files.length) return
+  if (!canAttach.value) return refuseFiles()
+  attachFiles(files)
+  focusInput()
+}
+
+function editable(node) {
+  return Boolean(
+    node?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(node?.tagName),
+  )
+}
+
+// Paste anywhere on the assistant but another field (a card's own input
+// keeps its paste): files join the message, text pastes as usual. Without
+// the clip, text that came with a picture still pastes; a bare screenshot
+// gets the reason instead.
+function onPaste(event) {
+  if (editable(event.target) && event.target !== input.value) return
+  const files = pastedFiles(event.clipboardData)
+  if (!files.length) return
+  if (!canAttach.value && clipboardText(event.clipboardData, 'text/plain'))
+    return
+  event.preventDefault()
+  takeFiles(files)
+}
+
+// Files dragged over the assistant (the dock, the sheet or the workspace):
+// the composer says where they go, a drop attaches them. One count for the
+// whole layer, since entering a child fires before leaving its parent. Who
+// may not attach sees no promise, and a drop tells them why.
+const dragging = ref(false)
+let depth = 0
+
+function onDragEnter(event) {
+  if (!draggingFiles(event.dataTransfer)) return
+  event.preventDefault()
+  depth += 1
+  dragging.value = canAttach.value
+}
+
+function onDragOver(event) {
+  if (!draggingFiles(event.dataTransfer)) return
+  event.preventDefault() // otherwise the browser opens the file in the tab
+  try {
+    event.dataTransfer.dropEffect = 'copy'
+  } catch {
+    // read-only in some browsers
+  }
+}
+
+function onDragLeave(event) {
+  if (!draggingFiles(event.dataTransfer)) return
+  depth = Math.max(0, depth - 1)
+  if (!depth) dragging.value = false
+}
+
+function onDrop(event) {
+  if (!draggingFiles(event.dataTransfer)) return
+  event.preventDefault()
+  endDrag()
+  takeFiles(Array.from(event.dataTransfer.files || []))
+}
+
+// a drag cancelled with Esc or dropped elsewhere sends the layer no leave
+function endDrag() {
+  depth = 0
+  dragging.value = false
+}
+
+const LAYER_EVENTS = {
+  paste: onPaste,
+  dragenter: onDragEnter,
+  dragover: onDragOver,
+  dragleave: onDragLeave,
+  drop: onDrop,
+}
+const form = ref(null)
+let layer = null
+onMounted(() => {
+  layer = form.value?.closest('[data-shell-layer="assistant"]') || form.value
+  for (const [name, handler] of Object.entries(LAYER_EVENTS))
+    layer?.addEventListener(name, handler)
+  document.addEventListener('dragend', endDrag)
+  document.addEventListener('drop', endDrag)
+})
+onBeforeUnmount(() => {
+  for (const [name, handler] of Object.entries(LAYER_EVENTS))
+    layer?.removeEventListener(name, handler)
+  document.removeEventListener('dragend', endDrag)
+  document.removeEventListener('drop', endDrag)
+  layer = null
+})
 
 function heard(text) {
   assistant.draft = [assistant.draft.trim(), text].filter(Boolean).join(' ')
