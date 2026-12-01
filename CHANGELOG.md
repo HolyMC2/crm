@@ -2,6 +2,14 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-11-30 — «Le pregunto al técnico» in Asistente para clientes and «Por aprobar» (lane pregunta-tecnico-crm; not deployed)
+
+- **Why:** doco_marketing's customer agent now asks the person on an order and relays the answer.
+- **Change:**
+  - `AsistenteClientes.vue` shows the notice «Al preguntarle al técnico» (`ask_text`; `{equipo}` and `{folio}` come from the order) while the tool is on. The tool itself appears in the tool list, from the server.
+  - «Por aprobar» (`AutoAckReview.vue`, `agentDraft.js`) labels a technician's answer to the customer (source `taller_consulta`) with what it says («no funcionó, pasa a diagnóstico», «espera una pieza»…).
+- **Tests:** `agentDraft.test.js` +1. No migration. Rollback: revert.
+
 ## 2026-11-30 — Equipo › persona «Supervisa la caja» (lane supervisa-caja, with doco and posawesome; not deployed)
 
 - **Why:** the owner gives one trusted person what the register asks a supervisor for, without making them Encargado (doco `equipo_caja`).
