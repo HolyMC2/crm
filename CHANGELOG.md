@@ -9,6 +9,11 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
   - `AsistenteClientes.vue` shows the notice «Al preguntarle al técnico» (`ask_text`; `{equipo}` and `{folio}` come from the order) while the tool is on. The tool itself appears in the tool list, from the server.
   - «Por aprobar» (`AutoAckReview.vue`, `agentDraft.js`) labels a technician's answer to the customer (source `taller_consulta`) with what it says («no funcionó, pasa a diagnóstico», «espera una pieza»…).
 - **Tests:** `agentDraft.test.js` +1. No migration. Rollback: revert.
+## 2026-11-30 — «Probar» shows when the customer bot would stay quiet (lane bot-deja-ultima-palabra, with doco_marketing; not deployed)
+
+- **Why:** the customer bot now lets the customer have the last word after «ok» or «👍» (doco_marketing `customer_agent.stays_quiet`). The owner's test chat must show that too.
+- **Change:** `decisionText` says «No contestaría: el cliente solo cerró la plática.» for the `quiet` decision.
+- **Tests:** `tests/unit/asistenteClientes.test.js` (6).
 
 ## 2026-11-30 — Equipo › persona «Supervisa la caja» (lane supervisa-caja, with doco and posawesome; not deployed)
 
