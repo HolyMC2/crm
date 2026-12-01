@@ -261,6 +261,13 @@
           aria-hidden="true"
         />
       </button>
+      <RewriteMenu
+        v-if="aiEnabled && ['CRM Deal', 'CRM Lead'].includes(doctype)"
+        :text="content"
+        :reference-doctype="doctype"
+        :reference-name="doc.name || ''"
+        @update="setRewritten"
+      />
     </div>
     <!-- recording bar replaces the textarea while capturing -->
     <div
@@ -989,6 +996,15 @@ function useSuggestion(text) {
   suggestions.value = []
   nextTick(() => composerEl()?.focus())
   capture('whatsapp_ai_suggest_used')
+}
+// «Mejorar el texto»: the person's own draft, rewritten (or put back by «Deshacer»).
+const RewriteMenu = defineAsyncComponent(
+  () => import('@/components/doco/inbox/RewriteMenu.vue'),
+)
+function setRewritten(text) {
+  content.value = text
+  nextTick(() => composerEl()?.focus())
+  capture('whatsapp_ai_rewrite_used')
 }
 
 // collision detection (spec 2.4): throttled 'está escribiendo' ping — only for

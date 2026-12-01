@@ -43,6 +43,14 @@
           @pick="insert"
         />
         <HelpArticlePicker :disabled="busy || blocked" @pick="insert" />
+        <RewriteMenu
+          v-if="cannedReplies"
+          :text="body"
+          reference-doctype="CRM Conversation"
+          :reference-name="conversation.name"
+          :disabled="busy || blocked"
+          @update="(text) => (body = text)"
+        />
       </div>
       <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
         <span class="text-xs text-ink-gray-5"
@@ -69,9 +77,20 @@
   </section>
 </template>
 <script setup>
-import { computed, ref, watch, onUnmounted, useId } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  ref,
+  watch,
+  onUnmounted,
+  useId,
+} from 'vue'
 import { call } from 'frappe-ui'
 import CannedReplyPicker from '@/components/doco/inbox/CannedReplyPicker.vue'
+// «Mejorar el texto» lives in the marketing add-on, like the saved replies.
+const RewriteMenu = defineAsyncComponent(
+  () => import('@/components/doco/inbox/RewriteMenu.vue'),
+)
 import HelpArticlePicker from './HelpArticlePicker.vue'
 import { addonAvailable as cannedReplies } from '@/utils/crmCapabilities'
 const props = defineProps({
