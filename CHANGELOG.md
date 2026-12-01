@@ -2,6 +2,13 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-01 — Ajustes › Asistente: «Relevo si se atora» (lane relevo-ajuste, with doco haiku-tareas; not deployed)
+
+- **Why:** the default brain is Haiku since 12-01; doco's relevo hands a stuck turn to the money model, and the owner needs to see and switch it.
+- **Change:** `Settings/AssistantSettings.vue`: a switch under the money model bound to Books Assistant Settings `assistant_relevo_off` (inverse: on unless turned off); es.po strings.
+- **Tests:** prettier, eslint, po-duplicates; doco's `test_money_path` pins the field.
+- **Migrate:** none here (doco adds the field). Rollback: revert.
+
 ## 2026-12-01 — «Nunca le dice a un cliente» on the customer assistant, and why a reply was held (lane bot-no-filtra, with doco_marketing and taller; not deployed)
 
 - **Why:** Marco 12-01: the customer bot must not leak tools, suppliers, IMEIs or its workings; a held reply has to say what it found.
