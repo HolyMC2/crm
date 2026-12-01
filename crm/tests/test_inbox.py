@@ -580,6 +580,31 @@ class TestWaiting(_Inbox):
 		self.assertIn(boss, alerted)
 		self.assertNotIn(self.one, alerted)
 
+	def test_a_stopped_assistant_s_customer_waits_for_people(self):
+		boss = self.user("boss", "Sales Manager", channel=False)
+		self.configure(sla_alerts_enabled=1, first_response_minutes=15)
+		waiting.customer_wrote(self.conversation, now_datetime() - timedelta(minutes=20))
+		frappe.db.set_value(
+			control.DOCTYPE, self.conversation, {"control_state": "Bot", "automation_state": "Running"}
+		)
+		with patch("crm.integrations.webhooks.emit"):
+			waiting.alert_overdue()
+		self.assertFalse(
+			frappe.db.exists("CRM Notification", {"reference_name": self.conversation}),
+			"the assistant is answering",
+		)
+		frappe.db.set_value(control.DOCTYPE, self.conversation, "automation_state", "Blocked")
+		self.assertTrue(waiting.waiting_since(self.doc(), {}))
+		with patch("crm.integrations.webhooks.emit"):
+			waiting.alert_overdue()
+		alerted = set(
+			frappe.get_all("CRM Notification", filters={"reference_name": self.conversation}, pluck="to_user")
+		)
+		self.assertIn(boss, alerted)
+		with self.as_user(boss):
+			unassigned = [i["name"] for i in queue.list_queue("unassigned", limit=50)["items"]]
+		self.assertIn(self.conversation, unassigned)
+
 	def test_no_alerts_while_closed_or_when_turned_off(self):
 		self.take(self.one)
 		waiting.customer_wrote(self.conversation, now_datetime() - timedelta(minutes=20))

@@ -4,6 +4,10 @@ A wait starts with the customer's first message after the last reply a person se
 (an accepted reply from the inbox, or one sent from the phone app) and ends with the
 next such reply. Only the customer job writes the wait (awaiting_since); replies are
 read from the outbox, so sending a reply never writes the conversation row.
+
+People answer a conversation a person holds or may take (Human, Paused), and one whose
+assistant stopped (Bot with automation_state Blocked): a stopped assistant answers
+nobody, so its customer waits for a person like any other.
 """
 
 from datetime import timedelta
@@ -18,6 +22,7 @@ from crm.inbox import office_hours
 CONVERSATION = "CRM Conversation"
 SENT = ("Accepted", "Delivered", "Read")
 OPEN = ("Human", "Paused")
+BOT, STOPPED = "Bot", "Blocked"
 SCAN = 200
 
 
@@ -50,10 +55,26 @@ def last_replies(names):
 	return out
 
 
+def for_people(doc):
+	"""People must answer: a person holds it or may take it, or its assistant stopped."""
+	state = doc.get("control_state")
+	return state in OPEN or (state == BOT and doc.get("automation_state") == STOPPED)
+
+
+def people_filters():
+	"""(filters, or_filters) for the conversations `for_people` admits."""
+	if not frappe.db.has_column(CONVERSATION, "automation_state"):
+		return {"control_state": ["in", list(OPEN)]}, None
+	return {"control_state": ["in", [*OPEN, BOT]]}, [
+		["control_state", "in", list(OPEN)],
+		["automation_state", "=", STOPPED],
+	]
+
+
 def waiting_since(doc, replies):
 	"""When this customer started waiting for a person, or None."""
 	since = doc.get("awaiting_since")
-	if not since or doc.get("control_state") not in OPEN:
+	if not since or not for_people(doc):
 		return None
 	reply = replies.get(doc.get("name"))
 	return None if reply and reply >= get_datetime(since) else since
@@ -110,15 +131,20 @@ def alert_overdue():
 	now = now_datetime()
 	if office_hours.configured(settings) and not office_hours.is_open(settings, now):
 		return
-	filters = {"control_state": ["in", list(OPEN)], "awaiting_since": ["<", now - timedelta(minutes=minutes)]}
+	filters, either = people_filters()
+	filters["awaiting_since"] = ["<", now - timedelta(minutes=minutes)]
 	if frappe.db.has_column(CONVERSATION, "snoozed_until"):
 		filters["snoozed_until"] = ["is", "not set"]
+	fields = ["name", "awaiting_since", "sla_alerted_at", "control_state"]
+	if either:
+		fields.append("automation_state")
 	rows = [
 		row
 		for row in frappe.get_all(
 			CONVERSATION,
 			filters=filters,
-			fields=["name", "awaiting_since", "sla_alerted_at", "control_state"],
+			or_filters=either,
+			fields=fields,
 			order_by="awaiting_since asc",
 			limit=SCAN,
 		)

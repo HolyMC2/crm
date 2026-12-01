@@ -595,6 +595,7 @@ def thread_control(
 		for key in (
 			"name",
 			"control_state",
+			"automation_state",
 			"human_owner",
 			"generation",
 			"provider_control",

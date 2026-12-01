@@ -16,6 +16,12 @@ export function controlView(control, t = (s) => s) {
       text: t('Se atiende desde la app de WhatsApp Business'),
       actions: [],
     }
+  if (control.control_state === 'Bot' && control.automation_state === 'Blocked')
+    return {
+      tone: 'amber',
+      text: t('El asistente se detuvo: alguien del equipo debe contestar'),
+      actions: offer('take', t('Tomar control')),
+    }
   if (control.control_state === 'Bot')
     return {
       tone: 'blue',

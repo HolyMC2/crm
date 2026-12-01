@@ -24,6 +24,19 @@ describe('conversation control strip', () => {
     expect(view.actions).toEqual([])
   })
 
+  it('says when the assistant stopped, so a person answers', () => {
+    const bot = { ...base, control_state: 'Bot', allowed_actions: ['take'] }
+    expect(
+      controlView({ ...bot, automation_state: 'Waiting input' }, t).text,
+    ).toBe('El asistente atiende esta conversación')
+    const stopped = controlView({ ...bot, automation_state: 'Blocked' }, t)
+    expect(stopped.tone).toBe('amber')
+    expect(stopped.text).toBe(
+      'El asistente se detuvo: alguien del equipo debe contestar',
+    )
+    expect(stopped.actions.map((a) => a.action)).toEqual(['take'])
+  })
+
   it('offers the owner release and names who asked for control', () => {
     const view = controlView(
       {

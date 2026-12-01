@@ -26,9 +26,12 @@ def list_queue(view="mine", state="open", label=None, department=None, start=0, 
 		filters["control_state"] = STATES[state]
 	if view == "mine":
 		filters["human_owner"] = user
-	elif view == "unassigned":
+	either = None
+	if view == "unassigned":
+		# Nobody holds it and people answer it, a stopped assistant's conversation included.
+		people, either = waiting.people_filters()
 		filters["human_owner"] = ["is", "not set"]
-		filters["control_state"] = ["in", ["Human", "Paused"]]
+		filters.update(people)
 	has_snooze = frappe.db.has_column(control.DOCTYPE, "snoozed_until")
 	if has_snooze:
 		filters["snoozed_until"] = ["is", "set"] if view == "snoozed" else ["is", "not set"]
@@ -50,6 +53,7 @@ def list_queue(view="mine", state="open", label=None, department=None, start=0, 
 	rows = frappe.get_all(
 		control.DOCTYPE,
 		filters=filters,
+		or_filters=either,
 		pluck="name",
 		order_by=order,
 		start=offset,
