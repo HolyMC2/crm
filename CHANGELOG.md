@@ -2,6 +2,14 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-11-30 — A stopped assistant's customer waits for people (lane bot-nunca-en-silencio, with doco_marketing and doco; not deployed)
+
+- **Why:** a conversation whose assistant run stopped stays `Bot` with `automation_state` «Blocked». The strip still said «El asistente atiende esta conversación», and the late-reply alert, the waiting time and «Sin asignar» looked only at Human and Paused. Janely waited two days from 28 nov.
+- **Change:**
+  - `inbox.waiting.for_people` / `people_filters`: Bot + Blocked counts as a conversation people answer. The alert, the waiting time and the unassigned queue see it.
+  - `thread_control` carries `automation_state`. The strip says «El asistente se detuvo: alguien del equipo debe contestar», with «Tomar control».
+- **Tests:** `crm/tests/test_inbox.py` +1 (a running assistant alerts nobody; a stopped one alerts the managers and shows in «Sin asignar»); `tests/unit/conversationControl.test.js` +1.
+
 ## 2026-11-30 — «Le pregunto al técnico» in Asistente para clientes and «Por aprobar» (lane pregunta-tecnico-crm; not deployed)
 
 - **Why:** doco_marketing's customer agent now asks the person on an order and relays the answer.
