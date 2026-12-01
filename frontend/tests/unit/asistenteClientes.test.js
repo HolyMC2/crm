@@ -37,6 +37,9 @@ describe('asistente para clientes', () => {
     expect(decisionText({ decision: 'review', reason: 'borrador' })).toBe(
       'Esperaría revisión de un gerente.',
     )
+    expect(decisionText({ decision: 'quiet', reason: 'agent' })).toBe(
+      'No contestaría: el cliente solo cerró la plática.',
+    )
   })
 
   it('says what a tool lacks on this shop, and nothing for the rest', () => {

@@ -46,6 +46,8 @@ export function providerLabel(provider) {
 export function decisionText(line) {
   if (line.decision === 'handoff') return 'Pasaría con una persona del equipo.'
   if (line.decision === 'send') return 'Saldría sola.'
+  if (line.decision === 'quiet')
+    return 'No contestaría: el cliente solo cerró la plática.'
   const reason = String(line.reason || '')
   if (reason.startsWith('ungrounded:'))
     return `Esperaría revisión: ${reason.slice(11)} no salió de una herramienta.`
