@@ -16,17 +16,16 @@ from crm.api import conversations as control
 from crm.api import webchat as api
 from crm.tests import test_webchat as webchat_tests
 
-_Webchat = webchat_tests.TestWebchat
-
 
 class TestConversationSignals(unittest.TestCase):
-	# The Webchat visitor helpers, reused as plain functions (not their tests).
-	configure = _Webchat.configure
-	request = _Webchat.request
-	rpc = _Webchat.rpc
-	send = _Webchat.send
-	session = _Webchat.session
-	conversation = _Webchat.conversation
+	# The Webchat visitor helpers, reused as plain functions (not their tests). No module-level
+	# name holds TestWebchat itself: the loader would collect and run its tests here again.
+	configure = webchat_tests.TestWebchat.configure
+	request = webchat_tests.TestWebchat.request
+	rpc = webchat_tests.TestWebchat.rpc
+	send = webchat_tests.TestWebchat.send
+	session = webchat_tests.TestWebchat.session
+	conversation = webchat_tests.TestWebchat.conversation
 
 	def setUp(self):
 		self.point = "signals_" + uuid4().hex
@@ -112,18 +111,24 @@ class TestConversationSignals(unittest.TestCase):
 		seen = {}
 
 		def transport(conversation, kind, target):
-			signals.require_signal(conversation.provider, conversation.account_id, conversation.peer_id, kind, target)
+			signals.require_signal(
+				conversation.provider, conversation.account_id, conversation.peer_id, kind, target
+			)
 			seen["grant"] = signals.granted_signal()
 			return "accepted"
 
 		whatsapp = frappe._dict(doc.as_dict(), provider="WhatsApp")
 		with (
 			patch.object(signals, "_whatsapp_target", return_value=("row", "wamid.fictional")),
-			patch.dict("sys.modules", {"frappe_whatsapp.native_signals": frappe._dict(send_signal=transport)}),
+			patch.dict(
+				"sys.modules", {"frappe_whatsapp.native_signals": frappe._dict(send_signal=transport)}
+			),
 			control.conversation_fence(self.name),
 		):
 			self.assertEqual(signals._send(whatsapp, "read"), "accepted")
-		self.assertEqual(seen["grant"][1:6], ("WhatsApp", doc.account_id, doc.peer_id, "read", "wamid.fictional"))
+		self.assertEqual(
+			seen["grant"][1:6], ("WhatsApp", doc.account_id, doc.peer_id, "read", "wamid.fictional")
+		)
 		self.assertIsNone(signals.granted_signal())
 		with self.assertRaises(frappe.PermissionError):
 			signals.require_signal("WhatsApp", doc.account_id, doc.peer_id, "read", "wamid.fictional")

@@ -1,6 +1,6 @@
 """Who may show the customer «escribiendo…» or «Visto» (crm/api/conversation_signals.py), pure.
 
-	cd crm && uvx --python 3.14 python crm/tests/test_conversation_signals_pure.py
+cd crm && uvx --python 3.14 python crm/tests/test_conversation_signals_pure.py
 """
 
 import importlib.util
