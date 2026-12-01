@@ -228,6 +228,30 @@
           :rows="4"
           :disabled="!data.can_edit"
         />
+        <div v-if="reservedOn" class="space-y-2" data-testid="reserved">
+          <Field
+            v-model="form.reserved_terms"
+            type="textarea"
+            label="Nunca le dice a un cliente"
+            placeholder="Un nombre por renglón"
+            :rows="3"
+            :disabled="!data.can_edit"
+            data-testid="reserved-terms"
+          />
+          <div
+            v-if="reservedAuto.length"
+            class="flex flex-wrap gap-1.5"
+            data-testid="reserved-auto"
+          >
+            <span
+              v-for="chip in reservedAuto"
+              :key="chip.kind"
+              :title="chip.examples"
+            >
+              <StatusChip :label="chip.text" tone="neutral" />
+            </span>
+          </div>
+        </div>
         <div class="grid gap-3 sm:grid-cols-3">
           <Field
             v-model="form.idle_minutes"
@@ -345,6 +369,7 @@ import {
   productCards,
   providerIcon,
   providerLabel,
+  reservedChips,
   toolLimits,
 } from '@/components/asistente/clientes'
 import ProductCards from '@/components/asistente/ProductCards.vue'
@@ -366,6 +391,7 @@ const form = reactive({
   return_hours: 24,
   max_turns: 20,
   product_cards: true,
+  reserved_terms: '',
 })
 const saved = ref('')
 const idleOptions = [15, 30, 60, 120, 240, 480, 1440].map((m) => ({
@@ -386,9 +412,13 @@ const stockLabel = computed(
   () => data.value?.tools?.find((t) => t.name === STOCK_TOOL)?.label || '',
 )
 const dirty = computed(() => JSON.stringify(snapshot()) !== saved.value)
+// The names the assistant never says: the owner's own list (null: this site lacks it)
+// and what the shop's records already give it.
+const reservedOn = computed(() => typeof data.value?.reserved?.terms === 'string')
+const reservedAuto = computed(() => reservedChips(data.value?.reserved))
 
 function snapshot() {
-  return {
+  const out = {
     ...form,
     tools: [...form.tools].sort(),
     idle_minutes: Number(form.idle_minutes),
@@ -396,12 +426,15 @@ function snapshot() {
     max_turns: Number(form.max_turns),
     product_cards: form.product_cards !== false,
   }
+  if (!reservedOn.value) delete out.reserved_terms
+  return out
 }
 
 function fill(status) {
   data.value = status
   Object.assign(form, status.config, {
     tools: [...(status.config.tools || [])],
+    reserved_terms: status.reserved?.terms || '',
   })
   saved.value = JSON.stringify(snapshot())
 }

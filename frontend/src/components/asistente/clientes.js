@@ -49,6 +49,8 @@ export function decisionText(line) {
   if (line.decision === 'quiet')
     return 'No contestaría: el cliente solo cerró la plática.'
   const reason = String(line.reason || '')
+  if (reason.startsWith('reservado:'))
+    return `Esperaría revisión: menciona ${reason.slice(10)}.`
   if (reason.startsWith('ungrounded:'))
     return `Esperaría revisión: ${reason.slice(11)} no salió de una herramienta.`
   if (reason === 'promise')
@@ -71,6 +73,20 @@ export function toolLimits(tools) {
       off: !tool.available,
     }))
     .filter((line) => line.text)
+}
+
+/**
+ * What the assistant already keeps to itself on this shop, one chip per kind
+ * («38 proveedores»), with a few of the names for the chip's title.
+ */
+export function reservedChips(reserved) {
+  return Object.entries(reserved?.auto || {})
+    .filter(([, row]) => row?.count)
+    .map(([kind, row]) => ({
+      kind,
+      text: `${row.count} ${row.label}`,
+      examples: (row.examples || []).join(', '),
+    }))
 }
 
 /** A product page as the chat shows it: the shop's domain and the path, no scheme. */

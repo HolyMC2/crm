@@ -6,6 +6,7 @@ import {
   productCards,
   providerIcon,
   providerLabel,
+  reservedChips,
   toolLimits,
 } from '@/components/asistente/clientes'
 
@@ -90,5 +91,29 @@ describe('product cards', () => {
       productCards([card, { title: ' ' }, null, card, card, card]),
     ).toEqual([card, card, card])
     expect(productCards(undefined)).toEqual([])
+  })
+})
+
+describe('what the assistant never says', () => {
+  it('says a held test reply names something reserved', () => {
+    expect(
+      decisionText({ decision: 'review', reason: 'reservado:«UnlockTool»' }),
+    ).toBe('Esperaría revisión: menciona «UnlockTool».')
+  })
+
+  it('shows one chip per kind the shop already keeps, none when empty', () => {
+    const chips = reservedChips({
+      terms: '',
+      auto: {
+        supplier: { label: 'proveedores', count: 28, examples: ['A', 'B'] },
+        tool: { label: 'herramientas', count: 23, examples: ['UnlockTool'] },
+        method: { label: 'métodos', count: 0, examples: [] },
+      },
+    })
+    expect(chips).toEqual([
+      { kind: 'supplier', text: '28 proveedores', examples: 'A, B' },
+      { kind: 'tool', text: '23 herramientas', examples: 'UnlockTool' },
+    ])
+    expect(reservedChips(null)).toEqual([])
   })
 })

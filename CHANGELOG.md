@@ -2,6 +2,13 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-01 — «Nunca le dice a un cliente» on the customer assistant, and why a reply was held (lane bot-no-filtra, with doco_marketing and taller; not deployed)
+
+- **Why:** Marco 12-01: the customer bot must not leak tools, suppliers, IMEIs or its workings; a held reply has to say what it found.
+- **Change:** Ajustes › Asistente para clientes: the owner's list «Nunca le dice a un cliente» (one name per line), with one chip per kind the shop already keeps (`28 proveedores`, `27 herramientas`…). Review rows say «Asistente: menciona «UnlockTool», IMEI; revísala antes de mandarla» and the same for a technician's answer; «Probar» says «Esperaría revisión: menciona …».
+- **Tests:** `tests/unit/agentDraft.test.js` +1, `tests/unit/asistenteClientes.test.js` +2.
+- **Migrate:** none. Rollback: revert.
+
 ## 2026-12-01 — Paste and drop files into «Pregúntale a Muelle» (lane pegar-archivos, with taller and doco; not deployed)
 
 - **Why:** Marco 12-01: paste photos from the clipboard and files into the books bot on every path (shell, Taller, Desk). The shell's sheet took files only from «+».

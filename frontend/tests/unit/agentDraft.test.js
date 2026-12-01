@@ -3,6 +3,7 @@ import { createApp, h } from 'vue'
 import AgentActionSummary from '@/components/doco/inbox/AgentActionSummary.vue'
 import {
   agentReason,
+  consultaReason,
   holdDone,
   holdLines,
   isHold,
@@ -106,6 +107,20 @@ describe('technician answers in «Por aprobar»', () => {
     )
     expect(consultaReason('consulta:sigue')).toBe(
       'Respuesta del técnico al cliente',
+    )
+  })
+})
+
+describe('what the guard found', () => {
+  it('names it on the agent draft and on the technician answer', () => {
+    expect(agentReason('agent:reservado:«UnlockTool», IMEI')).toBe(
+      'Asistente: menciona «UnlockTool», IMEI; revísala antes de mandarla',
+    )
+    expect(consultaReason('consulta:listo:reservado:«Perfeccel»')).toBe(
+      'Respuesta del técnico: menciona «Perfeccel»; revísala antes de mandarla',
+    )
+    expect(consultaReason('consulta:listo')).toBe(
+      'Respuesta del técnico al cliente: ya está listo',
     )
   })
 })

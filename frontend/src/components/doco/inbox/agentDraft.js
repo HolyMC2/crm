@@ -2,6 +2,10 @@
 // customer_agent.decide, stored on the review row as «agent:<reason>»).
 export function agentReason(trigger) {
   const reason = String(trigger || '').replace(/^agent:/, '')
+  if (reason.startsWith('reservado:'))
+    return __('Asistente: menciona {0}; revísala antes de mandarla', [
+      reservedWhat(reason),
+    ])
   if (reason.startsWith('ungrounded:'))
     return __('Asistente: revisa {0}, no salió de una herramienta', [
       reason.slice('ungrounded:'.length),
@@ -22,8 +26,21 @@ export function isConsulta(row) {
   return row?.source === CONSULTA_SOURCE
 }
 
+// What customer_guard found («reservado:«UnlockTool», IMEI»): the names and kinds of data.
+export function reservedWhat(reason) {
+  const at = String(reason || '').indexOf('reservado:')
+  return at < 0 ? '' : String(reason).slice(at + 'reservado:'.length)
+}
+
 export function consultaReason(trigger) {
-  const kind = String(trigger || '').replace(/^consulta:/, '')
+  const [kind] = String(trigger || '')
+    .replace(/^consulta:/, '')
+    .split(':')
+  const found = reservedWhat(trigger)
+  if (found)
+    return __('Respuesta del técnico: menciona {0}; revísala antes de mandarla', [
+      found,
+    ])
   const what = {
     diagnostico: __('no funcionó, pasa a diagnóstico'),
     pieza: __('espera una pieza'),
