@@ -133,6 +133,10 @@ import {
   quienTexto,
   rango,
   rutaTexto,
+  PASOS_SEGUIR,
+  rechazoDefinitivo,
+  siguienteConsulta,
+  MAX_ERRORES,
   tarjetaEnGrupos,
   tarjetaValida,
   titleCase,
@@ -141,6 +145,7 @@ import {
 } from '@/components/dinero/transferencias'
 import RevisarTransferenciaSheet from '@/components/dinero/RevisarTransferenciaSheet.vue'
 import TransferenciasAjustesSheet from '@/components/dinero/TransferenciasAjustesSheet.vue'
+import TransferenciaSheet from '@/components/dinero/TransferenciaSheet.vue'
 import Transferencias from '@/pages/Transferencias.vue'
 
 const flush = async () => {
@@ -277,6 +282,19 @@ describe('helpers', () => {
     expect(clabeEnGrupos('012744015234')).toBe('0127 4401 5234')
   })
 
+  it('asks again slower and slower, then stops; a refusal is never asked again', () => {
+    const MIN = 60_000
+    expect(siguienteConsulta(PASOS_SEGUIR, 0)).toBe(3_000)
+    expect(siguienteConsulta(PASOS_SEGUIR, 5 * MIN)).toBe(10_000)
+    expect(siguienteConsulta(PASOS_SEGUIR, 31 * MIN)).toBeNull()
+    expect(siguienteConsulta(PASOS_SEGUIR, 0, 2)).toBe(12_000)
+    expect(siguienteConsulta(PASOS_SEGUIR, 0, MAX_ERRORES)).toBeNull()
+    expect(rechazoDefinitivo({ exc_type: 'PermissionError' })).toBe(true)
+    expect(rechazoDefinitivo({ status: 404 })).toBe(true)
+    expect(rechazoDefinitivo({ status: 502 })).toBe(false)
+    expect(rechazoDefinitivo(new Error('Failed to fetch'))).toBe(false)
+  })
+
   it('checks a card by its last digit (a test card, Luhn-valid)', () => {
     expect(tarjetaValida('4000 0000 0000 0002')).toBe(true)
     expect(tarjetaValida('4000000000000003')).toBe(false)
@@ -308,7 +326,9 @@ describe('the check sheet', () => {
     state.call.mockReset()
     host = document.createElement('div')
     document.body.appendChild(host)
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    vi.useFakeTimers({
+      toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'],
+    })
   })
   afterEach(() => {
     app?.unmount()
@@ -583,5 +603,91 @@ describe('the settings sheet', () => {
       'doco.workspaces.transferencias.guardar_ajustes',
       { linea_comprobantes: 'Dueño' },
     )
+  })
+})
+
+describe('a check that stops', () => {
+  let host, app
+  beforeEach(() => {
+    state.call.mockReset()
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    vi.useFakeTimers({
+      toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'],
+    })
+  })
+  afterEach(() => {
+    app?.unmount()
+    host.remove()
+    vi.useRealTimers()
+  })
+
+  it('stops following a check the server says is gone', async () => {
+    state.call.mockImplementation(async (method) => {
+      if (method.endsWith('.revisar')) return check()
+      if (method.endsWith('.ver'))
+        throw Object.assign(new Error('gone'), {
+          exc_type: 'DoesNotExistError',
+        })
+      throw new Error(method)
+    })
+    app = createApp({
+      render: () => h(RevisarTransferenciaSheet, { open: true, setup: SETUP }),
+    })
+    app.mount(host)
+    await flush()
+    const monto = host.querySelector('[data-revisar-monto]')
+    monto.value = '500'
+    monto.dispatchEvent(new Event('input'))
+    host.querySelector('[data-revisar-banco="40002"]').click()
+    const clave = host.querySelector('[data-revisar-clave]')
+    clave.value = 'MBAN01'
+    clave.dispatchEvent(new Event('input'))
+    await flush()
+    host.querySelector('[data-revisar-enviar]').click()
+    await flush()
+    for (let i = 0; i < 20; i++) {
+      vi.advanceTimersByTime(60_000)
+      await flush()
+    }
+    const asked = state.call.mock.calls.filter(([m]) => m.endsWith('.ver'))
+    expect(asked).toHaveLength(1)
+  })
+
+  it('corrects a wrong tracking key in place and searches again', async () => {
+    const stopped = check({
+      estado: 'Not found',
+      motivo: 'No se puede buscar en Banxico.',
+      puede_corregir: true,
+      puede_reintentar: true,
+    })
+    state.call.mockImplementation(async (method, args) => {
+      if (method.endsWith('.ver')) return stopped
+      if (method.endsWith('.corregir'))
+        return check({
+          clave_rastreo: args.clave_rastreo,
+          puede_corregir: false,
+        })
+      throw new Error(method)
+    })
+    app = createApp({
+      render: () =>
+        h(TransferenciaSheet, { open: true, name: 'TRF-2026-00001' }),
+    })
+    app.mount(host)
+    await flush()
+    host.querySelector('[data-transferencia-corregir]').click()
+    await flush()
+    const input = host.querySelector('[data-transferencia-clave-nueva]')
+    input.value = 'MBAN 0100 2611170099'
+    input.dispatchEvent(new Event('input'))
+    await flush()
+    host.querySelector('[data-transferencia-corregir-enviar]').click()
+    await flush()
+    expect(state.call).toHaveBeenCalledWith(
+      'doco.workspaces.transferencias.corregir',
+      { name: 'TRF-2026-00001', clave_rastreo: 'MBAN01002611170099' },
+    )
+    expect(host.querySelector('[data-transferencia-corregir-form]')).toBeNull()
   })
 })

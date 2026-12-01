@@ -51,6 +51,51 @@
         </div>
       </dl>
 
+      <!-- A key typed wrong (or the shop's own number) is corrected in place and searched again. -->
+      <form
+        v-if="item.puede_corregir && corrigiendo"
+        class="space-y-2"
+        data-transferencia-corregir-form
+        @submit.prevent="corregir()"
+      >
+        <input
+          v-model="claveNueva"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+          class="num min-h-12 w-full rounded-6 border border-outline-gray-2 bg-surface-base px-3 text-base tracking-wide text-ink-gray-9"
+          placeholder="Clave de rastreo del comprobante"
+          aria-label="Clave de rastreo"
+          data-transferencia-clave-nueva
+        />
+        <div class="flex gap-2">
+          <Button
+            class="min-h-11 flex-1"
+            label="Cancelar"
+            @click="corrigiendo = false"
+          />
+          <Button
+            class="min-h-11 flex-1"
+            variant="solid"
+            label="Buscar con esta clave"
+            :disabled="!claveNueva.trim()"
+            :loading="busy"
+            data-transferencia-corregir-enviar
+            @click="corregir()"
+          />
+        </div>
+      </form>
+      <button
+        v-else-if="item.puede_corregir"
+        type="button"
+        class="press flex min-h-11 items-center gap-2 text-sm font-medium text-ink-gray-8"
+        data-transferencia-corregir
+        @click="startCorregir()"
+      >
+        <span class="lucide-pencil size-5" aria-hidden="true" />
+        Corregir la clave de rastreo
+      </button>
+
       <!-- The bank's PDF opens in the browser's own viewer; a photo in the kit's. -->
       <a
         v-if="item.comprobante && item.comprobante_pdf"
@@ -203,6 +248,8 @@ const busy = ref(false)
 const problem = ref('')
 const viewer = ref(false)
 const confirmDiscard = ref(false)
+const corrigiendo = ref(false)
+const claveNueva = ref('')
 const candidatos = ref([])
 const loadingCandidates = ref(false)
 
@@ -330,6 +377,7 @@ watch(
   () => [props.open, props.name],
   ([open]) => {
     confirmDiscard.value = false
+    corrigiendo.value = false
     if (open) {
       item.value = null
       candidatos.value = []
@@ -350,6 +398,18 @@ async function act(method, extra = {}) {
   } finally {
     busy.value = false
   }
+}
+
+function startCorregir() {
+  claveNueva.value = ''
+  corrigiendo.value = true
+}
+
+async function corregir() {
+  const clave = claveNueva.value.replace(/\s/g, '')
+  if (!clave) return
+  await act('corregir', { clave_rastreo: clave })
+  if (!problem.value) corrigiendo.value = false
 }
 
 async function ligar(c) {

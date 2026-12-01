@@ -395,6 +395,9 @@ import {
   estadoDe,
   faltaParaRevisar,
   hoyIso,
+  PASOS_SEGUIR,
+  rechazoDefinitivo,
+  siguienteConsulta,
   titleCase,
   transcurrido,
   transferenciasApi,
@@ -410,7 +413,6 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:open', 'revisada'])
 
-const POLL_MS = 3000
 const today = hoyIso()
 const own = ref(null)
 const setupData = computed(() => props.setup || own.value)
@@ -609,22 +611,39 @@ async function submit() {
   }
 }
 
+// Follows the check on a pace that slows and then stops (siguienteConsulta): a sheet left open
+// must not ask the server all day, and a refusal is not asked again.
 function follow() {
   stop()
   clock = setInterval(() => (now.value = Date.now()), 1000)
-  poll = setInterval(async () => {
+  const since = Date.now()
+  let errores = 0
+  const next = () => {
+    const wait = siguienteConsulta(PASOS_SEGUIR, Date.now() - since, errores)
+    if (wait === null) return stop()
+    poll = setTimeout(step, wait)
+  }
+  const step = async () => {
+    poll = null
     if (!check.value || check.value.estado !== 'Searching') return stop()
     try {
       check.value = await transferenciasApi('ver', { name: check.value.name })
-      if (check.value.estado !== 'Searching') emit('revisada', check.value)
-    } catch {
-      // A blip: the next tick asks again.
+      errores = 0
+      if (check.value.estado !== 'Searching') {
+        emit('revisada', check.value)
+        return stop()
+      }
+    } catch (e) {
+      if (rechazoDefinitivo(e)) return stop()
+      errores += 1
     }
-  }, POLL_MS)
+    next()
+  }
+  next()
 }
 
 function stop() {
-  if (poll) clearInterval(poll)
+  if (poll) clearTimeout(poll)
   if (clock) clearInterval(clock)
   poll = clock = null
 }

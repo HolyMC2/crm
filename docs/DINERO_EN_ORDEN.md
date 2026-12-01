@@ -276,8 +276,22 @@ How it works (doco `docoutils/spei/`, endpoints `doco.workspaces.transferencias`
   (20 a minute, bank movements last) and pauses every site after a refusal.
 - A check («Transferencia Recibida») is a state machine (`estado.py`): Buscando → Llegó, No
   coincide (another account or amount), No aparece (30 minutes; the owner is told; it keeps looking
-  every hour for 72 hours and a late arrival tells the owner too). Banxico is asked at 0, 8, 16, 25…
-  seconds while the customer waits. The owner may confirm by hand, retry or discard.
+  every hour for a day and a late arrival tells the owner too). Banxico is asked at 0, 8, 16, 25…
+  seconds while the customer waits. The owner may confirm by hand, retry, correct the tracking key
+  or discard.
+- Nothing asks forever (2026-12-01). A check whose data cannot form a Banxico query stops at once
+  and says why; a step that keeps failing waits 2, 4, 8… minutes and stops after five in a row; a
+  bank that refuses its on-demand pull for good (Syncfy's 402) is not asked for six hours; a bank
+  movement waiting for Banxico's budget is read by the minute job, never queued again at once. The
+  screens ask fast while the customer waits, slower after, and stop at 30 minutes (the register's
+  WhatsApp list at 15, Bancos › Transferencias 30 minutes after the last touch), and never again
+  after a refusal; a tap starts them again.
+- The receiving account's cards (2026-12-01): customers often transfer to the debit card, and
+  Banxico finds those only when asked with it. A check asks with the number the receipt shows,
+  else the CLABE and each card in turn. The shop's own CLABE or card is refused as a tracking key.
+- Receipts by WhatsApp (2026-12-01): the customer shares the bank's PDF to the shop's receipts line;
+  Muelle reads it (its text, else the vision model) and checks it at once, and the register takes the
+  one for the sale's amount (Ajustes: «Comprobantes por WhatsApp» and the line).
 - The receiving account is any company Bank Account with a valid CLABE (its CLABE field, or an
   18-digit account number); a register method maps to it through its Mode of Payment's account.
 - A bank deposit (`Bank Transaction` on submit) settles the check it fits: BBVA's «SPEI RECIBIDO…

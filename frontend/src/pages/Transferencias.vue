@@ -303,6 +303,7 @@ import {
 } from '@/components/ui'
 import { errorText, money } from '@/components/bancos/bancos'
 import {
+  PASOS_LISTA,
   PERIODOS,
   diaTexto,
   estadoDe,
@@ -310,7 +311,9 @@ import {
   porDia,
   quienTexto,
   rango,
+  rechazoDefinitivo,
   rutaTexto,
+  siguienteConsulta,
   transferenciasApi,
   ventaTexto,
   ventaTono,
@@ -326,7 +329,6 @@ const TransferenciasAjustesSheet = defineAsyncComponent(
   () => import('@/components/dinero/TransferenciasAjustesSheet.vue'),
 )
 
-const REFRESH_MS = 15000
 const route = useRoute()
 const router = useRouter()
 const setup = ref(null)
@@ -390,6 +392,7 @@ async function loadSetup() {
   }
 }
 
+/** → true when the list came, 'rechazo' when the server refused it for good, false on a blip. */
 async function load() {
   loading.value = true
   try {
@@ -400,8 +403,10 @@ async function load() {
       q: q.value.trim() || undefined,
     })
     error.value = ''
+    return true
   } catch (e) {
     error.value = errorText(e)
+    return rechazoDefinitivo(e) ? 'rechazo' : false
   } finally {
     loading.value = false
   }
@@ -434,17 +439,60 @@ watch(
   { immediate: true },
 )
 
+// Checks settle on the server while the page is open: the list follows them quietly while someone
+// uses it, and stops 30 minutes after the last touch, after a refusal or after failures in a row
+// (siguienteConsulta). A touch, a key or coming back to the tab starts it again.
+let refreshSince = Date.now()
+let refreshErrors = 0
+let refreshStopped = false
+
+function scheduleRefresh() {
+  clearTimeout(timer)
+  timer = null
+  const wait = siguienteConsulta(
+    PASOS_LISTA,
+    Date.now() - refreshSince,
+    refreshErrors,
+  )
+  if (wait === null || refreshStopped) return
+  timer = setTimeout(async () => {
+    timer = null
+    if (!document.hidden && !loading.value) {
+      const ok = await load()
+      if (ok === 'rechazo') refreshStopped = true
+      refreshErrors = ok === true ? 0 : refreshErrors + 1
+    }
+    scheduleRefresh()
+  }, wait)
+}
+
+function wakeRefresh() {
+  refreshSince = Date.now()
+  if (refreshStopped) return
+  if (!timer) {
+    refreshErrors = 0
+    scheduleRefresh()
+  }
+}
+
+function onVisible() {
+  if (!document.hidden) wakeRefresh()
+}
+
 onMounted(() => {
   loadSetup()
   load()
-  // Checks settle on the server while the page is open: follow them quietly.
-  timer = setInterval(() => {
-    if (!document.hidden && !loading.value) load()
-  }, REFRESH_MS)
+  scheduleRefresh()
+  window.addEventListener('pointerdown', wakeRefresh, { passive: true })
+  window.addEventListener('keydown', wakeRefresh)
+  document.addEventListener('visibilitychange', onVisible)
 })
 onBeforeUnmount(() => {
-  clearInterval(timer)
+  clearTimeout(timer)
   clearTimeout(searchTimer)
+  window.removeEventListener('pointerdown', wakeRefresh)
+  window.removeEventListener('keydown', wakeRefresh)
+  document.removeEventListener('visibilitychange', onVisible)
 })
 </script>
 

@@ -8,6 +8,12 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Change:** Ajustes › Asistente para clientes: the owner's list «Nunca le dice a un cliente» (one name per line), with one chip per kind the shop already keeps (`28 proveedores`, `27 herramientas`…). Review rows say «Asistente: menciona «UnlockTool», IMEI; revísala antes de mandarla» and the same for a technician's answer; «Probar» says «Esperaría revisión: menciona …».
 - **Tests:** `tests/unit/agentDraft.test.js` +1, `tests/unit/asistenteClientes.test.js` +2.
 - **Migrate:** none. Rollback: revert.
+## 2026-12-01 — Bancos › Transferencias stops asking: paced follows, a refusal never asked again, the tracking key corrected in place (lane transferencias-paradas, with doco and posawesome; not deployed)
+
+- **Why:** Marco 12-01: «we need some kind of stop on wrong request, so we dont keep triggering infinite loops or leaks». The check sheet asked Banxico's state every 3 s while a check searched (600 asks in its 30 minutes) and ignored every error; the list refreshed every 15 s as long as the tab was open.
+- **Change:** `siguienteConsulta` / `rechazoDefinitivo` (`transferencias.js`): 3 s for two minutes, 10 s to ten, 30 s to thirty, then stop; slower after each failure and stop after five; a refusal (no permission, a wrong request, a record that is gone) is not asked again. `RevisarTransferenciaSheet` follows on that pace; `Transferencias.vue` refreshes every 15 s for 30 minutes after the last touch, key or return to the tab. `TransferenciaSheet`: «Corregir la clave de rastreo» on a check that has not arrived (doco `corregir`). `docs/DINERO_EN_ORDEN.md` §3e: the stops, the cards, receipts by WhatsApp.
+- **Tests:** `tests/unit/transferencias.test.js` (+3: the pace, a gone check followed once, the key corrected and searched again).
+
 ## 2026-12-01 — Bancos › Transferencias: the cards customers transfer to and the WhatsApp line for receipts (lane comprobante-waba, with doco and posawesome; not deployed)
 
 - **Why:** Doco prod 2026-12-01: customers transfer to the BBVA debit card, which Banxico finds only when asked with the card, and Marco wants the receipt sent to the shop's WhatsApp as the bank's PDF.

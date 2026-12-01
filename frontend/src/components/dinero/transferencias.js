@@ -293,3 +293,39 @@ export function clabeEnGrupos(value) {
     .slice(0, 18)
   return digits.replace(/(\d{4})(?=\d)/g, '$1 ')
 }
+
+/**
+ * How a screen asks the server again while it waits: [until ms since it started, every ms]. Fast
+ * while the customer is at the counter, slower after; past the last step it stops (the server keeps
+ * searching on its own, and the list shows the result).
+ */
+export const PASOS_SEGUIR = Object.freeze([
+  [2 * 60_000, 3_000],
+  [10 * 60_000, 10_000],
+  [30 * 60_000, 30_000],
+])
+/** The list of checks refreshes every 15 s while someone uses it, for 30 minutes after the last touch. */
+export const PASOS_LISTA = Object.freeze([[30 * 60_000, 15_000]])
+export const MAX_ERRORES = 5
+
+/** Milliseconds until the next ask, or null to stop; slower after each failure in a row. */
+export function siguienteConsulta(pasos, desde, errores = 0) {
+  if (errores >= MAX_ERRORES) return null
+  const paso = pasos.find(([hasta]) => desde < hasta)
+  if (!paso) return null
+  const cada = paso[1]
+  return errores ? Math.max(cada, Math.min(60_000, cada * 2 ** errores)) : cada
+}
+
+const RECHAZOS = new Set([
+  'PermissionError',
+  'ValidationError',
+  'DoesNotExistError',
+  'LinkValidationError',
+])
+
+/** The server said no for good (no permission, a wrong request, a record that is gone). */
+export function rechazoDefinitivo(error) {
+  if (RECHAZOS.has(error?.exc_type)) return true
+  return [400, 403, 404, 417].includes(Number(error?.status || 0))
+}
