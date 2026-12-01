@@ -265,6 +265,27 @@ export function enCajaTexto(cuenta) {
     : 'La caja aún no cobra a esta cuenta.'
 }
 
+/** A 16-digit card whose last digit checks the rest (Luhn). */
+export function tarjetaValida(value) {
+  const digits = String(value || '').replace(/[\s-]/g, '')
+  if (!/^\d{16}$/.test(digits)) return false
+  let sum = 0
+  for (let i = 0; i < 16; i++) {
+    let n = Number(digits[15 - i]) * (i % 2 ? 2 : 1)
+    if (n > 9) n -= 9
+    sum += n
+  }
+  return sum % 10 === 0
+}
+
+/** «4000 0000 0000 0002» while typing a card. */
+export function tarjetaEnGrupos(value) {
+  return String(value || '')
+    .replace(/\D/g, '')
+    .slice(0, 16)
+    .replace(/(\d{4})(?=\d)/g, '$1 ')
+}
+
 /** «0127 4401 5234 3697 75» while typing a CLABE. */
 export function clabeEnGrupos(value) {
   const digits = String(value || '')

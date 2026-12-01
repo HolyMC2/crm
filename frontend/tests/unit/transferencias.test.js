@@ -133,11 +133,14 @@ import {
   quienTexto,
   rango,
   rutaTexto,
+  tarjetaEnGrupos,
+  tarjetaValida,
   titleCase,
   transcurrido,
   ventaTexto,
 } from '@/components/dinero/transferencias'
 import RevisarTransferenciaSheet from '@/components/dinero/RevisarTransferenciaSheet.vue'
+import TransferenciasAjustesSheet from '@/components/dinero/TransferenciasAjustesSheet.vue'
 import Transferencias from '@/pages/Transferencias.vue'
 
 const flush = async () => {
@@ -272,6 +275,13 @@ describe('helpers', () => {
     expect(clabeValida('012744015234369776')).toBe(false)
     expect(clabeValida('0127')).toBe(false)
     expect(clabeEnGrupos('012744015234')).toBe('0127 4401 5234')
+  })
+
+  it('checks a card by its last digit (a test card, Luhn-valid)', () => {
+    expect(tarjetaValida('4000 0000 0000 0002')).toBe(true)
+    expect(tarjetaValida('4000000000000003')).toBe(false)
+    expect(tarjetaValida('012744015234369775')).toBe(false)
+    expect(tarjetaEnGrupos('40000000000')).toBe('4000 0000 000')
   })
 
   it('says what a second bank buys and where the register charges', () => {
@@ -484,5 +494,94 @@ describe('the page', () => {
     expect(rows[2].textContent).toContain('Buscando')
     const lista = state.call.mock.calls.find(([m]) => m.endsWith('.lista'))[1]
     expect(lista.desde).toBe(lista.hasta)
+  })
+})
+
+describe('the settings sheet', () => {
+  let host, app
+  const CARD = '4000000000000002'
+  const conTarjeta = {
+    ...SETUP,
+    cuentas: [
+      {
+        ...SETUP.cuentas[0],
+        en_caja: ['Transferencia'],
+        tarjetas: ['•0002'],
+        tarjetas_completas: [CARD],
+      },
+    ],
+    leer_comprobantes: true,
+    linea_comprobantes: '',
+    linea_actual: 'Ventas',
+    lineas: [
+      { name: 'Ventas', nombre: 'Ventas', numero: '+52 669 000 0000' },
+      { name: 'Dueño', nombre: 'Dueño', numero: '+52 669 000 0001' },
+    ],
+  }
+  beforeEach(() => {
+    state.call.mockReset()
+    state.call.mockResolvedValue(conTarjeta)
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp({
+      render: () =>
+        h(TransferenciasAjustesSheet, { open: true, setup: conTarjeta }),
+    })
+    app.mount(host)
+  })
+  afterEach(() => {
+    app?.unmount()
+    host.remove()
+  })
+
+  it('adds a card to the account with the ones it has, checked before it is sent', async () => {
+    expect(host.querySelector('[data-ajustes-tarjeta]').textContent).toContain(
+      '•0002',
+    )
+    host.querySelector('[data-ajustes-nueva-tarjeta]').click()
+    await flush()
+    const input = host.querySelector('[data-ajustes-tarjeta-input]')
+    input.value = '4000 0000 0000 0003'
+    input.dispatchEvent(new Event('input'))
+    await flush()
+    expect(host.querySelector('[data-ajustes-guardar-tarjeta]').disabled).toBe(
+      true,
+    )
+    input.value = '5555 5555 5555 4444'
+    input.dispatchEvent(new Event('input'))
+    await flush()
+    host.querySelector('[data-ajustes-guardar-tarjeta]').click()
+    await flush()
+    expect(state.call).toHaveBeenCalledWith(
+      'doco.workspaces.transferencias.guardar_tarjetas',
+      {
+        bank_account: 'BBVA Debito',
+        numeros: JSON.stringify([CARD, '5555555555554444']),
+      },
+    )
+  })
+
+  it('takes a card off in two taps', async () => {
+    host.querySelector('[data-ajustes-tarjeta] button').click()
+    await flush()
+    expect(state.call).not.toHaveBeenCalled()
+    host.querySelector('[data-ajustes-quitar-tarjeta]').click()
+    await flush()
+    expect(state.call).toHaveBeenCalledWith(
+      'doco.workspaces.transferencias.guardar_tarjetas',
+      { bank_account: 'BBVA Debito', numeros: '[]' },
+    )
+  })
+
+  it('picks the WhatsApp line the receipts come to', async () => {
+    const lineas = host.querySelectorAll('[data-ajustes-linea]')
+    expect(lineas).toHaveLength(2)
+    expect(lineas[0].getAttribute('aria-checked')).toBe('true')
+    lineas[1].click()
+    await flush()
+    expect(state.call).toHaveBeenCalledWith(
+      'doco.workspaces.transferencias.guardar_ajustes',
+      { linea_comprobantes: 'Dueño' },
+    )
   })
 })

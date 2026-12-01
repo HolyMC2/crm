@@ -105,35 +105,111 @@
           <li
             v-for="c in setup?.cuentas || []"
             :key="c.bank_account"
-            class="flex min-h-12 items-center gap-3 px-3 py-2"
+            class="px-3 py-2"
             :data-ajustes-cuenta="c.bank_account"
           >
-            <span
-              class="lucide-circle-check size-5 flex-none text-ink-green-7"
-              aria-hidden="true"
-            />
-            <span class="min-w-0 flex-1">
-              <span class="block break-words text-base text-ink-gray-9">{{
-                c.nombre
-              }}</span>
-              <span class="block text-sm text-ink-gray-6"
-                >{{ bancoCorto(c.banco) }}, CLABE {{ c.ultimos }}</span
-              >
+            <div class="flex min-h-10 items-center gap-3">
               <span
-                v-if="enCajaTexto(c)"
-                class="block text-sm text-ink-gray-6"
-                :data-ajustes-en-caja="c.bank_account"
-                >{{ enCajaTexto(c) }}</span
+                class="lucide-circle-check size-5 flex-none text-ink-green-7"
+                aria-hidden="true"
+              />
+              <span class="min-w-0 flex-1">
+                <span class="block break-words text-base text-ink-gray-9">{{
+                  c.nombre
+                }}</span>
+                <span class="block text-sm text-ink-gray-6"
+                  >{{ bancoCorto(c.banco) }}, CLABE {{ c.ultimos }}</span
+                >
+                <span
+                  v-if="enCajaTexto(c)"
+                  class="block text-sm text-ink-gray-6"
+                  :data-ajustes-en-caja="c.bank_account"
+                  >{{ enCajaTexto(c) }}</span
+                >
+              </span>
+              <Button
+                v-if="Array.isArray(c.en_caja) && !c.en_caja.length"
+                class="min-h-10 flex-none"
+                label="Cobrar en caja"
+                :loading="busy"
+                :data-ajustes-cobrar="c.bank_account"
+                @click="chargeAtRegister(c.bank_account)"
+              />
+            </div>
+            <!-- The account's debit cards: a transfer to the card is checked with it. -->
+            <div class="mt-1 flex flex-wrap items-center gap-2 pl-8">
+              <span
+                v-for="(t, i) in c.tarjetas || []"
+                :key="t"
+                class="num inline-flex min-h-9 items-center gap-1 rounded-4 bg-surface-gray-2 pl-3 text-sm text-ink-gray-8"
+                :data-ajustes-tarjeta="t"
               >
-            </span>
-            <Button
-              v-if="Array.isArray(c.en_caja) && !c.en_caja.length"
-              class="min-h-10 flex-none"
-              label="Cobrar en caja"
-              :loading="busy"
-              :data-ajustes-cobrar="c.bank_account"
-              @click="chargeAtRegister(c.bank_account)"
-            />
+                Tarjeta {{ t }}
+                <button
+                  v-if="removing !== `${c.bank_account}:${i}`"
+                  type="button"
+                  class="press grid size-9 place-items-center rounded-full text-ink-gray-6"
+                  :aria-label="`Quitar la tarjeta ${t}`"
+                  :title="`Quitar la tarjeta ${t}`"
+                  @click="removing = `${c.bank_account}:${i}`"
+                >
+                  <span class="lucide-x size-4" aria-hidden="true" />
+                </button>
+                <button
+                  v-else
+                  type="button"
+                  class="press min-h-9 rounded-full px-3 text-sm font-medium text-ink-red-7"
+                  data-ajustes-quitar-tarjeta
+                  @click="removeCard(c, i)"
+                >
+                  Quitar
+                </button>
+              </span>
+              <button
+                v-if="cardFor !== c.bank_account"
+                type="button"
+                class="press inline-flex min-h-9 items-center gap-1 rounded-full px-2 text-sm font-medium text-ink-gray-8"
+                :data-ajustes-nueva-tarjeta="c.bank_account"
+                @click="startCard(c.bank_account)"
+              >
+                <span class="lucide-plus size-4" aria-hidden="true" />
+                Tarjeta
+              </button>
+            </div>
+            <form
+              v-if="cardFor === c.bank_account"
+              class="mt-2 space-y-2 pl-8"
+              @submit.prevent="addCard(c)"
+            >
+              <input
+                v-model="cardText"
+                inputmode="numeric"
+                autocomplete="off"
+                class="num min-h-12 w-full rounded-6 border border-outline-gray-2 bg-surface-base px-3 text-base tracking-wide text-ink-gray-9"
+                placeholder="16 dígitos"
+                aria-label="Tarjeta"
+                data-ajustes-tarjeta-input
+              />
+              <p v-if="cardHint" class="text-sm" :class="cardHint.tone">
+                {{ cardHint.text }}
+              </p>
+              <div class="flex gap-2">
+                <Button
+                  class="min-h-11 flex-1"
+                  label="Cancelar"
+                  @click="cardFor = ''"
+                />
+                <Button
+                  class="min-h-11 flex-1"
+                  variant="solid"
+                  label="Guardar tarjeta"
+                  :disabled="!cardOk"
+                  :loading="busy"
+                  data-ajustes-guardar-tarjeta
+                  @click="addCard(c)"
+                />
+              </div>
+            </form>
           </li>
           <li
             v-for="c in setup?.sin_clabe || []"
@@ -281,6 +357,82 @@
         </form>
       </section>
 
+      <!-- Where customers send the receipt: the bank's PDF to a WhatsApp line, read and checked
+           by itself; the register takes it for the sale. -->
+      <section v-if="(setup?.lineas || []).length" data-ajustes-whatsapp>
+        <button
+          type="button"
+          role="switch"
+          class="press flex min-h-12 w-full items-center gap-3 text-left"
+          :aria-checked="Boolean(setup?.leer_comprobantes)"
+          :disabled="busy"
+          data-ajustes-leer-comprobantes
+          @click="save({ leer_comprobantes: setup?.leer_comprobantes ? 0 : 1 })"
+        >
+          <span class="min-w-0 flex-1">
+            <span class="block text-base text-ink-gray-9"
+              >Comprobantes por WhatsApp</span
+            >
+            <span class="block text-sm text-ink-gray-6"
+              >El PDF que manda el cliente se revisa solo y la caja lo
+              toma.</span
+            >
+          </span>
+          <span
+            class="relative h-7 w-12 flex-none rounded-full transition-colors"
+            :class="
+              setup?.leer_comprobantes
+                ? 'bg-[var(--muelle-accent)]'
+                : 'bg-surface-gray-4'
+            "
+            aria-hidden="true"
+          >
+            <span
+              class="absolute top-0.5 size-6 rounded-full bg-surface-base shadow transition-transform"
+              :class="
+                setup?.leer_comprobantes ? 'translate-x-5' : 'translate-x-0.5'
+              "
+            />
+          </span>
+        </button>
+        <ul
+          v-if="setup?.leer_comprobantes && setup.lineas.length > 1"
+          class="mt-2 divide-y divide-outline-gray-1 rounded-7 border border-outline-gray-2"
+          role="radiogroup"
+          aria-label="Línea de los comprobantes"
+        >
+          <li v-for="l in setup.lineas" :key="l.name">
+            <button
+              type="button"
+              role="radio"
+              class="state-layer flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left"
+              :aria-checked="setup.linea_actual === l.name"
+              :disabled="busy"
+              :data-ajustes-linea="l.name"
+              @click="save({ linea_comprobantes: l.name })"
+            >
+              <span
+                class="size-5 flex-none"
+                :class="
+                  setup.linea_actual === l.name
+                    ? 'lucide-circle-check text-ink-green-7'
+                    : 'lucide-circle text-ink-gray-5'
+                "
+                aria-hidden="true"
+              />
+              <span class="min-w-0 flex-1">
+                <span class="block break-words text-base text-ink-gray-9">{{
+                  l.nombre
+                }}</span>
+                <span class="num block text-sm text-ink-gray-6">{{
+                  l.numero
+                }}</span>
+              </span>
+            </button>
+          </li>
+        </ul>
+      </section>
+
       <p v-if="problem" role="alert" class="text-sm text-ink-red-7">
         {{ problem }}
       </p>
@@ -299,6 +451,8 @@ import {
   clabeValida,
   cruceTexto,
   enCajaTexto,
+  tarjetaEnGrupos,
+  tarjetaValida,
   transferenciasApi,
 } from '@/components/dinero/transferencias'
 
@@ -314,6 +468,32 @@ const editing = ref('')
 const clabeText = ref('')
 const adding = ref(false)
 const nueva = ref({ nombre: '' })
+const cardFor = ref('')
+const cardText = ref('')
+const removing = ref('')
+
+const cardDigits = computed(() => cardText.value.replace(/\D/g, ''))
+const cardOk = computed(() => tarjetaValida(cardDigits.value))
+const cardHint = computed(() => {
+  const n = cardDigits.value.length
+  if (!n) return null
+  if (n < 16)
+    return {
+      text: `${tarjetaEnGrupos(cardDigits.value)} · faltan ${16 - n}`,
+      tone: 'text-ink-gray-6',
+    }
+  if (n > 16)
+    return { text: 'Una tarjeta tiene 16 dígitos.', tone: 'text-ink-red-7' }
+  return cardOk.value
+    ? {
+        text: `${tarjetaEnGrupos(cardDigits.value)} · correcta`,
+        tone: 'text-ink-green-7',
+      }
+    : {
+        text: 'El último dígito no cuadra: revisa la tarjeta.',
+        tone: 'text-ink-red-7',
+      }
+})
 
 const clabeDigits = computed(() => clabeText.value.replace(/\D/g, ''))
 const clabeOk = computed(() => clabeValida(clabeDigits.value))
@@ -373,6 +553,47 @@ async function addAccount() {
   } finally {
     busy.value = false
   }
+}
+
+function startCard(name) {
+  editing.value = ''
+  adding.value = false
+  removing.value = ''
+  cardFor.value = name
+  cardText.value = ''
+}
+
+/** Every card of the account goes in one save: the ones it has, plus or minus this one. */
+async function saveCards(cuenta, numeros) {
+  busy.value = true
+  problem.value = ''
+  try {
+    emit(
+      'update:setup',
+      await transferenciasApi('guardar_tarjetas', {
+        bank_account: cuenta.bank_account,
+        numeros,
+      }),
+    )
+    return true
+  } catch (e) {
+    problem.value = errorText(e)
+    return false
+  } finally {
+    busy.value = false
+  }
+}
+
+async function addCard(cuenta) {
+  if (!cardOk.value) return
+  const todas = [...(cuenta.tarjetas_completas || []), cardDigits.value]
+  if (await saveCards(cuenta, todas)) cardFor.value = ''
+}
+
+async function removeCard(cuenta, index) {
+  const todas = (cuenta.tarjetas_completas || []).filter((_, i) => i !== index)
+  await saveCards(cuenta, todas)
+  removing.value = ''
 }
 
 async function save(changes) {

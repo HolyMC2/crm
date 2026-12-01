@@ -51,8 +51,20 @@
         </div>
       </dl>
 
+      <!-- The bank's PDF opens in the browser's own viewer; a photo in the kit's. -->
+      <a
+        v-if="item.comprobante && item.comprobante_pdf"
+        :href="item.comprobante"
+        target="_blank"
+        rel="noopener"
+        class="press flex min-h-11 items-center gap-2 text-sm font-medium text-ink-gray-8"
+        data-transferencia-pdf
+      >
+        <span class="lucide-file-text size-5" aria-hidden="true" />
+        Ver el comprobante
+      </a>
       <button
-        v-if="item.comprobante"
+        v-else-if="item.comprobante"
         type="button"
         class="press flex min-h-11 items-center gap-2 text-sm font-medium text-ink-gray-8"
         data-transferencia-foto
@@ -236,6 +248,13 @@ const filas = computed(() => {
     },
     { label: 'Clave de rastreo', value: i.clave_rastreo || '—', num: true },
   ]
+  // The number the receipt says it was sent to (often a card's last digits).
+  if (i.cuenta_destino)
+    rows.push({
+      label: 'Enviada a',
+      value: i.cuenta_destino,
+      num: true,
+    })
   if (i.referencia)
     rows.push({ label: 'Referencia', value: i.referencia, num: true })
   if (i.concepto) rows.push({ label: 'Concepto', value: i.concepto })
@@ -248,12 +267,22 @@ const filas = computed(() => {
     { label: 'La confirmó', value: VIAS[i.via] || 'Aún no' },
     ...(i.origen === 'Bank'
       ? []
-      : [
-          {
-            label: 'Revisó',
-            value: `${i.revisada_por}, ${ORIGENES[i.origen] || ''}`,
-          },
-        ]),
+      : i.origen === 'WhatsApp'
+        ? [
+            {
+              label: 'Llegó por',
+              value: `WhatsApp ${i.telefono || ''}`.trim(),
+            },
+            ...(i.tomada && i.revisada_por !== 'WhatsApp'
+              ? [{ label: 'La tomó en caja', value: i.revisada_por }]
+              : []),
+          ]
+        : [
+            {
+              label: 'Revisó',
+              value: `${i.revisada_por}, ${ORIGENES[i.origen] || ''}`,
+            },
+          ]),
     {
       label: 'Pagó',
       value: i.venta
