@@ -2,6 +2,12 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-01 — Settings › Assistant lists the supplier names it learned (lane alias-proveedores-spa, with doco captura-vendedor; not deployed)
+
+- **Why:** a printed name learned from one wrong answer («DANIEL OMAR FIGUEROA BURCIAGA → XMovil») booked two Perfeccel tickets ($51.9k) on XMovil for months, and nobody could see it.
+- **Change:** `Settings/AssistantSupplierNames.vue` under Settings › Assistant: each learned name with its supplier, the tax id printed with it, who taught it, in which capture and when, and a warning when that tax id is not the supplier's. A Link changes the supplier; the bin forgets the name. Backed by doco `books.alias_proveedores.lista/cambiar/quitar` (Books Assistant Settings write permission).
+- **Tests:** pre-commit (prettier, eslint, po duplicates); proven on doco-mirror.
+
 ## 2026-11-30 — A stopped assistant's customer waits for people (lane bot-nunca-en-silencio, with doco_marketing and doco; not deployed)
 
 - **Why:** a conversation whose assistant run stopped stays `Bot` with `automation_state` «Blocked». The strip still said «El asistente atiende esta conversación», and the late-reply alert, the waiting time and «Sin asignar» looked only at Human and Paused. Janely waited two days from 28 nov.

@@ -55025,3 +55025,47 @@ msgstr "Hacerla suscripción"
 msgctxt "EnLinea"
 msgid "It repeats: make it a subscription"
 msgstr "Se repite: hazla suscripción"
+
+#: frontend/src/components/Settings/AssistantSupplierNames.vue
+msgid "Supplier names it learned"
+msgstr "Nombres de proveedor aprendidos"
+
+#: frontend/src/components/Settings/AssistantSupplierNames.vue
+msgid "When you tell the assistant which supplier a ticket is from, it learns the printed name. A tax id printed on the ticket always decides first."
+msgstr "Cuando le dices al asistente de qué proveedor es un ticket, aprende el nombre impreso. Un RFC impreso en el ticket siempre decide primero."
+
+#: frontend/src/components/Settings/AssistantSupplierNames.vue
+msgid "It has not learned any supplier name yet."
+msgstr "Todavía no aprende ningún nombre de proveedor."
+
+#: frontend/src/components/Settings/AssistantSupplierNames.vue
+msgid "Forget this name"
+msgstr "Olvidar este nombre"
+
+#: frontend/src/components/Settings/AssistantSupplierNames.vue
+msgid "Tax id {0}"
+msgstr "RFC {0}"
+
+#: frontend/src/components/Settings/AssistantSupplierNames.vue
+msgid "taught by {0} in {1}"
+msgstr "lo enseñó {0} en {1}"
+
+#: frontend/src/components/Settings/AssistantSupplierNames.vue
+msgid "taught by {0}"
+msgstr "lo enseñó {0}"
+
+#: frontend/src/components/Settings/AssistantSupplierNames.vue
+msgid "taught in {0}"
+msgstr "aprendido en {0}"
+
+#: frontend/src/components/Settings/AssistantSupplierNames.vue
+msgid "no record of who taught it"
+msgstr "sin registro de quién lo enseñó"
+
+#: frontend/src/components/Settings/AssistantSupplierNames.vue
+msgid "«{0}» is now {1}"
+msgstr "«{0}» ahora es {1}"
+
+#: frontend/src/components/Settings/AssistantSupplierNames.vue
+msgid "Forgot «{0}»: the next ticket with it asks again"
+msgstr "Olvidé «{0}»: el próximo ticket con ese nombre pregunta de nuevo"
