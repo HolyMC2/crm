@@ -338,7 +338,7 @@ async function propose(args) {
     problem: '',
   })
   try {
-    const got = await comprasApi(API + 'preview', { args })
+    const got = await comprasApi(API + 'preview', { peticion: args })
     card.lines = got.lines || []
   } catch (error) {
     card.problem = problemOf(error).detail
@@ -351,7 +351,7 @@ async function confirm() {
   card.busy = true
   try {
     const got = await comprasApi(API + 'apply', {
-      args: card.args,
+      peticion: card.args,
       request_id: card.rid,
     })
     card.open = false
