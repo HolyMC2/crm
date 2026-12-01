@@ -38,9 +38,10 @@ export function consultaReason(trigger) {
     .split(':')
   const found = reservedWhat(trigger)
   if (found)
-    return __('Respuesta del técnico: menciona {0}; revísala antes de mandarla', [
-      found,
-    ])
+    return __(
+      'Respuesta del técnico: menciona {0}; revísala antes de mandarla',
+      [found],
+    )
   const what = {
     diagnostico: __('no funcionó, pasa a diagnóstico'),
     pieza: __('espera una pieza'),

@@ -414,7 +414,9 @@ const stockLabel = computed(
 const dirty = computed(() => JSON.stringify(snapshot()) !== saved.value)
 // The names the assistant never says: the owner's own list (null: this site lacks it)
 // and what the shop's records already give it.
-const reservedOn = computed(() => typeof data.value?.reserved?.terms === 'string')
+const reservedOn = computed(
+  () => typeof data.value?.reserved?.terms === 'string',
+)
 const reservedAuto = computed(() => reservedChips(data.value?.reserved))
 
 function snapshot() {
