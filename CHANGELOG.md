@@ -19,6 +19,14 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Why:** a purchase registered as a draft bill kept showing «por registrar» with the register form open until the goods arrived.
 - **Change:** `useComprasEnLinea.js` adds the state «Por recibir» (blue chip, its own title and count); the detail page shows its bill and «Regístrala cuando llegue» instead of the form.
 - **Tests:** `comprasEnLinea.test.js` +2 expectations. No migration. Rollback: revert.
+## 2026-11-30 — Gastos › Suscripciones, and «Se repite: hazla suscripción» in Compras › En línea (lane suscripciones, with doco; not deployed)
+
+- **Why:** a payment that repeats keeps itself in order: each charge booked once and tied to its bank line and CFDI (doco `books/suscripciones`).
+- **Change:**
+  - New page `Suscripciones.vue` at `/gastos/suscripciones`. Each subscription shows its amount, how often and the next charge, with a chip for what to check. Its sheet lists every charge (booked, in the bank, CFDI), the switches «Registra cada cargo sola» and «Activa», and «Cuadrarla ahora».
+  - Below the list, the charges that repeat with «Hacerla suscripción». Every change is the assistant's `suscripcion` card, with «Deshacer».
+  - Gastos shows a door to the page. An online purchase's expense form adds «Se repite: hazla suscripción».
+- **Tests:** `suscripciones.test.js` (4). No migration. Rollback: revert.
 
 ## 2026-11-30 — «Le pregunto al técnico» in Asistente para clientes and «Por aprobar» (lane pregunta-tecnico-crm; not deployed)
 

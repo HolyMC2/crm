@@ -317,6 +317,27 @@
               >
                 {{ __('Review and register', null, 'EnLinea') }}
               </button>
+              <!-- A charge that repeats (Meli+, an app): a subscription books
+                   this one and every next one by itself, tied to its bank
+                   line and its CFDI (Gastos › Suscripciones). -->
+              <button
+                type="button"
+                :class="['press w-full sm:w-auto', BTN.tonal]"
+                :disabled="busy"
+                data-en-linea-suscripcion
+                @click="
+                  review(
+                    'suscripcion',
+                    {
+                      compra: reading.compra_mp,
+                      cuenta: gasto.cuenta || undefined,
+                    },
+                    __('Make it a subscription', null, 'EnLinea'),
+                  )
+                "
+              >
+                {{ __('It repeats: make it a subscription', null, 'EnLinea') }}
+              </button>
             </div>
 
             <!-- Set aside -->

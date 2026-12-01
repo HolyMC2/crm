@@ -456,6 +456,14 @@ const routes = [
     meta: { app: 'gastos', title: 'Gastos', ownPhoneHeader: true },
   },
   {
+    // Gastos › Suscripciones: the payments that repeat, each charge booked once
+    // and tied to its bank line and its CFDI (doco.workspaces.suscripciones).
+    path: '/gastos/suscripciones',
+    name: 'Suscripciones',
+    component: () => import('@/pages/Suscripciones.vue'),
+    meta: { app: 'gastos', title: 'Gastos', ownPhoneHeader: true },
+  },
+  {
     path: '/gastos/factura/:name',
     name: 'GastoFactura',
     component: () => import('@/pages/GastoFactura.vue'),

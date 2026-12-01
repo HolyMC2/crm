@@ -54910,3 +54910,118 @@ msgstr "{0} este mes · {1} en {2} días"
 msgctxt "Errores"
 msgid "noticed by {0}"
 msgstr "lo notó {0}"
+msgctxt "Suscripciones"
+msgid "Active"
+msgstr "Activa"
+
+msgctxt "Suscripciones"
+msgid "Books each charge by itself"
+msgstr "Registra cada cargo sola"
+
+msgctxt "Suscripciones"
+msgid "Charges that repeat"
+msgstr "Cargos que se repiten"
+
+msgctxt "Suscripciones"
+msgid "Close"
+msgstr "Cerrar"
+
+msgctxt "Suscripciones"
+msgid "Confirm"
+msgstr "Confirma"
+
+msgctxt "Suscripciones"
+msgid "Do it"
+msgstr "Hacerlo"
+
+msgctxt "Suscripciones"
+msgid "Loading subscriptions…"
+msgstr "Cargando suscripciones…"
+
+msgctxt "Suscripciones"
+msgid "Make it a subscription"
+msgstr "Hacerla suscripción"
+
+msgctxt "Suscripciones"
+msgid "No subscriptions yet"
+msgstr "Todavía no hay suscripciones"
+
+msgctxt "Suscripciones"
+msgid "Put it in order now"
+msgstr "Cuadrarla ahora"
+
+msgctxt "Suscripciones"
+msgid "Subscriptions"
+msgstr "Suscripciones"
+
+msgctxt "Suscripciones"
+msgid "Undo"
+msgstr "Deshacer"
+
+msgctxt "Suscripciones"
+msgid "A charge that repeats (an app, the internet, Meli+) becomes one from Compras › En línea or by asking the assistant."
+msgstr "Un cargo que se repite (una app, el internet, Meli+) se hace suscripción desde Compras › En línea o pidiéndoselo al asistente."
+
+msgctxt "Suscripciones"
+msgid "{0} · charged {1} times · last {2}"
+msgstr "{0} · se cobró {1} veces · la última {2}"
+
+msgctxt "Suscripciones"
+msgid "Subscriptions are not available here"
+msgstr "Aquí no hay suscripciones"
+
+msgctxt "Suscripciones"
+msgid "{0} repeat"
+msgstr "{0} se repiten"
+
+msgctxt "Suscripciones"
+msgid "every month"
+msgstr "cada mes"
+
+msgctxt "Suscripciones"
+msgid "every year"
+msgstr "cada año"
+
+msgctxt "Suscripciones"
+msgid "every week"
+msgstr "cada semana"
+
+msgctxt "Suscripciones"
+msgid "next {0}"
+msgstr "próximo {0}"
+
+msgctxt "Suscripciones"
+msgid "paused"
+msgstr "pausada"
+
+msgctxt "Suscripciones"
+msgid "Booked"
+msgstr "Registrado"
+
+msgctxt "Suscripciones"
+msgid "In the bank"
+msgstr "En el banco"
+
+msgctxt "Suscripciones"
+msgid "CFDI"
+msgstr "CFDI"
+
+msgctxt "Suscripciones"
+msgid "Paused"
+msgstr "Pausada"
+
+msgctxt "Suscripciones"
+msgid "{0} to check"
+msgstr "{0} por revisar"
+
+msgctxt "Suscripciones"
+msgid "In order"
+msgstr "En orden"
+
+msgctxt "EnLinea"
+msgid "Make it a subscription"
+msgstr "Hacerla suscripción"
+
+msgctxt "EnLinea"
+msgid "It repeats: make it a subscription"
+msgstr "Se repite: hazla suscripción"

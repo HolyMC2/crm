@@ -204,6 +204,33 @@
             aria-hidden="true"
           />
         </RouterLink>
+        <!-- The payments that repeat: each charge books itself and ties to
+             its bank line and CFDI. -->
+        <RouterLink
+          v-if="subsDoor && !state.po"
+          to="/gastos/suscripciones"
+          class="press mx-4 my-2 flex min-h-11 items-center gap-3 rounded-6 border border-outline-gray-2 px-3 py-2 text-sm active:bg-surface-gray-1 sm:mx-6 [@media(hover:hover)]:hover:bg-surface-gray-1"
+          data-testid="gastos-suscripciones"
+        >
+          <span
+            class="lucide-repeat size-5 flex-none text-ink-gray-6"
+            aria-hidden="true"
+          />
+          <span class="min-w-0 flex-1 truncate text-ink-gray-9">{{
+            __('Subscriptions', null, 'Suscripciones')
+          }}</span>
+          <span
+            v-if="subsDoor.candidatas"
+            class="num flex-none tabular-nums text-ink-amber-9"
+            >{{
+              __('{0} repeat', [subsDoor.candidatas], 'Suscripciones')
+            }}</span
+          >
+          <span
+            class="lucide-chevron-right size-4 flex-none text-ink-gray-5"
+            aria-hidden="true"
+          />
+        </RouterLink>
         <CapturasPendientes
           v-if="!state.po"
           :targets="['Purchase Invoice', 'Payment Entry', 'Journal Entry']"
@@ -666,6 +693,7 @@ import { registrationOf } from '@/composables/gastosRegistrations'
 import { useTableWidth } from '@/composables/useTableWidth'
 import { formatDay } from '@/utils/contactos'
 import { API as PRESUPUESTO_API, gastosDoor } from '@/utils/presupuesto'
+import { API as SUSCRIPCIONES_API } from '@/utils/suscripciones'
 
 // A draft this tab sent to register in the background (the tray follows it).
 const registeringHere = (row) =>
@@ -687,6 +715,14 @@ const caps = computed(() => boot.value?.capabilities || {})
 const budgetOn = computed(() => Boolean(caps.value.presupuesto))
 // The door's figures come after the queue, never before it.
 const budget = ref(null)
+// Gastos › Suscripciones, for whoever reads them on a site that has them.
+const subsDoor = ref(null)
+gastosApi(SUSCRIPCIONES_API + 'bootstrap')
+  .then((b) => {
+    if (b?.available && b?.can_read)
+      subsDoor.value = { candidatas: (b.candidatas || []).length }
+  })
+  .catch(() => {})
 const budgetDoor = computed(() => gastosDoor(budget.value))
 watch(
   budgetOn,
