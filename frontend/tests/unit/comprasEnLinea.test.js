@@ -54,6 +54,8 @@ describe('the list', () => {
   it('a row reads its state as a chip, and an unknown state falls back', () => {
     expect(stateChip('por revisar').tone).toBe('warning')
     expect(stateChip('registrada').tone).toBe('success')
+    expect(stateChip('por recibir').label).toBe('To receive')
+    expect(normalizeState('por_recibir')).toBe('por_recibir')
     expect(normalizeState('perdidas')).toBe('por_revisar')
     expect(normalizeState('todas')).toBe('todas')
   })

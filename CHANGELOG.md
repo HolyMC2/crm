@@ -14,6 +14,11 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Why:** the owner tracks the team's mistakes per person (doco `equipo_errores`).
 - **Change:** `components/equipo/ErroresSection.vue` (counts for the month and the last 90 days, kinds, the last ten mistakes, «Anotar error» and «No fue error» sheets) on `EquipoPersona.vue` when the server sends `errores`; its wording is in `components/equipo/errores.js`.
 - **Tests:** `equipoErrores.test.js` (3). No migration. Rollback: revert.
+## 2026-11-30 — Compras › En línea: «Por recibir» (lane compras-por-recibir, with doco; not deployed)
+
+- **Why:** a purchase registered as a draft bill kept showing «por registrar» with the register form open until the goods arrived.
+- **Change:** `useComprasEnLinea.js` adds the state «Por recibir» (blue chip, its own title and count); the detail page shows its bill and «Regístrala cuando llegue» instead of the form.
+- **Tests:** `comprasEnLinea.test.js` +2 expectations. No migration. Rollback: revert.
 
 ## 2026-11-30 — «Le pregunto al técnico» in Asistente para clientes and «Por aprobar» (lane pregunta-tecnico-crm; not deployed)
 

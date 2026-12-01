@@ -23,6 +23,8 @@ function tr(message, replace, context = null) {
 export const STATES = Object.freeze([
   { value: 'todas', label: 'All' },
   { value: 'por_revisar', label: 'To register', key: 'por revisar' },
+  // its bill is made (a draft): it is confirmed when the goods arrive
+  { value: 'por_recibir', label: 'To receive', key: 'por recibir' },
   { value: 'registradas', label: 'Registered', key: 'registrada' },
   { value: 'apartadas', label: 'Set aside', key: 'apartada' },
 ])
@@ -36,19 +38,25 @@ export function stateTitle(value) {
     {
       todas: tr('Online purchases', null, 'EnLinea'),
       por_revisar: tr('Online purchases to register', null, 'EnLinea'),
+      por_recibir: tr('Online purchases to receive', null, 'EnLinea'),
       registradas: tr('Registered online purchases', null, 'EnLinea'),
       apartadas: tr('Online purchases set aside', null, 'EnLinea'),
     }[value] || tr('Online purchases', null, 'EnLinea')
   )
 }
 
-// A row's state as the server words it («por revisar», «registrada», «apartada»).
+// A row's state as the server words it («por revisar», «por recibir»,
+// «registrada», «apartada»).
 export function stateChip(estado) {
   return (
     {
       'por revisar': {
         label: tr('To register', null, 'EnLinea'),
         tone: 'warning',
+      },
+      'por recibir': {
+        label: tr('To receive', null, 'EnLinea'),
+        tone: 'info',
       },
       registrada: { label: tr('Registered', null, 'EnLinea'), tone: 'success' },
       apartada: { label: tr('Set aside', null, 'EnLinea'), tone: 'neutral' },

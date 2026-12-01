@@ -51548,6 +51548,14 @@ msgid "Online purchases to register"
 msgstr "Compras en línea por registrar"
 
 msgctxt "EnLinea"
+msgid "Online purchases to receive"
+msgstr "Compras en línea por recibir"
+
+msgctxt "EnLinea"
+msgid "To receive"
+msgstr "Por recibir"
+
+msgctxt "EnLinea"
 msgid "Order"
 msgstr "Pedido"
 
