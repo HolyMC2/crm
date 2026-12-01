@@ -14,6 +14,27 @@ export function agentReason(trigger) {
   return __('Asistente para clientes')
 }
 
+// The technician's answer to the customer's «¿cómo va?» (doco_marketing customer_followups):
+// it waits when the assistant works in «borrador» or the answer promises something.
+export const CONSULTA_SOURCE = 'taller_consulta'
+
+export function isConsulta(row) {
+  return row?.source === CONSULTA_SOURCE
+}
+
+export function consultaReason(trigger) {
+  const kind = String(trigger || '').replace(/^consulta:/, '')
+  const what = {
+    diagnostico: __('no funcionó, pasa a diagnóstico'),
+    pieza: __('espera una pieza'),
+    cotizacion: __('hay cotización nueva'),
+    listo: __('ya está listo'),
+  }[kind]
+  return what
+    ? __('Respuesta del técnico al cliente: {0}', [what])
+    : __('Respuesta del técnico al cliente')
+}
+
 // A hold the customer asked for (doco_marketing customer_holds): «Apartar» places it,
 // «No apartar» tells the customer.
 export const HOLD_SOURCE = 'customer_hold:apartado'

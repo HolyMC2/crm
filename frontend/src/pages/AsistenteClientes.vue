@@ -213,6 +213,15 @@
           :disabled="!data.can_edit"
         />
         <Field
+          v-if="form.tools.includes(FOLLOWUP_TOOL)"
+          v-model="form.ask_text"
+          type="textarea"
+          label="Al preguntarle al técnico"
+          :rows="2"
+          :disabled="!data.can_edit"
+          data-testid="ask-text"
+        />
+        <Field
           v-model="form.instructions"
           type="textarea"
           label="Indicaciones para el asistente"
@@ -351,6 +360,7 @@ const form = reactive({
   tools: [],
   handoff_text: '',
   closed_text: '',
+  ask_text: '',
   instructions: '',
   idle_minutes: 60,
   return_hours: 24,
@@ -369,6 +379,8 @@ const returnOptions = [0, 4, 12, 24, 48].map((h) => ({
 const blocked = computed(() => Boolean(data.value?.platform_blockers?.length))
 const limits = computed(() => toolLimits(data.value?.tools))
 const STOCK_TOOL = 'public_stock_availability'
+// «Le pregunto al técnico»: its notice shows while the tool is on.
+const FOLLOWUP_TOOL = 'repair_followup'
 const cardsBlocked = computed(() => !form.tools.includes(STOCK_TOOL))
 const stockLabel = computed(
   () => data.value?.tools?.find((t) => t.name === STOCK_TOOL)?.label || '',

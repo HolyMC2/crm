@@ -93,3 +93,19 @@ describe('agent drafts in Por aprobar', () => {
     expect(plain.innerHTML).not.toContain('hold-summary')
   })
 })
+
+describe('technician answers in «Por aprobar»', () => {
+  it('says what the technician answered', async () => {
+    const { consultaReason, isConsulta } = await import(
+      '@/components/doco/inbox/agentDraft'
+    )
+    expect(isConsulta({ source: 'taller_consulta' })).toBe(true)
+    expect(isConsulta({ source: 'customer_agent' })).toBe(false)
+    expect(consultaReason('consulta:diagnostico')).toBe(
+      'Respuesta del técnico al cliente: no funcionó, pasa a diagnóstico',
+    )
+    expect(consultaReason('consulta:sigue')).toBe(
+      'Respuesta del técnico al cliente',
+    )
+  })
+})

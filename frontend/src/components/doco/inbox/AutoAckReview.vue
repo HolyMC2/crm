@@ -100,6 +100,14 @@
         <span class="lucide-sparkles size-3.5 flex-none" aria-hidden="true" />
         {{ agentReason(r.trigger) }}
       </p>
+      <p
+        v-else-if="isConsulta(r)"
+        class="mb-1 flex items-center gap-1.5 text-xs text-ink-gray-7"
+        data-testid="consulta-answer"
+      >
+        <span class="lucide-wrench size-3.5 flex-none" aria-hidden="true" />
+        {{ consultaReason(r.trigger) }}
+      </p>
       <AgentActionSummary :row="r" />
       <!-- editable draft — the reviewer adjusts the wording before sending -->
       <textarea
@@ -154,6 +162,8 @@ import {
   agentReason,
   holdDone,
   isHold,
+  consultaReason,
+  isConsulta,
 } from '@/components/doco/inbox/agentDraft'
 import { productCards } from '@/components/asistente/clientes'
 import ProductCards from '@/components/asistente/ProductCards.vue'
