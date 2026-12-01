@@ -54834,3 +54834,71 @@ msgstr "Aviso de conversación no válido."
 #: crm/api/conversation_signals.py
 msgid "Conversation signals are sent by the worker."
 msgstr "Los avisos de la conversación solo los envía el proceso en segundo plano."
+
+msgctxt "Errores"
+msgid "Mistakes"
+msgstr "Errores"
+
+msgctxt "Errores"
+msgid "Not a mistake: {0}"
+msgstr "No fue error: {0}"
+
+msgctxt "Errores"
+msgid "Not a mistake"
+msgstr "No fue error"
+
+msgctxt "Errores"
+msgid "It was not a mistake"
+msgstr "No fue error"
+
+msgctxt "Errores"
+msgid "Note a mistake"
+msgstr "Anotar error"
+
+msgctxt "Errores"
+msgid "Note a mistake of {0}"
+msgstr "Anotar un error de {0}"
+
+msgctxt "Errores"
+msgid "What happened"
+msgstr "Qué pasó"
+
+msgctxt "Errores"
+msgid "Kind"
+msgstr "De qué"
+
+msgctxt "Errores"
+msgid "Document (repair order, sale…), if any"
+msgstr "Documento (orden, venta…), si lo hay"
+
+msgctxt "Errores"
+msgid "What it cost, if you know"
+msgstr "Lo que costó, si lo sabes"
+
+msgctxt "Errores"
+msgid "Note it"
+msgstr "Anotarlo"
+
+msgctxt "Errores"
+msgid "Why"
+msgstr "Por qué"
+
+msgctxt "Errores"
+msgid "Noted."
+msgstr "Anotado."
+
+msgctxt "Errores"
+msgid "It no longer counts as a mistake."
+msgstr "Ya no cuenta como error."
+
+msgctxt "Errores"
+msgid "No mistakes in {0} days"
+msgstr "Sin errores en {0} días"
+
+msgctxt "Errores"
+msgid "{0} this month · {1} in {2} days"
+msgstr "{0} este mes · {1} en {2} días"
+
+msgctxt "Errores"
+msgid "noticed by {0}"
+msgstr "lo notó {0}"

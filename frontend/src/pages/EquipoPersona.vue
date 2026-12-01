@@ -370,6 +370,15 @@
               </ul>
             </section>
           </template>
+
+          <!-- «Errores»: for the owner or the encargado. -->
+          <ErroresSection
+            v-if="person.errores && person.user"
+            :errores="person.errores"
+            :user="person.user"
+            :name="shownName"
+            @update="(e) => (person.errores = e)"
+          />
         </div>
 
         <aside class="flex min-w-0 flex-col gap-5 pt-5 lg:pt-4">
@@ -889,6 +898,10 @@ import { cuentaAllowed } from '@/utils/shellRoutes'
 // Mi cuenta's quote sheet, on the first alta the plan's cap refuses.
 const SeatStepSheet = defineAsyncComponent(
   () => import('@/components/cuenta/SeatStepSheet.vue'),
+)
+// «Errores» mounts only for the owner or the encargado.
+const ErroresSection = defineAsyncComponent(
+  () => import('@/components/equipo/ErroresSection.vue'),
 )
 // «Tienda»'s sheet mounts on its first open.
 const TiendaSheet = defineAsyncComponent(

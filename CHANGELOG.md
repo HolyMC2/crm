@@ -9,6 +9,11 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
   - `inbox.waiting.for_people` / `people_filters`: Bot + Blocked counts as a conversation people answer. The alert, the waiting time and the unassigned queue see it.
   - `thread_control` carries `automation_state`. The strip says «El asistente se detuvo: alguien del equipo debe contestar», with «Tomar control».
 - **Tests:** `crm/tests/test_inbox.py` +1 (a running assistant alerts nobody; a stopped one alerts the managers and shows in «Sin asignar»); `tests/unit/conversationControl.test.js` +1.
+## 2026-11-30 — Equipo › persona «Errores» (lane errores-equipo, with doco; not deployed)
+
+- **Why:** the owner tracks the team's mistakes per person (doco `equipo_errores`).
+- **Change:** `components/equipo/ErroresSection.vue` (counts for the month and the last 90 days, kinds, the last ten mistakes, «Anotar error» and «No fue error» sheets) on `EquipoPersona.vue` when the server sends `errores`; its wording is in `components/equipo/errores.js`.
+- **Tests:** `equipoErrores.test.js` (3). No migration. Rollback: revert.
 
 ## 2026-11-30 — «Le pregunto al técnico» in Asistente para clientes and «Por aprobar» (lane pregunta-tecnico-crm; not deployed)
 
