@@ -2,6 +2,12 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-11-30 — Equipo › persona «Supervisa la caja» (lane supervisa-caja, with doco and posawesome; not deployed)
+
+- **Why:** the owner gives one trusted person what the register asks a supervisor for, without making them Encargado (doco `equipo_caja`).
+- **Change:** a «Caja» section on the person page, before «Límites»: the switch with one line on what it opens; a role the person's profile gives is on and locked with the reason; a refusal puts it back and says why (`doco.erp_experience.equipo.set_register_supervisor`).
+- **Tests:** `tests/unit/equipoCaja.test.js` (4).
+
 ## 2026-11-29 — Más › Tiendas grows with the business: month profit, a new store, and the owner's other businesses (lanes utilidad-por-tienda, abrir-tienda, mis-negocios; not deployed)
 
 - **Why:** S50 «De una tienda a muchas» (doco P2, P4, P7). The page that P1 opened (each store, who runs it, the managers' switch) is where the owner runs the stores.
