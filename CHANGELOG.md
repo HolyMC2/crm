@@ -6,7 +6,7 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 
 - **Why:** Marco 12-02, screenshot of the assistant: a `sugerir_reabasto` card read «Guardado · Hecho» while its tap had failed, under the model's «ERROR (corregible) … · corrige los argumentos y propón de nuevo».
 - **Change:** `useAssistant.onMessage`: a receipt doco marks `receipt: 'failed'` (books/action_cards.receipt_markup) turns the awaiting card to `notApplied`; `ActionCard.vue` shows «No se aplicó» in red with no buttons (doco already decided the card, a second tap would only hear «ya se decidió»). `failed` stays the tap that never reached doco, with «Inténtalo de nuevo». es.po: «No se aplicó» (context «Assistant card»).
-- **Tests:** `tests/unit/assistant.test.js` +1, with `spanishCatalog` and `translationCollisions`.
+- **Tests:** `tests/unit/assistant.test.js` +1, with `spanishCatalog` and `translationCollisions`. Also `agendaPage.test.js` «the title opens a month strip» pins its clock (2026-10-15): since 2026-12-02 December is the current month, whose pick opens today instead of the 1st, and the test failed on every lane.
 - **Migrate:** none. Rollback: revert (doco's marker is then ignored).
 
 ## 2026-12-01 — Ajustes › Asistente: «Relevo si se atora» (lane relevo-ajuste, with doco haiku-tareas; not deployed)

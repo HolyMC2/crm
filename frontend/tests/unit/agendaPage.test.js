@@ -1,7 +1,15 @@
 // Agenda page walk with a mocked doco.agenda transport: week view, event card, desktop
 // drag-to-select (quick create) and drag-to-reschedule, soft-conflict recovery, the month
 // grid, calendars and colors, and the create form's warning override.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 import { createApp, h, nextTick, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
@@ -849,6 +857,13 @@ describe('Agenda page', () => {
   })
 
   it('on a phone the drawer lists the views and the title opens a month strip', async () => {
+    // a picked month opens on its 1st and the current month on today: pin the clock so
+    // December is not «now» (on 2026-12-02 the pick went to today and the test broke)
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: new Date('2026-10-15T18:00:00Z'),
+    })
+    onTestFinished(() => vi.useRealTimers())
     window.innerWidth = 390
     window.dispatchEvent(new Event('resize'))
     const router = await mountAt('/agenda?view=month&date=2026-10-07')
