@@ -67,7 +67,7 @@ export const assistant = reactive({
   /** The screen the sheet is about; null when the worker removed the chip. */
   context: null,
   contextOn: true,
-  /** card id → 'sending' | 'confirmed' | 'changed' | 'failed' */
+  /** card id → 'sending' | 'confirmed' | 'changed' | 'failed' | 'notApplied' */
   cards: {},
   /** The card whose receipt is the next reply. */
   awaitingReceipt: null,
@@ -619,7 +619,16 @@ export function onMessage(payload) {
     // the line with the link (SHELL-S2c walk, 305px).
     if (assistant.awaitingReceipt && !isProgress(incoming)) {
       incoming.receiptOf = assistant.awaitingReceipt
-      if (firstRecordLink(incoming.text)) assistant.awaitingReceipt = null
+      if (payload.receipt === 'failed') {
+        // doco books/action_cards.receipt_markup: the approved write did not
+        // apply, so the card must not read «Hecho»
+        assistant.cards = {
+          ...assistant.cards,
+          [assistant.awaitingReceipt]: 'notApplied',
+        }
+        assistant.awaitingReceipt = null
+      } else if (firstRecordLink(incoming.text))
+        assistant.awaitingReceipt = null
     }
     assistant.messages = [...assistant.messages, incoming]
   }

@@ -2,6 +2,13 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-02 — A card whose approved write failed says «No se aplicó», not «Hecho» (lane bot-errores-tarjeta, with doco bot-errores-lista; not deployed)
+
+- **Why:** Marco 12-02, screenshot of the assistant: a `sugerir_reabasto` card read «Guardado · Hecho» while its tap had failed, under the model's «ERROR (corregible) … · corrige los argumentos y propón de nuevo».
+- **Change:** `useAssistant.onMessage`: a receipt doco marks `receipt: 'failed'` (books/action_cards.receipt_markup) turns the awaiting card to `notApplied`; `ActionCard.vue` shows «No se aplicó» in red with no buttons (doco already decided the card, a second tap would only hear «ya se decidió»). `failed` stays the tap that never reached doco, with «Inténtalo de nuevo». es.po: «No se aplicó» (context «Assistant card»).
+- **Tests:** `tests/unit/assistant.test.js` +1, with `spanishCatalog` and `translationCollisions`.
+- **Migrate:** none. Rollback: revert (doco's marker is then ignored).
+
 ## 2026-12-01 — Ajustes › Asistente: «Relevo si se atora» (lane relevo-ajuste, with doco haiku-tareas; not deployed)
 
 - **Why:** the default brain is Haiku since 12-01; doco's relevo hands a stuck turn to the money model, and the owner needs to see and switch it.

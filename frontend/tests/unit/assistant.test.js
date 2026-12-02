@@ -588,6 +588,36 @@ describe('the conversation', () => {
     expect(assistant.cards['agr:RUN-1:p2:r']).toBe('changed')
   })
 
+  it('a confirmed card whose write failed says it was not applied, not «Hecho»', async () => {
+    // doco 2026-12-02: the tap's failure came back as the receipt and the
+    // card read «Guardado · Hecho» over «ERROR (corregible) …»
+    await openAssistant()
+    await tap('agr:RUN-2:p1:a', 'agr:RUN-2:p1:a')
+    onMessage({
+      chat_id: staff.chat_id,
+      mid: 'f1',
+      text: '⚠ No se aplicó: Falta la tienda o almacén.',
+      receipt: 'failed',
+    })
+    expect(assistant.cards['agr:RUN-2:p1:a']).toBe('notApplied')
+    expect(assistant.messages.at(-1).receiptOf).toBe('agr:RUN-2:p1:a')
+    expect(assistant.awaitingReceipt).toBe(null)
+    const { el } = mount(ActionCard, {
+      card: { summary: 'Requisición', confirm: 'a' },
+      state: 'notApplied',
+    })
+    await nextTick()
+    expect(
+      el
+        .querySelector('[data-testid="assistant-card-not-applied"]')
+        .textContent.trim(),
+    ).toBe('Not applied')
+    // the server already decided the card: no button to tap again
+    expect(
+      el.querySelector('[data-testid="assistant-card-confirm"]'),
+    ).toBeNull()
+  })
+
   it('a reload of the history keeps the answers this page saw live', async () => {
     await openAssistant()
     onMessage({

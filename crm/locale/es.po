@@ -29685,6 +29685,11 @@ msgstr "Abrir"
 msgctxt "Assistant card"
 msgid "Saved"
 msgstr "Guardado"
+
+#: frontend/src/components/assistant/ActionCard.vue
+msgctxt "Assistant card"
+msgid "Not applied"
+msgstr "No se aplicó"
 #: crm/api/documentos_ventas.py
 msgid "This document has no sales chain."
 msgstr "Este documento no es parte de una venta."

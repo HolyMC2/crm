@@ -79,6 +79,15 @@
         </RouterLink>
       </div>
       <p
+        v-else-if="state === 'notApplied'"
+        role="status"
+        class="mt-2 flex min-h-11 items-center gap-1 text-sm text-ink-red-7"
+        data-testid="assistant-card-not-applied"
+      >
+        <span class="lucide-circle-alert size-4" aria-hidden="true" />
+        {{ __('Not applied', null, 'Assistant card') }}
+      </p>
+      <p
         v-else-if="state === 'changed'"
         class="mt-2 min-h-11 text-sm text-ink-gray-6"
       >
@@ -162,7 +171,9 @@ import AssistantProse from './AssistantProse.vue'
 
 const props = defineProps({
   card: { type: Object, required: true },
-  /** undefined | 'sending' | 'confirmed' | 'changed' | 'failed' */
+  /** undefined | 'sending' | 'confirmed' | 'changed' | 'failed' (the tap did not
+   * reach doco: try again) | 'notApplied' (approved, and the write failed: the
+   * reply under it says why) */
   state: { type: String, default: '' },
   /** The receipt's record link ({ to }), once the reply arrives. */
   receipt: { type: Object, default: null },
