@@ -116,7 +116,7 @@
             v-if="data?.can_book && oneTap(item.ticket)"
             class="min-h-11 flex-none"
             variant="subtle"
-            label="Registrar"
+            :label="proposed(item.ticket) ? 'Aprobar' : 'Registrar'"
             :loading="busy.has(item.ticket.name)"
             :data-ticket-registrar="item.ticket.name"
             @click="book([item.ticket])"
@@ -129,7 +129,11 @@
       v-if="data?.can_book && quick.length > 1"
       class="mt-3 min-h-11 w-full"
       variant="solid"
-      :label="`Registrar los ${quick.length} con su cuenta`"
+      :label="
+        quick.every(proposed)
+          ? `Aprobar los ${quick.length}`
+          : `Registrar los ${quick.length} con su cuenta`
+      "
       :loading="busy.has('todos')"
       data-tickets-todos
       @click="book(quick, 'todos')"
@@ -271,6 +275,7 @@ import {
   doneTitle,
   effectText,
   oneTap,
+  proposed,
   quickOnes,
   suggestionText,
   tapLine,
@@ -328,7 +333,8 @@ const headline = computed(() => {
   const r = tickets.value?.resumen || {}
   if (!r.count)
     return 'Nada por registrar: los tickets de tu correo y tus fotos llegan aquí.'
-  return `${ticketsCount(r.count)} · ${fmt(r.total)}. ${tapLine(r.count, quickOnes(waiting.value).length)}`
+  const ready = quickOnes(waiting.value)
+  return `${ticketsCount(r.count)} · ${fmt(r.total)}. ${tapLine(r.count, ready.length, ready.filter(proposed).length)}`
 })
 // each tap's result sits where its ticket was
 const items = computed(() => {
@@ -441,6 +447,10 @@ async function book(list, key = '') {
             ...t,
             cuenta: row.cuenta || t.sugerencia?.cuenta,
             caja: t.sugerencia?.caja,
+            nota:
+              (row.cuenta || t.sugerencia?.cuenta) === t.sugerencia?.cuenta
+                ? t.sugerencia?.nota
+                : '',
           },
           out,
           at[t.name],

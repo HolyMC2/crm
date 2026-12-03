@@ -64,17 +64,32 @@ export function ticketDetail(t, now = new Date()) {
     .join(' · ')
 }
 
-/** Whether one tap books it: its store's account and cash are known, it does not say card,
- *  and its total is the store's usual. */
+/** Whether one tap books it: the assistant's proposal (when it is sure) or its store's account
+ *  and cash are known, it does not say card, and its total is the store's usual. */
 export function oneTap(t) {
   const s = t?.sugerencia || {}
   return Boolean(
     s.cuenta &&
       s.caja &&
+      s.segura !== false &&
       t.forma_pago !== 'Card' &&
       t.forma_pago !== 'Mixed' &&
       !t.inusual,
   )
+}
+
+/** The assistant answered this ticket (doco books/tickets_propone.as_suggestion). */
+export function proposed(t) {
+  const s = t?.sugerencia || {}
+  return s.de === 'asistente' && Boolean(s.cuenta)
+}
+
+/** «Gastos varios, de Caja Fuerte Casa · Equipo de la tienda»: where a proposal books it. */
+export function proposalLine(s, names = {}) {
+  if (!s?.cuenta) return ''
+  const where = `${nameOf(names, s.cuenta)}${s.caja ? `, de ${nameOf(names, s.caja)}` : ''}`
+  const tags = (s.etiquetas || []).join(', ')
+  return tags ? `${where} · ${tags}` : where
 }
 
 /** «Va a Café y comida, de Caja fuerte», or what is missing. */
@@ -84,6 +99,16 @@ export function suggestionText(t, names = {}) {
     return 'Dice que fue con tarjeta: espera su cargo del banco.'
   if (t?.forma_pago === 'Mixed')
     return 'Se pagó con efectivo y tarjeta: di cómo registrarlo.'
+  if (proposed(t)) {
+    const what = s.nota || 'Gasto'
+    const line = `${what} → ${proposalLine(s, names)}`
+    if (t.inusual)
+      return `${line}. Es más de lo de siempre en esta tienda: revísalo.`
+    return s.segura === false
+      ? `¿${what}? ${proposalLine(s, names)}: revísalo.`
+      : line
+  }
+  if (!s.cuenta && t?.pensando) return 'El asistente lo está leyendo…'
   if (!s.cuenta) return '¿En qué fue? Dilo una vez y la tienda lo recuerda.'
   const line = `Va a ${nameOf(names, s.cuenta)}${s.caja ? `, de ${nameOf(names, s.caja)}` : ''}`
   if (t.inusual)
@@ -107,7 +132,7 @@ export function doneTitle(kind, t, names = {}, fmt = String) {
   const head = `${t?.tienda || 'Ticket'} ${fmt(t?.total)}`
   switch (kind) {
     case 'registrado':
-      return `Registrado: ${head} en ${nameOf(names, t?.cuenta) || 'tus gastos'}`
+      return `Registrado: ${head}${t?.nota ? ` · ${t.nota}` : ''} en ${nameOf(names, t?.cuenta) || 'tus gastos'}`
     case 'tarjeta':
       return `${head}: con tarjeta, espera su cargo del banco`
     case 'apartado':
@@ -145,8 +170,12 @@ export function frequentChips(list, names = {}, fmt = String) {
 }
 
 /** What the waiting tickets need: one tap each, an answer once, or both. */
-export function tapLine(count, quick) {
+export function tapLine(count, quick, byAssistant = 0) {
   if (!count) return ''
+  if (byAssistant && quick >= count)
+    return count === 1
+      ? 'Te lo dejé listo: apruébalo o cámbialo.'
+      : 'Te los dejé listos: apruébalos en un toque o cambia el que no sea.'
   if (quick >= count)
     return count === 1
       ? 'Un toque lo registra como gasto en efectivo.'

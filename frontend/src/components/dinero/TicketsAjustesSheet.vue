@@ -192,6 +192,40 @@
             type="button"
             role="switch"
             class="press flex min-h-12 w-full items-center gap-3 text-left"
+            :aria-checked="Boolean(setup.proponer)"
+            :disabled="!setup.can_edit || busy === 'ajustes'"
+            data-tickets-proponer
+            @click="save({ proponer: setup.proponer ? 0 : 1 })"
+          >
+            <span class="min-w-0 flex-1">
+              <span class="block text-base text-ink-gray-9"
+                >El asistente propone cada ticket</span
+              >
+              <span class="block text-sm text-ink-gray-6"
+                >Cada ticket llega con qué fue, su cuenta, su efectivo y su
+                nota: lo apruebas en un toque o lo cambias. Nada se registra sin
+                ti.</span
+              >
+            </span>
+            <span
+              class="relative h-7 w-12 flex-none rounded-full transition-colors"
+              :class="
+                setup.proponer
+                  ? 'bg-[var(--muelle-accent)]'
+                  : 'bg-surface-gray-4'
+              "
+              aria-hidden="true"
+            >
+              <span
+                class="absolute top-0.5 size-6 rounded-full bg-surface-base shadow transition-transform"
+                :class="setup.proponer ? 'translate-x-5' : 'translate-x-0.5'"
+              />
+            </span>
+          </button>
+          <button
+            type="button"
+            role="switch"
+            class="press mt-2 flex min-h-12 w-full items-center gap-3 text-left"
             :aria-checked="!setup.solo_conocidas"
             :disabled="!setup.can_edit || busy === 'ajustes'"
             data-tickets-nuevas

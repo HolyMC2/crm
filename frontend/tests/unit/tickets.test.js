@@ -107,6 +107,8 @@ import {
   effectText,
   frequentChips,
   oneTap,
+  proposalLine,
+  proposed,
   quickOnes,
   suggestionText,
   tapLine,
@@ -133,6 +135,20 @@ const flush = async () => {
 
 const NOW = new Date('2026-11-22T12:00:00')
 const NAMES = { 'Cafe - E': 'Café y comida', 'Caja Fuerte - E': 'Caja fuerte' }
+
+const PROPOSAL = Object.freeze({
+  cuenta: 'Cafe - E',
+  caja: 'Caja Fuerte - E',
+  etiquetas: ['Equipo de la tienda'],
+  veces: 0,
+  solo: 0,
+  nota: 'Café para el equipo',
+  por_que: 'Dos cafés al abrir; ese día trabajaron Ana y Luis.',
+  para: 'equipo',
+  confianza: 0.85,
+  segura: true,
+  de: 'asistente',
+})
 
 function ticket(over = {}) {
   return {
@@ -226,6 +242,38 @@ describe('ticket words', () => {
     )
     expect(ticketsCount(1)).toBe('1 ticket')
     expect(ticketsCount(3)).toBe('3 tickets')
+  })
+
+  it('says the assistant’s proposal, and asks to check the one it is not sure of', () => {
+    const mine = ticket({ sugerencia: PROPOSAL })
+    expect(proposed(mine)).toBe(true)
+    expect(proposed(ticket())).toBe(false)
+    expect(proposalLine(PROPOSAL, NAMES)).toBe(
+      'Café y comida, de Caja fuerte · Equipo de la tienda',
+    )
+    expect(suggestionText(mine, NAMES)).toBe(
+      'Café para el equipo → Café y comida, de Caja fuerte · Equipo de la tienda',
+    )
+    const unsure = ticket({ sugerencia: { ...PROPOSAL, segura: false } })
+    expect(suggestionText(unsure, NAMES)).toBe(
+      '¿Café para el equipo? Café y comida, de Caja fuerte · Equipo de la tienda: revísalo.',
+    )
+    expect(oneTap(mine)).toBe(true)
+    expect(oneTap(unsure)).toBe(false)
+    expect(
+      suggestionText(ticket({ sugerencia: {}, pensando: true }), NAMES),
+    ).toBe('El asistente lo está leyendo…')
+    expect(tapLine(2, 2, 2)).toBe(
+      'Te los dejé listos: apruébalos en un toque o cambia el que no sea.',
+    )
+    expect(
+      doneTitle(
+        'registrado',
+        ticket({ cuenta: 'Cafe - E', nota: 'Café para el equipo' }),
+        NAMES,
+        (n) => `$${Number(n).toFixed(2)}`,
+      ),
+    ).toBe('Registrado: OXXO $42.00 · Café para el equipo en Café y comida')
   })
 
   it('turns «lo de siempre» into what the sheet fills in', () => {
@@ -424,6 +472,94 @@ describe('Tickets in Por explicar', () => {
     ).not.toBeNull()
   })
 
+  it('opens on the assistant’s proposal: approve books it with its note, «Cambiar» opens the form', async () => {
+    const mine = ticket({ sugerencia: PROPOSAL })
+    const other = ticket({
+      name: 'TCK-2026-00002',
+      sugerencia: { ...PROPOSAL, nota: 'Café mío' },
+    })
+    state.call.mockImplementation(async (method) => {
+      if (method.endsWith('por_explicar.estado'))
+        return estado({ waiting: [mine, other] })
+      if (method.endsWith('tickets.registrar'))
+        return {
+          tickets: [
+            {
+              ticket: mine.name,
+              ok: true,
+              poliza: 'JV-2',
+              tienda: 'OXXO',
+              cuenta: 'Cafe - E',
+            },
+          ],
+          ofrecer_solo: [],
+          estado: estado({ waiting: [other] }),
+        }
+      throw new Error(method)
+    })
+    await mount()
+    const section = host.querySelector('[data-tickets]')
+    expect(section.textContent).toContain(
+      'Te los dejé listos: apruébalos en un toque o cambia el que no sea.',
+    )
+    expect(
+      host.querySelector(`[data-ticket-registrar="${mine.name}"]`).textContent,
+    ).toContain('Aprobar')
+    expect(host.querySelector('[data-tickets-todos]').textContent.trim()).toBe(
+      'Aprobar los 2',
+    )
+
+    host.querySelector(`[data-ticket-abrir="${mine.name}"]`).click()
+    await flush()
+    const sheet = host.querySelector('[data-ticket-sheet]')
+    const block = sheet.querySelector('[data-ticket-propuesta]')
+    expect(block.textContent).toContain('Así lo registro')
+    expect(block.textContent).toContain('Café para el equipo')
+    expect(block.textContent).toContain(
+      'Café y comida, de Caja fuerte · Equipo de la tienda',
+    )
+    expect(block.textContent).toContain('ese día trabajaron Ana y Luis')
+    expect(block.textContent).toContain(
+      'Salen $42.00 de Caja fuerte a Café y comida.',
+    )
+    expect(sheet.querySelector('[data-ticket-cuenta]')).toBeNull() // the form waits for «Cambiar»
+
+    button('Cambiar', document.body).click()
+    await flush()
+    expect(sheet.querySelector('[data-ticket-propuesta]')).toBeNull()
+    expect(sheet.querySelector('[data-ticket-nota]').value).toBe(
+      'Café para el equipo',
+    )
+    expect(
+      sheet
+        .querySelector('[data-ticket-cuenta="Cafe - E"]')
+        .getAttribute('aria-checked'),
+    ).toBe('true')
+
+    host.querySelector('[data-ticket-guardar]').click()
+    await flush()
+    expect(state.call).toHaveBeenCalledWith(
+      'doco.workspaces.tickets.registrar',
+      {
+        company: 'Mi Empresa',
+        tickets: JSON.stringify([
+          {
+            ticket: mine.name,
+            cuenta: 'Cafe - E',
+            caja: 'Caja Fuerte - E',
+            etiquetas: ['Equipo de la tienda'],
+            nota: 'Café para el equipo',
+          },
+        ]),
+      },
+    )
+    expect(
+      host.querySelector('[data-por-explicar-hecho]').textContent,
+    ).toContain(
+      'Registrado: OXXO $42.00 · Café para el equipo en Café y comida',
+    )
+  })
+
   it('asks what it was when the store has no answer yet, in its sheet', async () => {
     const fresh = ticket({
       sugerencia: {
@@ -479,6 +615,7 @@ describe('Tickets in Por explicar', () => {
             cuenta: 'Cafe - E',
             caja: 'Caja Fuerte - E',
             etiquetas: [],
+            nota: '',
           },
         ]),
       },

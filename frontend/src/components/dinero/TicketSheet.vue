@@ -102,7 +102,53 @@
           que sea tuyo.
         </p>
 
-        <template v-if="!aside.on">
+        <div
+          v-if="showProposal"
+          class="rounded-7 bg-surface-gray-1 p-3"
+          data-ticket-propuesta
+        >
+          <p class="flex items-center gap-1.5 text-sm text-ink-gray-6">
+            <span class="lucide-sparkles size-4" aria-hidden="true" />
+            {{
+              proposal.segura === false
+                ? 'Así lo registraría; revísalo'
+                : 'Así lo registro'
+            }}
+          </p>
+          <p
+            class="mt-1 break-words text-lg font-medium text-ink-gray-9"
+            data-ticket-propuesta-nota
+          >
+            {{ proposal.nota || 'Gasto en efectivo' }}
+          </p>
+          <p class="break-words text-base text-ink-gray-8">
+            {{ proposalLine(proposal, names) }}
+          </p>
+          <p
+            v-if="proposal.por_que"
+            class="mt-1 text-sm text-ink-gray-6"
+            data-ticket-propuesta-por-que
+          >
+            {{ proposal.por_que }}
+          </p>
+          <p v-if="effect" class="mt-2 text-sm text-ink-gray-8">
+            <span class="text-ink-gray-6">Al aprobar: </span>{{ effect }}
+          </p>
+        </div>
+        <p
+          v-else-if="thinking"
+          class="flex items-center gap-2 text-sm text-ink-gray-6"
+          role="status"
+          data-ticket-pensando
+        >
+          <span
+            class="lucide-sparkles size-4 animate-pulse"
+            aria-hidden="true"
+          />
+          El asistente lo está leyendo…
+        </p>
+
+        <template v-if="!aside.on && !showProposal">
           <div>
             <p class="text-sm font-medium text-ink-gray-7">¿Cómo pagaste?</p>
             <Segmented
@@ -233,6 +279,23 @@
               contabilidad que agregue una (por ejemplo, «Caja fuerte»).
             </p>
 
+            <div>
+              <label
+                class="text-sm font-medium text-ink-gray-7"
+                for="ticket-nota"
+                >Nota</label
+              >
+              <input
+                id="ticket-nota"
+                v-model="form.note"
+                type="text"
+                maxlength="60"
+                autocomplete="off"
+                class="mt-2 min-h-11 w-full rounded-6 bg-surface-gray-2 px-3 text-base text-ink-gray-9"
+                data-ticket-nota
+              />
+            </div>
+
             <EtiquetasPicker
               v-model="form.tags"
               :options="data?.etiquetas || []"
@@ -338,6 +401,13 @@
           @click="toggleAside()"
         />
         <Button
+          v-if="showProposal"
+          class="min-h-11 flex-1"
+          label="Cambiar"
+          data-ticket-cambiar
+          @click="form.editing = true"
+        />
+        <Button
           class="min-h-11 flex-1"
           variant="solid"
           :label="action"
@@ -361,6 +431,8 @@ import { accountsFor } from '@/components/dinero/porExplicar'
 import {
   REASONS,
   effectText,
+  proposalLine,
+  proposed,
   ticketsApi,
   whenText,
 } from '@/components/dinero/tickets'
@@ -386,6 +458,9 @@ const form = reactive({
   account: '',
   cash: '',
   tags: [],
+  note: '',
+  // the assistant's proposal shows first; «Cambiar» opens the form on it
+  editing: false,
   alone: false,
   searching: false,
   query: '',
@@ -415,6 +490,19 @@ const hiddenItems = computed(() =>
   Math.max(0, (props.ticket?.articulos || []).length - ITEMS),
 )
 const cash = computed(() => props.data?.efectivo || [])
+const proposal = computed(() =>
+  proposed(props.ticket) ? props.ticket.sugerencia : null,
+)
+const showProposal = computed(
+  () =>
+    Boolean(proposal.value) &&
+    !form.editing &&
+    !aside.on &&
+    !['Card', 'Mixed'].includes(props.ticket?.forma_pago),
+)
+const thinking = computed(
+  () => !proposal.value && Boolean(props.ticket?.pensando) && !aside.on,
+)
 // the store's account first, then the most used expenses, then the owner's own
 const quick = computed(() => {
   const all = [
@@ -438,6 +526,7 @@ const effect = computed(() =>
 )
 const action = computed(() => {
   if (aside.on) return 'Apartar'
+  if (showProposal.value) return 'Aprobar'
   return form.way === 'tarjeta' ? 'Guardar: con tarjeta' : 'Registrar'
 })
 const ready = computed(() => {
@@ -458,6 +547,8 @@ watch(
       account: s.cuenta || '',
       cash: s.caja || props.data?.tickets?.caja || cash.value[0]?.account || '',
       tags: [...(s.etiquetas || [])],
+      note: s.nota || '',
+      editing: false,
       alone: Boolean(s.solo),
       searching: false,
       query: '',
@@ -510,6 +601,7 @@ async function save() {
           cuenta: form.account,
           caja: form.cash,
           etiquetas: form.tags,
+          nota: form.note.trim(),
         },
       ],
     })
@@ -531,7 +623,11 @@ async function save() {
       })
       alone = { ...out, estado: alone.estado, solo: form.alone }
     }
-    finish('registrado', alone, { cuenta: form.account, caja: form.cash })
+    finish('registrado', alone, {
+      cuenta: form.account,
+      caja: form.cash,
+      nota: form.note.trim(),
+    })
   } catch (e) {
     form.problem = errorText(e)
   } finally {
