@@ -78,6 +78,19 @@ export function oneTap(t) {
   )
 }
 
+/** A proposal one tap may book even when the assistant is not sure: the row says so before the
+ *  tap; only the sure ones go in «Aprobar los N». */
+export function approvable(t) {
+  const s = t?.sugerencia || {}
+  return Boolean(
+    proposed(t) &&
+      s.caja &&
+      t.forma_pago !== 'Card' &&
+      t.forma_pago !== 'Mixed' &&
+      !t.inusual,
+  )
+}
+
 /** The assistant answered this ticket (doco books/tickets_propone.as_suggestion). */
 export function proposed(t) {
   const s = t?.sugerencia || {}

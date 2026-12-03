@@ -103,6 +103,7 @@ vi.mock('vue-router', () => ({
 
 import {
   aloneOffer,
+  approvable,
   doneTitle,
   effectText,
   frequentChips,
@@ -260,6 +261,10 @@ describe('ticket words', () => {
     )
     expect(oneTap(mine)).toBe(true)
     expect(oneTap(unsure)).toBe(false)
+    expect(approvable(unsure)).toBe(true) // its row still approves; the batch leaves it out
+    expect(
+      approvable(ticket({ sugerencia: PROPOSAL, forma_pago: 'Mixed' })),
+    ).toBe(false)
     expect(
       suggestionText(ticket({ sugerencia: {}, pensando: true }), NAMES),
     ).toBe('El asistente lo está leyendo…')

@@ -101,7 +101,9 @@
             <span
               class="mt-0.5 block text-sm"
               :class="
-                oneTap(item.ticket) ? 'text-ink-gray-8' : 'text-ink-gray-6'
+                oneTap(item.ticket) || approvable(item.ticket)
+                  ? 'text-ink-gray-8'
+                  : 'text-ink-gray-6'
               "
               >{{ suggestionText(item.ticket, names) }}</span
             >
@@ -113,7 +115,9 @@
             >
           </button>
           <Button
-            v-if="data?.can_book && oneTap(item.ticket)"
+            v-if="
+              data?.can_book && (oneTap(item.ticket) || approvable(item.ticket))
+            "
             class="min-h-11 flex-none"
             variant="subtle"
             :label="proposed(item.ticket) ? 'Aprobar' : 'Registrar'"
@@ -272,6 +276,7 @@ import { blobBase64 } from '@/components/captura/scanApi'
 import { prepareImage } from '@/components/ui/imageFiles'
 import {
   aloneOffer,
+  approvable,
   doneTitle,
   effectText,
   oneTap,
