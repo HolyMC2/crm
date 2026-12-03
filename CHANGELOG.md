@@ -2,6 +2,13 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-02 — Por explicar asks a store for a ticket's invoice; the tickets settings keep the invoicing data (lane pedir-factura-ui, with doco pedir-factura; not deployed)
+
+- **Why:** Marco 12-02: «sí quiero la tool que pide y genera facturas para nuestras compras».
+- **Change:** `TicketsPorRegistrar.vue`: a «N se pueden facturar» fold (doco `tickets.estado.facturas`) with «Pedir factura» per ticket (`doco.workspaces.tickets.pedir_factura`) and whose data it is asked to; «Confirmar datos» first when the owner has not confirmed them. `TicketsAjustesSheet.vue`: «Datos para facturar tus compras» (RFC, name, fiscal postal code, régimen, uso), saved through `ajustes_guardar(factura=…)`. `tickets.js` `facturaLine`.
+- **Tests:** `tests/unit/tickets.test.js` (+3).
+- **Migrate:** none. Rollback: revert.
+
 ## 2026-12-02 — «Pregúntale a Muelle» takes audios and videos; a long clip is made smaller before it goes (lane adjuntar-audio-video, with doco and taller; not deployed)
 
 - **Why:** Marco 12-02, after the Excel fix: «add them now» (audio, video, more photo types). The «+» offered no audio or video, and a phone clip (30–60 MB) is over the 10 MB a site takes per upload.

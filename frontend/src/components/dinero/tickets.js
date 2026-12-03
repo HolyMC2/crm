@@ -135,6 +135,16 @@ export function effectText(total, cuenta, caja, names = {}, fmt = String) {
   return `Salen ${fmt(total)} de ${nameOf(names, caja)} a ${nameOf(names, cuenta)}.`
 }
 
+/** «Del 1 dic · se puede hasta el 27 feb», or what the store answered once asked. */
+export function facturaLine(t, pedida = '') {
+  if (pedida) return 'Factura pedida: llega a tu correo en unas horas.'
+  const day = formatDate(t?.fecha)
+  const until = formatDate(t?.hasta)
+  return [day && `Del ${day}`, until && `se puede hasta el ${until}`]
+    .filter(Boolean)
+    .join(' · ')
+}
+
 /** The tickets one tap books together (each with its store's answer). */
 export function quickOnes(list) {
   return (list || []).filter(oneTap)

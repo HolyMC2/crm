@@ -297,13 +297,65 @@
             Estos ajustes los cambia el dueño.
           </p>
         </section>
+
+        <section
+          v-if="setup.factura"
+          aria-label="Datos para facturar tus compras"
+          data-tickets-factura
+        >
+          <h3 class="text-base font-medium text-ink-gray-9">
+            Datos para facturar tus compras
+          </h3>
+          <p class="mt-0.5 text-sm text-ink-gray-6">
+            Como en tu constancia de situación fiscal. Con ellos el asistente le
+            pide a la tienda la factura de tus tickets.
+          </p>
+          <div class="mt-3 space-y-3">
+            <label v-for="f in FACTURA_FIELDS" :key="f.key" class="block">
+              <span class="text-sm font-medium text-ink-gray-7">{{
+                f.label
+              }}</span>
+              <input
+                v-model="factura[f.key]"
+                type="text"
+                autocomplete="off"
+                :maxlength="f.max"
+                :inputmode="f.numeric ? 'numeric' : 'text'"
+                :disabled="!setup.can_edit || busy === 'factura'"
+                class="mt-1 min-h-11 w-full rounded-6 bg-surface-gray-2 px-3 text-base uppercase text-ink-gray-9"
+                :data-tickets-factura-campo="f.key"
+              />
+            </label>
+          </div>
+          <p
+            v-if="facturaDone"
+            role="status"
+            class="mt-2 text-sm text-ink-gray-7"
+            data-tickets-factura-listo
+          >
+            {{ facturaDone }}
+          </p>
+          <Button
+            v-if="setup.can_edit"
+            class="mt-3 min-h-11 w-full"
+            variant="solid"
+            :label="
+              setup.factura.confirmado ? 'Guardar' : 'Confirmar mis datos'
+            "
+            :loading="busy === 'factura'"
+            :disabled="!facturaReady"
+            data-tickets-factura-guardar
+            @click="saveFactura()"
+          />
+        </section>
       </template>
     </div>
   </BottomSheet>
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import { Button } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
 import { errorText } from '@/components/bancos/bancos'
 import { ticketsApi } from '@/components/dinero/tickets'
@@ -323,12 +375,69 @@ const busy = ref('')
 const queued = ref('')
 const cash = computed(() => props.data?.efectivo || [])
 
+// the business's invoicing data (doco books/facturar_tickets.receptor), as on the constancia
+const FACTURA_FIELDS = Object.freeze([
+  { key: 'rfc', label: 'RFC', max: 13 },
+  { key: 'nombre', label: 'Nombre o razón social', max: 254 },
+  { key: 'cp', label: 'Código postal fiscal', max: 5, numeric: true },
+  {
+    key: 'regimen',
+    label: 'Régimen fiscal (clave del SAT)',
+    max: 3,
+    numeric: true,
+  },
+  { key: 'uso', label: 'Uso del CFDI', max: 3 },
+])
+const factura = reactive({
+  rfc: '',
+  nombre: '',
+  cp: '',
+  regimen: '',
+  uso: 'G03',
+})
+const facturaDone = ref('')
+const facturaReady = computed(
+  () =>
+    /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/i.test(factura.rfc.trim()) &&
+    factura.nombre.trim() &&
+    /^\d{5}$/.test(factura.cp.trim()) &&
+    /^\d{3}$/.test(factura.regimen.trim()) &&
+    /^[A-Z]\d{2}$/i.test(factura.uso.trim()),
+)
+watch(
+  () => setup.value?.factura,
+  (f) => {
+    if (!f) return
+    for (const { key } of FACTURA_FIELDS)
+      factura[key] = f[key] || (key === 'uso' ? 'G03' : '')
+  },
+)
+
+async function saveFactura() {
+  if (!facturaReady.value || busy.value) return
+  busy.value = 'factura'
+  problem.value = ''
+  try {
+    setup.value = await ticketsApi('ajustes_guardar', {
+      company: props.data.company,
+      factura: { ...factura },
+    })
+    facturaDone.value = 'Listo: así se pedirán tus facturas.'
+    emit('changed')
+  } catch (e) {
+    problem.value = errorText(e)
+  } finally {
+    busy.value = ''
+  }
+}
+
 watch(
   () => props.open,
   async (open) => {
     if (!open) return
     problem.value = ''
     queued.value = ''
+    facturaDone.value = ''
     try {
       setup.value = await ticketsApi('ajustes', {
         company: props.data?.company,

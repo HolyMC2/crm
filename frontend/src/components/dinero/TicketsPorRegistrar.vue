@@ -245,6 +245,68 @@
       </ul>
     </details>
 
+    <details v-if="porFacturar.length" class="mt-1" data-tickets-facturas>
+      <summary
+        class="fold-summary press flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm text-ink-gray-7"
+      >
+        <span
+          class="lucide-chevron-right size-4 transition-transform"
+          aria-hidden="true"
+        />
+        {{ facturasTitle }}
+      </summary>
+      <div
+        v-if="!receptor?.confirmado"
+        class="flex items-center justify-between gap-3 py-2 text-sm"
+        data-tickets-facturas-datos
+      >
+        <span class="min-w-0 text-ink-gray-7"
+          >Primero confirma tus datos para facturar.</span
+        >
+        <Button
+          class="min-h-11 flex-none"
+          variant="subtle"
+          label="Confirmar datos"
+          @click="settingsOpen = true"
+        />
+      </div>
+      <ul class="divide-y divide-outline-gray-1">
+        <li
+          v-for="t in porFacturar"
+          :key="t.name"
+          class="flex items-center justify-between gap-3 py-2 text-sm"
+          :data-ticket-factura="t.name"
+        >
+          <span class="min-w-0">
+            <span class="block break-words text-ink-gray-9"
+              >{{ t.tienda }} {{ fmt(t.total) }}</span
+            >
+            <span class="block text-ink-gray-6">{{
+              facturaLine(t, pedidas[t.name])
+            }}</span>
+            <span
+              v-if="problems['f-' + t.name]"
+              role="alert"
+              class="block text-ink-red-7"
+              >{{ problems['f-' + t.name] }}</span
+            >
+          </span>
+          <Button
+            v-if="receptor?.confirmado && !pedidas[t.name]"
+            class="min-h-11 flex-none"
+            variant="subtle"
+            label="Pedir factura"
+            :loading="busy.has('f-' + t.name)"
+            :data-ticket-pedir-factura="t.name"
+            @click="pedirFactura(t)"
+          />
+        </li>
+      </ul>
+      <p v-if="receptor?.confirmado" class="py-2 text-sm text-ink-gray-6">
+        A nombre de {{ receptor.texto }}
+      </p>
+    </details>
+
     <TicketSheet
       v-if="sheet.mounted"
       v-model:open="sheet.open"
@@ -277,6 +339,7 @@ import { prepareImage } from '@/components/ui/imageFiles'
 import {
   aloneOffer,
   approvable,
+  facturaLine,
   doneTitle,
   effectText,
   oneTap,
@@ -326,6 +389,14 @@ const tickets = computed(() => props.data?.tickets || null)
 const fmt = (amount) => money(amount, props.data?.currency)
 const waiting = computed(() => tickets.value?.por_registrar || [])
 const quick = computed(() => quickOnes(waiting.value))
+const porFacturar = computed(() => tickets.value?.facturas?.por_pedir || [])
+const receptor = computed(() => tickets.value?.facturas?.receptor || null)
+// what a tap asked of each store, while the page still lists the ticket
+const pedidas = reactive({})
+const facturasTitle = computed(() => {
+  const n = porFacturar.value.length
+  return n === 1 ? '1 se puede facturar' : `${n} se pueden facturar`
+})
 const solos = computed(() =>
   (tickets.value?.hechos || []).filter((t) => t.registrado_solo),
 )
@@ -468,6 +539,25 @@ async function book(list, key = '') {
     emit('reread')
   } finally {
     for (const n of [key, ...names].filter(Boolean)) busy.delete(n)
+  }
+}
+
+async function pedirFactura(t) {
+  const key = 'f-' + t.name
+  if (busy.has(key)) return
+  busy.add(key)
+  delete problems[key]
+  try {
+    const out = await ticketsApi('pedir_factura', {
+      company: props.data.company,
+      ticket: t.name,
+    })
+    pedidas[t.name] = out.factura?.mensaje || 'pedida'
+    emit('paint', out.estado)
+  } catch (e) {
+    problems[key] = errorText(e)
+  } finally {
+    busy.delete(key)
   }
 }
 

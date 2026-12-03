@@ -106,6 +106,7 @@ import {
   approvable,
   doneTitle,
   effectText,
+  facturaLine,
   frequentChips,
   oneTap,
   proposalLine,
@@ -287,6 +288,14 @@ describe('ticket words', () => {
     ).toBe('Registrado: OXXO $42.00 · Café para el equipo en Café y comida')
   })
 
+  it('says until when a ticket can be invoiced, then that it was asked', () => {
+    const t = { fecha: '2026-11-22 09:14:00', hasta: '2027-02-18' }
+    expect(facturaLine(t)).toMatch(/^Del .+ · se puede hasta el .+/)
+    expect(facturaLine(t, 'ok')).toBe(
+      'Factura pedida: llega a tu correo en unas horas.',
+    )
+  })
+
   it('turns «lo de siempre» into what the sheet fills in', () => {
     const [chip] = frequentChips(
       [
@@ -326,6 +335,7 @@ function estado({
   waiting = [],
   hechos = [],
   porMovimiento = {},
+  facturas = null,
   buzones = 1,
   groups = [],
   siempre = [],
@@ -365,6 +375,7 @@ function estado({
       esperando_banco: [],
       por_movimiento: porMovimiento,
       hechos,
+      facturas,
       lo_de_siempre: siempre,
       mes: [],
       resumen: {
@@ -572,6 +583,61 @@ describe('Tickets in Por explicar', () => {
     )
   })
 
+  it('asks a store for a ticket’s invoice once the data is confirmed, and asks to confirm it first', async () => {
+    const RECEPTOR = {
+      texto: 'ANA PRUEBA (XAXX…AB1), CP 82400, régimen 626, uso G03',
+      confirmado: true,
+      falta: [],
+    }
+    const por = [
+      {
+        name: 'TCK-2026-00009',
+        tienda: 'OXXO',
+        fecha: '2026-11-22 09:14:00',
+        total: 113,
+        hasta: '2027-02-18',
+      },
+    ]
+    let confirmed = false
+    state.call.mockImplementation(async (method) => {
+      if (method.endsWith('por_explicar.estado'))
+        return estado({
+          facturas: {
+            por_pedir: por,
+            receptor: { ...RECEPTOR, confirmado: confirmed },
+          },
+        })
+      if (method.endsWith('tickets.pedir_factura'))
+        return {
+          factura: { ticket: por[0].name, mensaje: 'Factura generada' },
+          estado: estado({
+            facturas: { por_pedir: por, receptor: RECEPTOR },
+          }),
+        }
+      throw new Error(method)
+    })
+    await mount()
+    let fold = host.querySelector('[data-tickets-facturas]')
+    expect(fold.textContent).toContain('1 se puede facturar')
+    expect(fold.querySelector('[data-tickets-facturas-datos]')).not.toBeNull()
+    expect(fold.querySelector('[data-ticket-pedir-factura]')).toBeNull()
+
+    app.unmount()
+    confirmed = true
+    await mount()
+    fold = host.querySelector('[data-tickets-facturas]')
+    expect(fold.textContent).toContain('A nombre de ANA PRUEBA')
+    fold.querySelector(`[data-ticket-pedir-factura="${por[0].name}"]`).click()
+    await flush()
+    expect(state.call).toHaveBeenCalledWith(
+      'doco.workspaces.tickets.pedir_factura',
+      { company: 'Mi Empresa', ticket: por[0].name },
+    )
+    expect(
+      host.querySelector(`[data-ticket-factura="${por[0].name}"]`).textContent,
+    ).toContain('Factura pedida: llega a tu correo en unas horas.')
+  })
+
   it('asks what it was when the store has no answer yet, in its sheet', async () => {
     const fresh = ticket({
       sugerencia: {
@@ -671,6 +737,63 @@ describe('Tickets in Por explicar', () => {
       'Muelle todavía no lee ningún buzón tuyo.',
     )
     expect(sheet.textContent).toContain('Pide «quiero ticket digital».')
+  })
+
+  it('keeps the invoicing data the owner confirms in the tickets settings', async () => {
+    const setup = (factura) => ({
+      company: 'Mi Empresa',
+      can_edit: true,
+      buzones: [],
+      caja: 'Caja Fuerte - E',
+      solo_conocidas: 0,
+      avisar: 0,
+      proponer: 1,
+      tiendas: [],
+      como_activar: [],
+      factura,
+    })
+    const known = {
+      rfc: 'XAXX010101AB1',
+      nombre: 'GRUPO PRUEBA',
+      cp: '82400',
+      regimen: '626',
+      uso: 'G03',
+      confirmado: false,
+    }
+    state.call.mockImplementation(async (method, args) => {
+      if (method.endsWith('por_explicar.estado')) return estado({ buzones: 0 })
+      if (method.endsWith('tickets.ajustes')) return setup(known)
+      if (method.endsWith('tickets.ajustes_guardar'))
+        return setup({ ...JSON.parse(args.factura), confirmado: true })
+      throw new Error(method)
+    })
+    await mount()
+    button('Leer tickets de mi correo').click()
+    await flush()
+    const section = host.querySelector('[data-tickets-factura]')
+    const nombre = section.querySelector(
+      '[data-tickets-factura-campo="nombre"]',
+    )
+    expect(nombre.value).toBe('GRUPO PRUEBA')
+    nombre.value = 'Ana Prueba López'
+    nombre.dispatchEvent(new Event('input'))
+    await flush()
+    section.querySelector('[data-tickets-factura-guardar]').click()
+    await flush()
+    expect(state.call).toHaveBeenCalledWith(
+      'doco.workspaces.tickets.ajustes_guardar',
+      {
+        company: 'Mi Empresa',
+        factura: JSON.stringify({
+          ...known,
+          nombre: 'Ana Prueba López',
+          confirmado: undefined,
+        }).replace(',"confirmado":undefined', ''),
+      },
+    )
+    expect(
+      host.querySelector('[data-tickets-factura-listo]').textContent,
+    ).toContain('así se pedirán tus facturas')
   })
 
   it('shows on a card movement what its ticket bought', async () => {
