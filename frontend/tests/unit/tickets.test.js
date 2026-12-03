@@ -271,6 +271,12 @@ describe('ticket words', () => {
     expect(tapLine(2, 2, 2)).toBe(
       'Te los dejé listos: apruébalos en un toque o cambia el que no sea.',
     )
+    expect(tapLine(4, 0, 4)).toBe(
+      'Te propuse cómo registrar cada uno: revísalos y apruébalos.',
+    )
+    expect(tapLine(5, 0, 4)).toBe(
+      '4 traen mi propuesta; los demás, di en qué fueron.',
+    )
     expect(
       doneTitle(
         'registrado',
@@ -528,6 +534,7 @@ describe('Tickets in Por explicar', () => {
       'Salen $42.00 de Caja fuerte a Café y comida.',
     )
     expect(sheet.querySelector('[data-ticket-cuenta]')).toBeNull() // the form waits for «Cambiar»
+    expect(sheet.querySelector('[data-ticket-apartar]')).toBeNull()
 
     button('Cambiar', document.body).click()
     await flush()

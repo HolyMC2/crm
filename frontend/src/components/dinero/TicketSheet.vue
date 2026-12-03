@@ -344,7 +344,7 @@
           </template>
         </template>
 
-        <div v-else class="space-y-2" data-ticket-apartar>
+        <div v-else-if="aside.on" class="space-y-2" data-ticket-apartar>
           <p class="text-sm font-medium text-ink-gray-7">
             ¿Por qué lo apartas?
           </p>

@@ -339,7 +339,7 @@ const headline = computed(() => {
   if (!r.count)
     return 'Nada por registrar: los tickets de tu correo y tus fotos llegan aquí.'
   const ready = quickOnes(waiting.value)
-  return `${ticketsCount(r.count)} · ${fmt(r.total)}. ${tapLine(r.count, ready.length, ready.filter(proposed).length)}`
+  return `${ticketsCount(r.count)} · ${fmt(r.total)}. ${tapLine(r.count, ready.length, waiting.value.filter(approvable).length)}`
 })
 // each tap's result sits where its ticket was
 const items = computed(() => {

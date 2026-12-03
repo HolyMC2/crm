@@ -183,12 +183,18 @@ export function frequentChips(list, names = {}, fmt = String) {
 }
 
 /** What the waiting tickets need: one tap each, an answer once, or both. */
-export function tapLine(count, quick, byAssistant = 0) {
+export function tapLine(count, quick, proposals = 0) {
   if (!count) return ''
-  if (byAssistant && quick >= count)
+  if (proposals >= count && quick >= count)
     return count === 1
       ? 'Te lo dejé listo: apruébalo o cámbialo.'
       : 'Te los dejé listos: apruébalos en un toque o cambia el que no sea.'
+  if (proposals >= count)
+    return count === 1
+      ? 'Te propuse cómo registrarlo: revísalo y apruébalo.'
+      : 'Te propuse cómo registrar cada uno: revísalos y apruébalos.'
+  if (proposals)
+    return `${proposals === 1 ? '1 trae' : `${proposals} traen`} mi propuesta; los demás, di en qué fueron.`
   if (quick >= count)
     return count === 1
       ? 'Un toque lo registra como gasto en efectivo.'
