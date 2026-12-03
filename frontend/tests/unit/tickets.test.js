@@ -291,7 +291,8 @@ describe('ticket words', () => {
   it('says until when a ticket can be invoiced, then that it was asked', () => {
     const t = { fecha: '2026-11-22 09:14:00', hasta: '2027-02-18' }
     expect(facturaLine(t)).toMatch(/^Del .+ · se puede hasta el .+/)
-    const today = new Date().toISOString().slice(0, 10)
+    const d = new Date()
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
     expect(
       facturaLine({ fecha: `${today} 09:00:00`, hasta: '2027-02-18' }),
     ).toMatch(/^De hoy · /)
