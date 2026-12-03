@@ -140,7 +140,9 @@ export function facturaLine(t, pedida = '') {
   if (pedida) return 'Factura pedida: llega a tu correo en unas horas.'
   const day = formatDate(t?.fecha)
   const until = formatDate(t?.hasta)
-  return [day && `Del ${day}`, until && `se puede hasta el ${until}`]
+  // «Del 28 nov», but «De ayer», «De hoy»: a word, not a date
+  const from = /^\d/.test(day || '') ? 'Del' : 'De'
+  return [day && `${from} ${day}`, until && `se puede hasta el ${until}`]
     .filter(Boolean)
     .join(' · ')
 }
