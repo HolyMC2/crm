@@ -73,7 +73,7 @@
         data-role="user"
       >
         <!-- The files it went with: one photo large, several as square
-             thumbnails, a PDF or XML by its name. -->
+             thumbnails, any other file by its icon and name. -->
         <div
           v-if="message.files?.length"
           class="mb-1 flex flex-wrap gap-1.5 text-sm"
@@ -81,7 +81,7 @@
         >
           <template v-for="file in message.files" :key="file.id">
             <img
-              v-if="file.previewUrl"
+              v-if="file.previewUrl && !unshown.has(file.id)"
               :src="file.previewUrl"
               :alt="file.name"
               class="rounded-6 object-cover"
@@ -89,6 +89,7 @@
                 message.files.length > 1 ? 'size-16' : 'max-h-48 max-w-full'
               "
               data-testid="assistant-sent-file"
+              @error="unshown.add(file.id)"
             />
             <span
               v-else
@@ -96,7 +97,8 @@
               data-testid="assistant-sent-file"
             >
               <span
-                class="lucide-file-text size-4 flex-none text-ink-gray-7"
+                :class="SENT_ICONS[file.kind || fileKind(file)]"
+                class="size-4 flex-none text-ink-gray-7"
                 aria-hidden="true"
               />
               <span class="min-w-0 truncate">{{ file.name }}</span>
@@ -270,6 +272,7 @@ import {
   defineAsyncComponent,
   nextTick,
   onMounted,
+  reactive,
   ref,
   watch,
 } from 'vue'
@@ -300,10 +303,20 @@ import {
   withoutLink,
 } from './assistantText'
 import { cardOf, leadOf } from './decisionCardState'
+import { fileKind } from './assistantFiles'
 import { assistant, choose, retry, retryAnswer, tap } from './useAssistant'
 
 // docked: the log scrolls itself; in the sheet the sheet's body scrolls.
 const props = defineProps({ docked: { type: Boolean, default: false } })
+// a sent file's icon (literal classes: one built at runtime is never generated)
+const SENT_ICONS = {
+  audio: 'lucide-file-audio-2',
+  video: 'lucide-file-video-2',
+  image: 'lucide-file-text',
+  file: 'lucide-file-text',
+}
+// sent pictures the browser could not draw (a TIFF, a HEIC): shown as files
+const unshown = reactive(new Set())
 defineEmits(['navigate'])
 // The charts library loads with the first answer that carries a chart.
 const AssistantChart = defineAsyncComponent(

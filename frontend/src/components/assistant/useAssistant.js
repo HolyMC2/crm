@@ -26,7 +26,13 @@ import {
   assistantWanted,
   loadAssistantStatus,
 } from './assistantDoor'
-import { ASSISTANT_MAX_FILES, isImageFile } from './assistantFiles'
+import {
+  ASSISTANT_MAX_FILES,
+  fileKind,
+  fileSizeText,
+  isImageFile,
+  maxUpload,
+} from './assistantFiles'
 import {
   dropCachedList,
   readCachedList,
@@ -303,9 +309,11 @@ function sentFile(file) {
     name: file.name,
     size: file.size,
     type: file.type,
+    kind: file.kind || fileKind(file),
     previewUrl: file.previewUrl || '',
     fileId: file.fileId || '',
     url: file.url || '',
+    trimmed: Boolean(file.trimmed),
   }
 }
 
@@ -320,31 +328,119 @@ function revokePreview(file) {
 }
 
 /** Puts picked files in the composer until they go with the next message.
- *  Past ASSISTANT_MAX_FILES the rest stay out and the sheet says so. */
+ *  Past ASSISTANT_MAX_FILES the rest stay out and the sheet says so. A file
+ *  over the site's upload size (doco desk_status.max_upload) is refused here,
+ *  before it uploads; a video over it waits in the composer while it is made
+ *  smaller (assistantVideo.prepareVideo), and the message goes when it is ready. */
 export function attachFiles(blobs) {
   const picked = Array.from(blobs || [])
   const room = ASSISTANT_MAX_FILES - assistant.attachments.length
   const kept = picked.slice(0, Math.max(0, room))
-  assistant.attachments = [
-    ...assistant.attachments,
-    ...kept.map((blob) =>
-      sentFile({
+  const limit = maxUpload(assistant.status)
+  const added = []
+  let refused = null
+  for (const blob of kept) {
+    const kind = fileKind(blob)
+    const shrink = kind === 'video' && blob.size > limit
+    if (blob.size > limit && !shrink) {
+      refused = refused || blob
+      continue
+    }
+    added.push({
+      ...sentFile({
         blob,
         name: blob.name || __('File'),
         size: blob.size,
         type: blob.type || '',
+        kind,
         previewUrl: isImageFile(blob) ? objectUrl(blob) : '',
       }),
-    ),
-  ]
-  if (picked.length > kept.length)
+      preparing: shrink,
+      progress: 0,
+    })
+  }
+  assistant.attachments = [...assistant.attachments, ...added]
+  for (const file of added) if (file.preparing) shrinkVideo(file.id, limit)
+  if (refused)
+    assistant.error = __('«{0}» weighs {1}. Muelle takes files up to {2}.', [
+      refused.name || __('File'),
+      fileSizeText(refused.size),
+      fileSizeText(limit),
+    ])
+  else if (picked.length > kept.length)
     assistant.error = __(
       'A message takes up to {0} files. Remove one to add another.',
       [ASSISTANT_MAX_FILES],
     )
 }
 
+// the videos being made smaller, by attachment id: removing one stops it
+const shrinking = new Map()
+
+function waitingFile(id) {
+  return assistant.attachments.find((file) => file.id === id)
+}
+
+async function shrinkVideo(id, limit) {
+  const controller = new AbortController()
+  shrinking.set(id, controller)
+  try {
+    const { prepareVideo } = await import('./assistantVideo')
+    const original = waitingFile(id)
+    if (!original || controller.signal.aborted) return
+    const out = await prepareVideo(original.blob, {
+      maxBytes: limit,
+      signal: controller.signal,
+      onProgress: (share) => {
+        const file = waitingFile(id)
+        if (file) file.progress = share
+      },
+    })
+    const file = waitingFile(id)
+    if (!file) return
+    Object.assign(file, {
+      blob: out.file,
+      name: out.file.name,
+      size: out.file.size,
+      type: out.file.type,
+      trimmed: out.trimmed,
+      preparing: false,
+      progress: 1,
+    })
+  } catch (error) {
+    if (controller.signal.aborted || error?.reason === 'aborted') return
+    const file = waitingFile(id)
+    if (file) removeAttachment(file)
+    assistant.error = videoRefusal(error?.reason, limit)
+  } finally {
+    shrinking.delete(id)
+  }
+}
+
+function videoRefusal(reason, limit) {
+  if (reason === 'too_big')
+    return __(
+      'The video is still over {0} after making it smaller. Send a shorter clip.',
+      [fileSizeText(limit)],
+    )
+  if (reason === 'unreadable')
+    return __(
+      'This video does not play on this device, so it cannot be made smaller. Send a clip under {0} or a photo of the moment that matters.',
+      [fileSizeText(limit)],
+    )
+  return __(
+    'This browser cannot make the video smaller. Send a clip under {0} or a photo of the moment that matters.',
+    [fileSizeText(limit)],
+  )
+}
+
+/** Whether a file in the composer is still being made ready to send. */
+export function attachmentsPreparing() {
+  return assistant.attachments.some((file) => file.preparing)
+}
+
 export function removeAttachment(file) {
+  shrinking.get(file.id)?.abort()
   assistant.attachments = assistant.attachments.filter((f) => f.id !== file.id)
   revokePreview(file)
 }
@@ -352,7 +448,10 @@ export function removeAttachment(file) {
 export function clearAttachments() {
   const previous = assistant.attachments
   assistant.attachments = []
-  previous.forEach(revokePreview)
+  for (const file of previous) {
+    shrinking.get(file.id)?.abort()
+    revokePreview(file)
+  }
 }
 
 /** The composer hands its files to the message they go with; the bubble keeps the previews. */

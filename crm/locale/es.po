@@ -55086,3 +55086,27 @@ msgstr "«{0}» ahora es {1}"
 #: frontend/src/components/Settings/AssistantSupplierNames.vue
 msgid "Forgot «{0}»: the next ticket with it asks again"
 msgstr "Olvidé «{0}»: el próximo ticket con ese nombre pregunta de nuevo"
+
+#: frontend/src/components/assistant/useAssistant.js
+msgid "«{0}» weighs {1}. Muelle takes files up to {2}."
+msgstr "«{0}» pesa {1}. Muelle recibe archivos de hasta {2}."
+
+#: frontend/src/components/assistant/useAssistant.js
+msgid "The video is still over {0} after making it smaller. Send a shorter clip."
+msgstr "El video sigue pesando más de {0} aun reducido. Manda un clip más corto."
+
+#: frontend/src/components/assistant/useAssistant.js
+msgid "This video does not play on this device, so it cannot be made smaller. Send a clip under {0} or a photo of the moment that matters."
+msgstr "Este video no se reproduce en este equipo, así que no se puede reducir. Manda un clip de menos de {0} o una foto del momento que importa."
+
+#: frontend/src/components/assistant/useAssistant.js
+msgid "This browser cannot make the video smaller. Send a clip under {0} or a photo of the moment that matters."
+msgstr "Este navegador no puede reducir el video. Manda un clip de menos de {0} o una foto del momento que importa."
+
+#: frontend/src/components/assistant/AssistantAttachment.vue
+msgid "Making the video smaller · {0}"
+msgstr "Reduciendo el video · {0}"
+
+#: frontend/src/components/assistant/AssistantAttachment.vue
+msgid "First minute · {0}"
+msgstr "Primer minuto · {0}"

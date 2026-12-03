@@ -1,13 +1,19 @@
 // The sheet's file rules, kept pure so the composer and its tests read the same
 // answers. The picker offers every file the assistant reads (doco mirar_reglas,
-// media_route): photos, PDFs, the XML of a CFDI invoice, spreadsheets (a price
-// list, a supplier's packing list, a sales history), Word files and text (a
-// log, a CSV). A Word 97-2003 file goes too, so the assistant can say how to
-// resend it. Each kind by type and by extension: a phone's picker matches
-// either. The Desk bubble (assistant_bubble.js, PICK_ACCEPT) and the Taller
-// sheet offer the same list.
+// mirar_archivo): photos, PDFs, the XML of a CFDI, spreadsheets (a price list,
+// a supplier's packing list), Word files, text (a log, a CSV), audios (a
+// forwarded voice note, a voice memo) and videos (a screen that flickers, a
+// phone in a boot loop). A Word 97-2003 file goes too, so the assistant can
+// say how to resend it. Each kind by type and by extension: a phone's picker
+// matches either. The Desk bubble (assistant_bubble.js, PICK_ACCEPT) and the
+// Taller sheet offer the same list.
 export const ASSISTANT_FILE_ACCEPT = [
   'image/*',
+  '.heic',
+  '.avif',
+  '.tif',
+  '.tiff',
+  '.bmp',
   'application/pdf',
   '.pdf',
   'text/xml',
@@ -31,10 +37,50 @@ export const ASSISTANT_FILE_ACCEPT = [
   '.json',
   '.log',
   '.ips',
+  'audio/*',
+  '.ogg',
+  '.opus',
+  '.m4a',
+  '.mp3',
+  '.aac',
+  '.wav',
+  '.amr',
+  'video/*',
+  '.mp4',
+  '.mov',
+  '.m4v',
+  '.webm',
+  '.3gp',
 ].join(',')
 // One message takes up to five files, as the Desk composer's does
 // (doco workspace_turns.submit refuses a sixth).
 export const ASSISTANT_MAX_FILES = 5
+// What a site takes in one upload when its status does not say (Frappe's own
+// default, max_file_size): a bigger file is refused before it uploads.
+export const DEFAULT_MAX_UPLOAD = 10 * 1024 * 1024
+
+const AUDIO_NAME = /\.(ogg|oga|opus|m4a|mp3|aac|wav|amr|flac)$/i
+const VIDEO_NAME = /\.(mp4|mov|m4v|webm|3gp|mkv|avi)$/i
+
+/** «image», «audio», «video» or «file»: by its type, else by its name (a phone
+ *  may hand over a WhatsApp voice note with no type at all). */
+export function fileKind(file) {
+  const type = String(file?.type || '').toLowerCase()
+  const name = String(file?.name || '')
+  if (type.startsWith('image/')) return 'image'
+  if (type.startsWith('audio/')) return 'audio'
+  if (type.startsWith('video/'))
+    return VIDEO_NAME.test(name) || !AUDIO_NAME.test(name) ? 'video' : 'audio'
+  if (AUDIO_NAME.test(name)) return 'audio'
+  if (VIDEO_NAME.test(name)) return 'video'
+  return 'file'
+}
+
+/** The site's upload limit from the assistant's status (doco desk_status). */
+export function maxUpload(status) {
+  const limit = Number(status?.max_upload) || 0
+  return limit > 0 ? limit : DEFAULT_MAX_UPLOAD
+}
 
 export function isImageFile(file) {
   return String(file?.type || '').startsWith('image/')

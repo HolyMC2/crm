@@ -1,8 +1,11 @@
 <template>
   <!-- A file that goes with the next message, and a way to take it off before
        sending. Alone it is a chip: a photo's thumbnail, or any other file's
-       name, with its size. Among several (`compact`) it is a square tile, so
-       every file shows at once: the photo, or the file's icon and name. -->
+       icon (audio, video, document) and name, with its size. Among several
+       (`compact`) it is a square tile, so every file shows at once: the photo,
+       or the file's icon and name. A video being made smaller shows how far
+       it got instead of its size; a picture the browser cannot draw (a TIFF,
+       a HEIC off an iPhone) shows as a file. -->
   <div
     v-if="compact"
     class="relative size-16 flex-none"
@@ -10,23 +13,21 @@
     data-testid="assistant-attachment"
   >
     <img
-      v-if="file.previewUrl"
+      v-if="file.previewUrl && !broken"
       :src="file.previewUrl"
       :alt="file.name"
       class="size-16 rounded-6 object-cover"
+      @error="broken = true"
     />
     <span
       v-else
       class="flex size-16 flex-col items-center justify-center gap-1 rounded-6 bg-surface-gray-2 px-1.5"
     >
-      <span
-        class="lucide-file-text size-5 text-ink-gray-7"
-        aria-hidden="true"
-      />
+      <span :class="icon" class="size-5 text-ink-gray-7" aria-hidden="true" />
       <span
         class="w-full truncate text-center text-xs text-ink-gray-7"
         data-testid="assistant-attachment-name"
-        >{{ file.name }}</span
+        >{{ file.preparing ? percent : file.name }}</span
       >
     </span>
     <button
@@ -50,17 +51,18 @@
     data-testid="assistant-attachment"
   >
     <img
-      v-if="file.previewUrl"
+      v-if="file.previewUrl && !broken"
       :src="file.previewUrl"
       :alt="file.name"
       class="size-11 flex-none rounded-6 object-cover"
+      @error="broken = true"
     />
     <span
       v-else
       class="flex size-11 flex-none items-center justify-center rounded-6 bg-surface-gray-2"
       aria-hidden="true"
     >
-      <span class="lucide-file-text size-5 text-ink-gray-7" />
+      <span :class="icon" class="size-5 text-ink-gray-7" />
     </span>
     <span class="min-w-0 flex-1">
       <span
@@ -68,7 +70,11 @@
         data-testid="assistant-attachment-name"
         >{{ file.name }}</span
       >
-      <span class="block text-xs text-ink-gray-6">{{ sizeText }}</span>
+      <span
+        class="block text-xs text-ink-gray-6"
+        data-testid="assistant-attachment-state"
+        >{{ stateText }}</span
+      >
     </span>
     <button
       type="button"
@@ -83,8 +89,8 @@
   </div>
 </template>
 <script setup>
-import { computed } from 'vue'
-import { fileSizeText } from './assistantFiles'
+import { computed, ref } from 'vue'
+import { fileKind, fileSizeText } from './assistantFiles'
 
 const props = defineProps({
   file: { type: Object, required: true },
@@ -92,5 +98,26 @@ const props = defineProps({
 })
 defineEmits(['remove'])
 
-const sizeText = computed(() => fileSizeText(props.file.size))
+// literal classes: an icon class built at runtime is never generated
+const ICONS = {
+  audio: 'lucide-file-audio-2',
+  video: 'lucide-file-video-2',
+  image: 'lucide-file-text',
+  file: 'lucide-file-text',
+}
+const broken = ref(false)
+const icon = computed(() =>
+  props.file.preparing
+    ? 'lucide-loader-circle animate-spin motion-reduce:animate-none'
+    : ICONS[props.file.kind || fileKind(props.file)],
+)
+const percent = computed(
+  () => `${Math.round(Math.min(1, props.file.progress || 0) * 100)} %`,
+)
+const stateText = computed(() => {
+  if (props.file.preparing)
+    return __('Making the video smaller · {0}', [percent.value])
+  const size = fileSizeText(props.file.size)
+  return props.file.trimmed ? __('First minute · {0}', [size]) : size
+})
 </script>

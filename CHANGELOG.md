@@ -2,6 +2,13 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-02 — «Pregúntale a Muelle» takes audios and videos; a long clip is made smaller before it goes (lane adjuntar-audio-video, with doco and taller; not deployed)
+
+- **Why:** Marco 12-02, after the Excel fix: «add them now» (audio, video, more photo types). The «+» offered no audio or video, and a phone clip (30–60 MB) is over the 10 MB a site takes per upload.
+- **Change:** `assistantFiles` offers audio, video, AVIF, TIFF and BMP, knows a file's kind (`fileKind`) and the site's upload size (`maxUpload`, doco `desk_status.max_upload`). `attachFiles` refuses a file over that size before it uploads, with the limit; a video over it waits as «Reduciendo el video · N %» while `assistantVideo.prepareVideo` plays it once into a canvas and records it again (MediaRecorder, WebM or MP4, with its sound, its first minute at most), and the send waits for it; taking it off stops the work. The chip and the sent message show an audio or video icon; a picture the browser cannot draw (TIFF, HEIC) shows as a file.
+- **Tests:** `tests/unit/assistantMedia.test.js` (new, 13), with `assistantFiles`, `assistantComposer`, `assistant`, `spanishCatalog`, `translationCollisions`, `muelleUiLook`. Proven in Chromium: a 3 MB, 6 s clip became 326 KB (960×540 VP8 + Opus) in 6.5 s; without a tap, the picture still records.
+- **Migrate:** none. Rollback: revert.
+
 ## 2026-12-02 — «Pregúntale a Muelle» attaches Excel, Word and text files (lane adjuntar-hojas, with taller and doco; not deployed)
 
 - **Why:** Marco 12-02: «The excel didnt attach». The «+» picker of «Pregúntale a Muelle» offered only photos, PDFs and XML, so a supplier's packing list in Excel stayed greyed out on the phone, while the assistant reads spreadsheets, Word and text (doco `mirar_archivo`) and paste and drop already took any file.

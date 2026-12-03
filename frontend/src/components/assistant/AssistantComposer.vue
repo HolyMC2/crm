@@ -221,6 +221,7 @@ import { runCommand, sessions } from './assistantSessions'
 import {
   assistant,
   attachFiles,
+  attachmentsPreparing,
   removeAttachment,
   send,
   takeAttachments,
@@ -230,8 +231,11 @@ defineProps({ docked: { type: Boolean, default: false } })
 
 const input = ref(null)
 const picker = ref(null)
-const ready = computed(() =>
-  canSendDraft(assistant.draft, assistant.attachments),
+// a video still being made smaller holds the send; its chip says how far it got
+const ready = computed(
+  () =>
+    canSendDraft(assistant.draft, assistant.attachments) &&
+    !attachmentsPreparing(),
 )
 // The screen the question is about, and what to ask about it.
 const chipTitle = computed(() =>
