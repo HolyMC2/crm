@@ -2,6 +2,13 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-02 — «Pregúntale a Muelle» attaches Excel, Word and text files (lane adjuntar-hojas, with taller and doco; not deployed)
+
+- **Why:** Marco 12-02: «The excel didnt attach». The «+» picker of «Pregúntale a Muelle» offered only photos, PDFs and XML, so a supplier's packing list in Excel stayed greyed out on the phone, while the assistant reads spreadsheets, Word and text (doco `mirar_archivo`) and paste and drop already took any file.
+- **Change:** `assistantFiles.ASSISTANT_FILE_ACCEPT` adds .xlsx, .xls, .ods, .csv, .docx, .doc, .txt, .json, .log and .ips (type and extension each, since a phone's picker matches either). The server took them already (`workspace_turns.submit` checks size, not type).
+- **Tests:** `tests/unit/assistantFiles.test.js`, `tests/unit/assistantComposer.test.js`.
+- **Migrate:** none. Rollback: revert.
+
 ## 2026-12-02 — A card whose approved write failed says «No se aplicó», not «Hecho» (lane bot-errores-tarjeta, with doco bot-errores-lista; not deployed)
 
 - **Why:** Marco 12-02, screenshot of the assistant: a `sugerir_reabasto` card read «Guardado · Hecho» while its tap had failed, under the model's «ERROR (corregible) … · corrige los argumentos y propón de nuevo».

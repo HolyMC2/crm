@@ -93,6 +93,7 @@ describe('the composer', () => {
     const picker = mounted.el.querySelector('[data-testid="assistant-file"]')
     expect(picker.getAttribute('accept')).toContain('image/*')
     expect(picker.getAttribute('accept')).toContain('.xml')
+    expect(picker.getAttribute('accept')).toContain('.xlsx')
     // the phone's gallery lets the owner pick several photos at once
     expect(picker.multiple).toBe(true)
 

@@ -1,8 +1,37 @@
 // The sheet's file rules, kept pure so the composer and its tests read the same
-// answers. The accept list is the Desk's receipt picker (assistant_bubble.js,
-// PICK_ACCEPT): photos, PDFs and the XML of a CFDI invoice.
-export const ASSISTANT_FILE_ACCEPT =
-  'image/*,application/pdf,.pdf,text/xml,application/xml,.xml'
+// answers. The picker offers every file the assistant reads (doco mirar_reglas,
+// media_route): photos, PDFs, the XML of a CFDI invoice, spreadsheets (a price
+// list, a supplier's packing list, a sales history), Word files and text (a
+// log, a CSV). A Word 97-2003 file goes too, so the assistant can say how to
+// resend it. Each kind by type and by extension: a phone's picker matches
+// either. The Desk bubble (assistant_bubble.js, PICK_ACCEPT) and the Taller
+// sheet offer the same list.
+export const ASSISTANT_FILE_ACCEPT = [
+  'image/*',
+  'application/pdf',
+  '.pdf',
+  'text/xml',
+  'application/xml',
+  '.xml',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.xlsx',
+  'application/vnd.ms-excel',
+  '.xls',
+  'application/vnd.oasis.opendocument.spreadsheet',
+  '.ods',
+  'text/csv',
+  '.csv',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.docx',
+  'application/msword',
+  '.doc',
+  'text/plain',
+  '.txt',
+  'application/json',
+  '.json',
+  '.log',
+  '.ips',
+].join(',')
 // One message takes up to five files, as the Desk composer's does
 // (doco workspace_turns.submit refuses a sixth).
 export const ASSISTANT_MAX_FILES = 5

@@ -59,7 +59,7 @@ function sentFiles(args) {
 }
 
 describe('assistant file rules', () => {
-  it('accepts what the Desk receipt picker accepts: photos, PDFs and CFDI XML', () => {
+  it('offers every file the assistant reads, by type and by extension', () => {
     const types = ASSISTANT_FILE_ACCEPT.split(',')
     for (const type of [
       'image/*',
@@ -67,6 +67,15 @@ describe('assistant file rules', () => {
       '.pdf',
       'text/xml',
       '.xml',
+      // a supplier's packing list or price list in Excel
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      '.xlsx',
+      '.xls',
+      '.ods',
+      '.csv',
+      '.docx',
+      'text/plain',
+      '.ips',
     ])
       expect(types).toContain(type)
   })

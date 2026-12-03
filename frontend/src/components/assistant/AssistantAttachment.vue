@@ -1,6 +1,6 @@
 <template>
   <!-- A file that goes with the next message, and a way to take it off before
-       sending. Alone it is a chip: a photo's thumbnail, or a PDF's or XML's
+       sending. Alone it is a chip: a photo's thumbnail, or any other file's
        name, with its size. Among several (`compact`) it is a square tile, so
        every file shows at once: the photo, or the file's icon and name. -->
   <div
