@@ -503,5 +503,13 @@ function follow() {
   })
 }
 watch(() => [assistant.messages.length, assistant.thinking], follow)
+// A refusal the composer raises (a file over the site's size, a video that
+// could not be made smaller) is read where it shows: at the end of the log.
+watch(
+  () => assistant.error,
+  (text) => {
+    if (text) nextTick(() => end.value?.scrollIntoView?.({ block: 'end' }))
+  },
+)
 onMounted(follow)
 </script>
