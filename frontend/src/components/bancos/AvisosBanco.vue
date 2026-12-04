@@ -52,7 +52,7 @@
       <ListGroup
         v-if="porRevisar.length"
         tag="ul"
-        class="mx-4 mt-2"
+        class="mx-4 mt-2 flex-none"
         aria-label="Por revisar"
         data-avisos-revisar
       >
@@ -69,7 +69,7 @@
       <ListGroup
         v-if="noAparecen.length"
         tag="ul"
-        class="mx-4 mt-4"
+        class="mx-4 mt-4 flex-none"
         aria-label="No están en tu estado de cuenta"
         data-avisos-no-aparecen
       >
@@ -100,7 +100,7 @@
 
       <ListGroup
         tag="ul"
-        class="mx-4 mt-4"
+        class="mx-4 mt-4 flex-none"
         aria-label="Cuentas"
         data-avisos-cuentas
       >
@@ -129,7 +129,7 @@
 
       <ListGroup
         tag="ul"
-        class="mx-4 mt-4"
+        class="mx-4 mt-4 flex-none"
         aria-label="Teléfonos"
         data-avisos-telefonos
       >
@@ -170,7 +170,7 @@
       <ListGroup
         v-if="recientes.length"
         tag="ul"
-        class="mx-4 mt-4 mb-8"
+        class="mx-4 mt-4 mb-8 flex-none"
         aria-label="Últimos avisos"
         data-avisos-recientes
       >
