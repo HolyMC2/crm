@@ -41,7 +41,7 @@ person is a bank operator). Its chip counts what waits for the owner. It opens
 | No están en tu estado de cuenta | Notice movements a verified statement did not bring, with «Quitar» (cancels it when nobody reconciled it). |
 | Cuentas (`AvisoCuentaSheet.vue`) | Each account and how it arrives («App BBVA · correos @bbva.mx · ••6977», «Hoy llega por Syncfy»). The sheet turns on the bank's app on a phone and/or its alert mails; the app, the last digits and the sender come prefilled from the account's bank. Replacing Syncfy is said before saving. |
 | Teléfonos (`TelefonoSheet.vue`) | Each phone with what is wrong first (no permission, no app ticked, silent for a day). «Vincular un teléfono» shows a one-time QR (30 minutes), «Copiar enlace» and «Enviar por WhatsApp», and says when the phone paired. |
-| Últimos avisos | The latest 20 with their state. |
+| Últimos avisos | The latest 20 with their state. One already in Bancos opens «¿De qué cuenta es?» (`AvisoMoverSheet.vue`, emc `mover_aviso`) when another account receives notices. |
 
 Every call is emc's own endpoint (`erpnext_mexico_compliance.fiscal.banking.avisos.api.*`), with its
 company, plan and operator checks. Words and counts live in `components/bancos/avisos.js`, tested in

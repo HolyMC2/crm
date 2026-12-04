@@ -2,6 +2,11 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-04 — Avisos del banco: a notice in the wrong account moves (lane avisos-banco-2; not deployed)
+
+- **Change:** «Últimos avisos»: a notice already in Bancos opens «¿De qué cuenta es?» (`AvisoMoverSheet.vue`) when another account receives notices; emc's `mover_aviso` does the move.
+- **Migrate:** none. Rollback: revert.
+
 ## 2026-12-03 — Bancos › Avisos del banco: teléfonos por QR, cuentas que llegan al momento y avisos por decidir (lane avisos-banco, with erpnext_mexico_compliance and doco; not deployed)
 
 - **Why:** Marco 12-03: Syncfy is too expensive; the bank's own notices are free and arrive at the moment.
