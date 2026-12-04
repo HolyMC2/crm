@@ -27,6 +27,26 @@ On a wide screen the login's page opens in the right pane; on a phone it is a fu
 - Words live in `crm/bancos_words.py` (`connection_state`, `connection_detail`, `connection_kind`), tested bench-free in `crm/tests/test_bancos.py`. A retired institution is a «needs» state whose step is `disconnect`: Syncfy keeps billing a login until it is disconnected.
 - `relink` marks a Contador-lane account whose Contador source stopped. That means it is paused, or the person who authorized it is no longer active; Contador collects as that person and stops without a word otherwise.
 
+## Avisos del banco
+
+Where Contador's bank automation is in the plan (erpnext_mexico_compliance `fiscal/banking/avisos`,
+its `docs/bank-automation.md` «Bank notices»), a row «Avisos del banco» sits under the logins
+(`AvisosSeccion.vue`, capability `avisos`: emc installed, the plan allows `bank_automation` and the
+person is a bank operator). Its chip counts what waits for the owner. It opens
+`/bancos/avisos` (`AvisosBanco.vue`; beside the cards on a wide screen):
+
+| Part | What the owner does |
+|---|---|
+| Por revisar (`AvisoRevisar.vue`) | Each notice with the decision it needs in place: «¿De qué cuenta?» (a select and «Asignar»), «Sin leer» (entró/salió, importe, cuenta, «Registrar»), «¿Es nuevo?» («Es un movimiento nuevo» / «Ya está en Bancos»), or «No es un movimiento». |
+| No están en tu estado de cuenta | Notice movements a verified statement did not bring, with «Quitar» (cancels it when nobody reconciled it). |
+| Cuentas (`AvisoCuentaSheet.vue`) | Each account and how it arrives («App BBVA · correos @bbva.mx · ••6977», «Hoy llega por Syncfy»). The sheet turns on the bank's app on a phone and/or its alert mails; the app, the last digits and the sender come prefilled from the account's bank. Replacing Syncfy is said before saving. |
+| Teléfonos (`TelefonoSheet.vue`) | Each phone with what is wrong first (no permission, no app ticked, silent for a day). «Vincular un teléfono» shows a one-time QR (30 minutes), «Copiar enlace» and «Enviar por WhatsApp», and says when the phone paired. |
+| Últimos avisos | The latest 20 with their state. |
+
+Every call is emc's own endpoint (`erpnext_mexico_compliance.fiscal.banking.avisos.api.*`), with its
+company, plan and operator checks. Words and counts live in `components/bancos/avisos.js`, tested in
+`frontend/tests/unit/bancosAvisos.test.js`.
+
 ## Avisos
 
 `crm/avisos/resolve.py` maps `Syncfy Connection` to `/bancos/conexion/<name>` («Bancos»). The connector posts the notices (`services/notify.py`): an in-app Alert to the company's managers when a login needs a person and nobody was watching. It is never emailed, and it clears itself once the login works again.

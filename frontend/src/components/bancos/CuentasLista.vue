@@ -131,6 +131,12 @@
         @needs="needs = $event"
       />
 
+      <AvisosSeccion
+        v-if="data.can?.avisos"
+        :company="data.company"
+        :selected="selectedAvisos"
+      />
+
       <!-- What customers say they transferred, checked with Banxico (§3e). -->
       <section
         v-if="data.can?.saldos"
@@ -306,12 +312,15 @@ import { hoyIso, transferenciasApi } from '@/components/dinero/transferencias'
 const ConexionesSeccion = defineAsyncComponent(
   () => import('./ConexionesSeccion.vue'),
 )
+// Avisos del banco (erpnext_mexico_compliance): only where the plan includes it.
+const AvisosSeccion = defineAsyncComponent(() => import('./AvisosSeccion.vue'))
 
 const props = defineProps({
   /** Left column of the desktop split: a compact bar, no bell. */
   pane: { type: Boolean, default: false },
   selected: { type: String, default: '' },
   selectedConexion: { type: String, default: '' },
+  selectedAvisos: { type: Boolean, default: false },
 })
 
 const route = useRoute()

@@ -115,6 +115,8 @@ def get_capabilities():
 			# its endpoints check them again).
 			"conectados": conectados,
 			"conectar": conectados and _syncfy_manager(),
+			# Avisos del banco: phones and alert mails feed the accounts (emc checks again).
+			"avisos": bancos and _avisos(),
 		},
 	}
 
@@ -165,6 +167,20 @@ def _syncfy_environment():
 	except ImportError:
 		return None
 	return config.environment() if config.is_enabled() else None
+
+
+def _avisos():
+	"""Avisos del banco (erpnext_mexico_compliance): movements from the phone's bank apps and the
+	bank's alert mails. On when the shop's plan includes bank automation and this person operates
+	banks; emc's endpoints check both again."""
+	if "erpnext_mexico_compliance" not in frappe.get_installed_apps() or not doctype_exists("Aviso Bancario"):
+		return False
+	try:
+		from erpnext_mexico_compliance import entitlements
+		from erpnext_mexico_compliance.utils.permissions import OPERADOR_FISCAL
+	except ImportError:
+		return False
+	return bool(entitlements.allows("bank_automation")) and bool(set(frappe.get_roles()) & set(OPERADOR_FISCAL))
 
 
 def _syncfy_manager():

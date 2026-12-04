@@ -2,6 +2,13 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-03 — Bancos › Avisos del banco: teléfonos por QR, cuentas que llegan al momento y avisos por decidir (lane avisos-banco, with erpnext_mexico_compliance and doco; not deployed)
+
+- **Why:** Marco 12-03: Syncfy is too expensive; the bank's own notices are free and arrive at the moment.
+- **Change:** a row «Avisos del banco» on the Bancos cards (`AvisosSeccion.vue`, capability `avisos`) opens `/bancos/avisos` (`AvisosBanco.vue`): what waits first (notices to assign, read or confirm as new; movements the statement did not bring, with «Quitar»), each account and how it arrives (`AvisoCuentaSheet.vue`: the bank's app on a phone and/or its alert mails, prefilled), the phones (`TelefonoSheet.vue`: one-time QR, copy link, send by WhatsApp, says when it paired) and the latest notices. Calls go to emc's own endpoints.
+- **Tests:** `tests/unit/bancosAvisos.test.js` (10).
+- **Migrate:** none here (emc brings the doctypes). Rollback: revert.
+
 ## 2026-12-02 — Por explicar asks a store for a ticket's invoice; the tickets settings keep the invoicing data (lane pedir-factura-ui, with doco pedir-factura; not deployed)
 
 - **Why:** Marco 12-02: «sí quiero la tool que pide y genera facturas para nuestras compras».

@@ -708,6 +708,18 @@ const routes = [
     },
   },
   {
+    // Avisos del banco: phones and alert mails that feed the accounts (emc).
+    path: '/bancos/avisos',
+    name: 'BancoAvisos',
+    component: () => import('@/pages/Bancos.vue'),
+    meta: {
+      app: 'bancos',
+      title: 'Bancos',
+      ownPhoneHeader: true,
+      stableKey: true,
+    },
+  },
+  {
     path: '/bancos/catalogo',
     name: 'CatalogoCuentas',
     component: () => import('@/pages/CatalogoCuentas.vue'),

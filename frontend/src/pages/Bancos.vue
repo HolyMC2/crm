@@ -10,11 +10,17 @@
     <div
       class="bancos-master flex flex-none flex-col overflow-hidden border-r border-outline-gray-1"
     >
-      <CuentasLista pane :selected="cuenta" :selected-conexion="conexion" />
+      <CuentasLista
+        pane
+        :selected="cuenta"
+        :selected-conexion="conexion"
+        :selected-avisos="avisos"
+      />
     </div>
     <div class="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+      <AvisosBanco v-if="avisos" pane />
       <ConexionDetalle
-        v-if="conexion"
+        v-else-if="conexion"
         :key="`c:${conexion}`"
         :name="conexion"
         pane
@@ -28,6 +34,7 @@
       />
     </div>
   </div>
+  <AvisosBanco v-else-if="avisos" />
   <ConexionDetalle
     v-else-if="conexion"
     :key="`c:${conexion}`"
@@ -49,8 +56,14 @@ const ConexionDetalle = defineAsyncComponent(
   () => import('@/components/bancos/ConexionDetalle.vue'),
 )
 
+// Avisos del banco: its own chunk, opened from its row on the cards.
+const AvisosBanco = defineAsyncComponent(
+  () => import('@/components/bancos/AvisosBanco.vue'),
+)
+
 const route = useRoute()
 const wide = isWide
+const avisos = computed(() => route.name === 'BancoAvisos')
 const cuenta = computed(() => String(route.params.cuenta || ''))
 const conexion = computed(() => String(route.params.conexion || ''))
 </script>
