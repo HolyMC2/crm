@@ -179,6 +179,7 @@
             :title="avisoLine(a)"
             :subtitle="avisoOrigen(a)"
             icon="lucide-bell"
+            v-on="movible(a) ? { click: () => openMover(a) } : {}"
           >
             <template #trailing>
               <StatusChip
@@ -196,6 +197,14 @@
       v-model:open="qrOpen"
       :company="company"
       @paired="load({ quiet: true })"
+    />
+    <AvisoMoverSheet
+      v-if="moverMounted"
+      v-model:open="moverOpen"
+      :company="company"
+      :aviso="avisoMover"
+      :cuentas="cuentasConAvisos"
+      @moved="load({ quiet: true })"
     />
     <AvisoCuentaSheet
       v-if="cuentaMounted"
@@ -232,6 +241,9 @@ const TelefonoSheet = defineAsyncComponent(() => import('./TelefonoSheet.vue'))
 const AvisoCuentaSheet = defineAsyncComponent(
   () => import('./AvisoCuentaSheet.vue'),
 )
+const AvisoMoverSheet = defineAsyncComponent(
+  () => import('./AvisoMoverSheet.vue'),
+)
 
 defineProps({ pane: { type: Boolean, default: false } })
 const route = useRoute()
@@ -247,6 +259,10 @@ const cuentaOpen = ref(false)
 const cuentaMounted = ref(false)
 watch(cuentaOpen, (open) => open && (cuentaMounted.value = true))
 const cuentaElegida = ref(null)
+const moverOpen = ref(false)
+const moverMounted = ref(false)
+watch(moverOpen, (open) => open && (moverMounted.value = true))
+const avisoMover = ref(null)
 
 const backTo = computed(() => ({
   name: 'Bancos',
@@ -293,6 +309,17 @@ watch(
 )
 useLiveList(LIVE_AVISOS, () => load({ quiet: true }), { minIntervalMs: 5000 })
 
+/** A notice in Bancos can move while another account also receives notices. */
+function movible(a) {
+  return (
+    a.estado === 'Registrado' &&
+    cuentasConAvisos.value.some((c) => c.value !== a.bank_account)
+  )
+}
+function openMover(a) {
+  avisoMover.value = a
+  moverOpen.value = true
+}
 function openCuenta(c) {
   cuentaElegida.value = c
   cuentaOpen.value = true
