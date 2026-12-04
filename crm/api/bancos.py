@@ -180,7 +180,9 @@ def _avisos():
 		from erpnext_mexico_compliance.utils.permissions import OPERADOR_FISCAL
 	except ImportError:
 		return False
-	return bool(entitlements.allows("bank_automation")) and bool(set(frappe.get_roles()) & set(OPERADOR_FISCAL))
+	return bool(entitlements.allows("bank_automation")) and bool(
+		set(frappe.get_roles()) & set(OPERADOR_FISCAL)
+	)
 
 
 def _syncfy_manager():
