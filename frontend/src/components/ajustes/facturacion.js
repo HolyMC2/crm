@@ -203,15 +203,17 @@ const STEP_LABELS = {
 /**
  * The server's steps as the sheet shows them: label, state (`done`, `current`,
  * `todo`, `blocked`, `skipped` when test mode does not ask for it) and whether
- * the owner may open it.
+ * the owner may open it. Only test mode skips a step: with the mode unknown
+ * nothing is taken for done.
  */
 export function stepsView(prep) {
   const rows = Array.isArray(prep?.pasos) ? prep.pasos : []
+  const testMode = prep?.modo === 'test'
   return rows
     .filter((row) => STEPS.includes(row?.clave))
     .map((row) => {
       let state = 'todo'
-      if (!row.requerido && row.clave !== 'ajustes' && row.hecho)
+      if (testMode && !row.requerido && row.clave !== 'ajustes' && row.hecho)
         state = 'skipped'
       else if (row.actual) state = 'current'
       else if (row.hecho) state = 'done'

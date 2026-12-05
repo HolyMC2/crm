@@ -307,6 +307,15 @@ describe('the steps', () => {
     expect(currentStep({ pasos: live })).toBe('csd')
   })
 
+  it('never says «not needed in test mode» when the mode is unknown', () => {
+    // An older server, or a read that failed: steps marked done and not required.
+    const view = stepsView({ ...prep(), modo: null })
+    expect(view.map((s) => s.state)).not.toContain('skipped')
+    expect(view.find((s) => s.key === 'csd').state).toBe('done')
+    const live = stepsView({ ...prep(), modo: 'live' })
+    expect(live.map((s) => s.state)).not.toContain('skipped')
+  })
+
   it('reads the mode, the test and a refusal that waits for the password', () => {
     expect(modeChip(prep()).label).toBe('Test mode')
     expect(modeChip({ modo: 'live', en_vivo: true }).tone).toBe('success')
