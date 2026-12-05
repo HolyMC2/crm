@@ -1,3 +1,4 @@
+import { dayjsLocal } from 'frappe-ui'
 import { formatDate, formatTime, timeAgo } from '@/utils'
 
 // A lead's or deal's response SLA in the worker's words: the badge the record
@@ -6,8 +7,6 @@ import { formatDate, formatTime, timeAgo } from '@/utils'
 // word here goes through __() with the 'SLA' context where it needs one.
 
 const DUE = ['First Response Due', 'Rolling Response Due']
-
-const when = (value) => (value ? new Date(value) : null)
 
 /** «Cumplido» / «Vencido» for a closed SLA, '' for any other status. */
 export function slaOutcome(status) {
@@ -26,11 +25,14 @@ export function slaBadge(doc, { now = new Date(), withTime = false } = {}) {
   if (!status) return null
 
   if (DUE.includes(status)) {
-    const due = when(doc.response_by)
-    if (!due || Number.isNaN(due.getTime()))
+    // response_by is a naive datetime in the site's timezone: read it the way
+    // timeAgo does, so the colour and the words agree with the relative time.
+    const due = doc.response_by ? dayjsLocal(doc.response_by) : null
+    if (!due?.isValid())
       return { label: __(status), tooltip: __(status), color: 'orange' }
-    const late = due < now
-    const soon = Math.abs(due - now) < 60_000
+    const gap = due.valueOf() - now.valueOf()
+    const late = gap < 0
+    const soon = Math.abs(gap) < 60_000
     const label = !soon
       ? timeAgo(doc.response_by)
       : late
@@ -58,6 +60,20 @@ export function slaBadge(doc, { now = new Date(), withTime = false } = {}) {
     label,
     tooltip: respondedOn ? formatDate(respondedOn) : outcome,
     color: status === 'Failed' ? 'red' : 'green',
+  }
+}
+
+/**
+ * The Leads and Deals list cell for `sla_status`: the badge's words and
+ * colour, and `name`, the stored status a tap on the badge filters the list by.
+ */
+export function slaListCell(doc, options) {
+  const badge = slaBadge(doc, options)
+  return {
+    name: doc?.sla_status || '',
+    label: badge?.tooltip || '',
+    value: badge?.label || '',
+    color: badge?.color || 'orange',
   }
 }
 

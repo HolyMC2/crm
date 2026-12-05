@@ -329,7 +329,7 @@ import { organizationsStore } from '@/stores/organizations'
 import { statusesStore } from '@/stores/statuses'
 import { callEnabled } from '@/composables/telephony'
 import { formatDate, timeAgo, website, formatTime } from '@/utils'
-import { slaBadge } from '@/utils/sla'
+import { slaListCell } from '@/utils/sla'
 import { timestampCell } from '@/composables/useTimelinePreferences'
 import { useTelemetry } from '@framework/ui'
 import { Tooltip, Avatar, Dropdown } from 'frappe-ui'
@@ -716,12 +716,7 @@ function parseRows(rows, columns = []) {
           color: getDealStatus(deal.status)?.color,
         }
       } else if (row == 'sla_status') {
-        const badge = slaBadge(deal)
-        _rows[row] = {
-          label: badge?.tooltip || '',
-          value: badge?.label || '',
-          color: badge?.color || 'orange',
-        }
+        _rows[row] = slaListCell(deal)
       } else if (row == 'deal_owner') {
         _rows[row] = {
           label: deal.deal_owner && getUser(deal.deal_owner).full_name,

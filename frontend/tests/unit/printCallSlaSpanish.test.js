@@ -30,6 +30,18 @@ const qz = vi.hoisted(() => ({
   print: vi.fn(async () => {}),
 }))
 vi.mock('qz-tray', () => ({ default: qz }))
+vi.mock('@/composables/useTimelinePreferences', () => ({
+  timestampCell: vi.fn(),
+}))
+vi.mock('@/stores/meta', () => ({
+  getMeta: () => ({
+    getFormattedPercent: vi.fn(),
+    getFormattedFloat: vi.fn(),
+    getFormattedCurrency: vi.fn(),
+  }),
+}))
+
+import { setConfig } from 'frappe-ui'
 
 import {
   QZ_UNAVAILABLE,
@@ -44,9 +56,11 @@ import {
 } from '@/services/doco/printListener'
 import { directProblem } from '@/composables/etiquetasDirecto'
 import { liveCallStatus, statusLabelMap } from '@/utils/callStatus'
+import { getCallLogDetail } from '@/utils/callLog'
 import {
   communicationStatusLabel,
   slaBadge,
+  slaListCell,
   slaOutcome,
   slaResponseLabel,
 } from '@/utils/sla'
@@ -84,6 +98,9 @@ afterAll(() => {
   window.__ = english
   window.sysdefaults = sysdefaults
 })
+
+// ViewControls.applyFilter: a tap on a list cell filters by this value.
+const filterValue = (item) => item.name ?? item.label ?? item
 
 const QZ_CLOSED =
   'Muelle QZ no está abierto en este equipo. Ábrelo y vuelve a intentar.'
@@ -141,6 +158,18 @@ describe('call states', () => {
     expect(statusLabelMap['No Answer']).toBe('Llamada perdida')
   })
 
+  it('show the call log cells in Spanish and filter by the stored value', () => {
+    const type = getCallLogDetail('type', { type: 'Incoming' })
+    expect(type.label).toBe('Llamada entrante')
+    expect(filterValue(type)).toBe('Incoming')
+    expect(filterValue(getCallLogDetail('type', { type: 'Outgoing' }))).toBe(
+      'Outgoing',
+    )
+    const status = getCallLogDetail('status', { status: 'Ringing' })
+    expect(status.label).toBe('Sonando')
+    expect(filterValue(status)).toBe('Ringing')
+  })
+
   it("show the softphone's live line in Spanish", () => {
     expect(liveCallStatus('Calling...')).toBe('Llamando...')
     expect(liveCallStatus('In progress')).toBe('En curso')
@@ -196,6 +225,37 @@ describe('the SLA badge', () => {
     expect(slaBadge({ sla_status: '' })).toBeNull()
   })
 
+  describe('with the site and the worker in different timezones', () => {
+    beforeAll(() => {
+      setConfig('systemTimezone', 'America/Mexico_City')
+      setConfig('localTimezone', 'America/Mazatlan')
+    })
+    afterAll(() => {
+      setConfig('systemTimezone', null)
+      setConfig('localTimezone', null)
+    })
+
+    // 10:30 in Mexico City is 16:30 UTC, 09:30 in Mazatlán.
+    const AT_DEADLINE = new Date('2026-12-05T16:30:00Z')
+    const ONE_HOUR_LATER = new Date('2026-12-05T17:30:00Z')
+    const due = { sla_status: 'First Response Due' }
+
+    it("reads the deadline in the site's timezone", () => {
+      expect(
+        slaBadge(
+          { ...due, response_by: '2026-12-05 10:30:30' },
+          { now: AT_DEADLINE },
+        ),
+      ).toMatchObject({ label: 'En menos de un minuto', color: 'orange' })
+      const late = slaBadge(
+        { ...due, response_by: '2026-12-05 10:30:00' },
+        { now: ONE_HOUR_LATER },
+      )
+      expect(late.color).toBe('red')
+      expect(late.label).not.toMatch(/menos de un minuto/)
+    })
+  })
+
   it('names the response and the conversation status', () => {
     expect(slaResponseLabel({})).toBe('Primera respuesta')
     expect(
@@ -209,6 +269,42 @@ describe('the SLA badge', () => {
     expect(communicationStatusLabel('Replied')).toBe('Respondida')
     expect(communicationStatusLabel('Esperando cliente')).toBe(
       'Esperando cliente',
+    )
+  })
+})
+
+describe('the SLA list cell', () => {
+  const NOW = new Date('2026-12-05T12:00:00')
+
+  it('shows the words and filters by the stored status', () => {
+    const failed = slaListCell(
+      {
+        sla_status: 'Failed',
+        first_responded_on: '2026-12-05 10:00:00',
+      },
+      { now: NOW },
+    )
+    expect(failed).toMatchObject({ value: 'Vencido', color: 'red' })
+    expect(filterValue(failed)).toBe('Failed')
+    const met = slaListCell({ sla_status: 'Fulfilled' }, { now: NOW })
+    expect(met).toMatchObject({ value: 'Cumplido', color: 'green' })
+    expect(filterValue(met)).toBe('Fulfilled')
+    const open = slaListCell(
+      {
+        sla_status: 'First Response Due',
+        response_by: new Date(NOW.getTime() + 30_000).toISOString(),
+      },
+      { now: NOW },
+    )
+    expect(open.value).toBe('En menos de un minuto')
+    expect(filterValue(open)).toBe('First Response Due')
+    expect(slaListCell({})).toMatchObject({ value: '', color: 'orange' })
+  })
+
+  it('is what a tap on the Leads and Deals badge filters with', () => {
+    const read = (path) => readFileSync(resolve(SRC, path), 'utf8')
+    expect(read('components/ViewControls.vue')).toMatch(
+      /let value = item\.name \?\? item\.label \?\? item/,
     )
   })
 })
@@ -244,7 +340,7 @@ describe('the files that showed English', () => {
     expect(sla).not.toMatch(/' in '/)
     expect(sla).not.toMatch(/__\(s\.(label|tooltipText)\)/)
     for (const page of ['pages/Deals.vue', 'pages/Leads.vue'])
-      expect(read(page), page).toMatch(/slaBadge\(/)
+      expect(read(page), page).toMatch(/slaListCell\(/)
     expect(read('components/Modals/CallLogDetailModal.vue')).not.toMatch(
       /' Call'|\? 'Lead' : 'Deal'/,
     )

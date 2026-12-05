@@ -27,12 +27,15 @@ export function getCallLogDetail(row, log, columns = []) {
       image: log._receiver?.image,
     }
   } else if (row === 'type') {
+    // `name` is the stored value a tap on the list cell filters by.
     return {
+      name: log.type,
       label: incoming ? __('Inbound Call') : __('Outbound Call'),
       icon: incoming ? 'phone-incoming' : 'phone-outgoing',
     }
   } else if (row === 'status') {
     return {
+      name: log.status,
       label: statusLabelMap[log.status],
       color: statusColorMap[log.status],
     }
