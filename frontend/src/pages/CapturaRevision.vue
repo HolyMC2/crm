@@ -944,7 +944,6 @@ import {
   settlementText,
   totalsSummary,
 } from '@/composables/useCaptura'
-import { shellRoute } from '@/components/captura/scanApi'
 import LucideArrowLeft from '~icons/lucide/arrow-left'
 import LucideExternalLink from '~icons/lucide/external-link'
 import LucideHistory from '~icons/lucide/history'
@@ -1240,7 +1239,9 @@ async function createDraft() {
   if (data?.created) openDraft(data.created)
 }
 
-async function openDraft(created) {
+// The draft opens in the shell, never Desk (SPEC §1.5): the engine names its
+// page, a payment as its cobro or pago, a póliza on Documentos' record.
+function openDraft(created) {
   const target = draftTarget(created, {
     returnTo: route.query.return_to,
     returnLabel: route.query.return_label,
@@ -1250,22 +1251,7 @@ async function openDraft(created) {
     problem.value = __('This draft cannot be opened from here.')
     return
   }
-  if (target.kind === 'router') return router.push(target.to)
-  // A payment or póliza the engine still routes to Desk opens in the shell
-  // when the documentos engine has a page for it (Shell D7; SPEC §1.5).
-  const shell = await shellRoute(created.doctype, created.name)
-  if (shell)
-    return router.push({
-      ...shell,
-      query: {
-        ...(shell.query || {}),
-        ...(route.query.return_to ? { return_to: route.query.return_to } : {}),
-        ...(route.query.return_label
-          ? { return_label: route.query.return_label }
-          : {}),
-      },
-    })
-  window.location.assign(target.href)
+  return router.push(target.to)
 }
 
 async function discard() {

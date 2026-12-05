@@ -130,10 +130,81 @@ describe('draftTarget', () => {
       to: { path: '/gastos/factura/ACC-PINV-1', query: {} },
     })
   })
-  it('opens Desk drafts as a page load', () => {
+  // The engine's route of each draft it captures (doco books/shell_capture.draft_route).
+  it.each([
+    [
+      '/crm/compras/orden/PUR-ORD-2026-00012',
+      '/compras/orden/PUR-ORD-2026-00012',
+    ],
+    [
+      '/crm/gastos/factura/ACC-PINV-2026-00066',
+      '/gastos/factura/ACC-PINV-2026-00066',
+    ],
+    [
+      '/crm/documentos/pagos/ACC-PAY-2026-00001',
+      '/documentos/pagos/ACC-PAY-2026-00001',
+    ],
+    [
+      '/crm/documentos/cobros/ACC-PAY-2026-00002',
+      '/documentos/cobros/ACC-PAY-2026-00002',
+    ],
+    [
+      '/crm/documentos/tipo/Journal%20Entry/ACC-JV-2026-00007',
+      '/documentos/tipo/Journal%20Entry/ACC-JV-2026-00007',
+    ],
+    [
+      '/crm/documentos/tipo/Payment%20Entry/ACC-PAY-2026-00003',
+      '/documentos/tipo/Payment%20Entry/ACC-PAY-2026-00003',
+    ],
+  ])('opens %s in the shell with the return and its capture', (route, path) => {
     expect(
-      draftTarget({ route: '/app/payment-entry/ACC-PAY-1' }, back),
-    ).toEqual({ kind: 'href', href: '/app/payment-entry/ACC-PAY-1' })
+      draftTarget({ route }, { ...back, capture: 'CAP-2026-00056' }),
+    ).toEqual({
+      kind: 'router',
+      to: {
+        path,
+        query: {
+          return_to: '/crm/compras?segment=x',
+          return_label: 'Compras',
+          captura: 'CAP-2026-00056',
+        },
+      },
+    })
+  })
+  it('opens a Desk route of an older engine on Documentos’ record, never Desk', () => {
+    for (const [route, doctype, name, path] of [
+      [
+        '/app/payment-entry/ACC-PAY-1',
+        'Payment Entry',
+        'ACC-PAY-1',
+        '/documentos/tipo/Payment%20Entry/ACC-PAY-1',
+      ],
+      [
+        '/app/journal-entry/ACC-JV-1',
+        'Journal Entry',
+        'ACC-JV-1',
+        '/documentos/tipo/Journal%20Entry/ACC-JV-1',
+      ],
+      [
+        '/desk/journal-entry/JV 1/2026',
+        'Journal Entry',
+        'JV 1/2026',
+        '/documentos/tipo/Journal%20Entry/JV%201%2F2026',
+      ],
+    ])
+      expect(
+        draftTarget({ route, doctype, name }, { ...back, capture: 'CAP-1' }),
+      ).toEqual({
+        kind: 'router',
+        to: {
+          path,
+          query: {
+            return_to: '/crm/compras?segment=x',
+            return_label: 'Compras',
+            captura: 'CAP-1',
+          },
+        },
+      })
   })
   it('refuses anything else', () => {
     for (const route of [
@@ -146,6 +217,23 @@ describe('draftTarget', () => {
     ])
       expect(draftTarget({ route }, back)).toBeNull()
     expect(draftTarget(null)).toBeNull()
+    // a Desk route needs the draft's doctype and name to find its record
+    expect(
+      draftTarget({ route: '/app/journal-entry/X', doctype: ' ', name: 'X' }),
+    ).toBeNull()
+    expect(
+      draftTarget({ route: '/app/x', doctype: 'Journal Entry', name: 5 }),
+    ).toBeNull()
+  })
+  it('the review opens a draft only through the router', () => {
+    const page = source('pages/CapturaRevision.vue')
+    expect(page).toContain('return router.push(target.to)')
+    expect(page).not.toContain('target.href')
+  })
+  it('a draft opened from its capture stays after its Workflow step', () => {
+    expect(source('pages/DocumentoRecord.vue')).toMatch(
+      /async function onWorkflowDone\(\) \{\s*if \(route\.query\.captura\) return saved\(\)/,
+    )
   })
 })
 

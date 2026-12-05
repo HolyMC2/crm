@@ -2,6 +2,13 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-05 — A captured payment or póliza opens in the shell, never Desk (lane captura-rutas-shell, with doco; not deployed)
+
+- **Why:** PROD-9: «Abrir borrador» on a capture's review sent a payment or a póliza to the Desk form (`/app/…`, `useCaptura.draftTarget` as a page load); the review's fallback opened a payment under «Cobros» whatever its direction and dropped the capture it came from.
+- **Change:** doco now names each draft's shell page (Compras, Gastos, `/documentos/pagos|cobros/<name>` by the payment's direction, `/documentos/tipo/<doctype>/<name>` for a póliza and any other doctype). `draftTarget` always answers a router location: a `/crm/…` route as before, and a Desk route from an engine older than that opens Documentos' record of the draft's doctype; both carry `return_to`, `return_label` and `captura`. `CapturaRevision.openDraft` only pushes that location (no `shellRoute` fallback, no `window.location`). `DocumentoRecord` stays on a draft opened from its capture (`captura`) after a Workflow step instead of going to `return_to`.
+- **Tests:** `tests/unit/captura.test.js` (+5: each engine route with the return and the capture, a Desk route on Documentos' record, a Desk route without doctype or name refused, the review opens drafts only through the router, the Workflow step stays), four of them seen failing on mainline's code; with `pageKeys`, `aprobaciones`.
+- **Migrate:** none. Rollback: revert (with doco's half).
+
 ## 2026-12-05 — Print failures, call states and SLA badges in the tenant's language; push never asks to reload (lane crm-es-mx, with clinica; not deployed)
 
 - **Why:** F-71: es-MX tenants still read English in QZ and print errors («QZ Tray is not available.»), the softphone's live line («In progress», «Call ended»), call badges («Zumbido» for Ringing), the SLA section («First Response», «Fulfilled in 2h») and the Leads/Deals SLA column («Failed»), and turning on notifications asked them to «Recarga la página».

@@ -895,8 +895,11 @@ async function saved(message) {
   await load()
 }
 
-// A Workflow step done: back to «Por aprobar» when the worker came from it.
+// A Workflow step done: back to «Por aprobar» when the worker came from it. A
+// draft opened from its capture (`captura`) stays here: the page the capture
+// started on does not list it.
 async function onWorkflowDone() {
+  if (route.query.captura) return saved()
   const { completeTo, goTo } = await import('@/composables/useAprobaciones')
   const back = completeTo(route.query.return_to, doctype.value, name.value)
   if (back) return goTo(router, back)

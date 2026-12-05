@@ -223,33 +223,44 @@ export function capturaReturn(query = {}) {
 }
 
 /**
- * Where the created draft opens. Shell routes (`/crm/…`) become a router
- * location without the `/crm` base, carrying the original return_to/label so
- * the worker can go back, and the capture it came from (`captura`): the record
- * then stays put after its own decisions instead of returning to a page that
- * does not list it. Desk routes (`/app/…`) a full URL for window.location.
- * Anything else: null.
+ * Where the created draft opens: always in this SPA, as a router location
+ * without the `/crm` base. The engine names the shell page (`/crm/…`: Compras,
+ * Gastos, a cobro or pago, Documentos' record of a póliza); a Desk route
+ * (`/app/…`, `/desk/…`) from an engine older than those opens Documentos'
+ * record of the draft's doctype instead. The location carries the original
+ * return_to/label so the worker can go back, and the capture it came from
+ * (`captura`): the record then stays put after its own decisions instead of
+ * returning to a page that does not list it. Anything else: null.
  */
 export function draftTarget(created, { returnTo, returnLabel, capture } = {}) {
-  const route = typeof created?.route === 'string' ? created.route : ''
-  if (!route.startsWith('/') || route.startsWith('//')) return null
-  if (route.startsWith('/crm/')) {
-    if (!safeReturn(route)) return null
-    const [path, search = ''] = route.slice(4).split('?')
-    const query = Object.fromEntries(new URLSearchParams(search))
-    const back = safeReturn(returnTo)
-    if (back) {
-      query.return_to = back
-      const label = sanitizeReturnLabel(returnLabel)
-      if (label) query.return_label = label
-    }
-    if (typeof capture === 'string' && /^[\w.-]{1,140}$/.test(capture))
-      query.captura = capture
-    return { kind: 'router', to: { path, query } }
+  const route = draftPath(created)
+  if (!route) return null
+  const [path, search = ''] = route.split('?')
+  const query = Object.fromEntries(new URLSearchParams(search))
+  const back = safeReturn(returnTo)
+  if (back) {
+    query.return_to = back
+    const label = sanitizeReturnLabel(returnLabel)
+    if (label) query.return_label = label
   }
-  if (route.startsWith('/app/') && !/[\\\s]/.test(route))
-    return { kind: 'href', href: route }
-  return null
+  if (typeof capture === 'string' && /^[\w.-]{1,140}$/.test(capture))
+    query.captura = capture
+  return { kind: 'router', to: { path, query } }
+}
+
+const DESK_ROUTES = ['/app/', '/desk/']
+
+/** The draft's path in this SPA (no `/crm` base), or null. */
+function draftPath(created) {
+  const route = typeof created?.route === 'string' ? created.route : ''
+  if (route.startsWith('/crm/'))
+    return safeReturn(route) ? route.slice(4) : null
+  if (!DESK_ROUTES.some((prefix) => route.startsWith(prefix))) return null
+  const { doctype, name } = created
+  if (typeof doctype !== 'string' || typeof name !== 'string') return null
+  if (!doctype.trim() || !name.trim()) return null
+  const path = `/documentos/tipo/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`
+  return safeReturn(`/crm${path}`) ? path : null
 }
 
 const LINE_STATES = {
