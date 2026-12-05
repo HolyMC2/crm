@@ -18,11 +18,27 @@ class TestDealTitle(IntegrationTestCase):
 		if not is_migrated():
 			self.skipTest("CRM Deal.deal_name not migrated on this site")
 		self.deals: list[str] = []
+		self.contacts: list[str] = []
 
 	def tearDown(self):
 		for name in self.deals:
 			frappe.delete_doc("CRM Deal", name, force=True, ignore_missing=True)
+		for name in self.contacts:
+			frappe.delete_doc("Contact", name, force=True, ignore_missing=True)
 		super().tearDown()
+
+	def make_contact(self, first_name, last_name):
+		contact = frappe.get_doc(
+			{"doctype": "Contact", "first_name": first_name, "last_name": last_name}
+		).insert(ignore_permissions=True)
+		self.contacts.append(contact.name)
+		return contact
+
+	def deal_for(self, contact, **values):
+		return self.make_deal(contacts=[{"contact": contact.name, "is_primary": 1}], **values)
+
+	def title(self, deal):
+		return frappe.db.get_value("CRM Deal", deal.name, "deal_name")
 
 	def make_deal(self, **values):
 		deal = frappe.get_doc(
@@ -83,6 +99,42 @@ class TestDealTitle(IntegrationTestCase):
 
 		self.assertEqual(frappe.db.get_value("CRM Deal", blank.name, "deal_name"), "Sin Título")
 		self.assertEqual(frappe.db.get_value("CRM Deal", titled.name, "deal_name"), "Con título")
+
+	def test_a_title_naming_the_contact_follows_its_rename(self):
+		contact = self.make_contact("Rename", "Fixture Uno")
+		deal = self.deal_for(contact, deal_name=contact.full_name)
+
+		contact.first_name = "Renamed"
+		contact.save(ignore_permissions=True)
+
+		self.assertEqual(self.title(deal), "Renamed Fixture Uno")
+
+	def test_other_titles_stay_when_the_contact_is_renamed(self):
+		contact = self.make_contact("Rename", "Fixture Dos")
+		typed = self.deal_for(contact, deal_name="Pantalla — Rename Fixture Dos")
+		someone_else = self.deal_for(contact, deal_name="Otra Persona")
+
+		contact.first_name = "Renamed"
+		contact.save(ignore_permissions=True)
+
+		self.assertEqual(self.title(typed), "Pantalla — Rename Fixture Dos")
+		self.assertEqual(self.title(someone_else), "Otra Persona")
+
+	def test_a_secondary_contacts_rename_leaves_the_title(self):
+		primary = self.make_contact("Primary", "Fixture Tres")
+		secondary = self.make_contact("Secondary", "Fixture Tres")
+		deal = self.make_deal(
+			deal_name=secondary.full_name,
+			contacts=[
+				{"contact": primary.name, "is_primary": 1},
+				{"contact": secondary.name, "is_primary": 0},
+			],
+		)
+
+		secondary.first_name = "Renamed"
+		secondary.save(ignore_permissions=True)
+
+		self.assertEqual(self.title(deal), "Secondary Fixture Tres")
 
 	def test_default_prefers_organization_then_person_then_channel(self):
 		self.assertEqual(default_deal_name({"organization": "ACME", "lead_name": "Ana"}), "ACME")

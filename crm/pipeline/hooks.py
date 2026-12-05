@@ -12,6 +12,13 @@ def ensure_deal_name(doc, method=None):
 	deal_title.ensure_deal_name(doc)
 
 
+def follow_contact_rename(doc, method=None):
+	"""Contact on_update: the deals titled with the contact's old name take the new one."""
+	before = doc.get_doc_before_save()
+	if before:
+		deal_title.follow_contact_rename(doc.name, before.get("full_name"), doc.get("full_name"))
+
+
 def on_task_change(doc, method=None):
 	"""Mirror the task onto its reference record after insert, update or delete."""
 	# on_trash fires while the row is still in the table: hide it from the read.

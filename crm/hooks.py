@@ -244,7 +244,10 @@ doc_events = {
 	"Contact": {
 		"validate": ["crm.api.contact.validate"],
 		"after_insert": ["crm.integrations.events.on_record_insert"],
-		"on_update": ["crm.integrations.events.on_record_update"],
+		"on_update": [
+			"crm.integrations.events.on_record_update",
+			"crm.pipeline.hooks.follow_contact_rename",
+		],
 	},
 	"Notification Log": {
 		"before_insert": ["crm.extends.notification_log.before_insert"],

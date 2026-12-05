@@ -7,7 +7,8 @@
 redesign list all read it. A deal created by the lead conversion, a repair-order
 spawn or an import arrives without one, and a blank title renders as an empty
 link. The default is derived once, at validate time, and then left alone:
-whatever a user types afterwards is theirs. taller retitles the deals it spawns
+whatever a user types afterwards is theirs. A title that is exactly the primary
+contact's name follows that contact's renames. taller retitles the deals it spawns
 from repair orders on top of this (its heal recognises this default as "not a
 manual edit" by recomputing it).
 """
@@ -42,6 +43,35 @@ def ensure_deal_name(doc) -> None:
 	if not is_migrated() or cstr(doc.get("deal_name")).strip():
 		return
 	doc.deal_name = default_deal_name(doc)
+
+
+def follow_contact_rename(contact: str, old_name: str | None, new_name: str | None) -> list[str]:
+	"""Retitle the deals named after `contact` when its full name changes; returns them.
+
+	Only a deal whose primary contact this is and whose title is exactly the old name
+	changes: that title was the person's name, from the default or typed. Every other
+	title stays.
+	"""
+	old_name, new_name = cstr(old_name).strip(), cstr(new_name).strip()
+	if not old_name or not new_name or old_name == new_name:
+		return []
+	deals = frappe.get_all(
+		"CRM Contacts",
+		filters={"contact": contact, "is_primary": 1, "parenttype": "CRM Deal"},
+		pluck="parent",
+		distinct=True,
+	)
+	if not deals or not is_migrated():
+		return []
+	named = [
+		row.name
+		for row in frappe.get_all("CRM Deal", filters={"name": ["in", deals]}, fields=["name", "deal_name"])
+		if cstr(row.deal_name).strip() == old_name
+	]
+	for name in named:
+		# Derived from the Contact the user just saved, like its phone and email on the deal.
+		frappe.db.set_value("CRM Deal", name, "deal_name", new_name)
+	return named
 
 
 def backfill() -> int:
