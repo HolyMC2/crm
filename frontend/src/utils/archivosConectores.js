@@ -391,16 +391,128 @@ export function senderProblem(sender) {
     : tr('Write a full address or @domain.mx')
 }
 
+// --- mail services ---------------------------------------------------------
+
+/** The picker's choice for a mail server of the company's own (one the site allows). */
+export const OTHER_SERVER = 'otro'
+
+/** `imaps://Host/` → `imaps://host:993`: an address as the server compares it. */
+export function normalizeServer(url) {
+  const text = String(url || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\/+$/, '')
+  const m = /^(imaps?):\/\/([^/:?#@\s]+)(?::(\d+))?$/.exec(text)
+  if (!m) return text
+  return `${m[1]}://${m[2]}:${m[3] || (m[1] === 'imaps' ? '993' : '143')}`
+}
+
+function findProvider(key, providers) {
+  return (providers || []).find((p) => p.key === key) || null
+}
+
+/** The service a server address belongs to: its key, OTHER_SERVER for any
+ * other address, '' when there is no address. */
+export function providerOf(url, providers) {
+  if (!String(url || '').trim()) return ''
+  const wanted = normalizeServer(url)
+  const hit = (providers || []).find((p) =>
+    (p.servers || []).some((s) => normalizeServer(s.url) === wanted),
+  )
+  return hit ? hit.key : OTHER_SERVER
+}
+
+/** The service's name for a server address, '' when it is not a built-in one. */
+export function providerLabel(url, providers) {
+  return findProvider(providerOf(url, providers), providers)?.label || ''
+}
+
+const REGION = {
+  eu: () => tr('Europe'),
+  in: () => tr('India'),
+  au: () => tr('Australia'),
+}
+const KIND = {
+  personal: () => tr('Personal account'),
+  domain: () => tr('Own domain'),
+}
+
+/** «Europe · Own domain · imappro.zoho.eu»: one server of a service that has several. */
+export function serverLabel(server) {
+  return [REGION[server?.region]?.(), KIND[server?.kind]?.(), server?.host]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+function pageLocale() {
+  if (typeof document === 'undefined') return undefined
+  const lang = (window.lang || document.documentElement.lang || '').replace(
+    '_',
+    '-',
+  )
+  return lang || undefined
+}
+
+/** «Gmail, Yahoo, iCloud o Zoho Mail» in the page's language. */
+export function eitherOf(names, locale = pageLocale()) {
+  try {
+    return new Intl.ListFormat(locale, { type: 'disjunction' }).format(names)
+  } catch {
+    return names.join(', ')
+  }
+}
+
+/** Why a service cannot be read, '' when it can. */
+export function blockedReason(provider, providers, locale) {
+  if (!provider?.blocked) return ''
+  const usable = (providers || []).filter((p) => !p.blocked).map((p) => p.label)
+  return tr(
+    '{0} only lets apps in with its own sign-in, which Muelle does not do yet. Use a mailbox of {1} for invoices.',
+    [provider.label, eitherOf(usable, locale)],
+  )
+}
+
+/**
+ * Pick a service on the form: its only server; with several, the one already
+ * there when it is one of them, else none until the person picks one. «Other
+ * server» keeps an address of the company's own.
+ */
+export function chooseProvider(form, key, providers) {
+  form.provider = key || ''
+  if (form.provider === OTHER_SERVER) {
+    if (providerOf(form.base_url, providers) !== OTHER_SERVER)
+      form.base_url = ''
+    return form
+  }
+  const servers = findProvider(form.provider, providers)?.servers || []
+  const kept = servers.find(
+    (s) => normalizeServer(s.url) === normalizeServer(form.base_url),
+  )
+  form.base_url = servers.length === 1 ? servers[0].url : kept ? kept.url : ''
+  return form
+}
+
 // --- the edit form ---------------------------------------------------------
 
-/** Editable copy of a connector (or defaults for a new one of `type`). */
-export function formFromConnector(conn, type = 'Paperless') {
+/**
+ * Editable copy of a connector (or defaults for a new one of `type`).
+ * `providers`: the built-in mail services (overview.mail_providers).
+ * `preset`: { provider, server, account } for a new mailbox opened from a
+ * link (the owner's assistant sends one with the service already chosen).
+ */
+export function formFromConnector(
+  conn,
+  type = 'Paperless',
+  providers = [],
+  preset = null,
+) {
   const kind = conn?.connector_type || type
-  return {
+  const form = {
     name: conn?.name || '',
     connector_type: kind,
     title: conn?.title || '',
     base_url: conn?.base_url || '',
+    provider: conn ? providerOf(conn.base_url, providers) : '',
     api_token: '',
     has_token: Boolean(conn?.has_token),
     remote_owner: conn?.remote_owner ? Number(conn.remote_owner) : '',
@@ -420,16 +532,32 @@ export function formFromConnector(conn, type = 'Paperless') {
     write_back: Boolean(Number(conn?.write_back)),
     enable: !conn,
   }
+  if (!conn && kind === 'Mailbox' && preset) {
+    if (preset.account) form.remote_account = String(preset.account).trim()
+    if (preset.server) form.base_url = String(preset.server).trim()
+    if (
+      preset.provider === OTHER_SERVER ||
+      findProvider(preset.provider, providers)
+    )
+      chooseProvider(form, preset.provider, providers)
+  }
+  return form
 }
 
 /** Problems the server would refuse anyway, said before the round trip. */
-export function formProblems(form) {
+export function formProblems(form, providers = []) {
   const out = {}
-  if (!String(form.base_url || '').trim())
-    out.base_url =
-      form.connector_type === 'Mailbox'
-        ? tr('Write the mail server address')
-        : tr('Write the Paperless address')
+  const mailbox = form.connector_type === 'Mailbox'
+  const chosen = mailbox ? findProvider(form.provider, providers) : null
+  if (chosen?.blocked) out.base_url = blockedReason(chosen, providers)
+  else if (!String(form.base_url || '').trim())
+    out.base_url = !mailbox
+      ? tr('Write the Paperless address')
+      : chosen
+        ? tr('Choose the server')
+        : providers?.length && !form.provider
+          ? tr('Choose where the invoices arrive')
+          : tr('Write the mail server address')
   if (!form.has_token && !String(form.api_token || '').trim())
     out.api_token =
       form.connector_type === 'Mailbox'

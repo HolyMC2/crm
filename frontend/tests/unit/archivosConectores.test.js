@@ -5,11 +5,14 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
+  OTHER_SERVER,
   TOKEN_MASK,
   agoLabel,
   backfillAction,
+  blockedReason,
   capacity,
   changedMaps,
+  chooseProvider,
   connectorMethod,
   deliveryLabel,
   durationLabel,
@@ -22,11 +25,14 @@ import {
   ocrStep,
   parseIds,
   percent,
+  providerLabel,
+  providerOf,
   queueLabel,
   relativeTime,
   ruleText,
   saveValues,
   senderProblem,
+  serverLabel,
   timeline,
   versionLabel,
   viaLabel,
@@ -38,6 +44,51 @@ import ArchivosConectores from '../../src/pages/ArchivosConectores.vue'
 
 const NOW = new Date('2026-10-15T12:00:00')
 const here = dirname(fileURLToPath(import.meta.url))
+
+// overview.mail_providers as doco's mailbox.providers() sends it.
+const server = (host, kind = '', region = '') => ({
+  url: `imaps://${host}:993`,
+  host,
+  kind,
+  region,
+})
+const PROVIDERS = [
+  {
+    key: 'gmail',
+    label: 'Gmail',
+    servers: [server('imap.gmail.com')],
+    blocked: '',
+  },
+  {
+    key: 'outlook',
+    label: 'Outlook / Office 365',
+    servers: [],
+    blocked: 'oauth',
+  },
+  {
+    key: 'yahoo',
+    label: 'Yahoo',
+    servers: [server('imap.mail.yahoo.com')],
+    blocked: '',
+  },
+  {
+    key: 'icloud',
+    label: 'iCloud',
+    servers: [server('imap.mail.me.com')],
+    blocked: '',
+  },
+  {
+    key: 'zoho',
+    label: 'Zoho Mail',
+    servers: [
+      server('imap.zoho.com', 'personal'),
+      server('imappro.zoho.com', 'domain'),
+      server('imap.zoho.eu', 'personal', 'eu'),
+      server('imappro.zoho.eu', 'domain', 'eu'),
+    ],
+    blocked: '',
+  },
+]
 
 describe('health and time', () => {
   it('names each health state with its colour', () => {
@@ -313,6 +364,97 @@ describe('the edit form', () => {
   })
 })
 
+describe('mail services', () => {
+  it('knows the service of a server address', () => {
+    expect(providerOf('imaps://imap.gmail.com:993', PROVIDERS)).toBe('gmail')
+    expect(providerOf(' IMAPS://imap.gmail.com/ ', PROVIDERS)).toBe('gmail')
+    expect(providerOf('imaps://imappro.zoho.eu', PROVIDERS)).toBe('zoho')
+    expect(providerOf('imaps://mail.acme.mx:993', PROVIDERS)).toBe(OTHER_SERVER)
+    expect(providerOf('imap://imap.gmail.com', PROVIDERS)).toBe(OTHER_SERVER)
+    expect(providerOf('', PROVIDERS)).toBe('')
+    expect(providerLabel('imaps://imap.mail.me.com:993', PROVIDERS)).toBe(
+      'iCloud',
+    )
+    expect(providerLabel('imaps://mail.acme.mx:993', PROVIDERS)).toBe('')
+  })
+  it('names each server of a service with several', () => {
+    expect(serverLabel(server('imappro.zoho.eu', 'domain', 'eu'))).toBe(
+      'Europe · Own domain · imappro.zoho.eu',
+    )
+    expect(serverLabel(server('imap.zoho.com', 'personal'))).toBe(
+      'Personal account · imap.zoho.com',
+    )
+  })
+  it('fills the server from the service picked', () => {
+    const form = formFromConnector(null, 'Mailbox', PROVIDERS)
+    expect(form.provider).toBe('')
+    expect(formProblems(form, PROVIDERS).base_url).toBe(
+      'Choose where the invoices arrive',
+    )
+    chooseProvider(form, 'gmail', PROVIDERS)
+    expect(form.base_url).toBe('imaps://imap.gmail.com:993')
+    expect(formProblems(form, PROVIDERS)).not.toHaveProperty('base_url')
+    // Zoho has several: none until one is picked, then a Zoho one is kept.
+    chooseProvider(form, 'zoho', PROVIDERS)
+    expect(form.base_url).toBe('')
+    expect(formProblems(form, PROVIDERS).base_url).toBe('Choose the server')
+    form.base_url = 'imaps://imappro.zoho.com:993'
+    chooseProvider(form, 'zoho', PROVIDERS)
+    expect(form.base_url).toBe('imaps://imappro.zoho.com:993')
+    // «Other server» starts empty, and keeps an address of the company's own.
+    chooseProvider(form, OTHER_SERVER, PROVIDERS)
+    expect(form.base_url).toBe('')
+    expect(formProblems(form, PROVIDERS).base_url).toBe(
+      'Write the mail server address',
+    )
+    form.base_url = 'imaps://mail.acme.mx:993'
+    chooseProvider(form, OTHER_SERVER, PROVIDERS)
+    expect(form.base_url).toBe('imaps://mail.acme.mx:993')
+  })
+  it('says why Outlook cannot be read and what to use', () => {
+    const form = formFromConnector(null, 'Mailbox', PROVIDERS)
+    chooseProvider(form, 'outlook', PROVIDERS)
+    const why = formProblems(form, PROVIDERS).base_url
+    expect(why).toContain('Outlook / Office 365 only lets apps in')
+    expect(why).toBe(blockedReason(PROVIDERS[1], PROVIDERS))
+    expect(blockedReason(PROVIDERS[1], PROVIDERS, 'es')).toContain(
+      'Gmail, Yahoo, iCloud o Zoho Mail',
+    )
+    expect(blockedReason(PROVIDERS[0], PROVIDERS)).toBe('')
+  })
+  it('opens a new mailbox with what a link chose, and an edit with its service', () => {
+    const form = formFromConnector(null, 'Mailbox', PROVIDERS, {
+      provider: 'zoho',
+      server: 'imaps://imappro.zoho.com:993',
+      account: ' facturas@acme.mx ',
+    })
+    expect([form.provider, form.base_url, form.remote_account]).toEqual([
+      'zoho',
+      'imaps://imappro.zoho.com:993',
+      'facturas@acme.mx',
+    ])
+    const unknown = formFromConnector(null, 'Mailbox', PROVIDERS, {
+      provider: 'aol',
+    })
+    expect([unknown.provider, unknown.base_url]).toEqual(['', ''])
+    const saved = formFromConnector(
+      {
+        name: 'DCON-1',
+        connector_type: 'Mailbox',
+        base_url: 'imaps://imap.mail.yahoo.com:993',
+      },
+      'Mailbox',
+      PROVIDERS,
+    )
+    expect(saved.provider).toBe('yahoo')
+    // Without the services (an older server), the address is typed as before.
+    expect(formFromConnector(null, 'Mailbox').provider).toBe('')
+    expect(formProblems(formFromConnector(null, 'Mailbox')).base_url).toBe(
+      'Write the mail server address',
+    )
+  })
+})
+
 describe('OCR', () => {
   it('names each task state', () => {
     expect(ocrStep({ state: 'Queued' }).label).toBe('Sending to the archive…')
@@ -510,6 +652,85 @@ describe('connection form', () => {
   })
 })
 
+describe('the mail service picker', () => {
+  let app, root
+  afterEach(() => {
+    app?.unmount()
+    root?.remove()
+    vi.unstubAllGlobals()
+  })
+  async function mountForm(props = {}) {
+    root = document.createElement('div')
+    document.body.append(root)
+    app = createApp({
+      render: () =>
+        h(ConnectorForm, {
+          company: 'ACME',
+          type: 'Mailbox',
+          providers: PROVIDERS,
+          ...props,
+        }),
+    })
+    app.config.globalProperties.__ = globalThis.__
+    app.mount(root)
+    await flush()
+  }
+  function chip(key) {
+    return root.querySelector(`[data-testid="mail-provider-${key}"]`)
+  }
+  it('saves the server of the service picked', async () => {
+    const fetchMock = stubFetch(() => [true, { name: 'DCON-9' }])
+    await mountForm()
+    expect(root.textContent).toContain('Where the invoices arrive')
+    expect(chip('otro').textContent).toContain('Other server')
+    // Only «Other server» asks for an address.
+    expect(root.querySelector('input[inputmode="url"]')).toBeNull()
+    chip('gmail').click()
+    await flush()
+    expect(chip('gmail').getAttribute('aria-pressed')).toBe('true')
+    const inputs = root.querySelectorAll('input')
+    const account = [...inputs].find((i) => i.type === 'email')
+    account.value = 'facturas@acme.mx'
+    account.dispatchEvent(new Event('input'))
+    const secret = [...inputs].find((i) => i.type === 'password')
+    secret.value = 'app-pass'
+    secret.dispatchEvent(new Event('input'))
+    await flush()
+    root.querySelector('form').dispatchEvent(new Event('submit'))
+    await flush()
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body)
+    expect(body.values.base_url).toBe('imaps://imap.gmail.com:993')
+    expect(body.values.remote_account).toBe('facturas@acme.mx')
+  })
+  it('asks which Zoho server, and types a server of its own', async () => {
+    await mountForm()
+    chip('zoho').click()
+    await flush()
+    expect(root.textContent).toContain('Choose the server')
+    chip('otro').click()
+    await flush()
+    expect(root.textContent).not.toContain('Choose the server')
+    expect(root.querySelector('input[inputmode="url"]')).not.toBeNull()
+  })
+  it('stops at Outlook with why, and saves nothing', async () => {
+    const fetchMock = stubFetch(() => [true, {}])
+    await mountForm()
+    chip('outlook').click()
+    await flush()
+    expect(root.querySelector('[role="alert"]').textContent).toContain(
+      'Outlook / Office 365 only lets apps in',
+    )
+    expect(root.querySelector('input[type="email"]')).toBeNull()
+    const save = [...root.querySelectorAll('button')].find((b) =>
+      b.textContent.includes('Save connection'),
+    )
+    expect(save.disabled).toBe(true)
+    root.querySelector('form').dispatchEvent(new Event('submit'))
+    await flush()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
 describe('the connections page', () => {
   let app, root
   afterEach(() => {
@@ -638,6 +859,40 @@ describe('the connections page', () => {
     expect(text).not.toContain('Check now')
     expect(text).toContain('Not in your plan')
     expect(root.querySelectorAll('button').length).toBeLessThan(3)
+  })
+  it('opens the new mailbox a link asked for, with its service chosen', async () => {
+    await mountPage(
+      { ...overview, mail_providers: PROVIDERS },
+      '/archivos/conectores?company=ACME&nueva=correo&proveedor=zoho' +
+        '&servidor=imaps%3A%2F%2Fimappro.zoho.com%3A993&cuenta=f%40acme.mx',
+    )
+    expect(root.textContent).toContain('New: Invoice mailbox')
+    expect(
+      root
+        .querySelector('[data-testid="mail-provider-zoho"]')
+        .getAttribute('aria-pressed'),
+    ).toBe('true')
+    expect(root.textContent).toContain('Own domain · imappro.zoho.com')
+    expect(root.querySelector('input[type="email"]').value).toBe('f@acme.mx')
+  })
+  it('names the service of a connected mailbox on its card', async () => {
+    await mountPage({
+      ...overview,
+      mail_providers: PROVIDERS,
+      connectors: [
+        {
+          ...overview.connectors[0],
+          name: 'DCON-2026-00003',
+          title: 'Facturas',
+          connector_type: 'Mailbox',
+          base_url: 'imaps://imap.gmail.com:993',
+          remote_account: 'f@acme.mx',
+          mail_folder: 'INBOX',
+          backfill: null,
+        },
+      ],
+    })
+    expect(root.textContent).toContain('Gmail · f@acme.mx · folder INBOX')
   })
   it('offers both types when nothing is connected yet', async () => {
     await mountPage({ ...overview, connectors: [] })

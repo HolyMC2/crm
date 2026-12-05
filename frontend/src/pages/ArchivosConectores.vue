@@ -138,6 +138,8 @@
               :key="newType"
               :type="newType"
               :company="data.company"
+              :providers="data.mail_providers || []"
+              :preset="newType === 'Mailbox' ? preset : null"
               @saved="onCreated"
               @cancel="cancelCreate"
             />
@@ -156,6 +158,7 @@
           :key="connector.name"
           :connector="connector"
           :kinds="data.kinds || []"
+          :providers="data.mail_providers || []"
           :blocked="blocked"
           @updated="onUpdated"
         />
@@ -202,6 +205,18 @@ const data = ref(null),
   newType = ref('')
 
 const company = computed(() => String(route.query.company || ''))
+// A link opens the new mailbox form with its service, server and account chosen
+// (`?nueva=correo&proveedor=gmail&cuenta=…`, sent by the owner's assistant).
+const LINK_KEYS = ['nueva', 'proveedor', 'servidor', 'cuenta']
+const preset = computed(() =>
+  route.query.nueva === 'correo'
+    ? {
+        provider: String(route.query.proveedor || ''),
+        server: String(route.query.servidor || ''),
+        account: String(route.query.cuenta || ''),
+      }
+    : null,
+)
 // Back to Archivos keeps the company the person was looking at.
 const archivosLink = computed(() => ({
   name: 'Archivos',
@@ -284,7 +299,12 @@ async function load() {
     const result = await archivosApi(connectorMethod('overview'), {
       company: company.value || undefined,
     })
-    if (mine === seq) data.value = result
+    if (mine !== seq) return
+    data.value = result
+    if (preset.value && canCreate.value && result.types?.includes('Mailbox')) {
+      creating.value = true
+      newType.value = 'Mailbox'
+    }
   } catch (error) {
     if (mine === seq) loadProblem.value = problem(error)
   } finally {
@@ -312,6 +332,13 @@ function toggleCreate() {
 function cancelCreate() {
   creating.value = false
   newType.value = ''
+  // The link did its job: a reload shows the page, not the form again.
+  if (LINK_KEYS.some((key) => key in route.query))
+    router.replace({
+      query: Object.fromEntries(
+        Object.entries(route.query).filter(([key]) => !LINK_KEYS.includes(key)),
+      ),
+    })
 }
 function onCreated(connector) {
   data.value = {

@@ -26080,8 +26080,53 @@ msgid "Mail server (IMAP)"
 msgstr "Servidor de correo (IMAP)"
 
 #: frontend/src/components/archivos/conectores/ConnectorForm.vue
-msgid "Gmail: imaps://imap.gmail.com:993 · Outlook: imaps://outlook.office365.com:993"
-msgstr "Gmail: imaps://imap.gmail.com:993 · Outlook: imaps://outlook.office365.com:993"
+msgid "imaps://mail.yourcompany.mx:993"
+msgstr "imaps://mail.tuempresa.mx:993"
+
+#: frontend/src/components/archivos/conectores/ConnectorForm.vue
+msgid "Where the invoices arrive"
+msgstr "Dónde llegan las facturas"
+
+#: frontend/src/components/archivos/conectores/ConnectorForm.vue
+msgid "Other server"
+msgstr "Otro servidor"
+
+#: frontend/src/components/archivos/conectores/ConnectorForm.vue
+msgid "Server"
+msgstr "Servidor"
+
+#: frontend/src/components/archivos/conectores/ConnectorForm.vue
+#: frontend/src/utils/archivosConectores.js
+msgid "Choose the server"
+msgstr "Elige el servidor"
+
+#: frontend/src/utils/archivosConectores.js
+msgid "Choose where the invoices arrive"
+msgstr "Elige dónde llegan las facturas"
+
+#: frontend/src/utils/archivosConectores.js
+msgid "Europe"
+msgstr "Europa"
+
+#: frontend/src/utils/archivosConectores.js
+msgid "India"
+msgstr "India"
+
+#: frontend/src/utils/archivosConectores.js
+msgid "Australia"
+msgstr "Australia"
+
+#: frontend/src/utils/archivosConectores.js
+msgid "Personal account"
+msgstr "Cuenta personal"
+
+#: frontend/src/utils/archivosConectores.js
+msgid "Own domain"
+msgstr "Dominio propio"
+
+#: frontend/src/utils/archivosConectores.js
+msgid "{0} only lets apps in with its own sign-in, which Muelle does not do yet. Use a mailbox of {1} for invoices."
+msgstr "{0} solo deja entrar a las apps con su propio inicio de sesión, y Muelle todavía no lo hace. Usa un correo de {1} para las facturas."
 
 #: frontend/src/components/archivos/conectores/ConnectorForm.vue
 msgid "Email account"

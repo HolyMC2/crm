@@ -179,69 +179,100 @@
       </details>
     </template>
 
-    <!-- Mailbox -->
+    <!-- Mailbox: the service first; its server follows from it -->
     <template v-else>
+      <template v-if="providers.length">
+        <ChipGroup
+          :model-value="form.provider"
+          :label="__('Where the invoices arrive')"
+          :options="providerOptions"
+          :max="providerOptions.length"
+          testid="mail-provider"
+          @update:model-value="pickProvider"
+        />
+        <p
+          v-if="blocked"
+          role="alert"
+          class="rounded-6 border border-outline-amber-2 bg-surface-amber-1 p-3 text-base text-ink-gray-8"
+        >
+          {{ blocked }}
+        </p>
+        <p
+          v-else-if="shown.base_url && !form.provider"
+          role="alert"
+          class="text-sm text-ink-red-6"
+        >
+          {{ shown.base_url }}
+        </p>
+        <FormControl
+          v-if="serverOptions.length"
+          v-model="form.base_url"
+          type="select"
+          :label="__('Server')"
+          :placeholder="__('Choose the server')"
+          :options="serverOptions"
+          :error="shown.base_url"
+        />
+      </template>
       <FormControl
+        v-if="!providers.length || form.provider === OTHER_SERVER"
         v-model="form.base_url"
         class="[&_input]:min-h-11 sm:[&_input]:min-h-0"
         type="text"
         inputmode="url"
         autocomplete="off"
         :label="__('Mail server (IMAP)')"
-        placeholder="imaps://imap.gmail.com:993"
-        :description="
-          __(
-            'Gmail: imaps://imap.gmail.com:993 · Outlook: imaps://outlook.office365.com:993',
-          )
-        "
+        :placeholder="__('imaps://mail.yourcompany.mx:993')"
         :error="shown.base_url"
         required
       />
-      <FormControl
-        v-model="form.remote_account"
-        class="[&_input]:min-h-11 sm:[&_input]:min-h-0"
-        type="email"
-        inputmode="email"
-        autocomplete="off"
-        :label="__('Email account')"
-        :placeholder="__('invoices@yourcompany.mx')"
-        :error="shown.remote_account"
-        required
-      />
-      <FormControl
-        v-model="form.api_token"
-        class="[&_input]:min-h-11 sm:[&_input]:min-h-0"
-        type="password"
-        autocomplete="new-password"
-        :label="__('App password')"
-        :placeholder="
-          form.has_token
-            ? __('Saved. Type a new one only to replace it.')
-            : __('Paste the app password')
-        "
-        :description="
-          __(
-            'Create an app password in the email account settings. Do not use the normal password.',
-          )
-        "
-        :error="shown.api_token"
-      />
-      <FormControl
-        v-model="form.mail_folder"
-        class="[&_input]:min-h-11 sm:[&_input]:min-h-0 sm:max-w-xs"
-        type="text"
-        :label="__('Folder')"
-        placeholder="INBOX"
-        :description="__('INBOX is the main inbox.')"
-      />
-      <MailRulesEditor v-model="form.mail_rules" />
-      <p v-if="shown.mail_rules" role="alert" class="text-sm text-ink-red-6">
-        {{ shown.mail_rules }}
-      </p>
+      <template v-if="!blocked">
+        <FormControl
+          v-model="form.remote_account"
+          class="[&_input]:min-h-11 sm:[&_input]:min-h-0"
+          type="email"
+          inputmode="email"
+          autocomplete="off"
+          :label="__('Email account')"
+          :placeholder="__('invoices@yourcompany.mx')"
+          :error="shown.remote_account"
+          required
+        />
+        <FormControl
+          v-model="form.api_token"
+          class="[&_input]:min-h-11 sm:[&_input]:min-h-0"
+          type="password"
+          autocomplete="new-password"
+          :label="__('App password')"
+          :placeholder="
+            form.has_token
+              ? __('Saved. Type a new one only to replace it.')
+              : __('Paste the app password')
+          "
+          :description="
+            __(
+              'Create an app password in the email account settings. Do not use the normal password.',
+            )
+          "
+          :error="shown.api_token"
+        />
+        <FormControl
+          v-model="form.mail_folder"
+          class="[&_input]:min-h-11 sm:[&_input]:min-h-0 sm:max-w-xs"
+          type="text"
+          :label="__('Folder')"
+          placeholder="INBOX"
+          :description="__('INBOX is the main inbox.')"
+        />
+        <MailRulesEditor v-model="form.mail_rules" />
+        <p v-if="shown.mail_rules" role="alert" class="text-sm text-ink-red-6">
+          {{ shown.mail_rules }}
+        </p>
+      </template>
     </template>
 
     <label
-      v-if="!form.name"
+      v-if="!form.name && !blocked"
       class="flex min-h-11 cursor-pointer items-start gap-3 py-1"
     >
       <input
@@ -273,6 +304,7 @@
         class="min-h-11 sm:min-h-0"
         :label="form.name ? __('Save changes') : __('Save connection')"
         :loading="saving"
+        :disabled="Boolean(blocked)"
       />
       <Button
         class="min-h-11 sm:min-h-0"
@@ -288,12 +320,17 @@ import { computed, reactive, ref } from 'vue'
 import { Button, FormControl } from 'frappe-ui'
 import MailRulesEditor from './MailRulesEditor.vue'
 import RemotePicker from './RemotePicker.vue'
+import { ChipGroup } from '@/components/ui'
 import { archivosApi, problem } from '@/composables/useArchivos'
 import {
+  OTHER_SERVER,
+  blockedReason,
+  chooseProvider,
   connectorMethod,
   formFromConnector,
   formProblems,
   saveValues,
+  serverLabel,
 } from '@/utils/archivosConectores'
 
 const props = defineProps({
@@ -303,15 +340,41 @@ const props = defineProps({
   catalog: { type: Object, default: null },
   catalogLoading: { type: Boolean, default: false },
   catalogError: { type: String, default: '' },
+  // The built-in mail services (overview.mail_providers); none from an older server.
+  providers: { type: Array, default: () => [] },
+  // { provider, server, account } for a new mailbox opened from a link.
+  preset: { type: Object, default: null },
 })
 const emit = defineEmits(['saved', 'cancel', 'load-catalog'])
 
-const form = reactive(formFromConnector(props.connector, props.type))
+const form = reactive(
+  formFromConnector(props.connector, props.type, props.providers, props.preset),
+)
 const isMailbox = computed(() => form.connector_type === 'Mailbox')
+const chosen = computed(
+  () => props.providers.find((p) => p.key === form.provider) || null,
+)
+const providerOptions = computed(() => [
+  ...props.providers.map((p) => ({ value: p.key, label: p.label })),
+  { value: OTHER_SERVER, label: __('Other server') },
+])
+const blocked = computed(() =>
+  isMailbox.value ? blockedReason(chosen.value, props.providers) : '',
+)
+// A service with several servers (Zoho: personal or own domain, and its region).
+const serverOptions = computed(() => {
+  const servers = chosen.value?.servers || []
+  if (servers.length < 2) return []
+  return servers.map((s) => ({ value: s.url, label: serverLabel(s) }))
+})
+function pickProvider(key) {
+  // A second tap on the chosen service keeps it: a mailbox is always on one.
+  if (key) chooseProvider(form, key, props.providers)
+}
 const saving = ref(false),
   saveError = ref(''),
   tried = ref(false)
-const problems = computed(() => formProblems(form))
+const problems = computed(() => formProblems(form, props.providers))
 // Field errors show after the first try, so an empty new form is not red.
 const shown = computed(() => (tried.value ? problems.value : {}))
 

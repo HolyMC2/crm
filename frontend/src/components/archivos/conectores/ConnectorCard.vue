@@ -183,6 +183,7 @@
         v-if="panel === 'edit'"
         :connector="connector"
         :company="connector.company"
+        :providers="providers"
         :catalog="catalog"
         :catalog-loading="catalogLoading"
         :catalog-error="catalogError"
@@ -241,6 +242,7 @@ import {
   deliveryLabel,
   healthLabel,
   healthTheme,
+  providerLabel,
   queueLabel,
   timeline,
   typeIcon,
@@ -257,6 +259,8 @@ import LucideTriangleAlert from '~icons/lucide/triangle-alert'
 const props = defineProps({
   connector: { type: Object, required: true },
   kinds: { type: Array, default: () => [] },
+  // The built-in mail services (overview.mail_providers).
+  providers: { type: Array, default: () => [] },
   // The site stopped connectors or the plan has no automation: nothing runs.
   blocked: { type: Boolean, default: false },
 })
@@ -286,6 +290,7 @@ const addressLine = computed(() => {
   const c = props.connector
   if (!isPaperless.value)
     return [
+      providerLabel(c.base_url, props.providers),
       c.remote_account,
       c.mail_folder && __('folder {0}', [c.mail_folder]),
     ]
