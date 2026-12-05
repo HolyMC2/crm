@@ -15,6 +15,13 @@ Two kinds of rows:
   "accent", "light", "dark"}``), the ``stored`` values, the resolved ``palette``
   the shell paints with, and ``save``, the app's whitelisted method a tap posts
   to; who may write its ``doctype`` changes it.
+  ``kind="select"`` is one choice among ``options`` (``{"value", "label",
+  "help", "disabled"}``; a disabled option shows the value it holds but is never
+  chosen here), either a Single's Select (``doctype`` + ``field``, the options a
+  subset of the field's) or read and written by the app (``get`` returns the
+  value, ``set(value, **args)`` stores it). With ``multiple`` it is a set of
+  options each on or off (``get`` returns the list of those on, ``set(value,
+  on, **args)`` turns one), for one choice per record of many (an item group).
 * **Every other switch** — the Check fields of the settings Singles of the
   installed Muelle apps (Frappe and ERPNext stay in Desk), with their own label
   and description. A new setting shows up here without anybody listing it.
@@ -98,6 +105,8 @@ def _resolve(row, provider) -> dict | None:
 		return out
 	if out["kind"] == "palette":
 		return _palette_row(row, out)
+	if out["kind"] == "select":
+		return _select_row(row, out)
 	if row.get("doctype") and row.get("field"):
 		if not _single_check(row["doctype"], row["field"]):
 			return None
@@ -121,6 +130,68 @@ def _resolve(row, provider) -> dict | None:
 		out.update(value=value, can_change=bool(row.get("can_change", True)))
 		return out
 	return None
+
+
+def _options(row) -> list[dict]:
+	out, seen = [], set()
+	for option in row.get("options") or []:
+		if not isinstance(option, dict) or option.get("value") is None:
+			continue
+		value = cstr(option["value"])
+		if value in seen:
+			continue
+		seen.add(value)
+		out.append(
+			{
+				"value": value,
+				"label": cstr(option.get("label") or value),
+				"help": cstr(option.get("help") or ""),
+				"disabled": bool(option.get("disabled")),
+			}
+		)
+	return out
+
+
+def _chosen(raw) -> list[str]:
+	return [cstr(value) for value in raw] if isinstance(raw, list | tuple | set) else []
+
+
+def _select_row(row, out) -> dict | None:
+	options = _options(row)
+	multiple = bool(row.get("multiple"))
+	if not options:
+		return None
+	if row.get("doctype") and row.get("field"):
+		if multiple or not _single_select(row["doctype"], row["field"], options):
+			return None
+		value = cstr(frappe.db.get_single_value(row["doctype"], row["field"]))
+		out.update(doctype=row["doctype"], field=row["field"], can_change=_may_write(row["doctype"]))
+	elif row.get("get") and row.get("set"):
+		args = row.get("args") or {}
+		if not isinstance(args, dict):
+			return None
+		try:
+			raw = frappe.get_attr(row["get"])(**args)
+		except Exception:
+			frappe.logger("crm.business_settings").exception(f"Setting {out['key']} could not be read")
+			frappe.clear_last_message()
+			return None
+		value = _chosen(raw) if multiple else cstr(raw if raw is not None else "")
+		out.update(can_change=bool(row.get("can_change", True)))
+	else:
+		return None
+	out.update(options=options, multiple=multiple, value=value)
+	return out
+
+
+def _single_select(doctype, field, options) -> bool:
+	if not frappe.db.exists("DocType", {"name": doctype, "issingle": 1}):
+		return False
+	meta_field = frappe.get_meta(doctype).get_field(field)
+	if not (meta_field and meta_field.fieldtype == "Select"):
+		return False
+	allowed = set(cstr(meta_field.options).split("\n"))
+	return all(option["value"] in allowed for option in options)
 
 
 def _palette_row(row, out) -> dict | None:
@@ -231,14 +302,7 @@ def set_switch(key: str, value) -> dict:
 	if row and row["kind"] != "switch":
 		frappe.throw(_("That setting does not exist."))
 	if row and row["kind"] == "switch" and not row.get("doctype"):
-		raw = next(
-			(
-				item
-				for item in (_load(row["provider"])() or [])
-				if isinstance(item, dict) and item.get("key") == key
-			),
-			None,
-		)
+		raw = _raw(row)
 		args = raw.get("args") or {}
 		frappe.get_attr(raw["set"])(value, **args)
 		return {"key": key, "value": bool(frappe.get_attr(raw["get"])(**args))}
@@ -261,6 +325,50 @@ def set_switch(key: str, value) -> dict:
 	doc.set(field, 1 if value else 0)
 	doc.save()
 	return {"key": key, "value": bool(cint(frappe.db.get_single_value(doctype, field)))}
+
+
+def _raw(row) -> dict:
+	"""The row as its provider wrote it: its ``get``, ``set`` and ``args``."""
+	return next(
+		(
+			item
+			for item in (_load(row["provider"])() or [])
+			if isinstance(item, dict) and item.get("key") == row["key"]
+		),
+		{},
+	)
+
+
+def set_choice(key: str, value, on=None) -> dict:
+	"""Choose an option of a curated ``select`` row (by key); with ``multiple``, turn
+	that option on or off (``on``). Only an option the row offers, never a disabled one."""
+	row = next((row for row in curated() if row["key"] == key), None)
+	if not row or row["kind"] != "select":
+		frappe.throw(_("That setting does not exist."))
+	value = cstr(value if value is not None else "")
+	option = next((option for option in row["options"] if option["value"] == value), None)
+	if not option or option["disabled"]:
+		frappe.throw(_("Choose one of the setting’s options."))
+	if not row["can_change"]:
+		frappe.throw(_("Only who may change this setting chooses here."), frappe.PermissionError)
+	if row.get("doctype"):
+		doctype, field = row["doctype"], row["field"]
+		if not frappe.has_permission(doctype, "write"):
+			frappe.throw(
+				_("Only who may change {0} chooses here.").format(_(doctype)), frappe.PermissionError
+			)
+		doc = frappe.get_single(doctype)
+		doc.set(field, value)
+		doc.save()
+		return {"key": key, "value": cstr(frappe.db.get_single_value(doctype, field))}
+	raw = _raw(row)
+	args = raw.get("args") or {}
+	if row["multiple"]:
+		frappe.get_attr(raw["set"])(value, _boolean(on), **args)
+		return {"key": key, "value": _chosen(frappe.get_attr(raw["get"])(**args))}
+	frappe.get_attr(raw["set"])(value, **args)
+	answer = frappe.get_attr(raw["get"])(**args)
+	return {"key": key, "value": cstr(answer if answer is not None else "")}
 
 
 def _boolean(value) -> bool:

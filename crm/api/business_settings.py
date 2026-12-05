@@ -24,3 +24,9 @@ def page() -> dict:
 def set_switch(key: str, value: int | str) -> dict:
 	_require()
 	return service.set_switch(key, value)
+
+
+@frappe.whitelist(methods=["POST"])
+def set_choice(key: str, value: str, on: int | str | None = None) -> dict:
+	_require()
+	return service.set_choice(key, value, on)

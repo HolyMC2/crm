@@ -10,7 +10,7 @@ from frappe.tests import IntegrationTestCase
 
 from crm import business_settings as hub
 
-STATE = {"value": False, "registers": {}}
+STATE = {"value": False, "registers": {}, "level": "Encargados", "groups": set()}
 
 
 def stand_in_rows():
@@ -76,6 +76,56 @@ def stand_in_rows():
 			for register in ("Norte", "Sur")
 		),
 		{
+			"key": "demo.level",
+			"area": "caja",
+			"kind": "select",
+			"label": "Quién pregunta",
+			"options": [
+				{"value": "Nadie", "label": "Nadie", "help": "Nadie lo abre."},
+				{"value": "Encargados", "label": "Encargados"},
+				{"value": "Todos", "label": "Todos"},
+				{"value": "Todos", "label": "Repetido"},
+				{"label": "Sin valor"},
+				{"value": "Soporte", "label": "Lo pone soporte", "disabled": True},
+			],
+			"get": "crm.tests.test_business_settings.stand_in_level_get",
+			"set": "crm.tests.test_business_settings.stand_in_level_set",
+		},
+		{
+			"key": "demo.groups",
+			"area": "caja",
+			"kind": "select",
+			"multiple": True,
+			"label": "Precio variable",
+			"options": [{"value": "Servicios", "label": "Servicios"}, {"value": "Recargas", "label": "Recargas"}],
+			"get": "crm.tests.test_business_settings.stand_in_groups_get",
+			"set": "crm.tests.test_business_settings.stand_in_groups_set",
+		},
+		{
+			"key": "demo.calendar",
+			"area": "otros",
+			"kind": "select",
+			"label": "Vista del calendario",
+			"doctype": "FCRM Settings",
+			"field": "default_calendar_view",
+			"options": [{"value": "Daily", "label": "Día"}, {"value": "Weekly", "label": "Semana"}],
+		},
+		{
+			"key": "demo.select_not_in_field",
+			"kind": "select",
+			"label": "Una opción que el campo no tiene",
+			"doctype": "FCRM Settings",
+			"field": "default_calendar_view",
+			"options": [{"value": "Hourly", "label": "Hora"}],
+		},
+		{
+			"key": "demo.select_without_options",
+			"kind": "select",
+			"label": "Sin opciones",
+			"get": "crm.tests.test_business_settings.stand_in_level_get",
+			"set": "crm.tests.test_business_settings.stand_in_level_set",
+		},
+		{
 			"key": "demo.bad_args",
 			"label": "Argumentos que no son un dict",
 			"get": "crm.tests.test_business_settings.stand_in_get",
@@ -93,6 +143,22 @@ def stand_in_set(value):
 	STATE["value"] = bool(value)
 
 
+def stand_in_level_get():
+	return STATE["level"]
+
+
+def stand_in_level_set(value):
+	STATE["level"] = value
+
+
+def stand_in_groups_get():
+	return sorted(STATE["groups"])
+
+
+def stand_in_groups_set(value, on):
+	(STATE["groups"].add if on else STATE["groups"].discard)(value)
+
+
 def stand_in_register_get(register):
 	return STATE["registers"].get(register, False)
 
@@ -107,7 +173,10 @@ class TestBusinessSettings(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		STATE["value"] = False
 		STATE["registers"] = {}
+		STATE["level"] = "Encargados"
+		STATE["groups"] = set()
 		self.original = frappe.db.get_single_value("FCRM Settings", "auto_mark_replied_on_response")
+		self.calendar = frappe.db.get_single_value("FCRM Settings", "default_calendar_view")
 		paths = patch.object(hub, "_paths", return_value=["demo.rows"])
 		load = patch.object(hub, "_load", return_value=stand_in_rows)
 		for context in (paths, load):
@@ -117,6 +186,7 @@ class TestBusinessSettings(IntegrationTestCase):
 	def tearDown(self):
 		frappe.set_user("Administrator")
 		frappe.db.set_single_value("FCRM Settings", "auto_mark_replied_on_response", self.original)
+		frappe.db.set_single_value("FCRM Settings", "default_calendar_view", self.calendar)
 		super().tearDown()
 
 	def test_curated_rows_resolve_their_values_and_drop_what_cannot_work(self):
@@ -130,6 +200,9 @@ class TestBusinessSettings(IntegrationTestCase):
 				"demo.color",
 				"demo.register.Norte",
 				"demo.register.Sur",
+				"demo.level",
+				"demo.groups",
+				"demo.calendar",
 			},
 		)
 		self.assertEqual(rows["demo.screen"]["to"], "/demo")
@@ -222,3 +295,66 @@ class TestBusinessSettings(IntegrationTestCase):
 		frappe.set_user(email)
 		row = next(row for row in hub.curated() if row["key"] == "demo.color")
 		self.assertFalse(row["can_change"])
+
+	def test_a_select_row_carries_its_options_and_the_value_it_holds(self):
+		rows = {row["key"]: row for row in hub.curated()}
+		level = rows["demo.level"]
+		self.assertEqual(level["value"], "Encargados")
+		self.assertFalse(level["multiple"])
+		# a repeated value and an option without one are dropped; a disabled one stays, marked
+		self.assertEqual([o["value"] for o in level["options"]], ["Nadie", "Encargados", "Todos", "Soporte"])
+		self.assertEqual(level["options"][0]["help"], "Nadie lo abre.")
+		self.assertTrue(level["options"][3]["disabled"])
+		self.assertEqual(rows["demo.groups"]["value"], [])
+		self.assertTrue(rows["demo.groups"]["multiple"])
+		self.assertEqual(rows["demo.calendar"]["value"], self.calendar)
+		self.assertTrue(rows["demo.calendar"]["can_change"])
+
+	def test_a_choice_is_written_by_its_app_and_read_back(self):
+		answer = hub.set_choice("demo.level", "Todos")
+		self.assertEqual(answer, {"key": "demo.level", "value": "Todos"})
+		self.assertEqual(STATE["level"], "Todos")
+
+	def test_a_choice_the_row_does_not_offer_is_refused(self):
+		for value in ("Soporte", "Gerentes", None):
+			with self.assertRaises(frappe.ValidationError):
+				hub.set_choice("demo.level", value)
+		self.assertEqual(STATE["level"], "Encargados")
+		with self.assertRaises(frappe.ValidationError):
+			hub.set_choice("demo.custom", "Todos")
+		with self.assertRaises(frappe.ValidationError):
+			hub.set_switch("demo.level", 1)
+
+	def test_a_multiple_choice_turns_one_option_at_a_time(self):
+		self.assertEqual(hub.set_choice("demo.groups", "Servicios", 1)["value"], ["Servicios"])
+		self.assertEqual(hub.set_choice("demo.groups", "Recargas", "1")["value"], ["Recargas", "Servicios"])
+		self.assertEqual(hub.set_choice("demo.groups", "Servicios", 0)["value"], ["Recargas"])
+		with self.assertRaises(frappe.ValidationError):
+			hub.set_choice("demo.groups", "Recargas", "tal vez")
+
+	def test_a_single_select_is_written_through_its_document(self):
+		answer = hub.set_choice("demo.calendar", "Daily")
+		self.assertEqual(answer["value"], "Daily")
+		self.assertEqual(frappe.db.get_single_value("FCRM Settings", "default_calendar_view"), "Daily")
+		with self.assertRaises(frappe.ValidationError):
+			hub.set_choice("demo.calendar", "Monthly")
+
+	def test_someone_who_may_not_write_cannot_choose(self):
+		email = f"zz-opcion-{frappe.generate_hash(length=6)}@example.invalid"
+		user = frappe.get_doc(
+			{
+				"doctype": "User",
+				"email": email,
+				"first_name": "Cajero",
+				"send_welcome_email": 0,
+				"roles": [{"role": "Sales User"}],
+			}
+		)
+		user.flags.no_welcome_mail = True
+		user.insert(ignore_permissions=True)
+		self.addCleanup(frappe.delete_doc, "User", email, force=True, ignore_missing=True)
+		frappe.set_user(email)
+		row = next(row for row in hub.curated() if row["key"] == "demo.calendar")
+		self.assertFalse(row["can_change"])
+		with self.assertRaises(frappe.PermissionError):
+			hub.set_choice("demo.calendar", "Daily")

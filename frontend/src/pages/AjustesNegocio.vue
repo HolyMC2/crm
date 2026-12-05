@@ -169,6 +169,47 @@
                     </label>
                   </div>
                 </div>
+                <!-- One choice among a few (a register's level), or a set
+                     of options each on or off (the groups with variable
+                     price): chips, a tap saves. -->
+                <div
+                  v-else-if="row.kind === 'select'"
+                  class="py-2"
+                  data-negocio-opciones
+                >
+                  <span
+                    :id="`negocio-${row.key}`"
+                    class="block text-base text-ink-gray-9"
+                    >{{ row.label }}</span
+                  >
+                  <span
+                    v-if="choiceSentence(row)"
+                    class="block text-sm text-ink-gray-6"
+                    >{{ choiceSentence(row) }}</span
+                  >
+                  <div
+                    :role="row.multiple ? 'group' : 'radiogroup'"
+                    :aria-labelledby="`negocio-${row.key}`"
+                    class="mt-1 flex flex-wrap gap-x-2"
+                  >
+                    <button
+                      v-for="option in row.options"
+                      :key="option.value"
+                      type="button"
+                      :role="row.multiple ? 'checkbox' : 'radio'"
+                      :aria-checked="chosen(row, option.value)"
+                      :class="chipClass(chosen(row, option.value))"
+                      class="disabled:opacity-50"
+                      :disabled="
+                        !row.can_change || option.disabled || busy.has(row.key)
+                      "
+                      :data-opcion="option.value"
+                      @click="choose(row, option)"
+                    >
+                      {{ option.label }}
+                    </button>
+                  </div>
+                </div>
                 <div v-else class="flex min-h-14 items-center gap-3 py-2">
                   <label
                     :for="`negocio-${row.key}`"
@@ -287,7 +328,7 @@ import {
 } from 'vue'
 import { useRoute } from 'vue-router'
 import { Button, call, toast } from 'frappe-ui'
-import { AppBar } from '@/components/ui'
+import { AppBar, chipClass } from '@/components/ui'
 import AjustesSwitch from '@/components/ajustes/AjustesSwitch.vue'
 import { isMobile as isPhone } from '@/composables/breakpoint'
 import { errorText } from '@/utils/errorText'
@@ -313,7 +354,14 @@ const matches = (row) => {
   const needle = words(query.value.trim())
   if (!needle) return true
   return words(
-    [row.label, row.help, row.on, row.off, row.doctype_label].join(' '),
+    [
+      row.label,
+      row.help,
+      row.on,
+      row.off,
+      row.doctype_label,
+      ...(row.options || []).map((option) => option.label),
+    ].join(' '),
   ).includes(needle)
 }
 
@@ -389,7 +437,11 @@ function reveal() {
   if (!place) return
   // only the page's own list scrolls: scrollIntoView also lifts the shell
   scrollWithin(place, { block: 'center' })
-  place.querySelector('[role="switch"], a')?.focus?.({ preventScroll: true })
+  // a choice row focuses its chosen option, else its first
+  const target =
+    place.querySelector('[role="radio"][aria-checked="true"]') ||
+    place.querySelector('[role="switch"], a, [role="radio"], [role="checkbox"]')
+  target?.focus?.({ preventScroll: true })
   flashed.value = row.key
   window.clearTimeout(flashTimer)
   flashTimer = window.setTimeout(() => (flashed.value = ''), FLASH_MS)
@@ -411,6 +463,53 @@ async function toggle(row, value) {
       row.value
         ? __('Turned on: {0}', [row.label])
         : __('Turned off: {0}', [row.label]),
+    )
+  } catch (error) {
+    row.value = before
+    toast.error(errorText(error, __('It did not change. Try again.')))
+  } finally {
+    busy.delete(row.key)
+  }
+}
+
+// ── a choice among options ────────────────────────────────────────────────
+
+function chosen(row, value) {
+  return row.multiple ? (row.value || []).includes(value) : row.value === value
+}
+// The chosen option's own words; a set of options says what the row does.
+function choiceSentence(row) {
+  if (row.multiple) return row.help || ''
+  const option = (row.options || []).find((one) => one.value === row.value)
+  return option?.help || row.help || ''
+}
+
+// The tap shows at once; the server's answer replaces it, a refusal puts it back.
+async function choose(row, option) {
+  if (busy.has(row.key) || option.disabled || !row.can_change) return
+  if (!row.multiple && row.value === option.value) return
+  const before = row.multiple ? [...(row.value || [])] : row.value
+  const on = row.multiple ? !before.includes(option.value) : undefined
+  row.value = row.multiple
+    ? on
+      ? [...before, option.value]
+      : before.filter((value) => value !== option.value)
+    : option.value
+  busy.add(row.key)
+  try {
+    const answer = await call(API + 'set_choice', {
+      key: row.key,
+      value: option.value,
+      ...(row.multiple ? { on: on ? 1 : 0 } : {}),
+    })
+    if (answer && 'value' in answer) row.value = answer.value
+    const what = `${row.label}: ${option.label}`
+    toast.success(
+      !row.multiple
+        ? __('Changed: {0}', [what])
+        : on
+          ? __('Turned on: {0}', [what])
+          : __('Turned off: {0}', [what]),
     )
   } catch (error) {
     row.value = before

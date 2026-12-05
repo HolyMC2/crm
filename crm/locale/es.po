@@ -50983,6 +50983,15 @@ msgstr "Hoy y pendientes"
 msgid "That setting does not exist."
 msgstr "Ese ajuste no existe."
 
+msgid "Choose one of the setting’s options."
+msgstr "Elige una de las opciones del ajuste."
+
+msgid "Only who may change this setting chooses here."
+msgstr "Solo quien puede cambiar este ajuste elige aquí."
+
+msgid "Only who may change {0} chooses here."
+msgstr "Solo quien puede cambiar {0} elige aquí."
+
 msgid "Only who may change {0} turns this on or off."
 msgstr "Solo quien puede cambiar {0} lo prende o lo apaga."
 

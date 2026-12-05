@@ -25,7 +25,10 @@ vi.mock('@/composables/breakpoint', async () => {
   const { ref } = await import('vue')
   return { isMobile: ref(false) }
 })
-vi.mock('@/components/ui', () => ({ AppBar: { render: () => null } }))
+vi.mock('@/components/ui', async () => {
+  const { chipClass } = await import('@/components/ui/chipClass')
+  return { AppBar: { render: () => null }, chipClass }
+})
 const shell = vi.hoisted(() => ({ apply: vi.fn(), load: vi.fn() }))
 vi.mock('@/utils/shellAppearance', () => ({
   applyShellAppearance: (...args) => shell.apply(...args),
@@ -347,5 +350,180 @@ describe('Ajustes del negocio › the shop’s colour', () => {
     expect(swatch('gris').getAttribute('aria-checked')).toBe('true')
     expect(state.error).toHaveBeenCalled()
     expect(shell.apply).not.toHaveBeenCalled()
+  })
+})
+
+// A choice among a few options (a register's level), and a set of options each
+// on or off (the item groups with variable price).
+const LEVEL = {
+  key: 'posawesome.assistant_access.Caja Centro',
+  area: 'caja',
+  kind: 'select',
+  label: 'Pregúntale a Muelle en Caja Centro',
+  help: 'Quién abre el asistente en esta caja.',
+  value: 'Encargados',
+  multiple: false,
+  can_change: true,
+  options: [
+    { value: 'Nadie', label: 'Nadie', help: 'Nadie lo abre en esta caja.' },
+    {
+      value: 'Encargados',
+      label: 'Encargados',
+      help: 'Solo los encargados lo abren.',
+    },
+    { value: 'Todos', label: 'Todos', help: 'Todos los de la caja lo abren.' },
+  ],
+}
+const GROUPS = {
+  key: 'posawesome.variable_price',
+  area: 'caja',
+  kind: 'select',
+  label: 'Precio variable',
+  help: 'En estos grupos la caja acepta el precio que se escriba.',
+  value: ['Servicio Técnico'],
+  multiple: true,
+  can_change: true,
+  options: [
+    { value: 'Servicio Técnico', label: 'Servicio Técnico', help: '' },
+    { value: 'Recargas', label: 'Recargas', help: '' },
+  ],
+}
+const withChoices = (level = {}, groups = {}) => ({
+  ...PAGE,
+  areas: [...PAGE.areas, { key: 'caja', label: 'Caja' }],
+  curated: [
+    ...PAGE.curated,
+    { ...LEVEL, ...level },
+    { ...GROUPS, ...groups },
+  ],
+})
+const option = (key, value) =>
+  $$(`[data-negocio="${key}"] [data-opcion]`).find(
+    (el) => el.dataset.opcion === value,
+  )
+
+describe('Ajustes del negocio › a choice among options', () => {
+  it('shows each option as a chip, the chosen one checked, with its own words', async () => {
+    await mount(null, withChoices())
+    const row = $(`[data-negocio="${LEVEL.key}"]`)
+    expect(row.querySelector('[role="radiogroup"]')).toBeTruthy()
+    expect(
+      $$(`[data-negocio="${LEVEL.key}"] [role="radio"]`).map((el) =>
+        el.textContent.trim(),
+      ),
+    ).toEqual(['Nadie', 'Encargados', 'Todos'])
+    expect(option(LEVEL.key, 'Encargados').getAttribute('aria-checked')).toBe(
+      'true',
+    )
+    expect(row.textContent).toContain('Solo los encargados lo abren.')
+    expect(row.textContent).not.toContain('Nadie lo abre en esta caja.')
+  })
+
+  it('a tap saves the option, says it, and the row reads the new words', async () => {
+    await mount(null, withChoices())
+    state.call.mockResolvedValueOnce({ key: LEVEL.key, value: 'Todos' })
+    option(LEVEL.key, 'Todos').click()
+    await flush()
+    expect(state.call).toHaveBeenLastCalledWith(
+      'crm.api.business_settings.set_choice',
+      { key: LEVEL.key, value: 'Todos' },
+    )
+    expect(option(LEVEL.key, 'Todos').getAttribute('aria-checked')).toBe(
+      'true',
+    )
+    expect($(`[data-negocio="${LEVEL.key}"]`).textContent).toContain(
+      'Todos los de la caja lo abren.',
+    )
+    expect(state.toast).toHaveBeenCalledWith(
+      'Changed: Pregúntale a Muelle en Caja Centro: Todos',
+    )
+  })
+
+  it('the chosen option again sends nothing', async () => {
+    await mount(null, withChoices())
+    option(LEVEL.key, 'Encargados').click()
+    await flush()
+    expect(state.call).toHaveBeenCalledTimes(1)
+  })
+
+  it('a refusal puts the choice back and says why', async () => {
+    await mount(null, withChoices())
+    state.call.mockRejectedValueOnce({ messages: ['No tienes permiso.'] })
+    option(LEVEL.key, 'Nadie').click()
+    await flush()
+    expect(option(LEVEL.key, 'Encargados').getAttribute('aria-checked')).toBe(
+      'true',
+    )
+    expect(option(LEVEL.key, 'Nadie').getAttribute('aria-checked')).toBe(
+      'false',
+    )
+    expect(state.error).toHaveBeenCalled()
+  })
+
+  it('a disabled option, or a row the person may not change, cannot be tapped', async () => {
+    await mount(
+      null,
+      withChoices({
+        options: [
+          ...LEVEL.options,
+          { value: 'Soporte', label: 'Lo pone soporte', disabled: true },
+        ],
+      }),
+    )
+    expect(option(LEVEL.key, 'Soporte').disabled).toBe(true)
+    expect(option(LEVEL.key, 'Nadie').disabled).toBe(false)
+    app.unmount()
+    host.remove()
+    await mount(null, withChoices({ can_change: false }))
+    expect(option(LEVEL.key, 'Nadie').disabled).toBe(true)
+    option(LEVEL.key, 'Nadie').click()
+    await flush()
+    expect(state.call).toHaveBeenCalledTimes(2)
+  })
+
+  it('a set of options turns one on or off per tap', async () => {
+    await mount(null, withChoices())
+    expect($(`[data-negocio="${GROUPS.key}"] [role="group"]`)).toBeTruthy()
+    expect(
+      option(GROUPS.key, 'Servicio Técnico').getAttribute('aria-checked'),
+    ).toBe('true')
+    state.call.mockResolvedValueOnce({
+      key: GROUPS.key,
+      value: ['Recargas', 'Servicio Técnico'],
+    })
+    option(GROUPS.key, 'Recargas').click()
+    await flush()
+    expect(state.call).toHaveBeenLastCalledWith(
+      'crm.api.business_settings.set_choice',
+      { key: GROUPS.key, value: 'Recargas', on: 1 },
+    )
+    expect(option(GROUPS.key, 'Recargas').getAttribute('aria-checked')).toBe(
+      'true',
+    )
+    expect(state.toast).toHaveBeenLastCalledWith(
+      'Turned on: Precio variable: Recargas',
+    )
+    state.call.mockResolvedValueOnce({ key: GROUPS.key, value: ['Recargas'] })
+    option(GROUPS.key, 'Servicio Técnico').click()
+    await flush()
+    expect(state.call).toHaveBeenLastCalledWith(
+      'crm.api.business_settings.set_choice',
+      { key: GROUPS.key, value: 'Servicio Técnico', on: 0 },
+    )
+    expect(
+      option(GROUPS.key, 'Servicio Técnico').getAttribute('aria-checked'),
+    ).toBe('false')
+  })
+
+  it('search finds a row by one of its options', async () => {
+    await mount(null, withChoices())
+    await search('recargas')
+    expect($(`[data-negocio="${GROUPS.key}"]`)).toBeTruthy()
+    expect($(`[data-negocio="${LEVEL.key}"]`)).toBeNull()
+  })
+
+  it('?ajuste= focuses the chosen option of a choice row', async () => {
+    await mount({ ajuste: LEVEL.key }, withChoices())
+    expect(document.activeElement).toBe(option(LEVEL.key, 'Encargados'))
   })
 })
