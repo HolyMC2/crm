@@ -437,9 +437,9 @@ const KIND = {
   domain: () => tr('Own domain'),
 }
 
-/** «Europe · Own domain · imappro.zoho.eu»: one server of a service that has several. */
-export function serverLabel(server) {
-  return [REGION[server?.region]?.(), KIND[server?.kind]?.(), server?.host]
+/** «Europe · Own domain»: what sets one server of a service apart from its others. */
+export function serverNote(server) {
+  return [REGION[server?.region]?.(), KIND[server?.kind]?.()]
     .filter(Boolean)
     .join(' · ')
 }

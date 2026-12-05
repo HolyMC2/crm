@@ -330,7 +330,7 @@ import {
   formFromConnector,
   formProblems,
   saveValues,
-  serverLabel,
+  serverNote,
 } from '@/utils/archivosConectores'
 
 const props = defineProps({
@@ -365,7 +365,12 @@ const blocked = computed(() =>
 const serverOptions = computed(() => {
   const servers = chosen.value?.servers || []
   if (servers.length < 2) return []
-  return servers.map((s) => ({ value: s.url, label: serverLabel(s) }))
+  // The host is what the service's own IMAP settings page shows; the note sets it apart.
+  return servers.map((s) => ({
+    value: s.url,
+    label: s.host,
+    description: serverNote(s),
+  }))
 })
 function pickProvider(key) {
   // A second tap on the chosen service keeps it: a mailbox is always on one.

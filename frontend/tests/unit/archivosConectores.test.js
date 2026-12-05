@@ -32,7 +32,7 @@ import {
   ruleText,
   saveValues,
   senderProblem,
-  serverLabel,
+  serverNote,
   timeline,
   versionLabel,
   viaLabel,
@@ -377,13 +377,14 @@ describe('mail services', () => {
     )
     expect(providerLabel('imaps://mail.acme.mx:993', PROVIDERS)).toBe('')
   })
-  it('names each server of a service with several', () => {
-    expect(serverLabel(server('imappro.zoho.eu', 'domain', 'eu'))).toBe(
-      'Europe · Own domain · imappro.zoho.eu',
+  it('sets each server of a service with several apart', () => {
+    expect(serverNote(server('imappro.zoho.eu', 'domain', 'eu'))).toBe(
+      'Europe · Own domain',
     )
-    expect(serverLabel(server('imap.zoho.com', 'personal'))).toBe(
-      'Personal account · imap.zoho.com',
+    expect(serverNote(server('imap.zoho.com', 'personal'))).toBe(
+      'Personal account',
     )
+    expect(serverNote(server('imap.gmail.com'))).toBe('')
   })
   it('fills the server from the service picked', () => {
     const form = formFromConnector(null, 'Mailbox', PROVIDERS)
@@ -872,7 +873,7 @@ describe('the connections page', () => {
         .querySelector('[data-testid="mail-provider-zoho"]')
         .getAttribute('aria-pressed'),
     ).toBe('true')
-    expect(root.textContent).toContain('Own domain · imappro.zoho.com')
+    expect(root.textContent).toContain('imappro.zoho.com')
     expect(root.querySelector('input[type="email"]').value).toBe('f@acme.mx')
   })
   it('names the service of a connected mailbox on its card', async () => {
