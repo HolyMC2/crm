@@ -456,7 +456,8 @@
 
       <!-- «Limpiados»: the ledger of conversations an operator marked handled with the
            × on the Responder chip. On a CLOSED deal that also takes it out of the queue,
-           so this is where it went — with who cleared it and when. -->
+           so this is where it went — with who cleared it and when. A «Sin asignar» chat
+           the assistant cleared after a bare «ok» (`unassigned`) opens as that chat. -->
       <div
         v-if="
           inboxTab !== 'comments' &&
@@ -499,10 +500,10 @@
           </div>
           <button
             v-for="c in cleared.data || []"
-            :key="'cleared:' + c.ref_doctype + c.name"
+            :key="'cleared:' + clearedKey(c)"
             class="mb-1 block w-full rounded-[11px] p-[11px] text-left opacity-75 hover:bg-surface-gray-2 hover:opacity-100"
             style="border-left: 3px solid #94a3b8"
-            @click="selectDeal(c.name, c.ref_doctype)"
+            @click="openCleared(c)"
           >
             <div class="flex items-center gap-2">
               <span
@@ -512,10 +513,22 @@
               </span>
               <div class="min-w-0 flex-1">
                 <div class="truncate text-[13px] font-semibold text-ink-gray-8">
-                  {{ c.contact_name || formatPhone(c.mobile_no) }}
+                  {{
+                    c.contact_name ||
+                    (c.unassigned
+                      ? c.last_channel === 'messenger'
+                        ? __('Messenger') + ' ' + (c.psid || '').slice(-6)
+                        : formatPhone(c.phone)
+                      : formatPhone(c.mobile_no))
+                  }}
                 </div>
                 <div class="truncate text-[11px] text-ink-gray-5">
-                  {{ recordStageLabel(c.status, c.ref_doctype) || '—' }} ·
+                  {{
+                    c.unassigned
+                      ? __('Sin asignar')
+                      : recordStageLabel(c.status, c.ref_doctype) || '—'
+                  }}
+                  ·
                   {{ __('por') }}
                   {{ (c.cleared_by || '').split('@')[0] }}
                 </div>
@@ -1169,7 +1182,12 @@ import {
 import { isMobile } from '@/composables/breakpoint'
 import { lastMessageText } from '@/utils/inboxMessage'
 import { ORIGIN_CHIP_CLASS, orphanChip } from '@/utils/messengerOrigin'
-import { filtersHideUnstatused, orphansForFilters } from '@/utils/inboxOrphans'
+import {
+  clearedKey,
+  clearedTarget,
+  filtersHideUnstatused,
+  orphansForFilters,
+} from '@/utils/inboxOrphans'
 import { formatMoney } from '@/composables/crmFormat'
 import { useListKeys } from '@/composables/pageKeys'
 import AutoAckReview from '@/components/doco/inbox/AutoAckReview.vue'
@@ -1537,6 +1555,11 @@ const visibleArchived = computed(() => {
 // ── a11y: listbox roving tabindex + arrow-key nav (#26) ──────────────────────
 // Per-row identity, shared by the v-for, the roving tab stop, and selection detection.
 const listEl = ref(null)
+function openCleared(row) {
+  const t = clearedTarget(row)
+  if (t.kind === 'orphan') selectUnassigned(t.id, t.channel)
+  else selectDeal(t.name, t.doctype)
+}
 function orphanKey(u) {
   return u.last_channel === 'messenger' ? 'm:' + u.psid : 'w:' + u.phone
 }

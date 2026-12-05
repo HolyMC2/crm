@@ -33,3 +33,22 @@ export function orphansForFilters(rows, filters = {}) {
     return !(dateTo && day > dateTo)
   })
 }
+
+// A «Limpiados» row is a deal or lead, or a «Sin asignar» chat (`unassigned`: no
+// Lead or Deal) whose wait the assistant cleared after a bare «ok». Each opens as
+// itself: the record, or the chat by its number or Messenger ID.
+export function clearedTarget(row) {
+  if (!row?.unassigned)
+    return { kind: 'record', name: row?.name, doctype: row?.ref_doctype }
+  const messenger = row.last_channel === 'messenger'
+  return {
+    kind: 'orphan',
+    id: messenger ? row.psid : row.phone,
+    channel: messenger ? 'messenger' : 'whatsapp',
+  }
+}
+
+export function clearedKey(row) {
+  const t = clearedTarget(row)
+  return t.kind === 'orphan' ? `${t.channel}:${t.id}` : `${t.doctype}:${t.name}`
+}
