@@ -597,6 +597,27 @@ describe('«Facturación electrónica» on a fresh tenant in test mode', () => {
     expect(root.querySelector('footer button')).toBeNull()
   })
 
+  it('the settings step shows how many products still miss their SAT key', async () => {
+    const done = {
+      datos: { hecho: true },
+      probar: { hecho: true, bloqueado: false },
+    }
+    state.call.mockImplementation(async () =>
+      prep({
+        pasos: pasos(done),
+        claves: { total: 51, sin_clave: 35, hoja: '/productos/claves-sat' },
+      }),
+    )
+    const events = await mount()
+    const row = root.querySelector('[data-fe-claves]')
+    expect(row.textContent).toContain('SAT keys of your products')
+    expect(row.textContent).toContain('35 without a key')
+    expect(row.getAttribute('href')).toBe('/productos/claves-sat')
+    row.click()
+    await flush()
+    expect(events).toContain('close')
+  })
+
   it('says when electronic invoicing is not connected', async () => {
     state.call.mockImplementation(async () => ({ disponible: false }))
     await mount()
