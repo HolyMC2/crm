@@ -192,6 +192,8 @@ describe('the SAT key helpers', () => {
 
   it('says which key a row shows', () => {
     expect(rowKey(GRUPOS[0]).kind).toBe('sugerida')
+    // an unsure suggestion stays in the sheet
+    expect(rowKey(GRUPOS[1]).kind).toBe('sin')
     expect(rowKey(GRUPOS[2])).toMatchObject({
       kind: 'heredada',
       de: 'Refacciones',
@@ -310,11 +312,19 @@ describe('the SAT keys screen', () => {
 
   it('applies the accepted suggestions with the key each group had', async () => {
     const el = await mount(ANSWER)
+    // Celulares' suggestion is unsure: no ✓ on its row, the sheet offers it
+    expect(
+      el.querySelector('[data-claves-grupo="Celulares"] [data-claves-aceptar]'),
+    ).toBeNull()
     el.querySelector('[data-claves-aceptar-todas]').click()
     await settle()
     el.querySelector(
-      '[data-claves-grupo="Celulares"] [data-claves-aceptar]',
+      '[data-claves-grupo="Celulares"] [data-claves-cambiar]',
     ).click()
+    await settle()
+    el.querySelector('[data-claves-opcion="43191501"]').click()
+    await settle()
+    el.querySelector('[data-claves-usar]').click()
     await settle()
     expect(el.querySelector('[data-fab]').textContent).toBe('Apply to 2 groups')
     el.querySelector('[data-fab]').click()

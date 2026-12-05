@@ -58,8 +58,8 @@ export function visibleRows(grupos, view, query, picks = {}) {
 
 /**
  * What a row shows as its key: the one picked here (`elegida`, `quitar` when
- * the pick clears it), its own (`propia`), the suggested one (`sugerida`),
- * the inherited one (`heredada`) or none (`sin`).
+ * the pick clears it), its own (`propia`), a clear suggestion (`sugerida`,
+ * confidence alta or media), the inherited one (`heredada`) or none (`sin`).
  */
 export function rowKey(row, picks = {}) {
   if (row && row.grupo in picks) {
@@ -70,7 +70,8 @@ export function rowKey(row, picks = {}) {
   }
   if (row?.clave)
     return { kind: 'propia', clave: row.clave, descripcion: row.descripcion }
-  if (row?.sugerida?.clave)
+  // A suggestion the server is unsure of stays in the sheet, never on the row.
+  if (row?.sugerida?.clave && SURE.includes(row.sugerida.confianza))
     return {
       kind: 'sugerida',
       clave: row.sugerida.clave,
