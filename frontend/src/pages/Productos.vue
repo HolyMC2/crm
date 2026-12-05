@@ -265,6 +265,19 @@
               <span class="lucide-tag h-4 w-4" aria-hidden="true" />
               Etiquetas
             </RouterLink>
+            <!-- «Claves SAT»: where the fiscal app is installed. -->
+            <RouterLink
+              v-if="clavesSat"
+              to="/productos/claves-sat"
+              class="inline-flex min-h-11 items-center gap-1.5 rounded-5 px-3 text-base text-ink-gray-8 hover:bg-surface-gray-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:min-h-8"
+              :title="
+                __('The SAT key of each product group', null, 'Claves SAT')
+              "
+              data-productos-claves-sat
+            >
+              <span class="lucide-receipt h-4 w-4" aria-hidden="true" />
+              {{ __('SAT keys', null, 'Claves SAT') }}
+            </RouterLink>
             <Button
               v-if="catalog && boot?.capabilities?.packs && rows.length"
               class="min-h-11 sm:min-h-8"
@@ -496,6 +509,15 @@
           >
             <span class="lucide-tag h-4 w-4" aria-hidden="true" />
             Etiquetas
+          </RouterLink>
+          <RouterLink
+            v-if="isPhone && !returnTo && clavesSat"
+            to="/productos/claves-sat"
+            class="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-ink-gray-8"
+            data-productos-claves-sat
+          >
+            <span class="lucide-receipt h-4 w-4" aria-hidden="true" />
+            {{ __('SAT keys', null, 'Claves SAT') }}
           </RouterLink>
           <!-- «Importar» sits by the count, phone and desktop alike: the
                desktop header already holds the page's create and its tools. -->
@@ -1062,6 +1084,7 @@ import { Button, FormControl, toast } from 'frappe-ui'
 import { Fab, FilterChips, PageHeader } from '@/components/ui'
 import { etiquetasHref } from '@/composables/useEtiquetas'
 import { preciosHref } from '@/composables/preciosLink'
+import { hasApp } from '@/utils/crmCapabilities'
 import ChipGroup from '@/components/ui/ChipGroup.vue'
 import RecentPicks from '@/components/ui/RecentPicks.vue'
 import SearchPanel from '@/components/ui/SearchPanel.vue'
@@ -1151,6 +1174,8 @@ const router = useRouter()
 const RevisarDeck = defineAsyncComponent(
   () => import('@/components/productos/RevisarDeck.vue'),
 )
+// «Claves SAT» (the SAT key of each product group) lives in the fiscal app.
+const clavesSat = computed(() => hasApp('erpnext_mexico_compliance'))
 // the deck of proposed changes (doco.workspaces.revisar), opened by the bot's link
 const revisar = computed(() =>
   typeof route.query.revisar === 'string' ? route.query.revisar : null,

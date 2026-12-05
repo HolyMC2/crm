@@ -55969,3 +55969,218 @@ msgstr "Subir CSD"
 msgctxt "Facturación electrónica"
 msgid "I signed it"
 msgstr "Ya la firmé"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "SAT keys"
+msgstr "Claves SAT"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "Search a group"
+msgstr "Busca un grupo"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "SAT keys by group are not ready yet"
+msgstr "Las claves SAT por grupo aún no están listas"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "The system needs an update. Ask support for it."
+msgstr "Falta actualizar el sistema. Pídeselo a soporte."
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "of {0} products have their key"
+msgstr "de {0} productos tienen su clave"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "{0} products have no group: their key goes in each product."
+msgstr "{0} productos no tienen grupo: su clave va en cada producto."
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "Accept {0} suggested"
+msgstr "Aceptar {0} sugeridas"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "Only who manages the products changes the keys."
+msgstr "Solo quien administra los productos cambia las claves."
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "No group matches «{0}»"
+msgstr "Ningún grupo coincide con «{0}»"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "Every group has its key"
+msgstr "Todos los grupos tienen su clave"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "Drop the change"
+msgstr "Quitar el cambio"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "Accept the suggested key"
+msgstr "Aceptar la clave sugerida"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "Change the key of {0}"
+msgstr "Cambiar la clave de {0}"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "Key of {0}"
+msgstr "Clave de {0}"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "Search by words or number"
+msgstr "Busca por palabras o por número"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "No key found"
+msgstr "No encontré claves"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "Remove its key"
+msgstr "Quitarle su clave"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "Use {0}"
+msgstr "Usar {0}"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "Pick a key"
+msgstr "Elige una clave"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "Applying…"
+msgstr "Aplicando…"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "Apply to 1 group"
+msgstr "Aplicar a 1 grupo"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "Apply to {0} groups"
+msgstr "Aplicar a {0} grupos"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "All"
+msgstr "Todas"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "Without a key"
+msgstr "Sin clave"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "{0} without a key"
+msgstr "{0} sin clave"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "{0} products"
+msgstr "{0} productos"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "Services"
+msgstr "Servicios"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "in {0}"
+msgstr "en {0}"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "To apply"
+msgstr "Por aplicar"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "Remove"
+msgstr "Se quita"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "Set"
+msgstr "Puesta"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "From {0}"
+msgstr "De {0}"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "No key"
+msgstr "Sin clave"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "Sure"
+msgstr "Segura"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "Likely"
+msgstr "Probable"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "Check it"
+msgstr "Revísala"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "Key set for 1 group"
+msgstr "Clave puesta a 1 grupo"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "Keys set for {0} groups"
+msgstr "Claves puestas a {0} grupos"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
+msgid "Leave without applying the keys?"
+msgstr "¿Salir sin aplicar las claves?"
+
+#: frontend/src/pages/Productos.vue
+msgctxt "Claves SAT"
+msgid "The SAT key of each product group"
+msgstr "La clave SAT de cada grupo de productos"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "SAT keys of your products"
+msgstr "Claves SAT de tus productos"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "{0} without a key"
+msgstr "{0} sin clave"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "Complete"
+msgstr "Completas"

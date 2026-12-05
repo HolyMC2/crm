@@ -2,6 +2,12 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-05 — Productos › «Claves SAT»: the SAT key goes once per product group (lane claves-sat, with erpnext_mexico_compliance, doco and boat; not deployed)
+
+- **Why:** a product without a SAT product or service key cannot be stamped, and doco-mirror has 0 of 9,476 products for sale with one; typing it product by product is thousands of edits. The fiscal app now lets a product take its group's key (or an ancestor group's).
+- **Change:** `/productos/claves-sat` (`pages/ClavesSat.vue`, helpers in `components/productos/clavesSat.js`) over the fiscal app's `fiscal.claves_sat`: how many products have their key, then the groups that still need one (chip «Todas» for every group), each with its key, the one it inherits («De Refacciones») or a suggested key with its confidence («Segura», «Probable», «Revísala»). ✓ takes a suggestion, «Aceptar N sugeridas» takes the clear ones at once, the pencil opens a sheet with the suggestion, the other keys it could be and a search of the SAT catalog by words or number (the pick docks at the sheet's foot: «Usar …»; «Quitarle su clave» for a group with one). One «Aplicar a N grupos» sends every pick with the key each group had when the screen read it, so a change made since is refused. Who cannot write item groups reads the screen without its actions. The door is a «Claves SAT» link beside Precios and Etiquetas in Productos (phone and desktop) where erpnext_mexico_compliance is installed, and a row in «Ajustes del negocio» › Inventario (the fiscal app's settings row); «Facturación electrónica» › Ajustes shows «Claves SAT de tus productos» with how many still miss a key.
+- **Tests:** `tests/unit/clavesSat.test.js` (11: helpers, the screen's views, apply, the catalog sheet, read-only, not ready, every string's es-MX entry). Rides the roll; no migrate. Rollback: revert.
+
 ## 2026-12-05 — «Facturación electrónica» in Ajustes del negocio: the owner turns on CFDI stamping from the phone (lane timbrado-spa, with erpnext_mexico_compliance and abordo; not deployed)
 
 - **Why:** a tenant's owner could only activate stamping in the Desk wizard (CUENTA-52); tenant CFDI is sold since 11-24 (SELL-16).

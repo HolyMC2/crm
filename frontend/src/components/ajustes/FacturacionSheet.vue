@@ -350,6 +350,35 @@
                 data-fe-serie
                 @update:model-value="(value) => setAjuste('serie', value)"
               />
+              <!-- What a stamp needs from every product: its SAT key, set
+                   per group in Productos › Claves SAT. -->
+              <RouterLink
+                v-if="prep.claves"
+                :to="prep.claves.hoja"
+                class="press flex min-h-14 items-center gap-3 text-base text-ink-gray-9"
+                data-fe-claves
+                @click="emit('close')"
+              >
+                <span class="min-w-0 flex-1">{{
+                  __('SAT keys of your products', null, CTX)
+                }}</span>
+                <StatusChip
+                  :label="
+                    prep.claves.sin_clave
+                      ? __(
+                          '{0} without a key',
+                          [prep.claves.sin_clave.toLocaleString()],
+                          CTX,
+                        )
+                      : __('Complete', null, CTX)
+                  "
+                  :tone="prep.claves.sin_clave ? 'warning' : 'success'"
+                />
+                <span
+                  class="lucide-chevron-right size-5 flex-none text-ink-gray-5"
+                  aria-hidden="true"
+                />
+              </RouterLink>
             </template>
 
             <p

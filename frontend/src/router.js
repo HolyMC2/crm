@@ -563,6 +563,19 @@ const routes = [
     },
   },
   {
+    // «Claves SAT»: the SAT key of each product group (the fiscal app's
+    // fiscal.claves_sat). Before `:item`.
+    path: '/productos/claves-sat',
+    name: 'ClavesSat',
+    component: () => import('@/pages/ClavesSat.vue'),
+    meta: {
+      app: 'productos',
+      title: 'Claves SAT',
+      listParent: 'Productos',
+      ownPhoneHeader: true,
+    },
+  },
+  {
     // «Altas por revisar» and «Registrar algo nuevo» (doco.workspaces.altas). Before `:item`.
     path: '/productos/altas',
     name: 'ProductosAltas',
