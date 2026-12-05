@@ -16,11 +16,12 @@ The README compatibility table describes upstream `main` and `develop` branches,
 not this fork's `doco-dev` deployment. Native CI validates the supported,
 source-locked Frappe 16 multi-app image. It does not claim a Frappe 17 result.
 
-Set repository variable `CRM_CI_IMAGE` to an approved immutable Muelle digest:
-`ghcr.io/holymc2/doco-bench@sha256:<64 hex characters>`. All native jobs use the
-same environment through `.github/actions/setup-native-environment/action.yml`.
+All native jobs use the same environment through
+`.github/actions/setup-native-environment/action.yml` on one immutable Muelle digest,
+`ghcr.io/holymc2/doco-bench@sha256:<64 hex characters>` (see «The CI image is prod's»).
 That action also owns the immutable `frappe_whatsapp` companion revision, currently
-`11c88901cb3f0909292453ed70fdb364b8bb79ec`. Bump it with the release source lock.
+`54ce6d84c1fdebea481f57a0d7ccb82470f53c23`, the one the image bakes. Bump it with the
+release source lock.
 The runner checks the image's Frappe and installed Python dependencies against
 both tested CRM revisions; incompatible images fail rather than silently testing
 with stale dependencies. Update the approved image when requirements change.
@@ -47,8 +48,8 @@ been disabled for this repository»), so devflow's land gate for crm is
 `scripts/devflow/repos.toml`), with no GitHub required checks. The workflow files
 stay the source of truth: the script runs their steps through devflow's
 `ci_step.py` where a step has a `run` script, and reads `SHELL_CI_IMAGE`, the
-ruff pin and the `frappe_whatsapp` companion revision from them. `CRM_CI_IMAGE`
-is the repository variable's value, held in the script.
+ruff pin and the `frappe_whatsapp` companion revision from them, and `CRM_CI_IMAGE`
+from `scripts/ci/image.json`, all at the commit under test.
 
 The clones, venvs, `node_modules` and builds of a run live in `$CRM_CI_SCRATCH` (default `$TMPDIR`,
 else `/tmp`, a tmpfs on the workstation), linked as `.ci-local/<sha>-<pid>/trees`: a run writes its
@@ -82,6 +83,26 @@ native job. Run it under `heavy`. A failure prints the end of the job's log; the
 full logs stay in `.ci-local/<sha>-<pid>/logs/`. Semantic Commits is not part of
 the gate; it was never a required check.
 
+## The CI image is prod's
+
+`scripts/ci/image.json` records the image every native job runs on: the prod tenant image
+of the last roll that moved frappe or erpnext (today roll-20261203n's
+`vall-lanes-20261203-d140f1f183e9`, frappe 16.60.2 at `2df0425571eb`, erpnext 16.53.0 at
+`9cd11b19575b`), with the frappe and erpnext commits it bakes. Three places name it and
+move together: the record, `SHELL_CI_IMAGE` in `server-tests.yml`, and the repository
+variable `CRM_CI_IMAGE` the GitHub workflows read (`gh variable set CRM_CI_IMAGE --repo
+HolyMC2/crm --body <image>`). `scripts/ci/test_ci_image.py` holds the first two equal, and
+`local.sh` reads the record itself.
+
+Two checks keep the record honest. Inside every native job, `check-environment.py`
+compares the record's frappe and erpnext with the image's own
+`.muelle/source-manifest.json` and refuses another image, so a stale variable or override
+cannot test an older Frappe in silence. At every Muelle bake, `ci_framework_pins.py`
+compares the record with `build/source-lock.json` and refuses the bake when crm's CI image
+no longer bakes the frappe and erpnext prod ships. When a roll moves them, move the record
+to that roll's image after it bakes, re-audit the migration metadata (below) on it, and
+drop crm's line from Muelle's `build/ci-pin-exceptions.json` if the roll added one.
+
 ## Initialized ERP test fixture
 
 Before taking the migration baseline, the disposable base site creates the
@@ -107,25 +128,20 @@ fixture models an initialized ERP tenant and keeps the upgrade assertion intact.
 
 ## Audited migration metadata
 
-The synthetic migration fixture permits at most one deletion of each of eight
-exact metadata identities, only with these owner and replacement checks:
+The synthetic migration fixture permits at most one deletion of each of two exact
+metadata identities, only when the same record is back after the migrate with its
+audited fields:
 
-- Scanner Kit's `Escáner` Workspace is removed by native orphan synchronization
-  because its source is a fixture. Scanner Kit's `after_migrate` hook restores it;
-  module, app, visibility and the `/scan` shortcut must match before and after.
-- The Mercado Pago connector's `MercadoPago` Workspace is likewise created in code
-  and removed by orphan synchronization; the connector's `after_migrate`
-  recreates it. Label, module, visibility and its four `MercadoPago:` Number Card
-  links must match before and after.
-- Mercado's four named Number Cards and `Mercado: Cambios de precio por día`
-  chart are deliberately deleted and recreated by `mercado.desk.ensure`.
-  Every canonical query, filter, module and visibility field must match before
-  and after, and the Mercado Workspace must retain their widget links.
-- Frappe's `Frappe Framework` Desktop Icon is removed by
-  `frappe.model.sync.delete_duplicate_icons`, not by a CRM data patch. The
-  pre-upgrade state must contain both App icons for `frappe`, with a source JSON
-  for `Framework` and none for the old identity. After migration the obsolete
-  icon must be absent and canonical `Framework` must still open `/desk/build`.
+- doco's `Appointment-customer_email-reqd` Property Setter (Appointment's
+  `customer_email` optional). `doco.citas.schema.ensure` runs on every migrate and
+  sets the property again through Frappe's `make_property_setter`, whose
+  `Property Setter.validate` deletes the row it replaces. Before and after: a
+  DocField setter on `Appointment.customer_email`, `reqd` = `0`.
+- taller's `Taller` Workspace. Frappe re-imports taller's workspace file over the
+  row taller's `workspace_sync` saved at install, and `Workspace.keep_copy_for_restore`
+  keeps that edited row as a Deleted Document for the workspace restore page; the
+  imported row stays, and `workspace_sync` reconciles it in `after_migrate`. Before
+  and after: module `Repair`, public, not hidden, title `Taller`.
 
 No other deletion is accepted, including CRM records, DocTypes, similarly named
 metadata or repeated deletion of an allowed identity. The existing app, DocType
@@ -133,17 +149,24 @@ and CRM data/link/write checks remain mandatory. These are synthetic CI records,
 not a claim about live tenant data preservation. Deleted Document contents are
 never copied into artifacts; only the row ID, deleted DocType and record name.
 
-The audited image is
-`ghcr.io/holymc2/doco-bench@sha256:6ae759948de11c60f9950d2d3c8aef40026309d915e1fc63d8ae181e9d00f675`,
-from [Muelle source lock 64893b89](https://github.com/HolyMC2/muelle/blob/64893b89a4d394abf5372bf6cea2330c2c5e60f4/build/source-lock.json) (`v88`, which carries the Muelle framework scope patch).
-Its owning sources are
-[Frappe 012667b9](https://github.com/frappe/frappe/blob/012667b9c4e7f66d5e1ff5858d2e922331d4300a/frappe/model/sync.py),
-[Scanner Kit 0dc76fc8](https://github.com/HolyMC2/scanner_kit/blob/0dc76fc8fb1c168be45169211f9a8145aef797fb/scanner_kit/install.py),
-[Mercado Pago connector 535d408c](https://github.com/HolyMC2/mercadopago_connector/blob/535d408c5675154b5858d33b2bfcf6bf405678ae/mercadopago_connector/install.py)
-and [Mercado d34e88b1](https://github.com/HolyMC2/mercado/blob/d34e88b1d1d000f10927657600aa9580922fefab/mercado/desk.py).
-The probe checks source-file SHA-256 fingerprints and records the matching
-revision evidence in the baseline. An image update changing those files requires
-re-auditing this narrow metadata contract; a version label alone cannot waive it.
+The audited image is the one `scripts/ci/image.json` records,
+`ghcr.io/holymc2/doco-bench@sha256:38a1b630c00fb83933fd7523af732c05e6288207159466a68d49df307ef8d1cb`,
+from [Muelle source lock d140f1f1](https://github.com/HolyMC2/muelle/blob/d140f1f183e908cf00724dd72c90408a5788a9bd/build/source-lock.json).
+Its owning sources are Frappe 2df04255 (`model/sync.py`, `modules/import_file.py`,
+`custom/doctype/property_setter/property_setter.py`, `desk/doctype/workspace/workspace.py`),
+doco 28466f41 (`citas/schema.py`) and taller ef45f5f1 (`repair/workspace_sync.py` and
+its `repair/workspace/taller/taller.json`). The probe checks their SHA-256
+fingerprints and records the matching revision evidence in the baseline. An image
+update changing those files requires re-auditing this narrow metadata contract; a
+version label alone cannot waive it. To re-audit, run the upgrade job on the new image
+and read its `Migration deletion audit:` line and `.ci-results/migration-deletions.json`.
+
+The previous audited image (Muelle source lock 64893b89, frappe 16.35) deleted and
+recreated Scanner Kit's `Escáner` and the Mercado Pago connector's `MercadoPago`
+workspaces, Mercado's four number cards and price chart, and Frappe's old
+`Frappe Framework` desktop icon. On this image those workspaces ship as module files,
+Mercado converges its cards in place and an Apps-mode site keeps no icon rows, so none
+of them is deleted and none is accepted.
 
 ## Mandatory standalone conversation cohort
 
@@ -204,14 +227,15 @@ for the native suite.
   with a line starting `# ci: shell-apis` (that marker also adds the module to the
   job). It runs `CRM_CI_MODE=shell`: the same install as Server (ERPNext, doco and the
   rest of the app graph), the shell contracts registry copied next to CRM, then only
-  those modules. It uses `SHELL_CI_IMAGE` in `server-tests.yml`, a newer
-  `doco-bench` release digest than `CRM_CI_IMAGE`: the audited Server image predates
-  the doco services the shell boots from, so 40 shell tests skip there (run
+  those modules. It uses `SHELL_CI_IMAGE` in `server-tests.yml`, today the same prod
+  tenant image as `CRM_CI_IMAGE` («The CI image is prod's»). Until 2026-12-05 it was a
+  newer `doco-bench` release digest than `CRM_CI_IMAGE`: the audited Server image predated
+  the doco services the shell boots from, so 40 shell tests skipped there (run
   39161222934). The job summary counts passed, failed and skipped tests. doco is
   private and crm is public: the job cannot clone doco's mainline without a read
   token, and the self-hosted runner never serves public repositories. Marco chose
-  (2026-10-18) the image only, with no token: bump `SHELL_CI_IMAGE` to the newest
-  `doco-bench` release digest after each release.
+  (2026-10-18) the image only, with no token: `SHELL_CI_IMAGE` moves with
+  `scripts/ci/image.json` to the prod tenant image.
 - **The Shell APIs job gates.** Since roll-20261020 (`SHELL_CI_IMAGE` on the
   `vall-lanes-20261020-edc87cea3b4a` digest) the image carries doco `6e8b250`,
   so the 55 `Employee.leave_approver` errors of all-lanes-20261014

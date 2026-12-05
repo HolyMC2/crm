@@ -551,7 +551,7 @@ def avisos() -> dict:
 			"enabled",
 			"is_standard",
 			"subject",
-			"notification_title",
+			*_titulo_propio(),
 			"document_type",
 			"event",
 			"days_in_advance",
@@ -838,9 +838,17 @@ def _aviso_doc(datos):
 		frappe.throw(_("El título es demasiado largo con esos campos. Quita alguno."))
 	doc.message = _plantilla(meta, message) or doc.subject
 	if channel == "System Notification":
-		doc.notification_title = doc.subject
-		doc.notification_message = doc.message
+		# Frappe before 16.60 gives a System Notification a title and message of its own; 16.60
+		# shows the subject and message.
+		for field, value in (("notification_title", doc.subject), ("notification_message", doc.message)):
+			if frappe.get_meta("Notification").has_field(field):
+				doc.set(field, value)
 	return doc
+
+
+def _titulo_propio():
+	"""["notification_title"] where Notification still has that field (Frappe before 16.60)."""
+	return [f for f in ("notification_title",) if frappe.get_meta("Notification").has_field(f)]
 
 
 def _ultimo(doctype):

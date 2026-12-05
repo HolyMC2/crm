@@ -182,7 +182,8 @@ class TestAutomatizaciones(IntegrationTestCase):
 		self.assertFalse(doc.condition)
 		self.assertEqual(json.loads(doc.filters), [["Note", "public", "=", 1]])
 		self.assertIn("doc.title", doc.subject)
-		self.assertEqual(doc.notification_title, doc.subject)
+		if frappe.get_meta("Notification").has_field("notification_title"):
+			self.assertEqual(doc.notification_title, doc.subject)
 		off = auto.activar_aviso(doc.name, 0)
 		self.assertFalse(off["activo"])
 		self.assertEqual(frappe.db.get_value("Notification", doc.name, "enabled"), 0)
