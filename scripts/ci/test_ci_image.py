@@ -19,6 +19,7 @@ spec.loader.exec_module(ci_image)
 FRAPPE = "a" * 40
 ERPNEXT = "b" * 40
 IMAGE = "ghcr.io/holymc2/doco-bench@sha256:" + "c" * 64
+RECORD = {"image": IMAGE, "frappe": FRAPPE, "erpnext": ERPNEXT}
 
 
 def manifest(bench, **commits):
@@ -71,19 +72,17 @@ class RecordTests(unittest.TestCase):
 
 
 class ImageFrameworkTests(unittest.TestCase):
-	record = {"image": IMAGE, "frappe": FRAPPE, "erpnext": ERPNEXT}
-
 	def test_an_image_baking_the_recorded_commits_passes(self):
 		with tempfile.TemporaryDirectory() as directory:
 			manifest(Path(directory), frappe=FRAPPE, erpnext=ERPNEXT, crm="d" * 40)
 			baked = ci_image.baked_commits(directory)
-		self.assertEqual(ci_image.framework_mismatches(self.record, baked), [])
+		self.assertEqual(ci_image.framework_mismatches(RECORD, baked), [])
 
 	def test_an_image_with_another_frappe_or_no_erpnext_is_named(self):
 		with tempfile.TemporaryDirectory() as directory:
 			manifest(Path(directory), frappe="e" * 40)
 			baked = ci_image.baked_commits(directory)
-		problems = ci_image.framework_mismatches(self.record, baked)
+		problems = ci_image.framework_mismatches(RECORD, baked)
 		self.assertEqual(len(problems), 2)
 		self.assertIn("frappe: the image bakes " + "e" * 40, problems[0])
 		self.assertIn("erpnext: the image bakes no recorded commit", problems[1])

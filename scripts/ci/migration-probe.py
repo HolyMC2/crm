@@ -11,58 +11,44 @@ import frappe
 from frappe.cache_manager import clear_controller_cache
 from frappe.model.base_document import get_controller
 
-# Audited against the immutable image documented in docs/CI.md. These are metadata
-# identities, never prefixes or permission to delete business records.
-_CARD_NAMES = (
-	"Mercado: Conteos activos",
-	"Mercado: Tareas de catálogo abiertas",
-	"Mercado: Crédito · papelería pendiente",
-	"Mercado: Crédito · por conciliar",
-)
-_CHART_NAME = "Mercado: Cambios de precio por día"
-_MP_WORKSPACE = "MercadoPago"
-_MP_CARD_NAMES = (
-	"MercadoPago: Pendiente de Liquidar",
-	"MercadoPago: Sin Conciliar",
-	"MercadoPago: Comisiones MTD",
-	"MercadoPago: Discrepancias",
-)
-_REPLACEMENTS = (
-	("Workspace", "Escáner"),
-	("Workspace", _MP_WORKSPACE),
-	*(("Number Card", name) for name in _CARD_NAMES),
-	("Dashboard Chart", _CHART_NAME),
-)
-_OLD_ICON = ("Desktop Icon", "Frappe Framework")
+# Audited against the image scripts/ci/image.json records (docs/CI.md «Audited migration
+# metadata»): what a native migrate of that image deletes and puts back in the same run. These are
+# metadata identities, never prefixes or permission to delete business records.
+_REPLACEMENTS = {
+	# doco.citas.schema.ensure (after_migrate) sets this property again; Property Setter.validate
+	# deletes the row it replaces before inserting the same one.
+	("Property Setter", "Appointment-customer_email-reqd"): {
+		"doctype_or_field": "DocField",
+		"doc_type": "Appointment",
+		"field_name": "customer_email",
+		"property": "reqd",
+		"value": "0",
+	},
+	# Frappe re-imports taller's workspace file over the row taller's workspace_sync saved at
+	# install; Workspace.keep_copy_for_restore keeps that edited row as a Deleted Document for the
+	# workspace restore page, and workspace_sync reconciles the imported one after migrate.
+	("Workspace", "Taller"): {"module": "Repair", "public": 1, "is_hidden": 0, "title": "Taller"},
+}
 _LEGACY_CREATION = "2000-01-01 00:00:00"
 _OWNER_SOURCES = {
 	"frappe": {
 		"revision": "2df0425571ebbaed878eabc3edc5b7e7c3327ae0",
-		"files": {"model/sync.py": "e302481bad3358a51931a9c5c7d73ea2c54958c46aa99977b479c83c906b5037"},
-	},
-	"scanner_kit": {
-		"revision": "0e890800fcbc93a0f75026089ec9dade60c7a750",
 		"files": {
-			"hooks.py": "0c6344235f2adc0a41f61c1beab63be569a32866ae285910105e624047d2eed3",
-			"install.py": "c411ed21c40752955f268c515759084d4db6cdd308d54f985d92c271653e7ea6",
-			"desk.py": "87b0dc1a4d09c4b1450777d351275ad7de024f506475e7de168553d7d2d80b80",
-			"scanner_kit/workspace/escaner/escaner.json": "2038910ff50cfa05bd7410292b523c1d6d635ae2f7973535f8dab00710a338a8",
+			"model/sync.py": "e302481bad3358a51931a9c5c7d73ea2c54958c46aa99977b479c83c906b5037",
+			"modules/import_file.py": "0db9c48ce02585c80203cbb0f3794ffce1c52d9378a02996189bfe1f1e0f9c4c",
+			"custom/doctype/property_setter/property_setter.py": "bcaca045fbfd4f6c2a33e57b37e33cb11a8cd6f2c8e1c89a0c6608edb128cb6c",
+			"desk/doctype/workspace/workspace.py": "eec5ff2a9abc855f2e30c92cb2f2b800bf3e3e48dfd84a6ae9a618b072aec629",
 		},
 	},
-	"mercadopago_connector": {
-		"revision": "ab5a74584d06840c3d3c648cff00062b49378a67",
-		"files": {
-			"hooks.py": "8f42fe8a462bd1db4d33d033f72b3d210aab3ada2bb73a4930e0f6f5485132bd",
-			"install.py": "5e231856ac40999440a4e47e6d5f0976054617379234b054d51b3e1f24cbf30a",
-			"mercadopago_connector/workspace/mercadopago/mercadopago.json": "8f9553878919710071fc65e2b013dc0d12d80e8b3b64d807443eac26dfb34d8b",
-		},
+	"doco": {
+		"revision": "28466f41816de5cb1387efb1795f0f3094c884db",
+		"files": {"citas/schema.py": "b90b41a17da265192539e078d8c7fc5c7eaff656374b2af3d8434421047be25f"},
 	},
-	"mercado": {
-		"revision": "60af9e76cde3f9681e938fb12b1a9901efad6478",
+	"taller": {
+		"revision": "ef45f5f1ec9ee93914f8372f67efc78e5e9d062d",
 		"files": {
-			"hooks.py": "72ba69e98a7ad657375c73757b98e846903871cfeb1b254fba9210940eefcbec",
-			"desk.py": "fa4a04c1137dfae9c2651aad285abd02277570005e4d2b7640e7121a739fa1dc",
-			"desk_records.py": "99e14277d928c0e571c56a4e3785afb8812c055e3d6ccde499190cdfaf6c9766",
+			"repair/workspace_sync.py": "363b7507d2b07d57cfd7e9e4fa27da542a1fa43e5c0eeb456a174bc237cca4fa",
+			"repair/workspace/taller/taller.json": "14bb890419cb672d940e74add208b9492673726531f0a25a8cba258b47f04a93",
 		},
 	},
 }
@@ -76,114 +62,28 @@ def _owner_sources():
 	return _OWNER_SOURCES
 
 
-def _metadata_contracts():
-	from mercado.desk import _NUMBER_CARDS
-
-	assert tuple(row[0] for row in _NUMBER_CARDS) == _CARD_NAMES
-	contracts = {
-		("Workspace", "Escáner"): {
-			"module": "Scanner Kit",
-			"app": "scanner_kit",
-			"public": 1,
-			"is_hidden": 0,
-		},
-		("Workspace", _MP_WORKSPACE): {
-			"label": _MP_WORKSPACE,
-			"module": "MercadoPago Connector",
-			"public": 1,
-			"is_hidden": 0,
-		},
-		("Dashboard Chart", _CHART_NAME): {
-			"chart_name": _CHART_NAME,
-			"chart_type": "Count",
-			"document_type": "Mercado Price Change Log",
-			"based_on": "creation",
-			"filters_json": [],
-			"time_interval": "Daily",
-			"timespan": "Last Month",
-			"timeseries": 1,
-			"type": "Line",
-			"is_public": 1,
-			"module": "Mercado",
-		},
-	}
-	for label, doctype, function, filters, color in _NUMBER_CARDS:
-		contracts[("Number Card", label)] = {
-			"label": label,
-			"type": "Document Type",
-			"document_type": doctype,
-			"function": function,
-			"filters_json": filters,
-			"is_public": 1,
-			"show_percentage_stats": 0,
-			"module": "Mercado",
-			"color": color,
-		}
-	return contracts
-
-
 def _metadata_state():
 	"""Read only the audited metadata fields; never Deleted Document.data or secrets."""
-	from frappe.model.sync import check_if_record_exists
-
 	state = {}
-	for (doctype, name), expected in _metadata_contracts().items():
+	for (doctype, name), expected in _REPLACEMENTS.items():
 		key = f"{doctype}:{name}"
 		state[key] = False
-		if not frappe.db.exists(doctype, name):
-			continue
-		doc = frappe.get_doc(doctype, name)
-		actual = {field: doc.get(field) for field in expected}
-		if "filters_json" in actual:
-			actual["filters_json"] = json.loads(actual["filters_json"] or "[]")
-		state[key] = actual == expected
-		if name == "Escáner":
-			state[key] = state[key] and any(row.type == "URL" and row.url == "/scan" for row in doc.shortcuts)
-		elif name == _MP_WORKSPACE:
-			state[key] = state[key] and set(_MP_CARD_NAMES).issubset(
-				{row.number_card_name for row in doc.number_cards}
-			)
-	workspace = frappe.get_doc("Workspace", "Mercado")
-	state["mercado_widget_links"] = (
-		workspace.module == "Mercado"
-		and workspace.public == 1
-		and not workspace.is_hidden
-		and set(_CARD_NAMES).issubset({row.number_card_name for row in workspace.number_cards})
-		and _CHART_NAME in {row.chart_name for row in workspace.charts}
-	)
-	icons = frappe.get_all("Desktop Icon", filters={"app": "frappe", "icon_type": "App"}, pluck="name")
-	old_file = bool(
-		check_if_record_exists("app", frappe.get_app_path("frappe"), "Desktop Icon", _OLD_ICON[1])
-	)
-	new_file = bool(check_if_record_exists("app", frappe.get_app_path("frappe"), "Desktop Icon", "Framework"))
-	state["obsolete_icon_is_duplicate"] = (
-		_OLD_ICON[1] in icons and "Framework" in icons and not old_file and new_file
-	)
-	state["obsolete_icon_absent"] = not frappe.db.exists(*_OLD_ICON)
-	state["canonical_icon"] = False
-	if "Framework" in icons and new_file:
-		icon = frappe.get_doc("Desktop Icon", "Framework")
-		state["canonical_icon"] = icon.link == "/desk/build" and not icon.hidden and icon.standard == 1
+		if frappe.db.exists(doctype, name):
+			doc = frappe.get_doc(doctype, name)
+			state[key] = {field: doc.get(field) for field in expected} == expected
 	return state
 
 
 def _validate_deletions(deletions, before, after):
-	allowed = set(_REPLACEMENTS) | {_OLD_ICON}
 	seen = set()
 	for row in deletions:
 		identity = (row["deleted_doctype"], row["deleted_name"])
-		assert identity in allowed, f"Unexpected migration deletion: {identity}"
+		assert identity in _REPLACEMENTS, f"Unexpected migration deletion: {identity}"
 		assert identity not in seen, f"Repeated migration deletion: {identity}"
 		seen.add(identity)
-		if identity == _OLD_ICON:
-			assert before["obsolete_icon_is_duplicate"], "Old icon was not a source-proven duplicate"
-			assert after["obsolete_icon_absent"] and after["canonical_icon"], "Canonical app icon missing"
-		else:
-			key = f"{identity[0]}:{identity[1]}"
-			assert before[key], f"Deleted metadata did not match its owner before migration: {identity}"
-			assert after[key], f"Canonical metadata replacement missing or changed: {identity}"
-			if identity[0] in {"Number Card", "Dashboard Chart"}:
-				assert after["mercado_widget_links"], "Replacement missing from Mercado workspace"
+		key = f"{identity[0]}:{identity[1]}"
+		assert before[key], f"Deleted metadata did not match its owner before migration: {identity}"
+		assert after[key], f"Canonical metadata replacement missing or changed: {identity}"
 
 
 def _snapshot_path():

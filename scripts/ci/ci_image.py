@@ -29,7 +29,9 @@ def load(path=RECORD):
 	except (OSError, ValueError) as error:
 		raise ValueError(f"scripts/ci/image.json: cannot read the CI image record ({error})") from None
 	if not isinstance(record, dict) or not IMAGE.fullmatch(str(record.get("image") or "")):
-		raise ValueError("scripts/ci/image.json: «image» must be a ghcr.io/holymc2/doco-bench@sha256:<64 hex> digest")
+		raise ValueError(
+			"scripts/ci/image.json: «image» must be a ghcr.io/holymc2/doco-bench@sha256:<64 hex> digest"
+		)
 	for name in FRAMEWORK:
 		if not COMMIT.fullmatch(str(record.get(name) or "")):
 			raise ValueError(f"scripts/ci/image.json: «{name}» must be the full commit the image bakes")

@@ -35,16 +35,9 @@ class MetadataDeletionTests(unittest.TestCase):
 
 	def setUp(self):
 		self.before = {f"{doctype}:{name}": True for doctype, name in self.probe._REPLACEMENTS}
-		self.before.update(
-			obsolete_icon_is_duplicate=True,
-			obsolete_icon_absent=False,
-			canonical_icon=True,
-			mercado_widget_links=True,
-		)
-		self.after = {**self.before, "obsolete_icon_is_duplicate": False, "obsolete_icon_absent": True}
+		self.after = dict(self.before)
 		self.rows = [
-			{"deleted_doctype": doctype, "deleted_name": name}
-			for doctype, name in (*self.probe._REPLACEMENTS, self.probe._OLD_ICON)
+			{"deleted_doctype": doctype, "deleted_name": name} for doctype, name in self.probe._REPLACEMENTS
 		]
 
 	def validate(self):
@@ -154,7 +147,11 @@ class MetadataDeletionTests(unittest.TestCase):
 			with self.subTest(altered=altered), self.assertRaises(AssertionError):
 				self.probe._validate_item_groups(before, altered)
 
-	def test_exact_eight_cleanup_records_with_canonical_replacements_pass(self):
+	def test_each_audited_replacement_once_passes(self):
+		self.assertEqual(
+			set(self.probe._REPLACEMENTS),
+			{("Property Setter", "Appointment-customer_email-reqd"), ("Workspace", "Taller")},
+		)
 		self.validate()
 
 	def test_no_deletions_pass(self):
@@ -165,8 +162,12 @@ class MetadataDeletionTests(unittest.TestCase):
 		for doctype, name in [
 			("CRM Lead", "migration"),
 			("DocType", "CRM Lead"),
-			("Number Card", "Mercado: Other"),
+			("Property Setter", "Appointment-customer_email-hidden"),
 			("Workspace", "Mercado"),
+			# Deleted and recreated by the previous audited image, no longer by this one.
+			("Workspace", "Escáner"),
+			("Number Card", "Mercado: Conteos activos"),
+			("Desktop Icon", "Frappe Framework"),
 		]:
 			with (
 				self.subTest(doctype=doctype, name=name),
@@ -190,95 +191,30 @@ class MetadataDeletionTests(unittest.TestCase):
 						self.validate()
 					getattr(self, stage)[key] = True
 
-	def test_missing_workspace_widgets_are_rejected(self):
-		self.after["mercado_widget_links"] = False
-		with self.assertRaisesRegex(AssertionError, "workspace"):
-			self.validate()
-
-	def test_old_icon_requires_proven_duplicate_and_canonical_survivor(self):
-		for stage, key in [
-			("before", "obsolete_icon_is_duplicate"),
-			("after", "obsolete_icon_absent"),
-			("after", "canonical_icon"),
-		]:
-			with self.subTest(stage=stage, key=key):
-				getattr(self, stage)[key] = False
-				with self.assertRaises(AssertionError):
-					self.validate()
-				getattr(self, stage)[key] = True
-
-	def test_metadata_reader_checks_fields_queries_links_and_missing_replacements(self):
+	def test_metadata_reader_checks_each_audited_field_and_a_missing_replacement(self):
 		class Document(dict):
 			__getattr__ = dict.get
 
-		card_contracts = {
-			("Number Card", name): {
-				"module": "Mercado",
-				"filters_json": [["Sales Invoice", "docstatus", "=", 1]],
-				"function": "Count",
-				"is_public": 1,
-			}
-			for name in self.probe._CARD_NAMES
+		docs = {
+			identity: Document(copy.deepcopy(fields)) for identity, fields in self.probe._REPLACEMENTS.items()
 		}
-		contracts = {
-			**card_contracts,
-			("Workspace", "Escáner"): {
-				"module": "Scanner Kit",
-				"app": "scanner_kit",
-				"public": 1,
-				"is_hidden": 0,
-			},
-			("Workspace", self.probe._MP_WORKSPACE): {
-				"label": self.probe._MP_WORKSPACE,
-				"module": "MercadoPago Connector",
-				"public": 1,
-				"is_hidden": 0,
-			},
-			("Dashboard Chart", self.probe._CHART_NAME): {
-				"module": "Mercado",
-				"filters_json": [],
-				"document_type": "Mercado Price Change Log",
-			},
-		}
-		docs = {identity: Document(copy.deepcopy(values)) for identity, values in contracts.items()}
-		for doc in docs.values():
-			if "filters_json" in doc:
-				doc["filters_json"] = json.dumps(doc["filters_json"])
-		docs[("Workspace", "Escáner")].shortcuts = [Document(type="URL", url="/scan")]
-		docs[("Workspace", self.probe._MP_WORKSPACE)].number_cards = [
-			Document(number_card_name=name) for name in self.probe._MP_CARD_NAMES
-		]
-		docs[("Workspace", "Mercado")] = Document(
-			module="Mercado",
-			public=1,
-			is_hidden=0,
-			number_cards=[Document(number_card_name=name) for name in self.probe._CARD_NAMES],
-			charts=[Document(chart_name=self.probe._CHART_NAME)],
-		)
-		docs[("Desktop Icon", "Framework")] = Document(link="/desk/build", hidden=0, standard=1)
-		sync = types.ModuleType("frappe.model.sync")
-		sync.check_if_record_exists = lambda _kind, _path, _doctype, name: name == "Framework"
 		self.probe.frappe.db.exists.side_effect = lambda *identity: identity in docs
 		self.probe.frappe.get_doc.side_effect = lambda *identity: docs[identity]
-		self.probe.frappe.get_all.return_value = ["Framework"]
-		with (
-			patch.dict(sys.modules, {"frappe.model.sync": sync}),
-			patch.object(self.probe, "_metadata_contracts", return_value=contracts),
-		):
-			state = self.probe._metadata_state()
-			self.probe._validate_deletions(self.rows, self.before, state)
-			workspace = docs[("Workspace", self.probe._MP_WORKSPACE)]
-			workspace.number_cards = workspace.number_cards[1:]
-			with self.assertRaisesRegex(AssertionError, "replacement"):
-				self.probe._validate_deletions(self.rows, self.before, self.probe._metadata_state())
-			workspace.number_cards = [Document(number_card_name=name) for name in self.probe._MP_CARD_NAMES]
-			identity = ("Number Card", self.probe._CARD_NAMES[0])
-			docs[identity]["filters_json"] = "[]"
-			with self.assertRaisesRegex(AssertionError, "replacement"):
-				self.probe._validate_deletions(self.rows, self.before, self.probe._metadata_state())
-			del docs[identity]
-			with self.assertRaisesRegex(AssertionError, "replacement"):
-				self.probe._validate_deletions(self.rows, self.before, self.probe._metadata_state())
+		state = self.probe._metadata_state()
+		self.assertTrue(all(state.values()))
+		self.probe._validate_deletions(self.rows, self.before, state)
+		setter = ("Property Setter", "Appointment-customer_email-reqd")
+		docs[setter]["value"] = "1"
+		with self.assertRaisesRegex(AssertionError, "replacement"):
+			self.probe._validate_deletions(self.rows, self.before, self.probe._metadata_state())
+		docs[setter]["value"] = "0"
+		workspace = ("Workspace", "Taller")
+		docs[workspace]["is_hidden"] = 1
+		with self.assertRaisesRegex(AssertionError, "replacement"):
+			self.probe._validate_deletions(self.rows, self.before, self.probe._metadata_state())
+		del docs[workspace]
+		with self.assertRaisesRegex(AssertionError, "replacement"):
+			self.probe._validate_deletions(self.rows, self.before, self.probe._metadata_state())
 
 
 if __name__ == "__main__":
