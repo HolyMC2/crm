@@ -170,7 +170,9 @@
               data-testid="aguinaldo-faltante"
             >
               <button
-                v-if="item.key === 'sin_sueldo' && sueldoOn"
+                v-if="
+                  item.key === 'sin_sueldo' && sueldoOn && fila.activo !== false
+                "
                 type="button"
                 class="press inline-flex min-h-11 items-center rounded-full bg-surface-gray-2 px-4 text-base font-medium text-ink-gray-9 hover:bg-surface-gray-3"
                 data-testid="aguinaldo-sueldo"
@@ -282,6 +284,7 @@ const props = defineProps({
 const emit = defineEmits(['update:open', 'applied', 'stale', 'sueldo'])
 
 // «¿Cuánto gana?» on a row whose pay is missing: the person whose form is open.
+// Only for people still on the team; set_sueldo refuses anyone who left.
 const sueldoOn = computed(() => sueldoShown(props.ajustes))
 const sueldoDe = ref(null)
 const sueldoForm = ref(null)

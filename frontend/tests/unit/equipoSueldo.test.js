@@ -94,8 +94,12 @@ vi.mock('@/components/pendientes/RecordPendientes.vue', () => stub)
 import {
   PAGO_FIELDS,
   SET_SUELDO,
+  SUELDO_SIN_ANOTAR,
+  pagarMonto,
   sinSueldo,
+  sueldoAjustesDe,
   sueldoDraft,
+  sueldoNota,
   sueldoLine,
   sueldoOf,
   sueldoOrigenes,
@@ -188,6 +192,57 @@ describe('when «¿Cuánto gana?» shows', () => {
       ),
     ).toBe(false)
   })
+  it('reads a missing pay as doco.nomina.diario.tasa does', () => {
+    const pago = (extra) => sueldoOf(payRow(extra))
+    // A fixed pay needs its unit; a daily one does not.
+    expect(
+      sinSueldo(pago({ doco_pago_base: 'Fijo', doco_pago_monto: 2100 })),
+    ).toBe(true)
+    expect(
+      sinSueldo(
+        pago({
+          doco_pago_base: 'Fijo',
+          doco_pago_monto: 2100,
+          doco_pago_unidad: 'Semana',
+        }),
+      ),
+    ).toBe(false)
+    // Under half a cent rounds to nothing.
+    expect(
+      sinSueldo(pago({ doco_pago_base: 'Por día', doco_pago_monto: 0.004 })),
+    ).toBe(true)
+    expect(
+      sinSueldo(pago({ doco_pago_base: 'Por día', doco_pago_monto: 0.005 })),
+    ).toBe(false)
+  })
+  it('tells doco’s «Escribe cuánto gana» from HRMS’s «No salary assigned»', () => {
+    expect(
+      sueldoNota({
+        key: 'sin_sueldo',
+        label: 'Escribe cuánto gana',
+        detalle: null,
+      }),
+    ).toBe(true)
+    expect(
+      sueldoNota({
+        key: 'sin_sueldo',
+        label: 'No salary assigned',
+        detalle:
+          'No submitted salary structure assignment on or before 22-11-2026.',
+      }),
+    ).toBe(false)
+    expect(sueldoNota({ key: 'sin_registro', detalle: null })).toBe(false)
+  })
+  it('takes the pay setup of the person’s company', () => {
+    const otra = ajustes({ calcular: 0, aguinaldo: 1 })
+    const setups = { Empresa: ajustes(), Otra: otra }
+    expect(sueldoAjustesDe({ company: 'Otra' }, setups, null)).toBe(otra)
+    expect(sueldoAjustesDe({ company: 'Nueva' }, setups, 'page')).toBe('page')
+    expect(sueldoAjustesDe({ company: '' }, setups, 'page')).toBe('page')
+    expect(sueldoAjustesDe({ company: 'Otra' }, { Otra: null }, 'page')).toBe(
+      null,
+    )
+  })
   it('asks frappe.client for the pay fields by name', () => {
     expect(PAGO_FIELDS).toEqual([
       'doco_pago_base',
@@ -230,6 +285,33 @@ describe('the pay in words', () => {
         fmt,
       ),
     ).toBe('Commission only')
+    // Cents show when the pay has them.
+    const withPrecision = (value, currency, precision) =>
+      `$${value}/${precision}`
+    expect(
+      sueldoLine(
+        pago({ doco_pago_base: 'Por día', doco_pago_monto: 287.5 }),
+        withPrecision,
+      ),
+    ).toBe('$287.5/2 per day')
+    expect(
+      sueldoLine(
+        pago({
+          doco_pago_base: 'Fijo',
+          doco_pago_monto: 2100,
+          doco_pago_unidad: 'Semana',
+        }),
+        withPrecision,
+      ),
+    ).toBe('$2100/0 per week')
+    // A fixed pay without its unit says what is missing.
+    expect(
+      sueldoLine(pago({ doco_pago_base: 'Fijo', doco_pago_monto: 2100 }), fmt),
+    ).toBe('$2100, how often is missing')
+    expect(spanish('{0}, how often is missing', 'Equipo')).toBe(
+      '{0}, falta cada cuánto',
+    )
+    expect(spanish('Not written down', 'Equipo')).toBe('Sin anotar')
     expect(spanish('{0} per week', 'Equipo')).toBe('{0} por semana')
     expect(spanish('{0} plus commission', 'Equipo')).toBe('{0} más comisión')
     expect(spanish('No pay written yet', 'Equipo')).toBe('Sin sueldo anotado')
@@ -332,6 +414,52 @@ describe('the form', () => {
       unidad: null,
       comision: 1,
       origen: null,
+    })
+  })
+  it('reads the amount in the site’s number format', () => {
+    const before = window.sysdefaults
+    try {
+      window.sysdefaults = { ...before, number_format: '#.###,##' }
+      expect(
+        sueldoPlan({ base: 'Fijo', monto: '460,00', unidad: 'Mes' }).values
+          .monto,
+      ).toBe(460)
+      expect(
+        sueldoPlan({ base: 'Fijo', monto: '1.300.000', unidad: 'Mes' }).values
+          .monto,
+      ).toBe(1300000)
+      expect(pagarMonto('$ 2.100,50')).toBe(2100.5)
+      // A stored amount opens as the owner would type it.
+      expect(
+        sueldoDraft(
+          sueldoOf(
+            payRow({
+              doco_pago_base: 'Por día',
+              doco_pago_monto: 287.5,
+              doco_pago_unidad: 'Día',
+            }),
+          ),
+          ajustes(),
+        ).monto,
+      ).toBe('287,5')
+      expect(pagarMonto('287,5')).toBe(287.5)
+      window.sysdefaults = { ...before, number_format: '#,###.##' }
+      expect(pagarMonto('1,300')).toBe(1300)
+      expect(pagarMonto('460,00')).toBe(460)
+      expect(pagarMonto('1,300.50')).toBe(1300.5)
+      expect(pagarMonto('1,30,000')).toBeNull()
+      window.sysdefaults = { ...before, number_format: '#,##,###.##' }
+      expect(pagarMonto('1,30,000')).toBe(130000)
+      window.sysdefaults = { ...before, number_format: '# ###,##' }
+      expect(pagarMonto('1 300,5')).toBe(1300.5)
+    } finally {
+      window.sysdefaults = before
+    }
+  })
+  it('«Sin anotar» clears the pay', () => {
+    expect(sueldoPlan({ base: SUELDO_SIN_ANOTAR, monto: '900' })).toEqual({
+      values: { base: '', monto: 0, unidad: null, comision: 0, origen: null },
+      errors: {},
     })
   })
   it('offers the sources the company pays from, and keeps the person’s own', () => {
@@ -446,7 +574,7 @@ describe('Equipo › persona, «Sueldo»', () => {
     expect(args).toMatchObject({
       doctype: 'Employee',
       filters: { name: ['in', [EMPLOYEE]] },
-      fields: ['name', ...PAGO_FIELDS],
+      fields: ['name', 'company', ...PAGO_FIELDS],
     })
     expect(words(section().querySelector('h2'))).toBe('Pay')
     expect(current()).toMatch(/2,100.* per week/)
@@ -520,6 +648,42 @@ describe('Equipo › persona, «Sueldo»', () => {
     expect(
       words(section().querySelector('[data-testid="equipo-sueldo-dicho"]')),
     ).toBe('Pay saved.')
+  })
+
+  it('offers «Sin anotar» only to clear a pay already written', async () => {
+    await mount()
+    await openSheet()
+    expect(byTestId(`sueldo-base-${SUELDO_SIN_ANOTAR}`)).toBeNull()
+    app.unmount()
+    host.remove()
+    document.body.innerHTML = ''
+    state.rows = [
+      payRow({
+        doco_pago_base: 'Fijo',
+        doco_pago_monto: 2100,
+        doco_pago_unidad: 'Semana',
+      }),
+    ]
+    state.answer = {
+      employee: EMPLOYEE,
+      employee_name: 'Jessica Cajera',
+      pago: payRow(),
+      changed: ['doco_pago_base'],
+    }
+    await mount()
+    await openSheet()
+    await tap(`sueldo-base-${SUELDO_SIN_ANOTAR}`)
+    expect(byTestId('sueldo-monto')).toBeNull()
+    await tap('sueldo-guardar')
+    expect(calls(SET_SUELDO)[0][1].values).toEqual({
+      base: '',
+      monto: 0,
+      unidad: null,
+      comision: 0,
+      origen: null,
+    })
+    await vi.waitFor(() => expect(sheet()).toBeNull())
+    expect(current()).toBe('No pay written yet')
   })
 
   it('a daily wage needs no unit, and a refusal stays in the sheet', async () => {

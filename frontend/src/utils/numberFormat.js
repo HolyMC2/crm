@@ -216,6 +216,44 @@ function getNumberFormat(format = null) {
   return format || window.sysdefaults.number_format || '#,###.##'
 }
 
+/** The site's marks: '#.###,##' → { decimal: ',', group: '.' }; spaces as '' (typed spaces are dropped). */
+export function numberMarks(format = null) {
+  const info =
+    NUMBER_FORMAT_INFO[format || window.sysdefaults?.number_format] ||
+    NUMBER_FORMAT_INFO['#,###.##']
+  return { decimal: info.decimalStr, group: info.groupSep.trim() }
+}
+
+const escapeMark = (mark) => mark.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/**
+ * A number someone typed, read in the site's number format («1.300,50» on a
+ * '#.###,##' site, «1,300.50» on a '#,###.##' one), with at most `decimals`
+ * digits after the decimal mark. A mark followed by one or two digits cannot
+ * group thousands, so it reads as the decimal whichever it is («460.50» on a
+ * comma site). null when the text is not such a number.
+ */
+export function typedAmount(text, format = null, decimals = 2) {
+  const fmt = format || window.sysdefaults?.number_format || '#,###.##'
+  const { decimal, group } = numberMarks(fmt)
+  const clean = String(text ?? '').replace(/[\s\p{Sc}]/gu, '')
+  const g = escapeMark(group)
+  const wholes = ['\\d+']
+  if (group) wholes.push(`\\d{1,3}(?:${g}\\d{3})+`)
+  if (group && fmt === '#,##,###.##')
+    wholes.push(`\\d{1,2}(?:${g}\\d{2})*${g}\\d{3}`)
+  const tail = `\\d{1,${decimals}}`
+  const own = decimal
+    ? new RegExp(`^(${wholes.join('|')})(?:${escapeMark(decimal)}(${tail}))?$`)
+    : new RegExp(`^(${wholes.join('|')})$`)
+  const found =
+    clean.match(own) || clean.match(new RegExp(`^(\\d+)[.,](${tail})$`))
+  if (!found) return null
+  const whole = group ? found[1].split(group).join('') : found[1]
+  const value = Number(`${whole}.${found[2] || '0'}`)
+  return Number.isFinite(value) ? value : null
+}
+
 function getCurrencySymbol(currencyCode) {
   try {
     const formatter = new Intl.NumberFormat('en-US', {

@@ -674,7 +674,7 @@
       v-model:open="sueldoOpen"
       :employee="sueldoFor.employee"
       :who="sueldoFor.employee_name || ''"
-      :ajustes="ajustes"
+      :ajustes="sueldoSetup(sueldoFor.employee)"
       :pago="sueldos[sueldoFor.employee]"
       @saved="onSueldo"
     />
@@ -719,8 +719,10 @@ import {
   prenominaDoor,
   problemOf,
   sinSueldo,
+  sueldoAjustesDe,
+  sueldoNota,
   sueldoShown,
-  sueldosLeer,
+  sueldosConAjustes,
 } from '@/composables/useEquipo'
 import { bonosPeriodQuery } from '@/composables/useBonos'
 import AguinaldoCard from '@/components/equipo/AguinaldoCard.vue'
@@ -906,37 +908,47 @@ function onPaid() {
   loadPagar()
 }
 
-// «¿Cuánto gana?» on a row: where the pay setup has Muelle calculate or the
-// aguinaldo on, for whoever may read pay (the others get the rows without it,
-// so no row offers it). It replaces the row's «sin_sueldo» faltante.
-const sueldoOn = computed(() => sueldoShown(ajustes.value))
+// «¿Cuánto gana?» on a row: where the person's company has Muelle calculate or
+// the aguinaldo on, for whoever may read pay (the others get the rows without
+// it, so no row offers it). It replaces doco's «Escribe cuánto gana» note.
 const sueldos = ref({})
+// Pay setups by company: the page's own, and those of the other companies
+// whose people are on the period.
+const sueldoSetups = ref({})
 const sueldoFor = ref(null)
 const sueldoOpen = ref(false)
 let sueldosAsked = 0
 async function loadSueldos() {
   const ticket = ++sueldosAsked
   const names = (answer.value?.rows || []).map((row) => row.employee)
-  if (!sueldoOn.value || !names.length) {
-    sueldos.value = {}
-    return
-  }
-  try {
-    const found = await sueldosLeer(names, equipoApi)
-    if (ticket === sueldosAsked) sueldos.value = found
-  } catch {
-    if (ticket === sueldosAsked) sueldos.value = {}
-  }
+  let found = { pagos: {}, ajustes: {} }
+  if (names.length)
+    try {
+      found = await sueldosConAjustes(names, ajustes.value, equipoApi)
+    } catch {
+      found = { pagos: {}, ajustes: {} }
+    }
+  if (ticket !== sueldosAsked) return
+  sueldos.value = found.pagos
+  sueldoSetups.value = found.ajustes
 }
-watch([sueldoOn, () => answer.value?.rows], loadSueldos)
+watch([ajustes, () => answer.value?.rows], loadSueldos)
+function sueldoSetup(employee) {
+  return sueldoAjustesDe(
+    sueldos.value[employee],
+    sueldoSetups.value,
+    ajustes.value,
+  )
+}
 function sueldoFalta(row) {
-  return sueldoOn.value && sinSueldo(sueldos.value[row.employee])
+  return (
+    sinSueldo(sueldos.value[row.employee]) &&
+    sueldoShown(sueldoSetup(row.employee))
+  )
 }
 function faltantesDe(row) {
   const list = row.faltantes || []
-  return sueldoFalta(row)
-    ? list.filter((item) => item.key !== 'sin_sueldo')
-    : list
+  return sueldoFalta(row) ? list.filter((item) => !sueldoNota(item)) : list
 }
 function openSueldo(row) {
   sueldoFor.value = row

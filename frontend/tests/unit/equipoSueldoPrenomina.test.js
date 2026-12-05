@@ -174,8 +174,9 @@ const flush = async () => {
 async function mount({ today = '2026-11-20', phone = false } = {}) {
   vi.setSystemTime(day(today))
   state.phone.value = phone
-  state.api.mockImplementation(async (method) => {
-    if (method.endsWith('ajustes_get')) return state.ajustes
+  state.api.mockImplementation(async (method, args) => {
+    if (method.endsWith('ajustes_get'))
+      return (args?.company && state.ajustesDe?.[args.company]) || state.ajustes
     if (method === 'frappe.client.get_list') return state.rows
     if (method === AGUINALDO_PREVIEW)
       return state.previews.length > 1
@@ -235,6 +236,7 @@ beforeEach(() => {
     String(text).replace(/{(\d+)}/g, (m, i) => values?.[i] ?? m)
   state.api.mockReset()
   state.ajustes = ajustes()
+  state.ajustesDe = null
   state.rows = [FIJO_E1, pay('E2')]
   state.period = period()
   state.previews = [null]
@@ -284,9 +286,55 @@ describe('Prenómina, «¿Cuánto gana?» on a row', () => {
   it('shows nothing new where the setup neither calculates nor has the aguinaldo on', async () => {
     state.ajustes = ajustes({ calcular: 0, aguinaldo: 0 })
     await mount()
-    expect(calls('frappe.client.get_list')).toHaveLength(0)
     expect(all('prenomina-sueldo')).toHaveLength(0)
     expect(rowOf('E2').textContent).toContain('Escribe cuánto gana')
+    // Everyone is of the page's company: no other setup is asked.
+    expect(calls('doco.nomina.api.ajustes_get')).toHaveLength(1)
+  })
+
+  it('follows the setup of each person’s company', async () => {
+    // The page's company does not calculate; the other one has the aguinaldo on.
+    state.ajustes = ajustes({ calcular: 0, aguinaldo: 0 })
+    state.ajustesDe = {
+      Otra: {
+        ...ajustes({ calcular: 0, aguinaldo: 1, frecuencia: 'Quincenal' }),
+        company: 'Otra',
+      },
+    }
+    state.rows = [
+      { ...pay('E1'), company: 'Empresa' },
+      { ...pay('E2'), company: 'Otra' },
+    ]
+    state.period = period()
+    await mount()
+    expect(
+      calls('doco.nomina.api.ajustes_get').map(([, args]) => args?.company),
+    ).toEqual([undefined, 'Otra'])
+    expect(rowOf('E1').querySelector('[data-testid="prenomina-sueldo"]')).toBe(
+      null,
+    )
+    rowOf('E2').querySelector('[data-testid="prenomina-sueldo"]').click()
+    await vi.waitFor(() => expect(q('sueldo-hoja')).not.toBeNull())
+    await flush()
+    // The form starts on that company's pay frequency.
+    expect(q('sueldo-unidad-Quincena').getAttribute('aria-pressed')).toBe(
+      'true',
+    )
+  })
+
+  it('keeps HRMS’s «No salary assigned», which pay typed here does not fix', async () => {
+    const estructura = {
+      key: 'sin_sueldo',
+      label: 'No salary assigned',
+      detalle:
+        'No submitted salary structure assignment on or before 22-11-2026.',
+    }
+    state.period = period({ faltantes: [estructura, SIN_SUELDO] })
+    await mount()
+    const e2 = rowOf('E2')
+    expect(e2.querySelector('[data-testid="prenomina-sueldo"]')).not.toBeNull()
+    expect(e2.textContent).toContain('No salary assigned')
+    expect(e2.textContent).not.toContain('Escribe cuánto gana')
   })
 
   it('offers nothing to a reader the pay level keeps out', async () => {
@@ -420,6 +468,15 @@ describe('Aguinaldo sheet, «¿Cuánto gana?» on a «sin_sueldo» row', () => {
     expect(
       e2.querySelector('[data-testid="aguinaldo-importe"]').textContent,
     ).toMatch(/4,?500/)
+  })
+
+  it('keeps the faltante as text for someone who left', async () => {
+    state.ajustes = ajustes({ aguinaldo: 1 })
+    state.previews = [aguinaldo({ ...missing, activo: false })]
+    await mount()
+    await openAguinaldo()
+    expect(q('aguinaldo-sueldo')).toBeNull()
+    expect(filaOf('E2').textContent).toContain('Escribe cuánto gana')
   })
 
   it('Cancel goes back to the list without saving', async () => {

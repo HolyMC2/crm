@@ -1,6 +1,6 @@
 import { shallowRef } from 'vue'
 import { comprasApi } from '@/composables/useCompras'
-import { money } from '@/utils/numberFormat'
+import { money, numberMarks, typedAmount } from '@/utils/numberFormat'
 import { createModuleBoot } from '@/utils/moduleBoot'
 
 // Equipo: the owner's and managers' team — who works today, vacation requests
@@ -486,6 +486,8 @@ export const SUELDO_BASES = Object.freeze([
   SUELDO_POR_DIA,
   SUELDO_COMISION,
 ])
+// «Sin anotar»: the form's choice that clears the pay (set_sueldo's empty basis).
+export const SUELDO_SIN_ANOTAR = 'sin_anotar'
 export const SUELDO_DIA = 'Día'
 export const SUELDO_UNIDADES = Object.freeze([
   SUELDO_DIA,
@@ -537,16 +539,28 @@ export function sueldoOf(row) {
   }
 }
 
-/** True when the pay gives Muelle nothing to count: no basis, or a fixed or daily one without an amount. */
-export function sinSueldo(pago) {
-  if (!pago) return false
-  if (!SUELDO_BASES.includes(pago.base)) return true
-  return pago.base !== SUELDO_COMISION && !(Number(pago.monto) > 0)
+/** Cents of an amount, rounded as doco rounds pay (half up). */
+function centsOf(monto) {
+  return Math.round(Number(monto || 0) * 100)
 }
 
 /**
- * The pay of these people, by employee: only those whose pay the reader may
- * see. `api` is the page's equipoApi.
+ * True when the pay gives Muelle no daily rate, as doco.nomina.diario.tasa
+ * reads it: no basis, a fixed or daily one under one cent, or a fixed one
+ * without its unit. «Solo comisión» needs neither.
+ */
+export function sinSueldo(pago) {
+  if (!pago) return false
+  if (pago.base === SUELDO_COMISION) return false
+  if (!SUELDO_BASES.includes(pago.base)) return true
+  if (pago.base === SUELDO_FIJO && !SUELDO_UNIDADES.includes(pago.unidad))
+    return true
+  return centsOf(pago.monto) <= 0
+}
+
+/**
+ * The pay of these people, by employee, with each one's company: only those
+ * whose pay the reader may see. `api` is the page's equipoApi.
  */
 export async function sueldosLeer(employees, api = equipoApi) {
   const names = [...new Set((employees || []).filter(Boolean))]
@@ -554,26 +568,73 @@ export async function sueldosLeer(employees, api = equipoApi) {
   const rows = await api('frappe.client.get_list', {
     doctype: 'Employee',
     filters: { name: ['in', names] },
-    fields: ['name', ...PAGO_FIELDS],
+    fields: ['name', 'company', ...PAGO_FIELDS],
     limit_page_length: names.length,
   })
   const out = {}
   for (const row of Array.isArray(rows) ? rows : []) {
     const pago = sueldoOf(row)
-    if (row?.name && pago) out[row.name] = pago
+    if (row?.name && pago)
+      out[row.name] = { ...pago, company: row.company || '' }
   }
   return out
 }
 
-/** «$2,100 per week plus commission», «Commission only», or that none is written yet. */
+/**
+ * The pay of these people and the pay setup of each one's company. `ajustes`
+ * is the page's answer (its default company's); another company's setup is
+ * asked once, and a refusal leaves it null. Nothing is read where doco gave
+ * the reader no setup.
+ */
+export async function sueldosConAjustes(employees, ajustes, api = equipoApi) {
+  if (!ajustes?.available) return { pagos: {}, ajustes: {} }
+  const pagos = await sueldosLeer(employees, api)
+  const setups = ajustes.company ? { [ajustes.company]: ajustes } : {}
+  const others = [
+    ...new Set(Object.values(pagos).map((pago) => pago.company)),
+  ].filter((company) => company && !(company in setups))
+  await Promise.all(
+    others.map(async (company) => {
+      try {
+        setups[company] = await api(AJUSTES_GET, { company })
+      } catch {
+        setups[company] = null
+      }
+    }),
+  )
+  return { pagos, ajustes: setups }
+}
+
+/** The pay setup that rules this pay: its company's when known, else `fallback`. */
+export function sueldoAjustesDe(pago, setups, fallback = null) {
+  return pago?.company && setups && pago.company in setups
+    ? setups[pago.company]
+    : fallback
+}
+
+/**
+ * doco's le_toca note «Escribe cuánto gana» (key sin_sueldo, no detail), which
+ * «¿Cuánto gana?» answers. HRMS's «No salary assigned» shares the key but names
+ * the missing salary structure in its detail, and pay typed here does not fix it.
+ */
+export function sueldoNota(item) {
+  return item?.key === 'sin_sueldo' && !item.detalle
+}
+
+/**
+ * «$2,100 per week plus commission», «Commission only», «$2,100, how often is
+ * missing», or that none is written yet. Cents show when the pay has them.
+ */
 export function sueldoLine(pago, format = money) {
   if (!pago) return ''
-  if (sinSueldo(pago)) return tr('No pay written yet', null, CTX)
   if (pago.base === SUELDO_COMISION) return tr('Commission only', null, CTX)
+  const cents = centsOf(pago.monto)
+  if (!SUELDO_BASES.includes(pago.base) || cents <= 0)
+    return tr('No pay written yet', null, CTX)
+  const shown = format(pago.monto, null, cents % 100 ? 2 : 0)
   const unidad = pago.base === SUELDO_POR_DIA ? SUELDO_DIA : pago.unidad
-  const amount = POR_UNIDAD[unidad]
-    ? tr(POR_UNIDAD[unidad], [format(pago.monto)], CTX)
-    : format(pago.monto)
+  if (!POR_UNIDAD[unidad]) return tr('{0}, how often is missing', [shown], CTX)
+  const amount = tr(POR_UNIDAD[unidad], [shown], CTX)
   return pago.comision ? tr('{0} plus commission', [amount], CTX) : amount
 }
 
@@ -584,7 +645,11 @@ export function sueldoLine(pago, format = money) {
 export function sueldoDraft(pago, ajustes) {
   const values = ajustes?.values || {}
   const unidad = UNIDAD_DE_FRECUENCIA[values.frecuencia] || ''
-  const monto = Number(pago?.monto) > 0 ? String(pago.monto) : ''
+  // As the owner would type it: the site's decimal mark («287,5» on a comma site).
+  const monto =
+    Number(pago?.monto) > 0
+      ? String(pago.monto).replace('.', numberMarks().decimal || '.')
+      : ''
   const origen = pago?.origen || ''
   if (SUELDO_BASES.includes(pago?.base))
     return {
@@ -615,6 +680,11 @@ export function sueldoDraft(pago, ajustes) {
  */
 export function sueldoPlan(draft) {
   const base = draft?.base
+  if (base === SUELDO_SIN_ANOTAR)
+    return {
+      values: { base: '', monto: 0, unidad: null, comision: 0, origen: null },
+      errors: {},
+    }
   if (!SUELDO_BASES.includes(base))
     return {
       values: null,
@@ -843,13 +913,9 @@ export function pagarButtonLabel(preview, format = money) {
       )
 }
 
-/** An amount the owner typed, in pesos with at most two decimals; null when it is not one. */
-export function pagarMonto(text) {
-  const clean = String(text ?? '')
-    .replace(/[\s$,]/g, '')
-    .trim()
-  if (!/^\d+(\.\d{1,2})?$/.test(clean)) return null
-  const value = Number(clean)
+/** An amount the owner typed in the site's number format, with at most two decimals; null when it is not one above zero. */
+export function pagarMonto(text, numberFormat = null) {
+  const value = typedAmount(text, numberFormat)
   return value > 0 ? value : null
 }
 

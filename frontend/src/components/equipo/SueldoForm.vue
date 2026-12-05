@@ -44,7 +44,13 @@
           {{ errors.base }}
         </p>
       </div>
-      <template v-if="draft.base && draft.base !== SUELDO_COMISION">
+      <template
+        v-if="
+          draft.base &&
+          draft.base !== SUELDO_COMISION &&
+          draft.base !== SUELDO_SIN_ANOTAR
+        "
+      >
         <Field
           v-model="draft.monto"
           type="money"
@@ -95,7 +101,7 @@
         </div>
       </template>
       <ChipGroup
-        v-if="origenes.length > 1"
+        v-if="origenes.length > 1 && draft.base !== SUELDO_SIN_ANOTAR"
         :model-value="draft.origen"
         :label="__('Where it is usually paid from', null, 'Equipo')"
         :options="origenes"
@@ -126,6 +132,7 @@ import {
   SUELDO_DIA,
   SUELDO_FIJO,
   SUELDO_POR_DIA,
+  SUELDO_SIN_ANOTAR,
   SUELDO_UNIDADES,
   equipoApi,
   outcomeUnknown,
@@ -167,9 +174,19 @@ const labelled = (values, options) =>
     value,
     label: options?.find((o) => o.value === value)?.label || value,
   }))
-const bases = computed(() =>
-  labelled(SUELDO_BASES, props.ajustes?.options?.pago_base),
-)
+// «Sin anotar» clears a pay already written (doco's «solo anoto»: Muelle
+// counts nothing for them); a person without one has nothing to clear.
+const bases = computed(() => {
+  const list = labelled(SUELDO_BASES, props.ajustes?.options?.pago_base)
+  if (!known.value?.base) return list
+  return [
+    ...list,
+    {
+      value: SUELDO_SIN_ANOTAR,
+      label: window.__('Not written down', null, 'Equipo'),
+    },
+  ]
+})
 const unidades = computed(() =>
   labelled(SUELDO_UNIDADES, props.ajustes?.options?.pago_unidad),
 )
@@ -210,7 +227,8 @@ function pickBase(value) {
   if (value === SUELDO_POR_DIA) draft.unidad = SUELDO_DIA
   else if (value === SUELDO_FIJO && draft.unidad === SUELDO_DIA)
     draft.unidad = sueldoDraft({ base: SUELDO_FIJO }, props.ajustes).unidad
-  if (value === SUELDO_COMISION) draft.comision = false
+  if (value === SUELDO_COMISION || value === SUELDO_SIN_ANOTAR)
+    draft.comision = false
   Object.assign(errors, { base: '', monto: '', unidad: '' })
 }
 function pickUnidad(value) {

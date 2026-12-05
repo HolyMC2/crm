@@ -55239,3 +55239,13 @@ msgstr "Sueldo guardado."
 msgctxt "Equipo"
 msgid "Pay of {0} saved."
 msgstr "Sueldo de {0} guardado."
+
+#: frontend/src/composables/useEquipo.js
+msgctxt "Equipo"
+msgid "{0}, how often is missing"
+msgstr "{0}, falta cada cuánto"
+
+#: frontend/src/components/equipo/SueldoForm.vue
+msgctxt "Equipo"
+msgid "Not written down"
+msgstr "Sin anotar"
