@@ -442,6 +442,23 @@ describe('Productos › catálogo', () => {
     expect(text).toContain('3,559')
   })
 
+  it('«Claves SAT» sits beside Precios where the fiscal app is installed', async () => {
+    window.installed_apps = [
+      'frappe',
+      'erpnext',
+      'crm',
+      'erpnext_mexico_compliance',
+    ]
+    try {
+      await mountAt('/productos')
+      const door = root.querySelector('[data-productos-claves-sat]')
+      expect(door?.getAttribute('href')).toContain('/productos/claves-sat')
+      expect(door.textContent).toContain('SAT keys')
+    } finally {
+      delete window.installed_apps
+    }
+  })
+
   it('a worker with no shop is told so once, not «Sold out» / «No price» per row', async () => {
     localStorage.clear()
     const { bootstrap, queue } = answers

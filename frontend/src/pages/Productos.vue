@@ -1084,7 +1084,7 @@ import { Button, FormControl, toast } from 'frappe-ui'
 import { Fab, FilterChips, PageHeader } from '@/components/ui'
 import { etiquetasHref } from '@/composables/useEtiquetas'
 import { preciosHref } from '@/composables/preciosLink'
-import { hasApp } from '@/utils/crmCapabilities'
+import { hasApp, loadCapabilities } from '@/utils/crmCapabilities'
 import ChipGroup from '@/components/ui/ChipGroup.vue'
 import RecentPicks from '@/components/ui/RecentPicks.vue'
 import SearchPanel from '@/components/ui/SearchPanel.vue'
@@ -1174,7 +1174,10 @@ const router = useRouter()
 const RevisarDeck = defineAsyncComponent(
   () => import('@/components/productos/RevisarDeck.vue'),
 )
-// «Claves SAT» (the SAT key of each product group) lives in the fiscal app.
+// «Claves SAT» (the SAT key of each product group) lives in the fiscal app. The
+// router reads the installed apps only for CRM users; an owner without a sales
+// role reaches Productos too (the boot's list answers without a request).
+loadCapabilities()
 const clavesSat = computed(() => hasApp('erpnext_mexico_compliance'))
 // the deck of proposed changes (doco.workspaces.revisar), opened by the bot's link
 const revisar = computed(() =>
