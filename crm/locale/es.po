@@ -55406,3 +55406,136 @@ msgstr "Respondida"
 #: frontend/src/composables/push.js
 msgid "Notifications did not turn on on this device. Try again in a moment."
 msgstr "Las notificaciones no se activaron en este dispositivo. Vuelve a intentar en un momento."
+
+# Ventas › Temporadas (pages/Temporadas.vue, composables/useTemporadas.js)
+msgctxt "Temporadas"
+msgid "Seasons"
+msgstr "Temporadas"
+
+msgctxt "Temporadas"
+msgid "Retry"
+msgstr "Reintentar"
+
+msgctxt "Temporadas"
+msgid "Loading the seasons…"
+msgstr "Cargando las temporadas…"
+
+msgctxt "Temporadas"
+msgid "Suggest them ahead"
+msgstr "Sugerirlas con anticipación"
+
+msgctxt "Temporadas"
+msgid "Only the owner changes how far ahead."
+msgstr "Solo el dueño cambia la anticipación."
+
+msgctxt "Temporadas"
+msgid "No seasons yet"
+msgstr "Sin temporadas todavía"
+
+msgctxt "Temporadas"
+msgid "Add the ones your shop celebrates."
+msgstr "Agrega las que celebra tu tienda."
+
+msgctxt "Temporadas"
+msgid "Add season"
+msgstr "Agregar temporada"
+
+msgctxt "Temporadas"
+msgid "Off"
+msgstr "Apagada"
+
+msgctxt "Temporadas"
+msgid "New season"
+msgstr "Nueva temporada"
+
+msgctxt "Temporadas"
+msgid "Name"
+msgstr "Nombre"
+
+msgctxt "Temporadas"
+msgid "Emoji"
+msgstr "Emoji"
+
+msgctxt "Temporadas"
+msgid "Starts"
+msgstr "Empieza"
+
+msgctxt "Temporadas"
+msgid "Day"
+msgstr "Día"
+
+msgctxt "Temporadas"
+msgid "Ends"
+msgstr "Termina"
+
+msgctxt "Temporadas"
+msgid "Hashtags"
+msgstr "Hashtags"
+
+msgctxt "Temporadas"
+msgid "What its pictures carry"
+msgstr "Qué llevan sus imágenes"
+
+msgctxt "Temporadas"
+msgid "Active"
+msgstr "Activa"
+
+msgctxt "Temporadas"
+msgid "Only a marketing manager changes the seasons."
+msgstr "Solo un gerente de marketing cambia las temporadas."
+
+msgctxt "Temporadas"
+msgid "Delete season"
+msgstr "Borrar temporada"
+
+msgctxt "Temporadas"
+msgid "Delete"
+msgstr "Borrar"
+
+msgctxt "Temporadas"
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgctxt "Temporadas"
+msgid "Save"
+msgstr "Guardar"
+
+msgctxt "Temporadas"
+msgid "You cannot see the seasons"
+msgstr "No puedes ver las temporadas"
+
+msgctxt "Temporadas"
+msgid "The seasons could not open"
+msgstr "No se pudieron abrir las temporadas"
+
+msgctxt "Temporadas"
+msgid "Season saved"
+msgstr "Temporada guardada"
+
+msgctxt "Temporadas"
+msgid "Season deleted"
+msgstr "Temporada borrada"
+
+msgctxt "Temporadas"
+msgid "Posts used it, so it was switched off."
+msgstr "La usaron posts, así que quedó apagada."
+
+msgctxt "Temporadas"
+msgid "{0} days"
+msgstr "{0} días"
+
+msgctxt "Temporadas"
+msgid "Give the season a name."
+msgstr "Ponle nombre a la temporada."
+
+msgctxt "Temporadas"
+msgid "Pick the day it starts."
+msgstr "Elige el día en que empieza."
+
+msgctxt "Temporadas"
+msgid "Pick the day it ends."
+msgstr "Elige el día en que termina."
+
+# The Ventas section's label (SidebarEntry and «Más» translate it without a context).
+msgid "Seasons"
+msgstr "Temporadas"

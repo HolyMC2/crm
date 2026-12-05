@@ -24,6 +24,7 @@ export const VENTAS_SECTIONS = Object.freeze({
     'campaigns',
     'forms',
     'social',
+    'temporadas',
     'automations',
     'score-rules',
     'webshop',

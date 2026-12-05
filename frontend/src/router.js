@@ -1505,6 +1505,20 @@ const routes = [
     },
   },
   {
+    // Ventas › Temporadas: the shop's sales seasons (window, hashtags, picture
+    // hints, on/off) and how many days ahead the composer suggests one
+    // (doco_marketing.api.seasons decides who changes what).
+    path: '/ventas/temporadas',
+    name: 'Temporadas',
+    component: () => import('@/pages/Temporadas.vue'),
+    meta: {
+      navLabel: 'Seasons',
+      title: 'Temporadas',
+      app: 'ventas',
+      ownPhoneHeader: true,
+    },
+  },
+  {
     // Ventas › Solicitudes de clientes: the same page as a Ventas section
     // (navModel `solicitudes`), its count on the section and the rail's badge.
     path: '/ventas/solicitudes-clientes',

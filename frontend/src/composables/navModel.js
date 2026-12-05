@@ -120,6 +120,16 @@ export const navItems = [
     group: 'social',
   },
   {
+    // The shop's sales seasons and how many days ahead they are suggested.
+    // The calendar is Agenda's icon too: a new ~icons import here re-chunks
+    // every route.
+    key: 'temporadas',
+    icon: CalendarIcon,
+    label: 'Seasons',
+    to: '/ventas/temporadas',
+    group: 'temporadas',
+  },
+  {
     key: 'calendar',
     icon: CalendarIcon,
     label: 'Agenda',
@@ -214,6 +224,7 @@ export function routeGroup(path) {
   if (/^\/(campaigns|chatflows)(\/|$)/.test(path)) return 'campaigns'
   if (/^\/forms(\/|$)/.test(path)) return 'forms'
   if (/^\/social(\/|$)/.test(path)) return 'social'
+  if (/^\/ventas\/temporadas(\/|$)/.test(path)) return 'temporadas'
   if (/^\/(calendar|agenda)(\/|$)/.test(path)) return 'calendar'
   // Ordered before the /leads rule: /pipeline-analysis is its own nav entry now,
   // and the broader pattern below would otherwise swallow it.
