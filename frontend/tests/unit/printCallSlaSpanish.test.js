@@ -146,6 +146,16 @@ describe('print failures', () => {
     ).toBe(
       'No se pudo imprimir con Muelle QZ: No hay impresora elegida para Muelle QZ en este equipo. Con el navegador tampoco: timeout',
     )
+    // The browser's own wording for a dropped request is not a reason.
+    expect(
+      fallbackNote(
+        'browser_qz',
+        new TypeError('Failed to fetch'),
+        'browser_normal',
+      ),
+    ).toBe(
+      'No se pudo imprimir con Muelle QZ: Algo salió mal. Se imprimió con el navegador.',
+    )
   })
 })
 

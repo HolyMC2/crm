@@ -2,6 +2,7 @@
 // to either QZ Tray (browser_qz) or a hidden iframe (browser_normal). Acks
 // back to the server so Doco Print Job rows transition out of 'dispatched'.
 
+import { errorText } from '@/utils/errorText'
 import { printDocumentViaQz, getPreferredPrinter } from './qzTray'
 import { silentPrint } from './silentPrint'
 
@@ -42,9 +43,10 @@ export function backendName(backend: string): string {
   return backend
 }
 
-// The failure in a note's sentence: its message without the closing period.
-const reason = (error: any) =>
-  String(error?.message || error).replace(/\.$/, '')
+// The failure in a note's sentence, without the closing period: the sentence
+// the failure carries, never a request path or the browser's own wording.
+const reason = (error: unknown) =>
+  errorText(error, tr('Something went wrong')).replace(/\.$/, '')
 
 /** The note a job keeps when its first backend failed and the fallback printed it. */
 export function fallbackNote(
