@@ -3,7 +3,11 @@
        line by line in Boat's words; credits, the partner discount and refunds
        as their own rows; the total with «IVA incluido: $X» under it; the
        period, how and when it was paid, the CFDI and the receipt. Rows and
-       rules; «Pagar» is the one filled action, only on an invoice to pay. -->
+       rules; «Pagar» is the one filled action, only on an invoice to pay.
+       A paid one without a CFDI, inside its month (capability
+       «payment_cfdi»), says whom the CFDI is for and until when, and its
+       filled action is «Facturar este pago», or «Llenar datos fiscales» while
+       Boat holds none. -->
   <BottomSheet
     :open="open"
     :title="view?.title || invoice?.title || ''"
@@ -135,11 +139,33 @@
 
         <!-- The CFDI and the payment receipt, as on the invoice's row. -->
         <section
-          v-if="view.cfdi.length || view.cfdiNote || showReceipt"
+          v-if="
+            view.cfdi.length ||
+            cfdiNote ||
+            showReceipt ||
+            requestLine ||
+            requestError
+          "
           :aria-label="__('Documents', null, 'Cuenta')"
         >
-          <p v-if="view.cfdiNote" class="text-sm text-ink-gray-6">
-            {{ view.cfdiNote }}
+          <p v-if="cfdiNote" class="text-sm text-ink-gray-6">
+            {{ cfdiNote }}
+          </p>
+          <p
+            v-if="requestLine"
+            class="text-sm text-ink-gray-7 [text-wrap:pretty]"
+            role="status"
+            data-testid="detalle-facturar-estado"
+          >
+            {{ requestLine }}
+          </p>
+          <p
+            v-if="requestError"
+            role="alert"
+            class="pt-1 text-sm text-ink-red-7"
+            data-testid="detalle-facturar-error"
+          >
+            {{ requestError }}
           </p>
           <div class="flex flex-wrap items-start gap-x-3">
             <FacturaFiscal
@@ -183,13 +209,31 @@
         </section>
       </template>
     </div>
-    <template v-if="view && payLabel" #actions>
+    <template v-if="view && (payLabel || requestAction)" #actions>
       <Button
+        v-if="payLabel"
         variant="solid"
         class="min-h-11 w-full"
         :label="payLabel"
         data-testid="detalle-pagar"
         @click="$emit('pay')"
+      />
+      <Button
+        v-else-if="requestAction === 'request'"
+        variant="solid"
+        class="min-h-11 w-full"
+        :label="__('Invoice this payment', null, 'Cuenta')"
+        :loading="requesting"
+        data-testid="detalle-facturar"
+        @click="requestCfdi"
+      />
+      <Button
+        v-else
+        variant="solid"
+        class="min-h-11 w-full"
+        :label="__('Fill in tax details', null, 'Cuenta')"
+        data-testid="detalle-datos-fiscales"
+        @click="$emit('fiscal')"
       />
     </template>
   </BottomSheet>
@@ -214,17 +258,60 @@ const props = defineProps({
   payLabel: { type: String, default: '' },
   /** Saves a downloaded file; the browser's download when left out. */
   saveFile: { type: Function, default: null },
+  /** Whether Boat takes «Facturar este pago» (capability «payment_cfdi»). */
+  cfdiRequest: { type: Boolean, default: false },
+  /** Whether Datos fiscales can be filled here (capability «billing_profile»). */
+  fiscalEditable: { type: Boolean, default: false },
 })
-defineEmits(['close', 'pay'])
+defineEmits(['close', 'pay', 'fiscal'])
 
 const answer = ref(null)
 const busy = ref(false)
 const error = ref('')
 const downloading = ref('')
 const fileError = ref('')
+const requesting = ref(false)
+const requestError = ref('')
 let seq = 0
 
 const view = computed(() => detailView(answer.value))
+// «Facturar este pago»: Boat's offer on this invoice, read only with the capability.
+const request = computed(() =>
+  props.cfdiRequest ? view.value?.request || null : null,
+)
+const requestLine = computed(() => {
+  const offer = request.value
+  if (!offer) return ''
+  if (offer.pending || offer.failed) return offer.message
+  if (offer.receptor)
+    return offer.deadline
+      ? __(
+          'For {0}. Ask for it by {1}.',
+          [offer.receptor, offer.deadline],
+          'Cuenta',
+        )
+      : __('For {0}.', [offer.receptor], 'Cuenta')
+  return offer.deadline
+    ? __(
+        'To invoice this payment, fill in your tax details first. Ask for it by {0}.',
+        [offer.deadline],
+        'Cuenta',
+      )
+    : __(
+        'To invoice this payment, fill in your tax details first.',
+        null,
+        'Cuenta',
+      )
+})
+// A request to invoice the payment says where the CFDI stands itself.
+const cfdiNote = computed(() => (requestLine.value ? '' : view.value?.cfdiNote))
+// The filled action: «Facturar este pago», or the Datos fiscales it needs first.
+const requestAction = computed(() => {
+  const offer = request.value
+  if (!offer || offer.pending || offer.failed) return ''
+  if (offer.receptor) return 'request'
+  return props.fiscalEditable ? 'fiscal' : ''
+})
 const showReceipt = computed(
   () => props.receipts && Boolean(view.value?.receipt),
 )
@@ -257,10 +344,29 @@ watch(
     if (!open) return
     answer.value = null
     fileError.value = ''
+    requestError.value = ''
     load()
   },
   { immediate: true },
 )
+
+// Boat queues the stamp and answers; the sheet reads the invoice again, so
+// its CFDI shows «en proceso» (or the refusal's next step, Datos fiscales).
+async function requestCfdi() {
+  const name = props.invoice?.name
+  if (requesting.value || !name) return
+  requesting.value = true
+  requestError.value = ''
+  try {
+    const out = await seam('request_payment_cfdi', { invoice: name })
+    if (out?.ok !== true) requestError.value = refusalView(out).text
+    await load()
+  } catch (err) {
+    requestError.value = failureText(err)
+  } finally {
+    requesting.value = false
+  }
+}
 
 async function download(kind) {
   if (downloading.value || !props.invoice?.name) return

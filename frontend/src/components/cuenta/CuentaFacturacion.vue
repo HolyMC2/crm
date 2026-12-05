@@ -175,13 +175,16 @@
         :receipts="caps.receipts"
         :pay-label="detailPayLabel"
         :save-file="saveFile"
+        :cfdi-request="caps.cfdiRequest"
+        :fiscal-editable="caps.billingProfile"
         @close="detailFor = null"
         @pay="payFromDetail"
+        @fiscal="fiscalFromDetail"
       />
     </section>
 
     <!-- Datos fiscales where Boat takes them from the panel (capability «billing_profile»). -->
-    <DatosFiscales v-if="caps.billingProfile" :door="door" />
+    <DatosFiscales v-if="caps.billingProfile" ref="fiscal" :door="door" />
 
     <section aria-labelledby="cuenta-tarjetas" data-testid="cuenta-tarjetas">
       <h2
@@ -525,7 +528,10 @@ const caps = computed(() => ({
   receipts: capable(data.value, 'receipts'),
   detail: capable(data.value, 'invoice_detail'),
   walletReturn: capable(data.value, 'wallet_return'),
+  cfdiRequest: capable(data.value, 'payment_cfdi'),
 }))
+// Datos fiscales, which «Facturar este pago» opens when Boat holds none.
+const fiscal = ref(null)
 // The invoice whose detail is open, and whether the sheet was ever opened.
 const detailFor = ref(null)
 const detailMounted = ref(false)
@@ -574,6 +580,12 @@ const detailPayLabel = computed(() => {
   const inv = detailFor.value
   return inv?.payable && !props.door.invoiceBlocked(inv) ? payLabel(inv) : ''
 })
+// «Llenar datos fiscales» in the sheet: the form, once the sheet is closed.
+async function fiscalFromDetail() {
+  detailFor.value = null
+  await nextTick()
+  fiscal.value?.open?.()
+}
 async function payFromDetail() {
   const inv = detailFor.value
   detailFor.value = null

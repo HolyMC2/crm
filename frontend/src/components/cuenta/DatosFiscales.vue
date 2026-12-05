@@ -4,6 +4,7 @@
        what is missing, and a pencil that opens the form in a sheet. -->
   <section
     v-if="phase !== 'off'"
+    ref="section"
     aria-labelledby="cuenta-fiscal"
     data-testid="cuenta-fiscal"
   >
@@ -190,6 +191,14 @@ function edit() {
   sheetMounted.value = true
   editing.value = true
 }
+const section = ref(null)
+// From an invoice's «Facturar este pago»: the form, or this section where the
+// form cannot open yet (still reading, or support sets the account up first).
+function open() {
+  if (view.value?.canSave) return edit()
+  section.value?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
+}
+defineExpose({ open })
 // The form's next step (support) once it is closed: support's dialog never
 // opens under the modal sheet.
 async function sheetAct(key) {

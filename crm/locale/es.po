@@ -55620,3 +55620,33 @@ msgstr "Elige el día en que termina."
 # The Ventas section's label (SidebarEntry and «Más» translate it without a context).
 msgid "Seasons"
 msgstr "Temporadas"
+
+#: frontend/src/components/cuenta/FacturaSheet.vue
+msgctxt "Cuenta"
+msgid "Invoice this payment"
+msgstr "Facturar este pago"
+
+#: frontend/src/components/cuenta/FacturaSheet.vue
+msgctxt "Cuenta"
+msgid "Fill in tax details"
+msgstr "Llenar datos fiscales"
+
+#: frontend/src/components/cuenta/FacturaSheet.vue
+msgctxt "Cuenta"
+msgid "For {0}. Ask for it by {1}."
+msgstr "A nombre de {0}. Pídela hasta el {1}."
+
+#: frontend/src/components/cuenta/FacturaSheet.vue
+msgctxt "Cuenta"
+msgid "For {0}."
+msgstr "A nombre de {0}."
+
+#: frontend/src/components/cuenta/FacturaSheet.vue
+msgctxt "Cuenta"
+msgid "To invoice this payment, fill in your tax details first. Ask for it by {0}."
+msgstr "Para facturar este pago, primero llena tus datos fiscales. Pídela hasta el {0}."
+
+#: frontend/src/components/cuenta/FacturaSheet.vue
+msgctxt "Cuenta"
+msgid "To invoice this payment, fill in your tax details first."
+msgstr "Para facturar este pago, primero llena tus datos fiscales."

@@ -1,5 +1,6 @@
 // One invoice in detail (capability «invoice_detail», Boat
-// tenant_portal.invoice_detail through miplan.call) and Mi cuenta's «Historial»
+// tenant_portal.invoice_detail through miplan.call), with «Facturar este pago»
+// where Boat offers it (capability «payment_cfdi»), and Mi cuenta's «Historial»
 // (capability «history», my_history), in the owner's words. Boat writes the
 // line labels and the history titles in es-MX and splits the IVA out of the
 // total; nothing here computes money. Only the fields named here are read,
@@ -89,6 +90,28 @@ function cfdiNote(inv) {
 }
 
 /**
+ * «Facturar este pago» (capability «payment_cfdi»): Boat's cfdi_request for a
+ * paid invoice without a CFDI, or null when Boat offers none. deadline: the
+ * last day to ask, in words; receptor: «Razón social (RFC)» from the Datos
+ * fiscales Boat holds, '' when they are missing; pending / failed: a request
+ * on its way or one Muelle could not stamp, with Boat's sentence.
+ */
+export function requestView(inv, now = new Date()) {
+  const request = inv?.cfdi_request
+  if (!request || typeof request !== 'object') return null
+  const who = request.receptor
+  const rfc = text(who?.rfc)
+  const name = text(who?.razon_social)
+  return {
+    deadline: longDate(request.deadline, now),
+    receptor: rfc ? (name ? `${name} (${rfc})` : rfc) : '',
+    pending: request.state === 'pending',
+    failed: request.state === 'failed',
+    message: text(request.message),
+  }
+}
+
+/**
  * The sheet's content, or null when Boat did not answer an invoice: title,
  * status line, total with the IVA inside it, the lines it charges, the credits,
  * discount and refunds as their own rows, the period, and the fiscal files.
@@ -117,6 +140,7 @@ export function detailView(answer, now = new Date()) {
       }
     })
   const kinds = cfdiKinds(inv)
+  const request = requestView(inv, now)
   return {
     title: monthTitle(inv.period_start),
     status: statusLine(inv, now, credits.length > 0),
@@ -133,6 +157,7 @@ export function detailView(answer, now = new Date()) {
     cfdi: kinds,
     cfdiNote: kinds.length ? '' : cfdiNote(inv),
     receipt: inv.receipt === true,
+    request: kinds.length ? null : request,
   }
 }
 

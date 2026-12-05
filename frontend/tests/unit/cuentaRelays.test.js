@@ -69,6 +69,8 @@ const SELF_SERVICE = new Set([
   // Reads: one invoice in detail and the account's «Historial».
   'invoice_detail',
   'my_history',
+  // «Facturar este pago» in an invoice's detail: Boat queues the CFDI; no money moves.
+  'request_payment_cfdi',
   // A read: «Salud de tu sistema» in Resumen.
   'site_health',
   // «Contactos»: who else receives Muelle's emails, each new address verified by a code.

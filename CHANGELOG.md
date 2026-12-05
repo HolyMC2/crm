@@ -2,6 +2,14 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-05 — «Facturar este pago» in an invoice's detail (lane cuenta-cfdi-muelle, with boat and doco; not deployed)
+
+- **Why:** CUENTA-40: a paid Muelle invoice without a CFDI had no way to ask for one but support.
+- **Change:** with Boat's capability `payment_cfdi`, `FacturaSheet` shows Boat's `cfdi_request` on a paid invoice without a CFDI: «A nombre de Acme (RFC). Pídela hasta el 30 de noviembre.» and the one filled action «Facturar este pago», which calls `seam('request_payment_cfdi', {invoice})` and reads the invoice again (its CFDI then reads «en proceso» with Boat's sentence); a refusal shows Boat's sentence in the sheet. Without Datos fiscales the line says so and the filled action is «Llenar datos fiscales», which closes the sheet and opens the Datos fiscales form (`DatosFiscales` exposes `open`). `facturaDetalle.requestView` reads the offer; nothing here computes the window or the receptor.
+- **Tests:** `tests/unit/cuentaDetalleHistorial.test.js` (+8: the view, the sheet asks Boat and reads again, no offer without the capability, a refusal, Datos fiscales first, no form to open); `cuentaRelays.test.js` lists the seam. es.po carries the six new strings.
+- **Owed:** the doco-mirror walk at 412 px while the lab is down (F-83).
+- **Migrate:** none. Rollback: revert.
+
 ## 2026-12-05 — A page of leads and deals is checked with one query, and «Limpiados» opens a «Sin asignar» chat the assistant cleared (lane bandeja-arreglos, with doco_marketing and muelle; not deployed)
 
 - **Why:** `has_lead_permission`/`has_deal_permission` ran one query per record, so a list that checks each row (doco_marketing's Deals list columns, Contact 360) cost a query per deal and per lead. And doco_marketing now clears a «Sin asignar» chat's wait when its assistant lets a bare «ok» pass, and lists it in «Limpiados», whose rows only opened records.

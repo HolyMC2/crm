@@ -71,6 +71,7 @@ import {
   detailView,
   historyDetails,
   historyRows,
+  requestView,
   siteWhen,
 } from '@/components/cuenta/facturaDetalle'
 import { fiscalPending } from '@/components/cuenta/facturacion'
@@ -716,5 +717,217 @@ describe('Mi cuenta › Historial', () => {
       ),
     ).toEqual(['It did not go through'])
     expect(failed.textContent).toContain('$149.00 a month, IVA included')
+  })
+})
+
+// «Facturar este pago» (capability «payment_cfdi»): a paid invoice without a
+// CFDI, inside its month, says whom Boat issues it to and until when, and its
+// one filled action asks Boat for it (or opens Datos fiscales when Boat holds
+// none). Boat decides the window and the receptor; nothing here computes them.
+const REQUEST = {
+  deadline: '2026-11-30',
+  receptor: { rfc: 'AAA010101AAA', razon_social: 'Acme Reparaciones' },
+  state: null,
+  message: '',
+}
+const UNSTAMPED = {
+  ok: true,
+  invoice: {
+    ...DETAIL.invoice,
+    name: 'INV-MU-2026-00011',
+    period_start: '2026-11-01',
+    period_end: '2026-11-30',
+    cfdi_state: 'none',
+    cfdi_pdf: false,
+    cfdi_xml: false,
+    cfdi_request: REQUEST,
+  },
+}
+const withRequest = (request, extra = {}) => ({
+  ok: true,
+  invoice: { ...UNSTAMPED.invoice, cfdi_request: request, ...extra },
+})
+const PAID_NOVEMBER = [
+  {
+    name: 'INV-MU-2026-00011',
+    status: 'Paid',
+    period_start: '2026-11-01',
+    amount_mxn: 940.6,
+    payment_date: '2026-11-05',
+    cfdi_state: 'none',
+  },
+]
+
+describe('Facturar este pago › the view', () => {
+  it('names whom the CFDI is for and the last day to ask, in words', () => {
+    const view = detailView(UNSTAMPED, NOW)
+    expect(view.request).toEqual({
+      deadline: '30 de noviembre',
+      receptor: 'Acme Reparaciones (AAA010101AAA)',
+      pending: false,
+      failed: false,
+      message: '',
+    })
+    expect(view.cfdiNote).toBe('Fiscal invoice pending')
+  })
+
+  it('no offer when Boat sends none, and none on a stamped invoice', () => {
+    expect(detailView(withRequest(null), NOW).request).toBeNull()
+    expect(detailView(withRequest(null), NOW).cfdiNote).toBe(
+      'Fiscal invoice pending',
+    )
+    expect(
+      detailView(
+        withRequest(REQUEST, { cfdi_state: 'stamped', cfdi_xml: true }),
+        NOW,
+      ).request,
+    ).toBeNull()
+  })
+
+  it('missing Datos fiscales read as no receptor; a request on its way says so', () => {
+    expect(
+      requestView({ cfdi_request: { ...REQUEST, receptor: null } }, NOW),
+    ).toMatchObject({ receptor: '', pending: false })
+    expect(
+      requestView(
+        {
+          cfdi_request: {
+            ...REQUEST,
+            state: 'pending',
+            message: 'Estamos emitiendo tu factura.',
+          },
+        },
+        NOW,
+      ),
+    ).toMatchObject({ pending: true, message: 'Estamos emitiendo tu factura.' })
+  })
+})
+
+describe('Facturar este pago › the sheet', () => {
+  async function openPaid(capabilities, answers) {
+    for (const [method, answer] of Object.entries(answers))
+      if (typeof answer !== 'function') answers[method] = () => answer
+    state.seam.mockImplementation(async (method, payload) =>
+      answers[method] ? answers[method](payload) : { ok: false },
+    )
+    mount(CuentaFacturacion, {
+      door: readyDoor(boot(capabilities, PAID_NOVEMBER)),
+    })
+    await flush()
+    root.querySelector('[data-testid="factura-abrir"]').click()
+    await find('[data-testid="detalle-lineas"]')
+    await flush()
+    return document.querySelector('[role="dialog"]')
+  }
+
+  it('says whom it is for and until when, and its one filled action asks Boat', async () => {
+    let detail = UNSTAMPED
+    const dialog = await openPaid(['invoice_detail', 'payment_cfdi'], {
+      invoice_detail: () => detail,
+      request_payment_cfdi: () => {
+        detail = withRequest(
+          {
+            ...REQUEST,
+            state: 'pending',
+            message: 'Estamos emitiendo tu factura.',
+          },
+          { cfdi_state: 'pending' },
+        )
+        return {
+          ok: true,
+          state: 'pending',
+          message: 'Estamos emitiendo tu factura.',
+        }
+      },
+    })
+    expect(
+      dialog.querySelector('[data-testid="detalle-facturar-estado"]')
+        .textContent,
+    ).toContain(
+      'For Acme Reparaciones (AAA010101AAA). Ask for it by 30 de noviembre.',
+    )
+    // The request says where the CFDI stands; no second note beside it.
+    expect(dialog.textContent).not.toContain('Fiscal invoice pending')
+    const act = dialog.querySelector('[data-testid="detalle-facturar"]')
+    expect(act.textContent).toBe('Invoice this payment')
+    expect(act.getAttribute('data-variant')).toBe('solid')
+    act.click()
+    await flush()
+    expect(state.seam).toHaveBeenCalledWith('request_payment_cfdi', {
+      invoice: 'INV-MU-2026-00011',
+    })
+    // Read again: the CFDI is on its way and nothing is offered twice.
+    expect(
+      state.seam.mock.calls.filter(([m]) => m === 'invoice_detail'),
+    ).toHaveLength(2)
+    const now = document.querySelector('[role="dialog"]')
+    expect(now.querySelector('[data-testid="detalle-facturar"]')).toBeNull()
+    expect(now.textContent).toContain('Estamos emitiendo tu factura.')
+    expect(now.textContent).not.toContain('INV-MU')
+  })
+
+  it('without the capability Boat’s offer is not shown', async () => {
+    const dialog = await openPaid(['invoice_detail'], {
+      invoice_detail: UNSTAMPED,
+    })
+    expect(dialog.querySelector('[data-testid="detalle-facturar"]')).toBeNull()
+    expect(dialog.textContent).toContain('Fiscal invoice pending')
+  })
+
+  it('a refusal says Boat’s sentence in the sheet', async () => {
+    const dialog = await openPaid(['invoice_detail', 'payment_cfdi'], {
+      invoice_detail: UNSTAMPED,
+      request_payment_cfdi: {
+        ok: false,
+        reason: 'window_closed',
+        message: 'El plazo para pedir la factura de este pago terminó.',
+        next: 'support',
+      },
+    })
+    dialog.querySelector('[data-testid="detalle-facturar"]').click()
+    await flush()
+    expect(
+      document.querySelector('[data-testid="detalle-facturar-error"]')
+        .textContent,
+    ).toContain('El plazo para pedir la factura de este pago terminó.')
+  })
+
+  it('without Datos fiscales the filled action opens them', async () => {
+    const dialog = await openPaid(
+      ['invoice_detail', 'payment_cfdi', 'billing_profile'],
+      {
+        invoice_detail: withRequest({ ...REQUEST, receptor: null }),
+        billing_profile: {
+          ok: true,
+          profile: {},
+          fiscal_ready: false,
+          can_save: true,
+          options: { regimenes: [], usos: [] },
+        },
+      },
+    )
+    expect(
+      dialog.querySelector('[data-testid="detalle-facturar-estado"]')
+        .textContent,
+    ).toContain('To invoice this payment, fill in your tax details first.')
+    expect(dialog.querySelector('[data-testid="detalle-facturar"]')).toBeNull()
+    dialog.querySelector('[data-testid="detalle-datos-fiscales"]').click()
+    const form = await find('[role="dialog"][aria-label="Tax details"]')
+    expect(form).not.toBeNull()
+    expect(document.querySelector('[data-testid="factura-detalle"]')).toBeNull()
+    expect(state.seam).not.toHaveBeenCalledWith(
+      'request_payment_cfdi',
+      expect.anything(),
+    )
+  })
+
+  it('with no form to open, Boat’s sentence is all it says', async () => {
+    const dialog = await openPaid(['invoice_detail', 'payment_cfdi'], {
+      invoice_detail: withRequest({ ...REQUEST, receptor: null }),
+    })
+    expect(
+      dialog.querySelector('[data-testid="detalle-datos-fiscales"]'),
+    ).toBeNull()
+    expect(dialog.querySelector('[data-testid="detalle-facturar"]')).toBeNull()
   })
 })
