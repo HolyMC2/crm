@@ -106,6 +106,16 @@ def stub_doco(roles, plan=None, fail=False, linked=True, legacy=False):
 	return {"doco": doco, "doco.docoutils": docoutils, "doco.docoutils.plan_state": module}
 
 
+def older_doco():
+	"""A doco from before plan_state: the package imports, the module does not, even when
+	the bench's real doco (or an earlier test) already imported it in this process."""
+	doco = types.ModuleType("doco")
+	doco.__path__ = []
+	docoutils = types.ModuleType("doco.docoutils")
+	docoutils.__path__ = []
+	return {"doco": doco, "doco.docoutils": docoutils, "doco.docoutils.plan_state": None}
+
+
 def load_cuenta(frappe_stub, doco_modules):
 	modules = {"frappe": frappe_stub, **doco_modules}
 	with patch.dict(sys.modules, modules):
@@ -141,7 +151,7 @@ class TestAccountPermissions(TestCase):
 	def test_without_doco_there_is_no_cuenta(self):
 		self.assertFalse(self.check("owner@example.test", apps=("frappe", "crm")))
 		# Installed but older (no plan_state): still no account to open.
-		self.assertFalse(self.check("owner@example.test", doco={}))
+		self.assertFalse(self.check("owner@example.test", doco=older_doco()))
 
 	def test_perfil_for_every_staff_account(self):
 		for user in ("owner@example.test", "books@example.test", "cashier@example.test"):
