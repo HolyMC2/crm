@@ -2,6 +2,15 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-05 — A page of leads and deals is checked with one query, and «Limpiados» opens a «Sin asignar» chat the assistant cleared (lane bandeja-arreglos, with doco_marketing and muelle; not deployed)
+
+- **Why:** `has_lead_permission`/`has_deal_permission` ran one query per record, so a list that checks each row (doco_marketing's Deals list columns, Contact 360) cost a query per deal and per lead. And doco_marketing now clears a «Sin asignar» chat's wait when its assistant lets a bare «ok» pass, and lists it in «Limpiados», whose rows only opened records.
+- **Change:**
+  - `permissions/org_hierarchy.py`: `batched_record_checks()` (reentrant; answers kept until the outermost scope exits) and `admit(doctype, names, user=None)`: one query (per 500 names) reads which of a page's records the owner, assignment, team and shop condition admits for the user, the same condition the per-record check runs; inside the scope `_has_permission` answers those names from it. A create, an unasked name and another user's check still query. Outside the scope nothing changes.
+  - `LegacyConversationQueue.vue` «Limpiados»: a row with `unassigned` shows the number or Messenger ID and «Sin asignar», and a tap opens that chat (`utils/inboxOrphans.js` `clearedTarget`, `clearedKey`).
+- **Tests:** `permissions/test_org_hierarchy.py` (+4: a batched page answers as each record alone with no query per record, for the manager in the tree, reps, the outsider and Administrator; one query for 2 deals or 6; outside the scope each record is read again; a create, an unasked record and another user are never answered from the batch), 25 green on a muelle-hq lease; `tests/unit/inboxOrphans.test.js` (+2), with `inboxPanes`, `messengerOrigin` (28 passed).
+- **Migrate:** none. Rollback: revert (with doco_marketing's half).
+
 ## 2026-12-05 — A captured payment or póliza opens in the shell, never Desk (lane captura-rutas-shell, with doco; not deployed)
 
 - **Why:** PROD-9: «Abrir borrador» on a capture's review sent a payment or a póliza to the Desk form (`/app/…`, `useCaptura.draftTarget` as a page load); the review's fallback opened a payment under «Cobros» whatever its direction and dropped the capture it came from.
