@@ -55659,3 +55659,313 @@ msgstr "Para facturar este pago, primero llena tus datos fiscales. Pídela hasta
 msgctxt "Cuenta"
 msgid "To invoice this payment, fill in your tax details first."
 msgstr "Para facturar este pago, primero llena tus datos fiscales."
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "Type your company’s RFC."
+msgstr "Escribe el RFC de tu empresa."
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "That is the general public RFC, not your company’s."
+msgstr "Ese es el RFC del público en general, no el de tu empresa."
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "The RFC has 13 characters for a person or 12 for a company."
+msgstr "El RFC tiene 13 caracteres si eres persona física o 12 si es una empresa."
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "The date inside the RFC is not valid."
+msgstr "La fecha dentro del RFC no es válida."
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "The last character of the RFC should be {0}."
+msgstr "El último carácter del RFC debería ser {0}."
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "Type the business name as on your tax certificate."
+msgstr "Escribe tu razón social como aparece en tu constancia."
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "Choose your tax regime."
+msgstr "Elige tu régimen fiscal."
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "The postal code has five digits."
+msgstr "El código postal tiene cinco dígitos."
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "Type the street and number."
+msgstr "Escribe la calle y el número."
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "Type the city."
+msgstr "Escribe la ciudad."
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "Choose your .cer file."
+msgstr "Elige tu archivo .cer."
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "This is not a .cer file."
+msgstr "Este no es un archivo .cer."
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "This file is too big to be a CSD."
+msgstr "Este archivo es demasiado grande para ser un CSD."
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "Choose your .key file."
+msgstr "Elige tu archivo .key."
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "This is not a .key file."
+msgstr "Este no es un archivo .key."
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "Type your CSD password."
+msgstr "Escribe la contraseña de tu CSD."
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "Tax details"
+msgstr "Datos fiscales"
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "Digital seal certificate (CSD)"
+msgstr "Certificado de sello digital (CSD)"
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "Carta Manifiesto"
+msgstr "Carta Manifiesto"
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "Test"
+msgstr "Probar"
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "Stamping settings"
+msgstr "Ajustes del timbrado"
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "Done"
+msgstr "Listo"
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "Next"
+msgstr "Sigue"
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "Not needed in test mode"
+msgstr "No se pide en pruebas"
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "Waiting"
+msgstr "En espera"
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "Pending"
+msgstr "Pendiente"
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "Live"
+msgstr "En vivo"
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "Test mode"
+msgstr "Pruebas"
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "It worked"
+msgstr "Salió bien"
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "It did not work"
+msgstr "No salió"
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "Only the owner changes electronic invoicing."
+msgstr "Sólo el dueño cambia la facturación electrónica."
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "It did not go through. Try again."
+msgstr "No se pudo. Intenta de nuevo."
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "Electronic invoicing"
+msgstr "Facturación electrónica"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "Electronic invoicing is not connected yet."
+msgstr "Tu facturación electrónica todavía no está conectada."
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "Open My account"
+msgstr "Abrir Mi cuenta"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "Your Muelle password"
+msgstr "Tu contraseña de Muelle"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "Read my tax certificate"
+msgstr "Leer mi constancia"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "RFC"
+msgstr "RFC"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "Your RFC comes with your CSD."
+msgstr "Tu RFC viene con tu CSD."
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "Business name"
+msgstr "Razón social"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "Tax regime"
+msgstr "Régimen fiscal"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "Choose your tax regime"
+msgstr "Elige tu régimen fiscal"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "Postal code"
+msgstr "Código postal"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "Street and number"
+msgstr "Calle y número"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "City"
+msgstr "Ciudad"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "Expires {0}"
+msgstr "Vence el {0}"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid ".cer file"
+msgstr "Archivo .cer"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid ".key file"
+msgstr "Archivo .key"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "Choose"
+msgstr "Elegir"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "CSD password"
+msgstr "Contraseña del CSD"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "Open it in another window"
+msgstr "Ábrela en otra ventana"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "Stamp when you charge"
+msgstr "Timbrar al cobrar"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "Self-invoicing for your customers"
+msgstr "Autofactura para tus clientes"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "Invoice series"
+msgstr "Serie de tus facturas"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "Electronic invoicing could not open. Try again."
+msgstr "La facturación electrónica no abrió. Intenta de nuevo."
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "Type your password."
+msgstr "Escribe tu contraseña."
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "That password is not right."
+msgstr "Esa contraseña no es correcta."
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "Check what we read and save it."
+msgstr "Revisa lo que leímos y guárdalo."
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "Confirm"
+msgstr "Confirmar"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "Save tax details"
+msgstr "Guardar datos fiscales"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "Upload CSD"
+msgstr "Subir CSD"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "I signed it"
+msgstr "Ya la firmé"

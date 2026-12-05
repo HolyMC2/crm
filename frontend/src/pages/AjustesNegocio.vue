@@ -5,7 +5,8 @@
        ?ajuste=<key> brings that row (or the first «<key>:…», one per shop)
        into view, focuses it and washes it once in the accent (the shell's
        [data-fresh]) so the owner sees which switch it is: another page's
-       «change it here». -->
+       «change it here». ?hoja=facturacion opens «Facturación electrónica»
+       (the fiscal app's row, Primeros pasos and the Desk card link here). -->
   <div class="flex min-h-0 min-w-0 flex-1 flex-col" data-ajustes-negocio>
     <AppBar
       v-if="isPhone"
@@ -314,19 +315,27 @@
         </template>
       </div>
     </div>
+    <FacturacionSheet
+      v-if="facturacionMounted"
+      :open="hoja === HOJA_FACTURACION"
+      @close="closeHoja"
+      @changed="load"
+    />
   </div>
 </template>
 
 <script setup>
 import {
   computed,
+  defineAsyncComponent,
   nextTick,
   onBeforeUnmount,
   onMounted,
   reactive,
   ref,
+  watch,
 } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { Button, call, toast } from 'frappe-ui'
 import { AppBar, chipClass } from '@/components/ui'
 import AjustesSwitch from '@/components/ajustes/AjustesSwitch.vue'
@@ -338,6 +347,29 @@ import { loadShell } from '@/composables/muelleShell'
 
 const API = 'crm.api.business_settings.'
 const route = useRoute()
+const router = useRouter()
+// «Facturación electrónica» mounts on its first open (?hoja=facturacion).
+const FacturacionSheet = defineAsyncComponent(
+  () => import('@/components/ajustes/FacturacionSheet.vue'),
+)
+const HOJA_FACTURACION = 'facturacion'
+const hoja = ref('')
+const facturacionMounted = ref(false)
+// A link (the row above, Primeros pasos, the Desk card) opens the sheet and
+// leaves the address clean, so back and a reload do not open it again. The
+// address is cleaned first: the kit closes every open sheet on a navigation.
+async function followHoja() {
+  if (route?.query?.hoja !== HOJA_FACTURACION) return
+  const query = { ...route.query }
+  delete query.hoja
+  await router.replace({ query }).catch(() => {})
+  facturacionMounted.value = true
+  hoja.value = HOJA_FACTURACION
+}
+watch(() => route?.query?.hoja, followHoja, { immediate: true })
+function closeHoja() {
+  hoja.value = ''
+}
 const state = ref(null)
 const problem = ref('')
 const query = ref('')

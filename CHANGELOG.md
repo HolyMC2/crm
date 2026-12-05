@@ -2,6 +2,14 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-05 — «Facturación electrónica» in Ajustes del negocio: the owner turns on CFDI stamping from the phone (lane timbrado-spa, with erpnext_mexico_compliance and abordo; not deployed)
+
+- **Why:** a tenant's owner could only activate stamping in the Desk wizard (CUENTA-52); tenant CFDI is sold since 11-24 (SELL-16).
+- **Change:** `/negocio?hoja=facturacion` opens `components/ajustes/FacturacionSheet.vue` over the fiscal app's one read (`facturacion_electronica.preparacion`): Datos fiscales (read from the constancia PDF, then RFC with its SAT check digit, business name, régimen of the RFC's persona type, CP; street and city only for a company without an address), the CSD (.cer, .key, password, through the same `alta_timbrado.subir_csd` as the Desk card), the Carta Manifiesto in the provider's frame with «Ya la firmé», «Probar» (a sandbox invoice in test mode, a check of the account live) and «Timbrar al cobrar», «Autofactura para tus clientes» and the invoice series. One step open at a time, its action in the foot; test mode shows the CSD and the Carta Manifiesto as not needed. A change of who the invoices are issued to asks for the owner's password in place and then runs again by itself. The row shows where the fiscal app is installed and the platform supplied the stamping key; only the owner changes it.
+- **Ajustes del negocio:** a `get` / `set` row may list `covers` (`[[doctype, field]]`): those Single Checks leave «every other switch», and a write to one goes through the row's setter, so «Timbrar al cobrar» and «Autofactura» keep their readiness rule on the page and through the owner bot's `ajuste_del_negocio`.
+- **Tests:** `tests/unit/facturacion.test.js` (15: the RFC check digit, the form, the steps, a fresh test-mode tenant from tax details through the password, «Probar» and the switch; the constancia; a live CSD step; a non-owner; not connected), `tests/unit/ajustesNegocio.test.js` (+2), `crm/tests/test_business_settings.py` (+2).
+- **Migrate:** none. Rollback: revert.
+
 ## 2026-12-05 — Ajustes del negocio gets a «select» row: one choice among options, or a set of options each on or off (lane caja-ajustes-spa, with posawesome, doco and boat; not deployed)
 
 - **Why:** register settings that only had a Desk field (who opens «Pregúntale a Muelle» at a register, what a scale's label carries, the item groups with variable price, the server review, a store's to-dos) are choices, not switches; Ajustes del negocio drew only switches, screens and the palette (pos-register-settings-spa, PROD-16/19/21).

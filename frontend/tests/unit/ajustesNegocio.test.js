@@ -37,6 +37,24 @@ vi.mock('@/composables/muelleShell', () => ({
   loadShell: (...args) => shell.load(...args),
 }))
 
+vi.mock('@/components/ajustes/FacturacionSheet.vue', async () => {
+  const { h } = await import('vue')
+  return {
+    __esModule: true,
+    default: {
+      props: ['open'],
+      emits: ['close', 'changed'],
+      setup:
+        (props, { emit }) =>
+        () =>
+          h('div', {
+            'data-sheet-facturacion': String(props.open),
+            onClick: () => emit('close'),
+          }),
+    },
+  }
+})
+
 import AjustesNegocio from '@/pages/AjustesNegocio.vue'
 
 globalThis.__ ??= (text, args = []) =>
@@ -134,6 +152,24 @@ afterEach(() => {
 })
 
 describe('Ajustes del negocio', () => {
+  it('opens «Facturación electrónica» from ?hoja=facturacion and leaves the address clean', async () => {
+    await mount({ hoja: 'facturacion', ajuste: 'x' })
+    await vi.dynamicImportSettled()
+    await flush()
+    const sheet = $('[data-sheet-facturacion]')
+    expect(sheet?.dataset.sheetFacturacion).toBe('true')
+    const route = app.config.globalProperties.$router.currentRoute.value
+    expect(route.query).toEqual({ ajuste: 'x' })
+    sheet.click()
+    await flush()
+    expect($('[data-sheet-facturacion]').dataset.sheetFacturacion).toBe('false')
+  })
+
+  it('mounts no sheet without the link', async () => {
+    await mount()
+    expect($('[data-sheet-facturacion]')).toBeNull()
+  })
+
   it('shows the apps’ rows by area, with what each one does now', async () => {
     await mount()
     expect(state.call).toHaveBeenCalledWith('crm.api.business_settings.page')

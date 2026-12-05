@@ -22,6 +22,10 @@ Two kinds of rows:
   value, ``set(value, **args)`` stores it). With ``multiple`` it is a set of
   options each on or off (``get`` returns the list of those on, ``set(value,
   on, **args)`` turns one), for one choice per record of many (an item group).
+  A ``get`` / ``set`` row that stands for Check fields of a Single lists them in
+  ``covers`` (``[[doctype, field], …]``): those fields leave «every other
+  switch» below, and a write to one goes through the row's own setter, so the
+  app's rules for turning it on hold everywhere.
 * **Every other switch** — the Check fields of the settings Singles of the
   installed Muelle apps (Frappe and ERPNext stay in Desk), with their own label
   and description. A new setting shows up here without anybody listing it.
@@ -127,9 +131,18 @@ def _resolve(row, provider) -> dict | None:
 			frappe.logger("crm.business_settings").exception(f"Setting {out['key']} could not be read")
 			frappe.clear_last_message()
 			return None
-		out.update(value=value, can_change=bool(row.get("can_change", True)))
+		out.update(value=value, can_change=bool(row.get("can_change", True)), covers=_covers(row))
 		return out
 	return None
+
+
+def _covers(row) -> list[list[str]]:
+	"""The Single Check fields a ``get`` / ``set`` row stands for: ``[[doctype, field], …]``."""
+	out = []
+	for pair in row.get("covers") or []:
+		if isinstance(pair, list | tuple) and len(pair) == 2 and all(isinstance(part, str) for part in pair):
+			out.append([pair[0], pair[1]])
+	return out
 
 
 def _options(row) -> list[dict]:
@@ -292,13 +305,21 @@ def _single_check(doctype, field) -> bool:
 def page() -> dict:
 	rows = curated()
 	taken = {(row["doctype"], row["field"]) for row in rows if row.get("doctype") and row.get("field")}
+	taken |= {tuple(pair) for row in rows for pair in row.get("covers") or ()}
 	return {"areas": areas(), "curated": rows, "advanced": advanced(skip=taken)}
 
 
 def set_switch(key: str, value) -> dict:
 	"""Turn a curated switch (by key) or a Single's Check (``Doctype:field``) on or off."""
 	value = _boolean(value)
-	row = next((row for row in curated() if row["key"] == key), None)
+	rows = curated()
+	row = next((row for row in rows if row["key"] == key), None)
+	if row is None:
+		# A Single's Check that a curated row stands for changes through that row.
+		pair = list(cstr(key).partition(":")[::2])
+		row = next((row for row in rows if pair in (row.get("covers") or [])), None)
+		if row:
+			return {**set_switch(row["key"], value), "key": key}
 	if row and row["kind"] != "switch":
 		frappe.throw(_("That setting does not exist."))
 	if row and row["kind"] == "switch" and not row.get("doctype"):

@@ -34,6 +34,15 @@ def stand_in_rows():
 			"set": "crm.tests.test_business_settings.stand_in_set",
 		},
 		{
+			"key": "demo.guarded",
+			"area": "ventas",
+			"kind": "switch",
+			"label": "Con reglas",
+			"get": "crm.tests.test_business_settings.stand_in_guarded_get",
+			"set": "crm.tests.test_business_settings.stand_in_guarded_set",
+			"covers": [["FCRM Settings", "update_timestamp_on_new_communication"], "not a pair"],
+		},
+		{
 			"key": "demo.single",
 			"area": "nowhere",
 			"kind": "switch",
@@ -146,6 +155,16 @@ def stand_in_set(value):
 	STATE["value"] = bool(value)
 
 
+def stand_in_guarded_get():
+	return STATE.get("guarded", False)
+
+
+def stand_in_guarded_set(value):
+	if value and not STATE.get("ready"):
+		frappe.throw("Primero termina de activarlo.")
+	STATE["guarded"] = bool(value)
+
+
 def stand_in_level_get():
 	return STATE["level"]
 
@@ -178,6 +197,8 @@ class TestBusinessSettings(IntegrationTestCase):
 		STATE["registers"] = {}
 		STATE["level"] = "Encargados"
 		STATE["groups"] = set()
+		STATE["guarded"] = False
+		STATE["ready"] = False
 		self.original = frappe.db.get_single_value("FCRM Settings", "auto_mark_replied_on_response")
 		self.calendar = frappe.db.get_single_value("FCRM Settings", "default_calendar_view")
 		paths = patch.object(hub, "_paths", return_value=["demo.rows"])
@@ -199,6 +220,7 @@ class TestBusinessSettings(IntegrationTestCase):
 			{
 				"demo.screen",
 				"demo.custom",
+				"demo.guarded",
 				"demo.single",
 				"demo.color",
 				"demo.register.Norte",
@@ -227,6 +249,29 @@ class TestBusinessSettings(IntegrationTestCase):
 		self.assertNotIn("FCRM Settings:auto_mark_replied_on_response", keys)
 		self.assertTrue(all(row["app"] not in hub.SKIPPED_APPS for row in page["advanced"]))
 		self.assertTrue(all(":" in key for key in keys))
+
+	def test_a_row_that_covers_a_settings_check_takes_it_out_of_every_other_switch(self):
+		page = hub.page()
+		keys = {row["key"] for row in page["advanced"]}
+		self.assertNotIn("FCRM Settings:update_timestamp_on_new_communication", keys)
+		guarded = next(row for row in page["curated"] if row["key"] == "demo.guarded")
+		self.assertEqual(guarded["covers"], [["FCRM Settings", "update_timestamp_on_new_communication"]])
+
+	def test_a_covered_check_is_written_through_its_row_and_its_rules(self):
+		before = frappe.db.get_single_value("FCRM Settings", "update_timestamp_on_new_communication")
+		with self.assertRaises(frappe.ValidationError):
+			hub.set_switch("FCRM Settings:update_timestamp_on_new_communication", 1)
+		self.assertFalse(STATE["guarded"])
+		STATE["ready"] = True
+		answer = hub.set_switch("FCRM Settings:update_timestamp_on_new_communication", 1)
+		self.assertEqual(
+			answer, {"key": "FCRM Settings:update_timestamp_on_new_communication", "value": True}
+		)
+		self.assertTrue(STATE["guarded"])
+		# The row's own setter decides; the Single itself was not written here.
+		self.assertEqual(
+			frappe.db.get_single_value("FCRM Settings", "update_timestamp_on_new_communication"), before
+		)
 
 	def test_a_custom_switch_is_written_by_its_app(self):
 		answer = hub.set_switch("demo.custom", 1)
