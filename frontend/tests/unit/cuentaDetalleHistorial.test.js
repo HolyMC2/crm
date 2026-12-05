@@ -866,6 +866,20 @@ describe('Facturar este pago › the sheet', () => {
     expect(now.textContent).not.toContain('INV-MU')
   })
 
+  it('a buyer with an RFC has no deadline: the line names only whom it is for', async () => {
+    const dialog = await openPaid(['invoice_detail', 'payment_cfdi'], {
+      invoice_detail: withRequest({ ...REQUEST, deadline: null }),
+    })
+    const line = dialog.querySelector(
+      '[data-testid="detalle-facturar-estado"]',
+    ).textContent
+    expect(line).toContain('For Acme Reparaciones (AAA010101AAA).')
+    expect(line).not.toContain('Ask for it by')
+    expect(
+      dialog.querySelector('[data-testid="detalle-facturar"]').textContent,
+    ).toBe('Invoice this payment')
+  })
+
   it('without the capability Boat’s offer is not shown', async () => {
     const dialog = await openPaid(['invoice_detail'], {
       invoice_detail: UNSTAMPED,
