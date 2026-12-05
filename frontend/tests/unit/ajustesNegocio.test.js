@@ -391,11 +391,7 @@ const GROUPS = {
 const withChoices = (level = {}, groups = {}) => ({
   ...PAGE,
   areas: [...PAGE.areas, { key: 'caja', label: 'Caja' }],
-  curated: [
-    ...PAGE.curated,
-    { ...LEVEL, ...level },
-    { ...GROUPS, ...groups },
-  ],
+  curated: [...PAGE.curated, { ...LEVEL, ...level }, { ...GROUPS, ...groups }],
 })
 const option = (key, value) =>
   $$(`[data-negocio="${key}"] [data-opcion]`).find(
@@ -428,9 +424,7 @@ describe('Ajustes del negocio › a choice among options', () => {
       'crm.api.business_settings.set_choice',
       { key: LEVEL.key, value: 'Todos' },
     )
-    expect(option(LEVEL.key, 'Todos').getAttribute('aria-checked')).toBe(
-      'true',
-    )
+    expect(option(LEVEL.key, 'Todos').getAttribute('aria-checked')).toBe('true')
     expect($(`[data-negocio="${LEVEL.key}"]`).textContent).toContain(
       'Todos los de la caja lo abren.',
     )
