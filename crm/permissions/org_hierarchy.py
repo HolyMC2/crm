@@ -1,6 +1,8 @@
 # Copyright (c) 2026, Frappe Technologies Pvt. Ltd. and contributors
 # For license information, please see license.txt
 
+from contextlib import contextmanager
+
 import frappe
 from frappe.utils.caching import request_cache
 
@@ -180,6 +182,10 @@ def _has_permission(doc, ptype, user, doctype: str) -> bool | None:
 	if ptype == "create" or not doc.name:
 		return True
 
+	known = _batched_verdict(user, doctype, doc.name)
+	if known is not None:
+		return known
+
 	in_tree = hierarchy_enabled() and _in_hierarchy(user)
 	if "Sales Manager" in roles and not in_tree:
 		return True
@@ -189,6 +195,57 @@ def _has_permission(doc, ptype, user, doctype: str) -> bool | None:
 	return bool(
 		frappe.qb.from_(DT).select(DT.name).where(DT.name == doc.name).where(conditions).limit(1).run()
 	)
+
+
+# A page of records (a list, a contact's deals) asks the check above once per record,
+# and each ask is a query. Inside `batched_record_checks()`, `admit` reads the answer
+# for a whole page with one query, and the check answers those names from it.
+_BATCH = "crm_record_check_batch"
+_BATCH_CHUNK = 500
+
+
+@contextmanager
+def batched_record_checks():
+	"""Reentrant; the answers belong to the outermost scope and go when it exits."""
+	if getattr(frappe.local, _BATCH, None) is not None:
+		yield
+		return
+	setattr(frappe.local, _BATCH, {})
+	try:
+		yield
+	finally:
+		setattr(frappe.local, _BATCH, None)
+
+
+def admit(doctype: str, names, user: str | None = None) -> None:
+	"""Decide the owner, assignment and team check of `user` for each of `names` in one
+	query (per 500 names). Nothing outside batched_record_checks() or for a doctype the
+	hierarchy does not scope."""
+	memo = getattr(frappe.local, _BATCH, None)
+	if memo is None or doctype not in _OWNER_FIELDS:
+		return
+	user = user or frappe.session.user
+	verdicts = memo.setdefault((user, doctype), {})
+	todo = [name for name in dict.fromkeys(names) if name and name not in verdicts]
+	if not todo:
+		return
+	conditions = _permission_query_conditions(user, doctype)
+	if isinstance(conditions, str):
+		# Administrator, System Manager, a Sales Manager outside the tree: no condition.
+		verdicts.update(dict.fromkeys(todo, True))
+		return
+	DT = frappe.qb.DocType(doctype)
+	for start in range(0, len(todo), _BATCH_CHUNK):
+		chunk = todo[start : start + _BATCH_CHUNK]
+		found = set(
+			frappe.qb.from_(DT).select(DT.name).where(DT.name.isin(chunk)).where(conditions).run(pluck=True)
+		)
+		verdicts.update((name, name in found) for name in chunk)
+
+
+def _batched_verdict(user: str, doctype: str, name: str) -> bool | None:
+	memo = getattr(frappe.local, _BATCH, None)
+	return None if memo is None else memo.get((user, doctype), {}).get(name)
 
 
 def has_lead_permission(doc, ptype, user):

@@ -1,12 +1,16 @@
 # Copyright (c) 2026, Frappe Technologies Pvt. Ltd. and contributors
 # For license information, please see license.txt
 
+from unittest import mock
+
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.nestedset import rebuild_tree
 
 from crm.api.activities import get_activities
 from crm.permissions.org_hierarchy import (
+	admit,
+	batched_record_checks,
 	get_call_log_permission_query_conditions,
 	get_deal_permission_query_conditions,
 	get_lead_permission_query_conditions,
@@ -208,6 +212,87 @@ class TestOrgHierarchy(IntegrationTestCase):
 		# Call logs and every other user keep the hierarchy scope.
 		self.assertTrue(get_call_log_permission_query_conditions(reader.name))
 		self.assertFalse(has_lead_permission(lead, "read", "outsider@hier.test"))
+
+	# ------------------------------------------------------------------
+	# Batched record checks
+	# ------------------------------------------------------------------
+
+	def page(self):
+		"""Leads and deals of every owner, one lead assigned to the outsider, one cancelled."""
+		leads = [make_lead(owner) for owner in ("rep1@hier.test", "rep2@hier.test", "outsider@hier.test")]
+		assign_todo("CRM Lead", leads[0].name, "outsider@hier.test")
+		assign_todo("CRM Lead", leads[1].name, "outsider@hier.test", status="Cancelled")
+		deals = [make_deal(owner) for owner in ("rep1@hier.test", "rep2@hier.test", "outsider@hier.test")]
+		return [("CRM Lead", has_lead_permission, lead) for lead in leads] + [
+			("CRM Deal", has_deal_permission, deal) for deal in deals
+		]
+
+	USERS = ("manager@hier.test", "rep1@hier.test", "rep2@hier.test", "outsider@hier.test", "Administrator")
+
+	def test_a_batched_page_answers_as_each_record_alone_with_one_query(self):
+		page = self.page()
+		alone = {
+			(user, doc.name): check(doc, "read", user) for user in self.USERS for _dt, check, doc in page
+		}
+		for user in self.USERS:
+			with self.subTest(user=user), batched_record_checks():
+				for doctype in ("CRM Lead", "CRM Deal"):
+					admit(doctype, [doc.name for dt, _check, doc in page if dt == doctype], user)
+				with mock.patch.object(frappe.db, "sql", side_effect=AssertionError("a query per record")):
+					for _dt, check, doc in page:
+						self.assertEqual(check(doc, "read", user), alone[(user, doc.name)], doc.name)
+		# The page is mixed: the comparison covers both answers.
+		self.assertEqual(set(alone.values()), {True, False})
+
+	def test_one_query_decides_a_page_of_any_size(self):
+		few, many = (
+			[make_deal("rep1@hier.test") for _ in range(2)],
+			[make_deal("rep2@hier.test") for _ in range(6)],
+		)
+
+		def statements(deals):
+			real, calls = frappe.db.sql, []
+
+			def counting(*args, **kwargs):
+				calls.append(args)
+				return real(*args, **kwargs)
+
+			with batched_record_checks(), mock.patch.object(frappe.db, "sql", side_effect=counting):
+				admit("CRM Deal", [deal.name for deal in deals], "manager@hier.test")
+				for deal in deals:
+					self.assertTrue(has_deal_permission(deal, "read", "manager@hier.test"))
+			return len(calls)
+
+		statements(few)  # warm the settings and role caches
+		self.assertEqual(statements(few), statements(many))
+
+	def test_outside_the_scope_each_record_is_read_again(self):
+		lead = make_lead("rep1@hier.test")
+		admit("CRM Lead", [lead.name], "rep2@hier.test")  # outside a scope: remembers nothing
+		with mock.patch.object(frappe.db, "sql", wraps=frappe.db.sql) as sql:
+			self.assertFalse(has_lead_permission(lead, "read", "rep2@hier.test"))
+		self.assertTrue(sql.called)
+		with batched_record_checks():
+			admit("CRM Lead", [lead.name], "rep2@hier.test")
+			frappe.db.set_value("CRM Lead", lead.name, "lead_owner", "rep2@hier.test")
+			lead.reload()
+			# A page is decided once: inside the scope its answer holds, nested scopes too…
+			self.assertFalse(has_lead_permission(lead, "read", "rep2@hier.test"))
+			with batched_record_checks():
+				self.assertFalse(has_lead_permission(lead, "read", "rep2@hier.test"))
+		# …and once the scope ends the record is read again.
+		self.assertTrue(has_lead_permission(lead, "read", "rep2@hier.test"))
+
+	def test_a_batch_never_answers_a_create_or_a_record_it_was_not_asked(self):
+		lead, other = make_lead("rep1@hier.test"), make_lead("rep1@hier.test")
+		with batched_record_checks():
+			admit("CRM Lead", [lead.name], "rep2@hier.test")
+			new = frappe.get_doc({"doctype": "CRM Lead", "lead_owner": "rep2@hier.test"})
+			self.assertTrue(has_lead_permission(new, "create", "rep2@hier.test"))
+			assign_todo("CRM Lead", other.name, "rep2@hier.test")
+			self.assertTrue(has_lead_permission(other, "read", "rep2@hier.test"))
+			# Another user's answers are their own.
+			self.assertTrue(has_lead_permission(lead, "read", "rep1@hier.test"))
 
 	# ------------------------------------------------------------------
 	# Hierarchy disabled
