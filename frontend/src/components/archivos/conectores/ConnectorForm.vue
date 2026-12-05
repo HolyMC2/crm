@@ -215,18 +215,24 @@
         />
       </template>
       <FormControl
-        v-if="!providers.length || form.provider === OTHER_SERVER"
+        v-if="typedServer"
         v-model="form.base_url"
         class="[&_input]:min-h-11 sm:[&_input]:min-h-0"
         type="text"
         inputmode="url"
         autocomplete="off"
         :label="__('Mail server (IMAP)')"
-        :placeholder="__('imaps://mail.yourcompany.mx:993')"
-        :error="shown.base_url"
+        :placeholder="__('imaps://mail.example.com:993')"
+        :error="ownServer ? '' : shown.base_url"
         required
       />
-      <template v-if="!blocked">
+      <!-- A server of the company's own: support allows it first -->
+      <ArchivoGuard
+        v-if="ownServer"
+        :state="ownServerGuard"
+        :copy-text="ownServerRequest"
+      />
+      <template v-if="!stopped">
         <FormControl
           v-model="form.remote_account"
           class="[&_input]:min-h-11 sm:[&_input]:min-h-0"
@@ -272,7 +278,7 @@
     </template>
 
     <label
-      v-if="!form.name && !blocked"
+      v-if="!form.name && !stopped"
       class="flex min-h-11 cursor-pointer items-start gap-3 py-1"
     >
       <input
@@ -304,7 +310,7 @@
         class="min-h-11 sm:min-h-0"
         :label="form.name ? __('Save changes') : __('Save connection')"
         :loading="saving"
-        :disabled="Boolean(blocked)"
+        :disabled="stopped"
       />
       <Button
         class="min-h-11 sm:min-h-0"
@@ -320,6 +326,7 @@ import { computed, reactive, ref } from 'vue'
 import { Button, FormControl } from 'frappe-ui'
 import MailRulesEditor from './MailRulesEditor.vue'
 import RemotePicker from './RemotePicker.vue'
+import ArchivoGuard from '@/components/archivos/ArchivoGuard.vue'
 import { ChipGroup } from '@/components/ui'
 import { archivosApi, problem } from '@/composables/useArchivos'
 import {
@@ -329,6 +336,8 @@ import {
   connectorMethod,
   formFromConnector,
   formProblems,
+  needsSupport,
+  ownServerReason,
   saveValues,
   serverNote,
 } from '@/utils/archivosConectores'
@@ -344,11 +353,20 @@ const props = defineProps({
   providers: { type: Array, default: () => [] },
   // { provider, server, account } for a new mailbox opened from a link.
   preset: { type: Object, default: null },
+  // The company's own servers the site allows (overview.mail_other_servers);
+  // null from an older server, which takes a typed address.
+  otherServers: { type: Array, default: null },
 })
 const emit = defineEmits(['saved', 'cancel', 'load-catalog'])
 
 const form = reactive(
-  formFromConnector(props.connector, props.type, props.providers, props.preset),
+  formFromConnector(
+    props.connector,
+    props.type,
+    props.providers,
+    props.preset,
+    props.otherServers,
+  ),
 )
 const isMailbox = computed(() => form.connector_type === 'Mailbox')
 const chosen = computed(
@@ -361,8 +379,37 @@ const providerOptions = computed(() => [
 const blocked = computed(() =>
   isMailbox.value ? blockedReason(chosen.value, props.providers) : '',
 )
-// A service with several servers (Zoho: personal or own domain, and its region).
+const ownServer = computed(() =>
+  needsSupport(form, props.providers, props.otherServers),
+)
+// Nothing to save: a service that cannot be read, or a server support has not allowed.
+const stopped = computed(() => Boolean(blocked.value) || ownServer.value)
+const typedServer = computed(
+  () =>
+    !props.providers.length ||
+    (form.provider === OTHER_SERVER && !props.otherServers?.length),
+)
+const ownServerGuard = computed(() => ({
+  code: 'own-server',
+  message: ownServerReason(),
+  actions: [{ label: __('Copy message for support'), kind: 'copy' }],
+}))
+const ownServerRequest = computed(() => {
+  const address = String(form.base_url || '').trim()
+  return address
+    ? __(
+        'Please allow our mail server {0} for the invoice mailbox in Archivos.',
+        [address],
+      )
+    : __(
+        'Please allow our own mail server for the invoice mailbox in Archivos.',
+      )
+})
+// A service with several servers (Zoho: personal or own domain, and its
+// region), or the company's own servers the site allows.
 const serverOptions = computed(() => {
+  if (form.provider === OTHER_SERVER)
+    return (props.otherServers || []).map((url) => ({ value: url, label: url }))
   const servers = chosen.value?.servers || []
   if (servers.length < 2) return []
   // The host is what the service's own IMAP settings page shows; the note sets it apart.
@@ -374,12 +421,14 @@ const serverOptions = computed(() => {
 })
 function pickProvider(key) {
   // A second tap on the chosen service keeps it: a mailbox is always on one.
-  if (key) chooseProvider(form, key, props.providers)
+  if (key) chooseProvider(form, key, props.providers, props.otherServers)
 }
 const saving = ref(false),
   saveError = ref(''),
   tried = ref(false)
-const problems = computed(() => formProblems(form, props.providers))
+const problems = computed(() =>
+  formProblems(form, props.providers, props.otherServers),
+)
 // Field errors show after the first try, so an empty new form is not red.
 const shown = computed(() => (tried.value ? problems.value : {}))
 

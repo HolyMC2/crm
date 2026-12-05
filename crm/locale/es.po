@@ -26080,7 +26080,7 @@ msgid "Mail server (IMAP)"
 msgstr "Servidor de correo (IMAP)"
 
 #: frontend/src/components/archivos/conectores/ConnectorForm.vue
-msgid "imaps://mail.yourcompany.mx:993"
+msgid "imaps://mail.example.com:993"
 msgstr "imaps://mail.tuempresa.mx:993"
 
 #: frontend/src/components/archivos/conectores/ConnectorForm.vue
@@ -26117,12 +26117,48 @@ msgid "Australia"
 msgstr "Australia"
 
 #: frontend/src/utils/archivosConectores.js
-msgid "Personal account"
-msgstr "Cuenta personal"
+msgid "Japan"
+msgstr "Japón"
 
 #: frontend/src/utils/archivosConectores.js
-msgid "Own domain"
-msgstr "Dominio propio"
+msgid "Canada"
+msgstr "Canadá"
+
+#: frontend/src/utils/archivosConectores.js
+msgid "United Kingdom"
+msgstr "Reino Unido"
+
+#: frontend/src/utils/archivosConectores.js
+msgid "Saudi Arabia"
+msgstr "Arabia Saudita"
+
+#: frontend/src/utils/archivosConectores.js
+msgid "United Arab Emirates"
+msgstr "Emiratos Árabes Unidos"
+
+#: frontend/src/utils/archivosConectores.js
+msgid "China"
+msgstr "China"
+
+#: frontend/src/utils/archivosConectores.js
+msgid "Personal account or free plan"
+msgstr "Cuenta personal o plan gratis"
+
+#: frontend/src/utils/archivosConectores.js
+msgid "Paid plan, own domain"
+msgstr "Plan de pago, dominio propio"
+
+#: frontend/src/utils/archivosConectores.js
+msgid "Muelle support allows a mail server of your own before it is read. Copy the message and send it to support."
+msgstr "Soporte de Muelle autoriza un servidor de correo propio antes de leerlo. Copia el mensaje y mándaselo a soporte."
+
+#: frontend/src/components/archivos/conectores/ConnectorForm.vue
+msgid "Please allow our mail server {0} for the invoice mailbox in Archivos."
+msgstr "Por favor autoricen nuestro servidor de correo {0} para el correo de facturas en Archivos."
+
+#: frontend/src/components/archivos/conectores/ConnectorForm.vue
+msgid "Please allow our own mail server for the invoice mailbox in Archivos."
+msgstr "Por favor autoricen nuestro servidor de correo propio para el correo de facturas en Archivos."
 
 #: frontend/src/utils/archivosConectores.js
 msgid "{0} only lets apps in with its own sign-in, which Muelle does not do yet. Use a mailbox of {1} for invoices."

@@ -135,10 +135,11 @@
               </h2>
             </div>
             <ConnectorForm
-              :key="newType"
+              :key="newType + presetKey"
               :type="newType"
               :company="data.company"
               :providers="data.mail_providers || []"
+              :other-servers="data.mail_other_servers ?? null"
               :preset="newType === 'Mailbox' ? preset : null"
               @saved="onCreated"
               @cancel="cancelCreate"
@@ -159,6 +160,7 @@
           :connector="connector"
           :kinds="data.kinds || []"
           :providers="data.mail_providers || []"
+          :other-servers="data.mail_other_servers ?? null"
           :blocked="blocked"
           @updated="onUpdated"
         />
@@ -228,6 +230,17 @@ const blocked = computed(
 const canCreate = computed(
   () => Boolean(data.value?.can_configure) && !blocked.value,
 )
+// A new link opens its form again with what it chose, also on this page.
+const presetKey = computed(() =>
+  preset.value ? JSON.stringify(preset.value) : '',
+)
+watch(presetKey, () => openFromLink(data.value))
+function openFromLink(overview) {
+  if (preset.value && canCreate.value && overview?.types?.includes('Mailbox')) {
+    creating.value = true
+    newType.value = 'Mailbox'
+  }
+}
 const cap = computed(() =>
   data.value?.automation_enabled ? capacity(data.value) : null,
 )
@@ -301,10 +314,7 @@ async function load() {
     })
     if (mine !== seq) return
     data.value = result
-    if (preset.value && canCreate.value && result.types?.includes('Mailbox')) {
-      creating.value = true
-      newType.value = 'Mailbox'
-    }
+    openFromLink(result)
   } catch (error) {
     if (mine === seq) loadProblem.value = problem(error)
   } finally {

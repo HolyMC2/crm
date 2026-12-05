@@ -184,6 +184,7 @@
         :connector="connector"
         :company="connector.company"
         :providers="providers"
+        :other-servers="otherServers"
         :catalog="catalog"
         :catalog-loading="catalogLoading"
         :catalog-error="catalogError"
@@ -261,6 +262,8 @@ const props = defineProps({
   kinds: { type: Array, default: () => [] },
   // The built-in mail services (overview.mail_providers).
   providers: { type: Array, default: () => [] },
+  // The company's own mail servers the site allows (overview.mail_other_servers).
+  otherServers: { type: Array, default: null },
   // The site stopped connectors or the plan has no automation: nothing runs.
   blocked: { type: Boolean, default: false },
 })

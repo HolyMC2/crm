@@ -18,6 +18,7 @@ import {
   durationLabel,
   formFromConnector,
   formProblems,
+  needsSupport,
   healthLabel,
   healthTheme,
   monthsLabel,
@@ -379,10 +380,13 @@ describe('mail services', () => {
   })
   it('sets each server of a service with several apart', () => {
     expect(serverNote(server('imappro.zoho.eu', 'domain', 'eu'))).toBe(
-      'Europe · Own domain',
+      'Europe · Paid plan, own domain',
     )
     expect(serverNote(server('imap.zoho.com', 'personal'))).toBe(
-      'Personal account',
+      'Personal account or free plan',
+    )
+    expect(serverNote(server('imap.zoho.jp', 'personal', 'jp'))).toBe(
+      'Japan · Personal account or free plan',
     )
     expect(serverNote(server('imap.gmail.com'))).toBe('')
   })
@@ -411,6 +415,27 @@ describe('mail services', () => {
     form.base_url = 'imaps://mail.acme.mx:993'
     chooseProvider(form, OTHER_SERVER, PROVIDERS)
     expect(form.base_url).toBe('imaps://mail.acme.mx:993')
+  })
+  it('offers only the servers of its own the site allows, else asks support', () => {
+    const OWN = ['imaps://mail.acme.mx:993']
+    const form = formFromConnector(null, 'Mailbox', PROVIDERS, null, OWN)
+    chooseProvider(form, 'gmail', PROVIDERS, OWN)
+    chooseProvider(form, OTHER_SERVER, PROVIDERS, OWN)
+    expect(form.base_url).toBe('imaps://mail.acme.mx:993')
+    expect(needsSupport(form, PROVIDERS, OWN)).toBe(false)
+    form.base_url = ''
+    expect(formProblems(form, PROVIDERS, OWN).base_url).toBe(
+      'Choose the server',
+    )
+    // None allowed: support allows it first, whatever is typed.
+    form.base_url = 'imaps://mail.acme.mx:993'
+    expect(needsSupport(form, PROVIDERS, [])).toBe(true)
+    expect(formProblems(form, PROVIDERS, []).base_url).toContain(
+      'Muelle support allows a mail server of your own',
+    )
+    // An older server sends no list: the address is typed as before.
+    expect(needsSupport(form, PROVIDERS, null)).toBe(false)
+    expect(formProblems(form, PROVIDERS, null)).not.toHaveProperty('base_url')
   })
   it('says why Outlook cannot be read and what to use', () => {
     const form = formFromConnector(null, 'Mailbox', PROVIDERS)
@@ -713,6 +738,57 @@ describe('the mail service picker', () => {
     expect(root.textContent).not.toContain('Choose the server')
     expect(root.querySelector('input[inputmode="url"]')).not.toBeNull()
   })
+  it('picks a server of its own the site allows', async () => {
+    const fetchMock = stubFetch(() => [true, { name: 'DCON-9' }])
+    await mountForm({ otherServers: ['imaps://mail.acme.mx:993'] })
+    chip('otro').click()
+    await flush()
+    expect(root.querySelector('input[inputmode="url"]')).toBeNull()
+    // The only one allowed is chosen.
+    expect(root.textContent).toContain('imaps://mail.acme.mx:993')
+    const inputs = root.querySelectorAll('input')
+    const account = [...inputs].find((i) => i.type === 'email')
+    account.value = 'facturas@acme.mx'
+    account.dispatchEvent(new Event('input'))
+    const secret = [...inputs].find((i) => i.type === 'password')
+    secret.value = 'app-pass'
+    secret.dispatchEvent(new Event('input'))
+    await flush()
+    root.querySelector('form').dispatchEvent(new Event('submit'))
+    await flush()
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body)
+    expect(body.values.base_url).toBe('imaps://mail.acme.mx:993')
+  })
+  it('sends a server of its own to support when the site allows none', async () => {
+    const fetchMock = stubFetch(() => [true, {}])
+    const writeText = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    await mountForm({ otherServers: [] })
+    chip('otro').click()
+    await flush()
+    const address = root.querySelector('input[inputmode="url"]')
+    address.value = 'imaps://mail.acme.mx:993'
+    address.dispatchEvent(new Event('input'))
+    await flush()
+    expect(root.textContent).toContain(
+      'Muelle support allows a mail server of your own',
+    )
+    expect(root.querySelector('input[type="email"]')).toBeNull()
+    const buttons = [...root.querySelectorAll('button')]
+    expect(
+      buttons.find((b) => b.textContent.includes('Save connection')).disabled,
+    ).toBe(true)
+    buttons
+      .find((b) => b.textContent.includes('Copy message for support'))
+      .click()
+    await flush()
+    expect(writeText).toHaveBeenCalledWith(
+      'Please allow our mail server imaps://mail.acme.mx:993 for the invoice mailbox in Archivos.',
+    )
+    root.querySelector('form').dispatchEvent(new Event('submit'))
+    await flush()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
   it('stops at Outlook with why, and saves nothing', async () => {
     const fetchMock = stubFetch(() => [true, {}])
     await mountForm()
@@ -739,6 +815,7 @@ describe('the connections page', () => {
     root?.remove()
     vi.unstubAllGlobals()
   })
+  let pageRouter
   async function mountPage(
     overview,
     path = '/archivos/conectores?company=ACME',
@@ -761,6 +838,7 @@ describe('the connections page', () => {
     })
     router.push(path)
     await router.isReady()
+    pageRouter = router
     root = document.createElement('div')
     document.body.append(root)
     app = createApp({ render: () => h(ArchivosConectores) })
@@ -875,6 +953,30 @@ describe('the connections page', () => {
     ).toBe('true')
     expect(root.textContent).toContain('imappro.zoho.com')
     expect(root.querySelector('input[type="email"]').value).toBe('f@acme.mx')
+  })
+  it('opens a link that arrives while the page is open', async () => {
+    await mountPage({ ...overview, mail_providers: PROVIDERS })
+    expect(root.querySelector('[data-testid="mail-provider-gmail"]')).toBeNull()
+    await pageRouter.push(
+      '/archivos/conectores?company=ACME&nueva=correo&proveedor=gmail',
+    )
+    await flush(6)
+    expect(
+      root
+        .querySelector('[data-testid="mail-provider-gmail"]')
+        .getAttribute('aria-pressed'),
+    ).toBe('true')
+    // Another link to the open form sets its choice again.
+    await pageRouter.push(
+      '/archivos/conectores?company=ACME&nueva=correo&proveedor=yahoo&cuenta=y%40acme.mx',
+    )
+    await flush(6)
+    expect(
+      root
+        .querySelector('[data-testid="mail-provider-yahoo"]')
+        .getAttribute('aria-pressed'),
+    ).toBe('true')
+    expect(root.querySelector('input[type="email"]').value).toBe('y@acme.mx')
   })
   it('names the service of a connected mailbox on its card', async () => {
     await mountPage({

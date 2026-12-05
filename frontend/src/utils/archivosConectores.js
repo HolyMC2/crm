@@ -431,10 +431,16 @@ const REGION = {
   eu: () => tr('Europe'),
   in: () => tr('India'),
   au: () => tr('Australia'),
+  jp: () => tr('Japan'),
+  ca: () => tr('Canada'),
+  uk: () => tr('United Kingdom'),
+  sa: () => tr('Saudi Arabia'),
+  ae: () => tr('United Arab Emirates'),
+  cn: () => tr('China'),
 }
 const KIND = {
-  personal: () => tr('Personal account'),
-  domain: () => tr('Own domain'),
+  personal: () => tr('Personal account or free plan'),
+  domain: () => tr('Paid plan, own domain'),
 }
 
 /** «Europe · Own domain»: what sets one server of a service apart from its others. */
@@ -472,16 +478,39 @@ export function blockedReason(provider, providers, locale) {
   )
 }
 
+/** Why a server of the company's own cannot be read yet: support allows it first. */
+export function ownServerReason() {
+  return tr(
+    'Muelle support allows a mail server of your own before it is read. Copy the message and send it to support.',
+  )
+}
+
+/**
+ * «Other server» with nothing to pick: the site allows no server of the
+ * company's own (`others` is overview.mail_other_servers; null from an older
+ * server, which takes a typed address as before).
+ */
+export function needsSupport(form, providers, others) {
+  return (
+    form.connector_type === 'Mailbox' &&
+    form.provider === OTHER_SERVER &&
+    Boolean(providers?.length) &&
+    Array.isArray(others) &&
+    !others.length
+  )
+}
+
 /**
  * Pick a service on the form: its only server; with several, the one already
  * there when it is one of them, else none until the person picks one. «Other
- * server» keeps an address of the company's own.
+ * server» keeps an address of the company's own, or takes the only one the
+ * site allows (`others`).
  */
-export function chooseProvider(form, key, providers) {
+export function chooseProvider(form, key, providers, others = null) {
   form.provider = key || ''
   if (form.provider === OTHER_SERVER) {
     if (providerOf(form.base_url, providers) !== OTHER_SERVER)
-      form.base_url = ''
+      form.base_url = others?.length === 1 ? others[0] : ''
     return form
   }
   const servers = findProvider(form.provider, providers)?.servers || []
@@ -499,12 +528,14 @@ export function chooseProvider(form, key, providers) {
  * `providers`: the built-in mail services (overview.mail_providers).
  * `preset`: { provider, server, account } for a new mailbox opened from a
  * link (the owner's assistant sends one with the service already chosen).
+ * `others`: the servers of the company's own the site allows.
  */
 export function formFromConnector(
   conn,
   type = 'Paperless',
   providers = [],
   preset = null,
+  others = null,
 ) {
   const kind = conn?.connector_type || type
   const form = {
@@ -539,21 +570,23 @@ export function formFromConnector(
       preset.provider === OTHER_SERVER ||
       findProvider(preset.provider, providers)
     )
-      chooseProvider(form, preset.provider, providers)
+      chooseProvider(form, preset.provider, providers, others)
   }
   return form
 }
 
 /** Problems the server would refuse anyway, said before the round trip. */
-export function formProblems(form, providers = []) {
+export function formProblems(form, providers = [], others = null) {
   const out = {}
   const mailbox = form.connector_type === 'Mailbox'
   const chosen = mailbox ? findProvider(form.provider, providers) : null
   if (chosen?.blocked) out.base_url = blockedReason(chosen, providers)
+  else if (needsSupport(form, providers, others))
+    out.base_url = ownServerReason()
   else if (!String(form.base_url || '').trim())
     out.base_url = !mailbox
       ? tr('Write the Paperless address')
-      : chosen
+      : chosen || (form.provider === OTHER_SERVER && others?.length)
         ? tr('Choose the server')
         : providers?.length && !form.provider
           ? tr('Choose where the invoices arrive')
