@@ -97,7 +97,10 @@ def stand_in_rows():
 			"kind": "select",
 			"multiple": True,
 			"label": "Precio variable",
-			"options": [{"value": "Servicios", "label": "Servicios"}, {"value": "Recargas", "label": "Recargas"}],
+			"options": [
+				{"value": "Servicios", "label": "Servicios"},
+				{"value": "Recargas", "label": "Recargas"},
+			],
 			"get": "crm.tests.test_business_settings.stand_in_groups_get",
 			"set": "crm.tests.test_business_settings.stand_in_groups_set",
 		},
