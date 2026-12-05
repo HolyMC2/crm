@@ -344,6 +344,13 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
   - `business_settings`: a provider row with `listed: False` stays off the /negocio page while the owner's bot still reads and changes it.
 - **Tests:** `tests/unit/avisosEquipo.test.js` (new, 10), `perfil` (+1: the row opens /perfil/avisos; the Perfil tests mount with a memory router, `tests/unit/helpers/memoryRouter.js`), `routeHomes` (+2 account pages), `test_business_settings` (+1: an unlisted row). Full vitest, the production build and its verify scripts (entry JS 159.2 KB, CSS 68.2 KB gzip) green in the lane.
 - **Migrate:** none.
+## 2026-12-05 — A deal titled with its contact's name follows the contact's rename (lane titulo-sigue-nombre, with taller; not deployed)
+
+- **Why:** renaming a Contact from Contactos or the deal's contact card left every deal titled with the old name: `deal_name` is set once (`ensure_deal_name`) and never followed the person. Read-only on 12-05: doco prod has 3 and mumu prod 2 deals whose title is the person snapshot but not their contact's current name.
+- **Change:** `pipeline.services.deal_title.follow_contact_rename` (Contact `on_update`, `pipeline.hooks.follow_contact_rename`): when a Contact's full name changes, each deal whose primary contact it is (`CRM Contacts.is_primary`, as `api.contact.update_deals_email_mobile_no` reads it) and whose title is exactly the old name takes the new name. Any other title stays. taller does the same for its «device — name» repair titles. No repair of past rows: the old name is not recorded, and 2 of those 5 deals name a different person than their contact.
+- **Settings:** none.
+- **Tests:** `crm/tests/test_deal_title.py` +3 (the title follows; a typed title and another person's name stay; a secondary contact's rename leaves the title), 8 green on a full-retail lease; with the hook unregistered `test_a_title_naming_the_contact_follows_its_rename` fails (`'Rename Fixture Uno' != 'Renamed Fixture Uno'`).
+- **Migrate:** none. Rollback: revert.
 
 ## 2026-12-05 — «Facturación electrónica» in Ajustes del negocio: the owner turns on CFDI stamping from the phone (lane timbrado-spa, with erpnext_mexico_compliance and abordo; not deployed)
 
