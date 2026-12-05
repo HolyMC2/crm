@@ -37,30 +37,32 @@ _OLD_ICON = ("Desktop Icon", "Frappe Framework")
 _LEGACY_CREATION = "2000-01-01 00:00:00"
 _OWNER_SOURCES = {
 	"frappe": {
-		"revision": "012667b9c4e7f66d5e1ff5858d2e922331d4300a",
-		"files": {"model/sync.py": "be2e542b91bc7b9d22e162ef89004f24a60454c13629350237a06407c280b69b"},
+		"revision": "2df0425571ebbaed878eabc3edc5b7e7c3327ae0",
+		"files": {"model/sync.py": "e302481bad3358a51931a9c5c7d73ea2c54958c46aa99977b479c83c906b5037"},
 	},
 	"scanner_kit": {
-		"revision": "0dc76fc8fb1c168be45169211f9a8145aef797fb",
+		"revision": "0e890800fcbc93a0f75026089ec9dade60c7a750",
 		"files": {
-			"hooks.py": "73ae97e85da9d3b7888be0045db54e358aa9963d15523f01ac2da1e165d5e565",
-			"install.py": "bbb7c4acb8e0ef2cc354b49e0f4cbd4981a09ff5de45ab80245bed4dfef33abe",
-			"desk.py": "1acd6d4878028da7d301c28539cefe80397d93f3302a9629cbd05ecedd9e7cd4",
-			"fixtures/workspace.json": "342622a43d76afb245cf728488752f6149e5d612f9af21a92fd490741bbf0841",
+			"hooks.py": "0c6344235f2adc0a41f61c1beab63be569a32866ae285910105e624047d2eed3",
+			"install.py": "c411ed21c40752955f268c515759084d4db6cdd308d54f985d92c271653e7ea6",
+			"desk.py": "87b0dc1a4d09c4b1450777d351275ad7de024f506475e7de168553d7d2d80b80",
+			"scanner_kit/workspace/escaner/escaner.json": "2038910ff50cfa05bd7410292b523c1d6d635ae2f7973535f8dab00710a338a8",
 		},
 	},
 	"mercadopago_connector": {
-		"revision": "535d408c5675154b5858d33b2bfcf6bf405678ae",
+		"revision": "ab5a74584d06840c3d3c648cff00062b49378a67",
 		"files": {
-			"hooks.py": "293f1de62e163ce014698b9014332a8d03b2739f85d1115bc317ff2778395b6b",
-			"install.py": "8cdf361d29d0030e9957c78a0658c2a85e8b78703c5a88d9c4592ae08dbe1193",
+			"hooks.py": "8f42fe8a462bd1db4d33d033f72b3d210aab3ada2bb73a4930e0f6f5485132bd",
+			"install.py": "5e231856ac40999440a4e47e6d5f0976054617379234b054d51b3e1f24cbf30a",
+			"mercadopago_connector/workspace/mercadopago/mercadopago.json": "8f9553878919710071fc65e2b013dc0d12d80e8b3b64d807443eac26dfb34d8b",
 		},
 	},
 	"mercado": {
-		"revision": "d34e88b1d1d000f10927657600aa9580922fefab",
+		"revision": "60af9e76cde3f9681e938fb12b1a9901efad6478",
 		"files": {
-			"hooks.py": "49cc1d3b7adaf85f3621aee4b00642da1adf5384d7627bd38199b00adccabd84",
-			"desk.py": "d65dc68b05b13b10517a65041f77bbc76a786592b21bbcb50a9e2778ee885a72",
+			"hooks.py": "72ba69e98a7ad657375c73757b98e846903871cfeb1b254fba9210940eefcbec",
+			"desk.py": "fa4a04c1137dfae9c2651aad285abd02277570005e4d2b7640e7121a739fa1dc",
+			"desk_records.py": "99e14277d928c0e571c56a4e3785afb8812c055e3d6ccde499190cdfaf6c9766",
 		},
 	},
 }

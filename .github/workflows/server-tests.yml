@@ -145,23 +145,20 @@ jobs:
     shell:
         # Shell APIs (Shell SPEC §6.4 A6): crm/api/shell*, crm/api/documentos* and their tests
         # (changed_scope.SHELL_PATHS, or a test module with a `# ci: shell-apis` line) run on a
-        # newer image than CRM_CI_IMAGE, so the doco services the shell boots from (purchasing,
-        # payables, Archivos, products, …) are installed and those tests run instead of skipping.
-        # CRM_CI_IMAGE stays on the image the migration contract audited (docs/CI.md). Bump
-        # SHELL_CI_IMAGE to the newest ghcr.io/holymc2/doco-bench release digest after each release
-        # (Marco, 2026-10-18: image only, no doco read token); the job summary lists what skips.
+        # release image, so the doco services the shell boots from (purchasing, payables, Archivos,
+        # products, …) are installed and those tests run instead of skipping (Marco, 2026-10-18:
+        # image only, no doco read token); the job summary lists what skips. SHELL_CI_IMAGE is the
+        # prod tenant image scripts/ci/image.json records, as CRM_CI_IMAGE is: move them together
+        # (docs/CI.md «The CI image is prod's»; scripts/ci/test_ci_image.py holds them equal).
         name: Shell APIs (ERPNext + doco image)
         needs: changes
         if: needs.changes.outputs.shell == 'true'
         runs-on: ubuntu-24.04
         timeout-minutes: 45
         env:
-            # roll-20261020 release image (tag vall-lanes-20261020-edc87cea3b4a), the first with doco
-            # 6e8b250 (the absences fix). Not the roll-20261111 image: its Frappe 16.53 passes
-            # `wrapper` to User.send_login_mail, which that image's doco auth-mail mixin refuses, so
-            # the test users cannot be created. crm.tests.test_importar skips here and names the
-            # doco seams it lacks.
-            SHELL_CI_IMAGE: ghcr.io/holymc2/doco-bench@sha256:6bedaf579cd71064741eb5796fcd57f9f55161e30b7c88e93c535cef232a3092
+            # roll-20261203n's prod tenant image (tag vall-lanes-20261203-d140f1f183e9): frappe
+            # 16.60.2, erpnext 16.53.0.
+            SHELL_CI_IMAGE: ghcr.io/holymc2/doco-bench@sha256:38a1b630c00fb83933fd7523af732c05e6288207159466a68d49df307ef8d1cb
         steps:
             - uses: actions/checkout@v4
               with:

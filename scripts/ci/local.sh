@@ -42,16 +42,16 @@ base=${DEVFLOW_CI_BASE:-$(git merge-base origin/doco-dev HEAD)} || { echo "local
 base=$(git rev-parse --verify "$base^{commit}") || exit 2
 common=$(git rev-parse --path-format=absolute --git-common-dir)
 tools=${DEVFLOW_TOOLS:-$HOME/.local/share/devflow}
-# The value of the repository variable CRM_CI_IMAGE that server-tests.yml and migration-test.yml
-# read: the image the migration contract audited (docs/CI.md «Audited migration metadata»).
-crm_image=${CRM_CI_IMAGE:-ghcr.io/holymc2/doco-bench@sha256:6ae759948de11c60f9950d2d3c8aef40026309d915e1fc63d8ae181e9d00f675}
 # Pins come from the commit under test, not the working tree.
+# The prod tenant image scripts/ci/image.json records (docs/CI.md «The CI image is prod's»), which the
+# repository variable CRM_CI_IMAGE that server-tests.yml and migration-test.yml read also holds.
+crm_image=${CRM_CI_IMAGE:-$(git show "$sha:scripts/ci/image.json" | python3 scripts/ci/ci_image.py image /dev/stdin)}
 shell_image=$(git show "$sha:.github/workflows/server-tests.yml" | sed -n 's/^ *SHELL_CI_IMAGE: *\(ghcr\.io[^ ]*\).*/\1/p' | head -1)
 companion_sha=$(git show "$sha:.github/actions/setup-native-environment/action.yml" |
 	sed -n '/repository: HolyMC2\/frappe_whatsapp/{n;s/^ *ref: *\([0-9a-f]\{40\}\).*/\1/p}' | head -1)
 ruff_pin=$(git show "$sha:.github/workflows/server-tests.yml" | grep -o 'ruff==[0-9.]*' | head -1)
 semgrep_pin=$(git show "$sha:.github/workflows/linters.yml" | grep -o 'semgrep==[0-9.]*' | head -1)
-for v in shell_image companion_sha ruff_pin semgrep_pin; do
+for v in crm_image shell_image companion_sha ruff_pin semgrep_pin; do
 	[ -n "${!v}" ] || { echo "local ci: could not read $v from the workflow files; the script and the workflows drifted apart" >&2; exit 2; }
 done
 

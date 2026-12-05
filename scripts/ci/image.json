@@ -1,0 +1,7 @@
+{
+	"image": "ghcr.io/holymc2/doco-bench@sha256:38a1b630c00fb83933fd7523af732c05e6288207159466a68d49df307ef8d1cb",
+	"tag": "vall-lanes-20261203-d140f1f183e9",
+	"source_lock": "https://github.com/HolyMC2/muelle/blob/d140f1f183e908cf00724dd72c90408a5788a9bd/build/source-lock.json",
+	"frappe": "2df0425571ebbaed878eabc3edc5b7e7c3327ae0",
+	"erpnext": "9cd11b19575bfc34f092a24f6c8b368c4dd69481"
+}
