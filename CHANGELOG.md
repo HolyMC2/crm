@@ -2,6 +2,14 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-05 — Ajustes del negocio gets a «select» row: one choice among options, or a set of options each on or off (lane caja-ajustes-spa, with posawesome, doco and boat; not deployed)
+
+- **Why:** register settings that only had a Desk field (who opens «Pregúntale a Muelle» at a register, what a scale's label carries, the item groups with variable price, the server review, a store's to-dos) are choices, not switches; Ajustes del negocio drew only switches, screens and the palette (pos-register-settings-spa, PROD-16/19/21).
+- **Change:** `business_settings._resolve` accepts `kind="select"`: `options` (`value`, `label`, `help`, `disabled`), read and written by the app (`get` / `set(value, **args)`) or a Single's Select (`doctype` + `field`, the options a subset of the field's); with `multiple`, `get` returns the options on and `set(value, on, **args)` turns one. `set_choice(key, value, on=None)` (whitelisted POST `crm.api.business_settings.set_choice`) refuses an option the row does not offer, a disabled option (it only shows the value support set) and a row the person may not change; `set_switch` keeps refusing a select row. `AjustesNegocio.vue` draws the options as chips (`chipClass`, radio or checkbox roles), the chosen option's words under the label, saves on a tap and says it («Cambió: …», «Prendido/Apagado: …» for one option of a set), puts the choice back on a refusal, finds a row by its options' words, and `?ajuste=` focuses the chosen option. es.po carries the three new server strings.
+- **Tests:** `crm/tests/test_business_settings.py` (+6: a select row's options and value, a choice written by its app, an option not offered or disabled refused, a set turned one option at a time, a Single Select through its document, someone who may not write refused), 15 green on a muelle-hq lease; `tests/unit/ajustesNegocio.test.js` (+8: chips and the chosen option's words, a tap saves and says it, the chosen option again sends nothing, a refusal puts it back, disabled and read-only rows, a set turns one option per tap, search by an option, `?ajuste=` focus), with `muelleUiLook.test.js` 59 green; `npm run build` with the PWA, bundle budget (entry 159.1 KB, CSS 68.1 KB) and translation key checks green.
+- **Owed:** the doco-mirror walk at 412 px (lab down, F-83); shots from a muelle-hq lease in the lane's `.scratch/proof/`.
+- **Migrate:** none. Rollback: revert (providers' select rows then drop out of the page).
+
 ## 2026-12-05 — «Facturar este pago» in an invoice's detail (lane cuenta-cfdi-muelle, with boat and doco; not deployed)
 
 - **Why:** CUENTA-40: a paid Muelle invoice without a CFDI had no way to ask for one but support.
