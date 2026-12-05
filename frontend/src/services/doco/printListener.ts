@@ -25,6 +25,55 @@ const ACK_ENDPOINT =
   '/api/method/doco.docoutils.printing.dispatch.ack_print_job'
 const EVENT = 'doco:print_job'
 
+// The print job's note, kept on the job for whoever reviews it, in the app's
+// language (translation.js); the English source where no dictionary is loaded.
+function tr(message: string, replace: unknown[] = []): string {
+  const translate = typeof window !== 'undefined' ? (window as any).__ : null
+  if (typeof translate === 'function') return translate(message, replace)
+  return message.replace(/{(\d+)}/g, (match, n) =>
+    replace[Number(n)] !== undefined ? String(replace[Number(n)]) : match,
+  )
+}
+
+/** How a browser backend is named in a job's note. */
+export function backendName(backend: string): string {
+  if (backend === 'browser_qz') return 'Muelle QZ'
+  if (backend === 'browser_normal') return tr('the browser')
+  return backend
+}
+
+// The failure in a note's sentence: its message without the closing period.
+const reason = (error: any) =>
+  String(error?.message || error).replace(/\.$/, '')
+
+/** The note a job keeps when its first backend failed and the fallback printed it. */
+export function fallbackNote(
+  primary: string,
+  error: unknown,
+  fallback: string,
+) {
+  return tr('Printing through {0} failed: {1}. It printed through {2}.', [
+    backendName(primary),
+    reason(error),
+    backendName(fallback),
+  ])
+}
+
+/** The note a job keeps when both backends failed. */
+export function failedNote(
+  primary: string,
+  primaryError: unknown,
+  fallback: string,
+  fallbackError: unknown,
+) {
+  return tr('Printing through {0} failed: {1}. Through {2} too: {3}', [
+    backendName(primary),
+    reason(primaryError),
+    backendName(fallback),
+    reason(fallbackError),
+  ])
+}
+
 let registered = false
 
 export function registerPrintListener(socket: any) {
@@ -73,10 +122,10 @@ async function handleJob(payload: PrintJobPayload) {
     }
     try {
       await runBackend(fallback, payload)
-      const note = `Primary ${primary} failed: ${primaryErr?.message || primaryErr}. Used fallback ${fallback}.`
+      const note = fallbackNote(primary, primaryErr, fallback)
       await ack(payload.job_id, 'acked', fallback, note)
     } catch (fallbackErr: any) {
-      const combined = `Primary ${primary} failed: ${primaryErr?.message || primaryErr}. Fallback ${fallback} failed: ${fallbackErr?.message || fallbackErr}`
+      const combined = failedNote(primary, primaryErr, fallback, fallbackErr)
       console.error('[Doco Print] Fallback also failed', fallbackErr)
       await ack(payload.job_id, 'failed', fallback, combined)
     }
@@ -89,7 +138,7 @@ async function runBackend(backend: BrowserBackend, payload: PrintJobPayload) {
   } else if (backend === 'browser_normal') {
     await printViaIframe(payload)
   } else {
-    throw new Error(`Unsupported browser backend: ${backend}`)
+    throw new Error(tr('This browser cannot print through {0}.', [backend]))
   }
 }
 

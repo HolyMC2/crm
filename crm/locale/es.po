@@ -55249,3 +55249,160 @@ msgstr "{0}, falta cada cuánto"
 msgctxt "Equipo"
 msgid "Not written down"
 msgstr "Sin anotar"
+
+#: frontend/src/services/doco/qzTray.ts
+msgid "QZ Tray is not available."
+msgstr "Muelle QZ no está abierto en este equipo. Ábrelo y vuelve a intentar."
+
+#: frontend/src/services/doco/qzTray.ts
+msgid "No QZ printer selected."
+msgstr "No hay impresora elegida para Muelle QZ en este equipo."
+
+#: frontend/src/services/doco/qzTray.ts
+msgid "Nothing to print."
+msgstr "No hay nada que imprimir."
+
+#: frontend/src/services/doco/qzTray.ts
+msgid "Invalid print document details."
+msgstr "Faltan los datos del documento que se iba a imprimir."
+
+#: frontend/src/services/doco/qzTray.ts
+msgid "Unable to load print HTML from server."
+msgstr "No se pudo cargar el formato de impresión. Vuelve a intentar."
+
+#: frontend/src/services/doco/qzTray.ts
+msgid "QZ certificate is not available."
+msgstr "El certificado de Muelle QZ todavía no está listo."
+
+#: frontend/src/services/doco/qzTray.ts
+msgid "The server did not answer the print request ({0})."
+msgstr "El servidor no respondió a la impresión ({0})."
+
+#: frontend/src/services/doco/printListener.ts
+msgid "the browser"
+msgstr "el navegador"
+
+#: frontend/src/services/doco/printListener.ts
+msgid "Printing through {0} failed: {1}. It printed through {2}."
+msgstr "No se pudo imprimir con {0}: {1}. Se imprimió con {2}."
+
+#: frontend/src/services/doco/printListener.ts
+msgid "Printing through {0} failed: {1}. Through {2} too: {3}"
+msgstr "No se pudo imprimir con {0}: {1}. Con {2} tampoco: {3}"
+
+#: frontend/src/services/doco/printListener.ts
+msgid "This browser cannot print through {0}."
+msgstr "Este navegador no puede imprimir con {0}."
+
+#: frontend/src/services/doco/silentPrint.ts
+msgid "Print view unavailable"
+msgstr "No se pudo abrir la vista de impresión"
+
+#: frontend/src/services/doco/silentPrint.ts
+msgid "Your session may have expired. Sign in again and retry."
+msgstr "Puede que tu sesión haya terminado. Vuelve a iniciar sesión e intenta de nuevo."
+
+#: frontend/src/services/doco/silentPrint.ts
+msgid "There is no print view to open."
+msgstr "No hay vista de impresión que abrir."
+
+#: frontend/src/services/doco/silentPrint.ts
+msgid "The print view did not load."
+msgstr "La vista de impresión no cargó."
+
+#: frontend/src/utils/callStatus.js
+msgid "Call ended"
+msgstr "Llamada terminada"
+
+#: frontend/src/utils/callStatus.js
+msgid "Incoming call"
+msgstr "Llamada entrante"
+
+#: frontend/src/utils/callStatus.js
+msgctxt "Call"
+msgid "Completed"
+msgstr "Contestada"
+
+#: frontend/src/utils/callStatus.js
+msgctxt "Call"
+msgid "Initiated"
+msgstr "Marcando"
+
+#: frontend/src/utils/callStatus.js
+msgctxt "Call"
+msgid "Failed"
+msgstr "Falló"
+
+#: frontend/src/utils/callStatus.js
+msgctxt "Call"
+msgid "Queued"
+msgstr "En espera"
+
+#: frontend/src/utils/callStatus.js
+msgctxt "Call"
+msgid "Canceled"
+msgstr "Cancelada"
+
+#: frontend/src/utils/callStatus.js
+msgctxt "Call"
+msgid "Ringing"
+msgstr "Sonando"
+
+#: frontend/src/utils/callStatus.js
+msgctxt "Call"
+msgid "In Progress"
+msgstr "En curso"
+
+#: frontend/src/utils/callStatus.js
+msgctxt "Call"
+msgid "In progress"
+msgstr "En curso"
+
+#: frontend/src/utils/sla.js
+msgctxt "SLA"
+msgid "Fulfilled"
+msgstr "Cumplido"
+
+#: frontend/src/utils/sla.js
+msgctxt "SLA"
+msgid "Failed"
+msgstr "Vencido"
+
+#: frontend/src/utils/sla.js
+msgctxt "SLA"
+msgid "Fulfilled in {0}"
+msgstr "Cumplido en {0}"
+
+#: frontend/src/utils/sla.js
+msgctxt "SLA"
+msgid "Failed, answered in {0}"
+msgstr "Vencido, respondido en {0}"
+
+#: frontend/src/utils/sla.js
+msgctxt "SLA"
+msgid "Less than a minute ago"
+msgstr "Hace menos de un minuto"
+
+#: frontend/src/utils/sla.js
+msgctxt "SLA"
+msgid "First Response"
+msgstr "Primera respuesta"
+
+#: frontend/src/utils/sla.js
+msgctxt "SLA"
+msgid "Rolling Response"
+msgstr "Siguiente respuesta"
+
+#: frontend/src/utils/sla.js
+msgctxt "Communication status"
+msgid "Open"
+msgstr "Abierta"
+
+#: frontend/src/utils/sla.js
+msgctxt "Communication status"
+msgid "Replied"
+msgstr "Respondida"
+
+#: frontend/src/composables/push.js
+msgid "Notifications did not turn on on this device. Try again in a moment."
+msgstr "Las notificaciones no se activaron en este dispositivo. Vuelve a intentar en un momento."

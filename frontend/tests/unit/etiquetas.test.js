@@ -854,8 +854,12 @@ describe('Etiquetas › straight to the label printer', () => {
   })
 
   it('with Muelle QZ closed it marks the job and offers the dialog', async () => {
+    // The QZ client's refusal (QzError): its code says why, its message is
+    // already in the worker's words.
     qzClient.printLabelPdfViaQz.mockRejectedValueOnce(
-      new Error('QZ Tray is not available.'),
+      Object.assign(new Error('Muelle QZ no está abierto en este equipo.'), {
+        code: 'qz_unavailable',
+      }),
     )
     chooseLabelPrinter('M110S')
     await mountAt('/productos/etiquetas?codigos=A')

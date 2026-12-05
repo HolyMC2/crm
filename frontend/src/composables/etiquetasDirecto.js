@@ -23,7 +23,8 @@ const says = (error, pattern) =>
 
 /** What a QZ failure means for the worker, with the way on. */
 export function directProblem(error, printer) {
-  if (says(error, /QZ Tray is not available/i))
+  // The QZ client's own refusals carry a code (QzError in services/doco/qzTray).
+  if (error?.code === 'qz_unavailable')
     return 'Muelle QZ no está abierto en este equipo. Ábrelo y vuelve a intentar, o imprime con el diálogo.'
   if (says(error, /cannot find printer/i))
     return `Este equipo ya no tiene la impresora «${printer}». Elige otra en «Cambiar» o imprime con el diálogo.`

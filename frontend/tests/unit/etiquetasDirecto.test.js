@@ -22,6 +22,7 @@ vi.mock('qz-tray', () => ({ default: qz }))
 
 import {
   QZ_UNAVAILABLE,
+  QzError,
   labelPdfConfig,
   listQzPrinters,
   printLabelPdfViaQz,
@@ -87,7 +88,9 @@ describe('QZ, a PDF of labels', () => {
   it('says QZ is not there when it does not answer', async () => {
     qz.websocket.isActive.mockReturnValue(false)
     qz.websocket.connect.mockRejectedValueOnce(new Error('refused'))
-    await expect(listQzPrinters()).rejects.toThrow(QZ_UNAVAILABLE)
+    await expect(listQzPrinters()).rejects.toMatchObject({
+      code: QZ_UNAVAILABLE,
+    })
   })
 })
 
@@ -114,7 +117,7 @@ describe('the label printer of this computer', () => {
   })
 
   it('says what went wrong and the way on', () => {
-    expect(directProblem(new Error(QZ_UNAVAILABLE), 'M110S')).toBe(
+    expect(directProblem(new QzError(QZ_UNAVAILABLE), 'M110S')).toBe(
       'Muelle QZ no está abierto en este equipo. Ábrelo y vuelve a intentar, o imprime con el diálogo.',
     )
     expect(

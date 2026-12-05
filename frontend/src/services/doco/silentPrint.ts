@@ -111,14 +111,21 @@ function isLoginRedirect(targetWindow: Window | null | undefined) {
   }
 }
 
+// The worker's words through the app's dictionary (translation.js); the
+// English source where no dictionary is loaded.
+function tr(message: string): string {
+  const translate = typeof window !== 'undefined' ? (window as any).__ : null
+  return typeof translate === 'function' ? translate(message) : message
+}
+
 function showSessionMessage(targetWindow: Window | null | undefined) {
   if (!targetWindow) return
   try {
     targetWindow.document.open()
     targetWindow.document.write(
       `<div style="font-family:sans-serif;padding:24px;line-height:1.5;">
-        <h2 style="margin:0 0 12px;">Print view unavailable</h2>
-        <p style="margin:0 0 12px;">Your session may have expired. Please sign in again and retry.</p>
+        <h2 style="margin:0 0 12px;">${tr('Print view unavailable')}</h2>
+        <p style="margin:0 0 12px;">${tr('Your session may have expired. Sign in again and retry.')}</p>
       </div>`,
     )
     targetWindow.document.close()
@@ -353,7 +360,7 @@ export function silentPrint(
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     if (!url) {
-      reject(new Error('Missing print URL'))
+      reject(new Error(tr('There is no print view to open.')))
       return
     }
     try {
@@ -379,7 +386,11 @@ export function silentPrint(
       }
       iframe.onerror = (err) => {
         iframe.remove()
-        reject(err instanceof Error ? err : new Error('Iframe load failed'))
+        reject(
+          err instanceof Error
+            ? err
+            : new Error(tr('The print view did not load.')),
+        )
       }
       iframe.src = url
       document.body.appendChild(iframe)

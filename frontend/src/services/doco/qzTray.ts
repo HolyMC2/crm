@@ -32,8 +32,52 @@ const SIGN_ENDPOINT = 'doco.docoutils.printing.qz.sign_message'
 const SETUP_ENDPOINT = 'doco.docoutils.printing.qz.setup_qz_certificate'
 const DOWNLOAD_ENDPOINT = 'doco.docoutils.printing.qz.get_certificate_download'
 
-/** The error every QZ call throws when QZ Tray does not answer on this computer. */
-export const QZ_UNAVAILABLE = 'QZ Tray is not available.'
+/** The code of the error every QZ call throws when QZ Tray does not answer on this computer. */
+export const QZ_UNAVAILABLE = 'qz_unavailable'
+
+export type QzProblem =
+  | typeof QZ_UNAVAILABLE
+  | 'qz_no_printer'
+  | 'qz_nothing_to_print'
+  | 'qz_no_document'
+  | 'qz_no_print_html'
+  | 'qz_no_certificate'
+  | 'qz_server'
+
+// The worker's words through the app's dictionary (translation.js); the
+// English source where no dictionary is loaded.
+function tr(message: string, replace: unknown[] = []): string {
+  const translate = typeof window !== 'undefined' ? (window as any).__ : null
+  if (typeof translate === 'function') return translate(message, replace)
+  return message.replace(/{(\d+)}/g, (match, n) =>
+    replace[Number(n)] !== undefined ? String(replace[Number(n)]) : match,
+  )
+}
+
+const PROBLEMS: Record<QzProblem, (detail?: unknown) => string> = {
+  qz_unavailable: () => tr('QZ Tray is not available.'),
+  qz_no_printer: () => tr('No QZ printer selected.'),
+  qz_nothing_to_print: () => tr('Nothing to print.'),
+  qz_no_document: () => tr('Invalid print document details.'),
+  qz_no_print_html: () => tr('Unable to load print HTML from server.'),
+  qz_no_certificate: () => tr('QZ certificate is not available.'),
+  qz_server: (status) =>
+    tr('The server did not answer the print request ({0}).', [status]),
+}
+
+/**
+ * A QZ call that could not print: `code` says why (the caller classifies on
+ * it), the message says it in the worker's language.
+ */
+export class QzError extends Error {
+  code: QzProblem
+
+  constructor(code: QzProblem, detail?: unknown) {
+    super(PROBLEMS[code](detail))
+    this.name = 'QzError'
+    this.code = code
+  }
+}
 
 export const qzConnected = ref(false)
 export const qzConnecting = ref(false)
@@ -79,7 +123,7 @@ async function callServer<T>(
     },
     body: JSON.stringify(args),
   })
-  if (!response.ok) throw new Error(`callServer ${method}: ${response.status}`)
+  if (!response.ok) throw new QzError('qz_server', response.status)
   const json = await response.json()
   return extractMessage<T>(json)
 }
@@ -407,7 +451,7 @@ export async function getQzCertificateDownload() {
   const result = await callServer<{ pem?: string; company?: string }>(
     DOWNLOAD_ENDPOINT,
   )
-  if (!result?.pem) throw new Error('QZ certificate is not available.')
+  if (!result?.pem) throw new QzError('qz_no_certificate')
   qzCertReady.value = true
   saveCertReady(true)
   return result
@@ -422,11 +466,11 @@ export async function printHtmlViaQz(
   html: string,
   options: QzPrintHtmlOptions = {},
 ) {
-  if (!html) throw new Error('Nothing to print.')
+  if (!html) throw new QzError('qz_nothing_to_print')
 
   if (!qz.websocket.isActive()) {
     const connected = await connectQzTray()
-    if (!connected) throw new Error(QZ_UNAVAILABLE)
+    if (!connected) throw new QzError(QZ_UNAVAILABLE)
   }
 
   let printer =
@@ -440,7 +484,7 @@ export async function printHtmlViaQz(
     }
   }
 
-  if (!printer) throw new Error('No QZ printer selected.')
+  if (!printer) throw new QzError('qz_no_printer')
 
   const config = qz.configs.create(printer, {
     size: { width: options.widthMm || 80, height: null },
@@ -482,7 +526,7 @@ export function labelPdfConfig(options: QzLabelPdfOptions) {
 
 /** The printers QZ sees on this computer. Unlike findQzPrinters it selects none. */
 export async function listQzPrinters(): Promise<string[]> {
-  if (!(await connectQzTray())) throw new Error(QZ_UNAVAILABLE)
+  if (!(await connectQzTray())) throw new QzError(QZ_UNAVAILABLE)
   const result = await qz.printers.find()
   if (Array.isArray(result)) return result.map(String)
   return result ? [String(result)] : []
@@ -493,9 +537,9 @@ export async function printLabelPdfViaQz(
   base64: string,
   options: QzLabelPdfOptions,
 ) {
-  if (!base64) throw new Error('Nothing to print.')
-  if (!options.printerName) throw new Error('No QZ printer selected.')
-  if (!(await connectQzTray())) throw new Error(QZ_UNAVAILABLE)
+  if (!base64) throw new QzError('qz_nothing_to_print')
+  if (!options.printerName) throw new QzError('qz_no_printer')
+  if (!(await connectQzTray())) throw new QzError(QZ_UNAVAILABLE)
   const config = qz.configs.create(options.printerName, labelPdfConfig(options))
   await qz.print(config, [
     { type: 'pixel', format: 'pdf', flavor: 'base64', data: base64 },
@@ -503,8 +547,7 @@ export async function printLabelPdfViaQz(
 }
 
 export async function printDocumentViaQz(options: QzPrintDocumentOptions) {
-  if (!options?.doctype || !options?.name)
-    throw new Error('Invalid print document details.')
+  if (!options?.doctype || !options?.name) throw new QzError('qz_no_document')
 
   const printFormat = options.printFormat || DEFAULT_PRINT_FORMAT
   const noLetterhead =
@@ -526,7 +569,7 @@ export async function printDocumentViaQz(options: QzPrintDocumentOptions) {
   const html = (response as any)?.html || ''
   const style = (response as any)?.style || ''
 
-  if (!html) throw new Error('Unable to load print HTML from server.')
+  if (!html) throw new QzError('qz_no_print_html')
 
   const inlinedHtml = await inlineImagesForQz(html)
   await printHtmlViaQz(

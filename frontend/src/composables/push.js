@@ -32,13 +32,14 @@ function b64ToUint8(base64) {
 // does NOT control /crm — `navigator.serviceWorker.ready` therefore NEVER resolves
 // on CRM pages and everything awaiting it hangs (prod bug 2026-07-25: the push
 // toggle simply never appeared). Push doesn't need page control: fetch the
-// registration by its scope, register it ourselves if missing, and wait (bounded)
-// for activation.
-async function swRegistration() {
+// registration by its scope, register it ourselves if missing (or `again`,
+// which also checks the worker for an update), and wait (bounded) for
+// activation.
+async function swRegistration({ again = false } = {}) {
   if (!('serviceWorker' in navigator)) return null
-  let reg = await navigator.serviceWorker
-    .getRegistration(SW_SCOPE)
-    .catch(() => null)
+  let reg = again
+    ? null
+    : await navigator.serviceWorker.getRegistration(SW_SCOPE).catch(() => null)
   if (!reg) {
     reg = await navigator.serviceWorker
       .register(SW_URL, { scope: SW_SCOPE })
@@ -62,6 +63,23 @@ async function swRegistration() {
     })
   })
   return reg.active ? reg : null
+}
+
+// Turning push on asks for the worker again, a little later each time, when
+// it is not active yet (still installing, or a first install that failed): the
+// person waits on the switch and is never asked to reload the page.
+export const SW_RETRY_MS = [1500, 4000]
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+async function activeRegistration() {
+  let reg = await swRegistration()
+  for (const wait of SW_RETRY_MS) {
+    if (reg) break
+    await pause(wait)
+    reg = await swRegistration({ again: true })
+  }
+  return reg
 }
 
 export async function refreshPushState() {
@@ -102,12 +120,12 @@ export async function enablePush() {
       pushState.value = 'unconfigured'
       return
     }
-    const reg = await swRegistration()
+    const reg = await activeRegistration()
     if (!reg) {
       pushState.value = 'off'
       toast.error(
         __(
-          'No se pudieron activar las notificaciones. Recarga la página e intenta de nuevo.',
+          'Notifications did not turn on on this device. Try again in a moment.',
         ),
       )
       return

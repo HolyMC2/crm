@@ -329,6 +329,7 @@ import { organizationsStore } from '@/stores/organizations'
 import { statusesStore } from '@/stores/statuses'
 import { callEnabled } from '@/composables/telephony'
 import { formatDate, timeAgo, website, formatTime } from '@/utils'
+import { slaBadge } from '@/utils/sla'
 import { timestampCell } from '@/composables/useTimelinePreferences'
 import { useTelemetry } from '@framework/ui'
 import { Tooltip, Avatar, Dropdown } from 'frappe-ui'
@@ -715,25 +716,11 @@ function parseRows(rows, columns = []) {
           color: getDealStatus(deal.status)?.color,
         }
       } else if (row == 'sla_status') {
-        let value = deal.sla_status
-        let tooltipText = value
-        let color =
-          deal.sla_status == 'Failed'
-            ? 'red'
-            : deal.sla_status == 'Fulfilled'
-              ? 'green'
-              : 'orange'
-        if (value == 'First Response Due' || value == 'Rolling Response Due') {
-          value = __(timeAgo(deal.response_by))
-          tooltipText = formatDate(deal.response_by)
-          if (new Date(deal.response_by) < new Date()) {
-            color = 'red'
-          }
-        }
+        const badge = slaBadge(deal)
         _rows[row] = {
-          label: tooltipText,
-          value: value,
-          color: color,
+          label: badge?.tooltip || '',
+          value: badge?.label || '',
+          color: badge?.color || 'orange',
         }
       } else if (row == 'deal_owner') {
         _rows[row] = {

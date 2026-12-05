@@ -1,6 +1,9 @@
 import { formatDate } from '@/utils'
 import { timestampCell } from '@/composables/useTimelinePreferences'
 import { getMeta } from '@/stores/meta'
+import { statusColorMap, statusLabelMap } from '@/utils/callStatus'
+
+export { statusColorMap, statusLabelMap }
 
 const { getFormattedPercent, getFormattedFloat, getFormattedCurrency } =
   getMeta('CRM Call Log')
@@ -25,7 +28,7 @@ export function getCallLogDetail(row, log, columns = []) {
     }
   } else if (row === 'type') {
     return {
-      label: log.type,
+      label: incoming ? __('Inbound Call') : __('Outbound Call'),
       icon: incoming ? 'phone-incoming' : 'phone-outgoing',
     }
   } else if (row === 'status') {
@@ -56,48 +59,4 @@ export function getCallLogDetail(row, log, columns = []) {
   }
 
   return log[row]
-}
-
-// Getters: each label translates when it renders, with the dictionary in use
-// then (a table filled when the module loads keeps the words of that moment).
-export const statusLabelMap = {
-  get Completed() {
-    return __('Completed')
-  },
-  get Initiated() {
-    return __('Initiated')
-  },
-  get Busy() {
-    return __('Declined')
-  },
-  get Failed() {
-    return __('Failed')
-  },
-  get Queued() {
-    return __('Queued')
-  },
-  get Canceled() {
-    return __('Canceled')
-  },
-  get Ringing() {
-    return __('Ringing')
-  },
-  get 'No Answer'() {
-    return __('Missed Call')
-  },
-  get 'In Progress'() {
-    return __('In Progress')
-  },
-}
-
-export const statusColorMap = {
-  Completed: 'green',
-  Busy: 'orange',
-  Failed: 'red',
-  Initiated: 'gray',
-  Queued: 'gray',
-  Canceled: 'gray',
-  Ringing: 'gray',
-  'No Answer': 'red',
-  'In Progress': 'blue',
 }

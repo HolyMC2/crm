@@ -6,10 +6,10 @@
       class="flex items-center gap-2 text-base leading-5"
     >
       <div class="sm:w-[106px] w-36 text-sm text-ink-gray-5">
-        {{ __(s.label) }}
+        {{ s.label }}
       </div>
       <div class="grid min-h-[28px] items-center">
-        <Tooltip v-if="s.tooltipText" :text="__(s.tooltipText)">
+        <Tooltip v-if="s.tooltipText" :text="s.tooltipText">
           <div class="ml-2 cursor-pointer">
             <Badge
               v-if="s.type == 'Badge'"
@@ -36,9 +36,13 @@
 </template>
 <script setup>
 import { Dropdown, Tooltip } from 'frappe-ui'
-import { timeAgo, formatDate, formatTime } from '@/utils'
 import { statusesStore } from '@/stores/statuses'
 import { useTelemetry } from '@framework/ui'
+import {
+  communicationStatusLabel,
+  slaBadge,
+  slaResponseLabel,
+} from '@/utils/sla'
 import { computed } from 'vue'
 import LucideChevronUp from '~icons/lucide/chevron-up'
 import LucideChevronDown from '~icons/lucide/chevron-down'
@@ -50,73 +54,29 @@ const { communicationStatuses } = statusesStore()
 const { capture } = useTelemetry()
 
 let slaSection = computed(() => {
-  let sections = []
-  let status = data.value.sla_status
-  let tooltipText = status
-  let color =
-    data.value.sla_status == 'Failed'
-      ? 'red'
-      : data.value.sla_status == 'Fulfilled'
-        ? 'green'
-        : 'orange'
-  let respondedOn =
-    data.value.last_responded_on || data.value.first_responded_on
-  let responseTime =
-    data.value.last_response_time || data.value.first_response_time
-
-  if (status == 'First Response Due' || status == 'Rolling Response Due') {
-    status = timeAgo(data.value.response_by)
-    if (status == 'just now') {
-      status = 'In less than a minute'
-    }
-    tooltipText = formatDate(data.value.response_by)
-    if (new Date(data.value.response_by) < new Date()) {
-      color = 'red'
-      if (status == __('In less than a minute')) {
-        status = 'less than a minute ago'
-      }
-    }
-  } else if (['Fulfilled', 'Failed'].includes(status)) {
-    status = __(status) + ' in ' + formatTime(responseTime)
-    tooltipText = formatDate(respondedOn)
-  }
-
-  let responseType = 'First Response'
-
-  if (
-    Boolean(data.value.first_responded_on) &&
-    Boolean(data.value.last_responded_on) &&
-    (data.value.sla_status != 'Fulfilled' ||
-      data.value.first_responded_on != data.value.last_responded_on)
-  ) {
-    responseType = 'Rolling Response'
-  }
-
-  sections.push(
-    ...[
-      {
-        label: responseType,
-        type: 'Badge',
-        value: __(status),
-        tooltipText: tooltipText,
-        color: color,
-      },
-      {
-        label: 'Status',
-        value: data.value.communication_status,
-        type: 'Select',
-        options: communicationStatuses.data?.map((status) => ({
-          label: status.name,
-          value: status.name,
-          onClick: () => {
-            capture('sla_status_change')
-            emit('updateField', 'communication_status', status.name)
-          },
-        })),
-      },
-    ],
-  )
-  return sections
+  const badge = slaBadge(data.value, { withTime: true })
+  return [
+    {
+      label: slaResponseLabel(data.value),
+      type: 'Badge',
+      value: badge?.label || '',
+      tooltipText: badge?.tooltip || '',
+      color: badge?.color || 'orange',
+    },
+    {
+      label: __('Status'),
+      value: communicationStatusLabel(data.value.communication_status),
+      type: 'Select',
+      options: communicationStatuses.data?.map((status) => ({
+        label: communicationStatusLabel(status.name),
+        value: status.name,
+        onClick: () => {
+          capture('sla_status_change')
+          emit('updateField', 'communication_status', status.name)
+        },
+      })),
+    },
+  ]
 })
 </script>
 

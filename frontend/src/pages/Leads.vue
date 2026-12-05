@@ -293,6 +293,7 @@ import { statusesStore } from '@/stores/statuses'
 import { callEnabled } from '@/composables/telephony'
 import { useBroadcast } from '@/composables/useBroadcast'
 import { formatDate, timeAgo, website, formatTime } from '@/utils'
+import { slaBadge } from '@/utils/sla'
 import { timestampCell } from '@/composables/useTimelinePreferences'
 import { useTelemetry } from '@framework/ui'
 import { Avatar, Tooltip, Dropdown } from 'frappe-ui'
@@ -463,25 +464,11 @@ function parseRows(rows, columns = []) {
           color: getLeadStatus(lead.status)?.color,
         }
       } else if (row == 'sla_status') {
-        let value = lead.sla_status
-        let tooltipText = value
-        let color =
-          lead.sla_status == 'Failed'
-            ? 'red'
-            : lead.sla_status == 'Fulfilled'
-              ? 'green'
-              : 'orange'
-        if (value == 'First Response Due' || value == 'Rolling Response Due') {
-          value = __(timeAgo(lead.response_by))
-          tooltipText = formatDate(lead.response_by)
-          if (new Date(lead.response_by) < new Date()) {
-            color = 'red'
-          }
-        }
+        const badge = slaBadge(lead)
         _rows[row] = {
-          label: tooltipText,
-          value: value,
-          color: color,
+          label: badge?.tooltip || '',
+          value: badge?.label || '',
+          color: badge?.color || 'orange',
         }
       } else if (row == 'lead_owner') {
         _rows[row] = {

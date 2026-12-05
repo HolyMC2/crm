@@ -2,6 +2,13 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-05 — Print failures, call states and SLA badges in the tenant's language; push never asks to reload (lane crm-es-mx, with clinica; not deployed)
+
+- **Why:** F-71: es-MX tenants still read English in QZ and print errors («QZ Tray is not available.»), the softphone's live line («In progress», «Call ended»), call badges («Zumbido» for Ringing), the SLA section («First Response», «Fulfilled in 2h») and the Leads/Deals SLA column («Failed»), and turning on notifications asked them to «Recarga la página».
+- **Change:** `services/doco/qzTray.ts` throws a `QzError` with a code (`qz_unavailable`, `qz_no_printer`, …) and a message through the app's dictionary; `etiquetasDirecto.directProblem` classifies on the code. `printListener.ts` writes the print job's note (`fallbackNote`, `failedNote`) and `silentPrint.ts` its session page and rejections through the dictionary. Call words live in `utils/callStatus.js`: the stored statuses with the `Call` context («Sonando», «Contestada», «En curso», «Cancelada») and `liveCallStatus` for `ExotelCallUI.vue`'s live line; the call detail says «Llamada entrante» and «Prospecto/Trato». `utils/sla.js` gives SLASection, `Deals.vue` and `Leads.vue` one badge (`slaBadge`: «Cumplido en 1h 0m 0s», «Vencido», «En menos de un minuto» / «Hace menos de un minuto»), the response label and the communication status («Abierta», «Respondida»). `composables/push.js` asks for the service worker again on its own (`SW_RETRY_MS`, re-registering) before it gives up, with a message that never asks to reload. 35 es.po entries.
+- **Tests:** `tests/unit/printCallSlaSpanish.test.js` (new, 11: the words against es.po, and the touched files keep no raw English), `push.test.js` (+3: silent retry, no reload copy), `etiquetasDirecto`, `etiquetas`, with `spanishCatalog`, `dailySpanish`, `translationCollisions`, `translationKeys`, `callUIOnDemand`, `activitiesStandalone`; build and `verify-translation-keys`.
+- **Migrate:** none. Rollback: revert.
+
 ## 2026-12-04 — «¿Cuánto gana?»: owners type each person's pay in /crm (lane nomina-sueldo-spa; not deployed)
 
 - **Why:** Prenómina's «Le toca» and the aguinaldo preview need each person's pay before the 20 Dec payout, and /crm had no way to type it: the aguinaldo row only read «Escribe cuánto gana».

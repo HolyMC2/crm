@@ -1,11 +1,15 @@
 // Web-push state machine — the prod bug class: SW scope vs page control.
 // refreshPushState must resolve via getRegistration(scope), never .ready.
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { translationCalls } from './helpers/spanishCopy.js'
 
 const call = vi.fn()
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock('frappe-ui', () => ({
   call: (...a) => call(...a),
-  toast: { success: vi.fn(), error: vi.fn() },
+  toast,
 }))
 
 function mockSW({ reg = null, registerOk = true } = {}) {
@@ -42,6 +46,8 @@ async function fresh() {
 
 beforeEach(() => {
   call.mockReset()
+  toast.success.mockReset()
+  toast.error.mockReset()
 })
 
 describe('refreshPushState', () => {
@@ -110,5 +116,69 @@ describe('refreshPushState', () => {
     const push = await fresh()
     await push.refreshPushState()
     expect(push.pushState.value).toBe('on')
+  })
+})
+
+describe('enablePush', () => {
+  const subscribed = () => ({
+    active: {},
+    pushManager: {
+      getSubscription: async () => null,
+      subscribe: vi.fn(async () => ({ toJSON: () => ({ endpoint: 'e' }) })),
+    },
+  })
+
+  function serverAnswers() {
+    call.mockImplementation(async (method) =>
+      method === 'doco_marketing.api.push.vapid_public_key' ? 'AAAA' : {},
+    )
+  }
+
+  afterEach(() => vi.useRealTimers())
+
+  it('asks for the service worker again on its own until it is active', async () => {
+    mockPushManager()
+    mockNotification('default')
+    serverAnswers()
+    const sw = mockSW({ reg: null })
+    sw.register
+      .mockRejectedValueOnce(new Error('install failed'))
+      .mockResolvedValueOnce(subscribed())
+    vi.useFakeTimers()
+    const push = await fresh()
+    const enabling = push.enablePush()
+    await vi.runAllTimersAsync()
+    await enabling
+    expect(sw.register).toHaveBeenCalledTimes(2)
+    expect(push.pushState.value).toBe('on')
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('never asks to reload the page when the worker stays off', async () => {
+    mockPushManager()
+    mockNotification('default')
+    serverAnswers()
+    const sw = mockSW({ reg: null, registerOk: false })
+    vi.useFakeTimers()
+    const push = await fresh()
+    const enabling = push.enablePush()
+    await vi.runAllTimersAsync()
+    await enabling
+    expect(sw.register).toHaveBeenCalledTimes(1 + push.SW_RETRY_MS.length)
+    expect(push.pushState.value).toBe('off')
+    const [message] = toast.error.mock.calls[0]
+    expect(message).not.toMatch(/recarga|reload|refresh|actualiza/i)
+  })
+
+  it('carries no reload copy at all', () => {
+    const source = readFileSync(
+      resolve(__dirname, '../../src/composables/push.js'),
+      'utf8',
+    )
+    const copy = translationCalls(source).map((call) => call.msgid)
+    expect(copy.length).toBeGreaterThan(0)
+    expect(copy.filter((text) => /recarga|reload|refresh/i.test(text))).toEqual(
+      [],
+    )
   })
 })

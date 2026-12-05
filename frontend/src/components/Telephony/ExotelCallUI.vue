@@ -29,13 +29,13 @@
             callStatus == 'Call ended' || callStatus == 'No answer',
         }"
       >
-        <span>{{ __(callStatus) }}</span>
+        <span>{{ liveCallStatus(callStatus) }}</span>
         <span v-if="callStatus == 'Call ended'">
           <span> · </span>
           <span>{{ callDuration }}</span>
         </span>
       </div>
-      <div v-else>{{ __(callStatus) }}</div>
+      <div v-else>{{ liveCallStatus(callStatus) }}</div>
     </div>
     <div
       v-show="showCallPopup"
@@ -86,13 +86,13 @@
                       callStatus == 'Call ended' || callStatus == 'No answer',
                   }"
                 >
-                  <span>{{ __(callStatus) }}</span>
+                  <span>{{ liveCallStatus(callStatus) }}</span>
                   <span v-if="callStatus == 'Call ended'">
                     <span> · </span>
                     <span>{{ callDuration }}</span>
                   </span>
                 </div>
-                <div v-else>{{ __(callStatus) }}</div>
+                <div v-else>{{ liveCallStatus(callStatus) }}</div>
               </div>
             </div>
           </div>
@@ -110,13 +110,13 @@
                   callStatus == 'Call ended' || callStatus == 'No answer',
               }"
             >
-              <span>{{ __(callStatus) }}</span>
+              <span>{{ liveCallStatus(callStatus) }}</span>
               <span v-if="callStatus == 'Call ended'">
                 <span> · </span>
                 <span>{{ callDuration }}</span>
               </span>
             </div>
-            <div v-else>{{ __(callStatus) }}</div>
+            <div v-else>{{ liveCallStatus(callStatus) }}</div>
           </div>
         </div>
 
@@ -245,6 +245,7 @@ import { globalStore } from '@/stores/global'
 import { sessionStore } from '@/stores/session'
 import { useDraggable, useWindowSize } from '@vueuse/core'
 import { callInProgress } from '@/utils/callSwapBlocker'
+import { liveCallStatus } from '@/utils/callStatus'
 import { registerSwapBlocker } from '@/vendor/muelle-shell/live-sync'
 import { Avatar, Button, createResource, toast } from 'frappe-ui'
 import { TextEditor } from 'frappe-ui/experimental'
