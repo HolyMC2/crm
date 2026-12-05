@@ -101,7 +101,7 @@
     >
       <form
         id="temporada-form"
-        class="space-y-3 px-4 pb-2"
+        class="space-y-3 pb-2"
         @submit.prevent="runSave"
       >
         <div class="flex gap-2">
