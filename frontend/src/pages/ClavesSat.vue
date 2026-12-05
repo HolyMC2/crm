@@ -392,7 +392,7 @@ function keyChip(row) {
     }
   if (key.kind === 'heredada')
     return { label: t('From {0}', [key.de]), tone: 'neutral' }
-  return { label: t('No key'), tone: 'danger' }
+  return { label: t('No key'), tone: 'neutral' }
 }
 
 async function load() {
