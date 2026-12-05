@@ -10,7 +10,7 @@
   >
     <AppBar
       island
-      :back="pane ? false : backTo"
+      :back="pane && !ret ? false : backTo"
       :back-label="backLabel"
       :context="
         view ? [view.kind, view.number].filter(Boolean).join(' · ') : ''
@@ -413,7 +413,12 @@ import {
 import { isMobile, isWide } from '@/composables/breakpoint'
 import { useFormKeys } from '@/composables/pageKeys'
 import { shellBoot } from '@/composables/muelleShell'
-import { moduleEnabled } from '@/vendor/muelle-shell/contracts'
+import {
+  defaultReturnLabel,
+  moduleEnabled,
+  safeReturn,
+  sanitizeReturnLabel,
+} from '@/vendor/muelle-shell/contracts'
 import { FOLLOW_UP, recordActionsFor } from '@/documentos/acciones'
 import { docApi, errorText } from '@/documentos/api'
 import {
@@ -560,19 +565,31 @@ const pdfTitle = computed(() =>
 )
 const link = computed(() => shellUrl(route.path))
 
-// Back: to where the worker came from (the list keeps its filters and scroll),
-// else up to the list.
+// Back: to the page that opened this record with the shell's return protocol
+// (`return_to`/`return_label`: a captured payment goes back to Gastos), shown
+// in the desktop split too, where the list beside it is not where the worker
+// came from. Else to where the worker came from (the list keeps its filters
+// and scroll), else up to the list.
 const listTo = computed(() =>
   entry.value ? listRoute(entry.value) : floorRoute(doctype.value),
 )
-const backTo = computed(() =>
-  typeof window !== 'undefined' && window.history.state?.back
+const ret = computed(() => {
+  const to = safeReturn(route.query.return_to, ['/crm/'])
+  if (!to) return null
+  const label =
+    sanitizeReturnLabel(route.query.return_label) || defaultReturnLabel(to)
+  return { to, label }
+})
+const backTo = computed(() => {
+  if (ret.value) return ret.value.to.slice(4)
+  return typeof window !== 'undefined' && window.history.state?.back
     ? true
-    : listTo.value,
-)
-const backLabel = computed(() =>
-  entry.value ? `Volver a ${entry.value.label.toLowerCase()}` : 'Volver',
-)
+    : listTo.value
+})
+const backLabel = computed(() => {
+  if (ret.value) return `Volver a ${ret.value.label}`
+  return entry.value ? `Volver a ${entry.value.label.toLowerCase()}` : 'Volver'
+})
 
 // ── next step and editing ──
 const canEdit = computed(() => !!record.value?.actions?.edit?.allowed)

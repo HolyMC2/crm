@@ -225,16 +225,7 @@ describe('draftTarget', () => {
       draftTarget({ route: '/app/x', doctype: 'Journal Entry', name: 5 }),
     ).toBeNull()
   })
-  it('the review opens a draft only through the router', () => {
-    const page = source('pages/CapturaRevision.vue')
-    expect(page).toContain('return router.push(target.to)')
-    expect(page).not.toContain('target.href')
-  })
-  it('a draft opened from its capture stays after its Workflow step', () => {
-    expect(source('pages/DocumentoRecord.vue')).toMatch(
-      /async function onWorkflowDone\(\) \{\s*if \(route\.query\.captura\) return saved\(\)/,
-    )
-  })
+  // The review page and the record it opens: documentoRecordReturn.test.js.
 })
 
 describe('line states and status', () => {
