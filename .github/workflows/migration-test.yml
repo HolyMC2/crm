@@ -68,13 +68,16 @@ jobs:
                   git rev-parse HEAD
                   git -C .ci-base/crm rev-parse HEAD
                   test "$(git rev-parse HEAD)" != "$(git -C .ci-base/crm rev-parse HEAD)"
+            - id: image
+              name: The CI image the candidate's scripts/ci/image.json records
+              run: image=$(python3 scripts/ci/ci_image.py image) && echo "image=$image" >> "$GITHUB_OUTPUT"
             - uses: ./.github/actions/setup-native-environment
               with:
-                  image: ${{ vars.CRM_CI_IMAGE }}
+                  image: ${{ steps.image.outputs.image }}
                   registry-token: ${{ secrets.GITHUB_TOKEN }}
             - name: Install base, preserve records, migrate candidate and run all native tests
               env:
-                  CRM_CI_IMAGE: ${{ vars.CRM_CI_IMAGE }}
+                  CRM_CI_IMAGE: ${{ steps.image.outputs.image }}
                   CRM_CI_MODE: migration
               run: scripts/ci/run-integration.sh
             - name: Preserve complete migration evidence

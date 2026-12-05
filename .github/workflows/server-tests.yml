@@ -56,13 +56,16 @@ jobs:
               with:
                   ref: ${{ github.event.pull_request.head.sha || github.sha }}
                   persist-credentials: false
+            - id: image
+              name: The CI image scripts/ci/image.json records
+              run: image=$(python3 scripts/ci/ci_image.py image) && echo "image=$image" >> "$GITHUB_OUTPUT"
             - uses: ./.github/actions/setup-native-environment
               with:
-                  image: ${{ vars.CRM_CI_IMAGE }}
+                  image: ${{ steps.image.outputs.image }}
                   registry-token: ${{ secrets.GITHUB_TOKEN }}
             - name: Complete native CRM suite with coverage
               env:
-                  CRM_CI_IMAGE: ${{ vars.CRM_CI_IMAGE }}
+                  CRM_CI_IMAGE: ${{ steps.image.outputs.image }}
                   CRM_CI_COVERAGE: "true"
               run: scripts/ci/run-integration.sh
             - name: Persist coverage artifact
@@ -148,8 +151,9 @@ jobs:
         # release image, so the doco services the shell boots from (purchasing, payables, Archivos,
         # products, …) are installed and those tests run instead of skipping (Marco, 2026-10-18:
         # image only, no doco read token); the job summary lists what skips. SHELL_CI_IMAGE is the
-        # prod tenant image scripts/ci/image.json records, as CRM_CI_IMAGE is: move them together
-        # (docs/CI.md «The CI image is prod's»; scripts/ci/test_ci_image.py holds them equal).
+        # prod tenant image scripts/ci/image.json records, which the other native jobs read: move it
+        # with the record (docs/CI.md «The CI image is prod's»; scripts/ci/test_ci_image.py holds
+        # them equal).
         name: Shell APIs (ERPNext + doco image)
         needs: changes
         if: needs.changes.outputs.shell == 'true'

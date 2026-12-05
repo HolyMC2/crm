@@ -86,22 +86,28 @@ the gate; it was never a required check.
 ## The CI image is prod's
 
 `scripts/ci/image.json` records the image every native job runs on: the prod tenant image
-of the last roll that moved frappe or erpnext (today roll-20261203n's
+of the last roll that moved frappe, erpnext or their source patches (today roll-20261203n's
 `vall-lanes-20261203-d140f1f183e9`, frappe 16.60.2 at `2df0425571eb`, erpnext 16.53.0 at
-`9cd11b19575b`), with the frappe and erpnext commits it bakes. Three places name it and
-move together: the record, `SHELL_CI_IMAGE` in `server-tests.yml`, and the repository
-variable `CRM_CI_IMAGE` the GitHub workflows read (`gh variable set CRM_CI_IMAGE --repo
-HolyMC2/crm --body <image>`). `scripts/ci/test_ci_image.py` holds the first two equal, and
-`local.sh` reads the record itself.
+`9cd11b19575b`), with the frappe and erpnext commits it bakes and the frappe and erpnext
+source patches it applies (`patches`, each `{file, sha256}` as in Muelle's
+`build/source-lock.json`). Two places name it and move together: the record and
+`SHELL_CI_IMAGE` in `server-tests.yml`. `local.sh` and the workflows' Tests, upgrade and
+release backend jobs read the record itself (`python3 scripts/ci/ci_image.py image`), and
+`scripts/ci/test_ci_image.py` holds `SHELL_CI_IMAGE` equal to it and refuses any other digest
+or a `vars.CRM_CI_IMAGE` in a workflow. The repository variable `CRM_CI_IMAGE` is no longer
+read; `CRM_CI_IMAGE` set in the environment still overrides the image for a local run.
 
 Two checks keep the record honest. Inside every native job, `check-environment.py`
 compares the record's frappe and erpnext with the image's own
-`.muelle/source-manifest.json` and refuses another image, so a stale variable or override
-cannot test an older Frappe in silence. At every Muelle bake, `ci_framework_pins.py`
-compares the record with `build/source-lock.json` and refuses the bake when crm's CI image
-no longer bakes the frappe and erpnext prod ships. When a roll moves them, move the record
-to that roll's image after it bakes, re-audit the migration metadata (below) on it, and
-drop crm's line from Muelle's `build/ci-pin-exceptions.json` if the roll added one.
+`.muelle/source-manifest.json`, and its patches with the image's
+`.muelle/source-patches.json`, and refuses another image, so an override cannot test
+another Frappe in silence. At every Muelle bake, and at the land of a muelle lane that
+changes the source lock, `ci_framework_pins.py` compares the record with
+`build/source-lock.json` and refuses when crm's CI image no longer bakes the frappe, erpnext
+and patches prod ships. When a roll moves them, the pins lane lists crm's image in Muelle's
+`build/ci-pin-exceptions.json` (the new image exists only after the bake); after the roll,
+move the record to that roll's image, re-audit the migration metadata (below) on it, and
+drop crm's line from the exceptions.
 
 ## Initialized ERP test fixture
 

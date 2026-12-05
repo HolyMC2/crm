@@ -3,5 +3,35 @@
 	"tag": "vall-lanes-20261203-d140f1f183e9",
 	"source_lock": "https://github.com/HolyMC2/muelle/blob/d140f1f183e908cf00724dd72c90408a5788a9bd/build/source-lock.json",
 	"frappe": "2df0425571ebbaed878eabc3edc5b7e7c3327ae0",
-	"erpnext": "9cd11b19575bfc34f092a24f6c8b368c4dd69481"
+	"erpnext": "9cd11b19575bfc34f092a24f6c8b368c4dd69481",
+	"patches": [
+		{
+			"file": "frappe/0001-perf-permissions-request-cache-valid-perms.patch",
+			"sha256": "2fa2fe81fa78371682f91db379bacf72f8c4dca717015da0f51ffad76c1d0d04"
+		},
+		{
+			"file": "frappe/0002-fix-sessions-one-csrf-token-per-session.patch",
+			"sha256": "1d372e2da8a5cfcf97c10e40201f55beffca9e0be10199f37cf6345995c35ae4"
+		},
+		{
+			"file": "frappe/0004-perf-permissions-doctypes-with-read-two-columns.patch",
+			"sha256": "0e75d0bc98f0bcc31c78c20d0da1d5165fed68933411d7581a89948a2fd818e7"
+		},
+		{
+			"file": "frappe/0005-fix-sessions-sign-in-survives-user-row-conflict.patch",
+			"sha256": "61387cf0d822c8d7639fe498b24ac983455d2cd2d6cfe286179c144a7fbec077"
+		},
+		{
+			"file": "frappe/0006-perf-desk-sounds-load-on-play.patch",
+			"sha256": "c652af2ecb529cc4e3c767d2db94e5a16fe9511c8f5f9ba453e0ebc0d3b0882c"
+		},
+		{
+			"file": "frappe/0007-perf-schema-sync-reads-no-rows-for-a-varchar-it-keeps.patch",
+			"sha256": "88561bf5a2cf2f170dd3825ab92a0ef1a2a36cea6bbca8c1f547e91c080f7d0d"
+		},
+		{
+			"file": "erpnext/0001-perf-reports-stock-balance-and-gross-profit-read-in-batches.patch",
+			"sha256": "4550ab554744e0720cc5b1fbed68356bbdfab641bd04205ad26eb52866c1c9a2"
+		}
+	]
 }

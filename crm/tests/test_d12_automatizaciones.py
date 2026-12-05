@@ -182,8 +182,13 @@ class TestAutomatizaciones(IntegrationTestCase):
 		self.assertFalse(doc.condition)
 		self.assertEqual(json.loads(doc.filters), [["Note", "public", "=", 1]])
 		self.assertIn("doc.title", doc.subject)
+		# Frappe 16.60 shows a System Notification's subject and message; older Frappe its own title
+		# and message, which carry the same text.
+		self.assertTrue(doc.message.startswith("Nota nueva: "), doc.message)
+		self.assertIn("doc.title", doc.message)
 		if frappe.get_meta("Notification").has_field("notification_title"):
 			self.assertEqual(doc.notification_title, doc.subject)
+			self.assertEqual(doc.notification_message, doc.message)
 		off = auto.activar_aviso(doc.name, 0)
 		self.assertFalse(off["activo"])
 		self.assertEqual(frappe.db.get_value("Notification", doc.name, "enabled"), 0)

@@ -1,5 +1,5 @@
 """Refuse a native CI image that cannot satisfy this CRM revision's dependencies, or that does not
-bake the frappe and erpnext commits scripts/ci/image.json records (ci_image.py)."""
+bake the frappe and erpnext commits and source patches scripts/ci/image.json records (ci_image.py)."""
 
 import importlib.util
 import sys
@@ -32,14 +32,17 @@ for value in config["project"]["dependencies"]:
 # The bench is three levels above frappe's package: <bench>/apps/frappe/frappe/__init__.py.
 bench = Path(importlib.util.find_spec("frappe").origin).parents[3]
 record = ci_image.load()
-mismatches = ci_image.framework_mismatches(record, ci_image.baked_commits(bench))
+mismatches = ci_image.framework_mismatches(
+	record, ci_image.baked_commits(bench), ci_image.applied_patches(bench)
+)
 if mismatches:
 	raise RuntimeError(
 		"The CI image is not the one scripts/ci/image.json records (" + "; ".join(mismatches) + "). "
-		"Run on the recorded image, or move image.json, SHELL_CI_IMAGE and the CRM_CI_IMAGE "
-		"repository variable to the prod tenant image together (docs/CI.md «The CI image is prod's»)."
+		"Run on the recorded image, or move image.json and SHELL_CI_IMAGE to the prod tenant image "
+		"together (docs/CI.md «The CI image is prod's»)."
 	)
 print(
-	f"Native image satisfies CRM dependencies on Frappe {frappe_version}, "
-	f"and bakes the frappe {record['frappe'][:12]} and erpnext {record['erpnext'][:12]} image.json records"
+	f"Native image satisfies CRM dependencies on Frappe {frappe_version}, and bakes the frappe "
+	f"{record['frappe'][:12]} and erpnext {record['erpnext'][:12]} and the {len(record['patches'])} "
+	"source patches image.json records"
 )
