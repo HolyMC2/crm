@@ -70,7 +70,11 @@
         {{ __('Cómo pagas a tu equipo') }}
       </RouterLink>
       <!-- Aguinaldo: from 15 Nov to 20 Dec, only where doco answers its preview. -->
-      <AguinaldoCard :ajustes="ajustes" />
+      <AguinaldoCard
+        ref="aguinaldo"
+        :ajustes="ajustes"
+        @sueldo="onAguinaldoSueldo"
+      />
 
       <div class="mb-4 flex flex-wrap items-center gap-3">
         <div v-if="periodOptions.length" class="w-full sm:w-64">
@@ -299,10 +303,19 @@
               <p class="text-xs text-ink-gray-6">
                 {{ workedLine(row) }}
               </p>
-              <ul v-if="row.faltantes.length" class="space-y-1 text-sm">
+              <button
+                v-if="sueldoFalta(row)"
+                type="button"
+                class="press flex min-h-11 w-full items-center justify-center rounded-8 bg-surface-gray-2 px-4 text-base font-medium text-ink-gray-9 hover:bg-surface-gray-3"
+                data-testid="prenomina-sueldo"
+                @click="openSueldo(row)"
+              >
+                {{ __('How much do they earn?', null, 'Equipo') }}
+              </button>
+              <ul v-if="faltantesDe(row).length" class="space-y-1 text-sm">
                 <li
-                  v-for="item in row.faltantes"
-                  :key="item.key"
+                  v-for="(item, index) in faltantesDe(row)"
+                  :key="`${item.key}-${index}`"
                   class="text-ink-amber-8"
                 >
                   <span class="font-medium">{{ item.label }}</span>
@@ -495,10 +508,19 @@
                     </button>
                   </td>
                   <td class="p-3">
-                    <ul v-if="row.faltantes.length" class="space-y-1">
+                    <button
+                      v-if="sueldoFalta(row)"
+                      type="button"
+                      class="press mb-1 inline-flex min-h-8 items-center rounded-6 bg-surface-gray-2 px-3 text-sm font-medium text-ink-gray-9 hover:bg-surface-gray-3"
+                      data-testid="prenomina-sueldo"
+                      @click="openSueldo(row)"
+                    >
+                      {{ __('How much do they earn?', null, 'Equipo') }}
+                    </button>
+                    <ul v-if="faltantesDe(row).length" class="space-y-1">
                       <li
-                        v-for="item in row.faltantes"
-                        :key="item.key"
+                        v-for="(item, index) in faltantesDe(row)"
+                        :key="`${item.key}-${index}`"
                         class="text-ink-amber-8"
                       >
                         <span class="font-medium">{{ item.label }}</span>
@@ -507,9 +529,11 @@
                         }}</span>
                       </li>
                     </ul>
-                    <span v-else class="text-ink-green-8">{{
-                      __('Nothing missing')
-                    }}</span>
+                    <span
+                      v-else-if="!sueldoFalta(row)"
+                      class="text-ink-green-8"
+                      >{{ __('Nothing missing') }}</span
+                    >
                   </td>
                 </tr>
               </tbody>
@@ -645,6 +669,15 @@
       @applied="onPaid"
       @stale="onPagarStale"
     />
+    <SueldoSheet
+      v-if="sueldoFor"
+      v-model:open="sueldoOpen"
+      :employee="sueldoFor.employee"
+      :who="sueldoFor.employee_name || ''"
+      :ajustes="ajustes"
+      :pago="sueldos[sueldoFor.employee]"
+      @saved="onSueldo"
+    />
   </div>
 </template>
 <script setup>
@@ -685,12 +718,19 @@ import {
   personRoute,
   prenominaDoor,
   problemOf,
+  sinSueldo,
+  sueldoShown,
+  sueldosLeer,
 } from '@/composables/useEquipo'
 import { bonosPeriodQuery } from '@/composables/useBonos'
 import AguinaldoCard from '@/components/equipo/AguinaldoCard.vue'
 // The pay sheet mounts on its first open.
 const PagarSheet = defineAsyncComponent(
   () => import('@/components/equipo/PagarSheet.vue'),
+)
+// «¿Cuánto gana?» mounts on its first open.
+const SueldoSheet = defineAsyncComponent(
+  () => import('@/components/equipo/SueldoSheet.vue'),
 )
 import { money } from '@/utils/numberFormat'
 import LucideArrowLeft from '~icons/lucide/arrow-left'
@@ -811,6 +851,8 @@ async function liftLimit() {
 
 // The pay setup's door: a site without doco.nomina, or a refusal, leaves it null.
 const ajustes = ref(null)
+// The aguinaldo card, read again after a pay saved from a row.
+const aguinaldo = ref(null)
 const door = computed(() => prenominaDoor(ajustes.value))
 const comoPagoTo = computed(() => ({
   ...COMO_PAGO_ROUTE,
@@ -860,6 +902,59 @@ function onPagarStale(next) {
   } else loadPagar()
 }
 function onPaid() {
+  load()
+  loadPagar()
+}
+
+// «¿Cuánto gana?» on a row: where the pay setup has Muelle calculate or the
+// aguinaldo on, for whoever may read pay (the others get the rows without it,
+// so no row offers it). It replaces the row's «sin_sueldo» faltante.
+const sueldoOn = computed(() => sueldoShown(ajustes.value))
+const sueldos = ref({})
+const sueldoFor = ref(null)
+const sueldoOpen = ref(false)
+let sueldosAsked = 0
+async function loadSueldos() {
+  const ticket = ++sueldosAsked
+  const names = (answer.value?.rows || []).map((row) => row.employee)
+  if (!sueldoOn.value || !names.length) {
+    sueldos.value = {}
+    return
+  }
+  try {
+    const found = await sueldosLeer(names, equipoApi)
+    if (ticket === sueldosAsked) sueldos.value = found
+  } catch {
+    if (ticket === sueldosAsked) sueldos.value = {}
+  }
+}
+watch([sueldoOn, () => answer.value?.rows], loadSueldos)
+function sueldoFalta(row) {
+  return sueldoOn.value && sinSueldo(sueldos.value[row.employee])
+}
+function faltantesDe(row) {
+  const list = row.faltantes || []
+  return sueldoFalta(row)
+    ? list.filter((item) => item.key !== 'sin_sueldo')
+    : list
+}
+function openSueldo(row) {
+  sueldoFor.value = row
+  sueldoOpen.value = true
+}
+/** A pay saved from a row: the period, its payments and the aguinaldo read it again. */
+function onSueldo(saved) {
+  if (saved?.employee_name)
+    notice.value = window.__(
+      'Pay of {0} saved.',
+      [saved.employee_name],
+      'Equipo',
+    )
+  onAguinaldoSueldo()
+  aguinaldo.value?.load()
+}
+/** A pay saved in the aguinaldo sheet, which reads its own preview again. */
+function onAguinaldoSueldo() {
   load()
   loadPagar()
 }

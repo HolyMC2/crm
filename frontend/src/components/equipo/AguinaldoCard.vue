@@ -60,8 +60,10 @@
     v-model:open="open"
     :preview="preview"
     :can-apply="canApply"
+    :ajustes="ajustes"
     @applied="load"
     @stale="onStale"
+    @sueldo="onSueldo"
   />
 </template>
 <script setup>
@@ -87,6 +89,7 @@ const props = defineProps({
   /** doco.nomina ajustes_get's answer (null when the site has none). */
   ajustes: { type: Object, default: null },
 })
+const emit = defineEmits(['sueldo'])
 
 const route = useRoute()
 const preview = ref(null)
@@ -139,6 +142,12 @@ function onStale(next) {
   } else load()
 }
 
+/** A pay saved from a row of the sheet: the preview (and its token) read again. */
+function onSueldo(answer) {
+  load()
+  emit('sueldo', answer)
+}
+
 let asked = 0
 async function load() {
   if (!aguinaldoSeason()) return
@@ -151,4 +160,5 @@ async function load() {
   }
 }
 load()
+defineExpose({ load })
 </script>

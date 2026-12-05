@@ -1,11 +1,39 @@
 <template>
   <BottomSheet
     :open="open"
-    :title="__('Aguinaldo {0}', [preview?.year])"
-    :subtitle="subtitle"
+    :title="
+      sueldoDe
+        ? __(
+            'How much does {0} earn?',
+            [sueldoDe.employee_name || ''],
+            'Equipo',
+          )
+        : __('Aguinaldo {0}', [preview?.year])
+    "
+    :subtitle="sueldoDe ? '' : subtitle"
+    :dismissible="!sueldoBusy"
     @update:open="(value) => emit('update:open', value)"
   >
-    <div class="space-y-4 pb-2" data-testid="aguinaldo-hoja">
+    <!-- «¿Cuánto gana?» from a row takes the sheet's place, never a second sheet. -->
+    <div v-if="sueldoDe" class="pb-2" data-testid="aguinaldo-sueldo-paso">
+      <SueldoForm
+        ref="sueldoForm"
+        v-model:busy="sueldoBusy"
+        v-model:ready="sueldoReady"
+        :employee="sueldoDe.employee"
+        :ajustes="ajustes"
+        @saved="onSueldoSaved"
+      />
+    </div>
+    <div v-else class="space-y-4 pb-2" data-testid="aguinaldo-hoja">
+      <p
+        v-if="sueldoSaid"
+        role="status"
+        class="rounded-6 bg-surface-green-1 p-3 text-sm text-ink-green-8"
+        data-testid="aguinaldo-sueldo-dicho"
+      >
+        {{ sueldoSaid }}
+      </p>
       <p
         v-if="receipt"
         role="status"
@@ -141,7 +169,18 @@
               class="text-ink-amber-8"
               data-testid="aguinaldo-faltante"
             >
-              <span class="font-medium">{{ aguinaldoFaltante(item) }}</span>
+              <button
+                v-if="item.key === 'sin_sueldo' && sueldoOn"
+                type="button"
+                class="press inline-flex min-h-11 items-center rounded-full bg-surface-gray-2 px-4 text-base font-medium text-ink-gray-9 hover:bg-surface-gray-3"
+                data-testid="aguinaldo-sueldo"
+                @click="openSueldo(fila)"
+              >
+                {{ __('How much do they earn?', null, 'Equipo') }}
+              </button>
+              <span v-else class="font-medium">{{
+                aguinaldoFaltante(item)
+              }}</span>
               <span v-if="item.detalle" class="block text-xs text-ink-gray-6">{{
                 item.detalle
               }}</span>
@@ -168,8 +207,33 @@
     </div>
 
     <template #actions>
+      <div v-if="sueldoDe" class="flex gap-2">
+        <button
+          type="button"
+          :class="['press flex-none', BTN.tonal]"
+          :disabled="sueldoBusy"
+          data-testid="sueldo-cancelar"
+          @click="sueldoDe = null"
+        >
+          {{ __('Cancel', null, 'Equipo') }}
+        </button>
+        <button
+          type="button"
+          :class="['press flex-1', BTN.filled]"
+          :disabled="!sueldoReady || sueldoBusy"
+          data-testid="sueldo-guardar"
+          @click="sueldoForm?.save()"
+        >
+          <span
+            v-if="sueldoBusy"
+            class="lucide-loader-circle size-5 animate-spin"
+            aria-hidden="true"
+          />
+          {{ __('Save', null, 'Equipo') }}
+        </button>
+      </div>
       <Button
-        v-if="canApply && !receipt"
+        v-else-if="canApply && !receipt"
         variant="solid"
         class="min-h-11 w-full"
         :label="__('Dejar listo para pagar')"
@@ -191,6 +255,8 @@
 import { computed, ref, watch } from 'vue'
 import { Button } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
+import { BTN } from '@/documentos/tools'
+import SueldoForm from '@/components/equipo/SueldoForm.vue'
 import {
   AGUINALDO_APPLY,
   aguinaldoBlockers,
@@ -202,6 +268,7 @@ import {
   outcomeUnknown,
   problemOf,
   requestId,
+  sueldoShown,
 } from '@/composables/useEquipo'
 import { money } from '@/utils/numberFormat'
 
@@ -209,8 +276,31 @@ const props = defineProps({
   open: { type: Boolean, default: false },
   preview: { type: Object, default: null },
   canApply: { type: Boolean, default: false },
+  /** doco.nomina ajustes_get's answer: «¿Cuánto gana?» and its defaults. */
+  ajustes: { type: Object, default: null },
 })
-const emit = defineEmits(['update:open', 'applied', 'stale'])
+const emit = defineEmits(['update:open', 'applied', 'stale', 'sueldo'])
+
+// «¿Cuánto gana?» on a row whose pay is missing: the person whose form is open.
+const sueldoOn = computed(() => sueldoShown(props.ajustes))
+const sueldoDe = ref(null)
+const sueldoForm = ref(null)
+const sueldoBusy = ref(false)
+const sueldoReady = ref(false)
+const sueldoSaid = ref('')
+function openSueldo(fila) {
+  sueldoSaid.value = ''
+  sueldoDe.value = {
+    employee: fila.employee,
+    employee_name: fila.employee_name || '',
+  }
+}
+function onSueldoSaved(answer) {
+  const name = answer?.employee_name || sueldoDe.value?.employee_name || ''
+  sueldoDe.value = null
+  sueldoSaid.value = window.__('Pay of {0} saved.', [name], 'Equipo')
+  emit('sueldo', answer)
+}
 
 const saving = ref(false)
 const receipt = ref('')
@@ -230,7 +320,8 @@ watch(
 watch(
   () => props.open,
   (value) => {
-    if (value) receipt.value = notice.value = ''
+    if (value) receipt.value = notice.value = sueldoSaid.value = ''
+    sueldoDe.value = null
   },
 )
 

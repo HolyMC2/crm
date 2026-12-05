@@ -463,6 +463,198 @@ export function aguinaldoFaltante(item) {
   return words ? tr(words, null, CTX) : tr('Falta un dato', null, CTX)
 }
 
+// «¿Cuánto gana?» (doco.nomina set_sueldo): a person's pay, typed by the owner or
+// the encargado on Equipo › persona, a Prenómina row or an aguinaldo row. It
+// shows only where the company's «¿Cómo pagas a tu equipo?» has Muelle calculate
+// or the aguinaldo on. The Employee pay fields sit on their own permission
+// level: frappe.client returns them only to who holds it, and to anyone else
+// the same row comes back without them, so nothing here shows an amount.
+export const SET_SUELDO = 'doco.nomina.api.set_sueldo'
+export const PAGO_FIELDS = Object.freeze([
+  'doco_pago_base',
+  'doco_pago_monto',
+  'doco_pago_unidad',
+  'doco_pago_comision',
+  'doco_pago_origen',
+])
+// Stored values (doco.nomina.constants BASES_PERSONA, UNIDADES).
+export const SUELDO_FIJO = 'Fijo'
+export const SUELDO_POR_DIA = 'Por día'
+export const SUELDO_COMISION = 'Solo comisión'
+export const SUELDO_BASES = Object.freeze([
+  SUELDO_FIJO,
+  SUELDO_POR_DIA,
+  SUELDO_COMISION,
+])
+export const SUELDO_DIA = 'Día'
+export const SUELDO_UNIDADES = Object.freeze([
+  SUELDO_DIA,
+  'Semana',
+  'Quincena',
+  'Mes',
+])
+// The company's answer «¿Cómo les pagas?» (BASES_EMPRESA) as a new person's
+// first basis and commission, and its pay frequency as their first unit.
+const BASE_DE_EMPRESA = Object.freeze({
+  Fijo: [SUELDO_FIJO, false],
+  'Por día': [SUELDO_POR_DIA, false],
+  Comisión: [SUELDO_COMISION, false],
+  Mixto: [SUELDO_FIJO, true],
+})
+const UNIDAD_DE_FRECUENCIA = Object.freeze({
+  Semanal: 'Semana',
+  Quincenal: 'Quincena',
+  Mensual: 'Mes',
+})
+const POR_UNIDAD = Object.freeze({
+  Día: '{0} per day',
+  Semana: '{0} per week',
+  Quincena: '{0} per fortnight',
+  Mes: '{0} per month',
+})
+
+function flagOn(value) {
+  return Boolean(Number(value) || value === true)
+}
+
+/** True when «¿Cuánto gana?» shows: doco answered the setup and it calculates or has the aguinaldo on. */
+export function sueldoShown(ajustes) {
+  const values = ajustes?.available ? ajustes.values : null
+  return Boolean(
+    values && (flagOn(values.calcular) || flagOn(values.aguinaldo)),
+  )
+}
+
+/** A person's pay from an Employee row, or null when the row came without it (no access). */
+export function sueldoOf(row) {
+  if (!row || typeof row !== 'object' || !('doco_pago_base' in row)) return null
+  return {
+    base: row.doco_pago_base || '',
+    monto: Number(row.doco_pago_monto || 0),
+    unidad: row.doco_pago_unidad || '',
+    comision: flagOn(row.doco_pago_comision),
+    origen: row.doco_pago_origen || '',
+  }
+}
+
+/** True when the pay gives Muelle nothing to count: no basis, or a fixed or daily one without an amount. */
+export function sinSueldo(pago) {
+  if (!pago) return false
+  if (!SUELDO_BASES.includes(pago.base)) return true
+  return pago.base !== SUELDO_COMISION && !(Number(pago.monto) > 0)
+}
+
+/**
+ * The pay of these people, by employee: only those whose pay the reader may
+ * see. `api` is the page's equipoApi.
+ */
+export async function sueldosLeer(employees, api = equipoApi) {
+  const names = [...new Set((employees || []).filter(Boolean))]
+  if (!names.length) return {}
+  const rows = await api('frappe.client.get_list', {
+    doctype: 'Employee',
+    filters: { name: ['in', names] },
+    fields: ['name', ...PAGO_FIELDS],
+    limit_page_length: names.length,
+  })
+  const out = {}
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const pago = sueldoOf(row)
+    if (row?.name && pago) out[row.name] = pago
+  }
+  return out
+}
+
+/** «$2,100 per week plus commission», «Commission only», or that none is written yet. */
+export function sueldoLine(pago, format = money) {
+  if (!pago) return ''
+  if (sinSueldo(pago)) return tr('No pay written yet', null, CTX)
+  if (pago.base === SUELDO_COMISION) return tr('Commission only', null, CTX)
+  const unidad = pago.base === SUELDO_POR_DIA ? SUELDO_DIA : pago.unidad
+  const amount = POR_UNIDAD[unidad]
+    ? tr(POR_UNIDAD[unidad], [format(pago.monto)], CTX)
+    : format(pago.monto)
+  return pago.comision ? tr('{0} plus commission', [amount], CTX) : amount
+}
+
+/**
+ * The form's first values: the person's pay, else the company's answers (its
+ * usual basis and its pay frequency). The amount is text, as typed.
+ */
+export function sueldoDraft(pago, ajustes) {
+  const values = ajustes?.values || {}
+  const unidad = UNIDAD_DE_FRECUENCIA[values.frecuencia] || ''
+  const monto = Number(pago?.monto) > 0 ? String(pago.monto) : ''
+  const origen = pago?.origen || ''
+  if (SUELDO_BASES.includes(pago?.base))
+    return {
+      base: pago.base,
+      monto: pago.base === SUELDO_COMISION ? '' : monto,
+      unidad:
+        pago.base === SUELDO_POR_DIA
+          ? SUELDO_DIA
+          : SUELDO_UNIDADES.includes(pago.unidad)
+            ? pago.unidad
+            : unidad,
+      comision: pago.base === SUELDO_COMISION ? false : Boolean(pago.comision),
+      origen,
+    }
+  const [base, comision] = BASE_DE_EMPRESA[values.base_default] || ['', false]
+  return {
+    base,
+    monto,
+    unidad: base === SUELDO_POR_DIA ? SUELDO_DIA : unidad,
+    comision,
+    origen,
+  }
+}
+
+/**
+ * What «Guardar» sends to set_sueldo, or the field that still needs an answer:
+ * `{ values, errors }` with `values` null while `errors` names a field.
+ */
+export function sueldoPlan(draft) {
+  const base = draft?.base
+  if (!SUELDO_BASES.includes(base))
+    return {
+      values: null,
+      errors: { base: tr('Choose how they are paid.', null, CTX) },
+    }
+  const origen = draft.origen || null
+  if (base === SUELDO_COMISION)
+    return {
+      values: { base, monto: 0, unidad: null, comision: 1, origen },
+      errors: {},
+    }
+  const errors = {}
+  const monto = pagarMonto(draft.monto)
+  if (monto === null) errors.monto = tr('Write how much they earn.', null, CTX)
+  const unidad = base === SUELDO_POR_DIA ? SUELDO_DIA : draft.unidad
+  if (!SUELDO_UNIDADES.includes(unidad))
+    errors.unidad = tr(
+      'Choose whether it is per day, week, fortnight or month.',
+      null,
+      CTX,
+    )
+  if (Object.keys(errors).length) return { values: null, errors }
+  return {
+    values: { base, monto, unidad, comision: draft.comision ? 1 : 0, origen },
+    errors: {},
+  }
+}
+
+/** The money sources the company pays from (its «origen» switches), plus the person's own. */
+export function sueldoOrigenes(ajustes, current = '') {
+  const values = ajustes?.values || {}
+  const options = ajustes?.options?.origenes || []
+  const list = options
+    .filter((o) => flagOn(values[o.field]) || o.value === current)
+    .map((o) => ({ value: o.value, label: o.label || o.value }))
+  if (current && !list.some((o) => o.value === current))
+    list.push({ value: current, label: current })
+  return list
+}
+
 /** Why «Dejar listo para pagar» cannot run: doco's blocker messages. */
 export function aguinaldoBlockers(preview) {
   if (!Array.isArray(preview?.blockers)) return []

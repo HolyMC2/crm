@@ -55110,3 +55110,132 @@ msgstr "Reduciendo el video · {0}"
 #: frontend/src/components/assistant/AssistantAttachment.vue
 msgid "First minute · {0}"
 msgstr "Primer minuto · {0}"
+
+#: frontend/src/composables/useEquipo.js
+msgctxt "Equipo"
+msgid "No pay written yet"
+msgstr "Sin sueldo anotado"
+
+#: frontend/src/composables/useEquipo.js
+msgctxt "Equipo"
+msgid "Commission only"
+msgstr "Solo comisión"
+
+#: frontend/src/composables/useEquipo.js
+msgctxt "Equipo"
+msgid "{0} per day"
+msgstr "{0} por día"
+
+#: frontend/src/composables/useEquipo.js
+msgctxt "Equipo"
+msgid "{0} per week"
+msgstr "{0} por semana"
+
+#: frontend/src/composables/useEquipo.js
+msgctxt "Equipo"
+msgid "{0} per fortnight"
+msgstr "{0} por quincena"
+
+#: frontend/src/composables/useEquipo.js
+msgctxt "Equipo"
+msgid "{0} per month"
+msgstr "{0} al mes"
+
+#: frontend/src/composables/useEquipo.js
+msgctxt "Equipo"
+msgid "{0} plus commission"
+msgstr "{0} más comisión"
+
+#: frontend/src/composables/useEquipo.js
+msgctxt "Equipo"
+msgid "Choose how they are paid."
+msgstr "Elige cómo se le paga."
+
+#: frontend/src/composables/useEquipo.js
+msgctxt "Equipo"
+msgid "Write how much they earn."
+msgstr "Escribe cuánto gana."
+
+#: frontend/src/composables/useEquipo.js
+msgctxt "Equipo"
+msgid "Choose whether it is per day, week, fortnight or month."
+msgstr "Elige si es por día, por semana, por quincena o por mes."
+
+#: frontend/src/components/equipo/SueldoForm.vue
+msgctxt "Equipo"
+msgid "You can't see this person's pay."
+msgstr "No puedes ver el sueldo de esta persona."
+
+#: frontend/src/components/equipo/SueldoForm.vue
+msgctxt "Equipo"
+msgid "How they are paid"
+msgstr "Cómo se le paga"
+
+#: frontend/src/components/equipo/SueldoForm.vue
+msgctxt "Equipo"
+msgid "How much per day"
+msgstr "Cuánto gana por día"
+
+#: frontend/src/components/equipo/SueldoForm.vue
+msgctxt "Equipo"
+msgid "How much they earn"
+msgstr "Cuánto gana"
+
+#: frontend/src/components/equipo/SueldoForm.vue
+msgctxt "Equipo"
+msgid "Every"
+msgstr "Cada cuánto"
+
+#: frontend/src/components/equipo/SueldoForm.vue
+msgctxt "Equipo"
+msgid "Also earns commission"
+msgstr "También gana comisión"
+
+#: frontend/src/components/equipo/SueldoForm.vue
+msgctxt "Equipo"
+msgid "Where it is usually paid from"
+msgstr "De dónde se le paga"
+
+#: frontend/src/components/equipo/SueldoForm.vue
+msgctxt "Equipo"
+msgid "We could not tell whether it saved. Try again."
+msgstr "No supimos si se guardó. Vuelve a intentar."
+
+#: frontend/src/components/equipo/SueldoSheet.vue
+#: frontend/src/components/equipo/AguinaldoSheet.vue
+msgctxt "Equipo"
+msgid "How much does {0} earn?"
+msgstr "¿Cuánto gana {0}?"
+
+#: frontend/src/pages/EquipoPersona.vue
+msgctxt "Equipo"
+msgid "Pay"
+msgstr "Sueldo"
+
+#: frontend/src/pages/EquipoPersona.vue
+msgctxt "Equipo"
+msgid "Could not read their pay."
+msgstr "No se pudo leer su sueldo."
+
+#: frontend/src/pages/EquipoPersona.vue
+#: frontend/src/pages/EquipoPrenomina.vue
+#: frontend/src/components/equipo/AguinaldoSheet.vue
+msgctxt "Equipo"
+msgid "How much do they earn?"
+msgstr "¿Cuánto gana?"
+
+#: frontend/src/pages/EquipoPersona.vue
+msgctxt "Equipo"
+msgid "Change pay"
+msgstr "Cambiar sueldo"
+
+#: frontend/src/pages/EquipoPersona.vue
+msgctxt "Equipo"
+msgid "Pay saved."
+msgstr "Sueldo guardado."
+
+#: frontend/src/pages/EquipoPrenomina.vue
+#: frontend/src/components/equipo/AguinaldoSheet.vue
+msgctxt "Equipo"
+msgid "Pay of {0} saved."
+msgstr "Sueldo de {0} guardado."

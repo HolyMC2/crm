@@ -382,6 +382,62 @@
         </div>
 
         <aside class="flex min-w-0 flex-col gap-5 pt-5 lg:pt-4">
+          <!-- «Sueldo»: how much they earn, where their company's pay setup
+               has Muelle calculate or the aguinaldo on, for who may see pay. -->
+          <section
+            v-if="sueldoState !== 'off'"
+            class="px-4"
+            aria-labelledby="equipo-sueldo"
+            data-testid="equipo-sueldo"
+          >
+            <h2
+              id="equipo-sueldo"
+              class="pb-1 text-base font-semibold text-ink-gray-9"
+            >
+              {{ __('Pay', null, 'Equipo') }}
+            </h2>
+            <div class="flex min-h-14 items-center gap-3 py-2">
+              <span
+                class="min-w-0 flex-1 break-words text-base"
+                :class="
+                  sueldoState === 'error' ? 'text-ink-red-7' : 'text-ink-gray-9'
+                "
+                data-testid="equipo-sueldo-actual"
+                >{{
+                  sueldoState === 'error'
+                    ? __('Could not read their pay.', null, 'Equipo')
+                    : sueldoLine(sueldo)
+                }}</span
+              >
+              <button
+                type="button"
+                class="press flex size-10 flex-none items-center justify-center rounded-full bg-surface-gray-2 text-ink-gray-8 [@media(hover:hover)]:hover:bg-surface-gray-3"
+                :aria-label="sueldoAction"
+                :title="sueldoAction"
+                data-testid="equipo-sueldo-cambiar"
+                @click="sueldoState === 'error' ? loadSueldo() : openSueldo()"
+              >
+                <span
+                  :class="[
+                    sueldoState === 'error'
+                      ? 'lucide-refresh-cw'
+                      : sinSueldo(sueldo)
+                        ? 'lucide-plus'
+                        : 'lucide-pencil',
+                    'size-5',
+                  ]"
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
+            <p
+              aria-live="polite"
+              class="text-sm text-ink-green-8"
+              data-testid="equipo-sueldo-dicho"
+            >
+              {{ sueldoSaid }}
+            </p>
+          </section>
           <!-- «Puede ver facturación»: the owner's switch for the «Mi Plan» role. -->
           <section
             v-if="person.billing"
@@ -847,6 +903,15 @@
       :tiendas="person.tiendas"
       @saved="onTiendaSaved"
     />
+    <SueldoSheet
+      v-if="sueldoOpened && sueldoState === 'ready'"
+      v-model:open="sueldoOpen"
+      :employee="props.employee"
+      :who="shownName"
+      :ajustes="sueldoAjustes"
+      :pago="sueldo"
+      @saved="onSueldoSaved"
+    />
   </div>
 </template>
 <script setup>
@@ -868,6 +933,7 @@ import { useRecordKit } from '@/components/documentos/compras/recordKit'
 import { recordActionsFor } from '@/documentos/acciones'
 import { BTN } from '@/documentos/tools'
 import {
+  AJUSTES_GET,
   AUSENCIAS,
   PERSON,
   balanceLine,
@@ -888,6 +954,11 @@ import {
   shopGrants,
   shopRegions,
   shopLevelLabel,
+  sinSueldo,
+  sueldoLine,
+  sueldoOf,
+  sueldoShown,
+  sueldosLeer,
   weekLabel,
   weekTheme,
 } from '@/composables/useEquipo'
@@ -906,6 +977,10 @@ const ErroresSection = defineAsyncComponent(
 // «Tienda»'s sheet mounts on its first open.
 const TiendaSheet = defineAsyncComponent(
   () => import('@/components/equipo/TiendaSheet.vue'),
+)
+// «¿Cuánto gana?»'s sheet mounts on its first open.
+const SueldoSheet = defineAsyncComponent(
+  () => import('@/components/equipo/SueldoSheet.vue'),
 )
 
 // The week's and the law row's Badge themes, as StatusChip tones.
@@ -953,6 +1028,13 @@ const tiendaOpened = ref(false)
 const tiendaOpen = ref(false)
 // The shop sheet's last answer, said under the «Tienda» row.
 const tiendaSaid = ref('')
+// «Sueldo»: off (no section), ready (their pay read) or error (the read failed).
+const sueldoState = ref('off')
+const sueldoAjustes = ref(null)
+const sueldo = ref(null)
+const sueldoOpened = ref(false)
+const sueldoOpen = ref(false)
+const sueldoSaid = ref('')
 // A full plan in «Completar alta»: the owner adds one user in place.
 const {
   step: seatStep,
@@ -985,6 +1067,12 @@ const tiendaAction = computed(() =>
     ? __('Change shop', null, 'Equipo')
     : __('Add to a shop', null, 'Equipo'),
 )
+const sueldoAction = computed(() => {
+  if (sueldoState.value === 'error') return __('Try again', null, 'Equipo')
+  return sinSueldo(sueldo.value)
+    ? __('How much do they earn?', null, 'Equipo')
+    : __('Change pay', null, 'Equipo')
+})
 // An account nobody named yet reads «Sin nombre», never its login.
 const shownName = computed(
   () => person.value?.full_name || __('No name', null, 'Equipo'),
@@ -1128,10 +1216,54 @@ async function load() {
   failure.value = null
   try {
     person.value = await equipoApi(PERSON, { employee: props.employee })
+    loadSueldo()
     await loadRequest()
   } catch (error) {
     failure.value = problemOf(error)
   }
+}
+
+/**
+ * «Sueldo»: their company's pay setup decides whether it shows, then their pay
+ * is read. A refusal of either (someone who may not see pay) leaves no section.
+ */
+let sueldoAsked = 0
+async function loadSueldo() {
+  const ticket = ++sueldoAsked
+  const employee = props.employee
+  let ajustes
+  try {
+    ajustes = await equipoApi(AJUSTES_GET, {
+      company: person.value?.company || undefined,
+    })
+  } catch {
+    ajustes = null
+  }
+  if (ticket !== sueldoAsked) return
+  sueldoAjustes.value = ajustes
+  if (!sueldoShown(ajustes)) {
+    sueldoState.value = 'off'
+    return
+  }
+  try {
+    const found = (await sueldosLeer([employee], equipoApi))[employee] || null
+    if (ticket !== sueldoAsked) return
+    sueldo.value = found
+    sueldoState.value = found ? 'ready' : 'off'
+  } catch {
+    if (ticket === sueldoAsked) sueldoState.value = 'error'
+  }
+}
+function openSueldo() {
+  if (sueldoState.value !== 'ready') return
+  sueldoSaid.value = ''
+  sueldoOpened.value = true
+  sueldoOpen.value = true
+}
+function onSueldoSaved(answer) {
+  const pago = sueldoOf(answer?.pago)
+  if (pago) sueldo.value = pago
+  sueldoSaid.value = __('Pay saved.', null, 'Equipo')
 }
 
 async function loadRequest() {
