@@ -37,6 +37,17 @@
           <div class="h-28 animate-pulse rounded-7 bg-surface-gray-2" />
         </div>
 
+        <EmptyState
+          v-else-if="page && !page.disponible"
+          state="empty"
+          :title="
+            __(
+              'This business does not have team notices yet.',
+              null,
+              'Avisos del equipo',
+            )
+          "
+        />
         <template v-else-if="page">
           <!-- This phone -->
           <ListGroup data-como-telefono>
@@ -204,7 +215,7 @@
       </div>
     </div>
     <Fab
-      v-if="page && pushState === 'on'"
+      v-if="page?.disponible && pushState === 'on'"
       :label="
         busy
           ? __('Sending…', null, 'Avisos del equipo')
@@ -220,7 +231,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { Button, call, toast } from 'frappe-ui'
-import { AppBar, Fab, ListGroup, Switch } from '@/components/ui'
+import { AppBar, EmptyState, Fab, ListGroup, Switch } from '@/components/ui'
 import ChipRow from '@/components/asistente/ChipRow.vue'
 import { openAssistant } from '@/components/assistant/useAssistant'
 import { isMobile as isPhone } from '@/composables/breakpoint'
@@ -259,7 +270,7 @@ const canPush = computed(
   () => !['unsupported', 'unconfigured', 'denied'].includes(pushState.value),
 )
 const pushProblem = computed(() => {
-  if (page.value && !page.value.canales.Push)
+  if (page.value?.canales && !page.value.canales.Push)
     return __(
       'The business has phone notifications off.',
       null,
