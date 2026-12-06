@@ -337,8 +337,8 @@ class TestCambiosDelDueno(IntegrationTestCase):
 			self.assertTrue(line and line[0].estado == "Aplicada", line)
 		datos = auto.aviso(row["name"])["datos"]
 		self.assertTrue(datos["asunto"].startswith("D12 cambios ["), datos)
-		edited = auto.editar_aviso(row["name"], {**self._aviso(), "asunto": "D12 cambiado [title]"})
-		self.assertIn("D12 cambiado", edited["titulo"])
+		auto.editar_aviso(row["name"], {**self._aviso(), "asunto": "D12 cambiado [title]"})
+		self.assertIn("D12 cambiado", frappe.db.get_value("Notification", row["name"], "subject"))
 		auto.borrar_aviso(row["name"])
 		self.assertFalse(frappe.db.exists("Notification", row["name"]))
 
