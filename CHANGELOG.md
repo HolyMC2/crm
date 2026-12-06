@@ -53,11 +53,11 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 
 - **Why:** the delivery router (doco `entrega`) needs the owner's choices in the SPA and each person's phone set up from it.
 - **Change:**
-  - `/negocio/avisos` (`AvisosEquipo.vue`, door in Ajustes del negocio and Más): the channels the business uses (phone notifications, WhatsApp, Telegram, email), the wait before a notice goes by the person's channel, that channel, quiet hours, the room summary, «cada quien elige su canal», each puesto's channel and each person's (a sheet with what they linked and whether their phone has notifications on). A tap saves; a refusal puts it back; read-only for who may not write it.
+  - `/negocio/avisos` (`AvisosEquipo.vue`, door in Ajustes del negocio and Más): the channels the business uses (phone notifications, WhatsApp, Telegram, email), the wait before a notice goes by the person's channel, that channel, quiet hours, the room summary, «cada quien elige su canal», each puesto's channel and each person's (a sheet with what they linked and whether their phone has notifications on). A tap saves; a refusal puts it back; who may only read it sees every choice disabled and why. With the default channel off it says where a waiting notice goes instead, or that it stays in Muelle; the owner may pick a channel a person has not linked yet.
   - `/perfil/avisos` (`ComoMeAvisan.vue`, door in Mi perfil): install Muelle (Android's prompt, iPhone's three steps), notifications on this phone, a test, where a notice goes when unseen and why, the person's own pick when the owner allows it, the latest notices and how each reached them.
   - `composables/presence.js`: while the shell is visible it tells doco every minute, and that it hid at once, so a person looking at Muelle is not buzzed on the phone.
   - `business_settings`: a provider row with `listed: False` stays off the /negocio page while the owner's bot still reads and changes it.
-- **Tests:** `tests/unit/avisosEquipo.test.js` (new, 10), `routeHomes` (+2 account pages), `test_business_settings` (+1: an unlisted row).
+- **Tests:** `tests/unit/avisosEquipo.test.js` (new, 10), `perfil` (+1: the row opens /perfil/avisos; the Perfil tests mount with a memory router, `tests/unit/helpers/memoryRouter.js`), `routeHomes` (+2 account pages), `test_business_settings` (+1: an unlisted row). Full vitest, the production build and its verify scripts (entry JS 159.2 KB, CSS 68.2 KB gzip) green in the lane.
 - **Migrate:** none.
 
 ## 2026-12-05 — «Facturación electrónica» in Ajustes del negocio: the owner turns on CFDI stamping from the phone (lane timbrado-spa, with erpnext_mexico_compliance and abordo; not deployed)
