@@ -31,11 +31,7 @@
         v-model="draft.confirmada"
         :label="__('Confirmed on')"
       />
-      <Switch
-        v-if="row"
-        v-model="draft.activa"
-        :label="__('Still holds')"
-      />
+      <Switch v-if="row" v-model="draft.activa" :label="__('Still holds')" />
       <div
         v-if="!row && canAddShop"
         class="flex flex-wrap gap-2"
@@ -71,7 +67,13 @@
 </template>
 
 <script setup>
-import { BottomSheet, DateField, Field, Switch, chipClass } from '@/components/ui'
+import {
+  BottomSheet,
+  DateField,
+  Field,
+  Switch,
+  chipClass,
+} from '@/components/ui'
 import { Button, ErrorMessage } from 'frappe-ui'
 import { computed, reactive, watch } from 'vue'
 import { canSave, draftFrom } from './memoria'
@@ -104,6 +106,8 @@ watch(
 )
 const dirty = computed(() => {
   const start = draftFrom(props.row)
-  return Object.keys(start).some((key) => String(start[key]) !== String(draft[key]))
+  return Object.keys(start).some(
+    (key) => String(start[key]) !== String(draft[key]),
+  )
 })
 </script>
