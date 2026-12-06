@@ -13,7 +13,7 @@
     data-testid="sala-card"
     :data-mine="card.mine ? '' : undefined"
   >
-    <p class="text-xs font-medium text-ink-gray-6">
+    <p class="text-sm font-medium text-ink-gray-8">
       {{ card.mine ? 'Para ti' : `Para ${card.for_name}` }}
     </p>
     <p
