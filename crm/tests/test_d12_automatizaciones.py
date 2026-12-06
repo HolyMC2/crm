@@ -284,3 +284,132 @@ class TestAutomatizaciones(IntegrationTestCase):
 		self.assertEqual(auto.transiciones("Note", note.name)["acciones"], [])
 		with self.assertRaises(frappe.ValidationError):
 			auto.aplicar_transicion("Note", note.name, "Aprobar")
+
+
+OWNER = "d12-dueno-cambios@example.com"
+
+
+@skipIf(not HAS_FRAPPE, "Frappe integration dependency is not installed")
+class TestCambiosDelDueno(IntegrationTestCase):
+	"""The owner's writes through doco's change pipeline (where it is installed), the Webhook sheet
+	and the Aprobaciones designer."""
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+		if not frappe.db.exists("User", OWNER):
+			frappe.get_doc(
+				{
+					"doctype": "User",
+					"email": OWNER,
+					"first_name": "Dueña",
+					"last_name": "Cambios",
+					"send_welcome_email": 0,
+					"user_type": "System User",
+				}
+			).insert(ignore_permissions=True)
+		frappe.get_doc("User", OWNER).add_roles("System Manager")
+		frappe.set_user(OWNER)
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback()
+
+	def _aviso(self):
+		return {
+			"doctype": "Note",
+			"evento": "New",
+			"destinatarios": {"roles": ["System Manager"]},
+			"canal": "System Notification",
+			"asunto": "D12 cambios [title]",
+			"mensaje": "Nota: [title]",
+		}
+
+	def test_an_owners_aviso_is_a_change_with_undo_and_edits_back_in_words(self):
+		from crm.api import cambios
+
+		row = auto.crear_aviso(self._aviso())
+		if cambios.disponible():
+			line = frappe.get_all(
+				"Cambio de Sistema Linea",
+				filters={"objetivo_doctype": "Notification", "objetivo_nombre": row["name"]},
+				fields=["parent", "estado"],
+			)
+			self.assertTrue(line and line[0].estado == "Aplicada", line)
+		datos = auto.aviso(row["name"])["datos"]
+		self.assertTrue(datos["asunto"].startswith("D12 cambios ["), datos)
+		edited = auto.editar_aviso(row["name"], {**self._aviso(), "asunto": "D12 cambiado [title]"})
+		self.assertIn("D12 cambiado", edited["titulo"])
+		auto.borrar_aviso(row["name"])
+		self.assertFalse(frappe.db.exists("Notification", row["name"]))
+
+	def test_a_webhook_sends_picked_fields_to_a_fixed_https_address(self):
+		values = auto.webhook_valores(
+			{
+				"doctype": "Note",
+				"evento": "after_insert",
+				"url": "https://hooks.example.com/notas",
+				"campos": ["title"],
+			}
+		)
+		self.assertEqual(values["request_structure"], "Form URL-Encoded")
+		self.assertFalse(values["is_dynamic_url"])
+		self.assertIsNone(values["webhook_json"])
+		self.assertEqual(values["webhook_data"], [{"fieldname": "title", "key": "title"}])
+		for bad in (
+			{"url": "http://hooks.example.com/x"},
+			{"url": "https://user@hooks.example.com/x"},
+			{"campos": []},
+			{"campos": ["no_such_field"]},
+			{"evento": "on_submit"},  # a Note is never confirmed
+		):
+			datos = {
+				"doctype": "Note",
+				"evento": "after_insert",
+				"url": "https://hooks.example.com/x",
+				"campos": ["title"],
+				**bad,
+			}
+			with self.subTest(bad=bad), self.assertRaises(frappe.ValidationError):
+				auto.webhook_valores(datos)
+		preview = auto.probar_webhook(
+			{
+				"doctype": "Note",
+				"evento": "after_insert",
+				"url": "https://hooks.example.com/x",
+				"campos": ["title"],
+			}
+		)
+		self.assertIn("registro", preview)
+
+	def test_the_approval_designer_builds_a_workflow_from_pickers(self):
+		datos = {
+			"doctype": "Note",
+			"nombre": "D12 aprobación de notas",
+			"estados": [
+				{"nombre": "D12 Por revisar", "documento": "borrador", "edita": "System Manager"},
+				{"nombre": "D12 Revisada", "documento": "borrador", "edita": "System Manager"},
+			],
+			"transiciones": [
+				{
+					"de": "D12 Por revisar",
+					"accion": "D12 Revisar",
+					"a": "D12 Revisada",
+					"rol": "System Manager",
+					"condicion": {"campo": "public", "valor": "1"},
+				}
+			],
+		}
+		values, new_states, new_actions = auto.aprobacion_valores(datos)
+		self.assertEqual(values["transitions"][0]["condition"], "doc.public == 1")
+		self.assertEqual(set(new_states), {"D12 Por revisar", "D12 Revisada"})
+		self.assertEqual(new_actions, ["D12 Revisar"])
+		preview = auto.probar_aprobacion(datos)
+		self.assertTrue(preview["por_rol"])
+		for bad in (
+			{"estados": datos["estados"][:1]},
+			{"transiciones": [{"de": "Nada", "accion": "X", "a": "D12 Revisada", "rol": "System Manager"}]},
+			{"estados": [{**datos["estados"][0], "documento": "confirmado"}, datos["estados"][1]]},
+			{"transiciones": [{**datos["transiciones"][0], "rol": "Guest"}]},
+		):
+			with self.subTest(bad=bad), self.assertRaises(frappe.ValidationError):
+				auto.aprobacion_valores({**datos, **bad})
