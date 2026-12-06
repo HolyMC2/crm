@@ -146,16 +146,25 @@
                 "
               />
               <p
-                v-if="channelOff(page, page.canal_por_defecto)"
+                v-if="fallbackChannel(page)"
                 class="pb-1 text-sm text-ink-gray-6"
                 data-avisos-defecto-apagado
               >
                 {{
-                  __(
-                    '{0} is off: it goes by another channel that is on.',
-                    [channelLabel(page.canal_por_defecto)],
-                    'Avisos del equipo',
-                  )
+                  fallbackChannel(page) === 'None'
+                    ? __(
+                        '{0} is off and no other channel is on: a waiting notice stays in Muelle.',
+                        [channelLabel(page.canal_por_defecto)],
+                        'Avisos del equipo',
+                      )
+                    : __(
+                        '{0} is off: a waiting notice goes by {1}.',
+                        [
+                          channelLabel(page.canal_por_defecto),
+                          channelLabel(fallbackChannel(page)),
+                        ],
+                        'Avisos del equipo',
+                      )
                 }}
               </p>
               <ChipRow
@@ -383,9 +392,9 @@ import { isMobile as isPhone } from '@/composables/breakpoint'
 import { errorText } from '@/utils/errorText'
 import {
   channelLabel,
-  channelOff,
   channelOptions,
   digestLabel,
+  fallbackChannel,
   personLine,
   quietLabel,
   waitLabel,

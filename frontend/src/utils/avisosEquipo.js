@@ -94,10 +94,17 @@ export function personLine(person) {
     : channel
 }
 
-// What a channel the business switched off means for the people who have it.
-export function channelOff(page, channel) {
-  if (!page || channel === 'None') return false
-  return page.canales?.[channel] === false
+// When the business's default channel is off, where a waiting notice goes
+// instead: '' (the default is on, or it is «Only in Muelle»), the first other
+// channel that is on, or 'None' (no channel is on: it stays in Muelle).
+export function fallbackChannel(page) {
+  const chosen = page?.canal_por_defecto
+  if (!page || !chosen || chosen === 'None' || page.canales?.[chosen]) return ''
+  return (
+    ['WhatsApp', 'Telegram', 'Email'].find(
+      (channel) => channel !== chosen && page.canales?.[channel],
+    ) || 'None'
+  )
 }
 
 // The state of one recent notice, in words.

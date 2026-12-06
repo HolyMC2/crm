@@ -56523,8 +56523,13 @@ msgstr "Se manda por"
 
 #: frontend/src/pages/AvisosEquipo.vue
 msgctxt "Avisos del equipo"
-msgid "{0} is off: it goes by another channel that is on."
-msgstr "{0} está apagado: se manda por otro canal encendido."
+msgid "{0} is off: a waiting notice goes by {1}."
+msgstr "{0} está apagado: un aviso que espera se manda por {1}."
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "{0} is off and no other channel is on: a waiting notice stays in Muelle."
+msgstr "{0} está apagado y no hay otro canal encendido: un aviso que espera se queda en Muelle."
 
 #: frontend/src/pages/AvisosEquipo.vue
 msgctxt "Avisos del equipo"

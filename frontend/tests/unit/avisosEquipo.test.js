@@ -4,9 +4,9 @@ vi.mock('frappe-ui', () => ({ call: vi.fn(() => Promise.resolve({})) }))
 
 import {
   channelLabel,
-  channelOff,
   channelOptions,
   digestLabel,
+  fallbackChannel,
   isAppleMobile,
   isStandalone,
   personLine,
@@ -68,11 +68,14 @@ describe('Avisos del equipo words', () => {
     expect(personLine({ efectivo: 'None', origen: '' })).toBe('Only in Muelle')
   })
 
-  it('warns when the default channel is off in the business', () => {
-    const page = { canales: { WhatsApp: false, Email: true } }
-    expect(channelOff(page, 'WhatsApp')).toBe(true)
-    expect(channelOff(page, 'Email')).toBe(false)
-    expect(channelOff(page, 'None')).toBe(false)
+  it('says where a waiting notice goes when the default channel is off', () => {
+    const page = (canales) => ({ canal_por_defecto: 'WhatsApp', canales })
+    expect(fallbackChannel(page({ WhatsApp: true, Email: true }))).toBe('')
+    expect(fallbackChannel(page({ WhatsApp: false, Email: true }))).toBe(
+      'Email',
+    )
+    expect(fallbackChannel(page({ WhatsApp: false }))).toBe('None')
+    expect(fallbackChannel({ canal_por_defecto: 'None', canales: {} })).toBe('')
   })
 
   it('tells how a notice reached me', () => {
