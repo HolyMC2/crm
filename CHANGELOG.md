@@ -7,7 +7,8 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Bancos › cuenta:** «Subir estado» (PDF, CSV, XLSX, ZIP, RAR, 7z or the bank's XML, to that account) and «Cómo llega» (`EstadoCanalSheet.vue`): notices, the last statement, what waits, and the statement by mail: the mailbox, the bank's exact sender (a search finds it in the mailbox), subject, usual day, warning days, the account's full number and the PDF password (Password fields, never shown back). Only for who handles statements (`can.estados`).
 - **Avisos del banco:** «¿El aviso de $500.00 es esta fila del estado?» with «Sí, es esa» and «No es esa».
 - **Archivos › Huecos fiscales:** each waiting CFDI's proposals as cards (an existing record, the bank charge that paid it, a purchase or an expense draft; one tap each); a supplier ZIP opens with its password in place; «Ajustes de CFDI» (`AjustesCfdiSheet.vue`): the nightly SAT download, the capped automatic expense (raising it asks for the password and a reason) and the suppliers' ZIP passwords.
-- **Tests:** `frontend/tests/unit/bancosEstados.test.js` (7), `huecosPorLigar.test.js` (3).
+- **After review:** «Cómo llega» asks for the server that checks the signature when the chosen mailbox's mail service is unknown to Muelle (the sender search prefills it); «Subir estado» lets a phone pick RAR and 7z too.
+- **Tests:** `frontend/tests/unit/bancosEstados.test.js` (8), `huecosPorLigar.test.js` (3).
 - **Deploy:** frontend build. Rollback: revert.
 
 ## 2026-12-05 — «Importar» takes any other kind of record, the lists export to Excel, and Ajustes › Asistente sets what the assistant imports and its reports (lane datos-reportes-agente, with doco; Boat grants in datos-reportes-boat; not deployed)

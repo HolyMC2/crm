@@ -51,9 +51,12 @@ export function avisosLine(vista) {
   return 'Apagados'
 }
 
-/** What the file picker accepts: the formats the server reads today. */
+/** What the file picker accepts: the formats the server reads today (a phone's
+ *  picker greys out anything else). */
 export function acceptFormats(formatos) {
-  return (formatos || ['.pdf', '.csv', '.xlsx', '.zip', '.xml']).join(',')
+  return (
+    formatos || ['.pdf', '.csv', '.xlsx', '.zip', '.rar', '.7z', '.xml']
+  ).join(',')
 }
 
 /** The values the sheet sends: only what the owner can set there. */
@@ -64,9 +67,17 @@ export function canalValues(form) {
     buzon: form.buzon || '',
     remitente: (form.remitente || '').trim().toLowerCase(),
     asunto: (form.asunto || '').trim(),
+    autenticador: (form.autenticador || '').trim().toLowerCase(),
     dia_habitual: Number(form.dia) || 0,
     aviso_dias: Number(form.avisoDias) || 5,
   }
+}
+
+/** A mailbox whose mail service Muelle does not know: the owner names the
+ *  server that checks the signature of the mail it receives. */
+export function needsServer(buzones, key) {
+  const b = (buzones || []).find((x) => buzonKey(x) === key)
+  return !!b && b.firma === false
 }
 
 /** A mailbox option keeps its kind: an Email Account or a mailbox another app registered. */

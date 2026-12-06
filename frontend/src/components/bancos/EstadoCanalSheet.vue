@@ -119,6 +119,14 @@
             {{ r.remitente }} · {{ r.correos }}
           </button>
         </div>
+        <Field
+          v-if="pideServidor || form.autenticador"
+          v-model="form.autenticador"
+          label="Servidor que revisa la firma"
+          autocapitalize="off"
+          :error="errors.autenticador"
+          data-bancos-estado-servidor
+        />
         <Field v-model="form.asunto" label="El asunto contiene" />
         <div class="grid grid-cols-2 gap-2">
           <Field
@@ -196,6 +204,7 @@ import {
   buzonKey,
   canalValues,
   estadosApi,
+  needsServer,
   splitBuzon,
   ultimoEstadoLine,
 } from './estados'
@@ -213,12 +222,18 @@ const vista = ref(null)
 const busy = ref('')
 const problem = ref('')
 const encontrados = ref([])
-const errors = reactive({ buzon: '', remitente: '', identidad: '' })
+const errors = reactive({
+  buzon: '',
+  remitente: '',
+  identidad: '',
+  autenticador: '',
+})
 const form = reactive({
   activo: false,
   buzonKey: '',
   remitente: '',
   asunto: '',
+  autenticador: '',
   dia: 0,
   avisoDias: 5,
   identidad: '',
@@ -235,6 +250,9 @@ const buzonOptions = computed(() =>
   })),
 )
 const senales = computed(() => vista.value?.senales || [])
+const pideServidor = computed(() =>
+  needsServer(vista.value?.buzones, form.buzonKey),
+)
 
 function fill(v) {
   vista.value = v
@@ -245,6 +263,7 @@ function fill(v) {
     : ''
   form.remitente = canal.remitente || ''
   form.asunto = canal.asunto || ''
+  form.autenticador = canal.autenticador || ''
   form.dia = canal.dia_habitual || 0
   form.avisoDias = canal.aviso_dias || 5
   form.identidad = ''
@@ -283,6 +302,8 @@ async function buscar() {
       buzon_tipo: tipo,
     })
     encontrados.value = result.remitentes || []
+    if (result.autenticador && !form.autenticador)
+      form.autenticador = result.autenticador
     if (!encontrados.value.length) problem.value = result.nota || ''
     else if (!form.remitente) pick(encontrados.value[0])
   } catch (error) {
@@ -306,7 +327,16 @@ function validate() {
     form.activo && !vista.value?.tiene_identidad && !form.identidad
       ? 'Sin él un estado por correo no prueba que es de esta cuenta'
       : ''
-  return !errors.buzon && !errors.remitente && !errors.identidad
+  errors.autenticador =
+    form.activo && pideServidor.value && !form.autenticador.trim()
+      ? 'Sin él no sé si el banco firmó el correo'
+      : ''
+  return (
+    !errors.buzon &&
+    !errors.remitente &&
+    !errors.identidad &&
+    !errors.autenticador
+  )
 }
 
 async function guardar() {

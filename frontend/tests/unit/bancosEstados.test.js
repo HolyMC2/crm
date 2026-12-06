@@ -65,6 +65,7 @@ import {
   canalLine,
   canalValues,
   estadosApi,
+  needsServer,
   parLine,
   splitBuzon,
   ultimoEstadoLine,
@@ -225,6 +226,7 @@ describe('words', () => {
         activo: true,
         buzon: 'BOX',
         remitente: ' Estados@Banco.MX ',
+        autenticador: ' MX.Hosting.example ',
         dia: '5',
         avisoDias: '',
       }),
@@ -234,6 +236,7 @@ describe('words', () => {
       buzon: 'BOX',
       remitente: 'estados@banco.mx',
       asunto: '',
+      autenticador: 'mx.hosting.example',
       dia_habitual: 5,
       aviso_dias: 5,
     })
@@ -243,6 +246,19 @@ describe('words', () => {
     })
     expect(splitBuzon('BOX')).toEqual({ tipo: 'Email Account', name: 'BOX' })
     expect(acceptFormats(['.pdf', '.xml'])).toBe('.pdf,.xml')
+    // A phone's picker only offers what `accept` names: RAR and 7z included.
+    expect(acceptFormats()).toContain('.7z')
+    expect(acceptFormats()).toContain('.rar')
+  })
+
+  it('asks for the checking server only for a mailbox of an unknown service', () => {
+    const buzones = [
+      { tipo: 'Email Account', name: 'GMAIL', firma: true },
+      { tipo: 'Email Account', name: 'HOSTING', firma: false },
+    ]
+    expect(needsServer(buzones, 'Email Account::GMAIL')).toBe(false)
+    expect(needsServer(buzones, 'Email Account::HOSTING')).toBe(true)
+    expect(needsServer(buzones, '')).toBe(false)
   })
 
   it('reads a near pair as a question about the statement row', () => {
