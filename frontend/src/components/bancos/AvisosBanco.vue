@@ -66,6 +66,48 @@
         />
       </ListGroup>
 
+      <!-- A notice the statement nearly matches (a tip, a conversion, a
+           pre-authorization): one tap keeps the statement's row as the
+           movement and takes the notice's own away. -->
+      <ListGroup
+        v-if="pares.length"
+        tag="ul"
+        class="mx-4 mt-4 flex-none"
+        aria-label="Avisos que son una fila del estado"
+        data-avisos-pares
+      >
+        <li
+          v-for="p in pares"
+          :key="p.name"
+          class="space-y-2 px-4 py-3"
+          :data-avisos-par="p.name"
+        >
+          <p class="text-base text-ink-gray-9">{{ parLine(p).title }}</p>
+          <p class="line-clamp-2 text-sm text-ink-gray-6">
+            {{ parLine(p).subtitle }}
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <Button
+              class="min-h-11"
+              label="Sí, es esa"
+              :loading="emparejando === p.name + ':si'"
+              :disabled="!!emparejando"
+              data-avisos-par-si
+              @click="responderPar(p, 'aceptar_par')"
+            />
+            <Button
+              class="min-h-11"
+              variant="ghost"
+              label="No es esa"
+              :loading="emparejando === p.name + ':no'"
+              :disabled="!!emparejando"
+              data-avisos-par-no
+              @click="responderPar(p, 'rechazar_par')"
+            />
+          </div>
+        </li>
+      </ListGroup>
+
       <ListGroup
         v-if="noAparecen.length"
         tag="ul"
@@ -225,6 +267,7 @@ import { AppBar, ListGroup, ListRow, StatusChip } from '@/components/ui'
 import { useLiveList } from '@/composables/liveList'
 import { bancosApi, dayLabel, errorText, money } from './bancos'
 import AvisoRevisar from './AvisoRevisar.vue'
+import { parApi, parLine } from './estados'
 import {
   LIVE_AVISOS,
   appLabels,
@@ -270,6 +313,8 @@ const backTo = computed(() => ({
 }))
 const porRevisar = computed(() => data.value?.por_revisar || [])
 const noAparecen = computed(() => data.value?.no_aparecen || [])
+const pares = computed(() => data.value?.pares || [])
+const emparejando = ref('')
 const cuentas = computed(() => data.value?.cuentas || [])
 const telefonos = computed(() => data.value?.telefonos || [])
 const recientes = computed(() => data.value?.recientes || [])
@@ -336,6 +381,17 @@ async function quitar(name) {
     loadError.value = errorText(error)
   } finally {
     quitando.value = ''
+  }
+}
+async function responderPar(par, method) {
+  emparejando.value = `${par.name}:${method === 'aceptar_par' ? 'si' : 'no'}`
+  try {
+    await parApi(method, company.value, par.name)
+    await load({ quiet: true })
+  } catch (error) {
+    loadError.value = errorText(error)
+  } finally {
+    emparejando.value = ''
   }
 }
 async function quitarTelefono(t) {

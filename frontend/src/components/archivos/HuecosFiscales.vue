@@ -17,31 +17,44 @@
           }}
         </p>
       </div>
-      <div
-        v-if="kinds.length"
-        role="tablist"
-        :aria-label="__('Kind of gap')"
-        class="flex gap-2 overflow-x-auto pb-1"
-      >
-        <button
-          v-for="k in kinds"
-          :key="k.key"
-          type="button"
-          role="tab"
-          :aria-selected="k.key === activeKind ? 'true' : 'false'"
-          class="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-3 text-sm sm:min-h-8"
-          :class="
-            k.key === activeKind
-              ? 'border-outline-gray-4 bg-surface-gray-3 font-medium text-ink-gray-9'
-              : 'border-outline-gray-2 text-ink-gray-7 hover:bg-surface-gray-1'
-          "
-          @click="selectKind(k.key)"
+      <div v-if="kinds.length" class="flex items-start gap-1">
+        <div
+          role="tablist"
+          :aria-label="__('Kind of gap')"
+          class="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1"
         >
-          {{ k.label }}
-          <span
-            class="rounded-full bg-surface-gray-2 px-1.5 text-xs tabular-nums text-ink-gray-8"
-            >{{ countLabel(k) }}</span
+          <button
+            v-for="k in kinds"
+            :key="k.key"
+            type="button"
+            role="tab"
+            :aria-selected="k.key === activeKind ? 'true' : 'false'"
+            class="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-3 text-sm sm:min-h-8"
+            :class="
+              k.key === activeKind
+                ? 'border-outline-gray-4 bg-surface-gray-3 font-medium text-ink-gray-9'
+                : 'border-outline-gray-2 text-ink-gray-7 hover:bg-surface-gray-1'
+            "
+            @click="selectKind(k.key)"
           >
+            {{ k.label }}
+            <span
+              class="rounded-full bg-surface-gray-2 px-1.5 text-xs tabular-nums text-ink-gray-8"
+              >{{ countLabel(k) }}</span
+            >
+          </button>
+        </div>
+        <!-- The SAT download, the capped automatic expense and the ZIP passwords. -->
+        <button
+          v-if="data?.sat_enabled"
+          type="button"
+          class="press flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-7 hover:bg-surface-gray-2"
+          :aria-label="__('CFDI settings')"
+          :title="__('CFDI settings')"
+          data-huecos-ajustes
+          @click="ajustesOpen = true"
+        >
+          <span class="lucide-settings-2 size-5" aria-hidden="true" />
         </button>
       </div>
       <p v-if="activeHint" class="text-sm text-ink-gray-7">{{ activeHint }}</p>
@@ -123,12 +136,64 @@
           <p v-if="row.reason" class="text-sm text-ink-gray-7">
             {{ row.reason }}
           </p>
-          <div v-if="row.actions?.length" class="flex flex-wrap gap-2">
+          <!-- Muelle's proposals for a CFDI: one card each, one tap does it. -->
+          <ul
+            v-if="row.proposals?.length"
+            class="space-y-2"
+            :aria-label="__('Proposals')"
+            data-huecos-propuestas
+          >
+            <li
+              v-for="card in proposalCards(row)"
+              :key="card.key"
+              class="flex items-start gap-3 rounded-6 bg-surface-gray-1 p-3"
+              :data-huecos-propuesta="card.tipo"
+            >
+              <div class="min-w-0 flex-1">
+                <p class="text-base text-ink-gray-9">{{ card.title }}</p>
+                <p v-if="card.reason" class="text-sm text-ink-gray-7">
+                  {{ card.reason }}
+                </p>
+              </div>
+              <Button
+                v-if="card.action"
+                class="min-h-11 flex-none sm:min-h-0"
+                :label="card.action.label"
+                :loading="busy === card.key"
+                :disabled="!!busy"
+                @click="run(row, card.action, card.key)"
+              />
+            </li>
+          </ul>
+          <!-- A supplier's ZIP waits for its password: typed here once, kept on the supplier. -->
+          <div
+            v-if="passwordAction(row)"
+            class="flex items-start gap-2"
+            data-huecos-zip
+          >
+            <Field
+              v-model="passwords[row.key]"
+              class="min-w-0 flex-1"
+              type="password"
+              autocomplete="off"
+              :label="__('ZIP password')"
+            />
             <Button
-              v-for="(action, index) in row.actions"
+              class="mt-1 min-h-12 flex-none"
+              :label="passwordAction(row).label"
+              :loading="busy === row.key + ':zip'"
+              :disabled="!!busy || !passwords[row.key]"
+              @click="openZip(row)"
+            />
+          </div>
+          <div v-if="plainActions(row).length" class="flex flex-wrap gap-2">
+            <Button
+              v-for="(action, index) in plainActions(row)"
               :key="index"
               class="min-h-11 sm:min-h-0"
-              :variant="index === 0 ? 'solid' : 'subtle'"
+              :variant="
+                index === 0 && !row.proposals?.length ? 'solid' : 'subtle'
+              "
               :label="action.label"
               :loading="busy === row.key + ':' + index"
               @click="run(row, action, index)"
@@ -150,12 +215,26 @@
         />
       </div>
     </div>
+    <AjustesCfdiSheet
+      v-if="ajustesMounted"
+      v-model:open="ajustesOpen"
+      @saved="load()"
+    />
   </section>
 </template>
 <script setup>
-import { computed, ref, useId, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  reactive,
+  ref,
+  useId,
+  watch,
+} from 'vue'
 import { Button } from 'frappe-ui'
+import { Field } from '@/components/ui'
 import ArchivoGuard from './ArchivoGuard.vue'
+import { passwordAction, plainActions, proposalCards } from './cfdiCola'
 import { archivosApi, problem, safeReturn } from '@/composables/useArchivos'
 import { fiscalDate, money } from './fiscalFormat'
 import LucideInfo from '~icons/lucide/info'
@@ -165,6 +244,9 @@ import LucideCircleCheckBig from '~icons/lucide/circle-check-big'
 // cancellations, 69-B issuers and PDFs without their XML, each with the step
 // that closes the gap and a way back here.
 const GAPS = 'doco.docoutils.documents.fiscal_gaps.gaps'
+const AjustesCfdiSheet = defineAsyncComponent(
+  () => import('./AjustesCfdiSheet.vue'),
+)
 
 const props = defineProps({
   company: { type: String, default: '' },
@@ -186,7 +268,11 @@ const data = ref(null),
   note = ref(''),
   busy = ref(''),
   rowProblem = ref({ key: '', state: null }),
-  current = ref(props.kind)
+  current = ref(props.kind),
+  passwords = reactive({}),
+  ajustesOpen = ref(false),
+  ajustesMounted = ref(false)
+watch(ajustesOpen, (open) => open && (ajustesMounted.value = true))
 
 const kinds = computed(() => data.value?.kinds || [])
 const activeKind = computed(
@@ -296,7 +382,7 @@ async function run(row, action, index) {
     return
   }
   if (action.kind === 'call' && action.target) {
-    busy.value = `${row.key}:${index}`
+    busy.value = typeof index === 'string' ? index : `${row.key}:${index}`
     try {
       const result = await archivosApi(action.target, action.args || {})
       note.value =
@@ -308,6 +394,33 @@ async function run(row, action, index) {
     } finally {
       busy.value = ''
     }
+  }
+}
+// The password travels in this one request and is never kept on screen.
+async function openZip(row) {
+  const action = passwordAction(row)
+  note.value = ''
+  rowProblem.value = { key: '', state: null }
+  busy.value = `${row.key}:zip`
+  try {
+    const result = await archivosApi(action.target, {
+      ...(action.args || {}),
+      password: passwords[row.key],
+    })
+    if (result?.ok === false) {
+      rowProblem.value = {
+        key: row.key,
+        state: { message: result.mensaje, actions: [] },
+      }
+      return
+    }
+    note.value = result?.mensaje || __('Done. The list is up to date.')
+    await load()
+  } catch (error) {
+    rowProblem.value = { key: row.key, state: problem(error) }
+  } finally {
+    passwords[row.key] = ''
+    busy.value = ''
   }
 }
 function onRowGuard(row, action) {

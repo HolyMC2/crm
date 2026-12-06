@@ -57460,3 +57460,15 @@ msgstr "Después puedes deshacer la importación."
 msgctxt "ImportarDatos"
 msgid "Import undone"
 msgstr "Importación deshecha"
+
+#: frontend/src/components/archivos/HuecosFiscales.vue
+msgid "CFDI settings"
+msgstr "Ajustes de CFDI"
+
+#: frontend/src/components/archivos/HuecosFiscales.vue
+msgid "Proposals"
+msgstr "Propuestas"
+
+#: frontend/src/components/archivos/HuecosFiscales.vue
+msgid "ZIP password"
+msgstr "Contraseña del ZIP"

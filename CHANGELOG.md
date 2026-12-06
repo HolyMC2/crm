@@ -2,6 +2,14 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-06 — Bancos › cuenta «Subir estado» and «Cómo llega», notice pairs, and «Por ligar» proposals with CFDI settings in Huecos fiscales (lane bancos-cfdi-intake, with erpnext_mexico_compliance, doco and boat; not deployed)
+
+- **Bancos › cuenta:** «Subir estado» (PDF, CSV, XLSX, ZIP, RAR, 7z or the bank's XML, to that account) and «Cómo llega» (`EstadoCanalSheet.vue`): notices, the last statement, what waits, and the statement by mail: the mailbox, the bank's exact sender (a search finds it in the mailbox), subject, usual day, warning days, the account's full number and the PDF password (Password fields, never shown back). Only for who handles statements (`can.estados`).
+- **Avisos del banco:** «¿El aviso de $500.00 es esta fila del estado?» with «Sí, es esa» and «No es esa».
+- **Archivos › Huecos fiscales:** each waiting CFDI's proposals as cards (an existing record, the bank charge that paid it, a purchase or an expense draft; one tap each); a supplier ZIP opens with its password in place; «Ajustes de CFDI» (`AjustesCfdiSheet.vue`): the nightly SAT download, the capped automatic expense (raising it asks for the password and a reason) and the suppliers' ZIP passwords.
+- **Tests:** `frontend/tests/unit/bancosEstados.test.js` (7), `huecosPorLigar.test.js` (3).
+- **Deploy:** frontend build. Rollback: revert.
+
 ## 2026-12-05 — «Importar» takes any other kind of record, the lists export to Excel, and Ajustes › Asistente sets what the assistant imports and its reports (lane datos-reportes-agente, with doco; Boat grants in datos-reportes-boat; not deployed)
 
 - **Importar (`/crm/importar`):** Importar.vue hosts the generic flow (`que = datos`, `components/importar/ImportarDatos.vue`, `importarDatos.js`) over doco's generic import (`crm.api.importar_datos`: `tipos`, `puede`, `revisar`, `importar`, `estado`, `deshacer`). The person picks the kind of record (only the doctypes they may import, products, customers and suppliers left to their own pages), new or existing records and the file; the screen shows each column with its field to keep or change, the first rows, the rows that stay out with why, the dry run of the first 20 rows, «Importar N filas», the progress and «Deshacer» in two taps. Products' and customers' pages link to it.

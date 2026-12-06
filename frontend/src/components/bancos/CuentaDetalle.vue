@@ -151,6 +151,40 @@
           <span class="lucide-check-check size-4" aria-hidden="true" />
           Todo conciliado
         </span>
+        <!-- The statement: upload it here, or see and set how it arrives. -->
+        <template v-if="header.reconcilable && can.estados">
+          <label
+            class="press inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full bg-surface-gray-2 px-4 text-sm font-medium text-ink-gray-8"
+            :aria-busy="subiendo"
+            data-bancos-subir-estado
+          >
+            <span
+              :class="
+                subiendo ? 'lucide-loader-circle animate-spin' : 'lucide-upload'
+              "
+              class="size-4"
+              aria-hidden="true"
+            />
+            Subir estado
+            <input
+              ref="fileInput"
+              type="file"
+              class="sr-only"
+              :accept="accept"
+              :disabled="subiendo"
+              @change="subir"
+            />
+          </label>
+          <button
+            type="button"
+            class="press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-surface-gray-2 px-4 text-sm font-medium text-ink-gray-8"
+            data-bancos-como-llega-cuenta
+            @click="canalOpen = true"
+          >
+            <span class="lucide-mail size-4" aria-hidden="true" />
+            Cómo llega
+          </button>
+        </template>
         <RouterLink
           v-if="header.ledger"
           :to="{ name: 'CatalogoCuenta', params: { cuenta: header.ledger } }"
@@ -160,6 +194,15 @@
           Cuenta contable
         </RouterLink>
       </div>
+      <p
+        v-if="subida"
+        role="status"
+        class="mt-2 text-sm"
+        :class="subida.error ? 'text-ink-red-7' : 'text-ink-gray-7'"
+        data-bancos-subida
+      >
+        {{ subida.text }}
+      </p>
     </section>
 
     <div v-if="header?.reconcilable" class="px-4 pt-2">
@@ -245,6 +288,15 @@
       :movement="current"
       @changed="onChanged"
     />
+    <EstadoCanalSheet
+      v-if="canalMounted && header"
+      v-model:open="canalOpen"
+      :company="header.company"
+      :cuenta="cuenta"
+      :label="header.label"
+      :currency="header.currency"
+      @saved="loadHeader({ quiet: true })"
+    />
     <CuadreSheet
       v-if="header?.reconcilable"
       v-model:open="cuadreOpen"
@@ -283,11 +335,15 @@ import {
   waitingText,
 } from './conectados'
 import { differenceText } from './cuadre'
+import { acceptFormats, estadosApi, fileToBase64 } from './estados'
 
 const ConciliarSheet = defineAsyncComponent(
   () => import('./ConciliarSheet.vue'),
 )
 const CuadreSheet = defineAsyncComponent(() => import('./CuadreSheet.vue'))
+const EstadoCanalSheet = defineAsyncComponent(
+  () => import('./EstadoCanalSheet.vue'),
+)
 
 const props = defineProps({
   cuenta: { type: String, required: true },
@@ -312,6 +368,13 @@ const loadError = ref('')
 const sheetOpen = ref(false)
 const current = ref(null)
 const cuadreOpen = ref(route.query.cuadre === '1')
+const canalOpen = ref(false)
+const canalMounted = ref(false)
+watch(canalOpen, (open) => open && (canalMounted.value = true))
+const fileInput = ref(null)
+const subiendo = ref(false)
+const subida = ref(null)
+const accept = acceptFormats()
 
 const companyQuery = computed(() =>
   route.query.empresa ? { empresa: route.query.empresa } : {},
@@ -445,6 +508,35 @@ async function load(start = 0, { quiet = false } = {}) {
 function reload() {
   loadHeader()
   load()
+}
+
+// «Subir estado»: the file goes to this account's statements; Bancos reads it
+// in the background and the movements it brings show here as they import.
+async function subir(event) {
+  const file = event.target?.files?.[0]
+  if (!file || !header.value) return
+  subiendo.value = true
+  subida.value = null
+  try {
+    const result = await estadosApi('subir_estado', {
+      company: header.value.company,
+      bank_account: props.cuenta,
+      filename: file.name,
+      content_base64: await fileToBase64(file),
+    })
+    subida.value = {
+      text:
+        result?.status === 'Held'
+          ? result.error_message || 'El estado necesita revisión.'
+          : `Recibimos «${file.name}». Sus movimientos aparecen aquí en un momento.`,
+      error: result?.status === 'Held',
+    }
+  } catch (error) {
+    subida.value = { text: errorText(error), error: true }
+  } finally {
+    subiendo.value = false
+    if (fileInput.value) fileInput.value.value = ''
+  }
 }
 
 async function openRow(row) {
