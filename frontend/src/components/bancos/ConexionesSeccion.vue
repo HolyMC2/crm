@@ -44,12 +44,18 @@
             }"
             :class="c.name === selected ? 'bg-surface-gray-1' : ''"
           >
-            <template v-if="c.tone === 'needs' || waiting(c)" #trailing>
+            <template #trailing>
               <span
+                v-if="c.tone === 'needs' || waiting(c)"
                 class="block max-w-full rounded-7 bg-surface-amber-2 px-2 py-0.5 text-center text-xs font-medium leading-tight text-ink-amber-8"
                 data-conexion-aviso
                 >{{ c.tone === 'needs' ? c.word : waiting(c) }}</span
               >
+              <span
+                v-else
+                class="lucide-chevron-right size-5 text-ink-gray-5"
+                aria-hidden="true"
+              />
             </template>
           </ListRow>
         </li>

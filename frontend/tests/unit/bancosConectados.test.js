@@ -408,7 +408,7 @@ describe('ConexionDetalle', () => {
       rows.map((r) => r.querySelector('[data-title]').textContent),
     ).toEqual(['Cuenta de cheques ••1234', 'Tarjeta oro ••9876'])
     expect(rows[1].querySelector('[data-subtitle]').textContent).toBe(
-      'Sin enlazar, 12 movimientos esperan',
+      'Sin enlazar, 12 movimientos no entraron a Bancos',
     )
     expect(host.textContent).not.toContain('Enlazar')
     expect(

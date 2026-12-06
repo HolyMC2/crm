@@ -219,6 +219,7 @@ import { amountTone, bancosApi, errorText, money, signedMoney } from './bancos'
 import {
   LIVE_CONEXIONES,
   conexionBank,
+  countText,
   movementsWaiting,
   refreshedText,
   sameAccountName,
@@ -260,7 +261,11 @@ function accountLine(account) {
   if (account.relink) return 'Contador dejó de recibirla'
   if (!account.linked) {
     const held = Number(account.waiting?.sin_enlazar) || 0
-    return held ? `Sin enlazar, ${movementsWaiting(held)}` : 'Sin enlazar'
+    if (!held) return 'Sin enlazar'
+    // Off, nothing will bring them in: they stay with what Syncfy brought.
+    if (!conexion.value?.enabled)
+      return `Sin enlazar, ${countText(held)} ${held === 1 ? 'movimiento no entró' : 'movimientos no entraron'} a Bancos`
+    return `Sin enlazar, ${movementsWaiting(held)}`
   }
   const waiting = waitingText({ revisar: account.waiting?.revisar })
   // An account created from this one carries its name; the row's title says it already.
