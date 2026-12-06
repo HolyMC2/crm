@@ -1,5 +1,5 @@
 <template>
-  <div class="flex h-full flex-col overflow-y-auto">
+  <div class="flex h-full w-full min-w-0 flex-col overflow-y-auto">
     <AppBar
       v-if="phone"
       back

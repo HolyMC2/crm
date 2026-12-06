@@ -4,7 +4,7 @@
        screen and the composer sits at the thumb. New messages arrive live
        (crm_sala on the person's own channel); reading the room clears its
        count and its mentions in the bell. -->
-  <div class="flex h-full flex-col" data-sala-room>
+  <div class="flex h-full w-full min-w-0 flex-col" data-sala-room>
     <AppBar
       v-if="phone"
       :back="backTo"
