@@ -242,6 +242,32 @@ describe('Cambios del sistema screen', () => {
     expect(el.querySelector('[data-deshacer]')).toBeNull()
   })
 
+  it('trying again shows today apart from the test it passed before', async () => {
+    state.replies.lista = lista
+    state.replies.ver = detalle
+    state.replies.probar = () => ({
+      texto: 'Prueba de CAMBIO-00001, otra vez: …',
+      cambio: {
+        ...detalle,
+        prueba_otra_vez: 'En la forma de Producto: «Color» (Data, oculto).',
+        prueba_otra_vez_en: '2026-12-06 12:00:00',
+      },
+    })
+    const el = mount()
+    await flush()
+    el.querySelector('[data-row="Campo «Color» en Producto"]').click()
+    await flush()
+    el.querySelector('[data-probar]').click()
+    await flush()
+    expect(state.calls.find(([m]) => m === 'probar')[1]).toEqual({
+      name: 'CAMBIO-00001',
+    })
+    expect(el.querySelector('[data-prueba]').textContent).toContain('visible')
+    expect(el.querySelector('[data-prueba-otra-vez]').textContent).toContain(
+      'oculto',
+    )
+  })
+
   it('a refused undo says why in the sheet', async () => {
     state.replies.lista = lista
     state.replies.ver = detalle

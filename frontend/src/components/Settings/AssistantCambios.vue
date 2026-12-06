@@ -23,12 +23,12 @@
       <div class="text-p-base-medium text-ink-gray-7 truncate">
         {{ __('Changes per day') }}
       </div>
-      <FormControl
+      <Field
         v-model="draft.cambios_por_dia"
         type="number"
         :min="1"
         :max="now.tope_plan || undefined"
-        class="!w-56"
+        class="w-56"
         :aria-label="__('Changes per day')"
       />
     </div>
@@ -36,11 +36,11 @@
       <div class="text-p-base-medium text-ink-gray-7 truncate">
         {{ __('Changes per hour') }}
       </div>
-      <FormControl
+      <Field
         v-model="draft.cambios_por_hora"
         type="number"
         :min="1"
-        class="!w-56"
+        class="w-56"
         :aria-label="__('Changes per hour')"
       />
     </div>
@@ -105,7 +105,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { Button, FormControl, Select, Switch, toast } from 'frappe-ui'
+import { Button, Select, Switch, toast } from 'frappe-ui'
 import { BottomSheet, Field } from '@/components/ui'
 import { BTN } from '@/documentos/tools'
 import {

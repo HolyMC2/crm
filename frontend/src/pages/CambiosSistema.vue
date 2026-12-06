@@ -172,6 +172,16 @@
         >
           {{ abierto.prueba }}
         </p>
+        <div
+          v-if="abierto.prueba_otra_vez"
+          class="space-y-1 rounded-6 bg-surface-gray-1 p-3"
+          data-prueba-otra-vez
+        >
+          <p class="text-sm text-ink-gray-6">
+            Probado otra vez, {{ formatDate(abierto.prueba_otra_vez_en) }}
+          </p>
+          <p class="text-base text-ink-gray-8">{{ abierto.prueba_otra_vez }}</p>
+        </div>
         <ul class="space-y-3">
           <li
             v-for="line in abierto.lineas"
