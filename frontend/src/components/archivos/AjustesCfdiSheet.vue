@@ -113,6 +113,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Button } from 'frappe-ui'
 import { BottomSheet, Field, ListGroup, Switch } from '@/components/ui'
 import { archivosApi, problem as guardOf } from '@/composables/useArchivos'
+import { errorText } from '@/utils/errorText'
 import { capChange } from './cfdiCola'
 
 const AJUSTES = 'erpnext_mexico_compliance.fiscal.ajustes_cfdi'
@@ -134,7 +135,11 @@ const sube = computed(
 )
 
 function say(error) {
-  return guardOf(error)?.message || String(error?.message || error || '')
+  const known = guardOf(error)
+  // A guard or an ended session says its own sentence; else what the server said.
+  return ['error', 'permission'].includes(known.code)
+    ? errorText(error, known.message)
+    : known.message
 }
 
 async function load() {
