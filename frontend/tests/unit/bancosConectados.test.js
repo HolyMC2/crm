@@ -605,6 +605,13 @@ describe('ConexionesSeccion', () => {
     expect(reported.at(-1)).toEqual([])
   })
 
+  it('shows no history section for a company Syncfy brought nothing for', async () => {
+    mount({ conectados: true, conectar: false }, [], false)
+    await flush()
+    expect(state.call).toHaveBeenCalled()
+    expect(host.querySelector('[data-bancos-conexiones]')).toBeNull()
+  })
+
   it('names each login by its bank, and two at one bank by who logs in', async () => {
     const TWIN = { ...LOGIN, name: 'cred-4', user: 'usuario m**a' }
     mount({ conectados: true, conectar: true }, [LOGIN, OK])

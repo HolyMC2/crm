@@ -5,12 +5,7 @@
        person comes first (and is reported up for the chip on the total) and
        the ones that no longer sync fold at the end. Nothing here connects a
        bank. -->
-  <section
-    v-if="visible"
-    class="mt-6"
-    :aria-label="title"
-    data-bancos-conexiones
-  >
+  <section v-if="shown" class="mt-6" :aria-label="title" data-bancos-conexiones>
     <h2 class="px-4 pb-1 text-sm font-semibold text-ink-gray-7">
       {{ title }}
     </h2>
@@ -125,6 +120,10 @@ const showOff = ref(false)
 const visible = computed(() => !!props.can.conectados)
 // The connector is off here: its logins are history, listed as they are.
 const retired = computed(() => !!data.value && !data.value.enabled)
+// History only shows where this company has some: another company's logins open the section.
+const shown = computed(
+  () => visible.value && !(retired.value && !data.value.conexiones?.length),
+)
 const title = computed(() =>
   retired.value ? 'Lo que trajo Syncfy' : 'Conexiones con tu banco',
 )
