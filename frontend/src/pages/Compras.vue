@@ -608,17 +608,24 @@
                         facturas ? facturaLine(row) : statusLabel(row)
                       }}</span>
                       <span
-                        v-if="row.due_date"
+                        v-if="facturas && dueText(row)"
+                        class="shrink-0 whitespace-nowrap"
+                        :class="
+                          overdue(row) ? 'font-medium text-ink-red-7' : ''
+                        "
+                        data-testid="compras-vence"
+                        ><span aria-hidden="true">,&nbsp;</span
+                        >{{ dueText(row) }}</span
+                      >
+                      <span
+                        v-else-if="!facturas && row.due_date"
                         class="shrink-0 whitespace-nowrap"
                         :class="
                           lateDays(row) ? 'font-medium text-ink-red-7' : ''
                         "
                         data-testid="compras-entrega"
                         ><span aria-hidden="true">,&nbsp;</span
-                        >{{
-                          facturas
-                            ? __('Due {0}', [formatDay(row.due_date)])
-                            : __('Delivery {0}', [formatDay(row.due_date)])
+                        >{{ __('Delivery {0}', [formatDay(row.due_date)])
                         }}<template v-if="lateDays(row)"
                           >, {{ __('late', null, 'Compras') }}</template
                         ></span
@@ -681,7 +688,7 @@
                   @click="runPill(row)"
                 >
                   <span
-                    class="press inline-flex h-8 max-w-32 items-center rounded-full bg-surface-gray-2 px-3 text-sm font-medium text-ink-gray-8"
+                    class="press inline-flex h-8 max-w-40 items-center rounded-full bg-surface-gray-2 px-3 text-sm font-medium text-ink-gray-8"
                     ><span class="truncate">{{ pillOf(row).label }}</span></span
                   >
                 </button>
@@ -917,7 +924,7 @@ import { useRecentPicks } from '@/composables/useRecentPicks'
 import PowerBulkBar from '@/components/power/PowerBulkBar.vue'
 import { openShortcutSheet } from '@/composables/shellKeyboard'
 import { usePowerList } from '@/composables/usePowerList'
-import { orderBillsRoute } from '@/composables/useGastos'
+import { dueLabel, orderBillsRoute } from '@/composables/useGastos'
 import { registerInBackground } from '@/composables/useBillRegistrations'
 import { offerUndo, runUndo } from '@/composables/powerUndo'
 import {
@@ -1087,7 +1094,8 @@ const KIND_WORDS = {
   captura: () => __('Capture', null, 'Compras'),
   recepcion: () => __('Receipt', null, 'Compras'),
 }
-/** «Bill 6350, Captura»: what the row is, its supplier folio and where it came from. */
+/** «Bill 6350, Captura»: what the row is, its supplier folio and where it came from
+ *  (a receipt's source is the receipt itself: said once). */
 function facturaLine(row) {
   const kind = KIND_WORDS[row.kind]?.() || ''
   const folio = row.bill_no && !/^[0-9a-f-]{36}$/i.test(row.bill_no)
@@ -1096,10 +1104,14 @@ function facturaLine(row) {
     row.kind === 'factura' && Number(row.docstatus) === 0
       ? __('Draft', null, 'Compras')
       : '',
-    row.source,
+    row.source !== kind ? row.source : '',
   ]
     .filter(Boolean)
     .join(', ')
+}
+/** A bill still owed says when it is due, in days (Gastos' words); the rest say nothing. */
+function dueText(row) {
+  return balanceOf(row) ? dueLabel(row.due_date, boot.value?.today) : ''
 }
 function balanceOf(row) {
   return row.kind === 'factura' && Number(row.docstatus) === 1
@@ -1458,9 +1470,10 @@ function runPill(row) {
   return runStep(pill.verb, row)
 }
 
-/** One step of a row, by its verb: the same doors the bill's page has. */
+/** One step of a row, by its verb: the same doors the bill's page has. The focus
+ *  lands in the URL first: a sheet opened before that navigation would close on it. */
 async function runStep(verb, row) {
-  list.focusRow(row)
+  await list.focusRow(row)
   if (verb === 'confirm') return runVerb('confirm', row)
   if (verb === 'receive') return runVerb('receive', row)
   if (verb === 'open') return list.openRow(row)
