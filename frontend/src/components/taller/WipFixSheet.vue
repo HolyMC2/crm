@@ -219,6 +219,7 @@ const searched = ref(false)
 const note = ref('')
 const stores = ref([])
 const loadedStores = ref(false)
+let loadingStores = false
 const target = ref('')
 const cajonQuery = ref('')
 const cajones = ref([])
@@ -291,6 +292,10 @@ watch(open, (now) => {
   cajonQuery.value = ''
   error.value = ''
   key = requestId()
+  // The stores are the WIP warehouse's company's: read again for each piece.
+  stores.value = []
+  target.value = ''
+  loadedStores.value = false
   if (mode.value === 'cajon') loadStores()
 })
 watch(mode, (now) => {
@@ -324,7 +329,8 @@ async function search(text) {
 }
 
 async function loadStores() {
-  if (!props.piece) return
+  if (!props.piece || loadingStores) return
+  loadingStores = true
   try {
     const out = await comprasApi(`${API}.tiendas`, {
       warehouse: props.piece.warehouse,
@@ -336,6 +342,7 @@ async function loadStores() {
     error.value = errorText(e, 'No pude leer las tiendas.')
   } finally {
     loadedStores.value = true
+    loadingStores = false
   }
 }
 watch([target, cajonQuery], () => {

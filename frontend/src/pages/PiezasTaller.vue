@@ -47,17 +47,15 @@
               label="Vista"
               data-piezas-vistas
             />
-            <div class="flex flex-wrap items-center gap-3">
-              <Segmented
-                v-model="grouping"
-                :options="groupings"
-                label="Agrupar"
-                class="min-w-0 flex-1 sm:max-w-xs"
-              />
-              <p class="num text-sm text-ink-gray-6" data-piezas-totales>
-                {{ totals }}
-              </p>
-            </div>
+            <Segmented
+              v-model="grouping"
+              :options="groupings"
+              label="Agrupar"
+              class="w-full sm:max-w-xs"
+            />
+            <p class="num text-sm text-ink-gray-6" data-piezas-totales>
+              {{ totals }}
+            </p>
           </div>
 
           <EmptyState
@@ -157,7 +155,7 @@
                 <!-- The orphan's fixes, one tap each. -->
                 <div
                   v-if="!line.hold"
-                  class="mt-2 flex flex-wrap gap-2 pl-[3.25rem]"
+                  class="mt-2 flex flex-wrap items-center gap-2 pl-[3.25rem]"
                   data-piezas-arreglos
                 >
                   <Button
@@ -167,27 +165,50 @@
                     data-piezas-ligar
                     @click="fix(line.slot, 'ligar')"
                   />
-                  <Button
-                    v-if="can.bin"
-                    class="min-h-11 sm:min-h-8"
-                    label="A la tienda"
-                    data-piezas-tienda
-                    @click="fix(line.slot, 'cajon')"
-                  />
-                  <Button
-                    v-if="can.merma && !line.slot.serial && !line.slot.batch"
-                    class="min-h-11 sm:min-h-8"
-                    label="Merma"
-                    data-piezas-merma
-                    @click="merma(line.slot)"
-                  />
-                  <Button
-                    v-if="escaner"
-                    class="min-h-11 sm:min-h-8"
-                    label="Contar"
-                    data-piezas-contar
-                    @click="count(line.slot)"
-                  />
+                  <span
+                    v-if="can.bin || mermaOk(line.slot) || escaner"
+                    class="flex items-center rounded-full bg-surface-gray-1 p-0.5"
+                  >
+                    <button
+                      v-if="can.bin"
+                      type="button"
+                      :class="ICON"
+                      aria-label="A la tienda"
+                      title="A la tienda"
+                      data-piezas-tienda
+                      @click="fix(line.slot, 'cajon')"
+                    >
+                      <span class="lucide-store size-5" aria-hidden="true" />
+                    </button>
+                    <button
+                      v-if="mermaOk(line.slot)"
+                      type="button"
+                      :class="ICON"
+                      aria-label="Merma"
+                      title="Merma"
+                      data-piezas-merma
+                      @click="merma(line.slot)"
+                    >
+                      <span
+                        class="lucide-package-x size-5"
+                        aria-hidden="true"
+                      />
+                    </button>
+                    <button
+                      v-if="escaner"
+                      type="button"
+                      :class="ICON"
+                      aria-label="Contar"
+                      title="Contar"
+                      data-piezas-contar
+                      @click="count(line.slot)"
+                    >
+                      <span
+                        class="lucide-list-checks size-5"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </span>
                   <p
                     v-if="!can.link && !can.bin && !can.merma"
                     class="text-sm text-ink-gray-6"
@@ -344,6 +365,12 @@ const groupings = GROUPINGS.map((g) => ({ ...g }))
 let ticket = 0
 let timer = 0
 
+// The island's icon buttons (RecordIsland's): 44 px targets, the state layer on press.
+const ICON =
+  'press flex size-10 flex-none items-center justify-center rounded-full text-ink-gray-7 active:bg-surface-gray-3 [@media(hover:hover)]:hover:bg-surface-gray-3'
+function mermaOk(slot) {
+  return Boolean(can.value.merma && !slot.serial && !slot.batch)
+}
 const escaner = Array.isArray(globalThis.window?.installed_apps)
   ? globalThis.window.installed_apps.includes('scanner_kit')
   : false
