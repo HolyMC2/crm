@@ -471,6 +471,20 @@
               />
               {{ __('Assistant notices') }}
             </RouterLink>
+            <!-- doco entrega: how each person of the team is reached. -->
+            <RouterLink
+              v-if="user.is_admin || user.nav_role === 'dueno'"
+              to="/negocio/avisos"
+              :class="ROW"
+              data-testid="more-avisos-equipo"
+              @click="close"
+            >
+              <span
+                class="lucide-bell size-4 text-ink-gray-6"
+                aria-hidden="true"
+              />
+              {{ __('Team notices') }}
+            </RouterLink>
             <!-- S46: the customer agent on the shop's channels. -->
             <RouterLink
               v-if="user.is_admin || user.nav_role === 'dueno'"

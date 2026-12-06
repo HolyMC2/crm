@@ -114,6 +114,16 @@ def stand_in_rows():
 			"set": "crm.tests.test_business_settings.stand_in_groups_set",
 		},
 		{
+			"key": "demo.quiet",
+			"area": "equipo",
+			"kind": "select",
+			"label": "Horario de silencio",
+			"options": [{"value": "Nadie", "label": "Nadie"}, {"value": "Todos", "label": "Todos"}],
+			"get": "crm.tests.test_business_settings.stand_in_level_get",
+			"set": "crm.tests.test_business_settings.stand_in_level_set",
+			"listed": False,
+		},
+		{
 			"key": "demo.calendar",
 			"area": "otros",
 			"kind": "select",
@@ -226,6 +236,7 @@ class TestBusinessSettings(IntegrationTestCase):
 				"demo.register.Norte",
 				"demo.register.Sur",
 				"demo.level",
+				"demo.quiet",
 				"demo.groups",
 				"demo.calendar",
 			},
@@ -235,6 +246,14 @@ class TestBusinessSettings(IntegrationTestCase):
 		# An unknown area reads «Otros».
 		self.assertEqual(rows["demo.single"]["area"], "otros")
 		self.assertTrue(rows["demo.single"]["can_change"])
+
+	def test_an_unlisted_row_stays_off_the_page_and_still_changes(self):
+		page = hub.page()
+		self.assertNotIn("demo.quiet", {row["key"] for row in page["curated"]})
+		self.assertIn("demo.level", {row["key"] for row in page["curated"]})
+		self.assertFalse(next(row for row in hub.curated() if row["key"] == "demo.quiet")["listed"])
+		self.assertEqual(hub.set_choice("demo.quiet", "Todos")["value"], "Todos")
+		self.assertEqual(STATE["level"], "Todos")
 
 	def test_a_provider_that_fails_hides_only_its_rows(self):
 		def broken():

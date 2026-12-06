@@ -947,6 +947,19 @@ const routes = [
     meta: { app: 'perfil', title: 'My profile' },
   },
   {
+    // «Cómo me avisan» (doco entrega): this phone (install, notifications, a
+    // test) and where a notice goes when it waits unread. Everyone's own.
+    path: '/perfil/avisos',
+    name: 'ComoMeAvisan',
+    component: () => import('@/pages/ComoMeAvisan.vue'),
+    meta: {
+      app: 'perfil',
+      title: 'How I get notified',
+      ownPhoneHeader: true,
+      listParent: 'Perfil',
+    },
+  },
+  {
     path: '/manual',
     name: 'Manual',
     component: () => import('@/pages/Manual.vue'),
@@ -1199,6 +1212,20 @@ const routes = [
       app: 'negocio',
       title: 'Ajustes del negocio',
       ownPhoneHeader: true,
+    },
+  },
+  {
+    // «Avisos del equipo» (doco entrega): how a mention, a pendiente or an
+    // approval reaches each person. Its door: a row in «Ajustes del negocio».
+    // The page says who may change it (Entrega Settings' write).
+    path: '/negocio/avisos',
+    name: 'AvisosEquipo',
+    component: () => import('@/pages/AvisosEquipo.vue'),
+    meta: {
+      app: 'negocio',
+      title: 'Team notices',
+      ownPhoneHeader: true,
+      listParent: 'AjustesNegocio',
     },
   },
   {

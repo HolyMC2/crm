@@ -56471,3 +56471,425 @@ msgstr "Pon el proveedor de esta lista antes de pedirle."
 msgctxt "PorComprar"
 msgid "Old list after"
 msgstr "Lista vieja después de"
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Business settings"
+msgstr "Ajustes del negocio"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Team notices"
+msgstr "Avisos del equipo"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Retry"
+msgstr "Reintentar"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "This business does not have team notices yet."
+msgstr "Este negocio aún no tiene avisos del equipo."
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Only who manages the business settings changes this."
+msgstr "Solo quien maneja los ajustes del negocio cambia esto."
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Telegram is not connected to this business."
+msgstr "Telegram no está conectado a este negocio."
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "I want to connect Telegram to notify the team"
+msgstr "Quiero conectar Telegram para avisarle al equipo"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Ask Muelle"
+msgstr "Pregúntale a Muelle"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Unread after"
+msgstr "Sin leer después de"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "It goes by"
+msgstr "Se manda por"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "{0} is off: it goes by another channel that is on."
+msgstr "{0} está apagado: se manda por otro canal encendido."
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Quiet hours"
+msgstr "Horario de silencio"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Room messages, in a summary"
+msgstr "Mensajes de las salas, en un resumen"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Each person chooses their own channel"
+msgstr "Cada quien elige su canal"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "By puesto"
+msgstr "Por puesto"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Like the business ({0})"
+msgstr "Como el negocio ({0})"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "People"
+msgstr "Personas"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Notifications on their phone"
+msgstr "Notificaciones en su teléfono"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "WhatsApp linked"
+msgstr "WhatsApp ligado"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Telegram linked"
+msgstr "Telegram ligado"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Channel"
+msgstr "Canal"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Like their puesto ({0})"
+msgstr "Como su puesto ({0})"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "{0} chose {1}; their choice goes first."
+msgstr "{0} eligió {1}; su elección va primero."
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Notifications are not on in any of their phones: they turn them on in My profile, How I get notified."
+msgstr "No tiene notificaciones en ningún teléfono: las enciende en Mi perfil, Cómo me avisan."
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Notifications on their phones"
+msgstr "Notificaciones en el teléfono"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Email"
+msgstr "Correo"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Team notices could not open. Try again."
+msgstr "Los avisos del equipo no abrieron. Intenta de nuevo."
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "It was not saved. Try again."
+msgstr "No se guardó. Intenta de nuevo."
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "My profile"
+msgstr "Mi perfil"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "How I get notified"
+msgstr "Cómo me avisan"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Muelle is installed on this phone"
+msgstr "Muelle está instalado en este teléfono"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Install Muelle on this phone"
+msgstr "Instala Muelle en este teléfono"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Install"
+msgstr "Instalar"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "1. In Safari, tap Share"
+msgstr "1. En Safari, toca Compartir"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "2. Add to Home Screen"
+msgstr "2. Agregar a inicio"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "3. Open Muelle from its icon and come back here"
+msgstr "3. Abre Muelle desde su ícono y vuelve aquí"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Notifications on this phone"
+msgstr "Notificaciones en este teléfono"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "My channel"
+msgstr "Mi canal"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "The one the owner set"
+msgstr "El que puso el dueño"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "{0} is not linked to your user."
+msgstr "{0} no está ligado a tu usuario."
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Latest notices"
+msgstr "Últimos avisos"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Sending…"
+msgstr "Enviando…"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Send me a test"
+msgstr "Mándame una prueba"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "The business has phone notifications off."
+msgstr "El negocio tiene apagadas las notificaciones en el teléfono."
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "This browser blocked notifications: allow them in the site settings, then come back."
+msgstr "Este navegador bloqueó las notificaciones: permítelas en los ajustes del sitio y vuelve."
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "On an iPhone, install Muelle first (above) and open it from its icon."
+msgstr "En iPhone, primero instala Muelle (arriba) y ábrelo desde su ícono."
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "This browser cannot show notifications."
+msgstr "Este navegador no puede mostrar notificaciones."
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Notifications are not ready on this business yet."
+msgstr "Las notificaciones aún no están listas en este negocio."
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "When you do not see a notice, it waits for you in Muelle."
+msgstr "Si no ves un aviso, te espera en Muelle."
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Unread after {0}: {1} ({2}). Quiet hours: {3}."
+msgstr "Sin leer después de {0}: {1} ({2}). Silencio: {3}."
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "This page could not open. Try again."
+msgstr "Esta página no abrió. Intenta de nuevo."
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Sent: it arrives in a few seconds."
+msgstr "Enviada: llega en unos segundos."
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "It could not be sent. Try again."
+msgstr "No se pudo enviar. Intenta de nuevo."
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "I want to link my {0} to get the team notices"
+msgstr "Quiero ligar mi {0} para recibir los avisos del equipo"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Only in Muelle"
+msgstr "Solo en Muelle"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Phone notification"
+msgstr "Notificación en el teléfono"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "On screen"
+msgstr "En pantalla"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "set for the room"
+msgstr "de la sala"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "your own choice"
+msgstr "elección propia"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "set by the owner"
+msgstr "lo eligió el dueño"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "their puesto’s"
+msgstr "por puesto"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "the business’s"
+msgstr "el del negocio"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "{0} h"
+msgstr "{0} h"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "{0} min"
+msgstr "{0} min"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "No quiet hours"
+msgstr "Sin horario de silencio"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "{0} to {1}"
+msgstr "{0} a {1}"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Every hour"
+msgstr "Cada hora"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Every 3 hours"
+msgstr "Cada 3 horas"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Once a day"
+msgstr "Una vez al día"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Never"
+msgstr "Nunca"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "{0} (not linked)"
+msgstr "{0} (sin ligar)"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "{0}, {1}"
+msgstr "{0}, {1}"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Waiting"
+msgstr "Esperando"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Seen on screen"
+msgstr "Lo vio en pantalla"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "On your phone"
+msgstr "En tu teléfono"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Sent to your channel"
+msgstr "Enviado a tu canal"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "In the summary"
+msgstr "En el resumen"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Sent in the summary"
+msgstr "Enviado en el resumen"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Read"
+msgstr "Leído"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Not sent"
+msgstr "No se envió"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Failed"
+msgstr "Falló"
+
+#: frontend/src/router.js
+msgid "Team notices"
+msgstr "Avisos del equipo"
+
+#: frontend/src/router.js
+msgid "How I get notified"
+msgstr "Cómo me avisan"
+
+#: frontend/src/pages/Perfil.vue
+msgctxt "Perfil"
+msgid "How I get notified"
+msgstr "Cómo me avisan"
+
+#: frontend/src/pages/Perfil.vue
+msgctxt "Perfil"
+msgid "This phone and your channel"
+msgstr "Este teléfono y tu canal"

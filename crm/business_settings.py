@@ -26,6 +26,9 @@ Two kinds of rows:
   ``covers`` (``[[doctype, field], …]``): those fields leave «every other
   switch» below, and a write to one goes through the row's own setter, so the
   app's rules for turning it on hold everywhere.
+  ``listed: False`` keeps a switch or a choice off the page while the owner's
+  bot (doco ``ajuste_del_negocio``) still reads and changes it: the app's own
+  screen shows it, opened from a ``screen`` row the page lists.
 * **Every other switch** — the Check fields of the settings Singles of the
   installed Muelle apps (Frappe and ERPNext stay in Desk), with their own label
   and description. A new setting shows up here without anybody listing it.
@@ -101,6 +104,7 @@ def _resolve(row, provider) -> dict | None:
 		"on": cstr(row.get("on") or ""),
 		"off": cstr(row.get("off") or ""),
 		"provider": provider,
+		"listed": row.get("listed") is not False,
 	}
 	if out["kind"] == "screen":
 		if not (row.get("to") or row.get("href")):
@@ -306,7 +310,8 @@ def page() -> dict:
 	rows = curated()
 	taken = {(row["doctype"], row["field"]) for row in rows if row.get("doctype") and row.get("field")}
 	taken |= {tuple(pair) for row in rows for pair in row.get("covers") or ()}
-	return {"areas": areas(), "curated": rows, "advanced": advanced(skip=taken)}
+	listed = [row for row in rows if row["listed"]]
+	return {"areas": areas(), "curated": listed, "advanced": advanced(skip=taken)}
 
 
 def set_switch(key: str, value) -> dict:

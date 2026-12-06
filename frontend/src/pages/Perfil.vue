@@ -172,6 +172,15 @@
           >
             {{ __('Preferences', null, 'Perfil') }}
           </h2>
+          <!-- doco entrega: this phone and where a notice goes when unseen. -->
+          <ListRow
+            class="-mx-4"
+            icon="lucide-bell-ring"
+            :title="__('How I get notified', null, 'Perfil')"
+            :subtitle="__('This phone and your channel', null, 'Perfil')"
+            to="/perfil/avisos"
+            data-testid="perfil-avisos-row"
+          />
           <div>
             <p class="pb-2 text-base text-ink-gray-8">
               {{ __('Theme', null, 'Perfil') }}

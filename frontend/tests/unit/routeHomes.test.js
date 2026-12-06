@@ -98,6 +98,8 @@ describe('the account pages', () => {
   it('are one route each (plus the owner’s pages under «Ajustes del negocio»), outside every module and every rail item', () => {
     const account = pages.filter((route) => ACCOUNT.has(route.meta?.app))
     expect(account.map((route) => [route.path, route.meta.app])).toEqual([
+      ['/perfil/avisos', 'perfil'],
+      ['/negocio/avisos', 'negocio'],
       ['/negocio/app-clientes', 'negocio'],
       ['/negocio/solicitudes-clientes', 'negocio'],
       ['/cuenta', 'cuenta'],
