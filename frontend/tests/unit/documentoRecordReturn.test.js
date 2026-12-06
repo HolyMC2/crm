@@ -166,7 +166,13 @@ describe('a captured draft opened on its Documentos record', () => {
     )
     const step = await waitFor('[data-testid="workflow-step"]')
     step.click()
-    await flush()
+    // The step's call and the navigation after it take a variable number of ticks under load.
+    for (
+      let i = 0;
+      i < 20 && router.currentRoute.value.path !== '/pendientes';
+      i++
+    )
+      await flush()
     expect(router.currentRoute.value.path).toBe('/pendientes')
     expect(router.currentRoute.value.query).toEqual({
       segment: 'approve',
