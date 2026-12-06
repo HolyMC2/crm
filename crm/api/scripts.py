@@ -610,12 +610,12 @@ def restaurar(tipo: str, name: str, version: str) -> dict:
 	change of the pipeline (so it can be undone too)."""
 	if tipo != "cliente":
 		_solo_dueno()
-		frappe.throw(_("Aquí se restauran scripts de cliente."), frappe.ValidationError)
+		frappe.throw(_("Only client scripts are restored here."), frappe.ValidationError)
 	_requiere_canal()
 	doctype = _doctype(tipo, "write")
 	row = frappe.db.get_value("Version", cstr(version), ["ref_doctype", "docname", "data"], as_dict=True)
 	if not row or row.ref_doctype != doctype or row.docname != name:
-		frappe.throw(_("Esa versión no es de este script."), frappe.ValidationError)
+		frappe.throw(_("That version is not of this script."), frappe.ValidationError)
 	try:
 		data = json.loads(row.data or "{}")
 	except ValueError:
@@ -629,6 +629,6 @@ def restaurar(tipo: str, name: str, version: str) -> dict:
 		None,
 	)
 	if code is None:
-		frappe.throw(_("Esa versión no cambió el código."), frappe.ValidationError)
+		frappe.throw(_("That version did not change the code."), frappe.ValidationError)
 	hecho = _cambios("script", {"operacion": "editar", "script": name, "codigo": code})
 	return {**ver(tipo, name), "cambio": hecho["cambio"]}

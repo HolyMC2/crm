@@ -958,7 +958,7 @@ def editar_aviso(name: str, datos: str | dict) -> dict:
 	doc = frappe.get_doc("Notification", cstr(name))
 	doc.check_permission("write")
 	if doc.is_standard:
-		frappe.throw(_("Este aviso lo trae el sistema: solo se enciende o se apaga."))
+		frappe.throw(_("This notice comes with the system: it can only be switched on or off."))
 	hecho = _por_cambios("aviso", {**_parse(datos), "operacion": "editar", "aviso": doc.name})
 	if not hecho:
 		values = aviso_valores(datos)
@@ -975,10 +975,10 @@ def borrar_aviso(name: str) -> dict:
 	doc = frappe.get_doc("Notification", cstr(name))
 	doc.check_permission("delete")
 	if doc.is_standard:
-		frappe.throw(_("Este aviso lo trae el sistema: apágalo en vez de borrarlo."))
+		frappe.throw(_("This notice comes with the system: switch it off instead of deleting it."))
 	if not _por_cambios("aviso", {"operacion": "borrar", "aviso": doc.name}):
 		frappe.delete_doc("Notification", doc.name)
-	return {"ok": True, "mensaje": _("Aviso borrado.")}
+	return {"ok": True, "mensaje": _("Notice deleted.")}
 
 
 @frappe.whitelist()
@@ -1805,14 +1805,14 @@ _NAME_TEXT = re.compile(r"^[^\n<>{}\[\]]{1,60}$")
 def _nombre_simple(value, what):
 	text = " ".join(cstr(value).split())
 	if not _NAME_TEXT.match(text):
-		frappe.throw(_("Escribe el nombre de {0} (hasta 60 letras, sin símbolos).").format(what))
+		frappe.throw(_("Write the name of {0} (up to 60 letters, no symbols).").format(what))
 	return text
 
 
 def _rol_valido(role, what):
 	role = cstr(role).strip()
 	if not role or role in NO_ROLES or not frappe.db.exists("Role", role):
-		frappe.throw(_("Elige qué puesto {0}.").format(what))
+		frappe.throw(_("Choose which role {0}.").format(what))
 	return role
 
 
@@ -1893,48 +1893,48 @@ def aprobacion_valores(datos):
 	states = datos.get("estados") or []
 	transitions = datos.get("transiciones") or []
 	if not isinstance(states, list) or not 2 <= len(states) <= MAX_STATES:
-		frappe.throw(_("Un flujo de aprobación tiene de 2 a {0} estados.").format(MAX_STATES))
+		frappe.throw(_("An approval workflow has 2 to {0} states.").format(MAX_STATES))
 	if not isinstance(transitions, list) or not 1 <= len(transitions) <= MAX_TRANSITIONS:
-		frappe.throw(_("Agrega al menos un paso (de un estado a otro)."))
+		frappe.throw(_("Add at least one step (from one state to another)."))
 	rows, names = [], []
 	for state in states:
 		if not isinstance(state, dict):
-			frappe.throw(_("Elige cada estado de la lista."))
-		name = _nombre_simple(state.get("nombre"), _("cada estado"))
+			frappe.throw(_("Choose each state from the list."))
+		name = _nombre_simple(state.get("nombre"), _("each state"))
 		if name in names:
-			frappe.throw(_("El estado «{0}» está dos veces.").format(name))
+			frappe.throw(_("The state «{0}» is there twice.").format(name))
 		docstatus = DOCSTATUS.get(cstr(state.get("documento") or "borrador").lower())
 		if docstatus is None:
 			frappe.throw(
-				_("Elige si en «{0}» el documento está en borrador, confirmado o cancelado.").format(name)
+				_("Choose whether in «{0}» the document is a draft, submitted or cancelled.").format(name)
 			)
 		if docstatus != "0" and not meta.is_submittable:
 			frappe.throw(
-				_("{0} no se confirman: todos sus estados son de borrador.").format(
-					plural(doctype).capitalize()
-				)
+				_("{0} are not submitted: all their states are drafts.").format(plural(doctype).capitalize())
 			)
 		names.append(name)
 		rows.append(
 			{
 				"state": name,
 				"doc_status": docstatus,
-				"allow_edit": _rol_valido(state.get("edita"), _("cambia el documento en «{0}»").format(name)),
+				"allow_edit": _rol_valido(
+					state.get("edita"), _("changes the document in «{0}»").format(name)
+				),
 			}
 		)
 	steps, actions = [], []
 	for t in transitions:
 		if not isinstance(t, dict):
-			frappe.throw(_("Elige cada paso de la lista."))
+			frappe.throw(_("Choose each step from the list."))
 		source, target = cstr(t.get("de")), cstr(t.get("a"))
 		if source not in names or target not in names:
-			frappe.throw(_("Cada paso va de un estado del flujo a otro."))
-		action = _nombre_simple(t.get("accion"), _("la acción de cada paso"))
+			frappe.throw(_("Each step goes from one state of the workflow to another."))
+		action = _nombre_simple(t.get("accion"), _("the action of each step"))
 		step = {
 			"state": source,
 			"action": action,
 			"next_state": target,
-			"allowed": _rol_valido(t.get("rol"), _("hace «{0}»").format(action)),
+			"allowed": _rol_valido(t.get("rol"), _("does «{0}»").format(action)),
 			"allow_self_approval": 1 if cint(t.get("propio", 1)) else 0,
 			"condition": None,
 		}
@@ -1947,7 +1947,7 @@ def aprobacion_valores(datos):
 		actions.append(action)
 		steps.append(step)
 	title = _nombre_simple(
-		datos.get("nombre") or _("Aprobación de {0}").format(plural(doctype)), _("el flujo")
+		datos.get("nombre") or _("Approval of {0}").format(plural(doctype)), _("the workflow")
 	)
 	values = {
 		"workflow_name": title,
@@ -2053,7 +2053,7 @@ def activar_aprobacion(name: str, activo: int | str | bool = 1) -> dict:
 def aprobaciones() -> dict:
 	"""Every approval workflow in words (owner only)."""
 	if not es_dueno():
-		return {"manager": False, "motivo": _("Solo el dueño ve los flujos de aprobación."), "flujos": []}
+		return {"manager": False, "motivo": _("Only the owner sees the approval workflows."), "flujos": []}
 	out = []
 	for name in frappe.get_list(
 		"Workflow", pluck="name", order_by="is_active desc, modified desc", limit=100
@@ -2135,21 +2135,21 @@ def webhook_valores(datos):
 	meta = _doctype_valido(datos.get("doctype"))
 	event = datos.get("evento")
 	if event not in WEBHOOK_EVENTS or (event in ("on_submit", "on_cancel") and not meta.is_submittable):
-		frappe.throw(_("Elige cuándo se manda."))
+		frappe.throw(_("Choose when it is sent."))
 	url = cstr(datos.get("url")).strip()
 	if not re.match(r"^https://[^\s/?#@]+(/[^\s#]*)?$", url) or len(url) > 500:
-		frappe.throw(_("La dirección debe empezar con https:// y no llevar espacios ni usuario."))
+		frappe.throw(_("The address must start with https:// and carry no spaces or user."))
 	method = cstr(datos.get("metodo") or "POST").upper()
 	if method not in WEBHOOK_METHODS:
-		frappe.throw(_("Elige POST o PUT."))
+		frappe.throw(_("Choose POST or PUT."))
 	allowed = {c["fieldname"]: c["label"] for c in _campos_webhook(meta)}
 	fields = datos.get("campos") or []
 	if not isinstance(fields, list) or not 1 <= len(fields) <= MAX_WEBHOOK_FIELDS:
-		frappe.throw(_("Elige de 1 a {0} campos que se mandan.").format(MAX_WEBHOOK_FIELDS))
+		frappe.throw(_("Choose 1 to {0} fields to send.").format(MAX_WEBHOOK_FIELDS))
 	rows = []
 	for fieldname in dict.fromkeys(cstr(f) for f in fields):
 		if fieldname not in allowed:
-			frappe.throw(_("«{0}» no se puede mandar.").format(fieldname))
+			frappe.throw(_("«{0}» cannot be sent.").format(fieldname))
 		rows.append({"fieldname": fieldname, "key": fieldname})
 	values = {
 		"webhook_doctype": meta.name,
@@ -2218,7 +2218,7 @@ def _fila_webhook(doc):
 @frappe.whitelist()
 def webhooks() -> dict:
 	if not es_dueno():
-		return {"manager": False, "motivo": _("Solo el dueño ve los webhooks."), "webhooks": []}
+		return {"manager": False, "motivo": _("Only the owner sees the webhooks."), "webhooks": []}
 	rows = [
 		frappe.get_doc("Webhook", n)
 		for n in frappe.get_list("Webhook", pluck="name", order_by="modified desc", limit=100)
@@ -2305,7 +2305,7 @@ def secreto_webhook(name: str, secreto: str | None = None, encabezados: str | li
 			from frappe.utils.password import set_encrypted_password
 
 			if len(secreto) > 200:
-				frappe.throw(_("La clave es demasiado larga."))
+				frappe.throw(_("The signing secret is too long."))
 			set_encrypted_password("Webhook", doc.name, secreto, "webhook_secret")
 		frappe.db.set_value(
 			"Webhook", doc.name, "enable_security", 1 if secreto else 0, update_modified=False
@@ -2313,7 +2313,7 @@ def secreto_webhook(name: str, secreto: str | None = None, encabezados: str | li
 	if encabezados is not None:
 		rows = frappe.parse_json(encabezados) if isinstance(encabezados, str) else encabezados
 		if not isinstance(rows, list) or len(rows) > 10:
-			frappe.throw(_("Hasta 10 encabezados."))
+			frappe.throw(_("Up to 10 headers."))
 		doc.reload()
 		doc.set("webhook_headers", [])
 		for row in rows:
@@ -2323,7 +2323,7 @@ def secreto_webhook(name: str, secreto: str | None = None, encabezados: str | li
 				"content-length",
 				"cookie",
 			):
-				frappe.throw(_("«{0}» no es un encabezado válido.").format(key))
+				frappe.throw(_("«{0}» is not a valid header.").format(key))
 			doc.append("webhook_headers", {"key": key, "value": cstr((row or {}).get("valor"))[:500]})
 		doc.flags.ignore_version = True
 		doc.save(ignore_version=True)

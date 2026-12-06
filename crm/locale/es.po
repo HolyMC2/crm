@@ -57515,3 +57515,131 @@ msgstr "Por qué"
 #: frontend/src/components/Settings/AssistantCambios.vue
 msgid "Your password"
 msgstr "Tu contraseña"
+
+#: crm/api/automatizaciones.py
+msgid "This notice comes with the system: it can only be switched on or off."
+msgstr "Este aviso lo trae el sistema: solo se enciende o se apaga."
+
+#: crm/api/automatizaciones.py
+msgid "This notice comes with the system: switch it off instead of deleting it."
+msgstr "Este aviso lo trae el sistema: apágalo en vez de borrarlo."
+
+#: crm/api/automatizaciones.py
+msgid "Notice deleted."
+msgstr "Aviso borrado."
+
+#: crm/api/automatizaciones.py
+msgid "Write the name of {0} (up to 60 letters, no symbols)."
+msgstr "Escribe el nombre de {0} (hasta 60 letras, sin símbolos)."
+
+#: crm/api/automatizaciones.py
+msgid "Choose which role {0}."
+msgstr "Elige qué puesto {0}."
+
+#: crm/api/automatizaciones.py
+msgid "An approval workflow has 2 to {0} states."
+msgstr "Un flujo de aprobación tiene de 2 a {0} estados."
+
+#: crm/api/automatizaciones.py
+msgid "Add at least one step (from one state to another)."
+msgstr "Agrega al menos un paso (de un estado a otro)."
+
+#: crm/api/automatizaciones.py
+msgid "Choose each state from the list."
+msgstr "Elige cada estado de la lista."
+
+#: crm/api/automatizaciones.py
+msgid "each state"
+msgstr "cada estado"
+
+#: crm/api/automatizaciones.py
+msgid "The state «{0}» is there twice."
+msgstr "El estado «{0}» está dos veces."
+
+#: crm/api/automatizaciones.py
+msgid "Choose whether in «{0}» the document is a draft, submitted or cancelled."
+msgstr "Elige si en «{0}» el documento está en borrador, confirmado o cancelado."
+
+#: crm/api/automatizaciones.py
+msgid "{0} are not submitted: all their states are drafts."
+msgstr "{0} no se confirman: todos sus estados son de borrador."
+
+#: crm/api/automatizaciones.py
+msgid "changes the document in «{0}»"
+msgstr "cambia el documento en «{0}»"
+
+#: crm/api/automatizaciones.py
+msgid "Choose each step from the list."
+msgstr "Elige cada paso de la lista."
+
+#: crm/api/automatizaciones.py
+msgid "Each step goes from one state of the workflow to another."
+msgstr "Cada paso va de un estado del flujo a otro."
+
+#: crm/api/automatizaciones.py
+msgid "the action of each step"
+msgstr "la acción de cada paso"
+
+#: crm/api/automatizaciones.py
+msgid "does «{0}»"
+msgstr "hace «{0}»"
+
+#: crm/api/automatizaciones.py
+msgid "Approval of {0}"
+msgstr "Aprobación de {0}"
+
+#: crm/api/automatizaciones.py
+msgid "the workflow"
+msgstr "el flujo"
+
+#: crm/api/automatizaciones.py
+msgid "Only the owner sees the approval workflows."
+msgstr "Solo el dueño ve los flujos de aprobación."
+
+#: crm/api/automatizaciones.py
+msgid "Choose when it is sent."
+msgstr "Elige cuándo se manda."
+
+#: crm/api/automatizaciones.py
+msgid "The address must start with https:// and carry no spaces or user."
+msgstr "La dirección debe empezar con https:// y no llevar espacios ni usuario."
+
+#: crm/api/automatizaciones.py
+msgid "Choose POST or PUT."
+msgstr "Elige POST o PUT."
+
+#: crm/api/automatizaciones.py
+msgid "Choose 1 to {0} fields to send."
+msgstr "Elige de 1 a {0} campos que se mandan."
+
+#: crm/api/automatizaciones.py
+msgid "«{0}» cannot be sent."
+msgstr "«{0}» no se puede mandar."
+
+#: crm/api/automatizaciones.py
+msgid "Only the owner sees the webhooks."
+msgstr "Solo el dueño ve los webhooks."
+
+#: crm/api/automatizaciones.py
+msgid "The signing secret is too long."
+msgstr "La clave es demasiado larga."
+
+#: crm/api/automatizaciones.py
+msgid "Up to 10 headers."
+msgstr "Hasta 10 encabezados."
+
+#: crm/api/automatizaciones.py
+msgid "«{0}» is not a valid header."
+msgstr "«{0}» no es un encabezado válido."
+
+#: crm/api/scripts.py
+msgid "Only client scripts are restored here."
+msgstr "Aquí se restauran scripts de cliente."
+
+#: crm/api/scripts.py
+msgid "That version is not of this script."
+msgstr "Esa versión no es de este script."
+
+#: crm/api/scripts.py
+msgid "That version did not change the code."
+msgstr "Esa versión no cambió el código."
