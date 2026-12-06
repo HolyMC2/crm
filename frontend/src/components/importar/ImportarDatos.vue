@@ -62,7 +62,10 @@
         </p>
       </div>
       <template v-else>
-        <h2 v-if="undoText" class="text-lg font-semibold">
+        <h2 v-if="undoing" class="text-lg font-semibold" role="status">
+          {{ __('Undoing the import…', null, CTX) }}
+        </h2>
+        <h2 v-else-if="undoText" class="text-lg font-semibold">
           {{ __('Import undone', null, CTX) }}
         </h2>
         <p
@@ -71,8 +74,23 @@
         >
           {{ undoText || estado.recibo }}
         </p>
+        <p v-if="undoing" class="text-sm text-ink-gray-6">
+          {{
+            __(
+              'You can leave this screen: the records go back in the background and the result waits here.',
+              null,
+              CTX,
+            )
+          }}
+        </p>
         <div
-          v-if="estado.accion && estado.hechas && !undoText && !estado.deshecha"
+          v-if="
+            estado.accion &&
+            estado.hechas &&
+            !undoText &&
+            !estado.deshecha &&
+            !undoing
+          "
           class="space-y-2"
           data-importar-datos-deshacer
         >
@@ -418,6 +436,7 @@ const busy = ref('')
 const problem = ref('')
 const confirmUndo = ref(false)
 const undoText = ref('')
+const undoing = ref(false)
 const fileInput = ref(null)
 let timer = 0
 
@@ -514,7 +533,13 @@ async function poll() {
     problem.value = errorText(error)
     return
   }
-  if (!estado.value.terminado) timer = setTimeout(poll, POLL_MS)
+  if (undoing.value && !estado.value.deshaciendo) {
+    undoing.value = false
+    undoText.value = estado.value.deshacer_recibo || undoText.value
+  }
+  if (estado.value.deshaciendo) undoing.value = true
+  if (!estado.value.terminado || undoing.value)
+    timer = setTimeout(poll, POLL_MS)
 }
 
 async function undo() {
@@ -524,6 +549,10 @@ async function undo() {
     const out = await datosApi('deshacer', { registro: estado.value.registro })
     undoText.value = out.recibo
     confirmUndo.value = false
+    if (out.en_curso) {
+      undoing.value = true
+      timer = setTimeout(poll, POLL_MS)
+    }
   } catch (error) {
     problem.value = errorText(error)
   } finally {
@@ -538,6 +567,7 @@ function restart() {
   archivo.value = ''
   choices.value = {}
   undoText.value = ''
+  undoing.value = false
   confirmUndo.value = false
   problem.value = ''
 }

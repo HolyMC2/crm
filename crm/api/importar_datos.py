@@ -10,8 +10,8 @@ through its assistant action. Nothing here reads a sheet or writes a record.
     tipos      the doctypes this person may import here, and whether the owner opened the path
     revisar    the uploaded file as the screen shows it; kept 12 hours as doco's preview (`vista`)
     importar   the review into a Data Import, as the person
-    estado     how it goes, and what it did once it ends
-    deshacer   the import taken back (doco's «deshacer»)
+    estado     how it goes, and what it did once it ends; how its undo goes
+    deshacer   the import taken back (doco's «deshacer»; a big one in the background)
 
 The fence and the rights are doco's (`cerca`): the owner's switch «El asistente importa», products,
 customers and suppliers sent to their own importer, bank movements to the statement, ledgers and
@@ -264,6 +264,7 @@ def estado(registro: str) -> dict:
 	)
 	accion = frappe.db.get_value(eng.acciones.DOCTYPE, {"request_id": f"datos::{row.name}"}, "name")
 	done = row.status not in ("Pending", "In Progress")
+	line = _undo_line(eng, accion, row.name)
 	return {
 		"registro": row.name,
 		"estado": row.status,
@@ -278,7 +279,20 @@ def estado(registro: str) -> dict:
 		"accion": accion,
 		"deshecha": bool(accion)
 		and frappe.db.get_value(eng.acciones.DOCTYPE, accion, "estado") == "Deshecha",
+		# a big import goes back in a job: the line says so until the job marks it
+		"deshaciendo": bool(line.get("deshaciendo")) and line.get("estado") == "aplicada",
+		"deshacer_recibo": (line.get("deshecho") or {}).get("resultado") or line.get("undo_error") or "",
 	}
+
+
+def _undo_line(eng, accion, registro) -> dict:
+	"""The import's line on its assistant action ({} when there is none)."""
+	if not accion:
+		return {}
+	for line in eng.acciones.lines_of(frappe.get_doc(eng.acciones.DOCTYPE, accion)):
+		if ((line.get("undo") or {}).get("args") or {}).get("data_import") == registro:
+			return line
+	return {}
 
 
 def _without_links(text: str) -> str:
@@ -297,4 +311,10 @@ def deshacer(registro: str) -> dict:
 		out = eng.acciones.undo_detalle(accion, frappe.session.user)
 	except frappe.PermissionError as error:
 		frappe.throw(_sentence(error), frappe.PermissionError)
-	return {"recibo": out["recibo"], "hechas": len(out["done"]), "fallidas": out["failed"]}
+	return {
+		"recibo": out["recibo"],
+		"hechas": len(out["done"]),
+		"fallidas": out["failed"],
+		# a big import goes back in the background: the screen follows it through `estado`
+		"en_curso": bool(out.get("queued")),
+	}

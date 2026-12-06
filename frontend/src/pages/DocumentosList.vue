@@ -782,11 +782,28 @@ async function loadRights() {
   canExport.value = exp.status === 'fulfilled' && !!exp.value?.disponible
   canImport.value = imp.status === 'fulfilled' && !!imp.value?.puede
 }
-function exportList() {
+async function exportList() {
+  const filters = JSON.stringify(listFilters(profile.value, state.value))
+  const search = state.value.search || ''
+  // a list longer than one file is said here, before the download
+  try {
+    const check = await call('crm.api.exportar.revisar', {
+      doctype: doctype.value,
+      filters,
+      search,
+    })
+    if (check?.excede) {
+      toast.error(check.mensaje)
+      return
+    }
+  } catch (e) {
+    toast.error(errorText(e))
+    return
+  }
   const params = new URLSearchParams({
     doctype: doctype.value,
-    filters: JSON.stringify(listFilters(profile.value, state.value)),
-    search: state.value.search || '',
+    filters,
+    search,
     order_by: state.value.sort || '',
     fields: JSON.stringify(profile.value?.fields || []),
     formato: 'xlsx',

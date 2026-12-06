@@ -104,9 +104,38 @@ class TestImportarDatos(IntegrationTestCase):
 		self.assertTrue(state["terminado"])
 		self.assertEqual(state["hechas"], 2)
 		self.assertTrue(frappe.db.exists("Brand", f"S-{tag}"))
+		self.assertFalse(state["deshaciendo"])
 		undone = importar_datos.deshacer(done["registro"])
-		self.assertEqual(undone["hechas"], 1)
+		self.assertEqual((undone["hechas"], undone["en_curso"]), (1, False))
 		self.assertFalse(frappe.db.exists("Brand", f"S-{tag}"))
+		self.assertTrue(importar_datos.estado(done["registro"])["deshecha"])
+
+	def test_a_big_undo_is_followed_in_the_background(self):
+		from unittest import mock
+
+		from doco.docoutils.importacion.datos import aplicar, deshacer
+
+		tag = random_string(6)
+		review = importar_datos.revisar("Brand", self._file(f"Brand\nV-{tag}\nW-{tag}\n"))
+		done = importar_datos.importar(review["vista"])
+		frappe.db.commit()
+		aplicar.run_job(done["registro"], done["accion"])
+		self._ended(done["registro"])
+		with (
+			mock.patch.object(deshacer, "INLINE_MAX", 1),
+			mock.patch("frappe.utils.background_jobs.is_job_enqueued", return_value=False),
+			mock.patch("frappe.enqueue"),
+		):
+			undone = importar_datos.deshacer(done["registro"])
+		self.assertEqual((undone["hechas"], undone["en_curso"]), (0, True))
+		state = importar_datos.estado(done["registro"])
+		self.assertTrue(state["deshaciendo"])
+		deshacer.run_job(done["registro"], done["accion"], "Administrator")
+		state = importar_datos.estado(done["registro"])
+		self.assertFalse(state["deshaciendo"])
+		self.assertTrue(state["deshecha"])
+		self.assertIn("eliminados", state["deshacer_recibo"])
+		self.assertFalse(frappe.db.exists("Brand", f"V-{tag}"))
 
 	def test_bank_movements_are_refused_with_where_they_go(self):
 		with self.assertRaises(frappe.ValidationError) as refused:
@@ -149,6 +178,19 @@ class TestExportarLista(IntegrationTestCase):
 				exportar.lista("Sales Invoice")
 		finally:
 			frappe.set_user("Administrator")
+
+	def test_a_list_longer_than_one_file_is_said_before_the_download(self):
+		from unittest import mock
+
+		from doco.docoutils.assistant import exportar_tools
+
+		self.assertEqual(exportar.revisar("Brand"), {"excede": False})
+		for n in range(3):
+			frappe.get_doc({"doctype": "Brand", "brand": f"Marca larga {random_string(6)} {n}"}).insert()
+		with mock.patch.object(exportar_tools, "MAX_ROWS", 2):
+			out = exportar.revisar("Brand")
+		self.assertTrue(out["excede"])
+		self.assertIn("acota", out["mensaje"])
 
 	def test_export_writes_the_list(self):
 		name = f"Marca exportada {random_string(5)}"

@@ -57347,6 +57347,16 @@ msgstr "Puedes salir de esta pantalla: la importación sigue y su resultado te e
 
 #: frontend/src/components/importar/ImportarDatos.vue
 msgctxt "ImportarDatos"
+msgid "Undoing the import…"
+msgstr "Deshaciendo la importación…"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "You can leave this screen: the records go back in the background and the result waits here."
+msgstr "Puedes salir de esta pantalla: los registros regresan en segundo plano y el resultado te espera aquí."
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
 msgid "Your user may not import any other kind of record. The owner gives that permission per role."
 msgstr "Tu usuario no puede importar otros tipos de registro. El dueño da ese permiso por puesto."
 
