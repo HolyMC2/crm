@@ -149,6 +149,29 @@ class TestResultadosBoard(TestCase):
 		cls.has_mercado = True
 		ensure_resultados_fixtures()
 
+	@classmethod
+	def tearDownClass(cls):
+		# The fixture shops are committed for this class. While any shop exists, Mercado refuses a
+		# save of Stock Settings with the automatic price insert on, which ERPNext's test bootstrap
+		# does when a later suite of the same run first imports it: the shops go when the class
+		# ends (the fixture makes them again for whoever needs them).
+		if getattr(cls, "has_mercado", False):
+			from mercado.tests import test_resultados_cards as fixtures
+
+			shops = [fixtures.SHOP_A, fixtures.SHOP_B]
+			for doctype, field in (
+				("Mercado Access", "shop"),
+				("Mercado Shop Member", "parent"),
+				("Mercado Shop POS Profile", "parent"),
+				("Mercado Setting Override", "parent"),
+				("Mercado Shop", "name"),
+			):
+				if frappe.db.table_exists(doctype):
+					frappe.db.delete(doctype, {field: ["in", shops]})
+			frappe.db.commit()  # nosemgrep: frappe-manual-commit -- undoes the fixture's own commit
+			frappe.local._mercado_scope = None
+		super().tearDownClass()
+
 	def setUp(self):
 		self.previous = frappe.session.user
 		frappe.set_user("Administrator")
