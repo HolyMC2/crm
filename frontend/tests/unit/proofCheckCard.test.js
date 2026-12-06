@@ -1,0 +1,338 @@
+// Payment proofs customers send by chat (doco comprobantes_pago): the check
+// card in each of its states, what a tap sends, and the thread's chip words.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createApp, h, nextTick } from 'vue'
+
+const state = vi.hoisted(() => ({ call: vi.fn() }))
+vi.mock('frappe-ui', async () => {
+  const { h } = await import('vue')
+  return {
+    call: (...args) => state.call(...args),
+    Button: {
+      props: ['label', 'variant', 'loading', 'disabled'],
+      emits: ['click'],
+      setup:
+        (props, { emit, attrs }) =>
+        () =>
+          h(
+            'button',
+            {
+              ...attrs,
+              type: 'button',
+              disabled: props.disabled,
+              onClick: () => emit('click'),
+            },
+            props.label,
+          ),
+    },
+  }
+})
+vi.mock('@/components/ui', async () => {
+  const { h } = await import('vue')
+  return {
+    chipClass: () => 'chip',
+    StatusChip: {
+      props: ['label', 'tone'],
+      setup:
+        (p, { attrs }) =>
+        () =>
+          h('span', { ...attrs, 'data-tone': p.tone }, p.label),
+    },
+    Field: {
+      props: ['modelValue', 'label', 'type', 'options'],
+      emits: ['update:modelValue'],
+      setup:
+        (p, { attrs, emit }) =>
+        () =>
+          p.type === 'select'
+            ? h(
+                'select',
+                {
+                  ...attrs,
+                  value: p.modelValue,
+                  onChange: (e) => emit('update:modelValue', e.target.value),
+                },
+                (p.options || []).map((o) =>
+                  h('option', { value: o.value }, o.label),
+                ),
+              )
+            : h('input', {
+                ...attrs,
+                'aria-label': p.label,
+                value: p.modelValue,
+                onInput: (e) => emit('update:modelValue', e.target.value),
+              }),
+    },
+  }
+})
+
+import ProofCheckCard from '@/components/doco/inbox/ProofCheckCard.vue'
+import {
+  candidatoTexto,
+  lecturaChip,
+  pideCuenta,
+  preseleccion,
+  siLabel,
+} from '@/components/doco/inbox/proofs'
+
+const flush = async () => {
+  for (let i = 0; i < 8; i++) {
+    await Promise.resolve()
+    await nextTick()
+  }
+}
+
+const POR_REVISAR = {
+  name: 'CPG-2026-00001',
+  estado: 'Por revisar',
+  monto: 600,
+  moneda: 'MXN',
+  fecha: '2026-12-04',
+  hora: '18:40',
+  banco_emisor: 'BBVA',
+  cliente: { customer: 'CARLOS PRAGA', nombre: 'Carlos Praga' },
+  telefono: '•4567',
+  avisos: [],
+  banco: { estado: 'Sin evidencia', prueba: false },
+  candidatos: [
+    {
+      doctype: 'POS Invoice',
+      name: 'ACC-PSINV-1',
+      label: 'ACC-PSINV-1',
+      debe: 600,
+      moneda: 'MXN',
+      como: 'solo_prueba',
+      razones: ['monto_exacto'],
+    },
+    {
+      doctype: 'Repair Order',
+      name: 'RO-00745',
+      label: 'RO-00745 · Moto G24',
+      debe: 900,
+      moneda: 'MXN',
+      como: 'anticipo',
+      razones: [],
+    },
+  ],
+  cuentas: [
+    { name: 'BBVA', account_name: 'BBVA Débito' },
+    { name: 'MP', account_name: 'Mercado Pago' },
+  ],
+  textos_rechazo: {
+    no_en_banco: 'No aparece en nuestra cuenta.',
+    otra_cuenta: 'Se envió a otra cuenta.',
+    otro_monto: 'El monto no coincide.',
+    no_es_del_cliente: 'No corresponde.',
+  },
+  puede_decidir: true,
+  texto_confirmacion: '',
+}
+
+describe('the proofs helpers', () => {
+  it('says what the person attests', () => {
+    expect(siLabel({ banco: { prueba: true } })).toBe('Sí, es su pago')
+    expect(siLabel({ banco: { prueba: false } })).toBe(
+      'Ya lo vi en el banco: es su pago',
+    )
+  })
+
+  it('preselects only a candidate of the same amount', () => {
+    expect(preseleccion(POR_REVISAR)).toBe(
+      'POS Invoice|ACC-PSINV-1|solo_prueba',
+    )
+    expect(
+      preseleccion({ candidatos: [{ ...POR_REVISAR.candidatos[1] }] }),
+    ).toBe('')
+  })
+
+  it('words a candidate with its reasons', () => {
+    expect(candidatoTexto(POR_REVISAR.candidatos[0])).toBe(
+      'Prueba de la venta, mismo monto',
+    )
+  })
+
+  it('asks for the account only when money is booked and nothing names it', () => {
+    const anticipo = POR_REVISAR.candidatos[1]
+    expect(pideCuenta(POR_REVISAR, anticipo)).toBe(true)
+    expect(pideCuenta(POR_REVISAR, POR_REVISAR.candidatos[0])).toBe(false)
+    expect(
+      pideCuenta(
+        { ...POR_REVISAR, banco: { transferencia: 'TRF-1' } },
+        anticipo,
+      ),
+    ).toBe(false)
+  })
+
+  it('words the thread chip for each reading state', () => {
+    expect(lecturaChip({ doco_lectura_estado: 'Pendiente' }).text).toBe(
+      'Leyendo…',
+    )
+    expect(lecturaChip({ media_state: 'Omitido:linea' }).text).toBe('Sin leer')
+    expect(
+      lecturaChip({
+        doco_lectura_estado: 'Listo',
+        doco_lectura_tipo: 'comprobante_pago',
+        doco_lectura: 'comprobante de pago, $600.00',
+      }),
+    ).toEqual({ text: 'comprobante de pago, $600.00', proof: true })
+    expect(lecturaChip({})).toBeNull()
+  })
+})
+
+describe('the check card', () => {
+  let host, app, proof
+  function mount(p) {
+    proof = { ...p }
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp({
+      render: () =>
+        h(ProofCheckCard, {
+          proof,
+          'onUpdate:proof': (next) => (proof = next),
+        }),
+    })
+    app.mount(host)
+  }
+  beforeEach(() => {
+    state.call.mockReset()
+  })
+  afterEach(() => {
+    app?.unmount()
+    host?.remove()
+  })
+
+  it('waiting: the matching sale is chosen and «Sí» proves it with no money', async () => {
+    mount(POR_REVISAR)
+    await flush()
+    const si = host.querySelector('[data-proof-si]')
+    expect(si.textContent).toBe('Ya lo vi en el banco: es su pago')
+    expect(si.disabled).toBe(false)
+    expect(
+      host
+        .querySelector('[data-proof-candidato="ACC-PSINV-1"]')
+        .getAttribute('aria-checked'),
+    ).toBe('true')
+    state.call.mockResolvedValue({ ...POR_REVISAR, estado: 'Confirmado' })
+    si.click()
+    await flush()
+    expect(state.call).toHaveBeenCalledWith(
+      'doco.docoutils.comprobantes_pago.api.decidir',
+      expect.objectContaining({
+        name: 'CPG-2026-00001',
+        accion: 'si',
+        doctype: 'POS Invoice',
+        docname: 'ACC-PSINV-1',
+        como: 'solo_prueba',
+      }),
+    )
+    expect(state.call.mock.calls[0][1].bank_account).toBeUndefined()
+  })
+
+  it('an anticipo with two accounts waits for the account', async () => {
+    mount(POR_REVISAR)
+    await flush()
+    host.querySelector('[data-proof-candidato="RO-00745"]').click()
+    await flush()
+    expect(host.querySelector('[data-proof-si]').disabled).toBe(true)
+    const select = host.querySelector('[data-proof-cuenta]')
+    select.value = 'BBVA'
+    select.dispatchEvent(new Event('change'))
+    await flush()
+    expect(host.querySelector('[data-proof-si]').disabled).toBe(false)
+  })
+
+  it('bank proven: «Sí, es su pago»', async () => {
+    mount({ ...POR_REVISAR, banco: { estado: 'Banxico: llegó', prueba: true } })
+    await flush()
+    expect(host.querySelector('[data-proof-si]').textContent).toBe(
+      'Sí, es su pago',
+    )
+    expect(host.querySelector('[data-proof-banco]').textContent).toBe(
+      'Banxico: llegó',
+    )
+  })
+
+  it('«No coincide» needs a reason and sends its text', async () => {
+    mount(POR_REVISAR)
+    await flush()
+    host.querySelector('[data-proof-no]').click()
+    await flush()
+    expect(host.querySelector('[data-proof-no-confirmar]').disabled).toBe(true)
+    host.querySelector('[data-proof-motivo="otro_monto"]').click()
+    await flush()
+    state.call.mockResolvedValue({ ...POR_REVISAR, estado: 'No coincide' })
+    host.querySelector('[data-proof-no-confirmar]').click()
+    await flush()
+    expect(state.call).toHaveBeenCalledWith(
+      'doco.docoutils.comprobantes_pago.api.decidir',
+      expect.objectContaining({
+        accion: 'no',
+        motivo: 'otro_monto',
+        texto: 'El monto no coincide.',
+      }),
+    )
+  })
+
+  it('a proof with no amount cannot be confirmed and says why', async () => {
+    mount({ ...POR_REVISAR, monto: 0 })
+    await flush()
+    expect(host.querySelector('[data-proof-si]').disabled).toBe(true)
+    expect(host.textContent).toContain('Escribe el monto')
+  })
+
+  it('confirmed: shows who decided and what it paid, no buttons', async () => {
+    mount({
+      ...POR_REVISAR,
+      estado: 'Confirmado',
+      puede_decidir: false,
+      revisado_por: 'Ana López',
+      destino: { doctype: 'Sales Invoice', name: 'ACC-SINV-1' },
+      cliente_avisado: 'confirmacion',
+    })
+    await flush()
+    expect(host.querySelector('[data-proof-si]')).toBeNull()
+    expect(host.querySelector('[data-proof-decidido]').textContent).toContain(
+      'Ana López pagó ACC-SINV-1',
+    )
+    expect(host.querySelector('[data-proof-avisado]').textContent).toBe(
+      'Ya se le confirmó',
+    )
+    expect(host.querySelector('[data-proof-estado]').dataset.tone).toBe(
+      'success',
+    )
+  })
+
+  it('duplicate and backfilled proofs say so', async () => {
+    mount({
+      ...POR_REVISAR,
+      estado: 'Duplicado',
+      puede_decidir: false,
+      duplicado_de: 'CPG-2026-00000',
+      backfill: true,
+    })
+    await flush()
+    expect(host.querySelector('[data-proof-estado]').textContent).toBe(
+      'Repetido',
+    )
+    expect(host.querySelector('[data-proof-decidido]').textContent).toContain(
+      'CPG-2026-00000',
+    )
+    expect(host.querySelector('[data-proof-backfill]')).not.toBeNull()
+  })
+
+  it('a refusal stays on the card', async () => {
+    mount(POR_REVISAR)
+    await flush()
+    state.call.mockImplementation(async () => {
+      throw Object.assign(new Error('refused'), {
+        messages: ['Solo quien revisa los comprobantes decide.'],
+      })
+    })
+    host.querySelector('[data-proof-no-es]').click()
+    await flush()
+    expect(host.querySelector('[role="alert"]').textContent).toContain(
+      'Solo quien revisa',
+    )
+  })
+})

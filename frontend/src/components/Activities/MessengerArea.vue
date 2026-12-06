@@ -101,6 +101,12 @@
             </button>
           </Dropdown>
         </div>
+        <!-- What doco's reading found in a picture or document (a payment proof opens its check). -->
+        <MediaReadingChip
+          v-if="m.media_state"
+          :message="{ ...m, name: m.id }"
+          doctype="Messenger Message"
+        />
         <!-- A customer's voice note in words (doco_marketing voice_notes). -->
         <p
           v-if="m.transcript"
@@ -169,7 +175,14 @@
 </template>
 
 <script setup>
-import { ref, watch, nextTick, computed, onBeforeUnmount } from 'vue'
+import {
+  ref,
+  watch,
+  nextTick,
+  computed,
+  onBeforeUnmount,
+  defineAsyncComponent,
+} from 'vue'
 import { Dropdown, call } from 'frappe-ui'
 import {
   ORIGIN_CHIP_CLASS,
@@ -187,6 +200,10 @@ import {
   isWhatsappInboxMessage,
   collectFileUrls,
 } from '@/composables/useConversationArchivos'
+
+const MediaReadingChip = defineAsyncComponent(
+  () => import('@/components/doco/inbox/MediaReadingChip.vue'),
+)
 
 const props = defineProps({
   messages: { type: Array, default: () => [] },

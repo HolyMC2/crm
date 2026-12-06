@@ -62,11 +62,19 @@ export function splitConversationMedia(messages = [], files = []) {
         kind,
         at,
         mine: m.type === 'Outgoing',
+        proof: m.doco_lectura_tipo === 'comprobante_pago',
       })
     } else if (m.attach && kind === 'document') {
       seen.add(m.attach)
       const name = fileName(m.attach)
-      docs.push({ key: m.name, url: m.attach, name, ext: ext(name), at })
+      docs.push({
+        key: m.name,
+        url: m.attach,
+        name,
+        ext: ext(name),
+        at,
+        proof: m.doco_lectura_tipo === 'comprobante_pago',
+      })
     }
     if (kind === 'text' || kind === 'image' || kind === 'video') {
       for (const url of linksIn(m.message)) {

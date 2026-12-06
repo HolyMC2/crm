@@ -64,11 +64,12 @@
         <InboxLabels @changed="(list) => (labels = list)" />
         <InboxMacros :labels="labels" />
       </div>
+      <ChatReadingSettings v-if="view === 'lectura'" />
     </div>
   </div>
 </template>
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, defineAsyncComponent, ref } from 'vue'
 import { Button, toast } from 'frappe-ui'
 import Segmented from '@/components/ui/Segmented.vue'
 import {
@@ -83,6 +84,11 @@ import InboxCalls from './InboxCalls.vue'
 import { takeInboxSettingsView } from '@/components/Inbox/inboxSettings'
 import InboxLabels from './InboxLabels.vue'
 import InboxMacros from './InboxMacros.vue'
+import { proofsAvailable } from '@/components/doco/inbox/proofs'
+
+const ChatReadingSettings = defineAsyncComponent(
+  () => import('@/components/doco/inbox/ChatReadingSettings.vue'),
+)
 
 const DOCTYPE = 'CRM Inbox Settings'
 const views = [
@@ -90,6 +96,10 @@ const views = [
   { value: 'people', label: __('People') },
   { value: 'calls', label: __('Calls') },
   { value: 'labels', label: __('Labels and macros') },
+  // Payment proofs customers send by chat (doco): which lines read them.
+  ...(proofsAvailable()
+    ? [{ value: 'lectura', label: __('Payment proofs') }]
+    : []),
 ]
 const view = ref(takeInboxSettingsView() || 'service')
 const labels = ref([])

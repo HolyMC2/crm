@@ -356,6 +356,7 @@ def _message(scope, metadata):
 			"template_parameters",
 			"body_param",
 			*_transcript_fields(scope.doctype),
+			*_reading_fields(scope.doctype),
 		]
 		row = frappe.db.get_value(scope.doctype, metadata.name, fields, as_dict=True, for_update=locked)
 		direction, content = row.type, row.message
@@ -367,6 +368,7 @@ def _message(scope, metadata):
 			"attach",
 			"status",
 			*_transcript_fields(scope.doctype),
+			*_reading_fields(scope.doctype),
 		]
 		row = frappe.db.get_value(scope.doctype, metadata.name, fields, as_dict=True, for_update=locked)
 		direction, content = row.direction, row.content
@@ -393,6 +395,29 @@ def _message(scope, metadata):
 		# A customer's voice note in words, when doco_marketing transcribed it.
 		"transcript": row.get("doco_transcript") or None,
 		"transcript_state": row.get("doco_transcript_state") or None,
+		# What a picture or document is, when doco read it (comprobantes_pago): one line and its state.
+		**media_reading(row),
+	}
+
+
+READING = ("doco_lectura_estado", "doco_lectura_tipo", "doco_lectura")
+
+
+def _reading_fields(doctype):
+	return list(READING) if frappe.db.has_column(doctype, "doco_lectura_estado") else []
+
+
+def media_reading(row):
+	"""{media_state, media_kind, media_label} of a message doco read; empty values when it was not read
+	(a site without doco, a line that does not read pictures)."""
+	state = str(row.get("doco_lectura_estado") or "")
+	label = " ".join(str(row.get("doco_lectura") or "").split())[:280]
+	if state.startswith(("Omitido", "Error")):
+		label = ""
+	return {
+		"media_state": state or None,
+		"media_kind": row.get("doco_lectura_tipo") or None,
+		"media_label": label or None,
 	}
 
 

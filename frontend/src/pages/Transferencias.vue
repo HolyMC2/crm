@@ -154,8 +154,29 @@
         />
       </div>
 
+      <!-- Payment proofs customers sent by chat: each a check for one person. -->
+      <div
+        v-if="filtro === 'comprobantes'"
+        class="mx-4 mt-3 flex flex-col gap-3 pb-28"
+        data-transferencias-comprobantes
+      >
+        <EmptyState
+          v-if="proofs && !proofs.filas.length"
+          state="empty"
+          title="Sin comprobantes por revisar"
+          message="Cuando un cliente mande su comprobante por chat, aparece aquí."
+        />
+        <ProofCheckCard
+          v-for="(p, i) in proofs?.filas || []"
+          :key="p.name"
+          :proof="p"
+          @update:proof="(next) => (proofs.filas[i] = next)"
+          @decidido="loadProofs()"
+        />
+      </div>
+
       <EmptyState
-        v-if="!data.filas.length"
+        v-else-if="!data.filas.length"
         class="mt-6"
         state="empty"
         :title="emptyTitle"
@@ -277,6 +298,12 @@
       v-model:open="sheets.ajustes"
       v-model:setup="setup"
     />
+    <ProofSheet
+      v-if="proofWanted"
+      v-model:open="sheets.comprobante"
+      :name="proofName"
+      @decidido="loadProofs()"
+    />
   </div>
 </template>
 
@@ -318,6 +345,7 @@ import {
   ventaTexto,
   ventaTono,
 } from '@/components/dinero/transferencias'
+import { proofsApi, proofsAvailable } from '@/components/doco/inbox/proofs'
 
 const RevisarTransferenciaSheet = defineAsyncComponent(
   () => import('@/components/dinero/RevisarTransferenciaSheet.vue'),
@@ -327,6 +355,12 @@ const TransferenciaSheet = defineAsyncComponent(
 )
 const TransferenciasAjustesSheet = defineAsyncComponent(
   () => import('@/components/dinero/TransferenciasAjustesSheet.vue'),
+)
+const ProofCheckCard = defineAsyncComponent(
+  () => import('@/components/doco/inbox/ProofCheckCard.vue'),
+)
+const ProofSheet = defineAsyncComponent(
+  () => import('@/components/doco/inbox/ProofSheet.vue'),
 )
 
 const route = useRoute()
@@ -343,14 +377,23 @@ const sheets = reactive({
   revisar: route.query.revisar === '1',
   detalle: false,
   ajustes: false,
+  comprobante: false,
 })
+const proofs = ref(null)
+const proofName = ref('')
+const proofWanted = ref(false)
 let timer = null
 let searchTimer = null
 
 const companyQuery = computed(() =>
   route.query.empresa ? { empresa: route.query.empresa } : {},
 )
-const chips = computed(() => filtroChips(data.value?.resumen))
+const chips = computed(() =>
+  filtroChips(
+    data.value?.resumen,
+    proofs.value ? proofs.value.por_revisar : null,
+  ),
+)
 const grupos = computed(() => porDia(data.value?.filas || []))
 const fmt = (amount) => money(amount, data.value?.currency || 'MXN')
 const unaCuenta = computed(() => (setup.value?.cuentas?.length || 0) <= 1)
@@ -396,10 +439,14 @@ async function loadSetup() {
 async function load() {
   loading.value = true
   try {
+    loadProofs()
     data.value = await transferenciasApi('lista', {
       company: route.query.empresa || undefined,
       ...rango(periodo.value),
-      filtro: filtro.value || undefined,
+      filtro:
+        filtro.value && filtro.value !== 'comprobantes'
+          ? filtro.value
+          : undefined,
       q: q.value.trim() || undefined,
     })
     error.value = ''
@@ -410,6 +457,24 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+/** The chat payment proofs (doco comprobantes_pago), for who reviews them. */
+async function loadProofs() {
+  if (!proofsAvailable()) return
+  try {
+    proofs.value = await proofsApi('lista', {
+      company: route.query.empresa || undefined,
+    })
+  } catch {
+    proofs.value = null
+  }
+}
+
+function openProof(name) {
+  proofName.value = name
+  proofWanted.value = true
+  sheets.comprobante = true
 }
 
 function openDetail(name) {
@@ -435,6 +500,13 @@ watch(
   () => route.query.t,
   (name) => {
     if (name) openDetail(String(name))
+  },
+  { immediate: true },
+)
+watch(
+  () => route.query.c,
+  (name) => {
+    if (name) openProof(String(name))
   },
   { immediate: true },
 )

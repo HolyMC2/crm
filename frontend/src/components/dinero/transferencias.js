@@ -38,10 +38,21 @@ export function estadoDe(value) {
   return ESTADOS[value] || ESTADOS.Searching
 }
 
-/** The list's views: «Todas» leads (FilterChips puts '' first). */
-export function filtroChips(resumen = {}) {
+/** The list's views: «Todas» leads (FilterChips puts '' first). `comprobantes`:
+ *  the chat payment proofs waiting for a person, when the person reviews them
+ *  (null: they don't, and the view is left out). */
+export function filtroChips(resumen = {}, comprobantes = null) {
   return [
     { value: '', label: 'Todas' },
+    ...(comprobantes === null
+      ? []
+      : [
+          {
+            value: 'comprobantes',
+            label: 'Comprobantes',
+            count: comprobantes || undefined,
+          },
+        ]),
     {
       value: 'Searching',
       label: 'Buscando',

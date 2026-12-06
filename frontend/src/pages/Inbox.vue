@@ -84,6 +84,7 @@ import { mobileView } from '@/composables/mobileView'
 import { safeReturn } from '@/composables/useCompras'
 import { goToReturn } from '@/utils/atencion'
 import { inboxSpace, inboxSpaceQuery } from '@/utils/inboxSpaces'
+import { openInboxSettings } from '@/components/Inbox/inboxSettings'
 import PaneState from '@/components/shell/PaneState.vue'
 import { Segmented } from '@/components/ui'
 import LucideArrowLeft from '~icons/lucide/arrow-left'
@@ -127,6 +128,11 @@ const WhatsAppReviewQueue = defineAsyncComponent({
 const route = useRoute(),
   router = useRouter()
 const pending = ref(false)
+// A link that names a section of the inbox's settings (the round's «Ajustes»
+// for reading payment proofs: ?ajustes=lectura) opens it over the inbox.
+if (typeof route.query.ajustes === 'string' && route.query.ajustes) {
+  openInboxSettings(route.query.ajustes)
+}
 const returnTo = computed(() => safeReturn(route.query.return_to))
 const returnLabel = computed(() =>
   typeof route.query.return_label === 'string' && route.query.return_label

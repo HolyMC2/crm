@@ -57096,3 +57096,6 @@ msgstr "1 renglón"
 #: frontend/src/pages/Compras.vue
 msgid "{0} lines"
 msgstr "{0} renglones"
+#: frontend/src/components/Settings/Inbox/InboxSettingsPage.vue
+msgid "Payment proofs"
+msgstr "Comprobantes"

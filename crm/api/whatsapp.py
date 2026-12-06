@@ -874,6 +874,9 @@ def _wa_message_fields():
 	# A customer's voice note in words (doco_marketing services/voice_notes.py).
 	if frappe.db.has_column("WhatsApp Message", "doco_transcript"):
 		fields += ["doco_transcript", "doco_transcript_state"]
+	# What a picture or document is, when doco read it (comprobantes_pago).
+	if frappe.db.has_column("WhatsApp Message", "doco_lectura_estado"):
+		fields += ["doco_lectura_estado", "doco_lectura_tipo", "doco_lectura"]
 	return fields
 
 

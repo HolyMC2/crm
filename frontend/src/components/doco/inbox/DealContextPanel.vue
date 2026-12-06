@@ -82,6 +82,13 @@
       :name="activeDeal"
     />
 
+    <!-- Payment proofs the customer sent by chat (doco comprobantes_pago). -->
+    <RecordProofs
+      v-if="activeDeal"
+      :doctype="activeDealDoctype"
+      :name="activeDeal"
+    />
+
     <!-- 🎓 notas de coaching (spec 7.4) — managers only; self-hides for everyone else -->
     <!-- Coaching is secondary to the worker's record and contact details. -->
 
@@ -543,6 +550,9 @@ import { moduleEnabled } from '@/vendor/muelle-shell/contracts'
 // mounts the inbox
 const ConversationMedia = defineAsyncComponent(
   () => import('@/components/doco/inbox/ConversationMedia.vue'),
+)
+const RecordProofs = defineAsyncComponent(
+  () => import('@/components/doco/inbox/RecordProofs.vue'),
 )
 const InboxLostSales = defineAsyncComponent(
   () => import('@/components/doco/inbox/InboxLostSales.vue'),

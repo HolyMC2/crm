@@ -117,8 +117,15 @@
               loading="lazy"
               class="size-full object-cover"
             />
+            <!-- A payment proof doco read (comprobantes_pago). -->
             <span
-              v-else
+              v-if="item.proof"
+              class="ui-inverse absolute bottom-1 left-1 rounded-4 px-1.5 py-0.5 text-2xs"
+              data-media-proof-chip
+              >Comprobante</span
+            >
+            <span
+              v-else-if="item.kind !== 'image'"
               class="flex size-full items-center justify-center text-ink-gray-6"
             >
               <svg
@@ -173,6 +180,12 @@
               <span class="block truncate text-[14px] text-ink-gray-9">
                 {{ tab === 'links' ? item.host : item.name }}
               </span>
+              <span
+                v-if="item.proof"
+                class="block text-[12px] text-[var(--muelle-on-surface-variant)]"
+                data-media-proof-chip
+                >Comprobante de pago</span
+              >
               <span class="block truncate text-[12px] text-ink-gray-5">
                 {{ tab === 'links' ? item.url : detail(item) }}
               </span>

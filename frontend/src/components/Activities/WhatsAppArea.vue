@@ -270,16 +270,27 @@
                 class="mt-1.5"
                 v-html="formatWhatsAppMessage(whatsapp.message)"
               />
+              <!-- What doco's reading found (a payment proof opens its check). -->
+              <MediaReadingChip
+                v-if="whatsapp.doco_lectura_estado"
+                :message="whatsapp"
+              />
             </div>
             <div
               v-else-if="whatsapp.content_type == 'document'"
-              class="flex items-center gap-2"
+              class="flex flex-col gap-1"
             >
-              <DocumentIcon
-                class="size-10 cursor-pointer rounded-5 text-ink-gray-4"
-                @click="() => openFileInAnotherTab(whatsapp.attach)"
+              <div class="flex items-center gap-2">
+                <DocumentIcon
+                  class="size-10 cursor-pointer rounded-5 text-ink-gray-4"
+                  @click="() => openFileInAnotherTab(whatsapp.attach)"
+                />
+                <div class="text-ink-gray-5">{{ __('Document') }}</div>
+              </div>
+              <MediaReadingChip
+                v-if="whatsapp.doco_lectura_estado"
+                :message="whatsapp"
               />
-              <div class="text-ink-gray-5">{{ __('Document') }}</div>
             </div>
             <div
               v-else-if="whatsapp.content_type == 'audio'"
@@ -455,7 +466,7 @@ import {
 } from '@/utils'
 import { useTelemetry } from '@framework/ui'
 import { Tooltip, Dropdown, call, createResource, toast } from 'frappe-ui'
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, defineAsyncComponent } from 'vue'
 import { useRoute } from 'vue-router'
 import { usersStore } from '@/stores/users'
 import { shellBoot } from '@/composables/muelleShell'
@@ -470,6 +481,10 @@ import {
 import LucideBookmark from '~icons/lucide/bookmark'
 import LucideX from '~icons/lucide/x'
 import LucideClock from '~icons/lucide/clock'
+
+const MediaReadingChip = defineAsyncComponent(
+  () => import('@/components/doco/inbox/MediaReadingChip.vue'),
+)
 
 const { getUser } = usersStore()
 

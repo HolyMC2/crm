@@ -357,81 +357,13 @@
         </form>
       </section>
 
-      <!-- Where customers send the receipt: the bank's PDF to a WhatsApp line, read and checked
-           by itself; the register takes it for the sale. -->
-      <section v-if="(setup?.lineas || []).length" data-ajustes-whatsapp>
-        <button
-          type="button"
-          role="switch"
-          class="press flex min-h-12 w-full items-center gap-3 text-left"
-          :aria-checked="Boolean(setup?.leer_comprobantes)"
-          :disabled="busy"
-          data-ajustes-leer-comprobantes
-          @click="save({ leer_comprobantes: setup?.leer_comprobantes ? 0 : 1 })"
-        >
-          <span class="min-w-0 flex-1">
-            <span class="block text-base text-ink-gray-9"
-              >Comprobantes por WhatsApp</span
-            >
-            <span class="block text-sm text-ink-gray-6"
-              >El PDF que manda el cliente se revisa solo y la caja lo
-              toma.</span
-            >
-          </span>
-          <span
-            class="relative h-7 w-12 flex-none rounded-full transition-colors"
-            :class="
-              setup?.leer_comprobantes
-                ? 'bg-[var(--muelle-accent)]'
-                : 'bg-surface-gray-4'
-            "
-            aria-hidden="true"
-          >
-            <span
-              class="absolute top-0.5 size-6 rounded-full bg-surface-base shadow transition-transform"
-              :class="
-                setup?.leer_comprobantes ? 'translate-x-5' : 'translate-x-0.5'
-              "
-            />
-          </span>
-        </button>
-        <ul
-          v-if="setup?.leer_comprobantes && setup.lineas.length > 1"
-          class="mt-2 divide-y divide-outline-gray-1 rounded-7 border border-outline-gray-2"
-          role="radiogroup"
-          aria-label="Línea de los comprobantes"
-        >
-          <li v-for="l in setup.lineas" :key="l.name">
-            <button
-              type="button"
-              role="radio"
-              class="state-layer flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left"
-              :aria-checked="setup.linea_actual === l.name"
-              :disabled="busy"
-              :data-ajustes-linea="l.name"
-              @click="save({ linea_comprobantes: l.name })"
-            >
-              <span
-                class="size-5 flex-none"
-                :class="
-                  setup.linea_actual === l.name
-                    ? 'lucide-circle-check text-ink-green-7'
-                    : 'lucide-circle text-ink-gray-5'
-                "
-                aria-hidden="true"
-              />
-              <span class="min-w-0 flex-1">
-                <span class="block break-words text-base text-ink-gray-9">{{
-                  l.nombre
-                }}</span>
-                <span class="num block text-sm text-ink-gray-6">{{
-                  l.numero
-                }}</span>
-              </span>
-            </button>
-          </li>
-        </ul>
-      </section>
+      <!-- Payment proofs customers send by chat, on every line: the same block
+           as the inbox's settings (one place, doco Ajustes de Lectura de Chats). -->
+      <ChatReadingSettings
+        v-if="proofsOn"
+        title="Comprobantes por chat"
+        data-ajustes-comprobantes
+      />
 
       <p v-if="problem" role="alert" class="text-sm text-ink-red-7">
         {{ problem }}
@@ -441,10 +373,12 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, defineAsyncComponent, ref } from 'vue'
 import { Button } from 'frappe-ui'
 import { BottomSheet, Segmented } from '@/components/ui'
 import { errorText } from '@/components/bancos/bancos'
+import { proofsAvailable } from '@/components/doco/inbox/proofs'
+
 import {
   bancoCorto,
   clabeEnGrupos,
@@ -461,6 +395,10 @@ defineProps({
   setup: { type: Object, default: null },
 })
 const emit = defineEmits(['update:open', 'update:setup'])
+const ChatReadingSettings = defineAsyncComponent(
+  () => import('@/components/doco/inbox/ChatReadingSettings.vue'),
+)
+const proofsOn = proofsAvailable()
 
 const busy = ref(false)
 const problem = ref('')

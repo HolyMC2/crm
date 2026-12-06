@@ -530,13 +530,7 @@ describe('the settings sheet', () => {
         tarjetas_completas: [CARD],
       },
     ],
-    leer_comprobantes: true,
-    linea_comprobantes: '',
     linea_actual: 'Ventas',
-    lineas: [
-      { name: 'Ventas', nombre: 'Ventas', numero: '+52 669 000 0000' },
-      { name: 'Dueño', nombre: 'Dueño', numero: '+52 669 000 0001' },
-    ],
   }
   beforeEach(() => {
     state.call.mockReset()
@@ -593,16 +587,9 @@ describe('the settings sheet', () => {
     )
   })
 
-  it('picks the WhatsApp line the receipts come to', async () => {
-    const lineas = host.querySelectorAll('[data-ajustes-linea]')
-    expect(lineas).toHaveLength(2)
-    expect(lineas[0].getAttribute('aria-checked')).toBe('true')
-    lineas[1].click()
-    await flush()
-    expect(state.call).toHaveBeenCalledWith(
-      'doco.workspaces.transferencias.guardar_ajustes',
-      { linea_comprobantes: 'Dueño' },
-    )
+  it('shows the lines that read payment proofs, not a WhatsApp line of its own', async () => {
+    expect(host.querySelectorAll('[data-ajustes-linea]')).toHaveLength(0)
+    expect(host.querySelector('[data-ajustes-whatsapp]')).toBeNull()
   })
 })
 

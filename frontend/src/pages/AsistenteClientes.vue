@@ -222,6 +222,22 @@
           data-testid="ask-text"
         />
         <Field
+          v-model="form.proof_text"
+          type="textarea"
+          label="Al recibir un comprobante de pago"
+          :rows="2"
+          :disabled="!data.can_edit"
+          data-testid="proof-text"
+        />
+        <Field
+          v-model="form.proof_confirmed_text"
+          type="textarea"
+          label="Al confirmar su pago"
+          :rows="2"
+          :disabled="!data.can_edit"
+          data-testid="proof-confirmed-text"
+        />
+        <Field
           v-model="form.instructions"
           type="textarea"
           label="Indicaciones para el asistente"
@@ -386,6 +402,8 @@ const form = reactive({
   handoff_text: '',
   closed_text: '',
   ask_text: '',
+  proof_text: '',
+  proof_confirmed_text: '',
   instructions: '',
   idle_minutes: 60,
   return_hours: 24,
