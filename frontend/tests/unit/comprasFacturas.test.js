@@ -365,6 +365,10 @@ describe('the steps of each kind of row', () => {
     ).toBe('facturar')
     expect(stepPill({ kind: 'solicitud', name: 'MR' }).verb).toBe('open')
     expect(stepPill(capture('C')).verb).toBe('revisar')
+    // A finished bill (History) has no step to light.
+    expect(
+      stepPill(bill('H', { next: null, outstanding_amount: 0 })),
+    ).toBeNull()
   })
 
   it('shows the CFDI and repair chips only where they apply, «Todas» first', () => {

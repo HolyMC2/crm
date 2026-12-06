@@ -668,8 +668,9 @@ describe('pending captures', () => {
     expect(list).toContain('toast.error(capturaMessage(error))')
   })
   it('Compras and Gastos list the captures they draft', () => {
+    // Bill captures are rows of Compras › Facturas; the strip keeps the orders.
     expect(source('pages/Compras.vue')).toMatch(
-      /<CapturasPendientes\s+:targets="\['Purchase Order', 'Purchase Invoice'\]"\s+return-label="Compras"/,
+      /<CapturasPendientes\s+:targets="\['Purchase Order'\]"\s+return-label="Compras"/,
     )
     expect(source('pages/Gastos.vue')).toMatch(
       /<CapturasPendientes\s+v-if="!state.po"\s+:targets="\['Purchase Invoice', 'Payment Entry', 'Journal Entry'\]"\s+return-label="Gastos"/,

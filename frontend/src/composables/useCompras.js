@@ -972,11 +972,9 @@ export function bulkConfirmPlan(rows = []) {
  *  a Facturas row's own next step; an order's or request's first action. */
 export function stepPill(row, caps = {}) {
   if (!row) return null
-  if (
-    ['factura', 'captura', 'recepcion', 'orden'].includes(row.kind) &&
-    row.next
-  )
-    return { verb: row.next.verb, label: row.next.label }
+  if (row.next) return { verb: row.next.verb, label: row.next.label }
+  // A bill, capture or receipt with nothing left to do (History) has no step.
+  if (['factura', 'captura', 'recepcion'].includes(row.kind)) return null
   if (row.kind === 'solicitud' || row.doctype === 'Material Request')
     return { verb: 'open', label: tr('Prepare purchase') }
   const docstatus = Number(row.docstatus)
