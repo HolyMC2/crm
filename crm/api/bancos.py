@@ -14,8 +14,9 @@ Screen-shaped reads and one-tap actions over ERPNext's ledger:
   drill-down lists with balances, SAT código agrupador in words, the ledger (Mayor) of one
   account and the trial balance (Balanza).
 - ``conexiones`` / ``conexion``: bank logins where syncfy_connector is installed (Bancos
-  conectados): each login's state and next step, its accounts and the movements that wait for
-  a decision. Its actions are the connector's own endpoints, called from the shell.
+  conectados): each login's state, its accounts and the movements that wait for a decision.
+  Syncfy is retired as a route, so the shell only reads them: while the connector is off they
+  are history (no step), and while it runs its actions stay in the connector's own Desk forms.
 
 Frappe permissions are the only wall: every list goes through ``frappe.get_list`` (User
 Permissions by company apply), raw sums run only over accounts that list returned and only
@@ -33,6 +34,7 @@ from frappe.utils import add_months, cint, flt, get_first_day, get_last_day, get
 from crm import bancos_cuadre as cuadre_math
 from crm.api import money
 from crm.bancos_words import (
+	RETIRED_DETAIL,
 	REVIEW_STATES,
 	UNLINKED_STATE,
 	account_display,
@@ -99,7 +101,8 @@ def get_capabilities():
 	# ERPNext lets sellers and cashiers read Account (for their pickers); the catalog with
 	# balances is for who also reads the ledger, so the account names alone do not open it.
 	catalogo = saldos and _may("Account")
-	conectados = bool(_syncfy_environment()) and _may("Syncfy Connection")
+	live = _syncfy_environment()
+	conectados = _syncfy_readable(live)
 	return {
 		"enabled": bancos or catalogo,
 		"reason": None if (bancos or catalogo) else "Pide a tu encargado acceso a Bancos.",
@@ -110,13 +113,15 @@ def get_capabilities():
 			"movimientos": _may("Bank Transaction"),
 			"conciliar": _may("Bank Transaction", "write"),
 			"crear_cuenta": _may("Account", "create"),
-			# Bancos conectados (syncfy_connector): who sees the bank logins, and who may
-			# connect one, sync it and decide its movements (the connector's own roles;
-			# its endpoints check them again).
+			# Bancos conectados (syncfy_connector, retired): who reads the bank logins and what
+			# they brought (also while the connector is off), and who may act on them in the
+			# connector's own Desk forms while it runs (its endpoints check the roles again).
 			"conectados": conectados,
-			"conectar": conectados and _syncfy_manager(),
+			"conectar": bool(live) and conectados and _syncfy_manager(),
 			# Avisos del banco: phones and alert mails feed the accounts (emc checks again).
 			"avisos": bancos and _avisos(),
+			# Statements by mail and uploaded statements: Contador's Bancos, Fuentes tab.
+			"estados": bancos and _bank_automation(),
 		},
 	}
 
@@ -158,22 +163,49 @@ def _empresas(current):
 	)
 
 
-def _syncfy_environment():
-	"""«Sandbox» / «Production» when syncfy_connector is installed and on here, else None."""
+def _syncfy_config():
+	"""syncfy_connector's config module where the connector is installed here, else None."""
 	if SYNCFY not in frappe.get_installed_apps() or not doctype_exists("Syncfy Connection"):
 		return None
 	try:
 		from syncfy_connector import config
 	except ImportError:
 		return None
-	return config.environment() if config.is_enabled() else None
+	return config
 
 
-def _avisos():
-	"""Avisos del banco (erpnext_mexico_compliance): movements from the phone's bank apps and the
-	bank's alert mails. On when the shop's plan includes bank automation and this person operates
-	banks; emc's endpoints check both again."""
-	if "erpnext_mexico_compliance" not in frappe.get_installed_apps() or not doctype_exists("Aviso Bancario"):
+def _syncfy_environment():
+	"""«Sandbox» / «Production» when syncfy_connector is installed and on here, else None."""
+	config = _syncfy_config()
+	return config.environment() if config and config.is_enabled() else None
+
+
+def _syncfy_history():
+	"""The environment whose logins this site keeps, on or off; None without the connector."""
+	config = _syncfy_config()
+	if not config:
+		return None
+	try:
+		return config.environment()
+	except Exception:
+		frappe.clear_last_message()
+		return None
+
+
+def _syncfy_readable(live=None):
+	"""Whether this person sees the bank logins: they read Syncfy Connection, and the connector
+	runs here or left logins behind (its history stays readable once it is off)."""
+	environment = live or _syncfy_history()
+	if not environment or not _may("Syncfy Connection"):
+		return False
+	return bool(live) or bool(frappe.db.exists("Syncfy Connection", {"environment": environment}))
+
+
+def _bank_automation():
+	"""Contador's bank automation (erpnext_mexico_compliance): statements by mail or uploaded,
+	and the bank's notices. On when the shop's plan includes it and this person operates banks;
+	emc's endpoints check both again."""
+	if CONTADOR not in frappe.get_installed_apps() or not doctype_exists("Conexion Bancaria"):
 		return False
 	try:
 		from erpnext_mexico_compliance import entitlements
@@ -183,6 +215,12 @@ def _avisos():
 	return bool(entitlements.allows("bank_automation")) and bool(
 		set(frappe.get_roles()) & set(OPERADOR_FISCAL)
 	)
+
+
+def _avisos():
+	"""Avisos del banco (erpnext_mexico_compliance): movements from the phone's bank apps and the
+	bank's alert mails, part of the bank automation."""
+	return doctype_exists("Aviso Bancario") and _bank_automation()
 
 
 def _syncfy_manager():
@@ -301,10 +339,11 @@ def _bank_accounts(company):
 
 
 def _bank_side_balances(names):
-	"""syncfy_connector keeps the balance the bank reported and when; read-only, if installed."""
+	"""syncfy_connector keeps the balance the bank reported and when; read-only, and only while
+	the connector runs (once it is off that balance only gets older and would fake a difference)."""
 	if (
 		not names
-		or "syncfy_connector" not in frappe.get_installed_apps()
+		or not _syncfy_environment()
 		or not doctype_exists("Syncfy Account")
 		or not frappe.has_permission("Syncfy Account", "read")
 	):
@@ -529,9 +568,9 @@ def cuenta(cuenta: str) -> dict:
 # ---------------------------------------------------------------- bancos conectados (Syncfy)
 #
 # syncfy_connector keeps one Syncfy Connection per login (a bank, a card, the SAT) and one
-# Syncfy Account per account behind it. These reads shape them for the shell; every action
-# (connect, sync, link, retry, skip) is the connector's own endpoint, which checks the
-# manager roles and the company again. Nothing here calls Syncfy.
+# Syncfy Account per account behind it. These reads shape them for the shell, which only
+# reads them (Syncfy is retired): while the connector is off a login is history, with no
+# step. Nothing here calls Syncfy.
 
 CONNECTION_FIELDS = [
 	"name",
@@ -547,13 +586,12 @@ CONNECTION_FIELDS = [
 	"last_pulled_at",
 	"fiscal_lane",
 	"company",
-	"id_credential",
 	"username_masked",
 ]
 
 
-def _connection_row(row, accounts=None):
-	state = connection_state(row.status, bool(row.is_twofa))
+def _connection_row(row, accounts=None, live=True):
+	state = connection_state(row.status, bool(row.is_twofa), live)
 	bank, user = connection_name(row.title, row.username_masked, row.kind)
 	return {
 		"name": row.name,
@@ -569,16 +607,16 @@ def _connection_row(row, accounts=None):
 		"step": state["step"],
 		"detail": connection_detail(
 			row.status, _(row.status_message) if row.status_message else "", state["word"], bool(row.is_twofa)
-		),
-		"asks_code": bool(row.is_twofa),
+		)
+		if live
+		else RETIRED_DETAIL,
+		"asks_code": bool(row.is_twofa) and live,
 		# Syncfy's cool-down after a sync: «Sincronizar ahora» waits until then.
-		"ready_at": str(row.dt_ready or "") if not row.can_sync else "",
+		"ready_at": str(row.dt_ready or "") if live and not row.can_sync else "",
 		"refreshed_at": str(row.dt_refresh or ""),
 		"pulled_at": str(row.last_pulled_at or ""),
 		"feeds_contador": bool(row.fiscal_lane),
 		"company": row.company,
-		# Syncfy's handle for the login: the widget opens on it to re-sync or fix it.
-		"credential": row.id_credential,
 		"accounts": accounts or [],
 	}
 
@@ -692,9 +730,10 @@ def conexiones(company: str | None = None) -> dict:
 	and its accounts. Logins that no longer sync come last."""
 	can = _require()
 	company = _company(company)
-	environment = _syncfy_environment()
+	live = _syncfy_environment()
+	environment = live or _syncfy_history()
 	if not environment or not can.get("conectados"):
-		return {"enabled": bool(environment), "company": company, "conexiones": [], "can": can}
+		return {"enabled": bool(live), "company": company, "conexiones": [], "can": can}
 	rows = frappe.get_list(
 		"Syncfy Connection",
 		filters={"company": company, "environment": environment},
@@ -703,11 +742,11 @@ def conexiones(company: str | None = None) -> dict:
 		limit_page_length=50,
 	)
 	accounts = _syncfy_accounts([row.name for row in rows])
-	out = [_connection_row(row, accounts.get(row.name)) for row in rows]
+	out = [_connection_row(row, accounts.get(row.name), live=bool(live)) for row in rows]
 	order = {"needs": 0, "busy": 1, "wait": 1, "ok": 2, "off": 3}
 	out.sort(key=lambda c: order.get(c["tone"], 2))
 	return {
-		"enabled": True,
+		"enabled": bool(live),
 		"environment": environment,
 		"company": company,
 		"conexiones": out,
@@ -777,25 +816,12 @@ def conexion(conexion: str) -> dict:
 	revisar = _review_rows(accounts)
 	# A movement Contador held is reviewed there, by someone with its fiscal role.
 	held_by_contador = any(r["contador"] and not r["removed"] for r in revisar)
+	live = bool(_syncfy_environment())
 	return {
-		"conexion": {**_connection_row(row, accounts), "to_contador": _sends_invoices(doc)},
+		"conexion": {**_connection_row(row, accounts, live=live), "enabled": live},
 		"revisar": revisar,
 		"can": {**can, "contador": bool(held_by_contador and _fiscal_role())},
 	}
-
-
-def _sends_invoices(doc):
-	"""Whether «Enviar sus facturas a Contador» applies: a SAT login that brings CFDIs (not
-	tax returns or documents), on a site where Contador downloads CFDIs. Bancos conectados
-	runs without Contador too; there the login keeps its CFDIs and offers no such step."""
-	if doc.kind != "Tax" or (doc.get("tax_product") or "Invoices") != "Invoices":
-		return False
-	try:
-		from syncfy_connector.integrations import emc
-
-		return bool(emc.fiscal_lane_available())
-	except Exception:
-		return False
 
 
 def _feed_of(bank_account):

@@ -123,18 +123,68 @@
         </ul>
       </section>
 
+      <!-- How the bank's movements arrive: Muelle never logs in to online banking.
+           The bank's notices bring them at the moment; the statements it mails, or
+           one uploaded, bring the month (Contador's Bancos, Fuentes tab). -->
+      <section
+        v-if="data.can?.avisos || data.can?.estados"
+        class="mt-6"
+        aria-label="Cómo llega tu banco"
+        data-bancos-como-llega
+      >
+        <h2 class="px-4 pb-1 text-sm font-semibold text-ink-gray-7">
+          Cómo llega tu banco
+        </h2>
+        <ul class="divide-y divide-outline-gray-1">
+          <AvisosSeccion
+            v-if="data.can?.avisos"
+            :company="data.company"
+            :selected="selectedAvisos"
+          />
+          <template v-if="data.can?.estados">
+            <li data-bancos-estados-correo>
+              <ListRow
+                title="Estados de cuenta por correo"
+                subtitle="El banco te los manda cada mes y entran solos a la cuenta"
+                :subtitle-lines="2"
+                icon="lucide-mail"
+                :href="FUENTES"
+              >
+                <template #trailing>
+                  <span
+                    class="lucide-chevron-right size-5 text-ink-gray-5"
+                    aria-hidden="true"
+                  />
+                </template>
+              </ListRow>
+            </li>
+            <li data-bancos-subir-estado>
+              <ListRow
+                title="Subir un estado de cuenta"
+                subtitle="El PDF, Excel o ZIP que bajas de tu banca en línea"
+                :subtitle-lines="2"
+                icon="lucide-upload"
+                :href="FUENTES"
+              >
+                <template #trailing>
+                  <span
+                    class="lucide-chevron-right size-5 text-ink-gray-5"
+                    aria-hidden="true"
+                  />
+                </template>
+              </ListRow>
+            </li>
+          </template>
+        </ul>
+      </section>
+
+      <!-- The bank logins Syncfy brought (retired): history to read, nothing to connect. -->
       <ConexionesSeccion
         v-if="data.can?.conectados"
         :company="data.company"
         :can="data.can"
         :selected="selectedConexion"
         @needs="needs = $event"
-      />
-
-      <AvisosSeccion
-        v-if="data.can?.avisos"
-        :company="data.company"
-        :selected="selectedAvisos"
       />
 
       <!-- What customers say they transferred, checked with Banxico (§3e). -->
@@ -308,12 +358,14 @@ import { needsChipText } from './conectados'
 import { deudasApi, monthLabel } from '@/components/deudas/deudas'
 import { hoyIso, transferenciasApi } from '@/components/dinero/transferencias'
 
-// Bancos conectados (syncfy_connector): its own chunk, only where it is on.
+// Bancos conectados (syncfy_connector, retired): its own chunk, only where its logins are.
 const ConexionesSeccion = defineAsyncComponent(
   () => import('./ConexionesSeccion.vue'),
 )
 // Avisos del banco (erpnext_mexico_compliance): only where the plan includes it.
 const AvisosSeccion = defineAsyncComponent(() => import('./AvisosSeccion.vue'))
+// Statements by mail and uploads are set and sent in Contador's Bancos, Fuentes tab.
+const FUENTES = '/contador/bancos?tab=fuentes'
 
 const props = defineProps({
   /** Left column of the desktop split: a compact bar, no bell. */

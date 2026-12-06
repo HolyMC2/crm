@@ -34202,6 +34202,10 @@ msgid "You can no longer open this conversation. Mark the aviso as read."
 msgstr "Ya no puedes abrir esta conversación. Marca el aviso como leído."
 
 #: crm/avisos/resolve.py
+msgid "Syncfy is no longer used here; what it brought stays in Bancos. Mark the aviso as read."
+msgstr "Syncfy ya no se usa aquí; lo que trajo se queda en Bancos. Marca el aviso como leído."
+
+#: crm/avisos/resolve.py
 msgid "Customer conversation"
 msgstr "Conversación con cliente"
 

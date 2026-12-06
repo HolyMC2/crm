@@ -39,9 +39,11 @@ SHELL_RECORDS = {
 	"Warranty Claim": ("garantias", "/garantias/{}"),
 	"Quality Feedback": ("encuestas", "/encuestas/{}"),
 	"Item": ("productos", "/productos/{}"),
-	# A bank login that needs the person (syncfy_connector): its page in Bancos.
+	# A bank login that needs the person (syncfy_connector): its page in Bancos, while the
+	# connector runs (record_target; off, its notices only say so).
 	"Syncfy Connection": ("bancos", "/bancos/conexion/{}"),
 }
+SYNCFY_DOCTYPE = "Syncfy Connection"
 # Records whose worker screen is a sibling SPA on the same site: doctype → (app, path).
 SIBLING_RECORDS = {
 	"Repair Order": ("taller", "/taller/orders/{}"),
@@ -144,6 +146,16 @@ class Access:
 			return provider and provider().get("enabled")
 
 		return self._once("module:" + key, enabled)
+
+	def syncfy(self):
+		"""Whether syncfy_connector runs here (Syncfy is retired: off, its logins are history)."""
+
+		def running():
+			from crm.api import bancos
+
+			return bancos._syncfy_environment()
+
+		return self._once("syncfy", running)
 
 	def fiscal(self):
 		def allowed():
@@ -331,6 +343,13 @@ def record_target(group, access):
 		return _target(
 			reason=_("You no longer have access to {0} {1}. Ask your manager if you still need it.").format(
 				_(doctype), name
+			)
+		)
+	if doctype == SYNCFY_DOCTYPE and not access.syncfy():
+		# A bank login's notice from before Syncfy was switched off: nothing to do there now.
+		return _target(
+			reason=_(
+				"Syncfy is no longer used here; what it brought stays in Bancos. Mark the aviso as read."
 			)
 		)
 	label = record_label(doctype, name)

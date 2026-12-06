@@ -133,8 +133,8 @@ export function cuadreRows(data, now = new Date()) {
         icon: 'lucide-circle-help',
         title: 'Movimientos del banco que Muelle no tiene',
         detail: data.start
-          ? 'El banco se movió después de su último movimiento en Muelle. Conecta el banco o sube los estados de cuenta que faltan.'
-          : 'Muelle no tiene movimientos de esta cuenta. Conecta el banco o sube su estado de cuenta.',
+          ? 'El banco se movió después de su último movimiento en Muelle. Activa los avisos del banco o sube los estados de cuenta que faltan.'
+          : 'Muelle no tiene movimientos de esta cuenta. Activa los avisos del banco o sube su estado de cuenta.',
         amount: line.effect,
         actions: [],
       })

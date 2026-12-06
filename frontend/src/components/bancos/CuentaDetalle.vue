@@ -119,17 +119,6 @@
         />
       </RouterLink>
       <div class="mt-3 flex flex-wrap gap-2">
-        <Button
-          v-if="feed && feedStep && feed.step !== 'disconnect' && can.conectar"
-          class="min-h-11"
-          :variant="feed.tone === 'needs' ? 'solid' : 'subtle'"
-          :label="feedStep"
-          :loading="step.busy.value"
-          :disabled="!!feedReady"
-          :title="feedReady || undefined"
-          data-bancos-cuenta-sincronizar
-          @click="step.run(feed)"
-        />
         <RouterLink
           v-if="feed && waitingOf(feed).revisar"
           :to="{
@@ -251,20 +240,6 @@
       <div class="h-24 flex-none lg:h-10" aria-hidden="true" />
     </div>
 
-    <p
-      v-if="feedReady && can.conectar"
-      class="px-4 pb-2 text-sm text-ink-gray-6"
-    >
-      {{ feedReady }}
-    </p>
-    <p
-      v-if="step.problem.value"
-      role="alert"
-      class="mx-4 mb-2 rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-7"
-    >
-      {{ step.problem.value }}
-    </p>
-
     <ConciliarSheet
       v-model:open="sheetOpen"
       :movement="current"
@@ -303,14 +278,11 @@ import {
 import {
   conexionBank,
   conexionLine,
-  readyText,
-  stepLabel,
   toneInk,
   waitingOf,
   waitingText,
 } from './conectados'
 import { differenceText } from './cuadre'
-import { useConexionStep } from './useConexionStep'
 
 const ConciliarSheet = defineAsyncComponent(
   () => import('./ConciliarSheet.vue'),
@@ -346,11 +318,8 @@ const companyQuery = computed(() =>
 )
 const backTo = computed(() => ({ name: 'Bancos', query: companyQuery.value }))
 const context = computed(() => (header.value ? cardContext(header.value) : ''))
-// The bank login that feeds this account (syncfy_connector), if any.
+// The bank login that feeds this account (syncfy_connector, only while it runs), if any.
 const feed = computed(() => header.value?.conexion || null)
-const feedStep = computed(() => stepLabel(feed.value))
-const feedReady = computed(() => readyText(feed.value))
-const step = useConexionStep(() => loadHeader({ quiet: true }))
 const vistas = [
   { value: 'banco', label: 'Banco' },
   { value: 'libros', label: 'Libros' },
@@ -414,7 +383,7 @@ const empty = computed(() => {
     title: 'Sin movimientos todavía',
     message:
       state.value.vista === 'banco'
-        ? 'Los movimientos del estado de cuenta aparecen aquí cuando se importan o se sincronizan.'
+        ? 'Los movimientos aparecen aquí cuando llegan con los avisos del banco o con el estado de cuenta.'
         : 'Los cobros, pagos y pólizas de esta cuenta aparecen aquí.',
   }
 })

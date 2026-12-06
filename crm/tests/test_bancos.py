@@ -1,11 +1,13 @@
 # ci: shell-apis
 """Bancos y catálogo de cuentas (Shell D11): worker words, the entry gate, permissions."""
 
+from types import SimpleNamespace
 from unittest import TestCase, skipIf
 from unittest.mock import patch
 
 from crm.bancos_routes import is_bancos_path
 from crm.bancos_words import (
+	RETIRED_DETAIL,
 	account_display,
 	connection_detail,
 	connection_kind,
@@ -112,6 +114,21 @@ class TestConnectionWords(TestCase):
 			with self.subTest(status=status, twofa=twofa):
 				self.assertEqual(connection_state(status, twofa), {"word": word, "tone": tone, "step": step})
 
+	def test_a_login_of_a_connector_that_is_off_is_history_with_no_step(self):
+		for status in (
+			"Connected",
+			"Needs attention",
+			"Waiting for code",
+			"Error",
+			"Disconnected",
+			"Retired",
+		):
+			with self.subTest(status=status):
+				self.assertEqual(
+					connection_state(status, True, live=False),
+					{"word": "Ya no se sincroniza", "tone": "off", "step": None},
+				)
+
 	def test_an_unknown_state_waits_instead_of_offering_a_step(self):
 		self.assertEqual(connection_state(None)["step"], None)
 		self.assertEqual(connection_state("Something new")["tone"], "busy")
@@ -193,46 +210,62 @@ class TestBancosPaths(TestCase):
 
 
 @skipIf(not HAS_FRAPPE, "Frappe integration dependency is not installed")
-class TestSatLoginStep(TestCase):
-	"""«Enviar sus facturas a Contador» only where Contador downloads CFDIs and the login brings them."""
+class TestSyncfyRetired(TestCase):
+	"""Syncfy retired: off, the logins it left stay readable as history and nothing acts on them."""
 
-	def _doc(self, kind="Tax", product=None):
-		return frappe._dict(kind=kind, tax_product=product)
+	def config(self, on):
+		return SimpleNamespace(is_enabled=lambda: on, environment=lambda: "Production")
 
-	def _emc(self, available):
-		"""syncfy_connector's emc check, whether or not the app is installed here (CI has no
-		syncfy_connector): the whole package chain is stood in for the test's length."""
-		import sys
-		import types
+	def test_off_with_history_keeps_it_readable(self):
+		with (
+			patch.object(bancos, "_syncfy_config", return_value=self.config(False)),
+			patch.object(bancos, "_may", return_value=True),
+			patch.object(frappe.db, "exists", return_value=True),
+		):
+			self.assertIsNone(bancos._syncfy_environment())
+			self.assertTrue(bancos._syncfy_readable())
 
-		root = types.ModuleType("syncfy_connector")
-		integrations = types.ModuleType("syncfy_connector.integrations")
-		emc = types.ModuleType("syncfy_connector.integrations.emc")
-		emc.fiscal_lane_available = lambda: available
-		root.integrations, integrations.emc = integrations, emc
-		return patch.dict(
-			sys.modules,
-			{
-				"syncfy_connector": root,
-				"syncfy_connector.integrations": integrations,
-				"syncfy_connector.integrations.emc": emc,
-			},
+	def test_off_without_history_or_without_the_role_shows_nothing(self):
+		with patch.object(bancos, "_syncfy_config", return_value=self.config(False)):
+			with (
+				patch.object(bancos, "_may", return_value=True),
+				patch.object(frappe.db, "exists", return_value=False),
+			):
+				self.assertFalse(bancos._syncfy_readable())
+			with (
+				patch.object(bancos, "_may", return_value=False),
+				patch.object(frappe.db, "exists", return_value=True),
+			):
+				self.assertFalse(bancos._syncfy_readable())
+		with patch.object(bancos, "_syncfy_config", return_value=None):
+			self.assertFalse(bancos._syncfy_readable())
+
+	def test_off_the_stale_bank_balance_is_not_used(self):
+		with patch.object(bancos, "_syncfy_config", return_value=self.config(False)):
+			self.assertEqual(bancos._bank_side_balances(["BBVA Debito - X"]), {})
+
+	def test_a_login_read_while_off_carries_no_step_cool_down_or_code(self):
+		row = frappe._dict(
+			name="SYF-1",
+			title="BBVA · a**a",
+			institution=None,
+			kind="Bank",
+			status="Needs attention",
+			status_message="Reconnect",
+			is_twofa=1,
+			can_sync=0,
+			dt_ready="2026-12-01 10:00:00",
+			dt_refresh=None,
+			last_pulled_at=None,
+			fiscal_lane=0,
+			company="X",
+			username_masked="a**a",
 		)
-
-	def test_an_invoice_login_offers_contador_where_it_is_on(self):
-		with self._emc(True):
-			self.assertTrue(bancos._sends_invoices(self._doc()))
-			self.assertTrue(bancos._sends_invoices(self._doc(product="Invoices")))
-
-	def test_no_contador_no_step(self):
-		with self._emc(False):
-			self.assertFalse(bancos._sends_invoices(self._doc()))
-
-	def test_tax_returns_and_banks_never_go_to_contador_as_cfdis(self):
-		with self._emc(True):
-			self.assertFalse(bancos._sends_invoices(self._doc(product="Tax returns")))
-			self.assertFalse(bancos._sends_invoices(self._doc(product="Documents")))
-			self.assertFalse(bancos._sends_invoices(self._doc(kind="Bank")))
+		out = bancos._connection_row(row, live=False)
+		self.assertEqual((out["word"], out["tone"], out["step"]), ("Ya no se sincroniza", "off", None))
+		self.assertEqual(out["detail"], RETIRED_DETAIL)
+		self.assertEqual((out["asks_code"], out["ready_at"]), (False, ""))
+		self.assertNotIn("credential", out)
 
 
 @skipIf(not HAS_FRAPPE, "Frappe integration dependency is not installed")

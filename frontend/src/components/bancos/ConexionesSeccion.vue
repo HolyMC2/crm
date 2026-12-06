@@ -1,17 +1,18 @@
 <template>
-  <!-- «Conexiones con tu banco» on the Bancos cards: each login with its
-       state (or how fresh it is), what waits for the person, and for a
-       manager «Conectar un banco». A login that needs the person comes
-       first (and is reported up for the chip on the total); the ones that
-       no longer sync fold at the end. -->
+  <!-- The bank logins Syncfy brought, on the Bancos cards. Syncfy is retired:
+       while the connector is off they are history («Lo que trajo Syncfy»),
+       each opening its read-only page; while it runs, a login that needs the
+       person comes first (and is reported up for the chip on the total) and
+       the ones that no longer sync fold at the end. Nothing here connects a
+       bank. -->
   <section
     v-if="visible"
     class="mt-6"
-    aria-label="Conexiones con tu banco"
+    :aria-label="title"
     data-bancos-conexiones
   >
     <h2 class="px-4 pb-1 text-sm font-semibold text-ink-gray-7">
-      Conexiones con tu banco
+      {{ title }}
     </h2>
     <p
       v-if="loadError"
@@ -28,18 +29,17 @@
     />
     <template v-else>
       <p
-        v-if="!active.length && can.conectar"
+        v-if="retired"
         class="px-4 pb-2 text-sm text-ink-gray-6"
-        data-bancos-conexiones-invita
+        data-bancos-conexiones-historial
       >
-        Conecta tu banco y sus movimientos llegan solos cada día, listos para
-        conciliar.
+        Ya no se sincroniza. Sus movimientos se quedan en tus cuentas.
       </p>
       <ul class="divide-y divide-outline-gray-1">
         <li v-for="c in active" :key="c.name" :data-conexion="c.name">
           <ListRow
             :title="conexionName(c, all)"
-            :subtitle="rowLine(c)"
+            :subtitle="retired ? c.kind_word : rowLine(c)"
             :subtitle-lines="2"
             :icon="kindIcon(c.kind)"
             :to="{
@@ -57,16 +57,6 @@
               >
             </template>
           </ListRow>
-        </li>
-        <li v-if="can.conectar">
-          <ListRow
-            :title="active.length ? 'Conectar otro banco' : 'Conectar un banco'"
-            subtitle="Tu banca en línea, tarjetas, monederos o el SAT"
-            :subtitle-lines="2"
-            icon="lucide-plus"
-            data-bancos-conectar-fila
-            @click="openConnect = true"
-          />
         </li>
       </ul>
       <template v-if="off.length">
@@ -103,24 +93,11 @@
         </ExpandTransition>
       </template>
     </template>
-
-    <ConectarSheet
-      v-if="connectMounted"
-      v-model:open="openConnect"
-      :company="company"
-      @connected="onConnected"
-    />
   </section>
 </template>
 <script setup>
-import {
-  computed,
-  defineAsyncComponent,
-  onBeforeUnmount,
-  ref,
-  watch,
-} from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ExpandTransition, ListRow } from '@/components/ui'
 import { useLiveList } from '@/composables/liveList'
 import { bancosApi, errorText } from './bancos'
@@ -133,8 +110,6 @@ import {
   unlinkedText,
 } from './conectados'
 
-const ConectarSheet = defineAsyncComponent(() => import('./ConectarSheet.vue'))
-
 const props = defineProps({
   company: { type: String, required: true },
   can: { type: Object, default: () => ({}) },
@@ -143,21 +118,26 @@ const props = defineProps({
 /** `needs`: the logins that need the person, for the chip on Bancos' total. */
 const emit = defineEmits(['needs'])
 const route = useRoute()
-const router = useRouter()
 const data = ref(null)
 const loadError = ref('')
 const showOff = ref(false)
-const openConnect = ref(false)
-const connectMounted = ref(false)
-watch(openConnect, (open) => open && (connectMounted.value = true))
 
 const visible = computed(() => !!props.can.conectados)
+// The connector is off here: its logins are history, listed as they are.
+const retired = computed(() => !!data.value && !data.value.enabled)
+const title = computed(() =>
+  retired.value ? 'Lo que trajo Syncfy' : 'Conexiones con tu banco',
+)
 const companyQuery = computed(() =>
   route.query.empresa ? { empresa: route.query.empresa } : {},
 )
 const all = computed(() => data.value?.conexiones || [])
-const active = computed(() => all.value.filter((c) => c.tone !== 'off'))
-const off = computed(() => all.value.filter((c) => c.tone === 'off'))
+const active = computed(() =>
+  retired.value ? all.value : all.value.filter((c) => c.tone !== 'off'),
+)
+const off = computed(() =>
+  retired.value ? [] : all.value.filter((c) => c.tone === 'off'),
+)
 watch(
   () => active.value.filter((c) => c.tone === 'needs'),
   (needs) => emit('needs', needs),
@@ -176,6 +156,7 @@ function kindIcon(kind) {
 }
 // One number on the list, the most pressing; the login's page has the rest.
 function waiting(c) {
+  if (retired.value) return ''
   const { revisar, sin_enlazar } = waitingOf(c)
   if (revisar) return `${countText(revisar)} por revisar`
   return sin_enlazar ? unlinkedText(c, sin_enlazar) : ''
@@ -205,26 +186,5 @@ useLiveList(LIVE_CONEXIONES, () => load({ quiet: true }), {
   minIntervalMs: 10000,
 })
 
-// Avisos, the assistant and the connector's messages open «Conectar» with ?conectar=1.
-watch(
-  () => [route.query.conectar, props.can.conectar],
-  ([flag, may]) => {
-    if (!flag || !may) return
-    openConnect.value = true
-    const query = { ...route.query }
-    delete query.conectar
-    router.replace({ query })
-  },
-  { immediate: true },
-)
-
-function onConnected(name) {
-  load({ quiet: true })
-  router.push({
-    name: 'BancoConexion',
-    params: { conexion: name },
-    query: companyQuery.value,
-  })
-}
 defineExpose({ reload: load })
 </script>

@@ -1,13 +1,10 @@
-import { call } from 'frappe-ui'
-import { formatTime, parseServerDate, relativeTime } from '@/utils/display'
+import { parseServerDate, relativeTime } from '@/utils/display'
 
 // Bancos conectados: the bank, card and SAT logins syncfy_connector keeps
-// (Syncfy Connection) shown inside Bancos. Reads are crm.api.bancos
-// (`conexiones`, `conexion`); every action is the connector's own endpoint,
-// which checks the manager roles and the company again.
-const CONNECT = 'syncfy_connector.api.connect'
-const CONNECTIONS = 'syncfy_connector.api.connections'
-const DOCUMENTS = 'syncfy_connector.api.documents'
+// (Syncfy Connection) shown inside Bancos. Syncfy is retired as a route, so the
+// shell only reads them (crm.api.bancos `conexiones`, `conexion`): while the
+// connector is off they are history, and while it runs a manager acts on them
+// in the connector's own Desk forms.
 
 // What changes a login's state, its accounts or the movements that wait.
 export const LIVE_CONEXIONES = Object.freeze([
@@ -15,84 +12,6 @@ export const LIVE_CONEXIONES = Object.freeze([
   'Syncfy Account',
   'Syncfy Transaction',
 ])
-
-function connector(method, args = {}) {
-  const params = {}
-  for (const [key, value] of Object.entries(args)) {
-    if (value === undefined || value === null || value === '') continue
-    params[key] = value
-  }
-  return call(method, params)
-}
-
-export const syncfy = {
-  context: (company) => connector(`${CONNECT}.context`, { company }),
-  widgetSession: (company) =>
-    connector(`${CONNECT}.widget_session`, { company }),
-  register: (company, idCredential, idJob) =>
-    connector(`${CONNECT}.register`, {
-      company,
-      id_credential: idCredential,
-      id_job: idJob,
-    }),
-  // The SAT's opinión de cumplimiento and constancia keep no login: Syncfy
-  // reports only the job, and the connector keeps the files it leaves.
-  documentJob: (company, idJob) =>
-    connector(`${DOCUMENTS}.job_started`, { company, id_job: idJob }),
-  syncNow: (name) => connector(`${CONNECTIONS}.sync_now`, { name }),
-  pull: (name) => connector(`${CONNECTIONS}.pull`, { name }),
-  disconnect: (name) => connector(`${CONNECTIONS}.disconnect`, { name }),
-  linkFiscal: (name, replace = 0) =>
-    connector(`${CONNECTIONS}.link_fiscal`, { name, replace }),
-  accountContext: (name) =>
-    connector(`${CONNECTIONS}.account_context`, { name }),
-  suggestImportFrom: (bankAccount) =>
-    connector(`${CONNECTIONS}.suggest_import_from`, {
-      bank_account: bankAccount,
-    }),
-  linkAccount: (name, args) =>
-    connector(`${CONNECTIONS}.link_account`, { name, ...args }),
-  retryMovement: (name) => connector(`${CONNECTIONS}.retry_movement`, { name }),
-  skipMovement: (name, reason) =>
-    connector(`${CONNECTIONS}.skip_movement`, { name, reason }),
-}
-
-/** The one filled button of a login, by the step the server named. */
-export function stepLabel(conexion) {
-  switch (conexion?.step) {
-    case 'sync':
-      return conexion.status === 'Error'
-        ? 'Intentar de nuevo'
-        : 'Sincronizar ahora'
-    case 'code':
-      return conexion.status === 'Waiting for code'
-        ? 'Escribir el código'
-        : 'Sincronizar con código'
-    case 'reconnect':
-      return 'Reconectar'
-    case 'connect':
-      return 'Conectar de nuevo'
-    case 'disconnect':
-      return 'Desconectar'
-    default:
-      return ''
-  }
-}
-
-// What someone without the manager role reads where the button would be, by step.
-const ASK = {
-  sync: 'Quien administra Bancos puede sincronizarla.',
-  code: 'Quien administra Bancos puede sincronizarla con el código.',
-  reconnect: 'Pide a quien administra Bancos que la reconecte.',
-  connect: 'Quien administra Bancos puede conectarla de nuevo.',
-  disconnect: 'Pide a quien administra Bancos que la desconecte.',
-}
-export function askText(conexion) {
-  if (!conexion?.step) return ''
-  if (conexion.step === 'sync' && conexion.tone === 'needs')
-    return 'Pide a quien administra Bancos que la revise.'
-  return ASK[conexion.step] || ''
-}
 
 // Literal classes per tone, kept here rather than in a shared status module:
 // a shared import re-chunks routes past the bundle budget.
@@ -105,15 +24,6 @@ const TONE_INK = {
 }
 export function toneInk(tone) {
   return TONE_INK[tone] || TONE_INK.ok
-}
-
-/** Syncfy's cool-down after a sync: «Syncfy deja sincronizar otra vez a las 14:05.», or ''. */
-export function readyText(conexion, now = new Date()) {
-  // The cool-down holds back a sync; disconnecting or connecting again is no sync.
-  if (conexion?.step === 'disconnect' || conexion?.step === 'connect') return ''
-  const at = parseServerDate(conexion?.ready_at)
-  if (!at || at <= now) return ''
-  return `Syncfy deja sincronizar otra vez a las ${formatTime(at)}.`
 }
 
 /**
@@ -199,18 +109,6 @@ export function needsChipText(logins) {
     : word
 }
 
-/** A Bank Account as a person names it: «BBVA Oro ••9775», not «BBVA Oro - BBVA Mexico». */
-export function bankAccountLabel(b) {
-  let text = String(b?.name || '')
-  const suffix = b?.bank ? ` - ${b.bank}` : ''
-  if (suffix && text.endsWith(suffix)) text = text.slice(0, -suffix.length)
-  const last4 = String(b?.bank_account_no || '')
-    .replace(/\D/g, '')
-    .slice(-4)
-  if (last4.length === 4 && !text.includes(last4)) text = `${text} ••${last4}`
-  return text.trim() || String(b?.name || '')
-}
-
 /** The quiet second line of a login that works: when the bank last answered. */
 export function refreshedText(conexion, now = new Date()) {
   const at = parseServerDate(conexion?.refreshed_at)
@@ -285,23 +183,3 @@ export function unlinkedText(conexion, held) {
 export function unlinkedAccounts(conexion) {
   return (conexion?.accounts || []).filter((a) => !a.linked && a.type !== 'Tax')
 }
-
-/** The job id the widget reports in `credential.status` («…/jobs/<id>/status»). */
-export function jobOf(credential) {
-  if (/^[a-f0-9]{24}$/.test(credential?.id_job || '')) return credential.id_job
-  const found = /jobs\/([a-f0-9]{24})\/status/.exec(credential?.status || '')
-  return found ? found[1] : null
-}
-
-/** «BBVA Debito - GD» → «BBVA Debito»: ledger names without the company suffix. */
-export function ledgerLabel(name) {
-  return String(name || '').replace(/ - [A-Z0-9_]{1,8}$/, '')
-}
-
-// Syncfy organization types per «what do you connect» chip.
-export const QUE_CONECTAS = Object.freeze([
-  { value: 'banco', label: 'Banco o tarjeta', types: ['Bank'] },
-  { value: 'sat', label: 'SAT', types: ['Government'] },
-  { value: 'monedero', label: 'Monedero', types: ['Digital Wallet'] },
-  { value: 'todo', label: 'Otra institución', types: [] },
-])

@@ -47,6 +47,23 @@ class TestAvisosResolve(IntegrationTestCase):
 		"""The group a test wrote; site fixtures may notify the same user about other things."""
 		return self.targets(user)[title]
 
+	def test_a_bank_login_notice_opens_bancos_only_while_syncfy_runs(self):
+		"""Syncfy retired: off, a login's old notice says so instead of routing to its page."""
+		group = {"doctype": "Syncfy Connection", "docname": "SYF-1", "title": "BBVA"}
+		with (
+			patch.object(frappe.db, "exists", return_value=True),
+			patch.object(resolve, "_readable", return_value=True),
+			patch.object(resolve, "record_label", return_value="BBVA"),
+			patch.object(resolve.Access, "module", return_value=True),
+		):
+			with patch.object(resolve.Access, "syncfy", return_value=False):
+				off = resolve.record_target(group, resolve.Access())
+			with patch.object(resolve.Access, "syncfy", return_value=True):
+				on = resolve.record_target(group, resolve.Access())
+		self.assertFalse(opens(off))
+		self.assertIn("Syncfy is no longer used", off["reason"])
+		self.assertEqual(on["route"], "/bancos/conexion/SYF-1")
+
 	def test_every_notice_names_a_known_tool(self):
 		self.assertLessEqual({key for _pattern, key in kinds.NOTICES}, set(resolve.TOOLS))
 

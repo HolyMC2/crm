@@ -175,12 +175,23 @@ _CONNECTION_STATES = {
 _CONNECTION_KINDS = {"Bank": "Banco", "Tax": "SAT", "Wallet": "Monedero", "Other": "Institución"}
 
 
-def connection_state(status, is_twofa=False):
+# A login of a connector that no longer runs here (Syncfy retired): history, nothing to do.
+RETIRED_WORD = "Ya no se sincroniza"
+RETIRED_DETAIL = (
+	"Syncfy ya no se usa. Lo que trajo se queda en tus cuentas; los movimientos nuevos llegan con "
+	"los avisos del banco o con el estado de cuenta."
+)
+
+
+def connection_state(status, is_twofa=False, live=True):
 	"""{word, tone, step} of a bank login. ``step`` is what its one filled button does:
 	«sync» (Sincronizar ahora), «code» (open Syncfy for the one-time code), «reconnect»
 	(open Syncfy on the login to fix it), «connect» (connect it again), «disconnect» (an
 	institution Syncfy no longer supports) or None (nothing the person can do: it is
-	working, or the bank is down)."""
+	working, or the bank is down). ``live`` False (the connector is off): history only,
+	no step."""
+	if not live:
+		return {"word": RETIRED_WORD, "tone": "off", "step": None}
 	word, tone = _CONNECTION_STATES.get(status or "", ("Conectando", "busy"))
 	if status == "Connected":
 		step = "code" if is_twofa else "sync"
