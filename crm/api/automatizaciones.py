@@ -2173,6 +2173,12 @@ def webhook_valores(datos):
 	return values
 
 
+def nombre_webhook(values):
+	"""The name a new webhook takes: its record type and where it sends, unique."""
+	host = re.sub(r"^https?://", "", cstr(values.get("request_url"))).split("/")[0]
+	return _unico("Webhook", "{0} a {1}".format(etiqueta(values.get("webhook_doctype")), host)[:120])
+
+
 def datos_de_webhook(doc):
 	cond = None
 	if cstr(doc.condition).strip():
@@ -2257,6 +2263,8 @@ def guardar_webhook(datos: str | dict, name: str | None = None) -> dict:
 	values = webhook_valores(datos)
 	doc = frappe.get_doc("Webhook", name) if name else frappe.new_doc("Webhook")
 	doc.update(values)
+	if not name:
+		doc.name = nombre_webhook(values)
 	doc.save()
 	return _fila_webhook(doc)
 

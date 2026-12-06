@@ -413,3 +413,16 @@ class TestCambiosDelDueno(IntegrationTestCase):
 		):
 			with self.subTest(bad=bad), self.assertRaises(frappe.ValidationError):
 				auto.aprobacion_valores({**datos, **bad})
+
+	def test_a_webhook_saved_without_the_pipeline_gets_a_name(self):
+		frappe.set_user("Administrator")
+		row = auto.guardar_webhook(
+			{
+				"doctype": "Note",
+				"evento": "after_insert",
+				"url": "https://hooks.example.com/notas",
+				"campos": ["title"],
+			}
+		)
+		self.assertTrue(row["name"].endswith("hooks.example.com"), row["name"])
+		self.assertEqual(row["destino"], "hooks.example.com")
