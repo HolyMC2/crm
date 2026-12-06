@@ -57507,3 +57507,11 @@ msgstr "Proponer y confirmar"
 #: frontend/src/components/Settings/AssistantCambios.vue
 msgid "Signed and saved"
 msgstr "Firmado y guardado"
+
+#: frontend/src/components/Settings/AssistantCambios.vue
+msgid "Why"
+msgstr "Por qué"
+
+#: frontend/src/components/Settings/AssistantCambios.vue
+msgid "Your password"
+msgstr "Tu contraseña"
