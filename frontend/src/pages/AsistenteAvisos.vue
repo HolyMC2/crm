@@ -229,7 +229,7 @@
             >
               <Switch
                 :model-value="box.ordena"
-                :label="__('Sort {0}', [box.correo || box.name])"
+                :label="__('Sort {0}', [box.name])"
                 :disabled="!box.puede || busy.has(box.name)"
                 @update:model-value="(v) => sortMail(box, v)"
               />
