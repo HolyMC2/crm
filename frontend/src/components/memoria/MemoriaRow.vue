@@ -9,10 +9,20 @@
     :data-testid="`memoria-${row.name}`"
   >
     <div class="min-w-0 flex-1">
-      <p v-if="showRecord && record" class="text-sm font-medium text-ink-gray-7">
+      <p
+        v-if="showRecord && record"
+        class="text-sm font-medium text-ink-gray-7"
+      >
         {{ record }}
       </p>
       <p class="break-words text-base text-ink-gray-9">{{ row.content }}</p>
+      <p
+        v-if="amount"
+        class="num text-base text-ink-gray-9"
+        data-testid="memoria-amount"
+      >
+        {{ amount }}
+      </p>
       <p class="text-sm text-[var(--muelle-on-surface-variant)]">
         {{ meta }}
       </p>
@@ -20,16 +30,14 @@
         v-if="row.scope === 'mia' || !row.active"
         class="mt-1 flex flex-wrap gap-1.5"
       >
-        <StatusChip v-if="row.scope === 'mia'" :label="__('Only yours')" tone="neutral" />
+        <StatusChip
+          v-if="row.scope === 'mia'"
+          :label="__('Only yours')"
+          tone="neutral"
+        />
         <StatusChip v-if="!row.active" :label="__('Paused')" tone="warning" />
       </div>
     </div>
-    <span
-      v-if="amount"
-      class="num shrink-0 pt-0.5 text-base text-ink-gray-9"
-      data-testid="memoria-amount"
-      >{{ amount }}</span
-    >
     <div v-if="row.can_edit" class="flex shrink-0 items-center">
       <button
         type="button"
