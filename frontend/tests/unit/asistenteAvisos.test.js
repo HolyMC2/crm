@@ -113,7 +113,7 @@ const OWNER = {
         key: 'correo',
         label: 'Correo',
         linked: false,
-        why: 'el negocio no ha conectado su propio correo',
+        why: 'sin buzón del negocio',
         on: false,
       },
       {
@@ -286,7 +286,7 @@ describe('Avisos del asistente', () => {
     )
     const mail = $('[data-testid="avisos-canal-correo"]')
     expect(mail.disabled).toBe(true)
-    expect(mail.textContent).toContain('no ha conectado su propio correo')
+    expect(mail.textContent).toContain('sin buzón del negocio')
     // a push is chosen but no phone has notifications on: the way there
     expect($('[data-avisos-push]').getAttribute('href')).toBe('/perfil/avisos')
     state.call.mockResolvedValueOnce(OWNER)
