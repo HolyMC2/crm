@@ -94,6 +94,17 @@
           />
         </li>
       </ul>
+      <!-- The language each file is described in, for the team and the bot. -->
+      <Field
+        v-if="(data.idiomas || []).length > 1"
+        :model-value="data.idioma || ''"
+        type="select"
+        label="Idioma de las descripciones"
+        :options="data.idiomas"
+        :disabled="!data.puede_cambiar || busy"
+        data-chat-reading-idioma
+        @update:model-value="(v) => save({ idioma: v })"
+      />
       <p v-else class="text-sm text-ink-gray-7">
         Conecta una línea de WhatsApp o una página para leer comprobantes.
       </p>
