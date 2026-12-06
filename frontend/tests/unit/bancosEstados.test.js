@@ -162,11 +162,14 @@ describe('the account page', () => {
     })
     Object.defineProperty(input, 'files', { value: [file] })
     input.dispatchEvent(new Event('change'))
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    // the file is read before it goes (FileReader): on a busy machine that takes more than a tick
+    const sent = () =>
+      state.call.mock.calls.find(([m]) => m.endsWith('estados.subir_estado'))
+    for (let waited = 0; !sent() && waited < 3000; waited += 20) {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
     await flush()
-    const upload = state.call.mock.calls.find(([m]) =>
-      m.endsWith('estados.subir_estado'),
-    )
+    const upload = sent()
     expect(upload[1]).toMatchObject({
       company: 'Mi Empresa',
       bank_account: 'BBVA Oro',
