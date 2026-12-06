@@ -2012,7 +2012,7 @@ import {
   quitarAviso,
 } from '@/components/documentos/avisame'
 import { formatDate, formatDateTime, unitLabel } from '@/utils/display'
-import { hasApp } from '@/utils/crmCapabilities'
+import { hasApp, loadCapabilities } from '@/utils/crmCapabilities'
 import { isMobile as isPhone } from '@/composables/breakpoint'
 import { priceListLabel } from '@/utils/priceList'
 import { createReadGate, hoyLive } from '@/composables/useHoy'
@@ -2070,9 +2070,11 @@ const RecordPendientes = defineAsyncComponent(
   () => import('@/components/pendientes/RecordPendientes.vue'),
 )
 // What the business told the assistant about the product (doco), with the page's sections.
+// A shell module opens without the router's capability load: ask for it (from the boot).
 const RecordMemoria = defineAsyncComponent(
   () => import('@/components/memoria/RecordMemoria.vue'),
 )
+loadCapabilities()
 
 const props = defineProps({ item: { type: String, required: true } })
 const route = useRoute()

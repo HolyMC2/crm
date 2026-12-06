@@ -64,18 +64,22 @@ import MemoriaSheet from '@/components/memoria/MemoriaSheet.vue'
 import { filterArgs, recordChips } from '@/components/memoria/memoria'
 import { useMemorias } from '@/components/memoria/useMemorias'
 import { Field, FilterChips, ListGroup } from '@/components/ui'
-import { hasApp } from '@/utils/crmCapabilities'
+import { hasApp, loadCapabilities } from '@/utils/crmCapabilities'
 import { Button, ErrorMessage } from 'frappe-ui'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
-const available = hasApp('doco')
+// Ajustes opens over a shell module too, which never ran the router's capability load
+loadCapabilities()
+const available = computed(() => hasApp('doco'))
 const chips = recordChips()
 const chip = ref('')
 const texto = ref('')
-const memorias = useMemorias(() => (available ? filterArgs(chip.value, texto.value) : null))
+const memorias = useMemorias(() =>
+  available.value ? filterArgs(chip.value, texto.value) : null,
+)
 
 let timer = 0
-watch(chip, () => memorias.load(), { immediate: true })
+watch([chip, available], () => memorias.load(), { immediate: true })
 // search as you type
 watch(texto, () => {
   clearTimeout(timer)

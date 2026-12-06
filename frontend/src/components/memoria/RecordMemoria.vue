@@ -6,7 +6,11 @@
   its own heading. Shown only on sites with doco.
 -->
 <template>
-  <div v-if="available" class="flex flex-col gap-2" data-testid="record-memoria">
+  <div
+    v-if="available"
+    class="flex flex-col gap-2"
+    data-testid="record-memoria"
+  >
     <ErrorMessage v-if="memorias.state.error" :message="memorias.state.error" />
     <ListGroup v-if="memorias.state.rows.length" tag="ul">
       <MemoriaRow
@@ -49,7 +53,7 @@
 
 <script setup>
 import { ListGroup } from '@/components/ui'
-import { hasApp } from '@/utils/crmCapabilities'
+import { hasApp, loadCapabilities } from '@/utils/crmCapabilities'
 import { Button, ErrorMessage } from 'frappe-ui'
 import { computed, watch } from 'vue'
 import MemoriaRow from './MemoriaRow.vue'
@@ -62,8 +66,11 @@ const props = defineProps({
   name: { type: String, required: true },
 })
 
+// a shell module (Contactos, Productos) opens without the router's capability load
+loadCapabilities()
 const available = computed(
-  () => hasApp('doco') && RECORD_DOCTYPES.includes(props.doctype) && !!props.name,
+  () =>
+    hasApp('doco') && RECORD_DOCTYPES.includes(props.doctype) && !!props.name,
 )
 const memorias = useMemorias(() =>
   available.value ? { doctype: props.doctype, name: props.name } : null,

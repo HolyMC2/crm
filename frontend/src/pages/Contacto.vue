@@ -958,7 +958,7 @@ import { shellBoot } from '@/composables/muelleShell'
 import { agendaCreateRoute } from '@/composables/useAgenda'
 import { safeReturnPath } from '@/utils/ventasDocs'
 import { moduleEnabled } from '@/vendor/muelle-shell/contracts'
-import { hasApp } from '@/utils/crmCapabilities'
+import { hasApp, loadCapabilities } from '@/utils/crmCapabilities'
 import { memoryRecord } from '@/components/memoria/memoria'
 import {
   contactosApi,
@@ -1528,7 +1528,9 @@ const followupParent = computed(() => {
     title: parent.title || '',
   }
 })
-// Suppliers, customers and contacts keep what the business told the assistant.
+// Suppliers, customers and contacts keep what the business told the assistant. A shell
+// module opens without the router's capability load: ask for it (from the boot, at once).
+loadCapabilities()
 const memoryParent = computed(() =>
   hasApp('doco') ? memoryRecord(selectedSource.value || record.value) : null,
 )

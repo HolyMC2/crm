@@ -37,7 +37,10 @@ vi.mock('frappe-ui', async () => {
     },
   }
 })
-vi.mock('@/utils/crmCapabilities', () => ({ hasApp: () => true }))
+vi.mock('@/utils/crmCapabilities', () => ({
+  hasApp: () => true,
+  loadCapabilities: () => Promise.resolve(),
+}))
 vi.mock('@/components/ui', async () => {
   const { h } = await import('vue')
   const field = {
