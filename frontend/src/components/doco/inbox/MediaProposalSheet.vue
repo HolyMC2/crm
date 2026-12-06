@@ -2,11 +2,7 @@
      chat message it came in, or by the proposal's name. Mounts on its first
      open. -->
 <template>
-  <BottomSheet
-    v-model:open="open"
-    :title="titulo"
-    data-media-proposal-sheet
-  >
+  <BottomSheet v-model:open="open" :title="titulo" data-media-proposal-sheet>
     <div class="flex flex-col gap-3 px-4 pb-4">
       <p
         v-if="loading && !propuestas.length"
@@ -48,7 +44,9 @@ const open = defineModel('open', { type: Boolean, default: false })
 const propuestas = ref([])
 const loading = ref(false)
 const problema = ref('')
-const titulo = computed(() => propuestas.value[0]?.tipo || 'Archivo del cliente')
+const titulo = computed(
+  () => propuestas.value[0]?.tipo || 'Archivo del cliente',
+)
 
 async function load() {
   if (!open.value) return

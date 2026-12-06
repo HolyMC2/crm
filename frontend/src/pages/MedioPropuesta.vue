@@ -23,10 +23,7 @@
       <p v-else-if="problema" role="alert" class="text-sm text-ink-red-7">
         {{ problema }}
       </p>
-      <MediaProposalCard
-        v-else-if="propuesta"
-        v-model:propuesta="propuesta"
-      />
+      <MediaProposalCard v-else-if="propuesta" v-model:propuesta="propuesta" />
       <Button
         v-if="propuesta && propuesta.estado !== 'Pendiente'"
         label="Volver a Pendientes"

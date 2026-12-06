@@ -38,7 +38,10 @@
         />
       </a>
       <div class="min-w-0 flex-1">
-        <p class="text-base font-medium text-ink-gray-9" data-media-proposal-titulo>
+        <p
+          class="text-base font-medium text-ink-gray-9"
+          data-media-proposal-titulo
+        >
           {{ propuesta.titulo }}
         </p>
         <p

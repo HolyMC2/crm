@@ -21,7 +21,10 @@ vi.mock('frappe-ui', async () => {
 vi.mock('@/components/ui', async () => {
   const { h } = await import('vue')
   return {
-    StatusChip: { props: ['label', 'tone'], setup: (p) => () => h('span', p.label) },
+    StatusChip: {
+      props: ['label', 'tone'],
+      setup: (p) => () => h('span', p.label),
+    },
   }
 })
 
