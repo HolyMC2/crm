@@ -45,7 +45,7 @@ person is a bank operator). Its chip counts what waits for the owner. It opens
 
 Every call is emc's own endpoint (`erpnext_mexico_compliance.fiscal.banking.avisos.api.*`), with its
 company, plan and operator checks. Words and counts live in `components/bancos/avisos.js`, tested in
-`frontend/tests/unit/bancosAvisos.test.js`.
+`frontend/tests/unit/avisos.test.js › bancosAvisos`.
 
 ## Avisos
 
@@ -53,7 +53,7 @@ company, plan and operator checks. Words and counts live in `components/bancos/a
 
 ## Tests and shots
 
-- `frontend/tests/unit/bancosConectados.test.js` covers the words, the widget wrapper with a fake `SyncfyWidget` (a second window in one visit, with a real Vue app as Syncfy mounts it), the step runner, the login's page (manager and not), and the list.
+- `frontend/tests/unit/bancos.test.js › bancosConectados` covers the words, the widget wrapper with a fake `SyncfyWidget` (a second window in one visit, with a real Vue app as Syncfy mounts it), the step runner, the login's page (manager and not), and the list.
 - Before landing, the screens were shot on the lab mirror through `shell-program/scripts/live-preview.sh`, at 412 and 305 px in light and dark and at 1280 and 1440 px. The shot script only reads: it never taps a step. The states the lab data does not have were shot from real answers rewritten in the browser: needs a person, error, bank down, retired, disconnected, connecting, cool-down, Contador's relink, «Por revisar», SAT, a reader without the manager role, no logins yet, and the chip on the total for one and for two logins.
 
 ## Follow-ups

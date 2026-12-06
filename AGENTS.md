@@ -95,10 +95,18 @@ yarn test:run      # single run
 yarn test          # watch mode
 ```
 
-- All must pass before committing; `npx vitest run tests/unit/<file>` runs one file
-- Location: `frontend/tests/unit/`
-- Only pure utility functions are unit-tested (no Vue component tests yet)
-- Add tests in `tests/unit/` when adding pure logic to `src/utils/`
+- All must pass before committing; `npx vitest run tests/unit/<file>` runs one file,
+  `-t <describe>` one surface inside it
+- Location: `frontend/tests/unit/`, one spec file per surface (`cuenta.test.js`,
+  `equipoPersona.test.js`, …); inside it a `describe('<surface>')` per screen or helper.
+  Add a case to the surface's file, not a new file.
+- A file that holds several surfaces keeps each one's own module stubs through
+  `tests/unit/helpers/mockSwitch.js` (`switchable` in the `vi.mock`, `useStubs` in the
+  describe's `beforeAll`).
+- Source-text rules (colour tokens, checkbox radius, Dropdown Enter, the «all» chip,
+  errorText, the es-MX copy the whole-SPA scan cannot see) live in `tests/unit/guards.test.js`.
+- No fixed sleeps: wait for the element or the call (`vi.waitFor`), or run debounces on
+  `vi.useFakeTimers` and move the clock (`vi.advanceTimersByTimeAsync`).
 
 ---
 
@@ -109,14 +117,14 @@ status says gap has no check yet.
 
 | Rule | Enforced by | Status |
 |---|---|---|
-| Colour utilities name a token the installed frappe-ui defines (no `text-ink-white`, `bg-surface-modal`, or missing shades) | `frontend/tests/unit/colorTokensGuard.test.js` | enforced |
+| Colour utilities name a token the installed frappe-ui defines (no `text-ink-white`, `bg-surface-modal`, or missing shades) | `frontend/tests/unit/guards.test.js` | enforced |
 | Text reads at least 3:1 on what it sits on, in light and dark mode. frappe-ui 1.0 chromatic inks 1–4 are tints, not text: error text is `text-ink-red-6` on the page and `-7` on a red tint; white reads on -6/-7 fills, not on -8/-9 in dark mode | `frontend/tests/unit/labelContrastGuard.test.js` measures the installed tokens; each failure prints both ratios and the class to write | enforced for a class string with one fill and one text colour, and for chromatic text with no fill (measured on surface-base); a fill set on a parent element is not seen. Exceptions go in its `EXCEPTIONS` list with a reason, an expiry and an approver |
 | Every file that renders `<Tabs>` maps its items through `indexTabs` (frappe-ui needs `value`) | `frontend/tests/unit/tabsIndexGuard.test.js`; the failure names the line to write | enforced per file |
-| A failure reaches the screen through `utils/errorText.js`, never `error.message` (frappe-ui's message is the request) | `frontend/tests/unit/errorText.test.js` | enforced |
-| A row that wraps a `<Dropdown>` answers Enter with `.self` | `frontend/tests/unit/dropdownEnterGuard.test.js` | enforced |
-| Checkboxes keep `--radius-1` (`rounded-4` reads as a radio button) | `frontend/tests/unit/checkboxRadiusGuard.test.js` | enforced |
+| A failure reaches the screen through `utils/errorText.js`, never `error.message` (frappe-ui's message is the request) | `frontend/tests/unit/guards.test.js` | enforced |
+| A row that wraps a `<Dropdown>` answers Enter with `.self` | `frontend/tests/unit/guards.test.js` | enforced |
+| Checkboxes keep `--radius-1` (`rounded-4` reads as a radio button) | `frontend/tests/unit/guards.test.js` | enforced |
 | An English msgid that needs two Spanish words carries a context with its es.po entry | `frontend/tests/unit/translationCollisions.test.js` | enforced |
-| The daily /crm routes speak es-MX: every `__()` string has a msgstr, no hard-coded English | `frontend/tests/unit/dailySpanish.test.js` | enforced on the daily routes |
+| What the whole-SPA scan cannot see speaks es-MX: the shell's nav labels (`label:` in navModel, ventasNav, shellPalette), a `shellT()` with a context (only the contextual entry counts), words chosen on purpose (the form builder's «Campos»), Mi cuenta and Mi perfil's own `t()`, and no price says «+ IVA» | `frontend/tests/unit/guards.test.js` («es-MX copy the whole-SPA scan cannot see») | enforced; the daily routes are part of the whole-SPA row below |
 | The whole /crm SPA speaks es-MX: every literal `__()` / `tr()` / `shellT()` string has a msgstr, no English static attribute or template text, the vendored `framework-ui` included | `frontend/tests/unit/spanishCatalog.test.js` | enforced for literals; gaps: a string kept in a variable and rendered raw or through `__(variable)` is not seen, and attribute or template text counts as English only when it uses a word of the detector's list (`tests/unit/helpers/spanishCopy.js` `ENGLISH`) |
 | Every literal `_()` or `frappe._()` in crm's Python has an es-MX msgstr in `crm/locale/es.po`, with the msgid in English | `scripts/ci/check_server_translations.py` (pre-commit hook `server-translations`), tested by `scripts/ci/test_server_translations.py` | enforced for new messages; the 529 messages without one on 2026-11-28 are in `scripts/ci/server_translations_baseline.json`, which may only shrink (`--prune` after translating). Gaps: an English msgid is not checked (the list holds msgids written in Spanish); a message built at run time (`_(f"…")`, `_(variable)`) and a `frappe.throw` without `_()` are not seen |
 | Every non-guest `@frappe.whitelist` method in `crm/` checks the caller's permission on the server, or says why it need not | `scripts/ci/check_whitelist_permissions.py` (pre-commit hook `whitelist-permissions`), tested by `scripts/ci/test_whitelist_permissions.py`; the reasons live in `scripts/ci/whitelist_permissions.json` | enforced for a method that names no check at all. Gaps: an insert or save of another record through a helper counts as the check (on 6ba63a535 it names 7 of the 9 methods fixed in 1a9588598); guest methods are semgrep's `guest-whitelisted-method` |

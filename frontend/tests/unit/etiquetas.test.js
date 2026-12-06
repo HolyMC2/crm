@@ -504,7 +504,7 @@ async function flush() {
     await Promise.resolve()
     await nextTick()
   }
-  await new Promise((resolve) => setTimeout(resolve, 0))
+  await vi.advanceTimersByTimeAsync(0)
   await nextTick()
 }
 
@@ -552,7 +552,7 @@ const button = (label, scope = root) =>
 const sheetButton = (label) => button(label, document.body)
 // The preview waits 250 ms for the last change before drawing.
 async function settle() {
-  await new Promise((resolve) => setTimeout(resolve, 400))
+  await vi.advanceTimersByTimeAsync(400)
   await flush()
 }
 function type(input, value, event = 'input') {
@@ -572,7 +572,11 @@ function sizeOf(key) {
 }
 
 beforeEach(() => {
-  vi.useRealTimers()
+  // The page's debounces and the preview's wait run on a fake clock: a test
+  // moves it past them instead of sleeping.
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+  })
   sessionStorage.clear()
   localStorage.clear()
   answers = {
@@ -654,6 +658,7 @@ afterEach(() => {
   app?.unmount()
   root?.remove()
   vi.unstubAllGlobals()
+  vi.useRealTimers()
 })
 
 describe('Etiquetas › Imprimir', () => {
@@ -690,7 +695,7 @@ describe('Etiquetas › Imprimir', () => {
       .click()
     await flush()
     expect(button('Imprimir 3 etiquetas')).toBeTruthy()
-    await new Promise((resolve) => setTimeout(resolve, 400))
+    await vi.advanceTimersByTimeAsync(400)
     await flush()
     button('Quitar el que no tiene precio').click()
     await flush()
@@ -1137,7 +1142,7 @@ describe('Etiquetas › on a phone', () => {
       ) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
     type(search(), 'Fu')
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    await vi.advanceTimersByTimeAsync(300)
     await flush()
     expect(preview().style.display).not.toBe('none')
     expect(scrolled).toEqual([])
@@ -1164,7 +1169,7 @@ describe('Etiquetas › on a phone', () => {
     expect(scroller.style.getPropertyValue('--etq-head')).toMatch(/^\d+px$/)
     search().dispatchEvent(new Event('focus'))
     type(search(), 'Funda')
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    await vi.advanceTimersByTimeAsync(300)
     await flush()
     button('Funda', root.querySelector('[data-etq-results]')).click()
     await flush()
@@ -1197,7 +1202,7 @@ describe('Etiquetas › on a phone', () => {
     await flush()
     search().dispatchEvent(new Event('focus'))
     type(search(), 'Funda')
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    await vi.advanceTimersByTimeAsync(300)
     await flush()
     button('Funda', root.querySelector('[data-etq-results]')).click()
     await settle()
@@ -1226,7 +1231,7 @@ describe('Etiquetas › on a phone', () => {
     const pick = async () => {
       search().dispatchEvent(new Event('focus'))
       type(search(), 'Funda')
-      await new Promise((resolve) => setTimeout(resolve, 300))
+      await vi.advanceTimersByTimeAsync(300)
       await flush()
       button('Funda', root.querySelector('[data-etq-results]')).click()
       await settle()
@@ -1278,7 +1283,7 @@ describe('Etiquetas › on a phone', () => {
     expect(caption()).toContain('Producto de ejemplo')
     search().dispatchEvent(new Event('focus'))
     type(search(), 'Funda')
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    await vi.advanceTimersByTimeAsync(300)
     await flush()
     button('Funda', root.querySelector('[data-etq-results]')).click()
     await flush()
@@ -1305,7 +1310,7 @@ describe('Etiquetas › on a phone', () => {
     // Debounce pending: no verdict yet.
     expect(results().querySelector('[data-etq-searching]')).toBeTruthy()
     expect(results().textContent).not.toContain('Ningún producto')
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    await vi.advanceTimersByTimeAsync(300)
     await flush()
     // Asked, not answered.
     expect(results().querySelector('[data-etq-searching]')).toBeTruthy()

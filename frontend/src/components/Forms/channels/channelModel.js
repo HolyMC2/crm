@@ -1,4 +1,4 @@
-// Pure view logic for the form channel sections (tests/unit/formChannels.test.js).
+// Pure view logic for the form channel sections (tests/unit/forms.test.js › formChannels).
 
 // The WhatsApp Flow block from get_channels → what the Share panel shows.
 // step: 'unavailable' (no WhatsApp API) | 'none' (not built) | 'draft' (built,

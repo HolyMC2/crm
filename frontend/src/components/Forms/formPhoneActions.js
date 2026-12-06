@@ -2,7 +2,7 @@
 // (/forms/:formId, route «Form») is desk-only, so no action here may route there.
 // «Editar» and «Envíos» stay on the desktop row menu; the QR opens in a sheet on
 // the list instead of the builder's Share tab. `to` is set only for an action that
-// navigates; tests/unit/formPhoneActions.test.js checks none of them is desk-only.
+// navigates; tests/unit/forms.test.js › formPhoneActions checks none of them is desk-only.
 export function formPhoneActions(f, { confirmingDelete = false } = {}) {
   if (!f) return []
   return [

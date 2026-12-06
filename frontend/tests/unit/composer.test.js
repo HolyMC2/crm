@@ -1,0 +1,812 @@
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
+import {
+  attachKind,
+  attachKindLabel,
+  attachProblem,
+  firstFile,
+} from '@/utils/composerAttach'
+import {
+  createApp,
+  defineComponent,
+  h,
+  nextTick,
+  onMounted,
+  reactive,
+  ref,
+} from 'vue'
+import CommentBox from '@/components/CommentBox.vue'
+import { call } from 'frappe-ui'
+import ChannelComposer from '@/components/doco/channel/ChannelComposer.vue'
+import Chatflows from '@/pages/Chatflows.vue'
+import ChatReadingSettings from '@/components/doco/inbox/ChatReadingSettings.vue'
+import {
+  cubetaChips,
+  cubetaLabel,
+  CUBETAS,
+  triajeLine,
+} from '@/components/correo/correo'
+import EmailContent from '@/components/Activities/EmailContent.vue'
+import { gemoji } from 'gemoji'
+import { isEmoji } from '@/utils/emoji'
+import { useStubs } from './helpers/mockSwitch.js'
+
+const state = vi.hoisted(() => ({ coreLoads: 0 }))
+
+vi.mock('@/components/editor/composerParts.js', () => {
+  state.coreLoads++
+  const passthrough = (name) =>
+    defineComponent({
+      name,
+      setup:
+        (_, { slots }) =>
+        () =>
+          h('div', { class: name }, slots.default?.()),
+    })
+  const ComposerEditor = defineComponent({
+    name: 'ComposerEditor',
+    props: [
+      'editable',
+      'placeholder',
+      'doctype',
+      'docname',
+      'mentions',
+      'email',
+    ],
+    setup(props, { expose, slots }) {
+      const editor = ref(null)
+      onMounted(() => {
+        editor.value = {
+          mentions: props.mentions?.(),
+          commands: { focus: () => {} },
+        }
+      })
+      expose({ editor })
+      return () => h('div', { class: 'composer-core' }, slots.default?.())
+    },
+  })
+  return {
+    ComposerEditor,
+    ComposerToolbar: passthrough('ComposerToolbar'),
+    EditorContent: passthrough('EditorContent'),
+    EditorTableMenu: passthrough('EditorTableMenu'),
+  }
+})
+
+vi.mock('@/components/IconPicker.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/AttachmentItem.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/utils', () => ({ submitShortcutLabel: 'Ctrl+Enter' }))
+
+vi.mock('@/stores/users', () => ({
+  usersStore: () => ({
+    users: {
+      data: {
+        crmUsers: [{ name: 'ana@example.test', full_name: 'Ana', enabled: 1 }],
+      },
+    },
+  }),
+}))
+
+vi.mock('@framework/ui', () => ({
+  useTelemetry: () => ({ capture: () => {} }),
+}))
+
+vi.mock('frappe-ui', async (importOriginal) =>
+  (await import('./helpers/mockSwitch.js')).switchable(
+    {
+      composerLazyEditor: () => ({
+        FileUploader: { inheritAttrs: false, template: '<span />' },
+        Button: { inheritAttrs: false, template: '<button />' },
+      }),
+      channelComposerWhatsapp: () => ({
+        call: vi.fn(),
+        toast: { error: vi.fn(), success: vi.fn() },
+        Dialog: { template: '<div><slot /></div>' },
+        Button: {
+          props: ['label'],
+          emits: ['click'],
+          template: '<button @click="$emit(\'click\')">{{ label }}</button>',
+        },
+      }),
+      chatflowRecovery: () => ({
+        call: (...args) => state2.call(...args),
+        toast: { error: vi.fn(), success: vi.fn() },
+        createResource: () =>
+          (state2.resource = reactive({
+            data: [{ name: 'FLOW-1', flow_name: 'Existing flow' }],
+            error: null,
+            loading: false,
+            reload: vi.fn(),
+          })),
+      }),
+      chatReadingSettings: () => ({ call: (...args) => state3.call(...args) }),
+    },
+    importOriginal,
+  ),
+)
+
+// Plain holder, set before each mount: the component reads it at setup.
+const h2 = vi.hoisted(() => ({ manual: { value: false } }))
+
+vi.mock('@/composables/whatsapp', () => ({ whatsappManual: h2.manual }))
+
+const state2 = vi.hoisted(() => ({
+  call: vi.fn(),
+  confirm: null,
+  leave: null,
+  resource: null,
+}))
+
+vi.mock('vue-router', () => ({
+  onBeforeRouteLeave: (guard) => {
+    state2.leave = guard
+  },
+  onBeforeRouteUpdate: () => {},
+}))
+
+vi.mock('@/utils/dialogs', () => ({
+  confirmDialog: (options) => {
+    state2.confirm = options
+  },
+}))
+
+vi.mock('@/utils/crmCapabilities', () => ({ hasApp: () => false }))
+
+vi.mock('@/components/doco/flows/StepCardList.vue', () => ({
+  default: { render: () => null },
+}))
+
+const state3 = vi.hoisted(() => ({ call: vi.fn() }))
+
+vi.mock('@/components/ui', async () => {
+  const { h } = await import('vue')
+  return {
+    chipClass: () => 'chip',
+    Segmented: { props: ['modelValue'], setup: () => () => h('div') },
+    Switch: {
+      props: ['modelValue', 'label', 'description', 'disabled'],
+      emits: ['update:modelValue'],
+      setup:
+        (p, { attrs, emit }) =>
+        () =>
+          h('input', {
+            ...attrs,
+            type: 'checkbox',
+            checked: p.modelValue,
+            disabled: p.disabled,
+            'aria-label': p.label,
+            onChange: (e) => emit('update:modelValue', e.target.checked),
+          }),
+    },
+    Field: {
+      props: ['modelValue', 'label', 'type', 'options', 'disabled'],
+      emits: ['update:modelValue'],
+      setup:
+        (p, { attrs, emit }) =>
+        () =>
+          p.type === 'select'
+            ? h(
+                'select',
+                {
+                  ...attrs,
+                  value: p.modelValue,
+                  onChange: (e) => emit('update:modelValue', e.target.value),
+                },
+                (p.options || []).map((o) =>
+                  h('option', { value: o.value }, o.label),
+                ),
+              )
+            : h('input', { ...attrs, value: p.modelValue }),
+    },
+  }
+})
+
+// A file dropped or pasted into a reply: the WhatsApp kind it goes as, and why it
+// can't go when it is past WhatsApp's own limit.
+describe('composerAttach', () => {
+  beforeAll(() => useStubs('composerAttach'))
+
+  const MB = 1024 * 1024
+
+  const file = (type, size) => ({ type, size, name: 'x' })
+
+  describe('composerAttach', () => {
+    it('sends JPEG and PNG as a photo, MP4 as a video, any audio as audio', () => {
+      expect(attachKind(file('image/jpeg', 1))).toBe('image')
+      expect(attachKind(file('image/png', 1))).toBe('image')
+      expect(attachKind(file('video/mp4', 1))).toBe('video')
+      expect(attachKind(file('audio/ogg', 1))).toBe('audio')
+    })
+
+    it('sends what WhatsApp takes only as a file as a document', () => {
+      for (const type of [
+        'image/webp',
+        'image/heic',
+        'video/quicktime',
+        'application/pdf',
+        '',
+      ])
+        expect(attachKind(file(type, 1))).toBe('document')
+    })
+
+    it('says why a file past the limit cannot go, with its size', () => {
+      expect(attachProblem(file('image/png', 6 * MB))).toBe(
+        'WhatsApp acepta fotos de hasta 5 MB; este pesa 6.0 MB.',
+      )
+      expect(attachProblem(file('video/mp4', 20 * MB))).toContain('16 MB')
+      expect(attachProblem(file('application/pdf', 60 * MB))).toBe('')
+      expect(attachProblem(file('image/png', 0))).toBe('El archivo está vacío.')
+      expect(attachProblem(null)).toBe('El archivo está vacío.')
+    })
+
+    it('names what waits over the composer', () => {
+      expect(attachKindLabel('image')).toBe('Foto adjunta')
+      expect(attachKindLabel('document')).toBe('Archivo adjunto')
+    })
+
+    it('takes the first file of a drop or paste and tells when more came', () => {
+      const a = file('image/png', 1),
+        b = file('application/pdf', 1)
+      expect(firstFile({ files: [a, b] })).toEqual({ file: a, more: true })
+      expect(firstFile({ files: [a] })).toEqual({ file: a, more: false })
+      expect(firstFile({ files: [] })).toEqual({ file: null, more: false })
+      expect(firstFile(null)).toEqual({ file: null, more: false })
+    })
+  })
+})
+
+// A composer mounts its editor core the first time it opens, keeps it afterwards,
+// and tells its caller when the TipTap instance is there.
+describe('composerLazyEditor', () => {
+  beforeAll(() => useStubs('composerLazyEditor'))
+
+  const flush = async () => {
+    for (let i = 0; i < 8; i++) {
+      await nextTick()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    }
+  }
+
+  // The lazy chunk resolves through the module loader: poll for the mount.
+  const until = async (probe) => {
+    for (let i = 0; i < 100; i++) {
+      if (probe()) return
+      await flush()
+    }
+  }
+
+  let app
+
+  let root
+
+  afterEach(() => {
+    app?.unmount()
+    root?.remove()
+  })
+
+  describe('CommentBox editor core', () => {
+    it('loads on the first open, stays after closing, and reports the instance', async () => {
+      const editable = ref(false)
+      const box = ref(null)
+      root = document.createElement('div')
+      document.body.appendChild(root)
+      app = createApp({
+        render: () =>
+          h(CommentBox, {
+            ref: box,
+            editable: editable.value,
+            modelValue: { name: 'CRM-DEAL-0001' },
+            doctype: 'CRM Deal',
+          }),
+      })
+      // Globals the app registers: the translation helper and the auto-imported Button.
+      app.config.globalProperties.__ = globalThis.__
+      app.component('Button', { inheritAttrs: false, template: '<button />' })
+      app.mount(root)
+      await flush()
+      expect(state.coreLoads).toBe(0)
+      expect(root.querySelector('.composer-core')).toBeNull()
+
+      editable.value = true
+      const ready = box.value.editorReady()
+      await until(() => root.querySelector('.composer-core'))
+      expect(state.coreLoads).toBe(1)
+      expect(root.querySelector('.composer-core')).not.toBeNull()
+      const editor = await ready
+      expect(editor.mentions).toEqual([
+        { id: 'ana@example.test', label: 'Ana' },
+      ])
+      expect(box.value.editor).toBe(editor)
+
+      editable.value = false
+      await flush()
+      expect(root.querySelector('.composer-core')).not.toBeNull()
+      expect(state.coreLoads).toBe(1)
+    })
+  })
+})
+
+describe('channelComposerWhatsapp', () => {
+  beforeAll(() => useStubs('channelComposerWhatsapp'))
+
+  const cleanups = []
+
+  afterEach(() => {
+    cleanups.splice(0).forEach((fn) => fn())
+    vi.resetAllMocks()
+    h2.manual.value = false
+  })
+
+  async function open(config) {
+    call.mockImplementation(async (method) => {
+      if (method === 'doco_marketing.api.channel.get_channel_config')
+        return config
+      return []
+    })
+    const show = ref(false)
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    const app = createApp({
+      components: { ChannelComposer },
+      setup: () => ({ show }),
+      template:
+        '<ChannelComposer v-model="show" doctype="CRM Deal" docname="DEAL-1" phone="5512345678" />',
+    })
+    app.config.globalProperties.__ = globalThis.__
+    app.mount(el)
+    cleanups.push(() => {
+      app.unmount()
+      el.remove()
+    })
+    show.value = true
+    await vi.waitFor(() =>
+      expect(call).toHaveBeenCalledWith(
+        'doco_marketing.api.channel.get_channel_config',
+      ),
+    )
+    await nextTick()
+    await nextTick()
+    return el
+  }
+
+  const labels = (el) =>
+    [...el.querySelectorAll('button.press')].map((b) => b.textContent.trim())
+
+  describe('channel composer WhatsApp rail', () => {
+    it('offers the WhatsApp deeplink when marketing says the site is manual', async () => {
+      const el = await open({ tier: 0, whatsapp_deeplink: true })
+      expect(labels(el)).toEqual(['💬 WhatsApp', '✉ SMS', '📞 Llamar'])
+    })
+
+    it('drops only WhatsApp when marketing says the site is on the API, even if the SPA thought manual', async () => {
+      h2.manual.value = true
+      const el = await open({ tier: 2, whatsapp_deeplink: false })
+      expect(labels(el)).toEqual(['✉ SMS', '📞 Llamar'])
+    })
+
+    it('an older marketing config without the key follows the site channel mode', async () => {
+      h2.manual.value = false
+      expect(labels(await open({ tier: 2 }))).toEqual(['✉ SMS', '📞 Llamar'])
+      cleanups.splice(0).forEach((fn) => fn())
+      h2.manual.value = true
+      // The site mode composable is imported lazily for this older config only.
+      const el = await open({ tier: 0 })
+      await vi.waitFor(() =>
+        expect(labels(el)).toEqual(['💬 WhatsApp', '✉ SMS', '📞 Llamar']),
+      )
+    })
+  })
+})
+
+describe('chatflowRecovery', () => {
+  beforeAll(() => useStubs('chatflowRecovery'))
+
+  let app, root
+
+  async function tick() {
+    await Promise.resolve()
+    await nextTick()
+  }
+
+  function button(text) {
+    return [...root.querySelectorAll('button')].find((el) =>
+      el.textContent.includes(text),
+    )
+  }
+
+  beforeEach(async () => {
+    state2.call.mockReset()
+    state2.confirm = null
+    root = document.createElement('div')
+    document.body.append(root)
+    app = createApp({ render: () => h(Chatflows) })
+    app.config.globalProperties.__ = (text) => text
+    app.config.globalProperties.$router = { push: vi.fn() }
+    app.component('RouterLink', { render: () => null })
+    app.mount(root)
+    await tick()
+  })
+
+  afterEach(() => {
+    app.unmount()
+    root.remove()
+  })
+
+  async function newDraft() {
+    button('Nuevo flujo').click()
+    await tick()
+    const input = root.querySelector('input[placeholder^="Nombre del flujo"]')
+    input.value = 'Keep this draft'
+    input.dispatchEvent(new Event('input'))
+    await tick()
+    return input
+  }
+
+  describe('legacy customer flow recovery', () => {
+    it('keeps unsaved text when discarding is cancelled and clears only after explicit confirmation', async () => {
+      const input = await newDraft()
+      button('Nuevo flujo').click()
+      await tick()
+      expect(state2.confirm).not.toBeNull()
+      state2.confirm.onCancel()
+      await tick()
+      expect(input.value).toBe('Keep this draft')
+      button('Nuevo flujo').click()
+      await tick()
+      state2.confirm.onConfirm()
+      await tick()
+      expect(
+        root.querySelector('input[placeholder^="Nombre del flujo"]').value,
+      ).toBe('')
+    })
+    it('blocks leaving during a save and retains the draft after failure', async () => {
+      let reject
+      state2.call.mockImplementation(
+        () =>
+          new Promise((resolve, fail) => {
+            reject = fail
+          }),
+      )
+      await newDraft()
+      button('Guardar').click()
+      await tick()
+      await expect(state2.leave()).resolves.toBe(false)
+      expect(button('Nuevo flujo').disabled).toBe(true)
+      reject(new Error('Offline'))
+      await tick()
+      await tick()
+      expect(
+        root.querySelector('input[placeholder^="Nombre del flujo"]').value,
+      ).toBe('Keep this draft')
+      const leaving = state2.leave()
+      state2.confirm.onCancel()
+      await expect(leaving).resolves.toBe(false)
+    })
+    it('shows a retryable list error instead of reporting no flows', async () => {
+      state2.resource.data = []
+      state2.resource.error = new Error('Offline')
+      await tick()
+      expect(root.querySelector('[role="alert"]').textContent).toContain(
+        'No se pudo cargar',
+      )
+      expect(root.textContent).not.toContain('Sin flujos')
+      button('Reintentar').click()
+      expect(state2.resource.reload).toHaveBeenCalledOnce()
+    })
+    it('does not fetch another flow until dirty selection is explicitly discarded', async () => {
+      await newDraft()
+      button('Existing flow').click()
+      await tick()
+      expect(state2.call).not.toHaveBeenCalled()
+      state2.confirm.onCancel()
+      await tick()
+      expect(
+        root.querySelector('input[placeholder^="Nombre del flujo"]').value,
+      ).toBe('Keep this draft')
+      button('Existing flow').click()
+      await tick()
+      state2.call.mockResolvedValue({
+        name: 'FLOW-1',
+        flow_name: 'Existing flow',
+        steps: [],
+      })
+      state2.confirm.onConfirm()
+      await tick()
+      await tick()
+      expect(state2.call).toHaveBeenCalledWith(
+        'doco_marketing.api.chatflow.get_flow',
+        { name: 'FLOW-1' },
+      )
+      await expect(state2.leave()).resolves.toBe(true)
+    })
+  })
+})
+
+// «Comprobantes por chat» settings (doco comprobantes_pago): the register's
+// receipt line and the bank accounts customers pay into, each saved by itself.
+describe('chatReadingSettings', () => {
+  beforeAll(() => useStubs('chatReadingSettings'))
+
+  const flush = async () => {
+    for (let i = 0; i < 8; i++) {
+      await Promise.resolve()
+      await nextTick()
+    }
+  }
+
+  const line = (linea, extra = {}) => ({
+    provider: 'WhatsApp',
+    linea,
+    nombre: linea,
+    numero: '',
+    leer: true,
+    acuse_al_instante: false,
+    ...extra,
+  })
+
+  const AJUSTES = {
+    lineas: [line('Ventas', { numero: '+52 669 000 0270' }), line('Taller')],
+    revisan: ['Accounts User'],
+    siempre: ['System Manager'],
+    aviso_a: 'conversacion',
+    limite_diario: 500,
+    minutos_para_persona: 30,
+    linea_caja: '',
+    cuentas: [
+      {
+        bank_account: 'BBVA',
+        nombre: 'BBVA Débito',
+        banco: 'BBVA',
+        clabe: true,
+        recibe: true,
+      },
+      {
+        bank_account: 'Caja Ahorro',
+        nombre: 'Caja de ahorro',
+        banco: 'Banco Local',
+        clabe: false,
+        recibe: false,
+      },
+    ],
+    roles: ['Accounts User', 'System Manager'],
+    vision: true,
+    puede_cambiar: true,
+  }
+
+  describe('chat reading settings', () => {
+    let host, app
+    async function mount(data) {
+      state3.call.mockResolvedValueOnce(data)
+      host = document.createElement('div')
+      document.body.appendChild(host)
+      app = createApp({ render: () => h(ChatReadingSettings) })
+      app.mount(host)
+      await flush()
+    }
+    beforeEach(() => state3.call.mockReset())
+    afterEach(() => {
+      app?.unmount()
+      host?.remove()
+    })
+
+    it('the register line: picked among the WhatsApp lines that read', async () => {
+      await mount(AJUSTES)
+      const select = host.querySelector('[data-chat-reading-caja]')
+      expect([...select.options].map((o) => o.textContent)).toEqual([
+        'Automática',
+        'Ventas (+52 669 000 0270)',
+        'Taller',
+      ])
+      state3.call.mockResolvedValue({ ...AJUSTES, linea_caja: 'Ventas' })
+      select.value = 'Ventas'
+      select.dispatchEvent(new Event('change'))
+      await flush()
+      expect(state3.call).toHaveBeenLastCalledWith(
+        'doco.docoutils.comprobantes_pago.api.guardar_ajustes_lectura',
+        { cambios: JSON.stringify({ linea_caja: 'Ventas' }) },
+      )
+    })
+
+    it('one reading line needs no choice', async () => {
+      await mount({ ...AJUSTES, lineas: [line('Ventas')] })
+      expect(host.querySelector('[data-chat-reading-caja]')).toBeNull()
+    })
+
+    it('an account without a CLABE is switched to receive; one with a CLABE already does', async () => {
+      await mount(AJUSTES)
+      const [clabe, otra] = host.querySelectorAll('[data-chat-reading-recibe]')
+      expect(clabe.disabled).toBe(true)
+      expect(clabe.checked).toBe(true)
+      expect(otra.disabled).toBe(false)
+      state3.call.mockResolvedValue(AJUSTES)
+      otra.checked = true
+      otra.dispatchEvent(new Event('change'))
+      await flush()
+      expect(state3.call).toHaveBeenLastCalledWith(
+        'doco.docoutils.comprobantes_pago.api.guardar_ajustes_lectura',
+        {
+          cambios: JSON.stringify({
+            cuentas: [{ bank_account: 'Caja Ahorro', recibe: true }],
+          }),
+        },
+      )
+    })
+  })
+})
+
+describe('correoTriaje', () => {
+  beforeAll(() => useStubs('correoTriaje'))
+
+  describe('the assistant buckets in the mail queue', () => {
+    beforeEach(() => {
+      globalThis.window = globalThis.window || {}
+      window.sysdefaults = { currency: 'MXN', number_format: '#,###.##' }
+    })
+    afterEach(() => {
+      delete window.sysdefaults
+    })
+
+    it('shows only buckets with mail, «Todo» first, in the queue order', () => {
+      const chips = cubetaChips({ noise: 14, action: 3, money: 2 })
+      expect(chips.map((c) => c.value)).toEqual([
+        '',
+        'action',
+        'money',
+        'noise',
+      ])
+      expect(chips[1]).toMatchObject({ label: 'Te necesita', count: 3 })
+    })
+
+    it('shows no chips before anything was sorted', () => {
+      expect(cubetaChips({})).toEqual([])
+      expect(cubetaChips()).toEqual([])
+    })
+
+    it('names every bucket the server sends', () => {
+      for (const value of [
+        'action',
+        'waiting',
+        'agenda',
+        'papers',
+        'money',
+        'security',
+        'later',
+        'noise',
+      ])
+        expect(cubetaLabel(value)).not.toBe('')
+      expect(CUBETAS).toHaveLength(8)
+      expect(cubetaLabel('unknown')).toBe('')
+    })
+
+    it('puts the bucket, the money and what to do on one line', () => {
+      const now = new Date('2026-11-16T12:00:00')
+      const line = triajeLine(
+        {
+          cubeta: 'money',
+          monto: 899,
+          vence: '2026-11-28',
+          accion: 'Pagar el recibo de Telcel',
+          resumen: 'Telcel: recibo por pagar',
+        },
+        { now },
+      )
+      expect(line.startsWith('Dinero · ')).toBe(true)
+      expect(line).toContain('899')
+      expect(line).toContain('vence')
+      expect(line.endsWith('— Pagar el recibo de Telcel')).toBe(true)
+    })
+
+    it('falls back to the summary and stays empty without a sorting', () => {
+      expect(
+        triajeLine({ cubeta: 'later', resumen: 'Boletín de Medium' }),
+      ).toBe('Leer luego — Boletín de Medium')
+      expect(triajeLine(null)).toBe('')
+    })
+  })
+})
+
+// The email frame styles itself with the page's own stylesheets, by reference:
+// the Activities chunk no longer carries a copy of index.css.
+describe('emailContent', () => {
+  beforeAll(() => useStubs('emailContent'))
+
+  let app
+
+  let root
+
+  const added = []
+
+  function addHead(tag, attrs, text) {
+    const el = document.createElement(tag)
+    Object.assign(el, attrs)
+    if (text) el.textContent = text
+    document.head.appendChild(el)
+    added.push(el)
+  }
+
+  beforeEach(() => {
+    // happy-dom would fetch the stylesheet the test links; the frame only names it.
+    if (window.happyDOM?.settings)
+      window.happyDOM.settings.disableCSSFileLoading = true
+  })
+
+  afterEach(() => {
+    app?.unmount()
+    root?.remove()
+    added.splice(0).forEach((el) => el.remove())
+  })
+
+  describe('EmailContent frame styles', () => {
+    it('links the stylesheets the page loaded instead of inlining them', async () => {
+      addHead('link', {
+        rel: 'stylesheet',
+        href: '/assets/crm/frontend/assets/index-test.css',
+      })
+      addHead('style', {}, '.shell-mark{color:red}')
+      root = document.createElement('div')
+      document.body.appendChild(root)
+      app = createApp({
+        render: () => h(EmailContent, { content: '<p>Hola <b>Marco</b></p>' }),
+      })
+      app.mount(root)
+      await nextTick()
+
+      const srcdoc = root.querySelector('iframe').getAttribute('srcdoc')
+      expect(srcdoc).toContain('<p>Hola <b>Marco</b></p>')
+      expect(srcdoc).toMatch(
+        /<link rel="stylesheet" href="[^"]*\/assets\/crm\/frontend\/assets\/index-test\.css">/,
+      )
+      expect(srcdoc).toContain('<style>.shell-mark{color:red}</style>')
+      expect(srcdoc).not.toContain('@font-face')
+      expect(srcdoc.length).toBeLessThan(20_000)
+    })
+  })
+})
+
+describe('emoji', () => {
+  beforeAll(() => useStubs('emoji'))
+
+  describe('isEmoji tells an emoji from an icon name without the gemoji table', () => {
+    it('every emoji the IconPicker offers is one', () => {
+      const missed = gemoji.map((g) => g.emoji).filter((e) => !isEmoji(e))
+      expect(missed).toEqual([])
+    })
+
+    it('flags, keycaps, skin tones and joined sequences count', () => {
+      for (const emoji of ['🇲🇽', '1️⃣', '#️⃣', '👍🏽', '👨‍👩‍👧', '🏴󠁧󠁢󠁥󠁮󠁧󠁿', '❤️', '☺️'])
+        expect(isEmoji(emoji), emoji).toBe(true)
+    })
+
+    it('icon names, words, digits and components are not', () => {
+      for (const value of [
+        'check',
+        'bell-off',
+        'calendar-days',
+        'x',
+        'a',
+        '1',
+        '#',
+        '',
+        ' ',
+        '👍 bueno',
+        { render: () => null },
+        null,
+        undefined,
+      ])
+        expect(isEmoji(value), String(value)).toBe(false)
+    })
+  })
+})

@@ -58,7 +58,7 @@ Frontend (`crm/frontend`):
   (avatar/initials, contact, snippet with the match `<b>`-highlighted VIA TEXT
   SPLITTING not v-html, timeAgo, channel dot); tapping a row must emit
   `open(reference_doctype, reference_name)` — the LEAD wires it to selectDeal.
-- NEW `tests/unit/globalSearch.test.js`: snippet-highlight splitter + debounce
+- NEW `tests/unit/appShell.test.js › globalSearch`: snippet-highlight splitter + debounce
   logic (extract them into `src/utils/searchHighlight.js` so they're testable
   pure).
 - Report the mount patch: a 🔍 button in the queue header area (exact snippet
@@ -130,7 +130,7 @@ Backend:
   "⚠ posible duplicado: <name> (<status>)" with "Ver" button emitting
   `open(doctype, name)`; renders nothing when empty; fetch once per
   conversation change (prop-driven, no polling).
-- NEW `tests/unit/dedupe.test.js` for the phone-normalize helper (extract to
+- NEW `tests/unit/contact.test.js › dedupe` for the phone-normalize helper (extract to
   `src/utils/phoneNormalize.js` and have the backend logic mirror it —
   document the shared contract in both files).
 - Report mount patch for `DealContextPanel.vue`.

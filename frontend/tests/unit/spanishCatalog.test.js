@@ -1,5 +1,6 @@
-// The whole /crm SPA speaks es-MX, not only the daily routes
-// (dailySpanish.test.js): every English source string a module passes to
+// The whole /crm SPA speaks es-MX (guards.test.js holds what this scan cannot
+// see: the shell's nav labels, chosen words, Mi cuenta's own t()): every
+// English source string a module passes to
 // __() / tr() / shellT() has a non-empty msgstr in crm/locale/es.po, under its
 // context or as the bare msgid translation.js falls back to. A context may be a
 // literal, a constant of the module, a constant it imports, or the default of

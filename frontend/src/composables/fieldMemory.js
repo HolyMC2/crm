@@ -4,7 +4,7 @@
 // Server side: doco_marketing.api.composer.suggest_values / remember_values
 // (owner-only `Composer Field Memory`). A per-user localStorage copy keeps
 // suggestions working offline and before the backend is deployed; both are
-// merged by the pure `rankSuggestions` (tests/unit/fieldMemory.test.js).
+// merged by the pure `rankSuggestions` (tests/unit/forms.test.js › fieldMemory).
 // Every network call fails soft: a failure only means fewer suggestions.
 import { call } from 'frappe-ui'
 import { useStorage } from '@vueuse/core'

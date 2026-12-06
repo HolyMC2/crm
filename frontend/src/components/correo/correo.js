@@ -1,5 +1,5 @@
 // Correo (Shell D12): the calls to crm.api.correo and the pure rules the
-// sheet and the queue are made of (unit-tested in d12-correo.test.js).
+// sheet and the queue are made of (unit-tested in d12.test.js › d12-correo).
 import { call } from 'frappe-ui'
 import { errorText } from '@/documentos/api'
 import { documentRoute } from '@/documentos/registry'

@@ -62,4 +62,4 @@ APIs: `services_get(group=None)` → `{profile: {name, label, on}, group, groups
   free times» when `options()` cannot offer slots.
 
 Tests: `doco/citas/test_citas_setup.py` (registry, services API, permission, idempotence,
-profile fallback); crm `tests/unit/citas.test.js` and `tests/unit/agendaCitaGate.test.js`.
+profile fallback); crm `tests/unit/agenda.test.js › citas` and `tests/unit/agenda.test.js › agendaCitaGate`.

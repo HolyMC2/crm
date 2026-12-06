@@ -1,4 +1,13 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import { recoveryModule } from '../../src/utils/shellRoutes.js'
 import {
   bankSide,
@@ -18,208 +27,2043 @@ import {
   queueQuery,
   statusLabel,
 } from '../../src/composables/useGastos.js'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createApp, h, nextTick, ref } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import Gastos from '@/pages/Gastos.vue'
+import GastoEmpleado from '@/pages/GastoEmpleado.vue'
+import {
+  gastosBoot,
+  normalizeSegment as normalizeSegment2,
+  visibleSegments,
+} from '@/composables/useGastos'
+import {
+  advanceText,
+  claimApproverOptions,
+  claimBack,
+  claimChips,
+  claimMissing,
+  claimRows,
+  claimsSegmentShown,
+  claimTypeOptions,
+  claimTypesToSetUp,
+  defaultSegment,
+  isAutomationAccount,
+  nextClaim,
+  normalizeClaimChip,
+  normalizeScope,
+  pendingOperation,
+  reimburseMissing,
+  rowAmount,
+  runOnce,
+  sameDecision,
+  stateChipTone,
+  stateLabel,
+} from '@/composables/useGastosEmpleados'
+import { referenceTarget } from '@/composables/usePendientes'
+import { accesos } from '@/composables/useHoy'
+import GastoFactura from '@/pages/GastoFactura.vue'
+import { toast } from 'frappe-ui'
+import {
+  registrationOf,
+  registrations,
+  upsertRegistration,
+} from '@/composables/gastosRegistrations'
+import {
+  REGISTRATION_CHANGED,
+  REGISTRATION_EVENT,
+  watchRegistrations,
+} from '@/composables/useBillRegistrations'
+import { useStubs } from './helpers/mockSwitch.js'
 
-describe('Gastos queues', () => {
-  it('offers «Nueva factura» on Por registrar only, to whom may create a bill, with the way back', () => {
-    const caps = { read: true, create: true }
-    expect(createTo('por-registrar', caps)).toEqual({
-      path: '/documentos/facturas-proveedor/nuevo',
-      query: {
-        return_to: '/crm/gastos?segment=por-registrar',
-        return_label: 'Gastos',
-      },
-    })
-    expect(createTo('por-pagar', caps)).toBeNull()
-    expect(createTo('empleados', caps)).toBeNull()
-    expect(createTo('por-registrar', { read: true })).toBeNull()
-    expect(createTo('por-registrar', undefined)).toBeNull()
-  })
-  it('keeps unknown segments on Por pagar and chips on Por pagar only', () => {
-    expect(normalizeSegment('por-registrar')).toBe('por-registrar')
-    expect(normalizeSegment('x')).toBe('por-pagar')
-    expect(normalizeSegment(undefined)).toBe('por-pagar')
-    expect(normalizeChip('por-pagar', 'vencidas')).toBe('vencidas')
-    expect(normalizeChip('por-pagar', 'otra')).toBe('')
-    expect(normalizeChip('por-registrar', 'vencidas')).toBe('')
-  })
-  it('reopens the same list: segment, chip, search, or one order', () => {
-    expect(
-      queueQuery({ segment: 'por-pagar', chip: 'vencidas', q: 'luz' }),
-    ).toEqual({
-      chip: 'vencidas',
-      q: 'luz',
-    })
-    expect(queueQuery({ segment: 'por-registrar' })).toEqual({
-      segment: 'por-registrar',
-    })
-    expect(
-      queueQuery({ segment: 'por-registrar', chip: 'x', po: 'PO-1' }),
-    ).toEqual({
-      po: 'PO-1',
-    })
-    expect(orderBillsRoute('PO-1')).toEqual({
-      name: 'Gastos',
-      query: { po: 'PO-1' },
-    })
-  })
-  it('a refused Gastos recovers into Gastos, not Ventas', () => {
-    expect(recoveryModule('/gastos/factura/PI-1')).toBe('gastos')
-    expect(recoveryModule('/gastos?chip=vencidas')).toBe('gastos')
-  })
-})
+vi.mock('frappe-ui', async (importOriginal) =>
+  (await import('./helpers/mockSwitch.js')).switchable(
+    {
+      gastosEmpleados: async (importOriginal) => ({
+        ...(await importOriginal()),
+        toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
+      }),
+      gastosPages: async (importOriginal) => ({
+        ...(await importOriginal()),
+        toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
+      }),
+      gastosPaymentDates: () => ({
+        FormControl: {
+          props: ['modelValue', 'label', 'options', 'type', 'disabled', 'max'],
+          emits: ['update:modelValue'],
+          setup: (props) => () =>
+            h(
+              'label',
+              { 'data-label': props.label },
+              String(props.modelValue ?? ''),
+            ),
+        },
+      }),
+    },
+    importOriginal,
+  ),
+)
 
-describe('bill wording', () => {
-  const bill = { docstatus: 1, total: 1000, currency: 'MXN' }
-  it('says how much is paid of the total', () => {
-    expect(paidLabel({ ...bill, paid: 0, outstanding_amount: 1000 })).toMatch(
-      /^Nothing paid of/,
-    )
-    const partly = paidLabel({ ...bill, paid: 400, outstanding_amount: 600 })
-    expect(partly).toMatch(/^Paid .*400.* of .*1,000/)
-    expect(paidLabel({ ...bill, paid: 1000, outstanding_amount: 0 })).toMatch(
-      /^Paid in full/,
-    )
-    expect(paidLabel({ docstatus: 0, total: 5 })).toBe('')
-  })
-  it('counts due days against the site today', () => {
-    expect(dueLabel('2026-10-07', '2026-10-06')).toBe('Due tomorrow')
-    expect(dueLabel('2026-10-06', '2026-10-06')).toBe('Due today')
-    expect(dueLabel('2026-10-05', '2026-10-06')).toBe('Overdue since yesterday')
-    expect(dueLabel('2026-10-01', '2026-10-06')).toBe('Overdue 5 days')
-    expect(dueLabel('2026-10-16', '2026-10-06')).toBe('Due in 10 days')
-    expect(dueLabel('', '2026-10-06')).toBe('')
-  })
-  it('names the state a worker acts on', () => {
-    expect(statusLabel({ docstatus: 0 })).toBe('Draft')
-    expect(statusLabel({ docstatus: 1, outstanding_amount: 0 })).toBe('Paid')
-    expect(
-      statusLabel({ docstatus: 1, outstanding_amount: 5, overdue: true }),
-    ).toBe('Overdue')
-    expect(statusLabel({ docstatus: 1, outstanding_amount: 5, paid: 1 })).toBe(
-      'Partly paid',
-    )
-    expect(
-      statusLabel({ docstatus: 1, outstanding_amount: 5, on_hold: true }),
-    ).toBe('On hold')
-  })
-  it('hands the bank side to Contador with the way back to this bill', () => {
-    const url = new URL(bankUrl('PE-1', 'PI 1'), 'https://x.invalid')
-    expect(url.pathname).toBe('/contador/bancos')
-    expect(url.searchParams.get('review')).toBe('PE-1')
-    expect(url.searchParams.get('return_to')).toBe('/crm/gastos/factura/PI%201')
-  })
-})
+describe('gastos', () => {
+  beforeAll(() => useStubs('gastos'))
 
-describe('Pagar form', () => {
-  const options = {
-    accounts: [
-      { account: 'Banco - X', type: 'Bank' },
-      { account: 'Caja - X', type: 'Cash' },
-    ],
-  }
-  it('asks a transfer number for the bank, not for cash', () => {
-    expect(needsReference(options.accounts[0])).toBe(true)
-    expect(needsReference(options.accounts[1])).toBe(false)
-    const form = {
-      account: 'Banco - X',
-      amount: 400,
-      reference_no: '',
-      reference_date: '2026-10-06',
-      posting_date: '2026-10-06',
-    }
-    expect(payMissing(form, options)).toEqual(['reference_no'])
-    expect(payMissing({ ...form, account: 'Caja - X' }, options)).toEqual([])
-    expect(
-      payMissing({ account: 'Otra', amount: 0, reference_date: '' }, options),
-    ).toEqual(['account', 'amount', 'reference_date', 'posting_date'])
+  describe('Gastos queues', () => {
+    it('offers «Nueva factura» on Por registrar only, to whom may create a bill, with the way back', () => {
+      const caps = { read: true, create: true }
+      expect(createTo('por-registrar', caps)).toEqual({
+        path: '/documentos/facturas-proveedor/nuevo',
+        query: {
+          return_to: '/crm/gastos?segment=por-registrar',
+          return_label: 'Gastos',
+        },
+      })
+      expect(createTo('por-pagar', caps)).toBeNull()
+      expect(createTo('empleados', caps)).toBeNull()
+      expect(createTo('por-registrar', { read: true })).toBeNull()
+      expect(createTo('por-registrar', undefined)).toBeNull()
+    })
+    it('keeps unknown segments on Por pagar and chips on Por pagar only', () => {
+      expect(normalizeSegment('por-registrar')).toBe('por-registrar')
+      expect(normalizeSegment('x')).toBe('por-pagar')
+      expect(normalizeSegment(undefined)).toBe('por-pagar')
+      expect(normalizeChip('por-pagar', 'vencidas')).toBe('vencidas')
+      expect(normalizeChip('por-pagar', 'otra')).toBe('')
+      expect(normalizeChip('por-registrar', 'vencidas')).toBe('')
+    })
+    it('reopens the same list: segment, chip, search, or one order', () => {
+      expect(
+        queueQuery({ segment: 'por-pagar', chip: 'vencidas', q: 'luz' }),
+      ).toEqual({
+        chip: 'vencidas',
+        q: 'luz',
+      })
+      expect(queueQuery({ segment: 'por-registrar' })).toEqual({
+        segment: 'por-registrar',
+      })
+      expect(
+        queueQuery({ segment: 'por-registrar', chip: 'x', po: 'PO-1' }),
+      ).toEqual({
+        po: 'PO-1',
+      })
+      expect(orderBillsRoute('PO-1')).toEqual({
+        name: 'Gastos',
+        query: { po: 'PO-1' },
+      })
+    })
+    it('a refused Gastos recovers into Gastos, not Ventas', () => {
+      expect(recoveryModule('/gastos/factura/PI-1')).toBe('gastos')
+      expect(recoveryModule('/gastos?chip=vencidas')).toBe('gastos')
+    })
   })
-  it('a bill owed in dollars paid from a peso account needs the rate and shows the bank side', () => {
-    const foreign = {
-      currency: 'USD',
-      company_currency: 'MXN',
-      exchange_rate: { from: 'USD', to: 'MXN', rate: 18.5 },
+
+  describe('bill wording', () => {
+    const bill = { docstatus: 1, total: 1000, currency: 'MXN' }
+    it('says how much is paid of the total', () => {
+      expect(paidLabel({ ...bill, paid: 0, outstanding_amount: 1000 })).toMatch(
+        /^Nothing paid of/,
+      )
+      const partly = paidLabel({ ...bill, paid: 400, outstanding_amount: 600 })
+      expect(partly).toMatch(/^Paid .*400.* of .*1,000/)
+      expect(paidLabel({ ...bill, paid: 1000, outstanding_amount: 0 })).toMatch(
+        /^Paid in full/,
+      )
+      expect(paidLabel({ docstatus: 0, total: 5 })).toBe('')
+    })
+    it('counts due days against the site today', () => {
+      expect(dueLabel('2026-10-07', '2026-10-06')).toBe('Due tomorrow')
+      expect(dueLabel('2026-10-06', '2026-10-06')).toBe('Due today')
+      expect(dueLabel('2026-10-05', '2026-10-06')).toBe(
+        'Overdue since yesterday',
+      )
+      expect(dueLabel('2026-10-01', '2026-10-06')).toBe('Overdue 5 days')
+      expect(dueLabel('2026-10-16', '2026-10-06')).toBe('Due in 10 days')
+      expect(dueLabel('', '2026-10-06')).toBe('')
+    })
+    it('names the state a worker acts on', () => {
+      expect(statusLabel({ docstatus: 0 })).toBe('Draft')
+      expect(statusLabel({ docstatus: 1, outstanding_amount: 0 })).toBe('Paid')
+      expect(
+        statusLabel({ docstatus: 1, outstanding_amount: 5, overdue: true }),
+      ).toBe('Overdue')
+      expect(
+        statusLabel({ docstatus: 1, outstanding_amount: 5, paid: 1 }),
+      ).toBe('Partly paid')
+      expect(
+        statusLabel({ docstatus: 1, outstanding_amount: 5, on_hold: true }),
+      ).toBe('On hold')
+    })
+    it('hands the bank side to Contador with the way back to this bill', () => {
+      const url = new URL(bankUrl('PE-1', 'PI 1'), 'https://x.invalid')
+      expect(url.pathname).toBe('/contador/bancos')
+      expect(url.searchParams.get('review')).toBe('PE-1')
+      expect(url.searchParams.get('return_to')).toBe(
+        '/crm/gastos/factura/PI%201',
+      )
+    })
+  })
+
+  describe('Pagar form', () => {
+    const options = {
       accounts: [
-        { account: 'Banco - X', type: 'Bank', currency: 'MXN' },
-        { account: 'Dólares - X', type: 'Bank', currency: 'USD' },
+        { account: 'Banco - X', type: 'Bank' },
+        { account: 'Caja - X', type: 'Cash' },
       ],
     }
+    it('asks a transfer number for the bank, not for cash', () => {
+      expect(needsReference(options.accounts[0])).toBe(true)
+      expect(needsReference(options.accounts[1])).toBe(false)
+      const form = {
+        account: 'Banco - X',
+        amount: 400,
+        reference_no: '',
+        reference_date: '2026-10-06',
+        posting_date: '2026-10-06',
+      }
+      expect(payMissing(form, options)).toEqual(['reference_no'])
+      expect(payMissing({ ...form, account: 'Caja - X' }, options)).toEqual([])
+      expect(
+        payMissing({ account: 'Otra', amount: 0, reference_date: '' }, options),
+      ).toEqual(['account', 'amount', 'reference_date', 'posting_date'])
+    })
+    it('a bill owed in dollars paid from a peso account needs the rate and shows the bank side', () => {
+      const foreign = {
+        currency: 'USD',
+        company_currency: 'MXN',
+        exchange_rate: { from: 'USD', to: 'MXN', rate: 18.5 },
+        accounts: [
+          { account: 'Banco - X', type: 'Bank', currency: 'MXN' },
+          { account: 'Dólares - X', type: 'Bank', currency: 'USD' },
+        ],
+      }
+      const form = {
+        account: 'Banco - X',
+        amount: '100',
+        reference_no: 'TRF-1',
+        reference_date: '2026-10-06',
+        posting_date: '2026-10-06',
+        exchange_rate: '',
+      }
+      expect(needsRate(foreign.accounts[0], foreign)).toBe(true)
+      expect(needsRate(foreign.accounts[1], foreign)).toBe(false)
+      expect(needsRate(options.accounts[0], options)).toBe(false)
+      expect(payMissing(form, foreign)).toEqual(['exchange_rate'])
+      expect(bankSide(form, foreign)).toBeNull()
+      const typed = { ...form, exchange_rate: '19' }
+      expect(payMissing(typed, foreign)).toEqual([])
+      expect(bankSide(typed, foreign)).toEqual({
+        amount: 1900,
+        currency: 'MXN',
+      })
+      expect(bankSide({ ...typed, account: 'Dólares - X' }, foreign)).toBeNull()
+    })
+  })
+
+  describe('one payment per tap', () => {
+    beforeEach(() => sessionStorage.clear())
     const form = {
       account: 'Banco - X',
-      amount: '100',
-      reference_no: 'TRF-1',
+      amount: '400',
+      reference_no: ' TRF-1 ',
       reference_date: '2026-10-06',
-      posting_date: '2026-10-06',
-      exchange_rate: '',
     }
-    expect(needsRate(foreign.accounts[0], foreign)).toBe(true)
-    expect(needsRate(foreign.accounts[1], foreign)).toBe(false)
-    expect(needsRate(options.accounts[0], options)).toBe(false)
-    expect(payMissing(form, foreign)).toEqual(['exchange_rate'])
-    expect(bankSide(form, foreign)).toBeNull()
-    const typed = { ...form, exchange_rate: '19' }
-    expect(payMissing(typed, foreign)).toEqual([])
-    expect(bankSide(typed, foreign)).toEqual({ amount: 1900, currency: 'MXN' })
-    expect(bankSide({ ...typed, account: 'Dólares - X' }, foreign)).toBeNull()
+    it('an unknown outcome keeps the request id; the retry asks about the same payment', async () => {
+      const offline = Object.assign(new Error('x'), { offline: true })
+      const api = vi.fn().mockRejectedValueOnce(offline).mockResolvedValueOnce({
+        payment_entry: 'PE-1',
+        outstanding_amount: 600,
+      })
+      await expect(payBill(api, 'PI-1', form)).rejects.toBe(offline)
+      const kept = pendingPayment('PI-1')
+      expect(kept.data).toEqual({
+        name: 'PI-1',
+        account: 'Banco - X',
+        amount: 400,
+        reference_no: 'TRF-1',
+        reference_date: '2026-10-06',
+        exchange_rate: 0,
+      })
+      // The worker changed the amount meanwhile: the pending payment still wins.
+      const result = await payBill(api, 'PI-1', { ...form, amount: '999' })
+      expect(result.payment_entry).toBe('PE-1')
+      expect(api.mock.calls[1][1].request_id).toBe(
+        api.mock.calls[0][1].request_id,
+      )
+      expect(api.mock.calls[1][1].amount).toBe(400)
+      expect(pendingPayment('PI-1')).toBeNull()
+    })
+    it('a definite refusal forgets the attempt', async () => {
+      const refused = Object.assign(new Error('closed'), { status: 417 })
+      const api = vi.fn().mockRejectedValue(refused)
+      await expect(payBill(api, 'PI-2', form)).rejects.toBe(refused)
+      expect(pendingPayment('PI-2')).toBeNull()
+    })
+  })
+
+  describe('Gastos row: paid words only when part is paid', () => {
+    const bill = { docstatus: 1, total: 1000, currency: 'MXN' }
+    it('is false with nothing paid, all paid, or a draft', () => {
+      expect(partlyPaid({ ...bill, paid: 0, outstanding_amount: 1000 })).toBe(
+        false,
+      )
+      expect(partlyPaid({ ...bill, paid: 1000, outstanding_amount: 0 })).toBe(
+        false,
+      )
+      expect(partlyPaid({ docstatus: 0, paid: 5, outstanding_amount: 5 })).toBe(
+        false,
+      )
+    })
+    it('is true when some but not all is paid', () => {
+      expect(partlyPaid({ ...bill, paid: 400, outstanding_amount: 600 })).toBe(
+        true,
+      )
+    })
   })
 })
 
-describe('one payment per tap', () => {
-  beforeEach(() => sessionStorage.clear())
-  const form = {
-    account: 'Banco - X',
-    amount: '400',
-    reference_no: ' TRF-1 ',
-    reference_date: '2026-10-06',
+describe('gastosSheetStrings', () => {
+  beforeAll(() => useStubs('gastosSheetStrings'))
+
+  // The words the «Nuevo gasto» sheet and the «Nueva factura» door add: each one
+  // has its es-MX entry in the CRM catalogue (Spanish first: nobody on the shop
+  // floor reads English).
+  const here = dirname(fileURLToPath(import.meta.url))
+
+  const po = readFileSync(resolve(here, '../../../crm/locale/es.po'), 'utf8')
+
+  function entry(msgid) {
+    const esc = msgid.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    return po.match(new RegExp(`msgid "${esc}"\\nmsgstr "([^"]+)"`))?.[1]
   }
-  it('an unknown outcome keeps the request id; the retry asks about the same payment', async () => {
-    const offline = Object.assign(new Error('x'), { offline: true })
-    const api = vi.fn().mockRejectedValueOnce(offline).mockResolvedValueOnce({
-      payment_entry: 'PE-1',
-      outstanding_amount: 600,
+
+  describe('the expense sheet reads in Spanish', () => {
+    it.each([
+      ['Replace the photo', 'Cambiar la foto'],
+      ['Choose a file', 'Elegir archivo'],
+      ['The expense', 'El gasto'],
+      ['Save as draft', 'Guardar borrador'],
+      [
+        'It goes with the expense and stays private.',
+        'Va con el gasto y es privado.',
+      ],
+      [
+        'When your accountant sets up the expense types, this screen fills in as usual.',
+        'Cuando tu contador configure los tipos de gasto, esta pantalla se llena como siempre.',
+      ],
+      [
+        '{0} expense types still have no account in {1}: they cannot be used until someone sets them up.',
+        '{0} tipos de gasto todavía no tienen cuenta en {1}: no se pueden usar hasta que alguien los configure.',
+      ],
+      [
+        'Only {0} can approve your expenses.',
+        'Solo {0} puede aprobar tus gastos.',
+      ],
+      ['New bill', 'Nueva factura'],
+      ['Back to {0}', 'Volver a {0}'],
+      // «Revisar precios» on a bill or an order (bolt and «En el almacén»).
+      ['Review prices', 'Revisar precios'],
+      [
+        'What it cost against what you sell it for',
+        'Lo que costó contra lo que lo vendes',
+      ],
+    ])('«%s»', (msgid, spanish) => {
+      expect(entry(msgid)).toBe(spanish)
     })
-    await expect(payBill(api, 'PI-1', form)).rejects.toBe(offline)
-    const kept = pendingPayment('PI-1')
-    expect(kept.data).toEqual({
-      name: 'PI-1',
-      account: 'Banco - X',
-      amount: 400,
-      reference_no: 'TRF-1',
-      reference_date: '2026-10-06',
-      exchange_rate: 0,
-    })
-    // The worker changed the amount meanwhile: the pending payment still wins.
-    const result = await payBill(api, 'PI-1', { ...form, amount: '999' })
-    expect(result.payment_entry).toBe('PE-1')
-    expect(api.mock.calls[1][1].request_id).toBe(
-      api.mock.calls[0][1].request_id,
-    )
-    expect(api.mock.calls[1][1].amount).toBe(400)
-    expect(pendingPayment('PI-1')).toBeNull()
-  })
-  it('a definite refusal forgets the attempt', async () => {
-    const refused = Object.assign(new Error('closed'), { status: 417 })
-    const api = vi.fn().mockRejectedValue(refused)
-    await expect(payBill(api, 'PI-2', form)).rejects.toBe(refused)
-    expect(pendingPayment('PI-2')).toBeNull()
   })
 })
 
-describe('Gastos row: paid words only when part is paid', () => {
-  const bill = { docstatus: 1, total: 1000, currency: 'MXN' }
-  it('is false with nothing paid, all paid, or a draft', () => {
-    expect(partlyPaid({ ...bill, paid: 0, outstanding_amount: 1000 })).toBe(
-      false,
+// Gastos «De empleados»: the pure helpers, the queue and the claim record with
+// a mocked doco.workspaces.claims transport.
+describe('gastosEmpleados', () => {
+  beforeAll(() => useStubs('gastosEmpleados'))
+
+  const BILLS = { read: true, submit: true, pay: true }
+
+  const claimsOn = (extra = {}) => ({
+    enabled: true,
+    file: true,
+    decide: false,
+    reimburse: false,
+    chips: ['mios'],
+    employee: { name: 'HR-EMP-1', employee_name: 'Juana' },
+    ...extra,
+  })
+
+  describe('which lists a worker sees', () => {
+    it('bill readers keep Por pagar; a claim-only employee lands on De empleados', () => {
+      const both = { capabilities: BILLS, claims: claimsOn() }
+      const claimOnly = { capabilities: { read: false }, claims: claimsOn() }
+      expect(defaultSegment(both)).toBe('por-pagar')
+      expect(defaultSegment(claimOnly)).toBe('empleados')
+      expect(visibleSegments(claimOnly).map((s) => s.value)).toEqual([
+        'empleados',
+      ])
+      expect(visibleSegments(both).map((s) => s.value)).toEqual([
+        'por-pagar',
+        'por-registrar',
+        'empleados',
+      ])
+      expect(normalizeSegment2('por-pagar', claimOnly)).toBe('empleados')
+      expect(normalizeSegment2('empleados', both)).toBe('empleados')
+      expect(normalizeSegment2(undefined)).toBe('por-pagar')
+    })
+
+    it('without HRMS the segment stays to explain why; an accountant never sees it', () => {
+      const noHrms = {
+        capabilities: BILLS,
+        claims: { enabled: false, code: 'no_hrms' },
+      }
+      const accountant = {
+        capabilities: BILLS,
+        claims: { enabled: false, code: 'no_employee' },
+      }
+      expect(claimsSegmentShown(noHrms)).toBe(true)
+      expect(claimsSegmentShown(accountant)).toBe(false)
+      expect(visibleSegments(accountant).map((s) => s.value)).not.toContain(
+        'empleados',
+      )
+    })
+
+    it('chips follow the service; the scope only for Por aprobar', () => {
+      const decider = claimsOn({ chips: ['mios', 'por-aprobar', 'adelantos'] })
+      expect(claimChips(decider).map((c) => c.value)).toEqual([
+        'mios',
+        'por-aprobar',
+        'adelantos',
+      ])
+      expect(normalizeClaimChip('por-reembolsar', decider)).toBe('')
+      expect(normalizeClaimChip('por-aprobar', decider)).toBe('por-aprobar')
+      expect(normalizeScope('por-aprobar', 'all')).toBe('all')
+      expect(normalizeScope('mios', 'all')).toBe('')
+    })
+  })
+
+  describe('claim states in shop words', () => {
+    beforeEach(() => {
+      window.__ = (text, values) =>
+        String(text).replace(/{(\d+)}/g, (match, i) => values?.[i] ?? match)
+    })
+    const row = (extra) => ({
+      currency: 'MXN',
+      total: 300,
+      advance: 0,
+      ...extra,
+    })
+    it("a claim is «Pagado», never the bills' «Pagada»: its own translation context", () => {
+      const seen = []
+      window.__ = (text, values, context) => {
+        seen.push([text, context])
+        return text
+      }
+      stateLabel(row({ state: 'paid' }))
+      stateLabel(row({ state: 'cancelled' }))
+      expect(seen).toEqual([
+        ['Paid', 'Gastos de empleados'],
+        ['Cancelled', 'Gastos de empleados'],
+      ])
+    })
+    it('names who decides, what is still owed and how it was settled', () => {
+      expect(
+        stateLabel(row({ state: 'to_approve', approver_name: 'Ana' })),
+      ).toBe('To approve · Ana')
+      expect(stateLabel(row({ state: 'to_fix' }))).toBe('To correct')
+      expect(stateLabel(row({ state: 'to_reimburse' }))).toBe(
+        'Approved · to reimburse',
+      )
+      expect(
+        stateLabel(row({ state: 'partly_reimbursed', reimbursed: 100 })),
+      ).toMatch(/Reimbursed .*100.* of .*300/)
+      expect(stateLabel(row({ state: 'by_advance', mine: true }))).toBe(
+        'Discounted from your advance',
+      )
+      expect(stateLabel(row({ state: 'by_advance' }))).toBe(
+        'Discounted from the advance',
+      )
+      expect(stateLabel(row({ state: 'rejected' }))).toBe('Rejected')
+      expect(
+        rowAmount(row({ state: 'partly_reimbursed', outstanding: 200 })),
+      ).toBe(200)
+      expect(rowAmount(row({ state: 'to_approve' }))).toBe(300)
+      expect(advanceText({ remaining: 200, currency: 'MXN' }, true)).toMatch(
+        /Discounted from your advance · .*200.* left/,
+      )
+    })
+  })
+
+  describe('the way back and the next claim', () => {
+    it('a caller with return_to gets «Volver a …»; else the list it came from', () => {
+      expect(
+        claimBack({ return_to: '/crm/pendientes', return_label: 'Pendientes' }),
+      ).toEqual({
+        href: '/crm/pendientes',
+        route: '/pendientes',
+        label: 'Pendientes',
+      })
+      expect(claimBack({ return_to: 'https://evil.invalid/x' }).label).toBe(
+        'Gastos',
+      )
+      expect(
+        claimBack({ list: '/gastos?segment=empleados&chip=por-aprobar' }).route,
+      ).toBe('/gastos?segment=empleados&chip=por-aprobar')
+      expect(claimBack({}).route).toBe('/gastos?segment=empleados')
+    })
+
+    it('«Siguiente» follows the same chip and skips decided claims', async () => {
+      const api = vi.fn(async () => ({
+        chip: 'por-aprobar',
+        rows: [
+          { doctype: 'Expense Claim', name: 'HR-EXP-1', state: 'to_approve' },
+          { doctype: 'Expense Claim', name: 'HR-EXP-2', state: 'to_reimburse' },
+          { doctype: 'Expense Claim', name: 'HR-EXP-3', state: 'to_approve' },
+        ],
+      }))
+      const list = '/gastos?segment=empleados&chip=por-aprobar&scope=mine'
+      expect(await nextClaim(api, list, 'HR-EXP-1')).toBe('HR-EXP-3')
+      expect(api.mock.calls[0][1]).toMatchObject({
+        chip: 'por-aprobar',
+        scope: 'mine',
+      })
+      expect(await nextClaim(api, '/gastos?segment=por-pagar', 'X')).toBeNull()
+    })
+
+    it('Pendientes opens bills and expenses in Gastos and comes back', () => {
+      expect(
+        referenceTarget({
+          reference_type: 'Expense Claim',
+          reference_name: 'HR-EXP-1',
+        }),
+      ).toEqual({
+        to: {
+          name: 'GastoEmpleado',
+          params: { name: 'HR-EXP-1' },
+          query: { return_to: '/crm/pendientes', return_label: 'Pendientes' },
+        },
+      })
+      expect(
+        referenceTarget({
+          reference_type: 'Purchase Invoice',
+          reference_name: 'PI-1',
+        }).to.name,
+      ).toBe('GastoFactura')
+    })
+
+    it('Hoy offers «File an expense» to whoever may file one', () => {
+      const boot = {
+        modules: {
+          gastos: {
+            enabled: true,
+            capabilities: { claims: true, claim: true },
+          },
+        },
+      }
+      const items = accesos(boot)
+      expect(items.map((item) => item.key)).toEqual(['gastos.claim'])
+      expect(items[0].to).toContain('nuevo=1')
+    })
+  })
+
+  describe('what blocks a step', () => {
+    it('sending needs the photo and the approver; reimbursing needs a bank reference', () => {
+      const form = {
+        expense_type: 'Taxi',
+        amount: '300',
+        expense_date: '2026-10-13',
+      }
+      expect(claimMissing(form)).toEqual([])
+      expect(claimMissing(form, { sending: true })).toEqual([
+        'approver',
+        'photo',
+      ])
+      expect(
+        claimMissing(
+          { ...form, approver: 'ana' },
+          { sending: true, photos: 1 },
+        ),
+      ).toEqual([])
+      const options = {
+        accounts: [
+          { account: 'Banco', type: 'Bank' },
+          { account: 'Caja chica', type: 'Cash' },
+        ],
+      }
+      expect(
+        reimburseMissing(
+          {
+            account: 'Banco',
+            amount: 100,
+            reference_date: 'x',
+            posting_date: 'x',
+          },
+          options,
+        ),
+      ).toEqual(['reference_no'])
+      expect(
+        reimburseMissing(
+          {
+            account: 'Caja chica',
+            amount: 100,
+            reference_date: 'x',
+            posting_date: 'x',
+          },
+          options,
+        ),
+      ).toEqual([])
+      expect(
+        reimburseMissing({ account: 'Cajón', amount: 100 }, options),
+      ).toEqual(['account', 'reference_date', 'posting_date'])
+    })
+
+    it('an unknown outcome keeps the request id; any answer ends it', async () => {
+      sessionStorage.clear()
+      const lost = Object.assign(new Error('x'), { offline: true })
+      const api = vi
+        .fn()
+        .mockRejectedValueOnce(lost)
+        .mockResolvedValueOnce({ ok: true })
+      await expect(
+        runOnce(api, 'reimburse', 'reimburse:HR-EXP-1', { amount: 100 }),
+      ).rejects.toBe(lost)
+      const kept = pendingOperation('reimburse:HR-EXP-1')
+      expect(kept.data).toEqual({ amount: 100 })
+      // The retry replays the same id and payload, even if the form changed.
+      await runOnce(api, 'reimburse', 'reimburse:HR-EXP-1', { amount: 999 })
+      expect(api.mock.calls[1][1]).toEqual({
+        request_id: kept.request_id,
+        amount: 100,
+      })
+      expect(pendingOperation('reimburse:HR-EXP-1')).toBeNull()
+    })
+
+    it('a different pending decision is never replayed as this one', async () => {
+      sessionStorage.clear()
+      const lost = Object.assign(new Error('x'), { offline: true })
+      const api = vi.fn().mockRejectedValueOnce(lost)
+      const reject = { name: 'HR-EXP-1', decision: 'reject', reason: 'No' }
+      await expect(
+        runOnce(api, 'decide', 'decide:HR-EXP-1', reject),
+      ).rejects.toBe(lost)
+      const approve = { name: 'HR-EXP-1', decision: 'approve', reason: '' }
+      const error = await runOnce(api, 'decide', 'decide:HR-EXP-1', approve, {
+        same: sameDecision(approve),
+      }).catch((e) => e)
+      expect(error.pendingOther.data).toEqual(reject)
+      expect(api).toHaveBeenCalledTimes(1)
+      expect(pendingOperation('decide:HR-EXP-1').data).toEqual(reject)
+    })
+  })
+
+  describe('the new-expense choices', () => {
+    it('offers only the types with their account, never a «needs setup» option', () => {
+      const types = [
+        { value: 'Taxi', label: 'Taxi', ready: true, reason: null },
+        { value: 'Food', label: 'Food', ready: false, reason: 'no account' },
+      ]
+      expect(claimTypeOptions(types)).toEqual([
+        { value: 'Taxi', label: 'Taxi', meta: '' },
+      ])
+      expect(claimTypesToSetUp(types).map((t) => t.value)).toEqual(['Food'])
+      expect(claimTypeOptions(undefined)).toEqual([])
+      expect(claimTypesToSetUp(undefined)).toEqual([])
+    })
+
+    it('never lists a bot among the approvers and keeps the people', () => {
+      const options = claimApproverOptions([
+        {
+          user: 'playwright-bot@docomexico.com',
+          full_name: 'Bot Playwright',
+        },
+        { user: 'ana@example.test', full_name: 'Ana', puesto: 'Encargada' },
+      ])
+      expect(options).toEqual([
+        { value: 'ana@example.test', label: 'Ana', meta: 'Encargada' },
+      ])
+      expect(isAutomationAccount('playwright-bot@docomexico.com')).toBe(true)
+      expect(
+        isAutomationAccount({ user: 'contabot@x.test', full_name: 'Contabot' }),
+      ).toBe(false)
+      expect(
+        isAutomationAccount({ user: 'marco@x.test', full_name: 'Marco' }),
+      ).toBe(false)
+    })
+
+    it('builds the payload save_claim takes', () => {
+      expect(
+        claimRows({
+          expense_type: 'Taxi',
+          amount: '300.50',
+          expense_date: '2026-10-13',
+          description: '  Al banco ',
+        }),
+      ).toEqual([
+        {
+          expense_type: 'Taxi',
+          amount: 300.5,
+          expense_date: '2026-10-13',
+          description: 'Al banco',
+        },
+      ])
+    })
+
+    it('gives each claim state its StatusChip tone', () => {
+      expect(stateChipTone(claim({ state: 'to_approve' }))).toBe('info')
+      expect(stateChipTone(claim({ state: 'rejected' }))).toBe('danger')
+      expect(stateChipTone(claim({ state: 'paid' }))).toBe('success')
+      expect(stateChipTone(claim({ state: 'draft' }))).toBe('warning')
+    })
+  })
+
+  // ── pages ────────────────────────────────────────────────────────────────
+
+  const calls = []
+
+  let answers
+
+  const flush = async () => {
+    for (let i = 0; i < 8; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await nextTick()
+    }
+  }
+
+  const claim = (extra = {}) => ({
+    doctype: 'Expense Claim',
+    name: 'HR-EXP-1',
+    employee: 'HR-EMP-1',
+    employee_name: 'Juana Pérez',
+    company: 'Doco',
+    date: '2026-10-13',
+    currency: 'MXN',
+    claimed: 300,
+    sanctioned: 300,
+    taxes: 0,
+    advance: 0,
+    reimbursed: 0,
+    outstanding: 0,
+    total: 300,
+    state: 'to_approve',
+    docstatus: 0,
+    approver: 'ana@example.test',
+    approver_name: 'Ana',
+    type_label: 'Taxi',
+    note: 'Al banco',
+    mine: false,
+    modified: '2026-10-13 10:00:00',
+    ...extra,
+  })
+
+  const record = (doc = {}, actions = []) => ({
+    document: claim(doc),
+    expenses: [
+      {
+        type: 'Taxi',
+        type_label: 'Taxi',
+        date: '2026-10-13',
+        description: 'Al banco',
+        amount: 300,
+        sanctioned: 300,
+      },
+    ],
+    advance: null,
+    photos: [
+      {
+        name: 'F-1',
+        file_url: '/private/files/t.png',
+        file_name: 't.png',
+        is_image: true,
+      },
+    ],
+    payments: [],
+    history: [],
+    assignments: [],
+    actions,
+  })
+
+  const formOptions = (extra = {}) => ({
+    guard: null,
+    employee: {
+      name: 'HR-EMP-1',
+      employee_name: 'Juana Pérez',
+      company: 'Doco',
+    },
+    currency: 'MXN',
+    today: '2026-10-13',
+    types: [
+      { value: 'Taxi', label: 'Taxi', ready: true, reason: null },
+      {
+        value: 'Food',
+        label: 'Food',
+        ready: false,
+        reason: 'Food has no account in Doco yet.',
+      },
+    ],
+    types_guard: null,
+    approvers: [
+      {
+        user: 'playwright-bot@docomexico.com',
+        full_name: 'Bot Playwright',
+        puesto: null,
+        native: true,
+      },
+      {
+        user: 'ana@example.test',
+        full_name: 'Ana',
+        puesto: 'Encargada',
+        native: false,
+      },
+    ],
+    approver: 'playwright-bot@docomexico.com',
+    advance: null,
+    ...extra,
+  })
+
+  let app, root
+
+  async function mountAt(path) {
+    const router = createRouter({
+      history: createMemoryHistory('/crm'),
+      routes: [
+        { path: '/gastos', name: 'Gastos', component: Gastos },
+        {
+          path: '/gastos/gasto/:name',
+          name: 'GastoEmpleado',
+          component: GastoEmpleado,
+          props: true,
+        },
+        { path: '/pendientes', name: 'Pendientes', component: Gastos },
+      ],
+    })
+    router.push(path)
+    await router.isReady()
+    root = document.createElement('div')
+    document.body.appendChild(root)
+    app = createApp({ template: '<RouterView />' })
+    app.use(router)
+    app.config.globalProperties.__ = window.__
+    app.mount(root)
+    await flush()
+    return router
+  }
+
+  const buttons = () =>
+    [...document.body.querySelectorAll('button')].map((b) =>
+      b.textContent.trim(),
     )
-    expect(partlyPaid({ ...bill, paid: 1000, outstanding_amount: 0 })).toBe(
-      false,
-    )
-    expect(partlyPaid({ docstatus: 0, paid: 5, outstanding_amount: 5 })).toBe(
-      false,
+
+  const click = async (label) => {
+    ;[...document.body.querySelectorAll('button')]
+      .find((b) => b.textContent.trim() === label)
+      .click()
+    await flush()
+  }
+
+  beforeEach(() => {
+    calls.length = 0
+    sessionStorage.clear()
+    gastosBoot.value = null
+    window.__ = (text, values) =>
+      String(text).replace(/{(\d+)}/g, (match, i) => values?.[i] ?? match)
+    answers = {
+      get_capabilities: {
+        enabled: true,
+        today: '2026-10-13',
+        capabilities: { read: false },
+        claims: claimsOn(),
+      },
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, init) => {
+        const method = String(url).split('.').pop()
+        calls.push([method, JSON.parse(init.body)])
+        const answer = answers[method]
+        return {
+          ok: answer !== undefined,
+          status: answer !== undefined ? 200 : 417,
+          json: async () =>
+            answer !== undefined ? { message: answer } : { exc_type: 'x' },
+        }
+      }),
     )
   })
-  it('is true when some but not all is paid', () => {
-    expect(partlyPaid({ ...bill, paid: 400, outstanding_amount: 600 })).toBe(
-      true,
+
+  afterEach(() => {
+    app?.unmount()
+    root?.remove()
+    vi.unstubAllGlobals()
+  })
+
+  describe('De empleados queue', () => {
+    it('a claim-only employee lands on her own claims with their state', async () => {
+      answers.queue = {
+        chip: 'mios',
+        scope: null,
+        rows: [claim({ mine: true, state: 'to_approve' })],
+        has_more: false,
+        counts: { mios: 1, capped: false, totals: [] },
+        guard: null,
+      }
+      await mountAt('/gastos')
+      expect(calls.some(([m]) => m === 'queue')).toBe(true)
+      expect(root.textContent).toContain('From employees')
+      expect(root.textContent).toContain('To approve · Ana')
+      expect(buttons()).toContain('New expense')
+      const link = root.querySelector('a[href*="/gastos/gasto/HR-EXP-1"]')
+      expect(decodeURIComponent(link.getAttribute('href'))).toContain(
+        'list=/gastos?segment=empleados&chip=mios',
+      )
+    })
+
+    it('without HRMS a bill reader gets the reason and «Continue with bills»', async () => {
+      answers.get_capabilities = {
+        enabled: true,
+        capabilities: BILLS,
+        claims: {
+          enabled: false,
+          code: 'no_hrms',
+          reason:
+            'Employee expenses use the staff module, which this system does not have.',
+          actions: [
+            { key: 'request_setup', what: 'hrms', label: 'Ask to turn it on' },
+            { key: 'bills', label: 'Continue with bills' },
+          ],
+        },
+      }
+      await mountAt('/gastos?segment=empleados')
+      expect(root.textContent).toContain('staff module')
+      expect(buttons()).toEqual(
+        expect.arrayContaining(['Ask to turn it on', 'Continue with bills']),
+      )
+      expect(calls.some(([m]) => m === 'queue')).toBe(false)
+    })
+
+    it('the new-expense sheet offers only usable types and never a bot', async () => {
+      answers.queue = {
+        chip: 'mios',
+        scope: null,
+        rows: [],
+        has_more: false,
+        counts: { mios: 0, capped: false, totals: [] },
+        guard: null,
+      }
+      answers.form_options = formOptions()
+      await mountAt('/gastos?segment=empleados&nuevo=1')
+      const dialog = document.querySelector('[role="dialog"]')
+      expect(dialog).not.toBeNull()
+      expect(dialog.textContent).toContain('New expense')
+      expect(dialog.textContent).toContain('Take the receipt photo')
+      // The type choices: the one usable type, never the «needs setup» one.
+      expect(dialog.textContent).not.toContain('Food')
+      expect(dialog.textContent).not.toContain('needs setup')
+      dialog.querySelector('button[data-field="expense_type"]').click()
+      await flush()
+      expect(dialog.textContent).toContain('Taxi')
+      expect(dialog.textContent).not.toContain('Food')
+      ;[...dialog.querySelectorAll('[role="option"]')]
+        .find((b) => b.textContent.trim() === 'Taxi')
+        .click()
+      await flush()
+      expect(
+        dialog.querySelector('button[data-field="expense_type"]').textContent,
+      ).toContain('Taxi')
+      // The approver choices: the person, never the bot the old answer carried.
+      dialog.querySelector('button[data-field="approver"]').click()
+      await flush()
+      expect(dialog.textContent).toContain('Ana')
+      expect(dialog.textContent).not.toContain('Bot')
+      expect(
+        dialog.querySelector('button[data-field="approver"]').textContent,
+      ).toContain('Choose a person')
+    })
+
+    it('with no expense type set up the sheet says who fixes it and cannot send', async () => {
+      answers.queue = {
+        chip: 'mios',
+        scope: null,
+        rows: [],
+        has_more: false,
+        counts: { mios: 0, capped: false, totals: [] },
+        guard: null,
+      }
+      answers.form_options = formOptions({
+        types: [{ value: 'Food', label: 'Food', ready: false, reason: 'x' }],
+        types_guard: {
+          code: 'types_setup',
+          message: 'None of the expense types has an account in Doco yet.',
+          actions: [
+            {
+              key: 'open_types',
+              label: 'Open expense types',
+              href: '/app/expense-claim-type',
+            },
+            {
+              key: 'request_setup',
+              what: 'types',
+              label: 'Ask for it to be set up',
+            },
+          ],
+        },
+      })
+      await mountAt('/gastos?segment=empleados&nuevo=1')
+      const dialog = document.querySelector('[role="dialog"]')
+      expect(dialog.textContent).toContain(
+        'None of the expense types has an account in Doco yet.',
+      )
+      expect(document.querySelector('[data-testid="claim-send"]')).toBeNull()
+      expect(document.body.textContent).toContain('Open expense types')
+      expect(buttons()).toContain('Ask for it to be set up')
+    })
+  })
+
+  describe('the claim record', () => {
+    it('a decider approves with one tap, then asks for the reimbursement and goes back', async () => {
+      answers.get_capabilities.claims = claimsOn({
+        decide: true,
+        chips: ['mios', 'por-aprobar'],
+      })
+      answers.claim = record({}, [{ key: 'decide', allowed: true }])
+      answers.decide = {
+        ok: true,
+        code: 'approved',
+        message: 'Expense approved',
+        state: 'to_reimburse',
+        actions: [
+          { key: 'ask_reimburse', label: 'Ask for it to be reimbursed' },
+        ],
+      }
+      await mountAt(
+        '/gastos/gasto/HR-EXP-1?return_to=%2Fcrm%2Fpendientes&return_label=Pendientes',
+      )
+      expect(buttons()).toEqual(
+        expect.arrayContaining([
+          'Approve',
+          'Approve less',
+          'Reject',
+          'Ask for a correction',
+        ]),
+      )
+      // The record's own bar goes back where it came from.
+      expect(
+        root.querySelector(
+          '[data-appbar-back][aria-label="Back to Pendientes"]',
+        ),
+      ).toBeTruthy()
+      await click('Approve')
+      const sent = calls.find(([m]) => m === 'decide')[1]
+      expect(sent).toMatchObject({
+        name: 'HR-EXP-1',
+        decision: 'approve',
+        modified: '2026-10-13 10:00:00',
+      })
+      expect(sent.request_id).toBeTruthy()
+      const next = root.querySelector('[data-testid="claim-next"]').textContent
+      expect(next).toContain('Expense approved')
+      expect(next).toContain('Ask for it to be reimbursed')
+      expect(buttons()).toContain('Back to Pendientes')
+    })
+
+    it('a late decider gets who decided and the record as it stands now', async () => {
+      answers.get_capabilities.claims = claimsOn({
+        decide: true,
+        chips: ['mios', 'por-aprobar'],
+      })
+      answers.claim = record({}, [{ key: 'decide', allowed: true }])
+      answers.decide = {
+        ok: false,
+        code: 'already_decided',
+        message: 'Ana López already approved it.',
+        actions: [{ key: 'next', label: 'Next' }],
+      }
+      await mountAt('/gastos/gasto/HR-EXP-1')
+      const before = calls.filter(([m]) => m === 'claim').length
+      answers.claim = record(
+        { state: 'to_reimburse', docstatus: 1, outstanding: 300 },
+        [
+          {
+            key: 'reimburse',
+            allowed: false,
+            reason: 'Ask',
+            fallback: 'reimburse',
+          },
+        ],
+      )
+      await click('Approve')
+      expect(root.textContent).toContain('Ana López already approved it.')
+      expect(calls.filter(([m]) => m === 'claim').length).toBe(before + 1)
+      expect(buttons()).not.toContain('Approve')
+      expect(root.textContent).toContain('Approved · to reimburse')
+    })
+
+    it('an unconfirmed «Reject» shows itself with «Check result», never «Approve»', async () => {
+      answers.get_capabilities.claims = claimsOn({
+        decide: true,
+        chips: ['mios', 'por-aprobar'],
+      })
+      sessionStorage.setItem(
+        'muelle:gastos:claim:decide:HR-EXP-1',
+        JSON.stringify({
+          request_id: 'rid-reject',
+          data: {
+            name: 'HR-EXP-1',
+            decision: 'reject',
+            modified: '2026-10-13 10:00:00',
+            reason: 'Sin ticket',
+          },
+        }),
+      )
+      answers.claim = record({}, [{ key: 'decide', allowed: true }])
+      answers.decide = {
+        ok: true,
+        code: 'rejected',
+        message: 'Expense rejected',
+        state: 'rejected',
+        actions: [],
+      }
+      await mountAt('/gastos/gasto/HR-EXP-1')
+      expect(buttons()).not.toContain('Approve')
+      expect(buttons()).not.toContain('Reject')
+      const pending = root.querySelector(
+        '[data-testid="claim-pending-decision"]',
+      )
+      expect(pending.textContent).toContain('Reject')
+      await click('Check result')
+      const sent = calls.find(([m]) => m === 'decide')[1]
+      expect(sent).toMatchObject({
+        request_id: 'rid-reject',
+        decision: 'reject',
+      })
+      expect(root.textContent).toContain('Expense rejected')
+    })
+
+    it('the employee waits on her approver: no decision buttons', async () => {
+      answers.claim = record({ mine: true }, [
+        { key: 'edit', allowed: true },
+        { key: 'send', allowed: true, resend: true },
+      ])
+      await mountAt('/gastos/gasto/HR-EXP-1')
+      expect(root.textContent).toContain('Waiting for Ana to decide.')
+      expect(buttons()).not.toContain('Approve')
+      expect(buttons()).toContain('Change who approves it')
+    })
+
+    it('who cannot pay gets the reason and «Ask for it to be reimbursed»', async () => {
+      answers.claim = record(
+        { state: 'to_reimburse', docstatus: 1, outstanding: 300 },
+        [
+          {
+            key: 'reimburse',
+            allowed: false,
+            reason: 'Reimbursements are made by an accounts administrator.',
+            fallback: 'reimburse',
+          },
+        ],
+      )
+      await mountAt('/gastos/gasto/HR-EXP-1')
+      expect(root.textContent).toContain(
+        'Reimbursements are made by an accounts administrator.',
+      )
+      expect(buttons()).toContain('Ask for it to be reimbursed')
+      expect(buttons()).not.toContain('Reimburse')
+    })
+
+    it('a payer never gets a cash register account to pay from', async () => {
+      answers.claim = record(
+        { state: 'to_reimburse', docstatus: 1, outstanding: 300 },
+        [{ key: 'reimburse', allowed: true }],
+      )
+      answers.reimburse_options = {
+        name: 'HR-EXP-1',
+        outstanding: 300,
+        currency: 'MXN',
+        today: '2026-10-13',
+        accounts: [
+          {
+            account: 'Banco - D',
+            label: 'Banco',
+            type: 'Bank',
+            currency: 'MXN',
+          },
+        ],
+        other_currency: [],
+        held_by_pos: [{ account: 'Cajón - D', label: 'Cajón' }],
+        held_reason: 'That cash belongs to a register.',
+        refusal: null,
+        can_pay: true,
+        needs_setup: false,
+      }
+      await mountAt('/gastos/gasto/HR-EXP-1')
+      await click('Reimburse')
+      const dialog = document.body.querySelector(
+        '[data-testid="reimburse-dialog"]',
+      )
+      expect(dialog.textContent).toContain('That cash belongs to a register.')
+      expect(dialog.textContent).toContain('Owed to Juana Pérez')
+    })
+
+    it('paid in part meanwhile: says what is owed now and «Refresh» keeps the dialog', async () => {
+      answers.claim = record(
+        { state: 'to_reimburse', docstatus: 1, outstanding: 300 },
+        [{ key: 'reimburse', allowed: true }],
+      )
+      const options = (outstanding) => ({
+        name: 'HR-EXP-1',
+        outstanding,
+        currency: 'MXN',
+        today: '2026-10-13',
+        accounts: [
+          { account: 'Caja - D', label: 'Caja', type: 'Cash', currency: 'MXN' },
+        ],
+        other_currency: [],
+        held_by_pos: [],
+        refusal: null,
+        can_pay: true,
+        needs_setup: false,
+      })
+      answers.reimburse_options = options(300)
+      answers.reimburse = {
+        ok: false,
+        code: 'over_outstanding',
+        message: 'Only $200.00 is owed on this expense now.',
+        outstanding: 200,
+        actions: [{ key: 'refresh', label: 'Refresh' }],
+      }
+      await mountAt('/gastos/gasto/HR-EXP-1')
+      await click('Reimburse')
+      document.body.querySelector('[data-testid="reimburse-confirm"]').click()
+      await flush()
+      const dialog = () =>
+        document.body.querySelector('[data-testid="reimburse-dialog"]')
+      expect(dialog().textContent).toContain('Only $200.00 is owed')
+      answers.reimburse_options = options(200)
+      await click('Refresh')
+      expect(dialog()).toBeTruthy()
+      expect(dialog().textContent).not.toContain('Only $200.00 is owed')
+      expect(
+        dialog().querySelector(
+          '[data-field="amount"] input, input[type="number"]',
+        ).value,
+      ).toBe('200')
+    })
+  })
+})
+
+// Gastos pages with a mocked doco.workspaces.payables transport: the queue,
+// a bill the worker can pay, one they must ask about, and a draft to register.
+describe('gastosPages', () => {
+  beforeAll(() => useStubs('gastosPages'))
+
+  const calls = []
+
+  let answers
+
+  const flush = async () => {
+    for (let i = 0; i < 6; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await nextTick()
+    }
+  }
+
+  const bill = (extra = {}) => ({
+    doctype: 'Purchase Invoice',
+    name: 'PI-1',
+    party: 'Renta Local',
+    bill_no: 'F-77',
+    company: 'Doco',
+    date: '2026-10-01',
+    due_date: '2026-10-07',
+    currency: 'MXN',
+    total: 1000,
+    paid: 400,
+    outstanding_amount: 600,
+    docstatus: 1,
+    overdue: false,
+    modified: '2026-10-06 10:00:00',
+    items: [{ item_name: 'Renta', qty: 1, uom: 'Mes', amount: 1000 }],
+    item_count: 1,
+    has_xml: false,
+    ...extra,
+  })
+
+  let app, root
+
+  async function mountAt(path) {
+    const router = createRouter({
+      history: createMemoryHistory('/crm'),
+      routes: [
+        { path: '/gastos', name: 'Gastos', component: Gastos },
+        {
+          path: '/gastos/factura/:name',
+          name: 'GastoFactura',
+          component: GastoFactura,
+          props: true,
+        },
+        {
+          path: '/compras/orden/:name',
+          name: 'CompraOrden',
+          component: Gastos,
+        },
+        { path: '/compras', name: 'Compras', component: Gastos },
+        {
+          path: '/compras/factura/:name',
+          name: 'CompraFactura',
+          component: GastoFactura,
+          props: true,
+        },
+      ],
+    })
+    router.push(path)
+    await router.isReady()
+    root = document.createElement('div')
+    document.body.appendChild(root)
+    app = createApp({ template: '<RouterView />' })
+    app.use(router)
+    app.config.globalProperties.__ = window.__
+    app.mount(root)
+    await flush()
+    return router
+  }
+
+  beforeEach(() => {
+    calls.length = 0
+    gastosBoot.value = null
+    registrations.value = []
+    vi.clearAllMocks()
+    window.__ = (text, values) =>
+      String(text).replace(/{(\d+)}/g, (match, i) => values?.[i] ?? match)
+    answers = {
+      get_capabilities: {
+        enabled: true,
+        user: 'pagos@example.test',
+        today: '2026-10-06',
+        capabilities: { read: true, submit: true, pay: true, bank: true },
+      },
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, init) => {
+        const method = String(url).split('.').pop()
+        calls.push([method, JSON.parse(init.body)])
+        const answer = answers[method]
+        return {
+          ok: answer !== undefined,
+          status: answer !== undefined ? 200 : 417,
+          json: async () =>
+            answer !== undefined ? { message: answer } : { exc_type: 'x' },
+        }
+      }),
     )
+  })
+
+  afterEach(() => {
+    // A pending registration keeps polling; emptied, the poll stops itself.
+    registrations.value = []
+    app?.unmount()
+    root?.remove()
+    vi.unstubAllGlobals()
+  })
+
+  describe('Gastos queue', () => {
+    it('lists bills owed, soonest due, with what is paid and the overdue count', async () => {
+      answers.queue = {
+        rows: [bill()],
+        has_more: false,
+        counts: {
+          'por-pagar': 1,
+          'por-registrar': 2,
+          vencidas: 0,
+          capped: false,
+          totals: [{ currency: 'MXN', amount: 600 }],
+        },
+      }
+      await mountAt('/gastos?chip=semana')
+      const queue = calls.find(([m]) => m === 'queue')[1]
+      expect(queue).toMatchObject({ segment: 'por-pagar', chip: 'semana' })
+      expect(root.textContent).toContain('Renta Local')
+      expect(root.textContent).toContain('Due tomorrow')
+      // jsdom's 1024 px window is a desktop: the table says what is paid as
+      // the bill's total beside its balance.
+      const cells = [...root.querySelector('[data-gastos-fila]').children].map(
+        (cell) => cell.textContent.trim(),
+      )
+      expect(cells[3]).toMatch(/1,000\.00/)
+      expect(cells[4]).toMatch(/600\.00/)
+      const link = root.querySelector('a[href*="/gastos/factura/PI-1"]')
+      expect(decodeURIComponent(link.getAttribute('href'))).toContain(
+        'list=/gastos?chip=semana',
+      )
+    })
+    it('the bar opens the budget only for whoever reads the plan', async () => {
+      answers.queue = {
+        rows: [],
+        has_more: false,
+        counts: { 'por-pagar': 0, 'por-registrar': 0, vencidas: 0, totals: [] },
+      }
+      answers.board = {
+        label: 'noviembre 2026',
+        lines: [{ key: 'gastos:' }],
+        totals: { expense: { pct: 2, state: 'ok' } },
+      }
+      await mountAt('/gastos')
+      expect(
+        root.querySelector('[data-testid="gastos-presupuesto"]'),
+      ).toBeNull()
+      expect(calls.some(([m]) => m === 'board')).toBe(false)
+      app.unmount()
+      root.remove()
+      gastosBoot.value = null
+      answers.get_capabilities.capabilities.presupuesto = true
+      await mountAt('/gastos')
+      await flush()
+      const door = root.querySelector('[data-testid="gastos-presupuesto"]')
+      expect(door).toBeTruthy()
+      expect(door.getAttribute('href')).toContain('/gastos/presupuesto')
+      expect(door.textContent).toContain('Budget for noviembre 2026')
+      expect(door.textContent).toContain('2 % used')
+    })
+    it('a held bill shows «On hold» in the list', async () => {
+      answers.queue = {
+        rows: [bill({ on_hold: true })],
+        has_more: false,
+        counts: { 'por-pagar': 1, 'por-registrar': 0, vencidas: 0, totals: [] },
+      }
+      await mountAt('/gastos')
+      expect(root.textContent).toContain('On hold')
+    })
+  })
+
+  describe('the bill opened from Compras › Facturas', () => {
+    const record = (fiscal, extra = {}) => ({
+      document: bill({ ...extra, fiscal }),
+      schedule: [],
+      orders: [],
+      payments: [],
+      assignments: [],
+      actions: [
+        { key: 'pay', allowed: true },
+        { key: 'bank', allowed: true },
+      ],
+    })
+
+    it('a bill with no CFDI says so, offers the upload, and the books mark it a ticket', async () => {
+      answers.invoice = record({
+        state: 'missing',
+        bill_ticket: false,
+        supplier_ticket: false,
+        can_mark: true,
+      })
+      answers.sin_cfdi = {
+        name: 'PI-1',
+        alcance: 'proveedor',
+        valor: 1,
+        fiscal: 'ticket',
+      }
+      await mountAt(
+        '/compras/factura/PI-1?list=%2Fcompras%3Fsegment%3Dpor-facturar%26foco%3DPI-1',
+      )
+      const row = root.querySelector('[data-testid="bill-fiscal"]')
+      expect(row.textContent).toContain('Missing CFDI')
+      // Without Archivos for this worker, Contador links it.
+      expect(row.querySelector('a[href^="/contador/cfdis?"]')).not.toBeNull()
+      row.querySelector('[data-sin-cfdi="proveedor"]').click()
+      await flush()
+      expect(calls.find(([m]) => m === 'sin_cfdi')?.[1]).toMatchObject({
+        name: 'PI-1',
+        alcance: 'proveedor',
+        valor: 1,
+      })
+      // Back returns to Facturas, not Gastos.
+      expect(
+        root.querySelector('[aria-label="Back to Compras"]'),
+      ).not.toBeNull()
+    })
+
+    it('a bill with its CFDI says so and offers no mark; a site without a fiscal adapter shows no CFDI row', async () => {
+      answers.invoice = record({
+        state: 'evidence',
+        bill_ticket: false,
+        supplier_ticket: false,
+        can_mark: true,
+      })
+      await mountAt('/gastos/factura/PI-1')
+      const row = root.querySelector('[data-testid="bill-fiscal"]')
+      expect(row.textContent).toContain('With CFDI')
+      expect(row.querySelector('[data-sin-cfdi]')).toBeNull()
+      app.unmount()
+      root.remove()
+      answers.invoice = record(null)
+      await mountAt('/gastos/factura/PI-1')
+      expect(root.querySelector('[data-testid="bill-fiscal"]')).toBeNull()
+    })
+
+    it('someone who keeps no books sees the state without the marks', async () => {
+      answers.invoice = record({
+        state: 'ticket',
+        bill_ticket: false,
+        supplier_ticket: true,
+        can_mark: false,
+      })
+      await mountAt('/gastos/factura/PI-1')
+      const row = root.querySelector('[data-testid="bill-fiscal"]')
+      expect(row.textContent).toContain('The supplier gives no CFDI')
+      expect(row.querySelector('[data-sin-cfdi]')).toBeNull()
+    })
+  })
+
+  describe('Gastos bill record', () => {
+    it('a payer sees the balance, Pagar and the bank status of each payment', async () => {
+      answers.invoice = {
+        document: bill(),
+        schedule: [],
+        orders: [{ name: 'PO-9' }],
+        payments: [
+          {
+            name: 'PE-1',
+            amount: 400,
+            currency: 'MXN',
+            posting_date: '2026-10-06',
+            reconciled: false,
+          },
+        ],
+        assignments: [],
+        actions: [
+          { key: 'pay', allowed: true },
+          { key: 'bank', allowed: true },
+        ],
+      }
+      await mountAt('/gastos/factura/PI-1')
+      expect(root.textContent).toMatch(/Paid .*400.* of/)
+      expect(root.textContent).toContain('Pay')
+      expect(root.textContent).toContain('Waiting for the bank movement')
+      const bank = root.querySelector('a[href^="/contador/bancos"]')
+      expect(bank.getAttribute('href')).toContain('return_to=%2Fcrm%2Fgastos')
+      expect(
+        root.querySelector('a[href*="/compras/orden/PO-9"]'),
+      ).not.toBeNull()
+    })
+
+    it('the bar names the supplier with its state and folio; Pagar leads and Escáner receives its goods', async () => {
+      answers.invoice = {
+        document: bill({ overdue: true }),
+        schedule: [],
+        orders: [],
+        payments: [],
+        assignments: [],
+        actions: [{ key: 'pay', allowed: true }],
+      }
+      answers.bill_warehouse = {
+        stock: true,
+        update_stock: true,
+        scanner: true,
+        can_open: true,
+        receipts: [],
+        warehouses: ['Tienda - GD'],
+        receive: { allowed: true, code: null, reason: null },
+        inbounds: [],
+        tasks: [],
+      }
+      await mountAt('/gastos/factura/PI-1')
+      expect(root.querySelector('[data-appbar-title]').textContent.trim()).toBe(
+        'Renta Local',
+      )
+      expect(
+        root.querySelector('[data-testid="bill-status"]').textContent,
+      ).toBe('Overdue')
+      expect(root.textContent).toContain('Bill F-77')
+      const [first] = root.querySelectorAll('[data-testid="bill-next"] button')
+      expect(first.dataset.step).toBe('pay')
+      expect(calls.find(([m]) => m === 'bill_warehouse')?.[1]).toEqual({
+        name: 'PI-1',
+      })
+      const receive = root.querySelector('a[href^="/scan/inbound?"]')
+      expect(receive.textContent).toContain('Verify and put away')
+      const url = new URL(receive.getAttribute('href'), 'https://x.invalid')
+      expect(url.searchParams.get('source_name')).toBe('PI-1')
+      expect(url.searchParams.get('return_to')).toBe('/crm/gastos/factura/PI-1')
+    })
+
+    it('a worker who cannot pay gets the reason and «Ask for approval», never a dead button', async () => {
+      answers.invoice = {
+        document: bill(),
+        schedule: [],
+        orders: [],
+        payments: [],
+        assignments: [{ user: 'jefa@example.test', full_name: 'Jefa' }],
+        actions: [
+          {
+            key: 'pay',
+            allowed: false,
+            reason: 'Los pagos los hace un administrador de cuentas.',
+            fallback: 'pay',
+          },
+        ],
+      }
+      await mountAt('/gastos/factura/PI-1')
+      expect(root.textContent).toContain(
+        'Los pagos los hace un administrador de cuentas.',
+      )
+      const buttons = [...root.querySelectorAll('button')].map((b) =>
+        b.textContent.trim(),
+      )
+      expect(buttons).toContain('Ask for approval')
+      expect(buttons).not.toContain('Pay')
+      expect(root.textContent).toContain('Waiting on: Jefa')
+    })
+
+    it('a held bill says why; an Accounts Manager releases it and then can pay', async () => {
+      const held = {
+        document: bill({ on_hold: true, release_date: '2026-10-11' }),
+        schedule: [],
+        orders: [],
+        payments: [],
+        assignments: [],
+        actions: [
+          {
+            key: 'pay',
+            allowed: false,
+            reason: 'Esta factura está retenida hasta el 11-10-2026.',
+            fallback: 'release',
+          },
+        ],
+      }
+      answers.invoice = held
+      answers.release_hold = { name: 'PI-1', on_hold: false }
+      await mountAt('/gastos/factura/PI-1')
+      expect(root.textContent).toContain('retenida hasta el 11-10-2026')
+      expect(root.textContent).toContain('On hold')
+      const buttons = () => [...root.querySelectorAll('button')]
+      expect(buttons().map((b) => b.textContent.trim())).not.toContain('Pay')
+      answers.invoice = {
+        ...held,
+        document: bill(),
+        actions: [{ key: 'pay', allowed: true }],
+      }
+      buttons()
+        .find((b) => b.textContent.trim() === 'Release hold')
+        .click()
+      await flush()
+      const release = calls.find(([m]) => m === 'release_hold')[1]
+      expect(release).toMatchObject({ name: 'PI-1' })
+      expect(release.request_id).toBeTruthy()
+      expect(root.textContent).toContain('Hold released')
+      expect(buttons().map((b) => b.textContent.trim())).toContain('Pay')
+    })
+
+    it('someone who cannot release a held bill asks for a review', async () => {
+      answers.invoice = {
+        document: bill({ on_hold: true }),
+        schedule: [],
+        orders: [],
+        payments: [],
+        assignments: [],
+        actions: [
+          {
+            key: 'pay',
+            allowed: false,
+            reason: 'Esta factura está retenida.',
+            fallback: 'review',
+          },
+        ],
+      }
+      await mountAt('/gastos/factura/PI-1')
+      const labels = [...root.querySelectorAll('button')].map((b) =>
+        b.textContent.trim(),
+      )
+      expect(labels).toContain('Ask for a review')
+      expect(labels).not.toContain('Release hold')
+    })
+
+    it('«Pagar» shows the account the bill pays from and the rate it posts', async () => {
+      answers.invoice = {
+        document: bill({ currency: 'USD' }),
+        schedule: [],
+        orders: [],
+        payments: [],
+        assignments: [],
+        actions: [{ key: 'pay', allowed: true }],
+      }
+      answers.pay_options = {
+        name: 'PI-1',
+        outstanding_amount: 100,
+        currency: 'USD',
+        company_currency: 'MXN',
+        today: '2026-10-06',
+        accounts: [
+          {
+            account: 'Banco - X',
+            label: 'Banco',
+            type: 'Bank',
+            currency: 'MXN',
+          },
+        ],
+        other_currency: [
+          {
+            account: 'Euros - X',
+            label: 'Euros',
+            type: 'Bank',
+            currency: 'EUR',
+          },
+        ],
+        fixed_by: 'Transferencia',
+        refusal: null,
+        exchange_rate: {
+          from: 'USD',
+          to: 'MXN',
+          rate: 18.5,
+          date: '2026-10-06',
+          missing: null,
+        },
+        can_pay: true,
+        needs_setup: false,
+      }
+      await mountAt('/gastos/factura/PI-1')
+      ;[...root.querySelectorAll('button')]
+        .find((b) => b.textContent.trim() === 'Pay')
+        .click()
+      await flush()
+      const text = document.body.textContent
+      expect(text).toContain(
+        'set to be paid by Transferencia, so it is paid from Banco',
+      )
+      expect(text).toContain('Exchange rate (USD to MXN)')
+      expect(text).toContain('Rate on file for 2026-10-06: 18.5')
+      expect(text).toContain('1,850')
+      expect(text).toContain('Euros · EUR')
+      const account = document.body.querySelector('[role="combobox"]')
+      expect(account.hasAttribute('disabled')).toBe(true)
+    })
+
+    it('a draft offers «Review and register»', async () => {
+      answers.invoice = {
+        document: bill({ docstatus: 0, paid: 0, outstanding_amount: 0 }),
+        schedule: [],
+        orders: [],
+        payments: [],
+        assignments: [],
+        actions: [{ key: 'submit', allowed: true }],
+      }
+      await mountAt('/gastos/factura/PI-1')
+      expect(root.textContent).toContain('Review and register')
+      expect(root.textContent).toContain('Draft')
+    })
+
+    const draft = (extra = {}) => ({
+      document: bill({ docstatus: 0, paid: 0, outstanding_amount: 0 }),
+      schedule: [],
+      orders: [],
+      payments: [],
+      assignments: [],
+      actions: [{ key: 'submit', allowed: true }],
+      ...extra,
+    })
+    const press = async (label) => {
+      const button = [...document.body.querySelectorAll('button')].find(
+        (b) => b.textContent.trim() === label,
+      )
+      button.click()
+      await flush()
+    }
+
+    it('«Register» queues in the background and frees the page at once', async () => {
+      answers.invoice = draft()
+      answers.submit_bill = { name: 'PI-1', docstatus: 0, queued: true }
+      await mountAt('/gastos/factura/PI-1')
+      await press('Review and register')
+      expect(document.body.textContent).toContain(
+        'It registers in the background',
+      )
+      await press('Register')
+      const sent = calls.find(([m]) => m === 'submit_bill')[1]
+      expect(sent).toMatchObject({ name: 'PI-1', background: 1 })
+      expect(sent.request_id).toBeTruthy()
+      expect(registrationOf('PI-1')).toMatchObject({
+        state: 'queued',
+        party: 'Renta Local',
+        total: 1000,
+      })
+      expect(root.textContent).toContain('Registering…')
+      expect(root.textContent).toContain('Back to Gastos')
+      expect(root.textContent).not.toContain('Review and register')
+      expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+    })
+
+    it('a bill opened from its order goes back to the order once registered', async () => {
+      answers.invoice = draft()
+      answers.submit_bill = { name: 'PI-1', docstatus: 0, queued: true }
+      const router = await mountAt(
+        '/gastos/factura/PI-1?return_to=%2Fcrm%2Fcompras%2Forden%2FPO-1&return_label=Compras',
+      )
+      await press('Review and register')
+      await press('Register')
+      expect(router.currentRoute.value.path).toBe('/compras/orden/PO-1')
+    })
+
+    it('a bill drafted from a capture stays on screen once registered', async () => {
+      // Captured from Compras: that list shows orders, never this bill.
+      answers.invoice = draft()
+      answers.submit_bill = { name: 'PI-1', docstatus: 0, queued: true }
+      const router = await mountAt(
+        '/gastos/factura/PI-1?return_to=%2Fcrm%2Fcompras&return_label=Compras&captura=CAP-2026-00056',
+      )
+      await press('Review and register')
+      await press('Register')
+      expect(router.currentRoute.value.path).toBe('/gastos/factura/PI-1')
+      expect(root.textContent).toContain('Registering…')
+      expect(root.textContent).toContain('Back to Compras')
+    })
+
+    const refused = (fix, message = 'Supplier Renta Local is disabled') =>
+      draft({ registration: { state: 'failed', message, fix } })
+
+    it('a deactivated supplier: «Activate supplier and register» in one step', async () => {
+      answers.invoice = refused({
+        kind: 'supplier_disabled',
+        supplier: 'SUP-1',
+        supplier_name: 'Renta Local',
+        can_fix: true,
+      })
+      answers.fix_and_register = { name: 'PI-1', docstatus: 0, queued: true }
+      await mountAt('/gastos/factura/PI-1')
+      expect(root.textContent).toContain(
+        'The supplier Renta Local is deactivated',
+      )
+      // The card carries the way on; no second «Review and register» beside it.
+      expect(root.textContent).not.toContain('Review and register')
+      await press('Activate supplier and register')
+      const sent = calls.find(([m]) => m === 'fix_and_register')[1]
+      expect(sent).toMatchObject({ name: 'PI-1', fix: 'supplier_disabled' })
+      expect(registrationOf('PI-1').state).toBe('queued')
+    })
+
+    it('a fix this worker cannot make offers the ask, with what ERPNext said', async () => {
+      answers.invoice = refused({
+        kind: 'supplier_disabled',
+        supplier: 'SUP-1',
+        supplier_name: 'Renta Local',
+        can_fix: false,
+      })
+      await mountAt('/gastos/factura/PI-1')
+      expect(root.textContent).toContain('Supplier Renta Local is disabled')
+      expect(root.textContent).toContain('whoever manages suppliers')
+      expect(root.textContent).toContain('Ask someone to activate it')
+      expect(root.textContent).not.toContain('Activate supplier and register')
+    })
+
+    it('a closed period: pick an open date, then change it and register', async () => {
+      answers.invoice = refused(
+        {
+          kind: 'closed_period',
+          posting_date: '2026-10-01',
+          suggested_date: '2026-10-06',
+          can_fix: true,
+        },
+        'You cannot create a Purchase Invoice within the closed Accounting Period Oct',
+      )
+      answers.fix_and_register = { name: 'PI-1', docstatus: 0, queued: true }
+      await mountAt('/gastos/factura/PI-1')
+      expect(root.textContent).toContain('falls in a closed accounting period')
+      await press('Change the date and register')
+      const sent = calls.find(([m]) => m === 'fix_and_register')[1]
+      expect(sent).toMatchObject({
+        fix: 'closed_period',
+        posting_date: '2026-10-06',
+      })
+    })
+
+    it('anything else: ERPNext’s sentence, «Try again» and the review ask', async () => {
+      answers.invoice = refused(
+        { kind: 'other' },
+        'Expense account is mandatory',
+      )
+      await mountAt('/gastos/factura/PI-1')
+      expect(root.textContent).toContain('The bill could not be registered')
+      expect(root.textContent).toContain('Expense account is mandatory')
+      expect(root.textContent).toContain('Try again')
+      expect(root.textContent).toContain('Ask for a review')
+    })
+
+    it('the review ask never goes back to the one asking', async () => {
+      answers.invoice = refused(
+        { kind: 'other' },
+        'Expense account is mandatory',
+      )
+      answers.approval_options = {
+        candidates: [],
+        fallback: null,
+        fallback_to: [],
+      }
+      await mountAt('/gastos/factura/PI-1')
+      await press('Ask for a review')
+      expect(document.body.textContent).toContain(
+        'the request would come back to you',
+      )
+      const send = document.body.querySelector('[data-testid="approval-send"]')
+      expect(send.disabled).toBe(true)
+    })
+  })
+
+  describe('background registrations', () => {
+    it('the realtime outcome settles the bill and says so, once', async () => {
+      const handlers = {}
+      const socket = { on: (event, fn) => (handlers[event] = fn) }
+      upsertRegistration({
+        name: 'PI-9',
+        party: 'Renta Local',
+        total: 500,
+        currency: 'MXN',
+        state: 'queued',
+        startedAt: Date.now(),
+      })
+      answers.registration = { name: 'PI-9', state: 'queued' }
+      watchRegistrations({ socket })
+      await flush()
+      const changed = vi.fn()
+      window.addEventListener(REGISTRATION_CHANGED, changed)
+      handlers[REGISTRATION_EVENT]({ name: 'PI-9', state: 'done' })
+      handlers[REGISTRATION_EVENT]({ name: 'PI-9', state: 'done' })
+      window.removeEventListener(REGISTRATION_CHANGED, changed)
+      expect(registrationOf('PI-9').state).toBe('done')
+      expect(changed).toHaveBeenCalledTimes(1)
+      expect(toast.success).toHaveBeenCalledTimes(1)
+      expect(toast.success.mock.calls[0][0]).toContain('Renta Local')
+    })
+
+    it('a refusal stays until dismissed, with the server sentence', async () => {
+      upsertRegistration({
+        name: 'PI-8',
+        party: 'Renta Local',
+        state: 'queued',
+        startedAt: Date.now(),
+      })
+      answers.registration = {
+        name: 'PI-8',
+        state: 'failed',
+        message: 'Accounting Period is closed',
+      }
+      watchRegistrations({})
+      await flush()
+      expect(registrationOf('PI-8')).toMatchObject({
+        state: 'failed',
+        message: 'Accounting Period is closed',
+      })
+      expect(toast.error.mock.calls[0][0]).toContain(
+        'Accounting Period is closed',
+      )
+    })
+  })
+})
+
+// «Pagar» keeps two dates apart: the bank's (reference) and the books'
+// (posting), and names how it was paid. Both reach the server only when set,
+// so a payment sent before this form existed replays exactly as first sent.
+describe('gastosPaymentDates', async () => {
+  beforeAll(() => useStubs('gastosPaymentDates'))
+
+  let restoreTranslate
+  beforeAll(() => {
+    restoreTranslate = globalThis.__
+    globalThis.__ = (text, args = []) =>
+      text.replace(/\{(\d+)\}/g, (_, i) => String(args[Number(i)]))
+  })
+  afterAll(() => {
+    globalThis.__ = restoreTranslate
+  })
+
+  const { booksFields, defaultMode, payBill, payMissing, bulkPayMissing } =
+    await import('@/composables/useGastos')
+
+  const { default: PaymentDates } = await import(
+    '@/components/gastos/PaymentDates.vue'
+  )
+
+  describe('Gastos payment dates and mode', () => {
+    it('sends the books date and mode only when set', async () => {
+      expect(booksFields({})).toEqual({})
+      expect(
+        booksFields({ posting_date: '2026-03-02', mode_of_payment: 'SPEI' }),
+      ).toEqual({ posting_date: '2026-03-02', mode_of_payment: 'SPEI' })
+      sessionStorage.clear()
+      const api = vi.fn().mockResolvedValue({ payment_entry: 'PE-1' })
+      await payBill(api, 'PINV-1', {
+        account: 'Banco',
+        amount: 10,
+        reference_date: '2026-03-01',
+        posting_date: '2026-03-02',
+        mode_of_payment: 'SPEI',
+      })
+      expect(api.mock.calls[0][1]).toMatchObject({
+        name: 'PINV-1',
+        reference_date: '2026-03-01',
+        posting_date: '2026-03-02',
+        mode_of_payment: 'SPEI',
+      })
+    })
+
+    it('picks the bill mode, else the account only mode', () => {
+      const options = { modes: { Banco: ['SPEI'], Caja: ['Efectivo', 'Vale'] } }
+      expect(defaultMode(options, 'Banco', '')).toBe('SPEI')
+      expect(defaultMode(options, 'Caja', '')).toBe('')
+      expect(defaultMode(options, 'Caja', 'Efectivo')).toBe('Efectivo')
+    })
+
+    it('asks for the books date like any other field', () => {
+      const options = { accounts: [{ account: 'Caja', type: 'Cash' }] }
+      expect(
+        payMissing(
+          { account: 'Caja', amount: 5, reference_date: '2026-03-01' },
+          options,
+        ),
+      ).toEqual(['posting_date'])
+      expect(
+        bulkPayMissing({ account: 'Caja', reference_date: '2026-03-01' }, [
+          { account: 'Caja', type: 'Cash' },
+        ]),
+      ).toEqual(['posting_date'])
+    })
+
+    it('shows both dates; the books date follows the bank date until set apart', async () => {
+      const reference = ref('2026-10-26')
+      const posting = ref('2026-10-26')
+      const mode = ref('')
+      const el = document.createElement('div')
+      const app = createApp({
+        render: () =>
+          h(PaymentDates, {
+            options: { today: '2026-10-26', modes: { Banco: ['SPEI'] } },
+            account: 'Banco',
+            referenceDate: reference.value,
+            'onUpdate:referenceDate': (v) => (reference.value = v),
+            postingDate: posting.value,
+            'onUpdate:postingDate': (v) => (posting.value = v),
+            mode: mode.value,
+            'onUpdate:mode': (v) => (mode.value = v),
+          }),
+      })
+      app.config.globalProperties.__ = globalThis.__
+      app.mount(el)
+      await nextTick()
+      const labels = [...el.querySelectorAll('label')].map(
+        (n) => n.dataset.label,
+      )
+      expect(labels).toEqual([
+        'Date on the bank or receipt',
+        'Posting date (in the books)',
+        'Mode of payment',
+      ])
+      expect(mode.value).toBe('SPEI')
+      reference.value = '2026-03-02'
+      await nextTick()
+      await nextTick()
+      expect(posting.value).toBe('2026-03-02')
+      expect(el.querySelector('[data-posting-hint]').textContent).toContain(
+        'on 2026-03-02, not today',
+      )
+      posting.value = '2026-03-05'
+      await nextTick()
+      reference.value = '2026-03-01'
+      await nextTick()
+      await nextTick()
+      expect(posting.value).toBe('2026-03-05')
+      app.unmount()
+    })
   })
 })

@@ -1,0 +1,545 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createApp, effectScope, nextTick, ref } from 'vue'
+import { activityLabel, activityState } from '@/utils/activityState'
+
+const h = vi.hoisted(() => ({
+  requests: [],
+  activityRows: [],
+  handlers: {},
+  addon: null,
+  whatsapp: null,
+  manual: null,
+}))
+
+vi.mock('@/utils/crmCapabilities', () => ({ addonAvailable: h.addon }))
+
+vi.mock('@/composables/whatsapp', () => ({
+  whatsappEnabled: h.whatsapp,
+  whatsappManual: h.manual,
+  whatsappModeKnown: { value: true },
+}))
+
+vi.mock('@/composables/inbox', () => ({
+  catalogOpen: false,
+  openCatalog: () => {},
+}))
+
+vi.mock('@/utils', () => ({ startCase: (s) => s }))
+
+vi.mock('@/stores/users', () => ({
+  usersStore: () => ({ getUser: () => ({ full_name: 'Fictional user' }) }),
+}))
+
+vi.mock('@/stores/global', () => ({
+  globalStore: () => ({
+    $socket: {
+      on: (name, fn) => {
+        h.handlers[name] = fn
+      },
+      off: (name) => {
+        delete h.handlers[name]
+      },
+      emit: () => {},
+    },
+  }),
+}))
+
+vi.mock('@/composables/useTimelinePreferences', () => ({
+  useTimelinePreferences: () => ({ isNewestFirst: false }),
+}))
+
+vi.mock('@/data/document', () => ({
+  useDocument: () => ({ document: { doc: {}, reload: () => {} } }),
+}))
+
+vi.mock('vue-router', () => ({ useRoute: () => ({ hash: '' }) }))
+
+vi.mock('@framework/ui', () => ({
+  useTelemetry: () => ({ capture: () => {} }),
+}))
+
+vi.mock('frappe-ui', async () => {
+  const { reactive } = await import('vue')
+  return {
+    Button: {
+      inheritAttrs: false,
+      emits: ['click'],
+      template: '<button @click="$emit(\'click\')" />',
+    },
+    Tooltip: { inheritAttrs: false, template: '<span />' },
+    toast: { error: () => {} },
+    createResource: (options) => {
+      const request = (params) => {
+        h.requests.push({
+          url: options.url,
+          params: params ?? options.params,
+          cache: options.cache,
+        })
+        return Promise.resolve()
+      }
+      if (options.auto) request(options.params)
+      return reactive({
+        data:
+          options.url === 'crm.api.activities.get_activities'
+            ? options.transform([h.activityRows, [], [], [], []])
+            : null,
+        loading: false,
+        fetch: request,
+        reload: request,
+        submit: request,
+      })
+    },
+  }
+})
+
+vi.mock('@/components/Activities/ActivityHeader.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Activities/EmailArea.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Activities/CommentArea.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Activities/CallArea.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Activities/NoteArea.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Activities/TaskArea.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Activities/AttachmentArea.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Activities/DataFields.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/UserAvatar.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Icons/ActivityIcon.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Icons/EmailIcon.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Icons/DetailsIcon.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Icons/CalendarIcon.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Icons/PhoneIcon.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Icons/NoteIcon.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Icons/TaskIcon.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Icons/AttachmentIcon.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Icons/WhatsAppIcon.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Activities/EventArea.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Activities/WhatsAppArea.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Activities/WhatsAppBox.vue', () => ({
+  default: { inheritAttrs: false, template: '<span data-api-box />' },
+}))
+
+vi.mock('@/components/Activities/WhatsAppManualBox.vue', () => ({
+  default: { inheritAttrs: false, template: '<span data-manual-box />' },
+}))
+
+vi.mock('@/components/Activities/MessengerArea.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Activities/MessengerBox.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/doco/inbox/CatalogPicker.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Icons/LoadingIndicator.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/ListViews/EmptyState.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Icons/LeadsIcon.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Icons/DealsIcon.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Icons/DotIcon.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Icons/CommentIcon.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Icons/SelectIcon.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Icons/MissedCallIcon.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Icons/DeclinedCallIcon.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Icons/InboundCallIcon.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Icons/OutboundCallIcon.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/FadedScrollableDiv.vue', () => ({
+  default: { inheritAttrs: false, template: '<div><slot /></div>' },
+}))
+
+vi.mock('@/components/CommunicationArea.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Modals/WhatsappTemplateSelectorModal.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Activities/WhatsappTemplateReview.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/doco/ConversationReviewStrip.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/doco/inbox/ConversationAutoAckStrip.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Activities/AllModals.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/FilesUploader/FilesUploader.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+vi.mock('@/components/Activities/TimelineTimestamp.vue', () => ({
+  default: { inheritAttrs: false, template: '<span />' },
+}))
+
+// Mount the real Activities controller with presentation children stubbed.
+// Assert requests and realtime behavior, not source text or copied conditions.
+describe('activitiesStandalone', () => {
+  let app, container, scope
+
+  h.addon = ref(false)
+
+  h.whatsapp = ref(false)
+
+  h.manual = ref(false)
+
+  beforeEach(() => {
+    h.requests = []
+    h.activityRows = []
+    h.handlers = {}
+    h.addon.value = false
+    h.whatsapp.value = false
+    h.manual.value = false
+    scope = effectScope()
+  })
+
+  afterEach(() => {
+    app?.unmount()
+    app = null
+    container?.remove()
+    scope.stop()
+  })
+
+  async function mountActivities(
+    addon,
+    whatsapp,
+    title = 'Activity',
+    doctype = 'CRM Deal',
+  ) {
+    h.addon.value = addon
+    h.whatsapp.value = whatsapp
+    // reset module so each instance gets this test's capability refs.
+    vi.resetModules()
+    const { default: Activities } = await import(
+      '@/components/Activities/Activities.vue'
+    )
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    app = createApp(Activities, {
+      doctype,
+      docname: 'fictional-deal',
+      tabs: [{ name: title }],
+    })
+    app.config.globalProperties.__ = globalThis.__
+    app.config.warnHandler = () => {}
+    app.mount(container)
+    await nextTick()
+  }
+
+  describe('native Activities with optional messaging', () => {
+    it.each(['CRM Lead', 'CRM Deal'])(
+      'keeps %s activity and WhatsApp resources scoped to their parent type',
+      async (doctype) => {
+        await mountActivities(false, true, 'WhatsApp', doctype)
+        expect(
+          h.requests.find((r) => r.url === 'crm.api.activities.get_activities'),
+        ).toMatchObject({
+          params: { name: 'fictional-deal', doctype },
+          cache: ['activity', doctype, 'fictional-deal'],
+        })
+        expect(
+          h.requests.find(
+            (r) => r.url === 'crm.api.whatsapp.get_whatsapp_messages',
+          ),
+        ).toMatchObject({
+          params: {
+            reference_name: 'fictional-deal',
+            reference_doctype: doctype,
+          },
+          cache: ['whatsapp_messages', doctype, 'fictional-deal'],
+        })
+      },
+    )
+
+    it('core and clinic-only views load native activities without optional requests, including realtime', async () => {
+      await mountActivities(false, false)
+      expect(h.requests.map((r) => r.url)).toEqual([
+        'crm.api.activities.get_activities',
+      ])
+      for (const event of [
+        'whatsapp_message',
+        'messenger_message',
+        'doco_marketing:thread_update',
+      ]) {
+        h.handlers[event]?.({
+          reference_doctype: 'CRM Deal',
+          reference_name: 'fictional-deal',
+        })
+      }
+      expect(h.requests.map((r) => r.url)).toEqual([
+        'crm.api.activities.get_activities',
+      ])
+    })
+
+    it('manual WhatsApp shows only the wa.me composer and never loads API messages', async () => {
+      h.manual.value = true
+      await mountActivities(false, false, 'WhatsApp')
+      expect(container.querySelector('[data-manual-box]')).not.toBeNull()
+      expect(container.querySelector('[data-api-box]')).toBeNull()
+      expect(
+        h.requests.some((r) => r.url.startsWith('crm.api.whatsapp.')),
+      ).toBe(false)
+    })
+
+    it('API WhatsApp never shows the manual composer', async () => {
+      await mountActivities(false, true, 'WhatsApp')
+      expect(container.querySelector('[data-api-box]')).not.toBeNull()
+      expect(container.querySelector('[data-manual-box]')).toBeNull()
+    })
+
+    it('configured WhatsApp works without starting marketing resources', async () => {
+      await mountActivities(false, true, 'WhatsApp')
+      expect(
+        h.requests.some(
+          (r) => r.url === 'crm.api.whatsapp.get_whatsapp_messages',
+        ),
+      ).toBe(true)
+      expect(h.requests.some((r) => r.url.startsWith('doco_marketing.'))).toBe(
+        false,
+      )
+      h.handlers.whatsapp_message({
+        reference_doctype: 'CRM Deal',
+        reference_name: 'fictional-deal',
+      })
+      expect(h.requests.some((r) => r.url.startsWith('doco_marketing.'))).toBe(
+        false,
+      )
+    })
+
+    it('installed marketing retains its extra resources and realtime refresh', async () => {
+      await mountActivities(true, true, 'WhatsApp')
+      expect(
+        h.requests.some(
+          (r) => r.url === 'doco_marketing.api.inbox.get_contact_refs',
+        ),
+      ).toBe(true)
+      const before = h.requests.filter((r) =>
+        r.url.endsWith('get_communications'),
+      ).length
+      h.handlers.messenger_message({ reference_name: 'fictional-deal' })
+      expect(
+        h.requests.filter((r) => r.url.endsWith('get_communications')),
+      ).toHaveLength(before + 1)
+    })
+  })
+
+  function fieldChange(field, oldValue, value, extra = {}) {
+    return {
+      activity_type: 'changed',
+      creation: '2026-09-26 12:00:00',
+      owner: 'fictional@example.invalid',
+      is_lead: false,
+      data: { field, field_label: field, old_value: oldValue, value, ...extra },
+    }
+  }
+
+  describe('native Activities history presentation', () => {
+    it('keeps a withheld change readable without empty from/to labels or leaking supplied values', async () => {
+      h.activityRows = [
+        fieldChange('Status', 'PRIVATE-OLD', 'PRIVATE-NEW', {
+          values_withheld: true,
+        }),
+        fieldChange('Description', 'Before', 'After'),
+      ]
+      await mountActivities(false, false)
+      expect(historyParts('Status')).toEqual([
+        'Fictional user',
+        'changed',
+        'Status',
+        '(Valores históricos ocultos)',
+      ])
+      expect(historyParts('Description')).toEqual([
+        'Fictional user',
+        'changed',
+        'Description',
+        'from',
+        'Before',
+        'to',
+        'After',
+      ])
+      expect(container.textContent).not.toContain('PRIVATE-')
+    })
+
+    it('renders withheld and permitted changes together after expanding a real group', async () => {
+      const status = fieldChange('Status', '', '', { values_withheld: true })
+      status.other_versions = [fieldChange('Description', 'Before', 'After')]
+      h.activityRows = [status]
+      await mountActivities(false, false)
+      expect(container.textContent).not.toContain('Valores históricos ocultos')
+      container.querySelector('.activities button').click()
+      await nextTick()
+      expect(historyParts('Status')).toEqual([
+        'Status',
+        'changed',
+        '(Valores históricos ocultos)',
+      ])
+      expect(historyParts('Description')).toEqual([
+        'Description',
+        'changed',
+        'Before',
+        'to',
+        'After',
+      ])
+      expect(
+        container.textContent.match(/Valores históricos ocultos/g),
+      ).toHaveLength(1)
+    })
+  })
+
+  function historyParts(label) {
+    const field = [...container.querySelectorAll('span')].find(
+      (element) => element.textContent.trim() === label,
+    )
+    expect(field).toBeDefined()
+    return [...field.parentElement.children]
+      .map((element) => element.textContent.replace(/\s+/g, ' ').trim())
+      .filter(Boolean)
+  }
+})
+
+// Next-activity colour state + label (utils/activityState.js). Frappe timestamps
+// are naive local strings, so every case here builds `now` as a local Date and
+// feeds naive strings — a UTC-parsed "…Z" would shift the day and break "Hoy".
+describe('activityState', () => {
+  // Friday 2026-09-11, 10:00 local.
+  const NOW = new Date(2026, 8, 11, 10, 0, 0)
+
+  it.each([
+    [null, 'none'],
+    ['', 'none'],
+    [undefined, 'none'],
+    ['nunca', 'none'], // unparseable: none, not a throw
+    ['2026-09-09 12:00:00', 'overdue'],
+    ['2026-09-11 09:59:00', 'overdue'], // earlier the same day
+    ['2026-09-11 15:00:00', 'today'],
+    ['2026-09-11 23:59:00', 'today'],
+    ['2026-09-12 00:30:00', 'planned'],
+    ['2026-12-01 09:00:00', 'planned'],
+  ])('activityState(%j) is %s', (at, state) => {
+    expect(activityState(at, NOW)).toBe(state)
+  })
+
+  it.each([
+    [null, ''],
+    ['nunca', ''],
+    ['2026-09-09 10:00:00', 'Vencida · 2 d'], // whole days overdue
+    ['2026-09-11 07:00:00', 'Vencida · 3 h'], // then hours inside the first day
+    ['2026-09-11 09:45:00', 'Vencida'], // then a bare label
+    ['2026-09-11 15:00:00', 'Hoy 15:00'],
+    ['2026-09-11 18:05:00', 'Hoy 18:05'],
+    ['2026-09-12 08:00:00', 'Mañana'],
+    ['2026-09-14 08:00:00', 'En 3 d'],
+    ['2026-09-18 08:00:00', 'En 7 d'],
+    ['2026-10-12 08:00:00', '12 oct'], // beyond a week, a short date
+    ['2027-01-03 08:00:00', '3 ene'],
+  ])('activityLabel(%j) is «%s»', (at, label) => {
+    expect(activityLabel(at, NOW)).toBe(label)
+  })
+
+  it('counts calendar days, not 24h blocks', () => {
+    // 22:00 today -> 01:00 tomorrow is 3 hours away but still "Mañana".
+    const lateNight = new Date(2026, 8, 11, 22, 0, 0)
+    expect(activityLabel('2026-09-12 01:00:00', lateNight)).toBe('Mañana')
+    expect(activityState('2026-09-12 01:00:00', lateNight)).toBe('planned')
+  })
+})

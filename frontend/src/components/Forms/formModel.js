@@ -1,5 +1,5 @@
 // Pure helpers for the Forms pages (list, builder, share). No Vue, no network:
-// unit-tested in tests/unit/formModel.test.js.
+// unit-tested in tests/unit/forms.test.js › formModel.
 
 export const BREAK_TYPES = ['Section Break', 'Column Break']
 export const PUBLIC_PREFIX = '/crm-form/'

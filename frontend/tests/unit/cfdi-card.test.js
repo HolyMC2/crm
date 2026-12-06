@@ -1,8 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
-import { readFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import CfdiCard from '../../src/components/archivos/CfdiCard.vue'
 import HuecosFiscales from '../../src/components/archivos/HuecosFiscales.vue'
 import ArchivosRegistroPanel from '../../src/components/archivos/ArchivosRegistroPanel.vue'
@@ -701,29 +698,5 @@ describe('Huecos fiscales', () => {
     expect(root.textContent).toContain(
       'No purchases without a CFDI. All in order.',
     )
-  })
-})
-
-describe('Spanish catalog', () => {
-  it('has an es entry for every string the CFDI card and the gaps queue show', () => {
-    const here = dirname(fileURLToPath(import.meta.url))
-    const po = readFileSync(resolve(here, '../../../crm/locale/es.po'), 'utf8')
-    const catalog = new Map()
-    for (const m of po.matchAll(
-      /^msgid "((?:[^"\\]|\\.)*)"\nmsgstr "((?:[^"\\]|\\.)*)"/gm,
-    ))
-      catalog.set(m[1], m[2])
-    for (const file of ['CfdiCard.vue', 'HuecosFiscales.vue']) {
-      const source = readFileSync(
-        resolve(here, '../../src/components/archivos', file),
-        'utf8',
-      )
-      const strings = [
-        ...source.matchAll(/__\(\s*(['"])((?:(?!\1).)+)\1/gs),
-      ].map((m) => m[2])
-      expect(strings.length, file).toBeGreaterThan(10)
-      for (const text of strings)
-        expect(catalog.get(text), `${file}: ${text}`).toBeTruthy()
-    }
   })
 })

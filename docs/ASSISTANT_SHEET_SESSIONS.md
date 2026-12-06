@@ -97,7 +97,7 @@ integration with its workspace for html graphs and stuff, autocomplete on / cmds
   No Lienzo: no inline files. No `compare` (doco before 2026-11-08): «Qué cambió» says the
   server's refusal in the row; the list and «Restaurar» still work.
 
-Tests: `tests/unit/assistantSessions.test.js`, `assistantAgenda.test.js`,
-`assistantAutocomplete.test.js`, `assistantCanvas.test.js`; doco
+Tests: `tests/unit/assistantWorkspace.test.js › assistantSessions`, `assistantWorkspace.test.js › assistantAgenda`,
+`assistantWorkspace.test.js › assistantAutocomplete`, `assistantWorkspace.test.js › assistantCanvas`; doco
 `assistant/test_shell_api.py`. Lease proof and shots:
 `~/muelle-host/asistente-program/evidence/S40a/`.

@@ -2,6 +2,12 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-06 — Unit specs a–g: one file per surface, the guards in one file, two flakes fixed (lane dieta-front-2; tests only, nothing to deploy)
+
+- **Tests:** the 266 vitest files under `frontend/tests/unit/[a-g]*` are 78: one file per surface (`cuenta`, `cuentaFacturacion`, `equipoPersona`, `efectivo`, `forms`, …), each former file a `describe` of its own with its own module stubs (`tests/unit/helpers/mockSwitch.js`); every merged file was checked to run the same cases as the files it replaces, all green. The source-text guards (colour tokens, checkbox radius, Dropdown Enter, the «all» chip, errorText) and the es-MX checks the whole-SPA scan cannot see (nav labels, chosen words such as «Campos», Mi cuenta's `t()`, no «+ IVA») are `tests/unit/guards.test.js`; `dailySpanish`'s route-by-route scan is part of `spanishCatalog`. Dropped: `fieldPropertyOverrides` (it tested a copy of `setFieldProperty` written inside the spec, never `src/data/script.js`), four es.po checks `spanishCatalog` already makes. `checkMandatory` and `activityState` are tables.
+- **Flakes:** Mi cuenta's facturación specs waited 3 s for a sheet whose async chunk compiled inside the wait (red under load); the chunks now compile once before the specs and a spec waits for the element. `bancosEstados` «Cómo llega» slept 150 ms for its async sheet; it waits for the sheet's call. `etiquetas` runs its debounces on a fake clock (12.6 s of sleeps → 1.2 s).
+- **Deploy:** none (tests, docs and comments). Rollback: revert.
+
 ## 2026-12-06 — «Hoy llegó» on Hoy; Avisos del asistente with Entradas, correo and push, the person's cap and «Ordenar mi correo» (lane resumen-diario, with doco and boat; not deployed)
 
 - **Hoy:** «Hoy llegó» (`components/hoy/HoyLlego.vue`, `utils/hoyLlego.js`, doco `ronda/api.hoy_llego`): what came in since yesterday, the same block the morning brief carries (each line opens its screen inside the app with the return to Hoy), and what waits with the same cards: «Hacerlo» runs the card as the person, the alarm puts it off until tomorrow's brief. Only where doco runs and the person has something there; a pull reads it again.

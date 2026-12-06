@@ -1,0 +1,1585 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createApp, h, nextTick } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import CompraOrden from '@/pages/CompraOrden.vue'
+import OrdenMasDatos from '@/components/compras/OrdenMasDatos.vue'
+import {
+  comprasBoot,
+  forgetCompanyData,
+  forgetSupplierData,
+  money,
+  moreFrom,
+  morePayload,
+  moreValues,
+} from '@/composables/useCompras'
+import { formatDay } from '@/utils/contactos'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import ApprovalAsk from '@/components/pendientes/ApprovalAsk.vue'
+import ApprovalList from '@/components/pendientes/ApprovalList.vue'
+import GastoFactura from '@/pages/GastoFactura.vue'
+import { gastosBoot } from '@/composables/useGastos'
+import {
+  parseQuery,
+  referenceTarget,
+  segmentEntries,
+  toQuery,
+} from '@/composables/usePendientes'
+import {
+  approvalTarget,
+  completeTo,
+  doneOf,
+  listPath,
+  ownerReturn,
+  requestText,
+  rowActions,
+} from '@/composables/useAprobaciones'
+import CompraEnvio from '@/pages/CompraEnvio.vue'
+import {
+  addStep,
+  blankRule,
+  chargeFor,
+  chargeRange,
+  chargeSummary,
+  normalizeState,
+  pickHint,
+  rangeRows,
+  removeStep,
+  ruleForm,
+  ruleMissing,
+  rulePayload,
+  ruleShape,
+  stateChip,
+  stateTitle,
+  stepLines,
+} from '@/composables/useEnvios'
+
+vi.mock('frappe-ui', async (importOriginal) => ({
+  ...(await importOriginal()),
+  toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
+}))
+
+// A confirmed purchase changes like Desk's Purchase Order does: its lines
+// («Cambiar artículos», never under what arrived), the supplier's confirmation
+// and the delivery date, and its state (hold with a reason, resume, close,
+// re-open); a draft's «Más datos» takes Desk's order data (contact, addresses,
+// currency, price list, project, cost center, incoterm).
+describe('compraOrdenCambios', () => {
+  const flush = async () => {
+    for (let i = 0; i < 6; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await nextTick()
+    }
+  }
+
+  const ROWS = [
+    {
+      name: 'r1',
+      item_code: 'FUNDA-A17',
+      item_name: 'Funda A17',
+      qty: 3,
+      uom: 'Pza',
+      stock_uom: 'Pza',
+      rate: 100,
+      price_list_rate: 100,
+      discount_percentage: 0,
+      amount: 300,
+      received_qty: 1,
+      remaining_qty: 2,
+      billed_amt: 0,
+      removable: false,
+    },
+    {
+      name: 'r2',
+      item_code: 'MICA-A17',
+      item_name: 'Mica A17',
+      qty: 2,
+      uom: 'Pza',
+      stock_uom: 'Pza',
+      rate: 40,
+      price_list_rate: 40,
+      discount_percentage: 0,
+      amount: 80,
+      received_qty: 0,
+      remaining_qty: 2,
+      billed_amt: 0,
+      removable: true,
+    },
+  ]
+
+  const change = (key, label, extra = {}) => ({
+    key,
+    label,
+    allowed: true,
+    reason: null,
+    resolve: null,
+    ...extra,
+  })
+
+  const order = (extra = {}, changes = []) => ({
+    document: {
+      doctype: 'Purchase Order',
+      name: 'PO-9',
+      party: 'Perfeccel',
+      supplier: 'PERFECCEL',
+      company: 'Tienda',
+      schedule_date: '2026-11-20',
+      docstatus: 1,
+      status: 'To Receive and Bill',
+      per_received: 20,
+      per_billed: 0,
+      grand_total: 380,
+      currency: 'MXN',
+      company_currency: 'MXN',
+      modified: '2026-11-11 10:00:00',
+      labels: {},
+      restricted: [],
+      ...extra,
+    },
+    rows: ROWS,
+    rows_scope: { total: 2, has_more: false },
+    receipts: { rows: [] },
+    bills: [],
+    actions: [],
+    changes,
+    followups: { rows: [] },
+  })
+
+  let answers, calls, app, root
+
+  beforeEach(() => {
+    comprasBoot.value = null
+    calls = []
+    window.__ = (text, values) =>
+      String(text).replace(/{(\d+)}/g, (match, i) => values?.[i] ?? match)
+    answers = {
+      get_capabilities: {
+        enabled: true,
+        user: 'compras@example.test',
+        capabilities: { confirm: true, receive: true },
+        scanner: { ready: true },
+      },
+      order: order({}, [
+        change('lines', 'Cambiar artículos'),
+        change('details', 'Confirmación y entrega'),
+        change('hold', 'Poner en espera'),
+        change('close', 'Cerrar compra'),
+      ]),
+      companies: [],
+      update_lines: { name: 'PO-9', docstatus: 1, modified: 'x' },
+      change_status: { name: 'PO-9', docstatus: 1, modified: 'x' },
+      save_confirmed: { name: 'PO-9', docstatus: 1, modified: 'x' },
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, init) => {
+        const method = String(url).split('.').pop()
+        calls.push([method, init?.body ? JSON.parse(init.body) : {}])
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ message: answers[method] ?? [] }),
+        }
+      }),
+    )
+  })
+
+  afterEach(() => {
+    app?.unmount()
+    root?.remove()
+    document.body.innerHTML = ''
+    vi.unstubAllGlobals()
+  })
+
+  async function mountOrder() {
+    const router = createRouter({
+      history: createMemoryHistory('/crm'),
+      routes: [
+        {
+          path: '/compras/orden/:name',
+          name: 'CompraOrden',
+          component: CompraOrden,
+          props: true,
+        },
+        ...['Compras', 'CompraSolicitud', 'CompraRecepcion', 'Gastos'].map(
+          (name) => ({
+            path: `/${name}/:name?`,
+            name,
+            component: { render: () => null },
+          }),
+        ),
+      ],
+    })
+    router.push('/compras/orden/PO-9')
+    await router.isReady()
+    root = document.createElement('div')
+    document.body.appendChild(root)
+    app = createApp({ template: '<RouterView />' })
+    app.use(router)
+    app.config.globalProperties.__ = window.__
+    app.mount(root)
+    await flush()
+  }
+
+  const sent = (method) => calls.filter(([name]) => name === method)
+
+  function type(input, value) {
+    input.value = String(value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+
+  async function openBolt() {
+    const bolt = root.querySelector('[data-testid="documentos-acciones"]')
+    bolt.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    bolt.click()
+    for (let i = 0; i < 50; i++) {
+      await flush()
+      if (document.querySelector('[data-testid="acciones"]')) return
+    }
+  }
+
+  const boltItem = (text) =>
+    [...document.querySelectorAll('[data-accion^="paso:"]')].find((el) =>
+      el.textContent.includes(text),
+    )
+
+  describe('a confirmed purchase', () => {
+    it('changes its lines from the hero, never under what arrived', async () => {
+      await mountOrder()
+      const button = root.querySelector('[data-testid="orden-cambiar-lineas"]')
+      expect(button.textContent).toContain('Cambiar artículos')
+      button.click()
+      await flush()
+      const sheet = document.querySelector('[data-testid="cambiar-lineas"]')
+      expect(sheet).not.toBeNull()
+      const save = document.querySelector('[data-testid="cambiar-guardar"]')
+      // Nothing changed yet.
+      expect(save.disabled).toBe(true)
+      // Only the line nothing arrived for can go.
+      expect(
+        document.querySelectorAll(
+          '[data-testid="cambiar-lineas"] [aria-label^="Remove"]',
+        ),
+      ).toHaveLength(1)
+      expect(sheet.textContent).toContain(
+        '1 Pza arrived: it cannot go under that.',
+      )
+
+      const funda = sheet.querySelector('[data-linea="FUNDA-A17"]')
+      const [amount] = funda.querySelectorAll('input')
+      type(amount, 0.5)
+      await flush()
+      expect(funda.textContent).toContain(
+        '1 already arrived: put at least that.',
+      )
+      expect(save.disabled).toBe(true)
+
+      type(amount, 5)
+      await flush()
+      expect(save.disabled).toBe(false)
+      expect(
+        document.querySelector('[data-testid="cambiar-total"]').textContent,
+      ).toContain('580')
+      const before = sent('order').length
+      save.click()
+      await flush()
+      const [, body] = sent('update_lines')[0]
+      expect(body.name).toBe('PO-9')
+      expect(body.modified).toBe('2026-11-11 10:00:00')
+      expect(body.items).toEqual([
+        {
+          name: 'r1',
+          item_code: 'FUNDA-A17',
+          qty: 5,
+          uom: 'Pza',
+          rate: 100,
+          discount_percentage: 0,
+        },
+        {
+          name: 'r2',
+          item_code: 'MICA-A17',
+          qty: 2,
+          uom: 'Pza',
+          rate: 40,
+          discount_percentage: 0,
+        },
+      ])
+      // Saved: the sheet closes and the purchase reads again.
+      expect(
+        document.querySelector('[data-testid="cambiar-lineas"]'),
+      ).toBeNull()
+      expect(sent('order').length).toBeGreaterThan(before)
+    })
+
+    it('a refusal shows in the sheet, beside what was typed', async () => {
+      answers.update_lines = undefined
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url, init) => {
+          const method = String(url).split('.').pop()
+          calls.push([method, init?.body ? JSON.parse(init.body) : {}])
+          if (method === 'update_lines')
+            return {
+              ok: false,
+              status: 417,
+              json: async () => ({
+                exc_type: 'ValidationError',
+                _server_messages: JSON.stringify([
+                  JSON.stringify({
+                    message: 'No se puede bajar de lo recibido.',
+                  }),
+                ]),
+              }),
+            }
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ message: answers[method] ?? [] }),
+          }
+        }),
+      )
+      await mountOrder()
+      root.querySelector('[data-testid="orden-cambiar-lineas"]').click()
+      await flush()
+      const mica = document.querySelector('[data-linea="MICA-A17"]')
+      type(mica.querySelectorAll('input')[0], 4)
+      await flush()
+      document.querySelector('[data-testid="cambiar-guardar"]').click()
+      await flush()
+      const sheet = document.querySelector('[data-testid="cambiar-lineas"]')
+      expect(sheet).not.toBeNull()
+      expect(
+        sheet.closest('[role="dialog"]')?.textContent ||
+          document.body.textContent,
+      ).toContain('No se puede bajar de lo recibido.')
+    })
+
+    it('goes on hold with its reason from the bolt; resume is one tap', async () => {
+      await mountOrder()
+      await openBolt()
+      boltItem('Poner en espera').click()
+      await flush()
+      const confirm = document.querySelector('[data-testid="estado-confirmar"]')
+      expect(confirm.textContent).toContain('Put on hold')
+      expect(confirm.disabled).toBe(true)
+      type(document.querySelector('.estado-motivo textarea'), 'Sin existencias')
+      await flush()
+      expect(confirm.disabled).toBe(false)
+      confirm.click()
+      await flush()
+      const [, body] = sent('change_status')[0]
+      expect(body).toMatchObject({
+        name: 'PO-9',
+        modified: '2026-11-11 10:00:00',
+        change: 'hold',
+        reason: 'Sin existencias',
+      })
+
+      answers.order = order({ status: 'On Hold' }, [
+        change('resume', 'Reanudar'),
+      ])
+      await mountOrder()
+      await openBolt()
+      boltItem('Reanudar').click()
+      await flush()
+      expect(sent('change_status').at(-1)[1]).toMatchObject({
+        change: 'resume',
+        reason: '',
+      })
+      expect(
+        document.querySelector('[data-testid="estado-confirmar"]'),
+      ).toBeNull()
+    })
+
+    it('a change that is not the worker’s asks someone instead', async () => {
+      answers.order = order({}, [
+        change('close', 'Cerrar compra', {
+          allowed: false,
+          reason: 'Solo quien confirma compras cambia su estado.',
+          resolve: {
+            kind: 'handoff',
+            action: 'review',
+            label: 'Pedir revisión',
+          },
+        }),
+      ])
+      answers.handoff_options = {
+        candidates: [{ user: 'gerente@example.test', full_name: 'Gerente' }],
+      }
+      await mountOrder()
+      expect(
+        root.querySelector('[data-testid="orden-cambiar-lineas"]'),
+      ).toBeNull()
+      await openBolt()
+      expect(boltItem('Cerrar compra')).toBeUndefined()
+      boltItem('Pedir revisión').click()
+      await flush()
+      expect(sent('change_status')).toHaveLength(0)
+      expect(sent('handoff_options').at(-1)[1]).toMatchObject({
+        action: 'review',
+      })
+      expect(document.body.textContent).toContain(
+        'Solo quien confirma compras cambia su estado.',
+      )
+    })
+
+    it('reads the supplier’s confirmation and Desk’s order data in its details', async () => {
+      answers.order = order({
+        order_confirmation_no: 'PERF-2231',
+        order_confirmation_date: '2026-11-11',
+        contact_person: 'Ana-PERFECCEL',
+        cost_center: 'Tienda - TD',
+        currency: 'USD',
+        company_currency: 'MXN',
+        conversion_rate: 18.5,
+        incoterm: 'FOB',
+        named_place: 'Manzanillo',
+        project: null,
+        labels: { contact_person: 'Ana Ruiz', cost_center: 'Tienda' },
+        restricted: ['project'],
+      })
+      await mountOrder()
+      const details = root.querySelector('[aria-labelledby="orden-datos"]')
+      const text = details.textContent
+      expect(text).toContain('PERF-2231')
+      expect(text).toContain('Ana Ruiz')
+      expect(text).not.toContain('Ana-PERFECCEL')
+      expect(text).toContain('FOB, Manzanillo')
+      expect(text).toContain('USD, 1 USD =')
+      expect(text).toContain('one you cannot see')
+    })
+  })
+
+  describe('«Más datos» on a draft', () => {
+    async function mountMas(props) {
+      root = document.createElement('div')
+      document.body.appendChild(root)
+      app = createApp({ render: () => h(OrdenMasDatos, props) })
+      app.config.globalProperties.__ = window.__
+      app.mount(root)
+      await flush()
+      root.querySelector('[data-testid="compra-mas-datos"] button').click()
+      await flush()
+    }
+
+    it('the supplier’s contact waits for the supplier; a hidden value stays', async () => {
+      await mountMas({
+        values: { ...moreFrom({}), restricted: ['cost_center'] },
+        company: 'Tienda',
+        supplier: '',
+      })
+      const contact = root.querySelector('[data-mas-campo="contact_person"]')
+      expect(contact.querySelector('input').disabled).toBe(true)
+      expect(contact.textContent).toContain('Choose the supplier first.')
+      expect(
+        root.querySelector('[data-mas-campo="cost_center"]').textContent,
+      ).toContain('Set to one you cannot see; it stays as it is.')
+      // A currency like the company's asks no rate.
+      expect(root.textContent).not.toContain('Exchange rate')
+    })
+
+    it('a foreign currency asks its rate', async () => {
+      await mountMas({
+        values: {
+          ...moreFrom({ currency: 'USD', company_currency: 'MXN' }),
+        },
+        company: 'Tienda',
+        supplier: 'PERFECCEL',
+      })
+      expect(root.textContent).toContain('Exchange rate')
+      expect(
+        root.querySelector('[data-mas-campo="contact_person"] input').disabled,
+      ).toBe(false)
+    })
+  })
+
+  describe('order data on the wire', () => {
+    it('only what the worker changed travels; a hidden value never does', () => {
+      const document = {
+        contact_person: 'Ana-PERFECCEL',
+        cost_center: 'Tienda - TD',
+        currency: 'MXN',
+        company_currency: 'MXN',
+        conversion_rate: 1,
+        labels: { contact_person: 'Ana Ruiz' },
+        restricted: ['project'],
+      }
+      const form = {
+        ...moreFrom(document),
+        more_base: moreValues(moreFrom(document)),
+      }
+      expect(form.contact_person_label).toBe('Ana Ruiz')
+      expect(morePayload(form)).toEqual({})
+      form.project = 'PROJ-1'
+      form.incoterm = 'FOB'
+      expect(morePayload(form)).toEqual({ incoterm: 'FOB' })
+      // Another currency drops the old rate: the day's is looked up.
+      form.currency = 'USD'
+      form.conversion_rate = ''
+      expect(morePayload(form)).toMatchObject({
+        currency: 'USD',
+        conversion_rate: null,
+      })
+    })
+
+    it('a new supplier drops the old contact without sending it; a new company clears its data', () => {
+      const document = {
+        contact_person: 'Ana-PERFECCEL',
+        supplier_address: 'Bodega-Billing',
+        shipping_address: 'Tienda-Shipping',
+        cost_center: 'Tienda - TD',
+      }
+      const form = {
+        ...moreFrom(document),
+        more_base: moreValues(moreFrom(document)),
+      }
+      forgetSupplierData(form)
+      expect([form.contact_person, form.supplier_address]).toEqual(['', ''])
+      expect(morePayload(form)).toEqual({})
+      forgetCompanyData(form)
+      expect(morePayload(form)).toEqual({
+        shipping_address: null,
+        cost_center: null,
+      })
+    })
+  })
+})
+
+// A purchase order reads its dates like the rest of the shell («jue, 15 oct»),
+// never as raw ISO («entrega 2026-10-15»).
+describe('compraOrdenDates', () => {
+  const flush = async () => {
+    for (let i = 0; i < 6; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await nextTick()
+    }
+  }
+
+  const ORDER = {
+    document: {
+      doctype: 'Purchase Order',
+      name: 'PUR-ORD-2026-00001',
+      party: 'Distribuidora Celular del Pacífico',
+      company: '_Test Retail MX',
+      set_warehouse: 'Stores - _TRMX',
+      schedule_date: '2026-10-15',
+      docstatus: 1,
+      status: 'To Receive and Bill',
+      grand_total: 2850,
+      currency: 'MXN',
+      modified: '2026-10-13 07:00:00',
+    },
+    rows: [],
+    rows_scope: { total: 0, has_more: false },
+    receipts: {
+      rows: [
+        {
+          name: 'MAT-PRE-2026-00001',
+          docstatus: 1,
+          posting_date: '2026-10-14',
+        },
+      ],
+    },
+    followups: {
+      rows: [
+        {
+          name: 'TD-1',
+          description: 'Llamar al proveedor',
+          date: '2026-10-16',
+        },
+      ],
+    },
+  }
+
+  let app, root
+
+  beforeEach(() => {
+    comprasBoot.value = null
+    window.__ = (text, values) =>
+      String(text).replace(/{(\d+)}/g, (match, i) => values?.[i] ?? match)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url) => {
+        const method = String(url).split('.').pop()
+        const message =
+          method === 'get_capabilities'
+            ? { enabled: true, user: 'compras@example.test', capabilities: {} }
+            : method === 'order'
+              ? ORDER
+              : []
+        return { ok: true, status: 200, json: async () => ({ message }) }
+      }),
+    )
+  })
+
+  afterEach(() => {
+    app?.unmount()
+    root?.remove()
+    vi.unstubAllGlobals()
+  })
+
+  describe('purchase order dates', () => {
+    it('shows delivery, receipt and follow-up days in words', async () => {
+      const router = createRouter({
+        history: createMemoryHistory('/crm'),
+        routes: [
+          {
+            path: '/compras/orden/:name',
+            name: 'CompraOrden',
+            component: CompraOrden,
+            props: true,
+          },
+          ...[
+            'Compras',
+            'CompraSolicitud',
+            'CompraRecepcion',
+            'Contactos',
+            'Gastos',
+          ].map((name) => ({
+            path: `/${name}/:name?`,
+            name,
+            component: { render: () => null },
+          })),
+        ],
+      })
+      router.push('/compras/orden/PUR-ORD-2026-00001')
+      await router.isReady()
+      root = document.createElement('div')
+      document.body.appendChild(root)
+      app = createApp({ template: '<RouterView />' })
+      app.use(router)
+      app.config.globalProperties.__ = window.__
+      app.mount(root)
+      await flush()
+      const text = root.textContent
+      expect(text).toContain(`delivery ${formatDay('2026-10-15')}`)
+      expect(text).toContain(formatDay('2026-10-14'))
+      expect(text).toContain(formatDay('2026-10-16'))
+      expect(text).not.toMatch(/2026-10-1[456]/)
+    })
+  })
+})
+
+// Pendientes «Por aprobar» / «Esperando respuesta»: URL state, the way into an
+// owner screen and back with `done`, and the list and bill screens against a
+// mocked doco.pendientes.aprobaciones / doco.workspaces.payables transport.
+describe('aprobaciones', () => {
+  describe('Aprobaciones URL state', () => {
+    it('keeps the approval lists and their kind chip in the URL', () => {
+      const state = parseQuery({
+        segment: 'approve',
+        kind: 'gastos',
+        q: 'renta',
+      })
+      expect(state).toMatchObject({
+        segment: 'approve',
+        kind: 'gastos',
+        q: 'renta',
+      })
+      expect(toQuery(state)).toEqual({
+        segment: 'approve',
+        kind: 'gastos',
+        q: 'renta',
+      })
+      expect(parseQuery({ segment: 'waiting' }).segment).toBe('waiting')
+      // A kind means nothing outside the approval lists, and junk is dropped.
+      expect(
+        parseQuery({ segment: 'today', kind: 'gastos' }).kind,
+      ).toBeUndefined()
+      expect(
+        parseQuery({ segment: 'approve', kind: '<script>' }).kind,
+      ).toBeUndefined()
+    })
+    it('shows «Por aprobar» only to possible deciders', () => {
+      const values = (caps) => segmentEntries(caps).map((entry) => entry.value)
+      expect(values()).not.toContain('approve')
+      expect(values()).not.toContain('waiting')
+      expect(values({ approve: true, waiting: true }).slice(0, 3)).toEqual([
+        'mine',
+        'approve',
+        'waiting',
+      ])
+    })
+    it('opens bills and purchases in their modules, vacations in Asistencia', () => {
+      expect(
+        referenceTarget({
+          reference_type: 'Purchase Invoice',
+          reference_name: 'PI-1',
+        }),
+      ).toEqual({ to: { name: 'GastoFactura', params: { name: 'PI-1' } } })
+      expect(
+        referenceTarget({
+          reference_type: 'Leave Application',
+          reference_name: 'HR-LAP-1',
+        }),
+      ).toEqual({ href: '/app/asistencia?v=ausencias&request=HR-LAP-1' })
+    })
+  })
+
+  describe('Into the owner screen and back', () => {
+    const state = parseQuery({ segment: 'approve', kind: 'gastos' })
+    it('a row opens its owner with the way back to this exact list', () => {
+      const target = approvalTarget(
+        { url: '/crm/gastos/factura/ACC-PINV-1' },
+        state,
+      )
+      const url = new URL(target.to, 'https://x.invalid')
+      expect(url.pathname).toBe('/gastos/factura/ACC-PINV-1')
+      expect(url.searchParams.get('return_to')).toBe(
+        '/crm/pendientes?segment=approve&kind=gastos',
+      )
+      expect(url.searchParams.get('return_label')).toBe('To approve')
+      const desk = approvalTarget(
+        { url: '/app/asistencia?v=ausencias&request=HR-LAP-1' },
+        state,
+      )
+      expect(desk.href).toMatch(
+        /^\/app\/asistencia\?v=ausencias&request=HR-LAP-1&/,
+      )
+      expect(
+        new URL(desk.href, 'https://x.invalid').searchParams.get('return_to'),
+      ).toBe(listPath(state))
+    })
+    it('never opens an unsafe or missing target', () => {
+      for (const url of [
+        'https://evil.invalid/crm/',
+        '//evil.invalid/crm/x',
+        '/crm/../api/method/x',
+        '/api/method/frappe.client.delete',
+        '',
+        null,
+      ])
+        expect(approvalTarget({ url }, state), String(url)).toBeNull()
+    })
+    it('comes back with done, replacing an older one', () => {
+      expect(
+        completeTo(
+          '/crm/pendientes?segment=approve&done=X%3AY',
+          'Purchase Invoice',
+          'PI 1',
+        ),
+      ).toBe('/crm/pendientes?segment=approve&done=Purchase+Invoice%3API+1')
+      expect(completeTo('https://evil.invalid/crm/', 'A', 'B')).toBeNull()
+      expect(doneOf({ done: 'Purchase Invoice:PI 1' })).toEqual({
+        doctype: 'Purchase Invoice',
+        name: 'PI 1',
+      })
+      expect(doneOf({ done: 'nothing' })).toBeNull()
+    })
+    it('reads the way back only inside Muelle, with a short label', () => {
+      expect(
+        ownerReturn({
+          return_to: '/crm/pendientes?segment=approve',
+          return_label: 'Por aprobar',
+        }),
+      ).toEqual({ to: '/crm/pendientes?segment=approve', label: 'Por aprobar' })
+      expect(ownerReturn({ return_to: '/crm/hoy' }).label).toBe('Hoy')
+      expect(ownerReturn({ return_to: '//evil.invalid/crm/' })).toBeNull()
+      expect(ownerReturn({ return_to: '/app/user' })).toBeNull()
+    })
+    it('says who asked or who decides', () => {
+      const row = {
+        requested_by_name: 'Ana',
+        decider: 'Juan y Pedro',
+        requested_at: '',
+      }
+      expect(requestText(row, 'approve')).toBe('Asked by Ana')
+      expect(requestText(row, 'waiting')).toBe('Waiting for Juan y Pedro')
+    })
+    it('offers «No aprobar» only on a pending ask of mine', () => {
+      const keys = (row, segment = 'approve') =>
+        rowActions(row, segment).map((action) => action.key)
+      expect(keys({ ask: 'T1', state: 'pending' })).toEqual(['decline'])
+      expect(keys({ ask: 'T1', state: 'pending', settle: true })).toEqual([
+        'settle',
+        'decline',
+      ])
+      expect(keys({ ask: 'T1', state: 'resolved' })).toEqual([])
+      expect(keys({ state: 'pending' })).toEqual([])
+      expect(
+        keys({ ask: 'T1', state: 'pending', guard: { code: 'no_access' } }),
+      ).toEqual([])
+      expect(keys({ ask: 'T1', state: 'pending' }, 'waiting')).toEqual([])
+      // A row its owner decides: approve there, or say no here with a reason.
+      const bill = {
+        ask: 'T1',
+        state: 'pending',
+        url: '/crm/gastos/x',
+        where: 'Gastos',
+      }
+      expect(keys(bill)).toEqual(['open', 'decline'])
+      expect(rowActions(bill, 'approve')[0].label).toBe('Approve in Gastos')
+      expect(keys({ ...bill, guard: { code: 'busy' } })).toEqual(['decline'])
+    })
+  })
+
+  const calls = []
+
+  let answers
+
+  const flush = async () => {
+    for (let i = 0; i < 8; i++) {
+      await new Promise((done) => setTimeout(done, 0))
+      await nextTick()
+    }
+  }
+
+  let app, root
+
+  async function mount(path, component, routes = []) {
+    const router = createRouter({
+      history: createMemoryHistory('/crm'),
+      routes: [
+        { path: '/pendientes', name: 'Pendientes', component },
+        {
+          path: '/gastos/factura/:name',
+          name: 'GastoFactura',
+          component: GastoFactura,
+          props: true,
+        },
+        { path: '/gastos', name: 'Gastos', component: { template: '<div />' } },
+        {
+          path: '/compras/orden/:name',
+          name: 'CompraOrden',
+          component: { template: '<div />' },
+        },
+        ...routes,
+      ],
+    })
+    router.push(path)
+    await router.isReady()
+    root = document.createElement('div')
+    document.body.appendChild(root)
+    app = createApp({ template: '<RouterView />' })
+    app.use(router)
+    app.config.globalProperties.__ = window.__
+    app.mount(root)
+    await flush()
+    return router
+  }
+
+  beforeEach(() => {
+    calls.length = 0
+    gastosBoot.value = null
+    sessionStorage.clear()
+    window.__ = (text, values) =>
+      String(text).replace(/{(\d+)}/g, (match, i) => values?.[i] ?? match)
+    answers = {}
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, init) => {
+        const method = String(url).split('.').pop()
+        calls.push([method, JSON.parse(init.body)])
+        const answer = answers[method]
+        return {
+          ok: answer !== undefined,
+          status: answer !== undefined ? 200 : 417,
+          json: async () =>
+            answer !== undefined ? { message: answer } : { exc_type: 'x' },
+        }
+      }),
+    )
+  })
+
+  afterEach(() => {
+    app?.unmount()
+    root?.remove()
+    vi.unstubAllGlobals()
+  })
+
+  const bill = {
+    doctype: 'Purchase Invoice',
+    name: 'PI-1',
+    title: 'Renta Local · F-77',
+    detail: 'Pagar · $1,000.00',
+    requested_by: 'ana@example.test',
+    requested_by_name: 'Ana',
+    requested_at: '2026-10-13 09:00:00',
+    url: '/crm/gastos/factura/PI-1',
+    state: 'pending',
+    guard: null,
+    ask: 'TODO-1',
+    settle: false,
+    kind: 'gastos',
+    kind_label: 'Facturas',
+  }
+
+  function page(
+    rows,
+    kinds = [{ key: 'gastos', label: 'Facturas', count: rows.length }],
+  ) {
+    return {
+      view: 'decide',
+      kinds,
+      rows,
+      has_more: false,
+      count: { value: rows.length, capped: false },
+    }
+  }
+
+  const List = {
+    components: { ApprovalList },
+    template: '<ApprovalList :state="state" />',
+    computed: {
+      state() {
+        return parseQuery(this.$route.query)
+      },
+    },
+  }
+
+  describe('Por aprobar list', () => {
+    it('lists what waits on me and opens it with the way back', async () => {
+      answers.queue = page([bill])
+      await mount('/pendientes?segment=approve', List)
+      expect(calls.find(([m]) => m === 'queue')[1]).toMatchObject({
+        view: 'decide',
+      })
+      expect(root.textContent).toContain('Renta Local · F-77')
+      expect(root.textContent).toContain('Asked by Ana')
+      const link = root.querySelector('a[href*="/gastos/factura/PI-1"]')
+      const url = new URL(link.getAttribute('href'), 'https://x.invalid')
+      expect(url.searchParams.get('return_to')).toBe(
+        '/crm/pendientes?segment=approve',
+      )
+      const labels = [...root.querySelectorAll('button')].map((b) =>
+        b.textContent.trim(),
+      )
+      expect(labels).toContain("Don't approve")
+    })
+    it('back from a decided bill: «Listo», the next row and no `done` left in the URL', async () => {
+      sessionStorage.setItem(
+        'muelle:aprobaciones:opened',
+        JSON.stringify({
+          key: 'Purchase Invoice:PI-1',
+          index: 0,
+          title: bill.title,
+        }),
+      )
+      answers.queue = page([{ ...bill, name: 'PI-2', title: 'Luz · F-2' }])
+      const router = await mount(
+        '/pendientes?segment=approve&done=Purchase%20Invoice%3API-1',
+        List,
+      )
+      expect(root.textContent).toContain(`Done: ${bill.title}`)
+      expect(router.currentRoute.value.query).toEqual({ segment: 'approve' })
+    })
+    it('a kind that failed says so and keeps the rest', async () => {
+      answers.queue = page(
+        [bill],
+        [
+          { key: 'gastos', label: 'Facturas', count: 1 },
+          { key: 'x', label: 'Vacaciones', count: 0, failed: true },
+        ],
+      )
+      await mount('/pendientes?segment=approve', List)
+      expect(root.textContent).toContain('We could not check Vacaciones.')
+      expect(root.textContent).toContain('Renta Local · F-77')
+    })
+    it('an empty list says so and points to what I asked for', async () => {
+      answers.queue = page([], [])
+      // Its own definition: a spread of List would copy List's compiled render.
+      const router = await mount('/pendientes?segment=approve', {
+        components: { ApprovalList },
+        template: '<ApprovalList :state="state" @segment="go" />',
+        computed: {
+          state() {
+            return parseQuery(this.$route.query)
+          },
+        },
+        methods: {
+          go(segment) {
+            this.$router.push({ name: 'Pendientes', query: { segment } })
+          },
+        },
+      })
+      expect(root.textContent).toContain('You have nothing to approve')
+      ;[...root.querySelectorAll('button')]
+        .find((b) => b.textContent.trim() === 'See what you asked for')
+        .click()
+      await flush()
+      expect(router.currentRoute.value.query).toEqual({ segment: 'waiting' })
+    })
+    it('a settled ask leaves my list with «Quitar de la lista»', async () => {
+      answers.queue = page([
+        {
+          ...bill,
+          state: 'resolved',
+          guard: {
+            code: 'settled',
+            message: 'Ya la pagó Pedro.',
+            actions: [
+              {
+                label: 'Quitar de la lista',
+                kind: 'call',
+                target: 'doco.pendientes.aprobaciones.dismiss',
+                args: { todo: 'TODO-1' },
+              },
+            ],
+          },
+        },
+      ])
+      answers.dismiss = { todo: 'TODO-1', status: 'Closed' }
+      await mount('/pendientes?segment=approve', List)
+      expect(root.textContent).toContain('Ya la pagó Pedro.')
+      ;[...root.querySelectorAll('button')]
+        .find((b) => b.textContent.trim() === 'Quitar de la lista')
+        .click()
+      await flush()
+      const dismiss = calls.find(([m]) => m === 'dismiss')[1]
+      expect(dismiss.todo).toBe('TODO-1')
+      expect(dismiss.request_id).toBeTruthy()
+    })
+  })
+
+  describe('A bill opened from Por aprobar', () => {
+    beforeEach(() => {
+      answers.get_capabilities = {
+        enabled: true,
+        user: 'juan@example.test',
+        today: '2026-10-13',
+        capabilities: { read: true, pay: true },
+      }
+      answers.invoice = {
+        document: {
+          doctype: 'Purchase Invoice',
+          name: 'PI-1',
+          party: 'Renta Local',
+          currency: 'MXN',
+          total: 1000,
+          paid: 0,
+          outstanding_amount: 1000,
+          docstatus: 1,
+          modified: '2026-10-13 10:00:00',
+          items: [],
+          item_count: 0,
+        },
+        schedule: [],
+        orders: [],
+        payments: [],
+        assignments: [],
+        actions: [{ key: 'pay', allowed: true }],
+      }
+      answers.asks = {
+        asks: [
+          {
+            todo: 'TODO-1',
+            kind: 'gastos.pay',
+            requested_by_name: 'Ana',
+            requested_at: '2026-10-13 09:00:00',
+            text: 'Pagar la factura PI-1 de Renta Local',
+            note: 'Vence mañana',
+          },
+        ],
+      }
+    })
+    const opened =
+      '/gastos/factura/PI-1?return_to=%2Fcrm%2Fpendientes%3Fsegment%3Dapprove&return_label=Por+aprobar'
+
+    it('shows who asked, and «Volver a Por aprobar» goes back without deciding', async () => {
+      const router = await mount(opened, List)
+      expect(root.textContent).toContain(
+        'Ana asked you: Pagar la factura PI-1 de Renta Local',
+      )
+      expect(root.textContent).toContain('Vence mañana')
+      // The bill's bar: its back arrow names where it goes.
+      const backButton = root.querySelector(
+        '[data-appbar-back][aria-label="Back to Por aprobar"]',
+      )
+      backButton.click()
+      await flush()
+      expect(router.currentRoute.value.fullPath).toBe(
+        '/pendientes?segment=approve',
+      )
+    })
+    it('«No aprobar» needs a reason, then goes back with done', async () => {
+      answers.decline = { todo: 'TODO-1', status: 'Cancelled' }
+      const router = await mount(opened, List)
+      const find = (text) =>
+        [...document.body.querySelectorAll('button')].find(
+          (b) => b.textContent.trim() === text,
+        )
+      find("Don't approve").click()
+      await flush()
+      const dialogButtons = [
+        ...document.body.querySelectorAll('button'),
+      ].filter((b) => b.textContent.trim() === "Don't approve")
+      dialogButtons.at(-1).click()
+      await flush()
+      expect(calls.some(([m]) => m === 'decline')).toBe(false)
+      expect(document.body.textContent).toContain(
+        'Write why, so they know what to change.',
+      )
+      const reason = document.body.querySelector('textarea')
+      reason.value = 'Falta el XML'
+      reason.dispatchEvent(new Event('input'))
+      await flush()
+      ;[...document.body.querySelectorAll('button')]
+        .filter((b) => b.textContent.trim() === "Don't approve")
+        .at(-1)
+        .click()
+      await flush()
+      const decline = calls.find(([m]) => m === 'decline')[1]
+      expect(decline).toMatchObject({ todo: 'TODO-1', reason: 'Falta el XML' })
+      expect(router.currentRoute.value.query).toEqual({
+        segment: 'approve',
+        done: 'Purchase Invoice:PI-1',
+      })
+    })
+  })
+
+  describe('A purchase to review (review F4)', () => {
+    const review = {
+      todo: 'TODO-9',
+      kind: 'compras.review',
+      requested_by_name: 'Ana',
+      requested_at: '2026-10-13 09:00:00',
+      text: 'Revisar la compra PO-1',
+      note: 'No llegó completa',
+    }
+    async function banner(asks) {
+      answers.asks = { asks }
+      const settled = vi.fn()
+      root = document.createElement('div')
+      document.body.appendChild(root)
+      app = createApp(ApprovalAsk, {
+        doctype: 'Purchase Order',
+        name: 'PO-1',
+        settleKinds: ['compras.review'],
+        settleLabel: 'Reviewed',
+        onSettled: settled,
+      })
+      app.config.globalProperties.__ = window.__
+      app.mount(root)
+      await flush()
+      return settled
+    }
+    const find = (text) =>
+      [...root.querySelectorAll('button')].find(
+        (b) => b.textContent.trim() === text,
+      )
+
+    it('«Revisada» answers the review without confirming the purchase', async () => {
+      answers.settle = { todo: 'TODO-9', status: 'Closed' }
+      const settled = await banner([review])
+      expect(root.textContent).toContain(
+        'Ana asked you: Revisar la compra PO-1',
+      )
+      find('Reviewed').click()
+      await flush()
+      const call = calls.find(([m]) => m === 'settle')[1]
+      expect(call.todo).toBe('TODO-9')
+      expect(call.request_id).toBeTruthy()
+      expect(calls.some(([m]) => m === 'confirm_order')).toBe(false)
+      expect(settled).toHaveBeenCalledWith(
+        expect.objectContaining({ todo: 'TODO-9' }),
+      )
+      expect(root.querySelector('[data-approval-ask]')).toBeNull()
+    })
+    it('a refused answer stays on screen with the reason, and the ask with it', async () => {
+      const settled = await banner([review])
+      find('Reviewed').click()
+      await flush()
+      expect(settled).not.toHaveBeenCalled()
+      expect(
+        root.querySelector('[data-approval-ask] [role="alert"]'),
+      ).not.toBeNull()
+      expect(find('Reviewed')).toBeDefined()
+    })
+    it('an ask to confirm has no «Revisada»: confirming is the answer', async () => {
+      await banner([{ ...review, kind: 'compras.confirm' }])
+      expect(find('Reviewed')).toBeUndefined()
+      expect(find("Don't approve")).toBeDefined()
+    })
+  })
+
+  describe('es-MX catalog', () => {
+    it('has an entry for every string the approval screens show', () => {
+      const here = dirname(fileURLToPath(import.meta.url))
+      const po = readFileSync(
+        resolve(here, '../../../crm/locale/es.po'),
+        'utf8',
+      )
+      const catalog = new Set(
+        [
+          ...po.matchAll(
+            /^msgid "((?:[^"\\]|\\.)*)"\nmsgstr "(?:[^"\\]|\\.)+"/gm,
+          ),
+        ].map((m) => m[1]),
+      )
+      const files = [
+        '../../src/components/pendientes/ApprovalList.vue',
+        '../../src/components/pendientes/ApprovalAsk.vue',
+        '../../src/components/pendientes/DeclineDialog.vue',
+        '../../src/composables/useAprobaciones.js',
+      ]
+      const strings = files.flatMap((file) =>
+        [
+          ...readFileSync(resolve(here, file), 'utf8').matchAll(
+            /\b(?:__|t)\(\s*(['"`])((?:(?!\1).)+)\1/gs,
+          ),
+        ].map((m) => m[2]),
+      )
+      expect(strings.length).toBeGreaterThan(20)
+      for (const text of strings) expect(catalog.has(text), text).toBe(true)
+    })
+  })
+})
+
+// Compras «Reglas de envío»: what the worker reads and what a save sends.
+describe('envios', () => {
+  const LADDER = {
+    name: 'Paquetería local',
+    label: 'Paquetería local',
+    state: 'activo',
+    disabled: false,
+    company: 'DC',
+    currency: 'MXN',
+    account: { name: 'Fletes - DC', label: 'Fletes y acarreos' },
+    cost_center: null,
+    based_on: 'net_total',
+    amount: 0,
+    steps: [
+      { to: 1000, amount: 150 },
+      { to: null, amount: 0 },
+    ],
+    ranges: [],
+    extras: [],
+    selling: false,
+    desk_ranges: false,
+    editable: true,
+    modified: '2026-11-06 10:00:00',
+  }
+
+  describe('a shipping rule in words', () => {
+    it('reads a fixed charge and a ladder of ranges', () => {
+      expect(
+        chargeSummary({ based_on: 'fixed', amount: 150, currency: 'MXN' }),
+      ).toBe(`${money(150, 'MXN')} per purchase`)
+      expect(stepLines(LADDER.steps, 'net_total', 'MXN')).toEqual([
+        `Up to ${money(1000, 'MXN')}: ${money(150, 'MXN')}`,
+        `More than ${money(1000, 'MXN')}: no charge`,
+      ])
+      expect(
+        stepLines(
+          [
+            { to: 20, amount: 90 },
+            { to: 50, amount: 140 },
+            { to: null, amount: 200 },
+          ],
+          'net_weight',
+          'MXN',
+        )[1],
+      ).toBe(`From 20 to 50: ${money(140, 'MXN')}`)
+      expect(chargeSummary(LADDER)).toBe(
+        `By the purchase amount: Up to ${money(1000, 'MXN')}: ${money(150, 'MXN')}; More than ${money(1000, 'MXN')}: no charge`,
+      )
+    })
+    it('sums a rule up for its list row and the comparison table', () => {
+      expect(ruleShape(LADDER)).toBe('2 ranges by amount, to Fletes y acarreos')
+      expect(ruleShape({ based_on: 'fixed' })).toBe('Fixed per purchase')
+      expect(chargeRange(LADDER)).toBe(
+        `${money(0, 'MXN')}–${money(150, 'MXN')}`,
+      )
+      expect(
+        chargeRange({ based_on: 'fixed', amount: 189, currency: 'MXN' }),
+      ).toBe(money(189, 'MXN'))
+      expect(rangeRows(LADDER)).toEqual([
+        { label: `Up to ${money(1000, 'MXN')}`, charge: money(150, 'MXN') },
+        { label: `More than ${money(1000, 'MXN')}`, charge: 'no charge' },
+      ])
+      // A shape Desk entered reads as ERPNext stores it.
+      expect(
+        rangeRows({
+          ...LADDER,
+          steps: [],
+          ranges: [{ from: 500, to: 0, amount: 90 }],
+        }),
+      ).toEqual([
+        {
+          label: `From ${money(500, 'MXN')}, no limit`,
+          charge: money(90, 'MXN'),
+        },
+      ])
+    })
+    it('works out what a purchase pays as ERPNext does: the first range it falls in', () => {
+      const steps = [
+        { to: 1000, amount: 150 },
+        { to: 3000, amount: 80 },
+        { to: null, amount: 0 },
+      ]
+      expect(chargeFor(steps, 0)).toBe(150)
+      expect(chargeFor(steps, 1000)).toBe(150)
+      expect(chargeFor(steps, 1000.5)).toBe(80)
+      expect(chargeFor(steps, 9000)).toBe(0)
+      expect(chargeFor(steps, -1)).toBeNull()
+      expect(chargeFor(steps, 'x')).toBeNull()
+    })
+    it('lists a rule for the purchase picker with what it charges', () => {
+      expect(pickHint({ based_on: 'fixed', amount: 99, currency: 'MXN' })).toBe(
+        `${money(99, 'MXN')} per purchase`,
+      )
+      expect(pickHint({ based_on: 'net_weight' })).toBe(
+        'By the purchase’s net weight',
+      )
+    })
+    it('titles each state', () => {
+      expect(normalizeState('nope')).toBe('activo')
+      expect(stateTitle('desactivado')).toBe('Turned-off shipping rules')
+      expect(stateChip('activo').tone).toBe('success')
+    })
+  })
+
+  describe('the editor form', () => {
+    it('sends a fixed charge without ranges', () => {
+      const form = blankRule({ company: 'DC' })
+      Object.assign(form, {
+        label: ' Flete ',
+        account: 'Fletes - DC',
+        amount: '120',
+      })
+      expect(rulePayload(form)).toEqual({
+        label: 'Flete',
+        disabled: false,
+        company: 'DC',
+        account: 'Fletes - DC',
+        cost_center: null,
+        based_on: 'fixed',
+        amount: 120,
+      })
+    })
+    it('sends a ladder whose last range has no limit', () => {
+      const form = ruleForm(LADDER)
+      form.steps = addStep(form.steps)
+      expect(form.steps).toHaveLength(3)
+      form.steps[1].to = '3000'
+      form.steps[1].amount = '80'
+      const sent = rulePayload(form)
+      expect(sent.conditions).toEqual([
+        { to: 1000, amount: 150 },
+        { to: 3000, amount: 80 },
+        { amount: 0 },
+      ])
+      expect(sent).toMatchObject({
+        name: 'Paquetería local',
+        modified: '2026-11-06 10:00:00',
+      })
+      // The open range at the end never goes.
+      expect(removeStep(form.steps, 2)).toBe(form.steps)
+      expect(removeStep(form.steps, 0).map((s) => s.to)).toEqual(['3000', null])
+    })
+    it('names what blocks a save', () => {
+      expect(ruleMissing(blankRule())).toEqual([
+        'the name',
+        'the company',
+        'the account it charges to',
+        'what it charges',
+      ])
+      const form = ruleForm(LADDER)
+      form.steps = addStep(form.steps)
+      form.steps[1].to = '500'
+      expect(ruleMissing(form)).toEqual([
+        'where each range ends, from low to high',
+        'what each range charges',
+      ])
+    })
+  })
+
+  describe('the purchase carries the rule', () => {
+    const document = {
+      taxes_and_charges: '',
+      shipping_rule: 'Paquetería local',
+      shipping_rule_label: 'Paquetería local',
+      shipping_charge: 150,
+    }
+    it('sends the rule only when the worker changes it, and clears it', () => {
+      const more = moreFrom(document)
+      const form = { ...more, more_base: moreValues(more) }
+      expect(morePayload(form)).toEqual({})
+      form.shipping_rule = ''
+      expect(morePayload(form)).toEqual({ shipping_rule: null })
+    })
+  })
+
+  const flush = async () => {
+    for (let i = 0; i < 6; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await nextTick()
+    }
+  }
+
+  let app, root, calls
+
+  beforeEach(() => {
+    calls = []
+    window.__ = (text, values) =>
+      String(text).replace(/{(\d+)}/g, (match, i) => values?.[i] ?? match)
+  })
+
+  afterEach(() => {
+    app?.unmount()
+    root?.remove()
+    vi.unstubAllGlobals()
+  })
+
+  function answer(replies) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, init) => {
+        const method = String(url).split('.').pop()
+        calls.push({ method, args: JSON.parse(init?.body || '{}') })
+        const message = replies[method] ?? []
+        return { ok: true, status: 200, json: async () => ({ message }) }
+      }),
+    )
+  }
+
+  async function open(name, { pane = false } = {}) {
+    const router = createRouter({
+      history: createMemoryHistory('/crm'),
+      routes: [
+        {
+          path: '/compras/envio/:name',
+          name: 'CompraEnvio',
+          component: CompraEnvio,
+          props: (r) => ({ name: r.params.name, pane }),
+        },
+        {
+          path: '/compras/envios',
+          name: 'CompraEnvios',
+          component: { render: () => null },
+        },
+      ],
+    })
+    router.push(`/compras/envio/${encodeURIComponent(name)}`)
+    await router.isReady()
+    root = document.createElement('div')
+    document.body.appendChild(root)
+    app = createApp({ template: '<RouterView />' })
+    app.use(router)
+    app.config.globalProperties.__ = window.__
+    app.mount(root)
+    await flush()
+    return router
+  }
+
+  describe('the shipping rule page', () => {
+    it('draws a ladder, adds a range and saves it', async () => {
+      answer({
+        rule: { rule: LADDER, can_write: true, companies: [] },
+        save_rule: { name: LADDER.name, modified: 'v2', drafts: 2 },
+      })
+      const router = await open(LADDER.name)
+      const text = root.textContent
+      expect(
+        root.querySelector('[data-envio-rango="1"]').textContent,
+      ).toContain(money(1000, 'MXN'))
+      expect(text).toContain(`More than ${money(1000, 'MXN')}`)
+      expect(text).toContain('Fletes y acarreos')
+      // The try-out line reads the ladder as ERPNext will.
+      const probe =
+        root.querySelector('[data-testid="envio-prueba"] input') ||
+        root.querySelector('[data-testid="envio-prueba"]')
+      probe.value = '2500'
+      probe.dispatchEvent(new Event('input'))
+      await flush()
+      expect(
+        root.querySelector('[data-testid="envio-prueba-cobra"]').textContent,
+      ).toContain('It pays no shipping.')
+      root.querySelector('[data-testid="envio-agregar-rango"]').click()
+      await flush()
+      const ranges = root.querySelectorAll('[data-testid="envio-rangos"] > li')
+      expect(ranges).toHaveLength(3)
+      const set = (selector, value) => {
+        const input =
+          root.querySelector(`${selector} input`) ||
+          root.querySelector(selector)
+        input.value = value
+        input.dispatchEvent(new Event('input'))
+      }
+      set('[data-envio-hasta="1"]', '3000')
+      set('[data-envio-cobra="1"]', '80')
+      await flush()
+      root.querySelector('[data-testid="envio-guardar"]').click()
+      await flush()
+      const saved = calls.find((c) => c.method === 'save_rule')
+      expect(saved.args.data.conditions).toEqual([
+        { to: 1000, amount: 150 },
+        { to: 3000, amount: 80 },
+        { amount: 0 },
+      ])
+      expect(router.currentRoute.value.name).toBe('CompraEnvios')
+    })
+    it('beside the list, a save stays on the rule and reads it again', async () => {
+      answer({
+        rule: { rule: LADDER, can_write: true, companies: [] },
+        save_rule: { name: LADDER.name, modified: 'v2', drafts: 0 },
+      })
+      const router = await open(LADDER.name, { pane: true })
+      expect(root.querySelector('[data-testid="envio-cerrar"]')).not.toBeNull()
+      root.querySelector('[data-testid="envio-guardar"]').click()
+      await flush()
+      expect(calls.map((c) => c.method)).toEqual(['rule', 'save_rule', 'rule'])
+      expect(router.currentRoute.value.name).toBe('CompraEnvio')
+      root.querySelector('[data-testid="envio-cerrar"]').click()
+      await flush()
+      expect(router.currentRoute.value.name).toBe('CompraEnvios')
+    })
+    it('reads a selling rule and sends the worker to the full form', async () => {
+      answer({
+        rule: {
+          rule: { ...LADDER, selling: true, editable: false },
+          can_write: true,
+          companies: [],
+        },
+      })
+      await open(LADDER.name)
+      expect(
+        root.querySelector('[data-testid="envio-solo-lectura"]').textContent,
+      ).toContain('This shipping rule is for sales')
+      expect(root.querySelector('[data-testid="envio-guardar"]')).toBeNull()
+      expect(
+        root.querySelector('a[href^="/app/shipping-rule/"]'),
+      ).not.toBeNull()
+    })
+  })
+
+  describe('«Más datos» on a purchase', () => {
+    it('says what the saved rule charges, and when a new one is worked out', async () => {
+      root = document.createElement('div')
+      document.body.appendChild(root)
+      const values = moreFrom({
+        shipping_rule: 'Paquetería local',
+        shipping_rule_label: 'Paquetería local',
+        shipping_charge: 150,
+      })
+      app = createApp(OrdenMasDatos, {
+        values,
+        company: 'DC',
+        canShip: true,
+      })
+      app.config.globalProperties.__ = window.__
+      app.mount(root)
+      root.querySelector('button[aria-expanded]').click()
+      await flush()
+      expect(root.textContent).toContain('shipping Paquetería local')
+      expect(
+        root.querySelector('[data-testid="compra-envio"]').textContent,
+      ).toContain(`It charges ${money(150, 'MXN')} on this purchase.`)
+      app.unmount()
+      root.innerHTML = ''
+      app = createApp(OrdenMasDatos, {
+        values: { ...values, shipping_rule: 'Flete', shipping_label: 'Flete' },
+        company: 'DC',
+        canShip: true,
+      })
+      app.config.globalProperties.__ = window.__
+      app.mount(root)
+      root.querySelector('button[aria-expanded]').click()
+      await flush()
+      expect(
+        root.querySelector('[data-testid="compra-envio"]').textContent,
+      ).toContain('The charge is worked out when you save.')
+    })
+  })
+})

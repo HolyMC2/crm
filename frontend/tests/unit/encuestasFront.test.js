@@ -135,15 +135,3 @@ describe('both pages carry the shared front', () => {
     },
   )
 })
-
-describe('es.po', () => {
-  const po = readFileSync(
-    resolve(__dirname, '../../../crm/locale/es.po'),
-    'utf8',
-  )
-  it('translates the strip label', () => {
-    expect(po).toContain(
-      'msgid "Forms and surveys"\nmsgstr "Formularios y encuestas"',
-    )
-  })
-})

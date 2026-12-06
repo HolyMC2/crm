@@ -1,5 +1,5 @@
 // «Contactos en los teléfonos»: what the owner reads on the setup screen.
-// Pure, so the words are tested without a page (tests/unit/contactosTelefonos.test.js).
+// Pure, so the words are tested without a page (tests/unit/contactos.test.js › contactosTelefonos).
 import { relativeTime } from '@/utils/display'
 
 export const KINDS = Object.freeze({

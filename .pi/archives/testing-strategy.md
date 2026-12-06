@@ -34,8 +34,8 @@ frontend/
       leadMeta.js                       # mock CRM Lead field definitions
     unit/
       processField.test.js              # field clone + transform + override logic
-      fieldPropertyOverrides.test.js    # setFieldProperty / remove / batch / per-row
-      checkMandatory.test.js            # findMissingMandatory with override scenarios
+      forms.test.js › fieldPropertyOverrides    # setFieldProperty / remove / batch / per-row
+      forms.test.js › checkMandatory            # findMissingMandatory with override scenarios
       scriptHelpers.test.js             # getClassNames, createDocProxy
       parseLinkFilters.test.js          # safe JSON/object link_filters parsing
 ```

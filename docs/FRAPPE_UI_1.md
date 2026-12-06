@@ -40,7 +40,7 @@ Files = distinct files importing the name on the lane base. Step = the brief's s
 | `CircularProgressBar`, `GridLayout`, `NestedPopover` removed                                                                                                                                                                                                            | 1 each                                                       | none; local replacements                                                                                              | 6                  |
 | `IconPicker` left `frappe-ui/icons`; `spritePlugin` too (`utils/lucideSprite.js:6` dynamic import)                                                                                                                                                                      | 1 + 1                                                        | `frappe-ui/experimental` (`SpriteIcons`)                                                                              | 3                  |
 | `frappeui()` vite plugin: `lucideIcons` defaults to `false` (crm passes `true`, so the unplugins still install); `optimizeDeps.include: ['feather-icons']` in `vite.config.js` names a package 1.0.2 no longer brings                                                   | config                                                       | `lucideIcons: true` stays; drop `feather-icons`                                                                       | 7                  |
-| `FrappeUI` plugin: `socketio` option removed (`main.js:53` passes `{ socketio: false }`, warns in dev); `$call` global gone; `resources` now off by default                                                                                                             | 1 + test `bootstrapSocket.test.js:136` asserts `$call`       | `app.use(FrappeUI, { resources: true })` if any component still declares `resources:`; else `app.use(FrappeUI)`       | 7                  |
+| `FrappeUI` plugin: `socketio` option removed (`main.js:53` passes `{ socketio: false }`, warns in dev); `$call` global gone; `resources` now off by default                                                                                                             | 1 + test `appBoot.test.js` › bootstrapSocket asserts `$call`       | `app.use(FrappeUI, { resources: true })` if any component still declares `resources:`; else `app.use(FrappeUI)`       | 7                  |
 | patch-package lifecycle: `postinstall`, `prebuild`, `pretest*` run `verify-frappe-ui-patch.mjs`, which throws on any version change; `patches/frappe-ui+1.0.0-beta.29.patch` targets files 1.0.2 does not ship                                                          | scripts                                                      | patch, fingerprints and verifier removed with the vendoring                                                           | 2, 7               |
 | `tests/unit/dataImportRealtime.test.js:59` imports `node_modules/frappe-ui/frappe/DataImport/PreviewStep.vue`; `crmOnboarding.test.js:210-217` and `startupTelemetry.test.js:12-18` import `node_modules/frappe-ui/frappe/...`; six tests `vi.mock('frappe-ui/frappe')` | 9 tests                                                      | re-point at `@framework/ui`; the DataImport test goes with the component it tested (see §4)                           | 2                  |
 | `frappe-ui/tailwind/tokens.js` export key is now `frappe-ui/tailwind/tokens`; the vendored `src/vendor/muelle-shell/tokens/frappe-ui.ts` is generated from beta.29 (`FRAPPE_UI_VERSION`)                                                                                | generated                                                    | regenerate from the `@muelle/tokens` package                                                                          | FUI1-behavior (B9) |
@@ -330,7 +330,7 @@ here as **verified** (frappe-ui's own behavior, acceptable, with the step that p
 | Reports empty state | three «No hay grupos para esta métrica…» blocks for a period without data | verified | `17` |
 | Settings (`dismissible` = not pending) | Escape closes, overlay closes, «Return to work» closes while nothing is pending | verified (6.2 d) | `18` |
 | `dialog.confirm` (SLA policy «Unsaved Changes») | opens on back; Escape, overlay click, the X and «Cancelar» each cancel and keep the editor's text; «Confirmar» leaves | verified | `20`, `21` |
-| `dialog.confirm` with a pending `onConfirm` | no crm site is async; `tests/unit/dialogConfirmPending.test.js` proves 1.0.2 holds the dialog, disables Cancel and ignores Escape until the promise settles, and a rejection shows inline and re-enables Cancel | verified (unit) | — |
+| `dialog.confirm` with a pending `onConfirm` | no crm site is async; `tests/unit/dialogs.test.js › dialogConfirmPending` proves 1.0.2 holds the dialog, disables Cancel and ignores Escape until the promise settles, and a rejection shows inline and re-enables Cancel | verified (unit) | — |
 | HoverCard («Condición antigua», assignment rules) | not reachable on the lab data (no old-style rule); `hover-delay` 250 ms is the source value; the phone settings layout hides the sidebar entry, so the check is desktop-only | not walked | — |
 | Hoy dashboard charts (bot, 1440) | 9 chart plots (SVG renderer, `data-slot="chart-plot"`); hover shows a `chart-tooltip`; legends present | verified | `22` |
 | Reports charts (bot) | 3 plots with bars; hover tooltip; a bar click emits `select` → `drill_kind` query | **fixed** (6.2 b) | `23`, `24` |
@@ -354,7 +354,7 @@ b. **Report charts rendered 12 px high, nothing drawn.** `BarChart`'s root (`Cha
    asserts the props crm hands BarChart — that is crm's contract with the chart; the rendered ECharts
    option is frappe-ui's and is covered by the walk's tooltip/select steps, not by a unit test.)
 c. **`AboutModal` is `bare` and had no close control** → its own labelled X (`aria-label="Close"`),
-   `tests/unit/aboutModal.test.js`.
+   `tests/unit/appShell.test.js › aboutModal`.
 d. **`Settings.vue` `:dismissible="!(disableSettingModalOutsideClick || session.pending)"`**: in 1.0.2
    `dismissible=false` blocks Escape as well as the outside click. Kept: the flag is set while an
    assignment rule is dirty or a save is pending, and losing an unsaved rule to a stray Escape is the
@@ -383,7 +383,7 @@ h. **Checkboxes turned into circles after the radius codemod.** `src/index.css` 
    `input[type='checkbox']` to `--radius-1` because `rounded-4` (8 px) makes a 16-20 px box read as
    a radio button; the guard named the old bare `.rounded` class, the codemod renamed the 30 checkbox
    sites to `.rounded-4` and only edited the guard's comment. The styling re-walk's `08-compras`
-   diff caught it. The guard names `.rounded-4`; `tests/unit/checkboxRadiusGuard.test.js` scans the
+   diff caught it. The guard names `.rounded-4`; `tests/unit/guards.test.js` scans the
    `<input type="checkbox">` sites for their numbered radius and asserts a guard for each.
 i. **Enter on a list row's «Más acciones» opened the record, not the menu.** The deals and leads rows
    answer `@keydown.enter` with `openDeal`/`openLead`; the row's Dropdown trigger sits inside the
@@ -391,7 +391,7 @@ i. **Enter on a list row's «Más acciones» opened the record, not the menu.** 
    walk's dropdown step). `.self` on the handler, as `onRowKey` already had. The desktop grid rows
    were patched first; the 412 walk still failed because the phone lists render `MobileRecordCard`,
    whose root `@keydown.enter` wraps the «···» Dropdown, so the card got the same `.self` (one place
-   for every phone list), and so did the campaigns list row. `tests/unit/dropdownEnterGuard.test.js`
+   for every phone list), and so did the campaigns list row. `tests/unit/guards.test.js`
    parses every template with `@vue/compiler-sfc` and fails when an Enter handler without `.self`
    wraps a `<Dropdown>`; it found no other site among 807 templates (DealHeader's menus are siblings
    of its Enter block, not children).
@@ -429,7 +429,7 @@ rolls it back), enqueues 20 to 500 on the `short` queue and returns nothing, and
 So the modal says «No se actualizaron 2 de 5 registros: <the first reason Frappe printed>» (a thrown error first, else a plain message such as a missing mandatory field; an error toast when
 none saved, the count alone when Frappe recorded no reason, as for a cancelled document), or «Se están
 actualizando 25 registros en segundo plano…» for an enqueued batch, whose per-document failures
-Frappe only writes to the Error Log; `tests/unit/bulkEdit.test.js`. Still silent on a 200, by the
+Frappe only writes to the Error Log; `tests/unit/forms.test.js › bulkEdit`. Still silent on a 200, by the
 rule above: a plain `frappe.msgprint` without an indicator from a document's save hooks (Frappe,
 ERPNext or app `validate`/`on_update`) reached through `frappe.client.*` or another `call()`, and any
 `frappe.throw` such an endpoint catches without re-raising. A flow that needs one of those reads the

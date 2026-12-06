@@ -298,8 +298,8 @@ yarn test:run      # single run (CI)
 | File | What it tests |
 |---|---|
 | `processField.test.js` | Field clone, Select/Link transforms, perm + script overrides |
-| `fieldPropertyOverrides.test.js` | setFieldProperty / remove / batch / dot notation / per-row |
-| `checkMandatory.test.js` | findMissingMandatory with script override scenarios |
+| `forms.test.js › fieldPropertyOverrides` | setFieldProperty / remove / batch / dot notation / per-row |
+| `forms.test.js › checkMandatory` | findMissingMandatory with script override scenarios |
 | `scriptHelpers.test.js` | getClassNames, createDocProxy |
 | `parseLinkFilters.test.js` | Safe JSON/object parsing for link_filters |
 | `renderFieldLayoutDialog.test.js` | Promise behavior, options passthrough, onSubmit/onCancel, concurrent dialogs |

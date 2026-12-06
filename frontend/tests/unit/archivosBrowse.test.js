@@ -794,31 +794,4 @@ describe('every word the file manager shows has a Spanish one', () => {
     expect(strings.length).toBeGreaterThan(10)
     for (const text of strings) expect(catalog.get(text), text).toBeTruthy()
   })
-
-  it('has an es entry for every string the new panes show', () => {
-    const here = dirname(fileURLToPath(import.meta.url))
-    const po = readFileSync(resolve(here, '../../../crm/locale/es.po'), 'utf8')
-    const catalog = new Map()
-    for (const m of po.matchAll(
-      /^msgid "((?:[^"\\]|\\.)*)"\nmsgstr "((?:[^"\\]|\\.)*)"/gm,
-    ))
-      catalog.set(m[1], m[2])
-    const strings = []
-    for (const file of [
-      '../../src/components/archivos/ArchivosNav.vue',
-      '../../src/components/archivos/ArchivosBrowser.vue',
-      '../../src/components/archivos/ArchivoPreview.vue',
-      '../../src/components/archivos/MoveDialog.vue',
-      '../../src/components/archivos/FolderDialog.vue',
-    ]) {
-      const source = readFileSync(resolve(here, file), 'utf8')
-      strings.push(
-        ...[...source.matchAll(/__\(\s*(['"])((?:(?!\1).)+)\1/gs)].map(
-          (m) => m[2],
-        ),
-      )
-    }
-    expect(strings.length).toBeGreaterThan(40)
-    for (const text of strings) expect(catalog.get(text), text).toBeTruthy()
-  })
 })
