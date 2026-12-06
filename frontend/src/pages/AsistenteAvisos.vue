@@ -1,10 +1,12 @@
 <template>
   <!-- «Avisos del asistente» (doco assistant/ronda): what Muelle watches for
        each person and tells them each morning, with its cards. The owner
-       switches it on for the business and picks the areas, the hour, quiet
-       hours, the daily cap of urgent ones and the brain, and who receives;
-       each person (a manager too) picks their own areas, hour, channels and
-       quiet hours. A tap saves; a refusal puts it back. -->
+       switches it on for the business and picks the areas (also «Entradas»:
+       what came in), the hour, quiet hours, the daily cap of urgent ones and
+       the brain, and who receives; each person (a manager too) picks their own
+       areas, hour, channels (the Desk always; WhatsApp, Telegram, their own
+       mail, a push), quiet hours and cap, and which of their mailboxes the
+       assistant sorts. A tap saves; a refusal puts it back. -->
   <div
     class="relative flex min-h-0 min-w-0 flex-1 flex-col"
     data-asistente-avisos
@@ -160,9 +162,7 @@
                 :options="
                   page.yo.canales.map((c) => ({
                     value: c.key,
-                    label: c.linked
-                      ? c.label
-                      : __('{0} (not linked)', [c.label]),
+                    label: channelLabel(c),
                     disabled: !c.linked,
                   }))
                 "
@@ -174,6 +174,15 @@
                 testid="avisos-canal"
                 @pick="(keys) => savePerson({ canales: keys })"
               />
+              <RouterLink
+                v-if="pushPending"
+                to="/perfil/avisos"
+                class="flex min-h-11 items-center gap-2 text-sm font-medium text-ink-gray-7 hover:text-ink-gray-9"
+                data-avisos-push
+              >
+                <span class="lucide-smartphone size-4" aria-hidden="true" />
+                {{ pushPending }}
+              </RouterLink>
               <ChipRow
                 v-if="!page.dueno"
                 :label="__('My quiet hours')"
@@ -185,7 +194,46 @@
                 testid="avisos-mi-silencio"
                 @pick="(keys) => savePerson({ silencio: keys[0] || null })"
               />
+              <ChipRow
+                v-if="!page.dueno"
+                :label="__('My urgent ones a day')"
+                :options="[
+                  {
+                    value: '',
+                    label: __('Like the business ({0})', [
+                      String(page.yo.tope_negocio ?? ''),
+                    ]),
+                  },
+                  ...page.topes.map((n) => ({ value: n, label: String(n) })),
+                ]"
+                :selected="[page.yo.tope || '']"
+                testid="avisos-mi-tope"
+                @pick="(keys) => savePerson({ tope: keys[0] || null })"
+              />
             </div>
+          </ListGroup>
+
+          <!-- «Ordenar mi correo»: the mailboxes this person reads; their
+               summary rides in the morning brief -->
+          <ListGroup
+            v-if="page.yo?.buzones?.length"
+            tag="ul"
+            :aria-label="__('Sort my mail')"
+            data-avisos-buzones
+          >
+            <li
+              v-for="box in page.yo.buzones"
+              :key="box.name"
+              class="px-4 py-2"
+              :data-avisos-buzon="box.name"
+            >
+              <Switch
+                :model-value="box.ordena"
+                :label="__('Sort {0}', [box.correo || box.name])"
+                :disabled="!box.puede || busy.has(box.name)"
+                @update:model-value="(v) => sortMail(box, v)"
+              />
+            </li>
           </ListGroup>
 
           <!-- Who receives (the owner) -->
@@ -277,6 +325,7 @@
 </template>
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import { Button, call, toast } from 'frappe-ui'
 import { AppBar, Fab, ListGroup, Switch } from '@/components/ui'
 import ChipRow from '@/components/asistente/ChipRow.vue'
@@ -290,6 +339,7 @@ const busy = reactive(new Set())
 
 const AREA_WORDS = {
   dinero: __('Money'),
+  entradas: __('What came in'),
   ventas: __('Sales'),
   inventario: __('Stock and purchases'),
   operacion: __('Operations'),
@@ -300,6 +350,17 @@ const AREA_WORDS = {
 function areaLabel(area) {
   return AREA_WORDS[area.key] || area.label
 }
+function channelLabel(channel) {
+  if (channel.linked) return channel.label
+  return channel.why
+    ? `${channel.label} (${channel.why})`
+    : __('{0} (not linked)', [channel.label])
+}
+// a push is chosen but this person has no phone with notifications on yet
+const pushPending = computed(() => {
+  const push = (page.value?.yo?.canales || []).find((c) => c.key === 'push')
+  return push?.on && push.why ? push.why : ''
+})
 function hourLabel(hhmm) {
   return String(hhmm || '').replace(/^0/, '')
 }
@@ -360,6 +421,26 @@ async function savePerson(changes, user) {
     toast.error(errorText(error, __('It was not saved. Try again.')))
   } finally {
     busy.delete(key)
+  }
+}
+
+async function sortMail(box, on) {
+  busy.add(box.name)
+  try {
+    await call('doco.docoutils.correo.api.set_agent', {
+      account: box.name,
+      on: on ? 1 : 0,
+    })
+    page.value = await call(API + 'pagina')
+    toast.success(
+      on
+        ? __('The assistant is sorting the last two days of mail.')
+        : __('Saved'),
+    )
+  } catch (error) {
+    toast.error(errorText(error, __('It was not saved. Try again.')))
+  } finally {
+    busy.delete(box.name)
   }
 }
 

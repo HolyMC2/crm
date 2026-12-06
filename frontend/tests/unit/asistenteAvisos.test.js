@@ -21,6 +21,18 @@ vi.mock('frappe-ui', async () => {
     Button: { props: ['label'], setup: (p) => () => h('button', p.label) },
   }
 })
+vi.mock('vue-router', async () => {
+  const { h } = await import('vue')
+  return {
+    RouterLink: {
+      props: ['to'],
+      setup:
+        (p, { slots, attrs }) =>
+        () =>
+          h('a', { ...attrs, href: p.to }, slots.default?.()),
+    },
+  }
+})
 vi.mock('@/composables/breakpoint', async () => {
   const { ref } = await import('vue')
   return { isMobile: ref(false) }
@@ -72,6 +84,7 @@ const OWNER = {
     activo: true,
     areas: [
       { key: 'dinero', label: 'Dinero', on: true },
+      { key: 'entradas', label: 'Entradas', on: true },
       { key: 'ventas', label: 'Ventas', on: true },
       { key: 'taller', label: 'Taller', on: false },
     ],
@@ -91,9 +104,39 @@ const OWNER = {
     hora_negocio: '08:30',
     silencio: '',
     silencio_negocio: '21:00-08:00',
+    tope: '',
+    tope_negocio: 3,
     canales: [
       { key: 'whatsapp', label: 'WhatsApp', linked: true, on: false },
       { key: 'telegram', label: 'Telegram', linked: false, on: false },
+      {
+        key: 'correo',
+        label: 'Correo',
+        linked: false,
+        why: 'el negocio no ha conectado su propio correo',
+        on: false,
+      },
+      {
+        key: 'push',
+        label: 'Push',
+        linked: true,
+        why: 'activa las notificaciones en tu teléfono',
+        on: true,
+      },
+    ],
+    buzones: [
+      {
+        name: 'Ventas',
+        correo: 'ventas@tienda.mx',
+        ordena: false,
+        puede: true,
+      },
+      {
+        name: 'Compartido',
+        correo: 'hola@tienda.mx',
+        ordena: true,
+        puede: false,
+      },
     ],
   },
   personas: [
@@ -231,9 +274,65 @@ describe('Avisos del asistente', () => {
     expect(state.call).toHaveBeenLastCalledWith(
       'doco.docoutils.assistant.ronda.api.guardar_persona',
       {
-        cambios: { canales: ['whatsapp'] },
+        cambios: { canales: ['push', 'whatsapp'] },
       },
     )
+  })
+
+  it('what came in is an area, and a channel says why it cannot be picked', async () => {
+    await mount()
+    expect($('[data-testid="avisos-area-entradas"]').textContent).toBe(
+      'What came in',
+    )
+    const mail = $('[data-testid="avisos-canal-correo"]')
+    expect(mail.disabled).toBe(true)
+    expect(mail.textContent).toContain('no ha conectado su propio correo')
+    // a push is chosen but no phone has notifications on: the way there
+    expect($('[data-avisos-push]').getAttribute('href')).toBe('/perfil/avisos')
+    state.call.mockResolvedValueOnce(OWNER)
+    $('[data-testid="avisos-canal-whatsapp"]').click()
+    await flush()
+    expect(state.call).toHaveBeenLastCalledWith(
+      'doco.docoutils.assistant.ronda.api.guardar_persona',
+      { cambios: { canales: ['push', 'whatsapp'] } },
+    )
+  })
+
+  it("the owner's cap is the business's", async () => {
+    await mount()
+    expect($('[data-testid="avisos-mi-tope-base"]')).toBeNull()
+  })
+
+  it('a manager sets their own cap', async () => {
+    await mount(MANAGER)
+    expect($('[data-testid="avisos-mi-tope-base"]').textContent).toContain('3')
+    state.call.mockResolvedValueOnce(MANAGER)
+    $('[data-testid="avisos-mi-tope-2"]').click()
+    await flush()
+    expect(state.call).toHaveBeenLastCalledWith(
+      'doco.docoutils.assistant.ronda.api.guardar_persona',
+      { cambios: { tope: 2 } },
+    )
+  })
+
+  it('«Ordenar mi correo» switches a mailbox the person may change', async () => {
+    await mount()
+    const own = $('[data-avisos-buzon="Ventas"] [role="switch"]')
+    const shared = $('[data-avisos-buzon="Compartido"] [role="switch"]')
+    expect(shared.disabled).toBe(true)
+    expect(shared.getAttribute('aria-checked')).toBe('true')
+    state.call.mockResolvedValueOnce({ on: true })
+    state.call.mockResolvedValueOnce(OWNER)
+    own.click()
+    await flush()
+    expect(state.call).toHaveBeenCalledWith(
+      'doco.docoutils.correo.api.set_agent',
+      { account: 'Ventas', on: 1 },
+    )
+    expect(state.call).toHaveBeenLastCalledWith(
+      'doco.docoutils.assistant.ronda.api.pagina',
+    )
+    expect(state.toast).toHaveBeenCalled()
   })
 
   it('«Mándamelo ahora» asks for the brief', async () => {

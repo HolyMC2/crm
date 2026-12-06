@@ -57643,3 +57643,35 @@ msgstr "Esa versión no es de este script."
 #: crm/api/scripts.py
 msgid "That version did not change the code."
 msgstr "Esa versión no cambió el código."
+
+#: frontend/src/pages/AsistenteAvisos.vue
+msgid "What came in"
+msgstr "Entradas"
+
+#: frontend/src/pages/AsistenteAvisos.vue
+msgid "My urgent ones a day"
+msgstr "Mis urgentes al día"
+
+#: frontend/src/pages/AsistenteAvisos.vue
+msgid "Sort my mail"
+msgstr "Ordenar mi correo"
+
+#: frontend/src/pages/AsistenteAvisos.vue
+msgid "Sort {0}"
+msgstr "Ordenar {0}"
+
+#: frontend/src/components/hoy/HoyLlego.vue
+msgid "What came in today"
+msgstr "Hoy llegó"
+
+#: frontend/src/components/hoy/HoyLlego.vue
+msgid "Waiting for you"
+msgstr "Te esperan"
+
+#: frontend/src/components/hoy/HoyLlego.vue
+msgid "Urgent"
+msgstr "Urgente"
+
+#: frontend/src/components/hoy/HoyLlego.vue
+msgid "Seen"
+msgstr "Ya lo vi"

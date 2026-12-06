@@ -397,6 +397,8 @@
               </li>
             </ul>
           </HoySection>
+          <!-- 2d · Hoy llegó: what came in since yesterday and what waits for a tap -->
+          <HoyLlego ref="llego" />
         </div>
 
         <!-- 2 · Agenda de hoy -->
@@ -813,6 +815,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { Button, call, toast } from 'frappe-ui'
 import HoySection from '@/components/hoy/HoySection.vue'
 import HoyTask from '@/components/hoy/HoyTask.vue'
+import HoyLlego from '@/components/hoy/HoyLlego.vue'
 import { hoySuggestion } from '@/components/assistant/suggestions'
 // The door's answer (the boot asks shell_api.status once, assistantDoor.js)
 // decides the suggestion; the assistant itself loads when the worker taps it.
@@ -1233,7 +1236,12 @@ async function refresh({ quiet = false, fresh = true } = {}) {
   }
 }
 
-const { pull, refreshing } = usePullRefresh(scroller, () => refresh())
+// «Hoy llegó» reads on its own; a pull reads it again with the page
+const llego = ref(null)
+const { pull, refreshing } = usePullRefresh(scroller, () => {
+  llego.value?.load()
+  return refresh()
+})
 
 // Live pushes go through the gate: one read per render (see createReadGate).
 function liveRefresh(batch) {
