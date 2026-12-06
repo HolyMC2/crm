@@ -9,7 +9,7 @@ const ICONS = {
   correo: 'lucide-mail',
   avisos: 'lucide-landmark',
   estados: 'lucide-file-text',
-  cfdi: 'lucide-receipt-text',
+  cfdi: 'lucide-receipt',
   archivos: 'lucide-folder-open',
   cambios: 'lucide-settings',
 }
