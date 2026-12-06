@@ -71,8 +71,10 @@ export const loadComprasBoot = comprasBootCache.load
 export const SEGMENTS = Object.freeze([
   { value: 'por-comprar', label: 'To buy', icon: 'shopping-cart' },
   { value: 'por-recibir', label: 'To receive', icon: 'truck' },
-  // What arrived and still waits for the supplier's bill (then Gastos pays it).
-  { value: 'por-facturar', label: 'To bill', icon: 'file-text' },
+  // Every purchase bill and what it waits for: orders to bill, receipts without
+  // an order, bill captures and bills to register, receive, pay or get their CFDI.
+  // The key stays «por-facturar» so saved links and scroll memory keep working.
+  { value: 'por-facturar', label: 'Bills', icon: 'receipt' },
   { value: 'historial', label: 'History', icon: 'archive' },
 ])
 export function segmentLabel(value) {
@@ -93,10 +95,46 @@ export function requestId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
 }
 
+const RECORD_ROUTES = Object.freeze({
+  solicitud: 'CompraSolicitud',
+  factura: 'CompraFactura',
+  captura: 'CompraCaptura',
+  recepcion: 'CompraRecepcion',
+})
+/** The row's own page under Compras: the order, request, bill, capture or receipt. */
 export function recordRoute(row) {
-  return row.kind === 'solicitud' || row.doctype === 'Material Request'
-    ? { name: 'CompraSolicitud', params: { name: row.name } }
-    : { name: 'CompraOrden', params: { name: row.name } }
+  const kind =
+    row.doctype === 'Material Request'
+      ? 'solicitud'
+      : row.doctype === 'Purchase Invoice'
+        ? 'factura'
+        : row.kind
+  return {
+    name: RECORD_ROUTES[kind] || 'CompraOrden',
+    params: { name: row.name },
+  }
+}
+
+/** Compras › Facturas' chips: «Todas» first, then one per step; the CFDI and repair
+ *  chips only where the server says they apply (`facturas` capabilities). */
+export const FACTURA_CHIPS = Object.freeze([
+  { value: '', label: 'All' },
+  { value: 'por-registrar', label: 'To register' },
+  { value: 'por-pagar', label: 'To pay' },
+  { value: 'por-recibir', label: 'To receive' },
+  { value: 'sin-cfdi', label: 'Without CFDI', needs: 'fiscal' },
+  { value: 'para-reparacion', label: 'For a repair', needs: 'repair' },
+])
+export function facturaChips(caps = {}) {
+  if (caps && caps.bills === false)
+    return FACTURA_CHIPS.filter((c) => ['', 'por-registrar'].includes(c.value))
+  return FACTURA_CHIPS.filter((c) => !c.needs || caps?.[c.needs])
+}
+export function normalizeChip(segment, value) {
+  return segment === 'por-facturar' &&
+    FACTURA_CHIPS.some((c) => c.value === value)
+    ? value
+    : ''
 }
 
 export function qty(value) {
@@ -721,21 +759,25 @@ export const LIVE_DOCTYPES = Object.freeze([
   'Material Request',
   'Purchase Receipt',
   'Purchase Invoice',
+  'Captura Contable',
 ])
 
 /** The queue's state, read from the URL (the URL is the state). */
 export function queueState(query = {}) {
+  const segment = normalizeSegment(textParam(query.segment))
   return {
-    segment: normalizeSegment(textParam(query.segment)),
+    segment,
+    chip: normalizeChip(segment, textParam(query.chip)),
     q: textParam(query.q),
     foco: textParam(query.foco),
   }
 }
 
-/** Scroll memory is per list (its filters), never per focused purchase. */
+/** Scroll memory is per list (its filters), never per focused purchase. A list
+ *  without a chip keeps the key it always had. */
 export function listMemoryKey(query = {}) {
   const s = queueState(query)
-  return `muelle:compras:list:${s.segment}|${s.q}`
+  return `muelle:compras:list:${s.segment}|${s.q}${s.chip ? `|${s.chip}` : ''}`
 }
 
 /** `/compras?…` for a query: the record keeps it to come back to the same row. */
@@ -743,7 +785,7 @@ export function listHref(query = {}) {
   return pathWithQuery('/compras', query)
 }
 
-/** A row's key in the mixed «Por comprar» list (orders and requests). */
+/** A row's key in a mixed list (orders and requests; orders, receipts, captures and bills). */
 export function rowKey(row) {
   return `${row.doctype || (row.kind === 'solicitud' ? 'Material Request' : 'Purchase Order')}:${row.name}`
 }
@@ -752,6 +794,7 @@ export const QUEUE_VERBS = Object.freeze({
   o: 'confirm',
   r: 'receive',
   f: 'bill',
+  p: 'pay',
 })
 export const QUEUE_KEYS = listKeys(QUEUE_VERBS)
 export const RECORD_KEYS = Object.freeze({
@@ -779,18 +822,49 @@ export function queueShortcuts(caps = {}) {
       keys: ['f'],
       description: "Register the supplier's bill",
     },
+    {
+      id: 'compras.pay',
+      keys: ['p'],
+      description: 'Pay the bill',
+    },
   ].filter(Boolean)
 }
 
+/** The order's page keys: the queue's, less paying (an order is no bill). */
 export function recordShortcuts(caps = {}) {
   return [
-    ...queueShortcuts(caps),
+    ...queueShortcuts(caps).filter((s) => s.id !== 'compras.pay'),
     { id: 'compras.back', keys: ['escape'], description: 'Back to the list' },
   ]
 }
 
 const isOrder = (row) =>
-  row?.kind !== 'solicitud' && row?.doctype !== 'Material Request'
+  row?.kind !== 'solicitud' &&
+  row?.doctype !== 'Material Request' &&
+  !['factura', 'captura', 'recepcion'].includes(row?.kind)
+
+/** What each key does on a Facturas row: the verbs of its own steps. */
+const FACTURA_VERBS = Object.freeze({
+  bill: ['registrar', 'pedir_registro', 'facturar', 'revisar'],
+  receive: ['recibir', 'abrir_recepcion'],
+  pay: ['pagar', 'pedir_pago'],
+})
+
+/** The step a key starts on a bill, receipt or capture row: its lit step when the
+ *  key names it, else what comes first on that row. */
+function facturaStep(row, verb) {
+  const next = row.next
+  if (!next)
+    return { kind: 'done', text: tr('Nothing left to do on this bill.') }
+  if ((FACTURA_VERBS[verb] || []).includes(next.verb))
+    return { kind: 'go', step: next.verb, label: next.label }
+  return {
+    kind: 'next',
+    step: next.verb,
+    label: next.label,
+    text: tr('First on this row: {0}', [next.label]),
+  }
+}
 
 /**
  * What a verb does on a row: go ahead (`kind: 'go'`) or the reason with the
@@ -798,6 +872,22 @@ const isOrder = (row) =>
  */
 export function rowStep(row, verb, { caps = {}, scanner = null } = {}) {
   if (!row) return { kind: 'none' }
+  if (['factura', 'captura', 'recepcion'].includes(row.kind)) {
+    if (verb === 'confirm')
+      return {
+        kind: 'done',
+        text: tr(
+          'Only a purchase order is confirmed; this row waits for {0}.',
+          [row.next?.label || tr('nothing')],
+        ),
+      }
+    return facturaStep(row, verb)
+  }
+  if (verb === 'pay')
+    return {
+      kind: isOrder(row) ? 'bills' : 'open',
+      text: tr('Purchases are paid through their bills.'),
+    }
   if (!isOrder(row))
     return {
       kind: 'open',
@@ -874,6 +964,68 @@ export function bulkConfirmPlan(rows = []) {
     const step = rowStep(row, 'confirm', { caps: { confirm: true } })
     if (step.kind === 'go') ready.push(row)
     else skipped.push({ row, reason: step.text })
+  }
+  return { ready, skipped }
+}
+
+/** The lit step of a row as the phone's trailing pill (and the desktop «Paso»):
+ *  a Facturas row's own next step; an order's or request's first action. */
+export function stepPill(row, caps = {}) {
+  if (!row) return null
+  if (
+    ['factura', 'captura', 'recepcion', 'orden'].includes(row.kind) &&
+    row.next
+  )
+    return { verb: row.next.verb, label: row.next.label }
+  if (row.kind === 'solicitud' || row.doctype === 'Material Request')
+    return { verb: 'open', label: tr('Prepare purchase') }
+  const docstatus = Number(row.docstatus)
+  if (docstatus === 0)
+    return { verb: 'confirm', label: tr('Review and confirm') }
+  if (
+    docstatus === 1 &&
+    Number(row.per_received || 0) < 100 &&
+    !['Closed', 'On Hold'].includes(row.status)
+  )
+    return {
+      verb: 'receive',
+      label: row.in_receipt ? tr('Continue receiving') : tr('Receive'),
+    }
+  if (
+    docstatus === 1 &&
+    Number(row.per_received || 0) > 0 &&
+    Number(row.per_billed || 0) < 100 &&
+    caps.bills !== false
+  )
+    return { verb: 'facturar', label: tr("Register the supplier's bill") }
+  return null
+}
+
+/** The key a pill's verb answers to (the row's buttons and the phone pill share it). */
+export const VERB_KEYS = Object.freeze({
+  confirm: 'O',
+  receive: 'R',
+  recibir: 'R',
+  abrir_recepcion: 'R',
+  facturar: 'F',
+  registrar: 'F',
+  pedir_registro: 'F',
+  revisar: 'F',
+  pagar: 'P',
+  pedir_pago: 'P',
+})
+
+/** Which selected Facturas rows bulk «Registrar» takes: draft bills only. */
+export function bulkRegisterPlan(rows = []) {
+  const ready = []
+  const skipped = []
+  for (const row of rows) {
+    if (row.kind === 'factura' && Number(row.docstatus) === 0) ready.push(row)
+    else
+      skipped.push({
+        row,
+        reason: tr('Only draft bills are registered together.'),
+      })
   }
   return { ready, skipped }
 }

@@ -617,7 +617,10 @@ function leave() {
       params: { name: order.value },
       query: list.value ? { list: list.value } : {},
     })
-  router.push({ name: 'Compras' })
+  // A receipt without an order came from Compras › Facturas: back to that row.
+  router.push(
+    list.value.startsWith('/compras') ? list.value : { name: 'Compras' },
+  )
 }
 
 async function load() {
@@ -796,7 +799,10 @@ async function confirm() {
     await chain
     await confirmReceipt(props.name)
     confirmOpen.value = false
-    if (!order.value) return router.push({ name: 'Compras' })
+    if (!order.value)
+      return router.push(
+        list.value.startsWith('/compras') ? list.value : { name: 'Compras' },
+      )
     router.push({
       name: 'CompraOrden',
       params: { name: order.value },

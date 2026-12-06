@@ -33,6 +33,7 @@ class TestComprasPaths(TestCase):
 			"/crm/compras/envios?estado=desactivado",
 			"/crm/compras/envio/Paqueter%C3%ADa%20local",
 			"/crm/compras/envio/nuevo",
+			"/crm/compras/factura/ACC-PINV-2026-00077?list=%2Fcompras%3Fsegment%3Dpor-facturar",
 		):
 			with self.subTest(path=path):
 				self.assertTrue(is_compras_path(path))

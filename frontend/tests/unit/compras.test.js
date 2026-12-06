@@ -3,6 +3,7 @@ import { isNeutralModule } from '../../src/composables/muelleShell.js'
 import {
   createOrder,
   followDestination,
+  listMemoryKey,
   loadWholeOrder,
   missingFields,
   moreFrom,
@@ -15,6 +16,7 @@ import {
   parseDone,
   pendingSave,
   progressLabel,
+  queueState,
   reapplyRows,
   recordRoute,
   rowPrice,
@@ -44,6 +46,37 @@ describe('queue and records', () => {
     )
     expect(recordRoute({ kind: 'orden', name: 'PO-1' }).name).toBe(
       'CompraOrden',
+    )
+  })
+  it('opens bills, captures and receipts of Facturas inside Compras', () => {
+    expect(
+      recordRoute({ kind: 'factura', doctype: 'Purchase Invoice', name: 'B' }),
+    ).toEqual({ name: 'CompraFactura', params: { name: 'B' } })
+    expect(recordRoute({ kind: 'captura', name: 'CAP-1' }).name).toBe(
+      'CompraCaptura',
+    )
+    expect(recordRoute({ kind: 'recepcion', name: 'PR-1' }).name).toBe(
+      'CompraRecepcion',
+    )
+  })
+  it('keeps the Facturas key so saved links still open it, with its chip', () => {
+    expect(queueState({ segment: 'por-facturar', chip: 'por-pagar' })).toEqual({
+      segment: 'por-facturar',
+      chip: 'por-pagar',
+      q: '',
+      foco: '',
+    })
+    // A chip belongs to Facturas only; an unknown one is «Todas».
+    expect(queueState({ segment: 'por-recibir', chip: 'por-pagar' }).chip).toBe(
+      '',
+    )
+    expect(queueState({ segment: 'por-facturar', chip: 'x' }).chip).toBe('')
+    // A list without a chip keeps the scroll key it always had.
+    expect(listMemoryKey({ segment: 'por-facturar' })).toBe(
+      'muelle:compras:list:por-facturar|',
+    )
+    expect(listMemoryKey({ segment: 'por-facturar', chip: 'sin-cfdi' })).toBe(
+      'muelle:compras:list:por-facturar||sin-cfdi',
     )
   })
   it('says received and missing in the order unit', () => {

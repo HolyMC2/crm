@@ -42,8 +42,8 @@
           :entries="phoneEntries"
           :active="state.segment"
           :search-label="__('Search supplier or document')"
-          :selectable="rows.length > 0 && state.segment === 'por-comprar'"
-          :select-label="__('Select purchases')"
+          :selectable="rows.length > 0 && canSelect"
+          :select-label="facturas ? __('Select bills') : __('Select purchases')"
           :selecting="list.selecting.value"
           :selected-count="list.selected.value.size"
           @select="selectSegment"
@@ -54,6 +54,15 @@
           <!-- Search, select and the bell only (Marco 2026-10-28): capture and
                «Surtir» are shortcuts in the search panel. -->
           <template #search-panel>
+            <FilterChips
+              v-if="facturas"
+              inline
+              data-compras-chips
+              :model-value="state.chip"
+              :chips="chipOptions"
+              :label="__('Filter bills')"
+              @update:model-value="selectChip"
+            />
             <section :aria-label="__('Shortcuts')">
               <p class="mb-1.5 text-xs font-medium text-ink-gray-6">
                 {{ __('Shortcuts') }}
@@ -146,11 +155,19 @@
               }}</strong></span
             >
             <span
-              >{{ __('To bill', null, CTX) }}
+              >{{ __('Bills', null, CTX) }}
               <strong class="tabular-nums">{{
                 countLabel('por-facturar')
               }}</strong></span
             >
+          </template>
+          <template v-if="facturas" #active>
+            <FilterChips
+              summary
+              :model-value="state.chip"
+              :chips="chipOptions"
+              @update:model-value="selectChip"
+            />
           </template>
         </PowerAppBar>
         <!-- Desktop: no section column; the queues are the tab row beside the
@@ -300,9 +317,20 @@
               />
             </label>
           </div>
+          <!-- Facturas: one chip row per step («Todas» first). -->
+          <FilterChips
+            v-if="facturas"
+            class="pt-3"
+            data-compras-chips
+            :model-value="state.chip"
+            :chips="chipOptions"
+            :label="__('Filter bills')"
+            @update:model-value="selectChip"
+          />
         </header>
+        <!-- Bill captures are rows of Facturas; orders captured here wait above. -->
         <CapturasPendientes
-          :targets="['Purchase Order', 'Purchase Invoice']"
+          :targets="['Purchase Order']"
           return-label="Compras"
         />
         <PorComprarCola
@@ -375,13 +403,24 @@
             aria-hidden="true"
             data-compras-columnas
           >
+            <span v-if="canSelect" class="w-10 flex-none" />
             <span
-              v-if="state.segment === 'por-comprar'"
-              class="w-10 flex-none"
-            />
+              v-if="facturas"
+              class="compras-fila compras-facturas min-w-0 flex-1 px-4 py-2 sm:px-6"
+              :class="canSelect ? 'sm:pl-2' : ''"
+            >
+              <span>{{ __('Supplier', null, 'Compras') }}</span>
+              <span>{{ __('Step', null, 'Compras') }}</span>
+              <span>{{ __('Due', null, 'Compras') }}</span>
+              <span class="text-right">{{
+                __('Balance', null, 'Compras')
+              }}</span>
+              <span class="text-right">{{ __('Total', null, 'Compras') }}</span>
+            </span>
             <span
+              v-else
               class="compras-fila min-w-0 flex-1 px-4 py-2 sm:px-6"
-              :class="state.segment === 'por-comprar' ? 'sm:pl-2' : ''"
+              :class="canSelect ? 'sm:pl-2' : ''"
             >
               <span>{{ __('Supplier', null, 'Compras') }}</span>
               <span>{{ __('Status', null, 'Compras') }}</span>
@@ -423,8 +462,7 @@
               <div class="flex items-start">
                 <label
                   v-if="
-                    state.segment === 'por-comprar' &&
-                    (!list.phone.value || list.selecting.value)
+                    canSelect && (!list.phone.value || list.selecting.value)
                   "
                   class="flex w-10 shrink-0 cursor-pointer items-center justify-end"
                   :class="wide ? 'min-h-12' : 'min-h-14'"
@@ -438,10 +476,51 @@
                   />
                 </label>
                 <a
-                  v-if="wide"
+                  v-if="wide && facturas"
+                  :href="recordHref(row)"
+                  class="compras-fila compras-facturas min-h-12 min-w-0 flex-1 px-4 py-2 hover:bg-surface-gray-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:px-6"
+                  :class="canSelect ? 'sm:pl-2' : ''"
+                  data-compras-fila
+                  @click="onRowOpen($event, row)"
+                >
+                  <span class="min-w-0">
+                    <span
+                      class="block truncate text-base font-medium"
+                      :class="row.party ? 'text-ink-gray-9' : 'text-ink-gray-7'"
+                      :title="partyOf(row)"
+                      >{{ partyOf(row) }}</span
+                    >
+                    <span class="num block truncate text-sm text-ink-gray-6">{{
+                      facturaLine(row)
+                    }}</span>
+                  </span>
+                  <span
+                    class="break-words text-sm text-ink-gray-8"
+                    data-compras-paso
+                    >{{ row.next?.label || statusLabel(row) }}</span
+                  >
+                  <span
+                    class="whitespace-nowrap text-sm"
+                    :class="
+                      overdue(row)
+                        ? 'font-medium text-ink-red-7'
+                        : 'text-ink-gray-8'
+                    "
+                    >{{ row.due_date ? formatDay(row.due_date) : '' }}</span
+                  >
+                  <span class="num text-right text-sm text-ink-gray-8">{{
+                    balanceOf(row) ? money(balanceOf(row), row.currency) : ''
+                  }}</span>
+                  <span
+                    class="num text-right text-md font-semibold text-ink-gray-9"
+                    >{{ totalOf(row) }}</span
+                  >
+                </a>
+                <a
+                  v-else-if="wide"
                   :href="recordHref(row)"
                   class="compras-fila min-h-12 min-w-0 flex-1 px-4 py-2 hover:bg-surface-gray-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:px-6"
-                  :class="state.segment === 'por-comprar' ? 'sm:pl-2' : ''"
+                  :class="canSelect ? 'sm:pl-2' : ''"
                   data-compras-fila
                   @click="onRowOpen($event, row)"
                 >
@@ -505,17 +584,14 @@
                   :href="recordHref(row)"
                   class="flex min-h-14 min-w-0 flex-1 items-start gap-3 px-4 py-2.5 hover:bg-surface-gray-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:px-6"
                   :class="
-                    state.segment === 'por-comprar' &&
-                    (!list.phone.value || list.selecting.value)
+                    canSelect && (!list.phone.value || list.selecting.value)
                       ? 'pl-2 sm:pl-2'
                       : ''
                   "
                   @click="onRowOpen($event, row)"
                 >
                   <Icon
-                    :icon="
-                      row.kind === 'solicitud' ? 'clipboard' : 'shopping-cart'
-                    "
+                    :icon="KIND_ICONS[row.kind] || 'shopping-cart'"
                     class="mt-0.5 h-4 w-4 shrink-0 text-ink-gray-5"
                   />
                   <span class="min-w-0 flex-1">
@@ -529,7 +605,7 @@
                        delivery date never gets cut off: the status truncates first. -->
                     <span class="flex min-w-0 text-sm text-ink-gray-6">
                       <span class="min-w-0 truncate">{{
-                        statusLabel(row)
+                        facturas ? facturaLine(row) : statusLabel(row)
                       }}</span>
                       <span
                         v-if="row.due_date"
@@ -539,7 +615,10 @@
                         "
                         data-testid="compras-entrega"
                         ><span aria-hidden="true">,&nbsp;</span
-                        >{{ __('Delivery {0}', [formatDay(row.due_date)])
+                        >{{
+                          facturas
+                            ? __('Due {0}', [formatDay(row.due_date)])
+                            : __('Delivery {0}', [formatDay(row.due_date)])
                         }}<template v-if="lateDays(row)"
                           >, {{ __('late', null, 'Compras') }}</template
                         ></span
@@ -584,13 +663,28 @@
                     </span>
                   </span>
                   <span
-                    v-if="
-                      row.grand_total !== undefined && row.grand_total !== null
-                    "
+                    v-if="totalOf(row)"
                     class="num shrink-0 text-right text-md font-semibold text-ink-gray-9"
-                    >{{ money(row.grand_total, row.currency) }}</span
+                    >{{ totalOf(row) }}</span
                   >
                 </a>
+                <!-- The phone's lit step: one tonal pill at the row's end. -->
+                <button
+                  v-if="
+                    list.phone.value && !list.selecting.value && pillOf(row)
+                  "
+                  type="button"
+                  class="flex min-h-14 shrink-0 items-center pr-4"
+                  :aria-label="`${pillOf(row).label}: ${partyOf(row)}`"
+                  :disabled="busyRow === `${pillOf(row).verb}:${row.name}`"
+                  data-compras-pill
+                  @click="runPill(row)"
+                >
+                  <span
+                    class="press inline-flex h-8 max-w-32 items-center rounded-full bg-surface-gray-2 px-3 text-sm font-medium text-ink-gray-8"
+                    ><span class="truncate">{{ pillOf(row).label }}</span></span
+                  >
+                </button>
               </div>
               <!-- The focused row's next steps, each with its key (desktop; a phone opens the record). -->
               <div
@@ -609,7 +703,11 @@
                   class="press inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-3 disabled:opacity-50"
                   :aria-keyshortcuts="action.hint"
                   :disabled="busyRow === `${action.key}:${row.name}`"
-                  @click="runVerb(action.key, row)"
+                  @click="
+                    action.step
+                      ? runStep(action.key, row)
+                      : runVerb(action.key, row)
+                  "
                 >
                   <span
                     v-if="busyRow === `${action.key}:${row.name}`"
@@ -619,6 +717,7 @@
                   <Icon v-else :icon="action.icon" class="h-4 w-4" />
                   {{ action.label }}
                   <kbd
+                    v-if="action.hint"
                     class="num rounded-4 bg-surface-gray-2 px-1.5 text-xs leading-5 text-ink-gray-6"
                     >{{ action.hint }}</kbd
                   >
@@ -643,7 +742,39 @@
         </div>
 
         <PowerBulkBar
-          v-if="list.selected.value.size"
+          v-if="list.selected.value.size && facturas"
+          :count="list.selected.value.size"
+          :label="__('Selected bills')"
+        >
+          <Button
+            v-if="facturasCaps.books"
+            class="min-h-12 sm:min-h-8"
+            :label="__('Register', null, 'Gastos')"
+            data-bulk-registrar
+            @click="bulkRegisterOpen = true"
+          >
+            <template #prefix><LucideCheck class="h-4 w-4" /></template>
+          </Button>
+          <Button
+            v-if="facturasCaps.pay"
+            variant="solid"
+            class="min-h-12 sm:min-h-8"
+            :label="__('Pay', null, 'Gastos')"
+            data-bulk-pagar
+            @click="bulkPayOpen = true"
+          />
+          <template v-if="!facturasCaps.books && !facturasCaps.pay">
+            <p class="w-full text-sm text-ink-gray-7 sm:w-auto">
+              {{
+                __(
+                  'Registering and paying several bills is for whoever keeps the books.',
+                )
+              }}
+            </p>
+          </template>
+        </PowerBulkBar>
+        <PowerBulkBar
+          v-else-if="list.selected.value.size"
           :count="list.selected.value.size"
           :label="__('Selected purchases')"
         >
@@ -690,6 +821,52 @@
       @done="bulkDone"
       @open="openFromResult"
     />
+    <BulkPaySheet
+      v-if="facturas"
+      v-model="bulkPayOpen"
+      :rows="selectedBills"
+      @done="bulkPaid"
+      @open="openFromResult"
+      @narrow="narrow"
+    />
+    <BulkRegisterSheet
+      v-if="facturas"
+      v-model="bulkRegisterOpen"
+      :rows="selectedBills"
+      @done="bulkRegistered"
+    />
+    <PayDialog
+      v-if="facturas"
+      v-model="payOpen"
+      :name="payRow?.name || ''"
+      :party="payRow?.party || ''"
+      @paid="paid"
+      @failed="payFailed"
+      @release="list.openRow(payRow)"
+      @review="(reason) => ask(payRow, 'review', reason)"
+      @setup="
+        ask(
+          payRow,
+          'review',
+          __('This company needs a bank or cash account to pay from.'),
+        )
+      "
+    />
+    <ApprovalDialog
+      v-if="facturas"
+      v-model="approval.open"
+      :name="approval.name"
+      :action="approval.action"
+      :reason="approval.reason"
+      @sent="list.load({ quiet: true })"
+    />
+    <ConfirmSheet
+      v-if="facturas"
+      v-model:open="registerOpen"
+      :copy="registerCopy"
+      :busy="registerBusy"
+      @confirm="register"
+    />
     <HandoffDialog
       v-model="handoff.open"
       doctype="Purchase Order"
@@ -709,12 +886,28 @@ import { formatDay } from '@/utils/contactos'
 import { dayDiff, parseServerDate } from '@/utils/display'
 import { useTableWidth } from '@/composables/useTableWidth'
 import ModuleLayout from '@/components/shell/ModuleLayout.vue'
-import { Fab, Segmented } from '@/components/ui'
+import { Fab, FilterChips, Segmented } from '@/components/ui'
 import BulkConfirmSheet from '@/components/compras/BulkConfirmSheet.vue'
 import CapturarDocumentoButton from '@/components/captura/CapturarDocumentoButton.vue'
 import CapturasPendientes from '@/components/captura/CapturasPendientes.vue'
 const PorComprarCola = defineAsyncComponent(
   () => import('@/components/compras/porcomprar/PorComprarCola.vue'),
+)
+// Facturas' sheets mount on their first open.
+const PayDialog = defineAsyncComponent(
+  () => import('@/components/gastos/PayDialog.vue'),
+)
+const ApprovalDialog = defineAsyncComponent(
+  () => import('@/components/gastos/ApprovalDialog.vue'),
+)
+const BulkPaySheet = defineAsyncComponent(
+  () => import('@/components/gastos/BulkPaySheet.vue'),
+)
+const BulkRegisterSheet = defineAsyncComponent(
+  () => import('@/components/compras/BulkRegisterSheet.vue'),
+)
+const ConfirmSheet = defineAsyncComponent(
+  () => import('@/components/documentos/ConfirmSheet.vue'),
 )
 import HandoffDialog from '@/components/compras/HandoffDialog.vue'
 import PowerAppBar from '@/components/power/PowerAppBar.vue'
@@ -725,14 +918,21 @@ import PowerBulkBar from '@/components/power/PowerBulkBar.vue'
 import { openShortcutSheet } from '@/composables/shellKeyboard'
 import { usePowerList } from '@/composables/usePowerList'
 import { orderBillsRoute } from '@/composables/useGastos'
+import { registerInBackground } from '@/composables/useBillRegistrations'
+import { offerUndo, runUndo } from '@/composables/powerUndo'
+import {
+  loadBillWarehouse,
+  warehouseRows,
+} from '@/components/gastos/billAlmacen'
 import {
   CTX,
   LIVE_DOCTYPES,
   QUEUE_KEYS,
   SEGMENTS,
-  billRoute,
+  VERB_KEYS,
   comprasApi,
   comprasBoot,
+  facturaChips,
   listHref,
   listMemoryKey,
   loadComprasBoot,
@@ -751,6 +951,7 @@ import {
   receiptRoute,
   segmentLabel,
   statusLabel,
+  stepPill,
 } from '@/composables/useCompras'
 import Icon from '@/components/Icon.vue'
 import LucideLayers from '~icons/lucide/layers'
@@ -797,23 +998,31 @@ const rulesMenu = computed(() => [
   },
 ])
 
+// Facturas: every purchase bill and its next step (doco compras_facturas).
+const facturas = computed(() => state.value.segment === 'por-facturar')
+const facturasCaps = ref({})
+const canSelect = computed(
+  () => state.value.segment === 'por-comprar' || facturas.value,
+)
 const list = usePowerList({
   name: 'compras',
   routeName: 'Compras',
   filters: (query) => {
     const s = queueState(query)
-    return [s.segment, s.q]
+    return [s.segment, s.q, s.chip]
   },
   memoryKey: listMemoryKey,
   fetch: ({ start, page_length }) =>
     comprasApi('queue', {
       segment: state.value.segment,
       search: state.value.q.trim(),
+      ...(facturas.value ? { chip: state.value.chip } : {}),
       start,
       page_length,
     }),
   onPage: (page) => {
     if (page.counts) counts.value = page.counts
+    if (page.facturas) facturasCaps.value = page.facturas
   },
   problemOf,
   rowKey,
@@ -827,12 +1036,17 @@ const list = usePowerList({
         : runVerb('confirm', row),
     receive: (row) => runVerb('receive', row),
     bill: (row) => runVerb('bill', row),
+    pay: (row, { selectedRows }) =>
+      facturas.value && selectedRows.length && facturasCaps.value.pay
+        ? (bulkPayOpen.value = true)
+        : runVerb('pay', row),
   },
   shortcuts: () => queueShortcuts(caps.value),
   enabled: () => Boolean(boot.value?.enabled),
   paused: () => Boolean(guard.value),
-  // Confirming several prepared purchases is the bulk action: «Por comprar» only.
-  selectable: () => state.value.segment === 'por-comprar',
+  // Bulk: confirming prepared purchases (Por comprar), registering and paying
+  // bills (Facturas).
+  selectable: () => canSelect.value,
   live: { doctypes: LIVE_DOCTYPES, minIntervalMs: 5000 },
 })
 // Por comprar: the queue Muelle proposes sits above the list; the drafts it
@@ -853,12 +1067,76 @@ const problem = list.problem
 // elsewhere a list of rows.
 const wide = useTableWidth(list.scroller)
 function partyOf(row) {
-  return (
-    row.party ||
-    (row.kind === 'solicitud'
-      ? __('Purchase request', null, 'Compras')
-      : __('Supplier not visible'))
-  )
+  if (row.party) return row.party
+  if (row.kind === 'solicitud') return __('Purchase request', null, 'Compras')
+  if (row.kind === 'captura')
+    return row.file_name || __('Captured bill', null, 'Compras')
+  return __('Supplier not visible')
+}
+// What each kind of row is, by sight.
+const KIND_ICONS = Object.freeze({
+  solicitud: 'clipboard',
+  orden: 'shopping-cart',
+  factura: 'receipt',
+  captura: 'scan-line',
+  recepcion: 'truck',
+})
+const KIND_WORDS = {
+  orden: () => __('Order', null, 'Compras'),
+  factura: () => __('Bill', null, 'Compras'),
+  captura: () => __('Capture', null, 'Compras'),
+  recepcion: () => __('Receipt', null, 'Compras'),
+}
+/** «Bill 6350, Captura»: what the row is, its supplier folio and where it came from. */
+function facturaLine(row) {
+  const kind = KIND_WORDS[row.kind]?.() || ''
+  const folio = row.bill_no && !/^[0-9a-f-]{36}$/i.test(row.bill_no)
+  return [
+    folio ? `${kind} ${row.bill_no}` : kind,
+    row.kind === 'factura' && Number(row.docstatus) === 0
+      ? __('Draft', null, 'Compras')
+      : '',
+    row.source,
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
+function balanceOf(row) {
+  return row.kind === 'factura' && Number(row.docstatus) === 1
+    ? Number(row.outstanding_amount || 0)
+    : 0
+}
+function totalOf(row) {
+  const value = row.total ?? row.grand_total
+  return value === undefined || value === null || value === ''
+    ? ''
+    : money(value, row.currency)
+}
+// A bill that is owed and past its due date: its date in red.
+function overdue(row) {
+  if (!balanceOf(row) || !row.due_date) return false
+  const date = parseServerDate(row.due_date)
+  return Boolean(date && dayDiff(date) < 0)
+}
+const chipOptions = computed(() =>
+  facturaChips(facturasCaps.value).map((chip) => ({
+    value: chip.value,
+    label: __(chip.label, null, 'Compras'),
+    count:
+      chip.value && counts.value?.chips?.[chip.value]
+        ? countText(counts.value.chips[chip.value])
+        : undefined,
+  })),
+)
+function selectChip(value) {
+  list.clearSelection()
+  list.navigate({ chip: value || '' })
+}
+const selectedBills = computed(() =>
+  list.selectedRows.value.filter((row) => row.kind === 'factura'),
+)
+function pillOf(row) {
+  return stepPill(row, { bills: facturasCaps.value.bills })
 }
 
 const countText = (n) => (counts.value?.capped && n >= 500 ? '500+' : String(n))
@@ -903,9 +1181,7 @@ const subtitle = computed(
     ({
       'por-comprar': __('Drafts to confirm and requests waiting for an order.'),
       'por-recibir': __('Confirmed orders with goods still to arrive.'),
-      'por-facturar': __(
-        "Goods that arrived and still wait for the supplier's bill.",
-      ),
+      'por-facturar': __('Every purchase bill and what it waits for.'),
       historial: __('Fully received, closed or cancelled orders.'),
     })[state.value.segment],
 )
@@ -920,18 +1196,25 @@ const emptyBody = computed(() =>
       : state.value.segment === 'por-comprar'
         ? __('Start a purchase or wait for a purchase request.')
         : state.value.segment === 'por-facturar'
-          ? __(
-              "When goods arrive, the purchase waits here for the supplier's bill.",
-            )
-          : __('Received and closed purchases appear here.'),
+          ? state.value.chip
+            ? __('No bills in this filter. Try All.')
+            : __(
+                'Orders to bill, bill captures and bills to register, receive or pay wait here.',
+              )
+          : __('Received and closed purchases and finished bills appear here.'),
 )
 
-/** The record's route; going back lands on this row of this list. */
+/** The record's route; going back lands on this row of this list. A capture's
+ *  review takes the shared return protocol (return_to with /crm). */
 function recordRouteFor(row, extra = {}) {
-  return {
-    ...recordRoute(row),
-    query: { list: listHref(list.returnQuery(row)), ...extra },
-  }
+  const back = listHref(list.returnQuery(row))
+  const route = recordRoute(row)
+  if (route.name === 'CompraCaptura')
+    return {
+      ...route,
+      query: { return_to: `/crm${back}`, return_label: 'Compras', ...extra },
+    }
+  return { ...route, query: { list: back, ...extra } }
 }
 // The purchases opened lately on this device, in the search panel.
 const recentPurchases = useRecentPicks('muelle:compras-recent')
@@ -948,9 +1231,15 @@ function openRecent(pick) {
   list.searchOpen.value = false
   router.push(recordRoute({ name: pick.name, kind: pick.doctype }))
 }
+const RECORD_PATHS = Object.freeze({
+  CompraSolicitud: 'solicitud',
+  CompraFactura: 'factura',
+  CompraCaptura: 'captura',
+  CompraRecepcion: 'recepcion',
+})
 function recordHref(row) {
   const target = recordRouteFor(row)
-  const kind = target.name === 'CompraSolicitud' ? 'solicitud' : 'orden'
+  const kind = RECORD_PATHS[target.name] || 'orden'
   return `/crm/compras/${kind}/${encodeURIComponent(row.name)}?${new URLSearchParams(target.query)}`
 }
 
@@ -973,7 +1262,35 @@ function billPending(row) {
   )
 }
 
+const FACTURA_KINDS = ['factura', 'captura', 'recepcion']
+const STEP_ICONS = {
+  registrar: 'check-square',
+  pedir_registro: 'send',
+  facturar: 'file-text',
+  revisar: 'scan-line',
+  recibir: 'scan-barcode',
+  abrir_recepcion: 'truck',
+  pagar: 'dollar-sign',
+  pedir_pago: 'send',
+  fiscal: 'file-code',
+  reparacion: 'wrench',
+  abrir: 'external-link',
+}
 function rowActions(row) {
+  if (FACTURA_KINDS.includes(row.kind) || (facturas.value && row.next)) {
+    const next = row.next
+    return next
+      ? [
+          {
+            key: next.verb,
+            label: next.label,
+            icon: STEP_ICONS[next.verb] || 'arrow-right',
+            hint: VERB_KEYS[next.verb] || '',
+            step: true,
+          },
+        ]
+      : []
+  }
   if (row.kind === 'solicitud') return []
   const docstatus = Number(row.docstatus)
   return [
@@ -1043,6 +1360,14 @@ async function runVerb(action, row) {
     caps: caps.value,
     scanner: boot.value?.scanner,
   })
+  if (FACTURA_KINDS.includes(row.kind)) {
+    if (step.kind === 'go') return runStep(step.step, row)
+    if (step.kind === 'next')
+      return toast.error(step.text, {
+        action: { label: step.label, onClick: () => runStep(step.step, row) },
+      })
+    return toast.success(step.text)
+  }
   if (step.kind !== 'go') return explain(step, row)
   if (action === 'confirm')
     // The order's own review (who, how much, when, where) before confirming.
@@ -1065,7 +1390,10 @@ async function call(key, method, args, row) {
   } catch (error) {
     if (!outcomeUnknown(error)) delete pending[key]
     const found = problemOf(error)
-    if (found.kind === 'permission' && method === 'start_bill')
+    if (
+      found.kind === 'permission' &&
+      (method === 'start_bill' || method.endsWith('.start_receipt_bill'))
+    )
       return explain(
         { kind: 'handoff', action: 'bill', text: found.detail },
         row,
@@ -1092,7 +1420,7 @@ async function receive(row) {
   )
 }
 
-/** «Registrar factura»: the order's draft bill in Gastos; registering it comes back here. */
+/** «Registrar factura»: the order's draft bill, opened inside Compras; back returns here. */
 async function bill(row) {
   const result = await call(
     `bill:${row.name}`,
@@ -1102,7 +1430,219 @@ async function bill(row) {
   )
   if (!result?.bill) return
   await list.focusRow(row)
-  router.push(billRoute(result.bill, `/crm${listHref(list.returnQuery(row))}`))
+  openBill(result.bill, row)
+}
+
+function openBill(name, row, extra = {}) {
+  router.push({
+    name: 'CompraFactura',
+    params: { name },
+    query: { list: listHref(list.returnQuery(row)), ...extra },
+  })
+}
+
+// ── Facturas: the lit step of each row ───────────────────────────────────
+
+const payRow = ref(null)
+const payOpen = ref(false)
+const bulkPayOpen = ref(false)
+const bulkRegisterOpen = ref(false)
+const registerRow = ref(null)
+const registerOpen = ref(false)
+const registerBusy = ref(false)
+const approval = reactive({ open: false, name: '', action: '', reason: '' })
+
+function runPill(row) {
+  const pill = pillOf(row)
+  if (!pill) return list.openRow(row)
+  return runStep(pill.verb, row)
+}
+
+/** One step of a row, by its verb: the same doors the bill's page has. */
+async function runStep(verb, row) {
+  list.focusRow(row)
+  if (verb === 'confirm') return runVerb('confirm', row)
+  if (verb === 'receive') return runVerb('receive', row)
+  if (verb === 'open') return list.openRow(row)
+  if (verb === 'facturar')
+    return row.kind === 'recepcion' ? billReceipt(row) : runVerb('bill', row)
+  if (verb === 'revisar') return list.openRow(row)
+  if (verb === 'abrir_recepcion') return list.openRow(row)
+  if (verb === 'registrar') {
+    registerRow.value = row
+    registerOpen.value = true
+    return
+  }
+  if (verb === 'pedir_registro')
+    return ask(
+      row,
+      'submit',
+      __(
+        'Registering bills is for whoever may submit them. Ask for it to be reviewed.',
+      ),
+    )
+  if (verb === 'pagar') {
+    payRow.value = row
+    payOpen.value = true
+    return
+  }
+  if (verb === 'pedir_pago')
+    return ask(
+      row,
+      'pay',
+      __('Payments are made by an accounts manager. Ask one to pay it.'),
+    )
+  if (verb === 'recibir') return receiveBill(row)
+  if (verb === 'fiscal') return openBill(row.name, row, { seccion: 'fiscal' })
+  if (verb === 'reparacion')
+    return openBill(row.name, row, { seccion: 'reparacion' })
+  return list.openRow(row)
+}
+
+function ask(row, action, reason) {
+  if (!row) return
+  Object.assign(approval, {
+    open: true,
+    name: row.name,
+    action,
+    reason: reason || '',
+  })
+}
+
+/** Goods received without an order: their draft bill, opened inside Compras. */
+async function billReceipt(row) {
+  const result = await call(
+    `facturar:${row.name}`,
+    'doco.workspaces.compras_facturas.start_receipt_bill',
+    { name: row.name },
+    row,
+  )
+  if (!result?.bill) return
+  openBill(result.bill, row)
+}
+
+/** «Verificar y acomodar» in Escáner: the same rows the bill's «En el almacén»
+ *  shows, its first step or the receiving in progress; else why not. */
+async function receiveBill(row) {
+  busyRow.value = `recibir:${row.name}`
+  try {
+    const data = await loadBillWarehouse(row.name)
+    const back = {
+      to: `/crm${listHref(list.returnQuery(row))}`,
+      label: 'Compras',
+    }
+    const found = warehouseRows(data, { bill: row.name, back })
+    const go =
+      found.find((entry) => entry.href && entry.key.startsWith('in:')) ||
+      found.find((entry) => entry.href && entry.step)
+    if (go) return window.location.assign(go.href)
+    const why = found.find((entry) => entry.reason)
+    if (why?.ask) return ask(row, 'review', why.reason)
+    toast.error(why?.reason || __('Open the bill to see its goods.'), {
+      action: { label: __('Open bill'), onClick: () => list.openRow(row) },
+    })
+  } catch (error) {
+    problem.value = { ...problemOf(error), row }
+  } finally {
+    busyRow.value = ''
+  }
+}
+
+const registerCopy = computed(() => {
+  const row = registerRow.value || {}
+  return {
+    title: __('Register this bill?'),
+    message: [
+      __(
+        '{0} for {1}. Once registered it is owed to the supplier and can be paid; changing it later means cancelling it.',
+        [partyOf(row), totalOf(row)],
+      ),
+      __(
+        'It registers in the background: you can keep working and you will be told when it is done.',
+      ),
+    ].join(' '),
+    confirm: __('Register', null, 'Gastos'),
+    back: __('Cancel', null, 'Gastos'),
+  }
+})
+async function register() {
+  const row = registerRow.value
+  if (!row) return
+  registerBusy.value = true
+  problem.value = null
+  try {
+    await registerInBackground(row)
+    registerOpen.value = false
+    list.load({ quiet: true })
+  } catch (error) {
+    registerOpen.value = false
+    problem.value = { ...problemOf(error), row }
+  } finally {
+    registerBusy.value = false
+  }
+}
+
+/** «Pagado · Deshacer» (the undo cancels the payment; only its author). */
+function paid(result) {
+  const message =
+    Number(result.outstanding_amount) > 0
+      ? __('Payment {0} saved. {1} still owed.', [
+          result.payment_entry,
+          money(result.outstanding_amount, result.currency),
+        ])
+      : __('Bill {0} paid with {1}', [result.name, result.payment_entry])
+  if (result.can_cancel)
+    offerUndo(message, () => undoPayments([result.payment_entry]))
+  else toast.success(message)
+  list.load({ quiet: true })
+}
+function bulkPaid(results) {
+  const made = results
+    .filter((entry) => entry.status === 'done' && entry.result)
+    .map((entry) => entry.result)
+  list.clearSelection()
+  list.load({ quiet: true })
+  if (!made.length) return
+  const message =
+    made.length === 1 ? __('1 bill paid') : __('{0} bills paid', [made.length])
+  const undoable = made.filter((r) => r.can_cancel).map((r) => r.payment_entry)
+  if (undoable.length === made.length)
+    offerUndo(message, () => undoPayments(undoable))
+  else toast.success(message)
+}
+async function undoPayments(payments) {
+  const { cancelPayment, gastosApi } = await import('@/composables/useGastos')
+  await runUndo(
+    async () => {
+      for (const payment of payments) await cancelPayment(gastosApi, payment)
+    },
+    {
+      done:
+        payments.length === 1
+          ? __('Payment {0} cancelled', [payments[0]])
+          : __('{0} payments cancelled', [payments.length]),
+      describe: (error) => problemOf(error).detail,
+      reload: () => list.load({ quiet: true }),
+    },
+  )
+}
+function bulkRegistered(results) {
+  const queued = results.filter((entry) => entry.status === 'queued').length
+  list.clearSelection()
+  list.load({ quiet: true })
+  if (queued)
+    toast.success(
+      queued === 1
+        ? __('1 bill registering')
+        : __('{0} bills registering', [queued]),
+    )
+}
+function payFailed(found) {
+  // A definite refusal (closed period, over the balance): the reason, and the bill.
+  problem.value = { ...found, row: payRow.value }
+}
+function narrow(group) {
+  list.selected.value = new Set(group.map((row) => rowKey(row)))
 }
 
 function bulkDone(results) {
@@ -1118,6 +1658,7 @@ function bulkDone(results) {
 }
 function openFromResult(row) {
   bulkOpen.value = false
+  bulkPayOpen.value = false
   list.openRow(row)
 }
 
@@ -1126,7 +1667,8 @@ function retry() {
   list.load({ quiet: true })
 }
 function selectSegment(value) {
-  list.navigate({ segment: normalizeSegment(value) })
+  list.clearSelection()
+  list.navigate({ segment: normalizeSegment(value), chip: '' })
 }
 function newPurchase() {
   router.push({ name: 'CompraNueva', query: { list: route.fullPath } })
@@ -1201,5 +1743,11 @@ onMounted(async () => {
     7.5rem;
   column-gap: 1rem;
   align-items: center;
+}
+/* Facturas: supplier and what the row is, its lit step, due, balance, total. */
+.compras-fila.compras-facturas {
+  grid-template-columns:
+    minmax(0, 2.2fr) minmax(0, 1.4fr) 7rem 7.5rem
+    7.5rem;
 }
 </style>

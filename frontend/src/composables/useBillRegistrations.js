@@ -85,6 +85,25 @@ async function queue(doc, method, args) {
   return result
 }
 
+/**
+ * Bills another call queued for registration (Compras' bulk «Registrar»): the tray
+ * follows each one like a bill registered from its own page.
+ */
+export function trackRegistrations(bills = []) {
+  for (const bill of bills)
+    upsertRegistration({
+      name: bill.name,
+      party: bill.party || bill.name,
+      total: bill.total,
+      currency: bill.currency,
+      startedAt: Date.now(),
+      state: 'queued',
+      message: '',
+      fix: null,
+    })
+  ensurePolling()
+}
+
 let router = null
 let listening = null
 let pollTimer = null

@@ -56903,3 +56903,196 @@ msgstr "Este teléfono y tu canal"
 msgctxt "Avisos del equipo"
 msgid "Install Muelle from the browser menu: Install app or Add to Home screen"
 msgstr "Instala Muelle desde el menú del navegador: Instalar app o Agregar a la pantalla principal"
+#: frontend/src/pages/Compras.vue
+msgctxt "Compras"
+msgid "Bills"
+msgstr "Facturas"
+
+#: frontend/src/pages/Compras.vue
+msgid "Bills"
+msgstr "Facturas"
+
+#: frontend/src/pages/Compras.vue
+msgid "Filter bills"
+msgstr "Filtrar facturas"
+
+#: frontend/src/pages/Compras.vue
+msgctxt "Compras"
+msgid "Step"
+msgstr "Paso"
+
+#: frontend/src/pages/Compras.vue
+msgctxt "Compras"
+msgid "Due"
+msgstr "Vence"
+
+#: frontend/src/pages/Compras.vue
+msgctxt "Compras"
+msgid "Balance"
+msgstr "Saldo"
+
+#: frontend/src/pages/Compras.vue
+msgid "Registering and paying several bills is for whoever keeps the books."
+msgstr "Registrar y pagar varias facturas le toca a quien lleva las cuentas."
+
+#: frontend/src/pages/Compras.vue
+msgctxt "Compras"
+msgid "Captured bill"
+msgstr "Factura capturada"
+
+#: frontend/src/pages/Compras.vue
+msgctxt "Compras"
+msgid "Order"
+msgstr "Orden"
+
+#: frontend/src/pages/Compras.vue
+msgctxt "Compras"
+msgid "Bill"
+msgstr "Factura"
+
+#: frontend/src/pages/Compras.vue
+msgctxt "Compras"
+msgid "Capture"
+msgstr "Captura"
+
+#: frontend/src/pages/Compras.vue
+msgctxt "Compras"
+msgid "Receipt"
+msgstr "Recepción"
+
+#: frontend/src/pages/Compras.vue
+msgid "Every purchase bill and what it waits for."
+msgstr "Cada factura de compra y lo que le falta."
+
+#: frontend/src/pages/Compras.vue
+msgid "Orders to bill, bill captures and bills to register, receive or pay wait here."
+msgstr "Aquí esperan las órdenes por facturar, las capturas de facturas y las facturas por registrar, recibir o pagar."
+
+#: frontend/src/pages/Compras.vue
+msgid "Received and closed purchases and finished bills appear here."
+msgstr "Aquí aparecen las compras recibidas o cerradas y las facturas terminadas."
+
+#: frontend/src/pages/Compras.vue
+msgid "Open the bill to see its goods."
+msgstr "Abre la factura para ver su mercancía."
+
+#: frontend/src/pages/Compras.vue
+msgid "1 bill registering"
+msgstr "1 factura registrándose"
+
+#: frontend/src/pages/Compras.vue
+msgid "{0} bills registering"
+msgstr "{0} facturas registrándose"
+
+#: frontend/src/pages/Compras.vue
+msgid "Came with a ticket"
+msgstr "Vino con ticket"
+
+#: frontend/src/pages/Compras.vue
+msgid "{0} never gives a CFDI"
+msgstr "{0} nunca da factura"
+
+#: frontend/src/pages/Compras.vue
+msgid "Upload the CFDI"
+msgstr "Subir el CFDI"
+
+#: frontend/src/pages/Compras.vue
+msgid "With CFDI"
+msgstr "Con CFDI"
+
+#: frontend/src/pages/Compras.vue
+msgid "The supplier gives no CFDI"
+msgstr "El proveedor no da factura"
+
+#: frontend/src/pages/Compras.vue
+msgid "No CFDI: ticket"
+msgstr "Sin CFDI: ticket"
+
+#: frontend/src/pages/Compras.vue
+msgid "Waiting for the CFDI"
+msgstr "Esperando el CFDI"
+
+#: frontend/src/pages/Compras.vue
+msgid "Missing CFDI"
+msgstr "Falta el CFDI"
+
+#: frontend/src/pages/Compras.vue
+msgid "Without CFDI"
+msgstr "Sin CFDI"
+
+#: frontend/src/pages/Compras.vue
+msgctxt "Compras"
+msgid "Without CFDI"
+msgstr "Sin CFDI"
+
+#: frontend/src/pages/Compras.vue
+msgctxt "Compras"
+msgid "All"
+msgstr "Todas"
+
+#: frontend/src/pages/Compras.vue
+msgctxt "Compras"
+msgid "To register"
+msgstr "Por registrar"
+
+#: frontend/src/pages/Compras.vue
+msgctxt "Compras"
+msgid "To pay"
+msgstr "Por pagar"
+
+#: frontend/src/pages/Compras.vue
+msgctxt "Compras"
+msgid "For a repair"
+msgstr "Para reparación"
+
+#: frontend/src/pages/Compras.vue
+msgid "Nothing left to do on this bill."
+msgstr "A esta factura ya no le falta nada."
+
+#: frontend/src/pages/Compras.vue
+msgid "First on this row: {0}"
+msgstr "Primero: {0}"
+
+#: frontend/src/pages/Compras.vue
+msgid "Only a purchase order is confirmed; this row waits for {0}."
+msgstr "Solo se confirma una orden de compra; esta fila espera: {0}."
+
+#: frontend/src/pages/Compras.vue
+msgid "nothing"
+msgstr "nada"
+
+#: frontend/src/pages/Compras.vue
+msgid "Purchases are paid through their bills."
+msgstr "Las compras se pagan con sus facturas."
+
+#: frontend/src/pages/Compras.vue
+msgid "Prepare purchase"
+msgstr "Preparar compra"
+
+#: frontend/src/pages/Compras.vue
+msgid "Only draft bills are registered together."
+msgstr "Solo las facturas en borrador se registran juntas."
+
+#: frontend/src/pages/Compras.vue
+msgid "Registered"
+msgstr "Registradas"
+
+#: frontend/src/pages/Compras.vue
+msgid "Register bills"
+msgstr "Registrar facturas"
+
+#: frontend/src/pages/Compras.vue
+msgid "Register 1 bill"
+msgstr "Registrar 1 factura"
+
+#: frontend/src/pages/Compras.vue
+msgid "Register {0} bills"
+msgstr "Registrar {0} facturas"
+
+#: frontend/src/pages/Compras.vue
+msgid "1 line"
+msgstr "1 renglón"
+
+#: frontend/src/pages/Compras.vue
+msgid "{0} lines"
+msgstr "{0} renglones"

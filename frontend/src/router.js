@@ -373,6 +373,20 @@ const routes = [
     meta: { app: 'compras', title: 'Compras', ownPhoneHeader: true },
   },
   {
+    // Compras › Facturas opens a supplier bill inside Compras: the same page as
+    // Gastos' bill, and back returns to Facturas at its scroll.
+    path: '/compras/factura/:name',
+    name: 'CompraFactura',
+    component: () => import('@/pages/GastoFactura.vue'),
+    props: true,
+    meta: {
+      app: 'compras',
+      title: 'Compras',
+      listParent: 'Compras',
+      ownPhoneHeader: true,
+    },
+  },
+  {
     path: '/compras/recepcion/:name',
     name: 'CompraRecepcion',
     component: () => import('@/pages/CompraRecepcion.vue'),

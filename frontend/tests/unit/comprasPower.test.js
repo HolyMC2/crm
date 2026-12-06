@@ -30,6 +30,8 @@ vi.mock('vue-router', async () => {
       state.route.query = { ...query }
     }),
     back: vi.fn(),
+    // The sheets' back-button history (ui/sheetHistory) hooks the router.
+    beforeEach: vi.fn(() => () => {}),
   }
   return { useRoute: () => state.route, useRouter: () => state.router }
 })
@@ -265,7 +267,7 @@ describe('Compras list as a power app', () => {
       [...tabs.querySelectorAll('[role="radio"]')].map((b) =>
         [...b.children].map((part) => part.textContent.trim()).join(' '),
       ),
-    ).toEqual(['To buy 2', 'To receive 1', 'To bill 1', 'History'])
+    ).toEqual(['To buy 2', 'To receive 1', 'Bills 1', 'History'])
     expect(root.querySelector('[data-power-search]')).toBeTruthy()
     tabs.querySelectorAll('[role="radio"]')[1].click()
     await flush()
@@ -311,7 +313,7 @@ describe('Compras list as a power app', () => {
     })
   })
 
-  it('f registers the bill of what arrived in Gastos; back lands on the same row', async () => {
+  it('f registers the bill of what arrived, opened inside Compras; back lands on the same row', async () => {
     state.route.query = { segment: 'por-facturar', foco: 'PO-2' }
     mount()
     await flush()
@@ -319,12 +321,9 @@ describe('Compras list as a power app', () => {
     await flush()
     expect(calls('start_bill')[0]).toMatchObject({ name: 'PO-2' })
     expect(state.router.push).toHaveBeenCalledWith({
-      name: 'GastoFactura',
+      name: 'CompraFactura',
       params: { name: 'PINV-7' },
-      query: {
-        return_to: '/crm/compras?segment=por-facturar&foco=PO-2',
-        return_label: 'Compras',
-      },
+      query: { list: '/compras?segment=por-facturar&foco=PO-2' },
     })
   })
 
@@ -413,6 +412,7 @@ describe('Compras list as a power app', () => {
       'Material Request',
       'Purchase Receipt',
       'Purchase Invoice',
+      'Captura Contable',
     ])
     expect(live.options.minIntervalMs).toBeGreaterThanOrEqual(5000)
     live.refetch({ full: true, reason: 'change' })
@@ -453,6 +453,7 @@ describe('Compras list as a power app', () => {
         'compras.confirm',
         'compras.receive',
         'compras.bill',
+        'compras.pay',
       ]),
     )
     expect(root.querySelector('[data-power-appbar]').textContent).toContain(
@@ -460,7 +461,7 @@ describe('Compras list as a power app', () => {
     )
     const summary = root.querySelector('[data-power-summary]').textContent
     expect(summary).toContain('To receive')
-    expect(summary).toContain('To bill')
+    expect(summary).toContain('Bills')
   })
 })
 

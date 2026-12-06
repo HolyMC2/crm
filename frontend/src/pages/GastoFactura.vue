@@ -390,18 +390,64 @@
               {{ __('Bill details') }}
             </h2>
             <ul class="divide-y divide-outline-gray-1">
-              <li class="flex min-h-14 items-center gap-3 py-2">
+              <!-- The CFDI where a fiscal adapter applies: the same evidence as
+                   Huecos fiscales, and «no da factura» for this bill or its
+                   supplier (the owner or whoever keeps the books). -->
+              <li
+                v-if="fiscal"
+                id="bill-fiscal"
+                class="flex min-h-14 items-center gap-3 py-2"
+                data-testid="bill-fiscal"
+              >
                 <span :class="ROW_ICON" aria-hidden="true">
                   <span class="lucide-code size-5" />
                 </span>
                 <span class="flex min-w-0 flex-1 flex-col">
                   <span class="text-base text-ink-gray-9">CFDI</span>
-                  <span class="text-sm text-ink-gray-6">{{
-                    doc.has_xml ? __('With XML') : __('Without XML')
-                  }}</span>
+                  <span
+                    class="text-sm"
+                    :class="
+                      fiscal.state === 'missing'
+                        ? 'text-ink-red-7'
+                        : 'text-ink-gray-6'
+                    "
+                    >{{ fiscalLabel }}</span
+                  >
+                  <span
+                    v-if="fiscal.can_mark && fiscal.state !== 'evidence'"
+                    class="flex flex-wrap gap-2 pt-1.5"
+                  >
+                    <button
+                      type="button"
+                      :class="chipClass(fiscal.bill_ticket)"
+                      :aria-pressed="fiscal.bill_ticket"
+                      :disabled="busy"
+                      data-sin-cfdi="factura"
+                      @click="markTicket('factura', !fiscal.bill_ticket)"
+                    >
+                      {{ __('Came with a ticket') }}
+                    </button>
+                    <button
+                      v-if="doc.party"
+                      type="button"
+                      :class="chipClass(fiscal.supplier_ticket)"
+                      :aria-pressed="fiscal.supplier_ticket"
+                      :disabled="busy"
+                      data-sin-cfdi="proveedor"
+                      @click="markTicket('proveedor', !fiscal.supplier_ticket)"
+                    >
+                      {{ __('{0} never gives a CFDI', [doc.party]) }}
+                    </button>
+                  </span>
                 </span>
                 <a
-                  v-if="!doc.has_xml && bankAllowed"
+                  v-if="fiscalOpen && archivosEnabled"
+                  class="inline-flex min-h-11 items-center text-right text-sm text-ink-gray-8 underline decoration-outline-gray-3 underline-offset-4"
+                  :href="uploadUrl"
+                  >{{ __('Upload the CFDI') }}</a
+                >
+                <a
+                  v-else-if="fiscalOpen && bankAllowed"
                   class="inline-flex min-h-11 items-center text-right text-sm text-ink-gray-8 underline decoration-outline-gray-3 underline-offset-4"
                   :href="cfdiUrl"
                   >{{ __('Link the CFDI in Contador') }}</a
@@ -564,6 +610,7 @@ import {
   computed,
   defineAsyncComponent,
   getCurrentInstance,
+  nextTick,
   onBeforeUnmount,
   onMounted,
   reactive,
@@ -574,6 +621,8 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { toast } from 'frappe-ui'
 import { ArchivosRegistroPanel } from '@/components/archivos'
 import { AppBar, EmptyState, StatusChip } from '@/components/ui'
+import { chipClass } from '@/components/ui/chipClass'
+import { scrollWithin } from '@/utils/scrollWithin'
 import ApprovalDialog from '@/components/gastos/ApprovalDialog.vue'
 import RegistrationFix from '@/components/gastos/RegistrationFix.vue'
 import PayDialog from '@/components/gastos/PayDialog.vue'
@@ -798,10 +847,13 @@ const registerCopy = computed(() => ({
 const listPath = computed(() =>
   typeof route.query.list === 'string' &&
   (route.query.list.startsWith('/gastos') ||
+    route.query.list.startsWith('/compras') ||
     route.query.list.startsWith('/documentos/'))
     ? route.query.list
     : '',
 )
+// Opened from Compras › Facturas (CompraFactura): back returns there.
+const fromCompras = computed(() => listPath.value.startsWith('/compras'))
 // Opened from another list (Pendientes «Por aprobar», Hoy): back goes there,
 // and a decision taken here goes back with `done=Purchase Invoice:<name>`.
 const back = computed(() => ownerReturn(route.query))
@@ -812,7 +864,11 @@ const backAfterDecision = computed(() =>
   route.query.captura ? null : back.value,
 )
 const backLabel = computed(() =>
-  back.value ? __('Back to {0}', [back.value.label]) : __('Back to Gastos'),
+  back.value
+    ? __('Back to {0}', [back.value.label])
+    : fromCompras.value
+      ? __('Back to Compras')
+      : __('Back to Gastos'),
 )
 function onBack(event) {
   event?.preventDefault?.()
@@ -1078,9 +1134,75 @@ async function paid(result) {
     })
   goBack()
 }
+
+// ── the CFDI step ─────────────────────────────────────────────────────────
+const fiscal = computed(() => data.value.fiscal || null)
+// Archivos' record-origin upload, with the way back to this bill.
+const uploadUrl = computed(() => {
+  const query = new URLSearchParams({
+    target: `Purchase Invoice/${props.name}`,
+    return_to: `/crm${route.fullPath}`,
+    return_label: fromCompras.value ? 'Compras' : 'Gastos',
+  })
+  return `/crm/archivos?${query}`
+})
+const fiscalOpen = computed(() =>
+  ['missing', 'grace'].includes(fiscal.value?.state),
+)
+const fiscalLabel = computed(
+  () =>
+    ({
+      evidence: __('With CFDI'),
+      ticket: fiscal.value?.supplier_ticket
+        ? __('The supplier gives no CFDI')
+        : __('No CFDI: ticket'),
+      grace: __('Waiting for the CFDI'),
+      missing: __('Missing CFDI'),
+    })[fiscal.value?.state] || __('Without CFDI'),
+)
+let ticketRequest = null
+async function markTicket(alcance, on) {
+  busy.value = true
+  problem.value = null
+  ticketRequest ||= requestId()
+  try {
+    await gastosApi('doco.workspaces.compras_facturas.sin_cfdi', {
+      request_id: ticketRequest,
+      name: props.name,
+      alcance,
+      valor: on ? 1 : 0,
+    })
+    ticketRequest = null
+    await load()
+  } catch (error) {
+    if (!outcomeUnknown(error)) ticketRequest = null
+    problem.value = problemOf(error)
+  } finally {
+    busy.value = false
+  }
+}
+
+// Compras › Facturas opens a bill on the step it lit (`seccion`): the CFDI row,
+// or the lines a repair could use.
+const SECTIONS = { fiscal: 'bill-fiscal', reparacion: 'bill-items' }
+async function openSection() {
+  const target = SECTIONS[route.query.seccion]
+  if (!target) return
+  const query = { ...route.query }
+  delete query.seccion
+  router.replace({ query })
+  await nextTick()
+  const el = document.getElementById(target)
+  if (el) scrollWithin(el)
+}
 async function nextBill() {
-  // Opened from a documentos list: back to that list, not Gastos' queue.
-  if (!listPath.value || listPath.value.startsWith('/documentos/')) return null
+  // Opened from a documentos list or Compras: back to that list, not Gastos' queue.
+  if (
+    !listPath.value ||
+    listPath.value.startsWith('/documentos/') ||
+    fromCompras.value
+  )
+    return null
   const url = new URL(listPath.value, 'https://muelle.invalid')
   const params = Object.fromEntries(url.searchParams)
   try {
@@ -1201,6 +1323,7 @@ onMounted(async () => {
   await loadGastosBoot()
   await load()
   openFromList()
+  openSection()
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
