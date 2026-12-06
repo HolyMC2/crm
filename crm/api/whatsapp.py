@@ -311,6 +311,11 @@ def enrich_whatsapp_messages(messages: list[dict]) -> list[dict]:
 			get_from_name(message, read_scope=read_scope) if message["type"] == "Incoming" else _("You")
 		)
 		message["from_name"] = from_name
+		# A file an app proposed something with opens that proposal from its chip.
+		if message.get("doco_lectura_estado"):
+			from crm.api.conversation_threads import media_proposal
+
+			message["media_proposal"] = media_proposal("WhatsApp Message", message["name"], message)
 	# Filter messages to get only replies
 	reply_messages = [message for message in messages if message["is_reply"]]
 
