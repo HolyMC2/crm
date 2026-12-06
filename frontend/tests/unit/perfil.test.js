@@ -65,6 +65,7 @@ import {
   zoneLabel,
 } from '@/components/perfil/perfil'
 import Perfil from '@/pages/Perfil.vue'
+import { memoryRouter } from './helpers/memoryRouter'
 import { shellBoot } from '@/composables/muelleShell'
 
 const USER = {
@@ -162,6 +163,7 @@ async function mount() {
   root = document.createElement('div')
   document.body.appendChild(root)
   app = createApp({ render: () => h(Perfil) })
+  app.use(memoryRouter())
   app.config.globalProperties.__ = (...args) => window.__(...args)
   app.mount(root)
   await flush()
@@ -211,6 +213,13 @@ describe('the Perfil page', () => {
     expect(root.querySelector('[data-testid="perfil-idioma"]').value).toBe(
       'es-MX',
     )
+  })
+
+  it('«Cómo me avisan» is one tap from the profile', async () => {
+    await mount()
+    const row = root.querySelector('[data-testid="perfil-avisos-row"]')
+    expect(row.getAttribute('href')).toMatch(/\/perfil\/avisos$/)
+    expect(row.textContent).toContain('How I get notified')
   })
 
   it('the pencil opens the name sheet and «Guardar nombre» writes only the name', async () => {

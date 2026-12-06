@@ -65,6 +65,7 @@ import {
   twoStepLine,
 } from '@/components/perfil/perfil'
 import Perfil from '@/pages/Perfil.vue'
+import { memoryRouter } from './helpers/memoryRouter'
 import { shellBoot } from '@/composables/muelleShell'
 
 const EMAIL = 'karla@example.test'
@@ -178,6 +179,7 @@ async function mount() {
   root = document.createElement('div')
   document.body.appendChild(root)
   app = createApp({ render: () => h(Perfil) })
+  app.use(memoryRouter())
   app.config.globalProperties.__ = (...args) => window.__(...args)
   app.mount(root)
   await flush()

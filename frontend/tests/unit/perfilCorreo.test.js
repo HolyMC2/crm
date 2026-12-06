@@ -79,6 +79,7 @@ import {
 } from '@/components/perfil/correo'
 import CorreoSheet from '@/components/perfil/CorreoSheet.vue'
 import Perfil from '@/pages/Perfil.vue'
+import { memoryRouter } from './helpers/memoryRouter'
 import { shellBoot } from '@/composables/muelleShell'
 
 const EMAIL = 'karla@example.test'
@@ -492,6 +493,7 @@ describe('the «Correo» row in Mi perfil', () => {
     root = document.createElement('div')
     document.body.appendChild(root)
     app = createApp({ render: () => h(Perfil) })
+    app.use(memoryRouter())
     app.config.globalProperties.__ = (...args) => window.__(...args)
     app.mount(root)
     for (let i = 0; i < 20; i++) {
