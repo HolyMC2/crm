@@ -6,7 +6,8 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 
 - **Hoy:** «Hoy llegó» (`components/hoy/HoyLlego.vue`, `utils/hoyLlego.js`, doco `ronda/api.hoy_llego`): what came in since yesterday, the same block the morning brief carries (each line opens its screen inside the app with the return to Hoy), and what waits with the same cards: «Hacerlo» runs the card as the person, the alarm puts it off until tomorrow's brief. Only where doco runs and the person has something there; a pull reads it again.
 - **Avisos del asistente** (no new screen): the «Entradas» area; channels WhatsApp, Telegram, Correo and Push, a channel that cannot be picked says why (their own conversation, the business's own mailbox), a chosen push without a phone set up links to «Cómo me avisan»; «Mis urgentes al día» for a manager; «Ordenar mi correo» switches each mailbox the person reads (doco `correo.api.set_agent`, the mailbox's own rule).
-- **Tests:** vitest `hoyLlego.test.js` (6), `asistenteAvisos.test.js` (+4), with `hoy`, `dailySpanish`, `spanishCatalog`, `translationCollisions` and the look guards green.
+- **Tests:** vitest `hoyLlego.test.js` (7: also a fresh load that still waits for the site's apps), `asistenteAvisos.test.js` (+4), with `hoy`, `dailySpanish`, `spanishCatalog`, `translationCollisions` and the look guards green; build within budget (CSS 68.5 KB).
+- **Lab proof:** doco-mirror at 412 and 305 px, light and dark, and 1280 px: the card with 5 lines and 6 cards, the channels with their reasons fitting their chips at 305 px, no sideways scroll.
 - **Deploy:** frontend build. Rollback: revert.
 
 ## 2026-12-06 — Bancos › cuenta «Subir estado» and «Cómo llega», notice pairs, and «Por ligar» proposals with CFDI settings in Huecos fiscales (lane bancos-cfdi-intake, with erpnext_mexico_compliance, doco and boat; not deployed)
