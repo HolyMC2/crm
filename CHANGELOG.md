@@ -40,7 +40,8 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 
 - **Why:** a list without its supplier was named only in Restock (Surtido) and priced nothing; the shop had no say on when a supplier's list is too old.
 - **Change:** `/compras/lista/:name` shows the supplier as a chip under the bar; while the list has none, «¿De quién es la lista?» with the likeliest suppliers as chips (one tap sets it, doco `lista_precios.set_supplier`) and «Otro», which opens `components/compras/lista/ListaProveedor.vue` (search as you type, a tap picks, «Guardar» sets). The owner, or purchasing with write on the list; the old «Restock» warning strip is gone. `PorComprarAjustes.vue` gets «Lista vieja después de» (a days stepper, saved as `list_days`; hidden on a server without it). es.po carries the new strings.
-- **Tests:** `tests/unit/listaProveedor.test.js` (new, 5: the sheet opens on the likeliest, a tap picks and «Guardar» sets, the search, the page's wiring, the stepper reads, steps and saves, and stays out on a server without it).
+- **Tests:** `tests/unit/listaProveedor.test.js` (new, 5: the sheet opens on the likeliest, a tap picks and «Guardar» sets, the search, the page's wiring, the stepper reads, steps and saves, and stays out on a server without it). Full vitest 552 files, 7177 tests green; `vite build` with the PWA, bundle budget (entry 159.1 KB, CSS 68.2 KB) and translation key checks green.
+- **Own shops:** doco-mirror (2026-12-05): the four Perfeccel lists took their supplier with one tap each on the suggested chip; the sheet at 412 light, 305 dark and 1280; «Lista vieja después de» 30 → 21 días saved and read back. Shots in the doco lane's `.scratch/proof/shots/`.
 - **Migrate:** none. Rollback: revert.
 
 ## 2026-12-05 — «Facturación electrónica» in Ajustes del negocio: the owner turns on CFDI stamping from the phone (lane timbrado-spa, with erpnext_mexico_compliance and abordo; not deployed)
