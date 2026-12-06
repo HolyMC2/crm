@@ -103,7 +103,80 @@
           </button>
         </div>
 
-        <!-- the list's state: reading, waiting, broken, or without a supplier -->
+        <!-- whose list it is: the supplier chip, or the likeliest suppliers
+             as chips while it has none -->
+        <div
+          v-if="catalog.supplier || data.can_set_supplier"
+          class="mx-4 mt-3 flex flex-wrap items-center gap-x-1.5 sm:mx-6"
+          data-lista-proveedor
+        >
+          <template v-if="catalog.supplier || !supplierSuggestions.length">
+            <button
+              v-if="data.can_set_supplier"
+              type="button"
+              :class="[chipClass(false), 'min-h-9']"
+              :title="__('Change the supplier', null, 'Lista')"
+              :aria-label="
+                catalog.supplier
+                  ? __(
+                      'Supplier: {0}. Change it',
+                      [catalog.supplier_name],
+                      'Lista',
+                    )
+                  : __('Whose list is this?', null, 'Lista')
+              "
+              data-lista-proveedor-chip
+              @click="openProveedor"
+            >
+              <span class="lucide-truck size-4 flex-none" aria-hidden="true" />
+              {{
+                catalog.supplier_name ||
+                __('Whose list is this?', null, 'Lista')
+              }}
+              <span
+                class="lucide-chevron-down size-3.5 flex-none"
+                aria-hidden="true"
+              />
+            </button>
+            <span
+              v-else
+              class="inline-flex min-h-9 items-center gap-1.5 text-sm text-ink-gray-8"
+              data-lista-proveedor-nombre
+            >
+              <span class="lucide-truck size-4 flex-none" aria-hidden="true" />
+              {{ catalog.supplier_name }}
+            </span>
+          </template>
+          <template v-else>
+            <span class="mr-1 text-sm text-ink-gray-8">{{
+              __('Whose list is this?', null, 'Lista')
+            }}</span>
+            <button
+              v-for="option in supplierSuggestions"
+              :key="option.value"
+              type="button"
+              :class="[chipClass(false), 'min-h-9']"
+              :disabled="busy === 'proveedor'"
+              :data-lista-proveedor-sugerido="option.value"
+              @click="saveProveedor(option.value)"
+            >
+              {{ option.label }}
+            </button>
+            <button
+              type="button"
+              :class="[chipClass(false), 'min-h-9']"
+              :aria-label="__('Another supplier', null, 'Lista')"
+              :title="__('Another supplier', null, 'Lista')"
+              data-lista-proveedor-chip
+              @click="openProveedor"
+            >
+              <span class="lucide-search size-4 flex-none" aria-hidden="true" />
+              {{ __('Other', null, 'Lista') }}
+            </button>
+          </template>
+        </div>
+
+        <!-- the list's state: reading, waiting or broken -->
         <div
           v-if="strip"
           role="status"
@@ -1098,7 +1171,7 @@
               <p v-else-if="!canOrder" class="mt-3 text-sm text-ink-gray-6">
                 {{
                   __(
-                    'Name the supplier of this list in Restock before ordering from it.',
+                    'Name the supplier of this list before ordering from it.',
                     null,
                     'Lista',
                   )
@@ -1364,6 +1437,16 @@
       @act="retireAct"
       @refresh="retireRefresh"
     />
+    <ListaProveedor
+      v-if="used.proveedor && data"
+      v-model:open="proveedorOpen"
+      :title="catalog.title"
+      :value="catalog.supplier || ''"
+      :load="supplierOptions"
+      :busy="busy === 'proveedor'"
+      :problem="proveedorProblem"
+      @save="saveProveedor"
+    />
     <ListaTipo
       v-if="used.tipo && data"
       v-model:open="tipoOpen"
@@ -1477,6 +1560,9 @@ const ListaRetiro = defineAsyncComponent(
 )
 const ListaTipo = defineAsyncComponent(
   () => import('@/components/compras/lista/ListaTipo.vue'),
+)
+const ListaProveedor = defineAsyncComponent(
+  () => import('@/components/compras/lista/ListaProveedor.vue'),
 )
 
 const props = defineProps({
@@ -2348,6 +2434,7 @@ const used = reactive({
   pedido: false,
   retiro: false,
   tipo: false,
+  proveedor: false,
 })
 const lineOpen = ref(false)
 const lineName = ref('')
@@ -2474,6 +2561,44 @@ async function saveTipo(value) {
     await load({ quiet: true })
   } catch (error) {
     tipoProblem.value = problemOf(error).detail || ''
+  } finally {
+    busy.value = ''
+  }
+}
+
+// Whose list it is (doco lista_precios.set_supplier): the chip, or one tap on
+// a suggested supplier while the list has none.
+const supplierSuggestions = computed(() =>
+  catalog.value.supplier ? [] : data.value?.supplier_suggestions || [],
+)
+const proveedorOpen = ref(false)
+const proveedorProblem = ref('')
+function openProveedor() {
+  proveedorProblem.value = ''
+  used.proveedor = true
+  proveedorOpen.value = true
+}
+function supplierOptions(words) {
+  return call('supplier_options', { catalogo: props.name, search: words })
+}
+async function saveProveedor(value) {
+  if (!value || busy.value === 'proveedor') return
+  proveedorProblem.value = ''
+  busy.value = 'proveedor'
+  try {
+    const out = await call('set_supplier', {
+      catalogo: props.name,
+      supplier: value,
+    })
+    proveedorOpen.value = false
+    toast.success(
+      __('Supplier saved: {0}', [out.supplier_name || value], 'Lista'),
+    )
+    await load({ quiet: true })
+  } catch (error) {
+    const said = problemOf(error)
+    if (proveedorOpen.value) proveedorProblem.value = said.detail || said.title
+    else problem.value = said
   } finally {
     busy.value = ''
   }
@@ -2807,22 +2932,6 @@ const strip = computed(() => {
         label: __('Read the products', null, 'Lista'),
         icon: 'lucide-sparkles',
         run: estimateRead,
-      },
-    }
-  if (data.value.owner && !c.supplier)
-    return {
-      tone: 'warning',
-      icon: 'lucide-triangle-alert',
-      text: __(
-        'Name the supplier of this list in Restock before ordering from it.',
-        null,
-        'Lista',
-      ),
-      action: {
-        key: 'surtido',
-        label: __('Open Restock', null, 'Lista'),
-        icon: 'lucide-list-checks',
-        run: () => router.push({ name: 'CompraSurtido' }),
       },
     }
   return null

@@ -56407,3 +56407,67 @@ msgstr "Solo el dueño cambia cómo funcionan las salas."
 #: crm/salas/settings.py
 msgid "{0} cannot have rooms. Choose a kind of record."
 msgstr "{0} no puede tener salas. Elige un tipo de registro."
+#: frontend/src/components/compras/lista/ListaProveedor.vue
+msgctxt "Lista"
+msgid "Supplier of the list"
+msgstr "Proveedor de la lista"
+
+#: frontend/src/components/compras/lista/ListaProveedor.vue
+msgctxt "Lista"
+msgid "Search a supplier"
+msgstr "Busca un proveedor"
+
+#: frontend/src/components/compras/lista/ListaProveedor.vue
+msgctxt "Lista"
+msgid "Now"
+msgstr "Actual"
+
+#: frontend/src/components/compras/lista/ListaProveedor.vue
+msgctxt "Lista"
+msgid "No supplier has those words."
+msgstr "Ningún proveedor tiene esas palabras."
+
+#: frontend/src/components/compras/lista/ListaProveedor.vue
+msgctxt "Lista"
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: frontend/src/pages/CompraLista.vue
+msgctxt "Lista"
+msgid "Change the supplier"
+msgstr "Cambiar el proveedor"
+
+#: frontend/src/pages/CompraLista.vue
+msgctxt "Lista"
+msgid "Supplier: {0}. Change it"
+msgstr "Proveedor: {0}. Cambiarlo"
+
+#: frontend/src/pages/CompraLista.vue
+msgctxt "Lista"
+msgid "Whose list is this?"
+msgstr "¿De quién es la lista?"
+
+#: frontend/src/pages/CompraLista.vue
+msgctxt "Lista"
+msgid "Another supplier"
+msgstr "Otro proveedor"
+
+#: frontend/src/pages/CompraLista.vue
+msgctxt "Lista"
+msgid "Other"
+msgstr "Otro"
+
+#: frontend/src/pages/CompraLista.vue
+msgctxt "Lista"
+msgid "Supplier saved: {0}"
+msgstr "Proveedor guardado: {0}"
+
+#: frontend/src/pages/CompraLista.vue
+msgctxt "Lista"
+msgid "Name the supplier of this list before ordering from it."
+msgstr "Pon el proveedor de esta lista antes de pedirle."
+
+#: frontend/src/components/compras/porcomprar/PorComprarAjustes.vue
+msgctxt "PorComprar"
+msgid "Old list after"
+msgstr "Lista vieja después de"

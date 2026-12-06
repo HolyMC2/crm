@@ -36,6 +36,12 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Tests:** `crm/tests/test_salas.py` (23: off by default, owner-only settings, metadata suggestions, business rows; idempotent open with the record's people; a non-member and a member without record read refused on read, post, permission hooks, lists and files; foreign files refused; unread, mentions and mark read; retries; the timeline for members only; the aviso's target; leaving; admin-only removal; person-bound cards; archive and reopen; the owner's delay), `crm/tests/test_salas_rules.py` (10), `tests/unit/salasText.test.js` (8), `tests/unit/salasSurface.test.js` (7). Full vitest and the production build with its budget checks are green: entry 159.3 KB, CSS 68.2 KB.
 - **Prod kit:** `~/muelle-releases/salas-core-20261205/` (Doco: rooms on repair orders), for Marco's go after the roll that carries this crm.
 - **Migrate:** new doctypes only. Rollback: revert, or turn rooms off.
+## 2026-12-05 — The price-list workbench names its supplier in one tap; Por comprar › Ajustes says when a list is old (lane listas-proveedor-vigentes, with doco; not deployed)
+
+- **Why:** a list without its supplier was named only in Restock (Surtido) and priced nothing; the shop had no say on when a supplier's list is too old.
+- **Change:** `/compras/lista/:name` shows the supplier as a chip under the bar; while the list has none, «¿De quién es la lista?» with the likeliest suppliers as chips (one tap sets it, doco `lista_precios.set_supplier`) and «Otro», which opens `components/compras/lista/ListaProveedor.vue` (search as you type, a tap picks, «Guardar» sets). The owner, or purchasing with write on the list; the old «Restock» warning strip is gone. `PorComprarAjustes.vue` gets «Lista vieja después de» (a days stepper, saved as `list_days`; hidden on a server without it). es.po carries the new strings.
+- **Tests:** `tests/unit/listaProveedor.test.js` (new, 5: the sheet opens on the likeliest, a tap picks and «Guardar» sets, the search, the page's wiring, the stepper reads, steps and saves, and stays out on a server without it).
+- **Migrate:** none. Rollback: revert.
 
 ## 2026-12-05 — «Facturación electrónica» in Ajustes del negocio: the owner turns on CFDI stamping from the phone (lane timbrado-spa, with erpnext_mexico_compliance and abordo; not deployed)
 

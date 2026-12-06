@@ -71,6 +71,20 @@
           data-pc-entrega-ajuste
         />
       </div>
+      <div
+        v-if="form.list_days !== null"
+        class="flex min-h-14 items-center justify-between gap-2"
+      >
+        <span class="text-base text-ink-gray-9">{{
+          __('Old list after', null, 'PorComprar')
+        }}</span>
+        <DiasStepper
+          v-model="form.list_days"
+          :min="1"
+          :label="__('Old list after', null, 'PorComprar')"
+          data-pc-lista-vieja
+        />
+      </div>
       <label
         v-if="view?.asks_receive_at"
         class="flex min-h-14 items-center justify-between gap-2"
@@ -219,6 +233,9 @@ function formOf(data) {
     weeks: Number(data.weeks) || 8,
     cycle: Number(data.cycle) || 14,
     lead: Number(data.lead) || 0,
+    // a supplier's price list is old after these days; null on a server
+    // that does not keep them yet
+    list_days: data.list_days == null ? null : Number(data.list_days) || 30,
     receive_at: data.receive_at || '',
     groups: [...(data.groups || [])],
     warehouses: [...(data.warehouses || [])],
@@ -254,6 +271,7 @@ async function save() {
       groups: f.groups,
       warehouses: f.warehouses,
       ...(view.value?.asks_receive_at ? { receive_at: f.receive_at } : {}),
+      ...(f.list_days !== null ? { list_days: f.list_days } : {}),
     })
     emit('saved', view.value)
   } catch (error) {
