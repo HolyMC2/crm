@@ -61,8 +61,14 @@ export function digestLabel(value) {
 }
 
 // The chips of one channel choice: `base` is the option that leaves it to the
-// level above («Like their puesto (WhatsApp)»), value ''.
-export function channelOptions({ base = null, linked = null } = {}) {
+// level above («Like their puesto (WhatsApp)»), value ''. A channel the person
+// has not linked says so; the person cannot pick it until they link it, the
+// owner can (`pickUnlinked`: it waits for the link and falls back meanwhile).
+export function channelOptions({
+  base = null,
+  linked = null,
+  pickUnlinked = false,
+} = {}) {
   const out = []
   if (base) out.push({ value: '', label: base })
   for (const channel of CHANNELS) {
@@ -72,7 +78,7 @@ export function channelOptions({ base = null, linked = null } = {}) {
       label: missing
         ? __('{0} (not linked)', [channelLabel(channel)], 'Avisos del equipo')
         : channelLabel(channel),
-      disabled: Boolean(missing),
+      disabled: Boolean(missing) && !pickUnlinked,
     })
   }
   return out

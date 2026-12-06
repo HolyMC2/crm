@@ -45,6 +45,14 @@ describe('Avisos del equipo words', () => {
     expect(wa.disabled).toBe(true)
     expect(wa.label).toBe('WhatsApp (not linked)')
     expect(options.find((o) => o.value === 'None').disabled).toBe(false)
+    const owner = channelOptions({
+      linked: { WhatsApp: false },
+      pickUnlinked: true,
+    })
+    expect(owner.find((o) => o.value === 'WhatsApp')).toMatchObject({
+      label: 'WhatsApp (not linked)',
+      disabled: false,
+    })
     expect(channelOptions().map((o) => o.value)).toEqual([
       'WhatsApp',
       'Telegram',

@@ -125,7 +125,12 @@
               <ChipRow
                 :label="__('Unread after', null, 'Avisos del equipo')"
                 :options="
-                  page.esperas.map((n) => ({ value: n, label: waitLabel(n) }))
+                  locked(
+                    page.esperas.map((n) => ({
+                      value: n,
+                      label: waitLabel(n),
+                    })),
+                  )
                 "
                 :selected="[page.espera_minutos]"
                 testid="avisos-espera"
@@ -133,7 +138,7 @@
               />
               <ChipRow
                 :label="__('It goes by', null, 'Avisos del equipo')"
-                :options="channelOptions()"
+                :options="locked(channelOptions())"
                 :selected="[page.canal_por_defecto]"
                 testid="avisos-defecto"
                 @pick="
@@ -156,10 +161,12 @@
               <ChipRow
                 :label="__('Quiet hours', null, 'Avisos del equipo')"
                 :options="
-                  page.silencios.map((q) => ({
-                    value: q,
-                    label: quietLabel(q),
-                  }))
+                  locked(
+                    page.silencios.map((q) => ({
+                      value: q,
+                      label: quietLabel(q),
+                    })),
+                  )
                 "
                 :selected="[page.silencio]"
                 testid="avisos-silencio"
@@ -170,10 +177,12 @@
                   __('Room messages, in a summary', null, 'Avisos del equipo')
                 "
                 :options="
-                  page.resumenes.map((r) => ({
-                    value: r,
-                    label: digestLabel(r),
-                  }))
+                  locked(
+                    page.resumenes.map((r) => ({
+                      value: r,
+                      label: digestLabel(r),
+                    })),
+                  )
                 "
                 :selected="[page.resumen]"
                 testid="avisos-resumen"
@@ -214,13 +223,15 @@
               <ChipRow
                 :label="puesto"
                 :options="
-                  channelOptions({
-                    base: __(
-                      'Like the business ({0})',
-                      [channelLabel(page.canal_por_defecto)],
-                      'Avisos del equipo',
-                    ),
-                  })
+                  locked(
+                    channelOptions({
+                      base: __(
+                        'Like the business ({0})',
+                        [channelLabel(page.canal_por_defecto)],
+                        'Avisos del equipo',
+                      ),
+                    }),
+                  )
                 "
                 :selected="[page.por_puesto[puesto] || '']"
                 :testid="`avisos-puesto-${puesto}`"
@@ -300,24 +311,27 @@
         <ChipRow
           :label="__('Channel', null, 'Avisos del equipo')"
           :options="
-            channelOptions({
-              base: person.puesto
-                ? __(
-                    'Like their puesto ({0})',
-                    [person.puesto],
-                    'Avisos del equipo',
-                  )
-                : __(
-                    'Like the business ({0})',
-                    [channelLabel(page.canal_por_defecto)],
-                    'Avisos del equipo',
-                  ),
-              linked: {
-                WhatsApp: person.whatsapp,
-                Telegram: person.telegram,
-                Email: true,
-              },
-            })
+            locked(
+              channelOptions({
+                base: person.puesto
+                  ? __(
+                      'Like their puesto ({0})',
+                      [person.puesto],
+                      'Avisos del equipo',
+                    )
+                  : __(
+                      'Like the business ({0})',
+                      [channelLabel(page.canal_por_defecto)],
+                      'Avisos del equipo',
+                    ),
+                linked: {
+                  WhatsApp: person.whatsapp,
+                  Telegram: person.telegram,
+                  Email: true,
+                },
+                pickUnlinked: true,
+              }),
+            )
           "
           :selected="[person.canal || '']"
           testid="avisos-persona-canal"
@@ -429,6 +443,13 @@ async function save(changes, key) {
   } finally {
     busy.delete(key)
   }
+}
+
+// Who may not change these sees every choice, each chip disabled (the line above says why).
+function locked(options) {
+  return page.value?.puede_cambiar
+    ? options
+    : options.map((option) => ({ ...option, disabled: true }))
 }
 
 function openPerson(row) {
