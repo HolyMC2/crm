@@ -565,6 +565,21 @@
             }}
           </p>
         </section>
+        <!-- What the business told the assistant about this record (doco memorias_api),
+             beside its notes: the assistant reads it in every turn about the record. -->
+        <section
+          v-if="memoryParent"
+          class="c-record-section c-memory-section"
+          :style="sectionStyle('notes')"
+        >
+          <div class="c-section-heading">
+            <h2>Memoria</h2>
+          </div>
+          <RecordMemoria
+            :doctype="memoryParent.doctype"
+            :name="memoryParent.name"
+          />
+        </section>
         <section
           class="c-record-section c-address-section"
           :style="sectionStyle('addresses')"
@@ -995,6 +1010,10 @@ const CreateDialog = defineAsyncComponent(
 )
 const RecordActivity = defineAsyncComponent(
   () => import('@/components/documentos/RecordActivity.vue'),
+)
+// The record's memory (doco): loads with the page's sections, only where doco is.
+const RecordMemoria = defineAsyncComponent(
+  () => import('@/components/memoria/RecordMemoria.vue'),
 )
 const route = useRoute(),
   router = useRouter()
@@ -1507,6 +1526,13 @@ const followupParent = computed(() => {
     title: parent.title || '',
   }
 })
+// Suppliers, customers and contacts keep what the business told the assistant.
+const memoryParent = computed(() =>
+  ['Supplier', 'Customer', 'Contact'].includes(followupParent.value.doctype) &&
+  followupParent.value.name
+    ? followupParent.value
+    : null,
+)
 function addFollowup() {
   createFollowupLoaded.value = true
   createFollowupOpen.value = true

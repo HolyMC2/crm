@@ -1728,6 +1728,25 @@
                 </ul>
               </section>
 
+              <!-- What the business told the assistant about this product (doco
+                   memorias_api): the assistant reads it in every turn about it. -->
+              <section
+                v-if="hasApp('doco')"
+                id="memoria"
+                class="scroll-mt-4 rounded-7 border border-outline-gray-2 bg-surface-base"
+              >
+                <header
+                  class="flex items-center gap-2 border-b border-outline-gray-1 px-4 py-3"
+                >
+                  <h2 class="flex-1 text-base font-semibold text-ink-gray-9">
+                    {{ __('Memory', null, 'Productos') }}
+                  </h2>
+                </header>
+                <div class="px-4 py-3">
+                  <RecordMemoria doctype="Item" :name="props.item" />
+                </div>
+              </section>
+
               <section
                 id="ventas"
                 class="scroll-mt-4 rounded-7 border border-outline-gray-2 bg-surface-base"
@@ -1993,6 +2012,7 @@ import {
   quitarAviso,
 } from '@/components/documentos/avisame'
 import { formatDate, formatDateTime, unitLabel } from '@/utils/display'
+import { hasApp } from '@/utils/crmCapabilities'
 import { isMobile as isPhone } from '@/composables/breakpoint'
 import { priceListLabel } from '@/utils/priceList'
 import { createReadGate, hoyLive } from '@/composables/useHoy'
@@ -2048,6 +2068,10 @@ import LucideHash from '~icons/lucide/hash'
 // The product's pendientes (Shell D8), loaded only when the page shows them.
 const RecordPendientes = defineAsyncComponent(
   () => import('@/components/pendientes/RecordPendientes.vue'),
+)
+// What the business told the assistant about the product (doco), with the page's sections.
+const RecordMemoria = defineAsyncComponent(
+  () => import('@/components/memoria/RecordMemoria.vue'),
 )
 
 const props = defineProps({ item: { type: String, required: true } })

@@ -1,6 +1,6 @@
 <!--
   Asistente: the brain every new conversation starts on, and the money path
-  (doco Books Assistant Settings), and the supplier names it learned. Marco 2026-11-16: mail reading runs on Haiku,
+  (doco Books Assistant Settings), the supplier names it learned and every memory it keeps. Marco 2026-11-16: mail reading runs on Haiku,
   anything about money always on Opus at high effort, and the money model sits
   next to the default one. Only these fields are shown: the doctype also holds
   tokens and keys, which stay in Desk. A save sends only the fields that changed.
@@ -127,11 +127,14 @@
       </div>
       <div class="h-px border-t mx-2 border-outline-elevation-2" />
       <AssistantSupplierNames />
+      <div class="h-px border-t mx-2 border-outline-elevation-2" />
+      <AssistantMemories />
     </div>
   </div>
 </template>
 
 <script setup>
+import AssistantMemories from '@/components/Settings/AssistantMemories.vue'
 import AssistantSupplierNames from '@/components/Settings/AssistantSupplierNames.vue'
 import {
   settingsDocumentResource,

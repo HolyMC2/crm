@@ -57099,3 +57099,105 @@ msgstr "{0} renglones"
 #: frontend/src/components/Settings/Inbox/InboxSettingsPage.vue
 msgid "Payment proofs"
 msgstr "Comprobantes"
+#: frontend/src/components/memoria/MemoriaSheet.vue
+msgid "Edit memory"
+msgstr "Editar memoria"
+
+#: frontend/src/components/memoria/MemoriaSheet.vue
+msgid "New memory"
+msgstr "Nueva memoria"
+
+#: frontend/src/components/memoria/MemoriaSheet.vue
+msgid "What to remember"
+msgstr "Qué debe recordar"
+
+#: frontend/src/components/memoria/MemoriaSheet.vue
+msgid "Amount it states"
+msgstr "Cifra que dice"
+
+#: frontend/src/components/memoria/MemoriaSheet.vue
+msgid "Confirmed on"
+msgstr "Confirmada el"
+
+#: frontend/src/components/memoria/MemoriaSheet.vue
+msgid "Still holds"
+msgstr "Sigue vigente"
+
+#: frontend/src/components/memoria/MemoriaSheet.vue
+msgid "Who it is for"
+msgstr "Para quién es"
+
+#: frontend/src/components/memoria/MemoriaSheet.vue
+msgid "Save memory"
+msgstr "Guardar memoria"
+
+#: frontend/src/components/memoria/MemoriaSheet.vue
+msgid "Whole shop"
+msgstr "Toda la tienda"
+
+#: frontend/src/components/memoria/MemoriaRow.vue
+msgid "Only yours"
+msgstr "Solo tuya"
+
+#: frontend/src/components/memoria/MemoriaRow.vue
+msgid "Delete memory"
+msgstr "Borrar memoria"
+
+#: frontend/src/components/memoria/MemoriaRow.vue
+msgctxt "Memoria"
+msgid "Delete"
+msgstr "Borrar"
+
+#: frontend/src/components/memoria/RecordMemoria.vue
+msgctxt "Memoria"
+msgid "Add"
+msgstr "Añadir"
+
+#: frontend/src/components/memoria/RecordMemoria.vue
+msgid "Nothing remembered yet."
+msgstr "Aún no recuerda nada."
+
+#: frontend/src/components/memoria/useMemorias.js
+msgid "Could not load the memories."
+msgstr "No se pudieron cargar las memorias."
+
+#: frontend/src/components/memoria/useMemorias.js
+msgid "Memory saved"
+msgstr "Memoria guardada"
+
+#: frontend/src/components/memoria/useMemorias.js
+msgid "Saved only for you: the owner keeps the shop’s memories"
+msgstr "Quedó solo para ti: las memorias de la tienda las guarda el dueño"
+
+#: frontend/src/components/memoria/useMemorias.js
+msgid "Memory deleted"
+msgstr "Memoria borrada"
+
+#: frontend/src/components/memoria/useMemorias.js
+msgid "Could not delete it. Try again."
+msgstr "No se pudo borrar. Vuelve a intentar."
+
+#: frontend/src/components/Settings/AssistantMemories.vue
+msgid "Memories"
+msgstr "Memorias"
+
+#: frontend/src/components/Settings/AssistantMemories.vue
+msgid "Search memories"
+msgstr "Buscar memorias"
+
+#: frontend/src/components/memoria/memoria.js
+msgid "No record"
+msgstr "Sin registro"
+
+#: frontend/src/components/memoria/memoria.js
+msgid "Learned from a correction"
+msgstr "Aprendida de una corrección"
+
+#: frontend/src/components/memoria/memoria.js
+msgid "confirmed {0}"
+msgstr "confirmada {0}"
+
+#: frontend/src/pages/Producto.vue
+msgctxt "Productos"
+msgid "Memory"
+msgstr "Memoria"
