@@ -36,11 +36,11 @@
         <li v-for="option in options" :key="option.value">
           <button
             type="button"
-            class="state-layer flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm text-ink-gray-9"
+            class="state-layer flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm"
             :class="
               option.value === picked
                 ? 'bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
-                : ''
+                : 'text-ink-gray-9'
             "
             :aria-pressed="option.value === picked"
             :disabled="busy"
