@@ -85,6 +85,17 @@
           </div>
         </ListGroup>
 
+        <!-- doco entrega: who is reached how when a mention waits unread. -->
+        <ListGroup>
+          <ListRow
+            icon="lucide-bell"
+            title="Avisos del equipo"
+            subtitle="Por dónde le llega a cada quien una mención que no ha visto"
+            to="/negocio/avisos"
+            data-testid="salas-avisos-equipo"
+          />
+        </ListGroup>
+
         <ListGroup tag="ul" aria-label="Registros con sala">
           <li v-for="type in page.types" :key="type.doctype">
             <ListRow
