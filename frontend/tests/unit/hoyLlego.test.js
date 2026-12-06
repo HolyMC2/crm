@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   toast: vi.fn(),
   error: vi.fn(),
   apps: new Set(['doco']),
+  load: () => Promise.resolve(),
 }))
 vi.mock('frappe-ui', async () => {
   const { h } = await import('vue')
@@ -42,6 +43,7 @@ vi.mock('vue-router', async () => {
 })
 vi.mock('@/utils/crmCapabilities', () => ({
   hasApp: (name) => state.apps.has(name),
+  loadCapabilities: () => state.load(),
 }))
 vi.mock('@/components/hoy/HoySection.vue', async () => {
   const { h } = await import('vue')
@@ -133,6 +135,7 @@ afterEach(() => {
   state.toast.mockReset()
   state.error.mockReset()
   state.apps = new Set(['doco'])
+  state.load = () => Promise.resolve()
 })
 
 describe('hoyLlegoView', () => {
@@ -196,6 +199,22 @@ describe('the Hoy card', () => {
     await flush()
     expect(state.call).toHaveBeenCalledWith(ANSWER.manana, { name: 'HLZ-2' })
     expect(state.error).toHaveBeenCalledWith('Ya no es tuyo')
+  })
+
+  it('a fresh load waits for the list of apps before it asks', async () => {
+    // Hoy mounts before the shell knows which apps the site runs
+    state.apps = new Set()
+    state.load = () =>
+      new Promise((resolve) =>
+        setTimeout(() => {
+          state.apps = new Set(['doco'])
+          resolve()
+        }, 0),
+      )
+    state.call.mockResolvedValueOnce(ANSWER)
+    await mount()
+    expect(state.call).toHaveBeenCalledWith(HOY_LLEGO_METHOD)
+    expect($('[data-hoy-llego-linea="correo"]')).not.toBeNull()
   })
 
   it('stays away on a site without doco, and when there is nothing', async () => {

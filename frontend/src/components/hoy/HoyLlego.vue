@@ -98,7 +98,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Button, call, toast } from 'frappe-ui'
 import HoySection from '@/components/hoy/HoySection.vue'
-import { hasApp } from '@/utils/crmCapabilities'
+import { hasApp, loadCapabilities } from '@/utils/crmCapabilities'
 import { errorText } from '@/utils/errorText'
 import { HOY_LLEGO_METHOD, hoyLlegoView } from '@/utils/hoyLlego'
 
@@ -107,6 +107,8 @@ const loading = ref(false)
 const busy = reactive(new Set())
 
 async function load() {
+  // a fresh load may still be asking which apps the site runs
+  await loadCapabilities()
   if (!hasApp('doco')) return
   loading.value = true
   try {
