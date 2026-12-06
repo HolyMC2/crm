@@ -66,6 +66,13 @@ async function mountAt(path) {
         props: true,
       },
       { path: '/compras/orden/:name', name: 'CompraOrden', component: Gastos },
+      { path: '/compras', name: 'Compras', component: Gastos },
+      {
+        path: '/compras/factura/:name',
+        name: 'CompraFactura',
+        component: GastoFactura,
+        props: true,
+      },
     ],
   })
   router.push(path)
@@ -182,6 +189,82 @@ describe('Gastos queue', () => {
     }
     await mountAt('/gastos')
     expect(root.textContent).toContain('On hold')
+  })
+})
+
+describe('the bill opened from Compras › Facturas', () => {
+  const record = (fiscal, extra = {}) => ({
+    document: bill({ ...extra, fiscal }),
+    schedule: [],
+    orders: [],
+    payments: [],
+    assignments: [],
+    actions: [
+      { key: 'pay', allowed: true },
+      { key: 'bank', allowed: true },
+    ],
+  })
+
+  it('a bill with no CFDI says so, offers the upload, and the books mark it a ticket', async () => {
+    answers.invoice = record({
+      state: 'missing',
+      bill_ticket: false,
+      supplier_ticket: false,
+      can_mark: true,
+    })
+    answers.sin_cfdi = {
+      name: 'PI-1',
+      alcance: 'proveedor',
+      valor: 1,
+      fiscal: 'ticket',
+    }
+    await mountAt(
+      '/compras/factura/PI-1?list=%2Fcompras%3Fsegment%3Dpor-facturar%26foco%3DPI-1',
+    )
+    const row = root.querySelector('[data-testid="bill-fiscal"]')
+    expect(row.textContent).toContain('Missing CFDI')
+    // Without Archivos for this worker, Contador links it.
+    expect(row.querySelector('a[href^="/contador/cfdis?"]')).not.toBeNull()
+    row.querySelector('[data-sin-cfdi="proveedor"]').click()
+    await flush()
+    expect(calls.find(([m]) => m === 'sin_cfdi')?.[1]).toMatchObject({
+      name: 'PI-1',
+      alcance: 'proveedor',
+      valor: 1,
+    })
+    // Back returns to Facturas, not Gastos.
+    expect(root.querySelector('[aria-label="Back to Compras"]')).not.toBeNull()
+  })
+
+  it('a bill with its CFDI says so and offers no mark; a site without a fiscal adapter shows no CFDI row', async () => {
+    answers.invoice = record({
+      state: 'evidence',
+      bill_ticket: false,
+      supplier_ticket: false,
+      can_mark: true,
+    })
+    await mountAt('/gastos/factura/PI-1')
+    const row = root.querySelector('[data-testid="bill-fiscal"]')
+    expect(row.textContent).toContain('With CFDI')
+    expect(row.querySelector('[data-sin-cfdi]')).toBeNull()
+    app.unmount()
+    root.remove()
+    answers.invoice = record(null)
+    await mountAt('/gastos/factura/PI-1')
+    expect(root.querySelector('[data-testid="bill-fiscal"]')).toBeNull()
+  })
+
+  it('someone who keeps no books sees the state without the marks', async () => {
+    answers.invoice = record({
+      state: 'ticket',
+      bill_ticket: false,
+      supplier_ticket: true,
+      can_mark: false,
+    })
+    await mountAt('/gastos/factura/PI-1')
+    const row = root.querySelector('[data-testid="bill-fiscal"]')
+    expect(row.textContent).toContain('The supplier gives no CFDI')
+    expect(row.querySelector('[data-sin-cfdi]')).toBeNull()
   })
 })
 

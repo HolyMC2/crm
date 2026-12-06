@@ -1136,7 +1136,7 @@ async function paid(result) {
 }
 
 // ── the CFDI step ─────────────────────────────────────────────────────────
-const fiscal = computed(() => data.value.fiscal || null)
+const fiscal = computed(() => doc.value.fiscal || null)
 // Archivos' record-origin upload, with the way back to this bill.
 const uploadUrl = computed(() => {
   const query = new URLSearchParams({
