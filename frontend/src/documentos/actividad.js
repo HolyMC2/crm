@@ -9,12 +9,16 @@ export const FILTERS = Object.freeze([
   { value: 'change', label: 'Cambios' },
 ])
 
+// What people said about the record: its comments and its room's messages (crm.salas).
+const SAID = new Set(['comment', 'sala'])
+
 /** Does one event belong under this filter? Cambios = everything that is not said or mailed. */
 export function inFilter(event, filter = 'all') {
   if (!event) return false
   if (!filter || filter === 'all') return true
-  if (filter === 'comment' || filter === 'email') return event.kind === filter
-  return event.kind !== 'comment' && event.kind !== 'email'
+  if (filter === 'comment') return SAID.has(event.kind)
+  if (filter === 'email') return event.kind === filter
+  return !SAID.has(event.kind) && event.kind !== 'email'
 }
 
 /** How many events each filter shows (the Segmented's counts). */
@@ -23,7 +27,7 @@ export function filterCounts(events = []) {
   for (const event of events || []) {
     if (!event) continue
     out.all++
-    if (event.kind === 'comment') out.comment++
+    if (SAID.has(event.kind)) out.comment++
     else if (event.kind === 'email') out.email++
     else out.change++
   }

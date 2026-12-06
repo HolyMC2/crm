@@ -2002,6 +2002,7 @@ def _timeline(doc):
 					**({"removed": True} if c.get("comment_type") == "Attachment Removed" else {}),
 				}
 			)
+	events.extend(_room_events(doc))
 	events.sort(key=lambda e: e["at"], reverse=True)
 	assigned = [
 		{"user": row.owner, "name": _person(row.owner)}
@@ -2025,6 +2026,28 @@ def _timeline(doc):
 			for key, ptype in (("tag", "write"), ("share", "share"), ("email", "email"))
 		},
 	}
+
+
+def _room_events(doc):
+	"""The record's room messages (crm.salas) for a member of the room; nobody else sees them."""
+	from crm.salas import messages
+
+	try:
+		items = messages.timeline_messages(doc.doctype, doc.name)
+	except Exception:
+		frappe.log_error(title="Salas: timeline", reference_doctype=doc.doctype, reference_name=doc.name)
+		return []
+	return [
+		{
+			"kind": "sala",
+			"at": item["at"],
+			"who": item["who"],
+			"text": item["text"],
+			"room": item["room"],
+			"files": item["files"],
+		}
+		for item in items
+	]
 
 
 def _tags_of(doctype, name):

@@ -13,9 +13,8 @@ configureUi({
   statusLabel,
   statusTone,
   isMobile,
-  bell: defineAsyncComponent(
-    () => import('@/components/avisos/AvisosBell.vue'),
-  ),
+  // The Avisos bell, with the rooms door beside it when rooms are on.
+  bell: defineAsyncComponent(() => import('@/components/salas/ShellBell.vue')),
   showBell: () => moduleEnabled(shellBoot.value, 'avisos'),
   // A docked list search goes wider through the palette (⌘K «Buscar o ir a…»).
   searchAll: openPaletteWith,

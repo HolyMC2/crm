@@ -1,0 +1,149 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "sala",
+  "member_type",
+  "user",
+  "party_doctype",
+  "party_name",
+  "display_name",
+  "column_break_1",
+  "role",
+  "auto",
+  "channel",
+  "muted_until",
+  "last_read",
+  "added_by",
+  "left_on"
+ ],
+ "fields": [
+  {
+   "fieldname": "sala",
+   "fieldtype": "Link",
+   "label": "Room",
+   "options": "Sala",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "member_type",
+   "fieldtype": "Select",
+   "label": "Member Type",
+   "options": "User\nExternal\nBot",
+   "default": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "label": "User",
+   "options": "User",
+   "in_list_view": 1,
+   "search_index": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "party_doctype",
+   "fieldtype": "Link",
+   "label": "Party Type",
+   "options": "DocType",
+   "read_only": 1
+  },
+  {
+   "fieldname": "party_name",
+   "fieldtype": "Dynamic Link",
+   "label": "Party",
+   "options": "party_doctype",
+   "read_only": 1
+  },
+  {
+   "fieldname": "display_name",
+   "fieldtype": "Data",
+   "label": "Name",
+   "length": 140,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "role",
+   "fieldtype": "Select",
+   "label": "Role",
+   "options": "Member\nAdmin",
+   "default": "Member",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "auto",
+   "fieldtype": "Check",
+   "label": "Added By The Record",
+   "default": "0",
+   "read_only": 1
+  },
+  {
+   "fieldname": "channel",
+   "fieldtype": "Data",
+   "label": "Channel",
+   "length": 40,
+   "read_only": 1
+  },
+  {
+   "fieldname": "muted_until",
+   "fieldtype": "Datetime",
+   "label": "Muted Until",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_read",
+   "fieldtype": "Datetime",
+   "label": "Last Read",
+   "read_only": 1
+  },
+  {
+   "fieldname": "added_by",
+   "fieldtype": "Link",
+   "label": "Added By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "left_on",
+   "fieldtype": "Datetime",
+   "label": "Left On",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-05 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "FCRM",
+ "name": "Sala Miembro",
+ "owner": "Administrator",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "hash",
+ "title_field": "display_name",
+ "permissions": [
+  {
+   "role": "Desk User",
+   "read": 1
+  },
+  {
+   "role": "System Manager",
+   "read": 1,
+   "export": 1,
+   "report": 1
+  }
+ ]
+}

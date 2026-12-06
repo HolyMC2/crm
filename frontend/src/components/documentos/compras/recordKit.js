@@ -27,6 +27,7 @@ import {
   uploadAttachment,
 } from '@/documentos/tools'
 import { feminineNoun, kindLabel } from '@/utils/display'
+import { provideSalaRecord } from '@/salas/record'
 
 // Packages that land on their own (same discovery as DocumentoRecord).
 const AVISAME = import.meta.glob('../avisame.js')
@@ -59,6 +60,8 @@ export function useRecordKit(
   const assistant = shallowRef(null)
 
   const recordName = computed(() => String(name?.() || ''))
+  // The record island's room door (crm.salas) reads which record this is.
+  provideSalaRecord(doctype, recordName)
   const entry = computed(() => profileFor(doctype))
   const kind = kindLabel(doctype) || doctype
   const noun = feminineNoun(kind)

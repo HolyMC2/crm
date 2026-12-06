@@ -403,6 +403,7 @@ import DocTotals from '@/components/documentos/DocTotals.vue'
 import ItemsCards from '@/components/documentos/ItemsCards.vue'
 import ToolsSheet from '@/components/documentos/ToolsSheet.vue'
 import RecordIsland from '@/components/documentos/RecordIsland.vue'
+import { provideSalaRecord } from '@/salas/record'
 import ConfirmSheet from '@/components/documentos/ConfirmSheet.vue'
 import { Field } from '@/components/ui'
 import {
@@ -526,6 +527,8 @@ const doctype = computed(
   () => entry.value?.doctype || String(route.params.doctype || ''),
 )
 const name = computed(() => String(route.params.name || ''))
+// The record island's room door (crm.salas) reads which record this is.
+provideSalaRecord(doctype, name)
 
 const root = ref(null)
 const profile = ref(null)

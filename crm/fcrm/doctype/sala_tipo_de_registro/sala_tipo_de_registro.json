@@ -1,0 +1,52 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "record_doctype",
+  "member_fields",
+  "closed_field",
+  "closed_values"
+ ],
+ "fields": [
+  {
+   "fieldname": "record_doctype",
+   "fieldtype": "Link",
+   "label": "Record Type",
+   "options": "DocType",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "member_fields",
+   "fieldtype": "Small Text",
+   "label": "Members From",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "closed_field",
+   "fieldtype": "Data",
+   "label": "Closed When Field",
+   "length": 140
+  },
+  {
+   "fieldname": "closed_values",
+   "fieldtype": "Small Text",
+   "label": "Closed Values"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-05 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "FCRM",
+ "name": "Sala Tipo de Registro",
+ "owner": "Administrator",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1,
+ "permissions": []
+}

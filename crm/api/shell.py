@@ -1124,10 +1124,24 @@ def boot():
 		"account": _account(),
 		# Places other apps offer in Más that open outside this SPA (`muelle_more_places`).
 		"places": more_places(),
+		# Rooms (crm.salas): on or off here and the record types that open one; the
+		# unread count loads after the first page (crm.api.salas.status).
+		"salas": _salas(),
 		# Compatibility for the Contactos pages and NotPermitted (one release).
 		"sales_access": bool(modules.get("ventas", {}).get("enabled")),
 		"capabilities": {"directory": bool(modules.get("contactos", {}).get("enabled"))},
 	}
+
+
+def _salas() -> dict:
+	try:
+		from crm.salas import settings as salas
+
+		data = salas.get()
+	except Exception:
+		frappe.logger("crm.shell").exception("Salas settings could not load")
+		return {"enabled": False, "doctypes": []}
+	return {"enabled": data["enabled"], "doctypes": list(data["types"]) if data["enabled"] else []}
 
 
 MORE_PLACES_HOOK = "muelle_more_places"

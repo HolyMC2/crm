@@ -64,6 +64,16 @@
             data-testid="documentos-comment"
             >{{ event.text }}</span
           >
+          <!-- A message of the record's room (crm.salas): its text, and the room. -->
+          <RouterLink
+            v-if="event.kind === 'sala' && event.room"
+            :to="{ path: `/salas/${encodeURIComponent(event.room)}` }"
+            class="w-fit max-w-full whitespace-pre-line break-words rounded-[14px] rounded-tl-[4px] bg-surface-gray-2 px-3 py-2 text-base text-ink-gray-9 hover:bg-surface-gray-3"
+            data-testid="documentos-sala"
+            >{{
+              event.text || (event.files ? 'Mandó un archivo' : '')
+            }}</RouterLink
+          >
           <RouterLink
             v-if="event.kind === 'email' && event.id"
             :to="{ path: `/correo/${encodeURIComponent(event.id)}` }"
@@ -154,6 +164,7 @@ const ICONS = {
   cancel: 'lucide-circle-x',
   edit: 'lucide-pencil',
   comment: 'lucide-message-square',
+  sala: 'lucide-message-square-text',
   email: 'lucide-mail',
   assignment: 'lucide-user-plus',
   attachment: 'lucide-paperclip',
@@ -241,6 +252,8 @@ function sentence(event) {
     }
     case 'comment':
       return `${who} comentó`
+    case 'sala':
+      return `${who} escribió en la sala`
     case 'attachment': {
       // The step, with the file's name: «Marco adjuntó «INE frente.jpeg»».
       const file = String(event.text || '').trim()

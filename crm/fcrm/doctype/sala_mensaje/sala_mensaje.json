@@ -1,0 +1,139 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "sala",
+  "kind",
+  "sender",
+  "sender_name",
+  "source_channel",
+  "column_break_1",
+  "reply_to",
+  "client_id",
+  "section_break_body",
+  "body",
+  "attachments",
+  "mentions",
+  "card"
+ ],
+ "fields": [
+  {
+   "fieldname": "sala",
+   "fieldtype": "Link",
+   "label": "Room",
+   "options": "Sala",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "label": "Kind",
+   "options": "Text\nFile\nRecord\nCard\nSystem",
+   "default": "Text",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "sender",
+   "fieldtype": "Link",
+   "label": "Sender",
+   "options": "User",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "sender_name",
+   "fieldtype": "Data",
+   "label": "Sender Name",
+   "length": 140,
+   "read_only": 1
+  },
+  {
+   "fieldname": "source_channel",
+   "fieldtype": "Select",
+   "label": "Channel",
+   "options": "In-app\nWhatsApp\nTelegram\nEmail\nSystem",
+   "default": "In-app",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "reply_to",
+   "fieldtype": "Link",
+   "label": "Reply To",
+   "options": "Sala Mensaje",
+   "read_only": 1
+  },
+  {
+   "fieldname": "client_id",
+   "fieldtype": "Data",
+   "label": "Client ID",
+   "length": 64,
+   "read_only": 1,
+   "hidden": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "section_break_body",
+   "fieldtype": "Section Break",
+   "label": ""
+  },
+  {
+   "fieldname": "body",
+   "fieldtype": "Long Text",
+   "label": "Text",
+   "read_only": 1
+  },
+  {
+   "fieldname": "attachments",
+   "fieldtype": "JSON",
+   "label": "Files",
+   "read_only": 1
+  },
+  {
+   "fieldname": "mentions",
+   "fieldtype": "JSON",
+   "label": "Mentions",
+   "read_only": 1
+  },
+  {
+   "fieldname": "card",
+   "fieldtype": "JSON",
+   "label": "Card",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-05 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "FCRM",
+ "name": "Sala Mensaje",
+ "owner": "Administrator",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "hash",
+ "title_field": "sender_name",
+ "permissions": [
+  {
+   "role": "Desk User",
+   "read": 1
+  },
+  {
+   "role": "System Manager",
+   "read": 1,
+   "export": 1,
+   "report": 1
+  }
+ ]
+}

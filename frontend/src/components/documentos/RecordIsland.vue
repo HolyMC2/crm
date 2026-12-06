@@ -4,7 +4,7 @@
        and «⋯» with every tool. On the phone correo waits in «⋯». -->
   <div class="flex flex-none items-center gap-1" data-record-island>
     <div
-      v-if="callTo || whatsapp || showMail"
+      v-if="callTo || whatsapp || showMail || sala"
       class="flex items-center rounded-full bg-surface-gray-1 p-0.5"
       role="group"
       aria-label="Contactar"
@@ -54,6 +54,8 @@
       >
         <span class="lucide-mail size-5" aria-hidden="true" />
       </button>
+      <!-- The record's room (crm.salas), where the shop turned rooms on. -->
+      <SalaDoor v-if="sala" />
     </div>
     <AccionesMenu
       v-if="groups.length"
@@ -78,8 +80,10 @@
   </div>
 </template>
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, defineAsyncComponent, ref } from 'vue'
 import WhatsAppIcon from '@/components/Icons/WhatsAppIcon.vue'
+import { salasFor } from '@/salas/live'
+import { useSalaRecord } from '@/salas/record'
 import { useRecordActions } from '@/composables/recordActions'
 import { keyOwner } from '@/composables/shellKeyboard'
 import { leaveTo } from '@/composables/leavePage'
@@ -114,6 +118,15 @@ const whatsapp = computed(() => {
   return { href: `https://wa.me/${digits.value.replace(/^\+/, '')}` }
 })
 const showMail = computed(() => !!props.mail && !props.phone)
+// The page's record (provided by useRecordKit or DocumentoRecord) has a room
+// door when the shop turned rooms on for its kind.
+const SalaDoor = defineAsyncComponent(
+  () => import('@/components/salas/SalaDoor.vue'),
+)
+const salaRecord = useSalaRecord()
+const sala = computed(
+  () => !!salaRecord?.name() && salasFor(salaRecord?.doctype()),
+)
 
 // The bolt says «a» only where the page has not taken it for itself
 // (Garantía assigns with «a», Gasto factura asks for approval).

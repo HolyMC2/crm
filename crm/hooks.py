@@ -150,6 +150,10 @@ permission_query_conditions = {
 	"CRM Deal": "crm.permissions.org_hierarchy.get_deal_permission_query_conditions",
 	"CRM Call Log": "crm.permissions.org_hierarchy.get_call_log_permission_query_conditions",
 	"CRM Notification": "crm.fcrm.doctype.crm_notification.crm_notification.get_permission_query_conditions",
+	# Salas: a person lists only the rooms they are in (crm.salas.access)
+	"Sala": "crm.salas.access.room_query",
+	"Sala Miembro": "crm.salas.access.member_query",
+	"Sala Mensaje": "crm.salas.access.message_query",
 	# personal mailboxes: only their owner reads them (ANDed with Frappe's own condition)
 	"Communication": "crm.permissions.correo.communication_query",
 	"Email Account": "crm.permissions.correo.email_account_query",
@@ -173,6 +177,10 @@ has_permission = {
 	"CRM Deal": "crm.permissions.org_hierarchy.has_deal_permission",
 	"CRM Call Log": "crm.permissions.org_hierarchy.has_call_log_permission",
 	"CRM Notification": "crm.fcrm.doctype.crm_notification.crm_notification.has_permission",
+	# Salas: an active member who can read the room's record (crm.salas.access)
+	"Sala": "crm.salas.access.room_permission",
+	"Sala Miembro": "crm.salas.access.child_permission",
+	"Sala Mensaje": "crm.salas.access.child_permission",
 }
 
 filter_shared_documents = {
@@ -221,8 +229,9 @@ doc_events = {
 	# document.* webhook events (crm.integrations.documents): a cached set check first.
 	"*": {
 		"after_insert": "crm.integrations.documents.after_insert",
-		"on_update": "crm.integrations.documents.on_update",
-		"on_update_after_submit": "crm.integrations.documents.on_update",
+		# Salas: a record's new people join its open room (a cached settings check first).
+		"on_update": ["crm.integrations.documents.on_update", "crm.salas.jobs.record_updated"],
+		"on_update_after_submit": ["crm.integrations.documents.on_update", "crm.salas.jobs.record_updated"],
 		"on_submit": "crm.integrations.documents.on_submit",
 		"on_cancel": "crm.integrations.documents.on_cancel",
 		"on_trash": "crm.integrations.documents.on_trash",
@@ -360,6 +369,7 @@ scheduler_events = {
 		"crm.forms.wiring.send_daily_digests",
 		"crm.integrations.webhooks.purge",
 		"crm.inbox.csat.expire_due",
+		"crm.salas.jobs.archive_closed_rooms",
 	],
 	"weekly": ["crm.api.event.trigger_weekly_event_notifications"],
 	"daily_long": ["crm.lead_syncing.background_sync.sync_leads_from_sources_daily"],
@@ -547,3 +557,7 @@ standard_dropdown_items = [
 
 # «Ajustes del negocio» (crm.business_settings): crm's own rows; other apps add theirs.
 muelle_business_settings = ["crm.business_settings.crm_rows"]
+
+# Salas: room messages on a record's Desk timeline, for the room's members only (a cached
+# settings check first, so a doctype without rooms costs nothing).
+additional_timeline_content = {"*": ["crm.salas.messages.desk_timeline"]}

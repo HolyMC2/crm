@@ -448,6 +448,64 @@ def crm_rows() -> list[dict]:
 				"set": "crm.business_settings.set_morning",
 			}
 		)
+	rows.extend(salas_rows())
+	return rows
+
+
+def salas_rows() -> list[dict]:
+	"""Salas (crm.salas): the switch, which records get rooms, the text in notifications, and
+	the page with who joins and when rooms archive. The owner's bot changes them here too."""
+	from crm.salas import settings as salas
+
+	if not frappe.db.exists("DocType", salas.DOCTYPE):
+		return []
+	rows = [
+		{
+			"key": "crm.salas",
+			"area": "mensajes",
+			"kind": "switch",
+			"label": _("Rooms on records"),
+			"on": _("Staff talk about a record in its room: text, photos and mentions."),
+			"off": _("No rooms; nobody can open one."),
+			"doctype": salas.DOCTYPE,
+			"field": "enabled",
+		},
+		{
+			"key": "crm.salas.texto",
+			"area": "mensajes",
+			"kind": "switch",
+			"label": _("Room text in notifications"),
+			"on": _("Mentions show what was written, also on a locked phone."),
+			"off": _("Mentions say who wrote and in which room, not the text."),
+			"doctype": salas.DOCTYPE,
+			"field": "show_text_in_notifications",
+		},
+	]
+	offered = salas.offered_types()
+	if offered:
+		rows.append(
+			{
+				"key": "crm.salas.registros",
+				"area": "mensajes",
+				"kind": "select",
+				"multiple": True,
+				"label": _("Records with rooms"),
+				"options": [{"value": name, "label": _(name)} for name in offered],
+				"get": "crm.salas.settings.business_types",
+				"set": "crm.salas.settings.set_business_type",
+				"can_change": salas.can_change(),
+			}
+		)
+	rows.append(
+		{
+			"key": "crm.salas.ajustes",
+			"area": "mensajes",
+			"kind": "screen",
+			"label": _("Rooms: who joins and when they archive"),
+			"help": _("Per kind of record: the people who join its room and the state that closes it."),
+			"to": "/salas/ajustes",
+		}
+	)
 	return rows
 
 

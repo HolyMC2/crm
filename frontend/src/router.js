@@ -1133,6 +1133,40 @@ const routes = [
     },
   },
   {
+    // Salas (crm.salas): rooms on records. The list opens from Más and the
+    // door beside the bell; a room from its record's island or a mention.
+    // Lights «Más» like Tableros: every staff account may be in a room.
+    path: '/salas',
+    name: 'Salas',
+    component: () => import('@/pages/Salas.vue'),
+    meta: { app: 'avisos', title: 'Salas', ownPhoneHeader: true },
+  },
+  {
+    // The owner's settings: on or off, which records, who joins, archive.
+    path: '/salas/ajustes',
+    name: 'SalasAjustes',
+    component: () => import('@/pages/SalasAjustes.vue'),
+    meta: {
+      app: 'avisos',
+      title: 'Salas',
+      ownPhoneHeader: true,
+      listParent: 'Salas',
+    },
+  },
+  {
+    // One room: the thread with its composer at the thumb, no bottom bar.
+    path: '/salas/:name',
+    name: 'Sala',
+    component: () => import('@/pages/Sala.vue'),
+    meta: {
+      app: 'avisos',
+      title: 'Sala',
+      ownPhoneHeader: true,
+      ownBottomBar: true,
+      listParent: 'Salas',
+    },
+  },
+  {
     // Más › Configuración › Disparadores (Shell Wave D, DD8): team recipes on
     // business events. Lights Avisos, where their avisos land.
     path: '/disparadores',

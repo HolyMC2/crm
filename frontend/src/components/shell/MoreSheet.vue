@@ -139,6 +139,24 @@
             <span class="lucide-mail size-5" aria-hidden="true" />
             Correo
           </RouterLink>
+          <!-- Salas (crm.salas): the rooms on records, where the shop turned them on. -->
+          <RouterLink
+            v-if="salasOn()"
+            to="/salas"
+            :class="[TILE, 'relative']"
+            data-testid="more-salas"
+            @click="close"
+          >
+            <span class="lucide-messages-square size-5" aria-hidden="true" />
+            Salas
+            <span
+              v-if="salas.rooms"
+              class="num absolute right-1.5 top-1.5 h-[18px] min-w-[18px] rounded-full bg-[var(--muelle-accent)] px-1 text-center text-[11px] font-semibold leading-[18px] text-[var(--muelle-accent-ink)]"
+              data-more-count
+              ><span class="sr-only">· </span
+              >{{ countLabel(salas.rooms) }}</span
+            >
+          </RouterLink>
           <!-- Tableros (doco docs/TABLEROS.md): every desk user's own boards. -->
           <RouterLink
             to="/tableros"
@@ -543,6 +561,7 @@ import { BottomSheet, ExpandTransition } from '@/components/ui'
 import { isWide } from '@/composables/breakpoint'
 import { loadCameraSheet, openCamera } from '@/components/captura/cameraDoor'
 import { cuentaLine, cuentaOpen } from './cuentaDoor'
+import { countLabel, salas, salasOn } from '@/salas/live'
 
 // Pressing a sibling app (data-sibling) starts fetching its page.
 installLinkPrefetch()

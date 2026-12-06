@@ -49,6 +49,8 @@ SIBLING_RECORDS = {
 }
 # Records settled from a tool rather than their own page.
 TOOL_RECORDS = {"Linea de Captura": "contador_declaracion"}
+# A room (crm.salas): its own page in this SPA, for its members.
+ROOM_DOCTYPE = "Sala"
 # Records whose decide screen is a Desk page of their owning app: doctype → (where, path).
 DESK_RECORDS = {"Leave Application": ("Asistencia", "/app/asistencia?v=ausencias&request={}")}
 
@@ -333,6 +335,12 @@ def record_target(group, access):
 		)
 	label = record_label(doctype, name)
 	desk = desk_url(doctype, name)
+	if doctype == ROOM_DOCTYPE:
+		# A mention in a room (crm.salas) opens the room; reading it is a member's right.
+		where = _("Rooms")
+		return _target(
+			route=f"/salas/{quote(str(name), safe='')}", label=label, where=where, action=_open_in(where)
+		)
 	if doctype in TOOL_RECORDS:
 		target = tool_target(TOOL_RECORDS[doctype], group, access, label)
 		if target["href"]:

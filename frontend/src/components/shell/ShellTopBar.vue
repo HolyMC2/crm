@@ -21,6 +21,7 @@
     >
     <div class="min-w-4 flex-1" />
     <ShellStatus />
+    <SalasDoor v-if="avisos && salasOn()" bar />
     <AvisosBell
       v-if="avisos"
       bar
@@ -52,6 +53,7 @@
 <script setup>
 import { computed, defineAsyncComponent, onBeforeUnmount, ref } from 'vue'
 import { shellBoot } from '@/composables/muelleShell'
+import { salasOn } from '@/salas/live'
 import ShellStatus from './ShellStatus.vue'
 
 defineProps({
@@ -65,6 +67,10 @@ const AvisosBell = defineAsyncComponent(
   () => import('@/components/avisos/AvisosBell.vue'),
 )
 const ShellWidgets = defineAsyncComponent(() => import('./ShellWidgets.vue'))
+// Rooms (crm.salas) beside the bell, for someone in a room.
+const SalasDoor = defineAsyncComponent(
+  () => import('@/components/salas/SalasDoor.vue'),
+)
 
 const shop = computed(() => shellBoot.value?.company || 'Muelle')
 

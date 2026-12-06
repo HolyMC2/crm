@@ -56204,3 +56204,206 @@ msgstr "{0} sin clave"
 msgctxt "Facturación electrónica"
 msgid "Complete"
 msgstr "Completas"
+#: crm/api/salas.py
+msgid "Rooms are for the shop's staff accounts."
+msgstr "Las salas son para las cuentas del equipo del negocio."
+
+#: crm/api/salas.py
+msgid "You cannot open this record."
+msgstr "No puedes abrir este registro."
+
+#: crm/api/salas.py
+msgid "Nothing to save."
+msgstr "No hay nada que guardar."
+
+#: crm/avisos/resolve.py
+msgid "Rooms"
+msgstr "Salas"
+
+#: crm/business_settings.py
+msgid "Rooms on records"
+msgstr "Salas en los registros"
+
+#: crm/business_settings.py
+msgid "Staff talk about a record in its room: text, photos and mentions."
+msgstr "El equipo habla de un registro en su sala: texto, fotos y menciones."
+
+#: crm/business_settings.py
+msgid "No rooms; nobody can open one."
+msgstr "Sin salas; nadie puede abrir una."
+
+#: crm/business_settings.py
+msgid "Room text in notifications"
+msgstr "Texto de las salas en las notificaciones"
+
+#: crm/business_settings.py
+msgid "Mentions show what was written, also on a locked phone."
+msgstr "Las menciones muestran lo que se escribió, también con el teléfono bloqueado."
+
+#: crm/business_settings.py
+msgid "Mentions say who wrote and in which room, not the text."
+msgstr "Las menciones dicen quién escribió y en qué sala, no el texto."
+
+#: crm/business_settings.py
+msgid "Records with rooms"
+msgstr "Registros con sala"
+
+#: crm/business_settings.py
+msgid "Rooms: who joins and when they archive"
+msgstr "Salas: quién entra y cuándo se archivan"
+
+#: crm/business_settings.py
+msgid "Per kind of record: the people who join its room and the state that closes it."
+msgstr "Por tipo de registro: las personas que entran a su sala y el estado que la cierra."
+
+#: crm/salas/access.py
+msgid "That room does not exist anymore."
+msgstr "Esa sala ya no existe."
+
+#: crm/salas/access.py
+msgid "You are not in this room. Ask someone in it to add you."
+msgstr "No estás en esta sala. Pídele a alguien de la sala que te agregue."
+
+#: crm/salas/access.py
+msgid "You can no longer open the record this room is about. Ask your manager for access."
+msgstr "Ya no puedes abrir el registro de esta sala. Pídele acceso a tu encargado."
+
+#: crm/salas/access.py
+msgid "This room is archived. Open it again from its record to write in it."
+msgstr "Esta sala está archivada. Ábrela de nuevo desde su registro para escribir."
+
+#: crm/salas/access.py
+msgid "Rooms are off in this business. The owner turns them on in Ajustes, Salas."
+msgstr "Las salas están apagadas en este negocio. El dueño las enciende en Ajustes, Salas."
+
+#: crm/salas/jobs.py
+msgid "The record no longer exists, so the room was archived"
+msgstr "El registro ya no existe, así que la sala se archivó"
+
+#: crm/salas/jobs.py
+msgid "The record was closed, so the room was archived"
+msgstr "El registro se cerró, así que la sala se archivó"
+
+#: crm/salas/messages.py
+msgid "Choose a file to send."
+msgstr "Elige un archivo para mandar."
+
+#: crm/salas/messages.py
+msgid "That file is empty."
+msgstr "Ese archivo está vacío."
+
+#: crm/salas/messages.py
+msgid "A file of this message is not from this room. Attach it again."
+msgstr "Un archivo de este mensaje no es de esta sala. Adjúntalo de nuevo."
+
+#: crm/salas/messages.py
+msgid "Write something or attach a file."
+msgstr "Escribe algo o adjunta un archivo."
+
+#: crm/salas/messages.py
+msgid "That message has no buttons."
+msgstr "Ese mensaje no tiene botones."
+
+#: crm/salas/messages.py
+msgid "This card is for someone else. Only they can answer it."
+msgstr "Esta tarjeta es para otra persona. Solo esa persona puede responderla."
+
+#: crm/salas/messages.py
+msgid "That button is not on this card."
+msgstr "Ese botón no está en esta tarjeta."
+
+#: crm/salas/messages.py
+msgid "Nobody handles this card here anymore."
+msgstr "Esta tarjeta ya no la atiende nadie aquí."
+
+#: crm/salas/messages.py
+msgid "Room"
+msgstr "Sala"
+
+#: crm/salas/rooms.py
+msgid "A coworker"
+msgstr "Un compañero"
+
+#: crm/salas/rooms.py
+msgid "Pick the record the room is about."
+msgstr "Elige el registro de la sala."
+
+#: crm/salas/rooms.py
+msgid "{0} has no rooms in this business. The owner adds it in Ajustes, Salas."
+msgstr "{0} no tiene salas en este negocio. El dueño lo agrega en Ajustes, Salas."
+
+#: crm/salas/rooms.py
+msgid "You cannot open {0} {1}, so you cannot open its room."
+msgstr "No puedes abrir {0} {1}, así que tampoco su sala."
+
+#: crm/salas/rooms.py
+msgid "This record already has a room and you are not in it. Ask someone in it to add you."
+msgstr "Este registro ya tiene sala y no estás en ella. Pídele a alguien de la sala que te agregue."
+
+#: crm/salas/rooms.py
+msgid "{0} joined"
+msgstr "{0} entró"
+
+#: crm/salas/rooms.py
+msgid "{0} opened the room again"
+msgstr "{0} abrió la sala de nuevo"
+
+#: crm/salas/rooms.py
+msgid "Someone just opened this room. Try again."
+msgstr "Alguien acaba de abrir esta sala. Inténtalo de nuevo."
+
+#: crm/salas/rooms.py
+msgid "{0} opened the room"
+msgstr "{0} abrió la sala"
+
+#: crm/salas/rooms.py
+msgid "Only people with a Muelle account can be in a room."
+msgstr "Solo las personas con cuenta en Muelle pueden estar en una sala."
+
+#: crm/salas/rooms.py
+msgid "{0} cannot open this record, so they cannot be in its room. Give them access first."
+msgstr "{0} no puede abrir este registro, así que no puede estar en su sala. Primero dale acceso."
+
+#: crm/salas/rooms.py
+msgid "{0} added {1}"
+msgstr "{0} agregó a {1}"
+
+#: crm/salas/rooms.py
+msgid "Only the room's admin takes someone out. You can leave it yourself."
+msgstr "Solo quien administra la sala saca a alguien. Tú puedes salirte."
+
+#: crm/salas/rooms.py
+msgid "{0} took {1} out"
+msgstr "{0} sacó a {1}"
+
+#: crm/salas/rooms.py
+msgid "The room was archived"
+msgstr "La sala se archivó"
+
+#: crm/salas/settings.py
+msgid "Created by"
+msgstr "Creado por"
+
+#: crm/salas/settings.py
+msgid "On"
+msgstr "Encendido"
+
+#: crm/salas/settings.py
+msgid "{0} is listed twice. Keep one row."
+msgstr "{0} está dos veces. Deja una sola fila."
+
+#: crm/salas/settings.py
+msgid "{0} has no field {1} that names a person. Pick one of its people fields."
+msgstr "{0} no tiene un campo {1} que nombre a una persona. Elige uno de sus campos de personas."
+
+#: crm/salas/settings.py
+msgid "{0} has no field {1} that can close it."
+msgstr "{0} no tiene un campo {1} que lo cierre."
+
+#: crm/salas/settings.py
+msgid "Only the owner changes how rooms work."
+msgstr "Solo el dueño cambia cómo funcionan las salas."
+
+#: crm/salas/settings.py
+msgid "{0} cannot have rooms. Choose a kind of record."
+msgstr "{0} no puede tener salas. Elige un tipo de registro."

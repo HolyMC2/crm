@@ -1,0 +1,66 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "enabled",
+  "archive_after_days",
+  "show_text_in_notifications",
+  "section_break_types",
+  "record_types"
+ ],
+ "fields": [
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Rooms",
+   "default": "0",
+   "description": "Off until the shop turns rooms on."
+  },
+  {
+   "fieldname": "archive_after_days",
+   "fieldtype": "Int",
+   "label": "Archive Days After The Record Closes",
+   "default": "7",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "show_text_in_notifications",
+   "fieldtype": "Check",
+   "label": "Show The Message Text In Notifications",
+   "default": "0"
+  },
+  {
+   "fieldname": "section_break_types",
+   "fieldtype": "Section Break",
+   "label": "Records"
+  },
+  {
+   "fieldname": "record_types",
+   "fieldtype": "Table",
+   "label": "Record Types",
+   "options": "Sala Tipo de Registro"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-05 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "FCRM",
+ "name": "Salas Settings",
+ "owner": "Administrator",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "issingle": 1,
+ "track_changes": 1,
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1
+  }
+ ]
+}
