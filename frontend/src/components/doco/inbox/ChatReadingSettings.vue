@@ -185,6 +185,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { Field, Segmented, Switch, chipClass } from '@/components/ui'
+import { errorText } from '@/utils/errorText'
 import { proofsApi } from './proofs'
 
 defineProps({ title: { type: String, default: '' } })
@@ -236,20 +237,13 @@ function canal(l) {
   }[l.provider]
 }
 
-function errorText(e) {
-  return (
-    String(e?.messages?.[0] || e?.message || '').replace(/<[^>]+>/g, '') ||
-    'No se pudo guardar. Intenta otra vez.'
-  )
-}
-
 async function load() {
   loading.value = true
   try {
     data.value = await proofsApi('ajustes_lectura')
     problema.value = ''
   } catch (e) {
-    problema.value = errorText(e)
+    problema.value = errorText(e, 'No se pudo guardar. Intenta otra vez.')
   } finally {
     loading.value = false
   }
@@ -261,7 +255,7 @@ async function save(cambios) {
   try {
     data.value = await proofsApi('guardar_ajustes_lectura', { cambios })
   } catch (e) {
-    problema.value = errorText(e)
+    problema.value = errorText(e, 'No se pudo guardar. Intenta otra vez.')
   } finally {
     busy.value = false
   }

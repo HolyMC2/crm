@@ -29,6 +29,7 @@
 import { ref, watch } from 'vue'
 import { BottomSheet } from '@/components/ui'
 import ProofCheckCard from './ProofCheckCard.vue'
+import { errorText } from '@/utils/errorText'
 import { proofsApi } from './proofs'
 
 const props = defineProps({
@@ -54,10 +55,7 @@ async function load() {
         })
   } catch (e) {
     proof.value = null
-    problema.value = String(e?.messages?.[0] || e?.message || '').replace(
-      /<[^>]+>/g,
-      '',
-    )
+    problema.value = errorText(e, 'No se pudo abrir el comprobante.')
   } finally {
     loading.value = false
   }

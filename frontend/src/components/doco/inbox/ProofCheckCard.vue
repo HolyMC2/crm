@@ -284,6 +284,7 @@ import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { Button } from 'frappe-ui'
 import { Field, StatusChip, chipClass } from '@/components/ui'
 import { formatDate, formatMoney } from '@/utils/display'
+import { errorText } from '@/utils/errorText'
 import {
   MOTIVOS,
   bancoDe,
@@ -426,11 +427,6 @@ function openFile() {
   if (props.proof?.archivo) window.open(props.proof.archivo, '_blank')
 }
 
-function errorText(e) {
-  const m = e?.messages?.[0] || e?.message || ''
-  return String(m).replace(/<[^>]+>/g, '') || 'No se pudo. Intenta otra vez.'
-}
-
 async function run(method, args) {
   busy.value = true
   problema.value = ''
@@ -439,7 +435,7 @@ async function run(method, args) {
     emit('update:proof', next)
     return next
   } catch (e) {
-    problema.value = errorText(e)
+    problema.value = errorText(e, 'No se pudo. Intenta otra vez.')
     return null
   } finally {
     busy.value = false
