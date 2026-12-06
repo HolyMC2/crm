@@ -2,6 +2,13 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-05 — «Importar» takes any other kind of record, the lists export to Excel, and Ajustes › Asistente sets what the assistant imports and its reports (lane datos-reportes-agente, with doco; Boat grants in datos-reportes-boat; not deployed)
+
+- **Importar (`/crm/importar`):** Importar.vue hosts the generic flow (`que = datos`, `components/importar/ImportarDatos.vue`, `importarDatos.js`) over doco's generic import (`crm.api.importar_datos`: `tipos`, `puede`, `revisar`, `importar`, `estado`, `deshacer`). The person picks the kind of record (only the doctypes they may import, products, customers and suppliers left to their own pages), new or existing records and the file; the screen shows each column with its field to keep or change, the first rows, the rows that stay out with why, the dry run of the first 20 rows, «Importar N filas», the progress and «Deshacer» in two taps. Products' and customers' pages link to it.
+- **Lists:** `/crm/documentos/tipo/<tipo>`'s bolt menu offers «Exportar a Excel» (the list as shown: its filters, search, order and columns; `crm.api.exportar.lista` through doco's export, refused without Frappe's «Export» right) and «Importar desde una hoja» (opens Importar on that doctype), each only where the person may (`exportar.disponible`, `importar_datos.puede`).
+- **Ajustes › Asistente:** «El asistente importa» (Solo productos, clientes y proveedores / Cualquier tipo de registro que puedas importar), «Filas por importación» (the plan's cap wins on the server) and «Reportes en el chat».
+- **Tests:** `crm/tests/test_importar_datos.py` (7: the switch, the types, review/import/state/undo, bank movements refused, someone else's import, export refused without the right and written with it) green on a full-retail lease; `frontend/tests/unit/importarDatos.test.js` (7), `documentosAcciones.test.js` (+1), `spanishCatalog`, `translationCollisions`, `dailySpanish` green. Lab: doco-mirror, see doco's entry. No migrate here. Rollback: revert.
+
 ## 2026-12-05 — A screen may send the report it shows with an assistant turn (lane bonos-listas-tecnico, with taller, doco and boat; not deployed)
 
 - **Change:** `useAssistant.screenContext` passes a page's `report` ({kind, title, params, rows, detail}), cut as doco's `api.report_ctx` keeps it (30 rows, 60 records; a kind that is not a lowercase key sends none). Taller's «Listas por técnico» sends the same shape; no crm screen sends one yet.

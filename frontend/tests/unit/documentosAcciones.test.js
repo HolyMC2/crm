@@ -35,6 +35,21 @@ describe('listActionsFor', () => {
     expect(select.reason).toContain('La lista está vacía')
   })
 
+  it('offers export and import only where the person may, export waiting for rows', () => {
+    const [none] = listActionsFor(genericProfile, { rows: 2 })
+    expect(labels(none)).not.toContain('Exportar a Excel')
+    expect(labels(none)).not.toContain('Importar desde una hoja')
+    const [both] = listActionsFor(genericProfile, {
+      rows: 0,
+      exportar: true,
+      importar: true,
+    })
+    const exportar = both.items.find((item) => item.key === 'exportar')
+    expect(exportar.allowed).toBe(false)
+    expect(exportar.reason).toContain('vacía')
+    expect(labels(both)).toContain('Importar desde una hoja')
+  })
+
   it('folds the sorts into one dropdown with the current one checked', () => {
     const [lista] = listActionsFor(salesInvoice, {
       rows: 3,

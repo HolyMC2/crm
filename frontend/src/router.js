@@ -1007,6 +1007,15 @@ const routes = [
   // List and record share DocumentosSplit: ≥1024 they sit side by side and
   // keep one instance (splitKey), below they are one page each.
   {
+    // «Importar» any other kind of record the person may import (doco's
+    // generic import), the same page as products' and customers'.
+    path: '/importar',
+    name: 'Importar',
+    component: () => import('@/pages/Importar.vue'),
+    props: { que: 'datos' },
+    meta: { app: 'documentos', title: 'Importar', ownPhoneHeader: true },
+  },
+  {
     path: '/documentos',
     name: 'Documentos',
     component: () => import('@/pages/DocumentosHub.vue'),

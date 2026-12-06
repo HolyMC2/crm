@@ -126,6 +126,58 @@
         <Switch v-model="relevoOn" />
       </div>
       <div class="h-px border-t mx-2 border-outline-elevation-2" />
+      <!-- «Importar y reportes» (doco datos_ajustes): what the assistant and
+           Importar take from a sheet, rows per import (the plan's cap wins on
+           the server) and reports in the chat. The owner bot changes them too,
+           on its settings card (cambiar_configuracion). -->
+      <div class="flex items-center justify-between gap-4 py-3 px-2">
+        <div class="flex flex-col">
+          <div class="text-p-base-medium text-ink-gray-7 truncate">
+            {{ __('The assistant imports') }}
+          </div>
+          <div class="text-p-sm text-ink-gray-5">
+            {{
+              __(
+                'Any other kind of record also goes through a preview, a test of the first rows, a card and undo, as drafts.',
+              )
+            }}
+          </div>
+        </div>
+        <Select v-model="importar" :options="importOptions" class="!w-56" />
+      </div>
+      <div class="flex items-center justify-between gap-4 py-3 px-2">
+        <div class="flex flex-col">
+          <div class="text-p-base-medium text-ink-gray-7 truncate">
+            {{ __('Rows per import') }}
+          </div>
+          <div class="text-p-sm text-ink-gray-5">
+            {{ __('Your Muelle plan sets the most.') }}
+          </div>
+        </div>
+        <FormControl
+          v-model="maxRows"
+          type="number"
+          :min="1"
+          class="!w-56"
+          :aria-label="__('Rows per import')"
+        />
+      </div>
+      <div class="flex items-center justify-between gap-4 py-3 px-2">
+        <div class="flex flex-col">
+          <div class="text-p-base-medium text-ink-gray-7 truncate">
+            {{ __('Reports in the chat') }}
+          </div>
+          <div class="text-p-sm text-ink-gray-5">
+            {{
+              __(
+                'The assistant runs the reports you and it may read and explains them; heavy ones arrive in the chat when ready.',
+              )
+            }}
+          </div>
+        </div>
+        <Switch v-model="reportsOn" />
+      </div>
+      <div class="h-px border-t mx-2 border-outline-elevation-2" />
       <AssistantSupplierNames />
       <div class="h-px border-t mx-2 border-outline-elevation-2" />
       <AssistantMemories />
@@ -141,7 +193,7 @@ import {
   discardSettingsDocument,
   useSettingsDraft,
 } from '@/composables/settingsSession'
-import { Button, Select, Switch, toast } from 'frappe-ui'
+import { Button, FormControl, Select, Switch, toast } from 'frappe-ui'
 import { computed } from 'vue'
 
 const DOCTYPE = 'Books Assistant Settings'
@@ -152,7 +204,15 @@ const FIELDS = [
   'assistant_money_model',
   'assistant_money_effort',
   'assistant_relevo_off',
+  'importar_asistente',
+  'importar_max_filas',
+  'reportes_en_chat',
 ]
+// The stored choices of importar_asistente (doco datos_ajustes): the values stay
+// as the server keeps them; only their labels are translated.
+const IMPORT_BASIC = 'Solo productos, clientes y proveedores'
+const IMPORT_ANY = 'Cualquier tipo permitido'
+const MAX_ROWS = 10000
 const MONEY_MODEL = 'claude-opus-5-5'
 const MODELS = [
   { label: 'Claude Haiku 5.5', value: 'claude-haiku-5-5' },
@@ -183,6 +243,30 @@ const relevoOn = computed({
   },
 })
 
+// Never saved reads as on (datos_ajustes.reportes_en_chat), as on the server.
+const reportsOn = computed({
+  get: () => {
+    const value = settings.doc?.reportes_en_chat
+    return value === undefined || value === null || value === ''
+      ? true
+      : Boolean(Number(value))
+  },
+  set: (on) => {
+    settings.doc.reportes_en_chat = on ? 1 : 0
+  },
+})
+const importOptions = computed(() => [
+  { label: __('Only products, customers and suppliers'), value: IMPORT_BASIC },
+  { label: __('Any kind of record you may import'), value: IMPORT_ANY },
+])
+const maxRows = computed({
+  get: () => Number(settings.doc?.importar_max_filas) || MAX_ROWS,
+  set: (value) => {
+    const rows = Math.max(1, Math.floor(Number(value) || 0))
+    settings.doc.importar_max_filas = rows || MAX_ROWS
+  },
+})
+
 // Blank fields read as the server's defaults (model_choice, money_path), so the
 // Select always shows what actually runs.
 function withDefault(field, fallback) {
@@ -198,6 +282,7 @@ const defaultModel = withDefault('assistant_default_model', '')
 const defaultEffort = withDefault('assistant_default_effort', 'medium')
 const moneyModel = withDefault('assistant_money_model', MONEY_MODEL)
 const moneyEffort = withDefault('assistant_money_effort', 'high')
+const importar = withDefault('importar_asistente', IMPORT_BASIC)
 
 function modelOptions(current, allowBlank) {
   const options = allowBlank

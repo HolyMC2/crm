@@ -57201,3 +57201,248 @@ msgstr "confirmada {0}"
 msgctxt "Productos"
 msgid "Memory"
 msgstr "Memoria"
+
+msgid "Exporting is not available on this site yet. Ask whoever runs Muelle to update it."
+msgstr "Exportar todavía no está disponible en este sitio. Pide a quien administra Muelle que lo actualice."
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "An .xlsx, .xls or .csv with one row per record, up to {0} rows."
+msgstr "Un .xlsx, .xls o .csv con una fila por registro, hasta {0} filas."
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "Check again with these columns"
+msgstr "Revisar otra vez con estas columnas"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "Choose another file"
+msgstr "Elegir otro archivo"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "Choose the file"
+msgstr "Elegir el archivo"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "Choose the kind of record"
+msgstr "Elige el tipo de registro"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "Columns"
+msgstr "Columnas"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "Each row updates the record with the same {0}."
+msgstr "Cada fila actualiza el registro con el mismo {0}."
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "Field for column {0}"
+msgstr "Campo de la columna {0}"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "First rows"
+msgstr "Primeras filas"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "Import another file"
+msgstr "Importar otro archivo"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "Import {0} rows"
+msgstr "Importar {0} filas"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "Importing is not available yet"
+msgstr "Importar todavía no está disponible"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "Importing «{0}»…"
+msgstr "Importando «{0}»…"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "Loading…"
+msgstr "Cargando…"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "New records"
+msgstr "Registros nuevos"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "Only products, customers and suppliers for now"
+msgstr "Por ahora solo productos, clientes y proveedores"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "Records are saved as drafts; confirming them is a separate step. You can undo the import."
+msgstr "Los registros se guardan en borrador; confirmarlos es otro paso. Puedes deshacer la importación."
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "Retry"
+msgstr "Reintentar"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "Row"
+msgstr "Fila"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "Row {0}"
+msgstr "Fila {0}"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "Rows that stay out ({0})"
+msgstr "Filas que no se importan ({0})"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "Undo the import"
+msgstr "Deshacer la importación"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "Update existing records"
+msgstr "Actualizar registros que ya existen"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "What do you import?"
+msgstr "¿Qué importas?"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "What it created is deleted (it stays in Deleted documents) and what it updated gets its values back, unless someone changed it since."
+msgstr "Lo que creó se borra (queda en Documentos eliminados) y lo que actualizó regresa a sus valores, salvo lo que alguien cambió después."
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "Yes, undo it"
+msgstr "Sí, deshacerla"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "You can leave this screen: the import goes on and its result waits here."
+msgstr "Puedes salir de esta pantalla: la importación sigue y su resultado te espera aquí."
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "Your user may not import any other kind of record. The owner gives that permission per role."
+msgstr "Tu usuario no puede importar otros tipos de registro. El dueño da ese permiso por puesto."
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "{0} → {1}: {2} rows, {3} to import"
+msgstr "{0} → {1}: {2} filas, {3} se importan"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "Do not import"
+msgstr "No importar"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "No row of this file can be imported."
+msgstr "Ninguna fila de este archivo se puede importar."
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "Starting…"
+msgstr "Empezando…"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "The first {0} rows were tried as you and nothing was saved: all fine."
+msgstr "Se probaron las primeras {0} filas como tu usuario y no se guardó nada: todas bien."
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "The first {0} rows were tried as you and nothing was saved: {1} fine, {2} would fail."
+msgstr "Se probaron las primeras {0} filas como tu usuario y no se guardó nada: {1} bien, {2} fallarían."
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "The rows could not be tried first."
+msgstr "No se pudieron probar las filas antes."
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "{0} of {1} rows"
+msgstr "{0} de {1} filas"
+
+#: frontend/src/pages/Importar.vue
+msgctxt "Importar"
+msgid "Import other kinds of records"
+msgstr "Importar otros tipos de registro"
+
+#: frontend/src/pages/Importar.vue
+msgctxt "Importar"
+msgid "Any other kind of record from your sheet: you check the columns and a test of the first rows before anything is saved."
+msgstr "Cualquier otro tipo de registro desde tu hoja: revisas las columnas y una prueba de las primeras filas antes de que se guarde nada."
+
+#: frontend/src/pages/Importar.vue
+msgctxt "Importar"
+msgid "Documents"
+msgstr "Documentos"
+
+#: frontend/src/components/Settings/AssistantSettings.vue
+msgid "The assistant imports"
+msgstr "El asistente importa"
+
+#: frontend/src/components/Settings/AssistantSettings.vue
+msgid "Any other kind of record also goes through a preview, a test of the first rows, a card and undo, as drafts."
+msgstr "Cualquier otro tipo de registro también pasa por vista previa, prueba de las primeras filas, tarjeta y deshacer, en borrador."
+
+#: frontend/src/components/Settings/AssistantSettings.vue
+msgid "Rows per import"
+msgstr "Filas por importación"
+
+#: frontend/src/components/Settings/AssistantSettings.vue
+msgid "Your Muelle plan sets the most."
+msgstr "Tu plan de Muelle pone el máximo."
+
+#: frontend/src/components/Settings/AssistantSettings.vue
+msgid "Reports in the chat"
+msgstr "Reportes en el chat"
+
+#: frontend/src/components/Settings/AssistantSettings.vue
+msgid "The assistant runs the reports you and it may read and explains them; heavy ones arrive in the chat when ready."
+msgstr "El asistente corre los reportes que tú y él pueden ver y te los explica; los pesados llegan al chat cuando están listos."
+
+#: frontend/src/components/Settings/AssistantSettings.vue
+msgid "Only products, customers and suppliers"
+msgstr "Solo productos, clientes y proveedores"
+
+#: frontend/src/components/Settings/AssistantSettings.vue
+msgid "Any kind of record you may import"
+msgstr "Cualquier tipo de registro que puedas importar"
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "You can undo the import afterwards."
+msgstr "Después puedes deshacer la importación."
+
+#: frontend/src/components/importar/ImportarDatos.vue
+msgctxt "ImportarDatos"
+msgid "Import undone"
+msgstr "Importación deshecha"

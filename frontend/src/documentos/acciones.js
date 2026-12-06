@@ -73,6 +73,26 @@ function listGroup(profile, ctx) {
           : 'Guarda estos filtros con un nombre',
       }),
     )
+  if (ctx.exportar)
+    items.push(
+      ok({
+        key: 'exportar',
+        label: 'Exportar a Excel',
+        icon: 'lucide-download',
+        hint: 'La lista como la ves, con sus filtros y su búsqueda',
+        allowed: ctx.rows > 0,
+        reason: 'La lista está vacía. Quita un filtro para exportar.',
+      }),
+    )
+  if (ctx.importar)
+    items.push(
+      ok({
+        key: 'importar',
+        label: 'Importar desde una hoja',
+        icon: 'lucide-upload',
+        hint: 'Registros nuevos o cambios desde tu Excel, con prueba antes',
+      }),
+    )
   items.push({
     key: 'seleccionar',
     label: 'Seleccionar varios',

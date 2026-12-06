@@ -343,6 +343,7 @@ import { shellBoot } from '@/composables/muelleShell'
 import { useListKeys } from '@/composables/pageKeys'
 import { useLiveList } from '@/composables/liveList'
 import { docApi, errorText } from '@/documentos/api'
+import { call } from 'frappe-ui'
 import AccionesMenu from '@/components/documentos/AccionesMenu.vue'
 import FilterLink from '@/components/documentos/FilterLink.vue'
 import ChipGroup from '@/components/ui/ChipGroup.vue'
@@ -763,8 +764,50 @@ function applyView(query) {
 }
 
 // The bolt («Acciones»): documentos/acciones.js for this list, as it is now.
+// «Exportar a Excel» and «Importar desde una hoja»: the person's own «Export» and
+// «Import» rights on this doctype, asked once per list (crm.api.exportar,
+// crm.api.importar_datos, both through doco's export and generic import).
+const canExport = ref(false)
+const canImport = ref(false)
+async function loadRights() {
+  const dt = doctype.value
+  canExport.value = false
+  canImport.value = false
+  if (!dt) return
+  const [exp, imp] = await Promise.allSettled([
+    call('crm.api.exportar.disponible', { doctype: dt }),
+    call('crm.api.importar_datos.puede', { doctype: dt }),
+  ])
+  if (dt !== doctype.value) return
+  canExport.value = exp.status === 'fulfilled' && !!exp.value?.disponible
+  canImport.value = imp.status === 'fulfilled' && !!imp.value?.puede
+}
+function exportList() {
+  const params = new URLSearchParams({
+    doctype: doctype.value,
+    filters: JSON.stringify(listFilters(profile.value, state.value)),
+    search: state.value.search || '',
+    order_by: state.value.sort || '',
+    fields: JSON.stringify(profile.value?.fields || []),
+    formato: 'xlsx',
+  })
+  window.location.href = `/api/method/crm.api.exportar.lista?${params}`
+}
+function importInto() {
+  router.push({
+    path: '/importar',
+    query: {
+      doctype: doctype.value,
+      return_to: `/crm${route.fullPath}`,
+      return_label: title.value,
+    },
+  })
+}
+
 const acciones = computed(() =>
   listActionsFor(profile.value, {
+    exportar: canExport.value,
+    importar: canImport.value,
     createTo: createTo.value,
     modules: shellBoot.value?.modules || {},
     sort: state.value.sort || '',
@@ -777,6 +820,8 @@ const acciones = computed(() =>
 const ACCIONES = {
   ordenar: (value) => setSort(value),
   vistas: () => openVistas(),
+  exportar: () => exportList(),
+  importar: () => importInto(),
   seleccionar: () => sel.start(),
   limpiar: () => clearAll(),
 }
@@ -896,6 +941,7 @@ async function open() {
     doctype: doctype.value,
     entry: entry.value,
   })
+  loadRights()
   if (!entry.value && !hasCuratedProfile(doctype.value)) await loadFloor()
   const saved = recallScroll(route.fullPath)
   // The last answer shows while the read runs, already at the saved place.
