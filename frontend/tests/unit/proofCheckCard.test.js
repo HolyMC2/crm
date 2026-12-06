@@ -1,7 +1,7 @@
 // Payment proofs customers send by chat (doco comprobantes_pago): the check
 // card in each of its states, what a tap sends, and the thread's chip words.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp, h, nextTick } from 'vue'
+import { createApp, h, nextTick, shallowRef } from 'vue'
 
 const state = vi.hoisted(() => ({ call: vi.fn() }))
 vi.mock('frappe-ui', async () => {
@@ -66,12 +66,33 @@ vi.mock('@/components/ui', async () => {
   }
 })
 
+// The customer search: a box that picks what the test types.
+vi.mock('@/components/ajustes/AjustesLink.vue', async () => {
+  const { h } = await import('vue')
+  return {
+    __esModule: true,
+    default: {
+      props: ['modelValue', 'doctype', 'label', 'required'],
+      emits: ['update:modelValue'],
+      setup:
+        (p, { emit }) =>
+        () =>
+          h('input', {
+            'data-test-customer-link': p.doctype,
+            value: p.modelValue,
+            onChange: (e) => emit('update:modelValue', e.target.value),
+          }),
+    },
+  }
+})
+
 import ProofCheckCard from '@/components/doco/inbox/ProofCheckCard.vue'
 import {
   candidatoTexto,
   lecturaChip,
   pideCuenta,
   preseleccion,
+  saldoAFavor,
   siLabel,
 } from '@/components/doco/inbox/proofs'
 
@@ -134,6 +155,22 @@ describe('the proofs helpers', () => {
     expect(siLabel({ banco: { prueba: false } })).toBe(
       'Ya lo vi en el banco: es su pago',
     )
+    const aFavor = { como: 'saldo_a_favor' }
+    expect(siLabel({ banco: { prueba: true } }, aFavor)).toBe(
+      'Sí, es su pago: queda a favor',
+    )
+    expect(siLabel({ banco: { prueba: false } }, aFavor)).toBe(
+      'Ya lo vi en el banco: queda a favor',
+    )
+  })
+
+  it('offers «Saldo a favor» only once the proof has a customer', () => {
+    expect(saldoAFavor({ cliente: { customer: '' } })).toBeNull()
+    expect(saldoAFavor(POR_REVISAR)).toMatchObject({
+      doctype: 'Customer',
+      name: 'CARLOS PRAGA',
+      como: 'saldo_a_favor',
+    })
   })
 
   it('preselects only a candidate of the same amount', () => {
@@ -180,16 +217,16 @@ describe('the proofs helpers', () => {
 })
 
 describe('the check card', () => {
-  let host, app, proof
+  let host, app
   function mount(p) {
-    proof = { ...p }
+    const proof = shallowRef({ ...p })
     host = document.createElement('div')
     document.body.appendChild(host)
     app = createApp({
       render: () =>
         h(ProofCheckCard, {
-          proof,
-          'onUpdate:proof': (next) => (proof = next),
+          proof: proof.value,
+          'onUpdate:proof': (next) => (proof.value = next),
         }),
     })
     app.mount(host)
@@ -319,6 +356,75 @@ describe('the check card', () => {
       'CPG-2026-00000',
     )
     expect(host.querySelector('[data-proof-backfill]')).not.toBeNull()
+  })
+
+  it('«Saldo a favor» is booked only when picked, with its own words', async () => {
+    mount(POR_REVISAR)
+    await flush()
+    const option = host.querySelector('[data-proof-como="saldo_a_favor"]')
+    expect(option.getAttribute('aria-checked')).toBe('false')
+    option.click()
+    await flush()
+    const si = host.querySelector('[data-proof-si]')
+    expect(si.textContent).toBe('Ya lo vi en el banco: queda a favor')
+    // two accounts and nothing names one: the account first
+    expect(si.disabled).toBe(true)
+    const select = host.querySelector('[data-proof-cuenta]')
+    select.value = 'BBVA'
+    select.dispatchEvent(new Event('change'))
+    await flush()
+    state.call.mockResolvedValue({ ...POR_REVISAR, estado: 'Confirmado' })
+    host.querySelector('[data-proof-si]').click()
+    await flush()
+    expect(state.call).toHaveBeenCalledWith(
+      'doco.docoutils.comprobantes_pago.api.decidir',
+      expect.objectContaining({
+        accion: 'si',
+        doctype: 'Customer',
+        docname: 'CARLOS PRAGA',
+        como: 'saldo_a_favor',
+        bank_account: 'BBVA',
+      }),
+    )
+  })
+
+  it('a proof from nobody known: the person picks the customer, then what it pays', async () => {
+    mount({
+      ...POR_REVISAR,
+      cliente: { customer: '', nombre: '' },
+      candidatos: [],
+    })
+    await flush()
+    expect(
+      host.querySelector('[data-proof-sin-candidatos]').textContent,
+    ).toContain('Elige de qué cliente es')
+    expect(host.querySelector('[data-proof-candidatos]')).toBeNull()
+    expect(host.querySelector('[data-proof-si]').disabled).toBe(true)
+    host.querySelector('[data-proof-cambiar-cliente]').click()
+    // the search loads when the person opens it
+    const box = await vi.waitFor(() => {
+      const found = host.querySelector('[data-test-customer-link="Customer"]')
+      if (!found) throw new Error('not loaded yet')
+      return found
+    })
+    state.call.mockResolvedValue({ ...POR_REVISAR })
+    box.value = 'CARLOS PRAGA'
+    box.dispatchEvent(new Event('change'))
+    await flush()
+    expect(state.call).toHaveBeenCalledWith(
+      'doco.docoutils.comprobantes_pago.api.corregir',
+      { name: 'CPG-2026-00001', customer: 'CARLOS PRAGA' },
+    )
+    // the card shows the customer's balances again, the matching sale chosen
+    await flush()
+    expect(
+      host
+        .querySelector('[data-proof-candidato="ACC-PSINV-1"]')
+        .getAttribute('aria-checked'),
+    ).toBe('true')
+    expect(
+      host.querySelector('[data-proof-como="saldo_a_favor"]'),
+    ).not.toBeNull()
   })
 
   it('a refusal stays on the card', async () => {

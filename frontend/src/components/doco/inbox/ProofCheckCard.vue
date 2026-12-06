@@ -1,8 +1,9 @@
 <!-- A payment proof a customer sent by chat, as a check for one person: what
-     it says, what the bank says, what of the customer's it may pay, and the
-     one tap that books it («Sí, es su pago»), or «No coincide» with its
-     reason, or «No es comprobante». The same card sits in the thread, the
-     deal's panel and Bancos > Transferencias. -->
+     it says, what the bank says, whose it is (the person picks the customer
+     when the chat did not tell), what of the customer's it may pay or «Saldo
+     a favor», and the one tap that books it («Sí, es su pago»), or «No
+     coincide» with its reason, or «No es comprobante». The same card sits in
+     the thread, the deal's panel and Bancos > Transferencias. -->
 <template>
   <article
     v-if="proof"
@@ -107,18 +108,57 @@
           />
         </div>
       </div>
-      <button
-        v-else
-        type="button"
-        class="press self-start rounded-full px-3 py-1.5 text-sm text-ink-gray-8 state-layer"
-        data-proof-abrir-corregir
-        @click="startFix"
+      <!-- Whose payment: the chat's customer, or the one the person picks. -->
+      <div
+        v-else-if="eligiendoCliente"
+        class="flex flex-col gap-2"
+        data-proof-buscar-cliente
       >
-        <span class="lucide-pencil mr-1 inline-block size-3.5 align-[-2px]" />
-        Corregir monto o fecha
-      </button>
+        <CustomerLink
+          :model-value="proof.cliente?.customer || ''"
+          doctype="Customer"
+          label="Cliente"
+          required
+          @update:model-value="pickCustomer"
+        />
+        <Button label="Cancelar" @click="eligiendoCliente = false" />
+      </div>
+      <div v-else class="flex flex-wrap gap-1">
+        <button
+          type="button"
+          class="press rounded-full px-3 py-1.5 text-sm text-ink-gray-8 state-layer"
+          data-proof-abrir-corregir
+          @click="startFix"
+        >
+          <span class="lucide-pencil mr-1 inline-block size-3.5 align-[-2px]" />
+          Corregir monto o fecha
+        </button>
+        <button
+          type="button"
+          class="press rounded-full px-3 py-1.5 text-sm text-ink-gray-8 state-layer"
+          data-proof-cambiar-cliente
+          @click="eligiendoCliente = true"
+        >
+          <span
+            class="lucide-user-round mr-1 inline-block size-3.5 align-[-2px]"
+          />
+          {{ proof.cliente?.customer ? 'Es de otro cliente' : '¿De quién es?' }}
+        </button>
+      </div>
 
-      <!-- What it pays: the customer's balances, best first. -->
+      <p
+        v-if="!(proof.candidatos || []).length"
+        class="text-sm text-ink-gray-7"
+        data-proof-sin-candidatos
+      >
+        {{
+          proof.cliente?.customer
+            ? 'Este cliente no tiene saldos abiertos.'
+            : 'Elige de qué cliente es para ver lo que debe.'
+        }}
+      </p>
+      <!-- What it pays: the customer's balances, best first, then «Saldo a
+           favor» (only when picked). -->
       <ul
         v-if="opciones.length"
         class="divide-y divide-outline-gray-1 overflow-hidden rounded-6 bg-surface-base"
@@ -138,6 +178,7 @@
             "
             :aria-checked="elegido === c.key"
             :data-proof-candidato="c.name"
+            :data-proof-como="c.como"
             @click="elegido = c.key"
           >
             <span class="min-w-0 flex-1">
@@ -150,9 +191,6 @@
           </button>
         </li>
       </ul>
-      <p v-else class="text-sm text-ink-gray-7" data-proof-sin-candidatos>
-        Este cliente no tiene saldos abiertos.
-      </p>
 
       <Field
         v-if="necesitaCuenta"
@@ -209,7 +247,7 @@
         <Button
           variant="solid"
           class="min-h-12"
-          :label="siLabel(proof)"
+          :label="siLabel(proof, actual)"
           :disabled="!puedeSi"
           :loading="busy"
           data-proof-si
@@ -242,7 +280,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { Button } from 'frappe-ui'
 import { Field, StatusChip, chipClass } from '@/components/ui'
 import { formatDate, formatMoney } from '@/utils/display'
@@ -256,8 +294,14 @@ import {
   preseleccion,
   proofMoney,
   proofsApi,
+  saldoAFavor,
   siLabel,
 } from './proofs'
+
+// The customer search (with «Crear cliente»), loaded when the person opens it.
+const CustomerLink = defineAsyncComponent(
+  () => import('@/components/ajustes/AjustesLink.vue'),
+)
 
 const props = defineProps({
   proof: { type: Object, default: null },
@@ -271,6 +315,7 @@ const rechazando = ref(false)
 const motivo = ref('')
 const rechazoTexto = ref('')
 const corrigiendo = ref(false)
+const eligiendoCliente = ref(false)
 const fix = ref({ monto: '', fecha: '' })
 const busy = ref(false)
 const problema = ref('')
@@ -284,6 +329,7 @@ watch(
     rechazando.value = false
     motivo.value = ''
     problema.value = ''
+    eligiendoCliente.value = false
   },
   { immediate: true },
 )
@@ -329,12 +375,14 @@ const decididoTexto = computed(() => {
 })
 
 const opciones = computed(() =>
-  (props.proof?.candidatos || []).map((c) => ({
-    ...c,
-    key: candidatoKey(c),
-    texto: candidatoTexto(c),
-    debeTexto: c.debe ? formatMoney(c.debe, c.moneda || undefined) : '',
-  })),
+  [...(props.proof?.candidatos || []), saldoAFavor(props.proof)]
+    .filter(Boolean)
+    .map((c) => ({
+      ...c,
+      key: candidatoKey(c),
+      texto: candidatoTexto(c),
+      debeTexto: c.debe ? formatMoney(c.debe, c.moneda || undefined) : '',
+    })),
 )
 const actual = computed(() =>
   opciones.value.find((c) => c.key === elegido.value),
@@ -400,6 +448,19 @@ async function run(method, args) {
 
 async function corregir() {
   if (await run('corregir', fix.value)) corrigiendo.value = false
+}
+
+// Another customer: what they owe is listed again.
+async function pickCustomer(customer) {
+  if (!customer || customer === props.proof?.cliente?.customer) {
+    eligiendoCliente.value = false
+    return
+  }
+  const next = await run('corregir', { customer })
+  if (next) {
+    eligiendoCliente.value = false
+    elegido.value = preseleccion(next)
+  }
 }
 
 async function decidir(accion) {

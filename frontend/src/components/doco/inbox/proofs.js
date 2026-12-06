@@ -53,7 +53,7 @@ export const COMO = Object.freeze({
   pago: 'Paga la factura',
   anticipo: 'Anticipo',
   solo_prueba: 'Prueba de la venta',
-  saldo_a_favor: 'Saldo a favor',
+  saldo_a_favor: 'Queda para lo que compre después',
 })
 
 export const RAZONES = Object.freeze({
@@ -69,11 +69,29 @@ export const MOTIVOS = Object.freeze([
   { value: 'no_es_del_cliente', label: 'No es de este cliente' },
 ])
 
-/** The «Sí» button says what the person attests. */
-export function siLabel(proof) {
-  return proof?.banco?.prueba
-    ? 'Sí, es su pago'
+/** The «Sí» button says what the person attests, and where the money goes
+ *  when it stays with the customer. */
+export function siLabel(proof, elegido = null) {
+  const aFavor = elegido?.como === 'saldo_a_favor'
+  if (proof?.banco?.prueba)
+    return aFavor ? 'Sí, es su pago: queda a favor' : 'Sí, es su pago'
+  return aFavor
+    ? 'Ya lo vi en el banco: queda a favor'
     : 'Ya lo vi en el banco: es su pago'
+}
+
+/** «Saldo a favor»: the whole payment stays with the customer, offered once
+ *  the proof has a customer and booked only when picked. */
+export function saldoAFavor(proof) {
+  const customer = proof?.cliente?.customer
+  if (!customer) return null
+  return {
+    doctype: 'Customer',
+    name: customer,
+    label: 'Saldo a favor',
+    como: 'saldo_a_favor',
+    razones: [],
+  }
 }
 
 /** One candidate in the worker's words: what it is, why it ranks there. */

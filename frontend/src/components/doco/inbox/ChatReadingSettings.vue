@@ -1,9 +1,10 @@
 <!-- «Comprobantes por chat»: per customer line, whether the pictures and
      documents customers send are read and whether the customer hears «lo
-     estamos verificando» at once; who reviews the proofs, who hears first and
-     the limits. One place for every tenant (doco Ajustes de Lectura de
-     Chats): the inbox's settings and Bancos > Transferencias show this same
-     block. Each change saves itself. -->
+     estamos verificando» at once; the WhatsApp line whose QR the register
+     shows; the bank accounts customers pay into; who reviews the proofs, who
+     hears first and the limits. One place for every tenant (doco Ajustes de
+     Lectura de Chats): the inbox's settings and Bancos > Transferencias show
+     this same block. Each change saves itself. -->
 <template>
   <section class="flex flex-col gap-3" data-chat-reading>
     <p v-if="loading && !data" class="text-sm text-ink-gray-6" aria-busy="true">
@@ -65,6 +66,54 @@
       <p v-else class="text-sm text-ink-gray-7">
         Conecta una línea de WhatsApp o una página para leer comprobantes.
       </p>
+
+      <!-- The register's «mándanos tu comprobante» QR: which WhatsApp line. -->
+      <Field
+        v-if="cajaOpciones.length > 2"
+        :model-value="data.linea_caja || ''"
+        type="select"
+        label="Línea que muestra la caja"
+        :options="cajaOpciones"
+        :disabled="!data.puede_cambiar || busy"
+        data-chat-reading-caja
+        @update:model-value="(v) => save({ linea_caja: v })"
+      />
+
+      <!-- Where customers' transfers land: what a proof's money reached and
+           which sales were charged by transfer. A CLABE already says so. -->
+      <div
+        v-if="(data.cuentas || []).length"
+        class="flex flex-col gap-1.5"
+        data-chat-reading-cuentas
+      >
+        <span class="text-sm text-[var(--muelle-on-surface-variant)]"
+          >Cuentas donde te pagan</span
+        >
+        <ul
+          class="divide-y divide-outline-gray-1 overflow-hidden rounded-6 bg-surface-gray-1"
+        >
+          <li
+            v-for="c in data.cuentas"
+            :key="c.bank_account"
+            class="px-3 py-1"
+            :data-chat-reading-cuenta="c.bank_account"
+          >
+            <Switch
+              :model-value="c.recibe"
+              :label="c.nombre"
+              :description="c.clabe ? 'Recibe por su CLABE' : c.banco"
+              :disabled="!data.puede_cambiar || busy || c.clabe"
+              data-chat-reading-recibe
+              @update:model-value="
+                (v) =>
+                  save({
+                    cuentas: [{ bank_account: c.bank_account, recibe: v }],
+                  })
+              "
+            />
+          </li>
+        </ul>
+      </div>
 
       <div class="flex flex-col gap-1.5" data-chat-reading-revisan>
         <span class="text-sm text-[var(--muelle-on-surface-variant)]"
@@ -149,6 +198,17 @@ const loading = ref(false)
 const busy = ref(false)
 const problema = ref('')
 const showAllRoles = ref(false)
+
+// «Automática» first, then each WhatsApp line that reads proofs.
+const cajaOpciones = computed(() => [
+  { value: '', label: 'Automática' },
+  ...(data.value?.lineas || [])
+    .filter((l) => l.provider === 'WhatsApp' && l.leer)
+    .map((l) => ({
+      value: l.linea,
+      label: l.numero ? `${l.nombre} (${l.numero})` : l.nombre,
+    })),
+])
 
 const reviewers = computed(
   () =>
