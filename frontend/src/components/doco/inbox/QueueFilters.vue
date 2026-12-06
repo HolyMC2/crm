@@ -325,6 +325,7 @@ import {
   queueLeadState,
   queueDateFrom,
   queueDateTo,
+  queueMedia,
   queueTag,
   queueSearch,
   queueChannel,
@@ -376,6 +377,13 @@ const quickFilters = computed(() => [
     hint: __('Completados, cancelados y perdidos'),
     active: queueDealState.value === 'closed',
     apply: () => setState(queueDealState.value === 'closed' ? '' : 'closed'),
+  },
+  {
+    id: 'media',
+    label: __('Medios sin atender'),
+    hint: __('Fotos, archivos o videos del cliente que nadie ha atendido'),
+    active: queueMedia.value,
+    apply: () => setQueueFilters({ media: !queueMedia.value }),
   },
   ...(repairOptions.value.length
     ? [
@@ -585,6 +593,12 @@ const chips = computed(() => {
       key: 'to',
       label: `≤ ${queueDateTo.value}`,
       remove: () => setQueueFilters({ date_to: '' }),
+    })
+  if (queueMedia.value)
+    out.push({
+      key: 'media',
+      label: __('Medios sin atender'),
+      remove: () => setQueueFilters({ media: false }),
     })
   return out
 })

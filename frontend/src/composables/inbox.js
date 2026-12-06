@@ -281,6 +281,9 @@ export const queueDateTo = ref('')
 // list can never promise (Marco 2026-08-13).
 export const queueDealState = ref('')
 export const queueLeadState = ref('')
+// «Medios sin atender»: only what holds a customer's file nobody could read or the
+// assistant handed to people, unanswered since.
+export const queueMedia = ref(false)
 export const queueFilterCount = computed(() => {
   // deal_state + lead_state move together as ONE decision ("Abiertos") — counting
   // them twice makes the badge read 2 for a single tap.
@@ -294,7 +297,8 @@ export const queueFilterCount = computed(() => {
     queueRepairStatus.value.length +
     states +
     (queueDateFrom.value ? 1 : 0) +
-    (queueDateTo.value ? 1 : 0)
+    (queueDateTo.value ? 1 : 0) +
+    (queueMedia.value ? 1 : 0)
   )
 })
 // The filter half of the queue params — one source of truth for both the first
@@ -314,6 +318,7 @@ function queueFilterParams() {
     lead_state: queueLeadState.value || undefined,
     date_from: queueDateFrom.value || undefined,
     date_to: queueDateTo.value || undefined,
+    media: queueMedia.value ? 1 : undefined,
   }
 }
 const FILTERS_KEY = 'doco_inbox_filters'
@@ -331,6 +336,7 @@ function persistQueueFilters() {
         lead_state: queueLeadState.value,
         date_from: queueDateFrom.value,
         date_to: queueDateTo.value,
+        media: queueMedia.value,
       }),
     )
   } catch (e) {
@@ -362,6 +368,7 @@ export function restoreQueueFilters() {
     // inbox silently — it stays a chip beside «Limpiar» until cleared.
     queueDateFrom.value = s.date_from || ''
     queueDateTo.value = s.date_to || ''
+    queueMedia.value = Boolean(s.media)
     return !!queueFilterCount.value
   } catch (e) {
     return false
@@ -376,6 +383,7 @@ export function setQueueFilters(patch = {}) {
   if ('lead_state' in patch) queueLeadState.value = patch.lead_state || ''
   if ('date_from' in patch) queueDateFrom.value = patch.date_from || ''
   if ('date_to' in patch) queueDateTo.value = patch.date_to || ''
+  if ('media' in patch) queueMedia.value = Boolean(patch.media)
   // Explicit statuses and the coarse state answer the same question — keeping both
   // would show "Abiertos" while the list obeys a hand-picked status. Last one wins.
   if (patch.deal_status?.length) queueDealState.value = ''
@@ -395,6 +403,7 @@ function applyDefaultRecordFilters() {
   queueLeadState.value = 'open'
   queueDateFrom.value = ''
   queueDateTo.value = ''
+  queueMedia.value = false
 }
 // «Limpiar» and the panel's «Limpiar todo»: back to the default view, not just
 // the record filters — a channel tab, a 🏷 tag or an in-list search narrows the

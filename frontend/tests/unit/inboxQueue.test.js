@@ -349,6 +349,15 @@ describe('filters: Limpiar and the saved range', () => {
     expect(reloaded.queueDateTo.value).toBe('2026-08-05')
   })
 
+  it('«Medios sin atender» asks the server for media and Limpiar drops it', async () => {
+    const { inbox, queue } = await freshInbox()
+    inbox.setQueueFilters({ media: true })
+    expect(queue.lastParams.media).toBe(1)
+    expect(inbox.queueFilterCount.value).toBeGreaterThan(0)
+    inbox.clearQueueFilters()
+    expect(queue.lastParams.media).toBeUndefined()
+  })
+
   it('a device with no saved filters opens on Abiertos', async () => {
     const { inbox } = await freshInbox()
     expect(inbox.restoreQueueFilters()).toBe(true)
