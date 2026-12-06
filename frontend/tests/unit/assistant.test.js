@@ -719,6 +719,34 @@ describe('the conversation', () => {
     remove()
     expect(screenContext(route, 'Hoy').doctype).toBe('')
   })
+
+  it('a report on the screen goes with its rows, bounded; a bad kind sends none', () => {
+    const route = { fullPath: '/equipo' }
+    const rows = Array.from({ length: 40 }, (_, i) => ({
+      persona: `P${i}`,
+      listas: i,
+    }))
+    const remove = useAssistantContext(() => ({
+      report: {
+        kind: 'listas_por_tecnico',
+        title: 'Listas por técnico',
+        params: { desde: '2026-11-29', hasta: '2026-12-05' },
+        rows,
+      },
+    }))
+    const report = screenContext(route, 'Equipo').report
+    expect(report).toMatchObject({
+      kind: 'listas_por_tecnico',
+      title: 'Listas por técnico',
+      params: { desde: '2026-11-29', hasta: '2026-12-05' },
+      detail: [],
+    })
+    expect(report.rows).toHaveLength(30)
+    remove()
+    const bad = useAssistantContext(() => ({ report: { kind: 'Drop Table;' } }))
+    expect(screenContext(route, 'Equipo').report).toBeUndefined()
+    bad()
+  })
 })
 
 describe('the palette door', () => {

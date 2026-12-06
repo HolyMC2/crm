@@ -92,7 +92,10 @@ const pageContexts = shallowRef([])
 
 /**
  * A page tells the assistant what it shows: `getter()` returns
- * `{ doctype, name, title, filters }` (the route is added by the sheet).
+ * `{ doctype, name, title, filters, report }` (the route is added by the sheet).
+ * `report` is a report on the screen: `{ kind, title, params, rows, detail }`,
+ * where `kind` names the assistant tool that rereads it (Taller's
+ * ReadyActivityPanel sends the same shape; doco api.report_ctx bounds it).
  * Lasts until the component unmounts. A page without one still gets its route.
  */
 export function useAssistantContext(getter) {
@@ -105,7 +108,23 @@ export function useAssistantContext(getter) {
   return remove
 }
 
-/** The context payload of the current screen: `{ route, doctype, name, title, filters }`. */
+// The server keeps 30 rows and 60 records of the open row (api.report_ctx); no more go out.
+const REPORT_ROWS = 30
+const REPORT_DETAIL = 60
+
+function reportOf(report, clean) {
+  const kind = clean(report?.kind, 40)
+  if (!report || !/^[a-z][a-z0-9_]*$/.test(kind)) return undefined
+  return {
+    kind,
+    title: clean(report.title, 80),
+    params: { ...(report.params || {}) },
+    rows: (report.rows || []).slice(0, REPORT_ROWS),
+    detail: (report.detail || []).slice(0, REPORT_DETAIL),
+  }
+}
+
+/** The context payload of the current screen: `{ route, doctype, name, title, filters, report? }`. */
 export function screenContext(route, fallbackTitle = '') {
   const own = pageContexts.value.at(-1)?.getter?.() || {}
   const clean = (value, limit) =>
@@ -114,13 +133,16 @@ export function screenContext(route, fallbackTitle = '') {
   for (const key of ['company', 'status', 'query'])
     if (clean(own.filters?.[key], 140))
       filters[key] = clean(own.filters[key], 140)
-  return {
+  const context = {
     route: clean(route?.fullPath ? `/crm${route.fullPath}` : '', 140),
     doctype: clean(own.doctype, 140),
     name: clean(own.name, 140),
     title: clean(own.title, 140) || clean(fallbackTitle, 140),
     filters,
   }
+  const report = reportOf(own.report, clean)
+  if (report) context.report = report
+  return context
 }
 
 // --- server ---------------------------------------------------------------------
