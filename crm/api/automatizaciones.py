@@ -588,6 +588,8 @@ def activar_aviso(name: str, activo: int | str | bool = 1) -> dict:
 	doc = frappe.get_doc("Notification", cstr(name))
 	doc.check_permission("write")
 	value = 1 if cint(activo) else 0
+	if _por_cambios("aviso", {"operacion": "encender" if value else "apagar", "aviso": doc.name}):
+		return _fila_aviso(frappe.get_doc("Notification", doc.name))
 	if doc.is_standard:
 		# Frappe refuses saving an enabled standard Notification outside developer mode; the
 		# switch is the one property the owner may change, so it is written alone.
@@ -762,8 +764,10 @@ def _plantilla(meta, text, corto=False):
 	return _TOKEN.sub(token, text)
 
 
-def _aviso_doc(datos):
-	"""An unsaved Notification from the pickers, every value validated."""
+def aviso_valores(datos):
+	"""A Notification's values from the pickers, every one validated: {document_type, event, channel,
+	…, recipients: [rows]}. The change pipeline (doco cambios, kind «aviso») applies them; nothing is
+	saved here."""
 	datos = _parse(datos)
 	meta = _doctype_valido(datos.get("doctype"))
 	doctype = meta.name
@@ -782,22 +786,30 @@ def _aviso_doc(datos):
 	if len(subject) > MAX_SUBJECT or len(message) > MAX_TEXT:
 		frappe.throw(_("El texto es demasiado largo."))
 
-	doc = frappe.new_doc("Notification")
-	doc.document_type = doctype
-	doc.event = event
-	doc.channel = channel
-	doc.enabled = 1
-	doc.message_type = "Markdown"
+	values = {
+		"document_type": doctype,
+		"event": event,
+		"channel": channel,
+		"enabled": 1,
+		"message_type": "Markdown",
+		"value_changed": None,
+		"date_changed": None,
+		"days_in_advance": 0,
+		"condition": None,
+		"set_property_after_alert": None,
+	}
 	if event == "Value Change":
-		doc.value_changed = _campo(meta, datos.get("campo")).fieldname
+		values["value_changed"] = _campo(meta, datos.get("campo")).fieldname
 	if event in ("Days Before", "Days After"):
-		doc.date_changed = _campo(meta, datos.get("campo"), {"Date", "Datetime"}).fieldname
+		values["date_changed"] = _campo(meta, datos.get("campo"), {"Date", "Datetime"}).fieldname
 		dias = cint(datos.get("dias"))
 		if dias < 0 or dias > MAX_DAYS:
 			frappe.throw(_("Elige entre 0 y {0} días.").format(MAX_DAYS))
-		doc.days_in_advance = dias
+		values["days_in_advance"] = dias
 
 	condition = datos.get("condicion") or None
+	values["condition_type"] = "Filters"
+	values["filters"] = None
 	if condition:
 		if not isinstance(condition, dict):
 			frappe.throw(_("Elige un campo de la lista."))
@@ -805,11 +817,7 @@ def _aviso_doc(datos):
 		if cint(df.permlevel) not in meta.get_permlevel_access("read"):
 			frappe.throw(_("Elige un campo de la lista."))
 		value = _valor(df, condition.get("valor"))
-		doc.condition_type = "Filters"
-		doc.filters = json.dumps([[doctype, df.fieldname, "=", value]])
-	else:
-		doc.condition_type = "Filters"
-		doc.filters = None
+		values["filters"] = json.dumps([[doctype, df.fieldname, "=", value]])
 
 	who = datos.get("destinatarios") or {}
 	if not isinstance(who, dict):
@@ -818,31 +826,62 @@ def _aviso_doc(datos):
 	if not isinstance(roles, list) or len(roles) > 20:
 		frappe.throw(_("Elige a quién le llega."))
 	valid_roles = {r["role"] for r in _roles()}
+	recipients = []
 	for role in roles:
 		if role not in valid_roles:
 			frappe.throw(_("Ese equipo no existe."))
-		doc.append("recipients", {"receiver_by_role": role})
+		recipients.append({"receiver_by_role": role})
 	if cint(who.get("dueno")):
-		doc.append("recipients", {"receiver_by_document_field": "owner"})
+		recipients.append({"receiver_by_document_field": "owner"})
 	field = who.get("campo")
 	if field and field != "owner":
 		df = _campo(meta, field, {"Data", "Link"})
 		if not ((df.fieldtype == "Data" and df.options == "Email") or df.options == "User"):
 			frappe.throw(_("Ese campo no tiene un correo."))
-		doc.append("recipients", {"receiver_by_document_field": df.fieldname})
-	if not doc.recipients:
+		recipients.append({"receiver_by_document_field": df.fieldname})
+	if not recipients:
 		frappe.throw(_("Elige a quién le llega el aviso."))
+	values["recipients"] = recipients
 
-	doc.subject = _plantilla(meta, subject, corto=True)
-	if len(doc.subject) > MAX_SUBJECT:
+	values["subject"] = _plantilla(meta, subject, corto=True)
+	if len(values["subject"]) > MAX_SUBJECT:
 		frappe.throw(_("El título es demasiado largo con esos campos. Quita alguno."))
-	doc.message = _plantilla(meta, message) or doc.subject
+	values["message"] = _plantilla(meta, message) or values["subject"]
 	if channel == "System Notification":
 		# Frappe before 16.60 gives a System Notification a title and message of its own; 16.60
 		# shows the subject and message.
-		for field, value in (("notification_title", doc.subject), ("notification_message", doc.message)):
-			if frappe.get_meta("Notification").has_field(field):
-				doc.set(field, value)
+		for key in ("notification_title", "notification_message"):
+			if frappe.get_meta("Notification").has_field(key):
+				values[key] = values["subject"] if key == "notification_title" else values["message"]
+	return values
+
+
+def a_clientes(values):
+	"""True when a Notification's values mail someone outside the team: a document field holding
+	an email address (a customer's, a supplier's), never a User link, the document's owner or a role."""
+	if values.get("channel") != "Email":
+		return False
+	doctype = values.get("document_type")
+	meta = frappe.get_meta(doctype) if _exists(doctype) else None
+	for row in values.get("recipients") or ():
+		field = cstr(row.get("receiver_by_document_field"))
+		if not field or field == "owner":
+			continue
+		data_field, _sep, child = field.partition(",")
+		target = meta
+		if child and meta:
+			table = meta.get_field(child)
+			target = frappe.get_meta(table.options) if table and _exists(table.options) else None
+		df = target.get_field(data_field) if target else None
+		if not df or df.options != "User":
+			return True
+	return False
+
+
+def _aviso_doc(datos):
+	"""An unsaved Notification from the pickers, every value validated."""
+	doc = frappe.new_doc("Notification")
+	doc.update(aviso_valores(datos))
 	return doc
 
 
@@ -882,16 +921,127 @@ def _unico(doctype, base):
 	return name
 
 
+def nombre_aviso(datos):
+	"""The name a new aviso takes: its title in words, unique."""
+	title = _TOKEN.sub(r"\1", strip_html(cstr(_parse(datos).get("asunto"))))
+	return _unico("Notification", title.replace("{", "(").replace("}", ")"))
+
+
+def _por_cambios(tipo, datos):
+	"""An owner's write through doco's change pipeline (versioned, undoable, fenced): the first
+	record it wrote {doctype, name}, or None where the pipeline is not installed."""
+	from crm.api import cambios
+
+	if not cambios.disponible():
+		return None
+	return cambios.aplicar(tipo, datos)
+
+
 @frappe.whitelist(methods=["POST"])
 def crear_aviso(datos: str | dict) -> dict:
 	"""Create a Notification from the pickers (owner only); returns its row in words."""
 	_dueno_o_error()
 	frappe.has_permission("Notification", "create", throw=True)
+	hecho = _por_cambios("aviso", {**_parse(datos), "operacion": "crear"})
+	if hecho:
+		return _fila_aviso(frappe.get_doc("Notification", hecho["name"]))
 	doc = _aviso_doc(datos)
-	title = _TOKEN.sub(r"\1", strip_html(cstr(_parse(datos).get("asunto"))))
-	doc.name = _unico("Notification", title.replace("{", "(").replace("}", ")"))
+	doc.name = nombre_aviso(datos)
 	doc.insert()
 	return _fila_aviso(frappe.get_doc("Notification", doc.name))
+
+
+@frappe.whitelist(methods=["POST"])
+def editar_aviso(name: str, datos: str | dict) -> dict:
+	"""Change an aviso from the pickers (owner only). A standard one is only switched on or off."""
+	_dueno_o_error()
+	doc = frappe.get_doc("Notification", cstr(name))
+	doc.check_permission("write")
+	if doc.is_standard:
+		frappe.throw(_("Este aviso lo trae el sistema: solo se enciende o se apaga."))
+	hecho = _por_cambios("aviso", {**_parse(datos), "operacion": "editar", "aviso": doc.name})
+	if not hecho:
+		values = aviso_valores(datos)
+		values.pop("enabled", None)
+		doc.update(values)
+		doc.save()
+	return _fila_aviso(frappe.get_doc("Notification", doc.name))
+
+
+@frappe.whitelist(methods=["POST"])
+def borrar_aviso(name: str) -> dict:
+	"""Delete an aviso (owner only); «Deshacer» in Cambios del sistema brings it back."""
+	_dueno_o_error()
+	doc = frappe.get_doc("Notification", cstr(name))
+	doc.check_permission("delete")
+	if doc.is_standard:
+		frappe.throw(_("Este aviso lo trae el sistema: apágalo en vez de borrarlo."))
+	if not _por_cambios("aviso", {"operacion": "borrar", "aviso": doc.name}):
+		frappe.delete_doc("Notification", doc.name)
+	return {"ok": True, "mensaje": _("Aviso borrado.")}
+
+
+@frappe.whitelist()
+def aviso(name: str) -> dict:
+	"""One aviso's pickers as the owner set them, for «Editar aviso»: None for what was not built
+	from pickers (the Desk's own conditions are shown, not edited here)."""
+	_dueno_o_error()
+	doc = frappe.get_doc("Notification", cstr(name))
+	doc.check_permission("read")
+	return {"fila": _fila_aviso(doc), "datos": datos_de_aviso(doc)}
+
+
+def datos_de_aviso(doc):
+	"""The pickers' values of a Notification built from them, else None."""
+	if doc.is_standard or doc.condition or doc.set_property_after_alert:
+		return None
+	meta = frappe.get_meta(doc.document_type) if _exists(doc.document_type) else None
+	if not meta:
+		return None
+	condicion = None
+	if doc.filters:
+		try:
+			rows = json.loads(doc.filters)
+		except ValueError:
+			return None
+		if len(rows) != 1 or len(rows[0]) < 4 or rows[0][2] != "=":
+			return None
+		condicion = {"campo": rows[0][1], "valor": rows[0][3]}
+	who = {"roles": [], "dueno": 0, "campo": None}
+	for row in doc.recipients:
+		if row.receiver_by_role:
+			who["roles"].append(row.receiver_by_role)
+		elif row.receiver_by_document_field == "owner":
+			who["dueno"] = 1
+		elif row.receiver_by_document_field:
+			who["campo"] = row.receiver_by_document_field
+	campo = doc.value_changed or doc.date_changed
+	return {
+		"doctype": doc.document_type,
+		"evento": doc.event,
+		"campo": campo,
+		"dias": cint(doc.days_in_advance),
+		"canal": doc.channel,
+		"condicion": condicion,
+		"destinatarios": who,
+		"asunto": a_tokens(meta, doc.subject),
+		"mensaje": a_tokens(meta, doc.message),
+	}
+
+
+def a_tokens(meta, template):
+	"""A template built by `_plantilla` back to the owner's words: `{{ doc.x }}` → «[Etiqueta]»."""
+	text = _JINJA_BLOCK.sub("", cstr(template))
+
+	def field(match):
+		found = _DOC_FIELD.search(match.group(1))
+		if not found:
+			return "…"
+		if found.group(1) == "name":
+			return "[Número]"
+		return "[{0}]".format(_label(meta, found.group(1)))
+
+	return _JINJA_EXPR.sub(field, text).strip()
 
 
 # ── reglas de asignación (Assignment Rule) ──────────────────────────────────
@@ -941,6 +1091,9 @@ def activar_regla(name: str, activo: int | str | bool = 1) -> dict:
 	_dueno_o_error()
 	doc = frappe.get_doc("Assignment Rule", cstr(name))
 	doc.check_permission("write")
+	hecho = _por_cambios("regla", {"operacion": "encender" if cint(activo) else "apagar", "regla": doc.name})
+	if hecho:
+		return _fila_regla(frappe.get_doc("Assignment Rule", doc.name))
 	doc.disabled = 0 if cint(activo) else 1
 	doc.save()
 	return _fila_regla(doc)
@@ -966,11 +1119,9 @@ def opciones_regla(doctype: str) -> dict:
 	}
 
 
-@frappe.whitelist(methods=["POST"])
-def crear_regla(datos: str | dict) -> dict:
-	"""Create an Assignment Rule from the pickers (owner only)."""
-	_dueno_o_error()
-	frappe.has_permission("Assignment Rule", "create", throw=True)
+def regla_valores(datos):
+	"""An Assignment Rule's values from the pickers, validated → (values, sentence). The condition
+	is generated from a validated fieldname and an escaped literal; nothing is saved here."""
 	datos = _parse(datos)
 	meta = _doctype_valido(datos.get("doctype"))
 	doctype = meta.name
@@ -984,25 +1135,23 @@ def crear_regla(datos: str | dict) -> dict:
 		frappe.throw(_("Elige a las personas."))
 	clean = []
 	for user in users:
+		if cstr(user) in ("Administrator", "Guest"):
+			frappe.throw(_("{0} no puede recibir documentos.").format(cstr(user)))
 		if not frappe.db.get_value("User", {"name": cstr(user), "enabled": 1, "user_type": "System User"}):
 			frappe.throw(_("{0} no puede recibir documentos.").format(cstr(user)))
 		if user not in clean:
 			clean.append(user)
 	field_label = ""
-	doc = frappe.new_doc("Assignment Rule")
-	doc.document_type = doctype
-	doc.rule = mode
-	doc.priority = 0
+	values = {"document_type": doctype, "rule": mode, "priority": 0, "field": None}
 	if mode == "Based on Field":
 		df = _campo(meta, datos.get("campo"), {"Link"})
 		if df.options != "User":
 			frappe.throw(_("Ese campo no nombra a una persona."))
-		doc.field = df.fieldname
+		values["field"] = df.fieldname
 		field_label = _(df.label)
 	elif not clean:
 		frappe.throw(_("Elige al menos a una persona."))
-	for user in clean:
-		doc.append("users", {"user": user})
+	values["users"] = [{"user": user} for user in clean]
 
 	condition = datos.get("condicion") or None
 	words = ""
@@ -1011,17 +1160,66 @@ def crear_regla(datos: str | dict) -> dict:
 			frappe.throw(_("Elige un campo de la lista."))
 		df = _campo(meta, condition.get("campo"), CONDITION_TYPES)
 		value = _valor(df, condition.get("valor"))
-		doc.assign_condition = condicion_python(df.fieldname, value)
+		values["assign_condition"] = condicion_python(df.fieldname, value)
 		words = frase_condicion(meta, df.fieldname, value)
 	else:
-		doc.assign_condition = "True"
-	for day in WEEKDAYS:
-		doc.append("assignment_days", {"day": day})
+		values["assign_condition"] = "True"
+	values["assignment_days"] = [{"day": day} for day in WEEKDAYS]
 	sentence = frase_regla(doctype, mode, [_person(u) for u in clean], words, field_label)
-	doc.description = sentence
+	values["description"] = sentence
+	return values, sentence
+
+
+def datos_de_regla(rule):
+	"""The pickers' values of an Assignment Rule built from them, else None."""
+	ours = leer_condicion(rule.assign_condition)
+	plain = cstr(rule.assign_condition).strip() in ("", "True", "1")
+	if not ours and not plain:
+		return None
+	return {
+		"doctype": rule.document_type,
+		"modo": rule.rule,
+		"usuarios": [row.user for row in rule.get("users") or []],
+		"campo": rule.get("field"),
+		"condicion": {"campo": ours[0], "valor": ours[1]} if ours else None,
+	}
+
+
+@frappe.whitelist()
+def regla(name: str) -> dict:
+	_dueno_o_error()
+	rule = frappe.get_doc("Assignment Rule", cstr(name))
+	rule.check_permission("read")
+	return {"fila": _fila_regla(rule), "datos": datos_de_regla(rule)}
+
+
+@frappe.whitelist(methods=["POST"])
+def crear_regla(datos: str | dict) -> dict:
+	"""Create an Assignment Rule from the pickers (owner only)."""
+	_dueno_o_error()
+	frappe.has_permission("Assignment Rule", "create", throw=True)
+	hecho = _por_cambios("regla", {**_parse(datos), "operacion": "crear"})
+	if hecho:
+		return _fila_regla(frappe.get_doc("Assignment Rule", hecho["name"]))
+	values, sentence = regla_valores(datos)
+	doc = frappe.new_doc("Assignment Rule")
+	doc.update(values)
 	doc.name = _unico("Assignment Rule", sentence[:120])
 	doc.insert()
 	return _fila_regla(doc)
+
+
+@frappe.whitelist(methods=["POST"])
+def editar_regla(name: str, datos: str | dict) -> dict:
+	"""Change an Assignment Rule from the pickers (owner only)."""
+	_dueno_o_error()
+	doc = frappe.get_doc("Assignment Rule", cstr(name))
+	doc.check_permission("write")
+	if not _por_cambios("regla", {**_parse(datos), "operacion": "editar", "regla": doc.name}):
+		values, _sentence = regla_valores(datos)
+		doc.update(values)
+		doc.save()
+	return _fila_regla(frappe.get_doc("Assignment Rule", doc.name))
 
 
 # ── repetir (Auto Repeat) ───────────────────────────────────────────────────
@@ -1135,6 +1333,44 @@ def repeticion(doctype: str, name: str) -> dict:
 	}
 
 
+def repeticion_valores(doc, frecuencia, inicio=None, fin=None, notificar=0):
+	"""An Auto Repeat's values for `doc`, validated as the caller. It never submits what it makes
+	(submit_on_creation stays off) and «Avisar por correo» mails only the caller."""
+	reason = motivo_repetir(doc)
+	if reason:
+		frappe.throw(reason, frappe.PermissionError)
+	if frecuencia not in FREQUENCIES:
+		frappe.throw(_("Elige cada cuánto se repite."))
+	start = getdate(inicio) if inicio else getdate(today())
+	if start < getdate(today()):
+		frappe.throw(_("La repetición no puede empezar antes de hoy."))
+	end = getdate(fin) if fin else None
+	if end and (end <= start or end == getdate(today())):
+		frappe.throw(_("La fecha de fin debe ser después del inicio."))
+	values = {
+		"reference_doctype": doc.doctype,
+		"reference_document": doc.name,
+		"frequency": frecuencia,
+		"start_date": str(start),
+		"end_date": str(end) if end else None,
+		"submit_on_creation": 0,
+		"notify_by_email": 0,
+	}
+	if cint(notificar):
+		email = frappe.db.get_value("User", frappe.session.user, "email")
+		if not email:
+			frappe.throw(_("Tu usuario no tiene correo para avisarte."))
+		values.update(
+			{
+				"notify_by_email": 1,
+				"recipients": email,
+				"subject": "{0}: {1}".format(etiqueta(doc.doctype), _titulo(doc))[:140],
+				"message": _("Se creó una copia nueva de {0}.").format(con_articulo(doc.doctype, False)),
+			}
+		)
+	return values
+
+
 @frappe.whitelist(methods=["POST"])
 def repetir(
 	doctype: str,
@@ -1145,43 +1381,61 @@ def repetir(
 	notificar: int | str | bool = 0,
 ) -> dict:
 	"""Repeat a record as the caller. «Avisar por correo» sends each new copy to the caller
-	(never to the customer from here)."""
+	(never to the customer from here). The owner's goes through the change pipeline."""
 	if not _exists(doctype):
 		frappe.throw(_("Ese tipo de documento no existe."))
 	doc = frappe.get_doc(doctype, name)
 	doc.check_permission("read")
-	reason = motivo_repetir(doc)
-	if reason:
-		frappe.throw(reason, frappe.PermissionError)
-	if frecuencia not in FREQUENCIES:
-		frappe.throw(_("Elige cada cuánto se repite."))
 	current = _activo_de(doctype, doc.name)
 	if current and not cint(current.disabled):
 		frappe.throw(_("Este documento ya se repite. Quita la repetición antes de poner otra."))
-	start = getdate(inicio) if inicio else getdate(today())
-	if start < getdate(today()):
-		frappe.throw(_("La repetición no puede empezar antes de hoy."))
-	end = getdate(fin) if fin else None
-	if end and (end <= start or end == getdate(today())):
-		frappe.throw(_("La fecha de fin debe ser después del inicio."))
-
+	values = repeticion_valores(doc, frecuencia, inicio, fin, notificar)
+	if es_dueno() and _por_cambios(
+		"repeticion",
+		{
+			"operacion": "crear",
+			"doctype": doctype,
+			"documento": doc.name,
+			"frecuencia": frecuencia,
+			"inicio": inicio,
+			"fin": fin,
+			"notificar": cint(notificar),
+		},
+	):
+		return repeticion(doctype, doc.name)
 	auto = frappe.new_doc("Auto Repeat")
-	auto.reference_doctype = doctype
-	auto.reference_document = doc.name
-	auto.frequency = frecuencia
-	auto.start_date = start
-	if end:
-		auto.end_date = end
-	if cint(notificar):
-		email = frappe.db.get_value("User", frappe.session.user, "email")
-		if not email:
-			frappe.throw(_("Tu usuario no tiene correo para avisarte."))
-		auto.notify_by_email = 1
-		auto.recipients = email
-		auto.subject = "{0}: {1}".format(etiqueta(doctype), _titulo(doc))[:140]
-		auto.message = _("Se creó una copia nueva de {0}.").format(con_articulo(doctype, False))
+	auto.update(values)
 	auto.insert()
 	return repeticion(doctype, doc.name)
+
+
+@frappe.whitelist(methods=["POST"])
+def editar_repeticion(name: str, frecuencia: str, fin: str | None = None) -> dict:
+	"""Change how often a repetition repeats and until when."""
+	auto = frappe.get_doc("Auto Repeat", cstr(name))
+	auto.check_permission("write")
+	if frecuencia not in FREQUENCIES:
+		frappe.throw(_("Elige cada cuánto se repite."))
+	end = getdate(fin) if fin else None
+	if end and end <= getdate(auto.start_date):
+		frappe.throw(_("La fecha de fin debe ser después del inicio."))
+	if not (
+		es_dueno()
+		and _por_cambios(
+			"repeticion",
+			{"operacion": "editar", "repeticion": auto.name, "frecuencia": frecuencia, "fin": fin},
+		)
+	):
+		auto.frequency = frecuencia
+		auto.end_date = end
+		auto.submit_on_creation = 0
+		auto.save()
+	row = frappe.get_all(
+		"Auto Repeat",
+		filters={"name": auto.name},
+		fields=["name", "frequency", "next_schedule_date", "start_date", "end_date", "disabled", "status"],
+	)[0]
+	return _fila_repeticion(row)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -1189,8 +1443,9 @@ def quitar_repeticion(name: str) -> dict:
 	"""Stop a repetition (disable; the history stays)."""
 	auto = frappe.get_doc("Auto Repeat", cstr(name))
 	auto.check_permission("write")
-	auto.disabled = 1
-	auto.save()
+	if not (es_dueno() and _por_cambios("repeticion", {"operacion": "apagar", "repeticion": auto.name})):
+		auto.disabled = 1
+		auto.save()
 	return {"ok": True, "mensaje": _("Ya no se repite.")}
 
 
@@ -1254,7 +1509,11 @@ def permitir_repeticion(doctype: str) -> dict:
 
 	if doctype in core_doctypes_list:
 		frappe.throw(_("Este tipo de documento no se puede repetir."))
-	if not meta.allow_auto_repeat:
+	if not meta.allow_auto_repeat and _por_cambios(
+		"repeticion", {"operacion": "permitir", "doctype": doctype}
+	):
+		frappe.clear_cache(doctype=doctype)
+	elif not meta.allow_auto_repeat:
 		from frappe.custom.doctype.custom_field.custom_field import create_custom_field
 		from frappe.custom.doctype.property_setter.property_setter import delete_property_setter
 
@@ -1531,3 +1790,534 @@ def aplicar_transicion(doctype: str, name: str, accion: str) -> dict:
 		"estado": _(state) if state else None,
 		"mensaje": _("Listo: quedó en «{0}».").format(_(state)) if state else _("Listo."),
 	}
+
+
+# ── aprobaciones: the Workflow designer ─────────────────────────────────────
+
+DOCSTATUS = {"borrador": "0", "confirmado": "1", "cancelado": "2"}
+DOCSTATUS_WORDS = {"0": "borrador", "1": "confirmado", "2": "cancelado"}
+MAX_STATES = 12
+MAX_TRANSITIONS = 30
+STATE_FIELD = "workflow_state"
+_NAME_TEXT = re.compile(r"^[^\n<>{}\[\]]{1,60}$")
+
+
+def _nombre_simple(value, what):
+	text = " ".join(cstr(value).split())
+	if not _NAME_TEXT.match(text):
+		frappe.throw(_("Escribe el nombre de {0} (hasta 60 letras, sin símbolos).").format(what))
+	return text
+
+
+def _rol_valido(role, what):
+	role = cstr(role).strip()
+	if not role or role in NO_ROLES or not frappe.db.exists("Role", role):
+		frappe.throw(_("Elige qué puesto {0}.").format(what))
+	return role
+
+
+def condicion_doc(fieldname, value):
+	"""`doc.status == "Open"` for a workflow transition (evaluated with the document as `doc`)."""
+	return "doc." + condicion_python(fieldname, value)
+
+
+def leer_condicion_doc(expression):
+	text = cstr(expression).strip()
+	return leer_condicion(text[4:]) if text.startswith("doc.") else None
+
+
+@frappe.whitelist()
+def opciones_aprobacion(doctype: str) -> dict:
+	"""The pickers of the Aprobaciones designer for one doctype, and its current workflow as the
+	designer's values (None when it has none or one not built from pickers)."""
+	_dueno_o_error()
+	meta = _doctype_valido(doctype)
+	current = _workflow(doctype)
+	return {
+		"doctype": doctype,
+		"label": etiqueta(doctype),
+		"plural": plural(doctype),
+		"confirmable": bool(meta.is_submittable),
+		"roles": _roles(),
+		"condiciones": opciones_aviso(doctype)["condiciones"],
+		"flujo": current.name if current else None,
+		"datos": datos_de_aprobacion(current) if current else None,
+		"propio": doctype in PROPIOS,
+	}
+
+
+def datos_de_aprobacion(workflow):
+	transitions = []
+	for t in workflow.transitions:
+		cond = None
+		if cstr(t.condition).strip():
+			cond = leer_condicion_doc(t.condition)
+			if not cond:
+				return None
+			cond = {"campo": cond[0], "valor": cond[1]}
+		transitions.append(
+			{
+				"de": t.state,
+				"accion": t.action,
+				"a": t.next_state,
+				"rol": t.allowed,
+				"condicion": cond,
+				"propio": cint(t.allow_self_approval),
+			}
+		)
+	return {
+		"doctype": workflow.document_type,
+		"nombre": workflow.workflow_name,
+		"activo": cint(workflow.is_active),
+		"estados": [
+			{
+				"nombre": s.state,
+				"documento": DOCSTATUS_WORDS.get(cstr(s.doc_status), "borrador"),
+				"edita": s.allow_edit,
+			}
+			for s in workflow.states
+		],
+		"transiciones": transitions,
+	}
+
+
+def aprobacion_valores(datos):
+	"""A Workflow's values from the designer, validated → (values, new states, new actions). The
+	states and actions a workflow names must exist as records (Workflow State, Workflow Action
+	Master); the ones missing come back to be created with it. Nothing is saved here."""
+	datos = _parse(datos)
+	meta = _doctype_valido(datos.get("doctype"))
+	doctype = meta.name
+	if doctype in PROPIOS:
+		frappe.throw(_("Esto se decide en {0}.").format(PROPIOS[doctype]))
+	states = datos.get("estados") or []
+	transitions = datos.get("transiciones") or []
+	if not isinstance(states, list) or not 2 <= len(states) <= MAX_STATES:
+		frappe.throw(_("Un flujo de aprobación tiene de 2 a {0} estados.").format(MAX_STATES))
+	if not isinstance(transitions, list) or not 1 <= len(transitions) <= MAX_TRANSITIONS:
+		frappe.throw(_("Agrega al menos un paso (de un estado a otro)."))
+	rows, names = [], []
+	for state in states:
+		if not isinstance(state, dict):
+			frappe.throw(_("Elige cada estado de la lista."))
+		name = _nombre_simple(state.get("nombre"), _("cada estado"))
+		if name in names:
+			frappe.throw(_("El estado «{0}» está dos veces.").format(name))
+		docstatus = DOCSTATUS.get(cstr(state.get("documento") or "borrador").lower())
+		if docstatus is None:
+			frappe.throw(
+				_("Elige si en «{0}» el documento está en borrador, confirmado o cancelado.").format(name)
+			)
+		if docstatus != "0" and not meta.is_submittable:
+			frappe.throw(
+				_("{0} no se confirman: todos sus estados son de borrador.").format(
+					plural(doctype).capitalize()
+				)
+			)
+		names.append(name)
+		rows.append(
+			{
+				"state": name,
+				"doc_status": docstatus,
+				"allow_edit": _rol_valido(state.get("edita"), _("cambia el documento en «{0}»").format(name)),
+			}
+		)
+	steps, actions = [], []
+	for t in transitions:
+		if not isinstance(t, dict):
+			frappe.throw(_("Elige cada paso de la lista."))
+		source, target = cstr(t.get("de")), cstr(t.get("a"))
+		if source not in names or target not in names:
+			frappe.throw(_("Cada paso va de un estado del flujo a otro."))
+		action = _nombre_simple(t.get("accion"), _("la acción de cada paso"))
+		step = {
+			"state": source,
+			"action": action,
+			"next_state": target,
+			"allowed": _rol_valido(t.get("rol"), _("hace «{0}»").format(action)),
+			"allow_self_approval": 1 if cint(t.get("propio", 1)) else 0,
+			"condition": None,
+		}
+		cond = t.get("condicion")
+		if cond:
+			if not isinstance(cond, dict):
+				frappe.throw(_("Elige un campo de la lista."))
+			df = _campo(meta, cond.get("campo"), CONDITION_TYPES)
+			step["condition"] = condicion_doc(df.fieldname, _valor(df, cond.get("valor")))
+		actions.append(action)
+		steps.append(step)
+	title = _nombre_simple(
+		datos.get("nombre") or _("Aprobación de {0}").format(plural(doctype)), _("el flujo")
+	)
+	values = {
+		"workflow_name": title,
+		"document_type": doctype,
+		"is_active": 1 if cint(datos.get("activo", 1)) else 0,
+		"workflow_state_field": STATE_FIELD,
+		"send_email_alert": 0,
+		"override_status": 0,
+		"states": rows,
+		"transitions": steps,
+	}
+	new_states = [n for n in names if not frappe.db.exists("Workflow State", n)]
+	new_actions = [a for a in dict.fromkeys(actions) if not frappe.db.exists("Workflow Action Master", a)]
+	return values, new_states, new_actions
+
+
+def vista_aprobacion(values):
+	"""What a workflow would do, read before it exists: per role, the steps it may take, and how
+	many existing documents would take a state when it is saved (Frappe gives every document with
+	no state the first state of its docstatus)."""
+	doctype = values["document_type"]
+	by_role = {}
+	for t in values["transitions"]:
+		by_role.setdefault(t["allowed"], []).append(
+			"{0} ({1} → {2})".format(t["action"], t["state"], t["next_state"])
+			+ (" si se cumple una condición" if t.get("condition") else "")
+		)
+	meta = frappe.get_meta(doctype)
+	has_field = bool(meta.get_field(values.get("workflow_state_field") or STATE_FIELD))
+	first = {}
+	for s in values["states"]:
+		first.setdefault(s["doc_status"], s["state"])
+	docs = []
+	for docstatus, state in first.items():
+		filters = {"docstatus": cint(docstatus)}
+		if has_field:
+			filters[values.get("workflow_state_field") or STATE_FIELD] = ["is", "not set"]
+		n = len(frappe.get_list(doctype, filters=filters, pluck="name", limit_page_length=5001))
+		if n:
+			docs.append(
+				{
+					"estado": state,
+					"documentos": n,
+					"texto": "{0}{1} {2} quedarían en «{3}»".format(
+						n, "+" if n > 5000 else "", plural(doctype), state
+					),
+				}
+			)
+	return {
+		"por_rol": [{"rol": _(r), "pasos": pasos} for r, pasos in by_role.items()],
+		"documentos": docs,
+	}
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def probar_aprobacion(datos: str | dict) -> dict:
+	"""The designer's preview: who moves what, and which documents would take a state."""
+	_dueno_o_error()
+	values, new_states, new_actions = aprobacion_valores(datos)
+	out = vista_aprobacion(values)
+	out.update({"estados_nuevos": new_states, "acciones_nuevas": new_actions})
+	return out
+
+
+@frappe.whitelist(methods=["POST"])
+def guardar_aprobacion(datos: str | dict) -> dict:
+	"""Create or change a doctype's approval workflow from the designer (owner only)."""
+	_dueno_o_error()
+	frappe.has_permission("Workflow", "create", throw=True)
+	datos = _parse(datos)
+	current = _workflow(datos.get("doctype")) if _exists(datos.get("doctype")) else None
+	op = "editar" if current else "crear"
+	hecho = _por_cambios("aprobacion", {**datos, "operacion": op, "flujo": current.name if current else None})
+	if not hecho:
+		values, new_states, new_actions = aprobacion_valores(datos)
+		for state in new_states:
+			frappe.get_doc({"doctype": "Workflow State", "workflow_state_name": state}).insert()
+		for action in new_actions:
+			frappe.get_doc({"doctype": "Workflow Action Master", "workflow_action_name": action}).insert()
+		doc = frappe.get_doc("Workflow", current.name) if current else frappe.new_doc("Workflow")
+		doc.update(values)
+		doc.save()
+		name = doc.name
+	else:
+		name = hecho["name"]
+	return {"flujo": name, "datos": datos_de_aprobacion(frappe.get_doc("Workflow", name))}
+
+
+@frappe.whitelist(methods=["POST"])
+def activar_aprobacion(name: str, activo: int | str | bool = 1) -> dict:
+	_dueno_o_error()
+	doc = frappe.get_doc("Workflow", cstr(name))
+	doc.check_permission("write")
+	if not _por_cambios(
+		"aprobacion", {"operacion": "encender" if cint(activo) else "apagar", "flujo": doc.name}
+	):
+		doc.is_active = 1 if cint(activo) else 0
+		doc.save()
+	return {"flujo": doc.name, "activo": bool(cint(frappe.db.get_value("Workflow", doc.name, "is_active")))}
+
+
+@frappe.whitelist()
+def aprobaciones() -> dict:
+	"""Every approval workflow in words (owner only)."""
+	if not es_dueno():
+		return {"manager": False, "motivo": _("Solo el dueño ve los flujos de aprobación."), "flujos": []}
+	out = []
+	for name in frappe.get_list(
+		"Workflow", pluck="name", order_by="is_active desc, modified desc", limit=100
+	):
+		w = frappe.get_doc("Workflow", name)
+		if not _exists(w.document_type):
+			continue
+		out.append(
+			{
+				"name": w.name,
+				"documento": etiqueta(w.document_type),
+				"doctype": w.document_type,
+				"activo": bool(cint(w.is_active)),
+				"estados": [s.state for s in w.states],
+				"pasos": len(w.transitions),
+				"editable": datos_de_aprobacion(w) is not None and w.document_type not in PROPIOS,
+			}
+		)
+	return {"manager": True, "motivo": None, "flujos": out}
+
+
+# ── webhooks ─────────────────────────────────────────────────────────────────
+
+WEBHOOK_EVENTS = {
+	"after_insert": "Al crear",
+	"on_update": "Al guardar",
+	"on_submit": "Al confirmar",
+	"on_cancel": "Al cancelar",
+	"on_trash": "Al borrar",
+}
+WEBHOOK_METHODS = ("POST", "PUT")
+MAX_WEBHOOK_FIELDS = 40
+_NO_SEND_TYPES = {"Password", "Attach", "Attach Image", "Signature", "Code", "JSON", "HTML Editor"}
+
+
+def _campos_webhook(meta):
+	"""Fields a webhook may send: the ones the owner reads, never a password, a file or code."""
+	levels = set(meta.get_permlevel_access("read"))
+	out = [{"fieldname": "name", "label": "Número"}]
+	for df in meta.fields:
+		if (
+			df.fieldtype in _LAYOUT_TYPES
+			or df.fieldtype in _NO_SEND_TYPES
+			or df.fieldtype in ("Table", "Table MultiSelect")
+			or cint(df.permlevel) not in levels
+			or not df.label
+			or not _FIELDNAME.match(df.fieldname)
+		):
+			continue
+		out.append({"fieldname": df.fieldname, "label": _(df.label)})
+	return out
+
+
+_LAYOUT_TYPES = {"Section Break", "Column Break", "Tab Break", "HTML", "Button", "Fold", "Heading", "Image"}
+
+
+@frappe.whitelist()
+def opciones_webhook(doctype: str) -> dict:
+	_dueno_o_error()
+	meta = _doctype_valido(doctype)
+	return {
+		"doctype": doctype,
+		"label": etiqueta(doctype),
+		"eventos": [
+			{"value": k, "label": v}
+			for k, v in WEBHOOK_EVENTS.items()
+			if k not in ("on_submit", "on_cancel") or meta.is_submittable
+		],
+		"campos": _campos_webhook(meta),
+		"condiciones": opciones_aviso(doctype)["condiciones"],
+	}
+
+
+def webhook_valores(datos):
+	"""A Webhook's values from the sheet, validated: a fixed https address, fields picked from the
+	list, a condition from a field and a value. Never a dynamic URL, a template body, headers or a
+	secret (those are typed only in the sheet, `secreto_webhook`)."""
+	datos = _parse(datos)
+	meta = _doctype_valido(datos.get("doctype"))
+	event = datos.get("evento")
+	if event not in WEBHOOK_EVENTS or (event in ("on_submit", "on_cancel") and not meta.is_submittable):
+		frappe.throw(_("Elige cuándo se manda."))
+	url = cstr(datos.get("url")).strip()
+	if not re.match(r"^https://[^\s/?#@]+(/[^\s#]*)?$", url) or len(url) > 500:
+		frappe.throw(_("La dirección debe empezar con https:// y no llevar espacios ni usuario."))
+	method = cstr(datos.get("metodo") or "POST").upper()
+	if method not in WEBHOOK_METHODS:
+		frappe.throw(_("Elige POST o PUT."))
+	allowed = {c["fieldname"]: c["label"] for c in _campos_webhook(meta)}
+	fields = datos.get("campos") or []
+	if not isinstance(fields, list) or not 1 <= len(fields) <= MAX_WEBHOOK_FIELDS:
+		frappe.throw(_("Elige de 1 a {0} campos que se mandan.").format(MAX_WEBHOOK_FIELDS))
+	rows = []
+	for fieldname in dict.fromkeys(cstr(f) for f in fields):
+		if fieldname not in allowed:
+			frappe.throw(_("«{0}» no se puede mandar.").format(fieldname))
+		rows.append({"fieldname": fieldname, "key": fieldname})
+	values = {
+		"webhook_doctype": meta.name,
+		"webhook_docevent": event,
+		"request_url": url,
+		"request_method": method,
+		"request_structure": "Form URL-Encoded",
+		"is_dynamic_url": 0,
+		"webhook_json": None,
+		"webhook_data": rows,
+		"enabled": 1 if cint(datos.get("activo", 1)) else 0,
+		"timeout": 5,
+		"condition": None,
+	}
+	cond = datos.get("condicion")
+	if cond:
+		if not isinstance(cond, dict):
+			frappe.throw(_("Elige un campo de la lista."))
+		df = _campo(meta, cond.get("campo"), CONDITION_TYPES)
+		values["condition"] = condicion_doc(df.fieldname, _valor(df, cond.get("valor")))
+	return values
+
+
+def datos_de_webhook(doc):
+	cond = None
+	if cstr(doc.condition).strip():
+		parsed = leer_condicion_doc(doc.condition)
+		if not parsed:
+			return None
+		cond = {"campo": parsed[0], "valor": parsed[1]}
+	if cint(doc.is_dynamic_url) or cstr(doc.webhook_json).strip():
+		return None
+	return {
+		"doctype": doc.webhook_doctype,
+		"evento": doc.webhook_docevent,
+		"url": doc.request_url,
+		"metodo": doc.request_method,
+		"campos": [r.fieldname for r in doc.webhook_data],
+		"condicion": cond,
+		"activo": cint(doc.enabled),
+	}
+
+
+def _fila_webhook(doc):
+	host = re.sub(r"^https?://", "", cstr(doc.request_url)).split("/")[0]
+	return {
+		"name": doc.name,
+		"activo": bool(cint(doc.enabled)),
+		"documento": etiqueta(doc.webhook_doctype) if _exists(doc.webhook_doctype) else doc.webhook_doctype,
+		"doctype": doc.webhook_doctype,
+		"cuando": WEBHOOK_EVENTS.get(doc.webhook_docevent, doc.webhook_docevent),
+		"destino": host,
+		"campos": len(doc.webhook_data),
+		"con_clave": bool(cint(doc.enable_security)),
+		"encabezados": len(doc.webhook_headers),
+		"editable": datos_de_webhook(doc) is not None,
+	}
+
+
+@frappe.whitelist()
+def webhooks() -> dict:
+	if not es_dueno():
+		return {"manager": False, "motivo": _("Solo el dueño ve los webhooks."), "webhooks": []}
+	rows = [
+		frappe.get_doc("Webhook", n)
+		for n in frappe.get_list("Webhook", pluck="name", order_by="modified desc", limit=100)
+	]
+	return {"manager": True, "motivo": None, "webhooks": [_fila_webhook(d) for d in rows]}
+
+
+@frappe.whitelist()
+def webhook(name: str) -> dict:
+	_dueno_o_error()
+	doc = frappe.get_doc("Webhook", cstr(name))
+	doc.check_permission("read")
+	return {"fila": _fila_webhook(doc), "datos": datos_de_webhook(doc)}
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def probar_webhook(datos: str | dict) -> dict:
+	"""What the webhook would send for the latest record the owner reads; nothing is sent."""
+	_dueno_o_error()
+	values = webhook_valores(datos)
+	doc = frappe.new_doc("Webhook")
+	doc.update(values)
+	name = _ultimo(values["webhook_doctype"])
+	if not name:
+		return {"registro": None, "datos": None}
+	from frappe.integrations.doctype.webhook.webhook import get_webhook_data
+
+	record = frappe.get_doc(values["webhook_doctype"], name)
+	return {"registro": _titulo(record), "datos": get_webhook_data(record, doc)}
+
+
+@frappe.whitelist(methods=["POST"])
+def guardar_webhook(datos: str | dict, name: str | None = None) -> dict:
+	"""Create or change a webhook from the sheet (owner only)."""
+	_dueno_o_error()
+	frappe.has_permission("Webhook", "write" if name else "create", throw=True)
+	hecho = _por_cambios(
+		"webhook", {**_parse(datos), "operacion": "editar" if name else "crear", "webhook": name}
+	)
+	if hecho:
+		return _fila_webhook(frappe.get_doc("Webhook", hecho["name"]))
+	values = webhook_valores(datos)
+	doc = frappe.get_doc("Webhook", name) if name else frappe.new_doc("Webhook")
+	doc.update(values)
+	doc.save()
+	return _fila_webhook(doc)
+
+
+@frappe.whitelist(methods=["POST"])
+def activar_webhook(name: str, activo: int | str | bool = 1) -> dict:
+	_dueno_o_error()
+	doc = frappe.get_doc("Webhook", cstr(name))
+	doc.check_permission("write")
+	if not _por_cambios(
+		"webhook", {"operacion": "encender" if cint(activo) else "apagar", "webhook": doc.name}
+	):
+		doc.enabled = 1 if cint(activo) else 0
+		doc.save()
+	return _fila_webhook(frappe.get_doc("Webhook", doc.name))
+
+
+@frappe.whitelist(methods=["POST"])
+def borrar_webhook(name: str) -> dict:
+	_dueno_o_error()
+	doc = frappe.get_doc("Webhook", cstr(name))
+	doc.check_permission("delete")
+	if not _por_cambios("webhook", {"operacion": "borrar", "webhook": doc.name}):
+		frappe.delete_doc("Webhook", doc.name)
+	return {"ok": True}
+
+
+@frappe.whitelist(methods=["POST"])
+def secreto_webhook(name: str, secreto: str | None = None, encabezados: str | list | None = None) -> dict:
+	"""The webhook's signing secret and headers, typed by the owner in the sheet only: never through
+	the chat, never in a change's diff, Version or export."""
+	_dueno_o_error()
+	doc = frappe.get_doc("Webhook", cstr(name))
+	doc.check_permission("write")
+	if secreto is not None:
+		secreto = cstr(secreto)
+		if secreto:
+			from frappe.utils.password import set_encrypted_password
+
+			if len(secreto) > 200:
+				frappe.throw(_("La clave es demasiado larga."))
+			set_encrypted_password("Webhook", doc.name, secreto, "webhook_secret")
+		frappe.db.set_value(
+			"Webhook", doc.name, "enable_security", 1 if secreto else 0, update_modified=False
+		)
+	if encabezados is not None:
+		rows = frappe.parse_json(encabezados) if isinstance(encabezados, str) else encabezados
+		if not isinstance(rows, list) or len(rows) > 10:
+			frappe.throw(_("Hasta 10 encabezados."))
+		doc.reload()
+		doc.set("webhook_headers", [])
+		for row in rows:
+			key = cstr((row or {}).get("clave")).strip()
+			if not re.match(r"^[A-Za-z0-9-]{1,60}$", key) or key.lower() in (
+				"host",
+				"content-length",
+				"cookie",
+			):
+				frappe.throw(_("«{0}» no es un encabezado válido.").format(key))
+			doc.append("webhook_headers", {"key": key, "value": cstr((row or {}).get("valor"))[:500]})
+		doc.flags.ignore_version = True
+		doc.save(ignore_version=True)
+	frappe.client_cache.delete_value("webhooks")
+	return _fila_webhook(frappe.get_doc("Webhook", doc.name))

@@ -13,12 +13,18 @@ Frappe's own print engine, never a copy of it:
 
 Standard formats are read-only here: they are edited by duplicating them. Print Designer
 formats are previewed here and edited in Print Designer (desktop only).
+
+Where doco's change pipeline is installed (crm.api.cambios), `guardar`, `duplicar` and
+`predeterminar` go through it: versioned, undoable in Ajustes, Cambios del sistema. `probar`
+renders with Frappe's read-only template globals: a draft template never writes, sends or reads a
+secret while it is tried.
 """
 
 import difflib
 import json
 import re
 import traceback
+from contextlib import contextmanager
 from urllib.parse import quote, urlencode
 
 import frappe
@@ -106,6 +112,34 @@ def is_broken(pf):
 
 def _is_manager():
 	return MANAGER in frappe.get_roles()
+
+
+def _cambios(datos):
+	"""A print-format write through doco's change pipeline, or None where it is not installed."""
+	from crm.api import cambios
+
+	if not cambios.disponible():
+		return None
+	return cambios.aplicar("formato", datos)
+
+
+@contextmanager
+def _read_only_jinja():
+	"""Frappe's read-only template globals for this render (the same switch Frappe reads from
+	disable_render_safe_exec), whatever the cell's default."""
+	from frappe.utils.jinja import get_jenv
+	from frappe.utils.safe_exec import is_render_exec_enabled
+
+	key = "jenv_restricted" if is_render_exec_enabled() else "jenv_unrestricted"
+	previous = getattr(frappe.local, key, None)
+	setattr(frappe.local, key, get_jenv(restrict_globals=True))
+	try:
+		yield
+	finally:
+		if previous is None:
+			delattr(frappe.local, key)
+		else:
+			setattr(frappe.local, key, previous)
 
 
 def _require_manager():
@@ -410,6 +444,14 @@ def predeterminar(doctype: str, formato: str):
 	_require_manager()
 	if not _doctype_exists(doctype):
 		frappe.throw(_("Ese tipo de documento no existe."), frappe.DoesNotExistError)
+	if (
+		formato != STANDARD
+		and _get_format(formato).doc_type == doctype
+		and _cambios({"operacion": "predeterminar", "formato": formato})
+	):
+		_clear_messages()
+		frappe.clear_cache(doctype=doctype)
+		return {"doctype": doctype, "default": formato}
 	if formato == STANDARD:
 		frappe.make_property_setter(
 			{
@@ -612,7 +654,7 @@ def probar(
 	try:
 		doc = frappe.get_doc(doctype, name, check_permission=True)
 		set_link_titles(doc)
-		with print_language(_lang(idioma)):
+		with print_language(_lang(idioma)), _read_only_jinja():
 			rendered = get_rendered_template(
 				doc=doc,
 				print_format=pf,
@@ -666,6 +708,11 @@ def guardar(name: str, html: str, css: str | None = None, modified: str | None =
 			frappe.TimestampMismatchError,
 		)
 	_syntax_check(html)
+	datos = {"operacion": "plantilla", "formato": pf.name, "html": html}
+	if css is not None:
+		datos["css"] = css
+	if _cambios(datos):
+		return {"name": pf.name, "modified": cstr(frappe.db.get_value("Print Format", pf.name, "modified"))}
 	pf.html = html
 	if css is not None:
 		pf.css = css
@@ -685,6 +732,8 @@ def duplicar(name: str, nuevo_nombre: str):
 	if nuevo == STANDARD or frappe.db.exists("Print Format", nuevo):
 		frappe.throw(_("Ya hay un formato con ese nombre."), frappe.DuplicateEntryError)
 	kind = kind_of(src)
+	if _cambios({"operacion": "copiar", "formato": src.name, "nuevo_nombre": nuevo}):
+		return {"name": nuevo, "kind": kind_of(frappe.get_doc("Print Format", nuevo))}
 	new = frappe.copy_doc(src)
 	new.name = nuevo
 	new.standard = "No"

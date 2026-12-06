@@ -10,7 +10,10 @@ validates them and writes the Version history. Nothing new runs unless the owner
 `crear` makes a Client Script switched off.
 
 Custom Fields have no on/off: hiding one only hides it in the form; its column, its data and
-the scripts or reports reading it stay. So they are listed and shown, never toggled here.
+the scripts or reports reading it stay. Where doco's change pipeline is installed
+(crm.api.cambios), the owner adds and edits custom fields and the properties of any field here, and
+every Client Script and custom field write goes through it: fenced, tried, versioned, undoable in
+Ajustes, Cambios del sistema. Without it, custom fields are listed and shown only.
 """
 
 import difflib
@@ -116,6 +119,12 @@ def _doctype(tipo, ptype="read"):
 			frappe.PermissionError,
 		)
 	return doctype
+
+
+def _pipeline():
+	from crm.api import cambios
+
+	return cambios.disponible()
 
 
 def motor_activo():
@@ -274,9 +283,9 @@ def lista(tipo: str, buscar: str | None = None, inicio: int | str = 0, limite: i
 		"filas": [_fila(tipo, row) for row in rows[:page]],
 		"total": total,
 		"hay_mas": len(rows) > page,
-		"puede_editar": tipo != "campos"
+		"puede_editar": (tipo != "campos" or _pipeline())
 		and bool(frappe.has_permission(doctype, "write")),  # nosemgrep: unchecked-frappe-permission-call
-		"puede_crear": tipo == "cliente"
+		"puede_crear": (tipo == "cliente" or (tipo == "campos" and _pipeline()))
 		and bool(frappe.has_permission(doctype, "create")),  # nosemgrep: unchecked-frappe-permission-call
 	}
 	if tipo == "servidor":
@@ -337,7 +346,12 @@ def versiones(doctype, name, doc=None):
 		limit_page_length=MAX_VERSIONS,
 	)
 	out = [
-		{"quien": _persona(row.owner), "cuando": cstr(row.creation), **resumen_version(doctype, row.data)}
+		{
+			"version": row.name,
+			"quien": _persona(row.owner),
+			"cuando": cstr(row.creation),
+			**resumen_version(doctype, row.data),
+		}
 		for row in rows
 	]
 	if doc is not None and len(rows) < MAX_VERSIONS:
@@ -393,6 +407,15 @@ def ver(tipo: str, name: str):
 	return out
 
 
+def _cambios(tipo, datos):
+	"""A write through doco's change pipeline, or None where it is not installed."""
+	from crm.api import cambios
+
+	if not cambios.disponible():
+		return None
+	return cambios.aplicar(tipo, datos)
+
+
 def _no_campos(tipo):
 	if tipo == "campos":
 		frappe.throw(
@@ -420,6 +443,10 @@ def activar(tipo: str, name: str, activo: int | str | bool, modificado: str | No
 	doc.check_permission("write")
 	_al_dia(doc, modificado)
 	on = activo in (True, 1, "1", "true", "True")
+	if tipo == "cliente" and _cambios(
+		"script", {"operacion": "encender" if on else "apagar", "script": doc.name}
+	):
+		return ver(tipo, name)
 	if tipo == "servidor":
 		doc.disabled = 0 if on else 1
 	else:
@@ -441,6 +468,10 @@ def guardar(tipo: str, name: str, codigo: str, modificado: str | None = None):
 	_al_dia(doc, modificado)
 	if cstr(doc.script) == codigo:
 		return ver(tipo, name)
+	if tipo == "cliente" and _cambios(
+		"script", {"operacion": "editar", "script": doc.name, "codigo": codigo}
+	):
+		return ver(tipo, name)
 	doc.script = codigo
 	doc.save(ignore_version=False)  # the history is the feature; Frappe skips it under tests
 	return ver(tipo, name)
@@ -459,6 +490,12 @@ def crear(tipo: str, datos: str | dict):
 	if not dt or not frappe.db.exists("DocType", dt):
 		frappe.throw(_("Elige el tipo de documento."), frappe.ValidationError)
 	view = "List" if datos.get("vista") in ("List", "lista") else "Form"
+	hecho = _cambios(
+		"script",
+		{"operacion": "crear", "doctype": dt, "vista": view, "nombre": datos.get("nombre"), "codigo": ""},
+	)
+	if hecho:
+		return ver(tipo, hecho["name"])
 	base = " ".join(_NAME.sub(" ", cstr(datos.get("nombre"))).split())[:80]
 	name = f"{dt}-{base}" if base else f"{dt}-{'lista' if view == 'List' else 'formulario'}"
 	candidate, n = name, 2
@@ -469,3 +506,129 @@ def crear(tipo: str, datos: str | dict):
 	)
 	doc.insert()
 	return ver(tipo, doc.name)
+
+
+# ── Custom fields and properties (through the change pipeline) ───────────────
+
+# properties of a field the owner adjusts here (doco cambios_reglas.FIELD_PROPS decides each change)
+PROPS_CAMPO = (
+	("label", "Etiqueta", "Data"),
+	("description", "Descripción", "Small Text"),
+	("hidden", "Oculto", "Check"),
+	("reqd", "Obligatorio", "Check"),
+	("bold", "En negritas", "Check"),
+	("in_list_view", "En la lista", "Check"),
+	("in_standard_filter", "Como filtro", "Check"),
+	("read_only", "Solo lectura", "Check"),
+	("print_hide", "No se imprime", "Check"),
+	("default", "Valor por omisión", "Data"),
+	("options", "Opciones (una por línea)", "Small Text"),
+)
+SIN_CANAL = (
+	"Los campos se cambian con los cambios del sistema, que este sitio no tiene; ábrelo en el escritorio."
+)
+
+
+def _requiere_canal():
+	_solo_dueno()
+	if not _pipeline():
+		frappe.throw(_(SIN_CANAL), frappe.ValidationError)
+
+
+@frappe.whitelist()
+def opciones_campo(doctype: str) -> dict:
+	"""For «Nuevo campo» and «Propiedades»: the record type's fields in order, with the properties of
+	each one the owner may adjust."""
+	_requiere_canal()
+	if not frappe.db.exists("DocType", doctype):
+		frappe.throw(_("Elige el tipo de documento."), frappe.ValidationError)
+	meta = frappe.get_meta(doctype)
+	campos = []
+	for df in meta.fields:
+		campos.append(
+			{
+				"fieldname": df.fieldname,
+				"label": _(df.label) if df.label else df.fieldname,
+				"fieldtype": df.fieldtype,
+				"propio": bool(df.get("is_custom_field")),
+				"valores": {p: df.get(p) for p, _l, _t in PROPS_CAMPO},
+			}
+		)
+	return {
+		"doctype": doctype,
+		"campos": campos,
+		"propiedades": [{"propiedad": p, "label": l, "tipo": t} for p, l, t in PROPS_CAMPO],
+		"tipos": sorted(set(TIPOS_CAMPO) - {"HTML", "Button", "Table", "Table MultiSelect"}),
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def crear_campo(datos: str | dict) -> dict:
+	"""A custom field of the business's own, through the pipeline."""
+	_requiere_canal()
+	datos = frappe.parse_json(datos) if isinstance(datos, str) else (datos or {})
+	hecho = _cambios("campo", {**datos, "operacion": "crear"})
+	return {**ver("campos", hecho["name"]), "cambio": hecho["cambio"]}
+
+
+@frappe.whitelist(methods=["POST"])
+def editar_campo(name: str, cambios: str | dict) -> dict:
+	_requiere_canal()
+	field = frappe.get_doc("Custom Field", cstr(name))
+	field.check_permission("write")
+	changes = frappe.parse_json(cambios) if isinstance(cambios, str) else (cambios or {})
+	hecho = _cambios(
+		"campo", {"operacion": "editar", "doctype": field.dt, "campo": field.fieldname, "cambios": changes}
+	)
+	return {**ver("campos", hecho["name"]), "cambio": hecho["cambio"]}
+
+
+@frappe.whitelist(methods=["POST"])
+def borrar_campo(name: str) -> dict:
+	_requiere_canal()
+	field = frappe.get_doc("Custom Field", cstr(name))
+	field.check_permission("delete")
+	hecho = _cambios("campo", {"operacion": "borrar", "doctype": field.dt, "campo": field.fieldname})
+	return {"ok": True, "cambio": hecho["cambio"]}
+
+
+@frappe.whitelist(methods=["POST"])
+def cambiar_propiedad(
+	doctype: str, propiedad: str, valor: str | int | None = None, campo: str | None = None
+) -> dict:
+	"""One property of a record type or of one of its fields (a Property Setter), through the pipeline."""
+	_requiere_canal()
+	hecho = _cambios(
+		"propiedad", {"doctype": doctype, "campo": campo, "propiedad": propiedad, "valor": valor}
+	)
+	return {"ok": True, "cambio": hecho["cambio"]}
+
+
+@frappe.whitelist(methods=["POST"])
+def restaurar(tipo: str, name: str, version: str) -> dict:
+	"""«Restaurar esta versión»: the Client Script's code as it was right after that version, as a
+	change of the pipeline (so it can be undone too)."""
+	if tipo != "cliente":
+		_solo_dueno()
+		frappe.throw(_("Aquí se restauran scripts de cliente."), frappe.ValidationError)
+	_requiere_canal()
+	doctype = _doctype(tipo, "write")
+	row = frappe.db.get_value("Version", cstr(version), ["ref_doctype", "docname", "data"], as_dict=True)
+	if not row or row.ref_doctype != doctype or row.docname != name:
+		frappe.throw(_("Esa versión no es de este script."), frappe.ValidationError)
+	try:
+		data = json.loads(row.data or "{}")
+	except ValueError:
+		data = {}
+	code = next(
+		(
+			c[2]
+			for c in data.get("changed") or []
+			if isinstance(c, list | tuple) and len(c) >= 3 and c[0] == "script"
+		),
+		None,
+	)
+	if code is None:
+		frappe.throw(_("Esa versión no cambió el código."), frappe.ValidationError)
+	hecho = _cambios("script", {"operacion": "editar", "script": name, "codigo": code})
+	return {**ver(tipo, name), "cambio": hecho["cambio"]}
