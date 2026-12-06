@@ -395,12 +395,35 @@ def _message(scope, metadata):
 		# A customer's voice note in words, when doco_marketing transcribed it.
 		"transcript": row.get("doco_transcript") or None,
 		"transcript_state": row.get("doco_transcript_state") or None,
-		# What a picture or document is, when doco read it (comprobantes_pago): one line and its state.
+		# What a picture, document or video is, when doco read it (comprobantes_pago): one line and its
+		# state, and whether an app proposed something with it for a person to decide.
 		**media_reading(row),
+		"media_proposal": media_proposal(scope.doctype, metadata.name, row),
 	}
 
 
 READING = ("doco_lectura_estado", "doco_lectura_tipo", "doco_lectura")
+
+
+def preview_text(message):
+	"""A queue row's one line for a message: what doco read in a picture, document or video
+	(«Foto del equipo: pantalla estrellada»), else its text («Imagen» when nothing read it)."""
+	return str(message.get("media_label") or message.get("content") or "")
+
+
+PROPOSAL = "Propuesta de Medio"
+
+
+def media_proposal(doctype, name, row):
+	"""Whether doco's reading left a proposal on this message (evidence for an order, a customer's
+	fiscal data); False on a site without doco."""
+	if not str(row.get("doco_lectura_estado") or "").startswith("Listo"):
+		return False
+	if row.get("doco_lectura_tipo") in (None, "", "comprobante_pago", "otro"):
+		return False
+	if not frappe.db.table_exists(PROPOSAL):
+		return False
+	return bool(frappe.db.exists(PROPOSAL, {"mensaje_doctype": doctype, "mensaje": name}))
 
 
 def _reading_fields(doctype):
@@ -663,7 +686,7 @@ def _reference_item(provider, account_id, peer, doc=None):
 		"materialized": bool(doc),
 		"control_state": doc.control_state if doc else "Human",
 		"human_owner": doc.human_owner if doc else None,
-		"preview": message["content"][:160] if message else "",
+		"preview": preview_text(message)[:160] if message else "",
 		"last_message_at": message["timestamp"] if message else None,
 	}
 
@@ -836,7 +859,7 @@ def list_threads(provider: str, account_id: str, cursor: str | None = None, limi
 			"materialized": bool(doc),
 			"control_state": doc.control_state if doc else "Human",
 			"human_owner": doc.human_owner if doc else None,
-			"preview": message["content"][:160] if message else "",
+			"preview": preview_text(message)[:160] if message else "",
 			"last_message_at": message["timestamp"] if message else None,
 			"labels": parse_labels(doc.get("labels")) if doc else [],
 			"snoozed_until": doc.get("snoozed_until") if doc else None,

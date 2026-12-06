@@ -4,7 +4,14 @@ import { call } from 'frappe-ui'
 const API = 'crm.api.conversation_threads.'
 // Cross-account queue views (crm.api.inbox.list_queue); 'account' is the per-account list.
 const QUEUE = 'crm.api.inbox.list_queue'
-export const QUEUE_VIEWS = ['account', 'mine', 'unassigned', 'all', 'snoozed']
+export const QUEUE_VIEWS = [
+  'account',
+  'mine',
+  'unassigned',
+  'all',
+  'snoozed',
+  'media',
+]
 const CONTROL = 'crm.api.conversations.apply_control'
 const VERIFY = 'crm.api.provider_control.verify'
 const errorType = (e) =>

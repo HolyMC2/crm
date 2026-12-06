@@ -199,6 +199,7 @@ const VIEWS = [
   { id: 'mine', label: 'Mías' },
   { id: 'unassigned', label: 'Sin asignar' },
   { id: 'snoozed', label: 'Pospuestas' },
+  { id: 'media', label: 'Medios sin atender' },
   { id: 'account', label: 'Por cuenta' },
 ]
 const SORTS = [
@@ -211,6 +212,7 @@ const EMPTY = {
   unassigned: 'No hay conversaciones esperando responsable.',
   all: 'No hay conversaciones abiertas que puedas ver.',
   snoozed: 'No hay conversaciones pospuestas.',
+  media: 'Nadie espera por una foto o un archivo.',
   waiting: 'Nadie espera respuesta en esta vista.',
 }
 

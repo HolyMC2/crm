@@ -581,6 +581,19 @@ describe('chatReadingSettings', () => {
         recibe: false,
       },
     ],
+    medios: [
+      {
+        tipo: 'foto_equipo',
+        etiqueta: 'Foto del equipo',
+        que_hace: 'Proponer al técnico agregarla a la evidencia de la orden',
+        activo: true,
+      },
+    ],
+    idioma: 'en',
+    idiomas: [
+      { value: 'en', label: 'English' },
+      { value: 'es-MX', label: 'Español (México)' },
+    ],
     roles: ['Accounts User', 'System Manager'],
     vision: true,
     puede_cambiar: true,
@@ -617,6 +630,44 @@ describe('chatReadingSettings', () => {
       expect(state3.call).toHaveBeenLastCalledWith(
         'doco.docoutils.comprobantes_pago.api.guardar_ajustes_lectura',
         { cambios: JSON.stringify({ linea_caja: 'Ventas' }) },
+      )
+    })
+
+    it('photos and files are read per line, each kind an app takes and the language are set by themselves', async () => {
+      await mount(AJUSTES)
+      const [ventas] = host.querySelectorAll('[data-chat-reading-medios]')
+      state3.call.mockResolvedValue(AJUSTES)
+      ventas.checked = false
+      ventas.dispatchEvent(new Event('change'))
+      await flush()
+      expect(state3.call).toHaveBeenLastCalledWith(
+        'doco.docoutils.comprobantes_pago.api.guardar_ajustes_lectura',
+        {
+          cambios: JSON.stringify({
+            lineas: [
+              { provider: 'WhatsApp', linea: 'Ventas', leer_medios: false },
+            ],
+          }),
+        },
+      )
+      const tipo = host.querySelector(
+        '[data-chat-reading-tipo="foto_equipo"] input',
+      )
+      expect(tipo.getAttribute('aria-label')).toBe('Foto del equipo')
+      tipo.checked = false
+      tipo.dispatchEvent(new Event('change'))
+      await flush()
+      expect(state3.call).toHaveBeenLastCalledWith(
+        'doco.docoutils.comprobantes_pago.api.guardar_ajustes_lectura',
+        { cambios: JSON.stringify({ medios: { foto_equipo: false } }) },
+      )
+      const idioma = host.querySelector('[data-chat-reading-idioma]')
+      idioma.value = 'es-MX'
+      idioma.dispatchEvent(new Event('change'))
+      await flush()
+      expect(state3.call).toHaveBeenLastCalledWith(
+        'doco.docoutils.comprobantes_pago.api.guardar_ajustes_lectura',
+        { cambios: JSON.stringify({ idioma: 'es-MX' }) },
       )
     })
 

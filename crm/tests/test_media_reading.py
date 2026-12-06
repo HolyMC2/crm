@@ -35,6 +35,13 @@ class TestMediaReading(unittest.TestCase):
 			api.media_reading(frappe._dict()), {"media_state": None, "media_kind": None, "media_label": None}
 		)
 
+	def test_a_queue_row_previews_what_the_reading_found(self):
+		self.assertEqual(
+			api.preview_text({"content": "Imagen", "media_label": "Foto del equipo: pantalla estrellada"}),
+			"Foto del equipo: pantalla estrellada",
+		)
+		self.assertEqual(api.preview_text({"content": "Imagen", "media_label": None}), "Imagen")
+
 	def test_without_doco_the_fields_are_not_asked_for(self):
 		with patch.object(frappe.db, "has_column", return_value=False):
 			self.assertEqual(api._reading_fields("WhatsApp Message"), [])

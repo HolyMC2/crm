@@ -1,6 +1,8 @@
-<!-- Under a picture or document in the thread: what doco's reading found
-     («comprobante de pago, $600.00, BBVA — en revisión») or that nobody
-     could read it. A payment proof opens its check card. -->
+<!-- Under a picture, document or video in the thread: what doco's reading
+     found («comprobante de pago, $600.00, BBVA — en revisión», «Foto del
+     equipo: pantalla estrellada») or that nobody could read it. A payment
+     proof opens its check card; a file an app proposed something with opens
+     that proposal. -->
 <template>
   <template v-if="chip">
     <button
@@ -12,6 +14,17 @@
       @click="sheet = true"
     >
       <span class="lucide-receipt size-4 flex-none" aria-hidden="true" />
+      <span class="min-w-0 [overflow-wrap:anywhere]">{{ chip.text }}</span>
+    </button>
+    <button
+      v-else-if="chip.propuesta"
+      type="button"
+      class="press mt-1.5 flex max-w-72 items-center gap-1.5 rounded-4 bg-[var(--muelle-secondary-container)] px-2.5 py-1.5 text-left text-sm text-[var(--muelle-on-secondary-container)]"
+      data-media-reading
+      data-media-proposal-open
+      @click="proposals = true"
+    >
+      <span class="lucide-sparkles size-4 flex-none" aria-hidden="true" />
       <span class="min-w-0 [overflow-wrap:anywhere]">{{ chip.text }}</span>
     </button>
     <p
@@ -30,6 +43,11 @@
       v-model:open="sheet"
       :mensaje="{ doctype, name }"
     />
+    <MediaProposalSheet
+      v-if="proposalsWanted"
+      v-model:open="proposals"
+      :mensaje="{ doctype, name }"
+    />
   </template>
 </template>
 
@@ -38,6 +56,9 @@ import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { lecturaChip } from './proofs'
 
 const ProofSheet = defineAsyncComponent(() => import('./ProofSheet.vue'))
+const MediaProposalSheet = defineAsyncComponent(
+  () => import('./MediaProposalSheet.vue'),
+)
 
 const props = defineProps({
   message: { type: Object, required: true },
@@ -50,5 +71,10 @@ const sheet = ref(false)
 const sheetWanted = ref(false)
 watch(sheet, (on) => {
   if (on) sheetWanted.value = true
+})
+const proposals = ref(false)
+const proposalsWanted = ref(false)
+watch(proposals, (on) => {
+  if (on) proposalsWanted.value = true
 })
 </script>

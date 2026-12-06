@@ -132,7 +132,23 @@ export function lecturaChip(message) {
   if (state.startsWith('Omitido') || state.startsWith('Error'))
     return { text: 'Sin leer', proof: false }
   if (!label) return null
-  return { text: label, proof: kind === 'comprobante_pago' }
+  return {
+    text: label,
+    proof: kind === 'comprobante_pago',
+    propuesta: kind !== 'comprobante_pago' && Boolean(message?.media_proposal),
+  }
+}
+
+const MEDIOS = 'doco.docoutils.comprobantes_pago.propuestas'
+
+/** What an app proposes with a customer's file (doco propuestas). */
+export function mediosApi(method, args = {}) {
+  return call(`${MEDIOS}.${method}`, args)
+}
+
+/** The customer's file of a proposal, for the people it is for. */
+export function propuestaArchivo(name) {
+  return `/api/method/${MEDIOS}.archivo?name=${encodeURIComponent(name)}`
 }
 
 export function proofMoney(proof) {

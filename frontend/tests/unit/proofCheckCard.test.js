@@ -211,7 +211,24 @@ describe('the proofs helpers', () => {
         doco_lectura_tipo: 'comprobante_pago',
         doco_lectura: 'comprobante de pago, $600.00',
       }),
-    ).toEqual({ text: 'comprobante de pago, $600.00', proof: true })
+    ).toEqual({
+      text: 'comprobante de pago, $600.00',
+      proof: true,
+      propuesta: false,
+    })
+    // a device photo an app proposed something with opens that proposal
+    expect(
+      lecturaChip({
+        media_state: 'Listo',
+        media_kind: 'foto_equipo',
+        media_label: 'Foto del equipo: pantalla estrellada — orden RO-00745',
+        media_proposal: true,
+      }),
+    ).toEqual({
+      text: 'Foto del equipo: pantalla estrellada — orden RO-00745',
+      proof: false,
+      propuesta: true,
+    })
     expect(lecturaChip({})).toBeNull()
   })
 })

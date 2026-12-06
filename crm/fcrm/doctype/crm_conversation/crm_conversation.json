@@ -29,6 +29,7 @@
   "away_notice_at",
   "last_customer_message_at",
   "awaiting_since",
+  "unhandled_media_at",
   "last_reply_at",
   "sla_alerted_at"
  ],
@@ -211,6 +212,14 @@
    "read_only": 1,
    "search_index": 1,
    "description": "The customer's first message after the last reply a person sent."
+  },
+  {
+   "fieldname": "unhandled_media_at",
+   "fieldtype": "Datetime",
+   "label": "Customer File Unhandled Since",
+   "read_only": 1,
+   "search_index": 1,
+   "description": "A picture, document or video the customer sent that nobody could read, or that the assistant handed to people. A person's reply after it clears it."
   },
   {
    "fieldname": "last_reply_at",

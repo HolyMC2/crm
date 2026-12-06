@@ -57101,8 +57101,8 @@ msgstr "1 renglón"
 msgid "{0} lines"
 msgstr "{0} renglones"
 #: frontend/src/components/Settings/Inbox/InboxSettingsPage.vue
-msgid "Payment proofs"
-msgstr "Comprobantes"
+msgid "Reading by line"
+msgstr "Lectura por línea"
 #: frontend/src/components/memoria/MemoriaSheet.vue
 msgid "Edit memory"
 msgstr "Editar memoria"

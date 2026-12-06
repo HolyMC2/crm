@@ -247,6 +247,18 @@ const routes = [
     },
   },
   {
+    // What an app proposes with a file a customer sent (Pendientes «Por aprobar»).
+    path: '/medios/:name',
+    name: 'MedioPropuesta',
+    component: () => import('@/pages/MedioPropuesta.vue'),
+    props: true,
+    meta: {
+      app: 'pendientes',
+      title: 'Pendientes',
+      ownPhoneHeader: true,
+    },
+  },
+  {
     path: '/proyectos',
     name: 'Proyectos',
     component: () => import('@/pages/Proyectos.vue'),

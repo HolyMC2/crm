@@ -361,7 +361,7 @@
            as the inbox's settings (one place, doco Ajustes de Lectura de Chats). -->
       <ChatReadingSettings
         v-if="proofsOn"
-        title="Comprobantes por chat"
+        title="Lectura por línea"
         data-ajustes-comprobantes
       />
 

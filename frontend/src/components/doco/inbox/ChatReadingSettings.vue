@@ -1,6 +1,8 @@
-<!-- «Comprobantes por chat»: per customer line, whether the pictures and
-     documents customers send are read and whether the customer hears «lo
-     estamos verificando» at once; the WhatsApp line whose QR the register
+<!-- «Lectura por línea»: per customer line, whether the payment proofs
+     customers send are read and whether the customer hears «lo estamos
+     verificando» at once, and whether every other photo, document and video
+     says what it is; what the shop's apps may propose with each kind of file
+     (evidence for an order, a customer's fiscal data); the WhatsApp line whose QR the register
      shows; the bank accounts customers pay into; who reviews the proofs, who
      hears first and the limits. One place for every tenant (doco Ajustes de
      Lectura de Chats): the inbox's settings and Bancos > Transferencias show
@@ -60,6 +62,35 @@
             :disabled="!data.puede_cambiar || busy"
             data-chat-reading-acuse
             @update:model-value="(v) => saveLine(l, { acuse_al_instante: v })"
+          />
+          <Switch
+            :model-value="l.leer_medios"
+            label="Leer fotos y archivos"
+            :disabled="!data.puede_cambiar || busy"
+            data-chat-reading-medios
+            @update:model-value="(v) => saveLine(l, { leer_medios: v })"
+          />
+        </li>
+      </ul>
+
+      <!-- What the shop's apps may do with each kind of file a line reads. -->
+      <ul
+        v-if="(data.medios || []).length"
+        class="divide-y divide-outline-gray-1 overflow-hidden rounded-6 bg-surface-gray-1"
+        data-chat-reading-tipos
+      >
+        <li
+          v-for="m in data.medios"
+          :key="m.tipo"
+          class="px-3 py-1"
+          :data-chat-reading-tipo="m.tipo"
+        >
+          <Switch
+            :model-value="m.activo"
+            :label="m.etiqueta"
+            :description="m.que_hace"
+            :disabled="!data.puede_cambiar || busy"
+            @update:model-value="(v) => save({ medios: { [m.tipo]: v } })"
           />
         </li>
       </ul>

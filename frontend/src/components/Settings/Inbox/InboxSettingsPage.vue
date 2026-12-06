@@ -98,7 +98,7 @@ const views = [
   { value: 'labels', label: __('Labels and macros') },
   // Payment proofs customers send by chat (doco): which lines read them.
   ...(proofsAvailable()
-    ? [{ value: 'lectura', label: __('Payment proofs') }]
+    ? [{ value: 'lectura', label: __('Reading by line') }]
     : []),
 ]
 const view = ref(takeInboxSettingsView() || 'service')

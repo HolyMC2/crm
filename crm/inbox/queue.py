@@ -1,12 +1,14 @@
 """The person's conversation queue across every account they can read: mine, unassigned,
-everything, snoozed, filtered by state, label and team; newest customer message first, or
-the customer waiting longest first."""
+everything, snoozed, «medios sin atender» (a customer's picture, document or video nobody
+could read or the assistant handed to people, until a person replies), filtered by state,
+label and team; newest customer message first, or the customer waiting longest first. A row's
+preview of a file is what its reading found in it."""
 
 import frappe
 from frappe import _
 from frappe.utils import cint
 
-VIEWS = {"mine", "unassigned", "all", "snoozed"}
+VIEWS = {"mine", "unassigned", "all", "snoozed", "media"}
 SORTS = {"recent", "waiting"}
 STATES = {"open": ["in", ["Human", "Paused", "Bot"]], "closed": "Closed", "any": None}
 SCAN = 200
@@ -27,6 +29,10 @@ def list_queue(view="mine", state="open", label=None, department=None, start=0, 
 	if view == "mine":
 		filters["human_owner"] = user
 	either = None
+	if view == "media":
+		if not waiting.media_ready():
+			return {"items": [], "next_start": None}
+		filters[waiting.MEDIA] = ["is", "set"]
 	if view == "unassigned":
 		# Nobody holds it and people answer it, a stopped assistant's conversation included.
 		people, either = waiting.people_filters()
@@ -75,6 +81,8 @@ def list_queue(view="mine", state="open", label=None, department=None, start=0, 
 		since = waiting.waiting_since(doc, replies)
 		if sort == "waiting" and not since:
 			continue
+		if view == "media" and not waiting.media_waiting(doc, replies):
+			continue
 		items.append(_item(doc, labels) | {"waiting_since": since})
 		if len(items) == size:
 			break
@@ -101,7 +109,7 @@ def _item(doc, labels):
 		visible = threads._first_visible(scope, doc.peer_id)
 		if visible:
 			message = threads._message(scope, visible)
-			preview, at = (message.get("content") or "")[:160], message.get("timestamp")
+			preview, at = threads.preview_text(message)[:160], message.get("timestamp")
 	except (frappe.PermissionError, frappe.DoesNotExistError):
 		pass
 	return {

@@ -605,6 +605,41 @@ class TestWaiting(_Inbox):
 			unassigned = [i["name"] for i in queue.list_queue("unassigned", limit=50)["items"]]
 		self.assertIn(self.conversation, unassigned)
 
+	def test_a_file_the_assistant_could_not_handle_puts_its_customer_with_people(self):
+		"""An assistant holds the chat and the customer's photo could not be read (or the assistant
+		handed it over): «Clientes esperando» and «Medios sin atender» raise it from that photo on,
+		with the wait counted from the photo, until a person replies."""
+		boss = self.user("boss", "Sales Manager", channel=False)
+		self.configure(sla_alerts_enabled=1, first_response_minutes=15)
+		t = now_datetime().replace(microsecond=0)
+		waiting.customer_wrote(self.conversation, t - timedelta(hours=3))
+		frappe.db.set_value(
+			control.DOCTYPE, self.conversation, {"control_state": "Bot", "automation_state": "Running"}
+		)
+		self.assertIsNone(waiting.waiting_since(self.doc(), {}), "the assistant answers")
+		waiting.media_unhandled(self.conversation, t - timedelta(minutes=20))
+		waiting.media_unhandled(self.conversation, t - timedelta(minutes=5))
+		self.assertEqual(get_datetime(waiting.waiting_since(self.doc(), {})), t - timedelta(minutes=20))
+		with self.as_user(boss):
+			media = [i["name"] for i in queue.list_queue("media", limit=50)["items"]]
+			unassigned = [i["name"] for i in queue.list_queue("unassigned", limit=50)["items"]]
+		self.assertIn(self.conversation, media)
+		self.assertIn(self.conversation, unassigned)
+		with patch("crm.integrations.webhooks.emit"):
+			waiting.alert_overdue()
+		texts = frappe.get_all(
+			"CRM Notification",
+			filters={"to_user": boss, "reference_name": self.conversation},
+			pluck="notification_text",
+		)
+		self.assertEqual(len(texts), 1)
+		self.assertIn("20", texts[0], "waited from the photo, not from the chat's first message")
+		# a person answered from the phone app
+		frappe.db.set_value(control.DOCTYPE, self.conversation, "last_reply_at", t - timedelta(minutes=1))
+		self.assertIsNone(waiting.waiting_since(self.doc(), waiting.last_replies([self.conversation])))
+		with self.as_user(boss):
+			self.assertNotIn(self.conversation, [i["name"] for i in queue.list_queue("media")["items"]])
+
 	def test_no_alerts_while_closed_or_when_turned_off(self):
 		self.take(self.one)
 		waiting.customer_wrote(self.conversation, now_datetime() - timedelta(minutes=20))

@@ -105,7 +105,11 @@
         <MediaReadingChip
           v-if="m.media_state"
           :message="{ ...m, name: m.id }"
-          doctype="Messenger Message"
+          :doctype="
+            conversation?.provider === 'WhatsApp'
+              ? 'WhatsApp Message'
+              : 'Messenger Message'
+          "
         />
         <!-- A customer's voice note in words (doco_marketing voice_notes). -->
         <p
