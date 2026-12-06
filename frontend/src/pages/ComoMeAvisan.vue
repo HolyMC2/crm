@@ -119,6 +119,23 @@
                 }}
               </li>
             </ol>
+            <div
+              v-else
+              class="flex min-h-14 items-center gap-3 px-4 py-2"
+              data-como-menu
+            >
+              <span
+                class="lucide-download size-5 flex-none text-ink-gray-7"
+                aria-hidden="true"
+              />
+              <span class="min-w-0 flex-1 text-base text-ink-gray-9">{{
+                __(
+                  'Install Muelle from the browser menu: Install app or Add to Home screen',
+                  null,
+                  'Avisos del equipo',
+                )
+              }}</span>
+            </div>
 
             <div class="px-4 py-2">
               <Switch

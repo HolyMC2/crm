@@ -56898,3 +56898,8 @@ msgstr "Cómo me avisan"
 msgctxt "Perfil"
 msgid "This phone and your channel"
 msgstr "Este teléfono y tu canal"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Install Muelle from the browser menu: Install app or Add to Home screen"
+msgstr "Instala Muelle desde el menú del navegador: Instalar app o Agregar a la pantalla principal"
