@@ -165,9 +165,9 @@ const decidida = computed(() => {
   const p = props.propuesta || {}
   const who = p.decidida_por || 'Alguien'
   if (p.estado === 'Aplicada')
-    return p.resultado?.name
-      ? `${who} lo hizo: ${p.resultado.name}.`
-      : `${who} lo hizo.`
+    return p.resultado_texto
+      ? `Lo hizo ${who}: ${p.resultado_texto}.`
+      : `Lo hizo ${who}.`
   return p.motivo ? `${who} la descartó: ${p.motivo}` : `${who} la descartó.`
 })
 

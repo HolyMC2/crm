@@ -84,7 +84,8 @@ describe('media proposal card', () => {
       estado: 'Aplicada',
       puede_decidir: false,
       decidida_por: 'Karla M.',
-      resultado: { doctype: 'Customer', name: 'Ana López' },
+      resultado: { doctype: 'Customer', name: 'CUST-0001' },
+      resultado_texto: 'datos fiscales actualizados',
     })
     host.querySelector('[data-media-proposal-si]').click()
     await flush()
@@ -94,7 +95,7 @@ describe('media proposal card', () => {
     )
     expect(
       host.querySelector('[data-media-proposal-decidida]').textContent.trim(),
-    ).toBe('Karla M. lo hizo: Ana López.')
+    ).toBe('Lo hizo Karla M.: datos fiscales actualizados.')
     expect(host.querySelector('[data-media-proposal-si]')).toBeNull()
   })
 
