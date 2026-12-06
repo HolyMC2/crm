@@ -12,7 +12,7 @@
   >
     <header class="flex items-start gap-3">
       <button
-        v-if="propuesta.archivo && propuesta.es_imagen"
+        v-if="propuesta.archivo && (propuesta.es_imagen || propuesta.es_video)"
         type="button"
         class="press size-16 flex-none overflow-hidden rounded-5 bg-surface-gray-3"
         aria-label="Ver archivo"
@@ -20,7 +20,17 @@
         data-media-proposal-foto
         @click="viewing = true"
       >
-        <img :src="url" alt="" class="size-full object-cover" />
+        <img
+          v-if="propuesta.es_imagen"
+          :src="url"
+          alt=""
+          class="size-full object-cover"
+        />
+        <span
+          v-else
+          class="lucide-play mx-auto block size-6 text-ink-gray-7"
+          aria-hidden="true"
+        />
       </button>
       <a
         v-else-if="propuesta.archivo"
@@ -31,11 +41,7 @@
         aria-label="Ver archivo"
         title="Ver archivo"
       >
-        <span
-          :class="propuesta.es_video ? 'lucide-play' : 'lucide-file-text'"
-          class="size-6"
-          aria-hidden="true"
-        />
+        <span class="lucide-file-text size-6" aria-hidden="true" />
       </a>
       <div class="min-w-0 flex-1">
         <p
@@ -109,7 +115,13 @@
     <MediaViewer
       v-if="viewing"
       v-model:open="viewing"
-      :items="[{ url, kind: 'image', thumb: url }]"
+      :items="[
+        {
+          url,
+          kind: propuesta.es_video ? 'video' : 'image',
+          thumb: propuesta.es_video ? undefined : url,
+        },
+      ]"
     >
       <template #caption>{{ propuesta.tipo }}</template>
     </MediaViewer>
