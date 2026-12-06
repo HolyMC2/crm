@@ -2,6 +2,11 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-05 — A screen may send the report it shows with an assistant turn (lane bonos-listas-tecnico, with taller, doco and boat; not deployed)
+
+- **Change:** `useAssistant.screenContext` passes a page's `report` ({kind, title, params, rows, detail}), cut as doco's `api.report_ctx` keeps it (30 rows, 60 records; a kind that is not a lowercase key sends none). Taller's «Listas por técnico» sends the same shape; no crm screen sends one yet.
+- **Tests:** `tests/unit/assistant.test.js` (+1). Rides the roll; no migrate. Rollback: revert.
+
 ## 2026-12-05 — Productos › «Claves SAT»: the SAT key goes once per product group (lane claves-sat, with erpnext_mexico_compliance, doco and boat; not deployed)
 
 - **Why:** a product without a SAT product or service key cannot be stamped, and doco-mirror has 0 of 9,476 products for sale with one; typing it product by product is thousands of edits. The fiscal app now lets a product take its group's key (or an ancestor group's).
