@@ -165,7 +165,6 @@
             <button
               type="button"
               :class="[chipClass(false), 'min-h-9']"
-              :aria-label="__('Another supplier', null, 'Lista')"
               :title="__('Another supplier', null, 'Lista')"
               data-lista-proveedor-chip
               @click="openProveedor"
