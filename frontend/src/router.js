@@ -1055,6 +1055,20 @@ const routes = [
       ownPhoneHeader: true,
     },
   },
+  {
+    // «Piezas en el taller» (taller.api.wip): every unit in a workshop WIP
+    // warehouse with its order, the orphans first. Before /inventario/:slug,
+    // as «movimientos», so «taller» is never read as a document list.
+    path: '/inventario/taller',
+    name: 'PiezasTaller',
+    component: () => import('@/pages/PiezasTaller.vue'),
+    meta: {
+      app: 'inventario',
+      title: 'Piezas en el taller',
+      listParent: 'Inventario',
+      ownPhoneHeader: true,
+    },
+  },
   ...documentosRoutes('/inventario/:slug', 'InventarioLista', 'inventario'),
   // Inmobiliaria (INMO-SH): the real-estate app's homes, queues, board and
   // records. The pages draw what inmobiliaria.api.shell answers.

@@ -168,6 +168,7 @@ import {
   readableDoctypes,
 } from '@/documentos/registry'
 import { moduleEnabled } from '@/vendor/muelle-shell/contracts'
+import { hasApp } from '@/utils/crmCapabilities'
 import { formatMoney } from '@/utils/display'
 import InventarioMovimientos from './InventarioMovimientos.vue'
 
@@ -277,6 +278,15 @@ const groups = computed(() => {
           label: 'Conteos del día',
           subtitle: conteos.value.on ? 'Encendidos' : 'Apagados',
           to: { name: 'InventarioConteos' },
+        })
+      // «Piezas en el taller»: the workshop's WIP units and their orders.
+      if (group.key === 'inventario' && hasApp('taller'))
+        items.push({
+          key: 'piezas-taller',
+          icon: 'lucide-wrench',
+          label: 'Piezas en el taller',
+          subtitle: 'De qué orden es cada pieza del taller',
+          to: { name: 'PiezasTaller' },
         })
       if (
         group.key === 'inventario' &&

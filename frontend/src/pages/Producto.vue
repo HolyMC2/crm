@@ -880,6 +880,75 @@
                               : __('Count asked of {0}', [pending.assigned_to])
                           }}</span
                         >
+                        <!-- A workshop WIP warehouse says whose each unit is
+                           («Piezas en el taller»): the orders that hold
+                           them, each a tap to its order, and the units no
+                           order holds with their one-tap fixes. -->
+                        <span
+                          v-if="row.wip"
+                          class="mt-1 block space-y-1"
+                          data-producto-wip
+                        >
+                          <template
+                            v-for="(line, i) in wipRowLines(row.wip)"
+                            :key="i"
+                          >
+                            <a
+                              v-if="line.kind === 'hold' && holdHref(line.hold)"
+                              :href="holdHref(line.hold)"
+                              class="block text-sm text-ink-gray-7 hover:underline"
+                              data-producto-wip-orden
+                              >{{ line.text
+                              }}<span
+                                v-if="line.hold.pending_confirm"
+                                class="text-ink-amber-7"
+                              >
+                                · por confirmar</span
+                              ></a
+                            >
+                            <span
+                              v-else-if="line.kind === 'hold'"
+                              class="block text-sm text-ink-gray-7"
+                              data-producto-wip-orden
+                              >{{ line.text }}</span
+                            >
+                            <span
+                              v-else-if="line.kind === 'orphan'"
+                              class="flex flex-wrap items-center gap-2"
+                              data-producto-wip-huerfana
+                            >
+                              <StatusChip :label="line.text" tone="warning" />
+                              <span
+                                v-if="line.since || line.entered"
+                                class="text-sm text-ink-gray-6"
+                                >{{
+                                  [line.since, line.entered]
+                                    .filter(Boolean)
+                                    .join(' · ')
+                                }}</span
+                              >
+                              <Button
+                                v-if="row.wip.can?.link"
+                                class="min-h-11 sm:min-h-7"
+                                label="Ligar a orden"
+                                data-producto-wip-ligar
+                                @click="wipFix(row, 'ligar')"
+                              />
+                              <Button
+                                v-if="row.wip.can?.bin"
+                                class="min-h-11 sm:min-h-7"
+                                label="A la tienda"
+                                data-producto-wip-tienda
+                                @click="wipFix(row, 'cajon')"
+                              />
+                            </span>
+                            <span
+                              v-else
+                              class="block text-sm text-ink-amber-7"
+                              >{{ line.text }}</span
+                            >
+                          </template>
+                        </span>
                       </template>
                       <!-- One row of actions: the minimum's, then the stock's. -->
                       <span
@@ -988,7 +1057,7 @@
                           />
                           <!-- «Registrar merma» on this store's pieces. -->
                           <Button
-                            v-if="mermaAction?.enabled && row.actual_qty > 0"
+                            v-if="mermaAction?.enabled && mermaPieces(row) > 0"
                             class="min-h-11 sm:min-h-7"
                             label="Merma"
                             :title="MERMA_HINT"
@@ -1889,7 +1958,7 @@
       :item="product.name"
       :item-name="product.item_name || product.name"
       :uom="product.stock_uom || ''"
-      :rows="data.stock?.rows || []"
+      :rows="mermaStockRows"
       :store="mermaStore"
       :action="mermaAction"
       :units="data.units || null"
@@ -1897,6 +1966,15 @@
       :lots="Boolean(product.has_batch_no)"
       @saved="mermaSaved"
       @refresh="load({ quiet: true })"
+    />
+    <!-- «Piezas en el taller»: link a unit no order holds, or send it back. -->
+    <WipFixSheet
+      v-if="wipPiece"
+      v-model:open="wipOpen"
+      :piece="wipPiece"
+      :start="wipMode"
+      :can="wipPiece.can"
+      @done="wipDone"
     />
     <!-- «Usar en la tienda»: loaded on first open. -->
     <EquipoSheet
@@ -1982,6 +2060,9 @@ const AjustarSheet = defineAsyncComponent(
 const MermaSheet = defineAsyncComponent(
   () => import('@/components/productos/MermaSheet.vue'),
 )
+const WipFixSheet = defineAsyncComponent(
+  () => import('@/components/taller/WipFixSheet.vue'),
+)
 const EquipoSheet = defineAsyncComponent(
   () => import('@/components/productos/EquipoSheet.vue'),
 )
@@ -2000,6 +2081,9 @@ const ProductoBar = defineAsyncComponent(
   () => import('@/components/productos/ProductoBar.vue'),
 )
 import { mermaDone } from '@/components/productos/merma'
+import { mermaRows, wipRowLines } from '@/utils/piezasTaller'
+import { tallerOrderHref } from '@/utils/repairOrders'
+import { documentRoute } from '@/documentos/registry'
 import { EQUIPO_HINT, equipoDone } from '@/components/productos/equipo'
 import MovementRow from '@/components/inventario/MovementRow.vue'
 import ProductInsights from '@/components/productos/ProductInsights.vue'
@@ -2284,6 +2368,40 @@ const mermaOpen = ref(false)
 const mermaMounted = ref(false)
 const mermaStore = ref('')
 const mermaAction = computed(() => action('merma') || null)
+// Merma from a workshop WIP warehouse takes only the units no order holds.
+const mermaStockRows = computed(() => mermaRows(data.value?.stock?.rows))
+function mermaPieces(row) {
+  return row.wip ? Number(row.wip.orphan) || 0 : Number(row.actual_qty) || 0
+}
+// «Piezas en el taller» on a WIP row: the order a unit is for, and the fixes
+// for a unit no order holds (taller.api.wip checks them again).
+function holdHref(hold) {
+  if (!hold?.readable || !hold.name) return ''
+  if (hold.doctype === 'Repair Order')
+    return tallerOrderHref(hold.name, product.value.item_name || 'Producto')
+  const to = documentRoute(hold.doctype, hold.name)
+  return to ? router.resolve(to).href : ''
+}
+const wipOpen = ref(false)
+const wipPiece = ref(null)
+const wipMode = ref('ligar')
+function wipFix(row, mode) {
+  wipPiece.value = {
+    warehouse: row.warehouse,
+    warehouse_label: row.label || row.warehouse,
+    item: product.value.name,
+    item_name: product.value.item_name || product.value.name,
+    orphan: row.wip.orphan,
+    uom: product.value.stock_uom,
+    can: row.wip.can || {},
+  }
+  wipMode.value = mode
+  wipOpen.value = true
+}
+async function wipDone({ message }) {
+  toast.success(message)
+  await load({ quiet: true })
+}
 function openMerma(row = null) {
   mermaStore.value = row?.warehouse || ''
   mermaMounted.value = true
