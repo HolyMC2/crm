@@ -2,6 +2,13 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-06 — «Hoy llegó» on Hoy; Avisos del asistente with Entradas, correo and push, the person's cap and «Ordenar mi correo» (lane resumen-diario, with doco and boat; not deployed)
+
+- **Hoy:** «Hoy llegó» (`components/hoy/HoyLlego.vue`, `utils/hoyLlego.js`, doco `ronda/api.hoy_llego`): what came in since yesterday, the same block the morning brief carries (each line opens its screen inside the app with the return to Hoy), and what waits with the same cards: «Hacerlo» runs the card as the person, the alarm puts it off until tomorrow's brief. Only where doco runs and the person has something there; a pull reads it again.
+- **Avisos del asistente** (no new screen): the «Entradas» area; channels WhatsApp, Telegram, Correo and Push, a channel that cannot be picked says why (their own conversation, the business's own mailbox), a chosen push without a phone set up links to «Cómo me avisan»; «Mis urgentes al día» for a manager; «Ordenar mi correo» switches each mailbox the person reads (doco `correo.api.set_agent`, the mailbox's own rule).
+- **Tests:** vitest `hoyLlego.test.js` (6), `asistenteAvisos.test.js` (+4), with `hoy`, `dailySpanish`, `spanishCatalog`, `translationCollisions` and the look guards green.
+- **Deploy:** frontend build. Rollback: revert.
+
 ## 2026-12-06 — Bancos › cuenta «Subir estado» and «Cómo llega», notice pairs, and «Por ligar» proposals with CFDI settings in Huecos fiscales (lane bancos-cfdi-intake, with erpnext_mexico_compliance, doco and boat; not deployed)
 
 - **Bancos › cuenta:** «Subir estado» (PDF, CSV, XLSX, ZIP, RAR, 7z or the bank's XML, to that account) and «Cómo llega» (`EstadoCanalSheet.vue`): notices, the last statement, what waits, and the statement by mail: the mailbox, the bank's exact sender (a search finds it in the mailbox), subject, usual day, warning days, the account's full number and the PDF password (Password fields, never shown back). Only for who handles statements (`can.estados`).
