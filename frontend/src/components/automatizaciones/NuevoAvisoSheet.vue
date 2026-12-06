@@ -6,7 +6,7 @@
        record. -->
   <BottomSheet
     v-model:open="open"
-    title="Nuevo aviso"
+    :title="aviso ? 'Editar aviso' : 'Nuevo aviso'"
     :subtitle="`Paso ${index + 1} de ${PASOS_AVISO.length} · ${paso.title}`"
     :dismissible="!busy"
     flush
@@ -429,6 +429,16 @@
 
     <template #actions>
       <button
+        v-if="aviso"
+        type="button"
+        :class="borrando ? BTN.danger : BTN.text"
+        :disabled="busy"
+        data-aviso-borrar
+        @click="borrar"
+      >
+        {{ borrando ? 'Borrar' : 'Borrar…' }}
+      </button>
+      <button
         type="button"
         :class="BTN.filled"
         :disabled="busy || Boolean(pendiente)"
@@ -440,7 +450,13 @@
           class="lucide-loader-circle size-5 animate-spin"
           aria-hidden="true"
         />
-        {{ paso.key === 'confirmar' ? 'Crear aviso' : 'Siguiente' }}
+        {{
+          paso.key === 'confirmar'
+            ? aviso
+              ? 'Guardar aviso'
+              : 'Crear aviso'
+            : 'Siguiente'
+        }}
       </button>
       <p
         v-if="pendiente && touched"
@@ -491,7 +507,10 @@ import {
 } from './automatizaciones'
 
 const open = defineModel('open', { type: Boolean, default: false })
-const emit = defineEmits(['created'])
+// `aviso`: an existing aviso built from these pickers, to edit (its steps come
+// filled; «Guardar aviso» saves it, «Borrar» removes it in two taps).
+const props = defineProps({ aviso: { type: String, default: '' } })
+const emit = defineEmits(['created', 'deleted'])
 
 const SI_NO = [
   { value: '1', label: 'Sí' },
@@ -741,8 +760,15 @@ async function crear() {
   busy.value = true
   error.value = ''
   try {
-    const row = await autoApi('crear_aviso', { datos: datosAviso(state) })
-    toast.success('Listo: el aviso quedó encendido.')
+    const row = props.aviso
+      ? await autoApi('editar_aviso', {
+          name: props.aviso,
+          datos: datosAviso(state),
+        })
+      : await autoApi('crear_aviso', { datos: datosAviso(state) })
+    toast.success(
+      props.aviso ? 'Aviso guardado.' : 'Listo: el aviso quedó encendido.',
+    )
     emit('created', row)
     open.value = false
   } catch (failure) {
@@ -761,10 +787,71 @@ watch(
 watch(index, () => {
   error.value = ''
 })
+const borrando = ref(false)
+
+async function borrar() {
+  if (!borrando.value) {
+    borrando.value = true
+    return
+  }
+  busy.value = true
+  try {
+    await autoApi('borrar_aviso', { name: props.aviso })
+    toast.success('Aviso borrado.')
+    emit('deleted', props.aviso)
+    open.value = false
+  } catch (failure) {
+    error.value = errorText(failure)
+  } finally {
+    busy.value = false
+    borrando.value = false
+  }
+}
+
+/** An existing aviso's pickers back into the steps (editing). */
+async function cargarAviso() {
+  try {
+    const data = await autoApi('aviso', { name: props.aviso })
+    const d = data?.datos
+    if (!d) {
+      error.value =
+        'Este aviso se hizo con código en el escritorio; aquí solo se enciende o se apaga.'
+      return
+    }
+    await elegirTipo({ doctype: d.doctype })
+    const o = opciones.value || {}
+    state.evento = d.evento
+    state.campo = d.campo || ''
+    state.dias = d.dias || 0
+    const campo = (o.condiciones || []).find(
+      (c) => c.fieldname === d.condicion?.campo,
+    )
+    state.condicion = campo
+      ? { campo, valor: String(d.condicion.valor ?? '') }
+      : null
+    state.destinatarios = {
+      roles: (o.roles || []).filter((r) =>
+        (d.destinatarios?.roles || []).includes(r.role),
+      ),
+      dueno: Boolean(d.destinatarios?.dueno),
+      campo:
+        (o.correos || []).find((c) => c.fieldname === d.destinatarios?.campo) ||
+        null,
+    }
+    state.canal = d.canal
+    state.asunto = d.asunto
+    state.mensaje = d.mensaje
+    index.value = 1
+  } catch (failure) {
+    error.value = errorText(failure)
+  }
+}
+
 watch(
   open,
   (value) => {
     if (value && !tipos.value.length) loadTipos()
+    if (value && props.aviso) cargarAviso()
   },
   { immediate: true },
 )

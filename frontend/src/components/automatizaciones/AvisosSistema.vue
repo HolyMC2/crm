@@ -65,6 +65,17 @@
                 }}{{ row.estandar ? ' · viene con el sistema' : '' }}
               </p>
             </div>
+            <button
+              v-if="!row.estandar"
+              type="button"
+              class="press rounded-full p-2 text-ink-gray-7"
+              :aria-label="`Editar ${row.titulo}`"
+              :title="`Editar ${row.titulo}`"
+              data-editar-aviso
+              @click="editing = row.name"
+            >
+              <span class="lucide-pencil size-5" aria-hidden="true" />
+            </button>
             <Interruptor
               :on="row.activo"
               :label="row.titulo"
@@ -133,6 +144,36 @@
       </li>
       <li>
         <ListRow
+          to="/automatizaciones/aprobaciones"
+          icon="lucide-git-pull-request-arrow"
+          title="Aprobaciones"
+          subtitle="Lo que espera a que alguien lo apruebe"
+        >
+          <template #trailing>
+            <span
+              class="lucide-chevron-right size-5 text-ink-gray-5"
+              aria-hidden="true"
+            />
+          </template>
+        </ListRow>
+      </li>
+      <li>
+        <ListRow
+          to="/automatizaciones/webhooks"
+          icon="lucide-webhook"
+          title="Webhooks"
+          subtitle="Avisa a otro sistema cuando algo pasa en un documento"
+        >
+          <template #trailing>
+            <span
+              class="lucide-chevron-right size-5 text-ink-gray-5"
+              aria-hidden="true"
+            />
+          </template>
+        </ListRow>
+      </li>
+      <li>
+        <ListRow
           to="/automatizaciones/repeticiones"
           icon="lucide-refresh-cw"
           title="Repeticiones"
@@ -152,6 +193,14 @@
       v-if="creating"
       v-model:open="creating"
       @created="created"
+    />
+    <NuevoAvisoSheet
+      v-if="editing"
+      :open="Boolean(editing)"
+      :aviso="editing"
+      @update:open="(value) => !value && (editing = '')"
+      @created="editado"
+      @deleted="borrado"
     />
   </section>
 </template>
@@ -174,6 +223,7 @@ const loading = ref(false)
 const error = ref('')
 const busy = ref('')
 const creating = ref(false)
+const editing = ref('')
 
 async function load() {
   loading.value = true
@@ -211,6 +261,15 @@ async function toggle(row, value) {
 
 function created(row) {
   if (row) rows.value = [row, ...rows.value]
+}
+
+function editado(row) {
+  if (!row) return
+  rows.value = rows.value.map((r) => (r.name === row.name ? row : r))
+}
+
+function borrado(name) {
+  rows.value = rows.value.filter((r) => r.name !== name)
 }
 
 onMounted(load)

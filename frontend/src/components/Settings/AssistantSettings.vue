@@ -178,6 +178,8 @@
         <Switch v-model="reportsOn" />
       </div>
       <div class="h-px border-t mx-2 border-outline-elevation-2" />
+      <AssistantCambios />
+      <div class="h-px border-t mx-2 border-outline-elevation-2" />
       <AssistantSupplierNames />
       <div class="h-px border-t mx-2 border-outline-elevation-2" />
       <AssistantMemories />
@@ -186,6 +188,7 @@
 </template>
 
 <script setup>
+import AssistantCambios from '@/components/Settings/AssistantCambios.vue'
 import AssistantMemories from '@/components/Settings/AssistantMemories.vue'
 import AssistantSupplierNames from '@/components/Settings/AssistantSupplierNames.vue'
 import {

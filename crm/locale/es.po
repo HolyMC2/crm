@@ -57472,3 +57472,38 @@ msgstr "Propuestas"
 #: frontend/src/components/archivos/HuecosFiscales.vue
 msgid "ZIP password"
 msgstr "Contraseña del ZIP"
+#: frontend/src/components/Settings/AssistantCambios.vue
+msgid "The assistant changes the system"
+msgstr "El asistente cambia el sistema"
+
+#: frontend/src/components/Settings/AssistantCambios.vue
+msgid "Changes per day"
+msgstr "Cambios por día"
+
+#: frontend/src/components/Settings/AssistantCambios.vue
+msgid "Changes per hour"
+msgstr "Cambios por hora"
+
+#: frontend/src/components/Settings/AssistantCambios.vue
+msgid "Notices to customers"
+msgstr "Avisos a clientes"
+
+#: frontend/src/components/Settings/AssistantCambios.vue
+msgid "See changes"
+msgstr "Ver cambios"
+
+#: frontend/src/components/Settings/AssistantCambios.vue
+msgid "Sign and save"
+msgstr "Firmar y guardar"
+
+#: frontend/src/components/Settings/AssistantCambios.vue
+msgid "Sign the change"
+msgstr "Firma el cambio"
+
+#: frontend/src/components/Settings/AssistantCambios.vue
+msgid "Propose on a card"
+msgstr "Proponer y confirmar"
+
+#: frontend/src/components/Settings/AssistantCambios.vue
+msgid "Signed and saved"
+msgstr "Firmado y guardado"

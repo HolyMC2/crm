@@ -35,7 +35,17 @@
           {{ detail.activo ? 'Activo' : 'Apagado' }}
         </label>
         <button
-          v-if="detail.puede_editar && !editing"
+          v-if="detail.puede_editar && !editing && tipo === 'campos'"
+          type="button"
+          :class="BTN.tonal"
+          data-testid="scripts-edit-field"
+          @click="emit('campo', detail)"
+        >
+          <span class="lucide-pencil size-4" aria-hidden="true" />
+          Editar
+        </button>
+        <button
+          v-if="detail.puede_editar && !editing && tipo !== 'campos'"
           type="button"
           :class="BTN.tonal"
           data-testid="scripts-edit"
@@ -138,14 +148,29 @@
         </h3>
         <ul class="divide-y divide-outline-gray-1">
           <li v-for="(version, index) in detail.versiones" :key="index">
-            <ListRow
-              icon="lucide-history"
-              :title="version.texto"
-              :subtitle="`${version.quien} · ${when(version.cuando)}`"
-              v-on="
-                version.diff?.length ? { click: () => toggleDiff(index) } : {}
-              "
-            />
+            <div class="flex items-center gap-2 pr-2">
+              <ListRow
+                class="min-w-0 flex-1"
+                icon="lucide-history"
+                :title="version.texto"
+                :subtitle="`${version.quien} · ${when(version.cuando)}`"
+                v-on="
+                  version.diff?.length ? { click: () => toggleDiff(index) } : {}
+                "
+              />
+              <button
+                v-if="
+                  detail.restaurable && version.version && version.diff?.length
+                "
+                type="button"
+                class="press inline-flex min-h-11 items-center rounded-full px-3 text-base text-ink-gray-8"
+                :disabled="busy"
+                data-testid="scripts-restore"
+                @click="emit('restaurar', version.version)"
+              >
+                Restaurar esta versión
+              </button>
+            </div>
             <pre
               v-if="open.has(index)"
               class="mx-4 mb-2 overflow-x-auto rounded-6 bg-surface-gray-1 px-3 py-2 font-mono text-sm leading-5"
@@ -194,7 +219,14 @@ const props = defineProps({
   assistant: { type: Boolean, default: false },
   busy: { type: Boolean, default: false },
 })
-const emit = defineEmits(['toggle', 'saved', 'explain', 'update:busy'])
+const emit = defineEmits([
+  'toggle',
+  'saved',
+  'explain',
+  'update:busy',
+  'campo',
+  'restaurar',
+])
 
 const editing = ref(false)
 const draft = ref('')

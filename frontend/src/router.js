@@ -1341,6 +1341,34 @@ const routes = [
     }),
   },
   {
+    path: '/automatizaciones/webhooks',
+    name: 'AutomatizacionesWebhooks',
+    component: () => import('@/pages/AutomatizacionesWebhooks.vue'),
+    meta: d12({
+      app: 'avisos',
+      title: 'Webhooks',
+      listParent: 'Disparadores',
+    }),
+  },
+  {
+    path: '/automatizaciones/aprobaciones',
+    name: 'AutomatizacionesAprobaciones',
+    component: () => import('@/pages/AutomatizacionesAprobaciones.vue'),
+    meta: d12({
+      app: 'avisos',
+      title: 'Aprobaciones',
+      listParent: 'Disparadores',
+    }),
+  },
+  {
+    // Ajustes › Cambios del sistema (doco cambios): every change to the
+    // configuration with its diff, «Deshacer» and «Probar otra vez».
+    path: '/ajustes/cambios',
+    name: 'CambiosSistema',
+    component: () => import('@/pages/CambiosSistema.vue'),
+    meta: d12({ app: 'avisos', title: 'Cambios del sistema' }),
+  },
+  {
     path: '/scripts',
     name: 'Scripts',
     component: () => import('@/pages/Scripts.vue'),

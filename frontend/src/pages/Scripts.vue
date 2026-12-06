@@ -6,8 +6,26 @@
     <div class="mx-auto w-full max-w-6xl space-y-4 px-4 pb-24 pt-3">
       <header class="flex flex-wrap items-center gap-3">
         <h1 class="flex-1 text-xl font-semibold text-ink-gray-9">Scripts</h1>
+        <template v-if="data?.puede_crear && tipo === 'campos'">
+          <button
+            type="button"
+            :class="BTN.text"
+            data-testid="scripts-adjust-field"
+            @click="campoSheet = { modo: 'propiedad', campo: null }"
+          >
+            Ajustar un campo
+          </button>
+          <button
+            type="button"
+            :class="BTN.tonal"
+            data-testid="scripts-new-field"
+            @click="campoSheet = { modo: 'crear', campo: null }"
+          >
+            Nuevo campo
+          </button>
+        </template>
         <button
-          v-if="data?.puede_crear"
+          v-else-if="data?.puede_crear"
           type="button"
           :class="BTN.tonal"
           data-testid="scripts-new"
@@ -124,10 +142,20 @@
           @toggle="askToggle"
           @saved="onSaved"
           @explain="explain"
+          @campo="(d) => (campoSheet = { modo: 'editar', campo: d })"
+          @restaurar="restaurar"
         />
       </div>
     </div>
 
+    <CampoSheet
+      v-if="campoSheet"
+      :open="Boolean(campoSheet)"
+      :modo="campoSheet.modo"
+      :campo="campoSheet.campo"
+      @update:open="(v) => !v && (campoSheet = null)"
+      @saved="campoGuardado"
+    />
     <ConfirmSheet
       :open="!!toggling"
       :copy="toggling?.copy"
@@ -196,7 +224,14 @@
   </div>
 </template>
 <script setup>
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  reactive,
+  ref,
+  watch,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'frappe-ui'
 import { BottomSheet, EmptyState, ListRow, Segmented } from '@/components/ui'
@@ -221,6 +256,11 @@ import {
   scriptsApi,
   toggleCopy,
 } from '@/components/scripts/scripts'
+
+const CampoSheet = defineAsyncComponent(
+  () => import('@/components/scripts/CampoSheet.vue'),
+)
+const campoSheet = ref(null)
 
 const route = useRoute()
 const router = useRouter()
@@ -429,6 +469,37 @@ async function create() {
     createError.value = errorText(e)
   } finally {
     creating.value = false
+  }
+}
+
+// ── Custom fields and «Restaurar esta versión», through Cambios del sistema ──
+async function campoGuardado(fresh) {
+  await load()
+  if (fresh?.name) {
+    detail.value = fresh
+    selected.value = fresh.name
+    remember()
+  } else {
+    detail.value = null
+    selected.value = ''
+  }
+}
+async function restaurar(version) {
+  if (!detail.value || busy.value) return
+  busy.value = detail.value.name
+  try {
+    const fresh = await scriptsApi('restaurar', {
+      tipo: tipo.value,
+      name: detail.value.name,
+      version,
+    })
+    detail.value = fresh
+    replaceRow(fresh)
+    toast.success('Restaurado. Lo deshaces en Cambios del sistema.')
+  } catch (e) {
+    toast.error(errorText(e))
+  } finally {
+    busy.value = ''
   }
 }
 
