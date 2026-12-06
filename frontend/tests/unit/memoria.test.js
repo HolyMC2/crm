@@ -69,8 +69,16 @@ vi.mock('@/components/ui', async () => {
             onChange: (e) => emit('update:modelValue', e.target.checked),
           }),
     },
-    StatusChip: { props: ['label'], setup: (props) => () => h('span', props.label) },
-    ListGroup: { setup: (_p, { slots }) => () => h('ul', slots.default?.()) },
+    StatusChip: {
+      props: ['label'],
+      setup: (props) => () => h('span', props.label),
+    },
+    ListGroup: {
+      setup:
+        (_p, { slots }) =>
+        () =>
+          h('ul', slots.default?.()),
+    },
     FilterChips: {
       props: ['modelValue', 'chips'],
       emits: ['update:modelValue'],
@@ -82,7 +90,10 @@ vi.mock('@/components/ui', async () => {
             props.chips.map((c) =>
               h(
                 'button',
-                { 'data-chip': c.value, onClick: () => emit('update:modelValue', c.value) },
+                {
+                  'data-chip': c.value,
+                  onClick: () => emit('update:modelValue', c.value),
+                },
                 c.label,
               ),
             ),
@@ -94,7 +105,11 @@ vi.mock('@/components/ui', async () => {
         (props, { slots }) =>
         () =>
           props.open
-            ? h('div', { role: 'dialog' }, [h('h2', props.title), slots.default?.(), slots.actions?.()])
+            ? h('div', { role: 'dialog' }, [
+                h('h2', props.title),
+                slots.default?.(),
+                slots.actions?.(),
+              ])
             : null,
     },
     chipClass: () => '',
@@ -108,6 +123,7 @@ import {
   amountText,
   editPayload,
   filterArgs,
+  memoryRecord,
   metaLine,
   recordLabel,
 } from '@/components/memoria/memoria'
@@ -145,7 +161,9 @@ function mount(component, props = {}) {
   app.mount(root)
 }
 const button = (label) =>
-  [...root.querySelectorAll('button')].find((b) => b.textContent.trim() === label)
+  [...root.querySelectorAll('button')].find(
+    (b) => b.textContent.trim() === label,
+  )
 const byTest = (id) => root.querySelector(`[data-testid="${id}"]`)
 
 afterEach(() => {
@@ -179,27 +197,72 @@ describe('memoria helpers', () => {
       confirmada: '2026-12-01',
       activa: false,
     }
-    expect(editPayload(ROW, draft)).toEqual({ memoria: 'MEM-0001', cifra: 40000, activa: 0 })
-    expect(editPayload(ROW, { ...draft, cifra: '' })).toMatchObject({ cifra: 0 })
+    expect(editPayload(ROW, draft)).toEqual({
+      memoria: 'MEM-0001',
+      cifra: 40000,
+      activa: 0,
+    })
+    expect(editPayload(ROW, { ...draft, cifra: '' })).toMatchObject({
+      cifra: 0,
+    })
     expect(
-      addPayload({ doctype: 'Supplier', name: 'X' }, { texto: ' hola ', cifra: '', alcance: 'mia' }),
-    ).toEqual({ doctype: 'Supplier', name: 'X', texto: 'hola', cifra: null, alcance: 'mia' })
+      addPayload(
+        { doctype: 'Supplier', name: 'X' },
+        { texto: ' hola ', cifra: '', alcance: 'mia' },
+      ),
+    ).toEqual({
+      doctype: 'Supplier',
+      name: 'X',
+      texto: 'hola',
+      cifra: null,
+      alcance: 'mia',
+    })
+  })
+
+  it('finds the Contacto record by its source or its doctype', () => {
+    expect(
+      memoryRecord({ source: 'supplier', name: 'Distribuidora Norte' }),
+    ).toEqual({
+      doctype: 'Supplier',
+      name: 'Distribuidora Norte',
+    })
+    expect(
+      memoryRecord({ doctype: 'Customer', name: 'Lucía', source: 'customer' }),
+    ).toEqual({
+      doctype: 'Customer',
+      name: 'Lucía',
+    })
+    expect(memoryRecord({ source: 'crm-lead', name: 'X' })).toBeNull()
+    expect(memoryRecord({ source: 'supplier' })).toBeNull()
+    expect(memoryRecord(null)).toBeNull()
   })
 
   it('filters every memory by the kind of record or none', () => {
     expect(filterArgs('', '')).toEqual({ todas: 1 })
-    expect(filterArgs('Supplier', ' norte ')).toEqual({ todas: 1, doctype: 'Supplier', texto: 'norte' })
+    expect(filterArgs('Supplier', ' norte ')).toEqual({
+      todas: 1,
+      doctype: 'Supplier',
+      texto: 'norte',
+    })
     expect(filterArgs('none', '')).toEqual({ todas: 1, doctype: '' })
   })
 })
 
 describe('RecordMemoria on a record page', () => {
   it('lists the record memories with their figure and edits one in a sheet', async () => {
-    state.replies.listar = { rows: [ROW], money: true, currency: 'MXN', can_add_shop: true }
+    state.replies.listar = {
+      rows: [ROW],
+      money: true,
+      currency: 'MXN',
+      can_add_shop: true,
+    }
     state.replies.editar = { name: 'MEM-0001' }
     mount(RecordMemoria, { doctype: 'Supplier', name: 'Distribuidora Norte' })
     await flush()
-    expect(state.calls[0]).toEqual(['listar', { doctype: 'Supplier', name: 'Distribuidora Norte' }])
+    expect(state.calls[0]).toEqual([
+      'listar',
+      { doctype: 'Supplier', name: 'Distribuidora Norte' },
+    ])
     expect(root.textContent).toContain('Solo le compro a crédito')
     expect(byTest('memoria-amount').textContent).toBe('$34,000.00')
     root.querySelector('[aria-label="Edit memory"]').click()
@@ -211,7 +274,10 @@ describe('RecordMemoria on a record page', () => {
     await flush()
     byTest('memoria-guardar').click()
     await flush()
-    expect(state.calls).toContainEqual(['editar', { memoria: 'MEM-0001', texto: 'A crédito, 30 días' }])
+    expect(state.calls).toContainEqual([
+      'editar',
+      { memoria: 'MEM-0001', texto: 'A crédito, 30 días' },
+    ])
     expect(state.calls.filter(([m]) => m === 'listar')).toHaveLength(2)
   })
 
@@ -228,7 +294,12 @@ describe('RecordMemoria on a record page', () => {
   })
 
   it('adds a memory for the record; who may not write the shop keeps it private', async () => {
-    state.replies.listar = { rows: [], money: false, currency: 'MXN', can_add_shop: false }
+    state.replies.listar = {
+      rows: [],
+      money: false,
+      currency: 'MXN',
+      can_add_shop: false,
+    }
     state.replies.agregar = { name: 'MEM-0002', downgraded: false }
     mount(RecordMemoria, { doctype: 'Customer', name: 'Lucía Ejemplo' })
     await flush()
@@ -246,12 +317,21 @@ describe('RecordMemoria on a record page', () => {
     await flush()
     expect(state.calls).toContainEqual([
       'agregar',
-      { doctype: 'Customer', name: 'Lucía Ejemplo', texto: 'Le gusta que le escriban', cifra: null, alcance: 'mia' },
+      {
+        doctype: 'Customer',
+        name: 'Lucía Ejemplo',
+        texto: 'Le gusta que le escriban',
+        cifra: null,
+        alcance: 'mia',
+      },
     ])
   })
 
   it('a memory the person may not change has no pencil and no bin', async () => {
-    state.replies.listar = { rows: [{ ...ROW, amount: null, can_edit: false }], money: false }
+    state.replies.listar = {
+      rows: [{ ...ROW, amount: null, can_edit: false }],
+      money: false,
+    }
     mount(RecordMemoria, { doctype: 'Supplier', name: 'Distribuidora Norte' })
     await flush()
     expect(root.querySelector('[aria-label="Edit memory"]')).toBeNull()
@@ -274,22 +354,30 @@ describe('RecordMemoria on a record page', () => {
     await flush()
     byTest('memoria-guardar').click()
     await flush()
-    expect(root.querySelector('[role="dialog"] [role="alert"]').textContent).toContain(
-      'No puedes ver ese proveedor',
-    )
+    expect(
+      root.querySelector('[role="dialog"] [role="alert"]').textContent,
+    ).toContain('No puedes ver ese proveedor')
   })
 })
 
 describe('AssistantMemories in Ajustes', () => {
   it('lists every memory with its record and filters by the kind of record', async () => {
-    state.replies.listar = { rows: [ROW], money: true, currency: 'MXN', all: true }
+    state.replies.listar = {
+      rows: [ROW],
+      money: true,
+      currency: 'MXN',
+      all: true,
+    }
     mount(AssistantMemories)
     await flush()
     expect(state.calls[0]).toEqual(['listar', { todas: 1 }])
     expect(root.textContent).toContain('Supplier Distribuidora Norte')
     root.querySelector('[data-chip="Customer"]').click()
     await flush()
-    expect(state.calls.at(-1)).toEqual(['listar', { todas: 1, doctype: 'Customer' }])
+    expect(state.calls.at(-1)).toEqual([
+      'listar',
+      { todas: 1, doctype: 'Customer' },
+    ])
     root.querySelector('[data-chip="none"]').click()
     await flush()
     expect(state.calls.at(-1)).toEqual(['listar', { todas: 1, doctype: '' }])

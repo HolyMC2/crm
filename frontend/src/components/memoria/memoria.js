@@ -7,6 +7,21 @@ export const API = 'doco.docoutils.assistant.memorias_api'
 // the records a memory may be about, in the order Ajustes filters them
 export const RECORD_DOCTYPES = ['Supplier', 'Customer', 'Item', 'Contact']
 
+// a Contacto page's own record names its kind by source; a linked one by its doctype
+const SOURCE_DOCTYPES = {
+  supplier: 'Supplier',
+  customer: 'Customer',
+  contact: 'Contact',
+}
+
+/** The record a Contacto page keeps memories for ({doctype, name}), or null. */
+export function memoryRecord(parent) {
+  const doctype = parent?.doctype || SOURCE_DOCTYPES[parent?.source] || ''
+  return ['Supplier', 'Customer', 'Contact'].includes(doctype) && parent?.name
+    ? { doctype, name: parent.name }
+    : null
+}
+
 export function recordChips() {
   return [
     { value: 'Supplier', label: __('Suppliers') },
@@ -71,9 +86,12 @@ export function editPayload(row, draft) {
   const text = String(draft.texto || '').trim()
   if (text !== (row.content || '')) out.texto = text
   const before = row.amount ?? ''
-  if (String(draft.cifra ?? '') !== String(before)) out.cifra = draft.cifra === '' ? 0 : draft.cifra
-  if ((draft.confirmada || '') !== (row.confirmed_on || '')) out.confirmada = draft.confirmada
-  if (Boolean(draft.activa) !== Boolean(row.active)) out.activa = draft.activa ? 1 : 0
+  if (String(draft.cifra ?? '') !== String(before))
+    out.cifra = draft.cifra === '' ? 0 : draft.cifra
+  if ((draft.confirmada || '') !== (row.confirmed_on || ''))
+    out.confirmada = draft.confirmada
+  if (Boolean(draft.activa) !== Boolean(row.active))
+    out.activa = draft.activa ? 1 : 0
   return out
 }
 

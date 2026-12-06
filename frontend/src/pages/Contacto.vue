@@ -959,6 +959,7 @@ import { agendaCreateRoute } from '@/composables/useAgenda'
 import { safeReturnPath } from '@/utils/ventasDocs'
 import { moduleEnabled } from '@/vendor/muelle-shell/contracts'
 import { hasApp } from '@/utils/crmCapabilities'
+import { memoryRecord } from '@/components/memoria/memoria'
 import {
   contactosApi,
   readRecord,
@@ -1529,11 +1530,7 @@ const followupParent = computed(() => {
 })
 // Suppliers, customers and contacts keep what the business told the assistant.
 const memoryParent = computed(() =>
-  hasApp('doco') &&
-  ['Supplier', 'Customer', 'Contact'].includes(followupParent.value.doctype) &&
-  followupParent.value.name
-    ? followupParent.value
-    : null,
+  hasApp('doco') ? memoryRecord(selectedSource.value || record.value) : null,
 )
 function addFollowup() {
   createFollowupLoaded.value = true
