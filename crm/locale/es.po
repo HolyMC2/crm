@@ -57675,3 +57675,7 @@ msgstr "Urgente"
 #: frontend/src/components/hoy/HoyLlego.vue
 msgid "Seen"
 msgstr "Ya lo vi"
+
+#: frontend/src/pages/AsistenteAvisos.vue
+msgid "Whoever runs this mailbox changes it."
+msgstr "Lo cambia quien administra este buzón."

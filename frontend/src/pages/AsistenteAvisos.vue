@@ -230,6 +230,9 @@
               <Switch
                 :model-value="box.ordena"
                 :label="__('Sort {0}', [box.name])"
+                :description="
+                  box.puede ? '' : __('Whoever runs this mailbox changes it.')
+                "
                 :disabled="!box.puede || busy.has(box.name)"
                 @update:model-value="(v) => sortMail(box, v)"
               />
