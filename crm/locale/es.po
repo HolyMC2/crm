@@ -56102,6 +56102,11 @@ msgstr "{0} productos"
 
 #: frontend/src/pages/ClavesSat.vue
 msgctxt "Claves SAT"
+msgid "Nothing for sale yet"
+msgstr "Aún sin productos a la venta"
+
+#: frontend/src/pages/ClavesSat.vue
+msgctxt "Claves SAT"
 msgid "Services"
 msgstr "Servicios"
 

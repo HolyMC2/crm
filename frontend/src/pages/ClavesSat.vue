@@ -374,7 +374,9 @@ function subtitle(row) {
   const parts = []
   if (row.faltan)
     parts.push(t('{0} without a key', [row.faltan.toLocaleString()]))
-  else parts.push(t('{0} products', [row.articulos.toLocaleString()]))
+  else if (row.articulos)
+    parts.push(t('{0} products', [row.articulos.toLocaleString()]))
+  else parts.push(t('Nothing for sale yet'))
   if (row.servicio) parts.push(t('Services'))
   if (row.padre) parts.push(t('in {0}', [row.padre]))
   return parts.join(', ')

@@ -171,6 +171,19 @@ const GRUPOS = [
     descripcion: 'Servicio de mantenimiento',
     servicio: true,
   },
+  {
+    grupo: 'Smartwatches',
+    padre: 'Celulares',
+    faltan: 0,
+    articulos: 0,
+    clave: null,
+    sugerida: {
+      clave: '54111500',
+      descripcion: 'Relojes de pulsera o bolsillo',
+      confianza: 'baja',
+      otras: [],
+    },
+  },
 ]
 
 describe('the SAT key helpers', () => {
@@ -184,7 +197,7 @@ describe('the SAT key helpers', () => {
         (r) => r.grupo,
       ),
     ).toEqual(['Fundas', 'Celulares', 'Pantallas'])
-    expect(visibleRows(GRUPOS, '', '')).toHaveLength(4)
+    expect(visibleRows(GRUPOS, '', '')).toHaveLength(GRUPOS.length)
     expect(matches(GRUPOS[0], 'acces')).toBe(true)
     expect(matches(GRUPOS[1], 'telefonos movil')).toBe(true)
     expect(matches(GRUPOS[1], 'fundas')).toBe(false)
@@ -307,7 +320,12 @@ describe('the SAT keys screen', () => {
       'Celulares',
       'Pantallas',
       'Reparación',
+      'Smartwatches',
     ])
+    // a group with nothing for sale yet can take its key before its products
+    const empty = el.querySelector('[data-claves-grupo="Smartwatches"]')
+    expect(empty.textContent).toContain('Nothing for sale yet')
+    expect(empty.querySelector('[data-claves-cambiar]')).not.toBeNull()
   })
 
   it('applies the accepted suggestions with the key each group had', async () => {
