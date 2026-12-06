@@ -97,7 +97,7 @@
           </option>
         </select>
       </label>
-      <div class="pt-2">
+      <div ref="groupsRow" class="pt-2" data-pc-grupos>
         <ChipGroup
           :model-value="allOr(form.groups)"
           :options="
@@ -162,10 +162,11 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { BottomSheet, ChipGroup, Segmented } from '@/components/ui'
 import AjustesSwitch from '@/components/ajustes/AjustesSwitch.vue'
 import { problemOf } from '@/composables/useCompras'
+import { scrollWithin } from '@/utils/scrollWithin'
 import DiasStepper from './DiasStepper.vue'
 import { pcApi } from './porComprar'
 
@@ -174,6 +175,9 @@ const props = defineProps({
   // opened by the off tile's switch on a shop with two or more stores: the
   // sheet starts switched on, «Recibe en» lit until it is chosen
   turnOn: { type: Boolean, default: false },
+  // 'groups': opened from the queue's «Más productos» row, the sheet shows
+  // the groups, which decide what the queue proposes
+  focus: { type: String, default: '' },
 })
 const emit = defineEmits(['update:open', 'saved'])
 
@@ -181,6 +185,7 @@ const view = ref(null)
 const form = ref(null)
 const problem = ref(null)
 const saving = ref(false)
+const groupsRow = ref(null)
 
 const weekOptions = computed(() =>
   (view.value?.options?.weeks || [4, 8, 12]).map((n) => ({
@@ -226,6 +231,10 @@ async function load() {
   try {
     view.value = await pcApi('settings')
     form.value = formOf(view.value)
+    if (props.focus === 'groups') {
+      await nextTick()
+      if (groupsRow.value) scrollWithin(groupsRow.value, { block: 'center' })
+    }
   } catch (error) {
     problem.value = problemOf(error)
   }

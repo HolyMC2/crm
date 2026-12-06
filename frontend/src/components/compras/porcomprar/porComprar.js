@@ -48,6 +48,40 @@ export async function putLines(
 
 export const SORTS = Object.freeze(['alcanza', 'vendido', 'quedan'])
 
+export const NO_SUPPLIER = 'sin-proveedor'
+
+/** Whether `search` narrows the queue (as `blocksOf` reads it). */
+export function searchOn(search) {
+  return Boolean(folded(search).trim())
+}
+
+/** The key a block is shown and remembered under (`data-pc-bloque`). */
+export function blockKey(supplier) {
+  return supplier || NO_SUPPLIER
+}
+
+/**
+ * The keys of the blocks that show their lines. While a search is typed, every
+ * block it found is open, and a tap during the search only lasts for it
+ * (`toggles`). Otherwise the person's own choice on this device wins
+ * (`remembered`), and a block nobody touched is folded when there are two or
+ * more, so the drafts and requests under the queue stay close.
+ */
+export function openBlocks(
+  blocks,
+  { remembered = {}, search = '', toggles = {} } = {},
+) {
+  const searching = searchOn(search)
+  const alone = blocks.length < 2
+  const open = new Set()
+  for (const block of blocks) {
+    const key = blockKey(block.supplier)
+    const chosen = searching ? toggles[key] : remembered[key]
+    if (typeof chosen === 'boolean' ? chosen : searching || alone) open.add(key)
+  }
+  return open
+}
+
 /** The quantity a line shows, in its purchase unit: what the worker typed,
  *  else what its purchase holds, else the proposal. */
 export function lineQty(line, typed = {}) {

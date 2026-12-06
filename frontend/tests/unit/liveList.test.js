@@ -46,7 +46,7 @@ async function connect() {
   await Promise.resolve()
   await Promise.resolve()
 }
-function mount(doctype, refresh) {
+function mount(doctype, refresh, extra = {}) {
   let live
   const app = createApp({
     setup() {
@@ -55,6 +55,7 @@ function mount(doctype, refresh) {
         hub,
         delay: 100,
         freshFor: 500,
+        ...extra,
       })
       return () => h('div')
     },
@@ -97,6 +98,14 @@ describe('live list', () => {
     socket.fire('list_update', save('Stock Entry', 'A', 'me@shop'))
     vi.advanceTimersByTime(150)
     expect(refresh).not.toHaveBeenCalled()
+  })
+
+  it('with ownSaves, a save under the worker’s own login refreshes too (the assistant, another tab)', () => {
+    const refresh = vi.fn()
+    mount('Purchase Order', refresh, { ownSaves: true })
+    socket.fire('list_update', save('Purchase Order', 'PO-1', 'me@shop'))
+    vi.advanceTimersByTime(150)
+    expect(refresh).toHaveBeenCalledTimes(1)
   })
 
   it('refreshes when a teammate saved in the same burst as the worker', () => {

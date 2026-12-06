@@ -33,6 +33,9 @@ vi.mock('vue-router', async () => {
   }
   return { useRoute: () => state.route, useRouter: () => state.router }
 })
+// Por comprar's queue listens through the live lists, whose stores need the
+// real router; the page's own live reloads are the hub above.
+vi.mock('@/composables/liveList', () => ({ useLiveList: () => ({}) }))
 vi.mock('@/composables/breakpoint', async () => {
   const { ref } = await import('vue')
   state.mobile = ref(false)

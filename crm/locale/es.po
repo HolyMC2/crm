@@ -11586,8 +11586,23 @@ msgstr "{0} productos"
 
 #: frontend/src/components/compras/porcomprar/PorComprarCola.vue
 msgctxt "PorComprar"
-msgid "Draft · {0} of {1}"
-msgstr "Borrador · {0} de {1}"
+msgid "Draft {0} of {1}"
+msgstr "Borrador {0} de {1}"
+
+#: frontend/src/components/compras/porcomprar/PorComprarCola.vue
+msgctxt "PorComprar"
+msgid "Fold all"
+msgstr "Plegar todo"
+
+#: frontend/src/components/compras/porcomprar/PorComprarCola.vue
+msgctxt "PorComprar"
+msgid "Open all"
+msgstr "Abrir todo"
+
+#: frontend/src/components/compras/porcomprar/PorComprarCola.vue
+msgctxt "PorComprar"
+msgid "More products"
+msgstr "Más productos"
 
 #: frontend/src/components/compras/porcomprar/PorComprarCola.vue
 msgctxt "PorComprar"

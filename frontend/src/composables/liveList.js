@@ -37,6 +37,9 @@ function sessionUser() {
  * @param refresh  reloads the list (keeps its size and position)
  * @param options.minIntervalMs  floor between two refreshes, for lists that
  *                 a busy shop changes all day (stock moves)
+ * @param options.ownSaves  also refresh on the worker's own saves, for a view
+ *                 that shows what the same login saves elsewhere (the
+ *                 assistant, another tab); the view skips its own writes
  * @returns {{ fresh: Ref<Set<string>>, mark: (before: string[], after: string[]) => void }}
  *   `fresh` holds the names that just appeared, for a short highlight.
  */
@@ -48,6 +51,7 @@ export function useLiveList(doctype, refresh, options = {}) {
     delay = LIVE_DELAY_MS,
     minIntervalMs = 0,
     freshFor = 2600,
+    ownSaves = false,
   } = options
   const current = () => {
     const value = typeof doctype === 'function' ? doctype() : unref(doctype)
@@ -65,6 +69,7 @@ export function useLiveList(doctype, refresh, options = {}) {
   function onBatch(batch) {
     if (batch.reason !== 'change' && socket && !socket.connected) return
     const mine =
+      !ownSaves &&
       !batch.full &&
       batch.names.length > 0 &&
       batch.names.every((name) => own.has(name))

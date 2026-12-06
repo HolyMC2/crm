@@ -26,7 +26,8 @@
     </div>
 
     <template v-else>
-      <!-- Sort chips, and the legend of each line's numbers. -->
+      <!-- Sort chips, then one island: fold or open every block, and the
+           owner's settings. -->
       <div class="flex flex-wrap items-center gap-x-2" data-pc-orden>
         <button
           v-for="chip in sortChips"
@@ -35,15 +36,38 @@
           :class="chipClass(sort === chip.value)"
           :aria-pressed="sort === chip.value"
           :data-pc-sort="chip.value"
-          @click="sort = chip.value"
+          @click="setSort(chip.value)"
         >
           <span :class="[chip.icon, 'size-4']" aria-hidden="true" />
           {{ chip.label }}
         </button>
         <button
+          v-if="blocks.length > 1"
+          type="button"
+          :class="[
+            'press ml-auto flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-7',
+            queue.can_configure ? '' : '-mr-2',
+          ]"
+          :aria-label="foldAllLabel"
+          :title="foldAllLabel"
+          data-pc-plegar-todo
+          @click="foldAll"
+        >
+          <span
+            :class="[
+              anyOpen ? 'lucide-chevrons-down-up' : 'lucide-chevrons-up-down',
+              'size-5',
+            ]"
+            aria-hidden="true"
+          />
+        </button>
+        <button
           v-if="queue.can_configure"
           type="button"
-          class="press -mr-2 ml-auto flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-7 hover:bg-surface-gray-2"
+          :class="[
+            'press -mr-2 flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-7',
+            blocks.length > 1 ? '' : 'ml-auto',
+          ]"
           :aria-label="__('Settings', null, 'PorComprar')"
           :title="__('Settings', null, 'PorComprar')"
           data-pc-ajustes
@@ -97,25 +121,44 @@
         </button>
       </div>
 
-      <!-- One tonal group per supplier: its header, then its products. -->
+      <!-- One tonal group per supplier. Its header row is the fold: the
+           supplier, the total, what it holds and its delivery days, with
+           «Agregar N» / «Revisar» beside the toggle, so both work folded. -->
       <section
         v-for="(block, index) in blocks"
         :key="block.key"
         class="space-y-0.5 overflow-hidden rounded-7"
         :aria-label="block.label || __('No supplier', null, 'PorComprar')"
-        :data-pc-bloque="block.supplier || 'sin-proveedor'"
+        :data-pc-bloque="blockKey(block.supplier)"
+        :data-pc-plegado="isOpen(block) ? undefined : ''"
       >
         <header
-          class="flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 bg-surface-gray-1 py-2 pl-3 pr-2"
+          :class="[
+            'relative min-h-16 bg-surface-gray-1 py-2 pl-3 pr-2',
+            wide ? 'pc-cabeza pc-cabeza-ancha' : 'pc-cabeza',
+          ]"
         >
+          <button
+            type="button"
+            class="state-layer absolute inset-0 size-full"
+            :aria-expanded="isOpen(block)"
+            :aria-controls="partId('lineas', index)"
+            :aria-labelledby="`${partId('nombre', index)} ${partId('importe', index)}`"
+            data-pc-plegar
+            @click="toggle(block)"
+          />
           <span
-            class="flex size-10 flex-none items-center justify-center rounded-full bg-surface-gray-3 text-sm font-semibold text-ink-gray-8"
+            class="pc-avatar pointer-events-none relative flex size-10 items-center justify-center rounded-full bg-surface-gray-3 text-sm font-semibold text-ink-gray-8"
             aria-hidden="true"
             >{{ block.supplier ? initials(block.label) : '?' }}</span
           >
-          <span class="min-w-0 flex-1 basis-40">
+          <span
+            :id="partId('nombre', index)"
+            class="pc-nombre pointer-events-none relative flex min-w-0 items-center gap-1"
+            aria-hidden="true"
+          >
             <span
-              class="block break-words text-base font-semibold text-ink-gray-9"
+              class="min-w-0 truncate text-base font-semibold text-ink-gray-9"
               >{{
                 block.supplier
                   ? block.label
@@ -123,66 +166,77 @@
               }}</span
             >
             <span
-              class="flex flex-wrap items-center gap-x-2 text-sm text-ink-gray-7"
-            >
-              <template v-if="!block.supplier">{{
-                productsText(block.entries.length)
-              }}</template>
-              <template v-else>
-                <span v-if="block.draft" data-pc-borrador>{{
+              :class="[
+                'lucide-chevron-down size-4 flex-none text-ink-gray-6 transition-transform motion-reduce:transition-none',
+                isOpen(block) ? '' : '-rotate-90',
+              ]"
+              aria-hidden="true"
+            />
+          </span>
+          <span
+            v-if="block.supplier && block.amount !== null"
+            :id="partId('importe', index)"
+            class="pc-importe num pointer-events-none relative text-base font-semibold tabular-nums text-ink-gray-9"
+            aria-hidden="true"
+            data-pc-importe
+            >{{ money(block.amount, block.currency) }}</span
+          >
+          <span
+            class="pc-meta pointer-events-none relative flex min-w-0 flex-wrap items-center gap-x-1.5 text-sm text-ink-gray-7"
+          >
+            <span data-pc-productos>{{ productsText(block.total) }}</span>
+            <template v-if="block.supplier">
+              <span aria-hidden="true">·</span>
+              <DiasStepper
+                v-if="leadOpen === block.supplier"
+                class="pointer-events-auto"
+                :model-value="leadDays(block)"
+                :large="false"
+                :max="365"
+                :label="__('Delivery days', null, 'PorComprar')"
+                data-pc-entrega-editar
+                @update:model-value="setLead(block, $event)"
+              />
+              <button
+                v-else-if="queue.can_configure"
+                type="button"
+                class="press pointer-events-auto -mx-2 inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-ink-gray-7 hover:bg-surface-gray-2"
+                :aria-label="
                   __(
-                    'Draft · {0} of {1}',
-                    [block.added, block.total],
+                    'Delivery days: {0}',
+                    [daysText(leadDays(block))],
                     'PorComprar',
                   )
-                }}</span>
-                <span
-                  v-if="block.amount !== null"
-                  class="num font-medium tabular-nums text-ink-gray-8"
-                  data-pc-importe
-                  >{{ money(block.amount, block.currency) }}</span
-                >
-                <DiasStepper
-                  v-if="leadOpen === block.supplier"
-                  :model-value="leadDays(block)"
-                  :large="false"
-                  :max="365"
-                  :label="__('Delivery days', null, 'PorComprar')"
-                  data-pc-entrega-editar
-                  @update:model-value="setLead(block, $event)"
-                />
-                <button
-                  v-else-if="queue.can_configure"
-                  type="button"
-                  class="press -mx-2 inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-ink-gray-7 hover:bg-surface-gray-2"
-                  :aria-label="
-                    __(
-                      'Delivery days: {0}',
-                      [daysText(leadDays(block))],
-                      'PorComprar',
-                    )
-                  "
-                  data-pc-entrega
-                  @click="leadOpen = block.supplier"
-                >
-                  <span class="lucide-truck size-4" aria-hidden="true" />
-                  {{ daysText(leadDays(block)) }}
-                </button>
-                <span
-                  v-else
-                  class="inline-flex items-center gap-1"
-                  data-pc-entrega
-                >
-                  <span class="lucide-truck size-4" aria-hidden="true" />
-                  {{ daysText(leadDays(block)) }}
-                </span>
-              </template>
-            </span>
+                "
+                data-pc-entrega
+                @click="leadOpen = block.supplier"
+              >
+                <span class="lucide-truck size-4" aria-hidden="true" />
+                {{ daysText(leadDays(block)) }}
+              </button>
+              <span
+                v-else
+                class="inline-flex items-center gap-1"
+                data-pc-entrega
+              >
+                <span class="lucide-truck size-4" aria-hidden="true" />
+                {{ daysText(leadDays(block)) }}
+              </span>
+            </template>
+            <template v-if="block.draft">
+              <span aria-hidden="true">·</span>
+              <span data-pc-borrador>{{
+                __('Draft {0} of {1}', [block.added, block.total], 'PorComprar')
+              }}</span>
+            </template>
           </span>
           <button
             v-if="block.draft"
             type="button"
-            :class="['press', index === 0 ? BTN.filled : BTN.tonal]"
+            :class="[
+              'pc-accion press relative',
+              index === 0 ? BTN.filled : BTN.tonal,
+            ]"
             data-pc-revisar
             @click="review(block)"
           >
@@ -191,7 +245,10 @@
           <button
             v-else-if="block.supplier && queue.can_add && block.open.length"
             type="button"
-            :class="['press', index === 0 ? BTN.filled : BTN.tonal]"
+            :class="[
+              'pc-accion press relative',
+              index === 0 ? BTN.filled : BTN.tonal,
+            ]"
             :disabled="busy.has(`block:${block.supplier}`)"
             data-pc-agregar
             @click="addBlock(block)"
@@ -209,50 +266,108 @@
           </button>
         </header>
 
-        <div
-          v-if="wide"
-          class="pc-fila bg-surface-gray-1 px-4 py-1.5 text-xs font-medium text-ink-gray-6"
-          aria-hidden="true"
-        >
-          <span>{{ __('Product', null, 'PorComprar') }}</span>
-          <span>{{ __('Lasts', null, 'PorComprar') }}</span>
-          <span class="text-right">{{ soldLabel }}</span>
-          <span class="text-right">{{ __('Left', null, 'PorComprar') }}</span>
-          <span class="text-right">{{ __('Coming', null, 'PorComprar') }}</span>
-          <span class="text-center">{{
-            __('Quantity', null, 'PorComprar')
-          }}</span>
-          <span />
-          <span v-if="!queue.quantities_only" class="text-right">{{
-            __('Price', null, 'PorComprar')
-          }}</span>
-          <span v-else />
-        </div>
+        <!-- Folded, a block keeps no line on the page. -->
+        <ExpandTransition>
+          <div
+            v-if="isOpen(block)"
+            :id="partId('lineas', index)"
+            class="space-y-0.5"
+            data-pc-lineas
+          >
+            <div
+              v-if="wide"
+              class="pc-fila bg-surface-gray-1 px-4 py-1.5 text-xs font-medium text-ink-gray-6"
+              aria-hidden="true"
+            >
+              <span>{{ __('Product', null, 'PorComprar') }}</span>
+              <span>{{ __('Lasts', null, 'PorComprar') }}</span>
+              <span class="text-right">{{ soldLabel }}</span>
+              <span class="text-right">{{
+                __('Left', null, 'PorComprar')
+              }}</span>
+              <span class="text-right">{{
+                __('Coming', null, 'PorComprar')
+              }}</span>
+              <span class="text-center">{{
+                __('Quantity', null, 'PorComprar')
+              }}</span>
+              <span />
+              <span v-if="!queue.quantities_only" class="text-right">{{
+                __('Price', null, 'PorComprar')
+              }}</span>
+              <span v-else />
+            </div>
 
-        <PorComprarLinea
-          v-for="entry in block.entries"
-          :key="entry.line.item"
-          :entry="entry"
-          :quantity="qtyOf(entry)"
-          :wide="wide"
-          :can-add="Boolean(queue.can_add)"
-          :busy="
-            busy.has(`line:${entry.line.item}`) ||
-            busy.has(`hide:${entry.line.item}`) ||
-            busy.has(`show:${entry.line.item}`)
-          "
-          :quantities-only="Boolean(queue.quantities_only)"
-          :currency="queue.currency || ''"
-          :cycle="Number(queue.cycle) || 14"
-          :sold-label="soldLabel"
-          @set-qty="setQty(entry, $event)"
-          @add="addLine(entry)"
-          @take-out="takeOut(entry)"
-          @open-sheet="openSheet(entry)"
-          @hide-for="hideFor(entry.line.struck, $event)"
-          @undo="unstrike(entry.line.struck)"
-        />
+            <PorComprarLinea
+              v-for="entry in block.entries"
+              :key="entry.line.item"
+              :entry="entry"
+              :quantity="qtyOf(entry)"
+              :wide="wide"
+              :can-add="Boolean(queue.can_add)"
+              :busy="
+                busy.has(`line:${entry.line.item}`) ||
+                busy.has(`hide:${entry.line.item}`) ||
+                busy.has(`show:${entry.line.item}`)
+              "
+              :quantities-only="Boolean(queue.quantities_only)"
+              :currency="queue.currency || ''"
+              :cycle="Number(queue.cycle) || 14"
+              :sold-label="soldLabel"
+              @set-qty="setQty(entry, $event)"
+              @add="addLine(entry)"
+              @take-out="takeOut(entry)"
+              @open-sheet="openSheet(entry)"
+              @hide-for="hideFor(entry.line.struck, $event)"
+              @undo="unstrike(entry.line.struck)"
+            />
+          </div>
+        </ExpandTransition>
       </section>
+
+      <!-- The lines past the queue's cap: the owner narrows the groups. -->
+      <button
+        v-if="queue.capped > 0 && queue.can_configure"
+        type="button"
+        class="state-layer flex min-h-14 w-full items-center gap-3 rounded-7 bg-surface-gray-1 pl-4 pr-3 text-left"
+        data-pc-mas
+        @click="openAjustes({ focus: 'groups' })"
+      >
+        <span
+          class="lucide-package-plus size-5 flex-none text-ink-gray-6"
+          aria-hidden="true"
+        />
+        <span class="min-w-0 flex-1 text-base text-ink-gray-9">{{
+          __('More products', null, 'PorComprar')
+        }}</span>
+        <span
+          class="num w-12 flex-none text-right text-base font-semibold tabular-nums text-ink-gray-9"
+          data-pc-mas-cuenta
+          >+{{ queue.capped }}</span
+        >
+        <span
+          class="lucide-chevron-right size-5 flex-none text-ink-gray-6"
+          aria-hidden="true"
+        />
+      </button>
+      <div
+        v-else-if="queue.capped > 0"
+        class="flex min-h-14 items-center gap-3 rounded-7 bg-surface-gray-1 pl-4 pr-3"
+        data-pc-mas
+      >
+        <span
+          class="lucide-package-plus size-5 flex-none text-ink-gray-6"
+          aria-hidden="true"
+        />
+        <span class="min-w-0 flex-1 text-base text-ink-gray-9">{{
+          __('More products', null, 'PorComprar')
+        }}</span>
+        <span
+          class="num w-12 flex-none text-right text-base font-semibold tabular-nums text-ink-gray-9"
+          data-pc-mas-cuenta
+          >+{{ queue.capped }}</span
+        >
+      </div>
 
       <!-- What was taken off the queue, back with one tap. -->
       <section
@@ -264,6 +379,7 @@
           type="button"
           class="state-layer flex min-h-14 w-full items-center gap-3 px-4 text-left"
           :aria-expanded="hiddenOpen"
+          data-pc-ocultos-abrir
           @click="toggleHidden"
         >
           <span
@@ -332,18 +448,30 @@
       v-if="queue.can_configure"
       v-model:open="ajustes.open"
       :turn-on="ajustes.turnOn"
+      :focus="ajustes.focus"
       @saved="settingsSaved"
     />
   </section>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+  useId,
+  watch,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { chipClass } from '@/components/ui/chipClass'
+import ExpandTransition from '@/components/ui/ExpandTransition.vue'
 import { initials } from '@/components/ui/host'
 import AjustesSwitch from '@/components/ajustes/AjustesSwitch.vue'
+import { useLiveList } from '@/composables/liveList'
 import {
+  LIVE_DOCTYPES,
   money,
   outcomeUnknown,
   problemOf,
@@ -354,15 +482,19 @@ import PorComprarLinea from './PorComprarLinea.vue'
 import ProveedorSheet from './ProveedorSheet.vue'
 import PorComprarAjustes from './PorComprarAjustes.vue'
 import {
+  blockKey,
   blocksOf,
   daysText,
   draftsShown,
   lineQty,
+  openBlocks,
   pcApi,
   proposedCount,
   putLines,
+  searchOn,
   shortDay,
 } from './porComprar'
+import { readPliegue, writePliegue } from './pliegue'
 
 const props = defineProps({
   search: { type: String, default: '' },
@@ -379,6 +511,9 @@ const BTN = Object.freeze({
     'ml-auto inline-flex h-10 flex-none items-center gap-1.5 rounded-full bg-[var(--muelle-secondary-container)] px-4 text-sm font-medium text-[var(--muelle-on-secondary-container)] disabled:opacity-50',
 })
 const SAVE_AFTER_MS = 600
+// A live save this soon after one of this screen's own writes is that write:
+// the screen already read the queue again after it.
+const OWN_WRITE_MS = 1500
 
 const queue = ref(null)
 const problem = ref(null)
@@ -392,7 +527,13 @@ const leadTyped = reactive({})
 const hiddenOpen = ref(false)
 const hiddenRows = ref(null)
 const sheet = reactive({ open: false, entry: null })
-const ajustes = reactive({ open: false, turnOn: false })
+const ajustes = reactive({ open: false, turnOn: false, focus: '' })
+// What this device remembers for the queue's company (pliegue.js), and the
+// taps made while a search is typed, which last only for that search.
+const company = ref(null)
+const remembered = ref({ open: {}, sort: '', hiddenOpen: false })
+const searchToggles = reactive({})
+const uid = useId()
 // One request id per pending write: asking again after a lost answer reuses it.
 const pending = {}
 const timers = {}
@@ -423,6 +564,27 @@ const blocks = computed(() =>
   }),
 )
 
+const opened = computed(() =>
+  openBlocks(blocks.value, {
+    remembered: remembered.value.open,
+    search: props.search,
+    toggles: searchToggles,
+  }),
+)
+const anyOpen = computed(() => opened.value.size > 0)
+const foldAllLabel = computed(() =>
+  anyOpen.value
+    ? __('Fold all', null, 'PorComprar')
+    : __('Open all', null, 'PorComprar'),
+)
+function isOpen(block) {
+  return opened.value.has(blockKey(block.supplier))
+}
+/** An id for the parts of a block header: a supplier's name may hold spaces. */
+function partId(part, index) {
+  return `${uid}-pc-${part}-${index}`
+}
+
 function productsText(n) {
   return n === 1
     ? __('1 product', null, 'PorComprar')
@@ -435,6 +597,47 @@ function leadDays(block) {
   return leadTyped[block.supplier] ?? block.lead
 }
 
+// ── what this device remembers ─────────────────────────────────────────────
+
+/** The queue's company decides which memory the screen reads. */
+function adopt(name) {
+  const key = name || ''
+  if (company.value === key) return
+  company.value = key
+  remembered.value = readPliegue(key)
+  sort.value = remembered.value.sort || 'alcanza'
+  hiddenOpen.value = remembered.value.hiddenOpen
+}
+function remember(change) {
+  remembered.value = writePliegue(company.value || '', change)
+}
+function setSort(value) {
+  sort.value = value
+  remember({ sort: value })
+}
+function setOpen(keys, value) {
+  if (searchOn(props.search)) {
+    for (const key of keys) searchToggles[key] = value
+    return
+  }
+  remember({ open: Object.fromEntries(keys.map((key) => [key, value])) })
+}
+function toggle(block) {
+  setOpen([blockKey(block.supplier)], !isOpen(block))
+}
+function foldAll() {
+  setOpen(
+    blocks.value.map((block) => blockKey(block.supplier)),
+    !anyOpen.value,
+  )
+}
+watch(
+  () => props.search,
+  () => {
+    for (const key of Object.keys(searchToggles)) delete searchToggles[key]
+  },
+)
+
 // ── reads ──────────────────────────────────────────────────────────────────
 
 let reading = 0
@@ -443,6 +646,7 @@ async function load() {
   try {
     const data = await pcApi('queue')
     if (ticket !== reading) return
+    if (data?.on) adopt(data.company)
     queue.value = data
     // what the server now holds needs no typed number of its own
     for (const line of data?.lines || [])
@@ -452,7 +656,7 @@ async function load() {
         Number(line.in_draft.qty) === typed[line.item]
       )
         delete typed[line.item]
-    if (hiddenOpen.value) loadHidden()
+    if (hiddenOpen.value && data?.hidden) loadHidden()
   } catch (error) {
     if (ticket !== reading) return
     problem.value = { ...problemOf(error), again: retryRead }
@@ -469,9 +673,37 @@ async function loadHidden() {
     problem.value = { ...problemOf(error), again: loadHidden }
   }
 }
-function onVisible() {
-  if (document.visibilityState === 'visible') load()
+// Reads nobody waits on (the tab shown again, a save elsewhere) share one
+// read in flight, and one more after it when another arrived meanwhile.
+let passive = null
+let rerun = false
+function reload() {
+  if (passive) {
+    rerun = true
+    return passive
+  }
+  passive = (async () => {
+    do {
+      rerun = false
+      await load()
+    } while (rerun)
+  })().finally(() => (passive = null))
+  return passive
 }
+function onVisible() {
+  if (document.visibilityState === 'visible') reload()
+}
+// A purchase, request, receipt or bill saved elsewhere changes what the queue
+// proposes: a teammate, or the assistant and another tab under the same login.
+let wroteAt = 0
+useLiveList(
+  LIVE_DOCTYPES,
+  () => {
+    if (!queue.value?.on || Date.now() - wroteAt < OWN_WRITE_MS) return
+    return reload()
+  },
+  { ownSaves: true },
+)
 
 watch(
   queue,
@@ -499,6 +731,7 @@ async function write(key, run, again) {
     return null
   } finally {
     busy.delete(key)
+    wroteAt = Date.now()
   }
 }
 
@@ -649,6 +882,7 @@ async function bringBack(row) {
 
 function toggleHidden() {
   hiddenOpen.value = !hiddenOpen.value
+  remember({ hiddenOpen: hiddenOpen.value })
   if (hiddenOpen.value) loadHidden()
 }
 
@@ -679,6 +913,9 @@ function pickSupplier(supplier) {
   if (!line || line.in_draft) return
   if (supplier === line.supplier) delete picks[line.item]
   else picks[line.item] = supplier
+  // the line shows in the block it moved to
+  const key = blockKey(supplier)
+  if (!opened.value.has(key)) setOpen([key], true)
 }
 
 function review(block) {
@@ -689,8 +926,8 @@ function review(block) {
   })
 }
 
-function openAjustes({ turnOn = false } = {}) {
-  Object.assign(ajustes, { open: true, turnOn })
+function openAjustes({ turnOn = false, focus = '' } = {}) {
+  Object.assign(ajustes, { open: true, turnOn, focus })
 }
 async function turnOn() {
   if (queue.value?.needs_receive_at) return openAjustes({ turnOn: true })
@@ -719,6 +956,44 @@ defineExpose({ load })
 </script>
 
 <style scoped>
+/* A block's header row. Phone: the name and the total, then what it holds
+   with «Agregar N» under the total. Wide: the button spans both lines. The
+   toggle covers the row under its parts; only the delivery days and the
+   button take the pointer themselves. */
+.pc-cabeza {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+  grid-template-areas:
+    'avatar nombre importe'
+    'avatar meta accion';
+  column-gap: 0.75rem;
+  row-gap: 0.125rem;
+  align-items: center;
+}
+.pc-cabeza-ancha {
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'avatar nombre importe accion'
+    'avatar meta meta accion';
+}
+.pc-avatar {
+  grid-area: avatar;
+}
+.pc-nombre {
+  grid-area: nombre;
+}
+.pc-importe {
+  grid-area: importe;
+  justify-self: end;
+}
+.pc-meta {
+  grid-area: meta;
+}
+.pc-accion {
+  grid-area: accion;
+  justify-self: end;
+}
+
 /* The desktop table of a block: product, lasts, sold, left, coming,
    quantity, add, price. Scoped: keeps the global sheet in budget. */
 .pc-fila {
