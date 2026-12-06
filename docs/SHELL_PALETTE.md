@@ -220,6 +220,6 @@ place), the Sugerencia lines, record tools, Compras Surtido. All of them show or
 `shell_api.status` says yes; the boot asks it once (`assistantDoor.js`). No floating bubble
 (`shell-program/design/ASSISTANT.md`).
 
-Tests: `frontend/tests/unit/shellPalette.test.js`, `deskPalette.test.js`, `paletteReach.test.js`
-(the match rule and the kept copy), `paletteCalc.test.js`, `visited.test.js`,
-`muelleShell.test.js` (doors), `crm/tests/test_shell_palette.py`.
+Tests: `frontend/tests/unit/shell.test.js`, `deskPalette.test.js`, `palette.test.js`
+(the match rule, the kept copy and the calculator), `nav.test.js` (visited),
+`muelleShell.test.js` (doors), `crm/tests/test_shell_boot.py`.

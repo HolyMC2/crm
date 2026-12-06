@@ -118,7 +118,7 @@ vi.mock('@/components/ui', async (importOriginal) => {
 })
 
 // The door to «Solicitudes de clientes» makes its own read
-// (solicitudesClientesPage.test.js covers it).
+// (prospectos.test.js covers it).
 vi.mock('@/components/solicitudesClientes/SolicitudesDoor.vue', async () => {
   const { h } = await import('vue')
   return {

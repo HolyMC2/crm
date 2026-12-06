@@ -61,4 +61,4 @@ saved layout) still raises, so a broken shell is never hidden behind a half-empt
 instead of breaking the page render.
 
 Tests: `crm/tests/test_shell_boot.py` (the contract) and
-`crm/tests/test_shell_boot_resilience.py` (raising builders).
+`crm/tests/test_shell_boot.py` (raising builders).

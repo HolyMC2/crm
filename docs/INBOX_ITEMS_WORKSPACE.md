@@ -62,7 +62,7 @@ Settings defaults using its existing Individual group and Mexico territory.
 Production rollout requires all three app changes plus checking these prerequisites
 on each target tenant. Do not enable the parallel native ERPNext CRM bridge.
 
-Validation: `frontend/tests/unit/itemPicker.test.js`, `frontend/tests/unit/itemWorkspace.test.js`,
+Validation: `frontend/tests/unit/item.test.js` (picker and workspace),
 `doco_marketing.tests.test_item_workspace`, and
 `doco.docoutils.test_customer_tree_defaults`. Backend workflow tests use synthetic
 non-stock items and roll back all documents; they do not submit invoices or send messages.

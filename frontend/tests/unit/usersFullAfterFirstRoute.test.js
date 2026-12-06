@@ -1,3 +1,4 @@
+// @vitest-environment node
 // A System Manager's full user list fetches after the first route has settled,
 // not inside the first screen's own read window; other roles never ask for it.
 import { beforeEach, describe, expect, it, vi } from 'vitest'

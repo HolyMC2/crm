@@ -1,3 +1,4 @@
+// @vitest-environment node
 // Rules about the /crm source that no behaviour spec can see, read once from
 // src/ and checked here (AGENTS.md «Rules and what enforces them»). A failure
 // names the file and line to change. The whole-SPA es-MX scan of literal
@@ -422,6 +423,24 @@ describe('es-MX copy the whole-SPA scan cannot see', () => {
       never: /LFT|art\.|\(/,
     },
     { msgid: 'Forms and surveys', reads: /^Formularios y encuestas$/ },
+    { msgid: 'Settings', context: 'Encuestas', reads: /^Ajustes$/ },
+    {
+      msgid: 'No answers yet in this period.',
+      context: 'Encuestas',
+      reads: /^Todavía no hay respuestas en este periodo\.$/,
+    },
+    { msgid: 'Mine', context: 'Garantías', reads: /^Míos$/ },
+    // Pendientes names where its follow-ups come from in shop words
+    {
+      msgid:
+        'Your follow-ups from Contactos, Ventas and other records in one list',
+      reads: /^Tus seguimientos de Contactos, Ventas/,
+      never: /\bDesk\b/,
+      calls: [
+        'pages/Pendientes.vue',
+        "__('Your follow-ups from Contactos, Ventas and other records in one list')",
+      ],
+    },
   ])(
     '«$msgid» [$context] reads as chosen',
     ({ msgid, context, reads, never, calls }) => {

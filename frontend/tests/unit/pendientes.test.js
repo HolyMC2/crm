@@ -1,5 +1,14 @@
-import { describe, expect, it } from 'vitest'
 import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
+import {
+  boardColumn,
   countText,
   datePresets,
   dueText,
@@ -13,207 +22,997 @@ import {
   sourceFromSlug,
   toQuery,
 } from '@/composables/usePendientes'
-import { isNeutralModule } from '@/composables/muelleShell'
+import { isNeutralModule, shellBoot } from '@/composables/muelleShell'
+import { createApp, h, nextTick, reactive } from 'vue'
+import { call } from 'frappe-ui'
+import DayPeek from '@/components/pendientes/DayPeek.vue'
+import { freeHours, peekItems } from '@/components/pendientes/dayPeek'
+import { isBar } from '@/components/agenda/agendaGrid'
+import { moveTaskTo, taskToEvent } from '@/composables/useAgenda'
+import PendienteRow from '@/components/pendientes/PendienteRow.vue'
+import PendientesBoard from '@/components/pendientes/PendientesBoard.vue'
+import CreateDialog from '@/components/pendientes/CreateDialog.vue'
+import RecordPendientes from '@/components/pendientes/RecordPendientes.vue'
+import { useStubs } from './helpers/mockSwitch.js'
 
-describe('Pendientes URL state', () => {
-  it('round-trips list state and drops defaults', () => {
-    const state = parseQuery({
-      segment: 'today',
-      q: ' cotización ',
-      source: 'CRM Task',
-      priority: 'High',
-      from: '2026-10-01',
-      to: '2026-10-07',
-    })
-    expect(state).toEqual({
-      segment: 'today',
-      q: 'cotización',
-      source: 'CRM Task',
-      priority: 'High',
-      from: '2026-10-01',
-      to: '2026-10-07',
-    })
-    expect(toQuery(state)).toEqual({
-      segment: 'today',
-      q: 'cotización',
-      source: 'CRM Task',
-      priority: 'High',
-      from: '2026-10-01',
-      to: '2026-10-07',
-    })
-    expect(toQuery(parseQuery({}))).toEqual({})
-    // The desktop board is part of the list state; approvals have none.
-    expect(
-      toQuery(parseQuery({ segment: 'delegated', view: 'board' })),
-    ).toEqual({ segment: 'delegated', view: 'board' })
-    expect(parseQuery({ segment: 'approve', view: 'board' }).view).toBe(
-      undefined,
-    )
-  })
-  it('rejects unknown segments, sources and malformed dates', () => {
-    expect(
-      parseQuery({
-        segment: 'everything',
-        source: 'Event',
-        priority: 'Urgent',
-        from: '01/10/2026',
-        q: ['a'],
-      }),
-    ).toEqual({
-      segment: 'mine',
-      q: '',
-      source: 'all',
-      priority: '',
-      from: '',
-      to: '',
-    })
-  })
-  it('maps state to the queue service arguments', () => {
-    expect(queueArgs(parseQuery({ segment: 'done', q: 'x' }), 30)).toEqual({
-      segment: 'done',
-      search: 'x',
-      source: 'all',
-      priority: '',
-      date_from: '',
-      date_to: '',
-      start: 30,
-      page_length: 30,
-    })
-  })
-  it("narrows other people's work to one person, and nothing else", () => {
-    const team = parseQuery({ segment: 'team', person: ' ana@shop.test ' })
-    expect(team.person).toBe('ana@shop.test')
-    expect(toQuery(team)).toEqual({ segment: 'team', person: 'ana@shop.test' })
-    expect(queueArgs(team)).toMatchObject({
-      segment: 'team',
-      assignee: 'ana@shop.test',
-    })
-    expect(
-      queueArgs(parseQuery({ segment: 'delegated', person: 'ana@shop.test' })),
-    ).toMatchObject({ assignee: 'ana@shop.test' })
-    // My own lists have no person: an old link drops it.
-    const mine = parseQuery({ segment: 'mine', person: 'ana@shop.test' })
-    expect(mine.person).toBe(undefined)
-    expect(queueArgs(mine)).not.toHaveProperty('assignee')
-    expect(toQuery({ ...team, segment: 'done' })).toEqual({ segment: 'done' })
-  })
-  it('hides the sales team list without CRM task access', () => {
-    expect(segmentEntries().map((e) => e.value)).not.toContain('team')
-    expect(segmentEntries({ team: true }).map((e) => e.value)).toContain('team')
-  })
-})
-
-describe('Pendientes routes', () => {
-  it('redirects both CRM task lists into Pendientes', () => {
-    expect(legacyTasksRoute({ path: '/tasks', query: {} })).toEqual({
-      name: 'Pendientes',
-      query: {},
-    })
-    expect(
-      legacyTasksRoute({ path: '/tasks/view/kanban', query: { view: 'V' } }),
-    ).toEqual({ name: 'Pendientes', query: { segment: 'team' } })
-  })
-  it('opens the linked CRM Task a legacy link selected, keeping its scope', () => {
-    // LinkedDocsListView still links /crm/tasks/view?open=<task>.
-    expect(
-      legacyTasksRoute({ path: '/tasks/view', query: { open: '73' } }),
-    ).toEqual({
-      name: 'Pendiente',
-      params: { source: 'crm-task', name: '73' },
-      query: { list: 'segment=team' },
-    })
-    expect(legacyTasksRoute({ path: '/tasks', query: { open: '9' } })).toEqual({
-      name: 'Pendiente',
-      params: { source: 'crm-task', name: '9' },
-      query: {},
-    })
-    expect(
-      legacyTasksRoute({ path: '/tasks/view', query: { open: '../x' } }),
-    ).toEqual({ name: 'Pendientes', query: { segment: 'team' } })
-  })
-  it('keeps the native source in the record URL', () => {
-    expect(
-      pendienteRoute({ doctype: 'CRM Task', name: 42 }, { list: 'q=a' }),
-    ).toEqual({
-      name: 'Pendiente',
-      params: { source: 'crm-task', name: '42' },
-      query: { list: 'q=a' },
-    })
-    expect(sourceFromSlug('todo')).toBe('ToDo')
-    expect(sourceFromSlug('event')).toBeUndefined()
-  })
-  it('opens linked records in their owning module', () => {
-    expect(
-      referenceTarget({ reference_type: 'Customer', reference_name: 'C 1' }),
-    ).toEqual({
-      to: { name: 'Contacto', params: { source: 'customer', name: 'C 1' } },
-    })
-    expect(
-      referenceTarget({ reference_type: 'CRM Deal', reference_name: 'D-1' }),
-    ).toEqual({ to: { name: 'Deal 360', params: { dealId: 'D-1' } } })
-    expect(
-      referenceTarget({
-        reference_type: 'Sales Invoice',
-        reference_name: 'SINV/1',
-      }),
-    ).toEqual({ href: '/app/sales-invoice/SINV%2F1' })
-    expect(referenceTarget({ reference_type: null })).toBeNull()
-  })
-  it('treats Pendientes as a neutral shell module', () => {
-    expect(isNeutralModule('pendientes')).toBe(true)
-    expect(isNeutralModule('ventas')).toBe(false)
-  })
-})
-
-describe('Pendientes due language', () => {
-  const today = '2026-10-05'
-  it('offers presets from the shop date, not the browser clock', () => {
-    expect(datePresets(today).map((p) => p.value)).toEqual([
-      '2026-10-05',
-      '2026-10-06',
-      '2026-10-08',
-      '2026-10-12',
-    ])
-    expect(datePresets('')).toEqual([])
-  })
-  it('describes due dates relative to today', () => {
-    expect(dueText({ status: 'Open', date: '2026-10-05' }, today)).toBe('Today')
-    expect(dueText({ status: 'Open', date: '2026-10-06' }, today)).toBe(
-      'Tomorrow',
-    )
-    expect(dueText({ status: 'Open', date: '2026-10-04' }, today)).toBe(
-      'Overdue · yesterday',
-    )
-    expect(dueText({ status: 'Open', date: '2026-10-01' }, today)).toBe(
-      'Overdue · 4 days',
-    )
-    expect(dueText({ status: 'Open', date: '2026-10-15' }, today)).toBe(
-      'In 10 days',
-    )
-    expect(dueText({ status: 'Open', date: null }, today)).toBe('No date')
-    expect(dueText({ status: 'Closed', cancelled: true }, today)).toBe(
-      'Cancelled',
-    )
-  })
-  it('never presents a capped count as a total', () => {
-    expect(countText({ value: 99, capped: true })).toBe('99+')
-    expect(countText({ value: 3, capped: false })).toBe('3')
-    expect(countText(null)).toBe('')
-  })
-  it('turns a version conflict into a reload action', () => {
-    const error = Object.assign(new Error('El pendiente cambió.'), {
-      exc_type: 'TimestampMismatchError',
-    })
-    expect(pendienteError(error).kind).toBe('conflict')
-    const denied = Object.assign(
-      new Error('Solo puedes cambiar tus propios pendientes.'),
-      {
-        exc_type: 'PermissionError',
+vi.mock('frappe-ui', async (importOriginal) =>
+  (await import('./helpers/mockSwitch.js')).switchable(
+    {
+      pendienteDayPeek: () => ({ call: vi.fn() }),
+      pendienteRow: async () => {
+        const { h } = await import('vue')
+        return {
+          Button: {
+            props: ['icon'],
+            setup:
+              (_p, { attrs }) =>
+              () =>
+                h('button', attrs),
+          },
+          Dropdown: {
+            setup:
+              (_p, { slots }) =>
+              () =>
+                h('div', { 'data-menu': '' }, slots.default?.()),
+          },
+          FeatherIcon: { render: () => null },
+        }
       },
-    )
-    expect(pendienteError(denied)).toMatchObject({
-      kind: 'permission',
-      detail: 'Solo puedes cambiar tus propios pendientes.',
+      pendientesBoard: async () => {
+        const { h } = await import('vue')
+        return {
+          Button: {
+            props: ['ariaLabel'],
+            setup: (props) => () =>
+              h('button', { 'aria-label': props.ariaLabel }),
+          },
+          // The menu's options as plain buttons, so a test can choose one.
+          Dropdown: {
+            props: ['options'],
+            setup:
+              (props, { slots }) =>
+              () =>
+                h('div', [
+                  slots.default?.(),
+                  ...(props.options || []).map((option) =>
+                    h(
+                      'button',
+                      { 'data-option': option.label, onClick: option.onClick },
+                      option.label,
+                    ),
+                  ),
+                ]),
+          },
+        }
+      },
+      pendientesFollow: async () => {
+        const { h } = await import('vue')
+        return {
+          Button: {
+            props: ['label', 'disabled', 'loading', 'variant', 'type', 'form'],
+            emits: ['click'],
+            setup:
+              (props, { emit }) =>
+              () =>
+                h(
+                  'button',
+                  {
+                    type: props.type || 'button',
+                    disabled: !!props.disabled,
+                    'data-label': props.label,
+                    onClick: () => emit('click'),
+                  },
+                  props.label,
+                ),
+          },
+          // A textarea that answers every keystroke, like frappe-ui's own.
+          FormControl: {
+            props: ['modelValue', 'type', 'label'],
+            emits: ['update:modelValue'],
+            setup:
+              (props, { emit }) =>
+              () =>
+                h('textarea', {
+                  'data-control': props.label,
+                  value: props.modelValue,
+                  onInput: (event) =>
+                    emit('update:modelValue', event.target.value),
+                }),
+          },
+          FeatherIcon: { render: () => null },
+          call: vi.fn(async () => []),
+        }
+      },
+    },
+    importOriginal,
+  ),
+)
+
+vi.mock('vue-router', async (importOriginal) =>
+  (await import('./helpers/mockSwitch.js')).switchable(
+    {
+      pendienteRow: async () => {
+        const { h } = await import('vue')
+        return {
+          RouterLink: {
+            props: ['to'],
+            setup:
+              (_p, { slots, attrs }) =>
+              () =>
+                h('a', attrs, slots.default?.()),
+          },
+        }
+      },
+      pendientesFollow: () => ({
+        useRoute: () => ({ fullPath: '/contactos/ana', params: {}, query: {} }),
+        useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+      }),
+    },
+    importOriginal,
+  ),
+)
+
+const state = vi.hoisted(() => ({ api: vi.fn() }))
+
+vi.mock('@/components/ui', async () => {
+  const { h } = await import('vue')
+  return {
+    BottomSheet: {
+      props: ['open'],
+      setup:
+        (props, { slots }) =>
+        () =>
+          props.open ? h('div', [slots.default?.(), slots.actions?.()]) : null,
+    },
+  }
+})
+
+// DateField stand-in: an input per mode that emits the stored form directly.
+vi.mock('@/components/ui/DateField.vue', async () => {
+  const { h } = await import('vue')
+  return {
+    default: {
+      props: ['modelValue', 'mode', 'label'],
+      emits: ['update:modelValue'],
+      setup:
+        (props, { emit }) =>
+        () =>
+          h('input', {
+            'data-date-field': props.mode,
+            value: props.modelValue,
+            onInput: (event) => emit('update:modelValue', event.target.value),
+          }),
+    },
+  }
+})
+
+vi.mock('@/composables/usePendientes', async (importOriginal) => ({
+  ...(await importOriginal()),
+  pendientesApi: (...args) => state.api(...args),
+}))
+
+describe('pendientes', () => {
+  beforeAll(() => useStubs('pendientes'))
+
+  describe('Pendientes URL state', () => {
+    it('round-trips list state and drops defaults', () => {
+      const state = parseQuery({
+        segment: 'today',
+        q: ' cotización ',
+        source: 'CRM Task',
+        priority: 'High',
+        from: '2026-10-01',
+        to: '2026-10-07',
+      })
+      expect(state).toEqual({
+        segment: 'today',
+        q: 'cotización',
+        source: 'CRM Task',
+        priority: 'High',
+        from: '2026-10-01',
+        to: '2026-10-07',
+      })
+      expect(toQuery(state)).toEqual({
+        segment: 'today',
+        q: 'cotización',
+        source: 'CRM Task',
+        priority: 'High',
+        from: '2026-10-01',
+        to: '2026-10-07',
+      })
+      expect(toQuery(parseQuery({}))).toEqual({})
+      // The desktop board is part of the list state; approvals have none.
+      expect(
+        toQuery(parseQuery({ segment: 'delegated', view: 'board' })),
+      ).toEqual({ segment: 'delegated', view: 'board' })
+      expect(parseQuery({ segment: 'approve', view: 'board' }).view).toBe(
+        undefined,
+      )
+    })
+    it('rejects unknown segments, sources and malformed dates', () => {
+      expect(
+        parseQuery({
+          segment: 'everything',
+          source: 'Event',
+          priority: 'Urgent',
+          from: '01/10/2026',
+          q: ['a'],
+        }),
+      ).toEqual({
+        segment: 'mine',
+        q: '',
+        source: 'all',
+        priority: '',
+        from: '',
+        to: '',
+      })
+    })
+    it('maps state to the queue service arguments', () => {
+      expect(queueArgs(parseQuery({ segment: 'done', q: 'x' }), 30)).toEqual({
+        segment: 'done',
+        search: 'x',
+        source: 'all',
+        priority: '',
+        date_from: '',
+        date_to: '',
+        start: 30,
+        page_length: 30,
+      })
+    })
+    it("narrows other people's work to one person, and nothing else", () => {
+      const team = parseQuery({ segment: 'team', person: ' ana@shop.test ' })
+      expect(team.person).toBe('ana@shop.test')
+      expect(toQuery(team)).toEqual({
+        segment: 'team',
+        person: 'ana@shop.test',
+      })
+      expect(queueArgs(team)).toMatchObject({
+        segment: 'team',
+        assignee: 'ana@shop.test',
+      })
+      expect(
+        queueArgs(
+          parseQuery({ segment: 'delegated', person: 'ana@shop.test' }),
+        ),
+      ).toMatchObject({ assignee: 'ana@shop.test' })
+      // My own lists have no person: an old link drops it.
+      const mine = parseQuery({ segment: 'mine', person: 'ana@shop.test' })
+      expect(mine.person).toBe(undefined)
+      expect(queueArgs(mine)).not.toHaveProperty('assignee')
+      expect(toQuery({ ...team, segment: 'done' })).toEqual({ segment: 'done' })
+    })
+    it('hides the sales team list without CRM task access', () => {
+      expect(segmentEntries().map((e) => e.value)).not.toContain('team')
+      expect(segmentEntries({ team: true }).map((e) => e.value)).toContain(
+        'team',
+      )
+    })
+  })
+
+  describe('Pendientes routes', () => {
+    it('redirects both CRM task lists into Pendientes', () => {
+      expect(legacyTasksRoute({ path: '/tasks', query: {} })).toEqual({
+        name: 'Pendientes',
+        query: {},
+      })
+      expect(
+        legacyTasksRoute({ path: '/tasks/view/kanban', query: { view: 'V' } }),
+      ).toEqual({ name: 'Pendientes', query: { segment: 'team' } })
+    })
+    it('opens the linked CRM Task a legacy link selected, keeping its scope', () => {
+      // LinkedDocsListView still links /crm/tasks/view?open=<task>.
+      expect(
+        legacyTasksRoute({ path: '/tasks/view', query: { open: '73' } }),
+      ).toEqual({
+        name: 'Pendiente',
+        params: { source: 'crm-task', name: '73' },
+        query: { list: 'segment=team' },
+      })
+      expect(
+        legacyTasksRoute({ path: '/tasks', query: { open: '9' } }),
+      ).toEqual({
+        name: 'Pendiente',
+        params: { source: 'crm-task', name: '9' },
+        query: {},
+      })
+      expect(
+        legacyTasksRoute({ path: '/tasks/view', query: { open: '../x' } }),
+      ).toEqual({ name: 'Pendientes', query: { segment: 'team' } })
+    })
+    it('keeps the native source in the record URL', () => {
+      expect(
+        pendienteRoute({ doctype: 'CRM Task', name: 42 }, { list: 'q=a' }),
+      ).toEqual({
+        name: 'Pendiente',
+        params: { source: 'crm-task', name: '42' },
+        query: { list: 'q=a' },
+      })
+      expect(sourceFromSlug('todo')).toBe('ToDo')
+      expect(sourceFromSlug('event')).toBeUndefined()
+    })
+    it('opens linked records in their owning module', () => {
+      expect(
+        referenceTarget({ reference_type: 'Customer', reference_name: 'C 1' }),
+      ).toEqual({
+        to: { name: 'Contacto', params: { source: 'customer', name: 'C 1' } },
+      })
+      expect(
+        referenceTarget({ reference_type: 'CRM Deal', reference_name: 'D-1' }),
+      ).toEqual({ to: { name: 'Deal 360', params: { dealId: 'D-1' } } })
+      expect(
+        referenceTarget({
+          reference_type: 'Sales Invoice',
+          reference_name: 'SINV/1',
+        }),
+      ).toEqual({ href: '/app/sales-invoice/SINV%2F1' })
+      expect(referenceTarget({ reference_type: null })).toBeNull()
+    })
+    it('treats Pendientes as a neutral shell module', () => {
+      expect(isNeutralModule('pendientes')).toBe(true)
+      expect(isNeutralModule('ventas')).toBe(false)
+    })
+  })
+
+  describe('Pendientes due language', () => {
+    const today = '2026-10-05'
+    it('offers presets from the shop date, not the browser clock', () => {
+      expect(datePresets(today).map((p) => p.value)).toEqual([
+        '2026-10-05',
+        '2026-10-06',
+        '2026-10-08',
+        '2026-10-12',
+      ])
+      expect(datePresets('')).toEqual([])
+    })
+    it('describes due dates relative to today', () => {
+      expect(dueText({ status: 'Open', date: '2026-10-05' }, today)).toBe(
+        'Today',
+      )
+      expect(dueText({ status: 'Open', date: '2026-10-06' }, today)).toBe(
+        'Tomorrow',
+      )
+      expect(dueText({ status: 'Open', date: '2026-10-04' }, today)).toBe(
+        'Overdue · yesterday',
+      )
+      expect(dueText({ status: 'Open', date: '2026-10-01' }, today)).toBe(
+        'Overdue · 4 days',
+      )
+      expect(dueText({ status: 'Open', date: '2026-10-15' }, today)).toBe(
+        'In 10 days',
+      )
+      expect(dueText({ status: 'Open', date: null }, today)).toBe('No date')
+      expect(dueText({ status: 'Closed', cancelled: true }, today)).toBe(
+        'Cancelled',
+      )
+    })
+    it('never presents a capped count as a total', () => {
+      expect(countText({ value: 99, capped: true })).toBe('99+')
+      expect(countText({ value: 3, capped: false })).toBe('3')
+      expect(countText(null)).toBe('')
+    })
+    it('turns a version conflict into a reload action', () => {
+      const error = Object.assign(new Error('El pendiente cambió.'), {
+        exc_type: 'TimestampMismatchError',
+      })
+      expect(pendienteError(error).kind).toBe('conflict')
+      const denied = Object.assign(
+        new Error('Solo puedes cambiar tus propios pendientes.'),
+        {
+          exc_type: 'PermissionError',
+        },
+      )
+      expect(pendienteError(denied)).toMatchObject({
+        kind: 'permission',
+        detail: 'Solo puedes cambiar tus propios pendientes.',
+      })
+    })
+  })
+})
+
+// The pendiente editor's day peek: that day's Agenda by hour and the free hours a tap
+// can take; a timed pendiente sits at its hour on the calendar.
+describe('pendienteDayPeek', () => {
+  beforeAll(() => useStubs('pendienteDayPeek'))
+
+  const MX = 'America/Mexico_City'
+
+  const ev = (id, start, end, extra = {}) => ({
+    id,
+    source: 'Event',
+    title: id,
+    start,
+    end,
+    status: 'Scheduled',
+    ...extra,
+  })
+
+  describe('the day peek', () => {
+    it('lists the day by hour, whole-day items last, without the pendiente being edited', () => {
+      const items = peekItems(
+        [
+          ev('Junta', '2026-10-20T17:00:00Z', '2026-10-20T18:00:00Z'),
+          ev('Inventario', '2026-10-20T06:00:00Z', '2026-10-21T06:00:00Z', {
+            allDay: true,
+          }),
+          ev('Visita', '2026-10-20T15:30:00Z', '2026-10-20T16:00:00Z'),
+          ev('Cancelada', '2026-10-20T16:00:00Z', '2026-10-20T17:00:00Z', {
+            status: 'Cancelled',
+          }),
+          ev('ToDo:7', '2026-10-20T19:00:00Z', '2026-10-20T19:30:00Z', {
+            source: 'tasks',
+            kind: 'task',
+          }),
+        ],
+        MX,
+        'ToDo:7',
+      )
+      expect(items.map((item) => [item.time, item.title])).toEqual([
+        ['09:30', 'Visita'],
+        ['11:00', 'Junta'],
+        ['', 'Inventario'],
+      ])
+      expect(items[1].until).toBe('12:00')
+    })
+
+    it('offers the free hours of the working day, from the next hour today', () => {
+      const items = [
+        { time: '09:30', until: '10:00' },
+        { time: '11:00', until: '12:30' },
+        { time: '15:00', until: '', done: true },
+        { time: '', until: '' },
+      ]
+      expect(
+        freeHours(items, { date: '2026-10-20', today: '2026-10-19' }),
+      ).toEqual(['10:00', '13:00', '14:00', '15:00'])
+      expect(
+        freeHours(items, {
+          date: '2026-10-20',
+          today: '2026-10-20',
+          nowMinutes: 13 * 60 + 10,
+          max: 9,
+        }),
+      ).toEqual(['14:00', '15:00', '16:00', '17:00', '18:00'])
+    })
+  })
+
+  describe('the day peek in the editor', () => {
+    const open = () => {
+      const app = createApp({
+        render: () => h(DayPeek, { date: '2026-10-20' }),
+      })
+      app.config.globalProperties.__ = globalThis.__
+      app.mount(document.createElement('div'))
+      return app
+    }
+
+    it('reads the day after a short wait, and nothing when the sheet closed first', async () => {
+      vi.useFakeTimers()
+      try {
+        call.mockReset()
+        call.mockResolvedValue({})
+        const closed = open()
+        closed.unmount()
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(call).not.toHaveBeenCalled()
+
+        const kept = open()
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(call).toHaveBeenCalled()
+        kept.unmount()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+  })
+
+  describe('a pendiente with a time on the calendar', () => {
+    const row = (extra = {}) => ({
+      doctype: 'ToDo',
+      name: '7',
+      date: '2026-10-20',
+      description: 'Llamar a Ana',
+      status: 'Open',
+      modified: 'm1',
+      ...extra,
+    })
+
+    it('sits at its hour for half an hour; without a time it stays a chip of its day', () => {
+      const timed = taskToEvent(row({ time: '10:30' }), MX)
+      expect(timed).toMatchObject({
+        allDay: false,
+        timed: true,
+        time: '10:30',
+        start: '2026-10-20T16:30:00.000Z',
+        end: '2026-10-20T17:00:00.000Z',
+      })
+      expect(isBar(timed)).toBe(false)
+      const day = taskToEvent(row({ time: null }), MX)
+      expect(day).toMatchObject({ allDay: true, timed: false, time: '' })
+      expect(isBar(day)).toBe(true)
+    })
+
+    it('moves through the editor writer: day and hour, or only the day keeping the hour', async () => {
+      call.mockResolvedValue({})
+      const event = taskToEvent(row({ time: '10:30' }), MX)
+      await moveTaskTo(event, { date: '2026-10-21', time: '12:00' })
+      expect(call).toHaveBeenLastCalledWith(
+        'doco.pendientes.api.update',
+        expect.objectContaining({
+          doctype: 'ToDo',
+          name: '7',
+          modified: 'm1',
+          values: { date: '2026-10-21', time: '12:00' },
+        }),
+      )
+      await moveTaskTo(event, { date: '2026-10-22' })
+      expect(call.mock.calls.at(-1)[1].values).toEqual({ date: '2026-10-22' })
+    })
+  })
+})
+
+// A Pendientes row reads like Google Tasks: people by name (never a login),
+// the source chip only where sources mix, and the row menu reachable on a phone.
+describe('pendienteRow', () => {
+  beforeAll(() => useStubs('pendienteRow'))
+
+  function mount(props) {
+    const el = document.createElement('div')
+    const app = createApp({ render: () => h(PendienteRow, props) })
+    app.config.globalProperties.__ = globalThis.__
+    app.mount(el)
+    return { el, app }
+  }
+
+  const base = {
+    doctype: 'CRM Task',
+    name: '1079',
+    description: 'Dar seguimiento',
+    date: null,
+    status: 'Open',
+    group: 'undated',
+    reference_type: 'CRM Deal',
+    reference_name: 'CRM-DEAL-2026-00001',
+    reference_label: 'Ana López',
+  }
+
+  describe('PendienteRow', () => {
+    it('names the assignee of team work, never by e-mail, without a source chip', async () => {
+      const { el, app } = mount({
+        row: {
+          ...base,
+          mine: false,
+          assigned_to: 'jeydici01@gmail.com',
+          assigned_to_name: 'Jeydi Díaz',
+        },
+        showAssignee: true,
+      })
+      await nextTick()
+      expect(el.textContent).toContain('Assigned to Jeydi Díaz')
+      expect(el.textContent).not.toContain('@')
+      expect(el.textContent).not.toContain('Sales task')
+      expect(el.textContent).toContain('JD')
+      app.unmount()
+    })
+
+    it('falls back to a name built from the login', async () => {
+      const { el, app } = mount({
+        row: { ...base, mine: false, assigned_to: 'rosa.magana@example.com' },
+        showAssignee: true,
+      })
+      await nextTick()
+      expect(el.textContent).toContain('Assigned to Rosa Magana')
+      app.unmount()
+    })
+
+    it('offers its own work a round check and the row menu at every width', async () => {
+      const { el, app } = mount({ row: { ...base, mine: true } })
+      await nextTick()
+      const check = el.querySelector('[role="checkbox"]')
+      expect(check).not.toBeNull()
+      expect(check.getAttribute('aria-checked')).toBe('false')
+      const menu = el.querySelector('[data-menu]').parentElement
+      expect(menu.className).not.toMatch(/(^|\s)hidden(\s|$)/)
+      app.unmount()
+    })
+  })
+})
+
+// Tablero (Shell D8): the list's rows in columns by state; a card moves by
+// drag and drop or by its «Move to…» menu, and only work I may move moves.
+describe('pendientesBoard', () => {
+  beforeAll(() => useStubs('pendientesBoard'))
+
+  const row = (name, values = {}) => ({
+    doctype: 'ToDo',
+    name,
+    description: `Tarea ${name}`,
+    status: 'Open',
+    state: 'open',
+    date: '2026-10-05',
+    modified: 'v1',
+    mine: true,
+    ...values,
+  })
+
+  let app, root
+
+  function mount(props) {
+    const moves = []
+    root = document.createElement('div')
+    document.body.appendChild(root)
+    app = createApp({
+      render: () =>
+        h(PendientesBoard, {
+          today: '2026-10-05',
+          ...props,
+          onMove: (item, state) => moves.push([item.name, state]),
+        }),
+    })
+    app.config.globalProperties.__ = globalThis.__
+    app.component('RouterLink', {
+      setup:
+        (_p, { slots }) =>
+        () =>
+          h('a', slots.default?.()),
+    })
+    app.mount(root)
+    return moves
+  }
+
+  afterEach(() => {
+    app?.unmount()
+    root?.remove()
+  })
+
+  const column = (state) => root.querySelector(`[data-board-column="${state}"]`)
+
+  const card = (key) => root.querySelector(`[data-board-card="${key}"]`)
+
+  describe('Pendientes board', () => {
+    it('puts each row in its state column; someday is «to do», cancelled stays off', () => {
+      expect(boardColumn(row('a', { state: 'backlog' }))).toBe('open')
+      expect(boardColumn(row('b', { state: 'blocked' }))).toBe('blocked')
+      expect(
+        boardColumn(row('c', { status: 'Closed', state: undefined })),
+      ).toBe('done')
+      expect(boardColumn(row('d', { cancelled: true }))).toBe('')
+      mount({
+        rows: [
+          row('1'),
+          row('2', { state: 'in_progress' }),
+          row('3', { state: 'blocked' }),
+          row('4', { status: 'Closed', state: 'done' }),
+          row('5', { cancelled: true, state: 'cancelled' }),
+        ],
+      })
+      expect(column('open').textContent).toContain('Tarea 1')
+      expect(column('in_progress').textContent).toContain('Tarea 2')
+      expect(column('blocked').textContent).toContain('Tarea 3')
+      expect(column('done').textContent).toContain('Tarea 4')
+      expect(root.textContent).not.toContain('Tarea 5')
+    })
+
+    it('moves a card by drag and drop and by «Move to…», never onto its own column', async () => {
+      const moves = mount({ rows: [row('1'), row('2', { state: 'blocked' })] })
+      const transfer = { setData: vi.fn(), effectAllowed: '' }
+      const drag = new Event('dragstart', { bubbles: true })
+      drag.dataTransfer = transfer
+      card('ToDo1').dispatchEvent(drag)
+      column('in_progress').dispatchEvent(new Event('drop', { bubbles: true }))
+      card('ToDo1').dispatchEvent(drag)
+      column('open').dispatchEvent(new Event('drop', { bubbles: true }))
+      await nextTick()
+      card('ToDo2').querySelector('[data-option]').click()
+      expect(moves).toEqual([
+        ['1', 'in_progress'],
+        ['2', 'open'],
+      ])
+    })
+
+    it("offers no move on someone else's work unless I asked for it", () => {
+      mount({ rows: [row('9', { mine: false })] })
+      expect(card('ToDo9').getAttribute('draggable')).toBe('false')
+      expect(card('ToDo9').querySelector('[data-option]')).toBeNull()
+      app.unmount()
+      root.remove()
+      mount({ rows: [row('9', { mine: false })], movableAll: true })
+      expect(card('ToDo9').getAttribute('draggable')).toBe('true')
+    })
+  })
+})
+
+// Shell D8 follow-up: a record that can't hold pendientes hides its card, a
+// record with only done work names the toggle, and the editor's Vence/Hora
+// (D1's DateField) bridge Frappe's «HH:MM:SS» to the pendiente's «HH:MM».
+describe('pendientesFollow', () => {
+  beforeAll(() => useStubs('pendientesFollow'))
+
+  const flush = async () => {
+    for (let i = 0; i < 6; i++) await nextTick()
+    await new Promise((done) => setTimeout(done, 0))
+  }
+
+  function type(node, value) {
+    node.value = value
+    node.dispatchEvent(new Event('input'))
+  }
+
+  let app, root
+
+  function mount(component, props = {}) {
+    root = document.createElement('div')
+    document.body.appendChild(root)
+    const bound = reactive({ ...props })
+    app = createApp({ render: () => h(component, bound) })
+    app.config.globalProperties.__ = globalThis.__
+    app.component('RouterLink', {
+      setup:
+        (_p, { slots }) =>
+        () =>
+          h('a', slots.default?.()),
+    })
+    app.mount(root)
+    return bound
+  }
+
+  beforeEach(() => {
+    state.api.mockReset()
+    shellBoot.value = {
+      modules: {
+        pendientes: {
+          key: 'pendientes',
+          enabled: true,
+          user: 'vendedor@example.test',
+          today: '2026-10-18',
+          capabilities: { read: true, create: true },
+        },
+      },
+    }
+  })
+
+  afterEach(() => {
+    app?.unmount()
+    root?.remove()
+  })
+
+  describe('RecordPendientes', () => {
+    it('hides the whole card when the server says the record cannot hold pendientes', async () => {
+      state.api.mockResolvedValue({
+        linkable: false,
+        rows: [],
+        done: [],
+        has_more: false,
+      })
+      mount(RecordPendientes, { referenceType: 'Note', referenceName: 'n-1' })
+      await flush()
+      expect(state.api).toHaveBeenCalledWith('on_record', {
+        reference_type: 'Note',
+        reference_name: 'n-1',
+      })
+      expect(root.querySelector('[data-record-pendientes]')).toBeNull()
+    })
+
+    it('hides the whole card when I may not read the record (403)', async () => {
+      state.api.mockRejectedValue(
+        Object.assign(new Error('No permission'), {
+          exc_type: 'PermissionError',
+          status: 403,
+        }),
+      )
+      mount(RecordPendientes, {
+        referenceType: 'Contact',
+        referenceName: 'ana',
+      })
+      await flush()
+      expect(root.querySelector('[data-record-pendientes]')).toBeNull()
+    })
+
+    it('keeps the card and says why on any other failure', async () => {
+      state.api.mockRejectedValue(new Error('Servidor ocupado'))
+      mount(RecordPendientes, {
+        referenceType: 'Contact',
+        referenceName: 'ana',
+      })
+      await flush()
+      const card = root.querySelector('[data-record-pendientes]')
+      expect(card).not.toBeNull()
+      expect(card.querySelector('[role="alert"]').textContent).toContain(
+        'Servidor ocupado',
+      )
+    })
+
+    it('names a bare list with only done rows in its toggle, without an empty heading', async () => {
+      state.api.mockResolvedValue({
+        rows: [],
+        done: [
+          { doctype: 'ToDo', name: '1', description: 'Llamar', mine: false },
+        ],
+        has_more: false,
+      })
+      mount(RecordPendientes, {
+        referenceType: 'Contact',
+        referenceName: 'ana',
+        title: 'Encargados a otros',
+        othersOnly: true,
+        bare: true,
+      })
+      await flush()
+      const card = root.querySelector('[data-record-pendientes]')
+      expect(card.querySelector('h3')).toBeNull()
+      expect(card.querySelector('button').textContent).toMatch(
+        /^\s*Encargados a otros · /,
+      )
+    })
+  })
+
+  describe('CreateDialog Vence/Hora', () => {
+    it('enables Guardar on the first keystroke and sends «HH:MM» from the time field', async () => {
+      state.api.mockResolvedValue({ row: { name: 'new' } })
+      mount(CreateDialog, { modelValue: true, today: '2026-10-18' })
+      await flush()
+      const save = () => root.querySelector('button[type="submit"]')
+      expect(save().disabled).toBe(true)
+      type(root.querySelector('textarea'), 'L')
+      await nextTick()
+      expect(save().disabled).toBe(false)
+      type(root.querySelector('textarea'), 'Llamar a Ana')
+
+      // Today is preset, so Hora shows; DateField speaks «HH:MM:SS».
+      const time = root.querySelector('[data-date-field="time"]')
+      expect(time.value).toBe('')
+      type(time, '18:30:00')
+      await nextTick()
+      expect(root.querySelector('[data-date-field="time"]').value).toBe(
+        '18:30:00',
+      )
+      root.querySelector('form').dispatchEvent(new Event('submit'))
+      await flush()
+      const [method, args] = state.api.mock.calls.at(-1)
+      expect(method).toBe('create')
+      expect(args).toMatchObject({
+        description: 'Llamar a Ana',
+        date: '2026-10-18',
+        time: '18:30',
+      })
+    })
+
+    it('shows a stored «HH:MM» as «HH:MM:SS» and «No time» (Sin hora) clears only the time', async () => {
+      mount(CreateDialog, {
+        modelValue: true,
+        today: '2026-10-18',
+        row: {
+          doctype: 'ToDo',
+          name: '7',
+          description: 'Llevar mica',
+          date: '2026-10-20',
+          time: '09:15',
+          modified: '2026-10-18 10:00:00',
+        },
+      })
+      await flush()
+      expect(root.querySelector('[data-date-field="time"]').value).toBe(
+        '09:15:00',
+      )
+      root.querySelector('button[data-label="No time"]').click()
+      await nextTick()
+      expect(root.querySelector('[data-date-field="time"]').value).toBe('')
+      expect(root.querySelector('[data-date-field="date"]').value).toBe(
+        '2026-10-20',
+      )
+      expect(root.querySelector('button[data-label="No time"]')).toBeNull()
+    })
+
+    it('clearing Vence clears the time and hides Hora', async () => {
+      mount(CreateDialog, {
+        modelValue: true,
+        today: '2026-10-18',
+        row: {
+          doctype: 'ToDo',
+          name: '8',
+          description: 'Ordenar vitrina',
+          date: '2026-10-20',
+          time: '09:15',
+          modified: '2026-10-18 10:00:00',
+        },
+      })
+      await flush()
+      type(root.querySelector('[data-date-field="date"]'), '')
+      await flush()
+      expect(root.querySelector('[data-date-field="time"]')).toBeNull()
+      type(root.querySelector('[data-date-field="date"]'), '2026-10-21')
+      await flush()
+      expect(root.querySelector('[data-date-field="time"]').value).toBe('')
+    })
+  })
+
+  describe('CreateDialog «Para» in one tap', () => {
+    const people = [
+      { user: 'ana@example.test', name: 'Ana López', often: true },
+      { user: 'beto@example.test', name: 'Beto Ruiz', often: true },
+      { user: 'vendedor@example.test', name: 'Vero Vendedora', me: true },
+      { user: 'carla@example.test', name: 'Carla Díaz' },
+      { user: 'dani@example.test', name: 'Dani Paz' },
+      { user: 'eva@example.test', name: 'Eva Sol' },
+    ]
+    const answer = (rows = people) =>
+      state.api.mockImplementation(async (method) =>
+        method === 'people' ? { rows } : { row: { name: 'new' } },
+      )
+    const quickRow = () =>
+      [
+        ...root.querySelectorAll('[data-testid=pendiente-para] [role=radio]'),
+      ].map((chip) => [
+        chip.querySelector('.truncate').textContent.trim(),
+        chip.getAttribute('aria-checked'),
+      ])
+
+    it('shows me first, then the people I hand pendientes to most; one tap assigns', async () => {
+      answer()
+      mount(CreateDialog, { modelValue: true, today: '2026-10-18' })
+      await flush()
+      expect(state.api).toHaveBeenCalledWith('people', { search: '' })
+      expect(quickRow()).toEqual([
+        ['Me', 'true'],
+        ['Ana L.', 'false'],
+        ['Beto R.', 'false'],
+        ['Carla D.', 'false'],
+        ['Dani P.', 'false'],
+      ])
+      type(root.querySelector('textarea'), 'Mandar la cotización')
+      ;[
+        ...root.querySelectorAll('[data-testid=pendiente-para] [role=radio]'),
+      ][1].click()
+      await nextTick()
+      expect(quickRow()[1][1]).toBe('true')
+      expect(quickRow()[0][1]).toBe('false')
+      root.querySelector('form').dispatchEvent(new Event('submit'))
+      await flush()
+      const [method, args] = state.api.mock.calls.at(-1)
+      expect(method).toBe('create')
+      expect(args.assigned_to).toBe('ana@example.test')
+    })
+
+    it('keeps the current assignee in the row and searches everyone else from «Otra persona»', async () => {
+      answer()
+      mount(CreateDialog, {
+        modelValue: true,
+        today: '2026-10-18',
+        row: {
+          doctype: 'ToDo',
+          name: '9',
+          description: 'Cerrar caja',
+          date: '2026-10-20',
+          assigned_to: 'zoe@example.test',
+          assigned_to_name: 'Zoe Mar',
+          modified: '2026-10-18 10:00:00',
+        },
+      })
+      await flush()
+      expect(quickRow()[1]).toEqual(['Zoe M.', 'true'])
+      expect(quickRow()).toHaveLength(5)
+      expect(root.querySelector('[data-control="For"]')).toBeNull()
+      root.querySelector('[data-testid=pendiente-para-otro]').click()
+      await flush()
+      expect(root.querySelector('[data-control="For"]')).not.toBeNull()
+      // Back to me: the edit sends me as the one who does it.
+      ;[
+        ...root.querySelectorAll('[data-testid=pendiente-para] [role=radio]'),
+      ][0].click()
+      root.querySelector('form').dispatchEvent(new Event('submit'))
+      await flush()
+      const [method, args] = state.api.mock.calls.at(-1)
+      expect(method).toBe('update')
+      expect(args.values).toEqual({ assigned_to: 'vendedor@example.test' })
+    })
+
+    it('still offers «Me» and «Otra persona» when the coworkers cannot be read', async () => {
+      state.api.mockRejectedValue(new Error('offline'))
+      mount(CreateDialog, { modelValue: true, today: '2026-10-18' })
+      await flush()
+      expect(quickRow()).toEqual([['Me', 'true']])
+      expect(
+        root.querySelector('[data-testid=pendiente-para-otro]'),
+      ).not.toBeNull()
     })
   })
 })

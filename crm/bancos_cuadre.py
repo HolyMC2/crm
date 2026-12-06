@@ -1,7 +1,7 @@
 """Cuadre: why an account's books and its bank disagree, and how much each reason weighs.
 
 Pure (no Frappe), so the arithmetic is pinned by bench-free tests
-(crm/tests/test_bancos_cuadre.py); crm/api/bancos_cuadre.py reads the rows.
+(crm/tests/test_bancos.py); crm/api/bancos_cuadre.py reads the rows.
 
 Amounts are in the asset sense: + is money in the account, - is money owed on it
 (a credit card). `natural` turns a card's figures into «what is owed» at the

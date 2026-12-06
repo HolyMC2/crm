@@ -16,7 +16,7 @@ year.
 2. **Check.** `yarn build` then runs `frontend/scripts/verify-translation-keys.mjs`. It reads every
    `__()` call in the sources of the modules the build contains. The build fails if a literal
    message or context is missing from the file. The check uses its own extractor, separate from the
-   plugin: a scanner finds where each call ends and vite's `parseAst` reads its arguments. Tests: `frontend/tests/unit/translationKeys.test.js`.
+   plugin: a scanner finds where each call ends and vite's `parseAst` reads its arguments. Tests: `frontend/tests/unit/translationCollisions.test.js`.
 3. **Server.** `crm/shell_dictionary.py` keeps the dictionary keys that are in that list and adds
    the strings that reach `__()` only at runtime:
 

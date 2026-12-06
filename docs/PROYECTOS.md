@@ -36,7 +36,7 @@ Task) that carry a hidden project link and a start day. There is no ERPNext Task
 
 ## Proving it
 
-- Unit: `tests/unit/proyectos.test.js` (scopes, rows, sections, the Gantt model and component).
+- Unit: `tests/unit/record.test.js` (scopes, rows, sections, the Gantt model and component).
 - Python: `doco.proyectos.tests.test_api`, `doco.pendientes.tests.test_api`, `crm.tests.test_shell_boot`
   on a `lane test --profile full-retail` lease.
 - Phone shots at 412 and 305 px, light and dark: the list, a project in its three views, the

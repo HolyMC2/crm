@@ -1,3 +1,4 @@
+// @vitest-environment node
 // W6 B6 — unit coverage for the pure formatters exported by socialCalendar.js.
 // These have no network/reactive deps; we only stub frappe-ui so the module import
 // (which pulls createResource/call/toast) resolves under the test runner.

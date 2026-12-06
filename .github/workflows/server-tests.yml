@@ -152,7 +152,7 @@ jobs:
         # products, …) are installed and those tests run instead of skipping (Marco, 2026-10-18:
         # image only, no doco read token); the job summary lists what skips. SHELL_CI_IMAGE is the
         # prod tenant image scripts/ci/image.json records, which the other native jobs read: move it
-        # with the record (docs/CI.md «The CI image is prod's»; scripts/ci/test_ci_image.py holds
+        # with the record (docs/CI.md «The CI image is prod's»; scripts/ci/test_ci.py holds
         # them equal).
         name: Shell APIs (ERPNext + doco image)
         needs: changes

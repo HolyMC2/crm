@@ -1,3 +1,4 @@
+// @vitest-environment node
 // W6 B6 — unit coverage for the B2 "Sugerir hora" composable (useSuggestTime).
 // Not our file to edit (B2 owns it); we only assert its contract. frappe-ui.call mocked.
 import { describe, it, expect, vi, beforeEach } from 'vitest'

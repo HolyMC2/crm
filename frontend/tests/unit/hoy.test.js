@@ -1,432 +1,2067 @@
-// Hoy (/crm/hoy): agenda now/next, continuation cards with the return to Hoy,
-// drafts kept in this tab, quick actions from the boot, and pull-to-refresh.
-import { describe, expect, it, vi } from 'vitest'
-
-vi.mock('frappe-ui', async (importOriginal) => ({
-  ...(await importOriginal()),
-  call: vi.fn(() => Promise.resolve({})),
-}))
-
 import {
-  ACCESOS_LIMIT,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
+import {
   accesos,
+  ACCESOS_LIMIT,
   agendaPlan,
   continuarCards,
-  sourceLink,
+  createReadGate,
+  creditToday,
   dayTitle,
   dueMore,
   dueRows,
   eventLink,
+  followUpQueueLink,
+  followUpRows,
   greeting,
   landingOptions,
+  RESYNC_FRESH_MS,
+  salesToday,
   scanDrafts,
+  sourceLink,
   withReturn,
 } from '@/composables/useHoy'
 import { PULL_THRESHOLD, pullDistance } from '@/composables/usePullRefresh'
 import { prefetchHoy, takeHoy } from '@/utils/hoyPrefetch'
 import { call } from 'frappe-ui'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import {
+  HOY_CACHE_MAX_AGE_MS,
+  HOY_CACHE_PREFIX,
+  HOY_MONEY_FRESH_MS,
+  readCachedHoy,
+  writeCachedHoy,
+} from '@/utils/hoyCache'
+import { createApp, h, nextTick } from 'vue'
+import HoyLlego from '@/components/hoy/HoyLlego.vue'
+import { HOY_LLEGO_METHOD, hoyLlegoView } from '@/utils/hoyLlego'
+import { formatMoney } from '@/utils/display'
+import {
+  decisionAnswers,
+  decisionDraft,
+  hojaOf,
+  invitePayload,
+  inviteProblems,
+  negocioChanges,
+  negocioDraft,
+  negocioMissing,
+  negocioProblems,
+  todosGroups,
+} from '@/components/primeros/primerosPasos'
+import InvitarSheet from '@/components/primeros/InvitarSheet.vue'
+import NegocioSheet from '@/components/primeros/NegocioSheet.vue'
+import PrimerosPasosSheet from '@/components/primeros/PrimerosPasosSheet.vue'
+import ProductoSheet from '@/components/primeros/ProductoSheet.vue'
+import { useStubs } from './helpers/mockSwitch.js'
 
-const at = (iso) => Date.parse(iso)
-const event = (id, start, end, extra = {}) => ({
-  id,
-  source: 'Event',
-  title: id,
-  start,
-  end,
-  status: 'Open',
-  ...extra,
-})
-
-describe('agendaPlan', () => {
-  const events = [
-    event('done', '2026-10-08T14:00:00Z', '2026-10-08T15:00:00Z'),
-    event('now', '2026-10-08T16:00:00Z', '2026-10-08T17:00:00Z'),
-    event('late', '2026-10-08T21:00:00Z', '2026-10-08T22:00:00Z'),
-    event('soon', '2026-10-08T18:00:00Z', '2026-10-08T18:30:00Z'),
-    event('cancelled', '2026-10-08T19:00:00Z', '2026-10-08T19:30:00Z', {
-      status: 'Cancelled',
-    }),
-    event('all', '2026-10-08T06:00:00Z', '2026-10-09T06:00:00Z', {
-      allDay: true,
-    }),
-  ]
-
-  it('marks Ahora and Siguiente and only counts what already ended', () => {
-    const plan = agendaPlan(events, at('2026-10-08T16:30:00Z'))
-    expect(plan.rows.map((row) => [row.id, row.state])).toEqual([
-      ['now', 'now'],
-      ['soon', 'next'],
-      ['late', 'later'],
-      ['all', 'allday'],
-    ])
-    expect(plan.earlier).toBe(1)
-    expect(plan.total).toBe(5)
-  })
-
-  it('has no Siguiente once the day is over', () => {
-    const plan = agendaPlan(events, at('2026-10-08T23:00:00Z'))
-    expect(plan.rows.map((row) => row.id)).toEqual(['all'])
-    expect(plan.earlier).toBe(4)
-  })
-})
-
-describe('links back to Hoy', () => {
-  it('adds the return protocol to any local path', () => {
-    expect(withReturn('/posapp/')).toBe(
-      '/posapp/?return_to=%2Fcrm%2Fhoy&return_label=Hoy',
-    )
-    expect(withReturn('/compras/nueva?x=1')).toContain('x=1&return_to=')
-  })
-
-  it('opens an event in the Agenda day view with the calendars Hoy read', () => {
-    const link = eventLink(
-      { source: 'Patient Appointment', id: 'APP-1' },
-      '2026-10-08',
-      ['Event', 'Patient Appointment'],
-    )
-    const url = new URL(link, 'https://x.invalid')
-    expect(url.pathname).toBe('/agenda')
-    expect(Object.fromEntries(url.searchParams)).toEqual({
-      view: 'day',
-      date: '2026-10-08',
-      event: 'Patient Appointment:APP-1',
-      cal: 'Event,Patient Appointment',
-      return_to: '/crm/hoy',
-      return_label: 'Hoy',
-    })
-    expect(eventLink(null, '2026-10-08', ['Event'])).not.toContain('cal=')
-  })
-
-  it('opens a post (Redes) in its composer, with the way back to Hoy', () => {
-    const link = eventLink({ source: 'Redes', id: 'SP-00042' }, '2026-11-16', [
-      'Event',
-      'Redes',
-    ])
-    const url = new URL(link, 'https://x.invalid')
-    expect(url.pathname).toBe('/social')
-    expect(Object.fromEntries(url.searchParams)).toEqual({
-      post: 'SP-00042',
-      return_to: '/crm/hoy',
-      return_label: 'Hoy',
-    })
-  })
-})
-
-describe('Para ahora', () => {
-  it('lists overdue before due today and knows when there is more', () => {
-    const section = {
-      available: true,
-      overdue: { rows: [{ name: 'A' }], has_more: false },
-      today: { rows: [{ name: 'B' }], has_more: true },
-    }
-    expect(dueRows(section).map((row) => row.name)).toEqual(['A', 'B'])
-    expect(dueMore(section)).toBe(true)
-    expect(dueRows({ available: false })).toEqual([])
-  })
-})
-
-describe('continuarCards', () => {
-  it('turns each reported source into a card that opens its app and comes back', () => {
-    const cards = continuarCards(
-      {
-        items: [
-          {
-            key: 'pos',
-            opened_at: '2026-10-08T15:05:00Z',
-            pos_profile: 'Mostrador',
-            url: '/posapp/',
-          },
-          {
-            key: 'taller',
-            count: 2,
-            capped: false,
-            url: '/taller/orders',
-            rows: [
-              {
-                name: 'RO-1',
-                title: 'iPhone 13 · Pantalla',
-                status: 'En Trabajo',
-                url: '/taller/orders/RO-1',
-              },
-            ],
-          },
-          { key: 'clinica', waiting: 1, active: 3, url: '/clinica/reception' },
-        ],
-        sources: [
-          {
-            key: 'taller.unassigned_repairs',
-            label: 'Reparaciones sin asignar',
-            count: 4,
-            url: '/taller/monitor',
-            rows: [
-              { name: 'RO-9', title: 'Moto G', url: '/taller/orders/RO-9' },
-            ],
-            action: { label: 'Asignar', method: 'taller.api.hoy.assign' },
-          },
-        ],
-      },
-      {
-        drafts: [{ key: 'k', title: 'New contact', to: '/contactos?create=1' }],
-        timeZone: 'America/Mazatlan',
-        locale: 'es-MX',
-      },
-    )
-    expect(cards.map((card) => card.key)).toEqual([
-      'pos',
-      'taller',
-      'clinica',
-      'taller.unassigned_repairs',
-      'drafts',
-    ])
-    expect(cards[0].href).toBe(withReturn('/posapp/'))
-    expect(cards[0].detail).toContain('Mostrador')
-    expect(cards[1].rows[0].href).toBe(withReturn('/taller/orders/RO-1'))
-    expect(cards[3].source.action.method).toBe('taller.api.hoy.assign')
-    expect(cards[4].rows[0].to).toBe('/contactos?create=1')
-  })
-
-  it('a source with nothing to do draws no card', () => {
-    expect(
-      continuarCards({
-        items: [],
-        sources: [{ key: 'q', label: 'Cola', count: 0, rows: [] }],
+vi.mock('frappe-ui', async (importOriginal) =>
+  (await import('./helpers/mockSwitch.js')).switchable(
+    {
+      hoy: async (importOriginal) => ({
+        ...(await importOriginal()),
+        call: vi.fn(() => Promise.resolve({})),
       }),
-    ).toEqual([])
+      hoyFollowUp: async (importOriginal) => ({
+        ...(await importOriginal()),
+        call: vi.fn(() => Promise.resolve({})),
+      }),
+      hoyLlego: async () => {
+        const { h } = await import('vue')
+        return {
+          call: (...args) => state.call(...args),
+          toast: {
+            success: (...args) => state.toast(...args),
+            error: (...args) => state.error(...args),
+          },
+          Button: {
+            props: ['label', 'loading'],
+            setup:
+              (p, { attrs }) =>
+              () =>
+                h('button', { ...attrs }, p.label),
+          },
+        }
+      },
+      hoySales: async (importOriginal) => ({
+        ...(await importOriginal()),
+        call: vi.fn(() => Promise.resolve({})),
+      }),
+      primerosPasos: async () => {
+        const { h } = await import('vue')
+        return {
+          call: (...args) => state2.call(...args),
+          toast: { success: vi.fn(), error: vi.fn() },
+          Button: {
+            props: ['label', 'variant', 'loading', 'disabled', 'type', 'form'],
+            emits: ['click'],
+            setup:
+              (props, { emit, attrs }) =>
+              () =>
+                h(
+                  'button',
+                  {
+                    ...attrs,
+                    type: props.type || 'button',
+                    form: props.form,
+                    disabled: props.disabled,
+                    onClick: () => emit('click'),
+                  },
+                  props.label,
+                ),
+          },
+        }
+      },
+    },
+    importOriginal,
+  ),
+)
+
+const state = vi.hoisted(() => ({
+  call: vi.fn(),
+  toast: vi.fn(),
+  error: vi.fn(),
+  apps: new Set(['doco']),
+  load: () => Promise.resolve(),
+}))
+
+vi.mock('vue-router', async () => {
+  const { h } = await import('vue')
+  return {
+    RouterLink: {
+      props: ['to'],
+      setup:
+        (p, { slots, attrs }) =>
+        () =>
+          h('a', { ...attrs, 'data-to': p.to }, slots.default?.()),
+    },
+  }
+})
+
+vi.mock('@/utils/crmCapabilities', () => ({
+  hasApp: (name) => state.apps.has(name),
+  loadCapabilities: () => state.load(),
+}))
+
+vi.mock('@/components/hoy/HoySection.vue', async () => {
+  const { h } = await import('vue')
+  return {
+    default: {
+      props: ['title', 'count', 'skeleton'],
+      setup:
+        (p, { slots, attrs }) =>
+        () =>
+          h('section', { ...attrs }, [
+            h('h2', p.title),
+            h('span', { 'data-count': '' }, p.count),
+            slots.default?.(),
+          ]),
+    },
+  }
+})
+
+const state2 = vi.hoisted(() => ({ call: vi.fn() }))
+
+vi.mock('@/components/ui', async (importOriginal) => {
+  const { h } = await import('vue')
+  return {
+    ...(await importOriginal()),
+    BottomSheet: {
+      props: ['open', 'title', 'subtitle'],
+      setup:
+        (props, { slots }) =>
+        () =>
+          props.open
+            ? h('section', { role: 'dialog' }, [
+                h('h2', props.title),
+                props.subtitle
+                  ? h('p', { 'data-subtitle': '' }, props.subtitle)
+                  : null,
+                slots.default?.(),
+                h('footer', slots.actions?.()),
+              ])
+            : null,
+    },
+  }
+})
+
+// Hoy (/crm/hoy): agenda now/next, continuation cards with the return to Hoy,
+// drafts kept in this tab, quick actions from the boot, and pull-to-refresh.
+describe('hoy', () => {
+  beforeAll(() => useStubs('hoy'))
+
+  const at = (iso) => Date.parse(iso)
+
+  const event = (id, start, end, extra = {}) => ({
+    id,
+    source: 'Event',
+    title: id,
+    start,
+    end,
+    status: 'Open',
+    ...extra,
   })
 
-  it('draws nothing for sources the server did not report', () => {
-    expect(continuarCards({ items: [], sources: [] })).toEqual([])
-    expect(continuarCards(null)).toEqual([])
+  describe('agendaPlan', () => {
+    const events = [
+      event('done', '2026-10-08T14:00:00Z', '2026-10-08T15:00:00Z'),
+      event('now', '2026-10-08T16:00:00Z', '2026-10-08T17:00:00Z'),
+      event('late', '2026-10-08T21:00:00Z', '2026-10-08T22:00:00Z'),
+      event('soon', '2026-10-08T18:00:00Z', '2026-10-08T18:30:00Z'),
+      event('cancelled', '2026-10-08T19:00:00Z', '2026-10-08T19:30:00Z', {
+        status: 'Cancelled',
+      }),
+      event('all', '2026-10-08T06:00:00Z', '2026-10-09T06:00:00Z', {
+        allDay: true,
+      }),
+    ]
+
+    it('marks Ahora and Siguiente and only counts what already ended', () => {
+      const plan = agendaPlan(events, at('2026-10-08T16:30:00Z'))
+      expect(plan.rows.map((row) => [row.id, row.state])).toEqual([
+        ['now', 'now'],
+        ['soon', 'next'],
+        ['late', 'later'],
+        ['all', 'allday'],
+      ])
+      expect(plan.earlier).toBe(1)
+      expect(plan.total).toBe(5)
+    })
+
+    it('has no Siguiente once the day is over', () => {
+      const plan = agendaPlan(events, at('2026-10-08T23:00:00Z'))
+      expect(plan.rows.map((row) => row.id)).toEqual(['all'])
+      expect(plan.earlier).toBe(4)
+    })
   })
 
-  it('opens what Desk Hoy showed (purchases, bills, first steps) inside Muelle and comes back', () => {
-    const [compras, gastos, pasos] = continuarCards({
-      items: [],
-      sources: [
+  describe('links back to Hoy', () => {
+    it('adds the return protocol to any local path', () => {
+      expect(withReturn('/posapp/')).toBe(
+        '/posapp/?return_to=%2Fcrm%2Fhoy&return_label=Hoy',
+      )
+      expect(withReturn('/compras/nueva?x=1')).toContain('x=1&return_to=')
+    })
+
+    it('opens an event in the Agenda day view with the calendars Hoy read', () => {
+      const link = eventLink(
+        { source: 'Patient Appointment', id: 'APP-1' },
+        '2026-10-08',
+        ['Event', 'Patient Appointment'],
+      )
+      const url = new URL(link, 'https://x.invalid')
+      expect(url.pathname).toBe('/agenda')
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        view: 'day',
+        date: '2026-10-08',
+        event: 'Patient Appointment:APP-1',
+        cal: 'Event,Patient Appointment',
+        return_to: '/crm/hoy',
+        return_label: 'Hoy',
+      })
+      expect(eventLink(null, '2026-10-08', ['Event'])).not.toContain('cal=')
+    })
+
+    it('opens a post (Redes) in its composer, with the way back to Hoy', () => {
+      const link = eventLink(
+        { source: 'Redes', id: 'SP-00042' },
+        '2026-11-16',
+        ['Event', 'Redes'],
+      )
+      const url = new URL(link, 'https://x.invalid')
+      expect(url.pathname).toBe('/social')
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        post: 'SP-00042',
+        return_to: '/crm/hoy',
+        return_label: 'Hoy',
+      })
+    })
+  })
+
+  describe('Para ahora', () => {
+    it('lists overdue before due today and knows when there is more', () => {
+      const section = {
+        available: true,
+        overdue: { rows: [{ name: 'A' }], has_more: false },
+        today: { rows: [{ name: 'B' }], has_more: true },
+      }
+      expect(dueRows(section).map((row) => row.name)).toEqual(['A', 'B'])
+      expect(dueMore(section)).toBe(true)
+      expect(dueRows({ available: false })).toEqual([])
+    })
+  })
+
+  describe('continuarCards', () => {
+    it('turns each reported source into a card that opens its app and comes back', () => {
+      const cards = continuarCards(
         {
-          key: 'doco.compras',
-          label: 'Compras por continuar',
-          count: 3,
-          url: '/crm/compras',
-          rows: [
+          items: [
             {
-              name: 'PUR-ORD-1',
-              title: 'Proveedor A',
-              detail: 'Por recibir · Proveedor A',
-              url: '/crm/compras/orden/PUR-ORD-1',
+              key: 'pos',
+              opened_at: '2026-10-08T15:05:00Z',
+              pos_profile: 'Mostrador',
+              url: '/posapp/',
             },
             {
-              name: 'PUR-SQTN-1',
-              title: 'Cotización',
-              url: '/app/supplier-quotation/PUR-SQTN-1',
+              key: 'taller',
+              count: 2,
+              capped: false,
+              url: '/taller/orders',
+              rows: [
+                {
+                  name: 'RO-1',
+                  title: 'iPhone 13 · Pantalla',
+                  status: 'En Trabajo',
+                  url: '/taller/orders/RO-1',
+                },
+              ],
+            },
+            {
+              key: 'clinica',
+              waiting: 1,
+              active: 3,
+              url: '/clinica/reception',
+            },
+          ],
+          sources: [
+            {
+              key: 'taller.unassigned_repairs',
+              label: 'Reparaciones sin asignar',
+              count: 4,
+              url: '/taller/monitor',
+              rows: [
+                { name: 'RO-9', title: 'Moto G', url: '/taller/orders/RO-9' },
+              ],
+              action: { label: 'Asignar', method: 'taller.api.hoy.assign' },
             },
           ],
         },
         {
-          key: 'doco.gastos',
-          label: 'Facturas de proveedor',
-          count: 1,
-          url: '/crm/gastos',
-          rows: [],
+          drafts: [
+            { key: 'k', title: 'New contact', to: '/contactos?create=1' },
+          ],
+          timeZone: 'America/Mazatlan',
+          locale: 'es-MX',
         },
-        {
-          key: 'abordo.primeros_pasos',
-          label: 'Primeros pasos',
-          detail: '2 de 5 listos',
-          count: 3,
-          url: '/app/primeros-pasos',
-          rows: [{ name: 'negocio', title: 'Completa', url: null }],
-          action: {
-            label: 'Ocultar',
-            method: 'abordo.primeros_pasos.hoy.hide',
+      )
+      expect(cards.map((card) => card.key)).toEqual([
+        'pos',
+        'taller',
+        'clinica',
+        'taller.unassigned_repairs',
+        'drafts',
+      ])
+      expect(cards[0].href).toBe(withReturn('/posapp/'))
+      expect(cards[0].detail).toContain('Mostrador')
+      expect(cards[1].rows[0].href).toBe(withReturn('/taller/orders/RO-1'))
+      expect(cards[3].source.action.method).toBe('taller.api.hoy.assign')
+      expect(cards[4].rows[0].to).toBe('/contactos?create=1')
+    })
+
+    it('a source with nothing to do draws no card', () => {
+      expect(
+        continuarCards({
+          items: [],
+          sources: [{ key: 'q', label: 'Cola', count: 0, rows: [] }],
+        }),
+      ).toEqual([])
+    })
+
+    it('draws nothing for sources the server did not report', () => {
+      expect(continuarCards({ items: [], sources: [] })).toEqual([])
+      expect(continuarCards(null)).toEqual([])
+    })
+
+    it('opens what Desk Hoy showed (purchases, bills, first steps) inside Muelle and comes back', () => {
+      const [compras, gastos, pasos] = continuarCards({
+        items: [],
+        sources: [
+          {
+            key: 'doco.compras',
+            label: 'Compras por continuar',
+            count: 3,
+            url: '/crm/compras',
+            rows: [
+              {
+                name: 'PUR-ORD-1',
+                title: 'Proveedor A',
+                detail: 'Por recibir · Proveedor A',
+                url: '/crm/compras/orden/PUR-ORD-1',
+              },
+              {
+                name: 'PUR-SQTN-1',
+                title: 'Cotización',
+                url: '/app/supplier-quotation/PUR-SQTN-1',
+              },
+            ],
           },
-        },
-      ],
+          {
+            key: 'doco.gastos',
+            label: 'Facturas de proveedor',
+            count: 1,
+            url: '/crm/gastos',
+            rows: [],
+          },
+          {
+            key: 'abordo.primeros_pasos',
+            label: 'Primeros pasos',
+            detail: '2 de 5 listos',
+            count: 3,
+            url: '/app/primeros-pasos',
+            rows: [{ name: 'negocio', title: 'Completa', url: null }],
+            action: {
+              label: 'Ocultar',
+              method: 'abordo.primeros_pasos.hoy.hide',
+            },
+          },
+        ],
+      })
+      // Pages of this app open in the router, with the return to Hoy.
+      expect(compras.to).toBe(withReturn('/compras'))
+      expect(compras.href).toBeUndefined()
+      expect(compras.rows[0].to).toBe(withReturn('/compras/orden/PUR-ORD-1'))
+      // A stage still on its native form opens there, and also comes back.
+      expect(compras.rows[1].href).toBe(
+        withReturn('/app/supplier-quotation/PUR-SQTN-1'),
+      )
+      expect(compras.rows[1].to).toBeUndefined()
+      expect(compras.icon).toBe('lucide-shopping-cart')
+      expect(gastos.icon).toBe('lucide-receipt')
+      // The provider's own summary replaces the count line.
+      expect(pasos.detail).toBe('2 de 5 listos')
+      expect(compras.detail).toBe('3 to handle')
+      // A step that waits on an earlier one has no link, only its reason.
+      expect(pasos.rows[0].href).toBe('')
+      expect(pasos.source.action.method).toBe('abordo.primeros_pasos.hoy.hide')
     })
-    // Pages of this app open in the router, with the return to Hoy.
-    expect(compras.to).toBe(withReturn('/compras'))
-    expect(compras.href).toBeUndefined()
-    expect(compras.rows[0].to).toBe(withReturn('/compras/orden/PUR-ORD-1'))
-    // A stage still on its native form opens there, and also comes back.
-    expect(compras.rows[1].href).toBe(
-      withReturn('/app/supplier-quotation/PUR-SQTN-1'),
-    )
-    expect(compras.rows[1].to).toBeUndefined()
-    expect(compras.icon).toBe('lucide-shopping-cart')
-    expect(gastos.icon).toBe('lucide-receipt')
-    // The provider's own summary replaces the count line.
-    expect(pasos.detail).toBe('2 de 5 listos')
-    expect(compras.detail).toBe('3 to handle')
-    // A step that waits on an earlier one has no link, only its reason.
-    expect(pasos.rows[0].href).toBe('')
-    expect(pasos.source.action.method).toBe('abordo.primeros_pasos.hoy.hide')
+  })
+
+  describe('sourceLink', () => {
+    it('routes /crm pages in the app and other apps by URL', () => {
+      expect(sourceLink('/crm')).toEqual({ to: withReturn('/') })
+      expect(sourceLink('/crm/gastos/factura/X')).toEqual({
+        to: withReturn('/gastos/factura/X'),
+      })
+      expect(sourceLink('/crmx/a')).toEqual({ href: withReturn('/crmx/a') })
+      expect(sourceLink('/taller/orders/RO-1')).toEqual({
+        href: withReturn('/taller/orders/RO-1'),
+      })
+      expect(sourceLink('')).toEqual({ href: '' })
+    })
+  })
+
+  describe('scanDrafts', () => {
+    const storage = (entries) => {
+      const map = new Map(Object.entries(entries))
+      return Object.assign(Object.fromEntries(map), {
+        getItem: (key) => map.get(key) ?? null,
+      })
+    }
+
+    it('lists dirty Contactos drafts and my Compras drafts, newest first', () => {
+      const rows = scanDrafts(
+        storage({
+          'contactos:s|ana:draft:note:customer:CUST-1': JSON.stringify({
+            dirty: true,
+            savedAt: 1,
+          }),
+          'contactos:s|ana:draft:identity:new:new': JSON.stringify({
+            dirty: true,
+            savedAt: 3,
+          }),
+          'contactos:s|ana:draft:tag:customer:CUST-2': JSON.stringify({
+            dirty: false,
+          }),
+          'contactos:s|otro:draft:note:customer:CUST-3': JSON.stringify({
+            dirty: true,
+          }),
+          'muelle:compras:draft:ana@x:PO-1': JSON.stringify({
+            at: 2,
+            form: {},
+          }),
+          'muelle:compras:draft:otro@x:PO-2': JSON.stringify({
+            at: 9,
+            form: {},
+          }),
+          'muelle:compras:draft:ana@x:broken': '{',
+        }),
+        { scope: 's|ana', user: 'ana@x' },
+      )
+      expect(rows.map((row) => row.to)).toEqual([
+        '/contactos?create=1',
+        '/compras/orden/PO-1',
+        '/contactos/customer/CUST-1',
+      ])
+    })
+  })
+
+  describe('accesos', () => {
+    const boot = (modules) => ({ modules })
+    const on = (capabilities) => ({ enabled: true, capabilities })
+
+    it('offers only what the boot allows, at most six', () => {
+      const items = accesos(
+        boot({
+          pendientes: on({ read: true, create: true }),
+          agenda: on({ read: true, create: false }),
+          contactos: on({ read: true, create: true }),
+          compras: { enabled: false, capabilities: { create: true } },
+        }),
+      )
+      expect(items.map((item) => item.key)).toEqual([
+        'pendientes.create',
+        'contactos.create',
+      ])
+      expect(items[0].to).toContain('return_to=%2Fcrm%2Fhoy')
+      const all = Object.fromEntries(
+        [
+          'pendientes',
+          'agenda',
+          'contactos',
+          'compras',
+          'garantias',
+          'cobranza',
+          'gastos',
+          'archivos',
+        ].map((key) => [key, on({ read: true, create: true })]),
+      )
+      expect(accesos(boot(all))).toHaveLength(ACCESOS_LIMIT)
+      expect(accesos(null)).toEqual([])
+    })
+
+    it('keeps one slot for the shop manual once there is something to read', () => {
+      const all = Object.fromEntries(
+        [
+          'pendientes',
+          'agenda',
+          'contactos',
+          'compras',
+          'garantias',
+          'cobranza',
+        ].map((key) => [key, on({ read: true, create: true })]),
+      )
+      const reader = accesos(
+        boot({ ...all, manual: on({ read: true, published: true }) }),
+      )
+      expect(reader).toHaveLength(ACCESOS_LIMIT)
+      expect(reader.at(-1)).toMatchObject({ key: 'manual.read', to: '/manual' })
+      // Nothing published yet: a reader gets no tile, an editor always does.
+      expect(
+        accesos(boot({ ...all, manual: on({ read: true, published: false }) }))
+          .map((item) => item.key)
+          .includes('manual.read'),
+      ).toBe(false)
+      expect(
+        accesos(boot({ manual: on({ read: true, write: true }) })).map(
+          (item) => item.key,
+        ),
+      ).toEqual(['manual.read'])
+    })
+  })
+
+  describe('where Muelle opens', () => {
+    it('offers automatic, Hoy and the modules the worker has', () => {
+      const options = landingOptions([
+        { key: 'hoy', label: 'Hoy' },
+        { key: 'pendientes', label: 'Pendientes' },
+        { key: 'avisos', label: 'Avisos' },
+        { key: 'ventas', label: 'Ventas' },
+      ])
+      expect(options.map((option) => option.value)).toEqual([
+        '',
+        'hoy',
+        'pendientes',
+        'ventas',
+      ])
+    })
+  })
+
+  describe('header copy', () => {
+    it('greets by the shop clock and names the day', () => {
+      expect(
+        greeting(new Date('2026-10-08T15:00:00Z'), 'America/Mazatlan'),
+      ).toBe('Good morning')
+      expect(
+        greeting(new Date('2026-10-09T03:00:00Z'), 'America/Mazatlan'),
+      ).toBe('Good evening')
+      expect(dayTitle('2026-10-08', 'es-MX')).toBe('jueves, 8 de octubre')
+      expect(dayTitle('bad', 'es-MX')).toBe('')
+    })
+  })
+
+  describe('pull-to-refresh', () => {
+    it('resists the finger and needs the threshold', () => {
+      expect(pullDistance(-10)).toBe(0)
+      expect(pullDistance(100)).toBe(50)
+      expect(pullDistance(1000)).toBeLessThanOrEqual(96)
+      expect(pullDistance(2 * PULL_THRESHOLD)).toBe(PULL_THRESHOLD)
+    })
+  })
+
+  describe('prefetch', () => {
+    it('starts one read with the boot and hands it over once', async () => {
+      call.mockClear()
+      prefetchHoy()
+      prefetchHoy()
+      expect(call).toHaveBeenCalledTimes(1)
+      expect(call).toHaveBeenCalledWith('crm.api.hoy.page')
+      expect(takeHoy()).toBeTruthy()
+      expect(takeHoy()).toBeNull()
+    })
   })
 })
 
-describe('sourceLink', () => {
-  it('routes /crm pages in the app and other apps by URL', () => {
-    expect(sourceLink('/crm')).toEqual({ to: withReturn('/') })
-    expect(sourceLink('/crm/gastos/factura/X')).toEqual({
-      to: withReturn('/gastos/factura/X'),
+describe('hoyCache', () => {
+  beforeAll(() => useStubs('hoyCache'))
+
+  const SCOPE = 'muelle.test:ana%40example.test:abc123'
+
+  const answer = (extra = {}) => ({
+    user: 'ana@example.test',
+    continuar: { available: true },
+    ...extra,
+  })
+
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  describe('Hoy keeps its last answer per site, user and roles scope', () => {
+    it('the saved answer comes back for the same scope', () => {
+      writeCachedHoy(SCOPE, answer({ full_name: 'Ana' }))
+      expect(readCachedHoy(SCOPE)).toMatchObject({ full_name: 'Ana' })
     })
-    expect(sourceLink('/crmx/a')).toEqual({ href: withReturn('/crmx/a') })
-    expect(sourceLink('/taller/orders/RO-1')).toEqual({
-      href: withReturn('/taller/orders/RO-1'),
+
+    it('another user, or the same user after a roles change, does not see it', () => {
+      writeCachedHoy(SCOPE, answer())
+      expect(readCachedHoy('muelle.test:otro%40example.test:abc123')).toBeNull()
+      expect(readCachedHoy('muelle.test:ana%40example.test:xyz789')).toBeNull()
     })
-    expect(sourceLink('')).toEqual({ href: '' })
+
+    it('a write under a new roles scope drops the same user’s older copies', () => {
+      writeCachedHoy('muelle.test:ana%40example.test:old111', answer())
+      writeCachedHoy(SCOPE, answer())
+      expect(readCachedHoy('muelle.test:ana%40example.test:old111')).toBeNull()
+      expect(localStorage.length).toBe(1)
+    })
+
+    it('a copy older than the window is not painted', () => {
+      writeCachedHoy(SCOPE, answer())
+      const key = localStorage.key(0)
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          at: Date.now() - HOY_CACHE_MAX_AGE_MS - 1,
+          answer: answer(),
+        }),
+      )
+      expect(readCachedHoy(SCOPE)).toBeNull()
+    })
+
+    it('a copy saved under an older answer shape is never painted', () => {
+      localStorage.setItem(
+        HOY_CACHE_PREFIX + 'v0:' + SCOPE,
+        JSON.stringify({ at: Date.now(), answer: answer() }),
+      )
+      expect(readCachedHoy(SCOPE)).toBeNull()
+    })
+
+    it('unreadable storage reads as no copy, and a write that fails is silent', () => {
+      localStorage.setItem(HOY_CACHE_PREFIX + 'v1:' + SCOPE, '{not json')
+      expect(readCachedHoy(SCOPE)).toBeNull()
+      const setItem = Storage.prototype.setItem
+      Storage.prototype.setItem = () => {
+        throw new Error('QuotaExceededError')
+      }
+      try {
+        expect(() => writeCachedHoy(SCOPE, answer())).not.toThrow()
+      } finally {
+        Storage.prototype.setItem = setItem
+      }
+    })
+
+    it('sign-out sweeps the saved Hoy answer with the other per-user shell keys', () => {
+      const session = readFileSync(
+        resolve(__dirname, '../../src/stores/session.js'),
+        'utf8',
+      )
+      expect(session).toContain("k.startsWith('muelle:hoy:')")
+    })
+
+    it('the page paints the saved answer before its read, and saves each answer', () => {
+      const page = readFileSync(
+        resolve(__dirname, '../../src/pages/Hoy.vue'),
+        'utf8',
+      )
+      expect(page).toContain('readCachedHoy(currentScope())')
+      expect(page).toContain('writeCachedHoy(currentScope(), answer)')
+    })
+  })
+
+  describe('today’s money is never painted from an older copy', () => {
+    const money = {
+      ventas: {
+        available: true,
+        value: 1880,
+        facts: [{ label: 'Tickets', value: 2 }],
+      },
+      credito: {
+        available: true,
+        label: 'Ventas a crédito',
+        items: [{ name: 'X' }],
+      },
+      pendientes: { available: true, rows: [{ name: 'TODO-1' }] },
+    }
+
+    it('a copy of the last two minutes paints as saved', () => {
+      writeCachedHoy(SCOPE, answer(money))
+      const saved = readCachedHoy(SCOPE, Date.now() + HOY_MONEY_FRESH_MS - 1000)
+      expect(saved.ventas.value).toBe(1880)
+      expect(saved.credito.items).toHaveLength(1)
+    })
+
+    it('an older copy keeps the cards but holds their figures for the read', () => {
+      writeCachedHoy(SCOPE, answer(money))
+      const saved = readCachedHoy(SCOPE, Date.now() + HOY_MONEY_FRESH_MS + 1000)
+      expect(saved.ventas).toEqual({
+        available: true,
+        held: true,
+        label: undefined,
+      })
+      expect(saved.credito).toEqual({
+        available: true,
+        held: true,
+        label: 'Ventas a crédito',
+      })
+      // The rest of the day paints as saved.
+      expect(saved.pendientes.rows).toHaveLength(1)
+      // A card that was off stays off.
+      writeCachedHoy(SCOPE, answer({ ventas: { available: false } }))
+      expect(
+        readCachedHoy(SCOPE, Date.now() + HOY_MONEY_FRESH_MS + 1000).ventas,
+      ).toEqual({ available: false })
+    })
   })
 })
 
-describe('scanDrafts', () => {
-  const storage = (entries) => {
-    const map = new Map(Object.entries(entries))
-    return Object.assign(Object.fromEntries(map), {
-      getItem: (key) => map.get(key) ?? null,
-    })
+// Hoy reads once per render (the live hub's first-connect resync is answered by
+// the read in flight) and lists the seller's deals without a next step.
+describe('hoyFollowUp', () => {
+  beforeAll(() => useStubs('hoyFollowUp'))
+
+  function clock(start = 1000) {
+    let t = start
+    return { now: () => t, tick: (ms) => (t += ms) }
   }
 
-  it('lists dirty Contactos drafts and my Compras drafts, newest first', () => {
-    const rows = scanDrafts(
-      storage({
-        'contactos:s|ana:draft:note:customer:CUST-1': JSON.stringify({
-          dirty: true,
-          savedAt: 1,
-        }),
-        'contactos:s|ana:draft:identity:new:new': JSON.stringify({
-          dirty: true,
-          savedAt: 3,
-        }),
-        'contactos:s|ana:draft:tag:customer:CUST-2': JSON.stringify({
-          dirty: false,
-        }),
-        'contactos:s|otro:draft:note:customer:CUST-3': JSON.stringify({
-          dirty: true,
-        }),
-        'muelle:compras:draft:ana@x:PO-1': JSON.stringify({ at: 2, form: {} }),
-        'muelle:compras:draft:otro@x:PO-2': JSON.stringify({ at: 9, form: {} }),
-        'muelle:compras:draft:ana@x:broken': '{',
-      }),
-      { scope: 's|ana', user: 'ana@x' },
-    )
-    expect(rows.map((row) => row.to)).toEqual([
-      '/contactos?create=1',
-      '/compras/orden/PO-1',
-      '/contactos/customer/CUST-1',
+  describe('createReadGate', () => {
+    it('drops the first-connect resync while the first read is in flight', () => {
+      const c = clock()
+      const gate = createReadGate({ now: c.now })
+      gate.start()
+      expect(gate.admit({ reason: 'resync', full: true, names: [] })).toBe(
+        false,
+      )
+      expect(gate.end()).toBe(false)
+    })
+
+    it('drops a resync that lands just after a read, admits a later one', () => {
+      const c = clock()
+      const gate = createReadGate({ now: c.now })
+      gate.start()
+      gate.end()
+      c.tick(RESYNC_FRESH_MS - 1)
+      expect(gate.admit({ reason: 'resync' })).toBe(false)
+      expect(gate.admit({ reason: 'reconcile' })).toBe(false)
+      c.tick(1)
+      expect(gate.admit({ reason: 'resync' })).toBe(true)
+    })
+
+    it('a real change mid-read reloads exactly once after the read', () => {
+      const gate = createReadGate({ now: clock().now })
+      gate.start()
+      expect(gate.admit({ reason: 'change', names: ['T-1'] })).toBe(false)
+      expect(gate.admit({ reason: 'change', names: ['T-2'] })).toBe(false)
+      expect(gate.end()).toBe(true)
+      gate.start()
+      expect(gate.end()).toBe(false)
+    })
+
+    it('a change with no read in flight reads now; so does an unlabelled push', () => {
+      const gate = createReadGate({ now: clock().now })
+      gate.start()
+      gate.end()
+      expect(gate.admit({ reason: 'change' })).toBe(true)
+      expect(gate.admit()).toBe(true)
+    })
+
+    it('overlapping reads owe the reload only when the last one ends', () => {
+      const gate = createReadGate({ now: clock().now })
+      gate.start()
+      gate.start()
+      gate.admit({ reason: 'change' })
+      expect(gate.end()).toBe(false)
+      expect(gate.end()).toBe(true)
+    })
+  })
+
+  describe('deals without a next step', () => {
+    const section = {
+      available: true,
+      count: { value: 2, capped: false },
+      rows: [
+        { name: 'CRM-DEAL-1', title: 'iPhone 12 — Ana', status: 'Approved' },
+        { name: 'CRM DEAL/2', title: 'Juan', status: null },
+      ],
+    }
+
+    it('each row opens its deal and returns to Hoy', () => {
+      const rows = followUpRows(section)
+      expect(rows.map((row) => row.to)).toEqual([
+        '/deals/CRM-DEAL-1?return_to=%2Fcrm%2Fhoy&return_label=Hoy',
+        '/deals/CRM%20DEAL%2F2?return_to=%2Fcrm%2Fhoy&return_label=Hoy',
+      ])
+      expect(rows[0].title).toBe('iPhone 12 — Ana')
+    })
+
+    it('«See all» opens the list on «Sin seguimiento», narrowed to me', () => {
+      expect(followUpQueueLink({ ...section, owner: 'ana@x.mx' })).toBe(
+        '/deals?follow_up=missing&owner=ana%40x.mx&return_to=%2Fcrm%2Fhoy&return_label=Hoy',
+      )
+      expect(followUpQueueLink(section)).toBe(
+        '/deals?follow_up=missing&return_to=%2Fcrm%2Fhoy&return_label=Hoy',
+      )
+    })
+
+    it('no section for someone who sells nothing', () => {
+      expect(followUpRows({ available: false })).toEqual([])
+      expect(followUpRows(undefined)).toEqual([])
+      expect(followUpQueueLink({ available: false })).toBe(null)
+    })
+  })
+
+  describe('es-MX catalog', () => {
+    it('translates every string the follow-up section shows', async () => {
+      const { readFileSync } = await import('node:fs')
+      const { dirname, resolve } = await import('node:path')
+      const { fileURLToPath } = await import('node:url')
+      const here = dirname(fileURLToPath(import.meta.url))
+      const po = readFileSync(
+        resolve(here, '../../../crm/locale/es.po'),
+        'utf8',
+      )
+      const catalog = new Set(
+        [
+          ...po.matchAll(
+            /^msgid "((?:[^"\\]|\\.)*)"\nmsgstr "(?:[^"\\]|\\.)+"/gm,
+          ),
+        ].map((m) => m[1]),
+      )
+      for (const text of [
+        'Deals without a next step',
+        'Every open deal of yours has a next step.',
+        'Schedule',
+        'See all',
+      ])
+        expect(catalog.has(text), text).toBe(true)
+    })
+  })
+
+  describe('team follow-ups overdue (managers)', () => {
+    it('each owner opens the list on «Vencidos» for them; no owner opens the whole queue', async () => {
+      const { teamOverdueRows } = await import('@/composables/useHoy')
+      const rows = teamOverdueRows({
+        available: true,
+        rows: [
+          { owner: 'ana@x.mx', name: 'Ana', count: 4 },
+          { owner: '', name: '', count: 2 },
+        ],
+      })
+      expect(rows.map((row) => row.to)).toEqual([
+        '/deals?follow_up=overdue&owner=ana%40x.mx&return_to=%2Fcrm%2Fhoy&return_label=Hoy',
+        '/deals?follow_up=overdue&return_to=%2Fcrm%2Fhoy&return_label=Hoy',
+      ])
+      expect(teamOverdueRows({ available: false })).toEqual([])
+    })
+
+    it('its strings are in the es-MX catalog', async () => {
+      const { readFileSync } = await import('node:fs')
+      const { dirname, resolve } = await import('node:path')
+      const { fileURLToPath } = await import('node:url')
+      const here = dirname(fileURLToPath(import.meta.url))
+      const po = readFileSync(
+        resolve(here, '../../../crm/locale/es.po'),
+        'utf8',
+      )
+      for (const text of [
+        'Team follow-ups overdue',
+        'No follow-up of your team is overdue.',
+        'No owner',
+        'Next step due {0}: {1} — {2}',
+        'Overdue since {0}: {1} — {2} ({3})',
+      ])
+        expect(po, text).toMatch(
+          new RegExp(
+            `msgid "${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"\\nmsgstr "[^"]+"`,
+          ),
+        )
+    })
+  })
+})
+
+// «Hoy llegó» on Hoy (doco assistant/ronda/entradas.hoy_llego): the morning
+// brief's «what came in» block and the same cards. The view keeps /crm links
+// inside the app, the card hides where there is nothing of the person's, and a
+// tap runs the round's own «Hacerlo» / «Mañana» and reads the card again.
+describe('hoyLlego', () => {
+  beforeAll(() => useStubs('hoyLlego'))
+
+  const ANSWER = {
+    available: true,
+    lineas: [
+      {
+        clave: 'correo',
+        icono: '📬',
+        texto: 'Correo: 3 por atender, 2 de dinero',
+        url: '/crm/correo?cubeta=action',
+      },
+      {
+        clave: 'cfdi',
+        icono: '🧾',
+        texto: 'CFDI: 4 descargados del SAT · 2 esperan su lugar en los libros',
+        url: '/crm/archivos?view=huecos_fiscales&kind=sin_compra',
+      },
+    ],
+    tarjetas: [
+      {
+        name: 'HLZ-1',
+        title:
+          'CFDI de Papelería Sol por $1,160.00 espera su lugar en los libros',
+        detail: 'Del 2026-12-04 · Es Purchase Invoice PINV-1',
+        url: '/crm/archivos?view=huecos_fiscales&kind=sin_compra',
+        action_label: 'Ligarlo',
+        card: true,
+        nivel: 'hoy',
+      },
+      {
+        name: 'HLZ-2',
+        title: 'No ha llegado el estado de cuenta de BBVA de noviembre',
+        detail: '',
+        url: '/crm/bancos/cuenta/BBVA',
+        action_label: 'Ya lo vi',
+        card: false,
+        nivel: 'urgente',
+      },
+    ],
+    hacer: 'doco.docoutils.assistant.ronda.api.hoy_hacer',
+    manana: 'doco.docoutils.assistant.ronda.api.hoy_manana',
+  }
+
+  let app
+
+  let host
+
+  const flush = async () => {
+    for (let i = 0; i < 6; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await nextTick()
+    }
+  }
+
+  async function mount() {
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp({ render: () => h(HoyLlego) })
+    app.config.globalProperties.__ = globalThis.__
+    app.mount(host)
+    await flush()
+  }
+
+  const $ = (sel) => host.querySelector(sel)
+
+  const $$ = (sel) => [...host.querySelectorAll(sel)]
+
+  afterEach(() => {
+    app?.unmount()
+    host?.parentNode?.removeChild(host)
+    state.call.mockReset()
+    state.toast.mockReset()
+    state.error.mockReset()
+    state.apps = new Set(['doco'])
+    state.load = () => Promise.resolve()
+  })
+
+  describe('hoyLlegoView', () => {
+    it('keeps /crm links inside the app with the return to Hoy', () => {
+      const view = hoyLlegoView(ANSWER)
+      expect(view.lines[0].to).toBe(
+        '/correo?cubeta=action&return_to=%2Fcrm%2Fhoy&return_label=Hoy',
+      )
+      expect(view.lines[0].icon).toBe('lucide-mail')
+      expect(view.cards.map((c) => [c.name, c.acts, c.urgent])).toEqual([
+        ['HLZ-1', true, false],
+        ['HLZ-2', false, true],
+      ])
+    })
+
+    it('is nothing when the person has nothing here', () => {
+      expect(hoyLlegoView({ available: false })).toBeNull()
+      expect(
+        hoyLlegoView({ available: true, lineas: [], tarjetas: [] }),
+      ).toBeNull()
+      expect(hoyLlegoView(null)).toBeNull()
+    })
+  })
+
+  describe('the Hoy card', () => {
+    it('shows the same lines and cards as the brief', async () => {
+      state.call.mockResolvedValueOnce(ANSWER)
+      await mount()
+      expect(state.call).toHaveBeenCalledWith(HOY_LLEGO_METHOD)
+      expect($('[data-hoy-llego-linea="correo"]').textContent).toContain(
+        '3 por atender',
+      )
+      expect($('[data-hoy-llego-linea="cfdi"]').getAttribute('data-to')).toBe(
+        '/archivos?view=huecos_fiscales&kind=sin_compra&return_to=%2Fcrm%2Fhoy&return_label=Hoy',
+      )
+      expect($$('[data-hoy-llego-tarjeta]').length).toBe(2)
+      expect($('[data-count]').textContent).toBe('2')
+    })
+
+    it('«Hacerlo» runs the card and reads it again', async () => {
+      state.call.mockResolvedValueOnce(ANSWER)
+      await mount()
+      state.call.mockResolvedValueOnce({ ok: true, message: 'Quedó ligado' })
+      state.call.mockResolvedValueOnce({
+        ...ANSWER,
+        tarjetas: ANSWER.tarjetas.slice(1),
+      })
+      $('[data-hoy-llego-tarjeta="HLZ-1"] [data-hoy-llego-hacer]').click()
+      await flush()
+      expect(state.call).toHaveBeenCalledWith(ANSWER.hacer, { name: 'HLZ-1' })
+      expect(state.toast).toHaveBeenCalledWith('Quedó ligado')
+      expect($$('[data-hoy-llego-tarjeta]').length).toBe(1)
+    })
+
+    it('«Mañana» puts it off; a refusal says why', async () => {
+      state.call.mockResolvedValueOnce(ANSWER)
+      await mount()
+      state.call.mockResolvedValueOnce({ ok: false, message: 'Ya no es tuyo' })
+      state.call.mockResolvedValueOnce(ANSWER)
+      $('[data-hoy-llego-tarjeta="HLZ-2"] [data-hoy-llego-manana]').click()
+      await flush()
+      expect(state.call).toHaveBeenCalledWith(ANSWER.manana, { name: 'HLZ-2' })
+      expect(state.error).toHaveBeenCalledWith('Ya no es tuyo')
+    })
+
+    it('a fresh load waits for the list of apps before it asks', async () => {
+      // Hoy mounts before the shell knows which apps the site runs
+      state.apps = new Set()
+      state.load = () =>
+        new Promise((resolve) =>
+          setTimeout(() => {
+            state.apps = new Set(['doco'])
+            resolve()
+          }, 0),
+        )
+      state.call.mockResolvedValueOnce(ANSWER)
+      await mount()
+      expect(state.call).toHaveBeenCalledWith(HOY_LLEGO_METHOD)
+      expect($('[data-hoy-llego-linea="correo"]')).not.toBeNull()
+    })
+
+    it('stays away on a site without doco, and when there is nothing', async () => {
+      state.apps = new Set()
+      await mount()
+      expect(state.call).not.toHaveBeenCalled()
+      expect($('[data-hoy-llego]')).toBeNull()
+      app.unmount()
+      host.remove()
+      state.apps = new Set(['doco'])
+      state.call.mockResolvedValueOnce({ available: false })
+      await mount()
+      expect($('[data-hoy-llego]')).toBeNull()
+    })
+  })
+})
+
+// Hoy «Ventas de hoy»: Resultados' Ventas card for today, its facts, yesterday
+// as context and the drill into the sales list with the return to Hoy. Hoy
+// «Credit sales»: the Credito card, what Payjoy pays later, one row per sale.
+describe('hoySales', () => {
+  beforeAll(() => useStubs('hoySales'))
+
+  const money = (n) => formatMoney(n, 'MXN')
+
+  const SECTION = {
+    available: true,
+    currency: 'MXN',
+    value: 1520.5,
+    prev: 980,
+    facts: [
+      { label: 'Without VAT', value: 1310.78, format: 'money' },
+      { label: 'Tickets', value: 12, format: 'count' },
+    ],
+    attention: {
+      label: '1 cancelled · $200.00',
+      drill: {
+        path: '/crm/resultados/documentos',
+        query: { tipo: 'canceladas', periodo: 'hoy' },
+      },
+    },
+    drill: {
+      label: 'See sales',
+      path: '/crm/resultados/documentos',
+      query: {
+        tipo: 'ventas',
+        periodo: 'hoy',
+        compara: 'anterior',
+        tienda: '',
+      },
+    },
+  }
+
+  const CREDIT = {
+    available: true,
+    currency: 'MXN',
+    label: 'Credit sales',
+    format: 'money',
+    value: 3041,
+    value_label: 'Payjoy pays later',
+    facts: [
+      { label: 'Sales', value: 2, format: 'count' },
+      { label: 'Down payments', value: 769, format: 'money' },
+    ],
+    items: [
+      {
+        name: 'ACC-SINV-2026-04095',
+        label: 'valeria guadalupe · Payjoy',
+        customer: 'valeria guadalupe',
+        provider: 'Payjoy',
+        href: '/crm/resultados/documento/Sales%20Invoice/ACC-SINV-2026-04095',
+        price: 3900,
+        charged: 469,
+        pays: 3041,
+        missing_price: false,
+      },
+      {
+        name: 'ACC-SINV-2026-04096',
+        label: 'Cristhian · Payjoy',
+        customer: 'Cristhian',
+        provider: 'Payjoy',
+        href: '/crm/resultados/documento/Sales%20Invoice/ACC-SINV-2026-04096',
+        price: 0,
+        charged: 300,
+        pays: null,
+        missing_price: true,
+      },
+    ],
+    attention: {
+      label: '1 without their credit price: upload the provider’s receipt',
+      drill: {
+        path: '/crm/resultados/documentos',
+        query: { tipo: 'credito', periodo: 'hoy' },
+      },
+    },
+    drill: {
+      label: 'See credit sales',
+      path: '/crm/resultados/documentos',
+      query: { tipo: 'credito', periodo: 'hoy' },
+    },
+  }
+
+  describe('salesToday', () => {
+    it('shows the total, the facts and yesterday as a whole-day total', () => {
+      const sales = salesToday(SECTION)
+      expect(sales.empty).toBe(false)
+      expect(sales.total).toBe(money(1520.5))
+      expect(sales.facts).toEqual([
+        `Without VAT ${money(1310.78)}`,
+        'Tickets 12',
+      ])
+      expect(sales.yesterday).toBe(`Yesterday ${money(980)}`)
+    })
+
+    it('writes money as the shell does, whatever the phone’s locale', () => {
+      const sales = salesToday({ ...SECTION, value: 5695, prev: 4280 })
+      expect(sales.total).toBe('$5,695.00')
+      expect(sales.yesterday).toBe('Yesterday $4,280.00')
+    })
+
+    it('opens the Resultados sales list for today and comes back to Hoy', () => {
+      const sales = salesToday(SECTION)
+      expect(sales.to).toBe(
+        '/resultados/documentos?tipo=ventas&periodo=hoy&compara=anterior&return_to=%2Fcrm%2Fhoy&return_label=Hoy',
+      )
+      expect(sales.attention).toEqual({
+        label: '1 cancelled · $200.00',
+        to: '/resultados/documentos?tipo=canceladas&periodo=hoy&return_to=%2Fcrm%2Fhoy&return_label=Hoy',
+      })
+    })
+
+    it('is empty before the first sale and off when the section is', () => {
+      const none = salesToday({
+        ...SECTION,
+        value: 0,
+        prev: 0,
+        attention: null,
+        facts: [{ label: 'Tickets', value: 0, format: 'count' }],
+      })
+      expect(none.empty).toBe(true)
+      expect(none.facts).toEqual([])
+      expect(none.yesterday).toBe('')
+      expect(none.attention).toBe(null)
+      expect(salesToday({ available: false })).toBe(null)
+      expect(salesToday(undefined)).toBe(null)
+    })
+
+    it('held (painted from an older copy): no figures until the read lands', () => {
+      expect(salesToday({ available: true, held: true })).toBeNull()
+      expect(
+        creditToday({ available: true, held: true, label: 'Ventas a crédito' }),
+      ).toBeNull()
+    })
+
+    it('never links outside the shell', () => {
+      const sales = salesToday({
+        ...SECTION,
+        drill: { path: 'https://evil.example/x' },
+        attention: { label: 'x', drill: { path: '//evil.example' } },
+      })
+      expect(sales.to).toBe(null)
+      expect(sales.attention.to).toBe(null)
+    })
+
+    it('lists today’s credit sales with what the provider pays later', () => {
+      const credit = creditToday(CREDIT)
+      expect(credit.empty).toBe(false)
+      expect(credit.label).toBe('Credit sales')
+      expect(credit.total).toBe('$3,041.00')
+      expect(credit.totalLabel).toBe('Payjoy pays later')
+      expect(credit.facts).toEqual(['Down payments $769.00'])
+      expect(credit.rows).toEqual([
+        {
+          name: 'ACC-SINV-2026-04095',
+          title: 'valeria guadalupe',
+          detail: 'Payjoy · Price $3,900.00 · Down payment $469.00',
+          pays: '$3,041.00',
+          missing: false,
+          to: '/resultados/documento/Sales%20Invoice/ACC-SINV-2026-04095?return_to=%2Fcrm%2Fhoy&return_label=Hoy',
+        },
+        {
+          name: 'ACC-SINV-2026-04096',
+          title: 'Cristhian',
+          detail: 'Payjoy · Down payment $300.00',
+          pays: '',
+          missing: true,
+          to: '/resultados/documento/Sales%20Invoice/ACC-SINV-2026-04096?return_to=%2Fcrm%2Fhoy&return_label=Hoy',
+        },
+      ])
+      expect(credit.attention.to).toBe(
+        '/resultados/documentos?tipo=credito&periodo=hoy&return_to=%2Fcrm%2Fhoy&return_label=Hoy',
+      )
+      expect(credit.to).toBe(
+        '/resultados/documentos?tipo=credito&periodo=hoy&return_to=%2Fcrm%2Fhoy&return_label=Hoy',
+      )
+    })
+
+    it('without margin access: the sales, never what the provider pays', () => {
+      const credit = creditToday({
+        ...CREDIT,
+        format: 'count',
+        value: 2,
+        value_label: 'sales',
+        items: CREDIT.items.map(({ pays, ...item }) => item),
+      })
+      expect(credit.total).toBe('')
+      expect(credit.rows.map((row) => row.pays)).toEqual(['', ''])
+    })
+
+    it('is empty on a day without credit sales and off when the section is', () => {
+      expect(creditToday({ ...CREDIT, items: [] }).empty).toBe(true)
+      expect(creditToday({ available: false })).toBe(null)
+      expect(
+        creditToday({
+          ...CREDIT,
+          items: [{ ...CREDIT.items[0], href: 'https://evil.example/x' }],
+        }).rows[0].to,
+      ).toBe(null)
+    })
+
+    it('its strings are in the es-MX catalog', async () => {
+      const { readFileSync } = await import('node:fs')
+      const { dirname, resolve } = await import('node:path')
+      const { fileURLToPath } = await import('node:url')
+      const here = dirname(fileURLToPath(import.meta.url))
+      const po = readFileSync(
+        resolve(here, '../../../crm/locale/es.po'),
+        'utf8',
+      )
+      for (const text of [
+        'Today’s sales',
+        'See sales',
+        'No sales yet today.',
+        'Yesterday {0}',
+        'Credit sales',
+        'No credit sales today.',
+        'No credit price',
+        'Price {0}',
+        'Down payment {0}',
+        '{0} pays {1}',
+        'Credit provider',
+      ])
+        expect(po, text).toMatch(
+          new RegExp(
+            `msgid "${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"\\nmsgstr "[^"]+"`,
+          ),
+        )
+    })
+  })
+})
+
+// «Primeros pasos» on Hoy: the owner's first-hour steps finish in Muelle. A row
+// opens one of Hoy's sheets in place (business data and logo, one product,
+// the invitation, the whole list) or a page of the shell, and the sheets call
+// Abordo's own endpoints.
+describe('primerosPasos', () => {
+  beforeAll(() => useStubs('primerosPasos'))
+
+  const DATOS = {
+    empresa: 'Abarrotes La Güera',
+    telefono: '6691234567',
+    correo: '',
+    calle: '',
+    colonia: '',
+    ciudad: '',
+    estado: '',
+    cp: '',
+    rfc: '',
+    rfc_aplica: true,
+    rfc_editable: true,
+    logo: '',
+  }
+
+  const OPCIONES = {
+    perfiles: [
+      { name: 'Dueño', description: 'Todo el negocio.', pos: true },
+      { name: 'Cajero', description: 'Cobra en la caja.', pos: true },
+      { name: 'Contador', description: 'Contabilidad.', pos: false },
+    ],
+    pos_profiles: ['Caja 2', 'POS Principal'],
+    pos_default: 'POS Principal',
+    tecnico_en_equipo: true,
+  }
+
+  // Two of the catalog questions Abordo asks before the first product.
+  const PENDING = [
+    {
+      decision_key: 'catalog.serial_numbers',
+      question: '¿Manejas equipos con número de serie o IMEI?',
+      why: 'No se puede cambiar con ventas.',
+      options: [
+        { value: true, label: 'Sí, controlar cada serie o IMEI' },
+        { value: false, label: 'No usar series' },
+      ],
+      default: true,
+    },
+    {
+      decision_key: 'catalog.uom',
+      question: '¿Cuál será la unidad base de tus artículos?',
+      why: 'La unidad base no se cambia después.',
+      options: [
+        { value: 'pieza', label: 'Pieza' },
+        { value: 'kg', label: 'Kilogramo' },
+      ],
+      default: 'pieza',
+    },
+  ]
+
+  describe('which sheet a link opens', () => {
+    it('knows only Hoy’s own sheets', () => {
+      expect(hojaOf('negocio')).toBe('negocio')
+      expect(hojaOf('todos')).toBe('todos')
+      expect(hojaOf('otra')).toBe('')
+      expect(hojaOf(['negocio'])).toBe('')
+    })
+
+    it('a link to a sheet on Hoy opens it in place; any other link keeps the way back', () => {
+      expect(sourceLink('/crm/hoy?paso=negocio')).toEqual({ hoja: 'negocio' })
+      expect(sourceLink('/crm/hoy?paso=nada')).toEqual({
+        to: withReturn('/hoy?paso=nada'),
+      })
+      expect(sourceLink('/crm/productos/nuevo')).toEqual({
+        to: withReturn('/productos/nuevo'),
+      })
+      expect(sourceLink('/taller/setup')).toEqual({
+        href: withReturn('/taller/setup'),
+      })
+    })
+
+    it('the Primeros pasos card opens its steps and its whole list on Hoy', () => {
+      const [pasos] = continuarCards({
+        items: [],
+        sources: [
+          {
+            key: 'abordo.primeros_pasos',
+            label: 'Primeros pasos',
+            detail: '1 de 5 listos',
+            count: 3,
+            url: '/crm/hoy?paso=todos',
+            rows: [
+              {
+                name: 'negocio',
+                title: 'Completa',
+                url: '/crm/hoy?paso=negocio',
+              },
+              {
+                name: 'precios',
+                title: 'Precios',
+                url: '/crm/productos/precios?vista=sin-precio',
+              },
+              { name: 'primera_venta', title: 'Vende', url: null },
+            ],
+            action: {
+              label: 'Ocultar',
+              method: 'abordo.primeros_pasos.hoy.hide',
+            },
+          },
+        ],
+      })
+      expect(pasos.hoja).toBe('todos')
+      expect(pasos.action).toBe('See all')
+      expect(pasos.rows[0]).toMatchObject({ hoja: 'negocio' })
+      expect(pasos.rows[1].to).toBe(
+        withReturn('/productos/precios?vista=sin-precio'),
+      )
+      // A step that waits on another links nowhere.
+      expect(pasos.rows[2]).toMatchObject({ href: '' })
+      expect(pasos.rows[2].hoja).toBeUndefined()
+      // A checklist: an open step is an empty circle (never a tick), one that
+      // waits is a lock, as in the whole list.
+      expect(pasos.rows.map((row) => row.icon)).toEqual([
+        'lucide-circle',
+        'lucide-circle',
+        'lucide-lock',
+      ])
+    })
+  })
+
+  describe('business details', () => {
+    it('sends only what changed, and the RFC only where it may change', () => {
+      const form = negocioDraft(DATOS)
+      expect(negocioChanges(form, DATOS)).toEqual({})
+      form.correo = ' hola@laguera.mx '
+      form.rfc = 'EKU9003173C9'
+      expect(negocioChanges(form, DATOS)).toEqual({
+        correo: 'hola@laguera.mx',
+        rfc: 'EKU9003173C9',
+      })
+      expect(negocioChanges(form, { ...DATOS, rfc_editable: false })).toEqual({
+        correo: 'hola@laguera.mx',
+      })
+    })
+
+    it('says what the step still misses, in its own words', () => {
+      expect(negocioMissing(negocioDraft(DATOS), '')).toEqual([
+        'logo',
+        'email',
+        'address',
+      ])
+      const done = { ...negocioDraft(DATOS), correo: 'a@b.mx', cp: '82000' }
+      expect(negocioMissing(done, '/files/logo.png')).toEqual([])
+    })
+
+    it('a malformed email stops the save; an empty one is fine', () => {
+      expect(negocioProblems({ correo: 'hola' })).toHaveProperty('correo')
+      expect(negocioProblems({ correo: '' })).toEqual({})
+    })
+
+    it('an address that changes keeps its street and city', () => {
+      const stored = {
+        ...DATOS,
+        calle: 'Av. Juárez 10',
+        ciudad: 'Mazatlán',
+        cp: '82000',
+      }
+      // One field of a stored address: the rest stays, nothing to ask.
+      expect(
+        negocioProblems({ ...negocioDraft(stored), cp: '82100' }, stored),
+      ).toEqual({})
+      expect(
+        Object.keys(
+          negocioProblems({ ...negocioDraft(stored), ciudad: ' ' }, stored),
+        ),
+      ).toEqual(['ciudad'])
+      // A first address from the postal code alone.
+      expect(
+        Object.keys(
+          negocioProblems({ ...negocioDraft(DATOS), cp: '82000' }, DATOS),
+        ),
+      ).toEqual(['calle', 'ciudad'])
+      // Clearing a field sends it empty: the server clears it.
+      expect(
+        negocioChanges({ ...negocioDraft(stored), telefono: '' }, stored),
+      ).toEqual({ telefono: '' })
+    })
+  })
+
+  describe('the catalog questions before the first product', () => {
+    it('start on the recommended answer and send each option’s own value', () => {
+      const picked = decisionDraft(PENDING)
+      expect(picked).toEqual({
+        'catalog.serial_numbers': '0',
+        'catalog.uom': '0',
+      })
+      expect(
+        decisionAnswers(PENDING, { ...picked, 'catalog.uom': '1' }),
+      ).toEqual({
+        'catalog.serial_numbers': true,
+        'catalog.uom': 'kg',
+      })
+      // A default that is not among the options leaves the question unanswered.
+      const odd = [{ ...PENDING[1], default: 'caja' }]
+      expect(decisionDraft(odd)).toEqual({ 'catalog.uom': '' })
+      expect(decisionAnswers(odd, decisionDraft(odd))).toBeNull()
+    })
+  })
+
+  describe('the invitation', () => {
+    const ready = {
+      nombre: ' Karla Méndez ',
+      email: ' Karla@LaGuera.mx ',
+      telefono: '',
+      perfil: 'Cajero',
+      pos_profile: '',
+      entrega: 'correo',
+    }
+
+    it('sends the register only for a puesto that sells', () => {
+      expect(invitePayload(ready, OPCIONES)).toEqual({
+        nombre: 'Karla Méndez',
+        email: 'karla@laguera.mx',
+        telefono: '',
+        perfil: 'Cajero',
+        entrega: 'correo',
+        pos_profile: 'POS Principal',
+      })
+      expect(
+        invitePayload({ ...ready, perfil: 'Contador' }, OPCIONES),
+      ).not.toHaveProperty('pos_profile')
+      expect(
+        invitePayload({ ...ready, pos_profile: 'Caja 2' }, OPCIONES)
+          .pos_profile,
+      ).toBe('Caja 2')
+    })
+
+    it('asks for a name, the email they sign in with, a puesto, and a phone for WhatsApp', () => {
+      expect(inviteProblems(ready, OPCIONES)).toEqual({})
+      expect(
+        Object.keys(
+          inviteProblems(
+            { ...ready, nombre: '', email: 'x', perfil: 'Jefe' },
+            OPCIONES,
+          ),
+        ),
+      ).toEqual(['nombre', 'email', 'perfil'])
+      expect(
+        inviteProblems({ ...ready, entrega: 'whatsapp' }, OPCIONES),
+      ).toHaveProperty('telefono')
+    })
+  })
+
+  describe('the whole list', () => {
+    it('opens with what is left (the next step first), then done, then hidden', () => {
+      const groups = todosGroups({
+        siguiente: 'productos',
+        pasos: [
+          { key: 'negocio', hecho: true, oculto: false, bloqueado: false },
+          { key: 'precios', hecho: false, oculto: false, bloqueado: true },
+          { key: 'productos', hecho: false, oculto: false, bloqueado: false },
+          { key: 'equipo', hecho: false, oculto: true, bloqueado: false },
+        ],
+      })
+      expect(groups.open.map((s) => s.key)).toEqual(['productos', 'precios'])
+      expect(groups.done.map((s) => s.key)).toEqual(['negocio'])
+      expect(groups.hidden.map((s) => s.key)).toEqual(['equipo'])
+    })
+  })
+
+  // ── the sheets ────────────────────────────────────────────────────────────
+
+  let app, root
+
+  const flush = async () => {
+    for (let i = 0; i < 8; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await nextTick()
+    }
+  }
+
+  async function mount(component, props = {}) {
+    const events = []
+    root = document.createElement('div')
+    document.body.appendChild(root)
+    const listeners = {}
+    for (const name of [
+      'close',
+      'saved',
+      'invited',
+      'tecnico',
+      'hoja',
+      'changed',
     ])
-  })
-})
+      listeners[`on${name[0].toUpperCase()}${name.slice(1)}`] = (...args) =>
+        events.push([name, ...args])
+    app = createApp({
+      render: () => h(component, { open: true, ...props, ...listeners }),
+    })
+    app.config.globalProperties.__ = (...args) => window.__(...args)
+    app.mount(root)
+    await flush()
+    return events
+  }
 
-describe('accesos', () => {
-  const boot = (modules) => ({ modules })
-  const on = (capabilities) => ({ enabled: true, capabilities })
+  function type(selector, value) {
+    const input = root.querySelector(selector)
+    input.value = value
+    input.dispatchEvent(new Event('input'))
+  }
 
-  it('offers only what the boot allows, at most six', () => {
-    const items = accesos(
-      boot({
-        pendientes: on({ read: true, create: true }),
-        agenda: on({ read: true, create: false }),
-        contactos: on({ read: true, create: true }),
-        compras: { enabled: false, capabilities: { create: true } },
-      }),
-    )
-    expect(items.map((item) => item.key)).toEqual([
-      'pendientes.create',
-      'contactos.create',
-    ])
-    expect(items[0].to).toContain('return_to=%2Fcrm%2Fhoy')
-    const all = Object.fromEntries(
-      [
-        'pendientes',
-        'agenda',
-        'contactos',
-        'compras',
-        'garantias',
-        'cobranza',
-        'gastos',
-        'archivos',
-      ].map((key) => [key, on({ read: true, create: true })]),
-    )
-    expect(accesos(boot(all))).toHaveLength(ACCESOS_LIMIT)
-    expect(accesos(null)).toEqual([])
+  beforeEach(() => {
+    window.__ = (text, values) =>
+      String(text).replace(/{(\d+)}/g, (m, i) => values?.[i] ?? m)
+    state2.call.mockReset()
   })
 
-  it('keeps one slot for the shop manual once there is something to read', () => {
-    const all = Object.fromEntries(
-      [
-        'pendientes',
-        'agenda',
-        'contactos',
-        'compras',
-        'garantias',
-        'cobranza',
-      ].map((key) => [key, on({ read: true, create: true })]),
-    )
-    const reader = accesos(
-      boot({ ...all, manual: on({ read: true, published: true }) }),
-    )
-    expect(reader).toHaveLength(ACCESOS_LIMIT)
-    expect(reader.at(-1)).toMatchObject({ key: 'manual.read', to: '/manual' })
-    // Nothing published yet: a reader gets no tile, an editor always does.
-    expect(
-      accesos(boot({ ...all, manual: on({ read: true, published: false }) }))
-        .map((item) => item.key)
-        .includes('manual.read'),
-    ).toBe(false)
-    expect(
-      accesos(boot({ manual: on({ read: true, write: true }) })).map(
-        (item) => item.key,
-      ),
-    ).toEqual(['manual.read'])
+  afterEach(() => {
+    app?.unmount()
+    root?.remove()
   })
-})
 
-describe('where Muelle opens', () => {
-  it('offers automatic, Hoy and the modules the worker has', () => {
-    const options = landingOptions([
-      { key: 'hoy', label: 'Hoy' },
-      { key: 'pendientes', label: 'Pendientes' },
-      { key: 'avisos', label: 'Avisos' },
-      { key: 'ventas', label: 'Ventas' },
-    ])
-    expect(options.map((option) => option.value)).toEqual([
-      '',
-      'hoy',
-      'pendientes',
-      'ventas',
-    ])
+  describe('«Datos de tu negocio»', () => {
+    beforeEach(() => {
+      state2.call.mockImplementation(async (method, args) => {
+        if (method === 'abordo.primeros_pasos.negocio.datos')
+          return { ...DATOS }
+        if (method === 'abordo.primeros_pasos.negocio.guardar')
+          return { ...DATOS, ...args }
+        throw new Error(`unexpected ${method}`)
+      })
+    })
+
+    it('shows the business by its name and what is missing, and saves only the changes', async () => {
+      const events = await mount(NegocioSheet)
+      expect(root.querySelector('[data-subtitle]').textContent).toBe(
+        'Abarrotes La Güera',
+      )
+      expect(
+        root.querySelector('[data-testid="negocio-falta"]').textContent,
+      ).toContain('Missing: logo, email, address.')
+      const save = root.querySelector('[data-testid="negocio-guardar"]')
+      expect(save.disabled).toBe(true) // nothing changed yet
+      type('[data-field="correo"] input', 'hola@laguera.mx')
+      type('[data-field="cp"] input', '82000')
+      await flush()
+      expect(save.disabled).toBe(false)
+      // A first address needs its street and city, asked in the sheet's words.
+      root.querySelector('form').dispatchEvent(new Event('submit'))
+      await flush()
+      expect(state2.call).not.toHaveBeenCalledWith(
+        'abordo.primeros_pasos.negocio.guardar',
+        expect.anything(),
+      )
+      expect(root.querySelector('[data-field="calle"]').textContent).toContain(
+        'Write the street and number',
+      )
+      type('[data-field="calle"] input', 'Av. Juárez 10')
+      type('[data-field="ciudad"] input', 'Mazatlán')
+      await flush()
+      root.querySelector('form').dispatchEvent(new Event('submit'))
+      await flush()
+      expect(state2.call).toHaveBeenCalledWith(
+        'abordo.primeros_pasos.negocio.guardar',
+        {
+          correo: 'hola@laguera.mx',
+          calle: 'Av. Juárez 10',
+          ciudad: 'Mazatlán',
+          cp: '82000',
+        },
+      )
+      expect(events.map(([name]) => name)).toEqual(['saved'])
+    })
+
+    it('fixing one field of a stored address sends that field alone', async () => {
+      const stored = {
+        ...DATOS,
+        calle: 'Av. Juárez 10',
+        colonia: 'Centro',
+        ciudad: 'Mazatlán',
+        estado: 'Sinaloa',
+        cp: '82000',
+      }
+      state2.call.mockImplementation(async (method, args) => {
+        if (method.endsWith('.datos')) return { ...stored }
+        return { ...stored, ...args }
+      })
+      const events = await mount(NegocioSheet)
+      type('[data-field="cp"] input', '82100')
+      await flush()
+      root.querySelector('form').dispatchEvent(new Event('submit'))
+      await flush()
+      expect(state2.call).toHaveBeenCalledWith(
+        'abordo.primeros_pasos.negocio.guardar',
+        { cp: '82100' },
+      )
+      expect(events.map(([name]) => name)).toEqual(['saved'])
+    })
+
+    it('a stamped RFC reads as text and says where it changes', async () => {
+      state2.call.mockImplementation(async () => ({
+        ...DATOS,
+        rfc: 'EKU9003173C9',
+        rfc_editable: false,
+      }))
+      await mount(NegocioSheet)
+      const rfc = root.querySelector('[data-field="rfc"]')
+      expect(rfc.querySelector('input')).toBeNull()
+      expect(rfc.textContent).toContain('EKU9003173C9')
+      expect(rfc.textContent).toContain('turn stamping on')
+    })
+
+    it('outside Mexico there is no RFC to ask for', async () => {
+      state2.call.mockImplementation(async () => ({
+        ...DATOS,
+        rfc_aplica: false,
+        rfc_editable: false,
+      }))
+      await mount(NegocioSheet)
+      expect(root.querySelector('[data-field="rfc"]')).toBeNull()
+    })
+
+    it('a refusal stays in the sheet, in the server’s words', async () => {
+      state2.call.mockImplementation(async (method) => {
+        if (method.endsWith('.datos')) return { ...DATOS }
+        throw Object.assign(new Error('x'), {
+          messages: ['El RFC no es válido.'],
+        })
+      })
+      const events = await mount(NegocioSheet)
+      type('[data-field="correo"] input', 'hola@laguera.mx')
+      await flush()
+      root.querySelector('form').dispatchEvent(new Event('submit'))
+      await flush()
+      expect(
+        root.querySelector('[data-testid="negocio-problema"]').textContent,
+      ).toContain('El RFC no es válido.')
+      expect(events).toEqual([])
+    })
   })
-})
 
-describe('header copy', () => {
-  it('greets by the shop clock and names the day', () => {
-    expect(greeting(new Date('2026-10-08T15:00:00Z'), 'America/Mazatlan')).toBe(
-      'Good morning',
-    )
-    expect(greeting(new Date('2026-10-09T03:00:00Z'), 'America/Mazatlan')).toBe(
-      'Good evening',
-    )
-    expect(dayTitle('2026-10-08', 'es-MX')).toBe('jueves, 8 de octubre')
-    expect(dayTitle('bad', 'es-MX')).toBe('')
+  describe('«Agregar producto» without Mercado', () => {
+    const calls = (method) =>
+      state2.call.mock.calls.filter(([name]) => name === method)
+
+    it('needs a name and a price, then writes the item and its price', async () => {
+      state2.call.mockImplementation(async (method) =>
+        method === 'abordo.guides.api.catalog_pending'
+          ? []
+          : { item: 'Coca 600', precio: 22 },
+      )
+      const events = await mount(ProductoSheet)
+      expect(root.querySelector('[data-decision]')).toBeNull()
+      root.querySelector('form').dispatchEvent(new Event('submit'))
+      await flush()
+      expect(calls('abordo.api.crear_producto')).toEqual([])
+      expect(root.textContent).toContain('Write the product name.')
+      expect(root.textContent).toContain('Write its selling price.')
+      type('[data-field="nombre"] input', 'Coca 600')
+      type('[data-field="precio"] input', '22,50')
+      await flush()
+      root.querySelector('form').dispatchEvent(new Event('submit'))
+      await flush()
+      expect(state2.call).toHaveBeenCalledWith('abordo.api.crear_producto', {
+        nombre: 'Coca 600',
+        precio: 22.5,
+        codigo_barras: '',
+      })
+      expect(events.map(([name]) => name)).toEqual(['saved'])
+    })
+
+    it('a new shop answers its catalog questions first, on the recommended answers, then adds the product', async () => {
+      state2.call.mockImplementation(async (method, args) => {
+        if (method === 'abordo.guides.api.catalog_pending') return PENDING
+        if (method === 'abordo.guides.api.answer_decisions')
+          return Object.keys(args.answers).map((key) => ({ decision_key: key }))
+        return { item: 'Funda', precio: 150 }
+      })
+      const events = await mount(ProductoSheet)
+      const questions = [...root.querySelectorAll('[data-decision]')]
+      expect(
+        questions.map((q) => q.querySelector('p').textContent.trim()),
+      ).toEqual(PENDING.map((d) => d.question))
+      expect(root.textContent).not.toContain('catalog.') // never a stored key
+      expect(root.querySelector('[data-field="nombre"]')).toBeNull()
+      const chip = (q, label) =>
+        [...q.querySelectorAll('button')].find(
+          (b) => b.textContent.trim() === label,
+        )
+      // Recommended answers start chosen; a second tap keeps one chosen.
+      expect(
+        chip(questions[0], 'Sí, controlar cada serie o IMEI').getAttribute(
+          'aria-pressed',
+        ),
+      ).toBe('true')
+      chip(questions[0], 'Sí, controlar cada serie o IMEI').click()
+      chip(questions[1], 'Kilogramo').click()
+      await flush()
+      expect(
+        chip(questions[0], 'Sí, controlar cada serie o IMEI').getAttribute(
+          'aria-pressed',
+        ),
+      ).toBe('true')
+      expect(
+        root.querySelector('[data-testid="decisiones-guardar"]').textContent,
+      ).toBe('Save answers')
+      root.querySelector('form').dispatchEvent(new Event('submit'))
+      await flush()
+      expect(calls('abordo.guides.api.answer_decisions')).toEqual([
+        [
+          'abordo.guides.api.answer_decisions',
+          { answers: { 'catalog.serial_numbers': true, 'catalog.uom': 'kg' } },
+        ],
+      ])
+      // On to the product.
+      expect(root.querySelector('[data-decision]')).toBeNull()
+      type('[data-field="nombre"] input', 'Funda')
+      type('[data-field="precio"] input', '150')
+      await flush()
+      root.querySelector('form').dispatchEvent(new Event('submit'))
+      await flush()
+      expect(calls('abordo.api.crear_producto')).toHaveLength(1)
+      expect(events.map(([name]) => name)).toEqual(['saved'])
+    })
+
+    it('answers that are refused stay on the questions, in the server’s words', async () => {
+      state2.call.mockImplementation(async (method) => {
+        if (method === 'abordo.guides.api.catalog_pending') return PENDING
+        throw Object.assign(new Error('x'), {
+          messages: ['Solo el dueño o la gerencia puede responder.'],
+        })
+      })
+      const events = await mount(ProductoSheet)
+      root.querySelector('form').dispatchEvent(new Event('submit'))
+      await flush()
+      expect(
+        root.querySelector('[data-testid="producto-problema"]').textContent,
+      ).toContain('Solo el dueño o la gerencia puede responder.')
+      expect(root.querySelectorAll('[data-decision]')).toHaveLength(2)
+      expect(events).toEqual([])
+    })
   })
-})
 
-describe('pull-to-refresh', () => {
-  it('resists the finger and needs the threshold', () => {
-    expect(pullDistance(-10)).toBe(0)
-    expect(pullDistance(100)).toBe(50)
-    expect(pullDistance(1000)).toBeLessThanOrEqual(96)
-    expect(pullDistance(2 * PULL_THRESHOLD)).toBe(PULL_THRESHOLD)
+  describe('«Invitar a alguien»', () => {
+    const RESULT = {
+      message: 'Usuario creado.',
+      entrega: 'correo',
+      mail_sent: true,
+      access_url: 'https://tienda.example/acceso',
+      whatsapp_url: 'https://wa.me/5216691234567?text=Hola',
+      qr_data_uri: 'data:image/svg+xml,%3Csvg%2F%3E',
+    }
+
+    it('offers the site’s puestos by name, sends the invitation and shows the link once', async () => {
+      state2.call.mockImplementation(async (method) => {
+        if (method === 'abordo.api.invitar_opciones') return OPCIONES
+        if (method === 'abordo.api.invitar_usuario') return RESULT
+        throw new Error(`unexpected ${method}`)
+      })
+      const events = await mount(InvitarSheet)
+      const puestos = [
+        ...root.querySelectorAll('[data-testid^="invitar-puesto-"]'),
+      ].map((b) => b.textContent.trim())
+      expect(puestos).toEqual(['Dueño', 'Cajero', 'Contador'])
+      type('[data-field="nombre"] input', 'Karla Méndez')
+      type('[data-field="email"] input', 'karla@laguera.mx')
+      root.querySelector('[data-testid="invitar-puesto-Cajero"]').click()
+      await flush()
+      expect(root.textContent).toContain('Cobra en la caja.')
+      // Two registers: the owner picks the one this person sells at.
+      expect(
+        root.querySelector('[data-field="pos_profile"] select').value,
+      ).toBe('POS Principal')
+      root.querySelector('form').dispatchEvent(new Event('submit'))
+      await flush()
+      expect(state2.call).toHaveBeenCalledWith('abordo.api.invitar_usuario', {
+        nombre: 'Karla Méndez',
+        email: 'karla@laguera.mx',
+        telefono: '',
+        perfil: 'Cajero',
+        entrega: 'correo',
+        pos_profile: 'POS Principal',
+      })
+      expect(root.querySelector('h2').textContent).toBe('Invitation ready')
+      // Said once, in the sheet's words: the mail went, the link is the backup.
+      expect(
+        root.querySelector('[data-testid="invitar-resultado"]').textContent,
+      ).toContain('We sent the invitation to their email.')
+      expect(
+        root
+          .querySelector('[data-testid="invitar-whatsapp"]')
+          .getAttribute('href'),
+      ).toBe(RESULT.whatsapp_url)
+      expect(events.map(([name]) => name)).toEqual(['invited'])
+      root.querySelector('[data-testid="invitar-cerrar"]').click()
+      await flush()
+      expect(events.map(([name]) => name)).toEqual(['invited', 'close'])
+    })
+
+    it('a mail that did not go out says so and offers the link', async () => {
+      state2.call.mockImplementation(async (method) => {
+        if (method === 'abordo.api.invitar_opciones') return OPCIONES
+        return { ...RESULT, mail_sent: false }
+      })
+      await mount(InvitarSheet)
+      type('[data-field="nombre"] input', 'Karla Méndez')
+      type('[data-field="email"] input', 'karla@laguera.mx')
+      root.querySelector('[data-testid="invitar-puesto-Contador"]').click()
+      await flush()
+      root.querySelector('form').dispatchEvent(new Event('submit'))
+      await flush()
+      expect(
+        root.querySelector('[data-testid="invitar-resultado"]').textContent,
+      ).toContain('The email did not go out')
+      expect(root.textContent).not.toContain('Usuario creado.')
+    })
+
+    it('a technician is added in Equipo instead', async () => {
+      state2.call.mockResolvedValue(OPCIONES)
+      const events = await mount(InvitarSheet)
+      root.querySelector('[data-testid="invitar-tecnico"]').click()
+      expect(events).toEqual([['tecnico']])
+    })
+
+    it('without a puesto nothing is sent', async () => {
+      state2.call.mockResolvedValue(OPCIONES)
+      await mount(InvitarSheet)
+      type('[data-field="nombre"] input', 'Karla')
+      type('[data-field="email"] input', 'karla@laguera.mx')
+      root.querySelector('form').dispatchEvent(new Event('submit'))
+      await flush()
+      expect(state2.call).toHaveBeenCalledTimes(1) // only the read
+      expect(root.textContent).toContain('Choose their puesto.')
+    })
   })
-})
 
-describe('prefetch', () => {
-  it('starts one read with the boot and hands it over once', async () => {
-    call.mockClear()
-    prefetchHoy()
-    prefetchHoy()
-    expect(call).toHaveBeenCalledTimes(1)
-    expect(call).toHaveBeenCalledWith('crm.api.hoy.page')
-    expect(takeHoy()).toBeTruthy()
-    expect(takeHoy()).toBeNull()
+  describe('the whole «Primeros pasos» list', () => {
+    const TODOS = {
+      en_hoy: true,
+      hechos: 1,
+      total: 3,
+      siguiente: 'productos',
+      pasos: [
+        {
+          key: 'negocio',
+          titulo: 'Completa los datos de tu negocio',
+          detalle: 'Datos y logo listos.',
+          hecho: true,
+          oculto: false,
+          bloqueado: false,
+          accion: { label: 'Subir logo', url: '/crm/hoy?paso=negocio' },
+          otras: [],
+        },
+        {
+          key: 'productos',
+          titulo: 'Sube tus productos',
+          detalle: 'Todavía no tienes artículos a la venta.',
+          hecho: false,
+          oculto: false,
+          bloqueado: false,
+          accion: { label: 'Agregar producto', url: '/crm/hoy?paso=producto' },
+          otras: [
+            {
+              label: 'Importar desde Excel',
+              url: '/app/abordo-wizard?etapa=catalogo&accion=importar',
+            },
+          ],
+        },
+        {
+          key: 'equipo',
+          titulo: 'Invita a tu equipo',
+          detalle: '1 persona con acceso.',
+          hecho: false,
+          oculto: true,
+          bloqueado: false,
+          accion: { label: 'Invitar', url: '/crm/hoy?paso=invitar' },
+          otras: [],
+        },
+      ],
+    }
+
+    it('lists every step, opens a sheet from a row, and hides a step in place', async () => {
+      state2.call.mockImplementation(async (method) => {
+        if (method === 'abordo.primeros_pasos.hoy.todos') return TODOS
+        if (method === 'abordo.primeros_pasos.api.ocultar_paso') return {}
+        throw new Error(`unexpected ${method}`)
+      })
+      const events = await mount(PrimerosPasosSheet)
+      expect(root.querySelector('[data-subtitle]').textContent).toBe(
+        '1 of 3 done',
+      )
+      const order = [...root.querySelectorAll('[data-paso]')].map(
+        (li) => li.dataset.paso,
+      )
+      expect(order).toEqual(['productos', 'negocio', 'equipo'])
+      root.querySelector('[data-paso="productos"] [data-ui-list-row]').click()
+      expect(events).toEqual([['hoja', 'producto']])
+      // The spreadsheet import stays a Desk link beside the step.
+      expect(
+        root.querySelector('[data-paso="productos"] a').getAttribute('href'),
+      ).toContain('/app/abordo-wizard?etapa=catalogo&accion=importar')
+      root.querySelector('[data-testid="paso-ocultar-productos"]').click()
+      await flush()
+      expect(state2.call).toHaveBeenCalledWith(
+        'abordo.primeros_pasos.api.ocultar_paso',
+        { paso: 'productos' },
+      )
+      expect(events.at(-1)).toEqual(['changed'])
+      expect(
+        state2.call.mock.calls.filter(([m]) => m.endsWith('.hoy.todos')).length,
+      ).toBe(2)
+    })
+
+    it('a done step keeps its row and leaves its other ways out', async () => {
+      const done = {
+        ...TODOS,
+        pasos: TODOS.pasos.map((step) =>
+          step.key === 'productos' ? { ...step, hecho: true } : step,
+        ),
+      }
+      state2.call.mockImplementation(async (method) =>
+        method.endsWith('.todos') ? done : {},
+      )
+      await mount(PrimerosPasosSheet)
+      expect(root.querySelector('[data-paso="productos"]')).not.toBeNull()
+      expect(root.querySelector('[data-paso="productos"] a')).toBeNull()
+    })
+
+    it('takes the card off Hoy from the list', async () => {
+      state2.call.mockImplementation(async (method) =>
+        method.endsWith('.todos') ? TODOS : {},
+      )
+      await mount(PrimerosPasosSheet)
+      root.querySelector('[data-testid="primeros-en-hoy"]').click()
+      await flush()
+      expect(state2.call).toHaveBeenCalledWith(
+        'abordo.primeros_pasos.api.mostrar_en_hoy',
+        { mostrar: 0 },
+      )
+    })
   })
 })

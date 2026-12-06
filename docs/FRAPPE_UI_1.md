@@ -99,7 +99,7 @@ lane is built. The new composition-based `frappe-ui/list` family is a later, sep
   unplugins are 1.0.2 dependencies. crm does not need to install them. The 7 unimported
   `<Lucide*>` tags in 4 files and the 174 `~icons/lucide/*` imports in 51 files keep working.
 - **DataImport is not vendored.** crm renders no DataImport component: `router.js:833-854`
-  redirects `/data-import*` to Desk (`toDesk`), and `ventasNav.test.js:182` asserts no
+  redirects `/data-import*` to Desk (`toDesk`), and `ventas.test.js` asserts no
   `pages/DataImport.vue`. The only consumer of the patched `PreviewStep.vue` is
   `tests/unit/dataImportRealtime.test.js`, which mounts the library file from `node_modules`.
   Upstream `version-16` rewrote DataImport (`DataImportWizard` + `steps/`, pulling
@@ -350,7 +350,7 @@ a. **Quick-entry dialogs opened with a tooltip showing and ate the first Escape.
    open, Escape closes.
 b. **Report charts rendered 12 px high, nothing drawn.** `BarChart`'s root (`ChartContainer`) is
    `h-full`, which wins over the `h-44` `ReportChart` passed as a class; `useChart` waits for a
-   `clientHeight` and never initialised. The height now sits on a wrapper box. (`reportsChart.test.js`
+   `clientHeight` and never initialised. The height now sits on a wrapper box. (`reports.test.js`
    asserts the props crm hands BarChart — that is crm's contract with the chart; the rendered ECharts
    option is frappe-ui's and is covered by the walk's tooltip/select steps, not by a unit test.)
 c. **`AboutModal` is `bare` and had no close control** → its own labelled X (`aria-label="Close"`),
@@ -368,7 +368,7 @@ f. **Leftover scanner.** `frontend/scripts/codemods/check-legacy-overlays.mjs` l
    `disableOutsideClickToClose`, `#body*` slots, a template ref driven with `.close()`/`.open()`;
    Popover `placement`, `v-model:show`, `transition`, `#target`/`#body*`; Tooltip and HoverCard
    `placement` and seconds delays; Dropdown `placement`; picker slots reading `togglePopover`/`isOpen`).
-   `tests/unit/legacyOverlays.test.js` asserts `src/` has none and that a fixture still trips every
+   `tests/unit/nav.test.js` asserts `src/` has none and that a fixture still trips every
    rule. Inventory at the lane base: Dialog ref `.close()` 0, `disableOutsideClickToClose` 0,
    `placement` on Tooltip/Popover 0 (the four `FormControl :placement` in TelephonySettings and
    DashboardSettings are an unknown attribute on an input and crm's own `Autocomplete`/`Link` prop is
@@ -405,7 +405,7 @@ the rejection as `e.messages`, which the 228 crm catch sites already toast. crm 
 nothing double-toasted and the success-path `frappe.msgprint`s stayed silent, as before. Decision:
 `src/utils/resourceConfig.js` registers `handleServerMessages` (`src/utils/serverMessages.js`): one
 toast per distinct message, indicator → type (red error, orange/yellow warning, green success, any
-other indicator info); `tests/unit/serverMessages.test.js`. F6 (shell wave F, F16-3/4) narrowed it:
+other indicator info); `tests/unit/live.test.js`. F6 (shell wave F, F16-3/4) narrowed it:
 only a message the server styled for the user (one with an `indicator`) toasts, with no Desk title
 line («Mensaje» added nothing). A message without an indicator is a log, such as the permission
 denial Frappe prints from a linked-doc read (`workload.py`) or `Document.has_permission`, and one

@@ -93,7 +93,7 @@ source patches it applies (`patches`, each `{file, sha256}` as in Muelle's
 `build/source-lock.json`). Two places name it and move together: the record and
 `SHELL_CI_IMAGE` in `server-tests.yml`. `local.sh` and the workflows' Tests, upgrade and
 release backend jobs read the record itself (`python3 scripts/ci/ci_image.py image`), and
-`scripts/ci/test_ci_image.py` holds `SHELL_CI_IMAGE` equal to it and refuses any other digest
+`scripts/ci/test_ci.py` holds `SHELL_CI_IMAGE` equal to it and refuses any other digest
 or a `vars.CRM_CI_IMAGE` in a workflow. The repository variable `CRM_CI_IMAGE` is no longer
 read; `CRM_CI_IMAGE` set in the environment still overrides the image for a local run.
 
@@ -204,7 +204,7 @@ for the native suite.
   native suite and the upgrade only when every changed path is on the fast path:
   `frontend/**`, `docs/**`, `*.md`, `crm/locale/*.pot`, and `crm/locale/*.po` diffs
   that only add lines. A changed or removed translation runs everything, because
-  server tests assert Spanish text (`test_pipeline_labels`, `test_form_wiring`).
+  server tests assert Spanish text (`test_pipeline`, `test_forms`).
   Python, hooks, patches, doctypes, fixtures, `crm/public`, `crm/www`, `pyproject.toml`
   and CI files always run Server and Migration. A run on `doco-dev` itself, an unknown
   base or a git failure runs everything.
@@ -222,7 +222,7 @@ for the native suite.
 - **Format locally the way CI does.** `pre-commit run --files <paths>` from the repo
   root runs the exact pinned hooks (Prettier 3.2.5, ESLint, Oxlint, ruff). In
   `frontend/`, `yarn format` / `yarn format:check` use the same Prettier, which
-  `package.json` pins exactly. `tests/unit/toolPins.test.js` fails when that pin and
+  `package.json` pins exactly. `tests/unit/palette.test.js` fails when that pin and
   the hook's drift apart, and `.prettierignore` skips `src/vendor/` like the hook.
   Never `npx prettier` in a checkout without `node_modules`: npx fetches the newest
   Prettier, whose layout CI rejects.

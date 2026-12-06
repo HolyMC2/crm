@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Finds the frappe-ui 1.0.0-beta.29 overlay surfaces that 1.0.2 drops silently
 // (no compile error, the prop or slot just stops doing anything), so none creeps
-// back after the FUI1 migration. `tests/unit/legacyOverlays.test.js` asserts the
+// back after the FUI1 migration. `tests/unit/nav.test.js` asserts the
 // list is empty for src/.
 //
 //   Dialog     :options, disableOutsideClickToClose, #body / #body-content /

@@ -53,8 +53,8 @@ The forecast chart (`get_forecasted_revenue`) returns one category per month of 
 zero-filled, labelled in the user's language: an ECharts time axis over one or two points ticks
 in hours. `get_sales_trend` zero-fills every day of the period for the same reason.
 
-Tests: `crm/tests/test_sales_metrics.py` (`test_list_board_funnel_report_dashboard_and_records_reconcile`
-reconciles one fixture across every surface), `frontend/tests/unit/pipelineMath.test.js`.
+Tests: `crm/tests/test_reports.py` (`test_list_board_funnel_report_dashboard_and_records_reconcile`
+reconciles one fixture across every surface), `frontend/tests/unit/reports.test.js`.
 
 Repair shops: the Repair Order quote is not a deal amount. Deal 360 shows it as «Cotizado en
 reparaciones» when it differs from «Valor». Copying RO quotes into `expected_deal_value` belongs

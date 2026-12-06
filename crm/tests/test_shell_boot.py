@@ -1,4 +1,16 @@
-"""One shell boot for every Muelle route; providers never grant access."""
+# ci: shell-apis
+"""One shell boot for every Muelle route; providers never grant access.
+
+A module whose builder raises degrades to «unavailable»; the shell still boots.
+
+DD18: each worker's bottom bar and boot copy come from their puesto, roles and permissions.
+
+The palette reaches what Desk reaches (Shell E7, DE9): reports, workspaces, pages, dashboards
+and the forms only Desk opens, as Desk lists them for this user; Documentos recents only while
+readable.
+
+Más places: what other apps offer outside the SPA (`muelle_more_places`), checked and bounded.
+"""
 
 import re
 import sys
@@ -8,11 +20,12 @@ from unittest.mock import patch
 
 try:
 	import frappe
+	from unidecode import unidecode
 
-	from crm.api import shell
+	from crm.api import documentos, shell
 
 	HAS_FRAPPE = True
-except ImportError:
+except ImportError:  # bench-free run
 	HAS_FRAPPE = False
 
 
@@ -59,6 +72,31 @@ class TestShellBoot(TestCase):
 		self.assertTrue(data["modules"]["contactos"]["reason"])
 		self.assertTrue(data["modules"]["ventas"]["enabled"])
 		self.assertNotEqual(landing, "contactos")
+
+	def test_an_older_doco_without_a_module_turns_it_off_not_the_shell(self):
+		# (doco module that is missing, shell module, its closed capabilities, Ventas stays on)
+		for missing, key, closed, ventas in (
+			("doco.workspaces.purchasing", "compras", {}, True),
+			("doco.workspaces.receivables", "cobranza", {}, True),
+			("doco.workspaces.payables", "gastos", {}, True),
+			("doco.docoutils.documents.bandeja", "archivos", {}, True),
+			("doco.workspaces.products", "productos", {}, True),
+			("doco.pendientes.api", "pendientes", {}, True),
+			("doco.proyectos.api", "proyectos", {}, True),
+			("doco.agenda.api", "agenda", {"read": False, "create": False}, True),
+			("doco.garantias.service", "garantias", {}, True),
+			("doco.encuestas.service", "encuestas", {}, False),
+			("doco.erp_experience.equipo_team", "equipo", {}, True),
+			("doco.manual.service", "manual", {}, True),
+		):
+			with self.subTest(module=key):
+				with patch.dict(sys.modules, {missing: None}):
+					data = shell.boot()
+				self.assertFalse(data["modules"][key]["enabled"])
+				self.assertTrue(data["modules"][key]["reason"])
+				self.assertEqual(data["modules"][key]["capabilities"], closed)
+				if ventas:
+					self.assertTrue(data["modules"]["ventas"]["enabled"])
 
 	def _contactos_on(self):
 		return {"key": "contactos", "enabled": True, "reason": None, "capabilities": {"read": True}}
@@ -413,14 +451,6 @@ class TestShellBoot(TestCase):
 		self.assertTrue(data["modules"]["compras"]["enabled"])
 		self.assertFalse(data["sales_access"])
 
-	def test_older_doco_without_purchasing_turns_compras_off_not_the_shell(self):
-		with patch.dict(sys.modules, {"doco.workspaces.purchasing": None}):
-			data = shell.boot()
-		self.assertFalse(data["modules"]["compras"]["enabled"])
-		self.assertTrue(data["modules"]["compras"]["reason"])
-		self.assertEqual(data["modules"]["compras"]["capabilities"], {})
-		self.assertTrue(data["modules"]["ventas"]["enabled"])
-
 	def _skip_without_receivables(self):
 		if "doco" not in frappe.get_installed_apps():
 			self.skipTest("Cobranza (doco) is not installed")
@@ -459,14 +489,6 @@ class TestShellBoot(TestCase):
 			data = shell.boot()
 		self.assertTrue(data["modules"]["cobranza"]["enabled"])
 		self.assertFalse(data["sales_access"])
-
-	def test_older_doco_without_receivables_turns_cobranza_off_not_the_shell(self):
-		with patch.dict(sys.modules, {"doco.workspaces.receivables": None}):
-			data = shell.boot()
-		self.assertFalse(data["modules"]["cobranza"]["enabled"])
-		self.assertTrue(data["modules"]["cobranza"]["reason"])
-		self.assertEqual(data["modules"]["cobranza"]["capabilities"], {})
-		self.assertTrue(data["modules"]["ventas"]["enabled"])
 
 	def test_avisos_provider_reports_staff_access_and_grouped_badge(self):
 		data = shell.boot()
@@ -657,14 +679,6 @@ class TestShellBoot(TestCase):
 		self.assertFalse(data["sales_access"])
 		self.assertEqual(landing, "gastos")
 
-	def test_older_doco_without_payables_turns_gastos_off_not_the_shell(self):
-		with patch.dict(sys.modules, {"doco.workspaces.payables": None}):
-			data = shell.boot()
-		self.assertFalse(data["modules"]["gastos"]["enabled"])
-		self.assertTrue(data["modules"]["gastos"]["reason"])
-		self.assertEqual(data["modules"]["gastos"]["capabilities"], {})
-		self.assertTrue(data["modules"]["ventas"]["enabled"])
-
 	def test_archivos_provider_reports_evidence_access(self):
 		self._skip_without_bandeja()
 		archivos = shell.boot()["modules"]["archivos"]
@@ -696,14 +710,6 @@ class TestShellBoot(TestCase):
 			data = shell.boot()
 		self.assertTrue(data["modules"]["archivos"]["enabled"])
 		self.assertFalse(data["sales_access"])
-
-	def test_older_doco_without_archivos_turns_it_off_not_the_shell(self):
-		with patch.dict(sys.modules, {"doco.docoutils.documents.bandeja": None}):
-			data = shell.boot()
-		self.assertFalse(data["modules"]["archivos"]["enabled"])
-		self.assertTrue(data["modules"]["archivos"]["reason"])
-		self.assertEqual(data["modules"]["archivos"]["capabilities"], {})
-		self.assertTrue(data["modules"]["ventas"]["enabled"])
 
 	def _skip_without_products(self):
 		if "doco" not in frappe.get_installed_apps():
@@ -751,14 +757,6 @@ class TestShellBoot(TestCase):
 			data = shell.boot()
 		self.assertTrue(data["modules"]["productos"]["enabled"])
 		self.assertFalse(data["sales_access"])
-
-	def test_older_doco_without_products_turns_productos_off_not_the_shell(self):
-		with patch.dict(sys.modules, {"doco.workspaces.products": None}):
-			data = shell.boot()
-		self.assertFalse(data["modules"]["productos"]["enabled"])
-		self.assertTrue(data["modules"]["productos"]["reason"])
-		self.assertEqual(data["modules"]["productos"]["capabilities"], {})
-		self.assertTrue(data["modules"]["ventas"]["enabled"])
 
 	def _skip_without_pendientes(self):
 		if "doco" not in frappe.get_installed_apps():
@@ -810,14 +808,6 @@ class TestShellBoot(TestCase):
 		self.assertFalse(data["sales_access"])
 		self.assertEqual(first, "pendientes")
 
-	def test_older_doco_without_pendientes_turns_it_off_not_the_shell(self):
-		with patch.dict(sys.modules, {"doco.pendientes.api": None}):
-			data = shell.boot()
-		self.assertFalse(data["modules"]["pendientes"]["enabled"])
-		self.assertTrue(data["modules"]["pendientes"]["reason"])
-		self.assertEqual(data["modules"]["pendientes"]["capabilities"], {})
-		self.assertTrue(data["modules"]["ventas"]["enabled"])
-
 	def _skip_without_proyectos(self):
 		self._skip_without_pendientes()
 		try:
@@ -850,14 +840,6 @@ class TestShellBoot(TestCase):
 		self.assertEqual(proyectos["reason"], answer["reason"])
 		self.assertFalse(any(proyectos["capabilities"].values()))
 		self.assertTrue(data["modules"]["pendientes"]["enabled"])
-
-	def test_older_doco_without_proyectos_turns_it_off_not_the_shell(self):
-		with patch.dict(sys.modules, {"doco.proyectos.api": None}):
-			data = shell.boot()
-		self.assertFalse(data["modules"]["proyectos"]["enabled"])
-		self.assertTrue(data["modules"]["proyectos"]["reason"])
-		self.assertEqual(data["modules"]["proyectos"]["capabilities"], {})
-		self.assertTrue(data["modules"]["ventas"]["enabled"])
 
 	def _skip_without_agenda(self):
 		if "doco" not in frappe.get_installed_apps():
@@ -918,14 +900,6 @@ class TestShellBoot(TestCase):
 			agenda = shell.boot()["modules"]["agenda"]
 		self.assertEqual(agenda["capabilities"], {"read": True, "create": False})
 
-	def test_older_doco_without_agenda_turns_it_off_not_the_shell(self):
-		with patch.dict(sys.modules, {"doco.agenda.api": None}):
-			data = shell.boot()
-		self.assertFalse(data["modules"]["agenda"]["enabled"])
-		self.assertTrue(data["modules"]["agenda"]["reason"])
-		self.assertEqual(data["modules"]["agenda"]["capabilities"], {"read": False, "create": False})
-		self.assertTrue(data["modules"]["ventas"]["enabled"])
-
 	def _skip_without_garantias(self):
 		if "doco" not in frappe.get_installed_apps():
 			self.skipTest("Garantías (doco) is not installed")
@@ -967,14 +941,6 @@ class TestShellBoot(TestCase):
 		self.assertTrue(data["modules"]["garantias"]["enabled"])
 		self.assertFalse(data["sales_access"])
 
-	def test_older_doco_without_garantias_turns_it_off_not_the_shell(self):
-		with patch.dict(sys.modules, {"doco.garantias.service": None}):
-			data = shell.boot()
-		self.assertFalse(data["modules"]["garantias"]["enabled"])
-		self.assertTrue(data["modules"]["garantias"]["reason"])
-		self.assertEqual(data["modules"]["garantias"]["capabilities"], {})
-		self.assertTrue(data["modules"]["ventas"]["enabled"])
-
 	def _skip_without_encuestas(self):
 		if "doco" not in frappe.get_installed_apps():
 			self.skipTest("Encuestas (doco) is not installed")
@@ -1002,13 +968,6 @@ class TestShellBoot(TestCase):
 		self.assertEqual(encuestas["reason"], "Sin acceso a respuestas")
 		self.assertEqual(encuestas["capabilities"], {})
 		self.assertTrue(data["modules"]["ventas"]["enabled"])
-
-	def test_older_doco_without_encuestas_turns_it_off_not_the_shell(self):
-		with patch.dict(sys.modules, {"doco.encuestas.service": None}):
-			data = shell.boot()
-		self.assertFalse(data["modules"]["encuestas"]["enabled"])
-		self.assertTrue(data["modules"]["encuestas"]["reason"])
-		self.assertEqual(data["modules"]["encuestas"]["capabilities"], {})
 
 	def _skip_without_equipo(self):
 		if "doco" not in frappe.get_installed_apps():
@@ -1050,14 +1009,6 @@ class TestShellBoot(TestCase):
 		self.assertFalse(equipo["capabilities"]["hr"])
 		self.assertEqual(equipo["hr_reason"], "Sin módulo de personal")
 
-	def test_older_doco_without_equipo_turns_it_off_not_the_shell(self):
-		with patch.dict(sys.modules, {"doco.erp_experience.equipo_team": None}):
-			data = shell.boot()
-		self.assertFalse(data["modules"]["equipo"]["enabled"])
-		self.assertTrue(data["modules"]["equipo"]["reason"])
-		self.assertEqual(data["modules"]["equipo"]["capabilities"], {})
-		self.assertTrue(data["modules"]["ventas"]["enabled"])
-
 	def _skip_without_manual(self):
 		if "doco" not in frappe.get_installed_apps():
 			self.skipTest("Manual de la tienda (doco) is not installed")
@@ -1084,14 +1035,6 @@ class TestShellBoot(TestCase):
 		self.assertFalse(manual["enabled"])
 		self.assertEqual(manual["reason"], "Solo cuentas del equipo")
 		self.assertEqual(manual["capabilities"], {})
-		self.assertTrue(data["modules"]["ventas"]["enabled"])
-
-	def test_older_doco_without_the_manual_turns_it_off_not_the_shell(self):
-		with patch.dict(sys.modules, {"doco.manual.service": None}):
-			data = shell.boot()
-		self.assertFalse(data["modules"]["manual"]["enabled"])
-		self.assertTrue(data["modules"]["manual"]["reason"])
-		self.assertEqual(data["modules"]["manual"]["capabilities"], {})
 		self.assertTrue(data["modules"]["ventas"]["enabled"])
 
 	def test_guest_cannot_boot(self):
@@ -1235,7 +1178,7 @@ class TestRecentDeals(TestCase):
 	"""Ventas deals in the palette recents follow the same read checks as Contactos records."""
 
 	def setUp(self):
-		from crm.tests.test_next_activity import open_deal_status
+		from crm.tests.test_deals import open_deal_status
 
 		self.previous = frappe.session.user
 		frappe.set_user("Administrator")
@@ -1353,3 +1296,676 @@ def _waiting_none():
 
 def _failing_count():
 	return 1 / 0
+
+
+def _off(key):
+	return lambda: {"key": key, "enabled": False, "reason": "off", "capabilities": {}}
+
+
+def _taller():
+	"""A `muelle_shell_modules` hook provider of another app that raises before naming its module."""
+	raise RuntimeError("taller is broken")
+
+
+@skipIf(not HAS_FRAPPE, "Frappe integration dependency is not installed")
+class TestShellBootResilience(TestCase):
+	def setUp(self):
+		self.previous = frappe.session.user
+		frappe.set_user("Administrator")
+
+	def tearDown(self):
+		frappe.set_user(self.previous)
+
+	def _logs(self, key):
+		return frappe.get_all(
+			"Error Log", filters={"method": f"shell boot {key}"}, fields=["error"], order_by="creation desc"
+		)
+
+	def test_contactos_builder_error_degrades_contactos_only_and_is_logged(self):
+		logged = len(self._logs("contactos"))
+		with patch.object(shell, "_contactos", side_effect=RuntimeError("tienda setting has no column")):
+			data = shell.boot()
+		contactos = data["modules"]["contactos"]
+		self.assertEqual(contactos["state"], "unavailable")
+		self.assertFalse(contactos["enabled"])
+		self.assertEqual(contactos["reason_code"], "error")
+		self.assertTrue(contactos["retry"])
+		self.assertIn("Contactos", contactos["reason_text"])
+		self.assertEqual(contactos["reason"], contactos["reason_text"])
+		self.assertIsNone(contactos["resolve"])
+		self.assertEqual(contactos["capabilities"], {})
+		self.assertFalse(data["capabilities"]["directory"])
+		self.assertTrue(data["modules"]["ventas"]["enabled"])
+		self.assertEqual(data["modules"]["ventas"]["state"], "ready")
+		logs = self._logs("contactos")
+		self.assertEqual(len(logs), logged + 1)
+		self.assertIn("tienda setting has no column", logs[0]["error"])
+
+	def test_contactos_settings_read_error_leaves_contactos_unavailable_not_the_shell(self):
+		try:
+			import doco.contactos.api
+		except ImportError:
+			self.skipTest("This doco has no Contactos service")
+		with patch(
+			"doco.contactos.api.bootstrap", side_effect=Exception("Contactos Settings: unknown column")
+		):
+			data = shell.boot()
+			landing = shell.first_module()
+		self.assertEqual(data["modules"]["contactos"]["state"], "unavailable")
+		self.assertEqual(data["modules"]["contactos"]["reason_code"], "error")
+		self.assertTrue(data["modules"]["ventas"]["enabled"])
+		self.assertNotEqual(landing, "contactos")
+
+	def test_permission_error_names_the_owner_and_keeps_the_module_closed(self):
+		logged = len(self._logs("contactos"))
+		with (
+			patch.object(shell, "_contactos", side_effect=frappe.PermissionError),
+			patch.object(shell, "_owner_name", return_value="Marco Pérez"),
+		):
+			data = shell.boot()
+		contactos = data["modules"]["contactos"]
+		self.assertEqual(contactos["state"], "unavailable")
+		self.assertFalse(contactos["enabled"])
+		self.assertEqual(contactos["reason_code"], "permission")
+		self.assertTrue(contactos["retry"])
+		self.assertIn("Contactos", contactos["reason_text"])
+		self.assertIn("Marco Pérez", contactos["reason_text"])
+		self.assertEqual(contactos["capabilities"], {})
+		self.assertFalse(data["capabilities"]["directory"])
+		self.assertEqual(len(self._logs("contactos")), logged + 1)
+
+	def test_permission_error_without_an_owner_still_says_who_to_ask(self):
+		with (
+			patch.object(shell, "_contactos", side_effect=frappe.PermissionError),
+			patch.object(shell, "_owner_name", return_value=None),
+		):
+			contactos = shell.boot()["modules"]["contactos"]
+		self.assertEqual(contactos["reason_code"], "permission")
+		self.assertIn("Contactos", contactos["reason_text"])
+
+	def test_missing_app_says_the_shop_does_not_have_the_module_yet(self):
+		with patch.object(shell, "_inmobiliaria", side_effect=ImportError("No module named 'inmobiliaria'")):
+			entry = shell.boot()["modules"]["inmobiliaria"]
+		self.assertEqual(entry["state"], "unavailable")
+		self.assertEqual(entry["reason_code"], "missing_app")
+		self.assertFalse(entry["retry"])
+		self.assertIn("Inmobiliaria", entry["reason_text"])
+
+	def test_error_detail_is_for_admins_only(self):
+		with patch.object(shell, "_contactos", side_effect=RuntimeError("secret column name")):
+			as_admin = shell.boot()["modules"]["contactos"]
+			with patch.object(frappe, "get_roles", return_value=["Sales User", "Sales Manager"]):
+				as_worker = shell.boot()["modules"]["contactos"]
+		self.assertEqual(as_admin["detail"], "RuntimeError: secret column name")
+		self.assertNotIn("detail", as_worker)
+		self.assertNotIn("secret column name", as_worker["reason_text"])
+
+	def test_ready_and_off_entries_carry_their_state(self):
+		with patch.object(shell, "_contactos", _off("contactos")):
+			data = shell.boot()
+		self.assertEqual(data["modules"]["contactos"]["state"], "off")
+		self.assertEqual(data["modules"]["contactos"]["reason_text"], "off")
+		self.assertFalse(data["modules"]["contactos"]["retry"])
+		self.assertIsNone(data["modules"]["contactos"]["reason_code"])
+		self.assertEqual(data["modules"]["ventas"]["state"], "ready")
+		self.assertIsNone(data["modules"]["ventas"]["reason_text"])
+
+	def test_first_module_skips_a_module_whose_builder_raises(self):
+		with patch.object(shell, "_hoy", side_effect=RuntimeError("hoy is broken")):
+			landing = shell.first_module()
+		self.assertNotEqual(landing, "hoy")
+
+	def test_a_raising_hook_provider_is_unavailable_under_its_own_name(self):
+		real_hooks = frappe.get_hooks
+
+		def hooks(hook=None, *args, **kwargs):
+			if hook == "muelle_shell_modules":
+				return ["crm.tests.test_shell_boot._taller"]
+			return real_hooks(hook, *args, **kwargs)
+
+		with patch.object(frappe, "get_hooks", side_effect=hooks):
+			entry = shell.boot()["modules"]["taller"]
+		self.assertEqual(entry["state"], "unavailable")
+		self.assertEqual(entry["reason_code"], "error")
+
+	def test_two_hook_providers_with_the_same_function_name_both_boot(self):
+		real_hooks, real_attr = frappe.get_hooks, frappe.get_attr
+		paths = {
+			"doco.taller.shell._shell": lambda: {"key": "taller", "enabled": True, "capabilities": {}},
+			"mercado.shell._shell": lambda: {"key": "mercado", "enabled": True, "capabilities": {}},
+		}
+
+		def hooks(hook=None, *args, **kwargs):
+			return list(paths) if hook == "muelle_shell_modules" else real_hooks(hook, *args, **kwargs)
+
+		with (
+			patch.object(frappe, "get_hooks", side_effect=hooks),
+			patch.object(frappe, "get_attr", side_effect=lambda path: paths.get(path) or real_attr(path)),
+		):
+			modules = shell.boot()["modules"]
+		self.assertEqual(modules["taller"]["state"], "ready")
+		self.assertEqual(modules["mercado"]["state"], "ready")
+
+	def test_the_boot_endpoints_own_errors_still_raise(self):
+		with patch.object(shell, "_palette", side_effect=RuntimeError("palette is broken")):
+			with self.assertRaises(RuntimeError):
+				shell.boot()
+
+	def test_when_only_a_failed_module_could_open_the_error_names_that_module_not_permissions(self):
+		hosted = {key: _off(key) for key in shell.MODULE_KEYS if key != "contactos"}
+		with (
+			patch.object(shell, "_builtin_providers", return_value={**hosted, "contactos": lambda: 1 / 0}),
+			patch.object(frappe, "get_hooks", return_value=[]),
+		):
+			with self.assertRaises(frappe.ValidationError) as caught:
+				shell.boot()
+		self.assertNotIsInstance(caught.exception, frappe.PermissionError)
+		self.assertIn("Contactos", str(caught.exception))
+
+	def test_palette_recents_survive_a_raising_contactos_builder(self):
+		with patch.object(shell, "_contactos", side_effect=RuntimeError("tienda setting has no column")):
+			rows = shell.resolve_recent([{"source": "deal", "name": "nope"}])
+		self.assertEqual(rows, [])
+
+
+USER = "d1-navrole@example.test"
+
+
+@skipIf(not HAS_FRAPPE, "Frappe integration dependency is not installed")
+class TestNavRole(TestCase):
+	def test_the_puesto_wins_when_it_maps(self):
+		self.assertEqual(shell.nav_role("Cajero", ["Sales User"]), "cajero")
+		self.assertEqual(shell.nav_role("Técnico", ["Sales User"]), "recepcion")
+		self.assertEqual(shell.nav_role("Encargado", []), "dueno")
+		self.assertEqual(shell.nav_role("Dueño", []), "dueno")
+
+	def test_without_a_puesto_the_roles_decide(self):
+		self.assertEqual(shell.nav_role(None, ["Stock User"]), "almacen")
+		self.assertEqual(shell.nav_role(None, ["Purchase User", "Stock User"]), "compras")
+		self.assertEqual(shell.nav_role(None, ["Sales User", "Stock User"]), "vendedor")
+		self.assertEqual(shell.nav_role(None, ["POS User", "Sales User", "Stock User"]), "cajero")
+		self.assertEqual(shell.nav_role(None, ["Accounts Manager", "Sales User"]), "dueno")
+		# Who keeps the books: Contador's role (even with Accounts Manager) or Accounts User.
+		self.assertEqual(shell.nav_role(None, ["Contador", "Accounts Manager"]), "contador")
+		self.assertEqual(shell.nav_role(None, ["Accounts User", "Sales User"]), "contador")
+		self.assertEqual(shell.nav_role(None, ["System Manager", "Contador"]), "dueno")
+		# A puesto still wins over the accounting roles.
+		self.assertEqual(shell.nav_role("Encargado", ["Accounts User"]), "dueno")
+		# An unknown puesto falls through to the roles, nothing to a plain bar.
+		self.assertEqual(shell.nav_role("Repartidor", ["Stock User"]), "almacen")
+		self.assertIsNone(shell.nav_role(None, ["Guest", "All"]))
+
+	def test_a_module_hint_beats_the_roles_but_not_the_puesto(self):
+		# Inmobiliaria workers also hold Sales User; their module names their bar.
+		self.assertEqual(shell.nav_role(None, ["Sales User"], "inmobiliaria"), "inmobiliaria")
+		self.assertEqual(shell.nav_role("Cajero", ["Sales User"], "inmobiliaria"), "cajero")
+		modules = {
+			"inmobiliaria": {"key": "inmobiliaria", "enabled": True, "nav_role": "inmobiliaria"},
+			"ventas": {"key": "ventas", "enabled": True},
+		}
+		self.assertEqual(shell._module_nav_hint(modules), "inmobiliaria")
+		modules["inmobiliaria"]["enabled"] = False
+		self.assertIsNone(shell._module_nav_hint(modules))
+
+	def test_every_class_is_a_contracts_nav_role(self):
+		known = {"vendedor", "recepcion", "compras", "dueno", "inmobiliaria", "almacen", "cajero", "contador"}
+		self.assertLessEqual(set(shell.NAV_ROLES.values()), known)
+		self.assertLessEqual({klass for _, klass in shell.ROLE_NAV_ROLES}, known)
+
+
+@skipIf(not HAS_FRAPPE, "Frappe integration dependency is not installed")
+class TestScopeHash(TestCase):
+	def setUp(self):
+		self.previous = frappe.session.user
+		frappe.set_user("Administrator")
+		if not frappe.db.exists("User", USER):
+			frappe.get_doc(
+				{
+					"doctype": "User",
+					"email": USER,
+					"first_name": "Navrole",
+					"send_welcome_email": 0,
+					"roles": [{"role": "Stock User"}],
+				}
+			).insert(ignore_permissions=True)
+
+	def tearDown(self):
+		frappe.set_user(self.previous)
+		frappe.db.rollback()
+
+	def test_a_role_change_changes_the_scope(self):
+		before = shell.scope_hash(USER)
+		self.assertRegex(before, r"^[0-9a-f]{12}$")
+		self.assertEqual(shell.scope_hash(USER), before)
+		frappe.get_doc("User", USER).add_roles("Purchase User")
+		frappe.clear_cache(user=USER)
+		self.assertNotEqual(shell.scope_hash(USER), before)
+
+	def test_a_user_permission_changes_the_scope(self):
+		before = shell.scope_hash(USER)
+		company = frappe.db.exists("DocType", "Company") and frappe.db.get_value("Company", {}, "name")
+		if not company:
+			self.skipTest("no Company on this site")
+		frappe.get_doc(
+			{"doctype": "User Permission", "user": USER, "allow": "Company", "for_value": company}
+		).insert(ignore_permissions=True)
+		self.assertNotEqual(shell.scope_hash(USER), before)
+
+	def test_guest_has_no_scope(self):
+		self.assertEqual(shell.scope_hash("Guest"), "")
+
+	def test_the_boot_carries_the_scope_and_the_class(self):
+		data = shell.boot()
+		self.assertEqual(data["scope"], shell.scope_hash("Administrator"))
+		self.assertEqual(data["user"]["nav_role"], "dueno")
+
+
+@skipIf(not HAS_FRAPPE, "Frappe integration dependency is not installed")
+class TestDeskReach(TestCase):
+	def setUp(self):
+		self.previous = frappe.session.user
+		frappe.set_user("Administrator")
+		self.seller = self._user("e7-seller@example.test", ["Sales User"])
+		self.nobody = self._user("e7-nobody@example.test", [])
+		for user in ("Administrator", self.seller, self.nobody):
+			shell.forget_desk_reach(user)
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		for user in ("Administrator", self.seller, self.nobody):
+			shell.forget_desk_reach(user)
+		frappe.set_user(self.previous)
+		frappe.db.rollback()
+
+	def _user(self, email, roles):
+		if not frappe.db.exists("User", email):
+			user = frappe.get_doc(
+				{"doctype": "User", "email": email, "first_name": "E7", "send_welcome_email": 0}
+			)
+			user.flags.no_welcome_mail = True
+			user.insert(ignore_permissions=True)
+			user.add_roles(*roles)
+		return email
+
+	def test_the_stock_ledger_is_a_query_report_link_for_the_administrator(self):
+		if not frappe.db.exists("Report", "Stock Ledger"):
+			self.skipTest("ERPNext's Stock Ledger is not installed")
+		rows = shell.reports("stock ledger")
+		row = next(r for r in rows if r["name"] == "Stock Ledger")
+		self.assertEqual(row["href"], "/app/query-report/Stock%20Ledger")
+		self.assertEqual(row["ref_doctype"], "Stock Ledger Entry")
+		self.assertTrue(row["title"] and row["ref_label"])
+		self.assertEqual(shell.reports("zzz-no-such-report"), [])
+		# Reports named by the term come before the ones that only report on its DocType.
+		named = ["stock ledger" in (r["name"] + " " + unidecode(r["title"])).lower() for r in rows]
+		self.assertEqual(named, sorted(named, reverse=True))
+		self.assertTrue(named[0])
+
+	def test_doctypes_lists_what_the_worker_reads_once_permissions_are_built(self):
+		if not frappe.db.exists("DocType", "Warehouse"):
+			self.skipTest("ERPNext's Warehouse is not installed")
+		rows = documentos.doctypes("ware")
+		self.assertIn("Warehouse", [r["doctype"] for r in rows])
+		self.assertTrue(next(r for r in rows if r["doctype"] == "Warehouse")["create"])
+		frappe.set_user(self.seller)
+		frappe.local.user_perms = None
+		self.assertIn("Customer", [r["doctype"] for r in documentos.doctypes("customer")])
+
+	def test_the_palette_reach_is_what_the_three_searches_answer_in_one_read(self):
+		def names(rows, key="name"):
+			return {row[key] for row in rows}
+
+		reach = shell.palette_reach()
+		self.assertEqual(
+			set(reach), {"reports", "workspaces", "lists", "desk_types", "pages", "dashboards", "tags"}
+		)
+		self.assertLessEqual(names(shell.reports("")), names(reach["reports"]))
+		self.assertLessEqual(names(shell.workspaces("")), names(reach["workspaces"]))
+		self.assertEqual(reach["lists"], documentos.listable_doctypes())
+		self.assertLessEqual(names(documentos.doctypes("ware"), "doctype"), names(reach["lists"], "doctype"))
+		self.assertTrue(reach["lists"])
+		for row in reach["lists"]:
+			self.assertEqual(set(row), {"doctype", "label", "module", "create", "report"})
+		# Child, single and virtual types are never lists.
+		listed = names(reach["lists"], "doctype")
+		for doctype in frappe.get_all(
+			"DocType", filters={"istable": 1}, pluck="name", limit=20
+		) + frappe.get_all("DocType", filters={"issingle": 1}, pluck="name", limit=20):
+			self.assertNotIn(doctype, listed)
+		self.assertIn("ToDo", listed)
+
+	def test_a_single_is_a_desk_form_the_palette_reaches(self):
+		rows = {row["doctype"]: row for row in shell.palette_reach()["desk_types"]}
+		# Every single the Administrator reads, as the awesomebar offers frappe.boot.single_types.
+		singles = set(frappe.get_all("DocType", filters={"issingle": 1, "istable": 0}, pluck="name"))
+		readable = set(frappe.get_user().get_can_read())
+		self.assertEqual({name for name, row in rows.items() if row["kind"] == "single"}, singles & readable)
+		row = rows["System Settings"]
+		self.assertEqual(
+			row,
+			{
+				"doctype": "System Settings",
+				"label": frappe._("System Settings"),
+				"module": frappe._("Core"),
+				"kind": "single",
+				"href": "/app/system-settings",
+			},
+		)
+		# Sorted by label, and never a child table or a type the floor already lists.
+		labels = [unidecode(row["label"].lower()) for row in rows.values()]
+		self.assertEqual(labels, sorted(labels))
+		listed = {row["doctype"] for row in shell.palette_reach()["lists"]}
+		for name, row in rows.items():
+			self.assertEqual(row["kind"] == "tree", name in listed, name)
+
+	def test_a_tree_opens_its_tree_view_and_a_virtual_type_its_desk_list(self):
+		rows = {row["doctype"]: row for row in shell.palette_reach()["desk_types"]}
+		for name in frappe.get_all(
+			"DocType", filters={"is_tree": 1, "issingle": 0, "istable": 0}, pluck="name", limit=5
+		):
+			self.assertEqual(rows[name]["kind"], "tree")
+			self.assertRegex(rows[name]["href"], r"^/app/[a-z0-9-]+/view/tree$")
+		self.assertEqual(rows["RQ Job"]["kind"], "list")
+		self.assertEqual(rows["RQ Job"]["href"], "/app/rq-job")
+
+	def test_desk_types_follow_the_worker(self):
+		frappe.set_user(self.seller)
+		frappe.local.user_perms = None
+		reach = shell.palette_reach()
+		readable = set(frappe.get_user().get_can_read())
+		self.assertLessEqual({row["doctype"] for row in reach["desk_types"]}, readable)
+		self.assertNotIn("System Settings", {row["doctype"] for row in reach["desk_types"]})
+		frappe.set_user(self.nobody)
+		frappe.local.user_perms = None
+		self.assertEqual(shell.palette_reach()["desk_types"], [])
+
+	def test_pages_are_the_desk_pages_the_worker_may_open(self):
+		rows = {row["name"]: row for row in shell.palette_reach()["pages"]}
+		self.assertEqual(
+			rows["permission-manager"],
+			{
+				"name": "permission-manager",
+				"title": "Role Permissions Manager",
+				"label": frappe._("Role Permissions Manager"),
+				"href": "/app/permission-manager",
+			},
+		)
+		# Pages no row can open are left out: they need a route argument, or setup already ran.
+		self.assertFalse(shell.DESK_PAGES_SKIPPED & set(rows))
+		for row in rows.values():
+			self.assertTrue(row["label"])
+			self.assertRegex(row["href"], r"^/app/[^/\s]+$")
+		# Desk's own set for each worker: a page with no role is everyone's, as in frappe.boot.page_info.
+		from frappe.desk.desk_views import DeskViews
+
+		for user in (self.seller, self.nobody):
+			frappe.set_user(user)
+			names = {row["name"] for row in shell.palette_reach()["pages"]}
+			self.assertNotIn("permission-manager", names)
+			allowed = DeskViews.get_allowed_pages()
+			self.assertEqual(
+				names,
+				{
+					name
+					for name, info in allowed.items()
+					if info.get("title") and name not in shell.DESK_PAGES_SKIPPED
+				},
+			)
+
+	def test_dashboards_are_the_ones_desk_boots_with(self):
+		from frappe.desk.desk_views import DeskViews
+
+		rows = shell.palette_reach()["dashboards"]
+		self.assertEqual(
+			{row["name"] for row in rows}, {row["name"] for row in DeskViews.get_allowed_dashboards()}
+		)
+		for row in rows:
+			self.assertEqual(set(row), {"name", "label", "href"})
+			self.assertRegex(row["href"], r"^/app/dashboard-view/[^/\s]+$")
+		frappe.set_user(self.nobody)
+		self.assertEqual(shell.palette_reach()["dashboards"], [])
+
+	def test_a_blocked_module_hides_its_forms_and_pages(self):
+		frappe.set_user("Administrator")
+		user = frappe.get_doc("User", self.seller)
+		user.add_roles("System Manager")
+		frappe.set_user(self.seller)
+		frappe.local.user_perms = None
+		shell.forget_desk_reach(self.seller)
+		reach = shell.palette_reach()
+		self.assertIn("System Settings", {row["doctype"] for row in reach["desk_types"]})
+		self.assertIn("permission-manager", {row["name"] for row in reach["pages"]})
+		frappe.set_user("Administrator")
+		user.reload()
+		user.append("block_modules", {"module": "Core"})
+		user.save(ignore_permissions=True)
+		frappe.clear_cache(user=self.seller)
+		frappe.set_user(self.seller)
+		frappe.local.user_perms = None
+		shell.forget_desk_reach(self.seller)
+		reach = shell.palette_reach()
+		self.assertNotIn("System Settings", {row["doctype"] for row in reach["desk_types"]})
+		self.assertNotIn("permission-manager", {row["name"] for row in reach["pages"]})
+
+	def _todo(self, description):
+		doc = frappe.get_doc({"doctype": "ToDo", "description": description})
+		doc.insert(ignore_permissions=True)
+		return doc
+
+	def test_a_tag_reaches_the_documents_that_carry_it(self):
+		from frappe.desk.doctype.tag.tag import add_tag
+
+		todo = self._todo('<div class="ql-editor read-mode"><p>E7 llamar   al <b>proveedor</b></p></div>')
+		add_tag("e7-urgente", "ToDo", todo.name)
+		shell.forget_desk_reach("Administrator")
+		self.assertIn("e7-urgente", shell.palette_reach()["tags"])
+		rows = shell.tagged("#e7-urgente")
+		self.assertEqual([(row["doctype"], row["name"]) for row in rows], [("ToDo", todo.name)])
+		self.assertEqual(rows[0]["label"], frappe._("ToDo"))
+		# A rich-text description reads as one plain line.
+		self.assertEqual(rows[0]["title"], "E7 llamar al proveedor")
+		self.assertNotIn("fields", rows[0])
+		self.assertEqual(shell.tagged("e7-no-such-tag"), [])
+		self.assertEqual(shell.tagged(""), [])
+		# A worker who cannot read the document does not get it through its tag.
+		frappe.set_user(self.nobody)
+		frappe.local.user_perms = None
+		self.assertEqual(shell.tagged("e7-urgente"), [])
+		frappe.set_user("Guest")
+		with self.assertRaises(frappe.AuthenticationError):
+			shell.tagged("e7-urgente")
+
+	def test_the_search_term_is_every_word_as_a_required_prefix(self):
+		# Frappe's Match wraps the text as «+text*»: this reads «+pantalla* +samsung*».
+		self.assertEqual(shell._fulltext_term("pantalla samsung"), "pantalla* +samsung")
+		self.assertEqual(shell._fulltext_term("  Karla  "), "Karla")
+		# Operators never pass, and words under three letters are below the index's token size.
+		self.assertEqual(shell._fulltext_term('+juan -"perez" (a5) ~x*'), "juan* +perez")
+		self.assertEqual(shell._fulltext_term("a5 de"), "")
+		self.assertEqual(shell._fulltext_term(None), "")
+
+	def test_records_of_other_types_are_searched_and_read_again_under_the_worker(self):
+		todo = self._todo("E7 revisar la vitrina")
+		listed = ["ToDo", "Customer", "Sales Invoice", "E7 No Such Type"]
+		hits = [("ToDo", todo.name), ("ToDo", todo.name), ("ToDo", "e7-gone"), ("Customer", "E7 X")]
+		with (
+			patch(
+				"frappe.desk.doctype.global_search_settings.global_search_settings.get_doctypes_for_global_search",
+				return_value=listed,
+			),
+			patch.object(shell, "_index_hits", return_value=hits) as index,
+		):
+			rows = shell.search_records("revisar vitrina")
+			# The types another provider searches are never asked for, nor one that is not readable.
+			term, asked = index.call_args.args
+			self.assertEqual(term, "revisar* +vitrina")
+			self.assertEqual(asked, ["ToDo"])
+			# Once each, and only what exists.
+			self.assertEqual([(row["doctype"], row["name"]) for row in rows], [("ToDo", todo.name)])
+			self.assertEqual(rows[0]["label"], frappe._("ToDo"))
+			# Nothing to search for asks the index nothing.
+			index.reset_mock()
+			self.assertEqual(shell.search_records("a5"), [])
+			index.assert_not_called()
+			frappe.set_user(self.nobody)
+			frappe.local.user_perms = None
+			self.assertEqual(shell.search_records("revisar vitrina"), [])
+		frappe.set_user("Guest")
+		with self.assertRaises(frappe.AuthenticationError):
+			shell.search_records("revisar")
+
+	def test_the_index_query_runs(self):
+		# Full-text rows only show once committed, so this checks the query itself.
+		hits = shell._index_hits(shell._fulltext_term("zzz-e7-nothing"), ["ToDo"])
+		self.assertEqual(hits, [])
+
+	def test_the_palette_reach_follows_the_worker(self):
+		if not frappe.db.exists("DocType", "Customer"):
+			self.skipTest("ERPNext's Customer is not installed")
+		frappe.set_user(self.seller)
+		frappe.local.user_perms = None
+		listed = {row["doctype"] for row in shell.palette_reach()["lists"]}
+		self.assertIn("Customer", listed)
+		self.assertNotIn("DocType", listed)
+		frappe.set_user(self.nobody)
+		frappe.local.user_perms = None
+		self.assertEqual(shell.palette_reach()["reports"], [])
+		frappe.set_user("Guest")
+		with self.assertRaises(frappe.AuthenticationError):
+			shell.palette_reach()
+
+	def test_a_report_builder_report_opens_as_a_view_of_its_list(self):
+		frappe.get_doc(
+			{
+				"doctype": "Report",
+				"report_name": "E7 Facturas por cliente",
+				"ref_doctype": "Sales Invoice" if frappe.db.exists("DocType", "Sales Invoice") else "ToDo",
+				"report_type": "Report Builder",
+				"is_standard": "No",
+			}
+		).insert(ignore_permissions=True)
+		shell.forget_desk_reach("Administrator")
+		row = next(r for r in shell.reports("e7 facturas") if r["name"] == "E7 Facturas por cliente")
+		self.assertRegex(
+			row["href"], r"^/app/(sales-invoice|todo)/view/report/E7%20Facturas%20por%20cliente$"
+		)
+
+	def test_a_user_without_roles_sees_no_report_rows(self):
+		frappe.set_user(self.nobody)
+		self.assertEqual(shell.reports(""), [])
+
+	def test_a_seller_does_not_get_the_stock_ledger_and_the_term_narrows(self):
+		frappe.set_user(self.seller)
+		names = [r["name"] for r in shell.reports("")]
+		self.assertNotIn("Stock Ledger", names)
+		for row in shell.reports("ledger"):
+			self.assertTrue(
+				any("ledger" in str(v).lower() for v in (row["title"], row["name"], row["ref_label"])),
+				row,
+			)
+
+	def test_workspaces_are_desk_links_of_the_pages_desk_shows(self):
+		rows = shell.workspaces("")
+		self.assertTrue(rows)
+		self.assertLessEqual(len(rows), shell.DESK_REACH_LIMIT["workspaces"])
+		self.assertEqual(len({r["name"] for r in rows}), len(rows))
+		for row in rows:
+			self.assertRegex(row["href"], r"^/app/(private/)?[^/\s]+$")
+			self.assertTrue(row["label"])
+		one = rows[0]
+		self.assertIn(one["name"], [r["name"] for r in shell.workspaces(one["label"][:4])])
+		self.assertEqual(shell.workspaces("zzz-no-such-workspace"), [])
+
+	def test_a_blocked_module_hides_its_workspace(self):
+		frappe.set_user(self.seller)
+		rows = shell.workspaces("")
+		public = next((r for r in rows if r["public"]), None)
+		if not public:
+			self.skipTest("the seller sees no public workspace to block")
+		module = frappe.db.get_value("Workspace", public["name"], "module")
+		if not module:
+			self.skipTest("the workspace has no module")
+		frappe.set_user("Administrator")
+		user = frappe.get_doc("User", self.seller)
+		user.append("block_modules", {"module": module})
+		user.save(ignore_permissions=True)
+		frappe.clear_cache(user=self.seller)
+		frappe.set_user(self.seller)
+		self.assertNotIn(public["name"], [r["name"] for r in shell.workspaces("")])
+
+	def test_resolve_documents_keeps_only_readable_records(self):
+		if not frappe.db.exists("DocType", "Warehouse"):
+			self.skipTest("ERPNext is not installed")
+		name = frappe.db.get_value("Warehouse", {}, "name")
+		if not name:
+			self.skipTest("no Warehouse on this site")
+		records = [{"doctype": "Warehouse", "name": name}, {"doctype": "Warehouse", "name": "E7-no-such"}]
+		rows = shell.resolve_documents(records)
+		self.assertEqual([(r["doctype"], r["name"]) for r in rows], [("Warehouse", name)])
+		self.assertIn("title", rows[0])
+		frappe.set_user(self.nobody)
+		self.assertEqual(shell.resolve_documents(records), [])
+
+
+def _place(**overrides):
+	return {
+		"key": "asistencia",
+		"label": "Asistencia",
+		"icon": "lucide-clock",
+		"href": "/desk/asistencia",
+		**overrides,
+	}
+
+
+@skipIf(not HAS_FRAPPE, "Frappe integration dependency is not installed")
+class TestMorePlaces(TestCase):
+	def collect(self, *answers):
+		providers = {f"app.place_{index}": answer for index, answer in enumerate(answers)}
+
+		def attr(path):
+			answer = providers[path]
+			if isinstance(answer, Exception):
+
+				def fail():
+					raise answer
+
+				return fail
+			return lambda: answer
+
+		with (
+			patch.object(frappe, "get_hooks", return_value=list(providers)),
+			patch.object(frappe, "get_attr", side_effect=attr),
+		):
+			return shell.more_places()
+
+	def test_a_place_passes_through_as_key_label_icon_href(self):
+		self.assertEqual(self.collect(_place()), [_place()])
+
+	def test_a_provider_that_declines_or_fails_costs_only_its_place(self):
+		places = self.collect(None, RuntimeError("boom"), _place(key="otra", href="/taller/x"))
+		self.assertEqual([place["key"] for place in places], ["otra"])
+
+	def test_only_this_sites_desk_and_apps_are_reachable(self):
+		for href in (
+			"https://evil.test/x",
+			"//evil.test/x",
+			"/crm/hoy",
+			"/desk//x",
+			"/desk/a\\b",
+			"",
+			"javascript:x",
+		):
+			self.assertEqual(self.collect(_place(href=href)), [], href)
+		self.assertEqual(len(self.collect(_place(href="/app/asistencia"))), 1)
+
+	def test_a_place_never_shadows_a_module_or_another_place(self):
+		places = self.collect(_place(key="equipo"), _place(), _place(label="Otra vez"))
+		self.assertEqual([place["label"] for place in places], ["Asistencia"])
+
+	def test_an_unknown_icon_reads_as_a_link_out(self):
+		(place,) = self.collect(_place(icon="fa fa-clock"))
+		self.assertEqual(place["icon"], "lucide-external-link")
+
+	def test_the_list_is_bounded(self):
+		places = self.collect(*(_place(key=f"p{index}") for index in range(10)))
+		self.assertEqual(len(places), shell.MORE_PLACE_LIMIT)

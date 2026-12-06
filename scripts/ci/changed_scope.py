@@ -6,7 +6,7 @@ merge base against <ref> and prints, and appends to $GITHUB_OUTPUT:
 - `server=true|false`: Server and Migration are needed. They are skipped only when every changed
   path is on the fast path: `frontend/**`, `docs/**`, `*.md`, `crm/locale/*.pot`, and `.po` diffs that
   only add lines (a changed or removed msgstr can break server tests that assert Spanish text, e.g.
-  test_pipeline_labels, so it runs the full suite).
+  test_pipeline, so it runs the full suite).
 - `shell=true|false`: the Shell APIs job is needed (paths in SHELL_PATHS or a test module carrying
   the SHELL_MARKER line).
 - `modules=…`: the space-separated test modules the Shell APIs job runs.

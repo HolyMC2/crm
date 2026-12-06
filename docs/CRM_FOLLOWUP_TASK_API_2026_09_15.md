@@ -114,7 +114,7 @@ None automatic. A previewable `bench execute crm.pipeline.services.follow_up.pre
 may later list applicable open orders; it never creates historical review
 requests or reminders for completed cycles (contract §3.8).
 
-## Tests (crm/tests/test_pipeline_follow_up.py)
+## Tests (crm/tests/test_pipeline.py)
 
 Retry with the same occurrence creates one task; a new occurrence supersedes;
 two orders on one deal stay independent; a human-edited task keeps its values;
@@ -224,4 +224,4 @@ source app, which validates them like any other edit of its record.
   nor a customer's answer. The settled occurrence is never reopened; a new wait
   revision opens a new task.
 
-Tests: `TestFollowUpSourceContract` in `crm/tests/test_pipeline_follow_up.py`.
+Tests: `TestFollowUpSourceContract` in `crm/tests/test_pipeline.py`.

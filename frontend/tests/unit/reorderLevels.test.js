@@ -5,7 +5,7 @@
 // one store and sends only that row, says it warns only with the worker's own
 // watch, asks before «Quitar mínimo» (naming the other rules it removes),
 // keeps what was typed through a refusal or a reload, and only reads for who
-// does not keep the catalog. The page itself is in productoRecord.test.js.
+// does not keep the catalog. The page itself is in producto.test.js.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, reactive } from 'vue'
 

@@ -1,3 +1,4 @@
+// @vitest-environment node
 // «Importar» for any other kind of record: the screen's pure helpers
 // (components/importar/importarDatos.js) over crm.api.importar_datos' review.
 import { describe, expect, it, vi } from 'vitest'

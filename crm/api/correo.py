@@ -75,7 +75,7 @@ _SISTEMA = re.compile(
 _PREFIJOS = re.compile(r"^\s*((re|rv|fw|fwd|reenviar|respuesta)\s*:\s*)+", re.I)
 
 
-# ── Pure helpers (no database: unit-tested in test_d12_correo) ────────────────────────────────
+# ── Pure helpers (no database: unit-tested in test_d12) ──────────────────────────────────────
 
 
 def correo_valido(value):

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { isNeutralModule } from '../../src/composables/muelleShell.js'
 import {

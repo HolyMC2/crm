@@ -1022,7 +1022,13 @@ describe('agendaPage', () => {
       expect(colorOf(ruiz)).not.toBe(colorOf(soto))
 
       // Hide one doctor: their visits leave, the other's stay, nothing reloads.
-      const queries = calls.filter(([m]) => m.endsWith('.query')).length
+      // (Counted on the range on screen: the next and previous ranges load in
+      // the background on their own timer.)
+      const shown = calls.find(([m]) => m.endsWith('.query'))[1].start
+      const viewQueries = () =>
+        calls.filter(([m, a]) => m.endsWith('.query') && a.start === shown)
+          .length
+      const queries = viewQueries()
       const sotoBox = [...side().querySelectorAll('.ag-side__label')]
         .find((el) => el.textContent.includes('Dr. Soto'))
         .querySelector('input')
@@ -1030,7 +1036,7 @@ describe('agendaPage', () => {
       await flush()
       expect(root.querySelector('[data-event-id="PA-2"]')).toBeNull()
       expect(root.querySelector('[data-event-id="PA-1"]')).not.toBeNull()
-      expect(calls.filter(([m]) => m.endsWith('.query')).length).toBe(queries)
+      expect(viewQueries()).toBe(queries)
 
       // Hand Dra. Ruiz's visit to Dr. Soto from its card.
       root.querySelector('.ag-event[data-event-id="PA-1"]').click()

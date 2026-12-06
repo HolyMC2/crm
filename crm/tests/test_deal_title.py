@@ -6,7 +6,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date, nowdate
 
 from crm.pipeline.services.deal_title import backfill, default_deal_name, is_migrated
-from crm.tests.test_next_activity import open_deal_status
+from crm.tests.test_deals import open_deal_status
 
 
 class TestDealTitle(IntegrationTestCase):

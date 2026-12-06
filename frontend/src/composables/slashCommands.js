@@ -2,7 +2,7 @@
 //
 // Pure helpers first (parse, build, rank, keyboard, template holes); they carry
 // no Vue or network state so they are unit-tested directly
-// (tests/unit/slashCommands.test.js). `useSlashMenu()` wraps them in the small
+// (tests/unit/palette.test.js). `useSlashMenu()` wraps them in the small
 // reactive state a composer needs. Contract: docs/COMPOSER_COMMANDS.md.
 import { ref, computed } from 'vue'
 

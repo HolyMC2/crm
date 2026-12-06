@@ -6,7 +6,7 @@
 // A port of doco/docoutils/search.py rank(), term_patterns() and the shop's
 // word list. KEEP IN SYNC with it and with the Taller and Mercado copies
 // (utils/search.ts):
-// tests/unit/itemRank.test.js carries their cases. Unlike those, a record is
+// tests/unit/item.test.js carries their cases. Unlike those, a record is
 // split into its words once (`searchable`) and kept.
 
 const STOP = new Set(
@@ -79,7 +79,7 @@ function stem(token) {
 }
 
 // The shop's word list: a port of doco/docoutils/search.py «the shop's word
-// list», KEEP IN SYNC (tests/unit/itemRank.test.js carries the cases of
+// list», KEEP IN SYNC (tests/unit/item.test.js carries the cases of
 // test_search_synonyms_pure.py). Groups arrive as the matcher keeps them
 // (search.synonym_groups(), in products.palette_index): members folded, stop
 // words dropped, a phrase space-joined («centro carga»). A query word answers
