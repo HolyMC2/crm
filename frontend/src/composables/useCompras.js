@@ -759,6 +759,10 @@ export const LIVE_DOCTYPES = Object.freeze([
   'Material Request',
   'Purchase Receipt',
   'Purchase Invoice',
+])
+// The Compras list also follows bill captures: they are rows of Facturas.
+export const LIST_LIVE_DOCTYPES = Object.freeze([
+  ...LIVE_DOCTYPES,
   'Captura Contable',
 ])
 

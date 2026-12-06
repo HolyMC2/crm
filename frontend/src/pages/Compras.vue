@@ -933,7 +933,7 @@ import {
 } from '@/components/gastos/billAlmacen'
 import {
   CTX,
-  LIVE_DOCTYPES,
+  LIST_LIVE_DOCTYPES,
   QUEUE_KEYS,
   SEGMENTS,
   VERB_KEYS,
@@ -1054,7 +1054,7 @@ const list = usePowerList({
   // Bulk: confirming prepared purchases (Por comprar), registering and paying
   // bills (Facturas).
   selectable: () => canSelect.value,
-  live: { doctypes: LIVE_DOCTYPES, minIntervalMs: 5000 },
+  live: { doctypes: LIST_LIVE_DOCTYPES, minIntervalMs: 5000 },
 })
 // Por comprar: the queue Muelle proposes sits above the list; the drafts it
 // shows as blocks leave the list, and its proposed products join the count.
