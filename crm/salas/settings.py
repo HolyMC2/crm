@@ -13,6 +13,10 @@ from crm.salas import rules
 DOCTYPE = "Salas Settings"
 CACHE_KEY = "crm_salas_settings"
 TYPE_TABLE = "record_types"
+# How an app's assistant takes part in rooms (the app reads them; crm only keeps them).
+BOT_FIELDS = ("bot_follows_all", "bot_card_first")
+# An app whose assistant joins rooms names a function → {user, name} (or None while it cannot).
+BOT_HOOK = "salas_bot"
 # Records that can never hold a room: the rooms themselves and the framework's plumbing.
 NEVER = frozenset(
 	{
@@ -36,8 +40,8 @@ NEVER = frozenset(
 
 
 def get():
-	"""{enabled, archive_after_days, show_text, types: {doctype: {members, closed_field,
-	closed_values}}} for this site."""
+	"""{enabled, archive_after_days, show_text, bot_follows_all, bot_card_first, types: {doctype:
+	{members, closed_field, closed_values}}} for this site."""
 	return frappe.cache.get_value(CACHE_KEY, _load)
 
 
@@ -51,6 +55,8 @@ def _load():
 			"enabled": False,
 			"archive_after_days": rules.ARCHIVE_DAYS_DEFAULT,
 			"show_text": False,
+			"bot_follows_all": False,
+			"bot_card_first": False,
 			"types": {},
 		}
 	doc = frappe.get_cached_doc(DOCTYPE)
@@ -67,6 +73,8 @@ def _load():
 		"enabled": bool(cint(doc.enabled)),
 		"archive_after_days": rules.archive_days(doc.archive_after_days),
 		"show_text": bool(cint(doc.show_text_in_notifications)),
+		"bot_follows_all": bool(cint(doc.get("bot_follows_all"))),
+		"bot_card_first": bool(cint(doc.get("bot_card_first"))),
 		"types": types,
 	}
 
@@ -81,6 +89,19 @@ def type_rule(doctype):
 	if not data["enabled"]:
 		return None
 	return data["types"].get(doctype)
+
+
+def room_bot():
+	"""The assistant an installed app puts in rooms, {user, name}, or None."""
+	for path in reversed(frappe.get_hooks(BOT_HOOK) or []):
+		try:
+			bot = frappe.get_attr(path)()
+		except Exception:
+			frappe.log_error(frappe.get_traceback(), "salas: room bot")
+			continue
+		if isinstance(bot, dict) and bot.get("user"):
+			return {"user": bot["user"], "name": bot.get("name") or bot["user"]}
+	return None
 
 
 def can_hold_rooms(doctype):
@@ -208,6 +229,9 @@ def page():
 		"enabled": data["enabled"],
 		"archive_after_days": rules.archive_days(doc.archive_after_days),
 		"show_text": bool(cint(doc.show_text_in_notifications)),
+		"bot": room_bot(),
+		"bot_follows_all": bool(cint(doc.get("bot_follows_all"))),
+		"bot_card_first": bool(cint(doc.get("bot_card_first"))),
 		"types": types,
 		"can_change": can_change(),
 	}
@@ -239,8 +263,9 @@ def candidates(query=""):
 
 
 def save(values):
-	"""Write the page's values (any subset): enabled, archive_after_days, show_text, types.
-	`types` replaces the whole list: [{doctype, members, closed_field, closed_values}]."""
+	"""Write the page's values (any subset): enabled, archive_after_days, show_text,
+	bot_follows_all, bot_card_first, types. `types` replaces the whole list: [{doctype, members,
+	closed_field, closed_values}]."""
 	require_change()
 	doc = frappe.get_single(DOCTYPE)
 	if "enabled" in values:
@@ -249,6 +274,9 @@ def save(values):
 		doc.archive_after_days = rules.archive_days(values["archive_after_days"])
 	if "show_text" in values:
 		doc.show_text_in_notifications = 1 if values["show_text"] else 0
+	for key in BOT_FIELDS:
+		if key in values:
+			doc.set(key, 1 if values[key] else 0)
 	if "types" in values:
 		doc.set(TYPE_TABLE, [])
 		for item in values["types"] or []:

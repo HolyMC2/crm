@@ -1,5 +1,7 @@
 // Salas in the SPA: a record's island opens (or starts) its room and comes
-// back to the record; the composer sends text, «@» mentions and nothing else.
+// back to the record; the composer sends text, «@» mentions and nothing else;
+// a card's buttons show only to its person, and passing the work on picks
+// someone in the room first.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
@@ -35,6 +37,7 @@ vi.mock('@/components/assistant/AssistantMic.vue', () => ({
   default: { render: () => null },
 }))
 
+import SalaCard from '@/components/salas/SalaCard.vue'
 import SalaDoor from '@/components/salas/SalaDoor.vue'
 import SalaComposer from '@/components/salas/SalaComposer.vue'
 import { provideSalaRecord } from '@/salas/record'
@@ -209,5 +212,72 @@ describe('the room’s composer', () => {
     await wait()
     const post = calls.find((c) => c[0] === 'post')
     expect(JSON.parse(post[1].mentions)).toEqual([])
+  })
+})
+
+describe('a card in the room', () => {
+  const members = [
+    { user: 'ana@x', name: 'Ana López' },
+    { user: 'luis@x', name: 'Luis Pérez', me: true },
+    { user: 'carla@x', name: 'Carla Ruiz' },
+    { user: 'bot@x', name: 'Asistente', bot: true },
+  ]
+  const actions = [
+    { key: 'voy', label: 'Voy' },
+    { key: 'hecho', label: 'Hecho' },
+    { key: 'no_puedo', label: 'No puedo' },
+    { key: 'reasignar', label: 'Pasar a otra persona', pick: 'member' },
+  ]
+  const buttons = () =>
+    [...root.querySelectorAll('[data-testid="sala-card-action"]')].map((b) =>
+      b.textContent.trim(),
+    )
+
+  it('shows its buttons only to its person, and its answer to everyone', async () => {
+    const card = {
+      summary: 'Traer la pantalla',
+      for_name: 'Luis Pérez',
+      mine: false,
+      actions,
+      answer: { text: 'En eso', by: 'Luis Pérez' },
+    }
+    await mount(SalaCard, { card, members })
+    expect(root.textContent).toContain('Para Luis Pérez')
+    expect(
+      root.querySelector('[data-testid="sala-card-answer"]').textContent,
+    ).toContain('En eso · Luis Pérez')
+    expect(buttons()).toEqual([])
+  })
+
+  it('passes the work to someone in the room, never to the assistant', async () => {
+    const answered = []
+    const card = { summary: 'Traer la pantalla', mine: true, actions }
+    await mount(SalaCard, {
+      card,
+      members,
+      onAnswer: (key, value) => answered.push([key, value]),
+    })
+    expect(buttons()).toEqual([
+      'Voy',
+      'Hecho',
+      'No puedo',
+      'Pasar a otra persona',
+    ])
+    root.querySelector('[data-action="voy"]').click()
+    expect(answered).toEqual([['voy', undefined]])
+    root.querySelector('[data-action="reasignar"]').click()
+    await wait()
+    const pick = root.querySelector('[data-testid="sala-card-pick"]')
+    const chips = [...pick.querySelectorAll('button[aria-pressed]')]
+    expect(chips.map((c) => c.textContent.trim())).toEqual([
+      'Ana López',
+      'Carla Ruiz',
+    ])
+    const confirm = root.querySelector('[data-testid="sala-card-pick-confirm"]')
+    expect(confirm.disabled).toBe(true)
+    chips[1].click()
+    await wait()
+    confirm.click()
+    expect(answered.at(-1)).toEqual(['reasignar', 'carla@x'])
   })
 })

@@ -458,8 +458,9 @@ def crm_rows() -> list[dict]:
 
 
 def salas_rows() -> list[dict]:
-	"""Salas (crm.salas): the switch, which records get rooms, the text in notifications, and
-	the page with who joins and when rooms archive. The owner's bot changes them here too."""
+	"""Salas (crm.salas): the switch, which records get rooms, the text in notifications, how an
+	app's assistant takes part (when one is installed), and the page with who joins and when
+	rooms archive. The owner's bot changes them here too."""
 	from crm.salas import settings as salas
 
 	if not frappe.db.exists("DocType", salas.DOCTYPE):
@@ -486,6 +487,29 @@ def salas_rows() -> list[dict]:
 			"field": "show_text_in_notifications",
 		},
 	]
+	if salas.room_bot():
+		rows += [
+			{
+				"key": "crm.salas.asistente_todo",
+				"area": "mensajes",
+				"kind": "switch",
+				"label": _("Assistant follows every room conversation"),
+				"on": _("It reads each conversation and offers what to do on a card to whoever wrote."),
+				"off": _("It takes part only when someone mentions it in the room."),
+				"doctype": salas.DOCTYPE,
+				"field": "bot_follows_all",
+			},
+			{
+				"key": "crm.salas.asistente_tarjeta",
+				"area": "mensajes",
+				"kind": "switch",
+				"label": _("Assistant confirms rooms and tasks with a card"),
+				"on": _("Before it opens a room or assigns a task it shows a card to whoever asked."),
+				"off": _("When the owner or a manager asks, it opens the room or assigns the task at once."),
+				"doctype": salas.DOCTYPE,
+				"field": "bot_card_first",
+			},
+		]
 	offered = salas.offered_types()
 	if offered:
 		rows.append(

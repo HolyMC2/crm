@@ -7,6 +7,9 @@
   "enabled",
   "archive_after_days",
   "show_text_in_notifications",
+  "section_break_bot",
+  "bot_follows_all",
+  "bot_card_first",
   "section_break_types",
   "record_types"
  ],
@@ -32,6 +35,25 @@
    "default": "0"
   },
   {
+   "fieldname": "section_break_bot",
+   "fieldtype": "Section Break",
+   "label": "Assistant In Rooms"
+  },
+  {
+   "fieldname": "bot_follows_all",
+   "fieldtype": "Check",
+   "label": "Assistant Follows Every Conversation",
+   "default": "0",
+   "description": "Off: the assistant takes part only when someone mentions it. On: it reads each conversation and offers what to do on a card to whoever wrote."
+  },
+  {
+   "fieldname": "bot_card_first",
+   "fieldtype": "Check",
+   "label": "Assistant Confirms With A Card Before Acting",
+   "default": "0",
+   "description": "Off: when the owner or a manager asks, the assistant opens the room or assigns the task at once. On: it shows a card first."
+  },
+  {
    "fieldname": "section_break_types",
    "fieldtype": "Section Break",
    "label": "Records"
@@ -45,7 +67,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-05 18:00:00.000000",
+ "modified": "2026-12-06 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "FCRM",
  "name": "Salas Settings",

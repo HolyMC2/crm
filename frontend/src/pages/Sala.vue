@@ -147,6 +147,7 @@
               :first="row.first"
               :last="row.last"
               :card-state="cardStates[row.message.name] || ''"
+              :members="room?.members || []"
               @view="view"
               @card="answerCard"
             />
@@ -411,12 +412,18 @@ function view(message, index) {
   viewer.open = true
 }
 
-async function answerCard(message, action) {
+async function answerCard(message, action, value) {
   if (!action || cardStates[message.name] === 'sending') return
   cardStates[message.name] = 'sending'
   try {
-    await salasApi('card_action', { message: message.name, action })
-    cardStates[message.name] = 'confirmed'
+    const data = await salasApi('card_action', {
+      message: message.name,
+      action,
+      ...(value ? { value } : {}),
+    })
+    // The card as it reads now: its answer and the buttons it keeps.
+    delete cardStates[message.name]
+    if (data?.message) merge([data.message])
   } catch (error) {
     cardStates[message.name] = 'failed'
     toast.error(errorText(error, 'No se aplicó. Inténtalo de nuevo.'))

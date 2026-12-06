@@ -57679,3 +57679,71 @@ msgstr "Ya lo vi"
 #: frontend/src/pages/AsistenteAvisos.vue
 msgid "Whoever runs this mailbox changes it."
 msgstr "Lo cambia quien administra este buzón."
+
+#: crm/salas/messages.py
+msgid "{0} · for {1}"
+msgstr "{0} · para {1}"
+
+#: crm/salas/messages.py
+msgid "The assistant is not in this room."
+msgstr "El asistente no está en esta sala."
+
+#: crm/salas/messages.py
+msgid "A card is for someone who is in the room."
+msgstr "Una tarjeta es para alguien que está en la sala."
+
+#: crm/salas/messages.py
+msgid "Choose someone who is in this room."
+msgstr "Elige a alguien que esté en esta sala."
+
+#: crm/business_settings.py
+msgid "Assistant follows every room conversation"
+msgstr "El asistente sigue cada conversación de las salas"
+
+#: crm/business_settings.py
+msgid "It reads each conversation and offers what to do on a card to whoever wrote."
+msgstr "Lee cada conversación y le propone en una tarjeta a quien escribió qué hacer."
+
+#: crm/business_settings.py
+msgid "It takes part only when someone mentions it in the room."
+msgstr "Participa solo cuando alguien lo menciona en la sala."
+
+#: crm/business_settings.py
+msgid "Assistant confirms rooms and tasks with a card"
+msgstr "El asistente confirma salas y tareas con una tarjeta"
+
+#: crm/business_settings.py
+msgid "Before it opens a room or assigns a task it shows a card to whoever asked."
+msgstr "Antes de abrir una sala o asignar una tarea le muestra una tarjeta a quien lo pidió."
+
+#: crm/business_settings.py
+msgid "When the owner or a manager asks, it opens the room or assigns the task at once."
+msgstr "Si lo pide el dueño o un encargado, abre la sala o asigna la tarea al momento."
+
+#: crm/fcrm/doctype/salas_settings/salas_settings.json
+msgid "Assistant In Rooms"
+msgstr "El asistente en las salas"
+
+#: crm/fcrm/doctype/salas_settings/salas_settings.json
+msgid "Assistant Follows Every Conversation"
+msgstr "El asistente sigue cada conversación"
+
+#: crm/fcrm/doctype/salas_settings/salas_settings.json
+msgid "Off: the assistant takes part only when someone mentions it. On: it reads each conversation and offers what to do on a card to whoever wrote."
+msgstr "Apagado: el asistente participa solo cuando alguien lo menciona. Encendido: lee cada conversación y le propone en una tarjeta a quien escribió qué hacer."
+
+#: crm/fcrm/doctype/salas_settings/salas_settings.json
+msgid "Assistant Confirms With A Card Before Acting"
+msgstr "El asistente confirma con una tarjeta antes de actuar"
+
+#: crm/fcrm/doctype/salas_settings/salas_settings.json
+msgid "Off: when the owner or a manager asks, the assistant opens the room or assigns the task at once. On: it shows a card first."
+msgstr "Apagado: si lo pide el dueño o un encargado, el asistente abre la sala o asigna la tarea al momento. Encendido: primero muestra una tarjeta."
+
+#: crm/fcrm/doctype/sala_mensaje/sala_mensaje.json
+msgid "Card About"
+msgstr "Tarjeta sobre"
+
+#: crm/fcrm/doctype/sala_mensaje/sala_mensaje.json
+msgid "Card About Record"
+msgstr "Registro de la tarjeta"

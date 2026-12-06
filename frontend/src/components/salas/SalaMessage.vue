@@ -3,8 +3,8 @@
        the others at the left on container-high with the sender's name on the
        first of their run; the hour closes a run. Photos and videos are square
        tiles that open the viewer, a voice note plays in place, other files are
-       a chip that downloads. A card for me carries its buttons (ActionCard);
-       a card for someone else reads as what it asks and of whom. -->
+       a chip that downloads. A card for me carries its buttons (SalaCard); a
+       card for someone else reads as what it asks, of whom and its answer. -->
   <div
     class="flex flex-col"
     :class="[
@@ -20,25 +20,12 @@
       >{{ message.sender_name }}</span
     >
     <div v-if="message.card" class="w-full max-w-[85%]">
-      <ActionCard
-        v-if="message.card.mine"
-        :card="actionCard"
+      <SalaCard
+        :card="message.card"
+        :members="members"
         :state="cardState"
-        @confirm="$emit('card', message, primary?.key)"
-        @discard="$emit('card', message, secondary?.key)"
+        @answer="(key, value) => $emit('card', message, key, value)"
       />
-      <div
-        v-else
-        class="rounded-7 bg-surface-gray-2 px-3 py-2"
-        data-testid="sala-card-other"
-      >
-        <p class="whitespace-pre-line break-words text-base text-ink-gray-9">
-          {{ message.card.summary }}
-        </p>
-        <p v-if="message.card.for_name" class="mt-1 text-sm text-ink-gray-6">
-          Para {{ message.card.for_name }}
-        </p>
-      </div>
     </div>
     <div
       v-else
@@ -138,7 +125,7 @@
 </template>
 <script setup>
 import { computed } from 'vue'
-import ActionCard from '@/components/assistant/ActionCard.vue'
+import SalaCard from './SalaCard.vue'
 import { bodyParts } from '@/salas/text'
 import { clockOf } from '@/salas/when'
 
@@ -146,8 +133,10 @@ const props = defineProps({
   message: { type: Object, required: true },
   first: { type: Boolean, default: true },
   last: { type: Boolean, default: true },
-  /** A tap on this card's button is on its way or answered. */
+  /** A tap on this card's button is on its way, or it failed. */
   cardState: { type: String, default: '' },
+  /** The room's people, for a card button that passes the work on. */
+  members: { type: Array, default: () => [] },
 })
 defineEmits(['view', 'card'])
 
@@ -165,15 +154,4 @@ const CHANNELS = { WhatsApp: 'WhatsApp', Telegram: 'Telegram', Email: 'correo' }
 const channelLabel = computed(
   () => CHANNELS[props.message.channel] || props.message.channel,
 )
-
-// A card's first action is its filled button, the second its quiet one.
-const primary = computed(() => props.message.card?.actions?.[0] || null)
-const secondary = computed(() => props.message.card?.actions?.[1] || null)
-const actionCard = computed(() => ({
-  summary: props.message.card?.summary || '',
-  detail: props.message.card?.detail || '',
-  confirmLabel: primary.value?.label || '',
-  discard: Boolean(secondary.value),
-  discardLabel: secondary.value?.label || '',
-}))
 </script>

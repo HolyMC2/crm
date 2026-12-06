@@ -139,7 +139,7 @@ def people(room: str, q: str = ""):
 		order_by="full_name asc",
 		limit=40,
 	)
-	inside = rooms.active_users(room)
+	inside = rooms.active_users(room) | rooms.bot_users(room)
 	out = []
 	for user in rows:
 		if user.name in inside:
@@ -153,10 +153,13 @@ def people(room: str, q: str = ""):
 
 
 @frappe.whitelist(methods=["POST"])
-def card_action(message: str, action: str):
-	_staff()
+def card_action(message: str, action: str, value: str | None = None):
+	"""A tap on a card's button; `value` is what the button asked for (a coworker to pass it to).
+	Answers the card as it reads now, with its answer and the buttons it keeps."""
+	user = _staff()
 	access.rooms_on()
-	return messages.card_action(message, action)
+	messages.card_action(message, action, value=value)
+	return {"message": messages.shape(frappe.get_doc(access.MESSAGE, message), user)}
 
 
 # ── settings (the owner's page) ──────────────────────────────────────────────

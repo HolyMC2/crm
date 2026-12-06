@@ -154,7 +154,9 @@ def post(room, body="", files=None, mentions=None, reply_to=None, client_id=None
 	if reply_to and frappe.db.get_value(access.MESSAGE, reply_to, "sala") != room:
 		reply_to = None
 	members = rooms.active_users(room)
-	targets = rules.mention_targets(_json(mentions, []), members, user)
+	bots = rooms.bot_users(room)
+	# The room's assistant may be mentioned too: the app that runs it reads the mention.
+	targets = rules.mention_targets(_json(mentions, []), members | bots, user)
 	message = frappe.get_doc(
 		{
 			"doctype": access.MESSAGE,
@@ -173,8 +175,9 @@ def post(room, body="", files=None, mentions=None, reply_to=None, client_id=None
 	message.insert(ignore_permissions=True)
 	_touch(room, rules.preview(text, len(attached)), message.creation)
 	mark_read(room, user, at=message.creation, quiet=True)
-	if targets:
-		_mention_avisos(row, message, targets, user)
+	people = [target for target in targets if target not in bots]
+	if people:
+		_mention_avisos(row, message, people, user)
 	notify_members(room, {"type": "message", "message": message.name})
 	return shape(message, user)
 
@@ -224,6 +227,14 @@ def shape(message, user):
 			"for_name": rooms.person_name(card.get("for_user")),
 		}
 		card.pop("for_user", None)
+		card.pop("ref", None)
+		answer = card.get("answer")
+		if isinstance(answer, dict):
+			card["answer"] = {
+				"text": cstr(answer.get("text") or ""),
+				"by": rooms.person_name(answer.get("by")) if answer.get("by") else "",
+				"at": cstr(answer.get("at") or ""),
+			}
 	mentions = _json(message.mentions, [])
 	return {
 		"name": message.name,
@@ -293,10 +304,36 @@ def mark_read(room, user=None, at=None, quiet=False):
 # ── cards ────────────────────────────────────────────────────────────────────
 
 
-def card_action(message, action, user=None):
+CARD_ACTIONS_MAX = 4
+# What a button asks before it is sent: one of the room's other people, or a short reason.
+PICKS = ("member", "text")
+REASON_MAX = 280
+
+
+def clean_actions(actions):
+	"""A card's buttons as stored: [{key, label, pick?}], at most CARD_ACTIONS_MAX, keys once."""
+	out, seen = [], set()
+	for item in actions or []:
+		if not isinstance(item, dict):
+			continue
+		key = cstr(item.get("key") or "").strip()[:40]
+		if not key or key in seen:
+			continue
+		seen.add(key)
+		action = {"key": key, "label": cstr(item.get("label") or key)[:40]}
+		if item.get("pick") in PICKS:
+			action["pick"] = item["pick"]
+		out.append(action)
+	return out[:CARD_ACTIONS_MAX]
+
+
+def card_action(message, action, user=None, value=None):
 	"""A tap on a card's button. Only the person the card is for may act on it (a room never
 	authorizes for someone else); the app that posted the card handles the action through its
-	`salas_card_handlers` hook, as that person."""
+	`salas_card_handlers` hook, as that person. A button that picks a coworker (`pick: member`)
+	carries one of the room's other people in `value`, one that asks why (`pick: text`) a short
+	reason. The handler may answer `{answer, actions}`:
+	the card then shows that answer to everyone and keeps only those buttons."""
 	user = user or frappe.session.user
 	doc = frappe.get_doc(access.MESSAGE, message)
 	row = access.require_read(doc.sala, user)
@@ -306,14 +343,128 @@ def card_action(message, action, user=None):
 		frappe.throw(_("That message has no buttons."))
 	if not card.get("for_user") or card.get("for_user") != user:
 		frappe.throw(_("This card is for someone else. Only they can answer it."), frappe.PermissionError)
-	actions = {a.get("key") for a in card.get("actions") or [] if isinstance(a, dict)}
-	if action not in actions:
+	button = next(
+		(a for a in card.get("actions") or [] if isinstance(a, dict) and a.get("key") == action), None
+	)
+	if not button:
 		frappe.throw(_("That button is not on this card."))
+	value = cstr(value or "").strip() or None
+	if button.get("pick") == "member":
+		if not value or value == user or value not in rooms.active_users(doc.sala):
+			frappe.throw(_("Choose someone who is in this room."))
+	elif button.get("pick") == "text":
+		if not value:
+			frappe.throw(_("Write the reason."))
+		value = rules.clean_body(value)[:REASON_MAX]
+	else:
+		value = None
 	handlers = frappe.get_hooks(CARD_HOOK) or {}
 	path = (handlers.get(card.get("kind")) or [None])[-1] if isinstance(handlers, dict) else None
 	if not path:
 		frappe.throw(_("Nobody handles this card here anymore."))
-	return frappe.get_attr(path)(message=doc, card=card, action=action, user=user)
+	result = frappe.get_attr(path)(message=doc, card=card, action=action, user=user, value=value)
+	if isinstance(result, dict) and ("answer" in result or "actions" in result):
+		update_card(doc.name, answer=result.get("answer"), actions=result.get("actions"), by=user)
+	return result
+
+
+def update_card(message, answer=None, actions=None, by=None):
+	"""Write what a card's answer is now (`answer`: its text) and which buttons it keeps
+	(`actions`, None: unchanged), then tell the members. The app that posted the card calls it
+	when the work behind the card changed elsewhere (done from Pendientes, passed to someone)."""
+	doc = frappe.get_doc(access.MESSAGE, message)
+	card = _json(doc.card, None) if doc.kind == "Card" else None
+	if not card:
+		return None
+	if answer is not None:
+		card["answer"] = {"text": cstr(answer)[:200], "by": by, "at": cstr(now_datetime())}
+	if actions is not None:
+		card["actions"] = clean_actions(actions)
+	frappe.db.set_value(access.MESSAGE, doc.name, "card", json.dumps(card), update_modified=False)
+	notify_members(doc.sala, {"type": "card", "message": doc.name})
+	return card
+
+
+# ── the room's assistant ─────────────────────────────────────────────────────
+
+
+def _ref(card):
+	"""The record a card is about ({doctype, name} in its `ref`), as the message's indexed link."""
+	ref = (card or {}).get("ref") or {}
+	doctype, name = cstr(ref.get("doctype") or ""), cstr(ref.get("name") or "")
+	if doctype and name and frappe.db.exists("DocType", doctype):
+		return {"ref_doctype": doctype, "ref_name": name}
+	return {}
+
+
+def cards_about(doctype, name):
+	"""The cards posted about one record (a pendiente, an ask), newest first: [{name, sala, card}]."""
+	rows = frappe.get_all(
+		access.MESSAGE,
+		filters={"kind": "Card", "ref_doctype": doctype, "ref_name": cstr(name)},
+		fields=["name", "sala", "card"],
+		order_by="creation desc",
+		limit=20,
+		ignore_permissions=True,
+	)
+	return [{"name": row.name, "sala": row.sala, "card": _json(row.card, {})} for row in rows]
+
+
+def post_as_bot(room, body="", card=None, on_behalf=None, mentions=None, reply_to=None):
+	"""A message from the app's assistant (settings.room_bot), who must be in the room: plain
+	text, or a card with buttons for one of the room's people (`card`: {kind, for_user, summary,
+	detail, actions}). `on_behalf`: the person who asked for it; they must be able to read the
+	room, and the message reads «Assistant · for Ana». Server code only: the app checked what
+	the person may ask for before calling it."""
+	# without a person, the app's own job posts (as the system reads the room)
+	row = access.require_read(room, on_behalf or "Administrator")
+	access.require_open(row)
+	bot = settings.room_bot()
+	if not bot or bot["user"] not in rooms.bot_users(room):
+		frappe.throw(_("The assistant is not in this room."))
+	members = rooms.active_users(room)
+	stored = None
+	if card:
+		if not isinstance(card, dict) or not card.get("kind") or card.get("for_user") not in members:
+			frappe.throw(_("A card is for someone who is in the room."))
+		stored = {
+			"kind": cstr(card["kind"])[:40],
+			"for_user": card["for_user"],
+			"summary": cstr(card.get("summary") or "")[:500],
+			"detail": cstr(card.get("detail") or "")[:2000],
+			"actions": clean_actions(card.get("actions")),
+			**({"ref": card["ref"]} if isinstance(card.get("ref"), dict) else {}),
+		}
+	text = rules.clean_body(body)
+	if not text and not stored:
+		frappe.throw(_("Write something or attach a file."))
+	if reply_to and frappe.db.get_value(access.MESSAGE, reply_to, "sala") != room:
+		reply_to = None
+	targets = rules.mention_targets(_json(mentions, []), members, bot["user"])
+	name = bot.get("name") or _("Assistant")
+	if on_behalf:
+		name = _("{0} · for {1}").format(name, rooms.person_name(on_behalf))
+	message = frappe.get_doc(
+		{
+			"doctype": access.MESSAGE,
+			"sala": room,
+			"kind": "Card" if stored else "Text",
+			"sender": bot["user"],
+			"sender_name": name[:140],
+			"source_channel": "In-app",
+			"body": text,
+			"mentions": json.dumps(targets) if targets else None,
+			"card": json.dumps(stored) if stored else None,
+			"reply_to": reply_to,
+			**_ref(stored),
+		}
+	)
+	message.insert(ignore_permissions=True)
+	_touch(room, rules.preview(text or stored["summary"]), message.creation)
+	if targets:
+		_mention_avisos(row, message, targets, on_behalf or bot["user"])
+	notify_members(room, {"type": "message", "message": message.name})
+	return message.name
 
 
 # ── the record's timeline ────────────────────────────────────────────────────

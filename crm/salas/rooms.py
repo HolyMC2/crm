@@ -147,6 +147,43 @@ def active_users(room):
 	return {row.user for row in _member_rows(room) if row.member_type == "User" and row.user}
 
 
+def bot_users(room):
+	"""The accounts of the assistants in the room (an app's bot, `settings.room_bot`)."""
+	return {row.user for row in _member_rows(room) if row.member_type == "Bot" and row.user}
+
+
+def add_bot(room, bot, added_by=None, quiet=False):
+	"""Put the app's assistant (`{user, name}`, settings.room_bot) in an open room, or bring it
+	back; idempotent. Server code calls it for a person who may already write in the room.
+	`quiet`: no «joined» line (a room it is in from the start)."""
+	if not bot or not bot.get("user"):
+		return False
+	existing = frappe.db.get_value(
+		MEMBER, {"sala": room, "user": bot["user"], "member_type": "Bot"}, ["name", "left_on"], as_dict=True
+	)
+	if existing and not existing.left_on:
+		return False
+	if existing:
+		frappe.db.set_value(
+			MEMBER, existing.name, {"left_on": None, "added_by": added_by}, update_modified=True
+		)
+	else:
+		frappe.get_doc(
+			{
+				"doctype": MEMBER,
+				"sala": room,
+				"member_type": "Bot",
+				"user": bot["user"],
+				"display_name": cstr(bot.get("name") or "")[:140] or _("Assistant"),
+				"role": "Member",
+				"added_by": added_by,
+			}
+		).insert(ignore_permissions=True)
+	if not quiet:
+		_system_message(room, _("{0} joined").format(bot.get("name") or _("Assistant")), added_by)
+	return True
+
+
 def _join(room, user, role="Member", auto=False, added_by=None):
 	"""Add or bring back `user` in `room`. Returns True when they were not in it."""
 	existing = frappe.db.get_value(
@@ -259,6 +296,10 @@ def open_for_record(doctype, name, user=None):
 			)
 			_system_message(room, _("{0} opened the room again").format(person_name(user)), user)
 		sync_auto_members(room, doc, rule)
+		bot = settings.room_bot()
+		if bot and not frappe.db.exists(MEMBER, {"sala": room, "user": bot["user"], "member_type": "Bot"}):
+			# a room from before the assistant was installed; one it was taken out of stays without it
+			add_bot(room, bot, added_by=user, quiet=True)
 		return room
 	# Whoever can read the record may start its room (they are its first admin); once it
 	# exists, joining follows may_self_join.
@@ -283,6 +324,10 @@ def open_for_record(doctype, name, user=None):
 		frappe.throw(_("Someone just opened this room. Try again."), RoomRace)
 	_join(sala.name, user, role="Admin", added_by=user)
 	sync_auto_members(sala.name, doc, rule)
+	# An installed app's assistant is in every new room (someone in it may take it out).
+	bot = settings.room_bot()
+	if bot:
+		add_bot(sala.name, bot, added_by=user, quiet=True)
 	_system_message(sala.name, _("{0} opened the room").format(person_name(user)), user)
 	return sala.name
 
@@ -291,6 +336,11 @@ def add_member(room, target, user=None):
 	user = user or frappe.session.user
 	row = access.require_read(room, user)
 	access.require_open(row)
+	bot = settings.room_bot()
+	if bot and target == bot["user"]:
+		# The assistant joins as itself, never as a person.
+		add_bot(room, bot, added_by=user)
+		return members(room)
 	if not is_staff(target):
 		frappe.throw(_("Only people with a Muelle account can be in a room."))
 	if not access.record_readable(row.linked_doctype, row.linked_name, target):
@@ -316,6 +366,19 @@ def remove_member(room, target, user=None):
 			_("Only the room's admin takes someone out. You can leave it yourself."), frappe.PermissionError
 		)
 	member = access.member_row(room, target)
+	if not member and target in bot_users(room):
+		name = frappe.db.get_value(
+			MEMBER,
+			{"sala": room, "user": target, "member_type": "Bot", "left_on": ("is", "not set")},
+			["name", "display_name"],
+			as_dict=True,
+		)
+		frappe.db.set_value(MEMBER, name.name, {"left_on": now_datetime()}, update_modified=True)
+		_system_message(room, _("{0} took {1} out").format(person_name(user), name.display_name), user)
+		from crm.salas import messages
+
+		messages.notify_members(room, {"type": "members"})
+		return members(room)
 	if not member:
 		return members(room)
 	frappe.db.set_value(MEMBER, member.name, {"left_on": now_datetime()}, update_modified=True)
@@ -335,6 +398,19 @@ def members(room):
 	out = []
 	me = frappe.session.user
 	for row in _member_rows(room):
+		if row.member_type == "Bot" and row.user:
+			# The assistant: mentioned with «@» like a person, never an admin or a notice.
+			out.append(
+				{
+					"user": row.user,
+					"name": row.display_name or _("Assistant"),
+					"role": "Member",
+					"auto": False,
+					"me": False,
+					"bot": True,
+				}
+			)
+			continue
 		if row.member_type != "User":
 			continue
 		out.append(

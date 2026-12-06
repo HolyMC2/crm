@@ -7,6 +7,7 @@ note.
 """
 
 import json
+from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -18,6 +19,13 @@ ANA = "salas-ana@example.invalid"
 BETO = "salas-beto@example.invalid"
 CARLA = "salas-carla@example.invalid"
 DUENO = "salas-dueno@example.invalid"
+BOT = "salas-bot@example.invalid"
+ASSISTANT = {"user": BOT, "name": "Asistente"}
+
+
+def card_handler(message, card, action, user, value=None):
+	"""A stand-in app's card handler (`salas_card_handlers`): answers with what was tapped."""
+	return {"answer": f"{action}:{value or ''}", "actions": []}
 
 
 def ensure_user(email, roles=("Sales User",)):
@@ -454,3 +462,76 @@ class TestSalas(IntegrationTestCase):
 		jobs.archive_closed_rooms()
 		self.assertFalse(frappe.db.get_value("Sala", room, "record_closed_since"))
 		self.assertEqual(frappe.db.get_value("Sala", room, "status"), "Open")
+
+	# ── an app's assistant in rooms ──────────────────────────────────────────
+
+	def test_an_apps_assistant_joins_rooms_and_its_cards_answer_only_their_person(self):
+		ensure_user(BOT)
+		self.enterContext(patch.object(settings, "room_bot", return_value=ASSISTANT))
+		doc = note(ANA, public=1)
+		self.as_user(ANA)
+		room = api.open_for_record("Note", doc.name)["room"]
+		self.assertEqual(rooms.bot_users(room), {BOT}, "in every new room, as itself")
+		self.assertTrue(next(m for m in rooms.members(room) if m["user"] == BOT)["bot"])
+		api.add_member(room, BETO)
+		posted = api.post(room, body="@Asistente ¿llegó?", mentions=json.dumps([BOT]))
+		self.assertEqual([m["user"] for m in posted["mentions"]], [BOT])
+		self.assertFalse(frappe.db.exists("Notification Log", {"for_user": BOT}), "no bell for the assistant")
+		frappe.set_user("Administrator")
+		card = messages.post_as_bot(
+			room,
+			card={
+				"kind": "test",
+				"for_user": BETO,
+				"summary": "Trae la pantalla",
+				"actions": [
+					{"key": "pasar", "label": "Pasar", "pick": "member"},
+					{"key": "no", "pick": "text"},
+				],
+				"ref": {"doctype": "Note", "name": doc.name},
+			},
+			on_behalf=ANA,
+		)
+		self.assertEqual([c["name"] for c in messages.cards_about("Note", doc.name)], [card])
+		self.assertEqual(
+			frappe.db.get_value("Sala Mensaje", card, "sender_name"),
+			frappe._("{0} · for {1}").format("Asistente", "Ana"),
+		)
+		hooks = frappe.get_hooks
+		self.enterContext(
+			patch.object(
+				frappe,
+				"get_hooks",
+				side_effect=lambda name=None, *a, **k: {"test": ["crm.tests.test_salas.card_handler"]}
+				if name == messages.CARD_HOOK
+				else hooks(name, *a, **k),
+			)
+		)
+		frappe.set_user(ANA)
+		with self.assertRaises(frappe.PermissionError):
+			api.card_action(card, "pasar", BETO)  # Ana is not the card's person
+		frappe.set_user(BETO)
+		with self.assertRaises(frappe.ValidationError):
+			api.card_action(card, "pasar", CARLA)  # Carla is not in the room
+		with self.assertRaises(frappe.ValidationError):
+			api.card_action(card, "no")  # a reason is asked for
+		shown = api.card_action(card, "pasar", ANA)["message"]["card"]
+		self.assertEqual(
+			(shown["answer"]["text"], shown["answer"]["by"], shown["actions"]), (f"pasar:{ANA}", "Beto", [])
+		)
+		self.assertNotIn("ref", shown)
+
+	def test_the_owner_sets_how_the_assistant_takes_part(self):
+		from crm import business_settings
+
+		frappe.set_user(DUENO)
+		with patch.object(settings, "room_bot", return_value=None):
+			keys = {r["key"] for r in business_settings.curated()}
+		self.assertNotIn("crm.salas.asistente_tarjeta", keys, "no app assistant, no rows")
+		self.enterContext(patch.object(settings, "room_bot", return_value=ASSISTANT))
+		page = api.save_settings(json.dumps({"bot_follows_all": 1}))
+		self.assertEqual(
+			(page["bot"], page["bot_follows_all"], page["bot_card_first"]), (ASSISTANT, True, False)
+		)
+		business_settings.set_switch("crm.salas.asistente_tarjeta", 1)
+		self.assertTrue(settings.get()["bot_card_first"])

@@ -1,6 +1,7 @@
 <template>
   <!-- The owner's rooms: on or off, the text in notifications, how long a
-       closed record keeps its room, and which kinds of record have rooms,
+       closed record keeps its room, how the assistant takes part, and which
+       kinds of record have rooms,
        each with the people who join and the state that closes it. Every
        value is also settable by the owner's bot (Ajustes del negocio). -->
   <div class="flex h-full flex-col overflow-y-auto">
@@ -81,6 +82,39 @@
               @update:model-value="(v) => (days = v)"
               @change="saveDays"
               @blur="saveDays"
+            />
+          </div>
+        </ListGroup>
+
+        <!-- The assistant an installed app puts in rooms (doco's): when it
+             takes part, and whether it shows a card before it acts. -->
+        <ListGroup v-if="page.bot" data-testid="salas-bot">
+          <div class="px-4 py-2">
+            <Switch
+              :model-value="page.bot_follows_all"
+              :label="`${page.bot.name} sigue cada conversación`"
+              :description="
+                page.bot_follows_all
+                  ? 'Lee cada mensaje y le propone a quien escribió qué hacer.'
+                  : 'Participa solo cuando alguien lo menciona en la sala.'
+              "
+              :disabled="saving"
+              data-testid="salas-bot-follows"
+              @update:model-value="(v) => save({ bot_follows_all: v })"
+            />
+          </div>
+          <div class="px-4 py-2">
+            <Switch
+              :model-value="page.bot_card_first"
+              :label="`${page.bot.name} confirma con una tarjeta`"
+              :description="
+                page.bot_card_first
+                  ? 'Antes de abrir una sala o asignar una tarea, muestra una tarjeta a quien lo pidió.'
+                  : 'Si lo pide el dueño o un encargado, abre la sala o asigna la tarea al momento.'
+              "
+              :disabled="saving"
+              data-testid="salas-bot-card"
+              @update:model-value="(v) => save({ bot_card_first: v })"
             />
           </div>
         </ListGroup>

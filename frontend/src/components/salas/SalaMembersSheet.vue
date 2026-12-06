@@ -20,17 +20,24 @@
         <span
           class="flex size-10 flex-none items-center justify-center rounded-full bg-surface-gray-4 text-sm font-semibold text-ink-gray-7"
           aria-hidden="true"
-          >{{ initials(person.name) }}</span
+          ><span v-if="person.bot" class="lucide-sparkles size-5" /><template
+            v-else
+            >{{ initials(person.name) }}</template
+          ></span
         >
         <span class="flex min-w-0 flex-1 flex-col">
           <span class="truncate text-base font-medium text-ink-gray-9"
             >{{ person.name }}<template v-if="person.me"> (tú)</template></span
           >
           <span
-            v-if="person.role === 'Admin' || person.auto"
+            v-if="person.bot || person.role === 'Admin' || person.auto"
             class="truncate text-sm text-ink-gray-6"
             >{{
-              person.role === 'Admin' ? 'Administra la sala' : 'Por el registro'
+              person.bot
+                ? 'Asistente'
+                : person.role === 'Admin'
+                  ? 'Administra la sala'
+                  : 'Por el registro'
             }}</span
           >
         </span>
