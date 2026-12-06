@@ -144,9 +144,7 @@
               <span class="block truncate text-base">{{
                 c.label || c.name
               }}</span>
-              <span class="block truncate text-sm">{{
-                c.texto
-              }}</span>
+              <span class="block truncate text-sm">{{ c.texto }}</span>
             </span>
             <span class="num flex-none text-base">{{ c.debeTexto }}</span>
           </button>
@@ -325,7 +323,7 @@ const decididoTexto = computed(() => {
   if (p.estado === 'Duplicado')
     return p.duplicado_de
       ? `Ya se registró con ${p.duplicado_de}.`
-      : 'Ya se había mandado.'
+      : p.motivo_texto || 'Ya se había mandado.'
   if (p.estado === 'No coincide') return p.motivo_texto || 'No coincide.'
   return ''
 })
