@@ -2,6 +2,11 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-07 — Tu dinero > Pronóstico: the next 7 or 30 days of money and the month's sales against its goal (lane pronostico-caja-ventas, with doco and boat; not deployed)
+
+- **Pronóstico** (`/crm/bancos/pronostico`, `pages/Pronostico.vue`, `components/dinero/pronostico.js`; a row in Bancos › Tu dinero): 7 or 30 days in a segmented switch; where the money ends with its band and the day it is lowest, or «Te faltan $X el jueves» in red under the owner's floor; a bar a day with the floor dashed; the stale bank and other notices with their way to fix; each source (mostrador, facturas, nómina, tarjetas, gastos que se repiten…) with what it brings or takes, its lines on a tap; the month's sales at this pace against the goal («Poner meta del mes» sets the budget's sales goal in place); each repeating expense Muelle found answered in two taps («Sí cuenta» / «No»), a confirmed one edited in a sheet. The gear opens the owner's settings (warn, the cushion as the floor, the lowest balance, which sources count). Server: doco `doco.workspaces.pronostico`.
+- Tests: `efectivo.test.js` +4 (the words and bars; the page's shortfall, sources, stale bank and pace; the owner's answer and settings; a reader without the tools).
+
 ## 2026-12-07 — Review cards with the party's context; «Reglas de aplicación» (lane revisiones-con-contexto, with doco; not deployed)
 
 - **Contexto:** a Pendientes row that names a customer or supplier (SAT CFDI without a purchase, Mercado Pago purchases, …) and a Huecos fiscales CFDI row open «Contexto» in place: what is open with them, what waits, the last payments and the conversations, each row opening its record (`components/revisiones/ContextoParte.vue`, loaded on first open). Huecos fiscales opens on one CFDI from Pendientes (`?uuid=`), one chip away from the whole queue.

@@ -782,9 +782,9 @@ const routes = [
   },
   {
     // Tu dinero (crm docs/DINERO_EN_ORDEN.md §3b-§3c): Deudas y plan de pago, ¿A
-    // dónde va el dinero?, Colchón, Por explicar and Transferencias (§3e), one record
+    // dónde va el dinero?, Colchón, Por explicar, Transferencias (§3e) and Pronóstico, one record
     // (pages/TuDinero.vue picks the page) so the router in the entry chunk carries one route.
-    path: '/bancos/:dinero(deudas|a-donde-va|colchon|por-explicar|transferencias)',
+    path: '/bancos/:dinero(deudas|a-donde-va|colchon|por-explicar|transferencias|pronostico)',
     name: 'TuDinero',
     component: () => import('@/pages/TuDinero.vue'),
     meta: { app: 'bancos', title: 'Tu dinero', ownPhoneHeader: true },

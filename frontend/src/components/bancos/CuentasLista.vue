@@ -263,6 +263,25 @@
               </template>
             </ListRow>
           </li>
+          <li data-bancos-pronostico>
+            <ListRow
+              title="Pronóstico"
+              subtitle="Lo que tendrás en 7 y 30 días, y tus ventas del mes"
+              icon="lucide-calendar-clock"
+              :to="{
+                name: 'TuDinero',
+                params: { dinero: 'pronostico' },
+                query: companyQuery,
+              }"
+            >
+              <template #trailing>
+                <span
+                  class="lucide-chevron-right size-5 text-ink-gray-5"
+                  aria-hidden="true"
+                />
+              </template>
+            </ListRow>
+          </li>
           <li data-bancos-colchon>
             <ListRow
               title="Colchón"

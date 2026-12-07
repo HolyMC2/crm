@@ -34,6 +34,14 @@ import {
   orderedDebts,
 } from '@/components/deudas/deudas'
 import Deudas from '@/pages/Deudas.vue'
+import {
+  barras,
+  diaTexto,
+  fuenteMonto,
+  gastoTexto,
+  ritmoPct,
+} from '@/components/dinero/pronostico'
+import Pronostico from '@/pages/Pronostico.vue'
 import { useStubs } from './helpers/mockSwitch.js'
 
 const calls = []
@@ -113,6 +121,10 @@ vi.mock('frappe-ui', async (importOriginal) =>
           },
         }
       },
+      pronostico: async () => ({
+        call: (...args) => state2.call(...args),
+        Button: (await import('@/components/ui/Button.vue')).default,
+      }),
       deudas: async () => {
         const { h } = await import('vue')
         return {
@@ -188,6 +200,37 @@ vi.mock('@/components/ui', async (importOriginal) =>
           },
         }
       },
+      pronostico: async () => {
+        const { h } = await import('vue')
+        return {
+          AppBar: {
+            props: ['title'],
+            setup:
+              (p, { slots }) =>
+              () =>
+                h('header', [h('h1', p.title), slots.actions?.()]),
+          },
+          BottomSheet: {
+            props: ['open', 'title'],
+            setup:
+              (p, { slots }) =>
+              () =>
+                p.open
+                  ? h('div', { 'data-sheet': p.title }, [
+                      slots.default?.(),
+                      slots.actions?.(),
+                    ])
+                  : null,
+          },
+          ChipGroup: (await import('@/components/ui/ChipGroup.vue')).default,
+          ExpandTransition: (
+            await import('@/components/ui/ExpandTransition.vue')
+          ).default,
+          Field: (await import('@/components/ui/Field.vue')).default,
+          Segmented: (await import('@/components/ui/Segmented.vue')).default,
+          Switch: (await import('@/components/ui/Switch.vue')).default,
+        }
+      },
       deudas: async () => {
         const { h } = await import('vue')
         return {
@@ -255,6 +298,19 @@ vi.mock('vue-router', async (importOriginal) =>
   (await import('./helpers/mockSwitch.js')).switchable(
     {
       colchon: async () => {
+        const { h } = await import('vue')
+        return {
+          RouterLink: {
+            props: ['to'],
+            setup:
+              (_p, { slots, attrs }) =>
+              () =>
+                h('a', attrs, slots.default?.()),
+          },
+          useRoute: () => ({ query: state2.query, params: {} }),
+        }
+      },
+      pronostico: async () => {
         const { h } = await import('vue')
         return {
           RouterLink: {
@@ -2403,6 +2459,238 @@ describe('deudas', () => {
       expect(host.querySelector('[data-empty]').textContent).toContain(
         'Sin deudas en el plan',
       )
+    })
+  })
+})
+
+describe('pronostico', () => {
+  beforeAll(() => useStubs('pronostico'))
+
+  const flush = async () => {
+    for (let i = 0; i < 8; i++) {
+      await Promise.resolve()
+      await nextTick()
+    }
+  }
+  const fmt = (n) => `$${n}`
+
+  function estado(extra = {}) {
+    const fila = (fecha, saldo) => ({
+      fecha,
+      entra: 0,
+      sale: 0,
+      saldo,
+      bajo: saldo - 500,
+      alto: saldo + 500,
+    })
+    return {
+      company: 'Mi Empresa',
+      currency: 'MXN',
+      dias: 7,
+      apertura: { monto: 8000, cuentas: [] },
+      filas: [
+        fila('2026-12-08', 9000),
+        fila('2026-12-09', 9500),
+        fila('2026-12-10', 1500),
+        fila('2026-12-11', 2500),
+      ],
+      final: 2500,
+      bajo: fila('2026-12-10', 1500),
+      piso: { monto: 5000, de: 'colchon' },
+      falta: { fecha: '2026-12-10', saldo: 1500, monto: 3500 },
+      fuentes: [
+        {
+          fuente: 'mostrador',
+          nombre: 'Ventas de mostrador',
+          base: 3000,
+          banda: 0,
+          n: 3,
+          lineas: [
+            {
+              fecha: '2026-12-08',
+              etiqueta: 'Ventas de mostrador',
+              monto: 1000,
+              en: 'base',
+            },
+          ],
+        },
+        {
+          fuente: 'nomina',
+          nombre: 'Nómina',
+          base: -8500,
+          banda: 0,
+          n: 1,
+          lineas: [
+            {
+              fecha: '2026-12-10',
+              etiqueta: 'Nómina del periodo',
+              monto: -8500,
+              en: 'base',
+            },
+          ],
+        },
+      ],
+      avisos: [
+        {
+          tipo: 'banco',
+          texto:
+            'BBVA al 20/11: el banco no manda movimientos desde hace 17 días',
+          to: '/crm/bancos',
+        },
+      ],
+      ventas: {
+        llevas: 40000,
+        pronostico: 90000,
+        meta: 100000,
+        falta: 10000,
+        llega: false,
+      },
+      recurrentes: [
+        {
+          cuenta: 'Renta - E',
+          concepto: 'Renta',
+          monto: 12000,
+          dia: 5,
+          estado: 'sugerido',
+          meses: 3,
+        },
+      ],
+      ajustes: { horizonte: 30, avisar: true, cuidar_colchon: true, minimo: 0 },
+      todas_las_fuentes: [
+        { fuente: 'mostrador', nombre: 'Ventas de mostrador', cuenta: true },
+        { fuente: 'nomina', nombre: 'Nómina', cuenta: true },
+      ],
+      can_edit: true,
+      ...extra,
+    }
+  }
+
+  it('words, bars and pace', () => {
+    expect(diaTexto('2026-12-10')).toBe('el jueves 10 dic')
+    expect(fuenteMonto({ base: -400, banda: -200 }, fmt)).toBe(
+      '−$400 · $200 posible',
+    )
+    expect(fuenteMonto({ base: 0, banda: 500 }, fmt)).toBe('$500 por confirmar')
+    const chart = barras(
+      [
+        { fecha: 'a', saldo: 1000 },
+        { fecha: 'b', saldo: -500 },
+        { fecha: 'c', saldo: 4000 },
+      ],
+      2000,
+    )
+    expect(chart.bars.map((b) => [b.bajo, b.debajo])).toEqual([
+      [false, true],
+      [true, true],
+      [false, false],
+    ])
+    expect(chart.cero).toBe((4000 / 4500) * 100)
+    expect(chart.piso).toBe((2000 / 4500) * 100)
+    expect(ritmoPct({ pronostico: 90000, meta: 100000 })).toBe(90)
+    expect(ritmoPct({ pronostico: 1 })).toBe(null)
+    expect(
+      gastoTexto({ monto: 12000, dia: 5, estado: 'sugerido', meses: 3 }, fmt),
+    ).toBe('$12000 el día 5, 3 meses seguidos')
+  })
+
+  describe('Pronostico page', () => {
+    let host, app
+    beforeEach(() => {
+      state2.call.mockReset()
+      state2.query = {}
+      host = document.createElement('div')
+      document.body.appendChild(host)
+    })
+    afterEach(() => {
+      app?.unmount()
+      host.remove()
+    })
+    const mount = () => {
+      app = createApp({ render: () => h(Pronostico) })
+      app.mount(host)
+    }
+
+    it('says what is missing on which day, each source and its lines, the stale bank and the pace', async () => {
+      state2.call.mockResolvedValue(estado())
+      mount()
+      await flush()
+      expect(state2.call).toHaveBeenCalledWith(
+        'doco.workspaces.pronostico.estado',
+        {},
+      )
+      expect(
+        host.querySelector('[data-pronostico-falta]').textContent,
+      ).toContain('Te faltan $3,500.00 el jueves 10 dic')
+      expect(
+        host.querySelector('[data-pronostico-avisos]').textContent,
+      ).toContain('BBVA al 20/11')
+      expect(
+        host.querySelector('[data-pronostico-fuente="nomina"]').textContent,
+      ).toContain('−$8,500.00')
+      expect(host.querySelector('[data-pronostico-lineas="nomina"]')).toBeNull()
+      host.querySelector('[data-pronostico-fuente="nomina"]').click()
+      await flush()
+      expect(
+        host.querySelector('[data-pronostico-lineas="nomina"]').textContent,
+      ).toContain('Nómina del periodo')
+      expect(
+        host.querySelector('[data-pronostico-meta]').textContent,
+      ).toContain('te faltan $10,000.00')
+    })
+
+    it('the owner answers a repeating expense and changes the settings in place', async () => {
+      state2.call.mockResolvedValue(estado())
+      mount()
+      await flush()
+      host.querySelector('[data-pronostico-gasto-si="Renta - E"]').click()
+      await flush()
+      expect(state2.call).toHaveBeenLastCalledWith(
+        'doco.workspaces.pronostico.guardar',
+        {
+          company: 'Mi Empresa',
+          dias: 7,
+          cambios: JSON.stringify({
+            gastos: [
+              {
+                cuenta: 'Renta - E',
+                estado: 'confirmado',
+                monto: 12000,
+                dia: 5,
+              },
+            ],
+          }),
+        },
+      )
+      host.querySelector('[data-pronostico-ajustes]').click()
+      await flush()
+      const save = host.querySelector('[data-pronostico-guardar]')
+      expect(save.disabled).toBe(true) // nothing changed yet
+      host.querySelector('[data-pronostico-avisar]').click()
+      await flush()
+      save.click()
+      await flush()
+      expect(JSON.parse(state2.call.mock.lastCall[1].cambios)).toEqual({
+        avisar: false,
+        cuidar_colchon: true,
+        minimo: 0,
+        fuentes: { mostrador: true, nomina: true },
+      })
+    })
+
+    it('a person who may not change it reads it without the tools', async () => {
+      state2.call.mockResolvedValue(
+        estado({
+          can_edit: false,
+          ventas: { llevas: 1, pronostico: 2, meta: null },
+        }),
+      )
+      mount()
+      await flush()
+      expect(host.querySelector('[data-pronostico-ajustes]')).toBeNull()
+      expect(
+        host.querySelector('[data-pronostico-gasto-si="Renta - E"]'),
+      ).toBeNull()
+      expect(host.querySelector('[data-pronostico-meta-poner]')).toBeNull()
     })
   })
 })

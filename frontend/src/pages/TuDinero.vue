@@ -11,6 +11,7 @@ import ADondeVa from '@/pages/ADondeVa.vue'
 import Colchon from '@/pages/Colchon.vue'
 import Deudas from '@/pages/Deudas.vue'
 import PorExplicar from '@/pages/PorExplicar.vue'
+import Pronostico from '@/pages/Pronostico.vue'
 import Transferencias from '@/pages/Transferencias.vue'
 
 const PAGES = {
@@ -18,6 +19,7 @@ const PAGES = {
   'a-donde-va': ADondeVa,
   colchon: Colchon,
   'por-explicar': PorExplicar,
+  pronostico: Pronostico,
   transferencias: Transferencias,
 }
 const route = useRoute()
