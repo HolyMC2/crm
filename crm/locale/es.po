@@ -58436,3 +58436,11 @@ msgstr "Se hace en unos segundos: {0}"
 #: frontend/src/components/pendientes/ApprovalList.vue
 msgid "It comes back tomorrow: {0}"
 msgstr "Te la regreso mañana: {0}"
+
+#: frontend/src/composables/useAprobaciones.js
+msgid "It did not go through"
+msgstr "No se pudo"
+
+#: frontend/src/components/pendientes/ApprovalList.vue
+msgid "It did not go through: {0}"
+msgstr "No se hizo: {0}"

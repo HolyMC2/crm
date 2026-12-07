@@ -23,6 +23,8 @@ const t = (text, replace) =>
 
 const SERVICE = 'doco.pendientes.aprobaciones'
 export const MESA = 'doco.pendientes.mesa'
+// A decision that waited its moment, once it ran (or did not): its receipt.
+export const MESA_EVENT = 'mesa_decision'
 export const VIEWS = Object.freeze({ approve: 'decide', waiting: 'waiting' })
 // Owner screens: the shell's own pages and Desk pages of their apps (Asistencia).
 export const TARGET_PREFIXES = Object.freeze(['/crm/', '/app/'])

@@ -212,8 +212,10 @@
 import {
   computed,
   defineAsyncComponent,
+  getCurrentInstance,
   nextTick,
   onBeforeUnmount,
+  onMounted,
   reactive,
   ref,
   watch,
@@ -233,6 +235,7 @@ import {
   decisionArgs,
   decisionOutcome,
   MESA,
+  MESA_EVENT,
   doneOf,
   requestId,
   requestText,
@@ -490,6 +493,18 @@ async function decide(row, option, note = '') {
   if (result) load()
   return result
 }
+
+// A decision that waited its moment and then did not go through says so
+// here too (the bell keeps it; doco pendientes/mesa.fire).
+const socket = getCurrentInstance()?.appContext.config.globalProperties.$socket
+function onDecision(receipt) {
+  if (gone || !receipt) return
+  if (receipt.estado === 'Fallida')
+    toast.error(__('It did not go through: {0}', [receipt.recibo || '']))
+  load()
+}
+onMounted(() => socket?.on(MESA_EVENT, onDecision))
+onBeforeUnmount(() => socket?.off(MESA_EVENT, onDecision))
 
 function tellOutcome(outcome) {
   if (!outcome) return

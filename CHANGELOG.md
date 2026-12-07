@@ -4,7 +4,7 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 
 ## 2026-12-07 — Pendientes decides a card in place (lane decidir-puerta, with doco; not deployed)
 
-- «Por aprobar» rows that carry a deck card (doco `pendientes/mesa`) show the card's options as buttons, the recommended one filled, plus «Después» (back tomorrow at the person's hour). An option that needs a reason opens the «No aprobar» dialog (`DeclineDialog` takes a `submit`). A send or a confirmation says «Se hace en unos segundos» with «Deshacer» while it waits; a decision that can be undone offers «Deshacer» (`useAprobaciones.cardActions`, `decisionArgs`, `decisionOutcome`). Rows without a card keep «Aprobar en <pantalla>».
+- «Por aprobar» rows that carry a deck card (doco `pendientes/mesa`) show the card's options as buttons, the recommended one filled, plus «Después» (back tomorrow at the person's hour). An option that needs a reason opens the «No aprobar» dialog (`DeclineDialog` takes a `submit`). A send or a confirmation says «Se hace en unos segundos» with «Deshacer» while it waits; a decision that can be undone offers «Deshacer» (`useAprobaciones.cardActions`, `decisionArgs`, `decisionOutcome`). Rows without a card keep «Aprobar en <pantalla>». A decision that waited its moment and then failed shows «No se hizo» (realtime `mesa_decision`) and the list reloads.
 
 ## 2026-12-07 — A supplier bill's steps on its page: pay any way, schedule it, its CFDI in place, the repair, the return, what does not match (lane factura-compra-pasos, with doco, taller and boat; not deployed)
 
