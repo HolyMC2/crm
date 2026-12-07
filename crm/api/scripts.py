@@ -9,6 +9,11 @@ System Manager only (a Spanish 403 for anyone else); Server Scripts also need Fr
 validates them and writes the Version history. Nothing new runs unless the owner turns it on:
 `crear` makes a Client Script switched off.
 
+«Código» lists the code steps of the business's automations (doco's sandboxed «Código» step,
+doco.docoutils.cambios.codigo_pantalla): Frappe's Server Scripts stay off on every cell, and the
+owner's code runs there instead, each change tried, versioned and undone through the change
+pipeline. Without doco the tab says so.
+
 Custom Fields have no on/off: hiding one only hides it in the form; its column, its data and
 the scripts or reports reading it stay. Where doco's change pipeline is installed
 (crm.api.cambios), the owner adds and edits custom fields and the properties of any field here, and
@@ -125,6 +130,20 @@ def _pipeline():
 	from crm.api import cambios
 
 	return cambios.disponible()
+
+
+CODIGO = "codigo"
+SIN_CODIGO = "Los pasos de código vienen con el asistente de Muelle, que este sitio no tiene."
+
+
+def _codigo():
+	"""doco's screen over the code steps (tipo «codigo»), owner only."""
+	_solo_dueno()
+	try:
+		from doco.docoutils.cambios import codigo_pantalla
+	except ImportError:
+		frappe.throw(_(SIN_CODIGO), frappe.ValidationError)
+	return codigo_pantalla
 
 
 def motor_activo():
@@ -264,6 +283,8 @@ def _fila(tipo, row):
 @frappe.whitelist()
 def lista(tipo: str, buscar: str | None = None, inicio: int | str = 0, limite: int | str = 50):
 	"""One page of scripts or custom fields, newest change first, searchable by name/doctype."""
+	if tipo == CODIGO:
+		return _codigo().lista(buscar, inicio, limite)
 	doctype = _doctype(tipo)
 	term = cstr(buscar).strip()[:140]
 	or_filters = {f: ["like", f"%{term}%"] for f in SEARCH[tipo]} if term else None
@@ -380,6 +401,8 @@ PROPIEDADES = (
 @frappe.whitelist()
 def ver(tipo: str, name: str):
 	"""The script's code (or the field's properties), what it applies to, and its versions."""
+	if tipo == CODIGO:
+		return _codigo().ver(name)
 	doctype = _doctype(tipo)
 	doc = frappe.get_doc(doctype, name)
 	doc.check_permission("read")
@@ -436,7 +459,9 @@ def _al_dia(doc, modificado):
 
 @frappe.whitelist(methods=["POST"])
 def activar(tipo: str, name: str, activo: int | str | bool, modificado: str | None = None):
-	"""Turn a Server or Client Script on or off (the UI confirms first)."""
+	"""Turn a Server or Client Script, or a code step, on or off (the UI confirms first)."""
+	if tipo == CODIGO:
+		return _codigo().activar(name, activo in (True, 1, "1", "true", "True"))
 	_no_campos(tipo)
 	doctype = _doctype(tipo, "write")
 	doc = frappe.get_doc(doctype, name)
@@ -458,11 +483,13 @@ def activar(tipo: str, name: str, activo: int | str | bool, modificado: str | No
 @frappe.whitelist(methods=["POST"])
 def guardar(tipo: str, name: str, codigo: str, modificado: str | None = None):
 	"""Save new code (Frappe validates it and keeps the previous version)."""
-	_no_campos(tipo)
-	doctype = _doctype(tipo, "write")
 	codigo = cstr(codigo)
 	if len(codigo) > MAX_CODE:
 		frappe.throw(_("El código es demasiado largo."), frappe.ValidationError)
+	if tipo == CODIGO:
+		return _codigo().guardar(name, codigo)
+	_no_campos(tipo)
+	doctype = _doctype(tipo, "write")
 	doc = frappe.get_doc(doctype, name)
 	doc.check_permission("write")
 	_al_dia(doc, modificado)
@@ -607,7 +634,10 @@ def cambiar_propiedad(
 @frappe.whitelist(methods=["POST"])
 def restaurar(tipo: str, name: str, version: str) -> dict:
 	"""«Restaurar esta versión»: the Client Script's code as it was right after that version, as a
-	change of the pipeline (so it can be undone too)."""
+	change of the pipeline (so it can be undone too). A code step's version is a published revision
+	of its automation."""
+	if tipo == CODIGO:
+		return _codigo().restaurar(name, version)
 	if tipo != "cliente":
 		_solo_dueno()
 		frappe.throw(_("Only client scripts are restored here."), frappe.ValidationError)

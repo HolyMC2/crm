@@ -76,6 +76,7 @@ import {
   rowSubtitle,
   rowTitle,
   saveCopy,
+  TABS,
   toggleCopy,
 } from '@/components/scripts/scripts'
 import Scripts from '@/pages/Scripts.vue'
@@ -1612,6 +1613,20 @@ describe('d12-scripts', () => {
         /activo/,
       )
       expect(saveCopy({ activo: false }).message).toMatch(/no lo activa/)
+    })
+
+    it('says a code step is tried on real records before it saves, and pauses rather than turns off', () => {
+      expect(TABS.map((t) => t.value)).toContain('codigo')
+      const save = saveCopy({ tipo: 'codigo', activo: true })
+      expect(save.confirm).toBe('Probar y guardar')
+      expect(save.message).toMatch(/registros reales/)
+      const row = { activo: true, cuando: 'Corre cada lunes 09:00.' }
+      expect(toggleCopy(row, { tipo: 'codigo' }).title).toBe(
+        '¿Pausar este paso de código?',
+      )
+      const on = toggleCopy({ ...row, activo: false }, { tipo: 'codigo' })
+      expect(on.confirm).toBe('Encender')
+      expect(on.message).toContain('cada lunes')
     })
 
     it('asks the assistant in plain words with the code, cut when very long', () => {

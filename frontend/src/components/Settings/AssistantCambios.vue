@@ -1,9 +1,10 @@
 <!--
   Ajustes › Asistente › «Cambios del sistema» (doco cambios/ajustes): whether
   the assistant proposes system changes on a card, its caps per day and per
-  hour (the plan sets the most), and avisos to customers. Switching off and
-  lowering save at once; switching on, raising a cap or turning on avisos to
-  customers is signed by the owner with their password and a reason
+  hour (the plan sets the most), avisos to customers, and the automations'
+  code steps with their own changes per day. Switching off and lowering save at
+  once; switching on, raising a cap or turning on avisos to customers or code
+  steps is signed by the owner with their password and a reason
   (doco.docoutils.cambios.api.guardar_ajustes). The owner bot sets the same
   fields with cambiar_configuracion, only towards off or lower.
 -->
@@ -49,6 +50,28 @@
         {{ __('Notices to customers') }}
       </div>
       <Switch v-model="avisos" />
+    </div>
+    <div class="flex items-center justify-between gap-4 py-3 px-2">
+      <div class="text-p-base-medium text-ink-gray-7 truncate">
+        {{ __('Code steps in automations') }}
+      </div>
+      <Switch v-model="codigo" data-codigo-pasos />
+    </div>
+    <div
+      v-if="codigo"
+      class="flex items-center justify-between gap-4 py-3 px-2"
+    >
+      <div class="text-p-base-medium text-ink-gray-7 truncate">
+        {{ __('Code changes per day') }}
+      </div>
+      <Field
+        v-model="draft.codigo_por_dia"
+        type="number"
+        :min="1"
+        :max="Number(draft.cambios_por_dia) || undefined"
+        class="w-56"
+        :aria-label="__('Code changes per day')"
+      />
     </div>
     <div class="flex items-center justify-end gap-2 px-2 py-2">
       <RouterLink
@@ -123,6 +146,8 @@ const draft = reactive({
   cambios_por_dia: 20,
   cambios_por_hora: 5,
   avisos_a_clientes: 0,
+  codigo_pasos: 0,
+  codigo_por_dia: 5,
 })
 const saving = ref(false)
 const signing = ref(false)
@@ -139,6 +164,10 @@ const avisos = computed({
   get: () => Boolean(Number(draft.avisos_a_clientes)),
   set: (on) => (draft.avisos_a_clientes = on ? 1 : 0),
 })
+const codigo = computed({
+  get: () => Boolean(Number(draft.codigo_pasos)),
+  set: (on) => (draft.codigo_pasos = on ? 1 : 0),
+})
 
 function fromServer(data) {
   now.value = data || {}
@@ -147,6 +176,8 @@ function fromServer(data) {
     cambios_por_dia: data?.por_dia || 20,
     cambios_por_hora: data?.por_hora || 5,
     avisos_a_clientes: data?.avisos_a_clientes ? 1 : 0,
+    codigo_pasos: data?.codigo ? 1 : 0,
+    codigo_por_dia: data?.codigo_por_dia || 5,
   })
 }
 
@@ -161,6 +192,10 @@ const changed = computed(() => {
     out.cambios_por_hora = Number(draft.cambios_por_hora)
   if (Number(draft.avisos_a_clientes) !== (n.avisos_a_clientes ? 1 : 0))
     out.avisos_a_clientes = Number(draft.avisos_a_clientes)
+  if (Number(draft.codigo_pasos) !== (n.codigo ? 1 : 0))
+    out.codigo_pasos = Number(draft.codigo_pasos)
+  if (Number(draft.codigo_por_dia) !== Number(n.codigo_por_dia))
+    out.codigo_por_dia = Number(draft.codigo_por_dia)
   return out
 })
 const dirty = computed(() => Object.keys(changed.value).length > 0)

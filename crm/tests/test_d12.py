@@ -532,6 +532,25 @@ class TestCambiosDelDueno(IntegrationTestCase):
 		self.assertTrue(row["name"].endswith("hooks.example.com"), row["name"])
 		self.assertEqual(row["destino"], "hooks.example.com")
 
+	def test_the_code_tab_lists_doco_code_steps_owner_only_and_says_when_they_are_off(self):
+		try:
+			from doco.docoutils.cambios import codigo_pantalla
+		except ImportError:
+			self.skipTest("doco's code steps are not installed here")
+		from doco.docoutils.cambios.constantes import SETTINGS
+		from doco.docoutils.singles import set_single_value
+
+		from crm.api import scripts
+
+		set_single_value(SETTINGS, "codigo_pasos", 0)
+		page = scripts.lista("codigo")
+		self.assertEqual(page["tipo"], "codigo")
+		self.assertFalse(page["puede_crear"])
+		self.assertIn("apagados", page["nota"])
+		frappe.set_user("Administrator")
+		with self.assertRaises(frappe.PermissionError):
+			scripts.lista("codigo")
+
 
 def _row(i, subject, sender=None, kind="Communication", received=True, seen=0):
 	return {

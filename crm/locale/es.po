@@ -57865,6 +57865,14 @@ msgid "Notices to customers"
 msgstr "Avisos a clientes"
 
 #: frontend/src/components/Settings/AssistantCambios.vue
+msgid "Code steps in automations"
+msgstr "Pasos de código en automatizaciones"
+
+#: frontend/src/components/Settings/AssistantCambios.vue
+msgid "Code changes per day"
+msgstr "Cambios de código por día"
+
+#: frontend/src/components/Settings/AssistantCambios.vue
 msgid "See changes"
 msgstr "Ver cambios"
 

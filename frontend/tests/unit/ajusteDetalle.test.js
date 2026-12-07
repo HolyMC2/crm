@@ -852,6 +852,16 @@ describe('cambiosSistema', () => {
           { cambios_asistente: 'Apagado' },
         ),
       ).toEqual([])
+      const code = { ...now, codigo: false, codigo_por_dia: 5 }
+      expect(
+        aflojaAjustes(code, { codigo_pasos: 1, codigo_por_dia: 8 }),
+      ).toEqual(['codigo_pasos', 'codigo_por_dia'])
+      expect(
+        aflojaAjustes(
+          { ...code, codigo: true },
+          { codigo_pasos: 0, codigo_por_dia: 2 },
+        ),
+      ).toEqual([])
     })
   })
 

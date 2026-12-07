@@ -96,5 +96,8 @@ export function aflojaAjustes(antes, despues) {
     fields.push('cambios_por_hora')
   if (Number(despues.avisos_a_clientes) && !antes.avisos_a_clientes)
     fields.push('avisos_a_clientes')
+  if (Number(despues.codigo_pasos) && !antes.codigo) fields.push('codigo_pasos')
+  if (Number(despues.codigo_por_dia) > Number(antes.codigo_por_dia))
+    fields.push('codigo_por_dia')
   return fields
 }

@@ -16,15 +16,19 @@ export function scriptsApi(method, args = {}) {
   return call(`${SERVICE}.${method}`, params)
 }
 
+// «Código»: the code steps of the business's automations (doco's sandboxed
+// «Código» step), beside Frappe's own scripts.
 export const TABS = Object.freeze([
   { value: 'servidor', label: 'Servidor' },
   { value: 'cliente', label: 'Cliente' },
+  { value: 'codigo', label: 'Código' },
   { value: 'campos', label: 'Campos' },
 ])
 /** The Frappe doctype behind each tab (the assistant's context). */
 export const DOCTYPES = Object.freeze({
   servidor: 'Server Script',
   cliente: 'Client Script',
+  codigo: 'Bot Workflow Definition',
   campos: 'Custom Field',
 })
 export const PAGE = 50
@@ -57,6 +61,24 @@ export function rowSubtitle(row) {
 /** The switch's confirm: what turning it on or off means, in words. */
 export function toggleCopy(row, { tipo, motorActivo = true } = {}) {
   const on = !row?.activo
+  if (tipo === 'codigo')
+    return on
+      ? {
+          title: '¿Encender este paso de código?',
+          message:
+            `${row?.cuando || ''} Antes se prueba con registros reales; lo pausas cuando quieras.`.trim(),
+          confirm: 'Encender',
+          back: 'Volver',
+          tone: 'primary',
+        }
+      : {
+          title: '¿Pausar este paso de código?',
+          message:
+            'Deja de correr desde ahora; lo que ya empezó termina. El código se queda y lo vuelves a encender cuando quieras.',
+          confirm: 'Pausar',
+          back: 'Volver',
+          tone: 'danger',
+        }
   const engineOff =
     tipo === 'servidor' && !motorActivo
       ? ' Ojo: en este sitio los scripts de servidor están apagados; aunque lo actives, no se ejecutará.'
@@ -80,6 +102,15 @@ export function toggleCopy(row, { tipo, motorActivo = true } = {}) {
 }
 
 export function saveCopy(detail) {
+  if (detail?.tipo === 'codigo')
+    return {
+      title: '¿Guardar el código nuevo?',
+      message:
+        'Antes de guardarse se prueba con registros reales, sin guardar nada; si falla, no se guarda. La versión anterior queda en «Versiones» y lo deshaces en Cambios del sistema.',
+      confirm: 'Probar y guardar',
+      back: 'Seguir editando',
+      tone: 'primary',
+    }
   return {
     title: '¿Guardar los cambios?',
     message: detail?.activo
@@ -97,7 +128,9 @@ export function explainPrompt(detail) {
   const cut = code.length > MAX_EXPLAIN_CODE
   const lang = detail?.lenguaje === 'python' ? 'python' : 'javascript'
   const lines = [
-    'Explica en palabras sencillas qué hace este script y cuándo se ejecuta.',
+    detail?.tipo === 'codigo'
+      ? 'Explica en palabras sencillas qué hace este paso de código y cuándo corre.'
+      : 'Explica en palabras sencillas qué hace este script y cuándo se ejecuta.',
     '',
     `Script «${detail?.name || ''}» (${detail?.aplica || ''}), ${detail?.activo ? 'activo' : 'apagado'}.`,
     '```' + lang,

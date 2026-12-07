@@ -94,7 +94,7 @@
           <EmptyState
             v-else-if="!rows.length"
             :title="emptyTitle"
-            :message="search ? 'Prueba con otra palabra.' : ''"
+            :message="emptyMessage"
           />
           <template v-else>
             <p class="px-4 pb-1 text-sm text-ink-gray-6">
@@ -292,9 +292,16 @@ const emptyTitle = computed(() =>
     : {
         servidor: 'No hay scripts de servidor',
         cliente: 'No hay scripts de cliente',
+        codigo: 'No hay pasos de código',
         campos: 'No hay campos agregados',
       }[tipo.value],
 )
+const emptyMessage = computed(() => {
+  if (search.value) return 'Prueba con otra palabra.'
+  if (tipo.value === 'codigo')
+    return 'Pídeselo al asistente con tus palabras: «cada lunes etiqueta los productos que no se vendieron en 90 días».'
+  return ''
+})
 const subtitle = rowSubtitle
 
 function remember() {
@@ -415,7 +422,11 @@ function pick(fresh) {
 function onSaved(fresh) {
   detail.value = fresh
   replaceRow(fresh)
-  toast.success('Guardado. La versión anterior quedó en «Versiones».')
+  toast.success(
+    tipo.value === 'codigo'
+      ? 'Probado y guardado. Lo deshaces en Cambios del sistema.'
+      : 'Guardado. La versión anterior quedó en «Versiones».',
+  )
 }
 
 // ── «¿Qué hace?»: the assistant with this script as the screen's context ──
