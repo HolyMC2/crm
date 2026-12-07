@@ -340,7 +340,7 @@ const emit = defineEmits(['update:open', 'changed', 'left', 'outside'])
 const KIND_ICONS = {
   Supplier: 'lucide-truck',
   Contact: 'lucide-contact',
-  Employee: 'lucide-hard-hat',
+  Employee: 'lucide-wrench',
 }
 
 const query = ref('')
