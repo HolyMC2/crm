@@ -1314,3 +1314,81 @@ class TestWorkspaceBrandingPatch(unittest.TestCase):
 		self.assertNotEqual(workspace["label"], workspace["name"])
 		# ERPNext's independent CRM Workspace owns the unique label "CRM".
 		self.assertNotEqual(workspace["label"], "CRM")
+
+
+def _load_change_scope():
+	"""scripts/test.py, loaded by path (it is a script, not a package module)."""
+	path = Path(__file__).resolve().parents[2] / "scripts" / "test.py"
+	spec = importlib.util.spec_from_file_location("change_scope_script", path)
+	module = importlib.util.module_from_spec(spec)
+	spec.loader.exec_module(module)
+	return module
+
+
+class ChangeScopeTest(unittest.TestCase):
+	"""scripts/test.py picks the specs and site modules a change reaches (docs/TESTING.md)."""
+
+	@classmethod
+	def setUpClass(cls):
+		cls.m = _load_change_scope()
+		cls.spec = cls.m.SPECS[0].replace("*", "zz/a")
+		cls.walker = cls.m.SPECS[0].replace("*", "zz/walker")
+		cls.source = f"{cls.m.FRONTEND}/src/zz/Thing.vue"
+
+	def by_import(self, value):
+		old = self.m.SPECS_BY_IMPORT
+		self.m.SPECS_BY_IMPORT = value
+		self.addCleanup(setattr, self.m, "SPECS_BY_IMPORT", old)
+
+	def specs(self, changed, texts):
+		return self.m.select_specs(
+			changed, sorted(texts), text=lambda p: texts.get(p, ""), exists=lambda p: True
+		)
+
+	def test_a_frontend_file_goes_to_vitest_related_and_wakes_the_walkers(self):
+		texts = {self.spec: "import x from 'y'", self.walker: "fs.readdirSync(src)"}
+		self.by_import(True)
+		sources, picked, _ = self.specs([self.source], texts)
+		self.assertEqual(sources, [self.source])
+		self.assertEqual(picked, [self.walker])
+		self.by_import(False)
+		self.assertEqual(self.specs([self.source], texts)[:2], (["*"], []))
+
+	def test_a_spec_that_names_a_changed_file_runs(self):
+		texts = {self.spec: "readFileSync('locale/es.po')", self.walker: "nothing"}
+		sources, picked, _ = self.specs([f"{self.m.APP_DIR}/locale/es.po"], texts)
+		self.assertEqual((sources, picked), ([], [self.spec]))
+
+	def test_a_common_name_needs_its_folder(self):
+		texts = {self.spec: "import '../lib/index.js'"}
+		self.by_import(True)
+		self.assertEqual(self.specs([f"{self.m.FRONTEND}/src/other/index.js"], texts)[1], [])
+		self.assertEqual(self.specs([f"{self.m.FRONTEND}/src/lib/index.js"], texts)[1], [self.spec])
+
+	def test_config_runs_every_spec_and_docs_run_none(self):
+		self.assertEqual(self.specs([f"{self.m.FRONTEND}/package.json"], {})[0], ["*"])
+		self.assertEqual(self.specs(["docs/TESTING.md"], {self.spec: "TESTING.md"})[:2], ([], []))
+
+	def site(self, changed, texts):
+		return self.m.select_site(
+			changed, sorted(texts), text=lambda p: texts.get(p, ""), exists=lambda p: True
+		)[0]
+
+	def test_site_modules_that_import_or_patch_a_changed_module_run(self):
+		app = self.m.APP_DIR
+		uses, patches, other = (f"{app}/tests/test_{n}.py" for n in ("uses", "patches", "other"))
+		texts = {
+			uses: f"from {app}.api import zz_mod, more\n",
+			patches: f'patch("{app}.api.zz_mod.helper")',
+			other: f"from {app}.api import zz_module\n",
+			**{f"{app}/tests/test_pad{n}.py": "" for n in range(3)},
+		}
+		self.assertEqual(self.site([f"{app}/api/zz_mod.py"], texts), [patches, uses])
+
+	def test_the_test_beside_a_changed_file_and_the_whole_set_on_hooks(self):
+		app = self.m.APP_DIR
+		beside = f"{app}/api/tests/test_zz_mod.py"
+		texts = {beside: "", **{f"{app}/tests/test_pad{n}.py": "" for n in range(3)}}
+		self.assertEqual(self.site([f"{app}/api/zz_mod.py"], texts), [beside])
+		self.assertEqual(len(self.site([self.m.SITE_ALL[0]], texts)), 4)
+		self.assertEqual(self.site([f"{self.m.FRONTEND}/src/zz/Thing.vue"], texts), [])

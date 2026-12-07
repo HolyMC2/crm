@@ -89,6 +89,9 @@ they run as evaluated strings in the browser.
 
 ## Tests
 
+`python3 scripts/test.py` runs what a change touches (specs, CI scripts' tests, the server tests
+it reaches on a lease); `--all` runs everything. How each part chooses: `docs/TESTING.md`.
+
 ```bash
 cd frontend
 yarn test:run      # single run

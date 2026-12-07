@@ -108,13 +108,12 @@ async function mountAt(path) {
   return router
 }
 
-// A sheet is its own chunk: the first open waits for its import.
-async function waitFor(check, ms = 3000) {
-  const end = Date.now() + ms
-  while (!check() && Date.now() < end) {
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    await nextTick()
-  }
+// A sheet is its own chunk: the first open waits for its import, which a loaded host
+// stretches past any fixed budget. Wait for the condition.
+async function waitFor(check) {
+  await vi.waitFor(() => {
+    if (!check()) throw new Error('the sheet never showed')
+  })
   await flush()
 }
 

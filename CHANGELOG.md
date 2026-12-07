@@ -14,6 +14,11 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **A file that does not open is refused:** `file_problem` opens a photo whole (at most 64 MP, else 413) and checks a PDF for scripts before anything is stored, so a file whose first bytes only look like JPEG or PDF gets 415 `file_type` instead of a 503 from Frappe's File; the tests now upload a real JPEG (the earlier lease ran no TestWebchat case: `--test TestWebchat` names a method, `--case` the class).
 - **Avisar al instante:** «Lectura por línea» hides the switch on a line that cannot tell the customer by itself (doco's `avisa`, false for the web chat).
 - **Migrate:** new fields on CRM Webchat Message and CRM Webchat Channel (existing channels take files after the migrate). Rollback: switch off per channel, or revert.
+## 2026-12-06 — One command for the tests a change touches, docs/TESTING.md, four sheet waits that ran out under load (lane dieta-front-8; tests and docs only, nothing to deploy)
+
+- **Run what a change touches:** `python3 scripts/test.py` from a lane worktree: every spec when a frontend file changed (here `vitest related` on a leaf picks most specs through the route table and takes as long), the specs that read a changed file as text otherwise (`es.po` wakes the 35 that read it), the CI scripts' tests when `scripts/ci/` changed, and the server modules that import or patch a changed module on a `full-retail` lease (`--no-site` leaves them out). `--all` runs everything, `--list` says what it would run. `docs/TESTING.md`: how each part chooses, where tests live, where flakes are tracked. Its own tests: `scripts/ci/test_ci.py` › `ChangeScopeTest`.
+- **Flake:** `prospectos.test.js` › «a row opens its request…» went red 1 run in 6 at load ~20: its `waitFor` gave the async sheet 100 event-loop turns, which the sheet's first compile outlasts under load, so the case read the board's call instead of the request. It, `appClientes`' (the same helper), `documentoRecordReturn`'s two (3 s) and `preciosPage`'s (3 s) wait with `vi.waitFor` now, within the test's own timeout; 8 of 8 green after.
+- **Deploy:** none. Rollback: revert.
 
 ## 2026-12-06 — Unit specs h–z one file per surface; server tests one module per surface, the entry gates one table (lane dieta-front-3; tests only, nothing to deploy)
 

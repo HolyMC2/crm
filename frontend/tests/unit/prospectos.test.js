@@ -742,8 +742,12 @@ describe('solicitudesClientesPage', () => {
 
   const $$ = (selector) => [...host.querySelectorAll(selector)]
 
+  // The sheet is an async component: its first open compiles its module, which a
+  // loaded host stretches past any fixed number of turns. Wait for the element.
   async function waitFor(selector) {
-    for (let i = 0; i < 100 && !$(selector); i++) await flush(1)
+    await vi.waitFor(() => {
+      if (!$(selector)) throw new Error(`${selector} never showed`)
+    })
     return $(selector)
   }
 

@@ -115,12 +115,11 @@ async function mount(path, { pane = false, record = RECORD } = {}) {
 }
 
 async function waitFor(selector) {
-  for (let i = 0; i < 300; i++) {
+  return vi.waitFor(() => {
     const el = root.querySelector(selector)
-    if (el) return el
-    await new Promise((done) => setTimeout(done, 10))
-  }
-  throw new Error(`${selector} never showed`)
+    if (!el) throw new Error(`${selector} never showed`)
+    return el
+  })
 }
 
 const FROM_CAPTURE = `/documentos/pagos/${PAGO}?return_to=%2Fcrm%2Fgastos%3Fsegment%3Dcapturas&return_label=Gastos&captura=CAP-2026-00056`
@@ -259,12 +258,11 @@ describe('the capture review opens its draft in the shell', () => {
 })
 
 async function waitForText(selector, text) {
-  for (let i = 0; i < 300; i++) {
+  return vi.waitFor(() => {
     const el = [...root.querySelectorAll(selector)].find((node) =>
       node.textContent.includes(text),
     )
-    if (el) return el
-    await new Promise((done) => setTimeout(done, 10))
-  }
-  throw new Error(`«${text}» never showed`)
+    if (!el) throw new Error(`«${text}» never showed`)
+    return el
+  })
 }
