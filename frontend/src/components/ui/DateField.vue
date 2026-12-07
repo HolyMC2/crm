@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.5.0 (7dd1afbe4889). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.5.0 (a5740f1c321b). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- An es-MX date (and/or 24-hour time): type dd/mm/aaaa, tap Hoy · Mañana ·
        En una semana, or open the month. Never the browser's US mm/dd/yyyy.

@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/ui@0.5.0 (7dd1afbe4889). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
+// Vendored from muelle/workspace/packages/ui@0.5.0 (a5740f1c321b). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
 import { computed, ref, shallowReactive } from 'vue'
 
 // What the kit needs from the app around it. An app calls configureUi once in

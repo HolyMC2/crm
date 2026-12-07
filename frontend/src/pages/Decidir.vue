@@ -47,7 +47,7 @@
           v-if="state.view === 'mazo' && cards.length"
           class="num text-sm text-ink-gray-7"
           data-decidir-posicion
-          >{{ positionText(done.size, total, tr) }}</span
+          >{{ positionText(decidedHere, total, tr) }}</span
         >
         <span
           ref="counter"
@@ -403,6 +403,10 @@ const pending = computed(() => {
     .filter(Boolean)
   return [...first, ...waiting.filter((c) => !back.value.includes(c.id))]
 })
+// «3 de 18»: the cards of this read decided here, then the one on top
+const decidedHere = computed(
+  () => cards.value.filter((c) => done.has(c.id)).length,
+)
 const top = computed(() => pending.value[0] || null)
 const under = computed(() => pending.value[1] || null)
 const topState = computed(
@@ -641,7 +645,8 @@ async function saveEdit(cambios) {
     cambios,
     request_id: requestId(),
   })
-  if (!result?.row) return
+  // the edited card is read again with the rest
+  if (!result?.row) return load()
   replaceRow(view.id, result.row)
   states[result.card] = { state: 'editada' }
   bringUp(result.card)
@@ -691,12 +696,14 @@ function onKey(event) {
   const target = event.target
   if (
     target?.closest?.(
-      'input, textarea, select, [contenteditable="true"], [role="dialog"]',
+      'input, textarea, select, [contenteditable="true"], [role="dialog"], [role="radiogroup"]',
     )
   )
     return
   const action = keyAction(event)
   if (!action) return
+  // Space on a focused button presses that button
+  if (action === 'next' && target?.closest?.('button, a')) return
   event.preventDefault()
   if (action === 'yes' || action === 'no') {
     const dir = action === 'yes' ? 'right' : 'left'

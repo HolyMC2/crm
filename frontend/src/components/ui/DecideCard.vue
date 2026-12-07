@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.5.0 (7dd1afbe4889). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.5.0 (a5740f1c321b). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- One decision, big and visual (the deck) or compact (a chat card): what
        it is, its picture, the money, what the filled button does, and the
@@ -492,6 +492,10 @@ defineExpose({ root })
 }
 .ui-decide-grab.ui-decide-lockx {
   touch-action: pan-y;
+}
+/* a card that moves under the finger selects no text, compact or not */
+.ui-decide.ui-decide-grab {
+  user-select: none;
 }
 .ui-decide-head {
   display: flex;
