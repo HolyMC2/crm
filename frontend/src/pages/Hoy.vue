@@ -399,6 +399,8 @@
           </HoySection>
           <!-- 2d · Hoy llegó: what came in since yesterday and what waits for a tap -->
           <HoyLlego ref="llego" />
+          <!-- 2e · Hecho solo: what the owner's rules did alone, with Deshacer -->
+          <HoyHechoSolo ref="hechoSolo" />
         </div>
 
         <!-- 2 · Agenda de hoy -->
@@ -816,6 +818,7 @@ import { Button, call, toast } from 'frappe-ui'
 import HoySection from '@/components/hoy/HoySection.vue'
 import HoyTask from '@/components/hoy/HoyTask.vue'
 import HoyLlego from '@/components/hoy/HoyLlego.vue'
+import HoyHechoSolo from '@/components/hoy/HoyHechoSolo.vue'
 import { hoySuggestion } from '@/components/assistant/suggestions'
 // The door's answer (the boot asks shell_api.status once, assistantDoor.js)
 // decides the suggestion; the assistant itself loads when the worker taps it.
@@ -1238,8 +1241,10 @@ async function refresh({ quiet = false, fresh = true } = {}) {
 
 // «Hoy llegó» reads on its own; a pull reads it again with the page
 const llego = ref(null)
+const hechoSolo = ref(null)
 const { pull, refreshing } = usePullRefresh(scroller, () => {
   llego.value?.load()
+  hechoSolo.value?.load()
   return refresh()
 })
 

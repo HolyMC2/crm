@@ -2072,6 +2072,7 @@ describe('herramientas', () => {
       limite_diario: 20,
       permitir_mcp: 1,
       cambiada: true,
+      solo: { area: 'inventario', texto: 'Hazlo y avísame, hasta $3,000' },
     },
   ]
 
@@ -2167,9 +2168,9 @@ describe('herramientas', () => {
 
     it('says the limits in one line', () => {
       expect(supporting(ROWS[2])).toBe(
-        'Pide confirmación · Solo: Puesto Encargado · 20 al día',
+        'Hazlo y avísame, hasta $3,000 · Solo: Puesto Encargado · 20 al día',
       )
-      expect(supporting(ROWS[1])).toBe('Pide confirmación · Sin MCP')
+      expect(supporting(ROWS[1])).toBe('Pregúntame · Sin MCP')
       expect(supporting(ROWS[0])).toBe('')
     })
   })
@@ -2255,7 +2256,7 @@ describe('herramientas', () => {
   })
 
   describe('sheet', () => {
-    it('edits confirmation, MCP, limit and roles', async () => {
+    it('edits MCP, limit and roles, and opens what it does alone', async () => {
       state3.replies.roles = ['Puesto Encargado', 'Sales User']
       const saved = []
       const row = ref({ ...ROWS[2] })
@@ -2272,7 +2273,14 @@ describe('herramientas', () => {
       })
       app.mount(root)
       await flush()
-      root.querySelector('[aria-label="Pedir confirmación"]').click()
+      expect(root.querySelector('[aria-label="Pedir confirmación"]')).toBeNull()
+      const solo = root.querySelector('[data-tool-solo]')
+      expect(solo.textContent).toContain('Hazlo y avísame, hasta $3,000')
+      solo.click()
+      expect(state.push).toHaveBeenCalledWith({
+        name: 'Autonomia',
+        query: { area: 'inventario' },
+      })
       root.querySelector('[aria-label="Permitir por MCP"]').click()
       const input = root.querySelector('input[type="number"]')
       input.value = '5'
@@ -2287,7 +2295,6 @@ describe('herramientas', () => {
       select.value = 'Sales User'
       select.dispatchEvent(new Event('change'))
       expect(saved).toEqual([
-        { requiere_confirmacion: 0 },
         { permitir_mcp: 0 },
         { limite_diario: 5 },
         { roles: [] },

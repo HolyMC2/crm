@@ -1278,6 +1278,21 @@ const routes = [
     },
   },
   {
+    // «Lo que Muelle hace solo» (doco assistant/autonomia): each area's dial,
+    // its caps and second key, the standing rules, Pausa and «Hecho solo».
+    // Its door: a row in «Ajustes del negocio»; the round, the bot and a
+    // receipt's «Hazlo siempre así» link here.
+    path: '/negocio/autonomia',
+    name: 'Autonomia',
+    component: () => import('@/pages/Autonomia.vue'),
+    meta: {
+      app: 'negocio',
+      title: 'Lo que Muelle hace solo',
+      ownPhoneHeader: true,
+      listParent: 'AjustesNegocio',
+    },
+  },
+  {
     // «App de tus clientes»: what each shop's customers see in their account
     // on the online store (doco.docoutils.storefront_customer_app_admin). Its
     // doors: a doco row in «Ajustes del negocio», Fidelidad, Tu tienda en línea.

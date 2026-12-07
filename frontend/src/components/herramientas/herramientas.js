@@ -67,8 +67,7 @@ export function grouped(rows) {
 // The one supporting line under a tool's title: what it does, then its limits.
 export function supporting(row) {
   const bits = []
-  if (row.efecto !== 'lectura')
-    bits.push(row.requiere_confirmacion ? 'Pide confirmación' : 'Sin tarjeta')
+  if (row.efecto !== 'lectura') bits.push(row.solo?.texto || 'Pregúntame')
   if (row.roles?.length) bits.push(`Solo: ${row.roles.join(', ')}`)
   if (row.limite_diario) bits.push(`${row.limite_diario} al día`)
   if (!row.permitir_mcp) bits.push('Sin MCP')

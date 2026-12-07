@@ -2,6 +2,13 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-07 — «Lo que Muelle hace solo» (lane autonomia, with doco; review-gated, not deployed)
+
+- **Screen** `/crm/negocio/autonomia` (`pages/Autonomia.vue`, `components/autonomia/autonomia.js`), opened from Ajustes del negocio: «Reglas» lists every area the shop runs with its stop, caps, second key and rules; a sheet sets the stop (chips), the caps per action, day and month from the shop's own amounts («Otro monto» for any), the undo window, «A la hora», the second key and its person; the Clientes row shows the other apps' customer auto-sends and «Confirmar apartados solo». Pausa is one switch. A narrowing saves with «Deshacer»; a widening opens «Firma este cambio» (what widens as chips, the reason, the password or a code by mail / WhatsApp). «Hecho solo» lists what the rules did with Deshacer, «No lo hagas» and «Estuvo mal». Links from the round, the bot and a receipt open what they name (`?desde`, `?regla`, `?firmar`, `?area`, `?ver=hecho`).
+- **Hoy:** «Hecho solo» block (`components/hoy/HoyHechoSolo.vue`), the owner only.
+- **Herramientas:** the inert «Pedir confirmación» switch is gone; «Lo que hace solo» says the tool's rule and opens its area.
+- **Tests:** `autonomia.test.js` (6), `tienda.test.js` herramientas updated. Build: entry 160.0 KB, CSS 68.5 KB.
+
 ## 2026-12-07 — Pendientes decides a card in place (lane decidir-puerta, with doco; not deployed)
 
 - «Por aprobar» rows that carry a deck card (doco `pendientes/mesa`) show the card's options as buttons, the recommended one filled, plus «Después» (back tomorrow at the person's hour). An option that needs a reason opens the «No aprobar» dialog (`DeclineDialog` takes a `submit`). A send or a confirmation says «Se hace en unos segundos» with «Deshacer» while it waits; a decision that can be undone offers «Deshacer» (`useAprobaciones.cardActions`, `decisionArgs`, `decisionOutcome`). Rows without a card keep «Aprobar en <pantalla>». A decision that waited its moment and then failed shows «No se hizo» (realtime `mesa_decision`) and the list reloads.

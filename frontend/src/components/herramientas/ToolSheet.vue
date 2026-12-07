@@ -27,26 +27,26 @@
             @update:model-value="(v) => emitSave({ habilitada: v ? 1 : 0 })"
           />
         </li>
-        <li
-          v-if="row.efecto !== 'lectura'"
-          class="flex items-center gap-3 py-1"
-        >
-          <span class="min-w-0 flex-1">
-            <span class="block text-base text-ink-gray-9"
-              >Pedir confirmación</span
-            >
-            <span class="block text-sm text-ink-gray-6"
-              >Muestra la tarjeta antes de guardar.</span
-            >
-          </span>
-          <AjustesSwitch
-            :model-value="Boolean(row.requiere_confirmacion)"
-            label="Pedir confirmación"
-            :disabled="saving || row.efecto === 'envío'"
-            @update:model-value="
-              (v) => emitSave({ requiere_confirmacion: v ? 1 : 0 })
-            "
-          />
+        <li v-if="row.efecto !== 'lectura'">
+          <button
+            type="button"
+            class="press state-layer -mx-2 flex min-h-12 w-[calc(100%+1rem)] items-center gap-3 rounded-5 px-2 py-1 text-left"
+            data-tool-solo
+            @click="openRules"
+          >
+            <span class="min-w-0 flex-1">
+              <span class="block text-base text-ink-gray-9"
+                >Lo que hace solo</span
+              >
+              <span class="block text-sm text-ink-gray-7">{{
+                row.solo?.texto || 'Pregúntame'
+              }}</span>
+            </span>
+            <span
+              class="lucide-chevron-right size-4 text-ink-gray-5"
+              aria-hidden="true"
+            />
+          </button>
         </li>
         <li class="flex items-center gap-3 py-1">
           <span class="min-w-0 flex-1">
@@ -144,6 +144,7 @@
 </template>
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { Button } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
 import AjustesSwitch from '@/components/ajustes/AjustesSwitch.vue'
@@ -157,6 +158,15 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:open', 'save', 'reset'])
 
+const router = useRouter()
+// What its cards do alone lives in «Lo que Muelle hace solo», on its area.
+function openRules() {
+  emit('update:open', false)
+  router.push({
+    name: 'Autonomia',
+    query: props.row.solo?.area ? { area: props.row.solo.area } : {},
+  })
+}
 const limitId = `limite-${Math.random().toString(36).slice(2, 8)}`
 const limit = ref(props.row.limite_diario || 0)
 const allRoles = ref([])
