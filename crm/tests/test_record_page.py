@@ -5,8 +5,6 @@ cannot read a part gets that part refused (`ok: False`), never the whole page, a
 never more than the endpoint itself answers.
 """
 
-import re
-from pathlib import Path
 from unittest.mock import patch
 
 import frappe
@@ -163,17 +161,6 @@ class TestDealPage(DealsListTestCase):
 		with SqlCount() as sql:
 			record_page.deal(name)
 		self.assertLessEqual(sql.count, 160)
-
-	def test_the_frontend_asks_with_the_same_fields(self):
-		source = (Path(__file__).resolve().parents[2] / "frontend/src/utils/recordPage.js").read_text()
-
-		def js_list(name):
-			body = re.search(rf"export const {name} = \[(.*?)\]", source, re.S).group(1)
-			return re.findall(r"'([^']+)'", body)
-
-		self.assertEqual(js_list("DEAL_HEADER_FIELDS"), record_page.DEAL_FIELDS)
-		self.assertEqual(js_list("DEAL_OVERVIEW_FIELDS"), record_page.OVERVIEW_FIELDS)
-		self.assertEqual(js_list("LEAD_HEADER_FIELDS"), record_page.LEAD_FIELDS)
 
 
 class TestContactPage(DealsListTestCase):

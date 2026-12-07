@@ -2,11 +2,17 @@
 // page once, asks its own endpoint when the page has none, and the contact's
 // record half never waits for the slower rest.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const mocks = vi.hoisted(() => ({ call: vi.fn() }))
 vi.mock('frappe-ui', () => ({ call: mocks.call }))
 
 import {
+  DEAL_HEADER_FIELDS,
+  DEAL_OVERVIEW_FIELDS,
+  LEAD_HEADER_FIELDS,
   dealPageState,
   loadContactPage,
   loadDealPage,
@@ -38,6 +44,23 @@ beforeEach(() => {
 afterEach(() => resetRecordPages())
 
 describe('recordPage', () => {
+  it('asks with the fields crm/api/record_page.py reads', () => {
+    const here = dirname(fileURLToPath(import.meta.url))
+    const py = readFileSync(
+      resolve(here, '../../../crm/api/record_page.py'),
+      'utf8',
+    )
+    const list = (name) =>
+      [
+        ...py
+          .match(new RegExp(`${name} = \\[([^\\]]*)\\]`))[1]
+          .matchAll(/"([^"]+)"/g),
+      ].map((m) => m[1])
+    expect(list('DEAL_FIELDS')).toEqual(DEAL_HEADER_FIELDS)
+    expect(list('OVERVIEW_FIELDS')).toEqual(DEAL_OVERVIEW_FIELDS)
+    expect(list('LEAD_FIELDS')).toEqual(LEAD_HEADER_FIELDS)
+  })
+
   it('matches arguments whatever their key order', () => {
     expect(stableText({ b: 1, a: [{ d: 2, c: 3 }] })).toBe(
       stableText({ a: [{ c: 3, d: 2 }], b: 1 }),
