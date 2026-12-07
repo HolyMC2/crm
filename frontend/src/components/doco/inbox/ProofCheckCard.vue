@@ -78,6 +78,23 @@
     >
       {{ decididoTexto }}
     </p>
+    <!-- Applied by the owner's rule: undone in place while it can be. -->
+    <template v-if="proof.regla?.puede_deshacer">
+      <Button
+        v-if="!deshaciendo"
+        label="Deshacer"
+        data-proof-deshacer
+        @click="deshaciendo = true"
+      />
+      <Button
+        v-else
+        theme="red"
+        :label="`Deshacer ${amount}`"
+        :loading="busy"
+        data-proof-deshacer-si
+        @click="deshacer"
+      />
+    </template>
 
     <template v-if="proof.puede_decidir">
       <!-- Misread amount or date: fixed in place. -->
@@ -320,6 +337,7 @@ const eligiendoCliente = ref(false)
 const fix = ref({ monto: '', fecha: '' })
 const busy = ref(false)
 const problema = ref('')
+const deshaciendo = ref(false)
 
 watch(
   () => props.proof?.name,
@@ -362,6 +380,8 @@ const avisadoTexto = computed(
 )
 const decididoTexto = computed(() => {
   const p = props.proof || {}
+  if (p.estado === 'Confirmado' && p.regla)
+    return `Lo apliqué solo${p.destino ? ` a ${p.destino.name}` : ''} con la regla «${p.regla.nombre}».`
   const quien = p.revisado_por || (p.decision === 'caja' ? 'La caja' : '')
   if (p.estado === 'Confirmado')
     return [quien, p.destino ? `pagó ${p.destino.name}` : 'lo confirmó']
@@ -437,6 +457,24 @@ async function run(method, args) {
   } catch (e) {
     problema.value = errorText(e, 'No se pudo. Intenta otra vez.')
     return null
+  } finally {
+    busy.value = false
+  }
+}
+
+// The rule's booking undone (doco depositos): the proof waits for a person again.
+async function deshacer() {
+  busy.value = true
+  problema.value = ''
+  try {
+    const { depositosApi } = await import('@/components/dinero/depositos')
+    await depositosApi('deshacer', { name: props.proof.regla.deposito })
+    const next = await proofsApi('ver', { name: props.proof.name })
+    deshaciendo.value = false
+    emit('update:proof', next)
+    emit('decidido', next)
+  } catch (e) {
+    problema.value = errorText(e, 'No se pudo deshacer. Intenta otra vez.')
   } finally {
     busy.value = false
   }

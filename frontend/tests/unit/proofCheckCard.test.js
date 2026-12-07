@@ -1,5 +1,7 @@
 // Payment proofs customers send by chat (doco comprobantes_pago): the check
-// card in each of its states, what a tap sends, and the thread's chip words.
+// card in each of its states, what a tap sends, and the thread's chip words;
+// and the deposit card (doco depositos): whose a deposit is, and the owner's
+// rule's booking undone from either card.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 
@@ -87,6 +89,7 @@ vi.mock('@/components/ajustes/AjustesLink.vue', async () => {
 })
 
 import ProofCheckCard from '@/components/doco/inbox/ProofCheckCard.vue'
+import DepositoCard from '@/components/dinero/DepositoCard.vue'
 import {
   candidatoTexto,
   lecturaChip,
@@ -457,5 +460,154 @@ describe('the check card', () => {
     expect(host.querySelector('[role="alert"]').textContent).toContain(
       'Solo quien revisa',
     )
+  })
+})
+
+describe('the deposit card', () => {
+  const DEPOSITO = {
+    name: 'DEP-2026-00001',
+    estado: 'Por revisar',
+    monto: 600,
+    moneda: 'MXN',
+    fecha: '2026-12-04',
+    banco: 'BBVA Débito',
+    aviso: true,
+    ordenante: 'CARLOS PRAGA',
+    descripcion: 'SPEI RECIBIDO RO-00745',
+    cliente: { customer: '', nombre: '' },
+    candidatos: [
+      {
+        doctype: 'Repair Order',
+        name: 'RO-00745',
+        label: 'RO-00745 · Moto G24',
+        debe: 600,
+        moneda: 'MXN',
+        como: 'anticipo',
+        cliente_nombre: 'Carlos Praga',
+        razones: ['monto_exacto', 'ordenante'],
+      },
+      {
+        doctype: 'Sales Invoice',
+        name: 'ACC-SINV-9',
+        label: 'ACC-SINV-9',
+        debe: 900,
+        moneda: 'MXN',
+        como: 'pago',
+        razones: [],
+      },
+    ],
+    puede_decidir: true,
+  }
+  let host, app
+  function mount(component, props) {
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp({ render: () => h(component, props) })
+    app.mount(host)
+  }
+  beforeEach(() => state.call.mockReset())
+  afterEach(() => {
+    app?.unmount()
+    host?.remove()
+  })
+
+  it("waiting: the one exact match is chosen, a tap books it, or it is no customer's", async () => {
+    mount(DepositoCard, { deposito: DEPOSITO })
+    await flush()
+    expect(
+      host
+        .querySelector('[data-deposito-candidato="RO-00745"]')
+        .getAttribute('aria-checked'),
+    ).toBe('true')
+    expect(host.querySelector('[data-deposito-quien]').textContent).toContain(
+      'CARLOS PRAGA',
+    )
+    state.call.mockResolvedValue({
+      ...DEPOSITO,
+      estado: 'Aplicado',
+      puede_decidir: false,
+    })
+    host.querySelector('[data-deposito-si]').click()
+    await flush()
+    expect(state.call).toHaveBeenCalledWith(
+      'doco.docoutils.depositos.api.aplicar',
+      {
+        name: 'DEP-2026-00001',
+        doctype: 'Repair Order',
+        docname: 'RO-00745',
+        como: 'anticipo',
+      },
+    )
+    app.unmount()
+    host.remove()
+    mount(DepositoCard, { deposito: DEPOSITO })
+    await flush()
+    host.querySelector('[data-deposito-no-es]').click()
+    await flush()
+    expect(state.call).toHaveBeenLastCalledWith(
+      'doco.docoutils.depositos.api.no_es',
+      { name: 'DEP-2026-00001' },
+    )
+  })
+
+  it('applied by a rule: says which, and «Deshacer» takes a second tap', async () => {
+    mount(DepositoCard, {
+      deposito: {
+        ...DEPOSITO,
+        estado: 'Aplicado por regla',
+        puede_decidir: false,
+        puede_deshacer: true,
+        destino: { doctype: 'Repair Order', name: 'RO-00745' },
+        regla: 'deposito_y_anticipo',
+        regla_nombre: 'depósito y anticipo de una orden',
+      },
+    })
+    await flush()
+    expect(host.querySelector('[data-deposito-decidido]').textContent).toBe(
+      'Lo apliqué solo a RO-00745 con la regla «depósito y anticipo de una orden».',
+    )
+    host.querySelector('[data-deposito-deshacer]').click()
+    await flush()
+    expect(state.call).not.toHaveBeenCalled()
+    state.call.mockResolvedValue({ ...DEPOSITO })
+    host.querySelector('[data-deposito-deshacer-si]').click()
+    await flush()
+    expect(state.call).toHaveBeenCalledWith(
+      'doco.docoutils.depositos.api.deshacer',
+      { name: 'DEP-2026-00001' },
+    )
+  })
+
+  it('a proof the rule applied: the bank shows it, and the proof card undoes it', async () => {
+    mount(ProofCheckCard, {
+      proof: {
+        ...POR_REVISAR,
+        estado: 'Confirmado',
+        puede_decidir: false,
+        banco: { estado: 'Aviso del banco', prueba: true },
+        destino: { doctype: 'Sales Invoice', name: 'ACC-SINV-1' },
+        regla: {
+          deposito: 'DEP-2026-00002',
+          nombre: 'comprobante y movimiento del banco',
+          puede_deshacer: true,
+        },
+      },
+    })
+    await flush()
+    expect(host.querySelector('[data-proof-banco]').textContent).toBe(
+      'El banco ya lo muestra',
+    )
+    expect(host.querySelector('[data-proof-decidido]').textContent).toBe(
+      'Lo apliqué solo a ACC-SINV-1 con la regla «comprobante y movimiento del banco».',
+    )
+    host.querySelector('[data-proof-deshacer]').click()
+    await flush()
+    state.call.mockResolvedValue({ ...POR_REVISAR })
+    host.querySelector('[data-proof-deshacer-si]').click()
+    await vi.waitFor(() => expect(state.call).toHaveBeenCalledTimes(2))
+    expect(state.call.mock.calls.map((c) => c[0])).toEqual([
+      'doco.docoutils.depositos.api.deshacer',
+      'doco.docoutils.comprobantes_pago.api.ver',
+    ])
   })
 })

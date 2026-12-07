@@ -41,7 +41,11 @@ export function estadoDe(value) {
 /** The list's views: «Todas» leads (FilterChips puts '' first). `comprobantes`:
  *  the chat payment proofs waiting for a person, when the person reviews them
  *  (null: they don't, and the view is left out). */
-export function filtroChips(resumen = {}, comprobantes = null) {
+export function filtroChips(
+  resumen = {},
+  comprobantes = null,
+  depositos = null,
+) {
   return [
     { value: '', label: 'Todas' },
     ...(comprobantes === null
@@ -52,6 +56,16 @@ export function filtroChips(resumen = {}, comprobantes = null) {
             label: 'Comprobantes',
             count: comprobantes || undefined,
           },
+        ]),
+    ...(depositos === null
+      ? []
+      : [
+          {
+            value: 'depositos',
+            label: 'Depósitos',
+            count: depositos || undefined,
+          },
+          { value: 'sin_comprobar', label: 'Sin comprobar' },
         ]),
     {
       value: 'Searching',

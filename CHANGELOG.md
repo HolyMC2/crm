@@ -2,6 +2,14 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-06 — Bancos > Transferencias: «Depósitos», «Sin comprobar» and the rules for applying payments (lane depositos-y-reglas, with doco; review-gated, not deployed)
+
+- **Depósitos:** each deposit nobody explained as a card («¿De quién es?»): amount, bank, who the bank says sent it, what it may pay best first (the one exact match chosen), «Es su pago», «Saldo a favor de…», «No es de un cliente»; a decided deposit says what it paid and who (or which rule), with «Deshacer» in two taps while it can be undone. A bell or Pendientes opens it first (`?ver=depositos&d=`).
+- **Sin comprobar:** the sales charged by transfer that nothing proves, with «Pedir comprobante» (a draft the inbox approves) and «Ya lo vi en el banco».
+- **Reglas para aplicar pagos** (the list icon on the page): ask whose each deposit is, warn about unproven transfer sales after N hours, and each capped rule's switch and cap, with the round's proposal as a chip. Only the owner saves.
+- **Proof card:** a bank notice reads «El banco ya lo muestra»; a proof the owner's rule applied says so and undoes in place.
+- **Tests:** `proofCheckCard.test.js` (the deposit card waiting, applied by a rule and undone; the proof card's rule and its undo).
+
 ## 2026-12-06 — Web chat visitors send a photo or a PDF; staff see it in the thread (lane webchat-adjuntos, with muelle-storefront, doco and doco_marketing; not deployed)
 
 - **Why:** the web chat was the one customer line where a customer could not send a payment proof or a photo of the device; CRM Webchat Message held text and cards only.

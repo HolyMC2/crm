@@ -40,7 +40,7 @@ export const BANCO = Object.freeze({
   'Sin evidencia': { label: 'Sin evidencia del banco', tone: 'neutral' },
   'Banxico: llegó': { label: 'Banxico: llegó', tone: 'success' },
   Movimiento: { label: 'Está en el banco', tone: 'success' },
-  'Aviso del banco': { label: 'Aviso del banco', tone: 'success' },
+  'Aviso del banco': { label: 'El banco ya lo muestra', tone: 'success' },
   'No aparece': { label: 'No aparece en el banco', tone: 'danger' },
   'Otra cuenta': { label: 'Se envió a otra cuenta', tone: 'danger' },
 })

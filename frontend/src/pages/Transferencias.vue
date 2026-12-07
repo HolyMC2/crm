@@ -16,6 +16,17 @@
     >
       <template v-if="setup?.ve_todas" #actions>
         <button
+          v-if="depositos"
+          type="button"
+          class="press grid size-10 place-items-center rounded-full text-ink-gray-7"
+          aria-label="Reglas para aplicar pagos"
+          title="Reglas para aplicar pagos"
+          data-depositos-reglas-abrir
+          @click="openReglas"
+        >
+          <span class="lucide-list-checks size-5" aria-hidden="true" />
+        </button>
+        <button
           type="button"
           class="press grid size-10 place-items-center rounded-full text-ink-gray-7"
           aria-label="Cómo se revisan"
@@ -175,6 +186,34 @@
         />
       </div>
 
+      <!-- Deposits nothing explained: whose each one is, one tap books it. -->
+      <div
+        v-else-if="filtro === 'depositos'"
+        class="mx-4 mt-3 flex flex-col gap-3 pb-28"
+        data-transferencias-depositos
+      >
+        <EmptyState
+          v-if="depositos && !depositos.filas.length"
+          state="empty"
+          title="Cada depósito tiene dueño"
+        />
+        <DepositoCard
+          v-for="(d, i) in depositos?.filas || []"
+          :key="d.name"
+          :deposito="d"
+          @update:deposito="(next) => (depositos.filas[i] = next)"
+          @decidido="loadDepositos()"
+          @comprobante="openProof"
+        />
+      </div>
+
+      <VentasSinComprobar
+        v-else-if="filtro === 'sin_comprobar'"
+        class="mx-4 mt-3 pb-28"
+        :company="String(route.query.empresa || '')"
+        @cambio="load()"
+      />
+
       <EmptyState
         v-else-if="!data.filas.length"
         class="mt-6"
@@ -298,6 +337,12 @@
       v-model:open="sheets.ajustes"
       v-model:setup="setup"
     />
+    <DepositosReglasSheet
+      v-if="reglasWanted"
+      v-model:open="sheets.reglas"
+      :company="String(route.query.empresa || '')"
+      @guardado="loadDepositos()"
+    />
     <ProofSheet
       v-if="proofWanted"
       v-model:open="sheets.comprobante"
@@ -346,6 +391,7 @@ import {
   ventaTono,
 } from '@/components/dinero/transferencias'
 import { proofsApi, proofsAvailable } from '@/components/doco/inbox/proofs'
+import { depositosApi } from '@/components/dinero/depositos'
 
 const RevisarTransferenciaSheet = defineAsyncComponent(
   () => import('@/components/dinero/RevisarTransferenciaSheet.vue'),
@@ -361,6 +407,15 @@ const ProofCheckCard = defineAsyncComponent(
 )
 const ProofSheet = defineAsyncComponent(
   () => import('@/components/doco/inbox/ProofSheet.vue'),
+)
+const DepositoCard = defineAsyncComponent(
+  () => import('@/components/dinero/DepositoCard.vue'),
+)
+const VentasSinComprobar = defineAsyncComponent(
+  () => import('@/components/dinero/VentasSinComprobar.vue'),
+)
+const DepositosReglasSheet = defineAsyncComponent(
+  () => import('@/components/dinero/DepositosReglasSheet.vue'),
 )
 
 const route = useRoute()
@@ -378,12 +433,17 @@ const sheets = reactive({
   detalle: false,
   ajustes: false,
   comprobante: false,
+  reglas: route.query.reglas === '1',
 })
 const proofs = ref(null)
 const proofName = ref('')
 const proofWanted = ref(false)
+const depositos = ref(null)
+const reglasWanted = ref(sheets.reglas)
 let timer = null
 let searchTimer = null
+// Views with their own lists: the transfers list is not filtered by them.
+const VISTAS_PROPIAS = ['comprobantes', 'depositos', 'sin_comprobar']
 
 const companyQuery = computed(() =>
   route.query.empresa ? { empresa: route.query.empresa } : {},
@@ -392,6 +452,7 @@ const chips = computed(() =>
   filtroChips(
     data.value?.resumen,
     proofs.value ? proofs.value.por_revisar : null,
+    depositos.value ? depositos.value.por_revisar : null,
   ),
 )
 const grupos = computed(() => porDia(data.value?.filas || []))
@@ -440,11 +501,12 @@ async function load() {
   loading.value = true
   try {
     loadProofs()
+    loadDepositos()
     data.value = await transferenciasApi('lista', {
       company: route.query.empresa || undefined,
       ...rango(periodo.value),
       filtro:
-        filtro.value && filtro.value !== 'comprobantes'
+        filtro.value && !VISTAS_PROPIAS.includes(filtro.value)
           ? filtro.value
           : undefined,
       q: q.value.trim() || undefined,
@@ -469,6 +531,34 @@ async function loadProofs() {
   } catch {
     proofs.value = null
   }
+}
+
+/** Deposits nobody said whose they are (doco depositos), for who sees the money. */
+async function loadDepositos() {
+  if (!proofsAvailable()) return
+  try {
+    const out = await depositosApi('lista', {
+      company: route.query.empresa || undefined,
+    })
+    // The one a bell or Pendientes opened goes first, read even when older.
+    const wanted = String(route.query.d || '')
+    if (wanted) {
+      const at = out.filas.findIndex((f) => f.name === wanted)
+      const row =
+        at >= 0
+          ? out.filas.splice(at, 1)[0]
+          : await depositosApi('ver', { name: wanted }).catch(() => null)
+      if (row) out.filas.unshift(row)
+    }
+    depositos.value = out
+  } catch {
+    depositos.value = null
+  }
+}
+
+function openReglas() {
+  reglasWanted.value = true
+  sheets.reglas = true
 }
 
 function openProof(name) {
