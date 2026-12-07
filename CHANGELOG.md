@@ -2,6 +2,12 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-07 — Scripts › «Código» and the code steps' switch (lane codigo-agente, with doco; review lane, not deployed)
+
+- **Scripts** (`pages/Scripts.vue`, `crm/api/scripts.py` tipo «codigo» → doco `cambios.codigo_pantalla`): a «Código» tab beside Servidor, Cliente and Campos with the automations' code steps: what they do and when they run, the code, what they call, the last run, the published versions; the switch pauses or turns one on, «Editar» saves new code only after it passed its try on real records, «Restaurar esta versión» publishes one from before; each is a change in Cambios del sistema with «Deshacer». New steps come from the assistant; the empty tab says how to ask.
+- **Ajustes, Asistente, Cambios del sistema** (`AssistantCambios.vue`): «Pasos de código en automatizaciones» (off) and «Cambios de código por día»; turning on or raising asks for the owner's signature like the other switches.
+- **Tests:** `ajusteDetalle.test.js` (the signature for the code switches), `d12.test.js` (the tab, the confirm and save copy); server `test_d12` +1 (the tab owner-only, says when steps are off). es.po: 2 entries.
+
 ## 2026-12-07 — Avisos del asistente: when a supplier needs buying (lane ronda-reabasto-proveedor, with doco; not deployed)
 
 - **Avisos del asistente** (`pages/AsistenteAvisos.vue`), the owner's block «Cuando a un proveedor hay que comprarle»: the switch, «Productos agotados» and «Productos que no llegan al siguiente pedido» (0 «No cuenta»), «Confirmar el crédito después de» and «Esperar la lista nueva» in days, «También a los encargados de compras». A tap saves; a refusal puts it back. Off «Inventario y compras», it says so.
