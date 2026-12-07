@@ -1043,6 +1043,14 @@ const ProveedorCondiciones = defineAsyncComponent(
 )
 const route = useRoute(),
   router = useRouter()
+// Every read of the page in one round trip (two halves), before its parts set
+// up their own; each part takes its answer from it (utils/recordPage).
+loadContactPage({
+  source: String(route.params.source || route.query.source || 'contact'),
+  name: String(
+    route.params.name || route.query.name || route.params.contactId || '',
+  ),
+})
 const record = ref(null),
   // The saved copy is on screen while the fresh read runs: nothing acts on it.
   copy = ref(false),
@@ -1446,8 +1454,7 @@ let generation = 0,
   taskGeneration = 0
 async function reload({ freshBoot = false } = {}) {
   const own = ++generation
-  // Every read of the page in one round trip (two halves), before its parts
-  // mount; each part takes its answer from it (utils/recordPage).
+  // A record opened in place (another source, a retry) starts its own page read.
   if (!freshBoot) loadContactPage(nativeRoute.value)
   loading.value = true
   error.value = null

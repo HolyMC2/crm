@@ -175,7 +175,7 @@ def deal(name: str, parts: str | list | None = None) -> dict:
 
 def _sales_docs_enabled() -> bool:
 	try:
-		from doco_marketing.api import sales_docs
+		from doco_marketing.services import sales_docs
 	except ImportError:
 		return False
 	try:
