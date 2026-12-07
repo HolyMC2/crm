@@ -118,7 +118,9 @@ function startGroup(record, method, params, methods) {
   return answer
 }
 
-const running = (record) => live().filter((g) => g.record === record)
+// A page read nothing has taken from yet: a press's read the page joins. Once
+// a part took its answer, a new visit (back, then the same row) asks afresh.
+const running = (record) => live().filter((g) => g.record === record && !g.used)
 
 /** Start (or join) Deal 360's page read for `name`. Resolves to the page, or null. */
 export function loadDealPage(name) {
@@ -166,7 +168,8 @@ export function loadContactPage({ source, name } = {}) {
  */
 export async function pageRead(method, args) {
   const key = readKey(method, args)
-  for (const group of live()) {
+  // Newest first: a revisit's read wins over what an earlier visit left.
+  for (const group of [...live()].reverse()) {
     if (!group.methods.has(method)) continue
     let reads
     try {
@@ -177,6 +180,7 @@ export async function pageRead(method, args) {
     const entry = reads.get(key)
     if (!entry) continue
     reads.delete(key) // once: a later read of it is a refresh
+    group.used = true
     return entry.ok ? { data: entry.data } : null
   }
   return null
@@ -184,7 +188,9 @@ export async function pageRead(method, args) {
 
 /** Deal 360's verdict from its page read: ok | missing | denied, or null (check yourself). */
 export async function dealPageState(name) {
-  const group = running(`CRM Deal:${name}`)[0]
+  const group = live()
+    .filter((g) => g.record === `CRM Deal:${name}`)
+    .at(-1)
   if (!group) return null
   const state = await group.state
   return ['ok', 'missing', 'denied'].includes(state) ? state : null

@@ -156,8 +156,9 @@ describe('recordPage', () => {
       ],
     })
     expect(await timeline).toEqual({ data: [] })
+    // Both halves were taken from: a new visit asks both again.
     expect(loadContactPage({ name: 'C1' })).toBeInstanceOf(Promise)
-    expect(mocks.call).toHaveBeenCalledTimes(2)
+    expect(mocks.call).toHaveBeenCalledTimes(4)
   })
 
   it("Deal 360's repair orders come from the page, a refresh asks", async () => {
@@ -209,5 +210,26 @@ describe('recordPage', () => {
     expect(mocks.call).toHaveBeenCalledTimes(2)
     expect(fetch).not.toHaveBeenCalled()
     vi.unstubAllGlobals()
+  })
+
+  it('a revisit after the parts took their answers asks a fresh page read', async () => {
+    const args = { names: ['D8'] }
+    mocks.call.mockResolvedValue({
+      state: 'ok',
+      reads: [read('crm.pipeline.api.get_deal_amounts', args, { n: 1 })],
+    })
+    loadDealPage('D8')
+    loadDealPage('D8')
+    expect(mocks.call).toHaveBeenCalledTimes(1)
+    await pageRead('crm.pipeline.api.get_deal_amounts', args)
+    mocks.call.mockResolvedValue({
+      state: 'ok',
+      reads: [read('crm.pipeline.api.get_deal_amounts', args, { n: 2 })],
+    })
+    loadDealPage('D8')
+    expect(mocks.call).toHaveBeenCalledTimes(2)
+    expect(await pageRead('crm.pipeline.api.get_deal_amounts', args)).toEqual({
+      data: { n: 2 },
+    })
   })
 })
