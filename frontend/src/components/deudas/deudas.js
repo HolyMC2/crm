@@ -81,6 +81,25 @@ export function orderedDebts(board) {
   return out
 }
 
+/**
+ * A supplier credit's limit and what is left of it (doco books/credito_proveedor),
+ * for a row's second line: «límite $34,000 · quedan $12,000», or '' without one.
+ */
+export function creditText(debt, money) {
+  const credit = debt?.credit
+  if (!credit || credit.amounts_hidden) return ''
+  const parts = []
+  const has = (v) => v !== null && v !== undefined
+  if (has(credit.limit_amount))
+    parts.push(`límite ${money(credit.limit_amount)}`)
+  if (has(credit.available_amount))
+    parts.push(`quedan ${money(credit.available_amount)}`)
+  else if (credit.negative_balance) parts.push('por cuadrar')
+  if (!credit.reconciled && has(credit.available_amount))
+    parts.push('sin cuadrar')
+  return parts.join(' · ')
+}
+
 /** What is missing for the plan to be right: debts without a rate. */
 export function missingRates(board) {
   return (board?.debts || []).filter((d) => !d.annual_rate).map((d) => d.title)

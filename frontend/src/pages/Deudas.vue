@@ -208,6 +208,12 @@
                     · paga el {{ dayText(d.next_due) }}</template
                   >
                 </span>
+                <span
+                  v-if="creditText(d, (v) => money(v, currency))"
+                  class="block text-sm text-ink-gray-7"
+                  data-deuda-credito
+                  >{{ creditText(d, (v) => money(v, currency)) }}</span
+                >
                 <span v-if="d.paidOff" class="block text-sm text-ink-green-8"
                   >Se termina en {{ monthLabel(d.paidOff) }}</span
                 >
@@ -220,6 +226,33 @@
           </li>
         </ul>
       </section>
+
+      <!-- Balances kept with suppliers: the business's money, never in the plan.
+           One tonal group; each row opens its supplier. -->
+      <ListGroup
+        v-if="board.wallets?.length"
+        tag="ul"
+        class="mx-4 mt-3"
+        aria-label="Saldos con proveedores"
+        data-deudas-saldos
+      >
+        <li v-for="w in board.wallets" :key="w.name" :data-saldo="w.name">
+          <RouterLink
+            :to="sourceRoute('Supplier', w.credit?.supplier)"
+            class="state-layer flex min-h-16 w-full items-center gap-3 px-4 py-3"
+          >
+            <span
+              class="min-w-0 flex-1 break-words text-base text-ink-gray-9"
+              >{{ w.title }}</span
+            >
+            <span
+              class="whitespace-nowrap text-base font-semibold tabular-nums"
+              :class="walletWarn(w) ? 'text-ink-amber-8' : 'text-ink-gray-9'"
+              >{{ walletText(w) }}</span
+            >
+          </RouterLink>
+        </li>
+      </ListGroup>
 
       <!-- Cards Muelle already sees that are not in the plan. -->
       <section
@@ -293,16 +326,18 @@
 </template>
 <script setup>
 import { computed, defineAsyncComponent, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { Button, toast } from 'frappe-ui'
 import { useDebounceFn } from '@vueuse/core'
-import { AppBar, EmptyState, Segmented } from '@/components/ui'
+import { AppBar, EmptyState, ListGroup, Segmented } from '@/components/ui'
 import { errorText, money } from '@/components/bancos/bancos'
 import { formatDate } from '@/utils/display'
+import { sourceRoute } from '@/utils/shellRoutes'
 import {
   METHODS,
   SOURCE_WORDS,
   bookLabel,
+  creditText,
   deudasApi,
   durationText,
   freeText,
@@ -362,6 +397,18 @@ const otherText = computed(() => {
 
 function dayText(iso) {
   return formatDate(iso)
+}
+// A balance kept with a supplier: what is left, or «Por cuadrar» when the books
+// have it below zero (never shown as money available).
+function walletText(w) {
+  const credit = w.credit || {}
+  if (credit.amounts_hidden) return ''
+  if (credit.available_amount === null || credit.available_amount === undefined)
+    return 'Por cuadrar'
+  return money(credit.available_amount, currency.value)
+}
+function walletWarn(w) {
+  return !w.credit?.reconciled
 }
 
 async function load() {

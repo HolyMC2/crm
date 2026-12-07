@@ -229,6 +229,23 @@
                 __('Draft {0} of {1}', [block.added, block.total], 'PorComprar')
               }}</span>
             </template>
+            <!-- What is left of the supplier's credit and how old its list
+                 is: amber when the block outgrows the one or the other aged. -->
+            <template v-for="chip in headerChips(block)" :key="chip.key">
+              <span aria-hidden="true">·</span>
+              <RouterLink
+                :to="chip.to"
+                :class="[
+                  'press pointer-events-auto -mx-2 inline-flex min-h-8 items-center gap-1 rounded-full px-2 hover:bg-surface-gray-2',
+                  chip.warn ? 'text-ink-amber-8' : 'text-ink-gray-7',
+                ]"
+                :data-pc-chip="chip.key"
+                :data-pc-aviso="chip.warn ? '' : undefined"
+              >
+                <span :class="[chip.icon, 'size-4']" aria-hidden="true" />
+                {{ chip.text }}
+              </RouterLink>
+            </template>
           </span>
           <button
             v-if="block.draft"
@@ -464,7 +481,7 @@ import {
   useId,
   watch,
 } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { chipClass } from '@/components/ui/chipClass'
 import ExpandTransition from '@/components/ui/ExpandTransition.vue'
 import { initials } from '@/components/ui/host'
@@ -481,12 +498,15 @@ import DiasStepper from './DiasStepper.vue'
 import PorComprarLinea from './PorComprarLinea.vue'
 import ProveedorSheet from './ProveedorSheet.vue'
 import PorComprarAjustes from './PorComprarAjustes.vue'
+import { sourceRoute } from '@/utils/shellRoutes'
 import {
   blockKey,
   blocksOf,
+  creditChip,
   daysText,
   draftsShown,
   lineQty,
+  listChip,
   openBlocks,
   pcApi,
   proposedCount,
@@ -500,6 +520,28 @@ const props = defineProps({
   search: { type: String, default: '' },
   wide: { type: Boolean, default: false },
 })
+
+/** The header's chips: the supplier's credit (its page) and its newest list (the workbench). */
+function headerChips(block) {
+  const out = []
+  const credit = creditChip(block)
+  if (credit)
+    out.push({
+      key: 'credito',
+      icon: 'lucide-wallet',
+      to: sourceRoute('Supplier', block.supplier),
+      ...credit,
+    })
+  const list = listChip(block)
+  if (list)
+    out.push({
+      key: 'lista',
+      icon: 'lucide-file-spreadsheet',
+      to: { name: 'CompraLista', params: { name: list.name } },
+      ...list,
+    })
+  return out
+}
 const emit = defineEmits(['drafts', 'count', 'on'])
 
 const route = useRoute()

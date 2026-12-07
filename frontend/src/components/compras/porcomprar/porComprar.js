@@ -235,12 +235,46 @@ export function blocksOf(
       open,
       amount,
       currency: draft?.currency || queue.currency,
+      credit: noMoney ? null : info?.credit || null,
+      lista: info?.lista || null,
     })
   }
   return blocks.sort((a, b) => {
     if (!a.supplier !== !b.supplier) return a.supplier ? -1 : 1
     return 0
   })
+}
+
+/**
+ * The block's credit chip (doco books/credito_proveedor): «Crédito $Y», amber
+ * when the block costs more than what is left or the credit does not agree
+ * with the supplier; «Crédito por cuadrar» when the books have no figure to
+ * trust. «Agregar N» stays allowed either way. → { text, warn } or null.
+ */
+export function creditChip(block) {
+  const credit = block?.credit
+  if (!credit) return null
+  const available = credit.available_amount
+  if (available === null || available === undefined)
+    return { text: tr('Credit to reconcile'), warn: true }
+  const over = block.amount !== null && Number(block.amount) > Number(available)
+  return {
+    text: tr('Credit {0}', [
+      money(available, credit.currency || block.currency),
+    ]),
+    warn: over || Number(available) < 0 || !credit.reconciled,
+  }
+}
+
+/** The block's price-list chip: «Lista 10 nov», amber when old. → { text, warn, name } or null. */
+export function listChip(block, today = new Date()) {
+  const lista = block?.lista
+  if (!lista?.name || !lista.date) return null
+  return {
+    text: tr('List {0}', [shortDay(lista.date, today)]),
+    warn: Boolean(lista.stale),
+    name: lista.name,
+  }
 }
 
 /** What the title adds to the documents: proposed products not yet added. */

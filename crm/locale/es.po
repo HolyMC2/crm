@@ -11594,6 +11594,21 @@ msgctxt "PorComprar"
 msgid "Fold all"
 msgstr "Plegar todo"
 
+#: frontend/src/components/compras/porcomprar/porComprar.js
+msgctxt "PorComprar"
+msgid "Credit {0}"
+msgstr "Crédito {0}"
+
+#: frontend/src/components/compras/porcomprar/porComprar.js
+msgctxt "PorComprar"
+msgid "Credit to reconcile"
+msgstr "Crédito por cuadrar"
+
+#: frontend/src/components/compras/porcomprar/porComprar.js
+msgctxt "PorComprar"
+msgid "List {0}"
+msgstr "Lista {0}"
+
 #: frontend/src/components/compras/porcomprar/PorComprarCola.vue
 msgctxt "PorComprar"
 msgid "Open all"

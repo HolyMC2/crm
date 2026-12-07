@@ -500,6 +500,22 @@
             bare
           />
         </section>
+        <!-- A supplier's credit, its newest price list and its delivery days (doco
+             proveedor_condiciones), above its notes. -->
+        <section
+          v-if="supplierTerms"
+          class="c-record-section c-terms-section"
+          :style="sectionStyle('notes')"
+          data-testid="contacto-condiciones"
+        >
+          <div class="c-section-heading">
+            <h2>Condiciones</h2>
+          </div>
+          <ProveedorCondiciones
+            :supplier="supplierTerms.name"
+            :supplier-title="record.title || supplierTerms.name"
+          />
+        </section>
         <section
           class="c-record-section c-notes-section"
           :style="sectionStyle('notes')"
@@ -1017,6 +1033,10 @@ const RecordActivity = defineAsyncComponent(
 const RecordMemoria = defineAsyncComponent(
   () => import('@/components/memoria/RecordMemoria.vue'),
 )
+// A supplier's terms (doco): credit, price list, delivery days.
+const ProveedorCondiciones = defineAsyncComponent(
+  () => import('@/components/compras/ProveedorCondiciones.vue'),
+)
 const route = useRoute(),
   router = useRouter()
 const record = ref(null),
@@ -1533,6 +1553,9 @@ const followupParent = computed(() => {
 loadCapabilities()
 const memoryParent = computed(() =>
   hasApp('doco') ? memoryRecord(selectedSource.value || record.value) : null,
+)
+const supplierTerms = computed(() =>
+  memoryParent.value?.doctype === 'Supplier' ? memoryParent.value : null,
 )
 function addFollowup() {
   createFollowupLoaded.value = true
