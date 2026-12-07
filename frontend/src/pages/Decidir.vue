@@ -4,7 +4,11 @@
        does it, left says no, up edits, down puts it off) or decided with its
        buttons and keys; on a desk the list, the card and its record side by
        side. Lista: the same rows as Pendientes «Por decidir». Chips narrow by
-       area and kind; the view and the order stay per device. -->
+       area and kind; the view and the order stay per device. «Elegir varias»
+       (or a long press on the card) fans the deck into tiles on a phone and
+       a table on a desk: each chosen card carries its option, note, person or
+       time, «Revisar N» shows the preview and «Aplicar N» decides them;
+       «Aplicar las N sugeridas» takes the cards the door recommends. -->
   <div class="relative flex min-h-0 min-w-0 flex-1 flex-col" data-decidir>
     <AppBar
       v-if="isPhone"
@@ -45,9 +49,33 @@
             </option>
           </select>
         </template>
+        <Button
+          v-if="suggested && !pick"
+          :label="__('Apply the {0} suggested', [suggested])"
+          :loading="lote.busy && lote.suggested"
+          data-decidir-sugeridas
+          @click="openSuggested"
+        />
         <span class="ml-auto flex items-center gap-1">
-          <span
+          <button
             v-if="state.view === 'mazo' && cards.length"
+            type="button"
+            class="press grid size-11 place-items-center rounded-full text-ink-gray-8"
+            :class="
+              pick
+                ? 'bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
+                : ''
+            "
+            :aria-pressed="pick ? 'true' : 'false'"
+            :aria-label="__('Choose several')"
+            :title="__('Choose several')"
+            data-decidir-varias
+            @click="pick ? leavePick() : enterPick(top?.id || '')"
+          >
+            <span class="lucide-square-check size-5" aria-hidden="true" />
+          </button>
+          <span
+            v-if="state.view === 'mazo' && cards.length && !pick"
             class="num text-sm text-ink-gray-7"
             data-decidir-posicion
             >{{ positionText(decidedHere, total, tr) }}</span
@@ -157,6 +185,25 @@
         </ul>
       </div>
 
+      <div
+        v-else-if="pick"
+        ref="grid"
+        class="px-4 pb-40 lg:px-6"
+        data-decidir-elegir
+      >
+        <LoteGrid
+          :views="pickViews"
+          :tiles="tiles"
+          :selected="selected"
+          :results="lote.results"
+          :wide="wide"
+          :money="money"
+          @pick="choose"
+          @set="setTile"
+          @more="openTile"
+        />
+      </div>
+
       <div v-else class="flex min-h-0 flex-1 gap-4 px-4 pb-28 lg:px-6 lg:pb-6">
         <!-- desk: the list of what waits -->
         <ul
@@ -192,8 +239,13 @@
 
         <!-- the deck: the card on top and the one under it -->
         <div
+          ref="deckBox"
           class="relative mx-auto w-full max-w-[560px] flex-none self-start"
           data-decidir-mazo
+          @pointerdown="pressStart"
+          @pointermove="pressMove"
+          @pointerup="pressEnd"
+          @pointercancel="pressEnd"
         >
           <!-- the card under the top one: as tall as it, rising as it leaves -->
           <div
@@ -272,6 +324,44 @@
         </aside>
       </div>
     </div>
+    <LoteBar
+      v-if="pick && !lote.result"
+      :count="selected.size"
+      :total="pickViews.length"
+      :busy="lote.busy"
+      :options="sharedOptions"
+      :records="hasRecords"
+      @all="selected = new Set(pickViews.map((v) => v.id))"
+      @none="selected = new Set()"
+      @option="(key) => setChosen({ opcion: key })"
+      @action="bulkAction"
+      @review="review"
+    />
+    <LoteSheet
+      v-if="lote.mounted"
+      :open="lote.open"
+      :plan="lote.plan"
+      :result="lote.result"
+      :progress="lote.progress"
+      :busy="lote.busy"
+      :error="lote.error"
+      :money="money"
+      @close="closeLote"
+      @apply="applyLote"
+      @undo-all="undoLote"
+      @fix="fixLine"
+    />
+    <LoteTileSheet
+      v-if="tileSheet.view"
+      :view="tileSheet.view"
+      :tile="tiles[tileSheet.view.id]"
+      :passable="passable(tileSheet.view)"
+      @close="tileSheet.view = null"
+      @save="saveTile"
+      @drop="dropTile"
+      @later="tileTo('later')"
+      @pass="tileTo('pass')"
+    />
     <DecisionSheet
       :mode="sheet.mode"
       :view="sheet.view"
@@ -284,6 +374,8 @@
       @edit="saveEdit"
       @note="withNote"
       @ask="askMuelle"
+      @task="makeTask"
+      @reassign="reassign"
     />
   </div>
 </template>
@@ -291,6 +383,7 @@
 import {
   computed,
   defineAsyncComponent,
+  nextTick,
   onBeforeUnmount,
   onMounted,
   reactive,
@@ -304,6 +397,8 @@ import DecideCard from '@/components/ui/DecideCard.vue'
 import { useSwipeDeck } from '@/components/ui/swipe.js'
 import ApprovalList from '@/components/pendientes/ApprovalList.vue'
 import DecisionSheet from '@/components/decidir/DecisionSheet.vue'
+import LoteGrid from '@/components/decidir/LoteGrid.vue'
+import LoteBar from '@/components/decidir/LoteBar.vue'
 import { isMobile as isPhone } from '@/composables/breakpoint'
 import { loadAssistant } from '@/components/assistant/assistantDoor'
 import { formatMoney } from '@/utils/display'
@@ -338,9 +433,27 @@ import {
   toQuery,
   undoOf,
 } from '@/utils/decidir'
+import {
+  commonOptions,
+  fromBatch,
+  linesOf,
+  noToAll,
+  rangeOf,
+  setAll,
+  suggestedCount,
+  tileFor,
+  toggle,
+} from '@/utils/lote'
+import { masivoApi } from '@/components/masivo/masivo.js'
 
 const RecordActivity = defineAsyncComponent(
   () => import('@/components/documentos/RecordActivity.vue'),
+)
+const LoteSheet = defineAsyncComponent(
+  () => import('@/components/decidir/LoteSheet.vue'),
+)
+const LoteTileSheet = defineAsyncComponent(
+  () => import('@/components/decidir/LoteTileSheet.vue'),
 )
 
 const tr = (text, replace) => __(text, replace)
@@ -382,6 +495,11 @@ async function load() {
     ])
     data.value = lista || { rows: [], kinds: [] }
     if (hoy) today.value = hoy
+    // a batch opens once per visit of its link
+    if (route.query.lote && route.query.lote !== batchSeen.value) {
+      batchSeen.value = String(route.query.lote)
+      openBatch(batchSeen.value)
+    }
   } catch (e) {
     problem.value = errorText(e)
   } finally {
@@ -452,7 +570,14 @@ watch(
 )
 
 // ── deciding ──────────────────────────────────────────────────────────────
-const sheet = reactive({ mode: '', view: null, option: null, error: '' })
+// `target`: '' one card on top, 'tile' one chosen card, 'lote' every chosen card
+const sheet = reactive({
+  mode: '',
+  view: null,
+  option: null,
+  error: '',
+  target: '',
+})
 const last = ref(null)
 
 function act(action, option = null) {
@@ -573,6 +698,12 @@ async function undoLast() {
   if (!current?.undo) return
   busy.value = true
   try {
+    if (current.undo.run) {
+      await current.undo.run()
+      last.value = null
+      toast.success(__('Undone'))
+      return load()
+    }
     await mesaApi(current.undo.method, current.undo.args)
     done.delete(current.view.id)
     delete states[current.view.id]
@@ -591,7 +722,13 @@ async function undoLast() {
 }
 
 function closeSheet() {
-  Object.assign(sheet, { mode: '', view: null, option: null, error: '' })
+  Object.assign(sheet, {
+    mode: '',
+    view: null,
+    option: null,
+    error: '',
+    target: '',
+  })
 }
 
 async function call(view, method, args) {
@@ -611,6 +748,12 @@ async function call(view, method, args) {
 }
 
 async function postpone({ hasta, modo }) {
+  if (sheet.target)
+    return setChosen(
+      modo === 'hacer'
+        ? { programar: hasta, despues: '', pasar: null }
+        : { despues: hasta, programar: '', pasar: null },
+    )
   const view = sheet.view
   const option = view.primary?.key || ''
   const result = await call(view, 'posponer', {
@@ -627,6 +770,18 @@ async function postpone({ hasta, modo }) {
 }
 
 async function passTo(args) {
+  if (sheet.target)
+    return setChosen({
+      pasar: {
+        usuario: args.usuario,
+        modo: args.modo,
+        fecha: args.fecha,
+        label: args.nombre,
+      },
+      nota: args.nota,
+      despues: '',
+      programar: '',
+    })
   const view = sheet.view
   const result = await call(view, 'pasar_a', {
     card: view.id,
@@ -659,6 +814,14 @@ async function saveEdit(cambios) {
 }
 
 async function withNote({ nota, option }) {
+  if (sheet.target === 'lote' && sheet.mode === 'reason') {
+    const got = noToAll(pickViews.value, selected.value, tiles, nota)
+    Object.assign(tiles, got.tiles)
+    if (got.left)
+      toast.info(__('{0} have no «No»; they keep their option', [got.left]))
+    return closeSheet()
+  }
+  if (sheet.target) return setChosen({ nota })
   const view = sheet.view
   const key = option?.key || choice[view.id] || view.primary?.key
   if (key) await decide(view, key, { nota })
@@ -696,9 +859,420 @@ watch(
   },
 )
 
+// ── «Decidir N»: many cards at once ───────────────────────────────────────
+const pick = ref(false)
+const selected = ref(new Set())
+const tiles = reactive({})
+const anchor = ref('')
+const batchName = ref('')
+const batchSeen = ref('')
+const deckBox = ref(null)
+const grid = ref(null)
+const tileSheet = reactive({ view: null })
+const lote = reactive({
+  mounted: false,
+  open: false,
+  plan: null,
+  result: null,
+  progress: null,
+  busy: false,
+  error: '',
+  rid: '',
+  lines: [],
+  suggested: false,
+  results: {},
+})
+// the cards on screen while choosing; a decided one keeps its tile with how it went
+const pickViews = computed(() =>
+  cards.value.filter((c) => !done.has(c.id) || lote.results[c.id]),
+)
+const suggested = computed(() =>
+  state.view === 'mazo' ? suggestedCount(data.value.sugeridas, state) : 0,
+)
+const sharedOptions = computed(() =>
+  commonOptions(pickViews.value, selected.value),
+)
+const hasRecords = computed(() =>
+  pickViews.value.some((v) => selected.value.has(v.id) && passable(v)),
+)
+
+function enterPick(first = '', presets = null) {
+  const from = deckBox.value?.getBoundingClientRect?.() || null
+  for (const view of cards.value)
+    tiles[view.id] = tileFor(view, presets?.[view.id] || null)
+  const ids = presets ? Object.keys(presets) : first ? [first] : []
+  selected.value = new Set(ids.filter((id) => tiles[id]))
+  anchor.value = first || ids[0] || ''
+  lote.results = {}
+  lote.result = null
+  pick.value = true
+  nextTick(() => fan(from))
+}
+function leavePick() {
+  const decided = Object.keys(lote.results).length > 0
+  pick.value = false
+  selected.value = new Set()
+  lote.results = {}
+  lote.result = null
+  batchName.value = ''
+  if (route.query.lote) {
+    const rest = { ...route.query }
+    delete rest.lote
+    router.replace({ query: rest })
+  }
+  if (decided) load()
+}
+
+// the deck fans out from where the card was (transform only)
+function fan(from) {
+  if (!from || !grid.value) return
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+  const cx = from.left + from.width / 2
+  const cy = from.top + Math.min(from.height, 320) / 2
+  for (const el of grid.value.querySelectorAll('[data-lote-tile]')) {
+    const r = el.getBoundingClientRect()
+    const dx = cx - (r.left + r.width / 2)
+    const dy = cy - (r.top + r.height / 2)
+    el.animate?.(
+      [
+        { transform: `translate(${dx}px, ${dy}px) scale(0.92)` },
+        { transform: 'none' },
+      ],
+      { duration: 280, easing: 'cubic-bezier(0.2, 0, 0, 1)' },
+    )
+  }
+}
+
+// a long press on the card fans the deck out (touch; a desk has the button)
+let pressTimer = 0
+let pressAt = null
+function pressStart(event) {
+  if (pick.value || busy.value) return
+  if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return
+  pressAt = { x: event.clientX, y: event.clientY }
+  clearTimeout(pressTimer)
+  pressTimer = setTimeout(() => {
+    pressAt = null
+    navigator.vibrate?.(10)
+    swipe.reset()
+    enterPick(top.value?.id || '')
+  }, 450)
+}
+function pressMove(event) {
+  if (!pressAt) return
+  if (Math.hypot(event.clientX - pressAt.x, event.clientY - pressAt.y) > 10)
+    pressEnd()
+}
+function pressEnd() {
+  clearTimeout(pressTimer)
+  pressAt = null
+}
+
+function choose(id, shift = false) {
+  if (lote.results[id]) return
+  const ids = pickViews.value.map((v) => v.id)
+  selected.value = toggle(
+    selected.value,
+    rangeOf(ids, anchor.value, id, shift),
+    id,
+  )
+  anchor.value = id
+}
+function setTile(id, patch) {
+  const view = pickViews.value.find((v) => v.id === id)
+  tiles[id] = { ...(tiles[id] || tileFor(view)), ...patch }
+  if (!selected.value.has(id)) selected.value = new Set([...selected.value, id])
+}
+// a field on the card the sheet is for ('tile'), or on every chosen card ('lote')
+function setChosen(patch) {
+  if (sheet.target === 'tile' && sheet.view) setTile(sheet.view.id, patch)
+  else
+    Object.assign(tiles, setAll(pickViews.value, selected.value, tiles, patch))
+  closeSheet()
+}
+function openTile(id) {
+  tileSheet.view = pickViews.value.find((v) => v.id === id) || null
+}
+function saveTile({ opcion, nota }) {
+  const view = tileSheet.view
+  if (view) setTile(view.id, { opcion, nota })
+  tileSheet.view = null
+}
+function dropTile() {
+  const view = tileSheet.view
+  if (view) {
+    const next = new Set(selected.value)
+    next.delete(view.id)
+    selected.value = next
+  }
+  tileSheet.view = null
+}
+function tileTo(mode) {
+  const view = tileSheet.view
+  tileSheet.view = null
+  if (view)
+    Object.assign(sheet, {
+      mode,
+      view,
+      option: null,
+      error: '',
+      target: 'tile',
+    })
+}
+
+// the bar's sheets speak for every chosen card
+function chosenView() {
+  const n = selected.value.size
+  return {
+    title: n === 1 ? __('1 card') : __('{0} cards', [n]),
+    primary: { key: 'lote', label: __('Save') },
+    act: true,
+    options: [],
+    editable: [],
+  }
+}
+function bulkAction(key) {
+  const mode = {
+    pasar: 'pass',
+    despues: 'later',
+    nota: 'note',
+    tarea: 'task',
+    reasignar: 'reassign',
+    no: 'reason',
+  }[key]
+  if (!mode) return
+  Object.assign(sheet, {
+    mode,
+    view: chosenView(),
+    option: key === 'no' ? { key: 'no', label: __('No to all') } : null,
+    error: '',
+    target: 'lote',
+  })
+}
+
+async function makeTask(args) {
+  const cards = [...selected.value]
+  const result = await call(null, 'tarea_lote', {
+    cards,
+    usuario: args.usuario,
+    modo: args.modo,
+    fecha: args.fecha,
+    nota: args.nota,
+    request_id: requestId(),
+  })
+  if (!result) return
+  last.value = {
+    text: __('Task for {0}', [args.nombre || '']),
+    undo: result.deshacer_todo
+      ? { run: () => mesaApi('deshacer_lote', { lote: result.lote }) }
+      : null,
+    view: null,
+  }
+}
+
+// «Reasignar»: the records behind the chosen cards, assigned through the lists' bulk edit
+async function reassign({ usuario, nombre }) {
+  const byType = {}
+  for (const view of pickViews.value) {
+    const row = view.row
+    if (!selected.value.has(view.id) || !passable(view) || !row?.doctype)
+      continue
+    ;(byType[row.doctype] ||= []).push(row.name)
+  }
+  busy.value = true
+  const tokens = []
+  let doneCount = 0
+  const refused = []
+  try {
+    for (const [doctype, nombres] of Object.entries(byType)) {
+      try {
+        const got = await masivoApi('aplicar', {
+          doctype,
+          nombres,
+          accion: 'asignar',
+          datos: { usuarios: [usuario] },
+          request_id: requestId(),
+        })
+        doneCount += got?.hechos || 0
+        if (got?.deshacer) tokens.push(got.deshacer)
+        refused.push(...(got?.rechazados || []).map((r) => r.motivo))
+      } catch (e) {
+        refused.push(errorText(e))
+      }
+    }
+    closeSheet()
+    last.value = {
+      text: refused.length
+        ? __('Assigned to {0}: {1}. {2}', [nombre, doneCount, refused[0]])
+        : __('Assigned to {0}: {1}', [nombre, doneCount]),
+      undo: tokens.length
+        ? {
+            run: () =>
+              Promise.all(
+                tokens.map((token) => masivoApi('deshacer', { token })),
+              ),
+          }
+        : null,
+      view: null,
+    }
+  } finally {
+    busy.value = false
+  }
+}
+
+function openLote() {
+  Object.assign(lote, {
+    mounted: true,
+    error: '',
+    result: null,
+    progress: null,
+    rid: requestId(),
+  })
+}
+async function review() {
+  const lines = linesOf(pickViews.value, tiles, selected.value)
+  if (!lines.length) return
+  openLote()
+  lote.suggested = false
+  lote.lines = lines
+  lote.busy = true
+  try {
+    lote.plan = await mesaApi('preview', { lineas: lines })
+    lote.open = true
+  } catch (e) {
+    toast.error(errorText(e))
+  } finally {
+    lote.busy = false
+  }
+}
+async function openSuggested() {
+  openLote()
+  lote.suggested = true
+  lote.busy = true
+  try {
+    const plan = await mesaApi('sugeridas', {
+      kind: state.kind,
+      area: state.area,
+    })
+    lote.plan = plan
+    lote.lines = (plan?.lineas || []).map((l) => ({
+      card: l.card,
+      opcion: l.opcion,
+      huella: l.huella || '',
+    }))
+    lote.open = true
+  } catch (e) {
+    toast.error(errorText(e))
+  } finally {
+    lote.busy = false
+  }
+}
+async function applyLote() {
+  lote.busy = true
+  lote.error = ''
+  try {
+    let result = await mesaApi('aplicar_lote', {
+      lineas: lote.lines,
+      request_id: lote.rid,
+      de_lote: batchName.value,
+    })
+    if (result?.en_fondo) {
+      lote.progress = result
+      result = await follow(result.lote)
+    }
+    finishLote(result)
+  } catch (e) {
+    lote.progress = null
+    lote.error = errorText(e)
+  } finally {
+    lote.busy = false
+  }
+}
+async function follow(name) {
+  for (;;) {
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    const now = await mesaApi('estado_lote', { lote: name })
+    if (now?.fin) return now
+    lote.progress = now
+  }
+}
+function finishLote(result) {
+  lote.progress = null
+  lote.result = result
+  const byCard = {}
+  let decided = 0
+  for (const line of result?.lineas || []) {
+    byCard[line.card] = line
+    if (line.estado && !['fuera', 'Fallida'].includes(line.estado)) {
+      done.add(line.card)
+      decided += 1
+    }
+  }
+  lote.results = byCard
+  if (!pick.value && Object.keys(byCard).length) pick.value = true
+  selected.value = new Set()
+  today.value = { ...today.value, hechas: today.value.hechas + decided }
+}
+function closeLote() {
+  lote.open = false
+  if (lote.result) leavePick()
+}
+async function undoLote() {
+  lote.busy = true
+  try {
+    await mesaApi('deshacer_lote', { lote: lote.result.lote })
+    toast.success(__('Undone'))
+    lote.open = false
+    for (const card of Object.keys(lote.results)) done.delete(card)
+    lote.results = {}
+    lote.result = null
+    leavePick()
+    load()
+  } catch (e) {
+    lote.error = errorText(e)
+  } finally {
+    lote.busy = false
+  }
+}
+function fixLine(line) {
+  const fix = line.arreglo || {}
+  if (fix.kind === 'route' && fix.target) return goTo(fix.target)
+  lote.open = false
+  if (fix.kind === 'pedir') {
+    leavePick()
+    return askMuelle(__('Ask the owner to approve: {0}', [line.titulo]))
+  }
+  if (fix.kind === 'nota' || fix.kind === 'opcion') {
+    lote.result = null
+    return openTile(line.card)
+  }
+  if (fix.kind === 'card') {
+    leavePick()
+    bringUp(fix.target || line.card)
+  }
+}
+
+// a batch the bot left on the deck (doco pendientes/lote.armar): its cards chosen
+async function openBatch(name) {
+  batchName.value = name
+  try {
+    const found = await mesaApi('lista', { lote: name, page_length: 100 })
+    const { ids, presets } = fromBatch(found?.rows || [])
+    if (ids.length) enterPick(ids[0], presets)
+  } catch (e) {
+    toast.error(errorText(e))
+  }
+}
+
 // ── keys: → ← ↑ ↓ Space X Z P D N ⌘↵ ─────────────────────────────────────
 function onKey(event) {
-  if (state.view !== 'mazo' || sheet.mode || event.defaultPrevented) return
+  if (
+    state.view !== 'mazo' ||
+    sheet.mode ||
+    pick.value ||
+    event.defaultPrevented
+  )
+    return
   const target = event.target
   if (
     target?.closest?.(
@@ -725,6 +1299,7 @@ onMounted(() => {
   load()
 })
 onBeforeUnmount(() => {
+  clearTimeout(pressTimer)
   window.removeEventListener('resize', measure)
   window.removeEventListener('keydown', onKey)
 })

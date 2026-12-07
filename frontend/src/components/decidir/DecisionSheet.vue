@@ -3,8 +3,9 @@
        (when, and Recordármelo | Hacerlo a esa hora), «Pasar a» (who, Que lo
        decida | Que lo haga, a date, a note), the editor (the card's own
        fields, «Otra cosa…» hands words to Muelle while the card waits) and
-       the note a «No» or a decision takes. Each ends in one filled button;
-       the page calls the door with what it says. -->
+       the note a «No» or a decision takes; for many chosen cards also «Crear
+       tarea» (one for all or one each) and «Reasignar». Each ends in one
+       filled button; the page calls the door with what it says. -->
   <BottomSheet
     :open="Boolean(mode)"
     :title="title"
@@ -37,8 +38,22 @@
       />
     </div>
 
-    <div v-else-if="mode === 'pass'" class="space-y-4" data-sheet="pass">
+    <div
+      v-else-if="mode === 'pass' || mode === 'task' || mode === 'reassign'"
+      class="space-y-4"
+      :data-sheet="mode"
+    >
       <Segmented
+        v-if="mode === 'task'"
+        v-model="taskMode"
+        :label="__('How many tasks')"
+        :options="[
+          { value: 'una', label: __('One for all') },
+          { value: 'cada', label: __('One each') },
+        ]"
+      />
+      <Segmented
+        v-if="mode === 'pass'"
         v-model="passMode"
         :label="__('What they do')"
         :options="[
@@ -69,12 +84,18 @@
         </li>
       </ul>
       <Field
-        v-if="passMode === 'haga'"
+        v-if="(mode === 'pass' && passMode === 'haga') || mode === 'task'"
         v-model="date"
         type="date"
         :label="__('By')"
       />
-      <Field v-model="note" type="textarea" :rows="2" :label="__('Note')" />
+      <Field
+        v-if="mode !== 'reassign'"
+        v-model="note"
+        type="textarea"
+        :rows="2"
+        :label="__('Note')"
+      />
     </div>
 
     <div v-else-if="mode === 'edit'" class="space-y-3" data-sheet="edit">
@@ -142,7 +163,7 @@ import { docApi, errorText } from '@/documentos/api'
 import { laterPresets } from '@/utils/decidir'
 
 const props = defineProps({
-  /** '' | 'later' | 'pass' | 'edit' | 'reason' | 'note' */
+  /** '' | 'later' | 'pass' | 'edit' | 'reason' | 'note' | 'task' | 'reassign' */
   mode: { type: String, default: '' },
   /** The card's view (decision.ts cardView). */
   view: { type: Object, default: null },
@@ -151,7 +172,16 @@ const props = defineProps({
   busy: { type: Boolean, default: false },
   error: { type: String, default: '' },
 })
-const emit = defineEmits(['close', 'later', 'pass', 'edit', 'note', 'ask'])
+const emit = defineEmits([
+  'close',
+  'later',
+  'pass',
+  'edit',
+  'note',
+  'ask',
+  'task',
+  'reassign',
+])
 
 const title = computed(
   () =>
@@ -161,6 +191,8 @@ const title = computed(
       edit: __('Edit'),
       reason: props.option?.label || __('No'),
       note: __('Note'),
+      task: __('Create a task'),
+      reassign: __('Reassign'),
     })[props.mode] || '',
 )
 
@@ -179,6 +211,7 @@ const canSchedule = computed(() =>
 
 // ── Pasar a ───────────────────────────────────────────────────────────────
 const passMode = ref('decida')
+const taskMode = ref('cada')
 const search = ref('')
 const people = ref([])
 const loadingPeople = ref(false)
@@ -275,8 +308,9 @@ watch(
       when.value = 'manana'
       at.value = ''
       laterMode.value = 'recordar'
-    } else if (mode === 'pass') {
+    } else if (mode === 'pass' || mode === 'task' || mode === 'reassign') {
       passMode.value = 'decida'
+      taskMode.value = 'cada'
       who.value = ''
       date.value = ''
       note.value = ''
@@ -296,7 +330,8 @@ watch(
 const ready = computed(() => {
   if (props.busy) return false
   if (props.mode === 'later') return Boolean(at.value || when.value)
-  if (props.mode === 'pass') return Boolean(who.value)
+  if (['pass', 'task', 'reassign'].includes(props.mode))
+    return Boolean(who.value)
   if (props.mode === 'edit') return Object.keys(changes()).length > 0
   if (props.mode === 'reason') return Boolean(note.value.trim())
   return true
@@ -306,6 +341,8 @@ const submitLabel = computed(() => {
     return laterMode.value === 'hacer' ? __('Do it then') : __('Remind me')
   if (props.mode === 'pass')
     return passMode.value === 'haga' ? __('Give it to them') : __('Ask them')
+  if (props.mode === 'task') return __('Create the task')
+  if (props.mode === 'reassign') return __('Reassign')
   if (props.mode === 'edit')
     return props.view?.source === 'asistente'
       ? __('Save the change')
@@ -325,13 +362,25 @@ function submit() {
       modo: canSchedule.value ? laterMode.value : 'recordar',
     })
   }
+  const nombre = people.value.find((p) => p.user === who.value)?.name || ''
   if (props.mode === 'pass')
     return emit('pass', {
       usuario: who.value,
+      nombre,
       modo: passMode.value,
       fecha: passMode.value === 'haga' ? date.value : '',
       nota: note.value.trim(),
     })
+  if (props.mode === 'task')
+    return emit('task', {
+      usuario: who.value,
+      nombre,
+      modo: taskMode.value,
+      fecha: date.value,
+      nota: note.value.trim(),
+    })
+  if (props.mode === 'reassign')
+    return emit('reassign', { usuario: who.value, nombre })
   if (props.mode === 'edit') {
     if (!validate()) return
     return emit('edit', changes())

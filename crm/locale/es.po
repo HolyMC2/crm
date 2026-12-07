@@ -59116,3 +59116,184 @@ msgstr "Abrir"
 #: frontend/src/components/pendientes/PendienteDetail.vue
 msgid "Open it there to decide; it also waits for you in Pendientes, in To decide."
 msgstr "Ábrelo ahí para decidir; también te espera en Pendientes, en Por decidir."
+
+#: frontend/src/components/decidir/DecisionSheet.vue
+msgid "How many tasks"
+msgstr "Cuántas tareas"
+
+#: frontend/src/components/decidir/DecisionSheet.vue
+msgid "One for all"
+msgstr "Una para todas"
+
+#: frontend/src/components/decidir/DecisionSheet.vue
+msgid "One each"
+msgstr "Una por tarjeta"
+
+#: frontend/src/components/decidir/DecisionSheet.vue
+msgid "Create a task"
+msgstr "Crear tarea"
+
+#: frontend/src/components/decidir/DecisionSheet.vue
+msgid "Create the task"
+msgstr "Crear la tarea"
+
+#: frontend/src/components/decidir/LoteBar.vue
+msgid "All {0}"
+msgstr "Todas ({0})"
+
+#: frontend/src/components/decidir/LoteBar.vue
+msgid "For the chosen ones"
+msgstr "Para las elegidas"
+
+#: frontend/src/components/decidir/LoteBar.vue
+msgid "Review 1"
+msgstr "Revisar 1"
+
+#: frontend/src/components/decidir/LoteBar.vue
+msgid "Review {0}"
+msgstr "Revisar {0}"
+
+#: frontend/src/components/decidir/LoteBar.vue
+msgid "These cards share no option; change each one with its ⋯."
+msgstr "Estas tarjetas no tienen una opción en común; cambia cada una con su ⋯."
+
+#: frontend/src/components/decidir/LoteBar.vue
+msgid "No to all"
+msgstr "No a todas"
+
+#: frontend/src/components/decidir/LoteGrid.vue
+msgid "Who or when"
+msgstr "Quién o cuándo"
+
+#: frontend/src/components/decidir/LoteGrid.vue
+msgid "Change this card"
+msgstr "Cambiar esta tarjeta"
+
+#: frontend/src/components/decidir/LoteSheet.vue
+msgid "Undo all"
+msgstr "Deshacer todo"
+
+#: frontend/src/components/decidir/LoteSheet.vue
+msgid "Apply 1"
+msgstr "Aplicar 1"
+
+#: frontend/src/components/decidir/LoteSheet.vue
+msgid "Apply {0}"
+msgstr "Aplicar {0}"
+
+#: frontend/src/components/decidir/LoteSheet.vue
+msgid "Review and apply"
+msgstr "Revisar y aplicar"
+
+#: frontend/src/components/decidir/LoteTileSheet.vue
+msgid "Leave it out"
+msgstr "Dejarla fuera"
+
+#: frontend/src/pages/Decidir.vue
+msgid "Apply the {0} suggested"
+msgstr "Aplicar las {0} sugeridas"
+
+#: frontend/src/pages/Decidir.vue
+msgid "Choose several"
+msgstr "Elegir varias"
+
+#: frontend/src/pages/Decidir.vue
+msgid "{0} have no «No»; they keep their option"
+msgstr "{0} no tienen «No»; se quedan con su opción"
+
+#: frontend/src/pages/Decidir.vue
+msgid "Task for {0}"
+msgstr "Tarea para {0}"
+
+#: frontend/src/pages/Decidir.vue
+msgid "Assigned to {0}: {1}. {2}"
+msgstr "Asignadas a {0}: {1}. {2}"
+
+#: frontend/src/pages/Decidir.vue
+msgid "Assigned to {0}: {1}"
+msgstr "Asignadas a {0}: {1}"
+
+#: frontend/src/pages/Decidir.vue
+msgid "Ask the owner to approve: {0}"
+msgstr "Pídele al dueño que apruebe: {0}"
+
+#: frontend/src/utils/lote.js
+msgid "At its time"
+msgstr "A su hora"
+
+#: frontend/src/utils/lote.js
+msgid "Comes back later"
+msgstr "Regresa después"
+
+#: frontend/src/utils/lote.js
+msgid "Goes now"
+msgstr "Se aplica"
+
+#: frontend/src/utils/lote.js
+msgid "Goes on its own"
+msgstr "Va sola"
+
+#: frontend/src/utils/lote.js
+msgid "Goes to the owner"
+msgstr "Se la pide al dueño"
+
+#: frontend/src/utils/lote.js
+msgid "Pass to {0}"
+msgstr "Pasar a {0}"
+
+#: frontend/src/utils/lote.js
+msgid "Passed on"
+msgstr "Se pasa"
+
+#: frontend/src/utils/lote.js
+msgid "Waits a few seconds"
+msgstr "Espera unos segundos"
+
+#: frontend/src/utils/lote.js
+msgid "Waits for the second signature"
+msgstr "Espera la segunda firma"
+
+#: frontend/src/utils/lote.js
+msgid "{0} at its time"
+msgstr "{0} a su hora"
+
+#: frontend/src/utils/lote.js
+msgid "{0} done"
+msgstr "{0} hechas"
+
+#: frontend/src/utils/lote.js
+msgid "{0} left out"
+msgstr "{0} fuera"
+
+#: frontend/src/components/decidir/LoteBar.vue
+msgctxt "Decidir"
+msgid "None"
+msgstr "Ninguna"
+
+#: frontend/src/components/decidir/LoteBar.vue
+msgid "Chosen cards"
+msgstr "Tarjetas elegidas"
+
+#: frontend/src/components/decidir/LoteBar.vue
+msgid "Option"
+msgstr "Opción"
+
+#: frontend/src/components/decidir/LoteGrid.vue
+msgid "Chosen"
+msgstr "Elegida"
+
+#: frontend/src/components/decidir/LoteGrid.vue
+msgid "Card"
+msgstr "Tarjeta"
+
+#: frontend/src/components/decidir/LoteSheet.vue
+msgid "1 card"
+msgstr "1 tarjeta"
+
+#: frontend/src/components/decidir/LoteSheet.vue
+msgid "Applying"
+msgstr "Aplicando"
+
+#: frontend/src/components/decidir/LoteSheet.vue
+msgid "Decided"
+msgstr "Decididas"
