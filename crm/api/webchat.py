@@ -27,12 +27,39 @@ MESSAGE = "CRM Webchat Message"
 # the guest error envelope; Frappe's argument adapter otherwise coerces 1.0 to 1.
 JSONValue = str | int | float | bool | dict | list | None
 MAX_BODY_BYTES = 16 * 1024
+# A photo or PDF the visitor sends: its own bytes say what it is; nothing else is kept.
+MAX_FILE_BYTES = 8 * 1024 * 1024
+MAX_UPLOAD_BYTES = MAX_FILE_BYTES + MAX_BODY_BYTES
+FILE_KINDS = {
+	"image/jpeg": ("image", "jpg"),
+	"image/png": ("image", "png"),
+	"image/webp": ("image", "webp"),
+	"application/pdf": ("document", "pdf"),
+}
 PAGE_SIZE = 50
 _WRITE_TOKEN = object()
 _PUBLIC_METHODS = frozenset(
-	{"get_channel", "bootstrap", "history", "send", "revoke", "share_order", "share_account"}
+	{
+		"get_channel",
+		"bootstrap",
+		"history",
+		"send",
+		"upload",
+		"media",
+		"revoke",
+		"share_order",
+		"share_account",
+	}
 )
-_AUTHENTICATED_METHODS = frozenset({"history", "send", "revoke", "share_order", "share_account"})
+_AUTHENTICATED_METHODS = frozenset(
+	{"history", "send", "upload", "media", "revoke", "share_order", "share_account"}
+)
+# Why a file was refused, for the visitor's own words: (status, reason).
+_FILE_REFUSALS = {
+	"file_too_large": 413,
+	"file_type": 415,
+	"attachments_off": 409,
+}
 _VISITOR_PATHS = {
 	prefix + "crm.api.webchat." + method: method
 	for prefix in ("/api/method/", "/api/v1/method/")
@@ -51,6 +78,14 @@ class _RequestAuthority:
 
 	def __repr__(self):
 		return "<private Webchat request authority>"
+
+
+class FileRefused(frappe.ValidationError):
+	"""A visitor's file the channel does not take: too large, another type, or files are off."""
+
+	def __init__(self, reason):
+		super().__init__("Webchat file refused.")
+		self.reason = reason
 
 
 def _require(condition, message="Invalid Webchat request."):
@@ -169,6 +204,11 @@ def _scrub_diagnostics():
 		request.__dict__["_cached_data"] = b"{}"
 		request.__dict__["_cached_json"] = ({}, {})
 		request.__dict__.pop("form", None)
+		for upload in (request.__dict__.pop("files", None) or {}).values():
+			try:
+				upload.close()
+			except Exception:
+				pass
 
 
 def _guest(fn=None, *, scrub_after=True):
@@ -206,6 +246,8 @@ def _guest(fn=None, *, scrub_after=True):
 					"conflict_retry",
 					"Webchat is temporarily unavailable. Try again later.",
 				)
+			elif isinstance(error, FileRefused) and error.reason in _FILE_REFUSALS:
+				status, reason, message = _FILE_REFUSALS[error.reason], error.reason, "Webchat file refused."
 			elif isinstance(error, frappe.ValidationError):
 				status, reason, message = 417, "request_invalid", "Invalid Webchat request."
 			else:
@@ -305,6 +347,50 @@ def _post(arguments, optional=()):
 	_scrub_diagnostics()
 
 
+def file_kind(content):
+	"""The allowed type of a visitor's file by its own bytes (never its name or declared type), or None."""
+	if not isinstance(content, bytes):
+		return None
+	if content[:3] == b"\xff\xd8\xff":
+		return "image/jpeg"
+	if content[:8] == b"\x89PNG\r\n\x1a\n":
+		return "image/png"
+	if content[:4] == b"RIFF" and content[8:12] == b"WEBP":
+		return "image/webp"
+	if content[:5] == b"%PDF-":
+		return "application/pdf"
+	return None
+
+
+def _post_upload(arguments):
+	"""Exact Guest multipart: these form fields once each and one part «file»; → the file's bytes.
+
+	The part's name and declared type are ignored; its size is checked before anything is stored.
+	"""
+	_no_store()
+	_request_authority()
+	request = getattr(frappe, "request", None)
+	_require(request and request.method == "POST" and request.mimetype == "multipart/form-data")
+	_require(not request.args)
+	if request.content_length is not None and request.content_length > MAX_UPLOAD_BYTES:
+		raise FileRefused("file_too_large")
+	_require(request.content_length is None or request.content_length > 0)
+	try:
+		form, files = request.form, request.files
+		_require(set(form) == set(arguments) and all(len(form.getlist(key)) == 1 for key in form))
+		_require(all(form.get(key) == value for key, value in arguments.items()))
+		_require(list(files) == ["file"] and len(files.getlist("file")) == 1)
+		content = files["file"].stream.read(MAX_FILE_BYTES + 1)
+	except (ValueError, TypeError, UnicodeError, KeyError, OSError):
+		raise frappe.ValidationError("Invalid Webchat request body.") from None
+	finally:
+		_scrub_diagnostics()
+	_require(isinstance(content, bytes) and len(content) > 0)
+	if len(content) > MAX_FILE_BYTES:
+		raise FileRefused("file_too_large")
+	return content
+
+
 def _rate(kind, identity, limit, seconds=60):
 	# Atomic first-increment expiry. The general decorator uses a caller form key
 	# and forwarded request_ip; neither is appropriate for this bearer protocol.
@@ -350,6 +436,7 @@ def validate_channel(doc):
 		and doc.binding_key == _key(doc.profile, doc.public_origin)
 	)
 	_require(doc.enabled in (0, 1))
+	_require(doc.get("allow_attachments") in (None, 0, 1))
 	if not doc.is_new():
 		old = frappe.db.get_value(
 			CHANNEL,
@@ -400,11 +487,29 @@ def validate_message(doc):
 		_hex(doc.get(field))
 	_require(doc.direction in {"Incoming", "Outgoing"})
 	_request_id(doc.request_id)
-	_require(
-		doc.text_hash == _hash(_text(doc.text))
-		and type(doc.control_generation) is int
-		and doc.control_generation >= 1
-	)
+	_require(type(doc.control_generation) is int and doc.control_generation >= 1)
+	kind = doc.get("content_type") or "text"
+	_require(kind in {"text", "image", "document"})
+	if kind == "text":
+		_require(not doc.get("attach") and not doc.get("attach_hash"))
+		_require(doc.text_hash == _hash(_text(doc.text)))
+	else:
+		# A visitor's own file: no words, and the private File this message alone holds.
+		_require(doc.direction == "Incoming" and not doc.get("card"))
+		_require(not doc.text and doc.text_hash == _hash(""))
+		_hex(doc.attach_hash)
+		_require(_private_path(doc.attach))
+		_require(
+			frappe.db.exists(
+				"File",
+				{
+					"file_url": doc.attach,
+					"attached_to_doctype": MESSAGE,
+					"attached_to_name": doc.name,
+					"is_private": 1,
+				},
+			)
+		)
 	if doc.get("card"):
 		_require(doc.direction == "Outgoing")
 		_card(json.loads(doc.card))
@@ -445,10 +550,13 @@ def _channel(channel_id, active=True):
 
 
 def _config_projection(row):
-	return {
+	out = {
 		key: str(row.get(key)) if key == "modified" else row.get(key)
 		for key in ("account_id", "label", "profile", "public_origin", "enabled", "modified")
 	}
+	if row.get("allow_attachments") is not None:
+		out["allow_attachments"] = int(row.allow_attachments)
+	return out
 
 
 @frappe.whitelist(methods=["POST"])
@@ -456,8 +564,11 @@ def list_channels():
 	"""Bounded current-manager configuration projection; no visitor records."""
 	_no_store()
 	_manager()
+	files = ",allow_attachments" if frappe.db.has_column(CHANNEL, "allow_attachments") else ""
+	# `files` is a fixed column name chosen above, never caller input.
+	# nosemgrep: frappe-sql-format-injection
 	rows = frappe.db.sql(
-		"""SELECT account_id,label,profile,public_origin,enabled,modified
+		f"""SELECT account_id,label,profile,public_origin,enabled,modified{files}
         FROM `tabCRM Webchat Channel` ORDER BY label,name LIMIT 101""",
 		as_dict=True,
 	)
@@ -472,14 +583,16 @@ def configure_channel(
 	enabled: bool | int | float | str = 0,
 	channel_id: str | None = None,
 	expected_modified: str | None = None,
+	allow_attachments: bool | int | str | None = None,
 ):
+	"""Create or change a channel. `allow_attachments` (visitors may send photos and PDF): None keeps
+	it, a new channel takes them."""
 	_no_store()
 	_manager()
 	label, profile, public_origin = _short(label), _short(profile), _origin(public_origin)
-	_require(
-		(type(enabled) in {bool, int} and enabled in (0, 1))
-		or (type(enabled) is str and enabled in {"0", "1"})
-	)
+	enabled = _flag(enabled)
+	if allow_attachments is not None:
+		allow_attachments = _flag(allow_attachments)
 	creating = channel_id is None
 	if creating:
 		_require(expected_modified is None)
@@ -509,7 +622,9 @@ def configure_channel(
 			doc.profile == profile and doc.public_origin == public_origin,
 			"Webchat channel binding is immutable.",
 		)
-	doc.label, doc.enabled = label, int(enabled)
+	doc.label, doc.enabled = label, enabled
+	if allow_attachments is not None and doc.meta.has_field("allow_attachments"):
+		doc.allow_attachments = allow_attachments
 	if creating:
 		_mark(doc).insert(ignore_permissions=True, set_name=doc.name)
 	else:
@@ -530,7 +645,29 @@ def get_channel(profile: JSONValue, public_origin: JSONValue):
 	row = _channel(name, active=False)
 	if row.enabled != 1 or row.profile != profile or row.public_origin != public_origin:
 		return {"available": False}
-	return {"available": True, "channel_id": row.name, "label": row.label}
+	return {
+		"available": True,
+		"channel_id": row.name,
+		"label": row.label,
+		"attachments": attachments_on(row.name),
+	}
+
+
+def _flag(value):
+	_require((type(value) in {bool, int} and value in (0, 1)) or (type(value) is str and value in {"0", "1"}))
+	return int(value)
+
+
+def set_attachments(channel_id, allow):
+	"""The owner's switch «Clientes pueden mandar fotos y PDF» on one channel (a manager's change,
+	from the reading settings or the owner's assistant). → the channel's configuration."""
+	_manager()
+	_channel(channel_id, active=False)
+	_require(frappe.db.has_column(CHANNEL, "allow_attachments"), "This site has not been updated yet.")
+	doc = frappe.get_doc(CHANNEL, channel_id, for_update=True)
+	doc.allow_attachments = _flag(1 if allow in (True, 1, "1") else 0)
+	_mark(doc).save(ignore_permissions=True)
+	return _config_projection(doc)
 
 
 # Security review: Public session creation only; exact Guest JSON and rate limits; returns a new random scoped capability.
@@ -606,10 +743,13 @@ def _visitor(channel_id, *, allow_revoked=False):
 def _message_projection(row):
 	out = {
 		"id": row.name,
-		"text": row.text,
+		"text": row.text or "",
 		"direction": row.direction,
 		"created_at": _public_time(row.creation),
 	}
+	if row.get("content_type") in ("image", "document"):
+		# The visitor's own file: what it is; its bytes come through `media`, never a URL.
+		out["attachment"] = {"kind": row.content_type}
 	if row.get("card"):
 		try:
 			out["card"] = _card(json.loads(row.card))
@@ -632,7 +772,8 @@ def _history(session, conversation, cursor=None):
 		)
 		anchor_time = anchor.creation
 	card = ",card" if _has_card_column() else ""
-	# `card` is a fixed column name chosen above, never caller input.
+	card += ",content_type" if _has_file_columns() else ""
+	# `card` holds fixed column names chosen above, never caller input.
 	# nosemgrep: frappe-sql-format-injection
 	rows = frappe.db.sql(
 		f"""SELECT name,text,direction,creation{card} FROM `tabCRM Webchat Message`
@@ -718,6 +859,140 @@ def _has_card_column():
 	return bool(frappe.db.has_column(MESSAGE, "card"))
 
 
+def _has_file_columns():
+	return bool(frappe.db.has_column(MESSAGE, "attach"))
+
+
+def _private_path(value):
+	return (
+		isinstance(value, str)
+		and re.fullmatch(r"/private/files/[^/\\\x00-\x1f]{1,200}", value) is not None
+		and ".." not in value
+	)
+
+
+def attachments_on(channel_id):
+	"""The channel takes visitors' photos and PDFs (the shop's switch, on unless it turned it off)."""
+	if not frappe.db.has_column(CHANNEL, "allow_attachments"):
+		return False
+	return frappe.db.get_value(CHANNEL, channel_id, "allow_attachments") != 0
+
+
+def _existing_file(key, session, request_id, digest):
+	row = frappe.db.get_value(
+		MESSAGE,
+		key,
+		["name", "channel", "session", "peer_id", "direction", "request_id", "attach_hash", "text", "creation"]
+		+ ["content_type"],
+		as_dict=True,
+		for_update=True,
+	)
+	if row:
+		_require(
+			(row.channel, row.session, row.peer_id, row.direction, row.request_id, row.attach_hash)
+			== (session.channel, session.name, session.peer_id, "Incoming", request_id, digest),
+			"This Webchat message request already has a different file.",
+		)
+	return row
+
+
+def _insert_file(session, conversation, request_id, content, mime, digest, generation):
+	"""The visitor's file as a private File held by its own message (stored before the message, so
+	the message's validation finds it and no comment lands on a message that does not exist yet)."""
+	key = _key(1, session.channel, session.peer_id, "Incoming", request_id)
+	kind, extension = FILE_KINDS[mime]
+	saved = frappe.get_doc(
+		{
+			"doctype": "File",
+			"file_name": f"webchat-{key[:20]}.{extension}",
+			"content": content,
+			"is_private": 1,
+			"attached_to_doctype": MESSAGE,
+			"attached_to_name": key,
+		}
+	)
+	saved.flags.ignore_permissions = True
+	saved.insert(ignore_permissions=True)
+	doc = frappe.get_doc(
+		{
+			"doctype": MESSAGE,
+			"name": key,
+			"message_key": key,
+			"channel": session.channel,
+			"session": session.name,
+			"peer_id": session.peer_id,
+			"conversation": conversation,
+			"direction": "Incoming",
+			"request_id": request_id,
+			"text": "",
+			"text_hash": _hash(""),
+			"content_type": kind,
+			"attach": saved.file_url,
+			"attach_hash": digest,
+			"control_generation": generation,
+		}
+	)
+	doc.owner = "Guest"
+	return _mark(doc).insert(ignore_permissions=True, set_name=key)
+
+
+def message_file(name, *, channel, peer_id, session=None):
+	"""(bytes, type) of the file a visitor sent in one message of this channel and peer (and this
+	session when given); denied for anything else."""
+	_hex(name)
+	row = frappe.db.get_value(
+		MESSAGE,
+		name,
+		["name", "channel", "session", "peer_id", "direction", "content_type", "attach"],
+		as_dict=True,
+	)
+	if (
+		not row
+		or row.channel != channel
+		or row.peer_id != peer_id
+		or (session is not None and row.session != session)
+		or row.direction != "Incoming"
+		or row.content_type not in ("image", "document")
+		or not _private_path(row.attach)
+	):
+		_deny()
+	files = frappe.get_all(
+		"File",
+		filters={
+			"file_url": row.attach,
+			"attached_to_doctype": MESSAGE,
+			"attached_to_name": row.name,
+			"is_private": 1,
+		},
+		pluck="name",
+		limit=1,
+	)
+	if not files:
+		_deny()
+	content = frappe.get_doc("File", files[0]).get_content()
+	if isinstance(content, str):
+		content = content.encode()
+	mime = file_kind(content)
+	if not mime or len(content) > MAX_FILE_BYTES:
+		_deny()
+	return content, mime
+
+
+def file_response(content, mime, *, cache="private, no-store"):
+	"""The file's bytes as they are: its sniffed type, never sniffed again by the browser."""
+	kind, extension = FILE_KINDS[mime]
+	return Response(
+		content,
+		status=200,
+		content_type=mime,
+		headers={
+			"Cache-Control": cache,
+			"X-Content-Type-Options": "nosniff",
+			"Content-Disposition": f'inline; filename="{"foto" if kind == "image" else "documento"}.{extension}"',
+		},
+	)
+
+
 def _notify_message(conversation, actor=None):
 	"""ID-only after-commit hint to current authorized owner/execution actor.
 
@@ -762,6 +1037,68 @@ def send(channel_id: JSONValue, request_id: JSONValue, text: JSONValue):
 		control.internal_webchat_customer_reply(conversation, message.name)
 		_notify_message(conversation)
 		return {**_history(session, conversation), "message": _message_projection(message), "replayed": False}
+
+
+# Security review: send's guest checks (exact Guest request, _visitor capability/session, _public_rate,
+# per-session and per-channel limits, immutable request idempotency) on a multipart body; the type comes
+# from the file's own bytes (JPEG, PNG, WebP, PDF), 8 MB at most, kept as a private File of its message.
+@frappe.whitelist(allow_guest=True, xss_safe=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
+@_guest
+def upload(channel_id: JSONValue, request_id: JSONValue):
+	content = _post_upload({"channel_id": channel_id, "request_id": request_id})
+	_hex(channel_id)
+	_request_id(request_id)
+	_public_rate(channel_id, "upload")
+	mime = file_kind(content)
+	if not mime:
+		raise FileRefused("file_type")
+	with _visitor(channel_id) as (session, conversation):
+		_rate("upload", session.name, 6)
+		_rate("upload_hour", session.name, 30, 3600)
+		_rate("upload_channel", channel_id, 300, 3600)
+		digest = hashlib.sha256(content).hexdigest()
+		key = _key(1, channel_id, session.peer_id, "Incoming", request_id)
+		existing = _existing_file(key, session, request_id, digest)
+		if existing:
+			return {
+				**_history(session, conversation),
+				"message": _message_projection(existing),
+				"replayed": True,
+			}
+		if not attachments_on(channel_id):
+			raise FileRefused("attachments_off")
+		from crm.api import conversations as control
+
+		doc = control.get_or_create("Webchat", channel_id, session.peer_id)
+		_require(doc.control_state != "Closed", "This conversation is closed.")
+		message = _insert_file(session, conversation, request_id, content, mime, digest, doc.generation)
+		control.internal_webchat_customer_reply(conversation, message.name)
+		_notify_message(conversation)
+		return {**_history(session, conversation), "message": _message_projection(message), "replayed": False}
+
+
+# Security review: Exact Guest JSON plus _visitor capability checks; only the file this session sent in
+# its own message, re-checked by its bytes.
+@frappe.whitelist(allow_guest=True, xss_safe=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
+@_guest
+def media(channel_id: JSONValue, message_id: JSONValue):
+	_post({"channel_id": channel_id, "message_id": message_id})
+	_hex(channel_id)
+	_hex(message_id)
+	_public_rate(channel_id, "media")
+	with _visitor(channel_id) as (session, _):
+		_rate("media", session.name, 60)
+		content, mime = message_file(
+			message_id, channel=channel_id, peer_id=session.peer_id, session=session.name
+		)
+	return file_response(content, mime)
+
+
+def notify_reading(name):
+	"""Another app wrote what a visitor's file is (its reading): the open thread repaints."""
+	conversation = frappe.db.get_value(MESSAGE, name, "conversation")
+	if conversation and frappe.db.exists("CRM Conversation", conversation):
+		_notify_message(conversation)
 
 
 # Security review: Exact Guest JSON plus _visitor capability check; may revoke only that capability session.

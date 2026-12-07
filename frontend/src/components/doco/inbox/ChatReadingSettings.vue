@@ -1,4 +1,5 @@
-<!-- «Lectura por línea»: per customer line, whether the payment proofs
+<!-- «Lectura por línea»: per customer line (WhatsApp, the pages and the shop's
+     web chat, which also says whether visitors may send photos and PDF), whether the payment proofs
      customers send are read and whether the customer hears «lo estamos
      verificando» at once, and whether every other photo, document and video
      says what it is; what the shop's apps may propose with each kind of file
@@ -48,6 +49,15 @@
               {{ canal(l) }}
             </span>
           </span>
+          <!-- The web chat takes photos and PDF only when the shop lets it. -->
+          <Switch
+            v-if="l.provider === 'Webchat' && l.adjuntos !== undefined"
+            :model-value="l.adjuntos"
+            label="Clientes pueden mandar fotos y PDF"
+            :disabled="!data.puede_cambiar || busy"
+            data-chat-reading-adjuntos
+            @update:model-value="(v) => saveLine(l, { adjuntos: v })"
+          />
           <Switch
             :model-value="l.leer"
             label="Leer comprobantes"
@@ -105,8 +115,9 @@
         data-chat-reading-idioma
         @update:model-value="(v) => save({ idioma: v })"
       />
-      <p v-else class="text-sm text-ink-gray-7">
-        Conecta una línea de WhatsApp o una página para leer comprobantes.
+      <p v-if="!data.lineas.length" class="text-sm text-ink-gray-7">
+        Conecta una línea de WhatsApp, una página o el chat de tu tienda en
+        línea para leer comprobantes.
       </p>
 
       <!-- The register's «mándanos tu comprobante» QR: which WhatsApp line. -->
@@ -276,6 +287,7 @@ function canal(l) {
     WhatsApp: 'WhatsApp',
     Messenger: 'Facebook',
     Instagram: 'Instagram',
+    Webchat: 'Chat de la página',
   }[l.provider]
 }
 

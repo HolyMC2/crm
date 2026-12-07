@@ -10,7 +10,8 @@
   "label",
   "profile",
   "public_origin",
-  "enabled"
+  "enabled",
+  "allow_attachments"
  ],
  "fields": [
   {
@@ -61,6 +62,14 @@
    "label": "Enabled",
    "read_only": 1,
    "default": "0"
+  },
+  {
+   "fieldname": "allow_attachments",
+   "fieldtype": "Check",
+   "label": "Customers can send photos and PDF",
+   "read_only": 1,
+   "default": "1",
+   "description": "The visitor may attach a JPEG, PNG or WebP photo or a PDF of up to 8 MB to the chat."
   }
  ],
  "permissions": [

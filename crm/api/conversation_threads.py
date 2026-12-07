@@ -7,7 +7,7 @@ Only an explicit authorized open may materialize a historical customer thread.
 import json
 import re
 from contextlib import contextmanager
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 import frappe
 from frappe.permissions import has_permission
@@ -214,7 +214,7 @@ def _scope(provider, account_id, doc=None):
 def _reference_clause(scope=None):
 	# Never even fetch Chart/Patient/non-CRM content or attachment columns.
 	if scope and scope.doctype in ("CRM Webchat Message", "CRM Channel Message"):
-		return "1=1"  # This private transcript has no source-document/attachment fields.
+		return "1=1"  # This private transcript has no source-document fields.
 	return "(COALESCE(m.reference_doctype,'')='' OR m.reference_doctype IN ('CRM Inquiry','CRM Lead','CRM Deal'))"
 
 
@@ -333,11 +333,25 @@ def _safe_attachment(value, doctype, message_name):
 def _message(scope, metadata):
 	locked = control._locked()
 	if scope.doctype == "CRM Webchat Message":
+		files = ["content_type", "attach"] if frappe.db.has_column(scope.doctype, "attach") else []
 		row = frappe.db.get_value(
-			scope.doctype, metadata.name, ["direction", "text"], as_dict=True, for_update=locked
+			scope.doctype,
+			metadata.name,
+			["direction", "text", "conversation", *files, *_reading_fields(scope.doctype)],
+			as_dict=True,
+			for_update=locked,
 		)
 		direction, content = row.direction, row.text
-		row.update({"attach": None, "content_type": "text", "status": ""})
+		# A visitor's photo or PDF is a private File only its message holds: staff read it through
+		# webchat_file, which authorizes the conversation like this history did.
+		kind = row.get("content_type") if row.get("attach") else None
+		row.update(
+			{
+				"attach": webchat_file_url(row.conversation, metadata.name) if kind else None,
+				"content_type": kind or "text",
+				"status": "",
+			}
+		)
 	elif scope.doctype == "CRM Channel Message":
 		row = frappe.db.get_value(
 			scope.doctype, metadata.name, ["direction", "text", "status"], as_dict=True, for_update=locked
@@ -372,7 +386,10 @@ def _message(scope, metadata):
 		]
 		row = frappe.db.get_value(scope.doctype, metadata.name, fields, as_dict=True, for_update=locked)
 		direction, content = row.direction, row.content
-	attachment = _safe_attachment(row.attach, scope.doctype, metadata.name) if row.attach else None
+	if scope.doctype == "CRM Webchat Message":
+		attachment = row.attach
+	else:
+		attachment = _safe_attachment(row.attach, scope.doctype, metadata.name) if row.attach else None
 	content_type = row.content_type or "text"
 	text = str(content or "")[:20000]
 	if not text and scope.doctype == "WhatsApp Message" and row.get("template"):
@@ -400,6 +417,30 @@ def _message(scope, metadata):
 		**media_reading(row),
 		"media_proposal": media_proposal(scope.doctype, metadata.name, row),
 	}
+
+
+WEBCHAT_FILE = "/api/method/crm.api.conversation_threads.webchat_file"
+
+
+def webchat_file_url(conversation, message):
+	return f"{WEBCHAT_FILE}?{urlencode({'conversation': conversation, 'message': message})}"
+
+
+@frappe.whitelist(methods=["GET"])
+def webchat_file(conversation: str, message: str):
+	"""A photo or PDF a Webchat visitor sent, for staff who may read that conversation (the same checks
+	as its history); its bytes as stored, typed by their own content."""
+	from crm.api import webchat
+
+	_actor()
+	doc = control._load(conversation)
+	control._authorize(doc)
+	if doc.provider != "Webchat" or _private_peer(doc.provider, doc.peer_id):
+		control._deny()
+	if frappe.db.get_value("CRM Webchat Message", message, "conversation") != doc.name:
+		control._deny()
+	content, mime = webchat.message_file(message, channel=doc.account_id, peer_id=doc.peer_id)
+	return webchat.file_response(content, mime, cache="private, max-age=3600")
 
 
 READING = ("doco_lectura_estado", "doco_lectura_tipo", "doco_lectura")
