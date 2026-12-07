@@ -59076,3 +59076,7 @@ msgstr "Dijiste que no"
 #: frontend/src/pages/Decidir.vue
 msgid "Open it"
 msgstr "Abrir"
+
+#: frontend/src/components/pendientes/PendienteDetail.vue
+msgid "Open it there to decide; it also waits for you in Pendientes, in To decide."
+msgstr "Ábrelo ahí para decidir; también te espera en Pendientes, en Por decidir."

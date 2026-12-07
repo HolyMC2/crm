@@ -385,6 +385,8 @@ describe('the deck (/crm/decidir)', () => {
     )
     window.__ = (text, args) =>
       String(text).replace(/\{(\d+)\}/g, (_, i) => args?.[i] ?? '')
+    // a phone: one card, no record pane beside it
+    window.innerWidth = 412
     const { default: Decidir } = await import('@/pages/Decidir.vue')
     const router = createRouter({
       history: createMemoryHistory(),

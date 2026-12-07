@@ -238,19 +238,20 @@
           class="min-w-0 flex-1 space-y-4 overflow-y-auto"
           data-decidir-registro
         >
-          <section v-if="antes.length" data-decidir-antes>
-            <h2 class="mb-1 text-sm font-semibold text-ink-gray-8">
-              {{ __('Before') }}
-            </h2>
-            <ul class="space-y-1 text-sm text-ink-gray-8">
-              <li v-for="row in antes" :key="row.name" class="flex gap-2">
-                <span class="min-w-0 flex-1 truncate">{{ row.resumen }}</span>
-                <span class="flex-none text-ink-gray-6">{{
-                  row.decidido_por
-                }}</span>
-              </li>
-            </ul>
-          </section>
+          <!-- «Antes»: the last decisions of this kind, who took them -->
+          <ul
+            v-if="antes.length"
+            class="space-y-1 text-sm text-ink-gray-8"
+            :aria-label="__('Before')"
+            data-decidir-antes
+          >
+            <li v-for="row in antes" :key="row.name" class="flex gap-2">
+              <span class="min-w-0 flex-1 truncate">{{ row.resumen }}</span>
+              <span class="flex-none text-ink-gray-6">{{
+                row.decidido_por
+              }}</span>
+            </li>
+          </ul>
           <RecordActivity
             v-if="recordOf(top)"
             :key="top.id"
