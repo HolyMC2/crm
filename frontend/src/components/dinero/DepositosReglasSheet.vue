@@ -109,7 +109,7 @@
         >
           <div class="min-w-0 flex-1">
             <p class="text-sm text-ink-gray-9">{{ a.detalle }}</p>
-            <p class="text-xs text-ink-gray-6">
+            <p class="mt-0.5 text-sm text-ink-gray-7">
               {{ aplicadaTexto(a) }}
             </p>
           </div>
