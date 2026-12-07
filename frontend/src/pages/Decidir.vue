@@ -414,8 +414,13 @@ const topState = computed(
 )
 const ways = computed(() => (top.value ? swipeMap(top.value) : null))
 
+// the record's currency; a card that names none shows the figure alone
 function money(amount, currency) {
-  return formatMoney(amount, currency || undefined)
+  return currency
+    ? formatMoney(amount, currency)
+    : new Intl.NumberFormat(undefined, { minimumFractionDigits: 2 }).format(
+        amount,
+      )
 }
 function ageOf(card) {
   return card.requestedAt ? formatMoment(card.requestedAt) : ''
