@@ -51,6 +51,7 @@ SOURCE_TYPES = {
 }
 
 
+# Every caller passes `method` as a string literal: a request never picks the function.
 def _read(method: str, args: dict) -> dict:
 	"""One part: the whitelisted `method` with `args`, as the signed-in user, never raising."""
 	entry = {"method": method, "args": args}
