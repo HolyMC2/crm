@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.5.0 (a5740f1c321b). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.5.0 (1d02d11577e1). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <!-- A phone list's search (WhatsApp pattern, Marco 2026-10-28): only the
      search pill shows. Focusing it slides open the panel (channel or view
      toggles, filters, recent records: the default slot) over the greyed list.

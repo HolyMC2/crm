@@ -1049,8 +1049,8 @@ describe('assistant', () => {
       const { el, app } = mount(AssistantLog, {})
       await nextTick()
       const opens = () =>
-        [...el.querySelectorAll('a, button')].filter(
-          (a) => a.textContent.trim() === 'Open',
+        [...el.querySelectorAll('a, button')].filter((a) =>
+          ['Open', 'Open it'].includes(a.textContent.trim()),
         )
       expect(opens()).toHaveLength(1)
       expect(el.querySelector('[data-decide="open"]')).not.toBe(null)

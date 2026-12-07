@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.5.0 (a5740f1c321b). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.5.0 (1d02d11577e1). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- A tonal group (Material 3): its children as container-low tiles 2 px
        apart, 20 px corners on the group's outer edge. For a screen that drops a

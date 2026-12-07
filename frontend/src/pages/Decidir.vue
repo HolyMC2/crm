@@ -12,265 +12,265 @@
       back
       :back-label="__('Pendientes')"
     />
-    <div class="flex flex-wrap items-center gap-2 px-4 pb-2 pt-3 lg:px-6">
-      <h1
-        v-if="!isPhone"
-        class="title-face mr-2 text-2xl font-semibold text-ink-gray-9"
-      >
-        {{ __('To decide') }}
-      </h1>
-      <div class="w-44">
-        <Segmented
-          :model-value="state.view"
-          :label="__('View')"
-          :options="[
-            { value: 'mazo', label: __('Deck') },
-            { value: 'lista', label: __('List') },
-          ]"
-          @update:model-value="(v) => setState({ view: v })"
+    <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div class="flex flex-wrap items-center gap-2 px-4 pb-2 pt-3 lg:px-6">
+        <h1
+          v-if="!isPhone"
+          class="title-face mr-2 text-2xl font-semibold text-ink-gray-9"
+        >
+          {{ __('To decide') }}
+        </h1>
+        <div class="w-44">
+          <Segmented
+            :model-value="state.view"
+            :label="__('View')"
+            :options="[
+              { value: 'mazo', label: __('Deck') },
+              { value: 'lista', label: __('List') },
+            ]"
+            @update:model-value="(v) => setState({ view: v })"
+          />
+        </div>
+        <template v-if="state.view === 'mazo'">
+          <label class="sr-only" for="decidir-orden">{{ __('Sort') }}</label>
+          <select
+            id="decidir-orden"
+            class="h-10 rounded-full border border-outline-gray-2 bg-surface-base pl-3 pr-8 text-sm text-ink-gray-8"
+            :value="state.sort"
+            data-decidir-orden
+            @change="setState({ sort: $event.target.value })"
+          >
+            <option v-for="sort in SORTS" :key="sort" :value="sort">
+              {{ sortLabel(sort) }}
+            </option>
+          </select>
+        </template>
+        <span class="ml-auto flex items-center gap-1">
+          <span
+            v-if="state.view === 'mazo' && cards.length"
+            class="num text-sm text-ink-gray-7"
+            data-decidir-posicion
+            >{{ positionText(decidedHere, total, tr) }}</span
+          >
+          <span
+            ref="counter"
+            class="num inline-flex min-h-8 items-center gap-1 rounded-full bg-[var(--muelle-secondary-container)] px-3 text-sm text-[var(--muelle-on-secondary-container)]"
+            :title="__('Done today')"
+            data-decidir-hecho
+          >
+            <span class="lucide-check size-4" aria-hidden="true" />{{
+              today.hechas
+            }}
+          </span>
+        </span>
+      </div>
+      <div v-if="state.view === 'mazo' && chips.length > 1" class="pb-2">
+        <FilterChips
+          :model-value="chipValue(state)"
+          :label="__('What to see')"
+          :chips="chips"
+          @update:model-value="(v) => setState(fromChip(v))"
         />
       </div>
-      <label class="sr-only" for="decidir-orden">{{ __('Sort') }}</label>
-      <select
-        id="decidir-orden"
-        class="h-10 rounded-full border border-outline-gray-2 bg-surface-base pl-3 pr-8 text-sm text-ink-gray-8"
-        :value="state.sort"
-        data-decidir-orden
-        @change="setState({ sort: $event.target.value })"
+      <p
+        v-if="last"
+        role="status"
+        class="mx-4 mb-2 flex min-h-11 items-center gap-2 rounded-6 bg-surface-gray-2 pl-3 pr-1 text-sm text-ink-gray-8 lg:mx-6"
+        data-decidir-ultimo
       >
-        <option v-for="sort in SORTS" :key="sort" :value="sort">
-          {{ sortLabel(sort) }}
-        </option>
-      </select>
-      <span class="ml-auto flex items-center gap-1">
-        <span
-          v-if="state.view === 'mazo' && cards.length"
-          class="num text-sm text-ink-gray-7"
-          data-decidir-posicion
-          >{{ positionText(decidedHere, total, tr) }}</span
+        <span class="min-w-0 flex-1 truncate">{{ last.text }}</span>
+        <button
+          v-if="last.undo"
+          type="button"
+          class="press min-h-11 rounded-full px-3 font-medium text-ink-gray-9"
+          aria-keyshortcuts="Z"
+          data-decidir-deshacer
+          @click="undoLast"
         >
-        <span
-          ref="counter"
-          class="num inline-flex min-h-8 items-center gap-1 rounded-full bg-[var(--muelle-secondary-container)] px-3 text-sm text-[var(--muelle-on-secondary-container)]"
-          :title="__('Done today')"
-          data-decidir-hecho
-        >
-          <span class="lucide-check size-4" aria-hidden="true" />{{
-            today.hechas
-          }}
-        </span>
-      </span>
-    </div>
-    <div
-      v-if="state.view === 'mazo' && chips.length > 1"
-      class="px-4 pb-2 lg:px-6"
-    >
-      <ChipGroup
-        :model-value="chipValue(state)"
-        :label="__('What to see')"
-        :options="chips"
-        clear-value=""
-        @update:model-value="(v) => setState(fromChip(v))"
-      />
-    </div>
-    <p
-      v-if="last"
-      role="status"
-      class="mx-4 mb-2 flex min-h-11 items-center gap-2 rounded-6 bg-surface-gray-2 pl-3 pr-1 text-sm text-ink-gray-8 lg:mx-6"
-      data-decidir-ultimo
-    >
-      <span class="min-w-0 flex-1 truncate">{{ last.text }}</span>
-      <button
-        v-if="last.undo"
-        type="button"
-        class="press min-h-11 rounded-full px-3 font-medium text-ink-gray-9"
-        aria-keyshortcuts="Z"
-        data-decidir-deshacer
-        @click="undoLast"
-      >
-        {{ __('Undo') }}
-      </button>
-    </p>
-    <p
-      v-if="problem"
-      role="alert"
-      class="mx-4 mb-2 rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-7 lg:mx-6"
-    >
-      {{ problem }}
-      <Button class="ml-2 min-h-11" :label="__('Retry')" @click="load" />
-    </p>
-
-    <ApprovalList
-      v-if="state.view === 'lista'"
-      class="min-h-0 flex-1 overflow-y-auto"
-      route-name="Decidir"
-      :state="{ segment: 'approve', kind: state.kind, q: '' }"
-      @segment="
-        (segment) => router.push({ name: 'Pendientes', query: { segment } })
-      "
-    />
-
-    <div
-      v-else-if="!loaded"
-      role="status"
-      class="mx-auto w-full max-w-[560px] px-4 pt-2"
-    >
-      <div class="h-96 animate-pulse rounded-8 bg-surface-gray-2" />
-    </div>
-
-    <div
-      v-else-if="!pending.length"
-      class="mx-auto w-full max-w-md px-6 py-10 text-center"
-      data-decidir-vacio
-    >
-      <span
-        class="lucide-check-check mx-auto block size-10 text-ink-gray-5"
-        aria-hidden="true"
-      />
-      <p class="title-face mt-3 text-2xl font-semibold text-ink-gray-9">
-        {{ __('Nothing to decide') }}
+          {{ __('Undo') }}
+        </button>
       </p>
-      <p v-if="today.regla" class="mt-1 text-sm text-ink-gray-7">
-        {{ __('Your rules decided {0} today', [today.regla]) }}
+      <p
+        v-if="problem"
+        role="alert"
+        class="mx-4 mb-2 rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-7 lg:mx-6"
+      >
+        {{ problem }}
+        <Button class="ml-2 min-h-11" :label="__('Retry')" @click="load" />
       </p>
-      <ul
-        v-if="today.recibos.length"
-        class="mt-6 space-y-2 text-left"
-        data-decidir-recibos
-      >
-        <li
-          v-for="receipt in today.recibos"
-          :key="receipt.accion"
-          class="flex min-h-11 items-center gap-2 rounded-6 bg-surface-gray-1 pl-3 pr-1 text-sm text-ink-gray-8"
-        >
-          <span class="min-w-0 flex-1 truncate">{{
-            receipt.recibo || receipt.resumen
-          }}</span>
-          <button
-            v-if="undoOf(receipt)"
-            type="button"
-            class="press min-h-11 rounded-full px-3 font-medium text-ink-gray-9"
-            @click="undo(receipt)"
-          >
-            {{ __('Undo') }}
-          </button>
-        </li>
-      </ul>
-    </div>
 
-    <div v-else class="flex min-h-0 flex-1 gap-4 px-4 pb-28 lg:px-6 lg:pb-6">
-      <!-- desk: the list of what waits -->
-      <ul
-        v-if="wide"
-        class="w-72 flex-none space-y-1 overflow-y-auto"
-        :aria-label="__('Waiting')"
-        data-decidir-lista
-      >
-        <li v-for="card in pending" :key="card.id">
-          <button
-            type="button"
-            class="state-layer flex w-full min-w-0 items-center gap-2 rounded-6 px-3 py-2 text-left text-sm"
-            :class="
-              card.id === top?.id
-                ? 'bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
-                : 'text-ink-gray-8'
-            "
-            :aria-current="card.id === top?.id ? 'true' : undefined"
-            @click="bringUp(card.id)"
-          >
-            <span class="min-w-0 flex-1">
-              <span class="block truncate font-medium">{{ card.title }}</span>
-              <span class="block truncate text-xs text-ink-gray-6">{{
-                card.sourceLabel
-              }}</span>
-            </span>
-            <span v-if="card.amount !== null" class="num flex-none">{{
-              money(card.amount, card.currency)
-            }}</span>
-          </button>
-        </li>
-      </ul>
+      <ApprovalList
+        v-if="state.view === 'lista'"
+        class="min-h-0 flex-1 overflow-y-auto"
+        route-name="Decidir"
+        :state="{ segment: 'approve', kind: state.kind, q: '' }"
+        @segment="
+          (segment) => router.push({ name: 'Pendientes', query: { segment } })
+        "
+      />
 
-      <!-- the deck: the card on top and the one under it -->
       <div
-        class="relative mx-auto w-full max-w-[560px] flex-none self-start"
-        data-decidir-mazo
+        v-else-if="!loaded"
+        role="status"
+        class="mx-auto w-full max-w-[560px] px-4 pt-2"
       >
-        <DecideCard
-          v-if="under"
-          :key="under.id"
-          class="pointer-events-none absolute inset-x-0 top-0"
-          :style="swipe.nextStyle.value"
-          :view="under"
-          :money="money"
+        <div class="h-96 animate-pulse rounded-8 bg-surface-gray-2" />
+      </div>
+
+      <div
+        v-else-if="!pending.length"
+        class="mx-auto w-full max-w-md px-6 py-10 text-center"
+        data-decidir-vacio
+      >
+        <span
+          class="lucide-check-check mx-auto block size-10 text-ink-gray-5"
           aria-hidden="true"
         />
-        <DecideCard
-          v-if="top"
-          :key="top.id"
-          ref="topCard"
-          class="relative"
-          :view="top"
-          :state="topState.state"
-          :diff="topState.diff || []"
-          :receipt="topState.receipt"
-          :who="topState.who"
-          :age="ageOf(top)"
-          :money="money"
-          :swipe="busy ? null : swipe"
-          :ways="ways"
-          :passable="passable(top)"
-          :busy="busy"
-          :option="choice[top.id] || ''"
-          @update:option="(key) => (choice[top.id] = key)"
-          @decide="(o) => act(o.negative ? 'no' : 'yes', o)"
-          @later="act('later')"
-          @edit="act('edit')"
-          @pass="act('pass')"
-          @apply-changed="applyChanged"
-          @guard="runGuard"
-        />
+        <p class="title-face mt-3 text-2xl font-semibold text-ink-gray-9">
+          {{ __('Nothing to decide') }}
+        </p>
+        <p v-if="today.regla" class="mt-1 text-sm text-ink-gray-7">
+          {{ __('Your rules decided {0} today', [today.regla]) }}
+        </p>
+        <ul
+          v-if="today.recibos.length"
+          class="mt-6 space-y-2 text-left"
+          data-decidir-recibos
+        >
+          <li
+            v-for="receipt in today.recibos"
+            :key="receipt.accion"
+            class="flex min-h-11 items-center gap-2 rounded-6 bg-surface-gray-1 pl-3 pr-1 text-sm text-ink-gray-8"
+          >
+            <span class="min-w-0 flex-1 truncate">{{
+              receipt.recibo || receipt.resumen
+            }}</span>
+            <button
+              v-if="undoOf(receipt)"
+              type="button"
+              class="press min-h-11 rounded-full px-3 font-medium text-ink-gray-9"
+              @click="undo(receipt)"
+            >
+              {{ __('Undo') }}
+            </button>
+          </li>
+        </ul>
       </div>
 
-      <!-- desk: the record the card is about, and what was decided before -->
-      <aside
-        v-if="wide && top"
-        class="min-w-0 flex-1 space-y-4 overflow-y-auto"
-        data-decidir-registro
-      >
-        <section v-if="antes.length" data-decidir-antes>
-          <h2 class="mb-1 text-sm font-semibold text-ink-gray-8">
-            {{ __('Before') }}
-          </h2>
-          <ul class="space-y-1 text-sm text-ink-gray-8">
-            <li v-for="row in antes" :key="row.name" class="flex gap-2">
-              <span class="min-w-0 flex-1 truncate">{{ row.resumen }}</span>
-              <span class="flex-none text-ink-gray-6">{{
-                row.decidido_por
-              }}</span>
-            </li>
-          </ul>
-        </section>
-        <RecordActivity
-          v-if="recordOf(top)"
-          :key="top.id"
-          :doctype="recordOf(top).doctype"
-          :name="recordOf(top).name"
-          :title="top.title"
-          :currency="top.currency || undefined"
-          :files="false"
-        />
-        <RouterLink
-          v-if="top.url && top.url.startsWith('/crm/')"
-          :to="top.url.slice(4)"
-          class="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-ink-gray-8"
+      <div v-else class="flex min-h-0 flex-1 gap-4 px-4 pb-28 lg:px-6 lg:pb-6">
+        <!-- desk: the list of what waits -->
+        <ul
+          v-if="wide"
+          class="w-72 flex-none space-y-1 overflow-y-auto"
+          :aria-label="__('Waiting')"
+          data-decidir-lista
         >
-          {{ __('Open') }}
-          <span class="lucide-arrow-up-right size-4" aria-hidden="true" />
-        </RouterLink>
-      </aside>
-    </div>
+          <li v-for="card in pending" :key="card.id">
+            <button
+              type="button"
+              class="state-layer flex w-full min-w-0 items-center gap-2 rounded-6 px-3 py-2 text-left text-sm"
+              :class="
+                card.id === top?.id
+                  ? 'bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
+                  : 'text-ink-gray-8'
+              "
+              :aria-current="card.id === top?.id ? 'true' : undefined"
+              @click="bringUp(card.id)"
+            >
+              <span class="min-w-0 flex-1">
+                <span class="block truncate font-medium">{{ card.title }}</span>
+                <span class="block truncate text-xs text-ink-gray-6">{{
+                  card.sourceLabel
+                }}</span>
+              </span>
+              <span v-if="card.amount !== null" class="num flex-none">{{
+                money(card.amount, card.currency)
+              }}</span>
+            </button>
+          </li>
+        </ul>
 
+        <!-- the deck: the card on top and the one under it -->
+        <div
+          class="relative mx-auto w-full max-w-[560px] flex-none self-start"
+          data-decidir-mazo
+        >
+          <!-- the card under the top one: as tall as it, rising as it leaves -->
+          <div
+            v-if="under"
+            :key="under.id"
+            class="pointer-events-none absolute inset-0 overflow-hidden rounded-8"
+            :style="swipe.nextStyle.value"
+            aria-hidden="true"
+          >
+            <DecideCard :view="under" :money="money" />
+          </div>
+          <DecideCard
+            v-if="top"
+            :key="top.id"
+            ref="topCard"
+            class="relative"
+            :view="top"
+            :state="topState.state"
+            :diff="topState.diff || []"
+            :receipt="topState.receipt"
+            :who="topState.who"
+            :age="ageOf(top)"
+            :money="money"
+            :swipe="busy ? null : swipe"
+            :ways="ways"
+            :passable="passable(top)"
+            :busy="busy"
+            :option="choice[top.id] || ''"
+            @update:option="(key) => (choice[top.id] = key)"
+            @decide="(o) => act(o.negative ? 'no' : 'yes', o)"
+            @later="act('later')"
+            @edit="act('edit')"
+            @pass="act('pass')"
+            @apply-changed="applyChanged"
+            @guard="runGuard"
+          />
+        </div>
+
+        <!-- desk: the record the card is about, and what was decided before -->
+        <aside
+          v-if="wide && top"
+          class="min-w-0 flex-1 space-y-4 overflow-y-auto"
+          data-decidir-registro
+        >
+          <section v-if="antes.length" data-decidir-antes>
+            <h2 class="mb-1 text-sm font-semibold text-ink-gray-8">
+              {{ __('Before') }}
+            </h2>
+            <ul class="space-y-1 text-sm text-ink-gray-8">
+              <li v-for="row in antes" :key="row.name" class="flex gap-2">
+                <span class="min-w-0 flex-1 truncate">{{ row.resumen }}</span>
+                <span class="flex-none text-ink-gray-6">{{
+                  row.decidido_por
+                }}</span>
+              </li>
+            </ul>
+          </section>
+          <RecordActivity
+            v-if="recordOf(top)"
+            :key="top.id"
+            :doctype="recordOf(top).doctype"
+            :name="recordOf(top).name"
+            :title="top.title"
+            :currency="top.currency || undefined"
+            :files="false"
+          />
+          <RouterLink
+            v-if="top.url && top.url.startsWith('/crm/')"
+            :to="top.url.slice(4)"
+            class="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-ink-gray-8"
+          >
+            {{ __('Open it') }}
+            <span class="lucide-arrow-up-right size-4" aria-hidden="true" />
+          </RouterLink>
+        </aside>
+      </div>
+    </div>
     <DecisionSheet
       :mode="sheet.mode"
       :view="sheet.view"
@@ -298,7 +298,7 @@ import {
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Button, toast } from 'frappe-ui'
-import { AppBar, ChipGroup, Segmented } from '@/components/ui'
+import { AppBar, FilterChips, Segmented } from '@/components/ui'
 import DecideCard from '@/components/ui/DecideCard.vue'
 import { useSwipeDeck } from '@/components/ui/swipe.js'
 import ApprovalList from '@/components/pendientes/ApprovalList.vue'

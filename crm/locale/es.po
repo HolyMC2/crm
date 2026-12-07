@@ -59071,3 +59071,8 @@ msgstr "Qué hacer"
 #: frontend/src/components/ui/DecideCard.vue
 msgid "You said no"
 msgstr "Dijiste que no"
+
+#: frontend/src/components/ui/DecideCard.vue
+#: frontend/src/pages/Decidir.vue
+msgid "Open it"
+msgstr "Abrir"

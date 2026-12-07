@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/ui@0.5.0 (a5740f1c321b). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
+// Vendored from muelle/workspace/packages/ui@0.5.0 (1d02d11577e1). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
 // The words of DecideCard. They go through the app's translation like every
 // kit string; where the app has none for one of them and the page is in
 // Spanish, the kit's own es-MX word shows. Kept here and not in host.js:
@@ -26,7 +26,7 @@ const ES = {
   'Muelle noticed': 'Muelle vio',
   'Muelle proposes': 'Muelle propone',
   No: 'No',
-  Open: 'Abrir',
+  'Open it': 'Abrir',
   'Pass to': 'Pasar a',
   'Passed to {0}': 'Se la pasaste a {0}',
   Recommended: 'Recomendada',

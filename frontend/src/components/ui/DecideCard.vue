@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.5.0 (a5740f1c321b). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.5.0 (1d02d11577e1). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- One decision, big and visual (the deck) or compact (a chat card): what
        it is, its picture, the money, what the filled button does, and the
@@ -28,6 +28,12 @@
       >{{ hintLabel }}</span
     >
     <header class="ui-decide-head">
+      <span
+        v-if="view.hero && view.hero.kind === 'initials' && view.hero.initials"
+        class="ui-decide-disc"
+        aria-hidden="true"
+        >{{ view.hero.initials }}</span
+      >
       <span class="ui-decide-source">{{ sourceText }}</span>
       <span v-if="age" class="ui-decide-age">{{ age }}</span>
       <span v-if="state === 'editada'" class="ui-decide-flag">{{ t('Edited') }}</span>
@@ -38,12 +44,12 @@
 
     <slot name="face">
       <div
-        v-if="size === 'full' && view.hero && view.hero.kind !== 'none'"
+        v-if="size === 'full' && bigHero"
         class="ui-decide-hero"
         :data-kind="view.hero.kind"
       >
         <img
-          v-if="view.hero.kind === 'photo' && !broken.has(view.hero.images[0])"
+          v-if="view.hero.kind === 'photo'"
           :src="view.hero.images[0]"
           alt=""
           loading="lazy"
@@ -67,7 +73,6 @@
             :style="{ height: `${Math.max(6, (bar / maxBar) * 100)}%` }"
           />
         </span>
-        <span v-else class="ui-decide-initials">{{ view.hero.initials }}</span>
       </div>
     </slot>
 
@@ -166,7 +171,7 @@
           data-decide="open"
           @click="$emit('open', receipt)"
         >
-          {{ t('Open') }}
+          {{ t('Open it') }}
         </button>
       </span>
     </div>
@@ -397,6 +402,13 @@ const reason = computed(() => props.view.why || props.view.detail || '')
 const long = computed(() => reason.value.length > 140 || reason.value.split('\n').length > 3)
 const lines = computed(() => (open.value ? props.view.lines : props.view.visibleLines) || [])
 const maxBar = computed(() => Math.max(1, ...(props.view.hero?.bars || [])))
+// the big picture area is for a photo that loads, a collage or the bars; initials are a disc
+const bigHero = computed(() => {
+  const hero = props.view.hero
+  if (!hero) return false
+  if (hero.kind === 'photo') return !broken.has(hero.images[0])
+  return hero.kind === 'collage' || hero.kind === 'bars'
+})
 const blocked = computed(() => {
   const guard = props.view.guard
   if (props.state !== 'bloqueada' && !guard) return null
@@ -547,15 +559,16 @@ defineExpose({ root })
   grid-template-rows: 1fr 1fr;
   gap: 2px;
 }
-.ui-decide-initials {
+.ui-decide-disc {
   display: grid;
   place-items: center;
-  width: 5rem;
-  height: 5rem;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
   border-radius: 9999px;
   background: var(--muelle-surface-container-highest);
   color: var(--muelle-ink-gray-7);
-  font-size: 1.75rem;
+  font-size: var(--muelle-text-xs, 0.75rem);
   font-weight: 600;
 }
 .ui-decide-bars {
