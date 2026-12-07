@@ -121,11 +121,14 @@
             </div>
           </div>
         </div>
-        <p class="mt-1 flex justify-between text-xs text-ink-gray-6">
+        <div
+          class="mt-1 flex justify-between text-xs text-ink-gray-6"
+          aria-hidden="true"
+        >
           <span>{{ diaCorto(chart.bars[0]?.fecha) }}</span>
           <span>{{ pisoTexto(data.piso, fmt) }}</span>
           <span>{{ diaCorto(last?.fecha) }}</span>
-        </p>
+        </div>
       </section>
 
       <ul
@@ -263,13 +266,10 @@
       <!-- The expenses that repeat each month: the owner answers once. -->
       <section
         v-if="data.recurrentes.length"
-        class="mt-4 flex-none"
+        class="mx-4 mt-4 flex-none rounded-7 bg-surface-gray-1"
         aria-label="Gastos que se repiten"
         data-pronostico-recurrentes
       >
-        <h2 class="px-4 pb-1 text-sm font-semibold text-ink-gray-7">
-          Gastos que se repiten
-        </h2>
         <ul class="divide-y divide-outline-gray-1">
           <li
             v-for="g in data.recurrentes"
@@ -568,9 +568,19 @@ async function load() {
   }
 }
 
-function pickDias(value) {
+// The owner's choice is remembered: the page opens on it next time.
+async function pickDias(value) {
   dias.value = value
-  load()
+  if (!data.value?.can_edit || value === data.value.ajustes?.horizonte)
+    return load()
+  loading.value = true
+  try {
+    await save('guardar', { cambios: { horizonte: value }, dias: value })
+  } catch (e) {
+    error.value = errorText(e)
+  } finally {
+    loading.value = false
+  }
 }
 
 async function save(method, args) {

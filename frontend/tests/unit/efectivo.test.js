@@ -2590,7 +2590,7 @@ describe('pronostico', () => {
     expect(ritmoPct({ pronostico: 1 })).toBe(null)
     expect(
       gastoTexto({ monto: 12000, dia: 5, estado: 'sugerido', meses: 3 }, fmt),
-    ).toBe('$12000 el día 5, 3 meses seguidos')
+    ).toBe('¿Se repite cada mes? $12000 el día 5, 3 meses seguidos')
   })
 
   describe('Pronostico page', () => {

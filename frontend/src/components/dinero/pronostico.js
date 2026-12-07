@@ -126,6 +126,6 @@ export function gastoTexto(g, fmt) {
   const when = g.dia ? ` el día ${g.dia}` : ''
   if (g.estado === 'descartado') return 'No cuenta'
   if (g.estado === 'sugerido')
-    return `${fmt(g.monto)}${when}, ${g.meses || 3} meses seguidos`
+    return `¿Se repite cada mes? ${fmt(g.monto)}${when}, ${g.meses || 3} meses seguidos`
   return `${fmt(g.monto)}${when} cada mes`
 }
