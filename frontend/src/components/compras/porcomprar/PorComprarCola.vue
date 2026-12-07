@@ -280,7 +280,7 @@
               aria-hidden="true"
             >
               <span>{{ __('Product', null, 'PorComprar') }}</span>
-              <span>{{ __('Lasts', null, 'PorComprar') }}</span>
+              <span>{{ __('Runs out', null, 'PorComprar') }}</span>
               <span class="text-right">{{ soldLabel }}</span>
               <span class="text-right">{{
                 __('Left', null, 'PorComprar')
@@ -544,7 +544,7 @@ const soldLabel = computed(() =>
 const sortChips = computed(() => [
   {
     value: 'alcanza',
-    label: __('Lasts', null, 'PorComprar'),
+    label: __('Runs out', null, 'PorComprar'),
     icon: 'lucide-hourglass',
   },
   { value: 'vendido', label: soldLabel.value, icon: 'lucide-shopping-bag' },

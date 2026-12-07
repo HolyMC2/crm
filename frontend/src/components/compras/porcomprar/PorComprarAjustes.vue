@@ -1,7 +1,8 @@
 <template>
   <!-- Everything the queue reads from the owner, in one sheet: the switch,
        how many weeks of sales, how often the shop orders, the default
-       delivery days, where purchases arrive, which groups and stores. -->
+       delivery days, whether last year's seasons count, where purchases
+       arrive, which groups and stores. -->
   <BottomSheet
     :open="open"
     :aria-label="__('Muelle proposes what to buy', null, 'PorComprar')"
@@ -69,6 +70,30 @@
           v-model="form.lead"
           :label="__('Delivery', null, 'PorComprar')"
           data-pc-entrega-ajuste
+        />
+      </div>
+      <div
+        v-if="form.seasons !== null"
+        class="flex min-h-14 items-center gap-3"
+        data-pc-temporadas
+      >
+        <span class="min-w-0 flex-1">
+          <span class="block text-base text-ink-gray-9">{{
+            __('Seasons from last year', null, 'PorComprar')
+          }}</span>
+          <span
+            v-if="form.seasons && view?.season_ready === false"
+            class="block text-sm text-ink-gray-6"
+            data-pc-temporadas-espera
+            >{{
+              __('Counts once the shop has a year of sales', null, 'PorComprar')
+            }}</span
+          >
+        </span>
+        <AjustesSwitch
+          v-model="form.seasons"
+          :label="__('Seasons from last year', null, 'PorComprar')"
+          data-pc-temporadas-switch
         />
       </div>
       <div
@@ -236,6 +261,8 @@ function formOf(data) {
     // a supplier's price list is old after these days; null on a server
     // that does not keep them yet
     list_days: data.list_days == null ? null : Number(data.list_days) || 30,
+    // «Temporadas»: null on a server that does not keep it yet
+    seasons: data.seasons == null ? null : Boolean(data.seasons),
     receive_at: data.receive_at || '',
     groups: [...(data.groups || [])],
     warehouses: [...(data.warehouses || [])],
@@ -272,6 +299,7 @@ async function save() {
       warehouses: f.warehouses,
       ...(view.value?.asks_receive_at ? { receive_at: f.receive_at } : {}),
       ...(f.list_days !== null ? { list_days: f.list_days } : {}),
+      ...(f.seasons !== null ? { seasons: f.seasons ? 1 : 0 } : {}),
     })
     emit('saved', view.value)
   } catch (error) {

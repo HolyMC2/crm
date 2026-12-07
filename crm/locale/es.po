@@ -58199,3 +58199,27 @@ msgstr "El número que mandó el código no está en la ficha de {0}: toca «No 
 
 msgid "Who confirmed it"
 msgstr "Quién lo confirmó"
+#: frontend/src/components/compras/porcomprar/porComprar.js
+msgctxt "PorComprar"
+msgid "Runs out {0}"
+msgstr "Se acaba {0}"
+
+#: frontend/src/components/compras/porcomprar/PorComprarCola.vue
+msgctxt "PorComprar"
+msgid "Runs out"
+msgstr "Se acaba"
+
+#: frontend/src/components/compras/porcomprar/PorComprarAjustes.vue
+msgctxt "PorComprar"
+msgid "Seasons from last year"
+msgstr "Temporadas del año pasado"
+
+#: frontend/src/components/compras/porcomprar/PorComprarAjustes.vue
+msgctxt "PorComprar"
+msgid "Counts once the shop has a year of sales"
+msgstr "Cuenta cuando la tienda cumpla un año de ventas"
+
+#: frontend/src/components/productos/ProductInsights.vue
+msgctxt "Productos"
+msgid "No sales here in {0} weeks"
+msgstr "Sin ventas aquí en {0} semanas"

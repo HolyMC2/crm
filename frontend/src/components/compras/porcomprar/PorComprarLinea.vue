@@ -58,13 +58,18 @@
       <span>
         <span
           v-if="pill"
-          :class="[PILL, pill.kind === 'agotado' ? PILL_OUT : PILL_SOFT]"
+          :class="[
+            PILL,
+            pill.kind === 'agotado' || pill.kind === 'pide'
+              ? PILL_OUT
+              : PILL_SOFT,
+          ]"
           :data-pc-pill="pill.kind"
           ><span
-            v-if="pill.kind === 'dias'"
+            v-if="pill.kind === 'dias' || pill.kind === 'pide'"
             class="lucide-hourglass size-3.5"
             aria-hidden="true"
-          />{{ pill.label }}</span
+          />{{ pill.short || pill.label }}</span
         >
       </span>
       <span class="num text-right tabular-nums">{{ qty(line.sold) }}</span>
@@ -185,10 +190,15 @@
       >
         <span
           v-if="pill"
-          :class="[PILL, pill.kind === 'agotado' ? PILL_OUT : PILL_SOFT]"
+          :class="[
+            PILL,
+            pill.kind === 'agotado' || pill.kind === 'pide'
+              ? PILL_OUT
+              : PILL_SOFT,
+          ]"
           :data-pc-pill="pill.kind"
           ><span
-            v-if="pill.kind === 'dias'"
+            v-if="pill.kind === 'dias' || pill.kind === 'pide'"
             class="lucide-hourglass size-3.5"
             aria-hidden="true"
           />{{ pill.label }}</span

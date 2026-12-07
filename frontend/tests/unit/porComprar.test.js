@@ -20,6 +20,7 @@ import {
   pillOf,
   proposedCount,
   putLines,
+  shortDay,
 } from '@/components/compras/porcomprar/porComprar'
 import {
   createPliegue,
@@ -651,6 +652,14 @@ describe('porComprar', () => {
       expect(
         pillOf(line({ state: 'dias', cover_days: 5, minimum: 3 })).label,
       ).toBe('5 days')
+      // the model's day: red when the order cannot wait past today
+      const soon = { state: 'dias', cover_days: 3, runs_out: '2026-12-10' }
+      expect(pillOf(line({ ...soon, order_now: true }))).toMatchObject({
+        kind: 'pide',
+        label: `Runs out ${shortDay('2026-12-10')}`,
+        short: shortDay('2026-12-10'),
+      })
+      expect(pillOf(line({ ...soon, order_now: false })).kind).toBe('dias')
     })
 
     it('the search finds a product or a supplier', () => {

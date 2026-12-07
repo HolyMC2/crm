@@ -90,13 +90,22 @@ export function lineQty(line, typed = {}) {
   return Number(line.qty) || 0
 }
 
-/** The pill: «Agotado», «mín N» when the minimums ask, else «N días». */
+/** The pill: «Agotado», «mín N» when the minimums ask, else the day it runs
+ *  out («Se acaba 10 dic», red when the order cannot wait past today: the
+ *  round's «pide hoy»), else «N días» from a server without the day. */
 export function pillOf(line) {
   if (line.state === 'agotado')
     return { kind: 'agotado', label: tr('Out of stock') }
   if (line.state === 'min')
     return { kind: 'min', label: tr('min {0}', [qty(line.minimum)]) }
   if (line.cover_days === null || line.cover_days === undefined) return null
+  if (line.runs_out)
+    return {
+      kind: line.order_now ? 'pide' : 'dias',
+      label: tr('Runs out {0}', [shortDay(line.runs_out)]),
+      // the table's column already says «Se acaba»
+      short: shortDay(line.runs_out),
+    }
   return {
     kind: 'dias',
     label:

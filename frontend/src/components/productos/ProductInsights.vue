@@ -1,9 +1,10 @@
 <template>
   <!-- «Cómo se vende» (Shell D4.2, DD9): what neither Producto nor Mercado's
-       card showed. How much sold in 30 and 90 days, the last sale and the
-       last purchase, how long each store's stock lasts at that pace (with
-       «Reordenar» where it is short), the margin by month for who may see
-       cost, and the channels the product is offered on. -->
+       card showed. How much sold in 30 and 90 days, when it runs out and when
+       to order it, the last sale and the last purchase, how long each store's
+       stock lasts at that pace (with «Reordenar» where it is short), the
+       margin by month for who may see cost, and the channels the product is
+       offered on. -->
   <section
     id="ventas-ritmo"
     class="scroll-mt-4 rounded-7 border border-outline-gray-2 bg-surface-base"
@@ -37,6 +38,19 @@
       </div>
     </div>
     <ul class="divide-y divide-outline-gray-1 border-t border-outline-gray-1">
+      <!-- When it runs out and when to order: the shop's one stock model,
+           the words the round, the assistant and Por comprar use. -->
+      <li v-if="forecast" data-insights-pronostico>
+        <ListRow
+          to="/compras"
+          :icon="forecast.icon"
+          :title="forecast.title"
+          :subtitle="forecast.subtitle"
+          :subtitle-lines="2"
+          :meta="forecast.meta"
+          :meta-tone="forecast.urgent ? 'danger' : ''"
+        />
+      </li>
       <li v-for="event in events" :key="event.key">
         <ListRow
           :to="event.to"
@@ -251,6 +265,23 @@ const events = computed(() => {
   return out
 })
 
+// the model's line (doco product_insights.forecast): «Se te acaba X el …;
+// pide hoy», why, and what to order
+const forecast = computed(() => {
+  const model = props.insights.pronostico
+  if (!model?.frase) return null
+  const urgent = Boolean(model.order_now) || Number(model.short_days) > 0
+  return {
+    urgent,
+    icon: urgent ? 'lucide-alarm-clock' : 'lucide-hourglass',
+    title: model.frase,
+    subtitle: model.razon,
+    meta: model.proposed
+      ? __('Order {0}', [formatQty(model.qty, model.uom)], CTX)
+      : '',
+  }
+})
+
 const stockBy = computed(
   () => new Map(props.stock.map((row) => [row.warehouse, row])),
 )
@@ -267,7 +298,13 @@ const coverRows = computed(() =>
     let text
     if (row.days === 0) text = __('Out of stock', null, CTX)
     else if (row.days === null || row.days === undefined)
-      text = __('No sales here in 90 days', null, CTX)
+      text = props.insights.pronostico?.weeks
+        ? __(
+            'No sales here in {0} weeks',
+            [props.insights.pronostico.weeks],
+            CTX,
+          )
+        : __('No sales here in 90 days', null, CTX)
     else if (row.days > 365) text = __('More than a year', null, CTX)
     else text = __('About {0} days', [row.days], CTX)
     if (Number(source.reorder_level) > 0)

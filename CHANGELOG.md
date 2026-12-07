@@ -10,6 +10,12 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Who is asked:** a person a record is assigned to (Frappe's assignment, «Pedir aprobación») joins its open room at once (`crm.salas.jobs.assignment_changed`, ToDo `on_update`), no longer at the record's next save. «Created by» is the person the assistant made the record for; the room's assistant never joins as a person.
 - A record type closed by a switch reads as the switch («Se cierra: Deshabilitado», was «Encendido»). A saved source of an app no longer installed leaves the rule quietly instead of blocking the owner's next save.
 - Tests: `test_salas.py` +2 (an app's preset and source, the assistant kept out, the assigned person at once, who confirmed a quotation as it is confirmed, a vanished source, the switch's label; the pure rules). es.po: «Quién lo confirmó».
+## 2026-12-07 — When a product runs out, in Por comprar and Producto; «Temporadas del año pasado» (lane pronostico-inventario, with doco and boat; not deployed)
+
+- **Compras › Por comprar:** each line's pill says the day it runs out («Se acaba 10 dic», the table's column «Se acaba»), red when the order cannot wait past today: the round's «pide hoy». The sort chip reads «Se acaba».
+- **Por comprar › ajustes:** «Temporadas del año pasado» switch (off by default): the pace counts last year's same weeks; until the shop has a year of sales it says «Cuenta cuando la tienda cumpla un año de ventas». The owner bot sets it too (`ajustes_por_comprar`).
+- **Producto › Cómo se vende:** a first row with the stock model's sentence («Se te acaba X el jueves 10 dic; pide hoy»), why (the pace, the season, what is left and coming, the supplier's days) and «Pedir N», linking to Compras; each store's days are at the shop's «Ventas de» weeks. Server: doco `pronostico/inventario`.
+- Tests: `porComprar.test.js` (the pill's day, red when it is today). es.po entries in the same lane.
 
 ## 2026-12-07 — Tu dinero > Pronóstico: the next 7 or 30 days of money and the month's sales against its goal (lane pronostico-caja-ventas, with doco and boat; not deployed)
 
