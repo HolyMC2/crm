@@ -11,6 +11,7 @@ import { createPinia } from 'pinia'
 import { createDialog } from './utils/dialogs'
 import { initSocket } from './socket'
 import router from './router'
+import { setAppRouter } from './utils/appRouter'
 import { listenForPushNavigation } from './utils/pushNavigate'
 import { installTelemetry } from './utils/startupTelemetry'
 import {
@@ -21,6 +22,8 @@ import {
 import { loadShell } from './composables/muelleShell'
 import translationPlugin from './translation'
 import App from './App.vue'
+
+setAppRouter(router)
 
 // A signed-in page shows the shell chrome on every route and the chrome needs
 // the boot: both start with the entry instead of after the mount has rendered

@@ -4,7 +4,7 @@ import { getClassNames, createDocProxy } from '@/utils/scriptHelpers'
 import { renderFieldLayoutDialog } from '@/utils/renderFieldLayoutDialog'
 import { call, createListResource, toast } from 'frappe-ui'
 import { reactive } from 'vue'
-import router from '@/router'
+import { appRouter } from '@/utils/appRouter'
 
 const doctypeScripts = reactive({})
 const fileScriptModules = import.meta.glob('../doctypes/*/*.js')
@@ -70,7 +70,7 @@ export function getScript(doctype, view = 'Form') {
     helpers.createDialog = $dialog
     helpers.toast = toast
     helpers.socket = $socket
-    helpers.router = router
+    helpers.router = appRouter()
     helpers.call = call
     helpers.formDialog = renderFieldLayoutDialog
 

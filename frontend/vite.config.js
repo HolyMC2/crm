@@ -18,6 +18,11 @@ const STYLES = /\.(css|scss|sass|less|styl|stylus|pcss|postcss|sss)(\?|$)/
 // ignore, so phones on iOS 15 lose every breakpoint.
 // scripts/verify-bundle-budget.mjs fails a build that ships range syntax.
 const BROWSERS = ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14']
+// Modules that stay in the entry chunk (see codeSplitting below).
+const ENTRY_ONLY = /[\\/]src[\\/](main|router)\.js$/
+// Vite's module for index.html: the entry chunk keeps it, so the page starts main.js
+// from there and the boot chunk never names the app chunk.
+const HTML_ENTRY = /\.html(?:$|\?)/
 
 // https://vitejs.dev/config/
 export default defineConfig(async () => {
@@ -191,7 +196,24 @@ export default defineConfig(async () => {
             // Everything the entry imports statically ships as one chunk.
             // Automatic splitting cuts out each module the entry shares with
             // a lazy page, and the first load pays gzip once per file.
-            groups: [{ name: 'boot', tags: ['$initial'] }],
+            // main.js and the route table stay in the entry chunk: the table
+            // names every page's file, and page chunks import the boot chunk,
+            // so a boot chunk holding it would take a new name with any page
+            // change and rename every page with it (utils/appRouter.js).
+            groups: [
+              {
+                name: 'app',
+                test: ENTRY_ONLY,
+                priority: 2,
+                includeDependenciesRecursively: false,
+              },
+              {
+                name: 'boot',
+                tags: ['$initial'],
+                test: (id) => !ENTRY_ONLY.test(id) && !HTML_ENTRY.test(id),
+                priority: 1,
+              },
+            ],
             // Shared chunks under 8 KB of transformed source are copied into
             // the chunks that import them instead of loading as files of
             // their own (SPEC §4: ≤ 60 scripts on a daily route). Rolldown's

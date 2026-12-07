@@ -14,6 +14,18 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 
 - **Agenda** (`AssistantAgenda.vue`, `assistantAgenda.js`): an encargo with steps lists them with their state (done, current, pending, skipped; the current one stands out); a waiting one says what for («Esperando tu respuesta: «…»», «Esperando que decidas una tarjeta», «Esperando que llegue: …», «Esperando la fecha», «Pospuesto: sin respuesta en una semana») and offers «Seguir», which has the assistant work it now (doco `encargo_accion` `seguir`); a stopped one shows why, with «Seguir». Waiting and put-off rows group under «Esperando» and never count as due. The record an encargo is about opens again (the server now sends `registro`).
 - **Tests:** `assistantWorkspace.test.js` (+2: grouping, waiting reasons and the step marks; the row's checklist, its reason and «Seguir»). es.po: 7 entries, context `Encargo`.
+## 2026-12-07 — Phones keep the app's files across a deploy (lane agenda-rapida; not deployed)
+
+- **Before:** a one-string change to one page gave 653 of 675 script files new names (13.6 of 14.7 MB). All start-up code shipped as one shared chunk that also held the route table. The table names every page's file, and 648 page chunks import that chunk. So after every roll, every phone downloaded the whole app again. On the phone profile, Hoy's first open costs 2.3 s and 920 KB, against 1.4 s and 23 KB once cached.
+- **Now:**
+  - `main.js` and `router.js` ship as their own `app` chunk, which only the entry names (`vite.config.js` codeSplitting, `ENTRY_ONLY` and `HTML_ENTRY`).
+  - The session store, onboarding and doctype scripts read the router through `utils/appRouter.js` instead of importing `@/router`.
+  - The same one-string change now renames 3 files: the page, `app` (65 KB) and the entry stub.
+- **Guard:** `scripts/verify-stable-chunks.mjs` runs in `npm run build` and fails when any chunk other than the entry names the `app` chunk.
+- **Build checks:** entry JS 161.9 KB gzip (budget 180); 11 daily routes within 60 files; nothing precached.
+- **Tests:** the 17 unit files that touch the router, session, onboarding and the persona key pass (1,071 tests). `crmOnboarding.test.js` stubs `utils/appRouter` instead.
+- **Agenda (the lane's first question):** measured, no change needed. On the phone profile on 12-07, the drawer, date picker, a day, an event, and the month and week taps paint in 48–144 ms; on 11-06 they took 330–360 ms.
+
 ## 2026-12-07 — Pendientes decides a card in place (lane decidir-puerta, with doco; not deployed)
 
 - «Por aprobar» rows that carry a deck card (doco `pendientes/mesa`) show the card's options as buttons, the recommended one filled, plus «Después» (back tomorrow at the person's hour). An option that needs a reason opens the «No aprobar» dialog (`DeclineDialog` takes a `submit`). A send or a confirmation says «Se hace en unos segundos» with «Deshacer» while it waits; a decision that can be undone offers «Deshacer» (`useAprobaciones.cardActions`, `decisionArgs`, `decisionOutcome`). Rows without a card keep «Aprobar en <pantalla>». A decision that waited its moment and then failed shows «No se hizo» (realtime `mesa_decision`) and the list reloads.

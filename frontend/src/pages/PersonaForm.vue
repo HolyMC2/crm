@@ -19,7 +19,7 @@ import { call, usePageMeta } from 'frappe-ui'
 import { useTelemetry } from '@framework/ui'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { PERSONA_DONE_KEY } from '@/router'
+import { PERSONA_DONE_KEY } from '@/utils/personaBoot'
 
 const router = useRouter()
 const { capture } = useTelemetry()

@@ -91,10 +91,9 @@ vi.mock('@/stores/statuses', () => ({
     statusOptions: () => [{ value: 'New', label: 'New' }],
   }),
 }))
-vi.mock('@/router', () => ({
-  get default() {
-    return fixture.router
-  },
+vi.mock('@/utils/appRouter', () => ({
+  appRouter: () => fixture.router,
+  setAppRouter() {},
 }))
 vi.mock('@/composables/useBroadcast', () => ({
   useBroadcast: () => ({ send: fixture.send }),

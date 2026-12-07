@@ -10,7 +10,7 @@ import { useBroadcast } from '@/composables/useBroadcast'
 import { showSettings, activeSettingsPage } from '@/composables/settings'
 import { showChangePasswordModal } from '@/composables/modals'
 import { onboardingOwner } from '@/composables/onboardingOwner'
-import router from '@/router'
+import { appRouter } from '@/utils/appRouter'
 import SquareAsterisk from '@/components/Icons/SquareAsterisk.vue'
 import LeadsIcon from '@/components/Icons/LeadsIcon.vue'
 import InviteIcon from '@/components/Icons/InviteIcon.vue'
@@ -86,7 +86,7 @@ export function useCrmOnboarding() {
       completed: false,
       onClick: () => {
         minimize.value = true
-        router.push({ name: 'Leads' })
+        appRouter().push({ name: 'Leads' })
         send('trigger_lead_create', true)
         capture('onboarding_step_clicked_create_first_lead')
       },
@@ -123,9 +123,9 @@ export function useCrmOnboarding() {
 
             let lead = await getFirstLead()
             if (lead) {
-              router.push({ name: 'Lead', params: { leadId: lead } })
+              appRouter().push({ name: 'Lead', params: { leadId: lead } })
             } else {
-              router.push({ name: 'Leads' })
+              appRouter().push({ name: 'Leads' })
             }
           },
         }
@@ -143,13 +143,13 @@ export function useCrmOnboarding() {
         capture('onboarding_step_clicked_create_first_task')
 
         if (deal) {
-          router.push({
+          appRouter().push({
             name: 'Deal',
             params: { dealId: deal },
             hash: '#tasks',
           })
         } else {
-          router.push({ name: 'Tasks' })
+          appRouter().push({ name: 'Tasks' })
         }
       },
     },
@@ -164,13 +164,13 @@ export function useCrmOnboarding() {
         capture('onboarding_step_clicked_create_first_note')
 
         if (deal) {
-          router.push({
+          appRouter().push({
             name: 'Deal',
             params: { dealId: deal },
             hash: '#notes',
           })
         } else {
-          router.push({ name: 'Notes' })
+          appRouter().push({ name: 'Notes' })
         }
       },
     },
@@ -186,13 +186,13 @@ export function useCrmOnboarding() {
         capture('onboarding_step_clicked_add_first_comment')
 
         if (deal) {
-          router.push({
+          appRouter().push({
             name: 'Deal',
             params: { dealId: deal },
             hash: '#comments',
           })
         } else {
-          router.push({ name: 'Leads' })
+          appRouter().push({ name: 'Leads' })
         }
       },
     },
@@ -208,13 +208,13 @@ export function useCrmOnboarding() {
         capture('onboarding_step_clicked_send_first_email')
 
         if (deal) {
-          router.push({
+          appRouter().push({
             name: 'Deal',
             params: { dealId: deal },
             hash: '#emails',
           })
         } else {
-          router.push({ name: 'Leads' })
+          appRouter().push({ name: 'Leads' })
         }
       },
     },
@@ -238,13 +238,13 @@ export function useCrmOnboarding() {
 
             let deal = await getFirstDeal()
             if (deal) {
-              router.push({
+              appRouter().push({
                 name: 'Deal',
                 params: { dealId: deal },
                 hash: '#activity',
               })
             } else {
-              router.push({ name: 'Leads' })
+              appRouter().push({ name: 'Leads' })
             }
           },
         }

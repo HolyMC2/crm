@@ -22,12 +22,11 @@ import { legacyIdentityRoute, safeIntendedRoute } from '@/utils/shellRoutes'
 import { sessionEnded } from '@/utils/sessionGuard'
 import { legacyTasksRoute } from '@/composables/usePendientesRoutes'
 import { prefetchHoy } from '@/utils/hoyPrefetch'
-import { bootPersonaCaptured } from '@/utils/personaBoot'
+import { PERSONA_DONE_KEY, bootPersonaCaptured } from '@/utils/personaBoot'
 // Before createWebHistory: the sheets' popstate gate must run before the router's.
 import '@/components/ui/sheetGate'
 
 let personaChecked = false
-export const PERSONA_DONE_KEY = 'crm_persona_captured'
 
 async function shouldCapturePersona() {
   // Client-side flag guards against re-prompting if the server persist failed.

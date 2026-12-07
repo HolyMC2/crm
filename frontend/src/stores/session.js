@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { createResource } from 'frappe-ui'
-import router from '@/router'
+import { appRouter } from '@/utils/appRouter'
 import { ref, computed } from 'vue'
 import { safeIntendedRoute } from '@/utils/shellRoutes'
 
@@ -25,7 +25,7 @@ export const sessionStore = defineStore('crm-session', () => {
     onSuccess() {
       user.value = sessionUser()
       login.reset()
-      router.replace({ path: '/' })
+      appRouter().replace({ path: '/' })
     },
   })
 
