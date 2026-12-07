@@ -370,6 +370,7 @@ scheduler_events = {
 		"crm.integrations.webhooks.purge",
 		"crm.inbox.csat.expire_due",
 		"crm.salas.jobs.archive_closed_rooms",
+		"crm.api.webchat.purge_old_files",
 	],
 	"weekly": ["crm.api.event.trigger_weekly_event_notifications"],
 	"daily_long": ["crm.lead_syncing.background_sync.sync_leads_from_sources_daily"],

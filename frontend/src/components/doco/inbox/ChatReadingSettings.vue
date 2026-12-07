@@ -65,8 +65,9 @@
             data-chat-reading-leer
             @update:model-value="(v) => saveLine(l, { leer: v })"
           />
+          <!-- Only a line that tells the customer by itself (doco's `avisa`). -->
           <Switch
-            v-if="l.leer"
+            v-if="l.leer && l.avisa !== false"
             :model-value="l.acuse_al_instante"
             label="Avisar al cliente al instante"
             :disabled="!data.puede_cambiar || busy"

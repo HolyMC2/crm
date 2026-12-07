@@ -249,6 +249,63 @@ class TestWebchat(unittest.TestCase):
 			self.failure(429, lambda: self.upload(self.JPEG + b"seventh"))["reason"], "rate_limited"
 		)
 
+	def test_upload_channel_day_of_bytes_holds(self):
+		with patch.object(api, "CHANNEL_FILE_BYTES_A_DAY", 2 * (len(self.JPEG) + 1)):
+			self.upload(self.JPEG + b"1")
+			self.upload(self.JPEG + b"2", request_id="second")
+			# a replay stores nothing and spends nothing
+			self.assertTrue(self.upload(self.JPEG + b"2", request_id="second")["replayed"])
+			self.assertEqual(
+				self.failure(429, lambda: self.upload(self.JPEG + b"3"))["reason"], "rate_limited"
+			)
+		self.assertEqual(frappe.db.count(api.MESSAGE, {"session": self.session().name}), 2)
+
+	def test_old_files_leave_the_site_unless_an_app_still_uses_them(self):
+		old, kept = (self.upload(self.JPEG + bytes([n]))["message"]["id"] for n in (1, 2))
+		recent = self.upload(self.JPEG + b"3")["message"]["id"]
+		for name in (old, kept):
+			frappe.db.set_value(
+				api.MESSAGE,
+				name,
+				"creation",
+				now_datetime() - timedelta(days=api.FILE_DAYS + 1),
+				update_modified=False,
+			)
+		real_hooks, real_attr = frappe.get_hooks, frappe.get_attr
+		asked = []
+
+		def in_use(names):
+			asked.extend(names)
+			return [kept]
+
+		with (
+			patch.object(
+				frappe,
+				"get_hooks",
+				lambda hook=None, *a, **k: ["fictional.in_use"]
+				if hook == api.FILE_IN_USE_HOOK
+				else real_hooks(hook, *a, **k),
+			),
+			patch.object(
+				frappe, "get_attr", lambda path: in_use if path == "fictional.in_use" else real_attr(path)
+			),
+		):
+			api.purge_old_files()
+		self.assertEqual(sorted(asked), sorted([old, kept]))
+		self.assertFalse(frappe.db.get_value(api.MESSAGE, old, "attach"))
+		self.assertEqual(frappe.db.count("File", {"attached_to_name": old}), 0)
+		for name in (kept, recent):
+			self.assertTrue(frappe.db.get_value(api.MESSAGE, name, "attach"))
+			self.assertEqual(frappe.db.count("File", {"attached_to_name": name}), 1)
+		# staff still see what it was; the visitor's own copy is gone
+		thread = {m["id"]: m for m in api_conversation_threads.get_history(self.conversation())["messages"]}
+		self.assertEqual(
+			(thread[old]["content_type"], thread[old]["content"], thread[old]["attach"]),
+			("image", "Imagen", None),
+		)
+		self.assertTrue(thread[kept]["attach"])
+		self.failure(403, lambda: self.media(old))
+
 	def send(self, text="Fictional customer text", request_id=None, **overrides):
 		return self.rpc(
 			"send",

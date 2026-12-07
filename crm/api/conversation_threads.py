@@ -343,11 +343,14 @@ def _message(scope, metadata):
 		)
 		direction, content = row.direction, row.text
 		# A visitor's photo or PDF is a private File only its message holds: staff read it through
-		# webchat_file, which authorizes the conversation like this history did.
-		kind = row.get("content_type") if row.get("attach") else None
+		# webchat_file, which authorizes the conversation like this history did. One the site no longer
+		# keeps (crm.api.webchat.purge_old_files) still says what it was.
+		kind = row.get("content_type") if row.get("content_type") in ("image", "document") else None
 		row.update(
 			{
-				"attach": webchat_file_url(row.conversation, metadata.name) if kind else None,
+				"attach": webchat_file_url(row.conversation, metadata.name)
+				if kind and row.get("attach")
+				else None,
 				"content_type": kind or "text",
 				"status": "",
 			}

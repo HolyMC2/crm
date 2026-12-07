@@ -681,10 +681,18 @@ describe('chatReadingSettings', () => {
         provider: 'Webchat',
         nombre: 'Chat de Tienda',
         adjuntos: true,
+        avisa: false,
       })
       await mount({ ...AJUSTES, idiomas: [], lineas: [line('Ventas'), chat] })
       const switches = host.querySelectorAll('[data-chat-reading-adjuntos]')
       expect(switches).toHaveLength(1)
+      // the web chat does not tell the visitor by itself: no «avisar al instante» on its row
+      expect(host.querySelectorAll('[data-chat-reading-acuse]')).toHaveLength(1)
+      expect(
+        host.querySelector(
+          `[data-chat-reading-linea="${chat.linea}"] [data-chat-reading-acuse]`,
+        ),
+      ).toBeNull()
       expect(
         host.querySelector(`[data-chat-reading-linea="${chat.linea}"]`)
           .textContent,

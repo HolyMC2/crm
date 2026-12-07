@@ -30,6 +30,12 @@ MAX_BODY_BYTES = 16 * 1024
 # A photo or PDF the visitor sends: its own bytes say what it is; nothing else is kept.
 MAX_FILE_BYTES = 8 * 1024 * 1024
 MAX_UPLOAD_BYTES = MAX_FILE_BYTES + MAX_BODY_BYTES
+# Anyone with a browser opens a session, so a channel's visitors store at most this much a day and their
+# files leave the site after FILE_DAYS (the message keeps what it was and what was read in it).
+CHANNEL_FILE_BYTES_A_DAY = 256 * 1024 * 1024
+FILE_DAYS = 30
+# Apps whose records still point at a visitor's file: f(message names) -> the names whose file stays.
+FILE_IN_USE_HOOK = "crm_webchat_file_in_use"
 FILE_KINDS = {
 	"image/jpeg": ("image", "jpg"),
 	"image/png": ("image", "png"),
@@ -67,6 +73,10 @@ _VISITOR_PATHS = {
 }
 _RATE_SCRIPT = (
 	"local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end; return n"
+)
+_SPEND_SCRIPT = (
+	"local n=redis.call('INCRBY',KEYS[1],ARGV[2]); "
+	"if redis.call('TTL',KEYS[1])<0 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end; return n"
 )
 
 
@@ -402,6 +412,19 @@ def _rate(kind, identity, limit, seconds=60):
 	except Exception:
 		raise frappe.RateLimitExceededError("Webchat is temporarily unavailable.") from None
 	if count > limit:
+		raise frappe.RateLimitExceededError("Webchat request limit reached. Try again later.")
+
+
+def _spend_file_bytes(channel_id, size):
+	"""Count a new file's bytes against its channel's day; refused past CHANNEL_FILE_BYTES_A_DAY."""
+	try:
+		key = frappe.cache.make_key("webchat:" + _key("file_bytes", channel_id, f"{now_datetime():%Y%m%d}"))
+		total = frappe.cache.eval(_SPEND_SCRIPT, 1, key, 2 * 86400, size)
+		if type(total) is not int or total < size:
+			raise ValueError()
+	except Exception:
+		raise frappe.RateLimitExceededError("Webchat is temporarily unavailable.") from None
+	if total > CHANNEL_FILE_BYTES_A_DAY:
 		raise frappe.RateLimitExceededError("Webchat request limit reached. Try again later.")
 
 
@@ -1083,6 +1106,7 @@ def upload(channel_id: JSONValue, request_id: JSONValue):
 
 		doc = control.get_or_create("Webchat", channel_id, session.peer_id)
 		_require(doc.control_state != "Closed", "This conversation is closed.")
+		_spend_file_bytes(channel_id, len(content))
 		message = _insert_file(session, conversation, request_id, content, mime, digest, doc.generation)
 		control.internal_webchat_customer_reply(conversation, message.name)
 		_notify_message(conversation)
@@ -1104,6 +1128,48 @@ def media(channel_id: JSONValue, message_id: JSONValue):
 			message_id, channel=channel_id, peer_id=session.peer_id, session=session.name
 		)
 	return file_response(content, mime)
+
+
+def purge_old_files():
+	"""Daily: a visitor's photo or PDF older than FILE_DAYS leaves the site and its message keeps no file
+	(the thread shows what it was), unless an app's record still points at it (FILE_IN_USE_HOOK)."""
+	if not _has_file_columns():
+		return
+	cutoff = now_datetime() - timedelta(days=FILE_DAYS)
+	hooks = frappe.get_hooks(FILE_IN_USE_HOOK) or []
+	kept = 0
+	for _page in range(10):  # 2000 messages a day at most; the next day takes the rest
+		rows = frappe.get_all(
+			MESSAGE,
+			filters={"direction": "Incoming", "attach": ["is", "set"], "creation": ["<", cutoff]},
+			pluck="name",
+			order_by="creation asc",
+			limit_start=kept,
+			limit_page_length=200,
+		)
+		if not rows:
+			return
+		in_use = set()
+		for path in hooks:
+			in_use |= set(frappe.get_attr(path)(list(rows)) or ())
+		for name in rows:
+			if name in in_use:
+				kept += 1
+				continue
+			for file in frappe.get_all(
+				"File", filters={"attached_to_doctype": MESSAGE, "attached_to_name": name}, pluck="name"
+			):
+				# Unlinked first: the message gets no «attachment removed» comment.
+				frappe.db.set_value(
+					"File",
+					file,
+					{"attached_to_doctype": None, "attached_to_name": None},
+					update_modified=False,
+				)
+				frappe.delete_doc("File", file, ignore_permissions=True)
+			frappe.db.set_value(MESSAGE, name, "attach", None, update_modified=False)
+		if len(rows) < 200:
+			return
 
 
 def notify_reading(name):
