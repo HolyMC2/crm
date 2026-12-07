@@ -656,6 +656,15 @@ class TestSalas(IntegrationTestCase):
 			api.add_outside(
 				room, "Contact", customer, "WhatsApp", "526677654321"
 			)  # customers stay in the inbox
+		supplier_contact = frappe.get_all(
+			"Dynamic Link",
+			filters={"link_doctype": "Supplier", "link_name": supplier, "parenttype": "Contact"},
+			pluck="parent",
+		)[0]
+		with self.assertRaises(frappe.ValidationError):
+			api.add_outside(
+				room, "Contact", supplier_contact, "WhatsApp", "526671234567"
+			)  # a supplier comes in as the supplier, whatever kinds the owner allows
 		found = {(c["doctype"], c["name"]) for c in api.outside_candidates(room, tag)}
 		self.assertIn(("Supplier", supplier), found)
 		self.assertNotIn(("Contact", customer), found)
@@ -666,6 +675,15 @@ class TestSalas(IntegrationTestCase):
 		self.assertTrue(chalan["reviewed"], "a worker is reviewed until their phone confirms the number")
 		self.assertEqual(frappe.db.get_value("Sala Miembro", refa["member"], "address"), "526671234567")
 		self.assertNotIn(refa["member"], rooms.active_users(room), "they never read the room")
+		frappe.set_user(BETO)
+		shown = frappe.get_list(
+			"Sala Miembro", filters={"name": refa["member"]}, fields=["name", "address", "pending_address"]
+		)
+		self.assertFalse(
+			any(r.get("address") or r.get("pending_address") for r in shown),
+			"a room's reader never reads an outside person's number whole",
+		)
+		frappe.set_user(COMPRAS)
 
 		# what goes outside: text only, to people of this room, and only through the app that sends
 		with self.assertRaises(frappe.ValidationError):
@@ -703,14 +721,28 @@ class TestSalas(IntegrationTestCase):
 		frappe.set_user(COMPRAS)
 		with patch.object(outside, "_qr", return_value=None):
 			code = api.outside_code(room, chalan["member"])["code"]
-		self.assertEqual(outside.propose(f"hola {code}", "523330000000"), chalan["member"])
-		self.assertEqual(
-			frappe.db.get_value("Sala Miembro", chalan["member"], "pending_address"), "523330000000"
+		self.assertIsNone(
+			outside.propose(f"hola {code}", "523330000000"),
+			"a number not on the worker's record proves nothing",
 		)
-		self.assertIsNone(outside.propose(f"otra vez {code}", "529990000000"), "a code works once")
+		self.assertFalse(frappe.db.get_value("Sala Miembro", chalan["member"], "pending_address"))
+		with self.assertRaises(frappe.ValidationError):
+			api.outside_confirm(room, chalan["member"], 1)  # nothing waits
+		self.assertIsNone(outside.propose(f"otra vez {code}", "526671112233"), "a code works once")
+		with patch.object(outside, "_qr", return_value=None):
+			code = api.outside_code(room, chalan["member"])["code"]
+		self.assertEqual(outside.propose(f"hola {code}", "+52 1 667 111 2233"), chalan["member"])
+		self.assertTrue(
+			rules.same_number(
+				frappe.db.get_value("Sala Miembro", chalan["member"], "pending_address"), "6671112233"
+			)
+		)
 		listed = api.outside_confirm(room, chalan["member"], 1)
 		chalan = next(p for p in listed if p["member"] == chalan["member"])
 		self.assertEqual((chalan["confirmed"], chalan["reviewed"]), (True, False))
+		self.assertTrue(
+			rules.same_number(frappe.db.get_value("Sala Miembro", chalan["member"], "address"), "6671112233")
+		)
 		api.post(room, body="Trae la pantalla", outside=json.dumps([chalan["member"]]))
 		self.assertEqual(HANDED[-1][1], [(chalan["member"], False)])
 		settings.save({"workers_direct": 0})
@@ -814,6 +846,11 @@ class TestSalasRules(TestCase):
 	def test_outside_numbers_addresses_and_review(self):
 		self.assertTrue(rules.same_number("+52 1 667 123 4567", "526671234567"))
 		self.assertFalse(rules.same_number("123", "123"))
+		self.assertTrue(rules.same_number("+34 612 345 678", "612345678"), "a 9-digit national number")
+		self.assertFalse(rules.same_number("+34 612 345 678", "+34 612 345 679"))
+		self.assertEqual(rules.phone_digits("1234567"), "")
+		self.assertEqual(rules.number_tail("34612345678"), "4612345678")
+		self.assertEqual(rules.number_tail("61234567"), "61234567")
 		self.assertEqual(rules.clean_address("Email", " Ventas@Refa.MX "), "ventas@refa.mx")
 		self.assertEqual(rules.clean_address("Email", "no es correo"), "")
 		self.assertEqual(rules.masked_address("Email", "ventas@refa.mx"), "ve•••@refa.mx")

@@ -207,8 +207,10 @@ def notice_text(sender, room, body, show_text):
 OUTSIDE_KINDS = ("Supplier", "Contact", "Employee")
 OUTSIDE_CHANNELS = ("WhatsApp", "Email")
 # How many trailing digits make two spellings of one phone the same number (a country code, a
-# retired mobile prefix or a leading plus before them never matters).
+# retired mobile prefix or a leading plus before them never matters); a shorter one compares whole.
 NUMBER_TAIL = 10
+# The fewest digits a phone number has (a short national number of some countries).
+NUMBER_MIN = 8
 _EMAIL = re.compile(r"^[^@\s<>\"']+@[^@\s<>\"']+\.[^@\s<>\"']+$")
 _CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 _CODE = re.compile(r"\bSL-([A-HJ-NP-Z2-9]{6})\b", re.IGNORECASE)
@@ -217,13 +219,23 @@ _CODE = re.compile(r"\bSL-([A-HJ-NP-Z2-9]{6})\b", re.IGNORECASE)
 def phone_digits(text):
 	"""A phone as its digits, or "" when it is too short to be one."""
 	digits = "".join(ch for ch in str(text or "") if ch.isdigit())
-	return digits if len(digits) >= NUMBER_TAIL else ""
+	return digits if len(digits) >= NUMBER_MIN else ""
+
+
+def number_tail(digits):
+	"""The trailing digits two spellings of one number share: the last NUMBER_TAIL, or all of a
+	shorter one."""
+	return str(digits or "")[-NUMBER_TAIL:]
 
 
 def same_number(a, b):
-	"""Two spellings of one phone («+52 1 667 123 4567», «526671234567»)."""
+	"""Two spellings of one phone («+52 1 667 123 4567», «526671234567»; «+34 612 345 678»,
+	«612345678»): the shorter's trailing digits, at most NUMBER_TAIL, end the longer."""
 	a, b = phone_digits(a), phone_digits(b)
-	return bool(a and b and a[-NUMBER_TAIL:] == b[-NUMBER_TAIL:])
+	if not a or not b:
+		return False
+	n = min(NUMBER_TAIL, len(a), len(b))
+	return a[-n:] == b[-n:]
 
 
 def email_address(text):

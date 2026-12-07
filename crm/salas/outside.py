@@ -132,13 +132,47 @@ def _contacts_of(doctype, name):
 	)
 
 
+def _region():
+	"""ISO-3166 code a number saved without its country code is read in: the default company's
+	country, else the site's."""
+	company = frappe.defaults.get_global_default("company")
+	country = company and frappe.get_cached_value("Company", company, "country")
+	country = country or frappe.db.get_single_value("System Settings", "country")
+	code = country and frappe.get_cached_value("Country", country, "code")
+	return (code or "").upper() or None
+
+
+def _international(value, region=None):
+	"""A phone as international digits (its country code first) when it reads as a number of
+	`region` or carries its own code; else its digits as written."""
+	import phonenumbers
+
+	text = cstr(value).strip()
+	try:
+		number = phonenumbers.parse(text, region)
+		if phonenumbers.is_valid_number(number):
+			return phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.E164).lstrip("+")
+	except phonenumbers.NumberParseException:
+		pass
+	return text
+
+
+def clean(channel, value, region=None):
+	"""The address someone outside is reached at on `channel`: a phone as international digits, a
+	plain email; "" when it is neither."""
+	if channel == "WhatsApp":
+		return rules.clean_address(channel, _international(value, region or _region()))
+	return rules.clean_address(channel, value)
+
+
 def addresses(doctype, name):
 	"""[{channel, address, hint}] where this person can be reached, read from their own record: a
 	worker's mobile, a contact's phones and emails, a supplier's contacts'."""
 	out = []
+	region = _region()
 
 	def add(channel, value):
-		address = rules.clean_address(channel, value)
+		address = clean(channel, value, region)
 		if not address:
 			return
 		for known in out:
@@ -219,6 +253,12 @@ def _check_party(doctype, name):
 			_(
 				"{0} is a customer: customers stay in the inbox. Send them a room's message with «Cliente»."
 			).format(display_name(doctype, name))
+		)
+	if doctype == "Contact" and _supplier_contact(name):
+		frappe.throw(
+			_("{0} is a supplier's contact: add the supplier, at this contact's number or email.").format(
+				display_name(doctype, name)
+			)
 		)
 	if doctype == "Employee":
 		row = frappe.db.get_value("Employee", name, ["user_id", "status"], as_dict=True)
@@ -349,7 +389,7 @@ def add(room, doctype, name, channel, address, user=None):
 		frappe.throw(_("Choose WhatsApp or email."))
 	if doctype == "Employee" and channel != "WhatsApp":
 		frappe.throw(_("A worker without an account is reached on WhatsApp."))
-	wanted = rules.clean_address(channel, address)
+	wanted = clean(channel, address)
 	found = next(
 		(
 			a
@@ -370,22 +410,18 @@ def add(room, doctype, name, channel, address, user=None):
 		["name", "left_on", "channel", "address"],
 		as_dict=True,
 	)
-	if (
-		existing
-		and not existing.left_on
-		and existing.channel == channel
-		and existing.address == found["address"]
-	):
+	same = bool(existing) and _same_address(channel, existing.channel, existing.address, found["address"])
+	if same and not existing.left_on:
 		return listing(room, user)
 	values = {
 		"display_name": label,
 		"channel": channel,
-		"address": found["address"],
+		"address": existing.address if same else found["address"],
 		"left_on": None,
 		"added_by": user,
 	}
 	if existing:
-		if existing.channel != channel or existing.address != found["address"]:
+		if not same:
 			# a new address is not the one a worker's phone confirmed
 			values.update(confirmed_on=None, pending_address=None)
 		frappe.db.set_value(MEMBER, existing.name, values, update_modified=True)
@@ -404,6 +440,12 @@ def add(room, doctype, name, channel, address, user=None):
 	rooms._system_message(room, _("{0} added {1} from outside").format(rooms.person_name(user), label), user)
 	_notify(room)
 	return listing(room, user)
+
+
+def _same_address(channel, other_channel, a, b):
+	if channel != other_channel:
+		return False
+	return rules.same_number(a, b) if channel == "WhatsApp" else bool(a) and a == b
 
 
 def remove(room, member, user=None):
@@ -616,13 +658,16 @@ def members_at(channel, address):
 		digits = rules.phone_digits(address)
 		if not digits:
 			return []
-		tail = digits[-rules.NUMBER_TAIL :]
+		tail = rules.number_tail(digits)
+		# the same trailing digits, or a shorter saved number that ends this one
 		rows = frappe.db.sql(
 			"""select m.name from `tabSala Miembro` m join `tabSala` s on s.name = m.sala
 			where m.member_type = 'External' and m.channel = 'WhatsApp' and m.left_on is null
-				and s.status = 'Open' and right(m.address, %(n)s) = %(tail)s
+				and s.status = 'Open'
+				and (right(m.address, %(n)s) = %(tail)s
+					or (char_length(m.address) < %(n)s and right(%(tail)s, char_length(m.address)) = m.address))
 			order by m.modified desc limit 50""",
-			{"n": rules.NUMBER_TAIL, "tail": tail},
+			{"n": len(tail), "tail": tail},
 			pluck=True,
 		)
 	else:
@@ -772,9 +817,36 @@ def _qr(url):
 	return "data:image/svg+xml;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
 
 
+def _record_number(row, digits):
+	"""The member's address `digits` is a spelling of: the number they were added at, else one on their
+	record now; None when the number is neither."""
+	if rules.same_number(row.address, digits):
+		return row.address
+	for way in addresses(row.party_doctype, row.party_name):
+		if way["channel"] == "WhatsApp" and rules.same_number(way["address"], digits):
+			return way["address"]
+	return None
+
+
+def _alert(user, row, subject):
+	if not user:
+		return
+	frappe.get_doc(
+		{
+			"doctype": "Notification Log",
+			"for_user": user,
+			"type": "Alert",
+			"subject": subject,
+			"document_type": access.ROOM,
+			"document_name": row.sala,
+		}
+	).insert(ignore_permissions=True)
+
+
 def propose(text, number):
-	"""A WhatsApp message from `number` that carries a live code: the number waits on its member for
-	the yes of whoever manages the room. Server code (the app that received it). → the member, or None."""
+	"""A WhatsApp message from `number` that carries a live code: when the number is the worker's own
+	(on their record), it waits on their member for the yes of whoever manages the room. Server code
+	(the app that received it). → the member, or None."""
 	digits = rules.phone_digits(number)
 	if not digits:
 		return None
@@ -787,21 +859,24 @@ def propose(text, number):
 		row = frappe.db.get_value(MEMBER, data["member"], MEMBER_FIELDS, as_dict=True)
 		if not row or row.left_on:
 			return None
+		hint = rules.masked_address("WhatsApp", digits)
+		if not _record_number(row, digits):
+			# a code proves only a phone the worker's record already names: any other number stays out
+			_alert(
+				data.get("by"),
+				row,
+				_(
+					"{0}'s code came from {1}, a number that is not on their record. Save their number there, then show them a new code."
+				).format(row.display_name, hint),
+			)
+			return None
 		frappe.db.set_value(MEMBER, row.name, {"pending_address": digits}, update_modified=True)
 		_notify(row.sala)
-		if data.get("by"):
-			frappe.get_doc(
-				{
-					"doctype": "Notification Log",
-					"for_user": data["by"],
-					"type": "Alert",
-					"subject": _("{0} sent the code from {1}: confirm it in the room.").format(
-						row.display_name, rules.masked_address("WhatsApp", digits)
-					),
-					"document_type": access.ROOM,
-					"document_name": row.sala,
-				}
-			).insert(ignore_permissions=True)
+		_alert(
+			data.get("by"),
+			row,
+			_("{0} sent the code from {1}: confirm it in the room.").format(row.display_name, hint),
+		)
 		return row.name
 	return None
 
@@ -814,10 +889,15 @@ def confirm(room, member, user=None):
 	row = _active(room, member)
 	if not row.pending_address:
 		frappe.throw(_("No number is waiting. Show them the code again."))
+	number = _record_number(row, row.pending_address)
+	if not number:
+		frappe.throw(
+			_("The number that sent the code is not on {0}'s record: decline it.").format(row.display_name)
+		)
 	frappe.db.set_value(
 		MEMBER,
 		row.name,
-		{"address": row.pending_address, "pending_address": None, "confirmed_on": now_datetime()},
+		{"address": number, "pending_address": None, "confirmed_on": now_datetime()},
 		update_modified=True,
 	)
 	rooms._system_message(

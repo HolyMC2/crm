@@ -58187,3 +58187,12 @@ msgstr "No hay ningún número esperando. Enséñale el código otra vez."
 
 msgid "{0} confirmed the WhatsApp of {1}"
 msgstr "{0} confirmó el WhatsApp de {1}"
+
+msgid "{0} is a supplier's contact: add the supplier, at this contact's number or email."
+msgstr "{0} es contacto de un proveedor: agrega al proveedor, con el número o el correo de este contacto."
+
+msgid "{0}'s code came from {1}, a number that is not on their record. Save their number there, then show them a new code."
+msgstr "El código de {0} llegó desde {1}, un número que no está en su ficha. Guarda su número ahí y enséñale un código nuevo."
+
+msgid "The number that sent the code is not on {0}'s record: decline it."
+msgstr "El número que mandó el código no está en la ficha de {0}: toca «No es suyo»."
