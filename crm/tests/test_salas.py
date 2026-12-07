@@ -667,7 +667,26 @@ class TestSalas(IntegrationTestCase):
 		self.assertTrue(access.is_member(room, BETO))
 
 		# who confirmed a submittable record: the one submitting it, then its Version
-		company = frappe.defaults.get_global_default("company") or frappe.get_all("Company", pluck="name")[0]
+		company = (
+			frappe.db.get_single_value("Global Defaults", "default_company")
+			or frappe.get_all("Company", pluck="name")[0]
+		)
+		# the quotation in the company's own currency, so no exchange rate is looked up
+		currency = frappe.get_cached_value("Company", company, "default_currency")
+		price_list = frappe.db.get_value(
+			"Price List", {"selling": 1, "enabled": 1, "currency": currency}, "name"
+		) or (
+			frappe.get_doc(
+				{
+					"doctype": "Price List",
+					"price_list_name": f"Salas {currency}",
+					"currency": currency,
+					"selling": 1,
+				}
+			)
+			.insert(ignore_permissions=True)
+			.name
+		)
 		customer = frappe.get_doc(
 			{"doctype": "Customer", "customer_name": "Salas Confirma", "customer_type": "Individual"}
 		).insert(ignore_permissions=True)
@@ -701,6 +720,11 @@ class TestSalas(IntegrationTestCase):
 				"party_name": customer.name,
 				"company": company,
 				"transaction_date": frappe.utils.nowdate(),
+				"currency": currency,
+				"conversion_rate": 1,
+				"selling_price_list": price_list,
+				"price_list_currency": currency,
+				"plc_conversion_rate": 1,
 				"items": [{"item_code": item.name, "qty": 1, "rate": 10}],
 			}
 		).insert(ignore_permissions=True)
