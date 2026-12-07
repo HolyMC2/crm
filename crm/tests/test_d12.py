@@ -313,8 +313,18 @@ class TestAutomatizaciones(IntegrationTestCase):
 				{"nombre": "D12 Rechazada", "documento": "borrador", "edita": "System Manager"},
 			],
 			"transiciones": [
-				{"de": "D12 Pendiente", "accion": "D12 Aprobar", "a": "D12 Aprobada", "rol": "System Manager"},
-				{"de": "D12 Pendiente", "accion": "D12 Rechazar", "a": "D12 Rechazada", "rol": "System Manager"},
+				{
+					"de": "D12 Pendiente",
+					"accion": "D12 Aprobar",
+					"a": "D12 Aprobada",
+					"rol": "System Manager",
+				},
+				{
+					"de": "D12 Pendiente",
+					"accion": "D12 Rechazar",
+					"a": "D12 Rechazada",
+					"rol": "System Manager",
+				},
 			],
 		}
 		values, states, actions = auto.aprobacion_valores(datos)
@@ -354,14 +364,31 @@ class TestAutomatizaciones(IntegrationTestCase):
 			tarjeta = None
 		if tarjeta:
 			self.assertEqual(tarjeta.problems(card), [])
-		ref = frappe._dict(doctype="Note", name=note.name, pid=None)
+		# the card id carries the state the card was shown in
+		self.assertTrue(row["id"].startswith(f"flujos:Note:{note.name}:"))
+		ref = frappe._dict(doctype="Note", name=note.name, pid=row["id"].rsplit(":", 1)[1])
 		with self.assertRaises(frappe.ValidationError):
 			auto.flujo_aprobaciones.act(ref, "t9", {}, "", "d12-req-1")
+		with self.assertRaises(frappe.ValidationError):
+			# a card shown in another state never runs this state's actions
+			auto.flujo_aprobaciones.act(frappe._dict(ref, pid="otro"), "aprobar", {}, "", "d12-req-3")
 		said = auto.flujo_aprobaciones.act(ref, "aprobar", {}, "", "d12-req-2")
 		self.assertIn("D12 Aprobada", said["receipt"])
 		self.assertEqual(frappe.db.get_value("Note", note.name, flujo.workflow_state_field), "D12 Aprobada")
 		answer = auto.flujo_aprobaciones(view="decide", limit=20)
 		self.assertNotIn("card", next((r for r in answer["rows"] if r["name"] == note.name), {}))
+		# an option other than «aprobar» / «rechazar» is keyed by its own action, wherever it sits
+		from types import SimpleNamespace
+
+		otras = [
+			SimpleNamespace(action="D12 Revisar", next_state="D12 Pendiente"),
+			SimpleNamespace(action="D12 Archivar", next_state="D12 Rechazada"),
+		]
+		archivar = auto._clave_accion("D12 Archivar")
+		self.assertEqual(
+			[k for k, _t, _l in auto._opciones(otras)], [auto._clave_accion("D12 Revisar"), archivar]
+		)
+		self.assertEqual([k for k, _t, _l in auto._opciones(otras[1:])], [archivar])
 
 
 OWNER = "d12-dueno-cambios@example.com"

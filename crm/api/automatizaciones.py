@@ -1724,7 +1724,9 @@ def flujo_aprobaciones(view="decide", limit=20):
 			"guard": None,
 		}
 		if view == "decide" and mine and not resolved:
-			# decided in place (contract v2 of doco's deck): the caller's transitions as its options
+			# decided in place (contract v2 of doco's deck): the caller's transitions as its options;
+			# the id carries the state, so a card shown in another state is another card
+			row["id"] = _tarjeta_id(doc, state)
 			row["card"] = _tarjeta(doc, workflow, state, mine)
 			row["act"] = True
 		rows.append(row)
@@ -1750,11 +1752,12 @@ MAX_OPCIONES = 6
 
 def _opciones(mine):
 	"""(option key, transition) per action the caller may take: «aprobar» for the first that
-	approves, «rechazar» for the first that refuses (the deck's right and left), t1… the rest."""
+	approves, «rechazar» for the first that refuses (the deck's right and left), the rest keyed
+	by their action's own name, so a key never lands on another action."""
 	out, taken = [], set()
-	for i, accion in enumerate(_acciones(mine)[:MAX_OPCIONES], 1):
+	for accion in _acciones(mine)[:MAX_OPCIONES]:
 		t = next(t for t in mine if t.action == accion["accion"])
-		key = f"t{i}"
+		key = _clave_accion(t.action)
 		if _APRUEBA.search(cstr(t.action)) and "aprobar" not in taken:
 			key = "aprobar"
 		elif _RECHAZA.search(cstr(t.action)) and "rechazar" not in taken:
@@ -1762,6 +1765,27 @@ def _opciones(mine):
 		taken.add(key)
 		out.append((key, t, accion["label"]))
 	return out
+
+
+def _clave_accion(accion):
+	"""«t» and a short digest of the action's name: a deck option key (a-z, 0-9, ≤ 20)."""
+	import hashlib
+
+	return "t" + hashlib.sha256(cstr(accion).encode()).hexdigest()[:10]
+
+
+def _estado_id(state):
+	import hashlib
+
+	return hashlib.sha256(cstr(state).encode()).hexdigest()[:12]
+
+
+def _tarjeta_id(doc, state):
+	"""«flujos:<doctype>:<name>:<state digest>» (doco pendientes/tarjeta.card_id)."""
+	safe = " -_.@+()#/"
+	return ":".join(
+		("flujos", quote(doc.doctype, safe=safe), quote(cstr(doc.name), safe=safe), _estado_id(state))
+	)
 
 
 def _tarjeta(doc, workflow, state, mine):
@@ -1827,6 +1851,9 @@ def flujo_act(ref, option, changes, note, request_id):
 	workflow = _workflow(doc.doctype)
 	if not workflow or doc.doctype in PROPIOS:
 		frappe.throw(_("Este documento no pasa por aprobación."))
+	if getattr(ref, "pid", None) != _estado_id(doc.get(workflow.workflow_state_field)):
+		# the card was shown in another state: its options were that state's
+		frappe.throw(_("Este documento cambió de estado; vuelve a abrir la tarjeta."))
 	opcion = next(
 		(t for key, t, _label in _opciones(_mis_transiciones(doc, workflow)) if key == option), None
 	)

@@ -16,6 +16,7 @@ import {
 import DecideCard from '@/components/ui/DecideCard.vue'
 import { cardView } from '@/vendor/muelle-shell/contracts'
 import {
+  allCards,
   allowedOf,
   chipRows,
   deckCards,
@@ -272,6 +273,35 @@ describe('what a swipe, a key or a button calls on the door', () => {
     expect(
       deckCards(rows, { area: 'inventario' }).map((c) => c.row.name),
     ).toEqual(['A', 'C'])
+  })
+
+  it('the deck reads every page of the door, each card once', async () => {
+    const all = Array.from({ length: 5 }, (_, i) => row(`P${i}`))
+    const asked = []
+    const page = async (start, size) => {
+      asked.push([start, size])
+      // a card decided elsewhere between two pages shifts the next one back
+      const from = start ? start - 1 : 0
+      return {
+        rows: all.slice(from, from + size),
+        has_more: from + size < all.length,
+        kinds: [{ key: 'propuestas', label: 'Productos' }],
+        count: all.length,
+      }
+    }
+    const got = await allCards(page, { size: 2 })
+    expect(got.rows.map((r) => r.name)).toEqual(['P0', 'P1', 'P2', 'P3', 'P4'])
+    expect(got.kinds).toEqual([{ key: 'propuestas', label: 'Productos' }])
+    expect(got.has_more).toBe(false)
+    expect(asked).toEqual([
+      [0, 2],
+      [2, 2],
+      [4, 2],
+    ])
+    // a cap on the pages it reads: what is left says so
+    const capped = await allCards(page, { size: 2, pages: 2 })
+    expect(capped.rows.map((r) => r.name)).toEqual(['P0', 'P1', 'P2'])
+    expect(capped.has_more).toBe(true)
   })
 })
 

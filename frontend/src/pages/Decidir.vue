@@ -414,6 +414,7 @@ import {
 import {
   PERSONAL,
   SORTS,
+  allCards,
   allowedOf,
   chipRows,
   chipValue,
@@ -490,7 +491,7 @@ async function load() {
   problem.value = ''
   try {
     const [lista, hoy] = await Promise.all([
-      mesaApi('lista', { page_length: 100 }),
+      allCards((start, size) => mesaApi('lista', { start, page_length: size })),
       mesaApi('hoy').catch(() => null),
     ])
     data.value = lista || { rows: [], kinds: [] }

@@ -319,6 +319,28 @@ export async function mesaApi(method, args = {}) {
   throw error
 }
 
+/**
+ * Every card the door has for the person, page by page (it gives at most 100 a
+ * call): the first page's answer with the rows of all of them, each card once.
+ * The chips, the sort and the filters then work on the whole deck.
+ */
+export async function allCards(page, { size = 100, pages = 20 } = {}) {
+  const first = (await page(0, size)) || { rows: [], kinds: [] }
+  const rows = [...(first.rows || [])]
+  const seen = new Set(rows.map((r) => r.id))
+  let more = Boolean(first.has_more)
+  for (let n = 1; more && n < pages; n++) {
+    const next = (await page(n * size, size)) || {}
+    for (const row of next.rows || []) {
+      if (seen.has(row.id)) continue
+      seen.add(row.id)
+      rows.push(row)
+    }
+    more = Boolean(next.has_more) && (next.rows || []).length > 0
+  }
+  return { ...first, rows, has_more: more }
+}
+
 /** «Se hace en unos segundos · Deshacer» or the receipt's «Deshacer»: the call that undoes it. */
 export function undoOf(result) {
   if (!result?.accion) return null
