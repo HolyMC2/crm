@@ -49,6 +49,74 @@
               ])
             }}
           </p>
+          <!-- A bank line for this amount pays it and links in one tap. -->
+          <section
+            v-if="options.movimientos?.length"
+            :aria-label="__('Bank movements')"
+            data-pay-movements
+          >
+            <h3 class="pb-1 text-base font-semibold text-ink-gray-9">
+              {{ __('Bank movements') }}
+            </h3>
+            <ul class="divide-y divide-outline-gray-1">
+              <li
+                v-for="move in options.movimientos"
+                :key="move.name"
+                class="flex min-h-14 items-center gap-3 py-2"
+              >
+                <span class="flex min-w-0 flex-1 flex-col">
+                  <span class="text-base tabular-nums text-ink-gray-9">{{
+                    money(move.amount, options.currency)
+                  }}</span>
+                  <span class="break-words text-sm text-ink-gray-6">{{
+                    [move.date, move.account_label, move.description]
+                      .filter(Boolean)
+                      .join(' · ')
+                  }}</span>
+                </span>
+                <Button
+                  :label="__('Pay with it')"
+                  :loading="busy && working === move.name"
+                  :disabled="busy"
+                  @click="payWithMovement(move)"
+                />
+              </li>
+            </ul>
+          </section>
+          <!-- The supplier's unapplied debits: an advance, a journal entry, a debit note. -->
+          <section
+            v-if="options.a_favor?.length"
+            :aria-label="__('In our favour')"
+            data-pay-credits
+          >
+            <h3 class="pb-1 text-base font-semibold text-ink-gray-9">
+              {{ __('In our favour') }}
+            </h3>
+            <ul class="divide-y divide-outline-gray-1">
+              <li
+                v-for="credit in options.a_favor"
+                :key="credit.name"
+                class="flex min-h-14 items-center gap-3 py-2"
+              >
+                <span class="flex min-w-0 flex-1 flex-col">
+                  <span class="text-base tabular-nums text-ink-gray-9">{{
+                    money(credit.amount, options.currency)
+                  }}</span>
+                  <span class="text-sm text-ink-gray-6">{{
+                    [credit.label, credit.name, credit.date]
+                      .filter(Boolean)
+                      .join(' · ')
+                  }}</span>
+                </span>
+                <Button
+                  :label="__('Apply')"
+                  :loading="busy && working === credit.name"
+                  :disabled="busy"
+                  @click="applyCredit(credit)"
+                />
+              </li>
+            </ul>
+          </section>
           <p
             v-if="options.fixed_by && account"
             class="rounded-6 bg-surface-gray-2 p-3 text-sm text-ink-gray-8"
@@ -68,7 +136,7 @@
             :options="[
               { label: __('Choose an account'), value: '' },
               ...options.accounts.map((a) => ({
-                label: `${a.label} · ${a.type === 'Bank' ? __('Bank') : __('Cash', null, 'Gastos')}`,
+                label: `${a.label} · ${accountKind(a)}`,
                 value: a.account,
               })),
             ]"
@@ -148,6 +216,44 @@
             :account="form.account"
             :fixed="options.fixed_by || ''"
           />
+          <!-- Cash counted out of a safe of the register, handed to the supplier. -->
+          <section
+            v-if="options.safes?.length"
+            :aria-label="__('From the safe')"
+            data-pay-safes
+          >
+            <h3 class="pb-1 text-base font-semibold text-ink-gray-9">
+              {{ __('From the safe') }}
+            </h3>
+            <ul class="divide-y divide-outline-gray-1">
+              <li
+                v-for="safe in options.safes"
+                :key="safe.safe"
+                class="flex min-h-14 items-center gap-3 py-2"
+              >
+                <span class="flex min-w-0 flex-1 flex-col">
+                  <span class="break-words text-base text-ink-gray-9">{{
+                    safe.label
+                  }}</span>
+                  <span class="text-sm text-ink-gray-6">{{
+                    __('{0} loose in the safe', [
+                      money(safe.loose, safe.currency),
+                    ])
+                  }}</span>
+                </span>
+                <Button
+                  :label="
+                    __('Pay {0} from it', [
+                      money(form.amount, options.currency),
+                    ])
+                  "
+                  :loading="busy && working === safe.safe"
+                  :disabled="busy || !(Number(form.amount) > 0)"
+                  @click="payFromSafe(safe)"
+                />
+              </li>
+            </ul>
+          </section>
           <p
             v-if="tried && missing.length"
             role="alert"
@@ -227,7 +333,9 @@ import {
   payMissing,
   pendingPayment,
   problemOf,
+  requestId,
 } from '@/composables/useGastos'
+import { accountKind, facturaApi } from '@/composables/useFacturaCompra'
 
 // «Pagar»: ERPNext maps the payment from the bill on the server; this form
 // only picks the account, amount, the bank reference, the books date and the
@@ -341,6 +449,76 @@ async function pay() {
   } finally {
     busy.value = false
   }
+}
+// The other ways to settle it, each one request per tap (a retry after a lost
+// answer asks about the same one).
+const working = ref('')
+let other = null
+async function settle(key, run, shape) {
+  busy.value = true
+  working.value = key
+  problem.value = null
+  if (other?.key !== key) other = { key, rid: requestId() }
+  try {
+    const result = shape(await run(other.rid))
+    other = null
+    open.value = false
+    emit('paid', result)
+  } catch (error) {
+    if (!outcomeUnknown(error)) other = null
+    problem.value = problemOf(error)
+  } finally {
+    busy.value = false
+    working.value = ''
+  }
+}
+function payWithMovement(move) {
+  return settle(
+    move.name,
+    (rid) =>
+      gastosApi('pay', {
+        request_id: rid,
+        name: props.name,
+        movement: move.name,
+      }),
+    (result) => result,
+  )
+}
+function applyCredit(credit) {
+  return settle(
+    credit.name,
+    (rid) =>
+      facturaApi('apply_credit', {
+        request_id: rid,
+        name: props.name,
+        doctype: credit.doctype,
+        voucher: credit.name,
+      }),
+    (result) => ({
+      ...result,
+      payment_entry: credit.name,
+      credit: { doctype: credit.doctype, voucher: credit.name },
+      can_cancel: true,
+    }),
+  )
+}
+function payFromSafe(safe) {
+  return settle(
+    safe.safe,
+    (rid) =>
+      facturaApi('pay_from_safe', {
+        request_id: rid,
+        name: props.name,
+        safe: safe.safe,
+        amount: Number(form.amount),
+      }),
+    // The safe keeps its own count of it: undone there, in Efectivo.
+    (result) => ({
+      ...result,
+      payment_entry: result.journal_entry,
+      can_cancel: false,
+    }),
+  )
 }
 // The capture sheet lives outside this one: close «Pagar», then open it.
 const captureOpen = ref(false)

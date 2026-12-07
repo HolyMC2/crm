@@ -471,10 +471,25 @@ export function bulkPayMissing(form, accounts) {
   return missing
 }
 
-/** «Deshacer» of a payment just made: ERPNext cancels it (author only). */
-export function cancelPayment(api, payment) {
+/** «Deshacer» of a payment just made: ERPNext cancels it (author only); one
+ *  made with a bank line is unlinked from that line first. */
+export function cancelPayment(api, payment, movement = '') {
   return api('cancel_payment', {
     request_id: `${payment}:undo`,
     payment_entry: payment,
+    ...(movement ? { movement } : {}),
   })
+}
+
+/** «Deshacer» of what «Pagar» did: a payment, or the supplier's debit applied
+ *  to the bill (taken off again). */
+export function undoPaid(api, result) {
+  if (result?.credit)
+    return api('doco.workspaces.factura_compra.undo_credit', {
+      request_id: requestId(),
+      name: result.name,
+      doctype: result.credit.doctype,
+      voucher: result.credit.voucher,
+    })
+  return cancelPayment(api, result.payment_entry, result.movement || '')
 }

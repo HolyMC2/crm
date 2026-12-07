@@ -4,7 +4,7 @@
        per document with who did its step (pidió, aprobó, recibió, pagó). The
        next step that has not happened yet waits in grey. -->
   <section
-    v-if="steps.length > 1 || pending"
+    v-if="steps.length > 1 || pending || match"
     aria-labelledby="doc-cadena"
     class="px-4"
     data-testid="compras-cadena"
@@ -100,6 +100,30 @@
         </span>
       </li>
     </ol>
+    <!-- On a bill from an order or a receipt: what was ordered, received and
+         billed per line, and where the bill's price differs from the order's
+         (the assistant's conciliar_factura). -->
+    <div
+      v-if="match"
+      class="mt-3 rounded-6 p-3 text-sm"
+      :class="
+        match.ok
+          ? 'bg-surface-green-1 text-ink-green-8'
+          : 'bg-surface-amber-1 text-ink-gray-9'
+      "
+      data-testid="compras-cadena-match"
+    >
+      <p v-if="match.ok">Lo pedido, lo recibido y lo facturado coinciden.</p>
+      <template v-else>
+        <p class="font-medium">Pedido, recibido y facturado no coinciden:</p>
+        <ul class="mt-1 space-y-1">
+          <li v-for="line in matchLines" :key="line.key">{{ line.text }}</li>
+        </ul>
+      </template>
+      <p v-if="match.hidden" class="mt-1 text-ink-gray-7">
+        {{ match.hidden }} documento(s) ligados que no puedes ver no se cuentan.
+      </p>
+    </div>
   </section>
 </template>
 <script setup>
@@ -109,7 +133,7 @@ import { call } from 'frappe-ui'
 import { documentRoute } from '@/documentos/registry'
 import { shellBoot } from '@/composables/muelleShell'
 import { formatDate, formatMoney, statusLabel } from '@/utils/display'
-import { chainSteps, pendingStep } from './cadena'
+import { chainSteps, matchWords, pendingStep } from './cadena'
 import { requestShort } from './words'
 
 const props = defineProps({
@@ -117,7 +141,10 @@ const props = defineProps({
   name: { type: String, required: true },
   // The engine passes the record bundle; the richer pages do not need to.
   record: { type: Object, default: null },
+  // A bill's order / receipt / bill match (doco factura_compra.match), or null.
+  match: { type: Object, default: null },
 })
+const matchLines = computed(() => matchWords(props.match))
 
 const ICONS = {
   requisicion: 'lucide-list-checks',

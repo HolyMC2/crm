@@ -1604,8 +1604,7 @@ function paid(result) {
           money(result.outstanding_amount, result.currency),
         ])
       : __('Bill {0} paid with {1}', [result.name, result.payment_entry])
-  if (result.can_cancel)
-    offerUndo(message, () => undoPayments([result.payment_entry]))
+  if (result.can_cancel) offerUndo(message, () => undoPayments([result]))
   else toast.success(message)
   list.load({ quiet: true })
 }
@@ -1618,21 +1617,21 @@ function bulkPaid(results) {
   if (!made.length) return
   const message =
     made.length === 1 ? __('1 bill paid') : __('{0} bills paid', [made.length])
-  const undoable = made.filter((r) => r.can_cancel).map((r) => r.payment_entry)
+  const undoable = made.filter((r) => r.can_cancel)
   if (undoable.length === made.length)
     offerUndo(message, () => undoPayments(undoable))
   else toast.success(message)
 }
 async function undoPayments(payments) {
-  const { cancelPayment, gastosApi } = await import('@/composables/useGastos')
+  const { undoPaid, gastosApi } = await import('@/composables/useGastos')
   await runUndo(
     async () => {
-      for (const payment of payments) await cancelPayment(gastosApi, payment)
+      for (const payment of payments) await undoPaid(gastosApi, payment)
     },
     {
       done:
         payments.length === 1
-          ? __('Payment {0} cancelled', [payments[0]])
+          ? __('Payment {0} cancelled', [payments[0].payment_entry])
           : __('{0} payments cancelled', [payments.length]),
       describe: (error) => problemOf(error).detail,
       reload: () => list.load({ quiet: true }),

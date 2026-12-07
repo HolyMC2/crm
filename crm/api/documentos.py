@@ -166,6 +166,7 @@ _ITEM_FIELDS = (
 	"rate",
 	"amount",
 	"warehouse",
+	"serial_no",
 	"s_warehouse",
 	"t_warehouse",
 	"image",
@@ -2251,7 +2252,16 @@ _EDIT_SKIP = {
 	"update_stock",
 }
 # What a worker changes on an item row; `item_code` only on a new row.
-_ROW_EDIT = ("qty", "rate", "uom", "discount_percentage", "warehouse", "schedule_date", "delivery_date")
+_ROW_EDIT = (
+	"qty",
+	"rate",
+	"uom",
+	"discount_percentage",
+	"warehouse",
+	"schedule_date",
+	"delivery_date",
+	"serial_no",
+)
 MAX_EDIT_FIELDS = 24
 
 
@@ -2349,13 +2359,37 @@ def _apply_rows(doc, table, rows):
 			row = frappe.new_doc(table.options, parent_doc=doc, parentfield=table.fieldname)
 			row.item_code = wanted["item_code"]
 		for field in _ROW_EDIT:
-			if field in wanted and child.has_field(field):
+			if field != "serial_no" and field in wanted and child.has_field(field):
 				row.set(field, wanted[field])
+		if "serial_no" in wanted and child.has_field("serial_no"):
+			_set_serials(row, child, wanted["serial_no"])
 		kept.append(row)
 	doc.set(table.fieldname, [])
 	for idx, row in enumerate(kept, start=1):
 		row.idx = idx
 		doc.append(table.fieldname, row)
+
+
+def _serial_lines(value):
+	return "\n".join(part.strip() for part in str(value or "").splitlines() if part.strip())
+
+
+def _set_serials(row, child, value):
+	"""Serials typed on a draft line, one per line (an IMEI each): the line's own field, which
+	ERPNext turns into its serial bundle on submit. A line whose serials already sit in a
+	bundle keeps them: those change on the full form."""
+	typed = _serial_lines(value)
+	if typed == _serial_lines(row.get("serial_no")):
+		return
+	if row.get("serial_and_batch_bundle"):
+		frappe.throw(
+			_("The serials of {0} are already in a bundle; change them on the full form.").format(
+				row.get("item_name") or row.get("item_code")
+			)
+		)
+	row.serial_no = typed
+	if typed and child.has_field("use_serial_batch_fields"):
+		row.use_serial_batch_fields = 1
 
 
 def _payment_account(doc, given, mode_before):

@@ -58223,3 +58223,192 @@ msgstr "Cuenta cuando la tienda cumpla un año de ventas"
 msgctxt "Productos"
 msgid "No sales here in {0} weeks"
 msgstr "Sin ventas aquí en {0} semanas"
+
+msgid "Credit"
+msgstr "Crédito"
+
+msgid "Attach the CFDI"
+msgstr "Adjuntar el CFDI"
+
+msgid "CFDI"
+msgstr "CFDI"
+
+msgid "Ask the supplier again"
+msgstr "Pedirlo otra vez al proveedor"
+
+msgid "Ask the supplier for the CFDI"
+msgstr "Pedir el CFDI al proveedor"
+
+msgid "Link to a repair"
+msgstr "Ligar a una reparación"
+
+msgid "Return to the supplier"
+msgstr "Devolver al proveedor"
+
+msgid "Change the payment date"
+msgstr "Cambiar la fecha de pago"
+
+msgid "Schedule payment"
+msgstr "Programar pago"
+
+msgid "Fix the lines"
+msgstr "Corregir líneas"
+
+msgid "Payment scheduled for {0} · {1} pays it"
+msgstr "Pago programado para el {0} · lo paga {1}"
+
+msgid "Payment scheduled for {0}"
+msgstr "Pago programado para el {0}"
+
+msgid "Choose what goes back."
+msgstr "Elige qué se regresa."
+
+msgid "{0}: {1} can go back at most."
+msgstr "{0}: se regresan {1} como máximo."
+
+msgid "Received at the SAT"
+msgstr "Recibido en el SAT"
+
+msgid "In Archivos"
+msgstr "En Archivos"
+
+msgid "Attached XML"
+msgstr "XML adjunto"
+
+msgid "CFDI of the bill"
+msgstr "CFDI de la factura"
+
+msgid "Its CFDI"
+msgstr "Su CFDI"
+
+msgid "Received CFDIs for this amount"
+msgstr "CFDI recibidos por este monto"
+
+msgid "Ask the supplier"
+msgstr "Pedírselo al proveedor"
+
+msgid "Upload XML"
+msgstr "Subir XML"
+
+msgid "This bill has its CFDI."
+msgstr "Esta factura ya tiene su CFDI."
+
+msgid "The supplier gives no CFDI."
+msgstr "El proveedor no da factura (CFDI)."
+
+msgid "It came with a ticket: it waits for no CFDI."
+msgstr "Vino con ticket: no espera CFDI."
+
+msgid "Waiting for the CFDI: the supplier still has a few days."
+msgstr "Esperando el CFDI: el proveedor todavía tiene unos días."
+
+msgid "This bill is missing its CFDI."
+msgstr "A esta factura le falta su CFDI."
+
+msgid "CFDI {0} linked"
+msgstr "CFDI {0} ligado"
+
+msgid "CFDI removed from the bill"
+msgstr "CFDI quitado de la factura"
+
+msgid "That file could not be read. Choose it again."
+msgstr "No se pudo leer ese archivo. Elígelo otra vez."
+
+msgid "XML attached to the bill"
+msgstr "XML adjuntado a la factura"
+
+msgid "How it goes"
+msgstr "Por dónde va"
+
+msgid "To {0}"
+msgstr "Para {0}"
+
+msgid "CFDI asked for by email"
+msgstr "CFDI pedido por correo"
+
+msgid "Send the message from your WhatsApp"
+msgstr "Manda el mensaje desde tu WhatsApp"
+
+msgid "Pay on"
+msgstr "Pagar el"
+
+msgid "Who pays it"
+msgstr "Quién la paga"
+
+msgid "Choose who pays it"
+msgstr "Elige quién la paga"
+
+msgid "Note for who pays it"
+msgstr "Nota para quien la paga"
+
+msgid "Take back the plan"
+msgstr "Quitar el pago programado"
+
+msgid "The payment plan was taken back"
+msgstr "Se quitó el pago programado"
+
+msgid "Payment scheduled"
+msgstr "Pago programado"
+
+msgid "Nothing on this bill is left to return."
+msgstr "De esta factura ya no queda nada por regresar."
+
+msgid "{0} left to return · {1} in the store"
+msgstr "Quedan {0} por regresar · {1} en la tienda"
+
+msgid "How many go back"
+msgstr "Cuántas se regresan"
+
+msgid "Why they go back"
+msgstr "Por qué se regresan"
+
+msgid "Return"
+msgstr "Devolver"
+
+msgid "No bill of this supplier for this amount is waiting for its CFDI. Register the purchase from it in Archivos."
+msgstr "Ninguna factura de este proveedor por este monto espera su CFDI. Registra la compra desde él en Archivos."
+
+msgid "Choose the XML the supplier sent."
+msgstr "Elige el XML que mandó el proveedor."
+
+msgid "Open Archivos"
+msgstr "Abrir Archivos"
+
+msgid "Choose another XML"
+msgstr "Elegir otro XML"
+
+msgid "Choose the XML"
+msgstr "Elegir el XML"
+
+msgid "XML attached to {0}"
+msgstr "XML adjuntado a {0}"
+
+msgid "Bank movements"
+msgstr "Movimientos del banco"
+
+msgid "Pay with it"
+msgstr "Pagar con este"
+
+msgid "In our favour"
+msgstr "A favor"
+
+msgid "From the safe"
+msgstr "Desde la caja fuerte"
+
+msgid "{0} loose in the safe"
+msgstr "{0} suelto en la caja fuerte"
+
+msgid "Pay {0} from it"
+msgstr "Pagar {0} de aquí"
+
+msgid "Asked of the supplier on {0}"
+msgstr "Pedido al proveedor el {0}"
+
+msgid "Returned: debit note {0}"
+msgstr "Devuelto: nota de crédito {0}"
+
+msgid "Return cancelled"
+msgstr "Devolución cancelada"
+
+msgid "The serials of {0} are already in a bundle; change them on the full form."
+msgstr "Las series de {0} ya están en un paquete; cámbialas en el formulario completo."

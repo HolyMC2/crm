@@ -313,6 +313,19 @@ class TestDocumentosAccess(IntegrationTestCase):
 		self.assertTrue(documentos.act("Note", note.name, "delete")["deleted"])
 		self.assertFalse(frappe.db.exists("Note", note.name))
 
+	def test_typed_serials_go_on_a_draft_line_one_per_line(self):
+		class Child:
+			def has_field(self, fieldname):
+				return fieldname in ("serial_no", "use_serial_batch_fields")
+
+		row = frappe._dict(item_code="EQ-1", serial_no="", use_serial_batch_fields=0)
+		documentos._set_serials(row, Child(), " 3510001 \n\n3510002 ")
+		self.assertEqual((row.serial_no, row.use_serial_batch_fields), ("3510001\n3510002", 1))
+		bundled = frappe._dict(item_code="EQ-1", serial_no="", serial_and_batch_bundle="SABB-1")
+		documentos._set_serials(bundled, Child(), "")  # unchanged: nothing to refuse
+		with self.assertRaises(frappe.ValidationError):
+			documentos._set_serials(bundled, Child(), "3510003")
+
 	def test_comment_and_assign_name_people_not_emails(self):
 		frappe.set_user("Administrator")
 		note = frappe.get_doc({"doctype": "Note", "title": "Nota para asignar D1", "public": 1}).insert()

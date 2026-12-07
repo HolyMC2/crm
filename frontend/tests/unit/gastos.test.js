@@ -1462,8 +1462,40 @@ describe('gastosPages', () => {
       )
       const row = root.querySelector('[data-testid="bill-fiscal"]')
       expect(row.textContent).toContain('Missing CFDI')
-      // Without Archivos for this worker, Contador links it.
-      expect(row.querySelector('a[href^="/contador/cfdis?"]')).not.toBeNull()
+      // The CFDI is attached in place: a received one for this amount links in one tap.
+      answers.bill_options = {
+        applies: true,
+        state: 'missing',
+        evidence: [],
+        candidates: [
+          {
+            source: 'sat',
+            ref: 'U-1',
+            uuid: 'U-1',
+            issuer: 'Renta Local SA',
+            total: 1000,
+            date: '2026-10-01',
+          },
+        ],
+        can_attach: true,
+        can_link_sat: true,
+      }
+      answers.bill_link = { ...answers.bill_options, state: 'evidence' }
+      row.querySelector('[data-fiscal-open]').click()
+      const link = await vi.waitFor(() => {
+        const found = [
+          ...document.body.querySelectorAll('[data-fiscal-candidate] button'),
+        ].find((b) => b.textContent.trim() === 'Link')
+        expect(found).toBeTruthy()
+        return found
+      })
+      link.click()
+      await flush()
+      expect(calls.find(([m]) => m === 'bill_link')?.[1]).toEqual({
+        name: 'PI-1',
+        source: 'sat',
+        ref: 'U-1',
+      })
       row.querySelector('[data-sin-cfdi="proveedor"]').click()
       await flush()
       expect(calls.find(([m]) => m === 'sin_cfdi')?.[1]).toMatchObject({
@@ -1475,6 +1507,159 @@ describe('gastosPages', () => {
       expect(
         root.querySelector('[aria-label="Back to Compras"]'),
       ).not.toBeNull()
+    })
+
+    it('the step Facturas lit leads, the bolt holds the other doors and the chain says what does not match', async () => {
+      answers.invoice = {
+        ...record(
+          { state: 'missing', can_mark: false },
+          { outstanding_amount: 0, paid: 1000 },
+        ),
+        actions: [],
+        pasos: {
+          next: { key: 'fiscal', label: 'Falta el CFDI', verb: 'fiscal' },
+          can_request_cfdi: true,
+          cfdi_requested: null,
+          schedule: { date: '2026-10-12', payer: 'ana@x', payer_name: 'Ana' },
+          can_schedule: false,
+          returns: true,
+          repair: { count: 1 },
+          can_fix_lines: false,
+          match: {
+            ok: false,
+            lines: [
+              {
+                item: 'PANT-1',
+                item_name: 'Pantalla Zeta',
+                ordered: 2,
+                received: 2,
+                billed: 3,
+                issues: ['se facturó 1 más de lo recibido'],
+              },
+            ],
+            stray: [],
+            hidden: 0,
+          },
+        },
+      }
+      await mountAt('/gastos/factura/PI-1')
+      const [first] = root.querySelectorAll('[data-testid="bill-next"] button')
+      expect(first.dataset.step).toBe('fiscal')
+      expect(
+        root.querySelector('[data-testid="bill-schedule"]').textContent,
+      ).toContain('Ana')
+      expect(
+        root.querySelector('[data-testid="compras-cadena-match"]').textContent,
+      ).toContain('Pantalla Zeta: pedido 2, recibido 2, facturado 3')
+      answers.request_preview = {
+        error: null,
+        data: {
+          canal: 'correo',
+          destino: 'facturas@renta.example',
+          texto: 'Hola, Renta Local.',
+        },
+        channels: [{ canal: 'correo', listo: true }],
+      }
+      answers.request_send = { receipt: 'ok', action: 'ACC-1' }
+      first.click()
+      const ask = await vi.waitFor(() => {
+        const found = document.body.querySelector('[data-fiscal-request]')
+        expect(found).toBeTruthy()
+        return found
+      })
+      ask.click()
+      const text = await vi.waitFor(() => {
+        const found = document.body.querySelector('[data-request-text]')
+        expect(found).toBeTruthy()
+        return found
+      })
+      expect(text.textContent).toContain('Hola, Renta Local.')
+      expect(calls.some(([m]) => m === 'request_send')).toBe(false)
+      document.body.querySelector('[data-request-send]').click()
+      await flush()
+      expect(calls.find(([m]) => m === 'request_send')?.[1]).toMatchObject({
+        name: 'PI-1',
+        canal: 'correo',
+      })
+    })
+
+    it("«Pagar» pays with a bank line or applies the supplier's debit in one tap", async () => {
+      answers.invoice = record(null)
+      answers.pay_options = {
+        name: 'PI-1',
+        outstanding_amount: 600,
+        currency: 'MXN',
+        company_currency: 'MXN',
+        today: '2026-10-06',
+        accounts: [
+          {
+            account: 'Saldo Proveedor - X',
+            label: 'Saldo Proveedor',
+            type: '',
+            root_type: 'Asset',
+            currency: 'MXN',
+            is_default: true,
+          },
+        ],
+        modes: {},
+        other_currency: [],
+        refusal: null,
+        can_pay: true,
+        needs_setup: false,
+        movimientos: [
+          {
+            name: 'BT-1',
+            amount: 600,
+            date: '2026-10-05',
+            account_label: 'Banco',
+            description: 'SPEI renta',
+          },
+        ],
+        a_favor: [
+          {
+            doctype: 'Journal Entry',
+            name: 'JE-1',
+            amount: 200,
+            label: 'Póliza',
+          },
+        ],
+        safes: [],
+      }
+      answers.pay = {
+        name: 'PI-1',
+        payment_entry: 'PE-9',
+        outstanding_amount: 300,
+        currency: 'MXN',
+        movement: 'BT-1',
+        can_cancel: true,
+      }
+      answers.apply_credit = {
+        name: 'PI-1',
+        applied: 200,
+        outstanding_amount: 400,
+        currency: 'MXN',
+      }
+      await mountAt('/gastos/factura/PI-1')
+      const press = async (label) => {
+        ;[...document.body.querySelectorAll('button')]
+          .find((b) => b.textContent.trim() === label)
+          .click()
+        await flush()
+      }
+      await press('Pay')
+      expect(document.body.textContent).toContain('Saldo Proveedor · Balance')
+      await press('Pay with it')
+      expect(calls.find(([m]) => m === 'pay')?.[1]).toMatchObject({
+        name: 'PI-1',
+        movement: 'BT-1',
+      })
+      await press('Pay')
+      await press('Apply')
+      expect(calls.find(([m]) => m === 'apply_credit')?.[1]).toMatchObject({
+        name: 'PI-1',
+        doctype: 'Journal Entry',
+        voucher: 'JE-1',
+      })
     })
 
     it('a bill with its CFDI says so and offers no mark; a site without a fiscal adapter shows no CFDI row', async () => {
@@ -2065,5 +2250,95 @@ describe('gastosPaymentDates', async () => {
       expect(posting.value).toBe('2026-03-05')
       app.unmount()
     })
+  })
+})
+
+describe("a bill's steps in words", async () => {
+  const { billDoors, nextDoor, returnLines, returnProblem, accountKind } =
+    await import('@/composables/useFacturaCompra')
+  const { matchWords } = await import(
+    '@/components/documentos/compras/cadena.js'
+  )
+
+  it("offers each door the server allows, in the bolt's order", () => {
+    const pasos = {
+      can_request_cfdi: true,
+      cfdi_requested: '2026-10-01',
+      repair: { count: 0 },
+      returns: true,
+      can_schedule: true,
+      schedule: null,
+      can_fix_lines: false,
+    }
+    expect(billDoors(pasos, { state: 'missing' }).map((d) => d.key)).toEqual([
+      'fiscal',
+      'request',
+      'repair',
+      'return',
+      'schedule',
+    ])
+    expect(billDoors(pasos, { state: 'missing' })[1].label).toBe(
+      'Ask the supplier again',
+    )
+    // With its CFDI there is nothing to ask; without a fiscal adapter, no CFDI door.
+    expect(billDoors(pasos, { state: 'evidence' }).map((d) => d.key)).toEqual([
+      'fiscal',
+      'repair',
+      'return',
+      'schedule',
+    ])
+    expect(billDoors({ can_fix_lines: true }, null).map((d) => d.key)).toEqual([
+      'lines',
+    ])
+    expect(nextDoor({ next: { verb: 'reparacion' } })).toBe('repair')
+    expect(nextDoor({ next: { verb: 'pagar' } })).toBeNull()
+    expect(accountKind({ type: '', root_type: 'Liability' })).toBe('Credit')
+    expect(accountKind({ type: '', root_type: 'Asset' })).toBe('Balance')
+  })
+
+  it('a return sends what was picked and never more than is left or in the store', () => {
+    const lines = [
+      { row: 'r1', item_name: 'Mica', left: 3, on_hand: 2, serial: false },
+      { row: 'r2', item_name: 'Equipo', left: 2, on_hand: 2, serial: true },
+    ]
+    expect(returnProblem(lines, {})).toBe('Choose what goes back.')
+    expect(returnProblem(lines, { r1: { qty: 3 } })).toBe(
+      'Mica: 2 can go back at most.',
+    )
+    expect(
+      returnLines(lines, { r1: { qty: '1' }, r2: { serials: ['S1', 'S2'] } }),
+    ).toEqual([
+      { row: 'r1', qty: 1, serials: [] },
+      { row: 'r2', qty: 2, serials: ['S1', 'S2'] },
+    ])
+  })
+
+  it('the chain says per line what ordered, received and billed disagree on', () => {
+    expect(
+      matchWords({
+        lines: [
+          {
+            item: 'a',
+            item_name: 'Igual',
+            ordered: 1,
+            received: 1,
+            billed: 1,
+            issues: [],
+          },
+          {
+            item: 'b',
+            item_name: 'Pantalla',
+            ordered: null,
+            received: 2,
+            billed: 1,
+            issues: ['falta facturar 1'],
+          },
+        ],
+        stray: [{ item: 'c', item_name: 'Flete', billed: 1 }],
+      }).map((l) => l.text),
+    ).toEqual([
+      'Pantalla: recibido 2, facturado 1 · falta facturar 1',
+      'Flete: facturado 1 sin orden de compra',
+    ])
   })
 })

@@ -86,3 +86,33 @@ export function pendingStep(data) {
     return NEXT.recepcion
   return NEXT[last.key] || null
 }
+
+const n = (value) => Number(value || 0).toLocaleString('es-MX')
+
+/**
+ * The lines of a bill's order / receipt / bill match that differ, in words:
+ * «Pantalla X: pedido 2, recibido 2, facturado 3 · se facturó 1 más de lo
+ * recibido». Lines billed with no order line come last.
+ */
+export function matchWords(match) {
+  if (!match) return []
+  const out = []
+  for (const line of match.lines || []) {
+    if (!line.issues?.length) continue
+    const counts = [
+      line.ordered != null ? `pedido ${n(line.ordered)}` : '',
+      `recibido ${n(line.received)}`,
+      `facturado ${n(line.billed)}`,
+    ].filter(Boolean)
+    out.push({
+      key: `${line.order || ''}:${line.item}`,
+      text: `${line.item_name}: ${counts.join(', ')} · ${line.issues.join('; ')}`,
+    })
+  }
+  for (const line of match.stray || [])
+    out.push({
+      key: `sin-orden:${line.item}`,
+      text: `${line.item_name}: facturado ${n(line.billed)} sin orden de compra`,
+    })
+  return out
+}

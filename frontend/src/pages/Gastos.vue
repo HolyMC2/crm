@@ -607,6 +607,7 @@
       />
     </div>
 
+    <XmlForBillSheet v-if="cfdiOpen" v-model:open="cfdiOpen" />
     <PayDialog
       v-model="payOpen"
       :name="sheetRow?.name || ''"
@@ -640,7 +641,14 @@
   </ModuleLayout>
 </template>
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onMounted,
+  reactive,
+  ref,
+  watch,
+} from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { Button, FormControl, toast } from 'frappe-ui'
 import { Fab, FilterChips } from '@/components/ui'
@@ -665,7 +673,7 @@ import {
   CTX,
   LIVE_DOCTYPES,
   QUEUE_KEYS,
-  cancelPayment,
+  undoPaid,
   createTo,
   dueLabel,
   gastosApi,
@@ -694,6 +702,10 @@ import { useTableWidth } from '@/composables/useTableWidth'
 import { formatDay } from '@/utils/contactos'
 import { API as PRESUPUESTO_API, gastosDoor } from '@/utils/presupuesto'
 import { API as SUSCRIPCIONES_API } from '@/utils/suscripciones'
+
+const XmlForBillSheet = defineAsyncComponent(
+  () => import('@/components/gastos/XmlForBillSheet.vue'),
+)
 
 // A draft this tab sent to register in the background (the tray follows it).
 const registeringHere = (row) =>
@@ -1002,8 +1014,7 @@ function paid(result) {
           money(result.outstanding_amount, result.currency),
         ])
       : __('Bill {0} paid with {1}', [result.name, result.payment_entry])
-  if (result.can_cancel)
-    offerUndo(message, () => undoPayments([result.payment_entry]))
+  if (result.can_cancel) offerUndo(message, () => undoPayments([result]))
   else toast.success(message)
   list.load({ quiet: true })
 }
@@ -1017,7 +1028,7 @@ function bulkDone(results) {
   if (!made.length) return
   const message =
     made.length === 1 ? __('1 bill paid') : __('{0} bills paid', [made.length])
-  const undoable = made.filter((r) => r.can_cancel).map((r) => r.payment_entry)
+  const undoable = made.filter((r) => r.can_cancel)
   if (undoable.length === made.length)
     offerUndo(message, () => undoPayments(undoable))
   else toast.success(message)
@@ -1026,12 +1037,12 @@ function bulkDone(results) {
 async function undoPayments(payments) {
   await runUndo(
     async () => {
-      for (const payment of payments) await cancelPayment(gastosApi, payment)
+      for (const payment of payments) await undoPaid(gastosApi, payment)
     },
     {
       done:
         payments.length === 1
-          ? __('Payment {0} cancelled', [payments[0]])
+          ? __('Payment {0} cancelled', [payments[0].payment_entry])
           : __('{0} payments cancelled', [payments.length]),
       describe: (error) => problemOf(error).detail,
       reload: () => list.load({ quiet: true }),
@@ -1072,10 +1083,11 @@ function clearOrder() {
   list.navigate({ po: '' })
 }
 
-// A supplier's CFDI is uploaded in Archivos: «Crear compra desde este CFDI»
-// leaves the draft bill and continues here (doco.docoutils.documents.fiscal).
+// A supplier's CFDI goes to the bill it fits (the bill's own CFDI check); with
+// none, Archivos registers the purchase from it (doco.docoutils.documents.fiscal).
+const cfdiOpen = ref(false)
 function openCfdiImport() {
-  router.push({ name: 'Archivos' })
+  cfdiOpen.value = true
 }
 
 async function retryBoot() {

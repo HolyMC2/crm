@@ -125,6 +125,13 @@
             <p class="break-words text-base text-ink-gray-8">
               {{ stateLine }}
             </p>
+            <p
+              v-if="pasos?.schedule"
+              class="break-words text-sm text-ink-gray-7"
+              data-testid="bill-schedule"
+            >
+              {{ scheduleLine(pasos.schedule, formatDay) }}
+            </p>
             <PresupuestoChip
               v-if="budgetOn && doc.name"
               doctype="Purchase Invoice"
@@ -440,18 +447,14 @@
                     </button>
                   </span>
                 </span>
-                <a
-                  v-if="fiscalOpen && archivosEnabled"
-                  class="inline-flex min-h-11 items-center text-right text-sm text-ink-gray-8 underline decoration-outline-gray-3 underline-offset-4"
-                  :href="uploadUrl"
-                  >{{ __('Upload the CFDI') }}</a
+                <button
+                  type="button"
+                  :class="['press', fiscalOpen ? BTN.tonal : BTN.text]"
+                  data-fiscal-open
+                  @click="sheet = 'fiscal'"
                 >
-                <a
-                  v-else-if="fiscalOpen && bankAllowed"
-                  class="inline-flex min-h-11 items-center text-right text-sm text-ink-gray-8 underline decoration-outline-gray-3 underline-offset-4"
-                  :href="cfdiUrl"
-                  >{{ __('Link the CFDI in Contador') }}</a
-                >
+                  {{ fiscalOpen ? __('Attach') : __('See') }}
+                </button>
               </li>
               <li
                 v-if="doc.bill_no"
@@ -561,7 +564,12 @@
           </div>
           <!-- Shell SPEC §6 DD2: the engine's «Creado desde», Conexiones,
                Actividad and the sheets behind «⋯». -->
-          <RecordKit v-if="doc.name" :kit="kit" :title="doc.party || ''" />
+          <RecordKit
+            v-if="doc.name"
+            :kit="kit"
+            :title="doc.party || ''"
+            :match="pasos?.match || null"
+          />
         </aside>
       </div>
     </div>
@@ -602,6 +610,49 @@
       :action="approval.action"
       :reason="approval.reason"
       @sent="load"
+    />
+    <!-- The bill's other steps, in place (workspaces/factura_compra). -->
+    <FiscalSheet
+      v-if="sheet === 'fiscal'"
+      :open="true"
+      :name="props.name"
+      :party="doc.party || ''"
+      :currency="doc.currency || ''"
+      :can-request="!!pasos?.can_request_cfdi"
+      @update:open="(v) => !v && (sheet = '')"
+      @changed="load"
+      @request="sheet = 'request'"
+    />
+    <RequestCfdiSheet
+      v-if="sheet === 'request'"
+      :open="true"
+      :name="props.name"
+      :party="doc.party || ''"
+      @update:open="(v) => !v && (sheet = '')"
+      @sent="load"
+    />
+    <ScheduleSheet
+      v-if="sheet === 'schedule'"
+      :open="true"
+      :name="props.name"
+      :party="doc.party || ''"
+      @update:open="(v) => !v && (sheet = '')"
+      @saved="load"
+    />
+    <ReturnSheet
+      v-if="sheet === 'return'"
+      :open="true"
+      :name="props.name"
+      :party="doc.party || ''"
+      @update:open="(v) => !v && (sheet = '')"
+      @returned="returned"
+    />
+    <OrdenReparaciones
+      v-if="sheet === 'repair'"
+      :open="true"
+      :order="props.name"
+      @close="sheet = ''"
+      @linked="load"
     />
   </div>
 </template>
@@ -665,7 +716,6 @@ import {
   RECORD_KEYS,
   bankLabel,
   bankUrl,
-  cancelPayment,
   dueLabel,
   gastosApi,
   gastosBoot,
@@ -677,7 +727,14 @@ import {
   recordShortcuts,
   requestId,
   statusLabel,
+  undoPaid,
 } from '@/composables/useGastos'
+import {
+  billDoors,
+  facturaApi,
+  nextDoor,
+  scheduleLine,
+} from '@/composables/useFacturaCompra'
 import { isTypingTarget, moduleEnabled } from '@/vendor/muelle-shell/contracts'
 import { useLiveWatch } from '@/vendor/muelle-shell/live-sync/vue'
 import { modeOfPaymentLabel } from '@/utils/modeOfPayment'
@@ -688,6 +745,21 @@ import LucideLoaderCircle from '~icons/lucide/loader-circle'
 
 const EditSheet = defineAsyncComponent(
   () => import('@/components/documentos/EditSheet.vue'),
+)
+const FiscalSheet = defineAsyncComponent(
+  () => import('@/components/gastos/FiscalSheet.vue'),
+)
+const RequestCfdiSheet = defineAsyncComponent(
+  () => import('@/components/gastos/RequestCfdiSheet.vue'),
+)
+const ScheduleSheet = defineAsyncComponent(
+  () => import('@/components/gastos/ScheduleSheet.vue'),
+)
+const ReturnSheet = defineAsyncComponent(
+  () => import('@/components/gastos/ReturnSheet.vue'),
+)
+const OrdenReparaciones = defineAsyncComponent(
+  () => import('@/components/compras/OrdenReparaciones.vue'),
 )
 
 const props = defineProps({ name: { type: String, required: true } })
@@ -730,6 +802,10 @@ const approval = reactive({ open: false, action: '', reason: '' })
 let releaseRequest = null
 
 const doc = computed(() => data.value.document || {})
+// The bill's steps beyond pay and register (payables.invoice().pasos).
+const pasos = computed(() => data.value.pasos || null)
+// The open step sheet: fiscal, request, schedule, return or repair.
+const sheet = ref('')
 // The engine's shared record parts (Shell SPEC §6 DD2/DD5): loaded after paint.
 const kit = useRecordKit('Purchase Invoice', {
   name: () => props.name,
@@ -752,13 +828,6 @@ const registrationFailed = computed(() =>
 const bankAllowed = computed(() =>
   actions.value.some((a) => a.key === 'bank' && a.allowed),
 )
-const cfdiUrl = computed(() => {
-  const query = new URLSearchParams({
-    return_to: `/crm/gastos/factura/${encodeURIComponent(props.name)}`,
-    return_label: 'Gastos',
-  })
-  return `/contador/cfdis?${query}`
-})
 // The bar: the supplier, then the state and «Factura de proveedor <folio>».
 const title = computed(() =>
   loaded.value
@@ -931,8 +1000,25 @@ const nextSteps = computed(() => {
         run: () => ask(action.fallback, action.reason),
       })
   }
+  // Nothing to pay or register: the step Compras › Facturas lit leads (the CFDI,
+  // a repair), filled.
+  const lit = nextDoor(pasos.value)
+  const door = doors.value.find((d) => d.key === lit)
+  if (door && !out.length) out.push(door)
   return out
 })
+// The bill's other doors (the CFDI, asking for it, a repair, a return, the
+// payment plan, a draft's lines), each one sheet.
+const doors = computed(() =>
+  billDoors(pasos.value, fiscal.value)
+    // A draft's lines open its edit sheet, once the record allows editing.
+    .filter((door) => door.key !== 'lines' || canEdit.value)
+    .map((door) => ({ ...door, run: () => openDoor(door.key) })),
+)
+function openDoor(key) {
+  if (key === 'lines') editOpen.value = true
+  else sheet.value = key
+}
 const captureOpen = ref(false)
 const canCapture = computed(
   () =>
@@ -982,6 +1068,8 @@ async function loadAlmacen() {
 // then what keeps the bill in sight; «⋯» keeps print, share, mail and the rest.
 const boltSteps = computed(() => {
   const out = [...nextSteps.value]
+  for (const door of doors.value)
+    if (!out.some((step) => step.key === door.key)) out.push(door)
   if (canCapture.value)
     out.push({
       label: __('Capture receipt'),
@@ -1104,7 +1192,7 @@ async function releaseHold() {
 function offerPaymentUndo(result) {
   if (!result?.can_cancel) return
   offerUndo(__('Payment {0} saved', [result.payment_entry]), () =>
-    runUndo(() => cancelPayment(gastosApi, result.payment_entry), {
+    runUndo(() => undoPaid(gastosApi, result), {
       done: __('Payment {0} cancelled', [result.payment_entry]),
       describe: (error) => problemOf(error).detail,
       reload: load,
@@ -1137,15 +1225,6 @@ async function paid(result) {
 
 // ── the CFDI step ─────────────────────────────────────────────────────────
 const fiscal = computed(() => doc.value.fiscal || null)
-// Archivos' record-origin upload, with the way back to this bill.
-const uploadUrl = computed(() => {
-  const query = new URLSearchParams({
-    target: `Purchase Invoice/${props.name}`,
-    return_to: `/crm${route.fullPath}`,
-    return_label: fromCompras.value ? 'Compras' : 'Gastos',
-  })
-  return `/crm/archivos?${query}`
-})
 const fiscalOpen = computed(() =>
   ['missing', 'grace'].includes(fiscal.value?.state),
 )
@@ -1157,7 +1236,11 @@ const fiscalLabel = computed(
         ? __('The supplier gives no CFDI')
         : __('No CFDI: ticket'),
       grace: __('Waiting for the CFDI'),
-      missing: __('Missing CFDI'),
+      missing: pasos.value?.cfdi_requested
+        ? __('Asked of the supplier on {0}', [
+            formatDay(pasos.value.cfdi_requested),
+          ])
+        : __('Missing CFDI'),
     })[fiscal.value?.state] || __('Without CFDI'),
 )
 let ticketRequest = null
@@ -1182,11 +1265,14 @@ async function markTicket(alcance, on) {
   }
 }
 
-// Compras › Facturas opens a bill on the step it lit (`seccion`): the CFDI row,
-// or the lines a repair could use.
-const SECTIONS = { fiscal: 'bill-fiscal', reparacion: 'bill-items' }
+// Compras › Facturas opens a bill on the step it lit (`seccion`): the CFDI or
+// the repair sheet, over the bill's CFDI row or its lines.
+const SECTIONS = {
+  fiscal: ['bill-fiscal', 'fiscal'],
+  reparacion: ['bill-items', 'repair'],
+}
 async function openSection() {
-  const target = SECTIONS[route.query.seccion]
+  const [target, door] = SECTIONS[route.query.seccion] || []
   if (!target) return
   const query = { ...route.query }
   delete query.seccion
@@ -1194,6 +1280,28 @@ async function openSection() {
   await nextTick()
   const el = document.getElementById(target)
   if (el) scrollWithin(el)
+  if (doors.value.some((d) => d.key === door)) sheet.value = door
+}
+
+// A return made here: the debit note, and «Deshacer» while it is fresh.
+function returned(answer) {
+  const notes = (answer?.debit_notes || []).join(', ')
+  offerUndo(__('Returned: debit note {0}', [notes]), () =>
+    runUndo(
+      () =>
+        facturaApi('cancel_return', {
+          request_id: requestId(),
+          name: props.name,
+          documents: answer.documents,
+        }),
+      {
+        done: __('Return cancelled'),
+        describe: (error) => problemOf(error).detail,
+        reload: load,
+      },
+    ),
+  )
+  load()
 }
 async function nextBill() {
   // Opened from a documentos list or Compras: back to that list, not Gastos' queue.
@@ -1298,7 +1406,8 @@ function quietLoad() {
     payOpen.value ||
     reviewOpen.value ||
     editOpen.value ||
-    approval.open
+    approval.open ||
+    sheet.value
   )
     return
   load()

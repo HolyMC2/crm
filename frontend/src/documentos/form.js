@@ -46,7 +46,14 @@ export function missingRequired(fields, changes, doc) {
     .map((f) => f.label)
 }
 
-const ROW_KEYS = ['qty', 'rate', 'uom', 'discount_percentage', 'warehouse']
+const ROW_KEYS = [
+  'qty',
+  'rate',
+  'uom',
+  'discount_percentage',
+  'warehouse',
+  'serial_no',
+]
 
 /** Item rows for save: kept rows by `_idx` with their changes, new rows by `item_code`. */
 export function rowsForSave(rows) {

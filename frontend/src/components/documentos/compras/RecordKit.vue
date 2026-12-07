@@ -9,6 +9,7 @@
       :doctype="kit.doctype"
       :name="kit.recordName.value"
       :record="kit.record.value"
+      :match="match"
     />
     <template v-if="kit.record.value">
       <Conexiones
@@ -122,6 +123,8 @@ const props = defineProps({
   title: { type: String, default: '' },
   // «Creado desde»: off where the page already draws the chain.
   cadena: { type: Boolean, default: true },
+  // A bill's order / receipt / bill match, shown under its chain.
+  match: { type: Object, default: null },
 })
 
 // The kit's refs are the page's state (useRecordKit), set through it.

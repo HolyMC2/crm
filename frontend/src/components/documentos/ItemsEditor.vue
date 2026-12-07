@@ -80,6 +80,29 @@
             />
           </label>
         </div>
+        <!-- A stock document's lines: the store each one goes to, and the
+             serials (IMEI) of a serialised product, one per line. -->
+        <div
+          v-if="editWarehouse || editSerials"
+          class="flex flex-col gap-2 pt-2"
+        >
+          <AjustesControl
+            v-if="editWarehouse"
+            :field="WAREHOUSE"
+            :model-value="row.warehouse || null"
+            @update:model-value="setField(i, 'warehouse', $event)"
+          />
+          <label v-if="editSerials" class="flex flex-col gap-1">
+            <span class="text-sm text-ink-gray-6">Series, una por renglón</span>
+            <textarea
+              :value="row.serial_no || ''"
+              rows="2"
+              class="min-h-20 w-full rounded-6 border border-outline-gray-2 bg-surface-base px-3 py-2 text-base text-ink-gray-9"
+              data-testid="documentos-item-serials"
+              @change="setField(i, 'serial_no', $event.target.value)"
+            />
+          </label>
+        </div>
       </li>
     </ul>
     <div class="relative">
@@ -136,6 +159,7 @@ import {
 } from 'vue'
 import { call } from 'frappe-ui'
 import { ListRow } from '@/components/ui'
+import AjustesControl from '@/components/ajustes/AjustesControl.vue'
 import { looksLikeId, unitLabel as unitWord } from '@/utils/display'
 import { looksLikeCode, resolveScan } from '@/components/escaneo/escaneo'
 import { openScan } from '@/components/escaneo/scanDoor'
@@ -157,6 +181,23 @@ let keySeq = 0
 const keyed = (row) => ({ ...row, _key: row._key || `r${++keySeq}` })
 const rows = computed(() => props.modelValue.map(keyed))
 const editRate = computed(() => props.fields.includes('rate'))
+// Where a line's store and serials matter to the draft: a purchase that brings
+// its goods in (a bill or a receipt).
+const STOCK_LINES = ['Purchase Invoice', 'Purchase Receipt']
+const editWarehouse = computed(
+  () =>
+    STOCK_LINES.includes(props.doctype) && props.fields.includes('warehouse'),
+)
+const editSerials = computed(
+  () =>
+    STOCK_LINES.includes(props.doctype) && props.fields.includes('serial_no'),
+)
+const WAREHOUSE = Object.freeze({
+  fieldname: 'warehouse',
+  fieldtype: 'Link',
+  link: 'Warehouse',
+  label: 'Almacén',
+})
 const countLabel = computed(() => {
   const n = rows.value.length
   return n === 1 ? '1 artículo' : `${n} artículos`
@@ -189,6 +230,11 @@ function setRate(i, value) {
   const list = rows.value.slice()
   const rate = String(value).trim() === '' ? null : num(value)
   list[i] = { ...list[i], rate }
+  commit(list)
+}
+function setField(i, field, value) {
+  const list = rows.value.slice()
+  list[i] = { ...list[i], [field]: value || null }
   commit(list)
 }
 function remove(i) {
