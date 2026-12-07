@@ -2153,8 +2153,14 @@ describe('gastosPaymentDates', async () => {
     globalThis.__ = restoreTranslate
   })
 
-  const { booksFields, defaultMode, payBill, payMissing, bulkPayMissing } =
-    await import('@/composables/useGastos')
+  const {
+    booksFields,
+    defaultMode,
+    payBill,
+    payMissing,
+    bulkPayMissing,
+    roundingGap,
+  } = await import('@/composables/useGastos')
 
   const { default: PaymentDates } = await import(
     '@/components/gastos/PaymentDates.vue'
@@ -2181,6 +2187,26 @@ describe('gastosPaymentDates', async () => {
         posting_date: '2026-03-02',
         mode_of_payment: 'SPEI',
       })
+    })
+
+    it('offers to close a difference of up to a peso only when the payer marks it', async () => {
+      const options = { outstanding_amount: 100, rounding: 1 }
+      expect(roundingGap(99.5, options)).toBe(0.5)
+      expect(roundingGap('100.40', options)).toBe(0.4)
+      expect(roundingGap(100, options)).toBe(0)
+      expect(roundingGap(98, options)).toBe(0)
+      expect(roundingGap(99.5, { ...options, rounding: 0 })).toBe(0)
+      sessionStorage.clear()
+      const api = vi.fn().mockResolvedValue({ payment_entry: 'PE-2' })
+      const form = {
+        account: 'Banco',
+        amount: 99.5,
+        reference_date: '2026-03-01',
+      }
+      await payBill(api, 'PINV-R1', form)
+      expect(api.mock.calls[0][1]).not.toHaveProperty('round_off')
+      await payBill(api, 'PINV-R2', { ...form, round_off: true })
+      expect(api.mock.calls[1][1]).toMatchObject({ round_off: 1 })
     })
 
     it('picks the bill mode, else the account only mode', () => {

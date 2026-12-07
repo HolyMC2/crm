@@ -288,6 +288,18 @@ export function defaultMode(options, account, fixed) {
   return modes.length === 1 ? modes[0] : ''
 }
 
+/** How far an amount lands from the balance, when the payer may close it by
+ *  rounding (`options.rounding`, company currency only); 0 otherwise. */
+export function roundingGap(amount, options) {
+  const slack = Number(options?.rounding) || 0
+  if (!slack || amount === '' || amount == null) return 0
+  const gap = Math.abs(
+    Math.round((Number(amount) - Number(options.outstanding_amount)) * 100) /
+      100,
+  )
+  return gap > 0 && gap <= slack ? gap : 0
+}
+
 /** «Pagar»: one operation per payment until the server answers; an unknown
  *  outcome keeps the request id so the retry replays instead of paying again. */
 export async function payBill(api, bill, form) {
@@ -301,6 +313,8 @@ export async function payBill(api, bill, form) {
       reference_date: form.reference_date,
       exchange_rate: Number(form.exchange_rate) || 0,
       ...booksFields(form),
+      // «Cerrar la diferencia»: only when the payer marked it.
+      ...(form.round_off ? { round_off: 1 } : {}),
     },
   }
   rememberPayment(bill, operation)

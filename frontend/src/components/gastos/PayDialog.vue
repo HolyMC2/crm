@@ -154,6 +154,23 @@
             :min="0"
             :step="0.01"
           />
+          <!-- Within a peso of the balance: the payer decides whether the rest closes. -->
+          <label
+            v-if="nearBalance"
+            class="flex min-h-11 items-center gap-3 text-base text-ink-gray-8"
+            data-pay-round-off
+          >
+            <input
+              v-model="form.round_off"
+              type="checkbox"
+              class="size-5 rounded-4"
+            />
+            {{
+              __('Close the difference of {0} by rounding', [
+                money(nearBalance, options.currency),
+              ])
+            }}
+          </label>
           <template v-if="needsRate(account, options)">
             <FormControl
               v-model="form.exchange_rate"
@@ -334,6 +351,7 @@ import {
   pendingPayment,
   problemOf,
   requestId,
+  roundingGap,
 } from '@/composables/useGastos'
 import { accountKind, facturaApi } from '@/composables/useFacturaCompra'
 
@@ -361,12 +379,14 @@ const form = reactive({
   posting_date: '',
   mode_of_payment: '',
   exchange_rate: '',
+  round_off: false,
 })
 
 const account = computed(() =>
   options.value?.accounts?.find((a) => a.account === form.account),
 )
 const bank = computed(() => bankSide(form, options.value))
+const nearBalance = computed(() => roundingGap(form.amount, options.value))
 const otherCurrencyText = computed(() =>
   __(
     'Accounts in another currency ({0}) cannot pay this bill here yet; use one in {1}.',
@@ -416,6 +436,7 @@ watch(open, async (value) => {
           reference_no: '',
           reference_date: options.value.today,
           exchange_rate: options.value.exchange_rate?.rate || '',
+          round_off: false,
         },
     )
   } catch (error) {

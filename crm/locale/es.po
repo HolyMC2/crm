@@ -58401,6 +58401,9 @@ msgstr "{0} suelto en la caja fuerte"
 msgid "Pay {0} from it"
 msgstr "Pagar {0} de aquí"
 
+msgid "Close the difference of {0} by rounding"
+msgstr "Cerrar la diferencia de {0} por redondeo"
+
 msgid "Asked of the supplier on {0}"
 msgstr "Pedido al proveedor el {0}"
 
