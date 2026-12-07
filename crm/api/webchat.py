@@ -1063,9 +1063,11 @@ def upload(channel_id: JSONValue, request_id: JSONValue):
 	if not mime:
 		raise FileRefused("file_type")
 	with _visitor(channel_id) as (session, conversation):
+		# A visitor sends a few files; a store's chat takes about one a minute. The channel's cap
+		# bounds what fresh sessions can store between them.
 		_rate("upload", session.name, 6)
-		_rate("upload_hour", session.name, 30, 3600)
-		_rate("upload_channel", channel_id, 300, 3600)
+		_rate("upload_hour", session.name, 20, 3600)
+		_rate("upload_channel", channel_id, 60, 3600)
 		digest = hashlib.sha256(content).hexdigest()
 		key = _key(1, channel_id, session.peer_id, "Incoming", request_id)
 		existing = _existing_file(key, session, request_id, digest)
