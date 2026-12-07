@@ -145,7 +145,7 @@ def select_specs(changed: list[str], specs: list[str], text=read, exists=exists)
 			[],
 			f"{len(front)} frontend file(s) changed; here most specs reach any file, so all of them run",
 		)
-	needles = {n for n in map(needle, changed) if n}
+	needles = {needle(p) for p in changed} - {None}
 	direct = {p for p in front if is_spec(p) and exists(p)}
 	named, walkers = set(), set()
 	for spec in specs:
