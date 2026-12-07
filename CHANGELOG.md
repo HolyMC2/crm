@@ -7,6 +7,7 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Screen** `/crm/negocio/autonomia` (`pages/Autonomia.vue`, `components/autonomia/autonomia.js`), opened from Ajustes del negocio: «Reglas» lists every area the shop runs with its stop, caps, second key and rules; a sheet sets the stop (chips), the caps per action, day and month from the shop's own amounts («Otro monto» for any), the undo window, «A la hora», the second key and its person; the Clientes row shows the other apps' customer auto-sends and «Confirmar apartados solo». Pausa is one switch. A narrowing saves with «Deshacer»; a widening opens «Firma este cambio» (what widens as chips, the reason, the password or a code by mail / WhatsApp). «Hecho solo» lists what the rules did with Deshacer, «No lo hagas» and «Estuvo mal». Links from the round, the bot and a receipt open what they name (`?desde`, `?regla`, `?firmar`, `?area`, `?ver=hecho`).
 - **Hoy:** «Hecho solo» block (`components/hoy/HoyHechoSolo.vue`), the owner only.
 - **Herramientas:** the inert «Pedir confirmación» switch is gone; «Lo que hace solo» says the tool's rule and opens its area.
+- **«Deshacer» of a narrowing** that would now add up to more than the rule was (it changed since) opens «Firma este cambio» with that change instead of applying it.
 - **Tests:** `autonomia.test.js` (6), `tienda.test.js` herramientas updated. Build: entry 160.0 KB, CSS 68.5 KB.
 
 ## 2026-12-07 — Pendientes decides a card in place (lane decidir-puerta, with doco; not deployed)

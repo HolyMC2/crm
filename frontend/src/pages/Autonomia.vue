@@ -655,7 +655,12 @@ function afterSave(got) {
 
 async function undoChange(token) {
   try {
-    await call(`${API}deshacer_cambio`, { token })
+    const got = await call(`${API}deshacer_cambio`, { token })
+    // the rule changed since and taking it back adds up to more: signed like any widening
+    if (got?.firma) {
+      startSign(got.regla, got.amplia)
+      return
+    }
     toast.success('Quedó como estaba')
     load()
   } catch (error) {
