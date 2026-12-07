@@ -48,7 +48,8 @@
       <div class="h-16 animate-pulse rounded-6 bg-surface-gray-2" />
     </div>
 
-    <template v-else>
+    <!-- Desktop is not a stretched phone: the amounts stay next to their names. -->
+    <div v-else class="flex w-full flex-none flex-col lg:max-w-3xl">
       <div class="flex-none px-4 pt-2">
         <Segmented
           :model-value="data.dias"
@@ -323,7 +324,7 @@
         </p>
       </section>
       <div class="h-24 flex-none lg:h-10" aria-hidden="true" />
-    </template>
+    </div>
 
     <!-- The owner's settings: warning, floor, which sources count. -->
     <BottomSheet
