@@ -2,7 +2,9 @@
 // (doco encargos_bot through shell_api.encargos). A timer is an encargo at a
 // time, a reminder the same with a «recuérdame», a snooze is «posponer». Rows
 // come grouped hoy (overdue too) / próximos / esperando; each one is put off
-// with a quick pick, cancelled in two taps in place, or marked done.
+// with a quick pick, cancelled in two taps in place, or marked done. An
+// encargo with steps shows its checklist and what it waits for, and a waiting
+// or stopped one is worked now with «Seguir».
 import { errorText as sentenceOf } from '@/utils/errorText'
 import { reactive } from 'vue'
 import { call } from 'frappe-ui'
@@ -68,6 +70,13 @@ function endOfDay(now) {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59)
 }
 
+/** States of an encargo that wait on something: they group apart and never count as due. */
+const WAITING = ['Esperando', 'Pospuesto']
+
+export function isWaiting(row) {
+  return WAITING.includes(row?.estado)
+}
+
 /** hoy (overdue too) / próximos / esperando, each by time; empty groups are left out. */
 export function groupEncargos(items, now = new Date()) {
   const groups = [
@@ -81,7 +90,7 @@ export function groupEncargos(items, now = new Date()) {
     String(a.cuando || '').localeCompare(String(b.cuando || '')),
   )
   for (const row of sorted) {
-    if (row.estado === 'Esperando') esperando.rows.push(row)
+    if (isWaiting(row)) esperando.rows.push(row)
     else {
       const when = parseWhen(row.cuando)
       if (!when || when <= end) hoy.rows.push(row)
@@ -95,10 +104,54 @@ export function groupEncargos(items, now = new Date()) {
 export function dueCount(items, now = new Date()) {
   const end = endOfDay(now)
   return (items || []).filter((row) => {
-    if (row.estado === 'Esperando') return false
+    if (isWaiting(row)) return false
     const when = parseWhen(row.cuando)
     return !when || when <= end
   }).length
+}
+
+/** A step's mark: literal classes, so the icon set is generated. */
+const STEP_ICONS = {
+  done: 'lucide-circle-check',
+  doing: 'lucide-circle-dot',
+  pending: 'lucide-circle',
+  skip: 'lucide-minus',
+}
+
+/** The checklist as the row shows it: each step with its mark and whether it is the current one. */
+export function stepRows(row) {
+  const steps = Array.isArray(row?.pasos) ? row.pasos : []
+  const doing = steps.findIndex((s) => s.estado === 'doing')
+  const current =
+    doing >= 0 ? doing : steps.findIndex((s) => s.estado === 'pending')
+  return steps.map((s, i) => ({
+    text: s.texto,
+    state: STEP_ICONS[s.estado] ? s.estado : 'pending',
+    icon: STEP_ICONS[s.estado] || STEP_ICONS.pending,
+    current: i === current,
+    result: s.resultado || '',
+  }))
+}
+
+/** What a waiting encargo waits for, in the worker's words; '' when it waits on nothing
+ *  (a stopped one says why through `ultimo_error`). */
+export function waitingReason(row) {
+  if (row?.estado === 'Pospuesto')
+    return __('Put off: no answer in a week', null, 'Encargo')
+  if (row?.estado !== 'Esperando') return ''
+  const asked = row.pregunta ? `: «${row.pregunta}»` : ''
+  switch (row.espera) {
+    case 'Respuesta':
+      return __('Waiting for your answer', null, 'Encargo') + asked
+    case 'Tarjeta':
+      return __('Waiting for you to decide a card', null, 'Encargo')
+    case 'Registro':
+      return __('Waiting for it to arrive', null, 'Encargo') + asked
+    case 'Fecha':
+      return __('Waiting for the date', null, 'Encargo')
+    default:
+      return ''
+  }
 }
 
 /** «Posponer»'s quick picks: +1 h, mañana 9:00, el lunes 9:00. */
@@ -187,6 +240,11 @@ export function cancelEncargo(row) {
 
 export function doneEncargo(row) {
   return act(row, 'cerrar')
+}
+
+/** «Seguir»: the assistant works a waiting or stopped encargo now. */
+export function continueEncargo(row) {
+  return act(row, 'seguir')
 }
 
 export function togglePicks(row) {

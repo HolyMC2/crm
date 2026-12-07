@@ -2,7 +2,8 @@
   <!-- «Agenda del bot»: what the person left for the assistant to do later
        (doco encargos_bot). Hoy (overdue too), próximos, esperando; each row
        is done in one tap, put off with a quick pick or a time, or cancelled
-       with the bin and «Cancelar» where the bin was. -->
+       with the bin and «Cancelar» where the bin was. An encargo with steps
+       shows its checklist; a waiting one says what for, with «Seguir». -->
   <div
     class="space-y-4 py-2"
     :class="
@@ -67,9 +68,53 @@
                 >
                 <span v-else>{{ row.sobre }}</span>
               </p>
+              <ol
+                v-if="row.pasos?.length"
+                class="mt-1 space-y-0.5"
+                :aria-label="__('Steps', null, 'Encargo')"
+                data-testid="encargo-steps"
+              >
+                <li
+                  v-for="(step, i) in stepRows(row)"
+                  :key="i"
+                  class="flex items-start gap-2 text-sm"
+                  :class="
+                    step.current
+                      ? 'font-medium text-ink-gray-9'
+                      : 'text-ink-gray-6'
+                  "
+                  :title="step.result || undefined"
+                  :data-step="step.state"
+                >
+                  <span
+                    :class="step.icon"
+                    class="mt-0.5 size-4 flex-none"
+                    aria-hidden="true"
+                  />
+                  <span class="min-w-0 break-words">{{ step.text }}</span>
+                </li>
+              </ol>
               <p v-if="row.ultimo_error" class="mt-1 text-sm text-ink-red-7">
                 {{ row.ultimo_error }}
               </p>
+              <template v-if="isWaiting(row)">
+                <p
+                  v-if="reason(row)"
+                  class="mt-1 break-words text-sm text-ink-gray-7"
+                  data-testid="encargo-waiting"
+                >
+                  {{ reason(row) }}
+                </p>
+                <button
+                  type="button"
+                  class="press mt-1 min-h-11 rounded-full border border-outline-gray-2 px-3 text-sm text-ink-gray-8 hover:bg-surface-gray-2 disabled:opacity-50"
+                  :disabled="Boolean(agenda.busy[row.encargo])"
+                  data-testid="encargo-continue"
+                  @click="continueEncargo(row)"
+                >
+                  {{ __('Continue', null, 'Encargo') }}
+                </button>
+              </template>
             </div>
             <div class="flex flex-none items-center">
               <button
@@ -168,15 +213,19 @@ import ExpandTransition from '@/components/ui/ExpandTransition.vue'
 import {
   agenda,
   cancelEncargo,
+  continueEncargo,
   doneEncargo,
   fromPicker,
   groupEncargos,
+  isWaiting,
   parseWhen,
   quickPicks,
   recordTarget,
   snooze,
   stamp,
+  stepRows,
   togglePicks,
+  waitingReason,
 } from './assistantAgenda'
 
 defineProps({ docked: { type: Boolean, default: false } })
@@ -191,7 +240,11 @@ const minPick = computed(() =>
 
 function overdue(row) {
   const when = parseWhen(row.cuando)
-  return Boolean(when) && when < new Date() && row.estado !== 'Esperando'
+  return Boolean(when) && when < new Date() && !isWaiting(row)
+}
+
+function reason(row) {
+  return waitingReason(row)
 }
 
 function target(row) {

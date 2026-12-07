@@ -32196,6 +32196,41 @@ msgid "Done"
 msgstr "Hecho"
 
 #: frontend/src/components/assistant/AssistantAgenda.vue
+msgctxt "Encargo"
+msgid "Steps"
+msgstr "Pasos"
+
+#: frontend/src/components/assistant/AssistantAgenda.vue
+msgctxt "Encargo"
+msgid "Continue"
+msgstr "Seguir"
+
+#: frontend/src/components/assistant/assistantAgenda.js
+msgctxt "Encargo"
+msgid "Put off: no answer in a week"
+msgstr "Pospuesto: sin respuesta en una semana"
+
+#: frontend/src/components/assistant/assistantAgenda.js
+msgctxt "Encargo"
+msgid "Waiting for your answer"
+msgstr "Esperando tu respuesta"
+
+#: frontend/src/components/assistant/assistantAgenda.js
+msgctxt "Encargo"
+msgid "Waiting for you to decide a card"
+msgstr "Esperando que decidas una tarjeta"
+
+#: frontend/src/components/assistant/assistantAgenda.js
+msgctxt "Encargo"
+msgid "Waiting for it to arrive"
+msgstr "Esperando que llegue"
+
+#: frontend/src/components/assistant/assistantAgenda.js
+msgctxt "Encargo"
+msgid "Waiting for the date"
+msgstr "Esperando la fecha"
+
+#: frontend/src/components/assistant/AssistantAgenda.vue
 msgid "Snooze"
 msgstr "Posponer"
 

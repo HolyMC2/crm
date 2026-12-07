@@ -20,6 +20,8 @@ import {
   loadAgenda,
   quickPicks,
   recordTarget,
+  stepRows,
+  waitingReason,
 } from '@/components/assistant/assistantAgenda'
 import {
   _resetCanvas,
@@ -751,6 +753,21 @@ describe('assistantAgenda', () => {
     cuando: '2026-10-29 21:00',
   }
 
+  // an encargo with steps, waiting on the person's answer
+  const reabasto = {
+    encargo: 'ENC-0005',
+    titulo: 'Reabasto del proveedor',
+    estado: 'Esperando',
+    espera: 'Respuesta',
+    pregunta: '¿Te confirmo el saldo de 34 mil?',
+    cuando: '2026-10-29 08:00',
+    pasos: [
+      { texto: 'Confirmar el saldo', estado: 'doing', resultado: null },
+      { texto: 'Armar la compra', estado: 'pending', resultado: null },
+    ],
+    progreso: '0/2',
+  }
+
   let items
 
   function answer(method) {
@@ -799,6 +816,33 @@ describe('assistantAgenda', () => {
         '2026-11-09 09:00',
       )
       expect(fromPicker('2026-11-03T16:45')).toBe('2026-11-03 16:45')
+    })
+
+    it('keeps waiting and put-off encargos apart, says what each waits for, and marks the current step', () => {
+      const parked = { ...reabasto, encargo: 'ENC-0006', estado: 'Pospuesto' }
+      const groups = groupEncargos([cobros, reabasto, parked], NOW)
+      expect(groups.map((g) => [g.key, g.rows.map((r) => r.encargo)])).toEqual([
+        ['hoy', ['ENC-0002']],
+        ['esperando', ['ENC-0005', 'ENC-0006']],
+      ])
+      expect(dueCount([cobros, reabasto, parked], NOW)).toBe(1)
+      expect(waitingReason(reabasto)).toBe(
+        'Waiting for your answer: «¿Te confirmo el saldo de 34 mil?»',
+      )
+      expect(waitingReason({ estado: 'Esperando', espera: 'Tarjeta' })).toBe(
+        'Waiting for you to decide a card',
+      )
+      expect(waitingReason(parked)).toBe('Put off: no answer in a week')
+      // a stopped one (no wait, an error) and a scheduled one wait on nothing
+      expect(waitingReason({ estado: 'Esperando', ultimo_error: 'x' })).toBe('')
+      expect(waitingReason(cobros)).toBe('')
+      expect(
+        stepRows(reabasto).map((s) => [s.text, s.icon, s.current]),
+      ).toEqual([
+        ['Confirmar el saldo', 'lucide-circle-dot', true],
+        ['Armar la compra', 'lucide-circle', false],
+      ])
+      expect(stepRows(cobros)).toEqual([])
     })
 
     it('opens the record an encargo is about in the shell when it has a screen', () => {
@@ -869,6 +913,37 @@ describe('assistantAgenda', () => {
         encargo: 'ENC-0004',
         accion: 'cancelar',
       })
+    })
+
+    it('shows the checklist and why it waits, and «Seguir» works it now', async () => {
+      items = [reabasto, cobros]
+      const el = await mount()
+      const row = el.querySelector('[data-encargo="ENC-0005"]')
+      expect(
+        [...row.querySelectorAll('[data-step]')].map((li) => [
+          li.dataset.step,
+          li.textContent.trim(),
+        ]),
+      ).toEqual([
+        ['doing', 'Confirmar el saldo'],
+        ['pending', 'Armar la compra'],
+      ])
+      expect(
+        row.querySelector('[data-testid="encargo-waiting"]').textContent,
+      ).toContain('¿Te confirmo el saldo de 34 mil?')
+      // a scheduled row has nothing to continue
+      expect(
+        el.querySelector(
+          '[data-encargo="ENC-0002"] [data-testid="encargo-continue"]',
+        ),
+      ).toBeNull()
+      row.querySelector('[data-testid="encargo-continue"]').click()
+      await flush()
+      expect(calls(`${API}.encargo_accion`)[0][1]).toEqual({
+        encargo: 'ENC-0005',
+        accion: 'seguir',
+      })
+      expect(calls(`${API}.encargos`)).toHaveLength(2)
     })
 
     it('says what to ask for when the agenda is empty', async () => {

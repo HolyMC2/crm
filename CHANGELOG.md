@@ -10,6 +10,10 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **«Deshacer» of a narrowing** that would now add up to more than the rule was (it changed since) opens «Firma este cambio» with that change instead of applying it.
 - **Tests:** `autonomia.test.js` (6), `tienda.test.js` herramientas updated. Build: entry 160.0 KB, CSS 68.5 KB.
 
+## 2026-12-07 — The assistant's agenda shows an encargo's steps and what it waits for (lane encargos-con-pasos, with doco; not deployed)
+
+- **Agenda** (`AssistantAgenda.vue`, `assistantAgenda.js`): an encargo with steps lists them with their state (done, current, pending, skipped; the current one stands out); a waiting one says what for («Esperando tu respuesta: «…»», «Esperando que decidas una tarjeta», «Esperando que llegue: …», «Esperando la fecha», «Pospuesto: sin respuesta en una semana») and offers «Seguir», which has the assistant work it now (doco `encargo_accion` `seguir`); a stopped one shows why, with «Seguir». Waiting and put-off rows group under «Esperando» and never count as due. The record an encargo is about opens again (the server now sends `registro`).
+- **Tests:** `assistantWorkspace.test.js` (+2: grouping, waiting reasons and the step marks; the row's checklist, its reason and «Seguir»). es.po: 7 entries, context `Encargo`.
 ## 2026-12-07 — Pendientes decides a card in place (lane decidir-puerta, with doco; not deployed)
 
 - «Por aprobar» rows that carry a deck card (doco `pendientes/mesa`) show the card's options as buttons, the recommended one filled, plus «Después» (back tomorrow at the person's hour). An option that needs a reason opens the «No aprobar» dialog (`DeclineDialog` takes a `submit`). A send or a confirmation says «Se hace en unos segundos» with «Deshacer» while it waits; a decision that can be undone offers «Deshacer» (`useAprobaciones.cardActions`, `decisionArgs`, `decisionOutcome`). Rows without a card keep «Aprobar en <pantalla>». A decision that waited its moment and then failed shows «No se hizo» (realtime `mesa_decision`) and the list reloads.
