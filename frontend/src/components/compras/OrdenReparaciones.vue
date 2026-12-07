@@ -17,6 +17,23 @@
     @close="close"
   >
     <div class="space-y-3 px-4 pb-2">
+      <!-- The repairs Taller matches to this purchase, one tap each. -->
+      <div
+        v-if="suggested.length && !lines.length"
+        class="flex flex-wrap gap-1.5"
+        data-orden-reparaciones-sugeridas
+      >
+        <button
+          v-for="r in suggested"
+          :key="r.value"
+          type="button"
+          :aria-pressed="picked.some((p) => p.value === r.value)"
+          :class="['press', chipClass(picked.some((p) => p.value === r.value))]"
+          @click="toggle(r)"
+        >
+          {{ `${r.value} · ${r.label}` }}
+        </button>
+      </div>
       <ComprasPicker
         v-if="!lines.length"
         :label="__('Repairs', null, 'EnLinea')"
@@ -90,7 +107,7 @@
   </BottomSheet>
 </template>
 <script setup>
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { toast } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
 import ComprasPicker from '@/components/compras/ComprasPicker.vue'
@@ -121,6 +138,27 @@ const args = () => ({
   ordenes: picked.value.map((r) => r.value),
 })
 
+// Taller's matches for this purchase (an order or a supplier bill).
+const suggested = ref([])
+watch(
+  () => [props.open, props.order],
+  async ([open]) => {
+    if (!open) return
+    try {
+      suggested.value = await enLineaApi('repair_suggestions', {
+        compra: props.order,
+      })
+    } catch {
+      suggested.value = []
+    }
+  },
+  { immediate: true },
+)
+function toggle(option) {
+  const at = picked.value.findIndex((r) => r.value === option.value)
+  if (at >= 0) picked.value.splice(at, 1)
+  else picked.value.push(option)
+}
 function add(option) {
   if (option && !picked.value.some((r) => r.value === option.value))
     picked.value.push(option)

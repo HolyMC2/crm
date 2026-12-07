@@ -1191,12 +1191,20 @@ async function releaseHold() {
 // «Deshacer» of the payment just made: ERPNext cancels it (its author only).
 function offerPaymentUndo(result) {
   if (!result?.can_cancel) return
-  offerUndo(__('Payment {0} saved', [result.payment_entry]), () =>
-    runUndo(() => undoPaid(gastosApi, result), {
-      done: __('Payment {0} cancelled', [result.payment_entry]),
-      describe: (error) => problemOf(error).detail,
-      reload: load,
-    }),
+  // A debit in the supplier's favour is applied, not paid: its words say so.
+  const credit = Boolean(result.credit)
+  offerUndo(
+    credit
+      ? __('{0} applied to the bill', [result.payment_entry])
+      : __('Payment {0} saved', [result.payment_entry]),
+    () =>
+      runUndo(() => undoPaid(gastosApi, result), {
+        done: credit
+          ? __('{0} taken off the bill', [result.payment_entry])
+          : __('Payment {0} cancelled', [result.payment_entry]),
+        describe: (error) => problemOf(error).detail,
+        reload: load,
+      }),
   )
 }
 
@@ -1204,7 +1212,7 @@ function offerPaymentUndo(result) {
 async function paid(result) {
   offerPaymentUndo(result)
   if (Number(result.outstanding_amount) > 0) {
-    notice.value = __('Payment saved. {0} still owed.', [
+    notice.value = __('Saved. {0} still owed.', [
       money(result.outstanding_amount, result.currency),
     ])
     return load()

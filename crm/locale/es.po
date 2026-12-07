@@ -58412,3 +58412,12 @@ msgstr "Devolución cancelada"
 
 msgid "The serials of {0} are already in a bundle; change them on the full form."
 msgstr "Las series de {0} ya están en un paquete; cámbialas en el formulario completo."
+
+msgid "{0} applied to the bill"
+msgstr "{0} aplicado a la factura"
+
+msgid "{0} taken off the bill"
+msgstr "{0} se quitó de la factura"
+
+msgid "Saved. {0} still owed."
+msgstr "Guardado. Faltan {0}."
