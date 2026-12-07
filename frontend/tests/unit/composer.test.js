@@ -707,7 +707,9 @@ describe('chatReadingSettings', () => {
         'doco.docoutils.comprobantes_pago.api.guardar_ajustes_lectura',
         {
           cambios: JSON.stringify({
-            lineas: [{ provider: 'Webchat', linea: chat.linea, adjuntos: false }],
+            lineas: [
+              { provider: 'Webchat', linea: chat.linea, adjuntos: false },
+            ],
           }),
         },
       )
