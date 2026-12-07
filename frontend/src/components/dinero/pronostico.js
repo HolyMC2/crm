@@ -92,10 +92,12 @@ export function barras(filas, piso = 0) {
   const rows = filas || []
   if (!rows.length) return { bars: [], cero: 100, piso: null }
   const values = rows.map((r) => r.saldo)
-  const max = Math.max(0, piso, ...values)
+  const top = Math.max(0, ...values)
+  // a floor far above the balances would flatten the bars: past half again the top it sits on the edge
+  const max = piso > 0 ? Math.max(top, Math.min(piso, top * 1.5 || piso)) : top
   const min = Math.min(0, ...values)
   const span = max - min || 1
-  const at = (v) => ((max - v) / span) * 100
+  const at = (v) => ((max - Math.min(v, max)) / span) * 100
   const cero = at(0)
   const low = rows.reduce((a, r) => (r.saldo < a.saldo ? r : a), rows[0])
   return {
