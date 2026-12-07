@@ -57932,3 +57932,108 @@ msgstr "Número ligado."
 msgctxt "Avisos del equipo"
 msgid "Language of the messages"
 msgstr "Idioma de los mensajes"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Notices in my ntfy app"
+msgstr "Avisos en mi app ntfy"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Notices in the ntfy app"
+msgstr "Avisos en la app ntfy"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Show my link"
+msgstr "Ver mi enlace"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Set up"
+msgstr "Configurar"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Your link changed: set it up again on your phone."
+msgstr "Tu enlace cambió: configúralo otra vez en tu teléfono."
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Install ntfy"
+msgstr "Instala ntfy"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Subscribe in the app"
+msgstr "Suscríbete en la app"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Open in ntfy"
+msgstr "Abrir en ntfy"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "In ntfy: tap +, turn on Use another server"
+msgstr "En ntfy: toca + y activa «Use another server»"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Copy server"
+msgstr "Copiar servidor"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Copy topic"
+msgstr "Copiar tema"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Scan it with your phone and finish there"
+msgstr "Escanéalo con tu teléfono y termina ahí"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Change link"
+msgstr "Cambiar enlace"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Remove"
+msgstr "Quitar"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "It could not be set up. Try again."
+msgstr "No se pudo configurar. Intenta de nuevo."
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Copied"
+msgstr "Copiado"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "It could not be copied."
+msgstr "No se pudo copiar."
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "The ntfy app"
+msgstr "La app ntfy"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "{0} of {1} have it on their phone."
+msgstr "{0} de {1} la tienen en su teléfono."
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Send the team the way to get notices in the ntfy app"
+msgstr "Mándale al equipo cómo recibir los avisos en la app ntfy"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "ntfy app set up"
+msgstr "App ntfy lista"

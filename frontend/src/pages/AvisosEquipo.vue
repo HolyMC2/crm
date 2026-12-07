@@ -116,6 +116,46 @@
                   {{ __('Ask Muelle', null, 'Avisos del equipo') }}
                 </button>
               </p>
+              <p
+                v-if="
+                  channel.key === 'ntfy' &&
+                  page.canales.ntfy &&
+                  page.ntfy &&
+                  !page.ntfy.listo
+                "
+                class="pb-1 text-sm text-ink-gray-7"
+                data-avisos-ntfy-razon
+              >
+                {{ page.ntfy.razon }}
+              </p>
+              <p
+                v-else-if="channel.key === 'ntfy' && page.canales.ntfy"
+                class="flex flex-wrap items-center gap-x-2 pb-1 text-sm text-ink-gray-7"
+                data-avisos-ntfy-gente
+              >
+                {{
+                  __(
+                    '{0} of {1} have it on their phone.',
+                    [ntfyCount, page.personas.length],
+                    'Avisos del equipo',
+                  )
+                }}
+                <button
+                  type="button"
+                  class="press min-h-11 font-medium text-ink-gray-8 underline"
+                  @click="
+                    askMuelle(
+                      __(
+                        'Send the team the way to get notices in the ntfy app',
+                        null,
+                        'Avisos del equipo',
+                      ),
+                    )
+                  "
+                >
+                  {{ __('Ask Muelle', null, 'Avisos del equipo') }}
+                </button>
+              </p>
             </div>
           </ListGroup>
 
@@ -386,6 +426,14 @@
                       "
                     />
                     <span
+                      v-if="row.ntfy"
+                      class="lucide-bell-ring size-4"
+                      :aria-label="
+                        __('ntfy app set up', null, 'Avisos del equipo')
+                      "
+                      :title="__('ntfy app set up', null, 'Avisos del equipo')"
+                    />
+                    <span
                       v-if="row.whatsapp"
                       class="lucide-message-circle size-4"
                       :aria-label="
@@ -537,6 +585,11 @@ const switchable = computed(() => [
     field: 'canal_push',
     label: __('Notifications on their phones', null, 'Avisos del equipo'),
   },
+  {
+    key: 'ntfy',
+    field: 'canal_ntfy',
+    label: __('The ntfy app', null, 'Avisos del equipo'),
+  },
   { key: 'WhatsApp', field: 'canal_whatsapp', label: 'WhatsApp' },
   { key: 'Telegram', field: 'canal_telegram', label: 'Telegram' },
   {
@@ -545,6 +598,10 @@ const switchable = computed(() => [
     label: __('Email', null, 'Avisos del equipo'),
   },
 ])
+
+const ntfyCount = computed(
+  () => (page.value?.personas || []).filter((p) => p.ntfy).length,
+)
 
 async function load() {
   problem.value = ''

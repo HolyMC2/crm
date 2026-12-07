@@ -12,6 +12,8 @@ import {
   isAppleMobile,
   isStandalone,
   linkQuestion,
+  ntfyStores,
+  ntfyWay,
   personLine,
   quietLabel,
   stateLabel,
@@ -465,6 +467,18 @@ describe('avisosEquipo', () => {
       expect(linkQuestion({ id: 'x', numero: '••0777' })).toBe(
         'Link the number ••0777?',
       )
+    })
+
+    it('sets up the ntfy app the way each device can', () => {
+      expect(ntfyWay({ phone: true, apple: false })).toBe('abrir')
+      expect(ntfyWay({ phone: true, apple: true })).toBe('copiar')
+      expect(ntfyWay({ phone: false, apple: false })).toBe('qr')
+      expect(ntfyStores({ phone: true, apple: true })).toEqual(['iphone'])
+      expect(ntfyStores({ phone: true, apple: false })).toEqual(['android'])
+      expect(ntfyStores({ phone: false, apple: false })).toEqual([
+        'android',
+        'iphone',
+      ])
     })
 
     it('knows an iPhone and an installed app', () => {

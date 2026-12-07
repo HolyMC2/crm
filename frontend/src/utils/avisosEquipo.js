@@ -268,3 +268,17 @@ export function linkQuestion(pending) {
     'Avisos del equipo',
   )
 }
+
+// How a phone gets its topic in the ntfy app: Android opens the app's own link,
+// an iPhone copies the server and the topic (its app opens no links), a
+// computer shows a QR of this page for the phone. The stores the step offers
+// follow the same device.
+export function ntfyWay({ phone, apple }) {
+  if (!phone) return 'qr'
+  return apple ? 'copiar' : 'abrir'
+}
+
+export function ntfyStores({ phone, apple }) {
+  if (!phone) return ['android', 'iphone']
+  return [apple ? 'iphone' : 'android']
+}

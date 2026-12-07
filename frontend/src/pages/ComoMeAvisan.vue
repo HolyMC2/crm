@@ -294,6 +294,171 @@
             </div>
           </ListGroup>
 
+          <!-- The ntfy app: Muelle's server, my own topic. A phone opens it in
+               the app (Android) or copies server and topic (iPhone); a
+               computer shows a QR of this page for the phone. -->
+          <ListGroup v-if="page.ntfy" data-como-ntfy>
+            <div
+              v-if="!ntfyMine"
+              class="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2"
+              data-como-ntfy-alta
+            >
+              <span
+                class="lucide-bell-ring size-5 flex-none text-ink-gray-7"
+                aria-hidden="true"
+              />
+              <span class="min-w-0 flex-1 text-base text-ink-gray-9">{{
+                page.ntfy.activo
+                  ? __('Notices in my ntfy app', null, 'Avisos del equipo')
+                  : __('Notices in the ntfy app', null, 'Avisos del equipo')
+              }}</span>
+              <Button
+                class="min-h-11"
+                :label="
+                  page.ntfy.activo
+                    ? __('Show my link', null, 'Avisos del equipo')
+                    : __('Set up', null, 'Avisos del equipo')
+                "
+                :disabled="!page.ntfy.listo"
+                :loading="ntfyBusy"
+                data-como-ntfy-activar
+                @click="openNtfy('ntfy_activar')"
+              />
+              <p
+                v-if="!page.ntfy.listo || page.ntfy.por_cambiar"
+                class="w-full pb-1 text-sm text-ink-gray-7"
+                data-como-ntfy-razon
+              >
+                {{
+                  page.ntfy.listo
+                    ? __(
+                        'Your link changed: set it up again on your phone.',
+                        null,
+                        'Avisos del equipo',
+                      )
+                    : page.ntfy.razon
+                }}
+              </p>
+            </div>
+            <template v-else>
+              <ol class="space-y-3 px-4 py-3" data-como-ntfy-pasos>
+                <li class="flex flex-wrap items-center gap-2">
+                  <span class="num w-5 flex-none text-ink-gray-7">1</span>
+                  <span class="min-w-0 flex-1 text-base text-ink-gray-9">{{
+                    __('Install ntfy', null, 'Avisos del equipo')
+                  }}</span>
+                  <Button
+                    v-for="store in ntfyStoreList"
+                    :key="store"
+                    class="min-h-11"
+                    variant="outline"
+                    :label="store === 'iphone' ? 'App Store' : 'Google Play'"
+                    :href="page.ntfy.apps[store]"
+                    target="_blank"
+                    :data-como-ntfy-tienda="store"
+                  />
+                </li>
+                <li
+                  v-if="ntfyHow === 'abrir'"
+                  class="flex flex-wrap items-center gap-2"
+                >
+                  <span class="num w-5 flex-none text-ink-gray-7">2</span>
+                  <span class="min-w-0 flex-1 text-base text-ink-gray-9">{{
+                    __('Subscribe in the app', null, 'Avisos del equipo')
+                  }}</span>
+                  <Button
+                    class="min-h-11"
+                    :label="__('Open in ntfy', null, 'Avisos del equipo')"
+                    :href="ntfyMine.enlace"
+                    data-como-ntfy-abrir
+                  />
+                </li>
+                <li v-else-if="ntfyHow === 'copiar'" class="space-y-2">
+                  <div class="flex items-center gap-2">
+                    <span class="num w-5 flex-none text-ink-gray-7">2</span>
+                    <span class="min-w-0 flex-1 text-base text-ink-gray-9">{{
+                      __(
+                        'In ntfy: tap +, turn on Use another server',
+                        null,
+                        'Avisos del equipo',
+                      )
+                    }}</span>
+                  </div>
+                  <div class="flex flex-wrap gap-2 pl-7">
+                    <Button
+                      class="min-h-11"
+                      icon-left="lucide-copy"
+                      :label="__('Copy server', null, 'Avisos del equipo')"
+                      data-como-ntfy-servidor
+                      @click="copy(ntfyMine.servidor)"
+                    />
+                    <Button
+                      class="min-h-11"
+                      icon-left="lucide-copy"
+                      :label="__('Copy topic', null, 'Avisos del equipo')"
+                      data-como-ntfy-tema
+                      @click="copy(ntfyMine.tema)"
+                    />
+                  </div>
+                </li>
+                <li v-else class="flex flex-wrap items-center gap-3">
+                  <span class="num w-5 flex-none text-ink-gray-7">2</span>
+                  <img
+                    v-if="ntfyMine.qr"
+                    :src="ntfyMine.qr"
+                    :alt="
+                      __(
+                        'Code to scan with your phone',
+                        null,
+                        'Avisos del equipo',
+                      )
+                    "
+                    class="size-40 rounded-5 bg-white p-2"
+                    data-como-ntfy-qr
+                  />
+                  <span class="min-w-40 flex-1 text-base text-ink-gray-9">{{
+                    __(
+                      'Scan it with your phone and finish there',
+                      null,
+                      'Avisos del equipo',
+                    )
+                  }}</span>
+                </li>
+                <li class="flex items-center gap-2">
+                  <span class="num w-5 flex-none text-ink-gray-7">3</span>
+                  <span class="min-w-0 flex-1 text-base text-ink-gray-9">{{
+                    __('Send me a test', null, 'Avisos del equipo')
+                  }}</span>
+                </li>
+              </ol>
+              <div
+                class="flex flex-wrap items-center justify-end gap-2 px-4 pb-3"
+              >
+                <Button
+                  class="min-h-11"
+                  variant="ghost"
+                  :label="__('Change link', null, 'Avisos del equipo')"
+                  :loading="ntfyBusy"
+                  data-como-ntfy-cambiar
+                  @click="openNtfy('ntfy_cambiar')"
+                />
+                <Button
+                  class="min-h-11"
+                  variant="ghost"
+                  :label="
+                    ntfyRemoving
+                      ? __('Remove', null, 'Avisos del equipo')
+                      : __('Stop receiving them', null, 'Avisos del equipo')
+                  "
+                  :theme="ntfyRemoving ? 'red' : 'gray'"
+                  :loading="ntfyBusy"
+                  data-como-ntfy-quitar
+                  @click="removeNtfy"
+                />
+              </div>
+            </template>
+          </ListGroup>
+
           <!-- What reached me lately -->
           <ListGroup
             v-if="page.recientes.length"
@@ -355,7 +520,7 @@
       </template>
     </BottomSheet>
     <Fab
-      v-if="page?.disponible && pushState === 'on'"
+      v-if="page?.disponible && (pushState === 'on' || page?.ntfy?.activo)"
       :label="
         busy
           ? __('Sending…', null, 'Avisos del equipo')
@@ -401,6 +566,8 @@ import {
   isAppleMobile,
   isStandalone,
   linkQuestion,
+  ntfyStores,
+  ntfyWay,
   originLabel,
   quietLabel,
   stateLabel,
@@ -414,6 +581,9 @@ const busy = ref(false)
 const installed = ref(isStandalone())
 const apple = isAppleMobile()
 const waBusy = ref(false)
+const ntfyMine = ref(null)
+const ntfyBusy = ref(false)
+const ntfyRemoving = ref(false)
 const waLink = ref(null)
 const waSheet = ref(false)
 // After «Receive them» the page waits for the phone's message: the number it
@@ -421,6 +591,11 @@ const waSheet = ref(false)
 const WAIT_EVERY_MS = 5000
 let waWaitUntil = 0
 let waTimer = null
+
+const ntfyHow = computed(() => ntfyWay({ phone: isPhone.value, apple }))
+const ntfyStoreList = computed(() =>
+  ntfyStores({ phone: isPhone.value, apple }),
+)
 
 const canPush = computed(
   () => !['unsupported', 'unconfigured', 'denied'].includes(pushState.value),
@@ -505,11 +680,17 @@ async function load() {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
   watchInstallPrompt()
   refreshPushState()
-  load()
+  await load()
   document.addEventListener('visibilitychange', onVisible)
+  // the QR on a computer opens this page on the phone with ?ntfy=1: show the steps there
+  if (
+    new URLSearchParams(window.location.search).get('ntfy') &&
+    page.value?.ntfy?.activo
+  )
+    openNtfy('ntfy_activar')
 })
 
 onBeforeUnmount(() => {
@@ -660,6 +841,59 @@ async function stopWhatsApp() {
     )
   } finally {
     waBusy.value = false
+  }
+}
+
+// «Set up», «Show my link» and «Change link»: the topic comes only from
+// these calls, in my own session, and stays on this page.
+async function openNtfy(method) {
+  if (ntfyBusy.value) return
+  ntfyBusy.value = true
+  try {
+    const mine = await call(API + method)
+    ntfyMine.value = mine?.activo ? mine : null
+    await load()
+  } catch (error) {
+    toast.error(
+      errorText(
+        error,
+        __('It could not be set up. Try again.', null, 'Avisos del equipo'),
+      ),
+    )
+  } finally {
+    ntfyBusy.value = false
+  }
+}
+
+// Two taps in place: «Stop receiving them», then «Remove».
+async function removeNtfy() {
+  if (!ntfyRemoving.value) {
+    ntfyRemoving.value = true
+    return
+  }
+  ntfyBusy.value = true
+  try {
+    page.value = await call(API + 'ntfy_quitar')
+    ntfyMine.value = null
+  } catch (error) {
+    toast.error(
+      errorText(
+        error,
+        __('It was not saved. Try again.', null, 'Avisos del equipo'),
+      ),
+    )
+  } finally {
+    ntfyBusy.value = false
+    ntfyRemoving.value = false
+  }
+}
+
+async function copy(text) {
+  try {
+    await navigator.clipboard.writeText(text)
+    toast.success(__('Copied', null, 'Avisos del equipo'))
+  } catch {
+    toast.error(__('It could not be copied.', null, 'Avisos del equipo'))
   }
 }
 
