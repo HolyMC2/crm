@@ -294,6 +294,133 @@
             </div>
           </ListGroup>
 
+          <!-- My Telegram: the business's bot, my own chat with it. The link
+               opens it with a one-time code; the account that opened it is
+               linked only after my yes here. -->
+          <ListGroup v-if="page.telegram" data-como-telegram>
+            <div
+              v-if="page.telegram.pendiente"
+              class="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2"
+              data-como-tg-pendiente
+            >
+              <span
+                class="lucide-send size-5 flex-none text-ink-gray-7"
+                aria-hidden="true"
+              />
+              <span class="min-w-40 flex-1 text-base text-ink-gray-9">{{
+                telegramQuestion(page.telegram.pendiente)
+              }}</span>
+              <div class="ml-auto flex flex-none gap-2">
+                <Button
+                  class="min-h-11"
+                  variant="ghost"
+                  :label="__('Not mine', null, 'Avisos del equipo')"
+                  :loading="tgBusy"
+                  data-como-tg-no-ligar
+                  @click="answerTelegram(false)"
+                />
+                <Button
+                  class="min-h-11"
+                  :label="__('Link', null, 'Avisos del equipo')"
+                  :loading="tgBusy"
+                  data-como-tg-ligar
+                  @click="answerTelegram(true)"
+                />
+              </div>
+            </div>
+            <div
+              v-if="page.telegram.ligado"
+              class="flex min-h-14 flex-wrap items-center gap-x-3 px-4 py-2"
+              data-como-tg-ligado
+            >
+              <span
+                class="lucide-circle-check size-5 flex-none text-ink-green-7"
+                aria-hidden="true"
+              />
+              <span class="min-w-0 flex-1">
+                <span class="block text-base text-ink-gray-9">{{
+                  __('Notices on my Telegram', null, 'Avisos del equipo')
+                }}</span>
+                <span class="block text-sm text-ink-gray-6">{{
+                  page.telegram.cuenta
+                }}</span>
+              </span>
+              <Button
+                class="min-h-11"
+                variant="ghost"
+                :label="
+                  tgRemoving
+                    ? __('Unlink', null, 'Avisos del equipo')
+                    : __('Stop receiving them', null, 'Avisos del equipo')
+                "
+                :theme="tgRemoving ? 'red' : 'gray'"
+                :loading="tgBusy"
+                data-como-tg-quitar
+                @click="unlinkTelegram"
+              />
+            </div>
+            <div
+              v-else-if="!page.telegram.pendiente"
+              class="flex min-h-14 flex-wrap items-center gap-x-3 px-4 py-2"
+              data-como-tg-alta
+            >
+              <span
+                class="lucide-send size-5 flex-none text-ink-gray-7"
+                aria-hidden="true"
+              />
+              <span class="min-w-0 flex-1 text-base text-ink-gray-9">{{
+                __('Notices on my Telegram', null, 'Avisos del equipo')
+              }}</span>
+              <Button
+                class="min-h-11"
+                :label="__('Receive them', null, 'Avisos del equipo')"
+                :disabled="!page.telegram.conectado"
+                :loading="tgBusy"
+                data-como-tg-recibir
+                @click="startTelegram"
+              />
+              <p
+                v-if="!page.telegram.conectado"
+                class="w-full pb-1 text-sm text-ink-gray-7"
+              >
+                {{
+                  __(
+                    'Telegram is not connected to this business.',
+                    null,
+                    'Avisos del equipo',
+                  )
+                }}
+              </p>
+            </div>
+          </ListGroup>
+
+          <!-- My email: where the notices arrive, and whether a reply goes
+               back into the room -->
+          <ListGroup v-if="page.correo" data-como-correo>
+            <div class="flex min-h-14 items-center gap-3 px-4 py-2">
+              <span
+                class="lucide-mail size-5 flex-none text-ink-gray-7"
+                aria-hidden="true"
+              />
+              <span class="min-w-0 flex-1">
+                <span class="block text-base text-ink-gray-9">{{
+                  __('Notices by email', null, 'Avisos del equipo')
+                }}</span>
+                <span
+                  class="block break-words text-sm text-ink-gray-6"
+                  data-como-correo-linea
+                  >{{ myMail(page.correo).line }}</span
+                >
+              </span>
+              <StatusChip
+                v-if="myMail(page.correo).answers"
+                :label="__('You can reply', null, 'Avisos del equipo')"
+                tone="success"
+                data-como-correo-responde
+              />
+            </div>
+          </ListGroup>
+
           <!-- The ntfy app: Muelle's server, my own topic. A phone opens it in
                the app (Android) or copies server and topic (iPhone); a
                computer shows a QR of this page for the phone. -->
@@ -490,10 +617,14 @@
     <BottomSheet
       v-if="waLink"
       v-model:open="waSheet"
-      :title="__('Notices on my WhatsApp', null, 'Avisos del equipo')"
+      :title="
+        waLink.canal === 'Telegram'
+          ? __('Notices on my Telegram', null, 'Avisos del equipo')
+          : __('Notices on my WhatsApp', null, 'Avisos del equipo')
+      "
       @closed="waLink = null"
     >
-      <div class="space-y-3 px-4 pb-4 text-center" data-como-wa-qr>
+      <div class="space-y-3 px-4 pb-4 text-center" :data-como-qr="waLink.canal">
         <img
           v-if="waLink.qr"
           :src="waLink.qr"
@@ -502,11 +633,17 @@
         />
         <p class="text-base text-ink-gray-9">
           {{
-            __(
-              'Scan it with your phone and send the message as it comes. It works for {0} minutes.',
-              [waLink.minutos],
-              'Avisos del equipo',
-            )
+            waLink.canal === 'Telegram'
+              ? __(
+                  'Scan it with your phone and tap Start in Telegram. It works for {0} minutes.',
+                  [waLink.minutos],
+                  'Avisos del equipo',
+                )
+              : __(
+                  'Scan it with your phone and send the message as it comes. It works for {0} minutes.',
+                  [waLink.minutos],
+                  'Avisos del equipo',
+                )
           }}
         </p>
       </div>
@@ -514,7 +651,11 @@
         <Button
           variant="solid"
           class="min-h-11 w-full"
-          :label="__('Open WhatsApp here', null, 'Avisos del equipo')"
+          :label="
+            waLink.canal === 'Telegram'
+              ? __('Open Telegram here', null, 'Avisos del equipo')
+              : __('Open WhatsApp here', null, 'Avisos del equipo')
+          "
           :href="waLink.url"
         />
       </template>
@@ -542,6 +683,7 @@ import {
   EmptyState,
   Fab,
   ListGroup,
+  StatusChip,
   Switch,
 } from '@/components/ui'
 import ChipRow from '@/components/asistente/ChipRow.vue'
@@ -566,11 +708,13 @@ import {
   isAppleMobile,
   isStandalone,
   linkQuestion,
+  myMail,
   ntfyStores,
   ntfyWay,
   originLabel,
   quietLabel,
   stateLabel,
+  telegramQuestion,
   waitLabel,
 } from '@/utils/avisosEquipo'
 
@@ -586,11 +730,15 @@ const ntfyBusy = ref(false)
 const ntfyRemoving = ref(false)
 const waLink = ref(null)
 const waSheet = ref(false)
-// After «Receive them» the page waits for the phone's message: the number it
-// came from asks for a yes here before it is linked.
+const tgBusy = ref(false)
+const tgRemoving = ref(false)
+// After «Receive them» the page waits for the phone: the number its message
+// came from (WhatsApp) or the account that opened the link (Telegram) asks
+// for a yes here before it is linked.
 const WAIT_EVERY_MS = 5000
 let waWaitUntil = 0
 let waTimer = null
+let waWaitFor = 'whatsapp_pendiente'
 
 const ntfyHow = computed(() => ntfyWay({ phone: isPhone.value, apple }))
 const ntfyStoreList = computed(() =>
@@ -654,6 +802,8 @@ const channelLine = computed(() => {
 const unlinked = computed(() => {
   const p = page.value
   if (!p || p.canal === 'None' || p.canal === 'Email') return ''
+  // my Telegram links right here, in its own block
+  if (p.canal === 'Telegram' && p.telegram) return ''
   return p.ligado?.[p.canal] === false ? channelLabel(p.canal) : ''
 })
 
@@ -754,11 +904,11 @@ async function startWhatsApp() {
     const link = await call(API + 'whatsapp_enlace', {
       via: isPhone.value ? 'Enlace' : 'QR',
     })
-    waitForPhone(link.minutos)
+    waitForPhone(link.minutos, 'whatsapp_pendiente')
     if (isPhone.value) {
       window.location.href = link.url
     } else {
-      waLink.value = link
+      waLink.value = { ...link, canal: 'WhatsApp' }
       waSheet.value = true
     }
   } catch (error) {
@@ -773,8 +923,9 @@ async function startWhatsApp() {
   }
 }
 
-function waitForPhone(minutes) {
+function waitForPhone(minutes, method) {
   stopWaiting()
+  waWaitFor = method
   waWaitUntil = Date.now() + (Number(minutes) || 30) * 60000
   waTimer = setInterval(checkPhone, WAIT_EVERY_MS)
 }
@@ -788,7 +939,7 @@ async function checkPhone() {
   if (Date.now() > waWaitUntil) return stopWaiting()
   if (document.visibilityState !== 'visible') return
   try {
-    const pending = await call(API + 'whatsapp_pendiente')
+    const pending = await call(API + waWaitFor)
     if (!pending) return
     stopWaiting()
     waSheet.value = false
@@ -841,6 +992,79 @@ async function stopWhatsApp() {
     )
   } finally {
     waBusy.value = false
+  }
+}
+
+// Telegram: on the phone the link opens the bot; on a computer it shows as a
+// QR. The account that opens it waits for my «Link» here.
+async function startTelegram() {
+  if (tgBusy.value) return
+  tgBusy.value = true
+  try {
+    const link = await call(API + 'telegram_enlace', {
+      via: isPhone.value ? 'Enlace' : 'QR',
+    })
+    waitForPhone(link.minutos, 'telegram_pendiente')
+    if (isPhone.value) {
+      window.location.href = link.url
+    } else {
+      waLink.value = { ...link, canal: 'Telegram' }
+      waSheet.value = true
+    }
+  } catch (error) {
+    toast.error(
+      errorText(
+        error,
+        __('The link could not be made. Try again.', null, 'Avisos del equipo'),
+      ),
+    )
+  } finally {
+    tgBusy.value = false
+  }
+}
+
+async function answerTelegram(yes) {
+  const pending = page.value?.telegram?.pendiente
+  if (tgBusy.value || !pending) return
+  tgBusy.value = true
+  try {
+    page.value = await call(
+      API + (yes ? 'telegram_ligar' : 'telegram_no_ligar'),
+      { pid: pending.id },
+    )
+    if (yes) toast.success(__('Telegram linked.', null, 'Avisos del equipo'))
+  } catch (error) {
+    toast.error(
+      errorText(
+        error,
+        __('It was not saved. Try again.', null, 'Avisos del equipo'),
+      ),
+    )
+    await load()
+  } finally {
+    tgBusy.value = false
+  }
+}
+
+// Two taps in place: «Stop receiving them», then «Unlink».
+async function unlinkTelegram() {
+  if (!tgRemoving.value) {
+    tgRemoving.value = true
+    return
+  }
+  tgBusy.value = true
+  try {
+    page.value = await call(API + 'telegram_quitar')
+  } catch (error) {
+    toast.error(
+      errorText(
+        error,
+        __('It was not saved. Try again.', null, 'Avisos del equipo'),
+      ),
+    )
+  } finally {
+    tgBusy.value = false
+    tgRemoving.value = false
   }
 }
 

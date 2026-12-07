@@ -156,6 +156,31 @@
                   {{ __('Ask Muelle', null, 'Avisos del equipo') }}
                 </button>
               </p>
+              <p
+                v-if="
+                  channel.key === 'Email' && page.canales.Email && page.correo
+                "
+                class="flex flex-wrap items-center gap-x-2 pb-1 text-sm text-ink-gray-7"
+                data-avisos-correo
+              >
+                {{ mailState(page.correo).line }}
+                <button
+                  v-if="mailState(page.correo).ask"
+                  type="button"
+                  class="press min-h-11 font-medium text-ink-gray-8 underline"
+                  @click="
+                    askMuelle(
+                      __(
+                        'I want the team to answer the notices by email',
+                        null,
+                        'Avisos del equipo',
+                      ),
+                    )
+                  "
+                >
+                  {{ __('Ask Muelle', null, 'Avisos del equipo') }}
+                </button>
+              </p>
             </div>
           </ListGroup>
 
@@ -563,6 +588,7 @@ import {
   digestLabel,
   eventChanges,
   fallbackChannel,
+  mailState,
   personLine,
   quietLabel,
   templateEventOptions,

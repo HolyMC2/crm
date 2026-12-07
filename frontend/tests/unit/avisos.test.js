@@ -12,12 +12,15 @@ import {
   isAppleMobile,
   isStandalone,
   linkQuestion,
+  mailState,
+  myMail,
   ntfyStores,
   ntfyWay,
   personLine,
   quietLabel,
   stateLabel,
   templateLabel,
+  telegramQuestion,
   templateTrouble,
   waitLabel,
 } from '@/utils/avisosEquipo'
@@ -467,6 +470,34 @@ describe('avisosEquipo', () => {
       expect(linkQuestion({ id: 'x', numero: '••0777' })).toBe(
         'Link the number ••0777?',
       )
+    })
+
+    it('words Telegram and email: the account to confirm, the mailbox, whether a reply comes back', () => {
+      expect(telegramQuestion({ id: 'x', cuenta: 'Ana @ana' })).toBe(
+        'Link the Telegram Ana @ana?',
+      )
+      const off = {
+        listo: false,
+        razon: 'el negocio no ha conectado su propio correo de salida',
+      }
+      expect(mailState(off)).toEqual({
+        line: 'El negocio no ha conectado su propio correo de salida.',
+        ask: true,
+      })
+      const shop = { listo: true, cuenta: 'equipo@tienda.mx' }
+      expect(mailState({ ...shop, respuestas: true })).toEqual({
+        line: 'From equipo@tienda.mx. A reply lands in its room.',
+        ask: false,
+      })
+      expect(mailState({ ...shop, respuestas: false }).ask).toBe(true)
+      expect(
+        myMail({ ...shop, respuestas: true, direccion: 'ana@tienda.mx' }),
+      ).toEqual({ line: 'ana@tienda.mx', answers: true })
+      expect(myMail({ ...shop, respuestas: true, direccion: null })).toEqual({
+        line: 'Your user has no email address.',
+        answers: false,
+      })
+      expect(myMail(off).answers).toBe(false)
     })
 
     it('sets up the ntfy app the way each device can', () => {

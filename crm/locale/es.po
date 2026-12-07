@@ -58378,6 +58378,66 @@ msgctxt "Avisos del equipo"
 msgid "ntfy app set up"
 msgstr "App ntfy lista"
 
+#: frontend/src/utils/avisosEquipo.js
+msgctxt "Avisos del equipo"
+msgid "Link the Telegram {0}?"
+msgstr "¿Ligar el Telegram {0}?"
+
+#: frontend/src/utils/avisosEquipo.js
+msgctxt "Avisos del equipo"
+msgid "From {0}. A reply lands in its room."
+msgstr "Sale de {0}. Una respuesta queda en su sala."
+
+#: frontend/src/utils/avisosEquipo.js
+msgctxt "Avisos del equipo"
+msgid "From {0}. Replies do not come back: this business reads no mailbox in Muelle."
+msgstr "Sale de {0}. Las respuestas no regresan: el negocio no lee ningún buzón en Muelle."
+
+#: frontend/src/utils/avisosEquipo.js
+msgctxt "Avisos del equipo"
+msgid "Your user has no email address."
+msgstr "Tu usuario no tiene correo."
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "I want the team to answer the notices by email"
+msgstr "Quiero que el equipo conteste los avisos por correo"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Notices on my Telegram"
+msgstr "Avisos en mi Telegram"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Unlink"
+msgstr "Desligar"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Notices by email"
+msgstr "Avisos por correo"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "You can reply"
+msgstr "Puedes contestar"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Scan it with your phone and tap Start in Telegram. It works for {0} minutes."
+msgstr "Escanéalo con tu teléfono y toca Iniciar en Telegram. Sirve {0} minutos."
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Open Telegram here"
+msgstr "Abrir Telegram aquí"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Telegram linked."
+msgstr "Telegram ligado."
+
 #: frontend/src/components/revisiones/ContextoParte.vue
 msgctxt "Revisiones"
 msgid "Context of {0}"

@@ -269,6 +269,56 @@ export function linkQuestion(pending) {
   )
 }
 
+// The Telegram account that opened my «Cómo me avisan» link, waiting for my yes.
+export function telegramQuestion(pending) {
+  return __(
+    'Link the Telegram {0}?',
+    [pending?.cuenta || 'Telegram'],
+    'Avisos del equipo',
+  )
+}
+
+function sentence(text) {
+  const words = String(text || '').trim()
+  return words ? words[0].toUpperCase() + words.slice(1) + '.' : ''
+}
+
+// The team's notices by email, on the owner's page: the mailbox they leave
+// from and whether a reply comes back into the room (doco entrega.correo).
+export function mailState(correo) {
+  if (!correo) return { line: '', ask: false }
+  if (!correo.listo) return { line: sentence(correo.razon), ask: true }
+  return correo.respuestas
+    ? {
+        line: __(
+          'From {0}. A reply lands in its room.',
+          [correo.cuenta],
+          'Avisos del equipo',
+        ),
+        ask: false,
+      }
+    : {
+        line: __(
+          'From {0}. Replies do not come back: this business reads no mailbox in Muelle.',
+          [correo.cuenta],
+          'Avisos del equipo',
+        ),
+        ask: true,
+      }
+}
+
+// The same for me: where my notices arrive and whether I can answer by email.
+export function myMail(correo) {
+  if (!correo) return { line: '', answers: false }
+  if (!correo.listo) return { line: sentence(correo.razon), answers: false }
+  if (!correo.direccion)
+    return {
+      line: __('Your user has no email address.', null, 'Avisos del equipo'),
+      answers: false,
+    }
+  return { line: correo.direccion, answers: Boolean(correo.respuestas) }
+}
+
 // How a phone gets its topic in the ntfy app: Android opens the app's own link,
 // an iPhone copies the server and the topic (its app opens no links), a
 // computer shows a QR of this page for the phone. The stores the step offers
