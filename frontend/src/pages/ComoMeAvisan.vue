@@ -209,6 +209,36 @@
             data-como-whatsapp
           >
             <div
+              v-if="page.whatsapp.pendiente"
+              class="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2"
+              data-como-wa-pendiente
+            >
+              <span
+                class="lucide-message-circle size-5 flex-none text-ink-gray-7"
+                aria-hidden="true"
+              />
+              <span class="min-w-0 flex-1 text-base text-ink-gray-9">{{
+                linkQuestion(page.whatsapp.pendiente)
+              }}</span>
+              <div class="flex flex-none gap-2">
+                <Button
+                  class="min-h-11"
+                  variant="ghost"
+                  :label="__('Not mine', null, 'Avisos del equipo')"
+                  :loading="waBusy"
+                  data-como-wa-no-ligar
+                  @click="answerPending(false)"
+                />
+                <Button
+                  class="min-h-11"
+                  :label="__('Link', null, 'Avisos del equipo')"
+                  :loading="waBusy"
+                  data-como-wa-ligar
+                  @click="answerPending(true)"
+                />
+              </div>
+            </div>
+            <div
               v-if="page.whatsapp.acepta"
               class="flex min-h-14 flex-wrap items-center gap-x-3 px-4 py-2"
               data-como-wa-acepta
@@ -230,7 +260,7 @@
               />
             </div>
             <div
-              v-else
+              v-else-if="!page.whatsapp.pendiente"
               class="flex min-h-14 flex-wrap items-center gap-x-3 px-4 py-2"
               data-como-wa-alta
             >
@@ -339,7 +369,7 @@
   </div>
 </template>
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Button, call, toast } from 'frappe-ui'
 import {
   AppBar,
@@ -370,6 +400,7 @@ import {
   channelOptions,
   isAppleMobile,
   isStandalone,
+  linkQuestion,
   originLabel,
   quietLabel,
   stateLabel,
@@ -385,6 +416,11 @@ const apple = isAppleMobile()
 const waBusy = ref(false)
 const waLink = ref(null)
 const waSheet = ref(false)
+// After «Receive them» the page waits for the phone's message: the number it
+// came from asks for a yes here before it is linked.
+const WAIT_EVERY_MS = 5000
+let waWaitUntil = 0
+let waTimer = null
 
 const canPush = computed(
   () => !['unsupported', 'unconfigured', 'denied'].includes(pushState.value),
@@ -473,6 +509,12 @@ onMounted(() => {
   watchInstallPrompt()
   refreshPushState()
   load()
+  document.addEventListener('visibilitychange', onVisible)
+})
+
+onBeforeUnmount(() => {
+  stopWaiting()
+  document.removeEventListener('visibilitychange', onVisible)
 })
 
 async function togglePush(on) {
@@ -531,6 +573,7 @@ async function startWhatsApp() {
     const link = await call(API + 'whatsapp_enlace', {
       via: isPhone.value ? 'Enlace' : 'QR',
     })
+    waitForPhone(link.minutos)
     if (isPhone.value) {
       window.location.href = link.url
     } else {
@@ -547,6 +590,60 @@ async function startWhatsApp() {
   } finally {
     waBusy.value = false
   }
+}
+
+function waitForPhone(minutes) {
+  stopWaiting()
+  waWaitUntil = Date.now() + (Number(minutes) || 30) * 60000
+  waTimer = setInterval(checkPhone, WAIT_EVERY_MS)
+}
+
+function stopWaiting() {
+  if (waTimer) clearInterval(waTimer)
+  waTimer = null
+}
+
+async function checkPhone() {
+  if (Date.now() > waWaitUntil) return stopWaiting()
+  if (document.visibilityState !== 'visible') return
+  try {
+    const pending = await call(API + 'whatsapp_pendiente')
+    if (!pending) return
+    stopWaiting()
+    waSheet.value = false
+    await load()
+  } catch {
+    stopWaiting()
+  }
+}
+
+async function answerPending(yes) {
+  const pending = page.value?.whatsapp?.pendiente
+  if (waBusy.value || !pending) return
+  waBusy.value = true
+  try {
+    page.value = await call(
+      API + (yes ? 'whatsapp_ligar' : 'whatsapp_no_ligar'),
+      {
+        pid: pending.id,
+      },
+    )
+    if (yes) toast.success(__('Number linked.', null, 'Avisos del equipo'))
+  } catch (error) {
+    toast.error(
+      errorText(
+        error,
+        __('It was not saved. Try again.', null, 'Avisos del equipo'),
+      ),
+    )
+    await load()
+  } finally {
+    waBusy.value = false
+  }
+}
+
+function onVisible() {
+  if (document.visibilityState === 'visible' && waTimer) checkPhone()
 }
 
 async function stopWhatsApp() {

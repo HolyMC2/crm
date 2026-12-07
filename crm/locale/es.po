@@ -57907,3 +57907,23 @@ msgstr "Abrir WhatsApp aquí"
 msgctxt "Avisos del equipo"
 msgid "The link could not be made. Try again."
 msgstr "No se pudo hacer el enlace. Intenta de nuevo."
+
+#: frontend/src/utils/avisosEquipo.js
+msgctxt "Avisos del equipo"
+msgid "Link the number {0}?"
+msgstr "¿Ligar el número {0}?"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Link"
+msgstr "Ligar"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Not mine"
+msgstr "No es mío"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Number linked."
+msgstr "Número ligado."

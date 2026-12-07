@@ -259,3 +259,12 @@ export function consentLine(person) {
     'Avisos del equipo',
   )
 }
+
+// The number that sent my «Cómo me avisan» code, waiting for my yes.
+export function linkQuestion(pending) {
+  return __(
+    'Link the number {0}?',
+    [pending?.numero || ''],
+    'Avisos del equipo',
+  )
+}

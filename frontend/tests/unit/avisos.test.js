@@ -11,6 +11,7 @@ import {
   fallbackChannel,
   isAppleMobile,
   isStandalone,
+  linkQuestion,
   personLine,
   quietLabel,
   stateLabel,
@@ -461,6 +462,9 @@ describe('avisosEquipo', () => {
       expect(templateTrouble({ estado: 'rejected' })).toMatch(/rejected/)
       expect(consentLine({ whatsapp_acepta: { como: 'QR' } })).toMatch(/QR/)
       expect(consentLine({ whatsapp: true })).toMatch(/How I get notified/)
+      expect(linkQuestion({ id: 'x', numero: '••0777' })).toBe(
+        'Link the number ••0777?',
+      )
     })
 
     it('knows an iPhone and an installed app', () => {
