@@ -11609,6 +11609,296 @@ msgctxt "PorComprar"
 msgid "List {0}"
 msgstr "Lista {0}"
 
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Edit credit"
+msgstr "Editar crédito"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Credit only"
+msgstr "Solo a crédito"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Add credit"
+msgstr "Añadir crédito"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "List {0}"
+msgstr "Lista {0}"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Ask for the list"
+msgstr "Pedir lista"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "No list"
+msgstr "Sin lista"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "New list every"
+msgstr "Lista nueva cada"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Days between lists"
+msgstr "Días entre listas"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Delivery days"
+msgstr "Días de entrega"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Type"
+msgstr "Tipo"
+
+#: frontend/src/components/compras/proveedorCondiciones.js
+msgctxt "ProveedorCredito"
+msgid "Limit"
+msgstr "Límite"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Account"
+msgstr "Cuenta"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Choose the account"
+msgstr "Elige la cuenta"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Funded by"
+msgstr "Lo fondea"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Repaid to"
+msgstr "Se le paga a"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Close the credit"
+msgstr "Cerrar el crédito"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Close credit"
+msgstr "Cerrar crédito"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Save credit"
+msgstr "Guardar crédito"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Confirm balance"
+msgstr "Confirmar saldo"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Confirm balance · {0}"
+msgstr "Confirmar saldo · {0}"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "As of"
+msgstr "Al día"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Your books say the same as the supplier."
+msgstr "Tus libros dicen lo mismo que el proveedor."
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Left out of the entry: {0}"
+msgstr "Fuera del ajuste: {0}"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Include them in the entry"
+msgstr "Incluirlos en el ajuste"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Against the account"
+msgstr "Contra la cuenta"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Done"
+msgstr "Listo"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Confirm"
+msgstr "Confirmar"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Adjust"
+msgstr "Ajustar"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Credit saved"
+msgstr "Crédito guardado"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Credit changed"
+msgstr "Crédito cambiado"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Credit as it was"
+msgstr "Crédito como estaba"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Balance confirmed"
+msgstr "Saldo confirmado"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Confirmation undone"
+msgstr "Confirmación deshecha"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Entry {0} posted"
+msgstr "Póliza {0} registrada"
+
+#: frontend/src/components/compras/ProveedorCondiciones.vue
+msgctxt "ProveedorCredito"
+msgid "Entry {0} cancelled"
+msgstr "Póliza {0} cancelada"
+
+#: frontend/src/components/compras/proveedorCondiciones.js
+msgctxt "ProveedorCredito"
+msgid "Credit line"
+msgstr "Línea de crédito"
+
+#: frontend/src/components/compras/proveedorCondiciones.js
+msgctxt "ProveedorCredito"
+msgid "Balance with the supplier"
+msgstr "Saldo con el proveedor"
+
+#: frontend/src/components/compras/proveedorCondiciones.js
+msgctxt "ProveedorCredito"
+msgid "Supplier figure"
+msgstr "Cifra del proveedor"
+
+#: frontend/src/components/compras/proveedorCondiciones.js
+msgctxt "ProveedorCredito"
+msgid "Your balance according to the supplier"
+msgstr "Tu saldo según el proveedor"
+
+#: frontend/src/components/compras/proveedorCondiciones.js
+msgctxt "ProveedorCredito"
+msgid "What you owe according to the supplier"
+msgstr "Lo que le debes según el proveedor"
+
+#: frontend/src/components/compras/proveedorCondiciones.js
+msgctxt "ProveedorCredito"
+msgid "Available"
+msgstr "Disponible"
+
+#: frontend/src/components/compras/proveedorCondiciones.js
+msgctxt "ProveedorCredito"
+msgid "To reconcile"
+msgstr "Por cuadrar"
+
+#: frontend/src/components/compras/proveedorCondiciones.js
+msgctxt "ProveedorCredito"
+msgid "Used"
+msgstr "Usado"
+
+#: frontend/src/components/compras/proveedorCondiciones.js
+msgctxt "ProveedorCredito"
+msgid "In bills"
+msgstr "En facturas"
+
+#: frontend/src/components/compras/proveedorCondiciones.js
+msgctxt "ProveedorCredito"
+msgid "Received without a bill"
+msgstr "Recibido sin factura"
+
+#: frontend/src/components/compras/proveedorCondiciones.js
+msgctxt "ProveedorCredito"
+msgid "No access to the books"
+msgstr "Sin acceso a los libros"
+
+#: frontend/src/components/compras/proveedorCondiciones.js
+msgctxt "ProveedorCredito"
+msgid "Reconciled"
+msgstr "Cuadra"
+
+#: frontend/src/components/compras/proveedorCondiciones.js
+msgctxt "ProveedorCredito"
+msgid "Below zero"
+msgstr "Abajo de cero"
+
+#: frontend/src/components/compras/proveedorCondiciones.js
+msgctxt "ProveedorCredito"
+msgid "Not confirmed"
+msgstr "Sin confirmar"
+
+#: frontend/src/components/compras/proveedorCondiciones.js
+msgctxt "ProveedorCredito"
+msgid "Choose the account where you keep that balance."
+msgstr "Elige la cuenta donde llevas ese saldo."
+
+#: frontend/src/components/compras/proveedorCondiciones.js
+msgctxt "ProveedorCredito"
+msgid "The limit must be positive."
+msgstr "El límite va en positivo."
+
+#: frontend/src/components/compras/proveedorCondiciones.js
+msgctxt "ProveedorCredito"
+msgid "None: it stays on their bills"
+msgstr "Ninguna: queda en sus facturas"
+
+#: frontend/src/components/compras/proveedorCondiciones.js
+msgctxt "ProveedorCredito"
+msgid "Nothing to post: put those records right."
+msgstr "Nada que registrar: corrige esos registros."
+
+#: frontend/src/components/compras/proveedorCondiciones.js
+msgctxt "ProveedorCredito"
+msgid "Unbooked repayment: {0}"
+msgstr "Abono que no se registró: {0}"
+
+#: frontend/src/components/compras/proveedorCondiciones.js
+msgctxt "ProveedorCredito"
+msgid "Unbooked charge: {0}"
+msgstr "Cargo que no se registró: {0}"
+
+#: frontend/src/components/compras/proveedorCondiciones.js
+msgctxt "ProveedorCredito"
+msgid "{0}, paid from {1}: {2}"
+msgstr "{0}, pagada desde {1}: {2}"
+
+#: frontend/src/components/compras/proveedorCondiciones.js
+msgctxt "ProveedorCredito"
+msgid "{0}, receipt in draft: {1}"
+msgstr "{0}, recepción en borrador: {1}"
+
 #: frontend/src/components/compras/porcomprar/PorComprarCola.vue
 msgctxt "PorComprar"
 msgid "Open all"

@@ -8,6 +8,15 @@ import { money } from '@/composables/useCompras'
 
 const SERVICE = 'doco.workspaces.proveedor_condiciones'
 
+/** The catalog's words for this section (English source, es-MX in crm/locale/es.po). */
+export function tr(message, replace, context = 'ProveedorCredito') {
+  if (typeof window !== 'undefined' && typeof window.__ === 'function')
+    return window.__(message, replace, context)
+  return message.replace(/{(\d+)}/g, (match, n) =>
+    replace?.[n] !== undefined ? replace[n] : match,
+  )
+}
+
 export function condicionesApi(method, args = {}) {
   const params = {}
   for (const [key, value] of Object.entries(args)) {
@@ -23,14 +32,31 @@ export function condicionesApi(method, args = {}) {
 export const LINE = 'Supplier credit'
 export const BALANCE = 'Supplier balance'
 
-export const KINDS = Object.freeze([
-  { value: 'linea', label: 'Línea de crédito' },
-  { value: 'saldo', label: 'Saldo con el proveedor' },
-])
+/** The sheet's kinds, labelled in the person's language. */
+export function kinds() {
+  return [
+    { value: 'linea', label: tr('Credit line') },
+    { value: 'saldo', label: tr('Balance with the supplier') },
+  ]
+}
 
 /** The sheet's word for a stored kind. */
 export function kindKey(kind) {
   return kind === BALANCE ? 'saldo' : 'linea'
+}
+
+/** A stored kind in words: «Línea de crédito», «Saldo con el proveedor». */
+export function kindLabel(kind) {
+  const key = kindKey(kind)
+  return kinds().find((k) => k.value === key).label
+}
+
+/** What the supplier's figure is, by kind: the confirm sheet's label. */
+export function confirmLabel(kind) {
+  if (!kind) return tr('Supplier figure')
+  return kind === BALANCE
+    ? tr('Your balance according to the supplier')
+    : tr('What you owe according to the supplier')
 }
 
 const has = (value) => value !== null && value !== undefined
@@ -42,23 +68,23 @@ const has = (value) => value !== null && value !== undefined
 export function heroOf(credit) {
   if (!credit) return null
   const currency = credit.currency
-  if (credit.amounts_hidden)
-    return { label: 'Disponible', value: '', warn: false }
+  const available = tr('Available')
+  if (credit.amounts_hidden) return { label: available, value: '', warn: false }
   if (has(credit.available_amount))
     return {
-      label: 'Disponible',
+      label: available,
       value: money(credit.available_amount, currency),
       warn: Number(credit.available_amount) < 0 || !credit.reconciled,
     }
   if (credit.negative_balance)
-    return { label: 'Disponible', value: 'Por cuadrar', warn: true }
+    return { label: available, value: tr('To reconcile'), warn: true }
   if (has(credit.used_amount))
     return {
-      label: 'Usado',
+      label: tr('Used'),
       value: money(credit.used_amount, currency),
       warn: false,
     }
-  return { label: 'Disponible', value: '—', warn: false }
+  return { label: available, value: '—', warn: false }
 }
 
 /** The figures under the hero: «Límite», «Usado», «En facturas». */
@@ -69,38 +95,44 @@ export function figuresOf(credit) {
   if (has(credit.limit_amount))
     out.push({
       key: 'limite',
-      label: 'Límite',
+      label: tr('Limit'),
       value: money(credit.limit_amount, currency),
     })
   if (has(credit.used_amount) && has(credit.available_amount))
     out.push({
       key: 'usado',
-      label: 'Usado',
+      label: tr('Used'),
       value: money(credit.used_amount, currency),
     })
   if (Number(credit.bills_amount) > 0)
     out.push({
       key: 'facturas',
-      label: 'En facturas',
+      label: tr('In bills'),
       value: money(credit.bills_amount, currency),
     })
   if (Number(credit.receipts_count) > 0)
     out.push({
       key: 'sin_factura',
-      label: 'Recibido sin factura',
+      label: tr('Received without a bill'),
       value: money(credit.receipts_amount, currency),
     })
   return out
 }
 
-/** Whether the books agree with the supplier: { label, tone } for StatusChip. */
+/**
+ * Whether the books agree with the supplier: { label, tone } for StatusChip.
+ * Books the person cannot read are unknown, never «Cuadra».
+ */
 export function standingOf(credit) {
   if (!credit) return null
-  if (credit.reconciled) return { label: 'Cuadra', tone: 'success' }
+  if (credit.books_known === false)
+    return { label: tr('No access to the books'), tone: 'neutral' }
+  if (credit.reconciled) return { label: tr('Reconciled'), tone: 'success' }
   if (credit.negative_balance)
-    return { label: 'Abajo de cero', tone: 'warning' }
-  if (!credit.confirmed_on) return { label: 'Sin confirmar', tone: 'warning' }
-  return { label: 'Por cuadrar', tone: 'warning' }
+    return { label: tr('Below zero'), tone: 'warning' }
+  if (!credit.confirmed_on)
+    return { label: tr('Not confirmed'), tone: 'warning' }
+  return { label: tr('To reconcile'), tone: 'warning' }
 }
 
 /** The edit sheet's draft from the stored credit (or a new one). */
@@ -129,9 +161,9 @@ export function valuesOf(draft) {
 /** What stops the sheet from saving, or ''. */
 export function draftProblem(draft) {
   if (draft.kind === 'saldo' && !draft.account)
-    return 'Elige la cuenta donde llevas ese saldo.'
+    return tr('Choose the account where you keep that balance.')
   if (draft.credit_limit !== '' && !(Number(draft.credit_limit) >= 0))
-    return 'El límite va en positivo.'
+    return tr('The limit must be positive.')
   return ''
 }
 
@@ -142,16 +174,44 @@ export function accountOptions(accounts, kind) {
     label: a.label,
   }))
   if (kind === 'saldo') return rows
-  return [{ value: '', label: 'Ninguna: queda en sus facturas' }, ...rows]
+  return [{ value: '', label: tr('None: it stays on their bills') }, ...rows]
 }
 
-/** The adjusting entry the confirmation proposes, in words. */
-export function proposalText(proposal, currency) {
+/** What the entry posts: the whole gap when the owner includes what was left out. */
+export function proposalAmount(proposal, include = false) {
+  if (!proposal) return 0
+  return include && Number(proposal.aside_amount) > 0
+    ? Number(proposal.full_amount)
+    : Number(proposal.adjust_amount)
+}
+
+/** The adjusting entry the confirmation proposes, in words; '' with nothing to post. */
+export function proposalText(proposal, currency, include = false) {
   if (!proposal) return ''
-  const amount = money(proposal.adjust_amount, currency)
+  const value = proposalAmount(proposal, include)
+  if (!value) return tr('Nothing to post: put those records right.')
+  const amount = money(value, currency)
   return proposal.sense === 'abono'
-    ? `Abono que no se registró: ${amount}`
-    : `Cargo que no se registró: ${amount}`
+    ? tr('Unbooked repayment: {0}', [amount])
+    : tr('Unbooked charge: {0}', [amount])
+}
+
+/**
+ * What the entry leaves out, put right on its own record: a receipt in draft,
+ * a purchase paid from another account. → [{ key, text }]
+ */
+export function asideLines(proposal, currency) {
+  return (proposal?.aside || []).map((a) => ({
+    key: a.name,
+    text:
+      a.kind === 'otra_cuenta'
+        ? tr('{0}, paid from {1}: {2}', [
+            a.name,
+            a.account || '',
+            money(a.amount, currency),
+          ])
+        : tr('{0}, receipt in draft: {1}', [a.name, money(a.amount, currency)]),
+  }))
 }
 
 /** The counter accounts, the bank and cash ones first. */

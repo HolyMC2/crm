@@ -134,9 +134,12 @@ import {
 } from '@/components/compras/porcomprar/porComprar'
 import {
   accountOptions,
+  asideLines,
   draftOf,
   draftProblem,
   heroOf,
+  proposalAmount,
+  proposalText,
   standingOf,
   valuesOf,
 } from '@/components/compras/proveedorCondiciones'
@@ -216,17 +219,24 @@ describe('Por comprar block chips', () => {
 
 describe('the credit in words', () => {
   it('reads the hero, the standing and the sheet draft', () => {
-    expect(heroOf(credit())).toMatchObject({ label: 'Disponible', warn: false })
+    expect(heroOf(credit())).toMatchObject({ label: 'Available', warn: false })
     expect(
       heroOf(credit({ available_amount: null, negative_balance: true })),
     ).toMatchObject({
-      value: 'Por cuadrar',
+      value: 'To reconcile',
       warn: true,
     })
-    expect(standingOf(credit())).toEqual({ label: 'Cuadra', tone: 'success' })
+    expect(standingOf(credit())).toEqual({
+      label: 'Reconciled',
+      tone: 'success',
+    })
     expect(
       standingOf(credit({ reconciled: false, confirmed_on: null })).label,
-    ).toBe('Sin confirmar')
+    ).toBe('Not confirmed')
+    // books the person cannot read never read as «Cuadra»
+    expect(
+      standingOf(credit({ reconciled: false, books_known: false })),
+    ).toEqual({ label: 'No access to the books', tone: 'neutral' })
     const draft = draftOf(
       credit({ account: 'Saldo - X', lender: 'PJ', lender_name: 'Prestador' }),
     )
@@ -238,7 +248,7 @@ describe('the credit in words', () => {
       credit_only: 1,
     })
     expect(draftProblem({ ...draft, kind: 'saldo', account: '' })).toContain(
-      'cuenta',
+      'account',
     )
     expect(
       accountOptions([{ account: 'A', label: 'A' }], 'linea')[0].value,
@@ -248,6 +258,32 @@ describe('the credit in words', () => {
     ).toHaveLength(1)
     expect(creditText({ credit: credit() }, (v) => `$${v}`)).toBe(
       'límite $34000 · quedan $21500',
+    )
+  })
+
+  it('leaves drafts and purchases paid elsewhere out of the entry unless the owner includes them', () => {
+    const proposal = {
+      sense: 'cargo',
+      adjust_amount: 0,
+      full_amount: 37125,
+      aside_amount: 37125,
+      aside: [
+        {
+          kind: 'otra_cuenta',
+          name: 'PINV-1',
+          account: 'Caja Tienda',
+          amount: 37125,
+        },
+      ],
+    }
+    expect(proposalAmount(proposal)).toBe(0)
+    expect(proposalText(proposal, 'MXN')).toBe(
+      'Nothing to post: put those records right.',
+    )
+    expect(proposalAmount(proposal, true)).toBe(37125)
+    expect(proposalText(proposal, 'MXN', true)).toContain('Unbooked charge')
+    expect(asideLines(proposal, 'MXN')[0].text).toContain(
+      'PINV-1, paid from Caja Tienda',
     )
   })
 })
@@ -324,7 +360,7 @@ describe('ProveedorCondiciones', () => {
     mount()
     await flush()
     expect(root.querySelector('[data-pv-estado]').textContent).toBe(
-      'Por cuadrar',
+      'To reconcile',
     )
     expect(root.querySelector('[data-pv-disponible]').textContent).toContain(
       '21,500',
@@ -346,7 +382,7 @@ describe('ProveedorCondiciones', () => {
       'Diferencia',
     )
     expect(root.querySelector('[data-pv-propuesta]').textContent).toContain(
-      'Abono que no se registró',
+      'Unbooked repayment',
     )
     expect(root.querySelector('[data-pv-ajustar]').disabled).toBe(true)
 
@@ -361,10 +397,75 @@ describe('ProveedorCondiciones', () => {
       { supplier: 'NORTE', contra: 'Banco - X', amount: 2000 },
     )
     expect(state.undo).toHaveBeenLastCalledWith(
-      'Póliza JV-1 registrada',
+      'Entry JV-1 posted',
       expect.any(Function),
     )
-    expect(root.querySelector('[data-pv-estado]').textContent).toBe('Cuadra')
+    expect(root.querySelector('[data-pv-estado]').textContent).toBe(
+      'Reconciled',
+    )
+  })
+
+  it('posts what was left out only once the owner includes it', async () => {
+    state.call.mockImplementation(async (method, args) => {
+      if (method.endsWith('.condiciones')) return board()
+      if (method.endsWith('.confirmar_saldo'))
+        return {
+          ...board(),
+          confirmacion: {
+            explicacion: { lines: ['Diferencia: …'] },
+            propuesta: {
+              side: 'credit',
+              sense: 'cargo',
+              adjust_amount: 500,
+              full_amount: 1500,
+              aside_amount: 1000,
+              since: '2026-11-01',
+              aside: [{ kind: 'borrador', name: 'REC-2', amount: 1000 }],
+            },
+            contras: [{ account: 'Banco - X', label: 'Banco', kind: 'dinero' }],
+          },
+        }
+      if (method.endsWith('.ajustar'))
+        return {
+          ...board({ credit: credit() }),
+          ajuste: { journal_entry: 'JV-2', adjust_amount: args.amount },
+        }
+      throw new Error(method)
+    })
+    mount()
+    await flush()
+    root.querySelector('[data-pv-confirmar]').click()
+    await flush()
+    const figure = root.querySelector('[data-pv-cifra-proveedor]')
+    figure.value = '5000'
+    figure.dispatchEvent(new Event('input'))
+    await flush()
+    root.querySelector('[data-pv-confirmar-cifra]').click()
+    await flush()
+    expect(root.querySelector('[data-pv-propuesta]').textContent).toContain(
+      '500',
+    )
+    root.querySelector('[data-pv-incluir]').click()
+    await flush()
+    expect(root.querySelector('[data-pv-propuesta]').textContent).toContain(
+      '1,500',
+    )
+    const contra = root.querySelector('[data-pv-contra]')
+    contra.value = 'Banco - X'
+    contra.dispatchEvent(new Event('change'))
+    await flush()
+    root.querySelector('[data-pv-ajustar]').click()
+    await flush()
+    expect(state.call).toHaveBeenCalledWith(
+      'doco.workspaces.proveedor_condiciones.ajustar',
+      {
+        supplier: 'NORTE',
+        contra: 'Banco - X',
+        amount: 1500,
+        since: '2026-11-01',
+        include_aside: 1,
+      },
+    )
   })
 
   it('a staff member without the right to set it sees no edit', async () => {

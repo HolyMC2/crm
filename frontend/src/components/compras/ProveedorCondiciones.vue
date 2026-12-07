@@ -14,7 +14,7 @@
       <div class="flex items-start gap-3 px-4 py-3">
         <div class="min-w-0 flex-1">
           <p class="text-sm text-[var(--muelle-on-surface-variant)]">
-            {{ hero.label }} · {{ kindLabel }}
+            {{ hero.label }} · {{ kindText }}
           </p>
           <p
             v-if="hero.value"
@@ -46,8 +46,8 @@
           v-if="board.can_set_credit"
           type="button"
           class="press -mr-2 flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-7"
-          aria-label="Editar crédito"
-          title="Editar crédito"
+          :aria-label="__('Edit credit', null, 'ProveedorCredito')"
+          :title="__('Edit credit', null, 'ProveedorCredito')"
           data-pv-editar
           @click="openEdit"
         >
@@ -66,7 +66,7 @@
         <Switch
           class="ml-auto"
           :model-value="Boolean(board.credit.credit_only)"
-          label="Solo a crédito"
+          :label="__('Credit only', null, 'ProveedorCredito')"
           :disabled="busy"
           data-pv-solo
           @update:model-value="(on) => save({ credit_only: on ? 1 : 0 })"
@@ -76,7 +76,7 @@
     <div v-else-if="board.can_set_credit">
       <Button
         variant="ghost"
-        label="Añadir crédito"
+        :label="__('Add credit', null, 'ProveedorCredito')"
         icon-left="lucide-plus"
         data-pv-anadir
         @click="openEdit"
@@ -98,9 +98,9 @@
             class="lucide-file-spreadsheet size-5 flex-none text-ink-gray-6"
             aria-hidden="true"
           />
-          <span class="min-w-0 flex-1 text-base text-ink-gray-9"
-            >Lista {{ shortDay(board.lista.date) }}</span
-          >
+          <span class="min-w-0 flex-1 text-base text-ink-gray-9">{{
+            __('List {0}', [shortDay(board.lista.date)], 'ProveedorCredito')
+          }}</span>
           <span
             class="num flex-none text-sm tabular-nums"
             :class="board.lista.stale ? 'text-ink-amber-8' : 'text-ink-gray-7'"
@@ -111,7 +111,7 @@
         <Button
           v-if="board.can_edit_supplier"
           variant="ghost"
-          label="Pedir lista"
+          :label="__('Ask for the list', null, 'ProveedorCredito')"
           :loading="asking"
           data-pv-pedir
           @click="askList"
@@ -122,10 +122,12 @@
         class="flex min-h-14 items-center gap-3 px-4"
         data-pv-lista
       >
-        <span class="min-w-0 flex-1 text-base text-ink-gray-8">Sin lista</span>
+        <span class="min-w-0 flex-1 text-base text-ink-gray-8">{{
+          __('No list', null, 'ProveedorCredito')
+        }}</span>
         <Button
           variant="ghost"
-          label="Pedir lista"
+          :label="__('Ask for the list', null, 'ProveedorCredito')"
           :loading="asking"
           data-pv-pedir
           @click="askList"
@@ -136,15 +138,15 @@
         class="flex min-h-14 items-center gap-3 px-4"
         data-pv-cadencia
       >
-        <span class="min-w-0 flex-1 text-base text-ink-gray-8"
-          >Lista nueva cada</span
-        >
+        <span class="min-w-0 flex-1 text-base text-ink-gray-8">{{
+          __('New list every', null, 'ProveedorCredito')
+        }}</span>
         <DiasStepper
           v-if="board.can_edit_supplier"
           :model-value="days.list"
           :large="false"
           :max="365"
-          label="Días entre listas"
+          :label="__('Days between lists', null, 'ProveedorCredito')"
           @update:model-value="(n) => setDays('list', n)"
         />
         <span v-else class="num text-sm tabular-nums text-ink-gray-7">{{
@@ -152,15 +154,15 @@
         }}</span>
       </li>
       <li class="flex min-h-14 items-center gap-3 px-4" data-pv-entrega>
-        <span class="min-w-0 flex-1 text-base text-ink-gray-8"
-          >Días de entrega</span
-        >
+        <span class="min-w-0 flex-1 text-base text-ink-gray-8">{{
+          __('Delivery days', null, 'ProveedorCredito')
+        }}</span>
         <DiasStepper
           v-if="board.can_edit_supplier"
           :model-value="days.lead"
           :large="false"
           :max="365"
-          label="Días de entrega"
+          :label="__('Delivery days', null, 'ProveedorCredito')"
           @update:model-value="(n) => setDays('lead', n)"
         />
         <span v-else class="num text-sm tabular-nums text-ink-gray-7">{{
@@ -172,36 +174,48 @@
     <!-- Set the credit. -->
     <BottomSheet
       v-model:open="edit.open"
-      :title="board.credit ? 'Editar crédito' : 'Añadir crédito'"
+      :title="
+        board.credit
+          ? __('Edit credit', null, 'ProveedorCredito')
+          : __('Add credit', null, 'ProveedorCredito')
+      "
       :dismissible="!editDirty"
     >
       <div class="flex flex-col gap-3" data-pv-hoja-credito>
         <Field
           v-model="edit.draft.kind"
           type="select"
-          label="Tipo"
-          :options="KINDS"
+          :label="__('Type', null, 'ProveedorCredito')"
+          :options="kindChoices"
           data-pv-tipo
         />
         <Field
           v-model="edit.draft.credit_limit"
           type="money"
-          label="Límite"
+          :label="__('Limit', null, 'ProveedorCredito')"
           :currency="currency"
           data-pv-limite
         />
         <Field
           v-model="edit.draft.account"
           type="select"
-          label="Cuenta"
-          :placeholder="edit.draft.kind === 'saldo' ? 'Elige la cuenta' : ''"
+          :label="__('Account', null, 'ProveedorCredito')"
+          :placeholder="
+            edit.draft.kind === 'saldo'
+              ? __('Choose the account', null, 'ProveedorCredito')
+              : ''
+          "
           :options="accountChoices"
           data-pv-cuenta
         />
         <ComprasPicker
           :model-value="edit.draft.lender"
           :display="edit.draft.lender_label"
-          :label="edit.draft.kind === 'saldo' ? 'Lo fondea' : 'Se le paga a'"
+          :label="
+            edit.draft.kind === 'saldo'
+              ? __('Funded by', null, 'ProveedorCredito')
+              : __('Repaid to', null, 'ProveedorCredito')
+          "
           :placeholder="supplierTitle"
           :load="(q) => condicionesApi('prestamistas', { search: q })"
           :codes="false"
@@ -209,14 +223,18 @@
         />
         <Switch
           v-model="edit.draft.credit_only"
-          label="Solo a crédito"
+          :label="__('Credit only', null, 'ProveedorCredito')"
           data-pv-hoja-solo
         />
         <ErrorMessage v-if="edit.error" :message="edit.error" />
         <div v-if="board.credit">
           <Button
             variant="ghost"
-            :label="edit.closing ? 'Cerrar el crédito' : 'Cerrar crédito'"
+            :label="
+              edit.closing
+                ? __('Close the credit', null, 'ProveedorCredito')
+                : __('Close credit', null, 'ProveedorCredito')
+            "
             :theme="edit.closing ? 'red' : 'gray'"
             data-pv-cerrar
             @click="closeCredit"
@@ -224,10 +242,13 @@
         </div>
       </div>
       <template #actions>
-        <Button label="Cancelar" @click="edit.open = false" />
+        <Button
+          :label="__('Cancel', null, 'ProveedorCredito')"
+          @click="edit.open = false"
+        />
         <Button
           variant="solid"
-          label="Guardar crédito"
+          :label="__('Save credit', null, 'ProveedorCredito')"
           :loading="busy"
           :disabled="Boolean(draftProblem(edit.draft))"
           data-pv-guardar
@@ -239,7 +260,7 @@
     <!-- The supplier's figure, what makes the books differ, and the one entry. -->
     <BottomSheet
       v-model:open="confirm.open"
-      title="Confirmar saldo"
+      :title="__('Confirm balance', null, 'ProveedorCredito')"
       :dismissible="!confirm.amount"
     >
       <div class="flex flex-col gap-3" data-pv-hoja-confirmar>
@@ -251,7 +272,11 @@
             :currency="currency"
             data-pv-cifra-proveedor
           />
-          <DateField v-model="confirm.on" label="Al día" required />
+          <DateField
+            v-model="confirm.on"
+            :label="__('As of', null, 'ProveedorCredito')"
+            required
+          />
         </template>
         <template v-else>
           <ul
@@ -268,17 +293,48 @@
             </li>
           </ul>
           <p v-else class="text-base text-ink-gray-8" data-pv-cuadra>
-            Tus libros dicen lo mismo que el proveedor.
+            {{
+              __(
+                'Your books say the same as the supplier.',
+                null,
+                'ProveedorCredito',
+              )
+            }}
           </p>
           <template v-if="confirm.result.propuesta">
+            <template v-if="aside.length">
+              <p class="text-sm text-ink-gray-7">
+                {{
+                  __(
+                    'Left out of the entry: {0}',
+                    [aside.map((a) => a.text).join('; ')],
+                    'ProveedorCredito',
+                  )
+                }}
+              </p>
+              <Switch
+                v-model="confirm.include"
+                :label="
+                  __('Include them in the entry', null, 'ProveedorCredito')
+                "
+                data-pv-incluir
+              />
+            </template>
             <p class="font-medium text-ink-gray-9" data-pv-propuesta>
-              {{ proposalText(confirm.result.propuesta, currency) }}
+              {{
+                proposalText(
+                  confirm.result.propuesta,
+                  currency,
+                  confirm.include,
+                )
+              }}
             </p>
             <Field
+              v-if="adjustAmount"
               v-model="confirm.contra"
               type="select"
-              label="Contra la cuenta"
-              placeholder="Elige la cuenta"
+              :label="__('Against the account', null, 'ProveedorCredito')"
+              :placeholder="__('Choose the account', null, 'ProveedorCredito')"
               :options="contraChoices"
               data-pv-contra
             />
@@ -288,22 +344,26 @@
       </div>
       <template #actions>
         <Button
-          :label="confirm.result ? 'Listo' : 'Cancelar'"
+          :label="
+            confirm.result
+              ? __('Done', null, 'ProveedorCredito')
+              : __('Cancel', null, 'ProveedorCredito')
+          "
           @click="confirm.open = false"
         />
         <Button
           v-if="!confirm.result"
           variant="solid"
-          label="Confirmar"
+          :label="__('Confirm', null, 'ProveedorCredito')"
           :loading="busy"
           :disabled="confirm.amount === '' || confirm.amount === null"
           data-pv-confirmar-cifra
           @click="sendFigure"
         />
         <Button
-          v-else-if="confirm.result.propuesta && board.credit?.can_adjust"
+          v-else-if="adjustAmount && board.credit?.can_adjust"
           variant="solid"
-          label="Ajustar"
+          :label="__('Adjust', null, 'ProveedorCredito')"
           :loading="busy"
           :disabled="!confirm.contra"
           data-pv-ajustar
@@ -332,14 +392,18 @@ import { daysText, shortDay } from '@/components/compras/porcomprar/porComprar'
 import { offerUndo, runUndo } from '@/composables/powerUndo'
 import { errorText } from '@/utils/errorText'
 import {
-  KINDS,
   accountOptions,
+  asideLines,
   condicionesApi,
+  confirmLabel,
   contraOptions,
   draftOf,
   draftProblem,
   figuresOf,
   heroOf,
+  kindLabel,
+  kinds,
+  proposalAmount,
   proposalText,
   standingOf,
   valuesOf,
@@ -369,6 +433,7 @@ const confirm = reactive({
   on: '',
   result: null,
   contra: '',
+  include: false,
   error: '',
 })
 const SAVE_AFTER_MS = 600
@@ -378,17 +443,23 @@ const currency = computed(() => board.value?.credit?.currency || '')
 const hero = computed(() => heroOf(board.value?.credit) || {})
 const figures = computed(() => figuresOf(board.value?.credit))
 const standing = computed(() => standingOf(board.value?.credit) || {})
-const kindLabel = computed(
-  () => board.value?.credit?.kind_words || KINDS[0].label,
-)
-const confirmWords = computed(() => {
-  const words = board.value?.credit?.confirm_words || ''
-  return words ? words[0].toUpperCase() + words.slice(1) : 'Cifra del proveedor'
-})
+const kindChoices = computed(() => kinds())
+const kindText = computed(() => kindLabel(board.value?.credit?.kind))
+const confirmWords = computed(() => confirmLabel(board.value?.credit?.kind))
 const confirmedLabel = computed(() =>
   board.value?.credit?.confirmed_on
-    ? `Confirmar saldo · ${shortDay(board.value.credit.confirmed_on)}`
-    : 'Confirmar saldo',
+    ? __(
+        'Confirm balance · {0}',
+        [shortDay(board.value.credit.confirmed_on)],
+        'ProveedorCredito',
+      )
+    : __('Confirm balance', null, 'ProveedorCredito'),
+)
+const aside = computed(() =>
+  asideLines(confirm.result?.propuesta, currency.value),
+)
+const adjustAmount = computed(() =>
+  proposalAmount(confirm.result?.propuesta, confirm.include),
 )
 const accountChoices = computed(() =>
   accountOptions(accounts.value, edit.draft.kind),
@@ -455,7 +526,10 @@ async function save(values) {
     })
     show(out)
     const undo = out.undo
-    offerUndo(undo?.created ? 'Crédito guardado' : 'Crédito cambiado', () =>
+    const said = undo?.created
+      ? __('Credit saved', null, 'ProveedorCredito')
+      : __('Credit changed', null, 'ProveedorCredito')
+    offerUndo(said, () =>
       runUndo(
         async () =>
           show(
@@ -464,7 +538,7 @@ async function save(values) {
               name: undo.name,
             }),
           ),
-        { done: 'Crédito como estaba' },
+        { done: __('Credit as it was', null, 'ProveedorCredito') },
       ),
     )
     return true
@@ -495,6 +569,7 @@ function openConfirm() {
   confirm.on = localDay()
   confirm.result = null
   confirm.contra = ''
+  confirm.include = false
   confirm.error = ''
   confirm.open = true
 }
@@ -511,7 +586,7 @@ async function sendFigure() {
     show(out)
     confirm.result = out.confirmacion || { explicacion: null }
     const name = out.credit?.name
-    offerUndo('Saldo confirmado', () =>
+    offerUndo(__('Balance confirmed', null, 'ProveedorCredito'), () =>
       runUndo(
         async () =>
           show(
@@ -520,7 +595,7 @@ async function sendFigure() {
               name,
             }),
           ),
-        { done: 'Confirmación deshecha' },
+        { done: __('Confirmation undone', null, 'ProveedorCredito') },
       ),
     )
   } catch (e) {
@@ -534,15 +609,18 @@ async function adjust() {
   busy.value = true
   confirm.error = ''
   try {
+    const proposal = confirm.result.propuesta
     const out = await condicionesApi('ajustar', {
       supplier: props.supplier,
       contra: confirm.contra,
-      amount: confirm.result.propuesta.adjust_amount,
+      amount: adjustAmount.value,
+      since: proposal.since || undefined,
+      include_aside: confirm.include && proposal.aside_amount ? 1 : undefined,
     })
     show(out)
     confirm.open = false
     const entry = out.ajuste?.journal_entry
-    offerUndo(`Póliza ${entry} registrada`, () =>
+    offerUndo(__('Entry {0} posted', [entry], 'ProveedorCredito'), () =>
       runUndo(
         async () =>
           show(
@@ -551,7 +629,7 @@ async function adjust() {
               journal_entry: entry,
             }),
           ),
-        { done: `Póliza ${entry} cancelada` },
+        { done: __('Entry {0} cancelled', [entry], 'ProveedorCredito') },
       ),
     )
   } catch (e) {
