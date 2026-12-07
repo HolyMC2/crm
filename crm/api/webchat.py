@@ -6,6 +6,7 @@ merge, consent claim, model, remote transport or transaction boundary lives here
 
 import hashlib
 import hmac
+import io
 import json
 import re
 import secrets
@@ -30,6 +31,8 @@ MAX_BODY_BYTES = 16 * 1024
 # A photo or PDF the visitor sends: its own bytes say what it is; nothing else is kept.
 MAX_FILE_BYTES = 8 * 1024 * 1024
 MAX_UPLOAD_BYTES = MAX_FILE_BYTES + MAX_BODY_BYTES
+# A photo's pixels: a phone camera's largest is about 50 MP (the store sends camera shots at 2560 px).
+MAX_FILE_PIXELS = 64_000_000
 # Anyone with a browser opens a session, so a channel's visitors store at most this much a day and their
 # files leave the site after FILE_DAYS (the message keeps what it was and what was read in it).
 CHANNEL_FILE_BYTES_A_DAY = 256 * 1024 * 1024
@@ -370,6 +373,26 @@ def file_kind(content):
 	if content[:5] == b"%PDF-":
 		return "application/pdf"
 	return None
+
+
+def file_problem(content, mime):
+	"""Why a file whose bytes say `mime` cannot be stored as it is, or None: a photo that does not open
+	whole or has too many pixels, a PDF that does not open or carries scripts (what Frappe's File checks
+	when it stores and strips a photo, asked before anything is stored)."""
+	try:
+		if mime == "application/pdf":
+			from frappe.utils.pdf import pdf_contains_js
+
+			return "file_type" if pdf_contains_js(content) else None
+		from PIL import Image
+
+		with Image.open(io.BytesIO(content)) as image:
+			if image.width * image.height > MAX_FILE_PIXELS:
+				return "file_too_large"
+			image.load()
+		return None
+	except Exception:
+		return "file_type"
 
 
 def _post_upload(arguments):
@@ -1074,7 +1097,8 @@ def send(channel_id: JSONValue, request_id: JSONValue, text: JSONValue):
 
 # Security review: send's guest checks (exact Guest request, _visitor capability/session, _public_rate,
 # per-session and per-channel limits, immutable request idempotency) on a multipart body; the type comes
-# from the file's own bytes (JPEG, PNG, WebP, PDF), 8 MB at most, kept as a private File of its message.
+# from the file's own bytes (JPEG, PNG, WebP, PDF) and the file must open as that type (file_problem),
+# 8 MB at most and a channel's day of bytes, kept as a private File of its message.
 @frappe.whitelist(allow_guest=True, xss_safe=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
 @_guest
 def upload(channel_id: JSONValue, request_id: JSONValue):
@@ -1102,6 +1126,9 @@ def upload(channel_id: JSONValue, request_id: JSONValue):
 			}
 		if not attachments_on(channel_id):
 			raise FileRefused("attachments_off")
+		problem = file_problem(content, mime)
+		if problem:
+			raise FileRefused(problem)
 		from crm.api import conversations as control
 
 		doc = control.get_or_create("Webchat", channel_id, session.peer_id)

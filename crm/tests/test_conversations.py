@@ -67,6 +67,15 @@ from crm.tests.test_whatsapp import WhatsAppReadFixture
 REAL_RATE = api._rate
 
 
+def _jpeg(size=(16, 16)):
+	"""A real small JPEG (Frappe opens a photo when it stores it)."""
+	from PIL import Image
+
+	out = BytesIO()
+	Image.new("RGB", size, (200, 180, 120)).save(out, "JPEG")
+	return out.getvalue()
+
+
 class TestWebchat(unittest.TestCase):
 	def setUp(self):
 		self.point = "webchat_" + uuid4().hex
@@ -135,7 +144,7 @@ class TestWebchat(unittest.TestCase):
 			api.prepare_request()
 			return getattr(api, method)(**arguments)
 
-	JPEG = b"\xff\xd8\xff\xe0" + b"fictional receipt photo " * 8
+	JPEG = _jpeg()
 
 	@contextmanager
 	def upload_request(self, fields, content, *, capability=None):
@@ -218,6 +227,9 @@ class TestWebchat(unittest.TestCase):
 		cases = [
 			(415, "file_type", lambda: self.upload(b"<svg onload=alert(1)>")),
 			(415, "file_type", lambda: self.upload(b"GIF89a fictional")),
+			# its first bytes say JPEG or PDF, but it does not open as one
+			(415, "file_type", lambda: self.upload(b"\xff\xd8\xff\xe0 fictional broken photo")),
+			(415, "file_type", lambda: self.upload(b"%PDF-1.4 fictional broken document")),
 			(413, "file_too_large", lambda: self.upload(b"%PDF-" + b"0" * api.MAX_FILE_BYTES)),
 			(403, "session_unavailable", lambda: self.upload(capability="x" * 43)),
 		]
@@ -229,6 +241,8 @@ class TestWebchat(unittest.TestCase):
 		):
 			api.prepare_request()
 			self.failure(417, lambda: api.upload(channel_id=self.channel["account_id"], request_id="two"))
+		with patch.object(api, "MAX_FILE_PIXELS", 255):
+			self.assertEqual(self.failure(413, lambda: self.upload())["reason"], "file_too_large")
 		api.set_attachments(self.channel["account_id"], False)
 		self.assertFalse(
 			self.rpc(
