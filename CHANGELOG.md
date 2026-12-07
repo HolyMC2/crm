@@ -2,6 +2,12 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-07 — Review cards with the party's context; «Reglas de aplicación» (lane revisiones-con-contexto, with doco; not deployed)
+
+- **Contexto:** a Pendientes row that names a customer or supplier (SAT CFDI without a purchase, Mercado Pago purchases, …) and a Huecos fiscales CFDI row open «Contexto» in place: what is open with them, what waits, the last payments and the conversations, each row opening its record (`components/revisiones/ContextoParte.vue`, loaded on first open). Huecos fiscales opens on one CFDI from Pendientes (`?uuid=`), one chip away from the whole queue.
+- **Reglas de aplicación** (renamed from «Reglas para aplicar pagos»): the review rules (a supplier's CFDI and its order, a known seller's Mercado Pago purchase) with their caps, who reviews each source as role chips, and what the rules applied by themselves with «Deshacer» in two taps.
+- Tests: `proofCheckCard.test.js` +2 (the context card's rows and links; the sheet's reviewer changes and applied lines).
+
 ## 2026-12-06 — Bancos > Transferencias: «Depósitos», «Sin comprobar» and the rules for applying payments (lane depositos-y-reglas, with doco; review-gated, not deployed)
 
 - **Depósitos:** each deposit nobody explained as a card («¿De quién es?»): amount, bank, who the bank says sent it, what it may pay best first (the one exact match chosen), «Es su pago», «Saldo a favor de…», «No es de un cliente»; a decided deposit says what it paid and who (or which rule), with «Deshacer» in two taps while it can be undone. A bell or Pendientes opens it first (`?ver=depositos&d=`).

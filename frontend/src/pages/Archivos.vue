@@ -349,7 +349,9 @@
             :kind="gapsKind"
             :return-to="gapsReturn"
             :heading="false"
-            @kind-change="(kind) => patch({ kind })"
+            :uuid="String(route.query.uuid || '')"
+            @kind-change="(kind) => patch({ kind, uuid: undefined })"
+            @clear-uuid="patch({ uuid: undefined })"
             @open-document="open"
           />
           <div v-else class="min-h-0 flex-1 overflow-y-auto">

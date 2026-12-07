@@ -1,11 +1,13 @@
 <template>
-  <!-- The owner's deposits settings: whether every unexplained deposit asks
-       whose it is, when a sale charged by transfer with no proof is a finding,
-       and the capped rules that apply a bank-proven payment without a tap
-       (all off until the owner turns one on with its cap). -->
+  <!-- The owner's «Reglas de aplicación»: whether every unexplained deposit
+       asks whose it is, when a sale charged by transfer with no proof is a
+       finding, the capped rules that apply a bank-proven payment or an
+       arriving CFDI or purchase without a tap (all off until the owner turns
+       one on with its cap), who reviews each source in Pendientes, and what
+       the rules applied by themselves, with its undo. -->
   <BottomSheet
     :open="open"
-    title="Reglas para aplicar pagos"
+    title="Reglas de aplicación"
     layer="depositos-reglas"
     :dismissible="!dirty"
     @update:open="emit('update:open', $event)"
@@ -74,6 +76,54 @@
           {{ propuestaTexto(propuesta(r.tipo)) }}
         </button>
       </section>
+
+      <!-- Who reviews each source in Pendientes (the app that owns it keeps it). -->
+      <template v-for="f in fuentes" :key="f.fuente">
+        <ChipGroup
+          v-if="ajustes.puede_cambiar"
+          v-model="form.revisores[f.fuente]"
+          multiple
+          :label="`Revisa: ${f.label}`"
+          :options="rolOpciones(f)"
+          :testid="`revisores-${f.fuente}`"
+        />
+        <p v-else class="text-sm text-ink-gray-7">
+          {{
+            `Revisa: ${f.label}: ${(f.roles || []).map((r) => f.etiquetas?.[r] || r).join(', ')}`
+          }}
+        </p>
+      </template>
+
+      <!-- What the review rules applied by themselves, 7 days to undo. -->
+      <ul
+        v-if="aplicadas.length"
+        class="divide-y divide-outline-gray-1 rounded-7 bg-surface-gray-1 px-4"
+        aria-label="Aplicado solo"
+        data-revisiones-aplicadas
+      >
+        <li
+          v-for="a in aplicadas"
+          :key="a.name"
+          class="flex items-start gap-3 py-3"
+          :data-revision-aplicada="a.name"
+        >
+          <div class="min-w-0 flex-1">
+            <p class="text-sm text-ink-gray-9">{{ a.detalle }}</p>
+            <p class="text-xs text-ink-gray-6">
+              {{ aplicadaTexto(a) }}
+            </p>
+          </div>
+          <Button
+            v-if="a.puede_deshacer"
+            class="min-h-11 flex-none sm:min-h-8"
+            :variant="confirmando === a.name ? 'solid' : 'subtle'"
+            :label="confirmando === a.name ? 'Sí, deshacer' : 'Deshacer'"
+            :loading="deshaciendo === a.name"
+            :data-revision-deshacer="a.name"
+            @click="deshacer(a)"
+          />
+        </li>
+      </ul>
       <p v-if="problema" role="alert" class="text-sm text-ink-red-7">
         {{ problema }}
       </p>
@@ -94,11 +144,16 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { Button } from 'frappe-ui'
-import { BottomSheet, Field, Switch, chipClass } from '@/components/ui'
+import { Button, call } from 'frappe-ui'
+import { BottomSheet, ChipGroup, Field, Switch, chipClass } from '@/components/ui'
 import { formatMoney } from '@/utils/display'
 import { errorText } from '@/utils/errorText'
-import { depositosApi, reglaLabel } from './depositos'
+import {
+  aplicadaTexto,
+  depositosApi,
+  reglaLabel,
+  revisoresCambiados,
+} from './depositos'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -110,6 +165,11 @@ const ajustes = ref(null)
 const form = ref(null)
 const busy = ref(false)
 const problema = ref('')
+const confirmando = ref('')
+const deshaciendo = ref('')
+
+const fuentes = computed(() => ajustes.value?.revisores || [])
+const aplicadas = computed(() => ajustes.value?.aplicadas || [])
 
 function desde(a) {
   return {
@@ -121,7 +181,17 @@ function desde(a) {
       activa: Boolean(r.activa),
       tope: r.tope || '',
     })),
+    revisores: Object.fromEntries(
+      (a.revisores || []).map((f) => [f.fuente, [...(f.roles || [])]]),
+    ),
   }
+}
+
+function rolOpciones(f) {
+  return (f.opciones || []).map((role) => ({
+    value: role,
+    label: f.etiquetas?.[role] || role,
+  }))
 }
 
 async function load() {
@@ -175,16 +245,22 @@ async function guardar() {
   busy.value = true
   problema.value = ''
   try {
+    const revisores = revisoresCambiados(
+      ajustes.value?.revisores,
+      form.value.revisores,
+    )
     ajustes.value = await depositosApi('guardar_ajustes', {
       company: props.company || ajustes.value?.company || undefined,
       cambios: {
-        ...form.value,
+        preguntar: form.value.preguntar,
+        avisar_sin_comprobar: form.value.avisar_sin_comprobar,
         horas_sin_comprobar: Number(form.value.horas_sin_comprobar) || 24,
         reglas: form.value.reglas.map((r) => ({
           tipo: r.tipo,
           activa: r.activa,
           tope: Number(r.tope) || 0,
         })),
+        ...(Object.keys(revisores).length ? { revisores } : {}),
       },
     })
     form.value = desde(ajustes.value)
@@ -194,6 +270,26 @@ async function guardar() {
     problema.value = errorText(e, 'No se pudieron guardar las reglas.')
   } finally {
     busy.value = false
+  }
+}
+
+// «Deshacer» then «Sí, deshacer» in place: the rule's draft dropped or its
+// entry cancelled, with the person's own rights.
+async function deshacer(a) {
+  if (confirmando.value !== a.name) {
+    confirmando.value = a.name
+    return
+  }
+  deshaciendo.value = a.name
+  problema.value = ''
+  try {
+    await call('doco.docoutils.revisiones.api.deshacer', { name: a.name })
+    confirmando.value = ''
+    await load()
+  } catch (e) {
+    problema.value = errorText(e, 'No se pudo deshacer.')
+  } finally {
+    deshaciendo.value = ''
   }
 }
 </script>

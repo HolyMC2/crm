@@ -58037,3 +58037,39 @@ msgstr "Mándale al equipo cómo recibir los avisos en la app ntfy"
 msgctxt "Avisos del equipo"
 msgid "ntfy app set up"
 msgstr "App ntfy lista"
+
+#: frontend/src/components/revisiones/ContextoParte.vue
+msgctxt "Revisiones"
+msgid "Context of {0}"
+msgstr "Contexto de {0}"
+
+#: frontend/src/components/revisiones/ContextoParte.vue
+msgctxt "Revisiones"
+msgid "You owe {0}"
+msgstr "Le debes {0}"
+
+#: frontend/src/components/revisiones/ContextoParte.vue
+msgctxt "Revisiones"
+msgid "Owes {0}"
+msgstr "Debe {0}"
+
+#: frontend/src/components/revisiones/ContextoParte.vue
+msgctxt "Revisiones"
+msgid "Nothing open and no recent payments with {0}."
+msgstr "Nada abierto ni pagos recientes con {0}."
+
+#: frontend/src/components/revisiones/ContextoParte.vue
+msgctxt "Revisiones"
+msgid "We could not read this context."
+msgstr "No pudimos leer este contexto."
+
+#: frontend/src/components/pendientes/ApprovalList.vue
+#: frontend/src/components/archivos/HuecosFiscales.vue
+msgctxt "Revisiones"
+msgid "Context"
+msgstr "Contexto"
+
+#: frontend/src/components/archivos/HuecosFiscales.vue
+msgctxt "Revisiones"
+msgid "One CFDI · see all"
+msgstr "Un CFDI · ver todos"

@@ -1,7 +1,8 @@
 // Payment proofs customers send by chat (doco comprobantes_pago): the check
 // card in each of its states, what a tap sends, and the thread's chip words;
-// and the deposit card (doco depositos): whose a deposit is, and the owner's
-// rule's booking undone from either card.
+// the deposit card (doco depositos): whose a deposit is, and the owner's
+// rule's booking undone from either card; and the review cards (doco
+// revisiones): a party's context and the «Reglas de aplicación» sheet's words.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 
@@ -90,6 +91,13 @@ vi.mock('@/components/ajustes/AjustesLink.vue', async () => {
 
 import ProofCheckCard from '@/components/doco/inbox/ProofCheckCard.vue'
 import DepositoCard from '@/components/dinero/DepositoCard.vue'
+import ContextoParte from '@/components/revisiones/ContextoParte.vue'
+import { destino } from '@/components/revisiones/contexto'
+import {
+  aplicadaTexto,
+  reglaLabel,
+  revisoresCambiados,
+} from '@/components/dinero/depositos'
 import {
   candidatoTexto,
   lecturaChip,
@@ -609,5 +617,118 @@ describe('the deposit card', () => {
       'doco.docoutils.depositos.api.deshacer',
       'doco.docoutils.comprobantes_pago.api.ver',
     ])
+  })
+})
+
+describe('the review cards', () => {
+  let host, app
+  beforeEach(() => state.call.mockReset())
+  afterEach(() => {
+    app?.unmount()
+    host?.remove()
+  })
+
+  it("a supplier's context: what is owed, what waits, the last payments, each opening its record", async () => {
+    state.call.mockResolvedValue({
+      party_type: 'Supplier',
+      party: 'SUP-1',
+      nombre: 'Refacciones del Norte',
+      saldos: [{ moneda: 'MXN', total: 1500 }],
+      abiertos: [
+        {
+          seccion: 'abiertos',
+          doctype: 'Purchase Order',
+          name: 'PUR-ORD-1',
+          label: 'PUR-ORD-1',
+          monto: 1500,
+          moneda: 'MXN',
+          fecha: '2026-12-01',
+          detalle: 'Orden de compra por facturar',
+          url: '/app/purchase-order/PUR-ORD-1',
+        },
+      ],
+      pendientes: [
+        {
+          seccion: 'pendientes',
+          doctype: 'SAT Received CFDI',
+          name: 'UUID-1',
+          label: 'CFDI sin compra',
+          monto: 1500,
+          moneda: 'MXN',
+          url: '/app/sat-received-cfdi/UUID-1',
+        },
+      ],
+      pagos: [
+        {
+          seccion: 'pagos',
+          doctype: 'Payment Entry',
+          name: 'PE-1',
+          label: 'Transferencia',
+          monto: 300,
+          moneda: 'MXN',
+          fecha: '2026-11-20',
+          url: '/app/payment-entry/PE-1',
+        },
+      ],
+      conversaciones: [],
+    })
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp({
+      render: () => h(ContextoParte, { partyType: 'Supplier', party: 'SUP-1' }),
+    })
+    // the shell installs __ for every template
+    app.config.globalProperties.__ = globalThis.__
+    app.mount(host)
+    await flush()
+    expect(state.call).toHaveBeenCalledWith(
+      'doco.docoutils.revisiones.api.contexto',
+      { party_type: 'Supplier', party: 'SUP-1' },
+    )
+    expect(host.querySelector('[data-contexto-saldo]').textContent).toContain(
+      'You owe',
+    )
+    const rows = [...host.querySelectorAll('[data-contexto-fila]')]
+    expect(rows.map((r) => r.getAttribute('data-contexto-fila'))).toEqual([
+      'abiertos',
+      'pendientes',
+      'pagos',
+    ])
+    expect(rows[0].getAttribute('href')).toBe('/app/purchase-order/PUR-ORD-1')
+    expect(rows[2].textContent).toContain('2026-11-20')
+    // a shell screen opens inside the shell, a Desk page as a link
+    expect(destino({ url: '/crm/compras/orden/X' })).toEqual({
+      to: '/compras/orden/X',
+    })
+    expect(destino({ url: 'https://elsewhere' })).toBeNull()
+  })
+
+  it('the rules sheet sends only the sources whose reviewers changed, and words what a rule applied', () => {
+    const fuentes = [
+      { fuente: 'sat', roles: ['Contador', 'System Manager'] },
+      { fuente: 'compras_mp', roles: ['Accounts Manager'] },
+    ]
+    expect(
+      revisoresCambiados(fuentes, {
+        sat: ['System Manager', 'Contador'],
+        compras_mp: [],
+      }),
+    ).toEqual({ compras_mp: [] })
+    expect(reglaLabel('cfdi_y_orden')).toBe(
+      'CFDI de proveedor y su orden de compra',
+    )
+    const aplicada = {
+      tipo: 'compra_mp_conocida',
+      estado: 'Aplicado por regla',
+      monto: 129,
+      moneda: 'MXN',
+      aplicado_en: '2026-12-06 10:15:00',
+    }
+    expect(aplicadaTexto(aplicada)).toContain(
+      'Compra de Mercado Pago de un vendedor conocido',
+    )
+    expect(
+      aplicadaTexto({ ...aplicada, estado: 'Deshecho', deshecho_por: 'Ana' }),
+    ).toMatch(/^Deshecho por Ana/)
   })
 })

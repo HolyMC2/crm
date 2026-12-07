@@ -58,6 +58,17 @@
         </button>
       </div>
       <p v-if="activeHint" class="text-sm text-ink-gray-7">{{ activeHint }}</p>
+      <!-- Opened from Pendientes on one CFDI: that one only, one tap from the whole queue. -->
+      <button
+        v-if="uuid"
+        type="button"
+        :class="chipClass(true)"
+        aria-pressed="true"
+        data-huecos-uno
+        @click="emit('clear-uuid')"
+      >
+        {{ __('One CFDI · see all', null, 'Revisiones') }}
+      </button>
       <p
         v-if="data && data.sat_enabled === false"
         role="note"
@@ -136,6 +147,22 @@
           <p v-if="row.reason" class="text-sm text-ink-gray-7">
             {{ row.reason }}
           </p>
+          <!-- The supplier's context: open orders, bills to pay, last payments. -->
+          <Button
+            v-if="row.party"
+            class="min-h-11 sm:min-h-0"
+            variant="ghost"
+            :label="__('Context', null, 'Revisiones')"
+            :aria-expanded="contextOpen[row.key] ? 'true' : 'false'"
+            data-huecos-contexto
+            @click="contextOpen[row.key] = !contextOpen[row.key]"
+          />
+          <ContextoParte
+            v-if="row.party && contextOpen[row.key]"
+            :party-type="row.party_type"
+            :party="row.party"
+            :company="company"
+          />
           <!-- Muelle's proposals for a CFDI: one card each, one tap does it. -->
           <ul
             v-if="row.proposals?.length"
@@ -232,7 +259,7 @@ import {
   watch,
 } from 'vue'
 import { Button } from 'frappe-ui'
-import { Field } from '@/components/ui'
+import { Field, chipClass } from '@/components/ui'
 import ArchivoGuard from './ArchivoGuard.vue'
 import { passwordAction, plainActions, proposalCards } from './cfdiCola'
 import { archivosApi, problem, safeReturn } from '@/composables/useArchivos'
@@ -247,6 +274,9 @@ const GAPS = 'doco.docoutils.documents.fiscal_gaps.gaps'
 const AjustesCfdiSheet = defineAsyncComponent(
   () => import('./AjustesCfdiSheet.vue'),
 )
+const ContextoParte = defineAsyncComponent(
+  () => import('@/components/revisiones/ContextoParte.vue'),
+)
 
 const props = defineProps({
   company: { type: String, default: '' },
@@ -255,8 +285,10 @@ const props = defineProps({
   returnTo: { type: String, default: '' },
   // Off when the host page already titles the queue (Archivos' list header).
   heading: { type: Boolean, default: true },
+  // one SAT CFDI only (Pendientes opens the queue on it)
+  uuid: { type: String, default: '' },
 })
-const emit = defineEmits(['kind-change', 'open-document'])
+const emit = defineEmits(['kind-change', 'open-document', 'clear-uuid'])
 
 const ids = { title: `huecos${useId()}` }
 const data = ref(null),
@@ -270,6 +302,7 @@ const data = ref(null),
   rowProblem = ref({ key: '', state: null }),
   current = ref(props.kind),
   passwords = reactive({}),
+  contextOpen = reactive({}),
   ajustesOpen = ref(false),
   ajustesMounted = ref(false)
 watch(ajustesOpen, (open) => open && (ajustesMounted.value = true))
@@ -318,6 +351,7 @@ async function load({ more = false } = {}) {
         kind: current.value || '',
         page: nextPage,
         days: props.days,
+        uuid: props.uuid || undefined,
       })) || {}
     if (mine !== seq) return
     data.value = result
@@ -351,7 +385,7 @@ watch(
   },
 )
 watch(
-  () => [props.company, props.days],
+  () => [props.company, props.days, props.uuid],
   () => load(),
   { immediate: true },
 )

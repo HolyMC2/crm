@@ -50,6 +50,12 @@ export const REGLAS = Object.freeze([
   },
   { tipo: 'aviso_y_venta', label: 'Aviso del banco y venta por transferencia' },
   { tipo: 'deposito_y_anticipo', label: 'Depósito y anticipo de una orden' },
+  // what arrives without a person (doco revisiones), when the site has its app
+  { tipo: 'cfdi_y_orden', label: 'CFDI de proveedor y su orden de compra' },
+  {
+    tipo: 'compra_mp_conocida',
+    label: 'Compra de Mercado Pago de un vendedor conocido',
+  },
 ])
 
 export function reglaLabel(tipo) {
@@ -90,4 +96,31 @@ export function decididoTexto(d) {
   if (d.estado === 'Deshecho')
     return `${d.deshecho_por || 'Alguien'} lo deshizo: el comprobante espera otra vez.`
   return d.motivo || ''
+}
+
+/** One line under what a review rule applied: the rule, the amount, when. */
+export function aplicadaTexto(a) {
+  return [
+    a.estado === 'Deshecho'
+      ? `Deshecho${a.deshecho_por ? ` por ${a.deshecho_por}` : ''}`
+      : reglaLabel(a.tipo),
+    formatMoney(a.monto, a.moneda || undefined),
+    a.aplicado_en ? String(a.aplicado_en).slice(0, 16) : '',
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
+
+/**
+ * Who reviews each source, only where the owner changed it: {fuente: [roles]}.
+ * An empty list goes back to Muelle's default.
+ */
+export function revisoresCambiados(fuentes, elegidos) {
+  const out = {}
+  for (const f of fuentes || []) {
+    const now = [...(elegidos?.[f.fuente] || [])].sort()
+    const before = [...(f.roles || [])].sort()
+    if (JSON.stringify(now) !== JSON.stringify(before)) out[f.fuente] = now
+  }
+  return out
 }

@@ -19,8 +19,8 @@
           v-if="depositos"
           type="button"
           class="press grid size-10 place-items-center rounded-full text-ink-gray-7"
-          aria-label="Reglas para aplicar pagos"
-          title="Reglas para aplicar pagos"
+          aria-label="Reglas de aplicación"
+          title="Reglas de aplicación"
           data-depositos-reglas-abrir
           @click="openReglas"
         >

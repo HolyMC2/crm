@@ -142,7 +142,7 @@
           />
         </div>
         <div
-          v-if="rowActions(row, state.segment).length"
+          v-if="rowActions(row, state.segment).length || row.party"
           class="mt-2 flex flex-wrap gap-2"
         >
           <Button
@@ -156,7 +156,26 @@
             :loading="busy.has(rowKey(row)) && action.key === 'settle'"
             @click="act(row, action.key)"
           />
+          <!-- The customer's or supplier's context: what is open with them,
+               their last payments and conversations (doco revisiones). -->
+          <Button
+            v-if="row.party"
+            class="min-h-11 sm:min-h-8"
+            variant="ghost"
+            :label="__('Context', null, 'Revisiones')"
+            :aria-expanded="contextOpen.has(rowKey(row)) ? 'true' : 'false'"
+            data-approval-contexto
+            @click="toggleContext(row)"
+          />
         </div>
+        <ExpandTransition>
+          <ContextoParte
+            v-if="row.party && contextOpen.has(rowKey(row))"
+            class="mt-2"
+            :party-type="row.party_type"
+            :party="row.party"
+          />
+        </ExpandTransition>
       </article>
       <div v-if="hasMore" class="px-4 py-3 sm:px-6">
         <Button
@@ -177,10 +196,19 @@
   </div>
 </template>
 <script setup>
-import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onBeforeUnmount,
+  reactive,
+  ref,
+  watch,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Button, toast } from 'frappe-ui'
 import DeclineDialog from '@/components/pendientes/DeclineDialog.vue'
+import ExpandTransition from '@/components/ui/ExpandTransition.vue'
 import { toQuery } from '@/composables/usePendientes'
 import {
   approvalArgs,
@@ -218,8 +246,18 @@ const answer = reactive({ kinds: [], count: null }),
   notice = ref(''),
   busy = reactive(new Set()),
   declining = ref(null),
-  root = ref(null)
+  root = ref(null),
+  contextOpen = reactive(new Set())
 const OPENED = 'muelle:aprobaciones:opened'
+const ContextoParte = defineAsyncComponent(
+  () => import('@/components/revisiones/ContextoParte.vue'),
+)
+
+function toggleContext(row) {
+  const key = rowKey(row)
+  if (contextOpen.has(key)) contextOpen.delete(key)
+  else contextOpen.add(key)
+}
 
 const failed = computed(() => answer.kinds.filter((kind) => kind.failed))
 const chips = computed(() => [
