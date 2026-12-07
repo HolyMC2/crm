@@ -28,6 +28,7 @@
       <Segmented
         v-if="canSchedule"
         v-model="laterMode"
+        fit="content"
         :label="__('What happens then')"
         :options="[
           { value: 'recordar', label: __('Remind me') },

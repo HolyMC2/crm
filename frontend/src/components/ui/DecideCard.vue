@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.5.0 (1d02d11577e1). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.5.0 (b98204c20928). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- One decision, big and visual (the deck) or compact (a chat card): what
        it is, its picture, the money, what the filled button does, and the
@@ -687,6 +687,7 @@ defineExpose({ root })
   font-size: var(--muelle-text-sm, 0.875rem);
 }
 .ui-decide-more {
+  align-self: flex-start;
   min-height: 2rem;
   padding: 0;
   color: var(--muelle-on-surface-variant);
@@ -699,9 +700,7 @@ defineExpose({ root })
   gap: 0.5rem;
   margin-top: 0.25rem;
 }
-.ui-decide-foot[data-size='full'] {
-  flex-wrap: nowrap;
-}
+
 .ui-decide-filled,
 .ui-decide-tonal,
 .ui-decide-icon-button {
@@ -720,8 +719,9 @@ defineExpose({ root })
   color: var(--muelle-accent-ink);
   padding: 0 1.25rem;
 }
+/* the filled verb takes the rest of the row; on a narrow card it gets a row of its own */
 .ui-decide-foot[data-size='full'] .ui-decide-filled {
-  flex: 1;
+  flex: 1 0 7rem;
   min-height: 3rem;
   font-size: var(--muelle-text-base, 1rem);
 }
