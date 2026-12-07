@@ -11,6 +11,7 @@ import {
   swipeMap,
 } from '@/vendor/muelle-shell/contracts'
 import { callError } from '@/utils/contactos'
+import { errorText } from '@/utils/errorText'
 
 const t = (text, replace) =>
   globalThis.window?.__
@@ -282,7 +283,7 @@ export function decidirArgs(view, option, { nota = '', cambios = null } = {}) {
 
 /** A refusal of the door, read: changed (with the card as it is now), settled elsewhere, or why. */
 export function refusalOf(error) {
-  const message = error?.messages?.[0] || error?.message || ''
+  const message = errorText(error, t('It was not applied. Try again.'))
   const state = refusalState(message)
   return {
     state: state || 'bloqueada',
