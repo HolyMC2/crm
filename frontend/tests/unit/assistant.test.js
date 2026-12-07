@@ -310,12 +310,13 @@ describe('assistant', () => {
       )
     })
 
-    it('a customer finding offers its own taps: take it, or approve and discard a draft', () => {
+    it('a finding offers its own taps: take it, approve and discard a draft, start a restocking', () => {
       const { cards } = splitButtons({
         text: [
           '1. Cliente 1 espera respuesta desde hace 50 min',
           '   La meta de la bandeja es contestar en 15 min',
           '2. El acuse para Ana espera aprobación desde hace 2 h',
+          '3. Faltan 17 de Distribuidora A · lista del 10 nov (25 d)',
         ].join('\n'),
         buttons: [
           [
@@ -329,6 +330,11 @@ describe('assistant', () => {
             { text: '⏰ Mañana 2', callback_data: 'rda:m:HLZ-2' },
             { text: '🔕 No me avises 2', callback_data: 'rda:n:HLZ-2' },
           ],
+          [
+            { text: '▶ Empezar 3', callback_data: 'rda:e:HLZ-3' },
+            { text: '⏰ Mañana 3', callback_data: 'rda:m:HLZ-3' },
+            { text: '🔕 No me avises 3', callback_data: 'rda:n:HLZ-3' },
+          ],
         ],
       })
       expect(
@@ -341,6 +347,7 @@ describe('assistant', () => {
       ).toEqual([
         ['rda:t:HLZ-1', 'Tomarla', null, null],
         ['rda:a:HLZ-2', 'Aprobar y enviar', 'rda:d:HLZ-2', 'Descartar'],
+        ['rda:e:HLZ-3', 'Empezar', null, null],
       ])
     })
 

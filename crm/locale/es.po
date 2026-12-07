@@ -54625,6 +54625,42 @@ msgstr "Operación"
 msgid "No quiet hours"
 msgstr "Sin silencio"
 
+#: frontend/src/pages/AsistenteAvisos.vue
+msgid "When a supplier needs buying"
+msgstr "Cuando a un proveedor hay que comprarle"
+
+#: frontend/src/pages/AsistenteAvisos.vue
+msgid "It needs «Stock and purchases» in what it watches."
+msgstr "Necesita «Inventario y compras» en lo que vigila."
+
+#: frontend/src/pages/AsistenteAvisos.vue
+msgid "Out of stock products"
+msgstr "Productos agotados"
+
+#: frontend/src/pages/AsistenteAvisos.vue
+msgid "Products that run out before the next order"
+msgstr "Productos que no llegan al siguiente pedido"
+
+#: frontend/src/pages/AsistenteAvisos.vue
+msgid "Confirm the credit after"
+msgstr "Confirmar el crédito después de"
+
+#: frontend/src/pages/AsistenteAvisos.vue
+msgid "Wait for a new list"
+msgstr "Esperar la lista nueva"
+
+#: frontend/src/pages/AsistenteAvisos.vue
+msgid "Also the purchase managers"
+msgstr "También a los encargados de compras"
+
+#: frontend/src/pages/AsistenteAvisos.vue
+msgid "Not counted"
+msgstr "No cuenta"
+
+#: frontend/src/pages/AsistenteAvisos.vue
+msgid "1 day"
+msgstr "1 día"
+
 msgid "Off: Muelle only answers when asked."
 msgstr "Apagado: Muelle solo contesta cuando le preguntas."
 

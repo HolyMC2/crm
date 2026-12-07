@@ -3,7 +3,8 @@
        each person and tells them each morning, with its cards. The owner
        switches it on for the business and picks the areas (also «Entradas»:
        what came in), the hour, quiet hours, the daily cap of urgent ones and
-       the brain, and who receives; each person (a manager too) picks their own
+       the brain, who receives, and when a supplier that needs buying is said
+       (its thresholds, the credit's age, the days a new list is awaited); each person (a manager too) picks their own
        areas, hour, channels (the Desk always; WhatsApp, Telegram, their own
        mail, a push), quiet hours and cap, and which of their mailboxes the
        assistant sorts. A tap saves; a refusal puts it back. -->
@@ -106,6 +107,74 @@
                 :selected="[page.negocio.modelo]"
                 testid="avisos-modelo"
                 @pick="(keys) => saveBusiness({ modelo: keys[0] })"
+              />
+            </div>
+          </ListGroup>
+
+          <!-- A supplier's restocking (doco ronda/reabasto): «Faltan N de X»
+               with its credit and list, and «Empezar» as an encargo -->
+          <ListGroup
+            v-if="page.dueno && page.negocio.activo && page.reabasto"
+            data-avisos-reabasto
+          >
+            <div class="px-4 py-2">
+              <Switch
+                :model-value="page.reabasto.activo"
+                :label="__('When a supplier needs buying')"
+                :disabled="busy.has('reabasto')"
+                data-avisos-reabasto-activo
+                @update:model-value="
+                  (v) => saveBusiness({ reabasto: v ? 1 : 0 })
+                "
+              />
+              <p
+                v-if="page.reabasto.activo && !page.reabasto.inventario"
+                class="pb-1 text-sm text-ink-gray-6"
+              >
+                {{ __('It needs «Stock and purchases» in what it watches.') }}
+              </p>
+            </div>
+            <div v-if="page.reabasto.activo" class="px-4 py-3">
+              <ChipRow
+                :label="__('Out of stock products')"
+                :options="countOptions(page.reabasto.opciones.agotados)"
+                :selected="[page.reabasto.agotados]"
+                testid="avisos-reabasto-agotados"
+                @pick="(keys) => saveBusiness({ reabasto_agotados: keys[0] })"
+              />
+              <ChipRow
+                :label="__('Products that run out before the next order')"
+                :options="countOptions(page.reabasto.opciones.por_acabarse)"
+                :selected="[page.reabasto.por_acabarse]"
+                testid="avisos-reabasto-por-acabarse"
+                @pick="
+                  (keys) => saveBusiness({ reabasto_por_acabarse: keys[0] })
+                "
+              />
+              <ChipRow
+                :label="__('Confirm the credit after')"
+                :options="dayOptions(page.reabasto.opciones.confirmar_dias)"
+                :selected="[page.reabasto.confirmar_dias]"
+                testid="avisos-reabasto-confirmar"
+                @pick="
+                  (keys) => saveBusiness({ reabasto_confirmar_dias: keys[0] })
+                "
+              />
+              <ChipRow
+                :label="__('Wait for a new list')"
+                :options="dayOptions(page.reabasto.opciones.lista_dias)"
+                :selected="[page.reabasto.lista_dias]"
+                testid="avisos-reabasto-lista"
+                @pick="(keys) => saveBusiness({ reabasto_lista_dias: keys[0] })"
+              />
+              <Switch
+                :model-value="page.reabasto.encargados"
+                :label="__('Also the purchase managers')"
+                :disabled="busy.has('reabasto_encargados')"
+                data-avisos-reabasto-encargados
+                @update:model-value="
+                  (v) => saveBusiness({ reabasto_encargados: v ? 1 : 0 })
+                "
               />
             </div>
           </ListGroup>
@@ -367,6 +436,25 @@ const pushPending = computed(() => {
 function hourLabel(hhmm) {
   return String(hhmm || '').replace(/^0/, '')
 }
+// a threshold at 0 does not count
+function countOptions(values) {
+  return (values || []).map((n) => ({
+    value: n,
+    label: n ? String(n) : __('Not counted'),
+  }))
+}
+function dayOptions(values) {
+  return (values || []).map((n) => ({
+    value: n,
+    label: n === 1 ? __('1 day') : __('{0} days', [n]),
+  }))
+}
+// a switch shows its new state while it saves
+const SWITCHES = {
+  activo: (p, v) => (p.negocio.activo = v),
+  reabasto: (p, v) => (p.reabasto.activo = v),
+  reabasto_encargados: (p, v) => (p.reabasto.encargados = v),
+}
 const quietOptions = computed(() => [
   { value: '21:00-08:00', label: '21:00 – 8:00' },
   { value: '22:00-07:00', label: '22:00 – 7:00' },
@@ -398,7 +486,7 @@ onMounted(load)
 async function saveBusiness(changes) {
   const key = Object.keys(changes)[0]
   const before = JSON.parse(JSON.stringify(page.value))
-  if ('activo' in changes) page.value.negocio.activo = Boolean(changes.activo)
+  if (SWITCHES[key]) SWITCHES[key](page.value, Boolean(changes[key]))
   busy.add(key)
   try {
     page.value = await call(API + 'guardar_negocio', { cambios: changes })

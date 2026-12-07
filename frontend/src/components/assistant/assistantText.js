@@ -298,14 +298,14 @@ export function splitButtons(message) {
     const later = buttons.find((b) => /^rda:m:/.test(b.callback_data))
     if (later) {
       const mute = buttons.find((b) => /^rda:n:/.test(b.callback_data))
-      // «Tomarla» / «Aprobar y enviar» are the round's own taps on the inbox;
-      // «Descartar» rides beside them
+      // «Tomarla» / «Aprobar y enviar» are the round's own taps on the inbox,
+      // «Empezar» a supplier's restocking; «Descartar» rides beside them
       const discard = buttons.find((b) => /^rda:d:/.test(b.callback_data))
       const primary =
         buttons.find(
           (b) =>
             !b.callback_data.startsWith('rda:') ||
-            /^rda:[ta]:/.test(b.callback_data),
+            /^rda:[tae]:/.test(b.callback_data),
         ) || buttons.find((b) => /^rda:v:/.test(b.callback_data))
       if (primary) {
         const n = (primary.text.match(/(\d+)\s*$/) || [])[1]

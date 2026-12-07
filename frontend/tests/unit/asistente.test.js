@@ -269,6 +269,21 @@ describe('asistenteAvisos', () => {
     ],
     horas: ['07:00', '08:30', '09:00'],
     topes: [1, 2, 3, 5],
+    reabasto: {
+      activo: true,
+      encargados: false,
+      agotados: 1,
+      por_acabarse: 3,
+      confirmar_dias: 14,
+      lista_dias: 3,
+      inventario: false,
+      opciones: {
+        agotados: [0, 1, 2, 3, 5],
+        por_acabarse: [0, 3, 5, 10],
+        confirmar_dias: [7, 14, 30],
+        lista_dias: [1, 2, 3, 7],
+      },
+    },
   }
 
   const MANAGER = {
@@ -387,6 +402,7 @@ describe('asistenteAvisos', () => {
       await mount(MANAGER)
       expect($('[data-avisos-negocio]')).toBeNull()
       expect($('[data-avisos-personas]')).toBeNull()
+      expect($('[data-avisos-reabasto]')).toBeNull()
       expect($('[data-testid="avisos-mis-areas-inventario"]')).not.toBeNull()
       state.call.mockResolvedValueOnce(MANAGER)
       $('[data-testid="avisos-canal-whatsapp"]').click()
@@ -418,6 +434,47 @@ describe('asistenteAvisos', () => {
         'doco.docoutils.assistant.ronda.api.guardar_persona',
         { cambios: { canales: ['push', 'whatsapp'] } },
       )
+    })
+
+    it('the owner sets when a supplier that needs buying is said', async () => {
+      await mount()
+      const block = $('[data-avisos-reabasto]')
+      expect(block.textContent).toContain('When a supplier needs buying')
+      // the watch reads «Stock and purchases»: off there, it says so
+      expect(block.textContent).toContain('Stock and purchases')
+      expect(
+        $('[data-testid="avisos-reabasto-agotados-1"]').getAttribute(
+          'aria-pressed',
+        ),
+      ).toBe('true')
+      // a threshold at 0 does not count
+      expect(
+        $('[data-testid="avisos-reabasto-agotados-base"]').textContent,
+      ).toBe('Not counted')
+      expect($('[data-testid="avisos-reabasto-lista-1"]').textContent).toBe(
+        '1 day',
+      )
+      state.call.mockResolvedValueOnce({
+        ...OWNER,
+        reabasto: { ...OWNER.reabasto, agotados: 3 },
+      })
+      $('[data-testid="avisos-reabasto-agotados-3"]').click()
+      await flush()
+      expect(state.call).toHaveBeenLastCalledWith(
+        'doco.docoutils.assistant.ronda.api.guardar_negocio',
+        { cambios: { reabasto_agotados: 3 } },
+      )
+      state.call.mockResolvedValueOnce({
+        ...OWNER,
+        reabasto: { ...OWNER.reabasto, activo: false },
+      })
+      $('[data-avisos-reabasto-activo] [role="switch"]').click()
+      await flush()
+      expect(state.call).toHaveBeenLastCalledWith(
+        'doco.docoutils.assistant.ronda.api.guardar_negocio',
+        { cambios: { reabasto: 0 } },
+      )
+      expect($('[data-testid="avisos-reabasto-agotados-3"]')).toBeNull()
     })
 
     it("the owner's cap is the business's", async () => {

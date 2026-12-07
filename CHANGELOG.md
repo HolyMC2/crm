@@ -2,6 +2,12 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-07 — Avisos del asistente: when a supplier needs buying (lane ronda-reabasto-proveedor, with doco; not deployed)
+
+- **Avisos del asistente** (`pages/AsistenteAvisos.vue`), the owner's block «Cuando a un proveedor hay que comprarle»: the switch, «Productos agotados» and «Productos que no llegan al siguiente pedido» (0 «No cuenta»), «Confirmar el crédito después de» and «Esperar la lista nueva» in days, «También a los encargados de compras». A tap saves; a refusal puts it back. Off «Inventario y compras», it says so.
+- **Cards:** a finding's «▶ Empezar» (`rda:e:`) is its card's own tap (`assistantText.splitButtons`).
+- **Tests:** `asistente.test.js` +1 (the block, a chip saves, the switch hides the rows, a manager sees none), `assistant.test.js` (the «Empezar» tap). es.po: 9 entries.
+
 ## 2026-12-07 — Telegram and email for the team's notices (lane entrega-correo-telegram, with doco; not deployed)
 
 - **Cómo me avisan** (`pages/ComoMeAvisan.vue`): «Avisos en mi Telegram» with «Recibirlos» (the bot's one-time link on a phone, its QR in a sheet on a computer), then «¿Ligar el Telegram Ana @ana?» with «No es mío» / «Ligar» while the page waits for the account that opened it; once linked, the account and «Dejar de recibirlos» → «Desligar» (two taps in place). «Avisos por correo» shows where they arrive and «Puedes contestar» when a reply goes back into the room. The «no ligado» line for Telegram gives way to the block.
