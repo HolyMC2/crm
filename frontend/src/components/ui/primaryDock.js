@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/ui@0.5.0 (b98204c20928). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
+// Vendored from muelle/workspace/packages/ui@0.5.0 (66325e6ed0b0). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
 import { ref } from 'vue'
 
 // True while the phone shell's command bar is mounted: ui/Fab then teleports

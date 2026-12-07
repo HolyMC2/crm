@@ -2,11 +2,14 @@
   <div ref="root" class="pb-2" data-approval-list>
     <!-- The same cards one at a time, swiped (/crm/decidir). -->
     <div
-      v-if="state.segment === 'approve' && deckable && routeName !== 'Decidir'"
+      v-if="state.segment === 'approve' && routeName !== 'Decidir'"
       class="px-4 pb-3 sm:px-6"
     >
       <RouterLink
-        :to="{ name: 'Decidir', query: state.kind ? { kind: state.kind } : {} }"
+        :to="{
+          path: '/decidir',
+          query: state.kind ? { kind: state.kind } : {},
+        }"
         class="press inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--muelle-secondary-container)] px-4 text-sm font-medium text-[var(--muelle-on-secondary-container)]"
         data-approval-mazo
       >
@@ -394,7 +397,7 @@ function decidable(row) {
     Boolean(row?.card && row.act && !row.guard && row.state === 'pending')
   )
 }
-const deckable = computed(() => rows.value.some(decidable))
+
 function selectKind(kind) {
   update({ kind })
 }

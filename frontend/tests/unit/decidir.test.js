@@ -275,7 +275,7 @@ function mountCard(props) {
 describe('the card (kit DecideCard)', () => {
   afterEach(() => document.body.replaceChildren())
 
-  it('waiting: the amount, the filled verb with it, «No», «Editar», «Después», «Pasar»', () => {
+  it('waiting: «Después» and «Pasar», «No», the pencil, the filled verb with the amount', () => {
     const onDecide = vi.fn()
     const { el } = mountCard({
       view: cardView(row('PC-1')),
@@ -292,7 +292,7 @@ describe('the card (kit DecideCard)', () => {
     )
     expect(
       [...el.querySelectorAll('[data-decide]')].map((b) => b.dataset.decide),
-    ).toEqual(['later', 'no', 'edit', 'yes', 'pass'])
+    ).toEqual(['later', 'pass', 'no', 'edit', 'yes'])
     el.querySelector('[data-decide="no"]').click()
     expect(onDecide.mock.calls[0][0].key).toBe('saltar')
   })

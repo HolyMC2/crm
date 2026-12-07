@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.5.0 (b98204c20928). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.5.0 (66325e6ed0b0). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- One decision, big and visual (the deck) or compact (a chat card): what
        it is, its picture, the money, what the filled button does, and the
@@ -271,6 +271,18 @@
         >
           <span class="lucide-clock ui-decide-icon" aria-hidden="true" />
         </button>
+      <button
+        v-if="passable"
+        type="button"
+        class="ui-decide-icon-button press"
+        :aria-label="t('Pass to')"
+        :title="t('Pass to')"
+        data-decide="pass"
+        :disabled="busy"
+        @click="$emit('pass')"
+      >
+        <span class="lucide-forward ui-decide-icon" aria-hidden="true" />
+      </button>
         <button
           v-if="view.negative"
           type="button"
@@ -282,16 +294,20 @@
         >
           {{ view.negative.label || t('No') }}
         </button>
+        <!-- the deck's card edits by its pencil; a chat card says «Cambiar» -->
         <button
           v-if="editable"
           type="button"
-          class="ui-decide-tonal press"
+          :class="size === 'compact' ? 'ui-decide-tonal press' : 'ui-decide-icon-button press'"
+          :aria-label="size === 'compact' ? undefined : t('Edit')"
+          :title="size === 'compact' ? undefined : t('Edit')"
           aria-keyshortcuts="ArrowUp"
           data-decide="edit"
           :disabled="busy"
           @click="$emit('edit')"
         >
-          {{ size === 'compact' ? t('Change it') : t('Edit') }}
+          <template v-if="size === 'compact'">{{ t('Change it') }}</template>
+          <span v-else class="lucide-pencil ui-decide-icon" aria-hidden="true" />
         </button>
       </template>
       <button
@@ -305,18 +321,6 @@
       >
         <span v-if="state === 'aplicando'" class="ui-decide-spin" aria-hidden="true" />
         {{ state === 'aplicando' ? t('Applying…') : verbText }}
-      </button>
-      <button
-        v-if="passable"
-        type="button"
-        class="ui-decide-icon-button press"
-        :aria-label="t('Pass to')"
-        :title="t('Pass to')"
-        data-decide="pass"
-        :disabled="busy"
-        @click="$emit('pass')"
-      >
-        <span class="lucide-forward ui-decide-icon" aria-hidden="true" />
       </button>
     </div>
   </article>
