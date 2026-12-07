@@ -145,7 +145,13 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { Button, call } from 'frappe-ui'
-import { BottomSheet, ChipGroup, Field, Switch, chipClass } from '@/components/ui'
+import {
+  BottomSheet,
+  ChipGroup,
+  Field,
+  Switch,
+  chipClass,
+} from '@/components/ui'
 import { formatMoney } from '@/utils/display'
 import { errorText } from '@/utils/errorText'
 import {

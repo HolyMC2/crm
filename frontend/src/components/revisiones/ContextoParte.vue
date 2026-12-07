@@ -1,10 +1,16 @@
 <template>
   <section
     class="rounded-6 bg-surface-gray-1 p-3"
-    :aria-label="__('Context of {0}', [contexto?.nombre || party], 'Revisiones')"
+    :aria-label="
+      __('Context of {0}', [contexto?.nombre || party], 'Revisiones')
+    "
     data-contexto-parte
   >
-    <p v-if="loading && !contexto" class="text-sm text-ink-gray-6" role="status">
+    <p
+      v-if="loading && !contexto"
+      class="text-sm text-ink-gray-6"
+      role="status"
+    >
       {{ __('Loading…') }}
     </p>
     <p v-else-if="problem" role="alert" class="text-sm text-ink-red-7">
