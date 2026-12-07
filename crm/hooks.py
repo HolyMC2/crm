@@ -257,7 +257,8 @@ doc_events = {
 	"ToDo": {
 		"before_insert": ["crm.owner_assignment.mark"],
 		"after_insert": ["crm.api.todo.after_insert", "crm.lead.follow_up.on_todo_insert"],
-		"on_update": ["crm.api.todo.on_update"],
+		# Salas: whoever a record with rooms is assigned to joins its open room.
+		"on_update": ["crm.api.todo.on_update", "crm.salas.jobs.assignment_changed"],
 	},
 	"Communication": {
 		"validate": ["crm.permissions.correo.communication_validate"],

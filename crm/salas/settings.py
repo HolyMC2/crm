@@ -33,6 +33,12 @@ OUTSIDE_DEFAULTS = {
 }
 # An app whose assistant joins rooms names a function → {user, name} (or None while it cannot).
 BOT_HOOK = "salas_bot"
+# People an app knows a record names beyond its fields: {doctype: {"_name": {label, people, suggest}}},
+# `people` a function of the record → users (a repair order's branch manager).
+SOURCES_HOOK = "salas_member_sources"
+# The rule a record type starts with when an app knows it better than its metadata:
+# {doctype: "dotted.path"}, a function of the doctype → {members, closed_field, closed_values}.
+PRESETS_HOOK = "salas_type_presets"
 # Records that can never hold a room: the rooms themselves and the framework's plumbing.
 NEVER = frozenset(
 	{
@@ -169,11 +175,24 @@ def _fields(meta):
 	]
 
 
+def member_sources(doctype):
+	"""The people sources installed apps name for `doctype` (rules.app_sources)."""
+	hooks = frappe.get_hooks(SOURCES_HOOK) or {}
+	return rules.app_sources(hooks.get(doctype) if isinstance(hooks, dict) else None)
+
+
 def member_options(doctype):
 	meta = frappe.get_meta(doctype)
-	labels = {rules.ASSIGNED: _("Assigned to"), rules.OWNER: _("Created by")}
+	labels = {
+		rules.ASSIGNED: _("Assigned to"),
+		rules.OWNER: _("Created by"),
+		rules.CONFIRMED: _("Who confirmed it"),
+	}
 	out = []
-	for option in rules.member_field_options(_fields(meta)):
+	sources = member_sources(doctype)
+	for option in rules.member_field_options(_fields(meta), bool(meta.is_submittable), sources):
+		if option["kind"] == "app":
+			option["label"] = _(option["label"])
 		option["label"] = labels.get(option["fieldname"]) or option["label"]
 		out.append(option)
 	return out
@@ -187,19 +206,40 @@ def closed_options(doctype):
 			option["label"] = _("Cancelled")
 			option["choices"] = [{"value": rules.CANCELLED, "label": _("Cancelled")}]
 		elif option["fieldtype"] == "Check":
-			option["choices"] = [{"value": "1", "label": _("On")}]
+			# a switch closes the record when it is on: the choice reads as the switch («Disabled»)
+			option["choices"] = [{"value": "1", "label": option["label"]}]
 		else:
 			option["choices"] = [{"value": value, "label": _(value)} for value in option["options"]]
 		out.append(option)
 	return out
 
 
+def preset(doctype):
+	"""The starting rule an installed app gives `doctype` (`salas_type_presets`), or None."""
+	hooks = frappe.get_hooks(PRESETS_HOOK) or {}
+	paths = hooks.get(doctype) if isinstance(hooks, dict) else None
+	for path in reversed(paths or []):
+		try:
+			value = frappe.get_attr(path)(doctype)
+		except Exception:
+			frappe.log_error(frappe.get_traceback(), "salas: record type preset")
+			continue
+		if isinstance(value, dict):
+			return value
+	return None
+
+
 def suggestion(doctype):
-	"""Members and closed rule a new record type starts with (the owner changes them)."""
+	"""Members and closed rule a new record type starts with (the owner changes them): an app's
+	preset kept to what this doctype has, else what its metadata suggests."""
+	start = rules.preset_rule(preset(doctype), member_options(doctype), closed_options(doctype))
+	if start and start["members"]:
+		return start
 	meta = frappe.get_meta(doctype)
 	fields = _fields(meta)
 	field, values = rules.suggested_rule(fields, bool(meta.is_submittable))
-	return {"members": rules.suggested_members(fields), "closed_field": field, "closed_values": values}
+	members = rules.suggested_members(fields, bool(meta.is_submittable), member_sources(doctype))
+	return {"members": members, "closed_field": field, "closed_values": values}
 
 
 def validate(doc):
@@ -215,7 +255,12 @@ def validate(doc):
 			frappe.throw(_("{0} is listed twice. Keep one row.").format(_(doctype)))
 		seen.add(doctype)
 		allowed = {option["fieldname"] for option in member_options(doctype)}
-		fields = rules.member_fields(row.member_fields)
+		# a source of an app no longer installed names nobody: it leaves quietly
+		fields = [
+			name
+			for name in rules.member_fields(row.member_fields)
+			if name in allowed or not name.startswith("_")
+		]
 		unknown = [name for name in fields if name not in allowed]
 		if unknown:
 			frappe.throw(

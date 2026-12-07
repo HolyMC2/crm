@@ -63,10 +63,50 @@ def _employee_user(employee):
 	return frappe.db.get_value("Employee", employee, "user_id")
 
 
+def _maker(doc):
+	"""Who made the record: the person the assistant wrote it for, else its owner."""
+	from crm.api.documentos import _behind
+
+	return _behind(doc.doctype, doc) or doc.get("owner")
+
+
+def _confirmer(doc):
+	"""Who confirmed a submitted record: the person submitting it now (its Version is written
+	after the save's hooks), else the one whose save moved it from draft in its Versions, else its
+	owner when it was submitted as it was made. A doctype that keeps no Versions names nobody
+	after the fact."""
+	if cint(doc.get("docstatus")) != 1:
+		return None
+	if getattr(doc, "_action", None) == "submit":
+		return frappe.session.user
+	if not frappe.get_meta(doc.doctype).track_changes:
+		return None
+	from crm.api.documentos_compras import confirmed_by, submit_versions
+
+	user, _when = confirmed_by(submit_versions(doc.doctype, doc.name))
+	return user or doc.get("owner")
+
+
+def _app_people(doc, source):
+	"""The users an app's source names for the record; a failing source names nobody."""
+	try:
+		people = frappe.get_attr(source["people"])(doc)
+	except Exception:
+		frappe.log_error(
+			frappe.get_traceback(),
+			"salas: member source",
+			reference_doctype=doc.doctype,
+			reference_name=doc.name,
+		)
+		return []
+	return [user for user in people or () if isinstance(user, str)]
+
+
 def record_people(doc, fields):
 	"""Users the record names in its member fields, in field order, without repeats."""
 	meta = frappe.get_meta(doc.doctype)
 	out = []
+	sources = None
 
 	def add(user):
 		if user and isinstance(user, str) and user not in out:
@@ -81,7 +121,17 @@ def record_people(doc, fields):
 				pass
 			continue
 		if fieldname == rules.OWNER:
-			add(doc.get("owner"))
+			add(_maker(doc))
+			continue
+		if fieldname == rules.CONFIRMED:
+			add(_confirmer(doc))
+			continue
+		if fieldname.startswith("_"):
+			if sources is None:
+				sources = {source["fieldname"]: source for source in settings.member_sources(doc.doctype)}
+			if fieldname in sources:
+				for user in _app_people(doc, sources[fieldname]):
+					add(user)
 			continue
 		field = meta.get_field(fieldname)
 		if not field or field.fieldtype != "Link":
@@ -95,10 +145,13 @@ def record_people(doc, fields):
 
 
 def auto_members(doc, rule):
-	"""The record's people who may join its room: staff who can read the record."""
+	"""The record's people who may join its room: staff who can read the record. An app's
+	assistant that made or confirmed the record joins as the assistant, never as a person."""
 	out = []
+	bot = settings.room_bot()
+	skip = {"Administrator", bot["user"] if bot else None}
 	for user in record_people(doc, (rule or {}).get("members")):
-		if user == "Administrator" or not is_staff(user):
+		if user in skip or not is_staff(user):
 			continue
 		if access.record_readable(doc.doctype, doc.name, user):
 			out.append(user)

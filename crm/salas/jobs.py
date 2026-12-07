@@ -1,5 +1,5 @@
 """Salas background work: rooms archive once their record has been closed long enough, and a
-record's new people join its room when the record changes.
+record's new people join its room when the record changes or someone is assigned to it.
 
 Both start with one cached settings read and stop there when rooms are off or the doctype
 has no rooms, so a site that never uses rooms pays nothing on a save.
@@ -29,6 +29,30 @@ def record_updated(doc, method=None):
 		frappe.log_error(
 			title="Salas: members not synced", reference_doctype=doc.doctype, reference_name=doc.name
 		)
+
+
+def assignment_changed(todo, method=None):
+	"""ToDo on_update: a person a record with rooms is assigned to (asked to approve it, say)
+	joins its open room at once. Frappe writes the record's `_assign` without saving it, so
+	`record_updated` does not see the change."""
+	doctype, name = todo.get("reference_type"), todo.get("reference_name")
+	if not doctype or not name or todo.get("status") != "Open" or not todo.get("allocated_to"):
+		return
+	if doctype in settings.NEVER:
+		return
+	rule = settings.type_rule(doctype)
+	if rule is None or rules.ASSIGNED not in (rule.get("members") or ()):
+		return
+	try:
+		open_rooms = rooms.rooms_of(doctype, name, status="Open")
+		if not open_rooms or not frappe.db.exists(doctype, name):
+			return
+		doc = frappe.get_doc(doctype, name)
+		for room in open_rooms:
+			rooms.sync_auto_members(room.name, doc, rule)
+	except Exception:
+		# A room's members never block an assignment; the record's next save or open tries again.
+		frappe.log_error(title="Salas: members not synced", reference_doctype=doctype, reference_name=name)
 
 
 def _closed_since(doctype, rule, names):

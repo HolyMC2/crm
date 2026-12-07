@@ -7,12 +7,16 @@ site and call these.
 
 import re
 
-# A member field of a record type: a Link to User or Employee, the record's creator, or
-# whoever the record is assigned to (Frappe's `_assign`).
+# A member field of a record type: a Link to User or Employee, the record's creator, whoever
+# the record is assigned to (Frappe's `_assign`), who confirmed a submittable record, or a
+# source an installed app names for the doctype (`salas_member_sources`, a name starting «_»).
 ASSIGNED = "_assign"
 OWNER = "owner"
-PSEUDO_FIELDS = (ASSIGNED, OWNER)
+CONFIRMED = "_confirmed_by"
+PSEUDO_FIELDS = (ASSIGNED, OWNER, CONFIRMED)
 MEMBER_LINKS = ("User", "Employee")
+# Frappe's own underscore columns and crm's pseudo fields: never an app's source name.
+RESERVED_SOURCES = frozenset({ASSIGNED, CONFIRMED, "_comments", "_liked_by", "_user_tags", "_seen"})
 # A closed rule on `docstatus` closes a cancelled document.
 DOCSTATUS = "docstatus"
 CANCELLED = "2"
@@ -25,6 +29,7 @@ ARCHIVE_DAYS_DEFAULT = 7
 ARCHIVE_DAYS_MAX = 365
 
 _FIELDNAME = re.compile(r"^[a-z_][a-z0-9_]{0,139}$")
+_SOURCE = re.compile(r"^_[a-z][a-z0-9_]{0,60}$")
 _SPLIT = re.compile(r"[\n,]+")
 _SPACE = re.compile(r"\s+")
 # Status words that read as finished in the languages Frappe ships the defaults in. Only a
@@ -54,14 +59,17 @@ def member_fields(text):
 	return [name for name in split_list(text) if _FIELDNAME.match(name)]
 
 
-def member_field_options(fields):
+def member_field_options(fields, submittable=False, sources=()):
 	"""Which fields of a doctype can bring members, from its metadata: `fields` is a list of
-	{fieldname, fieldtype, options, label}. Returns [{fieldname, label, kind}] with the pseudo
-	fields (assigned, creator) first."""
+	{fieldname, fieldtype, options, label}, `sources` the app sources of `app_sources`. Returns
+	[{fieldname, label, kind, chosen?}] with the pseudo fields (assigned, creator, and who
+	confirmed it when the doctype is submittable) first and the apps' sources last."""
 	out = [
 		{"fieldname": ASSIGNED, "label": "Assigned to", "kind": "assigned"},
 		{"fieldname": OWNER, "label": "Created by", "kind": "owner"},
 	]
+	if submittable:
+		out.append({"fieldname": CONFIRMED, "label": "Who confirmed it", "kind": "confirmed"})
 	for field in fields or ():
 		if field.get("fieldtype") == "Link" and field.get("options") in MEMBER_LINKS:
 			out.append(
@@ -73,7 +81,72 @@ def member_field_options(fields):
 					"chosen": not (field.get("read_only") or field.get("hidden")),
 				}
 			)
+	for source in sources or ():
+		out.append(
+			{
+				"fieldname": source["fieldname"],
+				"label": source.get("label") or source["fieldname"],
+				"kind": "app",
+				"chosen": bool(source.get("suggest")),
+			}
+		)
 	return out
+
+
+def _last(value):
+	"""A hook leaf: Frappe merges every app's value into a list; the last app's wins."""
+	if isinstance(value, list | tuple):
+		return value[-1] if value else None
+	return value
+
+
+def app_sources(raw):
+	"""The people sources installed apps name for one doctype (the `salas_member_sources` hook's
+	value for it: {"_name": {"label", "people", "suggest"}}, each leaf merged into a list by
+	Frappe). Returns [{fieldname, label, people, suggest}]; a name that is not «_word», one of
+	Frappe's or crm's own, or a source without `people`, is dropped."""
+	out = []
+	if not isinstance(raw, dict):
+		return out
+	for name, spec in raw.items():
+		if not isinstance(name, str) or not _SOURCE.match(name) or name in RESERVED_SOURCES:
+			continue
+		if not isinstance(spec, dict):
+			continue
+		people = _last(spec.get("people"))
+		if not isinstance(people, str) or not people:
+			continue
+		out.append(
+			{
+				"fieldname": name,
+				"label": str(_last(spec.get("label")) or name),
+				"people": people,
+				"suggest": bool(_last(spec.get("suggest"))),
+			}
+		)
+	return out
+
+
+def preset_rule(preset, member_options, closed_options):
+	"""An app's starting rule for a record type (`salas_type_presets`) kept to what this site's
+	doctype has: members among its member options, in the preset's order; the closed field among
+	its closed options with only the values it can take. None when the preset is not a rule."""
+	if not isinstance(preset, dict):
+		return None
+	allowed = {option["fieldname"] for option in member_options or ()}
+	members = [name for name in member_fields(join_list(preset.get("members") or ())) if name in allowed]
+	options = {option["fieldname"]: option for option in closed_options or ()}
+	field = str(preset.get("closed_field") or "").strip()
+	values = []
+	if field in options:
+		values = [
+			v
+			for v in split_list(join_list(preset.get("closed_values") or ()))
+			if v in options[field]["options"]
+		]
+	if not values:
+		field = ""
+	return {"members": members, "closed_field": field, "closed_values": values}
 
 
 def closed_field_options(fields, submittable=False):
@@ -122,13 +195,13 @@ def suggested_rule(fields, submittable=False):
 	return "", []
 
 
-def suggested_members(fields):
-	"""The member fields a new record type starts with: whoever the record is assigned to and
-	the people it names by choice (its editable User and Employee links), not the ones it
-	stamps when someone signs or closes a step."""
+def suggested_members(fields, submittable=False, sources=()):
+	"""The member fields a new record type starts with: whoever the record is assigned to, the
+	people it names by choice (its editable User and Employee links), not the ones it stamps when
+	someone signs or closes a step, and the people an app's source suggests."""
 	return [
 		option["fieldname"]
-		for option in member_field_options(fields)
+		for option in member_field_options(fields, submittable, sources)
 		if option["kind"] == "assigned" or option.get("chosen")
 	]
 

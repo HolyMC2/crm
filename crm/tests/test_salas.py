@@ -39,6 +39,20 @@ def card_handler(message, card, action, user, value=None):
 	return {"answer": f"{action}:{value or ''}", "actions": []}
 
 
+def note_boss(doc):
+	"""A stand-in app's people source (`salas_member_sources`): Carla is every note's boss."""
+	return [CARLA]
+
+
+def note_preset(doctype):
+	"""A stand-in app's preset (`salas_type_presets`): a field Note lacks is dropped."""
+	return {
+		"members": ["owner", "_jefe", "_assign", "nope"],
+		"closed_field": "notify_on_login",
+		"closed_values": ["1"],
+	}
+
+
 HANDED = []
 
 
@@ -600,6 +614,110 @@ class TestSalas(IntegrationTestCase):
 		business_settings.set_switch("crm.salas.asistente_tarjeta", 1)
 		self.assertTrue(settings.get()["bot_card_first"])
 
+	def test_people_an_app_names_who_confirmed_and_who_is_asked_join_the_room(self):
+		ensure_user(BOT)
+		hooks = frappe.get_hooks
+		extra = {
+			settings.SOURCES_HOOK: {
+				"Note": {
+					"_jefe": {"label": ["Boss"], "people": ["crm.tests.test_salas.note_boss"], "suggest": [1]}
+				}
+			},
+			settings.PRESETS_HOOK: {"Note": ["crm.tests.test_salas.note_preset"]},
+		}
+		self.enterContext(
+			patch.object(
+				frappe,
+				"get_hooks",
+				side_effect=lambda name=None, *a, **k: extra[name] if name in extra else hooks(name, *a, **k),
+			)
+		)
+		self.enterContext(patch.object(settings, "room_bot", return_value=ASSISTANT))
+
+		# the app's preset starts the record type, kept to what Note has
+		frappe.set_user(DUENO)
+		settings.remove_type("Note")
+		page = settings.add_type("Note")
+		start = next(row for row in page["types"] if row["doctype"] == "Note")
+		self.assertEqual((start["members"], start["closed_values"]), (["owner", "_jefe", "_assign"], ["1"]))
+		self.assertIn(("_jefe", "Boss"), [(o["fieldname"], o["label"]) for o in start["member_options"]])
+		switch = next(o for o in start["closed_options"] if o["fieldname"] == "notify_on_login")
+		self.assertEqual(switch["choices"], [{"value": "1", "label": switch["label"]}], "reads as the switch")
+		# a source of an app no longer installed leaves quietly; a field that names nobody still refuses
+		kept = settings.save({"types": [{**start, "members": ["owner", "_jefe", "_assign", "_ya_no_esta"]}]})[
+			"types"
+		][0]["members"]
+		self.assertEqual(kept, ["owner", "_jefe", "_assign"])
+
+		# the app's source brings Carla; the assistant that made the note joins only as the assistant
+		doc = note(BOT, public=1)
+		self.as_user(ANA)
+		room = api.open_for_record("Note", doc.name)["room"]
+		people = {m["user"]: m for m in rooms.members(room)}
+		self.assertTrue(people[CARLA]["auto"])
+		self.assertTrue(people[BOT]["bot"])
+
+		# whoever is asked (assigned) joins at once, without a save of the note
+		frappe.set_user("Administrator")
+		from frappe.desk.form import assign_to
+
+		assign_to.add(
+			{"assign_to": [BETO], "doctype": "Note", "name": doc.name, "description": "¿Lo apruebas?"}
+		)
+		self.assertTrue(access.is_member(room, BETO))
+
+		# who confirmed a submittable record: the one submitting it, then its Version
+		company = frappe.defaults.get_global_default("company") or frappe.get_all("Company", pluck="name")[0]
+		customer = frappe.get_doc(
+			{"doctype": "Customer", "customer_name": "Salas Confirma", "customer_type": "Individual"}
+		).insert(ignore_permissions=True)
+		group = frappe.db.get_value("Item Group", {"is_group": 0}, "name") or "All Item Groups"
+		item = frappe.get_doc(
+			{
+				"doctype": "Item",
+				"item_code": "SALAS-CONFIRMA",
+				"item_name": "Salas Confirma",
+				"item_group": group,
+				"stock_uom": frappe.db.get_value("UOM", {}, "name") or "Nos",
+				"is_stock_item": 0,
+			}
+		).insert(ignore_permissions=True)
+		settings.save(
+			{
+				"types": [
+					{
+						"doctype": "Quotation",
+						"members": ["_confirmed_by"],
+						"closed_field": "",
+						"closed_values": [],
+					}
+				]
+			}
+		)
+		quote = frappe.get_doc(
+			{
+				"doctype": "Quotation",
+				"quotation_to": "Customer",
+				"party_name": customer.name,
+				"company": company,
+				"transaction_date": frappe.utils.nowdate(),
+				"items": [{"item_code": item.name, "qty": 1, "rate": 10}],
+			}
+		).insert(ignore_permissions=True)
+		frappe.set_user(ANA)
+		room = api.open_for_record("Quotation", quote.name)["room"]
+		self.assertFalse(access.is_member(room, DUENO))
+		frappe.set_user(DUENO)
+		quote.reload()
+		quote.submit()
+		self.assertTrue(access.is_member(room, DUENO), "the one confirming joins as it is confirmed")
+		frappe.set_user("Administrator")
+		# after the fact, from the Version that confirmed it (nobody where the doctype keeps none)
+		later = [DUENO] if frappe.get_meta("Quotation").track_changes else []
+		self.assertEqual(
+			rooms.record_people(frappe.get_doc("Quotation", quote.name), ["_confirmed_by"]), later
+		)
+
 	def test_people_from_outside_join_by_the_admin_and_what_goes_to_them_is_handed_over(self):
 		from crm.salas import outside
 
@@ -800,6 +918,43 @@ class TestSalasRules(TestCase):
 		self.assertEqual(rules.suggested_rule(no_status, submittable=True), ("docstatus", ["2"]))
 		spanish = [{"fieldname": "status", "fieldtype": "Select", "options": "Abierta\nEntregada\nCancelada"}]
 		self.assertEqual(rules.suggested_rule(spanish), ("status", ["Entregada", "Cancelada"]))
+
+	def test_app_sources_who_confirmed_and_presets(self):
+		# Frappe merges every app's hook leaf into a list; the last app's value wins
+		raw = {
+			"_jefe": {"label": ["Boss", "Jefe"], "people": ["app.jefes"], "suggest": [1]},
+			"_assign": {"people": ["app.x"]},  # crm's own
+			"_comments": {"people": ["app.x"]},  # Frappe's own
+			"jefe": {"people": ["app.x"]},  # a real field's name
+			"_sin": {"label": ["Sin"]},  # names nobody
+		}
+		sources = rules.app_sources(raw)
+		self.assertEqual(
+			sources, [{"fieldname": "_jefe", "label": "Jefe", "people": "app.jefes", "suggest": True}]
+		)
+		options = rules.member_field_options(FIELDS, submittable=True, sources=sources)
+		names = [o["fieldname"] for o in options]
+		self.assertEqual(names[:3], ["_assign", "owner", "_confirmed_by"])
+		self.assertEqual(names[-1], "_jefe")
+		self.assertNotIn("_confirmed_by", [o["fieldname"] for o in rules.member_field_options(FIELDS)])
+		self.assertEqual(
+			rules.suggested_members(FIELDS, True, sources), ["_assign", "technician", "received_by", "_jefe"]
+		)
+		# an app's preset keeps only what this site's doctype has
+		closed = rules.closed_field_options(FIELDS)
+		preset = {
+			"members": ["_jefe", "owner", "nope"],
+			"closed_field": "status",
+			"closed_values": ["Delivered", "Gone"],
+		}
+		self.assertEqual(
+			rules.preset_rule(preset, options, closed),
+			{"members": ["_jefe", "owner"], "closed_field": "status", "closed_values": ["Delivered"]},
+		)
+		self.assertEqual(
+			rules.preset_rule({**preset, "closed_field": "nope"}, options, closed)["closed_field"], ""
+		)
+		self.assertIsNone(rules.preset_rule(None, options, closed))
 
 	def test_closed_options(self):
 		options = {o["fieldname"]: o for o in rules.closed_field_options(FIELDS, submittable=True)}

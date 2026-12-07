@@ -58196,3 +58196,6 @@ msgstr "El código de {0} llegó desde {1}, un número que no está en su ficha.
 
 msgid "The number that sent the code is not on {0}'s record: decline it."
 msgstr "El número que mandó el código no está en la ficha de {0}: toca «No es suyo»."
+
+msgid "Who confirmed it"
+msgstr "Quién lo confirmó"
