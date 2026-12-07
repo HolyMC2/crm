@@ -136,8 +136,17 @@ def _own_files(room, names, user):
 # ── posting ──────────────────────────────────────────────────────────────────
 
 
-def post(room, body="", files=None, mentions=None, reply_to=None, client_id=None, user=None):
+SOURCES = ("In-app", "WhatsApp", "Telegram", "Email")
+
+
+def post(
+	room, body="", files=None, mentions=None, reply_to=None, client_id=None, user=None, source_channel="In-app"
+):
+	"""A person's message in the room. `source_channel`: where they wrote it (server code that relays a
+	member's answer from WhatsApp, Telegram or email names it; the SPA's endpoint never does)."""
 	user = user or frappe.session.user
+	if source_channel not in SOURCES:
+		source_channel = "In-app"
 	row = access.require_read(room, user)
 	access.require_open(row)
 	client_id = cstr(client_id or "")[:64] or None
@@ -164,7 +173,7 @@ def post(room, body="", files=None, mentions=None, reply_to=None, client_id=None
 			"kind": "File" if attached and not text else "Text",
 			"sender": user,
 			"sender_name": rooms.person_name(user),
-			"source_channel": "In-app",
+			"source_channel": source_channel,
 			"body": text,
 			"attachments": json.dumps(attached) if attached else None,
 			"mentions": json.dumps(targets) if targets else None,

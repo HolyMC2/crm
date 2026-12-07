@@ -119,6 +119,89 @@
             </div>
           </ListGroup>
 
+          <!-- WhatsApp for the team: this month against the cap, the template
+               Muelle supplies, which notices may open a closed conversation -->
+          <ListGroup v-if="page.canales.WhatsApp && page.whatsapp" data-avisos-whatsapp>
+            <div class="flex min-h-14 items-center gap-3 px-4 py-2">
+              <span class="min-w-0 flex-1 text-base text-ink-gray-9">{{
+                __('WhatsApp this month', null, 'Avisos del equipo')
+              }}</span>
+              <span class="num text-base text-ink-gray-9" data-avisos-wa-usados>{{
+                __(
+                  '{0} of {1}',
+                  [page.whatsapp.usados, page.whatsapp.tope],
+                  'Avisos del equipo',
+                )
+              }}</span>
+            </div>
+            <div
+              class="flex min-h-14 flex-wrap items-center gap-x-3 px-4 py-2"
+              data-avisos-wa-plantilla
+            >
+              <span class="min-w-0 flex-1 text-base text-ink-gray-9">{{
+                __('Pending message template', null, 'Avisos del equipo')
+              }}</span>
+              <StatusChip
+                :label="templateLabel(page.whatsapp.plantilla)"
+                :tone="templateTone(page.whatsapp.plantilla)"
+              />
+              <p
+                v-if="templateTrouble(page.whatsapp.plantilla)"
+                class="flex w-full flex-wrap items-center gap-x-2 pb-1 text-sm text-ink-gray-7"
+              >
+                {{ templateTrouble(page.whatsapp.plantilla) }}
+                <button
+                  type="button"
+                  class="press min-h-11 font-medium text-ink-gray-8 underline"
+                  @click="
+                    askMuelle(
+                      __(
+                        'The WhatsApp pending message template for the team is not approved',
+                        null,
+                        'Avisos del equipo',
+                      ),
+                    )
+                  "
+                >
+                  {{ __('Ask Muelle', null, 'Avisos del equipo') }}
+                </button>
+              </p>
+            </div>
+            <div class="px-4 py-3">
+              <ChipRow
+                :label="__('Monthly cap', null, 'Avisos del equipo')"
+                :options="locked(capOptions(page))"
+                :selected="[page.wa_tope_mensual]"
+                testid="avisos-wa-tope"
+                @pick="(keys) => save({ wa_tope_mensual: keys[0] }, 'wa_tope')"
+              />
+              <p
+                v-if="page.whatsapp.tope_plan"
+                class="pb-1 text-sm text-ink-gray-6"
+                data-avisos-wa-tope-plan
+              >
+                {{
+                  __(
+                    'Your plan allows up to {0} a month.',
+                    [page.whatsapp.tope_plan],
+                    'Avisos del equipo',
+                  )
+                }}
+              </p>
+              <ChipRow
+                :label="
+                  __('Opens a closed conversation', null, 'Avisos del equipo')
+                "
+                :options="locked(templateEventOptions())"
+                :selected="page.wa_eventos"
+                multiple
+                allow-empty
+                testid="avisos-wa-eventos"
+                @pick="(keys) => save(eventChanges(keys), 'wa_eventos')"
+              />
+            </div>
+          </ListGroup>
+
           <!-- When a mention, task or approval waits unread -->
           <ListGroup data-avisos-espera>
             <div class="px-4 py-3">
@@ -358,6 +441,22 @@
             )
           }}
         </p>
+        <div
+          v-if="page.canales.WhatsApp"
+          class="flex min-h-11 flex-wrap items-center gap-x-2 text-sm text-ink-gray-7"
+          data-avisos-wa-acepta
+        >
+          <span class="min-w-0 flex-1">{{ consentLine(person) }}</span>
+          <button
+            v-if="person.whatsapp_acepta && page.puede_cambiar"
+            type="button"
+            class="press min-h-11 font-medium text-ink-gray-8 underline"
+            data-avisos-wa-quitar
+            @click="stopWhatsApp(person)"
+          >
+            {{ __('Stop sending', null, 'Avisos del equipo') }}
+          </button>
+        </div>
         <p
           v-if="!person.telefono"
           class="text-sm text-ink-gray-7"
@@ -384,6 +483,7 @@ import {
   EmptyState,
   ListGroup,
   ListRow,
+  StatusChip,
   Switch,
 } from '@/components/ui'
 import ChipRow from '@/components/asistente/ChipRow.vue'
@@ -391,12 +491,19 @@ import { openAssistant } from '@/components/assistant/useAssistant'
 import { isMobile as isPhone } from '@/composables/breakpoint'
 import { errorText } from '@/utils/errorText'
 import {
+  capOptions,
   channelLabel,
   channelOptions,
+  consentLine,
   digestLabel,
+  eventChanges,
   fallbackChannel,
   personLine,
   quietLabel,
+  templateEventOptions,
+  templateLabel,
+  templateTone,
+  templateTrouble,
   waitLabel,
 } from '@/utils/avisosEquipo'
 
@@ -472,6 +579,24 @@ async function savePerson(row, channel) {
   await save({ por_persona: { [row.user]: channel } }, row.user)
   const fresh = page.value?.personas?.find((p) => p.user === row.user)
   if (fresh && person.value) person.value = { ...fresh }
+}
+
+async function stopWhatsApp(row) {
+  busy.add(row.user)
+  try {
+    page.value = await call(API + 'whatsapp_quitar', { user: row.user })
+    const fresh = page.value?.personas?.find((p) => p.user === row.user)
+    if (fresh && person.value) person.value = { ...fresh }
+  } catch (error) {
+    toast.error(
+      errorText(
+        error,
+        __('It was not saved. Try again.', null, 'Avisos del equipo'),
+      ),
+    )
+  } finally {
+    busy.delete(row.user)
+  }
 }
 
 function askMuelle(text) {

@@ -2,15 +2,20 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import {
+  capOptions,
   channelLabel,
   channelOptions,
+  consentLine,
   digestLabel,
+  eventChanges,
   fallbackChannel,
   isAppleMobile,
   isStandalone,
   personLine,
   quietLabel,
   stateLabel,
+  templateLabel,
+  templateTrouble,
   waitLabel,
 } from '@/utils/avisosEquipo'
 import { deviceId, startPresence } from '@/composables/presence'
@@ -430,6 +435,32 @@ describe('avisosEquipo', () => {
         'Sent to your channel · WhatsApp',
       )
       expect(stateLabel({ estado: 'In summary' })).toBe('In the summary')
+    })
+
+    it('words WhatsApp for the team: the cap under the plan, the switches, the template, consent', () => {
+      const page = {
+        wa_tope_mensual: 250,
+        whatsapp: { topes: [100, 300, 500], tope_plan: 300 },
+      }
+      expect(
+        capOptions(page).map((o) => [o.value, Boolean(o.disabled)]),
+      ).toEqual([
+        [100, false],
+        [250, false],
+        [300, false],
+        [500, true],
+      ])
+      expect(eventChanges(['Mention', 'Brief'])).toEqual({
+        wa_plantilla_mencion: 1,
+        wa_plantilla_pendiente: 0,
+        wa_plantilla_aprobacion: 0,
+        wa_plantilla_resumen: 1,
+      })
+      expect(templateLabel({ estado: 'pending' })).toBe('In Meta review')
+      expect(templateTrouble({ estado: 'pending' })).toBe('')
+      expect(templateTrouble({ estado: 'rejected' })).toMatch(/rejected/)
+      expect(consentLine({ whatsapp_acepta: { como: 'QR' } })).toMatch(/QR/)
+      expect(consentLine({ whatsapp: true })).toMatch(/How I get notified/)
     })
 
     it('knows an iPhone and an installed app', () => {

@@ -147,3 +147,112 @@ export function isStandalone(win = globalThis.window) {
     return false
   }
 }
+
+// WhatsApp for the team (doco entrega.whatsapp): the template Muelle supplies,
+// the monthly cap and which notices may open a closed conversation.
+export const TEMPLATE_EVENTS = ['Mention', 'Task', 'Approval', 'Brief']
+const EVENT_FIELDS = {
+  Mention: 'wa_plantilla_mencion',
+  Task: 'wa_plantilla_pendiente',
+  Approval: 'wa_plantilla_aprobacion',
+  Brief: 'wa_plantilla_resumen',
+}
+
+export function templateLabel(state) {
+  return (
+    {
+      approved: __('Approved', null, 'Avisos del equipo'),
+      pending: __('In Meta review', null, 'Avisos del equipo'),
+      rejected: __('Rejected by Meta', null, 'Avisos del equipo'),
+      missing: __('Not requested yet', null, 'Avisos del equipo'),
+      no_whatsapp: __('No WhatsApp number', null, 'Avisos del equipo'),
+    }[state?.estado] || ''
+  )
+}
+
+export function templateTone(state) {
+  return (
+    { approved: 'success', pending: 'info', rejected: 'danger' }[
+      state?.estado
+    ] || 'neutral'
+  )
+}
+
+// What the owner reads when the template cannot go yet ('' when it can or it
+// is only waiting for Meta).
+export function templateTrouble(state) {
+  if (state?.estado === 'rejected')
+    return __(
+      'Meta rejected it: until it is approved, a closed conversation gets nothing.',
+      null,
+      'Avisos del equipo',
+    )
+  if (state?.estado === 'no_whatsapp')
+    return __(
+      'This business has no WhatsApp number connected.',
+      null,
+      'Avisos del equipo',
+    )
+  if (state?.problema)
+    return __(
+      'Meta did not receive the request; it is tried again tomorrow.',
+      null,
+      'Avisos del equipo',
+    )
+  return ''
+}
+
+export function templateEventOptions() {
+  return TEMPLATE_EVENTS.map((evento) => ({
+    value: evento,
+    label: {
+      Mention: __('A mention', null, 'Avisos del equipo'),
+      Task: __('A task', null, 'Avisos del equipo'),
+      Approval: __('An approval', null, 'Avisos del equipo'),
+      Brief: __('The daily brief', null, 'Avisos del equipo'),
+    }[evento],
+  }))
+}
+
+// The picked events as the settings' switches.
+export function eventChanges(picked) {
+  const on = new Set(picked || [])
+  return Object.fromEntries(
+    TEMPLATE_EVENTS.map((evento) => [EVENT_FIELDS[evento], on.has(evento) ? 1 : 0]),
+  )
+}
+
+// The cap's chips: the presets, the stored value when it is not one, and
+// those above the plan's ceiling off.
+export function capOptions(page) {
+  const presets = page?.whatsapp?.topes || []
+  const values = [...new Set([...presets, Number(page?.wa_tope_mensual) || 0])]
+    .filter((n) => n > 0)
+    .sort((a, b) => a - b)
+  const ceiling = Number(page?.whatsapp?.tope_plan) || 0
+  return values.map((n) => ({
+    value: n,
+    label: String(n),
+    disabled: ceiling > 0 && n > ceiling,
+  }))
+}
+
+// One person's acceptance of team notices on their WhatsApp, in words.
+export function consentLine(person) {
+  const yes = person?.whatsapp_acepta
+  if (yes)
+    return yes.como === 'QR'
+      ? __('Accepted notices on WhatsApp by QR', null, 'Avisos del equipo')
+      : __('Accepted notices on WhatsApp by link', null, 'Avisos del equipo')
+  if (person?.whatsapp)
+    return __(
+      'Has not accepted notices on WhatsApp: they do it in My profile, How I get notified.',
+      null,
+      'Avisos del equipo',
+    )
+  return __(
+    'Has no WhatsApp linked: they link it in My profile, How I get notified.',
+    null,
+    'Avisos del equipo',
+  )
+}

@@ -57747,3 +57747,163 @@ msgstr "Tarjeta sobre"
 #: crm/fcrm/doctype/sala_mensaje/sala_mensaje.json
 msgid "Card About Record"
 msgstr "Registro de la tarjeta"
+
+#: frontend/src/utils/avisosEquipo.js
+msgctxt "Avisos del equipo"
+msgid "Accepted notices on WhatsApp by link"
+msgstr "Aceptó avisos en su WhatsApp por enlace"
+
+#: frontend/src/utils/avisosEquipo.js
+msgctxt "Avisos del equipo"
+msgid "Accepted notices on WhatsApp by QR"
+msgstr "Aceptó avisos en su WhatsApp con el código QR"
+
+#: frontend/src/utils/avisosEquipo.js
+msgctxt "Avisos del equipo"
+msgid "A mention"
+msgstr "Una mención"
+
+#: frontend/src/utils/avisosEquipo.js
+msgctxt "Avisos del equipo"
+msgid "An approval"
+msgstr "Una aprobación"
+
+#: frontend/src/utils/avisosEquipo.js
+msgctxt "Avisos del equipo"
+msgid "A task"
+msgstr "Un pendiente"
+
+#: frontend/src/utils/avisosEquipo.js
+msgctxt "Avisos del equipo"
+msgid "The daily brief"
+msgstr "El resumen del día"
+
+#: frontend/src/utils/avisosEquipo.js
+msgctxt "Avisos del equipo"
+msgid "Approved"
+msgstr "Aprobada"
+
+#: frontend/src/utils/avisosEquipo.js
+msgctxt "Avisos del equipo"
+msgid "In Meta review"
+msgstr "En revisión de Meta"
+
+#: frontend/src/utils/avisosEquipo.js
+msgctxt "Avisos del equipo"
+msgid "Rejected by Meta"
+msgstr "Rechazada por Meta"
+
+#: frontend/src/utils/avisosEquipo.js
+msgctxt "Avisos del equipo"
+msgid "Not requested yet"
+msgstr "Sin pedir"
+
+#: frontend/src/utils/avisosEquipo.js
+msgctxt "Avisos del equipo"
+msgid "No WhatsApp number"
+msgstr "Sin número de WhatsApp"
+
+#: frontend/src/utils/avisosEquipo.js
+msgctxt "Avisos del equipo"
+msgid "Meta rejected it: until it is approved, a closed conversation gets nothing."
+msgstr "Meta la rechazó: mientras no esté aprobada, una conversación cerrada no recibe nada."
+
+#: frontend/src/utils/avisosEquipo.js
+msgctxt "Avisos del equipo"
+msgid "This business has no WhatsApp number connected."
+msgstr "Este negocio no tiene un número de WhatsApp conectado."
+
+#: frontend/src/utils/avisosEquipo.js
+msgctxt "Avisos del equipo"
+msgid "Meta did not receive the request; it is tried again tomorrow."
+msgstr "Meta no recibió la solicitud; se vuelve a intentar mañana."
+
+#: frontend/src/utils/avisosEquipo.js
+msgctxt "Avisos del equipo"
+msgid "Has not accepted notices on WhatsApp: they do it in My profile, How I get notified."
+msgstr "No ha aceptado avisos en su WhatsApp: lo hace en Mi perfil, Cómo me avisan."
+
+#: frontend/src/utils/avisosEquipo.js
+msgctxt "Avisos del equipo"
+msgid "Has no WhatsApp linked: they link it in My profile, How I get notified."
+msgstr "No tiene WhatsApp ligado: lo liga en Mi perfil, Cómo me avisan."
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "WhatsApp this month"
+msgstr "WhatsApp este mes"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "{0} of {1}"
+msgstr "{0} de {1}"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Pending message template"
+msgstr "Plantilla de mensaje pendiente"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "The WhatsApp pending message template for the team is not approved"
+msgstr "La plantilla de mensaje pendiente de WhatsApp del equipo no está aprobada"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Monthly cap"
+msgstr "Tope al mes"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Your plan allows up to {0} a month."
+msgstr "Tu plan permite hasta {0} al mes."
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Opens a closed conversation"
+msgstr "Abre una conversación cerrada"
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Stop sending"
+msgstr "Dejar de enviarle"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Notices on my WhatsApp"
+msgstr "Avisos en mi WhatsApp"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Stop receiving them"
+msgstr "Dejar de recibirlos"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Receive them"
+msgstr "Recibirlos"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "This business has no WhatsApp number connected yet."
+msgstr "Este negocio aún no tiene un número de WhatsApp conectado."
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Code to scan with your phone"
+msgstr "Código para escanear con tu teléfono"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Scan it with your phone and send the message as it comes. It works for {0} minutes."
+msgstr "Escanéalo con tu teléfono y manda el mensaje tal como sale. Sirve {0} minutos."
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "Open WhatsApp here"
+msgstr "Abrir WhatsApp aquí"
+
+#: frontend/src/pages/ComoMeAvisan.vue
+msgctxt "Avisos del equipo"
+msgid "The link could not be made. Try again."
+msgstr "No se pudo hacer el enlace. Intenta de nuevo."

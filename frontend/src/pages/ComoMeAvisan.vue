@@ -203,6 +203,67 @@
             </div>
           </ListGroup>
 
+          <!-- My WhatsApp: the team's notices there when I am not in Muelle -->
+          <ListGroup
+            v-if="page.canales.WhatsApp && page.whatsapp"
+            data-como-whatsapp
+          >
+            <div
+              v-if="page.whatsapp.acepta"
+              class="flex min-h-14 flex-wrap items-center gap-x-3 px-4 py-2"
+              data-como-wa-acepta
+            >
+              <span
+                class="lucide-circle-check size-5 flex-none text-ink-green-7"
+                aria-hidden="true"
+              />
+              <span class="min-w-0 flex-1 text-base text-ink-gray-9">{{
+                __('Notices on my WhatsApp', null, 'Avisos del equipo')
+              }}</span>
+              <Button
+                class="min-h-11"
+                variant="ghost"
+                :label="__('Stop receiving them', null, 'Avisos del equipo')"
+                :loading="waBusy"
+                data-como-wa-dejar
+                @click="stopWhatsApp"
+              />
+            </div>
+            <div
+              v-else
+              class="flex min-h-14 flex-wrap items-center gap-x-3 px-4 py-2"
+              data-como-wa-alta
+            >
+              <span
+                class="lucide-message-circle size-5 flex-none text-ink-gray-7"
+                aria-hidden="true"
+              />
+              <span class="min-w-0 flex-1 text-base text-ink-gray-9">{{
+                __('Notices on my WhatsApp', null, 'Avisos del equipo')
+              }}</span>
+              <Button
+                class="min-h-11"
+                :label="__('Receive them', null, 'Avisos del equipo')"
+                :disabled="!page.whatsapp.numero"
+                :loading="waBusy"
+                data-como-wa-recibir
+                @click="startWhatsApp"
+              />
+              <p
+                v-if="!page.whatsapp.numero"
+                class="w-full pb-1 text-sm text-ink-gray-7"
+              >
+                {{
+                  __(
+                    'This business has no WhatsApp number connected yet.',
+                    null,
+                    'Avisos del equipo',
+                  )
+                }}
+              </p>
+            </div>
+          </ListGroup>
+
           <!-- What reached me lately -->
           <ListGroup
             v-if="page.recientes.length"
@@ -231,6 +292,38 @@
         </template>
       </div>
     </div>
+    <BottomSheet
+      v-if="waLink"
+      v-model:open="waSheet"
+      :title="__('Notices on my WhatsApp', null, 'Avisos del equipo')"
+      @closed="waLink = null"
+    >
+      <div class="space-y-3 px-4 pb-4 text-center" data-como-wa-qr>
+        <img
+          v-if="waLink.qr"
+          :src="waLink.qr"
+          :alt="__('Code to scan with your phone', null, 'Avisos del equipo')"
+          class="mx-auto size-56 rounded-5 bg-white p-2"
+        />
+        <p class="text-base text-ink-gray-9">
+          {{
+            __(
+              'Scan it with your phone and send the message as it comes. It works for {0} minutes.',
+              [waLink.minutos],
+              'Avisos del equipo',
+            )
+          }}
+        </p>
+      </div>
+      <template #actions>
+        <Button
+          variant="solid"
+          class="min-h-11 w-full"
+          :label="__('Open WhatsApp here', null, 'Avisos del equipo')"
+          :href="waLink.url"
+        />
+      </template>
+    </BottomSheet>
     <Fab
       v-if="page?.disponible && pushState === 'on'"
       :label="
@@ -248,7 +341,14 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { Button, call, toast } from 'frappe-ui'
-import { AppBar, EmptyState, Fab, ListGroup, Switch } from '@/components/ui'
+import {
+  AppBar,
+  BottomSheet,
+  EmptyState,
+  Fab,
+  ListGroup,
+  Switch,
+} from '@/components/ui'
 import ChipRow from '@/components/asistente/ChipRow.vue'
 import { openAssistant } from '@/components/assistant/useAssistant'
 import { isMobile as isPhone } from '@/composables/breakpoint'
@@ -282,6 +382,9 @@ const problem = ref('')
 const busy = ref(false)
 const installed = ref(isStandalone())
 const apple = isAppleMobile()
+const waBusy = ref(false)
+const waLink = ref(null)
+const waSheet = ref(false)
 
 const canPush = computed(
   () => !['unsupported', 'unconfigured', 'denied'].includes(pushState.value),
@@ -416,6 +519,50 @@ async function tryNow() {
     )
   } finally {
     busy.value = false
+  }
+}
+
+// On the phone the link opens WhatsApp with the message written; on a
+// computer the same link shows as a QR for the phone to scan.
+async function startWhatsApp() {
+  if (waBusy.value) return
+  waBusy.value = true
+  try {
+    const link = await call(API + 'whatsapp_enlace', {
+      via: isPhone.value ? 'Enlace' : 'QR',
+    })
+    if (isPhone.value) {
+      window.location.href = link.url
+    } else {
+      waLink.value = link
+      waSheet.value = true
+    }
+  } catch (error) {
+    toast.error(
+      errorText(
+        error,
+        __('The link could not be made. Try again.', null, 'Avisos del equipo'),
+      ),
+    )
+  } finally {
+    waBusy.value = false
+  }
+}
+
+async function stopWhatsApp() {
+  if (waBusy.value) return
+  waBusy.value = true
+  try {
+    page.value = await call(API + 'whatsapp_dejar')
+  } catch (error) {
+    toast.error(
+      errorText(
+        error,
+        __('It was not saved. Try again.', null, 'Avisos del equipo'),
+      ),
+    )
+  } finally {
+    waBusy.value = false
   }
 }
 
