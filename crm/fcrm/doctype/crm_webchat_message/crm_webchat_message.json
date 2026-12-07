@@ -14,6 +14,9 @@
   "request_id",
   "text",
   "card",
+  "content_type",
+  "attach",
+  "attach_hash",
   "text_hash",
   "control_generation"
  ],
@@ -85,8 +88,8 @@
    "fieldtype": "Code",
    "label": "Text",
    "read_only": 1,
-   "reqd": 1,
-   "options": "Text"
+   "options": "Text",
+   "description": "Plain text the visitor or the shop wrote; empty for a file sent without words."
   },
   {
    "fieldname": "card",
@@ -95,6 +98,30 @@
    "read_only": 1,
    "options": "JSON",
    "description": "A product card a bot reply carries (title, detail, link, photo); the text is its caption."
+  },
+  {
+   "fieldname": "content_type",
+   "fieldtype": "Select",
+   "label": "Content Type",
+   "read_only": 1,
+   "options": "text\nimage\ndocument",
+   "default": "text"
+  },
+  {
+   "fieldname": "attach",
+   "fieldtype": "Data",
+   "label": "Attach",
+   "read_only": 1,
+   "length": 255,
+   "description": "The private File a visitor sent (a photo or a PDF), attached to this message."
+  },
+  {
+   "fieldname": "attach_hash",
+   "fieldtype": "Data",
+   "label": "Attach Hash",
+   "read_only": 1,
+   "length": 64,
+   "hidden": 1
   },
   {
    "fieldname": "text_hash",

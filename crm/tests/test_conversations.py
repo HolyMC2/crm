@@ -36,6 +36,7 @@ import types
 import unittest
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
@@ -133,6 +134,120 @@ class TestWebchat(unittest.TestCase):
 		with self.request(arguments, endpoint=method, capability=capability):
 			api.prepare_request()
 			return getattr(api, method)(**arguments)
+
+	JPEG = b"\xff\xd8\xff\xe0" + b"fictional receipt photo " * 8
+
+	@contextmanager
+	def upload_request(self, fields, content, *, capability=None):
+		data = dict(fields)
+		if content is not None:
+			data["file"] = (BytesIO(content), "IMG 0001 (1).jpg")
+		request = Request(
+			EnvironBuilder(
+				path="/api/method/crm.api.webchat.upload",
+				method="POST",
+				headers={"Authorization": "Bearer " + capability} if capability else {},
+				data=data,
+				environ_base={"REMOTE_ADDR": "192.0.2.88"},
+			).get_environ()
+		)
+		with (
+			patch.object(frappe.local, "request", request, create=True),
+			patch.object(frappe.local, "form_dict", frappe._dict(fields), create=True),
+			patch.object(frappe.local, "response_headers", {}, create=True),
+			patch.object(frappe.local, "session", frappe._dict(user="Guest")),
+			patch.object(frappe.local, "webchat_authority", None, create=True),
+		):
+			yield request
+
+	def upload(self, content=None, request_id=None, capability=None):
+		fields = {"channel_id": self.channel["account_id"], "request_id": request_id or uuid4().hex}
+		with self.upload_request(
+			fields, self.JPEG if content is None else content, capability=capability or self.capability
+		):
+			api.prepare_request()
+			return api.upload(**fields)
+
+	def media(self, message_id, capability=None):
+		return self.rpc(
+			"media",
+			capability=capability or self.capability,
+			channel_id=self.channel["account_id"],
+			message_id=message_id,
+		)
+
+	def test_upload_keeps_a_private_file_of_its_own_message_shown_to_the_visitor_and_staff(self):
+		first = self.upload(request_id="photo")
+		message = first["message"]
+		self.assertEqual((message["text"], message["attachment"]), ("", {"kind": "image"}))
+		self.assertFalse(first["replayed"])
+		row = frappe.db.get_value(
+			api.MESSAGE, message["id"], ["text", "content_type", "attach"], as_dict=True
+		)
+		self.assertEqual((row.text or "", row.content_type), ("", "image"))
+		files = frappe.get_all(
+			"File",
+			filters={"attached_to_doctype": api.MESSAGE, "attached_to_name": message["id"]},
+			fields=["file_url", "is_private"],
+		)
+		self.assertEqual([(f.file_url, f.is_private) for f in files], [(row.attach, 1)])
+		self.assertTrue(row.attach.startswith("/private/files/webchat-"))
+		# The same request again is a replay; another file under it is refused.
+		self.assertTrue(self.upload(request_id="photo")["replayed"])
+		self.failure(417, lambda: self.upload(self.JPEG + b"changed", request_id="photo"))
+		self.assertEqual(frappe.db.count("File", {"attached_to_name": message["id"]}), 1)
+		history = self.rpc("history", capability=self.capability, channel_id=self.channel["account_id"])
+		self.assertEqual(history["messages"][-1]["attachment"], {"kind": "image"})
+		served = self.media(message["id"])
+		self.assertEqual((served.mimetype, served.get_data()), ("image/jpeg", self.JPEG))
+		self.assertEqual(served.headers["X-Content-Type-Options"], "nosniff")
+		# Another visitor of the same channel never reads it.
+		another = self.rpc("bootstrap", channel_id=self.channel["account_id"])["capability"]
+		self.failure(403, lambda: self.media(message["id"], capability=another))
+		# Staff read it through the conversation's own authorization, typed by its bytes.
+		thread = api_conversation_threads.get_history(self.conversation())["messages"][-1]
+		self.assertEqual((thread["content_type"], thread["content"]), ("image", "Imagen"))
+		self.assertTrue(thread["attach"].startswith("/api/method/crm.api.conversation_threads.webchat_file?"))
+		staff = api_conversation_threads.webchat_file(self.conversation(), message["id"])
+		self.assertEqual(staff.get_data(), self.JPEG)
+		with self.assertRaises(frappe.PermissionError):
+			api_conversation_threads.webchat_file(self.conversation(), self.send()["message"]["id"])
+
+	def test_upload_refuses_another_type_a_large_file_a_closed_switch_and_a_foreign_session(self):
+		stored = frappe.db.count("File", {"attached_to_doctype": api.MESSAGE})
+		cases = [
+			(415, "file_type", lambda: self.upload(b"<svg onload=alert(1)>")),
+			(415, "file_type", lambda: self.upload(b"GIF89a fictional")),
+			(413, "file_too_large", lambda: self.upload(b"%PDF-" + b"0" * api.MAX_FILE_BYTES)),
+			(403, "session_unavailable", lambda: self.upload(capability="x" * 43)),
+		]
+		for status, reason, call in cases:
+			with self.subTest(reason=reason):
+				self.assertEqual(self.failure(status, call)["reason"], reason)
+		with self.upload_request(
+			{"channel_id": self.channel["account_id"], "request_id": "two"}, None, capability=self.capability
+		):
+			api.prepare_request()
+			self.failure(417, lambda: api.upload(channel_id=self.channel["account_id"], request_id="two"))
+		api.set_attachments(self.channel["account_id"], False)
+		self.assertFalse(
+			self.rpc(
+				"get_channel", profile=self.channel["profile"], public_origin=self.channel["public_origin"]
+			)["attachments"]
+		)
+		self.assertEqual(self.failure(409, lambda: self.upload())["reason"], "attachments_off")
+		self.assertEqual(frappe.db.count("File", {"attached_to_doctype": api.MESSAGE}), stored)
+		self.assertEqual(frappe.db.count(api.MESSAGE, {"session": self.session().name}), 0)
+
+	def test_upload_session_limit_holds(self):
+		self.rate.side_effect = lambda kind, identity, limit, seconds=60: (
+			REAL_RATE(kind, identity, limit, seconds) if kind == "upload" else None
+		)
+		for index in range(6):
+			self.upload(self.JPEG + bytes([index]))
+		self.assertEqual(
+			self.failure(429, lambda: self.upload(self.JPEG + b"seventh"))["reason"], "rate_limited"
+		)
 
 	def send(self, text="Fictional customer text", request_id=None, **overrides):
 		return self.rpc(
@@ -396,7 +511,11 @@ class TestWebchat(unittest.TestCase):
 		self.assertLessEqual(len(listed["channels"]), 100)
 		self.assertIsInstance(listed["has_more"], bool)
 		own = next(row for row in listed["channels"] if row["account_id"] == self.channel["account_id"])
-		self.assertEqual(set(own), {"account_id", "label", "profile", "public_origin", "enabled", "modified"})
+		self.assertEqual(
+			set(own),
+			{"account_id", "label", "profile", "public_origin", "enabled", "modified", "allow_attachments"},
+		)
+		self.assertEqual(own["allow_attachments"], 1)
 		changed = api.configure_channel(
 			label="Updated fictional label",
 			profile=own["profile"],

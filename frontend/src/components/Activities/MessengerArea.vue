@@ -105,11 +105,7 @@
         <MediaReadingChip
           v-if="m.media_state"
           :message="{ ...m, name: m.id }"
-          :doctype="
-            conversation?.provider === 'WhatsApp'
-              ? 'WhatsApp Message'
-              : 'Messenger Message'
-          "
+          :doctype="readingDoctype(conversation?.provider)"
         />
         <!-- A customer's voice note in words (doco_marketing voice_notes). -->
         <p
@@ -331,6 +327,15 @@ function attachmentOptions(m) {
         }),
     },
   ]
+}
+
+// The message doctype doco's reading names a file by (its proof or proposal).
+const READING_DOCTYPES = {
+  WhatsApp: 'WhatsApp Message',
+  Webchat: 'CRM Webchat Message',
+}
+function readingDoctype(provider) {
+  return READING_DOCTYPES[provider] || 'Messenger Message'
 }
 
 function attachLabel(ct) {

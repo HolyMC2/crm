@@ -676,6 +676,35 @@ describe('chatReadingSettings', () => {
       expect(host.querySelector('[data-chat-reading-caja]')).toBeNull()
     })
 
+    it("the store's web chat says whether visitors may send photos and PDF; only its row", async () => {
+      const chat = line('c'.repeat(64), {
+        provider: 'Webchat',
+        nombre: 'Chat de Tienda',
+        adjuntos: true,
+      })
+      await mount({ ...AJUSTES, idiomas: [], lineas: [line('Ventas'), chat] })
+      const switches = host.querySelectorAll('[data-chat-reading-adjuntos]')
+      expect(switches).toHaveLength(1)
+      expect(
+        host.querySelector(`[data-chat-reading-linea="${chat.linea}"]`)
+          .textContent,
+      ).toContain('Chat de la página')
+      // lines exist: no «connect a line» notice, even with one language
+      expect(host.textContent).not.toContain('Conecta una línea')
+      state3.call.mockResolvedValue(AJUSTES)
+      switches[0].checked = false
+      switches[0].dispatchEvent(new Event('change'))
+      await flush()
+      expect(state3.call).toHaveBeenLastCalledWith(
+        'doco.docoutils.comprobantes_pago.api.guardar_ajustes_lectura',
+        {
+          cambios: JSON.stringify({
+            lineas: [{ provider: 'Webchat', linea: chat.linea, adjuntos: false }],
+          }),
+        },
+      )
+    })
+
     it('an account without a CLABE is switched to receive; one with a CLABE already does', async () => {
       await mount(AJUSTES)
       const [clabe, otra] = host.querySelectorAll('[data-chat-reading-recibe]')
