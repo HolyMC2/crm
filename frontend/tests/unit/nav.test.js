@@ -274,6 +274,7 @@ describe('routeHomes', async () => {
       expect(account.map((route) => [route.path, route.meta.app])).toEqual([
         ['/perfil/avisos', 'perfil'],
         ['/negocio/avisos', 'negocio'],
+        ['/negocio/autonomia', 'negocio'],
         ['/negocio/app-clientes', 'negocio'],
         ['/negocio/solicitudes-clientes', 'negocio'],
         ['/cuenta', 'cuenta'],
