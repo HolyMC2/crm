@@ -1454,8 +1454,6 @@ let generation = 0,
   taskGeneration = 0
 async function reload({ freshBoot = false } = {}) {
   const own = ++generation
-  // A record opened in place (another source, a retry) starts its own page read.
-  if (!freshBoot) loadContactPage(nativeRoute.value)
   loading.value = true
   error.value = null
   try {
@@ -1819,6 +1817,8 @@ watch(
     relationOpen.value = false
     tagsOpen.value = false
     roleOpen.value = false
+    // Another record opened in place: its own page read (utils/recordPage).
+    loadContactPage(nativeRoute.value)
     reload()
   },
   { immediate: true },
