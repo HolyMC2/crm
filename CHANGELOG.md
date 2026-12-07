@@ -2,6 +2,12 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-07 — Telegram and email for the team's notices (lane entrega-correo-telegram, with doco; not deployed)
+
+- **Cómo me avisan** (`pages/ComoMeAvisan.vue`): «Avisos en mi Telegram» with «Recibirlos» (the bot's one-time link on a phone, its QR in a sheet on a computer), then «¿Ligar el Telegram Ana @ana?» with «No es mío» / «Ligar» while the page waits for the account that opened it; once linked, the account and «Dejar de recibirlos» → «Desligar» (two taps in place). «Avisos por correo» shows where they arrive and «Puedes contestar» when a reply goes back into the room. The «no ligado» line for Telegram gives way to the block.
+- **Avisos del equipo** (`pages/AvisosEquipo.vue`): under «Correo», the mailbox the notices leave from and whether a reply lands in its room, or why not with «Pregúntale a Muelle».
+- **Tests:** `avisos.test.js` +1 (the Telegram question, the owner's and the person's email lines). es.po: 12 entries, context `Avisos del equipo`.
+
 ## 2026-12-07 — «Lo que Muelle hace solo» (lane autonomia, with doco; review-gated, not deployed)
 
 - **Screen** `/crm/negocio/autonomia` (`pages/Autonomia.vue`, `components/autonomia/autonomia.js`), opened from Ajustes del negocio: «Reglas» lists every area the shop runs with its stop, caps, second key and rules; a sheet sets the stop (chips), the caps per action, day and month from the shop's own amounts («Otro monto» for any), the undo window, «A la hora», the second key and its person; the Clientes row shows the other apps' customer auto-sends and «Confirmar apartados solo». Pausa is one switch. A narrowing saves with «Deshacer»; a widening opens «Firma este cambio» (what widens as chips, the reason, the password or a code by mail / WhatsApp). «Hecho solo» lists what the rules did with Deshacer, «No lo hagas» and «Estuvo mal». Links from the round, the bot and a receipt open what they name (`?desde`, `?regla`, `?firmar`, `?area`, `?ver=hecho`).
