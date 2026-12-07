@@ -117,6 +117,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { Badge } from 'frappe-ui'
+import { pageRead } from '@/utils/recordPage'
 import ArchivoGuard from './ArchivoGuard.vue'
 import CfdiCard from './CfdiCard.vue'
 import {
@@ -190,10 +191,16 @@ async function load() {
   loading.value = true
   failure.value = null
   try {
-    data.value = await archivosApi('record_files', {
+    const args = {
       reference_doctype: props.doctype,
       reference_name: props.name,
-    })
+    }
+    // A record page's one read carries the first one (utils/recordPage).
+    const hit = await pageRead(
+      'doco.docoutils.documents.bandeja.record_files',
+      args,
+    )
+    data.value = hit ? hit.data : await archivosApi('record_files', args)
   } catch (error) {
     failure.value = panelProblem(error)
   } finally {

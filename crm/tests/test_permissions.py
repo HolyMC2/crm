@@ -82,11 +82,26 @@ class TestAppPermission(TestCase):
 		self.cache.get_value.return_value = None
 		self.enterContext(patch.object(frappe, "cache", self.cache))
 		self.incident = self.enterContext(patch.object(frappe, "log_error"))
+		self.enterContext(patch.dict(api._INVENTORY_COMPLETE, clear=True))
 
 	def test_valid_metadata_and_sales_role_grant_access_despite_unrelated_app(self):
 		self.assertTrue(api.check_app_permission())
 		self.modules.assert_called_once_with("Module Def", filters={"app_name": "crm"}, pluck="module_name")
 		self.incident.assert_not_called()
+
+	def test_complete_inventory_is_read_once_while_roles_and_blocks_stay_live(self):
+		self.assertTrue(api.check_app_permission())
+		self.user.get_blocked_modules.return_value = ["FCRM"]
+		self.assertFalse(api.check_app_permission())
+		self.roles.return_value = ["Employee"]
+		self.assertFalse(api.check_app_permission())
+		self.modules.assert_called_once()
+
+	def test_incomplete_inventory_is_never_remembered(self):
+		self.modules.return_value = ["FCRM"]
+		self.assertFalse(api.check_app_permission())
+		self.assertFalse(api.check_app_permission())
+		self.assertEqual(self.modules.call_count, 2)
 
 	def test_missing_role_denies_before_inventory_reads(self):
 		self.roles.return_value = ["Employee"]

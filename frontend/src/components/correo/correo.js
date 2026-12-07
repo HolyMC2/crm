@@ -1,6 +1,7 @@
 // Correo (Shell D12): the calls to crm.api.correo and the pure rules the
 // sheet and the queue are made of (unit-tested in d12.test.js › d12-correo).
 import { call } from 'frappe-ui'
+import { pageRead } from '@/utils/recordPage'
 import { errorText } from '@/documentos/api'
 import { documentRoute } from '@/documentos/registry'
 import {
@@ -34,7 +35,11 @@ export function correoApi(method, args = {}) {
 export const borrador = (doctype, name, plantilla) =>
   correoApi('borrador', { doctype, name, plantilla })
 export const enviar = (args) => correoApi('enviar', args)
-export const hilo = (doctype, name) => correoApi('hilo', { doctype, name })
+// A record page's one read carries the first one (utils/recordPage).
+export const hilo = async (doctype, name) => {
+  const hit = await pageRead(`${SERVICE}.hilo`, { doctype, name })
+  return hit ? hit.data : correoApi('hilo', { doctype, name })
+}
 export const bandeja = (args = {}) => correoApi('bandeja', args)
 export const mensaje = (name) => correoApi('mensaje', { name })
 export const marcarLeido = (name, leido = 1) =>

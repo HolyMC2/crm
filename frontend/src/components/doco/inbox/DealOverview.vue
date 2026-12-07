@@ -300,6 +300,7 @@
 <script setup>
 import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { createResource } from 'frappe-ui'
+import { DEAL_OVERVIEW_FIELDS, pageRead } from '@/utils/recordPage'
 import { usersStore } from '@/stores/users'
 import { statusesStore } from '@/stores/statuses'
 import {
@@ -346,18 +347,7 @@ const record = createResource({
   params: {
     doctype: 'CRM Deal',
     filters: props.name,
-    fieldname: [
-      'deal_name',
-      'status',
-      'deal_owner',
-      'currency',
-      'expected_deal_value',
-      'expected_closure_date',
-      'next_activity_task',
-      'next_activity_title',
-      'next_activity_at',
-      'next_activity_type',
-    ],
+    fieldname: DEAL_OVERVIEW_FIELDS,
   },
 })
 // Shared with the deal header's chips (composables/dealRepairs): one read per deal.
@@ -402,8 +392,18 @@ function dateLabel(value) {
 // The first read leaves alone what the deal header already asked for (the
 // sales summary, the repair orders); a refresh asks again.
 function refresh({ first = false } = {}) {
-  record.fetch()
-  amounts.fetch()
+  if (first) {
+    // Deal 360's page read carries both on the first open (utils/recordPage).
+    seed(record, 'frappe.client.get_value', {
+      doctype: 'CRM Deal',
+      filters: props.name,
+      fieldname: DEAL_OVERVIEW_FIELDS,
+    })
+    seed(amounts, 'crm.pipeline.api.get_deal_amounts', { names: [props.name] })
+  } else {
+    record.fetch()
+    amounts.fetch()
+  }
   if (hasTaller.value) loadDealRepairs(props.name, { force: !first })
   if (!salesDocsEnabled.value) return
   if (first) ensureSalesSummary(props.name)
@@ -431,6 +431,15 @@ watch(nextStepChanged, (change) => {
   record.fetch()
   reloadQueue()
 })
+function seed(resource, method, params) {
+  resource.loading = true
+  pageRead(method, params).then((hit) => {
+    if (hit) {
+      resource.setData(hit.data)
+      resource.loading = false
+    } else resource.fetch()
+  })
+}
 onMounted(() => refresh({ first: true }))
 watch(hasTaller, (enabled) => {
   if (enabled && record.data) loadDealRepairs(props.name)

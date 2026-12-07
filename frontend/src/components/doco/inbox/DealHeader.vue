@@ -531,6 +531,11 @@ import {
 } from '@/composables/inbox'
 import { pipelineStages } from '@/utils/pipelineStages'
 import {
+  DEAL_HEADER_FIELDS,
+  LEAD_HEADER_FIELDS,
+  pageRead,
+} from '@/utils/recordPage'
+import {
   ensureSalesSummary,
   salesOutstanding,
   salesRollup,
@@ -599,26 +604,33 @@ const queueRow = computed(
 )
 const dealFetch = createResource({ url: 'frappe.client.get_value' })
 const leadFetch = createResource({ url: 'frappe.client.get_value' })
+// Deal 360's page read (utils/recordPage) carries this read on the first open;
+// after that, or anywhere else, the resource asks.
+function seeded(resource, params) {
+  const deal = activeDeal.value
+  resource.loading = true
+  pageRead('frappe.client.get_value', {
+    ...params,
+    fieldname: JSON.parse(params.fieldname),
+  }).then((hit) => {
+    if (deal !== activeDeal.value) return
+    if (hit) {
+      resource.data = hit.data
+      resource.loading = false
+    } else resource.submit(params)
+  })
+}
 watch(
   [activeDeal, queueRow],
   () => {
     if (!activeDeal.value) return // in queue → no fetch needed
     const isD = activeDealDoctype.value === 'CRM Deal'
-    dealFetch.submit({
+    seeded(dealFetch, {
       doctype: activeDealDoctype.value,
       filters: activeDeal.value,
       fieldname: JSON.stringify(
         isD
-          ? [
-              'deal_name',
-              'status',
-              'lead',
-              'mobile_no',
-              'first_name',
-              'lead_name',
-              'deal_owner',
-              'pipeline',
-            ]
+          ? DEAL_HEADER_FIELDS
           : [
               'status',
               'mobile_no',
@@ -637,15 +649,10 @@ watch(
   () => dealFetch.data?.lead,
   (lead) =>
     lead &&
-    leadFetch.submit({
+    seeded(leadFetch, {
       doctype: 'CRM Lead',
       filters: lead,
-      fieldname: JSON.stringify([
-        'lead_score',
-        'score_grade',
-        'lead_name',
-        'mobile_no',
-      ]),
+      fieldname: JSON.stringify(LEAD_HEADER_FIELDS),
     }),
 )
 const row = computed(() => {
@@ -714,8 +721,10 @@ const pipelines = createResource({
   url: 'crm.pipeline.api.get_pipelines',
   params: { include_archived: true },
   cache: 'crm-pipelines',
-  auto: true,
 })
+pageRead('crm.pipeline.api.get_pipelines', { include_archived: true }).then(
+  (hit) => (hit ? pipelines.setData(hit.data) : pipelines.fetch()),
+)
 const visibleStages = computed(
   () =>
     (isDeal.value &&
@@ -770,12 +779,23 @@ watch(
   activeDeal,
   (d) => {
     if (!d) return
-    lastInbound.filters = {
+    const filters = {
       reference_doctype: activeDealDoctype.value,
       reference_name: d,
       type: 'Incoming',
     }
-    lastInbound.reload()
+    lastInbound.filters = filters
+    pageRead('frappe.client.get_list', {
+      doctype: 'WhatsApp Message',
+      fields: ['creation'],
+      filters,
+      order_by: 'creation desc',
+      limit_page_length: 1,
+    }).then((hit) => {
+      if (d !== activeDeal.value) return
+      if (hit) lastInbound.data = hit.data
+      else lastInbound.reload()
+    })
   },
   { immediate: true },
 )

@@ -948,6 +948,7 @@ import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { loadTimeline } from '@/components/documentos/timeline'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { call, toast } from 'frappe-ui'
+import { loadContactPage, pageRead } from '@/utils/recordPage'
 import {
   AppBar,
   BottomSheet,
@@ -1218,9 +1219,12 @@ async function loadDone() {
   const source = sourceRef(selectedSource.value || nativeRoute.value)
   try {
     const pages = await Promise.all(
-      ['Closed', 'Cancelled'].map((status) =>
-        contactosApi('list_followups', { ...source, status }),
-      ),
+      ['Closed', 'Cancelled'].map(async (status) => {
+        // The record page's one read carries the first ones (utils/recordPage).
+        const args = { ...source, status }
+        const hit = await pageRead('doco.contactos.api.list_followups', args)
+        return hit ? hit.data : contactosApi('list_followups', args)
+      }),
     )
     if (own !== doneGeneration) return
     const rows = pages.flatMap((page) =>
@@ -1442,6 +1446,9 @@ let generation = 0,
   taskGeneration = 0
 async function reload({ freshBoot = false } = {}) {
   const own = ++generation
+  // Every read of the page in one round trip (two halves), before its parts
+  // mount; each part takes its answer from it (utils/recordPage).
+  if (!freshBoot) loadContactPage(nativeRoute.value)
   loading.value = true
   error.value = null
   try {

@@ -115,6 +115,7 @@
 import SectionAvailability from '@/components/doco/contact/SectionAvailability.vue'
 import { computed, defineComponent, h } from 'vue'
 import { createResource } from 'frappe-ui'
+import { pageRead } from '@/utils/recordPage'
 import { KpiGrid, KpiTile } from '@/components/ui'
 import { sourceHref } from '@/utils/shellRoutes'
 
@@ -127,7 +128,18 @@ const resource = createResource({
   params: { contact: props.docname, customer: props.selectedCustomer || null },
   // No persistent cache: private amounts/records must never render for another
   // selected account or user before the server re-authorizes them.
-  auto: true,
+})
+// The contact page's one read carries the first one (utils/recordPage); the
+// answer is this user's, read on this open.
+resource.loading = true
+pageRead('doco_marketing.api.contact360.get_contact_overview', {
+  contact: props.docname,
+  customer: props.selectedCustomer || null,
+}).then((hit) => {
+  if (hit) {
+    resource.setData(hit.data)
+    resource.loading = false
+  } else resource.fetch()
 })
 const data = computed(() => resource.data || null)
 const rollups = computed(() => data.value?.rollup?.by_currency || [])

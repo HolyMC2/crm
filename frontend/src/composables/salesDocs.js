@@ -6,6 +6,7 @@
 import { computed } from 'vue'
 import { call, createResource } from 'frappe-ui'
 import { salesDocsEnabled } from '@/composables/inbox'
+import { pageRead } from '@/utils/recordPage'
 
 export const salesSummary = createResource({
   url: 'doco_marketing.api.sales_docs.get_deal_sales_summary',
@@ -17,7 +18,17 @@ export function ensureSalesSummary(deal) {
   if (loadedFor === deal) return
   loadedFor = deal
   salesSummary.data = null
-  salesSummary.submit({ deal })
+  salesSummary.loading = true
+  // Deal 360's page read carries the first one (utils/recordPage).
+  pageRead('doco_marketing.api.sales_docs.get_deal_sales_summary', {
+    deal,
+  }).then((hit) => {
+    if (loadedFor !== deal) return
+    if (hit) {
+      salesSummary.data = hit.data
+      salesSummary.loading = false
+    } else salesSummary.submit({ deal })
+  })
 }
 // erp realtime ping / manual refresh. With a deal argument it re-targets first.
 export function reloadSalesSummary(deal) {

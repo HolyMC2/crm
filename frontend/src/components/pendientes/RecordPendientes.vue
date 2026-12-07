@@ -134,6 +134,7 @@
 <script setup>
 import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { pageRead } from '@/utils/recordPage'
 import { Button } from 'frappe-ui'
 import { shellBoot } from '@/composables/muelleShell'
 import {
@@ -211,10 +212,13 @@ async function reload() {
   problem.value = ''
   refused.value = false
   try {
-    const answer = await pendientesApi('on_record', {
+    const args = {
       reference_type: props.referenceType,
       reference_name: props.referenceName,
-    })
+    }
+    // The record page's one read carries the first one (utils/recordPage).
+    const hit = await pageRead('doco.pendientes.api.on_record', args)
+    const answer = hit ? hit.data : await pendientesApi('on_record', args)
     // A record that can't hold pendientes (a Note, a Desk record) hides the card.
     refused.value = answer.linkable === false
     all.value = answer

@@ -75,6 +75,7 @@
 <script setup>
 import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { pageRead } from '@/utils/recordPage'
 import { shellBoot } from '@/composables/muelleShell'
 import {
   proyectoRoute,
@@ -149,10 +150,13 @@ async function load() {
   if (!props.referenceName || !pendientes.value?.enabled) return
   const current = ++generation
   try {
-    const answer = await proyectosApi('de_registro', {
+    const args = {
       reference_type: props.referenceType,
       reference_name: props.referenceName,
-    })
+    }
+    // The record page's one read carries the first one (utils/recordPage).
+    const hit = await pageRead('doco.proyectos.api.de_registro', args)
+    const answer = hit ? hit.data : await proyectosApi('de_registro', args)
     if (current !== generation) return
     rows.value = answer?.rows || []
     mayCreate.value = Boolean(answer?.can_create)

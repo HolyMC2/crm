@@ -920,7 +920,10 @@ describe('paneStates', () => {
     })
 
     it('offers a retry when the check fails for another reason', async () => {
-      context.call.mockRejectedValueOnce(new Error('network'))
+      // The page read and the check behind it both fail.
+      context.call
+        .mockRejectedValueOnce(new Error('network'))
+        .mockRejectedValueOnce(new Error('network'))
       const el = mount(Deal360, { dealId: 'CRM-DEAL-3' })
       await flush()
       const pane = el.querySelector('[data-pane-state="error"]')
@@ -929,6 +932,20 @@ describe('paneStates', () => {
       pane.querySelector('button').click()
       await flush()
       expect(el.querySelector('[data-workspace]')).not.toBeNull()
+    })
+
+    it("takes the page read's verdict without a second check", async () => {
+      context.call.mockImplementation(async (method) =>
+        method === 'crm.api.record_page.deal'
+          ? { state: 'missing', reads: [] }
+          : { name: 'CRM-DEAL-4' },
+      )
+      const el = mount(Deal360, { dealId: 'CRM-DEAL-4' })
+      await flush()
+      expect(el.querySelector('[data-pane-state]')).not.toBeNull()
+      expect(context.call.mock.calls.map((c) => c[0])).toEqual([
+        'crm.api.record_page.deal',
+      ])
     })
   })
 })

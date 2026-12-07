@@ -110,6 +110,7 @@ import { computed, ref, watch } from 'vue'
 import { Button, Dialog, call, toast } from 'frappe-ui'
 import LucideCalendarClock from '~icons/lucide/calendar-clock'
 import { touchLabel, nextTouchLabel } from '@/utils/cadenceStatus'
+import { pageRead } from '@/utils/recordPage'
 
 const props = defineProps({
   // cadences are 1:1 on a CRM Deal; the chip self-hides for leads/other refs.
@@ -143,9 +144,17 @@ async function loadStatus() {
     return
   }
   try {
-    status.value = (await call('doco_marketing.api.cadence.enrollment_status', {
-      deal: props.name,
-    })) || { active: false }
+    // Deal 360's page read carries the first one (utils/recordPage).
+    const args = { deal: props.name }
+    const hit = await pageRead(
+      'doco_marketing.api.cadence.enrollment_status',
+      args,
+    )
+    status.value = (hit
+      ? hit.data
+      : await call('doco_marketing.api.cadence.enrollment_status', args)) || {
+      active: false,
+    }
   } catch (e) {
     status.value = { active: false } // 403 on an unreadable deal → chip just hides its state
   }

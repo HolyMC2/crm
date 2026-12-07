@@ -99,6 +99,7 @@ import { useFormKeys } from '@/composables/pageKeys'
 import { isTypingTarget } from '@/vendor/muelle-shell/contracts'
 import { swipeBackHandlers } from '@/composables/swipeBack'
 import { call } from 'frappe-ui'
+import { dealPageState, loadDealPage } from '@/utils/recordPage'
 import PaneState from '@/components/shell/PaneState.vue'
 import {
   activeDeal,
@@ -130,10 +131,18 @@ watch(
 // Is the deal there and readable? One small check beside the workspace's own
 // loads (they render meanwhile); only a definite answer replaces the page.
 const dealState = ref('ok') // ok | missing | denied | error
+// The page's reads in one round trip (utils/recordPage), started before the
+// workspace's parts mount: each takes its answer from it.
+loadDealPage(String(props.dealId || route.params.dealId || ''))
 async function checkDeal() {
   const id = String(props.dealId || route.params.dealId || '')
   if (!id) return
   dealState.value = 'ok'
+  const verdict = await dealPageState(id)
+  if (verdict) {
+    dealState.value = verdict
+    return
+  }
   try {
     const row = await call('frappe.client.get_value', {
       doctype: 'CRM Deal',

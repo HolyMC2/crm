@@ -2,6 +2,7 @@
 // both asked for them on every deal opened, two requests for one answer.
 import { reactive } from 'vue'
 import { call } from 'frappe-ui'
+import { pageRead } from '@/utils/recordPage'
 
 const state = reactive({ deal: null, data: null, loading: false, error: null })
 let seq = 0
@@ -29,7 +30,13 @@ export async function loadDealRepairs(deal, { force = false } = {}) {
   state.loading = true
   state.error = null
   try {
-    const rows = await call('frappe.client.get_list', params(deal))
+    // Deal 360's page read carries the first one (utils/recordPage).
+    const hit = force
+      ? null
+      : await pageRead('frappe.client.get_list', params(deal))
+    const rows = hit
+      ? hit.data
+      : await call('frappe.client.get_list', params(deal))
     if (mine === seq) state.data = rows || []
   } catch (error) {
     if (mine === seq) state.error = error

@@ -1,0 +1,159 @@
+// One read per record page (utils/recordPage): a part takes its read from the
+// page once, asks its own endpoint when the page has none, and the contact's
+// record half never waits for the slower rest.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const mocks = vi.hoisted(() => ({ call: vi.fn() }))
+vi.mock('frappe-ui', () => ({ call: mocks.call }))
+
+import {
+  dealPageState,
+  loadContactPage,
+  loadDealPage,
+  pageRead,
+  recordLoaders,
+  resetRecordPages,
+  stableText,
+} from '@/utils/recordPage'
+import { loadDealRepairs, dealRepairs } from '@/composables/dealRepairs'
+
+const deferred = () => {
+  let resolve
+  const promise = new Promise((r) => (resolve = r))
+  return { promise, resolve }
+}
+const read = (method, args, data, ok = true) => ({
+  method,
+  args,
+  ok,
+  ...(ok ? { data } : { denied: true }),
+})
+
+let clock = 1000
+beforeEach(() => {
+  clock = 1000
+  resetRecordPages(() => clock)
+  mocks.call.mockReset()
+})
+afterEach(() => resetRecordPages())
+
+describe('recordPage', () => {
+  it('matches arguments whatever their key order', () => {
+    expect(stableText({ b: 1, a: [{ d: 2, c: 3 }] })).toBe(
+      stableText({ a: [{ c: 3, d: 2 }], b: 1 }),
+    )
+  })
+
+  it('answers a part once from the page, then the part asks again', async () => {
+    mocks.call.mockResolvedValueOnce({
+      state: 'ok',
+      reads: [
+        read('crm.pipeline.api.get_deal_amounts', { names: ['D1'] }, { x: 1 }),
+      ],
+    })
+    loadDealPage('D1')
+    expect(mocks.call).toHaveBeenCalledWith('crm.api.record_page.deal', {
+      name: 'D1',
+    })
+    const args = { names: ['D1'] }
+    expect(await pageRead('crm.pipeline.api.get_deal_amounts', args)).toEqual({
+      data: { x: 1 },
+    })
+    expect(await pageRead('crm.pipeline.api.get_deal_amounts', args)).toBe(null)
+  })
+
+  it('leaves refused, missing and stale reads to the part', async () => {
+    mocks.call.mockResolvedValueOnce({
+      state: 'ok',
+      reads: [read('doco.pendientes.api.on_record', { a: 1 }, null, false)],
+    })
+    loadDealPage('D2')
+    expect(await pageRead('doco.pendientes.api.on_record', { a: 1 })).toBe(null)
+    expect(await pageRead('doco.pendientes.api.on_record', { a: 2 })).toBe(null)
+    expect(await pageRead('not.on.the.page', {})).toBe(null)
+    mocks.call.mockResolvedValueOnce({
+      state: 'ok',
+      reads: [read('doco.proyectos.api.de_registro', { a: 1 }, 'old')],
+    })
+    loadDealPage('D3')
+    clock += 60000
+    expect(await pageRead('doco.proyectos.api.de_registro', { a: 1 })).toBe(
+      null,
+    )
+  })
+
+  it('a failed page read sends every part to its own endpoint', async () => {
+    mocks.call.mockRejectedValueOnce(new Error('offline'))
+    loadDealPage('D4')
+    expect(await pageRead('crm.pipeline.api.get_pipelines', {})).toBe(null)
+    expect(await dealPageState('D4')).toBe(null)
+  })
+
+  it("gives Deal 360's verdict and joins a running read", async () => {
+    mocks.call.mockResolvedValueOnce({ state: 'denied', reads: [] })
+    loadDealPage('D5')
+    recordLoaders['Deal 360']({ dealId: 'D5' })
+    expect(mocks.call).toHaveBeenCalledTimes(1)
+    expect(await dealPageState('D5')).toBe('denied')
+    expect(await dealPageState('other')).toBe(null)
+  })
+
+  it("the contact's record half answers before the rest", async () => {
+    const head = deferred()
+    const rest = deferred()
+    mocks.call.mockImplementation((method, params) =>
+      params.parts === 'record' ? head.promise : rest.promise,
+    )
+    recordLoaders.Contacto({ source: 'contact', name: 'C1' })
+    expect(mocks.call.mock.calls.map((c) => c[1].parts)).toEqual([
+      'record',
+      'rest',
+    ])
+    const args = { source: 'contact', name: 'C1' }
+    const record = pageRead('doco.contactos.api.get_record', args)
+    head.resolve({
+      state: 'ok',
+      reads: [read('doco.contactos.api.get_record', args, { name: 'C1' })],
+    })
+    expect(await record).toEqual({ data: { name: 'C1' } })
+    const timeline = pageRead('crm.api.documentos.timeline', {
+      doctype: 'Contact',
+      name: 'C1',
+    })
+    rest.resolve({
+      state: 'ok',
+      reads: [
+        read(
+          'crm.api.documentos.timeline',
+          { doctype: 'Contact', name: 'C1' },
+          [],
+        ),
+      ],
+    })
+    expect(await timeline).toEqual({ data: [] })
+    expect(loadContactPage({ name: 'C1' })).toBeInstanceOf(Promise)
+    expect(mocks.call).toHaveBeenCalledTimes(2)
+  })
+
+  it("Deal 360's repair orders come from the page, a refresh asks", async () => {
+    const args = {
+      doctype: 'Repair Order',
+      filters: { crm_deal: 'D6' },
+      fields: ['name', 'device_model', 'status', 'quote_amount', 'balance_due'],
+      order_by: 'creation desc',
+      limit_page_length: 20,
+    }
+    mocks.call.mockResolvedValueOnce({
+      state: 'ok',
+      reads: [read('frappe.client.get_list', args, [{ name: 'RO-1' }])],
+    })
+    loadDealPage('D6')
+    await loadDealRepairs('D6')
+    expect(dealRepairs('D6').data).toEqual([{ name: 'RO-1' }])
+    expect(mocks.call).toHaveBeenCalledTimes(1)
+    mocks.call.mockResolvedValueOnce([{ name: 'RO-2' }])
+    await loadDealRepairs('D6', { force: true })
+    expect(mocks.call).toHaveBeenLastCalledWith('frappe.client.get_list', args)
+    expect(dealRepairs('D6').data).toEqual([{ name: 'RO-2' }])
+  })
+})

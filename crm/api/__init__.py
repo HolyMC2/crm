@@ -1,3 +1,5 @@
+import time
+
 import frappe
 from bs4 import BeautifulSoup
 from frappe import _
@@ -71,23 +73,39 @@ def check_app_permission():
 	try:
 		if "crm" not in frappe.get_installed_apps():
 			return False
-		expected = set(frappe.get_module_list("crm"))
-		actual = set(frappe.get_all("Module Def", filters={"app_name": "crm"}, pluck="module_name"))
-		if "FCRM" not in expected or not expected <= actual:
-			_module_permission_incident()
-			return False
+		fresh = not _inventory_recently_complete()
+		if fresh:
+			expected = set(frappe.get_module_list("crm"))
+			actual = set(frappe.get_all("Module Def", filters={"app_name": "crm"}, pluck="module_name"))
+			if "FCRM" not in expected or not expected <= actual:
+				_module_permission_incident()
+				return False
 		blocked = set(frappe.get_cached_doc("User", "Administrator").get_blocked_modules())
 		blocked.update(frappe.get_cached_doc("User", frappe.session.user).get_blocked_modules())
 	except Exception:
 		_module_permission_incident()
 		return False
 
-	# Recovery resets the incident latch; Redis health never grants permissions.
-	try:
-		frappe.cache.delete_value("crm:app_permission:inventory_unavailable")
-	except Exception:
-		pass
+	if fresh:
+		_INVENTORY_COMPLETE[frappe.local.site] = time.monotonic() + INVENTORY_MEMO_S
+		# Recovery resets the incident latch; Redis health never grants permissions.
+		try:
+			frappe.cache.delete_value("crm:app_permission:inventory_unavailable")
+		except Exception:
+			pass
 	return "FCRM" not in blocked
+
+
+# A complete module inventory, once verified, holds for this many seconds in this
+# process: many permission checks run per request (a contact's overview asked it
+# 30 times, one Module Def query each). Roles and blocked modules are still read
+# on every call; only the inventory, which changes with a migrate, is remembered.
+INVENTORY_MEMO_S = 30
+_INVENTORY_COMPLETE: dict[str, float] = {}
+
+
+def _inventory_recently_complete() -> bool:
+	return _INVENTORY_COMPLETE.get(frappe.local.site, 0) > time.monotonic()
 
 
 def _module_permission_incident():

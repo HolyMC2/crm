@@ -4,6 +4,7 @@ import { errorText } from '@/utils/errorText'
 import { call, toast } from 'frappe-ui'
 import { reactive } from 'vue'
 import { API, addPayload, editPayload } from './memoria'
+import { pageRead } from '@/utils/recordPage'
 
 export function useMemorias(args) {
   const state = reactive({
@@ -24,7 +25,9 @@ export function useMemorias(args) {
     const params = args()
     if (!params) return
     try {
-      const got = await call(`${API}.listar`, params)
+      // A record page's one read carries the first one (utils/recordPage).
+      const hit = await pageRead(`${API}.listar`, params)
+      const got = hit ? hit.data : await call(`${API}.listar`, params)
       Object.assign(state, {
         rows: got?.rows || [],
         money: Boolean(got?.money),

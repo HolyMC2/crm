@@ -119,6 +119,7 @@ import { RouterLink, useRouter } from 'vue-router'
 import { call } from 'frappe-ui'
 import { relativeAge } from '@/utils/reviewCardFormat'
 import { afterThread } from '@/utils/threadGate'
+import { pageRead } from '@/utils/recordPage'
 
 // Rows come from conversation_threads.list_for_reference: a materialized
 // conversation (name set) opens directly; a thread only implied by the record's
@@ -152,10 +153,15 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const result = await call(
-      'crm.api.conversation_threads.list_for_reference',
-      { doctype: props.doctype, name: props.name, cursor: cursor.value },
-    )
+    const method = 'crm.api.conversation_threads.list_for_reference'
+    const args = {
+      doctype: props.doctype,
+      name: props.name,
+      cursor: cursor.value,
+    }
+    // Deal 360's page read carries the first page (utils/recordPage).
+    const hit = await pageRead(method, args)
+    const result = hit ? hit.data : await call(method, args)
     items.value.push(...result.items)
     cursor.value = result.next_cursor
   } catch {

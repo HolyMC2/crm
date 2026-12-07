@@ -2,6 +2,7 @@ import { computed, watch } from 'vue'
 import { createResource } from 'frappe-ui'
 import { addonAvailable } from '@/utils/crmCapabilities'
 import { purgeContact360Cache } from '@/utils/contactos'
+import { pageRead } from '@/utils/recordPage'
 
 // Retire payloads an older build persisted in IndexedDB (once per page load).
 let legacyPurge = null
@@ -26,7 +27,18 @@ export function useContact360Tabs(options = {}) {
   watch(
     enabled,
     (available) => {
-      if (available) sections.fetch()
+      if (!available) return
+      // The contact page's one read carries the first one (utils/recordPage).
+      sections.loading = true
+      pageRead(
+        'doco_marketing.api.contact360.get_contact360_sections',
+        options.contact ? { contact: options.contact } : {},
+      ).then((hit) => {
+        if (hit) {
+          sections.setData(hit.data)
+          sections.loading = false
+        } else sections.fetch()
+      })
     },
     { immediate: true },
   )

@@ -1,4 +1,5 @@
 import { computed, ref, toValue, watch } from 'vue'
+import { pageRead } from '@/utils/recordPage'
 import {
   callError,
   contactScope,
@@ -88,9 +89,16 @@ export function readRecord(ref, { fresh = false } = {}) {
   const hit = contactosReads.get(key)
   if (!fresh && hit && Date.now() - hit.at < RECORD_FRESH_MS)
     return Promise.resolve(hit.value)
-  return contactosReads.load(key, () => contactosApi('get_record', args), {
-    fresh,
-  })
+  // The record page's one read carries the first one (utils/recordPage).
+  return contactosReads.load(
+    key,
+    () =>
+      (fresh
+        ? Promise.resolve(null)
+        : pageRead('doco.contactos.api.get_record', args)
+      ).then((hit) => (hit ? hit.data : contactosApi('get_record', args))),
+    { fresh },
+  )
 }
 export function prefetchRecord(ref) {
   readRecord(ref).catch(() => {})
@@ -186,7 +194,11 @@ export function useContactosBootstrap() {
     try {
       boot.value = await contactosReads.load(
         contactosReadKey('bootstrap'),
-        () => contactosApi('bootstrap'),
+        () =>
+          (fresh
+            ? Promise.resolve(null)
+            : pageRead('doco.contactos.api.bootstrap', {})
+          ).then((hit) => (hit ? hit.data : contactosApi('bootstrap'))),
         { fresh },
       )
     } catch (e) {

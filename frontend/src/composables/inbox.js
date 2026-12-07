@@ -11,6 +11,7 @@ import { ADDON_APP, hasApp, loadCapabilities } from '@/utils/crmCapabilities'
 import { installNetworkRecovery } from '@/utils/networkRecovery'
 import { REPLY_TAB, nextReplyRow } from '@/utils/atencion'
 import { answerCache } from '@/utils/answerCache'
+import { pageRead } from '@/utils/recordPage'
 // inboxPanes reaches the panes only through here, so it rides this chunk
 // instead of splitting a file off every route that loads the inbox state.
 import { inboxPanes, ROOM_W } from '@/utils/inboxPanes'
@@ -531,7 +532,29 @@ export function loadAutoAckForConvo(doctype, name) {
     autoAckForConvo.data = []
     return
   }
-  autoAckForConvo.submit({ reference_doctype: doctype, reference_name: name })
+  const args = { reference_doctype: doctype, reference_name: name }
+  fromPage(
+    autoAckForConvo,
+    'doco_marketing.api.auto_reply.pending_for_ref',
+    args,
+  )
+}
+
+// Deal 360's page read (utils/recordPage) may carry a read already: take it,
+// else ask. A late answer for a conversation no longer open is dropped.
+function fromPage(resource, method, args) {
+  resource.loading = true
+  pageRead(method, args).then((hit) => {
+    if (
+      args.reference_name !== activeDeal.value ||
+      args.reference_doctype !== activeDealDoctype.value
+    )
+      return
+    if (hit) {
+      resource.data = hit.data
+      resource.loading = false
+    } else resource.submit(args)
+  })
 }
 export const activeCommentPost = ref(null) // post_id of the open comment group (3rd middle-pane mode)
 // Omnichannel inbox tabs (Meta-style): which channel view the left pane shows.
@@ -1158,7 +1181,7 @@ export function loadContactCard() {
     contactCard.data = null
     return
   }
-  contactCard.submit({
+  fromPage(contactCard, 'doco_marketing.api.inbox.get_contact_card', {
     reference_doctype: activeDealDoctype.value,
     reference_name: activeDeal.value,
   })
