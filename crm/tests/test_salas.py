@@ -28,6 +28,9 @@ DUENO = "salas-dueno@example.invalid"
 
 BOT = "salas-bot@example.invalid"
 
+# the owner who also buys and hires: reads suppliers and workers
+COMPRAS = "salas-compras@example.invalid"
+
 ASSISTANT = {"user": BOT, "name": "Asistente"}
 
 
@@ -616,6 +619,7 @@ class TestSalas(IntegrationTestCase):
 			)
 		)
 		frappe.set_user("Administrator")
+		ensure_user(COMPRAS, roles=("System Manager", "Sales User", "Purchase User", "HR User"))
 		supplier = outside_party(
 			"Supplier", f"Refacciones {tag}", phone="+52 667 123 4567", email="ventas@refa.example"
 		)
@@ -630,7 +634,7 @@ class TestSalas(IntegrationTestCase):
 		)
 		worker = outside_party("Employee", f"Chalán {tag}", phone="6671112233")
 		doc = note(ANA, public=1)
-		frappe.set_user(DUENO)
+		frappe.set_user(COMPRAS)
 		room = api.open_for_record("Note", doc.name)["room"]
 		api.add_member(room, BETO)
 		with self.assertRaises(frappe.PermissionError):
@@ -643,7 +647,7 @@ class TestSalas(IntegrationTestCase):
 			api.add_outside(
 				room, "Supplier", supplier, "WhatsApp", "526671234567"
 			)  # Ana does not run the room
-		frappe.set_user(DUENO)
+		frappe.set_user(COMPRAS)
 		with self.assertRaises(frappe.ValidationError):
 			api.add_outside(
 				room, "Supplier", supplier, "WhatsApp", "5299999999"
@@ -680,7 +684,7 @@ class TestSalas(IntegrationTestCase):
 		# the answer lands under their name, tells who asked, and counts as new for the others
 		frappe.set_user("Administrator")
 		answer = outside.post_from(
-			refa["member"], body="Sí, $800", client_id="wa:1", reply_to=posted["name"], mention=DUENO
+			refa["member"], body="Sí, $800", client_id="wa:1", reply_to=posted["name"], mention=COMPRAS
 		)
 		self.assertEqual(outside.post_from(refa["member"], body="Sí, $800", client_id="wa:1"), answer)
 		frappe.set_user(BETO)
@@ -691,12 +695,12 @@ class TestSalas(IntegrationTestCase):
 		)
 		self.assertTrue(
 			frappe.db.exists(
-				"Notification Log", {"for_user": DUENO, "document_name": room, "type": "Mention"}
+				"Notification Log", {"for_user": COMPRAS, "document_name": room, "type": "Mention"}
 			)
 		)
 
 		# a worker's phone sends the code, the admin says yes: reached without review while the owner allows it
-		frappe.set_user(DUENO)
+		frappe.set_user(COMPRAS)
 		with patch.object(outside, "_qr", return_value=None):
 			code = api.outside_code(room, chalan["member"])["code"]
 		self.assertEqual(outside.propose(f"hola {code}", "523330000000"), chalan["member"])
