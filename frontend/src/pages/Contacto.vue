@@ -54,7 +54,8 @@
     <div v-if="loading && !record" class="c-loading" role="status">
       Abriendo ficha…
     </div>
-    <template v-if="record">
+    <div v-if="record" class="contents" :inert="copy || null">
+      <RecordCopy :copy="copy" />
       <div class="c-record-title">
         <div
           class="c-avatar c-avatar-large"
@@ -939,7 +940,7 @@
         {{ doneMessage
         }}<Button label="Volver a la lista" variant="ghost" @click="back" />
       </div>
-    </template>
+    </div>
   </ContactosLayout>
 </template>
 <script setup>
@@ -958,6 +959,8 @@ import { isMobile as isPhone } from '@/composables/breakpoint'
 import { initials } from '@/utils/display'
 import CapturarDocumentoButton from '@/components/captura/CapturarDocumentoButton.vue'
 import ContactosLayout from '@/components/contactos/ContactosLayout.vue'
+import RecordCopy from '@/components/shell/RecordCopy.vue'
+import { loadRecord } from '@/utils/recordPrefetch'
 import IdentityEditor from '@/components/contactos/IdentityEditor.vue'
 import AddressEditor from '@/components/contactos/AddressEditor.vue'
 import FollowupEditor from '@/components/contactos/FollowupEditor.vue'
@@ -1040,6 +1043,8 @@ const ProveedorCondiciones = defineAsyncComponent(
 const route = useRoute(),
   router = useRouter()
 const record = ref(null),
+  // The saved copy is on screen while the fresh read runs: nothing acts on it.
+  copy = ref(false),
   error = ref(null),
   loading = ref(false),
   selectedKey = ref(''),
@@ -1441,11 +1446,21 @@ async function reload({ freshBoot = false } = {}) {
   error.value = null
   try {
     // The record does not depend on the boot: both are asked for at once.
+    const target = nativeRoute.value
     const [result] = await Promise.all([
-      readRecord(nativeRoute.value, { fresh: freshBoot }),
+      // The last copy paints while the read runs (utils/recordPrefetch.js).
+      loadRecord('Contacto', target, {
+        read: () => readRecord(target, { fresh: freshBoot }),
+        paint: (saved) => {
+          if (own !== generation || record.value) return
+          record.value = saved
+          copy.value = true
+        },
+      }),
       freshBoot ? reloadBoot() : ensureBoot(),
     ])
     if (own !== generation) return
+    copy.value = false
     record.value = result
     openTasks.value = result.followups?.rows || []
     selectedKey.value = `${result.doctype || result.refs?.find((r) => r.name === result.name)?.doctype}:${result.name}`
@@ -1466,6 +1481,7 @@ async function reload({ freshBoot = false } = {}) {
     loadDone()
   } catch (e) {
     if (own === generation) {
+      copy.value = false
       error.value = e
       record.value = null
       followups.value = []

@@ -58784,3 +58784,11 @@ msgstr "No se pudo"
 #: frontend/src/components/pendientes/ApprovalList.vue
 msgid "It did not go through: {0}"
 msgstr "No se hizo: {0}"
+
+#: frontend/src/components/shell/RecordCopy.vue
+msgid "Saved copy, updating…"
+msgstr "Copia guardada, actualizando…"
+
+#: frontend/src/components/shell/RecordCopy.vue
+msgid "Saved copy, updating… Amounts may change."
+msgstr "Copia guardada, actualizando… Los importes pueden cambiar."

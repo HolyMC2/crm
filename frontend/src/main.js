@@ -13,6 +13,8 @@ import { initSocket } from './socket'
 import router from './router'
 import { setAppRouter } from './utils/appRouter'
 import { listenForPushNavigation } from './utils/pushNavigate'
+import { installRecordPrefetch } from './utils/recordPrefetch'
+import './utils/recordLoaders'
 import { installTelemetry } from './utils/startupTelemetry'
 import {
   loadWholeDictionary,
@@ -151,6 +153,8 @@ if (import.meta.env.DEV) {
 // Push click → open the conversation in THIS tab. The SW cannot navigate a page it
 // does not control (scope trap below), so it posts the URL and we route in-app.
 listenForPushNavigation(router)
+// A finger on a row starts its record's read (utils/recordPrefetch.js).
+installRecordPrefetch(router)
 watchInstallPrompt()
 
 if (!import.meta.env.DEV) installSilentUpdate(router, import.meta.url)

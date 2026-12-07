@@ -25,6 +25,12 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Build checks:** entry JS 161.9 KB gzip (budget 180); 11 daily routes within 60 files; nothing precached.
 - **Tests:** the 17 unit files that touch the router, session, onboarding and the persona key pass (1,071 tests). `crmOnboarding.test.js` stubs `utils/appRouter` instead.
 - **Agenda (the lane's first question):** measured, no change needed. On the phone profile on 12-07, the drawer, date picker, a day, an event, and the month and week taps paint in 48–144 ms; on 11-06 they took 330–360 ms.
+## 2026-12-07 — Record pages paint at once (lane tap-instantaneo; not deployed)
+
+- **A tap opens the record with its content:** a finger on a row (`pointerdown`, ~100 ms before the click) starts the record's read and loads the page's code; a mouse resting on a row and the first three rows on screen do too on a good line (`constrainedLine` skips them on phones and slow lines). The page takes that read instead of asking again (`utils/recordPrefetch.js`, loaders in `utils/recordLoaders.js`: Pendiente, Producto, Contacto, Documentos and Inventario records; Deal 360 gets its loader with lane una-lectura's page read).
+- **The last copy paints while the read runs** (`utils/recordCache.js`): this tab's memory in the tap's frame, IndexedDB after a reload. Scoped to site, user and roles like the lists' copies; 24 h, 40 records, 200k characters each; swept on logout and when another user or role set opens the browser; a live change (`list_update`, `doc_update`, `muelle_change`) drops the copy it names; a refused read forgets it.
+- **A copy acts on nothing:** the page is `inert` and its action handlers refuse while it shows, the copy's permissions are off (`can_change`, `actions…allowed/enabled`, contact capabilities), and a bar says «Copia guardada, actualizando…» («… Los importes pueden cambiar.» on documents). Every action still rechecks on the server.
+- **Tests:** `recordCache.test.js` (scope isolation, logout sweep, caps, stale then fresh, prefetch dedupe, refused read, live drop, pointerdown), `recordCopyPage.test.js` (a document's copy inert then replaced; a refused read clears it).
 
 ## 2026-12-07 — Pendientes decides a card in place (lane decidir-puerta, with doco; not deployed)
 

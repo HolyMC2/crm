@@ -55,7 +55,8 @@
         <slot name="leave" />
       </div>
     </section>
-    <template v-else-if="row">
+    <div v-else-if="row" class="contents" :inert="copy || null">
+      <RecordCopy :copy="copy" />
       <header class="mt-3 space-y-2">
         <div class="flex flex-wrap items-center gap-2 text-sm">
           <span
@@ -509,7 +510,7 @@
           />
         </form>
       </section>
-    </template>
+    </div>
     <CompleteDialog
       v-model="completeOpen"
       :row="row"
@@ -541,6 +542,8 @@ import { initials, kindLabel, personName, relativeTime } from '@/utils/display'
 import { proyectoRoute } from '@/composables/useProyectos'
 import CompleteDialog from '@/components/pendientes/CompleteDialog.vue'
 import CreateDialog from '@/components/pendientes/CreateDialog.vue'
+import RecordCopy from '@/components/shell/RecordCopy.vue'
+import { loadRecord } from '@/utils/recordPrefetch'
 import { loadShell, shellBoot } from '@/composables/muelleShell'
 import { formatDay } from '@/utils/contactos'
 import { approvalTarget } from '@/composables/useAprobaciones'
@@ -554,6 +557,7 @@ import {
   pendienteError,
   pendienteRoute,
   pendientesApi,
+  SOURCE_SLUGS,
   priorityLabel,
   referenceTarget,
   reminderText,
@@ -598,7 +602,9 @@ const row = ref(null),
   fileInput = ref(null)
 const boot = computed(() => shellBoot.value?.modules?.pendientes || null)
 const today = computed(() => boot.value?.today || '')
-const busy = computed(() => loading.value || saving.value)
+// The saved copy is on screen while the fresh read runs: nothing acts on it.
+const copy = ref(false)
+const busy = computed(() => loading.value || saving.value || copy.value)
 const canAct = computed(
   () => Boolean(row.value?.can_change) && !row.value?.cancelled,
 )
@@ -696,12 +702,25 @@ async function load() {
   loading.value = true
   problem.value = null
   try {
-    await loadShell().catch(() => null)
-    const response = await pendientesApi('item', {
-      doctype: props.doctype,
-      name: props.name,
-    })
+    const args = { doctype: props.doctype, name: props.name }
+    const response = await loadRecord(
+      'Pendiente',
+      { source: SOURCE_SLUGS[props.doctype], name: props.name },
+      {
+        read: async () => {
+          await loadShell().catch(() => null)
+          return pendientesApi('item', args)
+        },
+        paint: (saved) => {
+          if (current !== generation || row.value) return
+          row.value = saved
+          copy.value = true
+          emit('loaded', saved)
+        },
+      },
+    )
     if (current !== generation) return
+    copy.value = false
     if (response.redirect) {
       emit('redirect', response.redirect)
       return
@@ -714,7 +733,10 @@ async function load() {
     row.value = response
     emit('loaded', response)
   } catch (error) {
-    if (current === generation) problem.value = pendienteError(error)
+    if (current !== generation) return
+    if (copy.value) row.value = null
+    copy.value = false
+    problem.value = pendienteError(error)
   } finally {
     if (current === generation) loading.value = false
   }
@@ -788,7 +810,7 @@ async function tick(item) {
 }
 async function sendComment() {
   const text = comment.value.trim()
-  if (!text || commenting.value || !row.value) return
+  if (!text || commenting.value || !row.value || copy.value) return
   commenting.value = true
   try {
     const response = await pendientesApi('comment', {
@@ -808,7 +830,7 @@ async function sendComment() {
 async function upload(event, kind) {
   const file = event.target.files?.[0]
   event.target.value = ''
-  if (!file || !row.value) return
+  if (!file || !row.value || copy.value) return
   uploading.value = kind
   try {
     const body = new FormData()
@@ -835,6 +857,7 @@ async function upload(event, kind) {
   }
 }
 function edit(focus = '') {
+  if (copy.value) return
   editFocus.value = focus
   editOpen.value = true
 }

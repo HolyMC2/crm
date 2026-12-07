@@ -458,6 +458,7 @@
           @click="openRow(row)"
           @pointerenter="hoverRow(row, $event)"
           @pointerleave="hoverRow(null)"
+          @pointerdown="prefetchRecord(row)"
         >
           <!-- Grey initials, as every shell avatar; a company's is square. A
                name with no letter to take («_Test») keeps the icon. -->

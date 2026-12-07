@@ -41,13 +41,15 @@
           :phone="isPhone"
           :subtitle="kit.scopeTitle.value"
           @pick="onBolt"
-          @tools="kit.openTools()"
+          @tools="copy || kit.openTools()"
         />
       </template>
     </AppBar>
+    <RecordCopy :copy="copy" />
     <div class="min-h-0 flex-1 overflow-y-auto">
       <div
         class="mx-auto w-full max-w-7xl px-4 pb-28 pt-3 sm:px-6 sm:pb-10 lg:px-8"
+        :inert="copy || null"
       >
         <section
           v-if="guard"
@@ -2038,6 +2040,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { Badge, Button, toast } from 'frappe-ui'
 import { AppBar, StatusChip } from '@/components/ui'
 import RecordIsland from '@/components/documentos/RecordIsland.vue'
+import RecordCopy from '@/components/shell/RecordCopy.vue'
+import { loadRecord } from '@/utils/recordPrefetch'
 import RecordKit from '@/components/documentos/compras/RecordKit.vue'
 import { useRecordKit } from '@/components/documentos/compras/recordKit'
 import { recordActionsFor } from '@/documentos/acciones'
@@ -2676,6 +2680,7 @@ const boltGroups = computed(() =>
   recordActionsFor({ steps: boltSteps.value, tools: kit.tools.value }),
 )
 function onBolt({ key }) {
+  if (copy.value) return
   if (!key.startsWith('paso:')) return kit.onTool(key)
   const entry = heroActions.value[Number(key.slice(5))]
   if (entry) run(entry)
@@ -3051,6 +3056,8 @@ const facts = computed(() => {
 // The socket's first connect resyncs every view while (or just after) the
 // first read runs; that read already answers it: one record read per open.
 const readGate = createReadGate()
+// The saved copy is on screen while the fresh read runs: nothing acts on it.
+const copy = ref(false)
 async function load({ quiet = false } = {}) {
   if (quiet && loading.value) return
   const item = props.item
@@ -3059,11 +3066,27 @@ async function load({ quiet = false } = {}) {
   readGate.start()
   let owed
   try {
-    const fresh = await productosApi('record', { item })
+    const fresh = await loadRecord(
+      'Producto',
+      { item },
+      {
+        read: () => productosApi('record', { item }),
+        // The last copy while the read runs: its actions are off.
+        paint: (saved) => {
+          if (quiet || item !== props.item || data.value) return
+          data.value = saved
+          copy.value = true
+        },
+      },
+    )
     if (item !== props.item) return
     data.value = fresh
+    copy.value = false
     guard.value = null
   } catch (error) {
+    if (item !== props.item) return
+    if (copy.value) data.value = null
+    copy.value = false
     const p = problemOf(error)
     if (!data.value)
       guard.value = {
@@ -3085,6 +3108,7 @@ function action(key) {
   return (data.value?.actions || []).find((a) => a.key === key)
 }
 function run(entry) {
+  if (copy.value) return
   if (!entry.enabled && entry.resolve?.kind === 'request')
     return ask(entry.resolve.request, entry.reason)
   if (!entry.enabled) {

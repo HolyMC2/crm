@@ -50,6 +50,7 @@
       <template #actions>
         <RecordIsland
           v-if="record"
+          :inert="copy || null"
           :reach="record.header.reach || {}"
           :who="view?.title || ''"
           :mail="record.actions?.email || null"
@@ -93,6 +94,7 @@
       <EmptyState v-else-if="!record" state="loading" title="Abriendo…" />
       <div
         v-else
+        :inert="copy || null"
         class="documento-grid mx-auto grid w-full max-w-6xl gap-x-6"
         :class="{ 'documento-grid-pane': pane }"
       >
@@ -256,6 +258,7 @@
         </aside>
       </div>
     </div>
+    <RecordCopy :copy="copy" money />
     <input
       ref="fileInput"
       type="file"
@@ -403,6 +406,8 @@ import DocTotals from '@/components/documentos/DocTotals.vue'
 import ItemsCards from '@/components/documentos/ItemsCards.vue'
 import ToolsSheet from '@/components/documentos/ToolsSheet.vue'
 import RecordIsland from '@/components/documentos/RecordIsland.vue'
+import RecordCopy from '@/components/shell/RecordCopy.vue'
+import { loadRecord } from '@/utils/recordPrefetch'
 import { provideSalaRecord } from '@/salas/record'
 import ConfirmSheet from '@/components/documentos/ConfirmSheet.vue'
 import { Field } from '@/components/ui'
@@ -533,6 +538,8 @@ provideSalaRecord(doctype, name)
 const root = ref(null)
 const profile = ref(null)
 const record = ref(null)
+// The saved copy is on screen while the fresh read runs: nothing acts on it.
+const copy = ref(false)
 const loading = ref(false)
 const error = ref('')
 const denied = ref(false)
@@ -757,6 +764,7 @@ const sheetTools = computed(() =>
   tools.value.filter((t) => !FOLLOW_UP.includes(t.key)),
 )
 function onBolt({ key }) {
+  if (copy.value) return
   if (key === 'editar') editOpen.value = true
   else if (key.startsWith('paso:')) {
     const s = [step.value, ...altSteps.value].filter(Boolean)[
@@ -857,6 +865,7 @@ async function cashStep(plan, kind) {
 }
 
 async function runStep(s) {
+  if (copy.value) return
   if (s.submit) return ask('submit')
   if (s.make) {
     const target = makeTarget(doctype.value, s.make)
@@ -971,6 +980,7 @@ function onShared(result) {
 }
 
 async function onTool(key) {
+  if (copy.value) return
   const nuevo = (query) => {
     const to = documentRoute(doctype.value, 'nuevo', { hint: record.value.doc })
     router.push({
@@ -1115,7 +1125,7 @@ useFormKeys({
   // Esc over a sheet closes the sheet only, never the record under it (the
   // sheet's own Esc runs too; its dialog is still in the DOM at this point).
   when: {
-    edit: () => canEdit.value && !overSheet(),
+    edit: () => canEdit.value && !copy.value && !overSheet(),
     close: () => !overSheet(),
   },
 })
@@ -1130,6 +1140,8 @@ useAssistantContext(() =>
     : null,
 )
 
+// The record routes whose reads utils/recordLoaders.js starts ahead.
+const RECORD_ROUTES = ['Documento', 'InventarioDocumento']
 let seq = 0
 async function load() {
   if (!doctype.value || !name.value) return
@@ -1137,12 +1149,32 @@ async function load() {
   loading.value = true
   error.value = ''
   denied.value = false
+  const profiled = loadProfile({ doctype: doctype.value, entry: entry.value })
   try {
     const [loaded, own] = await Promise.all([
-      docApi('record', { doctype: doctype.value, name: name.value }),
-      loadProfile({ doctype: doctype.value, entry: entry.value }),
+      loadRecord(
+        RECORD_ROUTES.includes(route.name) ? route.name : '',
+        { slug: route.params.slug, name: name.value },
+        {
+          read: () =>
+            docApi('record', { doctype: doctype.value, name: name.value }),
+          // The last copy while the read runs: its actions are off.
+          paint: (saved) =>
+            profiled.then(
+              (painted) => {
+                if (mine !== seq || record.value) return
+                profile.value = painted
+                record.value = saved
+                copy.value = true
+              },
+              () => {},
+            ),
+        },
+      ),
+      profiled,
     ])
     if (mine !== seq) return
+    copy.value = false
     // One doctype, several lists (Payment Entry: cobros · pagos): land on the right one.
     const right = profileFor(doctype.value, loaded.doc)
     if (entry.value && right && right.slug !== entry.value.slug) {
@@ -1154,6 +1186,8 @@ async function load() {
     loadExtras()
   } catch (e) {
     if (mine !== seq) return
+    if (copy.value) record.value = null
+    copy.value = false
     denied.value =
       e?.exc_type === 'PermissionError' ||
       /permission|permiso/i.test(e?.message || '')

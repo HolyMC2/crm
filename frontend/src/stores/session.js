@@ -3,6 +3,7 @@ import { createResource } from 'frappe-ui'
 import { appRouter } from '@/utils/appRouter'
 import { ref, computed } from 'vue'
 import { safeIntendedRoute } from '@/utils/shellRoutes'
+import { clearRecordCache } from '@/utils/recordCache'
 
 export const sessionStore = defineStore('crm-session', () => {
   function sessionUser() {
@@ -82,6 +83,8 @@ export const sessionStore = defineStore('crm-session', () => {
       await import('@/utils/productIndex')
         .then((m) => m.forgetProductIndex())
         .catch(() => 0)
+      // The record pages' last copies (deals, contacts, documents, products).
+      await clearRecordCache()
       user.value = null
       const intended = safeIntendedRoute(
         window.location.pathname + window.location.search,

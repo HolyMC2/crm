@@ -1,5 +1,6 @@
 import { io } from 'socket.io-client'
 import { getCachedListResource, getCachedResource } from 'frappe-ui'
+import { watchRecordChanges } from './utils/recordPrefetch'
 
 export function initSocket() {
   let socketio_port = window.socketio_port || 9000
@@ -57,5 +58,7 @@ export function initSocket() {
       }
     }
   })
+  // A change it hears drops that record's saved copy (utils/recordCache.js).
+  watchRecordChanges(socket)
   return socket
 }
