@@ -1711,29 +1711,134 @@ def flujo_aprobaciones(view="decide", limit=20):
 			if resolved or _mis_transiciones(doc, workflow):
 				continue
 			detail = _detalle(doc, state)
-		rows.append(
-			{
-				"doctype": doc.doctype,
-				"name": doc.name,
-				"title": _titulo(doc),
-				"detail": detail,
-				"requested_by": doc.modified_by
-				if doc.modified_by not in ("Administrator", "Guest")
-				else None,
-				"requested_at": action.creation,
-				"decider": _decide_quien(workflow, state) if view == "waiting" else None,
-				"url": ruta(doc.doctype, doc.name),
-				"state": "resolved" if resolved else "pending",
-				"guard": None,
-			}
-		)
+		row = {
+			"doctype": doc.doctype,
+			"name": doc.name,
+			"title": _titulo(doc),
+			"detail": detail,
+			"requested_by": doc.modified_by if doc.modified_by not in ("Administrator", "Guest") else None,
+			"requested_at": action.creation,
+			"decider": _decide_quien(workflow, state) if view == "waiting" else None,
+			"url": ruta(doc.doctype, doc.name),
+			"state": "resolved" if resolved else "pending",
+			"guard": None,
+		}
+		if view == "decide" and mine and not resolved:
+			# decided in place (contract v2 of doco's deck): the caller's transitions as its options
+			row["card"] = _tarjeta(doc, workflow, state, mine)
+			row["act"] = True
+		rows.append(row)
 		if len(rows) >= cap:
 			break
 	answer.update({"count": min(len(rows), cap), "capped": len(actions) > cap, "rows": rows[:limit]})
 	return answer
 
 
+# a document type's module → the round's area its card belongs to (doco assistant/ronda/areas.py)
+AREA_MODULO = {
+	"Accounts": "dinero",
+	"Buying": "inventario",
+	"Stock": "inventario",
+	"Selling": "ventas",
+	"FCRM": "ventas",
+	"CRM": "ventas",
+	"HR": "personal",
+	"Payroll": "personal",
+}
+MAX_OPCIONES = 6
+
+
+def _opciones(mine):
+	"""(option key, transition) per action the caller may take: «aprobar» for the first that
+	approves, «rechazar» for the first that refuses (the deck's right and left), t1… the rest."""
+	out, taken = [], set()
+	for i, accion in enumerate(_acciones(mine)[:MAX_OPCIONES], 1):
+		t = next(t for t in mine if t.action == accion["accion"])
+		key = f"t{i}"
+		if _APRUEBA.search(cstr(t.action)) and "aprobar" not in taken:
+			key = "aprobar"
+		elif _RECHAZA.search(cstr(t.action)) and "rechazar" not in taken:
+			key = "rechazar"
+		taken.add(key)
+		out.append((key, t, accion["label"]))
+	return out
+
+
+def _tarjeta(doc, workflow, state, mine):
+	from crm.api.documentos import DISPLAY
+
+	estados = {s.state: cstr(s.doc_status or "0") for s in workflow.states}
+	amount_field = (DISPLAY.get(doc.doctype) or {}).get("amount")
+	amount = doc.get(amount_field) if amount_field else None
+	options = []
+	for key, t, label in _opciones(mine):
+		# a transition into a confirmed or cancelled state submits or cancels the document
+		effect = "submit" if estados.get(t.next_state, "0") in ("1", "2") else "write"
+		options.append(
+			{
+				"key": key,
+				"label": label[:60],
+				"recommended": False,
+				"effect": effect,
+				"money": bool(amount) and effect == "submit",
+				"needs": None,
+				"undo": False,
+			}
+		)
+	meta = frappe.get_meta(doc.doctype)
+	party = next(
+		(doc.get(f) for f in _PARTES if meta.has_field(f) and doc.get(f)),
+		None,
+	)
+	return {
+		"kind": "flujo",
+		"area": AREA_MODULO.get(meta.module, "operacion"),
+		"hero": {"initials": _iniciales(party or etiqueta(doc.doctype))},
+		"amount": float(amount) if amount else None,
+		"currency": doc.get("currency") or None,
+		"chips": [x for x in (etiqueta(doc.doctype), _(state) if state else None, party) if x],
+		"options": options,
+		"snapshot_hash": _huella(doc, state, mine),
+	}
+
+
+_PARTES = ("customer_name", "supplier_name", "employee_name", "party_name")
+
+
+def _iniciales(name):
+	words = [w for w in cstr(name).split() if w[:1].isalpha()]
+	return "".join(w[0].upper() for w in words[:2])
+
+
+def _huella(doc, state, mine):
+	import hashlib
+
+	blob = json.dumps(
+		[doc.doctype, doc.name, cstr(doc.modified), state, [t.action for t in mine]], default=str
+	)
+	return hashlib.sha256(blob.encode()).hexdigest()[:32]
+
+
+def flujo_act(ref, option, changes, note, request_id):
+	"""The deck's tap on a workflow card: the action behind the option, through
+	`aplicar_transicion` as the caller (Frappe's own transition and self-approval rules)."""
+	doc = frappe.get_doc(ref.doctype, ref.name)
+	doc.check_permission("read")
+	workflow = _workflow(doc.doctype)
+	if not workflow or doc.doctype in PROPIOS:
+		frappe.throw(_("Este documento no pasa por aprobación."))
+	opcion = next(
+		(t for key, t, _label in _opciones(_mis_transiciones(doc, workflow)) if key == option), None
+	)
+	if not opcion:
+		frappe.throw(_("Ya no puedes hacer eso en este documento."))
+	hecho = aplicar_transicion(doc.doctype, doc.name, opcion.action)
+	return {"receipt": hecho["mensaje"]}
+
+
 flujo_aprobaciones.label = "Documentos por aprobar"
+flujo_aprobaciones.key = "flujos"
+flujo_aprobaciones.act = flujo_act
 
 
 @frappe.whitelist()

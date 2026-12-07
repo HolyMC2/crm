@@ -7,6 +7,17 @@
 -->
 <template>
   <div class="px-0.5">
+    <!-- The same drafts and holds one at a time, swiped (/crm/decidir, the Clientes area). -->
+    <div v-if="rows.length" class="px-1 pb-2">
+      <RouterLink
+        :to="{ path: '/decidir', query: { area: 'clientes' } }"
+        class="press inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--muelle-secondary-container)] px-4 text-sm font-medium text-[var(--muelle-on-secondary-container)]"
+        data-inbox-mazo
+      >
+        <span class="lucide-layers size-4" aria-hidden="true" />
+        {{ __('Decide one by one') }}
+      </RouterLink>
+    </div>
     <div
       v-if="autoAcks.loading && !rows.length"
       class="px-2 py-6 text-center text-xs text-ink-gray-4"

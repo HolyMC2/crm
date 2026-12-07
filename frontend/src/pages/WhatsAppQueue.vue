@@ -3,8 +3,8 @@
   no longer lives only in Desk. Auto rows (orden_recibida) self-send and show as
   Enviado; supervised rows (e.g. "ya está listo") wait here as Pendiente for a human
   to approve. Data + actions: doco_marketing.api.review_queue.*
-  Pendientes «Por aprobar» lists the waiting messages as one row that opens this
-  page with `return_to`; back goes there with `done` once something was decided.
+  Each waiting message is also a card of the deck (/crm/decidir, area Clientes), sent
+  as edited or not sent in place; «Decidir una por una» opens it from here.
 -->
 <template>
   <div
@@ -47,6 +47,17 @@
     </div>
 
     <div :class="isMobile ? 'px-4 py-3' : 'p-5'">
+      <!-- The customer cards one at a time, swiped (/crm/decidir, the Clientes area). -->
+      <div v-if="pendingCount" class="mb-3">
+        <RouterLink
+          :to="{ path: '/decidir', query: { area: 'clientes' } }"
+          class="press inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--muelle-secondary-container)] px-4 text-sm font-medium text-[var(--muelle-on-secondary-container)]"
+          data-inbox-mazo
+        >
+          <span class="lucide-layers size-4" aria-hidden="true" />
+          {{ __('Decide one by one') }}
+        </RouterLink>
+      </div>
       <FilterChips
         v-if="isMobile"
         v-model="status"

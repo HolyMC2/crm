@@ -297,6 +297,72 @@ class TestAutomatizaciones(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			auto.aplicar_transicion("Note", note.name, "Aprobar")
 
+	def _sin_flujo(self, name):
+		frappe.set_user("Administrator")
+		frappe.db.delete("Workflow Action", {"reference_doctype": "Note"})
+		frappe.delete_doc("Workflow", name, force=True, ignore_missing=True)
+		frappe.db.commit()
+
+	def test_a_workflow_waiting_on_me_is_a_card_the_deck_decides(self):
+		datos = {
+			"doctype": "Note",
+			"nombre": "D12 tarjeta de notas",
+			"estados": [
+				{"nombre": "D12 Pendiente", "documento": "borrador", "edita": "System Manager"},
+				{"nombre": "D12 Aprobada", "documento": "borrador", "edita": "System Manager"},
+				{"nombre": "D12 Rechazada", "documento": "borrador", "edita": "System Manager"},
+			],
+			"transiciones": [
+				{"de": "D12 Pendiente", "accion": "D12 Aprobar", "a": "D12 Aprobada", "rol": "System Manager"},
+				{"de": "D12 Pendiente", "accion": "D12 Rechazar", "a": "D12 Rechazada", "rol": "System Manager"},
+			],
+		}
+		values, states, actions = auto.aprobacion_valores(datos)
+		for state in states:
+			frappe.get_doc({"doctype": "Workflow State", "workflow_state_name": state}).insert()
+		for action in actions:
+			frappe.get_doc({"doctype": "Workflow Action Master", "workflow_action_name": action}).insert()
+		flujo = frappe.new_doc("Workflow")
+		flujo.update(values)
+		# the workflow adds its state field to Note (a schema change commits): take it all back after
+		flujo.insert()
+		self.addCleanup(self._sin_flujo, flujo.name)
+		note = frappe.get_doc({"doctype": "Note", "title": "D12 nota por decidir"}).insert()
+		self.addCleanup(frappe.delete_doc, "Note", note.name, force=True, ignore_missing=True)
+		state = note.get(flujo.workflow_state_field)
+		self.assertEqual(state, "D12 Pendiente")
+		frappe.get_doc(
+			{
+				"doctype": "Workflow Action",
+				"status": "Open",
+				"reference_doctype": "Note",
+				"reference_name": note.name,
+				"workflow_state": state,
+			}
+		).insert(ignore_permissions=True)
+		answer = auto.flujo_aprobaciones(view="decide", limit=20)
+		self.assertEqual(answer["key"], auto.flujo_aprobaciones.key)
+		row = next(r for r in answer["rows"] if r["name"] == note.name)
+		self.assertTrue(row["act"])
+		card = row["card"]
+		self.assertEqual([o["key"] for o in card["options"]], ["aprobar", "rechazar"])
+		self.assertEqual({o["effect"] for o in card["options"]}, {"write"})
+		self.assertEqual(card["area"], "operacion")
+		try:
+			from doco.pendientes import tarjeta
+		except ImportError:
+			tarjeta = None
+		if tarjeta:
+			self.assertEqual(tarjeta.problems(card), [])
+		ref = frappe._dict(doctype="Note", name=note.name, pid=None)
+		with self.assertRaises(frappe.ValidationError):
+			auto.flujo_aprobaciones.act(ref, "t9", {}, "", "d12-req-1")
+		said = auto.flujo_aprobaciones.act(ref, "aprobar", {}, "", "d12-req-2")
+		self.assertIn("D12 Aprobada", said["receipt"])
+		self.assertEqual(frappe.db.get_value("Note", note.name, flujo.workflow_state_field), "D12 Aprobada")
+		answer = auto.flujo_aprobaciones(view="decide", limit=20)
+		self.assertNotIn("card", next((r for r in answer["rows"] if r["name"] == note.name), {}))
+
 
 OWNER = "d12-dueno-cambios@example.com"
 
