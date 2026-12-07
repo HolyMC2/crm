@@ -217,10 +217,10 @@
                 class="lucide-message-circle size-5 flex-none text-ink-gray-7"
                 aria-hidden="true"
               />
-              <span class="min-w-0 flex-1 text-base text-ink-gray-9">{{
+              <span class="min-w-40 flex-1 text-base text-ink-gray-9">{{
                 linkQuestion(page.whatsapp.pendiente)
               }}</span>
-              <div class="flex flex-none gap-2">
+              <div class="ml-auto flex flex-none gap-2">
                 <Button
                   class="min-h-11"
                   variant="ghost"
