@@ -270,11 +270,12 @@ const events = computed(() => {
 const forecast = computed(() => {
   const model = props.insights.pronostico
   if (!model?.frase) return null
+  // the product's own page: the sentence without its name, so «pide hoy» fits a phone
   const urgent = Boolean(model.order_now) || Number(model.short_days) > 0
   return {
     urgent,
     icon: urgent ? 'lucide-alarm-clock' : 'lucide-hourglass',
-    title: model.frase,
+    title: model.frase_corta || model.frase,
     subtitle: model.razon,
     meta: model.proposed
       ? __('Order {0}', [formatQty(model.qty, model.uom)], CTX)
