@@ -58073,3 +58073,117 @@ msgstr "Contexto"
 msgctxt "Revisiones"
 msgid "One CFDI · see all"
 msgstr "Un CFDI · ver todos"
+
+msgid "People outside the business in rooms"
+msgstr "Gente de fuera en las salas"
+
+msgid "Suppliers, outside contacts and workers without an account join a room by WhatsApp or email, and a room can write to its customer. What reaches a supplier, a contact or a customer waits in Por aprobar first."
+msgstr "Proveedores, contactos de fuera y trabajadores sin cuenta entran a una sala por WhatsApp o correo, y una sala puede escribirle a su cliente. Lo que le llega a un proveedor, un contacto o un cliente espera antes en Por aprobar."
+
+msgid "Rooms are only for the staff; nothing in them goes outside."
+msgstr "Las salas son solo del equipo; nada de ellas sale fuera."
+
+msgid "Who from outside may be in rooms"
+msgstr "Quiénes de fuera pueden estar en las salas"
+
+msgid "Suppliers"
+msgstr "Proveedores"
+
+msgid "Outside contacts"
+msgstr "Contactos de fuera"
+
+msgid "Workers without an account"
+msgstr "Trabajadores sin cuenta"
+
+msgid "Workers without an account read the room without review"
+msgstr "Trabajadores sin cuenta, sin revisión"
+
+msgid "Once their own phone confirmed their WhatsApp, what is sent to them goes at once."
+msgstr "Con su WhatsApp confirmado desde su teléfono, lo que se les manda les llega al momento."
+
+msgid "What is sent to them waits in Por aprobar, like a supplier's."
+msgstr "Lo que se les manda espera en Por aprobar, como lo de un proveedor."
+
+msgid "Outside contact"
+msgstr "Contacto de fuera"
+
+msgid "Worker"
+msgstr "Trabajador"
+
+msgid "People outside the business are off in rooms. The owner turns them on in Ajustes, Salas."
+msgstr "La gente de fuera está apagada en las salas. El dueño la enciende en Ajustes, Salas."
+
+msgid "{0} cannot be in rooms in this business. The owner allows them in Ajustes, Salas."
+msgstr "{0}: no pueden estar en salas en este negocio. El dueño lo permite en Ajustes, Salas."
+
+msgid "Nothing installed here can reach people outside the business."
+msgstr "Nada instalado aquí puede llegar a gente de fuera del negocio."
+
+msgid "{0} is a customer: customers stay in the inbox. Send them a room's message with «Cliente»."
+msgstr "{0} es cliente: los clientes siguen en la Bandeja. Mándale un mensaje de la sala con «Cliente»."
+
+msgid "{0} has a Muelle account: add them as a person of the room."
+msgstr "{0} tiene cuenta de Muelle: agrégalo como persona de la sala."
+
+msgid "{0} is not an active worker."
+msgstr "{0} no es un trabajador activo."
+
+msgid "{0} is a disabled supplier."
+msgstr "{0} es un proveedor desactivado."
+
+msgid "That person is not in this room."
+msgstr "Esa persona no está en esta sala."
+
+msgid "{0} is not in this room anymore."
+msgstr "{0} ya no está en esta sala."
+
+msgid "Only the room's admin adds or takes out someone from outside."
+msgstr "Solo quien administra la sala agrega o saca a alguien de fuera."
+
+msgid "Choose a supplier, a contact or a worker."
+msgstr "Elige un proveedor, un contacto o un trabajador."
+
+msgid "You cannot open {0}."
+msgstr "No puedes abrir {0}."
+
+msgid "Choose WhatsApp or email."
+msgstr "Elige WhatsApp o correo."
+
+msgid "A worker without an account is reached on WhatsApp."
+msgstr "A un trabajador sin cuenta se le escribe por WhatsApp."
+
+msgid "Use a number or an email saved on their record. Add it there first."
+msgstr "Usa un número o un correo guardado en su ficha. Agrégalo ahí primero."
+
+msgid "{0} added {1} from outside"
+msgstr "{0} agregó a {1} de fuera"
+
+msgid "Only the room's admin takes someone out."
+msgstr "Solo quien administra la sala saca a alguien."
+
+msgid "Files stay in the room: only text goes outside. Send the file without anyone from outside."
+msgstr "Los archivos se quedan en la sala: afuera solo sale el texto. Manda el archivo sin nadie de fuera."
+
+msgid "Write what goes to them."
+msgstr "Escribe lo que les llega."
+
+msgid "This room's record has no customer conversation you can open."
+msgstr "El registro de esta sala no tiene una conversación con cliente que puedas abrir."
+
+msgid "{0} answered in «{1}»"
+msgstr "{0} contestó en «{1}»"
+
+msgid "Only a worker's WhatsApp number is confirmed from their phone."
+msgstr "Solo el WhatsApp de un trabajador se confirma desde su teléfono."
+
+msgid "This is my WhatsApp for the rooms of {0}. Code: {1}"
+msgstr "Este es mi WhatsApp para las salas de {0}. Código: {1}"
+
+msgid "{0} sent the code from {1}: confirm it in the room."
+msgstr "{0} mandó el código desde {1}: confírmalo en la sala."
+
+msgid "No number is waiting. Show them the code again."
+msgstr "No hay ningún número esperando. Enséñale el código otra vez."
+
+msgid "{0} confirmed the WhatsApp of {1}"
+msgstr "{0} confirmó el WhatsApp de {1}"

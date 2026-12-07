@@ -119,6 +119,62 @@
           </div>
         </ListGroup>
 
+        <!-- People outside the business (crm.salas.outside): suppliers,
+             outside contacts and workers without an account, reached by
+             WhatsApp or email; a room can also write to its customer. What
+             goes to them waits in Por aprobar, except a worker whose phone
+             confirmed their number when the owner allows it. -->
+        <ListGroup v-if="page.outside?.available" data-testid="salas-outside">
+          <div class="px-4 py-2">
+            <Switch
+              :model-value="page.outside.enabled"
+              label="Gente de fuera en las salas"
+              :description="
+                page.outside.enabled
+                  ? 'Lo que va a un proveedor, un contacto o el cliente espera en Por aprobar.'
+                  : 'Las salas son solo del equipo.'
+              "
+              :disabled="saving"
+              data-testid="salas-outside-enabled"
+              @update:model-value="(v) => save({ outside_enabled: v })"
+            />
+          </div>
+          <template v-if="page.outside.enabled">
+            <div
+              class="flex flex-wrap gap-2 px-4 py-3"
+              role="group"
+              aria-label="Quiénes de fuera"
+            >
+              <button
+                v-for="kind in OUTSIDE_KINDS"
+                :key="kind.key"
+                type="button"
+                :class="chipClass(!!page.outside.kinds?.[kind.kind])"
+                :aria-pressed="String(!!page.outside.kinds?.[kind.kind])"
+                :disabled="saving"
+                :data-chip="kind.key"
+                @click="save({ [kind.key]: !page.outside.kinds?.[kind.kind] })"
+              >
+                {{ kind.label }}
+              </button>
+            </div>
+            <div v-if="page.outside.kinds?.Employee" class="px-4 py-2">
+              <Switch
+                :model-value="page.outside.workers_direct"
+                label="Trabajadores sin cuenta, sin revisión"
+                :description="
+                  page.outside.workers_direct
+                    ? 'Con su número confirmado desde su teléfono, les llega al momento.'
+                    : 'Lo que se les manda espera en Por aprobar.'
+                "
+                :disabled="saving"
+                data-testid="salas-workers-direct"
+                @update:model-value="(v) => save({ workers_direct: v })"
+              />
+            </div>
+          </template>
+        </ListGroup>
+
         <!-- doco entrega: who is reached how when a mention waits unread. -->
         <ListGroup>
           <ListRow
@@ -333,6 +389,17 @@ import { isMobile as phone } from '@/composables/breakpoint'
 import { salasApi } from '@/salas/api'
 import { refreshSalas } from '@/salas/live'
 import { errorText } from '@/utils/errorText'
+
+// The kinds of people from outside the owner allows (Salas Settings).
+const OUTSIDE_KINDS = [
+  { key: 'outside_suppliers', kind: 'Supplier', label: 'Proveedores' },
+  { key: 'outside_contacts', kind: 'Contact', label: 'Contactos de fuera' },
+  {
+    key: 'outside_workers',
+    kind: 'Employee',
+    label: 'Trabajadores sin cuenta',
+  },
+]
 
 const page = ref(null)
 const loading = ref(false)

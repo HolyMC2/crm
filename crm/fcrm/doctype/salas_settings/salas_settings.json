@@ -10,6 +10,12 @@
   "section_break_bot",
   "bot_follows_all",
   "bot_card_first",
+  "section_break_externals",
+  "externals_enabled",
+  "externals_suppliers",
+  "externals_contacts",
+  "externals_workers",
+  "workers_direct",
   "section_break_types",
   "record_types"
  ],
@@ -54,6 +60,43 @@
    "description": "Off: when the owner or a manager asks, the assistant opens the room or assigns the task at once. On: it shows a card first."
   },
   {
+   "fieldname": "section_break_externals",
+   "fieldtype": "Section Break",
+   "label": "People outside the business"
+  },
+  {
+   "fieldname": "externals_enabled",
+   "fieldtype": "Check",
+   "label": "People outside the business in rooms",
+   "default": "0",
+   "description": "Suppliers, outside contacts and workers without an account join a room by WhatsApp or email. What reaches a supplier or a contact waits in Por aprobar first."
+  },
+  {
+   "fieldname": "externals_suppliers",
+   "fieldtype": "Check",
+   "label": "Suppliers",
+   "default": "1"
+  },
+  {
+   "fieldname": "externals_contacts",
+   "fieldtype": "Check",
+   "label": "Outside contacts",
+   "default": "1"
+  },
+  {
+   "fieldname": "externals_workers",
+   "fieldtype": "Check",
+   "label": "Workers without an account",
+   "default": "1"
+  },
+  {
+   "fieldname": "workers_direct",
+   "fieldtype": "Check",
+   "label": "Workers without an account read the room without review",
+   "default": "1",
+   "description": "Once a worker's own phone confirmed their number. Off: what reaches them waits in Por aprobar too."
+  },
+  {
    "fieldname": "section_break_types",
    "fieldtype": "Section Break",
    "label": "Records"
@@ -67,7 +110,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-06 12:00:00.000000",
+ "modified": "2026-12-07 01:00:00.000000",
  "modified_by": "Administrator",
  "module": "FCRM",
  "name": "Salas Settings",

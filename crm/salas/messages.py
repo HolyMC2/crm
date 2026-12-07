@@ -29,6 +29,9 @@ FIELDS = [
 	"source_channel",
 	"card",
 	"creation",
+	"to_members",
+	"to_customer",
+	"external_member",
 ]
 CARD_HOOK = "salas_card_handlers"
 
@@ -148,9 +151,16 @@ def post(
 	client_id=None,
 	user=None,
 	source_channel="In-app",
+	outside=None,
+	to_customer=False,
 ):
 	"""A person's message in the room. `source_channel`: where they wrote it (server code that relays a
-	member's answer from WhatsApp, Telegram or email names it; the SPA's endpoint never does)."""
+	member's answer from WhatsApp, Telegram or email names it; the SPA's endpoint never does).
+	`outside`: the room's people from outside it also goes to (their Sala Miembro names), and
+	`to_customer`: also to the record's customer; crm.salas.outside checks them, and the app that
+	reaches people outside puts what must be reviewed in its review queue."""
+	from crm.salas import outside as outside_people
+
 	user = user or frappe.session.user
 	if source_channel not in SOURCES:
 		source_channel = "In-app"
@@ -167,6 +177,9 @@ def post(
 	attached = _own_files(room, _json(files, []), user)
 	if not text and not attached:
 		frappe.throw(_("Write something or attach a file."))
+	out_members, conversation = outside_people.prepare(
+		row, _json(outside, []), bool(cint(to_customer)), attached, text, user
+	)
 	if reply_to and frappe.db.get_value(access.MESSAGE, reply_to, "sala") != room:
 		reply_to = None
 	members = rooms.active_users(room)
@@ -186,9 +199,13 @@ def post(
 			"mentions": json.dumps(targets) if targets else None,
 			"reply_to": reply_to,
 			"client_id": client_id,
+			"to_members": json.dumps([m.name for m in out_members]) if out_members else None,
+			"to_customer": 1 if conversation else 0,
 		}
 	)
 	message.insert(ignore_permissions=True)
+	if out_members or conversation:
+		outside_people.dispatch(message, out_members, conversation, user)
 	_touch(room, rules.preview(text, len(attached)), message.creation)
 	mark_read(room, user, at=message.creation, quiet=True)
 	people = [target for target in targets if target not in bots]
@@ -252,6 +269,23 @@ def shape(message, user):
 				"at": cstr(answer.get("at") or ""),
 			}
 	mentions = _json(message.mentions, [])
+	outside = None
+	if message.get("to_members") or cint(message.get("to_customer")):
+		from crm.salas import outside as outside_people
+
+		outside = outside_people.states(message.name)
+	from_outside = None
+	if message.get("external_member"):
+		member = frappe.db.get_value(
+			access.MEMBER, message.external_member, ["party_doctype", "channel"], as_dict=True
+		)
+		if member:
+			from crm.salas import outside as outside_people
+
+			from_outside = {
+				"kind": outside_people.kind_label(member.party_doctype),
+				"channel": member.channel,
+			}
 	return {
 		"name": message.name,
 		"kind": message.kind,
@@ -265,6 +299,8 @@ def shape(message, user):
 		"channel": message.source_channel,
 		"at": cstr(message.creation),
 		"card": card,
+		"outside": outside,
+		"from_outside": from_outside,
 	}
 
 

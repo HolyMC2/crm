@@ -142,3 +142,52 @@ export function firstUnread(messages = [], lastRead = null) {
     (m) => !m.mine && m.kind !== 'System' && String(m.at) > String(lastRead),
   )
 }
+
+// ── people from outside the business (crm.salas.outside) ────────────────────
+
+/** «Proveedor · WhatsApp ••4567», and «sin revisión» when what goes to them is not reviewed. */
+export function outsideLine(person = {}) {
+  const way = person.channel === 'Email' ? 'correo' : 'WhatsApp'
+  const parts = [person.kind_label, `${way} ${person.hint || ''}`.trim()]
+  if (person.reviewed === false) parts.push('sin revisión')
+  return parts.filter(Boolean).join(' · ')
+}
+
+const STATE_WORDS = {
+  review: 'en Por aprobar',
+  waiting: 'espera su respuesta',
+  sent: 'enviado',
+  failed: 'no salió',
+  discarded: 'descartado',
+}
+
+/**
+ * What became of a message sent outside, one line per state: «Para el cliente
+ * y Refacciones López · en Por aprobar». `outside` is the message's
+ * { people: [{ name, state, reason }], customer: { state, reason } | null }.
+ */
+export function outsideStates(outside) {
+  if (!outside) return []
+  const groups = new Map()
+  const add = (who, entry) => {
+    const state = entry?.state || 'review'
+    if (!groups.has(state)) groups.set(state, { names: [], reason: '' })
+    const group = groups.get(state)
+    group.names.push(who)
+    if (state === 'failed' && entry.reason && !group.reason)
+      group.reason = entry.reason
+  }
+  if (outside.customer) add('el cliente', outside.customer)
+  for (const person of outside.people || []) add(person.name, person)
+  return [...groups.entries()].map(([state, group]) => ({
+    state,
+    text:
+      `Para ${listWords(group.names)} · ${STATE_WORDS[state] || state}` +
+      (group.reason ? `: ${group.reason}` : ''),
+  }))
+}
+
+function listWords(names) {
+  if (names.length < 2) return names[0] || ''
+  return `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`
+}

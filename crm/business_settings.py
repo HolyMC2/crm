@@ -510,6 +510,47 @@ def salas_rows() -> list[dict]:
 				"field": "bot_card_first",
 			},
 		]
+	if salas.outside_sender():
+		rows += [
+			{
+				"key": "crm.salas.externos",
+				"area": "mensajes",
+				"kind": "switch",
+				"label": _("People outside the business in rooms"),
+				"on": _(
+					"Suppliers, outside contacts and workers without an account join a room by WhatsApp or email, and a room can write to its customer. What reaches a supplier, a contact or a customer waits in Por aprobar first."
+				),
+				"off": _("Rooms are only for the staff; nothing in them goes outside."),
+				"doctype": salas.DOCTYPE,
+				"field": "externals_enabled",
+			},
+			{
+				"key": "crm.salas.externos.quienes",
+				"area": "mensajes",
+				"kind": "select",
+				"multiple": True,
+				"label": _("Who from outside may be in rooms"),
+				"options": [
+					{"value": "Supplier", "label": _("Suppliers")},
+					{"value": "Contact", "label": _("Outside contacts")},
+					{"value": "Employee", "label": _("Workers without an account")},
+				],
+				"get": "crm.salas.settings.outside_kinds",
+				"set": "crm.salas.settings.set_outside_kind",
+				"covers": [[salas.DOCTYPE, field] for field in salas.OUTSIDE_KINDS.values()],
+				"can_change": salas.can_change(),
+			},
+			{
+				"key": "crm.salas.externos.trabajadores",
+				"area": "mensajes",
+				"kind": "switch",
+				"label": _("Workers without an account read the room without review"),
+				"on": _("Once their own phone confirmed their WhatsApp, what is sent to them goes at once."),
+				"off": _("What is sent to them waits in Por aprobar, like a supplier's."),
+				"doctype": salas.DOCTYPE,
+				"field": "workers_direct",
+			},
+		]
 	offered = salas.offered_types()
 	if offered:
 		rows.append(

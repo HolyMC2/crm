@@ -14,7 +14,8 @@
   "skip_reason",
   "provider_id",
   "cost_class",
-  "error"
+  "error",
+  "review"
  ],
  "fields": [
   {
@@ -58,7 +59,7 @@
    "fieldname": "channel",
    "fieldtype": "Select",
    "label": "Channel",
-   "options": "In-app\nPush\nntfy\nWhatsApp\nTelegram\nEmail",
+   "options": "In-app\nPush\nntfy\nWhatsApp\nTelegram\nEmail\nMessenger",
    "in_list_view": 1,
    "read_only": 1
   },
@@ -66,7 +67,7 @@
    "fieldname": "status",
    "fieldtype": "Select",
    "label": "Status",
-   "options": "Sent\nDelivered\nRead\nFailed\nSkipped",
+   "options": "Sent\nDelivered\nRead\nFailed\nSkipped\nIn review\nWaiting\nDiscarded",
    "in_list_view": 1,
    "read_only": 1
   },
@@ -98,11 +99,19 @@
    "fieldtype": "Small Text",
    "label": "Error",
    "read_only": 1
+  },
+  {
+   "fieldname": "review",
+   "fieldtype": "Data",
+   "label": "Review",
+   "description": "The review row a message to someone outside waits in",
+   "read_only": 1,
+   "search_index": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-05 18:00:00.000000",
+ "modified": "2026-12-07 01:00:00.000000",
  "modified_by": "Administrator",
  "module": "FCRM",
  "name": "Sala Entrega",

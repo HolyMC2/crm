@@ -560,8 +560,12 @@ def for_record(doctype, name, user=None):
 
 
 def header(row, user=None):
-	"""A room's top: title, its record and where it opens, members, what the person may do."""
+	"""A room's top: title, its record and where it opens, members, the people from outside and the
+	record's customer conversation (crm.salas.outside), what the person may do."""
+	from crm.salas import outside
+
 	user = user or frappe.session.user
+	open_ = row.status == "Open"
 	return {
 		"name": row.name,
 		"title": row.title,
@@ -575,6 +579,11 @@ def header(row, user=None):
 		if row.linked_doctype
 		else None,
 		"members": members(row.name),
+		"outside": outside.listing(row.name, user),
+		"can_add_outside": bool(
+			open_ and outside.on() and outside.sender() and access.manages(row.name, user)
+		),
+		"customer": outside.customer(row, user),
 		"manages": access.manages(row.name, user),
 		"show_text": settings.get()["show_text"],
 	}

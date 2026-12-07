@@ -26,11 +26,21 @@
         >
           <span class="lucide-file-text size-6" aria-hidden="true" />
         </component>
+        <RouterLink
+          v-if="room?.customer"
+          :to="room.customer.route"
+          class="press flex size-12 flex-none items-center justify-center rounded-full text-ink-gray-7"
+          :aria-label="`Conversación con el cliente: ${room.customer.label}`"
+          :title="`Conversación con el cliente: ${room.customer.label}`"
+          data-testid="sala-customer"
+        >
+          <span class="lucide-message-circle size-6" aria-hidden="true" />
+        </RouterLink>
         <button
           v-if="room"
           type="button"
           class="press relative flex size-12 flex-none items-center justify-center rounded-full text-ink-gray-7"
-          :aria-label="`Personas en la sala: ${room.members.length}`"
+          :aria-label="`Personas en la sala: ${people}`"
           title="Personas en la sala"
           data-testid="sala-members-open"
           @click="membersOpen = true"
@@ -39,7 +49,7 @@
           <span
             class="num absolute bottom-1.5 right-1 min-w-4 rounded-full bg-surface-gray-4 px-1 text-center text-[10px] font-semibold leading-4 text-ink-gray-8"
             aria-hidden="true"
-            >{{ room.members.length }}</span
+            >{{ people }}</span
           >
         </button>
       </template>
@@ -74,6 +84,16 @@
         <span class="lucide-file-text size-4" aria-hidden="true" />
         Abrir {{ (room.record.kind || 'registro').toLowerCase() }}
       </component>
+      <RouterLink
+        v-if="room?.customer"
+        :to="room.customer.route"
+        class="press flex min-h-11 flex-none items-center gap-2 rounded-full px-4 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-2"
+        :title="room.customer.label"
+        data-testid="sala-customer"
+      >
+        <span class="lucide-message-circle size-4" aria-hidden="true" />
+        Cliente
+      </RouterLink>
       <button
         v-if="room"
         type="button"
@@ -82,7 +102,7 @@
         @click="membersOpen = true"
       >
         <span class="lucide-users size-4" aria-hidden="true" />
-        <span class="num">{{ room.members.length }}</span>
+        <span class="num">{{ people }}</span>
       </button>
     </header>
 
@@ -192,6 +212,8 @@
         v-else-if="room"
         :room="name"
         :members="room.members"
+        :outside="room.outside || []"
+        :customer="room.customer"
         @sent="sent"
       />
     </div>
@@ -202,9 +224,12 @@
       :room="name"
       :title="room.title"
       :members="room.members"
+      :outside="room.outside || []"
+      :can-add-outside="!!room.can_add_outside"
       :manages="room.manages"
       :archived="room.status !== 'Open'"
       @changed="(members) => (room.members = members)"
+      @outside="(list) => (room.outside = list)"
       @left="left"
     />
     <MediaViewer
@@ -271,6 +296,10 @@ watch(membersOpen, (open) => {
 })
 
 const rows = computed(() => threadRows(messages.value))
+// Everyone in the room, the people from outside too.
+const people = computed(
+  () => (room.value?.members.length || 0) + (room.value?.outside?.length || 0),
+)
 
 // Back to the page the room was opened from (a record), else the rooms list.
 const backTo = computed(() => {

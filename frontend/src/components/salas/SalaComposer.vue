@@ -3,7 +3,10 @@
        to go (AssistantAttachment), «@» coworkers above the text so the phone
        keyboard never covers them, the text, then «+» and the mic (doco's voice
        turns a held note into text) on the left and send on the right. Files
-       also come by paste and by dropping them on the room. -->
+       also come by paste and by dropping them on the room. When the room has
+       people from outside or a customer, «Para» chips over the text send the
+       message to them too: it waits in Por aprobar (text only) unless the
+       person is a worker reached without review. -->
   <form
     ref="form"
     class="px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1"
@@ -45,6 +48,32 @@
           @remove="remove(file)"
         />
       </div>
+      <div
+        v-if="targets.length"
+        class="flex gap-2 overflow-x-auto px-3 pt-3 [scrollbar-width:none]"
+        role="group"
+        aria-label="Para quién más"
+        data-testid="sala-para"
+      >
+        <button
+          v-for="target in targets"
+          :key="target.key"
+          type="button"
+          :class="[chipClass(para.includes(target.key)), 'flex-none']"
+          :aria-pressed="String(para.includes(target.key))"
+          :data-para="target.key"
+          @click="togglePara(target.key)"
+        >
+          {{ target.label }}
+        </button>
+      </div>
+      <p
+        v-if="paraNote"
+        class="px-4 pt-2 text-sm text-ink-gray-8"
+        data-testid="sala-para-note"
+      >
+        {{ paraNote }}
+      </p>
       <ul
         v-if="suggest.open"
         id="sala-mentions"
@@ -158,6 +187,7 @@ import {
   pastedFiles,
 } from '@/components/assistant/assistantFiles'
 import { prepareImage } from '@/components/ui/imageFiles'
+import { chipClass } from '@/components/ui'
 import { salasApi, uploadToRoom } from '@/salas/api'
 import {
   insertMention,
@@ -173,6 +203,10 @@ const props = defineProps({
   members: { type: Array, default: () => [] },
   /** Why nothing can be written here now (an archived room), or ''. */
   disabledReason: { type: String, default: '' },
+  /** The room's people from outside ({ member, name, reviewed }). */
+  outside: { type: Array, default: () => [] },
+  /** The record's customer conversation ({ can_send }), or null. */
+  customer: { type: Object, default: null },
 })
 const emit = defineEmits(['sent'])
 
@@ -189,9 +223,39 @@ const chosen = ref([]) // people picked with «@» ({ user, name })
 const sending = ref(false)
 const suggest = reactive({ open: false, items: [], active: 0, start: 0 })
 
-const ready = computed(
-  () => Boolean(draft.value.trim()) || files.value.length > 0,
-)
+// «Para»: the customer first, then the room's people from outside.
+const CUSTOMER = 'cliente'
+const para = ref([])
+const targets = computed(() => [
+  ...(props.customer?.can_send
+    ? [{ key: CUSTOMER, label: 'Cliente', reviewed: true }]
+    : []),
+  ...props.outside.map((p) => ({
+    key: p.member,
+    label: p.name,
+    reviewed: p.reviewed !== false,
+  })),
+])
+function togglePara(key) {
+  para.value = para.value.includes(key)
+    ? para.value.filter((k) => k !== key)
+    : [...para.value, key]
+}
+const paraNote = computed(() => {
+  if (!para.value.length) return ''
+  if (files.value.length)
+    return 'A quien está fuera solo le llega el texto: manda los archivos aparte.'
+  const going = targets.value.filter((t) => para.value.includes(t.key))
+  return going.some((t) => t.reviewed)
+    ? 'Sale cuando un encargado lo aprueba en Por aprobar.'
+    : ''
+})
+
+const ready = computed(() => {
+  if (para.value.length)
+    return Boolean(draft.value.trim()) && files.value.length === 0
+  return Boolean(draft.value.trim()) || files.value.length > 0
+})
 
 let seq = 0
 function wrap(file) {
@@ -334,7 +398,16 @@ async function submit() {
         keptMentions(draft.value, chosen.value).map((p) => p.user),
       ),
       client_id: clientId,
+      ...(para.value.length
+        ? {
+            outside: JSON.stringify(
+              para.value.filter((key) => key !== CUSTOMER),
+            ),
+            to_customer: para.value.includes(CUSTOMER) ? 1 : 0,
+          }
+        : {}),
     })
+    para.value = []
     for (const item of files.value)
       if (item.previewUrl) URL.revokeObjectURL(item.previewUrl)
     draft.value = ''
@@ -411,7 +484,13 @@ watch(
     draft.value = ''
     files.value = []
     chosen.value = []
+    para.value = []
   },
 )
+// Someone taken out of the room is no longer a «Para».
+watch(targets, (list) => {
+  const keys = new Set(list.map((t) => t.key))
+  para.value = para.value.filter((key) => keys.has(key))
+})
 defineExpose({ focus: () => input.value?.focus() })
 </script>

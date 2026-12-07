@@ -72,7 +72,7 @@
           <div
             class="flex items-center gap-1.5 truncate text-[10.5px] text-ink-gray-5"
           >
-            <span class="truncate">{{ formatPhone(r.mobile_no || r.to) }}</span>
+            <span class="truncate">{{ addressOf(r) }}</span>
             <span
               v-if="r.status"
               class="flex-none rounded-4 px-1 py-px text-[9.5px] font-semibold"
@@ -99,6 +99,17 @@
       >
         <span class="lucide-sparkles size-3.5 flex-none" aria-hidden="true" />
         {{ agentReason(r.trigger) }}
+      </p>
+      <p
+        v-else-if="r.room"
+        class="mb-1 flex items-center gap-1.5 text-xs text-ink-gray-7"
+        data-testid="room-draft"
+      >
+        <span
+          class="lucide-messages-square size-3.5 flex-none"
+          aria-hidden="true"
+        />
+        {{ roomReason(r) }}
       </p>
       <p
         v-else-if="isConsulta(r)"
@@ -169,6 +180,7 @@ import { productCards } from '@/components/asistente/clientes'
 import ProductCards from '@/components/asistente/ProductCards.vue'
 
 import { computed, reactive, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { toast } from 'frappe-ui'
 import {
   autoAcks,
@@ -184,6 +196,7 @@ import { usersStore } from '@/stores/users'
 import { statusesStore } from '@/stores/statuses'
 import { recordStageLabel } from '@/utils/stageLabel'
 
+const router = useRouter()
 const { isManager } = usersStore()
 const { getDealStatus, getLeadStatus } = statusesStore()
 const canAct = computed(() => isManager())
@@ -207,8 +220,23 @@ watch(
 // Open the conversation so the reviewer sees the full thread/calls/items/deal before
 // approving (the acuse then appears in the in-conversation strip).
 function openConvo(r) {
-  if (r.reference_doctype && r.reference_name)
+  // a room's message for someone outside opens its room; one for the customer, their conversation
+  if (r.reference_doctype === 'Sala' && r.room)
+    router.push(`/salas/${encodeURIComponent(r.room)}`)
+  else if (r.reference_doctype && r.reference_name)
     selectDeal(r.reference_name, r.reference_doctype)
+}
+
+// Who wrote it, in which room (crm salas): «Desde la sala «PO-0001» · Ana».
+function roomReason(r) {
+  const from = `Desde la sala «${r.room_title}»`
+  return r.room_by ? `${from} · ${r.room_by}` : from
+}
+
+function addressOf(r) {
+  return (r.channel || '').toLowerCase() === 'email'
+    ? r.to || ''
+    : formatPhone(r.mobile_no || r.to)
 }
 
 // contact_name is server-resolved (Contact → deal fields → primary contact → lead);
@@ -237,7 +265,9 @@ function chLabel(channel) {
       ? 'Msgr'
       : k === 'comment'
         ? 'FB'
-        : channel
+        : k === 'email'
+          ? 'Correo'
+          : channel
 }
 
 async function onApprove(r) {
@@ -250,7 +280,7 @@ async function onApprove(r) {
       const done = holdDone(out)
       if (done.ok) toast.success(done.text)
       else toast.error(done.text)
-    } else toast.success(__('Acuse enviado'))
+    } else toast.success(r.room ? __('Enviado') : __('Acuse enviado'))
   } catch (e) {
     toast.error(
       e?.messages?.[0] ||

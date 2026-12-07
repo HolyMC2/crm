@@ -36,6 +36,59 @@ def card_handler(message, card, action, user, value=None):
 	return {"answer": f"{action}:{value or ''}", "actions": []}
 
 
+HANDED = []
+
+
+def outside_sender(message, members, customer, user):
+	"""A stand-in app that reaches people outside (`salas_outside_send`): it logs what it was handed and
+	writes each person's delivery row the way a real one does."""
+	from crm.salas import outside
+
+	HANDED.append((message.name, [(m.name, m.reviewed) for m in members], customer, user))
+	for member in members:
+		outside.record(
+			message.name, member.channel, "In review" if member.reviewed else "Waiting", member=member.name
+		)
+
+
+def outside_party(kind, label, phone=None, email=None, **extra):
+	"""A supplier with a contact, an outside contact, or a worker without an account."""
+	if kind == "Employee":
+		doc = frappe.get_doc(
+			{
+				"doctype": "Employee",
+				"first_name": label,
+				"gender": "Male",
+				"date_of_birth": "1990-01-01",
+				"date_of_joining": "2020-01-01",
+				"company": frappe.defaults.get_global_default("company")
+				or frappe.get_all("Company", pluck="name", limit=1)[0],
+				"status": "Active",
+				"cell_number": phone,
+				**extra,
+			}
+		)
+		doc.insert(ignore_permissions=True)
+		return doc.name
+	party = None
+	if kind == "Supplier":
+		supplier = frappe.get_doc({"doctype": "Supplier", "supplier_name": label})
+		supplier.flags.ignore_mandatory = True
+		supplier.insert(ignore_permissions=True)
+		party = supplier.name
+	contact = frappe.get_doc(
+		{
+			"doctype": "Contact",
+			"first_name": label if kind != "Supplier" else f"Ventas {label}",
+			"phone_nos": [{"phone": phone, "is_primary_mobile_no": 1}] if phone else [],
+			"email_ids": [{"email_id": email, "is_primary": 1}] if email else [],
+			"links": [{"link_doctype": "Supplier", "link_name": party}] if party else extra.get("links", []),
+		}
+	)
+	contact.insert(ignore_permissions=True)
+	return party or contact.name
+
+
 def ensure_user(email, roles=("Sales User",)):
 	if not frappe.db.exists("User", email):
 		frappe.get_doc(
@@ -544,6 +597,129 @@ class TestSalas(IntegrationTestCase):
 		business_settings.set_switch("crm.salas.asistente_tarjeta", 1)
 		self.assertTrue(settings.get()["bot_card_first"])
 
+	def test_people_from_outside_join_by_the_admin_and_what_goes_to_them_is_handed_over(self):
+		from crm.salas import outside
+
+		HANDED.clear()
+		tag = frappe.generate_hash(length=5)
+		self.addCleanup(lambda: settings.save({"outside_enabled": 0, "workers_direct": 1}))
+		self.addCleanup(frappe.set_user, "Administrator")
+		hooks = frappe.get_hooks
+		sender = {outside.SEND_HOOK: ["crm.tests.test_salas.outside_sender"]}
+		self.enterContext(
+			patch.object(
+				frappe,
+				"get_hooks",
+				side_effect=lambda name=None, *a, **k: sender[name]
+				if name in sender
+				else hooks(name, *a, **k),
+			)
+		)
+		frappe.set_user("Administrator")
+		supplier = outside_party(
+			"Supplier", f"Refacciones {tag}", phone="+52 667 123 4567", email="ventas@refa.example"
+		)
+		lead = frappe.get_doc({"doctype": "CRM Lead", "first_name": "Cliente Salas"}).insert(
+			ignore_permissions=True
+		)
+		customer = outside_party(
+			"Contact",
+			f"Cliente {tag}",
+			phone="+52 667 765 4321",
+			links=[{"link_doctype": "CRM Lead", "link_name": lead.name}],
+		)
+		worker = outside_party("Employee", f"Chalán {tag}", phone="6671112233")
+		doc = note(ANA, public=1)
+		frappe.set_user(DUENO)
+		room = api.open_for_record("Note", doc.name)["room"]
+		api.add_member(room, BETO)
+		with self.assertRaises(frappe.PermissionError):
+			api.add_outside(
+				room, "Supplier", supplier, "WhatsApp", "526671234567"
+			)  # off until the owner turns it on
+		settings.save({"outside_enabled": 1})
+		frappe.set_user(ANA)
+		with self.assertRaises(frappe.PermissionError):
+			api.add_outside(
+				room, "Supplier", supplier, "WhatsApp", "526671234567"
+			)  # Ana does not run the room
+		frappe.set_user(DUENO)
+		with self.assertRaises(frappe.ValidationError):
+			api.add_outside(
+				room, "Supplier", supplier, "WhatsApp", "5299999999"
+			)  # not on the supplier's record
+		with self.assertRaises(frappe.ValidationError):
+			api.add_outside(
+				room, "Contact", customer, "WhatsApp", "526677654321"
+			)  # customers stay in the inbox
+		found = {(c["doctype"], c["name"]) for c in api.outside_candidates(room, tag)}
+		self.assertIn(("Supplier", supplier), found)
+		self.assertNotIn(("Contact", customer), found)
+		listed = api.add_outside(room, "Supplier", supplier, "WhatsApp", "+52 1 667 123 4567")
+		listed = api.add_outside(room, "Employee", worker, "WhatsApp", "6671112233")
+		refa, chalan = (next(p for p in listed if p["kind"] == kind) for kind in ("Supplier", "Employee"))
+		self.assertEqual((refa["hint"], refa["reviewed"]), ("••4567", True))
+		self.assertTrue(chalan["reviewed"], "a worker is reviewed until their phone confirms the number")
+		self.assertEqual(frappe.db.get_value("Sala Miembro", refa["member"], "address"), "526671234567")
+		self.assertNotIn(refa["member"], rooms.active_users(room), "they never read the room")
+
+		# what goes outside: text only, to people of this room, and only through the app that sends
+		with self.assertRaises(frappe.ValidationError):
+			api.post(room, body="", outside=json.dumps([refa["member"]]))
+		with self.assertRaises(frappe.ValidationError):
+			api.post(room, body="hola", to_customer=1)  # a note has no customer conversation
+		posted = api.post(room, body="¿Tienes la pantalla del A06?", outside=json.dumps([refa["member"]]))
+		self.assertEqual(HANDED[-1][1], [(refa["member"], True)])
+		self.assertEqual(
+			posted["outside"]["people"], [{"name": f"Refacciones {tag}", "state": "review", "reason": ""}]
+		)
+		frappe.set_user(BETO)
+		with self.assertRaises(frappe.PermissionError):
+			api.remove_outside(room, refa["member"])  # neither the admin nor who added them
+
+		# the answer lands under their name, tells who asked, and counts as new for the others
+		frappe.set_user("Administrator")
+		answer = outside.post_from(
+			refa["member"], body="Sí, $800", client_id="wa:1", reply_to=posted["name"], mention=DUENO
+		)
+		self.assertEqual(outside.post_from(refa["member"], body="Sí, $800", client_id="wa:1"), answer)
+		frappe.set_user(BETO)
+		shown = api.read(room)["messages"][-1]
+		self.assertEqual(
+			(shown["sender_name"], shown["mine"], shown["from_outside"]["channel"], shown["reply_to"]),
+			(f"Refacciones {tag}", False, "WhatsApp", posted["name"]),
+		)
+		self.assertTrue(
+			frappe.db.exists(
+				"Notification Log", {"for_user": DUENO, "document_name": room, "type": "Mention"}
+			)
+		)
+
+		# a worker's phone sends the code, the admin says yes: reached without review while the owner allows it
+		frappe.set_user(DUENO)
+		with patch.object(outside, "_qr", return_value=None):
+			code = api.outside_code(room, chalan["member"])["code"]
+		self.assertEqual(outside.propose(f"hola {code}", "523330000000"), chalan["member"])
+		self.assertEqual(
+			frappe.db.get_value("Sala Miembro", chalan["member"], "pending_address"), "523330000000"
+		)
+		self.assertIsNone(outside.propose(f"otra vez {code}", "529990000000"), "a code works once")
+		listed = api.outside_confirm(room, chalan["member"], 1)
+		chalan = next(p for p in listed if p["member"] == chalan["member"])
+		self.assertEqual((chalan["confirmed"], chalan["reviewed"]), (True, False))
+		api.post(room, body="Trae la pantalla", outside=json.dumps([chalan["member"]]))
+		self.assertEqual(HANDED[-1][1], [(chalan["member"], False)])
+		settings.save({"workers_direct": 0})
+		api.post(room, body="Y el cable", outside=json.dumps([chalan["member"]]))
+		self.assertEqual(HANDED[-1][1], [(chalan["member"], True)], "the owner wants review again")
+
+		# taken out: nothing more goes to them and their answers are refused
+		api.remove_outside(room, refa["member"])
+		with self.assertRaises(frappe.ValidationError):
+			api.post(room, body="¿Y la batería?", outside=json.dumps([refa["member"]]))
+		with self.assertRaises(frappe.ValidationError):
+			outside.post_from(refa["member"], body="sigo aquí")
+
 
 FIELDS = [
 	{"fieldname": "technician", "fieldtype": "Link", "options": "User", "label": "Technician"},
@@ -630,6 +806,20 @@ class TestSalasRules(TestCase):
 		self.assertEqual(rules.archive_days(-4), 0)
 		self.assertEqual(rules.archive_days(10_000), rules.ARCHIVE_DAYS_MAX)
 		self.assertEqual(rules.archive_days("x"), rules.ARCHIVE_DAYS_DEFAULT)
+
+	def test_outside_numbers_addresses_and_review(self):
+		self.assertTrue(rules.same_number("+52 1 667 123 4567", "526671234567"))
+		self.assertFalse(rules.same_number("123", "123"))
+		self.assertEqual(rules.clean_address("Email", " Ventas@Refa.MX "), "ventas@refa.mx")
+		self.assertEqual(rules.clean_address("Email", "no es correo"), "")
+		self.assertEqual(rules.masked_address("Email", "ventas@refa.mx"), "ve•••@refa.mx")
+		self.assertTrue(rules.outside_reviewed("Supplier", "WhatsApp", True, True))
+		self.assertTrue(rules.outside_reviewed("Employee", "WhatsApp", False, True))
+		self.assertTrue(rules.outside_reviewed("Employee", "WhatsApp", True, False))
+		self.assertFalse(rules.outside_reviewed("Employee", "WhatsApp", True, True))
+		code = rules.new_outside_code(lambda chars: chars[0])
+		self.assertEqual(rules.outside_codes(f"Mi WhatsApp. Código: {code.lower()}"), [code])
+		self.assertEqual(rules.outside_codes("SLA-AAAAAA SL-AAAAA"), [])
 
 	def test_file_kind(self):
 		self.assertEqual(rules.file_kind("foto.JPG"), "image")

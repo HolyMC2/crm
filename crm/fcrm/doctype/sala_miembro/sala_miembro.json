@@ -10,6 +10,9 @@
   "party_doctype",
   "party_name",
   "display_name",
+  "address",
+  "pending_address",
+  "confirmed_on",
   "column_break_1",
   "role",
   "auto",
@@ -69,6 +72,27 @@
    "read_only": 1
   },
   {
+   "fieldname": "address",
+   "fieldtype": "Data",
+   "label": "Address",
+   "description": "The WhatsApp number or the email an outside member is reached at",
+   "read_only": 1
+  },
+  {
+   "fieldname": "pending_address",
+   "fieldtype": "Data",
+   "label": "Pending Address",
+   "description": "A number that sent this member's code and waits for a yes in Muelle",
+   "read_only": 1
+  },
+  {
+   "fieldname": "confirmed_on",
+   "fieldtype": "Datetime",
+   "label": "Confirmed On",
+   "description": "When the member's own phone confirmed the number (a code sent from it, then a yes in Muelle)",
+   "read_only": 1
+  },
+  {
    "fieldname": "column_break_1",
    "fieldtype": "Column Break",
    "label": ""
@@ -124,7 +148,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-05 18:00:00.000000",
+ "modified": "2026-12-07 01:00:00.000000",
  "modified_by": "Administrator",
  "module": "FCRM",
  "name": "Sala Miembro",

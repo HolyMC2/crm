@@ -15,6 +15,22 @@ CACHE_KEY = "crm_salas_settings"
 TYPE_TABLE = "record_types"
 # How an app's assistant takes part in rooms (the app reads them; crm only keeps them).
 BOT_FIELDS = ("bot_follows_all", "bot_card_first")
+# People outside the business (crm.salas.outside): the switch, the kinds the owner allows, and
+# whether a worker whose phone confirmed their number is reached without review.
+OUTSIDE_FIELDS = {
+	"outside_enabled": "externals_enabled",
+	"outside_suppliers": "externals_suppliers",
+	"outside_contacts": "externals_contacts",
+	"outside_workers": "externals_workers",
+	"workers_direct": "workers_direct",
+}
+OUTSIDE_DEFAULTS = {
+	"externals_enabled": 0,
+	"externals_suppliers": 1,
+	"externals_contacts": 1,
+	"externals_workers": 1,
+	"workers_direct": 1,
+}
 # An app whose assistant joins rooms names a function → {user, name} (or None while it cannot).
 BOT_HOOK = "salas_bot"
 # Records that can never hold a room: the rooms themselves and the framework's plumbing.
@@ -40,8 +56,9 @@ NEVER = frozenset(
 
 
 def get():
-	"""{enabled, archive_after_days, show_text, bot_follows_all, bot_card_first, types: {doctype:
-	{members, closed_field, closed_values}}} for this site."""
+	"""{enabled, archive_after_days, show_text, bot_follows_all, bot_card_first, outside: {enabled,
+	kinds: {Supplier, Contact, Employee}, workers_direct}, types: {doctype: {members, closed_field,
+	closed_values}}} for this site."""
 	return frappe.cache.get_value(CACHE_KEY, _load)
 
 
@@ -57,6 +74,7 @@ def _load():
 			"show_text": False,
 			"bot_follows_all": False,
 			"bot_card_first": False,
+			"outside": _outside({}),
 			"types": {},
 		}
 	doc = frappe.get_cached_doc(DOCTYPE)
@@ -75,8 +93,32 @@ def _load():
 		"show_text": bool(cint(doc.show_text_in_notifications)),
 		"bot_follows_all": bool(cint(doc.get("bot_follows_all"))),
 		"bot_card_first": bool(cint(doc.get("bot_card_first"))),
+		"outside": _outside(doc),
 		"types": types,
 	}
+
+
+def _value(doc, field):
+	"""A Check of the settings, its default while the field is not there yet."""
+	value = doc.get(field) if hasattr(doc, "get") else None
+	return bool(cint(OUTSIDE_DEFAULTS[field] if value is None else value))
+
+
+def _outside(doc):
+	return {
+		"enabled": _value(doc, "externals_enabled"),
+		"kinds": {
+			"Supplier": _value(doc, "externals_suppliers"),
+			"Contact": _value(doc, "externals_contacts"),
+			"Employee": _value(doc, "externals_workers"),
+		},
+		"workers_direct": _value(doc, "workers_direct"),
+	}
+
+
+def outside_sender():
+	"""An installed app reaches people outside (crm.salas.outside), so the page offers them."""
+	return bool(frappe.get_hooks("salas_outside_send"))
 
 
 def enabled():
@@ -232,6 +274,7 @@ def page():
 		"bot": room_bot(),
 		"bot_follows_all": bool(cint(doc.get("bot_follows_all"))),
 		"bot_card_first": bool(cint(doc.get("bot_card_first"))),
+		"outside": {**_outside(doc), "available": outside_sender()},
 		"types": types,
 		"can_change": can_change(),
 	}
@@ -264,8 +307,8 @@ def candidates(query=""):
 
 def save(values):
 	"""Write the page's values (any subset): enabled, archive_after_days, show_text,
-	bot_follows_all, bot_card_first, types. `types` replaces the whole list: [{doctype, members,
-	closed_field, closed_values}]."""
+	bot_follows_all, bot_card_first, the OUTSIDE_FIELDS, types. `types` replaces the whole list:
+	[{doctype, members, closed_field, closed_values}]."""
 	require_change()
 	doc = frappe.get_single(DOCTYPE)
 	if "enabled" in values:
@@ -277,6 +320,9 @@ def save(values):
 	for key in BOT_FIELDS:
 		if key in values:
 			doc.set(key, 1 if values[key] else 0)
+	for key, field in OUTSIDE_FIELDS.items():
+		if key in values:
+			doc.set(field, 1 if values[key] else 0)
 	if "types" in values:
 		doc.set(TYPE_TABLE, [])
 		for item in values["types"] or []:
@@ -367,3 +413,23 @@ def set_business_type(value, on):
 		add_type(value)
 	else:
 		remove_type(value)
+
+
+# People outside the business as one «Ajustes del negocio» choice: which kinds may join rooms.
+OUTSIDE_KINDS = {
+	"Supplier": "externals_suppliers",
+	"Contact": "externals_contacts",
+	"Employee": "externals_workers",
+}
+
+
+def outside_kinds():
+	kinds = get()["outside"]["kinds"]
+	return [kind for kind in OUTSIDE_KINDS if kinds.get(kind)]
+
+
+def set_outside_kind(value, on):
+	if value not in OUTSIDE_KINDS:
+		frappe.throw(_("Choose a supplier, a contact or a worker."))
+	key = next(k for k, field in OUTSIDE_FIELDS.items() if field == OUTSIDE_KINDS[value])
+	save({key: bool(on)})

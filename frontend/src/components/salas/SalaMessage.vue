@@ -4,7 +4,9 @@
        first of their run; the hour closes a run. Photos and videos are square
        tiles that open the viewer, a voice note plays in place, other files are
        a chip that downloads. A card for me carries its buttons (SalaCard); a
-       card for someone else reads as what it asks, of whom and its answer. -->
+       card for someone else reads as what it asks, of whom and its answer.
+       Someone from outside reads with what they are («Proveedor»); a message
+       sent outside says under it what became of it for each person. -->
   <div
     class="flex flex-col"
     :class="[
@@ -17,7 +19,10 @@
     <span
       v-if="first && !message.mine"
       class="mb-0.5 px-3 text-xs font-medium text-ink-gray-6"
-      >{{ message.sender_name }}</span
+      >{{ message.sender_name
+      }}<template v-if="message.from_outside">
+        · {{ message.from_outside.kind }}</template
+      ></span
     >
     <div v-if="message.card" class="w-full max-w-[85%]">
       <SalaCard
@@ -107,6 +112,14 @@
       </p>
     </div>
     <span
+      v-for="line in sentOutside"
+      :key="line.state"
+      class="mt-0.5 max-w-[85%] px-3 text-xs"
+      :class="line.state === 'failed' ? 'text-ink-red-6' : 'text-ink-gray-6'"
+      data-testid="sala-outside-state"
+      >{{ line.text }}</span
+    >
+    <span
       v-if="last"
       class="num mt-0.5 px-3 text-xs text-ink-gray-6"
       :aria-label="`Enviado ${clock}`"
@@ -126,7 +139,7 @@
 <script setup>
 import { computed } from 'vue'
 import SalaCard from './SalaCard.vue'
-import { bodyParts } from '@/salas/text'
+import { bodyParts, outsideStates } from '@/salas/text'
 import { clockOf } from '@/salas/when'
 
 const props = defineProps({
@@ -150,6 +163,7 @@ const parts = computed(() =>
   bodyParts(props.message.body, props.message.mentions || []),
 )
 const clock = computed(() => clockOf(props.message.at))
+const sentOutside = computed(() => outsideStates(props.message.outside))
 const CHANNELS = { WhatsApp: 'WhatsApp', Telegram: 'Telegram', Email: 'correo' }
 const channelLabel = computed(
   () => CHANNELS[props.message.channel] || props.message.channel,

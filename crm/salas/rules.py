@@ -199,3 +199,75 @@ def notice_text(sender, room, body, show_text):
 	when the shop allows it. Returns (subject, detail) with the words to translate as keys."""
 	detail = preview(body) if show_text else ""
 	return {"sender": sender or "", "room": room or "", "detail": detail}
+
+
+# ── people outside the business (crm.salas.outside) ──────────────────────────
+
+# The kinds of record an outside member is (a supplier, a contact, a worker without an account).
+OUTSIDE_KINDS = ("Supplier", "Contact", "Employee")
+OUTSIDE_CHANNELS = ("WhatsApp", "Email")
+# How many trailing digits make two spellings of one phone the same number (a country code, a
+# retired mobile prefix or a leading plus before them never matters).
+NUMBER_TAIL = 10
+_EMAIL = re.compile(r"^[^@\s<>\"']+@[^@\s<>\"']+\.[^@\s<>\"']+$")
+_CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+_CODE = re.compile(r"\bSL-([A-HJ-NP-Z2-9]{6})\b", re.IGNORECASE)
+
+
+def phone_digits(text):
+	"""A phone as its digits, or "" when it is too short to be one."""
+	digits = "".join(ch for ch in str(text or "") if ch.isdigit())
+	return digits if len(digits) >= NUMBER_TAIL else ""
+
+
+def same_number(a, b):
+	"""Two spellings of one phone («+52 1 667 123 4567», «526671234567»)."""
+	a, b = phone_digits(a), phone_digits(b)
+	return bool(a and b and a[-NUMBER_TAIL:] == b[-NUMBER_TAIL:])
+
+
+def email_address(text):
+	"""A plain, lower-case email address, or ""."""
+	value = str(text or "").strip().lower()
+	return value if _EMAIL.match(value) else ""
+
+
+def clean_address(channel, text):
+	"""The address an outside member is reached at on `channel`, or ""."""
+	if channel == "WhatsApp":
+		return phone_digits(text)
+	if channel == "Email":
+		return email_address(text)
+	return ""
+
+
+def masked_address(channel, address):
+	"""How co-workers tell an address apart without reading it whole: «••4567», «lu•••@taller.mx»."""
+	if channel == "WhatsApp":
+		digits = phone_digits(address)
+		return f"••{digits[-4:]}" if digits else ""
+	email = email_address(address)
+	if not email:
+		return ""
+	local, domain = email.split("@", 1)
+	return f"{local[:2]}•••@{domain}"
+
+
+def outside_reviewed(kind, channel, confirmed, workers_direct):
+	"""Whether what reaches this outside member waits in the review queue first. Suppliers and
+	outside contacts always; a worker without an account only until their own phone confirmed their
+	WhatsApp number, and then only when the owner wants it so."""
+	if kind != "Employee" or channel != "WhatsApp":
+		return True
+	return not (confirmed and workers_direct)
+
+
+def new_outside_code(choice):
+	"""A one-time code a worker's phone sends to confirm their number («SL-7KQ2MX»). `choice` picks
+	one character from a string (secrets.choice)."""
+	return "SL-" + "".join(choice(_CODE_CHARS) for _ in range(6))
+
+
+def outside_codes(text):
+	"""Every confirmation code in a message, as minted, last first."""
+	return [f"SL-{m.upper()}" for m in reversed(_CODE.findall(str(text or "")))]

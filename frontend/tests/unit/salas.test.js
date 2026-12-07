@@ -12,6 +12,7 @@ import {
   keptMentions,
   matchMembers,
   mentionQuery,
+  outsideStates,
   threadRows,
 } from '@/salas/text'
 import { clockOf, dayLabel, whenLabel } from '@/salas/when'
@@ -235,6 +236,52 @@ describe('salasSurface', () => {
     })
   })
 
+  describe('people outside the room', () => {
+    const outside = [
+      { member: 'M1', name: 'Refacciones López', reviewed: true },
+      { member: 'M2', name: 'Chalán', reviewed: false },
+    ]
+
+    it('sends the text to whom «Para» picks and says it waits for approval', async () => {
+      answers.post = { name: 'M3' }
+      await mount(SalaComposer, {
+        room: 'SALA-1',
+        members: [],
+        outside,
+        customer: { can_send: true },
+      })
+      const chips = [...root.querySelectorAll('[data-para]')]
+      expect(chips.map((c) => c.textContent.trim())).toEqual([
+        'Cliente',
+        'Refacciones López',
+        'Chalán',
+      ])
+      root.querySelector('[data-para="M2"]').click()
+      await wait()
+      expect(root.querySelector('[data-testid="sala-para-note"]')).toBeNull()
+      root.querySelector('[data-para="cliente"]').click()
+      root.querySelector('[data-para="M1"]').click()
+      await wait()
+      expect(
+        root.querySelector('[data-testid="sala-para-note"]').textContent,
+      ).toContain('Por aprobar')
+      const input = root.querySelector('[data-testid="sala-input"]')
+      input.value = '¿Tienes la pantalla?'
+      input.dispatchEvent(new Event('input'))
+      await wait()
+      root
+        .querySelector('[data-testid="sala-composer"]')
+        .dispatchEvent(new Event('submit', { cancelable: true }))
+      await wait()
+      const post = calls.find((c) => c[0] === 'post')
+      expect(JSON.parse(post[1].outside)).toEqual(['M2', 'M1'])
+      expect(post[1].to_customer).toBe(1)
+      expect(
+        root.querySelector('[data-para="M1"]').getAttribute('aria-pressed'),
+      ).toBe('false')
+    })
+  })
+
   describe('a card in the room', () => {
     const members = [
       { user: 'ana@x', name: 'Ana López' },
@@ -363,6 +410,24 @@ describe('salasText', () => {
       expect(bodyParts('solo texto')).toEqual([
         { text: 'solo texto', mention: false },
       ])
+    })
+  })
+
+  describe('what became of a message sent outside', () => {
+    it('groups the people by state and says why one did not go', () => {
+      expect(
+        outsideStates({
+          customer: { state: 'review' },
+          people: [
+            { name: 'Refacciones López', state: 'review' },
+            { name: 'Chalán', state: 'failed', reason: 'sin plantilla' },
+          ],
+        }).map((l) => l.text),
+      ).toEqual([
+        'Para el cliente y Refacciones López · en Por aprobar',
+        'Para Chalán · no salió: sin plantilla',
+      ])
+      expect(outsideStates(null)).toEqual([])
     })
   })
 

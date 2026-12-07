@@ -10,7 +10,7 @@ import json
 import frappe
 from frappe import _
 
-from crm.salas import access, messages, rooms, settings
+from crm.salas import access, messages, outside, rooms, settings
 
 
 def _staff():
@@ -84,7 +84,11 @@ def post(
 	mentions: str | list | None = None,
 	reply_to: str | None = None,
 	client_id: str | None = None,
+	outside: str | list | None = None,
+	to_customer: int | bool = 0,
 ):
+	"""`outside`: the room's people from outside it also goes to; `to_customer`: also to the record's
+	customer. What reaches them waits in the review queue (crm.salas.outside)."""
 	_staff()
 	access.rooms_on()
 	return messages.post(
@@ -94,7 +98,52 @@ def post(
 		mentions=_list(mentions),
 		reply_to=reply_to,
 		client_id=client_id,
+		outside=_list(outside),
+		to_customer=to_customer,
 	)
+
+
+# ── people from outside the business (crm.salas.outside) ─────────────────────
+
+
+@frappe.whitelist()
+def outside_candidates(room: str, q: str = ""):
+	"""Suppliers, outside contacts and workers without an account the room's admin may add."""
+	_staff()
+	access.rooms_on()
+	return outside.candidates(room, q)
+
+
+@frappe.whitelist(methods=["POST"])
+def add_outside(room: str, doctype: str, name: str, channel: str, address: str):
+	_staff()
+	access.rooms_on()
+	return outside.add(room, doctype, name, channel, address)
+
+
+@frappe.whitelist(methods=["POST"])
+def remove_outside(room: str, member: str):
+	_staff()
+	access.rooms_on()
+	return outside.remove(room, member)
+
+
+@frappe.whitelist(methods=["POST"])
+def outside_code(room: str, member: str):
+	"""A one-time code a worker's phone sends to confirm their WhatsApp number."""
+	_staff()
+	access.rooms_on()
+	return outside.confirm_code(room, member)
+
+
+@frappe.whitelist(methods=["POST"])
+def outside_confirm(room: str, member: str, ok: int | bool = 1):
+	"""The yes (or «not theirs») for the number that sent a worker's code."""
+	_staff()
+	access.rooms_on()
+	if frappe.utils.cint(ok):
+		return outside.confirm(room, member)
+	return outside.decline(room, member)
 
 
 @frappe.whitelist(methods=["POST"])
