@@ -9,6 +9,11 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Reglas para aplicar pagos** (the list icon on the page): ask whose each deposit is, warn about unproven transfer sales after N hours, and each capped rule's switch and cap, with the round's proposal as a chip. Only the owner saves.
 - **Proof card:** a bank notice reads «El banco ya lo muestra»; a proof the owner's rule applied says so and undoes in place.
 - **Tests:** `proofCheckCard.test.js` (the deposit card waiting, applied by a rule and undone; the proof card's rule and its undo).
+## 2026-12-06 — «Cómo me avisan» and Avisos del equipo set up the ntfy app (lane entrega-ntfy, with doco, boat and muelle; not deployed)
+
+- **Avisos del equipo:** a «La app ntfy» switch beside the other channels, the reason while Muelle prepares the server, «N de M la tienen en su teléfono» with «Pregúntale a Muelle», and a bell icon on each person who set it up.
+- **Cómo me avisan:** «Avisos en la app ntfy» › «Configurar» shows three steps by device (`ntfyWay`, `ntfyStores` in `utils/avisosEquipo.js`): install from Google Play or the App Store; Android «Abrir en ntfy», iPhone «Copiar servidor» and «Copiar tema», a computer the QR of this page; «Mándame una prueba». «Cambiar enlace», and «Dejar de recibirlos» in two taps. `?ntfy=1` (the QR, the owner's notice) opens the steps.
+- **Tests:** `avisos.test.js` (+1: the way each device sets it up). es.po entries in the same lane.
 
 ## 2026-12-06 — Web chat visitors send a photo or a PDF; staff see it in the thread (lane webchat-adjuntos, with muelle-storefront, doco and doco_marketing; not deployed)
 
