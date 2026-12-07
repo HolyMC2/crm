@@ -140,7 +140,14 @@ SOURCES = ("In-app", "WhatsApp", "Telegram", "Email")
 
 
 def post(
-	room, body="", files=None, mentions=None, reply_to=None, client_id=None, user=None, source_channel="In-app"
+	room,
+	body="",
+	files=None,
+	mentions=None,
+	reply_to=None,
+	client_id=None,
+	user=None,
+	source_channel="In-app",
 ):
 	"""A person's message in the room. `source_channel`: where they wrote it (server code that relays a
 	member's answer from WhatsApp, Telegram or email names it; the SPA's endpoint never does)."""
