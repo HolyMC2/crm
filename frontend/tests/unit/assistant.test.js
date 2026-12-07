@@ -723,15 +723,11 @@ describe('assistant', () => {
         state: 'notApplied',
       })
       await nextTick()
-      expect(
-        el
-          .querySelector('[data-testid="assistant-card-not-applied"]')
-          .textContent.trim(),
-      ).toBe('Not applied')
+      expect(el.querySelector('[data-decide-guard]').textContent.trim()).toBe(
+        'Not applied',
+      )
       // the server already decided the card: no button to tap again
-      expect(
-        el.querySelector('[data-testid="assistant-card-confirm"]'),
-      ).toBeNull()
+      expect(el.querySelector('[data-decide="yes"]')).toBeNull()
     })
 
     it('a reload of the history keeps the answers this page saw live', async () => {
@@ -974,29 +970,34 @@ describe('assistant', () => {
         confirm: 'a',
         change: 'r',
       }
-      const { el } = mount(ActionCard, { card, onConfirm })
+      const onNo = vi.fn()
+      const { el } = mount(ActionCard, { card, onConfirm, onNo })
       expect(el.textContent).toContain('Seguimiento mañana 10:00')
-      el.querySelector('[data-testid="assistant-card-confirm"]').click()
+      el.querySelector('[data-decide="yes"]').click()
       expect(onConfirm).toHaveBeenCalledWith(card)
+      // «No» declines; «Cambiar» (edit) is its own button
+      el.querySelector('[data-decide="no"]').click()
+      expect(onNo).toHaveBeenCalledWith(card)
+      expect(el.querySelector('[data-decide="edit"]').textContent.trim()).toBe(
+        'Change it',
+      )
+      const onNavigate = vi.fn()
       const receipt = mount(ActionCard, {
         card,
         state: 'confirmed',
         receipt: { to: '/pendientes/todo/T-9' },
+        onNavigate,
       })
       await nextTick()
-      expect(
-        receipt.el.querySelector('[data-testid="assistant-card-confirm"]'),
-      ).toBeNull()
-      expect(
-        receipt.el
-          .querySelector('[data-testid="assistant-card-open"]')
-          .getAttribute('href'),
-      ).toBe('/pendientes/todo/T-9')
+      expect(receipt.el.querySelector('[data-decide="yes"]')).toBeNull()
+      receipt.el.querySelector('[data-decide="open"]').click()
+      expect(onNavigate).toHaveBeenCalled()
     })
 
-    it('a card opens short; its body opens the detail in place and closes it again', async () => {
+    it('a finding: its detail, its own tap, «Mañana» and «No me avises»', async () => {
       const onConfirm = vi.fn()
       const onLater = vi.fn()
+      const onMute = vi.fn()
       const card = {
         id: 'agr:R:p1:a',
         summary: 'El pago de AMEX vence el 28 nov: $8,450.00',
@@ -1008,31 +1009,21 @@ describe('assistant', () => {
         mute: 'rda:n:H',
         finding: true,
       }
-      const { el } = mount(ActionCard, { card, onConfirm, onLater })
+      const { el } = mount(ActionCard, { card, onConfirm, onLater, onMute })
       await nextTick()
-      expect(
-        el.querySelector('[data-testid="assistant-card-detail"]'),
-      ).toBeNull()
-      const body = el.querySelector('[data-testid="assistant-card-body"]')
-      expect(body.getAttribute('aria-expanded')).toBe('false')
-      body.click()
-      await nextTick()
-      expect(
-        el.querySelector('[data-testid="assistant-card-detail"]').textContent,
-      ).toContain('Por qué: cobra intereses.')
-      // its buttons work open or closed
-      el.querySelector('[data-testid="assistant-card-confirm"]').click()
+      expect(el.querySelector('[data-decide-why]').textContent).toContain(
+        'Por qué: cobra intereses.',
+      )
+      el.querySelector('[data-decide="yes"]').click()
       expect(onConfirm).toHaveBeenCalledWith(card)
-      expect(
-        el.querySelector('[data-testid="assistant-card-confirm"]').textContent,
-      ).toContain('Anotar el pago')
-      el.querySelector('[data-testid="assistant-card-later"]').click()
-      expect(onLater).toHaveBeenCalledWith(card)
-      body.click()
-      await nextTick()
-      expect(
-        el.querySelector('[data-testid="assistant-card-detail"]'),
-      ).toBeNull()
+      expect(el.querySelector('[data-decide="yes"]').textContent).toContain(
+        'Anotar el pago',
+      )
+      el.querySelector('[data-decide="later"]').click()
+      el.querySelector('[data-decide="mute"]').click()
+      expect([onLater.mock.calls.length, onMute.mock.calls.length]).toEqual([
+        1, 1,
+      ])
     })
 
     it('a receipt shows «Abrir» once, on its card; without the card the reply keeps it', async () => {
@@ -1058,16 +1049,16 @@ describe('assistant', () => {
       const { el, app } = mount(AssistantLog, {})
       await nextTick()
       const opens = () =>
-        [...el.querySelectorAll('a')].filter((a) => a.textContent === 'Open')
+        [...el.querySelectorAll('a, button')].filter(
+          (a) => a.textContent.trim() === 'Open',
+        )
       expect(opens()).toHaveLength(1)
-      expect(el.querySelector('[data-testid="assistant-card-open"]')).not.toBe(
-        null,
-      )
+      expect(el.querySelector('[data-decide="open"]')).not.toBe(null)
       expect(el.textContent).toContain('Pendiente personal creado')
       // a reload whose history edited the card away: the reply keeps its link
       assistant.messages = [{ ...card, buttons: [] }, receipt]
       await nextTick()
-      expect(el.querySelector('[data-testid="assistant-card-open"]')).toBe(null)
+      expect(el.querySelector('[data-decide="open"]')).toBe(null)
       expect(opens()).toHaveLength(1)
       app.unmount()
     })

@@ -71,7 +71,7 @@ export function listPath(state) {
 }
 
 export function returnLabel(segment) {
-  return segment === 'waiting' ? t('Waiting for an answer') : t('To approve')
+  return segment === 'waiting' ? t('Waiting for an answer') : t('To decide')
 }
 
 /**

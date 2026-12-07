@@ -341,6 +341,17 @@ export function createShellProviders({ boot, modules }) {
           href: '/deals?create=1',
           rank: PALETTE_RANK.specific,
         })
+      // «Por decidir»: every choice that waits for the person, one card at a time.
+      items.push({
+        id: 'decidir',
+        group: 'acciones',
+        title: __('Decide'),
+        keywords:
+          'decidir por decidir aprobar mazo tarjetas pendientes aprobaciones propuestas decide approve',
+        icon: 'lucide-layers',
+        href: '/decidir',
+        rank: PALETTE_RANK.specific,
+      })
       // «¿Ya llegó?» (crm docs/DINERO_EN_ORDEN.md §3e): anyone on the team checks
       // a customer's transfer with Banxico; the page shows them what they checked.
       items.push({

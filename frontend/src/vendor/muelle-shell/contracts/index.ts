@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/shell-contracts@0.20.0 (340148a2e21f). DO NOT EDIT:
+// Vendored from muelle/workspace/packages/shell-contracts@0.21.0 (9a0d07a81470). DO NOT EDIT:
 // change the package, then run its scripts/vendor.mjs against this directory.
 export {
   RETURN_PREFIXES,
@@ -131,3 +131,44 @@ export {
 } from './keyboard'
 export { SHELL_MESSAGES_ES_MX, format, esMx, type Translate } from './messages'
 export { matchTokens, normalize as normalizeSearch, tokens as searchTokens } from './search'
+export {
+  DECK_SORTS,
+  IRREVERSIBLE,
+  MAX_CHIPS as DECISION_MAX_CHIPS,
+  NEGATIVE_KEYS,
+  VISIBLE_LINES,
+  cardDiff,
+  cardView,
+  chatView,
+  deckIdOf,
+  fromButtons,
+  humanize,
+  initialsOf,
+  needsSheet,
+  positionText,
+  refusalState,
+  sortCards,
+  sortOptions,
+  stateOf,
+  stripEmoji,
+  swipeMap,
+  verbLine,
+  type ChatButton,
+  type ChatCard,
+  type ChatChoice,
+  type DeckSort,
+  type DecisionChange,
+  type DecisionEffect,
+  type DecisionField,
+  type DecisionHero,
+  type DecisionLine,
+  type DecisionNeed,
+  type DecisionOption,
+  type DecisionReceipt,
+  type DecisionState,
+  type DecisionView,
+  type HeroKind,
+  type SwipeDirection,
+  type SwipeMap,
+  type Translate as DecisionTranslate,
+} from './decision'

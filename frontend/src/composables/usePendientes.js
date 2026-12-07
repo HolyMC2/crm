@@ -41,7 +41,7 @@ export function segmentLabel(segment) {
     mine: t('My pendientes'),
     hoy: t('Today'),
     assigned: t('For me'),
-    approve: t('To approve'),
+    approve: t('To decide'),
     waiting: t('Waiting for an answer'),
     overdue: t('Overdue'),
     today: t('Today'),

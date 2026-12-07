@@ -233,6 +233,20 @@ const routes = [
     },
   },
   {
+    // «Por decidir»: every choice that waits for the person, one card at a
+    // time or as a list (doco pendientes/mesa). Doors: Pendientes «Por
+    // decidir», Hoy, the rail's badge, ⌘K «Decidir», the assistant's «Abierto».
+    path: '/decidir',
+    name: 'Decidir',
+    component: () => import('@/pages/Decidir.vue'),
+    meta: {
+      app: 'pendientes',
+      title: 'Por decidir',
+      stableKey: true,
+      ownPhoneHeader: true,
+    },
+  },
+  {
     path: '/pendientes/:source/:name',
     name: 'Pendiente',
     component: () => import('@/pages/Pendiente.vue'),

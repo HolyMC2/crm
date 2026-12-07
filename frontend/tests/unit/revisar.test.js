@@ -1,5 +1,5 @@
-// «Cambios propuestos» (RevisarDeck): what a swipe decides, the card's words,
-// and the deck sending each decision and putting a refused card back.
+// «Cambios propuestos» (RevisarDeck, on the kit's deck): the card's words, and
+// the deck sending each decision and putting a refused card back.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, nextTick } from 'vue'
 import {
@@ -9,7 +9,6 @@ import {
   sourceText,
   startArgs,
   sureText,
-  swipeAction,
 } from '@/utils/revisar'
 
 describe('revisar helpers', () => {
@@ -21,16 +20,6 @@ describe('revisar helpers', () => {
     expect(startArgs('publicados')).toEqual({ publicados: 1 })
     expect(startArgs('Batas', 'todo')).toEqual({ item_group: 'Batas' })
     expect(startArgs('')).toEqual({})
-  })
-
-  it('decides by distance, flick or an upward pull, else goes back', () => {
-    const box = { width: 400, height: 500, ms: 400 }
-    expect(swipeAction({ ...box, dx: 150 })).toBe('apply')
-    expect(swipeAction({ ...box, dx: -150 })).toBe('skip')
-    expect(swipeAction({ ...box, dx: 60 })).toBe('')
-    expect(swipeAction({ ...box, dx: 60, ms: 50 })).toBe('apply') // a flick
-    expect(swipeAction({ ...box, dx: 10, dy: -200 })).toBe('edit')
-    expect(swipeAction({ ...box, dx: 10, dy: 200 })).toBe('')
   })
 
   it('says how sure and where from, and lists compatible models', () => {
@@ -174,8 +163,11 @@ async function mount() {
   await settle()
 }
 const card = () => root.querySelector('[data-testid="revisar-tarjeta"]')
+// a decision fades the card out first (reduced motion: the kit's 120 ms crossfade)
+const fade = () => new Promise((resolve) => setTimeout(resolve, 160))
 const click = async (id) => {
   root.querySelector(`[data-testid="${id}"]`).click()
+  await fade()
   await settle()
 }
 afterEach(() => {
@@ -214,6 +206,7 @@ describe('the deck', () => {
     expect(root.textContent).toContain('pídelo al dueño')
     state.refuse = false
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }))
+    await fade()
     await settle()
     expect(state.calls.filter(([m]) => m === 'decide').at(-1)[1]).toMatchObject(
       { name: 'p1', action: 'skip' },

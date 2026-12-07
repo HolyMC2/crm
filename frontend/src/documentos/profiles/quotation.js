@@ -20,6 +20,16 @@ export const WORDS = {
 
 export default {
   fields: ['_items', 'quotation_to', 'party_name'],
+  // what waits for a decision in sales, one card at a time (Por decidir)
+  listActions: () => [
+    {
+      key: 'decidir',
+      label: 'Decidir',
+      icon: 'lucide-layers',
+      hint: 'Lo de ventas que espera tu decisión',
+      to: { path: '/decidir', query: { area: 'ventas' } },
+    },
+  ],
   chips: [
     { value: '', label: 'Todas', filters: null },
     {

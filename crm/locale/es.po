@@ -58852,3 +58852,222 @@ msgstr "Copia guardada, actualizando…"
 #: frontend/src/components/shell/RecordCopy.vue
 msgid "Saved copy, updating… Amounts may change."
 msgstr "Copia guardada, actualizando… Los importes pueden cambiar."
+#: frontend/src/pages/Decidir.vue
+#: frontend/src/composables/usePendientes.js
+#: frontend/src/composables/useAprobaciones.js
+msgid "To decide"
+msgstr "Por decidir"
+
+#: frontend/src/pages/Decidir.vue
+msgid "Deck"
+msgstr "Mazo"
+
+#: frontend/src/pages/Decidir.vue
+msgid "Done today"
+msgstr "Hecho hoy"
+
+#: frontend/src/pages/Decidir.vue
+msgid "What to see"
+msgstr "Qué ver"
+
+#: frontend/src/pages/Decidir.vue
+msgid "Nothing to decide"
+msgstr "Nada por decidir"
+
+#: frontend/src/pages/Decidir.vue
+msgid "Your rules decided {0} today"
+msgstr "Tus reglas resolvieron {0} hoy"
+
+#: frontend/src/pages/Decidir.vue
+msgid "Before"
+msgstr "Antes"
+
+#: frontend/src/pages/Decidir.vue
+msgid "It was not done: {0}"
+msgstr "No se hizo: {0}"
+
+#: frontend/src/pages/Decidir.vue
+msgid "Back later: {0}"
+msgstr "Vuelve después: {0}"
+
+#: frontend/src/pages/Decidir.vue
+msgid "Passed on: {0}"
+msgstr "Se la pasaste: {0}"
+
+#: frontend/src/pages/Decidir.vue
+msgid "Undone"
+msgstr "Deshecho"
+
+#: frontend/src/utils/decidir.js
+msgid "Inbound"
+msgstr "Entradas"
+
+#: frontend/src/utils/decidir.js
+msgid "Inventory and purchases"
+msgstr "Inventario y compras"
+
+#: frontend/src/utils/decidir.js
+msgid "Due first"
+msgstr "Vence primero"
+
+#: frontend/src/utils/decidir.js
+msgid "Money at stake"
+msgstr "Dinero en juego"
+
+#: frontend/src/utils/decidir.js
+msgid "Oldest"
+msgstr "Más viejo"
+
+#: frontend/src/utils/decidir.js
+msgid "In an hour"
+msgstr "En una hora"
+
+#: frontend/src/components/decidir/DecisionSheet.vue
+#: frontend/src/components/ui/DecideCard.vue
+msgid "Pass to"
+msgstr "Pasar a"
+
+#: frontend/src/components/decidir/DecisionSheet.vue
+msgid "When"
+msgstr "Cuándo"
+
+#: frontend/src/components/decidir/DecisionSheet.vue
+msgid "Another time"
+msgstr "Otra hora"
+
+#: frontend/src/components/decidir/DecisionSheet.vue
+msgid "What happens then"
+msgstr "Qué pasa a esa hora"
+
+#: frontend/src/components/decidir/DecisionSheet.vue
+msgid "Do it then"
+msgstr "Hacerlo a esa hora"
+
+#: frontend/src/components/decidir/DecisionSheet.vue
+msgid "What they do"
+msgstr "Qué hace"
+
+#: frontend/src/components/decidir/DecisionSheet.vue
+msgid "They decide"
+msgstr "Que lo decida"
+
+#: frontend/src/components/decidir/DecisionSheet.vue
+msgid "They do it"
+msgstr "Que lo haga"
+
+#: frontend/src/components/decidir/DecisionSheet.vue
+msgid "Nobody on your team is called that."
+msgstr "Nadie se llama así en tu equipo."
+
+#: frontend/src/components/decidir/DecisionSheet.vue
+msgid "By"
+msgstr "Para el"
+
+#: frontend/src/components/decidir/DecisionSheet.vue
+msgid "Something else…"
+msgstr "Otra cosa…"
+
+#: frontend/src/components/decidir/DecisionSheet.vue
+msgid "About «{0}»: "
+msgstr "Sobre «{0}»: "
+
+#: frontend/src/components/decidir/DecisionSheet.vue
+msgid "Write a number"
+msgstr "Escribe un número"
+
+#: frontend/src/components/decidir/DecisionSheet.vue
+msgid "It cannot be less than zero"
+msgstr "No puede ser menos de cero"
+
+#: frontend/src/components/decidir/DecisionSheet.vue
+msgid "Write why; whoever asked will read it."
+msgstr "Escribe por qué; lo leerá quien lo pidió."
+
+#: frontend/src/components/decidir/DecisionSheet.vue
+msgid "Give it to them"
+msgstr "Dárselo"
+
+#: frontend/src/components/decidir/DecisionSheet.vue
+msgid "Ask them"
+msgstr "Pedírselo"
+
+#: frontend/src/components/decidir/DecisionSheet.vue
+msgid "Save the change"
+msgstr "Guardar el cambio"
+
+#: frontend/src/components/decidir/DecisionSheet.vue
+msgid "{0} with the change"
+msgstr "{0} con el cambio"
+
+#: frontend/src/components/pendientes/ApprovalList.vue
+#: frontend/src/components/assistant/AssistantOpenWork.vue
+msgid "Decide one by one"
+msgstr "Decidir una por una"
+
+#: frontend/src/components/assistant/ActionCard.vue
+msgid "Not applied."
+msgstr "No se aplicó."
+
+#: frontend/src/utils/shellPalette.js
+msgid "Decide"
+msgstr "Decidir"
+
+#: frontend/src/components/ui/DecideCard.vue
+msgid "Already decided"
+msgstr "Ya se decidió"
+
+#: frontend/src/components/ui/DecideCard.vue
+msgid "Always do it this way"
+msgstr "Hazlo siempre así"
+
+#: frontend/src/components/ui/DecideCard.vue
+msgid "Apply like this"
+msgstr "Aplicar así"
+
+#: frontend/src/components/ui/DecideCard.vue
+msgid "Change it"
+msgstr "Cambiar"
+
+#: frontend/src/components/ui/DecideCard.vue
+msgid "Comes back {0}"
+msgstr "Vuelve {0}"
+
+#: frontend/src/components/ui/DecideCard.vue
+msgid "Decided by {0}"
+msgstr "Lo decidió {0}"
+
+#: frontend/src/components/ui/DecideCard.vue
+msgid "Edited"
+msgstr "Editada"
+
+#: frontend/src/components/ui/DecideCard.vue
+msgid "Goes ahead in {0} s"
+msgstr "Se hace en {0} s"
+
+#: frontend/src/components/ui/DecideCard.vue
+msgid "It changed"
+msgstr "Cambió"
+
+#: frontend/src/components/ui/DecideCard.vue
+msgid "Less"
+msgstr "Menos"
+
+#: frontend/src/components/ui/DecideCard.vue
+msgid "Passed to {0}"
+msgstr "Se la pasaste a {0}"
+
+#: frontend/src/components/ui/DecideCard.vue
+msgid "Signature 1 of 2"
+msgstr "Firma 1 de 2"
+
+#: frontend/src/components/ui/DecideCard.vue
+msgid "Waiting for {0} to sign"
+msgstr "Falta la firma de {0}"
+
+#: frontend/src/components/ui/DecideCard.vue
+msgid "What to do"
+msgstr "Qué hacer"
+
+#: frontend/src/components/ui/DecideCard.vue
+msgid "You said no"
+msgstr "Dijiste que no"

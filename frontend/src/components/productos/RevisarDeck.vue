@@ -160,24 +160,21 @@
           :style="cardStyle(i)"
           :aria-hidden="i > 0"
           :data-testid="i === 0 ? 'revisar-tarjeta' : null"
-          @pointerdown="i === 0 && onDown($event)"
-          @pointermove="i === 0 && onMove($event)"
-          @pointerup="i === 0 && onUp($event)"
-          @pointercancel="i === 0 && onCancel()"
+          v-on="i === 0 ? swipe.handlers : {}"
         >
           <div
-            v-if="i === 0 && drag.active && drag.hint"
+            v-if="i === 0 && swipe.state.hint"
             class="pointer-events-none absolute top-4 z-10 rounded-full px-3 py-1 text-sm font-semibold"
             :class="
-              drag.hint === 'apply'
+              swipe.state.hint === 'right'
                 ? 'left-4 bg-surface-green-2 text-ink-green-8'
-                : drag.hint === 'skip'
+                : swipe.state.hint === 'left'
                   ? 'right-4 bg-surface-gray-3 text-ink-gray-8'
                   : 'left-1/2 -translate-x-1/2 bg-surface-amber-2 text-ink-amber-8'
             "
-            :style="{ opacity: drag.progress }"
+            :style="{ opacity: swipe.state.progress }"
           >
-            {{ hintText(drag.hint) }}
+            {{ hintText(swipe.state.hint) }}
           </div>
           <header
             class="flex items-center gap-3 border-b border-outline-gray-1 p-4"
@@ -257,7 +254,7 @@
           :aria-label="__('Skip', null, 'Revisar')"
           :title="__('Skip (←)', null, 'Revisar')"
           data-testid="revisar-saltar"
-          @click="decide('skip')"
+          @click="swipe.fly('left')"
         >
           <span class="lucide-x size-6" aria-hidden="true" />
         </button>
@@ -279,7 +276,7 @@
           :aria-label="__('Apply', null, 'Revisar')"
           :title="__('Apply (→)', null, 'Revisar')"
           data-testid="revisar-aplicar"
-          @click="decide('apply')"
+          @click="swipe.fly('right')"
         >
           <span class="lucide-check size-6" aria-hidden="true" />
         </button>
@@ -447,11 +444,11 @@ import {
   getCurrentInstance,
   onBeforeUnmount,
   onMounted,
-  reactive,
   ref,
   watch,
 } from 'vue'
 import { BottomSheet, EmptyState, Switch, chipClass } from '@/components/ui'
+import { useSwipeDeck } from '@/components/ui/swipe.js'
 import { comprasApi, problemOf } from '@/composables/useCompras'
 import { BTN } from '@/documentos/tools'
 import {
@@ -461,8 +458,6 @@ import {
   sourceText,
   startArgs,
   sureText,
-  swipeAction,
-  swipeProgress,
 } from '@/utils/revisar'
 
 const props = defineProps({ lote: { type: String, default: '' } })
@@ -473,7 +468,6 @@ const call = (method, args = {}) => comprasApi(API + method, args)
 // doco books/propuestas.EVENT: {lote, counts} when its proposals change
 const EVENT = 'propuestas'
 const REFILL = 5
-const FLY_MS = 220
 
 const ready = ref(false)
 const guard = ref(null)
@@ -526,24 +520,15 @@ async function refill() {
 }
 
 // ---- deciding ---------------------------------------------------------------
-const fly = reactive({ name: '', dx: 0, dy: 0 })
-
+// A swipe, a button or a key: the card flies out (kit swipe.js), then this runs.
 async function decide(action, value = null) {
   const card = cards.value[0]
-  // a card still flying out is decided already
-  if (!card || busy.value || fly.name) return
+  if (!card || busy.value) return
   problem.value = ''
   confirming.value = ''
   decided.add(card.name)
-  // the card leaves at once; the server follows
-  fly.name = card.name
-  fly.dx = action === 'apply' ? 1 : action === 'skip' ? -1 : 0
-  fly.dy = 0
-  await new Promise((resolve) =>
-    setTimeout(resolve, reducedMotion() ? 0 : FLY_MS),
-  )
+  // the card has left; the server follows
   cards.value = cards.value.slice(1)
-  fly.name = ''
   try {
     const got = await call('decide', {
       name: card.name,
@@ -639,102 +624,24 @@ function applyEdit() {
   decide('apply', draft.value.trim())
 }
 
-// ---- the gesture ------------------------------------------------------------
-const drag = reactive({
-  active: false,
-  id: null,
-  x: 0,
-  y: 0,
-  dx: 0,
-  dy: 0,
-  t: 0,
-  w: 1,
-  h: 1,
-  hint: '',
-  progress: 0,
+// ---- the gesture: the kit's deck (swipe.js), right applies, left skips, up edits
+const swipe = useSwipeDeck({
+  allowed: () =>
+    data.value.puede_editar && !busy.value && cards.value.length
+      ? { right: 'fly', left: 'fly', up: 'open' }
+      : {},
+  onCommit: (dir) =>
+    dir === 'up' ? openEdit() : decide(dir === 'right' ? 'apply' : 'skip'),
 })
 
-function reducedMotion() {
-  return (
-    typeof window !== 'undefined' &&
-    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  )
-}
-
-function onDown(event) {
-  if (!data.value.puede_editar || busy.value || event.button > 0) return
-  const box = event.currentTarget.getBoundingClientRect()
-  Object.assign(drag, {
-    active: true,
-    id: event.pointerId,
-    x: event.clientX,
-    y: event.clientY,
-    dx: 0,
-    dy: 0,
-    t: Date.now(),
-    w: box.width,
-    h: box.height,
-    hint: '',
-    progress: 0,
-  })
-  event.currentTarget.setPointerCapture?.(event.pointerId)
-}
-
-function onMove(event) {
-  if (!drag.active || event.pointerId !== drag.id) return
-  drag.dx = event.clientX - drag.x
-  drag.dy = event.clientY - drag.y
-  const up = -drag.dy > Math.abs(drag.dx)
-  drag.hint = up ? 'edit' : drag.dx > 0 ? 'apply' : drag.dx < 0 ? 'skip' : ''
-  drag.progress = up
-    ? Math.min(-drag.dy / (drag.h * 0.25), 1)
-    : swipeProgress(drag.dx, drag.w)
-}
-
-function onUp(event) {
-  if (!drag.active || event.pointerId !== drag.id) return
-  const action = swipeAction({
-    dx: drag.dx,
-    dy: drag.dy,
-    ms: Date.now() - drag.t,
-    width: drag.w,
-    height: drag.h,
-  })
-  drag.active = false
-  if (action === 'edit') {
-    drag.dx = drag.dy = 0
-    openEdit()
-  } else if (action) {
-    decide(action)
-    drag.dx = drag.dy = 0
-  } else {
-    drag.dx = drag.dy = 0
-  }
-  drag.hint = ''
-}
-
-function onCancel() {
-  Object.assign(drag, { active: false, dx: 0, dy: 0, hint: '', progress: 0 })
-}
-
 function cardStyle(i) {
-  if (i > 0) return { transform: 'scale(0.96) translateY(10px)', zIndex: 1 }
-  const leaving = fly.name === cards.value[0]?.name
-  const dx = leaving ? fly.dx * (drag.w || 400) * 1.5 : drag.dx
-  const dy = leaving ? 0 : Math.min(drag.dy, 0) * 0.4
-  return {
-    transform: `translate(${dx}px, ${dy}px) rotate(${dx / 24}deg)`,
-    transition:
-      drag.active || reducedMotion()
-        ? 'none'
-        : `transform ${FLY_MS}ms ease-out`,
-    zIndex: 2,
-  }
+  if (i === 0) return { ...swipe.style.value, zIndex: 2 }
+  return { ...swipe.nextStyle.value, zIndex: 1 }
 }
 
 function hintText(hint) {
-  if (hint === 'apply') return __('Apply', null, 'Revisar')
-  if (hint === 'skip') return __('Skip', null, 'Revisar')
+  if (hint === 'right') return __('Apply', null, 'Revisar')
+  if (hint === 'left') return __('Skip', null, 'Revisar')
   return __('Edit', null, 'Revisar')
 }
 
@@ -742,8 +649,8 @@ function onKey(event) {
   if (editOpen.value || jobsOpen.value || startOpen.value || !ready.value)
     return
   if (event.target?.closest?.('input, textarea, [contenteditable]')) return
-  if (event.key === 'ArrowRight') decide('apply')
-  else if (event.key === 'ArrowLeft') decide('skip')
+  if (event.key === 'ArrowRight') swipe.fly('right')
+  else if (event.key === 'ArrowLeft') swipe.fly('left')
   else if (event.key === 'ArrowUp') openEdit()
   else if (event.key === 'z' || event.key === 'Z') undoLast()
   else return

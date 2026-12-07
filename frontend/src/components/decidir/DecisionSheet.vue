@@ -1,0 +1,340 @@
+<template>
+  <!-- The sheets of a decision card (/crm/decidir, the chat): «Después»
+       (when, and Recordármelo | Hacerlo a esa hora), «Pasar a» (who, Que lo
+       decida | Que lo haga, a date, a note), the editor (the card's own
+       fields, «Otra cosa…» hands words to Muelle while the card waits) and
+       the note a «No» or a decision takes. Each ends in one filled button;
+       the page calls the door with what it says. -->
+  <BottomSheet
+    :open="Boolean(mode)"
+    :title="title"
+    :subtitle="view?.title || ''"
+    :dismissible="!busy"
+    @update:open="(open) => !open && $emit('close')"
+  >
+    <div v-if="mode === 'later'" class="space-y-4" data-sheet="later">
+      <ChipGroup
+        v-model="when"
+        :label="__('When')"
+        :options="presetOptions"
+        clear-value=""
+      />
+      <Field
+        v-model="at"
+        type="datetime-local"
+        :label="__('Another time')"
+        data-autofocus
+      />
+      <Segmented
+        v-if="canSchedule"
+        v-model="laterMode"
+        :label="__('What happens then')"
+        :options="[
+          { value: 'recordar', label: __('Remind me') },
+          { value: 'hacer', label: __('Do it then') },
+        ]"
+      />
+    </div>
+
+    <div v-else-if="mode === 'pass'" class="space-y-4" data-sheet="pass">
+      <Segmented
+        v-model="passMode"
+        :label="__('What they do')"
+        :options="[
+          { value: 'decida', label: __('They decide') },
+          { value: 'haga', label: __('They do it') },
+        ]"
+      />
+      <Field
+        v-model="search"
+        type="search"
+        :label="__('Person')"
+        autocomplete="off"
+      />
+      <ul class="-mx-4" data-testid="decidir-people">
+        <li v-for="person in people" :key="person.user">
+          <ListRow
+            :avatar="person.name"
+            :title="person.name"
+            :selected="person.user === who"
+            @click="who = person.user"
+          />
+        </li>
+        <li
+          v-if="!loadingPeople && !people.length"
+          class="px-4 py-2 text-sm text-ink-gray-6"
+        >
+          {{ __('Nobody on your team is called that.') }}
+        </li>
+      </ul>
+      <Field
+        v-if="passMode === 'haga'"
+        v-model="date"
+        type="date"
+        :label="__('By')"
+      />
+      <Field v-model="note" type="textarea" :rows="2" :label="__('Note')" />
+    </div>
+
+    <div v-else-if="mode === 'edit'" class="space-y-3" data-sheet="edit">
+      <Field
+        v-for="(field, i) in fields"
+        :key="field.key"
+        v-model="values[field.key]"
+        :type="fieldType(field)"
+        :label="field.label"
+        :options="field.options.map((o) => ({ value: o, label: o }))"
+        :currency="field.type === 'money' ? view?.currency || '' : ''"
+        :error="errors[field.key] || ''"
+        :data-autofocus="i === 0 ? '' : undefined"
+      />
+      <button
+        type="button"
+        class="press flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-medium text-ink-gray-8"
+        data-decidir-otra
+        @click="$emit('ask', askText)"
+      >
+        <span class="lucide-sparkles size-4" aria-hidden="true" />
+        {{ __('Something else…') }}
+      </button>
+    </div>
+
+    <div v-else-if="mode === 'reason' || mode === 'note'" data-sheet="note">
+      <Field
+        v-model="note"
+        type="textarea"
+        :rows="3"
+        :label="mode === 'reason' ? __('Why') : __('Note')"
+        :error="noteError"
+        data-autofocus
+      />
+    </div>
+
+    <p v-if="error" role="alert" class="mt-3 text-sm text-ink-red-7">
+      {{ error }}
+    </p>
+
+    <template #actions>
+      <Button :label="__('Cancel')" :disabled="busy" @click="$emit('close')" />
+      <Button
+        variant="solid"
+        :label="submitLabel"
+        :loading="busy"
+        :disabled="!ready"
+        data-dialog-submit
+        @click="submit"
+      />
+    </template>
+  </BottomSheet>
+</template>
+<script setup>
+import { computed, reactive, ref, watch } from 'vue'
+import { Button } from 'frappe-ui'
+import {
+  BottomSheet,
+  ChipGroup,
+  Field,
+  ListRow,
+  Segmented,
+} from '@/components/ui'
+import { docApi, errorText } from '@/documentos/api'
+import { laterPresets } from '@/utils/decidir'
+
+const props = defineProps({
+  /** '' | 'later' | 'pass' | 'edit' | 'reason' | 'note' */
+  mode: { type: String, default: '' },
+  /** The card's view (decision.ts cardView). */
+  view: { type: Object, default: null },
+  /** The option a «reason» note goes with. */
+  option: { type: Object, default: null },
+  busy: { type: Boolean, default: false },
+  error: { type: String, default: '' },
+})
+const emit = defineEmits(['close', 'later', 'pass', 'edit', 'note', 'ask'])
+
+const title = computed(
+  () =>
+    ({
+      later: __('Later'),
+      pass: __('Pass to'),
+      edit: __('Edit'),
+      reason: props.option?.label || __('No'),
+      note: __('Note'),
+    })[props.mode] || '',
+)
+
+// ── Después ───────────────────────────────────────────────────────────────
+const presets = ref(laterPresets())
+const presetOptions = computed(() =>
+  presets.value.map((p) => ({ value: p.key, label: p.label })),
+)
+const when = ref('manana')
+const at = ref('')
+const laterMode = ref('recordar')
+// «Hacerlo a esa hora» needs an option to do: a card that only opens its screen has none
+const canSchedule = computed(() =>
+  Boolean(props.view?.primary && props.view?.act),
+)
+
+// ── Pasar a ───────────────────────────────────────────────────────────────
+const passMode = ref('decida')
+const search = ref('')
+const people = ref([])
+const loadingPeople = ref(false)
+const who = ref('')
+const date = ref('')
+let timer = 0
+let seq = 0
+async function loadPeople() {
+  const mine = ++seq
+  loadingPeople.value = true
+  try {
+    const found = await docApi('people', { search: search.value })
+    if (mine === seq) people.value = found || []
+  } catch (e) {
+    if (mine === seq) people.value = []
+    localError.value = errorText(e)
+  } finally {
+    if (mine === seq) loadingPeople.value = false
+  }
+}
+watch(search, () => {
+  clearTimeout(timer)
+  timer = setTimeout(loadPeople, 250)
+})
+
+// ── editor ────────────────────────────────────────────────────────────────
+const fields = computed(() => props.view?.editable || [])
+const values = reactive({})
+const errors = reactive({})
+function fieldType(field) {
+  return (
+    {
+      number: 'number',
+      money: 'money',
+      date: 'date',
+      select: 'select',
+      check: 'select',
+    }[field.type] || 'text'
+  )
+}
+const askText = computed(() =>
+  props.view ? __('About «{0}»: ', [props.view.title]) : '',
+)
+function changes() {
+  const out = {}
+  for (const field of fields.value) {
+    const value = values[field.key]
+    const before =
+      field.value === null || field.value === undefined
+        ? ''
+        : String(field.value)
+    if (String(value ?? '') === before) continue
+    out[field.key] =
+      field.type === 'number' || field.type === 'money' ? Number(value) : value
+  }
+  return out
+}
+function validate() {
+  let ok = true
+  for (const field of fields.value) {
+    errors[field.key] = ''
+    if (field.type === 'number' || field.type === 'money') {
+      const n = Number(values[field.key])
+      if (values[field.key] !== '' && !Number.isFinite(n)) {
+        errors[field.key] = __('Write a number')
+        ok = false
+      } else if (n < 0) {
+        errors[field.key] = __('It cannot be less than zero')
+        ok = false
+      }
+    }
+  }
+  return ok
+}
+
+// ── note ──────────────────────────────────────────────────────────────────
+const note = ref('')
+const noteError = computed(() =>
+  props.mode === 'reason' && touched.value && !note.value.trim()
+    ? __('Write why; whoever asked will read it.')
+    : '',
+)
+const touched = ref(false)
+const localError = ref('')
+const error = computed(() => props.error || localError.value)
+
+watch(
+  () => props.mode,
+  (mode) => {
+    localError.value = ''
+    touched.value = false
+    if (mode === 'later') {
+      presets.value = laterPresets()
+      when.value = 'manana'
+      at.value = ''
+      laterMode.value = 'recordar'
+    } else if (mode === 'pass') {
+      passMode.value = 'decida'
+      who.value = ''
+      date.value = ''
+      note.value = ''
+      if (!people.value.length) loadPeople()
+    } else if (mode === 'edit') {
+      for (const key of Object.keys(values)) delete values[key]
+      for (const field of fields.value)
+        values[field.key] =
+          field.value === null || field.value === undefined ? '' : field.value
+    } else if (mode === 'reason' || mode === 'note') {
+      note.value = ''
+    }
+  },
+  { immediate: true },
+)
+
+const ready = computed(() => {
+  if (props.busy) return false
+  if (props.mode === 'later') return Boolean(at.value || when.value)
+  if (props.mode === 'pass') return Boolean(who.value)
+  if (props.mode === 'edit') return Object.keys(changes()).length > 0
+  if (props.mode === 'reason') return Boolean(note.value.trim())
+  return true
+})
+const submitLabel = computed(() => {
+  if (props.mode === 'later')
+    return laterMode.value === 'hacer' ? __('Do it then') : __('Remind me')
+  if (props.mode === 'pass')
+    return passMode.value === 'haga' ? __('Give it to them') : __('Ask them')
+  if (props.mode === 'edit')
+    return props.view?.source === 'asistente'
+      ? __('Save the change')
+      : __('{0} with the change', [props.view?.primary?.label || __('Apply')])
+  if (props.mode === 'reason') return props.option?.label || __('No')
+  return props.view?.primary?.label || __('Apply')
+})
+
+function submit() {
+  touched.value = true
+  if (!ready.value) return
+  if (props.mode === 'later') {
+    const preset = presets.value.find((p) => p.key === when.value)
+    const hasta = at.value ? at.value.replace('T', ' ') + ':00' : preset?.hasta
+    return emit('later', {
+      hasta,
+      modo: canSchedule.value ? laterMode.value : 'recordar',
+    })
+  }
+  if (props.mode === 'pass')
+    return emit('pass', {
+      usuario: who.value,
+      modo: passMode.value,
+      fecha: passMode.value === 'haga' ? date.value : '',
+      nota: note.value.trim(),
+    })
+  if (props.mode === 'edit') {
+    if (!validate()) return
+    return emit('edit', changes())
+  }
+  return emit('note', { nota: note.value.trim(), option: props.option })
+}
+</script>

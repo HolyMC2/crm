@@ -731,7 +731,7 @@ describe('aprobaciones', () => {
       expect(url.searchParams.get('return_to')).toBe(
         '/crm/pendientes?segment=approve&kind=gastos',
       )
-      expect(url.searchParams.get('return_label')).toBe('To approve')
+      expect(url.searchParams.get('return_label')).toBe('To decide')
       const desk = approvalTarget(
         { url: '/app/asistencia?v=ausencias&request=HR-LAP-1' },
         state,

@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.4.1 (9225aeab0eb8). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.5.0 (7dd1afbe4889). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- The one sheet for bounded tasks (Shell SPEC §2.2.3, Material bottom
        sheet): drag handle, title, scrim; back, swipe down, Esc or the scrim
@@ -175,6 +175,7 @@ import { useEventListener, usePointerSwipe } from '@vueuse/core'
 import { useRouter } from 'vue-router'
 import { isMobile } from './host'
 import { closeSheet, installSheetHistory, openSheet } from './sheetHistory'
+import { releaseVelocity } from './swipe'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -322,13 +323,8 @@ const CLOSE_MS = 240
 let samples = []
 let height = 0
 
-function velocity() {
-  if (samples.length < 2) return 0
-  const last = samples[samples.length - 1]
-  const first = samples.find((s) => last.t - s.t <= 100) ?? samples[0]
-  const dt = last.t - first.t
-  return dt > 0 ? (last.y - first.y) / dt : 0
-}
+// the deck's release velocity: the last 100 ms of the drag (swipe.js)
+const velocity = () => releaseVelocity(samples).vy
 
 const dragStyle = computed(() => {
   if (closing.value)
@@ -358,7 +354,7 @@ const { distanceY } = usePointerSwipe(handle, {
     const raw = -distanceY.value // + down, − up
     // Up follows with resistance (it expands on release, it does not stretch).
     dragY.value = raw >= 0 ? raw : -Math.min(MOVE, Math.sqrt(-raw) * 4)
-    samples.push({ y: raw, t: performance.now() })
+    samples.push({ x: 0, y: raw, t: performance.now() })
   },
   onSwipeEnd() {
     if (!phone.value || closing.value) return

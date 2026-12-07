@@ -89,6 +89,14 @@ export default {
       to: { path: '/compras/surtido' },
       app: 'compras',
     },
+    // what waits for a decision in purchasing, one card at a time (Por decidir)
+    {
+      key: 'decidir',
+      label: 'Decidir',
+      icon: 'lucide-layers',
+      hint: 'Lo de compras que espera tu decisión',
+      to: { path: '/decidir', query: { area: 'inventario' } },
+    },
   ],
 
   row(row) {

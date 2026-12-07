@@ -10,6 +10,16 @@
     "
     data-testid="assistant-open-view"
   >
+    <!-- Every choice waiting for the person, the chat's and the rest, in the deck. -->
+    <RouterLink
+      to="/decidir"
+      class="press flex min-h-11 items-center gap-2 rounded-full bg-[var(--muelle-secondary-container)] px-4 text-sm font-medium text-[var(--muelle-on-secondary-container)]"
+      data-testid="assistant-open-deck"
+      @click="$emit('navigate')"
+    >
+      <span class="lucide-layers size-4" aria-hidden="true" />
+      {{ __('Decide one by one') }}
+    </RouterLink>
     <ul
       v-if="receipts.length"
       class="space-y-2"

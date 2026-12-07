@@ -1,11 +1,13 @@
-// Vendored from muelle/workspace/packages/ui@0.4.1 (9225aeab0eb8). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
+// Vendored from muelle/workspace/packages/ui@0.5.0 (7dd1afbe4889). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
 // The Muelle shell's shared screen kit: the crm shell, Taller and Clínica
 // build their lists, records and sheets from it. Do and don't for each:
 // crm/docs/design/MOBILE_REFERENCES.md «Componentes»; live demo at /crm/_ui.
 // An app wires its translation, statuses and bell once with configureUi.
 // MediaViewer, PhotoEditor and the picture helpers (imageFiles, imageEdit) are
 // not listed here: a screen imports them by path, the two components on
-// demand, so the pages that never open a photo do not carry them.
+// demand, so the pages that never open a photo do not carry them. The same
+// for the decision card and its gesture (DecideCard.vue, swipe.js): only the
+// pages that decide carry them.
 export { default as AppBar } from './AppBar.vue'
 export { default as BottomSheet } from './BottomSheet.vue'
 export { default as Button } from './Button.vue'

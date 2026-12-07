@@ -19,7 +19,7 @@
       <p class="text-sm text-ink-gray-7">
         {{
           __(
-            'Open it there to decide; it also waits for you in Pendientes, in To approve.',
+            'Open it there to decide; it also waits for you in Pendientes, in To decide.',
           )
         }}
       </p>
@@ -36,7 +36,7 @@
           :label="
             approval.list?.includes('segment=waiting')
               ? __('Waiting for an answer')
-              : __('To approve')
+              : __('To decide')
           "
           @click="router.push(approval.list.replace(/^\/crm/, ''))"
         />

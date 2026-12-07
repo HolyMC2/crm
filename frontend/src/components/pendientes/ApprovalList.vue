@@ -1,5 +1,19 @@
 <template>
   <div ref="root" class="pb-2" data-approval-list>
+    <!-- The same cards one at a time, swiped (/crm/decidir). -->
+    <div
+      v-if="state.segment === 'approve' && deckable && routeName !== 'Decidir'"
+      class="px-4 pb-3 sm:px-6"
+    >
+      <RouterLink
+        :to="{ name: 'Decidir', query: state.kind ? { kind: state.kind } : {} }"
+        class="press inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--muelle-secondary-container)] px-4 text-sm font-medium text-[var(--muelle-on-secondary-container)]"
+        data-approval-mazo
+      >
+        <span class="lucide-layers size-4" aria-hidden="true" />
+        {{ __('Decide one by one') }}
+      </RouterLink>
+    </div>
     <!-- Kinds: one deliberate horizontal chip row (it scrolls on its own at 390 px). -->
     <div
       v-if="chips.length > 2 || state.kind"
@@ -91,8 +105,23 @@
         class="border-b border-outline-gray-1 px-4 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:px-6"
         :class="row.state === 'resolved' ? 'bg-surface-gray-1' : ''"
       >
+        <!-- A card decided here (doco pendientes/mesa): its face, compact. -->
+        <DecideCard
+          v-if="decidable(row)"
+          size="compact"
+          :view="faceOf(row)"
+          :age="requestText(row, state.segment)"
+          :busy="busy.has(rowKey(row))"
+          :ways="{ up: false, down: true }"
+          data-approval-card
+          @decide="
+            (o) => act(row, { key: 'option', option: o.key, needs: o.needs })
+          "
+          @later="act(row, { key: 'later' })"
+        />
         <component
           :is="linkOf(row).is"
+          v-else
           v-bind="linkOf(row).attrs"
           class="block min-w-0 rounded-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link"
           @click="remember(row)"
@@ -142,11 +171,16 @@
           />
         </div>
         <div
-          v-if="rowActions(row, state.segment).length || row.party"
+          v-if="
+            (!decidable(row) && rowActions(row, state.segment).length) ||
+            row.party
+          "
           class="mt-2 flex flex-wrap gap-2"
         >
           <Button
-            v-for="action in rowActions(row, state.segment)"
+            v-for="action in decidable(row)
+              ? []
+              : rowActions(row, state.segment)"
             :key="action.option || action.key"
             class="min-h-11 sm:min-h-8"
             :variant="
@@ -223,6 +257,8 @@ import {
 import { useRoute, useRouter } from 'vue-router'
 import { Button, toast } from 'frappe-ui'
 import DeclineDialog from '@/components/pendientes/DeclineDialog.vue'
+import DecideCard from '@/components/ui/DecideCard.vue'
+import { cardView } from '@/vendor/muelle-shell/contracts'
 import { offerUndo, runUndo } from '@/composables/powerUndo'
 import ExpandTransition from '@/components/ui/ExpandTransition.vue'
 import { toQuery } from '@/composables/usePendientes'
@@ -253,6 +289,8 @@ const props = defineProps({
   // The page's scroll restore (utils/listScroll, through Pendientes): resolves
   // once the list is back at the saved place; the focus moves only after it.
   restore: { type: Function, default: null },
+  // The page the list's filters live on: Pendientes, or the deck's «Lista» (Decidir).
+  routeName: { type: String, default: 'Pendientes' },
 })
 const emit = defineEmits(['loaded', 'segment'])
 const route = useRoute(),
@@ -335,11 +373,28 @@ function linkOf(row) {
 }
 
 function update(patch) {
-  router.replace({
-    name: 'Pendientes',
-    query: toQuery({ ...props.state, ...patch }),
-  })
+  const query = toQuery({ ...props.state, ...patch })
+  if (props.routeName !== 'Pendientes') delete query.segment
+  router.replace({ name: props.routeName, query })
 }
+
+// A row its provider decides here draws the deck's card, compact; the rest open their screen.
+const faces = new WeakMap()
+function faceOf(row) {
+  if (!faces.has(row))
+    faces.set(
+      row,
+      cardView(row, (text, args) => __(text, args)),
+    )
+  return faces.get(row)
+}
+function decidable(row) {
+  return (
+    props.state.segment === 'approve' &&
+    Boolean(row?.card && row.act && !row.guard && row.state === 'pending')
+  )
+}
+const deckable = computed(() => rows.value.some(decidable))
 function selectKind(kind) {
   update({ kind })
 }
@@ -430,7 +485,10 @@ function afterReturn() {
   const index = rows.value.findIndex(
     (row) => `${row.doctype}:${row.name}` === key,
   )
-  router.replace({ name: 'Pendientes', query: withoutDoneQuery(route.query) })
+  router.replace({
+    name: props.routeName,
+    query: withoutDoneQuery(route.query),
+  })
   if (index >= 0) return { index, notice: '' }
   return {
     index: before?.key === key ? before.index : 0,

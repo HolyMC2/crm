@@ -202,8 +202,12 @@
           :key="card.id"
           :card="card"
           :state="assistant.cards[card.id]"
-          :receipt="receipts[card.id]"
+          :receipt="receipts[card.id] || edits[card.id]?.receipt || null"
+          :edited="edits[card.id]?.row || null"
+          :editable="Boolean(deckIdOf(card.confirm))"
+          :swipe="card.id === newest ? swipe : null"
           @confirm="confirmCard(card)"
+          @no="tap(card.change, card.id)"
           @change="change(card)"
           @later="tap(card.later, card.id)"
           @mute="tap(card.mute, card.id)"
@@ -256,6 +260,16 @@
       {{ assistant.error }}
     </p>
     <span ref="end" aria-hidden="true" />
+    <DecisionSheet
+      v-if="editing.view"
+      :mode="editing.view ? 'edit' : ''"
+      :view="editing.view"
+      :busy="editing.busy"
+      :error="editing.error"
+      @close="editing.view = null"
+      @edit="saveEdit"
+      @ask="askInstead"
+    />
     <AddToBoard
       v-if="pinning"
       :open="Boolean(pinning)"
@@ -303,6 +317,9 @@ import {
   withoutLink,
 } from './assistantText'
 import { cardOf, leadOf } from './decisionCardState'
+import { useSwipeDeck } from '@/components/ui/swipe.js'
+import { cardView, deckIdOf } from '@/vendor/muelle-shell/contracts'
+import { decidirArgs, mesaApi, refusalOf } from '@/utils/decidir'
 import { fileKind } from './assistantFiles'
 import { assistant, choose, retry, retryAnswer, tap } from './useAssistant'
 
@@ -467,20 +484,120 @@ const receipts = computed(() => {
 })
 
 // A card's main button. A finding's may be another card's door («Revisar y
-// validar») or «Ya lo vi»: only an approval waits for its receipt.
+// validar») or «Ya lo vi»: only an approval waits for its receipt. A card
+// edited in place is decided through the door, as its new card.
 function confirmCard(card) {
+  const edited = edits[card.id]?.row
+  if (edited) return decideEdited(card, edited)
   const data = card.confirm
   if (!card.finding || /^(agr|act):/.test(data)) return tap(data, card.id)
   return tap(data, data.startsWith('rda:') ? card.id : null)
 }
 
-// «Cambiar»: a run approval is declined (nothing is applied) and the worker
-// says what to change; a parked card simply waits for the new instruction.
-function change(card) {
+// The thread's newest card that still waits: the only one that swipes, and
+// only sideways (a vertical move scrolls the thread). Right taps it, left says no.
+const newest = computed(() => {
+  for (let i = shown.value.length - 1; i >= 0; i--) {
+    const message = shown.value[i]
+    if (message.role !== 'bot') continue
+    const cards = view(message).cards
+    if (!cards.length) continue
+    const card = cards[cards.length - 1]
+    return assistant.cards[card.id] ? '' : card.id
+  }
+  return ''
+})
+function newestCard() {
+  for (const message of shown.value)
+    for (const card of message.role === 'bot' ? view(message).cards : [])
+      if (card.id === newest.value) return card
+  return null
+}
+const swipe = useSwipeDeck({
+  allowed: () => {
+    const card = newestCard()
+    return card ? { right: 'open', left: card.change ? 'open' : '' } : {}
+  },
+  lock: () => 'x',
+  onCommit: (dir) => {
+    const card = newestCard()
+    if (!card) return
+    if (dir === 'right') confirmCard(card)
+    else if (card.change) tap(card.change, card.id)
+  },
+})
+
+// «Cambiar» edits the card in place: its fields (the door's card, doco
+// pendientes/mesa) in a sheet, prepared again as a new card. A card the door
+// cannot edit is declined and the worker says what to change, as before.
+const edits = reactive({})
+const editing = reactive({ card: null, view: null, busy: false, error: '' })
+const DecisionSheet = defineAsyncComponent(
+  () => import('@/components/decidir/DecisionSheet.vue'),
+)
+async function change(card) {
+  const id = edits[card.id]?.row?.id || deckIdOf(card.confirm)
+  if (id) {
+    try {
+      const found = await mesaApi('una', { card: id })
+      const row = found?.row
+      if (row?.card?.editable?.length) {
+        Object.assign(editing, {
+          card,
+          view: cardView(row, tr),
+          busy: false,
+          error: '',
+        })
+        return
+      }
+    } catch {
+      // the door has no editable card for it: say what to change instead
+    }
+  }
+  retype(card)
+}
+function retype(card) {
   if (card.change) tap(card.change, card.id)
   else assistant.cards = { ...assistant.cards, [card.id]: 'changed' }
   assistant.draft = `${__('Change it:')} `
   assistant.focus += 1
+}
+const tr = (text, args) => __(text, args)
+async function saveEdit(cambios) {
+  const card = editing.card
+  editing.busy = true
+  editing.error = ''
+  try {
+    const result = await mesaApi('editar', { card: editing.view.id, cambios })
+    edits[card.id] = { row: result.row, receipt: null }
+    editing.view = null
+  } catch (e) {
+    editing.error = refusalOf(e).message
+  } finally {
+    editing.busy = false
+  }
+}
+function askInstead(text) {
+  const card = editing.card
+  editing.view = null
+  retype(card)
+  assistant.draft = text
+}
+async function decideEdited(card, row) {
+  const face = cardView(row, tr)
+  const option = face.primary?.key
+  if (!option) return
+  assistant.cards = { ...assistant.cards, [card.id]: 'sending' }
+  try {
+    const result = await mesaApi('decidir', decidirArgs(face, option))
+    edits[card.id] = { row, receipt: { text: result?.recibo || __('Done') } }
+    assistant.cards = { ...assistant.cards, [card.id]: 'confirmed' }
+  } catch (e) {
+    const why = refusalOf(e)
+    if (why.row) edits[card.id] = { row: why.row, receipt: null }
+    assistant.cards = { ...assistant.cards, [card.id]: undefined }
+    assistant.error = why.message
+  }
 }
 
 // While Muelle works, the status line stays in view. When an answer lands,
