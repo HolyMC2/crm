@@ -52,10 +52,13 @@ import {
 } from '@/composables/useAprobaciones'
 
 // «No aprobar» on an ask: the reason is required and goes to whoever asked.
+// `submit(reason)`: a card decided through the door instead of the ask's own
+// «No aprobar» (Pendientes, doco pendientes/mesa).
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   todo: { type: String, default: '' },
   title: { type: String, default: '' },
+  submit: { type: Function, default: null },
 })
 const emit = defineEmits(['update:modelValue', 'declined'])
 const reason = ref(''),
@@ -88,11 +91,13 @@ async function send() {
   busy.value = true
   attempt ||= requestId()
   try {
-    const answer = await aprobacionesApi('decline', {
-      todo: props.todo,
-      reason: reason.value.trim(),
-      request_id: attempt,
-    })
+    const answer = props.submit
+      ? await props.submit(reason.value.trim())
+      : await aprobacionesApi('decline', {
+          todo: props.todo,
+          reason: reason.value.trim(),
+          request_id: attempt,
+        })
     emit('declined', answer)
     emit('update:modelValue', false)
   } catch (error) {

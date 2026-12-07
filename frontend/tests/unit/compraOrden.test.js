@@ -34,6 +34,8 @@ import {
   ownerReturn,
   requestText,
   rowActions,
+  decisionArgs,
+  decisionOutcome,
 } from '@/composables/useAprobaciones'
 import CompraEnvio from '@/pages/CompraEnvio.vue'
 import {
@@ -811,6 +813,61 @@ describe('aprobaciones', () => {
       expect(keys(bill)).toEqual(['open', 'decline'])
       expect(rowActions(bill, 'approve')[0].label).toBe('Approve in Gastos')
       expect(keys({ ...bill, guard: { code: 'busy' } })).toEqual(['decline'])
+    })
+    it('decides a card in place: its options, the recommended first, then «Después»', () => {
+      const card = {
+        id: 'gastos:Purchase Invoice:F-1:T1',
+        act: true,
+        state: 'pending',
+        ask: 'T1',
+        url: '/crm/gastos/x',
+        card: {
+          snapshot_hash: 'h1',
+          options: [
+            { key: 'no', label: 'No aprobar', needs: 'reason' },
+            { key: 'registrar', label: 'Registrar', recommended: true },
+          ],
+        },
+      }
+      const actions = rowActions(card, 'approve')
+      expect(actions.map((a) => a.option || a.key)).toEqual([
+        'registrar',
+        'no',
+        'later',
+      ])
+      expect(actions[0].solid).toBe(true)
+      expect(actions[1].needs).toBe('reason')
+      // a guarded or settled card goes back to the screen's own actions
+      expect(
+        rowActions({ ...card, guard: { code: 'busy' } }, 'approve').map(
+          (a) => a.key,
+        ),
+      ).toEqual(['decline'])
+      expect(rowActions(card, 'waiting')).toEqual([])
+      const args = decisionArgs(card, 'no', 'falta la nota')
+      expect(args).toMatchObject({
+        card: card.id,
+        opcion: 'no',
+        nota: 'falta la nota',
+        huella: 'h1',
+      })
+      expect(args.request_id).toBeTruthy()
+      expect(
+        decisionOutcome({ estado: 'En espera', accion: 'ACC-1', recibo: 'x' }),
+      ).toMatchObject({
+        kind: 'waiting',
+        undo: { method: 'cancelar', args: { accion: 'ACC-1' } },
+      })
+      expect(
+        decisionOutcome({ estado: 'Aplicada', accion: 'ACC-2', deshacer: true })
+          .undo,
+      ).toEqual({ method: 'deshacer', args: { accion: 'ACC-2' } })
+      expect(
+        decisionOutcome({ estado: 'Aplicada', accion: 'ACC-3', recibo: 'ok' }),
+      ).toEqual({ kind: 'done', message: 'ok', undo: null })
+      expect(decisionOutcome({ estado: 'Fallida', recibo: 'no' }).kind).toBe(
+        'failed',
+      )
     })
   })
 

@@ -22,6 +22,7 @@ const t = (text, replace) =>
       : text
 
 const SERVICE = 'doco.pendientes.aprobaciones'
+export const MESA = 'doco.pendientes.mesa'
 export const VIEWS = Object.freeze({ approve: 'decide', waiting: 'waiting' })
 // Owner screens: the shell's own pages and Desk pages of their apps (Asistencia).
 export const TARGET_PREFIXES = Object.freeze(['/crm/', '/app/'])
@@ -118,9 +119,67 @@ export function rowKey(row) {
   return `${row.kind}:${row.doctype}:${row.name}:${row.ask || ''}`
 }
 
+/**
+ * A row its provider decides here (doco pendientes/mesa): the card's options
+ * as buttons, the recommended one first, then «Después». Options that need a
+ * reason ask for it; the rest go at once.
+ */
+export function cardActions(row) {
+  if (!row?.act || row.guard || row.state !== 'pending') return []
+  const options = [...(row.card?.options || [])].sort(
+    (a, b) => Number(Boolean(b.recommended)) - Number(Boolean(a.recommended)),
+  )
+  return [
+    ...options.map((option) => ({
+      key: 'option',
+      option: option.key,
+      label: option.label,
+      needs: option.needs || null,
+      solid: Boolean(option.recommended),
+    })),
+    { key: 'later', label: t('Later') },
+  ]
+}
+
+/** The decision a tap sends: the card as shown, so a changed card is refused. */
+export function decisionArgs(row, option, note = '') {
+  return {
+    card: row.id,
+    opcion: option,
+    nota: note,
+    huella: row.card?.snapshot_hash || '',
+    request_id: requestId(),
+  }
+}
+
+/** What a decision's answer says, and how «Deshacer» undoes it (or null). */
+export function decisionOutcome(result) {
+  if (!result) return null
+  if (result.estado === 'En espera')
+    return {
+      kind: 'waiting',
+      message: t('It goes out in a moment: {0}', [result.recibo || '']),
+      undo: { method: 'cancelar', args: { accion: result.accion } },
+    }
+  if (result.estado === 'Fallida')
+    return {
+      kind: 'failed',
+      message: result.recibo || t('It did not go through'),
+    }
+  return {
+    kind: 'done',
+    message: result.recibo || t('Done'),
+    undo: result.deshacer
+      ? { method: 'deshacer', args: { accion: result.accion } }
+      : null,
+  }
+}
+
 /** What the person asked can do on this row, besides opening it. */
 export function rowActions(row, segment) {
   if (segment !== 'approve' || !row) return []
+  const decided = cardActions(row)
+  if (decided.length) return decided
   const out = []
   const guard = row.guard
   // The way to approve is the screen that decides it, one filled button away

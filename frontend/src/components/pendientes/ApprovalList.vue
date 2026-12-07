@@ -147,14 +147,18 @@
         >
           <Button
             v-for="action in rowActions(row, state.segment)"
-            :key="action.key"
+            :key="action.option || action.key"
             class="min-h-11 sm:min-h-8"
             :variant="
-              ['settle', 'open'].includes(action.key) ? 'solid' : 'subtle'
+              action.solid || ['settle', 'open'].includes(action.key)
+                ? 'solid'
+                : 'subtle'
             "
             :label="action.label"
-            :loading="busy.has(rowKey(row)) && action.key === 'settle'"
-            @click="act(row, action.key)"
+            :loading="
+              busy.has(rowKey(row)) && ['settle', 'option'].includes(action.key)
+            "
+            @click="act(row, action)"
           />
           <!-- The customer's or supplier's context: what is open with them,
                their last payments and conversations (doco revisiones). -->
@@ -193,6 +197,15 @@
       @update:model-value="(open) => !open && (declining = null)"
       @declined="declined"
     />
+    <!-- A card option that needs a reason («No aprobar» on a deck card): the
+         same dialog, decided through the door. -->
+    <DeclineDialog
+      :model-value="Boolean(reasoning)"
+      :title="reasoning?.row.title || ''"
+      :submit="decideWithReason"
+      @update:model-value="(open) => !open && (reasoning = null)"
+      @declined="reasoned"
+    />
   </div>
 </template>
 <script setup>
@@ -208,6 +221,7 @@ import {
 import { useRoute, useRouter } from 'vue-router'
 import { Button, toast } from 'frappe-ui'
 import DeclineDialog from '@/components/pendientes/DeclineDialog.vue'
+import { offerUndo, runUndo } from '@/composables/powerUndo'
 import ExpandTransition from '@/components/ui/ExpandTransition.vue'
 import { toQuery } from '@/composables/usePendientes'
 import {
@@ -216,6 +230,9 @@ import {
   approvalTarget,
   aprobacionesApi,
   countText,
+  decisionArgs,
+  decisionOutcome,
+  MESA,
   doneOf,
   requestId,
   requestText,
@@ -246,6 +263,7 @@ const answer = reactive({ kinds: [], count: null }),
   notice = ref(''),
   busy = reactive(new Set()),
   declining = ref(null),
+  reasoning = ref(null),
   root = ref(null),
   contextOpen = reactive(new Set())
 const OPENED = 'muelle:aprobaciones:opened'
@@ -459,7 +477,72 @@ async function runGuard(row, action) {
   load()
 }
 
-async function act(row, key) {
+// A card decided here (doco pendientes/mesa): the option goes through the
+// door as the person; a send waits a moment and «Deshacer» stops it, a done
+// one offers «Deshacer» when it can be undone.
+async function decide(row, option, note = '') {
+  const result = await call(
+    row,
+    `${MESA}.decidir`,
+    decisionArgs(row, option, note),
+  )
+  tellOutcome(decisionOutcome(result))
+  if (result) load()
+  return result
+}
+
+function tellOutcome(outcome) {
+  if (!outcome) return
+  if (outcome.kind === 'failed') return toast.error(outcome.message)
+  if (!outcome.undo) return toast.success(outcome.message)
+  offerUndo(outcome.message, () =>
+    runUndo(
+      () =>
+        aprobacionesApi(`${MESA}.${outcome.undo.method}`, outcome.undo.args),
+      {
+        done: __('Undone'),
+        describe: (error) => approvalError(error).detail,
+        reload: load,
+      },
+    ),
+  )
+}
+
+async function decideWithReason(reason) {
+  const pending = reasoning.value
+  const result = await aprobacionesApi(
+    `${MESA}.decidir`,
+    decisionArgs(pending.row, pending.action.option, reason),
+  )
+  tellOutcome(decisionOutcome(result))
+  return result
+}
+
+function reasoned() {
+  reasoning.value = null
+  load()
+}
+
+async function act(row, action) {
+  const key = action.key
+  if (key === 'option') {
+    if (action.needs === 'reason') {
+      reasoning.value = { row, action }
+      return
+    }
+    return decide(row, action.option)
+  }
+  if (key === 'later') {
+    const result = await call(row, `${MESA}.posponer`, {
+      card: row.id,
+      hasta: 'manana',
+    })
+    if (result) {
+      notice.value = __('It comes back tomorrow: {0}', [row.title])
+      load()
+    }
+    return
+  }
   if (key === 'open') {
     const target = approvalTarget(row, props.state)
     remember(row)

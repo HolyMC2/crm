@@ -58424,3 +58424,15 @@ msgstr "{0} se quitó de la factura"
 
 msgid "Saved. {0} still owed."
 msgstr "Guardado. Faltan {0}."
+
+#: frontend/src/composables/useAprobaciones.js
+msgid "Later"
+msgstr "Después"
+
+#: frontend/src/composables/useAprobaciones.js
+msgid "It goes out in a moment: {0}"
+msgstr "Se hace en unos segundos: {0}"
+
+#: frontend/src/components/pendientes/ApprovalList.vue
+msgid "It comes back tomorrow: {0}"
+msgstr "Te la regreso mañana: {0}"

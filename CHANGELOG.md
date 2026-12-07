@@ -2,6 +2,10 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-07 — Pendientes decides a card in place (lane decidir-puerta, with doco; not deployed)
+
+- «Por aprobar» rows that carry a deck card (doco `pendientes/mesa`) show the card's options as buttons, the recommended one filled, plus «Después» (back tomorrow at the person's hour). An option that needs a reason opens the «No aprobar» dialog (`DeclineDialog` takes a `submit`). A send or a confirmation says «Se hace en unos segundos» with «Deshacer» while it waits; a decision that can be undone offers «Deshacer» (`useAprobaciones.cardActions`, `decisionArgs`, `decisionOutcome`). Rows without a card keep «Aprobar en <pantalla>».
+
 ## 2026-12-07 — A supplier bill's steps on its page: pay any way, schedule it, its CFDI in place, the repair, the return, what does not match (lane factura-compra-pasos, with doco, taller and boat; not deployed)
 
 - **Pagar** (`PayDialog`): every account the company pays bills from, labelled bank, cash, balance or credit, the supplier's usual one first; «Movimientos del banco» pays and links a bank line in one tap; «A favor» applies the supplier's unapplied debit; «Desde la caja fuerte» counts the amount out of a safe the person pays from. An amount within a peso of the balance shows «Cerrar la diferencia de $X por redondeo»; only marked does the payment close it (`round_off`), otherwise the rest stays owed. «Deshacer» undoes each (`undoPaid`: a payment unlinked from its bank line first, or the debit taken off again); Gastos and Compras use it too.
