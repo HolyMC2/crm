@@ -350,6 +350,7 @@
           :title="cardTitle(r)"
           :meta="amountOf(r)"
           data-testid="deal-row"
+          @pointerdown="warmDeal(r.name)"
           @click="openDeal(r.name)"
         >
           <template #subtitle>
@@ -518,6 +519,7 @@
               :style="`grid-template-columns:${GRID};min-height:56px`"
               :data-deal="r.name"
               :aria-keyshortcuts="'n p r h'"
+              @pointerdown="warmDeal(r.name)"
               @click="openDeal(r.name)"
               @keydown.enter.self="openDeal(r.name)"
               @keydown="onRowKey($event, r)"
@@ -887,6 +889,7 @@ import { errorText } from '@/utils/errorText'
 import { useLiveList } from '@/composables/liveList'
 import Fab from '@/components/ui/Fab.vue'
 import ListRow from '@/components/ui/ListRow.vue'
+import { prefetchRecord } from '@/utils/recordPrefetch'
 import Segmented from '@/components/ui/Segmented.vue'
 import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { useElementSize } from '@vueuse/core'
@@ -2171,6 +2174,11 @@ function toggleRow(name) {
 }
 // The way back keeps the seller's place: the row they opened, how far the
 // list was scrolled and how many pages were loaded (filters live in QUEUE_KEY).
+// A finger or a mouse press on a row starts the deal's page read, about 100 ms
+// before the click opens it (utils/recordLoaders, utils/recordPage).
+function warmDeal(name) {
+  prefetchRecord('Deal 360', { dealId: name })
+}
 function openDeal(name) {
   const row = rows.value.find((r) => r.name === name)
   if (row)

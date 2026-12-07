@@ -22,6 +22,8 @@ import {
   stableText,
 } from '@/utils/recordPage'
 import { loadDealRepairs, dealRepairs } from '@/composables/dealRepairs'
+import '@/utils/recordLoaders'
+import { prefetchRecord, recordLoader } from '@/utils/recordPrefetch'
 
 const deferred = () => {
   let resolve
@@ -178,5 +180,34 @@ describe('recordPage', () => {
     await loadDealRepairs('D6', { force: true })
     expect(mocks.call).toHaveBeenLastCalledWith('frappe.client.get_list', args)
     expect(dealRepairs('D6').data).toEqual([{ name: 'RO-2' }])
+  })
+
+  it('a press on a deal row starts its page read, and keeps no copy', () => {
+    mocks.call.mockResolvedValue({ state: 'ok', reads: [] })
+    expect(prefetchRecord('Deal 360', { dealId: 'D7' })).toBe(null)
+    prefetchRecord('Deal 360', { dealId: 'D7' })
+    expect(mocks.call.mock.calls).toEqual([
+      ['crm.api.record_page.deal', { name: 'D7' }],
+    ])
+  })
+
+  it("a contact's record rides its page read, with no second get_record", async () => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    const args = { source: 'contact', name: 'C9' }
+    mocks.call.mockImplementation(async (method, params) =>
+      params.parts === 'record'
+        ? {
+            state: 'ok',
+            reads: [
+              read('doco.contactos.api.get_record', args, { name: 'C9' }),
+            ],
+          }
+        : { state: 'ok', reads: [] },
+    )
+    expect(await recordLoader('Contacto').load(args)).toEqual({ name: 'C9' })
+    expect(mocks.call).toHaveBeenCalledTimes(2)
+    expect(fetch).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
   })
 })

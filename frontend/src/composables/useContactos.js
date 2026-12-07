@@ -1,5 +1,5 @@
 import { computed, ref, toValue, watch } from 'vue'
-import { pageRead } from '@/utils/recordPage'
+import { loadContactPage, pageRead } from '@/utils/recordPage'
 import {
   callError,
   contactScope,
@@ -10,6 +10,7 @@ import {
   saveContactState,
   scopedKey,
   stableRequest,
+  sourceRef,
 } from '@/utils/contactos'
 
 // Same request as frappe-ui's call, but a refusal keeps the server's GuardDTO
@@ -100,8 +101,13 @@ export function readRecord(ref, { fresh = false } = {}) {
     { fresh },
   )
 }
+// A press on a row starts the contact's one page read (utils/recordPage); the
+// record lands in this cache from it.
 export function prefetchRecord(ref) {
-  readRecord(ref).catch(() => {})
+  const target = sourceRef(ref)
+  if (!target.name) return
+  loadContactPage(target)
+  readRecord(target).catch(() => {})
 }
 export function useContactosDraft(key, defaults = {}) {
   const scope = contactScope()

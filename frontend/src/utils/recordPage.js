@@ -94,7 +94,12 @@ function live() {
 }
 
 function startGroup(record, method, params, methods) {
-  const answer = call(method, params)
+  let answer
+  try {
+    answer = Promise.resolve(call(method, params))
+  } catch (error) {
+    answer = Promise.reject(error)
+  }
   const reads = answer.then(
     (page) =>
       new Map(

@@ -1,4 +1,5 @@
 import { postRead, registerRecordLoader } from './recordPrefetch'
+import { loadContactPage, loadDealPage, pageRead } from './recordPage'
 
 // The record pages' reads, for a tap to start ahead of the page
 // (utils/recordPrefetch.js). This module is in the entry chunk: each loader
@@ -57,11 +58,23 @@ registerRecordLoader('Contacto', {
     ...answer,
     capabilities: capabilitiesOff(answer?.capabilities),
   }),
-  load: (p) =>
-    postRead('doco.contactos.api.get_record', {
-      source: p.source,
-      name: p.name,
-    }),
+  // The record rides the contact's one page read (utils/recordPage): a press
+  // starts all of the page's reads, not the record's alone.
+  load: (p) => {
+    const args = { source: p.source, name: p.name }
+    loadContactPage(args)
+    return pageRead('doco.contactos.api.get_record', args).then((hit) =>
+      hit ? hit.data : postRead('doco.contactos.api.get_record', args),
+    )
+  },
+})
+
+// Deal 360: a press starts the page's one read (utils/recordPage); its parts
+// take their answers from it. No copy is kept: the page is a dozen parts that
+// act (stage, notes, cadence, money), and none of them paints from a copy yet.
+registerRecordLoader('Deal 360', {
+  id: () => null,
+  warm: (p) => loadDealPage(p?.dealId),
 })
 
 // Documentos and Inventario records: the list's slug names the doctype.
