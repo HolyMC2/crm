@@ -191,6 +191,14 @@ def _customer_contact(contact):
 	)
 
 
+def _supplier_contact(contact):
+	return bool(
+		frappe.db.exists(
+			"Dynamic Link", {"parent": contact, "parenttype": "Contact", "link_doctype": "Supplier"}
+		)
+	)
+
+
 def display_name(doctype, name):
 	field = {"Supplier": "supplier_name", "Contact": "full_name", "Employee": "employee_name"}.get(doctype)
 	value = frappe.db.get_value(doctype, name, field) if field else None
@@ -200,6 +208,12 @@ def display_name(doctype, name):
 def _check_party(doctype, name):
 	"""Who may be an outside member: never a customer (they stay in the inbox), never someone with an
 	account (they join as a person of the room)."""
+	if doctype == "Contact" and frappe.db.get_value("Contact", name, "user"):
+		frappe.throw(
+			_("{0} has a Muelle account: add them as a person of the room.").format(
+				display_name(doctype, name)
+			)
+		)
 	if doctype == "Contact" and _customer_contact(name):
 		frappe.throw(
 			_(
@@ -269,7 +283,11 @@ def candidates(room, query="", user=None):
 			{"supplier_name": ("like", like), "name": ("like", like)},
 			"supplier_name",
 		),
-		"Contact": ({}, {"full_name": ("like", like), "company_name": ("like", like)}, "full_name"),
+		"Contact": (
+			{"user": ("is", "not set")},
+			{"full_name": ("like", like), "company_name": ("like", like)},
+			"full_name",
+		),
 		"Employee": (
 			{"status": "Active", "user_id": ("is", "not set")},
 			{"employee_name": ("like", like), "name": ("like", like)},
@@ -291,8 +309,8 @@ def candidates(room, query="", user=None):
 		for party in found:
 			if (kind, party.name) in inside:
 				continue
-			if kind == "Contact" and _customer_contact(party.name):
-				continue
+			if kind == "Contact" and (_customer_contact(party.name) or _supplier_contact(party.name)):
+				continue  # a customer stays in the inbox; a supplier's contact comes with its supplier
 			out.append(
 				{
 					"doctype": kind,

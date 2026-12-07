@@ -55,6 +55,7 @@
         aria-label="Para quién más"
         data-testid="sala-para"
       >
+        <span class="flex-none self-center text-sm text-ink-gray-8">Para</span>
         <button
           v-for="target in targets"
           :key="target.key"
