@@ -206,6 +206,16 @@
                 testid="avisos-wa-eventos"
                 @pick="(keys) => save(eventChanges(keys), 'wa_eventos')"
               />
+              <ChipRow
+                v-if="page.whatsapp.idiomas?.length"
+                :label="
+                  __('Language of the messages', null, 'Avisos del equipo')
+                "
+                :options="locked(page.whatsapp.idiomas)"
+                :selected="[page.whatsapp.idioma]"
+                testid="avisos-wa-idioma"
+                @pick="(keys) => save({ wa_idioma: keys[0] }, 'wa_idioma')"
+              />
             </div>
           </ListGroup>
 

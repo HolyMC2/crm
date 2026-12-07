@@ -57927,3 +57927,8 @@ msgstr "No es mío"
 msgctxt "Avisos del equipo"
 msgid "Number linked."
 msgstr "Número ligado."
+
+#: frontend/src/pages/AvisosEquipo.vue
+msgctxt "Avisos del equipo"
+msgid "Language of the messages"
+msgstr "Idioma de los mensajes"
