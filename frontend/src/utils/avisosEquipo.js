@@ -218,7 +218,10 @@ export function templateEventOptions() {
 export function eventChanges(picked) {
   const on = new Set(picked || [])
   return Object.fromEntries(
-    TEMPLATE_EVENTS.map((evento) => [EVENT_FIELDS[evento], on.has(evento) ? 1 : 0]),
+    TEMPLATE_EVENTS.map((evento) => [
+      EVENT_FIELDS[evento],
+      on.has(evento) ? 1 : 0,
+    ]),
   )
 }
 

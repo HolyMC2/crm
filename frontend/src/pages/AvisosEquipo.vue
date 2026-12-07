@@ -121,18 +121,25 @@
 
           <!-- WhatsApp for the team: this month against the cap, the template
                Muelle supplies, which notices may open a closed conversation -->
-          <ListGroup v-if="page.canales.WhatsApp && page.whatsapp" data-avisos-whatsapp>
+          <ListGroup
+            v-if="page.canales.WhatsApp && page.whatsapp"
+            data-avisos-whatsapp
+          >
             <div class="flex min-h-14 items-center gap-3 px-4 py-2">
               <span class="min-w-0 flex-1 text-base text-ink-gray-9">{{
                 __('WhatsApp this month', null, 'Avisos del equipo')
               }}</span>
-              <span class="num text-base text-ink-gray-9" data-avisos-wa-usados>{{
-                __(
-                  '{0} of {1}',
-                  [page.whatsapp.usados, page.whatsapp.tope],
-                  'Avisos del equipo',
-                )
-              }}</span>
+              <span
+                class="num text-base text-ink-gray-9"
+                data-avisos-wa-usados
+                >{{
+                  __(
+                    '{0} of {1}',
+                    [page.whatsapp.usados, page.whatsapp.tope],
+                    'Avisos del equipo',
+                  )
+                }}</span
+              >
             </div>
             <div
               class="flex min-h-14 flex-wrap items-center gap-x-3 px-4 py-2"
