@@ -207,8 +207,11 @@ class TestWebchat(unittest.TestCase):
 		self.assertEqual(frappe.db.count("File", {"attached_to_name": message["id"]}), 1)
 		history = self.rpc("history", capability=self.capability, channel_id=self.channel["account_id"])
 		self.assertEqual(history["messages"][-1]["attachment"], {"kind": "image"})
+		# what the site stored (Frappe may re-encode a photo), served as it is and typed by its bytes
+		kept = frappe.get_doc("File", {"attached_to_name": message["id"]}).get_content()
+		self.assertEqual(api.file_kind(kept), "image/jpeg")
 		served = self.media(message["id"])
-		self.assertEqual((served.mimetype, served.get_data()), ("image/jpeg", self.JPEG))
+		self.assertEqual((served.mimetype, served.get_data()), ("image/jpeg", kept))
 		self.assertEqual(served.headers["X-Content-Type-Options"], "nosniff")
 		# Another visitor of the same channel never reads it.
 		another = self.rpc("bootstrap", channel_id=self.channel["account_id"])["capability"]
@@ -218,7 +221,7 @@ class TestWebchat(unittest.TestCase):
 		self.assertEqual((thread["content_type"], thread["content"]), ("image", "Imagen"))
 		self.assertTrue(thread["attach"].startswith("/api/method/crm.api.conversation_threads.webchat_file?"))
 		staff = api_conversation_threads.webchat_file(self.conversation(), message["id"])
-		self.assertEqual(staff.get_data(), self.JPEG)
+		self.assertEqual(staff.get_data(), kept)
 		with self.assertRaises(frappe.PermissionError):
 			api_conversation_threads.webchat_file(self.conversation(), self.send()["message"]["id"])
 
@@ -303,6 +306,8 @@ class TestWebchat(unittest.TestCase):
 			patch.object(
 				frappe, "get_attr", lambda path: in_use if path == "fictional.in_use" else real_attr(path)
 			),
+			# Frappe's delete queues its dynamic-link cleanup
+			patch("frappe.enqueue"),
 		):
 			api.purge_old_files()
 		self.assertEqual(sorted(asked), sorted([old, kept]))
