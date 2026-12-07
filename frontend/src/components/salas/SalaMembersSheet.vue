@@ -124,7 +124,7 @@
           class="ml-[52px] flex flex-wrap items-center gap-2 pb-1"
           data-testid="sala-outside-pending"
         >
-          <span class="text-sm text-ink-gray-8"
+          <span class="w-full text-sm text-ink-gray-8"
             >Mandó el código desde {{ person.pending }}</span
           >
           <Button
