@@ -60,7 +60,7 @@ def _read(method: str, args: dict) -> dict:
 		fn = frappe.get_attr(method)
 		if fn not in frappe.whitelisted:
 			return {**entry, "ok": False, "off": True}
-		data = frappe.call(fn, **args)
+		data = fn(**args)
 	except frappe.PermissionError:
 		frappe.clear_last_message()
 		return {**entry, "ok": False, "denied": True}
