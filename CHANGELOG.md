@@ -2,6 +2,12 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-08 — Decide from a phone notice (lane decidir-fuera, with doco; not deployed)
+
+- **Service worker** (`public/push-sw.js`): a deck card's notice (doco `pendientes/aviso`) shows up to two buttons from its `acciones`; their tokens stay in the notice's data. A button posts only its token to `doco.pendientes.aviso.desde_aviso` with `credentials: 'omit'` (a service worker has no CSRF token; the door is a guest one that trusts only the signed token), then replaces the notice with «Hecho» (or «Se hace en unos segundos» for a decision in its grace window). When the door refuses (the card changed, the button expired) or the network fails, the card opens instead. A plain tap, and iOS (no buttons), open the card.
+- **Deck** (`pages/Decidir.vue`): `/crm/decidir?tarjeta=<id>` puts that card on top (the notice's and the mail's link).
+- **Tests:** `tests/unit/pushSw.test.js` (3, the first test of the service worker: the buttons shown, the token posted with no session, «Hecho»; a refusal and a plain tap open the card).
+
 ## 2026-12-07 — Scripts › «Código» and the code steps' switch (lane codigo-agente, with doco; review lane, not deployed)
 
 - **Scripts** (`pages/Scripts.vue`, `crm/api/scripts.py` tipo «codigo» → doco `cambios.codigo_pantalla`): a «Código» tab beside Servidor, Cliente and Campos with the automations' code steps: what they do and when they run, the code, what they call, the last run, the published versions; the switch pauses or turns one on, «Editar» saves new code only after it passed its try on real records, «Restaurar esta versión» publishes one from before; each is a change in Cambios del sistema with «Deshacer». New steps come from the assistant; the empty tab says how to ask.
