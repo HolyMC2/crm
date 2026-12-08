@@ -2,7 +2,7 @@
 
 Date: 2026-09-26. Product direction: Marco's request for a distinct identity, excellent standalone sales, connected POS/Taller/storefront, extensible channels and bots, premium mobile and Desk experiences, and powerful configuration.
 
-**Status: approved for full implementation; planned features are not yet certified as shipped.** User confirmed the name **CRM** and requires a distinct icon; see the [identity brief](CRM_IDENTITY_BRIEF.md). Facebook and WhatsApp catalog commerce are the first integration priority; selected marketplace Mercado Libre follows. The [acceptance contract](CRM_ACCEPTANCE.md) requires exact-source evidence and an actual Claude Opus 5.5 READY verdict. Older plans remain dated evidence; the form-scripting plan is a technical backlog, and the shop-bot plan continues to own automation implementation.
+**Status: approved for full implementation; planned features are not yet certified as shipped.** User confirmed the name **CRM** and requires a distinct icon; see the [identity brief](CRM_IDENTITY_BRIEF.md). Facebook and WhatsApp catalog commerce are the first integration priority; selected marketplace Mercado Libre follows. The acceptance contract requires exact-source evidence and an actual Claude Opus 5.5 READY verdict. Older plans remain dated evidence; the form-scripting plan is a technical backlog, and the shop-bot plan continues to own automation implementation.
 
 ## Product promise
 
@@ -27,7 +27,7 @@ Doco has 799 deals and 340 CRM tasks, with zero dated tasks; its repair-follow-u
 | Identity | Upstream app title/assets coexist with tenant branding; active rail uses a literal C; rail/mobile read a reactive brand object as a ref | Unify the identity source before applying the new name/icon |
 | Mobile and team UX | Responsive shell, phone Kanban, saved context and workload reassignment exist; zoom is disabled and workload errors can appear as permission denials | Preserve the good interaction model; fix accessibility and recovery gaps |
 
-Source anchors: [pipeline arithmetic](../frontend/src/utils/pipelineMath.js), [native dashboard](../crm/api/dashboard.py), [capability discovery](../crm/api/capabilities.py), [follow-up service](../crm/pipeline/services/follow_up.py), [pipeline tracker](CRM_PIPELINE_PLAN_2026_09_13.md), [native-support evidence](CRM_NATIVE_SUPPORT_HANDOFF_2026-09-10.md). Cross-app evidence lives in `~/muelle-host/doco/docs/AUTOMATIONS.md`, `doco/docs/AUTOMATIONS_ACCEPTANCE_20260923.md`, `taller/docs/GAP_CLOSURE_2026_09_15.md`, and `~/muelle-releases/all-apps-20260925/`.
+Source anchors: [pipeline arithmetic](../frontend/src/utils/pipelineMath.js), [native dashboard](../crm/api/dashboard.py), [capability discovery](../crm/api/capabilities.py), [follow-up service](../crm/pipeline/services/follow_up.py), pipeline tracker, native-support evidence. Cross-app evidence lives in `~/muelle-host/doco/docs/AUTOMATIONS.md`, `doco/docs/AUTOMATIONS_ACCEPTANCE_20260923.md`, `taller/docs/GAP_CLOSURE_2026_09_15.md`, and `~/muelle-releases/all-apps-20260925/`.
 
 ## Priority order
 
@@ -186,4 +186,4 @@ Track dated-next-action coverage of open deals, overdue age, response time, stag
 
 Each completed package updates this document with source SHA, test/CI evidence, lab/production status and remaining gates. “Implemented”, “tested”, “deployed” and “activated” are separate states. Recheck old receipts rather than carrying forward stale blockers or assuming deployed code is enabled.
 
-Read [next-session entry point](CRM_NEXT_SESSION.md) before execution. Keep [older requirements](CRM_POWERHOUSE_REQUIREMENTS.md) for invariant detail and [pipeline history](CRM_PIPELINE_PLAN_2026_09_13.md) for prior work. The automation plan at `~/muelle-host/muelle/docs/SHOP_BOT_MASTER_PLAN.md` remains authoritative for its runtime boundaries; this roadmap determines the CRM's product priorities.
+The automation plan at `~/muelle-host/muelle/docs/SHOP_BOT_MASTER_PLAN.md` remains authoritative for its runtime boundaries; this roadmap determines the CRM's product priorities.

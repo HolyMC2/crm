@@ -2,7 +2,7 @@
 
 Date: 2026-09-26. Status: **name confirmed by the user: CRM**. Distinct icon and unified tenant-aware identity are in implementation; visual/PWA acceptance remains required.
 
-Marco requested a distinct identity because the fork differs substantially from Frappe CRM, then confirmed that the name should stay **CRM**. Earlier Muelle Ronda/Ventas/Clientes proposals are superseded. Keep Muelle suite context and accurate upstream attribution. See the [product roadmap](CRM_PRODUCT_ROADMAP.md) and [acceptance contract](CRM_ACCEPTANCE.md).
+Marco requested a distinct identity because the fork differs substantially from Frappe CRM, then confirmed that the name should stay **CRM**. Earlier Muelle Ronda/Ventas/Clientes proposals are superseded. Keep Muelle suite context and accurate upstream attribution. See the [product roadmap](CRM_PRODUCT_ROADMAP.md) and acceptance contract.
 
 ## Naming decision
 
