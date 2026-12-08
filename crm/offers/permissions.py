@@ -10,7 +10,8 @@ _READ_TYPES = frozenset({"read", "select"})
 
 
 def _reads_every_offer(user=None, permission="read"):
-	"""READ of every offer: the tenant administrator, who reads every deal, and the assistant's read-only role."""
+	"""READ of every offer: the tenant administrator, who reads every deal, and
+	the assistant's read-only role. Writes keep following the offer's deal."""
 	user = user or frappe.session.user
 	if permission not in _READ_TYPES:
 		return False

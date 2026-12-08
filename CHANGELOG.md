@@ -5,7 +5,7 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 ## 2026-12-08 — Slop diet (lane slop-crm; no behaviour change)
 
 - **Docs:** 74 docs nothing reads are gone, and so is `coordination/` (session logs, screenshots and one-off checks from 2026-09); git history keeps them. Kept: README, AGENTS, CHANGELOG, `.pi/` (pi loads it) and the docs code, CI or another repo reads.
-- **Comments:** why-only. Docstrings and JSDoc are one line; section banners, history (dates, people, lane and ticket ids, incidents) and pointers to deleted docs are out. Only lines the fork added: upstream's lines stay as they are, so its merges conflict no more than before. Vendored and generated files and the code of legacy Semgrep findings are untouched. Python AST and esbuild comparisons prove no code changed (232 and 469 files).
+- **Comments:** why-only. Docstrings and JSDoc are one line; section banners, history (dates, people, lane and ticket ids, incidents) and pointers to deleted docs are out. Only lines the fork added: upstream's lines stay as they are, so its merges conflict no more than before. Vendored and generated files, the code of legacy Semgrep findings and the permission hooks doco's assistant pins by source hash are untouched. Python AST and esbuild comparisons prove no code changed (232 and 469 files).
 - **Guard:** `scripts/ci/check_slop.py` (fast tier, after Semgrep; its tests in `ci-selftest`) refuses what a lane adds: history in a comment or docstring, a multi-paragraph docstring, a section banner, a new doc, an exception swallowed with `pass`. A line that must keep one says why on it: `slop: ok <reason>`.
 
 ## 2026-12-08 — Decide from a phone notice (lane decidir-fuera, with doco; not deployed)
