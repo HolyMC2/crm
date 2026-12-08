@@ -6,5 +6,3 @@ from frappe.model.document import Document
 
 class CRMShiftNote(Document):
 	"""Written only by crm.handover; Desk reads it."""
-
-	pass
