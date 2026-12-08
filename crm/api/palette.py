@@ -1,11 +1,4 @@
-"""Ctrl+K record provider for deals (CRM-S3.3): find the customer's work, not only their card.
-
-A query matches a deal by its title, person, organization, email, phone (any spelling:
-«695 122 3254», «+52 1 695…») or repair order number. Every word must appear somewhere,
-so «karolina quevedo» and «quevedo iphone» both find «Apple iPhone 12 — Karolina
-Quevedo». Results are permission-scoped through the native list query, open deals first,
-then most recently touched.
-"""
+"""Ctrl+K record provider for deals: find the customer's work, not only their card."""
 
 import re
 

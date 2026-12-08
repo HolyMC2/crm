@@ -183,10 +183,7 @@ function otherDialogOpen() {
   )
 }
 
-/**
- * The page's next-step keys while it is mounted, for the deal `deal()` names
- * (falsy: keys off). Declared in Alt+H «En esta página».
- */
+/** The page's next-step keys while it is mounted, for the deal `deal()` names (falsy: keys off). */
 export function useNextStepKeys(deal, { enabled = () => true } = {}) {
   registerPageShortcuts(null, () => (deal() ? NEXT_STEP_SHORTCUTS : []))
   function onKey(event) {

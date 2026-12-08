@@ -171,10 +171,7 @@ def remove_roles(self, *roles):
 
 @frappe.whitelist()
 def hidden_modules() -> dict[str, int]:
-	"""For each enabled CRM user, how many installed modules they don't see that the owner
-	asking sees (`User.block_modules`), for the Users settings. What the owner hides too is the
-	shop's choice and is not counted; a Module Profile or a custom User Type sets a person's
-	modules, so those people are left out."""
+	"""For each enabled CRM user, how many installed modules they don't see that the owner asking sees (`User.block_modules`), for the Users settings."""
 	frappe.only_for("System Manager", True)
 	from crm.api.session import CRM_ALLOWED_ROLES
 

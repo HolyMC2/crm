@@ -21,17 +21,14 @@ export function pcApi(method, args = {}) {
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** The answers that asking again solves: the same request still saving
- *  (429), or a purchase that changed while this one was prepared (417
- *  TimestampMismatchError, «Vuelve a intentarlo.»). */
+/** The answers that asking again solves: the same request still saving (429), or a purchase that changed while this one was prepared (417 TimestampMismatchError, «Vuelve a intentarlo.»). */
 export function asksAgain(error) {
   const status = Number(error?.status)
   if (status === 429) return true
   return status === 417 && error?.exc_type === 'TimestampMismatchError'
 }
 
-/** put() with the same request id, asked again quietly up to `tries` times
- *  about `wait` ms apart before the refusal reaches the screen. */
+/** put() with the same request id, asked again quietly up to `tries` times about `wait` ms apart before the refusal reaches the screen. */
 export async function putLines(
   args,
   { api = pcApi, tries = 3, wait = 300 } = {},
@@ -60,13 +57,7 @@ export function blockKey(supplier) {
   return supplier || NO_SUPPLIER
 }
 
-/**
- * The keys of the blocks that show their lines. While a search is typed, every
- * block it found is open, and a tap during the search only lasts for it
- * (`toggles`). Otherwise the person's own choice on this device wins
- * (`remembered`), and a block nobody touched is folded when there are two or
- * more, so the drafts and requests under the queue stay close.
- */
+/** The keys of the blocks that show their lines. */
 export function openBlocks(
   blocks,
   { remembered = {}, search = '', toggles = {} } = {},
@@ -82,17 +73,14 @@ export function openBlocks(
   return open
 }
 
-/** The quantity a line shows, in its purchase unit: what the worker typed,
- *  else what its purchase holds, else the proposal. */
+/** The quantity a line shows, in its purchase unit: what the worker typed, else what its purchase holds, else the proposal. */
 export function lineQty(line, typed = {}) {
   if (typed[line.item] !== undefined) return typed[line.item]
   if (line.in_draft) return Number(line.in_draft.qty) || 0
   return Number(line.qty) || 0
 }
 
-/** The pill: «Agotado», «mín N» when the minimums ask, else the day it runs
- *  out («Se acaba 10 dic», red when the order cannot wait past today: the
- *  round's «pide hoy»), else «N días» from a server without the day. */
+/** The pill: «Agotado», «mín N» when the minimums ask, else the day it runs out («Se acaba 10 dic», red when the order cannot wait past today: the round's «pide hoy»), else «N días» from a server without the day. */
 export function pillOf(line) {
   if (line.state === 'agotado')
     return { kind: 'agotado', label: tr('Out of stock') }
@@ -122,8 +110,7 @@ function folded(text) {
     .toLowerCase()
 }
 
-/** The offer a line buys from: the supplier picked in the sheet (its
- *  home-currency row), else the server's pick. */
+/** The offer a line buys from: the supplier picked in the sheet (its home-currency row), else the server's pick. */
 export function offerOf(line, picked) {
   const supplier = picked || line.supplier
   if (!supplier) return null
@@ -157,12 +144,7 @@ const URGENT = {
     Number(a.line.on_hand) - Number(b.line.on_hand) || a.rank - b.rank,
 }
 
-/**
- * The queue as blocks, one per supplier, from the server's lines (most urgent
- * first) and the suppliers picked on screen. «Sin proveedor» goes last. Each
- * block carries its amount before taxes (the draft's own once it has one),
- * the lines «Agregar» would add, and the draft its lines are in.
- */
+/** The queue as blocks, one per supplier, from the server's lines (most urgent first) and the suppliers picked on screen. */
 export function blocksOf(
   queue,
   { picks = {}, typed = {}, struck = [], sort = 'alcanza', search = '' } = {},
@@ -245,12 +227,7 @@ export function blocksOf(
   })
 }
 
-/**
- * The block's credit chip (doco books/credito_proveedor): «Crédito $Y», amber
- * when the block costs more than what is left or the credit does not agree
- * with the supplier; «Crédito por cuadrar» when the books have no figure to
- * trust. «Agregar N» stays allowed either way. → { text, warn } or null.
- */
+/** The block's credit chip (doco books/credito_proveedor): «Crédito $Y», amber when the block costs more than what is left or the credit does not agree with the supplier; «Crédito por cuadrar» when the books have no figure to trust. */
 export function creditChip(block) {
   const credit = block?.credit
   if (!credit) return null

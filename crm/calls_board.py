@@ -1,12 +1,4 @@
-"""The calls page's tracking: how many calls are picked up, when the missed ones come in
-(open or closed), and what happened to each missed call afterwards.
-
-A missed call is attended when the shop called that number back, or the customer
-called again and got through. It is on time when that happened within the call-back
-goal (CRM Inbox Settings `call_callback_minutes`), counted from the call, or, for a
-call outside office hours, from the next opening. The pure part (`Hours`, `follow_up`,
-`summarize`) takes no site; `board` reads the log and the settings.
-"""
+"""The calls page's tracking: how many calls are picked up, when the missed ones come in (open or closed), and what happened to each missed call afterwards."""
 
 from __future__ import annotations
 
@@ -82,9 +74,7 @@ class Hours:
 
 
 def follow_up(call, later, goal_minutes: int, hours: Hours, now: datetime) -> dict:
-	"""What happened after a missed call: «returned» or «reached» on time, «late»,
-	«pending» (still inside the goal) or «not_returned». `later` holds the calls after
-	it in time order."""
+	"""What happened after a missed call: «returned» or «reached» on time, «late», «pending» (still inside the goal) or «not_returned»."""
 	start = get_datetime(call.get("start_time"))
 	closed = bool(call.get("after_hours")) or (hours.configured and not hours.is_open(start))
 	base = (hours.next_open(start) if closed and hours.configured else None) or start
@@ -209,8 +199,7 @@ def site_hours() -> Hours:
 
 
 def add_rings(items: dict, rows) -> None:
-	"""Each missed call's `ring`: who was at work and who was rung, as first names
-	(crm.call_rule.log_entry kept on the call's log)."""
+	"""Each missed call's `ring`: who was at work and who was rung, as first names (crm.call_rule.log_entry kept on the call's log)."""
 	from crm.call_rule import parse_log
 
 	names = {}

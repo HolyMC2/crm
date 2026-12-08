@@ -58,8 +58,7 @@ export function segmentLabel(value) {
     CTX,
   )
 }
-/** The segments this worker sees: bills for bill readers, «De empleados»
- *  where claims work (or its guard explains why they do not). */
+/** The segments this worker sees: bills for bill readers, «De empleados» where claims work (or its guard explains why they do not). */
 export function visibleSegments(boot) {
   const bills = !boot || Boolean(boot.capabilities?.read)
   return SEGMENTS.filter((s) =>
@@ -77,8 +76,7 @@ export function normalizeChip(segment, value) {
     : ''
 }
 
-/** Por registrar's one create door, for whom may create a bill: the engine's
- *  supplier-invoice form, with the way back to this queue. Null elsewhere. */
+/** Por registrar's one create door, for whom may create a bill: the engine's supplier-invoice form, with the way back to this queue. */
 export function createTo(segment, capabilities) {
   if (segment !== 'por-registrar' || !capabilities?.create) return null
   return {
@@ -178,8 +176,7 @@ export function needsReference(account) {
   return account?.type === 'Bank'
 }
 
-/** Whether this account pays a bill owed in another currency, so the bank
- *  side needs an exchange rate (lane 1: company-currency accounts only). */
+/** Whether this account pays a bill owed in another currency, so the bank side needs an exchange rate. */
 export function needsRate(account, options) {
   return Boolean(
     account && options?.exchange_rate && account.currency !== options.currency,
@@ -244,9 +241,7 @@ export function problemOf(error) {
 }
 
 const PENDING_PREFIX = 'muelle:gastos:pending:'
-/** A payment sent but not yet confirmed: its request id and exact payload are
- *  stored BEFORE dispatch, so a reload or retry asks about the same payment
- *  instead of paying twice. */
+/** A payment sent but not yet confirmed: its request id and exact payload are stored BEFORE dispatch, so a reload or retry asks about the same payment instead of paying twice. */
 export function pendingPayment(bill) {
   try {
     const value = JSON.parse(
@@ -272,8 +267,7 @@ export function forgetPayment(bill) {
   }
 }
 
-/** The books date and how it was paid, sent only when set: an old pending
- *  payment replays with exactly what it first sent. */
+/** The books date and how it was paid, sent only when set: an old pending payment replays with exactly what it first sent. */
 export function booksFields(form) {
   const out = {}
   if (form.posting_date) out.posting_date = form.posting_date
@@ -288,8 +282,7 @@ export function defaultMode(options, account, fixed) {
   return modes.length === 1 ? modes[0] : ''
 }
 
-/** How far an amount lands from the balance, when the payer may close it by
- *  rounding (`options.rounding`, company currency only); 0 otherwise. */
+/** How far an amount lands from the balance, when the payer may close it by rounding (`options.rounding`, company currency only); 0 otherwise. */
 export function roundingGap(amount, options) {
   const slack = Number(options?.rounding) || 0
   if (!slack || amount === '' || amount == null) return 0
@@ -300,8 +293,7 @@ export function roundingGap(amount, options) {
   return gap > 0 && gap <= slack ? gap : 0
 }
 
-/** «Pagar»: one operation per payment until the server answers; an unknown
- *  outcome keeps the request id so the retry replays instead of paying again. */
+/** «Pagar»: one operation per payment until the server answers; an unknown outcome keeps the request id so the retry replays instead of paying again. */
 export async function payBill(api, bill, form) {
   const operation = pendingPayment(bill) || {
     request_id: requestId(),
@@ -331,7 +323,6 @@ export async function payBill(api, bill, form) {
   }
 }
 
-// ── Power worklist: URL state, keyboard, «Pagar» from the list, bulk ───────
 // Agenda/Cobranza standard: the URL is the list's state (list, chip, order,
 // search, focused bill), the keyboard works the list, a payment can be undone
 // by whom made it, and several bills are paid in one go with one result each.
@@ -428,11 +419,7 @@ export function payStep(row, caps = {}) {
   return { kind: 'pay' }
 }
 
-/**
- * Which selected bills «Pagar» can pay in one go: registered, owing, not held,
- * one company and one owed currency (each payment is the bill's own, in full).
- * `groups` lets the worker keep one company/currency when they are mixed.
- */
+/** Which selected bills «Pagar» can pay in one go: registered, owing, not held, one company and one owed currency (each payment is the bill's own, in full). */
 export function bulkPayPlan(rows = []) {
   const payable = []
   const skipped = []
@@ -485,8 +472,7 @@ export function bulkPayMissing(form, accounts) {
   return missing
 }
 
-/** «Deshacer» of a payment just made: ERPNext cancels it (author only); one
- *  made with a bank line is unlinked from that line first. */
+/** «Deshacer» of a payment just made: ERPNext cancels it (author only); one made with a bank line is unlinked from that line first. */
 export function cancelPayment(api, payment, movement = '') {
   return api('cancel_payment', {
     request_id: `${payment}:undo`,
@@ -495,8 +481,7 @@ export function cancelPayment(api, payment, movement = '') {
   })
 }
 
-/** «Deshacer» of what «Pagar» did: a payment, or the supplier's debit applied
- *  to the bill (taken off again). */
+/** «Deshacer» of what «Pagar» did: a payment, or the supplier's debit applied to the bill (taken off again). */
 export function undoPaid(api, result) {
   if (result?.credit)
     return api('doco.workspaces.factura_compra.undo_credit', {

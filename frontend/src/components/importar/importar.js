@@ -95,8 +95,6 @@ export async function uploadSheet(file) {
   return id
 }
 
-// ── the columns ─────────────────────────────────────────────────────────────
-
 /** The column each field takes in a review, {field: column index}. */
 export function choicesOf(review) {
   const out = {}
@@ -108,8 +106,7 @@ export function choicesOf(review) {
 const sameColumn = (choices) =>
   Number.isInteger(choices.item_code) && choices.item_code === choices.item_name
 
-/** `campo` takes `columna`; whatever field had that column lets it go. A
- *  product's name used as its code moves with the name. */
+/** `campo` takes `columna`; whatever field had that column lets it go. */
 export function chooseColumn(choices, campo, columna) {
   const next = { ...choices }
   const index = Number(columna)
@@ -129,10 +126,7 @@ export function nameAsCode(choices) {
   return { ...choices, item_code: choices.item_name }
 }
 
-/** Whether to offer the name as the code next to the rows with errors:
- *  products refused for want of a code (the template's «Código» left empty,
- *  as its note says) while a column has their name. A missing code column
- *  offers it in the column list instead. */
+/** Whether to offer the name as the code next to the rows with errors: products refused for want of a code (the template's «Código» left empty, as its note says) while a column has their name. */
 export function offersNameAsCode(review) {
   if (review?.que !== 'productos' || review.nombre_como_codigo) return false
   if (!(Number(review.sin_codigo) > 0)) return false
@@ -141,8 +135,7 @@ export function offersNameAsCode(review) {
   )
 }
 
-/** «Ver las 12» when every row with an error came, «Ver 100 de 412» when
- *  the server sent the first ones only (the download has them all). */
+/** «Ver las 12» when every row with an error came, «Ver 100 de 412» when the server sent the first ones only (the download has them all). */
 export function moreErrorsLabel(review) {
   const shown = review?.errores?.length || 0
   const total = Number(review?.cuentas?.errores) || shown
@@ -226,8 +219,6 @@ export function questions(review) {
   })
 }
 
-// ── what the review says ────────────────────────────────────────────────────
-
 /** The counts of a review, the rows that go in first. */
 export function countsOf(review) {
   const cuentas = review?.cuentas || {}
@@ -267,8 +258,7 @@ export function countsOf(review) {
   return lines
 }
 
-/** «Importar 412 productos», the review's one primary action («Importar»
- *  while no row goes in: never «Importar 0»). */
+/** «Importar 412 productos», the review's one primary action («Importar» while no row goes in: never «Importar 0»). */
 export function importLabel(review) {
   const n = Number(review?.por_importar) || 0
   if (!n) return t('Import')
@@ -325,8 +315,6 @@ export function sampleRows(review) {
   })
 }
 
-// ── the import ──────────────────────────────────────────────────────────────
-
 /** How far a background import went. */
 export function progressOf(estado) {
   const total = Number(estado?.total) || 0
@@ -380,8 +368,6 @@ export function summaryOf(estado) {
         : t('Imported')
   return { titulo, lineas }
 }
-
-// ── A SICAR products export (crm.api.importar `sicar`) ─────────────────────
 
 /** What the products that carry no IVA in SICAR may take; '' keeps the company's. */
 export function noIvaChoices() {

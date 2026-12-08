@@ -1,11 +1,6 @@
 # Copyright (c) 2026, Grupo Doco and contributors
 # For license information, please see license.txt
-"""WhatsApp attribution.
-
-resolve_inbound_reference is the system ladder that auto-attaches provider
-inbounds to the customer's current work. resolve_reference_for_number is the
-actor-scoped worker lookup; ambiguous identities/parents stay for human review.
-"""
+"""WhatsApp attribution."""
 
 import json
 import re
@@ -29,15 +24,7 @@ _TERMINAL_STATUS_TYPES = {"Won", "Lost", "Junk"}
 
 
 def resolve_inbound_reference(number: str):
-	"""Attribution ladder for an unreferenced inbound message. (docname, doctype) or (None, None).
-
-	1. The contact's newest-modified open deal. A missing or unknown stage type
-	   counts as open, so a misconfigured stage never orphans a live job.
-	2. Otherwise the newest terminal deal still in its post-sale window: an
-	   active Repair Order warranty, or touched within POST_SALE_GRACE_DAYS.
-	3. Otherwise the contact's lead; else the message stays an orphan for a
-	   human to place, instead of resurrecting a long-closed deal.
-	"""
+	"""Attribution ladder for an unreferenced inbound message. (docname, doctype) or (None, None)."""
 	contact = _get_contact_for_verified_provider(number)
 	lead = contact.get("lead")
 	contact_name = None if lead else contact.get("name")
@@ -145,12 +132,7 @@ def _deal_has_active_warranty(deal_name, *, trusted=False):
 
 
 def verified_receipt_reference(doc):
-	"""Use an existing account/peer conversation only under its verified worker receipt.
-
-	Generic Incoming text, Guest/Admin roles and client document flags grant no authority.
-	The native receipt consumer has already recorded customer_reply before this hook.
-	Unbound conversations stay unresolved rather than matching arbitrary site-wide phones.
-	"""
+	"""Use an existing account/peer conversation only under its verified worker receipt."""
 	receipt_name = frappe.flags.get("meta_webhook_receipt")
 	if not receipt_name or getattr(frappe, "request", None) or doc.get("type") != "Incoming":
 		return None, None

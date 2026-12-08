@@ -1,21 +1,4 @@
-"""Automatizaciones nativas (Shell D12, SPEC §6 DD20): Frappe's own engines, in worker words.
-
-* **Avisos del sistema** — Frappe `Notification`: list in words (cuándo · a quién · por
-  dónde), turn on/off, and a new one built from pickers only. The condition is a field and a
-  value turned into Notification `filters` (never Python from the client); the message is
-  plain Spanish with «[Campo]» tokens that become Jinja only here, on save.
-* **Reglas de asignación** — Frappe `Assignment Rule`: list in sentences, on/off, and a new
-  one whose `assign_condition` is generated from a validated fieldname and an escaped literal.
-* **Repetir** — Frappe `Auto Repeat`: the record's repetition, create and stop it as the
-  caller, the «Repeticiones» list titled by the record's party, and the owner's switch that
-  lets a doctype repeat (the `allow_auto_repeat` Property Setter Customize Form writes).
-* **Aprobaciones** — Frappe `Workflow`: a provider for doco's Pendientes registry (hook
-  `doco_approval_sources`, contract in `doco.pendientes.aprobaciones`) plus the record's
-  transitions and `apply_workflow` as the caller.
-
-Frappe permissions are the only wall. Owner-only screens check System Manager; every write is a
-POST that runs as the caller; refusals carry a Spanish reason the shell shows.
-"""
+"""Automatizaciones nativas (Shell D12, SPEC §6 DD20): Frappe's own engines, in worker words."""
 
 import ast
 import json
@@ -124,9 +107,6 @@ WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", 
 CONDITION_TYPES = {"Select", "Link", "Data", "Check", "Int", "Float", "Currency", "Percent"}
 INSERT_TYPES = CONDITION_TYPES | {"Date", "Datetime", "Small Text", "Text", "Dynamic Link", "Read Only"}
 FORMATTED = {"Date", "Datetime", "Currency", "Float", "Percent"}
-
-
-# ── words ───────────────────────────────────────────────────────────────────
 
 
 def _exists(doctype):
@@ -242,8 +222,7 @@ _ACENTOS = re.compile(r"[áéíóúüñ¿¡«»]", re.I)
 
 
 def parece_ingles(texto):
-	"""True when a subject reads as English: its words (Jinja left out) lean English, or it has
-	letters but neither Spanish characters nor a common Spanish word."""
+	"""True when a subject reads as English: its words (Jinja left out) lean English, or it has letters but neither Spanish characters nor a common Spanish word."""
 	limpio = _JINJA_BLOCK.sub(" ", _JINJA_EXPR.sub(" ", cstr(texto))).lower()
 	palabras = re.findall(r"[a-záéíóúüñ]+", limpio)
 	if not palabras:
@@ -256,8 +235,7 @@ def parece_ingles(texto):
 
 
 def solo_etiquetas(asunto):
-	"""True for a subject that is a tag and a placeholder only («[Error] {{ doc.title }}»): no
-	words of its own outside `[…]` and Jinja, so it says nothing as a title."""
+	"""True for a subject that is a tag and a placeholder only («[Error] {{ doc.title }}»): no words of its own outside `[…]` and Jinja, so it says nothing as a title."""
 	texto = cstr(asunto)
 	if "[" not in texto:
 		return False
@@ -266,16 +244,13 @@ def solo_etiquetas(asunto):
 
 
 def asunto_legible(texto):
-	"""Whether the owner's «Asunto:» line is worth showing: Spanish, no «…» left where a
-	placeholder could not be put in words."""
+	"""Whether the owner's «Asunto:» line is worth showing: Spanish, no «…» left where a placeholder could not be put in words."""
 	texto = cstr(texto).strip()
 	return bool(texto) and "…" not in texto and not parece_ingles(texto)
 
 
 def titulo_aviso(asunto, traducido, cuando):
-	"""(title, original) for a Notification card: the subject when it reads in Spanish (or `_()`
-	translated it); else the event sentence («Al confirmar un resultado de capacitación») as the
-	title and the untranslated subject as `original` (shown to the owner only)."""
+	"""(title, original) for a Notification card: the subject when it reads in Spanish (or `_()` translated it); else the event sentence («Al confirmar un resultado de capacitación») as the title and the untranslated subject as `original` (shown to the owner only)."""
 	asunto = cstr(asunto).strip()
 	traducido = cstr(traducido).strip()
 	if not asunto:
@@ -335,9 +310,6 @@ def _texto_plantilla(meta, template):
 
 	text = _JINJA_EXPR.sub(field, text)
 	return re.sub(r"\s+", " ", strip_html(text)).strip()
-
-
-# ── access ──────────────────────────────────────────────────────────────────
 
 
 def es_dueno():
@@ -433,9 +405,6 @@ def leer_condicion(expression):
 	if not isinstance(value, int | float | str):
 		return None
 	return match.group(1), value
-
-
-# ── avisos del sistema (Notification) ───────────────────────────────────────
 
 
 def _a_quien(meta, notification, recipients):
@@ -650,9 +619,7 @@ MAX_PICKS = 30
 
 
 def _campos(meta, tipos, cap=MAX_PICKS):
-	"""Fields a worker would pick, most useful first: the record's title, amount, dates and
-	status, then the list, filter, bold and required fields, then the rest; never hidden,
-	above the caller's permission levels or internal ones."""
+	"""Fields a worker would pick, most useful first: the record's title, amount, dates and status, then the list, filter, bold and required fields, then the rest; never hidden, above the caller's permission levels or internal ones."""
 	from crm.api.documentos import DISPLAY
 
 	known = DISPLAY.get(meta.name) or {}
@@ -739,9 +706,7 @@ def opciones_aviso(doctype: str) -> dict:
 
 
 def _plantilla(meta, text, corto=False):
-	"""Plain Spanish with «[Campo]» tokens → Jinja. Any brace the person typed is neutralised,
-	so only the expressions generated here (validated fieldnames) ever reach the template.
-	`corto`: the plain `{{ doc.x }}` form (a 140-character title)."""
+	"""Plain Spanish with «[Campo]» tokens → Jinja."""
 	text = cstr(text).replace("{", "(").replace("}", ")")
 	labels = {}
 	for item in _campos_insertables(meta):
@@ -765,9 +730,7 @@ def _plantilla(meta, text, corto=False):
 
 
 def aviso_valores(datos):
-	"""A Notification's values from the pickers, every one validated: {document_type, event, channel,
-	…, recipients: [rows]}. The change pipeline (doco cambios, kind «aviso») applies them; nothing is
-	saved here."""
+	"""A Notification's values from the pickers, every one validated: {document_type, event, channel, …, recipients: [rows]}."""
 	datos = _parse(datos)
 	meta = _doctype_valido(datos.get("doctype"))
 	doctype = meta.name
@@ -857,8 +820,7 @@ def aviso_valores(datos):
 
 
 def a_clientes(values):
-	"""True when a Notification's values mail someone outside the team: a document field holding
-	an email address (a customer's, a supplier's), never a User link, the document's owner or a role."""
+	"""True when a Notification's values mail someone outside the team: a document field holding an email address (a customer's, a supplier's), never a User link, the document's owner or a role."""
 	if values.get("channel") != "Email":
 		return False
 	doctype = values.get("document_type")
@@ -928,8 +890,7 @@ def nombre_aviso(datos):
 
 
 def _por_cambios(tipo, datos):
-	"""An owner's write through doco's change pipeline (versioned, undoable, fenced): the first
-	record it wrote {doctype, name}, or None where the pipeline is not installed."""
+	"""An owner's write through doco's change pipeline (versioned, undoable, fenced): the first record it wrote {doctype, name}, or None where the pipeline is not installed."""
 	from crm.api import cambios
 
 	if not cambios.disponible():
@@ -983,8 +944,7 @@ def borrar_aviso(name: str) -> dict:
 
 @frappe.whitelist()
 def aviso(name: str) -> dict:
-	"""One aviso's pickers as the owner set them, for «Editar aviso»: None for what was not built
-	from pickers (the Desk's own conditions are shown, not edited here)."""
+	"""One aviso's pickers as the owner set them, for «Editar aviso»: None for what was not built from pickers (the Desk's own conditions are shown, not edited here)."""
 	_dueno_o_error()
 	doc = frappe.get_doc("Notification", cstr(name))
 	doc.check_permission("read")
@@ -1042,9 +1002,6 @@ def a_tokens(meta, template):
 		return "[{0}]".format(_label(meta, found.group(1)))
 
 	return _JINJA_EXPR.sub(field, text).strip()
-
-
-# ── reglas de asignación (Assignment Rule) ──────────────────────────────────
 
 
 def _fila_regla(rule):
@@ -1120,8 +1077,7 @@ def opciones_regla(doctype: str) -> dict:
 
 
 def regla_valores(datos):
-	"""An Assignment Rule's values from the pickers, validated → (values, sentence). The condition
-	is generated from a validated fieldname and an escaped literal; nothing is saved here."""
+	"""An Assignment Rule's values from the pickers, validated → (values, sentence)."""
 	datos = _parse(datos)
 	meta = _doctype_valido(datos.get("doctype"))
 	doctype = meta.name
@@ -1220,9 +1176,6 @@ def editar_regla(name: str, datos: str | dict) -> dict:
 		doc.update(values)
 		doc.save()
 	return _fila_regla(frappe.get_doc("Assignment Rule", doc.name))
-
-
-# ── repetir (Auto Repeat) ───────────────────────────────────────────────────
 
 
 def _titulo(doc):
@@ -1334,8 +1287,7 @@ def repeticion(doctype: str, name: str) -> dict:
 
 
 def repeticion_valores(doc, frecuencia, inicio=None, fin=None, notificar=0):
-	"""An Auto Repeat's values for `doc`, validated as the caller. It never submits what it makes
-	(submit_on_creation stays off) and «Avisar por correo» mails only the caller."""
+	"""An Auto Repeat's values for `doc`, validated as the caller."""
 	reason = motivo_repetir(doc)
 	if reason:
 		frappe.throw(reason, frappe.PermissionError)
@@ -1380,8 +1332,7 @@ def repetir(
 	fin: str | None = None,
 	notificar: int | str | bool = 0,
 ) -> dict:
-	"""Repeat a record as the caller. «Avisar por correo» sends each new copy to the caller
-	(never to the customer from here). The owner's goes through the change pipeline."""
+	"""Repeat a record as the caller."""
 	if not _exists(doctype):
 		frappe.throw(_("Ese tipo de documento no existe."))
 	doc = frappe.get_doc(doctype, name)
@@ -1498,8 +1449,7 @@ def repeticiones() -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def permitir_repeticion(doctype: str) -> dict:
-	"""Owner only: let a doctype repeat, as Customize Form does (Property Setter
-	`allow_auto_repeat` + the `auto_repeat` link field the records need)."""
+	"""Owner only: let a doctype repeat, as Customize Form does (Property Setter `allow_auto_repeat` + the `auto_repeat` link field the records need)."""
 	_dueno_o_error()
 	frappe.has_permission("Property Setter", "create", throw=True)
 	meta = _doctype_valido(doctype)
@@ -1544,9 +1494,6 @@ def permitir_repeticion(doctype: str) -> dict:
 			)
 		frappe.clear_cache(doctype=doctype)
 	return {"ok": True, "mensaje": _("Listo: {0} ya se pueden repetir.").format(plural(doctype))}
-
-
-# ── aprobaciones (Workflow) ─────────────────────────────────────────────────
 
 
 def ruta(doctype, name):
@@ -1617,11 +1564,7 @@ def _decide_quien(workflow, state):
 
 
 def flujo_aprobaciones(view="decide", limit=20):
-	"""Provider for doco's Pendientes (hook `doco_approval_sources`): open Workflow Actions.
-
-	`decide`: documents in a state where the session user has a transition (Workflow Action
-	permission query: my roles in permitted_roles; then Frappe's own transition rule and
-	self-approval). `waiting`: documents I created that wait on someone else."""
+	"""Provider for doco's Pendientes (hook `doco_approval_sources`): open Workflow Actions."""
 	if view not in ("decide", "waiting") or not _exists("Workflow Action"):
 		return None
 	active = frappe.get_all("Workflow", filters={"is_active": 1}, fields=["name", "document_type"])
@@ -1751,9 +1694,7 @@ MAX_OPCIONES = 6
 
 
 def _opciones(mine):
-	"""(option key, transition) per action the caller may take: «aprobar» for the first that
-	approves, «rechazar» for the first that refuses (the deck's right and left), the rest keyed
-	by their action's own name, so a key never lands on another action."""
+	"""(option key, transition) per action the caller may take: «aprobar» for the first that approves, «rechazar» for the first that refuses (the deck's right and left), the rest keyed by their action's own name, so a key never lands on another action."""
 	out, taken = [], set()
 	for accion in _acciones(mine)[:MAX_OPCIONES]:
 		t = next(t for t in mine if t.action == accion["accion"])
@@ -1844,8 +1785,7 @@ def _huella(doc, state, mine):
 
 
 def flujo_act(ref, option, changes, note, request_id):
-	"""The deck's tap on a workflow card: the action behind the option, through
-	`aplicar_transicion` as the caller (Frappe's own transition and self-approval rules)."""
+	"""The deck's tap on a workflow card: the action behind the option, through `aplicar_transicion` as the caller (Frappe's own transition and self-approval rules)."""
 	doc = frappe.get_doc(ref.doctype, ref.name)
 	doc.check_permission("read")
 	workflow = _workflow(doc.doctype)
@@ -1924,8 +1864,6 @@ def aplicar_transicion(doctype: str, name: str, accion: str) -> dict:
 	}
 
 
-# ── aprobaciones: the Workflow designer ─────────────────────────────────────
-
 DOCSTATUS = {"borrador": "0", "confirmado": "1", "cancelado": "2"}
 DOCSTATUS_WORDS = {"0": "borrador", "1": "confirmado", "2": "cancelado"}
 MAX_STATES = 12
@@ -1960,8 +1898,7 @@ def leer_condicion_doc(expression):
 
 @frappe.whitelist()
 def opciones_aprobacion(doctype: str) -> dict:
-	"""The pickers of the Aprobaciones designer for one doctype, and its current workflow as the
-	designer's values (None when it has none or one not built from pickers)."""
+	"""The pickers of the Aprobaciones designer for one doctype, and its current workflow as the designer's values (None when it has none or one not built from pickers)."""
 	_dueno_o_error()
 	meta = _doctype_valido(doctype)
 	current = _workflow(doctype)
@@ -2014,9 +1951,7 @@ def datos_de_aprobacion(workflow):
 
 
 def aprobacion_valores(datos):
-	"""A Workflow's values from the designer, validated → (values, new states, new actions). The
-	states and actions a workflow names must exist as records (Workflow State, Workflow Action
-	Master); the ones missing come back to be created with it. Nothing is saved here."""
+	"""A Workflow's values from the designer, validated → (values, new states, new actions)."""
 	datos = _parse(datos)
 	meta = _doctype_valido(datos.get("doctype"))
 	doctype = meta.name
@@ -2097,9 +2032,7 @@ def aprobacion_valores(datos):
 
 
 def vista_aprobacion(values):
-	"""What a workflow would do, read before it exists: per role, the steps it may take, and how
-	many existing documents would take a state when it is saved (Frappe gives every document with
-	no state the first state of its docstatus)."""
+	"""What a workflow would do, read before it exists: per role, the steps it may take, and how many existing documents would take a state when it is saved (Frappe gives every document with no state the first state of its docstatus)."""
 	doctype = values["document_type"]
 	by_role = {}
 	for t in values["transitions"]:
@@ -2207,8 +2140,6 @@ def aprobaciones() -> dict:
 	return {"manager": True, "motivo": None, "flujos": out}
 
 
-# ── webhooks ─────────────────────────────────────────────────────────────────
-
 WEBHOOK_EVENTS = {
 	"after_insert": "Al crear",
 	"on_update": "Al guardar",
@@ -2260,9 +2191,7 @@ def opciones_webhook(doctype: str) -> dict:
 
 
 def webhook_valores(datos):
-	"""A Webhook's values from the sheet, validated: a fixed https address, fields picked from the
-	list, a condition from a field and a value. Never a dynamic URL, a template body, headers or a
-	secret (those are typed only in the sheet, `secreto_webhook`)."""
+	"""A Webhook's values from the sheet, validated: a fixed https address, fields picked from the list, a condition from a field and a value."""
 	datos = _parse(datos)
 	meta = _doctype_valido(datos.get("doctype"))
 	event = datos.get("evento")
@@ -2426,8 +2355,7 @@ def borrar_webhook(name: str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def secreto_webhook(name: str, secreto: str | None = None, encabezados: str | list | None = None) -> dict:
-	"""The webhook's signing secret and headers, typed by the owner in the sheet only: never through
-	the chat, never in a change's diff, Version or export."""
+	"""The webhook's signing secret and headers, typed by the owner in the sheet only: never through the chat, never in a change's diff, Version or export."""
 	_dueno_o_error()
 	doc = frappe.get_doc("Webhook", cstr(name))
 	doc.check_permission("write")

@@ -18,11 +18,7 @@ const hay = (row) =>
     .filter(Boolean)
     .join(' ')
 
-/**
- * The search box: words in any order («a17 latin»), or a pattern between
- * slashes («/a1[67]/», «/iphone 1[3-5] pro/»), case and accents aside. A pattern
- * that does not compile is searched as words.
- */
+/** The search box: words in any order («a17 latin»), or a pattern between slashes («/a1[67]/», «/iphone 1[3-5] pro/»), case and accents aside. */
 export function searchMatcher(query) {
   const q = String(query || '').trim()
   if (!q) return () => true
@@ -56,8 +52,7 @@ export function categoriesOf(rows = []) {
   return [...seen].map(([value, count]) => ({ value, label: value, count }))
 }
 
-/** The shop's own history of a line: «vendo» it sold, «agotado» it sold and none is left,
- *  «nuevo» the shop never had it. */
+/** The shop's own history of a line: «vendo» it sold, «agotado» it sold and none is left, «nuevo» the shop never had it. */
 export const HISTORY = ['vendo', 'agotado', 'nuevo']
 export function historyPasses(row, key) {
   const sold = Number(row?.sold) || 0
@@ -106,11 +101,7 @@ const WORDS = (text) =>
     .split(/[^a-z0-9]+/u)
     .filter((w) => w.length >= 3)
 
-/**
- * Products like this one: the same model or family first (other colours,
- * qualities, versions), then the same category sharing the most words of the
- * name. At most `limit`, never the row itself.
- */
+/** Products like this one: the same model or family first (other colours, qualities, versions), then the same category sharing the most words of the name. */
 export function similarRows(rows = [], row, limit = 24) {
   if (!row) return []
   const same = row.family
@@ -139,8 +130,6 @@ export function similarRows(rows = [], row, limit = 24) {
 export const pictureShop = (rows = [], pictures = 0) =>
   rows.length > 0 && pictures / rows.length >= 0.3
 
-// ── the cart ──────────────────────────────────────────────────────────────
-
 /** {line: pieces} → the cart's lines with their rows, in the list's order. */
 export function cartLines(cart = {}, rows = []) {
   return rows
@@ -159,11 +148,7 @@ export function cartTotals(lines = []) {
   }
 }
 
-/**
- * The prices that ask for more pieces than the cart buys, by category: the
- * pieces asked, the pieces in the cart, and the lines under it. Whether the
- * supplier counts per model or per order is the supplier's to say.
- */
+/** The prices that ask for more pieces than the cart buys, by category: the pieces asked, the pieces in the cart, and the lines under it. */
 export function cartMinimums(lines = []) {
   const groups = new Map()
   for (const l of lines) {
@@ -221,7 +206,6 @@ export const cartFromPlan = (plan) =>
     (plan?.lines || []).map((l) => [l.line, Number(l.qty) || 1]),
   )
 
-// ── what the shop knows of a product ────────────────────────────────────────
 const fmt = (n) =>
   Number(n || 0).toLocaleString(undefined, {
     style: 'currency',
@@ -235,12 +219,7 @@ export const marginOf = (price, selling) =>
     ? Math.round(((Number(selling) - Number(price)) / Number(selling)) * 100)
     : null
 
-/**
- * The numbers to decide on a product, in the order an owner reads them: what
- * the shop sold and keeps, what it paid last, what it sells it at and the
- * margin at this list's price, the change since the supplier's previous list,
- * and a cheaper price at another supplier.
- */
+/** The numbers to decide on a product, in the order an owner reads them: what the shop sold and keeps, what it paid last, what it sells it at and the margin at this list's price, the change since the supplier's previous list, and a cheaper price at another supplier. */
 export function productFacts(row = {}) {
   const out = [
     {

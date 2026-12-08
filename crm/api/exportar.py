@@ -1,12 +1,4 @@
-"""«Exportar» on the shell's lists (/crm/documentos/<tipo>): the list as a csv or xlsx file.
-
-It goes through doco's export (`doco.docoutils.assistant.exportar_tools.lista_archivo`), the same doctype
-checks and writer the assistant's `exportar` uses: Frappe's «Export» right on the doctype for the person
-signed in, the columns they may read, and the rows frappe.get_list gives them. The list's own filters,
-search, order and columns (crm.api.documentos) decide what goes in, so the file is the list on screen; a
-list longer than one file is refused with what to do (`revisar` asks first, so the screen says it).
-On a site whose doco has no export the button is not offered (`disponible`).
-"""
+"""«Exportar» on the shell's lists (/crm/documentos/<tipo>): the list as a csv or xlsx file."""
 
 from __future__ import annotations
 

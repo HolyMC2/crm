@@ -225,11 +225,7 @@ export function reminderChip(reminder) {
   }
 }
 
-/**
- * The one primary action for an invoice of the record, plus what blocks it.
- * caps: the record's capabilities; ladderReady: the company's three letters exist.
- * Blocked actions always carry a reason and a resolving action.
- */
+/** The one primary action for an invoice of the record, plus what blocks it. */
 export function invoiceAction(inv, { caps = {}, ladderReady = true } = {}) {
   const overdue = Number(inv.overdue_days || 0) > 0
   const promise = inv.promise
@@ -248,7 +244,7 @@ export function invoiceAction(inv, { caps = {}, ladderReady = true } = {}) {
         key: 'remind',
         label: tr('Send reminder'),
         // Plain words, and the setup step only for who can do it (a
-        // manager); everyone else asks one (audit cobranza-record #5).
+        // manager); everyone else asks one.
         blocked: tr('Automatic reminders are not set up for this company yet.'),
         resolve: caps.setup
           ? { key: 'setup', label: tr('Set up reminders') }
@@ -389,7 +385,6 @@ export const SEND_ACTION_LABELS = {
   confirm_duplicate: 'Send again anyway',
 }
 
-// ── Recordatorios automáticos ──────────────────────────────────────────────
 // The owner switches them on per company; the server sends each invoice's next
 // ladder letter in that owner's name and reports every customer's automatic
 // state (`auto`) from evidence. These helpers only word it.
@@ -506,10 +501,7 @@ export function ownerRequest(missing, company) {
   )
 }
 
-/**
- * Why «Encender» cannot be saved yet, and its way out ({text, action}), or null.
- * setup: the server's get_setup; form: {account, template, from, to}.
- */
+/** Why «Encender» cannot be saved yet, and its way out ({text, action}), or null. */
 export function setupProblem(setup, form) {
   if (!setup) return null
   if (setup.missing?.length)
@@ -559,7 +551,6 @@ export function setupProblem(setup, form) {
   return null
 }
 
-// ── Power worklist: URL state, keyboard, selection, follow-up, payment ─────
 // Agenda-style: the URL is the list's state (filters, aging chip, focused
 // customer), the keyboard works the list, and every action can be undone or
 // explains what blocks it. The server re-checks everything.
@@ -703,11 +694,7 @@ export const RECORD_KEYS = Object.freeze({
   escape: 'back',
 })
 
-/**
- * The queue's own keys for the Alt+H sheet («En esta página»): exactly those
- * the page answers outside text fields (the list keys come from the shared
- * keymap). Only the actions this worker may do.
- */
+/** The queue's own keys for the Alt+H sheet («En esta página»): exactly those the page answers outside text fields (the list keys come from the shared keymap). */
 export function queueShortcuts(caps = {}) {
   return [
     caps.remind && {
@@ -809,14 +796,9 @@ export function followupPresets(today) {
   ]
 }
 
-// ── «Registrar pago» ───────────────────────────────────────────────────────
-
 const cents = (value) => Math.round(Number(value || 0) * 100)
 
-/**
- * What a payment of `amount` settles: the chosen invoices in the order given
- * (oldest due first), each up to what it owes. `left` is what no invoice took.
- */
+/** What a payment of `amount` settles: the chosen invoices in the order given (oldest due first), each up to what it owes. */
 export function allocatePayment(invoices, amount) {
   let rest = cents(amount)
   const rows = []
@@ -830,11 +812,7 @@ export function allocatePayment(invoices, amount) {
   return { rows, left: Math.max(rest, 0) / 100 }
 }
 
-/**
- * Why «Registrar pago» cannot be saved yet, with its way out ({text, action}),
- * or null. ctx: the server's payment_context; form: {invoices (names), amount,
- * mode, reference, date}.
- */
+/** Why «Registrar pago» cannot be saved yet, with its way out ({text, action}), or null. */
 export function paymentProblem(ctx, form) {
   if (!ctx) return null
   if (!ctx.can_pay) return { text: ctx.problem || '', action: 'copy_request' }

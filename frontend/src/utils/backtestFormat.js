@@ -44,8 +44,8 @@ export function fmtLift(lift) {
   return `${body}×`
 }
 
-// "2026-07" → "jul 2026". A malformed key is returned as-is (never throws — the
-// label is cosmetic and must not break the panel).
+// A malformed key is returned as-is (never throws — the label is cosmetic and
+// must not break the panel).
 export function monthLabel(key) {
   const m = /^(\d{4})-(\d{2})$/.exec(String(key || ''))
   if (!m) return String(key || '')

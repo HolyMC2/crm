@@ -1,9 +1,5 @@
 # ci: shell-apis
-"""The team tree is the organization chart (Employee «Reports To»).
-
-Needs ERPNext's Employee, so it runs in the Shell APIs job; elsewhere it skips.
-Users, employees and records are real and rolled back.
-"""
+"""The team tree is the organization chart (Employee «Reports To»)."""
 
 import frappe
 from frappe.tests import IntegrationTestCase

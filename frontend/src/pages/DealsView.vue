@@ -1018,11 +1018,9 @@ const linkLayout = ['list', 'board', 'funnel'].includes(route.query.layout)
   : ''
 if (linkLayout) remembered = { ...remembered, view: linkLayout }
 
-// ── column config (per-browser show/hide) ─────────────────────────────────────
 // trato (contact) is fixed (1fr); checkbox + row-menu are structural. The rest toggle.
-// Marco 2026-08-13: the list was unusable — no customer name, no phone, nothing about
-// the repair. Identity and repair data don't live on the deal row (identity is on the
-// linked Contact, the repair is a taller Repair Order), so those columns are fed by one
+// Identity and repair data don't live on the deal row (identity is on the linked
+// Contact, the repair is a taller Repair Order), so those columns are fed by one
 // batched enrichment call per page (api.deals.get_deal_display).
 const DEAL_COLUMNS = [
   { key: 'contact', label: __('Trato'), fixed: true },
@@ -1345,7 +1343,6 @@ const rows = computed(() => {
   return [...scheduled, ...unscheduled]
 })
 
-// ── display enrichment (cliente / teléfono / equipo / RO) ─────────────────────
 // Not on the deal row: identity lives on the linked Contact and the repair is a
 // taller Repair Order. One batched call per loaded page fills them; the table
 // renders immediately and fills in when it lands (never blocks the list).
@@ -1403,7 +1400,6 @@ const REPAIR_CHIP = {
   Cancelado: '#dc2626',
 }
 
-// ── mobile shell ─────────────────────────────────────────────────────────────
 // Phone search panel (ui/SearchPanel) and the deals opened lately on this device.
 const searchOpen = ref(false)
 const recentDeals = useRecentPicks('muelle:deals-recent')
@@ -1791,7 +1787,6 @@ function exportDeals() {
   window.location.href = url
 }
 
-// ── saved views ───────────────────────────────────────────────────────────────
 // Shared views are "CRM View Settings" rows owned by SavedViewPicker. The views
 // this list used to keep in localStorage stay readable there so nobody loses a
 // filter set; nothing new is written to them.
@@ -1864,7 +1859,6 @@ const viewMenu = computed(() => [
   },
 ])
 
-// ── group by ──────────────────────────────────────────────────────────────────
 // Only the stage groups carry the server's filtered count; the others are
 // counted off the loaded rows, and the header says so (DealGroupHeader).
 const grouped = computed(
@@ -1986,7 +1980,6 @@ function sortArrow(field) {
 }
 applyFilters()
 
-// ── filter options ────────────────────────────────────────────────────────────
 // Stages come from the shared store's VISIBLE list: the taxonomy is seeded in two
 // languages and the inactive twin is marked hidden, so a board built from the raw
 // table would show every stage twice.
@@ -2025,7 +2018,6 @@ const ownerOptions = computed(() =>
     .map((u) => ({ value: u.name, label: u.full_name?.trim() || u.name })),
 )
 
-// ── chips ──────────────────────────────────────────────────────────────────────
 const chips = computed(() => {
   const out = []
   if (createdFrom.value || createdTo.value)
@@ -2089,7 +2081,6 @@ watch(
   { deep: true },
 )
 
-// ── view helpers ────────────────────────────────────────────────────────────────
 const views = [
   { key: 'list', label: __('Lista') },
   { key: 'board', label: __('Tablero') },
@@ -2159,7 +2150,6 @@ function tagsOf(r) {
     .slice(0, 2)
 }
 
-// ── selection + rows ─────────────────────────────────────────────────────────────
 const allSelected = computed(
   () =>
     rows.value.length > 0 && selectedRows.value.length === rows.value.length,

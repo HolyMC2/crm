@@ -1,8 +1,8 @@
-// Inbox spaces: «Conversaciones», «Negocios y actividad» and «Por aprobar» (CRM-S3.4).
-// Default space is «Negocios y actividad» (Marco 2026-09-15). The native conversation
-// queue opens only when asked for (?workspace=conversations) or for a conversation deep
-// link; the WhatsApp approval queue with ?workspace=review. Without the marketing add-on
-// only the native conversations exist.
+// Inbox spaces: «Conversaciones», «Negocios y actividad» and «Por aprobar». Default
+// space is «Negocios y actividad». The native conversation queue opens only when asked
+// for (?workspace=conversations) or for a conversation deep link; the WhatsApp approval
+// queue with ?workspace=review. Without the marketing add-on only the native
+// conversations exist.
 export function inboxSpace(query = {}, addon = true) {
   if (!addon) return 'conversations'
   if (query.workspace === 'review') return 'review'

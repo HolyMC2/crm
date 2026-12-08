@@ -1,13 +1,4 @@
-"""«Who reads it» for one mailbox, from Settings > Email (rules in crm.permissions.correo).
-
-Shared: the people chosen here have it in their «User Emails»; System Managers read every shared
-mailbox anyway (Frappe's rule). Personal: only its owner reads it. Only a System Manager changes a
-shared mailbox, and only the owner changes a personal one.
-
-The change writes the scope fields directly instead of saving the Email Account: a full save
-logs in to the IMAP and SMTP servers again, which is slow and fails on any password hiccup that
-has nothing to do with who reads the mail.
-"""
+"""«Who reads it» for one mailbox, from Settings > Email (rules in crm.permissions.correo)."""
 
 import frappe
 from frappe import _

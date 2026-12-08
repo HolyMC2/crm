@@ -53,8 +53,6 @@ vi.mock('@/stores/global', () => ({ globalStore: () => ({ $socket: null }) }))
 
 describe('processField', () => {
   describe('processField', () => {
-    // ─── Cloning ──────────────────────────────────────────────────
-
     it('returns a new object, not the original', () => {
       const raw = { fieldname: 'status', fieldtype: 'Data', label: 'Status' }
       const result = processField(raw)
@@ -85,8 +83,6 @@ describe('processField', () => {
     it('returns null for undefined input', () => {
       expect(processField(undefined)).toBeNull()
     })
-
-    // ─── Select option transform ──────────────────────────────────
 
     it('converts Select options string to {label,value} array', () => {
       const raw = {
@@ -163,8 +159,6 @@ describe('processField', () => {
       expect(result.options).toBe('Email')
     })
 
-    // ─── Link→User transform ─────────────────────────────────────
-
     it('transforms Link with options=User to fieldtype User', () => {
       const raw = { fieldname: 'owner', fieldtype: 'Link', options: 'User' }
       const result = processField(raw)
@@ -190,8 +184,6 @@ describe('processField', () => {
       expect(result.fieldtype).toBe('Data')
     })
 
-    // ─── Perm overrides ──────────────────────────────────────────
-
     it('applies perm overrides', () => {
       const raw = { fieldname: 'salary', fieldtype: 'Currency', read_only: 0 }
       const result = processField(raw, {
@@ -205,8 +197,6 @@ describe('processField', () => {
       processField(raw, { permOverrides: { salary: { read_only: 1 } } })
       expect(raw.read_only).toBe(0)
     })
-
-    // ─── Script property overrides ────────────────────────────────
 
     it('applies script property overrides', () => {
       const raw = {
@@ -249,8 +239,6 @@ describe('processField', () => {
       expect(result.hidden).toBeUndefined()
     })
 
-    // ─── Override changes Select options ──────────────────────────
-
     it('override can replace Select options string', () => {
       const raw = { fieldname: 'status', fieldtype: 'Select', options: 'A\nB' }
       const result = processField(raw, {
@@ -277,8 +265,6 @@ describe('processField', () => {
       // reqd=1 from override → no blank option
       expect(result.options[0]).toEqual({ label: 'A', value: 'A' })
     })
-
-    // ─── Combined transforms ─────────────────────────────────────
 
     it('applies overrides before Select transform', () => {
       // Override changes options string, then transform converts to array
@@ -651,8 +637,6 @@ describe('scriptHelpers', () => {
   })
 
   describe('createDocProxy', () => {
-    // ─── Read ─────────────────────────────────────────────────────
-
     it('reads properties from source object', () => {
       const data = { lead_name: 'John', status: 'New' }
       const instance = {}
@@ -678,8 +662,6 @@ describe('scriptHelpers', () => {
       expect(proxy.anything).toBeUndefined()
     })
 
-    // ─── Write ────────────────────────────────────────────────────
-
     it('writes properties to source object', () => {
       const data = { status: 'New' }
       const proxy = createDocProxy(data, {})
@@ -693,8 +675,6 @@ describe('scriptHelpers', () => {
       proxy.status = 'Qualified'
       expect(data.status).toBe('Qualified')
     })
-
-    // ─── trigger() ────────────────────────────────────────────────
 
     it('trigger calls method on instance', () => {
       const instance = {
@@ -724,8 +704,6 @@ describe('scriptHelpers', () => {
       expect(capturedThis).toBe(instance)
     })
 
-    // ─── has / in operator ────────────────────────────────────────
-
     it('supports "in" operator', () => {
       const proxy = createDocProxy({ lead_name: 'John' }, {})
       expect('lead_name' in proxy).toBe(true)
@@ -736,8 +714,6 @@ describe('scriptHelpers', () => {
       const proxy = createDocProxy(() => null, {})
       expect('anything' in proxy).toBe(false)
     })
-
-    // ─── ownKeys ──────────────────────────────────────────────────
 
     it('returns own keys from source', () => {
       const proxy = createDocProxy({ a: 1, b: 2 }, {})
@@ -827,8 +803,8 @@ describe('webFormConditionalEval', () => {
   })
 })
 
-// CRM-S5.4: no blank pane. A pane says it is loading, empty, denied or
-// failed, with the action that moves the worker on.
+// A pane says it is loading, empty, denied or failed, with the action
+// that moves the worker on.
 describe('paneStates', () => {
   const cleanups = []
 

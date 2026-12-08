@@ -714,8 +714,6 @@ function rowActions(row) {
   ].filter(Boolean)
 }
 
-// ── verbs: the focused case (keys, the row's buttons) ──────────────────────
-
 function explain(step, row) {
   if (step.kind === 'closed' || step.kind === 'open')
     return toast.error(step.text, {

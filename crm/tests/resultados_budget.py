@@ -1,13 +1,4 @@
-"""Resultados latency budget probe (disposable sites only, never CI).
-
-    lane test <slug> --profile full-retail -- \
-      bench --site {site} execute crm.tests.resultados_budget.measure --kwargs "{'sales': 120}"
-
-Seeds `sales` submitted counter sales across the two fixture shops (Mercado's
-test fixtures), then times, as Administrator and as the shop supervisor:
-the shell boot provider (permission checks only), `board` cold (generation
-moved, nothing cached) and warm (cached). Prints one JSON line.
-"""
+"""Resultados latency budget probe (disposable sites only, never CI)."""
 
 import json
 import time

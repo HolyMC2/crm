@@ -954,8 +954,6 @@ function rowActions(row) {
   ].filter(Boolean)
 }
 
-// ── verbs: the focused bill (keys, the row's buttons) ──────────────────────
-
 function runVerb(action, row) {
   if (!row) return
   list.focusRow(row)

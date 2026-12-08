@@ -295,8 +295,6 @@ describe('d12-automatizaciones', () => {
 
   const NOW = new Date(2026, 9, 18, 12, 0, 0)
 
-  // 18 oct 2026, local
-
   describe('Repetir cada…', () => {
     it('offers Frappe’s seven frequencies in worker words', () => {
       expect(FRECUENCIAS.map((f) => f.value)).toEqual([

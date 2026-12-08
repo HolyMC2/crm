@@ -63,12 +63,7 @@ const disabled = (el) =>
 const follows = (from) => (el) =>
   !!(from.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
 
-/**
- * The dialog's filled button: its `data-dialog-submit`, else its one filled
- * button. With several (a settings sheet whose blocks each save on their
- * own), the one after `from` in the nearest block that holds exactly one,
- * else the foot's.
- */
+/** The dialog's filled button: its `data-dialog-submit`, else its one filled button. */
 export function primaryOf(dialog, from = null) {
   if (!dialog?.querySelectorAll) return null
   const own = (selector) =>
@@ -219,11 +214,7 @@ const typingIn = (dialog) => {
 
 const FOCUS_WINDOW_MS = 1500
 
-/**
- * Install once in the shell. `fine` says whether this device has a mouse and
- * a keyboard to show hints and move the focus for (a phone keeps the sheet's
- * own focus: a field focused there opens the on-screen keyboard).
- */
+/** Install once in the shell. */
 export function useDialogKeys({
   fine = () =>
     typeof window !== 'undefined' &&

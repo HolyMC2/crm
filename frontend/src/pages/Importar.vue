@@ -1263,8 +1263,6 @@ async function loadOpciones() {
   if (opciones.value?.puede && opciones.value.preguntas) loadDecisions()
 }
 
-// ── Abordo's catalog questions (only the owner answers them) ───────────────
-
 function decisionChoices(decision) {
   return (decision.options || []).map((option, index) => ({
     value: String(index),
@@ -1313,8 +1311,6 @@ async function saveDecisions() {
     busy.value = ''
   }
 }
-
-// ── the file and its review ─────────────────────────────────────────────────
 
 function onPick(event) {
   const file = event.target.files?.[0]
@@ -1444,8 +1440,6 @@ function startOver() {
   }
   loadOpciones()
 }
-
-// ── the import ──────────────────────────────────────────────────────────────
 
 async function runImport() {
   if (busy.value || !review.value?.vista) return

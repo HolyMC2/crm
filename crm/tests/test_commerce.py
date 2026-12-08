@@ -1,18 +1,4 @@
-"""Catalog governance through native SQL and the actual catalog adapter.
-
-Isolated full-graph suite. Item eligibility is never mocked. Provider responses
-and processed-receipt evidence are controlled doubles; no network effects or
-real commit/fence-concurrency claim is made by these transaction fixtures.
-
-Native CRM → canonical ERP order → payment/POS continuation.
-
-Full graph suite: no finance or permission mocks, no provider calls. The Doco
-fixture supplies real ERP company/taxes/items/register/shift/terminal records.
-
-Deal order context degrades when a companion adapter is not deployed yet.
-
-Native order proof → existing conversation context, without money effects.
-"""
+"""Catalog governance through native SQL and the actual catalog adapter."""
 
 import hashlib
 import json

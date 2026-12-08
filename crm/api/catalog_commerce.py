@@ -1,8 +1,4 @@
-"""Optional catalog commerce inside the canonical customer conversation.
-
-CRM owns access and durable delivery; one installed catalog adapter owns items,
-catalog binding and reviewed ERP orders. Absence never breaks standalone sales.
-"""
+"""Optional catalog commerce inside the canonical customer conversation."""
 
 import base64
 import hashlib
@@ -136,11 +132,7 @@ def is_catalog_payload(payload):
 
 
 def delivery_source_matches(intent, account):
-	"""A status proves past delivery even if current items/catalog later change.
-
-	Only the frozen account identity is relevant here. Never re-run send
-	eligibility (ownership, window, price or stock) when recording a receipt.
-	"""
+	"""A status proves past delivery even if current items/catalog later change."""
 	from crm.api.outbox_policy import account_revision
 
 	match = re.fullmatch(SOURCE_PATTERN, intent.source_action or "")
@@ -170,11 +162,7 @@ def dispatch_reason(intent, account):
 
 
 def bot_product(conversation, code, body):
-	"""A Bot product card as this account's catalog product message, or None.
-
-	The catalog owner's own reviewed freeze decides (the account's bound catalog, the
-	item still published there); any refusal is None and the card goes out as a photo.
-	Only offered when the owner can also recheck a Bot product before dispatch."""
+	"""A Bot product card as this account's catalog product message, or None."""
 	module = adapter()
 	if module is None or conversation.provider != "WhatsApp":
 		return None
@@ -191,8 +179,7 @@ def bot_product(conversation, code, body):
 
 
 def bot_product_reason(intent, payload):
-	"""Before a Bot's product message goes out: the owner confirms the account's catalog
-	still publishes the item. A missing owner or account refuses."""
+	"""Before a Bot's product message goes out: the owner confirms the account's catalog still publishes the item."""
 	module = adapter()
 	if module is None or not callable(getattr(module, "bot_product_reason", None)):
 		return "catalog_adapter_unavailable"

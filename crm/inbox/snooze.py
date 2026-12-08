@@ -1,8 +1,4 @@
-"""Snooze: put a conversation aside until a time; it comes back by itself.
-
-A snoozed conversation wakes when its time comes (cron) or as soon as the customer
-writes again, whichever is first, and the person who snoozed it is told.
-"""
+"""Snooze: put a conversation aside until a time; it comes back by itself."""
 
 from datetime import datetime, time, timedelta
 

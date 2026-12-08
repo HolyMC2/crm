@@ -1084,7 +1084,6 @@ const kit = useRecordKit('Employee', {
   changed: () => load(),
 })
 
-// ── the bar: their name, whether they can work, their puesto ─────────────
 // The employee record's state in the owner's words, never the stored status.
 function employmentLabel(status) {
   if (status === 'Suspended') return __('Suspended', null, 'Equipo')
@@ -1198,7 +1197,6 @@ function dayLine(day) {
   return [day.shift_type, day.hours, day.holiday].filter(Boolean).join(' · ')
 }
 
-// ── the bolt: the hero's steps; «⋯» keeps share, print and the rest ──────
 const boltGroups = computed(() =>
   recordActionsFor({ steps: nextSteps.value, tools: kit.tools.value }),
 )
@@ -1223,10 +1221,7 @@ async function load() {
   }
 }
 
-/**
- * «Sueldo»: their company's pay setup decides whether it shows, then their pay
- * is read. A refusal of either (someone who may not see pay) leaves no section.
- */
+/** «Sueldo»: their company's pay setup decides whether it shows, then their pay is read. */
 let sueldoAsked = 0
 async function loadSueldo() {
   const ticket = ++sueldoAsked

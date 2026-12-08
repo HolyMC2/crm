@@ -21,11 +21,7 @@ export const CALENDAR_RESOURCE = 'agenda'
 export const DEFAULT_CALENDARS = ['Event']
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
-/**
- * Agenda's own keys for the Alt+H sheet («En esta página»): exactly the ones
- * the page's key handler answers outside text fields. «Nueva cita» only for
- * a worker who may create.
- */
+/** Agenda's own keys for the Alt+H sheet («En esta página»): exactly the ones the page's key handler answers outside text fields. */
 export function agendaShortcuts({ canCreate = false } = {}) {
   return [
     canCreate && { id: 'agenda.create', keys: ['c'], description: 'New event' },
@@ -303,8 +299,6 @@ export function requestId() {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
-// --- server calls; each returns either data or { constraints } ------------------------
-
 export function loadCapabilities() {
   return call('crm.api.agenda.get_capabilities')
 }
@@ -417,8 +411,6 @@ export function errorText(error) {
     __('We could not reach the server. Check your connection and try again.'),
   )
 }
-
-// --- business-time-zone wall time <-> instant (the form edits wall time) -------------
 
 function zoneOffset(ms, timeZone) {
   const parts = Object.fromEntries(
@@ -553,7 +545,6 @@ export function recordLink(doctype, name) {
 
 export const searchPeople = (q) => call('crm.api.agenda.search_people', { q })
 
-// --- calendars ---------------------------------------------------------------------------
 // A calendar is what the worker shows, hides and colors. Sources map to calendars one to
 // one, except citas (Event rows of kind «cita») and pendientes (tasks from Pendientes).
 export const TASKS = 'tasks'
@@ -656,7 +647,6 @@ export function writeResourceCache(value) {
   }
 }
 
-// --- tasks (Pendientes) on the calendar ----------------------------------------------------
 const TASK_SLUGS = { ToDo: 'todo', 'CRM Task': 'crm-task' }
 
 /** A pendiente with a time takes this long on the calendar. */
@@ -697,11 +687,7 @@ export function taskToEvent(row, timeZone) {
   }
 }
 
-/**
- * The pendiente behind a task chip (a native ToDo or CRM Task).
- * `back` is the Agenda URL to return to («Volver a Agenda»), with its view, day and
- * open event; only a same-shell path is accepted, as everywhere in the shell.
- */
+/** The pendiente behind a task chip (a native ToDo or CRM Task). */
 export function taskRoute(event, back = '') {
   const row = event.task || {}
   const path = `/pendientes/${TASK_SLUGS[row.doctype] || 'todo'}/${encodeURIComponent(String(row.name))}`
@@ -812,7 +798,6 @@ export const createTask = ({
 export const taskPeople = (search = '') =>
   call(`${PENDIENTES}.people`, { search })
 
-// --- sync: Google Calendar and the subscription link ---------------------------------------
 const SYNC = 'doco.agenda.sync'
 export const syncStatus = () => call(`${SYNC}.status`)
 export const connectGoogle = () => call(`${SYNC}.connect_google`)
@@ -822,7 +807,6 @@ export const icsSubscription = (rotate = 0) =>
   call('doco.agenda.ics.subscription', { rotate })
 export const GOOGLE_RETURN_KEY = 'muelle_agenda_google_return'
 
-// --- range cache: a range seen once draws at once, then refreshes quietly ---------------
 export function createRangeCache(limit = 24) {
   const entries = new Map()
   return {
@@ -850,10 +834,7 @@ export function shareLink(state, event) {
   return url.toString()
 }
 
-/**
- * «Agendar» from any record: opens the Agenda's new-event form with the record linked,
- * the person invited (a Contact or coworker) and a way back to the record.
- */
+/** «Agendar» from any record: opens the Agenda's new-event form with the record linked, the person invited (a Contact or coworker) and a way back to the record. */
 export function agendaCreateRoute({
   reference,
   attendee,

@@ -397,8 +397,6 @@ describe('the SAT keys screen', () => {
   })
 })
 
-// ── es-MX ────────────────────────────────────────────────────────────────────
-
 const here = dirname(fileURLToPath(import.meta.url))
 const po = readFileSync(resolve(here, '../../../crm/locale/es.po'), 'utf8')
 const catalog = new Set()

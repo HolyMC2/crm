@@ -299,8 +299,6 @@ describe('reading a file without downloading it', () => {
   })
 })
 
-// --------------------------------------------------------------- components
-
 function mounter() {
   let app, root
   return {

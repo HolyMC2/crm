@@ -26,11 +26,7 @@ export function toneInk(tone) {
   return TONE_INK[tone] || TONE_INK.ok
 }
 
-/**
- * An account under its login's header: the connector writes «Acme Bank ·
- * ACME Checking · ••0001»; the header already names the bank, so the row
- * reads «ACME Checking ••0001».
- */
+/** An account under its login's header: the connector writes «Acme Bank · ACME Checking · ••0001»; the header already names the bank, so the row reads «ACME Checking ••0001». */
 export function syncfyAccountTitle(account, conexion) {
   const parts = String(account?.label || '')
     .split(' · ')
@@ -44,10 +40,7 @@ export function syncfyAccountTitle(account, conexion) {
   return text.trim() || 'Cuenta'
 }
 
-/**
- * The bank a login is at: the server's `bank`, or «Acme Bank» from the
- * connector's title «Acme Bank · t**t».
- */
+/** The bank a login is at: the server's `bank`, or «Acme Bank» from the connector's title «Acme Bank · t**t». */
 export function conexionBank(conexion) {
   if (conexion?.bank) return conexion.bank
   return String(conexion?.title || '')
@@ -61,11 +54,7 @@ export function conexionFullName(conexion) {
   return conexion?.user ? `${bank}, ${conexion.user}` : bank
 }
 
-/**
- * A login's name in a list: its bank, and who logs in only when another
- * login in `all` is at the same bank with someone else (the same user twice
- * tells nothing apart; the row's line does, «Pide código, …»).
- */
+/** A login's name in a list: its bank, and who logs in only when another login in `all` is at the same bank with someone else (the same user twice tells nothing apart; the row's line does, «Pide código, …»). */
 export function conexionName(conexion, all = []) {
   const bank = conexionBank(conexion)
   const user = conexion?.user || ''
@@ -78,10 +67,7 @@ export function conexionName(conexion, all = []) {
   return twin ? conexionFullName(conexion) : bank || 'Conexión'
 }
 
-/**
- * Two names of one account read as the same: «ACME Checking» and «ACME
- * Checking ••0001», whatever the accents, case or punctuation.
- */
+/** Two names of one account read as the same: «ACME Checking» and «ACME Checking ••0001», whatever the accents, case or punctuation. */
 export function sameAccountName(a, b) {
   const plain = (s) =>
     String(s || '')
@@ -93,10 +79,7 @@ export function sameAccountName(a, b) {
   return !!plain(a) && plain(a) === plain(b)
 }
 
-/**
- * The chip on Bancos' total for the logins that need the person: one names
- * its bank and state («Acme Bank: hay que reconectar»), several are counted.
- */
+/** The chip on Bancos' total for the logins that need the person: one names its bank and state («Acme Bank: hay que reconectar»), several are counted. */
 export function needsChipText(logins) {
   const list = logins || []
   if (list.length > 1) return `${list.length} conexiones necesitan atención`
@@ -127,10 +110,7 @@ export function conexionLine(conexion, now = new Date()) {
     : 'Pide código'
 }
 
-/**
- * A login's line in the Bancos list. One that needs the person already shows
- * its state in the amber chip beside it, so the line gives the reason instead.
- */
+/** A login's line in the Bancos list. */
 export function conexionListLine(conexion, now = new Date()) {
   if (conexion?.tone !== 'needs') return conexionLine(conexion, now)
   return conexion.detail || refreshedText(conexion, now) || ''
@@ -170,8 +150,7 @@ export function movementsWaiting(n) {
   return n === 1 ? '1 movimiento espera' : `${countText(n)} movimientos esperan`
 }
 
-/** A login's unlinked accounts on the Bancos list: «2 cuentas sin enlazar: 96 movimientos
- * esperan». A login that synced but feeds no account read as if its sync had failed. */
+/** A login's unlinked accounts on the Bancos list: «2 cuentas sin enlazar: 96 movimientos esperan». */
 export function unlinkedText(conexion, held) {
   const n = unlinkedAccounts(conexion).length || 1
   const cuentas =

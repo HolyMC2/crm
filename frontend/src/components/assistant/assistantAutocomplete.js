@@ -32,10 +32,7 @@ export const complete = reactive({
   end: 0,
 })
 
-/**
- * The token the caret is in, or null: «/word» only as the first word of the
- * message, «@word» after a space or at the start (an email is not a mention).
- */
+/** The token the caret is in, or null: «/word» only as the first word of the message, «@word» after a space or at the start (an email is not a mention). */
 export function tokenAt(text, caret = String(text || '').length) {
   const before = String(text || '').slice(0, caret)
   const slash = before.match(/^\s*\/([^\s/]*)$/u)
@@ -146,11 +143,7 @@ export function expandWith(item, rest) {
   return item.say || null
 }
 
-/**
- * A message that starts with a registered «/command», looked up when it is
- * sent: `{ action }` for a client one, `{ text }` for a say one, null for a
- * message that is not a command (it goes as typed).
- */
+/** A message that starts with a registered «/command», looked up when it is sent: `{ action }` for a client one, `{ text }` for a say one, null for a message that is not a command (it goes as typed). */
 export async function resolveCommand(text) {
   const m = String(text || '').match(/^\s*\/([^\s/]+)\s*([\s\S]*)$/u)
   if (!m || !available) return null

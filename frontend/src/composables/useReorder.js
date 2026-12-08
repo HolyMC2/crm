@@ -21,10 +21,7 @@ const EDGE = 56
 const EDGE_SPEED = 14 // px per frame at the very edge
 const LIFTED = ['bg-surface-base', 'shadow-lg', 'rounded-6']
 
-/**
- * The nearest ancestor of `el` that scrolls vertically, if any. Its content
- * must overflow too: `overflow-x: hidden` alone computes overflow-y to auto.
- */
+/** The nearest ancestor of `el` that scrolls vertically, if any. */
 export function scrollerOf(el) {
   for (let node = el?.parentElement; node; node = node.parentElement) {
     const { overflowY } = getComputedStyle(node)
@@ -37,10 +34,7 @@ export function scrollerOf(el) {
   return null
 }
 
-/**
- * How far a scroller should move this frame for a finger at `y` (negative:
- * up), faster the deeper into the EDGE band of the box's top or bottom.
- */
+/** How far a scroller should move this frame for a finger at `y` (negative: up), faster the deeper into the EDGE band of the box's top or bottom. */
 export function edgeStep(y, top, bottom) {
   if (y < top + EDGE)
     return -Math.ceil(EDGE_SPEED * Math.min(1, (top + EDGE - y) / EDGE))

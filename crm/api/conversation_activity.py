@@ -139,15 +139,7 @@ def _receipt(receipt_name, provider, account_id, peer_id, provider_timestamp):
 
 
 def internal_apply_customer_activity(provider, account_id, peer_id, *, receipt_name, provider_timestamp):
-	"""Continue a pending input or retire the Bot grant for newer evidence.
-
-	No age cutoff: delayed replies newer than the grant still hold it. Provider
-	seconds must be strictly newer than current control.modified and nonfuture.
-	Equal-second ambiguity, replay/history and earlier evidence cannot undo a
-	newer control decision. Receipt and control changes share the outer worker's
-	transaction. The owning adapter may enqueue continuation after commit;
-	this boundary never sends a message or admits a new bot grant.
-	"""
+	"""Continue a pending input or retire the Bot grant for newer evidence."""
 	name = control.conversation_key(provider, account_id, peer_id)
 	row, payload, timestamp = _receipt(receipt_name, provider, account_id, peer_id, provider_timestamp)
 	if timestamp is None:

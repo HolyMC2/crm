@@ -5,9 +5,9 @@
 // server, not in the conversation, so a new conversation never strands it.
 // «Nueva conversación» is «Liquidar» (S40): one tap closes the conversation
 // into the list, archives the finished ones older than SETTLE_DAYS and says
-// in one line what stays open; «Deshacer» brings both back.
-// Thread management (2026-11-05, T3's thread menu): a row's «⋯» resolves,
-// snoozes, marks unread, regenerates the title and copies a conversation.
+// in one line what stays open; «Deshacer» brings both back. Thread
+// management: a row's «⋯» resolves, snoozes, marks unread, regenerates the
+// title and copies a conversation.
 import { errorText as sentenceOf } from '@/utils/errorText'
 import { reactive } from 'vue'
 import { call } from 'frappe-ui'
@@ -106,12 +106,7 @@ export function runCommand(action, rest = '') {
     return showView(action)
 }
 
-/**
- * One reset of the live conversation: the log empties before the server
- * answers (useAssistant.retireConversation keeps the old turns out), and comes
- * back as it was when the server refuses. `work` resolves to the server's
- * answer, or null.
- */
+/** One reset of the live conversation: the log empties before the server answers (useAssistant.retireConversation keeps the old turns out), and comes back as it was when the server refuses. */
 async function reset(work) {
   if (sessions.busy) return null
   sessions.busy = true
@@ -134,10 +129,7 @@ async function reset(work) {
   return out
 }
 
-/**
- * «Nueva conversación» = «Liquidar» (shell_api.liquidar): no model turn, so it
- * never waits behind an answer. A server without it gets the plain reset.
- */
+/** «Nueva conversación» = «Liquidar» (shell_api.liquidar): no model turn, so it never waits behind an answer. */
 export async function newConversation() {
   const out = await reset(async () => {
     const settled = await guarded(() =>
@@ -343,11 +335,7 @@ export async function searchConversations(query) {
   if (out && turn === searchTurn) sessions.results = out
 }
 
-/**
- * The list as the Desk bubble groups it: pinned first, then the unread ones
- * («To review»), then by the day the conversation ended (today, this week,
- * before), and the resolved ones at the foot.
- */
+/** The list as the Desk bubble groups it: pinned first, then the unread ones («To review»), then by the day the conversation ended (today, this week, before), and the resolved ones at the foot. */
 export function groupConversations(rows, now = new Date()) {
   const groups = [
     { key: 'pinned', label: __('Pinned', null, 'Conversations'), rows: [] },
@@ -379,8 +367,6 @@ export function groupConversations(rows, now = new Date()) {
   }
   return groups.filter((g) => g.rows.length)
 }
-
-// --- «Abierto» ----------------------------------------------------------------
 
 export async function loadOpenWork() {
   const out = await guarded(() => call(`${ASSISTANT_API}.open_work`))

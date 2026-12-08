@@ -1,8 +1,4 @@
-"""Salas Settings, read once per request from a site cache and checked when saved.
-
-`get()` is what every hook asks first (a record save, a Desk form's timeline): a dict from
-Redis, so a site with rooms off pays one cache read and nothing else.
-"""
+"""Salas Settings, read once per request from a site cache and checked when saved."""
 
 import frappe
 from frappe import _
@@ -62,9 +58,7 @@ NEVER = frozenset(
 
 
 def get():
-	"""{enabled, archive_after_days, show_text, bot_follows_all, bot_card_first, outside: {enabled,
-	kinds: {Supplier, Contact, Employee}, workers_direct}, types: {doctype: {members, closed_field,
-	closed_values}}} for this site."""
+	"""{enabled, archive_after_days, show_text, bot_follows_all, bot_card_first, outside: {enabled, kinds: {Supplier, Contact, Employee}, workers_direct}, types: {doctype: {members, closed_field, closed_values}}} for this site."""
 	return frappe.cache.get_value(CACHE_KEY, _load)
 
 
@@ -230,8 +224,7 @@ def preset(doctype):
 
 
 def suggestion(doctype):
-	"""Members and closed rule a new record type starts with (the owner changes them): an app's
-	preset kept to what this doctype has, else what its metadata suggests."""
+	"""Members and closed rule a new record type starts with (the owner changes them): an app's preset kept to what this doctype has, else what its metadata suggests."""
 	start = rules.preset_rule(preset(doctype), member_options(doctype), closed_options(doctype))
 	if start and start["members"]:
 		return start
@@ -243,8 +236,7 @@ def suggestion(doctype):
 
 
 def validate(doc):
-	"""Salas Settings.validate: every row a doctype that can hold rooms, once; its member and
-	closed fields its own; the delay in range."""
+	"""Salas Settings.validate: every row a doctype that can hold rooms, once; its member and closed fields its own; the delay in range."""
 	doc.archive_after_days = rules.archive_days(doc.archive_after_days)
 	seen = set()
 	for row in doc.get(TYPE_TABLE) or []:
@@ -279,9 +271,6 @@ def validate(doc):
 		else:
 			row.closed_values = ""
 		row.closed_field = closed
-
-
-# ── the owner's page and the bot ─────────────────────────────────────────────
 
 
 def can_change():
@@ -351,9 +340,7 @@ def candidates(query=""):
 
 
 def save(values):
-	"""Write the page's values (any subset): enabled, archive_after_days, show_text,
-	bot_follows_all, bot_card_first, the OUTSIDE_FIELDS, types. `types` replaces the whole list:
-	[{doctype, members, closed_field, closed_values}]."""
+	"""Write the page's values (any subset): enabled, archive_after_days, show_text, bot_follows_all, bot_card_first, the OUTSIDE_FIELDS, types."""
 	require_change()
 	doc = frappe.get_single(DOCTYPE)
 	if "enabled" in values:
@@ -419,8 +406,6 @@ def remove_type(doctype):
 	return page()
 
 
-# ── «Ajustes del negocio» (crm.business_settings) and the owner's bot ──────────
-
 # Record types offered as one tap in «Ajustes del negocio» when the site has them; any other
 # type is added on the Salas page. Common business records, no vertical's own.
 COMMON_TYPES = (
@@ -440,8 +425,7 @@ EXTRA_TYPES_HOOK = "salas_record_types"
 
 
 def offered_types():
-	"""Record types the business-settings row offers: the configured ones, the ones installed
-	apps list under `salas_record_types`, and the common ones present here."""
+	"""Record types the business-settings row offers: the configured ones, the ones installed apps list under `salas_record_types`, and the common ones present here."""
 	out = list(get()["types"])
 	for name in list(frappe.get_hooks(EXTRA_TYPES_HOOK) or []) + list(COMMON_TYPES):
 		if name not in out and can_hold_rooms(name):

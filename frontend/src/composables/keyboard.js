@@ -1,11 +1,6 @@
 import { ref } from 'vue'
 
-/**
- * Whether the on-screen keyboard is up. The page asks for
- * `interactive-widget=resizes-content`, so the keyboard shrinks the layout
- * viewport (innerHeight) together with the visual one; compare against the
- * tallest viewport seen for the current orientation instead.
- */
+/** Whether the on-screen keyboard is up. */
 export const keyboardOpen = ref(false)
 
 let tallest = 0

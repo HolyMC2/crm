@@ -1,9 +1,4 @@
-"""Salas API for the /crm SPA: thin, every rule in crm.salas.
-
-Every call needs a signed-in staff account; each room call checks the caller is an active
-member who can read the room's record (crm.salas.access.require_read), raising PermissionError
-with the reason otherwise. Settings writes need write on Salas Settings.
-"""
+"""Salas API for the /crm SPA: thin, every rule in crm.salas."""
 
 import json
 
@@ -87,8 +82,7 @@ def post(
 	outside: str | list | None = None,
 	to_customer: int | bool = 0,
 ):
-	"""`outside`: the room's people from outside it also goes to; `to_customer`: also to the record's
-	customer. What reaches them waits in the review queue (crm.salas.outside)."""
+	"""`outside`: the room's people from outside it also goes to; `to_customer`: also to the record's customer."""
 	_staff()
 	access.rooms_on()
 	return messages.post(
@@ -101,9 +95,6 @@ def post(
 		outside=_list(outside),
 		to_customer=to_customer,
 	)
-
-
-# ── people from outside the business (crm.salas.outside) ─────────────────────
 
 
 @frappe.whitelist()
@@ -203,15 +194,11 @@ def people(room: str, q: str = ""):
 
 @frappe.whitelist(methods=["POST"])
 def card_action(message: str, action: str, value: str | None = None):
-	"""A tap on a card's button; `value` is what the button asked for (a coworker to pass it to).
-	Answers the card as it reads now, with its answer and the buttons it keeps."""
+	"""A tap on a card's button; `value` is what the button asked for (a coworker to pass it to)."""
 	user = _staff()
 	access.rooms_on()
 	messages.card_action(message, action, value=value)
 	return {"message": messages.shape(frappe.get_doc(access.MESSAGE, message), user)}
-
-
-# ── settings (the owner's page) ──────────────────────────────────────────────
 
 
 @frappe.whitelist()

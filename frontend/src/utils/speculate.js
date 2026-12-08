@@ -39,11 +39,7 @@ export function prefetchDocument(href) {
 export const PREFETCH_ATTR = 'data-muelle-prefetch'
 
 let linksInstalled = false
-/**
- * Links marked with `data-muelle-prefetch` or `data-sibling` (the shell's
- * sibling apps, Desk) prefetch on hover or press — Chrome's «moderate»
- * eagerness. Installed once per page.
- */
+/** Links marked with `data-muelle-prefetch` or `data-sibling` (the shell's sibling apps, Desk) prefetch on hover or press — Chrome's «moderate» eagerness. */
 export function installLinkPrefetch() {
   if (linksInstalled || typeof document === 'undefined') return false
   if (!supportsSpeculation()) return false

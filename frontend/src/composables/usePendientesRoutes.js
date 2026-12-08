@@ -1,9 +1,6 @@
 // Dependency-free so the router's entry chunk only gains these few lines.
 
-/** /crm/tasks (mine) and the legacy /crm/tasks/view/* (everyone's) lists.
- *
- * `?open=<CRM Task>` (linked-task links, old notifications) opens that task's
- * record; its list return keeps the scope the old link came from. */
+/** /crm/tasks (mine) and the legacy /crm/tasks/view/* (everyone's) lists. */
 export function legacyTasksRoute(to) {
   const segment = to.path.startsWith('/tasks/view') ? 'team' : 'mine'
   const query = segment === 'mine' ? {} : { segment }

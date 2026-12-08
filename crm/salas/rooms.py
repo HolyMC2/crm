@@ -1,13 +1,4 @@
-"""Rooms: open one for a record, who is in it, the lists a person sees.
-
-One open room per record: opening is idempotent, and a record whose room was archived gets
-the same room back, with its history. Members come from the record's people fields (the
-settings name them per record type) and from people the members add. Nobody joins a room
-about a record they cannot read.
-
-Writes run as the system (`ignore_permissions`) after the checks here; the doctypes' own
-permissions only grant read (crm.salas.access).
-"""
+"""Rooms: open one for a record, who is in it, the lists a person sees."""
 
 import json
 
@@ -32,9 +23,6 @@ def record_key(doctype, name):
 	import hashlib
 
 	return hashlib.sha256(f"{doctype}\n{name}".encode()).hexdigest()[:40]
-
-
-# ── people ───────────────────────────────────────────────────────────────────
 
 
 def person_name(user):
@@ -71,10 +59,7 @@ def _maker(doc):
 
 
 def _confirmer(doc):
-	"""Who confirmed a submitted record: the person submitting it now (its Version is written
-	after the save's hooks), else the one whose save moved it from draft in its Versions, else its
-	owner when it was submitted as it was made. A doctype that keeps no Versions names nobody
-	after the fact."""
+	"""Who confirmed a submitted record: the person submitting it now (its Version is written after the save's hooks), else the one whose save moved it from draft in its Versions, else its owner when it was submitted as it was made."""
 	if cint(doc.get("docstatus")) != 1:
 		return None
 	if getattr(doc, "_action", None) == "submit":
@@ -145,8 +130,7 @@ def record_people(doc, fields):
 
 
 def auto_members(doc, rule):
-	"""The record's people who may join its room: staff who can read the record. An app's
-	assistant that made or confirmed the record joins as the assistant, never as a person."""
+	"""The record's people who may join its room: staff who can read the record."""
 	out = []
 	bot = settings.room_bot()
 	skip = {"Administrator", bot["user"] if bot else None}
@@ -158,12 +142,8 @@ def auto_members(doc, rule):
 	return out
 
 
-# ── rooms ────────────────────────────────────────────────────────────────────
-
-
 def record_title(doctype, name):
-	"""How the room reads: the record's own title («Samsung Galaxy A06»); a record without one
-	reads as its kind and name («Orden de compra PO-0001»). The kind shows beside it anyway."""
+	"""How the room reads: the record's own title («Samsung Galaxy A06»); a record without one reads as its kind and name («Orden de compra PO-0001»)."""
 	from crm.avisos.resolve import record_label
 
 	label = cstr(record_label(doctype, name) or "")
@@ -206,9 +186,7 @@ def bot_users(room):
 
 
 def add_bot(room, bot, added_by=None, quiet=False):
-	"""Put the app's assistant (`{user, name}`, settings.room_bot) in an open room, or bring it
-	back; idempotent. Server code calls it for a person who may already write in the room.
-	`quiet`: no «joined» line (a room it is in from the start)."""
+	"""Put the app's assistant (`{user, name}`, settings.room_bot) in an open room, or bring it back; idempotent."""
 	if not bot or not bot.get("user"):
 		return False
 	existing = frappe.db.get_value(
@@ -271,8 +249,7 @@ def _join(room, user, role="Member", auto=False, added_by=None):
 
 
 def _left_before(room, user):
-	"""True when `user` left this room or was taken out: the record's fields do not bring
-	them back by themselves."""
+	"""True when `user` left this room or was taken out: the record's fields do not bring them back by themselves."""
 	return bool(
 		frappe.db.exists(
 			MEMBER, {"sala": room, "user": user, "member_type": "User", "left_on": ("is", "set")}
@@ -293,8 +270,7 @@ def sync_auto_members(room, doc, rule):
 
 
 def may_self_join(doc, rule, user):
-	"""Who may join a record's room on their own: the record's people, whoever may change the
-	record, and the owner role. Others are added by a member."""
+	"""Who may join a record's room on their own: the record's people, whoever may change the record, and the owner role."""
 	if user in record_people(doc, (rule or {}).get("members")):
 		return True
 	if "System Manager" in frappe.get_roles(user):
@@ -327,8 +303,7 @@ def _load_record(doctype, name, user):
 
 
 def open_for_record(doctype, name, user=None):
-	"""The record's room for `user`, created on first use, brought back if archived, with
-	`user` in it when they may join. Returns the room's name."""
+	"""The record's room for `user`, created on first use, brought back if archived, with `user` in it when they may join."""
 	user = user or frappe.session.user
 	doc, rule = _load_record(doctype, name, user)
 	existing = rooms_of(doctype, name)
@@ -487,9 +462,6 @@ def archive(room, reason=None):
 	return True
 
 
-# ── lists ────────────────────────────────────────────────────────────────────
-
-
 def _unread_counts(user, rooms):
 	"""{room: messages from others after the person's last read}."""
 	if not rooms:
@@ -523,8 +495,7 @@ def _record_route(doctype, name):
 
 
 def list_mine(view="open", user=None, limit=LIST_LIMIT):
-	"""The person's rooms, newest activity first, with unread counts. `view`: open · unread ·
-	archived."""
+	"""The person's rooms, newest activity first, with unread counts. `view`: open · unread · archived."""
 	user = user or frappe.session.user
 	status = "Archived" if view == "archived" else "Open"
 	rows = frappe.db.sql(
@@ -565,8 +536,7 @@ def list_mine(view="open", user=None, limit=LIST_LIMIT):
 
 
 def unread_total(user=None):
-	"""Rooms with something new for the person, the messages in them, and how many open rooms
-	the person is in (the doors show only for someone with rooms)."""
+	"""Rooms with something new for the person, the messages in them, and how many open rooms the person is in (the doors show only for someone with rooms)."""
 	user = user or frappe.session.user
 	if not settings.enabled():
 		return {"enabled": False, "rooms": 0, "messages": 0, "open": 0}
@@ -581,8 +551,7 @@ def unread_total(user=None):
 
 
 def for_record(doctype, name, user=None):
-	"""What a record page's Sala island shows: whether rooms are on for this record, its room
-	for this person (unread), and whether they may open or join it."""
+	"""What a record page's Sala island shows: whether rooms are on for this record, its room for this person (unread), and whether they may open or join it."""
 	user = user or frappe.session.user
 	rule = settings.type_rule(doctype)
 	if rule is None or not name:
@@ -613,8 +582,7 @@ def for_record(doctype, name, user=None):
 
 
 def header(row, user=None):
-	"""A room's top: title, its record and where it opens, members, the people from outside and the
-	record's customer conversation (crm.salas.outside), what the person may do."""
+	"""A room's top: title, its record and where it opens, members, the people from outside and the record's customer conversation (crm.salas.outside), what the person may do."""
 	from crm.salas import outside
 
 	user = user or frappe.session.user

@@ -408,7 +408,7 @@ describe('paletteCalc', () => {
 
 // `/` composer palette: root-token parsing, item building from the command
 // catalog, ranking and the keyboard contract (Enter-to-send must survive
-// whenever the menu is closed). Contract: docs/COMPOSER_COMMANDS.md.
+// whenever the menu is closed). Contract.
 describe('slashCommands', () => {
   const CATALOG = {
     channel: 'whatsapp',
@@ -896,7 +896,6 @@ describe('slashMenuManage', () => {
 })
 
 describe('quickAdd', () => {
-  // 2026-10-28 is a Wednesday (the shop's civil day comes from the server).
   const today = '2026-10-28'
 
   const people = [
@@ -930,7 +929,6 @@ describe('quickAdd', () => {
         date: '2026-10-30',
         time: '10:00',
       })
-      // Friday 2026-12-11 exists within two months.
       expect(parse('Cerrar mes viernes 11')).toMatchObject({
         title: 'Cerrar mes',
         date: '2026-12-11',
@@ -1062,9 +1060,9 @@ describe('quickAdd', () => {
   })
 })
 
-// Intent → action-chip mapping (IntentChips.vue, spec 5.3). Pure logic — no
-// frappe-ui mock, so the vitest-4 spy-results trap (see outbox.test.js) is
-// irrelevant here. Covers the confidence gate + the intent→chip resolution.
+// Intent → action-chip mapping. Pure logic — no frappe-ui mock, so the
+// vitest-4 spy-results trap (see outbox.test.js) is irrelevant here. Covers
+// the confidence gate + the intent→chip resolution.
 describe('intentActions', () => {
   describe('passesConfidence', () => {
     it('accepts a number at or above the threshold', () => {

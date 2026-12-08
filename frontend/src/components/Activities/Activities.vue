@@ -1099,7 +1099,6 @@ const messengerWindow = computed(() => {
     : { open: false }
 })
 
-// ── Optimistic reply (#21) ───────────────────────────────────────────────────
 // Pending out-bubbles live HERE in the parent (never in the composers — those only
 // emit a lifecycle keyed by a client token). Reconciled against the real thread by
 // serverId (the created message name); a content+timestamp consume-once FALLBACK
@@ -1286,7 +1285,6 @@ function onCatalogSent() {
   if (addonAvailable.value) messengerThread.reload()
 }
 
-// ── Channel tabs ────────────────────────────────────────────────────────────
 // A deal/lead can carry BOTH WhatsApp and Messenger threads (and more channels
 // later). Expose every channel that has messages as a tab instead of the old
 // binary messenger-only swap. `channels` is the single source of truth — append

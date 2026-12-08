@@ -1,8 +1,4 @@
-"""Fixtures owned by companion apps that may not be deployed on this bench.
-
-A missing companion module skips the dependent suite with its name instead of
-aborting discovery of every CRM test.
-"""
+"""Fixtures owned by companion apps that may not be deployed on this bench."""
 
 import importlib
 import unittest

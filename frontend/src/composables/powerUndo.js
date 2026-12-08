@@ -23,10 +23,7 @@ export function offerUndo(message, undo) {
   })
 }
 
-/**
- * Run an undo and say how it went: `done` on success, the server's sentence
- * on a refusal (`describe(error)`), then `reload()` either way.
- */
+/** Run an undo and say how it went: `done` on success, the server's sentence on a refusal (`describe(error)`), then `reload()` either way. */
 export async function runUndo(run, { done, describe, reload } = {}) {
   try {
     await run()

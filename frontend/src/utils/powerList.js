@@ -20,13 +20,7 @@ export const LIST_KEYS = Object.freeze({
   escape: 'escape',
 })
 
-/**
- * The KEYMAP list ids a power list answers with its own listener, for the
- * Alt+H sheet: j/k and Enter, and x · Shift+X · Ctrl+A only while it has a
- * bulk action. Never «Abrir al lado» (Ctrl+Enter, no pane beside the list);
- * the search («/» and Ctrl+Shift+K) is answered by the shell, see
- * powerListPageKeys.
- */
+/** The KEYMAP list ids a power list answers with its own listener, for the Alt+H sheet: j/k and Enter, and x · Shift+X · Ctrl+A only while it has a bulk action. */
 export function powerListAnswers(selectable = true) {
   return [
     'row.next',
@@ -36,10 +30,7 @@ export function powerListAnswers(selectable = true) {
   ]
 }
 
-/**
- * registerPageKeys options of a power list: the shell answers its search
- * (also Ctrl+Shift+K while typing) and lists exactly what the list answers.
- */
+/** registerPageKeys options of a power list: the shell answers its search (also Ctrl+Shift+K while typing) and lists exactly what the list answers. */
 export function powerListPageKeys({
   focusSearch,
   selectable = () => true,
@@ -137,11 +128,7 @@ export function writeMemory(key, value) {
   }
 }
 
-/**
- * The page size of a load: the next page (`more`), the rows already shown
- * (`quiet` live refresh), or as many as were loaded before a visit
- * (`remembered`), never past the server's limit.
- */
+/** The page size of a load: the next page (`more`), the rows already shown (`quiet` live refresh), or as many as were loaded before a visit (`remembered`), never past the server's limit. */
 export function loadLength({ more, quiet, shown, remembered, page, max }) {
   if (more) return page
   return Math.min(
@@ -150,13 +137,7 @@ export function loadLength({ more, quiet, shown, remembered, page, max }) {
   )
 }
 
-/**
- * A bulk action, one row after another: `run(item)` resolves to
- * `{ status: 'done' | 'already', detail?, result? }` or throws a refusal,
- * which becomes that row's `blocked` result with its sentence. A row whose
- * outcome is unknown (no answer) is `unknown`: retrying it reuses its request
- * id, so it never acts twice. `onProgress(results)` sees every step.
- */
+/** A bulk action, one row after another: `run(item)` resolves to `{ status: 'done' | 'already', detail?, result? */
 export async function runBulk(
   items,
   run,

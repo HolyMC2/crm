@@ -1,13 +1,7 @@
 # Copyright (c) 2026, Doco and contributors
 # For license information, please see license.txt
 
-"""Who sees whose prospects and deals, for the organigrama and the Settings tab.
-
-The team tree is the organization chart by default (org_hierarchy.follows_org_chart):
-turning the hierarchy on from the organigrama makes every boss see their team's
-prospects and deals. Only a system administrator changes it (FCRM Settings guards
-the same fields for every other path).
-"""
+"""Who sees whose prospects and deals, for the organigrama and the Settings tab."""
 
 import frappe
 from frappe import _
@@ -41,10 +35,7 @@ def get_state() -> dict:
 
 @frappe.whitelist()
 def people_scope(users: list | str | None = None) -> dict:
-	"""The state, and what each of `users` sees of prospects and deals.
-
-	Only people whose employee record the reader may open are described: the
-	organigrama lists exactly those."""
+	"""The state, and what each of `users` sees of prospects and deals."""
 	users = frappe.parse_json(users) if isinstance(users, str) else users
 	if not isinstance(users, list):
 		users = []
@@ -66,8 +57,7 @@ def people_scope(users: list | str | None = None) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def follow_org_chart(on: bool | int | str | None = None) -> dict:
-	"""Turn on (or off) «bosses see their team's prospects and deals», the team
-	being the organization chart."""
+	"""Turn on (or off) «bosses see their team's prospects and deals», the team being the organization chart."""
 	if not _can_change():
 		frappe.throw(
 			_("Only a system administrator can change who sees whose prospects and deals."),

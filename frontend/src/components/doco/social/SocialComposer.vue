@@ -601,7 +601,6 @@ const emit = defineEmits(['reload'])
 const shopLabel = (name) =>
   props.shopOptions.find((s) => s.name === name)?.shop_name || name
 
-// ── composer ───────────────────────────────────────────────────────────────
 const showComposer = ref(false)
 const busy = ref(false)
 const aiFeedback = ref('')
@@ -618,7 +617,7 @@ const previewPost = computed(() => {
     (m) => (m.media_type || 'Image') === 'Image',
   )
   // photo posts get NO card/button on FB (the link rides the first comment) —
-  // don't preview one that won't exist (Marco 09-04)
+  // don't preview one that won't exist
   const cta =
     form.value.cta_type && form.value.cta_type !== 'None' && !hasImages
       ? {
@@ -753,7 +752,6 @@ const hasIg = computed(() =>
   (form.value.channels || []).some((c) => c.startsWith('IG')),
 )
 
-// ── AI variants + suggested time ───────────────────────────────────────────────
 // pick_variant already wrote the chosen caption onto every non-published channel row
 // server-side; mirror it into the local per-channel captions so the preview matches.
 function applyVariant({ caption, channels }) {
@@ -775,7 +773,6 @@ function pickSuggestedTime(dtLocal) {
   toast.success(__('Hora sugerida aplicada'))
 }
 
-// ── publish outcome surfacing (S13) ───────────────────────────────────────────
 // A live channel carries a permalink → link straight to the FB/IG post. A natively-
 // scheduled channel is handed to Meta but not public yet (link would 404) → info
 // badge, no link. A failed channel shows WHY instead of silently vanishing.

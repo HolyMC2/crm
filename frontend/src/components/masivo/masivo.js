@@ -50,10 +50,7 @@ function quoted(list) {
   return list.map((t) => `«${t}»`).join(', ')
 }
 
-/**
- * The confirm sheet's copy for a write: { title, message, confirm, back }.
- * ctx: { count, singular, plural, persona, etiquetas, campo, valor, horas }
- */
+/** The confirm sheet's copy for a write: { title, message, confirm, back }. */
 export function confirmCopy(accion, ctx = {}) {
   const what = cuantos(ctx.count || 0, ctx)
   const undo = ctx.horas

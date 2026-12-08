@@ -53,11 +53,7 @@ export function nextStep(next) {
   return step ? { act: step[0], label: step[1] } : null
 }
 
-/**
- * What a refused answer tells the owner: Boat's sentence and its next step.
- * null only for an answer Boat marked ok; anything else (a refusal, an empty
- * or unexpected answer) says why it did not go through.
- */
+/** What a refused answer tells the owner: Boat's sentence and its next step. */
 export function refusalView(answer, fallback = '') {
   if (answer?.ok === true) return null
   const text =
@@ -84,10 +80,7 @@ export function failureText(error) {
   )
 }
 
-/**
- * The key one confirm sends, so a double tap or a retry after a lost answer
- * is one change at Boat (it answers a replay with the first answer).
- */
+/** The key one confirm sends, so a double tap or a retry after a lost answer is one change at Boat (it answers a replay with the first answer). */
 export function clientKey(cryptoApi = globalThis.crypto) {
   if (typeof cryptoApi?.randomUUID === 'function') return cryptoApi.randomUUID()
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`

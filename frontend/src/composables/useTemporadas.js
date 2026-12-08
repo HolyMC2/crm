@@ -54,7 +54,7 @@ export function joinMmdd(month, day) {
 function onDate(mmdd) {
   const { month, day } = splitMmdd(mmdd)
   if (!month) return null
-  // 2000 is a leap year, so 02-29 has a date; UTC keeps the day the same everywhere.
+  // UTC keeps the day the same everywhere.
   return new Date(Date.UTC(2000, Number(month) - 1, Number(day)))
 }
 
@@ -102,8 +102,7 @@ export function rowTitle(row) {
   return `${String(row?.emoji || '').trim()} ${row?.season_name || ''}`.trim()
 }
 
-/** The lead-time chips: the page's choices plus the stored value when it is
- *  not one of them, in order. */
+/** The lead-time chips: the page's choices plus the stored value when it is not one of them, in order. */
 export function leadOptions(page) {
   const values = new Set((page?.lead_choices || []).map(Number))
   if (page?.lead_days) values.add(Number(page.lead_days))

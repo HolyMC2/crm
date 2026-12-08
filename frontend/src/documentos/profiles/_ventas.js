@@ -77,13 +77,13 @@ export const PANELS_NO_CHAIN = Object.freeze([
 // other countries and English names stay out. Formats missing on a site fall
 // back to the server's list (curateFormats keeps it when none match).
 export const PRINT = Object.freeze({
-  // Each one checked as a PDF on doco-mirror (2026-10-18). Out: «Ticket 80mm factura de
-  // venta» and «print 80mm» (Print Designer formats without settings: the PDF fails).
-  // The CFDI one prints only a «no timbrado» notice until the invoice is stamped.
+  // Each one checked as a PDF on doco-mirror. Out: «Ticket 80mm factura de venta» and
+  // «print 80mm» (Print Designer formats without settings: the PDF fails). The CFDI one
+  // prints only a «no timbrado» notice until the invoice is stamped.
   'Sales Invoice': {
     only: ['Sales Invoice Standard', 'Factura CFDI 4.0'],
-    // doco-mirror has no «Sales Invoice Standard» (2026-10-30): without a stand-in only
-    // the CFDI layout was left, which an unstamped invoice prints as «no timbrado».
+    // doco-mirror has no «Sales Invoice Standard»: without a stand-in only the CFDI
+    // layout was left, which an unstamped invoice prints as «no timbrado».
     standIn: { 'Sales Invoice Standard': 'Standard' },
     labels: {
       'Factura CFDI 4.0': 'Factura (CFDI 4.0)',

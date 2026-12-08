@@ -1158,7 +1158,7 @@ describe('inboxTools', () => {
   })
 })
 
-// In-thread search pure helpers (spec 2.7).
+// In-thread search pure helpers.
 describe('threadSearch', () => {
   beforeAll(() => useStubs('threadSearch'))
 
@@ -1193,9 +1193,9 @@ describe('threadSearch', () => {
   })
 })
 
-// Thread AI summary staleness label (ThreadSummary.vue, spec 5.2). Pure logic —
-// no frappe-ui mock, so the vitest-4 spy-results trap (see outbox.test.js) is
-// irrelevant here. Compares two UTC epoch-ms values.
+// Thread AI summary staleness label. Pure logic — no frappe-ui mock, so the
+// vitest-4 spy-results trap (see outbox.test.js) is irrelevant here. Compares
+// two UTC epoch-ms values.
 describe('threadSummary', () => {
   beforeAll(() => useStubs('threadSummary'))
 
@@ -1266,10 +1266,10 @@ describe('threadSummary', () => {
   })
 })
 
-// Post-llamada pure helpers (PostCallSheet.vue, spec 4.4). No frappe-ui mock, so
-// the vitest-4 spy-results trap (see outbox.test.js) is irrelevant here. The
-// tomorrow-9 epoch is asserted by LOCAL-time properties rather than a hardcoded
-// number so the test is timezone-agnostic (CI runs in whatever tz).
+// Post-llamada pure helpers. No frappe-ui mock, so the vitest-4 spy-results trap
+// (see outbox.test.js) is irrelevant here. The tomorrow-9 epoch is asserted by
+// LOCAL-time properties rather than a hardcoded number so the test is
+// timezone-agnostic (CI runs in whatever tz).
 describe('postcall', () => {
   beforeAll(() => useStubs('postcall'))
 

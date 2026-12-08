@@ -178,8 +178,7 @@ def _like(value):
 
 
 def record_conversations(doctype, name):
-	"""Conversations about a lead or deal the viewer may open: those that belong to it
-	(for a deal, also to the lead it came from) and those a person or run linked it to."""
+	"""Conversations about a lead or deal the viewer may open: those that belong to it (for a deal, also to the lead it came from) and those a person or run linked it to."""
 	from crm.api import automation_departments as departments
 	from crm.api import conversation_threads as threads
 	from crm.api import conversations as control
@@ -217,8 +216,7 @@ def record_conversations(doctype, name):
 
 
 def notes_for_record(doctype, name):
-	"""The private notes of the record's conversations, shaped like its own notes for the
-	timeline. They stay read-only there and open their conversation."""
+	"""The private notes of the record's conversations, shaped like its own notes for the timeline."""
 	from crm.api import conversation_threads as threads
 
 	conversations = {doc.name: doc for doc in record_conversations(doctype, name)}
@@ -270,8 +268,7 @@ def _note_records(doc):
 
 
 def record_notes(name):
-	"""The linked lead's or deal's own notes, for the inbox notes panel, and where a
-	new note may be saved: the conversation (private) or one of those records."""
+	"""The linked lead's or deal's own notes, for the inbox notes panel, and where a new note may be saved: the conversation (private) or one of those records."""
 	from crm.fcrm.doctype.crm_call_log.crm_call_log import get_permitted_docs
 
 	doc = _readable_conversation(name)
@@ -311,8 +308,7 @@ def record_notes(name):
 
 
 def add_record_note(name, doctype, docname, content):
-	"""Save a note on a lead or deal this conversation is about, under that record's own
-	note permissions, so it shows on the record's timeline like any other note."""
+	"""Save a note on a lead or deal this conversation is about, under that record's own note permissions, so it shows on the record's timeline like any other note."""
 	from crm.api import conversations as control
 
 	if not isinstance(content, str) or not content.strip() or len(content) > MAX_TEXT:

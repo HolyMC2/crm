@@ -637,7 +637,6 @@ async function correct(args) {
   }
 }
 
-// ---- live: the chat (or another tab) corrects the same plan ----------------
 // The server publishes each new plan of the chain; the page takes it in place and
 // marks the lines that changed. A correction of its own is answered by the request.
 let heard = ''
@@ -700,7 +699,6 @@ function setYear(year) {
   correct({ since_year: year })
 }
 
-// ---- the draft -------------------------------------------------------------
 const sheetMounted = ref(false)
 const sheetOpen = ref(false)
 const sheetProblem = ref('')

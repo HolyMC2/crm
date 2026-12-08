@@ -1,26 +1,4 @@
-"""People outside the business in a room: suppliers, outside contacts and workers without an account.
-
-They have no Muelle account, so they never read the room. They get only what someone in the room
-sends them («para» them, `messages.post(outside=…)`), on WhatsApp or by email, and their answers come
-back into the room under their name (`post_from`). The record's customer is never a member: a room
-links to the customer's conversation, and a message «al cliente» goes to that conversation.
-
-Who may be reached, and how:
-
-* The owner turns people from outside on (Salas Settings) and picks which kinds: suppliers, outside
-  contacts (a Contact that is nobody's customer), workers without an account (an active Employee
-  with no user).
-* Only the room's admin or the owner role adds them, only someone they can read, and only at a number
-  or an email saved on that person's own record.
-* What reaches a supplier, a contact or the customer always waits in the review queue first
-  (`rules.outside_reviewed`). A worker without an account may be reached directly once their own
-  phone sent a one-time code (`confirm_code` → `propose`) and someone who manages the room said yes
-  (`confirm`), and only while the owner allows it (`workers_direct`).
-
-crm keeps the members, the messages and the delivery log (Sala Entrega, one row per message and
-outside person, its review row when it waits); the app that sends implements `salas_outside_send`
-and does the sending, the review and the replies. Without one, nobody from outside can be added.
-"""
+"""People outside the business in a room: suppliers, outside contacts and workers without an account."""
 
 import json
 import secrets
@@ -74,9 +52,6 @@ def kind_label(kind):
 	)
 
 
-# ── on or off ────────────────────────────────────────────────────────────────
-
-
 def sender():
 	"""The installed app that reaches people outside (`salas_outside_send`), or None."""
 	paths = frappe.get_hooks(SEND_HOOK) or []
@@ -120,9 +95,6 @@ def reviewed(member):
 	)
 
 
-# ── who they are and where they are reached ──────────────────────────────────
-
-
 def _contacts_of(doctype, name):
 	return frappe.get_all(
 		"Dynamic Link",
@@ -133,8 +105,7 @@ def _contacts_of(doctype, name):
 
 
 def _region():
-	"""ISO-3166 code a number saved without its country code is read in: the default company's
-	country, else the site's."""
+	"""ISO-3166 code a number saved without its country code is read in: the default company's country, else the site's."""
 	company = frappe.defaults.get_global_default("company")
 	country = company and frappe.get_cached_value("Company", company, "country")
 	country = country or frappe.db.get_single_value("System Settings", "country")
@@ -143,8 +114,7 @@ def _region():
 
 
 def _international(value, region=None):
-	"""A phone as international digits (its country code first) when it reads as a number of
-	`region` or carries its own code; else its digits as written."""
+	"""A phone as international digits (its country code first) when it reads as a number of `region` or carries its own code; else its digits as written."""
 	import phonenumbers
 
 	text = cstr(value).strip()
@@ -158,16 +128,14 @@ def _international(value, region=None):
 
 
 def clean(channel, value, region=None):
-	"""The address someone outside is reached at on `channel`: a phone as international digits, a
-	plain email; "" when it is neither."""
+	"""The address someone outside is reached at on `channel`: a phone as international digits, a plain email; "" when it is neither."""
 	if channel == "WhatsApp":
 		return rules.clean_address(channel, _international(value, region or _region()))
 	return rules.clean_address(channel, value)
 
 
 def addresses(doctype, name):
-	"""[{channel, address, hint}] where this person can be reached, read from their own record: a
-	worker's mobile, a contact's phones and emails, a supplier's contacts'."""
+	"""[{channel, address, hint}] where this person can be reached, read from their own record: a worker's mobile, a contact's phones and emails, a supplier's contacts'."""
 	out = []
 	region = _region()
 
@@ -240,8 +208,7 @@ def display_name(doctype, name):
 
 
 def _check_party(doctype, name):
-	"""Who may be an outside member: never a customer (they stay in the inbox), never someone with an
-	account (they join as a person of the room)."""
+	"""Who may be an outside member: never a customer (they stay in the inbox), never someone with an account (they join as a person of the room)."""
 	if doctype == "Contact" and frappe.db.get_value("Contact", name, "user"):
 		frappe.throw(
 			_("{0} has a Muelle account: add them as a person of the room.").format(
@@ -288,9 +255,6 @@ def _active(room, name):
 	return row
 
 
-# ── the room's admin adds and takes out ──────────────────────────────────────
-
-
 def _require_manager(room, user):
 	if not access.manages(room, user):
 		frappe.throw(
@@ -299,9 +263,7 @@ def _require_manager(room, user):
 
 
 def candidates(room, query="", user=None):
-	"""People from outside the room's admin may add, by name: [{doctype, name, label, kind, kind_label,
-	addresses}] of the kinds the owner allows and the caller can read; a contact who is a customer and a
-	worker with an account never show."""
+	"""People from outside the room's admin may add, by name: [{doctype, name, label, kind, kind_label, addresses}] of the kinds the owner allows and the caller can read; a contact who is a customer and a worker with an account never show."""
 	user = user or frappe.session.user
 	row = access.require_read(room, user)
 	access.require_open(row)
@@ -371,8 +333,7 @@ def candidates(room, query="", user=None):
 
 
 def add(room, doctype, name, channel, address, user=None):
-	"""Put someone from outside in the room at one of their own addresses; idempotent, and a person
-	taken out comes back. Returns the room's outside list."""
+	"""Put someone from outside in the room at one of their own addresses; idempotent, and a person taken out comes back."""
 	user = user or frappe.session.user
 	row = access.require_read(room, user)
 	access.require_open(row)
@@ -467,8 +428,7 @@ def _notify(room):
 
 
 def listing(room, user=None):
-	"""The room's people from outside as its members see them: name, kind, channel and a hint of the
-	address, whether what goes to them waits in review, and a worker's number confirmation."""
+	"""The room's people from outside as its members see them: name, kind, channel and a hint of the address, whether what goes to them waits in review, and a worker's number confirmation."""
 	user = user or frappe.session.user
 	if not on():
 		return []
@@ -498,12 +458,8 @@ def listing(room, user=None):
 	return out
 
 
-# ── the record's customer ────────────────────────────────────────────────────
-
-
 def customer_of(doctype, name):
-	"""(doctype, name) of the customer conversation a record is about: a deal or a lead itself, what an
-	installed app says (`salas_customer_conversation`), else the record's own link to one."""
+	"""(doctype, name) of the customer conversation a record is about: a deal or a lead itself, what an installed app says (`salas_customer_conversation`), else the record's own link to one."""
 	if not doctype or not name:
 		return None
 	if doctype in CONVERSATIONS:
@@ -526,8 +482,7 @@ def customer_of(doctype, name):
 
 
 def customer(row, user=None):
-	"""The room's customer conversation for this person: {doctype, name, label, route}, or None (no
-	customer, or one they cannot open)."""
+	"""The room's customer conversation for this person: {doctype, name, label, route}, or None (no customer, or one they cannot open)."""
 	user = user or frappe.session.user
 	found = customer_of(row.get("linked_doctype"), row.get("linked_name"))
 	if not found or not access.record_readable(found[0], found[1], user):
@@ -543,12 +498,8 @@ def customer(row, user=None):
 	}
 
 
-# ── a message that goes outside ──────────────────────────────────────────────
-
-
 def prepare(row, outside=None, to_customer=False, files=None, text="", user=None):
-	"""Check a message's people from outside (member names) and its customer before it is written:
-	→ (members, conversation). Throws with what to change."""
+	"""Check a message's people from outside (member names) and its customer before it is written: → (members, conversation)."""
 	user = user or frappe.session.user
 	names = list(dict.fromkeys(n for n in (outside or []) if isinstance(n, str) and n))
 	if not names and not to_customer:
@@ -580,9 +531,7 @@ def prepare(row, outside=None, to_customer=False, files=None, text="", user=None
 
 
 def dispatch(message, members, conversation, user):
-	"""Hand the message to the app that reaches people outside (`salas_outside_send`): it writes each
-	person's Sala Entrega row (`record`), puts what must be reviewed in its review queue, and sends
-	only to a member whose `reviewed` is False."""
+	"""Hand the message to the app that reaches people outside (`salas_outside_send`): it writes each person's Sala Entrega row (`record`), puts what must be reviewed in its review queue, and sends only to a member whose `reviewed` is False."""
 	frappe.get_attr(sender())(message=message, members=members, customer=conversation, user=user)
 
 
@@ -647,9 +596,6 @@ def states(message_name):
 	return {"people": people, "customer": customer_state}
 
 
-# ── what someone outside answers ─────────────────────────────────────────────
-
-
 def members_at(channel, address):
 	"""The active outside members reached at this address, in open rooms, newest first."""
 	if not on():
@@ -688,10 +634,7 @@ def members_at(channel, address):
 def post_from(
 	member, body="", files=None, reply_to=None, client_id=None, source_channel="WhatsApp", mention=None
 ):
-	"""What an outside member answered, into their room under their name. Server code only: the app that
-	received it matched the sender to this member. `files`: File names already attached to the room.
-	`mention`: the person in the room to tell (who wrote what they answer). Returns the message name;
-	a repeat of `client_id` returns the first."""
+	"""What an outside member answered, into their room under their name."""
 	from crm.salas import messages
 
 	row = _member(member)
@@ -773,12 +716,8 @@ def _answer_aviso(room, message, targets, who):
 	)
 
 
-# ── a worker's own phone confirms their number ───────────────────────────────
-
-
 def confirm_code(room, member, user=None):
-	"""A one-time code for a worker's phone to send to the business's WhatsApp: {code, url, qr, minutes}.
-	The number that sends it waits for a yes in the room (`confirm`)."""
+	"""A one-time code for a worker's phone to send to the business's WhatsApp: {code, url, qr, minutes}."""
 	user = user or frappe.session.user
 	access.require_read(room, user)
 	_require_manager(room, user)
@@ -818,8 +757,7 @@ def _qr(url):
 
 
 def _record_number(row, digits):
-	"""The member's address `digits` is a spelling of: the number they were added at, else one on their
-	record now; None when the number is neither."""
+	"""The member's address `digits` is a spelling of: the number they were added at, else one on their record now; None when the number is neither."""
 	if rules.same_number(row.address, digits):
 		return row.address
 	for way in addresses(row.party_doctype, row.party_name):
@@ -844,9 +782,7 @@ def _alert(user, row, subject):
 
 
 def propose(text, number):
-	"""A WhatsApp message from `number` that carries a live code: when the number is the worker's own
-	(on their record), it waits on their member for the yes of whoever manages the room. Server code
-	(the app that received it). → the member, or None."""
+	"""A WhatsApp message from `number` that carries a live code: when the number is the worker's own (on their record), it waits on their member for the yes of whoever manages the room."""
 	digits = rules.phone_digits(number)
 	if not digits:
 		return None

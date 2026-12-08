@@ -338,7 +338,6 @@ const WEEKDAYS = [
   'sunday',
 ]
 const weekdays = WEEKDAYS.map((value, index) => {
-  // 2024-01-01 was a Monday.
   const date = new Date(Date.UTC(2024, 0, 1 + index, 12))
   const name = (weekday) =>
     new Intl.DateTimeFormat(agendaLocale(), {

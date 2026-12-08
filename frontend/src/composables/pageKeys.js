@@ -21,16 +21,7 @@ const LIST = ['search', 'row.next', 'row.prev', 'row.open']
 const ROWS = ['row.next', 'row.prev', 'row.open']
 const SELECT = ['select.toggle', 'select.range', 'select.page']
 
-/**
- * What each shell page answers (before its `when` conditions): the review
- * sheet of the keyboard standard. useListKeys/useFormKeys refuse, in
- * development and tests, a page whose handlers differ from its row here, so
- * this table, the Alt+H sheet and the handlers cannot drift apart.
- * Cobranza, Compras, Gastos and Garantías are power lists (usePowerList /
- * useCobranza): they answer their list keys themselves and declare exactly
- * those with powerListPageKeys (utils/powerList), so they have no row here;
- * «c» there is the shell's create target of the module.
- */
+/** What each shell page answers (before its `when` conditions): the review sheet of the keyboard standard. */
 export const PAGE_KEYS = Object.freeze({
   hoy: ROWS,
   contactos: [...LIST, 'create'],
@@ -114,10 +105,7 @@ const checkOf = (row) => row.querySelector('[data-row-check]')
 const isChecked = (check) =>
   check?.checked ?? check?.getAttribute('aria-checked') === 'true'
 
-/**
- * Move the row cursor by `step`. Without one, start at the row the worker
- * came back from (`data-row-current`), else the first (or last) row.
- */
+/** Move the row cursor by `step`. */
 export function moveRow(root, step) {
   const rows = listRows(root)
   if (!rows.length) return false
@@ -148,22 +136,7 @@ export function focusSearch(root) {
   return true
 }
 
-/**
- * List keys for a page. Options (each key only when given):
- * - root: element or ref of the list area (rows, search, checks live in it);
- *   default the shell content area
- * - search: true (the `data-list-search` field) or a function
- * - rows: true for j/k/↑↓ on `data-key-row`
- * - open: true (click the row's `data-row-link`) or fn(row) — Enter
- * - split: fn(row) — Ctrl+Enter, open beside the list (only with a pane)
- * - select: true — x, Shift+X and Ctrl+A on the rows' `data-row-check`
- * - create: fn — `c`, the page's own create (beats the shell's target)
- * - close: fn returning false when nothing was open — Esc
- * - page: its PAGE_KEYS row (checked in development and tests)
- * - when: { id: () => boolean } — a key that is answered and listed only
- *   while allowed (`create: () => canCreate.value`)
- * - extra, enabled: as registerPageKeys
- */
+/** List keys for a page. */
 export function useListKeys(options = {}) {
   const keys = listKeyHandlers(options)
   checkPage(options.page, keys)
@@ -261,11 +234,7 @@ export function listKeyHandlers({
   return keys
 }
 
-/**
- * Form keys for a record page: `e` edit, Ctrl+Enter save or submit, Esc close
- * the page's top layer, `c` create. `when` keeps a key out (unanswered and
- * unlisted) while the record does not allow it: `when: { edit: () => canEdit.value }`.
- */
+/** Form keys for a record page: `e` edit, Ctrl+Enter save or submit, Esc close the page's top layer, `c` create. */
 export function useFormKeys({
   page,
   root,

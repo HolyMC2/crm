@@ -1,9 +1,4 @@
-"""The mail queue shows the assistant's sorting (doco's correo agent) for mail the worker reads.
-
-Personal mailboxes: only their owner reads their mail (crm.permissions.correo).
-
-bench --site <site> run-tests --module crm.tests.test_correo
-"""
+"""The mail queue shows the assistant's sorting (doco's correo agent) for mail the worker reads."""
 
 import unittest
 from unittest.mock import patch
@@ -222,8 +217,6 @@ class CorreoPrivadoTests(unittest.TestCase):
 		finally:
 			frappe.set_user("Administrator")
 
-	# ------------------------------------------------------------------ reading
-
 	def test_only_the_owner_lists_and_opens_personal_mail(self):
 		mail = self._mail(PERSONAL_BOX, "Estado de cuenta personal")
 		self.assertTrue(self._listed(OWNER, mail.name))
@@ -247,8 +240,6 @@ class CorreoPrivadoTests(unittest.TestCase):
 		frappe.set_user(OWNER)
 		self.assertIn(PERSONAL_BOX, frappe.get_list("Email Account", pluck="name"))
 
-	# ------------------------------------------------------------------ records
-
 	def test_personal_mail_never_links_itself_to_records(self):
 		personal = self._mail(PERSONAL_BOX, "Factura personal")
 		shared = self._mail(SHARED_BOX, "Factura compartida")
@@ -268,8 +259,6 @@ class CorreoPrivadoTests(unittest.TestCase):
 		with self.assertRaises(frappe.PermissionError) as caught:
 			correo.vincular(mail.name, "Contact", contact)
 		self.assertIn("shared mailbox", str(caught.exception))
-
-	# ------------------------------------------------------------------ the mailbox
 
 	def test_a_personal_mailbox_is_nobodys_default_and_creates_nothing(self):
 		doc = frappe.get_doc("Email Account", PERSONAL_BOX)

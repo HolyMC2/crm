@@ -3,11 +3,7 @@ import { shallowRef } from 'vue'
 
 const SERVICE = 'crm.api.impresion'
 
-/**
- * The owner's format list as it last loaded (null before the first load). The list and a
- * format are one tap apart: the list paints from here at once, and a format's header
- * names itself before its code arrives.
- */
+/** The owner's format list as it last loaded (null before the first load). */
 export const lastGroups = shallowRef(null)
 
 /** One impresión endpoint (`vista_previa`, `formatos`, `formato`, `probar`…); Frappe permissions only. */

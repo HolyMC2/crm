@@ -1,12 +1,4 @@
-"""Salas on a site: rooms on records, membership plus record read, messages, mentions, archive.
-
-The record is Frappe's own Note: a private note is readable by its owner only, a public one by
-every desk user, and only its owner may change it. So the same three people show each rule:
-Ana owns the notes, Beto and Carla are coworkers, and only Ana and the owner role may change a
-note.
-
-Salas rules without a bench: settings parsing, who a record names, previews, mentions.
-"""
+"""Salas on a site: rooms on records, membership plus record read, messages, mentions, archive."""
 
 import json
 from unittest import TestCase
@@ -57,8 +49,7 @@ HANDED = []
 
 
 def outside_sender(message, members, customer, user):
-	"""A stand-in app that reaches people outside (`salas_outside_send`): it logs what it was handed and
-	writes each person's delivery row the way a real one does."""
+	"""A stand-in app that reaches people outside (`salas_outside_send`): it logs what it was handed and writes each person's delivery row the way a real one does."""
 	from crm.salas import outside
 
 	HANDED.append((message.name, [(m.name, m.reviewed) for m in members], customer, user))
@@ -171,8 +162,6 @@ class TestSalas(IntegrationTestCase):
 		frappe.set_user(user)
 		self.addCleanup(frappe.set_user, "Administrator")
 
-	# ── settings ──────────────────────────────────────────────────────────────
-
 	def test_rooms_are_off_until_the_owner_turns_them_on(self):
 		configure(enabled=0)
 		doc = note(ANA, public=1)
@@ -229,8 +218,6 @@ class TestSalas(IntegrationTestCase):
 		business_settings.set_choice("crm.salas.registros", "Note", on=False)
 		self.assertNotIn("Note", settings.get()["types"])
 
-	# ── opening and membership ────────────────────────────────────────────────
-
 	def test_open_is_idempotent_and_brings_the_records_people(self):
 		doc = note(ANA, public=1)
 		frappe.get_doc(
@@ -269,8 +256,6 @@ class TestSalas(IntegrationTestCase):
 			api.open_for_record("Note", doc.name)
 		with self.assertRaises(frappe.PermissionError):
 			api.for_record("Note", doc.name)
-
-	# ── the two halves of read ────────────────────────────────────────────────
 
 	def test_a_non_member_is_refused(self):
 		doc = note(ANA, public=1)
@@ -348,8 +333,6 @@ class TestSalas(IntegrationTestCase):
 		frappe.set_user(ANA)
 		with self.assertRaises(frappe.ValidationError):
 			api.post(room, body="mira", files=json.dumps([other.name]))
-
-	# ── messages, unread, mentions ────────────────────────────────────────────
 
 	def test_post_unread_mentions_and_read(self):
 		doc = note(ANA, public=1)
@@ -436,8 +419,6 @@ class TestSalas(IntegrationTestCase):
 		target = resolve.record_target({"doctype": "Sala", "docname": room}, resolve.Access())
 		self.assertFalse(target["route"])
 		self.assertTrue(target["reason"])
-
-	# ── leaving, cards, archive ───────────────────────────────────────────────
 
 	def test_who_left_is_not_brought_back_by_the_record(self):
 		doc = note(ANA, public=1)
@@ -540,8 +521,6 @@ class TestSalas(IntegrationTestCase):
 		jobs.archive_closed_rooms()
 		self.assertFalse(frappe.db.get_value("Sala", room, "record_closed_since"))
 		self.assertEqual(frappe.db.get_value("Sala", room, "status"), "Open")
-
-	# ── an app's assistant in rooms ──────────────────────────────────────────
 
 	def test_an_apps_assistant_joins_rooms_and_its_cards_answer_only_their_person(self):
 		ensure_user(BOT)

@@ -76,10 +76,7 @@ export function missingFields(profile) {
   )
 }
 
-/**
- * Boat's answer as the section reads it: the rows that hold data, and one
- * line that says «Listo para facturar» or what is missing.
- */
+/** Boat's answer as the section reads it: the rows that hold data, and one line that says «Listo para facturar» or what is missing. */
 export function fiscalView(answer) {
   const profile = answer?.profile || {}
   const options = answer?.options || {}

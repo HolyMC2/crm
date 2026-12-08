@@ -992,7 +992,7 @@ describe('one frame for every route', () => {
     const scroller = phoneScroller({ client: 500, scroll: 2000 })
     await scroller.to(200)
     await scroller.to(400)
-    expect(header().style.marginTop).toBe('-64px') // AppBar's height (min-h-16)
+    expect(header().style.marginTop).toBe('-64px') // AppBar's height
     await scroller.to(380)
     expect(header().style.marginTop).toBe('')
     await scroller.to(600)
@@ -1024,8 +1024,8 @@ describe('one frame for every route', () => {
     state.mobile.value = true
     await mount('/contactos')
     const header = () => root.querySelector('[data-testid="shell-header"]')
-    // Two sales (Resultados, 2026-11-11): 82 px to scroll; without the header
-    // the list would grow by 64 and could not stay past it.
+    // Two sales: 82 px to scroll; without the header the list would grow by
+    // 64 and could not stay past it.
     const scroller = phoneScroller({ client: 348, scroll: 430 })
     await scroller.to(30)
     await scroller.to(70)

@@ -397,7 +397,6 @@ const pagesTaken = computed(() => pagesTakenLine(state.value))
 const scopes = computed(() => profileScopes(state.value))
 const shop = computed(() => profileLabel(state.value))
 
-// --- the shop, from the URL (?tienda=), so back and a shared link keep it ---
 const askedShop = () =>
   typeof route.query.tienda === 'string' ? route.query.tienda : ''
 
@@ -445,7 +444,6 @@ function onBack(event) {
   router.push('/negocio')
 }
 
-// --- taps: shown at once, one save after another, the answer replaces all ---
 const taps = {}
 let chain = Promise.resolve()
 function tap(row, value) {
@@ -473,7 +471,6 @@ function tap(row, value) {
   return chain
 }
 
-// --- sheets -----------------------------------------------------------------
 const sheet = ref('')
 const mounted = reactive({ params: false, legal: false })
 const paramsRow = ref(null)

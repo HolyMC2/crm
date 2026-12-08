@@ -1,16 +1,4 @@
-"""Calls: how many are picked up, and whether a missed call is returned in time.
-
-A call log (CRM Call Log, from Twilio, Exotel or a manual entry) is answered when an
-incoming call completed with talk time. It is missed when it rang and nobody took it
-(no answer, busy, failed or cancelled). A missed call is returned in time when someone
-called that same number back within the inbox's call-back goal (CRM Inbox Settings
-`call_callback_minutes`, 30 by default). The person accountable is the one it rang
-for (`receiver`); a call that rang for nobody in particular is the team's.
-
-The pure parts (`same_number`, `answered`, `missed`, `judge`) take no site; `per_person`
-and `missed_open` read the log. Doco's Metas reads the figures through `crm.metas`
-(doco_metas_indicadores), and the assistant's round through `missed_open`.
-"""
+"""Calls: how many are picked up, and whether a missed call is returned in time."""
 
 from __future__ import annotations
 
@@ -54,8 +42,7 @@ def missed(call) -> bool:
 
 
 def judge(missed_call, outgoing, goal_minutes: int, now: datetime):
-	"""True: returned within the goal; False: not returned and the goal passed (or returned
-	late); None: not returned yet and still inside the goal (not judged)."""
+	"""True: returned within the goal; False: not returned and the goal passed (or returned late); None: not returned yet and still inside the goal (not judged)."""
 	start = get_datetime(missed_call.get("start_time"))
 	due = start + timedelta(minutes=goal_minutes)
 	for call in outgoing:

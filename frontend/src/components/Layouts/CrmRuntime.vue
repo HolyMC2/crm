@@ -82,8 +82,7 @@ const Settings = defineAsyncComponent(
   () => import('@/components/Settings/Settings.vue'),
 )
 // Onboarding, its step modal and the event reminder popup stay out of the
-// first load: each pulled its own files into every Ventas route (SPEC §4,
-// ≤ 60 scripts; crm-pulse counts what loads before the page is quiet).
+// first load: each pulled its own files into every Ventas route.
 // Onboarding loads on the first tap or key (a page that completes a step
 // loads it itself); the popup mounts when a reminder is stored
 // (data/notifications.js keeps them in localStorage).
@@ -143,9 +142,6 @@ setConfig('systemTimezone', window.timezone?.system || null)
 setConfig('localTimezone', window.timezone?.user || null)
 setConfig('translatedMessages', window.translated_messages || {})
 
-// spec 3.2: warm the hot route chunks during idle time after the landing paint
-// (a phone warms only the view its list opens, utils/prefetch.js);
-// spec 3.6: arm the error-telemetry listeners (un-crashable by design)
 onMounted(() => {
   prefetchHotChunks(router)
   initTelemetry()

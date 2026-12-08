@@ -1,24 +1,4 @@
-"""Own module inventory, native role/module denial, and unavailable metadata.
-
-Whitelisted methods check the caller's permission on the server, whatever the SPA shows.
-
-Native actor/document scope for CRM assignment settings (no mocked permissions).
-
-Who may change whose CRM role (crm/api/user.py), as the people who use the Users settings.
-
-CRM entrypoint works even before Doco's provider protocol is deployed.
-
-A base without the Muelle framework capabilities never takes the site down.
-
-Focused regression checks that do not provision unrelated ERP test fixtures.
-
-RPC annotations preserve raw values for the existing security validators.
-
-Mi perfil's «Cambiar contraseña» may also sign out the other devices (crm/api/user.py).
-
-Runs without a bench: crm/api/user.py is loaded over a stub Frappe that records what
-update_password is asked to do.
-"""
+"""Own module inventory, native role/module denial, and unavailable metadata."""
 
 import importlib.util
 import json

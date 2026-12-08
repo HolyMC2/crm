@@ -35,11 +35,7 @@ function firstReason(rawMessages) {
   return reason ? plainText(reason.message) : ''
 }
 
-/**
- * Update `data` on every named document.
- * Resolves to `{ state: 'saved' }`, `{ state: 'queued' }` or
- * `{ state: 'failed', failed: n, reason }`; rejects like `call()`.
- */
+/** Update `data` on every named document. */
 export async function bulkUpdate(doctype, docnames, data) {
   const headers = {
     Accept: 'application/json',

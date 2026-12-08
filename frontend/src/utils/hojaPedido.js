@@ -8,10 +8,7 @@ export function listLabel(list) {
   return list?.item_group || list?.title || ''
 }
 
-/**
- * The supplier's lists for the tabs, with what the open order holds of each
- * as the last tap left it (`live`: {list: {pieces, amount, lines}}).
- */
+/** The supplier's lists for the tabs, with what the open order holds of each as the last tap left it (`live`: {list: {pieces, amount, lines}}). */
 export function supplierLists(lists, live, current) {
   return (lists || []).map((list) => {
     const held = (live || {})[list.name]
@@ -38,11 +35,7 @@ export function typeRows(groups, history) {
   }))
 }
 
-/**
- * The budget bar of a type: the share already committed this month, the
- * share this order takes, and whether the two pass the budget. Widths are
- * percentages of the bar, never past 100 together.
- */
+/** The budget bar of a type: the share already committed this month, the share this order takes, and whether the two pass the budget. */
 export function budgetBar(budget) {
   const amount = Number(budget?.amount || 0)
   if (!(amount > 0)) return null
@@ -57,10 +50,7 @@ export function budgetBar(budget) {
   }
 }
 
-/**
- * The months of a type as small bars: each month's height against the
- * highest one, the last month marked as the one running.
- */
+/** The months of a type as small bars: each month's height against the highest one, the last month marked as the one running. */
 export function monthBars(history) {
   const months = history || []
   const top = Math.max(0, ...months.map((m) => Number(m.amount || 0)))

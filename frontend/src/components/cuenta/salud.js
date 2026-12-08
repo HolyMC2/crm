@@ -31,11 +31,7 @@ export function percentText(pct) {
   return `${figure}\u00a0%`
 }
 
-/**
- * A latency bound in the owner's words: «medio segundo», «1 segundo»,
- * «2.5 segundos». A bound under a tenth of a second reads as one tenth: «less
- * than» stays true when rounded up.
- */
+/** A latency bound in the owner's words: «medio segundo», «1 segundo», «2.5 segundos». */
 export function durationWords(ms) {
   const value = num(ms)
   if (value === null || value <= 0) return ''
@@ -161,10 +157,7 @@ export function daysSummary(rows) {
     : ''
 }
 
-/**
- * «Hoy a las 11:20», «9 de noviembre a las 10:00», «9 de noviembre a la
- * 1:05», read with the site's clock; '' when unknown.
- */
+/** «Hoy a las 11:20», «9 de noviembre a las 10:00», «9 de noviembre a la 1:05», read with the site's clock; '' when unknown. */
 export function whenText(value, now = new Date()) {
   const clock = siteClock(value)
   if (!clock) return ''
@@ -191,10 +184,7 @@ export function whenText(value, now = new Date()) {
     : t('{0} at {1}', [day, `${clock.hour}:${minutes}`])
 }
 
-/**
- * The failures of the window, open first as Boat orders them. An open one
- * takes the status line's tone (red failing, amber slow); a fixed one is grey.
- */
+/** The failures of the window, open first as Boat orders them. */
 export function failureRows(incidents, now = new Date()) {
   const items = Array.isArray(incidents?.items) ? incidents.items : []
   return items
@@ -214,11 +204,7 @@ export function failureRows(incidents, now = new Date()) {
     })
 }
 
-/**
- * The red bars no notice covered (Boat's unannounced_down_days): the checks
- * alone found the system failing those days. Said beside the failures, so the
- * list never reads «Sin fallas» under a red bar; '' with none.
- */
+/** The red bars no notice covered (Boat's unannounced_down_days): the checks alone found the system failing those days. */
 export function quietFailuresText(count, listed = false) {
   const n = Math.floor(num(count) || 0)
   if (n <= 0) return ''

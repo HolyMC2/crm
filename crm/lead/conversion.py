@@ -291,13 +291,7 @@ def convert(
 
 
 def normalize_task_reference(doc):
-	"""A stale lead tab must not strand newly opened work after conversion.
-
-	New tasks acquire the same lead fence before insertion. Existing Task._save
-	already holds a task lock: never acquire a new lead fence in that order.
-	Native modified checks reject stale task documents. Completed historical
-	tasks stay on the lead; reopening one moves that same task, preserving its ID.
-	"""
+	"""A stale lead tab must not strand newly opened work after conversion."""
 	if (
 		doc.reference_doctype != "CRM Lead"
 		or not doc.reference_docname

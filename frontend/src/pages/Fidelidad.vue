@@ -630,8 +630,6 @@ const currency = computed(() => board.value?.currency || 'MXN')
 const program = computed(() => board.value?.program)
 const programActive = computed(() => program.value?.state === 'active')
 
-// --- desktop layout, from the room the page has (the shell's rail and the
-// Ventas column take a varying share of the window) --------------------------
 const frame = ref(null)
 const { width: frameWidth } = useElementSize(frame, undefined, {
   box: 'border-box',
@@ -646,7 +644,6 @@ const tableRows = computed(() => mainWidth.value >= 620)
 /** The bar's quick jobs keep their words while they fit. */
 const roomy = computed(() => frameWidth.value >= 760)
 
-// --- the view and its state chip live in the URL (back keeps them) -------
 const VISTAS = ['promociones', 'puntos', 'grupos', 'tarjetas', 'premios']
 const vista = computed({
   get: () =>
@@ -705,7 +702,6 @@ const figures = computed(() =>
   ),
 )
 
-// --- quick tiles ------------------------------------------------------------
 const tiles = computed(() => [
   {
     key: 'promo',
@@ -760,7 +756,6 @@ function openTile(tile) {
   sheet.value = tile.key
 }
 
-// --- data -------------------------------------------------------------------
 let sequence = 0
 async function load() {
   const mine = ++sequence
@@ -817,7 +812,6 @@ function newCouponPromo() {
   sheet.value = 'promo'
 }
 
-// --- points -----------------------------------------------------------------
 const members = ref([])
 const memberQuery = ref('')
 const membersLoading = ref(false)
@@ -897,7 +891,6 @@ const programFacts = computed(() => {
   ]
 })
 
-// --- rewards and challenges (doco.fidelidad.premios_api) ---------------------
 const premios = ref(null)
 const premiosError = ref('')
 let premiosSeq = 0
@@ -953,7 +946,6 @@ function promoClosed() {
   sheet.value = 'reto'
 }
 
-// --- groups -----------------------------------------------------------------
 const groups = ref([])
 const priceLists = ref([])
 const groupsReady = ref(false)

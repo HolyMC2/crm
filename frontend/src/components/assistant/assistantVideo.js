@@ -38,15 +38,13 @@ export function recordingType(recorder = globalThis.MediaRecorder) {
   return TYPES.find((type) => recorder.isTypeSupported(type)) || ''
 }
 
-/** The bits per second the picture may take so `seconds` of it, with its
- *  sound, fit in `maxBytes`. */
+/** The bits per second the picture may take so `seconds` of it, with its sound, fit in `maxBytes`. */
 export function videoBits(maxBytes, seconds) {
   const total = Math.floor((maxBytes * 8 * HEADROOM) / Math.max(seconds, 1))
   return Math.max(MIN_VIDEO_BITS, Math.min(MAX_VIDEO_BITS, total - AUDIO_BITS))
 }
 
-/** The recorded size: the long side at 1280 px with room for detail, at 960 px
- *  when the bitrate is low, never larger than the clip. Even numbers, as encoders want. */
+/** The recorded size: the long side at 1280 px with room for detail, at 960 px when the bitrate is low, never larger than the clip. */
 export function recordedSize(width, height, bits) {
   const side = bits >= 1_500_000 ? 1280 : 960
   const scale = Math.min(1, side / Math.max(width || side, height || side))
@@ -77,13 +75,7 @@ function waitFor(target, ok, fail, ms) {
   })
 }
 
-/**
- * The clip to send: { file, seconds, trimmed }. `file` is the clip itself when it
- * already fits, else a new recording under `maxBytes`. `onProgress(0..1)` follows
- * the recording; `signal` stops it. Throws VideoNotPrepared: «unreadable» (this
- * browser cannot play the clip), «unsupported» (it cannot record), «too_big» (the
- * recording still did not fit) or «aborted».
- */
+/** The clip to send: { file, seconds, trimmed }. */
 export async function prepareVideo(
   file,
   {
@@ -215,8 +207,7 @@ export async function prepareVideo(
   }
 }
 
-/** The clip's sound joins the recording through Web Audio, without playing out
- *  loud. False when the browser keeps it (no Web Audio, a silent context). */
+/** The clip's sound joins the recording through Web Audio, without playing out loud. */
 async function withSound(video, stream, cleanup) {
   const Context = globalThis.AudioContext || globalThis.webkitAudioContext
   if (!Context) {

@@ -194,12 +194,7 @@ export function unpackBag(bag, safe) {
   }
 }
 
-/**
- * The whole bag, sealed and unopened, leaves the store for the safe's off-site
- * ledger (the owner's or the head office's cash). Nothing is counted here: the
- * amount is the server's, the destination one the safe lists (the worker picks
- * when it lists several), and an unverified bag leaves still marked unverified.
- */
+/** The whole bag, sealed and unopened, leaves the store for the safe's off-site ledger (the owner's or the head office's cash). */
 export function sendOffsite(bag, safe, people) {
   const choice = destinationField(safe)
   const toDestination = choice
@@ -280,8 +275,6 @@ const followsChoice = (choice, text) =>
 /** Only a worker who chose among several destinations names one; otherwise the server's default. */
 const destinationOf = (choice, v) =>
   choice ? { destination: v.destination } : {}
-
-// Several bags of one safe, one instruction (`batch.command`) ---------------
 
 const names = (bags) => bags.map((b) => b.name)
 
@@ -419,11 +412,7 @@ export function sendOffsiteBags(bags, safe) {
   )
 }
 
-/**
- * One count of the whole pile. When it matches what the bags hold, each bag is
- * verified with its own count; when it does not, nothing is verified and the
- * sheet offers counting them one by one.
- */
+/** One count of the whole pile. */
 export function verifyTogether(bags, safe, people) {
   return {
     sheet: 'conteo',
@@ -479,11 +468,7 @@ export function verifyEach(bags, safe, people, index = 0) {
   }
 }
 
-/**
- * Outside money into the safe: the owner's cash, a bank withdrawal, a loan or
- * a capital contribution. Counted by face like every cash that moves; the
- * source account is the server's list, revalidated on the write.
- */
+/** Outside money into the safe: the owner's cash, a bank withdrawal, a loan or a capital contribution. */
 export function fundSafe(safe) {
   return {
     sheet: 'conteo',

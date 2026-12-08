@@ -91,11 +91,9 @@ vi.mock('frappe-ui', async (importOriginal) => ({
   call: mocks.call,
 }))
 
-// The assistant's desktop workspace (Marco 2026-11-05: model selection,
-// conversations on the left, side panels on the right) and the composer's
-// model picker, which the dock and the phone sheet share. Thread management
-// (2026-11-05, T3's thread menu): a row's «⋯» resolves, snoozes, marks
-// unread, regenerates the title and copies.
+// The assistant's desktop workspace and the composer's model picker, which
+// the dock and the phone sheet share. Thread management: a row's «⋯»
+// resolves, snoozes, marks unread, regenerates the title and copies.
 describe('assistantWorkspace', () => {
   const API = 'doco.docoutils.assistant.shell_api'
 
@@ -718,7 +716,6 @@ describe('assistantWorkspace', () => {
 describe('assistantAgenda', () => {
   const API = 'doco.docoutils.assistant.shell_api'
 
-  // Thursday 2026-10-29, 18:30 at the shop
   const NOW = new Date(2026, 9, 29, 18, 30)
 
   const pilas = {

@@ -10,11 +10,7 @@ import {
   statusTone,
 } from '@/utils/display'
 
-/**
- * The status a worker reads: a draft and a cancelled document say so even without
- * a `status` field. A document that is never confirmed (`submittable: false`) is
- * no draft while it waits: it has no state to show.
- */
+/** The status a worker reads: a draft and a cancelled document say so even without a `status` field. */
 export function docStatus(row, { submittable = true } = {}) {
   if (row?.docstatus === 2) return 'Cancelled'
   if (row?.status) return row.status
@@ -69,10 +65,7 @@ export function dueLine(due) {
 }
 
 /** A draft's step: «Confirmar» when the doctype is submittable. */
-/**
- * The stepper under the amount: `labels` in order, `at` the current one;
- * `finished` marks the last one done too. Profiles return it from stages().
- */
+/** The stepper under the amount: `labels` in order, `at` the current one; `finished` marks the last one done too. */
 export function stagesAt(labels, at, finished = false) {
   return labels.map((label, i) => ({
     label,
@@ -154,12 +147,7 @@ export const genericProfile = {
     }
   },
 
-  /**
-   * The one filled «siguiente paso» for this state (DD4); null when none.
-   * `{ label, icon?, submit: true }` confirms the draft, `{ make: key }` runs an
-   * ERPNext mapper on the server allowlist (MAKERS), `{ to: route }` navigates.
-   * Curated profiles fill the confirmed states and call this for the draft.
-   */
+  /** The one filled «siguiente paso» for this state (DD4); null when none. */
   nextStep(record) {
     return draftStep(record)
   },

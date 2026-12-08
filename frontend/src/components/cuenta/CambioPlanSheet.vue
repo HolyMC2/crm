@@ -136,10 +136,7 @@ const props = defineProps({
   /** The page's payment door (pagos.js createPagos). */
   door: { type: Object, required: true },
   open: { type: Boolean, default: false },
-  /**
-   * { plan: the target's key, display: its name, cycle: Mensual | Anual,
-   * undo: today's plan and cycle, to cancel the change Boat scheduled }.
-   */
+  /** { plan: the target's key, display: its name, cycle: Mensual | Anual, undo: today's plan and cycle, to cancel the change Boat scheduled }. */
   target: { type: Object, default: null },
 })
 const emit = defineEmits(['close', 'done', 'act', 'request'])

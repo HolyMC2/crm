@@ -38,10 +38,7 @@ export function conteosDoor({ fresh = false, now = Date.now() } = {}) {
   return reading
 }
 
-/**
- * The last answer, at once: for a list built without waiting (the palette's
- * places). With none yet it reads one for the next keystroke and says shut.
- */
+/** The last answer, at once: for a list built without waiting (the palette's places). */
 export function conteosDoorNow() {
   if (!hasEscaner()) return SHUT
   if (!known || Date.now() - readAt >= DOOR_TTL_MS) conteosDoor()

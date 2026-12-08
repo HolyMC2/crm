@@ -1771,12 +1771,7 @@ describe('tiendas', () => {
 describe('tarjetasCliente', () => {
   beforeAll(() => useStubs('tarjetasCliente'))
 
-  /**
-   * «Tarjetas de cliente» in Fidelidad: what a manager sees of the register's
-   * customer cards, a new print batch, and the sheet and file of a batch. The
-   * server decides who may make a batch and which cards print (blank only);
-   * this pins what the page shows and calls.
-   */
+  /** «Tarjetas de cliente» in Fidelidad: what a manager sees of the register's customer cards, a new print batch, and the sheet and file of a batch. */
 
   const API = 'doco.fidelidad.api'
 

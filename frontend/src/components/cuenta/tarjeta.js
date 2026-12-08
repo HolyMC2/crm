@@ -11,10 +11,10 @@
 // while it is open: the sheet confirms with handleActions false, closes while
 // Stripe runs the challenge, and opens again for the result.
 //
-// /crm sends no Content-Security-Policy today (2026-11-11: crm/www/crm.py sets
-// none, nor does the tenant nginx). One added later must allow script-src and
-// frame-src https://js.stripe.com, frame-src https://hooks.stripe.com (3-D
-// Secure) and connect-src https://api.stripe.com, or this sheet stops loading.
+// /crm sends no Content-Security-Policy today. One added later must allow
+// script-src and frame-src https://js.stripe.com, frame-src
+// https://hooks.stripe.com (3-D Secure) and connect-src
+// https://api.stripe.com, or this sheet stops loading.
 const t = (text, replace) => __(text, replace, 'Cuenta')
 
 export const STRIPE_JS = 'https://js.stripe.com/v3/'
@@ -87,10 +87,7 @@ export function setupIntentId(result) {
 export const CONFIRM_MS = 45000
 export const CHALLENGE_MS = 600000
 
-/**
- * Resolves once `el` has left the page (the sheet's closing animation is over
- * and with it the modal's hold on the page), or after `ms` at the latest.
- */
+/** Resolves once `el` has left the page (the sheet's closing animation is over and with it the modal's hold on the page), or after `ms` at the latest. */
 export function whenGone(el, ms = 1000, step = 50) {
   const until = Date.now() + ms
   return new Promise((resolve) => {
@@ -115,13 +112,7 @@ export function withTimeout(promise, ms, timers = {}) {
   )
 }
 
-/**
- * What one of Stripe's confirmCardSetup answers means for the sheet:
- * `confirmed` with the SetupIntent id (Boat checks it again at Stripe),
- * `challenge` when the bank asks for 3-D Secure, `error` with Stripe's own
- * words, `timeout`, or `unconfirmed`. A setup already confirmed by an
- * earlier, late answer arrives as an error that carries it: it is confirmed.
- */
+/** What one of Stripe's confirmCardSetup answers means for the sheet: `confirmed` with the SetupIntent id (Boat checks it again at Stripe), `challenge` when the bank asks for 3-D Secure, `error` with Stripe's own words, `timeout`, or `unconfirmed`. */
 export function setupOutcome(result) {
   if (result?.timedOut) return { kind: 'timeout' }
   const intent = result?.setupIntent || result?.error?.setup_intent || null
@@ -139,10 +130,7 @@ export function setupOutcome(result) {
   return { kind: 'unconfirmed' }
 }
 
-/**
- * The card field's colours from the sheet's own tokens, light or dark: the
- * text of `el`, the placeholder and icon of `muted`, the error of `danger`.
- */
+/** The card field's colours from the sheet's own tokens, light or dark: the text of `el`, the placeholder and icon of `muted`, the error of `danger`. */
 export function cardStyle({ el, muted, danger } = {}, win = window) {
   if (!el || typeof win.getComputedStyle !== 'function') return {}
   const css = win.getComputedStyle(el)

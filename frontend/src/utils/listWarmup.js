@@ -93,11 +93,7 @@ export function warmUpAllowed(connection = globalThis.navigator?.connection) {
   return !connection?.saveData && !SLOW_LINES.has(connection?.effectiveType)
 }
 
-/**
- * Reads the default list of each module in `modules` (skipping `except`, the
- * one on screen) one after another; failures are ignored, the page reads
- * again when opened.
- */
+/** Reads the default list of each module in `modules` (skipping `except`, the one on screen) one after another; failures are ignored, the page reads again when opened. */
 export async function warmLists(
   modules,
   { except = null, warmers = WARMERS } = {},
@@ -125,11 +121,7 @@ export async function warmLists(
 }
 
 let scheduled = false
-/**
- * Once per page load: after the first route and an idle slot, warms the lists
- * of the module keys `modules()` returns, except the one `current()` names
- * (both read at that moment).
- */
+/** Once per page load: after the first route and an idle slot, warms the lists of the module keys `modules()` returns, except the one `current()` names (both read at that moment). */
 export function warmListsAfterFirstRoute(router, modules, current) {
   if (scheduled) return
   scheduled = true

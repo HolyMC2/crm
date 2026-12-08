@@ -22,8 +22,6 @@ export function hojaOf(value) {
   return typeof value === 'string' && HOJAS.includes(value) ? value : ''
 }
 
-// ── Datos de tu negocio ─────────────────────────────────────────────────────
-
 export const NEGOCIO_FIELDS = Object.freeze([
   'telefono',
   'correo',
@@ -48,8 +46,7 @@ export function negocioDraft(datos = {}) {
 
 const trimmed = (source, field) => String(source?.[field] ?? '').trim()
 
-/** What changed since the read. The server keeps every field left out and
- *  clears one sent empty; the address merges with the stored one. */
+/** What changed since the read. */
 export function negocioChanges(form, datos = {}) {
   const changes = {}
   for (const field of NEGOCIO_FIELDS) {
@@ -118,8 +115,6 @@ export async function uploadLogo(file, company) {
   return data.message.file_url
 }
 
-// ── Un producto (sin Mercado) ───────────────────────────────────────────────
-
 // Before the first product the owner answers Abordo's catalog decisions (series,
 // lots, unit, variants, cost, codes): they cannot change once there are sales,
 // and Abordo refuses the product until they are answered.
@@ -167,8 +162,6 @@ export function crearProducto({ nombre, precio, codigoBarras }) {
   })
 }
 
-// ── Invitar a alguien ───────────────────────────────────────────────────────
-
 export const ENTREGAS = Object.freeze(['correo', 'whatsapp', 'enlace'])
 
 export function loadInvitar() {
@@ -211,8 +204,6 @@ export function inviteProblems(form, opciones = {}) {
     problems.perfil = t('Choose their puesto.')
   return problems
 }
-
-// ── La lista completa ───────────────────────────────────────────────────────
 
 export function loadTodos() {
   return call(`${PASOS}.hoy.todos`)

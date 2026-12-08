@@ -569,7 +569,6 @@ const LISTS_KEY = 'muelle:precios:listas'
 const MAX_FETCH_PAGES = 20
 const MAX_IMPORT = 300
 
-// ── boot ──────────────────────────────────────────────────────────────
 const boot = ref(null)
 const bootProblem = ref('')
 const listNames = computed(() =>
@@ -616,7 +615,6 @@ const bootState = computed(() => {
   return null
 })
 
-// ── where the page starts and goes back to ────────────────────────────
 const mode = ref({ kind: 'view' })
 const sourceInfo = ref(null)
 const returnTarget = computed(() => safeReturn(route.query.return_to))
@@ -682,7 +680,6 @@ const desktopTitle = computed(() =>
     : 'Precios',
 )
 
-// ── views and filters ─────────────────────────────────────────────────
 const view = ref('')
 const counts = ref({})
 const search = ref('')
@@ -799,7 +796,6 @@ function toggleList(name) {
   rememberLists()
 }
 
-// ── typing prices in a row ────────────────────────────────────────────
 // In a price field, Tab, Enter and ↓ go to the next price on the page and
 // Shift+Tab, Shift+Enter and ↑ to the one before, skipping the buttons
 // between them. Enter on the last one goes to «Revisar y guardar».
@@ -858,7 +854,6 @@ function onPriceKey(event) {
   }
 }
 
-// ── rows ──────────────────────────────────────────────────────────────
 // Every product the page has read stays known (code → row), so a draft on a
 // product that left the view still reviews and saves.
 const known = reactive(new Map())
@@ -1013,7 +1008,6 @@ const emptyText = computed(() => {
   }
 })
 
-// ── drafts, «Sigue igual» and their OKs ────────────────────────────────
 const drafts = reactive(new Map())
 const acks = reactive(new Set())
 const keep = reactive(new Set())
@@ -1153,7 +1147,6 @@ function beforeUnload(event) {
   if (drafts.size || keep.size) event.preventDefault()
 }
 
-// ── selection and bulk rules ──────────────────────────────────────────
 const seleccion = useSeleccion({
   max: 200,
   onLimit: (max) =>
@@ -1229,7 +1222,6 @@ function setRounding(value) {
   }
 }
 
-// ── actions (the bolt) ────────────────────────────────────────────────
 const exporting = ref(false)
 const fileInput = ref(null)
 const canWrite = computed(() => Boolean(boot.value?.can_write))
@@ -1436,7 +1428,6 @@ async function onFile(event) {
   }
 }
 
-// ── history ───────────────────────────────────────────────────────────
 const historyOpen = ref(false)
 const historyMounted = ref(false)
 const historyItem = ref('')
@@ -1446,7 +1437,6 @@ function openHistory(code) {
   historyOpen.value = true
 }
 
-// ── review and save ───────────────────────────────────────────────────
 const reviewOpen = ref(false)
 const reviewMounted = ref(false)
 const saving = ref(false)
@@ -1528,7 +1518,6 @@ async function showFailed() {
     ?.scrollIntoView({ block: 'start', behavior: 'smooth' })
 }
 
-// ── start ─────────────────────────────────────────────────────────────
 const scroller = ref(null)
 async function start() {
   boot.value = null

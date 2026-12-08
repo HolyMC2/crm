@@ -272,7 +272,6 @@ watch(
   { immediate: true },
 )
 
-// ── the pool ──────────────────────────────────────────────────────────────────
 const pool = createResource({
   url: 'doco_marketing.api.social_evergreen.get_evergreen_pool',
   makeParams: () => ({ shop: shop.value || undefined }),
@@ -290,7 +289,6 @@ const rows = computed(() => {
   )
 })
 
-// ── actions (backend enforces manager + branch + eligibility regardless) ────────
 const busy = ref('')
 
 async function recycleNow(row) {

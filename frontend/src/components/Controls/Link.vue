@@ -186,7 +186,7 @@ function stripHtml(html) {
 }
 
 // The doctype and filters watchers both fire at mount with the same query:
-// one request (SPEC §4: no API called twice for one render).
+// one request.
 let lastQuery = null
 function reload(val, force = false) {
   if (!props.doctype) return

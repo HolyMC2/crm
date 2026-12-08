@@ -1,10 +1,4 @@
-"""«Agendar cita» in the WhatsApp chat (Citas en línea, doco.citas).
-
-«Send booking link» sends the shop's published «Agendar cita» WhatsApp Flow with today's
-services and free times frozen into it, through the outbox like any reply (same fence,
-24 h window, suppression and account checks). Without a published flow it sends the /citas
-link as text. «Book appointment» opens Agenda's staff booking with the chat's contact.
-"""
+"""«Agendar cita» in the WhatsApp chat (Citas en línea, doco.citas)."""
 
 import frappe
 from frappe import _

@@ -1,8 +1,4 @@
-"""Finite visitor capabilities over the existing customer conversation runtime.
-
-Capabilities authorize only one channel/session. No staff impersonation, identity
-merge, consent claim, model, remote transport or transaction boundary lives here.
-"""
+"""Finite visitor capabilities over the existing customer conversation runtime."""
 
 import hashlib
 import hmac
@@ -202,11 +198,7 @@ def _expiry(value):
 
 
 def _scrub_diagnostics():
-	"""Discard visitor request material after validation, including cached JSON.
-
-	Frappe's error sanitizer does not recognize 'capability'. This does not
-	replace raw validation or claim to protect failures before RPC dispatch.
-	"""
+	"""Discard visitor request material after validation, including cached JSON."""
 	form = getattr(frappe.local, "form_dict", None)
 	if form is not None:
 		for key in tuple(form):
@@ -225,11 +217,7 @@ def _scrub_diagnostics():
 
 
 def _guest(fn=None, *, scrub_after=True):
-	"""Static HTTP errors preserve request rollback without secret snapshots.
-
-	Frappe handles HTTPException directly, skipping generic Error Log/Sentry
-	traceback snapshots (which otherwise include RPC argument frame locals).
-	"""
+	"""Static HTTP errors preserve request rollback without secret snapshots."""
 	if fn is None:
 		return lambda function: _guest(function, scrub_after=scrub_after)
 
@@ -287,11 +275,7 @@ def _guest(fn=None, *, scrub_after=True):
 
 @_guest(scrub_after=False)
 def prepare_request():
-	"""Fixed before-request hook, before Frappe's OAuth/API authentication.
-
-	Normal RPC JSON contains no credential. Keep only its hash in an opaque,
-	exact-request context; never create a staff principal or accept body tokens.
-	"""
+	"""Fixed before-request hook, before Frappe's OAuth/API authentication."""
 	request = getattr(frappe.local, "request", None)
 	method = _VISITOR_PATHS.get(getattr(request, "path", None))
 	if not method:
@@ -376,9 +360,7 @@ def file_kind(content):
 
 
 def file_problem(content, mime):
-	"""Why a file whose bytes say `mime` cannot be stored as it is, or None: a photo that does not open
-	whole or has too many pixels, a PDF that does not open or carries scripts (what Frappe's File checks
-	when it stores and strips a photo, asked before anything is stored)."""
+	"""Why a file whose bytes say `mime` cannot be stored as it is, or None: a photo that does not open whole or has too many pixels, a PDF that does not open or carries scripts (what Frappe's File checks when it stores and strips a photo, asked before anything is stored)."""
 	try:
 		if mime == "application/pdf":
 			from frappe.utils.pdf import pdf_contains_js
@@ -396,10 +378,7 @@ def file_problem(content, mime):
 
 
 def _post_upload(arguments):
-	"""Exact Guest multipart: these form fields once each and one part «file»; → the file's bytes.
-
-	The part's name and declared type are ignored; its size is checked before anything is stored.
-	"""
+	"""Exact Guest multipart: these form fields once each and one part «file»; → the file's bytes."""
 	_no_store()
 	_request_authority()
 	request = getattr(frappe, "request", None)
@@ -631,8 +610,7 @@ def configure_channel(
 	expected_modified: str | None = None,
 	allow_attachments: bool | int | str | None = None,
 ):
-	"""Create or change a channel. `allow_attachments` (visitors may send photos and PDF): None keeps
-	it, a new channel takes them."""
+	"""Create or change a channel."""
 	_no_store()
 	_manager()
 	label, profile, public_origin = _short(label), _short(profile), _origin(public_origin)
@@ -705,8 +683,7 @@ def _flag(value):
 
 
 def set_attachments(channel_id, allow):
-	"""The owner's switch «Clientes pueden mandar fotos y PDF» on one channel (a manager's change,
-	from the reading settings or the owner's assistant). → the channel's configuration."""
+	"""The owner's switch «Clientes pueden mandar fotos y PDF» on one channel (a manager's change, from the reading settings or the owner's assistant)."""
 	_manager()
 	_channel(channel_id, active=False)
 	_require(frappe.db.has_column(CHANNEL, "allow_attachments"), "This site has not been updated yet.")
@@ -953,8 +930,7 @@ def _existing_file(key, session, request_id, digest):
 
 
 def _insert_file(session, conversation, request_id, content, mime, digest, generation):
-	"""The visitor's file as a private File held by its own message (stored before the message, so
-	the message's validation finds it and no comment lands on a message that does not exist yet)."""
+	"""The visitor's file as a private File held by its own message (stored before the message, so the message's validation finds it and no comment lands on a message that does not exist yet)."""
 	key = _key(1, session.channel, session.peer_id, "Incoming", request_id)
 	kind, extension = FILE_KINDS[mime]
 	saved = frappe.get_doc(
@@ -993,8 +969,7 @@ def _insert_file(session, conversation, request_id, content, mime, digest, gener
 
 
 def message_file(name, *, channel, peer_id, session=None):
-	"""(bytes, type) of the file a visitor sent in one message of this channel and peer (and this
-	session when given); denied for anything else."""
+	"""(bytes, type) of the file a visitor sent in one message of this channel and peer (and this session when given); denied for anything else."""
 	_hex(name)
 	row = frappe.db.get_value(
 		MESSAGE,
@@ -1050,11 +1025,7 @@ def file_response(content, mime, *, cache="private, no-store"):
 
 
 def _notify_message(conversation, actor=None):
-	"""ID-only after-commit hint to current authorized owner/execution actor.
-
-	Unowned staff queues keep their bounded authorized polling fallback; there
-	is no account/global room broadcast or enumeration of potential listeners.
-	"""
+	"""ID-only after-commit hint to current authorized owner/execution actor."""
 	from crm.api import conversations as control
 
 	doc = control._load(conversation)
@@ -1158,8 +1129,7 @@ def media(channel_id: JSONValue, message_id: JSONValue):
 
 
 def purge_old_files():
-	"""Daily: a visitor's photo or PDF older than FILE_DAYS leaves the site and its message keeps no file
-	(the thread shows what it was), unless an app's record still points at it (FILE_IN_USE_HOOK)."""
+	"""Daily: a visitor's photo or PDF older than FILE_DAYS leaves the site and its message keeps no file (the thread shows what it was), unless an app's record still points at it (FILE_IN_USE_HOOK)."""
 	if not _has_file_columns():
 		return
 	cutoff = now_datetime() - timedelta(days=FILE_DAYS)
@@ -1268,9 +1238,7 @@ def _https(value):
 
 
 def _card(value):
-	"""A product card the visitor sees in the transcript: plain strings and https URLs.
-	Which hosts and files may appear is the outbox's check (outbox_media); this is the
-	transcript's own shape."""
+	"""A product card the visitor sees in the transcript: plain strings and https URLs."""
 	_require(isinstance(value, dict) and {"title", "button"} <= set(value) <= CARD_FIELDS)
 	for key, maximum, required in (("title", 80, True), ("detail", 80, False), ("button", 20, True)):
 		item = value.get(key, "")
@@ -1283,8 +1251,7 @@ def _card(value):
 
 
 def validate_payload(payload, *, account_id, peer_id):
-	"""Pure finite local payload (text, or a Bot's product card with its caption text);
-	canonical bytes shared with native outbox."""
+	"""Pure finite local payload (text, or a Bot's product card with its caption text); canonical bytes shared with native outbox."""
 	try:
 		_hex(account_id)
 		_hex(peer_id)

@@ -60,10 +60,7 @@ export function decisionText(line) {
   return 'Esperaría revisión de un gerente.'
 }
 
-/**
- * What a tool still lacks on this shop, in the owner's words: an unavailable tool's
- * blocker or an available tool's note («Cobrar en línea» with no online payment).
- */
+/** What a tool still lacks on this shop, in the owner's words: an unavailable tool's blocker or an available tool's note («Cobrar en línea» with no online payment). */
 export function toolLimits(tools) {
   return (tools || [])
     .map((tool) => ({
@@ -75,10 +72,7 @@ export function toolLimits(tools) {
     .filter((line) => line.text)
 }
 
-/**
- * What the assistant already keeps to itself on this shop, one chip per kind
- * («38 proveedores»), with a few of the names for the chip's title.
- */
+/** What the assistant already keeps to itself on this shop, one chip per kind («38 proveedores»), with a few of the names for the chip's title. */
 export function reservedChips(reserved) {
   return Object.entries(reserved?.auto || {})
     .filter(([, row]) => row?.count)

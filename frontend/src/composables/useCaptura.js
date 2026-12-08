@@ -14,10 +14,10 @@ import {
   fitWithin,
 } from '@/components/ui/imageFiles'
 
-// «Capturar documento» (ARC-S2.6): a worker drops a quote, invoice, ticket or
-// transfer receipt; the books capture pipeline reads it and the shell review
-// turns it into a DRAFT record. Pure helpers live here so the button, the
-// review page and the tests share them.
+// «Capturar documento»: a worker drops a quote, invoice, ticket or transfer
+// receipt; the books capture pipeline reads it and the shell review turns it
+// into a DRAFT record. Pure helpers live here so the button, the review page
+// and the tests share them.
 
 function tr(message, replace, context) {
   if (typeof window !== 'undefined' && typeof window.__ === 'function')
@@ -93,10 +93,7 @@ const capturaBootCache = createModuleBoot('captura', () => capturaApi('boot'), {
   failed: () => ({ targets: {}, companies: [], failed: true }),
 })
 export const capturaBoot = capturaBootCache.boot
-/**
- * Companies, default company, the targets this user may create (D9), labels
- * and upload limits, kept like the shell boot (utils/moduleBoot.js).
- */
+/** Companies, default company, the targets this user may create (D9), labels and upload limits, kept like the shell boot (utils/moduleBoot.js). */
 export const loadCapturaBoot = capturaBootCache.load
 
 /** The caller's targets (preference order) that this user may create. */
@@ -148,13 +145,7 @@ export function isHeic(file) {
   )
 }
 
-/**
- * A HEIC photo that still arrives goes up as the JPEG the capture reads: the
- * kit's canvas steps (imageFiles: upright, at most MAX_SIDE on its long side).
- * Not prepareImage itself, which keeps the original when the JPEG is not
- * lighter: a small HEIC would travel as HEIC. A browser that cannot decode it
- * keeps the file, and the server says how to send it.
- */
+/** A HEIC photo that still arrives goes up as the JPEG the capture reads: the kit's canvas steps (imageFiles: upright, at most MAX_SIDE on its long side). */
 export async function heicAsJpeg(
   file,
   { decode = decodeImage, canvas = canvasOf, blobOf = canvasBlob } = {},
@@ -188,10 +179,7 @@ export async function heicAsJpeg(
   }
 }
 
-/**
- * Router location of the review page. `returnTo` is a full local path
- * (`/crm/compras?…`); an unsafe one is dropped rather than forwarded.
- */
+/** Router location of the review page. */
 export function capturaRoute(
   name,
   { doctype, returnTo, returnLabel, duplicate = false } = {},
@@ -222,16 +210,7 @@ export function capturaReturn(query = {}) {
   }
 }
 
-/**
- * Where the created draft opens: always in this SPA, as a router location
- * without the `/crm` base. The engine names the shell page (`/crm/…`: Compras,
- * Gastos, a cobro or pago, Documentos' record of a póliza); a Desk route
- * (`/app/…`, `/desk/…`) from an engine older than those opens Documentos'
- * record of the draft's doctype instead. The location carries the original
- * return_to/label so the worker can go back, and the capture it came from
- * (`captura`): the record then stays put after its own decisions instead of
- * returning to a page that does not list it. Anything else: null.
- */
+/** Where the created draft opens: always in this SPA, as a router location without the `/crm` base. */
 export function draftTarget(created, { returnTo, returnLabel, capture } = {}) {
   const route = draftPath(created)
   if (!route) return null
@@ -290,11 +269,7 @@ export function captureStatus(review) {
 function round2(value) {
   return Math.round((Number(value) || 0) * 100) / 100
 }
-/**
- * The totals check in plain words: lines + shipping + tax - discount against
- * what the document says. `matches` comes from the server (it tolerates $1 and totals
- * written without tax); null means there was no document total to compare.
- */
+/** The totals check in plain words: lines + shipping + tax - discount against what the document says. */
 export function totalsSummary(totals) {
   const t = totals || {}
   const lines = round2(t.lines)
@@ -339,11 +314,7 @@ export function totalsSummary(totals) {
   }
 }
 
-/**
- * A decided payment as one plain fact beside the totals (not a check): pending
- * because the worker said so (in the note or with «No») or the paper does, or
- * paid. '' otherwise.
- */
+/** A decided payment as one plain fact beside the totals (not a check): pending because the worker said so (in the note or with «No») or the paper does, or paid. */
 export function settlementText(settlement, format = (n) => String(n)) {
   const s = settlement || {}
   if (s.state === 'pending') {
@@ -359,13 +330,7 @@ export function settlementText(settlement, format = (n) => String(n)) {
   return s.amount ? `${paid} · ${format(s.amount)}` : paid
 }
 
-/**
- * What Surtir shows of a product, beside an assigned line: what the shop paid
- * last (and how far this price is from it) and what it sells for, with the
- * margin at this price. Both are in the company's currency
- * (`line.prices_currency`); a document in another one (`line.compare` false)
- * shows them without a change or a margin. Null when the line has neither.
- */
+/** What Surtir shows of a product, beside an assigned line: what the shop paid last (and how far this price is from it) and what it sells for, with the margin at this price. */
 export function linePriceFacts(
   line,
   { format = (n) => String(n), day = (d) => String(d).slice(0, 10) } = {},
@@ -401,10 +366,7 @@ export function linePriceFacts(
   return { last, sells }
 }
 
-/**
- * This worker's captures with no draft yet (newest first), for the pages
- * whose records they draft: leaving a review must not strand its capture.
- */
+/** This worker's captures with no draft yet (newest first), for the pages whose records they draft: leaving a review must not strand its capture. */
 export async function loadPendingCaptures(targets) {
   const rows = await capturaApi('pending', { targets })
   return Array.isArray(rows) ? rows : []

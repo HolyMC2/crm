@@ -1,25 +1,4 @@
-"""Who an incoming call rings: the rule a manager picks in Bandeja de clientes > Llamadas.
-
-Rules (CRM Inbox Settings `call_ring_rule`):
-- «shift»: the people who sell and are at work right now at the number's shop, each on
-  their own device (CRM Telephony Agent `call_receiving_device`; «in Muelle» when they
-  never set one), plus the people on the number marked `ring_always`. At work means on
-  shift or checked in, as the site's attendance app says through the `crm_call_at_work`
-  hook. Sells means holding a CRM sales role (`SELL_ROLES`) with an area (department, else
-  designation) that the manager did not take off the line (`call_ring_skip_areas`).
-- «list»: everyone on the number (CRM Telephony Agent with that `twilio_number`).
-
-An empty rule is the default: «shift» on a site that keeps shifts, «list» elsewhere.
-Under «shift», when nobody who sells is at work, or the site keeps no shifts, the
-fallback applies (`call_ring_fallback`): «list» rings everyone on the number, «message»
-rings only the always-ring people and then the caller hears the message.
-
-The hook returns, for `at_work(now=, listed=, team_only=)`:
-  {"kept": bool,                    # the site keeps shifts or check-ins
-   "team": [{"user", "area", "area_label"}],   # active staff at the number's shop
-   "at_work": [{"user", "shift", "checked_in"}]}  # at work now; shift «9-15», checked_in «9:02»
-or None when it keeps no staff records. `choose` is pure; `plan` reads the site.
-"""
+"""Who an incoming call rings: the rule a manager picks in Bandeja de clientes > Llamadas."""
 
 from __future__ import annotations
 
@@ -36,9 +15,6 @@ FALLBACKS = (LIST, MESSAGE)
 SELL_ROLES = ("Sales User", "Sales Manager")
 DEFAULT_DEVICE = "Computer"
 NOBODY_USERS = ("Administrator", "Guest")
-
-
-# ── pure ────────────────────────────────────────────────────────────────────
 
 
 def areas_of(value) -> set[str]:
@@ -77,14 +53,7 @@ def choose(
 	kept: bool,
 	skip_areas: set,
 ) -> dict:
-	"""Who rings and why.
-
-	`listed`: the people on the number, in order; `always`: those of them marked to ring
-	on every call; `team`: {user: area} of the staff at the number's shop; `at_work`: the
-	hook's rows; `sellers`: users holding a sales role.
-
-	Returns {"rule", "mode": list|shift|fallback, "because": ""|nobody|no_shifts,
-	"fallback", "ring": [user], "on_shift": [user], "why": {user: {...}}}."""
+	"""Who rings and why."""
 	out = {
 		"rule": rule,
 		"mode": LIST,
@@ -160,17 +129,13 @@ def parse_log(value) -> dict | None:
 	}
 
 
-# ── site ────────────────────────────────────────────────────────────────────
-
-
 def _provider():
 	paths = frappe.get_hooks(HOOK) or []
 	return frappe.get_attr(paths[-1]) if paths else None
 
 
 def staff(now=None, listed=(), team_only=False) -> dict | None:
-	"""The hook's answer, or None: no attendance app, or it failed (the line keeps
-	ringing the list rather than nobody)."""
+	"""The hook's answer, or None: no attendance app, or it failed (the line keeps ringing the list rather than nobody)."""
 	fn = _provider()
 	if not fn:
 		return None
@@ -199,9 +164,7 @@ def sellers_among(users) -> set:
 
 
 def devices(users) -> dict:
-	"""{user: {call_receiving_device, sip_username, agent_mobile, mobile_no}} for people who
-	ring without being on the number; «in Muelle» for whoever never set a device. Raw SQL:
-	Twilio's webhook runs as Guest."""
+	"""{user: {call_receiving_device, sip_username, agent_mobile, mobile_no}} for people who ring without being on the number; «in Muelle» for whoever never set a device."""
 	users = [u for u in users if u]
 	if not users:
 		return {}
@@ -234,10 +197,7 @@ def settings_values(settings) -> dict:
 
 
 def plan(number, *, settings=None, now=None, owners=None, rule=None, fallback=None, skip=None) -> dict:
-	"""Who a call to `number` rings now, with each person's device (`owners`).
-
-	`rule`, `fallback` and `skip` override the stored settings (the settings page asks
-	what an unsaved choice would do)."""
+	"""Who a call to `number` rings now, with each person's device (`owners`)."""
 	from crm.integrations.twilio.twilio_handler import get_twilio_number_owners
 
 	values = settings_values(settings)
@@ -272,9 +232,7 @@ def plan(number, *, settings=None, now=None, owners=None, rule=None, fallback=No
 
 
 def may_ring(user: str) -> bool:
-	"""Whether the line may ring `user` while they are at work: the rule is «shift» and they
-	sell in an area that answers. Their browser then gets an incoming-calls token even
-	without a number of their own."""
+	"""Whether the line may ring `user` while they are at work: the rule is «shift» and they sell in an area that answers."""
 	if not user or user in NOBODY_USERS:
 		return False
 	from crm import inbox

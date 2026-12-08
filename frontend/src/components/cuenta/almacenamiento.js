@@ -44,13 +44,7 @@ function blockOffer(answer) {
   }
 }
 
-/**
- * The card: «Tienes 4.2 de 15 GB», what the plan includes and the extra bought,
- * a reduction Boat scheduled (the day it lands, and why it waits), the block on
- * sale and its price, and which of «Agregar» / «Quitar espacio» / «Cancelar la
- * reducción programada» / «Ver planes» it offers. Space already bought can be lowered or kept
- * even while Boat sells no more. null for an answer that is not Boat's state.
- */
+/** The card: «Tienes 4.2 de 15 GB», what the plan includes and the extra bought, a reduction Boat scheduled (the day it lands, and why it waits), the block on sale and its price, and which of «Agregar» / «Quitar espacio» / «Cancelar la reducción programada» / «Ver planes» it offers. */
 export function storageCard(answer, now = new Date()) {
   if (!hasSpace(answer)) return null
   const used = answer.used_gb
@@ -129,12 +123,7 @@ export function storageCard(answer, now = new Date()) {
   }
 }
 
-/**
- * The sheet's title for a target (extra blocks in total), against the blocks
- * held today and a reduction already scheduled (`planned`, when it differs):
- * «Agregar 10 GB», «Quitar 10 GB», «Bajar a 10 GB extra», «Cancelar la
- * reducción programada».
- */
+/** The sheet's title for a target (extra blocks in total), against the blocks held today and a reduction already scheduled (`planned`, when it differs): «Agregar 10 GB», «Quitar 10 GB», «Bajar a 10 GB extra», «Cancelar la reducción programada». */
 export function storageTitle(blockGb, blocks, target, planned = blocks) {
   const scheduled = Number.isInteger(planned) && planned !== blocks
   if (target > blocks) return t('Add {0} GB', [gb((target - blocks) * blockGb)])
@@ -150,10 +139,7 @@ export function quoteFor(quote, target) {
   return quote?.ok === true && quote.blocks_target === target
 }
 
-/**
- * What «Confirmar» does with Boat's quote, in the verb its toast repeats.
- * null when nothing changes.
- */
+/** What «Confirmar» does with Boat's quote, in the verb its toast repeats. null when nothing changes. */
 export function storageAction(quote, now = new Date()) {
   if (!quote || quote.ok !== true || !quote.changed) return null
   const extra = Number(quote.extra_gb) || 0
@@ -183,11 +169,7 @@ export function storageAction(quote, now = new Date()) {
   return null
 }
 
-/**
- * Boat's quote as the sheet reads it: today's charge and on which invoice
- * (else «Hoy no se cobra nada»), when the space changes, what the extra space
- * costs a month from then, and the consent the button gives.
- */
+/** Boat's quote as the sheet reads it: today's charge and on which invoice (else «Hoy no se cobra nada»), when the space changes, what the extra space costs a month from then, and the consent the button gives. */
 export function storageQuoteView(quote, now = new Date()) {
   if (!quote || quote.ok !== true) return null
   if (!quote.changed)

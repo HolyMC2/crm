@@ -21,8 +21,7 @@ def check_equipo_permission() -> bool:
 
 
 def can_invite() -> bool:
-	"""Abordo's invitation (every puesto but a technician, who is added in Equipo):
-	the owner, where Abordo is installed. `abordo.api.invitar_usuario` checks again."""
+	"""Abordo's invitation (every puesto but a technician, who is added in Equipo): the owner, where Abordo is installed."""
 	return "abordo" in frappe.get_installed_apps() and "System Manager" in frappe.get_roles()
 
 

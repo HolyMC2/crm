@@ -201,10 +201,7 @@ def change_deal_pipeline(name: str, values: dict, modified: str):
 
 @frappe.whitelist()
 def get_deal_amounts(names: list | str):
-	"""The metric contract per deal (docs/CRM_METRIC_CONTRACT.md), in each deal's currency.
-
-	Rows the actor cannot read are absent; restricted amount fields fail closed.
-	"""
+	"""The metric contract per deal, in each deal's currency."""
 	from crm.pipeline.queries.stages import contract_info, deal_amounts
 
 	names = frappe.parse_json(names) if isinstance(names, str) and names.startswith("[") else names

@@ -19,8 +19,6 @@ function tr(message, replace, context = CTX) {
   )
 }
 
-// ── the calls ────────────────────────────────────────────────────────────
-
 /** Lists and objects travel as JSON text, a switch as 1 or 0; what is undefined is not sent. */
 export function wire(args) {
   const out = {}
@@ -64,15 +62,7 @@ export function isDenied(error) {
   return error?.exc_type === 'PermissionError' || error?.status === 403
 }
 
-/**
- * The page's state over the server's answers. A tap paints at once (`paint`
- * edits the page in place), its call goes after the calls before it, and the
- * newest answer replaces the whole page. A refusal puts the page back as the
- * server last said it and leaves the server's reason under `key`.
- *
- * `page` is a ref of the home answer, `errors` a reactive `{ key: reason }`,
- * `busy` a ref of how many writes are on their way.
- */
+/** The page's state over the server's answers. */
 export function createWriter({ page, errors, busy, onAnswer }) {
   let truth = clone(page.value)
   let latest = 0
@@ -110,8 +100,6 @@ export function createWriter({ page, errors, busy, onAnswer }) {
 
 const clone = (value) =>
   value === undefined ? undefined : JSON.parse(JSON.stringify(value))
-
-// ── the words of each choice ─────────────────────────────────────────────
 
 // What goes first on a list sized in minutes (day_plan.RULES, in its order).
 export const ruleOptions = () => [
@@ -174,8 +162,6 @@ export const ownProofOptions = () => [
 
 export const treatmentLabel = (value) =>
   treatmentOptions().find((option) => option.value === value)?.label || ''
-
-// ── sizes ────────────────────────────────────────────────────────────────
 
 // The server's bounds (day_plan MIN_MINUTES / MAX_MINUTES, plan_dia
 // MIN_PRODUCTS / MAX_PRODUCTS) and its proposal for a shop that never chose.
@@ -256,15 +242,10 @@ export function amountText(value) {
   return new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 }).format(n)
 }
 
-// ── a person's day ───────────────────────────────────────────────────────
-
 // A long list still reads as a bar: past this many, each mark is a share.
 const MARKS = 24
 
-/**
- * The marks of a person's day, in order: what matched, what did not, what
- * they skipped, what is left. One mark a product up to MARKS, a share past it.
- */
+/** The marks of a person's day, in order: what matched, what did not, what they skipped, what is left. */
 export function progressMarks(today) {
   if (!today || typeof today !== 'object') return []
   const total = Math.max(0, Number(today.total) || 0)
@@ -293,13 +274,7 @@ export function progressMarks(today) {
 export const pauseWords = (date) =>
   tr('Paused until {0}', [formatDate(date, { relative: false })])
 
-/**
- * What a person's closed row says. `kind`:
- * `progress` (today's list: `figure` «5 de 13» and `marks`), `blocked` (the
- * server's reason their store cannot be counted), `state` (a word: «Descansa»,
- * the pause, «Sin lista hoy», or the size of the list the proposal gives
- * them) and `off` (does not count: the name alone).
- */
+/** What a person's closed row says. */
 export function personLine(person, { on } = {}) {
   if (!person?.counts) return { kind: 'off', text: '' }
   if (person.blocked) return { kind: 'blocked', text: person.blocked }
@@ -322,11 +297,7 @@ export function personLine(person, { on } = {}) {
 /** Initials for the grey disc. */
 export const initialsOf = (name) => initials(name || '')
 
-/**
- * The product groups a row of chips offers: the first level, plus any deeper
- * group already chosen (`picked`), so a choice made elsewhere can be seen and
- * undone here.
- */
+/** The product groups a row of chips offers: the first level, plus any deeper group already chosen (`picked`), so a choice made elsewhere can be seen and undone here. */
 export function groupChoices(groups, picked = []) {
   const chosen = new Set(picked)
   const known = new Set()
@@ -342,14 +313,7 @@ export function groupChoices(groups, picked = []) {
   return out
 }
 
-// ── the page ─────────────────────────────────────────────────────────────
-
-/**
- * «Encender»: the proposal as the page shows it becomes the plan. The shown
- * minutes, rules and days are sent (a shop that never chose has none stored),
- * and everyone the page shows counting. Differences go only from someone who
- * sees the shop's money: the server keeps the stored choice for the rest.
- */
+/** «Encender»: the proposal as the page shows it becomes the plan. */
 export function turnOnArgs(home) {
   const settings = home?.settings || {}
   return {
@@ -370,10 +334,7 @@ const QUEUES = [
   ['revision', '/scan/conteo/revision', () => tr('Review')],
 ]
 
-/**
- * «N por decidir»: one row for each Escáner queue that holds rows, with the
- * way back to this page. Two rows name their queue; one needs no name.
- */
+/** «N por decidir»: one row for each Escáner queue that holds rows, with the way back to this page. */
 export function decideRows(decide, back = '/crm/inventario/conteos') {
   const rows = QUEUES.filter(([key]) => Number(decide?.[key]) > 0).map(
     ([key, path, name]) => ({
@@ -390,10 +351,7 @@ export function decideRows(decide, back = '/crm/inventario/conteos') {
   }))
 }
 
-/**
- * Cajas del día: one row for each recorrido whose artículos wait for two
- * reviews in Escáner, with the way back to this page.
- */
+/** Cajas del día: one row for each recorrido whose artículos wait for two reviews in Escáner, with the way back to this page. */
 export function cajasRows(cajas, back = '/crm/inventario/conteos') {
   return (cajas?.waiting || []).map((w) => ({
     key: `cajas:${w.recorrido}`,

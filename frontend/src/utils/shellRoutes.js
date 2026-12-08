@@ -28,11 +28,7 @@ export function sourceHref(doctype, name) {
     ? `/crm/contactos/${source}/${encodeURIComponent(name)}`
     : '/crm/contactos'
 }
-/**
- * A local /crm URL to resume, or `fallback` for anything else. Callers that
- * know the boot pass the first module the worker can open; without one, /crm
- * lets the server land the worker on their first module.
- */
+/** A local /crm URL to resume, or `fallback` for anything else. */
 export function safeIntendedRoute(value, fallback = '/crm') {
   if (typeof value !== 'string' || /[\\\r\n]/.test(value)) return fallback
   try {
@@ -106,11 +102,7 @@ export function recoveryModule(intended) {
 export function recoveryReady(module, boot) {
   return module === 'cuenta' ? cuentaAllowed(boot) : moduleEnabled(boot, module)
 }
-/**
- * Whether the shell refuses the module a route belongs to, and the provider's
- * reason. The not-permitted screen answers for itself; Ventas routes are
- * refused by the router into that screen.
- */
+/** Whether the shell refuses the module a route belongs to, and the provider's reason. */
 export function moduleRefusal(route, key, { boot, error }) {
   if (route?.meta?.recovery || key === 'ventas') return null
   // The account pages guard themselves from the boot; a boot that never came

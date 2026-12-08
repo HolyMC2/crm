@@ -1,15 +1,7 @@
 # Copyright (c) 2026, Frappe Technologies Pvt. Ltd. and contributors
 # For license information, please see license.txt
 
-"""Starter templates for CRM forms.
-
-A template pre-fills a new form (fields, texts, route, after-submit defaults) so
-an author starts from something that already works instead of a blank canvas.
-Texts are generic: the business name is the `{business}` token, filled from the
-site's own data when the public page renders (see `settings.business_name`).
-Visitor-facing texts are written in the form's language, not the author's UI
-language — the people filling the form are the audience.
-"""
+"""Starter templates for CRM forms."""
 
 import frappe
 from frappe import _
@@ -197,8 +189,7 @@ def _preview_fields(spec: dict) -> list[tuple[str, bool]]:
 
 
 def _layout_rows(document_type: str, sections: list[dict], lang: str) -> list[dict]:
-	"""Web Form rows (Section/Column breaks + fields) for a template layout. A field
-	the target doesn't offer on this site is skipped rather than failing the create."""
+	"""Web Form rows (Section/Column breaks + fields) for a template layout."""
 	from crm.api.form import _mappable_fields
 
 	catalog = {f["fieldname"]: f for f in _mappable_fields(document_type)}

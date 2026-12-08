@@ -1,20 +1,7 @@
 # Copyright (c) 2026, Doco and contributors
 # For license information, please see license.txt
 
-"""A deal's next step: schedule, snooze, reschedule and complete it.
-
-The next step is the deal's earliest open CRM Task; the crm/pipeline hooks mirror
-it onto CRM Deal ``next_activity_*``. Every write here goes through CRM Task, so
-the list, the board, Hoy and Deal 360 read one truth.
-
-Rules the seller relies on:
-- A new step defaults to tomorrow 10:00 (site time) and to the deal's owner.
-- Snooze moves the current step by whole days from today or its date, whichever
-  is later, keeping its clock; a deal without a step gets a dated one.
-- Complete closes the current step, leaves the outcome on the deal's timeline and
-  schedules the next one in the same request.
-- A step changed by someone else since it was read is refused, never overwritten.
-"""
+"""A deal's next step: schedule, snooze, reschedule and complete it."""
 
 import datetime
 
@@ -149,12 +136,7 @@ BULK_CAP = 200
 
 
 def schedule_many(deals: list[str], *, title: str, at: str, activity_type: str | None = None) -> dict:
-	"""«Programar seguimiento» for many deals at once (the list's «Sin seguimiento» queue).
-
-	Each open deal without a step gets one, assigned to its own owner. A deal that
-	is closed, already has a step or cannot be changed is skipped with the reason,
-	never failing the others.
-	"""
+	"""«Programar seguimiento» for many deals at once (the list's «Sin seguimiento» queue)."""
 	title = (title or "").strip()
 	if not title:
 		frappe.throw(_("Write what the next step is."), title=_("Next step"))
@@ -180,9 +162,6 @@ def schedule_many(deals: list[str], *, title: str, at: str, activity_type: str |
 			frappe.clear_last_message()
 			skipped.append({"deal": name, "reason": "denied"})
 	return {"scheduled": scheduled, "skipped": skipped}
-
-
-# ── helpers ────────────────────────────────────────────────────────────────
 
 
 def _deal(name: str, ptype: str):

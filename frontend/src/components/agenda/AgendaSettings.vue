@@ -349,7 +349,6 @@ const viewOptions = [
 const weekOptions = computed(() => {
   const names = [0, 1, 6].map((index) => ({
     value: String(index),
-    // 2024-01-07 was a Sunday.
     label: new Intl.DateTimeFormat(props.locale, {
       weekday: 'long',
       timeZone: 'UTC',

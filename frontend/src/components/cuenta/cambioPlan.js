@@ -25,10 +25,7 @@ function changesOn(value, now, today, later) {
   return dayDiff(date, now) <= 0 ? today : later(longDate(date, now))
 }
 
-/**
- * Boat's quote for one plan change as the sheet reads it, or null when it is
- * not a quote. `verb` is the confirm button's; none when there is nothing to do.
- */
+/** Boat's quote for one plan change as the sheet reads it, or null when it is not a quote. */
 export function planQuoteView(quote, now = new Date()) {
   if (!quote || quote.ok !== true) return null
   const target = quote.target || {}
@@ -112,13 +109,7 @@ export function planDoneText(answer) {
     : t('Plan changed')
 }
 
-/**
- * A plan or cycle change Boat has scheduled for the period's end, read from
- * its quote for the plan and cycle the site has today (Boat answers that one
- * with action «cancel» while something is scheduled, else refuses it): the
- * sentence under the plans, the plan it lands on, the cycle it switches to,
- * and why it waits when Boat says so. null when nothing is scheduled.
- */
+/** A plan or cycle change Boat has scheduled for the period's end, read from its quote for the plan and cycle the site has today (Boat answers that one with action «cancel» while something is scheduled, else refuses it): the sentence under the plans, the plan it lands on, the cycle it switches to, and why it waits when Boat says so. */
 export function scheduledPlanView(quote, plans = [], now = new Date()) {
   if (!quote || quote.ok !== true || quote.action !== 'cancel') return null
   const item = quote.pending?.plan

@@ -706,7 +706,6 @@ const secondary =
 
 onMounted(() => nextTick(() => searchRef.value?.focus()))
 
-// ── filters ────────────────────────────────────────────────────────────────
 const priceSet = computed(
   () => catalogFilters.priceMin !== '' || catalogFilters.priceMax !== '',
 )
@@ -759,7 +758,6 @@ const pickedItems = computed(() =>
     .filter(Boolean),
 )
 
-// ── template and texts ─────────────────────────────────────────────────────
 const channel = computed(() => catalogChannel())
 const channelLabel = computed(
   () =>
@@ -839,7 +837,6 @@ function insert(field, elRef, key) {
   if (field === 'caption') resetItemTexts()
 }
 
-// ── store short link ───────────────────────────────────────────────────────
 async function ensureStoreLink() {
   if (!store.on || store.url || !storeAvailable.value) return
   store.loading = true
@@ -921,7 +918,6 @@ async function saveTemplate() {
   }
 }
 
-// ── actions ────────────────────────────────────────────────────────────────
 function editSend() {
   const item = pickedItems.value[0]
   if (!item) return

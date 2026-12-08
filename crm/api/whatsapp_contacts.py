@@ -1,11 +1,4 @@
-"""Numbers a CRM Deal or Lead can be messaged on — one chat tab per number.
-
-CRM owns this list. Numbers come from the record itself (a Lead's mobile, the
-Deal's linked Contacts and each of their phones, else the Deal's own mobile);
-WhatsApp state comes from this site's own messages, keyed by the last
-PEER_SUFFIX digits so the 52…/521… spellings of one phone stay one tab.
-The caller authorizes the record before calling ``list_numbers``.
-"""
+"""Numbers a CRM Deal or Lead can be messaged on — one chat tab per number."""
 
 import frappe
 from frappe.utils import add_to_date, get_datetime, now_datetime

@@ -1,8 +1,4 @@
-"""Mandatory native absence tests, explicitly run on the Frappe+CRM-only cohort.
-
-This module intentionally has no ``test_`` prefix: full-app discovery cannot
-prove provider absence. The standalone CI job must execute it explicitly.
-"""
+"""Mandatory native absence tests, explicitly run on the Frappe+CRM-only cohort."""
 
 import importlib.util
 

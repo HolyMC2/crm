@@ -37,10 +37,7 @@ export function currentMonth(now = new Date()) {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
 }
 
-/**
- * Against the average of the months before: «+12 % vs tu promedio», «−8 % …»,
- * «igual que tu promedio», or '' when there is no average to compare with.
- */
+/** Against the average of the months before: «+12 % vs tu promedio», «−8 % …», «igual que tu promedio», or '' when there is no average to compare with. */
 export function deltaText(amount, average) {
   if (!average) return ''
   const pct = Math.round(((amount - average) / average) * 100)

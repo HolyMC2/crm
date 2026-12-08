@@ -67,8 +67,7 @@ class TestWhatsAppHooks(unittest.TestCase):
 
 	@staticmethod
 	def _doc(phone="+15551234567", ref_dt=None, ref_dn=None, direction="Incoming"):
-		"""MagicMock whose .get() answers per-key — validate() now reads
-		reference_doctype/reference_name via .get() before the phone."""
+		"""MagicMock whose .get() answers per-key — validate() now reads reference_doctype/reference_name via .get() before the phone."""
 		doc = MagicMock()
 		doc.type = direction
 		values = {
@@ -137,8 +136,7 @@ class TestWhatsAppHooks(unittest.TestCase):
 		self.assertIsNone(doc.reference_name)
 
 	def test_validate_respects_preset_reference(self):
-		"""An explicitly-threaded message (inbox composer, taller review queue)
-		must NOT be re-routed by the resolver."""
+		"""An explicitly-threaded message (inbox composer, taller review queue) must NOT be re-routed by the resolver."""
 		doc = self._doc(ref_dt="CRM Deal", ref_dn="CRM-DEAL-PRESET")
 		with (
 			patch(
@@ -298,8 +296,7 @@ class TestManualChannel(unittest.TestCase):
 		self.assertEqual(out["missing"], [frappe._(frappe.get_meta("CRM Lead").get_field("email").label)])
 
 	def test_sample_values_never_reach_a_customer(self):
-		"""No field mapping: frappe_whatsapp would send Meta's samples. The manual
-		message keeps the hole visible and asks the worker for it instead."""
+		"""No field mapping: frappe_whatsapp would send Meta's samples."""
 		lead = self.lead(mobile_no="55 1234 5678")
 		tpl = self.template("Hola {{1}}, tu pedido {{2}}.", sample_values="Marco,abc123")
 		out = crm_channel.prepare_manual_message("CRM Lead", lead, template=tpl)
@@ -1814,10 +1811,7 @@ class TestWhatsAppRouting(unittest.TestCase):
 		self.assertEqual(resolve_reference_for_number("+5215550000000"), (None, None))
 
 	def test_mx_prefix_variant_resolves_by_trailing_digits(self):
-		"""WhatsApp `from` = 521XXXXXXXXXX vs contact stored +52 XX… — the
-		upstream substring LIKE misses both directions; the trailing-10 fallback
-		must still land the open deal (the prod bug: real customers with open
-		deals resolved as orphans)."""
+		"""WhatsApp `from` = 521XXXXXXXXXX vs contact stored +52 XX… — the upstream substring LIKE misses both directions; the trailing-10 fallback must still land the open deal (the prod bug: real customers with open deals resolved as orphans)."""
 		contact = frappe.get_doc(
 			{
 				"doctype": "Contact",
@@ -1840,8 +1834,7 @@ class TestWhatsAppRouting(unittest.TestCase):
 
 
 class TestInboundAttributionLadder(unittest.TestCase):
-	"""System ladder for unreferenced inbounds: newest open deal wins, then the
-	post-sale window, then the lead; long-closed deals are never resurrected."""
+	"""System ladder for unreferenced inbounds: newest open deal wins, then the post-sale window, then the lead; long-closed deals are never resurrected."""
 
 	def setUp(self):
 		frappe.set_user("Administrator")

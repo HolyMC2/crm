@@ -1,9 +1,4 @@
-"""Small synthetic contract tests; never performance or native CRM evidence.
-
-Actual local HTTP/SQL boundary behavior using synthetic unit fixtures only.
-
-Pure fixture planning/guard tests. These do not exercise native controllers.
-"""
+"""Small synthetic contract tests; never performance or native CRM evidence."""
 
 import contextlib
 import copy

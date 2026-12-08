@@ -339,8 +339,7 @@ def add_email_account_custom_field():
 
 
 def add_email_account_scope_fields():
-	"""«Who reads it» on Email Account: a Personal mailbox is read only by its owner
-	(crm.permissions.correo). Missing fields are added; existing ones are left alone."""
+	"""«Who reads it» on Email Account: a Personal mailbox is read only by its owner (crm.permissions.correo)."""
 	fields = [
 		{
 			"default": "Shared",
@@ -368,14 +367,7 @@ def add_email_account_scope_fields():
 
 
 def add_invoice_deal_indexes():
-	"""Index Sales Invoice and POS Invoice on (crm_deal, docstatus) where ERP links deals.
-
-	A page of deals reads its invoices by deal (crm.pipeline.queries.stages); without
-	this each read scans every invoice. ``crm_deal`` is a custom field another app may
-	add after crm is installed, so this runs after every migrate; ``add_index`` skips an
-	index that exists. Two columns because Frappe's schema sync drops a single-column
-	index on a field without ``search_index``.
-	"""
+	"""Index Sales Invoice and POS Invoice on (crm_deal, docstatus) where ERP links deals."""
 	for doctype in ("Sales Invoice", "POS Invoice"):
 		if frappe.db.table_exists(doctype) and frappe.db.has_column(doctype, "crm_deal"):
 			frappe.db.add_index(doctype, ["crm_deal", "docstatus"])
@@ -713,11 +705,7 @@ def add_default_deal_queues():
 
 
 def align_currency_with_company(_args=None) -> str | None:
-	"""CRM money (deal values, reports) reads FCRM Settings.currency. A site installs crm
-	before its setup wizard picks the country, so the field keeps ERPNext's install-time
-	default (INR on Muelle's warm and fresh sites, 2026-11-12). Once the default company
-	exists, take its currency, but only while no deal exists: deals already priced keep
-	the currency they were priced in. Returns the currency set, or None."""
+	"""CRM money (deal values, reports) reads FCRM Settings.currency."""
 	company = frappe.defaults.get_global_default("company")
 	target = frappe.get_cached_value("Company", company, "default_currency") if company else None
 	if not target or frappe.db.get_single_value("FCRM Settings", "currency") == target:

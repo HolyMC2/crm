@@ -170,11 +170,7 @@ const AlmacenamientoSheet = defineAsyncComponent(
 const props = defineProps({
   /** The page's payment door (pagos.js createPagos). */
   door: { type: Object, required: true },
-  /**
-   * Raised by the page when a step elsewhere («Comprar más espacio» in Resumen
-   * or «Salud de tu sistema») asks for more space: the sheet opens on one
-   * more block, so buying is that tap and «Confirmar».
-   */
+  /** Raised by the page when a step elsewhere («Comprar más espacio» in Resumen or «Salud de tu sistema») asks for more space: the sheet opens on one more block, so buying is that tap and «Confirmar». */
   openRequest: { type: Number, default: 0 },
   /** How long the sheet waits after a stepper tap before asking Boat again. */
   debounceMs: { type: Number, default: 300 },

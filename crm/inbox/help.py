@@ -1,5 +1,4 @@
-"""Help center: published Help Articles (the site's public knowledge base) an agent can
-find and share as a link while answering a customer."""
+"""Help center: published Help Articles (the site's public knowledge base) an agent can find and share as a link while answering a customer."""
 
 import frappe
 from frappe.utils import cint, get_url, strip_html

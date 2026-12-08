@@ -46,8 +46,6 @@ export const manualBoot = manualBootCache.boot
 /** The manual's capability and setup data (utils/moduleBoot.js). */
 export const loadManualBoot = manualBootCache.load
 
-// ── list state ──────────────────────────────────────────────────────────────
-
 export const VISTAS = Object.freeze([
   { value: 'publicados', label: 'Published', icon: 'book-open', editor: false },
   { value: 'borradores', label: 'Drafts', icon: 'edit-3', editor: true },
@@ -171,8 +169,6 @@ export function personName(value) {
   return SYSTEM_USERS.has(name) ? tr('System', null, CTX) : name
 }
 
-// ── places: where the step is done ──────────────────────────────────────────
-
 function placeLabel(place) {
   return (
     place?.label ||
@@ -225,8 +221,7 @@ export function placeActionUrl(place, article) {
   }
 }
 
-/** `?lugar=<key>`: the catalog's place, and the key to send only when the catalog knows it.
- *  A moved or unknown key never reaches the server (it would refuse every retry). */
+/** `?lugar=<key>`: the catalog's place, and the key to send only when the catalog knows it. */
 export function lugarOf(query = {}, places = []) {
   const key =
     typeof query.lugar === 'string' ? query.lugar.trim().slice(0, 60) : ''
@@ -246,8 +241,6 @@ export function openTarget(url, router) {
   if (url.startsWith('/crm/')) return router.push(url.slice(4))
   window.location.assign(url)
 }
-
-// ── editor ──────────────────────────────────────────────────────────────────
 
 export const FIELDS = Object.freeze([
   'title',
@@ -318,8 +311,7 @@ export function savedNotice(status) {
   return tr('Draft saved.')
 }
 
-/** «Para: …»: a picker when the person writes for several companies, else one line.
- *  «Todas las empresas» only for someone who works with every company. */
+/** «Para: …»: a picker when the person writes for several companies, else one line. */
 export function companyField(boot = {}, company = '') {
   const companies = boot?.companies || []
   if (companies.length > 1)
@@ -466,8 +458,6 @@ export function draftNotice(stored, current = {}, now = Date.now()) {
     )
   return tr('You have an unsaved draft from {0} min ago.', [minutes])
 }
-
-// ── copy for the person who can fix it ──────────────────────────────────────
 
 export function requestText(kind, detail = '') {
   if (kind === 'publish')

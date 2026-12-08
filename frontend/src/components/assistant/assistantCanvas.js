@@ -47,10 +47,7 @@ export const canvas = reactive({
   error: '',
 })
 
-/**
- * A restore made here: the file while the call runs, then `file@version`.
- * Its event comes back like a turn's and must not go under an answer.
- */
+/** A restore made here: the file while the call runs, then `file@version`. */
 const restored = new Set()
 
 export async function loadCanvas() {
@@ -109,10 +106,7 @@ async function ask(command, payload) {
   }
 }
 
-/**
- * The Lienzo view's copy of one file: a table's first rows (`grid`) or a
- * text file's text (`get`). `{ grid }` | `{ text }` | `{ error }`.
- */
+/** The Lienzo view's copy of one file: a table's first rows (`grid`) or a text file's text (`get`). */
 export async function readFile(file) {
   const tabular = TABLE_KINDS.includes(file?.kind)
   if (!tabular && !TEXT_KINDS.includes(file?.kind)) return {}
@@ -130,11 +124,7 @@ export async function loadVersions(file) {
   return error ? { error } : { versions: out.versions || [] }
 }
 
-/**
- * What `version` changed against the version before it (doco canvas_diff):
- * a table by rows and cells, a text by lines, any other file only whether it
- * changed. `{ changes }` | `{ error }`.
- */
+/** What `version` changed against the version before it (doco canvas_diff): a table by rows and cells, a text by lines, any other file only whether it changed. */
 export async function compareVersion(file, version) {
   const { out, error } = await ask('compare', { file: file.file, new: version })
   if (error) return { error }
@@ -142,11 +132,7 @@ export async function compareVersion(file, version) {
   return out.compare ? { changes: out.compare } : { error: facadeError(out) }
 }
 
-/**
- * The content of `version` as a new current version of `file` (the current
- * one), which stays in the history. Content equal to the current one saves
- * nothing and answers with the current version: `unchanged`.
- */
+/** The content of `version` as a new current version of `file` (the current one), which stays in the history. */
 export async function restoreVersion(file, version) {
   // the event is published on commit: it can arrive before the answer
   restored.add(file.file)
@@ -234,11 +220,7 @@ export function takePendingCanvas() {
   return files
 }
 
-/**
- * After a reload the live link is gone: each inline file goes under the
- * answer of the turn it was written in (server times), once, and only within
- * the conversation on screen.
- */
+/** After a reload the live link is gone: each inline file goes under the answer of the turn it was written in (server times), once, and only within the conversation on screen. */
 export function canvasByAnswer(messages, files) {
   const out = {}
   const answers = (messages || []).filter(

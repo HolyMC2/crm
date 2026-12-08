@@ -1,17 +1,4 @@
-"""How long a customer has waited for a person, and one alert per wait past the goal.
-
-A wait starts with the customer's first message after the last reply a person sent
-(an accepted reply from the inbox, or one sent from the phone app) and ends with the
-next such reply. Only the customer job writes the wait (awaiting_since); replies are
-read from the outbox, so sending a reply never writes the conversation row.
-
-People answer a conversation a person holds or may take (Human, Paused), one whose
-assistant stopped (Bot with automation_state Blocked): a stopped assistant answers
-nobody, so its customer waits for a person like any other; and one whose assistant still
-holds it but whose customer sent a picture, document or video nobody could read or the
-assistant handed to people (unhandled_media_at, written by the app that reads them): from
-that file on, until a person replies.
-"""
+"""How long a customer has waited for a person, and one alert per wait past the goal."""
 
 from datetime import timedelta
 
@@ -39,9 +26,7 @@ def media_ready():
 
 
 def media_unhandled(conversation, at):
-	"""A customer's file nobody could read, or the assistant handed to people: the conversation is
-	the people's from `at` on, until a person replies. A newer file keeps the first one's time while
-	nobody has answered."""
+	"""A customer's file nobody could read, or the assistant handed to people: the conversation is the people's from `at` on, until a person replies."""
 	if not conversation or not media_ready() or not frappe.db.exists(CONVERSATION, conversation):
 		return
 	at = get_datetime(at) if at else now_datetime()
@@ -90,8 +75,7 @@ def last_replies(names):
 
 
 def for_people(doc):
-	"""People must answer: a person holds it or may take it, its assistant stopped, or its
-	customer sent a file the assistant could not handle."""
+	"""People must answer: a person holds it or may take it, its assistant stopped, or its customer sent a file the assistant could not handle."""
 	state = doc.get("control_state")
 	if state in OPEN:
 		return True
@@ -117,8 +101,7 @@ def people_fields():
 
 
 def waiting_since(doc, replies):
-	"""When this customer started waiting for a person, or None. A conversation the assistant holds
-	waits from the file it could not handle."""
+	"""When this customer started waiting for a person, or None."""
 	if not for_people(doc):
 		return None
 	reply = replies.get(doc.get("name"))

@@ -64,11 +64,7 @@ export function documentItem(row, boot) {
 // Desk's router.slug: lower case, spaces to hyphens (crm.api.shell._desk_slug).
 const deskSlug = (name) => String(name).toLowerCase().replace(/ /g, '-')
 
-/**
- * A record of any type as a palette row: its title, then «Tipo · número ·
- * estado». It opens where the shell has it (its curated record, its richer
- * page, the generic floor); a worker without Documentos gets its Desk form.
- */
+/** A record of any type as a palette row: its title, then «Tipo · número · estado». */
 export function recordItem(row, boot, note = '') {
   const kind = row.label || kindLabel(row.doctype) || row.doctype
   // Its title; else its name when that reads as one («Caja Tienda - GD»); else its type.
@@ -127,11 +123,7 @@ export function createOtrosProvider({ boot }) {
 // «#urgente»: the documents of the two closest tags at most.
 const TAGS_ASKED = 2
 
-/**
- * «#etiqueta» (the awesomebar's tag search): the documents that carry the
- * tag the term names. The tags come with the palette reach, so a site
- * without tags never asks the server; only the `#` prefix reaches this.
- */
+/** «#etiqueta» (the awesomebar's tag search): the documents that carry the tag the term names. */
 export function createEtiquetasProvider({ boot }) {
   return {
     key: 'etiquetas',
@@ -295,13 +287,7 @@ export const findItem = (what, label, path, id, rank) => ({
   rank,
 })
 
-/**
- * The lists of Documentos a «buscar X en Y» can name, each ready for
- * reachRanked: the curated ones by their shell label («Facturas»), their
- * kind, their type's label («Factura de venta») and their DocType, then
- * every other readable type on the generic floor. `owned` are the types another place of the shell lists (Contactos
- * has the customers): they are left to it.
- */
+/** The lists of Documentos a «buscar X en Y» can name, each ready for reachRanked: the curated ones by their shell label («Facturas»), their kind, their type's label («Factura de venta») and their DocType, then every other readable type on the generic floor. */
 export function listsToSearch(boot, lists, owned = new Set()) {
   const readable = readableDoctypes(boot) || new Set()
   const labels = new Map(lists.map((row) => [row.doctype, row.label]))
@@ -350,26 +336,7 @@ function listOnScreen(lists) {
   return entry ? { label: entry.label, path: listRoute(entry).path } : null
 }
 
-/**
- * «Listas» (Shell E7, DE9): every DocType this worker reads, by its Spanish
- * label or English name, on the generic floor, the closest name first
- * (reachRanked): «employee» lists Employee before the types that mention it.
- * «Crear <label>» where the worker may create one, at most CREATE_CAP of them
- * and only where the term starts a word of the label or the name (the list
- * matches any substring). Those rows are generic fan-out (rank 2,
- * utils/shellPalette PALETTE_RANK): a shell place matching the term renders
- * above them, and so does the list the term names (`named`: «almacén»,
- * «wareh»). A term no list answers still finds the one a slip away
- * («warehuose»), without its «Crear». «nuevo almacén» asks to create: the
- * rest of the term finds the lists, and «Crear Almacén» is an action of its
- * own (rank 1) for the closest of them, so it leads; a worker who may not
- * create one still gets the list. The curated lists are already places
- * (above). The types come from the palette reach, read once
- * (utils/paletteReach): a keystroke filters them here.
- *
- * As the awesomebar: «customer list» is the Customer list (a last word that
- * names the kind), and on a list the term can be searched right there.
- */
+/** «Listas» (Shell E7, DE9): every DocType this worker reads, by its Spanish label or English name, on the generic floor, the closest name first (reachRanked): «employee» lists Employee before the types that mention it. */
 export function createTiposProvider({ boot }) {
   return {
     key: 'tipos',

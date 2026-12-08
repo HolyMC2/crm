@@ -43,10 +43,7 @@ function fetchSprite(kind, load, retry) {
   return pending[kind]
 }
 
-/**
- * Resolves once the sprite can draw `name`; without a name, once the whole
- * sprite is in (the picker, the desktop warm-up). `load` is for tests.
- */
+/** Resolves once the sprite can draw `name`; without a name, once the whole sprite is in (the picker, the desktop warm-up). */
 export function ensureLucideSprite(name, load = loaders) {
   if (typeof document === 'undefined' || complete()) return Promise.resolve()
   const retry = () => ensureLucideSprite(name, load)

@@ -2,8 +2,8 @@ import { reactive } from 'vue'
 import { toast } from 'frappe-ui'
 import { archivosApi, archivosHref, problem } from '@/composables/useArchivos'
 
-// «Guardar en Archivos» / «Vincular a…» on conversation attachments (ARC-S2.3).
-// Pure helpers live here so WhatsAppArea, EmailArea and MessengerArea (via
+// «Guardar en Archivos» / «Vincular a…» on conversation attachments. Pure
+// helpers live here so WhatsAppArea, EmailArea and MessengerArea (via
 // ConversationWorkspace) share the same save/link/saved-state logic and tests
 // exercise it without mounting a component.
 
@@ -39,9 +39,7 @@ export function isWhatsappAttachment(message) {
   )
 }
 
-/** Whether a unified-inbox message is a WhatsApp Message the server can save
- * («Guardar en Archivos» only works for a true WhatsApp Message name; a
- * Webchat or Messenger row's `id` is a different doctype's name). */
+/** Whether a unified-inbox message is a WhatsApp Message the server can save («Guardar en Archivos» only works for a true WhatsApp Message name; a Webchat or Messenger row's `id` is a different doctype's name). */
 export function isWhatsappInboxMessage(message, conversation) {
   return (
     conversation?.provider === 'WhatsApp' &&
@@ -85,11 +83,7 @@ function tr(message, replace) {
   return message
 }
 
-/**
- * One composable instance per conversation/thread area. `saved` is a reactive
- * map keyed by file_url (WhatsApp/Messenger) or File name (email) → Doco
- * Document name, so a save updates every bubble's badge immediately.
- */
+/** One composable instance per conversation/thread area. */
 export function useConversationArchivos() {
   const saved = reactive({})
   const busy = reactive({})
@@ -103,8 +97,7 @@ export function useConversationArchivos() {
     return !!busy[key]
   }
 
-  /** Batch-check which of these attachments are already filed. Debounced: call
-   * on every messages-changed tick; only the last call in a 300ms window runs. */
+  /** Batch-check which of these attachments are already filed. */
   function refreshSaved(collect) {
     clearTimeout(refreshTimer)
     refreshTimer = setTimeout(async () => {
@@ -122,9 +115,7 @@ export function useConversationArchivos() {
     }, 300)
   }
 
-  /** Save one attachment. `key` is the file_url or File name used for the
-   * saved-state map. Returns the Doco Document name, or null on failure
-   * (after showing the server's reason). */
+  /** Save one attachment. `key` is the file_url or File name used for the saved-state map. */
   async function save(key, args, { successToast = true } = {}) {
     if (busy[key]) return saved[key] || null
     busy[key] = true

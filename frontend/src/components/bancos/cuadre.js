@@ -53,12 +53,7 @@ export function differenceText(diferencia, currency) {
   return `No cuadra por ${money(Math.abs(Number(diferencia)), currency)}`
 }
 
-/**
- * The reasons as rows the sheet shows, in the order the worker fixes them:
- * what is already there twice, what the bank has, what the books have, then
- * the history. Each row: { key, icon, title, detail, amount, actions }.
- * `amount` is what the line adds to the difference (null: it adds nothing).
- */
+/** The reasons as rows the sheet shows, in the order the worker fixes them: what is already there twice, what the bank has, what the books have, then the history. */
 export function cuadreRows(data, now = new Date()) {
   if (!data) return []
   const card = data.kind === 'tarjeta'

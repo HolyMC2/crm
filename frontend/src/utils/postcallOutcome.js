@@ -1,5 +1,5 @@
-// Post-llamada helpers (PostCallSheet.vue, spec 4.4). Pure + dependency-free so
-// they unit-test without a clock, i18n catalog, or component mount.
+// Post-llamada helpers. Pure + dependency-free so they unit-test without a clock,
+// i18n catalog, or component mount.
 //
 // The outcome VALUE is ascii (what the backend enum stores/queries); the label is
 // the es-MX source-locale text — the component wraps it in __() for translation.

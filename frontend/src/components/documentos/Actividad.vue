@@ -285,8 +285,6 @@ function statusWord(text) {
   return statusEntry(text.trim())?.[0] || text.trim()
 }
 
-// ── The diff of one edit (attribution ledger) ────────────────────────────────
-
 function hasDiff(event) {
   return !!(event.changes?.length || event.items)
 }

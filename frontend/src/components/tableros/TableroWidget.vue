@@ -190,8 +190,7 @@ const WidgetBox = defineAsyncComponent(
 
 const props = defineProps({
   widget: { type: Object, required: true },
-  /** The widget's data (doco tableros service.datos): chart, number, table,
-   * card, inputs or blocked. A card still on its way is `{kind: 'card', key, card: null}`. */
+  /** The widget's data (doco tableros service.datos): chart, number, table, card, inputs or blocked. */
   payload: { type: Object, default: null },
   loading: { type: Boolean, default: false },
   canEdit: { type: Boolean, default: false },

@@ -6,11 +6,7 @@
 const QTY =
   /^(.+?)\s*(?:[x×*]\s*)?\(?\s*(\d{1,3})\s*\)?\s*(?:pz|pzas|piezas)?$/iu
 
-/**
- * «A16 2, A27 (1), iPhone 16 x3, Moto G06» → models first and the pieces the
- * owner named. A number that is the model's own («iPhone 16») stays in the name
- * unless something follows it.
- */
+/** «A16 2, A27 (1), iPhone 16 x3, Moto G06» → models first and the pieces the owner named. */
 export function parseFocus(text = '') {
   const models = []
   const qty = {}

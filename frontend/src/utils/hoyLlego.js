@@ -14,10 +14,7 @@ const ICONS = {
   cambios: 'lucide-settings',
 }
 
-/**
- * The card's view of the answer: {lines, cards, hacer, manana}, or null when
- * the person has nothing of theirs here (another app, no mail, no area).
- */
+/** The card's view of the answer: {lines, cards, hacer, manana}, or null when the person has nothing of theirs here (another app, no mail, no area). */
 export function hoyLlegoView(answer) {
   if (!answer || !answer.available) return null
   const lines = (answer.lineas || []).map((line) => ({

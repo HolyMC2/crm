@@ -1,7 +1,4 @@
-"""A single native view can migrate only with an explicit source constraint.
-
-Reasons are English msgids; crm.api.contactos.get_legacy_view translates them.
-"""
+"""A single native view can migrate only with an explicit source constraint."""
 
 import json
 

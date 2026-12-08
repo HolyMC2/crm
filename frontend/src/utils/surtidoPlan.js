@@ -10,8 +10,7 @@ function tr(message, replace, context = 'Surtido') {
   )
 }
 
-/** «Se acabaron» (none left), «Quedan pocas» (fewer than the period used),
- *  «Te alcanzan» (at least what the period used). */
+/** «Se acabaron» (none left), «Quedan pocas» (fewer than the period used), «Te alcanzan» (at least what the period used). */
 export function stockState(line = {}) {
   const stock = Number(line.stock || 0)
   if (stock <= 0) return 'agotadas'
@@ -38,8 +37,7 @@ export function yearChips(now = new Date()) {
   return [0, year - 6, year - 4, year - 2]
 }
 
-/** The corrections the page sends (at most `limit` each call): the pieces of
- *  the lines changed, a line at 0 removed. */
+/** The corrections the page sends (at most `limit` each call): the pieces of the lines changed, a line at 0 removed. */
 export function changesOf(edits = {}, limit = 40) {
   const out = []
   for (const [line, qty] of Object.entries(edits)) {
@@ -89,8 +87,7 @@ export function planScope(plan = {}, formatDay = (d) => d) {
   return plan.months ? tr('{0}, sales of {1} months', [who, plan.months]) : who
 }
 
-/** The realtime event of the plan's chain (doco sourcing.PLAN_EVENT) that the page
- *  should follow: a newer plan of the chain it shows. */
+/** The realtime event of the plan's chain (doco sourcing.PLAN_EVENT) that the page should follow: a newer plan of the chain it shows. */
 export function followsEvent(plan, payload) {
   return Boolean(
     plan?.chain &&

@@ -64,8 +64,7 @@ export function ticketDetail(t, now = new Date()) {
     .join(' · ')
 }
 
-/** Whether one tap books it: the assistant's proposal (when it is sure) or its store's account
- *  and cash are known, it does not say card, and its total is the store's usual. */
+/** Whether one tap books it: the assistant's proposal (when it is sure) or its store's account and cash are known, it does not say card, and its total is the store's usual. */
 export function oneTap(t) {
   const s = t?.sugerencia || {}
   return Boolean(
@@ -78,8 +77,7 @@ export function oneTap(t) {
   )
 }
 
-/** A proposal one tap may book even when the assistant is not sure: the row says so before the
- *  tap; only the sure ones go in «Aprobar los N». */
+/** A proposal one tap may book even when the assistant is not sure: the row says so before the tap; only the sure ones go in «Aprobar los N». */
 export function approvable(t) {
   const s = t?.sugerencia || {}
   return Boolean(

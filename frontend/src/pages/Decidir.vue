@@ -476,7 +476,6 @@ function measure() {
   wide.value = typeof window !== 'undefined' && window.innerWidth >= 1024
 }
 
-// ── the door's cards ──────────────────────────────────────────────────────
 const data = ref({ rows: [], kinds: [] })
 const loaded = ref(false)
 const problem = ref('')
@@ -559,7 +558,6 @@ function bringUp(id) {
   back.value = [id, ...back.value.filter((x) => x !== id)]
 }
 
-// ── the gesture ───────────────────────────────────────────────────────────
 const busy = ref(false)
 const swipe = useSwipeDeck({
   allowed: () =>
@@ -574,7 +572,6 @@ watch(
   () => swipe.reset(),
 )
 
-// ── deciding ──────────────────────────────────────────────────────────────
 // `target`: '' one card on top, 'tile' one chosen card, 'lote' every chosen card
 const sheet = reactive({
   mode: '',
@@ -848,7 +845,6 @@ function goTo(url) {
   else window.location.assign(url)
 }
 
-// ── «Antes»: the last decisions of this kind, beside the card on a desk ───
 const antes = ref([])
 watch(
   () => [wide.value, top.value?.id],
@@ -864,7 +860,6 @@ watch(
   },
 )
 
-// ── «Decidir N»: many cards at once ───────────────────────────────────────
 const pick = ref(false)
 const selected = ref(new Set())
 const tiles = reactive({})
@@ -1269,7 +1264,6 @@ async function openBatch(name) {
   }
 }
 
-// ── keys: → ← ↑ ↓ Space X Z P D N ⌘↵ ─────────────────────────────────────
 function onKey(event) {
   if (
     state.view !== 'mazo' ||

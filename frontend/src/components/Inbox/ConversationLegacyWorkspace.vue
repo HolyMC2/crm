@@ -199,7 +199,6 @@ function onMessenger(payload) {
   if (shouldPingMessenger(payload?.direction, lastSendAt.value)) playPing()
 }
 
-// ── mobile back-stack ──────────────────────────────────────────────────────
 // Treat each drill-in (list→thread→context) as a pushed history entry so the
 // Android/gesture back button pops one pane instead of leaving the inbox.
 // Forward transitions push; popstate is the SINGLE place that walks back, so
@@ -208,10 +207,10 @@ const DEPTH = { list: 0, thread: 1, context: 2 }
 const FROM_DEPTH = ['list', 'thread', 'context']
 let suppressPush = false
 let mounting = false // restoring state on mount drives mobileView itself; don't push then
-// Epoch guard (audit M1): pushState can't rewrite ancestor entries, so depth tags
-// from a PREVIOUS inbox visit survive underneath this one's stack. Stamp every
-// entry with a per-mount epoch and ignore foreign-epoch depth on popstate (treat
-// as list) — stale entries can no longer drop the user back INTO a thread.
+// Epoch guard: pushState can't rewrite ancestor entries, so depth tags from a
+// PREVIOUS inbox visit survive underneath this one's stack. Stamp every entry
+// with a per-mount epoch and ignore foreign-epoch depth on popstate (treat as
+// list) — stale entries can no longer drop the user back INTO a thread.
 let paneEpoch = 0
 // flush:'sync' so the guard is reliable — restore changes mobileView synchronously
 // inside onMounted, and we rebuild the history stack explicitly afterwards.
@@ -243,7 +242,6 @@ function onPopState(e) {
   }
 }
 
-// ── realtime catch-up ──────────────────────────────────────────────────────
 // Events fired while the socket was down or the tab slept are lost forever —
 // the reason "some messages only show after F5". Two recovery signals:
 // socket.js announces a reconnect after a real gap; and a tab returning to the
@@ -263,8 +261,7 @@ function onVisibility() {
 }
 
 // The deal pane's code loads while the worker reads the list, so the first
-// conversation they open does not wait for ~75 files (2026-11-12: its header
-// waited ~0.6 s and its messages ~2 s on doco-mirror). Desktop only; same
+// conversation they open does not wait for ~75 files. Desktop only; same
 // specifiers as DealWorkspace and this file use.
 let stopWarm = () => {}
 onMounted(() => {
@@ -287,8 +284,8 @@ onMounted(() => {
   mounting = true
   paneEpoch = Date.now() // new epoch per mount — invalidates stale depth tags (M1)
   // Deep link (?deal= from Tasks/push notifications) owns the selection: skip the
-  // async restore that would otherwise clobber it with the persisted conversation
-  // (audit H1). ?doctype=CRM Lead opens leads correctly (was hardcoded Deal).
+  // async restore that would otherwise clobber it with the persisted
+  // conversation. ?doctype=CRM Lead opens leads correctly (was hardcoded Deal).
   const deepLink = route.query.deal
   initInbox({ skipRestore: !!deepLink })
   // Back from a «Resolver» hand-off (Contactos, Encuestas) on «Por responder»: the

@@ -1277,7 +1277,7 @@ describe('shellBootCache', () => {
 
 // The phone bottom bar (Shell program S1.2): «Más» is lit while the page is a
 // module the bar does not hold. Mounted with its real template; assertions are
-// on ARIA state (SPEC D7), not on Tailwind classes.
+// on ARIA state, not on Tailwind classes.
 describe('shellBottomNav', () => {
   beforeAll(() => useStubs('shellBottomNav'))
 
@@ -1382,8 +1382,7 @@ describe('shellBottomNav', () => {
       await vi.waitFor(() =>
         expect(root.querySelector('[data-bar-count]')).not.toBeNull(),
       )
-      // The bar above is z-10: a bubble lifted past the nav's top edge
-      // (`-top-1.5`) lost its top under it on a phone.
+      // The bar above is z-10.
       const badge = root
         .querySelector('[data-bar-count]')
         .className.split(/\s+/)

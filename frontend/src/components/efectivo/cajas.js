@@ -33,10 +33,7 @@ export const companyProfiles = (company) =>
     limit_page_length: 200,
   }).then((rows) => (rows || []).map((r) => r.name))
 
-/**
- * One command at `method`: its request ID survives a retry after a lost
- * answer, so the server replays the committed result instead of acting twice.
- */
+/** One command at `method`: its request ID survives a retry after a lost answer, so the server replays the committed result instead of acting twice. */
 export function command(method) {
   const one = oneInstruction()
   return async (args) => {
@@ -92,8 +89,6 @@ export async function createDrawerAccount(store, pos_profile) {
     throw new Error(errorText(error), { cause: error })
   }
 }
-
-// Words ------------------------------------------------------------------
 
 export const LIFECYCLE = {
   Draft: { label: 'Por configurar', tone: 'warning' },
@@ -193,8 +188,6 @@ export function activityText(item) {
     return LIFECYCLE_VERB[item.details.lifecycle] || ACTIVITY[item.action]
   return ACTIVITY[item?.action] || 'Movimiento de la caja'
 }
-
-// Steps (PasoSheet through StepHost) --------------------------------------
 
 function lifecycleStep(caja, target, props, toast) {
   const send = command(`${BASE}.commands.set_register_lifecycle`)

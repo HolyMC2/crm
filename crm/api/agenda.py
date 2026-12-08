@@ -117,8 +117,7 @@ def search_people(q: str = "") -> dict:
 
 
 def _contacts(text: str, like: str) -> list:
-	"""Contactos' select-only lookup when installed; otherwise a permission-filtered list.
-	Without Contact read the picker still offers coworkers: no Contacts, never a refusal."""
+	"""Contactos' select-only lookup when installed; otherwise a permission-filtered list."""
 	if not frappe.has_permission("Contact", "read"):
 		return []
 	fields = ["name", "full_name", "email_id", "mobile_no"]

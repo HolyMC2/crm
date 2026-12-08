@@ -31,13 +31,7 @@ function inSavedOrder(places, order, total) {
     .map(({ place }) => place)
 }
 
-/**
- * Split the worker's places into bar, more and hidden. `modules` are the
- * enabled modules (Avisos is the bell, never placed), `apps` the installed
- * sibling apps, `layout` the boot's {dock, order, hidden} or null. `rest` is
- * every place off the bar in the saved order, hidden ones in their spot (what
- * Personalizar lists).
- */
+/** Split the worker's places into bar, more and hidden. */
 export function arrangeShell({ role, modules = [], apps = [], layout = null }) {
   const places = [
     ...modules.filter((module) => module.key !== 'avisos'),
@@ -66,11 +60,7 @@ export function arrangeShell({ role, modules = [], apps = [], layout = null }) {
   }
 }
 
-/**
- * What a save sends: the arrangement's keys, Hoy left out (always first).
- * `more` is Más in order with the hidden places in their spot; `hidden` flags
- * them.
- */
+/** What a save sends: the arrangement's keys, Hoy left out (always first). */
 export function layoutOf({ bar, more, hidden }) {
   const keys = (list) =>
     list.map((place) => place.key ?? place).filter((key) => key !== 'hoy')
@@ -87,15 +77,7 @@ export function layoutOf({ bar, more, hidden }) {
   }
 }
 
-/**
- * A module's own sections (Ventas' lists, Inmobiliaria's homes) arranged by
- * the worker's layout, same shape as the bar's: `top` holds the sections that
- * lead (Ventas' daily lists; empty for a module with one list), `rest` the
- * others in the saved order, hidden ones in their spot, and `hidden` the keys
- * folded away. `items` come in the module's suggested order, `top` names the
- * suggested lead. A saved layout places what it names; a section it does not
- * name (new since) keeps its suggested part, after the saved ones.
- */
+/** A module's own sections (Ventas' lists, Inmobiliaria's homes) arranged by the worker's layout, same shape as the bar's: `top` holds the sections that lead (Ventas' daily lists; empty for a module with one list), `rest` the others in the saved order, hidden ones in their spot, and `hidden` the keys folded away. */
 export function arrangeSections({ items = [], top = [], layout = null }) {
   const byKey = new Map(items.map((item) => [item.key, item]))
   const suggested = new Set(top)

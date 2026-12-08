@@ -1,9 +1,4 @@
-"""SQL-backed inquiry boundaries; run on a dedicated Frappe + CRM test site.
-
-Fixtures use fictional identities. User creation intentionally respects seat limits.
-Outbound mail, realtime delivery and lead assignment are mocked; documents,
-permissions, transaction savepoints, uniqueness and receipt writes use the database.
-"""
+"""SQL-backed inquiry boundaries; run on a dedicated Frappe + CRM test site."""
 
 import json
 import traceback

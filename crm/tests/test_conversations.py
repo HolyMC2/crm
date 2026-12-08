@@ -1,32 +1,4 @@
-"""Private visitor protocol: isolated SQL, rollback-only fixtures, no transport.
-
-SQL-backed ownership, exact account and provider replay contracts.
-
-Dedicated lab only: fictional fixture accounts/users, outbound and enqueue blocked.
-No commits: two-process commit/fence proofs belong to the outer integration driver.
-
-Actual SQL customer-reply holds, temporal ordering and receipt authority.
-
-Stored conversation compatibility — CRM layer (crm.api.whatsapp).
-
-Covers the thread ENRICHER (template/reply/reaction resolution + from_name
-fallback), the realtime `whatsapp_message` publish payload, the outbound send
-path (`create_whatsapp_message` field/provenance contract + failure surfacing),
-and the `validate` resolver hook at real-insert level.
-
-Read/realtime fixtures use real stored messages, two accounts and native grants.
-The legacy send/resolver cases retain rollback isolation and fictional tokens.
-No live provider traffic is permitted; transport doubles prove only contracts.
-
-«Escribiendo…» and «Visto» for the customer: switches, who may, Webchat and the grant.
-
-Rollback-only fixtures on the Webchat channel (no transport); the WhatsApp and Messenger
-transports are doubles that only see the grant CRM lends them.
-
-Who may show the customer «escribiendo…» or «Visto» (crm/api/conversation_signals.py), pure.
-
-Isolated SQL broker contracts; fictional records, no sends/SMTP/dispatch.
-"""
+"""Private visitor protocol: isolated SQL, rollback-only fixtures, no transport."""
 
 import importlib.util
 import json
@@ -1762,11 +1734,8 @@ def _open_status() -> str:
 
 
 class TestEnrich(StoredConversationFixture, IntegrationTestCase):
-	# --- from_name fallbacks (regression da65a951) ---
-
 	def test_orphan_message_falls_back_from_name_to_sender_number(self):
-		"""A reference-less orphan row must not crash and must name itself from the
-		sender number (there's no reference doc to name from)."""
+		"""A reference-less orphan row must not crash and must name itself from the sender number (there's no reference doc to name from)."""
 		row = self.row(frm="5215559990123", message="hola", reference_doctype=None, reference_name=None)
 		out = enrich_whatsapp_messages([row])
 		self.assertEqual(len(out), 1)
@@ -1790,8 +1759,6 @@ class TestEnrich(StoredConversationFixture, IntegrationTestCase):
 		self.assertEqual(get_from_name(row), "5215559990125")
 		# Presentation data alone cannot supply a persisted account identity.
 		self.assertEqual(get_from_name({"from": "521999", "reference_doctype": None}), "")
-
-	# --- template resolution ---
 
 	def test_template_message_resolves_body_header_footer_with_params(self):
 		tpl_name = "test_enrich_tpl-es"
@@ -1826,8 +1793,6 @@ class TestEnrich(StoredConversationFixture, IntegrationTestCase):
 		self.assertEqual(out[0]["footer"], "Gracias por tu compra")
 		self.assertEqual(out[0]["template_name"], "test_enrich_tpl")
 
-	# --- reply resolution ---
-
 	def test_reply_message_resolves_reply_message(self):
 		original = self.row(
 			type="Incoming",
@@ -1847,14 +1812,12 @@ class TestEnrich(StoredConversationFixture, IntegrationTestCase):
 		self.assertEqual(reply_out["reply_message"], "Mensaje original")
 		self.assertEqual(reply_out["reply_to"], original["name"])
 		self.assertEqual(reply_out["reply_to_type"], "Incoming")
-		# reply_to_from labels the REPLIED-TO sender (audit L3 fix: derived from the
-		# replied-to row, not the replying one) — here the orphan original's number.
+		# reply_to_from labels the REPLIED-TO sender — here the orphan original's
+		# number.
 		self.assertEqual(reply_out["reply_to_from"], "5215551230777")
 
 	def test_corrupt_template_params_keep_thread_alive(self):
-		"""Audit M6: a Template row with corrupt stored JSON params must not 500 the
-		whole thread (deal + orphan views share this enricher) — the raw template body
-		is kept and the other bubbles still render."""
+		"""Audit M6: a Template row with corrupt stored JSON params must not 500 the whole thread (deal + orphan views share this enricher) — the raw template body is kept and the other bubbles still render."""
 		tpl_name = "test_enrich_tpl-es"
 		if not frappe.db.exists("WhatsApp Templates", tpl_name):
 			tpl = frappe.new_doc("WhatsApp Templates")
@@ -1887,8 +1850,6 @@ class TestEnrich(StoredConversationFixture, IntegrationTestCase):
 		# substitution skipped, raw template body kept (not a blank bubble / 500)
 		self.assertEqual(tpl_out["template"], "Hola {{1}}, tu folio {{2}}")
 		self.assertEqual(tpl_out["header"], "Aviso {{1}}")
-
-	# --- reaction folding ---
 
 	def test_reaction_attaches_to_reacted_message_and_is_dropped(self):
 		original = self.row(
@@ -1970,8 +1931,7 @@ class TestSendPath(unittest.TestCase):
 		return deal.insert()
 
 	def test_create_whatsapp_message_persists_reference_and_provenance(self):
-		"""The composer send stores the reference + recipient + Human provenance and
-		dispatches through the (mocked) Meta layer, ending Success with a message_id."""
+		"""The composer send stores the reference + recipient + Human provenance and dispatches through the (mocked) Meta layer, ending Success with a message_id."""
 		deal = self._deal()
 		with patch(_MPR, return_value={"messages": [{"id": "wamid.mock"}]}) as mock_send:
 			name = create_whatsapp_message(
@@ -1997,9 +1957,7 @@ class TestSendPath(unittest.TestCase):
 			self.assertEqual(doc.doco_actor_user, "Administrator")
 
 	def test_outgoing_http_failure_surfaces_not_silent(self):
-		"""A failed Meta send must raise (status Failed + throw), never be swallowed
-		into a silent 'Sent' — the frappe_whatsapp send contract create_whatsapp_message
-		relies on."""
+		"""A failed Meta send must raise (status Failed + throw), never be swallowed into a silent 'Sent' — the frappe_whatsapp send contract create_whatsapp_message relies on."""
 		acct = _ensure_account("Conv Send Fail Acct", phone_id="9800011002")
 		msg = frappe.new_doc("WhatsApp Message")
 		msg.update(
@@ -2027,10 +1985,7 @@ class TestSendPath(unittest.TestCase):
 
 
 class TestValidateResolverIntegration(unittest.TestCase):
-	"""Unreferenced inbound text auto-attaches to the contact's open deal.
-	An explicitly authorized preset reference survives the normal insert.
-	Verified receipt attribution is covered in test_phone_lookup.
-	"""
+	"""Unreferenced inbound text auto-attaches to the contact's open deal."""
 
 	_PHONE = "+5215559990042"
 
@@ -2098,8 +2053,7 @@ class TestValidateResolverIntegration(unittest.TestCase):
 
 
 def _ensure_account(account_name: str, phone_id: str, incoming: bool = False, outgoing: bool = False) -> str:
-	"""A minimal WhatsApp Account fixture (no default flags unless asked, so it
-	never disturbs the site's real defaults). Rolled back by the test."""
+	"""A minimal WhatsApp Account fixture (no default flags unless asked, so it never disturbs the site's real defaults)."""
 	if frappe.db.exists("WhatsApp Account", account_name):
 		return account_name
 	acct = frappe.get_doc(
@@ -2502,7 +2456,6 @@ class TestConversationThreads(IntegrationTestCase):
 		self.assertEqual([(i["name"], i["materialized"]) for i in items], [(opened["name"], True)])
 
 	def test_converted_deal_lists_the_lead_conversations(self):
-		# CRM-S3.4: conversion keeps history; a thread linked to the lead shows on its deal.
 		frappe.set_user("Administrator")
 		lead, deal = "lead-" + uuid4().hex[:12], "deal-" + uuid4().hex[:12]
 		frappe.get_doc({"doctype": "CRM Lead", "name": lead, "first_name": "Fictional"}).db_insert()

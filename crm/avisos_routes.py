@@ -1,9 +1,4 @@
-"""Pure URL classification for the Avisos entry gate (bench-free tests).
-
-The old CRM notifications page redirects here in the SPA, so a worker without
-sales access still reaches their avisos instead of a refusal. «Avisos del asistente»
-(/crm/asistente/avisos) is a staff account's too: a stock or accounts manager sets their own
-notices there without sales access."""
+"""Pure URL classification for the Avisos entry gate (bench-free tests)."""
 
 import re
 from urllib.parse import urlsplit

@@ -1,8 +1,7 @@
-// Quick add for Pendientes (Shell-S8, 2026-10-28): one line in es-MX words
-// becomes a pendiente. «Llamar a Olga mañana 5pm @Olga» reads as the title
-// «Llamar a Olga», due tomorrow at 17:00, for Olga. Each word the parser takes
-// is a token the composer shows as a chip; removing a chip puts the words back
-// in the title (`ignore`). Pure: the shop's civil day comes from the server.
+// Quick add for Pendientes: one line in es-MX words becomes a pendiente. Each
+// word the parser takes is a token the composer shows as a chip; removing a
+// chip puts the words back in the title (`ignore`). Pure: the shop's civil day
+// comes from the server.
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const WEEKDAYS = [

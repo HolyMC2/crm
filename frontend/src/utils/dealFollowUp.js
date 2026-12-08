@@ -1,5 +1,5 @@
 // «Sin seguimiento» comes first: a deal without a next step is the work to do
-// before anything else (CRM-S2.3).
+// before anything else.
 export const FOLLOW_UP_QUEUES = [
   {
     key: 'all',
@@ -61,7 +61,6 @@ export function followUpFilters(queue, today, closedStatuses = []) {
   return []
 }
 
-// ── the canonical follow-up task ──────────────────────────────────────────────
 // A follow-up IS a CRM Task pointing at the deal; `next_activity_*` on CRM Deal
 // is derived from it by the hooks in crm/pipeline and must never be written by a
 // caller. These builders produce exactly the document Deal 360's «Programar

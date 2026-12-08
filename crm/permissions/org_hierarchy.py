@@ -62,9 +62,7 @@ def follows_org_chart() -> bool:
 
 @request_cache
 def _shop_names(user: str, doctype: str) -> tuple:
-	"""Social Shop names `user` belongs to, () when the shop dimension is absent
-	on this doctype. Reads the same User Permission rows Frappe core enforces
-	(assign via doco_marketing shops.assign_employee)."""
+	"""Social Shop names `user` belongs to, () when the shop dimension is absent on this doctype."""
 	if not frappe.get_meta(doctype).has_field(_SHOP_FIELD):
 		return ()
 	return tuple(
@@ -218,9 +216,7 @@ def batched_record_checks():
 
 
 def admit(doctype: str, names, user: str | None = None) -> None:
-	"""Decide the owner, assignment and team check of `user` for each of `names` in one
-	query (per 500 names). Nothing outside batched_record_checks() or for a doctype the
-	hierarchy does not scope."""
+	"""Decide the owner, assignment and team check of `user` for each of `names` in one query (per 500 names)."""
 	memo = getattr(frappe.local, _BATCH, None)
 	if memo is None or doctype not in _OWNER_FIELDS:
 		return
@@ -279,9 +275,7 @@ def _in_hierarchy(user: str) -> bool:
 
 
 def _team_mem_query(user: str):
-	"""Users in `user`'s subtree, `user` included. On the organization chart the
-	members keep their place after they leave, so their records stay with the boss
-	who hands them out."""
+	"""Users in `user`'s subtree, `user` included."""
 	if follows_org_chart():
 		Mgr = frappe.qb.DocType(EMPLOYEE).as_("_sqmgr")
 		Member = frappe.qb.DocType(EMPLOYEE).as_("_sqmem")
@@ -314,11 +308,7 @@ def team_users(user: str) -> list[str]:
 
 
 def manager_of(user: str | None) -> str | None:
-	"""The boss an overdue step of `user` goes to, when the hierarchy is on.
-
-	On the organization chart: the nearest person above with an active account who
-	may read deals (a boss without one is skipped). On the sales tree: the parent
-	node's user."""
+	"""The boss an overdue step of `user` goes to, when the hierarchy is on."""
 	if not user or not hierarchy_enabled():
 		return None
 	if not follows_org_chart():
@@ -345,9 +335,7 @@ def manager_of(user: str | None) -> str | None:
 
 
 def scope_of(user: str) -> dict | None:
-	"""What `user` sees of prospects and deals, in words the organigrama shows:
-	{"scope": "all" | "team" | "own", "team": n, "shops": [...], "unowned": bool}.
-	None when they cannot read prospects at all."""
+	"""What `user` sees of prospects and deals, in words the organigrama shows: {"scope": "all" | "team" | "own", "team": n, "shops": [...], "unowned": bool}."""
 	if user == "Administrator":
 		return {"scope": "all"}
 	if not frappe.db.get_value("User", user, "enabled"):

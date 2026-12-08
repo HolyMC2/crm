@@ -8,26 +8,14 @@ from crm.api.session import get_session_role_flags
 
 @frappe.whitelist()
 def get_capabilities():
-	"""Installed-app availability for the CRM shell (frontend/src/utils/crmCapabilities.js).
-
-	Availability only: the shell uses it to pick native pages over addon-backed ones
-	and to hide navigation for surfaces that cannot work on this site. It grants
-	nothing — every endpoint behind those surfaces keeps its own authorization.
-	"""
+	"""Installed-app availability for the CRM shell (frontend/src/utils/crmCapabilities.js)."""
 	get_session_role_flags()
 	return {"installed_apps": list(get_installed_apps())}
 
 
 @frappe.whitelist(methods=["POST"])
 def get_vertical_config(entity: str | dict | list | bool | int | float | None = None):
-	"""CRM-owned compatibility boundary: no optional app is required to call it.
-
-	The new Doco protocol can roll out before or after CRM. Existing vertical
-	sections retain their placement; app and permission checks precede rendering.
-	Personalized responses are never stored in the site's vertical layout cache.
-	Raw JSON types reach the context validator so malformed input keeps the
-	existing ValidationError response instead of a transport-adapter error.
-	"""
+	"""CRM-owned compatibility boundary: no optional app is required to call it."""
 	frappe.local.response.setdefault("headers", {})["Cache-Control"] = "private, no-store"
 	get_session_role_flags()
 	if (

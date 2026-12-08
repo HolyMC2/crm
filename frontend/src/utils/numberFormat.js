@@ -226,13 +226,7 @@ export function numberMarks(format = null) {
 
 const escapeMark = (mark) => mark.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/**
- * A number someone typed, read in the site's number format («1.300,50» on a
- * '#.###,##' site, «1,300.50» on a '#,###.##' one), with at most `decimals`
- * digits after the decimal mark. A mark followed by one or two digits cannot
- * group thousands, so it reads as the decimal whichever it is («460.50» on a
- * comma site). null when the text is not such a number.
- */
+/** A number someone typed, read in the site's number format («1.300,50» on a '#.###,##' site, «1,300.50» on a '#,###.##' one), with at most `decimals` digits after the decimal mark. */
 export function typedAmount(text, format = null, decimals = 2) {
   const fmt = format || window.sysdefaults?.number_format || '#,###.##'
   const { decimal, group } = numberMarks(fmt)

@@ -574,7 +574,6 @@ describe('nextActivityChip', () => {
 describe('nextStepOverdue', () => {
   beforeAll(() => useStubs('nextStepOverdue'))
 
-  // Friday 2026-09-11, 10:00 local.
   const NOW = new Date(2026, 8, 11, 10, 0, 0)
 
   describe('nextStepDisplay', () => {

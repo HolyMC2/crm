@@ -1,16 +1,7 @@
 # Copyright (c) 2026, Doco and contributors
 # For license information, please see license.txt
 
-"""Request-time filter tokens shared by list data, totals and export.
-
-Saved views store the token, never its value, so a view keeps meaning the same
-thing after midnight or after a tenant renames its stages:
-
-- ``@me``: the session user (``%@me%`` becomes ``%<user>%`` for LIKE filters).
-- ``@today``, ``@today+N``, ``@today-N``: the site-local date, offset by N days.
-- ``@open_deal_statuses``: the tenant's CRM Deal Status names whose type is not
-  terminal (Won/Lost). Inside a value list it expands in place.
-"""
+"""Request-time filter tokens shared by list data, totals and export."""
 
 import copy
 import re
@@ -26,12 +17,7 @@ TERMINAL_DEAL_STATUS_TYPES = ("Won", "Lost")
 
 
 def resolve_filter_tokens(filters):
-	"""Return a copy of ``filters`` (dict, list or JSON string) with every token resolved.
-
-	Handles the dict form ``{field: value | [op, value]}`` and the list form
-	``[[doctype, field, op, value], [field, op, value], ...]``, recursing into list
-	values. Anything that is not a token passes through unchanged.
-	"""
+	"""Return a copy of ``filters`` (dict, list or JSON string) with every token resolved."""
 	if not filters:
 		return filters
 	if isinstance(filters, str):

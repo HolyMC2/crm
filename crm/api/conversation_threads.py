@@ -1,8 +1,4 @@
-"""Customer Inbox/Desk broker: exact identities, finite projections, no sending.
-
-Private assistant and non-CRM source history is excluded before previews/content.
-Only an explicit authorized open may materialize a historical customer thread.
-"""
+"""Customer Inbox/Desk broker: exact identities, finite projections, no sending."""
 
 import json
 import re
@@ -25,7 +21,7 @@ REFS = tuple(sorted(control.REFERENCES))
 # key WhatsApp peers by their last PEER_SUFFIX digits — the phone-key contract
 # shared with doco_marketing.services.dedupe.normalize_phone and the SPA's
 # phoneNormalize.js. Before this, every reply lived in a second, nameless
-# thread (Marco 2026-09-15: «where are our messages?»).
+# thread.
 PEER_SUFFIX = 10
 
 
@@ -38,11 +34,7 @@ def _limit(value):
 
 
 def _actor():
-	"""Channel staff, or a department member who may hold routed conversations.
-
-	Department roles only pass this entry gate; every conversation, account and
-	record is still authorized individually by the control broker.
-	"""
+	"""Channel staff, or a department member who may hold routed conversations."""
 	actor = frappe.session.user
 	roles = control._roles(actor)
 	if not roles.intersection(control._channel_roles("WhatsApp")) and not roles.intersection(
@@ -151,9 +143,7 @@ def _source_allowed(row, conversation_reference=None):
 
 
 def _scope(provider, account_id, doc=None):
-	"""Per-provider SQL fragments. `peer` names the peer column, `peer_match` is
-	the predicate (one %s) that scopes rows to a given peer. With `doc`, the
-	exact conversation is authorized instead of the whole account."""
+	"""Per-provider SQL fragments."""
 	if doc is not None:
 		if (doc.provider, doc.account_id) != (provider, account_id):
 			control._deny()
@@ -431,8 +421,7 @@ def webchat_file_url(conversation, message):
 
 @frappe.whitelist(methods=["GET"])
 def webchat_file(conversation: str, message: str):
-	"""A photo or PDF a Webchat visitor sent, for staff who may read that conversation (the same checks
-	as its history); its bytes as stored, typed by their own content."""
+	"""A photo or PDF a Webchat visitor sent, for staff who may read that conversation (the same checks as its history); its bytes as stored, typed by their own content."""
 	from crm.api import webchat
 
 	_actor()
@@ -450,8 +439,7 @@ READING = ("doco_lectura_estado", "doco_lectura_tipo", "doco_lectura")
 
 
 def preview_text(message):
-	"""A queue row's one line for a message: what doco read in a picture, document or video
-	(«Foto del equipo: pantalla estrellada»), else its text («Imagen» when nothing read it)."""
+	"""A queue row's one line for a message: what doco read in a picture, document or video («Foto del equipo: pantalla estrellada»), else its text («Imagen» when nothing read it)."""
 	return str(message.get("media_label") or message.get("content") or "")
 
 
@@ -459,8 +447,7 @@ PROPOSAL = "Propuesta de Medio"
 
 
 def media_proposal(doctype, name, row):
-	"""Whether doco's reading left a proposal on this message (evidence for an order, a customer's
-	fiscal data); False on a site without doco."""
+	"""Whether doco's reading left a proposal on this message (evidence for an order, a customer's fiscal data); False on a site without doco."""
 	if not str(row.get("doco_lectura_estado") or "").startswith("Listo"):
 		return False
 	if row.get("doco_lectura_tipo") in (None, "", "comprobante_pago", "otro"):
@@ -475,8 +462,7 @@ def _reading_fields(doctype):
 
 
 def media_reading(row):
-	"""{media_state, media_kind, media_label} of a message doco read; empty values when it was not read
-	(a site without doco, a line that does not read pictures)."""
+	"""{media_state, media_kind, media_label} of a message doco read; empty values when it was not read (a site without doco, a line that does not read pictures)."""
 	state = str(row.get("doco_lectura_estado") or "")
 	label = " ".join(str(row.get("doco_lectura") or "").split())[:280]
 	if state.startswith(("Omitido", "Error")):
@@ -562,10 +548,7 @@ def _display_name(provider, peer_id):
 
 
 def _display_names(provider, peers):
-	"""{peer: label}. A WhatsApp peer resolves to the Contact that owns the
-	number (last PEER_SUFFIX digits), else the profile name the customer's own
-	WhatsApp sent with an incoming message, else the raw number. Other
-	providers keep their exact identity."""
+	"""{peer: label}. A WhatsApp peer resolves to the Contact that owns the number (last PEER_SUFFIX digits), else the profile name the customer's own WhatsApp sent with an incoming message, else the raw number."""
 	peers = [p for p in peers if p]
 	names = {p: _display_name(provider, p) for p in peers}
 	if provider == "API" and peers:
@@ -614,10 +597,7 @@ def _display_names(provider, peers):
 
 
 def _template_text(message_name, row):
-	"""Body of a template send: the supervised queue keeps the exact rendered
-	preview (wins when present); else the template body with its stored
-	parameters substituted; else the template's name. Either passes the apps'
-	display redactors (crm.api.whatsapp.redact_for_display)."""
+	"""Body of a template send: the supervised queue keeps the exact rendered preview (wins when present); else the template body with its stored parameters substituted; else the template's name."""
 	from crm.api.whatsapp import redact_for_display
 
 	return redact_for_display(_template_body(message_name, row))
@@ -655,14 +635,7 @@ def _template_body(message_name, row):
 
 @frappe.whitelist()
 def list_for_reference(doctype: str, name: str, cursor: str | None = None):
-	"""Conversations that belong to this record: the native conversations
-	explicitly linked to it, plus (first page only) the threads implied by the
-	record's OWN messages, i.e. WhatsApp / Messenger rows whose reference is this
-	record. Nothing is inferred from a phone number and nothing is
-	materialized here; an implied thread carries name=None and opens through
-	open_thread like any legacy row. Every account and peer is authorized
-	individually. Before this, a deal with 28 referenced WhatsApp messages
-	showed «No hay conversaciones vinculadas» on production (2026-09-15)."""
+	"""Conversations that belong to this record: the native conversations explicitly linked to it, plus (first page only) the threads implied by the record's OWN messages, i.e."""
 	_actor()
 	if doctype not in REFS or not _source_allowed({"reference_doctype": doctype, "reference_name": name}):
 		control._deny()
@@ -698,10 +671,7 @@ def list_for_reference(doctype: str, name: str, cursor: str | None = None):
 
 
 def _converted_from(doctype, name):
-	"""The lead a deal was converted from, when the user may read it (CRM-S3.4).
-
-	Conversion keeps the lead's conversations on the lead; the deal lists them too,
-	like its activity timeline and WhatsApp tab already show the lead's history."""
+	"""The lead a deal was converted from, when the user may read it."""
 	if doctype != "CRM Deal" or "CRM Lead" not in REFS:
 		return []
 	lead = frappe.db.get_value("CRM Deal", name, "lead")
@@ -711,8 +681,7 @@ def _converted_from(doctype, name):
 
 
 def _reference_item(provider, account_id, peer, doc=None):
-	"""One row of list_for_reference: the conversation when materialized, else
-	the exact legacy identity, plus the newest visible message as preview."""
+	"""One row of list_for_reference: the conversation when materialized, else the exact legacy identity, plus the newest visible message as preview."""
 	scope = None
 	try:
 		with _quiet_denial():
@@ -736,9 +705,7 @@ def _reference_item(provider, account_id, peer, doc=None):
 
 
 def _implied_threads(doctype, name, seen):
-	"""(provider, account_id, peer) triples named by the record's own messages,
-	one per customer (WhatsApp spellings collapsed), each authorized as the
-	thread list would; already listed conversations are skipped."""
+	"""(provider, account_id, peer) triples named by the record's own messages, one per customer (WhatsApp spellings collapsed), each authorized as the thread list would; already listed conversations are skipped."""
 	candidates = []  # (provider, account_id, peer)
 	if _channel_available("WhatsApp"):
 		rows = frappe.db.sql(
@@ -919,10 +886,7 @@ def list_threads(provider: str, account_id: str, cursor: str | None = None, limi
 
 
 def _collapse_spellings(provider, account_id, rows):
-	"""One thread per phone. WhatsApp rows that share their last PEER_SUFFIX
-	digits are one customer; the group is represented by the spelling that
-	already has a materialized conversation, else by the longest one (the
-	provider's own form). Every member still advances the page cursor."""
+	"""One thread per phone."""
 	if provider != "WhatsApp":
 		return [frappe._dict(peer_id=r.peer_id, position=r.peer_id) for r in rows]
 	groups = {}

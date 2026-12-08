@@ -1,19 +1,4 @@
-"""CRM's manual WhatsApp (wa.me) path on top of the site's one channel.
-
-The mode is not CRM's to decide: ``frappe_whatsapp.channel.resolve_mode()``
-answers for every app (WhatsApp Settings.channel_mode, Auto/Manual/Off).
-
-- ``api``: the CRM composer sends through frappe_whatsapp; no wa.me links here.
-- ``manual``: CRM fills a template or quick reply with the record's data and the
-  worker opens WhatsApp on their own device (wa.me) and presses send. Nothing is
-  sent by the server, and an open is logged as opened, never as delivered.
-- ``off``: no WhatsApp actions.
-
-Without frappe_whatsapp's channel module the manual path is off and the
-existing API behaviour is untouched.
-
-``record_whatsapp`` decides what a record's WhatsApp icon opens in each mode.
-"""
+"""CRM's manual WhatsApp (wa.me) path on top of the site's one channel."""
 
 import re
 
@@ -36,12 +21,8 @@ def resolve_mode():
 	return channel.resolve_mode() if channel else "off"
 
 
-# --- recipient ------------------------------------------------------------
-
-
 def _candidates(doctype, name):
-	"""The record's mobile unless the operator marked it as not-WhatsApp, then
-	its other phone, then the Deal's primary contact's numbers."""
+	"""The record's mobile unless the operator marked it as not-WhatsApp, then its other phone, then the Deal's primary contact's numbers."""
 	record = frappe.get_doc(doctype, name)
 	not_whatsapp = record.meta.has_field("mobile_is_whatsapp") and record.get("mobile_is_whatsapp") == 0
 	skipped = _digits(record.get("mobile_no")) if not_whatsapp else ""
@@ -55,8 +36,7 @@ def _candidates(doctype, name):
 
 
 def recipient(doctype, name, phone=""):
-	"""wa.me digits for the record. `phone` picks one of the record's own numbers
-	(the chat tab the worker is on); a number the record does not hold is refused."""
+	"""wa.me digits for the record."""
 	region = channel.site_region()
 	if phone:
 		from crm.api.conversation_threads import PEER_SUFFIX
@@ -73,9 +53,6 @@ def recipient(doctype, name, phone=""):
 	return None
 
 
-# --- endpoints ------------------------------------------------------------
-
-
 def _record(reference_doctype, reference_name):
 	if reference_doctype not in RECORD_DOCTYPES:
 		frappe.throw(_("This kind of record cannot be used here."), frappe.PermissionError)
@@ -89,8 +66,7 @@ def _require_manual():
 
 @frappe.whitelist()
 def get_record_channel(reference_doctype: str, reference_name: str, phone: str = ""):
-	"""Everything a manual WhatsApp button needs, decided server-side so every
-	surface agrees. The bare link opens the chat with no text."""
+	"""Everything a manual WhatsApp button needs, decided server-side so every surface agrees."""
 	_record(reference_doctype, reference_name)
 	mode = resolve_mode()
 	out = {"mode": mode, "phone": None, "url": None, "shop_number": "", "sender_hint": None}
@@ -135,8 +111,7 @@ def list_manual_templates(reference_doctype: str):
 def prepare_manual_message(
 	reference_doctype: str, reference_name: str, template: str = "", text: str = "", phone: str = ""
 ):
-	"""Fill a template (or take the typed/quick-reply text) with the record's data
-	and build the wa.me link. Only in manual mode: api and off never get a link."""
+	"""Fill a template (or take the typed/quick-reply text) with the record's data and build the wa.me link."""
 	_record(reference_doctype, reference_name)
 	_require_manual()
 	missing = []
@@ -164,9 +139,7 @@ def prepare_manual_message(
 def log_manual_open(
 	reference_doctype: str, reference_name: str, phone: str = "", text: str = "", template: str = ""
 ):
-	"""The worker opened WhatsApp with a filled message. We cannot see whether
-	they pressed send, so this is a comment that says «abierto», never an
-	outgoing WhatsApp Message that would read as delivered."""
+	"""The worker opened WhatsApp with a filled message."""
 	doc = _record(reference_doctype, reference_name)
 	_require_manual()
 	digits = recipient(reference_doctype, reference_name, phone)
@@ -180,9 +153,6 @@ def log_manual_open(
 		content += "<blockquote>{}</blockquote>".format(escape_html(text).replace("\n", "<br>"))
 	comment = doc.add_comment("Comment", content)
 	return comment.name
-
-
-# --- the record's WhatsApp icon -------------------------------------------
 
 
 def _record_customer(doc):
@@ -248,16 +218,7 @@ def _customer_conversation(phone):
 
 @frappe.whitelist()
 def record_whatsapp(doctype: str, name: str, phone: str = ""):
-	"""What a record's WhatsApp icon opens, decided here so every surface agrees.
-
-	- manual: the composer (wa.me with the shop's texts), as before;
-	- api: the document itself when doco sends its PDF (the shop's account, the approved
-	  template outside 24 h, a first message to a customer who never wrote); else the
-	  customer's Lead/Deal thread in the Bandeja, where approved templates go out; else
-	  their conversation; else a reason. Nothing here sends.
-	- off: a reason.
-	`phone` is the number the icon shows; it only finds a thread the worker may read.
-	"""
+	"""What a record's WhatsApp icon opens, decided here so every surface agrees."""
 	if not (
 		isinstance(doctype, str)
 		and frappe.db.exists("DocType", doctype)

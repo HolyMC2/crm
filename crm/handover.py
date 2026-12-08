@@ -1,21 +1,4 @@
-"""Entrega de turno (Hoy): the closing person hands the shift over from one screen.
-
-Hoy builds the handover from what is still open, so nobody writes it from
-memory: the closer's own pendientes due by today, the follow-ups due tomorrow
-(the customers who said they would come back), and what other apps add through
-the ``crm_handover_sections`` hook (Taller: devices promised today that are not
-ready, devices ready to hand over). The closer adds a note and taps «Entregar
-turno». A CRM Shift Note keeps the note and a snapshot of those sections.
-Everyone else's Hoy shows the latest handover of the last day («Del turno
-anterior») until they tap «Enterado».
-
-A provider is ``sections(user) -> list[section]``; a section is
-``{"key", "title", "count", "rows": [{"title", "detail", "to"|"href"}]}``
-in the worker's words, already scoped to what ``user`` may read.
-
-The owner switches the handover off from the sheet itself
-(FCRM Settings.hoy_settings holds only what the owner changed).
-"""
+"""Entrega de turno (Hoy): the closing person hands the shift over from one screen."""
 
 import datetime
 import json
@@ -36,9 +19,6 @@ OPEN_TASKS = ("Backlog", "Todo", "In Progress")
 # Hidden ToDo fields doco adds: a record's owner mark, and a decision asked of someone.
 OWNER_ASSIGNMENT = "crm_owner_assignment"
 APPROVAL_FIELD = "doco_approval"
-
-
-# ── settings ────────────────────────────────────────────────────────────────
 
 
 # «Resumen de ayer» (crm.morning): the hours the owner may choose, site time.
@@ -102,9 +82,6 @@ def _stored() -> dict:
 	except (TypeError, ValueError):
 		return {}
 	return value if isinstance(value, dict) else {}
-
-
-# ── what is still open ──────────────────────────────────────────────────────
 
 
 def sections(user: str | None = None) -> list[dict]:
@@ -179,8 +156,7 @@ def _own_pendientes(user) -> dict | None:
 
 
 def _work_todos(user, today) -> list:
-	"""My open ToDos due by today that are work, as Pendientes counts them: not the
-	mirror of a sales task, not a record's owner mark, not a decision someone asked of me."""
+	"""My open ToDos due by today that are work, as Pendientes counts them: not the mirror of a sales task, not a record's owner mark, not a decision someone asked of me."""
 	meta = frappe.get_meta("ToDo")
 	filters = [
 		["allocated_to", "=", user],
@@ -227,9 +203,6 @@ def _tomorrow(user) -> dict | None:
 		"count": len(tasks),
 		"rows": rows,
 	}
-
-
-# ── handing over and reading it ─────────────────────────────────────────────
 
 
 def prepare() -> dict:
@@ -323,9 +296,6 @@ def _dto(doc, full: bool = False) -> dict | None:
 		out["note"] = doc.note or ""
 		out["sections"] = snapshot if isinstance(snapshot, list) else []
 	return out
-
-
-# ── words ───────────────────────────────────────────────────────────────────
 
 
 def _first_line(text) -> str:

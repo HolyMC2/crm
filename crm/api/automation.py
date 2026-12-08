@@ -1,10 +1,4 @@
-"""Automatizaciones: customer work queues, routing, linked records and inbound policies.
-
-Queues project canonical CRM Conversations; there is no second inbox. Every row,
-link and account is authorized individually for the session user through the
-conversation broker, and the actor is always the authenticated session.
-Mutations are POST-only and idempotent by command/request id.
-"""
+"""Automatizaciones: customer work queues, routing, linked records and inbound policies."""
 
 import frappe
 from frappe import _

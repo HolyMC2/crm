@@ -60,13 +60,12 @@ export default {
   blocklist: ['prose-xl', 'prose-2xl', 'uppercase', '[-:T]'],
   theme: {
     extend: {
-      // frappe-ui 1.0 dropped the named radius aliases (ADR-0006) and kept
-      // the numbered scale only. crm's 2 300 `rounded*` sites and 26
-      // `@apply rounded*` rules still name the aliases, so they are kept here
-      // at beta.29's values, on the preset's own variables (the same mapping
-      // frappe-ui's tailwind/migrate-tokens-v2.js applies: sm→1, bare→4,
-      // md→5, lg→6, xl→7, 2xl→8). The B9 lane renames the sites and deletes
-      // this block.
+      // frappe-ui 1.0 dropped the named radius aliases and kept the numbered
+      // scale only. crm's 2 300 `rounded*` sites and 26 `@apply rounded*`
+      // rules still name the aliases, so they are kept here at beta.29's
+      // values, on the preset's own variables (the same mapping frappe-ui's
+      // tailwind/migrate-tokens-v2.js applies: sm→1, bare→4, md→5, lg→6,
+      // xl→7, 2xl→8). The B9 lane renames the sites and deletes this block.
 
       // Shell type (the kit's shell.css, «Shell typeface»). frappe-ui sets +0.02em
       // tracking and a 1.35 line-height on every size, which spaces Archivo

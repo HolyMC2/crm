@@ -71,8 +71,7 @@ const MONTH = new Intl.DateTimeFormat('es-MX', {
   timeZone: 'UTC',
 })
 
-/** A label as the worker reads it: «5 oct», «oct 2026»; any other label as is.
- * The shell page says lang="en", so frappe-ui's own time axis would print «Oct». */
+/** A label as the worker reads it: «5 oct», «oct 2026»; any other label as is. */
 export function formatLabel(label) {
   const text = String(label)
   if (/^\d{4}-\d{2}-\d{2}$/.test(text))
@@ -82,8 +81,7 @@ export function formatLabel(label) {
   return text
 }
 
-/** A ring reads up to eight slices; the rest is one «Otros» slice (the
- * library would group them too, but under an English name). */
+/** A ring reads up to eight slices; the rest is one «Otros» slice (the library would group them too, but under an English name). */
 const SLICES = 8
 function slices(chart) {
   const rows = chart.labels

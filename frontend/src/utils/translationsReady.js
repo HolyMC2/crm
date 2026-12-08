@@ -43,11 +43,7 @@ export const FIRST_ROUTE_NAMES = new Set(['Home', 'Hoy'])
 const ran = () =>
   globalThis.translated_messages || globalThis.translated_messages_first
 
-/**
- * null when nothing is left to wait for (no dictionary script on the page, or
- * it already ran); otherwise a promise that settles when it has run, failed
- * or taken too long.
- */
+/** null when nothing is left to wait for (no dictionary script on the page, or it already ran); otherwise a promise that settles when it has run, failed or taken too long. */
 export function translationsReady({
   doc = globalThis.document,
   maxWait = MAX_WAIT_MS,
@@ -132,11 +128,7 @@ export function dictionaryStore(idb = globalThis.indexedDB) {
   }
 }
 
-/**
- * The version of the kept dictionary per site and language, in localStorage:
- * { get(key) → version | null, set(key, version) }. Never throws: without
- * localStorage nothing is noted and IndexedDB is always read.
- */
+/** The version of the kept dictionary per site and language, in localStorage: { get(key) → version | null, set(key, version) }. */
 export function keptVersions(storage = globalThis.localStorage) {
   return {
     get(key) {
@@ -156,12 +148,7 @@ export function keptVersions(storage = globalThis.localStorage) {
   }
 }
 
-/**
- * The newer dictionary replaces the one the first render used and every
- * translated render repaints; given `misses` (the keys renders did not find
- * in the first part, which the whole set repeats word for word) only when it
- * translates one of them.
- */
+/** The newer dictionary replaces the one the first render used and every translated render repaints; given `misses` (the keys renders did not find in the first part, which the whole set repeats word for word) only when it translates one of them. */
 export function applyNewer(messages, misses = null) {
   setConfig('translatedMessages', messages)
   if (misses && ![...misses].some((key) => messages[key])) return
@@ -193,21 +180,12 @@ let whole = null
 // which repaints when it arrives (as after a deploy before first parts).
 let keptShown = false
 
-/**
- * Starts the whole set's download (once) when the page mounted with the first
- * part; a promise that settles when it has run, failed or taken too long, or
- * null when nothing is pending.
- */
+/** Starts the whole set's download (once) when the page mounted with the first part; a promise that settles when it has run, failed or taken too long, or null when nothing is pending. */
 export function loadWholeDictionary() {
   return whole ? whole.load() : null
 }
 
-/**
- * What the first part does not cover waits on this: a promise that settles
- * once the whole set is in (or failed, or took MAX_WAIT_MS), starting its
- * download; null when nothing needs to wait (no first part on the page, the
- * whole set already in, or a kept whole set is the config).
- */
+/** What the first part does not cover waits on this: a promise that settles once the whole set is in (or failed, or took MAX_WAIT_MS), starting its download; null when nothing needs to wait (no first part on the page, the whole set already in, or a kept whole set is the config). */
 export function whenWholeDictionary() {
   return whole && !keptShown ? whole.load() : null
 }
@@ -218,11 +196,7 @@ export function wholeDictionaryFor(to) {
   return whenWholeDictionary()?.then(() => undefined)
 }
 
-/**
- * A lazy loader (defineAsyncComponent's) whose module loads and evaluates once
- * the whole set is in: a sheet the first screen opens on demand never shows
- * the words the first part lacks, nor keeps them in a module-level table.
- */
+/** A lazy loader (defineAsyncComponent's) whose module loads and evaluates once the whole set is in: a sheet the first screen opens on demand never shows the words the first part lacks, nor keeps them in a module-level table. */
 export function afterWholeDictionary(load) {
   return () => {
     const pending = whenWholeDictionary()
@@ -230,16 +204,7 @@ export function afterWholeDictionary(load) {
   }
 }
 
-/**
- * Runs `mount` once the dictionary is in: now when there is nothing to wait
- * for, with the browser's last dictionary when it keeps one, after the script
- * otherwise. A newer script then replaces the kept one (`onNewer`) and is kept
- * for the next load. When the kept one is already the linked version (a load
- * between two deploys) the script comes from the HTTP cache: IndexedDB is not
- * read. When the script is the first part, the whole set follows through
- * loadWholeDictionary (or `options.loadScript(src)`, which returns the script
- * element) and replaces it the same way.
- */
+/** Runs `mount` once the dictionary is in: now when there is nothing to wait for, with the browser's last dictionary when it keeps one, after the script otherwise. */
 export function mountWhenTranslated(mount, options = {}) {
   whole = null
   keptShown = false

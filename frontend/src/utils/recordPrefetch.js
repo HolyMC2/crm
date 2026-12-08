@@ -8,25 +8,22 @@ import {
   storedRecord,
 } from './recordCache'
 
-// Record pages open at once (Marco, 2026-12-07: «que se sienta instantáneo»).
-// A route registers the read its page makes; then a finger on a row (about
-// 100 ms before the click), a mouse resting on it, or a row on screen in a
-// list starts that read, and the page takes it when it mounts instead of
-// asking again. The page paints its last copy (utils/recordCache.js) while the
-// read runs, and the answer replaces it.
+// Record pages open at once. A route registers the read its page makes; then a finger
+// on a row (about 100 ms before the click), a mouse resting on it, or a row on screen
+// in a list starts that read, and the page takes it when it mounts instead of asking
+// again. The page paints its last copy (utils/recordCache.js) while the read runs, and
+// the answer replaces it.
 //
-//   registerRecordLoader('Producto', {
-//     id: (params) => params.item,             // null: never cached
-//     load: (params) => postRead(path, args),  // the page's own read, same answer
-//     doctype: (params) => ['Item', params.item], // live updates drop its copy
-//     copy: (answer) => answer,                // the painted copy, actions off
-//     keep: (answer) => true,                  // false: not a record to keep
-//     persist: true,                           // false: this tab's memory only
-//     warm: (params) => {},                    // also started on a press (a page read)
-//   })
+//   registerRecordLoader('Producto', { id: (params) => params.item,             //
+//   null: never cached load: (params) => postRead(path, args),  // the page's own read,
+//   same answer doctype: (params) => ['Item', params.item], // live updates drop its
+//   copy copy: (answer) => answer,                // the painted copy, actions off
+//   keep: (answer) => true,                  // false: not a record to keep persist:
+//   true,                           // false: this tab's memory only warm: (params) =>
+//   {},                    // also started on a press (a page read) })
 //
-// A page read that feeds the page's parts (utils/recordPage, lane una-lectura)
-// plugs in as `warm` alone: a press starts it, nothing is kept here.
+// A page read that feeds the page's parts plugs in as `warm` alone: a press starts it,
+// nothing is kept here.
 const loaders = new Map()
 // Reads in flight or just answered, per record key.
 const reads = new Map()
@@ -110,13 +107,7 @@ export function prefetchRecord(route, params) {
   return track(key, route, params, promise)
 }
 
-/**
- * The page's read of its record: the prefetch when one runs or just answered
- * (its own `read()` when that failed), else `read()`. While it runs,
- * `paint(copy)` gets the last copy with its actions off (the loader's `copy`),
- * at once from this tab's memory or a moment later from IndexedDB, never after
- * the fresh answer.
- */
+/** The page's read of its record: the prefetch when one runs or just answered (its own `read()` when that failed), else `read()`. */
 export function loadRecord(route, params, { read, paint } = {}) {
   const key = keyOf(route, params)
   if (!key) return read()
@@ -177,10 +168,7 @@ const LINK = 'a[href], [data-record-href]'
 const hrefOf = (el) =>
   el?.getAttribute('data-record-href') || el?.getAttribute('href') || ''
 
-/**
- * Pointer down on a row starts its read; a mouse resting on a row, or the
- * first rows on screen once a list settles, start theirs on a good line.
- */
+/** Pointer down on a row starts its read; a mouse resting on a row, or the first rows on screen once a list settles, start theirs on a good line. */
 export function installRecordPrefetch(router, doc = globalThis.document) {
   if (!doc) return
   doc.addEventListener(
@@ -225,11 +213,7 @@ function warmVisible(router, doc) {
   }
 }
 
-/**
- * The socket's change announcements drop the copies they name: Frappe's
- * `list_update` / `doc_update` for the rooms this tab is in, and Mercado's
- * and Taller's per-reader `muelle_change`. Listening joins no room.
- */
+/** The socket's change announcements drop the copies they name: Frappe's `list_update` / `doc_update` for the rooms this tab is in, and Mercado's and Taller's per-reader `muelle_change`. */
 export function watchRecordChanges(socket) {
   const drop = (data) => {
     if (!data?.doctype) return
@@ -240,10 +224,7 @@ export function watchRecordChanges(socket) {
     socket?.on?.(event, drop)
 }
 
-/**
- * A read for a loader: POST to a whitelisted method, the answer's `message`.
- * A refusal rejects (the page then asks with its own read and error shape).
- */
+/** A read for a loader: POST to a whitelisted method, the answer's `message`. */
 export async function postRead(path, args = {}) {
   const headers = {
     Accept: 'application/json',

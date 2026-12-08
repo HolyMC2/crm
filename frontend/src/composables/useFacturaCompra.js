@@ -27,8 +27,7 @@ export function fiscalApi(method, args = {}) {
   return comprasApi(`${FISCAL}.${method}`, args)
 }
 
-/** What kind of account pays: a bank, cash, or a balance or credit kept
- *  with a supplier (any other asset or liability the company pays from). */
+/** What kind of account pays: a bank, cash, or a balance or credit kept with a supplier (any other asset or liability the company pays from). */
 export function accountKind(account) {
   if (account?.type === 'Bank') return tr('Bank')
   if (account?.type === 'Cash') return tr('Cash', null, 'Gastos')
@@ -36,12 +35,7 @@ export function accountKind(account) {
   return tr('Balance')
 }
 
-/**
- * The bill's doors beyond pay and register, in the bolt's order: the CFDI,
- * asking the supplier for it, a repair, a return, the scheduled payment, and
- * the lines of a draft. `pasos` is payables.invoice().pasos; `fiscal` the
- * document's CFDI state (null where no fiscal adapter applies).
- */
+/** The bill's doors beyond pay and register, in the bolt's order: the CFDI, asking the supplier for it, a repair, a return, the scheduled payment, and the lines of a draft. */
 export function billDoors(pasos, fiscal) {
   if (!pasos) return []
   const out = []
@@ -89,8 +83,7 @@ export function billDoors(pasos, fiscal) {
   return out
 }
 
-/** The door the server's next step names (Compras › Facturas' lit step), when
- *  the page opens a sheet for it; pay and register keep their own buttons. */
+/** The door the server's next step names (Compras › Facturas' lit step), when the page opens a sheet for it; pay and register keep their own buttons. */
 export function nextDoor(pasos) {
   const verb = pasos?.next?.verb
   if (verb === 'fiscal') return 'fiscal'

@@ -48,9 +48,7 @@ def is_call_integration_enabled():
 
 
 def receives_calls(user: str) -> bool:
-	"""The shop's line may ring this person: they are on a number, or the line rings
-	whoever sells at work (crm.call_rule). Their Muelle then starts the calling SDK on a
-	phone too, which otherwise waits for their first outgoing call."""
+	"""The shop's line may ring this person: they are on a number, or the line rings whoever sells at work (crm.call_rule)."""
 	if not user or user == "Guest":
 		return False
 	if frappe.db.get_value("CRM Telephony Agent", user, "twilio_number"):
@@ -333,11 +331,7 @@ def _lookup_phone_number(phone_number, *, trusted=False):
 
 
 def _get_contact_for_verified_provider(phone_number):
-	"""Internal only: invoked after the provider's native signature/token verification.
-
-	Never whitelist this function or expose a trusted/ignore-permissions HTTP parameter.
-	It still refuses ambiguous identities and bounded candidate overflow.
-	"""
+	"""Internal only: invoked after the provider's native signature/token verification."""
 	return _lookup_phone_number(phone_number, trusted=True)
 
 

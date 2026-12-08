@@ -44,10 +44,7 @@ export function recordActionKeys(actions) {
     }))
 }
 
-/**
- * Declare the current record's actions while the calling component is
- * mounted; also returns the function that removes them.
- */
+/** Declare the current record's actions while the calling component is mounted; also returns the function that removes them. */
 export function useRecordActions(getter) {
   const source = { actions: () => read(getter) }
   sources.value = [...sources.value, source]

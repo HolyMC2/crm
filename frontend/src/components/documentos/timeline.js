@@ -1,6 +1,5 @@
 // One Actividad for every record (Shell SPEC §6 DD7, E3): crm.api.documentos.timeline,
-// shared per record version so a page never asks twice (SPEC §6.4 A2: after the
-// record's first paint).
+// shared per record version so a page never asks twice.
 import { call } from 'frappe-ui'
 import { pageRead } from '@/utils/recordPage'
 

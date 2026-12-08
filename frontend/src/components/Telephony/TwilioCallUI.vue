@@ -298,8 +298,8 @@ function initDeviceAfterGesture(token) {
   // A half-configured tenant/user gets a success response with NO usable token.
   // Never arm the gesture listener with it: new Device(undefined) throws
   // InvalidArgumentError inside a document-level CAPTURE listener — i.e. on the
-  // operator's next click anywhere — killing whatever that click was doing
-  // (white-screened prod navigation, 2026-07-27). Fail open: no telephony, no crash.
+  // operator's next click anywhere — killing whatever that click was doing. Fail
+  // open: no telephony, no crash.
   if (typeof token !== 'string' || !token) {
     log.value = 'Twilio sin token para este usuario — llamadas desactivadas'
     return

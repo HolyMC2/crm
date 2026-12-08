@@ -240,8 +240,6 @@ test.describe('W2-crm — deals/leads espresso v2 render proof', () => {
         got['ink-green-8 on surface-green-2'],
         `green chip in ${theme}`,
       ).toBeGreaterThanOrEqual(4.5)
-      // The two bulk-delete buttons only take surface-red-1 on hover; at rest they
-      // sit on the page surface, so that state has to clear AA as well.
       expect(
         got['ink-red-8 on surface-base'],
         `red resting state in ${theme}`,

@@ -1,10 +1,4 @@
-"""Event producers (doc_events) and payload builders for CRM integration webhooks.
-
-Producers only record *that* something happened: record type, name and a version
-for deduplication, and they return before any work when no connection listens. Builders run later in the delivery worker as the connection's
-user and reuse the inbox/outbox read policy, so an event never shows a field, a
-message or a conversation that the same user could not read through the API.
-"""
+"""Event producers (doc_events) and payload builders for CRM integration webhooks."""
 
 import json
 
@@ -40,9 +34,6 @@ PREVIOUS_TYPES = frozenset(
 		"Time",
 	)
 )
-
-
-# ---------------------------------------------------------------- producers
 
 
 def on_conversation_insert(doc, method=None):
@@ -156,7 +147,7 @@ def on_record_update(doc, method=None):
 
 
 def _value(df, value):
-	"""A field's stored meaning: an unsaved "" equals NULL, "2026-01-02" equals a date."""
+	"""A field's stored meaning."""
 	if value in (None, ""):
 		return None
 	if df.fieldtype == "Date":
@@ -178,8 +169,7 @@ def _rows(meta, rows):
 
 
 def changed_fields(before, doc, only=None):
-	"""Fields whose stored value this save changes (child tables by their rows'
-	content), never Password fields; with `only`, just those fields are compared."""
+	"""Fields whose stored value this save changes (child tables by their rows' content), never Password fields; with `only`, just those fields are compared."""
 	out = []
 	for df in doc.meta.fields:
 		if not df.fieldname or df.fieldtype == "Password" or (only is not None and df.fieldname not in only):
@@ -196,8 +186,7 @@ def changed_fields(before, doc, only=None):
 
 
 def previous_values(before, doc, fields):
-	"""What the changed plain fields held before this save, so a flow can tell «Recibido → Listo»
-	from any other change. Builders keep only the fields the connection's user may read."""
+	"""What the changed plain fields held before this save, so a flow can tell «Recibido → Listo» from any other change."""
 	out = {}
 	for fieldname in fields:
 		df = doc.meta.get_field(fieldname)
@@ -208,9 +197,6 @@ def previous_values(before, doc, fields):
 
 def on_inquiry_insert(doc, method=None):
 	emit("inquiry.created", doc.doctype, doc.name, version="created")
-
-
-# ---------------------------------------------------------------- builders
 
 
 def _permitted(fn):

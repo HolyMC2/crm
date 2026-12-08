@@ -17,10 +17,7 @@ function params(deal) {
   }
 }
 
-/**
- * Reads the deal's Repair Orders once; `force` reads them again (a manual
- * refresh, a return from Taller). An answer for a deal no longer open is dropped.
- */
+/** Reads the deal's Repair Orders once; `force` reads them again (a manual refresh, a return from Taller). */
 export async function loadDealRepairs(deal, { force = false } = {}) {
   if (!deal) return
   if (!force && state.deal === deal && (state.data || state.loading)) return

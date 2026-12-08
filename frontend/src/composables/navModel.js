@@ -39,7 +39,6 @@ export const navItems = [
     to: '/dashboard',
     group: 'dashboard',
   },
-  // CRM-S3.4 (D4): leads and inquiries in one capture list.
   {
     key: 'prospectos',
     icon: ProspectosIcon,

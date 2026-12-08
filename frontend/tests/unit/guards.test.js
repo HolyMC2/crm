@@ -151,10 +151,10 @@ describe('a row that wraps a <Dropdown> answers Enter with .self', () => {
 })
 
 describe('the «all» chip leads its row', () => {
-  // «Todas» leads every row of views (Marco, 2026-11-16): the row scrolls past
-  // the screen's edge on a phone, and the way back to everything must never be
-  // the chip out of sight. The kit puts the '' chip first by itself
-  // (muelleUiKit.test.js); this finds the lists that spell «all» another way.
+  // «Todas» leads every row of views: the row scrolls past the screen's edge
+  // on a phone, and the way back to everything must never be the chip out of
+  // sight. The kit puts the '' chip first by itself (muelleUiKit.test.js);
+  // this finds the lists that spell «all» another way.
   const ALL_CHIP =
     /\b(label|title|text|name)\s*:\s*(?:__\(|t\(|_\()?\s*['"](Todas|Todos|Todo|All)['"]/g
   // Comments blanked to spaces (newlines kept), so a comment between two

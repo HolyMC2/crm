@@ -47,11 +47,7 @@ export function waitLabel(key) {
       )
 }
 
-/**
- * How many seats Boat counts (included + extra) above this site's own cap,
- * from Boat's quote and the bootstrap's seats_local: a purchase Boat applied
- * whose cap has not reached the site. null when the site's cap is unknown.
- */
+/** How many seats Boat counts (included + extra) above this site's own cap, from Boat's quote and the bootstrap's seats_local: a purchase Boat applied whose cap has not reached the site. */
 export function seatsOnTheWay(quote, data, key) {
   const local = data?.seats_local?.[LOCAL_CAP[key]]
   const d = quote?.[key]
@@ -72,16 +68,7 @@ export function cuentaRoute(act) {
   return ROUTES[act] || { path: '/cuenta', query: { tab: 'tienda' } }
 }
 
-/**
- * What a refusal at the cap offers, from whether this person may open Mi
- * cuenta, the bootstrap Boat answered (null when it could not be read), its
- * seat read (usuarios.readSeats: {quote} or {refusal}) and whether this page
- * bought one of these seats a moment ago (`bought`). Pure:
- * {mode: 'buy', label, change} with the sheet's change preset to one more
- * than today's extras, {mode: 'wait', label} while a seat Boat has not reached
- * the site, {mode: 'link', label, act, text} toward Mi cuenta, or
- * {mode: 'ask', label}.
- */
+/** What a refusal at the cap offers, from whether this person may open Mi cuenta, the bootstrap Boat answered (null when it could not be read), its seat read (usuarios.readSeats: {quote} or {refusal}) and whether this page bought one of these seats a moment ago (`bought`). */
 export function seatOffer({
   allowed,
   data = null,
@@ -233,11 +220,7 @@ export function createSeatStep({
     offer,
     /** The sheet closed without a change: back to the alta as it was. */
     close: () => settle(false),
-    /**
-     * Boat applied the change (set_seats' answer): when it raised this seat
-     * the alta goes again on its own; any other change (a decrease, a
-     * cancelled one) brings the alta back as it was.
-     */
+    /** Boat applied the change (set_seats' answer): when it raised this seat the alta goes again on its own; any other change (a decrease, a cancelled one) brings the alta back as it was. */
     done(answer = null) {
       const key = change.value?.key
       const raised =

@@ -1437,8 +1437,6 @@ describe('documentosCompras', () => {
 describe('documentosFloor', () => {
   const NOW = new Date(2026, 10, 6, 12, 58)
 
-  // vie 6 nov 2026
-
   // Employee Checkin as `floor` describes it: titled by the employee's name, no
   // draft, the moment is «time», the row lists the log type, filtered by employee.
   const CHECKIN = {
@@ -1765,8 +1763,6 @@ describe('documentosFloor', () => {
 // «Filtros» by period, link and child table; the print-format curation.
 describe('documentosMotor', () => {
   const NOW = new Date(2026, 9, 18, 15, 30)
-
-  // sáb 18 oct 2026
 
   describe('«Filtros» by period', () => {
     it('words presets as calendar days, never a date input', () => {

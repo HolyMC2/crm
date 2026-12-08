@@ -80,17 +80,12 @@ export function rowBalance(row) {
   return tr('{0} left', [formatQty(row.balance, '')], CTX)
 }
 
-/**
- * Where a voucher opens in the shell. Only shell pages: a voucher without
- * one is a plain row, never a Desk (`/app/`) link (SPEC §1.5).
- */
+/** Where a voucher opens in the shell. */
 export function voucherLink(voucher) {
   if (!voucher?.readable) return null
   const link = documentLink(voucher.doctype, voucher.name)
   return link?.to || null
 }
-
-// ── route query ⇄ filters ─────────────────────────────────────────────────
 
 export const PERIODS = Object.freeze(['hoy', '7d'])
 const DIRECTIONS = Object.freeze(['entrada', 'salida'])

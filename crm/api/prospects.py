@@ -1,13 +1,4 @@
-"""«Prospectos»: one capture list for leads and inquiries (CRM-S3.4, decision D4).
-
-A seller should not check Leads and Consultas separately to find who is waiting. This
-list merges open CRM Leads (not converted, status type Open/Ongoing/On Hold) and open
-CRM Inquiries (New/In Progress), newest first, each with a source chip. Both halves are
-read through their native permission-scoped lists: an inquiry stays visible only to its
-owner, its assignee and managers; a lead follows CRM's own query conditions.
-Conversion stays where it is: a lead converts on its page, an inquiry person converts
-to a lead in Consultas, and both keep their history (see crm.lead.conversion).
-"""
+"""«Prospectos»: one capture list for leads and inquiries."""
 
 import frappe
 from frappe import _

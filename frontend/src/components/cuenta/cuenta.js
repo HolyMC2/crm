@@ -152,11 +152,7 @@ function walletState(meters) {
   }
 }
 
-/**
- * What the wallet holds, or null when this site cannot hold saldo. Before its
- * first movement Boat sends no meter; with «wallet_return» on, bootstrap's
- * `wallet` says the site can hold saldo and the wallet reads $0.00.
- */
+/** What the wallet holds, or null when this site cannot hold saldo. */
 export function walletView(data) {
   const wallet = walletState(data?.meters)
   if (wallet.balance == null) {
@@ -241,10 +237,7 @@ function walletEmptyText(wallet) {
   return ''
 }
 
-/**
- * Everything that could interrupt selling, worst first (Mi plan's alerts).
- * `act` names the next step the page wires: support, pay, topup, activate, plans.
- */
+/** Everything that could interrupt selling, worst first (Mi plan's alerts). */
 export function accountAlerts(data) {
   const out = []
   const push = (level, text, act = '', cta = '') =>
@@ -545,11 +538,7 @@ export function healthRows(data, now = new Date()) {
   ]
 }
 
-/**
- * What the activation sheet charges. Boat's quote (miplan.activation_quote) is
- * the exact amount with its lines; without one the plan's monthly price shows,
- * IVA included either way.
- */
+/** What the activation sheet charges. */
 export function validQuote(quote) {
   return (
     quote?.ok === true &&
@@ -643,12 +632,7 @@ export function topupChoices(store) {
   }
 }
 
-/**
- * «¿Para qué sirve?»: what the saldo pays on this site and how to top it up.
- * The stamps beyond the plan and the package always draw on it (Boat's prepaid
- * cfdi_stamp), with their price where Boat shows it (IVA included); airtime
- * only where this site sells it. Nothing about expiry: Boat's policy says none.
- */
+/** «¿Para qué sirve?»: what the saldo pays on this site and how to top it up. */
 export function walletHelp(data) {
   const cfdi = (data?.store?.addons || []).find(
     (addon) => addon?.service_key === 'cfdi_timbres',

@@ -1,23 +1,4 @@
-"""The ticket page in Resultados: what crm and the other apps add to one sale.
-
-`crm.api.resultados.document` asks the selling app (Mercado) for the ticket,
-then this module adds what the owner wants next to it:
-
-- `customer`: who bought, read from their own sales (tickets, total spent,
-  first and previous visit, what they still owe), only when the reader may
-  read the customer and it is a real customer, never the walk-in one;
-- `cfdi`: whether the sale carries a CFDI and, where the shop lets customers
-  invoice themselves, the link that opens it prefilled;
-- `register`: whether the register (POS) is here and until when the sale can
-  be returned there;
-- `blocks`: what other apps say about the sale through the
-  `muelle_resultados_ticket` hook (Taller: the repair it charged). Each dotted
-  path is one block (the function name is its key) and returns a dict or None;
-  a failing block is logged and left out, never takes the ticket down.
-
-The ticket's own read permission was checked by the selling app before this
-runs; every extra read here checks its own.
-"""
+"""The ticket page in Resultados: what crm and the other apps add to one sale."""
 
 import re
 
@@ -41,8 +22,7 @@ HEAD_FIELDS = (
 
 
 def compose(doctype: str, name: str, out: dict) -> dict:
-	"""Add the customer, CFDI, register and app blocks to a ticket (Sales
-	Invoice only; a cash closing stays as the selling app sent it)."""
+	"""Add the customer, CFDI, register and app blocks to a ticket (Sales Invoice only; a cash closing stays as the selling app sent it)."""
 	if doctype != "Sales Invoice":
 		return out
 	meta = frappe.get_meta(doctype)

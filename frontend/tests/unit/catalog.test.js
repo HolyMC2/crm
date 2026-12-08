@@ -87,7 +87,6 @@ vi.mock('@/components/Controls/Link.vue', () => ({
   },
 }))
 
-// ── the mounted picker ─────────────────────────────────────────────────────
 const inbox = vi.hoisted(() => ({ state: null }))
 
 vi.mock('@/composables/salesDocs', () => ({ addItemsToQuotation: vi.fn() }))

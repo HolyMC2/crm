@@ -1,15 +1,4 @@
-"""Documentos engine (Shell Wave D): paths, module gates, lists, records, permissions.
-
-Actividad's attribution ledger: each edit shows what changed, without leaking a field
-the worker may not read (Shell D2, Marco 2026-10-23).
-
-Documentos · Compras (Shell Wave D, D3): the purchase chain and who did each step.
-
-Documentos on Inventario's lists (Shell D4.3): stock documents read by what they do and where,
-an Ajuste counts its rows, and a new Ajuste starts as a count whose rows take its store.
-
-Ventas (Shell D2): the «Creado desde» chain, attribution, estado de cuenta and the draft cobro.
-"""
+"""Documentos engine (Shell Wave D): paths, module gates, lists, records, permissions."""
 
 import json
 import re
@@ -736,8 +725,7 @@ class TestDocumentosActividadDiff(TestCase):
 		)
 
 	def test_a_contacts_rows_read_by_their_address_phone_or_linked_record(self):
-		"""Contacto's Actividad (E3): a contact has no items; its email, phone and link rows
-		name themselves, and a toggled «principal» reads under the phone it belongs to."""
+		"""Contacto's Actividad (E3): a contact has no items; its email, phone and link rows name themselves, and a toggled «principal» reads under the phone it belongs to."""
 		emails = _field("email_ids", "Email IDs", fieldtype="Table", options="Contact Email")
 		phones = _field("phone_nos", "Contact Numbers", fieldtype="Table", options="Contact Phone")
 		links = _field("links", "Links", fieldtype="Table", options="Dynamic Link")
@@ -902,8 +890,7 @@ def _employee(fields, read_permlevels=(0,)):
 
 @skipIf(not HAS_FRAPPE, "Frappe integration dependency is not installed")
 class TestDocumentosActividadPersona(TestCase):
-	"""A person's record (Equipo) reads as the owner's steps: never a field label, an arrow, a
-	login or an ID (muelle-ui: activity lines name the step)."""
+	"""A person's record (Equipo) reads as the owner's steps: never a field label, an arrow, a login or an ID (muelle-ui: activity lines name the step)."""
 
 	USER = _field("user_id", "User ID", fieldtype="Link", options="User")
 	PERMISSION = _field("create_user_permission", "Create User Permission", fieldtype="Check")
@@ -1031,8 +1018,7 @@ def _version(owner, when, data):
 
 
 def _store(rows):
-	"""frappe.get_all over a fixture of Version rows: honours the `data like` filter, the
-	order and the limit, so the read is exercised the way the database answers it."""
+	"""frappe.get_all over a fixture of Version rows: honours the `data like` filter, the order and the limit, so the read is exercised the way the database answers it."""
 
 	def get_all(doctype, filters=None, fields=None, order_by="", limit=None, **_kw):
 		assert doctype == "Version"

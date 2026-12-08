@@ -1,16 +1,4 @@
-"""One read per record page: Deal 360 and the contact record, in one round trip.
-
-Each page used to fire its reads as its parts mounted, one wave per lazy chunk
-(Deal 360: 21 calls in four waves; the contact: 11 in six). A page read runs those
-same reads in-process when the tap starts, and the page's parts take their answer
-from it instead of asking again.
-
-Every read is the whitelisted endpoint the part already calls, run with the same
-arguments as the signed-in user, so each keeps its own permission checks: no read
-gets wider than the endpoint it replaces. A read that fails or is refused answers
-`ok: False` and the part asks its own endpoint, as before; it never blanks the page.
-The old endpoints stay for every other caller.
-"""
+"""One read per record page: Deal 360 and the contact record, in one round trip."""
 
 import frappe
 
@@ -91,11 +79,7 @@ def _require_user():
 
 @frappe.whitelist(methods=["GET", "POST"])
 def deal(name: str, parts: str | list | None = None) -> dict:
-	"""Deal 360's reads for `name`. `parts` picks groups (default: all).
-
-	The header read decides the page: a deal this user cannot read answers
-	`state` missing or denied and nothing else, as Deal 360's own check did.
-	"""
+	"""Deal 360's reads for `name`. `parts` picks groups (default: all)."""
 	_require_user()
 	parts = _parts(parts)
 	header = _read(
@@ -187,13 +171,7 @@ def _sales_docs_enabled() -> bool:
 
 @frappe.whitelist(methods=["GET", "POST"])
 def contact(source: str, name: str, parts: str | list | None = None) -> dict:
-	"""The contact record's reads (Contactos `/contactos/:source/:name`). `parts` picks groups.
-
-	The record read decides the page: when it is refused or fails, `state` says so
-	and the page asks `doco.contactos.api.get_record` itself for its own message.
-	The "rest" group (files, overview, Actividad, mail) never waits for the record:
-	the page asks it beside the "record" group, so the record paints first.
-	"""
+	"""The contact record's reads (Contactos `/contactos/:source/:name`). `parts` picks groups."""
 	_require_user()
 	parts = _parts(parts)
 	doctype = SOURCE_TYPES.get(source)

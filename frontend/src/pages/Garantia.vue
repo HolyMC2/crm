@@ -1010,7 +1010,6 @@ const laterLinks = computed(
     ),
 )
 
-// ── the hero's steps: the primary filled, then every other move ──────────
 const nextSteps = computed(() => {
   const c = claim.value
   if (!c) return []
@@ -1387,7 +1386,6 @@ watch(
     load()
   },
 )
-// ── keyboard: assign, take, back — never while typing or under a dialog ─────
 registerPageShortcuts(null, () => (claim.value ? recordShortcuts() : []))
 function onKey(event) {
   if (event.defaultPrevented || !claim.value) return
@@ -1424,7 +1422,6 @@ async function takeCase() {
   }
 }
 
-// ── live: a colleague moved or assigned this case; it shows here ───────────
 const socket = getCurrentInstance()?.appContext.config.globalProperties.$socket
 useLiveWatch(
   hoyLive(socket),

@@ -1,13 +1,4 @@
-"""The Prospectos settings: how a shop registers and follows its prospects.
-
-The shop's choices live in `FCRM Settings.prospect_settings` as JSON that holds only what
-the owner changed. A missing key reads its default, so a site that never opened the sheet
-behaves as designed (a new Check on a Single reads 0 until the Single is saved, which
-would turn every default-on switch off).
-
-Origins are CRM Lead Source rows: `disabled` keeps one out of the capture form, and the
-prospects that already carry it keep it.
-"""
+"""The Prospectos settings: how a shop registers and follows its prospects."""
 
 import json
 

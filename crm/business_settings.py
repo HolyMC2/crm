@@ -1,42 +1,4 @@
-"""«Ajustes del negocio»: every switch the owner may change, in one place in Muelle.
-
-Two kinds of rows:
-
-* **Curated** — an app lists owner-facing settings under the
-  ``muelle_business_settings`` hook: a provider returns rows
-  ``{"key", "area", "kind", "label", "on", "off" | "help", …}``.
-  ``kind="switch"`` is either a Single's Check (``doctype`` + ``field``) or
-  read and written by the app itself (``get`` / ``set``, dotted paths that take
-  and return a bool), so its own rules apply. ``args`` (a dict) goes to both as
-  keyword arguments, for one switch per record (a register, a shop).
-  ``kind="screen"`` opens the app's
-  own settings screen (``to``, a /crm route, or ``href``).
-  ``kind="palette"`` is the shop's colour: ``swatches`` (``{"key", "label",
-  "accent", "light", "dark"}``), the ``stored`` values, the resolved ``palette``
-  the shell paints with, and ``save``, the app's whitelisted method a tap posts
-  to; who may write its ``doctype`` changes it.
-  ``kind="select"`` is one choice among ``options`` (``{"value", "label",
-  "help", "disabled"}``; a disabled option shows the value it holds but is never
-  chosen here), either a Single's Select (``doctype`` + ``field``, the options a
-  subset of the field's) or read and written by the app (``get`` returns the
-  value, ``set(value, **args)`` stores it). With ``multiple`` it is a set of
-  options each on or off (``get`` returns the list of those on, ``set(value,
-  on, **args)`` turns one), for one choice per record of many (an item group).
-  A ``get`` / ``set`` row that stands for Check fields of a Single lists them in
-  ``covers`` (``[[doctype, field], …]``): those fields leave «every other
-  switch» below, and a write to one goes through the row's own setter, so the
-  app's rules for turning it on hold everywhere.
-  ``listed: False`` keeps a switch or a choice off the page while the owner's
-  bot (doco ``ajuste_del_negocio``) still reads and changes it: the app's own
-  screen shows it, opened from a ``screen`` row the page lists.
-* **Every other switch** — the Check fields of the settings Singles of the
-  installed Muelle apps (Frappe and ERPNext stay in Desk), with their own label
-  and description. A new setting shows up here without anybody listing it.
-
-Who may change a switch is who may write its Single (the same as Desk), or the
-app's own rule for a ``set`` switch. Writes go through the Single document, so
-its validations run.
-"""
+"""«Ajustes del negocio»: every switch the owner may change, in one place in Muelle."""
 
 import frappe
 from frappe import _
@@ -61,9 +23,6 @@ AREAS = (
 
 def areas() -> list[dict]:
 	return [{"key": key, "label": _(label)} for key, label in AREAS]
-
-
-# ── curated rows ────────────────────────────────────────────────────────────
 
 
 def curated() -> list[dict]:
@@ -231,9 +190,6 @@ def _palette_row(row, out) -> dict | None:
 	return out
 
 
-# ── every other switch ──────────────────────────────────────────────────────
-
-
 def advanced(skip: set | None = None) -> list[dict]:
 	"""Check fields of the installed Muelle apps' settings Singles the user may read."""
 	skip = skip or set()
@@ -303,9 +259,6 @@ def _single_check(doctype, field) -> bool:
 	return bool(meta_field and meta_field.fieldtype == "Check")
 
 
-# ── the page and its writes ─────────────────────────────────────────────────
-
-
 def page() -> dict:
 	rows = curated()
 	taken = {(row["doctype"], row["field"]) for row in rows if row.get("doctype") and row.get("field")}
@@ -366,8 +319,7 @@ def _raw(row) -> dict:
 
 
 def set_choice(key: str, value, on=None) -> dict:
-	"""Choose an option of a curated ``select`` row (by key); with ``multiple``, turn
-	that option on or off (``on``). Only an option the row offers, never a disabled one."""
+	"""Choose an option of a curated ``select`` row (by key); with ``multiple``, turn that option on or off (``on``)."""
 	row = next((row for row in curated() if row["key"] == key), None)
 	if not row or row["kind"] != "select":
 		frappe.throw(_("That setting does not exist."))
@@ -403,9 +355,6 @@ def _boolean(value) -> bool:
 	if value in (0, 1, "0", "1"):
 		return bool(int(value))
 	frappe.throw(_("Turn the setting on or off."))
-
-
-# ── crm's own rows ──────────────────────────────────────────────────────────
 
 
 def crm_rows() -> list[dict]:
@@ -458,9 +407,7 @@ def crm_rows() -> list[dict]:
 
 
 def salas_rows() -> list[dict]:
-	"""Salas (crm.salas): the switch, which records get rooms, the text in notifications, how an
-	app's assistant takes part (when one is installed), and the page with who joins and when
-	rooms archive. The owner's bot changes them here too."""
+	"""Salas (crm.salas): the switch, which records get rooms, the text in notifications, how an app's assistant takes part (when one is installed), and the page with who joins and when rooms archive."""
 	from crm.salas import settings as salas
 
 	if not frappe.db.exists("DocType", salas.DOCTYPE):

@@ -223,14 +223,13 @@ import { buildCadenceScaffold } from '@/utils/cadenceScaffold'
 import { isMobile } from '@/composables/breakpoint'
 
 // Cadences drop the «Inscritos» (enrolled) column — they are 1:1, enrolled from
-// the deal header, so an audience-size count is meaningless for them (spec 4.2).
+// the deal header, so an audience-size count is meaningless for them.
 const GRID_CAMPAIGNS = '1fr 120px 110px 90px 130px 130px 26px'
 const GRID_CADENCES = '1fr 120px 110px 130px 130px 26px'
 // phone: name + status + menu; the fixed desktop tracks (606px) widened the page
 const GRID_PHONE = 'minmax(0,1fr) 104px 26px'
 const router = useRouter()
 
-// ── Campañas | Cadencias mode ────────────────────────────────────────────────
 const mode = ref('campaigns') // 'campaigns' | 'cadences'
 const modeTabs = [
   { key: 'campaigns', label: __('Campañas') },

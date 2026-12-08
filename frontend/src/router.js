@@ -162,7 +162,6 @@ const routes = [
     meta: { app: 'contactos', title: 'Contactos', stableKey: true },
   },
   {
-    // CRM-S3.2: suggested duplicates, merged only after a person compares them.
     path: '/contactos/duplicados',
     name: 'ContactosDuplicados',
     component: () => import('@/pages/ContactosDuplicados.vue'),
@@ -1479,7 +1478,6 @@ const routes = [
     meta: { desktopOnly: true, title: 'Dashboard' },
   },
   {
-    // CRM-S3.4 (D4): leads and inquiries in one capture list.
     path: '/prospectos',
     name: 'Prospectos',
     component: () => import('@/pages/Prospectos.vue'),
@@ -1641,8 +1639,8 @@ const routes = [
     meta: { navLabel: 'Inbox', title: 'Inbox', stableKey: true },
   },
   {
-    // «Lista de leads» is retired into Prospectos (lane ventas-parejo): one
-    // leads list at every width. Old links keep their search.
+    // «Lista de leads» is retired into Prospectos: one leads list at every
+    // width. Old links keep their search.
     path: '/leads',
     name: 'Leads List',
     redirect: (to) => ({

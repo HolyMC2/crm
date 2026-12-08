@@ -19,10 +19,7 @@ function timeOf(value) {
   return text.length >= 16 ? text.slice(11, 16) : ''
 }
 
-/**
- * The one next step of a saved post, in the worker's words:
- * { key, text } with key fotos | texto | mano | aprobar | gestor | enviar | programada | hecho.
- */
+/** The one next step of a saved post, in the worker's words: { key, text } with key fotos | texto | mano | aprobar | gestor | enviar | programada | hecho. */
 export function nextStep(post, { canApprove = false, issues = [] } = {}) {
   if (!post?.name) return null
   if (DONE.includes(post.status))
@@ -90,10 +87,7 @@ export function initials(name) {
   )
 }
 
-/**
- * The card shows one photo, the one after the repair (Marco 2026-11-16: «just the after
- * repair with the repair types»): a tap picks it, a second tap on it takes it out.
- */
+/** The card shows one photo, the one after the repair: a tap picks it, a second tap on it takes it out. */
 export function pickPhoto(selected, photo) {
   return selected?.name === photo?.name ? null : photo
 }

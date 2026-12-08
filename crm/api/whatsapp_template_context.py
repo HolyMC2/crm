@@ -1,11 +1,4 @@
-"""Customer values of a CRM Deal / Lead for WhatsApp template variables.
-
-Registered with frappe_whatsapp's template contract (``template_vars``) so the
-composer preview, the Cloud API send and the manual wa.me prefill agree. A
-Deal's primary Contact wins over the names copied onto the Deal; a Lead uses
-its own. Vertical apps add their own keys for the same doctypes (Taller: the
-Deal's repair order).
-"""
+"""Customer values of a CRM Deal / Lead for WhatsApp template variables."""
 
 import frappe
 

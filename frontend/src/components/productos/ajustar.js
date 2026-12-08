@@ -24,8 +24,7 @@ export const AJUSTE_REASONS = [
   { key: 'otro', label: 'Otro', hint: 'Escribe cuál' },
 ]
 
-/** The typed quantity as a number of 0 or more; null when it does not read as one.
- * es-MX writes «1,250.5»: commas are thousands, the point is the decimal. */
+/** The typed quantity as a number of 0 or more; null when it does not read as one. */
 export function parseQty(text) {
   const clean = String(text ?? '')
     .replace(/[\s,]/g, '')

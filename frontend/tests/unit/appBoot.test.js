@@ -591,7 +591,7 @@ describe('bootstrapSocket', () => {
       window.installed_apps = ['frappe', 'crm', 'doco']
       await import('@/main')
       expectCanonicalSocket()
-      // It starts after the first route (SPEC §4), not during its load.
+      // It starts after the first route, not during its load.
       expect(printingScripts()).toHaveLength(0)
       await vi.advanceTimersByTimeAsync(20000)
       vi.useRealTimers()

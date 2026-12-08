@@ -1,14 +1,4 @@
-"""CRM's cards for Resultados (the `muelle_resultados_cards` hook).
-
-On a phone the legacy Dashboard is desktop-only (Shell SPEC D3); its sales
-numbers fold into Resultados here, as one «Tratos ganados» card that opens the
-Embudo. The numbers are the Dashboard's own (crm.api.dashboard), so the two
-screens never disagree: won deals by closing date, the average won amount and
-the deals still open, with the caller's record permissions.
-
-«Recomendación» is Encuestas' number for the board's period: doco counts it
-(doco.encuestas.service), so Resultados and Encuestas never disagree either.
-"""
+"""CRM's cards for Resultados (the `muelle_resultados_cards` hook)."""
 
 from __future__ import annotations
 
@@ -40,8 +30,7 @@ def window(periodo: str, today=None, desde: str | None = None, hasta: str | None
 
 
 def compare_window(compara: str, start, end):
-	"""The comparison window, or None for «Sin comparar». «Anterior» is the
-	window of the same length just before; «Año» is the same dates last year."""
+	"""The comparison window, or None for «Sin comparar»."""
 	if compara == "no":
 		return None
 	if compara == "anio":

@@ -1766,7 +1766,7 @@ describe('cuentaDetalleHistorial', () => {
     })
 
     it('the payment day is the site’s, not the browser’s', () => {
-      // 23:30 at the site (UTC-7) is already the 6th in UTC.
+      // 23:30 at the site is already the 6th in UTC.
       expect(detailView(DETAIL, NOW).status).toContain('5 de octubre')
     })
 
@@ -2536,12 +2536,12 @@ describe('cuentaDetalleHistorial', () => {
   })
 })
 
-// Mi cuenta's saldo (lane wallet-visible-return): the wallet at $0.00 where Boat
-// says the site can hold saldo (bootstrap.wallet, capability «wallet_return»),
-// «¿Para qué sirve?» and its sheet, a refused top-up in Boat's words, and the
-// way back from the processor's page: «Recarga acreditada: $X» once Boat's
-// wallet holds it, else «Tu pago está en proceso…», with no reload button.
-// Without the capability every screen is as before.
+// Mi cuenta's saldo: the wallet at $0.00 where Boat says the site can hold saldo
+// (bootstrap.wallet, capability «wallet_return»), «¿Para qué sirve?» and its
+// sheet, a refused top-up in Boat's words, and the way back from the processor's
+// page: «Recarga acreditada: $X» once Boat's wallet holds it, else «Tu pago está
+// en proceso…», with no reload button. Without the capability every screen is as
+// before.
 describe('cuentaRecarga', () => {
   beforeAll(() => useStubs('cuentaRecarga'))
 

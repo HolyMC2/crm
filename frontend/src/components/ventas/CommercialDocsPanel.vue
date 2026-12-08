@@ -425,7 +425,6 @@ const paidPct = computed(() => paidPercent(props.model?.rollup))
 // POS / Taller hand-offs come back to this page: refresh what they changed.
 useReloadOnReturn(() => props.source.reload())
 
-// ── actions ──────────────────────────────────────────────────────────────────
 const rootEl = ref(null)
 const editing = ref('')
 const busyKey = ref('')
@@ -655,7 +654,6 @@ function applyFix(row, fix) {
     )
 }
 
-// ── in-app viewer ────────────────────────────────────────────────────────────
 const frame = ref(null)
 const viewer = reactive({
   open: false,

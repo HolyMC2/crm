@@ -62,11 +62,7 @@ export async function archivosApi(method, args = {}) {
 
 export const archivosBoot = ref(null)
 let bootPending
-/**
- * The page's working context (companies, default company, kinds, limits).
- * Shell access comes from crm.api.shell.boot; this only feeds the page and is
- * cached per page load; refresh re-reads permissions.
- */
+/** The page's working context (companies, default company, kinds, limits). */
 export function loadArchivosBoot({ refresh = false } = {}) {
   if (archivosBoot.value && !refresh) return Promise.resolve(archivosBoot.value)
   if (bootPending) return bootPending
@@ -280,11 +276,7 @@ export function statusTheme(status) {
   return (STATUS[status] || STATUS.Review)[1]
 }
 
-/**
- * Where a document stands in the three steps the page explains:
- * received → linked to its operation → filed. `current` is the step being
- * worked on; a document that needs attention stays on «received».
- */
+/** Where a document stands in the three steps the page explains: received → linked to its operation → filed. */
 export function progressStep(status) {
   if (status === 'Linked' || status === 'Archived') return 3
   if (status === 'Review') return 2
@@ -464,7 +456,6 @@ export function archivosHref({ document, target, returnTo, returnLabel } = {}) {
   return `/crm/archivos${query ? '?' + query : ''}`
 }
 
-// ----------------------------------------------------------------- browsing
 // The file manager over `doco.docoutils.documents.browse`. Pure helpers only:
 // the server owns every permission decision, the client only shapes and names.
 
@@ -724,10 +715,7 @@ const LEGAL_FORMS = new Set([
   'AC',
 ])
 
-/**
- * An issuer as a worker reads it. Title case only when the whole name is upper
- * case; legal forms and RFC-like codes keep their written form.
- */
+/** An issuer as a worker reads it. */
 export function issuerName(text) {
   const value = String(text || '').trim()
   if (!value || value !== value.toUpperCase() || !/[A-ZÁÉÍÓÚÑ]/.test(value))
@@ -742,16 +730,7 @@ export function issuerName(text) {
     .join(' ')
 }
 
-/**
- * The title a worker reads for a file. Only a stored title that looks like an
- * ID (UUID, hash, «DOC-…») gives way to «{kind} de {issuer}» with the date.
- * A file name stays: a native attachment's title is its file name, and that is
- * the useful title in a file manager. Keep the stored title for «Cambiar nombre»
- * and the title attribute.
- *
- * Managed documents carry document_kind / document_date; browse items carry
- * kind (factura, ticket…) / date and attached_to.
- */
+/** The title a worker reads for a file. */
 export function displayTitle(item, locale = 'es-MX') {
   const raw = String(item?.title || '').trim()
   // A CFDI arrives named «{UUID}.xml»: the ID test runs on the stem.
@@ -790,12 +769,7 @@ function csvDelimiter(text) {
   counts.sort((a, b) => b[1] - a[1])
   return counts[0][1] > 0 ? counts[0][0] : ','
 }
-/**
- * What the full-screen viewer walks when a picture is opened: the pictures of
- * the list on screen, in its order, starting on `opened`. A picture that is
- * not in the list (opened from a link, or from a page not loaded yet) shows
- * alone. Returns { items, index }.
- */
+/** What the full-screen viewer walks when a picture is opened: the pictures of the list on screen, in its order, starting on `opened`. */
 export function folderPictures(rows, opened, locale) {
   const picture = (row) => ({
     key: row.id,

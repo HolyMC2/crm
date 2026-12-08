@@ -1,11 +1,4 @@
-"""Explicit inbound automation per exact customer account.
-
-A policy is reviewed against the current bot route, activated binding and the
-published Chatflow revision, then published by an accountable manager. Every
-grant and every dispatch rechecks it: pausing, editing, a changed route/flow or
-a publisher who lost authority stops new automatic effects immediately.
-No keyword, historical receipt or customer text can publish or widen a policy.
-"""
+"""Explicit inbound automation per exact customer account."""
 
 import frappe
 from frappe import _
@@ -437,17 +430,7 @@ def grant_reason(policy, conversation):
 
 
 def cooldown_reason(policy, conversation):
-	"""Human handling inside the window keeps the conversation with people.
-
-	People's actions count (take, transfer, release, pause, close, reopen, route,
-	a manager's start), and so do a handoff to people and a customer reply that
-	retired a bot (its human fallback must stick). A person's own message to the
-	customer counts too, from the inbox, the shop's chat screen or the phone app:
-	teams often answer without taking the conversation, and the bot must not cut in.
-	The bot's own start and its own finish do not: a customer who got an answer and
-	writes again is answered again. Templates (status notices) and an ordinary
-	customer message that changed nothing do not count either.
-	"""
+	"""Human handling inside the window keeps the conversation with people."""
 	minutes = cint(policy.cooldown_minutes)
 	if not minutes:
 		return None
@@ -467,9 +450,7 @@ def cooldown_reason(policy, conversation):
 
 
 def person_replied(conversation, since):
-	"""A person wrote to this customer since `since`: an inbox reply (outbound intent of
-	origin Human), or on WhatsApp a message the shop's own chat screen sent as Human.
-	Templates are notices, not handling, and never count."""
+	"""A person wrote to this customer since `since`: an inbox reply (outbound intent of origin Human), or on WhatsApp a message the shop's own chat screen sent as Human."""
 	if frappe.db.sql(
 		"""SELECT name FROM `tabCRM Outbound Intent` WHERE conversation=%s AND origin='Human'
         AND creation>=%s AND state<>'Cancelled' LIMIT 1""",

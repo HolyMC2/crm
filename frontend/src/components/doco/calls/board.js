@@ -72,10 +72,7 @@ export function verdictTone(item) {
 /** «8», «13»: the hour as the counter says it, in 24 h. */
 const hourLabel = (h) => String(h)
 
-/**
- * Bars per hour of the day, from the first hour that is open or had calls to the
- * last; each with its share of the busiest hour (0-100).
- */
+/** Bars per hour of the day, from the first hour that is open or had calls to the last; each with its share of the busiest hour (0-100). */
 export function hourBars(byHour = []) {
   const busy = (row) => row.answered + row.missed > 0 || row.open
   const first = byHour.findIndex(busy)
@@ -118,11 +115,7 @@ export function namesList(names = []) {
   return __('{0} y {1}', [list.slice(0, -1).join(', '), list.at(-1)])
 }
 
-/**
- * Who was on shift and who the missed call rang (board item `ring`, kept on the
- * call's log by crm/call_rule.py): «En turno: Jennifer y Teresa · sonó también
- * Marco», «Nadie en turno · sonó la lista», «Teresa no tenía Muelle abierto».
- */
+/** Who was on shift and who the missed call rang (board item `ring`, kept on the call's log by crm/call_rule.py): «En turno: Jennifer y Teresa · sonó también Marco», «Nadie en turno · sonó la lista», «Teresa no tenía Muelle abierto». */
 export function ringLine(ring) {
   if (!ring) return ''
   const onShift = ring.on_shift || []

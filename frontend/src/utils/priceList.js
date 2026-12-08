@@ -15,10 +15,7 @@ export function priceListLabel(name) {
   return DEFAULT_LISTS[text] || text
 }
 
-/**
- * The note under a price: only a non-default list needs one (the default list
- * is what «Precio de venta» already says). '' when nothing should be shown.
- */
+/** The note under a price: only a non-default list needs one (the default list is what «Precio de venta» already says). */
 export function priceListNote(name) {
   const text = String(name ?? '').trim()
   if (!text || DEFAULT_LISTS[text]) return ''

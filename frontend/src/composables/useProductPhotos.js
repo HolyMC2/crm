@@ -38,11 +38,7 @@ export function whyNot(error) {
   return found.detail || found.title
 }
 
-/**
- * Send one picture or video to a product: cut to size on the device, then one
- * request that files it (and makes it the principal when asked, or when the
- * product has none). Resolves the server's answer: { row, image, modified }.
- */
+/** Send one picture or video to a product: cut to size on the device, then one request that files it (and makes it the principal when asked, or when the product has none). */
 export async function sendProductPhoto(
   item,
   file,
@@ -59,8 +55,7 @@ export async function sendProductPhoto(
   return post(`${MEDIA}.add_photo`, args, ready, { onProgress })
 }
 
-/** An edit or a retake takes the place of `fileUrl` on the product (doco's
- * replace_photo: its spot in the gallery, the principal, the storefront). */
+/** An edit or a retake takes the place of `fileUrl` on the product (doco's replace_photo: its spot in the gallery, the principal, the storefront). */
 export function replaceProductPhoto(
   item,
   fileUrl,
@@ -75,14 +70,7 @@ export function replaceProductPhoto(
   )
 }
 
-/**
- * «Tomar fotos»: `products` ([{ key: item code, title, detail? }]) under the
- * camera one after another. Each photo goes up behind the shutter as the
- * product's principal (they have none); «Repetir» replaces the one it took.
- * `onSaved(product, answer)` as each lands, `onFailed(product, error)` when
- * one is refused. Resolves once every photo has its answer:
- * { shot, skipped, left, saved, failed, closed? }.
- */
+/** «Tomar fotos»: `products` ([{ key: item code, title, detail? }]) under the camera one after another. */
 export async function shootProducts(
   products,
   {
@@ -223,8 +211,7 @@ export function useProductPhotos(
     problem.value = whyNot(error)
   }
 
-  // ── the store's gallery ────────────────────────────────────────────────────
-  /** A tile that may be in the store: a saved picture that is not the principal. */
+  // A tile that may be in the store: a saved picture that is not the principal.
   function storable(tile) {
     return tile.state === 'saved' && tile.kind === 'image' && !tile.principal
   }
@@ -367,7 +354,6 @@ export function useProductPhotos(
     }
   }
 
-  // ── adding ─────────────────────────────────────────────────────────────
   function refusal(file) {
     const kind = mediaKind(file.name, file.type)
     if (!kind) return __('Only photos and videos go here.', null, CTX)
@@ -414,10 +400,7 @@ export function useProductPhotos(
       tile.error = whyNot(error)
     }
   }
-  /**
-   * Add the picked, dropped or pasted files. Each shows at once; they go up a
-   * few at a time. `principal`: the first one becomes the product's photo.
-   */
+  /** Add the picked, dropped or pasted files. */
   async function add(files, { principal: first = false } = {}) {
     problem.value = ''
     const fresh = []
@@ -468,7 +451,6 @@ export function useProductPhotos(
     return send(tile, false)
   }
 
-  // ── the principal: the star answers on the tap ────────────────────────────
   let chain = Promise.resolve()
   function makeMain(tile) {
     if (
@@ -511,7 +493,6 @@ export function useProductPhotos(
     return chain
   }
 
-  // ── deleting: gone on the tap, back if the server refuses ───────────────
   async function remove(tile) {
     problem.value = ''
     const at = tiles.value.indexOf(tile)
@@ -534,7 +515,6 @@ export function useProductPhotos(
     }
   }
 
-  // ── an edit: the new picture shows at once, the upload follows ───────────
   async function replace(tile, blob) {
     problem.value = ''
     const before = { local: tile.local, state: tile.state }

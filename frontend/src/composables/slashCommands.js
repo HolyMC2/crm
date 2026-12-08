@@ -1,12 +1,10 @@
 // `/` command palette for the conversation composers (WhatsApp, Messenger, Email).
 //
-// Pure helpers first (parse, build, rank, keyboard, template holes); they carry
-// no Vue or network state so they are unit-tested directly
-// (tests/unit/palette.test.js). `useSlashMenu()` wraps them in the small
-// reactive state a composer needs. Contract: docs/COMPOSER_COMMANDS.md.
+// Pure helpers first (parse, build, rank, keyboard, template holes); they carry no
+// Vue or network state so they are unit-tested directly
+// (tests/unit/palette.test.js). `useSlashMenu()` wraps them in the small reactive
+// state a composer needs. Contract.
 import { ref, computed } from 'vue'
-
-// ── parsing ───────────────────────────────────────────────────────────────────
 
 // A command lives at the ROOT of the message: optional leading whitespace, then
 // `/token`. It is only "active" while the caret sits inside that token, so a
@@ -34,8 +32,6 @@ export function stripSlash(text, parsed) {
     '',
   )
 }
-
-// ── normalising / slugs ───────────────────────────────────────────────────────
 
 export function normalize(s) {
   return String(s || '')
@@ -67,8 +63,6 @@ export function templateLabel(name) {
     .trim()
   return words ? words[0].toUpperCase() + words.slice(1) : raw
 }
-
-// ── items ─────────────────────────────────────────────────────────────────────
 
 function excerpt(text, n = 80) {
   const t = String(text || '')
@@ -181,8 +175,6 @@ export function buildItems(
   return items
 }
 
-// ── ranking ───────────────────────────────────────────────────────────────────
-
 function isSubsequence(needle, hay) {
   let i = 0
   for (let j = 0; j < hay.length && i < needle.length; j++)
@@ -224,8 +216,6 @@ export function rankItems(items, query) {
     .map((r) => r.item)
 }
 
-// ── keyboard ──────────────────────────────────────────────────────────────────
-
 // What a key does to an open menu. Pure: returns
 //   { handled, activeIndex, action: 'pick' | 'close' | null }
 // `handled: false` means the composer keeps its own behaviour (Enter-to-send,
@@ -255,8 +245,6 @@ export function menuKeyAction(event, { open, count, activeIndex }) {
     return { handled: true, activeIndex, action: 'pick' }
   return none
 }
-
-// ── template holes ────────────────────────────────────────────────────────────
 
 const HOLE_RE = /\{\{\s*([\w.-]+)\s*\}\}/g
 
@@ -288,8 +276,6 @@ export function textToHtml(text) {
     .replace(/"/g, '&quot;')
   return escaped.replace(/\r?\n/g, '<br>')
 }
-
-// ── reactive state ────────────────────────────────────────────────────────────
 
 // open/query/activeIndex + the key handler for one composer.
 //   source()  — the unranked item list (reactive getter)

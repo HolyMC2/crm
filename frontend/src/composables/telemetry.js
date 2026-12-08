@@ -1,6 +1,6 @@
 /* global __BUILD_ID__: readonly */
-// Frontend error telemetry (spec 3.6). We only ever see the errors users bother
-// to screenshot; this captures window.onerror + unhandledrejection and posts a
+// Frontend error telemetry. We only ever see the errors users bother to
+// screenshot; this captures window.onerror + unhandledrejection and posts a
 // scrubbed, sampled, self-limiting record to the site DB (the monitoring stack
 // is down, so the landing zone is a CRM Client Error row viewable in Desk).
 //
@@ -118,9 +118,8 @@ function send(payload) {
     // keepalive fetch survives page unload (its whole purpose) AND can carry
     // the CSRF header. sendBeacon cannot — Frappe rejects a CSRF-less POST
     // with 400, so a beacon that "queues fine" (returns true) still never
-    // lands. That bug silently zeroed CRM Client Error until 2026-07-27.
-    // Beacon remains only as the no-fetch fallback (ancient WebViews), where
-    // a 400 is no worse than not sending at all.
+    // lands. Beacon remains only as the no-fetch fallback (ancient
+    // WebViews), where a 400 is no worse than not sending at all.
     if (typeof fetch === 'function') {
       const headers = { 'Content-Type': 'application/x-www-form-urlencoded' }
       try {

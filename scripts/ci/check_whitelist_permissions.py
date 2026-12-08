@@ -1,21 +1,4 @@
-"""Fail when a whitelisted method in crm reaches no permission check and nobody said why.
-
-A function checks permission when its own code (its body, not its docstring, comments,
-decorators or nested functions) calls `check_permission` or `frappe.only_for`; calls
-`has_permission` with `throw=True` or as the test of an if, while, assert or comprehension;
-calls `frappe.get_list` / `frappe.db.get_list` with no `ignore_permissions` but `False`; raises
-`PermissionError` or passes it to `throw`; or inserts, saves or submits a document it got from
-`frappe.get_doc` / `frappe.new_doc` / `frappe.get_single` (or `self` in a class) while nothing
-in it sets `ignore_permissions` and no `**` keywords are passed. A method passes when it checks, or calls a
-crm function that does, followed through its imports (`from crm.x import f`, relative imports,
-`import crm.x as m`, `self.f`) as deep as the calls go. Everything else needs an entry in
-whitelist_permissions.json with the reason it is safe; an entry for a method that now passes, or
-no longer exists, fails too.
-
-Gaps: an insert or save of some other record counts as the method's check, since Frappe checks
-the caller on it; a call through a variable, a callback or a hook is not followed; guest methods
-(allow_guest) are left to semgrep's guest-whitelisted-method rule.
-"""
+"""Fail when a whitelisted method in crm reaches no permission check and nobody said why."""
 
 import ast
 import json

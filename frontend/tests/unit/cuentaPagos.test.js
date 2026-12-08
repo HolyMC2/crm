@@ -1852,14 +1852,13 @@ describe('cuentaAutoservicio', () => {
 // Mi cuenta adds no money endpoint, checked by reading the source. Every call it
 // makes is one of doco's Mi plan relays as develop had them when the lane began
 // (doco 9318c0b, docoutils/miplan.py) plus the read-only activation_quote, or
-// one of the self-service seams doco's miplan.call allowlists (its RELAYED
-// table, lane cuenta-autoservicio), or doco's password reset link (no seam),
-// each shown only where Boat names it in
+// one of the self-service seams doco's miplan.call allowlists, or doco's
+// password reset link (no seam), each shown only where Boat names it in
 // bootstrap's capabilities; only components/cuenta/api.js names the relay
 // module, and crm's Python reaches no platform seam of its own. doco pins the
-// relays themselves in tests/test_cuenta_money_seams.py. «Exportar mis datos»
-// is doco's own data_export (no platform seam, no money): its three methods,
-// named in api.js alone.
+// relays themselves in tests/test_cuenta_money_seams.py. «Exportar mis datos» is
+// doco's own data_export (no platform seam, no money): its three methods, named
+// in api.js alone.
 describe('cuentaRelays', () => {
   const here = dirname(fileURLToPath(import.meta.url))
 

@@ -253,7 +253,7 @@ describe('muelleUiKit', () => {
     })
     // F16-2: a drill-down record (stack false) keeps arrow and title on one row
     // while the title has room, and takes the title's own row before it would
-    // collapse to «Ga…» beside four icons (SPEC §1.2).
+    // collapse to «Ga…» beside four icons.
     it.each([
       [true, 144, false],
       [false, 144, false],
@@ -1262,12 +1262,11 @@ describe('muelleUiKit', () => {
   })
 })
 
-// Marco 2026-11-22: no explanatory text and no sub-headers. Three patterns
-// that break it may only become fewer: a small heading per block (h2/h3 at
-// text-sm/text-xs), a grey hint line (a <p> at text-xs in a grey ink), and
-// frappe-ui's FormControl inside a BottomSheet (the kit's Field is the filled
-// field). The baseline is what this scan counted when it landed
-// (lookRatchet.baseline.json, written by `UPDATE_RATCHET=1 vitest run
+// Three patterns that break it may only become fewer: a small heading per
+// block (h2/h3 at text-sm/text-xs), a grey hint line (a <p> at text-xs in a
+// grey ink), and frappe-ui's FormControl inside a BottomSheet (the kit's
+// Field is the filled field). The baseline is what this scan counted when it
+// landed (lookRatchet.baseline.json, written by `UPDATE_RATCHET=1 vitest run
 // tests/unit/muelleUi.test.js`), never typed by hand; lower it the same way
 // after a sweep.
 describe('lookRatchet', () => {
@@ -2093,7 +2092,6 @@ describe('menuPlace', () => {
     })
 
     it('opens to the right of a bolt that sits next to the rail', () => {
-      // Marco's product: the bolt at 294–342, the page from 60.
       expect(menuPlace({ left: 294, right: 342 }, page)).toEqual({
         left: '0px',
         transformOrigin: '24px top',
@@ -2135,7 +2133,7 @@ describe('menuPlace', () => {
 
 // Opening a conversation scrolls its message list to the latest message and
 // nothing else: scrollIntoView also scrolled the shell's page and the document,
-// which lifted the whole Bandeja off the screen (2026-11-12).
+// which lifted the whole Bandeja off the screen.
 describe('scrollWithin', () => {
   beforeAll(() => useStubs('scrollWithin'))
 

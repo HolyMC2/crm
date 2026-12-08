@@ -9,9 +9,7 @@ import { SORTS } from './porComprar'
 // tab only.
 
 export const PLIEGUE_STORAGE = 'muelle.compras.porcomprar.v1'
-/** Suppliers remembered per company; the ones touched longest ago go first
- *  (a name that reads as a whole number sorts ahead of the rest in a JS
- *  object, so it is the first to go). */
+/** Suppliers remembered per company; the ones touched longest ago go first (a name that reads as a whole number sorts ahead of the rest in a JS object, so it is the first to go). */
 export const SUPPLIERS_MAX = 300
 
 const isPlain = (value) =>
@@ -87,10 +85,7 @@ export function createPliegue(storage = () => globalThis.localStorage) {
     return companyOf(readAll()[company || ''])
   }
 
-  /**
-   * Merges `change` (`open: {key: bool}`, `sort`, `hiddenOpen`) into the
-   * company's memory and returns what the screen now reads.
-   */
+  /** Merges `change` (`open: {key: bool}`, `sort`, `hiddenOpen`) into the company's memory and returns what the screen now reads. */
   function write(company, change = {}) {
     const all = { ...readAll() }
     const key = company || ''

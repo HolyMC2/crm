@@ -1,6 +1,6 @@
-// Surtido (ASI-S4): the pure parts of CompraSurtido.vue — the owner's
-// corrections as the `changes` doco.workspaces.sourcing.plan understands,
-// the budget bar, the create-items rows and the status tones.
+// Surtido: the pure parts of CompraSurtido.vue — the owner's corrections
+// as the `changes` doco.workspaces.sourcing.plan understands, the budget
+// bar, the create-items rows and the status tones.
 
 /** Owner edits on plan lines (+ left-out lines to add) → plan `changes`. */
 export function buildChanges(plan, edits = {}, adds = {}) {
@@ -79,9 +79,7 @@ export const catalogTone = (status) => CATALOG[status] || 'gray'
 export const pedidoTone = (status) => PEDIDO[status] || 'gray'
 export const lineTone = (status) => LINE[status] || 'gray'
 
-/** The close's answers for the Items it creates, by catalog line: the owner's
- *  select when they touched it, else the section's serial default and no
- *  batches. `{ catalogo_linea: { has_serial, has_batch } }`. */
+/** The close's answers for the Items it creates, by catalog line: the owner's select when they touched it, else the section's serial default and no batches. */
 export function closeSpecs(items = [], batch = {}, serial = {}) {
   const out = {}
   for (const row of items) {
@@ -99,10 +97,7 @@ export function closeSpecs(items = [], batch = {}, serial = {}) {
   return out
 }
 
-/**
- * A plan line's code, model and colour on one line, leaving out what its name
- * already says.
- */
+/** A plan line's code, model and colour on one line, leaving out what its name already says. */
 export function lineMeta(line = {}) {
   const name = String(line?.name || '').toLowerCase()
   return [line?.code, line?.model, line?.colour]
@@ -115,10 +110,7 @@ export function missingGroups(items = []) {
   return items.filter((row) => row.group_missing).map((row) => row.name)
 }
 
-/**
- * What the plan did not propose and why (the plan's `counts`), one phrase
- * per reason; the chat says the same in format_plan.
- */
+/** What the plan did not propose and why (the plan's `counts`), one phrase per reason; the chat says the same in format_plan. */
 export function skippedText(counts = {}) {
   const n = (key) => Math.max(0, Number(counts?.[key]) || 0)
   const out = []

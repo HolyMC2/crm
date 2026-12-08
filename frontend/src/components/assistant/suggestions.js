@@ -31,10 +31,7 @@ const plain = (html) =>
     .replace(/\s+/g, ' ')
     .trim()
 
-/**
- * Hoy: the oldest overdue pendiente, else a deal of mine without a next step.
- * `data` is crm.api.hoy.page() as Hoy already holds it.
- */
+/** Hoy: the oldest overdue pendiente, else a deal of mine without a next step. */
 export function hoySuggestion(data) {
   const overdue = data?.pendientes?.available
     ? data.pendientes.overdue?.rows || []
@@ -69,10 +66,7 @@ export function hoySuggestion(data) {
   return null
 }
 
-/**
- * Contacto: what the customer owes and since when (doco receivables'
- * get_customer). Only an overdue balance is a reason.
- */
+/** Contacto: what the customer owes and since when (doco receivables' get_customer). */
 export function contactoSuggestion(title, owed) {
   const amount = Number(owed?.overdue_amount) || 0
   if (!owed || amount <= 0) return null

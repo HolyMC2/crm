@@ -1,5 +1,4 @@
-"""Sites built before crm learned to follow the company's currency kept ERPNext's
-install-time default (INR). Align the ones with no deals yet."""
+"""Sites built before crm learned to follow the company's currency kept ERPNext's install-time default (INR)."""
 
 from crm.install import align_currency_with_company
 

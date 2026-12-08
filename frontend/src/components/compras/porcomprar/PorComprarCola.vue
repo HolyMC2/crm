@@ -639,8 +639,6 @@ function leadDays(block) {
   return leadTyped[block.supplier] ?? block.lead
 }
 
-// ── what this device remembers ─────────────────────────────────────────────
-
 /** The queue's company decides which memory the screen reads. */
 function adopt(name) {
   const key = name || ''
@@ -679,8 +677,6 @@ watch(
     for (const key of Object.keys(searchToggles)) delete searchToggles[key]
   },
 )
-
-// ── reads ──────────────────────────────────────────────────────────────────
 
 let reading = 0
 async function load() {
@@ -756,8 +752,6 @@ watch(
   },
   { immediate: true },
 )
-
-// ── writes ─────────────────────────────────────────────────────────────────
 
 async function write(key, run, again) {
   pending[key] ||= requestId()

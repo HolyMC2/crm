@@ -9,13 +9,7 @@ const tint = (color, percent) =>
 
 const SHIFT_KINDS = new Set(['shift', 'my_shift'])
 
-/**
- * The card's colors. Coming events are filled with their calendar's color; what already
- * ended keeps a tint of it with full-contrast ink (a washed-out filled card is unreadable,
- * worst in dark mode); a shift is a tint with its color on the left edge; a cancelled
- * event is an outline. `edge` adds the left accent as an inset shadow so the caller can
- * add its own ring. `--ag-color` carries the calendar color whatever the paint.
- */
+/** The card's colors. Coming events are filled with their calendar's color; what already ended keeps a tint of it with full-contrast ink (a washed-out filled card is unreadable, worst in dark mode); a shift is a tint with its color on the left edge; a cancelled event is an outline. */
 export function cardPaint(event, color, { past = false, ring = '' } = {}) {
   return { '--ag-color': color, ...paintFor(event, color, past, ring) }
 }

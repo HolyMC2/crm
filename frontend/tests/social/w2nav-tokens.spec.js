@@ -50,8 +50,7 @@ const PAIRS = [
   ['tab bar active label', 'bg-surface-base', 'text-ink-green-8', 4.5],
   ['avatar initials', 'bg-surface-violet-2', 'text-ink-violet-8', 4.5],
   // one pairing, three uses: the drawer badges sit on it permanently, the sign-out and
-  // outbox-discard rows hit it on hover. W1-base's value-exact remap put ink-red-7 here,
-  // which matched v1's LIGHT value exactly and collapsed to 4.40 in dark.
+  // outbox-discard rows hit it on hover.
   [
     'red chip + sign-out/discard hover',
     'bg-surface-red-1',
@@ -348,7 +347,6 @@ test('saved-view links navigate and mark the active view', async ({ page }) => {
     await tabbar.getByRole('button', { name: 'Más', exact: true }).click()
     await expect(drawer).toBeVisible()
   }
-  // SidebarLink is the only h-7.5 button in the drawer; everything else is our own chrome.
   const savedViews = () =>
     drawer.evaluate((d) =>
       [...d.querySelectorAll('button')]

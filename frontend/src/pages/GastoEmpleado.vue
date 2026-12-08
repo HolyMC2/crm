@@ -632,7 +632,6 @@ const kit = useRecordKit('Expense Claim', {
   changed: () => load(),
 })
 
-// ── the bar: who spent it, where it stands, which expense ─────────────────
 const title = computed(() =>
   loaded.value
     ? doc.value.employee_name || doc.value.name
@@ -764,7 +763,6 @@ function mail() {
     toast.error(action?.reason || __('This expense cannot be sent by email.'))
 }
 
-// ── the expense's own data as rows ──────────────────────────────────────
 const facts = computed(() => {
   const d = doc.value
   return [

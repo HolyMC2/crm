@@ -1,5 +1,5 @@
-// Offline outbox (spec 1.4): dead zones — type → queue → auto-send on reconnect.
-// TEXT WhatsApp replies only (media/templates need uploads = online). FIFO in
+// Offline outbox: dead zones — type → queue → auto-send on reconnect. TEXT
+// WhatsApp replies only (media/templates need uploads = online). FIFO in
 // localStorage (survives app close), per-user key (same privacy contract as the
 // queue cache; logout sweeps doco-* keys). Flush on: module boot, window
 // 'online', socket:reconnected. Sequential sends keep per-conversation order.

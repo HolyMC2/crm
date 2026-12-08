@@ -1696,7 +1696,6 @@ function listLine(c) {
 }
 const stalled = (c) => progressOf(c)?.stage === 'stalled'
 // ── the start: a list or an order is open only by the address, so back
-// returns to the start; nothing opens by itself ────────────────────────────
 function openList(name, { replace = false } = {}) {
   catalog.value = name
   if (route.query.catalogo === name && !route.query.pedido) return
@@ -2005,11 +2004,7 @@ async function newFromPictures(files) {
   if (out) await sendPictures(out.upload_url, out.catalog, files)
 }
 
-/**
- * A drop or a pick: each PDF or sheet becomes its own list (a supplier that
- * sends one list per line of product drops them all at once), then the
- * pictures become one list.
- */
+/** A drop or a pick: each PDF or sheet becomes its own list (a supplier that sends one list per line of product drops them all at once), then the pictures become one list. */
 async function newFromFiles(list) {
   const { pictures, documents } = dropFiles(list)
   if (upload.value || batch.value) return
@@ -2169,7 +2164,6 @@ watch(
   },
 )
 
-// ── the shop: the list's lines, the cart, the suggestion, the order ─────────
 let catalogSeq = 0
 async function loadCatalog(name) {
   if (!name) return
@@ -2462,7 +2456,6 @@ function closePedido() {
   })
 }
 
-// --- «Pregúntale a Muelle»: the bot sees this screen's plan or order --------
 let dropContext = null
 function setContext() {
   loadAssistant().then((m) => {

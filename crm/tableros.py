@@ -1,16 +1,4 @@
-"""Tablero sources from the shell (doco docs/TABLEROS.md §1).
-
-Every Resultados card (`muelle_resultados_cards`: Mercado, Taller, CRM,
-Encuestas) is a board source `resultados.<card key>`, so a card is a widget
-with no code in the app that owns it. The resolver reads the card through
-`resultados.board` as the person looking at the board: the same cache, the
-same refusal, the same drill. Registered with `doco_tablero_sources`.
-
-In the Resultados workspace the page's own period bar drives every view: the
-board's period may then be a «rango» of dates, and the page's comparison,
-company and shop come as `ctx["filtros"]`, the defaults of every card that
-does not pin its own.
-"""
+"""Tablero sources from the shell (doco docs/TABLEROS.md §1)."""
 
 import frappe
 from frappe import _
@@ -59,8 +47,7 @@ APPS = {"tratos": "crm", "encuestas": "crm", "reparaciones": "taller"}
 
 
 def params():
-	"""A card's params as the page's chart builder names them; left empty, a
-	card follows the page's own comparison, company and shop."""
+	"""A card's params as the page's chart builder names them; left empty, a card follows the page's own comparison, company and shop."""
 	labels = {"anterior": _("Previous period"), "anio": _("Last year"), "no": _("No comparison")}
 	return {
 		"compara": {

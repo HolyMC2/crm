@@ -34,7 +34,7 @@ export function sinceText(days) {
   return `desde ${n} d`
 }
 
-/** «Para RO-00745 · Oppo A79 · Carlos Praga · desde 3 d» (Marco's words). */
+/** «Para RO-00745 · Oppo A79 · Carlos Praga · desde 3 d». */
 export function holdLine(hold) {
   if (!hold) return ''
   if (!hold.readable || !hold.name)
@@ -89,8 +89,7 @@ function slotMatches(slot, words) {
   )
 }
 
-/** The slots one view shows, the search applied: each keeps only the holds the
- *  view is about (old, unconfirmed), and «sin orden» keeps the orphans alone. */
+/** The slots one view shows, the search applied: each keeps only the holds the view is about (old, unconfirmed), and «sin orden» keeps the orphans alone. */
 export function viewSlots(slots, view = '', search = '') {
   const words = String(search || '').trim()
   const out = []
@@ -121,10 +120,7 @@ function money(value, currency) {
     : formatMoney(value, currency || undefined)
 }
 
-/** Groups for the list: the orphans first (one group), then one group per order
- *  (`orden`) or per person who answers for it (`persona`), the oldest first.
- *  Each group: { key, kind: 'orphans'|'order'|'person', title, subtitle,
- *  hold?, lines: [{ slot, hold|null, qty }], units, value, old, days }. */
+/** Groups for the list: the orphans first (one group), then one group per order (`orden`) or per person who answers for it (`persona`), the oldest first. */
 export function groupSlots(slots, grouping = 'orden') {
   const orphans = {
     key: 'sin-orden',
@@ -252,8 +248,7 @@ export function wipRowLines(wip) {
   return lines
 }
 
-/** Merma from a WIP warehouse takes only the units no order holds: the product
- *  page's merma sheet reads each WIP row with its orphans as what it has. */
+/** Merma from a WIP warehouse takes only the units no order holds: the product page's merma sheet reads each WIP row with its orphans as what it has. */
 export function mermaRows(rows) {
   return (rows || []).map((row) =>
     row.wip ? { ...row, actual_qty: Number(row.wip.orphan) || 0 } : row,

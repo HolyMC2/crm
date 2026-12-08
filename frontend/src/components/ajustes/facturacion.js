@@ -34,8 +34,6 @@ export const STEPS = Object.freeze([
 export const MAX_CSD_BYTES = 64 * 1024
 export const MAX_CONSTANCIA_BYTES = 4 * 1024 * 1024
 
-// ── RFC (client mirror of emc fiscal/validation/rfc.py) ──────────────────────
-
 const ALPHABET = '0123456789ABCDEFGHIJKLMN&OPQRSTUVWXYZ Ñ'
 const SHAPE = /^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/
 const GENERIC = new Set(['XAXX010101000', 'XEXX010101000'])
@@ -85,8 +83,6 @@ export function rfcProblem(value) {
     return t('The last character of the RFC should be {0}.', [expected || '?'])
   return ''
 }
-
-// ── Datos fiscales ───────────────────────────────────────────────────────────
 
 export const DATOS_FIELDS = Object.freeze([
   'rfc',
@@ -168,8 +164,6 @@ export function fromConstancia(form, leido = {}, { rfcEditable = true } = {}) {
   return next
 }
 
-// ── CSD ──────────────────────────────────────────────────────────────────────
-
 const ends = (file, ext) =>
   String(file?.name || '')
     .toLowerCase()
@@ -190,8 +184,6 @@ export function csdProblems({ cer, key, password } = {}) {
   return problems
 }
 
-// ── The steps ────────────────────────────────────────────────────────────────
-
 const STEP_LABELS = {
   datos: () => t('Tax details'),
   csd: () => t('Digital seal certificate (CSD)'),
@@ -200,12 +192,7 @@ const STEP_LABELS = {
   ajustes: () => t('Stamping settings'),
 }
 
-/**
- * The server's steps as the sheet shows them: label, state (`done`, `current`,
- * `todo`, `blocked`, `skipped` when test mode does not ask for it) and whether
- * the owner may open it. Only test mode skips a step: with the mode unknown
- * nothing is taken for done.
- */
+/** The server's steps as the sheet shows them: label, state (`done`, `current`, `todo`, `blocked`, `skipped` when test mode does not ask for it) and whether the owner may open it. */
 export function stepsView(prep) {
   const rows = Array.isArray(prep?.pasos) ? prep.pasos : []
   const testMode = prep?.modo === 'test'
@@ -274,8 +261,6 @@ export function serieOptions(ajustes) {
     label: row.label || row.value,
   }))
 }
-
-// ── Calls ────────────────────────────────────────────────────────────────────
 
 export const loadPreparacion = (refresh = false) =>
   call(FE + 'preparacion', refresh ? { refresh: 1 } : {})

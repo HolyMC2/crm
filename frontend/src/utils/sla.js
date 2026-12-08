@@ -15,11 +15,7 @@ export function slaOutcome(status) {
   return ''
 }
 
-/**
- * `{ label, tooltip, color }` for a record's SLA, or null when it has none.
- * `withTime` adds how long the answer took to a closed SLA (the record page);
- * the lists show the outcome alone.
- */
+/** `{ label, tooltip, color }` for a record's SLA, or null when it has none. */
 export function slaBadge(doc, { now = new Date(), withTime = false } = {}) {
   const status = doc?.sla_status
   if (!status) return null
@@ -63,10 +59,7 @@ export function slaBadge(doc, { now = new Date(), withTime = false } = {}) {
   }
 }
 
-/**
- * The Leads and Deals list cell for `sla_status`: the badge's words and
- * colour, and `name`, the stored status a tap on the badge filters the list by.
- */
+/** The Leads and Deals list cell for `sla_status`: the badge's words and colour, and `name`, the stored status a tap on the badge filters the list by. */
 export function slaListCell(doc, options) {
   const badge = slaBadge(doc, options)
   return {

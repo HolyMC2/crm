@@ -2,26 +2,21 @@
 //
 // Two separate claims are pinned here, and the second one is the important one.
 //
-//   1. The 10 pre-v2 tokens hand-migrated in Activities.vue and WhatsAppArea.vue
-//      (the two files the codemod never wrote to) now resolve to the colours the
-//      v1 design intended.
+//      Note the failure mode, because it is NOT the one the migration docs lead you
+//      to expect. Only `surface-white` is truly retired and emits nothing — that
+//      one left WhatsAppArea's sticky header with no background, so the message
+//      thread scrolled visibly underneath it. The other five accent inks are still
+//      VALID v2 names; the ramps were renumbered under them, so they resolved
+//      happily to a near-white wash. Six warning banners and chips were rendering
+//      their labels at ~1.1:1 against a pale tinted background — an invisible
+//      label, in LIGHT mode, where everyone was looking.
 //
-//      Note the failure mode, because it is NOT the one the migration docs lead
-//      you to expect. Only `surface-white` is truly retired and emits nothing —
-//      that one left WhatsAppArea's sticky header with no background, so the
-//      message thread scrolled visibly underneath it. The other five accent inks
-//      (ink-red-3, ink-amber-3, ink-green-3, ink-blue-2/3) are still VALID v2
-//      names; the ramps were renumbered under them, so they resolved happily to
-//      a near-white wash. Six warning banners and chips were rendering their
-//      labels at ~1.1:1 against a pale tinted background — an invisible label,
-//      in LIGHT mode, where everyone was looking.
-//
-//   2. `bg-surface-gray-10 text-ink-base` is CORRECT in both themes and must not
-//      be "fixed" to a literal white. The gray ramp INVERTS between themes
+//   2. `bg-surface-gray-10 text-ink-base` is CORRECT in both themes and must not be
+//      "fixed" to a literal white. The gray ramp INVERTS between themes
 //      (surface-gray-10 is near-black in light, near-white in dark) and ink-base
 //      tracks it: 17.91 light, 16.86 dark. A literal `text-white` there measures
-//      1.06 in dark — white on a near-white chip, an invisible label. So this
-//      file asserts a contrast FLOOR rather than a colour.
+//      1.06 in dark — white on a near-white chip, an invisible label. So this file
+//      asserts a contrast FLOOR rather than a colour.
 //
 //      ⚠ The hazard here is a DOC, not the history. Cookbook §2.6 states that v1's
 //      `ink-white` was `neutral/white` in dark, making the rename to `ink-base` a
@@ -36,8 +31,8 @@
 //      change that genuinely breaks them. Guarding a plausible wrong fix, not a
 //      past regression.
 //
-// Run: set -a; source frontend/.env; set +a
-//      npx playwright test tests/social/w2-inbox-tokens.spec.js
+// Run: set -a; source frontend/.env; set +a npx playwright test
+// tests/social/w2-inbox-tokens.spec.js
 
 import { test, expect } from '@playwright/test'
 import fs from 'node:fs'
@@ -290,7 +285,6 @@ test.describe('espresso v2 — inbox bucket', () => {
       'retired token paints nothing',
     ).toMatch(PAINTS)
 
-    // ---- WhatsApp sticky header, both themes -------------------------------
     // WhatsAppArea's sticky header stack. Light is governed by surface-base,
     // dark by its own dark: override. Both must be opaque or the thread shows
     // through — the comment in the component says so explicitly.
@@ -316,8 +310,6 @@ test.describe('espresso v2 — inbox bucket', () => {
       ).not.toMatch(/rgba\([^)]*,\s*0?\.\d+\)/)
     }
 
-    // ---- accent chips must clear AA in BOTH themes -------------------------
-    //
     // W1-base's value-exact remap matched v1's LIGHT value and never checked
     // dark. v1's low-index accent inks were theme-AWARE — ink-violet-1 was
     // #6846E3 in light but #9D7CEA in dark, deliberately lightened to stay
@@ -325,13 +317,13 @@ test.describe('espresso v2 — inbox bucket', () => {
     // indices barely move between themes, so the remap landed on tokens with no
     // dark-mode contrast: violet went 5.05/4.95 -> 4.03/2.32.
     //
-    // Value-exactness in ONE theme is not correctness. Assert both.
-    // Floors are per THEME, because one pairing is deliberately repaired in only
-    // one of them. Blue's light half measured 3.34 on doco-dev — it was already
-    // sub-AA before this migration, so raising it is a palette decision (Marco's,
-    // via the lead) rather than a regression fix. We restore only the dark half
-    // the remap broke (5.06 -> 3.79 -> 5.33) and pin light at its current value
-    // so it cannot silently rot further while that decision is outstanding.
+    // Value-exactness in ONE theme is not correctness. Assert both. Floors are
+    // per THEME, because one pairing is deliberately repaired in only one of
+    // them. Blue's light half measured 3.34 on doco-dev — it was already sub-AA
+    // before this migration, so raising it is a palette decision rather than a
+    // regression fix. We restore only the dark half the remap broke (5.06 -> 3.79
+    // -> 5.33) and pin light at its current value so it cannot silently rot
+    // further while that decision is outstanding.
     const AA = 4.5
     const chips = [
       ['violet chip', '--surface-violet-2', '--ink-violet-8', AA, AA],
@@ -379,7 +371,6 @@ test.describe('espresso v2 — inbox bucket', () => {
       JSON.stringify(chipResults, null, 2),
     )
 
-    // ---- THE REGRESSION GUARD. See the header comment. ---------------------
     const results = {}
     for (const theme of ['light', 'dark']) {
       await setTheme(page, theme)
@@ -419,7 +410,6 @@ test.describe('espresso v2 — inbox bucket', () => {
       JSON.stringify(results, null, 2),
     )
 
-    // ---- screenshots of the real screens, both themes -----------------------
     for (const route of ['/crm/inbox', '/crm/leads']) {
       await page.goto(route, { waitUntil: 'domcontentloaded' })
       await page.waitForTimeout(5000)
@@ -440,7 +430,6 @@ test.describe('espresso v2 — inbox bucket', () => {
       expect(mounted, `${route} must render a mounted SPA`).toBeGreaterThan(50)
     }
 
-    // ---- open a real conversation ------------------------------------------
     // The queue list does not mount WhatsAppArea, and WhatsAppArea's sticky
     // header is the one place a RETIRED token was producing a visible bug. Open
     // a thread so the component actually renders, in both themes.

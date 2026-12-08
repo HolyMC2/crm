@@ -1,9 +1,4 @@
-"""Who the shop's line rings: the people on the Twilio number (CRM Telephony Agent with
-that `twilio_number`), where each one takes calls and who always rings, set by a manager
-from Bandeja de clientes > Llamadas. Whom a call rings comes from the rule
-(crm.call_rule): the salespeople at work, or everyone on the number. `ring_now` says
-who a call would ring right now, and why.
-"""
+"""Who the shop's line rings: the people on the Twilio number (CRM Telephony Agent with that `twilio_number`), where each one takes calls and who always rings, set by a manager from Bandeja de clientes > Llamadas."""
 
 from __future__ import annotations
 
@@ -98,8 +93,7 @@ def _twilio_enabled():
 
 
 def save(user: str, rings, device: str | None = None, mobile_no: str | None = None, always=None) -> dict:
-	"""Put a person on the line (or take them off), say where they take calls and
-	whether they ring on every call while the line rings whoever is on shift."""
+	"""Put a person on the line (or take them off), say where they take calls and whether they ring on every call while the line rings whoever is on shift."""
 	require_manager()
 	if not frappe.db.get_value("User", user, "enabled"):
 		frappe.throw(_("Choose an active person."))
@@ -159,8 +153,7 @@ def _reach(details: dict, signed_in: set, sip_on: bool) -> dict:
 
 
 def ring_now(rule: str | None = None, fallback: str | None = None, skip_areas=None) -> dict:
-	"""Who a call to the shop's line would ring right now, and why, for the settings page.
-	`rule`, `fallback` and `skip_areas` are the page's unsaved choices."""
+	"""Who a call to the shop's line would ring right now, and why, for the settings page."""
 	require_manager()
 	from crm import call_rule, calls_answer
 	from crm.inbox import office_hours

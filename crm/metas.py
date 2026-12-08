@@ -1,18 +1,4 @@
-"""What Equipo's Metas (doco.metas) can measure in the CRM, through doco's
-`doco_metas_indicadores` hook (doco reads this module; crm never imports doco).
-
-Atención (WhatsApp, email): the inbox's own performance figures per person
-(crm.inbox.report.measure): first replies inside the inbox's reply goal, the average
-first reply, conversations closed inside the closing goal, the customers' rating and
-replies sent. The goals the inbox settings hold (first_response_minutes,
-resolution_hours) decide what «in time» means.
-
-Ventas: deals won (status of type Won) by their owner, counted on the day they
-closed, how many and how much; and new deals and leads answered in time, from the
-CRM's own response SLA (`response_by`, `first_responded_on`): answered by the time
-due is on time, answered later or still unanswered past it is late, and one not due
-yet is not judged.
-"""
+"""What Equipo's Metas (doco.metas) can measure in the CRM, through doco's `doco_metas_indicadores` hook (doco reads this module; crm never imports doco)."""
 
 from __future__ import annotations
 
@@ -24,9 +10,6 @@ from frappe import _
 from frappe.utils import flt, get_datetime, now_datetime
 
 NOBODY = ("Administrator", "Guest", None, "")
-
-
-# ── Inbox ────────────────────────────────────────────────────────────
 
 
 def _inbox(start: date, end: date) -> dict:
@@ -121,9 +104,6 @@ def _inbox_indicators() -> list[dict]:
 	]
 
 
-# ── Deals and leads ──────────────────────────────────────────────────
-
-
 def _bounds(start: date, end: date) -> tuple[datetime, datetime]:
 	return datetime.combine(start, time.min), datetime.combine(end + timedelta(days=1), time.min)
 
@@ -171,8 +151,7 @@ def deals_won_amount(start, end, company=None, options=None) -> dict:
 
 
 def judge_response(response_by, responded_on, now: datetime) -> bool | None:
-	"""True: answered by the time due. False: answered later, or unanswered past it.
-	None: not due yet and unanswered (not judged)."""
+	"""True: answered by the time due."""
 	if not response_by:
 		return None
 	due = get_datetime(response_by)
@@ -286,7 +265,6 @@ def _deal_indicators() -> list[dict]:
 	]
 
 
-# ── Calls ────────────────────────────────────────────────────────────
 def _calls(start: date, end: date) -> dict:
 	from crm import calls_sla
 

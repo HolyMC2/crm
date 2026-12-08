@@ -416,7 +416,6 @@ function backToDrillSource() {
   else router.push(target)
 }
 
-// ── filters the page drives (pipeline, stage, phone sheet) ─────────────────────
 // They write the same `filters` the Filter button does, through ViewControls,
 // so saved views, totals and export all see them.
 const currentFilters = computed(() => deals.value?.params?.filters || {})
@@ -460,7 +459,6 @@ function setStage(stage) {
   setFilters(withEqualsFilter(currentFilters.value, 'status', stage))
 }
 
-// ── totals + funnel ────────────────────────────────────────────────────────────
 const metrics = useDealListMetrics(
   () =>
     deals.value?.params
@@ -478,7 +476,6 @@ watch(
 )
 const showFunnel = ref(false)
 
-// ── phone: cards + filter sheet ─────────────────────────────────────────────────
 const showFilterSheet = ref(false)
 const mobileList = ref(null)
 const rawRows = computed(() => {
@@ -549,13 +546,11 @@ function mobileMenu(name) {
   ]
 }
 
-// ── follow-up written from a row ───────────────────────────────────────────────
 function onFollowUpSaved({ name, value }) {
   const row = (deals.value?.data?.data || []).find((r) => r.name === name)
   if (row) row._v_next_step = value
 }
 
-// ── back from a deal: same scroll position ───────────────────────────────────
 // ViewControls keeps filters, search, sort and loaded pages; the page keeps
 // where the worker was in the list.
 function scrollElement() {

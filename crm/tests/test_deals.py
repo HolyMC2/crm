@@ -1,13 +1,4 @@
-"""Backend of the deals list unification (docs/DEALS_LIST_UNIFICATION.md §1-§5).
-
-A deal's next step: schedule, snooze, reschedule, complete (crm.api.next_step).
-
-Next-step reminders reach the assignee; overdue ones reach their manager, once.
-
-Ctrl+K deal provider (CRM-S3.3): a customer's name, phone or RO finds their deal.
-
-Agenda attendee picker: coworkers stay searchable when the worker cannot read Contacts.
-"""
+"""Backend of the deals list unification."""
 
 import csv
 import datetime
@@ -57,8 +48,7 @@ def open_deal_status() -> str:
 
 
 class NextActivityTestCase(IntegrationTestCase):
-	"""Fixtures are owned by the test: tasks are removed before deals, or the
-	dynamic link from CRM Task would block the deal delete."""
+	"""Fixtures are owned by the test: tasks are removed before deals, or the dynamic link from CRM Task would block the deal delete."""
 
 	def setUp(self):
 		super().setUp()
@@ -72,8 +62,6 @@ class NextActivityTestCase(IntegrationTestCase):
 		for name in self.deals:
 			frappe.delete_doc("CRM Deal", name, force=True, ignore_missing=True)
 		super().tearDown()
-
-	# -- fixtures ---------------------------------------------------------
 
 	def make_deal(self) -> str:
 		deal = frappe.get_doc(
@@ -110,8 +98,6 @@ class NextActivityTestCase(IntegrationTestCase):
 
 	def stored(self, deal: str) -> dict:
 		return frappe.db.get_value("CRM Deal", deal, NEXT_ACTIVITY_FIELDS, as_dict=True)
-
-	# -- next activity ----------------------------------------------------
 
 	def test_open_task_lands_on_its_deal(self):
 		deal = self.make_deal()
@@ -237,11 +223,7 @@ CRM = "crm.api.list_columns_crm"
 
 
 def site_clock(utc: str):
-	"""Pin frappe's clock to a UTC instant; system time zone conversion still applies.
-
-	freezegun is not part of the bench image, so frappe.utils.data gets a datetime
-	module whose ``datetime.now(tz)`` answers for that instant.
-	"""
+	"""Pin frappe's clock to a UTC instant; system time zone conversion still applies."""
 	instant = datetime.datetime.fromisoformat(utc).replace(tzinfo=datetime.UTC)
 
 	class Clock(datetime.datetime):
@@ -1125,8 +1107,7 @@ class TestAgendaPeople(IntegrationTestCase):
 		frappe.clear_cache(doctype="Contact")
 
 	def revoke_owner_contact_reads(self):
-		"""Stock Contact grants «All» an if-owner read; this worker must have none at all.
-		Rolled back with the test; the cache is cleared in tearDown."""
+		"""Stock Contact grants «All» an if-owner read; this worker must have none at all."""
 		frappe.permissions.setup_custom_perms("Contact")
 		for name in frappe.get_all(
 			"Custom DocPerm", filters={"parent": "Contact", "role": "All"}, pluck="name"

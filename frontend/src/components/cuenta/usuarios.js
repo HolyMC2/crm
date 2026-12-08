@@ -27,13 +27,7 @@ export function hasDims(answer) {
   return answer?.ok === true && dim(answer.users) && dim(answer.sucursales)
 }
 
-/**
- * Boat has no read of the extras alone; its quote answers them. Asked for no
- * extra users, it answers the current state, or, while more users are active
- * than the plan includes, how many to deactivate, which with the cap the
- * bootstrap carries names the extras bought; a second quote for exactly those
- * confirms them. Resolves to {quote} or {refusal: Boat's answer}.
- */
+/** Boat has no read of the extras alone; its quote answers them. */
 export async function readSeats(seam, data) {
   const first = await seam('seats_quote', { extra_users: 0 })
   if (hasDims(first)) return { quote: first }
@@ -71,10 +65,7 @@ export function planned(d) {
   return Number.isInteger(d?.scheduled_extra) ? d.scheduled_extra : d.extra
 }
 
-/**
- * One row per dimension: what the plan includes, the extras, in use, its
- * scheduled decrease and Boat's unit price; `limitless` when the plan has no cap.
- */
+/** One row per dimension: what the plan includes, the extras, in use, its scheduled decrease and Boat's unit price; `limitless` when the plan has no cap. */
 export function seatRows(quote, data) {
   const local = data?.seats_local || {}
   const pending = quote?.pending?.seats || null
@@ -124,13 +115,7 @@ export function seatRows(quote, data) {
   })
 }
 
-/**
- * The sheet's title for a target, against the extras the site has today
- * (`extra`) and a decrease already scheduled (`planned`, when it differs):
- * «Agregar 1 usuario», «Quitar 2 cajas»; with a decrease scheduled, a target
- * still under today's count changes that decrease («Bajar a 2 usuarios
- * extra») and today's count drops it («Cancelar la baja programada»).
- */
+/** The sheet's title for a target, against the extras the site has today (`extra`) and a decrease already scheduled (`planned`, when it differs): «Agregar 1 usuario», «Quitar 2 cajas»; with a decrease scheduled, a target still under today's count changes that decrease («Bajar a 2 usuarios extra») and today's count drops it («Cancelar la baja programada»). */
 export function changeTitle(key, extra, to, planned = extra) {
   const [, one, many] = NAMES[key]()
   const scheduled = Number.isInteger(planned) && planned !== extra
@@ -144,11 +129,7 @@ export function changeTitle(key, extra, to, planned = extra) {
     : t('Users and registers')
 }
 
-/**
- * What «Confirmar» does with Boat's quote for one dimension, in the verb its
- * toast repeats: add now, remove today, schedule a decrease for the period's
- * end, or cancel the decrease already scheduled. null when nothing changes.
- */
+/** What «Confirmar» does with Boat's quote for one dimension, in the verb its toast repeats: add now, remove today, schedule a decrease for the period's end, or cancel the decrease already scheduled. */
 export function seatAction(key, quote, now = new Date()) {
   if (!quote || quote.ok !== true || !quote.changed) return null
   const d = quote[key]
@@ -185,11 +166,7 @@ export function seatTarget(key, value) {
   return { [FIELD[key]]: value }
 }
 
-/**
- * Boat's quote for one change as the sheet reads it: the amount and when it
- * is charged (else the monthly difference), when it applies, and Boat's own
- * sentence, which says the monthly price and what to leave active.
- */
+/** Boat's quote for one change as the sheet reads it: the amount and when it is charged (else the monthly difference), when it applies, and Boat's own sentence, which says the monthly price and what to leave active. */
 export function seatQuoteView(quote, now = new Date()) {
   if (!quote || quote.ok !== true) return null
   if (!quote.changed)

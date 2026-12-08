@@ -43,11 +43,7 @@ export function needsKey(row) {
   return Boolean(row && row.faltan > 0 && !row.clave)
 }
 
-/**
- * The rows on screen: «faltan» keeps the groups that still need a key (and
- * those with a pick waiting, so a pick never vanishes from under the thumb);
- * '' is every group. Then the search.
- */
+/** The rows on screen: «faltan» keeps the groups that still need a key (and those with a pick waiting, so a pick never vanishes from under the thumb); '' is every group. */
 export function visibleRows(grupos, view, query, picks = {}) {
   return (Array.isArray(grupos) ? grupos : []).filter(
     (row) =>
@@ -56,11 +52,7 @@ export function visibleRows(grupos, view, query, picks = {}) {
   )
 }
 
-/**
- * What a row shows as its key: the one picked here (`elegida`, `quitar` when
- * the pick clears it), its own (`propia`), a clear suggestion (`sugerida`,
- * confidence alta or media), the inherited one (`heredada`) or none (`sin`).
- */
+/** What a row shows as its key: the one picked here (`elegida`, `quitar` when the pick clears it), its own (`propia`), a clear suggestion (`sugerida`, confidence alta or media), the inherited one (`heredada`) or none (`sin`). */
 export function rowKey(row, picks = {}) {
   if (row && row.grupo in picks) {
     const pick = picks[row.grupo]
@@ -118,10 +110,7 @@ export function withoutPick(picks, grupo) {
   return out
 }
 
-/**
- * What `aplicar` takes: one change per pick that differs from the group's own
- * key, with that key as `antes` so a change made since is refused.
- */
+/** What `aplicar` takes: one change per pick that differs from the group's own key, with that key as `antes` so a change made since is refused. */
 export function changes(picks, grupos) {
   const byName = new Map((grupos || []).map((row) => [row.grupo, row]))
   const out = []

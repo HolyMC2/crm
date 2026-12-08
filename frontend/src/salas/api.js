@@ -7,10 +7,7 @@ export function salasApi(method, args = {}) {
   return call(`${API}.${method}`, args)
 }
 
-/**
- * Upload one file into a room (the server keeps it private to the room's
- * members). Resolves to { name, file_name, url, kind }.
- */
+/** Upload one file into a room (the server keeps it private to the room's members). */
 export async function uploadToRoom(room, file) {
   const form = new FormData()
   form.append('room', room)

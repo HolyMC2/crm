@@ -234,11 +234,11 @@ vi.mock('@/composables/breakpoint', async () => {
   return { isMobile: ref(false) }
 })
 
-// Ajustes de inventario en la ficha (Marco, 2026-10-23): a row says what the count
-// found and what it moved («Antes 10 pzas · ahora 7 pzas · Diferencia −3 pzas»,
-// «−$300.00») instead of a sale's qty × price, and the record says at a glance how
-// it was made («Cómo se hizo»): who created it, from which cycle count, its Motivo
-// and its store — read from Actividad, never invented.
+// Ajustes de inventario en la ficha: a row says what the count found and what it
+// moved («Antes 10 pzas · ahora 7 pzas · Diferencia −3 pzas», «−$300.00») instead
+// of a sale's qty × price, and the record says at a glance how it was made («Cómo
+// se hizo»): who created it, from which cycle count, its Motivo and its store —
+// read from Actividad, never invented.
 describe('ajusteDetalle', () => {
   beforeAll(() => useStubs('ajusteDetalle'))
 

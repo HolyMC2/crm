@@ -12,10 +12,7 @@ export { TIPOS } from '@/utils/inmobiliariaTipos'
 
 const API = 'inmobiliaria.api.shell'
 
-/**
- * A plain <button> for `<component :is>`: the string 'button' resolves to
- * frappe-ui's globally registered `Button` (Vue matches button → Button).
- */
+/** A plain <button> for `<component :is>`: the string 'button' resolves to frappe-ui's globally registered `Button` (Vue matches button → Button). */
 export function NativeButton(_, { slots, attrs }) {
   return h('button', { type: 'button', ...attrs }, slots.default?.())
 }
@@ -24,12 +21,7 @@ NativeButton.inheritAttrs = false
 export const inmobiliariaApi = (method, args = {}) =>
   call(method.includes('.') ? method : `${API}.${method}`, args)
 
-/**
- * A server URL as a shell target: { to } for /crm/… (the router base is /crm),
- * { href } otherwise. A Desk form of a record the shell opens becomes its
- * record screen: routine work never leaves for Desk (the «Abrir en
- * escritorio» escape is a plain link, not this).
- */
+/** A server URL as a shell target: { to } for /crm/… (the router base is /crm), { href } otherwise. */
 export function linkOf(url) {
   if (!url || typeof url !== 'string') return {}
   if (url === '/crm' || url.startsWith('/crm/'))
@@ -40,11 +32,7 @@ export function linkOf(url) {
   return {}
 }
 
-/**
- * An action the app marks `external` (the SAT portal) as a link out of the
- * shell: a new tab with no opener and no referrer. Only an https address
- * qualifies; anything else answers {} and the action keeps linkOf.
- */
+/** An action the app marks `external` (the SAT portal) as a link out of the shell: a new tab with no opener and no referrer. */
 export function externalLinkOf(accion) {
   const url = accion?.external === true ? accion.url : ''
   if (typeof url !== 'string' || !url.startsWith('https://')) return {}
@@ -62,11 +50,7 @@ export function valueText(value) {
   return String(value.value)
 }
 
-/**
- * Go to a named place («Volver al inicio», «Volver a Hoy»): a page of this app
- * (`/crm/…`) through the router, stepping back when it is the screen just
- * before (no pile of entries); another app's page through the browser.
- */
+/** Go to a named place («Volver al inicio», «Volver a Hoy»): a page of this app (`/crm/…`) through the router, stepping back when it is the screen just before (no pile of entries); another app's page through the browser. */
 export function volverA(router, url) {
   if (!url || typeof url !== 'string') return
   if (url === '/crm' || url.startsWith('/crm/')) {
@@ -98,12 +82,7 @@ function accionIcon(a) {
   return a.url ? 'lucide-chevron-right' : 'lucide-list-checks'
 }
 
-/**
- * The record's bolt (components/documentos/AccionesMenu): every action the
- * app offers now, the next step first; the ones that undo or cancel in their
- * own group last. A blocked action keeps its place and says why. Each picks
- * as `accion:<id>`.
- */
+/** The record's bolt (components/documentos/AccionesMenu): every action the app offers now, the next step first; the ones that undo or cancel in their own group last. */
 export function boltGroupsOf(ficha) {
   const acciones = ficha?.acciones || []
   const item = (a) => ({

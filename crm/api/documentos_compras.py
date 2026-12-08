@@ -1,15 +1,4 @@
-"""Documentos · Compras: the purchase chain of a record (Shell Wave D, SPEC §6 DD6/DD7).
-
-«Creado desde»: Requisición → Cotización → Orden → Recepción → Factura → Pago. From any
-purchase document, `cadena` walks ERPNext's own links (the item rows' `material_request`,
-`supplier_quotation`, `purchase_order`, `purchase_receipt`, and the payment references) up to
-where it came from and down to what came after, never sideways to siblings. Each document
-carries who did its step in full names (DD7: who asked, who approved, who received, who
-paid), from the document owner and the Version that confirmed it.
-
-Frappe permissions only: every document goes through `frappe.get_list`, so one the worker
-cannot read is simply not in the chain. ERPNext doctypes missing → an empty chain.
-"""
+"""Documentos · Compras: the purchase chain of a record (Shell Wave D, SPEC §6 DD6/DD7)."""
 
 import json
 
@@ -155,9 +144,7 @@ def _walk(start, step):
 
 
 def submit_versions(doctype, name):
-	"""The Version rows that can hold the docstatus 0 → 1 change, newest first: a draft
-	edited forty times before its submit still names its submitter, and the saves after a
-	submit are few. The row's content decides (`confirmed_by`); this only narrows the read."""
+	"""The Version rows that can hold the docstatus 0 → 1 change, newest first: a draft edited forty times before its submit still names its submitter, and the saves after a submit are few."""
 	return frappe.get_all(
 		"Version",
 		filters={"ref_doctype": doctype, "docname": name, "data": ("like", '%"docstatus"%')},
@@ -186,8 +173,7 @@ def confirmed_by(versions):
 
 
 def _who(doctype, doc):
-	"""`[{verb, name, when, via?}]`: who captured and who confirmed. `via` names the assistant
-	when it built the record for the person («Capturó Ernesto · con Contabot»)."""
+	"""`[{verb, name, when, via?}]`: who captured and who confirmed."""
 	made, confirmed = WHO.get(doctype, ("Capturó", "Confirmó"))
 	who, via = _made_by(doctype, doc)
 	people = [{"verb": made, "name": who, "when": cstr(doc.creation), **({"via": via} if via else {})}]
@@ -204,14 +190,12 @@ def _who(doctype, doc):
 
 
 def verb_merges(doctype):
-	"""Receipt, bill and payment: when the same person captured and confirmed, say it once
-	(«Recibió Ana»), not «Capturó Ana · Recibió Ana»."""
+	"""Receipt, bill and payment: when the same person captured and confirmed, say it once («Recibió Ana»), not «Capturó Ana · Recibió Ana»."""
 	return doctype in ("Purchase Receipt", "Purchase Invoice", "Payment Entry", "Supplier Quotation")
 
 
 def _hidden(doctype, names, shown):
-	"""How many live documents of this step exist that the caller cannot read (the names stay
-	hidden): «1 que no puedes ver» instead of «todavía no». Cancelled ones and cobros don't count."""
+	"""How many live documents of this step exist that the caller cannot read (the names stay hidden): «1 que no puedes ver» instead of «todavía no»."""
 	if not names or not _exists(doctype):
 		return 0
 	filters = {"name": ("in", list(names)), "docstatus": ("<", 2)}

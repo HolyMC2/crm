@@ -571,7 +571,6 @@ watch(
   { immediate: true },
 )
 
-// ── list + Nuevo badge ──────────────────────────────────────────────────────────
 const statusFilter = ref('Nuevo')
 const mentionsRes = createResource({
   url: 'doco_marketing.services.social.mentions.list_mentions',
@@ -590,7 +589,6 @@ const nuevoRes = createResource({
 const rows = computed(() => mentionsRes.data || [])
 const nuevoCount = computed(() => (nuevoRes.data || []).length)
 
-// ── post context previews (FB-inbox parity) ────────────────────────────────────
 // name -> {image, caption, username, permalink, media_type} | false (none) |
 // null (in flight). Fetched per visible row; the server caches Graph 5 min and
 // degrades to {} on any failure, so a dead preview never blocks the row.
@@ -640,7 +638,6 @@ function reloadAll() {
   nuevoRes.reload()
 }
 
-// ── reply / triage actions (backend enforces role + state regardless) ────────────
 const busy = ref('')
 const suggesting = ref('')
 const replyOpen = ref(null)

@@ -1642,7 +1642,6 @@ const emptyBody = computed(() =>
         : __('Nothing to do in this list right now.'),
 )
 
-// ── selection ────────────────────────────────────────────────────────────
 const selectedRows = computed(() =>
   [...selected.value].map((key) => known.get(key) || fromKey(key)),
 )
@@ -1705,7 +1704,6 @@ function clearSelection() {
   saveSelection()
 }
 
-// ── rows ─────────────────────────────────────────────────────────────────
 function legacyKey(row) {
   return `${row.name}|${row.warehouse || ''}`
 }
@@ -1924,7 +1922,6 @@ function leaveFor(row) {
   }
 }
 
-// ── loading ──────────────────────────────────────────────────────────────
 function filterArgs() {
   if (catalog.value) return catalogArgs(state.value)
   return inventory.value
@@ -2083,7 +2080,6 @@ function goReturn() {
   if (returnTo.value) window.location.assign(returnTo.value)
 }
 
-// ── position: scroll memory and the focused row ──────────────────────────
 function rememberScroll() {
   try {
     sessionStorage.setItem(
@@ -2122,7 +2118,6 @@ function scrollToFocus(block = 'nearest') {
   element?.scrollIntoView?.({ block })
 }
 
-// ── keyboard (never while typing or over a dialog) ───────────────────────
 registerPageShortcuts(null, () => [
   { id: 'search', keys: ['/'], description: 'Focus the list search' },
   { id: 'row.next', keys: ['j', 'arrowdown'], description: 'Next row' },
@@ -2219,7 +2214,6 @@ function openRow(row) {
   else if (first) window.location.assign(first.href)
 }
 
-// ── return from a hand-off: `done=<doctype>:<name>` ──────────────────────
 async function handleDone() {
   const done = escanerDone(route.query.done)
   if (!done) {

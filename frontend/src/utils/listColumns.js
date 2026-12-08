@@ -43,10 +43,7 @@ export function normalizeVirtualColumns(descriptors) {
   return out
 }
 
-/**
- * The «Add column» choices: native fields first, then the virtual columns,
- * both without the columns already shown.
- */
+/** The «Add column» choices: native fields first, then the virtual columns, both without the columns already shown. */
 export function mergeColumnOptions(nativeOptions, descriptors, existingKeys) {
   const existing = new Set(existingKeys || [])
   const native = (nativeOptions || []).filter(
@@ -110,10 +107,7 @@ export function chipToneClass(color) {
   return CHIP_TONES[name] || CHIP_TONES.gray
 }
 
-/**
- * A status-like virtual value as a chip. The provider answers either
- * `{label, color}` or a plain string; empty values render nothing.
- */
+/** A status-like virtual value as a chip. */
 export function resolveChip(value) {
   if (value == null || value === '') return null
   if (typeof value === 'object' && !Array.isArray(value)) {

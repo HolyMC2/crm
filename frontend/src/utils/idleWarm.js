@@ -9,11 +9,7 @@ export function whenIdle(fn, timeout = 2000) {
   return setTimeout(fn, 200)
 }
 
-/**
- * Imports each loader in turn, one per idle slot, starting after `delay` ms.
- * The specifiers must be the ones the page imports with, so the same chunks
- * load. Returns a cancel function.
- */
+/** Imports each loader in turn, one per idle slot, starting after `delay` ms. */
 export function warmChunks(loaders, { delay = 1500 } = {}) {
   if (constrainedLine()) return () => {}
   let cancelled = false

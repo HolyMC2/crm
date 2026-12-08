@@ -1,10 +1,4 @@
-"""The first follow-up a new prospect gets, when the shop asks for one (the Prospectos settings).
-
-A CRM Task through the follow-up service (crm.pipeline.services.follow_up): one slot per
-lead, so a retried insert never opens two, and the task follows the lead's owner while it
-is open, unless a person moved it by hand. An assignment rule names the owner after the
-lead's own `after_insert`, through a ToDo, so the task moves when that ToDo arrives.
-"""
+"""The first follow-up a new prospect gets, when the shop asks for one (the Prospectos settings)."""
 
 import frappe
 from frappe import _

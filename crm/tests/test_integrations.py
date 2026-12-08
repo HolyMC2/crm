@@ -1,16 +1,4 @@
-"""Signed integration webhooks: emission, visibility as the connection user, delivery and retries.
-
-Isolated lab only: fictional users/accounts, no network (the HTTP seam is patched),
-commits inside the delivery worker are suppressed so every test rolls back.
-
-Provider thread-owner verification and the final send gate on the real schema.
-
-Dedicated lab only: fictional users, shop, Page and credentials inside a
-savepoint that is always rolled back. Meta is replaced by `requests.get`
-doubles; message POSTs, other HTTP, mail and queues are blocked or recorded.
-These are native integration checks with provider doubles, not live Meta E2E.
-`bench --site <lab> execute crm.tests.test_integrations.run_native`
-"""
+"""Signed integration webhooks: emission, visibility as the connection user, delivery and retries."""
 
 import base64
 import hashlib
@@ -356,10 +344,7 @@ class TestIntegrations(IntegrationTestCase):
 				self.assertEqual(result["deal"], deal.name)
 
 	def test_get_contact_by_phone_number_prefers_open_deal(self):
-		"""A recently-touched closed deal must not capture inbound messages when
-		the contact also has an open one. Regression: a Contact edit re-syncs
-		every linked deal and bumps modified — a 5-month-old Won/Lost deal then
-		became 'newest' and stole the customer's next WhatsApp reply."""
+		"""A recently-touched closed deal must not capture inbound messages when the contact also has an open one."""
 		for status, stype in (("T Ongoing", "Ongoing"), ("T Won", "Won")):
 			if not frappe.db.exists("CRM Deal Status", status):
 				frappe.get_doc({"doctype": "CRM Deal Status", "deal_status": status, "type": stype}).insert()
@@ -702,8 +687,6 @@ class TestIntegrationWebhooks(IntegrationTestCase):
 			}
 		).insert(ignore_permissions=True)
 
-	# ------------------------------------------------------------ contract basics
-
 	def test_signature_matches_standard_webhooks_reference(self):
 		# Published Standard Webhooks example (github.com/standard-webhooks/standard-webhooks).
 		signature = webhooks.sign(
@@ -776,8 +759,6 @@ class TestIntegrationWebhooks(IntegrationTestCase):
 		self.assertEqual(len(self.deliveries(connection, "lead.status_changed")), 1)
 		row = frappe.get_doc(webhooks.DELIVERY, self.deliveries(connection, "lead.updated")[0])
 		self.assertIn("status", json.loads(row.context_json)["fields"])
-
-	# ------------------------------------------------------------ delivery
 
 	def test_delivery_is_signed_frozen_and_verifiable(self):
 		connection = self.connection(["lead.created"])
@@ -973,8 +954,6 @@ class TestIntegrationWebhooks(IntegrationTestCase):
 		options = frappe.get_meta("CRM Integration Subscription").get_field("event").options.split("\n")
 		self.assertEqual(sorted(options), sorted(e["event"] for e in webhooks.catalog()))
 
-	# ------------------------------------------------------------ any record type
-
 	def documents(self, *events_, doctype="ToDo", user="admin", only=None):
 		doc = frappe.get_doc(
 			{
@@ -1143,8 +1122,6 @@ class TestIntegrationWebhooks(IntegrationTestCase):
 		self.lead()
 		self.assertEqual(len(self.deliveries(connection)), 1)
 
-	# ------------------------------------------------------------ cost: filters, batches, storage
-
 	def test_an_update_waits_for_the_chosen_fields_and_says_what_they_were(self):
 		connection = self.documents("document.updated", only="status")
 		self.assertEqual(connection.subscriptions[0].only_fields, "status")
@@ -1265,8 +1242,7 @@ class TestIntegrationWebhooks(IntegrationTestCase):
 		sent = []
 
 		class Answered(io.RawIOBase):
-			"""A short answer with urllib3's bookkeeping: read to the end, its connection can go
-			back to the pool; closed before that, the connection is dropped."""
+			"""A short answer with urllib3's bookkeeping: read to the end, its connection can go back to the pool; closed before that, the connection is dropped."""
 
 			kept = dropped = 0
 
@@ -1322,8 +1298,6 @@ class TestIntegrationWebhooks(IntegrationTestCase):
 		webhooks.purge()
 		row = frappe.db.get_value(webhooks.DELIVERY, name, ["status", "payload"], as_dict=True)
 		self.assertEqual((row.status, row.payload), ("Delivered", None))
-
-	# ------------------------------------------------------------ conversations and messages
 
 	def whatsapp(self):
 		account_id = "97" + str(int(uuid4().hex[:12], 16))
@@ -1404,8 +1378,6 @@ class TestIntegrationWebhooks(IntegrationTestCase):
 		self.assertTrue(data["conversation"]["name"])
 		with patch.object(webhooks, "_post", side_effect=AssertionError("must not send")):
 			self.assertEqual(webhooks.deliver(self.deliveries(outsider)[0]).status, "Skipped")
-
-	# ------------------------------------------------------------ API inbox channel
 
 	def channel(self, events_=()):
 		doc = frappe.get_doc(
@@ -1992,8 +1964,7 @@ class TestFinalDispatch(_Isolated):
 
 
 def run_native():
-	"""Bounded lab runner. Each test rolls back its own savepoint; the final
-	rollback leaves nothing for bench's closing commit. No test-record bootstrap."""
+	"""Bounded lab runner. Each test rolls back its own savepoint; the final rollback leaves nothing for bench's closing commit."""
 	import sys
 
 	if not (frappe.local.site or "").endswith(".lab.xoloitzcuintles.com"):

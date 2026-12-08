@@ -1,24 +1,7 @@
 # Copyright (c) 2026, Doco and contributors
 # For license information, please see license.txt
 
-"""One-tap outcomes for a follow-up task (Hoy and Pendientes).
-
-A worker who just called or wrote to a customer says what happened in one tap.
-The task closes or comes back later, the record's timeline keeps the outcome,
-and the next step is scheduled. Without this the worker opens the record,
-closes the task and writes the next one by hand.
-
-The app that owns the record decides what its tasks offer. A source app lists a
-provider module under the ``crm_follow_up_outcomes`` hook. The first provider
-whose ``offer(task, record)`` answers owns the task, and its
-``apply(task, record, action, values)`` records the outcomes it offered. It
-returns None to let CRM record a shared one («No contestó», «Contestó»). Tasks
-no provider claims get CRM's own outcomes: answered, no answer, bought, does not
-want it.
-
-Nothing here sends a message. WhatsApp opens on the worker's phone (manual
-mode) or in the record's chat (official account), and the worker presses send.
-"""
+"""One-tap outcomes for a follow-up task (Hoy and Pendientes)."""
 
 import datetime
 import re
@@ -68,9 +51,6 @@ def when_labels() -> dict:
 		"week": _("In a week"),
 		"none": _("Nothing else"),
 	}
-
-
-# ── reads ───────────────────────────────────────────────────────────────────
 
 
 def options(name: str) -> dict:
@@ -132,9 +112,6 @@ def record(
 		"next": result.get("next"),
 		"record": {"doctype": target.doctype, "name": target.name},
 	}
-
-
-# ── helpers a provider uses ─────────────────────────────────────────────────
 
 
 # A «name» that is really a phone or an ID («6951199223», «CRM-DEAL-2026-00012»).
@@ -252,9 +229,6 @@ def fill(text: str, record, values: dict | None = None) -> str:
 	return re.sub(r"[ \t]{2,}", " ", text).strip()
 
 
-# ── CRM's own outcomes ──────────────────────────────────────────────────────
-
-
 def default_message() -> str:
 	return _(
 		"Hi {name}, this is {seller} from {business}. Following up on what we talked about: any questions?"
@@ -327,10 +301,7 @@ def _apply_own(task, record, action, values) -> dict:
 
 
 def _cancel_other_tasks(task) -> None:
-	"""The record is settled: its other open person-made follow-ups are obsolete.
-
-	Automated ones belong to their source app, which closes them on its own.
-	"""
+	"""The record is settled: its other open person-made follow-ups are obsolete."""
 	for name in frappe.get_all(
 		TASK,
 		filters={
@@ -414,9 +385,6 @@ def _lost_reasons() -> list[dict]:
 	)
 	names.sort(key=lambda name: -cint(used.get(name)))
 	return [{"value": name, "label": _(name)} for name in names[:MAX_REASONS]]
-
-
-# ── shared plumbing ─────────────────────────────────────────────────────────
 
 
 def _task(name: str, ptype: str, for_update: bool = False):

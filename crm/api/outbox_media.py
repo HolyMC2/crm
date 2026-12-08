@@ -1,26 +1,4 @@
-"""Product cards a Bot intent may carry: a title, a detail line, the product page link
-and an optional photo, frozen into each provider's own message.
-
-A card is the only rich content a Bot reply may hold, and only the server-side producer
-(the pinned customer run) creates one; people's replies stay plain text. Every URL in a
-card must be one the tenant publishes:
-- the link: https to this site, or to a host the public-media owner names;
-- the photo: a public /files file of this site (JPEG or PNG), or an image the owner
-  confirms is its public proxy over such a file.
-The owner is the one app registered in hook `crm_public_media` (functions
-`public_hosts()` and `public_media(url)`); without it only this site's own files and
-pages qualify. The check runs when the card is frozen and again before every dispatch,
-so a file made private or a domain removed later stops the send. The provider's
-transport then validates its exact wire payload, as it does for text.
-
-Per provider:
-- WhatsApp: a catalog product message when the account's catalog publishes the item
-  (catalog_commerce, the catalog owner's reviewed freeze), else the photo with the caption,
-  else the caption as text;
-- Webchat: a card in the visitor's transcript;
-- Messenger and Instagram: the owning transport's card (hook `crm_channel_adapters`,
-  `freeze_card`).
-"""
+"""Product cards a Bot intent may carry: a title, a detail line, the product page link and an optional photo, frozen into each provider's own message."""
 
 import json
 import re
@@ -79,9 +57,6 @@ def normalize(card):
 			_invalid()
 		out["catalog_item"] = code
 	return out
-
-
-# ---- which URLs a card may carry ----------------------------------------------------------
 
 
 def _site_hosts():
@@ -164,9 +139,6 @@ def check(card):
 	return card
 
 
-# ---- freezing one card for the conversation's provider ------------------------------------
-
-
 def caption(card, *, bold=False):
 	title = card["title"].replace("*", "") if bold else card["title"]
 	head = f"*{title}*" if bold else title
@@ -237,15 +209,11 @@ def _whatsapp(card, conversation):
 		_invalid()
 
 
-# ---- before every dispatch ------------------------------------------------------------------
-
-
 _CAPTION_URL = re.compile(r"https?://[^\s<>\"')]+", re.I)
 
 
 def _urls(provider, payload):
-	"""(url, is_photo) of every card URL a frozen payload carries (on WhatsApp the link
-	rides in the photo's caption or the product message's body)."""
+	"""(url, is_photo) of every card URL a frozen payload carries (on WhatsApp the link rides in the photo's caption or the product message's body)."""
 	if provider == "WhatsApp":
 		if payload.get("type") == "image":
 			image = payload.get("image") or {}

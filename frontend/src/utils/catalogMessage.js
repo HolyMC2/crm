@@ -65,10 +65,7 @@ export function parsePrice(text) {
   return Number.isFinite(n) && n >= 0 ? n : null
 }
 
-/**
- * The {{variables}} of one item. `price` is the operator's price for this message: it
- * replaces the shown price and drops the sale line.
- */
+/** The {{variables}} of one item. */
 export function itemValues(item, price = null) {
   const listed = item?.price ?? null
   const sale = price === null ? item?.sale_price ?? null : null
@@ -92,10 +89,7 @@ export function itemValues(item, price = null) {
   }
 }
 
-/**
- * An item's text. A line whose known placeholders all came out empty is dropped (an
- * item not on sale loses its «Antes …» line); unknown keys stay as written.
- */
+/** An item's text. A line whose known placeholders all came out empty is dropped (an item not on sale loses its «Antes …» line); unknown keys stay as written. */
 export function renderCaption(pattern, values) {
   const lines = []
   for (const line of String(pattern || '').split('\n')) {
@@ -115,10 +109,7 @@ export function renderCaption(pattern, values) {
     .trim()
 }
 
-/**
- * The message before or after the items. An empty value just disappears («Hola
- * {{nombre}}, …» without a name reads «Hola, …»); a line left empty is dropped.
- */
+/** The message before or after the items. */
 export function renderMessage(text, values) {
   return String(text || '')
     .split('\n')

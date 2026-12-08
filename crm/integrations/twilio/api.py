@@ -93,10 +93,7 @@ def voice(**kwargs):
 # Security review: validate_twilio_request verifies account + AuthToken signature before any call/log effect.
 @frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
 def sip_voice(**kwargs):
-	"""Webhook called by Twilio when an outbound call originates from a softphone
-	registered against the Twilio SIP Domain. Looks up the agent by sip_username,
-	normalizes the dialed number to E.164 and returns TwiML to dial the PSTN with
-	the agent's twilio_number as caller_id."""
+	"""Webhook called by Twilio when an outbound call originates from a softphone registered against the Twilio SIP Domain."""
 
 	def _get_caller_number_from_sip(caller):
 		# Twilio sets `From` to `sip:<username>@<sip-domain>` for SIP-originated calls
@@ -130,14 +127,7 @@ def sip_voice(**kwargs):
 
 
 def _normalize_e164(number: str, default_country_code: str = "52") -> str:
-	"""Coerce a phone number to E.164 (+CCNNN...).
-
-	Handles common malformed inputs seen on this CRM:
-	- bare 10-digit MX numbers (no country code) -> prepend +52
-	- 11-digit US/CA numbers starting with 1     -> prepend +
-	- legacy MX format with carrier "1" after CC -> drop the 1 (+521NNN -> +52NNN)
-	- already-E.164 numbers                      -> passed through
-	"""
+	"""Coerce a phone number to E.164 (+CCNNN...)."""
 	if not number:
 		return number
 	# A SIP-Domain call passes `To` as a full URI (sip:5512345678@host:5060);
@@ -268,9 +258,7 @@ def _unanswered(call_log) -> bool:
 
 
 def _is_write_conflict(exc) -> bool:
-	"""The log moved under this request: 1020 «Record has changed since last read»
-	(Frappe raises QueryDeadlockError), a 1213 deadlock, or Frappe's own
-	«modified after you opened it» check."""
+	"""The log moved under this request: 1020 «Record has changed since last read» (Frappe raises QueryDeadlockError), a 1213 deadlock, or Frappe's own «modified after you opened it» check."""
 	if isinstance(exc, frappe.QueryDeadlockError | frappe.TimestampMismatchError):
 		return True
 	args = getattr(exc, "args", None) or ()
@@ -338,8 +326,7 @@ def _is_child_leg(callback) -> bool:
 
 
 def _twilio_log():
-	"""The crm.twilio log file, with its INFO lines kept: outside the dev server Frappe
-	sets every logger to ERROR, which would drop them without a trace."""
+	"""The crm.twilio log file, with its INFO lines kept: outside the dev server Frappe sets every logger to ERROR, which would drop them without a trace."""
 	logger = frappe.logger("crm.twilio")
 	logger.setLevel(logging.INFO)
 	return logger
@@ -429,8 +416,7 @@ _LOSING_LEG_STATUSES = frozenset({"canceled", "no-answer", "busy", "failed"})
 
 
 def _losing_leg(parent_call_sid, args) -> bool:
-	"""True for a ringing leg that stopped because another leg answered: it must not
-	move the call's status (Twilio cancels the other legs right after the answer)."""
+	"""True for a ringing leg that stopped because another leg answered: it must not move the call's status (Twilio cancels the other legs right after the answer)."""
 	if (args.CallStatus or "") not in _LOSING_LEG_STATUSES or not parent_call_sid:
 		return False
 	if not frappe.get_meta("CRM Call Log").has_field("answered_leg"):
@@ -461,8 +447,7 @@ def _note_answer(call_log, args):
 # checks Twilio's signature first.
 @frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
 def twilio_dial_outcome(**kwargs):
-	"""After the team was rung: nothing more when somebody answered, otherwise the
-	message prompt and a recording when the owner allows messages."""
+	"""After the team was rung: nothing more when somebody answered, otherwise the message prompt and a recording when the owner allows messages."""
 	from crm import calls_answer
 
 	from .twilio_handler import inbox_settings, mark_unanswered

@@ -62,8 +62,7 @@ export const DEFAULT_MAX_UPLOAD = 10 * 1024 * 1024
 const AUDIO_NAME = /\.(ogg|oga|opus|m4a|mp3|aac|wav|amr|flac)$/i
 const VIDEO_NAME = /\.(mp4|mov|m4v|webm|3gp|mkv|avi)$/i
 
-/** «image», «audio», «video» or «file»: by its type, else by its name (a phone
- *  may hand over a WhatsApp voice note with no type at all). */
+/** «image», «audio», «video» or «file»: by its type, else by its name (a phone may hand over a WhatsApp voice note with no type at all). */
 export function fileKind(file) {
   const type = String(file?.type || '').toLowerCase()
   const name = String(file?.name || '')
@@ -119,12 +118,7 @@ function onlyAddresses(text) {
   return lines.length > 0 && lines.every((line) => ADDRESS.test(line))
 }
 
-/** The files a paste brings, or none when it is text to type. A screenshot,
- *  a «Copy image» from a page or a chat, a file copied in the file manager:
- *  files. A selection copied from a spreadsheet or a document also brings a
- *  picture of itself beside its text; the text is what was meant, so it pastes
- *  as text. (The Desk bubble reads a paste the same way: assistant_bubble.js
- *  pastedFiles.) */
+/** The files a paste brings, or none when it is text to type. */
 export function pastedFiles(data) {
   if (!data) return []
   let files = Array.from(data.files || [])
@@ -139,8 +133,7 @@ export function pastedFiles(data) {
   return files
 }
 
-/** Whether a drag carries files (while it moves, the browser shows only the
- *  kinds it carries, not the files themselves). */
+/** Whether a drag carries files (while it moves, the browser shows only the kinds it carries, not the files themselves). */
 export function draggingFiles(dataTransfer) {
   if (!dataTransfer) return false
   if (Array.from(dataTransfer.types || []).includes('Files')) return true

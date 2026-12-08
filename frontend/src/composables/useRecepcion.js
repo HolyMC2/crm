@@ -127,11 +127,7 @@ export function filterLines(rows, query) {
   )
 }
 
-/**
- * What a scan answer means for the worker. `applied` landed on `row`; the rest
- * changed nothing and say why; `escaner` marks the cases Escáner resolves
- * (serials, lotes, units), so the page offers to open it.
- */
+/** What a scan answer means for the worker. */
 export function scanOutcome(result, code) {
   if (!result) return { kind: 'error' }
   if ('unknown_code' in result)

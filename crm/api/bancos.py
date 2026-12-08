@@ -1,27 +1,4 @@
-"""Bancos y catálogo de cuentas in the shell (Shell SPEC §6 DD19, session D11).
-
-Screen-shaped reads and one-tap actions over ERPNext's ledger:
-
-- ``cuentas``: bank, card and cash accounts as cards (book balance from the GL, the bank's
-  own balance where syncfy_connector keeps it, movements still to reconcile).
-- ``movimientos``: one account's movements, the bank's (Bank Transaction) or the books' (GL).
-- ``movimiento`` / ``conciliar`` / ``deshacer`` / ``crear_pago``: reconcile a bank movement.
-  Where Contador (erpnext_mexico_compliance) is installed and its «bank_automation» tier is on,
-  it owns bank reconciliation on the site: these calls go through its audited service
-  (fingerprints, period locks, undo). Anywhere else they use ERPNext's own Bank
-  Reconciliation Tool functions (``get_linked_payments``, ``reconcile_vouchers``).
-- ``catalogo`` / ``cuenta_contable`` / ``balanza`` / ``crear_cuenta``: the chart of accounts as
-  drill-down lists with balances, SAT código agrupador in words, the ledger (Mayor) of one
-  account and the trial balance (Balanza).
-- ``conexiones`` / ``conexion``: bank logins where syncfy_connector is installed (Bancos
-  conectados): each login's state, its accounts and the movements that wait for a decision.
-  Syncfy is retired as a route, so the shell only reads them: while the connector is off they
-  are history (no step), and while it runs its actions stay in the connector's own Desk forms.
-
-Frappe permissions are the only wall: every list goes through ``frappe.get_list`` (User
-Permissions by company apply), raw sums run only over accounts that list returned and only
-for users who read GL Entry / Bank Transaction, and writes run as the user.
-"""
+"""Bancos y catálogo de cuentas in the shell (Shell SPEC §6 DD19, session D11)."""
 
 import json
 import re
@@ -64,9 +41,6 @@ ROOT_ORDER = {"Asset": 0, "Liability": 1, "Equity": 2, "Income": 3, "Expense": 4
 KNOWN_ACTIONS = ("request_authorization", "request_review")
 
 
-# ---------------------------------------------------------------- gates and helpers
-
-
 def _erpnext():
 	return "erpnext" in frappe.get_installed_apps() and doctype_exists("Bank Account")
 
@@ -77,12 +51,7 @@ def _blocked():
 
 
 def _may(doctype, ptype="read", doc=None):
-	"""A capability flag for the screen, never a gate.
-
-	The wall is elsewhere: every list goes through ``frappe.get_list``, every document
-	through ``check_permission`` and every write runs as the user, so a flag that says
-	«show this button» cannot grant anything on its own.
-	"""
+	"""A capability flag for the screen, never a gate."""
 	# nosemgrep: unchecked-frappe-permission-call
 	return bool(frappe.has_permission(doctype, ptype, doc))
 
@@ -193,8 +162,7 @@ def _syncfy_history():
 
 
 def _syncfy_readable(live=None):
-	"""Whether this person sees the bank logins: they read Syncfy Connection, and the connector
-	runs here or left logins behind (its history stays readable once it is off)."""
+	"""Whether this person sees the bank logins: they read Syncfy Connection, and the connector runs here or left logins behind (its history stays readable once it is off)."""
 	environment = live or _syncfy_history()
 	if not environment or not _may("Syncfy Connection"):
 		return False
@@ -202,9 +170,7 @@ def _syncfy_readable(live=None):
 
 
 def _bank_automation():
-	"""Contador's bank automation (erpnext_mexico_compliance): statements by mail or uploaded,
-	and the bank's notices. On when the shop's plan includes it and this person operates banks;
-	emc's endpoints check both again."""
+	"""Contador's bank automation (erpnext_mexico_compliance): statements by mail or uploaded, and the bank's notices."""
 	if CONTADOR not in frappe.get_installed_apps() or not doctype_exists("Conexion Bancaria"):
 		return False
 	try:
@@ -218,8 +184,7 @@ def _bank_automation():
 
 
 def _avisos():
-	"""Avisos del banco (erpnext_mexico_compliance): movements from the phone's bank apps and the
-	bank's alert mails, part of the bank automation."""
+	"""Avisos del banco (erpnext_mexico_compliance): movements from the phone's bank apps and the bank's alert mails, part of the bank automation."""
 	return doctype_exists("Aviso Bancario") and _bank_automation()
 
 
@@ -315,9 +280,6 @@ def _voucher_labels(vouchers):
 	return out
 
 
-# ---------------------------------------------------------------- cuentas
-
-
 def _bank_accounts(company):
 	return frappe.get_list(
 		"Bank Account",
@@ -339,8 +301,7 @@ def _bank_accounts(company):
 
 
 def _bank_side_balances(names):
-	"""syncfy_connector keeps the balance the bank reported and when; read-only, and only while
-	the connector runs (once it is off that balance only gets older and would fake a difference)."""
+	"""syncfy_connector keeps the balance the bank reported and when; read-only, and only while the connector runs (once it is off that balance only gets older and would fake a difference)."""
 	if (
 		not names
 		or not _syncfy_environment()
@@ -499,9 +460,6 @@ def _recent_ledgers(accounts):
 	)
 
 
-# ---------------------------------------------------------------- one account
-
-
 def _resolve(cuenta):
 	"""A Bank Account name, or a ledger Account (cash, wallets) the worker reads."""
 	if frappe.db.exists("Bank Account", cuenta):
@@ -565,8 +523,6 @@ def cuenta(cuenta: str) -> dict:
 	}
 
 
-# ---------------------------------------------------------------- bancos conectados (Syncfy)
-#
 # syncfy_connector keeps one Syncfy Connection per login (a bank, a card, the SAT) and one
 # Syncfy Account per account behind it. These reads shape them for the shell, which only
 # reads them (Syncfy is retired): while the connector is off a login is history, with no
@@ -705,9 +661,7 @@ def _syncfy_accounts(connections):
 
 
 def _contador_stopped(names):
-	"""Contador sources (Conexion Bancaria) that no longer collect: paused, or
-	authorized by a user who is no longer active. Contador runs each collection
-	as that person and stops without a word when they are gone."""
+	"""Contador sources (Conexion Bancaria) that no longer collect: paused, or authorized by a user who is no longer active."""
 	names = [n for n in set(names) if n]
 	if not names or not doctype_exists("Conexion Bancaria"):
 		return set()
@@ -726,8 +680,7 @@ def _contador_stopped(names):
 
 @frappe.whitelist()
 def conexiones(company: str | None = None) -> dict:
-	"""The company's bank, card and SAT logins: each one's state, the step that settles it
-	and its accounts. Logins that no longer sync come last."""
+	"""The company's bank, card and SAT logins: each one's state, the step that settles it and its accounts."""
 	can = _require()
 	company = _company(company)
 	live = _syncfy_environment()
@@ -755,8 +708,7 @@ def conexiones(company: str | None = None) -> dict:
 
 
 def _review_rows(accounts):
-	"""Held and removed movements of these Syncfy accounts (rows of `_syncfy_accounts`).
-	One that Contador held is reviewed in Contador, which owns that decision."""
+	"""Held and removed movements of these Syncfy accounts (rows of `_syncfy_accounts`)."""
 	if not accounts or not frappe.has_permission("Syncfy Transaction", "read"):
 		return []
 	contador = {a["name"] for a in accounts if a.get("contador")}
@@ -803,8 +755,7 @@ def _review_rows(accounts):
 
 @frappe.whitelist()
 def conexion(conexion: str) -> dict:
-	"""One bank login: its state and step, its accounts with the Bank Account each feeds,
-	and the movements that wait for a decision."""
+	"""One bank login: its state and step, its accounts with the Bank Account each feeds, and the movements that wait for a decision."""
 	can = _require()
 	if not can.get("conectados") or not frappe.db.exists("Syncfy Connection", conexion):
 		frappe.throw(_("We could not find that bank connection."), frappe.DoesNotExistError)
@@ -1066,9 +1017,6 @@ def _ledger_rows(ledger, filters, or_filters, start, limit, natural=True, root_t
 	}
 
 
-# ---------------------------------------------------------------- conciliar
-
-
 def _contador_module():
 	"""Contador's bank service when it owns reconciliation on this site, else None."""
 	if CONTADOR not in frappe.get_installed_apps():
@@ -1220,8 +1168,7 @@ ROUNDING = 1.0  # how far ERPNext's rounded total may sit from the exact one
 
 
 def _owed_matches(row, remaining):
-	"""What the invoice still owes is this movement's amount, or the invoice was rounded and its
-	exact total is (a card or a transfer moves money to the cent)."""
+	"""What the invoice still owes is this movement's amount, or the invoice was rounded and its exact total is (a card or a transfer moves money to the cent)."""
 	owed = flt(row.outstanding_amount, 2)
 	if abs(owed - remaining) < 0.005:
 		return True
@@ -1233,8 +1180,7 @@ def _owed_matches(row, remaining):
 
 
 def _open_invoices(doc, remaining):
-	"""Open invoices for exactly this amount (or a rounded invoice whose exact total it is):
-	register their payment from here (a draft)."""
+	"""Open invoices for exactly this amount (or a rounded invoice whose exact total it is): register their payment from here (a draft)."""
 	if remaining <= 0 or not frappe.has_permission("Payment Entry", "create"):
 		return []
 	direction = "deposit" if flt(doc.deposit) > 0 else "withdrawal"
@@ -1278,8 +1224,7 @@ def _open_invoices(doc, remaining):
 
 
 def _to_the_cent(pe, moved):
-	"""A payment of a rounded invoice moves what the bank moved, to the cent; the rounding goes to
-	the company's round-off account, so the invoice ends paid and the payment matches the movement."""
+	"""A payment of a rounded invoice moves what the bank moved, to the cent; the rounding goes to the company's round-off account, so the invoice ends paid and the payment matches the movement."""
 	owed = flt(pe.paid_amount if pe.payment_type == "Pay" else pe.received_amount, 2)
 	diff = flt(moved - owed, 2)
 	if not diff or abs(diff) > ROUNDING:
@@ -1581,9 +1526,6 @@ def _drafts_for(doc):
 		}
 		for row in rows
 	]
-
-
-# ---------------------------------------------------------------- catálogo de cuentas
 
 
 def _account_fields():

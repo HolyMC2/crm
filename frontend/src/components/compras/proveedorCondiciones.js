@@ -61,10 +61,7 @@ export function confirmLabel(kind) {
 
 const has = (value) => value !== null && value !== undefined
 
-/**
- * The credit's main figure: what is left of it, or why there is none.
- * → { label, value, warn }
- */
+/** The credit's main figure: what is left of it, or why there is none. → { label, value, warn } */
 export function heroOf(credit) {
   if (!credit) return null
   const currency = credit.currency
@@ -119,10 +116,7 @@ export function figuresOf(credit) {
   return out
 }
 
-/**
- * Whether the books agree with the supplier: { label, tone } for StatusChip.
- * Books the person cannot read are unknown, never «Cuadra».
- */
+/** Whether the books agree with the supplier: { label, tone } for StatusChip. */
 export function standingOf(credit) {
   if (!credit) return null
   if (credit.books_known === false)
@@ -196,10 +190,7 @@ export function proposalText(proposal, currency, include = false) {
     : tr('Unbooked charge: {0}', [amount])
 }
 
-/**
- * What the entry leaves out, put right on its own record: a receipt in draft,
- * a purchase paid from another account. → [{ key, text }]
- */
+/** What the entry leaves out, put right on its own record: a receipt in draft, a purchase paid from another account. */
 export function asideLines(proposal, currency) {
   return (proposal?.aside || []).map((a) => ({
     key: a.name,

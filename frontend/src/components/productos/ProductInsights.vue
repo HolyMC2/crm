@@ -173,13 +173,9 @@ import { formatDate, formatMoney, formatQty } from '@/utils/display'
 const CTX = 'Productos'
 const props = defineProps({
   insights: { type: Object, required: true },
-  /** Stock rows of the record: state and minimum per store, for a store the
-   *  `reorder` block does not bring. */
+  /** Stock rows of the record: state and minimum per store, for a store the `reorder` block does not bring. */
   stock: { type: Array, default: () => [] },
-  /** The record's `reorder.stores` («Mínimos por tienda»): each store's
-   *  state, minimum and Doco's suggestion (suggested_qty). «Reordenar» shows
-   *  where that section shows it, with the same number; a store outside it
-   *  gets none. */
+  /** The record's `reorder.stores` («Mínimos por tienda»): each store's state, minimum and Doco's suggestion (suggested_qty). */
   reorder: { type: Array, default: () => [] },
   /** The purchase action (enabled or not) from the server. */
   purchase: { type: Object, default: null },

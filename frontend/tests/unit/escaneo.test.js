@@ -547,7 +547,7 @@ describe('escaneo', () => {
 })
 
 describe('cameraScan', () => {
-  // Shell D7 (SPEC DD14): the document camera's pure parts and its doors.
+  // Shell D7: the document camera's pure parts and its doors.
   const here = dirname(fileURLToPath(import.meta.url))
 
   const source = (path) =>

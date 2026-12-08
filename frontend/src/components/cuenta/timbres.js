@@ -21,11 +21,7 @@ export const stamps = (value) =>
     Number(value) || 0,
   )
 
-/**
- * The CFDI row's lines from bootstrap.stamp_packages: «Paquete de 150 timbres
- * al mes», «87 de 150 timbres este mes» and a smaller package Boat scheduled
- * (the day it lands, and why it waits). null when Boat sent no state.
- */
+/** The CFDI row's lines from bootstrap.stamp_packages: «Paquete de 150 timbres al mes», «87 de 150 timbres este mes» and a smaller package Boat scheduled (the day it lands, and why it waits). */
 export function stampsRow(state, now = new Date()) {
   if (!state || !STATES.includes(state.state)) return null
   const held = state.state !== 'off' ? whole(state.package_qty) : null
@@ -68,11 +64,7 @@ export function hasStamps(answer) {
   )
 }
 
-/**
- * The ladder Boat sells, cheapest first: each package's stamps a month, its
- * monthly price and price per stamp (IVA included), the one held marked, and
- * Boat's note when it cannot be chosen here.
- */
+/** The ladder Boat sells, cheapest first: each package's stamps a month, its monthly price and price per stamp (IVA included), the one held marked, and Boat's note when it cannot be chosen here. */
 export function ladderRows(answer) {
   if (!hasStamps(answer)) return []
   const held = answer.state !== 'off' ? whole(answer.package_qty) : null
@@ -95,13 +87,7 @@ export function ladderRows(answer) {
     }))
 }
 
-/**
- * The package the sheet opens on, never one that changes something by itself:
- * `wanted` when Boat sells it here; a smaller package already scheduled (Boat
- * answers it is scheduled, nothing to confirm); else the one held; nothing on a
- * CFDI turned off that still runs (its own package would resume it); else the
- * first one on sale. null when nothing is chosen yet.
- */
+/** The package the sheet opens on, never one that changes something by itself: `wanted` when Boat sells it here; a smaller package already scheduled (Boat answers it is scheduled, nothing to confirm); else the one held; nothing on a CFDI turned off that still runs (its own package would resume it); else the first one on sale. */
 export function startingPackage(answer, wanted = null) {
   const rows = ladderRows(answer)
   const pick = (qty) => rows.find((row) => row.qty === qty)
@@ -135,10 +121,7 @@ const landsLater = (quote, now) => {
 const resumes = (quote) =>
   quote.state === 'kept' && ['increase', 'decrease'].includes(quote.direction)
 
-/**
- * What «Confirmar» does with Boat's quote, in the verb its toast repeats.
- * null when nothing changes.
- */
+/** What «Confirmar» does with Boat's quote, in the verb its toast repeats. null when nothing changes. */
 export function stampsAction(quote, now = new Date()) {
   if (!quote || quote.ok !== true || !quote.changed) return null
   const n = stamps(quote.package_target)
@@ -171,11 +154,7 @@ export function stampsAction(quote, now = new Date()) {
   return null
 }
 
-/**
- * Boat's quote as the sheet reads it: today's charge and on which invoice
- * (else «Hoy no se cobra nada»), when the stamps change, the monthly price
- * from then, and the consent the button gives.
- */
+/** Boat's quote as the sheet reads it: today's charge and on which invoice (else «Hoy no se cobra nada»), when the stamps change, the monthly price from then, and the consent the button gives. */
 export function stampsQuoteView(quote, now = new Date()) {
   if (!quote || quote.ok !== true) return null
   const message = typeof quote.message === 'string' ? quote.message : ''
@@ -304,10 +283,7 @@ export function stampsQuoteView(quote, now = new Date()) {
   return view
 }
 
-/**
- * What a stamp beyond the package costs and how it is paid, and the rules,
- * in Boat's words (es-MX): shown before the owner chooses.
- */
+/** What a stamp beyond the package costs and how it is paid, and the rules, in Boat's words (es-MX): shown before the owner chooses. */
 export function stampsTerms(answer) {
   if (!hasStamps(answer)) return { extra: '', rules: [] }
   return {

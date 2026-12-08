@@ -1,10 +1,10 @@
 // Next-activity presentation: turn a denormalised `next_activity_at` timestamp
 // into a colour state and a short Spanish label for rows, cards and chips.
 //
-// Frappe hands us naive local strings ("2026-09-13 15:00:00"): no zone, already
-// in the site's timezone. Parsing them with `new Date(s.replace(' ', 'T'))` keeps
-// them local (an ISO string with a "Z" would shift the day), the same trick
-// DealHeader.vue uses for the next-action bar.
+// Frappe hands us naive local strings: no zone, already in the site's timezone.
+// Parsing them with `new Date(s.replace(' ', 'T'))` keeps them local (an ISO
+// string with a "Z" would shift the day), the same trick DealHeader.vue uses for
+// the next-action bar.
 //
 // Both functions are pure — `now` is injectable so the unit tests don't depend on
 // the wall clock.
@@ -61,10 +61,7 @@ export function activityState(at, now = new Date()) {
   return 'planned'
 }
 
-/**
- * Short label for the chip: "Vencida · 2 d", "Hoy 15:00", "Mañana", "En 3 d",
- * "12 oct". Empty string when there is nothing scheduled.
- */
+/** Short label for the chip: "Vencida · 2 d", "Hoy 15:00", "Mañana", "En 3 d", "12 oct". */
 export function activityLabel(at, now = new Date()) {
   const d = parseNaive(at)
   if (!d) return ''

@@ -1,13 +1,4 @@
-"""Integration surface for n8n and other automation services.
-
-Calls authenticate with the connection user's Frappe API key
-(`Authorization: token <api_key>:<api_secret>`) and reach the same whitelisted,
-idempotent methods the CRM uses (outbox.queue_message with a request_id,
-conversations.apply_control with a command_id, …), so every ownership, window,
-consent and permission check still applies. This module adds what those methods
-lack for an automation client: a credential test, the event catalog, and the
-admin actions behind the CRM Integration form. See docs/integrations/N8N.md.
-"""
+"""Integration surface for n8n and other automation services."""
 
 import json
 
@@ -51,8 +42,7 @@ def events():
 
 @frappe.whitelist()
 def document_types(query: str | None = "", user: str | None = None):
-	"""Record types a connection may choose for document.* events: those `user` (the
-	connection's «Acts as user», the caller by default) can read."""
+	"""Record types a connection may choose for document.* events: those `user` (the connection's «Acts as user», the caller by default) can read."""
 	from crm.integrations import documents
 
 	if user and user != frappe.session.user:
@@ -103,8 +93,7 @@ def show_secret(name: str):
 
 @frappe.whitelist(methods=["POST"])
 def rotate_secret(name: str):
-	"""New secret from now on. For ROTATION_GRACE_HOURS every event is also signed with the
-	old one, so the receiver keeps accepting events until it has the new secret."""
+	"""New secret from now on."""
 	doc = _connection(name)
 	doc.previous_signing_secret = doc.get_password("signing_secret", raise_exception=False)
 	doc.previous_secret_until = frappe.utils.add_to_date(
@@ -191,11 +180,7 @@ def channel_message(
 	sender_name: str | None = None,
 	connection: str | None = None,
 ):
-	"""Bring one customer message from another channel into the CRM inbox.
-
-	`contact_id` is the customer's stable id on that channel (email, phone, chat id);
-	`message_id` is that channel's id for this message and makes retries safe.
-	"""
+	"""Bring one customer message from another channel into the CRM inbox."""
 	from crm.integrations import channel
 
 	return channel.receive(_own_channel(connection), contact_id, text, message_id, sender_name)

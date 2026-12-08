@@ -157,10 +157,7 @@ const props = defineProps({
   /** The page's payment door (pagos.js createPagos). */
   door: { type: Object, required: true },
   open: { type: Boolean, default: false },
-  /**
-   * { blocks: extra blocks today, planned: after a scheduled reduction
-   * (today's when none), blockGb, maxBlocks, target: extra blocks wanted }.
-   */
+  /** { blocks: extra blocks today, planned: after a scheduled reduction (today's when none), blockGb, maxBlocks, target: extra blocks wanted }. */
   change: { type: Object, default: null },
   debounceMs: { type: Number, default: 300 },
 })

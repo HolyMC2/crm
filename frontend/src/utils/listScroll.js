@@ -52,7 +52,6 @@ export function sessionStore() {
   }
 }
 
-/** A remembered position; plain numbers are the format before 2026-10-13. */
 export function readScroll(storage, key) {
   let raw
   try {
@@ -83,12 +82,7 @@ export function writeScroll(storage, key, value) {
   }
 }
 
-/**
- * Keep writing `target()` into el.scrollTop on every frame until the list can
- * hold it and its size has not changed for a few frames (and at least `minMs`
- * have passed, enough for the phone header to slide away), or the worker
- * scrolls, taps or types, or `maxMs` runs out. Returns a function that stops it.
- */
+/** Keep writing `target()` into el.scrollTop on every frame until the list can hold it and its size has not changed for a few frames (and at least `minMs` have passed, enough for the phone header to slide away), or the worker scrolls, taps or types, or `maxMs` runs out. */
 export function settleScroll(
   el,
   target,

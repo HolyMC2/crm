@@ -2,9 +2,7 @@ import frappe
 
 
 def execute():
-	"""The shop's line may now ring whoever sells on shift; an empty rule means «shift»
-	where the shop keeps shifts. A site that already had a line keeps ringing the people
-	on its number until a manager picks the rule in Bandeja de clientes > Llamadas."""
+	"""The shop's line may now ring whoever sells on shift; an empty rule means «shift» where the shop keeps shifts."""
 	doctype = "CRM Inbox Settings"
 	if not frappe.db.exists("DocType", doctype) or not frappe.get_meta(doctype).has_field("call_ring_rule"):
 		return

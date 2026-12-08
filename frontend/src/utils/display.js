@@ -9,14 +9,11 @@
 
 export const LOCALE = 'es-MX'
 
-// ── names, never IDs ──────────────────────────────────────────────────────
-
 // Naming-series IDs: a capitalised prefix, then a year and a counter
 // (PUR-ORD-2026-00025, ACC-PINV-2025-00016, CRM-DEAL-2025-00086, with a
 // month in between: EMP-CKIN-11-2026-000017), or a long or zero-padded
-// counter (RO-00157, MKCAMP-000003, PRJ-0001). Model names
-// (IPHONE-13, RTX-4090, LOTE-2026) are not IDs. Also UUIDs, long hex hashes
-// and Frappe's 10-character hex hashes.
+// counter. Model names are not IDs. Also UUIDs, long hex hashes and
+// Frappe's 10-character hex hashes.
 const SERIES_ID =
   /^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-(?:(?:19|20)\d{2}-\d+|\d{5,}|0\d{2,})(?:-\d+)?$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -77,11 +74,7 @@ function clean(value) {
     .trim()
 }
 
-/**
- * The name a worker reads for a record: its own name field, never its ID.
- * `doc` is the record (or a list row); `fallback` is used when nothing names it
- * (default: the kind word, «Trato», «Orden de compra», or «Sin nombre»).
- */
+/** The name a worker reads for a record: its own name field, never its ID. */
 export function displayName(doc, doctype = doc?.doctype, { fallback } = {}) {
   if (doc == null) return fallback ?? ''
   if (typeof doc !== 'object') {
@@ -102,11 +95,7 @@ function isEmail(text) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)
 }
 
-/**
- * A person, never an email: «Karla M.» from a user record or a name/email map.
- * `people` maps an email or user id to a full name (e.g. from the boot or a
- * users store). Unknown emails read as their local part, capitalised words.
- */
+/** A person, never an email: «Karla M.» from a user record or a name/email map. */
 export function personName(value, people = {}) {
   const key = clean(value)
   if (!key) return ''
@@ -174,16 +163,9 @@ export function kindLabel(doctype) {
   return KINDS[doctype] || ''
 }
 
-// ── dates (es-MX, relative when close) ───────────────────────────────────
-
 const DAY = 86400000
 
-/**
- * A server value as a Date. «2026-10-17» is a local calendar day (never UTC
- * midnight, which shows the day before in México). «2026-10-17 12:11:24.941958»
- * is a naive server time in the site's zone (`window.timezone.system`, or
- * `timeZone`); without one it is read as device time.
- */
+/** A server value as a Date. */
 export function parseServerDate(
   value,
   { timeZone = globalThis.window?.timezone?.system } = {},
@@ -248,10 +230,7 @@ export function dayDiff(date, now = new Date()) {
   return Math.round((startOfDay(date) - startOfDay(now)) / DAY)
 }
 
-/**
- * A calendar day: «hoy», «ayer», «mañana», «17 oct», «17 oct 2025».
- * `weekday: true` adds the day name: «vie 17 oct».
- */
+/** A calendar day: «hoy», «ayer», «mañana», «17 oct», «17 oct 2025». */
 export function formatDate(
   value,
   { now = new Date(), weekday = false, relative = true, timeZone } = {},
@@ -296,10 +275,7 @@ export function formatDateTime(value, { now = new Date(), timeZone } = {}) {
   return `${formatDate(date, { now })} ${formatTime(date)}`
 }
 
-/**
- * How long ago (or until): «ahora», «hace 5 min», «hace 3 h», «ayer»,
- * «hace 4 días», then the date. Future: «en 10 min», «mañana», «en 3 días».
- */
+/** How long ago (or until): «ahora», «hace 5 min», «hace 3 h», «ayer», «hace 4 días», then the date. */
 export function relativeTime(value, { now = new Date(), timeZone } = {}) {
   const date = parseServerDate(value, { timeZone })
   if (!date) return ''
@@ -320,11 +296,7 @@ export function relativeTime(value, { now = new Date(), timeZone } = {}) {
   return formatDate(date, { now, relative: false })
 }
 
-/**
- * A due date as the worker reads it, plus whether it is overdue (a mark on the
- * item, never a red row: MOBILE_REFERENCES pattern 11).
- * → { label: 'Vence hoy' | 'Venció ayer' | 'Venció hace 3 días' | 'Vence mañana' | 'Vence 24 oct', overdue, today }
- */
+/** A due date as the worker reads it, plus whether it is overdue (a mark on the item, never a red row: MOBILE_REFERENCES pattern 11). */
 export function formatDue(value, { now = new Date(), timeZone } = {}) {
   const date = parseServerDate(value, { timeZone })
   if (!date) return { label: '', overdue: false, today: false }
@@ -344,8 +316,6 @@ export function formatDue(value, { now = new Date(), timeZone } = {}) {
     today: false,
   }
 }
-
-// ── units ────────────────────────────────────────────────────────────────
 
 // ERPNext's default UOMs as a shop says them. «Nos» (numbers) is never shown.
 const UNITS = {
@@ -399,12 +369,7 @@ export function formatQty(qty, uom) {
   return unit ? `${amount} ${unit}` : amount
 }
 
-// ── money ────────────────────────────────────────────────────────────────
-
-/**
- * «$1,400.00» for pesos; another currency keeps its code: «USD 12.00».
- * `decimals: 0` for whole-peso prices. Unknown amount → «—», never «$0.00».
- */
+/** «$1,400.00» for pesos; another currency keeps its code: «USD 12.00». */
 export function formatMoney(value, currency = 'MXN', { decimals = 2 } = {}) {
   if (value === null || value === undefined || value === '') return '—'
   const n = Number(value)
@@ -435,8 +400,6 @@ export function formatMoneyCompact(value, currency = 'MXN') {
     (currency === 'MXN' || !currency ? '$' : `${currency} `)
   return `${prefix}${number} ${word}`
 }
-
-// ── status labels ────────────────────────────────────────────────────────
 
 // tone: what the chip colour says. 'neutral' is the default; colour only when
 // the worker must act (red: overdue/owed/failed, amber: waiting, green: done).
@@ -551,11 +514,7 @@ export function statusEntry(status, kind) {
   return STATUS_IN[kind]?.[key] || STATUS[key] || null
 }
 
-/**
- * The es-MX word for a stored status: «Completed» → «Completada»,
- * statusLabel('No Answer', 'call') → «Sin respuesta». Unknown values pass
- * through unchanged (already Spanish, or a custom status).
- */
+/** The es-MX word for a stored status: «Completed» → «Completada», statusLabel('No Answer', 'call') → «Sin respuesta». */
 export function statusLabel(status, kind) {
   const entry = statusEntry(status, kind)
   return entry ? entry[0] : clean(status)
@@ -565,8 +524,6 @@ export function statusLabel(status, kind) {
 export function statusTone(status, kind) {
   return statusEntry(status, kind)?.[1] || 'neutral'
 }
-
-// ── initials (avatars) ───────────────────────────────────────────────────
 
 /** «KM» for «Karla Martínez», «A» for «Aarón». */
 export function initials(name) {
@@ -579,10 +536,7 @@ export function initials(name) {
   return (first + last).toUpperCase()
 }
 
-/**
- * Whether a Spanish document noun is feminine, from its first word: factura,
- * cotización, solicitud, orden → true; pago, pedido, ajuste → false.
- */
+/** Whether a Spanish document noun is feminine, from its first word: factura, cotización, solicitud, orden → true; pago, pedido, ajuste → false. */
 export function feminineNoun(kind) {
   const word = String(kind || '')
     .toLowerCase()

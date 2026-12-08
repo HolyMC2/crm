@@ -1,8 +1,7 @@
 // The open conversation's messages load before the extras around it (intent
 // chips, linked threads, the control and review strips, quick replies, the
 // contact's other deals). The server answers about four requests at a time, so
-// a burst of twenty made the messages wait behind the rest (2026-11-12: ~700 ms
-// on doco-mirror against ~180 ms on their own).
+// a burst of twenty made the messages wait behind the rest.
 //
 // The Bandeja holds the gate when a conversation opens and Activities opens it
 // when the WhatsApp messages arrive. Nothing waits longer than HOLD_MS, and

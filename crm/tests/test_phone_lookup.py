@@ -1,7 +1,4 @@
-"""Native verified receipt attribution; full WhatsApp graph, separate from standalone lookup.
-
-Native phone lookup scope and provider/worker authority boundaries.
-"""
+"""Native verified receipt attribution; full WhatsApp graph, separate from standalone lookup."""
 
 import unittest
 from unittest.mock import MagicMock, patch

@@ -346,7 +346,6 @@ const flows = createResource({
 })
 const rows = computed(() => flows.data || [])
 
-// ── selection / form ─────────────────────────────────────────────────────────
 const selectedName = ref('')
 const isNew = ref(false)
 const editing = ref(false)
@@ -460,7 +459,6 @@ async function newFlow() {
   loaded = '' // new form is always dirty until saved
 }
 
-// ── save / toggle / cancel-runs ──────────────────────────────────────────────
 const saving = ref(false)
 async function save() {
   if (saving.value || flowLoading.value) return
@@ -553,7 +551,6 @@ function cancelRuns() {
   })
 }
 
-// ── tiny presentational helper (same shape as CampaignDetail's) ─────────────
 const Field = (props, { slots }) =>
   h('div', { class: 'flex flex-col gap-1' }, [
     h(

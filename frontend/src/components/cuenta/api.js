@@ -46,13 +46,7 @@ export function exportDownloadPath(name) {
 export const read = (fn, params = {}) => call(RELAY + fn, params)
 export const mutate = (fn, params = {}) => call(RELAY + fn, params)
 
-/**
- * One self-service seam (apps, seats, plan change, Datos fiscales, card setup,
- * cancel) through miplan.call, which relays only the seams in its own table and
- * answers what Boat answers. Boat lists the ones it has on in bootstrap's
- * `capabilities`; the panel calls no other. `password` goes only to a seam that
- * asks for it again (miplan's step-up), never inside the payload.
- */
+/** One self-service seam (apps, seats, plan change, Datos fiscales, card setup, cancel) through miplan.call, which relays only the seams in its own table and answers what Boat answers. */
 export function seam(method, payload = {}, { password } = {}) {
   const params = { method, payload }
   if (password) params.password = password

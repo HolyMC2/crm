@@ -1,10 +1,4 @@
-"""Internal unanswered-offer obligation; owning runtime supplies timers and budget.
-
-No whitelist, scheduler, commits, outbound messages or optional-app imports.
-Offer identity pins the immutable revision. The Deal lock serializes competing
-runs with offer decisions/revisions; task storage remains the canonical CRM
-follow-up service. A human-edited or settled task is never reopened or canceled.
-"""
+"""Internal unanswered-offer obligation; owning runtime supplies timers and budget."""
 
 from contextlib import contextmanager
 from html import escape
@@ -160,11 +154,7 @@ def reconcile(
 	fallback_owner=None,
 	executor=None,
 ):
-	"""At most one task per root offer, never reopen the same settled revision.
-
-	The caller commits task + its effect receipt together. A retry after a lost
-	response or another run has the same canonical obligation, not another task.
-	"""
+	"""At most one task per root offer, never reopen the same settled revision."""
 	if isinstance(due_hours, bool) or not isinstance(due_hours, int) or not 1 <= due_hours <= 720:
 		frappe.throw(frappe._("Follow-up due hours must be between 1 and 720."))
 	actors = _actors(executor)

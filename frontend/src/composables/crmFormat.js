@@ -3,11 +3,10 @@
 // composables/inbox.js so non-inbox surfaces don't couple to inbox state.
 
 // [bg, text] as frappe-ui theme CSS vars so avatars stay legible in both light
-// and dark. One neutral pair for every name (Marco 2026-10-28: the rainbow of
-// initials read as noise): the same grey circle as ui/ListRow and the search
-// panel's recent bubbles. Colour stays for meaning (status, overdue), not names.
-// The ink half is `--ink-*`, NOT `--text-ink-*`: the latter has never been a
-// real frappe-ui variable.
+// and dark. One neutral pair for every name: the same grey circle as ui/ListRow
+// and the search panel's recent bubbles. Colour stays for meaning (status,
+// overdue), not names. The ink half is `--ink-*`, NOT `--text-ink-*`: the latter
+// has never been a real frappe-ui variable.
 const AV_COLORS = [['var(--surface-gray-2)', 'var(--ink-gray-7)']]
 // The same pair as theme token classes, for templates that can take a class
 // instead of an inline style. Literal strings so Tailwind emits them; index i

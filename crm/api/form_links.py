@@ -1,9 +1,4 @@
-"""Attach a record captured by a form to the customer's existing conversations.
-
-Additive conversation metadata only (context_links, like a person's link or a
-bot's own capture): no control generation, no owner change, no message. The
-caller is trusted server code acting on a record it just created.
-"""
+"""Attach a record captured by a form to the customer's existing conversations."""
 
 import json
 
@@ -29,9 +24,7 @@ def whatsapp_conversations(phone):
 
 
 def link(conversation, doctype, docname, *, source, added_by=None):
-	"""Link doctype/docname to the conversation once. Returns True when linked
-	now or already, False when the conversation cannot take it (closed, full,
-	record type not linkable)."""
+	"""Link doctype/docname to the conversation once."""
 	if doctype not in departments.record_doctypes() or not frappe.db.exists(doctype, docname):
 		return False
 	if not all(frappe.db.has_column(control.DOCTYPE, field) for field in control.METADATA_FIELDS):

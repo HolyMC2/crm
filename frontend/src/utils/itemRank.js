@@ -33,10 +33,7 @@ const COVERAGE_BONUS = 10
 const LEAD_BONUS = 3
 
 const NOT_ASCII = /[\u0080-\uffff]/
-/**
- * Lowercase without accents («Batería» → «bateria»), as the shell's search
- * folds; most names are plain ASCII and skip the Unicode pass.
- */
+/** Lowercase without accents («Batería» → «bateria»), as the shell's search folds; most names are plain ASCII and skip the Unicode pass. */
 export function fold(text) {
   const lower = String(text ?? '').toLowerCase()
   return NOT_ASCII.test(lower)
@@ -205,12 +202,7 @@ const term = (alternatives, synonyms) =>
     enumerable: false,
   })
 
-/**
- * Query → terms; each term lists its alternatives (the word, its plural stem,
- * its brand alias). A lone letter before a number joins it: «a 13» → a13.
- * With `synonyms` (the shop's word list) a word, or the words of a phrase, in
- * the list also carries the other members of its groups (`term.synonyms`).
- */
+/** Query → terms; each term lists its alternatives (the word, its plural stem, its brand alias). */
 export function queryTerms(query, maxTerms = 8, synonyms = null) {
   const merged = []
   for (const word of words(query)) {
@@ -250,11 +242,7 @@ export function queryTerms(query, maxTerms = 8, synonyms = null) {
   return terms.slice(0, maxTerms)
 }
 
-/**
- * A record split once for ranking: `name` is its label (item name), `others`
- * the text that counts less (group, brand), `codes` its identifiers (item
- * code), matched by prefix or a long fragment.
- */
+/** A record split once for ranking: `name` is its label (item name), `others` the text that counts less (group, brand), `codes` its identifiers (item code), matched by prefix or a long fragment. */
 export function searchable(name, others = [], codes = []) {
   return {
     name: words(name),
@@ -288,12 +276,7 @@ function codeQuality(term, code) {
   return 0
 }
 
-/**
- * `[score, strict]` for a `searchable` record, or null when a term matches
- * nothing. Not strict: some term matched only loosely. A phrase alternative
- * matches its words in a row; a word-list member matches whole words only and
- * scores below the typed word.
- */
+/** `[score, strict]` for a `searchable` record, or null when a term matches nothing. */
 export function score(terms, record) {
   if (!terms.length) return [0, true]
   let total = 0
@@ -382,12 +365,7 @@ export function score(terms, record) {
   return [result, strict]
 }
 
-/**
- * The rows that match `query`, best first. `record(row)` is the row's
- * `searchable` record. The sort is stable, so the rows' order breaks ties
- * (the server's default order: on hand, then last sold). Loose matches count
- * only when nothing matches strictly. `synonyms`: the shop's word list.
- */
+/** The rows that match `query`, best first. */
 export function rank(
   rows,
   query,
@@ -412,13 +390,7 @@ export function rank(
   return limit ? ranked.slice(0, limit) : ranked
 }
 
-/**
- * What a record must hold to be worth ranking, per query term (doco
- * term_patterns, the SQL prefilter of rank()): one of `texts` somewhere in a
- * text field, one of `phrases` (words in order), or `code` in the item code,
- * at its start unless `inside`. A term too short for codes, or a phrase, has
- * no `code`. With `synonyms` the members of the term's groups add theirs.
- */
+/** What a record must hold to be worth ranking, per query term (doco term_patterns, the SQL prefilter of rank()): one of `texts` somewhere in a text field, one of `phrases` (words in order), or `code` in the item code, at its start unless `inside`. */
 export function termPatterns(query, synonyms = null) {
   return queryTerms(query, 8, synonyms).map((alternatives) => {
     const [first] = alternatives
@@ -461,11 +433,7 @@ function inOrder(texts, parts) {
   return false
 }
 
-/**
- * Whether a record passes the prefilter: every pattern is in one of its
- * folded text fields (`texts`, joined by a line break so no match spans two)
- * or in its folded `code`. A superset of what rank() keeps.
- */
+/** Whether a record passes the prefilter: every pattern is in one of its folded text fields (`texts`, joined by a line break so no match spans two) or in its folded `code`. */
 export function isCandidate(patterns, texts, code) {
   for (const pattern of patterns) {
     let found = false

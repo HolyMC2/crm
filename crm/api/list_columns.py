@@ -1,24 +1,7 @@
 # Copyright (c) 2026, Doco and contributors
 # For license information, please see license.txt
 
-"""Virtual list columns: values computed per page of rows instead of selected in SQL.
-
-Any installed app may register providers in its hooks.py::
-
-        crm_virtual_list_columns = {"CRM Deal": ["my_app.crm_columns"]}
-
-A provider module exposes
-
-- ``columns(doctype) -> list[dict]``: descriptors ``{key, label, fieldtype, width,
-  virtual: 1, sortable: 0, filterable: 0, groupable: 0|1}``; keys start with ``_v_``.
-- ``enrich(doctype, rows, keys) -> None``: fills ``keys`` in place, batched and
-  permission-aware; a related record the user may not read stays None.
-- optionally ``format_export(doctype, key, value) -> str`` for values that are not
-  plain scalars (used by the export).
-
-crm itself stays app-agnostic: a provider that fails to import or raises is logged
-and skipped, and its keys stay None, so the native list always answers.
-"""
+"""Virtual list columns: values computed per page of rows instead of selected in SQL."""
 
 import frappe
 from frappe import _
@@ -95,11 +78,7 @@ def get_virtual_columns(doctype: str) -> list[dict]:
 
 
 def enrich_rows(doctype: str, rows: list[dict], keys) -> None:
-	"""Fill the requested virtual ``keys`` on ``rows`` in place.
-
-	Rows keep their order. Every requested key ends up present (None when no
-	provider owns it or its provider failed), so the client sees a stable shape.
-	"""
+	"""Fill the requested virtual ``keys`` on ``rows`` in place."""
 	keys = {key for key in keys or [] if is_virtual(key)}
 	if not rows or not keys:
 		return

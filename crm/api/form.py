@@ -357,8 +357,7 @@ def grant_guest_link_access(doctype: str) -> dict:
 
 @frappe.whitelist()
 def list_forms() -> list[dict]:
-	"""CRM forms only (native Web Form records mapped to Lead/Deal), each with its
-	submission counts and a summary of what happens after someone submits."""
+	"""CRM forms only (native Web Form records mapped to Lead/Deal), each with its submission counts and a summary of what happens after someone submits."""
 	_check_manager()
 	forms = frappe.get_all(
 		"Web Form",
@@ -403,8 +402,7 @@ def create_form(
 	document_type: str = "CRM Lead",
 	language: str | None = None,
 ) -> dict:
-	"""Create a form from a starter template (or blank). Only the title/route the
-	author typed override the template's; the route is made unique."""
+	"""Create a form from a starter template (or blank)."""
 	_check_manager()
 	language = language or form_settings.default_language()
 	if template:
@@ -425,10 +423,7 @@ def create_form(
 
 @frappe.whitelist()
 def duplicate_form(name: str) -> dict:
-	"""A draft copy of a form — fields, texts, hidden defaults and settings. A form
-	built outside the CRM builder (e.g. in Desk) is copied clean: only the rows a
-	CRM form can collect are kept, and the record's required hidden values are
-	seeded again. The original is never changed."""
+	"""A draft copy of a form — fields, texts, hidden defaults and settings."""
 	_check_manager()
 	config = get_form_config(name)
 	if config["incompatible_fields"]:
@@ -530,9 +525,7 @@ def get_form_config(name: str) -> dict:
 
 
 def incompatible_fields(doc) -> list[str]:
-	"""Labels of rows a CRM form can't collect — typical of a Web Form made in Desk
-	("Get Fields" dumps tables, page breaks and system fields). Such a form can't
-	be saved from the builder until those rows go; the builder offers a clean copy."""
+	"""Labels of rows a CRM form can't collect — typical of a Web Form made in Desk ("Get Fields" dumps tables, page breaks and system fields)."""
 	catalog = {f["fieldname"] for f in _mappable_fields(doc.doc_type)}
 	return [
 		f.label or f.fieldname
@@ -569,8 +562,7 @@ def _assert_publishable(doc):
 
 
 def _validated_visible_fields(document_type: str, fields: list[dict]) -> list[dict]:
-	"""Re-apply the catalog the picker filters by: `accept()` lets a public visitor
-	write anything listed in `web_form_fields`."""
+	"""Re-apply the catalog the picker filters by: `accept()` lets a public visitor write anything listed in `web_form_fields`."""
 	meta = frappe.get_meta(document_type)
 	catalog = {f["fieldname"]: f for f in _mappable_fields(document_type)}
 	rows = []
@@ -590,8 +582,7 @@ def _validated_visible_fields(document_type: str, fields: list[dict]) -> list[di
 
 
 def _validated_hidden_fields(document_type: str, hidden: list[dict]) -> list[dict]:
-	"""Same gate for the hidden section: `_apply_hidden_defaults` writes these onto
-	every submission."""
+	"""Same gate for the hidden section: `_apply_hidden_defaults` writes these onto every submission."""
 	catalog = {h["fieldname"]: h for h in _seed_hidden_fields(document_type)}
 	rows = []
 	for h in hidden:
@@ -756,9 +747,7 @@ def test_submit_form(name: str, values: dict | str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def run_test_submission(name: str, values: dict | str, consent: int = 0) -> dict:
-	"""Send a test submission through the real path (record, assignment,
-	notifications, follow-up, attribution), report what it did, then roll it all
-	back — nothing is saved or sent. Saved settings are what's tested."""
+	"""Send a test submission through the real path (record, assignment, notifications, follow-up, attribution), report what it did, then roll it all back — nothing is saved or sent."""
 	_check_manager()
 	if isinstance(values, str):
 		values = json.loads(values or "{}")
@@ -823,8 +812,7 @@ def enrich_form_submission(doc):
 
 
 def after_form_submission(doc):
-	"""Called from the CRM Lead/Deal `after_insert`: run the form's "after someone
-	submits" wiring (see crm.forms.wiring) for web-form submissions only."""
+	"""Called from the CRM Lead/Deal `after_insert`: run the form's "after someone submits" wiring (see crm.forms.wiring) for web-form submissions only."""
 	if not frappe.flags.get("in_web_form") or doc.doctype not in ALLOWED_DOCTYPES:
 		return
 	form = form_wiring.submitting_form()

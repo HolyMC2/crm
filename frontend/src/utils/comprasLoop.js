@@ -94,8 +94,7 @@ export function budgetUse(row) {
   }
 }
 
-/** The board's tiles that need the owner: each with its number and whether it asks
- *  for action now. A section the person may not read (null) gives no tile. */
+/** The board's tiles that need the owner: each with its number and whether it asks for action now. */
 export function boardAlerts(board = {}) {
   const out = []
   const levels = Number(board.levels) || 0
@@ -135,9 +134,7 @@ export function boardAlerts(board = {}) {
   return out
 }
 
-/** Delivery-day rows as the sheet edits them: the days in use and where they come
- *  from («proveedor»: the owner's, «medido»: order to receipt, «ajustes»: the
- *  default), and the owner's own days to type (empty: measure them). */
+/** Delivery-day rows as the sheet edits them: the days in use and where they come from («proveedor»: the owner's, «medido»: order to receipt, «ajustes»: the default), and the owner's own days to type (empty: measure them). */
 export function leadRows(rows = []) {
   return (rows || []).map((r) => ({
     supplier: r.supplier,
@@ -158,8 +155,7 @@ const SETTING_NUMBERS = [
   'review_hour',
 ]
 
-/** The settings sheet as `settings_save` takes it. An empty number or day is left
- *  out (the stored value or its default stands); a display row needs both stores. */
+/** The settings sheet as `settings_save` takes it. */
 export function settingsPayload(form = {}, exhibitions = []) {
   const values = { review_enabled: form.review_enabled ? 1 : 0 }
   for (const field of SETTING_NUMBERS) {
@@ -178,8 +174,7 @@ export function settingsPayload(form = {}, exhibitions = []) {
   }
 }
 
-/** A catalogue's price changes with the model they price (the low row whose offer is
- *  that line), so the board names a model, not a supplier's code. */
+/** A catalogue's price changes with the model they price (the low row whose offer is that line), so the board names a model, not a supplier's code. */
 export function priceChangeRows(changes = [], low = []) {
   const models = new Map()
   for (const r of low || [])

@@ -39,8 +39,7 @@ class Twilio:
 		return [n.phone_number for n in numbers]
 
 	def generate_voice_access_token(self, identity: str, ttl=60 * 60, incoming_only=False):
-		"""Generates a token required to make voice calls from the browser; with
-		`incoming_only` the browser can take the shop's calls but not place any."""
+		"""Generates a token required to make voice calls from the browser; with `incoming_only` the browser can take the shop's calls but not place any."""
 		# identity is used by twilio to identify the user uniqueness at browser(or any endpoints).
 		identity = self.safe_identity(identity)
 
@@ -116,8 +115,7 @@ class Twilio:
 		return resp
 
 	def generate_twilio_sip_response(self, sip_uri, caller_id=None, ring_tone="at"):
-		"""Generates voice call instructions to forward the call to a SIP endpoint
-		(softphone registered against the Twilio SIP Domain)."""
+		"""Generates voice call instructions to forward the call to a SIP endpoint (softphone registered against the Twilio SIP Domain)."""
 		resp = VoiceResponse()
 		dial = Dial(
 			caller_id=caller_id,
@@ -144,15 +142,7 @@ class Twilio:
 	def generate_twilio_parallel_response(
 		self, targets, caller_id=None, ring_tone="at", timeout=None, action=None
 	):
-		"""Ring multiple endpoints simultaneously. First to answer wins, others hang up.
-
-		`targets` is a list of (kind, value) tuples where kind is one of:
-		  - "sip"    : value is a sip: URI (e.g. sip:marco@docomexico.sip.twilio.com)
-		  - "client" : value is a Twilio Client identity (e.g. marco(at)gmail.com)
-		  - "number" : value is a PSTN E.164 number
-		With `action`, Twilio asks that URL what to do once the dial ends (nobody
-		answered, busy, or the call is over); `timeout` is how long they ring.
-		"""
+		"""Ring multiple endpoints simultaneously. First to answer wins, others hang up."""
 		resp = VoiceResponse()
 		extra = {}
 		if timeout:
@@ -269,9 +259,7 @@ def is_closed(settings, office_hours) -> bool:
 
 
 def mark_unanswered(call_sid, outcome, after_hours=False):
-	"""Note on the call's log that nobody was rung or answered (`outcome` is Twilio's
-	DialCallStatus, or «closed»), so later status pushes of the caller's leg (which
-	ends «completed» after a message) don't turn it into an answered call."""
+	"""Note on the call's log that nobody was rung or answered (`outcome` is Twilio's DialCallStatus, or «closed»), so later status pushes of the caller's leg (which ends «completed» after a message) don't turn it into an answered call."""
 	if not call_sid or not frappe.db.exists("CRM Call Log", call_sid):
 		return
 	meta = frappe.get_meta("CRM Call Log")
@@ -307,9 +295,7 @@ def note_ring(call_sid, entry: dict):
 
 
 def ring_targets(twilio, owners) -> list:
-	"""Every way to reach every person given, rung at once: a phone number, the browser
-	dialer of a person signed in to the CRM, a SIP softphone (plus the browser of that
-	person when signed in). A person who never chose a device takes calls in Muelle."""
+	"""Every way to reach every person given, rung at once: a phone number, the browser dialer of a person signed in to the CRM, a SIP softphone (plus the browser of that person when signed in)."""
 	return [target for targets in targets_by_user(twilio, owners).values() for target in targets]
 
 
@@ -376,8 +362,7 @@ def get_twilio_number_owners(phone_number):
 
 
 def agent_for_leg(to) -> str:
-	"""The CRM user a dialled leg reached: «client:<identity>», «sip:<user>@<domain>»
-	or the phone number of an agent whose calls go to their phone."""
+	"""The CRM user a dialled leg reached: «client:<identity>», «sip:<user>@<domain>» or the phone number of an agent whose calls go to their phone."""
 	to = (to or "").strip()
 	if to.startswith("client:"):
 		identity = to[len("client:") :]

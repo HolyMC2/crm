@@ -824,8 +824,6 @@ export function createPagos({
     }
   }
 
-  // ── Facturación: wallet movements and saved cards ───────────────────────
-
   /** One page of wallet movements; `reset` starts again from the newest. */
   async function loadTxns({ reset = false } = {}) {
     if (txnsBusy.value) return
@@ -871,8 +869,6 @@ export function createPagos({
       busy.value = ''
     }
   }
-
-  // ── Tienda: add-ons and plan requests ────────────────────────────────────
 
   /**
    * Mi plan's toggleAddon: Boat records the change; the account is read again.

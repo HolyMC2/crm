@@ -8,11 +8,7 @@ import { COLS } from '@/tableros/board'
 const row = (...cards) => cards
 const card = (key, w, h) => ({ key, w, h })
 
-/**
- * Muelle's own views. Each row is cards side by side on the 20-column grid,
- * `h` in grid rows (30 px). A card the site or the person does not have
- * leaves its row to the others (`vistaWidgets`).
- */
+/** Muelle's own views. Each row is cards side by side on the 20-column grid, `h` in grid rows (30 px). */
 export const VISTAS = Object.freeze([
   {
     id: 'resumen',
@@ -122,11 +118,7 @@ function fill(widths, columns = COLS) {
   })
 }
 
-/**
- * A built-in view as Tablero widgets for the cards in `present` (a Set of
- * card keys, or null while the board has not answered: every card). The id is
- * the card key; a fork drops it.
- */
+/** A built-in view as Tablero widgets for the cards in `present` (a Set of card keys, or null while the board has not answered: every card). */
 export function vistaWidgets(vista, present = null) {
   const out = []
   let y = 0
@@ -183,11 +175,7 @@ export function cardPayload(key, cards, out) {
   }
 }
 
-/**
- * The card a widget draws when the page can draw it from its own board: a
- * Resultados card with no params of its own (it follows the page's period and
- * filters, so the page's one board call already holds it). '' otherwise.
- */
+/** The card a widget draws when the page can draw it from its own board: a Resultados card with no params of its own (it follows the page's period and filters, so the page's one board call already holds it). */
 export function cardKeyOf(widget) {
   const id = widget?.tipo === 'custom' ? '' : widget?.fuente?.id || ''
   if (!id.startsWith('resultados.')) return ''
@@ -197,7 +185,6 @@ export function cardKeyOf(widget) {
   return own ? '' : id.slice('resultados.'.length)
 }
 
-// --- the period bar as a board's period ------------------------------------------
 const PERIODO = {
   hoy: 'hoy',
   ayer: 'ayer',
@@ -206,11 +193,7 @@ const PERIODO = {
   mes_anterior: 'mes_pasado',
 }
 
-/**
- * The Resultados query (readQuery) as the arguments a Tablero's data reads
- * with: its period (a «rango» with its dates) and the page's filters, so a
- * person's view follows the same bar as Muelle's.
- */
+/** The Resultados query (readQuery) as the arguments a Tablero's data reads with: its period (a «rango» with its dates) and the page's filters, so a person's view follows the same bar as Muelle's. */
 export function boardDataArgs(state) {
   const args =
     state.periodo === 'rango'
@@ -225,7 +208,6 @@ export function boardDataArgs(state) {
   return args
 }
 
-// --- which view opens -----------------------------------------------------------------
 export const VISTA_KEY = 'muelle:resultados:vista'
 const NAME = /^[A-Za-z0-9_-]{1,140}$/
 
@@ -234,12 +216,7 @@ export function cleanVista(value) {
   return NAME.test(text) ? text : ''
 }
 
-/**
- * The view to show: the link's, else the account's choice, else this
- * device's last one, else Muelle's default. A view that is gone (a deleted or
- * unshared board) is skipped. `boards` is null while the list is on its way:
- * a board name is then trusted.
- */
+/** The view to show: the link's, else the account's choice, else this device's last one, else Muelle's default. */
 export function pickVista({ query, saved, local, boards }) {
   for (const value of [query, saved, local].map(cleanVista)) {
     if (!value) continue

@@ -22,12 +22,7 @@ import {
   tablerosApi,
 } from '@/tableros/board'
 
-/**
- * `name()` is the board to show (a falsy name shows none); `dataArgs(board)`
- * the period and filters its widgets read with (the board's own period by
- * default); `local(widget)` true for a widget the page draws from data it
- * already has, which the board then never asks doco for.
- */
+/** `name()` is the board to show (a falsy name shows none); `dataArgs(board)` the period and filters its widgets read with (the board's own period by default); `local(widget)` true for a widget the page draws from data it already has, which the board then never asks doco for. */
 export function useBoard({
   name,
   dataArgs = (b) => ({ periodo: b.periodo }),
@@ -160,7 +155,6 @@ export function useBoard({
     }
   }
 
-  // --- the editor -------------------------------------------------------------
   const sheet = reactive({
     mounted: false,
     open: false,
@@ -264,7 +258,6 @@ export function useBoard({
     }
   }
 
-  // --- live: the bot's (or a coworker's) change reloads the board ---------------
   const socket =
     getCurrentInstance()?.appContext.config.globalProperties.$socket
   function onRemote(event) {

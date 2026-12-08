@@ -1,7 +1,3 @@
-// Queue pagination/merge/debounce + cold-start cache — the logic behind the
-// 2026-07-25 duplicate-rows bug and its fixes. inbox.js is a module singleton
-// with import-time side effects (cache seed), so each scenario re-imports it
-// fresh via vi.resetModules().
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 // frappe-ui mock: every createResource is registered by url so tests can drive

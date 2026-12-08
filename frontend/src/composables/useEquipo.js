@@ -17,10 +17,7 @@ export { outcomeUnknown, problemOf, requestId } from '@/composables/useCompras'
 export const AJUSTES_GET = 'doco.nomina.api.ajustes_get'
 export const COMO_PAGO_ROUTE = { name: 'EquipoComoPago' }
 
-/**
- * What Prenómina shows for the pay setup: null when the site has no setup or the
- * user may not save it, a first-run card before the first save, a quiet link after it.
- */
+/** What Prenómina shows for the pay setup: null when the site has no setup or the user may not save it, a first-run card before the first save, a quiet link after it. */
 export function prenominaDoor(answer) {
   if (!answer?.available || !answer.can_edit) return null
   return answer.configured ? 'link' : 'card'
@@ -122,11 +119,7 @@ export function lftLabel(status) {
 export function lftTheme(status) {
   return LFT_STATES[status]?.[1] || 'gray'
 }
-/**
- * The companies Vacaciones de ley offers, and the one it opens on. ERPNext test
- * companies («_Test Company») are dropped; the default is the current pick if
- * still offered, else the first Mexican company (the law only applies there).
- */
+/** The companies Vacaciones de ley offers, and the one it opens on. */
 export function vacationCompanies(companies = [], current = '') {
   const list = (companies || []).filter(
     (c) => !String(c?.company || '').startsWith('_'),
@@ -270,10 +263,7 @@ export function rowAmount(row, key) {
   return isAmount(row?.[key]) ? row[key] : null
 }
 
-/**
- * «Le falta» in words: the amount, «Nada» at zero, or what was given beyond
- * «Le toca». `tone` is the state it reads in: due, done or over.
- */
+/** «Le falta» in words: the amount, «Nada» at zero, or what was given beyond «Le toca». */
 export function faltaText(value, format = money) {
   if (!isAmount(value)) return { text: '—', tone: null }
   if (value > 0) return { text: format(value), tone: 'due' }
@@ -343,10 +333,7 @@ export function paidPagos(row) {
   )
 }
 
-/**
- * «Pagos de la semana»: every person's payments in one list, oldest first, each
- * with the person's name.
- */
+/** «Pagos de la semana»: every person's payments in one list, oldest first, each with the person's name. */
 export function periodPayments(rows) {
   const list = []
   for (const row of rows || []) {
@@ -416,11 +403,7 @@ export function aguinaldoSeason(today = new Date()) {
   return after(md, AGUINALDO_FROM) && after(AGUINALDO_UNTIL, md)
 }
 
-/**
- * What the card shows for a preview answer: null (nothing), `offer` for a
- * Mexican company with the switch off and someone who may turn it on, or
- * `summary` with the year's people, amount and what is missing.
- */
+/** What the card shows for a preview answer: null (nothing), `offer` for a Mexican company with the switch off and someone who may turn it on, or `summary` with the year's people, amount and what is missing. */
 export function aguinaldoCard(preview, { canEdit = false } = {}) {
   if (!preview || typeof preview !== 'object') return null
   if (preview.on === false)
@@ -544,11 +527,7 @@ function centsOf(monto) {
   return Math.round(Number(monto || 0) * 100)
 }
 
-/**
- * True when the pay gives Muelle no daily rate, as doco.nomina.diario.tasa
- * reads it: no basis, a fixed or daily one under one cent, or a fixed one
- * without its unit. «Solo comisión» needs neither.
- */
+/** True when the pay gives Muelle no daily rate, as doco.nomina.diario.tasa reads it: no basis, a fixed or daily one under one cent, or a fixed one without its unit. */
 export function sinSueldo(pago) {
   if (!pago) return false
   if (pago.base === SUELDO_COMISION) return false
@@ -558,10 +537,7 @@ export function sinSueldo(pago) {
   return centsOf(pago.monto) <= 0
 }
 
-/**
- * The pay of these people, by employee, with each one's company: only those
- * whose pay the reader may see. `api` is the page's equipoApi.
- */
+/** The pay of these people, by employee, with each one's company: only those whose pay the reader may see. */
 export async function sueldosLeer(employees, api = equipoApi) {
   const names = [...new Set((employees || []).filter(Boolean))]
   if (!names.length) return {}
@@ -580,12 +556,7 @@ export async function sueldosLeer(employees, api = equipoApi) {
   return out
 }
 
-/**
- * The pay of these people and the pay setup of each one's company. `ajustes`
- * is the page's answer (its default company's); another company's setup is
- * asked once, and a refusal leaves it null. Nothing is read where doco gave
- * the reader no setup.
- */
+/** The pay of these people and the pay setup of each one's company. */
 export async function sueldosConAjustes(employees, ajustes, api = equipoApi) {
   if (!ajustes?.available) return { pagos: {}, ajustes: {} }
   const pagos = await sueldosLeer(employees, api)
@@ -612,19 +583,12 @@ export function sueldoAjustesDe(pago, setups, fallback = null) {
     : fallback
 }
 
-/**
- * doco's le_toca note «Escribe cuánto gana» (key sin_sueldo, no detail), which
- * «¿Cuánto gana?» answers. HRMS's «No salary assigned» shares the key but names
- * the missing salary structure in its detail, and pay typed here does not fix it.
- */
+/** doco's le_toca note «Escribe cuánto gana» (key sin_sueldo, no detail), which «¿Cuánto gana?» answers. */
 export function sueldoNota(item) {
   return item?.key === 'sin_sueldo' && !item.detalle
 }
 
-/**
- * «$2,100 per week plus commission», «Commission only», «$2,100, how often is
- * missing», or that none is written yet. Cents show when the pay has them.
- */
+/** «$2,100 per week plus commission», «Commission only», «$2,100, how often is missing», or that none is written yet. */
 export function sueldoLine(pago, format = money) {
   if (!pago) return ''
   if (pago.base === SUELDO_COMISION) return tr('Commission only', null, CTX)
@@ -638,10 +602,7 @@ export function sueldoLine(pago, format = money) {
   return pago.comision ? tr('{0} plus commission', [amount], CTX) : amount
 }
 
-/**
- * The form's first values: the person's pay, else the company's answers (its
- * usual basis and its pay frequency). The amount is text, as typed.
- */
+/** The form's first values: the person's pay, else the company's answers (its usual basis and its pay frequency). */
 export function sueldoDraft(pago, ajustes) {
   const values = ajustes?.values || {}
   const unidad = UNIDAD_DE_FRECUENCIA[values.frecuencia] || ''
@@ -674,10 +635,7 @@ export function sueldoDraft(pago, ajustes) {
   }
 }
 
-/**
- * What «Guardar» sends to set_sueldo, or the field that still needs an answer:
- * `{ values, errors }` with `values` null while `errors` names a field.
- */
+/** What «Guardar» sends to set_sueldo, or the field that still needs an answer: `{ values, errors }` with `values` null while `errors` names a field. */
 export function sueldoPlan(draft) {
   const base = draft?.base
   if (base === SUELDO_SIN_ANOTAR)
@@ -733,11 +691,7 @@ export function aguinaldoBlockers(preview) {
     .filter((message) => typeof message === 'string' && message)
 }
 
-/**
- * «Dejar listo para pagar»: the owner, a payment index in doco, no blocker, and
- * someone still to leave at the register (`por_dejar`; `con_monto` from a doco
- * that does not count it).
- */
+/** «Dejar listo para pagar»: the owner, a payment index in doco, no blocker, and someone still to leave at the register (`por_dejar`; `con_monto` from a doco that does not count it). */
 export function aguinaldoCanApply(preview, { canEdit = false } = {}) {
   const totales = preview?.totales || {}
   return Boolean(
@@ -754,10 +708,7 @@ export function aguinaldoStale(result) {
   return Boolean(result && (result.applied === false || result.stale === true))
 }
 
-/**
- * The receipt after «Dejar listo para pagar»: doco's words, else the rows it
- * wrote. Null for an answer that wrote nothing (a stale review).
- */
+/** The receipt after «Dejar listo para pagar»: doco's words, else the rows it wrote. */
 export function aguinaldoReceipt(result, preview, format = money) {
   if (aguinaldoStale(result)) return null
   if (typeof result?.message === 'string' && result.message)
@@ -791,11 +742,7 @@ export function aguinaldoReceipt(result, preview, format = money) {
       )
 }
 
-/**
- * The way past a full plan in the alta (doco's sheet option `seatStep`): Mi
- * cuenta's seat step (components/cuenta/seatStep.js), loaded with the first
- * refusal that asks for it. `step` holds it for the page's SeatStepSheet.
- */
+/** The way past a full plan in the alta (doco's sheet option `seatStep`): Mi cuenta's seat step (components/cuenta/seatStep.js), loaded with the first refusal that asks for it. */
 export function lazySeatStep(options) {
   const step = shallowRef(null)
   let pending = null
@@ -860,11 +807,7 @@ export function pagarOrigenLabel(origen) {
   return origen?.label || value || ''
 }
 
-/**
- * True when the preview pays the period on screen. doco answers for the
- * company's pay calendar, so a week view of a fortnight payer (or a month view
- * of a weekly payer) gets another period back. No period given: no check.
- */
+/** True when the preview pays the period on screen. */
 export function pagarSamePeriod(preview, period) {
   if (period == null) return true
   const periodo = preview?.periodo
@@ -875,11 +818,7 @@ export function pagarSamePeriod(preview, period) {
   )
 }
 
-/**
- * True when Prenómina offers «Pagar lo que falta»: doco answered the preview
- * for the period on screen, the shop has Muelle calculate, and there is a
- * suggested line to pay.
- */
+/** True when Prenómina offers «Pagar lo que falta»: doco answered the preview for the period on screen, the shop has Muelle calculate, and there is a suggested line to pay. */
 export function pagarShown(preview, period) {
   return Boolean(
     pagarSamePeriod(preview, period) &&
@@ -934,10 +873,7 @@ function draftLine(fila, extra) {
   }
 }
 
-/**
- * The editable lines of the sheet from doco's suggested ones: the whole team,
- * or one person when `employee` is given. Amounts are text, as typed.
- */
+/** The editable lines of the sheet from doco's suggested ones: the whole team, or one person when `employee` is given. */
 export function pagarDraft(preview, employee = null) {
   const filas = new Map((preview?.filas || []).map((f) => [f.employee, f]))
   return (preview?.lineas || [])
@@ -952,10 +888,7 @@ export function pagarDraft(preview, employee = null) {
     )
 }
 
-/**
- * «Repartir»: a second line for the same person right after `key`, empty, on
- * the next origin that can pay (the same one when it is the only one).
- */
+/** «Repartir»: a second line for the same person right after `key`, empty, on the next origin that can pay (the same one when it is the only one). */
 export function pagarSplit(lines, key, preview) {
   const index = lines.findIndex((line) => line.key === key)
   if (index < 0) return lines
@@ -981,10 +914,7 @@ export function pagarRemove(lines, key) {
   return siblings.length > 1 ? lines.filter((l) => l.key !== key) : lines
 }
 
-/**
- * What apply would send, and why it cannot yet: each included line needs an
- * amount and an origin that can pay. `lineas` is doco's apply shape.
- */
+/** What apply would send, and why it cannot yet: each included line needs an amount and an origin that can pay. */
 export function pagarPlan(lines, preview) {
   const origenes = new Map((preview?.origenes || []).map((o) => [o.value, o]))
   const lineas = []
@@ -1021,10 +951,7 @@ function cents(value) {
   return Math.round(Number(value || 0) * 100)
 }
 
-/**
- * The review of a plan: total, people, the amount per origin in chip order, and
- * each person paid past what is missing (pay concepts only, like doco's `de_mas`).
- */
+/** The review of a plan: total, people, the amount per origin in chip order, and each person paid past what is missing (pay concepts only, like doco's `de_mas`). */
 export function pagarResumen(lineas, preview) {
   const filas = new Map((preview?.filas || []).map((f) => [f.employee, f]))
   const porOrigen = new Map()
@@ -1074,10 +1001,7 @@ export function pagarStale(result) {
   return Boolean(result && (result.applied === false || result.stale === true))
 }
 
-/**
- * The receipt after paying: doco's words, the rows booked as paid and the ones
- * left for the register. Null for a stale answer, which wrote nothing.
- */
+/** The receipt after paying: doco's words, the rows booked as paid and the ones left for the register. */
 export function pagarReceipt(result, format = money) {
   if (!result || pagarStale(result)) return null
   const filas = Array.isArray(result.filas) ? result.filas : []
@@ -1107,10 +1031,7 @@ export function pagarReceipt(result, format = money) {
   }
 }
 
-/**
- * The company's bank accounts for «Transferencia», by their name in the chart;
- * an empty list when the reader cannot see them, so the setup's bank stays.
- */
+/** The company's bank accounts for «Transferencia», by their name in the chart; an empty list when the reader cannot see them, so the setup's bank stays. */
 export async function pagarBancos(company) {
   if (!company) return []
   try {

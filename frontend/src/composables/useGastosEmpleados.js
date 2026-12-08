@@ -237,8 +237,7 @@ export function claimMissing(form, { photos = 0, sending = false } = {}) {
   return missing
 }
 
-/** The picker's choices for «Tipo de gasto»: only the types with their account in
- *  this company, never a dead end labelled «needs setup». */
+/** The picker's choices for «Tipo de gasto»: only the types with their account in this company, never a dead end labelled «needs setup». */
 export function claimTypeOptions(types) {
   return (types || [])
     .filter((type) => type?.ready)
@@ -267,8 +266,7 @@ export function isAutomationAccount(person) {
   )
 }
 
-/** The picker's choices for «Quién lo aprueba»: the people the server offers; a
- *  bot or an account that cannot open the claim is never listed. */
+/** The picker's choices for «Quién lo aprueba»: the people the server offers; a bot or an account that cannot open the claim is never listed. */
 export function claimApproverOptions(approvers) {
   return (approvers || [])
     .filter((person) => person && !isAutomationAccount(person))
@@ -305,9 +303,7 @@ export function reimburseMissing(form, options) {
 }
 
 const PENDING_PREFIX = 'muelle:gastos:claim:'
-/** An operation sent but not confirmed: its request id and exact payload are
- *  stored BEFORE dispatch, so a reload or a retry asks about the same one
- *  (one claim, one decision, one payment) instead of doing it twice. */
+/** An operation sent but not confirmed: its request id and exact payload are stored BEFORE dispatch, so a reload or a retry asks about the same one (one claim, one decision, one payment) instead of doing it twice. */
 export function pendingOperation(key) {
   try {
     const value = JSON.parse(
@@ -333,20 +329,14 @@ export function forgetOperation(key) {
   }
 }
 
-/** Whether a pending decision is the same kind as the one asked for now:
- *  approve, approve less, reject or return (a retry of «Aprobar menos» with
- *  another amount still checks the one that was sent). */
+/** Whether a pending decision is the same kind as the one asked for now: approve, approve less, reject or return (a retry of «Aprobar menos» with another amount still checks the one that was sent). */
 export function sameDecision(data) {
   return (pending) =>
     pending?.decision === data?.decision &&
     (pending?.sanctioned != null) === (data?.sanctioned != null)
 }
 
-/** One call per operation until the server answers. An unknown outcome keeps
- *  the request id and payload, so the retry replays instead of acting again;
- *  any answer (done or refused) ends it. With `same`, a pending operation that
- *  is a different one (a «Reject» under an «Approve») is never replayed under
- *  it: the call fails with `pendingOther` so the screen shows that one. */
+/** One call per operation until the server answers. */
 export async function runOnce(api, method, key, data, { same } = {}) {
   const pending = pendingOperation(key)
   if (pending && same && !same(pending.data))

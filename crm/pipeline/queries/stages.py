@@ -37,21 +37,15 @@ def visible_statuses(doctype: str) -> list[dict]:
 
 
 def exclude_hidden_stages(query, status_table):
-	"""Drop hidden stages from a query builder statement already joined to the stage table.
-
-	WHY the guard: dashboards must keep answering on a site that has not run the
-	pipeline migration yet, where the column does not exist.
-	"""
+	"""Drop hidden stages from a query builder statement already joined to the stage table."""
 	if frappe.db.has_column("CRM Deal Status", "hidden"):
 		query = query.where(status_table.hidden == 0)
 	return query
 
 
-# ── Metric contract ─────────────────────────────────────────────────────────
 # One definition of the commercial numbers for every surface: the deals list
-# summary, the board column totals, the funnel, the dashboard and the reports
-# (docs/CRM_METRIC_CONTRACT.md). Change it here, bump the version, and tell
-# the consumers.
+# summary, the board column totals, the funnel, the dashboard and the reports.
+# Change it here, bump the version, and tell the consumers.
 METRIC_CONTRACT_VERSION = 2
 # A deal amount above this multiple of the tenant's p95 is flagged and kept
 # out of sums and averages instead of silently dominating them.
@@ -77,12 +71,7 @@ def _rate(deal, base_currency):
 
 
 def outlier_threshold() -> float | None:
-	"""``OUTLIER_FACTOR`` x the tenant p95 of priced deals in base currency.
-
-	Tenant-wide (not the caller's permission scope) so every user and every
-	surface flags the same deals. The amount is the larger of the expected and
-	the recorded value. Cached for ten minutes; ``frappe.flags`` can pin it.
-	"""
+	"""``OUTLIER_FACTOR`` x the tenant p95 of priced deals in base currency."""
 	if "crm_metric_outlier_threshold" in frappe.flags:
 		return frappe.flags.crm_metric_outlier_threshold
 	cached = frappe.cache.get_value(OUTLIER_CACHE_KEY)
@@ -114,18 +103,7 @@ def _compute_outlier_threshold() -> float | None:
 
 
 def _erp_amounts_table(base_currency, deals=None):
-	"""Submitted invoices per deal in the company currency, when ERP links deals.
-
-	Invoiced = submitted Sales Invoices with ``crm_deal`` plus POS Invoices with
-	``crm_deal`` not yet consolidated; credit notes subtract. Collected =
-	invoiced minus outstanding. Only companies whose currency is the CRM base
-	currency count; other amounts are unavailable rather than mixed.
-	Returns None when ERP is absent or the user may not read invoices.
-
-	``deals`` limits every part of the union to those deals. MariaDB cannot push
-	the outer join's deal into a UNION, so without it the table aggregates every
-	invoice of the tenant on each call.
-	"""
+	"""Submitted invoices per deal in the company currency, when ERP links deals."""
 	parts = []
 	for doctype in ("Sales Invoice", "POS Invoice"):
 		if not (
@@ -186,22 +164,7 @@ def metric_expressions(
 	in_deal_currency=False,
 	per_deal=False,
 ):
-	"""Commercial amounts per deal, calculated before aggregation (contract v2).
-
-	- expected: ``expected_deal_value`` when positive, else ``deal_value``.
-	- recorded (commercial_value): ``deal_value`` for a Won deal with one, else expected.
-	- probability: the deal's own, else the pipeline stage's, else the status's;
-	  an explicit zero is respected; clamped to 0-100.
-	- open = status type Open/Ongoing/On Hold on a live (not archived/hidden) stage.
-	  Won and Lost never add to the open value or the forecast.
-	- Amounts are in FCRM base currency (or the deal's own currency with
-	  ``in_deal_currency``). A foreign amount without a stored rate is NULL and
-	  counted in ``missing_exchange_rate_count``.
-	- A deal above ``outlier_threshold()`` is NULL in every amount and counted in
-	  ``outlier_count``/``outlier_value``: flagged, never averaged.
-	- invoiced/collected come from ERP documents (``erp`` table), never from the
-	  deal fields; NULL when ERP is absent or unreadable.
-	"""
+	"""Commercial amounts per deal, calculated before aggregation (contract v2)."""
 	base_currency = _base_currency()
 	expected = (
 		Case()
@@ -267,11 +230,7 @@ def metric_expressions(
 
 
 def permitted_deals(filters=None, or_filters=None, amounts=False):
-	"""Use the list's native permission conditions, including assignments/shares.
-
-	The subquery has no page limit; an outer aggregate never counts joined children
-	twice. Financial field restrictions fail closed instead of leaking their sums.
-	"""
+	"""Use the list's native permission conditions, including assignments/shares."""
 	from frappe.model import get_permitted_fields
 
 	if amounts:
@@ -291,10 +250,7 @@ def permitted_deals(filters=None, or_filters=None, amounts=False):
 
 
 def metric_query(*, include_eligibility=False, in_deal_currency=False, per_deal=False, deals=None):
-	"""Join the selected pipeline policy and ERP amounts when their schema is available.
-
-	``deals`` names every deal the caller will select, so the ERP amounts read only theirs.
-	"""
+	"""Join the selected pipeline policy and ERP amounts when their schema is available."""
 	deal, status = DocType("CRM Deal"), DocType("CRM Deal Status")
 	query = frappe.qb.from_(deal).left_join(status).on(deal.status == status.name)
 	pipeline_stage = pipeline = None
@@ -349,11 +305,7 @@ def deal_metrics(filters=None, or_filters=None):
 
 
 def deal_amounts(names, *, in_deal_currency=True) -> dict[str, dict]:
-	"""The contract per deal, for rows and records the caller may read.
-
-	Amounts are in each deal's own currency by default (what a row or Deal 360
-	shows); pass ``in_deal_currency=False`` for base currency.
-	"""
+	"""The contract per deal, for rows and records the caller may read."""
 	names = [name for name in (names or []) if isinstance(name, str) and name][:500]
 	if not names:
 		return {}
@@ -378,11 +330,7 @@ def deal_amounts(names, *, in_deal_currency=True) -> dict[str, dict]:
 
 
 def pipeline_funnel(from_date=None, to_date=None, filters=None):
-	"""Current stage distribution of a creation cohort, with explicit history.
-
-	Pipeline+status is the identity: the same global status can be active in one
-	pipeline and archived in another. No traversal/drop-off is inferred.
-	"""
+	"""Current stage distribution of a creation cohort, with explicit history."""
 	deal_filters = frappe.parse_json(filters) if isinstance(filters, str) else (filters or {})
 	deal = DocType("CRM Deal")
 	allowed = permitted_deals(deal_filters)

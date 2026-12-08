@@ -1,7 +1,7 @@
 // Bring an element into view by scrolling only the list that holds it.
 // `scrollIntoView` also scrolls every scrolling ancestor, the shell's page and
 // the document included: opening a conversation in the Bandeja lifted the whole
-// screen by a few hundred px and left a blank band under it (2026-11-12).
+// screen by a few hundred px and left a blank band under it.
 
 /** The nearest ancestor that scrolls vertically and has something to scroll. */
 export function scrollParent(el) {

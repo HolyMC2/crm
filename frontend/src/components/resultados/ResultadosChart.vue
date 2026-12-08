@@ -242,7 +242,6 @@ const expanded = ref(false)
 
 const clamp = (n) => Math.max(0, Math.min(100, Number(n) || 0))
 
-// ── ranked rows ──────────────────────────────────────────────────────
 const rows = computed(() => props.chart.rows || [])
 const shownRows = computed(() =>
   expanded.value ? rows.value : rows.value.slice(0, ROWS_SHOWN),
@@ -283,7 +282,6 @@ function rowClick(event, row) {
   router.push(local)
 }
 
-// ── columns ──────────────────────────────────────────────────────────
 const columnMax = computed(() =>
   Math.max(0, ...(props.chart.rows || []).map((r) => Number(r.value) || 0)),
 )
@@ -302,7 +300,6 @@ const columnsSummary = computed(() => {
     : ''
 })
 
-// ── heatmap ──────────────────────────────────────────────────────────
 const heatMax = computed(() =>
   Math.max(0, ...(props.chart.values || []).flat().map((v) => Number(v) || 0)),
 )

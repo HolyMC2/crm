@@ -245,10 +245,7 @@ def _serialized(doc):
 
 
 def find_inquiry_for_request(client_request_id):
-	"""Internal adapter receipt lookup. Reuse the snapshot after source enrichment.
-
-	This is deliberately not whitelisted and never bypasses actor or inquiry access.
-	"""
+	"""Internal adapter receipt lookup. Reuse the snapshot after source enrichment."""
 	_require_member()
 	name = frappe.db.get_value(DOCTYPE, {"capture_key": _capture_key(client_request_id)}, "name")
 	return _serialized(_document(name)) if name else None
@@ -275,12 +272,7 @@ def find_source_inquiry(source_key: str):
 
 @_public_errors
 def capture_source_inquiry(source_key: str, payload: dict | str, capture_context=None):
-	"""Internal adapter capture: one receipt per known source across CRM actors.
-
-	Adapters must check source and branch access before calling. The receipt still
-	uses normal inquiry permissions; denied staff cannot create another copy.
-	Later enrichment does not replace the original source/person snapshot.
-	"""
+	"""Internal adapter capture: one receipt per known source across CRM actors."""
 	_require_member()
 	source_key = _text(source_key, _("Source key"), 500, required=True)
 	from crm.fcrm.doctype.crm_inquiry.source_evidence import check_replay, validate_context, validate_people

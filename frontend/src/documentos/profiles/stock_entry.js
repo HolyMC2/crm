@@ -1,7 +1,7 @@
-// Entradas y traspasos (Stock Entry, /inventario/entradas): each entry reads by
-// what moved («Loyal Item y 2 más»; a traspaso by its stores, «Centro → Bodega»),
-// then the kind, the store and the date; never by its ID (SPEC DD1). The server
-// titles the palette and the record by purpose and stores (documentos.py `_stock_title`).
+// Entradas y traspasos (Stock Entry, /inventario/entradas): each entry reads by what
+// moved («Loyal Item y 2 más»; a traspaso by its stores, «Centro → Bodega»), then the
+// kind, the store and the date; never by its ID. The server titles the palette and the
+// record by purpose and stores (documentos.py `_stock_title`).
 import { formatDate, formatMoney } from '@/utils/display'
 import {
   confirmState,

@@ -181,13 +181,7 @@ function read(now) {
 
 const usable = (index) => (index?.complete ? index : null)
 
-/**
- * The list, ready to rank: this page's, else the copy this device kept, else
- * read now. A copy past PRODUCT_INDEX_STALE_MS answers while a new one is
- * read. Null when there is none to use: the catalogue is too large for a
- * device (the server says so), or the read failed; the palette then asks the
- * server to search, as it did before.
- */
+/** The list, ready to rank: this page's, else the copy this device kept, else read now. */
 export async function loadProductIndex({ now = Date.now() } = {}) {
   if (!current) {
     restoring ||= backend
@@ -204,10 +198,7 @@ export async function loadProductIndex({ now = Date.now() } = {}) {
   return usable(current)
 }
 
-/**
- * The stamp a palette answer brought. One that differs from the list's means
- * the catalogue changed, or what the worker may read did: read it again.
- */
+/** The stamp a palette answer brought. */
 export function noteProductStamp(stamp, { now = Date.now() } = {}) {
   if (!usable(current) || !stamp || stamp === current.stamp) return
   if (now < waitUntil) return
@@ -215,13 +206,7 @@ export function noteProductStamp(stamp, { now = Date.now() } = {}) {
   read(now)
 }
 
-/**
- * The products the text finds in the list on this device, best first, as
- * products.palette finds them: the exact code or a scanned barcode leads,
- * then the shared ranker orders the first PRODUCT_POOL products the text may
- * mean. `{ stamp, names, rows }`, or null when the device has no list to
- * rank.
- */
+/** The products the text finds in the list on this device, best first, as products.palette finds them: the exact code or a scanned barcode leads, then the shared ranker orders the first PRODUCT_POOL products the text may mean. */
 export function findProducts(text) {
   const index = usable(current)
   if (!index) return null

@@ -38,12 +38,9 @@ import { cardView, chatView } from '@/vendor/muelle-shell/contracts'
 
 const props = defineProps({
   card: { type: Object, required: true },
-  /** undefined | 'sending' | 'confirmed' | 'changed' | 'failed' (the tap did not
-   * reach doco: try again) | 'notApplied' (approved, and the write failed: the
-   * reply under it says why) */
+  /** undefined | 'sending' | 'confirmed' | 'changed' | 'failed' (the tap did not reach doco: try again) | 'notApplied' (approved, and the write failed: the reply under it says why) */
   state: { type: String, default: '' },
-  /** The receipt's record link ({ to }), once the reply arrives, or the door's
-   *  receipt ({ text }) of a card decided after an edit. */
+  /** The receipt's record link ({ to }), once the reply arrives, or the door's receipt ({ text }) of a card decided after an edit. */
   receipt: { type: Object, default: null },
   /** The card as the door has it after «Cambiar» (doco mesa.editar): drawn instead. */
   edited: { type: Object, default: null },

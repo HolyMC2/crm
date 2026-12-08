@@ -27,11 +27,7 @@ export const HISTORY_FILE = 'build-history.json'
 export const BUILD_FILES = 'build-files.json'
 export const DAY_MS = 24 * 60 * 60 * 1000
 
-/**
- * Pure planning step. `history` is the ledger before this build, `current`
- * the file names of this build, `onDisk` [{ file, mtimeMs }] under assets/.
- * Returns the new ledger and the files to delete.
- */
+/** Pure planning step. `history` is the ledger before this build, `current` the file names of this build, `onDisk` [{ file, mtimeMs }] under assets/. */
 export function planRetention({
   history = [],
   current,
@@ -100,10 +96,7 @@ function readHistory(outDir) {
   }
 }
 
-/**
- * Vite plugin. Use with `build.emptyOutDir: false`. Writes build-files.json,
- * this build's files.
- */
+/** Vite plugin. Use with `build.emptyOutDir: false`. Writes build-files.json, this build's files. */
 export function retainPreviousBuilds({ keepMs = DAY_MS } = {}) {
   let outDir = ''
   let current = []

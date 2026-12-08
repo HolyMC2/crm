@@ -1,20 +1,4 @@
-"""A site built after the provenance patch still gets its WhatsApp Message fields.
-
-An empty tenant must not invoke demo users, conversion or remote currency APIs.
-
-Stage backfill onto the shop sales pipeline (CRM program S1.3, decision D2).
-
-doctype_exists: the same answer as frappe.db.exists, one tabDocType read per
-transaction for every name asked (F19, F23), fresh after a rollback, and an
-install or a removal is seen by the next call of the same transaction.
-
-A page of deals reads its invoices and contacts through an index, not the whole table.
-
-Bench suite: needs real frappe, on a site migrated with this code. ALTER TABLE commits, so the
-index test leaves the indexes in place, which is the state every migrated site is in.
-
-The composer's «From» reads only the signed-in user's own sender rows.
-"""
+"""A site built after the provenance patch still gets its WhatsApp Message fields."""
 
 import json
 import os
@@ -330,8 +314,7 @@ def doctype_reads():
 
 
 def install_probe(name):
-	"""A custom Single DocType has no table of its own, so its insert runs no DDL
-	and does not commit."""
+	"""A custom Single DocType has no table of its own, so its insert runs no DDL and does not commit."""
 	return frappe.get_doc(
 		{
 			"doctype": "DocType",
@@ -566,8 +549,7 @@ class TestNotificationLogLink(IntegrationTestCase):
 		self.assertIsNone(doc.link)
 
 	def test_before_insert_is_type_agnostic(self):
-		"""Covers assign AND unassign: both emit type='Assignment' logs, but the link is
-		set purely from the CRM document_type, so any notification type is handled."""
+		"""Covers assign AND unassign: both emit type='Assignment' logs, but the link is set purely from the CRM document_type, so any notification type is handled."""
 		for notification_type in ("Assignment", "Share", "Default", None):
 			doc = frappe._dict(
 				link=None,

@@ -587,7 +587,6 @@ const filters = computed(() => [
     : []),
 ])
 
-// ---- the sections ---------------------------------------------------------
 const SECTIONS = ['niveles', 'sugerencias', 'piso', 'perdidas']
 const section = computed(() =>
   SECTIONS.includes(route.query.ver) ? route.query.ver : 'niveles',
@@ -677,7 +676,6 @@ async function start() {
   ready.value = true
 }
 
-// ---- the level sheet -------------------------------------------------------
 const sheetMounted = ref(false)
 const sheetOpen = ref(false)
 const sheetProblem = ref('')
@@ -798,7 +796,6 @@ async function removeLevel() {
   }
 }
 
-// ---- colour tones ----------------------------------------------------------
 const tonesMounted = ref(false)
 const tonesOpen = ref(false)
 const toneRows = ref([])
@@ -831,7 +828,6 @@ async function saveTones() {
   }
 }
 
-// ---- the way out -----------------------------------------------------------
 let dropContext = null
 async function askMuelle() {
   const m = await loadAssistant()

@@ -71,8 +71,6 @@ vi.mock('@/components/solicitudesClientes/api', () => ({
   readCounts: async () => ({ count: 2, urgent: false }),
 }))
 
-// CRM-S5.1: Ventas shows the daily lists first; the rest folds under «Más»
-// and «Configuración» (managers), with no shell module repeated inside it.
 describe('ventasNav', async () => {
   beforeAll(() => useStubs('ventasNav'))
 
@@ -123,7 +121,6 @@ describe('ventasNav', async () => {
       expect(new Set(all).size).toBe(all.length)
       const expected = [...navItems, ...navItemsBottom]
         .map((item) => item.key)
-        // «Por aprobar» (wa-queue) is an Inbox space since CRM-S3.4, not a list.
         .filter((key) => !['calendar', 'contactos', 'wa-queue'].includes(key))
       expect([...all].sort()).toEqual([...expected].sort())
     })
@@ -199,8 +196,7 @@ describe('ventasNav', async () => {
       ])
       // Pinned to SPEC D3: Dashboard, Campaigns, Automations, Chatflows, Score
       // rules, Webshop and the Form builder (route only); «Lista de leads» is
-      // retired into Prospectos. Social's calendar left the list on 2026-11-16:
-      // the day's taller post is reviewed and published from a phone.
+      // retired into Prospectos.
       expect([...DESKTOP_ONLY].sort()).toEqual(
         [
           'automations',
@@ -867,7 +863,6 @@ describe('ventasNavigation', () => {
   })
 })
 
-// Lane ventas-parejo: Tratos, Prospectos and the deal record read alike.
 describe('ventasParejo', () => {
   beforeAll(() => useStubs('ventasParejo'))
 

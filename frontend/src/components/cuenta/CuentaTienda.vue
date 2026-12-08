@@ -445,10 +445,7 @@ const TiendaEnLinea = defineAsyncComponent(() => import('./TiendaEnLinea.vue'))
 const props = defineProps({
   /** The page's payment door (pagos.js createPagos). */
   door: { type: Object, required: true },
-  /**
-   * Raised by the page to open «Almacenamiento»'s sheet on one more block;
-   * «storage-handled» says it was answered, so the page drops it.
-   */
+  /** Raised by the page to open «Almacenamiento»'s sheet on one more block; «storage-handled» says it was answered, so the page drops it. */
   openStorage: { type: Number, default: 0 },
   /** How long the stamp package sheet waits after a choice before asking Boat. */
   debounceMs: { type: Number, default: 300 },

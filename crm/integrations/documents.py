@@ -1,13 +1,4 @@
-"""document.* events: any record type on the site (ERP, CRM, storefront, apps), for the
-connections that subscribe to that type.
-
-A connection picks the record type on each document.* event row. The "*" doc_events
-hook returns at once unless an enabled connection subscribed to that event on that type
-(one lookup in a map each process keeps until a connection changes), and the payload is
-built later as the connection's user like every other event. An update compares only the
-fields the connections wait for, when every one of them chose fields. Changes the connection's own user made are
-skipped when the connection says so, so a flow that writes back does not loop.
-"""
+"""document.* events: any record type on the site (ERP, CRM, storefront, apps), for the connections that subscribe to that type."""
 
 import frappe
 from frappe import _

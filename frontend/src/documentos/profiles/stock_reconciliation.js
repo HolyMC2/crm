@@ -1,9 +1,9 @@
 // Ajustes (Stock Reconciliation, /inventario/ajustes): a count that corrects the
 // stock, by what was counted («Loyal Item y 2 más») then the kind, the store and
-// the date; never by its ID (SPEC DD1). The server titles the palette and the
-// record by the store («Ajuste · Centro») and counts the rows (`row.lines`).
-// A record also says at a glance what it moved (hero amount and per-row before
-// and after) and how it was made («Cómo se hizo», from its Actividad).
+// the date; never by its ID. The server titles the palette and the record by the
+// store («Ajuste · Centro») and counts the rows (`row.lines`). A record also
+// says at a glance what it moved (hero amount and per-row before and after) and
+// how it was made («Cómo se hizo», from its Actividad).
 import { formatDate, formatMoney } from '@/utils/display'
 import {
   confirmState,

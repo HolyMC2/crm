@@ -285,7 +285,6 @@ function columnCount(column) {
   return column.column.all_count ?? column.data?.length ?? 0
 }
 
-// ---- phone pager: which column is snapped into view, and jumping to one ----
 const boardEl = ref(null)
 const pagerEl = ref(null)
 const activeColumnName = ref(null)

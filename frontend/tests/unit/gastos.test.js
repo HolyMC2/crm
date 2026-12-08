@@ -713,8 +713,6 @@ describe('gastosEmpleados', () => {
     })
   })
 
-  // ── pages ────────────────────────────────────────────────────────────────
-
   const calls = []
 
   let answers

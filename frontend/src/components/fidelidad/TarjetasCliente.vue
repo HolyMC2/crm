@@ -299,8 +299,7 @@ async function make() {
   }
 }
 
-/** The sheet opens on the tap (a browser blocks a window opened after an
- * await) and is filled once the server answers. */
+/** The sheet opens on the tap (a browser blocks a window opened after an await) and is filled once the server answers. */
 async function printBatch(batch) {
   actionError.value = ''
   const popup = window.open('', '_blank')

@@ -1,17 +1,7 @@
 # Copyright (c) 2026, Doco and contributors
 # For license information, please see license.txt
 
-"""Default public follow-up queues for the deals list.
-
-They are ordinary public CRM View Settings, so managers edit or delete them like
-any other view. A queue is identified by ``crm_seed_key``, never by its label, and
-each key is seeded once: its key is recorded in FCRM Settings
-``deal_queue_seeds_done`` and a queue deleted afterwards is not recreated.
-
-The predicates are the server form of ``frontend/src/utils/dealFollowUp.js``, using
-request-time tokens (crm.api.list_tokens) so a queue stays right past midnight and
-follows the tenant's own stage names.
-"""
+"""Default public follow-up queues for the deals list."""
 
 import json
 
@@ -26,10 +16,9 @@ KEY_PREFIX = "crm.deal_queue."
 
 TASK_SET = ["is", "set"]
 # Before today 00:00. Not ``["<", "@today"]``: Frappe wraps ``<`` on a nullable
-# Datetime in IFNULL(field, '0001-01-01'), so undated tasks would count as overdue;
-# ``between`` on a Datetime never matches NULL and ends at 23:59:59.999999 of its
-# upper day. The lower bound is MariaDB's DATETIME minimum ('0001-01-01' matches
-# nothing there).
+# Datetime in IFNULL, so undated tasks would count as overdue; ``between`` on a
+# Datetime never matches NULL and ends at 23:59:59.999999 of its upper day. The
+# lower bound is MariaDB's DATETIME minimum.
 OVERDUE = ["between", ["1000-01-01", "@today-1"]]
 OPEN = ["in", OPEN_DEAL_STATUSES]
 

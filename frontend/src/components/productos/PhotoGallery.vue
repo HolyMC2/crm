@@ -457,7 +457,6 @@ const input = ref(null)
 const confirming = ref('')
 const sharing = ref(false)
 
-// ── the online store ───────────────────────────────────────────────────────
 const storeOn = computed(() => props.photos.storeOn.value)
 function storable(tile) {
   return (
@@ -514,7 +513,6 @@ function tileLabel(tile) {
     : __('Open photo {0}', [at], CTX)
 }
 
-// ── full screen ─────────────────────────────────────────────────────────
 const viewerWanted = ref(false)
 const viewerOpen = ref(false)
 const editing = ref(false)
@@ -562,7 +560,6 @@ watch(
   },
 )
 
-// ── adding ────────────────────────────────────────────────────────────────
 let principalNext = false
 function pick({ principal = false } = {}) {
   principalNext = principal

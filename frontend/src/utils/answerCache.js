@@ -2,10 +2,7 @@
 // types: a repeated question (a word erased, a filter toggled back, the picker opened
 // again) paints at once. In memory only, so a reload or another person starts empty.
 
-/**
- * A cache of at most `max` answers, each kept `keepMs`. Past the cap the oldest
- * saved answer goes first. `now` is injectable for tests.
- */
+/** A cache of at most `max` answers, each kept `keepMs`. */
 export function answerCache({
   max = 40,
   keepMs = 10 * 60_000,

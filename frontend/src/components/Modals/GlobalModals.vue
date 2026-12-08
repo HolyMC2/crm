@@ -37,8 +37,8 @@ import {
   showChangePasswordModal,
 } from '@/composables/modals'
 
-// Bundle budget (SPEC §4): these open on demand and pull the field layout and
-// the text editor, so they load when first shown, not with every Ventas page.
+// Bundle budget: these open on demand and pull the field layout and the text
+// editor, so they load when first shown, not with every Ventas page.
 const ChangePasswordModal = defineAsyncComponent(
   () => import('@/components/Modals/ChangePasswordModal.vue'),
 )

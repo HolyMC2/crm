@@ -1,7 +1,4 @@
-"""Pure URL classification for the Pendientes entry gate (bench-free tests).
-
-Legacy CRM task lists belong here too: the SPA redirects them to Pendientes,
-so a worker without sales access still reaches the queue instead of a refusal."""
+"""Pure URL classification for the Pendientes entry gate (bench-free tests)."""
 
 import re
 from urllib.parse import urlsplit

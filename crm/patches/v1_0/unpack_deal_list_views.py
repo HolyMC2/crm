@@ -1,17 +1,7 @@
 # Copyright (c) 2026, Doco and contributors
 # For license information, please see license.txt
 
-"""Turn the custom deals page's packed saved views into standard CRM View Settings.
-
-That page (frontend/src/utils/dealViewSettings.js) kept its follow-up queue, search,
-mode, grouping and visible columns as one JSON object in ``kanban_fields``. The
-unified list reads only the standard fields, so each packed view is rewritten into
-filters (with request-time tokens), columns, rows, order_by and group_by.
-
-- The original row is kept verbatim in ``legacy_view_state``.
-- Idempotent: a view with a backup, or without the packed marker, is skipped.
-- Views never written by that page are not touched.
-"""
+"""Turn the custom deals page's packed saved views into standard CRM View Settings."""
 
 import json
 

@@ -1,8 +1,4 @@
-"""Pure URL classification for the account pages: Mi cuenta and Mi perfil (bench-free tests).
-
-Their tabs and sheets ride on the query (``/crm/cuenta?tab=facturacion``, ``?activar=1``),
-so each page is one path.
-"""
+"""Pure URL classification for the account pages: Mi cuenta and Mi perfil (bench-free tests)."""
 
 import re
 from urllib.parse import urlsplit

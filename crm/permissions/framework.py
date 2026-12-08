@@ -1,10 +1,4 @@
-"""Muelle framework capabilities this CRM revision depends on.
-
-A base image without them must never take the whole site down. CRM surfaces
-that rely on filtered history, link titles or shared-document scope fail
-closed; every other request, job, install and migration keeps running and
-logs what is missing.
-"""
+"""Muelle framework capabilities this CRM revision depends on."""
 
 from importlib import import_module
 from urllib.parse import unquote

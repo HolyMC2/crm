@@ -1,9 +1,4 @@
-"""Pure URL classification for the Bancos entry gate (bench-free tests).
-
-/crm/bancos (cards), /crm/bancos/cuenta/<cuenta> (one account), /crm/bancos/conexion/<conexion>
-(one bank login, Bancos conectados), /crm/bancos/catalogo[/<cuenta>] (the account tree, one
-account's ledger), /crm/bancos/balanza and /crm/bancos/deudas (the money plan's debts).
-"""
+"""Pure URL classification for the Bancos entry gate (bench-free tests)."""
 
 import re
 from urllib.parse import urlsplit

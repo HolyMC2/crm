@@ -1,18 +1,7 @@
 # Copyright (c) 2026, Doco and contributors
 # For license information, please see license.txt
 
-"""What a stage or a pipeline reads as in text the server composes.
-
-Server twin of frontend/src/utils/stageLabel.js. Stage names (CRM Deal Status /
-CRM Lead Status IDs) and pipeline names (CRM Pipeline.pipeline_name) are data a
-tenant may rename, so the stored value never changes; only the label drawn for
-the worker is translated:
-- a stage through the catalog while its doctype is a translated doctype (the
-  switch Frappe and the SPA honour); a renamed or custom stage has no catalog
-  entry and comes back unchanged;
-- a pipeline only when it still carries the name CRM's pipeline migration gave
-  it; anything a manager typed reads exactly as typed.
-"""
+"""What a stage or a pipeline reads as in text the server composes."""
 
 import frappe
 from frappe import _

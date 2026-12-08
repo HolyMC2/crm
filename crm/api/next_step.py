@@ -1,10 +1,7 @@
 # Copyright (c) 2026, Doco and contributors
 # For license information, please see license.txt
 
-"""The deal's next step, for Deal 360, the deals list, Hoy and Ctrl+K.
-
-Thin wrappers; the rules live in crm.pipeline.services.next_step.
-"""
+"""The deal's next step, for Deal 360, the deals list, Hoy and Ctrl+K."""
 
 import json
 
@@ -66,12 +63,7 @@ QUEUE_COUNT_CAP = 10
 def queue_counts(
 	base: str | list | None = None, queues: str | dict | None = None, or_filters: str | dict | None = None
 ) -> dict:
-	"""Deals per follow-up queue under the list's current filters, permission-scoped.
-
-	`base` are the list's filters without the queue; `queues` maps a queue key to
-	its own filters (the client's followUpFilters), so the chips and the rows can
-	never disagree.
-	"""
+	"""Deals per follow-up queue under the list's current filters, permission-scoped."""
 	from crm.api.doc import COUNT_NAME
 	from crm.api.list_tokens import resolve_filter_tokens
 

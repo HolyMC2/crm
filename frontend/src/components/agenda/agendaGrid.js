@@ -83,10 +83,7 @@ export function eventDates(event, timeZone) {
   }
 }
 
-/**
- * Timed segments per visible day: an event crossing midnight gives one segment per day.
- * Returns { [date]: [{ event, start, end, before, after }] } with minutes in the day.
- */
+/** Timed segments per visible day: an event crossing midnight gives one segment per day. */
 export function daySegments(events, dates, timeZone) {
   const result = Object.fromEntries(dates.map((date) => [date, []]))
   for (const event of events) {
@@ -116,13 +113,7 @@ export function daySegments(events, dates, timeZone) {
 export const CASCADE_MINUTES = 30
 const MAX_DEPTH = 4
 
-/**
- * Overlap layout for one day, like the familiar calendars. Events that start together
- * (within CASCADE_MINUTES) share the width in columns, and one stretches right over free
- * columns. An event that starts later than that, while another is still on, is drawn on
- * top of it, indented one step (`depth`), so the earlier title stays readable and nobody
- * is squeezed into a sliver. Adds col, cols, span and depth.
- */
+/** Overlap layout for one day, like the familiar calendars. */
 export function layoutDay(segments) {
   const sorted = [...segments].sort(
     (a, b) =>
@@ -188,10 +179,7 @@ export function layoutDay(segments) {
   return out
 }
 
-/**
- * Bars for one row of consecutive dates (a week): each bar spans its visible days and
- * takes the first lane free on all of them. Longer bars first, then earlier.
- */
+/** Bars for one row of consecutive dates (a week): each bar spans its visible days and takes the first lane free on all of them. */
 export function packBars(events, dates, timeZone, { onlyBars = true } = {}) {
   const first = dates[0]
   const last = dates[dates.length - 1]

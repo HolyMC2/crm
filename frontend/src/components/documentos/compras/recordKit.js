@@ -35,14 +35,7 @@ const AJUSTES = import.meta.glob('../../ajustes/ajustes.js')
 const PENDIENTES = import.meta.glob('../../pendientes/RecordPendientes.vue')
 const ASSISTANT = import.meta.glob('../../assistant/useAssistant.js')
 
-/**
- * `doctype`: the record's doctype; `name`: a getter of its name; `title`: a
- * getter of the party or name the worker reads; `changed`: what to run after a
- * tool changed the document (the page reloads its own payload); `modified`: a
- * getter of the page's own `modified`, so the kit follows the page's saves;
- * `pageTools`: a getter of the page's own tools for «⋯» (toolsFor entries:
- * { key, label, icon, allowed, reason, hint }), run by `onPageTool(key)`.
- */
+/** `doctype`: the record's doctype; `name`: a getter of its name; `title`: a getter of the party or name the worker reads; `changed`: what to run after a tool changed the document (the page reloads its own payload); `modified`: a getter of the page's own `modified`, so the kit follows the page's saves; `pageTools`: a getter of the page's own tools for «⋯» (toolsFor entries: { key, label, icon, allowed, reason, hint }), run by `onPageTool(key)`. */
 export function useRecordKit(
   doctype,
   { name, title, changed, modified, pageTools, onPageTool } = {},
@@ -317,7 +310,7 @@ export function useRecordKit(
   }
 
   // After the page painted: the bundle carries Conexiones (get_open_count), so
-  // it must never hold up the page's own first paint (SPEC §6.4 A2).
+  // it must never hold up the page's own first paint.
   onMounted(() => {
     const later =
       globalThis.requestIdleCallback || ((fn) => setTimeout(fn, 200))

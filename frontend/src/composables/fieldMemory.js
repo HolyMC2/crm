@@ -95,8 +95,6 @@ export function rankSuggestions(
   return scored.slice(0, limit).map((r) => r.value)
 }
 
-// ── local copy (per user) ─────────────────────────────────────────────────────
-
 function currentUser() {
   try {
     const m = document.cookie.match(/(?:^|;\s*)user_id=([^;]*)/)
@@ -144,8 +142,6 @@ function rememberLocal(entry, now = Date.now()) {
   all[entry.scope] = rows.slice(0, LOCAL_PER_SCOPE)
   store.value = all
 }
-
-// ── server ────────────────────────────────────────────────────────────────────
 
 const _cache = new Map()
 let _serverDownUntil = 0

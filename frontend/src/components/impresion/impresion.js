@@ -78,8 +78,6 @@ export function findFormat(groups, name) {
   return null
 }
 
-// ── preview scale and zoom ────────────────────────────────────────────────
-
 /** The scale that fits a page `pageWidth` px wide in `width` px (with a margin), never above 1. */
 export function fitScale(width, pageWidth, { margin = 16, max = 1 } = {}) {
   const room = Number(width) - 2 * margin
@@ -109,11 +107,7 @@ export function zoomText(zoom) {
   return `${Math.round((Number(zoom) || 1) * 100)}%`
 }
 
-/**
- * The Vista previa format chips: one per format, Spanish «Estándar», and the
- * format the preview opens with always among them (first when the curated
- * list left it out), so a chip is on from the start.
- */
+/** The Vista previa format chips: one per format, Spanish «Estándar», and the format the preview opens with always among them (first when the curated list left it out), so a chip is on from the start. */
 export function formatChips(formats = [], current = '') {
   const label = (f) => (f.label === 'Standard' ? 'Estándar' : f.label || f.name)
   const chips = formats.map((f) => ({ value: f.name, label: label(f) }))
@@ -125,11 +119,7 @@ export function formatChips(formats = [], current = '') {
   return chips
 }
 
-/**
- * The iframe document for a rendered format: printview's stylesheet, the
- * format's style, the body. No scripts run (the iframe is sandboxed); the
- * body shrinks to the page so its width can be measured and scaled.
- */
+/** The iframe document for a rendered format: printview's stylesheet, the format's style, the body. */
 export function previewDocument({ html, style, css } = {}) {
   const link = css ? `<link rel="stylesheet" href="${escapeAttr(css)}">` : ''
   return `<!DOCTYPE html><html lang="es-MX"><head><meta charset="utf-8">${link}<style>${
@@ -142,8 +132,6 @@ export function previewDocument({ html, style, css } = {}) {
 function escapeAttr(text) {
   return String(text).replace(/&/g, '&amp;').replace(/"/g, '&quot;')
 }
-
-// ── fields a template can print ───────────────────────────────────────────
 
 const FORMATTED = new Set([
   'Currency',
@@ -213,8 +201,6 @@ export function filterFields(fields, query) {
   )
 }
 
-// ── the code editor ───────────────────────────────────────────────────────
-
 export const INDENT = '  '
 
 export function lineCount(text) {
@@ -233,10 +219,7 @@ export function insertAt(text, start, end, snippet) {
   }
 }
 
-/**
- * Tab / Shift+Tab in the editor: a caret gets two spaces (Tab) or loses up to
- * two before it; a selection over lines indents or outdents every line.
- */
+/** Tab / Shift+Tab in the editor: a caret gets two spaces (Tab) or loses up to two before it; a selection over lines indents or outdents every line. */
 export function applyTab(text, start, end, shift = false) {
   const value = String(text ?? '')
   const lineStart = value.lastIndexOf('\n', start - 1) + 1

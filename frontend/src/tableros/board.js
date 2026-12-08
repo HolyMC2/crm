@@ -90,8 +90,6 @@ export function sizeOf(layout) {
   return SIZES.find((s) => s.w === layout?.w && s.h === layout?.h)?.value || ''
 }
 
-// --- the grid ------------------------------------------------------------------
-
 /** grid-layout-plus items for the widgets: { i, x, y, w, h, minW, minH }. */
 export function gridOf(widgets, fitted = {}) {
   return (widgets || []).map((w) => ({
@@ -142,8 +140,6 @@ export function phoneHeight(widget) {
   return rows * ROW_PX
 }
 
-// --- data ------------------------------------------------------------------------
-
 /** The chart a payload draws, with the widget's own kind and title. */
 export function chartFor(widget, payload) {
   const chart = payload?.kind === 'chart' ? payload.chart : null
@@ -186,18 +182,12 @@ export function rowsFor(payload) {
   return null
 }
 
-// --- the chart builder --------------------------------------------------------------
-
 /** doco's own query source: what, how, by what, for the board's period. */
 export const CONSULTA = 'consulta'
 // A preset's own period follows the board's (or the page's): never asked.
 const PERIOD_PARAMS = new Set(['periodo'])
 
-/**
- * A source's params as the editor asks them (doco sources.PARAM_LABELS):
- * chips for its choices, a number with its limits, else text. A param the
- * source does not name in the owner's words stays out.
- */
+/** A source's params as the editor asks them (doco sources.PARAM_LABELS): chips for its choices, a number with its limits, else text. */
 export function paramFields(params) {
   const out = []
   for (const [name, p] of Object.entries(params || {})) {
@@ -243,8 +233,7 @@ export function withParam(params, field, value) {
   return out
 }
 
-/** A new source's params: every choice at its default, so the preview answers
- * at once (a chart of a query is drawn by day, not as one number). */
+/** A new source's params: every choice at its default, so the preview answers at once (a chart of a query is drawn by day, not as one number). */
 export function startParams(params, tipo) {
   let out = {}
   for (const field of paramFields(params))
@@ -254,10 +243,7 @@ export function startParams(params, tipo) {
   return out
 }
 
-// --- operations --------------------------------------------------------------------
-
-/** A widget the page adds from a source: its size by kind; with no x and y
- * the board puts it under everything else. */
+/** A widget the page adds from a source: its size by kind; with no x and y the board puts it under everything else. */
 export function newWidget(tipo, fuente, titulo = '') {
   const size = tipo === 'numero' || tipo === 'nota' ? SIZES[0] : SIZES[1]
   const out = { tipo, titulo, layout: { w: size.w, h: size.h } }
@@ -296,8 +282,6 @@ export function editOps(before, draft) {
     ? [{ op: 'editar', id: before.id, campos }]
     : []
 }
-
-// --- the locked box ----------------------------------------------------------------
 
 /** A path a custom widget may ask the page to open: inside Muelle or the Desk. */
 export function safeOpenPath(value) {
@@ -361,8 +345,6 @@ export function boxDocument(codigo) {
     '</body></html>',
   ].join('')
 }
-
-// --- the assistant ------------------------------------------------------------------
 
 /** The prompt «Pídeselo a Muelle» starts with, about this board. */
 export function askPrompt(board, widget = null) {

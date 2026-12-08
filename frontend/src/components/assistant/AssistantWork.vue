@@ -149,7 +149,6 @@ const receipt = computed(
   () => props.usage || work.usage[turn.value?.id || props.turnId] || null,
 )
 
-// --- open or folded. The steps watched while it ran fold when the answer
 // lands, so the answer is what the person reads first (on a phone the open
 // list pushed it below the fold); an answer's steps stay as the person left
 // them while the sheet closes and opens again.
@@ -187,7 +186,6 @@ watch(
   () => props.live && open.value && reveal(),
 )
 
-// --- the live line's clock, star and words ----------------------------------
 const now = ref(Date.now())
 const mountedAt = Date.now()
 const frame = ref(0)
@@ -237,7 +235,6 @@ function wholeTime(ms) {
   return ms < 60000 ? `${Math.floor(ms / 1000)} s` : durationText(ms)
 }
 
-// --- an answer's line ----------------------------------------------------------
 const summary = computed(() => {
   const steps = model.value.steps.length
   const total =

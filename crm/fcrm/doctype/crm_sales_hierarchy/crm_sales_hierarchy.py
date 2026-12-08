@@ -14,8 +14,7 @@ ROLE_RANK = {"Sales Manager": 0, "Sales User": 1}
 
 
 def role_rank(user: str) -> int | None:
-	"""Hierarchy rank of `user`, or None when they hold neither sales role.
-	Holding both roles ranks as the stronger one (Sales Manager)."""
+	"""Hierarchy rank of `user`, or None when they hold neither sales role."""
 	roles = frappe.get_roles(user)
 	ranks = [rank for role, rank in ROLE_RANK.items() if role in roles]
 	return min(ranks) if ranks else None
@@ -85,9 +84,7 @@ class CRMSalesHierarchy(NestedSet):
 			)
 
 	def validate_rank_against_parent(self):
-		"""A node may not outrank the node it reports to — a Sales Manager can never
-		hang under a Sales User. Group nodes with no linked user carry no rank and
-		are transparent to this check."""
+		"""A node may not outrank the node it reports to — a Sales Manager can never hang under a Sales User."""
 		if not self.user or not self.reports_to:
 			return
 

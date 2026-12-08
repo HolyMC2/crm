@@ -58,8 +58,7 @@ function charge(amount, currency) {
   return Number(amount) > 0 ? money(amount, currency) : tr('no charge')
 }
 
-/** Each range in the worker's words: «Hasta $1,000.00: $150.00»,
- *  «De $1,000.00 a $3,000.00: $80.00», «Más de $3,000.00: sin cargo». */
+/** Each range in the worker's words: «Hasta $1,000.00: $150.00», «De $1,000.00 a $3,000.00: $80.00», «Más de $3,000.00: sin cargo». */
 export function stepLines(steps = [], basedOn = 'net_total', currency = 'MXN') {
   return steps.map((step, index) => {
     const from = index ? steps[index - 1].to : 0
@@ -78,9 +77,7 @@ export function stepLines(steps = [], basedOn = 'net_total', currency = 'MXN') {
   })
 }
 
-/** A rule's ranges as table rows, what each covers and what it charges:
- *  [{ label: «De $1,000.00 a $3,000.00», charge: «$80.00» }]. A fixed rule is
- *  one row «Por compra»; a shape Desk entered reads as ERPNext stores it. */
+/** A rule's ranges as table rows, what each covers and what it charges: [{ label: «De $1,000.00 a $3,000.00», charge: «$80.00» }]. */
 export function rangeRows(rule, currency = rule?.currency || 'MXN') {
   if (!rule) return []
   const basedOn = rule.based_on
@@ -129,8 +126,7 @@ export function chargeSummary(rule, currency = rule?.currency || 'MXN') {
   return `${basisText(rule.based_on)}: ${tr('ranges set in the full form')}`
 }
 
-/** What a list row sums up under the name: how it charges and where it goes,
- *  «3 rangos por monto, a Fletes y acarreos». */
+/** What a list row sums up under the name: how it charges and where it goes, «3 rangos por monto, a Fletes y acarreos». */
 export function ruleShape(rule) {
   const account = rule?.account?.label || ''
   const count = rule?.steps?.length || rule?.ranges?.length || 0
@@ -147,8 +143,7 @@ export function ruleShape(rule) {
   return account ? tr('{0}, to {1}', [shape, account], 'Envios') : shape
 }
 
-/** The row's figure: the fixed charge, or the lowest to the highest charge
- *  of its ranges («$0.00–$150.00»). */
+/** The row's figure: the fixed charge, or the lowest to the highest charge of its ranges («$0.00–$150.00»). */
 export function chargeRange(rule, currency = rule?.currency || 'MXN') {
   if (!rule) return ''
   if (rule.based_on === 'fixed') return money(rule.amount, currency)
@@ -163,8 +158,7 @@ export function chargeRange(rule, currency = rule?.currency || 'MXN') {
     : `${money(low, currency)}–${money(high, currency)}`
 }
 
-/** What a purchase of `value` (subtotal or net weight) pays under these
- *  ranges, read as ERPNext reads them: the first range it falls in. */
+/** What a purchase of `value` (subtotal or net weight) pays under these ranges, read as ERPNext reads them: the first range it falls in. */
 export function chargeFor(steps = [], value) {
   const v = Number(value)
   if (!Number.isFinite(v) || v < 0) return null

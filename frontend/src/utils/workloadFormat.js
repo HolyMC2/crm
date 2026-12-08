@@ -123,7 +123,6 @@ export function safeWorkloadState(value) {
   return result
 }
 
-// ---- URL state ------------------------------------------------------------
 // The queue selection lives in the route query so a link is shareable and Back
 // works. Only non-default keys are written; `unassigned=1` distinguishes the
 // unassigned queue (owner '') from "every owner" (owner null).
@@ -190,7 +189,6 @@ export function sameWorkloadQuery(a, b) {
   return [...keys].every((key) => left[key] === right[key])
 }
 
-// ---- Risk and capacity ----------------------------------------------------
 // One label per person, most urgent first: over capacity, then behind (overdue
 // tasks), then close to the cap. 'ok' only when a cap exists to compare with.
 export function riskLevel(agent, cap) {
@@ -244,7 +242,6 @@ export function rankCandidates(candidates, agents) {
     })
 }
 
-// ---- Site dates -----------------------------------------------------------
 // The API returns naive datetimes already in the site timezone
 // ("YYYY-MM-DD HH:MM:SS[.ffffff]"), and `as_of` is the site's own clock.
 // Comparing those strings directly keeps every judgement in site time.

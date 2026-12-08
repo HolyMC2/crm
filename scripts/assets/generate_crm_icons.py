@@ -1,9 +1,4 @@
-"""Export CRM's vector mark with librsvg (rsvg-convert); no generated artwork.
-
-Run from any directory: python3 scripts/assets/generate_crm_icons.py
-PWA icons have an opaque field and inset artwork for the maskable safe zone.
-Existing splash JPEGs are unreferenced; iOS generates its launch screen from the icon.
-"""
+"""Export CRM's vector mark with librsvg (rsvg-convert); no generated artwork."""
 
 import subprocess
 from pathlib import Path

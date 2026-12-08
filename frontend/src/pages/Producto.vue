@@ -2643,7 +2643,6 @@ const kit = useRecordKit('Item', {
   },
 })
 // ── the bar: its name, whether it sells, its code and group (the kind
-// stays in the hero) ─────────────────────────────────────────────────────
 const chip = computed(() => {
   const item = product.value
   if (item.disabled)
@@ -2656,7 +2655,6 @@ const kindLine = computed(() =>
   [product.value.name, groupPath.value.at(-1)].filter(Boolean).join(' · '),
 )
 // ── the bolt: the hero's actions as icon classes (CSS masks are generated
-// from literal names); «⋯» keeps share, print and the rest ───────────────
 const BOLT_ICONS = {
   price: 'lucide-tag',
   edit: 'lucide-pencil',
@@ -2833,9 +2831,7 @@ function scrollToStores() {
     .getElementById('existencias')
     ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
 }
-/** That store's minimum: the editor for who keeps the catalog, else who sets
- *  it. A store the block does not bring leads to the section. `avisame`:
- *  «Poner mínimo» in «Avísame…» asked for it. */
+/** That store's minimum: the editor for who keeps the catalog, else who sets it. */
 function openMinimum(warehouse, { avisame = false } = {}) {
   if (!reorderStores.value.some((store) => store.warehouse === warehouse))
     return scrollToStores()

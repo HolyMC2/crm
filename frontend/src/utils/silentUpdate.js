@@ -5,12 +5,12 @@ import {
 } from '@/vendor/muelle-shell/live-sync'
 import { toast } from 'frappe-ui'
 
-// Silent update (spec §2.6): @muelle/live-sync moves the tab to a new build at
-// a safe moment (hidden, idle or the next route change), never with typed
-// text, an open dialog or an unsaved draft, and recovers lazy chunks that
-// vanished after a deploy. A prompt only when a vanished chunk cannot be
-// recovered silently (recoverChunk). Components with unsaved in-memory
-// edits or a live call add their own blockers (editSwapBlocker, callSwapBlocker).
+// Silent update: @muelle/live-sync moves the tab to a new build at a safe moment
+// (hidden, idle or the next route change), never with typed text, an open dialog
+// or an unsaved draft, and recovers lazy chunks that vanished after a deploy. A
+// prompt only when a vanished chunk cannot be recovered silently (recoverChunk).
+// Components with unsaved in-memory edits or a live call add their own blockers
+// (editSwapBlocker, callSwapBlocker).
 export function installSwapBlockers() {
   return [
     registerSwapBlocker('muelle-drafts', () =>
@@ -35,14 +35,7 @@ function showNewVersion(target) {
   })
 }
 
-/**
- * A lazy chunk of this tab's build failed to load: the deploy outran the
- * retention of old builds (retain-builds.mjs) or the server is restarting.
- * When it is safe the tab silently reloads the same route. Otherwise the
- * worker's action (Ctrl+K, Alt+H, a page) just did nothing, so say why and
- * offer the reload (CRM program D5) instead of failing silently. Never routes
- * anywhere else: a missing chunk is not a permission problem.
- */
+/** A lazy chunk of this tab's build failed to load: the deploy outran the retention of old builds (retain-builds.mjs) or the server is restarting. */
 export function recoverChunk(watcher, target, notify = showNewVersion) {
   if (reloading) return 'reload'
   // One failure reaches us twice (router.onError and vite:preloadError): the

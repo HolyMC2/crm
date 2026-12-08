@@ -1,11 +1,7 @@
 // Salas text helpers (pure, unit-tested): «@» mentions in the composer, the
 // parts of a message to highlight, and how a thread groups by day and sender.
 
-/**
- * The «@» word the caret is in: { start, query } where `start` is the index of
- * the «@», or null. An «@» counts at the start or after a space or a newline
- * (an email address is not a mention).
- */
+/** The «@» word the caret is in: { start, query } where `start` is the index of the «@», or null. */
 export function mentionQuery(text, caret) {
   const value = String(text || '')
   const end = Math.max(0, Math.min(caret ?? value.length, value.length))
@@ -57,10 +53,7 @@ export function fold(text) {
     .toLowerCase()
 }
 
-/**
- * The message's text as parts: plain runs and the «@Name» of each mentioned
- * person, `me` when it names the reader. Never HTML.
- */
+/** The message's text as parts: plain runs and the «@Name» of each mentioned person, `me` when it names the reader. */
 export function bodyParts(body, mentions = []) {
   const text = String(body || '')
   const names = mentions
@@ -99,11 +92,7 @@ function stamp(at) {
   return Number.isNaN(time) ? 0 : time
 }
 
-/**
- * The thread as rows: a day line where the day changes, and each message with
- * `first` (a new sender block: show the name) and `last` (end of the block:
- * show the time). A system line breaks a block.
- */
+/** The thread as rows: a day line where the day changes, and each message with `first` (a new sender block: show the name) and `last` (end of the block: show the time). */
 export function threadRows(messages = []) {
   const rows = []
   let day = ''
@@ -143,8 +132,6 @@ export function firstUnread(messages = [], lastRead = null) {
   )
 }
 
-// ── people from outside the business (crm.salas.outside) ────────────────────
-
 /** «Proveedor · WhatsApp ••4567», and «sin revisión» when what goes to them is not reviewed. */
 export function outsideLine(person = {}) {
   const way = person.channel === 'Email' ? 'correo' : 'WhatsApp'
@@ -161,11 +148,7 @@ const STATE_WORDS = {
   discarded: 'descartado',
 }
 
-/**
- * What became of a message sent outside, one line per state: «Para el cliente
- * y Refacciones López · en Por aprobar». `outside` is the message's
- * { people: [{ name, state, reason }], customer: { state, reason } | null }.
- */
+/** What became of a message sent outside, one line per state: «Para el cliente y Refacciones López · en Por aprobar». */
 export function outsideStates(outside) {
   if (!outside) return []
   const groups = new Map()

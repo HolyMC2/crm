@@ -1,13 +1,4 @@
-"""Transcript sends to a natively governed customer go through the durable outbox.
-
-frappe_whatsapp asks `governing_conversation` before any Meta request. When a
-native conversation exists for the exact account and recipient, the WhatsApp
-Message row stays as the transcript and `queue_transcript` freezes the payload
-the legacy path would have posted into a CRM Outbound Intent. Every other send
-keeps the legacy path. `project_transcript` mirrors intent state back onto the
-row, and writes a row for accepted intents that had none (Conversaciones
-replies, bot replies), so every thread, preview and summary sees one history.
-"""
+"""Transcript sends to a natively governed customer go through the durable outbox."""
 
 import json
 from contextlib import ExitStack, contextmanager
@@ -116,11 +107,7 @@ def reason_message(code, owner=None):
 
 
 def governing_conversation(account, peer):
-	"""The native conversation that governs this send, else None (legacy path).
-
-	Demo accounts keep their simulated transport. Recipients are matched exactly,
-	like the transport fence, so no two customers can share a conversation.
-	"""
+	"""The native conversation that governs this send, else None (legacy path)."""
 	if not isinstance(peer, str) or not account or (account.get("mode") or "Live") != "Live":
 		return None
 	if not all(frappe.db.exists("DocType", d) for d in (control.DOCTYPE, outbox.DOCTYPE)):
@@ -144,13 +131,7 @@ def _peer_candidates(number):
 
 
 def governing_peers(account, number):
-	"""Every (conversation, exact peer) governing a send to `number`, in alias order.
-
-	Previews and producers resolve the recipient here, so the peer they use is
-	the one `queue_transcript` will match: international digits, with Mexico's
-	52/521 mobile alias as the only alternative spelling. Two alias spellings can
-	each have a conversation; the caller picks one by its own window evidence.
-	"""
+	"""Every (conversation, exact peer) governing a send to `number`, in alias order."""
 	found = []
 	for peer in _peer_candidates(number):
 		name = governing_conversation(account, peer)
@@ -166,15 +147,7 @@ def governing_peer(account, number):
 
 
 def open_first_contact(account, peer, actor, send_key):
-	"""The conversation for a person's first document to a customer who never wrote.
-
-	doco's document-send worker calls it as the sender, inside the transaction that
-	inserts the template message, so a refused send leaves no conversation behind.
-	A new conversation starts owned by `actor` (recorded as a `take`), which is what
-	`queue_transcript` would do for a reply to an unowned one; an existing one is
-	returned unchanged and its ownership rules apply. None when this account cannot
-	have a native conversation (demo transport, no outbox): the caller refuses.
-	"""
+	"""The conversation for a person's first document to a customer who never wrote."""
 	if not isinstance(peer, str) or not account or (account.get("mode") or "Live") != "Live":
 		return None
 	if not all(frappe.db.exists("DocType", d) for d in (control.DOCTYPE, outbox.DOCTYPE)):
@@ -190,12 +163,7 @@ def open_first_contact(account, peer, actor, send_key):
 
 
 def control_preview(name, actor):
-	"""What a person's send into this conversation would meet, without changing it.
-
-	Returns {"state", "owner", "owner_name", "action"} where action is None (the
-	send may proceed), "take" (unowned human conversation: the actor must take it
-	explicitly first) or the refusal code `queue_transcript` would raise.
-	"""
+	"""What a person's send into this conversation would meet, without changing it."""
 	doc = control._load(name)
 	try:
 		control._authorize(doc, actor, write=True)
@@ -215,11 +183,7 @@ def control_preview(name, actor):
 
 @contextmanager
 def person_reply():
-	"""Wrap a composer endpoint: its send is a person's reply and follows ownership.
-
-	An outer declaration wins, so an approval flow that reuses a composer
-	function stays an automated notice.
-	"""
+	"""Wrap a composer endpoint: its send is a person's reply and follows ownership."""
 	token = _SEND_MODE.set("person") if _SEND_MODE.get() is None else None
 	try:
 		yield
@@ -265,11 +229,7 @@ def _generic_message_write():
 
 
 def _origin():
-	"""A person's reply follows ownership; automated and approved notices do not.
-
-	Provenance fields are ignored: they default to Human and a client can write
-	them. A generic write of the message itself is always a person's reply.
-	"""
+	"""A person's reply follows ownership; automated and approved notices do not."""
 	user = frappe.session.user
 	if user not in (None, "", "Guest") and (_generic_message_write() or _SEND_MODE.get() == "person"):
 		return "Human", user
@@ -300,11 +260,7 @@ def _control_refusal(conversation, origin, actor):
 
 
 def queue_transcript(row, account, payload):
-	"""Freeze one transcript send into an intent; refuse with an actionable reason.
-
-	Runs in the producer's transaction, after the row has its name. A refusal
-	raises, which aborts the row exactly like a failed legacy send did.
-	"""
+	"""Freeze one transcript send into an intent; refuse with an actionable reason."""
 	name = governing_conversation(account, payload.get("to"))
 	if not name:
 		return None
@@ -398,11 +354,7 @@ def queue_transcript(row, account, payload):
 
 
 def requeue_transcript(row):
-	"""Send an existing transcript row again through its own intent.
-
-	Returns False when the row has no intent yet. A send that may already have
-	reached the customer (accepted, unknown) or was cancelled is not repeated.
-	"""
+	"""Send an existing transcript row again through its own intent."""
 	name = (
 		frappe.db.get_value(outbox.DOCTYPE, {"transcript_message": row.name}, "name")
 		if _bridge_ready()
@@ -497,11 +449,7 @@ def _insert_projection(doc, name):
 
 
 def native_states(rows):
-	"""Intent state for transcript rows still in flight or refused, one query.
-
-	Rows are the thread's own WhatsApp Message dicts; each matching row gets a
-	`native` entry the composer uses for its status, Reintentar and Cancelar.
-	"""
+	"""Intent state for transcript rows still in flight or refused, one query."""
 	if not rows or not _bridge_ready():
 		return rows
 	pending = {"Queued", "Sending", "failed", "unknown"}
@@ -512,7 +460,7 @@ def native_states(rows):
 		name[len(PROJECTED_PREFIX) :]: name for name in candidates if name.startswith(PROJECTED_PREFIX)
 	}
 	# A plain read: the thread reloads while the dispatcher holds this intent's
-	# lock, and a locking read here deadlocks against it (09-15 inbox lesson).
+	# lock, and a locking read here deadlocks against it.
 	intents = frappe.db.sql(
 		"""SELECT i.name, i.transcript_message, i.state, i.reason_code, i.attempts,
             i.provider_message_id, i.origin, i.actor_user, c.human_owner
@@ -565,11 +513,7 @@ def _bridge_ready():
 def thread_control(
 	reference_doctype: str, reference_name: str, phone: str, whatsapp_account: str | None = None
 ):
-	"""Who handles this customer's native conversation, for the thread's strip.
-
-	None when no native conversation governs the number: sends then use the
-	legacy path and there is no ownership to show.
-	"""
+	"""Who handles this customer's native conversation, for the thread's strip."""
 	from crm.api.conversation_threads import _detail
 	from crm.api.whatsapp import validate_access
 

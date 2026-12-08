@@ -1,16 +1,5 @@
 # ci: shell-apis
-"""One shell boot for every Muelle route; providers never grant access.
-
-A module whose builder raises degrades to «unavailable»; the shell still boots.
-
-DD18: each worker's bottom bar and boot copy come from their puesto, roles and permissions.
-
-The palette reaches what Desk reaches (Shell E7, DE9): reports, workspaces, pages, dashboards
-and the forms only Desk opens, as Desk lists them for this user; Documentos recents only while
-readable.
-
-Más places: what other apps offer outside the SPA (`muelle_more_places`), checked and bounded.
-"""
+"""One shell boot for every Muelle route; providers never grant access."""
 
 import re
 import sys
@@ -864,7 +853,7 @@ class TestShellBoot(TestCase):
 			self.assertTrue(agenda["reason"])
 
 	def test_a_doco_whose_agenda_has_no_sources_leaves_the_agenda_off_and_the_shell_up(self):
-		# crm updated before doco: doco.agenda.api imports but has no `sources` (CI image, 2026-11-08).
+		# crm updated before doco: doco.agenda.api imports but has no `sources`.
 		self._skip_without_agenda()
 		import doco.agenda.api as agenda_api
 
@@ -1218,10 +1207,7 @@ class TestRecentDeals(TestCase):
 
 @skipIf(not HAS_FRAPPE, "Frappe integration dependency is not installed")
 class TestInmobiliariaModule(TestCase):
-	"""INMO-SH: the real-estate app's shell screens are a module only where the app is installed.
-
-	`frappe.get_installed_apps` is patched only around the provider itself: boot's other providers
-	load every installed app's hooks, and this site has no inmobiliaria to load."""
+	"""INMO-SH: the real-estate app's shell screens are a module only where the app is installed."""
 
 	def setUp(self):
 		self.previous = frappe.session.user

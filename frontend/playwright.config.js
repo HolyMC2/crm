@@ -1,6 +1,4 @@
-// =============================================================================
 // Playwright e2e harness — CRM SPA "social" surface (W6 B5-prep foundation)
-// =============================================================================
 // This is the shared harness Wave B spec-writers build on. It runs the built SPA
 // LIVE (lab), it does not mock. Read this header before adding a spec.
 //
@@ -30,7 +28,6 @@
 //   W6_EVIDENCE_DIR   optional; where shot() writes PNGs (default test-results/evidence)
 // Provide them via shell export or a gitignored .env. Frappe's `sid` is HttpOnly, so
 // helpers log in server-side (page.request) — JS cookie injection can't set it.
-// =============================================================================
 
 import { defineConfig } from '@playwright/test'
 

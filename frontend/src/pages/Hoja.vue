@@ -268,7 +268,6 @@ const share = reactive({ mounted: false, open: false })
 const rename = reactive({ open: false, title: '' })
 const changeList = computed(() => changeRows(sheet.value))
 
-// --- the editor ---------------------------------------------------------------
 let editor = null
 let timer = null
 let dirty = false
@@ -434,7 +433,6 @@ async function saveWhole() {
   }
 }
 
-// --- the sheet ------------------------------------------------------------------
 async function load({ quiet = false } = {}) {
   if (!name.value) return
   if (!quiet) loading.value = true
@@ -559,7 +557,6 @@ function when(at) {
   return at ? formatDateTime(at) : ''
 }
 
-// --- the assistant ------------------------------------------------------------------
 useAssistantContext(() => sheetContext(sheet.value))
 
 async function ask() {
@@ -568,7 +565,6 @@ async function ask() {
   if (!opened) toast.error('El asistente no está disponible para tu usuario.')
 }
 
-// --- live: Muelle's (or a coworker's) change, replayed in place ----------------------
 // (docs/HOJAS.md §8). A gap or a change too big to travel opens the sheet again.
 const socket = getCurrentInstance()?.appContext.config.globalProperties.$socket
 async function onRemote(event) {
@@ -602,7 +598,6 @@ function showNote(text) {
   noteTimer = setTimeout(() => (note.value = ''), 12000)
 }
 
-// --- presence: where everyone is ----------------------------------------------------
 let lastCell = null
 let presenceTimer = null
 function onSelect(celda) {

@@ -1,15 +1,4 @@
-"""API inbox channel: a CRM Integration that brings another channel into the CRM inbox.
-
-Inbound: the connection's user posts customer messages (crm.api.integration.channel_message);
-each becomes an immutable CRM Channel Message in an exact ("API", channel account, contact id)
-conversation, so ownership, take/release/close and history work as for WhatsApp or Webchat.
-
-Outbound: replies written in the inbox go through the CRM outbox like every channel. This
-module is the transport adapter (hooks `crm_channel_adapters`): dispatch stores the reply and
-queues a signed `message.created` (direction «out») to the channel's own webhook, where n8n
-delivers it. «Accepted» means handed to the connection; n8n may report delivered/read/failed
-back through crm.api.integration.channel_status.
-"""
+"""API inbox channel: a CRM Integration that brings another channel into the CRM inbox."""
 
 import hashlib
 import json
@@ -52,9 +41,6 @@ def _insert(values):
 	doc.flags.crm_channel_service = WRITE_TOKEN
 	doc.insert(ignore_permissions=True)
 	return doc
-
-
-# ---------------------------------------------------------------- inbound
 
 
 def receive(connection_name, peer_id, text, external_id, sender_name=None):
@@ -135,9 +121,6 @@ def report_status(connection_name, message, status):
 			"message.updated", DOCTYPE, row.name, version="status:" + status, context={"status": status}
 		)
 	return {"message": row.name, "status": status}
-
-
-# ---------------------------------------------------------------- outbox adapter
 
 
 def send_ready(provider):

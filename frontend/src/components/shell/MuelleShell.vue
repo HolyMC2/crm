@@ -597,7 +597,7 @@ const commandBarVisible = computed(
 
 // Phone header hides on scroll down and returns on scroll up. Only vertical
 // scrolls of the page's own scrollers count (chip rows scroll sideways).
-const HEADER_HEIGHT = 64 // AppBar's min-h-16 (tests/unit/muelleUiLook.test.js keeps the two in step)
+const HEADER_HEIGHT = 64
 const headerHeight = HEADER_HEIGHT
 const headerHidden = ref(false)
 const lastScroll = new WeakMap()
@@ -773,9 +773,9 @@ useLetterHints({ router })
 usePresence()
 // «Pregúntale a Muelle» doors (E7): the boot asks shell_api.status once, so
 // the rail item, the AppBar icon and ⌘J show or act only for a worker who has
-// the assistant; nothing else of it loads until a door opens it (SPEC §4
-// route budget). The last answer shows them at once and the check waits for
-// the first screen. The key checks that answer before it closes any layer.
+// the assistant; nothing else of it loads until a door opens it. The last
+// answer shows them at once and the check waits for the first screen. The key
+// checks that answer before it closes any layer.
 watch(
   shellBoot,
   (booted) => {

@@ -1,23 +1,4 @@
-"""Native Frappe lifecycle, SQL scope, immutable history and idempotent offers.
-
-Two real connections with an intentionally stale MariaDB read view.
-
-Run on the disposable native test site. This separate class commits only its
-synthetic fixture and cleans it afterwards; no IntegrationTestCase outer lock.
-
-Full-graph native ERP fixtures; no mocked quotation, ItemPrice or financial calculation.
-
-Requires normal same-site ERP CRM custom fields to have been installed in the
-disposable site before the test transaction (enabling ERPNext CRM Settings).
-
-Native canonical tasks, immutable revision stops, actor scope and takeover.
-
-Customer links for issued offers: token capability, exposure contract and guest actions.
-
-Plain-Python financial boundary tests; no Frappe or provider doubles.
-
-The assistant's read-only role and the administrator read every offer; writes follow the deal.
-"""
+"""Native Frappe lifecycle, SQL scope, immutable history and idempotent offers."""
 
 import json
 import secrets
@@ -328,13 +309,7 @@ class TestOfferConcurrency(TestCase):
 		frappe.db.commit()  # nosemgrep: remove only this test's committed fixture
 
 	def race(self, writer_action, reader_action):
-		"""Retain an aborted request, then model one explicit caller retry.
-
-		MariaDB snapshot isolation can refuse a current locking read with 1020;
-		Frappe exposes that as QueryDeadlockError. The HTTP boundary rolls back,
-		and Offers retains the exact command for the user's Retry action. This
-		does not install or imply an automatic retry in the API or a scheduler.
-		"""
+		"""Retain an aborted request, then model one explicit caller retry."""
 		site, sites_path = frappe.local.site, frappe.local.sites_path
 		locked, snapshot = Event(), Event()
 		snapshot_isolation = bool(frappe.db.sql("SELECT @@innodb_snapshot_isolation")[0][0])
@@ -947,12 +922,7 @@ class TestOfferFollowUp(OfferFixture, IntegrationTestCase):
 
 
 class TestOfferFollowUpConcurrency(TestCase):
-	"""Manual restart after a rejected worker attempt, not automatic scheduling.
-
-	The shared race helper fully aborts/closes a stale request before one fresh
-	caller invocation. These tests prove recovery of the same pinned obligation;
-	deployment of an owning runtime's retry policy remains outside this module.
-	"""
+	"""Manual restart after a rejected worker attempt, not automatic scheduling."""
 
 	race = TestOfferConcurrency.race
 
@@ -1038,8 +1008,6 @@ class TestOfferShare(OfferFixture, IntegrationTestCase):
 	def as_guest(self):
 		frappe.set_user("Guest")
 
-	# Token lifecycle --------------------------------------------------------
-
 	def test_draft_cannot_be_shared_and_issued_link_is_stable_until_rotated(self):
 		draft = self.draft()
 		with self.assertRaises(frappe.ValidationError):
@@ -1086,8 +1054,6 @@ class TestOfferShare(OfferFixture, IntegrationTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			offers.reply_to_customer(other_issued["name"], "hello")
 		self.assertTrue(offers.get_share_state(issued["name"])["url"])
-
-	# Exposure contract -------------------------------------------------------
 
 	def test_public_view_keys_are_frozen_and_hold_no_internal_fields(self):
 		issued, state = self.shared()
@@ -1154,8 +1120,6 @@ class TestOfferShare(OfferFixture, IntegrationTestCase):
 		frappe.local.form_dict = frappe._dict(token="unknown-token-unknown-token-unknown")
 		with self.assertRaises(frappe.DoesNotExistError):
 			crm_offer.get_context(frappe._dict())
-
-	# Guest decisions ----------------------------------------------------------
 
 	def test_customer_accepts_with_typed_name_once_and_seller_sees_it(self):
 		issued, state = self.shared()
@@ -1273,8 +1237,6 @@ class TestOfferShare(OfferFixture, IntegrationTestCase):
 		self.assertEqual(seen["url"], "")
 		self.assertEqual(offers.get_share_state(issued["name"])["url"], state["url"])
 
-	# Messages and views ---------------------------------------------------------
-
 	def test_messages_round_trip_without_exposing_internal_deal_comments(self):
 		issued, state = self.shared()
 		token = token_of(state)
@@ -1331,8 +1293,6 @@ class TestOfferShare(OfferFixture, IntegrationTestCase):
 		self.assertEqual(
 			str(frappe.db.get_value("CRM Offer", issued["name"], "modified")), str(issued["modified"])
 		)
-
-	# Rate limits ------------------------------------------------------------------
 
 	def test_writes_are_rate_limited_per_token(self):
 		_issued, state = self.shared()

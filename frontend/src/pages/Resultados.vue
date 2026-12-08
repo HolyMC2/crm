@@ -858,7 +858,6 @@ function applyRange() {
   update({ periodo: 'rango', desde, hasta })
 }
 
-// --- the views --------------------------------------------------------------------
 // Muelle's three, then the person's Tableros. The account's «Abrir siempre en
 // esta vista» wins over this device's last one; a link's `vista` over both.
 const tablerosOn = ref(false)
@@ -920,7 +919,6 @@ function addBoard(view) {
   ]
 }
 
-// --- Muelle's views: the Resultados cards, laid out -------------------------------
 const present = computed(() => (loaded.value ? new Set(order.value) : null))
 const builtinWidgets = computed(() =>
   vistaWidgets(builtin.value, present.value),
@@ -959,7 +957,6 @@ const builtinDatos = computed(() =>
   ),
 )
 
-// --- a view of one's own: a Tablero, read with the page's period and filters -----
 const {
   board,
   datos,
@@ -1042,9 +1039,7 @@ const canPersonalize = computed(
 )
 const forking = ref(false)
 
-/** «Personalizar»: Muelle's view becomes the person's own copy (or reopens
- * the one they made); someone else's view becomes their copy; their own view
- * opens for changes. */
+/** «Personalizar»: Muelle's view becomes the person's own copy (or reopens the one they made); someone else's view becomes their copy; their own view opens for changes. */
 async function personalize() {
   const b = builtin.value
   if (b) {
@@ -1086,7 +1081,6 @@ function startAdding() {
   openSheet(null)
 }
 
-// --- the view's own actions ----------------------------------------------------------
 const versions = reactive({ mounted: false, open: false })
 const library = reactive({ mounted: false, open: false })
 const share = reactive({ mounted: false, open: false })
@@ -1269,7 +1263,6 @@ const viewMenu = computed(() => {
   return items
 })
 
-// --- the assistant: it edits the view on screen -------------------------------------
 useAssistantContext(() =>
   !builtin.value && board.value
     ? { doctype: 'Tablero', name: board.value.name, title: board.value.title }
@@ -1287,11 +1280,9 @@ async function ask(widget = null) {
     toast.error(__('The assistant is not available for your user.', null, CTX))
 }
 
-// --- the cards board -----------------------------------------------------------------
 // The board's last answer paints at once on a visit or a period change, with
 // the time it was read; the read replaces it.
-/** The cards board's query: the page's state without the view (one board
- * answers every view). */
+/** The cards board's query: the page's state without the view (one board answers every view). */
 function cardsQuery() {
   const query = { ...state.value }
   delete query.vista

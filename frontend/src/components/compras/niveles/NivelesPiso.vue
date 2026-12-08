@@ -381,7 +381,6 @@ async function createMove(row, source, target) {
   }
 }
 
-// ---- «Contar» ----------------------------------------------------------------
 const countMounted = ref(false)
 const countOpen = ref(false)
 const counting = ref(null)

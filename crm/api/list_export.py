@@ -1,12 +1,7 @@
 # Copyright (c) 2026, Doco and contributors
 # For license information, please see license.txt
 
-"""List export that sees exactly what the list sees.
-
-Rows come from ``frappe.get_list`` with the list's resolved filter tokens and the
-user's own permissions; virtual ``_v_*`` columns are filled by the same providers as
-``crm.api.doc.get_data``. Headers are the column labels.
-"""
+"""List export that sees exactly what the list sees."""
 
 import csv
 import io
@@ -130,11 +125,7 @@ def build_export(
 
 
 def _columns(doctype, fields) -> list[tuple[str, str]]:
-	"""(key, header) pairs the user may export, in the order asked.
-
-	Native fields the user cannot read (permlevel) and virtual keys no installed
-	provider offers are left out rather than exported empty.
-	"""
+	"""(key, header) pairs the user may export, in the order asked."""
 	meta = frappe.get_meta(doctype)
 	permitted = set(get_permitted_fields(doctype, permission_type="read"))
 	masked = {field.fieldname for field in meta.get_masked_fields()}
@@ -161,10 +152,7 @@ def _columns(doctype, fields) -> list[tuple[str, str]]:
 
 
 def _merge(filters, extra, overwrite=True):
-	"""AND two filter sets, whichever of the dict/list forms they use.
-
-	Two dicts merge like get_data's ``filters.update(default_filters)``.
-	"""
+	"""AND two filter sets, whichever of the dict/list forms they use."""
 	if not extra:
 		return filters
 	if not filters:

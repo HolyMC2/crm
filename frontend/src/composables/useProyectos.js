@@ -172,8 +172,6 @@ export function sectionsOf(rows = [], today = '') {
   }))
 }
 
-// ── cronograma ──────────────────────────────────────────────────────────────
-
 function utc(day) {
   return Date.parse(`${day}T00:00:00Z`)
 }
@@ -197,12 +195,7 @@ function monthLabel(day) {
 export const DAY_WIDTH = 28
 export const MIN_DAYS = 14
 
-/**
- * The timeline (Gantt) of a project, as plain numbers for a CSS grid: the days
- * from the earliest start to the latest end (at least two weeks), one bar per
- * dated pendiente from its start day (or its due day) to its due day, the
- * project's own span, today's offset and the rows that have no day yet.
- */
+/** The timeline (Gantt) of a project, as plain numbers for a CSS grid: the days from the earliest start to the latest end (at least two weeks), one bar per dated pendiente from its start day (or its due day) to its due day, the project's own span, today's offset and the rows that have no day yet. */
 export function ganttModel(
   rows = [],
   project = null,
@@ -318,8 +311,6 @@ export function ganttScroll(model, dayWidth = DAY_WIDTH) {
     0
   return Math.max(0, anchor - 2 * dayWidth)
 }
-
-// ── api ─────────────────────────────────────────────────────────────────────
 
 export async function proyectosApi(method, args = {}) {
   return call(`doco.proyectos.api.${method}`, args)

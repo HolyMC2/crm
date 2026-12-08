@@ -158,8 +158,7 @@ export function walkOf(rows = [], { now = new Date() } = {}) {
     }))
 }
 
-/** The product record, remembering the list it was opened from; a template
- * opened from a search keeps that search for its variants («vq»). */
+/** The product record, remembering the list it was opened from; a template opened from a search keeps that search for its variants («vq»). */
 export function productRoute(row, list, search = '') {
   const query = list ? { list } : {}
   if (row.variants && search) query.vq = search
@@ -184,8 +183,7 @@ export function visibleRows(rows, open, limit = 5) {
   return open ? list : list.slice(0, limit)
 }
 
-/** Where a document of a movement or sale opens: the shell's own page for
- * purchases, the Desk form for everything else. */
+/** Where a document of a movement or sale opens: the shell's own page for purchases, the Desk form for everything else. */
 export function documentLink(doctype, name) {
   if (!doctype || !name) return null
   if (doctype === 'Purchase Order')
@@ -312,11 +310,7 @@ export function pricePayload(rows, drafts, acknowledged = {}) {
   return { prices, expected, acknowledged: ack }
 }
 
-/**
- * What a new price leaves over the cost: the last purchase cost, else the
- * valuation. Cost is per stock unit, so a list priced per another unit gets
- * no margin rather than a wrong one.
- */
+/** What a new price leaves over the cost: the last purchase cost, else the valuation. */
 export function priceMargin(row, value, cost) {
   const base = Number(cost?.last_cost || cost?.valuation_rate || 0)
   const next = Number(value)
@@ -403,11 +397,7 @@ function barcodeRows(list) {
     .filter((row) => row.barcode)
 }
 
-/** «Actualizar y comparar»: the newer version is the base and only the
- *  worker's own edits (against the version they opened) go on top of it.
- *  Barcodes merge by code, so a row someone else added is never dropped.
- *  `changes` lists what someone else changed; `conflict` marks a field both
- *  changed, kept as the worker's until they choose theirs. */
+/** «Actualizar y comparar»: the newer version is the base and only the worker's own edits (against the version they opened) go on top of it. */
 export function rebaseEdit(before, form, latest) {
   const next = {}
   const changes = []
@@ -459,8 +449,7 @@ export function rebaseEdit(before, form, latest) {
   return { form: next, changes }
 }
 
-/** The unit a price link asks for (`uom=`, e.g. from a «Caja» line). Prices
- *  here change per stock unit only, so another unit never auto-opens them. */
+/** The unit a price link asks for (`uom=`, e.g. from a «Caja» line). */
 export function priceUnit(query, item) {
   const stock = item?.stock_uom || ''
   const requested =
@@ -488,7 +477,6 @@ export function recordPath(item) {
   return `/crm/productos/${encodeURIComponent(item)}`
 }
 
-// ── alta: Nuevo producto (`/productos/nuevo`) ────────────────────────────
 // The minimum to sell a product: name, group and price. Photo, labels and
 // stock come next, on the record; Doco assigns the code.
 const RATE_MAX = 10000000
@@ -503,9 +491,7 @@ function trimmed(value, max = 140) {
   return typeof value === 'string' ? value.trim().slice(0, max) : ''
 }
 
-/** The form's first values. `nombre` is the search that found nothing (all
- *  digits make it a code, not a name); `codigo` is a barcode from Escáner;
- *  `grupo` keeps the group of the product just created. */
+/** The form's first values. */
 export function newItemDraft(query = {}) {
   const search = trimmed(query.nombre)
   const code = /^\d{6,}$/.test(search)
@@ -519,9 +505,7 @@ export function newItemDraft(query = {}) {
   }
 }
 
-/** Typed money, es-MX or en-US: «1250», «1250,50», «1,250.50», «1.250,5».
- *  The last separator is the decimal point when one or two digits follow it;
- *  otherwise every separator is a thousands mark. null when it is not a number. */
+/** Typed money, es-MX or en-US: «1250», «1250,50», «1,250.50», «1.250,5». */
 export function parseRate(value) {
   const text = String(value ?? '').replace(/\s/g, '')
   if (!/^\d+([.,]\d+)*$/.test(text)) return null
@@ -558,8 +542,7 @@ export function newItemPriceLabel(currency) {
     : tr('Selling price', null, CTX)
 }
 
-/** Why «Nuevo producto» is closed to this worker: the server says why and
- *  whom to ask (no item permission, no price permission, no selling list). */
+/** Why «Nuevo producto» is closed to this worker: the server says why and whom to ask (no item permission, no price permission, no selling list). */
 export function newItemRefusal(boot) {
   return (
     plain(boot?.create_reason) ||
@@ -567,8 +550,7 @@ export function newItemRefusal(boot) {
   )
 }
 
-/** The `create_item` call: the trimmed form, the price as a number, and the
- *  request id a retry sends again, so a second send creates nothing. */
+/** The `create_item` call: the trimmed form, the price as a number, and the request id a retry sends again, so a second send creates nothing. */
 export function newItemPayload(form, requestId) {
   const data = {
     item_name: trimmed(form.item_name),
@@ -582,7 +564,6 @@ export function newItemPayload(form, requestId) {
   return { request_id: requestId, data }
 }
 
-// ── Mínimos por tienda (Shell SPEC §6 DD9) ───────────────────────────────
 // ERPNext's reorder level and reorder quantity per store (the Item's Item
 // Reorder rows): the minimum that «Avísame cuando baje» follows, and how much
 // to order when a store is short. Doco reads them into the record's
@@ -600,10 +581,7 @@ function reorderValue(value) {
 // Doco refuses a minimum or a quantity above this.
 const REORDER_MAX = 1e9
 
-/** A typed minimum or quantity: '' is 0; 0 or more with up to 3 decimals;
- *  null when it is not one (a sign, letters, a 4th decimal, too big). The
- *  page shows quantities es-MX style, so «1,000» and «1,000.5» group
- *  thousands; any other comma is the decimal point («2,5» is 2.5). */
+/** A typed minimum or quantity: '' is 0; 0 or more with up to 3 decimals; null when it is not one (a sign, letters, a 4th decimal, too big). */
 export function reorderNumber(value) {
   let text = String(value ?? '').replace(/\s/g, '')
   if (!text) return 0
@@ -634,8 +612,7 @@ const WATCH_STATES = {
   pausado: { label: 'Alert paused', theme: 'orange' },
 }
 
-/** The store's state chip ({ key, label, theme }), or null for a state the
- *  page does not know. */
+/** The store's state chip ({ key, label, theme }), or null for a state the page does not know. */
 export function minimumState(store) {
   const chip = MINIMUM_STATES[store?.state]
   if (!chip) return null
@@ -657,8 +634,7 @@ export function watchChip(watch) {
   }
 }
 
-/** How much «Pedir» stands for: Doco's suggestion while the store is short,
- *  else the quantity set to order (0 when there is none). */
+/** How much «Pedir» stands for: Doco's suggestion while the store is short, else the quantity set to order (0 when there is none). */
 export function minimumOrder(store) {
   const suggested = reorderValue(store?.suggested_qty)
   return suggested > 0 ? suggested : reorderValue(store?.reorder_qty)
@@ -678,10 +654,7 @@ export function minimumLine(store) {
   return parts.join(' · ')
 }
 
-/** «Quedan 6 contando lo reservado y lo que viene en camino.»: the projected
- *  quantity (on hand + on order − reserved, what ERPNext compares with the
- *  minimum) when it is not what is on hand; '' when they are the same or a
- *  number is missing (a store the worker's stock read does not reach). */
+/** «Quedan 6 contando lo reservado y lo que viene en camino.»: the projected quantity (on hand + on order − reserved, what ERPNext compares with the minimum) when it is not what is on hand; '' when they are the same or a number is missing (a store the worker's stock read does not reach). */
 export function projectionLine(store) {
   const projected = store?.projected_qty
   const actual = store?.actual_qty
@@ -708,9 +681,7 @@ function requestTypeLabel(type) {
   return label ? label() : String(type || '')
 }
 
-/** «Traslado (mín. 3, pedir 6), …»: the store's other ERPNext reorder rules
- *  (`other_rows`, another request type ERPNext also runs), read only; '' with
- *  none. */
+/** «Traslado (mín. 3, pedir 6), …»: the store's other ERPNext reorder rules (`other_rows`, another request type ERPNext also runs), read only; '' with none. */
 export function otherRules(store) {
   return (store?.other_rows || [])
     .map((row) => {
@@ -722,17 +693,13 @@ export function otherRules(store) {
     .join(', ')
 }
 
-/** «Esta tienda también tiene otras reglas: Traslado (mín. 3, pedir 6).», or ''
- *  when the store has no other rule. */
+/** «Esta tienda también tiene otras reglas: Traslado (mín. 3, pedir 6).», or '' when the store has no other rule. */
 export function otherRulesLine(store) {
   const rules = otherRules(store)
   return rules ? tr('This store also has other rules: {0}.', [rules], CTX) : ''
 }
 
-/** What a store's row offers about its minimum, in this order: «Reordenar»
- *  (short, with a suggestion, for who may buy), «Avísame» or «Quitar aviso»
- *  (the worker's own watch), «Poner mínimo» (none yet, for who keeps the
- *  catalog). */
+/** What a store's row offers about its minimum, in this order: «Reordenar» (short, with a suggestion, for who may buy), «Avísame» or «Quitar aviso» (the worker's own watch), «Poner mínimo» (none yet, for who keeps the catalog). */
 export function minimumActions(
   store,
   { canEdit = false, canPurchase = false } = {},
@@ -751,10 +718,7 @@ export function minimumActions(
   return actions
 }
 
-/** What stops a store's typed minimum from being saved ({ level?, qty? }),
- *  in the words Doco refuses it with: numbers of 0 or more, an amount to
- *  order needs a minimum, and a minimum needs its amount to order (ERPNext
- *  keeps no reorder level without one), said with the store's name. */
+/** What stops a store's typed minimum from being saved ({ level?, qty? }), in the words Doco refuses it with: numbers of 0 or more, an amount to order needs a minimum, and a minimum needs its amount to order (ERPNext keeps no reorder level without one), said with the store's name. */
 export function minimumProblems({ level, qty: amount } = {}, store = null) {
   const problems = {}
   const minimum = reorderNumber(level)
@@ -774,9 +738,7 @@ export function minimumProblems({ level, qty: amount } = {}, store = null) {
   return problems
 }
 
-/** The one row `save_reorder` gets for a store ({ warehouse, level, qty }),
- *  or null while nothing changed or a value is not valid. A minimum goes
- *  with its amount to order; level 0 with qty 0 clears it. */
+/** The one row `save_reorder` gets for a store ({ warehouse, level, qty }), or null while nothing changed or a value is not valid. */
 export function minimumChange(store, { level, qty: amount } = {}) {
   if (
     !store?.warehouse ||
@@ -793,9 +755,7 @@ export function minimumChange(store, { level, qty: amount } = {}) {
   return { warehouse: store.warehouse, level: minimum, qty: order }
 }
 
-/** The `save_reorder` call: the changed rows as a JSON string, the item's
- *  `modified` they were read at (a stale one is refused), and the request id
- *  a retry sends again, so a second send changes nothing more. */
+/** The `save_reorder` call: the changed rows as a JSON string, the item's `modified` they were read at (a stale one is refused), and the request id a retry sends again, so a second send changes nothing more. */
 export function reorderPayload({ item, modified, rows, requestId }) {
   return {
     request_id: requestId,
@@ -805,8 +765,7 @@ export function reorderPayload({ item, modified, rows, requestId }) {
   }
 }
 
-/** «Pedir»: a new purchase in Compras with this product, store and quantity,
- *  and the way back to this product. */
+/** «Pedir»: a new purchase in Compras with this product, store and quantity, and the way back to this product. */
 export function purchaseRoute(item, { warehouse, qty: amount } = {}) {
   const query = {
     item,
@@ -818,9 +777,7 @@ export function purchaseRoute(item, { warehouse, qty: amount } = {}) {
   return { name: 'CompraNueva', query }
 }
 
-/** Escáner's product page (cajón, mover, contar), with the way back: this
- *  product by default, or `back` (a list position). `warehouse` and `action`
- *  are routing hints; Escáner re-checks everything. */
+/** Escáner's product page (cajón, mover, contar), with the way back: this product by default, or `back` (a list position). */
 export function scannerItemUrl(item, { back, warehouse, action } = {}) {
   const hints = new URLSearchParams()
   if (warehouse) hints.set('warehouse', warehouse)
@@ -829,9 +786,7 @@ export function scannerItemUrl(item, { back, warehouse, action } = {}) {
   return withReturn(href, back || { to: recordPath(item), label: 'Productos' })
 }
 
-/** Where the product is, per store whose stock the worker reads: each cajón
- *  under the places it hangs from («Anaquel C › Nivel 2» over «Caja 1»), and
- *  a store that holds it in no cajón. A store with neither is left out. */
+/** Where the product is, per store whose stock the worker reads: each cajón under the places it hangs from («Anaquel C › Nivel 2» over «Caja 1»), and a store that holds it in no cajón. */
 export function productPlaces(rows) {
   return (rows || [])
     .filter((row) => row.cajones?.length || Number(row.actual_qty) > 0)
@@ -847,10 +802,7 @@ export function productPlaces(rows) {
     }))
 }
 
-/** A store row with nothing to read or do there but set a minimum: none on
- *  hand, reserved or on the way, no minimum or watch, no cajón, no count
- *  asked. ERPNext's transit and work-in-progress stores are such rows on
- *  nearly every product. */
+/** A store row with nothing to read or do there but set a minimum: none on hand, reserved or on the way, no minimum or watch, no cajón, no count asked. */
 export function quietStore(row) {
   const none = (value) => !Number(value)
   const level = row.minimum ? row.minimum.reorder_level : row.reorder_level
@@ -905,8 +857,6 @@ export function reconciliationUrl(name) {
     ? `/crm/inventario/ajustes/${encodeURIComponent(name)}`
     : '/crm/inventario/ajustes/nuevo'
 }
-
-// ── Inventario lists: URL state, selection and the way back ────────────────
 
 export const DAY_CHOICES = Object.freeze([30, 60, 90, 180, 365])
 export const DEFAULT_DAYS = 90
@@ -968,8 +918,7 @@ export function shellPath(fullPath) {
     : `/crm${path.startsWith('/') ? '' : '/'}${path}`
 }
 
-/** This list, focused on `row` and without a consumed `done`: where Escáner
- *  and the record come back to. */
+/** This list, focused on `row` and without a consumed `done`: where Escáner and the record come back to. */
 export function listReturn(fullPath, row, store = '') {
   const url = new URL(shellPath(fullPath), 'https://muelle.invalid')
   url.searchParams.delete('done')
@@ -1070,8 +1019,7 @@ export function requestedLabel(requested) {
   )
 }
 
-/** The header chips: share of stock without a bin / a recent count, and the
- *  other queues' sizes. */
+/** The header chips: share of stock without a bin / a recent count, and the other queues' sizes. */
 export function healthChips(summary) {
   const views = summary?.views || {}
   const chips = []
@@ -1107,8 +1055,7 @@ export function healthChips(summary) {
   return chips
 }
 
-/** The row's actions: Escáner flows (with the way back to this row), the
- *  review that already exists, or a dialog of this page. */
+/** The row's actions: Escáner flows (with the way back to this row), the review that already exists, or a dialog of this page. */
 export function rowActions(row, { back, caps = {} } = {}) {
   const scanner = Boolean(caps.scanner)
   const actions = []
@@ -1196,8 +1143,7 @@ export function backTarget(query) {
   return { to: { name: 'Productos' } }
 }
 
-/** A Desk form opened this product to change a price: tell it the price is
- *  saved (same message Mercado sends), only to a same-origin Desk opener. */
+/** A Desk form opened this product to change a price: tell it the price is saved (same message Mercado sends), only to a same-origin Desk opener. */
 export function notifyPriceOpener(query, user, item, win = window) {
   const token = query?.context
   if (
@@ -1242,8 +1188,6 @@ export const ACTIONS = Object.freeze([
 export function requestedAction(query) {
   return ACTIONS.includes(query?.accion) ? query.accion : null
 }
-
-// ── catálogo: filters, layout, tiles and badges ──────────────────────────
 
 /** «con» / «sin» for the existencias and foto filters; anything else is «all». */
 export const CATALOG_CHOICES = Object.freeze(['con', 'sin'])
@@ -1328,8 +1272,7 @@ export function saveLayout(user, value, storage = globalThis.localStorage) {
   }
 }
 
-/** «Precios que se muestran»: the extra price lists each card shows, under
- *  the default list's price, remembered per browser user. */
+/** «Precios que se muestran»: the extra price lists each card shows, under the default list's price, remembered per browser user. */
 export function shownListsKey(user) {
   return `muelle:productos:lists:${user || ''}`
 }
@@ -1350,8 +1293,7 @@ export function saveShownLists(user, lists, storage = globalThis.localStorage) {
     /* convenience only */
   }
 }
-/** The chosen lists' prices of one row, in the order chosen; a list
- *  without a price says so. */
+/** The chosen lists' prices of one row, in the order chosen; a list without a price says so. */
 export function tierLines(row, lists) {
   const tiers = row?.tiers
   if (!tiers || !lists?.length) return []
@@ -1368,12 +1310,7 @@ export function tierLines(row, lists) {
     }))
 }
 
-/**
- * The picture to paint for a row that carries one (`image`, or a gallery
- * row's `file_url`): its small copy of `slot` where the server has made one
- * («card» 320 px for thumbnails, «detail» 640 px for a hero), else the
- * nearest smaller copy, else the original.
- */
+/** The picture to paint for a row that carries one (`image`, or a gallery row's `file_url`): its small copy of `slot` where the server has made one («card» 320 px for thumbnails, «detail» 640 px for a hero), else the nearest smaller copy, else the original. */
 export function photoOf(row, slot = 'card') {
   const copies = row?.media?.variants || {}
   return (
@@ -1381,8 +1318,7 @@ export function photoOf(row, slot = 'card') {
   )
 }
 
-/** Two letters for a product without a photo: the first two words' initials,
- *  or the first two characters of a single word. */
+/** Two letters for a product without a photo: the first two words' initials, or the first two characters of a single word. */
 export function initials(title) {
   const words = String(title || '')
     .normalize('NFD')
@@ -1396,8 +1332,8 @@ export function initials(title) {
 }
 
 // Whole class strings (Tailwind keeps only what it can read in the source).
-// One neutral tile for every product without a photo (Marco 2026-10-28: the
-// rainbow of initials read as noise), as the shell's avatars.
+// One neutral tile for every product without a photo, as the shell's
+// avatars.
 export const TILE_TONES = Object.freeze(['bg-surface-gray-2 text-ink-gray-7'])
 /** The tile tone of a product group (or code); one neutral tone for now. */
 export function tileTone(key) {
@@ -1407,8 +1343,7 @@ export function tileTone(key) {
   return TILE_TONES[Math.abs(hash) % TILE_TONES.length]
 }
 
-/** The stock of a list row in words: «Agotado», «12 en stock», «Servicio,
- *  sin inventario»; null when the worker cannot read stock. */
+/** The stock of a list row in words: «Agotado», «12 en stock», «Servicio, sin inventario»; null when the worker cannot read stock. */
 export function stockBadge(row) {
   if (row?.stock_item === false)
     return { kind: 'service', text: tr('Service, no stock'), theme: 'gray' }

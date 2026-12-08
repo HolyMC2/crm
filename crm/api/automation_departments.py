@@ -1,10 +1,4 @@
-"""Department queues for customer conversations: fixed ids, role eligibility, owned records.
-
-Routing a conversation to a department never grants a sales role. A member
-reaches only conversations routed to their department, and a record they
-cannot read stays hidden unless their own department links a record they can
-read. HR requests are internal work and never enter customer conversations.
-"""
+"""Department queues for customer conversations: fixed ids, role eligibility, owned records."""
 
 import frappe
 from frappe import _

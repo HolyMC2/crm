@@ -1,19 +1,4 @@
-"""Correo: email from a record and a Gmail-style queue in the Muelle shell (Shell D12, SPEC §6 DD20).
-
-Frappe's own engines only: `Communication` + `frappe.core.doctype.communication.email.make()` to send
-(the PDF goes as a print-format attachment that the email queue renders at send time), Email Template
-rendered with the record (never raw Jinja), Email Account for the sender.
-
-Permissions are Frappe's: the record must be readable here (documentos `_require`, blocked modules
-included) and `email` must be granted on it to send. The queue reads Communications through
-`frappe.get_list` as the caller, so Frappe's User Email visibility applies (System Manager and Super
-Email User see every account; others only their own accounts). A record's thread follows Desk's form
-timeline: whoever reads the record reads its emails.
-
-Noise (system alerts, no-reply senders, the same subject over and over) is folded into category rows
-by pure functions (`es_ruido`, `clave_asunto`, `agrupar`) so 400 «Saldo TAECEL bajo…» alerts are one
-row, not a flooded inbox.
-"""
+"""Correo: email from a record and a Gmail-style queue in the Muelle shell (Shell D12, SPEC §6 DD20)."""
 
 import json
 import re
@@ -75,17 +60,13 @@ _SISTEMA = re.compile(
 _PREFIJOS = re.compile(r"^\s*((re|rv|fw|fwd|reenviar|respuesta)\s*:\s*)+", re.I)
 
 
-# ── Pure helpers (no database: unit-tested in test_d12) ──────────────────────────────────────
-
-
 def correo_valido(value):
 	"""True for one plain address (`ana@tienda.mx`), without display name or separators."""
 	return bool(_EMAIL.match(cstr(value).strip()))
 
 
 def separar_correos(value):
-	"""Addresses from a JSON list, a list, or a comma/semicolon/newline separated string,
-	lower-cased and without duplicates (order kept). `Ana <ana@x.mx>` keeps only the address."""
+	"""Addresses from a JSON list, a list, or a comma/semicolon/newline separated string, lower-cased and without duplicates (order kept)."""
 	if isinstance(value, str):
 		text = value.strip()
 		if text.startswith("["):
@@ -108,11 +89,9 @@ def separar_correos(value):
 
 
 def clave_asunto(subject):
-	"""A subject's family: no «Re:»/«Fwd:», no emoji or symbols, numbers and document numbers as
-	«#», lower case, the first 40 characters. «⚠️ Saldo TAECEL bajo en 2 bolsa(s)» and «… en 3 …»
-	share a key; «Factura ACC-SINV-2026-00012» and «… -00013» too."""
+	"""A subject's family: no «Re:»/«Fwd:», no emoji or symbols, numbers and document numbers as «#», lower case, the first 40 characters."""
 	text = _PREFIJOS.sub("", cstr(subject)).lower()
-	text = re.sub(r"[a-z]*[-/]?\d[\w/-]*", "#", text)  # numbers and IDs (ACC-SINV-2026-1, 3, 12/10)
+	text = re.sub(r"[a-z]*[-/]?\d[\w/-]*", "#", text)  # numbers and IDs
 	text = re.sub(r"[^\w#\s]", " ", text)  # emoji, punctuation
 	text = re.sub(r"(#\s*)+", "# ", text)
 	return re.sub(r"\s+", " ", text).strip()[:40]
@@ -126,8 +105,7 @@ def direccion(sender):
 
 
 def es_ruido(row, propios=()):
-	"""A message nobody wrote by hand: Frappe's automated messages, alerts without a sender, and
-	no-reply / notification senders (unless the address is one of the worker's own)."""
+	"""A message nobody wrote by hand: Frappe's automated messages, alerts without a sender, and no-reply / notification senders (unless the address is one of the worker's own)."""
 	if cstr(row.get("communication_type")) == "Automated Message":
 		return True
 	sender = direccion(row.get("sender"))
@@ -139,15 +117,7 @@ def es_ruido(row, propios=()):
 
 
 def agrupar(rows, propios=(), umbral=UMBRAL_REPETIDOS):
-	"""Split the queue into category rows and plain rows (Gmail's «Notificaciones · 11 nuevos»).
-
-	- every noise row (`es_ruido`) goes to the «sistema» category;
-	- among the rest, `umbral` or more messages from others with the same subject family
-	  (`clave_asunto`) become their own category, keyed `asunto:<clave>`;
-	- everything else stays a plain row, in the given order (newest first).
-
-	Returns `(categorias, filas)`; each category is `{clave, tipo, filas}` with its rows in order,
-	and categories are ordered by their newest row."""
+	"""Split the queue into category rows and plain rows (Gmail's «Notificaciones · 11 nuevos»)."""
 	sistema, otros = [], []
 	for row in rows:
 		(sistema if es_ruido(row, propios) else otros).append(row)
@@ -202,8 +172,7 @@ _CAMPOS_BASE = {"name", "owner", "creation", "modified", "modified_by", "doctype
 
 
 def variables(template):
-	"""The record fields a template reads: `{{ customer }}`, `{{ doc.customer }}`, `{% if x %}`
-	(filters after `|`, string literals and loop variables are not fields)."""
+	"""The record fields a template reads: `{{ customer }}`, `{{ doc.customer }}`, `{% if x %}` (filters after `|`, string literals and loop variables are not fields)."""
 	found, loops = set(), set()
 	for block in re.findall(r"\{\{(.*?)\}\}|\{%(.*?)%\}", cstr(template), flags=re.S):
 		code = " ".join(block)
@@ -224,9 +193,7 @@ def encaja(template, campos):
 
 
 def plantilla_visible(asunto, cuerpo, fuente, campos, usada=0):
-	"""Whether the picker offers a template for this record: never one whose filled preview reads
-	in English (Frappe/HR samples: «Interview Feedback Reminder…»), and only the ones whose fields
-	this record has, unless the team already sends it from this kind of document."""
+	"""Whether the picker offers a template for this record: never one whose filled preview reads in English (Frappe/HR samples: «Interview Feedback Reminder…»), and only the ones whose fields this record has, unless the team already sends it from this kind of document."""
 	from crm.api.automatizaciones import parece_ingles
 
 	if parece_ingles(f"{cstr(asunto)} {cstr(cuerpo)}"):
@@ -244,9 +211,6 @@ def sin_jinja(text):
 	"""Never show template code: anything still between {{ }} / {% %} after rendering goes."""
 	text = re.sub(r"\{\{.*?\}\}|\{%.*?%\}|\{#.*?#\}", "", cstr(text), flags=re.S)
 	return text.replace("{{", "").replace("}}", "")
-
-
-# ── Access ────────────────────────────────────────────────────────────────────────────────────
 
 
 def _documento(doctype, name):
@@ -294,8 +258,7 @@ def _propios():
 
 
 def _visible(comm_name):
-	"""A Communication the worker may open: in their queue (Frappe's User Email rule) or on a
-	record they can read (Desk's timeline rule). Someone else's personal mailbox is never visible."""
+	"""A Communication the worker may open: in their queue (Frappe's User Email rule) or on a record they can read (Desk's timeline rule)."""
 	from crm.permissions import correo as privado
 
 	if frappe.db.get_value("Communication", comm_name, "email_account") in privado.hidden_from():
@@ -314,9 +277,6 @@ def _require_mensaje(name):
 	if not name or not frappe.db.exists("Communication", name) or not _visible(name):
 		frappe.throw(_("You cannot open this email. Ask your manager for access."), frappe.PermissionError)
 	return frappe.get_doc("Communication", name)
-
-
-# ── Display ───────────────────────────────────────────────────────────────────────────────────
 
 
 def etiqueta(doctype):
@@ -399,8 +359,7 @@ def _remitente(row, nombres):
 
 
 def _documentos_de(rows):
-	"""`{(doctype, name): {doctype, etiqueta, titulo, nombre, ruta}}` for the rows' linked records,
-	titled through `frappe.get_list` as the worker (unreadable ones carry no title or route)."""
+	"""`{(doctype, name): {doctype, etiqueta, titulo, nombre, ruta}}` for the rows' linked records, titled through `frappe.get_list` as the worker (unreadable ones carry no title or route)."""
 	wanted = {}
 	for row in rows:
 		dt, dn = row.get("reference_doctype"), row.get("reference_name")
@@ -447,8 +406,7 @@ def documentos_ruta(doctype, name):
 
 
 def _adjuntos(names):
-	"""Files attached to each Communication (plain rows counted here: no SQL aggregates, which
-	newer Frappe only takes in its dict syntax)."""
+	"""Files attached to each Communication (plain rows counted here: no SQL aggregates, which newer Frappe only takes in its dict syntax)."""
 	if not names:
 		return {}
 	return dict(
@@ -460,9 +418,6 @@ def _adjuntos(names):
 			)
 		)
 	)
-
-
-# ── Compose ───────────────────────────────────────────────────────────────────────────────────
 
 
 def _sugerencias(doc):
@@ -546,8 +501,7 @@ def _empresa(doc):
 
 
 def dinero(amount, symbol=""):
-	"""«$420.00» as es-MX writes it: a one-character symbol sticks to the number, a code
-	(«USD») keeps its space. Frappe's fmt_money always puts a space after the symbol."""
+	"""«$420.00» as es-MX writes it: a one-character symbol sticks to the number, a code («USD») keeps its space."""
 	from frappe.utils import fmt_money
 
 	number = fmt_money(flt(amount))
@@ -620,9 +574,7 @@ def _render(plantilla, doc):
 
 
 def _plantillas(doc):
-	"""Email Templates the worker can read, each previewed against this record; the ones that
-	do not fill in are left out and counted, English or other-document ones are left out
-	(`plantilla_visible`)."""
+	"""Email Templates the worker can read, each previewed against this record; the ones that do not fill in are left out and counted, English or other-document ones are left out (`plantilla_visible`)."""
 	usadas = Counter(
 		frappe.get_all(
 			"Communication",
@@ -693,9 +645,7 @@ def _formatos(doctype, doc=None):
 
 @frappe.whitelist()
 def borrador(doctype: str, name: str, plantilla: str | None = None):
-	"""Everything «Enviar por correo» needs for a record: who to write to, subject and body (from a
-	template filled with the record, or a short default), the templates with previews, the PDF
-	formats, the sending account, and whether this worker may send (with the reason when not)."""
+	"""Everything «Enviar por correo» needs for a record: who to write to, subject and body (from a template filled with the record, or a short default), the templates with previews, the PDF formats, the sending account, and whether this worker may send (with the reason when not)."""
 	doc = _documento(doctype, name)
 	sugerencias = _sugerencias(doc)
 	plantillas, fallidas = _plantillas(doc)
@@ -779,9 +729,7 @@ def enviar(
 	request_id: str | None = None,
 	en_respuesta_a: str | None = None,
 ):
-	"""Send the email exactly as the worker confirmed it, through Frappe's `make()` (it checks
-	`email` on the record, queues the message and attaches the PDF of `formato`). The same
-	`request_id` within 10 minutes returns the first result instead of sending twice."""
+	"""Send the email exactly as the worker confirmed it, through Frappe's `make()` (it checks `email` on the record, queues the message and attaches the PDF of `formato`)."""
 	from frappe.core.doctype.communication.email import make
 
 	cache = frappe.cache()
@@ -870,8 +818,6 @@ def enviar(
 	return result
 
 
-# ── Thread of a record ────────────────────────────────────────────────────────────────────────
-
 _HILO_FIELDS = """
 	C.name, C.communication_type, C.communication_medium, C.communication_date, C.content,
 	C.text_content, C.sender, C.sender_full_name, C.recipients, C.cc, C.subject,
@@ -899,8 +845,7 @@ def _fila_hilo(row, nombres, adjuntos):
 
 @frappe.whitelist()
 def hilo(doctype: str, name: str, limite: int | str = 30):
-	"""The record's emails (linked by reference or timeline link), newest first, as Desk's form
-	timeline shows them to whoever reads the record."""
+	"""The record's emails (linked by reference or timeline link), newest first, as Desk's form timeline shows them to whoever reads the record."""
 	from frappe.desk.form.load import get_communication_data
 
 	doc = _documento(doctype, name)
@@ -918,8 +863,6 @@ def hilo(doctype: str, name: str, limite: int | str = 30):
 		"puede_enviar": bool(frappe.has_permission(doctype, "email", doc)),
 	}
 
-
-# ── Queue ─────────────────────────────────────────────────────────────────────────────────────
 
 _BANDEJA_FIELDS = [
 	"name",
@@ -948,8 +891,7 @@ def _en_vista(row, vista):
 
 
 def _cuentas(rows):
-	"""Accounts this worker reads mail of (all for System Manager / Super Email User, else their
-	User Email rows), with how many received messages are still unread in the window."""
+	"""Accounts this worker reads mail of (all for System Manager / Super Email User, else their User Email rows), with how many received messages are still unread in the window."""
 	roles = frappe.get_roles()
 	if "System Manager" in roles or "Super Email User" in roles:
 		used = list({r.get("email_account") for r in rows if r.get("email_account")})
@@ -982,8 +924,7 @@ def _cuentas(rows):
 
 
 def _triajes(names):
-	"""The assistant's sorting (doco's Correo Triaje) of mail this worker already reads: `names`
-	come from the permission-aware list. {} without doco or before anything was sorted."""
+	"""The assistant's sorting (doco's Correo Triaje) of mail this worker already reads: `names` come from the permission-aware list."""
 	if not names or "doco" not in frappe.get_installed_apps():
 		return {}
 	try:
@@ -1074,10 +1015,7 @@ def bandeja(
 	limite: int | str = 30,
 	cubeta: str | None = None,
 ):
-	"""The Correo queue: emails this worker can read (Frappe's own visibility), newest first, with
-	alerts and repeated subjects folded into category rows on the first page. `categoria` opens one
-	of those rows as a plain list. `cubeta` keeps the mail the assistant sorted into one bucket
-	(doco's correo agent; `conteos.cubetas` counts them)."""
+	"""The Correo queue: emails this worker can read (Frappe's own visibility), newest first, with alerts and repeated subjects folded into category rows on the first page."""
 	vista = vista if vista in VISTAS else "recibidos"
 	inicio = max(0, cint(inicio))
 	limite = max(1, min(cint(limite) or 30, LIMITE_PAGINA))
@@ -1166,9 +1104,6 @@ def bandeja(
 	}
 
 
-# ── One message ───────────────────────────────────────────────────────────────────────────────
-
-
 def _tarjeta(doctype, name):
 	"""The linked record's summary card: what it is, whose, its state and total."""
 	if not doctype or not name or doctype == "Communication" or not documentos._exists(doctype):
@@ -1197,8 +1132,7 @@ def _tarjeta(doctype, name):
 
 
 def _cadena(comm):
-	"""The conversation around a message: what it answers (up the in_reply_to chain) and what
-	answered it, oldest first, only what this worker may open."""
+	"""The conversation around a message: what it answers (up the in_reply_to chain) and what answered it, oldest first, only what this worker may open."""
 	chain, seen, current = [], {comm.name}, comm.in_reply_to
 	while current and current not in seen and len(chain) < 10:
 		seen.add(current)
@@ -1249,9 +1183,7 @@ def _cadena(comm):
 
 
 def _pdf_enviado(comm, files=()):
-	"""The PDF Frappe attached when this email went with a print format: it is described in the
-	Email Queue row (`print_format_attachment`), not saved as a File unless the site stores sent
-	PDFs. `{nombre, formato}` or None; None too when that PDF is already among the files."""
+	"""The PDF Frappe attached when this email went with a print format: it is described in the Email Queue row (`print_format_attachment`), not saved as a File unless the site stores sent PDFs."""
 	if not comm.reference_doctype or not comm.reference_name:
 		return None
 	try:
@@ -1279,8 +1211,7 @@ def _pdf_enviado(comm, files=()):
 
 @frappe.whitelist()
 def mensaje(name: str):
-	"""One email: sanitised HTML and plain text, who/when, attachments, its conversation and the
-	linked record's summary card. Read only; `marcar_leido` marks it seen."""
+	"""One email: sanitised HTML and plain text, who/when, attachments, its conversation and the linked record's summary card."""
 	from frappe.utils.html_utils import clean_email_html
 
 	comm = _require_mensaje(name)
@@ -1352,8 +1283,7 @@ def mensaje(name: str):
 
 @frappe.whitelist(methods=["POST"])
 def marcar_leido(name: str, leido: int | str = 1):
-	"""Mark a received email seen (or unseen) for everyone reading the account, when the worker
-	may change Communications."""
+	"""Mark a received email seen (or unseen) for everyone reading the account, when the worker may change Communications."""
 	comm = _require_mensaje(name)
 	if not frappe.has_permission("Communication", "write", comm):
 		frappe.throw(_("Your user cannot change this email."), frappe.PermissionError)
@@ -1365,8 +1295,7 @@ def marcar_leido(name: str, leido: int | str = 1):
 
 @frappe.whitelist(methods=["POST"])
 def vincular(name: str, doctype: str, docname: str):
-	"""Link a received email to a record (reference + timeline link) so it shows in the record's
-	Actividad; returns the record's route."""
+	"""Link a received email to a record (reference + timeline link) so it shows in the record's Actividad; returns the record's route."""
 	from crm.permissions import correo as privado
 
 	comm = _require_mensaje(name)

@@ -1,10 +1,4 @@
-"""Phase 1 message attribution: provenance fields on WhatsApp Message.
-
-Lets the inbox show WHO sent each message and HOW — a human (and which user
-typed/triggered it), an automation (and which rule), or a bot/chatflow. The
-fields are polymorphic-actor friendly so a future chatflow engine drops in
-without a schema change. See doco_marketing / taller / crm send paths.
-"""
+"""Phase 1 message attribution: provenance fields on WhatsApp Message."""
 
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
@@ -26,10 +20,7 @@ def execute():
 
 
 def ensure_fields() -> bool:
-	"""Create the provenance fields when WhatsApp Message exists; idempotent. Also
-	called from crm's after_install and when frappe_whatsapp is installed later: a
-	new site marks every patch done without running it, so a field made only here
-	never reached sites built after this patch (reports then read a missing column)."""
+	"""Create the provenance fields when WhatsApp Message exists; idempotent."""
 	if not frappe.db.exists("DocType", "WhatsApp Message"):
 		return False
 

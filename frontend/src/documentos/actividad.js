@@ -34,11 +34,7 @@ export function filterCounts(events = []) {
   return out
 }
 
-/**
- * The record's emails as Actividad events. `name(de)` turns a sender into the
- * worker's words (correo.js `senderName`); what the worker sent names them,
- * what came in names its sender.
- */
+/** The record's emails as Actividad events. */
 export function emailEvents(correos = [], name = (de) => de?.nombre || '') {
   return (correos || [])
     .filter((c) => c?.name)

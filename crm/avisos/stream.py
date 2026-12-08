@@ -1,10 +1,4 @@
-"""Avisos: one scoped stream over the caller's Notification Log and CRM Notification rows.
-
-Reads and writes only rows addressed to ``frappe.session.user`` (Administrator
-included: the native permission hook would let it read everyone's). Group keys
-sent by the browser are re-derived from the caller's own rows, never used as
-row names. Read flags are idempotent, so a replayed POST is a no-op.
-"""
+"""Avisos: one scoped stream over the caller's Notification Log and CRM Notification rows."""
 
 import json
 import re
@@ -64,9 +58,6 @@ def is_enabled(user=None):
 	}
 
 
-# ── preferences ──────────────────────────────────────────────────────────────
-
-
 def get_prefs(user=None):
 	raw = frappe.defaults.get_user_default(PREFS_DEFAULT, user=user or frappe.session.user)
 	try:
@@ -103,15 +94,8 @@ def set_muted(kind, muted):
 	return _save_prefs(prefs)
 
 
-# ── sources ──────────────────────────────────────────────────────────────────
-
-
 def _scan(query, table, accept, limit, direct):
-	"""Newest-first keyset pages, direct work first; rejected rows never use the limit.
-
-	Returns (accepted rows, capped). Direct types get their own pass so a flood of
-	alerts or unreadable WhatsApp rows cannot push an older mention out of the window.
-	"""
+	"""Newest-first keyset pages, direct work first; rejected rows never use the limit."""
 	rows, capped, direct = [], False, sorted(direct)
 	for portion in (
 		query.where(table.type.isin(direct)),
@@ -293,8 +277,7 @@ def _local_link(value):
 
 
 def _full_name(user):
-	"""The person's name for the reader. A user with no name set comes back as its id (an email or
-	a hash such as «4vv6e0b4bu»): the worker gets no name rather than an id."""
+	"""The person's name for the reader."""
 	if not user:
 		return ""
 	if user in _SYSTEM_NAMES:
@@ -318,9 +301,6 @@ def _rows(user, view):
 		native, native_capped = _native_rows(user, False)
 		crm, crm_capped = _crm_rows(user, False)
 	return native + crm, native_capped or crm_capped
-
-
-# ── grouping ─────────────────────────────────────────────────────────────────
 
 
 def group_rows(rows, prefs):
@@ -399,9 +379,6 @@ def badge_count(groups):
 	return sum(1 for group in groups if group["unread"] and group["visibility"] == "badge")
 
 
-# ── targets and worker text ──────────────────────────────────────────────────
-
-
 def _direct_title(group, out):
 	"""«Ana assigned a CRM Task 418 to you» → «Ana te asignó «Avisar equipo listo»» in the reader's language."""
 	label = out["target"].get("label")
@@ -421,8 +398,7 @@ def _direct_title(group, out):
 
 
 def _removed_title(group, out):
-	"""«Your assignment on task Dar seguimiento has been removed by Administrator» (stored in the
-	actor's language) → «Administrator te quitó la tarea «Dar seguimiento» de Ana López»."""
+	"""«Your assignment on task Dar seguimiento has been removed by Administrator» (stored in the actor's language) → «Administrator te quitó la tarea «Dar seguimiento» de Ana López»."""
 	parts = kinds.removal_parts(group.get("raw_title") or group["title"])
 	what, who, is_task = parts or ("", "", False)
 	if who in _SYSTEM_NAMES:
@@ -442,8 +418,7 @@ def _removed_title(group, out):
 
 
 def _actor_name(group):
-	"""The reader's name for who did it. A public form submission (sender Guest) credits the form
-	its stored text names: «Formulario «Contacto»»; otherwise «Un visitante»."""
+	"""The reader's name for who did it."""
 	user = group.get("from_user")
 	if not user:
 		return ""
@@ -455,8 +430,7 @@ def _actor_name(group):
 
 
 def _reworded(title, group, out):
-	"""Stored text the stream can say better: a Guest actor in the writer's language, and a return
-	request named by its order ID."""
+	"""Stored text the stream can say better: a Guest actor in the writer's language, and a return request named by its order ID."""
 	if group.get("from_user") == "Guest" and out["from_name"]:
 		for pattern in (_FORM_ACTOR, _GUEST_ACTOR):
 			found = pattern.match(title)
@@ -495,12 +469,8 @@ def _public(group, access):
 	return out
 
 
-# ── reads ────────────────────────────────────────────────────────────────────
-
-
 def stream(view="inbox", category="all", q="", start=0, limit=PAGE, actionable=False):
-	"""``actionable`` (Hoy «Avisos que piden acción») leaves out quiet system news, such as an
-	assignment someone took off you."""
+	"""``actionable`` (Hoy «Avisos que piden acción») leaves out quiet system news, such as an assignment someone took off you."""
 	user = _user()
 	view = view if view in VIEWS else "inbox"
 	category = category if category in kinds.CATEGORIES else "all"
@@ -546,9 +516,6 @@ def badge():
 	user = _user()
 	rows, capped = _rows(user, "inbox")
 	return {"count": badge_count(group_rows(rows, get_prefs(user))), "capped": capped}
-
-
-# ── writes (lock first) ──────────────────────────────────────────────────────
 
 
 def _lock_conflict(exc):

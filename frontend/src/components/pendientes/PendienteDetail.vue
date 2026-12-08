@@ -614,7 +614,7 @@ const canReopen = computed(
 )
 const reference = computed(() => {
   const target = referenceTarget(row.value)
-  // No Desk dead ends from a phone (SPEC §1.5): a record without a shell page is a label.
+  // No Desk dead ends from a phone: a record without a shell page is a label.
   return target?.href && globalThis.innerWidth < 1024 ? null : target
 })
 // «Contacto», «Trato»…: the linked record says what it is (pattern 6).

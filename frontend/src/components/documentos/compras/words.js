@@ -12,10 +12,7 @@ export function requestTitle(title) {
     .trim()
 }
 
-/**
- * A requisition's title short enough for a line: without the English prefix and,
- * when ERPNext joined several items («A, B, C, D…» cut at 140), the first and «y más».
- */
+/** A requisition's title short enough for a line: without the English prefix and, when ERPNext joined several items («A, B, C, D…» cut at 140), the first and «y más». */
 export function requestShort(title) {
   const text = requestTitle(title)
   // Only ERPNext's own joined title is cut; the chain's «A y 18 más» stays as is.

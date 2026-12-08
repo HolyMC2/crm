@@ -46,7 +46,7 @@ export default defineConfig(async () => {
       VitePWA({
         registerType: 'autoUpdate',
         // The service-worker registration inline in the page, not one more
-        // script request on every first load (SPEC §4: ≤ 60 scripts).
+        // script request on every first load.
         injectRegister: 'inline',
         devOptions: {
           enabled: true,
@@ -59,8 +59,8 @@ export default defineConfig(async () => {
         // web manifest the plugin always adds.
         includeManifestIcons: false,
         workbox: {
-          // Web Push handlers (spec 1.1) — public/push-sw.js sits next to the
-          // generated sw.js, so a bare relative import resolves in production.
+          // Web Push handlers — public/push-sw.js sits next to the generated
+          // sw.js, so a bare relative import resolves in production.
           importScripts: ['push-sw.js'],
           globPatterns: [],
           navigateFallback: null,
@@ -216,9 +216,9 @@ export default defineConfig(async () => {
             ],
             // Shared chunks under 8 KB of transformed source are copied into
             // the chunks that import them instead of loading as files of
-            // their own (SPEC §4: ≤ 60 scripts on a daily route). Rolldown's
-            // runtime keeps one instance of each copied module and turns on
-            // strict execution order. Styles stay out so no rule ships twice.
+            // their own. Rolldown's runtime keeps one instance of each copied
+            // module and turns on strict execution order. Styles stay out so
+            // no rule ships twice.
             experimentalInlineCommonChunks: {
               maxSize: 8 * 1024,
               exclude: STYLES,

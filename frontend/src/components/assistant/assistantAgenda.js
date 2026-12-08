@@ -133,8 +133,7 @@ export function stepRows(row) {
   }))
 }
 
-/** What a waiting encargo waits for, in the worker's words; '' when it waits on nothing
- *  (a stopped one says why through `ultimo_error`). */
+/** What a waiting encargo waits for, in the worker's words; '' when it waits on nothing (a stopped one says why through `ultimo_error`). */
 export function waitingReason(row) {
   if (row?.estado === 'Pospuesto')
     return __('Put off: no answer in a week', null, 'Encargo')

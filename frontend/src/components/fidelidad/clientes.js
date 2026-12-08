@@ -19,11 +19,7 @@ export function recordOf(name = '') {
     : { doctype: 'POS Offer', name: value }
 }
 
-/**
- * Where a promotion shows, in the owner's words: «En la app y en la tienda».
- * `app` is the shop's customer app ({promos, coupons, online}); while its
- * «Promociones» is off the line says what turns it on.
- */
+/** Where a promotion shows, in the owner's words: «En la app y en la tienda». */
 export function whereLine(offer, app = null) {
   const view = offer?.customers
   if (!view) return ''
@@ -82,8 +78,7 @@ export function setCustomerView(name, data) {
   return fidelidadApi('set_customer_view', { name, data })
 }
 
-/** A picture for customers: cut to size on the device, filed as a public file
- * of the promotion (a customer's phone cannot open a private one). */
+/** A picture for customers: cut to size on the device, filed as a public file of the promotion (a customer's phone cannot open a private one). */
 export async function uploadPicture(
   offerName,
   file,
@@ -100,10 +95,7 @@ export async function uploadPicture(
   return answer?.file_url || ''
 }
 
-/**
- * The toast after «Show to customers» changes: it only promises they see it
- * when the app's «Promotions» is on.
- */
+/** The toast after «Show to customers» changes: it only promises they see it when the app's «Promotions» is on. */
 export function shownToast(show, app = null) {
   if (!show) return __('Customers no longer see it', null, CTX)
   if (!app?.promos)

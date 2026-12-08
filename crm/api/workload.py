@@ -536,12 +536,7 @@ class _RowRollbackFailure(frappe.ValidationError):
 
 @contextmanager
 def _row_savepoint(point):
-	"""SQL savepoints alone do not isolate Frappe commit/rollback callbacks.
-
-	Keep native realtime messages in the same scope: the framework registers a
-	global flush only when its transaction buffer is first created. A rejected
-	row must neither leak into an earlier flush nor clear earlier good messages.
-	"""
+	"""SQL savepoints alone do not isolate Frappe commit/rollback callbacks."""
 	names = ("before_commit", "after_commit", "before_rollback", "after_rollback")
 	parents = {name: getattr(frappe.db, name) for name in names}
 	scoped = {name: CallbackManager() for name in names}

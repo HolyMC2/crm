@@ -1,6 +1,6 @@
-// Pure helpers for GlobalSearch (spec 2.6 + 2.7): the snippet-highlight splitter
-// and the input debounce. Kept dependency-free + side-effect-free so they unit-test
-// in isolation (tests/unit/appShell.test.js › globalSearch).
+// Pure helpers for GlobalSearch: the snippet-highlight splitter and the input
+// debounce. Kept dependency-free + side-effect-free so they unit-test in isolation
+// (tests/unit/appShell.test.js › globalSearch).
 
 // Split `text` into alternating {text, match} segments around every case-insensitive
 // occurrence of `query`. The caller renders `match` segments in <b> and the rest as

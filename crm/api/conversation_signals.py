@@ -1,22 +1,4 @@
-"""What the customer sees while a person answers: «escribiendo…» and their messages read.
-
-Two switches in CRM Inbox Settings, both off until the owner turns them on. A signal is
-not a message: nothing is stored or queued for retry, a lost one is gone, and it never
-changes who has the conversation. Only a person who may answer the conversation sends
-one; «escribiendo…» only while the conversation is theirs or nobody's and a person, not
-the bot, has it. Each is throttled per conversation and only answers a customer message
-inside the 24-hour service window.
-
-The request checks and enqueues; a short-queue job takes the conversation fence (a send
-in flight wins and the signal is dropped), checks again and lends the owning transport an
-exact grant, the way the outbox lends its dispatch grant:
-
-- WhatsApp (frappe_whatsapp `native_signals`): `status: read` on the customer's newest
-  message, with `typing_indicator` for «escribiendo…» (Meta marks the message read too).
-- Messenger and Instagram (hook `crm_channel_adapters`, `send_signal`): `sender_action`
-  `typing_on` or `mark_seen`, only while this app has the thread (`provider_control`).
-- Webchat: kept in the cache; the visitor's next history read shows it.
-"""
+"""What the customer sees while a person answers: «escribiendo…» and their messages read."""
 
 import secrets
 from contextvars import ContextVar
@@ -39,9 +21,6 @@ WINDOW = timedelta(hours=24)
 _grant: ContextVar[tuple | None] = ContextVar("crm_conversation_signal", default=None)
 
 
-# ---- switches -----------------------------------------------------------------
-
-
 def enabled(kind):
 	field = SWITCHES.get(kind)
 	if not field or not frappe.db.exists("DocType", SETTINGS):
@@ -49,9 +28,6 @@ def enabled(kind):
 	if not frappe.get_meta(SETTINGS).has_field(field):
 		return False
 	return bool(cint(frappe.db.get_single_value(SETTINGS, field)))
-
-
-# ---- who may signal -----------------------------------------------------------
 
 
 def refusal(doc, kind, actor, now=None):
@@ -102,9 +78,6 @@ def _throttled(kind, name, target):
 	return False
 
 
-# ---- targets ------------------------------------------------------------------
-
-
 def _whatsapp_target(doc):
 	"""The customer's newest message in this conversation: (row name, wamid), else None."""
 	rows = frappe.db.sql(
@@ -127,9 +100,6 @@ def _target(doc):
 	return str(get_datetime(doc.last_customer_message_at))
 
 
-# ---- request ------------------------------------------------------------------
-
-
 @frappe.whitelist(methods=["POST"])
 def signal(
 	kind: str,
@@ -139,10 +109,7 @@ def signal(
 	phone: str | None = None,
 	whatsapp_account: str | None = None,
 ):
-	"""Tell the customer a person is writing («typing») or has read them («read»).
-
-	Best effort: the answer says whether it was queued and, if not, why; it never raises
-	for a switch that is off or a conversation that cannot take it now."""
+	"""Tell the customer a person is writing («typing») or has read them («read»)."""
 	if kind not in SWITCHES:
 		frappe.throw(_("Invalid conversation signal."))
 	if not enabled(kind):
@@ -170,9 +137,6 @@ def signal(
 		actor=actor,
 	)
 	return {"queued": True}
-
-
-# ---- job ----------------------------------------------------------------------
 
 
 def deliver(name, kind, actor):
@@ -245,9 +209,6 @@ def require_signal(provider, account_id, peer_id, kind, target):
 	):
 		control._deny()
 	control._assert_fence(grant[0])
-
-
-# ---- Webchat ------------------------------------------------------------------
 
 
 def _webchat(doc, kind):

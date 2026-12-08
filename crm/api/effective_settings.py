@@ -1,8 +1,4 @@
-"""Read-only CRM configuration provenance; native records remain authoritative.
-
-SLA and assignment conditions are deliberately not evaluated without a sales
-record. A pipeline/company selector is not a substitute for their native scope.
-"""
+"""Read-only CRM configuration provenance; native records remain authoritative."""
 
 from urllib.parse import quote
 

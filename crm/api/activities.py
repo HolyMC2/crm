@@ -390,11 +390,7 @@ def get_lead_activities(name: str):
 
 
 def get_readable_fields(doctype: str):
-	"""Map of fieldname to label & options, skipping fields the user cannot read.
-
-	History must respect current field permissions and masking, including values
-	written before a field became masked. Password history is never displayed.
-	"""
+	"""Map of fieldname to label & options, skipping fields the user cannot read."""
 	allowed_permlevels = get_permlevel_access("read", doctype)
 	meta = frappe.get_meta(doctype)
 	masked = {field.fieldname for field in meta.get_masked_fields()}
@@ -424,11 +420,7 @@ def get_attachments(doctype: str, name: str):
 
 
 def _activity_attachments(docinfo):
-	"""Two reads for the exact entries already admitted by native docinfo.
-
-	Keep Comment and Communication names in separate scopes; identical names
-	across DocTypes cannot borrow another entry's files. Return the existing DTO.
-	"""
+	"""Two reads for the exact entries already admitted by native docinfo."""
 	index = {}
 	for doctype, entries in (
 		("Comment", docinfo.comments),

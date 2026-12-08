@@ -204,8 +204,7 @@ const props = defineProps({
   storefront: { type: String, default: '' },
   currency: { type: String, default: '' },
   canChange: { type: Boolean, default: false },
-  /** view.js onlineCouponsNote(): {on, text, link:{label, to}, locks,
-   * lockedHelp} or null; a param in `locks` cannot change here */
+  /** view.js onlineCouponsNote(): {on, text, link:{label, to}, locks, lockedHelp} or null; a param in `locks` cannot change here */
   note: { type: Object, default: null },
 })
 const emit = defineEmits(['update:open', 'saved'])

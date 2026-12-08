@@ -115,8 +115,7 @@ export function recordRoute(row) {
   }
 }
 
-/** Compras › Facturas' chips: «Todas» first, then one per step; the CFDI and repair
- *  chips only where the server says they apply (`facturas` capabilities). */
+/** Compras › Facturas' chips: «Todas» first, then one per step; the CFDI and repair chips only where the server says they apply (`facturas` capabilities). */
 export const FACTURA_CHIPS = Object.freeze([
   { value: '', label: 'All' },
   { value: 'por-registrar', label: 'To register' },
@@ -229,8 +228,7 @@ export function safeReturn(value) {
   return url.pathname + url.search + url.hash
 }
 
-/** A new purchase opened from another module (Productos «Pedir»): the
- *  product, destination store and quantity it carries, validated. */
+/** A new purchase opened from another module (Productos «Pedir»): the product, destination store and quantity it carries, validated. */
 export function prefillFromQuery(query) {
   const text = (value) =>
     typeof value === 'string' && value.trim() && value.length <= 140
@@ -244,9 +242,7 @@ export function prefillFromQuery(query) {
   }
 }
 
-/** «Pedir» carries a quantity in the stock unit. The line uses the purchase
- *  unit when the Item converts it (rounded up to whole units), otherwise the
- *  stock unit; `note` says both. */
+/** «Pedir» carries a quantity in the stock unit. */
 export function prefillLine(option, stockQty) {
   const stock = option.stock_uom || option.uom
   const purchase = option.uom || stock
@@ -351,9 +347,7 @@ export function billRoute(bill, returnTo) {
   }
 }
 
-/** The request may have committed without us hearing back: no connection, a
- *  gateway timeout, or the same request still being saved. Retries must reuse
- *  the same request id; anything else is an answer (nothing was written). */
+/** The request may have committed without us hearing back: no connection, a gateway timeout, or the same request still being saved. */
 export function outcomeUnknown(error) {
   return Boolean(
     error?.offline || [429, 502, 503, 504].includes(Number(error?.status)),
@@ -390,8 +384,7 @@ export function problemOf(error) {
 
 const given = (value) => value !== '' && value !== null && value !== undefined
 
-/** The price a line shows: the one before its discount (Desk's «Precio de
- *  lista»), so «% desc.» reads on top of it; without a discount, the rate. */
+/** The price a line shows: the one before its discount (Desk's «Precio de lista»), so «% desc.» reads on top of it; without a discount, the rate. */
 export function rowPrice(row) {
   return Number(row.discount_percentage) > 0 && Number(row.price_list_rate) > 0
     ? row.price_list_rate
@@ -496,8 +489,7 @@ export function moreValues(form) {
   }
 }
 
-/** A new supplier brings its own contact and address when the purchase is saved: the
- *  previous supplier's are dropped from the form and never sent. */
+/** A new supplier brings its own contact and address when the purchase is saved: the previous supplier's are dropped from the form and never sent. */
 export function forgetSupplierData(form) {
   for (const key of ['contact_person', 'supplier_address']) {
     form[key] = ''
@@ -510,8 +502,7 @@ export function forgetSupplierData(form) {
   }
 }
 
-/** Another company: its addresses, project and cost center are the old company's, so they
- *  go (and the save clears them). */
+/** Another company: its addresses, project and cost center are the old company's, so they go (and the save clears them). */
 export function forgetCompanyData(form) {
   for (const key of [
     'shipping_address',
@@ -535,8 +526,7 @@ export const CHANGE_ICONS = {
   reopen: 'lucide-lock-open',
 }
 
-/** Only the «Más datos» the worker changed travel, so a save never puts back
- *  what someone else set meanwhile, nor what a new supplier just brought. */
+/** Only the «Más datos» the worker changed travel, so a save never puts back what someone else set meanwhile, nor what a new supplier just brought. */
 export function morePayload(form) {
   const now = moreValues(form)
   const base = form.more_base || moreValues(moreFrom())
@@ -548,9 +538,7 @@ export function morePayload(form) {
   return out
 }
 
-/** Editor rows → the allowlisted payload the service accepts. A saved order
- *  carries how many rows the editor loaded, so a partial view never replaces
- *  the whole row list. A line's price is the one before its discount. */
+/** Editor rows → the allowlisted payload the service accepts. */
 export function orderPayload(form) {
   return {
     ...(form.name ? { name: form.name, modified: form.modified } : {}),
@@ -578,8 +566,7 @@ export function orderPayload(form) {
   }
 }
 
-/** A line whose discount the supplier's automatic discount sets on every
- *  save (ERPNext Pricing Rules): its «% desc.» is not the worker's to type. */
+/** A line whose discount the supplier's automatic discount sets on every save (ERPNext Pricing Rules): its «% desc.» is not the worker's to type. */
 export function ruleLocked(row, form) {
   return Boolean(row.rules?.length) && !form.ignore_pricing_rule
 }
@@ -619,8 +606,7 @@ export const MISSING_LABELS = Object.freeze({
 })
 
 const DRAFT_PREFIX = 'muelle:compras:draft:'
-/** Unsaved editor input survives a reload of this tab (purged on logout with
- *  the other `muelle:` keys); it is never sent on its own. */
+/** Unsaved editor input survives a reload of this tab (purged on logout with the other `muelle:` keys); it is never sent on its own. */
 export function saveDraft(key, form) {
   try {
     sessionStorage.setItem(
@@ -649,8 +635,7 @@ export function clearDraft(key) {
   }
 }
 
-/** Every row page of one order, so review, comparison and recovery never work
- *  from the first page alone. `api` is `comprasApi` (injected for tests). */
+/** Every row page of one order, so review, comparison and recovery never work from the first page alone. */
 export async function loadWholeOrder(api, name, limit = 5000) {
   let payload = await api('order', { name })
   let rows = payload.rows || []
@@ -663,8 +648,7 @@ export async function loadWholeOrder(api, name, limit = 5000) {
   return { ...payload, rows, complete: !payload.rows_scope?.has_more }
 }
 
-/** The single destination applies to every row that followed the previous one
- *  (or had none); a row sent elsewhere on purpose keeps its warehouse. */
+/** The single destination applies to every row that followed the previous one (or had none); a row sent elsewhere on purpose keeps its warehouse. */
 export function followDestination(items, previous, next) {
   for (const row of items) {
     if (!row.warehouse || row.warehouse === previous) row.warehouse = next || ''
@@ -672,10 +656,7 @@ export function followDestination(items, previous, next) {
   return items
 }
 
-/** «Reapply my changes» on top of the current version. Rows the other person
- *  removed come back as new rows only when they carry no request link: a row
- *  of a purchase request recreated without its link would leave that demand
- *  open and get it ordered twice, so it is listed for review instead. */
+/** «Reapply my changes» on top of the current version. */
 export function reapplyRows(items, currentRows) {
   const live = new Set(currentRows.map((row) => row.name))
   const kept = []
@@ -689,9 +670,7 @@ export function reapplyRows(items, currentRows) {
 }
 
 const PENDING_PREFIX = 'muelle:compras:pending:'
-/** A creation sent but not yet confirmed: its request id and the exact payload
- *  are stored BEFORE dispatch, so a reload asks the server about the same
- *  operation instead of creating a second purchase. */
+/** A creation sent but not yet confirmed: its request id and the exact payload are stored BEFORE dispatch, so a reload asks the server about the same operation instead of creating a second purchase. */
 export function rememberPendingSave(key, operation) {
   try {
     sessionStorage.setItem(
@@ -720,9 +699,7 @@ export function forgetPendingSave(key) {
   }
 }
 
-/** Create (or re-ask about) a new purchase: one operation per form until the
- *  server answers. Returns the server result; keeps the operation when the
- *  outcome is unknown, drops it on a definite answer. */
+/** Create (or re-ask about) a new purchase: one operation per form until the server answers. */
 export async function createOrder(api, key, form) {
   const operation = pendingSave(key) || {
     request_id: requestId(),
@@ -777,8 +754,7 @@ export function queueState(query = {}) {
   }
 }
 
-/** Scroll memory is per list (its filters), never per focused purchase. A list
- *  without a chip keeps the key it always had. */
+/** Scroll memory is per list (its filters), never per focused purchase. */
 export function listMemoryKey(query = {}) {
   const s = queueState(query)
   return `muelle:compras:list:${s.segment}|${s.q}${s.chip ? `|${s.chip}` : ''}`
@@ -854,8 +830,7 @@ const FACTURA_VERBS = Object.freeze({
   pay: ['pagar', 'pedir_pago'],
 })
 
-/** The step a key starts on a bill, receipt or capture row: its lit step when the
- *  key names it, else what comes first on that row. */
+/** The step a key starts on a bill, receipt or capture row: its lit step when the key names it, else what comes first on that row. */
 function facturaStep(row, verb) {
   const next = row.next
   if (!next)
@@ -870,10 +845,7 @@ function facturaStep(row, verb) {
   }
 }
 
-/**
- * What a verb does on a row: go ahead (`kind: 'go'`) or the reason with the
- * step that comes first (`kind` names it: open the request, confirm, receive).
- */
+/** What a verb does on a row: go ahead (`kind: 'go'`) or the reason with the step that comes first (`kind` names it: open the request, confirm, receive). */
 export function rowStep(row, verb, { caps = {}, scanner = null } = {}) {
   if (!row) return { kind: 'none' }
   if (['factura', 'captura', 'recepcion'].includes(row.kind)) {
@@ -972,8 +944,7 @@ export function bulkConfirmPlan(rows = []) {
   return { ready, skipped }
 }
 
-/** The lit step of a row as the phone's trailing pill (and the desktop «Paso»):
- *  a Facturas row's own next step; an order's or request's first action. */
+/** The lit step of a row as the phone's trailing pill (and the desktop «Paso»): a Facturas row's own next step; an order's or request's first action. */
 export function stepPill(row, caps = {}) {
   if (!row) return null
   if (row.next) return { verb: row.next.verb, label: row.next.label }

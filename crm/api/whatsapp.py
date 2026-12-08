@@ -15,10 +15,6 @@ try:
 except ImportError:  # a CRM without frappe_whatsapp has no templates to fill
 	template_vars = None
 
-# Marketing Manager added 2026-08-03: they hold _APPROVER_ROLES on the review
-# queues (manager-eyes policy) — approving an Inbox Auto Reply whatsapp draft
-# routes through inbox.send_message -> validate_access, which threw for a
-# Marketing-Manager-only approver.
 ALLOWED_WHATSAPP_ROLES = ["System Manager", "Sales Manager", "Marketing Manager", "Sales User"]
 
 
@@ -88,9 +84,7 @@ def validate(doc, method):
 
 
 def _private_peer(number) -> bool:
-	"""The owner's or a staff member's own number with the assistant: those chats are the
-	assistant's, so they never auto-attach to that person's deals (a deal's thread, clock
-	and «Por responder» must not move because the owner asked the bot for today's sales)."""
+	"""The owner's or a staff member's own number with the assistant: those chats are the assistant's, so they never auto-attach to that person's deals (a deal's thread, clock and «Por responder» must not move because the owner asked the bot for today's sales)."""
 	from crm.conversation_scope import private_whatsapp_suffixes
 
 	digits = re.sub(r"\D", "", str(number or ""))
@@ -162,11 +156,7 @@ def is_whatsapp_installed():
 
 @frappe.whitelist()
 def get_deal_whatsapp_contacts(doctype: str, name: str):
-	"""One chat tab per number of an authorized Deal/Lead, owned by CRM.
-
-	The whatsapp_chat extension's copy is retired once native conversations
-	exist, which left the Deal conversation without its number switcher.
-	"""
+	"""One chat tab per number of an authorized Deal/Lead, owned by CRM."""
 	if doctype not in ("CRM Deal", "CRM Lead"):
 		frappe.throw(_("This kind of record cannot be used here."), frappe.PermissionError)
 	validate_access(doctype, name)
@@ -222,13 +212,7 @@ def get_whatsapp_messages(reference_doctype: str, reference_name: str):
 
 
 def enrich_whatsapp_messages(messages: list[dict]) -> list[dict]:
-	"""Resolve Template bodies, attach reactions, thread replies, and stamp `from_name`
-	on a list of raw WhatsApp Message rows (fields per `_wa_message_fields`). Shared by
-	the per-reference thread (`get_whatsapp_messages`) and the reference-less orphan
-	thread (doco_marketing `get_unassigned_thread`) so both render templates/replies
-	identically — an unresolved Template row has `message=None`, so without this it
-	renders as an empty bubble. Reaction rows are folded into their target and dropped
-	from the returned list."""
+	"""Resolve Template bodies, attach reactions, thread replies, and stamp `from_name` on a list of raw WhatsApp Message rows (fields per `_wa_message_fields`)."""
 	from frappe.model import get_permitted_fields
 
 	from crm.permissions.whatsapp_read import BATCH_SIZE, MESSAGE_FIELDS, ReadScope, readable_field
@@ -460,9 +444,7 @@ def send_whatsapp_template(
 
 
 def _require_every_variable(template: str, body_param: str | None) -> None:
-	"""A human send fills every {{n}} with a real value. Checked here too, so the
-	composer is safe on a frappe_whatsapp that would otherwise fall back to Meta's
-	sample values (or send a blank) for a slot the agent left empty."""
+	"""A human send fills every {{n}} with a real value."""
 	import re
 
 	body = frappe.db.get_value("WhatsApp Templates", template, "template") or ""
@@ -477,10 +459,7 @@ def _require_every_variable(template: str, body_param: str | None) -> None:
 
 @frappe.whitelist()
 def get_template_preview(reference_doctype: str, reference_name: str, template: str):
-	"""Resolve an approved WhatsApp template against the reference doc for the
-	composer's review step: the body, each {{n}} placeholder with the ref-doc field it
-	maps to and that field's current value, plus footer/header. The agent reviews and
-	may override any value before the (still-compliant) template send."""
+	"""Resolve an approved WhatsApp template against the reference doc for the composer's review step: the body, each {{n}} placeholder with the ref-doc field it maps to and that field's current value, plus footer/header."""
 	validate_access(reference_doctype, reference_name)
 	tpl = frappe.get_doc("WhatsApp Templates", template)
 	body = tpl.template or ""
@@ -514,9 +493,7 @@ def get_template_preview(reference_doctype: str, reference_name: str, template: 
 
 
 def _preview_from_fields(tpl, reference_doctype: str, reference_name: str) -> dict:
-	"""Preview on a frappe_whatsapp without the template contract: only `field_names`
-	tokens that read this record fill a slot; the rest stay empty and are reported
-	(never Meta sample values)."""
+	"""Preview on a frappe_whatsapp without the template contract: only `field_names` tokens that read this record fill a slot; the rest stay empty and are reported (never Meta sample values)."""
 	import re
 
 	body = tpl.template or ""
@@ -595,10 +572,7 @@ def _tokens_in_use() -> set:
 
 @frappe.whitelist()
 def get_template_field_options(reference_doctype: str):
-	"""Candidate ERPNext fields for the template-variable mapping dropdown: the
-	reference doctype's CURATED scalar fields plus one level of dotted Link
-	traversal for the obvious links (so e.g. a Deal can map {{1}} to its
-	contact's name). [{value, label, group}] — value is the field_names token."""
+	"""Candidate ERPNext fields for the template-variable mapping dropdown: the reference doctype's CURATED scalar fields plus one level of dotted Link traversal for the obvious links (so e.g. a Deal can map {{1}} to its contact's name)."""
 	validate_access()
 	if not frappe.db.exists("DocType", reference_doctype):
 		return []
@@ -654,11 +628,7 @@ def get_template_field_options(reference_doctype: str):
 
 
 def _token_allowed(reference_doctype: str, token: str) -> bool:
-	"""Whitelist a field_names token against exactly what get_template_field_options
-	offers: the ref doctype's own mappable scalar fields, and one-level dotted
-	traversal only into a Link target's name/mobile/phone/email-ish Data-like fields.
-	Prevents resolve_field_value from being turned into an arbitrary-column reader
-	(e.g. `deal_owner.api_key`) on any Link-reachable doctype."""
+	"""Whitelist a field_names token against exactly what get_template_field_options offers: the ref doctype's own mappable scalar fields, and one-level dotted traversal only into a Link target's name/mobile/phone/email-ish Data-like fields."""
 	try:
 		meta = frappe.get_meta(reference_doctype)
 	except Exception:
@@ -710,18 +680,14 @@ def _resolve_dotted(reference_doctype: str, reference_name: str, token: str) -> 
 
 @frappe.whitelist()
 def resolve_field_value(reference_doctype: str, reference_name: str, fieldname: str):
-	"""Value for a single mapping choice — used when the dropdown changes the source
-	field, to re-prefill the variable from the live reference doc."""
+	"""Value for a single mapping choice — used when the dropdown changes the source field, to re-prefill the variable from the live reference doc."""
 	validate_access(reference_doctype, reference_name)
 	return {"value": _resolve_dotted(reference_doctype, reference_name, fieldname)}
 
 
 @frappe.whitelist()
 def set_template_field_map(template: str, field_names: str = ""):
-	"""Persist the template's default variable→field mapping (field_names CSV). Uses
-	db.set_value so it does NOT trigger frappe_whatsapp's on_update → Meta edit (a
-	mapping change is local metadata, not a template-body resubmit). Gated to the
-	roles that own template config."""
+	"""Persist the template's default variable→field mapping (field_names CSV)."""
 	if not set(frappe.get_roles()).intersection(["System Manager", "Sales Manager"]):
 		frappe.throw(_("Solo un gestor puede guardar el mapeo predeterminado."), frappe.PermissionError)
 	if not frappe.db.exists("WhatsApp Templates", template):
@@ -846,9 +812,7 @@ def get_quick_templates(reference_doctype: str = ""):
 
 
 def _wa_message_fields():
-	"""WhatsApp Message fields for the thread. The doco_* provenance columns are
-	custom (added by a crm patch) — guard on has_column so the read endpoint
-	survives a code-before-migrate window or a site where the patch hasn't run."""
+	"""WhatsApp Message fields for the thread."""
 	fields = [
 		"name",
 		"type",
@@ -894,9 +858,7 @@ def parse_template_parameters(string, parameters):
 
 
 def redact_for_display(text):
-	"""A sent template's text as staff screens show it: each app's display redactor
-	(hook `whatsapp_display_redactors`, dotted paths of text -> text) hides what must not
-	reach them, e.g. the token of a customer's survey link, which answers for the customer."""
+	"""A sent template's text as staff screens show it: each app's display redactor (hook `whatsapp_display_redactors`, dotted paths of text -> text) hides what must not reach them, e.g."""
 	if not text or not isinstance(text, str):
 		return text
 	for path in frappe.get_hooks("whatsapp_display_redactors") or []:

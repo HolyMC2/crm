@@ -1,22 +1,4 @@
-"""Move existing deals onto the shop sales pipeline (CRM program S1.3, decision D2).
-
-``preview()`` is the dry run: counts per mapping, sample deals, the lost
-reasons it would record and what it cannot map. It writes nothing.
-``apply()`` moves the deals that ``preview()`` maps, in batches, without
-running deal or repair hooks:
-
-- ``pipeline`` becomes the shop sales pipeline and ``status`` the mapped stage;
-- the stage history gets the move (the open interval is closed and a new one
-  opened), so the previous repair-flavoured stage stays readable;
-- Won/Lost keep or get a ``closed_date`` (the last change of the deal) and Lost
-  gets a lost reason when it has none;
-- probability follows the stage (the pipeline's Stage policy);
-- ``modified`` is untouched: lists keep their order and nobody's "last updated"
-  changes.
-
-Repair Orders keep their own status (the repair state shown as a chip).
-Production waits for Marco (SPEC §7, D2); the lab may apply.
-"""
+"""Move existing deals onto the shop sales pipeline (CRM program S1.3, decision D2)."""
 
 from collections import defaultdict
 from datetime import datetime
@@ -252,7 +234,7 @@ def preview(samples=5, include_repair_quotes=True, names=None):
 
 
 def apply(include_repair_quotes=True, limit=None, names=None, commit=True):
-	"""Move the mapped deals. Lab only until Marco approves D2 for production."""
+	"""Move the mapped deals."""
 	if not frappe.db.exists("CRM Pipeline", shop_sales.SHOP_SALES_PIPELINE):
 		frappe.throw(_("Adopt the sales pipeline «Ventas» first, then move the deals onto it."))
 	probabilities = {

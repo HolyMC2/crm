@@ -1,23 +1,4 @@
-"""Native regression fixtures for commercial metrics, scopes and period boundaries.
-
-Native database proof for cohort definitions, scopes and report drill-downs.
-
-Resultados composes the owning apps' cards: per-card refusal and failure,
-margin only for cost readers, Company User Permission scope, a per-user cache
-that a submitted or cancelled sale retires.
-
-CRM's Resultados cards: the periods and comparison windows they count in, and the
-Recomendación card that reads Encuestas' own number.
-
-What Equipo's Metas (doco.metas) reads from the CRM: response SLA verdicts, the
-inbox's per-person figures as indicators, and every indicator's contract.
-
-Resultados cards as Tablero sources (crm/tableros.py): which cards a person
-is offered, the board's period as a Resultados query, and a card's answer as a
-widget's payload, refusal included.
-
-Native workload permissions, controller continuity and partial-failure evidence.
-"""
+"""Native regression fixtures for commercial metrics, scopes and period boundaries."""
 
 import json
 import unittest
@@ -303,8 +284,7 @@ class TestDashboard(IntegrationTestCase):
 		self.assertGreater(ongoing_user["value"], result_user["value"])
 
 	def test_won_deals_read_the_closing_date_index(self):
-		"""get_won_deals bounds its read to its two windows; closed_date carries the index it reads.
-		Frappe names it `closed_date` on a new site and `closed_date_index` when a migrate adds it."""
+		"""get_won_deals bounds its read to its two windows; closed_date carries the index it reads."""
 		index = frappe.db.get_column_index("tabCRM Deal", "closed_date", unique=False)
 		self.assertTrue(index)
 		plan = frappe.db.sql(
@@ -629,9 +609,7 @@ class TestDashboard(IntegrationTestCase):
 		self.assertIsNotNone(result_current["value"])
 		self.assertGreater(result_current["value"], 0)  # Should have leads created
 
-	# ============================================================
 	# EDGE CASE TESTS - Testing boundary conditions and errors
-	# ============================================================
 
 	def test_empty_date_range(self):
 		"""Test behavior with empty/future date range"""
@@ -671,10 +649,6 @@ class TestDashboard(IntegrationTestCase):
 
 		# Should handle gracefully
 		self.assertTrue("value" in result or "error" in result)
-
-	# ============================================================
-	# BUSINESS LOGIC VALIDATION TESTS
-	# ============================================================
 
 	def test_deal_counts_consistency(self):
 		"""Test that ongoing + won + lost deals = total deals"""
@@ -1301,8 +1275,6 @@ class TestSalesMetrics(IntegrationTestCase):
 					frappe.db.rollback(save_point="metrics_history_field")
 					frappe.clear_cache(doctype="CRM Status Change Log")
 
-	# ── Metric contract v2 (docs/CRM_METRIC_CONTRACT.md) ─────────────────────
-
 	def reconciliation_fixture(self):
 		"""One small mixed dataset every surface must agree on."""
 		self.deal("Open", expected=1000, probability=10)
@@ -1868,8 +1840,6 @@ class TestResultadosBoard(TestCase):
 	def card(self, out, key):
 		return next((c for c in out["cards"] if c["key"] == key), None)
 
-	# -- composition ---------------------------------------------------------
-
 	def test_cards_come_in_board_order_with_their_drills(self):
 		self.need_mercado()
 		out = resultados.board(periodo="mes")
@@ -1910,8 +1880,6 @@ class TestResultadosBoard(TestCase):
 			frappe.cache.get_value(resultados.cache_key("Administrator", "reparaciones", q, gen))
 		)
 
-	# -- margin ----------------------------------------------------------------
-
 	def test_sales_manager_without_gross_profit_gets_no_margin(self):
 		fixtures = self.need_mercado()
 		frappe.set_user(fixtures.SALES_MANAGER)
@@ -1923,8 +1891,6 @@ class TestResultadosBoard(TestCase):
 		self.assertIn("value", self.card(out, "ventas"))
 		frappe.set_user(fixtures.ACCOUNTANT)
 		self.assertIn("value", self.card(resultados.board(periodo="mes"), "margen"))
-
-	# -- scope -----------------------------------------------------------------
 
 	def test_company_user_permission_bounds_the_board(self):
 		fixtures = self.need_mercado()
@@ -1953,8 +1919,6 @@ class TestResultadosBoard(TestCase):
 		out = resultados.board(periodo="mes", tienda=fixtures.SHOP_B)
 		self.assertTrue(self.card(out, "ventas")["blocked_reason"])
 		self.assertEqual([s["name"] for s in resultados.board()["scope"]["shops"]], [fixtures.SHOP_A])
-
-	# -- cache -----------------------------------------------------------------
 
 	def test_cache_is_per_user(self):
 		fixtures = self.need_mercado()
@@ -1988,8 +1952,6 @@ class TestResultadosBoard(TestCase):
 		self.assertEqual(resultados.generation(), gen + 2)
 		again = self.card(resultados.board(periodo="hoy", tienda=fixtures.SHOP_A), "ventas")["value"]
 		self.assertAlmostEqual(again, before, places=2)
-
-	# -- documents lens ----------------------------------------------------------
 
 	def test_documents_delegate_to_the_lens_with_the_same_query(self):
 		fixtures = self.need_mercado()

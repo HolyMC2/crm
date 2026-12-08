@@ -1,19 +1,4 @@
-"""Fast-path classification and gate verdicts (SHELL-D10), without Docker or a site.
-
-The CI image record (scripts/ci/image.json) and the pins that must agree with it, without Docker.
-
-The migration gate accepts only proven metadata cleanup, never record deletion.
-
-parallel_tests.py without a site: its arguments, the shard split and the module weights.
-
-Exercise native runner failure propagation and base-to-candidate ordering without Docker.
-
-The server-translation guard (check_server_translations.py), on a throwaway tree.
-
-The whitelisted-method permission guard (check_whitelist_permissions.py), on a throwaway tree.
-
-The branding patch updates only default labels, never Workspace identity/content.
-"""
+"""Fast-path classification and gate verdicts (SHELL-D10), without Docker or a site."""
 
 import contextlib
 import copy

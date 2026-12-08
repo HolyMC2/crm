@@ -230,7 +230,6 @@ const { isManager } = usersStore()
 
 const busy = ref('')
 
-// --- who / what ------------------------------------------------------------
 const ctx = computed(() => props.row.context || {})
 const customerName = computed(() => ctx.value.customer_name || '')
 // the contact's own number reads better than the raw WhatsApp recipient
@@ -308,7 +307,6 @@ function whatsappHtml(text) {
   return mark(html, '~', '~', 's')
 }
 
-// --- variable editor (prefill + dropdown + free-edit) ----------------------
 const editing = ref(false)
 const varsLoading = ref(false)
 const vars = ref([])

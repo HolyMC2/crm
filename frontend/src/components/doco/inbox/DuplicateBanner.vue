@@ -132,7 +132,6 @@ watch(
 const duplicates = computed(() => res.data?.duplicates || [])
 const canMerge = computed(() => !!res.data?.can_merge)
 
-// --- Merge confirm flow ---
 const confirmOpen = ref(false)
 const pending = ref(null)
 const merging = ref(false)

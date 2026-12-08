@@ -1,8 +1,4 @@
-"""The person's conversation queue across every account they can read: mine, unassigned,
-everything, snoozed, «medios sin atender» (a customer's picture, document or video nobody
-could read or the assistant handed to people, until a person replies), filtered by state,
-label and team; newest customer message first, or the customer waiting longest first. A row's
-preview of a file is what its reading found in it."""
+"""The person's conversation queue across every account they can read: mine, unassigned, everything, snoozed, «medios sin atender» (a customer's picture, document or video nobody could read or the assistant handed to people, until a person replies), filtered by state, label and team; newest customer message first, or the customer waiting longest first."""
 
 import frappe
 from frappe import _

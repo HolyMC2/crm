@@ -20,11 +20,7 @@ export function localToday(now = new Date()) {
 
 export { requestTitle } from '@/components/documentos/compras/words'
 
-/**
- * The items in words from the engine's summary (`fields: ['_items']` →
- * `row.items = { count, first: [{ name, qty, uom }] }`): «Pantalla Moto G15»,
- * «Pantalla Moto G15 y 2 más».
- */
+/** The items in words from the engine's summary (`fields: ['_items']` → `row.items = { count, first: [{ name, qty, uom }] }`): «Pantalla Moto G15», «Pantalla Moto G15 y 2 más». */
 export function itemsLine(row) {
   const s = row?.items
   if (!s) return ''
@@ -88,8 +84,8 @@ export function dueOf(row) {
   return row?.due ? formatDue(row.due) : null
 }
 
-// «Filtros» shared by the purchase lists (SPEC §6 brief: proveedor, tienda,
-// comprador, fechas). Kinds 'link' and 'period' are the engine's (D2's lane).
+// «Filtros» shared by the purchase lists. Kinds 'link' and 'period' are the
+// engine's (D2's lane).
 export const SUPPLIER_FILTER = {
   fieldname: 'supplier',
   label: 'Proveedor',

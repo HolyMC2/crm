@@ -60,11 +60,7 @@ function planFeatures(key, bundle) {
   return bundle ? [t('Bundle {0}', [bundle])] : []
 }
 
-/**
- * The plans in Boat's order (cheapest first), priced in the cycle the site
- * pays. The yearly figure is the plan's yearly price, else 10 months (Boat
- * billing_engine.base_fee).
- */
+/** The plans in Boat's order (cheapest first), priced in the cycle the site pays. */
 export function planRows(store, { annual = false } = {}) {
   return (store?.plans || []).map((plan) => {
     const key = norm(plan.plan_name || plan.name)
@@ -131,11 +127,7 @@ function unitWord(unit, n = 1) {
 }
 const monthly = (unit) => !unit || unit === 'month'
 
-/**
- * An add-on turned off that still runs through the month it paid (Boat's
- * capability «addon_keeps_cycle»): its last day as «30 nov» (the calendar day
- * Boat sends, read the same in any browser zone: salud.shortDay), else ''.
- */
+/** An add-on turned off that still runs through the month it paid (Boat's capability «addon_keeps_cycle»): its last day as «30 nov» (the calendar day Boat sends, read the same in any browser zone: salud.shortDay), else ''. */
 export function keptUntil(addon) {
   if (addon?.active || !addon?.can_resume) return ''
   return shortDay(addon.service_until)
@@ -171,11 +163,7 @@ function addonMeter(addon) {
   return t('Measured per {0}', [unitWord(addon.meter_unit)])
 }
 
-/**
- * The add-ons Boat offers this site, each with its switch and why it is off.
- * With `resume` (capability «addon_keeps_cycle») one turned off that still
- * runs says when it turns off and offers «Reanudar» instead of its switch.
- */
+/** The add-ons Boat offers this site, each with its switch and why it is off. */
 export function addonRows(store, { resume = false } = {}) {
   return (store?.addons || [])
     .filter((addon) => addon?.service_key)
@@ -204,16 +192,7 @@ export function addonRows(store, { resume = false } = {}) {
     })
 }
 
-/**
- * The confirm sheet before an add-on changes (Mi plan's askToggle): price,
- * cycle and when the charge starts. Boat bills a flat add-on once it is
- * delivered, prorated for the rest of that month, then monthly
- * (billing_engine.on_service_delivered); on a trial it rides the plan's first
- * invoice. With `resume`, an add-on turned off that still runs reads back
- * «Reanudar»: no charge now, the next invoice bills it as before. With
- * `keepsCycle` (Boat's «addon_keeps_cycle») a trial's turn-off says it ends
- * today, as Boat does.
- */
+/** The confirm sheet before an add-on changes (Mi plan's askToggle): price, cycle and when the charge starts. */
 export function addonConfirm(
   addon,
   { isTrial = false, resume = false, keepsCycle = false } = {},

@@ -57,12 +57,7 @@ export function stringLiterals(ast, into = new Set()) {
   return into
 }
 
-/**
- * The output chunks the first screen needs: the entry, the chunks that hold
- * one of `roots` (FIRST_ROUTE), and every chunk they import statically.
- * `bundle` is generateBundle's. A dynamic entry that shares its chunk with
- * other modules has no facade module, so a chunk is matched by its modules.
- */
+/** The output chunks the first screen needs: the entry, the chunks that hold one of `roots` (FIRST_ROUTE), and every chunk they import statically. */
 export function firstChunks(bundle, root, roots = FIRST_ROUTE) {
   const chunks = Object.values(bundle).filter((item) => item.type === 'chunk')
   const byFile = new Map(chunks.map((chunk) => [chunk.fileName, chunk]))

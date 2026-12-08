@@ -1,10 +1,4 @@
-"""The owner's account pages in the shell: Mi cuenta (`/crm/cuenta`) and Mi perfil (`/crm/perfil`).
-
-Mi cuenta is a second screen over doco's Mi plan relays (doco.docoutils.miplan): every
-read and payment goes through them and their role gate. This module only says who may
-open the page and gives the shell boot the plan summary doco keeps on this site, so a
-boot never calls the platform. Without doco the site has no account to open.
-"""
+"""The owner's account pages in the shell: Mi cuenta (`/crm/cuenta`) and Mi perfil (`/crm/perfil`)."""
 
 import frappe
 
@@ -21,8 +15,7 @@ def cuenta_available() -> bool:
 
 
 def check_cuenta_permission(user: str | None = None) -> bool:
-	"""Mi cuenta: the owner (System Manager) or whoever holds doco's «Mi Plan» role, with or
-	without Ventas."""
+	"""Mi cuenta: the owner (System Manager) or whoever holds doco's «Mi Plan» role, with or without Ventas."""
 	user = user or frappe.session.user
 	if not user or user == "Guest" or not cuenta_available():
 		return False
@@ -32,10 +25,7 @@ def check_cuenta_permission(user: str | None = None) -> bool:
 
 
 def check_perfil_permission(user: str | None = None) -> bool:
-	"""Mi perfil: every person the shell admits edits their own name, photo, password,
-	language and time zone. The shell boots for staff accounts (System User: Hoy opens for
-	every one of them); a storefront customer (Website User) gets the recovery screen
-	instead of a shell that cannot boot."""
+	"""Mi perfil: every person the shell admits edits their own name, photo, password, language and time zone."""
 	user = user or frappe.session.user
 	if not user or user == "Guest":
 		return False
@@ -43,9 +33,7 @@ def check_perfil_permission(user: str | None = None) -> bool:
 
 
 def account() -> dict:
-	"""The shell boot's `account`: {cuenta: may open Mi cuenta, available: this site has a
-	plan to show, plan: the summary or None}. Never raises and never calls the platform;
-	the summary reaches only Mi cuenta's users."""
+	"""The shell boot's `account`: {cuenta: may open Mi cuenta, available: this site has a plan to show, plan: the summary or None}."""
 	closed = {"cuenta": False, "available": False, "plan": None}
 	if frappe.session.user == "Guest" or not cuenta_available():
 		return closed

@@ -56,11 +56,7 @@ def get_user_signature():
 
 
 def check_app_permission():
-	"""CRM access requires its own complete module inventory and native user scope.
-
-	Do not aggregate unrelated apps' cached inventories: a cached None in one
-	app used to crash this hook for every CRM user before roles were checked.
-	"""
+	"""CRM access requires its own complete module inventory and native user scope."""
 	if frappe.session.user == "Administrator":
 		return True
 	if frappe.session.user == "Guest":
@@ -88,7 +84,7 @@ def check_app_permission():
 
 	if fresh:
 		_INVENTORY_COMPLETE[frappe.local.site] = time.monotonic() + INVENTORY_MEMO_S
-		# Recovery resets the incident latch; Redis health never grants permissions.
+		# Redis health never grants permissions.
 		try:
 			frappe.cache.delete_value("crm:app_permission:inventory_unavailable")
 		except Exception:
@@ -109,7 +105,6 @@ def _inventory_recently_complete() -> bool:
 
 
 def _module_permission_incident():
-	"""One health incident per unavailability episode, no user data or tracebacks."""
 	try:
 		key = "crm:app_permission:inventory_unavailable"
 		if not frappe.cache.get_value(key):

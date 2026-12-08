@@ -494,10 +494,7 @@ function shiftMinutes(day, clock, minutes) {
   return `${moment.getUTCFullYear()}-${pad(moment.getUTCMonth() + 1)}-${pad(moment.getUTCDate())} ${pad(moment.getUTCHours())}:${pad(moment.getUTCMinutes())}:00`
 }
 
-/**
- * «Recordarme» choices from the due day and time, as civil site times
- * («2026-10-20 16:20:00»); the server sends the aviso to whoever does it.
- */
+/** «Recordarme» choices from the due day and time, as civil site times («2026-10-20 16:20:00»); the server sends the aviso to whoever does it. */
 export function reminderOptions(date, time) {
   if (!DAY.test(date || '')) return []
   if (!time)

@@ -1,8 +1,4 @@
-"""Accepted CRM revision to a reviewed, canonical ERP Quotation draft.
-
-No remote transport, permission elevation, submission, reservation or payment.
-Native ERP pricing/tax validation owns the resulting financial document.
-"""
+"""Accepted CRM revision to a reviewed, canonical ERP Quotation draft."""
 
 import hmac
 import json
@@ -30,11 +26,7 @@ def _single(doctype):
 
 
 def _view_fence(doctype, filters):
-	"""Native ERP reads use its normal MVCC view: reject a stale view, never price it.
-
-	Current locking reads also fence changes until the quotation transaction ends.
-	Bounds fail visibly instead of silently pricing an incomplete policy set.
-	"""
+	"""Native ERP reads use its normal MVCC view: reject a stale view, never price it."""
 	options = {"filters": filters, "fieldname": ["*"], "order_by": "name asc", "limit": 1001, "as_dict": True}
 	current = frappe.db.get_values(doctype, **options, for_update=True)
 	if len(current) > 1000:

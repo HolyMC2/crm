@@ -4,15 +4,11 @@
 // frappe-ui's codemod maps the accent ramps one step LIGHTER than the colour it
 // replaces (measured in OKLCH against the compiled values of both bundles):
 //
-//   ink-green-3   codemod -> ink-green-6    value-exact -> ink-green-7  (d .009)
-//   ink-red-4     codemod -> ink-red-8      value-exact -> ink-red-7    (d .006)
-//   outline-red-2 codemod -> outline-red-3  value-exact -> outline-red-4 (d .000)
-//
-// This does NOT patch the codemod's output in place. Patching would mean
-// renaming e.g. `ink-amber-6` -> `ink-amber-7` across a tree that also contains
+// This does NOT patch the codemod's output in place. Patching would mean renaming
+// e.g. `ink-amber-6` -> `ink-amber-7` across a tree that also contains
 // legitimately-v2 `ink-amber-6` from upstream, which is precisely the
-// double-shift trap. Instead we go back to the PRE-CODEMOD content and re-run
-// the same pipeline with an overridden table, so the result is correct by
+// double-shift trap. Instead we go back to the PRE-CODEMOD content and re-run the
+// same pipeline with an overridden table, so the result is correct by
 // construction and independent of how many times this is run.
 //
 // Usage: node scripts/apply-value-exact.mjs <pre-codemod-git-ref> <listfile>

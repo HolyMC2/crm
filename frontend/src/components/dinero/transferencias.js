@@ -38,9 +38,7 @@ export function estadoDe(value) {
   return ESTADOS[value] || ESTADOS.Searching
 }
 
-/** The list's views: «Todas» leads (FilterChips puts '' first). `comprobantes`:
- *  the chat payment proofs waiting for a person, when the person reviews them
- *  (null: they don't, and the view is left out). */
+/** The list's views: «Todas» leads (FilterChips puts '' first). */
 export function filtroChips(
   resumen = {},
   comprobantes = null,
@@ -267,10 +265,7 @@ export function clabeValida(value) {
   return (10 - (sum % 10)) % 10 === Number(digits[17])
 }
 
-/**
- * The line under the receiving accounts. Between two accounts of one bank a transfer never reaches
- * Banxico; with accounts at two banks the register gives each customer the other bank's account.
- */
+/** The line under the receiving accounts. */
 export function cruceTexto(cuentas = []) {
   if (!cuentas.length) return ''
   const bancos = new Set(
@@ -319,11 +314,7 @@ export function clabeEnGrupos(value) {
   return digits.replace(/(\d{4})(?=\d)/g, '$1 ')
 }
 
-/**
- * How a screen asks the server again while it waits: [until ms since it started, every ms]. Fast
- * while the customer is at the counter, slower after; past the last step it stops (the server keeps
- * searching on its own, and the list shows the result).
- */
+/** How a screen asks the server again while it waits: [until ms since it started, every ms]. */
 export const PASOS_SEGUIR = Object.freeze([
   [2 * 60_000, 3_000],
   [10 * 60_000, 10_000],

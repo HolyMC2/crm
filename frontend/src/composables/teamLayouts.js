@@ -2,12 +2,7 @@ import { computed, ref } from 'vue'
 import { call } from 'frappe-ui'
 import { shellBoot } from '@/composables/muelleShell'
 
-/**
- * The owner's layouts per puesto class (crm.api.shell.team_layouts): the bar
- * and Más when `module` is null, else that module's own sections. `following`
- * counts, per class, the people without an arrangement of their own, so a
- * reset can say whom it reaches.
- */
+/** The owner's layouts per puesto class (crm.api.shell.team_layouts): the bar and Más when `module` is null, else that module's own sections. */
 export function useTeamLayouts(module = null) {
   const klass = ref(shellBoot.value?.user?.nav_role || 'vendedor')
   const layouts = ref({})

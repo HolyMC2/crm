@@ -88,8 +88,7 @@ const props = defineProps({
   invalid: Boolean,
   clearOnPick: Boolean,
   load: { type: Function, required: true },
-  /** false: an option's code never shows under its name (a contact's or an
-   *  address's record name means nothing to the worker). */
+  /** false: an option's code never shows under its name (a contact's or an address's record name means nothing to the worker). */
   codes: { type: Boolean, default: true },
   /** The label for screen readers only: the field closes a list it names. */
   bare: Boolean,

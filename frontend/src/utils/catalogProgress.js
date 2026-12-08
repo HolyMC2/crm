@@ -7,10 +7,7 @@ export const BUSY = ['index', 'read']
 
 const count = (n) => Math.max(0, Number(n) || 0)
 
-/**
- * A list's progress: the server's (doco books.catalogs.progress), or what its
- * status alone says when the server predates it.
- */
+/** A list's progress: the server's (doco books.catalogs.progress), or what its status alone says when the server predates it. */
 export function progressOf(c) {
   if (c?.progress?.stage) return c.progress
   if (!c?.status) return null
@@ -31,10 +28,7 @@ export function progressOf(c) {
   return { ...base, stage: 'done', pct: 100 }
 }
 
-/**
- * `p`: {stage, pages, indexed, to_read, read, lines, pct, error, units}.
- * Returns {stage, busy, tone, pct (null: no bar), line, note}.
- */
+/** `p`: {stage, pages, indexed, to_read, read, lines, pct, error, units}. */
 export function progressView(p) {
   if (!p?.stage) return null
   const pages = count(p.pages)

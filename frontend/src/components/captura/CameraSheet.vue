@@ -880,7 +880,6 @@ function money(value, currency = 'MXN') {
   }
 }
 
-// ------------------------------------------------------------- camera
 async function startCamera() {
   problemKind.value = ''
   stopCamera()
@@ -981,8 +980,7 @@ function placePage(page) {
   }
 }
 
-// ------------------------------------------------------------- the run
-/** The photo of the product on screen goes to the caller; on to the next one. */
+// The photo of the product on screen goes to the caller; on to the next one.
 function runTake(page) {
   const item = runItem.value
   if (!item) return URL.revokeObjectURL(page.url)
@@ -1003,7 +1001,6 @@ function runRetakeNow() {
   runRetake(run.value)
 }
 
-// ------------------------------------------------------------- pages
 function move(from, to) {
   pages.value = movePage(pages.value, from, to)
 }
@@ -1147,7 +1144,6 @@ async function send() {
   }
 }
 
-// ------------------------------------------------------------- ¿Qué es?
 let searchTimer
 function searchRecord() {
   clearTimeout(searchTimer)
@@ -1227,7 +1223,6 @@ async function confirm() {
   }
 }
 
-// ------------------------------------------------------------- open / close
 function reset() {
   stopCamera()
   pages.value.forEach((p) => URL.revokeObjectURL(p.url))

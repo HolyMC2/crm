@@ -551,8 +551,8 @@ describe('manual', () => {
 })
 
 // Manual de la tienda, review fix round 1: the editor's leave guard after a new
-// article's first save (F1) and the sheets' panel and history copy (UX-1, F6, HIST-1),
-// mounted with a mocked doco.manual transport.
+// article's first save (F1) and the sheets' panel and history copy, mounted with a
+// mocked doco.manual transport.
 describe('manualEditor', () => {
   const flush = async () => {
     for (let i = 0; i < 6; i++) {

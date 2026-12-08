@@ -9,10 +9,7 @@ export { chooseLabelPrinter, labelPrinter } from './labelPrinter'
 
 const qzClient = () => import('@/services/doco/qzTray')
 
-/**
- * Whether a print goes straight to the printer: a computer with a printer
- * chosen and a label that says its size (QZ prints the PDF at that size).
- */
+/** Whether a print goes straight to the printer: a computer with a printer chosen and a label that says its size (QZ prints the PDF at that size). */
 export function printsDirect({ printer = '', layout = null, phone = false }) {
   return !!printer && !phone && layout?.w_mm > 0 && layout?.h_mm > 0
 }
@@ -62,11 +59,7 @@ const PLATFORMS = [
   { key: 'linux', label: 'Linux' },
 ]
 
-/**
- * The Muelle QZ installers this site offers (built with its certificate), as
- * `{ key, label, href }`; none when there are none or the worker may not
- * download them.
- */
+/** The Muelle QZ installers this site offers (built with its certificate), as `{ key, label, href }`; none when there are none or the worker may not download them. */
 export async function qzInstallers() {
   try {
     const info = await comprasApi(

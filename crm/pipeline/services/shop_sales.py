@@ -1,14 +1,4 @@
-"""The shop sales pipeline (CRM program decision D1, proposal).
-
-Nuevo → Contactado → Cotizado → Negociación → Ganado / Perdido. These are the
-commercial stages of a deal. Repair progress (received, approved, ready,
-picked up) stays on the Repair Order and is shown beside the stage, never as
-the stage.
-
-Nothing here runs on install or migrate: a tenant adopts the pipeline through
-``ensure()`` (a manager action, or ``bench execute`` on the lab) because the
-default pipeline of production tenants waits for Marco's decision D1.
-"""
+"""The shop sales pipeline (CRM program decision D1, proposal)."""
 
 import frappe
 from frappe import _
@@ -71,11 +61,7 @@ def _ensure_lost_reason():
 
 
 def ensure(make_default: bool = False) -> dict:
-	"""Create (or complete) the shop sales pipeline; idempotent.
-
-	With ``make_default`` new deals land in it: the previous default without a
-	company stops being the default (it keeps its deals and stages).
-	"""
+	"""Create (or complete) the shop sales pipeline; idempotent."""
 	_ensure_statuses()
 	_ensure_lost_reason()
 	created = False

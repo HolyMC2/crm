@@ -40,11 +40,7 @@ function host(url) {
   }
 }
 
-/**
- * Split a thread and the record's files into the three tabs.
- * messages: WhatsApp Message rows ({ name, content_type, attach, message, creation, type })
- * files: File rows ({ name, file_url, file_name, file_size, creation })
- */
+/** Split a thread and the record's files into the three tabs. */
 export function splitConversationMedia(messages = [], files = []) {
   const media = []
   const docs = []
@@ -114,11 +110,7 @@ export function splitConversationMedia(messages = [], files = []) {
   }
 }
 
-/**
- * The media of one conversation. Reuses the thread's messages when the chat
- * already loaded them (cache key of Activities), else fetches its own copy:
- * sharing the key would hand the thread this resource's options.
- */
+/** The media of one conversation. */
 export function useConversationMedia(doctype, name) {
   const threadKey = () => ['whatsapp_messages', doctype.value, name.value]
   const own = createResource({ url: 'crm.api.whatsapp.get_whatsapp_messages' })

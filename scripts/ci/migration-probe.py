@@ -1,7 +1,4 @@
-"""Persist synthetic CRM records on the base, verify them after native migration.
-
-Each function runs through bench execute, which commits only after it succeeds.
-"""
+"""Persist synthetic CRM records on the base, verify them after native migration."""
 
 import hashlib
 import json

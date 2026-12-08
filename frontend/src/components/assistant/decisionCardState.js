@@ -24,11 +24,7 @@ export function isPending(card) {
   return card?.status === 'pending'
 }
 
-/**
- * The text before a card's own question: what the questions are about
- * («🧾 Factura de Compra de «X» · $49,222.67 · 14 renglones»), which doco puts
- * on the first card only, a blank line before the question.
- */
+/** The text before a card's own question: what the questions are about («🧾 Factura de Compra de «X» · $49,222.67 · 14 renglones»), which doco puts on the first card only, a blank line before the question. */
 export function leadOf(message) {
   const text = String(message?.text || '')
   const at = text.indexOf('\n\n')

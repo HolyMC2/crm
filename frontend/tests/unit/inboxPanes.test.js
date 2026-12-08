@@ -169,8 +169,7 @@ vi.mock('frappe-ui', async () => {
 
 // The desktop inbox keeps the WhatsApp thread readable: where queue, thread and
 // «Datos del trato» don't fit side by side, the data pane folds to a strip and
-// opening it folds the queue instead (Marco 2026-11-12: the thread was 238 px
-// wide at 1280 with the rail open).
+// opening it folds the queue instead.
 describe('inboxPanes', () => {
   beforeAll(() => useStubs('inboxPanes'))
 

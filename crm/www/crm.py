@@ -419,15 +419,7 @@ def _prospect_settings():
 
 @frappe.whitelist(methods=["GET"])
 def translations(v: str | None = None, part: str | None = None):
-	"""The translations this build uses (crm.shell_dictionary) as a classic script that sets
-	window.translated_messages, or with part=first its small first part, which sets
-	window.translated_messages_first.
-
-	The page links it as ?v=<version>; that URL never changes content, so the browser keeps it
-	for a year and warm loads make no request. Any other v (a tab opened before a deploy or a
-	Translation edit, or "" while the dictionary is still being built) revalidates with
-	If-None-Match instead, so it cannot pin old content.
-	"""
+	"""The translations this build uses (crm.shell_dictionary) as a classic script that sets window.translated_messages, or with part=first its small first part, which sets window.translated_messages_first."""
 	from crm import shell_dictionary
 
 	current, payload = shell_dictionary.script("first" if part == "first" else "")
@@ -457,9 +449,7 @@ FIRST_ROUTE_PATHS = ("/crm", "/crm/hoy")
 
 
 def _translations_queries(path: str, version: str) -> tuple[str, str]:
-	"""The page's dictionary script query and its data-full query. The landing route mounts with
-	the set's small first part and loads the whole set after its first route
-	(frontend/src/utils/translationsReady.js); any other path links the whole set, as before."""
+	"""The page's dictionary script query and its data-full query."""
 	first = _translations_first_version(path) if version else ""
 	if first:
 		return f"part=first&v={first}", f"v={version}"

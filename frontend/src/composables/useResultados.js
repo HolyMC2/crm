@@ -79,9 +79,7 @@ const isoDate = (value) => {
     : ''
 }
 
-/** The board's state from the URL; unknown values fall back to Mes vs anterior.
- * Rango needs both `desde` and `hasta` (ordered); without them it is Mes.
- * `vista`, when the link names one, is the view it opens. */
+/** The board's state from the URL; unknown values fall back to Mes vs anterior. */
 export function readQuery(query = {}) {
   let periodo = one(query.periodo)
   const compara = one(query.compara)
@@ -132,7 +130,6 @@ export function dayText(iso, options = { day: 'numeric', month: 'short' }) {
 /** «9 h» for an hour, «lun» for a weekday (0 = Monday), in the browser locale. */
 export function axisLabel(axis, key, long = false) {
   if (axis === 'weekday') {
-    // 2024-01-01 was a Monday.
     return new Date(2024, 0, 1 + Number(key)).toLocaleDateString(undefined, {
       weekday: long ? 'long' : 'short',
     })
@@ -187,11 +184,7 @@ function search(query) {
   return out ? `?${out}` : ''
 }
 
-/**
- * A card drill as a local URL carrying `return_to`/`return_label`, so the
- * owning list shows «Volver a Resultados» and comes back to this board.
- * `drill` is `{path, query}` (an app path) or `{href}`; null when unsafe.
- */
+/** A card drill as a local URL carrying `return_to`/`return_label`, so the owning list shows «Volver a Resultados» and comes back to this board. */
 export function drillHref(drill, back, label = RETURN_LABEL) {
   if (!drill) return null
   const target = drill.href || `${drill.path || ''}${search(drill.query)}`
@@ -306,8 +299,7 @@ const LG_SPAN = {
   4: 'lg:col-span-4',
 }
 
-/** Grid span for a card's `size` (wide two columns, full the row); `lg`
- * overrides the 4-column width when the board widens it to close a gap. */
+/** Grid span for a card's `size` (wide two columns, full the row); `lg` overrides the 4-column width when the board widens it to close a gap. */
 export function cardSpan(size, lg = 0) {
   const sm = size === 'wide' || size === 'full' ? 'sm:col-span-2' : ''
   const wide = LG_SPAN[lg || WIDTH[size] || 1]
@@ -345,8 +337,7 @@ export function productHref(itemCode, back, label) {
   return back ? withReturn(path, { to: back, label }) : path
 }
 
-/** Every word of the search in the customer, the ticket, the deal, the
- * cashier or what was sold (any order, accent-blind). */
+/** Every word of the search in the customer, the ticket, the deal, the cashier or what was sold (any order, accent-blind). */
 export function lensMatch(row, query) {
   const items = row.items || []
   return matchTokens(
@@ -360,8 +351,7 @@ export function lensMatch(row, query) {
   )
 }
 
-/** How the rows were paid, the biggest mode first: `[{mode, amount, share}]`
- * with `share` 0–100 of everything paid. */
+/** How the rows were paid, the biggest mode first: `[{mode, amount, share}]` with `share` 0–100 of everything paid. */
 export function paymentSplit(rows) {
   const by = new Map()
   for (const row of rows || [])
@@ -387,8 +377,7 @@ export function clockText(value) {
     : ''
 }
 
-/** What a ticket row says under its name (its time leads the row): how it
- * was paid and who rang it. */
+/** What a ticket row says under its name (its time leads the row): how it was paid and who rang it. */
 export function saleLine(row, modeLabel = (m) => m, person = (p) => p) {
   const modes = [...new Set((row.payments || []).map((p) => p.mode))]
   return [modes.map(modeLabel).join(' + '), row.owner ? person(row.owner) : '']
@@ -396,8 +385,7 @@ export function saleLine(row, modeLabel = (m) => m, person = (p) => p) {
     .join(' · ')
 }
 
-/** The state a ticket row shows: only when it changes what the worker does
- * (owed, a return). A paid sale shows none. */
+/** The state a ticket row shows: only when it changes what the worker does (owed, a return). */
 export function saleState(row) {
   if (row.return_against) return { status: 'Return' }
   if (Number(row.outstanding) > 0.005)
@@ -434,8 +422,7 @@ export function rowFromMemory(doctype, name) {
   return rowMemory.get(docKey(doctype, name)) || null
 }
 
-/** One ticket or closing; a read started in the last 30 s is reused, so a
- * press that prefetched it makes the open instant. */
+/** One ticket or closing; a read started in the last 30 s is reused, so a press that prefetched it makes the open instant. */
 export function fetchDocument(doctype, name, { maxAge = 30_000 } = {}) {
   const key = docKey(doctype, name)
   const known = docMemory.get(key)

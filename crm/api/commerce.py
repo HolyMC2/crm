@@ -1,8 +1,4 @@
-"""Continue a CRM sale through its native ERP order, cashier or payment owner.
-
-No provider calls, finance ledger or inferred deal-stage changes live here.
-Optional app imports occur only after explicit capability and record checks.
-"""
+"""Continue a CRM sale through its native ERP order, cashier or payment owner."""
 
 from contextlib import contextmanager
 from importlib import import_module

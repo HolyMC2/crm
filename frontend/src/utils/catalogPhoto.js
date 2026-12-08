@@ -4,10 +4,7 @@
 // A grid of 24 phone photos then weighs a few hundred KB instead of tens of MB. The
 // original (`image_url`) is the fallback, and it stays what a send attaches.
 
-/**
- * `{ src, srcset }` for an item's <img>. `srcset` names both copies by width, so a
- * sharp phone screen takes «detail» and the rest «card»; it is '' with one size only.
- */
+/** `{ src, srcset }` for an item's <img>. */
 export function catalogPhoto(item) {
   const copies = item?.media?.variants || {}
   const card = copies.card

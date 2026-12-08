@@ -54,10 +54,7 @@ export const KINDS = Object.freeze([
   { value: 'Other', label: 'Otra' },
 ])
 
-/**
- * The debts as the plan pays them: plan order first (with each one's payoff month),
- * then any the plan does not reach. → [{ ...debt, order, paidOff, months, interest }]
- */
+/** The debts as the plan pays them: plan order first (with each one's payoff month), then any the plan does not reach. */
 export function orderedDebts(board) {
   const debts = board?.debts || []
   const plan = board?.plan
@@ -81,10 +78,7 @@ export function orderedDebts(board) {
   return out
 }
 
-/**
- * A supplier credit's limit and what is left of it (doco books/credito_proveedor),
- * for a row's second line: «límite $34,000 · quedan $12,000», or '' without one.
- */
+/** A supplier credit's limit and what is left of it (doco books/credito_proveedor), for a row's second line: «límite $34,000 · quedan $12,000», or '' without one. */
 export function creditText(debt, money) {
   const credit = debt?.credit
   if (!credit || credit.amounts_hidden) return ''

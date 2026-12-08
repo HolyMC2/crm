@@ -32,20 +32,13 @@ export function monthTitle(value) {
     .replace(/^./, (c) => c.toUpperCase())
 }
 
-/**
- * The CFDI files Boat can serve for an invoice: only a stamped one, and its
- * PDF only when Boat attached it. A Boat that sends no fiscal state offers none.
- */
+/** The CFDI files Boat can serve for an invoice: only a stamped one, and its PDF only when Boat attached it. */
 export function cfdiKinds(inv) {
   if (inv?.cfdi_state !== 'stamped') return []
   return inv.cfdi_pdf === false ? ['xml'] : ['pdf', 'xml']
 }
 
-/**
- * «Factura fiscal pendiente» when Boat says the invoice has no stamped CFDI yet
- * and one will come: not where Boat answers not_applicable (no CFDI is stamped
- * for it, as for a month covered by credit).
- */
+/** «Factura fiscal pendiente» when Boat says the invoice has no stamped CFDI yet and one will come: not where Boat answers not_applicable (no CFDI is stamped for it, as for a month covered by credit). */
 export function fiscalPending(inv) {
   return (
     Boolean(inv) &&
@@ -190,11 +183,7 @@ function serverMessage(body) {
   return typeof message === 'string' ? message : ''
 }
 
-/**
- * Mi plan's downloadCFDI: the stamped file through the existing relay, saved
- * from the browser so a refusal stays on the page. Resolves to '' or to what
- * to tell the owner.
- */
+/** Mi plan's downloadCFDI: the stamped file through the existing relay, saved from the browser so a refusal stays on the page. */
 export async function downloadCfdi(
   { type, name, kind },
   { fetcher = (...args) => fetch(...args), save = saveBlob } = {},
@@ -225,11 +214,7 @@ export async function downloadCfdi(
   }
 }
 
-/**
- * The payment receipt of a paid invoice or a top-up (a PDF that says it is not
- * a CFDI) through the receipt relay, saved from the browser so a refusal stays
- * on the page. Resolves to '' or to what to tell the owner.
- */
+/** The payment receipt of a paid invoice or a top-up (a PDF that says it is not a CFDI) through the receipt relay, saved from the browser so a refusal stays on the page. */
 export async function downloadReceipt(
   { type, name },
   { fetcher = (...args) => fetch(...args), save = saveBlob } = {},

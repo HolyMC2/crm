@@ -286,7 +286,6 @@ vi.mock('@/utils/scrollWithin', async (importOriginal) => ({
 describe('cuentaSalud', () => {
   beforeAll(() => useStubs('cuentaSalud'))
 
-  // 2026-11-12 10:00 in a site at -05:00.
   const NOW = new Date('2026-11-12T15:00:00Z')
 
   const DAYS = Array.from({ length: 30 }, (_, i) => {
@@ -780,7 +779,6 @@ describe('cuentaSalud', () => {
     })
 
     it('the detail never says «no failures» under a red bar', async () => {
-      // 11-09 is red in the strip; no notice was sent for it.
       state.seam.mockResolvedValue(
         answer({
           incidents: { tracked: true, items: [], unannounced_down_days: 1 },
@@ -933,7 +931,6 @@ describe('cuentaSalud', () => {
 describe('cuentaRespaldos', () => {
   beforeAll(() => useStubs('cuentaRespaldos'))
 
-  // 2026-11-20 12:00 in a site at -07:00.
   const NOW = new Date('2026-11-20T19:00:00Z')
 
   const LINK = 'https://download.example/file/x?Authorization=tok'

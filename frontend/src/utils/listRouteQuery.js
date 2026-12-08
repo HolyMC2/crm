@@ -1,11 +1,8 @@
-// Drill-down links into a list: another page (Pipeline Analysis today) opens the
-// deals list with a query such as
-//   /deals?report=pipeline&status=Won&pipeline=Ventas&created_from=2026-09-01&created_to=2026-09-28
-// and the list shows that cohort as an unsaved change of the current view.
+// Drill-down links into a list.
 //
-// This is the query form DealsView reads (`report=pipeline`, `status`,
-// `pipeline`, `created_from`, `created_to`) plus `owner` (the deal owner). The
-// helpers are pure; ViewControls and Deals.vue wire them in.
+// This is the query form DealsView reads (`report=pipeline`, `status`, `pipeline`, `created_from`,
+// `created_to`) plus `owner` (the deal owner). The helpers are pure; ViewControls and Deals.vue
+// wire them in.
 
 // report key → the page the drill came from (for the "back to" link)
 const DEAL_REPORT_SOURCES = {
@@ -50,11 +47,7 @@ export function nextDay(value) {
   return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10)
 }
 
-/**
- * The creation window in site dates. Both ends inclusive: Frappe widens a
- * date-only `between` on a Datetime column to the end of the last day. With only
- * an end, the list needs everything before the next day starts.
- */
+/** The creation window in site dates. */
 export function creationFilter(from, to) {
   if (from && to) return ['between', [from, to]]
   if (from) return ['>=', from]
@@ -138,10 +131,7 @@ export function withoutRouteQuery(query = {}, keys = DEAL_LIST_QUERY_KEYS) {
   return next
 }
 
-/**
- * Whether the previous history entry is the drill's source page, so "back"
- * should pop history (keeping that page's own state) instead of pushing it anew.
- */
+/** Whether the previous history entry is the drill's source page, so "back" should pop history (keeping that page's own state) instead of pushing it anew. */
 export function isBackToSource(backPath, sourcePath) {
   if (typeof backPath !== 'string' || !backPath || !sourcePath) return false
   return backPath.split(/[?#]/)[0] === sourcePath

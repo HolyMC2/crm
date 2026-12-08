@@ -286,8 +286,8 @@ const notice = computed(() =>
     : null,
 )
 
-// «Guardar en Archivos» / «Vincular a…» (ARC-S2.3), gated the same way the
-// rest of the shell reads the Archivos module flag.
+// «Guardar en Archivos» / «Vincular a…», gated the same way the rest of
+// the shell reads the Archivos module flag.
 const archivosEnabled = computed(() =>
   moduleEnabled(shellBoot.value, 'archivos'),
 )

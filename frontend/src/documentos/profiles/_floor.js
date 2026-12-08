@@ -214,10 +214,7 @@ export function facetOptions(field, counts, picked = '') {
   return options
 }
 
-/**
- * The summary pane's groups: each facet's top values with their share of the
- * largest (the bar), the picked one marked. Facets with nothing counted are left out.
- */
+/** The summary pane's groups: each facet's top values with their share of the largest (the bar), the picked one marked. */
 export function facetGroups(facets, counts, selected = {}) {
   return facets
     .map((facet) => {

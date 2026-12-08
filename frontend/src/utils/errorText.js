@@ -1,13 +1,4 @@
-/**
- * What to tell the person when a call fails.
- *
- * frappe-ui rejects with an Error whose `message` is the request
- * (`<method path> <exception class>`) and whose `messages` carry what the
- * server said, or «Internal Server Error» when it said nothing. Only the
- * server's sentences are written for people. A message our own code raised
- * is kept. The request, an exception class, a traceback, the browser's
- * transport wording and a body that failed to parse never reach the screen.
- */
+/** What to tell the person when a call fails. */
 
 /** frappe-ui's placeholder when the server answered without a sentence. */
 const NO_SENTENCE = /^internal server error$/i
@@ -42,10 +33,7 @@ function isSentence(text) {
   return !!text && !NO_SENTENCE.test(text) && !NOT_PROSE.test(text)
 }
 
-/**
- * The server's sentences joined by `separator`, else a sentence the failure
- * carries itself, else `fallback`.
- */
+/** The server's sentences joined by `separator`, else a sentence the failure carries itself, else `fallback`. */
 export function errorText(error, fallback = '', separator = ' ') {
   const said = Array.isArray(error?.messages)
     ? [...new Set(error.messages.map(plain).filter(isSentence))]

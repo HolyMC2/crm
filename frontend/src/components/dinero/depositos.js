@@ -111,10 +111,7 @@ export function aplicadaTexto(a) {
     .join(', ')
 }
 
-/**
- * Who reviews each source, only where the owner changed it: {fuente: [roles]}.
- * An empty list goes back to Muelle's default.
- */
+/** Who reviews each source, only where the owner changed it: {fuente: [roles]}. */
 export function revisoresCambiados(fuentes, elegidos) {
   const out = {}
   for (const f of fuentes || []) {

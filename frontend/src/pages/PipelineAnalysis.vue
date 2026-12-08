@@ -294,7 +294,6 @@ function navigate(patch) {
   router.push({ path: route.path, query: funnelQuery(next) })
 }
 
-// ── data ────────────────────────────────────────────────────────────────────
 const current = ref(null)
 const prevModel = ref(null)
 const currency = ref(null)
@@ -375,7 +374,6 @@ watch(
 
 const delta = computed(() => funnelDelta(current.value, prevModel.value))
 
-// ── drill-down: the Deals list reads this report query (see DealsView) ─────
 function drill(status) {
   router.push({
     path: '/deals',
@@ -389,7 +387,6 @@ function drill(status) {
   })
 }
 
-// ── presentation ────────────────────────────────────────────────────────────
 // «20 jul» (with the year only when it is not this year), not «20-07-2026».
 function day(value) {
   const iso = String(value || '').slice(0, 10)

@@ -419,9 +419,9 @@ describe('pendientesChains', () => {
     })
 
     it('returns to the same place after back, once the list has its height', async () => {
-      // P1 (polish walk 2026-10-13): the position was written once, one frame
-      // after the data arrived, while the list was still shorter than when the
-      // worker left; the browser clamped it (98 instead of 120, or 0).
+      // P1: the position was written once, one frame after the data arrived,
+      // while the list was still shorter than when the worker left; the
+      // browser clamped it (98 instead of 120, or 0).
       const frames = []
       const raf = vi
         .spyOn(globalThis, 'requestAnimationFrame')

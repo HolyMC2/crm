@@ -172,11 +172,7 @@ const props = defineProps({
   source: { type: Object, default: null },
   /** The bags a step on several acts on: [{ key, title, meta? }]. */
   items: { type: Array, default: () => [] },
-  /**
-   * [{ key, label, kind: 'reason'|'text'|'password'|'confirm'|'choice', min?,
-   *    placeholder?, hint?, options? }]; `label` may be (values) => text,
-   * `options` are a choice's [{ value, label }] (the first one starts chosen).
-   */
+  /** [{ key, label, kind: 'reason'|'text'|'password'|'confirm'|'choice', min?, placeholder?, hint?, options? }]; `label` may be (values) => text, `options` are a choice's [{ value, label }] (the first one starts chosen). */
   fields: { type: Array, default: () => [] },
   /** Why this step cannot be taken now: shown in place of the button's promise. */
   guard: { type: String, default: '' },

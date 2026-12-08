@@ -5,8 +5,8 @@
 //
 // Keys: l call, w WhatsApp, q quotation. Won and lost have no single key (a
 // stray letter must not close a deal): palette only, and lost goes through the
-// stage request, which asks for the reason first.
-// n · p · r · h belong to the next-step keys (CRM-S2), not to this list.
+// stage request, which asks for the reason first. n · p · r · h belong to the
+// next-step keys, not to this list.
 
 /**
  * @param {object} deal

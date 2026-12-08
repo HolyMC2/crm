@@ -341,7 +341,7 @@ const c = computed(() => campaign.data || {})
 const metrics = computed(() => c.value.metrics || {})
 const enrolled = computed(() => enroll.data || [])
 
-// Cadencia 1:1 (spec 4.2). is_cadence lives on the form so it round-trips through
+// Cadencia 1:1. is_cadence lives on the form so it round-trips through
 // save_campaign (which does NOT skip it). The toggle is a two-way proxy over the
 // 0/1 flag; it locks once any deal is enrolled — a client-side guard against
 // stranding live enrollments (the server does not enforce this — S19 report).
@@ -355,7 +355,6 @@ const cadenceLocked = computed(() =>
   cadenceToggleLocked(c.value.enrolled_count),
 )
 
-// ── save / status / enroll ───────────────────────────────────────────────────
 const saving = ref(false)
 async function save() {
   saving.value = true
@@ -410,7 +409,6 @@ async function doEnroll() {
   }
 }
 
-// ── view helpers ─────────────────────────────────────────────────────────────
 const TYPE_META = {
   whatsapp: ['WhatsApp', 'var(--brand)', 'var(--brand-soft)'],
   email: ['Email', '#2f6fed', '#eaf1fe'],

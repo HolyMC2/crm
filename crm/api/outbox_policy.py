@@ -1,8 +1,4 @@
-"""Current eligibility for the first native manual-reply slice.
-
-Window evidence comes from authenticated, processed provider timestamps. A
-backlogged receipt or newly inserted message never restarts the customer window.
-"""
+"""Current eligibility for the first native manual-reply slice."""
 
 import hashlib
 import json
@@ -74,8 +70,7 @@ def _webchat_reason(intent):
 
 
 def automation_reason(intent):
-	"""Automated or approved notices: no ownership, but every account, peer and
-	provider-control rule a person's reply obeys. A control change never cancels one."""
+	"""Automated or approved notices: no ownership, but every account, peer and provider-control rule a person's reply obeys."""
 	from crm.api.outbox import HOOKED_CHANNELS
 
 	if intent.origin != "Automation" or intent.purpose != "automation":
@@ -113,12 +108,7 @@ def automation_reason(intent):
 
 
 def whatsapp_template_reason(intent, account):
-	"""A frozen template remains bound to its current approved account/language.
-
-	Commerce templates are not certified by the catalog producer yet. They must
-	not use this generic service path to bypass its item/catalog/window checks.
-	Marketing templates require the installed consent owner to prove permission.
-	"""
+	"""A frozen template remains bound to its current approved account/language."""
 	try:
 		payload = json.loads(intent.payload)
 	except (TypeError, ValueError):

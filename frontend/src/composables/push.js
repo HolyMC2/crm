@@ -1,13 +1,11 @@
-// Web Push subscribe/unsubscribe flow (spec 1.1). Server side lives in
-// doco_marketing.api.push + services/push.py; the SW handlers in public/push-sw.js.
+// Web Push subscribe/unsubscribe flow. Server side lives in doco_marketing.api.push
+// + services/push.py; the SW handlers in public/push-sw.js.
 //
-// State model (pushState):
-//   'unsupported'  — browser lacks SW/Push/Notification APIs
-//   'unconfigured' — server has no VAPID keys (feature dark)
-//   'denied'       — user blocked notifications at the browser level
-//   'off'          — available, not subscribed
-//   'on'           — this browser is subscribed
-// enablePush() MUST be called from a user gesture (permission prompt rules).
+// State model (pushState): 'unsupported'  — browser lacks SW/Push/Notification APIs
+// 'unconfigured' — server has no VAPID keys (feature dark) 'denied'       — user
+// blocked notifications at the browser level 'off'          — available, not
+// subscribed 'on'           — this browser is subscribed enablePush() MUST be
+// called from a user gesture (permission prompt rules).
 import { ref } from 'vue'
 import { call, toast } from 'frappe-ui'
 
@@ -30,10 +28,9 @@ function b64ToUint8(base64) {
 
 // The workbox SW registers under /assets/crm/frontend/ (its serving path), which
 // does NOT control /crm — `navigator.serviceWorker.ready` therefore NEVER resolves
-// on CRM pages and everything awaiting it hangs (prod bug 2026-07-25: the push
-// toggle simply never appeared). Push doesn't need page control: fetch the
-// registration by its scope, register it ourselves if missing (or `again`,
-// which also checks the worker for an update), and wait (bounded) for
+// on CRM pages and everything awaiting it hangs. Push doesn't need page control:
+// fetch the registration by its scope, register it ourselves if missing (or
+// `again`, which also checks the worker for an update), and wait (bounded) for
 // activation.
 async function swRegistration({ again = false } = {}) {
   if (!('serviceWorker' in navigator)) return null

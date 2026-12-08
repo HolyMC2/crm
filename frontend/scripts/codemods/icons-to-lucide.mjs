@@ -48,7 +48,6 @@ const KEY_SITES = new Set(
 const ICON_KEYS = ['icon', 'iconLeft', 'iconRight', 'icon-left', 'icon-right']
 const SKIP_DIRS = ['src/vendor', 'src/framework-ui']
 
-// ---- lucide names ------------------------------------------------------------------------
 const LUCIDE_DIR = path.dirname(require.resolve('lucide-static/package.json'))
 const canonical = new Set(
   Object.keys(
@@ -79,7 +78,6 @@ export const canonicalName = (name) =>
 export const pascal = (name) =>
   'Lucide' + name.replace(/(^|-)([a-z0-9])/g, (_, __, c) => c.toUpperCase())
 
-// ---- per-file state ----------------------------------------------------------------------
 class FileEdit {
   constructor(file, text) {
     this.file = file

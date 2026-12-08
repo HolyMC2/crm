@@ -10,9 +10,7 @@ export function visibleLevels(rows = [], filter = 'todos') {
   return rows
 }
 
-/** The bar of a level: per tone, its pieces (on hand and coming) as a share of
- *  the target, then the pieces of no tone (`untoned`); without a mix, one
- *  segment for every piece. Shares add up to at most 100. */
+/** The bar of a level: per tone, its pieces (on hand and coming) as a share of the target, then the pieces of no tone (`untoned`); without a mix, one segment for every piece. */
 export function toneSegments(row) {
   const target = Number(row?.target) || 0
   if (target <= 0) return []
@@ -32,24 +30,21 @@ export function toneSegments(row) {
   })
 }
 
-/** 'short' (it buys now), 'full' (at its target) or 'waiting' (under its target
- *  but not under its minimum: nothing is bought yet). */
+/** 'short' (it buys now), 'full' (at its target) or 'waiting' (under its target but not under its minimum: nothing is bought yet). */
 export function levelState(row) {
   if (Number(row?.need) > 0) return 'short'
   const on = row?.on ?? (Number(row?.have) || 0) + (Number(row?.incoming) || 0)
   return Number(on) >= Number(row?.target) ? 'full' : 'waiting'
 }
 
-/** The models whose items carry reorder levels (`levels().erp`) for a filter: a
- *  group shows its own, any other filter all of them. */
+/** The models whose items carry reorder levels (`levels().erp`) for a filter: a group shows its own, any other filter all of them. */
 export function visibleErp(rows = [], filter = 'todos') {
   if (filter && filter !== 'todos' && filter !== 'faltan')
     return rows.filter((r) => r.item_group === filter)
   return rows
 }
 
-/** A model's reorder levels as the row the level sheet opens: a new level with
- *  the items' «pedir con menos de» and «llenar hasta», and no mix yet. */
+/** A model's reorder levels as the row the level sheet opens: a new level with the items' «pedir con menos de» and «llenar hasta», and no mix yet. */
 export function adoptedLevel(row) {
   return {
     level: '',
@@ -117,8 +112,7 @@ export function mixProblem(mix = []) {
   return Math.abs(total - 100) < 0.01 ? null : total
 }
 
-/** The level a sheet saves: whole numbers, an empty «pedir con menos de» means
- *  «al bajar del nivel», tones without a share dropped. */
+/** The level a sheet saves: whole numbers, an empty «pedir con menos de» means «al bajar del nivel», tones without a share dropped. */
 export function levelPayload(form) {
   const floor = String(form.min_qty ?? '').trim()
   return {

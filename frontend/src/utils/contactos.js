@@ -30,11 +30,7 @@ export function contactoRoute(value) {
   return { name: 'Contacto', params: { source: ref.source, name: ref.name } }
 }
 
-/**
- * «Nuevo contacto» opened from another screen (`?create=1&first_name=&last_name=&phone=
- * &party=customer`): the person's name and number filled in, and the commercial role
- * asked for. Only creation is seeded; the worker reviews it before «Revisar y crear».
- */
+/** «Nuevo contacto» opened from another screen (`?create=1&first_name=&last_name=&phone= &party=customer`): the person's name and number filled in, and the commercial role asked for. */
 export function identityPrefill(query = {}) {
   const text = (value, max = 140) =>
     typeof value === 'string' && value.trim() && value.length <= max
@@ -218,8 +214,7 @@ export function formatDay(value, { lang, now = new Date() } = {}) {
     timeZone: 'UTC',
   }).format(new Date(Date.UTC(year, month - 1, date)))
 }
-/** When a follow-up is due, in the list's words: «Hoy», «Vencido, lun, 3 nov»,
- *  «jue, 13 nov», «Sin fecha». */
+/** When a follow-up is due, in the list's words: «Hoy», «Vencido, lun, 3 nov», «jue, 13 nov», «Sin fecha». */
 export function followupWhen(followup, today, options) {
   const label = dueLabel({ status: 'Open', date: followup?.date }, today)
   if (label === 'Vencido')
@@ -227,9 +222,7 @@ export function followupWhen(followup, today, options) {
   if (label === 'Próximo') return formatDay(followup.date, options)
   return label
 }
-/** The desktop table's columns that its own width holds: below 860 px (1024
- *  with the rail open, a tablet) roles and company give way to the name, the
- *  way to reach them and the next follow-up. `width` 0 is not measured yet. */
+/** The desktop table's columns that its own width holds: below 860 px (1024 with the rail open, a tablet) roles and company give way to the name, the way to reach them and the next follow-up. */
 export function contactColumns(columns, width) {
   return width && width < 860
     ? columns.filter((c) => c !== 'roles' && c !== 'company')
@@ -288,11 +281,7 @@ export function versionOf(record, doctype, name) {
 export function draftChanges(fields = {}, base = {}) {
   return Object.keys(fields).filter((key) => !same(fields[key], base[key]))
 }
-/**
- * Three-way view of a stale draft: what I changed, what someone else changed
- * since my base, which fields both touched differently, and my changes
- * reapplied onto the latest version. Nothing is resolved silently.
- */
+/** Three-way view of a stale draft: what I changed, what someone else changed since my base, which fields both touched differently, and my changes reapplied onto the latest version. */
 export function mergeConflict(base = {}, mine = {}, latest = {}) {
   const changed = draftChanges(mine, base)
   const theirs = Object.keys(latest).filter(
@@ -464,12 +453,7 @@ const isGuard = (value) =>
   typeof value.code === 'string' &&
   typeof value.message === 'string' &&
   Array.isArray(value.actions)
-/**
- * The server's GuardDTO {code, message, actions, retry_context}
- * (@muelle/shell-contracts) inside a thrown call error, or null. Same places
- * as the contract's findGuard: the error itself, guard/exc_guard/data/message
- * keys, its response, or a JSON entry of its messages/_server_messages.
- */
+/** The server's GuardDTO {code, message, actions, retry_context} (@muelle/shell-contracts) inside a thrown call error, or null. */
 export function errorGuard(error, depth = 0) {
   if (depth > 3) return null
   if (isGuard(error)) return error
@@ -508,11 +492,7 @@ const CONFLICT_CODES = new Set([
   'baseline_required',
   'channel_set_required',
 ])
-/**
- * The error a failed Frappe call throws, shaped like frappe-ui's CallError
- * (exc_type, status, messages) plus the response's top-level `guard`, which
- * frappe-ui's call drops.
- */
+/** The error a failed Frappe call throws, shaped like frappe-ui's CallError (exc_type, status, messages) plus the response's top-level `guard`, which frappe-ui's call drops. */
 export function callError(method, status, data = {}) {
   let messages
   try {
@@ -617,11 +597,7 @@ export function recovery(error) {
   }
 }
 
-/**
- * Delete Contact360 payloads an older build persisted in frappe-ui's
- * IndexedDB resource cache (keys like '["contact360-documents","…"]'): they
- * were keyed by Contact only and could render for another account or user.
- */
+/** Delete Contact360 payloads an older build persisted in frappe-ui's IndexedDB resource cache (keys like '["contact360-documents","…"]'): they were keyed by Contact only and could render for another account or user. */
 export async function purgeContact360Cache(store) {
   try {
     const idb = store || (await import('idb-keyval'))
@@ -637,10 +613,7 @@ export async function purgeContact360Cache(store) {
   }
 }
 
-/**
- * Money for provider summaries: an unknown (null/protected) amount is «—»,
- * never $0.00; an amount without an authorized currency shows no code.
- */
+/** Money for provider summaries: an unknown (null/protected) amount is «—», never $0.00; an amount without an authorized currency shows no code. */
 export function formatMoney(value, currency, lang) {
   if (value === null || value === undefined || value === '') return '—'
   const locale = userLocale(lang)
@@ -658,12 +631,7 @@ export function accessLost(error) {
   return error?.unavailable === true || errorKind(error) === 'permission'
 }
 
-/**
- * In-memory read cache (never browser storage): a bounded LRU of responses
- * plus one shared in-flight request per key, so a remount, a back navigation
- * or a second panel reuses the answer instead of asking the server again.
- * `fresh` skips the shared request (a read that must follow a write).
- */
+/** In-memory read cache (never browser storage): a bounded LRU of responses plus one shared in-flight request per key, so a remount, a back navigation or a second panel reuses the answer instead of asking the server again. */
 export function createReadCache({ max = 30, now = () => Date.now() } = {}) {
   const entries = new Map()
   const inflight = new Map()

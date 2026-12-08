@@ -1,6 +1,5 @@
 // Network side of the composer `/` palette: command catalog, previews,
-// template rendering, document sends and template saves
-// (doco_marketing.api.composer.*, see docs/COMPOSER_COMMANDS.md).
+// template rendering, document sends and template saves.
 //
 // Reads are cached and fail soft: the palette keeps working with local quick
 // replies and `/cat` while the backend is missing or unreachable. Writes

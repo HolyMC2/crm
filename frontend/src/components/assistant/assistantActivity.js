@@ -38,10 +38,7 @@ function ms(value) {
 
 const TOOL = /^[A-Za-z0-9_]{1,100}$/
 
-/**
- * One live or backfilled activity event; a repeat of a known step is ignored.
- * Returns the turn it belongs to ('' when it is not a step).
- */
+/** One live or backfilled activity event; a repeat of a known step is ignored. */
 export function onActivity(payload) {
   const id = clip(payload?.turn_id || payload?.run_id, 140)
   const seq = Number(payload?.seq)
@@ -89,11 +86,7 @@ export function onActivity(payload) {
   return id
 }
 
-/**
- * A turn whose numbering has a hole: a step the socket never delivered (a
- * reconnect as the question went out lost the first one on the lab walk).
- * A turn longer than the kept events starts past 1 on purpose.
- */
+/** A turn whose numbering has a hole: a step the socket never delivered (a reconnect as the question went out lost the first one on the lab walk). */
 export function missingSteps(id) {
   const events = work.turns[id]?.events || []
   if (!events.length || events.length >= MAX_EVENTS) return false
@@ -112,12 +105,7 @@ export function onUsage(payload) {
   work.usage = { ...work.usage, [id]: payload.usage }
 }
 
-/**
- * The latest turns' steps, for an answer read after a reload and for a turn
- * still running when the sheet opens. `current()` says the read still
- * belongs to the conversation on screen. An older server has no such door:
- * the answers then simply come without their steps.
- */
+/** The latest turns' steps, for an answer read after a reload and for a turn still running when the sheet opens. */
 export async function loadActivity(current = () => true) {
   try {
     const out = await call(`${ASSISTANT_API}.activity`)
@@ -150,12 +138,7 @@ export function liveTurn() {
 
 const KIND = { preparing: 'prepare', model: 'model', tool: 'tool' }
 
-/**
- * A turn's events as the steps the person reads, in order: `kind` prepare,
- * model or tool, `answer` on the model step that wrote the reply, `start`
- * and `end` in ms from the turn's start (`end` null while it runs).
- * `ended` and `failed` say how the turn closed, `total` when.
- */
+/** A turn's events as the steps the person reads, in order: `kind` prepare, model or tool, `answer` on the model step that wrote the reply, `start` and `end` in ms from the turn's start (`end` null while it runs). */
 export function stepsOf(turn) {
   const steps = []
   let closedAt = null
@@ -272,7 +255,6 @@ export function numberText(value, lang = currentLang()) {
   return new Intl.NumberFormat(locale(lang)).format(Number(value) || 0)
 }
 
-// --- the made-up words of the thinking line ----------------------------------
 // The line says Muelle is at work in its own words, a new one every few
 // seconds; what it is actually doing is one tap away (the steps). A dock's
 // trade and a shop's day, half of them invented. Spanish follows es-MX copy.

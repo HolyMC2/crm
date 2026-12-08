@@ -666,7 +666,6 @@ const LIST_KEY = 'muelle:etiquetas:lista'
 // The most rows one print takes (doco's MAX_ROWS).
 const MAX_ROWS = 300
 
-// ── boot ──────────────────────────────────────────────────────────────
 const boot = ref(null)
 const bootProblem = ref('')
 const counts = ref({})
@@ -737,7 +736,6 @@ const bootState = computed(() => {
   return null
 })
 
-// ── views ─────────────────────────────────────────────────────────────
 const vista = computed(() =>
   ['trabajos', 'plantillas'].includes(route.query.vista)
     ? route.query.vista
@@ -765,7 +763,6 @@ function setFilter(value) {
   router.replace({ query: { ...route.query, filtro: value || undefined } })
 }
 
-// ── layout and design ─────────────────────────────────────────────────
 const layout = ref('')
 const design = ref(cleanDesign(null))
 const designOpen = ref(false)
@@ -789,7 +786,6 @@ function useLayout(key) {
   setVista('imprimir')
 }
 
-// ── rows ──────────────────────────────────────────────────────────────
 const rows = ref([])
 const unknown = ref([])
 const source = ref(null)
@@ -826,7 +822,6 @@ function land(incoming, { replace = false } = {}) {
   reveal(revealKey)
 }
 
-// ── where the page opens ──────────────────────────────────────────────
 // At the top; back from a product («ponle precio») it returns to where
 // the worker was.
 const SCROLL_KEY = 'muelle:etiquetas:scroll'
@@ -855,7 +850,6 @@ async function placeScroll() {
   if (scroller.value) scroller.value.scrollTop = top
 }
 
-// ── the print bar's room ──────────────────────────────────────────────
 // The sticky bar covers the bottom of the scroller: its height is the
 // scroller's bottom scroll padding (and `--etq-bar`), so whatever is
 // scrolled into sight (a row just added, a focused field) stops above it,
@@ -1049,7 +1043,6 @@ async function restore() {
   }
 }
 
-// ── pieces ────────────────────────────────────────────────────────────
 const piecesOpen = ref(false)
 const piecesMounted = ref(false)
 const piecesRow = ref(null)
@@ -1068,7 +1061,6 @@ function pickPieces({ row, units }) {
   if (at >= 0) showRow(at)
 }
 
-// ── search ────────────────────────────────────────────────────────────
 const query = ref('')
 const results = ref([])
 const searching = ref(false)
@@ -1178,7 +1170,6 @@ function resultLine(item) {
   return [item.item_code, kind].filter(Boolean).join(' · ')
 }
 
-// ── sources ───────────────────────────────────────────────────────────
 const sourceOpen = ref(false)
 const sourceMounted = ref(false)
 const sourceKind = ref(null)
@@ -1199,7 +1190,6 @@ async function pickSource(pick) {
   }
 }
 
-// ── preview ───────────────────────────────────────────────────────────
 const previewHtml = ref('')
 const previewing = ref(false)
 const previewShown = ref(0)
@@ -1322,7 +1312,6 @@ watch(
   { deep: true },
 )
 
-// ── print ─────────────────────────────────────────────────────────────
 const busy = ref('')
 const result = ref(null)
 const blocked = computed(() =>
@@ -1476,7 +1465,6 @@ function openJob() {
     })
 }
 
-// ── start ─────────────────────────────────────────────────────────────
 async function start() {
   boot.value = null
   await loadBoot()

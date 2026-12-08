@@ -9,11 +9,7 @@ export function pullDistance(travel) {
   return Math.min(MAX_PULL, Math.round(travel * 0.5))
 }
 
-/**
- * Pull-to-refresh on touch screens (shell spec §2.4): drag down from the top
- * of `scroller` past 64 px, release, and `refresh` runs once. Desktop keeps
- * its refresh button; mouse and pen never trigger it.
- */
+/** Pull-to-refresh on touch screens (shell spec §2.4): drag down from the top of `scroller` past 64 px, release, and `refresh` runs once. */
 export function usePullRefresh(scroller, refresh) {
   const pull = ref(0)
   const refreshing = ref(false)

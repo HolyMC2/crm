@@ -1239,8 +1239,8 @@ async function createDraft() {
   if (data?.created) openDraft(data.created)
 }
 
-// The draft opens in the shell, never Desk (SPEC §1.5): the engine names its
-// page, a payment as its cobro or pago, a póliza on Documentos' record.
+// The draft opens in the shell, never Desk: the engine names its page, a
+// payment as its cobro or pago, a póliza on Documentos' record.
 function openDraft(created) {
   const target = draftTarget(created, {
     returnTo: route.query.return_to,

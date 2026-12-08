@@ -1,12 +1,4 @@
-"""Notices the inbox sends by itself: away message, rating request, a macro's reply.
-
-Each notice is an ordinary outbox intent with origin «Automation»: it is frozen,
-queued and dispatched by the same worker as a person's reply, on every native
-channel, and obeys the same account, window and provider-control rules
-(crm.api.outbox_policy.automation_reason). It carries no ownership, so closing or
-transferring the conversation does not cancel it. One notice per (conversation,
-kind, key): queueing the same notice twice returns the first intent.
-"""
+"""Notices the inbox sends by itself: away message, rating request, a macro's reply."""
 
 import re
 from datetime import timedelta

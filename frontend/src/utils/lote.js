@@ -41,10 +41,7 @@ export function tileFor(view, preset = null) {
   }
 }
 
-/**
- * The ids a click chooses: one id, or with shift every id between the last
- * one clicked (`anchor`) and this one, in the order on screen.
- */
+/** The ids a click chooses: one id, or with shift every id between the last one clicked (`anchor`) and this one, in the order on screen. */
 export function rangeOf(ids, anchor, target, shift = false) {
   if (!shift || !anchor || anchor === target) return [target]
   const a = ids.indexOf(anchor)

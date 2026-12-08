@@ -1,21 +1,4 @@
-"""«Importar productos» / «Importar clientes» (crm.api.importar) over doco's importer: who may
-import, the template, the review of a sheet (columns, rows with errors, their download), the shop's
-catalog answers on the new products, the import as the person, its state (with why the stock is
-missing) and «Deshacer».
-
-The site tests need a doco whose importer has the seams the screen calls (`importar.SEAMS`). They
-skip where doco is not installed or is older than those seams, naming the missing ones, and fail
-where the seams are there and the screen still cannot load them.
-
-«Importar» for any other kind of record (crm.api.importar_datos) and «Exportar» on the lists
-(crm.api.exportar), over doco's generic import and export: the switch, the review, the import as the
-person, its state and «Deshacer»; the export refused without Frappe's «Export» right.
-
-The site tests skip where doco has no generic import (doco.docoutils.importacion.datos).
-
-«En el almacén» on a supplier bill (crm.api.gastos.bill_warehouse): what Escáner
-can do with its goods, on real bills of the test company.
-"""
+"""«Importar productos» / «Importar clientes» (crm.api.importar) over doco's importer: who may import, the template, the review of a sheet (columns, rows with errors, their download), the shop's catalog answers on the new products, the import as the person, its state (with why the stock is missing) and «Deshacer»."""
 
 import io
 import json
@@ -243,8 +226,6 @@ class TestImportar(IntegrationTestCase):
 	def test_the_engine_loads_where_doco_has_the_seams(self):
 		self.assertIsNotNone(ENGINE, "doco has every seam the screen calls, yet the screen cannot load them")
 
-	# ── helpers ──────────────────────────────────────────────────────────
-
 	def _file(self, name, text):
 		doc = frappe.get_doc(
 			{
@@ -305,8 +286,6 @@ class TestImportar(IntegrationTestCase):
 
 		return load_workbook(io.BytesIO(frappe.local.response.filecontent))
 
-	# ── opciones and the template ────────────────────────────────────────
-
 	def test_options_say_what_the_person_may_import(self):
 		out = importar.opciones("clientes")
 		self.assertTrue(out["disponible"])
@@ -341,8 +320,6 @@ class TestImportar(IntegrationTestCase):
 				schema = ENGINE.schemas.ENTITIES[que]
 				mapping = map_columns(header, schema)
 				self.assertEqual(set(mapping.columns), {item.name for item in schema.fields})
-
-	# ── revisar ──────────────────────────────────────────────────────────
 
 	def test_the_review_counts_the_rows_and_says_why_one_is_refused(self):
 		review = importar.revisar(archivo=self._customers_sheet("revision"), que="clientes")
@@ -441,8 +418,6 @@ class TestImportar(IntegrationTestCase):
 					self.assertRaises(frappe.ValidationError),
 				):
 					importar.revisar(archivo=archivo, que="productos")
-
-	# ── importar, estado, deshacer ───────────────────────────────────────
 
 	def test_customers_import_at_once_and_undo_takes_them_back(self):
 		review = importar.revisar(archivo=self._customers_sheet("alta"), que="clientes")

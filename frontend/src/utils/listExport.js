@@ -16,10 +16,7 @@ function isEmpty(value) {
   return false
 }
 
-/**
- * The export_list arguments for the list as it is on screen.
- * `selectedItems` only applies when not exporting everything.
- */
+/** The export_list arguments for the list as it is on screen. */
 export function buildExportParams({
   doctype,
   columns = [],
@@ -88,10 +85,7 @@ export function legacyExportUrl(params) {
   )
 }
 
-/**
- * Whether a failed export_list answer means «this site has no export_list»
- * (fall back) rather than a real refusal such as a permission error (report).
- */
+/** Whether a failed export_list answer means «this site has no export_list» (fall back) rather than a real refusal such as a permission error (report). */
 export function shouldFallbackToLegacyExport(status, body = '') {
   if (status === 404) return true
   const text = typeof body === 'string' ? body : JSON.stringify(body || '')
@@ -115,10 +109,7 @@ export function filenameFromDisposition(header, fallback) {
   return plain ? plain[1].trim() : fallback
 }
 
-/**
- * Download the export: export_list when the site has it, else the legacy URL.
- * `fetchImpl` and `navigate` are injectable for tests.
- */
+/** Download the export: export_list when the site has it, else the legacy URL. */
 export async function downloadListExport(
   params,
   {

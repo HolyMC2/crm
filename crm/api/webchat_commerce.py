@@ -1,8 +1,4 @@
-"""Explicit visitor order (or signed-in account) context on the existing conversation owner.
-
-No person merge, message, routing/control change or financial effect. Staff
-continue to read linked records through the owning app's native permissions.
-"""
+"""Explicit visitor order (or signed-in account) context on the existing conversation owner."""
 
 import json
 
@@ -38,8 +34,7 @@ def share(session, conversation, order_token):
 
 
 def share_account(session, conversation, account_token):
-	"""The signed-in customer of this channel's shop opened the chat from their account: the
-	Customer doco proves for that session becomes a context link (no identity merge, no money)."""
+	"""The signed-in customer of this channel's shop opened the chat from their account: the Customer doco proves for that session becomes a context link (no identity merge, no money)."""
 	control._assert_fence(conversation)
 	webchat._require("doco" in get_installed_apps(), "Storefront support is unavailable.")
 	try:

@@ -656,7 +656,7 @@ describe('garantiasPower', () => {
         'New',
       )
       // No counts strip and no chip row under the bar: the filters live in
-      // the search panel (ui/AppBar #search-panel, Marco 2026-10-28).
+      // the search panel.
       expect(root.querySelector('[data-power-summary]')).toBeNull()
       expect(root.querySelector('[data-garantias-chips]')).toBeNull()
       root.querySelector('[data-appbar-search-open]').click()

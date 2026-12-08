@@ -1,9 +1,4 @@
-"""Pure Avisos classification: category, kind and group keys (bench-free tests).
-
-One aviso row is one notification addressed to one person. Rows that say the
-same thing about the same record collapse into one group, so 451 copies of a
-recurring alert read as one line with a count of 451 instead of burying the mentions.
-"""
+"""Pure Avisos classification: category, kind and group keys (bench-free tests)."""
 
 import html
 import re
@@ -113,9 +108,7 @@ _RECORD_ID_PREFIX = re.compile(r"^[A-Z]{1,6}-\d+:?\s*")
 
 
 def doctype_in_words(title, doctype, translate):
-	"""«Social Post SP-1: texto» → «Publicación: texto». A producer that opens its subject with the
-	record's DocType name stored it in English; the worker reads it in their language. A post's
-	own ID («SP-1») is dropped from the title: the record shows it, the list does not."""
+	"""«Social Post SP-1: texto» → «Publicación: texto»."""
 	if not (title and doctype and title.startswith(f"{doctype} ")):
 		return title
 	label = translate(doctype)

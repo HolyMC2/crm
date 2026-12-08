@@ -600,7 +600,6 @@ const sendDisabled = computed(() =>
   mode.value === 'comment' ? commentEmpty.value : !content.value.trim(),
 )
 
-// ── composer modes ────────────────────────────────────────────────
 const mode = ref('reply')
 const modes = [
   {
@@ -635,7 +634,6 @@ const sendLabel = computed(() =>
   mode.value === 'note' ? __('Save note') : __('Comment'),
 )
 
-// ── quick replies (team-shared) + templates ───────────────────────
 const quickReplies = createResource({
   url: 'crm.api.whatsapp.get_quick_replies',
   cache: 'whatsapp_quick_replies',
@@ -692,7 +690,6 @@ function openReplies() {
   nextTick(() => syncSlash(composerEl()))
 }
 
-// ── / command palette (doco_marketing addon only) ─────────────────────────────
 // `/` at the start of the message opens commands, templates and quick replies.
 // Without the addon (or outside reply mode) none of this renders and the
 // composer behaves exactly as before; `/cat` keeps working through maybeCatalog.
@@ -835,7 +832,6 @@ function saveQuickReplies() {
   quickRepliesSave.submit({ quick_replies: JSON.stringify(cleaned) })
 }
 
-// ── send ──────────────────────────────────────────────────────────
 function show() {
   nextTick(() => composerEl()?.focus())
 }
@@ -847,7 +843,6 @@ function uploadFile(file) {
   capture('whatsapp_upload_file')
 }
 
-// ── voice notes (spec 1.2) ────────────────────────────────────────────────────
 // MediaRecorder → upload_file → the normal attach send path (content_type audio).
 // Container preference matters: Meta's media API accepts ogg/opus + mp4/aac but
 // NOT webm — prefer the compatible ones and hide the mic when only webm exists.
@@ -950,7 +945,7 @@ async function sendRecording() {
   }
 }
 
-// camera-direct attach (spec 1.3): the captured photo goes through the same
+// camera-direct attach: the captured photo goes through the same
 // upload_file path as voice notes, then rides whatsapp.attach as a pending
 // image the agent can caption before sending (NOT auto-sent).
 const cameraInput = ref(null)
@@ -1057,8 +1052,8 @@ watch(composerDraft, (d) => {
   nextTick(() => composerEl()?.focus())
 })
 
-// ✨ suggested replies (spec 5.1) — on-demand local-AI drafts; inserting one
-// marks lastCanned('ai: …') so a verbatim send is auditable as AI-assisted.
+// ✨ suggested replies — on-demand local-AI drafts; inserting one marks
+// lastCanned('ai: …') so a verbatim send is auditable as AI-assisted.
 const suggestions = ref([])
 const suggestLoading = ref(false)
 async function fetchSuggestions() {
@@ -1097,7 +1092,7 @@ function setRewritten(text) {
   capture('whatsapp_ai_rewrite_used')
 }
 
-// collision detection (spec 2.4): throttled 'está escribiendo' ping — only for
+// collision detection: throttled 'está escribiendo' ping — only for
 // conversations (Deal/Lead) and only in reply mode (notes/comments are private)
 function onTyping(e) {
   syncSlash(e?.target)
@@ -1199,8 +1194,8 @@ async function sendWhatsAppMessage() {
     canned,
     whatsapp_account: props.whatsappAccount || '',
   }
-  // Offline outbox (spec 1.4): no link + TEXT-only send → queue it instead of
-  // failing. Media sends need uploads, so they keep the normal error path.
+  // Offline outbox: no link + TEXT-only send → queue it instead of failing.
+  // Media sends need uploads, so they keep the normal error path.
   if (!navigator.onLine && sentContent.trim() && !sentAttach) {
     enqueueOutbox(args)
     content.value = ''

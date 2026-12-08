@@ -67,14 +67,7 @@ def _user_scopes(user):
 
 
 def _rows_once(doctype, fields):
-	"""`frappe.get_all(doctype, fields)`, read once per transaction.
-
-	Permission hooks ask for the pipeline scope on every deal and lead of a
-	list (94 reads for one Inbox page, F18). The rows live in Frappe's value
-	cache under «CRM Pipeline», which Frappe drops on every commit, rollback and
-	savepoint rollback, and on any save or delete of a pipeline (its role rows
-	are saved with it), so a change is seen by the next read. The tuple key
-	cannot collide with the docname keys `get_value(..., cache=True)` stores."""
+	"""`frappe.get_all(doctype, fields)`, read once per transaction."""
 	bucket = frappe.db.value_cache["CRM Pipeline"]
 	key = (__name__, doctype, fields)
 	if key not in bucket:

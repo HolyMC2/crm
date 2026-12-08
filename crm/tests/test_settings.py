@@ -1,13 +1,4 @@
-"""«Ajustes del negocio» (crm.business_settings): curated rows, every other switch, writes.
-
-Read-only effective configuration with real native role/field/record checks.
-
-The Prospectos settings: the shop's choices, the forms they shape and the first follow-up.
-
-«Prospectos» capture list (CRM-S3.4): one list for open leads and inquiries.
-
-CRM money follows the company's currency once setup has picked it.
-"""
+"""«Ajustes del negocio» (crm.business_settings): curated rows, every other switch, writes."""
 
 import json
 import sys
@@ -1115,11 +1106,7 @@ class SourceChipTests(TestCase):
 
 
 def _fake_india_compliance(states: dict) -> dict:
-	"""Build a fake `india_compliance.gst_india.constants` module tree for sys.modules.
-
-	`from india_compliance.gst_india.constants import INDIAN_STATES` imports each parent
-	package, so all three levels must be present.
-	"""
+	"""Build a fake `india_compliance.gst_india.constants` module tree for sys.modules."""
 	root = ModuleType("india_compliance")
 	gst = ModuleType("india_compliance.gst_india")
 	constants = ModuleType("india_compliance.gst_india.constants")

@@ -174,7 +174,6 @@ const emoji = ref('')
 const fileType = ref('')
 const textareaRef = ref(null)
 
-// ── / command palette (same as WhatsAppBox, channel messenger) ────────────────
 // Messenger's canned replies double as the palette's local quick replies, so
 // they still show when the command catalog cannot be loaded.
 const cannedReplies = ref([])

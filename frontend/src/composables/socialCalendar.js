@@ -1,9 +1,9 @@
-// Shared data core + pure formatters for the Social content calendar (MA-23).
-// Extracted from the former monolith (W6 B0) and grown with the B1 "calendar juice":
-// pillar colors, per-channel status dots, client-side filters, month/week/list views,
-// season ribbons and optimistic drag-reschedule. `useSocialCalendar()` is the reactive
-// data layer shared by the page shell + CalendarGrid + MetricsPanel; the named exports
-// are pure helpers the grid renders with.
+// Shared data core + pure formatters for the Social content calendar. Extracted from
+// the former monolith (W6 B0) and grown with the B1 "calendar juice": pillar colors,
+// per-channel status dots, client-side filters, month/week/list views, season ribbons
+// and optimistic drag-reschedule. `useSocialCalendar()` is the reactive data layer
+// shared by the page shell + CalendarGrid + MetricsPanel; the named exports are pure
+// helpers the grid renders with.
 import { ref, computed, watch } from 'vue'
 import { createResource, call as frappeCall, toast } from 'frappe-ui'
 
@@ -255,7 +255,6 @@ function startOfWeek(d) {
 }
 
 export function useSocialCalendar() {
-  // ── view + range (month grid | week row | agenda list), choice persisted ─────
   const calView = ref(readLS(CAL_VIEW_KEY, 'month')) // 'month' | 'week' | 'list'
   watch(calView, (v) => writeLS(CAL_VIEW_KEY, v))
   const todayKey = ymd(new Date())
@@ -319,7 +318,6 @@ export function useSocialCalendar() {
     () => `${days.value[0].key}|${days.value[days.value.length - 1].key}`,
   )
 
-  // ── shop selector (D4) — declared before `cal` so its auto-fetch sees it ─────
   const shop = ref('') // '' = all shops (manager); resolved to the lone shop for an employee
 
   const cal = createResource({
@@ -375,7 +373,6 @@ export function useSocialCalendar() {
     lb.reload()
   }
 
-  // ── client-side filters (pillar / status / channel family), combinable ───────
   const filterKinds = ref([])
   const filterStatuses = ref([])
   const filterFamilies = ref([])
@@ -547,7 +544,6 @@ export function useSocialCalendar() {
     return m
   })
 
-  // ── drag-reschedule with optimistic move + revert on a server guard throw ────
   async function reschedulePost(post, dayKey) {
     if (!post) return
     if (dayKey < todayKey) return // past days aren't droppable (guard mirrors the grid)

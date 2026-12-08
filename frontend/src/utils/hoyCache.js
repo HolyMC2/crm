@@ -45,11 +45,7 @@ export function readCachedHoy(scope, now = Date.now()) {
   return null
 }
 
-/**
- * Saves the answer; this user's copies under older roles scopes are dead and go.
- * A full storage makes room from the saved lists; when the answer still does not
- * fit, the older copy goes too, so a later visit never paints it.
- */
+/** Saves the answer; this user's copies under older roles scopes are dead and go. */
 export function writeCachedHoy(scope, answer) {
   try {
     const mine = keyOf(scope.slice(0, scope.lastIndexOf(':') + 1))

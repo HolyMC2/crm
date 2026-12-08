@@ -29,10 +29,7 @@ function readIndex() {
   }
 }
 
-/**
- * The list's saved answer, or null when there is none worth painting (or
- * none younger than `maxAge`).
- */
+/** The list's saved answer, or null when there is none worth painting (or none younger than `maxAge`). */
 export function readCachedList(
   list,
   scope = currentScope(),
@@ -53,10 +50,7 @@ export function readCachedList(
   return null
 }
 
-/**
- * Saves the answer. This user's copies under an older roles scope are dead
- * and go, and past the cap the least recently saved lists go.
- */
+/** Saves the answer. This user's copies under an older roles scope are dead and go, and past the cap the least recently saved lists go. */
 export function writeCachedList(list, answer, scope = currentScope()) {
   if (!list || !answer) return
   const key = keyOf(scope, list)
@@ -113,10 +107,7 @@ function dropFromIndex(key) {
   }
 }
 
-/**
- * Frees room for another saved copy: the least recently saved list goes.
- * False when no saved list is left to drop.
- */
+/** Frees room for another saved copy: the least recently saved list goes. */
 export function dropOldestList(except = '') {
   const index = readIndex()
   const oldest = Object.keys(index)
@@ -133,11 +124,7 @@ export function dropOldestList(except = '') {
   return true
 }
 
-/**
- * `localStorage.setItem` that, when the site's storage is full, drops the
- * least recently saved lists until the value fits. False when it never fits:
- * the caller then forgets its own older copy instead of painting it later.
- */
+/** `localStorage.setItem` that, when the site's storage is full, drops the least recently saved lists until the value fits. */
 export function saveWithRoom(key, value) {
   for (;;) {
     try {
@@ -168,11 +155,7 @@ export function listKey(module, filters) {
   return module + ':' + JSON.stringify(filters ?? null)
 }
 
-/**
- * One page's list cache. `filters()` names the list on screen, or null when
- * it is not kept (a search). A load takes `key()` before it reads, `paint`s
- * the saved copy while it waits, and `save`s the fresh answer under that key.
- */
+/** One page's list cache. */
 export function createListCache(module, filters) {
   // The list whose saved copy is on screen, until its fresh answer lands.
   let painted = ''
@@ -182,10 +165,7 @@ export function createListCache(module, filters) {
   }
   return {
     key,
-    /**
-     * Shows the saved copy of the list on screen through `show(answer)`.
-     * True while a copy of this list is on screen (painted now or before).
-     */
+    /** Shows the saved copy of the list on screen through `show(answer)`. */
     paint(show) {
       const current = key()
       if (!current) return false

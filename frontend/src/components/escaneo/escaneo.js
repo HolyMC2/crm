@@ -5,11 +5,7 @@ import { call } from 'frappe-ui'
 // created here is created exactly as anywhere else.
 const NS = 'doco.docoutils.catalog_items'
 
-/**
- * What a code is, in one call: {kind: 'item', item_code, item_name, via},
- * {kind: 'choose', items}, or {kind: 'unknown', prefill}. `doctype` is the
- * document the code is for, so purchasing staff may create on a purchase.
- */
+/** What a code is, in one call: {kind: 'item', item_code, item_name, via}, {kind: 'choose', items}, or {kind: 'unknown', prefill}. */
 export function resolveScan(code, doctype = '') {
   return call(`${NS}.resolve_scan`, {
     code,
@@ -41,19 +37,12 @@ export async function masterNames(doctype, filters = {}) {
   return (rows || []).map((row) => row.name)
 }
 
-/**
- * A code a worker could mean as a product code: one word with a digit. A
- * typed name («funda roja») is a search, never a new product.
- */
+/** A code a worker could mean as a product code: one word with a digit. */
 export function looksLikeCode(text) {
   return /^(?=.*\d)\S{4,140}$/.test(String(text ?? '').trim())
 }
 
-/**
- * A typed price, read like Precios reads one (usePrecios.parseAmount):
- * «$1,234.50» is 1234.5 and a comma alone is the decimal («89,90»). Blank,
- * zero or nonsense is «no price», never a zero price.
- */
+/** A typed price, read like Precios reads one (usePrecios.parseAmount): «$1,234.50» is 1234.5 and a comma alone is the decimal («89,90»). */
 export function priceValue(text) {
   let raw = String(text ?? '').replace(/[$\s]/g, '')
   if (!raw) return null

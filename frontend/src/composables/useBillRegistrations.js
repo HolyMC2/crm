@@ -35,18 +35,12 @@ function tr(message, replace) {
 // Same id on a retry after an unknown outcome: one registration, never two.
 const requests = new Map()
 
-/**
- * Queue the bill's registration. Resolves once the server accepted it (or it
- * was already registered); a refusal of the quick checks throws as before.
- */
+/** Queue the bill's registration. */
 export function registerInBackground(doc) {
   return queue(doc, 'submit_bill', { background: 1 })
 }
 
-/**
- * «Resolver»: apply the fix a refused registration named (activate the
- * supplier, move the date out of a closed period), then register again.
- */
+/** «Resolver»: apply the fix a refused registration named (activate the supplier, move the date out of a closed period), then register again. */
 export function fixAndRegister(doc, fix, { postingDate = '' } = {}) {
   return queue(doc, 'fix_and_register', { fix, posting_date: postingDate })
 }
@@ -85,10 +79,7 @@ async function queue(doc, method, args) {
   return result
 }
 
-/**
- * Bills another call queued for registration (Compras' bulk «Registrar»): the tray
- * follows each one like a bill registered from its own page.
- */
+/** Bills another call queued for registration (Compras' bulk «Registrar»): the tray follows each one like a bill registered from its own page. */
 export function trackRegistrations(bills = []) {
   for (const bill of bills)
     upsertRegistration({

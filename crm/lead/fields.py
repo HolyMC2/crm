@@ -1,9 +1,4 @@
-"""What the prospect and deal forms show, from the shop's prospect settings.
-
-Applied to the layouts the forms read (`get_fields_layout(..., entry=1)`) and to the side
-panels, never to what the layout editors read: an editor that saved a stripped layout would
-lose the fields for good, and turning «Vendo a empresas» back on must bring them back.
-"""
+"""What the prospect and deal forms show, from the shop's prospect settings."""
 
 import json
 
@@ -35,8 +30,7 @@ def hidden(doctype: str, layout_type: str, values: dict) -> set[str]:
 
 
 def apply(doctype: str, layout_type: str, tabs: list, values: dict | None = None) -> list:
-	"""Drop the hidden fields (and the sections they leave empty); on the prospect form,
-	mark the phone required and offer only the shop's origins."""
+	"""Drop the hidden fields (and the sections they leave empty); on the prospect form, mark the phone required and offer only the shop's origins."""
 	if doctype not in COMPANY_FIELDS or not isinstance(tabs, list):
 		return tabs
 	values = values if values is not None else prospect_settings.get()

@@ -1,42 +1,4 @@
-"""SQL/native gateway integration. No live requests and no committed fixtures.
-
-Transcript producers to governed customers go through the native outbox.
-
-Fictional accounts, users and rows; no request leaves the process and nothing
-is committed (inherits the outbox suite's guards).
-
-Product cards on Bot intents (outbox_media): frozen per provider, every URL the shop's
-own, rechecked before every dispatch, sent through the exact native transport body.
-
-Same fixtures as test_outbox (no live requests, no committed fixtures). Only the
-`test_outbox_card_*` cases are this module's own. The pinned run's own grant
-(bot_dispatch_reason, the producer's) and its control generation are replaced: they
-are the customer adapter's tests; here the outbox's card rules are the subject.
-
-A transcript's producer parks its send until its own window opens (Cobranza's
-reminder hours) instead of refusing it.
-
-Fictional accounts, users and rows; no request leaves the process and nothing
-is committed (inherits the outbox suite's guards).
-
-Signed receipt to actual native intent: monotonic SQL delivery evidence.
-
-Current SQL/fence guards; all fixtures roll back and every HTTP is doubled.
-
-Transcript hints reach only recipients who can currently read the message.
-
-Budget holds of Bot intents that can never be sent (outbox.release_dead_reservations).
-
-Same fixtures as test_outbox (no live requests, no committed fixtures). Only the
-`test_outbox_reservation_*` cases are this module's own; run them with --test.
-Ledger rows are written the way Doco's bot_budget.reserve writes them (db_insert):
-their controllers refuse every other insert.
-
-Core Webchat ownership, staff broker and atomic local outbox SQL integration.
-
-Visitor protocol tests live separately. These fixtures use its private storage
-service directly; worker checkpoints use SQL savepoints and final fixture rollback.
-"""
+"""SQL/native gateway integration. No live requests and no committed fixtures."""
 
 import io
 import json

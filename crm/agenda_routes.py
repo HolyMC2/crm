@@ -1,8 +1,4 @@
-"""Pure URL classification for the Agenda entry gate (bench-free tests).
-
-`/crm/calendar` is the retired CRM Calendar: it boots neutral so the client can
-redirect it to `/crm/agenda` for workers without sales access too.
-"""
+"""Pure URL classification for the Agenda entry gate (bench-free tests)."""
 
 import re
 from urllib.parse import urlsplit

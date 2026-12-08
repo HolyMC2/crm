@@ -1,25 +1,7 @@
 # Copyright (c) 2026, Doco and contributors
 # For license information, please see license.txt
 
-"""Scripts de usuario (Shell D12, goal 5): the owner's desktop view of Server Scripts, Client
-Scripts and Custom Fields: what each applies to in words, on/off, the code, its versions.
-
-System Manager only (a Spanish 403 for anyone else); Server Scripts also need Frappe's own
-«Script Manager» role, which their DocType requires. Saves go through `doc.save()`, so Frappe
-validates them and writes the Version history. Nothing new runs unless the owner turns it on:
-`crear` makes a Client Script switched off.
-
-«Código» lists the code steps of the business's automations (doco's sandboxed «Código» step,
-doco.docoutils.cambios.codigo_pantalla): Frappe's Server Scripts stay off on every cell, and the
-owner's code runs there instead, each change tried, versioned and undone through the change
-pipeline. Without doco the tab says so.
-
-Custom Fields have no on/off: hiding one only hides it in the form; its column, its data and
-the scripts or reports reading it stay. Where doco's change pipeline is installed
-(crm.api.cambios), the owner adds and edits custom fields and the properties of any field here, and
-every Client Script and custom field write goes through it: fenced, tried, versioned, undoable in
-Ajustes, Cambios del sistema. Without it, custom fields are listed and shown only.
-"""
+"""Scripts de usuario (Shell D12, goal 5): the owner's desktop view of Server Scripts, Client Scripts and Custom Fields: what each applies to in words, on/off, the code, its versions."""
 
 import difflib
 import json
@@ -100,9 +82,6 @@ MOTOR_APAGADO = "En este sitio los scripts de servidor están apagados; ninguno 
 _NAME = re.compile(r"[^A-Za-z0-9 _-]+")
 
 
-# ── Access ────────────────────────────────────────────────────────────────────
-
-
 def _solo_dueno():
 	if "System Manager" not in frappe.get_roles():
 		frappe.throw(
@@ -150,9 +129,6 @@ def motor_activo():
 	from frappe.utils.safe_exec import is_safe_exec_enabled
 
 	return bool(is_safe_exec_enabled())
-
-
-# ── Words ─────────────────────────────────────────────────────────────────────
 
 
 def _dt(doctype):
@@ -313,9 +289,6 @@ def lista(tipo: str, buscar: str | None = None, inicio: int | str = 0, limite: i
 		out["motor_activo"] = motor_activo()
 		out["nota"] = None if out["motor_activo"] else _(MOTOR_APAGADO)
 	return out
-
-
-# ── One script ────────────────────────────────────────────────────────────────
 
 
 def _diff(old, new):
@@ -506,8 +479,7 @@ def guardar(tipo: str, name: str, codigo: str, modificado: str | None = None):
 
 @frappe.whitelist(methods=["POST"])
 def crear(tipo: str, datos: str | dict):
-	"""A new Client Script for a doctype's form or list: empty and switched OFF, so nothing
-	runs until the owner writes it and turns it on. Other kinds are created in the Desk."""
+	"""A new Client Script for a doctype's form or list: empty and switched OFF, so nothing runs until the owner writes it and turns it on."""
 	if tipo != "cliente":
 		_solo_dueno()
 		frappe.throw(_("Aquí solo se crean scripts de cliente."), frappe.ValidationError)
@@ -534,8 +506,6 @@ def crear(tipo: str, datos: str | dict):
 	doc.insert()
 	return ver(tipo, doc.name)
 
-
-# ── Custom fields and properties (through the change pipeline) ───────────────
 
 # properties of a field the owner adjusts here (doco cambios_reglas.FIELD_PROPS decides each change)
 PROPS_CAMPO = (
@@ -564,8 +534,7 @@ def _requiere_canal():
 
 @frappe.whitelist()
 def opciones_campo(doctype: str) -> dict:
-	"""For «Nuevo campo» and «Propiedades»: the record type's fields in order, with the properties of
-	each one the owner may adjust."""
+	"""For «Nuevo campo» and «Propiedades»: the record type's fields in order, with the properties of each one the owner may adjust."""
 	_requiere_canal()
 	if not frappe.db.exists("DocType", doctype):
 		frappe.throw(_("Elige el tipo de documento."), frappe.ValidationError)
@@ -633,9 +602,7 @@ def cambiar_propiedad(
 
 @frappe.whitelist(methods=["POST"])
 def restaurar(tipo: str, name: str, version: str) -> dict:
-	"""«Restaurar esta versión»: the Client Script's code as it was right after that version, as a
-	change of the pipeline (so it can be undone too). A code step's version is a published revision
-	of its automation."""
+	"""«Restaurar esta versión»: the Client Script's code as it was right after that version, as a change of the pipeline (so it can be undone too)."""
 	if tipo == CODIGO:
 		return _codigo().restaurar(name, version)
 	if tipo != "cliente":

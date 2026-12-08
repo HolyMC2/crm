@@ -1228,7 +1228,7 @@ const kit = useRecordKit('Purchase Order', {
   modified: () => doc.value.modified,
   changed: () => load(),
 })
-// A delivery that should have arrived and has not (SPEC §5): red, with the days.
+// A delivery that should have arrived and has not: red, with the days.
 const lateDays = computed(() => {
   const d = doc.value
   if (Number(d.docstatus) !== 1 || Number(d.per_received) >= 100) return 0
@@ -1288,7 +1288,6 @@ const doneBill = ref('')
 // Back from a new supplier discount: one tap saves the draft so ERPNext applies it.
 const doneRule = ref(false)
 
-// ── the bar: the supplier, the order's state and its number ──────────────
 const title = computed(() => {
   if (isNew.value) return __('New purchase')
   return loaded.value
@@ -1314,7 +1313,6 @@ const lateText = computed(() =>
 )
 
 // ── the hero's steps: the engine's next step first (filled), then billing,
-// receiving without Escáner, editing and printing (tonal) ─────────────────
 const STEP_ICONS = {
   confirm: 'lucide-check',
   receive: 'lucide-scan-barcode',
@@ -1394,7 +1392,6 @@ const nextSteps = computed(() => {
   return out
 })
 
-// ── lines: the first ones, the rest on «Mostrar» ─────────────────────────
 const ROWS_SHOWN = 8
 const allRows = ref(false)
 const shownRows = computed(() =>
@@ -1403,7 +1400,6 @@ const shownRows = computed(() =>
     : rows.value.slice(0, ROWS_SHOWN),
 )
 
-// ── the order's data as rows; Datos lists the rest ───────────────────────
 const DATOS_SHOWN = [
   'supplier',
   'supplier_name',
@@ -1590,7 +1586,6 @@ function orderDataFacts(d) {
   return out
 }
 
-// ── a confirmed purchase: its lines, its confirmation, its state ─────────
 const STATUS_DONE = {
   hold: () => __('The purchase is on hold.'),
   resume: () => __('The purchase is open again.'),
@@ -2163,8 +2158,7 @@ async function save() {
   await load()
 }
 
-/** A new purchase is one stored operation until the server answers, so a lost
- *  answer plus a reload asks about the same purchase instead of making two. */
+/** A new purchase is one stored operation until the server answers, so a lost answer plus a reload asks about the same purchase instead of making two. */
 async function createNew() {
   busy.value = true
   problem.value = null

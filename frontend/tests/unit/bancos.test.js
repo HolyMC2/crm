@@ -886,7 +886,6 @@ describe('bancosConectados', () => {
     })
 
     it('says on the list how many accounts are unlinked and what they hold back', () => {
-      // doco 2026-11-11: BBVA synced 96 movements into two unlinked accounts and read as broken.
       const bbva = {
         accounts: [
           {
@@ -1334,7 +1333,6 @@ describe('bancosCuadre', () => {
     }
   }
 
-  // BBVA débito on doco, 11-16, in the shape crm.api.bancos_cuadre.cuadre answers.
   function debito(extra = {}) {
     return {
       cuenta: 'BBVA Debito - BBVA Mexico',

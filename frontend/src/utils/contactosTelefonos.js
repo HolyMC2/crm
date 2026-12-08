@@ -33,8 +33,7 @@ export function availableKinds(state) {
     .map((kind) => ({ ...kind, ...KINDS[kind.key] }))
 }
 
-/** How many records reach the phones with the current choice (a contact in two
- *  kinds is counted in each; the line says «hasta»). */
+/** How many records reach the phones with the current choice (a contact in two kinds is counted in each; the line says «hasta»). */
 export function chosenCount(state) {
   return availableKinds(state)
     .filter((kind) => kind.included)

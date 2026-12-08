@@ -82,7 +82,6 @@ export function hasApp(app) {
 
 export const addonAvailable = computed(() => hasApp(ADDON_APP))
 
-// ── shell route gates ─────────────────────────────────────────────────────────
 // Route NAME → where to send the user when the addon is missing. Native lists
 // keep their URL semantics through the upstream `/…/view/:viewType?` routes; the
 // Deal 360° page falls back to the upstream Deal page for the same record;

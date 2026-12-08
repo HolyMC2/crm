@@ -1,9 +1,4 @@
-"""Durable customer replies, with a commit-before-HTTP uncertainty boundary.
-
-The conversation fence spans every commit and the bounded provider attempt.
-Only this worker can lend the exact frozen payload a submission capability.
-Unknown is evidence of an uncertain effect, never a retryable failure.
-"""
+"""Durable customer replies, with a commit-before-HTTP uncertainty boundary."""
 
 import hashlib
 import importlib
@@ -99,11 +94,7 @@ def _adapter_module(path):
 
 
 def channel_adapter(provider):
-	"""Owning-app transport adapter from hooks `crm_channel_adapters = {provider: module}`.
-
-	Dependency-safe: CRM never imports another app's transport directly. Zero or
-	several registrations for one provider are ambiguous and fail closed.
-	"""
+	"""Owning-app transport adapter from hooks `crm_channel_adapters = {provider: module}`."""
 	if provider not in HOOKED_CHANNELS:
 		return None
 	hooks = frappe.get_hooks("crm_channel_adapters") or {}
@@ -156,11 +147,7 @@ def channel_send_ready(provider):
 
 
 def bot_dispatch_reason(intent, *, consume=False):
-	"""Bot intents are checked by the run family that produced them.
-
-	The registered Chatflow adapter routes pinned graph runs and delegates static
-	runs to Doco's reviewed customer adapter; without it, Doco's adapter decides.
-	"""
+	"""Bot intents are checked by the run family that produced them."""
 	adapter = bot_adapter()
 	if adapter and callable(getattr(adapter, "dispatch_reason", None)):
 		return adapter.dispatch_reason(intent, consume=consume)
@@ -334,11 +321,7 @@ def _transition(doc, state, reason="", **values):
 
 
 def _nudge_run(doc):
-	"""After-commit hint so a pinned run re-checks its delivery promptly.
-
-	Never authority and never a state change: the run reloads the intent under
-	its own fence; the periodic sweeper remains the fallback.
-	"""
+	"""After-commit hint so a pinned run re-checks its delivery promptly."""
 	adapter = bot_adapter()
 	nudge = getattr(adapter, "intent_settled", None) if adapter else None
 	if callable(nudge) and doc.run_name:
@@ -406,8 +389,7 @@ def _payload(payload, conversation):
 
 
 def bot_payload(message, conversation):
-	"""Frozen payload of a Bot intent: plain text (`_payload`), or one product card
-	(outbox_media: every URL in it is the shop's own, checked again at dispatch)."""
+	"""Frozen payload of a Bot intent: plain text (`_payload`), or one product card (outbox_media: every URL in it is the shop's own, checked again at dispatch)."""
 	if isinstance(message, dict) and message.get("type") == "card":
 		from crm.api import outbox_media
 
@@ -649,10 +631,7 @@ def _eligibility(doc):
 
 
 def _transcript_guard(doc):
-	"""A transcript's producing app re-checks its business authority at every
-	dispatch and retry (e.g. Doco's owner-only document sends): a grant revoked,
-	a source cancelled or a recipient corrected after queueing stops the send.
-	A failing guard refuses; it never lets the send through."""
+	"""A transcript's producing app re-checks its business authority at every dispatch and retry (e.g. Doco's owner-only document sends): a grant revoked, a source cancelled or a recipient corrected after queueing stops the send."""
 	if not doc.get("transcript_message"):
 		return None
 	for path in frappe.get_hooks("crm_transcript_dispatch_guard") or []:
@@ -667,9 +646,7 @@ def _transcript_guard(doc):
 
 
 def _transcript_defer(doc, now):
-	"""When a transcript's producing app wants the send to wait (e.g. Cobranza's
-	reminder hours): the latest instant any defer hook names, if still ahead.
-	A failing hook defers nothing; the guard after the claim still fails closed."""
+	"""When a transcript's producing app wants the send to wait (e.g. Cobranza's reminder hours): the latest instant any defer hook names, if still ahead."""
 	if not doc.get("transcript_message"):
 		return None
 	until = []
@@ -959,13 +936,7 @@ def _dispatch_local(doc, now):
 
 
 def _project_history(intent_name):
-	"""Owning-app history row for a settled Messenger/Instagram send.
-
-	Runs in its own transaction after the Accepted commit, still inside the
-	dispatcher's fence, which the webhook echo of the same message waits on. A
-	projection failure never rewrites the ledger; recover_intents repairs the
-	missing row later. It is never an effect and never delivery evidence.
-	"""
+	"""Owning-app history row for a settled Messenger/Instagram send."""
 	try:
 		_history(_load(intent_name))
 		frappe.db.commit()
@@ -1011,14 +982,7 @@ def _repair_history():
 
 
 def release_dead_reservations():
-	"""Bounded release of the bot budget held by intents that can never be sent.
-
-	Reserved rows count against the monthly cap until settled. A Bot intent
-	refused before Submitting keeps its row; only a Cancelled transition releases
-	it. Blocked is final once the reply expired or used every attempt: retry
-	refuses both, and neither ever moves back. A NULL submitted_at proves nothing
-	reached the provider. Only the reservation is settled; the intent is never written.
-	"""
+	"""Bounded release of the bot budget held by intents that can never be sent."""
 	if "doco" not in frappe.get_installed_apps():
 		return 0
 	from doco.docoutils.assistant import bot_budget

@@ -1421,9 +1421,9 @@ const customerExtraLink = computed(() =>
     (boot.value?.extra_fields || []).length,
   ),
 )
-// Actividad after the record painted (SPEC §6.4 A2): the timeline never holds up the
-// contact, and a save (new `modified`) fetches it again. A record whose history this
-// worker cannot read keeps the section away.
+// Actividad after the record painted: the timeline never holds up the contact, and a
+// save (new `modified`) fetches it again. A record whose history this worker cannot
+// read keeps the section away.
 const actividad = ref(null)
 watch(record, (value) => {
   actividad.value = null

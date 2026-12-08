@@ -75,8 +75,6 @@ vi.mock('@/composables/useCompras', async (importOriginal) =>
 
 const state2 = vi.hoisted(() => ({ catalogs: [], calls: [] }))
 
-// ASI-S4 Surtido: the plan corrections the server understands, the budget bar,
-// the create-items rows, and every string of the page in es-MX.
 describe('surtido', () => {
   beforeAll(() => useStubs('surtido'))
 
@@ -366,10 +364,10 @@ describe('surtidoAsk', () => {
   })
 })
 
-// Surtido opens on its start (Marco 2026-11-11): the drop for a new list, the
-// saved lists and the orders made from them. A row continues it, «⋯» copies it
-// to start another order (the cart goes with a list's copy) or deletes it while
-// it is a draft; what cannot be done says why. Nothing opens by itself.
+// Surtido opens on its start: the drop for a new list, the saved lists and the
+// orders made from them. A row continues it, «⋯» copies it to start another
+// order (the cart goes with a list's copy) or deletes it while it is a draft;
+// what cannot be done says why. Nothing opens by itself.
 describe('surtidoInicio', () => {
   beforeAll(() => useStubs('surtidoInicio'))
 
@@ -605,8 +603,8 @@ describe('surtidoInicio', () => {
 })
 
 // CompraSurtido mounted: a list with no products yet (a picture still being
-// read, or one that read 0 products) opens the screen instead of a blank page
-// (prod 2026-11-11: «Surtir desde una lista» went black on such a list).
+// read, or one that read 0 products) opens the screen instead of a blank
+// page.
 describe('surtidoPage', () => {
   beforeAll(() => useStubs('surtidoPage'))
 

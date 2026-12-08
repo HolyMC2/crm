@@ -66,8 +66,7 @@ export const assistant = reactive({
   progress: '',
   error: '',
   draft: '',
-  /** The files waiting in the composer, in the order picked:
-   *  { id, blob, name, size, type, previewUrl, fileId, url }. */
+  /** The files waiting in the composer, in the order picked: { id, blob, name, size, type, previewUrl, fileId, url }. */
   attachments: [],
   focus: 0,
   /** The screen the sheet is about; null when the worker removed the chip. */
@@ -86,18 +85,9 @@ export const assistantEnabled = computed(() =>
   Boolean(assistant.status?.enabled),
 )
 
-// --- what the screen says about itself ---------------------------------------
-
 const pageContexts = shallowRef([])
 
-/**
- * A page tells the assistant what it shows: `getter()` returns
- * `{ doctype, name, title, filters, report }` (the route is added by the sheet).
- * `report` is a report on the screen: `{ kind, title, params, rows, detail }`,
- * where `kind` names the assistant tool that rereads it (Taller's
- * ReadyActivityPanel sends the same shape; doco api.report_ctx bounds it).
- * Lasts until the component unmounts. A page without one still gets its route.
- */
+/** A page tells the assistant what it shows: `getter()` returns `{ doctype, name, title, filters, report }` (the route is added by the sheet). */
 export function useAssistantContext(getter) {
   const entry = { getter }
   pageContexts.value = [...pageContexts.value, entry]
@@ -145,15 +135,12 @@ export function screenContext(route, fallbackTitle = '') {
   return context
 }
 
-// --- server ---------------------------------------------------------------------
-
 export function loadStatus(options) {
   return loadAssistantStatus(options).then(
     (status) => (assistant.status = status),
   )
 }
 
-// --- a reset ------------------------------------------------------------------
 // «Nueva conversación» empties the log at once; the server's reset follows. A
 // turn of the conversation that ended may still answer (a message sent before
 // the reset is still the person's): its reply, its edits and its typing are
@@ -322,8 +309,7 @@ function armWatchdog() {
   }, SILENCE_MS)
 }
 
-/** A file in the composer or in a sent message; `fileId` and `url` are set
- *  once it is uploaded, so a retry sends the same File, not a second copy. */
+/** A file in the composer or in a sent message; `fileId` and `url` are set once it is uploaded, so a retry sends the same File, not a second copy. */
 function sentFile(file) {
   return {
     id: file.id || newClientId(),
@@ -349,11 +335,7 @@ function revokePreview(file) {
   if (file?.previewUrl) URL.revokeObjectURL(file.previewUrl)
 }
 
-/** Puts picked files in the composer until they go with the next message.
- *  Past ASSISTANT_MAX_FILES the rest stay out and the sheet says so. A file
- *  over the site's upload size (doco desk_status.max_upload) is refused here,
- *  before it uploads; a video over it waits in the composer while it is made
- *  smaller (assistantVideo.prepareVideo), and the message goes when it is ready. */
+/** Puts picked files in the composer until they go with the next message. */
 export function attachFiles(blobs) {
   const picked = Array.from(blobs || [])
   const room = ASSISTANT_MAX_FILES - assistant.attachments.length
@@ -483,8 +465,7 @@ export function takeAttachments() {
   return files
 }
 
-/** Uploads a picked file as private, as the Desk's clip does; resolves to the
- *  File's { name, file_url }. */
+/** Uploads a picked file as private, as the Desk's clip does; resolves to the File's { name, file_url }. */
 async function uploadPrivateFile(blob) {
   const form = new FormData()
   form.append('file', blob)
@@ -513,8 +494,7 @@ export async function uploadAssistantFile(blob) {
   return (await uploadPrivateFile(blob)).file_url
 }
 
-/** Uploads the message's files together, each only once: the ones that went up
- *  keep their File when another fails, so «Reintentar» sends just the rest. */
+/** Uploads the message's files together, each only once: the ones that went up keep their File when another fails, so «Reintentar» sends just the rest. */
 async function uploadedFiles(id, files) {
   const results = await Promise.allSettled(
     files.map(async (file) => {
@@ -532,9 +512,7 @@ async function uploadedFiles(id, files) {
   return done
 }
 
-/** The files as the Desk composer submits them (doco workspace_turns.submit):
- *  each its own File and send id, «Automático» so the server picks what each
- *  one is (a receipt, a price list, a product photo) with the message's words. */
+/** The files as the Desk composer submits them (doco workspace_turns.submit): each its own File and send id, «Automático» so the server picks what each one is (a receipt, a price list, a product photo) with the message's words. */
 function attachmentsOf(files) {
   return files.map((file) => ({
     file_id: file.fileId,
@@ -612,11 +590,7 @@ function patchMessage(id, patch) {
   )
 }
 
-/**
- * A choice under a reply: the message closes at once with the option as its
- * state (doco closes it too and tells every screen showing it); a refusal opens
- * it again.
- */
+/** A choice under a reply: the message closes at once with the option as its state (doco closes it too and tells every screen showing it); a refusal opens it again. */
 export async function choose(message, choice) {
   patchMessage(message.id, { answered: choice.label })
   const ok = await tap(choice.data, null, message.mid)
@@ -648,12 +622,7 @@ export async function tap(data, cardId = null, mid = null) {
   }
 }
 
-/**
- * An answer on a decision card (DecisionCard.vue): applied inline through
- * doco's decision_apply, the same resolvers and gates as a tap, so a refusal
- * shows on the card itself. The card closes at once; doco's edit of the
- * message follows with the result it rebuilt. Resolves true when applied.
- */
+/** An answer on a decision card (DecisionCard.vue): applied inline through doco's decision_apply, the same resolvers and gates as a tap, so a refusal shows on the card itself. */
 export async function answerCard(card, choice) {
   const key = cardKey(card)
   const mark = (value) => {
@@ -697,8 +666,6 @@ export async function answerCard(card, choice) {
     return false
   }
 }
-
-// --- realtime -------------------------------------------------------------------
 
 function ours(payload) {
   const chat = assistant.status?.chat_id
@@ -764,12 +731,7 @@ export function onMessage(payload) {
   armWatchdog()
 }
 
-/**
- * canvas.py publishes once the turn commits, so the answer a file belongs to
- * is usually on screen already and takes it now; while the turn still runs
- * (the last line is the question or a progress line) it waits for the answer.
- * On an empty log (a reset since) it only reaches the Lienzo.
- */
+/** canvas.py publishes once the turn commits, so the answer a file belongs to is usually on screen already and takes it now; while the turn still runs (the last line is the question or a progress line) it waits for the answer. */
 export function onCanvasWritten(payload) {
   onCanvasEvent(payload)
   if (!canvas.pending.length) return
@@ -851,12 +813,7 @@ export function bindSocket(socket) {
   window.addEventListener('socket:reconnected', onReconnected)
 }
 
-// --- the doors --------------------------------------------------------------------
-
-/**
- * Open the sheet. `text` with `send: true` asks at once (a suggestion's
- * prepared question); without it the text waits in the composer.
- */
+/** Open the sheet. `text` with `send: true` asks at once (a suggestion's prepared question); without it the text waits in the composer. */
 export async function openAssistant({ text = '', send: ask = false } = {}) {
   const status = await loadStatus()
   if (!status?.enabled) return false

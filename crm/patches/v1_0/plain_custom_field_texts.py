@@ -1,9 +1,4 @@
-"""Bring existing sites' CRM custom fields to the plain labels and help text.
-
-The creating code only runs when a field is missing, so sites that already have
-these rows keep the old text. Each row changes only while it still holds the old
-value, so a site's own customisation is left alone and a rerun changes nothing.
-"""
+"""Bring existing sites' CRM custom fields to the plain labels and help text."""
 
 import frappe
 from frappe.utils import cint

@@ -1,6 +1,6 @@
 // One call for both sales panels («Creado desde» and «¿De dónde vino?»):
 // crm.api.documentos_ventas.origen, shared per record version so the two
-// panels never ask twice (SPEC §6.4 A2: after the record's first paint).
+// panels never ask twice.
 import { call } from 'frappe-ui'
 import { documentRoute, listRoute, profileFor } from '@/documentos/registry'
 import { formatDate, formatDateTime, formatMoney } from '@/utils/display'
@@ -55,11 +55,7 @@ const DONE = {
   cobro: 'Cobrado',
 }
 
-/**
- * One step as the stepper shows it: `{ key, label, state, current, line, to }`.
- * `line` is the worker's sentence («Entregado · 14 oct · $420.00»), `to` opens
- * the one document, or its list scoped to these documents when there are several.
- */
+/** One step as the stepper shows it: `{ key, label, state, current, line, to }`. */
 export function stepView(step, { boot = null, scopeLabel = '' } = {}) {
   const docs = step.docs || []
   const one = docs.length === 1 ? docs[0] : null
@@ -104,11 +100,7 @@ export function stepView(step, { boot = null, scopeLabel = '' } = {}) {
   }
 }
 
-/**
- * True when every submitted invoice of the chain is paid. A sale paid at the invoice
- * itself (a POS sale) has no Payment Entry: the chain would say «Falta cobrar» while
- * the record's own stage says «Pagada». The same holds for a write-off or a journal.
- */
+/** True when every submitted invoice of the chain is paid. */
 export function invoicesSettled(steps = []) {
   const invoices = (
     steps.find((step) => step.key === 'factura')?.docs || []
@@ -119,8 +111,7 @@ export function invoicesSettled(steps = []) {
   )
 }
 
-/** The «Creado desde» steps as the record shows them: a paid sale ends in «Cobrado», with or
- *  without a payment document. */
+/** The «Creado desde» steps as the record shows them: a paid sale ends in «Cobrado», with or without a payment document. */
 export function chainViews(steps = [], options = {}) {
   const settled = invoicesSettled(steps)
   return steps.map((step) => {

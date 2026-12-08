@@ -1,10 +1,4 @@
-"""Recipient-scoped realtime delivery.
-
-`frappe.publish_realtime(event, message)` without a user/room/doc goes to the
-site room, i.e. every desk user. CRM publishers compute their recipients and
-deliver through `publish_to_users`, which never falls back to the site room:
-no resolved recipient means nothing is published.
-"""
+"""Recipient-scoped realtime delivery."""
 
 import frappe
 from frappe.realtime import get_user_room
@@ -43,11 +37,7 @@ def enabled_users(candidates) -> list[str]:
 
 
 def publish_to_users(event, message, users, *, after_commit=False, publish=None) -> list[str]:
-	"""Publish `event` to each user's own room; return the users it was sent to.
-
-	An empty recipient list publishes nothing (fail closed). The room is passed
-	explicitly so a background job's task_id can never redirect the event.
-	"""
+	"""Publish `event` to each user's own room; return the users it was sent to."""
 	publish = publish or frappe.publish_realtime
 	recipients = [user for user in dict.fromkeys(users or ()) if user and user != "Guest"]
 	if not recipients:

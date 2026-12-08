@@ -43,10 +43,7 @@ const firstName = (name) =>
     .trim()
     .split(/\s+/)[0] || ''
 
-/**
- * Who was on shift when the call started: first names from
- * doco_marketing.api.calls.page_context shifts ({name, start, end}, site-local).
- */
+/** Who was on shift when the call started: first names from doco_marketing.api.calls.page_context shifts ({name, start, end}, site-local). */
 export function onShift(startTime, shifts = []) {
   const at = localKey(startTime)
   if (!at) return []
@@ -78,10 +75,7 @@ export const SENTIMENT = Object.freeze({
   negativo: { label: 'Molesto', tone: 'danger' },
 })
 
-/**
- * The «Transcribir y analizar» action for a call: what the button says, whether
- * it can run, and the sentence under it.
- */
+/** The «Transcribir y analizar» action for a call: what the button says, whether it can run, and the sentence under it. */
 export function analysisAction(call = {}) {
   if (call.analysis_status === 'en_proceso')
     return {

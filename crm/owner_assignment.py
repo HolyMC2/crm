@@ -1,11 +1,4 @@
-"""Provenance for CRM's automatic owner assignments.
-
-Setting a lead/deal owner (and Assignment Rules on them) creates a native ToDo.
-That ToDo is ownership, not work: the record already lives in the sales
-pipeline. Those rows are marked `crm_owner_assignment` when inserted so work
-queues (Pendientes) can leave them out. A person's explicit «Asignar a» goes
-through Frappe's assign_to without this context and stays an ordinary ToDo.
-"""
+"""Provenance for CRM's automatic owner assignments."""
 
 from contextlib import contextmanager
 
@@ -29,12 +22,7 @@ def owner_assignment():
 
 
 def description(doc):
-	"""The text of the owner's ToDo: the record itself, in shop words.
-
-	Frappe's default text names the raw DocType («Assignment for CRM Deal
-	CRM-DEAL-2026-00009») while the ToDo list already shows the type, so this
-	names the deal or lead: «Trato: Laura (CRM-DEAL-2026-00009)».
-	"""
+	"""The text of the owner's ToDo: the record itself, in shop words."""
 	title = doc.get(doc.meta.title_field) if doc.meta.title_field else None
 	label = f"{title} ({doc.name})" if title and title != doc.name else doc.name
 	text = _("Lead: {0}") if doc.doctype == "CRM Lead" else _("Deal: {0}")
@@ -76,15 +64,7 @@ def _default_descriptions(doctype, name, languages):
 
 
 def backfill():
-	"""Mark existing automatic owner assignments (rows created before the marker).
-
-	Heuristic for legacy rows, documented in specs/pendientes-design.md:
-	a ToDo on a CRM Lead/Deal is automatic when it came from an Assignment Rule,
-	or when it is allocated to the record's current owner AND still carries
-	Frappe's default text «Assignment for <DocType> <name>» (in English or a
-	language in use on the site). Anything with a person's own description, or
-	allocated to someone other than the owner, stays visible as real work.
-	"""
+	"""Mark existing automatic owner assignments (rows created before the marker)."""
 	ensure_field()
 	languages = {"en", frappe.db.get_default("lang") or "en"}
 	languages.update(

@@ -48,7 +48,7 @@ export function pieces(n, source) {
   return `${Number(n) || 0} ${word || ''}`.trim()
 }
 
-/** A new rule: Marco's, which is what most shops start from. */
+/** A new rule. */
 export function blankRule(sources = []) {
   const source = sources[0]
   const options = Object.fromEntries(

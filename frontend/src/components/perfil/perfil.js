@@ -185,10 +185,7 @@ export function zoneLabel(zone, now = new Date()) {
   return name && name !== city ? `${capital(name)} (${city})` : city
 }
 
-/**
- * The zones as the person reads them: the shop's own zone, the zones on the
- * same clock and the person's current one first, then every other by name.
- */
+/** The zones as the person reads them: the shop's own zone, the zones on the same clock and the person's current one first, then every other by name. */
 export function timezoneGroups(zones, { shop = '', mine = '', now } = {}) {
   const at = now || new Date()
   const rows = [...new Set(zones || [])].map((zone) => ({
@@ -255,10 +252,7 @@ export function nameOf(doc) {
   return name || String(doc?.full_name || '').trim()
 }
 
-/**
- * What stops a new password, in the order the person fixes it (Ventas'
- * ChangePasswordModal rules); '' when it can be sent. The server decides.
- */
+/** What stops a new password, in the order the person fixes it (Ventas' ChangePasswordModal rules); '' when it can be sent. */
 export function passwordProblem(current, next, confirm) {
   if (!current) return t('Type your current password.')
   if (!next) return t('Type the new password.')

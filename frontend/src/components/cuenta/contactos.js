@@ -36,10 +36,7 @@ const clean = (value) =>
     .trim()
     .toLowerCase()
 
-/**
- * One contact row as the owner reads it: the address and where it stands. A
- * verified address of a kind switched off reads as paused.
- */
+/** One contact row as the owner reads it: the address and where it stands. */
 export function contactRow(row, enabled = true) {
   const verified = row?.verified === true
   const waiting = !verified && row?.code_active === true
@@ -58,21 +55,14 @@ export function contactRow(row, enabled = true) {
   }
 }
 
-/**
- * An address in pieces that end after «@» or «.», so a narrow line breaks it
- * there (with <wbr>) rather than in the middle of a name.
- */
+/** An address in pieces that end after «@» or «.», so a narrow line breaks it there (with <wbr>) rather than in the middle of a name. */
 export function emailBreaks(email) {
   return String(email || '')
     .split(/(?<=[@.])/)
     .filter(Boolean)
 }
 
-/**
- * Boat's contacts_get answer for the screen: the owner's address, and the
- * three kinds with their words, whether they are switched on, their rows and
- * whether there is room for one more. null for anything Boat did not mark ok.
- */
+/** Boat's contacts_get answer for the screen: the owner's address, and the three kinds with their words, whether they are switched on, their rows and whether there is room for one more. */
 export function contactsView(answer) {
   if (answer?.ok !== true || !Array.isArray(answer.categories)) return null
   const max = Number(answer.max_per_category) || 3
@@ -126,13 +116,7 @@ export function codeGap(code) {
     : t('Type the {0}-digit code.', [CODE_DIGITS])
 }
 
-/**
- * The tab's store: Boat's list (`answer`), loaded once the first read
- * answered, `busy` naming the change in flight ('load', 'add', 'verify',
- * 'remove:<kind>:<email>', 'toggle:<kind>') and a read's `error`. Every change
- * answers {ok, out, text}: ok replaces the list with Boat's, a refusal keeps
- * it and carries Boat's sentence. A read that answers after a change is dropped.
- */
+/** The tab's store: Boat's list (`answer`), loaded once the first read answered, `busy` naming the change in flight ('load', 'add', 'verify', 'remove:<kind>:<email>', 'toggle:<kind>') and a read's `error`. */
 export function createContacts({ seam = defaultSeam } = {}) {
   const answer = ref(null)
   const loaded = ref(false)

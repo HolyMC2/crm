@@ -1,10 +1,4 @@
-"""Hoy (`/crm/hoy`): the shell's landing page and its one batched read.
-
-Doco answers the worker's day (pendientes, agenda, work in other apps); this
-adds the avisos that ask for action, the seller's and team's follow-ups, and
-today's sales and credit sales for the managers who follow them. Every section is guarded on its own, so a
-missing app or permission turns that section off with a reason, never the page.
-"""
+"""Hoy (`/crm/hoy`): the shell's landing page and its one batched read."""
 
 import frappe
 from frappe import _
@@ -64,12 +58,7 @@ def _deal_title(row) -> str:
 
 
 def _follow_up():
-	"""My open deals with no next step: the queue a seller clears first.
-
-	The predicate is the deals list's own «Sin seguimiento» queue
-	(``crm.api.deal_queues``), narrowed to deals I own, so Hoy and the list never
-	disagree. The count is capped like the other Hoy counts.
-	"""
+	"""My open deals with no next step: the queue a seller clears first."""
 	from crm.api.deal_queues import QUEUES
 	from crm.api.list_tokens import resolve_filter_tokens
 
@@ -115,13 +104,7 @@ def _follow_up():
 
 
 def _team_overdue():
-	"""For managers: open deals whose next step is overdue, counted per owner.
-
-	The escalation view of the reminders (crm.pipeline.services.reminders). Same
-	predicate as the list's «Vencidos» queue, read through get_list so the sales
-	hierarchy scopes it: a team lead sees their team, a Sales Manager outside the
-	tree sees everyone.
-	"""
+	"""For managers: open deals whose next step is overdue, counted per owner."""
 	from collections import Counter
 
 	from crm.api.deal_queues import QUEUES
@@ -158,10 +141,7 @@ FAILED = {"available": False, "failed": True}
 
 
 def _resultados_card(key):
-	"""Resultados' own card `key` for today (Mercado's board, with the board's
-	per-user cache and generation counter) and the currency: (card, currency),
-	(None, None) when the worker may not read it or it does not apply, and
-	(FAILED, None) when the card failed."""
+	"""Resultados' own card `key` for today (Mercado's board, with the board's per-user cache and generation counter) and the currency: (card, currency), (None, None) when the worker may not read it or it does not apply, and (FAILED, None) when the card failed."""
 	from crm.api import money, resultados
 
 	# Nobody the owner keeps the business's money from sees these numbers.
@@ -177,13 +157,7 @@ def _resultados_card(key):
 
 
 def _sales_today():
-	"""For the managers who follow sales: what today's tickets charged so far.
-
-	The number is Resultados' own «Ventas» card for Hoy, so its scope and
-	cache are Resultados'. Hoy shows what the tickets charged (`charged`):
-	the till's number. A credit sale's later payment from its provider is
-	Hoy's «Credit sales», never part of today's sales.
-	"""
+	"""For the managers who follow sales: what today's tickets charged so far."""
 	card, currency = _resultados_card(SALES_CARD)
 	if card is FAILED:
 		return dict(FAILED)
@@ -204,11 +178,7 @@ def _sales_today():
 
 
 def _credit_today():
-	"""For the same managers: today's sales on a credit provider's credit
-	(Payjoy and the like), what each provider pays the shop later and the
-	sales still missing their credit price. Resultados' «Credit sales» card;
-	a site that sells on no provider's credit has no section.
-	"""
+	"""For the same managers: today's sales on a credit provider's credit (Payjoy and the like), what each provider pays the shop later and the sales still missing their credit price."""
 	card, currency = _resultados_card(CREDIT_CARD)
 	if card is FAILED:
 		return dict(FAILED)
@@ -345,11 +315,7 @@ def save_landing(key: str = "") -> dict:
 
 
 def root_landing():
-	"""Where `/crm` (and the installed app's start) opens, or None for the Ventas root.
-
-	Order: the worker's own choice, the app their puesto works in (cashier →
-	POS, technician → Taller), then Hoy.
-	"""
+	"""Where `/crm` (and the installed app's start) opens, or None for the Ventas root."""
 	chosen = saved_landing()
 	if chosen == "ventas":
 		return None

@@ -1,12 +1,4 @@
-"""Customer inbox work around a conversation: labels, private notes, snooze, macros,
-office hours, automatic assignment and satisfaction ratings.
-
-Every person's command goes through the conversation broker (crm.api.conversations):
-the same fence, read-then-write authorization, command-id replay and ledger row as
-take/route/link. Labels, snooze and notes are metadata: they never advance the control
-generation, so they never cancel the owner's queued replies. Automatic assignment is
-the one owner change made here; it is recorded as a System event.
-"""
+"""Customer inbox work around a conversation: labels, private notes, snooze, macros, office hours, automatic assignment and satisfaction ratings."""
 
 import frappe
 from frappe import _
@@ -35,11 +27,7 @@ def require_service(doc):
 
 
 def run_command(name, command_id, kind, values, apply):
-	"""Fenced, idempotent person command on one conversation.
-
-	`apply(doc, roles)` makes the change and returns (reason, grant). The ledger row
-	makes a retried command id return the first result instead of acting twice.
-	"""
+	"""Fenced, idempotent person command on one conversation."""
 	from crm.api import conversation_threads as threads
 	from crm.api import conversations as control
 

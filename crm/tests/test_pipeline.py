@@ -1,21 +1,4 @@
-"""Native pipeline contract: normal controllers, lists, permission hooks and migration.
-
-Stage and pipeline names in server-composed text read in the worker's language.
-
-Stage names (CRM Deal Status) and pipeline names (CRM Pipeline.pipeline_name)
-are data: the funnel, the dashboard and refusals draw the standard ones through
-the catalog, keep what a manager typed, and never change the stored values.
-
-Pipeline scope reads (F19): permission hooks ask for the allowed pipelines on
-every deal and lead of a list; the pipeline and role rows are read once per
-transaction, the answer is unchanged, and a pipeline save is seen at once. The
-DocType checks keep their answer per transaction and see an install or a
-removal at the next call.
-
-The shop sales pipeline (CRM program S1.2, decision D1).
-
-One-tap follow-up outcomes (crm.api.follow_up_outcomes).
-"""
+"""Native pipeline contract: normal controllers, lists, permission hooks and migration."""
 
 import copy
 import datetime
@@ -410,13 +393,7 @@ RULE = "quote_followup"
 
 
 class FollowUpTestCase(IntegrationTestCase):
-	"""Fixtures are owned by the test: tasks are removed before the records they
-	point at, or the dynamic links from CRM Task block those deletes.
-
-	The source of an event is a ToDo here. It stands in for taller's Repair Order:
-	the service is source-agnostic and crm must not depend on the repair app being
-	installed to test it.
-	"""
+	"""Fixtures are owned by the test: tasks are removed before the records they point at, or the dynamic links from CRM Task block those deletes."""
 
 	def setUp(self):
 		super().setUp()
@@ -439,8 +416,6 @@ class FollowUpTestCase(IntegrationTestCase):
 		for name in self.users:
 			frappe.delete_doc("User", name, force=True, ignore_missing=True)
 		super().tearDown()
-
-	# -- fixtures ---------------------------------------------------------
 
 	def make_deal(self) -> str:
 		deal = frappe.get_doc(
@@ -466,14 +441,7 @@ class FollowUpTestCase(IntegrationTestCase):
 		return todo.name
 
 	def make_user(self, enabled: bool = True, role: str = "Sales User") -> str:
-		"""A staff owner: enabled, System User, holding a desk role.
-
-		The role is what makes the user type stick. Frappe downgrades a user with
-		no desk-access role to Website User (User.set_system_user), so a fixture
-		that only asks for "System User" silently produces an owner this service
-		must refuse -- which passes or fails with the site's default role rather
-		than with the code. The assertion keeps that from going unnoticed again.
-		"""
+		"""A staff owner: enabled, System User, holding a desk role."""
 		email = f"zz-followup-{frappe.generate_hash(length=8)}@example.invalid"
 		user = frappe.get_doc(
 			{
@@ -551,8 +519,6 @@ class FollowUpTestCase(IntegrationTestCase):
 		row = frappe.db.sql("SELECT IS_USED_LOCK(%s) = CONNECTION_ID()", (key,))
 		return int(row[0][0] or 0)
 
-	# -- slot and occurrence identity -------------------------------------
-
 	def test_retrying_one_occurrence_keeps_a_single_task(self):
 		deal, source = self.make_deal(), self.make_source()
 
@@ -619,8 +585,6 @@ class FollowUpTestCase(IntegrationTestCase):
 		self.assertNotEqual(again["name"], first["name"])
 		self.assertEqual(self.task(first["name"]).status, "Done")
 
-	# -- human edits ------------------------------------------------------
-
 	def test_a_human_edited_task_keeps_its_values(self):
 		deal, source = self.make_deal(), self.make_source()
 		created = self.upsert(deal, source, occurrence="evt-1")
@@ -660,8 +624,6 @@ class FollowUpTestCase(IntegrationTestCase):
 		self.assertEqual(refused["kept"], [created["name"]])
 		self.assertEqual(self.task(created["name"]).assigned_to, owner)
 
-	# -- completion -------------------------------------------------------
-
 	def test_complete_marks_done_and_keeps_the_note(self):
 		deal, source = self.make_deal(), self.make_source()
 		created = self.upsert(deal, source, occurrence="evt-1")
@@ -697,8 +659,6 @@ class FollowUpTestCase(IntegrationTestCase):
 
 		with self.assertRaises(frappe.ValidationError):
 			follow_up.complete(slot=self.slot(source), outcome="Archivada")
-
-	# -- listing ----------------------------------------------------------
 
 	def test_open_tasks_answers_per_source(self):
 		deal = self.make_deal()
@@ -743,8 +703,6 @@ class FollowUpTestCase(IntegrationTestCase):
 		follow_up.complete(slot=self.slot(source))
 		self.assertEqual(follow_up.open_tasks(source_doctype="ToDo", source_name=source), [])
 
-	# -- projection -------------------------------------------------------
-
 	def test_the_deal_next_activity_follows_the_automated_task(self):
 		deal, source = self.make_deal(), self.make_source()
 
@@ -769,8 +727,6 @@ class FollowUpTestCase(IntegrationTestCase):
 
 		self.assertEqual(self.stored(deal).next_activity_task, second["name"])
 
-	# -- validation -------------------------------------------------------
-
 	def test_an_invalid_owner_is_skipped_not_assigned(self):
 		deal, source = self.make_deal(), self.make_source()
 
@@ -789,13 +745,7 @@ class FollowUpTestCase(IntegrationTestCase):
 		)
 
 	def test_a_portal_user_never_receives_a_staff_follow_up(self):
-		"""A Website User is a customer account: it must not hold staff work.
-
-		The type is written directly because what Frappe derives from roles on
-		insert depends on the site's own data: the same role-less user is a
-		Website User on a fresh site and a System User on the retail mirror. The
-		service reads the stored type, so the stored type is what this pins.
-		"""
+		"""A Website User is a customer account: it must not hold staff work."""
 		deal, source = self.make_deal(), self.make_source()
 		portal = self.make_user(role="")
 		frappe.db.set_value("User", portal, "user_type", "Website User")
@@ -854,13 +804,8 @@ class FollowUpTestCase(IntegrationTestCase):
 		self.assertEqual(written["activity_type"], "Task")
 		self.assertIsNone(written["assigned_to"])
 
-	# -- concurrency ------------------------------------------------------
-
 	def test_the_slot_lock_is_held_for_the_whole_call(self):
-		"""GET_LOCK is per connection, so one process cannot run two real callers.
-		What is provable here is that the slot is held while the work happens and
-		released after it, which is what makes the second caller wait.
-		"""
+		"""GET_LOCK is per connection, so one process cannot run two real callers."""
 		deal, source = self.make_deal(), self.make_source()
 		slot = self.slot(source)
 		key = follow_up._lock_key(slot)
@@ -890,9 +835,7 @@ class FollowUpTestCase(IntegrationTestCase):
 
 
 class TestFollowUpSourceContract(FollowUpTestCase):
-	"""The small contract between CRM and the app that owns a task's source:
-	automation-origin marker, recursion guard, field-level overrides and the
-	routing of a person's edit or closure (docs/CRM_FOLLOWUP_TASK_API §6)."""
+	"""The small contract between CRM and the app that owns a task's source: automation-origin marker, recursion guard, field-level overrides and the routing of a person's edit or closure (docs/CRM_FOLLOWUP_TASK_API §6)."""
 
 	def setUp(self):
 		super().setUp()
@@ -1113,8 +1056,7 @@ def allowed_one_read_at_a_time(user):
 
 
 def install_probe(name):
-	"""A custom Single DocType has no table of its own, so its insert runs no DDL
-	and does not commit."""
+	"""A custom Single DocType has no table of its own, so its insert runs no DDL and does not commit."""
 	return frappe.get_doc(
 		{
 			"doctype": "DocType",
@@ -1206,7 +1148,7 @@ class TestPipelineScopeReads(IntegrationTestCase):
 
 class TestDoctypeExists(IntegrationTestCase):
 	def test_same_answer_and_one_read_per_transaction(self):
-		# Every DocType name is read in one query on the first ask (crm.utils.doctypes, 2026-11-06).
+		# Every DocType name is read in one query on the first ask.
 		names = ("CRM Deal", "CRM Pipeline", "No Such DocType F19")
 		expected = {name: bool(frappe.db.exists("DocType", name)) for name in names}
 		self.assertEqual(expected, {"CRM Deal": True, "CRM Pipeline": True, "No Such DocType F19": False})

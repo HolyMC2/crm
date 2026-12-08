@@ -83,10 +83,7 @@ function fresh(at, now = Date.now()) {
   return typeof at === 'number' && now - at < RECORD_CACHE_MAX_AGE_MS
 }
 
-/**
- * The record's copy in this tab's memory, or null. Synchronous: a page paints
- * it in the frame it mounts.
- */
+/** The record's copy in this tab's memory, or null. Synchronous: a page paints it in the frame it mounts. */
 export function memoryRecord(key) {
   const hit = key && memory.get(key)
   if (!hit || !fresh(hit.at) || hit.scope !== currentScope()) return null
@@ -115,11 +112,7 @@ export async function storedRecord(key) {
   }
 }
 
-/**
- * Keeps the record's fresh answer. `persist: false` keeps it in this tab only.
- * Past the caps the oldest copies go; copies of another scope (another user
- * or role set on this browser) go on the first save of a new scope.
- */
+/** Keeps the record's fresh answer. */
 export function saveRecord(
   key,
   answer,
@@ -180,10 +173,7 @@ export function forgetKeys(keys) {
   return forgetStored(keys)
 }
 
-/**
- * A record changed (a live update): its copies go, so no visit paints what is
- * known to be old. Without `name`, every copy of the doctype goes.
- */
+/** A record changed (a live update): its copies go, so no visit paints what is known to be old. */
 export async function invalidateRecords(doctype, name) {
   if (!doctype) return
   const hit = (row) => row.doctype === doctype && (!name || row.name === name)

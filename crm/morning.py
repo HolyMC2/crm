@@ -1,19 +1,4 @@
-"""«Resumen de ayer»: what yesterday left, for the owner, each morning and in Hoy.
-
-At the hour the owner chose (Hoy's settings, default 8:00 site time) every
-owner and manager who sees the business's money gets one notice («Resumen de ayer: ventas $12,400 · 3
-cosas que atender»). It opens Hoy's «Resumen de ayer» sheet, where each row
-has its button. The sheet reads the figures live, as the person who opens it,
-so they always match the screen the button opens.
-
-Rows come from crm and from the apps that list a provider under the
-``muelle_morning_summary`` hook: ``provider(day) -> [row]``, a row being
-``{"key", "title", "value", "detail", "to"|"href", "attention": bool}`` in the
-worker's words. A provider that fails costs only its own rows.
-
-Idempotent per (person, day). Nothing is sent when nothing needs attention
-and nothing was sold.
-"""
+"""«Resumen de ayer»: what yesterday left, for the owner, each morning and in Hoy."""
 
 import datetime
 
@@ -30,9 +15,6 @@ ROW_LIMIT = 12
 
 def yesterday() -> datetime.date:
 	return getdate(add_days(nowdate(), -1))
-
-
-# ── the rows ────────────────────────────────────────────────────────────────
 
 
 def rows(day: datetime.date | None = None) -> list[dict]:
@@ -165,9 +147,6 @@ def _approvals(day) -> list[dict]:
 	]
 
 
-# ── settings (Hoy's) ────────────────────────────────────────────────────────
-
-
 def enabled() -> bool:
 	from crm import handover
 
@@ -180,13 +159,8 @@ def hour() -> int:
 	return handover.settings()["morning_hour"]
 
 
-# ── the notice ──────────────────────────────────────────────────────────────
-
-
 def recipients() -> list[str]:
-	"""The owners and managers: a manager role, signed in at least once (an account only an
-	integration uses never is), and the business's money shared with them (staff the owner
-	keeps it from are not who the summary is for)."""
+	"""The owners and managers: a manager role, signed in at least once (an account only an integration uses never is), and the business's money shared with them (staff the owner keeps it from are not who the summary is for)."""
 	from crm.api import money
 
 	users = frappe.get_all(

@@ -42,7 +42,6 @@ export const salesOutstanding = computed(() =>
   Number(salesRollup.value?.outstanding || 0),
 )
 
-// ── quote building (ERP spec P2) ────────────────────────────────────────────
 // Thin wrappers over doco_marketing.api.sales_docs.*; every mutation refreshes
 // the shared summary so the panel/chip repaint without extra plumbing.
 async function _quoteCall(method, params) {
@@ -83,7 +82,6 @@ export function sendQuotationWhatsapp(deal, quotation, to) {
   return _quoteCall('send_quotation_whatsapp', { deal, quotation, to })
 }
 
-// ── the quote as a page to sign (doco.docoutils.quote_firma) ────────────────
 // «Pedir firma»: the customer reviews, signs and accepts the quote from a link
 // (and pays it when «Cobro en línea» is on). Deal write is the gate.
 const QUOTE_FIRMA = 'doco.docoutils.quote_firma'

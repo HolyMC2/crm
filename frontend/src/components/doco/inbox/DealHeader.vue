@@ -594,11 +594,8 @@ const backLabel = computed(() => {
 const cadence = ref(null)
 const isDeal = computed(() => activeDealDoctype.value === 'CRM Deal')
 
-// rich row from the inbox queue when present; otherwise (360° / deep-linked deal not
-// in the queue) build an equivalent from a direct deal+lead fetch so the header isn't sparse.
-// AUDIT 2026-07-26: resolve against the ACCUMULATED queueRows, not queue.data — the
-// resource holds only the last-fetched page, so pagination or any merge reload made
-// the open conversation's header silently degrade (device/tags/snooze dropped).
+// rich row from the inbox queue when present; otherwise (360° / deep-linked deal not in the
+// queue) build an equivalent from a direct deal+lead fetch so the header isn't sparse.
 const queueRow = computed(
   () => queueRows.value.find((r) => r.deal === activeDeal.value) || {},
 )
@@ -810,7 +807,6 @@ const waWindow = computed(() => {
     : { open: false }
 })
 
-// ── Atención: the one due chip and «Resolver» ─────────────────────────────────
 // The chip reads the inbox's response clock from the conversation's row (the reply
 // queue when it is there, else the loaded queue page): no second clock on screen.
 const route = useRoute()
@@ -904,7 +900,7 @@ useRecordActions(() =>
   }),
 )
 
-// ── 🏷 etiquetas (spec 2.2) — optimistic local list; queue refresh reconciles ──
+// ── 🏷 etiquetas — optimistic local list; queue refresh reconciles ──
 const showTagsDialog = ref(false)
 const newTag = ref('')
 const localTags = ref([])
@@ -956,7 +952,6 @@ async function removeTag(tag) {
   }
 }
 
-// ── 💤 snooze/recordar (spec 2.1) ──────────────────────────────────────────────
 const isSnoozed = computed(() => {
   const su = row.value.snoozed_until
   return !!su && new Date(String(su).replace(' ', 'T')) > new Date()

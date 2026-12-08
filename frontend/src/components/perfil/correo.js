@@ -49,12 +49,7 @@ export function pollDelay(elapsed) {
   return Number(elapsed) < POLL_FAST_FOR_MS ? POLL_MS : POLL_SLOW_MS
 }
 
-/**
- * {state: changing | done | failed | unknown, slow?, billing?}. A plain GET
- * with no cookie: the rename ends this browser's session, and doco answers it
- * as a guest. Sending the session would resume it under the old name while
- * the rename runs.
- */
+/** {state: changing | done | failed | unknown, slow?, billing?}. */
 export async function readProgress(token, fetcher = globalThis.fetch) {
   const url = `/api/method/${API}progreso?cambio=${encodeURIComponent(token)}`
   const response = await fetcher(url, {
@@ -125,11 +120,7 @@ export function maskEmail(email) {
   return `${text.slice(0, Math.min(1, at))}•••${text.slice(at)}`
 }
 
-/**
- * The «Correo» row's line under its title (two lines at most, a 305 px phone
- * included): the address, then what waits. The sheet says the rest (the
- * address a code went to, the masked old address Muelle still writes to).
- */
+/** The «Correo» row's line under its title (two lines at most, a 305 px phone included): the address, then what waits. */
 export function rowLine(change) {
   if (!change) return ''
   if (change.changing) return t('Changing your email…')

@@ -83,11 +83,7 @@ export function fuenteMonto(src, fmt) {
   return parts.join(' · ')
 }
 
-/**
- * The daily bars: each day's balance as a share of the tallest one, the zero line and the floor
- * where they fall, and which day is the lowest. → { bars: [{fecha, saldo, top, height, bajo,
- * debajo}], cero, piso }  (percentages of the chart's height, from the top).
- */
+/** The daily bars: each day's balance as a share of the tallest one, the zero line and the floor where they fall, and which day is the lowest. */
 export function barras(filas, piso = 0) {
   const rows = filas || []
   if (!rows.length) return { bars: [], cero: 100, piso: null }

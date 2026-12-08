@@ -1,17 +1,7 @@
 # Copyright (c) 2026, Doco and contributors
 # For license information, please see license.txt
 
-"""crm's own virtual columns for CRM Deal (see crm.api.list_columns).
-
-- ``_v_next_step``: the denormalised ``next_activity_*`` fields as one compact object
-  ``{at, task, type, title, overdue, days}``; overdue is measured against site-local now.
-- ``_v_weighted``: the metric contract's weighted forecast (expected amount x probability,
-  zero for Won/Lost, empty for a flagged outlier), formatted in the deal currency.
-
-Both read the deal itself again through ``frappe.get_list`` so the row set is limited
-to what the user may read, and field-level (permlevel) restrictions leave the value
-None rather than deriving it from a field the user cannot see.
-"""
+"""crm's own virtual columns for CRM Deal (see crm.api.list_columns)."""
 
 import frappe
 from frappe import _

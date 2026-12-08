@@ -1,9 +1,4 @@
-"""Keep private staff assistant identities outside customer conversation brokers.
-
-Doco's current WhatsApp principal/history keys have no account dimension. Exact
-private peer evidence therefore excludes that peer across WhatsApp accounts.
-Only identity existence is read; no transcript, private settings or resolver call.
-"""
+"""Keep private staff assistant identities outside customer conversation brokers."""
 
 import frappe
 
@@ -47,11 +42,7 @@ def _deny():
 
 
 def customer_peer_condition(peer):
-	"""SQL counterpart of assert_customer_peer for transcript lists/counts.
-
-	Correlated NOT EXISTS avoids loading private identities or transcript IDs.
-	The caller separately validates the provider's numeric peer grammar.
-	"""
+	"""SQL counterpart of assert_customer_peer for transcript lists/counts."""
 	from frappe.query_builder.functions import Concat
 	from pypika.terms import Criterion, ExistsCriterion
 
@@ -84,13 +75,7 @@ def customer_peer_condition(peer):
 
 
 def private_whatsapp_suffixes():
-	"""Trailing ten digits of every private assistant WhatsApp identity (same evidence as
-	customer_peer_condition: registrations of any state, legacy chats, chat history).
-
-	For raw readers that group conversations by number (the inbox's «Sin asignar»): the
-	owner's and staff's chats with the assistant never surface as customer orphans. Ten
-	digits, not the exact peer, so the MX 52/521 variants of one number are both private.
-	"""
+	"""Trailing ten digits of every private assistant WhatsApp identity (same evidence as customer_peer_condition: registrations of any state, legacy chats, chat history)."""
 	import re
 
 	ids = set()

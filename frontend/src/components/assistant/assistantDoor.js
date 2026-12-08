@@ -53,13 +53,7 @@ export function loadAssistantStatus({ refresh = false } = {}) {
   return statusPromise
 }
 
-/**
- * The boot's ask: the last answer shows the doors at once and the fresh
- * check runs once the first route has its data, unless the answer is
- * younger than STATUS_FRESH_MS. A first visit asks then too: the check is
- * the heaviest call of the boot and asking with the boot held the route's
- * own requests back on a phone (the doors appear a moment later, once).
- */
+/** The boot's ask: the last answer shows the doors at once and the fresh check runs once the first route has its data, unless the answer is younger than STATUS_FRESH_MS. */
 export function bootAssistantStatus(router) {
   if (statusPromise || assistantOn.value !== null) return
   const saved = readCachedList(SAVED)
@@ -88,11 +82,7 @@ export function loadAssistant() {
 }
 
 let warmed = false
-/**
- * A door's hover, focus or press: the sheet's code and the conversation are
- * fetched while the pointer is still on its way, so the click opens a sheet
- * with its messages instead of an empty one.
- */
+/** A door's hover, focus or press: the sheet's code and the conversation are fetched while the pointer is still on its way, so the click opens a sheet with its messages instead of an empty one. */
 export function warmAssistant() {
   if (assistantOn.value !== true) return
   if (!warmed) {

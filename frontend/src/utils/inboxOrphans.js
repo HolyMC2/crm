@@ -1,10 +1,10 @@
 // Rows with no Lead/Deal status — «Sin asignar» orphans, «Archivados»,
 // «Limpiados», Facebook comments — can't match a status, and an orphan is open
 // by nature. So the default «Abiertos» view and «Todos los estados» keep them.
-// Tere saw the badge count but an empty group (2026-10-30) because the default
-// view counted as a filter and hid all of them. A hand-picked status,
-// «Cerrados» on either side, an etiqueta or a date range asks for something
-// these rows can't show, so it hides them.
+// Tere saw the badge count but an empty group because the default view counted
+// as a filter and hid all of them. A hand-picked status, «Cerrados» on either
+// side, an etiqueta or a date range asks for something these rows can't show,
+// so it hides them.
 export function filtersHideUnstatused(filters = {}) {
   const f = filters
   return !!(

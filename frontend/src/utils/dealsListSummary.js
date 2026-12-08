@@ -7,11 +7,7 @@ function number(value) {
   return Number.isFinite(n) ? n : 0
 }
 
-/**
- * `aggregate_deal_metrics().stages` (one entry per status) as the strip's
- * count / value / weighted. `statuses` carries each stage's type so only open
- * stages weigh in, as on the board columns.
- */
+/** `aggregate_deal_metrics().stages` (one entry per status) as the strip's count / value / weighted. */
 export function summarizeDealMetrics(stages = [], statuses = []) {
   const byStatus = {}
   let count = 0
@@ -70,11 +66,7 @@ export function selectedEquals(filters, fieldname) {
   return typeof value === 'string' ? value : ''
 }
 
-/**
- * Filters with `pipeline` set (or cleared). A single-stage filter that the new
- * pipeline does not have is dropped, so the list never lands empty on a stage
- * from another pipeline.
- */
+/** Filters with `pipeline` set (or cleared). */
 export function withPipelineFilter(filters, pipeline, stageNames) {
   const next = { ...(filters || {}) }
   if (pipeline) next.pipeline = pipeline
@@ -98,7 +90,6 @@ export function withEqualsFilter(filters, fieldname, value) {
   return next
 }
 
-// ── next-step cell ────────────────────────────────────────────────────────────
 // `_v_next_step` is the crm provider's compact `{at, task, type, overdue, days}`
 // (task = the CRM Task name); `title` is used when the provider sends it. The
 // cell (FollowUpCell) speaks the CRM Deal `next_activity_*` field names.
@@ -147,7 +138,6 @@ export function dealRowRoute(hasRoute, name, query = {}) {
     : { name: 'Deal', params: { dealId: name }, query }
 }
 
-// ── phone filter sheet ────────────────────────────────────────────────────────
 // The sheet picks several values per field; the list stores `x`, `['in', [...]]`
 // or nothing, the same shapes the desktop Filter writes.
 

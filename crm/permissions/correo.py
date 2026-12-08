@@ -1,18 +1,4 @@
-"""Personal mailboxes: only their owner reads their mail.
-
-Frappe lets System Managers and Super Email Users read every Email Account's mail, and a
-Communication linked to a record is readable by whoever reads that record (Desk's timeline reads
-them with raw SQL). An Email Account whose «Who reads it» (`crm_alcance`) is Personal narrows all
-of that for everyone but its owner (`crm_dueno`):
-
-- its mail is left out of every permission-aware list and refused on open;
-- its mail never links itself to records (contacts, leads, deals), so no timeline shows it;
-- the mailbox never creates contacts or leads and is never a default for sending or receiving;
-- the account itself is hidden from other users' settings lists.
-
-Shared mailboxes keep Frappe's rule: System Managers read all of them, other users the ones on
-their «User Emails». Administrator keeps full access for support and scheduled jobs.
-"""
+"""Personal mailboxes: only their owner reads their mail."""
 
 import frappe
 from frappe import _
@@ -22,9 +8,6 @@ SHARED = "Shared"
 CACHE_KEY = "crm:correo:personal_accounts"
 
 
-# --------------------------------------------------------------------------- #
-# which mailboxes are personal
-# --------------------------------------------------------------------------- #
 def personal_accounts():
 	"""{Email Account name: owner} of every personal mailbox, cached until an Email Account changes."""
 	cached = frappe.cache.get_value(CACHE_KEY)
@@ -60,9 +43,6 @@ def _in_list(names):
 	return ", ".join(frappe.db.escape(name) for name in names)
 
 
-# --------------------------------------------------------------------------- #
-# Communication
-# --------------------------------------------------------------------------- #
 def communication_query(user=None, doctype=None):
 	"""ANDed with Frappe's own Communication condition (permission_query_conditions hook)."""
 	hidden = hidden_from(user)
@@ -80,8 +60,7 @@ def communication_permission(doc, ptype=None, user=None, debug=False):
 
 
 def communication_validate(doc, method=None):
-	"""Personal mail stays out of shared records: Frappe re-links matching contacts on every save,
-	so the links (and an automatic reference) are dropped every time."""
+	"""Personal mail stays out of shared records: Frappe re-links matching contacts on every save, so the links (and an automatic reference) are dropped every time."""
 	if not is_personal(doc.get("email_account")):
 		return
 	doc.timeline_links = []
@@ -102,9 +81,6 @@ def refuse_link(account):
 		)
 
 
-# --------------------------------------------------------------------------- #
-# Email Account
-# --------------------------------------------------------------------------- #
 def email_account_query(user=None, doctype=None):
 	hidden = hidden_from(user)
 	if not hidden:
@@ -133,8 +109,7 @@ def email_account_validate(doc, method=None):
 
 
 def email_account_changed(doc, method=None):
-	"""After a save or delete: forget the cached list, and keep «User Emails» in line with a
-	personal mailbox (only its owner has it)."""
+	"""After a save or delete: forget the cached list, and keep «User Emails» in line with a personal mailbox (only its owner has it)."""
 	clear_cache()
 	if method == "on_trash" or (doc.get("crm_alcance") or SHARED) != PERSONAL:
 		return
@@ -155,9 +130,7 @@ READER_ROLE = "Inbox User"
 
 
 def set_reader(user, account, reads):
-	"""Add or remove one mailbox in one user's «User Emails». A reader also gets «Inbox User»,
-	Frappe's role for reading mail; their «User Emails» still decide which mailboxes they see.
-	The role stays when a mailbox is removed: with no «User Emails» it shows no mail."""
+	"""Add or remove one mailbox in one user's «User Emails»."""
 	has = bool(frappe.db.exists("User Email", {"parent": user, "email_account": account}))
 	needs_role = (
 		reads

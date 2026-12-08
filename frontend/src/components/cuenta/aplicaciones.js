@@ -89,10 +89,7 @@ function appRow(app, siteReason) {
   }
 }
 
-/**
- * The apps as rows: those the owner can act on first (active, installing,
- * available), the unavailable ones last, each group in Boat's order.
- */
+/** The apps as rows: those the owner can act on first (active, installing, available), the unavailable ones last, each group in Boat's order. */
 export function appRows(answer) {
   const apps = Array.isArray(answer?.apps) ? answer.apps : []
   const rows = apps

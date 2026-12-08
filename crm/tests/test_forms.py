@@ -1,8 +1,4 @@
-"""A Published WhatsApp Flow as a person's reply through the core outbox.
-
-Same fixtures as test_outbox (no live requests, no committed fixtures). Only the
-`test_outbox_flow_*` cases are this module's own; run them with --test.
-"""
+"""A Published WhatsApp Flow as a person's reply through the core outbox."""
 
 import json
 from unittest.mock import patch
@@ -34,11 +30,8 @@ class TestFormAPI(IntegrationTestCase):
 		frappe.form_dict.pop("web_form", None)
 		frappe.db.rollback()
 
-	# ---- field picker ----
-
 	def test_get_form_fields_returns_mappable_and_excludes_breaks(self):
-		"""The picker returns collectible fields (first_name) and drops
-		layout/no-value fields (Section Break) and unsupported types (Link)."""
+		"""The picker returns collectible fields (first_name) and drops layout/no-value fields (Section Break) and unsupported types (Link)."""
 		fields = F.get_form_fields("CRM Lead")
 		names = {f["fieldname"] for f in fields}
 		types = {f["fieldtype"] for f in fields}
@@ -52,11 +45,8 @@ class TestFormAPI(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			F.get_form_fields("User")
 
-	# ---- create / read config + seeding ----
-
 	def test_new_lead_form_seeds_default_layout(self):
-		"""A brand-new Lead form is seeded with a contact-capture layout and a
-		hidden Status field with a default."""
+		"""A brand-new Lead form is seeded with a contact-capture layout and a hidden Status field with a default."""
 		name = make_form("seed-lead")
 		cfg = F.get_form_config(name)
 
@@ -121,8 +111,6 @@ class TestFormAPI(IntegrationTestCase):
 		self.assertEqual(F.get_form_config(name)["redirect_url"], "https://example.com/thanks")
 		self.assertEqual(frappe.db.get_value("Web Form", name, "success_url"), "https://example.com/thanks")
 
-	# ---- publish guard ----
-
 	def test_publish_blocked_when_hidden_default_missing(self):
 		name = make_form("pub-guard")
 		with self.assertRaises(frappe.ValidationError):
@@ -155,13 +143,8 @@ class TestFormAPI(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			F.set_published(name, 1)
 
-	# ---- submission enrichment ----
-
 	def test_enrichment_stamps_source_and_hidden_default_on_web_form_insert(self):
-		"""A Lead created through the web-form path — the framework's accept() sets
-		`in_web_form` and puts the form name in form_dict — is stamped
-		Source = Web Form and gets its hidden Status default applied by the
-		before_insert hook (enrich_form_submission)."""
+		"""A Lead created through the web-form path — the framework's accept() sets `in_web_form` and puts the form name in form_dict — is stamped Source = Web Form and gets its hidden Status default applied by the before_insert hook (enrich_form_submission)."""
 		name = make_form("enrich-lead")  # seeds a hidden Status field with a default
 
 		frappe.flags.in_web_form = True
@@ -174,16 +157,14 @@ class TestFormAPI(IntegrationTestCase):
 		self.assertTrue(lead.status)  # hidden Status default applied
 
 	def test_enrichment_skipped_without_web_form_flag(self):
-		"""Outside the web-form path, the hook is a no-op — a normally created Lead
-		is not stamped with the Web Form source."""
+		"""Outside the web-form path, the hook is a no-op — a normally created Lead is not stamped with the Web Form source."""
 		lead = frappe.get_doc(
 			{"doctype": "CRM Lead", "first_name": "Bob", "email": "wf-test-bob@test.invalid"}
 		).insert(ignore_permissions=True)
 		self.assertNotEqual(lead.source, "Web Form")
 
 	def test_hidden_defaults_ignored_when_form_targets_other_doctype(self):
-		"""A submission referencing a form for a different doctype must not pull in
-		that form's hidden defaults — guards against a spoofed `web_form` param."""
+		"""A submission referencing a form for a different doctype must not pull in that form's hidden defaults — guards against a spoofed `web_form` param."""
 		deal_form = make_form("spoof-deal", document_type="CRM Deal")  # seeds Status = Qualification
 
 		frappe.flags.in_web_form = True
@@ -195,12 +176,8 @@ class TestFormAPI(IntegrationTestCase):
 		# "Qualification" is a Deal status; the guard must keep it off the Lead
 		self.assertNotEqual(lead.status, "Qualification")
 
-	# ---- field conditional logic ----
-
 	def test_save_form_persists_field_conditional_rules(self):
-		"""depends_on / mandatory_depends_on / read_only_depends_on authored per field in
-		the builder are stored on the Web Form fields and returned by get_form_config, so
-		the public page can honour them (same model as the framework's Web Form)."""
+		"""depends_on / mandatory_depends_on / read_only_depends_on authored per field in the builder are stored on the Web Form fields and returned by get_form_config, so the public page can honour them (same model as the framework's Web Form)."""
 		name = make_form(
 			"dep-rules",
 			fields=[
@@ -230,11 +207,8 @@ class TestFormAPI(IntegrationTestCase):
 		self.assertEqual(cfg["phone"]["mandatory_depends_on"], 'eval:doc.organization == "Acme"')
 		self.assertEqual(cfg["last_name"]["read_only_depends_on"], "eval:doc.first_name")
 
-	# ---- layout persistence ----
-
 	def test_save_without_fields_key_preserves_layout(self):
-		"""An update that omits `fields` (e.g. a settings-only save) keeps the existing
-		layout instead of wiping it."""
+		"""An update that omits `fields` (e.g. a settings-only save) keeps the existing layout instead of wiping it."""
 		name = make_form("keep-layout")
 		before = len(F.get_form_config(name)["fields"])
 		self.assertTrue(before)  # seeded layout exists
@@ -242,8 +216,6 @@ class TestFormAPI(IntegrationTestCase):
 		F.save_form(name=name, form={"title": "Renamed", "route": "keep-layout", "document_type": "CRM Lead"})
 
 		self.assertEqual(len(F.get_form_config(name)["fields"]), before)
-
-	# ---- field allowlist ----
 
 	def test_save_form_rejects_denied_field(self):
 		"""A payload can't map an internal field the picker excludes."""
@@ -302,8 +274,6 @@ class TestFormAPI(IntegrationTestCase):
 		self.assertEqual(stored.fieldtype, "Data")
 		self.assertFalse(stored.options)
 
-	# ---- draft dry-run ----
-
 	def test_test_submit_validates_but_creates_nothing(self):
 		name = make_form("dry-run")
 		before = frappe.db.count("CRM Lead")
@@ -314,11 +284,8 @@ class TestFormAPI(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			F.test_submit_form(name, {})
 
-	# ---- scope ----
-
 	def test_non_crm_web_form_is_out_of_scope(self):
-		"""A Web Form from another module that happens to target CRM Lead must not be
-		listed, read, published, or deleted through the CRM forms API."""
+		"""A Web Form from another module that happens to target CRM Lead must not be listed, read, published, or deleted through the CRM forms API."""
 		other = frappe.get_doc(
 			{
 				"doctype": "Web Form",
@@ -338,8 +305,6 @@ class TestFormAPI(IntegrationTestCase):
 			F.set_published(other.name, 1)
 		with self.assertRaises(frappe.ValidationError):
 			F.delete_form(other.name)
-
-	# ---- permissions ----
 
 	def test_non_manager_cannot_manage_forms(self):
 		# a user without CRM-manager roles, to exercise the permission gate — created
@@ -399,8 +364,6 @@ class TestFormWiring(IntegrationTestCase):
 			frappe.form_dict.pop(key, None)
 		frappe.db.rollback()
 
-	# ---- templates ----
-
 	def test_templates_listed_with_fields(self):
 		templates = F.get_form_templates()
 		keys = [t["key"] for t in templates]
@@ -442,8 +405,6 @@ class TestFormWiring(IntegrationTestCase):
 		self.assertEqual([f["fieldname"] for f in dup["fields"]], [f["fieldname"] for f in src["fields"]])
 		self.assertEqual(dup["settings"]["template"], "quote")
 
-	# ---- settings ----
-
 	def test_settings_reject_inactive_assignee(self):
 		inactive = make_user("wf-inactive@example.com")
 		frappe.db.set_value("User", inactive, "enabled", 0)
@@ -472,8 +433,6 @@ class TestFormWiring(IntegrationTestCase):
 					"published": 1,
 				},
 			)
-
-	# ---- submission wiring ----
 
 	def test_submission_links_form_assigns_and_leaves_a_note(self):
 		agent = make_user("wf-agent@example.com")
@@ -565,8 +524,6 @@ class TestFormWiring(IntegrationTestCase):
 		frappe.form_dict["crm_utm"] = "not json"
 		self.assertEqual(wiring.request_utm(), {})
 
-	# ---- test submission ----
-
 	def test_test_submission_reports_and_rolls_back(self):
 		agent = make_user("wf-tester@example.com")
 		name = F.create_form(template="contact", route="wf-test-run")["name"]
@@ -592,8 +549,6 @@ class TestFormWiring(IntegrationTestCase):
 		self.assertFalse(report["ok"])
 		self.assertTrue(report["error"])
 
-	# ---- stats, submissions, share ----
-
 	def test_stats_and_submissions_follow_the_form(self):
 		name = F.create_form(template="contact", route="wf-stats")["name"]
 		submit(name, {"first_name": "One", "mobile_no": "5550000005", "crm_form_message": "a"})
@@ -613,8 +568,6 @@ class TestFormWiring(IntegrationTestCase):
 			F.get_form_qr(name, "https://evil.example/phish")
 		with self.assertRaises(frappe.ValidationError):
 			F.get_form_qr(name, "javascript:alert(1)//crm-form/wf-qr")
-
-	# ---- doco_marketing follow-up (only when the addon is installed) ----
 
 	def test_campaign_enrollment_through_the_engine(self):
 		if not form_settings.marketing_installed():
@@ -654,8 +607,6 @@ class TestFormWiring(IntegrationTestCase):
 		)
 		# no send is queued by enrollment itself
 		self.assertFalse(frappe.db.exists("Marketing Send Log", {"campaign": campaign.name}))
-
-	# ---- forms made outside the builder (Desk) ----
 
 	def test_desk_made_form_is_flagged_and_duplicates_clean(self):
 		desk = frappe.get_doc(

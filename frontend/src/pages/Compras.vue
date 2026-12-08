@@ -1094,8 +1094,7 @@ const KIND_WORDS = {
   captura: () => __('Capture', null, 'Compras'),
   recepcion: () => __('Receipt', null, 'Compras'),
 }
-/** «Bill 6350, Captura»: what the row is, its supplier folio and where it came from
- *  (a receipt's source is the receipt itself: said once). */
+/** «Bill 6350, Captura»: what the row is, its supplier folio and where it came from (a receipt's source is the receipt itself: said once). */
 function facturaLine(row) {
   const kind = KIND_WORDS[row.kind]?.() || ''
   const folio = row.bill_no && !/^[0-9a-f-]{36}$/i.test(row.bill_no)
@@ -1216,8 +1215,7 @@ const emptyBody = computed(() =>
           : __('Received and closed purchases and finished bills appear here.'),
 )
 
-/** The record's route; going back lands on this row of this list. A capture's
- *  review takes the shared return protocol (return_to with /crm). */
+/** The record's route; going back lands on this row of this list. */
 function recordRouteFor(row, extra = {}) {
   const back = listHref(list.returnQuery(row))
   const route = recordRoute(row)
@@ -1255,7 +1253,7 @@ function recordHref(row) {
   return `/crm/compras/${kind}/${encodeURIComponent(row.name)}?${new URLSearchParams(target.query)}`
 }
 
-// An order that should have arrived and has not (SPEC §5): its delivery in red.
+// An order that should have arrived and has not: its delivery in red.
 function lateDays(row) {
   if (row.kind !== 'orden' || Number(row.docstatus) !== 1) return 0
   if (Number(row.per_received) >= 100) return 0
@@ -1328,8 +1326,6 @@ function rowActions(row) {
     },
   ].filter(Boolean)
 }
-
-// ── verbs: the focused purchase (keys, the row's buttons) ──────────────────
 
 function explain(step, row) {
   const actions = {
@@ -1453,8 +1449,6 @@ function openBill(name, row, extra = {}) {
   })
 }
 
-// ── Facturas: the lit step of each row ───────────────────────────────────
-
 const payRow = ref(null)
 const payOpen = ref(false)
 const bulkPayOpen = ref(false)
@@ -1470,8 +1464,7 @@ function runPill(row) {
   return runStep(pill.verb, row)
 }
 
-/** One step of a row, by its verb: the same doors the bill's page has. The focus
- *  lands in the URL first: a sheet opened before that navigation would close on it. */
+/** One step of a row, by its verb: the same doors the bill's page has. */
 async function runStep(verb, row) {
   await list.focusRow(row)
   if (verb === 'confirm') return runVerb('confirm', row)
@@ -1534,8 +1527,7 @@ async function billReceipt(row) {
   openBill(result.bill, row)
 }
 
-/** «Verificar y acomodar» in Escáner: the same rows the bill's «En el almacén»
- *  shows, its first step or the receiving in progress; else why not. */
+/** «Verificar y acomodar» in Escáner: the same rows the bill's «En el almacén» shows, its first step or the receiving in progress; else why not. */
 async function receiveBill(row) {
   busyRow.value = `recibir:${row.name}`
   try {

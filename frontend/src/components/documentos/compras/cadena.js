@@ -62,10 +62,7 @@ export function chainSteps(data) {
   return out
 }
 
-/**
- * The next step, greyed, when the chain is moving: nothing after a payment, a
- * draft or a cancelled document here, or when the last document is a draft.
- */
+/** The next step, greyed, when the chain is moving: nothing after a payment, a draft or a cancelled document here, or when the last document is a draft. */
 export function pendingStep(data) {
   const stages = (data?.stages || []).filter(
     (s) => (s.docs || []).length || s.hidden > 0,
@@ -89,11 +86,7 @@ export function pendingStep(data) {
 
 const n = (value) => Number(value || 0).toLocaleString('es-MX')
 
-/**
- * The lines of a bill's order / receipt / bill match that differ, in words:
- * «Pantalla X: pedido 2, recibido 2, facturado 3 · se facturó 1 más de lo
- * recibido». Lines billed with no order line come last.
- */
+/** The lines of a bill's order / receipt / bill match that differ, in words: «Pantalla X: pedido 2, recibido 2, facturado 3 · se facturó 1 más de lo recibido». */
 export function matchWords(match) {
   if (!match) return []
   const out = []

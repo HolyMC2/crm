@@ -69,11 +69,7 @@ function tabLabel(key) {
 const text = (value) => (typeof value === 'string' ? value.trim() : '')
 const list = (value) => (Array.isArray(value) ? value : [])
 
-/**
- * Where a fix sends the owner. A /crm route opens in the shell (the router's
- * base is /crm); a Desk path or an https address opens as a page; anything
- * else, or a fix without its words, is no link at all.
- */
+/** Where a fix sends the owner. */
 export function fixLink(fix) {
   if (!fix || typeof fix !== 'object') return null
   const label = text(fix.label)
@@ -88,16 +84,10 @@ export function fixLink(fix) {
   return null
 }
 
-/** Where the owner changes whether the online store takes coupons: its row in
- * «Ajustes del negocio» (doco storefront_online_coupons, one row per shop). */
+/** Where the owner changes whether the online store takes coupons: its row in «Ajustes del negocio» (doco storefront_online_coupons, one row per shop). */
 export const ONLINE_COUPONS_ROUTE = '/negocio?ajuste=doco.online_coupons'
 
-/**
- * The line the Cupones rules start with: whether the shop's online store
- * takes coupons at all (state.online_coupons), and the way to change it. Off,
- * «Also at online checkout» does nothing, so that rule is locked (`locks`,
- * with `lockedHelp` in place of its own help). null on an older cell.
- */
+/** The line the Cupones rules start with: whether the shop's online store takes coupons at all (state.online_coupons), and the way to change it. */
 export function onlineCouponsNote(state) {
   const on = state?.online_coupons
   if (typeof on !== 'boolean') return null
@@ -287,11 +277,7 @@ export function sectionRow(
   }
 }
 
-/**
- * The sections in the owner's groups, rows in the cell's order within each
- * group's own order. A section no group names goes to a last «Más» group;
- * the master key never shows as a row.
- */
+/** The sections in the owner's groups, rows in the cell's order within each group's own order. */
 export function sectionGroups(state, pending = {}, currency = '') {
   const canChange = state?.can_change === true
   const rows = new Map()
@@ -402,10 +388,7 @@ export function kpiTiles(kpis, currency = '') {
   return tiles
 }
 
-/**
- * «Cómo va», after the parts: null while the app is off (or the cell counted
- * nothing), one line while every figure is still zero, else the figures.
- */
+/** «Cómo va», after the parts: null while the app is off (or the cell counted nothing), one line while every figure is still zero, else the figures. */
 export function kpiBlock(state, pending = {}, currency = '') {
   if (!masterView(state, pending).on) return null
   const tiles = kpiTiles(state?.kpis, currency)
@@ -442,11 +425,7 @@ export function tapToast(row, value) {
     : __('Your customers no longer see {0}.', [row.label], CTX)
 }
 
-/**
- * What the server's answer to a tap says: {ok, text}. The answer can keep a
- * section off (it stopped being available): the switch shows what the
- * server says and the toast says why.
- */
+/** What the server's answer to a tap says: {ok, text}. */
 export function tapOutcome(answer, row, value) {
   let now
   let section = null
@@ -466,8 +445,6 @@ export function tapOutcome(answer, row, value) {
     text: why || __('It did not change. Try again.', null, CTX),
   }
 }
-
-// --- params sheet -----------------------------------------------------------
 
 const isNumberType = (type) => type === 'int' || type === 'money'
 
@@ -562,8 +539,6 @@ export function currencySign(currency) {
   return currency
 }
 
-// --- legal texts --------------------------------------------------------------
-
 /** The four texts customers read, each with the cell's built-in key. */
 export const LEGAL_FIELDS = Object.freeze([
   { key: 'terms_text', builtin: 'terms' },
@@ -611,11 +586,7 @@ export function legalProblem(draft) {
   return ''
 }
 
-/**
- * The days to answer a privacy request: {default, max} from the shop's
- * country (the law's figure is the default and, where the law sets one, the
- * most it may be), or null where the cell does not offer the field.
- */
+/** The days to answer a privacy request: {default, max} from the shop's country (the law's figure is the default and, where the law sets one, the most it may be), or null where the cell does not offer the field. */
 export function arcoRule(texts) {
   if (!Number.isFinite(texts?.arco_response_days)) return null
   const fallback = Number(texts.arco_response_days)
@@ -663,8 +634,6 @@ export function legalPayload(draft) {
   return texts
 }
 
-// --- doors --------------------------------------------------------------------
-
 /** The row Fidelidad shows, or null where the shop has no online store. */
 export function doorView(state) {
   if (!state || !text(state.profile)) return null
@@ -701,11 +670,7 @@ export function profileLabel(state) {
   return name
 }
 
-/**
- * The owner's published pages the app's own pages cover while it is on
- * (/devoluciones, /garantias…), as one line, or '' when none: customers see the
- * app's page at that address, so the owner renames theirs to keep it.
- */
+/** The owner's published pages the app's own pages cover while it is on (/devoluciones, /garantias…), as one line, or '' when none: customers see the app's page at that address, so the owner renames theirs to keep it. */
 export function pagesTakenLine(state) {
   const pages = Array.isArray(state?.pages_taken) ? state.pages_taken : []
   const paths = []

@@ -90,11 +90,7 @@ function parse(tokens) {
   return value
 }
 
-/**
- * The result of an arithmetic expression, or null when the text is not one:
- * a bare number, a phone, a date or a document number are not sums. A
- * leading «=» says it is one, as in Desk.
- */
+/** The result of an arithmetic expression, or null when the text is not one: a bare number, a phone, a date or a document number are not sums. */
 export function calculate(text) {
   const raw = String(text || '').trim()
   const forced = raw.startsWith('=')

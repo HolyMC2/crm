@@ -729,7 +729,6 @@ const empty = computed(() => {
   }
 })
 
-// --- selection -----------------------------------------------------------
 const selected = ref(new Set())
 const anchor = ref('')
 const focusIndex = ref(-1)
@@ -777,7 +776,6 @@ function onOpen(item, index) {
   emit('open', item)
 }
 
-// --- dragging ------------------------------------------------------------
 const dropTarget = ref(null)
 function dragNames(item) {
   const picked = movable.value.filter((row) => row.id === item.id).length
@@ -850,7 +848,6 @@ function folderMenu(folder) {
   ]
 }
 
-// --- keyboard ------------------------------------------------------------
 function typing(target) {
   const tag = target?.tagName
   return (

@@ -65,10 +65,7 @@ const PROBLEMS: Record<QzProblem, (detail?: unknown) => string> = {
     tr('The server did not answer the print request ({0}).', [status]),
 }
 
-/**
- * A QZ call that could not print: `code` says why (the caller classifies on
- * it), the message says it in the worker's language.
- */
+/** A QZ call that could not print: `code` says why (the caller classifies on it), the message says it in the worker's language. */
 export class QzError extends Error {
   code: QzProblem
 
@@ -507,12 +504,7 @@ export interface QzLabelPdfOptions {
   jobName?: string
 }
 
-/**
- * QZ config for a PDF of labels, one label a page: the label's size in mm,
- * no margins and no orientation. QZ hands an orientation to the printer as a
- * job option, which turns the page on the label; without a size it takes the
- * printer's paper and can print the label upside down.
- */
+/** QZ config for a PDF of labels, one label a page: the label's size in mm, no margins and no orientation. */
 export function labelPdfConfig(options: QzLabelPdfOptions) {
   return {
     size: { width: options.widthMm, height: options.heightMm },

@@ -574,8 +574,8 @@ describe('conversationArchivos', () => {
     ))
       catalog.set(m[1], m[2])
 
-    // Only the strings this package (ARC-S2.3) introduced, so pre-existing
-    // strings these files already carried (checked by the project's own
+    // Only the strings this package introduced, so pre-existing strings
+    // these files already carried (checked by the project's own
     // archivos.test.js pattern) don't need a second owner here.
     const introduced = [
       'In Files',

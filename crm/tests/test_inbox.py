@@ -1,9 +1,4 @@
-"""Customer inbox work around the conversation broker: labels, notes, snooze, office
-hours, assignment, ratings, macros, queue views, performance and help articles.
-
-Dedicated lab only: fictional users and a fictional Webchat channel inside a savepoint
-that is always rolled back; transports, mail, workers and commits are blocked.
-"""
+"""Customer inbox work around the conversation broker: labels, notes, snooze, office hours, assignment, ratings, macros, queue views, performance and help articles."""
 
 import json
 import re
@@ -606,9 +601,7 @@ class TestWaiting(_Inbox):
 		self.assertIn(self.conversation, unassigned)
 
 	def test_a_file_the_assistant_could_not_handle_puts_its_customer_with_people(self):
-		"""An assistant holds the chat and the customer's photo could not be read (or the assistant
-		handed it over): «Clientes esperando» and «Medios sin atender» raise it from that photo on,
-		with the wait counted from the photo, until a person replies."""
+		"""An assistant holds the chat and the customer's photo could not be read (or the assistant handed it over): «Clientes esperando» and «Medios sin atender» raise it from that photo on, with the wait counted from the photo, until a person replies."""
 		boss = self.user("boss", "Sales Manager", channel=False)
 		self.configure(sla_alerts_enabled=1, first_response_minutes=15)
 		t = now_datetime().replace(microsecond=0)

@@ -390,7 +390,6 @@ const props = defineProps({
 })
 const steps = defineModel({ type: Array, required: true })
 
-// ── template sources ─────────────────────────────────────────────────────────
 const waTemplates = createListResource({
   doctype: 'WhatsApp Templates',
   fields: ['name', 'template_name', 'template', 'footer', 'status'],
@@ -409,7 +408,6 @@ function waLabel(t) {
   return t.status && t.status !== 'APPROVED' ? `${label} (${t.status})` : label
 }
 
-// ── stable keys without polluting the payload ────────────────────────────────
 let seq = 0
 const uids = new WeakMap()
 function uid(s) {
@@ -417,7 +415,6 @@ function uid(s) {
   return uids.get(s)
 }
 
-// ── drag reorder ─────────────────────────────────────────────────────────────
 const listEl = ref(null)
 const listKey = ref(0)
 let sortable = null
@@ -443,7 +440,6 @@ watch(
 )
 onBeforeUnmount(() => sortable?.destroy())
 
-// ── step CRUD ────────────────────────────────────────────────────────────────
 function addStep() {
   if (props.kind === 'campaign') {
     steps.value.push({
@@ -488,7 +484,6 @@ function forwardSteps(i) {
   return out
 }
 
-// ── glyphs ───────────────────────────────────────────────────────────────────
 const CAMPAIGN_GLYPH = {
   send_whatsapp: '💬',
   send_email: '✉',
@@ -503,7 +498,6 @@ function glyph(s) {
     : CHATFLOW_GLYPH[s.send_type] || '•'
 }
 
-// ── template preview ─────────────────────────────────────────────────────────
 const openPreviews = ref(new Set())
 function isPreviewOpen(s) {
   return openPreviews.value.has(uid(s))
@@ -528,7 +522,6 @@ const variablesHint = __('Las variables {0} se llenan al enviar', [
   '{' + '{n}' + '}',
 ])
 
-// ── campaign template variables (template_params) ───────────────────────────
 const templateVars = createResource({
   url: 'doco_marketing.api.campaigns.template_variables',
   auto: props.kind === 'campaign',

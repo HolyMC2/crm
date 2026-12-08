@@ -101,8 +101,6 @@ export function resetRailForTests(state = null) {
   railState.value = state || readLocal() || defaultState()
 }
 
-// --- counts («3» on Ventas, like the unread count beside a chat) ---------------
-
 /** {module key: {count, urgent}} from crm.api.shell.rail_counts. */
 export const railCounts = ref({})
 export const RAIL_COUNTS_GAP_MS = 20000
@@ -122,10 +120,7 @@ export function refreshRailCounts({ force = false } = {}) {
   return countsLoading
 }
 
-/**
- * A module's count: the fresh read first, else what the boot said (Equipo's
- * badge). `null` when nothing waits.
- */
+/** A module's count: the fresh read first, else what the boot said (Equipo's badge). `null` when nothing waits. */
 export function moduleCount(module, counts = railCounts.value) {
   const found = counts[module?.key] ?? module?.badge
   const count = Number(typeof found === 'object' ? found?.count : found) || 0
@@ -144,8 +139,6 @@ export function resetRailCountsForTests() {
   countsLoading = null
 }
 
-// --- sibling apps («Otras apps») ------------------------------------------------
-
 // Which sibling apps this site has, in the shell's order (siblingApps.js, which
 // the boot's layout also reads without this module's rail state).
 export { SIBLING_APP_NAMES, installedSiblings, sortSiblings }
@@ -155,13 +148,7 @@ export { SIBLING_APP_NAMES, installedSiblings, sortSiblings }
 // the home goes through its /scan/inicio alias (instant and offline-ready).
 const SIBLING_HOME = Object.freeze({ '/scan/': '/scan/inicio' })
 
-/**
- * The sibling's entry with the shell's return protocol: it can offer «Volver a
- * {label}» back to the page the worker left. `fullPath` is the router path
- * under /crm; an unusable one just opens the sibling without a way back.
- * The other roots open bare (/taller, /posapp): Frappe answers /taller/ with
- * an uncached 301, a round trip per switch that also voids the hover prefetch.
- */
+/** The sibling's entry with the shell's return protocol: it can offer «Volver a {label}» back to the page the worker left. */
 export function siblingHref(app, fullPath, label) {
   const back = `/crm${fullPath && fullPath !== '/' ? fullPath : '/'}`
   const entry = SIBLING_HOME[app.path] || app.path.replace(/(.)\/$/, '$1')
@@ -175,11 +162,7 @@ export function siblingHref(app, fullPath, label) {
   }
 }
 
-/**
- * A place another app offers in Más (boot.places: a Desk page such as
- * Asistencia, or another app's page) with the same way back as a sibling.
- * The server only lets through hrefs of this site's Desk and apps.
- */
+/** A place another app offers in Más (boot.places: a Desk page such as Asistencia, or another app's page) with the same way back as a sibling. */
 export function placeHref(place, fullPath, label) {
   const back = `/crm${fullPath && fullPath !== '/' ? fullPath : '/'}`
   try {
@@ -193,16 +176,10 @@ export function placeHref(place, fullPath, label) {
   }
 }
 
-// --- «Escanear»: Escáner as the shell's scanner ---------------------------------
-
 /** Marks a return that carries a scan, so no page takes it for its own `done`. */
 export const SCAN_PICK_PARAM = 'escaneo'
 
-/**
- * Escáner's picker (/scan/pick) for the page the worker is on: it opens the
- * camera (or a wedge scanner), resolves the code and comes back here with
- * `done=Item:<code>`. `null` where Escáner is not installed.
- */
+/** Escáner's picker (/scan/pick) for the page the worker is on: it opens the camera (or a wedge scanner), resolves the code and comes back here with `done=Item:<code>`. */
 export function scanPickHref(fullPath, label, apps) {
   if (!installedSiblings(apps).some((app) => app.key === 'scan')) return null
   const [path, query = ''] = (fullPath || '/').split('?')
@@ -220,12 +197,7 @@ export function scanPickHref(fullPath, label, apps) {
   }
 }
 
-/**
- * Where a scan picked in Escáner leads: an artículo opens its Productos record
- * (when the worker has Productos) with «Volver a {label}» to the page they
- * scanned from; otherwise they stay on that page. Either way the scan marker
- * and `done` leave the URL. `null` when the route carries no scan.
- */
+/** Where a scan picked in Escáner leads: an artículo opens its Productos record (when the worker has Productos) with «Volver a {label}» to the page they scanned from; otherwise they stay on that page. */
 export function scanPickTarget(route, { productos = false, label = '' } = {}) {
   const query = route?.query || {}
   if (query[SCAN_PICK_PARAM] === undefined) return null

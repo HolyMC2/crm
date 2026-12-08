@@ -331,7 +331,6 @@ function go(to) {
   if (route.path !== to) router.push(to)
 }
 
-// ── installed-app gating ───────────────────────────────────────────────────
 // Entries whose route has no native equivalent (Inbox, Campaigns, …) are hidden
 // until doco_marketing is known to be installed; entries with a native fallback
 // (Leads, Deals, Calls, Tasks) always show — the router picks the page.
@@ -345,7 +344,6 @@ const visibleByPath = (items) =>
 const visibleNavItems = computed(() => visibleByPath(navItems))
 const visibleNavItemsBottom = computed(() => visibleByPath(navItemsBottom))
 
-// ── badges ───────────────────────────────────────────────────────────────
 // doco_marketing endpoint: only polled once the addon is known to be installed.
 const badges = createResource({
   url: 'doco_marketing.api.shell.get_badge_counts',
@@ -365,7 +363,6 @@ watch(
   () => addonAvailable.value && badges.reload(),
 )
 
-// ── profile panel ──────────────────────────────────────────────────────────
 const profileLinks = [
   {
     label: 'Dashboard',

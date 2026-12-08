@@ -69,8 +69,7 @@ export const MOTIVOS = Object.freeze([
   { value: 'no_es_del_cliente', label: 'No es de este cliente' },
 ])
 
-/** The «Sí» button says what the person attests, and where the money goes
- *  when it stays with the customer. */
+/** The «Sí» button says what the person attests, and where the money goes when it stays with the customer. */
 export function siLabel(proof, elegido = null) {
   const aFavor = elegido?.como === 'saldo_a_favor'
   if (proof?.banco?.prueba)
@@ -80,8 +79,7 @@ export function siLabel(proof, elegido = null) {
     : 'Ya lo vi en el banco: es su pago'
 }
 
-/** «Saldo a favor»: the whole payment stays with the customer, offered once
- *  the proof has a customer and booked only when picked. */
+/** «Saldo a favor»: the whole payment stays with the customer, offered once the proof has a customer and booked only when picked. */
 export function saldoAFavor(proof) {
   const customer = proof?.cliente?.customer
   if (!customer) return null

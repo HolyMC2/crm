@@ -15,12 +15,7 @@ const byName = (a, b) =>
     sensitivity: 'base',
   })
 
-/**
- * The forest: roots first (the owner, then by name), each node with its
- * `children` and how many people are under it (`total`). A boss outside the
- * reader's view, or a loop in old data, roots the person instead of hiding
- * them.
- */
+/** The forest: roots first (the owner, then by name), each node with its `children` and how many people are under it (`total`). */
 export function buildTree(people = []) {
   const nodes = new Map(
     people.map((p) => [p.employee, { ...p, children: [], total: 0 }]),
@@ -79,10 +74,7 @@ export function chainOf(employee, nodes) {
   return chain
 }
 
-/**
- * The search keeps the people who match and the bosses above them, so a
- * match is read in its place. null: no search, everyone shows.
- */
+/** The search keeps the people who match and the bosses above them, so a match is read in its place. */
 export function visibleFor(query, nodes) {
   const text = (query || '').trim()
   if (!text) return null
@@ -201,11 +193,7 @@ export function crmLine(scope) {
   return parts.join(' ')
 }
 
-/**
- * Will `boss` start seeing `person`'s prospects and deals once `person` reports
- * to them? Only when the chart decides it, `person` works with prospects, and
- * the boss does not already see every one.
- */
+/** Will `boss` start seeing `person`'s prospects and deals once `person` reports to them? */
 export function crmGain(crm, person, boss) {
   if (!crmFollows(crm) || !person?.user || !boss?.user) return false
   const people = crm.people || {}

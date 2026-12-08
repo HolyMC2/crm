@@ -186,9 +186,7 @@ const open = defineModel('open', { type: Boolean, default: false })
 const props = defineProps({
   /** The item code the minimum belongs to. */
   item: { type: String, required: true },
-  /** The store from the record's `reorder.stores`: { warehouse, label,
-   *  actual_qty, reorder_level, reorder_qty, suggested_qty, state, watch,
-   *  other_rows }. */
+  /** The store from the record's `reorder.stores`: { warehouse, label, actual_qty, reorder_level, reorder_qty, suggested_qty, state, watch, other_rows }. */
   store: { type: Object, required: true },
   /** The item's `modified` the record was read at; a stale one is refused. */
   modified: { type: String, default: '' },

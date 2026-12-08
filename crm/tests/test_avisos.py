@@ -1,9 +1,4 @@
-"""Avisos stream: own rows only, grouping, mark/undo, mute, targets and the gate.
-
-Avisos grouping and gate paths without a bench.
-
-Avisos resolver: every known source opens where it is settled, and only for who may open it.
-"""
+"""Avisos stream: own rows only, grouping, mark/undo, mute, targets and the gate."""
 
 from unittest import TestCase
 from unittest.mock import patch
@@ -466,8 +461,8 @@ class TestAvisosPaths(TestCase):
 				self.assertFalse(is_avisos_path(path))
 
 
-# Subjects seen on doco prod and doco-mirror (2026-10-08), one per producer that
-# writes a Notification Log without a record, and the tool that settles each.
+# Subjects seen on doco prod and doco-mirror, one per producer that writes a
+# Notification Log without a record, and the tool that settles each.
 RECORDLESS_NOTICES = {
 	"⏰ Factura global 2026-08 NO emitida: 422 venta(s) público general ($157,091.00) "
 	"[PEND-GLOBAL Grupo Doco 2026-09-16]": "contador_global",
@@ -884,8 +879,7 @@ class TestAvisosResolve(IntegrationTestCase):
 		self.assertNotEqual(stream._full_name(BETO), BETO)
 
 	def guest_assignment(self, task, actor):
-		"""The row a public form submission stored before the actor was written in the reader's
-		language: sender Guest, actor «Guest» or «Form «…»» in the visitor's language."""
+		"""The row a public form submission stored before the actor was written in the reader's language: sender Guest, actor «Guest» or «Form «…»» in the visitor's language."""
 		return frappe.get_doc(
 			{
 				"doctype": "CRM Notification",

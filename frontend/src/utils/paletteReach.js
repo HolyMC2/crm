@@ -60,13 +60,7 @@ const spaced = (value) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
 
-/**
- * A row ready for reachRanked (the reach's own rows, and any place a
- * provider wants found the same way).
- * What a row is found by: `words`, everything it may be called, for the
- * shell's rule (every word, anywhere); `names`, each name on its own, for the
- * closer matches (the whole name, its start, its initials).
- */
+/** A row ready for reachRanked (the reach's own rows, and any place a provider wants found the same way). */
 export function named(row, ...values) {
   const names = [...new Set(values.map(spaced).filter(Boolean))]
   const nameWords = names.map((name) => name.split(' '))
@@ -105,14 +99,7 @@ function prepare(reach) {
   }
 }
 
-/**
- * The reach, read once and kept PALETTE_REACH_TTL_MS. Past that it is read
- * again, and the one in hand (this page's, or the copy this browser kept from
- * the last visit) answers meanwhile: the rows never wait for the server
- * twice. With none in hand the search waits for the read; a failed read
- * answers what there is (null: the groups stay empty) and the next search
- * asks again.
- */
+/** The reach, read once and kept PALETTE_REACH_TTL_MS. */
 export function loadPaletteReach({ now = Date.now() } = {}) {
   if (!current && !reading) {
     const stored = readStored()
@@ -144,12 +131,7 @@ export function reachMatches(rows, text, field) {
   return rows.filter((row) => words.every((word) => row[field].includes(word)))
 }
 
-/**
- * How closely a row answers the query, the closest first; the palette shows a
- * few rows per group, so «employee» must list Employee before the 25 types
- * that only mention it. `near` rows match nothing as typed and stand one slip
- * away from it (REACH_FIT.near).
- */
+/** How closely a row answers the query, the closest first; the palette shows a few rows per group, so «employee» must list Employee before the 25 types that only mention it. */
 export const REACH_FIT = Object.freeze({
   exact: 0, // the name is the query
   start: 1, // the name starts with it
@@ -182,12 +164,7 @@ function oneSlip(a, b) {
   return short.slice(i) === long.slice(i + 1)
 }
 
-/**
- * The typed word is one slip from the start of a word of the row («asistant»
- * → «assistant»). Never a slip in the first letter or the last one typed:
- * the last letter is where a different word begins («maria» is a name, not
- * «marital»), and the first is too much to give («phone» for «iphone»).
- */
+/** The typed word is one slip from the start of a word of the row («asistant» → «assistant»). */
 function nearWord(typed, row) {
   if (row.words.includes(typed)) return true
   if (typed.length < NEAR_MIN) return false
@@ -215,12 +192,7 @@ const SHORT_MAX = 16
 const VOWEL = /[aeiou]/
 const consonants = (word) => word.replace(/[aeiou]/g, '')
 
-/**
- * The piece stands for the word: its first letter, its start («inv» of
- * «invoice»), or its consonants in order, half of them at least («sls» of
- * «sales», «pymt» of «payment», «wrhs» of «warehouse»). Letters that merely
- * appear in the word in order are chance: «emplado» is not «empleado».
- */
+/** The piece stands for the word: its first letter, its start («inv» of «invoice»), or its consonants in order, half of them at least («sls» of «sales», «pymt» of «payment», «wrhs» of «warehouse»). */
 function standsFor(piece, word) {
   if (word.startsWith(piece)) return true
   if (piece[0] !== word[0] || VOWEL.test(piece.slice(1))) return false
@@ -233,13 +205,7 @@ function standsFor(piece, word) {
   return piece.length * 2 >= skeleton.length
 }
 
-/**
- * The letters abbreviate the name: cut into pieces, each piece stands for
- * one word, every word in order and none left out but the small ones
- * («slsinv» → Sales Invoice, «pinv» → Purchase Invoice, «factven» → Factura
- * de venta). The awesomebar matches any letters in order; held to whole
- * names and whole words, a person's name does not find a report.
- */
+/** The letters abbreviate the name: cut into pieces, each piece stands for one word, every word in order and none left out but the small ones («slsinv» → Sales Invoice, «pinv» → Purchase Invoice, «factven» → Factura de venta). */
 function abbreviates(letters, words, at = 0, from = 0) {
   if (at === words.length) return from === letters.length
   const word = words[at]
@@ -265,11 +231,7 @@ function typed(row, query, words) {
   return null
 }
 
-/**
- * The query as typed, then with its plurals taken down («clientes» →
- * «cliente», «almacenes» → «almacen», «invoices» → «invoice»): a list is
- * named in the singular and asked for in the plural.
- */
+/** The query as typed, then with its plurals taken down («clientes» → «cliente», «almacenes» → «almacen», «invoices» → «invoice»): a list is named in the singular and asked for in the plural. */
 function forms(query) {
   const cut = (ending) =>
     query
@@ -305,12 +267,7 @@ function fit(row, asked) {
   return null
 }
 
-/**
- * The term names the row: it is its name, or four letters or more of its
- * start. Such a row is what the worker asked for, so its group leads the
- * generic actions (utils/shellPalette orderPaletteSections); a shorter start
- * is still someone's name being typed («sol», «ana»).
- */
+/** The term names the row: it is its name, or four letters or more of its start. */
 export function namesIt(fit, text) {
   return (
     fit === REACH_FIT.exact ||
@@ -318,13 +275,7 @@ export function namesIt(fit, text) {
   )
 }
 
-/**
- * The rows that answer the query as `{ row, fit }`, the closest first and, at
- * the same fit, the shortest matching name first (the least left untyped),
- * then the server's order. When none answers, the rows one slip away
- * (`near`), so a typo still finds its list: «boks asistant» → Books
- * Assistant Settings.
- */
+/** The rows that answer the query as `{ row, fit }`, the closest first and, at the same fit, the shortest matching name first (the least left untyped), then the server's order. */
 export function reachRanked(rows, text) {
   const words = searchTokens(text)
   const query = spaced(text)
@@ -373,12 +324,7 @@ export function kindTerm(text, kind) {
     : ''
 }
 
-/**
- * reachRanked for rows of one kind: when the term as typed finds none of
- * them and ends in the kind's word, the rest of it is the term («customer
- * list» → the Customer list; «price list» is still Price List). Answers the
- * rows and the term they were found by.
- */
+/** reachRanked for rows of one kind: when the term as typed finds none of them and ends in the kind's word, the rest of it is the term («customer list» → the Customer list; «price list» is still Price List). */
 export function reachRankedAs(rows, text, kind) {
   const found = reachRanked(rows, text)
   if (found.some(({ fit: rowFit }) => rowFit <= REACH_FIT.short))

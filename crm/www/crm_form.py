@@ -118,18 +118,7 @@ def get_context(context):
 
 
 def _link_field_options(doctype: str) -> list[dict]:
-	"""Existing records of `doctype` as {value, label} dropdown options, scoped to what an
-	anonymous visitor may see — honouring the target's permissions at every level (doctype
-	`select`, row rules, if_owner).
-
-	An actual guest is already in that context, so we query directly. Only a logged-in author
-	*previewing* the page needs the session temporarily switched to Guest (rather than
-	`get_list(user="Guest")`, which still derives its permission *tier* from the active
-	session and would check the manager for Guest `read`, failing on a select-only target).
-	That switch is destructive — `frappe.set_user()` overwrites `session.sid` with the
-	username and wipes `session.data` — and restoring only the user leaves a corrupted
-	session that gets persisted under the real sid, logging the author out on their next
-	request. So snapshot and restore sid + data as well."""
+	"""Existing records of `doctype` as {value, label} dropdown options, scoped to what an anonymous visitor may see — honouring the target's permissions at every level (doctype `select`, row rules, if_owner)."""
 	if not doctype or not frappe.db.exists("DocType", doctype):
 		return []
 	if not guest_can_select(doctype):

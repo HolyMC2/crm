@@ -244,10 +244,9 @@ useFormKeys({
   when: { edit: () => Boolean(activeDeal.value) },
 })
 
-// ── mobile back-stack (same contract as Inbox.vue, thread↔context only) ────
 // Drilling into context pushes a history entry so hardware/gesture back (and the
 // panel's ← via history.back()) returns to the thread instead of leaving the page.
-// Per-mount epoch invalidates stale dealPane tags from earlier visits (audit M1).
+// Per-mount epoch invalidates stale dealPane tags from earlier visits.
 let suppressPush = false
 let paneEpoch = 0
 watch(
@@ -286,7 +285,7 @@ const { $socket } = globalStore()
 onMounted(() => {
   paneEpoch = Date.now()
   focus()
-  // collision strip works on the standalone deal page too (spec 2.4)
+  // collision strip works on the standalone deal page too
   $socket?.on('doco_marketing:presence', onPresenceEvent)
   $socket?.on('doco_marketing:call_ended', onCallEnded)
 })

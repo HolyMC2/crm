@@ -1,15 +1,4 @@
-"""Actividad in the owner's words for a record that is a person (Equipo's Employee).
-
-On a person's record an edit reads as the step the owner took («le dio acceso», «cambió su
-cargo a Vendedor»), never as a field label with an arrow, and never with a login, an email
-or an ID: a User link names nobody (the record is the person), an Employee link names the
-employee, an email or a phone change only says it changed. Switches that only keep the books
-(the user-permission box, the preferred-email choice) make no step; any other readable change
-folds into one «actualizó sus datos».
-
-`reader(doctype)` returns the doctype's step reader, or None where the ledger of old and new
-values applies (documentos._version_event).
-"""
+"""Actividad in the owner's words for a record that is a person (Equipo's Employee)."""
 
 import frappe
 from frappe import _
@@ -99,12 +88,7 @@ def _employee_step(field, old, new):
 
 
 def employee_steps(changed, fields, rows):
-	"""The steps of one Employee save, in order and once each.
-
-	`changed` holds the Version's `[field, old, new]` entries, `fields` the fields this worker
-	may read (documentos._diff_fields) and `rows` the meaningful child-row changes. A field the
-	worker may not read makes no step, not even «actualizó sus datos».
-	"""
+	"""The steps of one Employee save, in order and once each."""
 	steps = []
 	details = bool(rows)
 	for entry in changed:

@@ -574,8 +574,7 @@ function shootLine(line) {
   })
 }
 
-/** The picture shows on the line at once and goes up behind it; every line of
- * the same product shows it (the photo is the product's). */
+/** The picture shows on the line at once and goes up behind it; every line of the same product shows it (the photo is the product's). */
 async function sendLinePhoto(line, name, file) {
   const local = URL.createObjectURL(file)
   shots[line.row] = local

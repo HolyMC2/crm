@@ -2,7 +2,7 @@
 // capture form of an unknown number). The data pane sits beside the thread only
 // while the thread keeps a reading width there; without that room it folds to a
 // strip, and opening it folds the queue instead, so the thread never shrinks to
-// a column of a few words (Marco 2026-11-12: 238 px at 1280, 400 px at 1440).
+// a column of a few words.
 export const QUEUE_W = 286
 export const PANEL_W = 320
 export const READING_W = 560

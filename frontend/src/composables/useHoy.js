@@ -51,11 +51,7 @@ export function loadHoy({ fresh = false } = {}) {
 // event, a full re-read for it is not worth the page's cost.
 export const RESYNC_FRESH_MS = 20_000
 
-/**
- * One read per render. The live hub resyncs every view when the socket first
- * connects, which lands while the page's first read is still in flight: that
- * read already answers it. A real change during a read reloads once after it.
- */
+/** One read per render. The live hub resyncs every view when the socket first connects, which lands while the page's first read is still in flight: that read already answers it. */
 export function createReadGate({ now = () => Date.now() } = {}) {
   let inFlight = 0
   let startedAt = -Infinity
@@ -111,8 +107,6 @@ export function followUpQueueLink(section) {
   return withReturn(`/deals?${query}`)
 }
 
-// ── Ventas de hoy ───────────────────────────────────────────────────────────
-
 // «$1,350.00», as the rest of the shell writes money, whatever the phone's locale.
 const money = (value, currency) => formatMoney(value, currency || 'MXN')
 
@@ -137,11 +131,7 @@ function drillLink(drill) {
   return withReturn(`${path.slice(4)}${search ? `?${search}` : ''}`)
 }
 
-/**
- * «Ventas de hoy» (managers): Resultados' own Ventas card for today. Null when
- * the section is off; `empty` while nothing was sold yet. Yesterday is shown as
- * its whole-day total, never as a percentage against a day still running.
- */
+/** «Ventas de hoy» (managers): Resultados' own Ventas card for today. */
 export function salesToday(section) {
   // `held`: painted from an older copy, the figures wait for the read.
   if (!section?.available || section.held) return null
@@ -175,12 +165,7 @@ function shellHref(href) {
   return path.startsWith('/crm/') ? withReturn(path.slice(4)) : null
 }
 
-/**
- * «Credit sales» (managers): Resultados' Credito card for today. The sales a
- * credit provider (Payjoy…) financed, with what the provider pays the shop
- * later: the part «Today's sales» leaves out. `total` is that money (absent
- * for whom margin is hidden); each row opens the ticket. Null when off.
- */
+/** «Credit sales» (managers): Resultados' Credito card for today. */
 export function creditToday(section) {
   if (!section?.available || section.held) return null
   const currency = section.currency
@@ -247,11 +232,7 @@ export function hojaLink(url) {
   return hojaOf(new URLSearchParams(url.slice(HOY_HOME.length + 1)).get('paso'))
 }
 
-/**
- * A source's link with the return to Hoy: one of Hoy's own sheets (`hoja`,
- * opened in place), a router location when it is a page of this app
- * (`/crm/…`, no reload), else a page URL in its own app.
- */
+/** A source's link with the return to Hoy: one of Hoy's own sheets (`hoja`, opened in place), a router location when it is a page of this app (`/crm/…`, no reload), else a page URL in its own app. */
 export function sourceLink(url) {
   if (!url) return { href: '' }
   const hoja = hojaLink(url)
@@ -345,10 +326,7 @@ export function timeText(instant, timeZone, locale) {
   }
 }
 
-/**
- * Today's agenda for Hoy: all-day items, what is on now («Ahora»), the next
- * one («Siguiente») and the rest of the day; finished items only count.
- */
+/** Today's agenda for Hoy: all-day items, what is on now («Ahora»), the next one («Siguiente») and the rest of the day; finished items only count. */
 export function agendaPlan(events = [], now = Date.now()) {
   const live = events.filter((event) => !AGENDA_GONE.includes(event.status))
   const allDay = [],
@@ -407,8 +385,6 @@ export function dueRows(section) {
 export function dueMore(section) {
   return Boolean(section?.overdue?.has_more || section?.today?.has_more)
 }
-
-// ── Continuar ───────────────────────────────────────────────────────────────
 
 /** Unsaved editor input this tab keeps (Contactos, Compras), newest first. */
 export function scanDrafts(
@@ -471,11 +447,7 @@ export function scanDrafts(
   return rows.sort((a, b) => (b.at || 0) - (a.at || 0))
 }
 
-/**
- * Cards for «Continuar»: work in progress that other apps own, each opening
- * there with the return to Hoy. Only what the server reported (installed,
- * readable) plus this tab's drafts.
- */
+/** Cards for «Continuar»: work in progress that other apps own, each opening there with the return to Hoy. */
 export function continuarCards(
   continuar,
   { drafts = [], timeZone, locale } = {},
@@ -599,8 +571,6 @@ export function runSourceLater(source, row) {
   })
 }
 
-// ── Accesos ─────────────────────────────────────────────────────────────────
-
 /** Up to six quick actions, from the modules this worker can create in. */
 export function accesos(boot) {
   const items = []
@@ -708,8 +678,6 @@ export function landingOptions(modules = []) {
       .map((module) => ({ value: module.key, label: module.label })),
   ]
 }
-
-// ── live updates ────────────────────────────────────────────────────────────
 
 /** The tab's one live-sync hub (composables/liveHub), under its first name. */
 export { liveHub as hoyLive } from '@/composables/liveHub'

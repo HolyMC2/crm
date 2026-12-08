@@ -4,11 +4,7 @@
 import { h } from 'vue'
 import { call } from 'frappe-ui'
 
-/**
- * A plain <button>. `<component :is="'button'">` resolves to frappe-ui's
- * globally registered `Button` (Vue matches `button` → `Button`), which
- * forces its own height, centring and grey fill onto a multi-line row.
- */
+/** A plain <button>. `<component :is="'button'">` resolves to frappe-ui's globally registered `Button` (Vue matches `button` → `Button`), which forces its own height, centring and grey fill onto a multi-line row. */
 export function NativeButton(_, { slots, attrs }) {
   return h('button', { type: 'button', ...attrs }, slots.default?.())
 }
@@ -73,11 +69,7 @@ function haystack(section, field) {
   )
 }
 
-/**
- * The sections to show for a search query and the «Solo lo activado» chip.
- * Every word of the query must appear (label, help, keywords, value, section).
- * `isSet(field)` lets pending edits count as on.
- */
+/** The sections to show for a search query and the «Solo lo activado» chip. */
 export function filterSections(sections, query, onlySet, isSet = (f) => f.set) {
   const words = fold(query).split(/\s+/).filter(Boolean)
   const out = []
@@ -95,10 +87,7 @@ export function filterSections(sections, query, onlySet, isSet = (f) => f.set) {
 
 let tempId = 0
 
-/**
- * The worker's edits before «Guardar»: scalar values by field and row
- * operations by table. `changes()` is the change set doco plans and saves.
- */
+/** The worker's edits before «Guardar»: scalar values by field and row operations by table. */
 export function createPending() {
   return {
     values: {},
@@ -253,10 +242,7 @@ export function linkLabel(doctype, value) {
 }
 
 const titles = new Map()
-/**
- * A link value in words from doco: «Público en General» for the customer
- * «General» (Customer does not show titles in Desk links). Cached per value.
- */
+/** A link value in words from doco: «Público en General» for the customer «General» (Customer does not show titles in Desk links). */
 export function loadLinkTitle(doctype, value) {
   if (!value || doctype === 'UOM')
     return Promise.resolve(linkLabel(doctype, value) || '')

@@ -1,5 +1,5 @@
 // Bundle budgets. Fails the build (and CI's frontend build job) on a regression.
-//  1. First load (spec-muelle-shell §6): the entry chunk with its static
+//  1. First load: the entry chunk with its static
 //     imports ≤ 180 KB gzip, the global stylesheet ≤ 61 KB gzip.
 //  2. Daily routes (CRM program SPEC §4): what a daily route statically loads
 //     before it can paint — the entry, the shell, the Ventas frame where the
@@ -24,8 +24,8 @@ const output = outArg
   ? resolve(outArg)
   : resolve(here, '../../crm/public/frontend')
 
-// CSS may grow for the shell's look and motion (Marco, 2026-10-28); entry JS
-// stays where it is, because the feeling of speed is the first paint.
+// CSS may grow for the shell's look and motion; entry JS stays where it is,
+// because the feeling of speed is the first paint.
 export const BUDGET = { js: 180 * 1024, css: 72 * 1024 }
 export const ROUTE_BUDGET = { files: 60, bytes: 2.5 * 1024 * 1024 }
 // Components a route mounts at once: MuelleShell (App), and on Ventas

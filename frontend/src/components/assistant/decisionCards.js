@@ -88,11 +88,7 @@ export function draftName(draft) {
     .join(' ')
 }
 
-/**
- * What «Crear» sends (doco decision_cards.EDITABLE): every field as it reads on
- * the card, so what the person saw is what gets made; the photo only once it
- * is uploaded.
- */
+/** What «Crear» sends (doco decision_cards.EDITABLE): every field as it reads on the card, so what the person saw is what gets made; the photo only once it is uploaded. */
 export function createFields(draft) {
   const fields = {
     item_name: draftName(draft),

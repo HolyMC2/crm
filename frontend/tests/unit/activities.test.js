@@ -501,7 +501,6 @@ describe('activitiesStandalone', () => {
 // are naive local strings, so every case here builds `now` as a local Date and
 // feeds naive strings — a UTC-parsed "…Z" would shift the day and break "Hoy".
 describe('activityState', () => {
-  // Friday 2026-09-11, 10:00 local.
   const NOW = new Date(2026, 8, 11, 10, 0, 0)
 
   it.each([

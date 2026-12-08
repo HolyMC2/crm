@@ -44,10 +44,7 @@ export function readMotivo(text) {
   )
 }
 
-/**
- * The panel rows for an Ajuste's record: `{ key, icon, label, value, detail?, to?, muted? }[]`.
- * `to` is the Desk URL of the count task the adjustment came from, when it says one.
- */
+/** The panel rows for an Ajuste's record: `{ key, icon, label, value, detail?, to?, muted? */
 export function ajusteOrigin(record = {}) {
   const events = record.activity?.events || []
   const created = events.find((event) => event.kind === 'create')

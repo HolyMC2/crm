@@ -1770,8 +1770,8 @@ describe('pipelineMath', () => {
   })
 })
 
-// Score-explain pure helpers (ScoreExplainPopover.vue, spec 5.4). No frappe-ui
-// mock here, so the vitest-4 spy-results trap (see outbox.test.js) does not apply.
+// Score-explain pure helpers. No frappe-ui mock here, so the vitest-4 spy-results
+// trap (see outbox.test.js) does not apply.
 describe('scoreExplain', () => {
   beforeAll(() => useStubs('scoreExplain'))
 

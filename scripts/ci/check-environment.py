@@ -1,5 +1,4 @@
-"""Refuse a native CI image that cannot satisfy this CRM revision's dependencies, or that does not
-bake the frappe and erpnext commits and source patches scripts/ci/image.json records (ci_image.py)."""
+"""Refuse a native CI image that cannot satisfy this CRM revision's dependencies, or that does not bake the frappe and erpnext commits and source patches scripts/ci/image.json records (ci_image.py)."""
 
 import importlib.util
 import sys

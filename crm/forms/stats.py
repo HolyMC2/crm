@@ -1,12 +1,7 @@
 # Copyright (c) 2026, Frappe Technologies Pvt. Ltd. and contributors
 # For license information, please see license.txt
 
-"""How each form is doing: submissions over time and what they turned into.
-
-A submission is the Lead/Deal a form created (linked by `crm_web_form`). For a
-Lead form the outcome is conversion to a deal and won deals; for a Deal form it
-is won deals.
-"""
+"""How each form is doing: submissions over time and what they turned into."""
 
 import frappe
 from frappe.query_builder import Case

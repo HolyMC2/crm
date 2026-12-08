@@ -3495,7 +3495,6 @@ describe('cuentaExtras', () => {
   })
 
   describe('incident notices', () => {
-    // 11 Nov 2026, 13:00 in Mazatlán (UTC−7).
     const NOW = new Date(Date.UTC(2026, 10, 11, 20, 0))
 
     it('says since when in the site’s clock, whatever the browser’s zone', () => {

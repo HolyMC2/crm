@@ -1,24 +1,7 @@
 # Copyright (c) 2026, Doco and contributors
 # For license information, please see license.txt
 
-"""Reminders for deals' next steps, and escalation of the overdue ones.
-
-A deal's next step is its earliest open CRM Task, mirrored on CRM Deal
-``next_activity_*``. Both jobs read those mirrored fields (indexed), so they cost
-one query each, whatever the size of the tenant.
-
-- ``remind_due`` (every 15 minutes): a next step due today, at most
-  ``LEAD_MINUTES`` ahead, reaches the person it is assigned to as an aviso.
-- ``escalate_overdue`` (every morning): a next step still open a full day after
-  its date reaches the owner's boss (org_hierarchy.manager_of: the organization
-  chart, or CRM Sales Hierarchy) as
-  an aviso that opens the deal. Every manager also sees the team's overdue steps
-  on Hoy (crm.api.hoy, «Seguimientos vencidos del equipo»).
-
-Each aviso is a CRM Notification of type «Task» (a «direct» aviso) that opens the
-deal; it is written in the recipient's language and sent once per step and due
-date, so a rescheduled step reminds again and a repeated run never does.
-"""
+"""Reminders for deals' next steps, and escalation of the overdue ones."""
 
 import datetime
 
@@ -77,20 +60,11 @@ def escalate_overdue() -> int:
 
 
 def managers_of(user: str | None) -> list[str]:
-	"""This person's boss in the team tree (the organization chart, or the sales
-	tree), if the tenant uses one.
-
-	Without a hierarchy there is no single person to tell: the overdue steps show
-	in the managers' Hoy («Seguimientos vencidos del equipo») instead of an aviso
-	to every Sales Manager.
-	"""
+	"""This person's boss in the team tree (the organization chart, or the sales tree), if the tenant uses one."""
 	from crm.permissions.org_hierarchy import manager_of
 
 	boss = manager_of(user)
 	return [boss] if boss and _active(boss) else []
-
-
-# ── helpers ────────────────────────────────────────────────────────────────
 
 
 def _steps(start, end):

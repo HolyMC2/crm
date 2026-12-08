@@ -1,9 +1,9 @@
-// Install nudge (spec 1.7): after a few real visits, gently offer "instala la
-// app". Chrome/Android only fires `beforeinstallprompt` when the PWA is
-// installable AND not yet installed — we stash that event and only surface the
-// banner once the visit count clears the bar, so a first-time visitor is never
-// nagged. Dismissing hides it for good (respecting the choice beats re-asking).
-// iOS Safari never fires the event → the banner simply never shows there.
+// Install nudge: after a few real visits, gently offer "instala la app".
+// Chrome/Android only fires `beforeinstallprompt` when the PWA is installable
+// AND not yet installed — we stash that event and only surface the banner once
+// the visit count clears the bar, so a first-time visitor is never nagged.
+// Dismissing hides it for good (respecting the choice beats re-asking). iOS
+// Safari never fires the event → the banner simply never shows there.
 import { ref } from 'vue'
 
 const VISITS_KEY = 'doco-install-visits'

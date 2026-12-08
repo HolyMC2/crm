@@ -111,10 +111,10 @@ const state2 = vi.hoisted(() => ({
   answer: null,
 }))
 
-// «Pagar lo que falta» on Prenómina (wave 2 lane 8, crm half). The button and
-// each row's «Pagar» show only when doco's pagar_preview answers on, the shop
-// has Muelle calculate and there is a suggested line. Without a saved pay setup
-// the preview is never asked and Prenómina renders as before.
+// «Pagar lo que falta» on Prenómina. The button and each row's «Pagar» show
+// only when doco's pagar_preview answers on, the shop has Muelle calculate and
+// there is a suggested line. Without a saved pay setup the preview is never
+// asked and Prenómina renders as before.
 describe('equipoPagar', () => {
   beforeAll(() => useStubs('equipoPagar'))
 
@@ -756,11 +756,11 @@ describe('equipoPagar', () => {
   })
 })
 
-// Aguinaldo card and sheet on Prenómina (wave 2 lane 9, crm half). The card
-// shows from 15 Nov to 20 Dec only when doco answers aguinaldo_preview: an offer
-// for a Mexican company with the switch off (owner only), a summary when it is
-// on. Outside the season nothing is asked; a site without doco.nomina, a
-// refusal or a non-Mexican company renders Prenómina exactly as before.
+// Aguinaldo card and sheet on Prenómina. The card shows from 15 Nov to 20 Dec
+// only when doco answers aguinaldo_preview: an offer for a Mexican company with
+// the switch off (owner only), a summary when it is on. Outside the season
+// nothing is asked; a site without doco.nomina, a refusal or a non-Mexican
+// company renders Prenómina exactly as before.
 describe('equipoAguinaldo', () => {
   beforeAll(() => useStubs('equipoAguinaldo'))
 
@@ -1248,10 +1248,10 @@ describe('equipoAguinaldo', () => {
   })
 })
 
-// Prenómina «Ya se le dio» and «Le toca / Le falta» (wave 2 lane 7). doco adds
-// `pagado` and `pagos` only for a company with a pay setup, and `le_toca` /
-// `le_falta` only when that setup calculates. A payload without them renders the
-// page exactly as before: the same subtitle, the same columns, no payments list.
+// Prenómina «Ya se le dio» and «Le toca / Le falta». doco adds `pagado` and
+// `pagos` only for a company with a pay setup, and `le_toca` / `le_falta` only
+// when that setup calculates. A payload without them renders the page exactly as
+// before: the same subtitle, the same columns, no payments list.
 describe('equipoPrenominaPagado', () => {
   beforeAll(() => useStubs('equipoPrenominaPagado'))
 

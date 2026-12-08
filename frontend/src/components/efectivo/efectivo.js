@@ -78,11 +78,7 @@ export function newRequestId() {
   return `shell-${Date.now().toString(36)}-${tail}`
 }
 
-/**
- * One instruction keeps its request ID until the server answers it: a retry
- * after a lost answer replays the committed result instead of moving the cash
- * twice. A refusal (the server said why) frees it; a dropped connection keeps it.
- */
+/** One instruction keeps its request ID until the server answers it: a retry after a lost answer replays the committed result instead of moving the cash twice. */
 export function oneInstruction() {
   let id = ''
   return {
@@ -132,10 +128,7 @@ export function custody(action, safe, payload, requestId) {
   })
 }
 
-/**
- * `batch.command`: one custody action on several bags of one safe. Every bag
- * or none; a refusal names the bag's seal, a retry replays every bag.
- */
+/** `batch.command`: one custody action on several bags of one safe. */
 export function custodyBatch(action, safe, payload, requestId) {
   return call(`${POSA}.cash_custody.batch.command`, {
     action,
@@ -199,10 +192,7 @@ export const authorizePosting = (row, reason, password) =>
 export const fundSources = (safe) =>
   call(`${POSA}.cash_custody.service.fund_sources`, target(safe))
 
-/**
- * A bag's handover sheet (`slip`) or the tag that travels on it (`label`),
- * printed from a window opened on the tap so the browser does not block it.
- */
+/** A bag's handover sheet (`slip`) or the tag that travels on it (`label`), printed from a window opened on the tap so the browser does not block it. */
 export const printEvidence = (doctype, name, layout = 'slip') =>
   printWindow(() =>
     call(`${POSA}.cash_custody.printing.evidence`, { doctype, name, layout }),
@@ -240,8 +230,6 @@ export const listPhotos = (doctype, name) =>
   call(`${POSA}.cash_custody.photos.list_photos`, { doctype, name })
 export const uploadPhoto = (doctype, name, content) =>
   call(`${POSA}.cash_custody.photos.upload_photo`, { doctype, name, content })
-
-// Counting ---------------------------------------------------------------
 
 /** MXN faces in centavos, bills then coins: how a cashier counts. */
 const FACES = {
@@ -296,8 +284,7 @@ export function money(amount, currency) {
   return n < 0 ? `−${text}` : text
 }
 
-/** A bill or coin (minor units) in the safe's currency: «$500», «$0.50»;
- *  whole faces without decimals. Without a currency, the number alone. */
+/** A bill or coin (minor units) in the safe's currency: «$500», «$0.50»; whole faces without decimals. */
 export function faceLabel(face, currency) {
   const amount = (Number(face) || 0) / 100
   const whole = Number.isInteger(amount)
@@ -322,8 +309,6 @@ export function faceLabel(face, currency) {
   }
 }
 
-// Words ------------------------------------------------------------------
-
 export const BAG_STATES = {
   Unverified: { label: 'Sellada, falta verificar', tone: 'warning' },
   Available: { label: 'Sellada y verificada', tone: 'neutral' },
@@ -342,8 +327,7 @@ export const PURPOSE = {
   Takings: 'Recaudación',
   Change: 'Cambio para la caja fuerte',
 }
-/** Where a bag's road ends, for the purposes that define one: the bag's
- *  stepper draws it as its last, still open step. */
+/** Where a bag's road ends, for the purposes that define one: the bag's stepper draws it as its last, still open step. */
 export const PURPOSE_END = {
   Float: 'La recibe su caja',
   Takings: 'Depositada en el banco',
@@ -362,10 +346,7 @@ const firstName = (name) => String(name || '').split(/\s+/)[0]
 export const salesWord = (n) =>
   n === 1 ? '1 venta' : n ? `${n} ventas` : 'sin ventas'
 
-/**
- * When a turn ran: «mar 3 nov, 09:28–15:01», «ayer, 15:05–19:49»; across
- * midnight «jue 5 nov 22:00 – vie 6 nov 02:10»; still open «abierto desde hoy 09:26».
- */
+/** When a turn ran: «mar 3 nov, 09:28–15:01», «ayer, 15:05–19:49»; across midnight «jue 5 nov 22:00 – vie 6 nov 02:10»; still open «abierto desde hoy 09:26». */
 export function shiftWhen(shift, { now = new Date() } = {}) {
   const begin = parseServerDate(shift?.opened)
   if (!begin) return ''
@@ -378,11 +359,7 @@ export function shiftWhen(shift, { now = new Date() } = {}) {
   return `${day}, ${start}–${formatTime(end)}`
 }
 
-/**
- * The turn a bag or a count came from, in a row: «Corte de Teresa · vie 6
- * nov, 15:05–19:49 · 7 ventas», or «Turno de Jenni · abierto desde hoy
- * 09:26» while it runs. `sales: false` leaves the sales out (a fund).
- */
+/** The turn a bag or a count came from, in a row: «Corte de Teresa · vie 6 nov, 15:05–19:49 · 7 ventas», or «Turno de Jenni · abierto desde hoy 09:26» while it runs. */
 export function shiftLine(shift, people = {}, { now, sales = true } = {}) {
   if (!shift) return ''
   const name = firstName(who(shift.cashier, people))
@@ -395,12 +372,7 @@ export function shiftLine(shift, people = {}, { now, sales = true } = {}) {
     .join(' · ')
 }
 
-/**
- * The same turn where a bag or a difference is worked on: {title, line, note,
- * to}. The line adds the caja and, for who sees the safe's totals, what the
- * turn sold; `to` opens the whole turn, its closing once it closed
- * (`link`: Documentos is on).
- */
+/** The same turn where a bag or a difference is worked on: {title, line, note, to}. */
 export function shiftSource(
   shift,
   people = {},
@@ -495,11 +467,7 @@ export function bagStep(bag, safe, me) {
   }
 }
 
-/**
- * What the worker may do with the selected bags of one safe, in the order the
- * bar offers it: [{key, label, icon, bags, danger?}]. `bags` are the selected
- * bags the step applies to: all of them, or fewer when some do not qualify.
- */
+/** What the worker may do with the selected bags of one safe, in the order the bar offers it: [{key, label, icon, bags, danger?}]. */
 export function bulkActions(bags, safe, me) {
   const can = safe?.can || {}
   const where = (...states) => bags.filter((b) => states.includes(b.state))
@@ -576,12 +544,7 @@ export const bagsWord = (n) => (n === 1 ? '1 bolsa' : `${n} bolsas`)
 export const bagsTotal = (bags) =>
   bags.reduce((n, b) => n + Math.round((Number(b.amount) || 0) * 100), 0) / 100
 
-/**
- * Where the safe's money sits, in the order it moves: loose, sealed and
- * waiting for a second count, ready, with a difference, on its way to the
- * bank. `view` is the Bolsas tab a part opens; `dot` its state colour, a
- * literal class so Tailwind emits it (the funnel's dot shades).
- */
+/** Where the safe's money sits, in the order it moves: loose, sealed and waiting for a second count, ready, with a difference, on its way to the bank. */
 export const CASH_PARTS = [
   { key: 'loose', label: 'Suelto', dot: 'bg-surface-gray-6' },
   {
@@ -614,12 +577,7 @@ export const CASH_PARTS = [
 export const stateDot = (state) =>
   (CASH_PARTS.find((p) => p.key === state) || CASH_PARTS[0]).dot
 
-/**
- * The cash map of the safes a worker sees: their balance and its parts, or
- * null when no balance is theirs to see or the safes keep different
- * currencies. Loose and in-transit cash come from the ledger, the bags'
- * states from the bags; a part with no bag stays off the map.
- */
+/** The cash map of the safes a worker sees: their balance and its parts, or null when no balance is theirs to see or the safes keep different currencies. */
 export function cashMap(safes) {
   const shown = safes.filter(
     (s) => s.balance !== null && s.balance !== undefined,

@@ -1,7 +1,7 @@
-// Staleness bucketing for the thread AI summary's "actualizado hace X" label
-// (ThreadSummary.vue, spec 5.2). Pure + dependency-free — dayjs/tz formatting
-// lives in utils/index.js, but this only needs an elapsed-time bucket, so it
-// unit-tests without a clock or i18n catalog.
+// Staleness bucketing for the thread AI summary's "actualizado hace X" label.
+// Pure + dependency-free — dayjs/tz formatting lives in utils/index.js, but this
+// only needs an elapsed-time bucket, so it unit-tests without a clock or i18n
+// catalog.
 //
 // `generatedAt` is epoch ms (UTC) exactly as the backend thread_summary endpoint
 // returns it; `now` is epoch ms (defaults to Date.now()). Comparing two UTC
@@ -19,9 +19,7 @@ export function stalenessBucket(generatedAt, now = Date.now()) {
   return { unit: 'day', value: days }
 }
 
-// es-MX label (the app's source locale). The component formats via __() so the
-// numeric variants stay translatable; this convenience form is for tests /
-// non-i18n callers.
+// es-MX label (the app's source locale).
 export function stalenessLabel(generatedAt, now = Date.now()) {
   const b = stalenessBucket(generatedAt, now)
   if (!b) return ''

@@ -57,10 +57,7 @@ export function queueLabel(key) {
   return __('All', null, CTX)
 }
 
-/**
- * The queue chips, «Todas» first (value '', the ChipGroup's way back), each
- * with what waits in it; a queue the person does not read never comes.
- */
+/** The queue chips, «Todas» first (value '', the ChipGroup's way back), each with what waits in it; a queue the person does not read never comes. */
 export function queueChips(queues) {
   const chips = []
   for (const queue of list(queues)) {
@@ -241,11 +238,7 @@ function shortDay(value, now) {
   return formatDate(value, { now, relative: false })
 }
 
-/**
- * The due chip of an open request, or null: a privacy request's legal day to
- * answer by («Vence 30 nov», red once past), a return's scheduled pickup,
- * visit or hand-over («Recolección 25 nov»).
- */
+/** The due chip of an open request, or null: a privacy request's legal day to answer by («Vence 30 nov», red once past), a return's scheduled pickup, visit or hand-over («Recolección 25 nov»). */
 export function dueChip(item, now = new Date()) {
   if (!item?.due || !OPEN.has(item.state)) return null
   const date = parseServerDate(item.due)
@@ -330,8 +323,6 @@ export function emptyText(queue, closed) {
     ),
   }
 }
-
-// --- the sheet --------------------------------------------------------------
 
 /** Where a linked document opens: its /crm page, a sibling app, or nothing. */
 export function documentLink(ref, boot = null) {
@@ -494,11 +485,7 @@ function actionLabel(action, fam) {
   return __('Mark resolved', null, CTX)
 }
 
-/**
- * The sheet's buttons, the filled one last: the next step of where the
- * request is (accept a new one, resolve one in progress, retry a payment).
- * [{action, label, primary}]
- */
+/** The sheet's buttons, the filled one last: the next step of where the request is (accept a new one, resolve one in progress, retry a payment). */
 export function actionButtons(detail) {
   const fam = family(detail)
   const actions = list(detail?.actions)

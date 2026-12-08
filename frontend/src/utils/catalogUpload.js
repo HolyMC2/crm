@@ -49,10 +49,7 @@ export function partRanges(session, size) {
 
 const RECEIVE_PART = `/api/method/${API}receive_part`
 
-/** Where a part goes: the site's own part endpoint on this page's origin (its
- *  signed query names no host, and the site's configured host is another origin
- *  when the page is open on another of the site's domains); object storage as
- *  presigned. */
+/** Where a part goes: the site's own part endpoint on this page's origin (its signed query names no host, and the site's configured host is another origin when the page is open on another of the site's domains); object storage as presigned. */
 export function partTarget(url, origin = location.origin) {
   const target = new URL(url, origin)
   return target.pathname === RECEIVE_PART
@@ -95,9 +92,7 @@ export function putPart(url, bytes, onLoaded = () => {}) {
   })
 }
 
-/** Upload `file` on the session of `link`; `onProgress` gets 0–100. With
- *  `more`, the server waits for the drop's other pictures (`addPicture`, then
- *  `indexPictures`) before reading the list. */
+/** Upload `file` on the session of `link`; `onProgress` gets 0–100. */
 export async function uploadCatalog(
   link,
   file,
@@ -162,12 +157,7 @@ function postWithProgress(url, body, headers, onProgress) {
   })
 }
 
-/**
- * POST one file as multipart to a doco method (`add_picture`, `set_photo`,
- * `add_photo`). With `onProgress` (0–100) the upload reports how far it is.
- * A refusal rejects with the server's sentence in `messages`; a request that
- * never arrived rejects with `offline`.
- */
+/** POST one file as multipart to a doco method (`add_picture`, `set_photo`, `add_photo`). */
 export async function postPicture(
   method,
   args,
@@ -205,8 +195,7 @@ export function addPicture(catalog, file, options) {
   return postPicture(API + 'add_picture', { catalogo: catalog }, file, options)
 }
 
-/** More pictures of a list that already has its first: each one, then the
- *  read. `onProgress(done, total)`. */
+/** More pictures of a list that already has its first: each one, then the read. `onProgress(done, total)`. */
 export async function addPictures(
   catalog,
   files,
@@ -221,8 +210,7 @@ export async function addPictures(
   if (done) await api(API + 'index_now', { catalogo: catalog })
 }
 
-/** The whole drop: the first picture through the upload session (the list's
- *  file), the rest as extra pictures, then the read. `onProgress(done, total)`. */
+/** The whole drop: the first picture through the upload session (the list's file), the rest as extra pictures, then the read. */
 export async function uploadPictures(
   link,
   catalog,
@@ -251,13 +239,7 @@ export async function uploadPictures(
   if (rest.length) await api(API + 'index_now', { catalogo: catalog })
 }
 
-/**
- * Lists dropped together, one after the other (a supplier that sends one list
- * per line of product): `send(file)` resolves false to stop at a problem, so
- * the worker sees it before the rest go; `onStep` gets {at, of} before each
- * file of a batch, null for a single file and once the batch ends. Resolves
- * how many were sent.
- */
+/** Lists dropped together, one after the other (a supplier that sends one list per line of product): `send(file)` resolves false to stop at a problem, so the worker sees it before the rest go; `onStep` gets {at, of} before each file of a batch, null for a single file and once the batch ends. */
 export async function sendEach(files, send, onStep = () => {}) {
   let sent = 0
   try {

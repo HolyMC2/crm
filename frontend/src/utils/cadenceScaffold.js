@@ -1,15 +1,14 @@
-// Cadence authoring helpers (Campaigns/CampaignDetail «Cadencias» mode, spec 4.2
-// completion). Pure + dependency-free so vitest exercises them without Vue or a
-// frappe-ui mock (dodges the vitest-4 spy-results trap — see outbox.test.js).
+// Cadence authoring helpers. Pure + dependency-free so vitest exercises them without Vue
+// or a frappe-ui mock (dodges the vitest-4 spy-results trap — see outbox.test.js).
 //
-// A cadence IS an ordinary CRM Campaign flagged is_cadence=1; it walks the SAME
-// engine as every campaign (services/campaign_engine._advance). That engine waits
-// `wait_hours` from the moment a `wait` step runs, THEN the next step (a send)
-// fires. So consecutive (wait, send_whatsapp) pairs whose INTER-step gaps are
-// 24 / 48 / 96 h land the three touches at ~día 1, 3 y 7 after enrollment — the
-// «no contestó → toque día 1/3/7» shape. Templates are left BLANK: the operator
-// fills each slot before activating. Draft tolerates empty templates; the
-// missing-template guard only bites at activation (crm_campaign._validate_send_content).
+// A cadence IS an ordinary CRM Campaign flagged is_cadence=1; it walks the SAME engine
+// as every campaign (services/campaign_engine._advance). That engine waits `wait_hours`
+// from the moment a `wait` step runs, THEN the next step (a send) fires. So consecutive
+// (wait, send_whatsapp) pairs whose INTER-step gaps are 24 / 48 / 96 h land the three
+// touches at ~día 1, 3 y 7 after enrollment — the «no contestó → toque día 1/3/7» shape.
+// Templates are left BLANK: the operator fills each slot before activating. Draft
+// tolerates empty templates; the missing-template guard only bites at activation
+// (crm_campaign._validate_send_content).
 
 // Inter-step gaps that produce touches at día 1, 3 y 7 (cumulative 24/72/168 h).
 export const CADENCE_TOUCH_WAITS_HOURS = [24, 48, 96]

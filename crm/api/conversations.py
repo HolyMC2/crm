@@ -1,8 +1,4 @@
-"""Exact-account customer control. Private records; finite authenticated broker.
-
-Internal helpers never commit, roll back, send, enqueue or impersonate an actor.
-The outer dispatcher owns conversation_fence across Submitting commit and HTTP.
-"""
+"""Exact-account customer control. Private records; finite authenticated broker."""
 
 import hashlib
 import json
@@ -112,12 +108,7 @@ def _lock_key(name):
 
 
 def _locked():
-	"""True inside a conversation_fence, i.e. while a command mutates state:
-	authorization and state reads then take row locks so the command decides
-	on current committed rows. Plain list/history reads never lock. Locking
-	reads in two concurrent page requests (thread list vs. history/outbox) took
-	the account and conversation rows in opposite order and deadlocked, which
-	the Inbox surfaced as «No se pudo cargar la conversación» (2026-09-15)."""
+	"""True inside a conversation_fence, i.e."""
 	return bool(getattr(frappe.local, "crm_conversation_locking", 0))
 
 
@@ -127,13 +118,7 @@ def _for_update():
 
 @contextmanager
 def conversation_fence(conversation_name, timeout=5):
-	"""Connection-owned MariaDB fence, reentrant and preserved across commit.
-
-	Caller owns the transaction and must keep this context open across any
-	durable dispatch-start commit and bounded provider attempt. Never acquire
-	it while holding a run/intent lock that another conversation worker needs.
-	Reads inside the fence lock their rows (see _locked).
-	"""
+	"""Connection-owned MariaDB fence, reentrant and preserved across commit."""
 	key = _lock_key(conversation_name)
 	if isinstance(timeout, bool) or not isinstance(timeout, int) or not 0 <= timeout <= 30:
 		frappe.throw(_("Invalid conversation lock timeout."))
@@ -294,11 +279,7 @@ def _authorize_account(doc, user, roles, *, write=False):
 
 
 def _department_record(doc, user, department):
-	"""True when a context link owned by this department is readable by the user.
-
-	Plain reads, not row locks: the owning app's record is evidence here, and
-	locking it inside the conversation fence would invert that app's lock order.
-	"""
+	"""True when a context link owned by this department is readable by the user."""
 	allowed = set(departments.record_doctypes(department))
 	for link in departments.parse_links(doc.get("context_links")):
 		# A forwardable visitor proof supplies context, never staff authority.
@@ -525,12 +506,7 @@ def _persist_transition(
 
 
 def internal_take_for_reply(name, actor, send_key):
-	"""A person's reply to an unowned conversation takes it, recorded as `take`.
-
-	Only the transcript bridge calls this, inside its fence, for the send that
-	needs it. It never takes from a current owner, a bot run, a pause or a
-	closed conversation; those stay explicit commands.
-	"""
+	"""A person's reply to an unowned conversation takes it, recorded as `take`."""
 	send_key = _text(send_key)
 	with conversation_fence(name):
 		doc = _load(name)
@@ -562,12 +538,7 @@ def internal_take_for_reply(name, actor, send_key):
 
 
 def internal_webchat_customer_reply(conversation_name, message_key):
-	"""An immutable local customer message can retire its current bot grant.
-
-	The visitor service calls this after insertion in the same transaction and
-	fence. It is not whitelisted and never accepts customer-supplied authority,
-	a Meta receipt marker, or a staff principal.
-	"""
+	"""An immutable local customer message can retire its current bot grant."""
 	from crm.api.webchat import current_session
 
 	with conversation_fence(conversation_name):
@@ -649,15 +620,7 @@ def internal_webchat_customer_reply(conversation_name, message_key):
 
 
 def customer_reply_control(doc, evidence):
-	"""Trusted customer reply while Bot holds control: continue or fall back.
-
-	The caller holds the fence, loaded `doc` and verified the evidence (a
-	capability-bound Webchat message or a claimed Meta receipt). Only the exact
-	run holding the current grant may accept it, for its pending input step.
-	Anything else (no adapter, unmatched text, a request for a person, stale
-	authority, an error) keeps the documented human fallback. Mutates control
-	fields in memory only; the caller persists one transition.
-	"""
+	"""Trusted customer reply while Bot holds control: continue or fall back."""
 	accepted, reason, detail = _customer_input(doc, evidence)
 	if accepted:
 		return "customer_input_accepted", detail
@@ -700,11 +663,7 @@ def _claimed_receipt(receipt_name, provider, account_id):
 
 
 def internal_channel_message(integration, peer_id, message_name):
-	"""A message an API inbox channel stored for its own account: materialize and record it.
-
-	Called by crm.integrations.channel after the immutable message row exists, in the
-	same transaction. The channel has no bot automation, so control is only observed.
-	"""
+	"""A message an API inbox channel stored for its own account: materialize and record it."""
 	account_id = frappe.db.get_value("CRM Integration", integration, "channel_account_id")
 	name = conversation_key("API", account_id, peer_id)
 	with conversation_fence(name):
@@ -729,14 +688,7 @@ def internal_channel_message(integration, peer_id, message_name):
 def internal_customer_message(
 	provider, account_id, peer_id, *, receipt_name, text=None, received_at=None, continuation=True
 ):
-	"""Claimed Meta receipt for an authenticated customer message.
-
-	With `continuation`, a Bot-held conversation continues only for the exact
-	pending input step, else takes the human fallback (WhatsApp already does
-	this in conversation_activity before projection, so its hook passes False).
-	An idle conversation may then start its account's published policy. A
-	conversation is materialized here only when such a policy exists.
-	"""
+	"""Claimed Meta receipt for an authenticated customer message."""
 	_claimed_receipt(receipt_name, provider, account_id)
 	name = conversation_key(provider, account_id, peer_id)
 	text = text if isinstance(text, str) else ""
@@ -842,11 +794,7 @@ def _customer_input(doc, evidence):
 
 
 def _policy_start(doc, evidence, command_id):
-	"""Published inbound policy may start one run for an idle conversation.
-
-	Never raises into the customer's ingress transaction: any refusal or error
-	leaves the message stored and the conversation with people.
-	"""
+	"""Published inbound policy may start one run for an idle conversation."""
 	if (
 		doc.control_state != "Human"
 		or doc.human_owner
@@ -917,13 +865,7 @@ def _verify_ingress(doc, command_id, generation):
 
 
 def begin_policy_bot(name, expected_generation, command_id, *, run_name, policy_name):
-	"""Automatic grant authorized only by the current published policy for this exact account.
-
-	Called by the Chatflow adapter from trusted customer ingress, inside the
-	caller's transaction; never whitelisted. The accountable publisher's current
-	manager authority, the bot route and the pinned flow are rechecked here and
-	again before every bot dispatch.
-	"""
+	"""Automatic grant authorized only by the current published policy for this exact account."""
 	from crm.api import automation_policy as policies
 
 	expected_generation = _generation(expected_generation)
@@ -1033,11 +975,7 @@ def _native_run(run_name, doc, generation, actor, *, starting=False):
 
 
 def begin_bot(name, expected_generation, command_id, *, run_name, actor_user=None):
-	"""Internal explicit manager grant, only after a durable pinned run exists.
-
-	The marketing caller binds the returned generation to its run in the SAME
-	outer transaction. Missing policy, validator or P5 readiness denies the grant.
-	"""
+	"""Internal explicit manager grant, only after a durable pinned run exists."""
 	actor = actor_user or frappe.session.user
 	if actor != frappe.session.user:
 		_deny()
@@ -1145,11 +1083,7 @@ def handoff_bot(
 	department=None,
 	finished=False,
 ):
-	"""Execute only a currently due pinned handoff; no assignment/send side effects.
-
-	A pinned department routes the returned conversation to that work queue in
-	the same transition; the owner, when pinned, must be eligible after routing.
-	"""
+	"""Execute only a currently due pinned handoff; no assignment/send side effects."""
 	actor_user, step_id = _text(actor_user), _text(step_id)
 	command_id, run_name = _text(command_id), _text(run_name)
 	owner = _text(owner, required=False) or None
@@ -1300,12 +1234,7 @@ def _require_metadata():
 
 
 def _write_metadata(doc, values):
-	"""Broker-only metadata write: no generation and no `modified` change.
-
-	Routing/links are not control; advancing the generation would cancel the
-	owner's queued replies, and touching `modified` would move the clock that
-	customer activity compares with provider timestamps.
-	"""
+	"""Broker-only metadata write: no generation and no `modified` change."""
 	_require_metadata()
 	frappe.db.set_value(DOCTYPE, doc.name, values, update_modified=False)
 	doc.update(values)
@@ -1431,11 +1360,7 @@ def link_record(name, doctype, docname, command_id, remove=False):
 
 
 def internal_automation_link(name, generation, run_name, *, actor_user, doctype, docname):
-	"""The pinned run links the record its own capability created or verified.
-
-	Requires the current bot grant for this exact run; the execution user must
-	be able to read the record through its owning app's permissions.
-	"""
+	"""The pinned run links the record its own capability created or verified."""
 	with conversation_fence(name):
 		doc = assert_current_generation(
 			name, generation, origin="Bot", actor_user=actor_user, run_name=run_name
@@ -1520,11 +1445,7 @@ def record_url(doctype, docname):
 def internal_apply_provider_event(
 	provider, account_id, peer_id, action, *, receipt_name=None, historical=False
 ):
-	"""Trusted receipt observation, including retry after a rolled-back attempt.
-
-	meta_webhook_replay also means attempt > 1, so it cannot suppress holds.
-	Only explicit history/source kind does. No observation ever enables a bot.
-	"""
+	"""Trusted receipt observation, including retry after a rolled-back attempt."""
 	if action not in PROVIDER_ACTIONS:
 		frappe.throw(_("Unsupported provider control observation."))
 	receipt_name = receipt_name or frappe.flags.get("meta_webhook_receipt")

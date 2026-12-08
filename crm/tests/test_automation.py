@@ -1,11 +1,4 @@
-"""Department queues, context links, inbound policy and pending-input continuation.
-
-Dedicated lab only: fictional users/accounts inside a savepoint that is always
-rolled back; transports, mail and workers are blocked. Adapters from other apps
-are replaced by fixtures through the same hook seam CRM uses in production.
-
-Native source permissions; opening automations never creates workflow work.
-"""
+"""Department queues, context links, inbound policy and pending-input continuation."""
 
 import unittest
 from contextlib import contextmanager
@@ -490,11 +483,7 @@ class TestHookedChannels(_Isolated):
 
 
 def run_native():
-	"""Bounded lab runner: `bench --site <lab> execute crm.tests.test_automation.run_native`.
-
-	Each test rolls back its own savepoint; the final rollback leaves nothing
-	for bench's closing commit. No test-record bootstrapping is triggered.
-	"""
+	"""Bounded lab runner: `bench --site <lab> execute crm.tests.test_automation.run_native`."""
 	import sys
 
 	if not (frappe.local.site or "").endswith(".lab.xoloitzcuintles.com"):

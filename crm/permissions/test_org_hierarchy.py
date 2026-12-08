@@ -188,10 +188,6 @@ class TestOrgHierarchy(IntegrationTestCase):
 				self.assertTrue(cond, f"expected a non-empty condition for {doctype}")
 				self.assertIn(f"`tab{doctype}`.", cond)
 
-	# ------------------------------------------------------------------
-	# Assistant read-only role
-	# ------------------------------------------------------------------
-
 	def test_assistant_reader_reads_every_lead_and_deal_but_never_writes(self):
 		from crm.permissions.org_hierarchy import ASSISTANT_READER_ROLE
 
@@ -212,10 +208,6 @@ class TestOrgHierarchy(IntegrationTestCase):
 		# Call logs and every other user keep the hierarchy scope.
 		self.assertTrue(get_call_log_permission_query_conditions(reader.name))
 		self.assertFalse(has_lead_permission(lead, "read", "outsider@hier.test"))
-
-	# ------------------------------------------------------------------
-	# Batched record checks
-	# ------------------------------------------------------------------
 
 	def page(self):
 		"""Leads and deals of every owner, one lead assigned to the outsider, one cancelled."""

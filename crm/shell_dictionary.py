@@ -1,39 +1,7 @@
 # Copyright (c) 2026, Frappe Technologies Pvt. Ltd. and Contributors
 # GNU GPLv3 License. See license.txt
 
-"""The translations the crm frontend uses, not every installed app's dictionary.
-
-The build lists every string literal of its modules in `translation-keys.json`
-(frontend/scripts/translation-keys.mjs). The shipped dictionary is the language
-dictionary restricted to the keys the UI can ask for:
-
-- the build's literals, and `message:context` keys whose parts both are keys;
-- every DocType name but child tables' (a notification or a link names its
-  DocType), and the labels and Select options of the DocTypes the build names,
-  of their child tables and of the DocTypes they link to (labels the UI reads
-  from DocType meta, status values the server sends, the fields of a "create
-  new" dialog). Field descriptions are not shipped: the UI shows them as they
-  are, and they were a fifth of the payload;
-- the record names of small DocTypes the build names (stages, lead sources) and
-  of translated DocTypes among the named ones and their link targets (a
-  country list the whole site translates is vocabulary only where a form
-  shows it);
-- string literals in this app's Python, which sends some English the client
-  translates (api/workload.py).
-
-Values are copied as they are, so every shipped key translates exactly as before;
-a key outside the set falls back to its English source in translate().
-Without a translation-keys.json (vite dev server, an unbuilt tree) the whole
-dictionary is shipped.
-
-Each built set also carries a first part, the page's first dictionary on the
-landing route: the shipped keys among the build's `first` literals (the modules
-of the entry, the shell and Hoy, and the chunks they import statically) and the
-record names above (a deal's stage on Hoy). It is a few kilobytes where the
-whole set is hundreds, so a cold load mounts after it and fetches the whole set
-once the first route is up (frontend/src/utils/translationsReady.js). It sets
-window.translated_messages_first, never window.translated_messages.
-"""
+"""The translations the crm frontend uses, not every installed app's dictionary."""
 
 import ast
 import functools
@@ -94,8 +62,7 @@ def build_literals() -> tuple[str, frozenset[str] | None]:
 
 
 def build_first_literals() -> frozenset[str] | None:
-	"""The literals of the first screen's modules; None without a build or in a build that does
-	not list them."""
+	"""The literals of the first screen's modules; None without a build or in a build that does not list them."""
 	path = frappe.get_app_path(APP, *KEYS_FILE)
 	try:
 		mtime = os.stat(path).st_mtime_ns
@@ -124,17 +91,7 @@ def _read_listing(path: str, mtime: int) -> tuple[int, str, frozenset[str], froz
 
 
 def script(part: str = "") -> tuple[str, bytes]:
-	"""(version, classic script setting window.translated_messages) for the session language.
-
-	While the set for this build is being built (a few seconds after a deploy, a meta change or a
-	Translation edit) it is the last set stored for the language, under its own version; only a
-	language with no stored set yet gets the whole dictionary under version "", which no page
-	links.
-
-	part="first" is the set's first part, setting window.translated_messages_first; a set built
-	before first parts existed (or a pending build) answers with the whole set under version "",
-	which the page also reads as a first dictionary.
-	"""
+	"""(version, classic script setting window.translated_messages) for the session language."""
 	field = _field()
 	entry = _entry(field)
 	if entry is None:
@@ -161,8 +118,7 @@ def version() -> str:
 
 
 def first_version() -> str:
-	"""The version of the set's first part; "" when it has none (no build listing, a set built
-	before first parts existed, a language never built)."""
+	"""The version of the set's first part; "" when it has none (no build listing, a set built before first parts existed, a language never built)."""
 	field = _field()
 	# A small field of its own: the page asks on every load, and "p|" holds the whole payload.
 	current = frappe.cache.hget(CACHE_KEY, "fv|" + field)
@@ -175,9 +131,7 @@ def first_version() -> str:
 
 
 def _entry(field: str) -> tuple[str, bytes, str, bytes] | None:
-	"""(version, payload, first version, first payload) of the set to serve for this field: its own
-	build, or while that is pending the last set stored for its language (queuing the build); None
-	when the language has no set yet. A set without a first part has "" and b"" there."""
+	"""(version, payload, first version, first payload) of the set to serve for this field: its own build, or while that is pending the last set stored for its language (queuing the build); None when the language has no set yet."""
 	cached = frappe.cache.hget(CACHE_KEY, "p|" + field)
 	if cached is not None:
 		if frappe.cache.hget(CACHE_KEY, "v|" + field) is None:
@@ -203,8 +157,7 @@ def _with_first(cached) -> tuple[str, bytes, str, bytes]:
 
 
 def build(lang: str, field: str) -> None:
-	"""Background job: the key set reads DocType meta and the app's Python, seconds cold, so it
-	never runs in a page request."""
+	"""Background job: the key set reads DocType meta and the app's Python, seconds cold, so it never runs in a page request."""
 	built = time.time()
 	try:
 		# A failed load raises here, so it is never cached: pages keep the last stored set (or
@@ -246,10 +199,7 @@ def _queued_key(field: str) -> str:
 
 
 def clear(*_args) -> None:
-	"""A DocType, Custom Field or Property Setter change: labels, options and DocType names may
-	have moved, so the next page load builds the set again. The stored sets stay and are served
-	meanwhile: during a migrate every app's hooks save custom fields after crm's rebuild, and
-	without them each first page after a deploy would ship the whole dictionary."""
+	"""A DocType, Custom Field or Property Setter change: labels, options and DocType names may have moved, so the next page load builds the set again."""
 	frappe.cache.delete_value(CACHE_KEY)
 	try:
 		_write_atomic(_changed_path(), repr(time.time()))
@@ -272,8 +222,7 @@ def _first_part(messages: dict[str, str], literals: frozenset[str] | None) -> tu
 
 
 def first_messages(shipped: dict[str, str], keys: frozenset[str] | set[str]) -> dict[str, str]:
-	"""The shipped keys the first screen can ask for: a key among `keys`, or `message:context`
-	whose message is (the shipped set already checked its context)."""
+	"""The shipped keys the first screen can ask for: a key among `keys`, or `message:context` whose message is (the shipped set already checked its context)."""
 	first = {}
 	for key, value in shipped.items():
 		message, sep, _context = key.rpartition(":")
@@ -405,8 +354,7 @@ def _stored_first(data: dict) -> tuple[str, bytes]:
 
 
 def _restore(field: str) -> tuple[str, bytes, bool, tuple[str, bytes]] | None:
-	"""(version, payload, current, (first version, first payload)) of the stored set for this
-	field, else the newest stored set of its language (never current); None without one."""
+	"""(version, payload, current, (first version, first payload)) of the stored set for this field, else the newest stored set of its language (never current); None without one."""
 	data = _read(_store_path(field))
 	if data and data.get("field") == field:
 		built = float(data.get("built") or 0)
@@ -430,9 +378,7 @@ def _restore(field: str) -> tuple[str, bytes, bool, tuple[str, bytes]] | None:
 
 
 def rebuild(*_args) -> None:
-	"""after_migrate: build the set again now for the languages the site's people use, so the
-	first pages after a deploy ship the trimmed dictionary instead of the whole one while a
-	queued job runs. A language whose build fails is left to the page-load queue."""
+	"""after_migrate: build the set again now for the languages the site's people use, so the first pages after a deploy ship the trimmed dictionary instead of the whole one while a queued job runs."""
 	clear()
 	for lang in site_languages():
 		try:
@@ -511,9 +457,7 @@ def runtime_keys(literals: frozenset[str]) -> set[str]:
 
 
 def record_keys(literals: frozenset[str]) -> set[str]:
-	"""The first part's record names: those of the small DocTypes the build names (a deal's stage,
-	a lead source). Translated DocTypes' records (every DocType name, countries, units) stay in the
-	whole set only."""
+	"""The first part's record names: those of the small DocTypes the build names (a deal's stage, a lead source)."""
 	doctypes = {
 		row.name: row
 		for row in frappe.get_all("DocType", fields=["name", "istable", "issingle", "is_virtual"])

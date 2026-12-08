@@ -1,5 +1,4 @@
-"""Customer inbox API: queue views, labels, private notes, snooze, macros, help articles,
-team performance and the customer's satisfaction rating. Logic lives in crm.inbox."""
+"""Customer inbox API: queue views, labels, private notes, snooze, macros, help articles, team performance and the customer's satisfaction rating."""
 
 import frappe
 from frappe.rate_limiter import rate_limit

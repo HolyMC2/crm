@@ -504,8 +504,6 @@ async function toggle(row, value) {
   }
 }
 
-// ── a choice among options ────────────────────────────────────────────────
-
 function chosen(row, value) {
   return row.multiple ? (row.value || []).includes(value) : row.value === value
 }
@@ -550,8 +548,6 @@ async function choose(row, option) {
     busy.delete(row.key)
   }
 }
-
-// ── the shop's colour ─────────────────────────────────────────────────────
 
 const PALETTE_KEYS = [
   'accent',

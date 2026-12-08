@@ -24,10 +24,7 @@ export function fitSize(w, h, max = MAX_SIDE) {
   return fitWithin(w, h, max)
 }
 
-/**
- * Otsu's threshold of a luminance histogram (256 bins): the cut that best
- * separates paper from the table under it.
- */
+/** Otsu's threshold of a luminance histogram (256 bins): the cut that best separates paper from the table under it. */
 export function otsu(histogram) {
   let total = 0
   let sum = 0
@@ -56,13 +53,7 @@ export function otsu(histogram) {
   return cut
 }
 
-/**
- * The page's box in a small RGBA frame (`data` of `w×h`), as fractions of the
- * frame, or null when no clear page stands out (then the whole shot is kept).
- * The page is the bright side of Otsu's cut; rows and columns count as page
- * when more than a fifth of their pixels are, so text and shadows don't break
- * the box. A box under 15% or over 96% of the frame is no crop.
- */
+/** The page's box in a small RGBA frame (`data` of `w×h`), as fractions of the frame, or null when no clear page stands out (then the whole shot is kept). */
 export function pageBox(data, w, h) {
   const lum = new Uint8Array(w * h)
   const histogram = new Array(256).fill(0)
@@ -106,10 +97,7 @@ export function pageBox(data, w, h) {
   }
 }
 
-/**
- * One page from a video frame or an image: cropped to the page when `crop`,
- * downscaled, JPEG under `maxBytes`. Returns { blob, width, height, url }.
- */
+/** One page from a video frame or an image: cropped to the page when `crop`, downscaled, JPEG under `maxBytes`. */
 export async function makePage(
   source,
   { crop = true, maxBytes = PAGE_MAX_BYTES } = {},
@@ -163,10 +151,7 @@ export async function makePage(
 
 const encoder = new TextEncoder()
 
-/**
- * Bind JPEG pages ({ bytes: Uint8Array, width, height }) into one PDF, one page
- * per image at 150 dpi. Returns a Uint8Array.
- */
+/** Bind JPEG pages ({ bytes: Uint8Array, width, height }) into one PDF, one page per image at 150 dpi. */
 export function pagesToPdf(pages) {
   if (!pages.length) throw new Error('no pages')
   const chunks = []
@@ -244,10 +229,7 @@ export function scanName(now = new Date(), ext = 'pdf') {
   )
 }
 
-/**
- * What the camera may say about a failed getUserMedia, in the worker's words,
- * with the way out. `kind`: denied | missing | busy | insecure | other.
- */
+/** What the camera may say about a failed getUserMedia, in the worker's words, with the way out. */
 export function cameraProblem(error, { secure = true } = {}) {
   if (!secure) return 'insecure'
   const name = error?.name || ''
@@ -266,9 +248,7 @@ export function offeredKinds(options, { targets = [], invoice = '' } = {}) {
   return usable.filter((o) => o.target && targets.includes(o.target))
 }
 
-/** The kind picked first: the guess when offered; with no guess, the first
- * offered only when the door preset the intent (or there is one choice), so the
- * worker picks it themselves instead of confirming a guess nobody made. */
+/** The kind picked first: the guess when offered; with no guess, the first offered only when the door preset the intent (or there is one choice), so the worker picks it themselves instead of confirming a guess nobody made. */
 export function initialKind(guess, offered, { preset = false } = {}) {
   if (guess && offered.some((o) => o.kind === guess)) return guess
   if (preset || offered.length === 1) return offered[0]?.kind || ''

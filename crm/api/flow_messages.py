@@ -1,10 +1,4 @@
-"""A published WhatsApp Flow sent inside the customer conversation.
-
-A person sends it from the inbox; delivery is the core outbox's manual reply
-(same fence, 24h window, suppression and account checks as a text reply). This
-module only freezes the interactive payload for one Published flow bound to the
-conversation's own WhatsApp account.
-"""
+"""A published WhatsApp Flow sent inside the customer conversation."""
 
 import hashlib
 
@@ -100,11 +94,7 @@ def is_flow_payload(payload):
 
 
 def sent_with_token(token, peer_id):
-	"""The accepted outbox intent that carried `token` to this peer, or None.
-
-	Evidence for an inbound flow reply: only a flow we sent to this number can
-	name its token. Matches the peer on its last 10 digits (Meta may answer with
-	the country's mobile prefix variant)."""
+	"""The accepted outbox intent that carried `token` to this peer, or None."""
 	if not token or not peer_id:
 		return None
 	tail = "".join(ch for ch in str(peer_id) if ch.isdigit())[-10:]

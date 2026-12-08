@@ -204,11 +204,7 @@ export const shellModules = computed(() =>
   ),
 )
 
-/**
- * Hosted modules whose builder failed on the server (boot entry state
- * «unavailable»): the rail keeps a tile that says why, and the module's page
- * answers with the reason and a retry.
- */
+/** Hosted modules whose builder failed on the server (boot entry state «unavailable»): the rail keeps a tile that says why, and the module's page answers with the reason and a retry. */
 export const unavailableModules = computed(() =>
   hostedModules.flatMap((meta) => {
     const entry = shellBoot.value?.modules?.[meta.key]
@@ -218,11 +214,7 @@ export const unavailableModules = computed(() =>
   }),
 )
 
-/**
- * Shell modules other than Ventas, and the account pages, boot without the CRM
- * runtime (sales stores, Ventas chrome): their routes carry meta.app, a hard
- * refresh window.muelle_module.
- */
+/** Shell modules other than Ventas, and the account pages, boot without the CRM runtime (sales stores, Ventas chrome): their routes carry meta.app, a hard refresh window.muelle_module. */
 export function isNeutralModule(key) {
   return (
     key !== 'ventas' &&
@@ -231,10 +223,7 @@ export function isNeutralModule(key) {
   )
 }
 
-/**
- * Where a worker keeps working: the first hosted module (contracts order) the
- * boot enables, other than `except`; null when there is none.
- */
+/** Where a worker keeps working: the first hosted module (contracts order) the boot enables, other than `except`; null when there is none. */
 export function firstModuleRoute(boot, except = null) {
   const module = hostedModules.find(
     (meta) => meta.key !== except && moduleEnabled(boot, meta.key),

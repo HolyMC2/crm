@@ -505,8 +505,8 @@ describe('callUIOnDemand', async () => {
   })
 })
 
-// Cadence authoring helpers (spec 4.2 completion): the day-1/3/7 scaffold builder
-// and the enrollment-flip guard. Pure logic — no frappe-ui mock, so the vitest-4
+// Cadence authoring helpers: the day-1/3/7 scaffold builder and the
+// enrollment-flip guard. Pure logic — no frappe-ui mock, so the vitest-4
 // spy-results trap (see outbox.test.js) does not apply here.
 describe('cadenceScaffold', () => {
   const SEND_TYPES = new Set(['send_whatsapp', 'send_email'])
@@ -589,8 +589,8 @@ describe('cadenceScaffold', () => {
   })
 })
 
-// Pure label helpers for the Cadencia 1:1 picker (spec 4.2). No clock/i18n/Vue —
-// the numeric buckets and the server-date parsing that feed «paso 2/3 · próx. en 2 d».
+// Pure label helpers for the Cadencia 1:1 picker. No clock/i18n/Vue — the numeric
+// buckets and the server-date parsing that feed «paso 2/3 · próx. en 2 d».
 describe('cadenceStatus', () => {
   describe('touchLabel', () => {
     it('points at the NEXT touch, 1-based', () => {
@@ -635,8 +635,8 @@ describe('cadenceStatus', () => {
   })
 })
 
-// Pure input guard for the Coaching notes composer (spec 7.4). No Vue/i18n/clock —
-// just the empty/oversized submit gate the send button binds :disabled to.
+// Pure input guard for the Coaching notes composer. No Vue/i18n/clock — just the
+// empty/oversized submit gate the send button binds :disabled to.
 describe('coachingFormat', () => {
   describe('canSubmitNote', () => {
     it('accepts a normal note', () => {

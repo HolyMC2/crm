@@ -460,7 +460,6 @@ const garantiaLink = computed(() =>
 // The server offers it only to a reader of that deal or lead; Conversaciones checks again.
 const conversationLink = computed(() => conversationHref(answer.value))
 
-// ── the bar: the customer, the follow-up's state, what kind of answer ────
 const chip = computed(() => {
   const a = answer.value || {}
   const label = followUpLabel(a.follow_up_status)
@@ -567,7 +566,6 @@ const facts = computed(() => {
   ]
 })
 
-// ── the bolt: the hero's steps; «⋯» keeps print, share and the rest ──────
 const boltSteps = computed(() =>
   nextSteps.value.map((step) =>
     step.external

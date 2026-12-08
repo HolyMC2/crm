@@ -57,15 +57,7 @@ export function cashWhere(legs = []) {
 
 const firstName = (name) => String(name || '').split(/\s+/)[0]
 
-/**
- * The confirm or cancel sheet's next step for a guarded document.
- *
- * `kind` is the sheet's action ('submit' or 'cancel'). Returns null when
- * nothing blocks it (the plain button), else `{ mode, message, confirm, back,
- * fields, tone }` where `mode` is 'firmar' (sign with reason and password, then
- * act), 'firmada' (signed already), 'pedir' (ask the supervisors), 'espera'
- * (asked already) or 'nadie' (nobody here can).
- */
+/** The confirm or cancel sheet's next step for a guarded document. */
 export function cashPlan(status, me = '', kind = 'cancel') {
   if (!status || status.event !== kind || !status.blocked) return null
   const where = cashWhere(status.legs)

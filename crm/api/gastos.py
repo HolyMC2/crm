@@ -40,8 +40,6 @@ def get_capabilities() -> dict:
 	return answer
 
 
-# ── Escáner's side of a supplier bill ───────────────────────────────────────
-
 _SCANNER = "scanner_kit"
 _OPEN_TASKS = ("Open", "In Progress")
 
@@ -63,10 +61,7 @@ def _readable(doctype, name):
 
 @frappe.whitelist()
 def bill_warehouse(name: str) -> dict:
-	"""What happens to a supplier bill's goods in the warehouse: Escáner's receiving
-	(verify and put away), the receipts that brought them in, Escáner's open tasks
-	on it, and whether its products can get labels. Read only; Escáner re-checks
-	every step it starts."""
+	"""What happens to a supplier bill's goods in the warehouse: Escáner's receiving (verify and put away), the receipts that brought them in, Escáner's open tasks on it, and whether its products can get labels."""
 	doc = frappe.get_doc("Purchase Invoice", name)
 	doc.check_permission("read")
 	codes = sorted({row.item_code for row in doc.items if row.item_code})
@@ -148,8 +143,7 @@ def _user_name(user):
 
 
 def _receive_step(doc, manager, inbounds):
-	"""«Verificar y acomodar» on a bill that brought its goods in itself (update_stock).
-	`code` says what stands in the way, so the page offers the right next step."""
+	"""«Verificar y acomodar» on a bill that brought its goods in itself (update_stock)."""
 
 	def refused(code, reason):
 		return {"allowed": False, "code": code, "reason": reason}

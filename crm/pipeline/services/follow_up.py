@@ -1,17 +1,7 @@
 # Copyright (c) 2026, Doco and contributors
 # For license information, please see license.txt
 
-"""Automated follow-up tasks on CRM Lead / CRM Deal.
-
-Contract: `docs/CRM_FOLLOWUP_TASK_API_2026_09_15.md`. The event source -- taller's
-repair rules, marketing, any server code -- owns the business event and the
-decision to open, close or supersede a follow-up. CRM owns CRM Task storage and
-the `next_activity_*` projection, which follows on its own because every write
-here goes through the Document API and its hooks.
-
-Server logic only: nothing is whitelisted, nothing commits and nothing is sent.
-The caller's transaction decides, and notices leave after it commits.
-"""
+"""Automated follow-up tasks on CRM Lead / CRM Deal."""
 
 import hashlib
 import json
@@ -70,12 +60,7 @@ def upsert(
 	priority: str | None = None,
 	ignore_permissions: bool = False,
 ) -> dict:
-	"""Open or refresh the single follow-up a rule owes on `slot`.
-
-	Returns `{"name", "action", "superseded", "human_edited"}` and, when the owner
-	could not be used, `"owner_skipped"`. `action` is one of created / reused /
-	updated / superseded.
-	"""
+	"""Open or refresh the single follow-up a rule owes on `slot`."""
 	_require_migration()
 	slot = _slot(slot)
 	occurrence = _required_text(occurrence, _("follow-up occurrence"))
@@ -135,11 +120,7 @@ def upsert(
 def complete(
 	*, slot: str, occurrence: str | None = None, outcome: str = "Done", note: str | None = None
 ) -> dict:
-	"""Close the open task(s) of `slot`, all occurrences or only the one given.
-
-	An incoming customer message is not a completion: only the caller knows that
-	the condition of the rule was actually met.
-	"""
+	"""Close the open task(s) of `slot`, all occurrences or only the one given."""
 	_require_migration()
 	slot = _slot(slot)
 	if outcome not in CLOSED_OUTCOMES:
@@ -158,11 +139,7 @@ def complete(
 
 
 def open_tasks(*, source_doctype: str, source_name: str, for_update: bool = False) -> list[dict]:
-	"""Every open automated task of one source record, in the order it was opened.
-
-	Not ordered by due date on purpose: MariaDB sorts undated rows first on ASC,
-	which would read as "most urgent". Urgency is the projection's job.
-	"""
+	"""Every open automated task of one source record, in the order it was opened."""
 	_require_migration()
 	if not source_doctype or not source_name:
 		frappe.throw(_("A source document is required."))
@@ -210,12 +187,7 @@ def open_tasks(*, source_doctype: str, source_name: str, for_update: bool = Fals
 
 
 def reassign(*, slot: str, owner: str) -> dict:
-	"""Move the open automated task(s) of `slot` to `owner`.
-
-	A task a person edited keeps its assignee: the rule no longer owns it.
-	Returns `{"reassigned", "kept"}` plus `"owner_skipped"` when `owner` cannot
-	hold a task, in which case nothing is reassigned.
-	"""
+	"""Move the open automated task(s) of `slot` to `owner`."""
 	_require_migration()
 	slot = _slot(slot)
 	if not owner:
@@ -243,12 +215,7 @@ def reassign(*, slot: str, owner: str) -> dict:
 
 @contextmanager
 def slot_lock(slot: str, timeout: int = LOCK_TIMEOUT):
-	"""Serialise the events of one slot on a connection-owned MariaDB lock.
-
-	An existence query alone lets two transitions of the same order each read
-	"no open task" and each create one. On timeout the caller gets
-	TimestampMismatchError so it retries its event instead of duplicating it.
-	"""
+	"""Serialise the events of one slot on a connection-owned MariaDB lock."""
 	key = _lock_key(slot)
 	row = frappe.db.sql("SELECT GET_LOCK(%s, %s)", (key, timeout))
 	if not row or row[0][0] != 1:
@@ -310,9 +277,7 @@ def _create(
 
 
 def _refresh(name, *, title, activity_type, due, owner, owner_skipped, description, priority) -> dict:
-	"""Field-level override: a field a person changed stays theirs; every other
-	tracked field keeps following the rule. The task keeps its slot and
-	occurrence so the next event of the rule still finds it."""
+	"""Field-level override: a field a person changed stays theirs; every other tracked field keeps following the rule."""
 	doc = frappe.get_doc("CRM Task", name, for_update=True)
 	written = doc.automation_values
 	human = human_fields(doc.name, written, for_update=True)
@@ -371,11 +336,7 @@ def _with_note(description, note) -> str:
 
 
 def _apply_owner(doc, owner, owner_skipped) -> None:
-	"""The rule owns `assigned_to` on a task it wrote, and `owner=None` means it
-	has nobody to assign. An owner that could not be validated is a different
-	case: the caller wanted someone, so the current assignee stays rather than
-	being dropped by a typo.
-	"""
+	"""The rule owns `assigned_to` on a task it wrote, and `owner=None` means it has nobody to assign."""
 	if owner_skipped:
 		return
 	if doc.assigned_to and not owner:
@@ -387,15 +348,7 @@ def _apply_owner(doc, owner, owner_skipped) -> None:
 
 
 def _record_values(name, *, keep=frozenset(), written=None) -> None:
-	"""Store what the automation left on the row, read back from the row itself so
-	a later comparison sees the same shape the database returns.
-
-	`keep` are fields a person owns: their stored automation value is retained,
-	so they keep reading as the person's until the source adopts them.
-
-	Written straight to the column: it is derived data, the document hooks already
-	ran for the fields a user sees, and it must not read as user activity.
-	"""
+	"""Store what the automation left on the row, read back from the row itself so a later comparison sees the same shape the database returns."""
 	values = _values_of(name)
 	if keep:
 		stored = _stored(written) or {}
@@ -449,9 +402,7 @@ def _human_edited(name, written, *, for_update=False) -> bool:
 
 
 def adopt(name, fields) -> list[str]:
-	"""The source accepted a person's value for `fields` (it now writes the same
-	value itself): record them as the automation's again, so later refreshes
-	keep that field in step. Unknown fields are ignored."""
+	"""The source accepted a person's value for `fields` (it now writes the same value itself): record them as the automation's again, so later refreshes keep that field in step."""
 	fields = [field for field in (fields or ()) if field in TRACKED_FIELDS]
 	if not fields:
 		return []
@@ -464,19 +415,7 @@ def adopt(name, fields) -> list[str]:
 
 
 def route_person_change(doc, method=None) -> None:
-	"""CRM Task `on_update`: hand a PERSON's change of an automated task to the
-	app that owns its source record.
-
-	* The automation's own saves carry `AUTOMATION_FLAG` and are skipped, so a
-	  source reconciling the task never hears itself.
-	* Recursion guard: while a source handles task X, any further save of X in
-	  the same request (its reconciliation refreshing the task) is not routed.
-	* The handler validates the change like any edit of its record and may
-	  raise — the person's CRM save then fails with that message. It returns
-	  `{"adopt": [fields]}` for values it took over; those stop being overrides.
-	* Status changes to Done/Canceled are routed too, so the source can keep its
-	  own obligation visible; CRM never moves the source record by itself.
-	"""
+	"""CRM Task `on_update`: hand a PERSON's change of an automated task to the app that owns its source record."""
 	if doc.flags.get(AUTOMATION_FLAG) or not doc.get("automation_slot"):
 		return
 	source = cstr(doc.get("automation_source_doctype"))
@@ -561,9 +500,7 @@ def _source(source_doctype, source_name):
 
 
 def _usable_owner(owner):
-	"""An owner that cannot hold a task is skipped, never guessed: the follow-up
-	stays visible and unassigned instead of landing on the wrong person.
-	"""
+	"""An owner that cannot hold a task is skipped, never guessed: the follow-up stays visible and unassigned instead of landing on the wrong person."""
 	if not owner:
 		return None, None
 	row = frappe.db.get_value("User", owner, ["enabled", "user_type"], as_dict=True)

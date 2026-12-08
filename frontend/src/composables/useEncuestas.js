@@ -147,17 +147,11 @@ export function serviceAskNotice(ask, capabilities = {}) {
 export function bucketName(value) {
   return tr(BUCKETS.find((b) => b.value === value)?.name || '', null, CTX)
 }
-/**
- * Where a recommendation card leads: its 0–10 group in «Todas», on the after-sale
- * question only (the card counts 0–10 answers; a 1–5 attention answer is not one).
- */
+/** Where a recommendation card leads: its 0–10 group in «Todas», on the after-sale question only (the card counts 0–10 answers; a 1–5 attention answer is not one). */
 export function cardQuery(bucket) {
   return { view: 'todas', bucket: normalizeBucket(bucket), kind: 'sale' }
 }
-/**
- * The «Answer» filter's choices for the question picked: its own ranges after a sale
- * (0–10) or after a conversation (1–5); plain group names when both are listed.
- */
+/** The «Answer» filter's choices for the question picked: its own ranges after a sale (0–10) or after a conversation (1–5); plain group names when both are listed. */
 export function answerOptions(kind) {
   return [
     { label: tr('Every answer'), value: '' },
@@ -299,8 +293,7 @@ const FRONT = Object.freeze([
   },
 ])
 
-/** The tabs this worker may open: Formularios for managers (its route and API
- * gate), Encuestas when the module is on. */
+/** The tabs this worker may open: Formularios for managers (its route and API gate), Encuestas when the module is on. */
 export function frontTabs(allowed) {
   return FRONT.filter((tab) => allowed[tab.gate]).map(
     ({ value, label, path }) => ({

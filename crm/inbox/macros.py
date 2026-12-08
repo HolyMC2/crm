@@ -1,11 +1,4 @@
-"""Macros: a saved list of steps a person runs on a conversation with one click.
-
-Each step is the same command the person could run by hand (labels, note, team, snooze,
-close), with a command id derived from the macro run's id, so a retried run repeats
-nothing that already happened. A reply step queues an inbox notice signed by the person.
-All steps run in one transaction: if one step cannot run, none of them stays applied and
-the person is told which step and why.
-"""
+"""Macros: a saved list of steps a person runs on a conversation with one click."""
 
 from datetime import timedelta
 

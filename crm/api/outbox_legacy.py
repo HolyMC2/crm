@@ -1,9 +1,4 @@
-"""Fence legacy HTTP sends against the first native open and later control changes.
-
-This is a compatibility hold, not a legacy producer's ownership grant. The caller
-must keep this context open through its physical HTTP attempt. No transaction is
-committed or discarded here, and an absent conversation is never materialized.
-"""
+"""Fence legacy HTTP sends against the first native open and later control changes."""
 
 from contextlib import ExitStack, contextmanager
 

@@ -19,12 +19,7 @@ export const POLL_MS = 4000
 export const SLOW_POLL_MS = 15000
 export const FAST_POLL_FOR_MS = 120000
 
-/**
- * The block as the owner reads it, from export_status (or null before the
- * first answer): `state` none | running | ready | failed | expired, the line
- * under the title, whether «Pedir mis datos» may go and the sentence that says
- * why not, and the download of a ready file.
- */
+/** The block as the owner reads it, from export_status (or null before the first answer): `state` none | running | ready | failed | expired, the line under the title, whether «Pedir mis datos» may go and the sentence that says why not, and the download of a ready file. */
 export function exportView(status) {
   const row = status?.export || null
   const state = row?.running
@@ -88,13 +83,7 @@ function saveFile(url) {
   link.remove()
 }
 
-/**
- * The block's state: the first read, «Pedir mis datos», the follow-up while
- * it runs, the download. `listen(event, fn)` binds the realtime event and
- * returns its unbind; without it the block only polls. `readError` says a
- * read failed; `askError` what refused «Pedir mis datos» (the daily limit's
- * sentence among them).
- */
+/** The block's state: the first read, «Pedir mis datos», the follow-up while it runs, the download. */
 export function createExport({
   status = exportStatus,
   request = requestExport,
@@ -190,10 +179,7 @@ export function createExport({
     }
   }
 
-  /**
-   * From the cancel sheet: a copy being prepared or ready is shown as it is;
-   * otherwise one is asked for when the day's limit allows it.
-   */
+  /** From the cancel sheet: a copy being prepared or ready is shown as it is; otherwise one is asked for when the day's limit allows it. */
   async function start() {
     if (!loaded.value) await load()
     const current = view.value

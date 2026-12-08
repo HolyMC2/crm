@@ -57,11 +57,7 @@ export function normalizeRow(raw, fallbackDoctype) {
   }
 }
 
-/**
- * Deal payload (doco sales_docs summary + capabilities) and contact payload
- * (contact360 documents) → one shape. Deal invoices mix returns in; they are
- * split here so both scopes show «Notas de crédito» the same way.
- */
+/** Deal payload (doco sales_docs summary + capabilities) and contact payload (contact360 documents) → one shape. */
 export function normalizeCommercialDocs(payload) {
   if (!payload) return null
   const lists = {
@@ -111,8 +107,6 @@ export function normalizeCommercialDocs(payload) {
   }
 }
 
-// ── next actions ─────────────────────────────────────────────────────────────
-
 function denied(action, reason) {
   return {
     ...action,
@@ -132,10 +126,7 @@ function orderPending(row) {
   return row.docstatus === 1 && row.perBilled < 100
 }
 
-/**
- * One primary action at most, then secondaries, for a document in a scope.
- * ctx: { scope: 'deal'|'contact', caps, paymentLink, returnTo, returnLabel }
- */
+/** One primary action at most, then secondaries, for a document in a scope. */
 export function nextActions(row, ctx = {}) {
   const caps = ctx.caps || {}
   const deal = ctx.scope === 'deal'
@@ -315,8 +306,6 @@ export function nextActions(row, ctx = {}) {
   if (view && (row.viewable ?? true)) secondary.push(view)
   return { primary, secondary }
 }
-
-// ── status ───────────────────────────────────────────────────────────────────
 
 export function statusLabel(row) {
   if (row.doctype === 'Payment Entry')

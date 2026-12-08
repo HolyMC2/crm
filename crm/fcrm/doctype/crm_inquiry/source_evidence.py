@@ -1,9 +1,4 @@
-"""Finite provider evidence for native inquiries; never a contact/send permission.
-
-Adapters own provider authentication, account access and reviewed form policy.
-This boundary validates and preserves the exact first source/actor/respondent.
-No dependency on the optional marketing app or an external identity service.
-"""
+"""Finite provider evidence for native inquiries; never a contact/send permission."""
 
 import json
 import re

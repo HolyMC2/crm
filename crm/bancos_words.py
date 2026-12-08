@@ -1,10 +1,4 @@
-"""Worker words for Bancos (bench-free, so the tests run without Frappe).
-
-Bank statements arrive as «SPEI RECIBIDOMercado Pago | liquidación 17/ABR | corte 2026-04-20»;
-the shell shows «Transferencia recibida · Mercado Pago», as a bank app does. Account names lose
-the company suffix («Bancos - GD» → «Bancos»), balances read in their natural sign, and voucher
-kinds become words («Cobro», «Póliza»).
-"""
+"""Worker words for Bancos (bench-free, so the tests run without Frappe)."""
 
 import re
 
@@ -89,8 +83,7 @@ def _sentence(text):
 
 
 def account_display(name, abbr=""):
-	"""Account names without the company suffix ERPNext adds («Bancos - GD» → «Bancos»),
-	in sentence case when the chart was typed in capitals."""
+	"""Account names without the company suffix ERPNext adds («Bancos - GD» → «Bancos»), in sentence case when the chart was typed in capitals."""
 	name = (name or "").strip()
 	if abbr and name.endswith(f" - {abbr}"):
 		name = name[: -len(f" - {abbr}")]
@@ -156,8 +149,6 @@ def parse_amount(text):
 	return abs(float(cleaned.replace(",", "").replace("−", "-")))
 
 
-# ---------------------------------------------------------------- bancos conectados (Syncfy)
-
 # A Syncfy Connection status → (the word under its name, how loud it is). Tones: «ok» quiet,
 # «busy» working by itself, «needs» the person must act, «wait» the bank is down (nothing to
 # do), «off» no longer syncing.
@@ -184,12 +175,7 @@ RETIRED_DETAIL = (
 
 
 def connection_state(status, is_twofa=False, live=True):
-	"""{word, tone, step} of a bank login. ``step`` is what its one filled button does:
-	«sync» (Sincronizar ahora), «code» (open Syncfy for the one-time code), «reconnect»
-	(open Syncfy on the login to fix it), «connect» (connect it again), «disconnect» (an
-	institution Syncfy no longer supports) or None (nothing the person can do: it is
-	working, or the bank is down). ``live`` False (the connector is off): history only,
-	no step."""
+	"""{word, tone, step} of a bank login."""
 	if not live:
 		return {"word": RETIRED_WORD, "tone": "off", "step": None}
 	word, tone = _CONNECTION_STATES.get(status or "", ("Conectando", "busy"))
@@ -211,11 +197,7 @@ def connection_state(status, is_twofa=False, live=True):
 
 
 def connection_detail(status, message, word, is_twofa=False):
-	"""The connector's own sentence for this state, already translated, minus
-	what the hero says above it: it does not open with the state word again
-	(«Desconectada. Los movimientos…»), a login that asks for a code on every
-	sync says so in the shell's own line, and a code the bank asks for now is
-	entered with the hero's «Escribir el código», not the connector's «Reconectar»."""
+	"""The connector's own sentence for this state, already translated, minus what the hero says above it: it does not open with the state word again («Desconectada. Los movimientos…»), a login that asks for a code on every sync says so in the shell's own line, and a code the bank asks for now is entered with the hero's «Escribir el código», not the connector's «Reconectar»."""
 	if status == "Connected" and is_twofa:
 		return ""
 	if status == "Waiting for code":
@@ -229,10 +211,7 @@ def connection_kind(kind):
 
 
 def connection_name(title, masked, kind=None):
-	"""(bank, user) of a login as the person tells it apart. The connector titles a login
-	«<bank> · <masked user>» («Acme Bank · t**t»); the shell names it by the bank and says
-	«usuario t**t» (for the SAT, whose login is the RFC, «RFC …») where it matters. With no
-	title it falls back to the kind's word, never to the institution (a Syncfy site id)."""
+	"""(bank, user) of a login as the person tells it apart."""
 	title, masked = (title or "").strip(), (masked or "").strip()
 	tail = f" · {masked}"
 	bank = title[: -len(tail)].strip() if masked and title.endswith(tail) else title

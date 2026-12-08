@@ -1,17 +1,4 @@
-"""Run crm's native suite as parallel shards inside the CI container, one site per shard.
-
-inside-container.sh runs it from the bench once the site is ready (in migration mode, migrated):
-
-	env/bin/python /candidate/scripts/ci/parallel_tests.py --site crm-integration.localhost --shards 4
-
-Every extra shard gets a copy of the ready site: its folder, and a database copied inside the same
-MariaDB (CREATE TABLE … LIKE, INSERT … SELECT; the image has no mariadb-dump) with its own user.
-The copies are taken before any shard starts, so each one starts from the same state. The test
-modules `bench run-tests --app crm` would run split across the shards by their number of test
-methods (longest first onto the lightest shard), and each shard runs its modules through the same
-`frappe.commands.testing.main` as `bench run-tests`. Every shard's output is printed in full, and
-the run fails when any shard fails.
-"""
+"""Run crm's native suite as parallel shards inside the CI container, one site per shard."""
 
 import argparse
 import ast

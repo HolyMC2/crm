@@ -1,13 +1,4 @@
-"""Read-only provider thread-ownership verification for one exact social conversation.
-
-A conversation-control manager or the current human owner asks the owning
-channel adapter to query the provider now. Only that live answer, obtained with
-the exact account's current credential and app identity, records `Ours`; a
-config flag, inbound message, webhook time, echo, operator assertion or old
-handover event never does. Nothing takes, passes or requests provider control
-and nothing is sent. Inconclusive answers never grant and retire a stored
-`Ours`. The owning transport re-queries the owner before every final send too.
-"""
+"""Read-only provider thread-ownership verification for one exact social conversation."""
 
 import re
 

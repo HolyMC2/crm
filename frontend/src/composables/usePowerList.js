@@ -117,8 +117,6 @@ export function usePowerList(options) {
       : (options.cacheKey || options.filters)(route.query),
   )
 
-  // ── loading, scroll memory ───────────────────────────────────────────────
-
   const memoryKey = () => options.memoryKey(route.query)
   function rememberScroll() {
     writeMemory(memoryKey(), {
@@ -127,12 +125,7 @@ export function usePowerList(options) {
     })
   }
 
-  /**
-   * Load the list. `more`: the next page. `quiet` (live refresh, after an
-   * action): the rows already shown reload in place, keeping focus, selection
-   * and scroll. `restore`: the first load of a list (or a return to it): as
-   * many rows as were loaded before, then the remembered scroll position.
-   */
+  /** Load the list. `more`: the next page. */
   async function load({ more = false, quiet = false, restore = false } = {}) {
     const mine = ++ticket
     const listAt = more ? null : cache.key()
@@ -179,11 +172,7 @@ export function usePowerList(options) {
     }
   }
 
-  /**
-   * A live event (or the socket's first connect): reload in place. A read in
-   * flight is not cancelled, so its rows paint; the refresh follows it, since
-   * the event may postdate that read.
-   */
+  /** A live event (or the socket's first connect): reload in place. */
   function liveRefresh() {
     liveDue = false
     if (!enabled() || paused() || route.name !== options.routeName) return
@@ -271,8 +260,6 @@ export function usePowerList(options) {
     openRow(row)
   }
 
-  // ── selection ──────────────────────────────────────────────────────────
-
   function toggleRow(row) {
     const key = rowKey(row)
     const next = new Set(selected.value)
@@ -300,8 +287,6 @@ export function usePowerList(options) {
     selected.value = new Set()
     selecting.value = false
   }
-
-  // ── keyboard: never while typing, never under a sheet ─────────────────────
 
   // Alt+H lists exactly what works here: no Ctrl+Enter (no pane beside the
   // list), selection only with a bulk action, and the shell answers the search.
@@ -376,8 +361,6 @@ export function usePowerList(options) {
     event.preventDefault()
     handler()
   }
-
-  // ── live: someone (or another tab) changed a record of this list ──────────
 
   if (options.live?.doctypes?.length)
     useLiveWatch(hoyLive(socket), options.live.doctypes, liveRefresh, {

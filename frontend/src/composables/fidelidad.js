@@ -118,8 +118,7 @@ export function couponLine(offer) {
   return issued ? __('{0} of {1} used', [used, issued]) : __('None given yet')
 }
 
-/** The board's figures: what runs, what the coupons did, who collects
- * points and which groups buy at their own prices. */
+/** The board's figures: what runs, what the coupons did, who collects points and which groups buy at their own prices. */
 export function boardFigures(board, groups = null, currency = 'MXN') {
   const counts = board?.counts || {}
   const offers = board?.offers || []
@@ -219,8 +218,6 @@ export function couponUses(coupon) {
     : __('{0} uses', [used])
 }
 
-// --- dates ---------------------------------------------------------------
-
 function iso(date) {
   const y = date.getFullYear()
   const m = String(date.getMonth() + 1).padStart(2, '0')
@@ -267,8 +264,6 @@ export function extendChips(offer, now = new Date()) {
   chips.push({ value: 'none', label: __('No end') })
   return chips
 }
-
-// --- the «Nueva promoción» sheet ------------------------------------------
 
 export const PERCENT_CHIPS = [5, 10, 15, 20, 25, 30]
 export const AMOUNT_CHIPS = [50, 100, 200, 300, 500]
@@ -337,8 +332,6 @@ export function offerPreview(draft, currency = 'MXN') {
       : __('until {0}', [formatDate(draft.until)])
   return __('{0} off {1}, {2}, {3}.', [amount, target, until, how])
 }
-
-// --- coupons and points ---------------------------------------------------
 
 /** A public code suggested from the promotion's title: «PATRIO10». */
 export function suggestCode(title = '') {

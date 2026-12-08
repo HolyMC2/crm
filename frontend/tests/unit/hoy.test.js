@@ -1593,8 +1593,6 @@ describe('primerosPasos', () => {
     })
   })
 
-  // ── the sheets ────────────────────────────────────────────────────────────
-
   let app, root
 
   const flush = async () => {

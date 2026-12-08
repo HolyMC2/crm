@@ -22,10 +22,10 @@ vi.mock('frappe-ui', () => ({
   },
 }))
 
-// Frontend error telemetry (spec 3.6): pure scrubbing/hash/sampling logic plus
-// the send path (mocked fetch; sendBeacon only as the no-fetch fallback — a
-// beacon can't carry the CSRF header, so Frappe 400s it and nothing lands).
-// Real installed-app capability resolver; only its native RPC transport is
+// Frontend error telemetry: pure scrubbing/hash/sampling logic plus the send
+// path (mocked fetch; sendBeacon only as the no-fetch fallback — a beacon
+// can't carry the CSRF header, so Frappe 400s it and nothing lands). Real
+// installed-app capability resolver; only its native RPC transport is
 // replaced. Rejections use a plain function to avoid spy promise bookkeeping.
 describe('telemetry', () => {
   let capabilities
@@ -877,9 +877,9 @@ describe('versionJson', () => {
   })
 })
 
-// Install nudge (spec 1.7): visit counting (one per calendar day), the ≥3-visit
-// bar, permanent dismissal, and the standalone-app skip. Module has window
-// listeners → fresh import per scenario.
+// Install nudge: visit counting (one per calendar day), the ≥3-visit bar,
+// permanent dismissal, and the standalone-app skip. Module has window listeners
+// → fresh import per scenario.
 describe('installNudge', () => {
   async function fresh({ standalone = false } = {}) {
     vi.resetModules()
@@ -969,7 +969,7 @@ describe('installNudge', () => {
   })
 })
 
-// Notification-ping decisions (audit-front named this untested; extracted pure).
+// Notification-ping decisions.
 describe('pingLogic', () => {
   const T = 1_000_000
 

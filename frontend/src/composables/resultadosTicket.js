@@ -100,8 +100,7 @@ export function ticketLine(item, cost, currency) {
   }
 }
 
-/** The payment block's rows after the tenders: before the discount, the
- * discount, the taxes, the change, the total and what is still owed. */
+/** The payment block's rows after the tenders: before the discount, the discount, the taxes, the change, the total and what is still owed. */
 export function ticketTotals(doc) {
   const h = doc?.header
   if (!h || doc?.doctype !== 'Sales Invoice') return []
@@ -145,8 +144,7 @@ export function ticketTotals(doc) {
   return out
 }
 
-/** The profit block for whom sees margin: the costed lines without tax,
- * their cost, the profit, and what the figure leaves out. */
+/** The profit block for whom sees margin: the costed lines without tax, their cost, the profit, and what the figure leaves out. */
 export function ticketProfit(margin, currency) {
   if (!margin) return null
   const cost = num(margin.cost)
@@ -210,8 +208,7 @@ function monthYear(day) {
   }).format(new Date(Date.UTC(year, month - 1, 1)))
 }
 
-/** Who bought: their purchases with the shop, the visit before this one,
- * how long they have been a customer, their repairs and what they owe. */
+/** Who bought: their purchases with the shop, the visit before this one, how long they have been a customer, their repairs and what they owe. */
 export function ticketCustomer(customer, repair, currency) {
   if (!customer) return null
   const facts = []
@@ -300,8 +297,7 @@ export function ticketRepair(repair, currency, today = localDay()) {
   }
 }
 
-/** The ticket's facts the hero does not show (it names the register and
- * who rang it up), as label and value. */
+/** The ticket's facts the hero does not show (it names the register and who rang it up), as label and value. */
 export function ticketDetails(doc) {
   const h = doc?.header || {}
   const sellers = (doc?.sales_team || [])
@@ -328,11 +324,7 @@ export function ticketDetails(doc) {
   ].filter(Boolean)
 }
 
-/**
- * The bolt's steps for a ticket, most likely first. `ctx`: { pos (the register
- * is installed), canPrint, returnTo, returnLabel, repairHref, dealHref, today }.
- * Each step has `href` (a page), `external` (a new tab), `share` or `tool`.
- */
+/** The bolt's steps for a ticket, most likely first. */
 export function ticketSteps(doc, ctx = {}) {
   const h = doc?.header || {}
   const today = ctx.today || localDay()

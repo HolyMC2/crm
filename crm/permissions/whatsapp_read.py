@@ -1,8 +1,4 @@
-"""Current, explicit-recipient scope for legacy WhatsApp reads and notifications.
-
-No account defaults, phone suffix matching, sends or conversation creation. Caches
-live only for one read/dispatch; denied records are never fetched for their body.
-"""
+"""Current, explicit-recipient scope for legacy WhatsApp reads and notifications."""
 
 import re
 

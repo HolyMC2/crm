@@ -40,7 +40,6 @@ export function siteClock(value) {
   }
 }
 
-// The site's calendar day at `now`, read with the incident's own offset.
 function sameSiteDay(clock, now) {
   if (clock.offset === null)
     return (
@@ -56,11 +55,7 @@ function sameSiteDay(clock, now) {
   )
 }
 
-/**
- * «Desde las 11:58» today; «Desde la 1:05» at one o'clock; «Desde el 10 de
- * noviembre a las 23:50» on another day. The hour has no leading zero, as in
- * Boat's mail. '' when the time is unknown.
- */
+/** «Desde las 11:58» today; «Desde la 1:05» at one o'clock; «Desde el 10 de noviembre a las 23:50» on another day. */
 export function sinceText(value, now = new Date()) {
   const clock = siteClock(value)
   if (!clock) return ''
@@ -96,11 +91,7 @@ export function lastedText(startedAt, resolvedAt) {
 
 const text = (value) => (typeof value === 'string' ? value.trim() : '')
 
-/**
- * The rows Resumen shows, open first as Boat orders them: {id, kind (outage |
- * degraded), open, title, when, detail}. An answer that is not ok (the seam
- * off, a refusal) shows nothing.
- */
+/** The rows Resumen shows, open first as Boat orders them: {id, kind (outage | degraded), open, title, when, detail}. */
 export function incidentRows(answer, now = new Date()) {
   if (answer?.ok !== true || !Array.isArray(answer.incidents)) return []
   return answer.incidents

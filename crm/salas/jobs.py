@@ -1,9 +1,4 @@
-"""Salas background work: rooms archive once their record has been closed long enough, and a
-record's new people join its room when the record changes or someone is assigned to it.
-
-Both start with one cached settings read and stop there when rooms are off or the doctype
-has no rooms, so a site that never uses rooms pays nothing on a save.
-"""
+"""Salas background work: rooms archive once their record has been closed long enough, and a record's new people join its room when the record changes or someone is assigned to it."""
 
 import frappe
 from frappe import _
@@ -32,9 +27,7 @@ def record_updated(doc, method=None):
 
 
 def assignment_changed(todo, method=None):
-	"""ToDo on_update: a person a record with rooms is assigned to (asked to approve it, say)
-	joins its open room at once. Frappe writes the record's `_assign` without saving it, so
-	`record_updated` does not see the change."""
+	"""ToDo on_update: a person a record with rooms is assigned to (asked to approve it, say) joins its open room at once."""
 	doctype, name = todo.get("reference_type"), todo.get("reference_name")
 	if not doctype or not name or todo.get("status") != "Open" or not todo.get("allocated_to"):
 		return
@@ -70,9 +63,7 @@ def _closed_since(doctype, rule, names):
 
 
 def archive_closed_rooms():
-	"""Daily: mark when each open room's record closed; archive the room once the owner's
-	delay has passed since then; a record that reopened clears the mark. A room whose record
-	was deleted is archived at once."""
+	"""Daily: mark when each open room's record closed; archive the room once the owner's delay has passed since then; a record that reopened clears the mark."""
 	data = settings.get()
 	if not data["enabled"]:
 		return 0

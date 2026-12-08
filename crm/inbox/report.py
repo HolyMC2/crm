@@ -1,11 +1,4 @@
-"""Conversation performance per person: first response, resolution, targets met, ratings.
-
-A customer conversation is one long-lived thread per customer, so the measures use
-episodes from the control ledger: an episode opens when the conversation is created
-or comes back to people (reopened, handed over by the assistant) and ends when someone
-closes it. First response is the time from the episode's start to the first reply a
-person sent; resolution is the time from the start to the close.
-"""
+"""Conversation performance per person: first response, resolution, targets met, ratings."""
 
 from collections import defaultdict
 
@@ -48,8 +41,7 @@ def performance(from_date=None, to_date=None, department=None):
 
 
 def measure(from_date=None, to_date=None, department=None):
-	"""performance() without the manager check, for callers that check their own reader
-	(doco's Metas reads it for Equipo's managers and for each person's own card)."""
+	"""performance() without the manager check, for callers that check their own reader (doco's Metas reads it for Equipo's managers and for each person's own card)."""
 	from crm.inbox import settings as inbox_settings
 
 	start, end = _period(from_date, to_date)

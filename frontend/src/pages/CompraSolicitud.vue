@@ -362,7 +362,6 @@ const backLabel = computed(() =>
     : __('Compras', null, 'Compras'),
 )
 
-// ── the bar: what is asked for, how far it got, its number ───────────────
 const title = computed(
   () =>
     requestTitle(doc.value.title) || __('Purchase request', null, 'Compras'),
@@ -394,7 +393,6 @@ function onBack(event) {
   goBack()
 }
 
-// ── the hero's steps: prepare the purchase (filled), or its way out ──────
 const canPrint = computed(() => !!kit.record.value?.actions?.print?.allowed)
 const nextSteps = computed(() => {
   const out = []

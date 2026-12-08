@@ -18,8 +18,6 @@ export function connectorMethod(fn) {
 /** The saved secret comes back masked; sending it again means «unchanged». */
 export const TOKEN_MASK = '********'
 
-// --- health ----------------------------------------------------------------
-
 const HEALTH = {
   ok: ['Working normally', 'green'],
   waiting: ['Waiting for its first check', 'gray'],
@@ -47,8 +45,6 @@ export function typeLabel(type) {
 export function typeIcon(type) {
   return (TYPES[type] || TYPES.Paperless)[1]
 }
-
-// --- time ------------------------------------------------------------------
 
 function toDate(value) {
   if (!value) return null
@@ -101,10 +97,7 @@ export function formatWhen(value, locale) {
   }).format(date)
 }
 
-/**
- * The three timestamps the card shows, only those that exist:
- * [{ key, label, title }] where label is «Last checked 5 minutes ago».
- */
+/** The three timestamps the card shows, only those that exist: [{ key, label, title }] where label is «Last checked 5 minutes ago». */
 export function timeline(conn, now = new Date(), locale) {
   const rows = [
     ['last_checked', 'Last checked {0}'],
@@ -119,8 +112,6 @@ export function timeline(conn, now = new Date(), locale) {
       title: formatWhen(conn[key], locale),
     }))
 }
-
-// --- remote ----------------------------------------------------------------
 
 /** «Paperless 3.0.5 · API 10» once probed; '' before the first probe. */
 export function versionLabel(conn) {
@@ -184,8 +175,6 @@ export function parseIds(value) {
   return [...new Set(ids)]
 }
 
-// --- capacity and backfill -------------------------------------------------
-
 export function percent(part, total) {
   const p = Number(part) || 0
   const t = Number(total) || 0
@@ -231,10 +220,7 @@ export function dryRunFresh(report, now = new Date()) {
   return now.getTime() - at.getTime() < 24 * 3600 * 1000
 }
 
-/**
- * What the «Start import» button does and why it may be disabled:
- * { action: 'start'|'resume'|'restart'|null, label, disabled, reason }.
- */
+/** What the «Start import» button does and why it may be disabled: { action: 'start'|'resume'|'restart'|null, label, disabled, reason }. */
 export function backfillAction(backfill, now = new Date()) {
   const state = backfill?.state || 'Idle'
   const report = backfill?.report
@@ -279,8 +265,6 @@ export function monthsLabel(report) {
       : tr('Needs about {0} months of your plan capacity', [report.months])
   return tr('Your plan has no monthly capacity for imports')
 }
-
-// --- mappings --------------------------------------------------------------
 
 const VIA = {
   RFC: ['Automatic by RFC', 'green'],
@@ -333,8 +317,6 @@ export function changedMaps(rows, saved) {
   }
   return out
 }
-
-// --- mail rules ------------------------------------------------------------
 
 export const ATTACHMENT_TYPES = Object.freeze([
   'xml',
@@ -391,8 +373,6 @@ export function senderProblem(sender) {
     : tr('Write a full address or @domain.mx')
 }
 
-// --- mail services ---------------------------------------------------------
-
 /** The picker's choice for a mail server of the company's own (one the site allows). */
 export const OTHER_SERVER = 'otro'
 
@@ -411,8 +391,7 @@ function findProvider(key, providers) {
   return (providers || []).find((p) => p.key === key) || null
 }
 
-/** The service a server address belongs to: its key, OTHER_SERVER for any
- * other address, '' when there is no address. */
+/** The service a server address belongs to: its key, OTHER_SERVER for any other address, '' when there is no address. */
 export function providerOf(url, providers) {
   if (!String(url || '').trim()) return ''
   const wanted = normalizeServer(url)
@@ -485,11 +464,7 @@ export function ownServerReason() {
   )
 }
 
-/**
- * «Other server» with nothing to pick: the site allows no server of the
- * company's own (`others` is overview.mail_other_servers; null from an older
- * server, which takes a typed address as before).
- */
+/** «Other server» with nothing to pick: the site allows no server of the company's own (`others` is overview.mail_other_servers; null from an older server, which takes a typed address as before). */
 export function needsSupport(form, providers, others) {
   return (
     form.connector_type === 'Mailbox' &&
@@ -500,12 +475,7 @@ export function needsSupport(form, providers, others) {
   )
 }
 
-/**
- * Pick a service on the form: its only server; with several, the one already
- * there when it is one of them, else none until the person picks one. «Other
- * server» keeps an address of the company's own, or takes the only one the
- * site allows (`others`).
- */
+/** Pick a service on the form: its only server; with several, the one already there when it is one of them, else none until the person picks one. */
 export function chooseProvider(form, key, providers, others = null) {
   form.provider = key || ''
   if (form.provider === OTHER_SERVER) {
@@ -521,15 +491,7 @@ export function chooseProvider(form, key, providers, others = null) {
   return form
 }
 
-// --- the edit form ---------------------------------------------------------
-
-/**
- * Editable copy of a connector (or defaults for a new one of `type`).
- * `providers`: the built-in mail services (overview.mail_providers).
- * `preset`: { provider, server, account } for a new mailbox opened from a
- * link (the owner's assistant sends one with the service already chosen).
- * `others`: the servers of the company's own the site allows.
- */
+/** Editable copy of a connector (or defaults for a new one of `type`). */
 export function formFromConnector(
   conn,
   type = 'Paperless',
@@ -650,8 +612,6 @@ export function saveValues(form) {
   }
   return values
 }
-
-// --- OCR -------------------------------------------------------------------
 
 /** The OCR task state as one phrase and a tone (busy / done / error). */
 export function ocrStep(task) {

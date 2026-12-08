@@ -1,16 +1,7 @@
 # Copyright (c) 2026, Frappe Technologies Pvt. Ltd. and contributors
 # For license information, please see license.txt
 
-"""What happens after someone submits a CRM form.
-
-`stamp` runs in the record's before_insert (inside `enrich_form_submission`) and
-`apply` in its after_insert, both only for web-form submissions. Everything here
-reuses the owning system's own actions: assignment goes through the record's
-owner field (the controller assigns and the ToDo hook notifies), follow-ups through
-doco_marketing's campaign engine (which applies suppression/consent at enroll and
-send time), consent through its ledger, attribution through its touchpoints.
-None of it may block the visitor's submission: a failing side effect is logged.
-"""
+"""What happens after someone submits a CRM form."""
 
 import json
 
@@ -84,8 +75,7 @@ def stamp(doc, form) -> None:
 
 
 def apply(doc) -> dict:
-	"""after_insert: timeline note, attribution, consent, follow-up, watchers.
-	Returns what it did (the test run shows this to the author)."""
+	"""after_insert: timeline note, attribution, consent, follow-up, watchers."""
 	form = submitting_form()
 	if not form or form.doc_type != doc.doctype:
 		return {}
@@ -119,8 +109,7 @@ def _safe(what, fn, *args):
 
 
 def _add_intake_comment(doc, form, utm) -> str:
-	"""A timeline note so whoever opens the record sees where it came from and the
-	visitor's own words, without hunting through fields."""
+	"""A timeline note so whoever opens the record sees where it came from and the visitor's own words, without hunting through fields."""
 	parts = [_("Submitted through the form «{0}».").format(escape_html(form.title or form.name))]
 	message = doc.get("crm_form_message")
 	if message:
@@ -157,8 +146,7 @@ def _record_touchpoint(doc, form, utm) -> str:
 
 
 def _log_consent(doc, form, settings) -> str | None:
-	"""The visitor ticked the opt-in: record an Explicit WhatsApp grant in the
-	consent ledger, with the exact text they agreed to."""
+	"""The visitor ticked the opt-in: record an Explicit WhatsApp grant in the consent ledger, with the exact text they agreed to."""
 	party = (doc.get("mobile_no") or doc.get("phone") or "").strip()
 	if not party:
 		return None
@@ -176,9 +164,7 @@ def _log_consent(doc, form, settings) -> str | None:
 
 
 def _enroll(doc, campaign) -> str | None:
-	"""Start the chosen follow-up through the campaign engine — it records a
-	suppressed target as Suppressed and dedups active enrollments; its sends
-	apply suppression and consent again at send time."""
+	"""Start the chosen follow-up through the campaign engine — it records a suppressed target as Suppressed and dedups active enrollments; its sends apply suppression and consent again at send time."""
 	if not frappe.db.exists("CRM Campaign", campaign):
 		return None
 	from doco_marketing.services import campaign_engine
@@ -216,9 +202,7 @@ def _notify_watchers(doc, form, users) -> list[str]:
 
 
 def assignment_actor(lang: str | None = None) -> str | None:
-	"""Who to credit in the assignee's notification when a form submission assigns a
-	record: the form, not the anonymous visitor. In ``lang``, the assignee's language: the
-	visitor's session language is not the reader's."""
+	"""Who to credit in the assignee's notification when a form submission assigns a record: the form, not the anonymous visitor."""
 	if not frappe.flags.get("in_web_form"):
 		return None
 	form = submitting_form()

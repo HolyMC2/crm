@@ -1,9 +1,4 @@
-"""After a customer writes: note the time and the start of the wait, reopen a closed
-conversation, wake a snoozed one, answer outside office hours and assign an unowned
-conversation. Runs in a short job
-queued once the message commits, so channel ingest never waits on it or on the queue,
-a rolled-back ingest queues nothing, and a failure here never loses the message.
-"""
+"""After a customer writes: note the time and the start of the wait, reopen a closed conversation, wake a snoozed one, answer outside office hours and assign an unowned conversation."""
 
 from datetime import timedelta
 from functools import partial
@@ -119,8 +114,7 @@ def send_away(conversation, settings, message_key):
 
 
 def reopen(conversation, message_key):
-	"""A closed conversation the customer writes in again goes back to the person who had
-	it when they can still answer it, otherwise to «Sin asignar»."""
+	"""A closed conversation the customer writes in again goes back to the person who had it when they can still answer it, otherwise to «Sin asignar»."""
 	from crm.api import conversation_threads as threads
 	from crm.api import conversations as control
 

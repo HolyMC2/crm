@@ -51,8 +51,7 @@ export function avisosLine(vista) {
   return 'Apagados'
 }
 
-/** What the file picker accepts: the formats the server reads today (a phone's
- *  picker greys out anything else). */
+/** What the file picker accepts: the formats the server reads today (a phone's picker greys out anything else). */
 export function acceptFormats(formatos) {
   return (
     formatos || ['.pdf', '.csv', '.xlsx', '.zip', '.rar', '.7z', '.xml']
@@ -73,8 +72,7 @@ export function canalValues(form) {
   }
 }
 
-/** A mailbox whose mail service Muelle does not know: the owner names the
- *  server that checks the signature of the mail it receives. */
+/** A mailbox whose mail service Muelle does not know: the owner names the server that checks the signature of the mail it receives. */
 export function needsServer(buzones, key) {
   const b = (buzones || []).find((x) => buzonKey(x) === key)
   return !!b && b.firma === false

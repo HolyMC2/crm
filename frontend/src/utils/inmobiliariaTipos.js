@@ -142,12 +142,7 @@ export function deskTipo(url) {
     : ''
 }
 
-/**
- * The record screen behind a Desk form address (`/desk/<doctype>/<name>`)
- * when its doctype has one, as a router path; '' for any other address (a
- * list, a new form, another doctype). Routine work never sends a worker to
- * Desk for a record the shell opens.
- */
+/** The record screen behind a Desk form address (`/desk/<doctype>/<name>`) when its doctype has one, as a router path; '' for any other address (a list, a new form, another doctype). */
 export function fichaFromDesk(url) {
   const tipo = deskTipo(url)
   const match = /^\/(?:desk|app)\/[a-z0-9-]+\/([^/?#]+)\/?(?:[?#]|$)/.exec(

@@ -82,8 +82,8 @@ import {
   startAvisosLive,
 } from '@/composables/useAvisos'
 
-// The Avisos entry of the shell (spec §1.1): desktop rail bell with the
-// slide-over, phone header bell that opens the /avisos page.
+// The Avisos entry of the shell: desktop rail bell with the slide-over,
+// phone header bell that opens the /avisos page.
 const props = defineProps({
   rail: Boolean,
   /** In the desktop's top bar (ShellTopBar): a small icon, the panel at the right. */
@@ -97,7 +97,7 @@ const VentasNotifications = defineAsyncComponent(
   afterWholeDictionary(() => import('@/components/Notifications.vue')),
 )
 // Ventas' panel (calendar reminders) mounts after the first page is up, or at
-// once when the bell is opened sooner (SPEC §4 first-route budget).
+// once when the bell is opened sooner.
 const notificationsReady = ref(false)
 
 const router = useRouter()

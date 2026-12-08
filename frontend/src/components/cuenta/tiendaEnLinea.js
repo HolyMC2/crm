@@ -29,12 +29,7 @@ export function addressOff(answer) {
   )
 }
 
-/**
- * What the address part shows from Boat's state answer (doco passes it on in
- * its readiness): the address and its chip, the sentence under it, and whether
- * the owner can choose one now. A refusal (Boat's flag off, a site that does
- * not use it) hides the block.
- */
+/** What the address part shows from Boat's state answer (doco passes it on in its readiness): the address and its chip, the sentence under it, and whether the owner can choose one now. */
 export function addressView(answer) {
   if (!answer || answer.ok !== true)
     return addressOff(answer) ? { hidden: true } : null
@@ -80,11 +75,7 @@ export function addressView(answer) {
   }
 }
 
-/**
- * The name as the owner types it, close to what Boat takes: lower case,
- * without accents, a space or an underscore as a hyphen. Anything else stays
- * for Boat to judge, so its sentence explains it.
- */
+/** The name as the owner types it, close to what Boat takes: lower case, without accents, a space or an underscore as a hyphen. */
 export function typedName(value, zone = '') {
   let name = String(value ?? '')
     .normalize('NFD')
@@ -162,11 +153,7 @@ export function checklistRows(answer) {
     }))
 }
 
-/**
- * What «Enciende tu tienda» says instead of its steps: nothing when the online
- * store is not on in Muelle (the address part says it once, with «Ver
- * complementos»); else doco's sentence and its way there.
- */
+/** What «Enciende tu tienda» says instead of its steps: nothing when the online store is not on in Muelle (the address part says it once, with «Ver complementos»); else doco's sentence and its way there. */
 export function checklistBlock(answer) {
   const blocked = answer?.blocked
   if (!blocked || typeof blocked.message !== 'string' || !blocked.message)
@@ -175,10 +162,7 @@ export function checklistBlock(answer) {
   return { hidden: false, text: blocked.message, next: blocked.next || '' }
 }
 
-/**
- * Whether «Encender tienda» can be tapped, and the sentence beside it when it
- * cannot (a disabled control always says why).
- */
+/** Whether «Encender tienda» can be tapped, and the sentence beside it when it cannot (a disabled control always says why). */
 export function turnOnView(answer) {
   if (!answer || answer.ok === undefined) return null
   if (answer.on) return { on: true, can: false, reason: '' }
@@ -215,11 +199,7 @@ export function turnOnRefusal(answer) {
   }
 }
 
-/**
- * «Cupones en la tienda en línea» from doco's answer: null (no row) without a
- * shop or an answer; else whether it is on and whether this person may change
- * it. An older answer without `on` reads as on, like the cell.
- */
+/** «Cupones en la tienda en línea» from doco's answer: null (no row) without a shop or an answer; else whether it is on and whether this person may change it. */
 export function couponsView(answer) {
   if (!answer || typeof answer !== 'object' || !answer.profile) return null
   return { on: answer.on !== false, canChange: answer.can_change === true }

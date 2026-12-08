@@ -1,24 +1,4 @@
-"""Resultados: the owner's numbers for a period, each one opening its records.
-
-Resultados owns no records; the only thing it writes is the caller's own
-choice of the view it opens on, a user default that follows them to every
-device. The views themselves are Tableros (doco docs/TABLEROS.md): Muelle's
-built-in ones (the frontend's resultados/vistas.js) lay these cards out, and
-the person's own are Tablero documents. The cards come from the apps
-that own the numbers through the `muelle_resultados_cards` hook: each dotted
-path is one card (its function name is the card key) and returns a card, a card
-blocked with its reason, or None when the card does not apply to the caller.
-Mercado provides Ventas, Margen, Efectivo and Por cobrar; Taller provides
-Reparaciones. This module composes them: one try/except per card (a failing
-card shows its own retry, never takes the board down) and a per-user cache
-keyed by the query and a generation counter that a submitted or cancelled
-sale, cash closing or repair order moves after commit.
-
-Hoy reads the Ventas card for today through `board` (crm.api.hoy._sales_today:
-value, prev, facts, attention, drill), so a change to that card's shape is a
-change to Hoy too. Nobody the owner keeps the money from (crm.api.money) opens
-Resultados, nor Hoy's card.
-"""
+"""Resultados: the owner's numbers for a period, each one opening its records."""
 
 import re
 
@@ -97,8 +77,7 @@ def _iso(value):
 
 
 def query(periodo=None, compara=None, empresa=None, tienda=None, desde=None, hasta=None):
-	"""The normalised board query; unknown values fall back to Mes vs. anterior.
-	Rango carries `desde`/`hasta` (ordered); without both it is Mes."""
+	"""The normalised board query; unknown values fall back to Mes vs."""
 	q = {
 		"periodo": periodo if periodo in PERIODOS else "mes",
 		"compara": compara if compara in COMPARAS else "anterior",
@@ -143,8 +122,7 @@ def saved_vista(user=None):
 
 
 def tableros_on():
-	"""The person's own views need doco's Tableros; without it only the
-	built-in ones show."""
+	"""The person's own views need doco's Tableros; without it only the built-in ones show."""
 	return "doco" in frappe.get_installed_apps() and bool(frappe.db.exists("DocType", "Tablero"))
 
 
@@ -175,8 +153,7 @@ def _call(key, path, ctx):
 
 
 def get_capabilities():
-	"""Shell boot: permission checks only, no numbers. None when no app
-	provides a card (neither Mercado nor Taller installed)."""
+	"""Shell boot: permission checks only, no numbers."""
 	providers = _providers()
 	if not providers:
 		return None
@@ -233,9 +210,7 @@ def board(
 	desde: str | None = None,
 	hasta: str | None = None,
 ):
-	"""Every card the caller may see for the query, in board order. `card`
-	reloads one card (its retry). A card the caller may not see is absent or
-	blocked with its reason; it is never a zero."""
+	"""Every card the caller may see for the query, in board order."""
 	_require_user()
 	user = frappe.session.user
 	q = query(periodo, compara, empresa, tienda, desde, hasta)
@@ -275,8 +250,7 @@ def board(
 
 @frappe.whitelist(methods=["POST"])
 def save_vista(vista: str | None = None):
-	"""The view the caller opens Resultados on, on every device. Only their
-	user default changes; an empty one goes back to Muelle's default."""
+	"""The view the caller opens Resultados on, on every device."""
 	_require_user()
 	clean = clean_vista(vista)
 	if clean:
@@ -306,8 +280,7 @@ def documents(
 	desde: str | None = None,
 	hasta: str | None = None,
 ):
-	"""The records behind a card for the same query (Mercado's lens), limited
-	to what the caller may read."""
+	"""The records behind a card for the same query (Mercado's lens), limited to what the caller may read."""
 	_require_user()
 	q = query(periodo, compara, empresa, tienda, desde, hasta)
 	ctx = {"user": frappe.session.user, "tipo": _text(tipo), **q}
@@ -318,9 +291,7 @@ def documents(
 
 @frappe.whitelist(methods=["GET", "POST"])
 def document(doctype: str, name: str):
-	"""One ticket or cash closing of the lens; the document's own read
-	permission decides. A ticket also carries its customer, its CFDI and what
-	other apps say about it (crm.api.resultados_ticket)."""
+	"""One ticket or cash closing of the lens; the document's own read permission decides."""
 	_require_user()
 	doctype, name = _text(doctype), str(name or "")[:MAX_TEXT]
 	from crm.api.resultados_ticket import compose

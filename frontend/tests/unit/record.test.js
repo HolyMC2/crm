@@ -247,9 +247,8 @@ vi.mock('@/utils/crmCapabilities', async () => {
   return { addonAvailable: ref(true) }
 })
 
-// CRM-S5.3: the record on screen declares its actions once; Ctrl+K lists them
-// first and the keyed ones are page keys, listed in Alt+H «En esta página»
-// only while the record is mounted.
+// Ctrl+K lists them first and the keyed ones are page keys, listed in Alt+H
+// «En esta página» only while the record is mounted.
 describe('recordActions', () => {
   beforeAll(() => useStubs('recordActions'))
 
@@ -2247,8 +2246,8 @@ describe('rewriteMenu', () => {
   })
 })
 
-// Duplicate-merge toast summary (spec 4.3b). Pure formatting — mirrors the backend
-// artifact keys returned by services/merge.py :: merge_conversation.
+// Duplicate-merge toast summary. Pure formatting — mirrors the backend artifact
+// keys returned by services/merge.py :: merge_conversation.
 describe('mergeSummary', () => {
   beforeAll(() => useStubs('mergeSummary'))
 

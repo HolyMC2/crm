@@ -114,9 +114,9 @@ const ConversationWorkspace = defineAsyncComponent({
   },
   delay: 200,
 })
-// «Por aprobar» (CRM-S3.4, D4): WhatsApp messages waiting for a person's approval
-// are a filter of the Inbox, not a separate list. The standalone page stays for
-// Pendientes › Por aprobar links.
+// «Por aprobar»: WhatsApp messages waiting for a person's approval are a filter
+// of the Inbox, not a separate list. The standalone page stays for Pendientes ›
+// Por aprobar links.
 const WhatsAppReviewQueue = defineAsyncComponent({
   loader: () => import('@/pages/WhatsAppQueue.vue'),
   loadingComponent: { render: () => h(PaneState, { state: 'loading' }) },
@@ -139,9 +139,9 @@ const returnLabel = computed(() =>
     ? route.query.return_label.slice(0, 40)
     : __('previous screen'),
 )
-// Default space is "Negocios y actividad" (Marco 2026-09-15). The native
-// conversation queue opens only when asked for (?workspace=conversations) or
-// when a conversation deep link is present.
+// Default space is "Negocios y actividad". The native conversation queue
+// opens only when asked for (?workspace=conversations) or when a
+// conversation deep link is present.
 const space = computed(() => inboxSpace(route.query, addonAvailable.value))
 function selectWorkspace(next) {
   if (pending.value) return

@@ -2,7 +2,6 @@
 // Audit espresso v1 -> v2 token state per file, using frappe-ui's own tables.
 //
 // WHY THIS IS NOT A SIMPLE GREP
-// -----------------------------
 // The v2 colour rename table has an OVERLAPPING domain and range: it maps
 // `outline-amber-2 -> outline-amber-3`, but `outline-amber-3` is itself a key
 // (-> `outline-amber-4`). So a renumbered name can mean either "not yet
@@ -83,9 +82,8 @@ const DRIFTED = {
 // replaced. Measured in OKLCH against both compiled bundles.
 //
 // This does NOT extend to `surface` accents -- there the codemod's 5->7, 6->8,
-// 7->9 is already value-exact (surface-red-7 lands d0.0002 from v1's
-// surface-red-5's colour), so "correct every accent ramp one step darker" would
-// break tokens the codemod gets right. Three families, three behaviours:
+// 7->9 is already value-exact, so "correct every accent ramp one step darker"
+// would break tokens the codemod gets right. Three families, three behaviours:
 // ink and outline need correcting, surface and both gray ramps do not.
 //
 // Use these instead of COLOR_TOKEN_RENAMES[tok] when converting.

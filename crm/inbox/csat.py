@@ -1,9 +1,4 @@
-"""Satisfaction ratings: when a conversation closes, the customer gets one link to rate it.
-
-The link carries a random token; only its hash is stored. The first answer counts and
-the link stops working after CRM Inbox Settings → csat_valid_days. A conversation that
-closes again within a day does not ask the same customer twice.
-"""
+"""Satisfaction ratings: when a conversation closes, the customer gets one link to rate it."""
 
 import hashlib
 import json

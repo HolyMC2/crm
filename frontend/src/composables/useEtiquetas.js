@@ -33,8 +33,6 @@ export function problemText(error) {
   return text || 'Algo falló. Vuelve a intentar.'
 }
 
-// ── states ────────────────────────────────────────────────────────────
-
 // What the browser can know about a print, in the worker's words.
 const STATES = {
   Draft: { label: 'Sin imprimir', tone: 'neutral' },
@@ -66,8 +64,6 @@ export function labelsText(count) {
   const n = Number(count) || 0
   return n === 1 ? '1 etiqueta' : `${n.toLocaleString('es-MX')} etiquetas`
 }
-
-// ── layouts ───────────────────────────────────────────────────────────
 
 const KINDS = [
   { kind: 'size', title: 'Medidas', hint: 'Elige qué lleva cada etiqueta' },
@@ -111,8 +107,6 @@ export function findLayout(key, layouts = [], limits) {
   )
 }
 
-// ── measured labels (`custom:<w>x<h>`) ────────────────────────────────
-
 const CUSTOM = /^custom:(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$/
 const LIMITS = { min: 10, max: 300 }
 
@@ -152,8 +146,6 @@ export function customLayout(key, limits = LIMITS) {
   }
 }
 
-// ── what a size's label carries ───────────────────────────────────────
-
 export const NAME_SIZES = [
   { value: 's', label: 'Chico' },
   { value: 'm', label: 'Normal' },
@@ -191,11 +183,7 @@ function oneOf(value, options, fallback) {
   return options.some((option) => option.value === value) ? value : fallback
 }
 
-/**
- * A design as the server reads it: known parts in reading order (none falls
- * back to the default set), options it knows, the texts cut to their length.
- * `meta` is bootstrap's `design` ({ parts, default, text_max, shop_max }).
- */
+/** A design as the server reads it: known parts in reading order (none falls back to the default set), options it knows, the texts cut to their length. */
 export function cleanDesign(value, meta = {}) {
   const source = Array.isArray(value) ? { parts: value } : value || {}
   const order = (meta.parts || []).map((part) => part.key)
@@ -219,11 +207,7 @@ export function partsText(design, fields = []) {
   return partNames(design, fields).join(', ')
 }
 
-/**
- * The design's parts for a one-glance line on a phone: the first `max` and
- * how many more («Tienda, Nombre, Precio y 4 más»). The whole list lives in
- * the design sheet.
- */
+/** The design's parts for a one-glance line on a phone: the first `max` and how many more («Tienda, Nombre, Precio y 4 más»). */
 export function partsSummary(design, fields = [], max = 3) {
   const names = partNames(design, fields)
   if (names.length <= 1) return names.join('')
@@ -237,17 +221,12 @@ function partNames(design, fields) {
   return (design?.parts || []).map((key) => names.get(key) || key)
 }
 
-// ── rows ──────────────────────────────────────────────────────────────
-
 /** A row's identity in the list: an item, or one serial / lote of it. */
 export function rowKey(row) {
   return [row.item_code, row.serial_no || '', row.batch_no || ''].join('|')
 }
 
-/**
- * Adds rows to the list: the same product (or unit) adds its copies to the
- * one already there instead of a second line. A serial is always one label.
- */
+/** Adds rows to the list: the same product (or unit) adds its copies to the one already there instead of a second line. */
 export function mergeRows(current = [], incoming = []) {
   const out = current.map((row) => ({ ...row }))
   const index = new Map(out.map((row, i) => [rowKey(row), i]))
@@ -313,8 +292,6 @@ export function printLabel(rows = []) {
   return total ? `Imprimir ${labelsText(total)}` : 'Imprimir'
 }
 
-// ── where the labels come from ────────────────────────────────────────
-
 export const SOURCES = [
   {
     key: 'recibido',
@@ -342,11 +319,7 @@ export const SOURCES = [
   },
 ]
 
-/**
- * Codes pasted from a sheet or a message, one per line, a count after the
- * code when it has one («750123 3», «A-1<tab>x2»): `[{ code, qty }]`, the
- * same code once with its copies added up.
- */
+/** Codes pasted from a sheet or a message, one per line, a count after the code when it has one («750123 3», «A-1<tab>x2»): `[{ code, qty }]`, the same code once with its copies added up. */
 export function parsePasted(text = '') {
   const counts = new Map()
   const add = (code, qty = 1) =>
@@ -372,12 +345,7 @@ export function parsePasted(text = '') {
   return [...counts].map(([code, qty]) => ({ code, qty }))
 }
 
-/**
- * What the search panel shows for the text typed: `idle` (nothing typed),
- * `results`, `searching` (the debounced search has not answered this text
- * yet) or `none` (it answered this text with nothing). «No product» is only
- * said for a search that finished.
- */
+/** What the search panel shows for the text typed: `idle` (nothing typed), `results`, `searching` (the debounced search has not answered this text yet) or `none` (it answered this text with nothing). */
 export function searchState({
   query = '',
   answered = '',
@@ -391,15 +359,7 @@ export function searchState({
   return 'none'
 }
 
-/**
- * Whether the drawing on the stage is of something else than the list: the
- * sample while products are listed, products after the list was emptied,
- * or another product where the one on the stage should be. Until the next
- * drawing lands the stage says it is drawing instead.
- * `drawn` is the row keys of the drawing (`[]`: the sample; `null`: nothing
- * drawn yet), `offset` where it starts in the list, `index` the row on the
- * stage.
- */
+/** Whether the drawing on the stage is of something else than the list: the sample while products are listed, products after the list was emptied, or another product where the one on the stage should be. */
 export function previewStale({
   drawn = null,
   rows = [],
@@ -415,12 +375,7 @@ export function previewStale({
   return !row || drawn[index - offset] !== rowKey(row)
 }
 
-/**
- * Whether a row is out of sight in its scroller: above the top or under
- * the bottom of what shows, the scroll padding (the sticky header and the
- * print bar) taken off. `row` and `view` are client rects; null when the
- * scroller has no size to tell (not laid out).
- */
+/** Whether a row is out of sight in its scroller: above the top or under the bottom of what shows, the scroll padding (the sticky header and the print bar) taken off. */
 export function rowHidden({ row, view, padTop = 0, padBottom = 0 } = {}) {
   if (!row || !view || !(view.bottom - view.top > 0)) return null
   const top = view.top + padTop
@@ -428,21 +383,14 @@ export function rowHidden({ row, view, padTop = 0, padBottom = 0 } = {}) {
   return row.top < top - 0.5 || row.bottom > bottom + 0.5
 }
 
-/**
- * Where the page opens: at the top, unless the worker comes back (the
- * browser's back) to the history entry the kept scroll was left from.
- * `saved` is `{ at, top }`; `state` is `history.state`.
- */
+/** Where the page opens: at the top, unless the worker comes back (the browser's back) to the history entry the kept scroll was left from. */
 export function keptScroll(saved, state) {
   if (!saved || !state || state.position == null) return 0
   if (saved.at !== state.position || !state.forward) return 0
   return Math.max(0, Number(saved.top) || 0)
 }
 
-/**
- * The page's query → what to load first: `?codigos=A,B` (a selection, a
- * product), `?desde=Purchase Receipt:MAT-PRE-1` (a document) or nothing.
- */
+/** The page's query → what to load first: `?codigos=A,B` (a selection, a product), `?desde=Purchase Receipt:MAT-PRE-1` (a document) or nothing. */
 export function startFrom(query = {}) {
   const desde = String(query.desde || '')
   const at = desde.indexOf(':')
@@ -464,20 +412,9 @@ export function startFrom(query = {}) {
   }
 }
 
-// ── printing ──────────────────────────────────────────────────────────
-
 const PRINT_FRAME = 'data-etq-print-frame'
 
-/**
- * Prints an HTML document from a hidden frame (no pop-up for a blocker to
- * stop). Resolves `{ ok: true }` once the print dialog closed, or
- * `{ ok: false, reason }` when this browser cannot print.
- *
- * The frame stays until the next print. Chromium's «Print using system
- * dialog» closes its preview first (print() returns, afterprint fires) and
- * then opens the system dialog for the same frame; removing the frame then
- * closes that dialog.
- */
+/** Prints an HTML document from a hidden frame (no pop-up for a blocker to stop). */
 export function printHtml(html, { doc = globalThis.document } = {}) {
   return new Promise((resolve) => {
     if (!doc?.body) {
@@ -560,10 +497,7 @@ export function pdfFile(base64, filename = 'etiquetas.pdf') {
   return new File([bytes], filename, { type: 'application/pdf' })
 }
 
-/**
- * Hands the PDF on: a phone shares it (to the label printer's app, WhatsApp,
- * Drive), a computer saves it. `'shared' | 'saved' | 'cancelled'`.
- */
+/** Hands the PDF on: a phone shares it (to the label printer's app, WhatsApp, Drive), a computer saves it. */
 export async function sendPdf(
   file,
   { share = false, nav = globalThis.navigator } = {},
@@ -579,8 +513,6 @@ export async function sendPdf(
   saveFile(file, file.name)
   return 'saved'
 }
-
-// ── remembered choices ────────────────────────────────────────────────
 
 const LAYOUT_KEY = 'muelle:etiquetas:plantilla'
 const DESIGN_KEY = 'muelle:etiquetas:diseno'

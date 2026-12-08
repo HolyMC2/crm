@@ -887,9 +887,8 @@ describe('agendaGrid', () => {
   })
 })
 
-// Phone all-day lanes (polish walk 2026-10-13, row T3): task bars were 20 px tall
-// at 390 px. With `compact` they are 44 px tap targets in 46 px lanes; desktop
-// keeps its 24 px lanes.
+// Phone all-day lanes: task bars were 20 px tall at 390 px. With `compact` they
+// are 44 px tap targets in 46 px lanes; desktop keeps its 24 px lanes.
 describe('agendaTimeGridCompact', () => {
   beforeAll(() => useStubs('agendaTimeGridCompact'))
 

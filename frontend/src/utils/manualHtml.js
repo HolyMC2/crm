@@ -117,8 +117,8 @@ export function articleHtml(html) {
   if (!html || typeof html !== 'string') return ''
   const fragment = DOMPurify.sanitize(html, {
     FORBID_TAGS,
-    // No class or id (review XSS-1): the app's own CSS would make a link an
-    // invisible full-screen trap, and an id can clobber the page.
+    // No class or id: the app's own CSS would make a link an invisible
+    // full-screen trap, and an id can clobber the page.
     FORBID_ATTR: [
       'srcset',
       'formaction',

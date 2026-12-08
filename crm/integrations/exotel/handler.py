@@ -69,8 +69,7 @@ def handle_request(**kwargs):
 
 
 def exotel_call_recipients(call_payload) -> list[str]:
-	"""Users handling this call: the Exotel agent, the call log's caller/receiver and
-	the telephony agent whose phone Exotel dialed. Never every desk user."""
+	"""Users handling this call: the Exotel agent, the call log's caller/receiver and the telephony agent whose phone Exotel dialed."""
 	candidates = [call_payload.get("AgentEmail")]
 	call_sid = call_payload.get("CallSid")
 	if call_sid:

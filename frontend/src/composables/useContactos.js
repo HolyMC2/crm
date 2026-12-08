@@ -80,10 +80,7 @@ export function contactosReadKey(method, args = {}) {
 }
 const BOOT_FRESH_MS = 60_000
 const RECORD_FRESH_MS = 15_000
-/**
- * A record DTO: one shared request with a hover prefetch, and a copy under
- * 15 s old is used as is (writes clear the cache; versions still guard saves).
- */
+/** A record DTO: one shared request with a hover prefetch, and a copy under 15 s old is used as is (writes clear the cache; versions still guard saves). */
 export function readRecord(ref, { fresh = false } = {}) {
   const args = { source: ref.source, name: ref.name }
   const key = contactosReadKey('get_record', args)

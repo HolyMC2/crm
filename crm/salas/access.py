@@ -1,13 +1,4 @@
-"""Who may read a room: an active member who can also read the record the room is about.
-
-Both halves always hold. Leaving a room, or losing read on its record (a reassigned order, a
-narrowed role), closes the room to that person at once, for its messages and files too: the
-hooks below are the doctypes' `has_permission`, and a room's files are attached to the Sala, so
-Frappe's File permission asks the same question.
-
-`permission_query_conditions` keeps lists to the caller's rooms (membership only: a record's
-read rule is not SQL); every crm.salas API also checks the record.
-"""
+"""Who may read a room: an active member who can also read the record the room is about."""
 
 import frappe
 from frappe import _
@@ -112,9 +103,6 @@ def is_room_admin(room, user):
 def manages(room, user):
 	"""May add and remove other people: a room admin or the site's owner role."""
 	return _privileged(user) or is_room_admin(room, user) or "System Manager" in frappe.get_roles(user)
-
-
-# ── doctype hooks ────────────────────────────────────────────────────────────
 
 
 def room_permission(doc, ptype=None, user=None, debug=False):

@@ -590,8 +590,6 @@ describe('agendaPage', () => {
       }
     })
 
-    // --- review 2026-10-05: edits keep what the worker did not change -----------------
-
     const DETAIL = {
       ...event('EV-1', '2026-10-07T16:00:00Z', '2026-10-07T17:00:00Z'),
       source: 'Event',
@@ -805,8 +803,6 @@ describe('agendaPage', () => {
       expect(crm.getAttribute('href')).toBe('/crm/deals/D-1')
     })
 
-    // --- month view (10-08) ------------------------------------------------------------
-
     it('draws the month from one query and drags a chip to another day', async () => {
       await mountAt('/agenda?view=month&date=2026-10-07')
       const queries = calls.filter(([m]) => m.endsWith('.query'))
@@ -883,7 +879,7 @@ describe('agendaPage', () => {
 
     it('on a phone the drawer lists the views and the title opens a month strip', async () => {
       // a picked month opens on its 1st and the current month on today: pin the clock so
-      // December is not «now» (on 2026-12-02 the pick went to today and the test broke)
+      // December is not «now»
       vi.useFakeTimers({
         toFake: ['Date'],
         now: new Date('2026-10-15T18:00:00Z'),
@@ -1070,8 +1066,6 @@ describe('agendaPage', () => {
       expect(root.querySelector('[data-event-id="PA-1"]')).not.toBeNull()
     })
 
-    // --- calendar-style interactions (10-12) ------------------------------------------
-
     it('drag-selects a time range, draws it in the calendar color and saves from the quick card', async () => {
       await mountAt('/agenda?view=week&date=2026-10-07')
       grid()
@@ -1228,14 +1222,10 @@ describe('agendaPage', () => {
       })
     })
 
-    // --- Shell-S7 polish 2026-10-28: the chain from an event to its next step --------
-
     it('a phone «+» opens the quick sheet on the viewed day, past what is busy', async () => {
       window.innerWidth = 390
       window.dispatchEvent(new Event('resize'))
       await mountAt('/agenda?view=day&date=2026-10-07')
-      // EV-1 takes 10:00–11:00 (Mexico City); 9:00 on another day would clash at
-      // 9:30 with a 60-minute default, so the guess moves to 11:00.
       handler = ((base) => (method, args) =>
         method.endsWith('.query')
           ? {

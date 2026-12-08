@@ -1,9 +1,4 @@
-"""Count a real local native call, never remote HTTP. Not an application hook.
-
-Use only in a single-thread disposable bench command, outside fixture test mode.
-The framework Recorder records raw SQL/parameters; this narrower diagnostic
-deliberately retains only keyed query-shape fingerprints and aggregate timings.
-"""
+"""Count a real local native call, never remote HTTP. Not an application hook."""
 
 import hashlib
 import hmac

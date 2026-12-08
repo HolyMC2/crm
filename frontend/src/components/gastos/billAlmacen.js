@@ -48,13 +48,7 @@ export function inboundState(inbound) {
   return inbound.verified ? tr('Verified, to put away') : tr('To verify')
 }
 
-/**
- * The rows of «En el almacén», in the order the work happens: receive (or the
- * receiving already started), the receipts that brought the goods, Escáner's
- * open tasks, the prices (`prices`: the Precios link, before the labels that
- * print them), then labels. Each row is
- * { key, icon, title, subtitle, href?, to?, action?, reason? }.
- */
+/** The rows of «En el almacén», in the order the work happens: receive (or the receiving already started), the receipts that brought the goods, Escáner's open tasks, the prices (`prices`: the Precios link, before the labels that print them), then labels. */
 export function warehouseRows(
   data,
   { bill, back, labels = false, prices = '' } = {},
@@ -162,10 +156,7 @@ export function warehouseRows(
   return rows
 }
 
-/**
- * «Revisar precios»: what the document's products cost against what they sell
- * for, in Productos › Precios (`to` from preciosHref, with the way back).
- */
+/** «Revisar precios»: what the document's products cost against what they sell for, in Productos › Precios (`to` from preciosHref, with the way back). */
 export function pricesRow(to) {
   return {
     key: 'precios',

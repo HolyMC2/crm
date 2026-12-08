@@ -1,9 +1,9 @@
-// Intent → action-chip mapping (IntentChips.vue, spec 5.3). Pure + dependency-free
-// so it unit-tests without a component mount or an i18n catalog. The backend
+// Intent → action-chip mapping. Pure + dependency-free so it unit-tests without a
+// component mount or an i18n catalog. The backend
 // (doco_marketing.api.intent.detect_intent) returns {intent, confidence, label};
-// this decides WHICH single chip — if any — the composer surfaces, and which
-// event it emits when tapped. Chips never send: the event opens an existing
-// surface or prefills the composer (send stays human).
+// this decides WHICH single chip — if any — the composer surfaces, and which event
+// it emits when tapped. Chips never send: the event opens an existing surface or
+// prefills the composer (send stays human).
 //
 // Confidence gate: below MIN_CONFIDENCE nothing renders (avoid nagging the
 // operator with a low-signal guess). 'otro' and unrecognized intents map to
@@ -13,7 +13,7 @@
 
 export const MIN_CONFIDENCE = 0.6
 
-// intent → chip descriptor. Order of keys mirrors spec 5.3.
+// intent → chip descriptor.
 export const INTENT_CHIPS = {
   pago: { icon: '💳', event: 'cobrar', label: 'Cobrar' },
   factura: { icon: '🧾', event: 'factura', label: 'Facturar' },

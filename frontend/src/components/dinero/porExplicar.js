@@ -87,11 +87,7 @@ export function whyText(guess, names) {
   }
 }
 
-/**
- * A card charge with no guess, whose purchase tickets all name the same account (their
- * store's memory, crm docs/DINERO_EN_ORDEN.md §3f): that account is its answer.
- * `tickets`: {movement: ticket}. → {kind, account, why: 'ticket', store} or null.
- */
+/** A card charge with no guess, whose purchase tickets all name the same account (their store's memory, crm docs/DINERO_EN_ORDEN.md §3f): that account is its answer. */
 export function ticketGuess(group, tickets, choices) {
   if (!group || group.guess || group.direction !== 'Withdrawal') return null
   const found = (group.rows || []).map((r) => tickets?.[r.name])
@@ -142,8 +138,7 @@ export function netOf(group) {
   )
 }
 
-/** {ledger: {label, balance, card}} of the own-money accounts the page knows a balance of:
- * the bank and card accounts (crm Bancos, a card's as what is owed) and the cash. */
+/** {ledger: {label, balance, card}} of the own-money accounts the page knows a balance of: the bank and card accounts (crm Bancos, a card's as what is owed) and the cash. */
 export function ownBalances(cards, efectivo) {
   const out = new Map()
   for (const c of cards || []) {
@@ -165,8 +160,7 @@ export function ownBalances(cards, efectivo) {
   return out
 }
 
-/** What one answer does in the books, in the person's words: the sentence, then where the
- * other own account lands, then the rows left for later. `done` says it in the past. */
+/** What one answer does in the books, in the person's words: the sentence, then where the other own account lands, then the rows left for later. */
 export function effectLines(group, kind, account, ctx = {}, done = false) {
   if (!group || !kind) return []
   const fmt = ctx.fmt || ((n) => String(n))
@@ -221,9 +215,7 @@ export function effectLines(group, kind, account, ctx = {}, done = false) {
   return lines.filter(Boolean)
 }
 
-/** One account against its bank: the difference today and where it lands once everything
- * waiting on it is explained. `card` is crm Bancos' account (null when unknown), `waiting`
- * the page's {count, net} (net as the ledger moves). */
+/** One account against its bank: the difference today and where it lands once everything waiting on it is explained. */
 export function accountState(card, waiting, fmt) {
   const count = Number(waiting?.count || 0)
   const n = countText(count)
@@ -261,8 +253,7 @@ export function accountState(card, waiting, fmt) {
   }
 }
 
-/** After a call that did not answer (the connection dropped, the server failed): which of the
- * movements sent are still waiting on the fresh page. */
+/** After a call that did not answer (the connection dropped, the server failed): which of the movements sent are still waiting on the fresh page. */
 /** A group as a live read compares it: a new count or total reads as new. */
 export function groupKey(g) {
   return `g:${g.id}|${g.count}|${g.total}`
@@ -338,8 +329,6 @@ export function rangeText(first, last) {
   if (!last || first === last) return fmt(first)
   return `del ${fmt(first)} al ${fmt(last)}`
 }
-
-// ---------------------------------------------------------------- cash and the reminder
 
 /** The hours the reminder offers, in the evening after closing. */
 export const REMIND_HOURS = Object.freeze([18, 19, 20, 21, 22])

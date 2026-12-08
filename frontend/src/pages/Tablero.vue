@@ -376,7 +376,6 @@ async function setPeriodo(value) {
   }
 }
 
-// --- the board's own actions ---------------------------------------------------
 const rename = reactive({ open: false, title: '' })
 async function saveTitle() {
   const title = rename.title.trim()
@@ -461,7 +460,6 @@ const menu = computed(() => {
   return items
 })
 
-// --- the assistant ----------------------------------------------------------------
 useAssistantContext(() =>
   board.value
     ? { doctype: 'Tablero', name: board.value.name, title: board.value.title }

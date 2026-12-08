@@ -442,8 +442,6 @@ async function saving(run) {
   }
 }
 
-// ── screens ────────────────────────────────────────────────────────────
-
 let app
 let root
 let calls

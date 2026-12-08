@@ -1,13 +1,4 @@
-/**
- * The trend card's maths: buckets, the value axis and the date labels.
- * Pure: no DOM, no Vue, so the chart's shape is testable on its own.
- *
- * One bar per day up to six weeks. A longer window rolls up to weeks
- * (Monday to Sunday) and past about six months to calendar months, so a bar
- * never gets thinner than a finger can find on a phone. The server aligns
- * the comparison window index by index with the current one, so it rolls
- * up over the same index ranges.
- */
+/** The trend card's maths: buckets, the value axis and the date labels. */
 import { dayText } from '@/composables/useResultados'
 
 const DAY_LIMIT = 45
@@ -35,10 +26,7 @@ function bucketKey(iso, grain) {
   return grain === 'week' ? weekStart(iso) : iso
 }
 
-/**
- * The bars: `{from, to, value, tickets, prev, prevFrom, prevTo}` per day,
- * week or month. `prev` is null where the comparison has no point.
- */
+/** The bars: `{from, to, value, tickets, prev, prevFrom, prevTo}` per day, week or month. */
 export function trendBuckets(points, prev, grain = trendGrain(points.length)) {
   const out = []
   points.forEach((point, i) => {
@@ -70,10 +58,7 @@ export function trendBuckets(points, prev, grain = trendGrain(points.length)) {
   return out
 }
 
-/**
- * A value axis on round numbers: the step snaps to 1, 2, 2.5 or 5 × 10ⁿ and
- * the ends to whole steps, with zero always on the axis.
- */
+/** A value axis on round numbers: the step snaps to 1, 2, 2.5 or 5 × 10ⁿ and the ends to whole steps, with zero always on the axis. */
 export function trendAxis(values, count = 4) {
   const lo = Math.min(0, ...values)
   const hi = Math.max(0, ...values)
@@ -120,11 +105,7 @@ export function prevText(bucket, grain) {
   return bucketText({ from: bucket.prevFrom, to: bucket.prevTo }, grain)
 }
 
-/**
- * The labels under the bars: about six, each under its bar. Days read as
- * the day's number, with the month on the first label and where it changes;
- * months carry the year the same way.
- */
+/** The labels under the bars: about six, each under its bar. */
 export function trendLabels(buckets, grain) {
   const n = buckets.length
   const most = grain === 'week' ? 5 : 6

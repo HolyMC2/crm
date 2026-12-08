@@ -1,25 +1,4 @@
-"""«Importar productos» and «Importar clientes» in Muelle's shell (/crm/productos/importar,
-/crm/contactos/importar): a new shop loads the sheet it already has, on the phone or the desktop.
-
-The screen runs doco's importer, the one the assistant uses (`doco.docoutils.importacion` over the
-pure `doco.docoutils.tabular`): it reads the .xlsx, .xls or .csv, maps the columns, plans every row
-(with the shop's catalog answers), writes each one as the person and keeps one «Importacion Tabla»
-record that «Deshacer» takes back. Nothing here reads a sheet or writes a product: the review is
-doco's `prepare.review` (rows per kind and coded facts) and the import is doco's `apply.confirm`,
-the same confirmation the chat card runs; this module says them in the screen's words.
-
-    opciones         who may import, the limits, the fields and the person's last imports
-    plantilla        an .xlsx whose titles the column mapper reads, one per field
-    revisar          the uploaded file as the screen shows it: columns, first rows, rows refused and
-                     why; kept 12 hours for its owner as doco's preview (`vista`)
-    filas_con_error  the refused rows of a review as an .xlsx with the reason, to fix and upload again
-    importar         the review into Muelle: a few rows at once, more in doco's background job
-    estado           how an import goes, and what it did once it ends
-    deshacer         the import taken back through its assistant action (doco's «deshacer»)
-
-Permissions are the person's: Item create imports products, Customer create imports customers, and
-each row is written by them (doco checks it again on every write).
-"""
+"""«Importar productos» and «Importar clientes» in Muelle's shell (/crm/productos/importar, /crm/contactos/importar): a new shop loads the sheet it already has, on the phone or the desktop."""
 
 from __future__ import annotations
 
@@ -91,9 +70,6 @@ READER_REFUSALS = {
 _QUOTED = re.compile(r"\b\d{6,}\b|«[^»]*»")
 
 
-# ── doco's importer ──────────────────────────────────────────────────────────
-
-
 def _modules() -> dict | None:
 	"""{module path: module} of SEAMS, or None where doco's importer is not installed."""
 	try:
@@ -162,8 +138,7 @@ def _allowed(entity: str) -> None:
 
 
 def _catalog_pending() -> int:
-	"""How many of Abordo's catalog questions (series, lots, unit…) are still open. They come before
-	the first products, from the sheet too: once there are sales their answers cannot change."""
+	"""How many of Abordo's catalog questions (series, lots, unit…) are still open."""
 	if "abordo" not in frappe.get_installed_apps():
 		return 0
 	try:
@@ -193,9 +168,6 @@ def _company() -> str | None:
 		return company
 	first = frappe.get_all("Company", pluck="name", order_by="creation asc", limit=1)
 	return first[0] if first else None
-
-
-# ── opciones and the template ────────────────────────────────────────────────
 
 
 @frappe.whitelist()
@@ -291,9 +263,6 @@ def _send_book(book, filename: str) -> None:
 	frappe.local.response.type = "binary"
 
 
-# ── revisar ──────────────────────────────────────────────────────────────────
-
-
 @frappe.whitelist(methods=["POST"])
 def revisar(
 	archivo: str,
@@ -303,11 +272,7 @@ def revisar(
 	impuestos: str | None = None,
 	sin_iva: str | None = None,
 ) -> dict:
-	"""The uploaded sheet as the screen shows it, written nowhere. `columnas` is the owner's
-	choice as JSON, {field: column index from 0}; `existentes` is «omitir» or «actualizar». For a
-	SICAR products export (`_sicar_answers`): `impuestos` is its ImpuestosExportados, uploaded as
-	another file, and `sin_iva` the owner's answer for its products without IVA («0», «exento»;
-	empty keeps the company's)."""
+	"""The uploaded sheet as the screen shows it, written nowhere."""
 	eng = _need()
 	entity = _entity(que)
 	_allowed(entity)
@@ -395,8 +360,7 @@ def revisar(
 
 
 def _sicar_answers(eng):
-	"""doco's SICAR module where its importer takes the owner's SICAR answers (the tax file, the
-	products without IVA, the registers' keys: doco ≥ sicar-respuestas), else None."""
+	"""doco's SICAR module where its importer takes the owner's SICAR answers (the tax file, the products without IVA, the registers' keys: doco ≥ sicar-respuestas), else None."""
 	try:
 		sicar = importlib.import_module("doco.docoutils.tabular.sicar")
 		teclas = importlib.import_module("doco.docoutils.importacion.teclas")
@@ -409,8 +373,7 @@ def _sicar_answers(eng):
 
 
 def _sicar_block(answers, plan, summary, tax_file) -> dict | None:
-	"""What the screen asks about a SICAR products export: its tax file, the products that carry no
-	IVA in SICAR and the registers' keys. None for any other file."""
+	"""What the screen asks about a SICAR products export: its tax file, the products that carry no IVA in SICAR and the registers' keys."""
 	source = getattr(plan, "source", None) or {}
 	if not answers or source.get("sistema") != "sicar" or source.get("exportacion") != "articulos":
 		return None
@@ -429,8 +392,7 @@ def _sicar_block(answers, plan, summary, tax_file) -> dict | None:
 
 
 def _overrides(eng, entity: str, columnas) -> dict | None:
-	"""The owner's column choices as the mapper's overrides, {field: column index}. One column per
-	field, except a product's name standing in for its code («usar el nombre como código»)."""
+	"""The owner's column choices as the mapper's overrides, {field: column index}."""
 	if columnas in (None, ""):
 		return None
 	wrong = _("The column choices did not arrive well. Choose them again.")
@@ -604,8 +566,7 @@ def _reasons(eng, row, level: str) -> str:
 
 
 def _capital(text: str) -> str:
-	"""doco's row messages are clauses of the assistant's sentences («falta nombre»); on the
-	screen and in the download each one stands alone, so it starts with a capital."""
+	"""doco's row messages are clauses of the assistant's sentences («falta nombre»); on the screen and in the download each one stands alone, so it starts with a capital."""
 	text = str(text or "")
 	return text[:1].upper() + text[1:]
 
@@ -629,8 +590,7 @@ def _row_notes(eng, rows, name_as_code: bool) -> list[dict]:
 
 
 def _sheet_notes(plan) -> list[str]:
-	"""Which sheet the rows come from and which were not read; the column questions are the
-	screen's choosers, and how the file was read (encoding, separator) asks nothing of the owner."""
+	"""Which sheet the rows come from and which were not read; the column questions are the screen's choosers, and how the file was read (encoding, separator) asks nothing of the owner."""
 	if plan.header_row is None:
 		return []
 	notes = []
@@ -891,13 +851,9 @@ def _plain(value):
 	return value
 
 
-# ── filas_con_error ──────────────────────────────────────────────────────────
-
-
 @frappe.whitelist()
 def filas_con_error(vista: str) -> None:
-	"""The refused rows of a review as an .xlsx: the sheet's own title row and cells, and a last
-	column with why each row is not imported."""
+	"""The refused rows of a review as an .xlsx: the sheet's own title row and cells, and a last column with why each row is not imported."""
 	eng = _need()
 	data = _preview(eng, vista)
 	_allowed(data["entity"])
@@ -938,16 +894,9 @@ def filas_con_error(vista: str) -> None:
 	_send_book(book, f"{frappe.scrub(stem)[:60] or 'hoja'}-errores.xlsx")
 
 
-# ── importar ─────────────────────────────────────────────────────────────────
-
-
 @frappe.whitelist(methods=["POST"])
 def importar(vista: str, teclas_sicar: str | None = None) -> dict:
-	"""The reviewed rows into Muelle, as the person, through doco's own confirmation
-	(apply.confirm): the file must be the one reviewed and the plan, built again now, the reviewed
-	one. A few rows are written in this request; more go to doco's background job, which commits
-	as it goes so «Deshacer» finds every row. `teclas_sicar` «si» also gives the company's registers
-	SICAR's keys, for a SICAR products export (undone with the import)."""
+	"""The reviewed rows into Muelle, as the person, through doco's own confirmation (apply.confirm): the file must be the one reviewed and the plan, built again now, the reviewed one."""
 	eng = _need()
 	user = frappe.session.user
 	data = _preview(eng, vista)
@@ -1020,8 +969,6 @@ def _source(eng, file_id: str):
 	except ValueError as error:
 		frappe.throw(_sentence(error))
 
-
-# ── estado and deshacer ──────────────────────────────────────────────────────
 
 _FIELDS = (
 	"name",
@@ -1124,8 +1071,7 @@ def _estado(eng, name: str) -> dict:
 
 
 def _stock_lines(outcome) -> list[str]:
-	"""What happened to the sheet's stock besides the draft (doco's opening.draft facts, kept on the
-	record), so an import that left the stock out says so instead of ending as if it were loaded."""
+	"""What happened to the sheet's stock besides the draft (doco's opening.draft facts, kept on the record), so an import that left the stock out says so instead of ending as if it were loaded."""
 	if not isinstance(outcome, dict) or not outcome:
 		return []
 	reason = outcome.get("motivo")
@@ -1168,8 +1114,7 @@ def _stock_lines(outcome) -> list[str]:
 
 
 def _undone_text(resumen: str, changes: dict) -> str:
-	"""doco's «Deshecha: …» line in the owner's words: the draft opening stock by what it is, never
-	by its record name."""
+	"""doco's «Deshecha: …» line in the owner's words: the draft opening stock by what it is, never by its record name."""
 	text = resumen.removeprefix("Deshecha:").strip()
 	stock = changes.get("inventario")
 	if stock:
@@ -1187,9 +1132,7 @@ def _json(text, default):
 
 @frappe.whitelist(methods=["POST"])
 def deshacer(registro: str) -> dict:
-	"""The import taken back, newest row first, as the person (doco's «deshacer» through the import's
-	assistant action): what it created is deleted, or turned off when something already uses it,
-	and what it changed gets back what it had."""
+	"""The import taken back, newest row first, as the person (doco's «deshacer» through the import's assistant action): what it created is deleted, or turned off when something already uses it, and what it changed gets back what it had."""
 	eng = _need()
 	row = _record(eng, registro)
 	if row.status == "Deshecho":

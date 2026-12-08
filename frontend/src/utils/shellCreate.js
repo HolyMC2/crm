@@ -59,12 +59,7 @@ export function createTargets(boot) {
   )
 }
 
-/**
- * `?create=1` («Nuevo trato» in Ctrl+K) on a page keyed on its full path, the
- * deals list: the query leaves first, marked in that history entry, and the
- * page mounted again for the clean URL opens its dialog once. Back and reload
- * never reopen it. True when the page should open its dialog now.
- */
+/** `?create=1` («Nuevo trato» in Ctrl+K) on a page keyed on its full path, the deals list: the query leaves first, marked in that history entry, and the page mounted again for the clean URL opens its dialog once. */
 export function takeCreateRequest(route, router, history = window.history) {
   if (route.query.create === '1') {
     const query = { ...route.query }

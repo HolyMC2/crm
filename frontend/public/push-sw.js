@@ -1,11 +1,11 @@
 // Web Push handlers, imported into the generated workbox service worker via
-// vite-plugin-pwa `workbox.importScripts` (spec 1.1). Payload contract matches
+// vite-plugin-pwa `workbox.importScripts`. Payload contract matches
 // doco_marketing.services.push: { title, body, tag, url }, and a deck card's
-// notice (doco entrega.router → pendientes/aviso) adds
-// `acciones: [{ accion, titulo, t }]`: at most two buttons, each with its signed
-// token. A button posts its token to the deck's door with no session (a service
-// worker has no CSRF token; the door is a guest one that trusts only the token).
-// iOS shows no buttons: a tap opens the card.
+// notice (doco entrega.router → pendientes/aviso) adds `acciones: [{ accion,
+// titulo, t }]`: at most two buttons, each with its signed token. A button posts
+// its token to the deck's door with no session (a service worker has no CSRF
+// token; the door is a guest one that trusts only the token). iOS shows no
+// buttons: a tap opens the card.
 const ICON = '/assets/crm/manifest/manifest-icon-192.maskable.png'
 const DOOR = '/api/method/doco.pendientes.aviso.desde_aviso'
 
@@ -109,9 +109,9 @@ function openUrl(url) {
       }
       // This SW is scoped to /assets/crm/frontend/ and never controls /crm pages
       // (see composables/push.js), so WindowClient.navigate() rejects there — that
-      // rejection was the "click and nothing happens" (Marco 2026-09-08). Try it
-      // for a controlled client, otherwise hand the URL to the page: main.js routes
-      // in-app, no reload, drafts survive.
+      // rejection was the "click and nothing happens". Try it for a controlled
+      // client, otherwise hand the URL to the page: main.js routes in-app, no
+      // reload, drafts survive.
       try {
         if ('navigate' in target) {
           await target.navigate(url)

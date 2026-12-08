@@ -20,15 +20,7 @@ import { movesCells } from './moves.js'
 // Mutations that are the engine's own (a recalculation after load), not an edit.
 const OWN = /^formula\./
 
-/**
- * Mount Univer in `container` with `book` (a workbook snapshot).
- * `onEdit()` runs after each edit the person makes; `takeMutations()` hands over the
- * edits as Univer mutations to save (doco docs/HOJAS.md §8) and `applyRemote()` replays
- * someone else's in place. `changes()` returns the whole workbook (or '' when nothing
- * changed) for the save that sends all of it, and `markSaved(text)` records what the
- * server now holds. `onSelect(cell)` says where the person is («Ventas!B4»).
- * `readOnly` locks editing for a read share.
- */
+/** Mount Univer in `container` with `book` (a workbook snapshot). */
 export function mountSheet(
   container,
   book,
@@ -121,11 +113,7 @@ export function mountSheet(
     },
     hasPending: () => pending.length > 0,
     pendingMovesCells: () => movesCells(pending),
-    /**
-     * Someone else's change, in place. `mine` (the person's edits the server applied
-     * after it) are replayed again on top so this page ends as the server did: the
-     * same cell keeps the person's value, as on the server.
-     */
+    /** Someone else's change, in place. */
     applyRemote(mutations, mine = []) {
       replay(mutations)
       replay([...mine, ...pending].filter((m) => !movesCells([m])))

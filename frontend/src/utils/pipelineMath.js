@@ -14,12 +14,7 @@ export function displayValue(row, stage = {}) {
   return expected > 0 ? expected : actual
 }
 
-/**
- * Metric contract v2 outlier guard (server: crm/pipeline/queries/stages.py).
- * A deal whose larger amount (expected or recorded), in base currency, exceeds
- * `contract.outlier_threshold` is flagged and left out of every total. Without
- * a threshold (small tenants) or a usable exchange rate nothing is flagged.
- */
+/** Metric contract v2 outlier guard (server: crm/pipeline/queries/stages.py). */
 export function isOutlier(row, contract) {
   const threshold = number(contract?.outlier_threshold)
   if (!threshold) return false
@@ -74,7 +69,6 @@ export function weightedTotal(countsByStatus = {}, statuses = []) {
   }, 0)
 }
 
-// ── Embudo (pipeline analysis) ───────────────────────────────────────────────
 // The funnel API reports the CURRENT stage of each deal created in the period.
 // It records no stage history, so "reached a stage" is inferred: a deal sitting
 // at a later rung, or won, must have passed every earlier rung. Lost deals do
@@ -97,7 +91,6 @@ function parseDay(value) {
   const [y, m, d] = value.split('-').map(Number)
   const time = Date.UTC(y, m - 1, d)
   const date = new Date(time)
-  // Rejects 2026-02-31 and friends instead of rolling them into March.
   if (date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return null
   return time
 }
@@ -188,10 +181,7 @@ export function percent(part, whole) {
   return whole > 0 ? (100 * part) / whole : null
 }
 
-/**
- * Funnel model for one pipeline.
- * payload: get_pipeline_funnel response; metrics: {status: aggregate row} or null.
- */
+/** Funnel model for one pipeline. */
 export function funnelModel(payload = {}, metrics = null) {
   const data = Array.isArray(payload) ? { stages: payload } : payload || {}
   const stages = data.stages || []

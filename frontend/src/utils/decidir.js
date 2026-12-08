@@ -170,14 +170,7 @@ export function allowedOf(view, { busy = false } = {}) {
   }
 }
 
-/**
- * What a swipe, a key or a button calls on the door:
- *   { call: 'decidir', option }       decide now
- *   { sheet: 'reason', option }       write why first (needs: reason)
- *   { open: url }                     the option is decided on its screen (date, person, password)
- *   { sheet: 'edit' | 'later' | 'pass' | 'note' }
- *   { call: 'undo' }, { next: true }, null
- */
+/** What a swipe, a key or a button calls on the door: { call: 'decidir', option }       decide now { sheet: 'reason', option }       write why first (needs: reason) { open: url }                     the option is decided on its screen (date, person, password) { sheet: 'edit' | 'later' | 'pass' | 'note' } { call: 'undo' }, { next: true }, null */
 export function intentOf(action, view, option = null) {
   if (!view) return null
   const map = swipeMap(view)
@@ -319,11 +312,7 @@ export async function mesaApi(method, args = {}) {
   throw error
 }
 
-/**
- * Every card the door has for the person, page by page (it gives at most 100 a
- * call): the first page's answer with the rows of all of them, each card once.
- * The chips, the sort and the filters then work on the whole deck.
- */
+/** Every card the door has for the person, page by page (it gives at most 100 a call): the first page's answer with the rows of all of them, each card once. */
 export async function allCards(page, { size = 100, pages = 20 } = {}) {
   const first = (await page(0, size)) || { rows: [], kinds: [] }
   const rows = [...(first.rows || [])]

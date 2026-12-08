@@ -64,8 +64,7 @@ class FCRMSettings(Document):
 			frappe.throw(_("Advisory workload capacity must be between 0 and 100000; 0 means unset."))
 
 	def guard_team_visibility(self):
-		"""Who sees whose prospects and deals is an administrator's call: the team
-		tree narrows Sales Managers, so a Sales Manager may not lift it or swap it."""
+		"""Who sees whose prospects and deals is an administrator's call: the team tree narrows Sales Managers, so a Sales Manager may not lift it or swap it."""
 		if not any(
 			self.has_value_changed(field) for field in ("enable_sales_hierarchy", "sales_hierarchy_own_tree")
 		):

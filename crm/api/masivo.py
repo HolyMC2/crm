@@ -1,17 +1,7 @@
 # Copyright (c) 2026, Doco and contributors
 # For license information, please see license.txt
 
-"""Ediciones masivas (Shell D12, goal 4): select rows in a documentos list, then change a
-field, assign, tag, print or export them, with an undo.
-
-Frappe permissions are the only wall: `opciones` offers what the worker's role allows on the
-doctype, `aplicar` checks every document again as the caller and reports the refused ones in
-words. Every change is logged as D9 action lines (`{doctype, name, label, receipt, undo}`) so
-«Deshacer» restores them newest first: in doco's «Asistente Accion» log when D9 exposes
-`acciones.registrar`, else in the cache for 24 hours (same line format, so the switch is
-trivial). Undo kinds written here: `set`, `unassign`, `unshare`, `pasos` and `untag`; a batch
-goes to the cache only when the installed doco lacks one of its kinds (acciones.UNDO_KINDS).
-"""
+"""Ediciones masivas (Shell D12, goal 4): select rows in a documentos list, then change a field, assign, tag, print or export them, with an undo."""
 
 import json
 import secrets
@@ -83,12 +73,8 @@ class Rechazo(Exception):
 	"""One document is left as it was; the message is the worker's sentence."""
 
 
-# ── Options ───────────────────────────────────────────────────────────────────
-
-
 def _a_la_vista(df):
-	"""A field a worker knows from the list or the form's top (not an accounting knob):
-	in the list or its filters, bold, bulk-editable, changeable after confirming, or a date."""
+	"""A field a worker knows from the list or the form's top (not an accounting knob): in the list or its filters, bold, bulk-editable, changeable after confirming, or a date."""
 	if df.in_list_view or df.in_standard_filter or df.get("allow_bulk_edit") or df.allow_on_submit:
 		return True
 	if df.fieldtype == "Check":
@@ -97,9 +83,7 @@ def _a_la_vista(df):
 
 
 def campos_editables(meta):
-	"""The simple fields a worker may set on many documents at once: writable at
-	permlevel 0, not hidden, read-only, fetched, unique or set-once, and in sight
-	(`_a_la_vista`)."""
+	"""The simple fields a worker may set on many documents at once: writable at permlevel 0, not hidden, read-only, fetched, unique or set-once, and in sight (`_a_la_vista`)."""
 	out = []
 	for df in meta.fields:
 		if df.fieldtype not in CAMPO_TYPES or not _a_la_vista(df):
@@ -168,9 +152,6 @@ def opciones(doctype: str):
 		"acciones": acciones,
 		"deshacer_horas": CACHE_TTL // 3600,
 	}
-
-
-# ── Input ─────────────────────────────────────────────────────────────────────
 
 
 def _nombres(nombres):
@@ -260,8 +241,7 @@ def _etiquetas(datos):
 
 
 def _titulos(meta, names):
-	"""name → the document's title in words (party or name field), the ID when it has none
-	or the worker cannot read it (get_list: their own permissions)."""
+	"""name → the document's title in words (party or name field), the ID when it has none or the worker cannot read it (get_list: their own permissions)."""
 	display = docs._display(meta)
 	fields = [f for f in display["title"] if meta.has_field(f)]
 	out = {n: n for n in names}
@@ -284,9 +264,6 @@ def _why(error):
 		return _("Alguien lo cambió al mismo tiempo; inténtalo de nuevo.")
 	text = strip_html(cstr(error) or type(error).__name__)
 	return " ".join(text.split())[:240] or _("No se pudo cambiar.")
-
-
-# ── Per-document appliers: a list of action lines, [] when nothing changed ────
 
 
 def _doc_para(doctype, name, ptype):
@@ -435,9 +412,6 @@ def _titulo_accion(meta, accion, plan, count):
 	return _("Etiquetar con {0} · {1}").format(", ".join(plan["etiquetas"]), cuantos)
 
 
-# ── Idempotency ───────────────────────────────────────────────────────────────
-
-
 def _req_key(request_id):
 	return f"crm:masivo:req:{cstr(request_id)[:80]}"
 
@@ -467,9 +441,7 @@ def aplicar(
 	datos: str | dict | None = None,
 	request_id: str | None = None,
 ):
-	"""Apply one action to up to MAX_DOCS documents as the caller, each in its own savepoint.
-
-	→ {hechos, nombres, sin_cambio, rechazados: [{name, titulo, motivo}], deshacer, titulo}"""
+	"""Apply one action to up to MAX_DOCS documents as the caller, each in its own savepoint."""
 	meta = docs._require(doctype)
 	names = _nombres(nombres)
 	previous = _previo(request_id)
@@ -510,9 +482,6 @@ def aplicar(
 	}
 	_recordar(request_id, result)
 	return result
-
-
-# ── Undo log: D9's «Asistente Accion» when it is there, else the cache ────────
 
 
 def _d9():
@@ -637,9 +606,7 @@ def _deshacer_cache(token):
 
 
 def _deshacer_d9(acciones, token):
-	"""acciones.undo_detalle (as the caller, its own savepoints and actor check) when doco has
-	it; else acciones.undo, counted from the log's lines before and after (undo returns text).
-	revertidos counts documents, fallidos lists each failed line in words."""
+	"""acciones.undo_detalle (as the caller, its own savepoints and actor check) when doco has it; else acciones.undo, counted from the log's lines before and after (undo returns text)."""
 
 	def lines():
 		return {
@@ -696,9 +663,6 @@ def deshacer(token: str):
 	frappe.throw(
 		_("Ya no se puede deshacer: pasaron más de 24 horas o ya se deshizo."), frappe.ValidationError
 	)
-
-
-# ── Print and export (no writes) ──────────────────────────────────────────────
 
 
 @frappe.whitelist(methods=["GET"])

@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 // NOTE: `call` is deliberately NOT a vi.fn(). vitest 4's spy-results
 // bookkeeping flags rejected promises returned through a spy as unhandled
 // whenever any mock hook (mockReset/mockClear) exists in the file — a false
-// positive (probe-tested 2026-07-25). Plain function + manual log sidesteps it.
+// positive. Plain function + manual log sidesteps it.
 const calls = []
 let callBehavior = async () => ({})
 const call = (...a) => {

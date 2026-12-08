@@ -1,18 +1,4 @@
-"""Cuadre: does an account's books agree with its bank, and if not, why (Bancos, Shell DD19).
-
-- ``cuadre``: the bank's balance (syncfy_connector's, or the one the person types), the
-  books' balance, and the difference split into reasons, each with the movements behind
-  it: the same money on both sides not linked yet (pairs), bank movements the books do
-  not have, book entries the bank does not have, connection movements that never became
-  bank movements, and the history before the bank's movements start in Muelle.
-- ``ligar``: links the pairs the person confirmed, each through the same engine as one
-  tap in the movement sheet (Contador's audited service where it owns reconciliation,
-  ERPNext's tool elsewhere). Every link is undone from its movement.
-
-The arithmetic is crm/bancos_cuadre.py (pure). Reads go through the same walls as the
-rest of Bancos: the account is resolved with its read permission, raw sums run only
-for users who read GL Entry and Bank Transaction, and links run as the user.
-"""
+"""Cuadre: does an account's books agree with its bank, and if not, why (Bancos, Shell DD19)."""
 
 import hashlib
 import json
@@ -33,9 +19,6 @@ LINK_MAX = 100
 # waiting for a link, held for review, skipped by a person or still to be routed.
 CONNECTION_OUT = ("Pending", "Not linked", "Held", "Skipped")
 REMOVED = "Removed at source"
-
-
-# ---------------------------------------------------------------- reads
 
 
 def _typed_balance(text):
@@ -128,8 +111,7 @@ def _book_since(ledger, bank_name, start, to_date):
 
 
 def _connection_out(bank_name, start):
-	"""Movements the bank connection has since start that Bancos does not (net, count),
-	minus the ones Bancos has that the bank removed afterwards."""
+	"""Movements the bank connection has since start that Bancos does not (net, count), minus the ones Bancos has that the bank removed afterwards."""
 	if not bancos._syncfy_environment() or not bancos._may("Syncfy Account"):
 		return 0.0, 0, None
 	accounts = frappe.get_list(
@@ -203,8 +185,7 @@ def _book_rows(rows, labels):
 
 
 def unlinked_vouchers(ledger, bank_name):
-	"""Vouchers on the ledger since the bank's unbroken run started, linked to no bank
-	movement (the books' «Sin banco» filter); None when the account has no bank movements."""
+	"""Vouchers on the ledger since the bank's unbroken run started, linked to no bank movement (the books' «Sin banco» filter); None when the account has no bank movements."""
 	start = math.feed_run(_months(bank_name), today())["start"]
 	if not start:
 		return None
@@ -212,10 +193,7 @@ def unlinked_vouchers(ledger, bank_name):
 
 
 def unlinked_entries(bank_name):
-	"""The book entries on a bank account's ledger since its feed run started that no bank
-	movement links, with their words (doco Por explicar's «Ya está en tus libros»). Amounts move
-	as the ledger does (a deposit is positive); `matchable` ones the site's engine can link.
-	[] when the person may not read them or the account has no movements."""
+	"""The book entries on a bank account's ledger since its feed run started that no bank movement links, with their words (doco Por explicar's «Ya está en tus libros»)."""
 	can = bancos._require()
 	ledger = frappe.db.get_value("Bank Account", bank_name, "account")
 	if not ledger or not can.get("saldos") or not bancos._may("Bank Transaction"):
@@ -324,9 +302,6 @@ def cuadre(cuenta: str, saldo_banco: str | None = None) -> dict:
 	}
 
 
-# ---------------------------------------------------------------- links
-
-
 def _pairs_arg(pares):
 	rows = json.loads(pares) if isinstance(pares, str) else pares
 	if not isinstance(rows, list) or not rows:
@@ -344,20 +319,14 @@ def _pairs_arg(pares):
 
 
 def _request_id(movement, doctype, name):
-	"""The same pair always sends the same id (a retry replays, never links twice), in the
-	shape Contador accepts: 8 to 64 letters, digits and hyphens."""
+	"""The same pair always sends the same id (a retry replays, never links twice), in the shape Contador accepts: 8 to 64 letters, digits and hyphens."""
 	digest = hashlib.sha1(f"{movement}\x1f{doctype}\x1f{name}".encode()).hexdigest()[:40]
 	return f"cuadre-{digest}"
 
 
 @frappe.whitelist(methods=["POST"])
 def ligar(cuenta: str, pares: str | list) -> dict:
-	"""Link each confirmed pair, one by one, as the movement sheet's «Conciliar» would.
-
-	A pair is linked only when the engine still proposes that very payment or journal
-	entry for the movement (its own candidates, fingerprint and amount); anything else
-	is reported back with the engine's reason and left as it was.
-	"""
+	"""Link each confirmed pair, one by one, as the movement sheet's «Conciliar» would."""
 	bancos._require()
 	bank, _ledger = bancos._resolve(cuenta)
 	if not bank:
@@ -429,8 +398,7 @@ def ligar(cuenta: str, pares: str | list) -> dict:
 
 
 def _back_to(savepoint) -> bool:
-	"""Roll back to `savepoint`; False when the database had already ended the transaction (then
-	everything is rolled back)."""
+	"""Roll back to `savepoint`; False when the database had already ended the transaction (then everything is rolled back)."""
 	try:
 		frappe.db.rollback(save_point=savepoint)
 	except Exception:

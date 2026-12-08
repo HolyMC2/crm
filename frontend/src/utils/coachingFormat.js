@@ -1,8 +1,8 @@
-// Pure input guard for the coaching-note composer (CoachingPanel.vue, spec 7.4).
-// Kept dependency-free so it unit-tests without Vue/i18n. The SERVER is the
-// authority (it escapes on write and enforces the manager gate + perms); this only
-// stops an empty or oversized submit before it leaves the browser, so the button
-// disables and no pointless round-trip happens.
+// Pure input guard for the coaching-note composer. Kept dependency-free so it
+// unit-tests without Vue/i18n. The SERVER is the authority (it escapes on write
+// and enforces the manager gate + perms); this only stops an empty or oversized
+// submit before it leaves the browser, so the button disables and no pointless
+// round-trip happens.
 
 // Generous cap for a private coaching note — a couple of paragraphs. Purely a
 // client-side sanity bound; the backend accepts any non-empty text.

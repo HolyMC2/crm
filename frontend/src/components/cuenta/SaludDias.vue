@@ -43,8 +43,7 @@ defineProps({
 })
 
 // Literal classes (a class built at runtime is never generated). The steps
-// pass the dataviz checks against the page in each theme: light green-6,
-// amber-6, red-6; dark green-9, amber-9, red-8.
+// pass the dataviz checks against the page in each theme.
 const BAR = {
   ok: 'h-full bg-surface-green-6 dark:bg-surface-green-9',
   slow: 'h-full bg-surface-amber-6 dark:bg-surface-amber-9',

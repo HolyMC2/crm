@@ -133,18 +133,14 @@ export function visibleQuestions(values = {}, show = {}) {
   }
 }
 
-/** The answers after one question changes. Turning receipts off also turns
- *  off stamping them: doco refuses `cfdi_nomina` without `recibos`, and its
- *  switch hides with the receipts. */
+/** The answers after one question changes. */
 export function withAnswer(values, field, value) {
   const next = { ...values, [field]: value }
   if (field === 'recibos' && !on(value)) next.cfdi_nomina = 0
   return next
 }
 
-/** What the owner still has to answer before «Guardar», in order. `weekdays`
- *  are the server's weekly pay days: a fortnight's or a month's stored day
- *  («15 y fin de mes», «Último día») does not answer «qué día» for a week. */
+/** What the owner still has to answer before «Guardar», in order. */
 export function missingAnswers(values = {}, level = null, weekdays = []) {
   const out = []
   if (!level)
@@ -184,8 +180,7 @@ export function setOrigenes(values, fields = []) {
   return next
 }
 
-/** What ajustes_preview / ajustes_apply receive: the answers and the explicit
- *  «Crear Aportaciones del dueño» tick (never implied). */
+/** What ajustes_preview / ajustes_apply receive: the answers and the explicit «Crear Aportaciones del dueño» tick (never implied). */
 export function payloadOf(values = {}, crearAportacion = false) {
   const visible = visibleQuestions(values, {})
   return {

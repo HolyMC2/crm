@@ -50,8 +50,7 @@ export function pastedPictures(event) {
     .filter(Boolean)
 }
 
-/** The tier a quantity reaches: the largest minimum at or under it, the lowest
- *  tier under the first minimum; null without tiers (the server does the same). */
+/** The tier a quantity reaches: the largest minimum at or under it, the lowest tier under the first minimum; null without tiers (the server does the same). */
 export function activeTier(tiers = [], qty = 0) {
   const rows = [...(tiers || [])]
     .filter((t) => t && t.price !== null && t.price !== undefined)
@@ -97,8 +96,7 @@ export function nextTier(line, qty = 0) {
     : null
 }
 
-/** The change against the previous list: kind and the percentage when both
- *  prices exist. */
+/** The change against the previous list: kind and the percentage when both prices exist. */
 export function changeOf(line) {
   const change = line?.change
   if (!change) return null
@@ -115,8 +113,7 @@ export function changeOf(line) {
   }
 }
 
-/** The gap to the best price another supplier prints: positive when this list
- *  is dearer. */
+/** The gap to the best price another supplier prints: positive when this list is dearer. */
 export function otherGap(line) {
   if (!line?.other || line.price === null || line.price === undefined)
     return null
@@ -177,9 +174,7 @@ export function lineText(line) {
     .join(' ')
 }
 
-/** The sections with the lines the search, the filter and the chosen section
- *  leave; empty sections drop out. `promos` marks the lines a promo names;
- *  `only` (a Set of line names) keeps just those lines, as the order view does. */
+/** The sections with the lines the search, the filter and the chosen section leave; empty sections drop out. */
 export function visibleSections(
   sections = [],
   {
@@ -228,8 +223,7 @@ function foldedText(line) {
   return hay
 }
 
-/** The first `limit` lines of the shown sections, in order: a long list draws its
- *  rows as the buyer scrolls, not all at once. A cut section keeps its `total`. */
+/** The first `limit` lines of the shown sections, in order: a long list draws its rows as the buyer scrolls, not all at once. */
 export function firstLines(sections = [], limit = Infinity) {
   const out = []
   let left = limit
@@ -243,10 +237,7 @@ export function firstLines(sections = [], limit = Infinity) {
   return out
 }
 
-/** Puts changed lines into the list's sections in place: a known line is replaced
- *  where it stands or moves to its new section, a new one goes last in its section
- *  (a new section goes last), the `gone` names leave, and an emptied section
- *  closes. Lines arrive in the order the list was read. */
+/** Puts changed lines into the list's sections in place: a known line is replaced where it stands or moves to its new section, a new one goes last in its section (a new section goes last), the `gone` names leave, and an emptied section closes. */
 export function mergeLines(sections, lines = [], gone = []) {
   const incoming = new Map((lines || []).map((line) => [line.name, line]))
   const drop = new Set(gone || [])
@@ -299,8 +290,7 @@ function compact(value) {
     .replace(/[^a-z0-9]+/g, '')
 }
 
-/** The first active promo whose brand and model name the line (the server's
- *  `applies` rule): a promo without brand or model names every line. */
+/** The first active promo whose brand and model name the line (the server's `applies` rule): a promo without brand or model names every line. */
 export function promoFor(line, promos = []) {
   for (const promo of promos) {
     const brand = compact(promo.brand)
@@ -343,10 +333,7 @@ export function stepQty(current, delta) {
   return Math.max(0, Math.round(Number(current || 0) + Number(delta)))
 }
 
-/**
- * Copy the order's text; false when the browser refuses (no clipboard on plain http,
- * a denied permission), so the sheet keeps the text on screen to copy by hand.
- */
+/** Copy the order's text; false when the browser refuses (no clipboard on plain http, a denied permission), so the sheet keeps the text on screen to copy by hand. */
 export async function copyText(
   value,
   clipboard = globalThis.navigator?.clipboard,
@@ -360,10 +347,7 @@ export async function copyText(
   }
 }
 
-/**
- * Whether a paid read is still on offer: nothing read yet, or pages the owner picked that
- * no read has written (a page that failed after an earlier one succeeded).
- */
+/** Whether a paid read is still on offer: nothing read yet, or pages the owner picked that no read has written (a page that failed after an earlier one succeeded). */
 export function canReadMore(catalog = {}, lineCount = 0) {
   if (!['Indexado', 'Listo'].includes(catalog.status) || catalog.reading)
     return false
@@ -487,8 +471,7 @@ export function manualFields(form) {
   return out
 }
 
-/** The history points as the chart draws them: the supplier's list prices as
- *  steps that hold until the next list, the orders and receipts as dots. */
+/** The history points as the chart draws them: the supplier's list prices as steps that hold until the next list, the orders and receipts as dots. */
 export function historySeries(points = []) {
   const steps = []
   const dots = []
@@ -573,12 +556,7 @@ export function historyModel(points = [], { width = 320, height = 180 } = {}) {
   }
 }
 
-// ── models the list no longer carries ──────────────────────────────────────
-
-/** What the chosen retire rows allow: archive needs no stock on any of them,
- *  delete also needs no purchases or sales on record; `blocked` names the rows
- *  with pieces and `recorded` those with transactions, for the sentence beside
- *  the buttons. */
+/** What the chosen retire rows allow: archive needs no stock on any of them, delete also needs no purchases or sales on record; `blocked` names the rows with pieces and `recorded` those with transactions, for the sentence beside the buttons. */
 export function retireChoice(rows = [], picked = {}) {
   const chosen = rows.filter((r) => picked[r.item])
   const blocked = chosen.filter((r) => !r.can_archive)
@@ -593,8 +571,7 @@ export function retireChoice(rows = [], picked = {}) {
   }
 }
 
-/** The rows a sheet shows by default: every pending model chosen, those with
- *  stock left out (they cannot go yet). */
+/** The rows a sheet shows by default: every pending model chosen, those with stock left out (they cannot go yet). */
 export function retireDefaults(rows = []) {
   const out = {}
   for (const r of rows) if (r.can_archive) out[r.item] = true

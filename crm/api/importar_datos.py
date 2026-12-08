@@ -1,22 +1,4 @@
-"""«Importar» for any other kind of record in Muelle's shell (/crm/importar): the sheet into any doctype the
-person may import, with the same steps as products and customers.
-
-The screen runs doco's generic import (`doco.docoutils.importacion.datos`), the one the assistant's
-`preparar_importacion_datos` and `importar_datos` card use: the columns mapped to fields (the person
-confirms or changes them), the first rows, the rows refused and why, a dry run of the first 20 rows
-undone, then Frappe's Data Import as the person in the background, never submitted, and «Deshacer»
-through its assistant action. Nothing here reads a sheet or writes a record.
-
-    tipos      the doctypes this person may import here, and whether the owner opened the path
-    revisar    the uploaded file as the screen shows it; kept 12 hours as doco's preview (`vista`)
-    importar   the review into a Data Import, as the person
-    estado     how it goes, and what it did once it ends; how its undo goes
-    deshacer   the import taken back (doco's «deshacer»; a big one in the background)
-
-The fence and the rights are doco's (`cerca`): the owner's switch «El asistente importa», products,
-customers and suppliers sent to their own importer, bank movements to the statement, ledgers and
-platform records closed, Frappe's «Import» right plus create or write on the doctype.
-"""
+"""«Importar» for any other kind of record in Muelle's shell (/crm/importar): the sheet into any doctype the person may import, with the same steps as products and customers."""
 
 from __future__ import annotations
 

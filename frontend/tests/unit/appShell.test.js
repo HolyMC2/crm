@@ -301,8 +301,6 @@ describe('chunkRecovery', () => {
 describe('display', () => {
   const NOW = new Date(2026, 9, 17, 12, 30)
 
-  // sáb 17 oct 2026, 12:30 local
-
   describe('looksLikeId', () => {
     it.each([
       'PUR-ORD-2026-00025',
@@ -507,9 +505,8 @@ describe('display', () => {
   })
 })
 
-// GlobalSearch pure logic (spec 2.6 + 2.7): the snippet-highlight splitter and the
-// input debounce. Both are side-effect-free, so no module mocks / fresh-import dance
-// is needed here.
+// GlobalSearch pure logic: the snippet-highlight splitter and the input debounce.
+// Both are side-effect-free, so no module mocks / fresh-import dance is needed here.
 describe('globalSearch', () => {
   describe('highlightSegments', () => {
     it('splits around the match and flags only the match segment', () => {

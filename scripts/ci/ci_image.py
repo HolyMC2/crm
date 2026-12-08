@@ -1,15 +1,4 @@
-"""The image crm's native CI runs on, as scripts/ci/image.json records it.
-
-image.json names one immutable Muelle image (a ghcr.io/holymc2/doco-bench digest), the frappe and
-erpnext commits it bakes and the frappe and erpnext source patches it applies: the prod tenant image of
-the last roll that moved them. Two checks keep the record honest. check-environment.py compares it with
-the image's own source manifest and patch receipt inside every native job, so the record cannot name a
-framework the image does not run. Muelle's bake check compares it with build/source-lock.json, so the
-image cannot fall behind the framework prod runs.
-
-`python3 scripts/ci/ci_image.py image [RECORD]` prints the image, for scripts/ci/local.sh and the
-workflows.
-"""
+"""The image crm's native CI runs on, as scripts/ci/image.json records it."""
 
 import json
 import re

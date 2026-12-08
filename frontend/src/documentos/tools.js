@@ -3,14 +3,7 @@
 // can read the rules. Permissions come from the server (`record.actions`,
 // Frappe permissions and docstatus); a refused tool keeps its reason.
 
-/**
- * The tools sheet entries for a record, in order. `allowed: false` entries stay
- * visible with their `reason` (the prerequisite is explained at the action);
- * tools that make no sense for this state are left out.
- * `wide` (≥1024) adds «Abrir en escritorio»; `avisame` adds «Avísame…»;
- * `camera` adds «Tomar foto» next to «Adjuntar» (D7's camera door);
- * `extra` are entries other packages add (D6: «Ficha completa», «Pregúntale…»).
- */
+/** The tools sheet entries for a record, in order. */
 export function toolsFor(
   record,
   { wide = false, avisame = false, camera = false, extra = [] } = {},
@@ -88,14 +81,7 @@ export function deskUrl(doctype, name) {
   return `/app/${slug}/${encodeURIComponent(name)}`
 }
 
-/**
- * A profile's say on the print-format picker (Shell D2): `only` keeps just those
- * formats (when at least one of them exists), `hide` drops internal ones, `labels`
- * and `hints` give Spanish names and a line, `first` is the default and goes on top.
- * `standIn` names a format that takes the place of one this site lacks («Standard»
- * for a missing «Sales Invoice Standard»): its spot in `only` and `first`, its label
- * and hint. Without a curation the server's list passes through.
- */
+/** A profile's say on the print-format picker (Shell D2): `only` keeps just those formats (when at least one of them exists), `hide` drops internal ones, `labels` and `hints` give Spanish names and a line, `first` is the default and goes on top. */
 export function curateFormats(formats, curate) {
   const list = Array.isArray(formats) ? formats : []
   if (!curate) return list
@@ -240,11 +226,7 @@ export async function copyText(text) {
   }
 }
 
-/**
- * Compartir: the PDF itself when the phone can share files (WhatsApp, correo),
- * else the link through the share sheet, else the link copied.
- * Returns 'shared' | 'copied' | 'cancelled' | 'failed'.
- */
+/** Compartir: the PDF itself when the phone can share files (WhatsApp, correo), else the link through the share sheet, else the link copied. */
 export async function shareDocument({
   doctype,
   name,
@@ -282,11 +264,7 @@ export async function shareDocument({
   return (await copyText(url)) ? 'copied' : 'failed'
 }
 
-/**
- * A link for someone else (the customer's invoicing link): the phone's share
- * sheet with a line of text, else the link copied.
- * Returns 'shared' | 'copied' | 'cancelled' | 'failed'.
- */
+/** A link for someone else (the customer's invoicing link): the phone's share sheet with a line of text, else the link copied. */
 export async function shareLink({ title, text, url }) {
   const nav = globalThis.navigator
   if (nav?.share) {

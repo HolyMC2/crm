@@ -10,11 +10,7 @@ import { dropCachedList, readCachedList, writeCachedList } from './listCache'
 // Stored with the lists (utils/listCache.js, «boot:<module>»), so the same
 // age, cap and logout sweep apply.
 
-/**
- * `fetch()` asks the server; `empty` stands in for a blank answer and
- * `failed(error)` for a failed one. `load({ refresh })` resolves with the
- * boot; `refresh` waits for the server (a retry after a fix).
- */
+/** `fetch()` asks the server; `empty` stands in for a blank answer and `failed(error)` for a failed one. */
 export function createModuleBoot(
   name,
   fetch,

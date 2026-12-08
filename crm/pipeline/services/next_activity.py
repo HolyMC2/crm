@@ -1,11 +1,7 @@
 # Copyright (c) 2026, Doco and contributors
 # For license information, please see license.txt
 
-"""Keeps the next-activity fields on CRM Lead / CRM Deal in step with CRM Task.
-
-The fields are a denormalisation: lists, boards and sorts need the earliest open
-task of a record without one query per row.
-"""
+"""Keeps the next-activity fields on CRM Lead / CRM Deal in step with CRM Task."""
 
 import frappe
 from frappe.utils import cstr

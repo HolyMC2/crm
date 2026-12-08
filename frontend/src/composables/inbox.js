@@ -17,7 +17,6 @@ import { pageRead } from '@/utils/recordPage'
 import { inboxPanes, ROOM_W } from '@/utils/inboxPanes'
 export { ROOM_W }
 
-// ── shared UI state ──────────────────────────────────────────────────────────
 export const activeDeal = ref(null) // selected record name (CRM Deal OR CRM Lead)
 export const activeDealDoctype = ref('CRM Deal') // 'CRM Deal' | 'CRM Lead' — leads now share the queue
 export const activeUnassigned = ref(null) // phone (WhatsApp) or PSID (Messenger) of the open "Sin asignar" orphan
@@ -45,7 +44,6 @@ export function showQueue() {
   if (!paneRoom.value) panelChoice.value = false
 }
 
-// ── mobile single-pane stack (ignored on desktop, which shows all panes) ───────
 // WhatsApp-style drill-down: list (queue) → thread (workspace) → context (deal/
 // customer data). Desktop renders the 3 panes side-by-side and never reads this.
 // Forward nav sets mobileView directly (here / selectDeal); Inbox.vue mirrors each
@@ -89,7 +87,6 @@ installNetworkRecovery({
     }),
 })
 
-// ── resources ────────────────────────────────────────────────────────────────
 export const queue = createResource({
   url: 'doco_marketing.api.inbox.get_conversation_queue',
   params: { limit: 50 },
@@ -123,7 +120,7 @@ export const forecastingEnabled = computed(
 export const salesDocsEnabled = computed(
   () => !!features.data?.enable_sales_docs,
 )
-// ✨ suggested replies (spec 5.1)
+// ✨ suggested replies
 export const aiEnabled = computed(() => !!features.data?.enable_ai)
 export const thread = createResource({
   url: 'doco_marketing.api.inbox.get_communications',
@@ -260,7 +257,6 @@ export const conversationTags = createResource({
 })
 export const queueTag = ref(null) // active etiqueta filter (null = all)
 
-// ── queue filters (Marco 2026-08-13) ──────────────────────────────────────────
 // The tabs (Todos/WhatsApp/Vencidos/…) are channel+urgency views; these are the
 // RECORD filters an operator asks for: estado del trato / del lead / de la
 // reparación, plus a date range on the conversation's last activity. Naming a
@@ -279,7 +275,7 @@ export const queueDateTo = ref('')
 // Coarse state: '' | 'open' | 'closed'. The server resolves it from the status
 // TYPE, so "abiertos" means "everything except Ganados/Perdidos" and keeps
 // meaning that when a shop adds a status — the thing an enumerated 22-checkbox
-// list can never promise (Marco 2026-08-13).
+// list can never promise.
 export const queueDealState = ref('')
 export const queueLeadState = ref('')
 // «Medios sin atender»: only what holds a customer's file nobody could read or the
@@ -351,9 +347,9 @@ export function restoreQueueFilters() {
     )
     // First run on this device: open the inbox on ABIERTOS. A finished deal has
     // nothing left to answer, so parking hundreds of them in the queue is noise —
-    // the same reasoning as the close-out auto-discard (Marco 2026-08-13). It is
-    // the default view, so it shows no chip: the panel's «Abiertos» toggle turns
-    // it off (that choice then persists) and «Limpiar» comes back to it.
+    // the same reasoning as the close-out auto-discard. It is the default view,
+    // so it shows no chip: the panel's «Abiertos» toggle turns it off (that
+    // choice then persists) and «Limpiar» comes back to it.
     if (!s) {
       applyDefaultRecordFilters()
       persistQueueFilters()
@@ -364,9 +360,9 @@ export function restoreQueueFilters() {
     queueRepairStatus.value = s.repair_status || []
     queueDealState.value = s.deal_state || ''
     queueLeadState.value = s.lead_state || ''
-    // The saved date range comes back too (2026-10-20): dropping it changed
-    // what «Filtros» counted after a reload. A stale range no longer empties the
-    // inbox silently — it stays a chip beside «Limpiar» until cleared.
+    // The saved date range comes back too: dropping it changed what «Filtros»
+    // counted after a reload. A stale range no longer empties the inbox silently
+    // — it stays a chip beside «Limpiar» until cleared.
     queueDateFrom.value = s.date_from || ''
     queueDateTo.value = s.date_to || ''
     queueMedia.value = Boolean(s.media)
@@ -420,7 +416,6 @@ export function clearQueueFilters() {
   else reloadQueue()
 }
 
-// ── composer draft handoff ─────────────────────────────────────────────────────
 // Features (catálogo editable send, cobrar-en-el-chat, …) set a draft; WhatsAppBox
 // applies it (text + optional pending attach) and clears it. The operator ALWAYS
 // edits + sends manually — nothing auto-sends through this path.
@@ -441,7 +436,6 @@ export function requestTallerPhotos({ deal, order = '', photo = '' }) {
   mobileView.value = 'thread'
 }
 
-// ── presence / collision detection (spec 2.4) ─────────────────────────────────
 // Ephemeral map: deal → { user → {state, full_name, ts} }. Fed by the realtime
 // 'doco_marketing:presence' event (Inbox.vue wires the socket); entries age out
 // client-side. We heartbeat our own viewing while a thread is open + visible,
@@ -567,7 +561,6 @@ export const contactCard = createResource({
   url: 'doco_marketing.api.inbox.get_contact_card',
 })
 
-// ── Catalog send (/cat picker) ─────────────────────────────────────────────────
 // Search in-stock items from a conversation and send a selection as media messages.
 // catalogCtx carries the conversation target; the picker reads catalogResults.
 export const catalogOpen = ref(false)
@@ -730,11 +723,10 @@ export function initInbox(opts = {}) {
   conversationTags.fetch() // 🏷 filter chips
   queueFilterOptions.fetch() // estado trato / lead / reparación (filter panel)
   // skipRestore: a ?deal= deep link owns the selection — restoreInbox() resolves
-  // async and would clobber it with the previously-persisted conversation (audit H1).
+  // async and would clobber it with the previously-persisted conversation.
   if (!opts.skipRestore) restoreInbox()
 }
 
-// ── Por aprobar (auto-acuse review) ────────────────────────────────────────────
 export function reloadAutoAcks() {
   autoAcks.fetch()
   autoAckCount.fetch()
@@ -763,7 +755,6 @@ export async function discardAutoAck(name) {
   return out
 }
 
-// ── persist the open selection + mobile pane ───────────────────────────────────
 // Opening a Contact / Deal-360 page is a real route nav, so App.vue's
 // <router-view :key="$route.fullPath"> unmounts Inbox.vue; on back it remounts and
 // runs initInbox again. The module singletons would survive the remount, but a full
@@ -859,7 +850,6 @@ export function reloadUnassigned() {
   unassigned.submit({ limit: 50 })
 }
 
-// ── paged queue (infinite-scroll) ──────────────────────────────────────────────
 // The backend pages via start/limit; the SPA never did, so the queue was capped at the
 // 50 most-recent. Accumulate pages into queueRows and append on scroll. queueReqId
 // guards against out-of-order responses when the filter (search/channel) changes mid-fetch.
@@ -873,10 +863,10 @@ let _queueReqId = 0
 // ── cold-start cache: last known queue rows, so the inbox paints instantly on
 // mobile/slow links and the fresh fetch swaps in when it lands. Stale rows are
 // real deals — opening one just loads its live thread. Search/filter reloads
-// overwrite; only the unfiltered first page is persisted.
-// Hardening (audit M2): key is namespaced PER USER (cookie user_id) so a second
-// operator on the same browser never paints the first one's customers; entries
-// expire after 24h; logout purges every doco-inbox-queue-* key (session store).
+// overwrite; only the unfiltered first page is persisted. Hardening: key is
+// namespaced PER USER (cookie user_id) so a second operator on the same browser
+// never paints the first one's customers; entries expire after 24h; logout
+// purges every doco-inbox-queue-* key (session store).
 function _cacheUser() {
   try {
     const m = document.cookie.match(/(?:^|;\s*)user_id=([^;]*)/)
@@ -953,7 +943,7 @@ export function reloadQueue(opts = {}) {
       ) {
         try {
           // trim the persisted preview — the cache must paint the list, not
-          // archive conversations (audit M2)
+          // archive conversations
           const rows = fresh.slice(0, 30).map((r) => ({
             ...r,
             last_message: (r.last_message || '').slice(0, 60),
@@ -988,10 +978,10 @@ export function loadMoreQueue() {
   queueLoadingMore.value = true
   _queueStart += QUEUE_PAGE
   const myId = _queueReqId
-  // Keyset continuation (2026-07-26): echo the last row's sort key so the next
-  // page resumes AFTER it in sort order — offset pages over the live-reordering
-  // queue could MISS rows that moved across the boundary (dedupe only fixed the
-  // duplicate half of that bug). Falls back to offset when the tail lacks keys.
+  // Keyset continuation: echo the last row's sort key so the next page resumes
+  // AFTER it in sort order — offset pages over the live-reordering queue could
+  // MISS rows that moved across the boundary (dedupe only fixed the duplicate
+  // half of that bug). Falls back to offset when the tail lacks keys.
   const tail = queueRows.value[queueRows.value.length - 1]
   return queue
     .submit({
@@ -1012,7 +1002,7 @@ export function loadMoreQueue() {
       // DEDUPE on append: pages are offset slices of a list that reorders live
       // (an inbound message moves its row up), so a row crossing the page
       // boundary between fetches arrives twice — showed as duplicated
-      // conversations in prod (2026-07-25).
+      // conversations in prod.
       const seen = new Set(queueRows.value.map(_rowKey))
       queueRows.value = queueRows.value.concat(
         (queue.data || []).filter((r) => !seen.has(_rowKey(r))),
@@ -1126,19 +1116,14 @@ export async function clearResponder(doctype, name) {
   }
 }
 
-// ── «Resolver» (Atención a clientes) ───────────────────────────────────────────
-/** What «Resolver» will do here: ask «¿Cómo te atendimos?», or why not and the way out. */
+// What «Resolver» will do here: ask «¿Cómo te atendimos?», or why not and the way out.
 export function resolvePreview(doctype, name) {
   return call('doco_marketing.api.inbox.resolve_preview', {
     reference_doctype: doctype,
     reference_name: name,
   })
 }
-/**
- * Close the reply flag; with ask, stage the question for a manager to approve.
- * `seen` (the preview's newest message) makes the server refuse ({ ok: false }) when the
- * customer wrote something newer meanwhile: nothing is resolved then.
- */
+/** Close the reply flag; with ask, stage the question for a manager to approve. */
 export async function resolveConversation(doctype, name, opts = {}) {
   const out = await call('doco_marketing.api.inbox.resolve', {
     reference_doctype: doctype,
@@ -1152,10 +1137,7 @@ export async function resolveConversation(doctype, name, opts = {}) {
   scheduleQueueReload()
   return out
 }
-/**
- * After resolving, «Siguiente»: the next conversation still owed an answer, or back to
- * «Por responder» when nobody else is waiting. Returns the row opened (or null).
- */
+/** After resolving, «Siguiente»: the next conversation still owed an answer, or back to «Por responder» when nobody else is waiting. */
 export async function openNextToAnswer(doctype, name) {
   try {
     await reloadReplyQueue()
@@ -1326,9 +1308,9 @@ export function loadThread() {
   })
 }
 
-// Optimistic queue-row patch (spec 3.7): apply locally, return an undo closure.
-// Rows are keyed like _rowKey — a row that scrolled out of the loaded pages just
-// returns null (nothing to patch; the reload covers it).
+// Optimistic queue-row patch: apply locally, return an undo closure. Rows are
+// keyed like _rowKey — a row that scrolled out of the loaded pages just returns
+// null (nothing to patch; the reload covers it).
 function _patchQueueRow(doctype, name, patch) {
   const key = doctype + ':' + name
   const idx = queueRows.value.findIndex((r) => _rowKey(r) === key)
@@ -1350,7 +1332,7 @@ function askNextStep() {
 
 export async function setStage(status) {
   if (!activeDeal.value) return
-  // optimistic (spec 3.7): the chip moves NOW; revert + toast if the server says no
+  // optimistic: the chip moves NOW; revert + toast if the server says no
   const undo = _patchQueueRow(activeDealDoctype.value, activeDeal.value, {
     status,
   })
@@ -1471,7 +1453,6 @@ export function onThreadUpdate(payload) {
   snoozedCount.fetch() // snooze set/cleared elsewhere (or a cron wake) moves the chip
 }
 
-// ── Comentarios (Page-feed comments) ───────────────────────────────────────────
 export function reloadComments() {
   return commentPosts.submit({
     status: commentStatus.value,
@@ -1562,7 +1543,6 @@ export async function openMessengerForPsid(psid) {
   }
 }
 
-// ── Messenger realtime + free orphan reply ─────────────────────────────────────
 export function reloadUnassignedThread() {
   if (!activeUnassigned.value) return
   unassignedThread.submit(

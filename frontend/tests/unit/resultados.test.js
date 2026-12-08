@@ -1216,7 +1216,6 @@ describe('resultadosTrend', () => {
     })
 
     it('rolls weeks up Monday to Sunday, the comparison over the same days', () => {
-      // 2026-11-01 is a Sunday: it closes the week of 26 Oct on its own.
       const points = days('2026-11-01', 9)
       const prev = days('2026-10-23', 9, () => 10)
       const weeks = trendBuckets(points, prev, 'week')

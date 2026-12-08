@@ -1,5 +1,5 @@
-// Duplicate contact review (CRM-S3.2, decision D3): pure helpers for the review page.
-// The server suggests groups (doco.contactos.api.duplicates); a person always confirms.
+// Duplicate contact review: pure helpers for the review page. The server suggests
+// groups (doco.contactos.api.duplicates); a person always confirms.
 
 // Linked records a merge moves, in the words a shop uses. Unknown doctypes keep their name.
 const LINK_LABELS = {
@@ -41,10 +41,7 @@ export function linkLabel(doctype, n) {
   return `${n} ${n === 1 ? one : many}`
 }
 
-/**
- * «7 tratos · 3 facturas · 1 orden de reparación» — business records first.
- * more=false drops the vague «1 tipo más» tail (a card names only what matters).
- */
+/** «7 tratos · 3 facturas · 1 orden de reparación» — business records first. */
 export function linkSummary(links = {}, max = 4, more = true) {
   const entries = Object.entries(links || {}).filter(([, n]) => n > 0)
   entries.sort(([a, na], [b, nb]) => {

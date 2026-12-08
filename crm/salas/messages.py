@@ -1,11 +1,4 @@
-"""Messages in a room: post, read, mark read, files, mentions, and what members are told.
-
-A message is written once and never edited. Posting checks the sender is an active member of
-an open room about a record they can read; its files must be ones the sender uploaded to that
-room; its mentions only reach other active members. Members get a realtime event on their own
-user channel (never a broadcast), and a mention also becomes a «Mention» aviso so the bell
-counts it. Retries are safe: a message carries the client's id and a repeat returns the first.
-"""
+"""Messages in a room: post, read, mark read, files, mentions, and what members are told."""
 
 import json
 
@@ -74,9 +67,6 @@ def insert_system(room, text, sender=None):
 	return message.name
 
 
-# ── files ────────────────────────────────────────────────────────────────────
-
-
 def upload(room, user=None):
 	"""Store the request's `file` as a private file of the room; members can open it."""
 	user = user or frappe.session.user
@@ -136,9 +126,6 @@ def _own_files(room, names, user):
 	]
 
 
-# ── posting ──────────────────────────────────────────────────────────────────
-
-
 SOURCES = ("In-app", "WhatsApp", "Telegram", "Email")
 
 
@@ -154,11 +141,7 @@ def post(
 	outside=None,
 	to_customer=False,
 ):
-	"""A person's message in the room. `source_channel`: where they wrote it (server code that relays a
-	member's answer from WhatsApp, Telegram or email names it; the SPA's endpoint never does).
-	`outside`: the room's people from outside it also goes to (their Sala Miembro names), and
-	`to_customer`: also to the record's customer; crm.salas.outside checks them, and the app that
-	reaches people outside puts what must be reviewed in its review queue."""
+	"""A person's message in the room."""
 	from crm.salas import outside as outside_people
 
 	user = user or frappe.session.user
@@ -216,8 +199,7 @@ def post(
 
 
 def _mention_avisos(row, message, targets, sender):
-	"""A mention is a «Mention» Notification Log on the room: the bell counts it, opens the
-	room, and the person's own notification settings decide on its email."""
+	"""A mention is a «Mention» Notification Log on the room: the bell counts it, opens the room, and the person's own notification settings decide on its email."""
 	from frappe.desk.doctype.notification_log.notification_log import make_notification_logs
 
 	show = settings.get()["show_text"]
@@ -238,15 +220,11 @@ def _mention_avisos(row, message, targets, sender):
 
 
 def notify_members(room, payload, extra=None):
-	"""Tell each active member (and `extra` users, such as one just taken out) on their own
-	channel, after the commit; the client reads the change through the API."""
+	"""Tell each active member (and `extra` users, such as one just taken out) on their own channel, after the commit; the client reads the change through the API."""
 	data = {"room": room, **payload}
 	users = rooms.active_users(room) | set(extra or ())
 	for user in users:
 		frappe.publish_realtime(EVENT, data, user=user, after_commit=True)
-
-
-# ── reading ──────────────────────────────────────────────────────────────────
 
 
 def shape(message, user):
@@ -353,9 +331,6 @@ def mark_read(room, user=None, at=None, quiet=False):
 	return {"room": room, "unread": 0}
 
 
-# ── cards ────────────────────────────────────────────────────────────────────
-
-
 CARD_ACTIONS_MAX = 4
 # What a button asks before it is sent: one of the room's other people, or a short reason.
 PICKS = ("member", "text")
@@ -380,12 +355,7 @@ def clean_actions(actions):
 
 
 def card_action(message, action, user=None, value=None):
-	"""A tap on a card's button. Only the person the card is for may act on it (a room never
-	authorizes for someone else); the app that posted the card handles the action through its
-	`salas_card_handlers` hook, as that person. A button that picks a coworker (`pick: member`)
-	carries one of the room's other people in `value`, one that asks why (`pick: text`) a short
-	reason. The handler may answer `{answer, actions}`:
-	the card then shows that answer to everyone and keeps only those buttons."""
+	"""A tap on a card's button."""
 	user = user or frappe.session.user
 	doc = frappe.get_doc(access.MESSAGE, message)
 	row = access.require_read(doc.sala, user)
@@ -421,9 +391,7 @@ def card_action(message, action, user=None, value=None):
 
 
 def update_card(message, answer=None, actions=None, by=None):
-	"""Write what a card's answer is now (`answer`: its text) and which buttons it keeps
-	(`actions`, None: unchanged), then tell the members. The app that posted the card calls it
-	when the work behind the card changed elsewhere (done from Pendientes, passed to someone)."""
+	"""Write what a card's answer is now (`answer`: its text) and which buttons it keeps (`actions`, None: unchanged), then tell the members."""
 	doc = frappe.get_doc(access.MESSAGE, message)
 	card = _json(doc.card, None) if doc.kind == "Card" else None
 	if not card:
@@ -435,9 +403,6 @@ def update_card(message, answer=None, actions=None, by=None):
 	frappe.db.set_value(access.MESSAGE, doc.name, "card", json.dumps(card), update_modified=False)
 	notify_members(doc.sala, {"type": "card", "message": doc.name})
 	return card
-
-
-# ── the room's assistant ─────────────────────────────────────────────────────
 
 
 def _ref(card):
@@ -463,11 +428,7 @@ def cards_about(doctype, name):
 
 
 def post_as_bot(room, body="", card=None, on_behalf=None, mentions=None, reply_to=None):
-	"""A message from the app's assistant (settings.room_bot), who must be in the room: plain
-	text, or a card with buttons for one of the room's people (`card`: {kind, for_user, summary,
-	detail, actions}). `on_behalf`: the person who asked for it; they must be able to read the
-	room, and the message reads «Assistant · for Ana». Server code only: the app checked what
-	the person may ask for before calling it."""
+	"""A message from the app's assistant (settings.room_bot), who must be in the room: plain text, or a card with buttons for one of the room's people (`card`: {kind, for_user, summary, detail, actions})."""
 	# without a person, the app's own job posts (as the system reads the room)
 	row = access.require_read(room, on_behalf or "Administrator")
 	access.require_open(row)
@@ -518,8 +479,6 @@ def post_as_bot(room, body="", card=None, on_behalf=None, mentions=None, reply_t
 	notify_members(room, {"type": "message", "message": message.name})
 	return message.name
 
-
-# ── the record's timeline ────────────────────────────────────────────────────
 
 TIMELINE_LIMIT = 30
 

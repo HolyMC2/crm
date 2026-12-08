@@ -1,28 +1,27 @@
 // W2-doco: render proof for the doco-verticals bucket after the espresso v2 migration.
 //
-// The codemod pass was value-preserving BY MEASUREMENT, not by inspection, and the
-// one rename it could not reason about is `ink-white` -> `ink-base`:
+// The codemod pass was value-preserving BY MEASUREMENT, not by inspection, and the one
+// rename it could not reason about is `ink-white` -> `ink-base`:
 //
-//   v1 ink-white  = neutral/white in BOTH themes  ("literally white")
-//   v2 ink-base   = white in light, gray/950 in dark  ("ink that inverts")
+//   v1 ink-white  = neutral/white in BOTH themes  ("literally white") v2 ink-base   =
+//   white in light, gray/950 in dark  ("ink that inverts")
 //
-// Our bucket used `ink-white` in two structurally different idioms, and the rename
-// is correct for one and wrong for the other. This spec pins BOTH, because the
-// failure is invisible in light mode and a naive "restore white everywhere" sweep
-// would break the other half just as silently:
+// Our bucket used `ink-white` in two structurally different idioms, and the rename is
+// correct for one and wrong for the other. This spec pins BOTH, because the failure is
+// invisible in light mode and a naive "restore white everywhere" sweep would break the
+// other half just as silently:
 //
-//   A. white-on-saturated  (bg-surface-green-7 / red-7)  -> needs literal white.
-//      The accent surfaces stay saturated in dark, so ink-base lands near-black
-//      on colour. These are the 5 sites fixed in 8eab4ceb.
-//   B. ink-on-inverting    (bg-surface-gray-10)          -> ink-base is CORRECT.
-//      That surface inverts with the theme (light gray/900, dark gray/50), so the
-//      ink must invert with it. Forcing white here gives 1.06:1 in dark.
+//   A. white-on-saturated  -> needs literal white. The accent surfaces stay saturated
+//   in dark, so ink-base lands near-black on colour. These are the 5 sites fixed in
+//   8eab4ceb. B. ink-on-inverting    (bg-surface-gray-10)          -> ink-base is
+//   CORRECT. That surface inverts with the theme (light gray/900, dark gray/50), so
+//   the ink must invert with it. Forcing white here gives 1.06:1 in dark.
 //
 // Assertions are on COMPUTED styles in a real browser, in both themes. A screenshot
 // diff would not catch B at all, and the build catches neither.
 //
-// Run: cd frontend && set -a && . ./.env && set +a
-//      npx playwright test tests/social/w2-doco-tokens.spec.js --project=chromium
+// Run: cd frontend && set -a && . ./.env && set +a npx playwright test
+// tests/social/w2-doco-tokens.spec.js --project=chromium
 
 import { test, expect } from '@playwright/test'
 import fs from 'node:fs'
@@ -147,7 +146,6 @@ test.describe('W2-doco espresso v2 token semantics', () => {
     for (const theme of THEMES) {
       await setTheme(page, theme)
 
-      // --- The retired token must emit NOTHING. This is the proof that the
       //     pre-migration code was silently broken, not merely different.
       const retired = await probe(page, 'text-ink-white bg-surface-white')
       expect(
@@ -155,7 +153,6 @@ test.describe('W2-doco espresso v2 token semantics', () => {
         `bg-surface-white must not paint in ${theme}`,
       ).toBe('rgba(0, 0, 0, 0)')
 
-      // --- A: white on saturated accents. Literal white in BOTH themes.
       const white = await probe(page, 'text-white')
       expect(
         white.color,
@@ -182,7 +179,6 @@ test.describe('W2-doco espresso v2 token semantics', () => {
         `white>=ink-base on red-7 (${theme})`,
       ).toBeGreaterThanOrEqual(cRedInk - 0.01)
 
-      // --- B: ink-base on the INVERTING gray surface must stay high-contrast.
       //     This is the half that must NOT be changed to white.
       const g10 = await probe(page, 'bg-surface-gray-10')
       const cG10Ink = await contrast(page, inkBase.color, g10.background)

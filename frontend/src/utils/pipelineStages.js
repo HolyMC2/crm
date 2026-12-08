@@ -3,11 +3,7 @@
 // repair taxonomy; a deal without a pipeline (or an unknown one) falls back to
 // the tenant's visible statuses.
 
-/**
- * `pipelines` = crm.pipeline.api.get_pipelines(include_archived) rows. Returns
- * the live stages of `pipeline` as {name, type, color, probability}, or null
- * when the pipeline is not known to this user (the caller then falls back).
- */
+/** `pipelines` = crm.pipeline.api.get_pipelines(include_archived) rows. */
 export function pipelineStages(pipelines, pipeline) {
   if (!pipeline) return null
   const config = (pipelines || []).find((p) => p.name === pipeline)
@@ -30,13 +26,7 @@ export function stageMove(stages, status) {
   return 'flow'
 }
 
-/**
- * Board columns with no pipeline chosen («Todos los embudos»): the default
- * pipeline's stages in its order, then any other stage that still holds deals.
- * Stages of other pipelines with no deals stay off the board, so a tenant on
- * the sales pipeline does not see the old repair taxonomy as empty columns.
- * With a pipeline chosen, its stages as given.
- */
+/** Board columns with no pipeline chosen («Todos los embudos»): the default pipeline's stages in its order, then any other stage that still holds deals. */
 export function boardStages(options, pipelines, pipeline, counts = {}) {
   if (pipeline) return options || []
   const fallback = (pipelines || []).find(

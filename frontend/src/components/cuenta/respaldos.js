@@ -29,13 +29,7 @@ export const backupsOn = (data) => capable(data, CAPABILITY)
 /** Whether this person may download a copy (doco's `account_owner`). */
 export const backupOwner = (data) => data?.account_owner === true
 
-/**
- * «Estado del sitio» with its backup row on the copy «Respaldos» lists (Boat's
- * `backups` {newest_at, stale}) where the capability is on, not the site's
- * local backup, so the row and the sheet never disagree. The row keeps its
- * short day («hoy», «ayer», «9 nov») like the rows beside it; the sheet says
- * the hour.
- */
+/** «Estado del sitio» with its backup row on the copy «Respaldos» lists (Boat's `backups` {newest_at, stale}) where the capability is on, not the site's local backup, so the row and the sheet never disagree. */
 export function withBackupCopy(rows, data, now = new Date()) {
   const copy = data?.backups
   if (!backupsOn(data) || !copy || typeof copy !== 'object') return rows
@@ -70,11 +64,7 @@ export function sizeText(bytes) {
   return '1\u00a0KB'
 }
 
-/**
- * «12 de noviembre a las 3:20» with the hour bound to the two words before it
- * (no-break spaces): a narrow row breaks before «a las 3:20», never between
- * «las» and the hour.
- */
+/** «12 de noviembre a las 3:20» with the hour bound to the two words before it (no-break spaces): a narrow row breaks before «a las 3:20», never between «las» and the hour. */
 export function keepHour(text) {
   return String(text || '').replace(
     /(\S+) (\S+) (\d{1,2}:\d{2})$/u,
@@ -118,13 +108,7 @@ export function offsiteText(offsite, now = new Date()) {
   return t('Not yet')
 }
 
-/**
- * The sheet as the owner reads it, from my_backups (null before the first
- * answer): `state` loading | off | failed | empty | list, Boat's message when
- * it has the seam off, the rows (id, when, size), the facts above them, the
- * held line, whether «Descargar» shows (the account owner only) and the line
- * that says why it does not for anyone else.
- */
+/** The sheet as the owner reads it, from my_backups (null before the first answer): `state` loading | off | failed | empty | list, Boat's message when it has the seam off, the rows (id, when, size), the facts above them, the held line, whether «Descargar» shows (the account owner only) and the line that says why it does not for anyone else. */
 export function backupsView(answer, now = new Date(), { owner = false } = {}) {
   if (!answer) return { state: 'loading', rows: [], facts: [] }
   if (answer.ok === false && answer.reason === 'disabled')
@@ -201,11 +185,7 @@ export function readyText(seconds, now = new Date()) {
       ])
 }
 
-/**
- * What download_backup answered: {url, seconds} for a link Boat signed (only
- * an https one), {refusal} with Boat's sentence (or the password step's) and
- * whether it asks for the password again, or {held} when Boat holds it now.
- */
+/** What download_backup answered: {url, seconds} for a link Boat signed (only an https one), {refusal} with Boat's sentence (or the password step's) and whether it asks for the password again, or {held} when Boat holds it now. */
 export function linkView(answer) {
   if (answer?.ok === true) {
     const url = typeof answer.url === 'string' ? answer.url : ''

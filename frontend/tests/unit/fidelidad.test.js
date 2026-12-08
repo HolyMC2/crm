@@ -124,7 +124,6 @@ vi.mock('@/documentos/api', async (importOriginal) => ({
 describe('fidelidad', () => {
   beforeAll(() => useStubs('fidelidad'))
 
-  // Friday 30 Oct 2026, local time.
   const NOW = new Date(2026, 9, 30, 10, 0)
 
   describe('Fidelidad words', () => {
@@ -796,9 +795,7 @@ describe('fidelidadPage', () => {
 
   afterEach(() => resize(originalWidth))
 
-  /** The room the page measures for its board (the shell's rail and the Ventas
-   * column take the rest of the window), reported after layout as a browser's
-   * ResizeObserver does. */
+  /** The room the page measures for its board (the shell's rail and the Ventas column take the rest of the window), reported after layout as a browser's ResizeObserver does. */
   function room(width) {
     class Observer {
       constructor(report) {

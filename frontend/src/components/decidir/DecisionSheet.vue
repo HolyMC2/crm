@@ -196,7 +196,6 @@ const title = computed(
     })[props.mode] || '',
 )
 
-// ── Después ───────────────────────────────────────────────────────────────
 const presets = ref(laterPresets())
 const presetOptions = computed(() =>
   presets.value.map((p) => ({ value: p.key, label: p.label })),
@@ -209,7 +208,6 @@ const canSchedule = computed(() =>
   Boolean(props.view?.primary && props.view?.act),
 )
 
-// ── Pasar a ───────────────────────────────────────────────────────────────
 const passMode = ref('decida')
 const taskMode = ref('cada')
 const search = ref('')
@@ -237,7 +235,6 @@ watch(search, () => {
   timer = setTimeout(loadPeople, 250)
 })
 
-// ── editor ────────────────────────────────────────────────────────────────
 const fields = computed(() => props.view?.editable || [])
 const values = reactive({})
 const errors = reactive({})
@@ -287,7 +284,6 @@ function validate() {
   return ok
 }
 
-// ── note ──────────────────────────────────────────────────────────────────
 const note = ref('')
 const noteError = computed(() =>
   props.mode === 'reason' && touched.value && !note.value.trim()

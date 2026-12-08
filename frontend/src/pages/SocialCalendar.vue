@@ -856,7 +856,6 @@ const hasFamilies = computed(
   () => !!(filterCounts.value.families.FB || filterCounts.value.families.IG),
 )
 
-// ── composer handoff (imperative open, via the child's exposed methods) ──────
 const composerRef = ref(null)
 function openNewPost(day) {
   composerRef.value?.openNew(day)
@@ -868,7 +867,6 @@ function onReschedule({ post, dayKey }) {
   reschedulePost(post, dayKey)
 }
 
-// ── D6 bulk draft — one AI draft per enabled branch (manager) ─────────────────
 const bulkBusy = ref(false)
 async function bulkDraft() {
   bulkBusy.value = true
@@ -888,7 +886,6 @@ async function bulkDraft() {
   }
 }
 
-// ── D6 onboarding — assign branch employees (manager) ─────────────────────────
 const showShops = ref(false)
 const onbShop = ref('')
 const onbBusy = ref(false)
@@ -951,7 +948,6 @@ async function unassignEmp(user) {
   }
 }
 
-// ── AI composer (MA-31 W4) — replaces the signal dropdown ────────────────
 const showAiComposer = ref(false)
 const composeBusy = ref(false)
 const composeMode = ref('editorial')

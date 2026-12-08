@@ -1,24 +1,4 @@
-"""Decide which native CRM jobs a change needs (SHELL-D10, Shell SPEC §6.4 A6).
-
-`python3 scripts/ci/changed_scope.py --base <ref> [--github-output FILE]` compares HEAD with its
-merge base against <ref> and prints, and appends to $GITHUB_OUTPUT:
-
-- `server=true|false`: Server and Migration are needed. They are skipped only when every changed
-  path is on the fast path: `frontend/**`, `docs/**`, `*.md`, `crm/locale/*.pot`, and `.po` diffs that
-  only add lines (a changed or removed msgstr can break server tests that assert Spanish text, e.g.
-  test_pipeline, so it runs the full suite).
-- `shell=true|false`: the Shell APIs job is needed (paths in SHELL_PATHS or a test module carrying
-  the SHELL_MARKER line).
-- `modules=…`: the space-separated test modules the Shell APIs job runs.
-- `migration_suite=true|false`: the Migration job runs the whole suite on the upgraded site. Only
-  when Server is needed and the change reaches what migrate applies: JSON in the app (DocTypes,
-  workspaces, pages, fixtures), `crm/patches*`, `crm/hooks.py`, the modules the install and migrate
-  hooks name and every crm module they import, and the CI itself. Any other change leaves the
-  upgraded site what a fresh install of the candidate is, which the Tests job already runs the
-  suite on; the Migration job still installs the base, migrates and verifies the probe.
-
-Anything it cannot decide (no base, git failure, running on mainline itself) runs everything.
-"""
+"""Decide which native CRM jobs a change needs (SHELL-D10, Shell SPEC §6.4 A6)."""
 
 import argparse
 import ast
@@ -65,8 +45,7 @@ MIGRATE_HOOKS = ("before_install", "after_install", "before_migrate", "after_mig
 
 
 def migrate_modules(root=ROOT):
-	"""crm/… .py paths of the modules the install and migrate hooks name, and every crm module those
-	import, statically (the import closure)."""
+	"""crm/… .py paths of the modules the install and migrate hooks name, and every crm module those import, statically (the import closure)."""
 	files = {}
 	for path in (root / "crm").rglob("*.py"):
 		parts = path.relative_to(root).with_suffix("").parts

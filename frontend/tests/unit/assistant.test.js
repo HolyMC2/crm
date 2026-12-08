@@ -394,7 +394,6 @@ describe('assistant', () => {
     })
 
     it('reads a Markdown link as one link named by its text, no brackets left', () => {
-      // /crm/efectivo 2026-11-05: «[CRM-DEAL-2026-00694](Abrir) — aesebaa»
       expect(
         textParts(
           '[CRM-DEAL-2026-00694](/app/crm-deal/CRM-DEAL-2026-00694) — aesebaa',
@@ -712,8 +711,6 @@ describe('assistant', () => {
     })
 
     it('a confirmed card whose write failed says it was not applied, not «Hecho»', async () => {
-      // doco 2026-12-02: the tap's failure came back as the receipt and the
-      // card read «Guardado · Hecho» over «ERROR (corregible) …»
       await openAssistant()
       await tap('agr:RUN-2:p1:a', 'agr:RUN-2:p1:a')
       onMessage({
@@ -1308,8 +1305,8 @@ describe('assistant', () => {
 describe('assistantChart', () => {
   beforeAll(() => useStubs('assistantChart'))
 
-  // The answer prod sent for «Dame una gráfica de las ventas del mes» (2026-10-31),
-  // cut to three days.
+  // The answer prod sent for «Dame una gráfica de las ventas del mes», cut to three
+  // days.
   const report = {
     id: '9c85a7902ccfdec6e077',
     lane: 'analytics',

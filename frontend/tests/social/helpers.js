@@ -71,7 +71,7 @@ export const SEL = {
     page.getByRole('button', { name: 'Métricas', exact: true }),
   prevMonth: (page) => page.getByRole('button', { name: '‹' }),
   nextMonth: (page) => page.getByRole('button', { name: '›' }),
-  // month label between the ‹ › buttons, e.g. "julio 2026" (capitalize + a 4-digit year)
+  // month label between the ‹ › buttons, e.g.
   monthLabel: (page) =>
     page.locator('span.capitalize').filter({ hasText: /\d{4}/ }).first(),
   // Mes/Semana/Lista sub-toggle (calView) — label is the button text

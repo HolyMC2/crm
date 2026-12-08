@@ -281,8 +281,8 @@ import {
 } from '@/composables/inbox'
 
 // Everything below renders only for an open conversation; the inbox list and
-// its «Selecciona una conversación» state load without it (SPEC §4), and the
-// timeline (composer, editor, every activity kind) likewise.
+// its «Selecciona una conversación» state load without it, and the timeline
+// (composer, editor, every activity kind) likewise.
 const ItemWorkspace = defineAsyncComponent(
   () => import('@/components/doco/inbox/ItemWorkspace.vue'),
 )
@@ -383,8 +383,8 @@ watch(activeTab, (tab, before) => {
 
 // Desktop opens a deal on Resumen. Once it has been open a moment, its
 // conversation mounts behind it in idle time, so «Conversación» shows at once
-// instead of loading its code and messages on the click (Marco 2026-11-12:
-// the conversation was the slowest tab). Phones open on the chat already.
+// instead of loading its code and messages on the click. Phones open on the
+// chat already.
 const WARM_AFTER_MS = 1200
 let warmTimer = null
 watch(
@@ -450,7 +450,6 @@ function onIntentTaller() {
   if (hasTaller.value) activeTab.value = 'repair'
 }
 
-// ── jump-to-latest FAB ─────────────────────────────────────────────────────────
 // The conversation's message list (Activities' FadedScrollableDiv, the only
 // .overflow-y-auto inside .doco-convo) scrolls internally. Watch its scroll
 // position; show a button when the user has scrolled up from the tail, and offset
@@ -506,7 +505,6 @@ watch([activeDeal, activeTab], bindScroll)
 onMounted(bindScroll)
 onBeforeUnmount(detachScroll)
 
-// ── keyboard-aware thread ─────────────────────────────────────────────────────
 // When the on-screen keyboard opens the list loses ~40% of its height; a reader
 // at the newest messages stays there (onListResize), so the composer never
 // covers what they were answering.

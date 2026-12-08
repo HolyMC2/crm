@@ -1,13 +1,4 @@
-"""Whether the owner keeps the business's money from a person.
-
-The owner decides it per person (doco's Equipo, «Ve el dinero del negocio»). Off closes
-Bancos and Resultados (and Hoy's «Ventas de hoy», Resultados' own card) for that person,
-on every endpoint, not just in the shell. It never grants anything: who sees the money
-still needs the roles each module asks for.
-
-Apps answer through the `muelle_money_hidden` hook (`fn(user) -> bool`); a site without
-one hides nothing. A hook that fails hides the money: a broken answer must not show it.
-"""
+"""Whether the owner keeps the business's money from a person."""
 
 import frappe
 from frappe import _

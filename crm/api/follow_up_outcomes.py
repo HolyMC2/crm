@@ -1,8 +1,7 @@
 # Copyright (c) 2026, Doco and contributors
 # For license information, please see license.txt
 
-"""The follow-up outcome sheet (Hoy, Pendientes). Thin wrappers over
-crm.pipeline.services.outcomes, which holds the rules."""
+"""The follow-up outcome sheet (Hoy, Pendientes)."""
 
 import frappe
 from frappe import _

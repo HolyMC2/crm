@@ -1,17 +1,4 @@
-"""Backfill: CRM assignment notices stored in the actor's language, rewritten in the reader's.
-
-crm/api/todo.py used to build the text with the session language of whoever assigned or
-removed the task (often Administrator, in English). New rows are written in the recipient's
-language; this rewrites the old ones. Avisos already translates them at render time, so the
-backfill only matters for other readers of ``notification_text`` (FCRM's own panel).
-
-Dry run first (the default) — it writes nothing and returns a report:
-
-    bench --site <site> execute crm.avisos.backfill.retranslate_assignments
-    bench --site <site> execute crm.avisos.backfill.retranslate_assignments --kwargs '{"dry_run": False}'
-
-Production needs Marco's go-ahead.
-"""
+"""Backfill: CRM assignment notices stored in the actor's language, rewritten in the reader's."""
 
 import re
 

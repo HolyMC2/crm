@@ -256,10 +256,10 @@ vi.mock('@/components/ui', async (importOriginal) => {
   }
 })
 
-// Prospectos (lane ventas-parejo): the one leads list. On a desk it reads as
-// the shell's list (title with its count, kinds as tabs, a table with one
-// header), every lead opens the prospect record, a failed read keeps the rows,
-// and several leads convert one reviewed form after another.
+// Prospectos: the one leads list. On a desk it reads as the shell's list
+// (title with its count, kinds as tabs, a table with one header), every lead
+// opens the prospect record, a failed read keeps the rows, and several leads
+// convert one reviewed form after another.
 describe('prospectosPage', () => {
   beforeAll(() => useStubs('prospectosPage'))
 
@@ -1148,8 +1148,6 @@ describe('solicitudesClientesView', () => {
   beforeAll(() => useStubs('solicitudesClientesView'))
 
   const NOW = new Date(2026, 10, 23, 12, 0)
-
-  // Mon 23 Nov 2026, local
 
   beforeEach(() => {
     globalThis.__ = (value, args) =>

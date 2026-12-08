@@ -198,8 +198,7 @@ const AssistantCanvas = defineAsyncComponent(
 )
 
 const root = ref(null)
-/** Which sides are showing, on this device. The panels wait to be asked for
- *  (2026-11-08: a chat app's full screen is the conversation). */
+/** Which sides are showing, on this device. */
 const layout = useStorage('muelle-assistant-layout', {
   sidebar: true,
   panels: false,

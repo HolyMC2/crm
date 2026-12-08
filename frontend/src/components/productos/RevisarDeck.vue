@@ -519,7 +519,6 @@ async function refill() {
   }
 }
 
-// ---- deciding ---------------------------------------------------------------
 // A swipe, a button or a key: the card flies out (kit swipe.js), then this runs.
 async function decide(action, value = null) {
   const card = cards.value[0]
@@ -602,7 +601,6 @@ async function applySafe(kind) {
   }
 }
 
-// ---- edit before applying ---------------------------------------------------
 const editMounted = ref(false)
 const editOpen = ref(false)
 const editing = ref(null)
@@ -624,7 +622,6 @@ function applyEdit() {
   decide('apply', draft.value.trim())
 }
 
-// ---- the gesture: the kit's deck (swipe.js), right applies, left skips, up edits
 const swipe = useSwipeDeck({
   allowed: () =>
     data.value.puede_editar && !busy.value && cards.value.length
@@ -657,7 +654,6 @@ function onKey(event) {
   event.preventDefault()
 }
 
-// ---- jobs -------------------------------------------------------------------
 const jobsOpen = ref(false)
 const startOpen = ref(false)
 const groups = ref([])
@@ -725,7 +721,6 @@ function openJob(name) {
   emit('lote', name)
 }
 
-// ---- live -------------------------------------------------------------------
 function onEvent(payload) {
   if (!payload?.lote || payload.lote !== data.value.lote) return
   if (cards.value.length < REFILL || data.value.estado === 'Preparando')

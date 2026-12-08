@@ -4,9 +4,9 @@ import { navItems, navItemsBottom } from '@/composables/navModel'
 // places), CRM program S5.1 and Shell D3. No reactive state here: the palette
 // reads it without the Ventas runtime.
 
-// Keys of navModel entries, in order. «Prospectos» (CRM-S3.4, D4) is leads and
-// inquiries in one list, at every width: the old «Lista de leads» is retired
-// into it (lane ventas-parejo), and /leads opens it.
+// Keys of navModel entries, in order. «Prospectos» is leads and inquiries in
+// one list, at every width: the old «Lista de leads» is retired into it, and
+// /leads opens it.
 export const VENTAS_SECTIONS = Object.freeze({
   daily: ['deals', 'prospectos', 'inbox', 'fidelidad'],
   // «Solicitudes de clientes» leads «Más» (shown only where someone reads its

@@ -1,24 +1,4 @@
-"""Impresión: print formats in the Muelle shell (Shell D12, SPEC §6 DD20 «PDF con Jinja»).
-
-Frappe's own print engine, never a copy of it:
-
-- `vista_previa` renders a record through `frappe.www.printview.get_html_and_style` as the
-  caller (Frappe checks read/print), for the phone preview sheet (an iframe `srcdoc`).
-- The owner screen (System Manager only): `formatos` lists the print formats per document
-  type, `predeterminar` makes one the default the way Desk does (`make_default`, a Property
-  Setter), `formato` opens one with its fields and a sample record, `probar` renders an
-  unsaved Jinja template against a real record with printview's own context, `guardar`
-  saves a custom format (Version history comes from `track_changes`), `duplicar` copies any
-  format as a custom one and `versiones` lists its changes.
-
-Standard formats are read-only here: they are edited by duplicating them. Print Designer
-formats are previewed here and edited in Print Designer (desktop only).
-
-Where doco's change pipeline is installed (crm.api.cambios), `guardar`, `duplicar` and
-`predeterminar` go through it: versioned, undoable in Ajustes, Cambios del sistema. `probar`
-renders with Frappe's read-only template globals: a draft template never writes, sends or reads a
-secret while it is tried.
-"""
+"""Impresión: print formats in the Muelle shell (Shell D12, SPEC §6 DD20 «PDF con Jinja»)."""
 
 import difflib
 import json
@@ -94,16 +74,12 @@ _FIELD_WORDS = {
 }
 
 
-# ── Guards ────────────────────────────────────────────────────────────────────
-
-
 def _broken_message():
 	return _("Este formato está dañado: no se pudo armar la vista previa.")
 
 
 def is_broken(pf):
-	"""Cheap check for a format printview cannot render: a Print Designer format saved without
-	its design (`print_designer_settings` or `print_designer_body` empty)."""
+	"""Cheap check for a format printview cannot render: a Print Designer format saved without its design (`print_designer_settings` or `print_designer_body` empty)."""
 	get = pf.get if hasattr(pf, "get") else lambda key, default=None: getattr(pf, key, default)
 	return bool(cint(get("print_designer"))) and not (
 		get("print_designer_settings") and get("print_designer_body")
@@ -125,8 +101,7 @@ def _cambios(datos):
 
 @contextmanager
 def _read_only_jinja():
-	"""Frappe's read-only template globals for this render (the same switch Frappe reads from
-	disable_render_safe_exec), whatever the cell's default."""
+	"""Frappe's read-only template globals for this render (the same switch Frappe reads from disable_render_safe_exec), whatever the cell's default."""
 	from frappe.utils.jinja import get_jenv
 	from frappe.utils.safe_exec import is_render_exec_enabled
 
@@ -164,13 +139,8 @@ def _has_pd_field():
 	return frappe.get_meta("Print Format").has_field("print_designer")
 
 
-# ── Kinds ─────────────────────────────────────────────────────────────────────
-
-
 def kind_of(pf):
-	"""How a format is built, as printview renders it: `pd` (Print Designer), `raw` (direct
-	printer commands), `js` (the point of sale's browser template), `builder` (Desk's format
-	builder), `jinja` (an HTML/Jinja template) or `standard` (Frappe's built-in layout)."""
+	"""How a format is built, as printview renders it: `pd` (Print Designer), `raw` (direct printer commands), `js` (the point of sale's browser template), `builder` (Desk's format builder), `jinja` (an HTML/Jinja template) or `standard` (Frappe's built-in layout)."""
 	if not pf or pf == STANDARD:
 		return "standard"
 	get = pf.get if hasattr(pf, "get") else lambda key, default=None: getattr(pf, key, default)
@@ -223,12 +193,8 @@ def _print_css():
 		return None
 
 
-# ── Jinja errors in the owner's words ─────────────────────────────────────────
-
-
 def _template_line(exc):
-	"""The template line an exception points at: Jinja's own `lineno` for syntax errors, else
-	the deepest traceback frame inside the template."""
+	"""The template line an exception points at: Jinja's own `lineno` for syntax errors, else the deepest traceback frame inside the template."""
 	line = getattr(exc, "lineno", None)
 	if line:
 		return cint(line)
@@ -288,9 +254,6 @@ def _clear_messages():
 	frappe.local.message_log = []
 
 
-# ── Preview (any worker who may print the record) ─────────────────────────────
-
-
 @frappe.whitelist()
 def vista_previa(
 	doctype: str,
@@ -299,9 +262,7 @@ def vista_previa(
 	membrete: int | str = 1,
 	idioma: str | None = "es",
 ):
-	"""The record rendered by printview in one format, as the caller: `{html, style, css,
-	pdf_url, formato, kind}`. Frappe enforces read/print; a refused or failing render comes back
-	as a Spanish sentence."""
+	"""The record rendered by printview in one format, as the caller: `{html, style, css, pdf_url, formato, kind}`."""
 	from frappe.translate import print_language
 	from frappe.www.printview import get_html_and_style
 
@@ -358,9 +319,6 @@ def vista_previa(
 	}
 
 
-# ── Owner screen ──────────────────────────────────────────────────────────────
-
-
 def _format_row(pf, default):
 	kind = kind_of(pf)
 	return {
@@ -397,9 +355,7 @@ def _sort_key(group):
 
 @frappe.whitelist()
 def formatos(doctype: str | None = None):
-	"""Print formats per document type for the owner: `{groups: [{doctype, label, default,
-	formats: [{name, label, kind, standard, disabled, default, editable}]}]}`. The default first,
-	disabled ones last, Frappe's built-in «Estándar» at the end of each type."""
+	"""Print formats per document type for the owner: `{groups: [{doctype, label, default, formats: [{name, label, kind, standard, disabled, default, editable}]}]}`."""
 	_require_manager()
 	fields = [
 		"name",
@@ -438,9 +394,7 @@ def formatos(doctype: str | None = None):
 
 @frappe.whitelist(methods=["POST"])
 def predeterminar(doctype: str, formato: str):
-	"""Make `formato` the default print format of `doctype`, as Desk's «Establecer como
-	predeterminado» does (Print Format `make_default`: a Property Setter, or the DocType itself
-	when it is custom). «Standard» puts Frappe's built-in layout back."""
+	"""Make `formato` the default print format of `doctype`, as Desk's «Establecer como predeterminado» does (Print Format `make_default`: a Property Setter, or the DocType itself when it is custom)."""
 	_require_manager()
 	if not _doctype_exists(doctype):
 		frappe.throw(_("Ese tipo de documento no existe."), frappe.DoesNotExistError)
@@ -476,8 +430,7 @@ def predeterminar(doctype: str, formato: str):
 
 
 def _template_source(pf):
-	"""The Jinja printview renders for this format: the app's file for standard formats,
-	else the saved html (printview's `get_print_format`, without its disabled check)."""
+	"""The Jinja printview renders for this format: the app's file for standard formats, else the saved html (printview's `get_print_format`, without its disabled check)."""
 	import os
 
 	from frappe import get_module_path
@@ -497,9 +450,7 @@ def _template_source(pf):
 
 
 def etiqueta_campo(label, fieldname=""):
-	"""A field's label in the owner's words, or None to leave it out of «Campos»: an English label
-	nobody translated (custom fields of other apps: «Stamp Generation», «Original CFDI Document»)
-	is not shown (Spanish sessions only); the owner can still write the field in the code."""
+	"""A field's label in the owner's words, or None to leave it out of «Campos»: an English label nobody translated (custom fields of other apps: «Stamp Generation», «Original CFDI Document») is not shown (Spanish sessions only); the owner can still write the field in the code."""
 	from crm.api.automatizaciones import parece_ingles
 
 	original = cstr(label or fieldname).strip()
@@ -511,9 +462,7 @@ def etiqueta_campo(label, fieldname=""):
 
 
 def insertable_fields(doctype):
-	"""Fields a template can print, in the owner's words: `[{fieldname, label, fieldtype,
-	table?, children?}]`; child tables carry their own printable fields for a loop. Untranslated
-	English labels are left out (`etiqueta_campo`)."""
+	"""Fields a template can print, in the owner's words: `[{fieldname, label, fieldtype, table?, children?}]`; child tables carry their own printable fields for a loop."""
 	meta = frappe.get_meta(doctype)
 	out = []
 	for df in meta.fields:
@@ -561,9 +510,7 @@ def _sample(doctype):
 
 @frappe.whitelist()
 def formato(name: str):
-	"""One print format for the editor: its Jinja and CSS, kind, whether it is standard
-	(read-only: «Duplicar» to edit) or Print Designer, the fields a template can insert and a
-	sample record to preview against."""
+	"""One print format for the editor: its Jinja and CSS, kind, whether it is standard (read-only: «Duplicar» to edit) or Print Designer, the fields a template can insert and a sample record to preview against."""
 	_require_manager()
 	pf = _get_format(name)
 	kind = kind_of(pf)
@@ -590,8 +537,7 @@ def formato(name: str):
 
 
 def _probe_format(doctype, html, css, base=None):
-	"""An unsaved Print Format carrying the template, so printview renders it exactly as it
-	would the saved one (same template path, context, hooks and styles)."""
+	"""An unsaved Print Format carrying the template, so printview renders it exactly as it would the saved one (same template path, context, hooks and styles)."""
 	pf = frappe.new_doc("Print Format")
 	if base is not None:
 		for key in (
@@ -638,8 +584,7 @@ def probar(
 	membrete: int | str = 1,
 	idioma: str | None = "es",
 ):
-	"""Render an unsaved Jinja template against a real record exactly as printview would:
-	`{html, style, css, error}`. A failing template returns `error: {message, line}` in Spanish."""
+	"""Render an unsaved Jinja template against a real record exactly as printview would: `{html, style, css, error}`."""
 	from frappe.translate import print_language
 	from frappe.www.printview import get_print_style, get_rendered_template, set_link_titles
 
@@ -687,9 +632,7 @@ def _syntax_check(html):
 
 @frappe.whitelist(methods=["POST"])
 def guardar(name: str, html: str, css: str | None = None, modified: str | None = None):
-	"""Save a custom Jinja format's template (and CSS). Standard formats are refused (they are
-	duplicated to edit), and so are Print Designer and builder formats. Version history is
-	Frappe's own (`track_changes`)."""
+	"""Save a custom Jinja format's template (and CSS)."""
 	_require_manager()
 	pf = _get_format(name)
 	if pf.standard == "Yes":
@@ -722,8 +665,7 @@ def guardar(name: str, html: str, css: str | None = None, modified: str | None =
 
 @frappe.whitelist(methods=["POST"])
 def duplicar(name: str, nuevo_nombre: str):
-	"""Copy any format as a custom, non-standard one the owner can edit. A standard Jinja
-	format's template (kept in its app's file) is copied into the new one."""
+	"""Copy any format as a custom, non-standard one the owner can edit."""
 	_require_manager()
 	src = _get_format(name)
 	nuevo = cstr(nuevo_nombre).strip()
@@ -756,8 +698,7 @@ def _line_counts(old, new):
 
 
 def version_summary(data):
-	"""A short sentence for one Version row of a Print Format («Cambió el código (+3 -1
-	líneas)», «Cambió los estilos y los márgenes»)."""
+	"""A short sentence for one Version row of a Print Format («Cambió el código (+3 -1 líneas)», «Cambió los estilos y los márgenes»)."""
 	try:
 		data = json.loads(data) if isinstance(data, str) else (data or {})
 	except ValueError:

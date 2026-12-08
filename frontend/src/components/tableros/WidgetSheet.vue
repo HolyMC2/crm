@@ -440,7 +440,6 @@ function currentSource() {
   return d.tipo === 'custom' ? d.fuentes?.[0] || null : d.fuente || null
 }
 
-// --- sources ------------------------------------------------------------------
 const fuentes = ref([])
 const loadingFuentes = ref(false)
 const fuentesError = ref('')
@@ -524,7 +523,6 @@ function setTipo(value) {
   d.tipo = value
 }
 
-// --- the source's params ---------------------------------------------------------
 const sourceRow = computed(() => {
   const id = currentSource()?.id
   return (id && fuentes.value.find((f) => f.id === id)) || null
@@ -540,7 +538,6 @@ function setParam(field, value) {
   if (fuente) fuente.params = withParam(fuente.params, field, value)
 }
 
-// --- the live preview: the draft's source, read as the page reads it -------------
 const preview = ref(null)
 const previewLoading = ref(false)
 const previewing = computed(
@@ -590,7 +587,6 @@ async function readPreview() {
   }
 }
 
-// --- the library ----------------------------------------------------------------
 const component = ref(null)
 const libraryProblem = ref('')
 const keeping = ref(false)
@@ -610,9 +606,7 @@ async function loadComponent() {
   }
 }
 
-/** The widget as the editor has it now, kept in the library. A copy that came
- * from the person's own component becomes its next version; one from someone
- * else's becomes a component of their own. */
+/** The widget as the editor has it now, kept in the library. */
 async function keep() {
   const widget = built()
   if (!widget) return

@@ -37,9 +37,7 @@ export function mermaQty(text) {
   return n !== null && n > 0 ? n : null
 }
 
-/** Why the sheet cannot send yet, in the worker's words; '' when it can.
- * `qty` is the number of pieces (the picked serials on a serial product),
- * `max` what the store (or the lot) has. */
+/** Why the sheet cannot send yet, in the worker's words; '' when it can. */
 export function mermaProblem({
   qty,
   max,

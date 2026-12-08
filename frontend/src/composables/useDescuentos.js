@@ -132,9 +132,7 @@ export function conditionsText(rule, currency = 'MXN') {
   return parts.join(', ')
 }
 
-/** The row's line under the name, its figure beside it: on what, from how
- *  much and when, for whom. «En el grupo Pantallas, hasta el jue 31 de dic.
- *  Para Refacciones Ficticias.» */
+/** The row's line under the name, its figure beside it: on what, from how much and when, for whom. */
 export function ruleLine(rule, currency = rule?.currency || 'MXN') {
   const what = whatText(rule.what)
   const head = [

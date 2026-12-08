@@ -95,11 +95,7 @@ function realHit(box, rect) {
   return false
 }
 
-/**
- * What can be pressed and is on screen, in reading order: `{ el, box, rect }`.
- * A visually hidden checkbox is pressed through its label; a wrapper the size
- * of the control inside it gives way to that control.
- */
+/** What can be pressed and is on screen, in reading order: `{ el, box, rect }`. */
 export function hintTargets(
   root = document,
   { rectOf = realRect, reachable = realHit, width, height } = {},
@@ -226,8 +222,6 @@ export function pressTarget(el, { newTab = false } = {}) {
   fire(MouseEvent, 'mouseup', at)
   if (el.isConnected) el.click()
 }
-
-// ── the tags on screen ─────────────────────────────────────────────────────
 
 /** Tags on screen right now, for the tests: `{ label, shortcut, el }`. */
 export const hintsShown = ref([])

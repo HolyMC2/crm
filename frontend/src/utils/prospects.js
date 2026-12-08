@@ -1,5 +1,5 @@
-// «Prospectos» (CRM-S3.4, decision D4): one capture list for leads and inquiries.
-// Pure helpers for pages/Prospectos.vue; the server (crm.api.prospects) owns the data.
+// «Prospectos»: one capture list for leads and inquiries. Pure helpers for
+// pages/Prospectos.vue; the server (crm.api.prospects) owns the data.
 import { formatPhone } from '@/composables/crmFormat'
 
 export const KIND_LABELS = { lead: 'Prospecto', inquiry: 'Consulta' }
@@ -10,9 +10,7 @@ export const KIND_CHIPS = [
   { value: 'inquiry', label: 'Consultas' },
 ]
 
-/** Where a row opens, at every width: a lead opens the prospect record (it
- * reads like a contact, Shell D4); an inquiry opens in Consultas, whose back
- * arrow returns to the list it came from (`list`). */
+/** Where a row opens, at every width: a lead opens the prospect record (it reads like a contact, Shell D4); an inquiry opens in Consultas, whose back arrow returns to the list it came from (`list`). */
 export function prospectRoute(row, { list = '/prospectos' } = {}) {
   if (row.kind === 'inquiry')
     return { name: 'Inquiries', query: { name: row.name, list } }
@@ -22,8 +20,7 @@ export function prospectRoute(row, { list = '/prospectos' } = {}) {
 // A name the system made up («Prospecto 67a3f…», «CRM-LEAD-2026-…») is not a name.
 const GENERATED = /^(prospecto|lead)\s+[0-9a-f]{3,}|^crm-lead-/i
 
-/** The prospect's name, else its phone (written the way the list writes
- * phones) or e-mail; never a generated id. */
+/** The prospect's name, else its phone (written the way the list writes phones) or e-mail; never a generated id. */
 export function prospectName(row = {}) {
   // The server falls back to the record's id when it has no name: that is
   // no name either.
@@ -47,8 +44,7 @@ export function nameIsContact(row = {}) {
   return /^[+\d\s()-]+$|@/.test(name)
 }
 
-/** Where the prospect came from, in the list's words. «Otro» says nothing on
- * its own: an unknown source shows its own name, and no source shows nothing. */
+/** Where the prospect came from, in the list's words. */
 export function sourceWord(row = {}) {
   if (row.source && row.source !== 'otro') return row.source_label || ''
   return sourceText(row.source_raw)

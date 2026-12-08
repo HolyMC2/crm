@@ -24,11 +24,7 @@ export function tsMs(ts) {
   return new Date(String(ts).replace(' ', 'T')).getTime()
 }
 
-/**
- * The small label under an outgoing bubble, or null (customer messages, our own
- * optimistic bubble, rows from a server that does not say).
- * { text, title, auto } — auto: Meta sent it by itself (instant reply, opt-in card).
- */
+/** The small label under an outgoing bubble, or null (customer messages, our own optimistic bubble, rows from a server that does not say). */
 export function originLabel(m) {
   if (!m || m.direction !== 'out' || m._optimistic) return null
   switch (m.sent_via) {
@@ -80,13 +76,7 @@ export function statusTick(m) {
   return null
 }
 
-/**
- * Meta's reply window from the customer's last message: free replies for 24 h, then on
- * Messenger only with the Human Agent tag up to 7 days, on WhatsApp only an approved
- * template, until the customer writes again.
- * { state: 'open' | 'human_agent' | 'template' | 'closed' | 'none', lastIn, closesAt,
- *   tagUntil } (ms).
- */
+/** Meta's reply window from the customer's last message: free replies for 24 h, then on Messenger only with the Human Agent tag up to 7 days, on WhatsApp only an approved template, until the customer writes again. */
 export function replyWindow(messages, now = Date.now(), channel = 'messenger') {
   let lastIn = NaN
   for (const m of messages || []) {
@@ -186,11 +176,7 @@ function answeredTitle(row) {
     : tr('La última palabra fue nuestra.')
 }
 
-/**
- * The chip of a «Sin asignar» row (Messenger or WhatsApp): answered (and from where) or
- * how long the customer has waited and how much of the 24 h is left.
- * { tone, text, title } or null (a row from an older server).
- */
+/** The chip of a «Sin asignar» row (Messenger or WhatsApp): answered (and from where) or how long the customer has waited and how much of the 24 h is left. */
 export function orphanChip(row, now = Date.now()) {
   const channel = row?.last_channel
   if (

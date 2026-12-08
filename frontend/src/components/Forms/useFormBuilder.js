@@ -95,7 +95,6 @@ export function useFormBuilder(name) {
     savers.push(fn)
   }
 
-  // ── field catalog ─────────────────────────────────────────────────────────
   const availableFields = createResource({
     url: 'crm.api.form.get_form_fields',
     makeParams: () => ({ document_type: form.document_type }),
@@ -134,7 +133,6 @@ export function useFormBuilder(name) {
     ]
   })
 
-  // ── Link fields: preview options + guest access ─────────────────────────
   const linkOptions = reactive({})
   async function ensureLinkOptions(doctype) {
     if (!doctype || linkOptions[doctype]) return
@@ -189,7 +187,6 @@ export function useFormBuilder(name) {
     ensureGuestSelect(doctype)
   }
 
-  // ── sections model ────────────────────────────────────────────────────────
   const newColumn = (colField = null) => ({ colField, items: [] })
   const newSection = (secField = null) => ({
     secField: secField || makeMarker('Section Break'),
@@ -332,7 +329,6 @@ export function useFormBuilder(name) {
     markDirty()
   }
 
-  // ── doctype switch (Creates: Lead | Deal) ────────────────────────────────
   async function requestDoctypeChange(newDt) {
     if (!newDt || newDt === form.document_type) return
     const fields = await call('crm.api.form.get_form_fields', {
@@ -417,13 +413,11 @@ export function useFormBuilder(name) {
     }
   }
 
-  // ── readiness ─────────────────────────────────────────────────────────────
   const checklist = computed(() =>
     readiness({ form, hiddenFields: hiddenFields.value, settings }),
   )
   const publishable = computed(() => isPublishable(checklist.value))
 
-  // ── load / save ───────────────────────────────────────────────────────────
   const config = createResource({
     url: 'crm.api.form.get_form_config',
     params: { name },

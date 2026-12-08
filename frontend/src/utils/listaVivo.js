@@ -16,8 +16,7 @@ export function concerns(event, supplier) {
   return Boolean(event && supplier && event.supplier === supplier)
 }
 
-/** Who made a change, or null when it is this page's own tap (the page already
- *  shows it). The assistant acting for this same person is still someone else. */
+/** Who made a change, or null when it is this page's own tap (the page already shows it). */
 export function editorOf(event, me) {
   if (!event) return null
   if (event.bot) return { bot: true, name: '', user: event.user || '' }
@@ -25,8 +24,7 @@ export function editorOf(event, me) {
   return { bot: false, name: event.by || '', user: event.user || '' }
 }
 
-/** [{line, was, now}] of the rows whose quantity differs between two row maps,
- *  leaving out the lines this page is still sending (`skip`). */
+/** [{line, was, now}] of the rows whose quantity differs between two row maps, leaving out the lines this page is still sending (`skip`). */
 export function changedLines(before = {}, after = {}, skip = {}) {
   const names = new Set([
     ...Object.keys(before || {}),
@@ -47,8 +45,7 @@ export function othersIn(users = [], me = '') {
   return [...new Set((users || []).filter((u) => u && u !== me))]
 }
 
-/** A person in the order by name, never by login. The users store answers a
- *  login it has not loaded yet with the login's local part as the full name. */
+/** A person in the order by name, never by login. */
 export function viewerName(user, fullName = '') {
   if (fullName && fullName !== String(user || '').split('@')[0]) return fullName
   return personName(user)
@@ -63,9 +60,7 @@ export function initials(name = '') {
   ).toUpperCase()
 }
 
-/** A row's price story drawn small: this supplier's lists as a line, the other
- *  suppliers' lists as rings, what the shop paid and ordered as dots, on one time
- *  and price scale inside `width` × `height` (with `pad` around). */
+/** A row's price story drawn small: this supplier's lists as a line, the other suppliers' lists as rings, what the shop paid and ordered as dots, on one time and price scale inside `width` × `height` (with `pad` around). */
 export function storyShape(
   points = [],
   { width = 76, height = 26, pad = 3 } = {},
@@ -109,8 +104,7 @@ export function storyShape(
   }
 }
 
-/** Whether a row's points make a story worth drawing: prices on two days at least.
- *  The same list read twice on one day is one point. */
+/** Whether a row's points make a story worth drawing: prices on two days at least. */
 export function tellsAStory(points = []) {
   const days = new Set(
     (points || [])
@@ -120,8 +114,7 @@ export function tellsAStory(points = []) {
   return days.size > 1
 }
 
-/** The newest point of each kind: this supplier's list, the cheapest other
- *  supplier on its latest list, and the last time the shop paid. */
+/** The newest point of each kind: this supplier's list, the cheapest other supplier on its latest list, and the last time the shop paid. */
 export function storyFacts(points = []) {
   const usable = (points || []).filter((p) => p && p.date)
   const newest = (rows) => rows[rows.length - 1] || null
@@ -135,8 +128,7 @@ export function storyFacts(points = []) {
   return { mine, other, paid, count: usable.length }
 }
 
-/** Which rows the page asks the price story of: the shown ones without one yet,
- *  at most `limit` (the server's HISTORY_LINES). */
+/** Which rows the page asks the price story of: the shown ones without one yet, at most `limit` (the server's HISTORY_LINES). */
 export function storiesToAsk(names = [], have = {}, limit = 60) {
   return names.filter((n) => !(n in (have || {}))).slice(0, limit)
 }

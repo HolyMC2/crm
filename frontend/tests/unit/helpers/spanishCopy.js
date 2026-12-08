@@ -18,7 +18,6 @@ export const SAME_IN_BOTH = new Set([
   'Email', // es-MX UI uses «Email» too; the catalog still translates it
 ])
 
-// ---------------------------------------------------------------- catalog
 // Line-based: an entry ends at a blank line or when a comment / msgctxt /
 // msgid follows its msgstr (es.po has entries with no blank line between).
 const unescapePo = (s) =>
@@ -60,7 +59,6 @@ export const shellMessageIds = (messagesTs) =>
     ].map((m) => (m[1] ?? m[2] ?? m[3]).replace(/\\(.)/g, '$1')),
   )
 
-// ---------------------------------------------------------- the detector
 // Common English UI words. A string is English when it uses one of them and
 // carries no Spanish marker. Words spelled the same in Spanish UI copy
 // (error, total, general, local, social, video, plan, chat, menu, no, a…) are
@@ -120,7 +118,6 @@ export function looksEnglish(text) {
 }
 export const hasLetters = (text) => /[a-záéíóúüñ]{2,}/i.test(text)
 
-// ------------------------------------------------------- source scanning
 // Skip a JS argument (to the next top-level `,` or `)`), honouring brackets
 // and quotes; returns [argumentText, indexOfDelimiter].
 function skipArg(src, i) {
@@ -175,11 +172,7 @@ export function translationCalls(src) {
   return calls
 }
 
-/**
- * The string constants `src` imports by name (`import { CTX } from
- * '@/composables/useProductos'`), as { localName: value }. `load(specifier)`
- * returns the imported module's source, or null when it cannot be read.
- */
+/** The string constants `src` imports by name (`import { CTX } from '@/composables/useProductos'`), as { localName: value }. */
 export function importedConstants(src, load) {
   const constants = {}
   for (const m of src.matchAll(
@@ -202,10 +195,7 @@ export function importedConstants(src, load) {
   return constants
 }
 
-/**
- * The context a module's own `function tr(message, replace, context = …)`
- * adds when a call names none (utils/surtidoPlan.js: 'Surtido'), or ''.
- */
+/** The context a module's own `function tr(message, replace, context = …)` adds when a call names none (utils/surtidoPlan.js: 'Surtido'), or ''. */
 export function trDefaultContext(src) {
   const m = src.match(
     /function tr\(\s*message,\s*replace,\s*context\s*=\s*(?:'([^']*)'|(\w+))\s*\)/,

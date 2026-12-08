@@ -27,7 +27,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 HOME = Path.home()
 
-# --- crm
 MAINLINE = "doco-dev"
 APP_DIR = "crm"
 FRONTEND = "frontend"
@@ -61,8 +60,6 @@ def site_command(modules: list[str]) -> list[str]:
 	"""full-retail has doco: what needs crm alone (no doco) is proven by the gate's Tests job."""
 	return ["--profile", "full-retail", "--sites", "2", "--", shard_command(modules)]
 
-
-# --- the same in crm, posawesome, taller and scanner_kit from here on (dieta-front-8)
 
 # A change to one of these reaches every spec: run them all.
 VITEST_ALL = (
@@ -112,9 +109,6 @@ def exists(path: str) -> bool:
 def dotted(path: str) -> str:
 	parts = Path(path).with_suffix("").parts
 	return ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
-
-
-# --- the SPA's specs
 
 
 def is_spec(path: str) -> bool:
@@ -200,17 +194,11 @@ def run_specs(sources: list[str], picked: list[str]) -> int:
 		cleanup()
 
 
-# --- bench-free tests
-
-
 def pure_parts(changed: list[str] | None):
 	"""(name, command, runs?) per bench-free part. They take seconds, so a part runs whole."""
 	return [
 		(name, cmd, changed is None or any(matches(p, hits) for p in changed)) for name, hits, cmd in PURE
 	]
-
-
-# --- site tests
 
 
 def select_site(changed: list[str], modules: list[str], text=read, exists=exists):
@@ -275,9 +263,6 @@ def run_site(modules: list[str]) -> int:
 		print("  lane test <slug> " + " ".join(shlex.quote(c) for c in cmd[:-1]) + " '<command>'")
 		return 2
 	return step(["lane", "test", slug, *cmd], cwd=ROOT, show=["lane", "test", slug, *cmd[:-1], "<command>"])
-
-
-# --- running
 
 
 def step(cmd: list[str], cwd: Path, show: list[str] | None = None) -> int:

@@ -354,7 +354,6 @@ const DOT_LEGEND = [
   { status: 'Skipped', label: __('Omitido'), dot: statusDot('Skipped') },
 ]
 
-// ── drag-reschedule (past AND blackout days are not droppable) ───────────────
 const dragged = ref(null)
 const dragOver = ref('')
 function onDragOver(day) {

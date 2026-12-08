@@ -1,11 +1,5 @@
 # ci: shell-apis
-"""Bancos y catálogo de cuentas (Shell D11): worker words, the entry gate, permissions.
-
-Cuadre: the difference between books and bank, line by line.
-
-The arithmetic (crm/bancos_cuadre.py) is bench-free; TestCuadreSite runs the endpoints
-(crm/api/bancos_cuadre.py) on a site with ERPNext.
-"""
+"""Bancos y catálogo de cuentas (Shell D11): worker words, the entry gate, permissions."""
 
 import json
 import uuid
@@ -386,7 +380,7 @@ class TestPairs(TestCase):
 		bank = [bt("B1", "2026-11-10", -620), bt("B2", "2026-11-11", -620)]
 		books = [gl("P1", "2026-11-11", -620), gl("P2", "2026-11-03", -620), gl("P3", "2026-11-25", -620)]
 		pairs = pair(bank, books)
-		# B2-P1 (same day) first; B1 still reaches P2 (7 days); P3 is out of everyone's window.
+		# B1 still reaches P2 (7 days); P3 is out of everyone's window.
 		self.assertEqual([(b["name"], g["name"]) for b, g in pairs], [("B1", "P2"), ("B2", "P1")])
 
 	def test_monthly_equal_amounts_pair_month_with_month(self):

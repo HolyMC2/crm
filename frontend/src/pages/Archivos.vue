@@ -1075,7 +1075,6 @@ function onDone(event) {
   loadList()
 }
 
-// ------------------------------------------------------------- file manager
 function docNames(items = []) {
   return items.filter(canManageItem).map((item) => item.name)
 }

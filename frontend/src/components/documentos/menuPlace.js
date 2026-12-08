@@ -5,8 +5,7 @@
 const WIDTH = 320 // w-80
 const GAP = 8
 
-/** The inline style for the menu, absolute inside the button's box. `button`
- * and `room` are { left, right } in viewport pixels (roomFor). */
+/** The inline style for the menu, absolute inside the button's box. */
 export function menuPlace(button, room, width = WIDTH) {
   const rightAligned = { right: '0px', transformOrigin: 'top right' }
   const space = room ? room.right - room.left : 0
@@ -26,8 +25,7 @@ export function menuPlace(button, room, width = WIDTH) {
   }
 }
 
-/** What the menu may cover: the nearest ancestor that clips its content
- * sideways (a page under the rail, a split pane), within the window. */
+/** What the menu may cover: the nearest ancestor that clips its content sideways (a page under the rail, a split pane), within the window. */
 export function roomFor(el) {
   const view = {
     left: 0,

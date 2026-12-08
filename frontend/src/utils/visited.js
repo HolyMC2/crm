@@ -45,11 +45,7 @@ export function noteVisit(path) {
   write([...read().filter((seen) => seen !== clean), clean].slice(-KEEP))
 }
 
-/**
- * The pages opened since the palette last asked, oldest first, and forget
- * them. The page on screen stays for next time: it is where the worker is,
- * not somewhere to go back to.
- */
+/** The pages opened since the palette last asked, oldest first, and forget them. */
 export function takeVisits(current = '') {
   const here = String(current || '').split(/[?#]/)[0]
   const paths = read()

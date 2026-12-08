@@ -1231,7 +1231,6 @@ async function paid(result) {
   goBack()
 }
 
-// ── the CFDI step ─────────────────────────────────────────────────────────
 const fiscal = computed(() => doc.value.fiscal || null)
 const fiscalOpen = computed(() =>
   ['missing', 'grace'].includes(fiscal.value?.state),
@@ -1371,7 +1370,6 @@ function openFromList() {
   else if (submit) ask(submit.fallback || 'submit', submit.reason)
 }
 
-// ── keyboard: the bill's verbs, never while typing or under a dialog ───────
 registerPageShortcuts(null, () => recordShortcuts(boot.value?.capabilities))
 
 function onKey(event) {
@@ -1405,7 +1403,6 @@ function onKey(event) {
   run()
 }
 
-// ── live: a payment made elsewhere (another tab, a colleague) shows here ───
 const socket = getCurrentInstance()?.appContext.config.globalProperties.$socket
 function quietLoad() {
   // Never under the worker's hands: an open form keeps what is typed.

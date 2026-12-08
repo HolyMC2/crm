@@ -192,10 +192,7 @@ export function primaryAction(claim) {
   return null
 }
 
-/**
- * The picker's choices from `sources`: one per sold line (with the serial or batch
- * that left with it) and one per delivered Taller order.
- */
+/** The picker's choices from `sources`: one per sold line (with the serial or batch that left with it) and one per delivered Taller order. */
 export function sourceOptions(found) {
   const options = []
   for (const sale of found?.sales || []) {

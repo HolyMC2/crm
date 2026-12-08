@@ -379,7 +379,6 @@ function appendEmoji() {
   capture('emoji_inserted_in_email', { emoji: emoji.value })
 }
 
-// ── / command palette (doco_marketing addon only) ─────────────────────────────
 // `/` typed into an EMPTY body (or the toolbar "/" button) opens the palette
 // with its own search box; the `/` itself is not inserted. Esc puts it back.
 const commands = useComposerCommands({

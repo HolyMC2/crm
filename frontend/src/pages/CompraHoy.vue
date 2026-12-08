@@ -771,11 +771,9 @@ async function buildOrder(supplier) {
   }
 }
 
-// ---- budgets ---------------------------------------------------------------
 // Gastos › Presupuesto owns the plan; this board only reads it.
 const budgetOn = computed(() => can(shellBoot.value, 'gastos', 'presupuesto'))
 
-// ---- delivery days ---------------------------------------------------------
 const leadsMounted = ref(false)
 const leadsOpen = ref(false)
 const leadsLoading = ref(false)

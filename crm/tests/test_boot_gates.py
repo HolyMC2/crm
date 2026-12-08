@@ -1,10 +1,4 @@
-"""The SPA's entry gates: which paths each module's neutral boot opens, the server gate of
-every module that needs doco, and the boots and entries of Mi cuenta / Mi perfil, Hoy, Pendientes,
-Gastos, Equipo and the Manual de la tienda.
-
-The path predicates and Mi cuenta's checks run without a bench (crm/api/cuenta.py is loaded with a
-stub Frappe and a stub doco); the cases that need Frappe skip without it.
-"""
+"""The SPA's entry gates: which paths each module's neutral boot opens, the server gate of every module that needs doco, and the boots and entries of Mi cuenta / Mi perfil, Hoy, Pendientes, Gastos, Equipo and the Manual de la tienda."""
 
 import importlib.util
 import sys
@@ -541,8 +535,7 @@ class StubFrappe(types.ModuleType):
 
 
 def stub_doco(roles, plan=None, fail=False, linked=True, legacy=False):
-	"""doco.docoutils.plan_state with the role rule doco ships (PANEL_ROLES); `legacy` is a
-	doco that does not answer `available` yet."""
+	"""doco.docoutils.plan_state with the role rule doco ships (PANEL_ROLES); `legacy` is a doco that does not answer `available` yet."""
 	module = types.ModuleType("doco.docoutils.plan_state")
 
 	def can_open_plan(user):
@@ -566,8 +559,7 @@ def stub_doco(roles, plan=None, fail=False, linked=True, legacy=False):
 
 
 def older_doco():
-	"""A doco from before plan_state: the package imports, the module does not, even when
-	the bench's real doco (or an earlier test) already imported it in this process."""
+	"""A doco from before plan_state: the package imports, the module does not, even when the bench's real doco (or an earlier test) already imported it in this process."""
 	doco = types.ModuleType("doco")
 	doco.__path__ = []
 	docoutils = types.ModuleType("doco.docoutils")

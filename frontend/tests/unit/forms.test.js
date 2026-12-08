@@ -1447,7 +1447,7 @@ describe('dateField', () => {
       expect(addDays(7, TODAY)).toBe('2026-10-25')
     })
     it('the month starts on Monday', () => {
-      const weeks = monthGrid(2026, 10) // 1 oct 2026 is a Thursday
+      const weeks = monthGrid(2026, 10)
       expect(weeks[0].slice(0, 3)).toEqual([null, null, null])
       expect(weeks[0][3]).toBe('2026-10-01')
       expect(weeks.every((w) => w.length === 7)).toBe(true)

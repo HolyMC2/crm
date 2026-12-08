@@ -1,25 +1,4 @@
-"""Cuadre: why an account's books and its bank disagree, and how much each reason weighs.
-
-Pure (no Frappe), so the arithmetic is pinned by bench-free tests
-(crm/tests/test_bancos.py); crm/api/bancos_cuadre.py reads the rows.
-
-Amounts are in the asset sense: + is money in the account, - is money owed on it
-(a credit card). `natural` turns a card's figures into «what is owed» at the
-edge, one sign for everything, so the identity below holds in both senses.
-
-With S the date of the first bank movement Muelle has for the account:
-
-    bank - books = antes        the bank's balance before S - the books' balance before S
-                 + solo_banco   bank movements the books do not have (unreconciled)
-                 + conexion     connection movements since S that never became bank movements
-                 - solo_libros  book entries since S linked to no bank movement
-                 + otros        links whose amount differs from the entry on this ledger
-
-A pair (a pending bank movement and an unlinked book entry for the same amount
-within WINDOW days) sits in both solo_banco and solo_libros and cancels out: the
-same money, only not linked yet. Pairs are reported apart, so solo_banco and
-solo_libros only count what is really missing on one side.
-"""
+"""Cuadre: why an account's books and its bank disagree, and how much each reason weighs."""
 
 from __future__ import annotations
 
@@ -48,13 +27,7 @@ def _money(value) -> float:
 
 
 def to_asset(amount, card: bool) -> float | None:
-	"""A balance as the bank or the person states it, in the asset sense.
-
-	A card's balance is what is owed. Syncfy's sign for it varies by institution
-	(BBVA and Amex report the debt negative), so a card counts as owed whatever
-	the sign: -|amount|. A card paid beyond its debt reads as owed too; that is
-	rare and shows in the difference instead of hiding it.
-	"""
+	"""A balance as the bank or the person states it, in the asset sense."""
 	if amount is None or amount == "":
 		return None
 	amount = float(amount)
@@ -85,15 +58,7 @@ def agrees(diff) -> bool:
 
 
 def pair(bank_rows, book_rows, window: int = WINDOW) -> list[tuple[dict, dict]]:
-	"""Pending bank movements and unlinked book entries for the same amount, one to one.
-
-	bank_rows: {name, date, amount} with amount the movement's unreconciled part.
-	book_rows: {doctype, name, date, amount, matchable}; only matchable ones pair.
-	Closest dates pair first, across all movements of the same amount, so a run of
-	equal amounts (rent, a fixed transfer) pairs each with its own month and one
-	early pick never pushes another movement out of its window. Returned in the
-	bank movements' date order.
-	"""
+	"""Pending bank movements and unlinked book entries for the same amount, one to one."""
 	books: dict[int, list[tuple[date, dict]]] = {}
 	for row in book_rows:
 		booked = _day(row.get("date"))
@@ -150,15 +115,7 @@ def _next_month(key: str) -> str:
 
 
 def feed_run(months: dict, today) -> dict:
-	"""Where the bank's movements in Muelle run unbroken up to their latest one.
-
-	months: {«YYYY-MM»: first date of a bank movement in that month}. A whole
-	calendar month without movements breaks the run: a statement never imported,
-	or a feed connected later. The cuadre starts at the run (`start`); movements
-	before it count as history. `holes` names every empty month from the first
-	movement to today; `behind` says the latest movement is older than last
-	month, so the bank figure of today includes movements Muelle does not have.
-	"""
+	"""Where the bank's movements in Muelle run unbroken up to their latest one."""
 	today = _day(today)
 	keys = sorted(months)
 	if not keys or not today:
@@ -195,22 +152,7 @@ def breakdown(
 	conexion_count: int = 0,
 	behind: bool = False,
 ) -> dict:
-	"""The difference and its lines, in the account's own terms (natural).
-
-	Asset-sense inputs:
-	  books         the books' balance today
-	  bank          the bank's balance (None: unknown, the lines still show)
-	  start         date of the first bank movement (None: Muelle has none)
-	  books_before  the books' balance on the day before start
-	  bank_total    every bank movement since start, net
-	  pending       {name, date, amount}: the unreconciled part of each bank movement
-	  book_only     {doctype, name, date, amount, matchable}: entries since start linked to none
-	  conexion      connection movements since start that are not bank movements, net
-	  behind        the latest bank movement is older than last month (see feed_run)
-
-	Without a start, or behind, what the bank has and Muelle does not cannot be
-	told apart from the opening: that remainder is one line, «faltan».
-	"""
+	"""The difference and its lines, in the account's own terms (natural)."""
 	pending, book_only = list(pending), list(book_only)
 	pairs = pair(pending, book_only) if start else []
 	paired_bank = {row["name"] for row, _book in pairs}

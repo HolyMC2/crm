@@ -1,4 +1,4 @@
-// In-thread search helpers (spec 2.7) — pure, DOM-independent, tested.
+// In-thread search helpers — pure, DOM-independent, tested.
 
 // Case- and diacritic-insensitive normalization ("Qué" matches "que").
 export function normalizeSearch(s) {

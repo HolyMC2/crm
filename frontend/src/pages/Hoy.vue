@@ -1184,8 +1184,6 @@ const avisosCollapsed = computed(() => {
   return section.groups?.length ? '' : __('No avisos waiting for you.')
 })
 
-// ── loading ────────────────────────────────────────────────────────────────
-
 let sequence = 0
 const gate = createReadGate()
 function showAnswer(answer) {
@@ -1294,8 +1292,6 @@ function handleDone() {
 }
 watch(() => route.query.done, handleDone)
 
-// ── Para ahora: Pendientes' own endpoints ──────────────────────────────────
-
 function patchTask(updated) {
   for (const group of ['overdue', 'today']) {
     const rows = pendientes.value?.[group]?.rows || []
@@ -1387,8 +1383,6 @@ function afterComplete(response) {
   refresh({ quiet: true })
 }
 
-// ── Agenda ─────────────────────────────────────────────────────────────────
-
 function eventMeta(event) {
   // A post (Redes) says where it stands: «Por aprobar», «Programada · a mano».
   if (event.kind === 'social') return event.status || ''
@@ -1401,8 +1395,6 @@ function eventMeta(event) {
     .filter(Boolean)
     .join(' · ')
 }
-
-// ── Continuar: the provider's own action ───────────────────────────────────
 
 function choicesFor(card, row) {
   const choices = card.source?.action?.choices
@@ -1483,8 +1475,6 @@ async function sourceLater(card, row) {
     busy.delete(key)
   }
 }
-
-// ── Avisos: the Avisos module's own actions ────────────────────────────────
 
 const avisoActions = useAvisosActions(router, {
   returnTo: () => HOY_HOME,

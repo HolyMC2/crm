@@ -1,10 +1,4 @@
-"""Customer links for issued offers: a tokenized page to read, accept, reject and message.
-
-The customer page shows only the issued snapshot. Link, view and message state live in
-CRM Offer Link / CRM Offer Message so customer activity never changes the offer's
-`modified` (seller edits keep their stale-check) and internal deal comments are never
-exposed. Decisions reuse `service.decide`, the same guard staff decisions use.
-"""
+"""Customer links for issued offers: a tokenized page to read, accept, reject and message."""
 
 import hashlib
 import hmac
@@ -84,15 +78,8 @@ def url_for(token):
 	return get_url(f"/{ROUTE}/{token}")
 
 
-# Token resolution --------------------------------------------------------------
-
-
 def resolve(token, lock=False):
-	"""The CRM Offer Link for a customer token, or None. Never raises on garbage.
-
-	With lock=True the link row is read with a locking read, so callers can go on to lock
-	deal → offer without a consistent read first (MariaDB snapshot isolation, error 1020).
-	"""
+	"""The CRM Offer Link for a customer token, or None. Never raises on garbage."""
 	if not isinstance(token, str) or not 20 <= len(token) <= 128 or not token.isascii():
 		return None
 	wanted = _hash(token)
@@ -108,9 +95,6 @@ def resolve(token, lock=False):
 	if not lock and frappe.db.get_value("CRM Offer", row.offer, "status") in (None, "Draft"):
 		return None
 	return row
-
-
-# Rate limiting (atomic, fail-closed) ------------------------------------------
 
 
 def _user_agent():
@@ -145,9 +129,6 @@ def _throttle(*buckets):
 	for bucket, key in buckets:
 		if _limited(bucket, key):
 			_fail("Too many attempts. Wait a few minutes and try again.", frappe.RateLimitExceededError)
-
-
-# Customer page context ----------------------------------------------------------
 
 
 def _full_name(user):
@@ -231,9 +212,6 @@ def _evidence(doc):
 	except ValueError:
 		return {}
 	return value if isinstance(value, dict) else {}
-
-
-# Guest actions -------------------------------------------------------------------
 
 
 def _staff_session():
@@ -396,9 +374,6 @@ def _notify(doc, summary, source=None):
 				"redirect_to_docname": doc.deal,
 			}
 		)
-
-
-# Seller actions (permission-checked through the offer service) ------------------
 
 
 def _seller_offer(name, write=False):

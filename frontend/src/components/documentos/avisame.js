@@ -68,8 +68,7 @@ export function storeMinimum(row) {
   return Number.isFinite(level) && level > 0 ? level : 0
 }
 
-/** An aviso's condition inside a sentence («Te aviso: cuando baje de 4 en
- *  Norte»): only its first letter lowered, so a store keeps its capitals. */
+/** An aviso's condition inside a sentence («Te aviso: cuando baje de 4 en Norte»): only its first letter lowered, so a store keeps its capitals. */
 export function conditionInSentence(condition) {
   const text = String(condition || '')
   return text.charAt(0).toLowerCase() + text.slice(1)

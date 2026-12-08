@@ -1159,11 +1159,7 @@ async function confirmManual() {
   }
 }
 
-/**
- * Cobranza's list hands over an action: «Log call» (llamar), a promise
- * (promesa), a reminder (recordar), a payment (pagar). The invoice stays
- * focused; only the one-shot action leaves the URL.
- */
+/** Cobranza's list hands over an action: «Log call» (llamar), a promise (promesa), a reminder (recordar), a payment (pagar). */
 function handleAction() {
   const action = route.query.accion
   if (typeof action !== 'string' || !action) return
@@ -1311,7 +1307,6 @@ async function start() {
   handleAction()
 }
 
-// ── keyboard: never while typing, never under a sheet ───────────────────────
 registerPageShortcuts(null, () => recordShortcuts(caps.value))
 
 function onKey(event) {
@@ -1348,7 +1343,6 @@ function moveInvoice(delta) {
   )
 }
 
-// ── live: this customer's invoices, payments, letters, to-dos and notes ──────
 const known = computed(() => {
   const names = new Set()
   for (const inv of data.value?.invoices || []) {

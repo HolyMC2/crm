@@ -1,14 +1,7 @@
 # Copyright (c) 2026, Frappe Technologies Pvt. Ltd. and contributors
 # For license information, please see license.txt
 
-"""Send a test submission and show the author exactly what it did.
-
-The submission runs the real path — the same record insert and every hook a
-public submission triggers (enrichment, assignment, notifications, follow-up,
-attribution) — inside a savepoint, and everything is rolled back afterwards.
-Work queued for after the commit (realtime pushes, after-commit jobs) is dropped
-with it, so nothing is saved, sent or enqueued.
-"""
+"""Send a test submission and show the author exactly what it did."""
 
 from contextlib import contextmanager
 

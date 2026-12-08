@@ -168,7 +168,7 @@ describe('filters + counts', () => {
 describe('seasonByDay (map + clip)', () => {
   it('marks in-range days with isStart on the span start, and clips a pre-range start', () => {
     const { sc, seasons } = setup()
-    sc.cursor.value = new Date(2020, 0, 1) // Jan 2020 — no day is "today"
+    sc.cursor.value = new Date(2020, 0, 1)
     seasons.data = [
       {
         name: 'InRange',
@@ -194,7 +194,7 @@ describe('seasonByDay (map + clip)', () => {
     )
     expect(sbd['2020-01-12'].some((s) => s.name === 'InRange')).toBe(true)
     expect(sbd['2020-01-13']?.some((s) => s.name === 'InRange')).toBeFalsy()
-    // start (2019-12-01) is before the grid → any covered in-grid day is isStart=false
+    // start is before the grid → any covered in-grid day is isStart=false
     expect(sbd['2020-01-01'].find((s) => s.name === 'ClipStart').isStart).toBe(
       false,
     )

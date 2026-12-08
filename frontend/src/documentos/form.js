@@ -5,11 +5,7 @@ const SIMPLE = /^(!)?\s*([a-z_][a-z0-9_]*)$/i
 const EVAL_CMP =
   /^eval:\s*(!)?doc\.([a-z_][a-z0-9_]*)\s*(?:(===?|!==?)\s*(['"])(.*)\4)?\s*;?$/i
 
-/**
- * Frappe `depends_on` for the simple shapes forms use («customer»,
- * «eval:doc.x», «eval:doc.x=='y'», «eval:!doc.x»). Anything else shows the
- * field: hiding a field the worker needs is worse than one extra row.
- */
+/** Frappe `depends_on` for the simple shapes forms use («customer», «eval:doc.x», «eval:doc.x=='y'», «eval:!doc.x»). */
 export function dependsOk(expr, doc = {}) {
   if (!expr) return true
   const text = String(expr).trim()

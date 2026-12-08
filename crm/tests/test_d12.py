@@ -1,16 +1,5 @@
 # ci: shell-apis
-"""Automatizaciones nativas (Shell D12): avisos, reglas, repetir y aprobaciones en palabras,
-pickers only (never code from the client), owner-only writes, refusals in Spanish.
-
-Correo (Shell D12): noise folding, addresses and templates as pure logic; permissions, rendered
-templates, the record's thread, the queue and idempotent sending against the database.
-
-Impresión (Shell D12): print formats, preview, the owner's Jinja editor, permissions.
-
-Ediciones masivas (Shell D12): options by role, per-document permission checks, the undo log.
-
-Scripts de usuario (Shell D12): owner-only lists, words, on/off, code saves with versions.
-"""
+"""Automatizaciones nativas (Shell D12): avisos, reglas, repetir y aprobaciones en palabras, pickers only (never code from the client), owner-only writes, refusals in Spanish."""
 
 import json
 from unittest import TestCase, skipIf
@@ -396,8 +385,7 @@ OWNER = "d12-dueno-cambios@example.com"
 
 @skipIf(not HAS_FRAPPE, "Frappe integration dependency is not installed")
 class TestCambiosDelDueno(IntegrationTestCase):
-	"""The owner's writes through doco's change pipeline (where it is installed), the Webhook sheet
-	and the Aprobaciones designer."""
+	"""The owner's writes through doco's change pipeline (where it is installed), the Webhook sheet and the Aprobaciones designer."""
 
 	def setUp(self):
 		frappe.set_user("Administrator")

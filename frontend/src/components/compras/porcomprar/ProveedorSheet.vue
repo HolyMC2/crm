@@ -130,8 +130,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:open', 'pick'])
 
-/** One row per supplier (its home-currency price); a newer price in another
- *  currency rides under it, never as a choice of its own. */
+/** One row per supplier (its home-currency price); a newer price in another currency rides under it, never as a choice of its own. */
 const rows = computed(() => {
   const out = []
   for (const offer of props.line?.offers || []) {

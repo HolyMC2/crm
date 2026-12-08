@@ -865,7 +865,6 @@ describe('efectivo', async () => {
   })
 
   describe('the turn the cash came from', () => {
-    // Saturday 7 Nov 2026, 10:00 on the device: Friday is «ayer».
     const now = new Date(2026, 10, 7, 10, 0)
     const corte = {
       shift: 'POSA-OS-1',

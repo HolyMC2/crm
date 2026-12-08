@@ -134,12 +134,7 @@ def _receipt(receipt_name, expected_entry):
 
 
 def apply_delivery_receipt(receipt_name, *, expected_entry=None, account_records=None):
-	"""No authorization renewal: delivery remains evidence after an owner changes.
-
-	Caller supplied scope is checked against immutable receipt evidence. This
-	method never creates an intent/identity, guesses Unknown correlation, sends,
-	commits or rolls back. Missing targets remain recoverable at the receipt edge.
-	"""
+	"""No authorization renewal: delivery remains evidence after an owner changes."""
 	row, business, entry, observed_at = _receipt(receipt_name, expected_entry)
 	name = control.conversation_key("WhatsApp", row.account_id, entry["recipient_id"])
 	with control.conversation_fence(name):

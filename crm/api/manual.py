@@ -37,9 +37,7 @@ def check_manual_permission() -> bool:
 
 @frappe.whitelist()
 def get_capabilities(full: bool = True) -> dict:
-	"""Manual de la tienda capability for the shell; the doco service re-checks every request.
-
-	The shell boot asks without the editor's setup data (`full=False`); the module asks with it."""
+	"""Manual de la tienda capability for the shell; the doco service re-checks every request."""
 	bootstrap = _bootstrap() if "doco" in frappe.get_installed_apps() else None
 	if bootstrap is None:
 		return {

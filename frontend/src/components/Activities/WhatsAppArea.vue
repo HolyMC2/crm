@@ -547,8 +547,8 @@ const formattedPhone = computed(() => {
   return p.startsWith('+') ? p : `+${d}`
 })
 
-// Inbound media is now private (ARC-S2.1); the old heuristic only skipped a
-// bare "/files/..." body and would show the raw private URL as the caption.
+// Inbound media is now private; the old heuristic only skipped a bare
+// "/files/..." body and would show the raw private URL as the caption.
 function isFilePath(message) {
   return message.startsWith('/files/') || message.startsWith('/private/files/')
 }

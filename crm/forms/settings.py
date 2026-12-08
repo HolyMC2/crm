@@ -1,21 +1,7 @@
 # Copyright (c) 2026, Frappe Technologies Pvt. Ltd. and contributors
 # For license information, please see license.txt
 
-"""A CRM form's own settings, stored as JSON on the Web Form (`crm_form_settings`).
-
-Kept on the Web Form itself (like `crm_hidden_defaults`) rather than in a companion
-doctype: the settings live and die with the form, a duplicate copies them, and the
-public page reads them in the same fetch. Keys:
-
-- language: the language visitors see (texts, buttons, messages)
-- template: the starter template the form was created from (informational)
-- assign_mode: "rules" (assignment rules / auto-assign decide) or "user"
-- assign_to: the user new submissions are assigned to when assign_mode == "user"
-- notify_users: extra people told about each new submission (in-app)
-- notify_mode: "instant" (one notification per submission) or "digest" (daily summary)
-- campaign: an Active CRM Campaign (doco_marketing) to enroll new leads in
-- consent_enabled / consent_text: optional WhatsApp opt-in checkbox on the form
-"""
+"""A CRM form's own settings, stored as JSON on the Web Form (`crm_form_settings`)."""
 
 import json
 
@@ -52,8 +38,7 @@ def default_language() -> str:
 
 
 def business_name() -> str:
-	"""The name visitors know this business by: the CRM brand, else the default
-	company, else the site's app name. Filled into `{business}` at render time."""
+	"""The name visitors know this business by: the CRM brand, else the default company, else the site's app name."""
 	return (
 		frappe.db.get_single_value("FCRM Settings", "brand_name")
 		or frappe.defaults.get_global_default("company")
@@ -87,8 +72,7 @@ def of_form(web_form) -> dict:
 
 
 def clean(settings: dict | str | None, document_type: str, current: dict | None = None) -> dict:
-	"""Validate an author's settings before they're stored. Unknown keys are dropped;
-	references (users, campaign, language) must exist and be usable."""
+	"""Validate an author's settings before they're stored."""
 	if isinstance(settings, str):
 		try:
 			settings = json.loads(settings or "{}")

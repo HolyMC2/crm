@@ -850,7 +850,6 @@ const statCards = computed(() => [
 let ticket = 0
 let searchTimer = 0
 
-// ── focus and selection ───────────────────────────────────────────────────
 const focusKey = ref('')
 const selected = ref(new Set())
 const anchor = ref('')
@@ -864,7 +863,6 @@ const domId = (key) =>
     .map((c) => c.charCodeAt(0).toString(36))
     .join('')}`
 
-// ── Recordatorios automáticos ─────────────────────────────────────────────
 const auto = ref(null)
 const setupOpen = ref(false)
 const setupCompany = ref('')
@@ -1205,8 +1203,6 @@ function toneClass(tone) {
   )
 }
 
-// ── loading, scroll memory ─────────────────────────────────────────────────
-
 function memory() {
   try {
     return JSON.parse(
@@ -1230,12 +1226,7 @@ function rememberScroll() {
   }
 }
 
-/**
- * Load the list. `more`: the next page. `quiet` (live refresh, after an action):
- * the rows already shown are reloaded in place, keeping focus, selection and
- * scroll. `restore`: the first load after coming back: as many rows as were
- * loaded before, then the remembered scroll position.
- */
+/** Load the list. `more`: the next page. */
 async function load({ more = false, quiet = false, restore = false } = {}) {
   const mine = ++ticket
   const listAt = more ? null : listCache.key()
@@ -1367,8 +1358,6 @@ async function copyRequest() {
   }
 }
 
-// ── selection ─────────────────────────────────────────────────────────────
-
 function toggleRow(row) {
   const key = rowKey(row)
   const next = new Set(selected.value)
@@ -1396,8 +1385,6 @@ function clearSelection() {
   selected.value = new Set()
   selecting.value = false
 }
-
-// ── actions on a row (keyboard, hover buttons) ───────────────────────────────
 
 const sheetRow = ref(null)
 const promiseOpen = ref(false)
@@ -1502,7 +1489,6 @@ function collectAtRegister(row, invoice) {
   )
 }
 
-// ── keyboard: never while typing, never under a sheet ───────────────────────
 // The Alt+H sheet lists these and exactly the list keys this page answers.
 registerPageKeys(
   powerListPageKeys({
@@ -1576,8 +1562,6 @@ function moveTo(delta) {
   focusRow(row)
   revealFocus()
 }
-
-// ── phone search ──────────────────────────────────────────────────────────
 
 function openSearch() {
   // PowerAppBar focuses its field when the search opens.

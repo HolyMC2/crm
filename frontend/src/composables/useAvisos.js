@@ -94,11 +94,7 @@ export function badgeLabel(badge) {
   return count > 99 || (badge?.capped && count >= 99) ? '99+' : String(count)
 }
 
-/**
- * One line under the title: «3 avisos iguales · Trato DEAL-0042 · el más
- * reciente hace 5 minutos». A group shows its newest aviso; the count says how
- * many identical ones it folds.
- */
+/** One line under the title: «3 avisos iguales · Trato DEAL-0042 · el más reciente hace 5 minutos». */
 const HASH_ID = /^(?=.*\d)[a-z0-9]{8,12}$/
 
 export function metaLine(group, { lang, timezone, now } = {}) {
@@ -132,21 +128,14 @@ function withReturn(url, returnTo, returnLabel = '') {
   return url
 }
 
-/**
- * Desk answers /app/… with an uncached 301 to /desk/…: link /desk directly so
- * opening a record skips one server round trip.
- */
+/** Desk answers /app/… with an uncached 301 to /desk/…: link /desk directly so opening a record skips one server round trip. */
 export function deskPath(href) {
   return typeof href === 'string'
     ? href.replace(/^\/app(?=[/?#]|$)/, '/desk')
     : href
 }
 
-/**
- * Where «Open» goes: an SPA route this build knows, else the sibling app that
- * settles it (Taller, Contador…), both with return_to back to the caller; else
- * the Desk view, else nothing (the reason is shown).
- */
+/** Where «Open» goes: an SPA route this build knows, else the sibling app that settles it (Taller, Contador…), both with return_to back to the caller; else the Desk view, else nothing (the reason is shown). */
 export function openTarget(group, router, returnTo = '', returnLabel = '') {
   const target = group?.target || {}
   if (target.route && router) {
@@ -199,8 +188,6 @@ export function errorText(error) {
   )
 }
 
-// ── shared live state (badge, panel, change signal) ─────────────────────────
-
 export const avisosBadge = ref({ count: 0, capped: false })
 export const avisosPanelOpen = ref(false)
 /** Bumped on every server-side change so open lists reload. */
@@ -246,8 +233,6 @@ export function startAvisosLive(socket) {
   refreshBadge()
 }
 
-// ── server calls ─────────────────────────────────────────────────────────────
-
 // Documentos' resolver loads with the first list of avisos, never with the bell
 // (entry budget, Shell SPEC §6 DD12); «Open» uses it once it is there.
 let documentRoute = null
@@ -278,11 +263,7 @@ export async function markRead({ keys = null, category = null, view } = {}) {
   return result
 }
 
-/**
- * Mark read on the way out of the page: a keepalive request outlives the full
- * page load that follows, so the click does not wait for the server first.
- * Returns false when fetch is unavailable (the caller then awaits markRead).
- */
+/** Mark read on the way out of the page: a keepalive request outlives the full page load that follows, so the click does not wait for the server first. */
 export function markReadOnLeave(keys) {
   if (typeof fetch !== 'function') return false
   const headers = {
@@ -329,13 +310,7 @@ export async function savePreferences(categories) {
   return prefs
 }
 
-// ── shared row actions (page and panel) ──────────────────────────────────────
-
-/**
- * Open / mark read / undo / mute with one status line. `returnTo()` is the
- * caller's local path for the receiving page's «Volver»; `onNavigate` closes
- * a panel before leaving.
- */
+/** Open / mark read / undo / mute with one status line. */
 export function useAvisosActions(
   router,
   { returnTo = () => '', returnLabel = '', onNavigate } = {},

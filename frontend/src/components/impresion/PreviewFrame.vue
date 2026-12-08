@@ -96,7 +96,6 @@ watch(
 )
 onBeforeUnmount(() => observer?.disconnect())
 
-// ── pinch ────────────────────────────────────────────────────────────────
 const pointers = new Map()
 let start = null
 function spread() {

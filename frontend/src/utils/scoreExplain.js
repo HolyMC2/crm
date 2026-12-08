@@ -1,7 +1,7 @@
-// Pure helpers for the score-explain popover (ScoreExplainPopover.vue, spec 5.4).
-// Dependency-free so they unit-test without frappe-ui / a clock / an i18n catalog.
-// The component formats user-facing copy through __(); these return the es-MX
-// source strings that the catalog keys off (same convention as summaryStaleness.js).
+// Pure helpers for the score-explain popover. Dependency-free so they unit-test
+// without frappe-ui / a clock / an i18n catalog. The component formats user-facing
+// copy through __(); these return the es-MX source strings that the catalog keys off
+// (same convention as summaryStaleness.js).
 
 // Signed point contribution → "+20" / "−5" / "0". Uses the true minus sign
 // (U+2212) so a negative contribution reads cleanly next to the "+"; callers that

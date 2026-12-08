@@ -38,8 +38,7 @@ function addLink(rel, file, as) {
   document.head.append(link)
 }
 
-/** Warm the editor while the person is still on the list: the browser fetches its
- * files at idle priority, so opening a sheet starts from cache. */
+/** Warm the editor while the person is still on the list: the browser fetches its files at idle priority, so opening a sheet starts from cache. */
 export function prefetchEditor() {
   editorManifest()
     .then(({ js, css, preload = [] }) => {
@@ -49,8 +48,7 @@ export function prefetchEditor() {
     .catch(() => {})
 }
 
-/** The editor module (src/hojas/univer.js, bundled apart from Vite's build): its
- * stylesheet once, then its `mountSheet`. */
+/** The editor module (src/hojas/univer.js, bundled apart from Vite's build): its stylesheet once, then its `mountSheet`. */
 export function loadEditor() {
   editor ||= editorManifest()
     .then(({ js, css }) => {
@@ -74,13 +72,7 @@ export function excelUrl(name) {
   return `/api/method/${SERVICE}.exportar?name=${encodeURIComponent(name)}`
 }
 
-/**
- * What the open page does with a `doco_hoja` event (docs/HOJAS.md §8):
- * 'ignore' (another sheet, this page's own save, or already replayed),
- * 'wait' (this page's save is on its way: its answer brings the change),
- * 'apply' (the next revision, with its mutations: replay it in place) or
- * 'reload' (a gap, or a change too big to travel: open the sheet again).
- */
+/** What the open page does with a `doco_hoja` event (docs/HOJAS.md §8): 'ignore' (another sheet, this page's own save, or already replayed), 'wait' (this page's save is on its way: its answer brings the change), 'apply' (the next revision, with its mutations: replay it in place) or 'reload' (a gap, or a change too big to travel: open the sheet again). */
 export function liveStep(event, { sheet, cliente, seen, inFlight }) {
   if (!sheet || event?.name !== sheet.name) return 'ignore'
   const revision = event.revision || 0
@@ -95,10 +87,7 @@ export function liveStep(event, { sheet, cliente, seen, inFlight }) {
 /** How long a person's place on the sheet shows after their last move. */
 export const PRESENCE_MS = 60000
 
-/**
- * The others on the sheet, newest first: «Ana · Ventas!B4».
- * `seen` maps a page id to {user_name, celda, at}.
- */
+/** The others on the sheet, newest first: «Ana · Ventas!B4». `seen` maps a page id to {user_name, celda, at}. */
 export function presenceRows(seen, now = Date.now()) {
   return Object.entries(seen || {})
     .filter(([, p]) => p?.celda && now - (p.at || 0) < PRESENCE_MS)

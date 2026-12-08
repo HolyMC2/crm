@@ -648,7 +648,6 @@ watch(
   },
 )
 
-// ---- the records of one concept ------------------------------------------
 const docsMounted = ref(false)
 const docsOpen = ref(false)
 const docsLoading = ref(false)
@@ -688,7 +687,6 @@ function docSubtitle(row) {
   return parts.join(', ')
 }
 
-// ---- the plan --------------------------------------------------------------
 const editMounted = ref(false)
 const editOpen = ref(false)
 const editFull = ref(false)

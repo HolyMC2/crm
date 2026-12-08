@@ -40,8 +40,6 @@ export function nextStepAction(event) {
   return NEXT_STEP_KEYS[String(event.key || '').toLowerCase()] || null
 }
 
-// ── dates (site time, as the server writes them: "YYYY-MM-DD HH:MM:SS") ─────
-
 export function splitAt(at) {
   const match = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?/.exec(at || '')
   return match ? { date: match[1], time: match[2] || '10:00' } : null
@@ -78,10 +76,7 @@ const REASON_TITLES = {
 }
 const REASON_TYPES = { call: 'Call' }
 
-/**
- * The dialog's starting draft.
- * mode: schedule (new or edit) · reschedule (same step, new date) · complete.
- */
+/** The dialog's starting draft. mode: schedule (new or edit) · reschedule (same step, new date) · complete. */
 export function draftFor(
   state,
   { mode = 'schedule', reason = '', deals = [] } = {},
@@ -180,8 +175,6 @@ export function rowNextStep(state) {
     next_activity_type: state?.type || '',
   }
 }
-
-// ── the deals list: the way back to the same place ──────────────────────────
 
 const PAGE = 50
 const MAX_RESTORE_ROWS = 500

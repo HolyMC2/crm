@@ -1,18 +1,4 @@
-"""Ventas (Shell SPEC §6 DD6, DD7; session D2): where a sales document came from.
-
-`cadena` is the «Creado desde» chain (Cotización → Pedido → Entrega → Factura → Cobro) of one
-document: its ancestors and its descendants through ERPNext's own links, each step with its
-documents and state. `atribucion` answers «¿De dónde vino?»: the channel (tienda / POS profile,
-tienda en línea through the `SO:<name>` Deal, WhatsApp, Mercado Libre, mostrador), the campaign
-(utm and `marketing_campaign` through the Deal, its Lead or the Customer), the seller (sales
-team, else who captured it) and who did each step. `origen` returns both for the record panel in
-one call. `estado_de_cuenta` is a customer's open invoices and last payments, `registrar_cobro`
-a draft payment against one open invoice (the screens' «Registrar cobro»).
-
-Read only, as the caller: every list goes through `frappe.get_list` (permissions and User
-Permissions), the Deal and the Lead only when the worker may read them. Without ERPNext the
-readers answer `{"available": False}`; without doco_marketing the campaign part is empty.
-"""
+"""Ventas (Shell SPEC §6 DD6, DD7; session D2): where a sales document came from."""
 
 import json
 from urllib.parse import quote
@@ -107,8 +93,7 @@ def _references(payment):
 
 
 def _lineage(doctype, name):
-	"""{doctype: set(names)} for the chain of one document: up to its origins, down to what
-	came from it (never its siblings: a second order of the same quotation is not this one's)."""
+	"""{doctype: set(names)} for the chain of one document: up to its origins, down to what came from it (never its siblings: a second order of the same quotation is not this one's)."""
 	up = {dt: set() for dt in STEP_OF}
 	if doctype == "POS Invoice":
 		return up
@@ -152,8 +137,7 @@ def _lineage(doctype, name):
 
 
 def _rows(doctype, names):
-	"""Display rows of `names` the worker may read (title, status, amount, date), and how
-	many more exist that they may not."""
+	"""Display rows of `names` the worker may read (title, status, amount, date), and how many more exist that they may not."""
 	names = sorted(names)[:MAX_DOCS]
 	if not names or not documentos.readable(doctype):
 		return [], len(names)
@@ -187,8 +171,7 @@ def _step_state(rows, hidden):
 
 
 def _partial(key, steps_rows):
-	"""A step that is there but not complete: an order delivered or billed in part, an
-	invoice still owed after a payment."""
+	"""A step that is there but not complete: an order delivered or billed in part, an invoice still owed after a payment."""
 	orders = [r for r in steps_rows.get("pedido", []) if r["docstatus"] == 1]
 	if key == "entrega" and orders:
 		return any(flt(r["fields"].get("per_delivered")) < 100 for r in orders)
@@ -233,8 +216,7 @@ def _chain(doc):
 
 @frappe.whitelist()
 def cadena(doctype: str, name: str):
-	"""The «Creado desde» chain of one sales document: `{available, steps}`; each step
-	`{key, doctype, label, state: done|draft|none, partial, current, docs, hidden}`."""
+	"""The «Creado desde» chain of one sales document: `{available, steps}`; each step `{key, doctype, label, state: done|draft|none, partial, current, docs, hidden}`."""
 	if not _erpnext():
 		return {"available": False, "steps": []}
 	doc = _open_doc(doctype, name)
@@ -243,9 +225,6 @@ def cadena(doctype: str, name: str):
 
 # D1's `rastrear_documento` looks for this name.
 chain = cadena
-
-
-# ── Atribución (DD7) ──────────────────────────────────────────────────────────
 
 
 def _readable_doc(doctype, name):
@@ -266,8 +245,7 @@ def _first_value(doctype, names, field):
 
 
 def _deal_name(doc, lineage):
-	"""The CRM Deal behind a sale: the document's own `crm_deal`, its chain's, else the Deal the
-	web shop tagged with `source_campaign = "SO:<order>"`."""
+	"""The CRM Deal behind a sale: the document's own `crm_deal`, its chain's, else the Deal the web shop tagged with `source_campaign = "SO:<order>"`."""
 	if doc.meta.has_field("crm_deal") and doc.get("crm_deal"):
 		return doc.crm_deal
 	for doctype in ("Sales Order", "Quotation", "Sales Invoice"):
@@ -350,8 +328,7 @@ def _canal(doc, lineage, deal):
 
 
 def _campana(doc, deal):
-	"""Campaign words from the Deal (or its Lead), the web order's campaign, else the
-	Customer's: `{label, source, medium, first_touch, last_touch}`; None when there is none."""
+	"""Campaign words from the Deal (or its Lead), the web order's campaign, else the Customer's: `{label, source, medium, first_touch, last_touch}`; None when there is none."""
 	fields = {}
 	deal_doc = deal["doc"] if deal else None
 	if deal_doc:
@@ -516,9 +493,6 @@ def origen(doctype: str, name: str):
 	return {"available": True, "steps": steps, **_atribucion(doc, steps)}
 
 
-# ── Estado de cuenta y cobro (the bot's faces of the screens; DD16) ───────────
-
-
 OWED = (
 	"Unpaid",
 	"Partly Paid",
@@ -531,8 +505,7 @@ OWED = (
 
 @frappe.whitelist()
 def estado_de_cuenta(customer: str, limit: int | str = 20):
-	"""A customer's open invoices (oldest due first), what they owe, how much is overdue and
-	their last payments: the Facturas list «Por cobrar» filtered to the customer."""
+	"""A customer's open invoices (oldest due first), what they owe, how much is overdue and their last payments: the Facturas list «Por cobrar» filtered to the customer."""
 	if not _erpnext():
 		return {"available": False}
 	documentos._require("Sales Invoice")
@@ -611,9 +584,7 @@ def registrar_cobro(
 	mode_of_payment: str | None = None,
 	reference_no: str | None = None,
 ):
-	"""A DRAFT payment against one open invoice (never submitted here): ERPNext's own
-	`get_payment_entry` through the documentos mapper allowlist, as the caller, then the
-	amount and the way it was paid. The worker confirms it on the record («Confirmar»)."""
+	"""A DRAFT payment against one open invoice (never submitted here): ERPNext's own `get_payment_entry` through the documentos mapper allowlist, as the caller, then the amount and the way it was paid."""
 	if not _erpnext():
 		frappe.throw(_("Sales are not set up on this site."), frappe.ValidationError)
 	invoice_doc = _open_doc("Sales Invoice", invoice)
@@ -668,8 +639,7 @@ CUSTOMER_FIELD = {
 
 @frappe.whitelist()
 def ventas_del_cliente(customer: str):
-	"""How many of each sales document a customer has, and how many ask for action
-	(`documentos.ATTENTION`), for the lists the worker may read: `[{doctype, field, count, open}]`."""
+	"""How many of each sales document a customer has, and how many ask for action (`documentos.ATTENTION`), for the lists the worker may read: `[{doctype, field, count, open}]`."""
 	if not _erpnext() or not customer:
 		return []
 	if not frappe.db.exists("Customer", customer) or not frappe.has_permission("Customer", "read", customer):

@@ -49,11 +49,7 @@ export function withoutHandoff(query = {}) {
   return out
 }
 
-/**
- * Where «back» goes when another screen opened this one: a shell page as a route
- * location (`route`), another Muelle app (Taller) as a plain link (`href`), each
- * with its label. Null without a safe `return_to`.
- */
+/** Where «back» goes when another screen opened this one: a shell page as a route location (`route`), another Muelle app (Taller) as a plain link (`href`), each with its label. */
 export function returnFrom(query = {}) {
   const search = new URLSearchParams()
   for (const key of ['return_to', 'return_label']) {

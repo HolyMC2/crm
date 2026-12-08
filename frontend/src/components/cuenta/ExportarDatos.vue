@@ -135,11 +135,7 @@ const askNote = computed(() =>
     : '',
 )
 
-/**
- * The cancel sheet's «Pedir mis datos»: the block comes into view and a copy
- * is asked for, unless one is being prepared or ready. Focus stays where the
- * closing sheet hands it; the line under the title announces the state.
- */
+/** The cancel sheet's «Pedir mis datos»: the block comes into view and a copy is asked for, unless one is being prepared or ready. */
 async function reveal() {
   root.value?.scrollIntoView?.({ block: 'center' })
   await exp.start()

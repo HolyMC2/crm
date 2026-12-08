@@ -277,7 +277,6 @@ const MOVE_THRESHOLD = 4
 const key = (event) => `${event.source}:${event.id}`
 const selectColor = computed(() => props.createColor)
 
-// --- formatting -----------------------------------------------------------------------
 const weekdayFormat = computed(
   () =>
     new Intl.DateTimeFormat(props.locale, {
@@ -354,7 +353,6 @@ function ariaLabel(event) {
   return `${event.title}, ${minutesText(start.minutes)} – ${minutesText(end.minutes)}`
 }
 
-// --- layout ---------------------------------------------------------------------------
 const layout = computed(() => {
   const segments = daySegments(props.events, props.dates, props.timeZone)
   return Object.fromEntries(
@@ -397,7 +395,6 @@ const nowMinutes = computed(() => {
   return parts.date === props.today ? parts.minutes : null
 })
 
-// --- styles ---------------------------------------------------------------------------
 const isPast = (event) => props.dimPast && Date.parse(event.end) < props.now
 const RING = '0 0 0 1px var(--surface-base)'
 function paint(event, ring = RING) {
@@ -484,7 +481,6 @@ function barClasses(bar) {
 const isResizable = (item) =>
   Boolean(item.event.draggable) && !item.after && item.event.kind !== 'task'
 
-// --- ghosts (selection being dragged, draft waiting in quick create, event being moved)
 const ghostsFor = (date) => {
   const rows = []
   const g = gesture.value
@@ -559,7 +555,6 @@ const dayIsSelected = (date) => {
   return index >= ghost.from && index <= ghost.to
 }
 
-// --- pointer geometry -------------------------------------------------------------------
 function minutesAt(clientY) {
   const box = body.value.getBoundingClientRect()
   return ((clientY - box.top) / props.hourHeight) * 60
@@ -589,7 +584,6 @@ function rectOf(selector) {
   return element?.getBoundingClientRect?.() || null
 }
 
-// --- gestures ----------------------------------------------------------------------------
 function begin(state, event) {
   gesture.value = {
     ...state,
@@ -840,7 +834,6 @@ function clickEvent(dom, event) {
   emit('select', event, dom.currentTarget?.getBoundingClientRect?.() || null)
 }
 
-// --- scrolling ---------------------------------------------------------------------------
 function scrollToStart() {
   if (!scroller.value) return
   let hour = props.scrollHour

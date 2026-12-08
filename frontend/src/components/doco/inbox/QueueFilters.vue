@@ -357,7 +357,6 @@ const closedTypes = computed(
 const repairOptions = computed(() => opts.value.repair_statuses || [])
 const activeRepair = computed(() => opts.value.active_repair_statuses || [])
 
-// ── quick filters ────────────────────────────────────────────────────────────
 // Toggles, not radio buttons: tapping the active one clears it, so "Abiertos"
 // never becomes a trap the operator can't get out of.
 const quickFilters = computed(() => [
@@ -427,7 +426,6 @@ function setState(state) {
   setQueueFilters({ deal_state: state, lead_state: state })
 }
 
-// ── period presets ───────────────────────────────────────────────────────────
 const periods = [
   { days: 0, label: __('Hoy') },
   { days: 7, label: __('7 días') },
@@ -454,7 +452,6 @@ function setPeriod(days) {
   })
 }
 
-// ── drill-down sections ──────────────────────────────────────────────────────
 // Statuses grouped by the doctype's own `type`, so the hand-pick list reads
 // "Abiertos / Ganados / Perdidos" instead of one 22-item scroll.
 function groupByType(list, doctype) {
@@ -518,7 +515,6 @@ function toggleIn(list, v) {
   return list.includes(v) ? list.filter((x) => x !== v) : [...list, v]
 }
 
-// ── chips ────────────────────────────────────────────────────────────────────
 // Only what differs from the default view: «Abiertos» on both sides, nothing
 // hand-picked, no date (composables/inbox.clearQueueFilters). The default gets
 // no chip, and a chip's × steps back toward it. A side with hand-picked

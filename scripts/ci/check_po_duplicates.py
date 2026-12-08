@@ -1,8 +1,4 @@
-"""Fail when a gettext catalog defines the same message twice.
-
-crm/locale/*.po merges with git's union driver (see .gitattributes), so two lanes
-adding the same string keep both copies; msgfmt and Frappe's compiler reject that.
-"""
+"""Fail when a gettext catalog defines the same message twice."""
 
 import re
 import sys

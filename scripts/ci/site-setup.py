@@ -1,10 +1,4 @@
-"""Prepare the disposable full-graph site the way an initialized tenant already is.
-
-Each function runs through bench execute, which commits only after it succeeds,
-so this setup lands before run-tests takes its test transaction baseline. It
-creates no business records of its own: only the native fixture factories, the
-owning controllers' schema helpers and the canonical setup-wizard records.
-"""
+"""Prepare the disposable full-graph site the way an initialized tenant already is."""
 
 from contextlib import contextmanager
 

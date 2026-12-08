@@ -120,8 +120,8 @@ const props = defineProps({
 
 const emailBox = reactive(props.emailBox)
 
-// «Guardar en Archivos» / «Vincular a…» on each email attachment (ARC-S2.3):
-// same module gate and the same Deal/Lead target as WhatsAppArea.
+// «Guardar en Archivos» / «Vincular a…» on each email attachment: same
+// module gate and the same Deal/Lead target as WhatsAppArea.
 const route = useRoute()
 const archivosEnabled = computed(() =>
   moduleEnabled(shellBoot.value, 'archivos'),

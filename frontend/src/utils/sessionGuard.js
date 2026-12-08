@@ -11,11 +11,7 @@ import { safeIntendedRoute } from '@/utils/shellRoutes'
 export const sessionEnded = ref(false)
 let asking = null
 
-/**
- * The refusal kind from stable signals only (exception type, HTTP status):
- * 'permission', 'session' or null. A permission refusal may still hide an
- * ended session; sessionLost() asks the server.
- */
+/** The refusal kind from stable signals only (exception type, HTTP status): 'permission', 'session' or null. */
 export function refusalKind(error) {
   const exc = String(error?.exc_type || '')
   const status = Number(error?.status || error?.httpStatus || 0)
@@ -31,12 +27,7 @@ export function refusalKind(error) {
 /** How long the shell waits for that answer before it keeps the permission path. */
 export const PROBE_TIMEOUT_MS = 5000
 
-/**
- * Who the server says this browser is: the user, 'Guest', or null when it
- * could not answer in time (offline, a restart, a stalled connection). A GET
- * needs no CSRF token, and get_logged_user refuses Guest (403), so any
- * refusal here means Guest.
- */
+/** Who the server says this browser is: the user, 'Guest', or null when it could not answer in time (offline, a restart, a stalled connection). */
 export async function askLoggedUser(
   fetchImpl = globalThis.fetch,
   timeoutMs = PROBE_TIMEOUT_MS,
@@ -77,10 +68,7 @@ export async function askLoggedUser(
   }
 }
 
-/**
- * After a refusal: did the session end? Asks the server once per refusal
- * burst; a server that cannot answer keeps the permission path.
- */
+/** After a refusal: did the session end? */
 export async function sessionLost(error, fetchImpl) {
   if (sessionEnded.value) return true
   if (!refusalKind(error)) return false

@@ -74,11 +74,7 @@ export function returnLabel(segment) {
   return segment === 'waiting' ? t('Waiting for an answer') : t('To decide')
 }
 
-/**
- * Where a row opens: its owner screen with `return_to`/`return_label` back to
- * this list. A shell route is `{ to }` (router path under /crm), a Desk page
- * `{ href }`; anything else (or a redacted row) opens nothing.
- */
+/** Where a row opens: its owner screen with `return_to`/`return_label` back to this list. */
 export function approvalTarget(row, state) {
   const url = safeReturn(row?.url, TARGET_PREFIXES)
   if (!url) return null
@@ -121,11 +117,7 @@ export function rowKey(row) {
   return `${row.kind}:${row.doctype}:${row.name}:${row.ask || ''}`
 }
 
-/**
- * A row its provider decides here (doco pendientes/mesa): the card's options
- * as buttons, the recommended one first, then «Después». Options that need a
- * reason ask for it; the rest go at once.
- */
+/** A row its provider decides here (doco pendientes/mesa): the card's options as buttons, the recommended one first, then «Después». */
 export function cardActions(row) {
   if (!row?.act || row.guard || row.state !== 'pending') return []
   const options = [...(row.card?.options || [])].sort(
@@ -213,10 +205,7 @@ export function completeTo(returnTo, doctype, name) {
   return url.pathname + url.search + url.hash
 }
 
-/**
- * The way back an owner screen was opened with (`return_to`/`return_label`,
- * shell return protocol), limited to this SPA; null when absent or unsafe.
- */
+/** The way back an owner screen was opened with (`return_to`/`return_label`, shell return protocol), limited to this SPA; null when absent or unsafe. */
 export function ownerReturn(query = {}) {
   const to =
     typeof query.return_to === 'string'
@@ -229,8 +218,7 @@ export function ownerReturn(query = {}) {
   }
 }
 
-/** Go to a /crm/ path inside the SPA (router), anything else as a page load.
- *  `replace`: the current screen leaves history (a saved form is not a page to go back to). */
+/** Go to a /crm/ path inside the SPA (router), anything else as a page load. */
 export function goTo(router, path, { replace = false } = {}) {
   if (!path) return null
   return path.startsWith('/crm/')

@@ -10,10 +10,7 @@ const t = (text, replace) => __(text, replace, 'Cuenta')
 
 export const NOTE_MAX = 500
 
-/**
- * The block as Resumen shows it, or null when Boat does not offer it here (no
- * capability, a trial: a trial ends by itself and is never charged).
- */
+/** The block as Resumen shows it, or null when Boat does not offer it here (no capability, a trial: a trial ends by itself and is never charged). */
 export function subscriptionView(data, now = new Date()) {
   if (!capable(data, 'cancel')) return null
   const trial = Boolean(data?.meters?.billing?.is_trial ?? data?.site?.is_trial)
@@ -62,11 +59,7 @@ export function subscriptionView(data, now = new Date()) {
   }
 }
 
-/**
- * Boat's cancel_quote as the sheet reads it: the dates a cancel sets (the
- * service, the copy of the data, the archive, how long the data is kept),
- * what stays owed, the reasons to pick from; or a cancel already recorded.
- */
+/** Boat's cancel_quote as the sheet reads it: the dates a cancel sets (the service, the copy of the data, the archive, how long the data is kept), what stays owed, the reasons to pick from; or a cancel already recorded. */
 export function cancelQuoteView(quote, now = new Date()) {
   if (!quote || quote.ok !== true) return null
   if (quote.state && quote.state !== 'active')

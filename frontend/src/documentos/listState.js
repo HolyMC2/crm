@@ -95,11 +95,7 @@ export function filterOptions(field) {
   return field?.options || []
 }
 
-/**
- * One «Filtros» value as server filters. A field may say how (`filters(value)`:
- * a child table such as the sales team); a period becomes a `between` on its
- * date field; anything else is equality on the field (a link keeps the name).
- */
+/** One «Filtros» value as server filters. */
 export function fieldFilters(field, key, value, now = new Date()) {
   if (!value) return []
   if (typeof field?.filters === 'function') return field.filters(value) || []

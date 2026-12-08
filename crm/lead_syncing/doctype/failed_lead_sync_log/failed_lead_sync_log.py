@@ -32,11 +32,7 @@ class FailedLeadSyncLog(Document):
 
 	@staticmethod
 	def clear_old_logs(days: int | None = None) -> int:
-		"""Frappe Log Settings interface (LogType protocol in
-		frappe/core/doctype/log_settings). Log Settings silently drops any
-		logs_to_clear row whose controller lacks this method, which is why
-		this table had no retention. Registered in boat's
-		hygiene.LOG_RETENTION. Batched and idempotent."""
+		"""Frappe Log Settings interface (LogType protocol in frappe/core/doctype/log_settings)."""
 		# Unset -> the app default. 0 or negative DISABLES the purge, matching
 		# the "0 = no purgar" convention the rest of the estate uses.
 		days = DEFAULT_RETENTION_DAYS if days is None else cint(days)

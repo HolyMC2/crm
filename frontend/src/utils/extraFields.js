@@ -152,22 +152,14 @@ const DEFAULT_SECTION_ORDER = [
   'activity',
 ]
 
-/**
- * The section order the Personalizar dialog edits and saves. «Más datos» joins
- * an order saved before it existed (last, ready to move) only when the server
- * has extra fields (`capabilities.fields`): an older Contactos server refuses
- * a section it does not know when the order is saved.
- */
+/** The section order the Personalizar dialog edits and saves. */
 export function sectionOrderFor(configuration, capabilities) {
   const order = [...(configuration?.section_order || DEFAULT_SECTION_ORDER)]
   if (capabilities?.fields && !order.includes('extra')) order.push('extra')
   return order
 }
 
-/**
- * A person's record whose client account holds the shop's extra details: open
- * that account, and its «Volver» brings the worker back to this person.
- */
+/** A person's record whose client account holds the shop's extra details: open that account, and its «Volver» brings the worker back to this person. */
 export function accountExtraRoute(record, customer, extraFieldCount) {
   if (record?.source !== 'contact' || !record?.name || !customer) return null
   if (!extraFieldCount) return null

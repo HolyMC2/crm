@@ -1036,7 +1036,6 @@ const currentViewLabel = computed(
     )?.label || '',
 )
 
-// --- calendars: sources + citas + tasks, with the worker's colors and visibility --------
 const enabledSources = computed(
   () => caps.value?.sources?.filter((row) => row.enabled) || [],
 )
@@ -1194,7 +1193,6 @@ const notices = computed(
     slow.value,
 )
 
-// --- titles -------------------------------------------------------------------------------
 const civil = (date, options) =>
   new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(
     new Date(`${date}T12:00:00Z`),
@@ -1258,7 +1256,6 @@ const returnRoute = computed(() =>
   returnTo.value.startsWith('/crm/') ? returnTo.value.slice(4) : '',
 )
 
-// --- URL state ------------------------------------------------------------------------
 function setState(patch) {
   const next = { ...state.value, ...patch }
   router.replace({ query: stateQuery(next, route.query) })
@@ -1348,7 +1345,6 @@ function resetPrefs() {
   toast.success(__('Agenda settings restored'))
 }
 
-// --- loading ------------------------------------------------------------------------------
 async function boot() {
   capsError.value = ''
   copied.value = ''
@@ -1616,7 +1612,6 @@ function markFresh(before) {
   )
 }
 
-// --- selection and panel --------------------------------------------------------------
 const selectedEvent = ref(null)
 const panelOpen = computed(() => Boolean(selectedEvent.value))
 // Sources with a panel projection (`doco.agenda.api.sources().canDetail`): Event always has
@@ -1780,7 +1775,6 @@ async function reassign(event, id) {
   }
 }
 
-// --- citas (doco.citas) ---------------------------------------------------------------
 const citaForm = ref(null)
 const citaSettingsOpen = ref(false)
 const citaSettingsSection = ref('')
@@ -1974,7 +1968,6 @@ async function openCitaFromQuery() {
     router.replace({ query: rest })
 }
 
-// --- moving ---------------------------------------------------------------------------
 function patchLocal(event, times) {
   events.value = events.value.map((row) =>
     eventKey(row) === eventKey(event) ? { ...row, ...times } : row,
@@ -2219,7 +2212,6 @@ async function copyAccessRequest() {
   }
 }
 
-// --- status ---------------------------------------------------------------------------
 // Optimistic: the card turns done (or reopens) at once; a refusal puts it back.
 const STATUS_AFTER = {
   complete: 'Done',
@@ -2306,7 +2298,6 @@ function followUp(event) {
   openQuick({ start, end, allDay: Boolean(event.allDay) }, context)
 }
 
-// --- quick create (desktop): the dragged range stays drawn while the card is open -------
 let quickKey = 0
 const draftShown = computed(() => quick.value?.draft || null)
 function startCreate(slot) {
@@ -2536,7 +2527,6 @@ function afterTaskSheet(row) {
   })
 }
 
-// --- full form: create / edit / propose ----------------------------------------------
 let formKey = 0
 function nextHalfHour() {
   const ms = 30 * 60 * 1000
@@ -2790,7 +2780,6 @@ function openFromQuery() {
   router.replace({ query: rest })
 }
 
-// --- settings and sync --------------------------------------------------------------------
 function openSettings(section) {
   drawer.value = false
   settings.value = section || 'general'
@@ -2919,7 +2908,6 @@ const sidebarHandlers = {
   settings: openSettings,
 }
 
-// --- keyboard: never while typing ---------------------------------------------------------
 // The Alt+H sheet lists these under «En esta página»; keep it in step with onKey.
 // «c» is the shell's create key: the shell's listener asks this page first, so
 // it opens this page's event form (never the shell's ?create=1 on top of a form).

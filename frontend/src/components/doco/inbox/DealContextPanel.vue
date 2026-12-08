@@ -726,7 +726,6 @@ const dealSections = computed(() =>
 // conversion probability for the Score card (from the deal fetch above)
 const probability = computed(() => dealRes.data?.probability)
 
-// ── deal summary (read-only key facts) + collapsible full-field editor ──────────
 const showAllFields = ref(false)
 
 // «Valor» is the metric contract's value for this deal (expected amount, or the
@@ -859,7 +858,6 @@ const heroTiles = computed(() => [
   },
 ])
 
-// ── Acciones: inline-editable Estado / Asignado / Etiquetas ─────────────────────
 const pipelineStages = ref([])
 async function changePipeline(values) {
   try {
@@ -976,7 +974,6 @@ async function removeTag(t) {
   dealRes.reload()
 }
 
-// ── Macros rápidas: flip status + open the WhatsApp template to review ───────────
 function openTemplate() {
   activeTab.value = 'conversation'
   nextTick(() => {

@@ -136,11 +136,7 @@ export function loadDealPage(name) {
   ).catch(() => null)
 }
 
-/**
- * Start (or join) the contact record's page read: the record's group and the rest
- * (files, overview, Actividad, mail) as two reads at once, so the record paints
- * without waiting for the slower half.
- */
+/** Start (or join) the contact record's page read: the record's group and the rest (files, overview, Actividad, mail) as two reads at once, so the record paints without waiting for the slower half. */
 export function loadContactPage({ source, name } = {}) {
   source = String(source || 'contact')
   name = String(name || '')
@@ -162,10 +158,7 @@ export function loadContactPage({ source, name } = {}) {
   return Promise.all([head, rest]).catch(() => null)
 }
 
-/**
- * A fresh page read's answer to `method(args)`, once: `{ data }`, or null when no
- * page read carries that read or it was refused or failed (then ask the endpoint).
- */
+/** A fresh page read's answer to `method(args)`, once: `{ data }`, or null when no page read carries that read or it was refused or failed (then ask the endpoint). */
 export async function pageRead(method, args) {
   const key = readKey(method, args)
   // Newest first: a revisit's read wins over what an earlier visit left.

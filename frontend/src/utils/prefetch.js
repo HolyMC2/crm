@@ -1,10 +1,10 @@
-// Idle prefetch of hot route chunks (spec 3.2). First tap into Inbox/Deal360
-// used to pay the dynamic-import latency; after the landing page paints we pull
-// the heavy chunks during browser idle time, one per idle slot so the prefetch
-// never competes with user interaction (429 history).
-// Import specifiers MUST match router.js exactly — same specifier = same chunk.
-// On a page that mounted with the dictionary's first part a warm-up waits for
-// the whole set, like the router's guard: a route chunk evaluates after it.
+// Idle prefetch of hot route chunks. First tap into Inbox/Deal360 used to pay
+// the dynamic-import latency; after the landing page paints we pull the heavy
+// chunks during browser idle time, one per idle slot so the prefetch never
+// competes with user interaction (429 history). Import specifiers MUST match
+// router.js exactly — same specifier = same chunk. On a page that mounted with
+// the dictionary's first part a warm-up waits for the whole set, like the
+// router's guard: a route chunk evaluates after it.
 import { whenWholeDictionary } from './translationsReady'
 
 const HOT_CHUNKS = [
@@ -47,10 +47,7 @@ const SLOW_LINES = new Set(['slow-2g', '2g', '3g'])
 // read without importing it: this module is in the entry chunk.
 const PHONE = '(max-width: 639.98px)'
 
-/**
- * A phone or a slow line: data saver on, a connection Chrome rates below 4g,
- * or the phone layout. Warm-ups there wait for the tap that needs them.
- */
+/** A phone or a slow line: data saver on, a connection Chrome rates below 4g, or the phone layout. */
 export function constrainedLine({
   connection = globalThis.navigator?.connection,
   matchMedia = globalThis.matchMedia,
@@ -69,13 +66,10 @@ const idle =
 
 // The first page paints and loads its data first: the warm-up starts this
 // long after mount, so it never counts against the first route's budget
-// (SPEC §4: ≤ 60 scripts, ≤ 2.5 MB) nor competes with its requests.
+// nor competes with its requests.
 export const PREFETCH_DELAY_MS = 4000
 
-/**
- * Run `work` in an idle slot once the first route has resolved and
- * PREFETCH_DELAY_MS have passed: warm-ups never compete with the first page.
- */
+/** Run `work` in an idle slot once the first route has resolved and PREFETCH_DELAY_MS have passed: warm-ups never compete with the first page. */
 export function afterFirstRoute(
   router,
   work,

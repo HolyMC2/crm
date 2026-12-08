@@ -95,7 +95,6 @@ describe('muelleUiLook', () => {
     path.join(src, 'vendor/muelle-shell/tokens/tokens.css'),
   )
 
-  // --- a small reader for the two sheets --------------------------------------
   const noComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '')
 
   /** Every rule as { selector, media, decls: Map }, one level of @media deep. */
@@ -311,7 +310,6 @@ describe('muelleUiLook', () => {
     })
   })
 
-  // --- source scans -------------------------------------------------------------
   function sourceFiles(dir, extensions, out = []) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const p = path.join(dir, entry.name)
@@ -440,7 +438,6 @@ describe('muelleUiLook', () => {
     })
   })
 
-  // --- the primitives, mounted --------------------------------------------------
   const state = { phone: ref(true) }
 
   configureUi({ statusLabel, statusTone, isMobile: state.phone })

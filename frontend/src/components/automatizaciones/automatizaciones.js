@@ -39,8 +39,6 @@ export function chipClass(on) {
   ]
 }
 
-// ── Repetir (Auto Repeat) ────────────────────────────────────────────────
-
 /** Frappe's Auto Repeat frequencies, as chips. `every` reads inside a sentence. */
 export const FRECUENCIAS = Object.freeze([
   { value: 'Daily', label: 'Cada día', every: 'cada día' },
@@ -73,11 +71,7 @@ export function fechaEnFrase(value, { now = new Date() } = {}) {
   return ['hoy', 'mañana', 'ayer'].includes(text) ? text : `el ${text}`
 }
 
-/**
- * The confirm sentence of «Repetir cada…»:
- * «Se creará una copia de esta factura cada mes desde el 1 nov, sin fin.»
- * `demostrativo` names the record («esta factura», «este pedido»).
- */
+/** The confirm sentence of «Repetir cada…»: «Se creará una copia de esta factura cada mes desde el 1 nov, sin fin.» `demostrativo` names the record («esta factura», «este pedido»). */
 export function resumenRepeticion({
   demostrativo = 'este documento',
   frecuencia: value,
@@ -101,10 +95,7 @@ export function demostrativo(articulo) {
   return text ? `este ${text.replace(/^(un|una) /, '')}` : 'este documento'
 }
 
-/**
- * When the next copy comes: «la siguiente el 1 nov»; «atrasada desde el 1 sep»
- * when the date already passed (the scheduler did not run); the state when off.
- */
+/** When the next copy comes: «la siguiente el 1 nov»; «atrasada desde el 1 sep» when the date already passed (the scheduler did not run); the state when off. */
 export function siguienteTexto(row, { now = new Date() } = {}) {
   if (!row) return ''
   if (!row.activo) return row.estado || 'Apagada'
@@ -141,8 +132,6 @@ export function fechasInvalidas({ inicio, fin = null, now = new Date() }) {
   }
   return ''
 }
-
-// ── Avisos del sistema (Notification) ────────────────────────────────────
 
 /** The steps of «Nuevo aviso», in order. */
 export const PASOS_AVISO = Object.freeze([
@@ -298,8 +287,6 @@ export function datosAviso(state) {
   }
 }
 
-// ── Reglas de asignación (Assignment Rule) ──────────────────────────────
-
 export const MODOS = Object.freeze([
   {
     value: 'Round Robin',
@@ -339,8 +326,6 @@ export function fraseRegla({
   const quienes = listaY(usuarios)
   return `${sujeto}${cuando} se reparten ${como}${quienes ? ` entre ${quienes}` : ''}`
 }
-
-// ── Aprobaciones (Workflow) ───────────────────────────────────────────────
 
 /** Button order on the record: the filled one first, then tonal, then danger. */
 export function ordenAcciones(acciones = []) {

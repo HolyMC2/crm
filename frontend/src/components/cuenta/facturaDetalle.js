@@ -89,13 +89,7 @@ function cfdiNote(inv) {
     : ''
 }
 
-/**
- * «Facturar este pago» (capability «payment_cfdi»): Boat's cfdi_request for a
- * paid invoice without a CFDI, or null when Boat offers none. deadline: the
- * last day to ask, in words; receptor: «Razón social (RFC)» from the Datos
- * fiscales Boat holds, '' when they are missing; pending / failed: a request
- * on its way or one Muelle could not stamp, with Boat's sentence.
- */
+/** «Facturar este pago» (capability «payment_cfdi»): Boat's cfdi_request for a paid invoice without a CFDI, or null when Boat offers none. */
 export function requestView(inv, now = new Date()) {
   const request = inv?.cfdi_request
   if (!request || typeof request !== 'object') return null
@@ -111,11 +105,7 @@ export function requestView(inv, now = new Date()) {
   }
 }
 
-/**
- * The sheet's content, or null when Boat did not answer an invoice: title,
- * status line, total with the IVA inside it, the lines it charges, the credits,
- * discount and refunds as their own rows, the period, and the fiscal files.
- */
+/** The sheet's content, or null when Boat did not answer an invoice: title, status line, total with the IVA inside it, the lines it charges, the credits, discount and refunds as their own rows, the period, and the fiscal files. */
 export function detailView(answer, now = new Date()) {
   const inv = answer?.ok === true ? answer.invoice : null
   if (!inv || typeof inv !== 'object') return null
@@ -160,8 +150,6 @@ export function detailView(answer, now = new Date()) {
     request: kinds.length ? null : request,
   }
 }
-
-// ── Historial ───────────────────────────────────────────────────────────────
 
 function cycleWords(cycle) {
   return cycle === 'Anual'

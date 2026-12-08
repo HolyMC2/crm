@@ -1379,7 +1379,6 @@ function fmtSnooze(ts) {
   }
 }
 
-// ── row swipe (mobile): left-swipe an unread row → «marcar respondido» ─────────
 // Follow-finger translate with the green underlay behind; fires clearResponder
 // past the threshold. Vertical intent cancels immediately so scrolling never fights.
 const swipeKey = ref(null)
@@ -1442,7 +1441,6 @@ function rowTouchEnd(r, cancel = false) {
   }, 200)
 }
 
-// ── pull-to-refresh (mobile): drag down from the top of the list ──────────────
 const ptrY = ref(0)
 const ptrRefreshing = ref(false)
 let _ptr = null
@@ -1552,7 +1550,6 @@ const visibleArchived = computed(() => {
   return archivedRows.value
 })
 
-// ── a11y: listbox roving tabindex + arrow-key nav (#26) ──────────────────────
 // Per-row identity, shared by the v-for, the roving tab stop, and selection detection.
 const listEl = ref(null)
 function openCleared(row) {
@@ -1603,9 +1600,8 @@ const rovingKey = computed(() => {
 })
 
 function onListKeydown(e) {
-  // Enter/Space activate the focused option — the main queue row is a <div>
-  // (a nested clear-responder button forbids button-in-button, a11y S-4), so
-  // activation no longer comes free from a native button.
+  // Enter/Space activate the focused option — the main queue row is a <div>,
+  // so activation no longer comes free from a native button.
   if (
     (e.key === 'Enter' || e.key === ' ') &&
     document.activeElement?.getAttribute('role') === 'option'
@@ -1630,21 +1626,19 @@ function onListKeydown(e) {
   opts[next]?.focus()
 }
 
-// ── infinite-scroll (#28) ────────────────────────────────────────────────────
 // Only the recency queue pages (Vencidos = its own ranked list; Comentarios/Por-aprobar
 // are separate surfaces). An IntersectionObserver on a bottom sentinel pulls the next
 // page as it nears the viewport — no scroll-event polling, no extra dependency.
 const sentinelEl = ref(null)
-// 'all' + the channel tabs page: the backend applies the channel filter BEFORE the
-// page slice (queue.py wa_ts/mm_ts aggregates), so a full page-of-50 ⟺ more exists
-// holds per channel too. Vencidos/Comentarios/Por-aprobar are separate surfaces.
+// 'all' + the channel tabs page. Vencidos/Comentarios/Por-aprobar are separate
+// surfaces.
 const paginatable = computed(() =>
   ['all', 'whatsapp', 'messenger'].includes(inboxTab.value),
 )
 let _io = null
 // The sentinel is v-if'd (only while more pages exist) — (re)observe as it comes
 // and goes. Top-level watch (not inside onMounted) so its disposal on unmount is
-// explicit, not reliant on hook-scope binding (audit M3).
+// explicit, not reliant on hook-scope binding.
 const stopSentinelWatch = watch(sentinelEl, (el, old) => {
   if (old) _io?.unobserve(old)
   if (el) _io?.observe(el)
@@ -1664,7 +1658,6 @@ onBeforeUnmount(() => {
   _io?.disconnect()
 })
 
-// ── keyboard standard (through the shell's listener) ─────────────────────────
 // «/» and Ctrl+Shift+K focus the queue search (never while typing a draft),
 // j/k walk the conversations (the listbox keeps ↑↓/Home/End/Enter itself),
 // Enter opens, c starts a new deal.

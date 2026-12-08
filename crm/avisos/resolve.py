@@ -1,16 +1,4 @@
-"""Where an aviso gets resolved: one map from its source to the place that settles it.
-
-Order of resolution for a group:
-1. A producer whose notices name a tool (a stable subject tag or prefix, see
-   ``kinds.notice``): the Contador page, the Ventas list or the Desk view that
-   settles it. Aggregates («Higiene CRM: 39 tratos») land on a list, not on the
-   first record they happen to mention.
-2. The record the notice names: its Muelle shell module page, else the sibling
-   app that owns it (Taller, Escáner), else its native Desk form.
-3. The producer's own link.
-Every target is re-authorized for the caller now. One the caller cannot open
-becomes a reason and «Marcar leído», never a dead link.
-"""
+"""Where an aviso gets resolved: one map from its source to the place that settles it."""
 
 from urllib.parse import quote, urlencode
 

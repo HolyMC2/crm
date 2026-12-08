@@ -29,11 +29,7 @@ export function owed(row) {
   return row?.waiting_secs !== null && row?.waiting_secs !== undefined
 }
 
-/**
- * The one due chip of a conversation, in plain words:
- * «Venció hace 25 min» (red) · «Vence en 12 min» (amber) · «Esperando 3 h» (no limit set).
- * null when nobody is waiting.
- */
+/** The one due chip of a conversation, in plain words: «Venció hace 25 min» (red) · «Vence en 12 min» (amber) · «Esperando 3 h» (no limit set). */
 export function dueChip(row) {
   if (!owed(row)) return null
   const due = row.due_in_secs
@@ -78,10 +74,7 @@ export function urlWithTab(href, tab) {
   return url.pathname + url.search + url.hash
 }
 
-/**
- * Where a guard action leads, inside the SPA (router base /crm), carrying the way back.
- * `target` is a router path such as /contactos?create=1 or /encuestas?setup=service.
- */
+/** Where a guard action leads, inside the SPA (router base /crm), carrying the way back. */
 export function guardRoute(target, returnTo, returnLabel) {
   if (typeof target !== 'string' || !target.startsWith('/')) return null
   const url = new URL(target, 'https://muelle.invalid')
@@ -95,10 +88,7 @@ export function guardRoute(target, returnTo, returnLabel) {
 /** The URL param that reopens «Resolver» on a conversation (back from a guard's screen). */
 export const RESOLVE_PARAM = 'resolve'
 
-/**
- * Where a guard's screen (Contactos, Encuestas setup) sends the worker back: this
- * conversation, with the «Resolver» sheet open again so it checks once more.
- */
+/** Where a guard's screen (Contactos, Encuestas setup) sends the worker back: this conversation, with the «Resolver» sheet open again so it checks once more. */
 export function resolveReturn(href, doctype, name) {
   const url = new URL(href, 'https://muelle.invalid')
   url.searchParams.set('deal', name)
@@ -114,10 +104,7 @@ export function withoutParam(href, param) {
   return url.pathname + url.search + url.hash
 }
 
-/**
- * Go back to a caller's return_to (already checked with safeReturn): inside this SPA
- * (router base /crm) through the router, any other Muelle app by a page load.
- */
+/** Go back to a caller's return_to (already checked with safeReturn): inside this SPA (router base /crm) through the router, any other Muelle app by a page load. */
 export function goToReturn(router, value) {
   if (!value) return false
   if (value.startsWith('/crm/') && router) router.push(value.slice(4))
@@ -136,10 +123,7 @@ export function resolveLabel({ ask = false, next = null } = {}) {
   return ask ? tr('Resolve') : tr('Resolve without asking')
 }
 
-/**
- * «Resolver» was refused: the customer wrote something the sheet did not show. Nothing
- * was resolved, so the sheet stays (no «Siguiente») and leads to the new message.
- */
+/** «Resolver» was refused: the customer wrote something the sheet did not show. */
 export function resolveRefused(out) {
   return Boolean(out) && out.ok === false
 }

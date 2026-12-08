@@ -290,8 +290,6 @@ function picked(event) {
   if (list.length) addFiles(list)
 }
 
-// ── «@» coworkers ───────────────────────────────────────────────────────────
-
 function onCaret() {
   const el = input.value
   if (!el) return
@@ -374,8 +372,6 @@ function heard(text) {
   nextTick(grow)
 }
 
-// ── sending ─────────────────────────────────────────────────────────────────
-
 async function submit() {
   if (!ready.value || sending.value || props.disabledReason) return
   sending.value = true
@@ -424,8 +420,6 @@ async function submit() {
     sending.value = false
   }
 }
-
-// ── paste and drop on the room ──────────────────────────────────────────────
 
 function onPaste(event) {
   const list = pastedFiles(event.clipboardData)

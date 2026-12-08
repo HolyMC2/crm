@@ -1,19 +1,4 @@
-"""Signed, durable webhook events for optional automation services (n8n and others).
-
-Contract (CRM EXT-01/02): an event row is written in the producer's transaction and
-sent after commit. Its payload is built as the connection's user right before the
-first attempt, using the same read policy as that user's API, then frozen so every
-retry sends identical bytes. Signatures follow Standard Webhooks
-(webhook-id / webhook-timestamp / webhook-signature: v1,<base64 HMAC-SHA256>).
-Delivery is at-least-once; receivers deduplicate on webhook-id. A connection that
-is disabled, deleted or unreachable never blocks the CRM work that produced the event.
-
-Cost: what enabled connections listen to is kept in each process (client cache) until a
-connection changes, so a save nobody listens to costs a dict lookup. An event is one INSERT
-(a row per listening connection, no document hooks); after commit, one worker job per
-connection sends the transaction's rows in order over one kept-alive connection to the
-receiver, and writes the connection's health once.
-"""
+"""Signed, durable webhook events for optional automation services (n8n and others)."""
 
 import base64
 import hashlib
@@ -150,8 +135,7 @@ class Skip(Exception):
 
 
 def catalog():
-	"""Every event; document.* rows also need the record type they are about.
-	`description` stays English for clients; `label` is in the caller's language."""
+	"""Every event; document.* rows also need the record type they are about."""
 	rows = [
 		{"event": event, "record": record, "description": text, "label": _(text)}
 		for event, (record, text) in EVENTS.items()
@@ -169,9 +153,6 @@ def catalog():
 		if row["event"] in WATCHABLE:
 			row["watches_fields"] = True
 	return rows
-
-
-# ---------------------------------------------------------------- configuration
 
 
 def new_secret():
@@ -241,13 +222,7 @@ def _key(event, doctype=None):
 
 
 def _routes():
-	"""What enabled connections with a webhook URL listen to, kept in each process until a
-	connection changes (its form clears it):
-
-	- routes: {event (document.*: "event|record type"): ((connection, watched fields or None), …)}
-	- connections: {connection: (acts-as user, skips its own changes)}
-	- types: record types some connection wants document.* events for
-	"""
+	"""What enabled connections with a webhook URL listen to, kept in each process until a connection changes (its form clears it):"""
 	return frappe.client_cache.get_value(_CACHE_KEY, generator=_load_routes)
 
 
@@ -284,14 +259,12 @@ def _load_routes():
 
 
 def wants(event, doctype=None):
-	"""Whether some enabled connection listens to this event (on this record type). Producers
-	ask first, so a change nobody listens to costs no diff, no query and no row."""
+	"""Whether some enabled connection listens to this event (on this record type)."""
 	return not _quiet() and _key(event, doctype) in _routes()["routes"]
 
 
 def watched(event, doctype=None):
-	"""The fields worth comparing for an update event: None while some connection hears every
-	change, else the fields its connections wait for."""
+	"""The fields worth comparing for an update event: None while some connection hears every change, else the fields its connections wait for."""
 	fields = set()
 	for _connection, only in _routes()["routes"].get(_key(event, doctype)) or ():
 		if not only:
@@ -301,14 +274,10 @@ def watched(event, doctype=None):
 
 
 def document_types():
-	"""Record types some enabled connection wants document.* events for (none while
-	installing or migrating, when every record save passes through here)."""
+	"""Record types some enabled connection wants document.* events for (none while installing or migrating, when every record save passes through here)."""
 	if _quiet():
 		return frozenset()
 	return _routes()["types"]
-
-
-# ---------------------------------------------------------------- emission
 
 
 def _quiet():
@@ -336,19 +305,7 @@ def emit(
 	readable_doc=None,
 	changed=None,
 ):
-	"""Queue `event` about (doctype, name) for every subscribed connection.
-
-	`to` names connections that receive it whether or not they subscribed (an inbox
-	channel always receives its own replies); they must still be enabled with a URL.
-	`user` keeps only connections acting as that user (a private assistant chat).
-	`actor` is who made the change: a connection acting as that user that skips its
-	own changes does not hear of it. `readable_doc` keeps only connections whose user
-	may read that record now (a deletion, whose payload cannot be checked later).
-	`changed` lists the fields an update changed: a subscription that waits for chosen
-	fields hears it only when one of them is among them. `version` deduplicates repeats
-	of the same change (a hook firing twice). Never raises into the producer: an
-	automation outage must not stop CRM work.
-	"""
+	"""Queue `event` about (doctype, name) for every subscribed connection."""
 	if not known(event) or _quiet():
 		return []
 	try:
@@ -466,10 +423,7 @@ def _drop_pending():
 
 
 def _enqueue(batches, *, sweep=False):
-	"""One worker job per connection and BATCH_SIZE deliveries ({connection: [delivery, …]}).
-
-	A sweep names its jobs by connection and position, so while one is still queued or
-	running the next minute's sweep does not queue the same work again."""
+	"""One worker job per connection and BATCH_SIZE deliveries ({connection: [delivery, …]})."""
 	for integration, names in batches.items():
 		for start in range(0, len(names), BATCH_SIZE):
 			chunk = list(names[start : start + BATCH_SIZE])
@@ -491,9 +445,6 @@ def _enqueue(batches, *, sweep=False):
 				pass
 
 
-# ---------------------------------------------------------------- payloads
-
-
 @contextmanager
 def as_user(user):
 	previous = frappe.session.user
@@ -511,7 +462,6 @@ def _builder(event):
 
 
 def utc_iso(value):
-	"""A stored (site-local, naive) datetime as ISO 8601 UTC, e.g. 2026-11-03T20:00:00Z."""
 	local = get_datetime(value).replace(tzinfo=ZoneInfo(get_system_timezone()))
 	return local.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
@@ -549,8 +499,7 @@ def sign(secret, msg_id, timestamp, body):
 
 
 def signatures(integration, msg_id, timestamp, body, secrets=None):
-	"""The webhook-signature header: the current secret's, plus the previous one's while a
-	rotation's grace window is open (Standard Webhooks allows several, space-separated)."""
+	"""The webhook-signature header: the current secret's, plus the previous one's while a rotation's grace window is open (Standard Webhooks allows several, space-separated)."""
 	return " ".join(
 		sign(secret, msg_id, timestamp, body) for secret in secrets or signing_secrets(integration)
 	)
@@ -566,9 +515,6 @@ def signing_secrets(integration):
 	return out
 
 
-# ---------------------------------------------------------------- delivery
-
-
 class DeliveryError(Exception):
 	pass
 
@@ -577,8 +523,7 @@ Answer = namedtuple("Answer", "status_code text")
 
 
 class _Sessions:
-	"""One HTTP session per receiver for the life of a worker job, pinned to the address that
-	was checked when it opened, so consecutive deliveries reuse one TLS connection."""
+	"""One HTTP session per receiver for the life of a worker job, pinned to the address that was checked when it opened, so consecutive deliveries reuse one TLS connection."""
 
 	def __init__(self):
 		self._open = {}
@@ -636,9 +581,7 @@ def _set(name, **values):
 
 
 class _Courier:
-	"""What the deliveries of one worker job share: each connection with its signing secrets and
-	its user's state, read once; one HTTP session per receiver; and the connections' health,
-	written once at the end instead of after every delivery."""
+	"""What the deliveries of one worker job share: each connection with its signing secrets and its user's state, read once; one HTTP session per receiver; and the connections' health, written once at the end instead of after every delivery."""
 
 	def __init__(self):
 		self.sessions = _Sessions()
@@ -704,9 +647,7 @@ def deliver(delivery, *, force=False):
 
 
 def deliver_batch(deliveries):
-	"""Worker entry: send deliveries of one connection in order over one kept-alive connection.
-	A receiver that does not answer, or answers 429 or 5xx, ends the job; the minute sweep sends
-	the rest, so a down receiver costs one attempt per sweep instead of one per event."""
+	"""Worker entry: send deliveries of one connection in order over one kept-alive connection."""
 	courier = _Courier()
 	started = time.monotonic()
 	try:
@@ -733,8 +674,7 @@ def _due(row, now):
 
 
 def _send(name, courier, *, force=False):
-	"""Claim, prepare, sign and post one delivery. The claim (with the frozen body) is committed
-	before the HTTP call and the outcome after it: two commits per delivery."""
+	"""Claim, prepare, sign and post one delivery."""
 	rows = frappe.db.sql(_CLAIM, (name,), as_dict=True)
 	if not rows:
 		return
@@ -868,9 +808,6 @@ def _projection(name):
 		as_dict=True,
 	)
 	return row
-
-
-# ---------------------------------------------------------------- scheduler
 
 
 def recover():

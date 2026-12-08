@@ -1,16 +1,4 @@
-"""How the shop's line answers a call nobody can take: outside office hours, or when
-the team doesn't pick up in time.
-
-The owner sets it in CRM Inbox Settings (Bandeja de clientes > Llamadas):
-- `call_after_hours` with `call_after_hours_message`: outside the inbox's office hours
-  the caller hears the message instead of ringing a closed shop;
-- `call_voicemail` with `call_voicemail_prompt`: when nobody answers (or the shop is
-  closed) the caller can leave a message, which lands on the call as its recording;
-- `call_ring_seconds`: how long the team's phones ring before that.
-
-Everything here is pure TwiML building over a settings mapping; the Twilio webhooks in
-crm.integrations.twilio.api decide when to use it.
-"""
+"""How the shop's line answers a call nobody can take: outside office hours, or when the team doesn't pick up in time."""
 
 from __future__ import annotations
 
@@ -80,9 +68,7 @@ def _say(resp, text, language):
 
 
 def unanswered(rules: dict, *, closed: bool, language: str, recording_callback: str, done_url: str):
-	"""What the caller hears when the shop is closed (`closed`) or nobody answered:
-	the after-hours message when closed, then the message prompt and a recording when
-	the owner allows messages. Without either, the call simply ends."""
+	"""What the caller hears when the shop is closed (`closed`) or nobody answered: the after-hours message when closed, then the message prompt and a recording when the owner allows messages."""
 	resp = VoiceResponse()
 	if closed and rules["after_hours"]:
 		_say(resp, rules["after_hours_message"], language)

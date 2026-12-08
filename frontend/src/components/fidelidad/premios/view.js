@@ -28,8 +28,6 @@ const money = (value, currency) =>
   })
 const count = (n) => new Intl.NumberFormat(LOCALE).format(Number(n) || 0)
 
-// --- state chips and lines --------------------------------------------------
-
 export const STATES = Object.freeze({
   live: { label: 'Running', tone: 'success' },
   scheduled: { label: 'Scheduled', tone: 'info' },
@@ -125,8 +123,6 @@ export function awardedLine(row) {
     : __('{0} customers completed it', [n], CTX)
 }
 
-// --- the sheets' choices ---------------------------------------------------
-
 export const POINT_CHIPS = [100, 250, 500, 1000]
 export const PURCHASE_CHIPS = [3, 5, 10]
 export const SPEND_CHIPS = [1000, 2000, 5000]
@@ -167,8 +163,6 @@ export function capChips() {
       : __('No limit', null, CTX),
   }))
 }
-
-// --- rewards: draft, check, payload ----------------------------------------
 
 export function blankReward() {
   return {
@@ -247,8 +241,6 @@ export function rewardPreview(draft, currency = 'MXN', pointValue = 0) {
         CTX,
       )
 }
-
-// --- challenges: draft, check, payload --------------------------------------
 
 export function blankChallenge(now = new Date()) {
   return {

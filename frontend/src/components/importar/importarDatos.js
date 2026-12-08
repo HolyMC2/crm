@@ -17,8 +17,7 @@ export function datosApi(method, args = {}) {
   return call(`crm.api.importar_datos.${method}`, args)
 }
 
-/** The answers the server reads, {field: column letter or '-'}, from the screen's
- *  choices {column letter: field or ''}. A field taken by two columns keeps the last. */
+/** The answers the server reads, {field: column letter or '-'}, from the screen's choices {column letter: field or ''}. */
 export function answersOf(choices, review) {
   const out = {}
   const mapped = new Map(
@@ -32,8 +31,7 @@ export function answersOf(choices, review) {
   return out
 }
 
-/** The screen's choices {column letter: field} for a review: every titled column,
- *  its field or ''. */
+/** The screen's choices {column letter: field} for a review: every titled column, its field or ''. */
 export function choicesFor(review) {
   const out = {}
   for (const title of review?.titulos || []) out[title.columna] = ''

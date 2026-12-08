@@ -30,8 +30,7 @@ class CRMFieldsLayout(Document):
 def get_fields_layout(
 	doctype: str, type: str, parent_doctype: str | None = None, entry: int | str | None = None
 ):
-	"""`entry`: the layout a form shows, with the shop's prospect settings applied
-	(crm.lead.fields). The layout editors leave it out and read the whole layout."""
+	"""`entry`: the layout a form shows, with the shop's prospect settings applied (crm.lead.fields)."""
 	tabs = []
 	layout = None
 

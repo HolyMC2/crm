@@ -1,10 +1,4 @@
-"""Fail when a server message reaches an es-MX worker untranslated.
-
-Every literal `_("…")` or `frappe._("…")` in crm's Python (tests and patches aside)
-needs a msgstr in crm/locale/es.po. The messages that lacked one on 2026-11-28 are
-listed in server_translations_baseline.json: that list may only shrink. `--prune`
-drops the entries that have a msgstr now or left the code; it never adds one.
-"""
+"""Fail when a server message reaches an es-MX worker untranslated."""
 
 import ast
 import json
@@ -81,9 +75,7 @@ def literals(root):
 
 
 def untranslated(root, messages):
-	"""{(msgctxt, msgid): first (path, line)} of the literals without a msgstr.
-
-	Like frappe._, a message with a context falls back to the msgid's entry without one."""
+	"""{(msgctxt, msgid): first (path, line)} of the literals without a msgstr."""
 	missing = {}
 	for relative, line, context, msgid in literals(root):
 		key = (context, msgid)

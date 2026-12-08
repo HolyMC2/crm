@@ -1,7 +1,4 @@
-"""Automatic assignment: an unassigned conversation goes to the available person with
-the fewest open conversations (ties: the one assigned longest ago), within their limit.
-Only people who can already work this conversation are candidates.
-"""
+"""Automatic assignment: an unassigned conversation goes to the available person with the fewest open conversations (ties: the one assigned longest ago), within their limit."""
 
 import frappe
 from frappe.utils import get_datetime

@@ -149,11 +149,7 @@ export function useSeleccion({ max = 100, onLimit } = {}) {
     }
   }
 
-  /**
-   * The row's click in the capture phase (`@click.capture`): while selecting, a
-   * tap toggles instead of opening the record; shift-click picks a range.
-   * Returns true when it handled the click (the link does not navigate).
-   */
+  /** The row's click in the capture phase (`@click.capture`): while selecting, a tap toggles instead of opening the record; shift-click picks a range. */
   function onRowClick(event, name, index, rows) {
     if (fired) {
       fired = false

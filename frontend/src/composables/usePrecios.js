@@ -47,8 +47,7 @@ export function viewLabel(value) {
   return VIEWS.find((view) => view.value === value)?.label || ''
 }
 
-/** The line over a read-only workbench: the server's reason and whom to ask
- *  where Doco owns prices, else the page's own line. «Exportar» works either way. */
+/** The line over a read-only workbench: the server's reason and whom to ask where Doco owns prices, else the page's own line. */
 export function readOnlyNote(boot) {
   const reason = plain(boot?.write_reason)
   return reason
@@ -79,8 +78,6 @@ export function startFrom(query = {}) {
   }
 }
 
-// ── one row ───────────────────────────────────────────────────────────
-
 export const draftKey = (code, list) => `${code}|${list}`
 
 /** The list's price cell of a row: rate, revision, who may write it. */
@@ -102,11 +99,7 @@ export function costFor(row, cell) {
   return cost * factorOf(row, cell)
 }
 
-/**
- * The cost when this list's price was set, in the price's unit. Each list
- * carries its own (`cost_at_price`); a server without it gives the active
- * list's for every cell.
- */
+/** The cost when this list's price was set, in the price's unit. */
 export function costAtPrice(row, cell) {
   const own = cell && 'cost_at_price' in cell
   const cost = Number(own ? cell.cost_at_price : row?.cost?.at_price)
@@ -135,8 +128,6 @@ export function changePct(after, before) {
   if (!Number.isFinite(a) || !Number.isFinite(b) || b <= 0) return null
   return Math.round(((a - b) / b) * 1000) / 10
 }
-
-// ── rounding ──────────────────────────────────────────────────────────
 
 export const ROUNDINGS = Object.freeze([
   { value: 'centavos', label: 'Sin redondeo' },
@@ -184,8 +175,6 @@ export function keepMarginPrice(row, cell, rounding = 'centavos') {
   return roundPrice((price * now) / then, rounding)
 }
 
-// ── bulk rules ────────────────────────────────────────────────────────
-
 export const RULES = Object.freeze([
   {
     value: 'mantener',
@@ -218,10 +207,7 @@ export const RULES = Object.freeze([
   },
 ])
 
-/**
- * The new price a rule gives one row on `list`, or `{ skip }` with why not.
- * rule = { kind, value, from, rounding }
- */
+/** The new price a rule gives one row on `list`, or `{ skip }` with why not. */
 export function rulePrice(row, list, rule = {}) {
   const cell = cellOf(row, list)
   if (!cell) return { skip: 'Sin esa lista' }
@@ -271,8 +257,6 @@ export function rulePrice(row, list, rule = {}) {
   return price ? { price } : { skip: 'El precio quedaría en cero' }
 }
 
-// ── the one fact per row ──────────────────────────────────────────────
-
 /** The chip that says why this row asks for a decision. */
 export function signalChip(row) {
   const pct = row?.cost?.change_pct
@@ -305,22 +289,13 @@ export function costLine(row, cell, currency) {
   return bits.join(' · ')
 }
 
-// ── drafts → the save ─────────────────────────────────────────────────
-
-/**
- * What a draft says against its cell: valid, changed, the % and whether it
- * needs the worker's OK (Mercado's large-change and multi-unit rules).
- */
+/** What a draft says against its cell: valid, changed, the % and whether it needs the worker's OK (Mercado's large-change and multi-unit rules). */
 export function draftCheck(cell, value) {
   if (!cell) return { valid: false, changed: false }
   return priceCheck(cell, value)
 }
 
-/**
- * `drafts`: Map key → { code, list, value }; `rows`: Map code → row;
- * `acks`: Set of keys the worker OK'd; `keep`: Set of codes «Sigue igual».
- * → { changes, keep, problems } for `precios.save`.
- */
+/** `drafts`: Map key → { code, list, value }; `rows`: Map code → row; `acks`: Set of keys the worker OK'd; `keep`: Set of codes «Sigue igual». */
 export function savePayload(drafts, rows, acks = new Set(), keep = new Set()) {
   const byItem = new Map()
   const problems = []
@@ -369,11 +344,7 @@ export function ackText(cell, check) {
   return `Es un cambio grande (${check?.percent ?? 0} %). Lo revisé.`
 }
 
-/**
- * The review's lines: every changed draft with its price today, the %, the
- * margin it leaves and whether it still needs the worker's OK. Drafts on a
- * list the worker cannot write come back by name in `blocked`.
- */
+/** The review's lines: every changed draft with its price today, the %, the margin it leaves and whether it still needs the worker's OK. */
 export function reviewEntries(drafts, rows, acks = new Set()) {
   const entries = []
   const blocked = []
@@ -406,10 +377,7 @@ export function reviewEntries(drafts, rows, acks = new Set()) {
   return { entries, blocked }
 }
 
-/**
- * A parsed CSV against the rows it names → the drafts to write, and what it
- * left alone: prices equal to today's and codes the shop does not have.
- */
+/** A parsed CSV against the rows it names → the drafts to write, and what it left alone: prices equal to today's and codes the shop does not have. */
 export function importDrafts(parsed, rows) {
   const drafts = []
   let same = 0
@@ -459,8 +427,6 @@ export function refusalStep(result) {
       return { title: 'No se guardó', action: 'Revisar el precio' }
   }
 }
-
-// ── CSV ───────────────────────────────────────────────────────────────
 
 /** A cell a spreadsheet will never run as a formula. */
 export function csvCell(value) {
@@ -554,11 +520,7 @@ export function parseAmount(text) {
   return Number.isFinite(n) ? n : NaN
 }
 
-/**
- * CSV text → { rows: [{ code, prices: { list: rate } }], lists, problems }.
- * The code column is «codigo» (or «código», «item_code»); list columns are
- * matched to the shop's lists by name, accents and case aside.
- */
+/** CSV text → { rows: [{ code, prices: { list: rate } }], lists, problems }. */
 export function parseCsv(text, lists = []) {
   const table = splitCsv(String(text || '').replace(/^\uFEFF/, ''))
   if (!table.length)
@@ -605,8 +567,6 @@ export function parseCsv(text, lists = []) {
   })
   return { rows, lists: columns.map((c) => c.list), problems }
 }
-
-// ── the history chart ─────────────────────────────────────────────────
 
 export const RANGES = Object.freeze([
   { value: 90, label: '3 meses' },
@@ -659,12 +619,7 @@ function monthTicks(x0, x1) {
   return out
 }
 
-/**
- * The chart's geometry in a `width` × `height` box: purchase points (cost per
- * stock unit, in `list`'s unit), the price's steps on each of `lists` (`list`
- * first) from the opening price through each change, and the axis ticks.
- * `steps`, `pricePath` and `priceAt` are `list`'s; `series` holds every list.
- */
+/** The chart's geometry in a `width` × `height` box: purchase points (cost per stock unit, in `list`'s unit), the price's steps on each of `lists` (`list` first) from the opening price through each change, and the axis ticks. */
 export function chartModel(
   history,
   { list, lists = [], width = 340, height = 200, pad = {} } = {},

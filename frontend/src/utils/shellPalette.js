@@ -78,37 +78,19 @@ export function explicitQuestion(text) {
   return /^[¿?]/u.test(value) || /\?$/u.test(value) || INTERROGATIVE.test(value)
 }
 
-// Palette providers for the shell (spec §1.4): Contactos records and Ventas deals. Each answers on its own and is
-// cut off by the shared abort signal; the server rechecks every record. The
-// rows the shell filters itself use the shell's search rule (matchTokens):
-// every word, in any order, without accents («cob venc», «garantias»).
+// Palette providers for the shell: Contactos records and Ventas deals. Each answers on its own and is cut off by
+// the shared abort signal; the server rechecks every record. The rows the shell filters itself use the shell's
+// search rule (matchTokens): every word, in any order, without accents («cob venc», «garantias»).
 
-/**
- * Row rank (Shell E7b): a shell place or record matching the term is 0 (the
- * default), a hand-written action specific to it 1, generic fan-out 2 («Nuevo
- * contacto «term»», «Buscar «term» en Escáner», a readable DocType's «Crear X»).
- * A group whose best row is generic renders after Ir a, and after the lists,
- * reports and Desk forms the term names (orderPaletteSections).
- */
+/** Row rank (Shell E7b): a shell place or record matching the term is 0 (the default), a hand-written action specific to it 1, generic fan-out 2 («Nuevo contacto «term»», «Buscar «term» en Escáner», a readable DocType's «Crear X»). */
 export const PALETTE_RANK = Object.freeze({ place: 0, specific: 1, generic: 2 })
 
-/**
- * A record search asks the server from the second letter, as the Desk
- * awesomebar does: one letter matches half the shop and costs every provider
- * a request. Providers marked `local` answer from memory on every keystroke;
- * the rest wait for the typing to pause (CommandPalette).
- */
+/** A record search asks the server from the second letter, as the Desk awesomebar does: one letter matches half the shop and costs every provider a request. */
 export function asksServer(query) {
   return query.kind !== 'empty' && String(query.text || '').trim().length >= 2
 }
 
-/**
- * What each answering provider with `instant` knows of the query before it
- * asks the server (Productos ranks the device's product list), by provider
- * key: the rows the palette shows while that provider is still asking, shaped
- * as federatedSearch shapes an answer (its source, the rows a group shows). A
- * provider that knows nothing yet has no entry.
- */
+/** What each answering provider with `instant` knows of the query before it asks the server (Productos ranks the device's product list), by provider key: the rows the palette shows while that provider is still asking, shaped as federatedSearch shapes an answer (its source, the rows a group shows). */
 export function instantRows(providers, query) {
   const known = new Map()
   for (const provider of providers) {
@@ -129,15 +111,7 @@ export function instantRows(providers, query) {
   return known
 }
 
-/**
- * The provider states the palette shows for an update of federatedSearch.
- * A provider still asking shows what the device already knows of this text
- * (`known`, from instantRows), else keeps the rows of the last query (`last`,
- * the states on screen) that the text still matches: the list narrows as the
- * worker types instead of blinking empty at every letter. A provider whose
- * request failed keeps what the device knows too: a product found here is
- * still there to open, without its price and stock.
- */
+/** The provider states the palette shows for an update of federatedSearch. */
 export function statesToShow(next, last, known, text) {
   const before = new Map(last.map((state) => [state.key, state]))
   return next.map((state) => {
@@ -691,8 +665,8 @@ export function createShellProviders({ boot, modules }) {
       }))
     },
   }
-  // Deals (CRM-S3.3): title, person, phone in any spelling or RO number; open
-  // deals first, then the most recently touched. The server applies permissions.
+  // Deals: title, person, phone in any spelling or RO number; open deals first,
+  // then the most recently touched. The server applies permissions.
   const ventas = {
     key: 'ventas',
     label: 'Ventas',
@@ -887,12 +861,7 @@ const INMOBILIARIA_ICONS = Object.freeze(
   Object.values(TIPOS).map((t) => t.icono),
 )
 
-/**
- * Inmobiliaria's palette rows. A record with a shell screen (`/crm/inmobiliaria/…`,
- * INMO-SH) opens there and comes back, also when the server answers with its
- * Desk form (/desk/unidad-inmobiliaria/…): a doctype with a record screen is
- * never a Desk row. Only a record without one keeps opening Desk in this tab.
- */
+/** Inmobiliaria's palette rows. */
 export function inmobiliariaItems(result) {
   return (result?.items || [])
     .map((item) => {
@@ -927,12 +896,7 @@ const productHref = (code) => `/productos/${encodeURIComponent(code)}`
 const deviceHistory = (code) =>
   `/taller/imei?identifier=${encodeURIComponent(code)}`
 
-/**
- * Productos' palette rows. A serial or batch leads with its product, state
- * and place, then the device's history in Taller when it is installed; a
- * code that no serial or batch has says so and offers where to look next.
- * Products read «Producto · group · price · stock».
- */
+/** Productos' palette rows. */
 export function productosItems(result, text, { taller = false } = {}) {
   const items = []
   for (const unit of result?.units || []) {
@@ -1073,18 +1037,7 @@ const bySureness = (items) =>
     .sort((a, b) => rankOf(a.item) - rankOf(b.item) || a.index - b.index)
     .map(({ item }) => item)
 
-/**
- * The palette's sections (from groupPaletteItems) in display order. A question
- * still gets «Preguntar a Muelle» first (SHELL-S2): that row leads in its own
- * headerless section (`lead`), as the calculator's result does for a sum
- * («1250*1.16»), then the records, then the other actions. A
- * section whose best row is generic (PALETTE_RANK) renders after Ir a, so a
- * shell place matching the term outranks «Nuevo contacto «term»» and a
- * DocType's «Crear X» (E7b); and after every list, report or Desk form the
- * term names (`named`), as the awesomebar leads with its match: «books
- * assistant settings» opens it on ↵. Inside a section the surest rows come
- * first: «tratos» lists «Nuevo trato» before «Nuevo contacto «tratos»».
- */
+/** The palette's sections (from groupPaletteItems) in display order. */
 export function orderPaletteSections(grouped, { empty = false } = {}) {
   const order = SECTION_ORDER[empty ? 'empty' : 'typed']
   // The question row (Acciones) leads, and so does the answer to a sum; the
@@ -1124,12 +1077,7 @@ export function orderPaletteSections(grouped, { empty = false } = {}) {
     : sorted
 }
 
-/**
- * A deal row from crm.api.palette.search_deals as a palette record. The title
- * is the deal's name (with its person); the line reads «Trato · Ganado ·
- * $12,000.00» and, for a customer's search, the repair order and phone. No
- * raw record ID.
- */
+/** A deal row from crm.api.palette.search_deals as a palette record. */
 export function dealItem(row) {
   const title = row.title || kindLabel('CRM Deal')
   return {
@@ -1216,11 +1164,7 @@ const decoded = (part) => {
     return null
   }
 }
-/**
- * The reference of a record page opened in the shell (utils/visited): a
- * contact, a deal, a document on its curated list or the generic floor, a
- * product. Null for any other page.
- */
+/** The reference of a record page opened in the shell (utils/visited): a contact, a deal, a document on its curated list or the generic floor, a product. */
 export function visitedRef(path) {
   const clean = String(path || '').split(/[?#]/)[0]
   const parts = clean.split('/').slice(1).map(decoded)
@@ -1247,11 +1191,7 @@ export function visitedRef(path) {
       })
     : null
 }
-/**
- * Recientes with the record pages opened since (oldest first, so the last
- * one opened leads), as the awesomebar's recent pages: the palette is where
- * a worker goes back to what they had open, not only to what it opened.
- */
+/** Recientes with the record pages opened since (oldest first, so the last one opened leads), as the awesomebar's recent pages: the palette is where a worker goes back to what they had open, not only to what it opened. */
 export function recentWithVisits(refs, paths) {
   let next = refs
   for (const path of paths) {

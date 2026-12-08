@@ -170,8 +170,6 @@ describe('facturacion', () => {
     }
   }
 
-  // ── the helpers ───────────────────────────────────────────────────────────
-
   describe('the RFC', () => {
     it('normalizes and checks the SAT check digit', () => {
       expect(normRfc(' eku-900317 3c9 ')).toBe(RFC)
@@ -345,8 +343,6 @@ describe('facturacion', () => {
       ])
     })
   })
-
-  // ── the sheet ─────────────────────────────────────────────────────────────
 
   let app, root
 

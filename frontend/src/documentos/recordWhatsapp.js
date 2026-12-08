@@ -7,10 +7,7 @@ import { ref } from 'vue'
 import { call, toast } from 'frappe-ui'
 import { errorText } from '@/documentos/api'
 
-/**
- * Getters: `doctype`, `name`, `phone` (header.reach.phone), `title` (whose
- * record, the Bandeja's way back) and `returnTo` (this page's path).
- */
+/** Getters: `doctype`, `name`, `phone` (header.reach.phone), `title` (whose record, the Bandeja's way back) and `returnTo` (this page's path). */
 export function useRecordWhatsapp({
   doctype,
   name,

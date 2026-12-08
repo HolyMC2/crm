@@ -1,6 +1,5 @@
 // A deal's conversation opens with its WhatsApp messages first and stays
-// mounted when the worker looks at another tab and comes back (Marco
-// 2026-11-12: every tab, the conversation most, took long to load).
+// mounted when the worker looks at another tab and comes back.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
 

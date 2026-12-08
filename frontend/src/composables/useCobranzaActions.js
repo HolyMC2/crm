@@ -49,10 +49,7 @@ export function offerUndo(message, undo) {
   })
 }
 
-/**
- * The toasts after each saved action, each with its «Deshacer»; `reload`
- * refreshes the view after an undo.
- */
+/** The toasts after each saved action, each with its «Deshacer»; `reload` refreshes the view after an undo. */
 export function useCobranzaUndo({ reload, call = createRequests() } = {}) {
   async function undo(done, run) {
     try {

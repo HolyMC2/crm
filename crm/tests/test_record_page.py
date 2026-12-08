@@ -1,9 +1,4 @@
-"""One read per record page (crm.api.record_page): Deal 360 and the contact record.
-
-Each part is the endpoint the page used to call, run as the same user: a user who
-cannot read a part gets that part refused (`ok: False`), never the whole page, and
-never more than the endpoint itself answers.
-"""
+"""One read per record page (crm.api.record_page): Deal 360 and the contact record."""
 
 from unittest.mock import patch
 

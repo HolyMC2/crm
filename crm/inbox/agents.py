@@ -1,8 +1,4 @@
-"""Who receives automatically assigned conversations, and whether they are in.
-
-A person turns their own availability on and off from the inbox; a manager does it
-for anyone and sets the team and the open limit. Rows are standalone documents, so
-one person's toggle never races another's or the inbox settings."""
+"""Who receives automatically assigned conversations, and whether they are in."""
 
 import frappe
 from frappe import _
@@ -38,8 +34,7 @@ def availability():
 
 
 def set_availability(receives_new, user=None):
-	"""Turn new conversations on or off for yourself (or, as a manager, for anyone).
-	A person who is not listed yet adds themselves by turning it on."""
+	"""Turn new conversations on or off for yourself (or, as a manager, for anyone)."""
 	actor = frappe.session.user
 	user = user or actor
 	if user != actor:

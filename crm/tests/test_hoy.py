@@ -1,13 +1,4 @@
-"""Hoy «Tratos sin seguimiento»: my open deals with no next step, in the one Hoy read.
-
-Hoy «Ventas de hoy» and «Credit sales»: Resultados' own Ventas and Credito
-cards for today, in the one Hoy read. Today's sales are what the tickets
-charged; a provider's later payment is the credit section's.
-
-«Resumen de ayer» (crm.morning): the rows, the notice and the owner's hour.
-
-Entrega de turno (crm.handover): what Hoy hands over, and who sees it.
-"""
+"""Hoy «Tratos sin seguimiento»: my open deals with no next step, in the one Hoy read."""
 
 import datetime
 import json

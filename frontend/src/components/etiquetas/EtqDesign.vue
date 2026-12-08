@@ -397,7 +397,6 @@ function choose(key) {
   layout.value = key
 }
 
-// ── another measure ───────────────────────────────────────────────────
 const customOpen = ref(custom.value)
 const recent = ref(rememberedSizes())
 const width = ref(current.value?.w_mm || '')
@@ -420,7 +419,6 @@ function useCustom() {
   layout.value = customKey(width.value, height.value)
 }
 
-// ── what it carries ───────────────────────────────────────────────────
 const isDefault = computed(() => {
   const plain = cleanDesign({ parts: props.meta.default }, props.meta)
   return (

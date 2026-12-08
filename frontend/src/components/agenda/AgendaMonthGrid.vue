@@ -278,7 +278,6 @@ const visibleDay = (date) => props.showWeekends || weekend(date) === false
 const weeks = computed(() => monthWeeks(props.date, props.weekStartsOn))
 const columns = computed(() => weeks.value[0].filter(visibleDay).length)
 
-// --- formatting -------------------------------------------------------------------------
 const civil = (date) => new Date(`${date}T12:00:00Z`)
 const fmt = (options) =>
   new Intl.DateTimeFormat(props.locale, { ...options, timeZone: 'UTC' })
@@ -311,7 +310,6 @@ const ariaLabel = (event) =>
     ? `${event.title}, ${__('All day')}`
     : `${event.title}, ${timeFmt.value.format(new Date(event.start))}`
 
-// --- model --------------------------------------------------------------------------------
 function spanOf(event) {
   if (event.kind === 'task') return { first: event.date, last: event.date }
   return eventDates(event, props.timeZone)
@@ -403,7 +401,6 @@ function dayLabel(date, week) {
   return `${longDate(date)}: ${count ? __('{0} events', [count]) : __('Nothing scheduled')}`
 }
 
-// --- styles ---------------------------------------------------------------------------
 const isPast = (event) => props.dimPast && Date.parse(event.end) < props.now
 function paint(event) {
   const color = props.colorOf(event)
@@ -464,7 +461,6 @@ function itemClasses(item) {
   }
 }
 
-// --- gestures: drag across days selects them; a dragged chip moves days --------------
 function dateAtPoint(x, y) {
   const cell = document
     .elementsFromPoint(x, y)
@@ -623,7 +619,6 @@ function selecting(date) {
   return date >= from && date <= to
 }
 
-// --- «N more» card -----------------------------------------------------
 function openMore(event, date) {
   const box = event.currentTarget
     .closest('[data-agenda-date]')

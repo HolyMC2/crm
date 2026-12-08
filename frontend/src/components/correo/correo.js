@@ -50,8 +50,6 @@ export const vincular = (name, doctype, docname) =>
 export const buscarDocumentos = (q) =>
   call('crm.api.documentos.search', { q, limit: 12 })
 
-// ── addresses ────────────────────────────────────────────────────────────
-
 const EMAIL = /^[^@\s<>,;"']+@[^@\s<>,;"']+\.[^@\s<>,;"']{2,}$/
 
 /** One plain address (`ana@tienda.mx`), the same rule the server applies. */
@@ -99,10 +97,7 @@ export function sentToast(para, suggestions = []) {
   return `Enviado a ${names[0]} y ${names.length - 1} más`
 }
 
-// ── compose ──────────────────────────────────────────────────────────────
-
-/** The PDF's file name as the customer will see it, as Frappe names it when it
- * attaches the print (`attach_print`): the ID, no spaces, «/» → «-»: «ACC-SINV-2026-03523.pdf». */
+/** The PDF's file name as the customer will see it, as Frappe names it when it attaches the print (`attach_print`): the ID, no spaces, «/» → «-»: «ACC-SINV-2026-03523.pdf». */
 export function attachmentName(name) {
   const base = String(name || '')
     .replace(/ /g, '')
@@ -146,8 +141,6 @@ export function splitTemplates(plantillas = []) {
   }
 }
 
-// ── queue ────────────────────────────────────────────────────────────────
-
 /** Gmail's time column: «12:11» today, «ayer», «17 oct», «17 oct 2025». */
 export function shortWhen(value, { now = new Date() } = {}) {
   const date = parseServerDate(value)
@@ -184,11 +177,7 @@ export function senderName(de) {
   return de.nombre || de.correo
 }
 
-/**
- * A category row's words: title, a summary line and «12 nuevos» or «424».
- * System alerts never show their (English, raw) subjects: «423 avisos
- * automáticos · último hace 3 h».
- */
+/** A category row's words: title, a summary line and «12 nuevos» or «424». */
 export function categoryLabel(cat, { now = new Date() } = {}) {
   if (!cat) return { title: '', line: '', badge: '' }
   const title =
@@ -267,12 +256,7 @@ export function emptyCopy({ vista, buscar, categoria, cuentas = 1 }) {
   }
 }
 
-/**
- * A new step starts at the top of the sheet: the BottomSheet keeps one
- * scroller for every step, so «Revisa antes de enviar» opened scrolled as far
- * as Redactar was and hid «Para». `anchor` is any element inside the sheet
- * body; returns the scroller it reset (or null).
- */
+/** A new step starts at the top of the sheet: the BottomSheet keeps one scroller for every step, so «Revisa antes de enviar» opened scrolled as far as Redactar was and hid «Para». */
 export function scrollSheetToTop(anchor) {
   const scroller =
     anchor?.closest?.('[data-ui-sheet-body]') ||
@@ -282,10 +266,7 @@ export function scrollSheetToTop(anchor) {
   return scroller
 }
 
-/**
- * The assistant's buckets (doco's correo agent), in the order the queue shows
- * them: what needs the worker first, noise last.
- */
+/** The assistant's buckets (doco's correo agent), in the order the queue shows them: what needs the worker first, noise last. */
 export const CUBETAS = [
   { value: 'action', label: 'Te necesita' },
   { value: 'money', label: 'Dinero' },
@@ -310,10 +291,7 @@ export function cubetaChips(counts = {}) {
   return chips.length ? [{ value: '', label: 'Todo' }, ...chips] : []
 }
 
-/**
- * The line a sorted mail shows under its subject: the bucket, then the money
- * (amount and due date) when there is some, then what to do or the summary.
- */
+/** The line a sorted mail shows under its subject: the bucket, then the money (amount and due date) when there is some, then what to do or the summary. */
 export function triajeLine(triaje, { now = new Date() } = {}) {
   if (!triaje) return ''
   const parts = [cubetaLabel(triaje.cubeta)]

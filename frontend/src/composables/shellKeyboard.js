@@ -57,15 +57,7 @@ export function ariaKeys(combo, apple = appleKeys) {
     .join('+')
 }
 
-/**
- * Keyboard-standard copy for a Spanish worker is the contracts' reviewed es-MX
- * (the README is the source of truth, and other apps' catalogs translate the
- * same English differently: Frappe's «Show keyboard shortcuts» is «Mostrar
- * atajos de teclado», the standard says «Ver los atajos de teclado»). Any other
- * string, or another language: the app catalog (`__`), then the contracts'
- * copy, so a shared string never reaches a worker in English while its catalog
- * entry is missing. With a `context`, only the contextual catalog entry counts.
- */
+/** Keyboard-standard copy for a Spanish worker is the contracts' reviewed es-MX (the README is the source of truth, and other apps' catalogs translate the same English differently: Frappe's «Show keyboard shortcuts» is «Mostrar atajos de teclado», the standard says «Ver los atajos de teclado»). */
 export function shellT(source, replace = [], context = null) {
   const lang = typeof window !== 'undefined' ? window.lang : null
   if (/^es\b/i.test(lang || '') && source in SHELL_MESSAGES_ES_MX)
@@ -92,8 +84,6 @@ export function searchEntryHint(apple = appleKeys) {
     aria: `${ariaKeys('mod+k', apple)} ${ariaKeys('mod+g', apple)}`,
   }
 }
-
-// --- the page registry ------------------------------------------------------
 
 const pages = shallowRef([])
 let nextId = 0
@@ -178,11 +168,7 @@ export function registerPageKeys({
   return remove
 }
 
-/**
- * Keys a page lists and answers with its own listener (H3a API, kept): the
- * power lists declare the «list» context (every KEYMAP list row), record pages
- * and Agenda `null` with only their own keys. `extra` as in registerPageKeys.
- */
+/** Keys a page lists and answers with its own listener (H3a API, kept): the power lists declare the «list» context (every KEYMAP list row), record pages and Agenda `null` with only their own keys. */
 export function registerPageShortcuts(context, extra = []) {
   const contexts = new Set(
     [context].flat().filter((value) => value && value !== 'global'),
@@ -224,15 +210,10 @@ export const pageShortcuts = computed(() => {
   }
 })
 
-// --- shell-level keys: create in this module ---------------------------------
-
 /** Set by the shell: the current module's create action (the palette's), or null. */
 export const shellCreate = shallowRef(null)
 
-/**
- * Set by the shell while «Pregúntale a Muelle» is on for this worker:
- * `{ isOpen(), toggle() }`, or null. ⌘J answers through it from anywhere.
- */
+/** Set by the shell while «Pregúntale a Muelle» is on for this worker: `{ isOpen(), toggle() }`, or null. */
 export const shellAssistant = shallowRef(null)
 
 // The assistant's own layer (BottomSheet layer="assistant").
@@ -349,8 +330,6 @@ export function shellCheatSheet({
   return sections
 }
 
-// --- the sheet's open state (any menu or the palette may open it) -----------
-
 export const shortcutSheet = ref({ open: false, focus: 0, trigger: null })
 
 /** Open the cheat sheet; focus returns to `trigger` (default: the focused element). */
@@ -373,20 +352,13 @@ export function closeShortcutSheet() {
   shortcutSheet.value = { ...shortcutSheet.value, open: false }
 }
 
-// --- the window listener ------------------------------------------------------
-
 // Layers the shell owns. Over any other dialog only the search keys reach
 // through (as before); the sheet never opens on top of a foreign dialog.
 const SHELL_LAYER = '[data-shell-layer]'
 
-/**
- * Open modal layers. reka's dialogs (frappe-ui Dialog, the kit's
- * BottomSheet) carry `role="dialog"` and `data-state`, never `aria-modal`.
- */
+/** Open modal layers. reka's dialogs (frappe-ui Dialog, the kit's BottomSheet) carry `role="dialog"` and `data-state`, never `aria-modal`. */
 export const OPEN_LAYER =
   '[aria-modal="true"], [role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]'
-
-// --- shell layers keep the focus (palette, sheets, rail menus) ---------------
 
 const TABBABLE =
   'a[href], button, input, select, textarea, [tabindex], [contenteditable="true"]'
@@ -425,13 +397,7 @@ function cycleFocus(root, back) {
 // The open layers, the last one on top.
 const layers = []
 
-/**
- * While `open()` (default: while mounted), the layer at `root` keeps the
- * keyboard: Tab and Shift+Tab cycle inside it, and `onKeydown` (Esc, arrows,
- * Enter) answers wherever the focus went, a page link or doco's floating
- * «Ayuda» included. Only the top layer answers; a foreign dialog
- * (`aria-modal` without `data-shell-layer`) keeps its own keys.
- */
+/** While `open()` (default: while mounted), the layer at `root` keeps the keyboard: Tab and Shift+Tab cycle inside it, and `onKeydown` (Esc, arrows, Enter) answers wherever the focus went, a page link or doco's floating «Ayuda» included. */
 export function useShellLayer(root, { open = () => true, onKeydown } = {}) {
   const layer = {}
   let listening = false
@@ -469,12 +435,7 @@ export function useShellLayer(root, { open = () => true, onKeydown } = {}) {
   onBeforeUnmount(stop)
 }
 
-/**
- * The page key (extra) an event presses: bare keys only, never while typing.
- * The first page that declares a key has it (a page before the parts it
- * mounts, Garantía's «a» before its record island's); one that declares it
- * without `run` answers it with its own listener, so nobody else takes it.
- */
+/** The page key (extra) an event presses: bare keys only, never while typing. */
 function pageKeyFor(event, live, apple) {
   const combo = normalizeCombo(event, apple)
   for (const page of live)

@@ -279,7 +279,6 @@ const commandHelp = computed(() => {
   return active.value?.hint || ''
 })
 
-// ── document preview ─────────────────────────────────────────────────────────
 const docs = computed(() => {
   const dt = active.value?.payload?.doctype
   return dt ? sortDocuments(props.catalog?.documents?.[dt]) : []

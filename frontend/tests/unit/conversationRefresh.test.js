@@ -481,7 +481,6 @@ describe('conversationSocialComposer', () => {
       expect(sendButton(el).disabled).toBe(true)
       await submit(el)
       expect(context2.call).not.toHaveBeenCalled()
-      // 1000 emoji are 2000 UTF-16 units but 1000 characters for the server.
       const exact = '👋'.repeat(1000)
       await type(el, exact)
       expect(el.textContent).toContain('1000/1000')

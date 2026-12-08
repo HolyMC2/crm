@@ -852,11 +852,7 @@ const emptyBags = computed(
       done: 'Aún no hay bolsas terminadas.',
     })[bagView.value],
 )
-/**
- * The row's second line: what the bag is for, the turn its cash came from
- * and who answers for it now («Corte de Teresa · vie 6 nov, 15:05–19:49 ·
- * 7 ventas · responde Teresa»; «En el banco · ficha 0048 · Corte de Jennifer…»).
- */
+/** The row's second line: what the bag is for, the turn its cash came from and who answers for it now («Corte de Teresa · vie 6 nov, 15:05–19:49 · 7 ventas · responde Teresa»; «En el banco · ficha 0048 · Corte de Jennifer…»). */
 function bagLine(bag) {
   const fund = bag.purpose === 'Float'
   const h = bag.holder || {}
@@ -936,11 +932,7 @@ function countShift(c, safe) {
     c.shift || (c.bag && safe.bags.find((b) => b.name === c.bag)?.shift) || null
   )
 }
-/**
- * A count's second line: the turn it closed, who counted when it was not
- * that cashier, the difference and the counter's own note («Corte de Jennifer ·
- * mar 3 nov, 09:28–15:01 · 7 ventas · faltan $150.00 · «faltan las recargas»»).
- */
+/** A count's second line: the turn it closed, who counted when it was not that cashier, the difference and the counter's own note («Corte de Jennifer · mar 3 nov, 09:28–15:01 · 7 ventas · faltan $150.00 · «faltan las recargas»»). */
 function countLine(c, safe, { difference = true } = {}) {
   const shift = countShift(c, safe)
   const counter = who(c.counted_by, people.value)

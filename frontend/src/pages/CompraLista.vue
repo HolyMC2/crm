@@ -2230,7 +2230,6 @@ async function setCeiling(value) {
   applyState(out)
 }
 
-// ── live: the order as a shared sheet ─────────────────────────────────────
 // Another person, the Desk or Muelle changing this supplier's order shows here
 // at once: the order part is read again (`estado`), the rows they changed are
 // marked with who did it, and whoever has the order open shows beside the bolt.

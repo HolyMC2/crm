@@ -41,10 +41,7 @@ export function clockOf(at) {
   return match ? match[0] : ''
 }
 
-/**
- * The list's word for `at`: the hour today, «ayer», the weekday this week,
- * else the day and month. `today` is injectable for tests.
- */
+/** The list's word for `at`: the hour today, «ayer», the weekday this week, else the day and month. */
 export function whenLabel(at, today = dayIn(), lang = locale()) {
   const day = String(at || '').slice(0, 10)
   if (!day) return ''

@@ -27,11 +27,7 @@ const DESK_SLUGS = {
 }
 const TASK_SLUGS = { ToDo: 'todo', 'CRM Task': 'crm-task' }
 
-/**
- * The shell route of a Desk record URL (`/app/contact/X` → `/contactos/contact/X`),
- * or null when the shell has no screen for it. A reply never strands a
- * worker in the Desk when Muelle has the record (SPEC §1.5).
- */
+/** The shell route of a Desk record URL (`/app/contact/X` → `/contactos/contact/X`), or null when the shell has no screen for it. */
 export function shellPathFor(href) {
   let url
   try {
@@ -80,8 +76,8 @@ function linkLabel(href) {
 }
 
 // A Markdown link `[CRM-DEAL-2026-00694](/crm/deal/…)` is one link named by
-// its text; before this the brackets stayed on screen around «Abrir» (Marco,
-// 2026-11-05, /crm/efectivo). A bare URL is a link too.
+// its text; before this the brackets stayed on screen around «Abrir». A bare
+// URL is a link too.
 const urlSource = (stop) =>
   String.raw`https?:\/\/[^\s<>«»"${stop}]+|\/(?:app|desk|crm)\/[^\s<>«»"${stop}]+`
 const LINK_RX = new RegExp(
@@ -113,10 +109,7 @@ export function textParts(text) {
   return parts
 }
 
-/**
- * One line → [{ text, strong? }] and link parts: the model writes `**bold**`
- * (a key figure, a record) and the sheet shows it bold instead of asterisks.
- */
+/** One line → [{ text, strong? }] and link parts: the model writes `**bold**` (a key figure, a record) and the sheet shows it bold instead of asterisks. */
 export function inlineParts(text) {
   const parts = []
   String(text || '')
@@ -150,11 +143,7 @@ const cells = (line) =>
     .split('|')
     .map((cell) => inlineParts(cell.trim()))
 
-/**
- * A reply's prose → blocks the sheet renders without v-html: paragraphs,
- * headings, list items and tables (the model answers in Markdown; the
- * worker should read a list, not pipes and asterisks).
- */
+/** A reply's prose → blocks the sheet renders without v-html: paragraphs, headings, list items and tables (the model answers in Markdown; the worker should read a list, not pipes and asterisks). */
 export function proseBlocks(text) {
   const blocks = []
   let para = []
@@ -202,12 +191,7 @@ export function proseBlocks(text) {
   return blocks
 }
 
-/**
- * The messages the log shows. Left out: an answer doco cannot replay (and its
- * question), the progress lines («Consultando…» shows once, as the status
- * line), and an outage line that a later answer has made old news (and its
- * question): «Muelle no puede responder ahora» only while it is still true.
- */
+/** The messages the log shows. */
 export function visibleMessages(messages) {
   const all = Array.isArray(messages) ? messages : []
   let answeredAfter = false
@@ -232,12 +216,7 @@ export function firstRecordLink(text) {
   return textParts(text).find((part) => part.to) || null
 }
 
-/**
- * A receipt's reply without the record link its card already opens: one
- * «Abrir», on the card (SHELL-S2c walk: «Abrir» on the card and again under
- * the reply). A line that was only the link goes; «…10:00. <link>.» keeps
- * its own sentence.
- */
+/** A receipt's reply without the record link its card already opens: one «Abrir», on the card (SHELL-S2c walk: «Abrir» on the card and again under the reply). */
 export function withoutLink(text, href) {
   const value = String(text || '')
   if (!href || !value.includes(href)) return value
@@ -257,13 +236,7 @@ export function withoutLink(text, href) {
 // instead of the button (Telegram and WhatsApp tap it for a line).
 const CATALOG_PROGRESS = /^imgq:catalog:progress:(.+)$/
 
-/**
- * A reply's buttons split into action cards (they change data and need a
- * confirmation), plain choices and the supplier list whose progress it shows.
- * Two shapes of doco's action buttons: `act:<card>` (one proposal, the text is
- * its label) and the run approvals `agr:<run>:<pid>:a|r` (one row per
- * proposal, its line in the reply text).
- */
+/** A reply's buttons split into action cards (they change data and need a confirmation), plain choices and the supplier list whose progress it shows. */
 /** The «n.» line of a message and its indented lines (a card's detail). */
 function numberedLine(lines, n) {
   let at = n ? lines.findIndex((l) => l.trim().startsWith(`${n}.`)) : -1
@@ -430,10 +403,7 @@ const FOLLOW_UP = new Set([
   'Purchase Invoice',
 ])
 
-/**
- * The chips of the screen the sheet opened on (ASSISTANT.md «It knows the
- * screen»): a record (by its doctype), Hoy, a list, or none.
- */
+/** The chips of the screen the sheet opened on (ASSISTANT.md «It knows the screen»): a record (by its doctype), Hoy, a list, or none. */
 export function chipsFor(context) {
   if (context?.doctype && context?.name) {
     const doctype = context.doctype
@@ -501,10 +471,7 @@ export function newClientId() {
   return `shell-${random.replace(/[^A-Za-z0-9_-]/g, '')}`.slice(0, 64)
 }
 
-/**
- * A progress line («Buscando en ventas…»): one line ending in an ellipsis,
- * without buttons. It is proof of work, not the answer (the bubble's rule).
- */
+/** A progress line («Buscando en ventas…»): one line ending in an ellipsis, without buttons. */
 export function isProgress(message) {
   if (message?.buttons?.length || message?.answer || message?.card) return false
   const text = String(message?.text || '').trim()
@@ -535,14 +502,7 @@ export function isServiceDown(text) {
   return DOWN.some((pattern) => pattern.test(String(text || '')))
 }
 
-/**
- * History rows merged with what this page saw live. doco's history cannot
- * replay an answer: it writes «Este resultado necesita una consulta nueva…» in
- * its place, or leaves an action card's row out. So a reload (reconnect, a
- * route change with the dock open) keeps the live copy of a row it has, keeps
- * a live action card it lacks after the row it followed, and keeps which card
- * a receipt belongs to (SHELL-S2c walk: the 1440 return lost its card).
- */
+/** History rows merged with what this page saw live. */
 export function mergeHistory(rows, live) {
   const seen = new Map((live || []).filter((m) => m.mid).map((m) => [m.mid, m]))
   const out = rows.map((row) => {

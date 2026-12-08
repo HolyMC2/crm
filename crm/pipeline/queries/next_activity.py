@@ -9,13 +9,7 @@ from crm.pipeline.constants import OPEN_TASK_STATUSES
 
 
 def earliest_open_task(doctype: str, name: str, exclude_task: str | None = None) -> dict | None:
-	"""The open task a user should do next: earliest due date first, undated ones last.
-
-	Two ordered reads instead of one: MariaDB sorts NULL before every date on ASC,
-	so a single `order by due_date` would hand an undated task the top slot.
-	`exclude_task` skips the task currently being deleted -- on_trash runs before
-	the row leaves the table.
-	"""
+	"""The open task a user should do next: earliest due date first, undated ones last."""
 	fields = _task_fields()
 	dated = _first_open_task(doctype, name, exclude_task, fields, ["is", "set"], "due_date asc, creation asc")
 	if dated:

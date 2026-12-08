@@ -1,14 +1,4 @@
-"""Documentos: one engine for business documents in the Muelle shell (Shell Wave D, SPEC §6).
-
-Lists, chip counts and a record bundle (document, display header, allowed actions,
-Conexiones, Actividad) for the curated sales, purchase, payment and stock doctypes and,
-through the same calls, for any doctype the worker can read (the generic floor).
-
-Frappe permissions only: every read goes through `frappe.get_list` / `check_permission`,
-fields above the worker's permlevel are dropped, and a doctype whose module is in the
-worker's `User.block_modules` is unreadable here. Nothing is granted; ERPNext-specific
-doctypes simply drop out where ERPNext is not installed.
-"""
+"""Documentos: one engine for business documents in the Muelle shell (Shell Wave D, SPEC §6)."""
 
 import json
 import re
@@ -22,7 +12,7 @@ from frappe.utils import cint, cstr, flt, get_fullname, getdate, nowdate, strip_
 from crm.api import documentos_pasos
 from crm.utils.doctypes import doctype_exists
 
-# The module each curated doctype lights in the shell (SPEC §6 DD3). Order is the hub order.
+# The module each curated doctype lights in the shell. Order is the hub order.
 DOCUMENTOS_DOCTYPES = (
 	"Quotation",
 	"Sales Order",
@@ -201,9 +191,6 @@ _TOTAL_FIELDS = (
 )
 
 
-# ── Access ────────────────────────────────────────────────────────────────────
-
-
 def _blocked_modules():
 	user = frappe.session.user
 	if user == "Administrator":
@@ -224,8 +211,7 @@ def _exists(doctype):
 
 
 def readable(doctype, blocked=None):
-	"""True when the worker may list `doctype` here: it exists, it is a normal document type,
-	Frappe grants read, and its module is not blocked for the user."""
+	"""True when the worker may list `doctype` here: it exists, it is a normal document type, Frappe grants read, and its module is not blocked for the user."""
 	if not isinstance(doctype, str) or not _exists(doctype):
 		return False
 	meta = frappe.get_meta(doctype)
@@ -245,8 +231,7 @@ def _require(doctype):
 
 
 def get_capabilities(module):
-	"""Shell capability for `documentos` or `inventario`: on when at least one of its doctypes
-	is readable (SPEC §6 DD3). Neutral: no Ventas or CRM gate."""
+	"""Shell capability for `documentos` or `inventario`: on when at least one of its doctypes is readable."""
 	if frappe.session.user == "Guest":
 		return {"enabled": False, "reason": _("Sign in to open your documents."), "capabilities": {}}
 	blocked = _blocked_modules()
@@ -276,9 +261,6 @@ def check_documentos_permission():
 
 def check_inventario_permission():
 	return bool(get_capabilities("inventario").get("enabled"))
-
-
-# ── Display ───────────────────────────────────────────────────────────────────
 
 
 def _display(meta):
@@ -349,8 +331,7 @@ def _floor_usable(df, shown):
 
 
 def _floor_columns(meta, display):
-	"""The cells of a floor row: the list-view fields Desk shows (else the required ones),
-	minus what the row already carries as title, status, amount or date."""
+	"""The cells of a floor row: the list-view fields Desk shows (else the required ones), minus what the row already carries as title, status, amount or date."""
 	shown = _header_fields(display) | {display["currency"]}
 	fields = [df for df in meta.fields if df.in_list_view and _floor_usable(df, shown)]
 	if not fields:
@@ -370,8 +351,7 @@ def _floor_columns(meta, display):
 
 
 def _floor_facets(meta, display):
-	"""What a floor list is sliced by: its status, then the choices, links and switches
-	Desk lists or filters on. Bookkeeping links (accounts, templates) stay out."""
+	"""What a floor list is sliced by: its status, then the choices, links and switches Desk lists or filters on."""
 	shown = set(display["title"]) | {
 		display["amount"],
 		display["currency"],
@@ -400,8 +380,7 @@ def _floor_facets(meta, display):
 
 
 def _link_titles(wanted):
-	"""{(doctype, name): title} for linked records whose doctype names them by a title
-	field, one query per doctype and only where the worker may read it."""
+	"""{(doctype, name): title} for linked records whose doctype names them by a title field, one query per doctype and only where the worker may read it."""
 	titles = {}
 	for link_doctype, names in wanted.items():
 		if not names or not _exists(link_doctype) or not frappe.has_permission(link_doctype, "read"):
@@ -423,8 +402,7 @@ def _column_doctype(col, doc):
 
 
 def _column_titles(meta, display, docs, rows):
-	"""`row.titles`: what each linked record a floor row shows is called («Turno matutino»,
-	never its ID), one query per linked doctype."""
+	"""`row.titles`: what each linked record a floor row shows is called («Turno matutino», never its ID), one query per linked doctype."""
 	links = [c for c in _floor_columns(meta, display) if c["fieldtype"] in ("Link", "Dynamic Link")]
 	if not links or not docs:
 		return
@@ -484,8 +462,7 @@ def _stock_word(purpose):
 
 
 def _stock_title(doc):
-	"""«Traspaso · Centro → Bodega», «Entrada · Centro», «Ajuste · Bodega»: what the stock
-	document does and where, never its ID; '' when the purpose is unknown."""
+	"""«Traspaso · Centro → Bodega», «Entrada · Centro», «Ajuste · Bodega»: what the stock document does and where, never its ID; '' when the purpose is unknown."""
 	purpose = cstr(doc.get("purpose"))
 	word = _stock_word(purpose)
 	if not word:
@@ -522,8 +499,7 @@ def _row(doc, display):
 
 
 def _party_titles(doctype, docs, rows):
-	"""Rows without a title name their party by its own title (a Lead's name on a quotation),
-	one query per party doctype, never the party's ID."""
+	"""Rows without a title name their party by its own title (a Lead's name on a quotation), one query per party doctype, never the party's ID."""
 	spec = DISPLAY.get(doctype, {}).get("party")
 	if not spec:
 		return
@@ -551,8 +527,7 @@ def _party_titles(doctype, docs, rows):
 
 
 def _line_counts(meta, display, rows):
-	"""`row.lines` for a list that counts its rows («3 artículos» on an Ajuste): one grouped
-	query on the child table, only for the parents the worker could already list."""
+	"""`row.lines` for a list that counts its rows («3 artículos» on an Ajuste): one grouped query on the child table, only for the parents the worker could already list."""
 	if not display["lines"] or not rows:
 		return
 	from crm.api.doc import COUNT_NAME
@@ -641,9 +616,6 @@ def _search_filters(meta, display, search):
 	return [[meta.name, field, "like", like] for field in fields[:8]]
 
 
-# ── Lists ─────────────────────────────────────────────────────────────────────
-
-
 @frappe.whitelist()
 def rows(
 	doctype: str,
@@ -654,8 +626,7 @@ def rows(
 	limit: int | str = 30,
 	fields: str | list | None = None,
 ):
-	"""One page of display rows: the party or name as title (never the ID), the status, the
-	amount, the document and due dates. `fields` adds columns a profile needs."""
+	"""One page of display rows: the party or name as title (never the ID), the status, the amount, the document and due dates."""
 	meta = _require(doctype)
 	display = _display(meta)
 	limit = max(1, min(cint(limit) or 30, MAX_PAGE))
@@ -688,9 +659,7 @@ ITEMS_IN_ROW = 3
 
 
 def _items_summary(meta, rows):
-	"""What each listed document carries, for its row («Concha, 2 pzas y 3 más»): the first
-	items by position and how many there are, one query for the page. The parent rows
-	were already read through Frappe permissions; the child rows follow them."""
+	"""What each listed document carries, for its row («Concha, 2 pzas y 3 más»): the first items by position and how many there are, one query for the page."""
 	table = _items_table(meta)
 	if not table or not rows:
 		return
@@ -757,9 +726,7 @@ def counts(doctype: str, chips: str | dict | None = None, search: str | None = N
 
 @frappe.whitelist()
 def floor(doctype: str):
-	"""The generic floor's profile, from the meta: what a row shows (`columns`), what the
-	list is sliced by (`facets`), the status words for its chips, the date it orders by and
-	whether a draft exists at all (`submittable`)."""
+	"""The generic floor's profile, from the meta: what a row shows (`columns`), what the list is sliced by (`facets`), the status words for its chips, the date it orders by and whether a draft exists at all (`submittable`)."""
 	meta = _require(doctype)
 	display = _display(meta)
 	status = None
@@ -795,9 +762,7 @@ def _facet_label(facet, value, titles):
 
 @frappe.whitelist()
 def facets(doctype: str, fields: str | dict | None = None, search: str | None = None):
-	"""How many documents each value of a floor facet holds within the list's other filters:
-	`{fieldname: filters}` → `{fieldname: {values: [{value, label, count}], more}}`. Only
-	the doctype's own facets (`floor`), the top values by count, empties left out."""
+	"""How many documents each value of a floor facet holds within the list's other filters: `{fieldname: filters}` → `{fieldname: {values: [{value, label, count}], more}}`."""
 	from crm.api.doc import COUNT_NAME
 
 	meta = _require(doctype)
@@ -1034,9 +999,7 @@ def search(q: str | None = None, limit: int | str = 8):
 
 
 def listable_doctypes():
-	"""Every document type the worker can read and list here, by Spanish label: no child, single
-	or virtual type, nothing from a blocked module. One read of tabDocType, never a meta per
-	name: a System Manager reads about a thousand types."""
+	"""Every document type the worker can read and list here, by Spanish label: no child, single or virtual type, nothing from a blocked module."""
 	from unidecode import unidecode
 
 	user = frappe.get_user()
@@ -1082,9 +1045,6 @@ def doctypes(search: str | None = None):
 	][:60]
 
 
-# ── Record ────────────────────────────────────────────────────────────────────
-
-
 def _person(user):
 	"""A worker's full name; «Sistema» for automation; never an email."""
 	if not user or user in ("Administrator", "Guest"):
@@ -1097,10 +1057,7 @@ def _person(user):
 
 
 def _behind(doctype, doc):
-	"""The person the assistant wrote this record for: `Captura Contable.requested_by` of
-	the capture that created it, when the bot (doco's agent user) owns the record. None for
-	a record a person wrote themselves. `doc` may be a list row (name, owner, docstatus…),
-	so the doctype travels beside it."""
+	"""The person the assistant wrote this record for: `Captura Contable.requested_by` of the capture that created it, when the bot (doco's agent user) owns the record."""
 	if "doco" not in frappe.get_installed_apps():
 		return None
 	try:
@@ -1121,8 +1078,7 @@ def _behind(doctype, doc):
 
 
 def _made_by(doctype, doc):
-	"""Who made the record, and through whom: `(person, None)` for a person's own record,
-	`(person, agent)` when the assistant built it for them («Ernesto · con Contabot»)."""
+	"""Who made the record, and through whom: `(person, None)` for a person's own record, `(person, agent)` when the assistant built it for them («Ernesto · con Contabot»)."""
 	behind = _behind(doctype, doc)
 	if behind:
 		return _person(behind), _person(doc.owner)
@@ -1479,8 +1435,7 @@ def _header(doc, display):
 
 
 def _connections(doc):
-	"""Desk's Conexiones: the dashboard's groups with counts; each chip names the filter that
-	opens the target list scoped to this record. Doctypes the worker cannot read are left out."""
+	"""Desk's Conexiones: the dashboard's groups with counts; each chip names the filter that opens the target list scoped to this record."""
 	from frappe.desk.notifications import get_open_count
 
 	try:
@@ -1545,7 +1500,6 @@ def _field_doctype(doctype, fieldname):
 	return doctype
 
 
-# ── Actividad: the diff of each edit (attribution ledger) ─────────────────────
 # A Version row keeps what was saved, and Frappe's get_diff already formatted the values
 # for the worker's locale. Actividad reads the change itself, not only a field count:
 # «Monto: $2,000.00 → $2,500.00», «+1 Funda iPhone», «Cantidad 1 → 2». The payload stays
@@ -1661,11 +1615,7 @@ def _as_number(value):
 
 
 def _diff_side(df, value):
-	"""`(type, value)` for one side of a change, as the ledger shows it.
-
-	`type` tells the phone how to render the value: money and percent take the record's
-	currency/precision, number is a plain quantity, text is already written in es-MX.
-	"""
+	"""`(type, value)` for one side of a change, as the ledger shows it."""
 	if value is None or value == "":
 		return "text", ""
 	if df.fieldtype == "Check":
@@ -1711,8 +1661,7 @@ def _skip_diff_field(field, df):
 
 
 def _reset_noise(old, new):
-	"""Frappe re-saves inherited or optional columns as empty → null on every save
-	(«tax_code»: "" → null, «discount»: 0 → null): not something the worker changed."""
+	"""Frappe re-saves inherited or optional columns as empty → null on every save («tax_code»: "" → null, «discount»: 0 → null): not something the worker changed."""
 	return new is None and (old is None or old == "" or old == 0)
 
 
@@ -1836,12 +1785,7 @@ def _child_changes(doc, table, diffs, child=None, allowed=None, masked=None):
 
 
 def _row_diff(doc, fields, data):
-	"""Rows added, removed and changed: which item and how much, plus a count per table.
-
-	Returns `(rows, tables, items)`: `rows` is the number of meaningful row changes (the
-	old «rows» count, now without the bookkeeping noise), `tables` names the tables that
-	changed («Artículos») and `items` carries the item-level detail.
-	"""
+	"""Rows added, removed and changed: which item and how much, plus a count per table."""
 	added = data.get("added") or []
 	removed = data.get("removed") or []
 	changed = data.get("row_changed") or []
@@ -2088,8 +2032,7 @@ def _workflow_state(doc):
 
 @frappe.whitelist()
 def record(doctype: str, name: str):
-	"""The record bundle: the document (read fields only), its header, items and totals, the
-	actions this worker may take now, Datos, Conexiones and Actividad."""
+	"""The record bundle: the document (read fields only), its header, items and totals, the actions this worker may take now, Datos, Conexiones and Actividad."""
 	meta = _require(doctype)
 	doc = frappe.get_doc(doctype, name)
 	doc.check_permission("read")
@@ -2135,10 +2078,8 @@ def timeline(doctype: str, name: str):
 	return _timeline(doc)
 
 
-# ── Editing, creating and tools (D1.2) ────────────────────────────────────────
-
-# ERPNext mappers a profile may offer as its next step or a contextual create (SPEC §6 DD6).
-# (source doctype, key) → (dotted path, target doctype). Only these run; each is
+# ERPNext mappers a profile may offer as its next step or a contextual create. (source
+# doctype, key) → (dotted path, target doctype). Only these run; each is
 # `@frappe.whitelist()` in ERPNext 16. Profiles name the key (`nextStep() → { make: key }`).
 _PE = "erpnext.accounts.doctype.payment_entry.payment_entry.get_payment_entry"
 MAKERS = {
@@ -2308,8 +2249,7 @@ def _items_table(meta):
 
 @frappe.whitelist()
 def form(doctype: str, fields: str | list | None = None):
-	"""The edit sheet's controls: the fields a profile names (`fields`), else the required and
-	list fields this worker may write, in form order; plus the items table when there is one."""
+	"""The edit sheet's controls: the fields a profile names (`fields`), else the required and list fields this worker may write, in form order; plus the items table when there is one."""
 	meta = _require(doctype)
 	wanted = [f for f in (_parse(fields, []) or []) if isinstance(f, str)]
 	multi_company = cint(frappe.db.count("Company")) > 1
@@ -2344,8 +2284,7 @@ def _editable(meta, fieldname):
 
 
 def _apply_rows(doc, table, rows):
-	"""Item rows by `_idx` (the row's position before the edit): kept rows take the worker's
-	changes, missing rows go, rows without `_idx` are new (`item_code` + changes)."""
+	"""Item rows by `_idx` (the row's position before the edit): kept rows take the worker's changes, missing rows go, rows without `_idx` are new (`item_code` + changes)."""
 	child = frappe.get_meta(table.options)
 	existing = {cint(row.idx): row for row in doc.get(table.fieldname) or []}
 	kept = []
@@ -2375,9 +2314,7 @@ def _serial_lines(value):
 
 
 def _set_serials(row, child, value):
-	"""Serials typed on a draft line, one per line (an IMEI each): the line's own field, which
-	ERPNext turns into its serial bundle on submit. A line whose serials already sit in a
-	bundle keeps them: those change on the full form."""
+	"""Serials typed on a draft line, one per line (an IMEI each): the line's own field, which ERPNext turns into its serial bundle on submit."""
 	typed = _serial_lines(value)
 	if typed == _serial_lines(row.get("serial_no")):
 		return
@@ -2393,9 +2330,7 @@ def _set_serials(row, child, value):
 
 
 def _payment_account(doc, given, mode_before):
-	"""Desk moves a payment's money account when the way of paying changes (cash to the till,
-	a transfer to the bank). A payment mapped from an invoice carries the company's default
-	bank account, and ERPNext asks a bank account for a reference a cash payment has not."""
+	"""Desk moves a payment's money account when the way of paying changes (cash to the till, a transfer to the bank)."""
 	mode = doc.get("mode_of_payment")
 	if not mode or mode == mode_before or not doc.get("company"):
 		return
@@ -2483,7 +2418,7 @@ def _maker(doctype, key):
 	return spec
 
 
-# Paying a supplier is for Accounts Managers (Marco 2026-10-06), as in Gastos
+# Paying a supplier is for Accounts Managers, as in Gastos
 # (doco.workspaces.payables.PAYER_ROLES): the engine's «Pagar» follows the same rule.
 PAYS_OUT = {"Purchase Invoice", "Purchase Order"}
 PAYER_ROLES = {"Accounts Manager"}
@@ -2512,10 +2447,7 @@ _NEW_DEFAULTS = {"Stock Reconciliation": {"purpose": "Stock Reconciliation"}}
 
 
 def _header_dates(doc, fallback=None):
-	"""Desk fills an order's «Required By» (header and rows); ERPNext's Material Request →
-	Purchase Order mapper leaves both empty and the save then refuses. Rows without a date
-	take `fallback` (the requisición's date) or the header's or today; none is before today
-	(an old requisición's dates would fail ERPNext's checks); the header is the earliest row."""
+	"""Desk fills an order's «Required By» (header and rows); ERPNext's Material Request → Purchase Order mapper leaves both empty and the save then refuses."""
 	if not doc.is_new() or not doc.meta.has_field("schedule_date"):
 		return
 	table = _items_table(doc.meta)
@@ -2562,8 +2494,7 @@ def _last_purchase_rates(doc):
 
 
 def _source_doc(doctype, source):
-	"""A new, unsaved document from `source`: a mapper `{doctype, name, make}`, a copy
-	`{duplicate: name}` or an amendment `{amend: name}`; else a blank one with defaults."""
+	"""A new, unsaved document from `source`: a mapper `{doctype, name, make}`, a copy `{duplicate: name}` or an amendment `{amend: name}`; else a blank one with defaults."""
 	source = _parse(source, None) or {}
 	if source.get("make"):
 		doc = _mapped(source.get("doctype"), source.get("name"), source.get("make"))
@@ -2630,9 +2561,7 @@ def save(
 	source: str | dict | None = None,
 	comment: str | None = None,
 ):
-	"""Create (from `source`, see `_source_doc`) or update a draft with the worker's changes.
-	Frappe validates and checks create/write permission and permlevels on save. `comment`
-	goes to the document's Actividad (an Ajuste's «Motivo»: the doctype has no field for it)."""
+	"""Create (from `source`, see `_source_doc`) or update a draft with the worker's changes."""
 	meta = _require(doctype)
 	values = _parse(values, {}) or {}
 	if not isinstance(values, dict):
@@ -2795,8 +2724,7 @@ def _clean_tag(tag):
 
 @frappe.whitelist(methods=["POST"])
 def tag(doctype: str, name: str, add: str | list | None = None, remove: str | list | None = None):
-	"""Etiquetar: add or remove the record's tags (Desk's `_user_tags`); needs write, like the
-	bulk «Etiquetar». Returns the refreshed Actividad."""
+	"""Etiquetar: add or remove the record's tags (Desk's `_user_tags`); needs write, like the bulk «Etiquetar»."""
 	from frappe.desk.doctype.tag.tag import DocTags
 
 	_require(doctype)
@@ -2817,8 +2745,7 @@ def tag(doctype: str, name: str, add: str | list | None = None, remove: str | li
 
 @frappe.whitelist()
 def tag_suggestions(doctype: str, search: str | None = None, limit: int | str = 12):
-	"""Tags for «Etiquetar»: the ones this doctype already uses, most used first, then any
-	other tag whose name matches the search."""
+	"""Tags for «Etiquetar»: the ones this doctype already uses, most used first, then any other tag whose name matches the search."""
 	from collections import Counter
 
 	_require(doctype)
@@ -2843,9 +2770,7 @@ def share(
 	remove: str | list | None = None,
 	write: int | str = 0,
 ):
-	"""Compartir con…: give coworkers read (or read and write) access to this one record, or
-	take it back. Frappe's share rules apply: the worker needs the share right on the record
-	and the rights they grant. Returns the refreshed Actividad."""
+	"""Compartir con…: give coworkers read (or read and write) access to this one record, or take it back."""
 	from frappe.share import add_docshare, check_share_permission
 	from frappe.share import remove as remove_share
 

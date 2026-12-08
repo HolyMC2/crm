@@ -1,45 +1,4 @@
-"""The shop's line when nobody can answer, and ringing the whole team (site).
-
-Outside office hours the caller hears the owner's message (and may leave one) without
-ringing a closed shop; in hours every person on the number rings at once, whoever
-answers becomes the call's receiver, and a call nobody took stays missed even when the
-caller's leg ends «completed» after leaving a message.
-
-Calls ring the salespeople at work (site; Twilio is always mocked, no call is placed).
-
-An incoming call under the «shift» rule rings who the attendance hook says is at work
-and sells, each on their own device («in Muelle» for someone who never chose one), plus
-the people who always ring; nobody at work falls back to the list. The call's log keeps
-who was at work and who rang, the board shows it per missed call, and the browser of a
-salesperson who is not on the number still gets an incoming-calls token.
-
-Who a call to the shop's line rings (crm/call_rule.py `choose`), pure: the salespeople
-at work, the people who always ring, the fallback when nobody who sells is at work or the
-shop keeps no shifts, and the list rule.
-
-The calls page's board and the shop line's team (site): figures over real call
-logs, who may see each person's figures, and who may choose who answers.
-
-The calls page's board (crm/calls_board.py), pure: open or closed, what happened to
-each missed call, pickup inside office hours.
-
-Calls picked up and missed calls returned in time, on a site: the Metas indicators
-read the call log per person, and the round's list of missed calls not returned.
-
-Calls picked up and missed calls returned in time (crm/calls_sla.py), pure.
-
-Twilio entrypoint invokes signature validation before dialing or writing a call log.
-
-Twilio status callback: a refused live-status push must not fail the webhook.
-
-Prod 2026-09-14: every `update_call_status_info` answered HTTP 500, so Twilio
-retried a callback whose real work — the CRM Call Log update — had already
-committed. Twilio refuses the user-defined message when the parent call has
-already ended (21220) and when the parent leg is PSTN, which has no Client SDK
-listener to receive it. Both are ordinary outcomes, not shop problems.
-
-Unsigned or changed Twilio requests cannot authorize call creation or dialing.
-"""
+"""The shop's line when nobody can answer, and ringing the whole team (site)."""
 
 import importlib.util
 import json
@@ -761,8 +720,7 @@ HERE_CALLS_BOARD_PURE = Path(__file__).resolve().parents[1]
 
 
 def _load_calls_board_pure(name, filename):
-	"""The loaded module when there is one; else by path (the crm package's __init__
-	needs a site, this module's logic does not)."""
+	"""The loaded module when there is one; else by path (the crm package's __init__ needs a site, this module's logic does not)."""
 	if name in sys.modules:
 		return sys.modules[name]
 	spec = importlib.util.spec_from_file_location(name, HERE_CALLS_BOARD_PURE / filename)
@@ -1193,10 +1151,6 @@ def _child_leg_args(**extra):
 
 
 class TestChildLegStatusPush(unittest.TestCase):
-	"""Prod 2026-11-12: every callback of a dialled leg (Direction outbound-dial,
-	with a ParentCallSid) wrote «Failed to update Twilio call status» with Twilio
-	code=400 and HTTP status=400 after its call log update had succeeded."""
-
 	def setUp(self):
 		self.addCleanup(frappe.db.rollback)
 		self.enterContext(patch.object(api, "validate_twilio_request", return_value=MagicMock()))
@@ -1254,9 +1208,6 @@ def _call_details():
 
 
 class TestUpdateCallLogWriteConflict(unittest.TestCase):
-	"""Prod 2026-11-12: «Error while updating call record», MariaDB 1020 «Record has
-	changed since last read» when two callbacks of one call saved the same log."""
-
 	def setUp(self):
 		self.addCleanup(frappe.db.rollback)
 		self.twilio = MagicMock()
@@ -1279,8 +1230,7 @@ class TestUpdateCallLogWriteConflict(unittest.TestCase):
 		self.logged.assert_not_called()
 
 	def test_the_retry_locks_the_log_before_asking_twilio_again(self):
-		"""Its read view must open under the lock, or the callbacks committing
-		during the Twilio fetch make the retry fail with 1020 too."""
+		"""Its read view must open under the lock, or the callbacks committing during the Twilio fetch make the retry fail with 1020 too."""
 		order = MagicMock()
 		lock = self.enterContext(patch.object(api, "_lock_call_log"))
 		order.attach_mock(self.rollback, "rollback")

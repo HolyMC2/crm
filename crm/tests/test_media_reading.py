@@ -1,5 +1,4 @@
-"""What a thread message says about a picture or document doco read (conversation_threads.media_reading),
-and that a site without doco's reading fields asks for none of them."""
+"""What a thread message says about a picture or document doco read (conversation_threads.media_reading), and that a site without doco's reading fields asks for none of them."""
 
 import unittest
 from unittest.mock import patch

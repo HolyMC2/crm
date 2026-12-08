@@ -4,13 +4,7 @@
 // profile code itself loads lazily from ./profiles (see README.md).
 import { TIPOS as INMOBILIARIA, fichaPath } from '@/utils/inmobiliariaTipos'
 
-/**
- * One entry per list. `slug` is the Spanish URL segment; `base` the module path
- * that owns it (the bar lights that module); `match` picks the entry when one
- * doctype has several lists (Payment Entry: cobros and pagos).
- * `attention` words the hub's count of documents that ask for action («3 vencidas»).
- * `recordRoute(name)` hands the record to an existing, richer shell page (a `{ path }`).
- */
+/** One entry per list. `slug` is the Spanish URL segment; `base` the module path that owns it (the bar lights that module); `match` picks the entry when one doctype has several lists (Payment Entry: cobros and pagos). */
 export const PROFILES = Object.freeze([
   {
     doctype: 'Quotation',
@@ -230,21 +224,13 @@ const TASKS = {
 }
 const ownerOf = (doctype) => HANDOFF[doctype] || TASKS[doctype]
 
-/**
- * The richer shell page that owns a doctype's records (Producto, Pendientes,
- * Inmobiliaria), or null. The router sends the generic floor's record there.
- */
+/** The richer shell page that owns a doctype's records (Producto, Pendientes, Inmobiliaria), or null. */
 export function handoffRoute(doctype, name) {
   if (!doctype || !name || name === 'nuevo') return null
   return ownerOf(doctype)?.(name) || null
 }
 
-/**
- * Where a document opens in the shell: its profile's record (or the richer page
- * the profile hands it to), Producto for an Item, else the generic floor.
- * `null` when the worker cannot read it here (the boot says so) or nothing is given.
- * `hint` carries fields that pick among a doctype's lists (`{ payment_type }`).
- */
+/** Where a document opens in the shell: its profile's record (or the richer page the profile hands it to), Producto for an Item, else the generic floor. */
 export function documentRoute(
   doctype,
   name,

@@ -1346,9 +1346,9 @@ describe('customerSignals', () => {
   })
 })
 
-// Phone-normalization helper for duplicate detection (spec 4.3). Pure logic —
-// this matrix MUST match the backend contract in
-// doco_marketing/services/dedupe.py :: normalize_phone (and its own test matrix in
+// Phone-normalization helper for duplicate detection. Pure logic — this matrix
+// MUST match the backend contract in doco_marketing/services/dedupe.py ::
+// normalize_phone (and its own test matrix in
 // doco_marketing/tests/test_dedupe.py).
 describe('dedupe', () => {
   beforeAll(() => useStubs('dedupe'))

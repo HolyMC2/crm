@@ -1,23 +1,4 @@
-"""One boot call for the Muelle shell (spec-muelle-shell §7).
-
-Module providers report native capabilities; they never grant anything. Each
-module route and API still checks its own permissions on every request.
-
-Each ``modules[key]`` entry is a tagged union on ``state``:
-
-  ready        the builder says this worker can open it (``enabled`` True)
-  off          the builder says not here or not for this worker; ``reason`` says why
-  unavailable  the builder raised. The module degrades to a tile with the reason and
-               a way out; every other module still loads
-
-and always carries ``key``, ``state``, ``enabled`` (``state == "ready"``, what the
-pages read today), ``reason_code`` (``permission``, ``missing_app``, ``error`` or the
-builder's own), ``reason_text`` (worker words; ``reason`` is its alias for the pages
-that read it), ``resolve`` (``{label, route}`` or None), ``retry`` (a new boot may fix
-it) and ``capabilities``. An unavailable entry also carries ``detail`` (the error,
-admins only) and the error is logged as «shell boot <key>». Only the builders are
-isolated (``_entry``); an error in the boot endpoint's own code still raises.
-"""
+"""One boot call for the Muelle shell."""
 
 import hashlib
 import json
@@ -427,8 +408,8 @@ def _manual():
 
 
 def _documents_module(key):
-	# Neutral modules (SPEC §6 DD3): on when the worker can read one of their doctypes and
-	# their module is not blocked; each documentos call re-checks Frappe permissions.
+	# Neutral modules: on when the worker can read one of their doctypes and their module
+	# is not blocked; each documentos call re-checks Frappe permissions.
 	from crm.api.documentos import get_capabilities
 
 	answer = get_capabilities(key)
@@ -548,8 +529,7 @@ def _pendientes():
 
 
 def _proyectos():
-	"""A named group of pendientes with dates on ERPNext Project (Shell SPEC §7 DE7); doco
-	owns the record and its rows, this answers whether the worker reads projects."""
+	"""A named group of pendientes with dates on ERPNext Project (Shell SPEC §7 DE7); doco owns the record and its rows, this answers whether the worker reads projects."""
 	try:
 		# A doco older than Proyectos leaves the module off, not the shell down.
 		from doco.proyectos.api import bootstrap
@@ -658,11 +638,7 @@ def _hosted():
 
 
 def _providers():
-	"""Built-in providers plus `muelle_shell_modules` hooks from other apps, as (key, provider)
-	pairs in boot order. A provider's entry is keyed by the `key` it answers; the pair's key
-	is the tile name only when the provider raises before it can say its own, or answers
-	without one, so two hooks whose functions share a name (`doco.taller.shell._shell`,
-	`mercado.shell._shell`) both boot."""
+	"""Built-in providers plus `muelle_shell_modules` hooks from other apps, as (key, provider) pairs in boot order."""
 	providers = list(_builtin_providers().items())
 	for path in frappe.get_hooks("muelle_shell_modules") or []:
 		providers.append((path.rsplit(".", 1)[-1].lstrip("_"), frappe.get_attr(path)))
@@ -670,10 +646,7 @@ def _providers():
 
 
 def _unavailable_rules():
-	"""What a raising builder means to the worker: (error class, reason code, a new boot may
-	fix it, the reason in worker words). First match wins, so the catch-all stays last.
-	A function, not a module global: the semgrep multitenancy rule refuses `frappe.*` at
-	module scope."""
+	"""What a raising builder means to the worker: (error class, reason code, a new boot may fix it, the reason in worker words)."""
 	return (
 		(
 			frappe.PermissionError,
@@ -731,10 +704,7 @@ def _unavailable(key, exc):
 
 
 def _entry(key, provider):
-	"""One module's boot entry. A builder that raises degrades to «unavailable» for its key
-	alone, so the other modules still load; a builder that answers None has no entry; one
-	that answers without naming itself is the module the table names (`first_module` and
-	`resolve_recent` key the built-ins this way)."""
+	"""One module's boot entry."""
 	try:
 		dto = provider()
 	except Exception as exc:
@@ -771,9 +741,7 @@ def _puesto():
 
 
 def nav_role(puesto: str | None, roles: list[str] | set[str], hint: str | None = None) -> str | None:
-	"""Bottom-nav class: the Doco puesto when it maps (a shop worker), else a module
-	provider's hint (Inmobiliaria sets one for its own workers, who also hold Sales User),
-	else the first matching role."""
+	"""Bottom-nav class: the Doco puesto when it maps (a shop worker), else a module provider's hint (Inmobiliaria sets one for its own workers, who also hold Sales User), else the first matching role."""
 	if puesto and puesto in NAV_ROLES:
 		return NAV_ROLES[puesto]
 	if hint:
@@ -795,10 +763,7 @@ def _module_nav_hint(modules: dict) -> str | None:
 
 
 def scope_hash(user: str | None = None) -> str:
-	"""Short hash of what shapes this user's shell: roles, puesto, blocked modules, User
-	Permissions, the site's permission rules and whether the owner keeps the money from them. The client keys its boot copy by it, so a
-	role or permission change never paints the old shell (DD18). Never raises: it runs on
-	every /crm page render."""
+	"""Short hash of what shapes this user's shell: roles, puesto, blocked modules, User Permissions, the site's permission rules and whether the owner keeps the money from them."""
 	user = user or frappe.session.user
 	if not user or user == "Guest":
 		return ""
@@ -856,8 +821,7 @@ def _palette():
 
 
 def _stored(key: str, parent: str | None = None):
-	"""An arrangement as saved: read from the table, not the defaults cache. That cache is
-	shared across processes and may hold another process's older copy right after a save."""
+	"""An arrangement as saved: read from the table, not the defaults cache."""
 	return frappe.db.get_value(
 		"DefaultValue", {"parent": parent or frappe.session.user, "defkey": key}, "defvalue"
 	)
@@ -899,11 +863,7 @@ def _layout_keys(raw: dict, part: str, known) -> list:
 
 
 def _clean_layout(raw, module: str | None = None) -> dict | None:
-	"""A layout as {dock, order, hidden}: the bar's known places (or, for a module, its
-	section keys), each once per part, at most DOCK_MAX docked on the bar. `order` is Más
-	(or the module's other sections) in the worker's order, hidden ones included: hidden is
-	a flag, so a place shown again goes back where it was. A docked place is never hidden.
-	None when it is not a layout at all."""
+	"""A layout as {dock, order, hidden}: the bar's known places (or, for a module, its section keys), each once per part, at most DOCK_MAX docked on the bar."""
 	raw = _json_dict(raw)
 	if raw is None:
 		return None
@@ -959,8 +919,7 @@ def _set_personal_layout(module: str | None, layout: dict | None):
 
 
 def _team_layouts(module: str | None = None) -> dict:
-	"""The owner's layout per bar class; a class without one uses the suggested one (the
-	contracts defaults for the bar, the module's own order for its sections)."""
+	"""The owner's layout per bar class; a class without one uses the suggested one (the contracts defaults for the bar, the module's own order for its sections)."""
 	data = _json_dict(_stored(TEAM_MODULE_LAYOUTS_DEFAULT if module else TEAM_LAYOUTS_DEFAULT, "__default"))
 	if data and module:
 		data = _json_dict(data.get(module))
@@ -982,8 +941,7 @@ def _set_team_layouts(module: str | None, layouts: dict):
 
 
 def _layout(klass: str | None, module: str | None = None) -> dict:
-	"""Where this worker's places sit, and whose choice that is: their own, their class's
-	(the owner's), or the suggested one (empty parts)."""
+	"""Where this worker's places sit, and whose choice that is: their own, their class's (the owner's), or the suggested one (empty parts)."""
 	personal = _personal_layout(module)
 	if personal:
 		return {**personal, "source": "personal"}
@@ -994,8 +952,7 @@ def _layout(klass: str | None, module: str | None = None) -> dict:
 
 
 def _module_layouts(klass: str | None) -> dict:
-	"""The modules whose sections someone arranged for this worker (their own or their
-	class's); a module left out keeps its suggested order."""
+	"""The modules whose sections someone arranged for this worker (their own or their class's); a module left out keeps its suggested order."""
 	return {
 		module: layout
 		for module in ARRANGED_MODULES
@@ -1004,9 +961,7 @@ def _module_layouts(klass: str | None) -> dict:
 
 
 def _staff_classes() -> dict:
-	"""Each active staff user's bar class from their puesto and roles. A module provider's
-	hint (Inmobiliaria's own workers) needs that worker's session, so here they count under
-	their roles' class."""
+	"""Each active staff user's bar class from their puesto and roles."""
 	users = frappe.get_all(
 		"User",
 		filters={"enabled": 1, "user_type": "System User", "name": ("not in", ("Administrator", "Guest"))},
@@ -1151,12 +1106,7 @@ MORE_PLACE_LIMIT = 6
 
 
 def more_places() -> list[dict]:
-	"""The places other apps offer this worker in Más, as `{key, label, icon, href}`.
-
-	An app lists providers in its hooks.py (`muelle_more_places = ["myapp.shell.place"]`); each
-	returns None when the place is not for this worker. A place opens a page outside this SPA
-	(a Desk page, another app), so it is a link, not a module: no screen here, no bar slot. A
-	provider that fails or answers something else costs its place, never the boot."""
+	"""The places other apps offer this worker in Más, as `{key, label, icon, href}`."""
 	places, seen = [], set()
 	for path in frappe.get_hooks(MORE_PLACES_HOOK) or []:
 		try:
@@ -1217,8 +1167,7 @@ def save_mobile_slots(slots: str | list):
 
 @frappe.whitelist(methods=["POST"])
 def save_layout(layout: str | dict, module: str | None = None):
-	"""The worker's own bar, Más order and hidden places (Más > Personalizar), or with
-	`module` that module's own sections."""
+	"""The worker's own bar, Más order and hidden places (Más > Personalizar), or with `module` that module's own sections."""
 	_signed_in()
 	module = _module_param(module)
 	clean = _clean_layout(layout, module)
@@ -1230,8 +1179,7 @@ def save_layout(layout: str | dict, module: str | None = None):
 
 @frappe.whitelist(methods=["POST"])
 def reset_layout(nav_class: str | None = None, module: str | None = None):
-	"""Drop the worker's own layout: back to their puesto's (the client names its boot class;
-	a layout only arranges, so trusting it grants nothing)."""
+	"""Drop the worker's own layout: back to their puesto's (the client names its boot class; a layout only arranges, so trusting it grants nothing)."""
 	_signed_in()
 	module = _module_param(module)
 	_set_personal_layout(module, None)
@@ -1256,8 +1204,7 @@ def _team_answer(module: str | None, layouts: dict) -> dict:
 
 @frappe.whitelist()
 def team_layouts(module: str | None = None):
-	"""The owner's layout per bar class (Más > Barra por puesto), or per class for one
-	module's sections, with how many people follow each."""
+	"""The owner's layout per bar class (Más > Barra por puesto), or per class for one module's sections, with how many people follow each."""
 	_require_team()
 	module = _module_param(module)
 	return _team_answer(module, _team_layouts(module))
@@ -1282,8 +1229,7 @@ def save_team_layout(nav_class: str, layout: str | dict | None = None, module: s
 
 @frappe.whitelist(methods=["POST"])
 def reset_team_layouts(module: str | None = None):
-	"""Every class back to the suggested layout (the bar, or one module's sections). Workers
-	who arranged their own keep it."""
+	"""Every class back to the suggested layout (the bar, or one module's sections)."""
 	_require_team()
 	module = _module_param(module)
 	_set_team_layouts(module, {})
@@ -1329,10 +1275,7 @@ _RAIL_COUNTS = (("ventas", _ventas_count), ("pendientes", _pendientes_count))
 
 
 def _app_counts():
-	"""The other apps' badges on the rail, from their hooks, keyed by the rail place they count
-	for (a sibling app or a module): `muelle_rail_counts = {"taller": "taller.shell.rail_count"}`.
-	Each returns {count, urgent} for the session user, or None. Every app that names one place
-	counts for it (doco's «Solicitudes de clientes» adds to Ventas)."""
+	"""The other apps' badges on the rail, from their hooks, keyed by the rail place they count for (a sibling app or a module): `muelle_rail_counts = {"taller": "taller.shell.rail_count"}`."""
 	hooks = frappe.get_hooks("muelle_rail_counts") or {}
 	return tuple(
 		(key, lambda path=path: frappe.get_attr(path)())
@@ -1343,14 +1286,7 @@ def _app_counts():
 
 @frappe.whitelist()
 def rail_counts():
-	"""What waits in each module, for the desktop rail's badges (like the unread count
-	beside a chat): {module key: {count, urgent}}. Ventas counts the conversations owed
-	a reply, Pendientes the work due today or overdue (urgent when something is late);
-	the other apps (Taller, POS…) count their own through `muelle_rail_counts`.
-	Several sources of one place add up, and any urgent one makes it urgent (Ventas: the
-	conversations owed a reply plus the customer requests waiting, red once one is overdue).
-	A source that is not installed, not readable or failing is left out; the boot keeps
-	the other modules' badges."""
+	"""What waits in each module, for the desktop rail's badges (like the unread count beside a chat): {module key: {count, urgent}}."""
 	if frappe.session.user == "Guest":
 		frappe.throw(_("Sign in to open Muelle."), frappe.AuthenticationError)
 	answer = {}
@@ -1404,9 +1340,7 @@ def _caja_left_open():
 
 @frappe.whitelist()
 def bar_status():
-	"""What the desktop top bar says about the worker's own things, only while one is off:
-	`caja`, the POS shift they left open from an earlier day ({name, pos_profile, since}).
-	Nothing to say is `{"caja": None}`; a failing source says nothing."""
+	"""What the desktop top bar says about the worker's own things, only while one is off: `caja`, the POS shift they left open from an earlier day ({name, pos_profile, since})."""
 	if frappe.session.user == "Guest":
 		frappe.throw(_("Sign in to open Muelle."), frappe.AuthenticationError)
 	try:
@@ -1423,11 +1357,7 @@ RECENT_LIMIT = 8
 
 @frappe.whitelist(methods=["POST"])
 def resolve_recent(records: str | list):
-	"""Titles for the palette's recent Contactos records and Ventas deals the user may still read.
-
-	The browser keeps only {source, name}; anything no longer readable (module or
-	record revoked, deleted, unknown source) is left out, so the palette drops it.
-	"""
+	"""Titles for the palette's recent Contactos records and Ventas deals the user may still read."""
 	if frappe.session.user == "Guest":
 		frappe.throw(_("Sign in to open Muelle."), frappe.AuthenticationError)
 	if isinstance(records, str):
@@ -1476,17 +1406,13 @@ def _recent_deal(name):
 		return None
 	from crm.api.palette import deal_title
 
-	# Same title as the palette's deal search (CRM-S3.3), so a recent reads like the hit.
+	# Same title as the palette's deal search, so a recent reads like the hit.
 	return {"source": "deal", "name": name, "title": deal_title(doc)}
 
 
 @frappe.whitelist(methods=["POST"])
 def resolve_documents(records: str | list):
-	"""Titles for the palette's recent Documentos records the user may still read (E7).
-
-	Same contract as resolve_recent: the browser keeps only {doctype, name}; anything no
-	longer readable (module blocked, permission or record gone) is left out.
-	"""
+	"""Titles for the palette's recent Documentos records the user may still read (E7)."""
 	if frappe.session.user == "Guest":
 		frappe.throw(_("Sign in to open Muelle."), frappe.AuthenticationError)
 	if isinstance(records, str):
@@ -1611,8 +1537,7 @@ def _allowed_reports():
 
 @frappe.whitelist()
 def reports(search: str | None = None):
-	"""Palette «Reportes»: the reports this worker may run, as Desk lists them, by Spanish title or
-	English name, each with the Desk URL that runs it."""
+	"""Palette «Reportes»: the reports this worker may run, as Desk lists them, by Spanish title or English name, each with the Desk URL that runs it."""
 	if frappe.session.user == "Guest":
 		frappe.throw(_("Sign in to open Muelle."), frappe.AuthenticationError)
 	term = _desk_term(search)
@@ -1662,9 +1587,7 @@ def workspaces(search: str | None = None):
 
 
 def _allowed_desk_types():
-	"""The types this worker reads that only Desk opens, as the awesomebar offers them: a
-	single's form (Books Assistant Settings, Stock Settings), a tree (Warehouse, Item Group)
-	and a virtual type's list (RQ Job). One read of tabDocType."""
+	"""The types this worker reads that only Desk opens, as the awesomebar offers them: a single's form (Books Assistant Settings, Stock Settings), a tree (Warehouse, Item Group) and a virtual type's list (RQ Job)."""
 	from unidecode import unidecode
 
 	readable = set(frappe.get_user().get_can_read())
@@ -1696,8 +1619,7 @@ def _allowed_desk_types():
 
 
 def _allowed_pages():
-	"""Desk pages (Role Permissions Manager, Print Format Builder), as frappe.boot.page_info
-	lists them for this worker."""
+	"""Desk pages (Role Permissions Manager, Print Format Builder), as frappe.boot.page_info lists them for this worker."""
 	from urllib.parse import quote
 
 	from frappe.desk.desk_views import DeskViews
@@ -1747,10 +1669,7 @@ def _allowed_dashboards():
 
 @frappe.whitelist()
 def palette_reach():
-	"""The palette's Desk reach in one read: every report this worker may run, the Desk workspaces,
-	pages and dashboards they see, every list they read and every form, tree or list only Desk
-	opens. The palette filters them as the worker types, the way the Desk awesomebar filters its
-	boot lists, instead of asking an endpoint per keystroke."""
+	"""The palette's Desk reach in one read: every report this worker may run, the Desk workspaces, pages and dashboards they see, every list they read and every form, tree or list only Desk opens."""
 	if frappe.session.user == "Guest":
 		frappe.throw(_("Sign in to open Muelle."), frappe.AuthenticationError)
 	from crm.api import documentos
@@ -1798,8 +1717,7 @@ SEARCHED_ELSEWHERE = frozenset(
 
 
 def _palette_rows(records):
-	"""Rows for (doctype, name) pairs the worker may read, as resolve_documents builds them,
-	each with its type's label; the rest are left out."""
+	"""Rows for (doctype, name) pairs the worker may read, as resolve_documents builds them, each with its type's label; the rest are left out."""
 	from crm.api import documentos
 
 	blocked = documentos._blocked_modules()
@@ -1829,8 +1747,7 @@ def _palette_rows(records):
 
 @frappe.whitelist()
 def tagged(tag: str | None = None):
-	"""Palette «#etiqueta»: the documents that carry a tag and that this worker may read, as the
-	awesomebar's tag search lists them."""
+	"""Palette «#etiqueta»: the documents that carry a tag and that this worker may read, as the awesomebar's tag search lists them."""
 	if frappe.session.user == "Guest":
 		frappe.throw(_("Sign in to open Muelle."), frappe.AuthenticationError)
 	tag = frappe.utils.cstr(tag).strip().lstrip("#").strip()[:140]
@@ -1847,9 +1764,7 @@ def tagged(tag: str | None = None):
 
 
 def _fulltext_term(text):
-	"""Every word of the term as a required prefix for MariaDB's boolean full-text search. Frappe's
-	Match wraps the text as «+text*», so the words are joined to read «+uno* +dos*». Words under
-	three letters are below the index's token size and are dropped; operators never pass."""
+	"""Every word of the term as a required prefix for MariaDB's boolean full-text search."""
 	import re
 
 	words = [word for word in re.findall(r"\w+", frappe.utils.cstr(text)[:80]) if len(word) >= 3]
@@ -1858,10 +1773,7 @@ def _fulltext_term(text):
 
 @frappe.whitelist()
 def search_records(q: str | None = None):
-	"""Palette «Registros» of every other type: what the awesomebar's «Search for X» finds in
-	Frappe's global search index (an employee, a task, a project, a warehouse), for the types
-	the site lists in Global Search Settings, minus the ones a palette provider already searches.
-	Each row is read again under the worker's permissions."""
+	"""Palette «Registros» of every other type: what the awesomebar's «Search for X» finds in Frappe's global search index (an employee, a task, a project, a warehouse), for the types the site lists in Global Search Settings, minus the ones a palette provider already searches."""
 	if frappe.session.user == "Guest":
 		frappe.throw(_("Sign in to open Muelle."), frappe.AuthenticationError)
 	from frappe.desk.doctype.global_search_settings.global_search_settings import (

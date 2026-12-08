@@ -86,8 +86,7 @@ def reply_to_customer(name: str, message: str):
 	return share.reply(name, message)
 
 
-# Customer page actions: the token is the capability; see crm.offers.share and
-# docs/OFFER_SHARE_LINK.md "Security contract" (rate limits, state guards, exposure test).
+# Customer page actions.
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
 def customer_decide(token: str, decision: str, terms_hash: str, signer_name: str = "", note: str = ""):
 	from crm.offers import share

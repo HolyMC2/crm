@@ -246,7 +246,7 @@ const props = defineProps({
 const emit = defineEmits(['update:open', 'saved'])
 
 const DAYS_MAX = 60
-// The first switch-on of the bank trip proposes this many days (SPEC DECISIONS).
+// The first switch-on of the bank trip proposes this many days.
 const FIRST_DAYS = 3
 const state = ref('idle')
 const error = ref('')
