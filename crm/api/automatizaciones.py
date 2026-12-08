@@ -1853,12 +1853,12 @@ def flujo_act(ref, option, changes, note, request_id):
 		frappe.throw(_("Este documento no pasa por aprobación."))
 	if getattr(ref, "pid", None) != _estado_id(doc.get(workflow.workflow_state_field)):
 		# the card was shown in another state: its options were that state's
-		frappe.throw(_("Este documento cambió de estado; vuelve a abrir la tarjeta."))
+		frappe.throw(_("This document changed state; open the card again."))
 	opcion = next(
 		(t for key, t, _label in _opciones(_mis_transiciones(doc, workflow)) if key == option), None
 	)
 	if not opcion:
-		frappe.throw(_("Ya no puedes hacer eso en este documento."))
+		frappe.throw(_("You can no longer do that on this document."))
 	hecho = aplicar_transicion(doc.doctype, doc.name, opcion.action)
 	return {"receipt": hecho["mensaje"]}
 

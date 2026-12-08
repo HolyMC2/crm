@@ -59297,3 +59297,11 @@ msgstr "Aplicando"
 #: frontend/src/components/decidir/LoteSheet.vue
 msgid "Decided"
 msgstr "Decididas"
+
+#: crm/api/automatizaciones.py
+msgid "This document changed state; open the card again."
+msgstr "Este documento cambió de estado; vuelve a abrir la tarjeta."
+
+#: crm/api/automatizaciones.py
+msgid "You can no longer do that on this document."
+msgstr "Ya no puedes hacer eso en este documento."
