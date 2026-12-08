@@ -144,6 +144,8 @@ step unit-tests bash -c 'cd frontend && yarn test:coverage'
 semgrep_run() { SEMGREP_BASELINE_REF="$base" ci_step linters.yml "Run Semgrep rules" "$semgrep_pin"; }
 step semgrep-rules ci_step linters.yml "Download Semgrep rules"
 step semgrep semgrep_run
+# What the change adds stays free of slop: history in comments, long docstrings, new docs, swallowed errors.
+step slop python3 scripts/ci/check_slop.py "$base"
 rm -rf "$fast"
 
 if [ "${#failed[@]}" -gt 0 ]; then
