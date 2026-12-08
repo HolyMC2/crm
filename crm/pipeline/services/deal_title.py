@@ -7,8 +7,7 @@
 redesign list all read it. A deal created by the lead conversion, a repair-order
 spawn or an import arrives without one, and a blank title renders as an empty
 link. The default is derived once, at validate time, and then left alone:
-whatever a user types afterwards is theirs. A title that is exactly the primary
-contact's name follows that contact's renames. taller retitles the deals it spawns
+whatever a user types afterwards is theirs. taller retitles the deals it spawns
 from repair orders on top of this (its heal recognises this default as "not a
 manual edit" by recomputing it).
 """
@@ -46,12 +45,7 @@ def ensure_deal_name(doc) -> None:
 
 
 def follow_contact_rename(contact: str, old_name: str | None, new_name: str | None) -> list[str]:
-	"""Retitle the deals named after `contact` when its full name changes; returns them.
-
-	Only a deal whose primary contact this is and whose title is exactly the old name
-	changes: that title was the person's name, from the default or typed. Every other
-	title stays.
-	"""
+	"""Retitle the deals named after `contact` when its full name changes; returns them."""
 	old_name, new_name = cstr(old_name).strip(), cstr(new_name).strip()
 	if not old_name or not new_name or old_name == new_name:
 		return []
@@ -63,6 +57,7 @@ def follow_contact_rename(contact: str, old_name: str | None, new_name: str | No
 	)
 	if not deals or not is_migrated():
 		return []
+	# Only a title that is exactly the old name was the person's name (the default or typed); every other stays.
 	named = [
 		row.name
 		for row in frappe.get_all("CRM Deal", filters={"name": ["in", deals]}, fields=["name", "deal_name"])
