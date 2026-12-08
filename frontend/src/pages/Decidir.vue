@@ -496,6 +496,10 @@ async function load() {
     ])
     data.value = lista || { rows: [], kinds: [] }
     if (hoy) today.value = hoy
+    // a phone notice or a mail opens its own card first (doco pendientes/aviso)
+    const own =
+      typeof route.query.tarjeta === 'string' ? route.query.tarjeta : ''
+    if (own && !back.value.includes(own)) back.value = [own, ...back.value]
     // a batch opens once per visit of its link
     if (route.query.lote && route.query.lote !== batchSeen.value) {
       batchSeen.value = String(route.query.lote)
