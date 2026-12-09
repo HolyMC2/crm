@@ -58,5 +58,6 @@
  "crm/integrations/twilio/api.py:generate_access_token": "a voice token for the caller's own identity, refused unless the caller has a Twilio number or rings on shift (call_rule.may_ring)",
  "crm/integrations/twilio/api.py:is_enabled": "a feature flag (true or false); no record data",
  "crm/lead_syncing/doctype/lead_sync_source/lead_sync_source.py:LeadSyncSource.sync_leads": "a document method: run_doc_method checks read, and only System and Sales Managers read Lead Sync Source",
+ "crm/utils/buscar.py:search_link": "Desk's own frappe.desk.search.search_link with the query reworded: search_widget applies the doctype's permissions and the caller's User Permissions",
  "crm/www/crm.py:translations": "the SPA's translation dictionary"
 }

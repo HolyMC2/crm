@@ -425,6 +425,7 @@ import {
   relativeTime,
   statusLabel,
 } from '@/utils/display'
+import { matchTokens } from '@/vendor/muelle-shell/contracts/search'
 
 const LABEL = 'px-4 pb-2 pt-5 text-sm font-medium text-ink-gray-6'
 const route = useRoute()
@@ -535,8 +536,7 @@ const rows = [
   },
 ]
 const visibleRows = computed(() => {
-  const q = search.value.trim().toLowerCase()
-  return q ? rows.filter((r) => r.title.toLowerCase().includes(q)) : rows
+  return rows.filter((r) => matchTokens(search.value, r.title))
 })
 const opened = ref('')
 

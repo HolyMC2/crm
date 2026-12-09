@@ -4,6 +4,7 @@ import frappe
 from frappe import _
 
 from crm.lead import settings as prospect_settings
+from crm.utils import buscar
 
 OPEN_LEAD_TYPES = ("Open", "Ongoing", "On Hold")
 OPEN_INQUIRY = ("New", "In Progress")
@@ -77,23 +78,12 @@ def _lead_filters(q, companies=True):
 	statuses = _open_lead_statuses()
 	if statuses is not None:
 		filters.append(["CRM Lead", "status", "in", statuses or ["__none__"]])
-	or_filters = None
-	if q:
-		like = f"%{q}%"
-		or_filters = [
-			["CRM Lead", field, "like", like]
-			for field in (
-				"lead_name",
-				"first_name",
-				"last_name",
-				"organization",
-				"email",
-				"mobile_no",
-				"phone",
-			)
-			if frappe.get_meta("CRM Lead").has_field(field) and (companies or field != "organization")
-		]
-	return filters, or_filters
+	searched = [
+		field
+		for field in ("lead_name", "first_name", "last_name", "organization", "email", "mobile_no", "phone")
+		if frappe.get_meta("CRM Lead").has_field(field) and (companies or field != "organization")
+	]
+	return filters, buscar.or_filters("CRM Lead", searched, q)
 
 
 def _inquiries_available():
@@ -170,9 +160,7 @@ def _inquiry_rows(q, limit, sources=None):
 	filters = [[inquiries.DOCTYPE, "status", "in", list(OPEN_INQUIRY)]]
 	if sources is not None:
 		filters.append([inquiries.DOCTYPE, "source_type", "in", sources or ["__none__"]])
-	or_filters = None
-	if q:
-		or_filters = [[inquiries.DOCTYPE, "title", "like", f"%{q}%"]]
+	or_filters = buscar.or_filters(inquiries.DOCTYPE, ["title"], q)
 	rows = frappe.get_list(
 		inquiries.DOCTYPE,
 		filters=filters,
@@ -230,7 +218,7 @@ def _grouped_inquiries(q):
 	from crm.api import inquiries
 
 	filters = [[inquiries.DOCTYPE, "status", "in", list(OPEN_INQUIRY)]]
-	or_filters = [[inquiries.DOCTYPE, "title", "like", f"%{q}%"]] if q else None
+	or_filters = buscar.or_filters(inquiries.DOCTYPE, ["title"], q)
 	return _grouped(inquiries.DOCTYPE, "source_type", filters, or_filters)
 
 

@@ -4,6 +4,7 @@ import frappe
 from frappe import _
 
 from crm.integrations import webhooks
+from crm.utils import buscar
 
 EVENTS = webhooks.DOCUMENT_EVENTS
 # Record types that hold credentials, logs, permissions or this engine's own rows.
@@ -53,7 +54,7 @@ def document_types(query="", limit=20, user=None):
 	rows = frappe.get_all(
 		"DocType",
 		filters=filters,
-		or_filters={"name": ["like", f"%{query}%"]} if query else None,
+		or_filters=buscar.or_filters("DocType", ["name"], query),
 		fields=["name", "module", "is_submittable"],
 		order_by="name asc",
 		limit=200,

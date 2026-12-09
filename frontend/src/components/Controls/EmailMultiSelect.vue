@@ -118,6 +118,7 @@ import {
 } from 'reka-ui'
 import { ref, computed, nextTick } from 'vue'
 import { watchDebounced } from '@vueuse/core'
+import { matchTokens } from '@/vendor/muelle-shell/contracts/search'
 
 const props = defineProps({
   // Behaviour
@@ -217,12 +218,7 @@ const options = computed(() => {
       list = list.filter((o) => !props.existingEmails.includes(o.value))
     }
     if (query.value) {
-      const q = query.value.toLowerCase()
-      list = list.filter(
-        (o) =>
-          o.label?.toLowerCase().includes(q) ||
-          o.value?.toLowerCase().includes(q),
-      )
+      list = list.filter((o) => matchTokens(query.value, o.label, o.value))
     }
     return list
   }

@@ -7,6 +7,7 @@ import frappe
 from frappe import _
 
 from crm.api import money
+from crm.utils import buscar
 
 # The bar order saved before layouts (0.17.0): read as a personal dock, cleared on save.
 MOBILE_SLOTS_DEFAULT = "muelle_mobile_slots"
@@ -1450,15 +1451,11 @@ DESK_PAGES_SKIPPED = frozenset({"print", "dashboard-view", "setup-wizard"})
 
 
 def _desk_term(search):
-	from unidecode import unidecode
-
-	return unidecode(frappe.utils.cstr(search).strip().lower())[:80]
+	return frappe.utils.cstr(search).strip()[:120]
 
 
 def _desk_matches(term, *values):
-	from unidecode import unidecode
-
-	return not term or any(term in unidecode(str(value).lower()) for value in values if value)
+	return not term or buscar.matches(term, *(str(value) for value in values if value))
 
 
 def _desk_slug(name):

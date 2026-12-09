@@ -127,6 +127,7 @@ import EmptyState from '../../ListViews/EmptyState.vue'
 import { ConfirmDelete } from '../../../utils'
 import LucideEllipsis from '~icons/lucide/ellipsis'
 import LucideCopy from '~icons/lucide/copy'
+import { matchTokens } from '@/vendor/muelle-shell/contracts/search'
 
 const emit = defineEmits(['updateStep'])
 
@@ -138,10 +139,8 @@ const confirmDelete = ref(false)
 const sourcesList = computed(() => {
   let list = sources.data || []
   if (search.value) {
-    list = list.filter(
-      (source) =>
-        source.name.toLowerCase().includes(search.value.toLowerCase()) ||
-        source.subject.toLowerCase().includes(search.value.toLowerCase()),
+    list = list.filter((source) =>
+      matchTokens(search.value, source.name, source.subject),
     )
   }
   return list

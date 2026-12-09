@@ -11,7 +11,7 @@
 // for that answer (it searched itself) and a new one is read. A list an hour
 // old is read again as well, for its order: what is on hand, what sold last.
 import { call } from 'frappe-ui'
-import { bootScope } from '@/vendor/muelle-shell/contracts'
+import { bootScope, searchPattern } from '@/vendor/muelle-shell/contracts'
 import {
   fold,
   isCandidate,
@@ -217,8 +217,17 @@ export function findProducts(text) {
       Boolean,
     ),
   )
-  const patterns = termPatterns(text, index.synonyms)
+  const regex = searchPattern(text)
+  const patterns = regex ? [] : termPatterns(text, index.synonyms)
   const pool = []
+  // a pattern between slashes keeps the matching products in the list's order
+  if (regex)
+    for (const row of index.rows) {
+      const texts = [...row.texts.split('\n'), row.code]
+      if (exact.has(row) || !texts.some((t) => regex.test(t))) continue
+      pool.push(row)
+      if (pool.length + exact.size >= PRODUCT_ROWS) break
+    }
   // No search word (a query of signs only) finds the exact code alone.
   if (patterns.length)
     for (const row of index.rows) {
@@ -229,7 +238,7 @@ export function findProducts(text) {
     }
   const rows = [
     ...exact,
-    ...rank(pool, text, wordsOf, undefined, index.synonyms),
+    ...(regex ? pool : rank(pool, text, wordsOf, undefined, index.synonyms)),
   ].slice(0, PRODUCT_ROWS)
   const found = {
     stamp: index.stamp,

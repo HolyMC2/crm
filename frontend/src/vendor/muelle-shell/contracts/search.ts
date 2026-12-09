@@ -1,15 +1,22 @@
-// Vendored from muelle/workspace/packages/shell-contracts@0.21.0 (9a0d07a81470). DO NOT EDIT:
+// Vendored from muelle/workspace/packages/shell-contracts@0.22.0 (f971298c0831). DO NOT EDIT:
 // change the package, then run its scripts/vendor.mjs against this directory.
 // Friendly token search: the rule behind the shell's search boxes, its search
 // dialogs (K and G) and long dropdowns. Order-independent, accent-blind, and
 // each word may match inside a field ("pan sm a04" finds "PAN BLANCO SM A04").
-// The one copy for the shell and @muelle/form-vue (0.15.0). KEEP IN SYNC with
-// taller/frontend/src/utils/search.ts (matchTokens): same stopwords, same folding.
+// A query between slashes is a regular expression ("/a0[45]/", "/^pantalla .* ori$/"),
+// accents and capitals aside. The one copy for the shell and @muelle/form-vue
+// (0.15.0). KEEP IN SYNC with taller/frontend/src/utils/search.ts (matchTokens),
+// doco/docoutils/search.py and crm/utils/buscar.py: same stopwords, same folding,
+// same slashes.
 
 const STOP = new Set([
   'para', 'de', 'del', 'la', 'el', 'los', 'las', 'y', 'con', 'a', 'en',
   'un', 'una', 'por', 'sin',
 ])
+
+const PATTERN = /^\s*\/(.+)\/\s*$/su
+// A pattern longer than this is read as words: a search box is not a parser.
+const PATTERN_MAX = 120
 
 /** Lowercase + strip diacritics so "batería" ≈ "bateria". */
 export function normalize(s: string | null | undefined): string {
@@ -17,6 +24,17 @@ export function normalize(s: string | null | undefined): string {
     .toLowerCase()
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
+}
+
+/** The regular expression a query between slashes stands for ("/a0[45]/"), capitals and accents aside; null for words or a pattern that does not compile. */
+export function searchPattern(query: string | null | undefined): RegExp | null {
+  const found = String(query || '').match(PATTERN)
+  if (!found || found[1].length > PATTERN_MAX) return null
+  try {
+    return new RegExp(found[1].normalize('NFD').replace(/\p{M}/gu, ''), 'iu')
+  } catch {
+    return null
+  }
 }
 
 /** Query → search words (stopwords dropped, capped). Falls back to the raw
@@ -27,9 +45,10 @@ export function tokens(query: string): string[] {
   return (kept.length ? kept : raw).slice(0, 8)
 }
 
-/** True when every query word appears in at least one field. Empty query
- *  matches everything. */
+/** True when every query word appears in at least one field, or a pattern between slashes matches one. Empty query matches everything. */
 export function matchTokens(query: string, ...fields: (string | null | undefined)[]): boolean {
+  const pattern = searchPattern(query)
+  if (pattern) return fields.some((field) => pattern.test(normalize(field)))
   const toks = tokens(query)
   if (!toks.length) return true
   const hay = fields.map(normalize)

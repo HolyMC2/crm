@@ -3,6 +3,8 @@
 import frappe
 from frappe import _
 
+from crm.utils import buscar
+
 
 def check_agenda_permission() -> bool:
 	"""Work accounts with Event read reach the Agenda page; sources decide the rest."""
@@ -89,16 +91,15 @@ def search_people(q: str = "") -> dict:
 			_("Your account cannot open the Agenda. Ask your manager for access."), frappe.PermissionError
 		)
 	text = str(q or "").strip()[:80]
-	like = f"%{text}%"
 	users = frappe.get_all(
 		"User",
 		filters={"enabled": 1, "user_type": "System User", "name": ["not in", ["Administrator", "Guest"]]},
-		or_filters={"full_name": ["like", like], "name": ["like", like]} if text else None,
+		or_filters=buscar.or_filters("User", ["full_name", "name"], text),
 		fields=["name", "full_name", "user_image"],
 		order_by="full_name asc",
 		limit_page_length=8,
 	)
-	contacts = _contacts(text, like)
+	contacts = _contacts(text)
 	return {
 		"people": [
 			{"doctype": "User", "name": row.name, "label": row.full_name or row.name, "detail": row.name}
@@ -116,7 +117,7 @@ def search_people(q: str = "") -> dict:
 	}
 
 
-def _contacts(text: str, like: str) -> list:
+def _contacts(text: str) -> list:
 	"""Contactos' select-only lookup when installed; otherwise a permission-filtered list."""
 	if not frappe.has_permission("Contact", "read"):
 		return []
@@ -136,9 +137,7 @@ def _contacts(text: str, like: str) -> list:
 		return [rows[name] for name in names if name in rows]
 	return frappe.get_list(
 		"Contact",
-		or_filters={"full_name": ["like", like], "email_id": ["like", like], "mobile_no": ["like", like]}
-		if text
-		else None,
+		or_filters=buscar.or_filters("Contact", ["full_name", "email_id", "mobile_no"], text),
 		fields=fields,
 		order_by="modified desc",
 		limit_page_length=8,

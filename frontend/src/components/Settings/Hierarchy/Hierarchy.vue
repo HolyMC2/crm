@@ -347,6 +347,7 @@ import {
   toast,
 } from 'frappe-ui'
 import { computed, onMounted, ref } from 'vue'
+import { matchTokens } from '@/vendor/muelle-shell/contracts/search'
 
 const DOCTYPE = 'CRM Sales Hierarchy'
 
@@ -512,11 +513,7 @@ const tree = computed(() => {
 })
 
 function matchesFilters(node) {
-  const query = search.value.trim().toLowerCase()
-  const matchSearch =
-    !query ||
-    node.full_name?.toLowerCase().includes(query) ||
-    node.email?.toLowerCase().includes(query)
+  const matchSearch = matchTokens(search.value, node.full_name, node.email)
   const matchRole = roleFilter.value === 'All' || node.role === roleFilter.value
   return matchSearch && matchRole
 }

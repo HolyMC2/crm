@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/shell-contracts@0.21.0 (9a0d07a81470). DO NOT EDIT:
+// Vendored from muelle/workspace/packages/shell-contracts@0.22.0 (f971298c0831). DO NOT EDIT:
 // change the package, then run its scripts/vendor.mjs against this directory.
 export {
   RETURN_PREFIXES,
@@ -130,7 +130,7 @@ export {
   type UniversalShortcutId,
 } from './keyboard'
 export { SHELL_MESSAGES_ES_MX, format, esMx, type Translate } from './messages'
-export { matchTokens, normalize as normalizeSearch, tokens as searchTokens } from './search'
+export { matchTokens, normalize as normalizeSearch, searchPattern, tokens as searchTokens } from './search'
 export {
   DECK_SORTS,
   IRREVERSIBLE,

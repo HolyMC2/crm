@@ -26,6 +26,7 @@ from crm.bancos_words import (
 	root_word,
 	voucher_word,
 )
+from crm.utils import buscar
 from crm.utils.doctypes import doctype_exists
 
 CONTADOR = "erpnext_mexico_compliance"
@@ -838,13 +839,9 @@ def _bank_movements(bank, filtro, q, start, limit):
 		if amount is not None:
 			or_filters = [["deposit", "=", amount], ["withdrawal", "=", amount]]
 		else:
-			like = f"%{q}%"
-			or_filters = [
-				["description", "like", like],
-				["reference_number", "like", like],
-				["bank_party_name", "like", like],
-				["party", "like", like],
-			]
+			or_filters = buscar.or_filters(
+				"Bank Transaction", ["description", "reference_number", "bank_party_name", "party"], q
+			)
 	rows = frappe.get_list(
 		"Bank Transaction",
 		filters=filters,
@@ -951,8 +948,7 @@ def _book_movements(ledger, filtro, q, start, limit, bank=None):
 				["credit_in_account_currency", "=", amount],
 			]
 		else:
-			like = f"%{q}%"
-			or_filters = [["voucher_no", "like", like], ["party", "like", like], ["remarks", "like", like]]
+			or_filters = buscar.or_filters("GL Entry", ["voucher_no", "party", "remarks"], q)
 	return _ledger_rows(ledger, filters, or_filters, start, limit, natural=False)
 
 
@@ -1637,15 +1633,10 @@ def catalogo(company: str | None = None, parent: str | None = None, q: str = "")
 	fields = _account_fields()
 	q = (q or "").strip()
 	if q:
-		like = f"%{q}%"
 		rows = frappe.get_list(
 			"Account",
 			filters={"company": company, "disabled": 0},
-			or_filters=[
-				["account_name", "like", like],
-				["account_number", "like", like],
-				["name", "like", like],
-			],
+			or_filters=buscar.or_filters("Account", ["account_name", "account_number", "name"], q),
 			fields=fields,
 			order_by="lft asc",
 			limit_page_length=40,

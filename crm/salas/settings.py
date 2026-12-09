@@ -5,6 +5,7 @@ from frappe import _
 from frappe.utils import cint
 
 from crm.salas import rules
+from crm.utils import buscar
 
 DOCTYPE = "Salas Settings"
 CACHE_KEY = "crm_salas_settings"
@@ -316,7 +317,7 @@ def page():
 
 def candidates(query=""):
 	"""Record types the owner may add: doctypes they can read that can hold rooms, by label."""
-	query = (query or "").strip().lower()
+	query = (query or "").strip()
 	rows = frappe.get_all(
 		"DocType",
 		filters={"istable": 0, "issingle": 0, "is_virtual": 0},
@@ -329,7 +330,7 @@ def candidates(query=""):
 		if row.name in NEVER or row.name in taken:
 			continue
 		label = _(row.name)
-		if query and query not in label.lower() and query not in row.name.lower():
+		if not buscar.matches(query, label, row.name):
 			continue
 		if not frappe.has_permission(row.name, "read"):
 			continue

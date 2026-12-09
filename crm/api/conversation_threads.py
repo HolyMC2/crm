@@ -11,6 +11,7 @@ from frappe.utils.password import decrypt, encrypt
 
 from crm.api import conversations as control
 from crm.conversation_scope import assert_customer_peer
+from crm.utils import buscar
 
 MAX_PAGE = 50
 SCAN = 200
@@ -967,11 +968,13 @@ def list_operators(conversation: str, query: str | None = ""):
 	if _private_peer(doc.provider, doc.peer_id) or "transfer" not in _actions(doc)[0]:
 		control._deny()
 	query = control._text(query, 80, required=False)
-	candidates = frappe.db.sql(
-		"""SELECT name, full_name FROM `tabUser`
+	searched, values = buscar.sql(["name", "full_name"], query)
+	# every value is bound; the clause is buscar's own
+	candidates = frappe.db.sql(  # nosemgrep: frappe-sql-format-injection
+		f"""SELECT name, full_name FROM `tabUser`
         WHERE enabled=1 AND user_type='System User' AND name NOT IN ('Guest','Administrator')
-        AND (name LIKE %s OR full_name LIKE %s) ORDER BY full_name,name LIMIT 100""",
-		("%" + query + "%", "%" + query + "%"),
+        AND {searched} ORDER BY full_name,name LIMIT 100""",
+		values,
 		as_dict=True,
 	)
 	return [

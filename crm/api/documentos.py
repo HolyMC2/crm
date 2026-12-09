@@ -10,6 +10,7 @@ from frappe.model.workflow import get_workflow_name
 from frappe.utils import cint, cstr, flt, get_fullname, getdate, nowdate, strip_html
 
 from crm.api import documentos_pasos
+from crm.utils import buscar
 from crm.utils.doctypes import doctype_exists
 
 # The module each curated doctype lights in the shell. Order is the hub order.
@@ -604,7 +605,6 @@ def _search_filters(meta, display, search):
 	term = cstr(search).strip()[:MAX_SEARCH]
 	if not term:
 		return None
-	like = f"%{term}%"
 	fields = ["name", *display["title"]]
 	for key in ("customer_name", "supplier_name", "party_name", "title", "item_name"):
 		if meta.has_field(key) and key not in fields:
@@ -613,7 +613,7 @@ def _search_filters(meta, display, search):
 		for key in (f.strip() for f in meta.search_fields.split(",")):
 			if key and meta.has_field(key) and key not in fields:
 				fields.append(key)
-	return [[meta.name, field, "like", like] for field in fields[:8]]
+	return buscar.or_filters(meta.name, fields[:8], term)
 
 
 @frappe.whitelist()
@@ -1035,14 +1035,8 @@ def listable_doctypes():
 @frappe.whitelist()
 def doctypes(search: str | None = None):
 	"""«Todos los tipos»: document types the worker can read, by their Spanish name."""
-	from unidecode import unidecode
-
-	term = unidecode(cstr(search).strip().lower())[:MAX_SEARCH]
-	return [
-		row
-		for row in listable_doctypes()
-		if not term or term in unidecode(row["label"].lower()) or term in row["doctype"].lower()
-	][:60]
+	term = cstr(search).strip()[:MAX_SEARCH]
+	return [row for row in listable_doctypes() if buscar.matches(term, row["label"], row["doctype"])][:60]
 
 
 def _person(user):
@@ -2666,7 +2660,7 @@ def people(search: str | None = None, limit: int | str = 20):
 		_no_perm()
 	term = cstr(search).strip()[:MAX_SEARCH]
 	filters = {"enabled": 1, "user_type": "System User", "name": ["not in", ["Administrator", "Guest"]]}
-	or_filters = {"full_name": ["like", f"%{term}%"], "name": ["like", f"%{term}%"]} if term else None
+	or_filters = buscar.or_filters("User", ["full_name", "name"], term)
 	found = frappe.get_all(
 		"User",
 		filters=filters,
@@ -2752,10 +2746,10 @@ def tag_suggestions(doctype: str, search: str | None = None, limit: int | str = 
 	term = cstr(search).strip().lower()[:MAX_SEARCH]
 	limit = max(1, min(cint(limit) or 12, 30))
 	used = frappe.get_all("Tag Link", filters={"document_type": doctype}, pluck="tag", limit=500)
-	out = [t for t, _n in Counter(t for t in used if t).most_common() if term in t.lower()]
+	out = [t for t, _n in Counter(t for t in used if t).most_common() if buscar.matches(term, t)]
 	if term and len(out) < limit:
 		for value in frappe.get_all(
-			"Tag", filters={"name": ["like", f"%{term}%"]}, pluck="name", limit=limit
+			"Tag", filters=buscar.filters("Tag", ["name"], term), pluck="name", limit=limit
 		):
 			if value not in out:
 				out.append(value)

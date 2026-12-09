@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/shell-contracts@0.21.0 (9a0d07a81470). DO NOT EDIT:
+// Vendored from muelle/workspace/packages/shell-contracts@0.22.0 (f971298c0831). DO NOT EDIT:
 // change the package, then run its scripts/vendor.mjs against this directory.
 // A decision card's view model, the same in every shell (0.21.0): the crm deck and
 // chat, Taller's assistant and POS (which draws it with Vuetify) read a card from

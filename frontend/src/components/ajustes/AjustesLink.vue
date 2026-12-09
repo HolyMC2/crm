@@ -105,11 +105,11 @@ import { identityPrefill } from '@/utils/contactos'
 import {
   UOM_ES,
   createdLink,
-  fold,
   linkLabel,
   loadLinkTitle,
   partyOfLink,
 } from './ajustes'
+import { matchTokens } from '@/vendor/muelle-shell/contracts/search'
 
 // Contactos' «Nuevo contacto», on the first «Crear cliente» only.
 const IdentityEditor = defineAsyncComponent(
@@ -253,10 +253,11 @@ async function search() {
 // «caja» finds «Box»: the units' Spanish names are searched here too.
 function withSpanishUnits(rows) {
   if (props.doctype !== 'UOM' || !query.value) return rows
-  const q = fold(query.value)
   const seen = new Set(rows.map((row) => row.value))
   const extra = Object.entries(UOM_ES)
-    .filter(([value, label]) => fold(label).includes(q) && !seen.has(value))
+    .filter(
+      ([value, label]) => matchTokens(query.value, label) && !seen.has(value),
+    )
     .map(([value]) => ({ value }))
   return [...extra, ...rows]
 }

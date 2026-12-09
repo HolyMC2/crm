@@ -9,6 +9,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, get_fullname, getdate, strip_html, today
 
+from crm.utils import buscar
 from crm.utils.doctypes import doctype_exists
 
 MANAGER = "System Manager"
@@ -579,11 +580,13 @@ def _tipos(search=""):
 	if search:
 		found = frappe.get_all(
 			"DocType",
-			filters={"istable": 0, "issingle": 0, "is_virtual": 0, "name": ["like", f"%{search}%"]},
+			filters=buscar.filters(
+				"DocType", ["name"], search, {"istable": 0, "issingle": 0, "is_virtual": 0}
+			),
 			pluck="name",
 			limit=30,
 		)
-		names = [n for n in names if search in n.lower() or search in etiqueta(n).lower()] + [
+		names = [n for n in names if buscar.matches(search, n, etiqueta(n))] + [
 			n for n in found if n not in names
 		]
 	for doctype in names:

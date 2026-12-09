@@ -761,3 +761,81 @@ class TestIncomingEmailCaptureGuard(TestCase):
 		self.capture(self.doc)
 		self.frappe.new_doc.assert_not_called()
 		self.doc.save.assert_not_called()
+
+
+class TestBuscar(UnitTestCase):
+	"""The shell's search rule on the server (crm/utils/buscar.py): words in any order, or a pattern between slashes."""
+
+	def test_words_and_slashes(self):
+		from crm.utils import buscar
+
+		self.assertTrue(buscar.matches("pan sm a05", "Pantalla SM A05 ORI"))
+		self.assertTrue(buscar.matches("a05 pantalla", "Pantalla SM A05 ORI"))
+		self.assertTrue(buscar.matches("bateria", "x", "Batería Moto"))
+		self.assertFalse(buscar.matches("pan sm a06", "Pantalla SM A05 ORI"))
+		self.assertTrue(buscar.matches("", "anything"))
+		self.assertTrue(buscar.matches("/^pantalla .*a05 /", "Pantalla SM A05 ORI"))
+		self.assertFalse(buscar.matches("/^pantalla .*a05 /", "Pantalla SM A05S ORI"))
+		for words in ("a04/a05", "/crm/deals", "//", "/a0[4/"):
+			self.assertIsNone(buscar.regex_of(words), words)
+		self.assertEqual(buscar.words("pan de sm"), ["pan", "sm"])
+		self.assertEqual(buscar.in_order("pan sm a05"), "pan%sm%a05")
+		self.assertEqual(buscar.in_order("MOD00016"), "MOD00016")
+
+	def test_sql(self):
+		from crm.utils import buscar
+
+		clause, values = buscar.sql(["name", "full_name"], "ana 50%")
+		self.assertEqual(
+			clause,
+			"(name LIKE %(q0)s OR full_name LIKE %(q0)s) AND (name LIKE %(q1)s OR full_name LIKE %(q1)s)",
+		)
+		self.assertEqual(values, {"q0": "%ana%", "q1": "%50\\%%"})
+		clause, values = buscar.sql(["name"], "/^bateria/")
+		self.assertEqual(clause, "(name REGEXP %(q_re)s)")
+		self.assertEqual(values, {"q_re": "^b[aáàâä]t[eéèêë]r[iíìîï][aáàâä]"})
+		self.assertEqual(buscar.sql(["name"], " "), ("1=1", {}))
+		self.assertEqual(buscar.sql_pattern("a0[a-e]{2}\\d"), "[aáàâä]0[a-e]{2}\\d")
+
+
+class TestBuscarSite(IntegrationTestCase):
+	"""The rule through frappe.get_list and Desk's link search, on users."""
+
+	def test_get_list_and_link_search(self):
+		from crm.utils import buscar
+
+		token = frappe.generate_hash(length=6).lower()
+		email = f"busca-{token}@example.com"
+		user = frappe.get_doc(
+			{
+				"doctype": "User",
+				"email": email,
+				"first_name": "Teresa Rubí",
+				"last_name": f"Coronado {token}",
+				"send_welcome_email": 0,
+			}
+		)
+		user.append("roles", {"role": "Sales User"})
+		user.insert(ignore_permissions=True)
+		self.addCleanup(frappe.delete_doc, "User", user.name, force=True, ignore_permissions=True)
+
+		def found(q):
+			return frappe.get_all(
+				"User", or_filters=buscar.or_filters("User", ["full_name", "name"], q), pluck="name"
+			)
+
+		self.assertIn(email, found(f"{token} teresa"))
+		self.assertIn(email, found(f"/^teresa rubi coronado {token}$/"))
+		self.assertNotIn(email, found(f"{token} jessica"))
+		self.assertEqual(
+			frappe.get_all(
+				"User",
+				filters=buscar.filters("User", ["full_name"], f"ter cor {token}", {"name": email}),
+				pluck="name",
+			),
+			[email],
+		)
+		links = buscar.search_link("User", f"tere coro {token}")
+		self.assertIn(email, [row["value"] for row in links])
+		links = buscar.search_link("User", f"/^busca-{token}@/")
+		self.assertIn(email, [row["value"] for row in links])

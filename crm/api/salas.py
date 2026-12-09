@@ -6,6 +6,7 @@ import frappe
 from frappe import _
 
 from crm.salas import access, messages, outside, rooms, settings
+from crm.utils import buscar
 
 
 def _staff():
@@ -170,7 +171,7 @@ def people(room: str, q: str = ""):
 	row = access.require_read(room)
 	q = (q or "").strip()
 	filters = {"enabled": 1, "user_type": "System User", "name": ("not in", ["Administrator", "Guest"])}
-	or_filters = {"full_name": ("like", f"%{q}%"), "name": ("like", f"%{q}%")} if q else None
+	or_filters = buscar.or_filters("User", ["full_name", "name"], q)
 	rows = frappe.get_all(
 		"User",
 		filters=filters,

@@ -68,6 +68,7 @@ import { useBroadcast } from '@/composables/useBroadcast'
 import { createListResource } from 'frappe-ui'
 import { TextEditor } from '@/components/Controls/lazyTextEditor'
 import { ref, computed, nextTick, watch, onMounted } from 'vue'
+import { matchTokens } from '@/vendor/muelle-shell/contracts/search'
 
 const props = defineProps({
   doctype: { type: String, default: '' },
@@ -122,12 +123,9 @@ onMounted(() => {
 
 const filteredTemplates = computed(() => {
   return (
-    templates.data?.filter((template) => {
-      return (
-        template.name.toLowerCase().includes(search.value.toLowerCase()) ||
-        template.subject.toLowerCase().includes(search.value.toLowerCase())
-      )
-    }) ?? []
+    templates.data?.filter((template) =>
+      matchTokens(search.value, template.name, template.subject),
+    ) ?? []
   )
 })
 

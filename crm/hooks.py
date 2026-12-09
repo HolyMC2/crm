@@ -406,9 +406,10 @@ before_tests = "crm.tests.before_tests"
 # Overriding Methods
 # ------------------------------
 #
-# override_whitelisted_methods = {
-# "frappe.desk.doctype.event.event.get_events": "crm.event.get_events"
-# }
+# Every Link field and picker reads the words in the order typed («pan sm a05»).
+override_whitelisted_methods = {
+	"frappe.desk.search.search_link": "crm.utils.buscar.search_link",
+}
 #
 # each overriding function accepts a `data` argument;
 # generated from the base implementation of the doctype dashboard,

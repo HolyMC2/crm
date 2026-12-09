@@ -18,20 +18,10 @@ const hay = (row) =>
     .filter(Boolean)
     .join(' ')
 
-/** The search box: words in any order («a17 latin»), or a pattern between slashes («/a1[67]/», «/iphone 1[3-5] pro/»), case and accents aside. */
+/** The search box: words in any order («a17 latin»), or a pattern between slashes («/a1[67]/», «/iphone 1[3-5] pro/»), case and accents aside (the shell's matchTokens). */
 export function searchMatcher(query) {
   const q = String(query || '').trim()
   if (!q) return () => true
-  const pattern = q.match(/^\/(.+)\/([a-z]*)$/u)
-  if (pattern) {
-    try {
-      const re = new RegExp(fold(pattern[1]), 'iu')
-      return (row) => re.test(fold(hay(row)))
-    } catch {
-      // not a pattern after all: the words inside the slashes
-      return (row) => matchTokens(pattern[1], hay(row))
-    }
-  }
   return (row) => matchTokens(q, hay(row))
 }
 

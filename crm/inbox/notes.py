@@ -7,6 +7,7 @@ from frappe import _
 from frappe.utils import escape_html, strip_html
 
 from crm.inbox import insert_private, run_command
+from crm.utils import buscar
 
 NOTE = "CRM Conversation Note"
 RECORD_NOTE = "FCRM Note"
@@ -147,11 +148,13 @@ def mentionable(name, query=""):
 	if threads._private_peer(doc.provider, doc.peer_id):
 		control._deny()
 	query = control._text(query, 80, required=False)
-	candidates = frappe.db.sql(
-		"""SELECT name, full_name FROM `tabUser`
-		WHERE enabled=1 AND user_type='System User' AND name NOT IN ('Guest','Administrator', %s)
-		AND (name LIKE %s OR full_name LIKE %s) ORDER BY full_name, name LIMIT 100""",
-		(frappe.session.user, "%" + query + "%", "%" + query + "%"),
+	searched, values = buscar.sql(["name", "full_name"], query)
+	# every value is bound; the clause is buscar's own
+	candidates = frappe.db.sql(  # nosemgrep: frappe-sql-format-injection
+		f"""SELECT name, full_name FROM `tabUser`
+		WHERE enabled=1 AND user_type='System User' AND name NOT IN ('Guest','Administrator', %(me)s)
+		AND {searched} ORDER BY full_name, name LIMIT 100""",
+		{"me": frappe.session.user, **values},
 		as_dict=True,
 	)
 	return [

@@ -157,6 +157,7 @@ import { ref, computed, inject } from 'vue'
 import { ConfirmDelete } from '../../../utils'
 import LucideEllipsis from '~icons/lucide/ellipsis'
 import LucideCopy from '~icons/lucide/copy'
+import { matchTokens } from '@/vendor/muelle-shell/contracts/search'
 
 const emit = defineEmits(['updateStep'])
 
@@ -171,10 +172,8 @@ const confirmDelete = ref(false)
 const templatesList = computed(() => {
   let list = templates.data || []
   if (search.value) {
-    list = list.filter(
-      (template) =>
-        template.name.toLowerCase().includes(search.value.toLowerCase()) ||
-        template.subject.toLowerCase().includes(search.value.toLowerCase()),
+    list = list.filter((template) =>
+      matchTokens(search.value, template.name, template.subject),
     )
   }
   if (currentDoctype.value !== 'All') {

@@ -3,6 +3,8 @@
 import frappe
 from frappe.utils import cint, get_url, strip_html
 
+from crm.utils import buscar
+
 ARTICLE = "Help Article"
 MAX_RESULTS = 10
 SCAN = 500
@@ -12,7 +14,6 @@ def search_help(query="", limit=MAX_RESULTS):
 	"""Published articles whose title or text holds every word of the query, newest first."""
 	if not frappe.db.exists("DocType", ARTICLE):
 		return []
-	needles = [w.casefold() for w in (query or "").split()][:5]
 	size = min(max(cint(limit), 1), MAX_RESULTS)
 	found = []
 	for row in frappe.get_all(
@@ -24,8 +25,7 @@ def search_help(query="", limit=MAX_RESULTS):
 		ignore_permissions=True,
 	):
 		text = " ".join(strip_html(row.content or "").split())
-		haystack = f"{row.title} {text}".casefold()
-		if all(n in haystack for n in needles):
+		if buscar.matches(query, row.title, text):
 			found.append(
 				{
 					"name": row.name,

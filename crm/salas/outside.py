@@ -8,6 +8,7 @@ from frappe import _
 from frappe.utils import cint, cstr, now_datetime
 
 from crm.salas import access, rooms, rules, settings
+from crm.utils import buscar
 
 MEMBER = access.MEMBER
 MESSAGE = access.MESSAGE
@@ -278,32 +279,23 @@ def candidates(room, query="", user=None):
 			fields=["party_doctype", "party_name"],
 		)
 	}
-	like = f"%{query}%"
 	searches = {
-		"Supplier": (
-			{"disabled": 0},
-			{"supplier_name": ("like", like), "name": ("like", like)},
-			"supplier_name",
-		),
-		"Contact": (
-			{"user": ("is", "not set")},
-			{"full_name": ("like", like), "company_name": ("like", like)},
-			"full_name",
-		),
+		"Supplier": ({"disabled": 0}, ("supplier_name", "name"), "supplier_name"),
+		"Contact": ({"user": ("is", "not set")}, ("full_name", "company_name"), "full_name"),
 		"Employee": (
 			{"status": "Active", "user_id": ("is", "not set")},
-			{"employee_name": ("like", like), "name": ("like", like)},
+			("employee_name", "name"),
 			"employee_name",
 		),
 	}
 	out = []
-	for kind, (filters, or_filters, label) in searches.items():
+	for kind, (filters, searched, label) in searches.items():
 		if not on(kind) or not frappe.has_permission(kind, "read", user=user):
 			continue
 		found = frappe.get_list(
 			kind,
 			filters=filters,
-			or_filters=or_filters if query else None,
+			or_filters=buscar.or_filters(kind, searched, query),
 			fields=["name", label],
 			order_by=f"{label} asc",
 			limit=8,

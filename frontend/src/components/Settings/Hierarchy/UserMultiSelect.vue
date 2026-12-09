@@ -70,6 +70,7 @@
 import { Avatar, LoadingIndicator, TextInput } from 'frappe-ui'
 import { computed, ref } from 'vue'
 import CheckIcon from '@/components/Icons/CheckIcon.vue'
+import { matchTokens } from '@/vendor/muelle-shell/contracts/search'
 const props = defineProps({
   showMail: { type: Boolean, default: false },
   candidates: { type: Array, default: () => [] },
@@ -81,12 +82,9 @@ const selected = defineModel({ type: Array, default: () => [] })
 const query = ref('')
 
 const filtered = computed(() => {
-  const qry = query.value.trim().toLowerCase()
-  if (!qry) return props.candidates
-  return props.candidates.filter(
-    (user) =>
-      user.full_name?.toLowerCase().includes(qry) ||
-      user.email?.toLowerCase().includes(qry),
+  if (!query.value.trim()) return props.candidates
+  return props.candidates.filter((user) =>
+    matchTokens(query.value, user.full_name, user.email),
   )
 })
 

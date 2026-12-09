@@ -1,3 +1,4 @@
+import { matchTokens } from '@/vendor/muelle-shell/contracts/search'
 // «Importar del teléfono»: the contacts a phone exported (.vcf) that Contactos
 // does not have yet. The server (doco.contactos.api.import_preview) reads the
 // file and leaves out known numbers; the owner chooses Cliente, Otro or No for
@@ -69,12 +70,7 @@ export function filterRows(rows, query) {
   const qDigits = digits(q)
   return (rows || []).filter(
     (row) =>
-      String(row.name || '')
-        .toLowerCase()
-        .includes(q) ||
-      String(row.org || '')
-        .toLowerCase()
-        .includes(q) ||
+      matchTokens(q, row.name, row.org) ||
       (qDigits.length >= 3 &&
         (row.numbers || []).some((number) => digits(number).includes(qDigits))),
   )

@@ -10,6 +10,7 @@ from frappe import _
 from frappe.utils import cint, cstr, escape_html, flt, get_fullname, strip_html
 
 from crm.api import documentos
+from crm.utils import buscar as busca
 
 # How each curated doctype is named in a subject line and on a summary card (worker words).
 NOMBRES = {
@@ -1025,16 +1026,10 @@ def bandeja(
 	}
 	if cuenta:
 		filters["email_account"] = cuenta
-	or_filters = None
 	term = cstr(buscar).strip()[: documentos.MAX_SEARCH]
-	if term:
-		like = f"%{term}%"
-		or_filters = {
-			"subject": ["like", like],
-			"sender": ["like", like],
-			"recipients": ["like", like],
-			"sender_full_name": ["like", like],
-		}
+	or_filters = busca.or_filters(
+		"Communication", ["subject", "sender", "recipients", "sender_full_name"], term
+	)
 	window = frappe.get_list(
 		"Communication",
 		filters=filters,

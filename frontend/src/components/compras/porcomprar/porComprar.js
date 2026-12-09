@@ -1,4 +1,5 @@
 import { comprasApi, money, qty } from '@/composables/useCompras'
+import { matchTokens } from '@/vendor/muelle-shell/contracts/search'
 
 // Compras › Por comprar: Muelle proposes what to buy (doco
 // workspaces/por_comprar.py). The server reads; this file groups its lines by
@@ -153,7 +154,6 @@ export function blocksOf(
   const labels = new Map((queue.suppliers || []).map((s) => [s.supplier, s]))
   const drafts = new Map((queue.drafts || []).map((d) => [d.supplier, d]))
   const noMoney = Boolean(queue.quantities_only)
-  const needle = folded(search).trim()
   const lines = [...(queue.lines || [])]
   // a product hidden on this screen keeps its place until the next visit
   for (const gone of struck)
@@ -168,14 +168,15 @@ export function blocksOf(
     const supplier = offer?.supplier || ''
     return { line, rank, offer, supplier }
   })
-  const shown = needle
+  const shown = String(search || '').trim()
     ? entries.filter((e) =>
-        [
+        matchTokens(
+          search,
           e.line.item,
           e.line.item_name,
           e.supplier,
           labels.get(e.supplier)?.label,
-        ].some((text) => folded(text).includes(needle)),
+        ),
       )
     : entries
   const bySupplier = new Map()

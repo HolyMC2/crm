@@ -3,6 +3,7 @@ from frappe import _
 from frappe.model import get_permitted_fields
 
 from crm.permissions.activity_history import _fields
+from crm.utils import buscar
 
 
 def validate(doc, method):
@@ -153,11 +154,8 @@ def search_emails(txt: str):
 	if meta.get("fields", {"fieldname": "disabled", "fieldtype": "Check"}):
 		filters.append([doctype, "disabled", "!=", 1])
 
-	or_filters = []
 	search_fields = ["full_name", "email_id", "name"]
-	if txt:
-		for f in search_fields:
-			or_filters.append([doctype, f.strip(), "like", f"%{txt}%"])
+	or_filters = buscar.or_filters(doctype, search_fields, txt)
 
 	results = frappe.get_list(
 		doctype,

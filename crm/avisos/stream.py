@@ -8,6 +8,7 @@ from frappe import _
 from frappe.utils import add_days, cint, get_datetime, now_datetime
 
 from crm.avisos import kinds, resolve
+from crm.utils import buscar
 
 PREFS_DEFAULT = "muelle_avisos_prefs"
 UNREAD_LIMIT = 1000
@@ -362,10 +363,9 @@ def _matches(group, category, q):
 	if category not in (None, "", "all") and group["category"] != category:
 		return False
 	if q:
-		haystack = " ".join(
-			str(group.get(field) or "") for field in ("title", "body", "docname", "doctype")
-		).lower()
-		return all(term in haystack for term in q.lower().split())
+		return buscar.matches(
+			q, *(str(group.get(field) or "") for field in ("title", "body", "docname", "doctype"))
+		)
 	return True
 
 

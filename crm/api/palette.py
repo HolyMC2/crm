@@ -5,6 +5,8 @@ import re
 import frappe
 from frappe import _
 
+from crm.utils import buscar
+
 LIMIT = 5
 SCAN = 60
 # Text a seller types to find a deal; all are plain Data columns on CRM Deal.
@@ -56,7 +58,11 @@ def _candidates(q):
 	fields = [field for field in TEXT_FIELDS if _has_column("CRM Deal", field)]
 	haystack = "concat_ws(' ', {})".format(", ".join(f"`tabCRM Deal`.`{field}`" for field in fields))
 	word_clauses = []
-	for index, word in enumerate(_words(q)):
+	regex = buscar.regex_of(q)
+	if regex:
+		params["re"] = buscar.sql_pattern(regex)
+		clauses.append(f"{haystack} regexp %(re)s")
+	for index, word in enumerate([] if regex else _words(q)):
 		params[f"w{index}"] = "%" + word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 		word_clauses.append(f"{haystack} like %(w{index})s")
 	if word_clauses:

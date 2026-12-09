@@ -71,6 +71,7 @@
 import { createListResource } from 'frappe-ui'
 import { TextEditor } from '@/components/Controls/lazyTextEditor'
 import { ref, computed, nextTick, watch } from 'vue'
+import { matchTokens } from '@/vendor/muelle-shell/contracts/search'
 
 const props = defineProps({
   doctype: { type: String, default: '' },
@@ -105,9 +106,9 @@ watch(
 
 const filteredTemplates = computed(() => {
   return (
-    templates.data?.filter((template) => {
-      return template.name.toLowerCase().includes(search.value.toLowerCase())
-    }) ?? []
+    templates.data?.filter((template) =>
+      matchTokens(search.value, template.name),
+    ) ?? []
   )
 })
 

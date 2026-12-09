@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/shell-contracts@0.21.0 (9a0d07a81470). DO NOT EDIT:
+// Vendored from muelle/workspace/packages/shell-contracts@0.22.0 (f971298c0831). DO NOT EDIT:
 // change the package, then run its scripts/vendor.mjs against this directory.
 // One keyboard map for every Muelle surface (spec §3.3, §8.2, and the Muelle
 // keyboard standard of 2026-10-10, see README «Keyboard standard»): the same key

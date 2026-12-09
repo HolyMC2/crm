@@ -2,6 +2,15 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-09 — Every search box: the words in any order, or a pattern between slashes (lane buscar-patron, with muelle, doco, taller and posawesome; not deployed)
+
+- **Why:** Marco 12-09: «all searchbars should have regex». The capture review's «Buscar artículo» found nothing for «pan sm a05» (the item is «Pantalla SM A05 ORI»): most server searches looked for the typed text in one piece.
+- **Server rule** (`crm/utils/buscar.py`, the twin of the shell's `matchTokens` and doco's `docoutils/search.py`): every word, any order, a piece of one field, capitals and accents aside, «%» and «_» literal; a query between slashes is a regular expression (MariaDB REGEXP, vowels open to their accents). `or_filters`/`filters`/`criterion` for `frappe.get_list` (one condition, so an AND of the words over an OR of the fields), `sql` for raw SQL, `matches` in Python. Used by Documentos (list, counts, facets, «Todos los tipos», people, tags), Bancos (movements, ledger, catalogue), Correo, Agenda people, Salas (people, outside candidates, record types), prospects, scripts, contact emails, conversation operators and note mentions, deal palette (pattern), Avisos, help articles, automation types and the Desk-reach lists.
+- **Link fields:** `hooks.override_whitelisted_methods` sends `frappe.desk.search.search_link` (every Desk Link field and SPA picker) through `buscar.search_link`: the words in the order typed first, then the rows of the longest word filtered by every word, so «tere coro» finds Teresa across her first and last name; a pattern reads the rows of its longest literal.
+- **SPA:** the boxes that filtered by hand use `matchTokens` (email templates, WhatsApp templates, lead sync sources, hierarchy, user and email pickers, archivos mappings, units in AjustesLink, settings search, Por comprar, contact import); Surtido's own pattern code goes (the rule now has it); the local product index (Ctrl+K) keeps the matching products in its order for a pattern.
+- **Tests:** `test_utils.TestBuscar` and `TestBuscarSite` (get_list, link search with words across fields and a pattern); site modules test_utils, test_documentos, test_salas, test_bancos, test_correo, test_avisos, test_inbox green on a full-retail lease; all 169 SPA spec files green.
+- **Rollback:** revert; nothing migrates.
+
 ## 2026-12-08 — Slop diet (lane slop-crm; no behaviour change)
 
 - **Docs:** 74 docs nothing reads are gone, and so is `coordination/` (session logs, screenshots and one-off checks from 2026-09); git history keeps them. Kept: README, AGENTS, CHANGELOG, `.pi/` (pi loads it) and the docs code, CI or another repo reads.

@@ -168,6 +168,7 @@ import {
   viaTheme,
 } from '@/utils/archivosConectores'
 import LucideDownload from '~icons/lucide/download'
+import { matchTokens } from '@/vendor/muelle-shell/contracts/search'
 
 const props = defineProps({
   name: { type: String, required: true },
@@ -224,16 +225,7 @@ watch(() => props.maps, copyRows, { immediate: true })
 watch(() => props.catalog, addCatalog)
 
 function matches(row) {
-  const q = search.value.trim().toLowerCase()
-  return (
-    !q ||
-    String(row.remote_name || '')
-      .toLowerCase()
-      .includes(q) ||
-    String(row.party || '')
-      .toLowerCase()
-      .includes(q)
-  )
+  return matchTokens(search.value, row.remote_name, row.party)
 }
 const correspondents = computed(() =>
   rows.value.filter((r) => r.map_type === 'Correspondent' && matches(r)),

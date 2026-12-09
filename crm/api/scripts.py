@@ -11,6 +11,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, get_fullname
 
+from crm.utils import buscar as busca
+
 TIPOS = {"servidor": "Server Script", "cliente": "Client Script", "campos": "Custom Field"}
 MAX_PAGE = 100
 MAX_CODE = 200_000
@@ -263,7 +265,7 @@ def lista(tipo: str, buscar: str | None = None, inicio: int | str = 0, limite: i
 		return _codigo().lista(buscar, inicio, limite)
 	doctype = _doctype(tipo)
 	term = cstr(buscar).strip()[:140]
-	or_filters = {f: ["like", f"%{term}%"] for f in SEARCH[tipo]} if term else None
+	or_filters = busca.or_filters(doctype, SEARCH[tipo], term)
 	start = max(0, cint(inicio))
 	page = max(1, min(cint(limite) or 50, MAX_PAGE))
 	rows = frappe.get_list(

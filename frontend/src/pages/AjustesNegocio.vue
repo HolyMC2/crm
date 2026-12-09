@@ -344,6 +344,7 @@ import { errorText } from '@/utils/errorText'
 import { scrollWithin } from '@/utils/scrollWithin'
 import { applyShellAppearance } from '@/utils/shellAppearance'
 import { loadShell } from '@/composables/muelleShell'
+import { matchTokens } from '@/vendor/muelle-shell/contracts/search'
 
 const API = 'crm.api.business_settings.'
 const route = useRoute()
@@ -377,15 +378,9 @@ const searchOpen = ref(false)
 const showAll = ref(false)
 const busy = reactive(new Set())
 
-const words = (text) =>
-  String(text || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-const matches = (row) => {
-  const needle = words(query.value.trim())
-  if (!needle) return true
-  return words(
+const matches = (row) =>
+  matchTokens(
+    query.value,
     [
       row.label,
       row.help,
@@ -394,8 +389,7 @@ const matches = (row) => {
       row.doctype_label,
       ...(row.options || []).map((option) => option.label),
     ].join(' '),
-  ).includes(needle)
-}
+  )
 
 const shownAreas = computed(() =>
   (state.value?.areas || [])
