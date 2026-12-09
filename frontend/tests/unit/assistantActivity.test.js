@@ -372,7 +372,12 @@ describe('assistantActivity', () => {
                 elapsed_ms: 1800,
                 stage_elapsed_ms: 1200,
               },
-              { seq: 4, phase: 'completed', status: 'completed', elapsed_ms: 4200 },
+              {
+                seq: 4,
+                phase: 'completed',
+                status: 'completed',
+                elapsed_ms: 4200,
+              },
             ],
           },
         },

@@ -144,9 +144,7 @@ const panelId = `assistant-work-${useId()}`
 
 // The answer's receipt: the history row's usage, or the live one the socket
 // published for this turn (turn_id == its mid owner).
-const receipt = computed(
-  () => props.usage || work.usage[props.turnId] || null,
-)
+const receipt = computed(() => props.usage || work.usage[props.turnId] || null)
 // The live turn from the socket; after a reload its 6-hour activity cache may
 // have expired, so fall back to the steps the receipt itself carries
 // (Asistente Uso `steps_json`) before giving up on unfolding.

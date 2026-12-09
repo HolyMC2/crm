@@ -2,6 +2,14 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-09 — «Pregúntale a Muelle» opens about the record on screen (lane asistente-ficha-y-pasos, with doco; not deployed)
+
+- **Why:** Marco 12-09, with Bill ACC-PINV-2026-00053 open: he asked «¿Esta factura, al registrarla, cambiará el stock o solo marcará el pago?» and the bot answered about a different draft bill. The record pages never told the assistant which bill/order they were on, so the composer's chip said only «About: Gastos» and the bot guessed.
+- **Change:** `recordKit.js` registers the record it shows with the assistant (`useAssistantContext`), so the sheet sends its `doctype` and `name` and the reply is about that exact document. Covers the pages on the shared kit: Compra orden, Compra solicitud, Gasto factura and any other `useRecordKit` page.
+- **Also:** a turn's steps stay folded under its answer after a reload (`AssistantWork.vue` falls back to the steps the doco usage receipt keeps), so «Trabajó … en N pasos» still unfolds once the 6-hour activity cache is gone.
+- **Tests:** `assistantActivity.test.js` (+1: a reloaded answer unfolds from the receipt's steps) and `assistant.test.js` green (136); record-kit, Gastos and Compra orden specs green.
+- **Rollback:** revert; nothing migrates.
+
 ## 2026-12-09 — Every search box: the words in any order, or a pattern between slashes (lane buscar-patron, with muelle, doco, taller and posawesome; not deployed)
 
 - **Why:** Marco 12-09: «all searchbars should have regex». The capture review's «Buscar artículo» found nothing for «pan sm a05» (the item is «Pantalla SM A05 ORI»): most server searches looked for the typed text in one piece.
