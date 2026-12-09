@@ -337,6 +337,59 @@ describe('assistantActivity', () => {
       app.unmount()
     })
 
+    it('unfolds a reloaded answer from the steps kept in its receipt', async () => {
+      assistant.loaded = true
+      assistant.messages = [
+        { id: 'q', role: 'user', text: '¿Qué debe Ana?' },
+        {
+          id: 'm1',
+          mid: 'm1',
+          role: 'bot',
+          text: 'Ana debe $775.',
+          turnId: 'T9',
+          // the 6-hour activity cache has none of T9: only the receipt does
+          usage: {
+            turn_id: 'T9',
+            calls: 2,
+            total_tokens: 800,
+            complete: true,
+            latency_ms: 4200,
+            steps: [
+              { seq: 1, phase: 'preparing', status: 'running', elapsed_ms: 0 },
+              {
+                seq: 2,
+                phase: 'tool',
+                status: 'running',
+                tool: 'query_business',
+                detail: 'Revisando las ventas',
+                elapsed_ms: 900,
+              },
+              {
+                seq: 3,
+                phase: 'tool',
+                status: 'completed',
+                tool: 'query_business',
+                elapsed_ms: 1800,
+                stage_elapsed_ms: 1200,
+              },
+              { seq: 4, phase: 'completed', status: 'completed', elapsed_ms: 4200 },
+            ],
+          },
+        },
+      ]
+      const { el, app } = mount(AssistantLog, {})
+      await nextTick()
+      const summary = el.querySelector('[data-testid="assistant-work"]')
+      expect(summary.textContent).toContain('Worked for 4.2 s')
+      expect(work.turns.T9).toBeUndefined()
+      summary.querySelector('button').click()
+      await nextTick()
+      const steps = el.querySelector('[data-testid="assistant-steps"]')
+      expect(steps.textContent).toContain('Revisando las ventas')
+      expect(steps.textContent).toContain('query_business')
+      app.unmount()
+    })
+
     it('brings back a step the socket lost, once, and waits for one that is only late', async () => {
       vi.useFakeTimers()
       try {

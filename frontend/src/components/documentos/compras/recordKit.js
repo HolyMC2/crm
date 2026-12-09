@@ -28,6 +28,7 @@ import {
 } from '@/documentos/tools'
 import { feminineNoun, kindLabel } from '@/utils/display'
 import { provideSalaRecord } from '@/salas/record'
+import { useAssistantContext } from '@/components/assistant/screenContext'
 
 // Packages that land on their own (same discovery as DocumentoRecord).
 const AVISAME = import.meta.glob('../avisame.js')
@@ -68,6 +69,14 @@ export function useRecordKit(
     who.value ? `${kind} de ${who.value}` : kind,
   )
   const link = computed(() => shellUrl(route.path))
+
+  // «Pregúntale a Muelle» opens about THIS record: the sheet sends its
+  // doctype and name, never just the screen's title (a bill is not «Gastos»).
+  useAssistantContext(() =>
+    recordName.value && recordName.value !== 'nuevo'
+      ? { doctype, name: recordName.value, title: scopeTitle.value }
+      : null,
+  )
 
   const stages = computed(() =>
     record.value && profile.value?.stages

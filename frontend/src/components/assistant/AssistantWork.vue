@@ -120,6 +120,7 @@ import {
   numberText,
   shuffledPhrases,
   stepsOf,
+  turnFromSteps,
   work,
 } from './assistantActivity'
 
@@ -141,13 +142,23 @@ const PHRASE_MS = 3200
 
 const panelId = `assistant-work-${useId()}`
 
-const turn = computed(() =>
-  props.live ? liveTurn() : work.turns[props.turnId] || null,
-)
-const model = computed(() => stepsOf(turn.value))
+// The answer's receipt: the history row's usage, or the live one the socket
+// published for this turn (turn_id == its mid owner).
 const receipt = computed(
-  () => props.usage || work.usage[turn.value?.id || props.turnId] || null,
+  () => props.usage || work.usage[props.turnId] || null,
 )
+// The live turn from the socket; after a reload its 6-hour activity cache may
+// have expired, so fall back to the steps the receipt itself carries
+// (Asistente Uso `steps_json`) before giving up on unfolding.
+const turn = computed(() => {
+  if (props.live) return liveTurn()
+  return (
+    work.turns[props.turnId] ||
+    turnFromSteps(props.turnId, receipt.value?.steps) ||
+    null
+  )
+})
+const model = computed(() => stepsOf(turn.value))
 
 // lands, so the answer is what the person reads first (on a phone the open
 // list pushed it below the fold); an answer's steps stay as the person left

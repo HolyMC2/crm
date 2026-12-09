@@ -138,6 +138,31 @@ export function liveTurn() {
 
 const KIND = { preparing: 'prepare', model: 'model', tool: 'tool' }
 
+/** A usage receipt's stored steps (Asistente Uso `steps_json`, doco usage._steps) as a turn `stepsOf` reads: the same safe events, with the fields the live socket sends. Used once a turn has aged out of the 6-hour activity cache, so «Trabajó … en N pasos» still unfolds. */
+export function turnFromSteps(turnId, stored) {
+  const events = (Array.isArray(stored) ? stored : [])
+    .filter(
+      (s) =>
+        s &&
+        Number.isInteger(s.seq) &&
+        s.seq >= 1 &&
+        PHASES.has(s.phase) &&
+        STATUSES.has(s.status),
+    )
+    .map((s) => ({
+      seq: s.seq,
+      phase: s.phase,
+      status: s.status,
+      tool: TOOL.test(s.tool || '') ? s.tool : '',
+      detail: clip(s.detail, 120),
+      elapsed: ms(s.elapsed_ms) ?? 0,
+      stage: ms(s.stage_elapsed_ms),
+      received: 0,
+    }))
+    .sort((a, b) => a.seq - b.seq)
+  return events.length ? { id: turnId, clientId: '', order: 0, events } : null
+}
+
 /** A turn's events as the steps the person reads, in order: `kind` prepare, model or tool, `answer` on the model step that wrote the reply, `start` and `end` in ms from the turn's start (`end` null while it runs). */
 export function stepsOf(turn) {
   const steps = []

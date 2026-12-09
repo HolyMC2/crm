@@ -5,13 +5,7 @@
 // shell_api): same principal and gates as the Desk, staff only. Replies
 // arrive as user-addressed realtime events; history() is the backfill.
 import { errorText as sentenceOf } from '@/utils/errorText'
-import {
-  computed,
-  getCurrentInstance,
-  onBeforeUnmount,
-  reactive,
-  shallowRef,
-} from 'vue'
+import { computed, reactive } from 'vue'
 import { call } from 'frappe-ui'
 import {
   firstRecordLink,
@@ -41,6 +35,7 @@ import {
 import { canvas, onCanvasEvent, takePendingCanvas } from './assistantCanvas'
 import { answeredLocally, cardKey } from './decisionCardState'
 import { onBtwEvent } from './assistantBtw'
+import { currentPageContext, resetPageContexts } from './screenContext'
 import {
   _resetActivity,
   loadActivity,
@@ -53,6 +48,9 @@ import {
 } from './assistantActivity'
 
 export { ASSISTANT_API }
+// The screen registry, kept in its own light module: re-exported so a page has
+// one import for «this is the record on screen».
+export { useAssistantContext } from './screenContext'
 // A turn that stays silent this long gets an honest line and a history check.
 export const SILENCE_MS = 120000
 
@@ -85,19 +83,6 @@ export const assistantEnabled = computed(() =>
   Boolean(assistant.status?.enabled),
 )
 
-const pageContexts = shallowRef([])
-
-/** A page tells the assistant what it shows: `getter()` returns `{ doctype, name, title, filters, report }` (the route is added by the sheet). */
-export function useAssistantContext(getter) {
-  const entry = { getter }
-  pageContexts.value = [...pageContexts.value, entry]
-  const remove = () => {
-    pageContexts.value = pageContexts.value.filter((e) => e !== entry)
-  }
-  if (getCurrentInstance()) onBeforeUnmount(remove)
-  return remove
-}
-
 // The server keeps 30 rows and 60 records of the open row (api.report_ctx); no more go out.
 const REPORT_ROWS = 30
 const REPORT_DETAIL = 60
@@ -116,7 +101,7 @@ function reportOf(report, clean) {
 
 /** The context payload of the current screen: `{ route, doctype, name, title, filters, report? }`. */
 export function screenContext(route, fallbackTitle = '') {
-  const own = pageContexts.value.at(-1)?.getter?.() || {}
+  const own = currentPageContext()
   const clean = (value, limit) =>
     typeof value === 'string' ? value.trim().slice(0, limit) : ''
   const filters = {}
@@ -873,6 +858,6 @@ export function _resetAssistant() {
   generation = 0
   Object.assign(ownReset, { pending: false, cutoff: '' })
   boundSocket = null
-  pageContexts.value = []
+  resetPageContexts()
   clearTimeout(silence)
 }
