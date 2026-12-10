@@ -184,16 +184,21 @@
                   :key="a.account"
                   type="button"
                   role="radio"
-                  class="press min-h-11 rounded-full px-4 text-sm"
+                  class="press inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm"
                   :class="
                     form.account === a.account
-                      ? 'bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]'
+                      ? 'bg-[var(--muelle-secondary-container)] font-medium text-[var(--muelle-on-secondary-container)]'
                       : 'border border-outline-gray-2 text-ink-gray-8'
                   "
                   :aria-checked="form.account === a.account"
                   :data-ticket-cuenta="a.account"
                   @click="form.account = a.account"
                 >
+                  <span
+                    v-if="form.account === a.account"
+                    class="lucide-check size-4 flex-none"
+                    aria-hidden="true"
+                  />
                   {{ a.label }}
                 </button>
                 <button
@@ -257,16 +262,21 @@
                   :key="c.account"
                   type="button"
                   role="radio"
-                  class="press min-h-11 rounded-full px-4 text-sm"
+                  class="press inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm"
                   :class="
                     form.cash === c.account
-                      ? 'bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]'
+                      ? 'bg-[var(--muelle-secondary-container)] font-medium text-[var(--muelle-on-secondary-container)]'
                       : 'border border-outline-gray-2 text-ink-gray-8'
                   "
                   :aria-checked="form.cash === c.account"
                   :data-ticket-caja="c.account"
                   @click="form.cash = c.account"
                 >
+                  <span
+                    v-if="form.cash === c.account"
+                    class="lucide-check size-4 flex-none"
+                    aria-hidden="true"
+                  />
                   {{ c.label }}
                 </button>
               </div>
@@ -358,15 +368,20 @@
               :key="r.key"
               type="button"
               role="radio"
-              class="press min-h-11 rounded-full px-4 text-sm"
+              class="press inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm"
               :class="
                 aside.reason === r.key
-                  ? 'bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]'
+                  ? 'bg-[var(--muelle-secondary-container)] font-medium text-[var(--muelle-on-secondary-container)]'
                   : 'border border-outline-gray-2 text-ink-gray-8'
               "
               :aria-checked="aside.reason === r.key"
               @click="aside.reason = r.key"
             >
+              <span
+                v-if="aside.reason === r.key"
+                class="lucide-check size-4 flex-none"
+                aria-hidden="true"
+              />
               {{ r.label }}
             </button>
           </div>

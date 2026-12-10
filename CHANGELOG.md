@@ -2,6 +2,15 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-10 — Por explicar: each ticket row leads with the decision (lane tickets-look; not deployed)
+
+- **Why:** Marco: «how it looks, I want it really good looking and easy ux». Shot on the lab at 412 and 305 px (light and dark): rows were 121–140 px tall, led with the item SKU codes (`CAPFRIOCAJDES32OZ, ESPRESSOLARGO, ESPRESSOCO…`) and buried the one line the worker decides on under them; at 305 px the trailing «Aprobar» squeezed the text into three lines.
+- **Row:** one line for the decision (the assistant's note, «Café para el equipo»), one for where it books and when («Gastos varios · 29 nov»); the amount and «Aprobar» share a right column so the text keeps its width. The items and the full answer stay in the sheet (`tickets.rowLines`). A card ticket still reads «Espera su cargo del banco» and a split one «Efectivo y tarjeta: di cómo», however sure the proposal is.
+- **Copy:** the shell bans «→» on links: the proposal line joins with «·» («Café para el equipo · Café y comida, de Caja fuerte»).
+- **Sheet:** the account, cash and set-aside picks took the **filled accent** when chosen; LOOK.md keeps that for the one primary action and gives selection the secondary container with a check. All three now use it (`TicketSheet.vue`).
+- **Tests:** `tienda.test.js` +1 for `rowLines` (the row's lines, and that a card or split ticket stays a question), the proposal and one-tap specs follow the new copy; 57 green, full SPA suite 6774 green.
+- **Rollback:** revert; nothing migrates.
+
 ## 2026-12-10 — Por explicar: a ticket opened from the bell approves once (lane ticket-aprobar-reabre; not deployed)
 
 - **Why:** Marco 12-10: in Por explicar he opened OXXO $131.00 from the bell (`?ticket=TCK-2026-12766`), tapped «Aprobar», and the same question came back. The server did book it (Journal Entry `ACC-JV-2026-01132` at 11:51); the page was at fault. Its answer repaints the page, and the link's watch read again with the new data and opened the same ticket a second time — the stored proposal still shows «Aprobar», so every tap booked nothing new and the sheet never closed. Prod's access log shows the loop: `tickets.registrar` → `tickets.uno` → `tickets.registrar` → `tickets.uno`, four calls in six seconds.

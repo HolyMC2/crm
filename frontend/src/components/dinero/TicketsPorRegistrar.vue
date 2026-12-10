@@ -80,33 +80,25 @@
           :item="item.hecho"
           @undo="undo(item.hecho)"
         />
-        <div v-else class="flex items-start gap-3 py-3">
+        <div v-else class="flex items-stretch gap-3 py-3">
           <button
             type="button"
             class="press min-w-0 flex-1 text-left"
             :data-ticket-abrir="item.ticket.name"
             @click="openTicket(item.ticket)"
           >
-            <span class="flex items-start justify-between gap-3">
-              <span class="min-w-0 break-words text-base text-ink-gray-9">{{
-                item.ticket.tienda
-              }}</span>
-              <span class="num whitespace-nowrap text-base text-ink-gray-9">{{
-                fmt(item.ticket.total)
-              }}</span>
-            </span>
-            <span class="block text-sm text-ink-gray-6">{{
-              ticketDetail(item.ticket)
-            }}</span>
             <span
-              class="mt-0.5 block text-sm"
+              class="block break-words text-base leading-snug"
               :class="
-                oneTap(item.ticket) || approvable(item.ticket)
+                item.lines.waiting
                   ? 'text-ink-gray-8'
-                  : 'text-ink-gray-6'
+                  : 'font-medium text-ink-gray-9'
               "
-              >{{ suggestionText(item.ticket, names) }}</span
+              >{{ item.lines.line }}</span
             >
+            <span class="mt-0.5 block break-words text-sm text-ink-gray-6">{{
+              item.lines.detail
+            }}</span>
             <span
               v-if="problems[item.ticket.name]"
               role="alert"
@@ -114,17 +106,25 @@
               >{{ problems[item.ticket.name] }}</span
             >
           </button>
-          <Button
-            v-if="
-              data?.can_book && (oneTap(item.ticket) || approvable(item.ticket))
-            "
-            class="min-h-11 flex-none"
-            variant="subtle"
-            :label="proposed(item.ticket) ? 'Aprobar' : 'Registrar'"
-            :loading="busy.has(item.ticket.name)"
-            :data-ticket-registrar="item.ticket.name"
-            @click="book([item.ticket])"
-          />
+          <div
+            class="flex flex-none flex-col items-end justify-between gap-1.5"
+          >
+            <span class="num whitespace-nowrap text-base text-ink-gray-9">{{
+              fmt(item.ticket.total)
+            }}</span>
+            <Button
+              v-if="
+                data?.can_book &&
+                (oneTap(item.ticket) || approvable(item.ticket))
+              "
+              class="min-h-11"
+              variant="subtle"
+              :label="proposed(item.ticket) ? 'Aprobar' : 'Registrar'"
+              :loading="busy.has(item.ticket.name)"
+              :data-ticket-registrar="item.ticket.name"
+              @click="book([item.ticket])"
+            />
+          </div>
         </div>
       </li>
     </ul>
@@ -347,8 +347,8 @@ import {
   oneTap,
   proposed,
   quickOnes,
-  suggestionText,
   tapLine,
+  rowLines,
   ticketDetail,
   ticketsApi,
   ticketsCount,
@@ -418,7 +418,11 @@ const headline = computed(() => {
 })
 // each tap's result sits where its ticket was
 const items = computed(() => {
-  const list = waiting.value.map((t) => ({ key: t.name, ticket: t }))
+  const list = waiting.value.map((t) => ({
+    key: t.name,
+    ticket: t,
+    lines: rowLines(t, props.names),
+  }))
   for (const h of [...hechos].sort((a, b) => a.at - b.at))
     list.splice(Math.min(h.at, list.length), 0, { key: h.key, hecho: h })
   return list

@@ -112,7 +112,7 @@ export function suggestionText(t, names = {}) {
     return 'Se pagó con efectivo y tarjeta: di cómo registrarlo.'
   if (proposed(t)) {
     const what = s.nota || 'Gasto'
-    const line = `${what} → ${proposalLine(s, names)}`
+    const line = `${what} · ${proposalLine(s, names)}`
     if (t.inusual)
       return `${line}. Es más de lo de siempre en esta tienda: revísalo.`
     return s.segura === false
@@ -125,6 +125,51 @@ export function suggestionText(t, names = {}) {
   if (t.inusual)
     return `${line}. Es más de lo de siempre en esta tienda: revísalo.`
   return s.veces > 1 ? `${line}, como los últimos ${s.veces}.` : `${line}.`
+}
+
+/**
+ * The row's two lines: what the ticket was (the assistant's note, or its store),
+ * then where it books and when, short enough to read at 305 px. The items and
+ * the whole answer stay in the sheet.
+ * → { line, detail, waiting } where `waiting` says the row has no answer yet.
+ */
+export function rowLines(t, names = {}, now = new Date()) {
+  const s = t?.sugerencia || {}
+  const when = formatDate(t?.fecha, { now })
+  const day = when ? ` · ${when}` : ''
+  // a card or split ticket is a question however sure the proposal is: a card
+  // charge explains it, and a split one has to be said in the sheet
+  if (t?.forma_pago === 'Card')
+    return {
+      line: t.tienda,
+      detail: `Espera su cargo del banco${day}`,
+      waiting: true,
+    }
+  if (t?.forma_pago === 'Mixed')
+    return {
+      line: t.tienda,
+      detail: `Efectivo y tarjeta: di cómo${day}`,
+      waiting: true,
+    }
+  if (proposed(t)) {
+    return {
+      line: s.nota || 'Gasto',
+      detail: [nameOf(names, s.cuenta), when].filter(Boolean).join(' · '),
+      waiting: false,
+    }
+  }
+  if (s.cuenta)
+    return {
+      line: t.tienda,
+      detail: [nameOf(names, s.cuenta), when].filter(Boolean).join(' · '),
+      waiting: false,
+    }
+  return {
+    line: t?.tienda || '',
+    detail:
+      (t?.pensando ? 'El asistente lo está leyendo…' : '¿En qué fue?') + day,
+    waiting: true,
+  }
 }
 
 /** «Al registrar: Salen $42.00 de Caja fuerte a Café y comida.» */

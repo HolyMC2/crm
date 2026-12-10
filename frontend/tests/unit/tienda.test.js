@@ -20,6 +20,7 @@ import {
   proposalLine,
   proposed,
   quickOnes,
+  rowLines,
   suggestionText,
   tapLine,
   ticketDetail,
@@ -503,6 +504,36 @@ describe('tickets', () => {
       expect(ticketsCount(3)).toBe('3 tickets')
     })
 
+    it('gives a row what the worker decides on, and keeps a card or split ticket a question', () => {
+      const mine = ticket({ sugerencia: PROPOSAL })
+      expect(rowLines(mine, NAMES, NOW)).toEqual({
+        line: 'Café para el equipo',
+        detail: 'Café y comida · hoy',
+        waiting: false,
+      })
+      // a card ticket waits for its charge however sure the proposal is
+      expect(rowLines({ ...mine, forma_pago: 'Card' }, NAMES, NOW)).toEqual({
+        line: 'OXXO',
+        detail: 'Espera su cargo del banco · hoy',
+        waiting: true,
+      })
+      // a split one has to be said: the proposal does not answer it
+      expect(rowLines({ ...mine, forma_pago: 'Mixed' }, NAMES, NOW)).toEqual({
+        line: 'OXXO',
+        detail: 'Efectivo y tarjeta: di cómo · hoy',
+        waiting: true,
+      })
+      // no answer yet: the store and the question, one line
+      expect(rowLines(ticket({ sugerencia: {} }), NAMES, NOW)).toEqual({
+        line: 'OXXO',
+        detail: '¿En qué fue? · hoy',
+        waiting: true,
+      })
+      expect(
+        rowLines(ticket({ sugerencia: {}, pensando: true }), NAMES, NOW).detail,
+      ).toBe('El asistente lo está leyendo… · hoy')
+    })
+
     it('says the assistant’s proposal, and asks to check the one it is not sure of', () => {
       const mine = ticket({ sugerencia: PROPOSAL })
       expect(proposed(mine)).toBe(true)
@@ -511,7 +542,7 @@ describe('tickets', () => {
         'Café y comida, de Caja fuerte · Equipo de la tienda',
       )
       expect(suggestionText(mine, NAMES)).toBe(
-        'Café para el equipo → Café y comida, de Caja fuerte · Equipo de la tienda',
+        'Café para el equipo · Café y comida, de Caja fuerte · Equipo de la tienda',
       )
       const unsure = ticket({ sugerencia: { ...PROPOSAL, segura: false } })
       expect(suggestionText(unsure, NAMES)).toBe(
@@ -706,9 +737,7 @@ describe('tickets', () => {
       expect(section.textContent).toContain(
         '1 ticket · $42.00. Un toque lo registra como gasto en efectivo.',
       )
-      expect(section.textContent).toContain(
-        'Va a Café y comida, de Caja fuerte, como los últimos 2.',
-      )
+      expect(section.textContent).toContain('Café y comida · 22 nov')
       expect(state.live.doctypes).toContain('Ticket de Compra')
 
       host.querySelector('[data-ticket-registrar="TCK-2026-00001"]').click()
