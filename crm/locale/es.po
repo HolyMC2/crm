@@ -57449,6 +57449,14 @@ msgstr "Las compras se pagan con sus facturas."
 msgid "Prepare purchase"
 msgstr "Preparar compra"
 
+#: frontend/src/composables/useCompras.js
+msgid "Prepare"
+msgstr "Preparar"
+
+#: frontend/src/composables/useCompras.js
+msgid "Ask"
+msgstr "Pedir"
+
 #: frontend/src/pages/Compras.vue
 msgid "Only draft bills are registered together."
 msgstr "Solo las facturas en borrador se registran juntas."
@@ -58692,6 +58700,16 @@ msgstr "Listas de precios"
 msgctxt "PorComprar"
 msgid "Credit"
 msgstr "Crédito"
+
+#: frontend/src/components/compras/porcomprar/porComprar.js
+msgctxt "PorComprar"
+msgid "1 list"
+msgstr "1 lista"
+
+#: frontend/src/components/compras/porcomprar/porComprar.js
+msgctxt "PorComprar"
+msgid "{0} lists"
+msgstr "{0} listas"
 
 
 msgid "Credit"

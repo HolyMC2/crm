@@ -560,9 +560,10 @@ describe('comprasFacturas', () => {
         kind: 'go',
         step: 'pedir_pago',
       })
-      expect(stepPill(ask)).toEqual({
+      expect(stepPill(ask)).toMatchObject({
         verb: 'pedir_pago',
         label: 'Pedir que la paguen',
+        short: 'Ask',
       })
     })
 
@@ -639,7 +640,11 @@ describe('comprasFacturas', () => {
     it('a phone row ends in its lit step; Pagar opens the payment for that bill', async () => {
       mount()
       await flush()
-      expect(pill('Purchase Invoice:PINV-53').textContent).toContain('Pagar')
+      // The pill says one word; the label the screen reader reads says the whole step.
+      expect(pill('Purchase Invoice:PINV-53').textContent).toContain('Pay')
+      expect(pill('Purchase Invoice:PINV-53').getAttribute('aria-label')).toContain(
+        'Pagar',
+      )
       pill('Purchase Invoice:PINV-53').click()
       await flush()
       const pay = root.querySelector('[data-sheet="pay"]')

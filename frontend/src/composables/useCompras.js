@@ -944,34 +944,57 @@ export function bulkConfirmPlan(rows = []) {
   return { ready, skipped }
 }
 
-/** The lit step of a row as the phone's trailing pill (and the desktop «Paso»): a Facturas row's own next step; an order's or request's first action. */
+/** The phone pill's one word for a step, so the row's name keeps its width: the verb decides, not the sentence the row says elsewhere. */
+const PILL_WORD = Object.freeze({
+  confirm: 'Review',
+  receive: 'Receive',
+  recibir: 'Receive',
+  abrir_recepcion: 'Continue',
+  facturar: 'Register',
+  registrar: 'Register',
+  pedir_registro: 'Ask',
+  revisar: 'Review',
+  pagar: 'Pay',
+  pedir_pago: 'Ask',
+  open: 'Prepare',
+})
+
+/** The lit step of a row as the phone's trailing pill (and the desktop «Paso»): a Facturas row's own next step; an order's or request's first action. `short` is the pill's one word. */
 export function stepPill(row, caps = {}) {
   if (!row) return null
-  if (row.next) return { verb: row.next.verb, label: row.next.label }
+  if (row.next) return withShort(row.next.verb, row.next.label)
   // A bill, capture or receipt with nothing left to do (History) has no step.
   if (['factura', 'captura', 'recepcion'].includes(row.kind)) return null
   if (row.kind === 'solicitud' || row.doctype === 'Material Request')
-    return { verb: 'open', label: tr('Prepare purchase') }
+    return withShort('open', tr('Prepare purchase'))
   const docstatus = Number(row.docstatus)
-  if (docstatus === 0)
-    return { verb: 'confirm', label: tr('Review and confirm') }
+  if (docstatus === 0) return withShort('confirm', tr('Review and confirm'))
   if (
     docstatus === 1 &&
     Number(row.per_received || 0) < 100 &&
     !['Closed', 'On Hold'].includes(row.status)
   )
-    return {
-      verb: 'receive',
-      label: row.in_receipt ? tr('Continue receiving') : tr('Receive'),
-    }
+    return row.in_receipt
+      ? {
+          verb: 'receive',
+          label: tr('Continue receiving'),
+          short: tr('Continue'),
+        }
+      : withShort('receive', tr('Receive'))
   if (
     docstatus === 1 &&
     Number(row.per_received || 0) > 0 &&
     Number(row.per_billed || 0) < 100 &&
     caps.bills !== false
   )
-    return { verb: 'facturar', label: tr("Register the supplier's bill") }
+    return withShort('facturar', tr("Register the supplier's bill"))
   return null
+}
+
+/** A step with the pill's word: the verb's own, else the sentence up to its first space. */
+function withShort(verb, label) {
+  const word = PILL_WORD[verb]
+  return { verb, label, short: word ? tr(word) : label.split(' ')[0] }
 }
 
 /** The key a pill's verb answers to (the row's buttons and the phone pill share it). */

@@ -595,11 +595,24 @@
                     class="mt-0.5 h-4 w-4 shrink-0 text-ink-gray-5"
                   />
                   <span class="min-w-0 flex-1">
-                    <span
-                      class="block truncate text-base font-medium"
-                      :class="row.party ? 'text-ink-gray-9' : 'text-ink-gray-7'"
-                    >
-                      {{ partyOf(row) }}
+                    <!-- The name, and its amount beside it: the row's end is
+                         the step's, so the figure sits on the name's line. -->
+                    <span class="flex min-w-0 items-baseline gap-2">
+                      <span
+                        class="min-w-0 flex-1 text-base font-medium [overflow-wrap:anywhere]"
+                        :class="
+                          row.party ? 'text-ink-gray-9' : 'text-ink-gray-7'
+                        "
+                        data-compras-nombre
+                      >
+                        {{ partyOf(row) }}
+                      </span>
+                      <span
+                        v-if="totalOf(row)"
+                        class="num shrink-0 text-right text-md font-semibold text-ink-gray-9"
+                        data-compras-total
+                        >{{ totalOf(row) }}</span
+                      >
                     </span>
                     <!-- One meta line: status · delivery · what is pending. The
                        delivery date never gets cut off: the status truncates first. -->
@@ -669,13 +682,9 @@
                       >
                     </span>
                   </span>
-                  <span
-                    v-if="totalOf(row)"
-                    class="num shrink-0 text-right text-md font-semibold text-ink-gray-9"
-                    >{{ totalOf(row) }}</span
-                  >
                 </a>
-                <!-- The phone's lit step: one tonal pill at the row's end. -->
+                <!-- The phone's lit step: one word in a tonal pill at the row's
+                     end, so the name keeps the width it needs. -->
                 <button
                   v-if="
                     list.phone.value && !list.selecting.value && pillOf(row)
@@ -688,8 +697,8 @@
                   @click="runPill(row)"
                 >
                   <span
-                    class="press inline-flex h-8 max-w-40 items-center rounded-full bg-surface-gray-2 px-3 text-sm font-medium text-ink-gray-8"
-                    ><span class="truncate">{{ pillOf(row).label }}</span></span
+                    class="press inline-flex h-8 items-center whitespace-nowrap rounded-full bg-surface-gray-2 px-3 text-sm font-medium text-ink-gray-8"
+                    >{{ pillOf(row).short || pillOf(row).label }}</span
                   >
                 </button>
               </div>

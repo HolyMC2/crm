@@ -28,19 +28,25 @@
     <template v-else>
       <!-- Sort chips, then one island: fold or open every block, and the
            owner's settings. -->
-      <div class="flex flex-wrap items-center gap-x-2" data-pc-orden>
-        <button
-          v-for="chip in sortChips"
-          :key="chip.value"
-          type="button"
-          :class="chipClass(sort === chip.value)"
-          :aria-pressed="sort === chip.value"
-          :data-pc-sort="chip.value"
-          @click="setSort(chip.value)"
+      <div class="flex items-center gap-x-2" data-pc-orden>
+        <!-- The sorts scroll on one line, as a chip row does; the island at
+             the end never scrolls away with them. -->
+        <div
+          class="flex min-w-0 flex-1 items-center gap-x-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
-          <span :class="[chip.icon, 'size-4']" aria-hidden="true" />
-          {{ chip.label }}
-        </button>
+          <button
+            v-for="chip in sortChips"
+            :key="chip.value"
+            type="button"
+            :class="chipClass(sort === chip.value)"
+            :aria-pressed="sort === chip.value"
+            :data-pc-sort="chip.value"
+            @click="setSort(chip.value)"
+          >
+            <span :class="[chip.icon, 'size-4']" aria-hidden="true" />
+            {{ chip.label }}
+          </button>
+        </div>
         <button
           v-if="blocks.length > 1"
           type="button"
@@ -181,15 +187,21 @@
             data-pc-importe
             >{{ money(block.amount, block.currency) }}</span
           >
+          <!-- One line of facts, never a stack: the products, the days, the
+               draft, then one chip per list. Past two lists the count folds
+               the rest into the options sheet, so a supplier with seven old
+               lists still reads as one header row. -->
           <span
-            class="pc-meta pointer-events-none relative flex min-w-0 flex-wrap items-center gap-x-1.5 text-sm text-ink-gray-7"
+            class="pc-meta pointer-events-none relative flex min-w-0 items-center gap-1.5 overflow-x-auto text-sm text-ink-gray-7 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
-            <span data-pc-productos>{{ productsText(block.total) }}</span>
+            <span class="flex-none" data-pc-productos>{{
+              productsText(block.total)
+            }}</span>
             <template v-if="block.supplier">
-              <span aria-hidden="true">·</span>
+              <span class="flex-none" aria-hidden="true">·</span>
               <DiasStepper
                 v-if="leadOpen === block.supplier"
-                class="pointer-events-auto"
+                class="pointer-events-auto flex-none"
                 :model-value="leadDays(block)"
                 :large="false"
                 :max="365"
@@ -200,7 +212,7 @@
               <button
                 v-else-if="queue.can_configure"
                 type="button"
-                class="press pointer-events-auto -mx-2 inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-ink-gray-7 hover:bg-surface-gray-2"
+                class="press pointer-events-auto -mx-2 flex min-h-8 flex-none items-center gap-1 rounded-full px-2 text-ink-gray-7 hover:bg-surface-gray-2"
                 :aria-label="
                   __(
                     'Delivery days: {0}',
@@ -216,7 +228,7 @@
               </button>
               <span
                 v-else
-                class="inline-flex items-center gap-1"
+                class="flex flex-none items-center gap-1"
                 data-pc-entrega
               >
                 <span class="lucide-truck size-4" aria-hidden="true" />
@@ -224,19 +236,37 @@
               </span>
             </template>
             <template v-if="block.draft">
-              <span aria-hidden="true">·</span>
-              <span data-pc-borrador>{{
+              <span class="flex-none" aria-hidden="true">·</span>
+              <span class="flex-none whitespace-nowrap" data-pc-borrador>{{
                 __('Draft {0} of {1}', [block.added, block.total], 'PorComprar')
               }}</span>
             </template>
-            <!-- What is left of the supplier's credit and how old its list
-                 is: amber when the block outgrows the one or the other aged. -->
+            <!-- What is left of the supplier's credit and how old its lists
+                 are: amber when the block outgrows the one or the other aged. -->
             <template v-for="chip in headerChips(block)" :key="chip.key">
-              <span aria-hidden="true">·</span>
+              <span class="flex-none" aria-hidden="true">·</span>
+              <button
+                v-if="chip.lists"
+                type="button"
+                :class="[
+                  'press pointer-events-auto -mx-2 flex min-h-8 flex-none items-center gap-1 whitespace-nowrap rounded-full px-2 hover:bg-surface-gray-2',
+                  chip.warn ? 'text-ink-amber-8' : 'text-ink-gray-7',
+                ]"
+                :aria-label="
+                  __('Supplier options: {0}', [block.label], 'PorComprar')
+                "
+                :data-pc-chip="chip.key"
+                :data-pc-aviso="chip.warn ? '' : undefined"
+                @click="optionsOpen = block.supplier"
+              >
+                <span :class="[chip.icon, 'size-4']" aria-hidden="true" />
+                {{ chip.text }}
+              </button>
               <RouterLink
+                v-else
                 :to="chip.to"
                 :class="[
-                  'press pointer-events-auto -mx-2 inline-flex min-h-8 items-center gap-1 rounded-full px-2 hover:bg-surface-gray-2',
+                  'press pointer-events-auto -mx-2 flex min-h-8 flex-none items-center gap-1 whitespace-nowrap rounded-full px-2 hover:bg-surface-gray-2',
                   chip.warn ? 'text-ink-amber-8' : 'text-ink-gray-7',
                 ]"
                 :data-pc-chip="chip.key"
@@ -249,7 +279,7 @@
             <button
               v-if="block.supplier"
               type="button"
-              class="press pointer-events-auto -mx-2 inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-ink-gray-7 hover:bg-surface-gray-2"
+              class="press pointer-events-auto -mr-2 flex min-h-8 flex-none items-center gap-1 rounded-full px-2 text-ink-gray-7 hover:bg-surface-gray-2"
               :aria-label="
                 __('Supplier options: {0}', [block.label], 'PorComprar')
               "
@@ -528,6 +558,7 @@ import {
   draftsShown,
   lineQty,
   listChips,
+  listChipsText,
   openBlocks,
   pcApi,
   proposedCount,
@@ -542,7 +573,9 @@ const props = defineProps({
   wide: { type: Boolean, default: false },
 })
 
-/** The header's chips: the supplier's credit (its page) and each of its current lists (its own workbench). */
+/** The header's chips: the supplier's credit (its page) and its lists. One list is its own chip;
+ * past that a single chip says how many old ones there are and opens the sheet that lists them
+ * all, so seven stale lists never push a block's header to seven lines. */
 function headerChips(block) {
   const out = []
   const credit = creditChip(block)
@@ -553,14 +586,25 @@ function headerChips(block) {
       to: sourceRoute('Supplier', block.supplier),
       ...credit,
     })
-  for (const [index, list] of listChips(block).entries())
+  const lists = listChips(block)
+  if (lists.length <= 2) {
+    for (const [index, list] of lists.entries())
+      out.push({
+        key: `lista-${index}`,
+        icon: 'lucide-file-spreadsheet',
+        to: { name: 'CompraLista', params: { name: list.name } },
+        title: list.title,
+        ...list,
+      })
+  } else if (lists.length) {
     out.push({
-      key: `lista-${index}`,
+      key: 'listas',
       icon: 'lucide-file-spreadsheet',
-      to: { name: 'CompraLista', params: { name: list.name } },
-      title: list.title,
-      ...list,
+      text: listChipsText(lists.length),
+      warn: lists.some((list) => list.stale),
+      lists: true,
     })
+  }
   return out
 }
 const emit = defineEmits(['drafts', 'count', 'on'])

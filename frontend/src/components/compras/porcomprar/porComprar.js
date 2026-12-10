@@ -283,6 +283,13 @@ export function listChips(block, today = new Date()) {
     }))
 }
 
+/** The header chip that stands for a supplier's many lists: «7 listas», one tap into the sheet that opens each. */
+export function listChipsText(count) {
+  return Number(count) === 1
+    ? tr('1 list')
+    : tr('{0} lists', [Number(count) || 0])
+}
+
 /** What the title adds to the documents: proposed products not yet added. */
 export function proposedCount(queue) {
   if (!queue?.on) return 0
