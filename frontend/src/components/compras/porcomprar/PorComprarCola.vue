@@ -179,6 +179,19 @@
               aria-hidden="true"
             />
           </span>
+          <!-- The options door sits beside the name's line, never at the end of
+               the chip row below: a row that scrolls has no spare end to hold it. -->
+          <button
+            v-if="block.supplier && !wide"
+            type="button"
+            class="pc-opciones press pointer-events-auto relative flex size-8 flex-none items-center justify-center rounded-full text-ink-gray-7 hover:bg-surface-gray-2"
+            :aria-label="__('Supplier options: {0}', [block.label], 'PorComprar')"
+            :title="__('Supplier options', null, 'PorComprar')"
+            :data-pc-opciones-abrir="blockKey(block.supplier)"
+            @click="optionsOpen = block.supplier"
+          >
+            <span class="lucide-ellipsis size-4" aria-hidden="true" />
+          </button>
           <span
             v-if="block.supplier && block.amount !== null"
             :id="partId('importe', index)"
@@ -276,10 +289,11 @@
                 {{ chip.text }}
               </RouterLink>
             </template>
+            <!-- A desk has the room to end the chip row with the door. -->
             <button
-              v-if="block.supplier"
+              v-if="block.supplier && wide"
               type="button"
-              class="press pointer-events-auto -mr-2 flex min-h-8 flex-none items-center gap-1 rounded-full px-2 text-ink-gray-7 hover:bg-surface-gray-2"
+              class="press pointer-events-auto -mr-2 flex min-h-8 flex-none items-center rounded-full px-2 text-ink-gray-7 hover:bg-surface-gray-2"
               :aria-label="
                 __('Supplier options: {0}', [block.label], 'PorComprar')
               "
@@ -290,6 +304,19 @@
               <span class="lucide-ellipsis size-4" aria-hidden="true" />
             </button>
           </span>
+          <!-- The options door sits on the name's line, never in the chip row:
+               a chip row that scrolls has no room to end. -->
+          <button
+            v-if="block.supplier"
+            type="button"
+            class="pc-opciones press pointer-events-auto relative flex size-8 flex-none items-center justify-center rounded-full text-ink-gray-7 hover:bg-surface-gray-2"
+            :aria-label="__('Supplier options: {0}', [block.label], 'PorComprar')"
+            :title="__('Supplier options', null, 'PorComprar')"
+            :data-pc-opciones-abrir="blockKey(block.supplier)"
+            @click="optionsOpen = block.supplier"
+          >
+            <span class="lucide-ellipsis size-4" aria-hidden="true" />
+          </button>
           <button
             v-if="block.draft"
             type="button"
@@ -1077,10 +1104,10 @@ defineExpose({ load })
    button take the pointer themselves. */
 .pc-cabeza {
   display: grid;
-  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto auto;
   grid-template-areas:
-    'avatar nombre importe'
-    'avatar meta accion';
+    'avatar nombre opciones importe'
+    'avatar meta meta accion';
   column-gap: 0.75rem;
   row-gap: 0.125rem;
   align-items: center;
@@ -1090,6 +1117,10 @@ defineExpose({ load })
   grid-template-areas:
     'avatar nombre importe accion'
     'avatar meta meta accion';
+}
+.pc-opciones {
+  grid-area: opciones;
+  justify-self: end;
 }
 .pc-avatar {
   grid-area: avatar;

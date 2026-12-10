@@ -58706,6 +58706,41 @@ msgctxt "PorComprar"
 msgid "Review the draft"
 msgstr "Revisar el borrador"
 
+#: frontend/src/composables/useCompras.js
+msgctxt "Compras"
+msgid "Review"
+msgstr "Revisar"
+
+#: frontend/src/composables/useCompras.js
+msgctxt "Compras"
+msgid "Receive"
+msgstr "Recibir"
+
+#: frontend/src/composables/useCompras.js
+msgctxt "Compras"
+msgid "Continue"
+msgstr "Continuar"
+
+#: frontend/src/composables/useCompras.js
+msgctxt "Compras"
+msgid "Register"
+msgstr "Registrar"
+
+#: frontend/src/composables/useCompras.js
+msgctxt "Compras"
+msgid "Ask"
+msgstr "Pedir"
+
+#: frontend/src/composables/useCompras.js
+msgctxt "Compras"
+msgid "Pay"
+msgstr "Pagar"
+
+#: frontend/src/composables/useCompras.js
+msgctxt "Compras"
+msgid "Prepare"
+msgstr "Preparar"
+
 #: frontend/src/components/compras/porcomprar/porComprar.js
 msgctxt "PorComprar"
 msgid "1 list"

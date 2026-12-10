@@ -994,7 +994,7 @@ export function stepPill(row, caps = {}) {
 /** A step with the pill's word: the verb's own, else the sentence up to its first space. */
 function withShort(verb, label) {
   const word = PILL_WORD[verb]
-  return { verb, label, short: word ? tr(word) : label.split(' ')[0] }
+  return { verb, label, short: word ? tr(word, null, CTX) : label.split(' ')[0] }
 }
 
 /** The key a pill's verb answers to (the row's buttons and the phone pill share it). */
