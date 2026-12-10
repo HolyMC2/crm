@@ -271,14 +271,15 @@
                   chip.warn ? 'text-ink-amber-8' : 'text-ink-gray-7',
                 ]"
                 :aria-label="
-                  __('Supplier options: {0}', [block.label], 'PorComprar')
+                  listChipsText(chip.count) + ': ' + block.label
                 "
                 :data-pc-chip="chip.key"
                 :data-pc-aviso="chip.warn ? '' : undefined"
                 @click="optionsOpen = block.supplier"
               >
                 <span :class="[chip.icon, 'size-4']" aria-hidden="true" />
-                {{ chip.text }}
+                <template v-if="wide">{{ chip.text }}</template>
+                <span v-else class="num">{{ chip.count }}</span>
               </button>
               <RouterLink
                 v-else
@@ -642,6 +643,7 @@ function headerChips(block) {
       key: 'listas',
       icon: 'lucide-file-spreadsheet',
       text: listChipsText(lists.length),
+      count: lists.length,
       warn: lists.some((list) => list.stale),
       lists: true,
     })
