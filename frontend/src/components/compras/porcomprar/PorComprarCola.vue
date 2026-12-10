@@ -205,7 +205,12 @@
                the rest into the options sheet, so a supplier with seven old
                lists still reads as one header row. -->
           <span
-            class="pc-meta pointer-events-none relative flex min-w-0 items-center gap-1.5 overflow-x-auto text-sm text-ink-gray-7 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            :ref="(el) => (metaEls[block.key] = el)"
+            :class="[
+              'pc-meta pointer-events-none relative flex min-w-0 items-center gap-1.5 overflow-x-auto text-sm text-ink-gray-7 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+              metaRuns[block.key] ? 'pc-pista' : '',
+            ]"
+            @scroll.passive="markMeta(block.key)"
           >
             <span class="flex-none" data-pc-productos>{{
               productsText(block.total)
@@ -559,6 +564,7 @@
 <script setup>
 import {
   computed,
+  nextTick,
   onBeforeUnmount,
   onMounted,
   reactive,
@@ -1092,7 +1098,36 @@ onMounted(() => {
 onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', onVisible)
   for (const timer of Object.values(timers)) clearTimeout(timer)
+  for (const watcher of metaWatchers) watcher.disconnect()
 })
+
+// A block's fact line fades at its end only while it has more to scroll to: a
+// word the line cuts then reads as «swipe me», and a line that fits shows no
+// mask at all.
+const metaEls = {}
+const metaRuns = reactive({})
+let metaWatchers = []
+function markMeta(key) {
+  const el = metaEls[key]
+  if (el) metaRuns[key] = el.scrollLeft + el.clientWidth < el.scrollWidth - 4
+}
+watch(
+  blocks,
+  async () => {
+    for (const watcher of metaWatchers) watcher.disconnect()
+    metaWatchers = []
+    await nextTick()
+    for (const key of Object.keys(metaEls)) markMeta(key)
+    if (typeof ResizeObserver === 'undefined') return
+    for (const [key, el] of Object.entries(metaEls)) {
+      if (!el) continue
+      const observer = new ResizeObserver(() => markMeta(key))
+      observer.observe(el)
+      metaWatchers.push(observer)
+    }
+  },
+  { flush: 'post' },
+)
 
 defineExpose({ load })
 </script>
@@ -1121,6 +1156,11 @@ defineExpose({ load })
 .pc-opciones {
   grid-area: opciones;
   justify-self: end;
+}
+/* A chip line that runs past its box fades at the end, so a cut word reads as
+   «swipe me» and never as a broken chip. */
+.pc-pista {
+  mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
 }
 .pc-avatar {
   grid-area: avatar;
