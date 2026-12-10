@@ -16,6 +16,7 @@ import {
   asksAgain,
   blocksOf,
   draftsShown,
+  listChips,
   openBlocks,
   pillOf,
   proposedCount,
@@ -644,6 +645,77 @@ describe('porComprar', () => {
       expect(block.open.map((e) => e.line.item)).toEqual(['X'])
       expect([...draftsShown(q)]).toEqual(['PUR-ORD-1'])
       expect(proposedCount(q)).toBe(1)
+    })
+
+    it('a supplier block carries every one of its current lists', () => {
+      const block = blocksOf(
+        queue({
+          suppliers: [
+            {
+              supplier: 'SUP-PIX',
+              label: 'Mayoreo Pixel',
+              lead_days: 7,
+              lista: {
+                name: 'micas',
+                title: 'MICAS DICIEMBRE 2026.pdf',
+                date: '2026-11-20',
+                stale: false,
+                all: [
+                  {
+                    name: 'fundas',
+                    title: 'CASES DICIEMBRE 2026.pdf',
+                    date: '2026-11-22',
+                    stale: false,
+                  },
+                  {
+                    name: 'micas',
+                    title: 'MICAS DICIEMBRE 2026.pdf',
+                    date: '2026-11-20',
+                    stale: true,
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      ).find((row) => row.supplier === 'SUP-PIX')
+      expect(listChips(block, new Date('2026-11-23T00:00:00Z'))).toEqual([
+        {
+          name: 'fundas',
+          title: 'CASES DICIEMBRE 2026.pdf',
+          date: '2026-11-22',
+          stale: false,
+          text: `List ${shortDay('2026-11-22', new Date('2026-11-23T00:00:00Z'))}`,
+        },
+        {
+          name: 'micas',
+          title: 'MICAS DICIEMBRE 2026.pdf',
+          date: '2026-11-20',
+          stale: true,
+          text: `List ${shortDay('2026-11-20', new Date('2026-11-23T00:00:00Z'))}`,
+        },
+      ])
+    })
+
+    it('a block whose list carries no list of lists keeps its one chip', () => {
+      const block = blocksOf(
+        queue({
+          suppliers: [
+            {
+              supplier: 'SUP-PIX',
+              label: 'Mayoreo Pixel',
+              lead_days: 7,
+              lista: {
+                name: 'micas',
+                title: '',
+                date: '2026-11-20',
+                stale: false,
+              },
+            },
+          ],
+        }),
+      ).find((row) => row.supplier === 'SUP-PIX')
+      expect(listChips(block).map((row) => row.name)).toEqual(['micas'])
     })
 
     it('reads the pill from state, never from a minimum alone', () => {

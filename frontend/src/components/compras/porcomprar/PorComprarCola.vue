@@ -246,6 +246,19 @@
                 {{ chip.text }}
               </RouterLink>
             </template>
+            <button
+              v-if="block.supplier"
+              type="button"
+              class="press pointer-events-auto -mx-2 inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-ink-gray-7 hover:bg-surface-gray-2"
+              :aria-label="
+                __('Supplier options: {0}', [block.label], 'PorComprar')
+              "
+              :title="__('Supplier options', null, 'PorComprar')"
+              :data-pc-opciones-abrir="blockKey(block.supplier)"
+              @click="optionsOpen = block.supplier"
+            >
+              <span class="lucide-ellipsis size-4" aria-hidden="true" />
+            </button>
           </span>
           <button
             v-if="block.draft"
@@ -461,6 +474,13 @@
       :locked="Boolean(sheet.entry?.line?.in_draft) || !queue.can_add"
       @pick="pickSupplier"
     />
+    <ProveedorOpciones
+      :open="Boolean(optionsOpen)"
+      :block="optionsBlock"
+      :can-configure="Boolean(queue.can_configure)"
+      @update:open="(value) => !value && (optionsOpen = '')"
+      @lead="(days) => optionsBlock && setLead(optionsBlock, days)"
+    />
     <PorComprarAjustes
       v-if="queue.can_configure"
       v-model:open="ajustes.open"
@@ -497,6 +517,7 @@ import {
 import DiasStepper from './DiasStepper.vue'
 import PorComprarLinea from './PorComprarLinea.vue'
 import ProveedorSheet from './ProveedorSheet.vue'
+import ProveedorOpciones from './ProveedorOpciones.vue'
 import PorComprarAjustes from './PorComprarAjustes.vue'
 import { sourceRoute } from '@/utils/shellRoutes'
 import {
@@ -506,7 +527,7 @@ import {
   daysText,
   draftsShown,
   lineQty,
-  listChip,
+  listChips,
   openBlocks,
   pcApi,
   proposedCount,
@@ -521,7 +542,7 @@ const props = defineProps({
   wide: { type: Boolean, default: false },
 })
 
-/** The header's chips: the supplier's credit (its page) and its newest list (the workbench). */
+/** The header's chips: the supplier's credit (its page) and each of its current lists (its own workbench). */
 function headerChips(block) {
   const out = []
   const credit = creditChip(block)
@@ -532,12 +553,12 @@ function headerChips(block) {
       to: sourceRoute('Supplier', block.supplier),
       ...credit,
     })
-  const list = listChip(block)
-  if (list)
+  for (const [index, list] of listChips(block).entries())
     out.push({
-      key: 'lista',
+      key: `lista-${index}`,
       icon: 'lucide-file-spreadsheet',
       to: { name: 'CompraLista', params: { name: list.name } },
+      title: list.title,
       ...list,
     })
   return out
@@ -565,6 +586,8 @@ const typed = reactive({})
 const struck = ref([])
 const busy = reactive(new Set())
 const leadOpen = ref('')
+// the supplier whose options sheet is open
+const optionsOpen = ref('')
 const leadTyped = reactive({})
 const hiddenOpen = ref(false)
 const hiddenRows = ref(null)
@@ -612,6 +635,10 @@ const opened = computed(() =>
     search: props.search,
     toggles: searchToggles,
   }),
+)
+const optionsBlock = computed(
+  () =>
+    blocks.value.find((block) => block.supplier === optionsOpen.value) || null,
 )
 const anyOpen = computed(() => opened.value.size > 0)
 const foldAllLabel = computed(() =>

@@ -255,6 +255,34 @@ export function listChip(block, today = new Date()) {
   }
 }
 
+/** Every current list of the supplier, newest first, each its own way in: [{ name, title, date, stale, text }]. A supplier's lists of different product types (cases and micas) are all here, so one block opens each. */
+export function listChips(block, today = new Date()) {
+  const all = block?.lista?.all
+  if (!Array.isArray(all) || !all.length) {
+    const one = listChip(block, today)
+    return one
+      ? [
+          {
+            name: one.name,
+            title: '',
+            date: '',
+            stale: one.warn,
+            text: one.text,
+          },
+        ]
+      : []
+  }
+  return all
+    .filter((row) => row?.name && row.date)
+    .map((row) => ({
+      name: row.name,
+      title: row.title || '',
+      date: row.date,
+      stale: Boolean(row.stale),
+      text: tr('List {0}', [shortDay(row.date, today)]),
+    }))
+}
+
 /** What the title adds to the documents: proposed products not yet added. */
 export function proposedCount(queue) {
   if (!queue?.on) return 0
