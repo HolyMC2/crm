@@ -607,7 +607,9 @@
                     </span>
                     <!-- One meta line: status · delivery · what is pending. The
                        delivery date never gets cut off: the status truncates first. -->
-                    <span class="flex min-w-0 flex-wrap text-sm text-ink-gray-6">
+                    <span
+                      class="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-sm text-ink-gray-6"
+                    >
                       <span class="min-w-0 truncate">{{
                         facturas ? facturaLine(row) : statusLabel(row)
                       }}</span>
@@ -618,7 +620,6 @@
                           overdue(row) ? 'font-medium text-ink-red-7' : ''
                         "
                         data-testid="compras-vence"
-                        ><span aria-hidden="true">,&nbsp;</span
                         >{{ dueText(row) }}</span
                       >
                       <span
@@ -628,7 +629,6 @@
                           lateDays(row) ? 'font-medium text-ink-red-7' : ''
                         "
                         data-testid="compras-entrega"
-                        ><span aria-hidden="true">,&nbsp;</span
                         >{{ __('Delivery {0}', [formatDay(row.due_date)])
                         }}<template v-if="lateDays(row)"
                           >, {{ __('late', null, 'Compras') }}</template
@@ -636,7 +636,7 @@
                       >
                       <span
                         v-if="totalOf(row)"
-                        class="num ml-auto shrink-0 pl-2 text-right text-md font-semibold text-ink-gray-9"
+                        class="num ml-auto shrink-0 text-right text-md font-semibold text-ink-gray-9"
                         data-compras-total
                         >{{ totalOf(row) }}</span
                       >
