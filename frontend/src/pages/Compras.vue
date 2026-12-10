@@ -599,7 +599,7 @@
                          the step's, so the figure sits on the name's line. -->
                     <span class="flex min-w-0 items-baseline gap-2">
                       <span
-                        class="min-w-0 flex-1 text-base font-medium [overflow-wrap:anywhere]"
+                        class="min-w-0 flex-1 text-base font-medium [text-wrap:balance]"
                         :class="
                           row.party ? 'text-ink-gray-9' : 'text-ink-gray-7'
                         "

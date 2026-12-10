@@ -267,12 +267,10 @@
                 v-if="chip.lists"
                 type="button"
                 :class="[
-                  'press pointer-events-auto -mx-2 flex min-h-8 flex-none items-center gap-1 whitespace-nowrap rounded-full px-2 hover:bg-surface-gray-2',
-                  chip.warn ? 'text-ink-amber-8' : 'text-ink-gray-7',
+                  'press pointer-events-auto -mx-1 flex min-h-8 flex-none items-center gap-1 whitespace-nowrap rounded-full bg-surface-gray-2 px-2 hover:bg-surface-gray-3',
+                  chip.warn ? 'text-ink-amber-8' : 'text-ink-gray-8',
                 ]"
-                :aria-label="
-                  listChipsText(chip.count) + ': ' + block.label
-                "
+                :aria-label="listChipsText(chip.count) + ': ' + block.label"
                 :data-pc-chip="chip.key"
                 :data-pc-aviso="chip.warn ? '' : undefined"
                 @click="optionsOpen = block.supplier"
