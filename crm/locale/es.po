@@ -58701,6 +58701,11 @@ msgctxt "PorComprar"
 msgid "Credit"
 msgstr "Crédito"
 
+#: frontend/src/components/compras/porcomprar/PorComprarCola.vue
+msgctxt "PorComprar"
+msgid "Review the draft"
+msgstr "Revisar el borrador"
+
 #: frontend/src/components/compras/porcomprar/porComprar.js
 msgctxt "PorComprar"
 msgid "1 list"

@@ -944,8 +944,13 @@ describe('porComprar', () => {
         'SUP-PIX',
         'sin-proveedor',
       ])
+      // A phone's button is the icon and its count; the words are its label.
       const adds = [...host.querySelectorAll('[data-pc-agregar]')]
-      expect(adds.map((b) => b.textContent.trim())).toEqual(['Add 2', 'Add 1'])
+      expect(adds.map((b) => b.getAttribute('aria-label'))).toEqual([
+        'Add 2',
+        'Add 1',
+      ])
+      expect(adds.map((b) => b.textContent.trim())).toEqual(['2', '1'])
       expect(adds[0].className).toContain('bg-surface-gray-10')
       expect(adds[1].className).not.toContain('bg-surface-gray-10')
       expect(

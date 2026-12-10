@@ -296,11 +296,14 @@
             :class="[
               'pc-accion press relative',
               index === 0 ? BTN.filled : BTN.tonal,
+              wide ? '' : 'pc-accion-corta',
             ]"
+            :aria-label="__('Review the draft', null, 'PorComprar')"
             data-pc-revisar
             @click="review(block)"
           >
-            {{ __('Review', null, 'PorComprar') }}
+            <span v-if="!wide" class="lucide-clipboard-check size-4" aria-hidden="true" />
+            <span v-else>{{ __('Review', null, 'PorComprar') }}</span>
           </button>
           <button
             v-else-if="block.supplier && queue.can_add && block.open.length"
@@ -308,8 +311,10 @@
             :class="[
               'pc-accion press relative',
               index === 0 ? BTN.filled : BTN.tonal,
+              wide ? '' : 'pc-accion-corta',
             ]"
             :disabled="busy.has(`block:${block.supplier}`)"
+            :aria-label="__('Add {0}', [block.open.length], 'PorComprar')"
             data-pc-agregar
             @click="addBlock(block)"
           >
@@ -322,7 +327,10 @@
               ]"
               aria-hidden="true"
             />
-            {{ __('Add {0}', [block.open.length], 'PorComprar') }}
+            <span v-if="wide">{{
+              __('Add {0}', [block.open.length], 'PorComprar')
+            }}</span>
+            <span v-else class="num text-sm">{{ block.open.length }}</span>
           </button>
         </header>
 
@@ -1099,6 +1107,14 @@ defineExpose({ load })
 .pc-accion {
   grid-area: accion;
   justify-self: end;
+}
+/* A phone's block action is the icon and its count, one 40 px disc: the chips
+   beside it keep the line. */
+.pc-accion-corta {
+  width: 2.5rem;
+  padding-left: 0;
+  padding-right: 0;
+  justify-content: center;
 }
 
 /* The desktop table of a block: product, lasts, sold, left, coming,
