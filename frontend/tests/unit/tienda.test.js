@@ -846,6 +846,57 @@ describe('tickets', () => {
       )
     })
 
+    it('a link opens its ticket once: approving it closes the sheet for good', async () => {
+      const mine = ticket({ sugerencia: PROPOSAL })
+      state.query = { ticket: mine.name }
+      state.call.mockImplementation(async (method) => {
+        if (method.endsWith('por_explicar.estado'))
+          return estado({ waiting: [mine] })
+        if (method.endsWith('tickets.registrar'))
+          return {
+            tickets: [
+              {
+                ticket: mine.name,
+                ok: true,
+                poliza: 'JV-2',
+                tienda: 'OXXO',
+                cuenta: 'Cafe - E',
+              },
+            ],
+            ofrecer_solo: [],
+            estado: estado({ waiting: [] }),
+          }
+        if (method.endsWith('tickets.uno')) return mine
+        throw new Error(method)
+      })
+      await mount()
+      expect(host.querySelector('[data-ticket-sheet]')).not.toBeNull()
+
+      host.querySelector('[data-ticket-guardar]').click()
+      await flush()
+      expect(state.call).toHaveBeenCalledWith(
+        'doco.workspaces.tickets.registrar',
+        {
+          company: 'Mi Empresa',
+          tickets: JSON.stringify([
+            {
+              ticket: mine.name,
+              cuenta: 'Cafe - E',
+              caja: 'Caja Fuerte - E',
+              etiquetas: ['Equipo de la tienda'],
+              nota: 'Café para el equipo',
+            },
+          ]),
+        },
+      )
+      // the answer repaints the page; the link must not open the ticket again
+      expect(host.querySelector('[data-ticket-sheet]')).toBeNull()
+      expect(state.call).not.toHaveBeenCalledWith(
+        'doco.workspaces.tickets.uno',
+        expect.anything(),
+      )
+    })
+
     it('asks a store for a ticket’s invoice once the data is confirmed, and asks to confirm it first', async () => {
       const RECEPTOR = {
         texto: 'ANA PRUEBA (XAXX…AB1), CP 82400, régimen 626, uso G03',

@@ -337,6 +337,8 @@ import { errorText, money } from '@/components/bancos/bancos'
 import { blobBase64 } from '@/components/captura/scanApi'
 import { prepareImage } from '@/components/ui/imageFiles'
 import {
+  WAITING,
+  WAITING_BANK,
   aloneOffer,
   approvable,
   facturaLine,
@@ -356,6 +358,8 @@ import {
 const TicketSheet = defineAsyncComponent(
   () => import('@/components/dinero/TicketSheet.vue'),
 )
+// the states a link may open: one still waiting for its answer (cash, or its card charge)
+const OPEN_STATES = [WAITING, WAITING_BANK]
 const TicketsAjustesSheet = defineAsyncComponent(
   () => import('@/components/dinero/TicketsAjustesSheet.vue'),
 )
@@ -424,15 +428,24 @@ watch(settingsOpen, (open) => {
   if (open) settingsMounted.value = true
 })
 
-// a bell or a link opens one ticket: /bancos/por-explicar?ticket=TCK-…
+// A bell or a link opens one ticket once: /bancos/por-explicar?ticket=TCK-…
+// A save repaints the page, and with it this watch reads again: the same link
+// must not open a second time the ticket it already opened (a booked one comes
+// back with its proposal, asking to approve it over and over).
+let linked = ''
 watch(
   () => [route.query.ticket, props.data?.company],
   async ([name, company]) => {
     if (!name || !company || sheet.open) return
+    const key = `${company}|${name}`
+    if (key === linked) return
+    linked = key
     const listed = waiting.value.find((t) => t.name === name)
     if (listed) return openTicket(listed)
     try {
-      openTicket(await ticketsApi('uno', { company, ticket: name }))
+      const t = await ticketsApi('uno', { company, ticket: name })
+      // a link to a ticket already answered (booked, set aside) opens nothing to approve
+      if (OPEN_STATES.includes(t?.estado)) openTicket(t)
     } catch {
       // the link is old: the list shows what waits
     }

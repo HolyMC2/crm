@@ -2,6 +2,13 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-10 — Por explicar: a ticket opened from the bell approves once (lane ticket-aprobar-reabre; not deployed)
+
+- **Why:** Marco 12-10: in Por explicar he opened OXXO $131.00 from the bell (`?ticket=TCK-2026-12766`), tapped «Aprobar», and the same question came back. The server did book it (Journal Entry `ACC-JV-2026-01132` at 11:51); the page was at fault. Its answer repaints the page, and the link's watch read again with the new data and opened the same ticket a second time — the stored proposal still shows «Aprobar», so every tap booked nothing new and the sheet never closed. Prod's access log shows the loop: `tickets.registrar` → `tickets.uno` → `tickets.registrar` → `tickets.uno`, four calls in six seconds.
+- **Change:** `TicketsPorRegistrar.vue` remembers the link it already opened (company + ticket) and never opens it again on a repaint; a link whose ticket is no longer waiting (booked, set aside, with the bank) opens nothing.
+- **Tests:** `tienda.test.js` +1 (a link opens its ticket once: approving closes the sheet and no second `tickets.uno` is sent), 56 green.
+- **Rollback:** revert; nothing migrates.
+
 ## 2026-12-09 — «Pregúntale a Muelle» opens about the record on screen (lane asistente-ficha-y-pasos, with doco; not deployed)
 
 - **Why:** Marco 12-09, with Bill ACC-PINV-2026-00053 open: he asked «¿Esta factura, al registrarla, cambiará el stock o solo marcará el pago?» and the bot answered about a different draft bill. The record pages never told the assistant which bill/order they were on, so the composer's chip said only «About: Gastos» and the bot guessed.
