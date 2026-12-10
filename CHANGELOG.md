@@ -12,6 +12,13 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Copy:** a path that said the assistant «te dejé listo» a ticket it will refuse to book is gone; the row is the place that says so.
 - **Tests:** `tienda.test.js` +2 (a points ticket offers nothing to book and its only filled action sets it aside; `notCash`/`oneTap`/`approvable`/`rowLines` for Card, Mixed and Points), the card and split specs follow. 366 green across the five touched suites; eslint and prettier clean.
 - **Proof:** `~/muelle-host/qc-proof/20261210-tickets-polish-2/` — the mixed and points sheets, the group answer sheet, and the page at 412/305, light and dark, before and after; console errors none.
+## 2026-12-10 — Compras › Por comprar: a supplier block and its rows read on one line on a phone (lane por-comprar-look; not deployed)
+
+- **Why:** Marco, on a phone: «the name is cut and the action button is so big it covers half the width, also the height is off, too much unused space at the top of the list.» Measured on the lab at 390 px: the folded block header stacked all seven of Gamma's current lists one chip per line (the block was 700 px before its first product), a row's step was the whole sentence «Revisar y confirmar» in a 156 px pill of 390 px, and the sort chips wrapped to two rows.
+- **Block header:** the facts share one scrolling line (products, delivery days, draft, then the list); past two lists a single chip carries the count (`7`) and opens the same options sheet that lists every list by name and date, so a supplier with old lists never pushes its own products down. The chip line fades at the end only while it has more to show, and the block's action is one 40 px disc (the icon and the count) instead of a 150 px word.
+- **Rows:** the name owns its line and wraps at its words; the amount closes the meta line beside the state, and that line wraps instead of printing over the figure at 305 px. The step pill says one word from its verb («Revisar», «Recibir», «Registrar», «Pagar»), its full sentence in the accessible label.
+- **Words:** the pill's word was borrowed from another screen's catalog (`Review` → «Revisión», a noun); the words are now the Compras catalog's own.
+- **Tests:** `porComprar.test.js` 116, `comprasFacturas.test.js` and `compras.test.js` green (267 together); `muelleUiLook` ratchet green; eslint clean. Shot at 412, 390 and 305 px in light and dark, with the options sheet open.
 - **Rollback:** revert; nothing migrates.
 
 ## 2026-12-10 — Por explicar: each ticket row leads with the decision (lane tickets-look; not deployed)
