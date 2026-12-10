@@ -185,7 +185,9 @@
             v-if="block.supplier && !wide"
             type="button"
             class="pc-opciones press pointer-events-auto relative flex size-8 flex-none items-center justify-center rounded-full text-ink-gray-7 hover:bg-surface-gray-2"
-            :aria-label="__('Supplier options: {0}', [block.label], 'PorComprar')"
+            :aria-label="
+              __('Supplier options: {0}', [block.label], 'PorComprar')
+            "
             :title="__('Supplier options', null, 'PorComprar')"
             :data-pc-opciones-abrir="blockKey(block.supplier)"
             @click="optionsOpen = block.supplier"
@@ -314,7 +316,9 @@
             v-if="block.supplier"
             type="button"
             class="pc-opciones press pointer-events-auto relative flex size-8 flex-none items-center justify-center rounded-full text-ink-gray-7 hover:bg-surface-gray-2"
-            :aria-label="__('Supplier options: {0}', [block.label], 'PorComprar')"
+            :aria-label="
+              __('Supplier options: {0}', [block.label], 'PorComprar')
+            "
             :title="__('Supplier options', null, 'PorComprar')"
             :data-pc-opciones-abrir="blockKey(block.supplier)"
             @click="optionsOpen = block.supplier"
@@ -333,7 +337,11 @@
             data-pc-revisar
             @click="review(block)"
           >
-            <span v-if="!wide" class="lucide-clipboard-check size-4" aria-hidden="true" />
+            <span
+              v-if="!wide"
+              class="lucide-clipboard-check size-4"
+              aria-hidden="true"
+            />
             <span v-else>{{ __('Review', null, 'PorComprar') }}</span>
           </button>
           <button

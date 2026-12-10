@@ -642,9 +642,9 @@ describe('comprasFacturas', () => {
       await flush()
       // The pill says one word; the label the screen reader reads says the whole step.
       expect(pill('Purchase Invoice:PINV-53').textContent).toContain('Pay')
-      expect(pill('Purchase Invoice:PINV-53').getAttribute('aria-label')).toContain(
-        'Pagar',
-      )
+      expect(
+        pill('Purchase Invoice:PINV-53').getAttribute('aria-label'),
+      ).toContain('Pagar')
       pill('Purchase Invoice:PINV-53').click()
       await flush()
       const pay = root.querySelector('[data-sheet="pay"]')
