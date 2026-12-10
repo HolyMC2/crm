@@ -27,9 +27,9 @@
       </RouterLink>
 
       <template v-if="chips.length">
-        <p class="px-1 pt-3 text-xs font-medium uppercase text-ink-gray-6">
+        <div class="px-1 pt-3 text-sm font-semibold text-ink-gray-7">
           {{ __('Price lists', null, 'PorComprar') }}
-        </p>
+        </div>
         <RouterLink
           v-for="chip in chips"
           :key="chip.name"
@@ -60,9 +60,9 @@
       </template>
 
       <template v-if="credit">
-        <p class="px-1 pt-3 text-xs font-medium uppercase text-ink-gray-6">
+        <div class="px-1 pt-3 text-sm font-semibold text-ink-gray-7">
           {{ __('Credit', null, 'PorComprar') }}
-        </p>
+        </div>
         <RouterLink
           :to="sourceRoute('Supplier', block.supplier)"
           class="state-layer flex min-h-14 w-full items-center gap-3 rounded-6 bg-surface-gray-2 px-4 text-left text-base"
@@ -81,9 +81,9 @@
         </RouterLink>
       </template>
 
-      <p class="px-1 pt-3 text-xs font-medium uppercase text-ink-gray-6">
+      <div class="px-1 pt-3 text-sm font-semibold text-ink-gray-7">
         {{ __('Delivery', null, 'PorComprar') }}
-      </p>
+      </div>
       <div
         class="flex min-h-14 items-center gap-3 rounded-6 bg-surface-gray-2 px-4"
       >

@@ -58693,11 +58693,6 @@ msgctxt "PorComprar"
 msgid "Credit"
 msgstr "Crédito"
 
-#: frontend/src/components/compras/porcomprar/ProveedorOpciones.vue
-msgctxt "PorComprar"
-msgid "Delivery"
-msgstr "Entrega"
-
 
 msgid "Credit"
 msgstr "Crédito"
