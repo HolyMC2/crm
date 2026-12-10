@@ -607,7 +607,7 @@
                     </span>
                     <!-- One meta line: status · delivery · what is pending. The
                        delivery date never gets cut off: the status truncates first. -->
-                    <span class="flex min-w-0 text-sm text-ink-gray-6">
+                    <span class="flex min-w-0 flex-wrap text-sm text-ink-gray-6">
                       <span class="min-w-0 truncate">{{
                         facturas ? facturaLine(row) : statusLabel(row)
                       }}</span>
