@@ -58668,6 +58668,37 @@ msgctxt "Productos"
 msgid "No sales here in {0} weeks"
 msgstr "Sin ventas aquí en {0} semanas"
 
+#: frontend/src/components/compras/porcomprar/PorComprarCola.vue
+msgctxt "PorComprar"
+msgid "Supplier options"
+msgstr "Opciones del proveedor"
+
+#: frontend/src/components/compras/porcomprar/PorComprarCola.vue
+msgctxt "PorComprar"
+msgid "Supplier options: {0}"
+msgstr "Opciones de {0}"
+
+#: frontend/src/components/compras/porcomprar/ProveedorOpciones.vue
+msgctxt "PorComprar"
+msgid "Supplier page"
+msgstr "Página del proveedor"
+
+#: frontend/src/components/compras/porcomprar/ProveedorOpciones.vue
+msgctxt "PorComprar"
+msgid "Price lists"
+msgstr "Listas de precios"
+
+#: frontend/src/components/compras/porcomprar/ProveedorOpciones.vue
+msgctxt "PorComprar"
+msgid "Credit"
+msgstr "Crédito"
+
+#: frontend/src/components/compras/porcomprar/ProveedorOpciones.vue
+msgctxt "PorComprar"
+msgid "Delivery"
+msgstr "Entrega"
+
+
 msgid "Credit"
 msgstr "Crédito"
 
