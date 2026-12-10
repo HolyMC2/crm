@@ -595,24 +595,15 @@
                     class="mt-0.5 h-4 w-4 shrink-0 text-ink-gray-5"
                   />
                   <span class="min-w-0 flex-1">
-                    <!-- The name, and its amount beside it: the row's end is
-                         the step's, so the figure sits on the name's line. -->
-                    <span class="flex min-w-0 items-baseline gap-2">
-                      <span
-                        class="min-w-0 flex-1 text-base font-medium [text-wrap:balance]"
-                        :class="
-                          row.party ? 'text-ink-gray-9' : 'text-ink-gray-7'
-                        "
-                        data-compras-nombre
-                      >
-                        {{ partyOf(row) }}
-                      </span>
-                      <span
-                        v-if="totalOf(row)"
-                        class="num shrink-0 text-right text-md font-semibold text-ink-gray-9"
-                        data-compras-total
-                        >{{ totalOf(row) }}</span
-                      >
+                    <!-- The name owns its line; the amount rides the meta line
+                         beside the state, so the name keeps the whole column
+                         even on a 305 px phone. -->
+                    <span
+                      class="block text-base font-medium [text-wrap:balance]"
+                      :class="row.party ? 'text-ink-gray-9' : 'text-ink-gray-7'"
+                      data-compras-nombre
+                    >
+                      {{ partyOf(row) }}
                     </span>
                     <!-- One meta line: status · delivery · what is pending. The
                        delivery date never gets cut off: the status truncates first. -->
@@ -642,6 +633,12 @@
                         }}<template v-if="lateDays(row)"
                           >, {{ __('late', null, 'Compras') }}</template
                         ></span
+                      >
+                      <span
+                        v-if="totalOf(row)"
+                        class="num ml-auto shrink-0 pl-2 text-right text-md font-semibold text-ink-gray-9"
+                        data-compras-total
+                        >{{ totalOf(row) }}</span
                       >
                     </span>
                     <span
