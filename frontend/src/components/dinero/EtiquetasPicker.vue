@@ -11,22 +11,27 @@
         v-for="label in shown"
         :key="label"
         type="button"
-        class="press min-h-10 rounded-full px-3 text-sm"
+        class="press inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm"
         :class="
           modelValue.includes(label)
-            ? 'bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]'
+            ? 'bg-[var(--muelle-secondary-container)] font-medium text-[var(--muelle-on-secondary-container)]'
             : 'border border-outline-gray-2 text-ink-gray-8'
         "
         :aria-pressed="modelValue.includes(label)"
         :data-etiqueta="label"
         @click="toggle(label)"
       >
+        <span
+          v-if="modelValue.includes(label)"
+          class="lucide-check size-4 flex-none"
+          aria-hidden="true"
+        />
         {{ label }}
       </button>
       <button
         v-if="rest.length && !all"
         type="button"
-        class="press min-h-10 rounded-full px-3 text-sm text-ink-gray-7"
+        class="press min-h-11 rounded-full px-3 text-sm text-ink-gray-7"
         @click="all = true"
       >
         +{{ rest.length }} más
@@ -37,14 +42,14 @@
         v-model="typed"
         maxlength="60"
         autocomplete="off"
-        class="min-h-10 min-w-0 flex-1 rounded-6 border border-outline-gray-2 bg-surface-base px-3 text-sm text-ink-gray-9"
+        class="min-h-11 min-w-0 flex-1 rounded-6 border border-outline-gray-2 bg-surface-base px-3 text-sm text-ink-gray-9"
         placeholder="Nueva etiqueta"
         aria-label="Nueva etiqueta"
         data-etiqueta-nueva
       />
       <button
         type="submit"
-        class="press min-h-10 rounded-full border border-outline-gray-2 px-3 text-sm text-ink-gray-8"
+        class="press min-h-11 rounded-full border border-outline-gray-2 px-3 text-sm text-ink-gray-8"
         :disabled="!typed.trim()"
       >
         Agregar

@@ -18,7 +18,7 @@
         <button
           v-if="data.can_explain"
           type="button"
-          class="press grid size-10 place-items-center rounded-full text-ink-gray-7"
+          class="press grid size-12 place-items-center rounded-full text-ink-gray-7"
           aria-label="Etiquetas"
           title="Etiquetas"
           data-por-explicar-etiquetas
@@ -29,7 +29,7 @@
         <button
           v-if="data.can_set"
           type="button"
-          class="press grid size-10 place-items-center rounded-full text-ink-gray-7"
+          class="press grid size-12 place-items-center rounded-full text-ink-gray-7"
           aria-label="Recordatorio"
           title="Recordatorio"
           data-por-explicar-recordatorio
@@ -288,7 +288,7 @@
             class="press flex min-h-11 w-full items-center gap-3 rounded-6 border px-3 py-2 text-left"
             :class="
               sheet.kind === k.kind
-                ? 'border-[var(--muelle-accent)] bg-surface-gray-1'
+                ? 'border-transparent bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
                 : 'border-outline-gray-2'
             "
             :aria-checked="sheet.kind === k.kind"
@@ -296,12 +296,20 @@
             @click="pickKind(k.kind)"
           >
             <span class="min-w-0 flex-1">
-              <span class="block text-base text-ink-gray-9">{{ k.label }}</span>
-              <span class="block text-xs text-ink-gray-6">{{ k.hint }}</span>
+              <span class="block text-base">{{ k.label }}</span>
+              <span
+                class="block text-xs"
+                :class="
+                  sheet.kind === k.kind
+                    ? ''
+                    : 'text-[var(--muelle-on-surface-variant)]'
+                "
+                >{{ k.hint }}</span
+              >
             </span>
             <span
               v-if="sheet.kind === k.kind"
-              class="lucide-check size-5 text-ink-gray-9"
+              class="lucide-check size-5 flex-none"
               aria-hidden="true"
             />
           </button>

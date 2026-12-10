@@ -2,6 +2,18 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-10 — Por explicar: a ticket the cash did not pay never books cash (lane tickets-polish-2; not deployed)
+
+- **Why:** a defect hunt over the whole Por explicar surface, including the money sheets. A ticket read as «Mixed» (cash + card) or «Points» opened its sheet on **Efectivo** preselected, one tap from a filled «Registrar» that booked the full amount out of the drawer as if it had all been cash. A points purchase has no money to explain at all, so it also had no honest action left (`can_book` gated the footer, leaving only «Apartar» hidden behind a reason).
+- **Points:** a ticket the cash did not pay (`notCash`: Card, Mixed, Points) is never one-tap and never in «Aprobar los N» (`oneTap`, `approvable`), and its row says why («Pagado con puntos: no sale de tu caja»). In the sheet a points ticket shows what it is and one filled action, «Apartar» — no way picker, no cash booking, no card wait for a charge that cannot come. A Mixed ticket opens on «Tarjeta» with the split explained instead of on a silent full-cash booking.
+- **Selection was the accent in nine money sheets** (`ConteoCajaSheet`, `GastoEfectivoSheet`, `EtiquetasPicker`, `EtiquetasSheet`, `RecordatorioSheet`, `AdjuntarSheet`, `RevisarTransferenciaSheet`, `TicketsAjustesSheet`, and the page's «¿Qué fue?»): the chosen chip or radio row was a filled accent, which LOOK.md keeps for the one primary action. They take the secondary container with a check now, like the ticket sheet already did.
+- **One filled action per block:** the merchant groups had «Sí, es eso» and «¿Qué fue?» both filled on the same row (34 filled buttons on the page); the guess is tonal now and only a group with no guess keeps its question filled. It went from 37 filled buttons to 3 on the lab page.
+- **Tap targets:** the app bar's tags and reminder icons were 40 px and the ticket section's camera and settings 44 on the edge — all 48 now, matching `AppBar`'s own icon button; the auto-booked and bank-waiting folds' rows too. The ticket row's amount column no longer centres away from its text (`flex-col justify-start`).
+- **Copy:** a path that said the assistant «te dejé listo» a ticket it will refuse to book is gone; the row is the place that says so.
+- **Tests:** `tienda.test.js` +2 (a points ticket offers nothing to book and its only filled action sets it aside; `notCash`/`oneTap`/`approvable`/`rowLines` for Card, Mixed and Points), the card and split specs follow. 366 green across the five touched suites; eslint and prettier clean.
+- **Proof:** `~/muelle-host/qc-proof/20261210-tickets-polish-2/` — the mixed and points sheets, the group answer sheet, and the page at 412/305, light and dark, before and after; console errors none.
+- **Rollback:** revert; nothing migrates.
+
 ## 2026-12-10 — Por explicar: each ticket row leads with the decision (lane tickets-look; not deployed)
 
 - **Why:** Marco: «how it looks, I want it really good looking and easy ux». Shot on the lab at 412 and 305 px (light and dark): rows were 121–140 px tall, led with the item SKU codes (`CAPFRIOCAJDES32OZ, ESPRESSOLARGO, ESPRESSOCO…`) and buried the one line the worker decides on under them; at 305 px the trailing «Aprobar» squeezed the text into three lines.

@@ -16,6 +16,7 @@ import {
   effectText,
   facturaLine,
   frequentChips,
+  notCash,
   oneTap,
   proposalLine,
   proposed,
@@ -479,6 +480,29 @@ describe('tickets', () => {
       expect(quickOnes([ticket(), ticket({ inusual: true })])).toHaveLength(1)
     })
 
+    it('never books cash in one tap for a ticket its cash did not pay', () => {
+      // a card charge explains it, a split or a points purchase has to be said
+      for (const forma_pago of ['Card', 'Mixed', 'Points']) {
+        const t = ticket({ forma_pago })
+        expect(oneTap(t)).toBe(false)
+        expect(approvable(ticket({ forma_pago, sugerencia: PROPOSAL }))).toBe(
+          false,
+        )
+        expect(notCash(t)).toBe(true)
+      }
+      expect(
+        quickOnes([ticket(), ticket({ forma_pago: 'Points' })]),
+      ).toHaveLength(1)
+      // a points ticket says it in its row, and no longer reads as an answer
+      expect(
+        rowLines(ticket({ forma_pago: 'Points', sugerencia: {} }), NAMES, NOW),
+      ).toEqual({
+        line: 'OXXO',
+        detail: 'Pagado con puntos: no sale de tu caja · hoy',
+        waiting: true,
+      })
+    })
+
     it('says what a tap books and what it did', () => {
       const fmt = (n) => `$${Number(n).toFixed(2)}`
       expect(effectText(42, 'Cafe - E', 'Caja Fuerte - E', NAMES, fmt)).toBe(
@@ -872,6 +896,43 @@ describe('tickets', () => {
         host.querySelector('[data-por-explicar-hecho]').textContent,
       ).toContain(
         'Registrado: OXXO $42.00 · Café para el equipo en Café y comida',
+      )
+    })
+
+    it('opens a points ticket on nothing to book: the way out is to set it aside', async () => {
+      const paid = ticket({ forma_pago: 'Points', sugerencia: PROPOSAL })
+      state.query = {}
+      state.call.mockImplementation(async (method) => {
+        if (method.endsWith('por_explicar.estado'))
+          return estado({ waiting: [paid] })
+        if (method.endsWith('tickets.apartar'))
+          return {
+            tickets: [{ ticket: paid.name, ok: true }],
+            estado: estado({ waiting: [] }),
+          }
+        throw new Error(method)
+      })
+      await mount()
+      // no one-tap button in its row, and no proposal in its sheet
+      expect(host.querySelector('[data-ticket-registrar]')).toBeNull()
+      host.querySelector(`[data-ticket-abrir="${paid.name}"]`).click()
+      await flush()
+      const sheet = host.querySelector('[data-ticket-sheet]')
+      expect(sheet.querySelector('[data-ticket-propuesta]')).toBeNull()
+      expect(sheet.querySelector('[data-ticket-forma]').textContent).toContain(
+        'no hay nada que registrar',
+      )
+      // the only filled action is «Apartar»; no cash or card booking is offered
+      host.querySelector('[data-ticket-apartar-boton]').click()
+      await flush()
+      // a reason is required before the filled «Apartar» does anything
+      button('No es del negocio').click()
+      await flush()
+      host.querySelector('[data-ticket-guardar]').click()
+      await flush()
+      expect(state.call).toHaveBeenCalledWith(
+        'doco.workspaces.tickets.apartar',
+        expect.objectContaining({ company: 'Mi Empresa' }),
       )
     })
 

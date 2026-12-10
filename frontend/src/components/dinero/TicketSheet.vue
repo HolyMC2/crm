@@ -149,7 +149,15 @@
         </p>
 
         <template v-if="!aside.on && !showProposal">
-          <div>
+          <p
+            v-if="pointsTicket"
+            class="rounded-6 bg-surface-gray-1 p-3 text-sm text-ink-gray-8"
+            data-ticket-forma
+          >
+            Pagado con puntos o vales: no salió de tu caja, así que no hay nada
+            que registrar. Apártalo y deja de esperar.
+          </p>
+          <div v-else>
             <p class="text-sm font-medium text-ink-gray-7">¿Cómo pagaste?</p>
             <Segmented
               class="mt-2"
@@ -162,7 +170,14 @@
               @update:model-value="form.way = $event"
             />
             <p
-              v-if="form.way === 'tarjeta'"
+              v-if="wayHint"
+              class="mt-2 rounded-6 bg-surface-gray-1 p-3 text-sm text-ink-gray-8"
+              data-ticket-forma
+            >
+              {{ wayHint }}
+            </p>
+            <p
+              v-if="form.way === 'tarjeta' && !wayHint"
               class="mt-2 text-sm text-ink-gray-6"
               data-ticket-tarjeta
             >
@@ -411,6 +426,7 @@
       <div class="flex gap-2">
         <Button
           class="min-h-11 flex-1"
+          :variant="pointsTicket && !aside.on ? 'solid' : 'subtle'"
           :label="aside.on ? 'Volver' : 'Apartar'"
           data-ticket-apartar-boton
           @click="toggleAside()"
@@ -423,6 +439,7 @@
           @click="form.editing = true"
         />
         <Button
+          v-if="!pointsTicket || aside.on"
           class="min-h-11 flex-1"
           variant="solid"
           :label="action"
@@ -446,6 +463,7 @@ import { accountsFor } from '@/components/dinero/porExplicar'
 import {
   REASONS,
   effectText,
+  notCash,
   proposalLine,
   proposed,
   ticketsApi,
@@ -505,6 +523,15 @@ const hiddenItems = computed(() =>
   Math.max(0, (props.ticket?.articulos || []).length - ITEMS),
 )
 const cash = computed(() => props.data?.efectivo || [])
+// A ticket the cash did not pay has no cash booking and no proposal: points
+// paid it outside the drawer (the only way out is «Apartar»), and a split
+// ticket says so before its card part waits for the charge.
+const pointsTicket = computed(() => props.ticket?.forma_pago === 'Points')
+const wayHint = computed(() =>
+  props.ticket?.forma_pago === 'Mixed'
+    ? 'Se pagó con efectivo y tarjeta: la parte de la tarjeta se explica con su cargo del banco. Si en realidad lo pagaste todo en efectivo, elige «Efectivo».'
+    : '',
+)
 const proposal = computed(() =>
   proposed(props.ticket) ? props.ticket.sugerencia : null,
 )
@@ -513,7 +540,7 @@ const showProposal = computed(
     Boolean(proposal.value) &&
     !form.editing &&
     !aside.on &&
-    !['Card', 'Mixed'].includes(props.ticket?.forma_pago),
+    !notCash(props.ticket),
 )
 const thinking = computed(
   () => !proposal.value && Boolean(props.ticket?.pensando) && !aside.on,
@@ -558,7 +585,11 @@ watch(
     const t = props.ticket
     const s = t?.sugerencia || {}
     Object.assign(form, {
-      way: t?.forma_pago === 'Card' ? 'tarjeta' : 'efectivo',
+      // a card, split or points ticket opens on «Tarjeta», never on a one-tap
+      // cash booking the ticket does not say happened
+      way: ['Card', 'Mixed', 'Points'].includes(t?.forma_pago)
+        ? 'tarjeta'
+        : 'efectivo',
       account: s.cuenta || '',
       cash: s.caja || props.data?.tickets?.caja || cash.value[0]?.account || '',
       tags: [...(s.etiquetas || [])],

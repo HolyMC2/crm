@@ -88,7 +88,7 @@
       <Button
         v-if="group.guess && canExplain"
         class="min-h-11"
-        variant="solid"
+        variant="subtle"
         label="Sí, es eso"
         :loading="busy"
         data-por-explicar-si
@@ -97,7 +97,7 @@
       <Button
         v-if="canExplain"
         class="min-h-11"
-        :variant="group.guess ? 'subtle' : 'solid'"
+        variant="subtle"
         :label="group.guess ? 'Otra cosa' : '¿Qué fue?'"
         data-por-explicar-que-fue
         @click="emit('otra')"

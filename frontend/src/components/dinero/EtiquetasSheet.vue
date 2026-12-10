@@ -102,7 +102,7 @@
             class="press min-h-10 rounded-full px-3 text-sm"
             :class="
               form.grupo === key
-                ? 'bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]'
+                ? 'bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
                 : 'border border-outline-gray-2 text-ink-gray-8'
             "
             :aria-checked="form.grupo === key"

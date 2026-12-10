@@ -21,16 +21,21 @@
           :key="c.account"
           type="button"
           role="radio"
-          class="press min-h-11 rounded-full px-4 text-sm"
+          class="press inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm"
           :class="
             form.cash === c.account
-              ? 'bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]'
+              ? 'bg-[var(--muelle-secondary-container)] font-medium text-[var(--muelle-on-secondary-container)]'
               : 'border border-outline-gray-2 text-ink-gray-8'
           "
           :aria-checked="form.cash === c.account"
           :data-conteo-caja-opcion="c.account"
           @click="pickCash(c.account)"
         >
+          <span
+            v-if="form.cash === c.account"
+            class="lucide-check size-4 flex-none"
+            aria-hidden="true"
+          />
           {{ c.label }}
         </button>
       </div>
@@ -82,7 +87,7 @@
               class="press flex min-h-11 w-full items-center gap-3 rounded-6 border px-3 py-2 text-left"
               :class="
                 form.kind === k.kind
-                  ? 'border-[var(--muelle-accent)] bg-surface-gray-1'
+                  ? 'border-transparent bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
                   : 'border-outline-gray-2'
               "
               :aria-checked="form.kind === k.kind"
@@ -90,11 +95,22 @@
               @click="pickKind(k.kind)"
             >
               <span class="min-w-0 flex-1">
-                <span class="block text-base text-ink-gray-9">{{
-                  k.label
-                }}</span>
-                <span class="block text-xs text-ink-gray-6">{{ k.hint }}</span>
+                <span class="block text-base">{{ k.label }}</span>
+                <span
+                  class="block text-xs"
+                  :class="
+                    form.kind === k.kind
+                      ? ''
+                      : 'text-[var(--muelle-on-surface-variant)]'
+                  "
+                  >{{ k.hint }}</span
+                >
               </span>
+              <span
+                v-if="form.kind === k.kind"
+                class="lucide-check size-5 flex-none"
+                aria-hidden="true"
+              />
             </button>
           </div>
           <div v-if="form.kind" class="space-y-2">

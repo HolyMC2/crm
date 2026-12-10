@@ -64,29 +64,23 @@ export function ticketDetail(t, now = new Date()) {
     .join(' · ')
 }
 
-/** Whether one tap books it: the assistant's proposal (when it is sure) or its store's account and cash are known, it does not say card, and its total is the store's usual. */
+/** How a ticket said it was paid, when that says the cash did not cover it: a card charge explains it, a split or a points purchase has to be said. */
+export function notCash(t) {
+  return ['Card', 'Mixed', 'Points'].includes(t?.forma_pago)
+}
+
+/** Whether one tap books it: the assistant's proposal (when it is sure) or its store's account and cash are known, nothing says the cash did not pay it, and its total is the store's usual. */
 export function oneTap(t) {
   const s = t?.sugerencia || {}
   return Boolean(
-    s.cuenta &&
-      s.caja &&
-      s.segura !== false &&
-      t.forma_pago !== 'Card' &&
-      t.forma_pago !== 'Mixed' &&
-      !t.inusual,
+    s.cuenta && s.caja && s.segura !== false && !notCash(t) && !t.inusual,
   )
 }
 
 /** A proposal one tap may book even when the assistant is not sure: the row says so before the tap; only the sure ones go in «Aprobar los N». */
 export function approvable(t) {
   const s = t?.sugerencia || {}
-  return Boolean(
-    proposed(t) &&
-      s.caja &&
-      t.forma_pago !== 'Card' &&
-      t.forma_pago !== 'Mixed' &&
-      !t.inusual,
-  )
+  return Boolean(proposed(t) && s.caja && !notCash(t) && !t.inusual)
 }
 
 /** The assistant answered this ticket (doco books/tickets_propone.as_suggestion). */
@@ -137,8 +131,8 @@ export function rowLines(t, names = {}, now = new Date()) {
   const s = t?.sugerencia || {}
   const when = formatDate(t?.fecha, { now })
   const day = when ? ` · ${when}` : ''
-  // a card or split ticket is a question however sure the proposal is: a card
-  // charge explains it, and a split one has to be said in the sheet
+  // a card, split or points ticket is a question however sure the proposal is:
+  // a card charge explains it, and a split or points one has to be said
   if (t?.forma_pago === 'Card')
     return {
       line: t.tienda,
@@ -149,6 +143,12 @@ export function rowLines(t, names = {}, now = new Date()) {
     return {
       line: t.tienda,
       detail: `Efectivo y tarjeta: di cómo${day}`,
+      waiting: true,
+    }
+  if (t?.forma_pago === 'Points')
+    return {
+      line: t.tienda,
+      detail: `Pagado con puntos: no sale de tu caja${day}`,
       waiting: true,
     }
   if (proposed(t)) {

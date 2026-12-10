@@ -20,7 +20,7 @@
       </div>
       <div class="-mr-2 flex flex-none items-center">
         <label
-          class="press grid size-11 cursor-pointer place-items-center rounded-full text-ink-gray-7"
+          class="press grid size-12 cursor-pointer place-items-center rounded-full text-ink-gray-7"
           aria-label="Foto del ticket"
           title="Foto del ticket"
         >
@@ -36,7 +36,7 @@
         </label>
         <button
           type="button"
-          class="press grid size-11 place-items-center rounded-full text-ink-gray-7"
+          class="press grid size-12 place-items-center rounded-full text-ink-gray-7"
           aria-label="Ajustes de tickets"
           title="Ajustes de tickets"
           data-tickets-ajustes-abrir
@@ -83,7 +83,7 @@
         <div v-else class="flex items-stretch gap-3 py-3">
           <button
             type="button"
-            class="press min-w-0 flex-1 text-left"
+            class="press flex min-h-11 min-w-0 flex-1 flex-col justify-start text-left"
             :data-ticket-abrir="item.ticket.name"
             @click="openTicket(item.ticket)"
           >

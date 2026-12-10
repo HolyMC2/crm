@@ -61,7 +61,7 @@
             class="press min-h-11 rounded-full px-4 text-sm"
             :class="
               form.account === a.account
-                ? 'bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]'
+                ? 'bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
                 : 'border border-outline-gray-2 text-ink-gray-8'
             "
             :aria-checked="form.account === a.account"
@@ -128,7 +128,7 @@
             class="press min-h-11 rounded-full px-4 text-sm"
             :class="
               form.cash === c.account
-                ? 'bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]'
+                ? 'bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
                 : 'border border-outline-gray-2 text-ink-gray-8'
             "
             :aria-checked="form.cash === c.account"
@@ -149,7 +149,7 @@
           class="press min-h-11 flex-1 rounded-full text-sm"
           :class="
             form.day === d.key
-              ? 'bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]'
+              ? 'bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
               : 'border border-outline-gray-2 text-ink-gray-8'
           "
           :aria-checked="form.day === d.key"
