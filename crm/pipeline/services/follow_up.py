@@ -206,8 +206,10 @@ def reassign(*, slot: str, owner: str) -> dict:
 			if "assigned_to" in human:
 				result["kept"].append(cstr(doc.name))
 				continue
-			_apply_owner(doc, usable, None)
+			cleared_owner = _apply_owner(doc, usable, None)
 			_save(doc)
+			if cleared_owner:
+				doc.unassign_from_previous_user(cleared_owner)
 			_record_values(doc.name, keep=human, written=doc.automation_values)
 			result["reassigned"].append(cstr(doc.name))
 	return result
@@ -298,12 +300,15 @@ def _refresh(name, *, title, activity_type, due, owner, owner_skipped, descripti
 	if all(_same(field, doc.get(field), value) for field, value in changes.items()):
 		return {**result, "action": "reused"}
 
+	cleared_owner = None
 	for field, value in changes.items():
 		if field == "assigned_to":
-			_apply_owner(doc, value, None)
+			cleared_owner = _apply_owner(doc, value, None)
 		else:
 			doc.set(field, value)
 	_save(doc)
+	if cleared_owner:
+		doc.unassign_from_previous_user(cleared_owner)
 	_record_values(doc.name, keep=human, written=written)
 	return {**result, "action": "updated"}
 
@@ -335,16 +340,14 @@ def _with_note(description, note) -> str:
 	return f"{cstr(description)}<p>{escape_html(cstr(note))}</p>"
 
 
-def _apply_owner(doc, owner, owner_skipped) -> None:
-	"""The rule owns `assigned_to` on a task it wrote, and `owner=None` means it has nobody to assign."""
+def _apply_owner(doc, owner, owner_skipped) -> str | None:
+	"""Apply `owner` on `doc` and return a cleared assignee for post-save unassign."""
 	if owner_skipped:
-		return
-	if doc.assigned_to and not owner:
-		# CRM Task.validate only withdraws the previous assignment when a new owner
-		# replaces it, so clearing the field has to withdraw it here or the ToDo
-		# outlives the assignment it represents.
-		doc.unassign_from_previous_user(doc.assigned_to)
+		return None
+	# Unassigning before save writes `_assign` and bumps `modified` -> TimestampMismatchError.
+	cleared = doc.assigned_to if (doc.assigned_to and not owner) else None
 	doc.assigned_to = owner
+	return cleared
 
 
 def _record_values(name, *, keep=frozenset(), written=None) -> None:

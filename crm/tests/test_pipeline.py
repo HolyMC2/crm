@@ -624,6 +624,18 @@ class FollowUpTestCase(IntegrationTestCase):
 		self.assertEqual(refused["kept"], [created["name"]])
 		self.assertEqual(self.task(created["name"]).assigned_to, owner)
 
+	def test_upsert_clearing_owner_does_not_hit_timestamp_mismatch(self):
+		deal, source = self.make_deal(), self.make_source()
+		owner = self.make_user()
+		created = self.upsert(deal, source, occurrence="evt-1", owner=owner)
+		self.assertEqual(self.task(created["name"]).assigned_to, owner)
+
+		updated = self.upsert(deal, source, occurrence="evt-1", owner=None)
+
+		self.assertEqual(updated["action"], "updated")
+		self.assertEqual(updated["name"], created["name"])
+		self.assertFalse(self.task(created["name"]).assigned_to)
+
 	def test_complete_marks_done_and_keeps_the_note(self):
 		deal, source = self.make_deal(), self.make_source()
 		created = self.upsert(deal, source, occurrence="evt-1")
