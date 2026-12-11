@@ -213,7 +213,7 @@
         aria-label="Por comercio"
       >
         <h2
-          class="flex items-baseline justify-between gap-3 text-sm font-medium text-ink-gray-7"
+          class="flex items-baseline justify-between gap-3 text-base font-medium text-ink-gray-9"
         >
           Por comercio
           <span class="num text-sm font-normal text-ink-gray-6">{{
