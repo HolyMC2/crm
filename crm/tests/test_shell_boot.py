@@ -1999,39 +1999,45 @@ class TestShellBootCache(TestCase):
 	def test_preload_chunks_picks_active_route_bundles(self):
 		from crm.www import crm as crm_www
 
-		fake_files = [
-			"MuelleShell-aaa.js",
-			"Hoy-bbb.js",
-			"Pendientes-ccc.js",
-			"Productos-ddd.js",
-			"CrmRuntime-eee.js",
-			"VentasFrame-fff.js",
-			"Inbox-ggg.js",
-			"DealsView-hhh.js",
-		]
-		with patch.object(crm_www, "_built_asset_files", return_value=fake_files):
+		fake_chunks = {
+			"MuelleShell": "/assets/crm/frontend/assets/MuelleShell-aaaaaaaa.js",
+			"Hoy": "/assets/crm/frontend/assets/Hoy-bbbbbbbb.js",
+			"Pendientes": "/assets/crm/frontend/assets/Pendientes-cccccccc.js",
+			"Productos": "/assets/crm/frontend/assets/Productos-dddddddd.js",
+			"CrmRuntime": "/assets/crm/frontend/assets/CrmRuntime-eeeeeeee.js",
+			"VentasFrame": "/assets/crm/frontend/assets/VentasFrame-ffffffff.js",
+			"Inbox": "/assets/crm/frontend/assets/Inbox-11111111.js",
+			"DealsView": "/assets/crm/frontend/assets/DealsView-22222222.js",
+		}
+		with (
+			patch.object(crm_www.os.path, "getmtime", return_value=12345.0),
+			patch.dict(crm_www._BUILD_FILES_CACHE, {"mtime": 12345.0, "chunks": fake_chunks}, clear=True),
+		):
 			hoy = crm_www._preload_chunks("hoy", "/crm/hoy")
 			self.assertEqual(
 				hoy,
-				["/assets/crm/frontend/assets/MuelleShell-aaa.js", "/assets/crm/frontend/assets/Hoy-bbb.js"],
+				[
+					"/assets/crm/frontend/assets/MuelleShell-aaaaaaaa.js",
+					"/assets/crm/frontend/assets/Hoy-bbbbbbbb.js",
+				],
 			)
 			prod = crm_www._preload_chunks("productos", "/crm/productos")
 			self.assertEqual(
 				prod,
 				[
-					"/assets/crm/frontend/assets/MuelleShell-aaa.js",
-					"/assets/crm/frontend/assets/Productos-ddd.js",
+					"/assets/crm/frontend/assets/MuelleShell-aaaaaaaa.js",
+					"/assets/crm/frontend/assets/Productos-dddddddd.js",
 				],
 			)
 			inbox = crm_www._preload_chunks("ventas", "/crm/inbox")
 			self.assertEqual(
 				inbox,
 				[
-					"/assets/crm/frontend/assets/MuelleShell-aaa.js",
-					"/assets/crm/frontend/assets/CrmRuntime-eee.js",
-					"/assets/crm/frontend/assets/VentasFrame-fff.js",
-					"/assets/crm/frontend/assets/Inbox-ggg.js",
+					"/assets/crm/frontend/assets/MuelleShell-aaaaaaaa.js",
+					"/assets/crm/frontend/assets/CrmRuntime-eeeeeeee.js",
+					"/assets/crm/frontend/assets/VentasFrame-ffffffff.js",
+					"/assets/crm/frontend/assets/Inbox-11111111.js",
 				],
 			)
 			deals = crm_www._preload_chunks("ventas", "/crm/deals")
-			self.assertIn("/assets/crm/frontend/assets/DealsView-hhh.js", deals)
+			self.assertIn("/assets/crm/frontend/assets/DealsView-22222222.js", deals)
