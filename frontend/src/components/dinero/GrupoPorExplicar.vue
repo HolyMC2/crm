@@ -4,7 +4,7 @@
   <div class="py-4" :data-por-explicar-grupo="group.label">
     <div class="flex items-start justify-between gap-3">
       <p class="min-w-0 break-words text-base font-medium text-ink-gray-9">
-        {{ group.label }}
+        {{ title }}
       </p>
       <p
         class="num whitespace-nowrap text-base font-semibold"
@@ -145,7 +145,7 @@
         <button
           v-if="canExplain"
           type="button"
-          class="press -my-1 grid size-10 flex-none place-items-center rounded-full text-ink-gray-7"
+          class="press -my-2 grid size-12 flex-none place-items-center rounded-full text-ink-gray-7"
           aria-label="Adjuntar ticket o factura"
           title="Adjuntar ticket o factura"
           :data-por-explicar-adjuntar="r.name"
@@ -172,6 +172,7 @@ import {
   answerText,
   countText,
   effectLines,
+  merchantTitle,
   rangeText,
   whyText,
 } from '@/components/dinero/porExplicar'
@@ -190,6 +191,9 @@ const props = defineProps({
 const emit = defineEmits(['si', 'otra', 'toggle', 'adjuntar'])
 
 const deposit = computed(() => props.group.direction === 'Deposit')
+const title = computed(() =>
+  merchantTitle(props.group.label, props.group.rows?.[0]?.description),
+)
 const groupTickets = computed(() =>
   (props.group.rows || []).map((r) => props.tickets[r.name]).filter(Boolean),
 )

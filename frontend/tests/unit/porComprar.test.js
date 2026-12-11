@@ -37,6 +37,7 @@ import {
   differenceText,
   effectLines,
   everyText,
+  merchantTitle,
   hourText,
   journalsOf,
   kindsFor,
@@ -1781,6 +1782,47 @@ describe('porExplicar', () => {
       ).toBe('Depósito en efectivo: sale de Caja fuerte.')
     })
 
+    it('titles a group by its merchant, without the bank metadata or a cut word', () => {
+      // what the bank glued after the merchant goes; acronyms stay
+      expect(
+        merchantTitle(
+          'OPENPAY*EMPACK ; Tarjeta Digital ***2750 | BBVA Oro **4190 | corte 202',
+        ),
+      ).toBe('Openpay*empack')
+      expect(
+        merchantTitle('SPEI ENVIADO Mercado Pago | liquidación 23/MAR'),
+      ).toBe('SPEI Enviado Mercado Pago')
+      // a small word stays down and a glued rail comes apart
+      expect(merchantTitle('PAGO DE SERVICIOS')).toBe('Pago de Servicios')
+      expect(merchantTitle('SPEI RECIBIDOMERCADO PAGO | liq')).toBe(
+        'SPEI Recibido Mercado Pago',
+      )
+      expect(merchantTitle('SPEI ENVIADOSANTANDER')).toBe(
+        'SPEI Enviado Santander',
+      )
+      // the label stopped mid-phrase: the row's own line finishes it
+      expect(
+        merchantTitle('PAGO CUENTA DE', 'PAGO CUENTA DE TERCERO | liq'),
+      ).toBe('Pago Cuenta de Tercero')
+      expect(
+        merchantTitle('PAGO TARJETA DE', 'PAGO TARJETA DE CREDITO | liq'),
+      ).toBe('Pago Tarjeta de Credito')
+      // a label that is not a prefix of the row is not extended
+      expect(merchantTitle('SAT', 'SPEI RECIBIDO')).toBe('SAT')
+      // a title already in the bank's sentence case stays as it is
+      expect(merchantTitle('aliexpress ; Tarjeta Digital ***2750')).toBe(
+        'aliexpress',
+      )
+      expect(merchantTitle('')).toBe('')
+      expect(merchantTitle('CAFETERIA SINTETICA CENTRO')).toBe(
+        'Cafeteria Sintetica Centro',
+      )
+      expect(merchantTitle('CFE SUM SERV BAS CR MU')).toBe(
+        'CFE Sum Serv Bas Cr Mu',
+      )
+      expect(merchantTitle('A'.repeat(90))).toHaveLength(60)
+    })
+
     it('finds an account by any word, without accents', () => {
       expect(
         accountsFor(CHOICES, 'personal', 'dueno').map((a) => a.account),
@@ -1906,6 +1948,13 @@ describe('porExplicar', () => {
         line: 'Cuadra con el banco.',
       })
       expect(accountState(null, { count: 3, net: 0 }, fmt).known).toBe(false)
+      // with no bank figure the row names its next step, not what is missing
+      expect(accountState(null, { count: 3, net: 0 }, fmt).line).toBe(
+        '3 movimientos por explicar · escribe lo que dice tu banco',
+      )
+      expect(
+        accountState({ kind: 'tarjeta', diferencia: null }, null, fmt).line,
+      ).toBe('Escribe lo que debes según tu banco.')
     })
 
     it('finds which movements still wait after a call that never answered', () => {

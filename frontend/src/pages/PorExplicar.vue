@@ -212,11 +212,14 @@
         class="mx-4 mt-6 flex-none"
         aria-label="Por comercio"
       >
-        <h2 class="text-base font-medium text-ink-gray-9">Por comercio</h2>
-        <p class="mt-0.5 text-sm text-ink-gray-6">
-          Confirma lo que parece o di qué fue. Cada respuesta queda en tus
-          libros y se puede deshacer.
-        </p>
+        <h2
+          class="flex items-baseline justify-between gap-3 text-sm font-medium text-ink-gray-7"
+        >
+          Por comercio
+          <span class="num text-sm font-normal text-ink-gray-6">{{
+            groupsCount
+          }}</span>
+        </h2>
         <ul
           class="mt-1 divide-y divide-outline-gray-1 border-b border-outline-gray-1"
           data-por-explicar-grupos
@@ -266,7 +269,7 @@
     <!-- «¿Qué fue?»: the answer, then the account. -->
     <BottomSheet
       v-model:open="sheet.open"
-      :title="sheet.group?.label || ''"
+      :title="sheetTitle"
       :subtitle="sheetSubtitle"
       layer="por-explicar"
     >
@@ -456,6 +459,7 @@ import {
   countText,
   effectLines,
   groupKey,
+  merchantTitle,
   journalsOf,
   kindsFor,
   lastCountText,
@@ -528,6 +532,14 @@ const shownAccounts = computed(() =>
     SHOWN_ACCOUNTS,
   ),
 )
+const sheetTitle = computed(() =>
+  merchantTitle(sheet.group?.label, sheet.group?.rows?.[0]?.description),
+)
+// the groups still waiting, in the section's own line (a result is not one)
+const groupsCount = computed(() => {
+  const n = items.value.filter((i) => i.group).length
+  return n === 1 ? '1 comercio' : `${n} comercios`
+})
 const sheetSubtitle = computed(() => {
   const g = sheet.group
   return g ? `${countText(g.count)} · ${fmt(g.total)} · ${g.bank_label}` : ''

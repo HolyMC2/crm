@@ -108,6 +108,106 @@ export function answerText(kind, account, direction, names) {
   return name ? `${words} · ${name}` : words
 }
 
+// Acronyms the bank writes in capitals that a worker reads in capitals too.
+const SMALL = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'y', 'en', 'a'])
+const KEEP_UPPER = new Set([
+  'SAT',
+  'IVA',
+  'OXXO',
+  'SPEI',
+  'CFE',
+  'IMSS',
+  'BBVA',
+  'HSBC',
+  'TPV',
+  'ISR',
+  'RFC',
+])
+const TITLE_MAX = 60
+
+/**
+ * A group's title in the worker's words: the merchant without the metadata the
+ * bank glued to it («OPENPAY*EMPACK ; Tarjeta Digital ***2750 | corte 202…»),
+ * not shouting (an acronym keeps its capitals, every other all-caps word is
+ * lowered, so «SPEI ENVIADO Mercado Pago» reads «SPEI enviado Mercado Pago»),
+ * and never a cut phrase: the group's label is the words every row shares, so
+ * «PAGO CUENTA DE» is just where the label stopped — `whole` (the row's own
+ * description) finishes it («PAGO CUENTA DE TERCERO»). A merchant the bank
+ * already wrote in sentence case («aliexpress», «Banco Ejemplo») is left alone.
+ */
+export function merchantTitle(label, whole = '') {
+  const clean = (text) =>
+    String(text || '')
+      .split('|')[0]
+      .split(';')[0]
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/[\s,.*·-]+$/, '')
+  let text = clean(label)
+  if (!text) return String(label || '')
+  const full = clean(whole)
+  if (
+    full &&
+    full !== text &&
+    full.toLowerCase().startsWith(text.toLowerCase())
+  ) {
+    // the label stopped mid-phrase: take the row's words up to the next stop
+    const rest = full.slice(text.length).trim()
+    const next = rest.match(
+      /^[\p{L}\p{N}][\p{L}\p{N}.*-]*(?: [\p{L}\p{N}][\p{L}\p{N}.*-]*){0,2}/u,
+    )
+    if (next) text = `${text} ${next[0]}`.trim()
+  }
+  // the shop's own words for a bank line (crm bancos_words._words): capitals
+  // become Title Case, the small words stay down, the acronyms stay as they are
+  return fit(
+    text
+      .split(' ')
+      .flatMap((word) => unglue(word))
+      .map((word, i) => {
+        if (word !== word.toUpperCase()) return word // already readable as written
+        if (KEEP_UPPER.has(word.replace(/[*.,]/g, ''))) return word
+        if (i && SMALL.has(word.toLowerCase())) return word.toLowerCase()
+        return word.slice(0, 1) + word.slice(1).toLowerCase()
+      })
+      .join(' '),
+  )
+}
+
+// Banks glue a sender onto the word before it («SPEI RECIBIDOMERCADO PAGO»;
+// «SPEI ENVIADO SANTANDER» arrives clean): split a known leading word off the
+// rest, longest first so «RECIBIDO» wins over «RECIBI».
+const RAIL_HEADS = [
+  'TRANSFERENCIA',
+  'DEPOSITO',
+  'DEPÓSITO',
+  'RECIBIDO',
+  'ENVIADO',
+  'RETIRO',
+  'ABONO',
+  'CARGO',
+  'PAGO',
+  'SPEI',
+]
+
+/** «RECIBIDOMERCADO» → ["RECIBIDO", "MERCADO"]; «RECIBIDOMercado» keeps the row's own case on both. */
+function unglue(word) {
+  if (word.length < 8) return [word]
+  const upper = word.toUpperCase()
+  for (const head of RAIL_HEADS) {
+    const rest = word.slice(head.length)
+    if (upper.startsWith(head) && rest.length >= 3 && /^\p{Lu}/u.test(rest))
+      return [word.slice(0, head.length), rest]
+  }
+  return [word]
+}
+
+function fit(text) {
+  return text.length > TITLE_MAX
+    ? `${text.slice(0, TITLE_MAX - 1).trimEnd()}…`
+    : text
+}
+
 /** The accounts an answer offers, filtered by what the person typed; most used first. */
 export function accountsFor(choices, kind, query = '') {
   const list = choices?.[kind] || []
@@ -220,15 +320,20 @@ export function accountState(card, waiting, fmt) {
   const count = Number(waiting?.count || 0)
   const n = countText(count)
   const diff = card?.diferencia
-  if (diff === null || diff === undefined)
+  if (diff === null || diff === undefined) {
+    // no bank figure yet: the row names its next step instead of what is missing
+    const ask =
+      card?.kind === 'tarjeta'
+        ? 'escribe lo que debes según tu banco'
+        : 'escribe lo que dice tu banco'
+    const alone = `${ask.slice(0, 1).toUpperCase()}${ask.slice(1)}.`
     return {
       known: false,
       agrees: false,
       figure: '',
-      line: count
-        ? `${n} por explicar. Sin saldo del banco para comparar.`
-        : 'Sin saldo del banco para comparar.',
+      line: count ? `${n} por explicar · ${ask}` : alone,
     }
+  }
   const moves =
     card.kind === 'tarjeta'
       ? -Number(waiting?.net || 0)

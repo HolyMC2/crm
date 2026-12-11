@@ -2,6 +2,16 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-10 — Por explicar: the merchant groups and the accounts read in the worker's words (lane por-explicar-cuentas; not deployed)
+
+- **Why:** the second pass over the same screen, on its other two blocks. The 34 «Por comercio» groups were titled with whatever the bank printed: 11 of them carried the bank's own metadata after the merchant (`OPENPAY*EMPACK ; Tarjeta Digital ***2750 | BBVA Oro **4190 | corte 202…`), three ended mid-phrase because the label is only the words every row shares (`PAGO CUENTA DE`, `PAGO TARJETA DE`), and 60 per-movement paperclips were a 40 px target. Under «Tus cuentas contra el banco» every account without a bank figure said «Sin saldo del banco para comparar», which reads as a dead end.
+- **Group titles** (`merchantTitle`): the merchant without the metadata the bank glued to it, in the shop's own convention for a bank line (crm `bancos_words._words`: capitals become Title Case, small words stay down, acronyms keep their capitals), a rail the bank glued to its sender split apart (`SPEI RECIBIDOMERCADO PAGO` → «SPEI Recibido Mercado Pago»), and a label that stopped mid-phrase finished from the row's own description (`PAGO CUENTA DE` → «Pago Cuenta de Tercero»). A merchant the bank already wrote in sentence case («aliexpress») is left alone. The explain sheet takes the same title.
+- **The per-movement paperclip is 48 px** (was 40), so the only remaining sub-44 target on the page is gone: the whole page now has none, open groups included.
+- **Accounts without a bank figure** name their next step instead of what is missing («28 movimientos por explicar · escribe lo que debes según tu banco»; the card says «debes», the bank says «dice»).
+- **«Por comercio» follows the shell's rules:** its lede under the title is gone (LOOK.md: no lede under a title), the heading takes the same small style as the other sections, and the line carries the count («34 comercios»).
+- **Tests:** `porComprar.test.js` +1 helper spec covering metadata, cut labels, glued rails, the prefix guard and the 60-character fit, and the no-bank-figure lines of `accountState`. 117 green in the suite; eslint clean, prettier applied.
+- **Proof:** `~/muelle-host/qc-proof/20261210-por-explicar-cuentas/` — the groups, one open group and the accounts block at 412/305, light and dark; a tap-target census (0 under 44 px) and the full group-title list; console errors none.
+
 ## 2026-12-10 — Por explicar: a ticket the cash did not pay never books cash (lane tickets-polish-2; not deployed)
 
 - **Why:** a defect hunt over the whole Por explicar surface, including the money sheets. A ticket read as «Mixed» (cash + card) or «Points» opened its sheet on **Efectivo** preselected, one tap from a filled «Registrar» that booked the full amount out of the drawer as if it had all been cash. A points purchase has no money to explain at all, so it also had no honest action left (`can_book` gated the footer, leaving only «Apartar» hidden behind a reason).
