@@ -28,7 +28,7 @@ def get_context():
 	context.translations_query, context.translations_full_query = _translations_queries(
 		path, context.translations_version
 	)
-	context.preload_chunks = _preload_chunks(module if neutral else "ventas")
+	context.preload_chunks = _preload_chunks(module if neutral else "ventas", path)
 	context.prefetch_hoy = bool(
 		neutral
 		and module == "hoy"
@@ -443,11 +443,51 @@ def _inline_hoy_boot():
 	return cached_page()
 
 
+_ROUTE_CHUNKS = {
+	"hoy": ("Hoy",),
+	"pendientes": ("Pendientes",),
+	"proyectos": ("Proyectos",),
+	"agenda": ("Agenda",),
+	"contactos": ("Contactos",),
+	"cobranza": ("Cobranza",),
+	"compras": ("Compras",),
+	"gastos": ("Gastos",),
+	"resultados": ("Resultados",),
+	"bancos": ("Bancos",),
+	"efectivo": ("Efectivo",),
+	"productos": ("Productos",),
+	"garantias": ("Garantias",),
+	"encuestas": ("Encuestas",),
+	"equipo": ("Equipo",),
+	"archivos": ("Archivos",),
+	"manual": ("Manual",),
+	"avisos": ("Avisos",),
+	"documentos": ("DocumentosHub",),
+	"inventario": ("DocumentosHub",),
+	"cuenta": ("Cuenta",),
+	"perfil": ("Perfil",),
+	"ventas": ("CrmRuntime", "VentasFrame"),
+}
+
+_VENTAS_SUBROUTE_CHUNKS = (
+	("/crm/inbox", "Inbox"),
+	("/crm/deals", "DealsView"),
+	("/crm/prospectos", "Prospectos"),
+	("/crm/dashboard", "Dashboard"),
+)
+
+_ALL_PRELOAD_NAMES = (
+	"MuelleShell",
+	*{name for names in _ROUTE_CHUNKS.values() for name in names},
+	"DocumentosSplit",
+	*(name for _prefix, name in _VENTAS_SUBROUTE_CHUNKS),
+)
+
 _BUILD_FILES_CACHE: dict = {"mtime": None, "chunks": {}}
 
 
-def _preload_chunks(module: str) -> list[str]:
-	"""Modulepreload hints for MuelleShell (every route) and Hoy (landing route) so chunks download in parallel with boot.js."""
+def _preload_chunks(module: str, path: str = "") -> list[str]:
+	"""Modulepreload hints for MuelleShell and the active route chunk(s) so they download in parallel with boot.js."""
 	if frappe.session.user == "Guest":
 		return []
 	try:
@@ -461,7 +501,7 @@ def _preload_chunks(module: str) -> list[str]:
 		except Exception:
 			return []
 		found = {}
-		for name in ("MuelleShell", "Hoy"):
+		for name in _ALL_PRELOAD_NAMES:
 			pat = re.compile(rf"^assets/{name}-[\w-]{{8}}\.js$")
 			match = next((f for f in files if pat.match(f)), None)
 			if match:
@@ -469,11 +509,22 @@ def _preload_chunks(module: str) -> list[str]:
 		_BUILD_FILES_CACHE["mtime"] = mtime
 		_BUILD_FILES_CACHE["chunks"] = found
 	chunks = _BUILD_FILES_CACHE["chunks"]
+	wanted = ["MuelleShell"]
+	clean_path = (path or "").split("?", 1)[0].split("#", 1)[0].rstrip("/")
+	if module in ("documentos", "inventario") and clean_path.count("/") >= 3:
+		wanted.append("DocumentosSplit")
+	else:
+		wanted.extend(_ROUTE_CHUNKS.get(module, ()))
+	if module == "ventas":
+		for prefix, name in _VENTAS_SUBROUTE_CHUNKS:
+			if clean_path == prefix or clean_path.startswith(prefix + "/"):
+				wanted.append(name)
+				break
 	out = []
-	if "MuelleShell" in chunks:
-		out.append(chunks["MuelleShell"])
-	if module == "hoy" and "Hoy" in chunks:
-		out.append(chunks["Hoy"])
+	for name in wanted:
+		href = chunks.get(name)
+		if href and href not in out:
+			out.append(href)
 	return out
 
 

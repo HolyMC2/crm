@@ -17,10 +17,32 @@ class TimestampDiff(Function):
 		super().__init__("TIMESTAMPDIFF", unit, start, end, **kwargs)
 
 
+DASHBOARD_CACHE_TTL = 60
+DASHBOARD_GEN_KEY = "crm:dashboard:gen"
+
+
+def bump_dashboard_cache(*_args, **_kwargs) -> None:
+	"""Invalidate cached CRM dashboard layouts when deals, leads or dashboard config change."""
+	try:
+		frappe.cache.incr(
+			frappe.cache.make_key(DASHBOARD_GEN_KEY)
+		)  # nosemgrep: frappe-cache-breaks-multitenancy
+	except Exception:
+		pass
+
+
+def _dashboard_gen() -> int:
+	raw = frappe.cache.get(
+		frappe.cache.make_key(DASHBOARD_GEN_KEY)
+	)  # nosemgrep: frappe-cache-breaks-multitenancy
+	return int(raw or 0)
+
+
 @frappe.whitelist()
 def reset_to_default():
 	frappe.only_for("System Manager", True)
 	create_default_manager_dashboard(force=True)
+	bump_dashboard_cache()
 
 
 @frappe.whitelist()
@@ -34,6 +56,16 @@ def get_dashboard(from_date: str | None = None, to_date: str | None = None, user
 		from_date = frappe.utils.get_first_day(from_date or frappe.utils.nowdate())
 		to_date = frappe.utils.get_last_day(to_date or frappe.utils.nowdate())
 
+	use_cache = not frappe.flags.in_test
+	cache_key = None
+	if use_cache:
+		from crm.api.shell import scope_hash
+
+		cache_key = f"crm:dashboard:v1:{scope_hash()}:{from_date}:{to_date}:{user or ''}:{_dashboard_gen()}"
+		cached = frappe.cache.get_value(cache_key, user=frappe.session.user)
+		if cached is not None:
+			return json.loads(cached)
+
 	dashboard = frappe.db.exists("CRM Dashboard", "Manager Dashboard")
 
 	layout = []
@@ -44,14 +76,22 @@ def get_dashboard(from_date: str | None = None, to_date: str | None = None, user
 	else:
 		layout = json.loads(frappe.db.get_value("CRM Dashboard", "Manager Dashboard", "layout") or "[]")
 
+	module = frappe.get_attr("crm.api.dashboard")
 	for l in layout:
 		method_name = f"get_{l['name']}"
-		if hasattr(frappe.get_attr("crm.api.dashboard"), method_name):
-			method = getattr(frappe.get_attr("crm.api.dashboard"), method_name)
+		method = getattr(module, method_name, None)
+		if method is not None:
 			l["data"] = _read_chart(method, from_date, to_date, user)
 		else:
 			l["data"] = None
 
+	if cache_key:
+		frappe.cache.set_value(
+			cache_key,
+			json.dumps(layout, default=str),
+			user=frappe.session.user,
+			expires_in_sec=DASHBOARD_CACHE_TTL,
+		)
 	return layout
 
 
@@ -128,11 +168,19 @@ def _period_bounds(from_date, to_date):
 	return start, frappe.utils.add_days(end, 1), frappe.utils.add_days(start, -(end - start).days - 1)
 
 
+def _has_pipeline_column() -> bool:
+	cached = getattr(frappe.local, "_crm_deal_has_pipeline", None)
+	if cached is None:
+		cached = bool(frappe.get_meta("CRM Deal").has_field("pipeline"))
+		frappe.local._crm_deal_has_pipeline = cached
+	return cached
+
+
 def _metric_base(fields, user=None, *, amounts=True):
 	from crm.api.sales_reports import _fields
 
 	_fields("CRM Deal", ["status", "deal_owner", *fields])
-	if frappe.db.has_column("CRM Deal", "pipeline"):
+	if _has_pipeline_column():
 		_fields("CRM Deal", ["pipeline"])
 	query, deal, status, expressions = metric_query(include_eligibility=True)
 	users = _scoped_users(user)

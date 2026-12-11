@@ -294,6 +294,13 @@ def invalidate_on_doc_event(doc=None, method=None) -> None:
 			bump_reply_queue()
 		except Exception:
 			pass
+	if doctype in ("CRM Deal", "CRM Lead"):
+		try:
+			from crm.api.dashboard import bump_dashboard_cache
+
+			bump_dashboard_cache()
+		except Exception:
+			pass
 	bump_hoy_cache()
 	shell.bump_rail_counts_cache()
 

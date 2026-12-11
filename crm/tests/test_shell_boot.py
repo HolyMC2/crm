@@ -1995,3 +1995,43 @@ class TestShellBootCache(TestCase):
 		self.assertEqual(shell._count_value({"value": 7, "capped": False}), 7)
 		self.assertEqual(shell._count_value(4), 4)
 		self.assertEqual(shell._count_value(None), 0)
+
+	def test_preload_chunks_picks_active_route_bundles(self):
+		from crm.www import crm as crm_www
+
+		fake_files = [
+			"MuelleShell-aaa.js",
+			"Hoy-bbb.js",
+			"Pendientes-ccc.js",
+			"Productos-ddd.js",
+			"CrmRuntime-eee.js",
+			"VentasFrame-fff.js",
+			"Inbox-ggg.js",
+			"DealsView-hhh.js",
+		]
+		with patch.object(crm_www, "_built_asset_files", return_value=fake_files):
+			hoy = crm_www._preload_chunks("hoy", "/crm/hoy")
+			self.assertEqual(
+				hoy,
+				["/assets/crm/frontend/assets/MuelleShell-aaa.js", "/assets/crm/frontend/assets/Hoy-bbb.js"],
+			)
+			prod = crm_www._preload_chunks("productos", "/crm/productos")
+			self.assertEqual(
+				prod,
+				[
+					"/assets/crm/frontend/assets/MuelleShell-aaa.js",
+					"/assets/crm/frontend/assets/Productos-ddd.js",
+				],
+			)
+			inbox = crm_www._preload_chunks("ventas", "/crm/inbox")
+			self.assertEqual(
+				inbox,
+				[
+					"/assets/crm/frontend/assets/MuelleShell-aaa.js",
+					"/assets/crm/frontend/assets/CrmRuntime-eee.js",
+					"/assets/crm/frontend/assets/VentasFrame-fff.js",
+					"/assets/crm/frontend/assets/Inbox-ggg.js",
+				],
+			)
+			deals = crm_www._preload_chunks("ventas", "/crm/deals")
+			self.assertIn("/assets/crm/frontend/assets/DealsView-hhh.js", deals)
