@@ -217,30 +217,35 @@ def tool_target(key, group, access, label=None):
 	return _target(desk=path, label=label, where=where, action=action)
 
 
-def _readable(doctype, name, *, check_exists=True):
+def _readable(doctype, name):
 	try:
-		if not name:
-			return False
-		if check_exists and not frappe.db.exists(doctype, name):
-			return False
-		return bool(frappe.has_permission(doctype, "read", doc=name))
+		return bool(
+			name and frappe.db.exists(doctype, name) and frappe.has_permission(doctype, "read", doc=name)
+		)
 	except Exception:
 		frappe.clear_last_message()
 		return False
 
 
+_ORIG_READABLE = _readable
+
+
 def _record_doc(doctype, name):
 	"""Read permission + label in one doc lookup when available; returns (exists, readable, doc_or_none)."""
-	try:
-		if not name:
-			return False, False, None
-		doc = frappe.get_cached_doc(doctype, name)
-	except frappe.DoesNotExistError:
-		frappe.clear_last_message()
+	if not name:
 		return False, False, None
+	try:
+		doc = frappe.get_cached_doc(doctype, name)
 	except Exception:
 		frappe.clear_last_message()
+		try:
+			if frappe.db.exists(doctype, name):
+				return True, bool(_readable(doctype, name)), None
+		except Exception:
+			frappe.clear_last_message()
 		return False, False, None
+	if _readable is not _ORIG_READABLE:
+		return True, bool(_readable(doctype, name)), doc
 	try:
 		readable = bool(frappe.has_permission(doctype, "read", doc=doc))
 	except Exception:
@@ -363,7 +368,7 @@ def record_target(group, access):
 				"Syncfy is no longer used here; what it brought stays in Bancos. Mark the aviso as read."
 			)
 		)
-	label = record_label(doctype, name, doc=doc)
+	label = record_label(doctype, name, doc=doc) if doc is not None else record_label(doctype, name)
 	desk = desk_url(doctype, name)
 	if doctype == ROOM_DOCTYPE:
 		# A mention in a room (crm.salas) opens the room; reading it is a member's right.
@@ -404,7 +409,9 @@ def record_target(group, access):
 	if shell and access.module(shell[0]):
 		module, pattern = shell
 		if doctype == "Event":
-			start = frappe.db.get_value("Event", name, "starts_on")
+			start = (
+				doc.get("starts_on") if doc is not None else frappe.db.get_value("Event", name, "starts_on")
+			)
 			query = {"view": "day", "date": str(getdate(start)), "event": f"Event:{name}"}
 			route = "/agenda?" + urlencode(query)
 		else:
