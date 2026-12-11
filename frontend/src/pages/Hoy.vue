@@ -398,9 +398,17 @@
             </ul>
           </HoySection>
           <!-- 2d · Hoy llegó: what came in since yesterday and what waits for a tap -->
-          <HoyLlego ref="llego" />
+          <HoyLlego
+            ref="llego"
+            :initial="data?.llego"
+            :pending="!data && loading"
+          />
           <!-- 2e · Hecho solo: what the owner's rules did alone, with Deshacer -->
-          <HoyHechoSolo ref="hechoSolo" />
+          <HoyHechoSolo
+            ref="hechoSolo"
+            :initial="data?.hecho_solo"
+            :pending="!data && loading"
+          />
         </div>
 
         <!-- 2 · Agenda de hoy -->
@@ -892,7 +900,7 @@ const locale = globalThis.window?.lang || undefined
 
 const data = ref(null)
 const problem = ref('')
-const loading = ref(false)
+const loading = ref(true)
 const skeleton = ref(false)
 const slow = ref(false)
 const busy = reactive(new Set())
@@ -1271,12 +1279,13 @@ async function refresh({ quiet = false, fresh = true } = {}) {
   }
 }
 
-// «Hoy llegó» reads on its own; a pull reads it again with the page
+// «Hoy llegó» and «Hecho solo» ride on hoy.page() when the server sends them;
+// a pull refreshes them through refresh(), or directly on an older server.
 const llego = ref(null)
 const hechoSolo = ref(null)
 const { pull, refreshing } = usePullRefresh(scroller, () => {
-  llego.value?.load()
-  hechoSolo.value?.load()
+  if (data.value?.llego === undefined) llego.value?.load()
+  if (data.value?.hecho_solo === undefined) hechoSolo.value?.load()
   return refresh()
 })
 

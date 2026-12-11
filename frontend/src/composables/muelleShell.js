@@ -93,15 +93,42 @@ export function currentScope() {
   )
 }
 
+function takeInlineBoot() {
+  if (typeof window === 'undefined') return null
+  const inline = window.muelle_shell_boot
+  if (!inline?.modules) return null
+  if (window.shell_scope && inline.scope && inline.scope !== window.shell_scope)
+    return null
+  delete window.muelle_shell_boot
+  return inline
+}
+
 export function loadShell({ refresh = false } = {}) {
   const key = currentScope()
   // After the session ended the server's Guest answer resets the user_id
   // cookie, so the scope would read Guest: keep the signed-in person's boot on
   // screen until they sign in again (a full page load).
   if (key !== scope && !sessionEnded.value) {
+    const inline = !refresh ? takeInlineBoot() : null
+    if (inline) {
+      shellBoot.value = inline
+      shellBootStale.value = false
+      scope = key
+      writeCachedBoot(key, inline)
+      return Promise.resolve(inline)
+    }
     shellBoot.value = readCachedBoot(key)
     shellBootStale.value = !!shellBoot.value
     scope = key
+  }
+  if (!refresh) {
+    const inline = takeInlineBoot()
+    if (inline) {
+      shellBoot.value = inline
+      shellBootStale.value = false
+      writeCachedBoot(key, inline)
+      return Promise.resolve(inline)
+    }
   }
   if (shellBoot.value && !refresh && !shellBootStale.value)
     return Promise.resolve(shellBoot.value)

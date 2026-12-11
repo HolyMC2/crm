@@ -1,6 +1,10 @@
 # Copyright (c) 2022, Frappe Technologies Pvt. Ltd. and Contributors
 # GNU GPLv3 License. See license.txt
 
+import json
+import os
+import re
+from pathlib import Path
 from urllib.parse import quote
 
 import frappe
@@ -23,6 +27,13 @@ def get_context():
 	context.translations_version = _translations_version()
 	context.translations_query, context.translations_full_query = _translations_queries(
 		path, context.translations_version
+	)
+	context.preload_chunks = _preload_chunks(module if neutral else "ventas")
+	context.prefetch_hoy = bool(
+		neutral
+		and module == "hoy"
+		and frappe.session.user != "Guest"
+		and not context.boot.get("muelle_hoy_boot")
 	)
 	if frappe.session.user != "Guest" and not neutral:
 		capture("active_site", "crm")
@@ -379,7 +390,7 @@ def get_shell_context_for_dev(path: str = "/crm"):
 
 
 def get_boot(neutral=False, module="contactos"):
-	return frappe._dict(
+	boot = frappe._dict(
 		{
 			"frappe_version": frappe.__version__,
 			"installed_apps": list(frappe.get_installed_apps()),
@@ -398,7 +409,7 @@ def get_boot(neutral=False, module="contactos"):
 			"translated_doctypes": get_translated_doctypes(),
 			"timezone": {
 				"system": get_system_timezone(),
-				"user": frappe.db.get_value("User", frappe.session.user, "time_zone")
+				"user": frappe.get_cached_value("User", frappe.session.user, "time_zone")
 				or get_system_timezone(),
 			},
 			"state_options": get_state_options(),
@@ -409,6 +420,61 @@ def get_boot(neutral=False, module="contactos"):
 			"prospect_settings": _prospect_settings(),
 		}
 	)
+	if frappe.session.user != "Guest":
+		shell_boot = _inline_shell_boot()
+		if shell_boot:
+			boot["muelle_shell_boot"] = shell_boot
+		if neutral and module == "hoy":
+			hoy_boot = _inline_hoy_boot()
+			if hoy_boot:
+				boot["muelle_hoy_boot"] = hoy_boot
+	return boot
+
+
+def _inline_shell_boot():
+	from crm.api.shell import boot_for_page
+
+	return boot_for_page()
+
+
+def _inline_hoy_boot():
+	from crm.api.hoy import cached_page
+
+	return cached_page()
+
+
+_BUILD_FILES_CACHE: dict = {"mtime": None, "chunks": {}}
+
+
+def _preload_chunks(module: str) -> list[str]:
+	"""Modulepreload hints for MuelleShell (every route) and Hoy (landing route) so chunks download in parallel with boot.js."""
+	if frappe.session.user == "Guest":
+		return []
+	try:
+		ledger = Path(frappe.get_app_path("crm", "public", "frontend", "build-files.json"))
+		mtime = os.path.getmtime(ledger)
+	except OSError:
+		return []
+	if _BUILD_FILES_CACHE["mtime"] != mtime:
+		try:
+			files = json.loads(ledger.read_text(encoding="utf-8")).get("files") or []
+		except Exception:
+			return []
+		found = {}
+		for name in ("MuelleShell", "Hoy"):
+			pat = re.compile(rf"^assets/{name}-[\w-]{{8}}\.js$")
+			match = next((f for f in files if pat.match(f)), None)
+			if match:
+				found[name] = f"/assets/crm/frontend/{match}"
+		_BUILD_FILES_CACHE["mtime"] = mtime
+		_BUILD_FILES_CACHE["chunks"] = found
+	chunks = _BUILD_FILES_CACHE["chunks"]
+	out = []
+	if "MuelleShell" in chunks:
+		out.append(chunks["MuelleShell"])
+	if module == "hoy" and "Hoy" in chunks:
+		out.append(chunks["Hoy"])
+	return out
 
 
 def _prospect_settings():

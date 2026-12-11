@@ -41,7 +41,7 @@ import {
   readCachedHoy,
   writeCachedHoy,
 } from '@/utils/hoyCache'
-import { createApp, h, nextTick } from 'vue'
+import { createApp, h, nextTick, ref } from 'vue'
 import HoyLlego from '@/components/hoy/HoyLlego.vue'
 import { HOY_LLEGO_METHOD, hoyLlegoView } from '@/utils/hoyLlego'
 import { formatMoney } from '@/utils/display'
@@ -1089,6 +1089,40 @@ describe('hoyLlego', () => {
       state.call.mockResolvedValueOnce({ available: false })
       await mount()
       expect($('[data-hoy-llego]')).toBeNull()
+    })
+
+    it('renders from the initial prop from hoy.page without firing a second RPC', async () => {
+      host = document.createElement('div')
+      document.body.appendChild(host)
+      app = createApp({
+        render: () => h(HoyLlego, { initial: ANSWER }),
+      })
+      app.config.globalProperties.__ = (s) => s
+      app.mount(host)
+      await flush()
+      expect(state.call).not.toHaveBeenCalled()
+      expect($('[data-hoy-llego-linea="correo"]')).not.toBeNull()
+      expect($$('[data-hoy-llego-tarjeta]').length).toBe(2)
+    })
+
+    it('waits while pending is true and never fires an RPC when initial arrives', async () => {
+      host = document.createElement('div')
+      document.body.appendChild(host)
+      const initial = ref(undefined)
+      const pending = ref(true)
+      app = createApp({
+        setup: () => () =>
+          h(HoyLlego, { initial: initial.value, pending: pending.value }),
+      })
+      app.config.globalProperties.__ = (s) => s
+      app.mount(host)
+      await flush()
+      expect(state.call).not.toHaveBeenCalled()
+      initial.value = ANSWER
+      pending.value = false
+      await flush()
+      expect(state.call).not.toHaveBeenCalled()
+      expect($('[data-hoy-llego-linea="correo"]')).not.toBeNull()
     })
   })
 })

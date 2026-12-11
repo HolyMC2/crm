@@ -573,3 +573,53 @@ class TestHandingOver(HandoverCase):
 		frappe.set_user(self.closer)
 		with patch.object(handover, "_paths", return_value=[]), self.assertRaises(frappe.ValidationError):
 			handover.hand_over("x" * (handover.NOTE_LIMIT + 1))
+
+
+class TestHoyPageCache(IntegrationTestCase):
+	def setUp(self):
+		self.previous_user = frappe.session.user
+		frappe.set_user("Administrator")
+		frappe.flags.muelle_test_hoy_cache = True
+		hoy.bump_hoy_cache()
+
+	def tearDown(self):
+		frappe.flags.muelle_test_hoy_cache = False
+		hoy.bump_hoy_cache()
+		frappe.set_user(self.previous_user)
+
+	def test_page_caches_per_user_and_invalidates_on_fresh_or_bump(self):
+		calls = {"count": 0}
+		off = {"available": False, "reason": None}
+
+		def fake_day():
+			calls["count"] += 1
+			return {"pendientes": off, "agenda": off, "continuar": off, "marker": calls["count"]}
+
+		with (
+			patch.object(hoy, "check_hoy_permission", return_value=True),
+			patch.object(hoy, "_doco_day", side_effect=fake_day),
+			patch.object(hoy, "_avisos", return_value=off),
+			patch.object(hoy, "_follow_up", return_value=off),
+			patch.object(hoy, "_team_overdue", return_value=off),
+			patch.object(hoy, "_sales_today", return_value=off),
+			patch.object(hoy, "_credit_today", return_value=off),
+			patch.object(hoy, "_handover", return_value=off),
+			patch.object(hoy, "_hoy_llego", return_value={"available": False}),
+			patch.object(hoy, "_hoy_hecho_solo", return_value={"rows": []}),
+		):
+			first = hoy.page()
+			second = hoy.page()
+			self.assertEqual(calls["count"], 1)
+			self.assertEqual(first["marker"], 1)
+			self.assertEqual(second["marker"], 1)
+			self.assertEqual(hoy.cached_page()["marker"], 1)
+			# fresh=1 bypasses the cache and refreshes it
+			third = hoy.page(fresh=1)
+			self.assertEqual(calls["count"], 2)
+			self.assertEqual(third["marker"], 2)
+			# bump invalidates immediately
+			hoy.bump_hoy_cache("Administrator")
+			self.assertIsNone(hoy.cached_page())
+			fourth = hoy.page()
+			self.assertEqual(calls["count"], 3)
+			self.assertEqual(fourth["marker"], 3)

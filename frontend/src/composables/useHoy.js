@@ -42,7 +42,12 @@ export const SALES_DOCTYPES = Object.freeze(['Sales Invoice', 'POS Invoice'])
 
 /** The page's one read: the prefetch started with the boot, else a fresh call. */
 export function loadHoy({ fresh = false } = {}) {
-  return (!fresh && takeHoy()) || call('crm.api.hoy.page')
+  if (!fresh) {
+    const prefetched = takeHoy()
+    if (prefetched) return prefetched
+    return call('crm.api.hoy.page')
+  }
+  return call('crm.api.hoy.page', { fresh: 1 })
 }
 
 /** Today's sales cards alone, so Hoy paints them without waiting for the rest of the day. */

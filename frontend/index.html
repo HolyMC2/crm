@@ -17,6 +17,25 @@
       rel="apple-touch-icon"
       href="/assets/crm/manifest/apple-icon-180.png?v=crm-1"
     />
+    {% for chunk in preload_chunks or [] %}
+    <link rel="modulepreload" crossorigin href="{{ chunk }}" />
+    {% endfor %} {% if prefetch_hoy %}
+    <script>
+      window.__muelle_hoy_promise__ = fetch('/api/method/crm.api.hoy.page', {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+      })
+        .then(function (r) {
+          return r.ok ? r.json() : null
+        })
+        .then(function (d) {
+          return d && d.message ? d.message : null
+        })
+        .catch(function () {
+          return null
+        })
+    </script>
+    {% endif %}
   </head>
   <body class="sm:overscroll-y-none no-scrollbar">
     <div id="app" class="h-full"></div>

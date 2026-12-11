@@ -94,7 +94,7 @@
   </HoySection>
 </template>
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Button, call, toast } from 'frappe-ui'
 import HoySection from '@/components/hoy/HoySection.vue'
@@ -102,11 +102,29 @@ import { hasApp, loadCapabilities } from '@/utils/crmCapabilities'
 import { errorText } from '@/utils/errorText'
 import { HOY_LLEGO_METHOD, hoyLlegoView } from '@/utils/hoyLlego'
 
+const props = defineProps({
+  initial: { type: Object, default: undefined },
+  pending: { type: Boolean, default: false },
+})
+
 const view = ref(null)
 const loading = ref(false)
 const busy = reactive(new Set())
+let loaded = false
+
+watch(
+  () => props.initial,
+  (val) => {
+    if (val !== undefined) {
+      loaded = true
+      view.value = hoyLlegoView(val)
+    }
+  },
+  { immediate: true },
+)
 
 async function load() {
+  loaded = true
   // a fresh load may still be asking which apps the site runs
   await loadCapabilities()
   if (!hasApp('doco')) return
@@ -120,7 +138,15 @@ async function load() {
     loading.value = false
   }
 }
-onMounted(load)
+watch(
+  () => props.pending,
+  (waiting) => {
+    if (!waiting && !loaded && props.initial === undefined) load()
+  },
+)
+onMounted(() => {
+  if (!props.pending && !loaded && props.initial === undefined) load()
+})
 defineExpose({ load })
 
 async function run(card, method) {

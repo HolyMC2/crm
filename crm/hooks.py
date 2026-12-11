@@ -251,6 +251,21 @@ doc_events = {
 	},
 	"Notification Log": {
 		"before_insert": ["crm.extends.notification_log.before_insert"],
+		"after_insert": ["crm.api.hoy.invalidate_on_doc_event"],
+		"on_update": ["crm.api.hoy.invalidate_on_doc_event"],
+	},
+	"Custom DocPerm": {
+		"on_update": ["crm.api.shell.invalidate_custom_docperm"],
+		"on_trash": ["crm.api.shell.invalidate_custom_docperm"],
+	},
+	"Event": {
+		"after_insert": ["crm.api.hoy.invalidate_on_doc_event"],
+		"on_update": ["crm.api.hoy.invalidate_on_doc_event"],
+		"on_trash": ["crm.api.hoy.invalidate_on_doc_event"],
+	},
+	"CRM Shift Note": {
+		"after_insert": ["crm.api.hoy.invalidate_on_doc_event"],
+		"on_update": ["crm.api.hoy.invalidate_on_doc_event"],
 	},
 	"Email Account": {
 		"validate": ["crm.permissions.correo.email_account_validate"],
@@ -259,9 +274,18 @@ doc_events = {
 	},
 	"ToDo": {
 		"before_insert": ["crm.owner_assignment.mark"],
-		"after_insert": ["crm.api.todo.after_insert", "crm.lead.follow_up.on_todo_insert"],
+		"after_insert": [
+			"crm.api.todo.after_insert",
+			"crm.lead.follow_up.on_todo_insert",
+			"crm.api.hoy.invalidate_on_doc_event",
+		],
 		# Salas: whoever a record with rooms is assigned to joins its open room.
-		"on_update": ["crm.api.todo.on_update", "crm.salas.jobs.assignment_changed"],
+		"on_update": [
+			"crm.api.todo.on_update",
+			"crm.salas.jobs.assignment_changed",
+			"crm.api.hoy.invalidate_on_doc_event",
+		],
+		"on_trash": ["crm.api.hoy.invalidate_on_doc_event"],
 	},
 	"Communication": {
 		"validate": ["crm.permissions.correo.communication_validate"],
@@ -277,26 +301,32 @@ doc_events = {
 		"after_insert": [
 			"crm.integrations.events.on_message_insert",
 			"crm.inbox.customer_message.on_message_insert",
+			"crm.api.hoy.invalidate_on_doc_event",
 		],
 		"on_update": ["crm.api.whatsapp.on_update", "crm.integrations.events.on_message_update"],
 	},
 	"CRM Deal": {
 		"validate": ["crm.pipeline.hooks.ensure_deal_name"],
-		"after_insert": ["crm.integrations.events.on_record_insert"],
+		"after_insert": [
+			"crm.integrations.events.on_record_insert",
+			"crm.api.hoy.invalidate_on_doc_event",
+		],
 		"on_update": [
 			"crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.create_customer_in_erpnext",
 			"crm.integrations.events.on_record_update",
+			"crm.api.hoy.invalidate_on_doc_event",
 		],
 	},
 	"CRM Task": {
-		"after_insert": ["crm.pipeline.hooks.on_task_change"],
+		"after_insert": ["crm.pipeline.hooks.on_task_change", "crm.api.hoy.invalidate_on_doc_event"],
 		"on_update": [
 			"crm.pipeline.hooks.on_task_change",
 			# A person's edit/closure of an automated follow-up goes to the app
 			# that owns its source (contract: CRM_FOLLOWUP_TASK_API §6).
 			"crm.pipeline.services.follow_up.route_person_change",
+			"crm.api.hoy.invalidate_on_doc_event",
 		],
-		"on_trash": ["crm.pipeline.hooks.on_task_change"],
+		"on_trash": ["crm.pipeline.hooks.on_task_change", "crm.api.hoy.invalidate_on_doc_event"],
 	},
 	"Sales Order": {
 		"before_validate": [
@@ -350,6 +380,7 @@ doc_events = {
 		"after_insert": [
 			"crm.integrations.events.on_message_insert",
 			"crm.inbox.customer_message.on_message_insert",
+			"crm.api.hoy.invalidate_on_doc_event",
 		]
 	},
 	"CRM Channel Message": {

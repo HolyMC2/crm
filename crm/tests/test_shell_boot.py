@@ -1955,3 +1955,43 @@ class TestMorePlaces(TestCase):
 	def test_the_list_is_bounded(self):
 		places = self.collect(*(_place(key=f"p{index}") for index in range(10)))
 		self.assertEqual(len(places), shell.MORE_PLACE_LIMIT)
+
+
+@skipIf(not HAS_FRAPPE, "Frappe integration dependency is not installed")
+class TestShellBootCache(TestCase):
+	def setUp(self):
+		self.previous = frappe.session.user
+		frappe.set_user("Administrator")
+		frappe.flags.muelle_test_boot_cache = True
+		shell.bump_boot_cache()
+		shell.bump_rail_counts_cache()
+
+	def tearDown(self):
+		frappe.flags.muelle_test_boot_cache = False
+		shell.bump_boot_cache()
+		shell.bump_rail_counts_cache()
+		frappe.defaults.clear_user_default(shell.RAIL_DEFAULT)
+		frappe.set_user(self.previous)
+
+	def test_boot_caches_per_user_and_invalidates_on_save_rail(self):
+		calls = {"n": 0}
+		orig_build = shell._build_boot
+
+		def counted_build(scope):
+			calls["n"] += 1
+			return orig_build(scope)
+
+		with patch.object(shell, "_build_boot", side_effect=counted_build):
+			first = shell.boot()
+			second = shell.boot()
+			self.assertEqual(calls["n"], 1)
+			self.assertEqual(first["user"]["name"], second["user"]["name"])
+			shell.save_rail("expanded")
+			third = shell.boot()
+			self.assertEqual(calls["n"], 2)
+			self.assertEqual(third["rail"], "expanded")
+
+	def test_pendientes_count_handles_dict_counts_from_doco(self):
+		self.assertEqual(shell._count_value({"value": 7, "capped": False}), 7)
+		self.assertEqual(shell._count_value(4), 4)
+		self.assertEqual(shell._count_value(None), 0)

@@ -86,6 +86,7 @@ import { resetAppStripForTests } from '@/composables/appStrip'
 import {
   hostedModules,
   isNeutralModule,
+  loadShell,
   moduleKeyFor,
   navSlots,
   resetShellForTests,
@@ -5089,4 +5090,71 @@ describe('Mi cuenta and Mi perfil from the shell', () => {
       await settle()
       expect(root.querySelector('[role="alert"]')).toBeNull()
     })
+})
+
+describe('inline shell boot (window.muelle_shell_boot)', () => {
+  beforeEach(() => {
+    resetShellForTests()
+    state.call.mockReset()
+    localStorage.clear()
+    delete window.muelle_shell_boot
+    delete window.shell_scope
+  })
+  afterEach(() => {
+    delete window.muelle_shell_boot
+    delete window.shell_scope
+    resetShellForTests()
+  })
+
+  it('hydrates shellBoot synchronously without calling crm.api.shell.boot', async () => {
+    window.shell_scope = 'abc123'
+    window.muelle_shell_boot = {
+      scope: 'abc123',
+      user: { name: 'ana@shop.test', full_name: 'Ana' },
+      modules: {
+        hoy: {
+          key: 'hoy',
+          enabled: true,
+          state: 'ready',
+          capabilities: { read: true },
+        },
+      },
+    }
+    const got = await loadShell()
+    expect(got.user.name).toBe('ana@shop.test')
+    expect(shellBoot.value.user.name).toBe('ana@shop.test')
+    expect(state.call).not.toHaveBeenCalled()
+    expect(window.muelle_shell_boot).toBeUndefined()
+  })
+
+  it('ignores an inline boot whose scope does not match window.shell_scope', async () => {
+    window.shell_scope = 'new-scope'
+    window.muelle_shell_boot = {
+      scope: 'old-scope',
+      user: { name: 'ana@shop.test' },
+      modules: {
+        hoy: {
+          key: 'hoy',
+          enabled: true,
+          state: 'ready',
+          capabilities: { read: true },
+        },
+      },
+    }
+    state.call.mockResolvedValueOnce({
+      scope: 'new-scope',
+      user: { name: 'ana@shop.test' },
+      modules: {
+        hoy: {
+          key: 'hoy',
+          enabled: true,
+          state: 'ready',
+          capabilities: { read: true },
+        },
+      },
+    })
+    const got = await loadShell()
+    expect(got.scope).toBe('new-scope')
+    expect(state.call).toHaveBeenCalledWith('crm.api.shell.boot')
+  })
 })

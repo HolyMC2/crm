@@ -763,24 +763,90 @@ def _module_nav_hint(modules: dict) -> str | None:
 	return None
 
 
+CUSTOM_DOCPERM_CACHE_KEY = "crm:shell:custom_docperm_max"
+CUSTOM_DOCPERM_CACHE_TTL = 60
+BOOT_CACHE_TTL = 60
+BOOT_GEN_KEY = "crm:shell:boot:gen"
+RAIL_COUNTS_CACHE_TTL = 20
+RAIL_COUNTS_GEN_KEY = "crm:shell:rail_counts:gen"
+
+
+def _use_boot_cache() -> bool:
+	return not frappe.flags.in_test or bool(getattr(frappe.flags, "muelle_test_boot_cache", False))
+
+
+def invalidate_custom_docperm(*_args, **_kwargs) -> None:
+	"""Drop the cached Custom DocPerm timestamp when permissions change."""
+	try:
+		frappe.cache.delete_value(CUSTOM_DOCPERM_CACHE_KEY)
+	except Exception:
+		pass
+
+
+def _custom_docperm_max():
+	if _use_boot_cache():
+		cached = frappe.cache.get_value(CUSTOM_DOCPERM_CACHE_KEY)
+		if cached is not None:
+			return cached
+	value = str(frappe.db.sql("select max(modified) from `tabCustom DocPerm`")[0][0] or "")
+	if _use_boot_cache():
+		frappe.cache.set_value(CUSTOM_DOCPERM_CACHE_KEY, value, expires_in_sec=CUSTOM_DOCPERM_CACHE_TTL)
+	return value
+
+
+def bump_boot_cache(user: str | None = None) -> None:
+	"""Invalidate cached shell boot (and rail counts) for one user or the whole site."""
+	try:
+		key = f"{BOOT_GEN_KEY}:u:{user}" if user else BOOT_GEN_KEY
+		frappe.cache.incr(frappe.cache.make_key(key))  # nosemgrep: frappe-cache-breaks-multitenancy
+	except Exception:
+		pass
+
+
+def bump_rail_counts_cache(user: str | None = None) -> None:
+	"""Invalidate cached rail counts for one user or the whole site."""
+	try:
+		key = f"{RAIL_COUNTS_GEN_KEY}:u:{user}" if user else RAIL_COUNTS_GEN_KEY
+		frappe.cache.incr(frappe.cache.make_key(key))  # nosemgrep: frappe-cache-breaks-multitenancy
+	except Exception:
+		pass
+
+
+def _gen(base_key: str, user: str) -> str:
+	site_gen = int(
+		frappe.cache.get(frappe.cache.make_key(base_key)) or 0  # nosemgrep: frappe-cache-breaks-multitenancy
+	)
+	user_gen = int(
+		frappe.cache.get(
+			frappe.cache.make_key(f"{base_key}:u:{user}")
+		)  # nosemgrep: frappe-cache-breaks-multitenancy
+		or 0
+	)
+	return f"{site_gen}:{user_gen}"
+
+
 def scope_hash(user: str | None = None) -> str:
 	"""Short hash of what shapes this user's shell: roles, puesto, blocked modules, User Permissions, the site's permission rules and whether the owner keeps the money from them."""
 	user = user or frappe.session.user
 	if not user or user == "Guest":
 		return ""
+	use_memo = _use_boot_cache()
+	if use_memo:
+		memo = getattr(frappe.local, "_muelle_scope_hash", None)
+		if isinstance(memo, dict) and user in memo:
+			return memo[user]
 	try:
+		user_doc = frappe.get_cached_doc("User", user)
+		puesto = (
+			getattr(user_doc, "muelle_puesto", None)
+			if frappe.get_meta("User").has_field("muelle_puesto")
+			else None
+		)
+		blocked = sorted(user_doc.get_blocked_modules()) if user != "Administrator" else []
 		parts = [
 			sorted(frappe.get_roles(user)),
-			frappe.db.get_value("User", user, "muelle_puesto")
-			if frappe.get_meta("User").has_field("muelle_puesto")
-			else None,
-			sorted(
-				frappe.get_all(
-					"Block Module",
-					filters={"parent": user, "parenttype": "User", "parentfield": "block_modules"},
-					pluck="module",
-				)
-			),
+			puesto,
+			blocked,
 			sorted(
 				frappe.get_all(
 					"User Permission",
@@ -789,13 +855,20 @@ def scope_hash(user: str | None = None) -> str:
 					as_list=True,
 				)
 			),
-			frappe.db.sql("select max(modified) from `tabCustom DocPerm`")[0][0],
+			_custom_docperm_max(),
 			# The owner's «Ve el dinero del negocio» (Bancos, Resultados) for this person.
 			money.hidden(user),
 		]
 	except Exception:
 		return ""
-	return hashlib.sha1(json.dumps(parts, default=str).encode()).hexdigest()[:12]
+	digest = hashlib.sha1(json.dumps(parts, default=str).encode()).hexdigest()[:12]
+	if use_memo:
+		memo = getattr(frappe.local, "_muelle_scope_hash", None)
+		if not isinstance(memo, dict):
+			memo = {}
+			frappe.local._muelle_scope_hash = memo
+		memo[user] = digest
+	return digest
 
 
 def _palette():
@@ -821,15 +894,37 @@ def _palette():
 	}
 
 
-def _stored(key: str, parent: str | None = None):
+def _stored(key: str, parent: str | None = None, preloaded: dict | None = None):
 	"""An arrangement as saved: read from the table, not the defaults cache."""
-	return frappe.db.get_value(
-		"DefaultValue", {"parent": parent or frappe.session.user, "defkey": key}, "defvalue"
+	who = parent or frappe.session.user
+	if preloaded is not None:
+		return preloaded.get((who, key))
+	return frappe.db.get_value("DefaultValue", {"parent": who, "defkey": key}, "defvalue")
+
+
+def _stored_layouts_map() -> dict:
+	"""All personal and team layout defaults for the session user in one query."""
+	user = frappe.session.user
+	keys = (
+		LAYOUT_DEFAULT,
+		MOBILE_SLOTS_DEFAULT,
+		MODULE_LAYOUTS_DEFAULT,
+		TEAM_LAYOUTS_DEFAULT,
+		TEAM_MODULE_LAYOUTS_DEFAULT,
 	)
+	rows = frappe.get_all(
+		"DefaultValue",
+		filters={"parent": ("in", (user, "__default")), "defkey": ("in", keys)},
+		fields=["parent", "defkey", "defvalue"],
+	)
+	out = {}
+	for row in rows:
+		out[(row.parent, row.defkey)] = row.defvalue
+	return out
 
 
-def _saved_slots():
-	raw = _stored(MOBILE_SLOTS_DEFAULT)
+def _saved_slots(preloaded: dict | None = None):
+	raw = _stored(MOBILE_SLOTS_DEFAULT, preloaded=preloaded)
 	try:
 		slots = json.loads(raw) if raw else None
 	except ValueError:
@@ -888,13 +983,15 @@ def _module_param(module: str | None) -> str | None:
 	return module
 
 
-def _personal_layout(module: str | None = None) -> dict | None:
+def _personal_layout(module: str | None = None, preloaded: dict | None = None) -> dict | None:
 	if module:
-		return _clean_layout((_json_dict(_stored(MODULE_LAYOUTS_DEFAULT)) or {}).get(module), module)
-	layout = _clean_layout(_stored(LAYOUT_DEFAULT))
+		return _clean_layout(
+			(_json_dict(_stored(MODULE_LAYOUTS_DEFAULT, preloaded=preloaded)) or {}).get(module), module
+		)
+	layout = _clean_layout(_stored(LAYOUT_DEFAULT, preloaded=preloaded))
 	if layout:
 		return layout
-	slots = _saved_slots()
+	slots = _saved_slots(preloaded=preloaded)
 	if slots:
 		return _clean_layout({"dock": slots})
 	return None
@@ -919,9 +1016,11 @@ def _set_personal_layout(module: str | None, layout: dict | None):
 		frappe.defaults.clear_user_default(MODULE_LAYOUTS_DEFAULT)
 
 
-def _team_layouts(module: str | None = None) -> dict:
+def _team_layouts(module: str | None = None, preloaded: dict | None = None) -> dict:
 	"""The owner's layout per bar class; a class without one uses the suggested one (the contracts defaults for the bar, the module's own order for its sections)."""
-	data = _json_dict(_stored(TEAM_MODULE_LAYOUTS_DEFAULT if module else TEAM_LAYOUTS_DEFAULT, "__default"))
+	data = _json_dict(
+		_stored(TEAM_MODULE_LAYOUTS_DEFAULT if module else TEAM_LAYOUTS_DEFAULT, "__default", preloaded)
+	)
 	if data and module:
 		data = _json_dict(data.get(module))
 	if not data:
@@ -941,23 +1040,23 @@ def _set_team_layouts(module: str | None, layouts: dict):
 	frappe.defaults.set_global_default(TEAM_MODULE_LAYOUTS_DEFAULT, json.dumps(every))
 
 
-def _layout(klass: str | None, module: str | None = None) -> dict:
+def _layout(klass: str | None, module: str | None = None, preloaded: dict | None = None) -> dict:
 	"""Where this worker's places sit, and whose choice that is: their own, their class's (the owner's), or the suggested one (empty parts)."""
-	personal = _personal_layout(module)
+	personal = _personal_layout(module, preloaded=preloaded)
 	if personal:
 		return {**personal, "source": "personal"}
-	team = _team_layouts(module).get(klass or "fallback")
+	team = _team_layouts(module, preloaded=preloaded).get(klass or "fallback")
 	if team:
 		return {**team, "source": "team"}
 	return {"dock": [], "order": [], "hidden": [], "source": "default"}
 
 
-def _module_layouts(klass: str | None) -> dict:
+def _module_layouts(klass: str | None, preloaded: dict | None = None) -> dict:
 	"""The modules whose sections someone arranged for this worker (their own or their class's); a module left out keeps its suggested order."""
 	return {
 		module: layout
 		for module in ARRANGED_MODULES
-		if (layout := _layout(klass, module))["source"] != "default"
+		if (layout := _layout(klass, module, preloaded=preloaded))["source"] != "default"
 	}
 
 
@@ -1020,11 +1119,12 @@ def _saved_rail():
 	return value if value in RAIL_STATES else None
 
 
-@frappe.whitelist()
-def boot():
-	"""ShellBoot for the signed-in user: identity, locale, palette and module capabilities."""
-	if frappe.session.user == "Guest":
-		frappe.throw(_("Sign in to open Muelle."), frappe.AuthenticationError)
+def _boot_cache_key(user: str, scope: str) -> str:
+	today = frappe.utils.nowdate()
+	return f"crm:shell:boot:v1:{scope}:{today}:{_gen(BOOT_GEN_KEY, user)}"
+
+
+def _build_boot(scope: str) -> dict:
 	modules = {}
 	for key, provider in _providers():
 		dto = _entry(key, provider)
@@ -1040,10 +1140,19 @@ def boot():
 			_("You do not have permission to open this app. Ask your manager for access."),
 			frappe.PermissionError,
 		)
-	user = frappe.db.get_value("User", frappe.session.user, ["full_name", "user_image"], as_dict=True) or {}
+	user = (
+		frappe.get_cached_value(
+			"User", frappe.session.user, ["full_name", "user_image", "time_zone"], as_dict=True
+		)
+		or {}
+	)
+	roles = frappe.get_roles()
 	puesto = _puesto()
-	klass = nav_role(puesto, frappe.get_roles(), _module_nav_hint(modules))
-	layout = _layout(klass)
+	klass = nav_role(puesto, roles, _module_nav_hint(modules))
+	stored_layouts = _stored_layouts_map()
+	layout = _layout(klass, preloaded=stored_layouts)
+	is_admin = "System Manager" in roles
+	arranges_team = is_admin or nav_role(puesto, roles) == "dueno"
 	return {
 		"user": {
 			"name": frappe.session.user,
@@ -1051,16 +1160,15 @@ def boot():
 			"image": user.get("user_image"),
 			"puesto": puesto,
 			"nav_role": klass,
-			"is_admin": "System Manager" in frappe.get_roles(),
+			"is_admin": is_admin,
 			# May set the bar and Más for each puesto (Más > Barra por puesto).
-			"arranges_team": _may_arrange_team(),
+			"arranges_team": arranges_team,
 		},
 		# What the client keys its boot copy by (also in the page boot as shell_scope).
-		"scope": scope_hash(),
+		"scope": scope,
 		"company": frappe.defaults.get_user_default("company"),
 		"locale": frappe.local.lang,
-		"time_zone": frappe.db.get_value("User", frappe.session.user, "time_zone")
-		or frappe.utils.get_system_timezone(),
+		"time_zone": user.get("time_zone") or frappe.utils.get_system_timezone(),
 		"currency": frappe.defaults.get_global_default("currency"),
 		"palette": _palette(),
 		# Where the bar, Más and the rail put each place (the client resolves it with
@@ -1069,7 +1177,7 @@ def boot():
 		"mobile_slots": layout["dock"] or None,
 		# The modules whose own sections someone arranged for me ({module: layout});
 		# the rest keep the order they ship with.
-		"module_layouts": _module_layouts(klass),
+		"module_layouts": _module_layouts(klass, preloaded=stored_layouts),
 		"rail": _saved_rail(),
 		# Where Muelle opens for me (Más > Configuración); the client shows
 		# «Automático» when the saved module is no longer one of mine.
@@ -1087,6 +1195,38 @@ def boot():
 		"sales_access": bool(modules.get("ventas", {}).get("enabled")),
 		"capabilities": {"directory": bool(modules.get("contactos", {}).get("enabled"))},
 	}
+
+
+@frappe.whitelist()
+def boot():
+	"""ShellBoot for the signed-in user: identity, locale, palette and module capabilities."""
+	if frappe.session.user == "Guest":
+		frappe.throw(_("Sign in to open Muelle."), frappe.AuthenticationError)
+	user = frappe.session.user
+	scope = scope_hash(user)
+	use_cache = _use_boot_cache()
+	cache_key = _boot_cache_key(user, scope) if use_cache else None
+	if cache_key:
+		cached = frappe.cache.get_value(cache_key, user=user)
+		if cached is not None:
+			return json.loads(cached)
+	data = _build_boot(scope)
+	if cache_key and not any(dto.get("state") == "unavailable" for dto in data["modules"].values()):
+		frappe.cache.set_value(
+			cache_key, json.dumps(data, default=str), user=user, expires_in_sec=BOOT_CACHE_TTL
+		)
+	return data
+
+
+def boot_for_page():
+	"""Inline shell boot for crm.www.crm HTML: returns the boot dict or None on any failure."""
+	if frappe.session.user == "Guest" or not _use_boot_cache():
+		return None
+	try:
+		return boot()
+	except Exception:
+		frappe.clear_last_message()
+		return None
 
 
 def _salas() -> dict:
@@ -1175,6 +1315,7 @@ def save_layout(layout: str | dict, module: str | None = None):
 	if clean is None:
 		frappe.throw(_("We could not read that arrangement. Open Customize again and retry."))
 	_set_personal_layout(module, clean)
+	bump_boot_cache(frappe.session.user)
 	return {**clean, "source": "personal"}
 
 
@@ -1184,6 +1325,7 @@ def reset_layout(nav_class: str | None = None, module: str | None = None):
 	_signed_in()
 	module = _module_param(module)
 	_set_personal_layout(module, None)
+	bump_boot_cache(frappe.session.user)
 	return _layout(nav_class if nav_class in NAV_CLASSES else None, module)
 
 
@@ -1225,6 +1367,7 @@ def save_team_layout(nav_class: str, layout: str | dict | None = None, module: s
 	else:
 		layouts.pop(nav_class, None)
 	_set_team_layouts(module, layouts)
+	bump_boot_cache()
 	return _team_answer(module, layouts)
 
 
@@ -1234,6 +1377,7 @@ def reset_team_layouts(module: str | None = None):
 	_require_team()
 	module = _module_param(module)
 	_set_team_layouts(module, {})
+	bump_boot_cache()
 	return _team_answer(module, {})
 
 
@@ -1244,6 +1388,7 @@ def save_rail(state: str):
 	if state not in RAIL_STATES:
 		frappe.throw(_("Choose whether the sidebar shows the app names or only their icons."))
 	frappe.defaults.set_user_default(RAIL_DEFAULT, state)
+	bump_boot_cache(frappe.session.user)
 	return state
 
 
@@ -1260,6 +1405,12 @@ def _ventas_count():
 	return {"count": int(get_badge_counts().get("unread_messages") or 0), "urgent": False}
 
 
+def _count_value(raw) -> int:
+	if isinstance(raw, dict):
+		return int(raw.get("value") or 0)
+	return int(raw or 0)
+
+
 def _pendientes_count():
 	if "doco" not in frappe.get_installed_apps():
 		return None
@@ -1268,8 +1419,8 @@ def _pendientes_count():
 	except ImportError:
 		return None
 	found = counts() or {}
-	overdue = int(found.get("overdue") or 0)
-	return {"count": overdue + int(found.get("today") or 0), "urgent": overdue > 0}
+	overdue = _count_value(found.get("overdue"))
+	return {"count": overdue + _count_value(found.get("today")), "urgent": overdue > 0}
 
 
 _RAIL_COUNTS = (("ventas", _ventas_count), ("pendientes", _pendientes_count))
@@ -1290,6 +1441,14 @@ def rail_counts():
 	"""What waits in each module, for the desktop rail's badges (like the unread count beside a chat): {module key: {count, urgent}}."""
 	if frappe.session.user == "Guest":
 		frappe.throw(_("Sign in to open Muelle."), frappe.AuthenticationError)
+	user = frappe.session.user
+	use_cache = _use_boot_cache()
+	cache_key = None
+	if use_cache:
+		cache_key = f"crm:shell:rail_counts:v1:{scope_hash(user)}:{_gen(RAIL_COUNTS_GEN_KEY, user)}"
+		cached = frappe.cache.get_value(cache_key, user=user)
+		if cached is not None:
+			return json.loads(cached)
 	answer = {}
 	for key, read in (*_RAIL_COUNTS, *_app_counts()):
 		try:
@@ -1303,6 +1462,10 @@ def rail_counts():
 		except Exception:
 			frappe.logger("crm.shell").exception(f"rail count {key} failed")
 			frappe.clear_last_message()
+	if cache_key:
+		frappe.cache.set_value(
+			cache_key, json.dumps(answer, default=str), user=user, expires_in_sec=RAIL_COUNTS_CACHE_TTL
+		)
 	return answer
 
 

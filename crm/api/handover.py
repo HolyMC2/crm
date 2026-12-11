@@ -8,7 +8,7 @@ import json
 import frappe
 
 from crm import handover as service
-from crm.api.hoy import _require
+from crm.api.hoy import _require, bump_hoy_cache
 
 
 @frappe.whitelist(methods=["GET", "POST"])
@@ -20,13 +20,17 @@ def prepare() -> dict:
 @frappe.whitelist(methods=["POST"])
 def hand_over(note: str = "") -> dict:
 	_require()
-	return service.hand_over(note)
+	result = service.hand_over(note)
+	bump_hoy_cache()
+	return result
 
 
 @frappe.whitelist(methods=["POST"])
 def acknowledge(name: str) -> dict:
 	_require()
-	return service.acknowledge(name)
+	result = service.acknowledge(name)
+	bump_hoy_cache(frappe.session.user)
+	return result
 
 
 @frappe.whitelist(methods=["POST"])

@@ -39,17 +39,35 @@
   </HoySection>
 </template>
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { Button, call, toast } from 'frappe-ui'
 import HoySection from '@/components/hoy/HoySection.vue'
 import { API, stateChip } from '@/components/autonomia/autonomia'
 import { hasApp, loadCapabilities } from '@/utils/crmCapabilities'
 import { errorText } from '@/utils/errorText'
 
+const props = defineProps({
+  initial: { type: Object, default: undefined },
+  pending: { type: Boolean, default: false },
+})
+
 const rows = ref([])
 const busy = ref('')
+let loaded = false
+
+watch(
+  () => props.initial,
+  (val) => {
+    if (val !== undefined) {
+      loaded = true
+      rows.value = (val?.rows || []).filter((r) => r.estado !== 'Ensayo')
+    }
+  },
+  { immediate: true },
+)
 
 async function load() {
+  loaded = true
   await loadCapabilities()
   if (!hasApp('doco')) return
   try {
@@ -60,7 +78,15 @@ async function load() {
     rows.value = []
   }
 }
-onMounted(load)
+watch(
+  () => props.pending,
+  (waiting) => {
+    if (!waiting && !loaded && props.initial === undefined) load()
+  },
+)
+onMounted(() => {
+  if (!props.pending && !loaded && props.initial === undefined) load()
+})
 defineExpose({ load })
 
 async function act(row) {
