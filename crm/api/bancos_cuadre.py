@@ -379,8 +379,11 @@ def ligar(cuenta: str, pares: str | list) -> dict:
 				request_id=_request_id(movement, doctype, name),
 				scope=detail.get("scope") or "near",
 			)
-		except frappe.ValidationError as exc:
-			if not _back_to(savepoint):
+		except Exception as exc:
+			if not isinstance(exc, frappe.ValidationError) and not bancos._lock_conflict(exc):
+				raise
+			if not _back_to(savepoint) or bancos._lock_conflict(exc):
+				frappe.db.rollback()
 				return _lost(done, refused, pairs[i:])
 			refused.append(
 				{"movimiento": movement, "name": name, "message": frappe.utils.strip_html(str(exc))}

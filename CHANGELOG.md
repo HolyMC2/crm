@@ -2,6 +2,16 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-12 — Backend and SPA concurrency hardening across bancos, settings, compras, and pendientes (lane concurrency-hardening; not deployed)
+
+- **Why:** a full-stack concurrency audit found unserialized write handlers, stale out-of-order fetch overwrites, mismatched busy keys, and unhandled MariaDB 11.8 snapshot-isolation (1020) lock conflicts across `crm` banking APIs and Vue workspaces.
+- **Change:**
+  - `crm/api/bancos.py`, `crm/api/bancos_cuadre.py`: added `_lock_conflict()` and `_retry_on_conflict()`; locked `Bank Transaction` (`for_update=True`) before `_drafts_for()` in `crear_pago()`; wrapped `crear_pago()` and `confirmar_pago()` (with already-submitted idempotency) in `_retry_on_conflict()`; handled lock conflicts cleanly as `_lost()` in `bancos_cuadre.ligar()`.
+  - `frontend/src/pages/Pendientes.vue`, `Decidir.vue`, `Precios.vue`, `PorExplicar.vue`: fixed `Pendientes.vue` `:busy` key mismatch (`rowKey(row)` everywhere + `busy.has` guard on `reschedule`), added monotonic generation counters on async loaders (`loadCounts`, `loadDone`, `loadApprovalCounts`, `Decidir.load`, `Precios.loadCounts`, `PorExplicar.load`), and serialized `PorExplicar` undo writes.
+  - `frontend/src/pages/AsistenteAvisos.vue`, `AvisosEquipo.vue`, `Tiendas.vue`, `AjustesNegocio.vue`: serialized rapid switch/chip saves via FIFO write queues (per-doctype for Single DocTypes in `AjustesNegocio`) with atomic inside-queue rollback snapshots; guarded stale `person` sheet updates in `AvisosEquipo`.
+  - `frontend/src/components/dinero/ListaPareada.vue`, `TicketsPorRegistrar.vue`, `gastos/ClaimSheet.vue`, `pendientes/ApprovalList.vue`, `compras/porcomprar/PorComprarCola.vue`: added disabled/busy guards, serialized rapid actions (`pedirFactura`/`answerOffer`, `ApprovalList.call`, per-supplier `PorComprarCola.put`), cleared stale debounce timers, and guarded `ClaimSheet` open loads with a sequence counter.
+- **Tests:** `vitest` (169/169 files, 6,780 tests, including new serialization test in `asistente.test.js`); `full-retail` site lease `crm.tests.test_bancos` (including new lock-conflict retry & cuadre recovery test); `pre-commit` clean.
+
 ## 2026-12-12 — Por explicar rapid approvals, compact mobile receipt, and faster Today's sales (lane tickets-hoy-sales; not deployed)
 
 - **Why:** rapid taps on «Aprobar» in Bancos › Por explicar fired concurrent booking POSTs that raced on DB locks and page repaints, showing «Revisa tu conexión e inténtalo de nuevo.»; each confirmed ticket row (`HechoPorExplicar` + `doneTitle` + `effectText`) wrapped to 5–6 lines on a phone by repeating the amount and expense account; and Hoy's «Today’s sales» card sat as a skeleton waiting for the full `hoy.page` read (~2 s on lab) even though sales alone takes a few milliseconds.

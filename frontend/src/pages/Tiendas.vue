@@ -362,17 +362,26 @@ function monthLine(store) {
     : line
 }
 
-async function separate() {
+let writeTail = Promise.resolve()
+function enqueueWrite(task) {
+  const run = writeTail.then(task, task)
+  writeTail = run.catch(() => {})
+  return run
+}
+
+function separate() {
   if (busy.has('separar')) return
   busy.add('separar')
-  try {
-    page.value = await call(API + 'separar_utilidad')
-    toast.success(__('Each store now has its own profit.'))
-  } catch (error) {
-    toast.error(errorText(error, __('It was not saved. Try again.')))
-  } finally {
-    busy.delete('separar')
-  }
+  return enqueueWrite(async () => {
+    try {
+      page.value = await call(API + 'separar_utilidad')
+      toast.success(__('Each store now has its own profit.'))
+    } catch (error) {
+      toast.error(errorText(error, __('It was not saved. Try again.')))
+    } finally {
+      busy.delete('separar')
+    }
+  })
 }
 
 const OPEN = 'doco.erp_experience.abrir_tienda.'
@@ -443,18 +452,20 @@ async function load() {
 }
 onMounted(load)
 
-async function save(changes) {
+function save(changes) {
   const key = Object.keys(changes)[0]
-  const before = JSON.parse(JSON.stringify(page.value))
-  page.value.ajustes[key] = changes[key]
   busy.add(key)
-  try {
-    page.value = await call(API + 'guardar', { cambios: changes })
-  } catch (error) {
-    page.value = before
-    toast.error(errorText(error, __('It was not saved. Try again.')))
-  } finally {
-    busy.delete(key)
-  }
+  return enqueueWrite(async () => {
+    const before = JSON.parse(JSON.stringify(page.value))
+    page.value.ajustes[key] = changes[key]
+    try {
+      page.value = await call(API + 'guardar', { cambios: changes })
+    } catch (error) {
+      page.value = before
+      toast.error(errorText(error, __('It was not saved. Try again.')))
+    } finally {
+      busy.delete(key)
+    }
+  })
 }
 </script>

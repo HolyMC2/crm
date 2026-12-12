@@ -483,68 +483,87 @@ async function load() {
 }
 onMounted(load)
 
-async function saveBusiness(changes) {
+// Serialize settings writes so rapid taps on switches/chips do not race on
+// shared JSON DefaultValues or overwrite newer page responses out of order.
+let writeTail = Promise.resolve()
+function enqueueWrite(task) {
+  const run = writeTail.then(task, task)
+  writeTail = run.catch(() => {})
+  return run
+}
+
+function saveBusiness(changes) {
   const key = Object.keys(changes)[0]
-  const before = JSON.parse(JSON.stringify(page.value))
-  if (SWITCHES[key]) SWITCHES[key](page.value, Boolean(changes[key]))
   busy.add(key)
-  try {
-    page.value = await call(API + 'guardar_negocio', { cambios: changes })
-  } catch (error) {
-    page.value = before
-    toast.error(errorText(error, __('It was not saved. Try again.')))
-  } finally {
-    busy.delete(key)
-  }
+  return enqueueWrite(async () => {
+    const before = JSON.parse(JSON.stringify(page.value))
+    if (SWITCHES[key]) SWITCHES[key](page.value, Boolean(changes[key]))
+    try {
+      page.value = await call(API + 'guardar_negocio', { cambios: changes })
+    } catch (error) {
+      page.value = before
+      toast.error(errorText(error, __('It was not saved. Try again.')))
+    } finally {
+      busy.delete(key)
+    }
+  })
 }
 
-async function savePerson(changes, user) {
+function savePerson(changes, user) {
   const key = user || 'yo'
-  const before = JSON.parse(JSON.stringify(page.value))
   busy.add(key)
-  try {
-    page.value = await call(API + 'guardar_persona', {
-      cambios: changes,
-      ...(user ? { persona: user } : {}),
-    })
-  } catch (error) {
-    page.value = before
-    toast.error(errorText(error, __('It was not saved. Try again.')))
-  } finally {
-    busy.delete(key)
-  }
+  return enqueueWrite(async () => {
+    const before = JSON.parse(JSON.stringify(page.value))
+    try {
+      page.value = await call(API + 'guardar_persona', {
+        cambios: changes,
+        ...(user ? { persona: user } : {}),
+      })
+    } catch (error) {
+      page.value = before
+      toast.error(errorText(error, __('It was not saved. Try again.')))
+    } finally {
+      busy.delete(key)
+    }
+  })
 }
 
-async function sortMail(box, on) {
+function sortMail(box, on) {
+  if (busy.has(box.name)) return
   busy.add(box.name)
-  try {
-    await call('doco.docoutils.correo.api.set_agent', {
-      account: box.name,
-      on: on ? 1 : 0,
-    })
-    page.value = await call(API + 'pagina')
-    toast.success(
-      on
-        ? __('The assistant is sorting the last two days of mail.')
-        : __('Saved'),
-    )
-  } catch (error) {
-    toast.error(errorText(error, __('It was not saved. Try again.')))
-  } finally {
-    busy.delete(box.name)
-  }
+  return enqueueWrite(async () => {
+    try {
+      await call('doco.docoutils.correo.api.set_agent', {
+        account: box.name,
+        on: on ? 1 : 0,
+      })
+      page.value = await call(API + 'pagina')
+      toast.success(
+        on
+          ? __('The assistant is sorting the last two days of mail.')
+          : __('Saved'),
+      )
+    } catch (error) {
+      toast.error(errorText(error, __('It was not saved. Try again.')))
+    } finally {
+      busy.delete(box.name)
+    }
+  })
 }
 
-async function reactivate(row) {
+function reactivate(row) {
+  if (busy.has(row.name)) return
   busy.add(row.name)
-  try {
-    page.value = await call(API + 'reactivar', { name: row.name })
-    toast.success(__('Muelle will tell you about it again.'))
-  } catch (error) {
-    toast.error(errorText(error, __('It was not saved. Try again.')))
-  } finally {
-    busy.delete(row.name)
-  }
+  return enqueueWrite(async () => {
+    try {
+      page.value = await call(API + 'reactivar', { name: row.name })
+      toast.success(__('Muelle will tell you about it again.'))
+    } catch (error) {
+      toast.error(errorText(error, __('It was not saved. Try again.')))
+    } finally {
+      busy.delete(row.name)
+    }
+  })
 }
 
 async function tryNow() {

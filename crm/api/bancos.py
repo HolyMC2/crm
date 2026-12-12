@@ -1452,50 +1452,80 @@ def deshacer(bank_transaction: str, doctype: str | None = None, name: str | None
 	return _result(doc.name)
 
 
+def _lock_conflict(exc) -> bool:
+	"""MariaDB 11.8 snapshot isolation (1020), lock wait (1205), deadlock (1213), or Frappe timeout/deadlock."""
+	if isinstance(exc, frappe.QueryTimeoutError | frappe.QueryDeadlockError):
+		return True
+	for err in (exc, getattr(exc, "__cause__", None), getattr(exc, "__context__", None)):
+		code = err.args[0] if getattr(err, "args", None) else None
+		if code in (1020, 1205, 1213):
+			return True
+	return bool(frappe.db.is_deadlocked(exc) or frappe.db.is_timedout(exc))
+
+
+def _retry_on_conflict(fn, attempts: int = 4):
+	for attempt in range(attempts):
+		try:
+			return fn()
+		except Exception as exc:
+			if not _lock_conflict(exc) or attempt == attempts - 1:
+				raise
+			frappe.db.rollback()
+			frappe.clear_messages()
+
+
 @frappe.whitelist(methods=["POST"])
 def crear_pago(bank_transaction: str, invoice_doctype: str, invoice: str) -> dict:
 	"""A draft cobro/pago of an open invoice for this movement: same bank, date and reference."""
 	_require()
 	if invoice_doctype not in OPEN_INVOICE.values():
 		frappe.throw(_("Elige una factura de cliente o de proveedor."))
-	doc = _transaction(bank_transaction)
-	remaining = flt(doc.unallocated_amount, 2)
-	if _drafts_for(doc):
-		frappe.throw(_("Ya hay un cobro o pago en borrador para este movimiento: confírmalo o revísalo."))
-	if not any(row["name"] == invoice for row in _open_invoices(doc, remaining)):
-		frappe.throw(_("Esa factura ya no está abierta por este importe. Actualiza y revisa de nuevo."))
-	from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 
-	ledger = frappe.db.get_value("Bank Account", doc.bank_account, "account")
-	pe = get_payment_entry(invoice_doctype, invoice, bank_account=ledger, reference_date=doc.date)
-	pe.posting_date = doc.date
-	pe.reference_no = doc.reference_number or doc.name
-	pe.reference_date = doc.date
-	pe.bank_account = doc.bank_account
-	_to_the_cent(pe, remaining)
-	pe.insert()
-	return {"doctype": "Payment Entry", "name": pe.name, "payment_type": pe.payment_type}
+	def _run():
+		frappe.db.get_value("Bank Transaction", bank_transaction, "name", for_update=True)
+		doc = _transaction(bank_transaction)
+		remaining = flt(doc.unallocated_amount, 2)
+		if _drafts_for(doc):
+			frappe.throw(_("Ya hay un cobro o pago en borrador para este movimiento: confírmalo o revísalo."))
+		if not any(row["name"] == invoice for row in _open_invoices(doc, remaining)):
+			frappe.throw(_("Esa factura ya no está abierta por este importe. Actualiza y revisa de nuevo."))
+		from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
+
+		ledger = frappe.db.get_value("Bank Account", doc.bank_account, "account")
+		pe = get_payment_entry(invoice_doctype, invoice, bank_account=ledger, reference_date=doc.date)
+		pe.posting_date = doc.date
+		pe.reference_no = doc.reference_number or doc.name
+		pe.reference_date = doc.date
+		pe.bank_account = doc.bank_account
+		_to_the_cent(pe, remaining)
+		pe.insert()
+		return {"doctype": "Payment Entry", "name": pe.name, "payment_type": pe.payment_type}
+
+	return _retry_on_conflict(_run)
 
 
 @frappe.whitelist(methods=["POST"])
 def confirmar_pago(bank_transaction: str, payment_entry: str) -> dict:
 	"""Confirm (submit) the draft cobro/pago made here for this movement, then show its match."""
 	_require()
-	doc = _transaction(bank_transaction)
-	pe = frappe.get_doc("Payment Entry", payment_entry)
-	pe.check_permission("submit")
-	if (
-		pe.docstatus != 0
-		or pe.bank_account != doc.bank_account
-		or pe.reference_no
-		not in (
+
+	def _run():
+		frappe.db.get_value("Payment Entry", payment_entry, "name", for_update=True)
+		doc = _transaction(bank_transaction)
+		pe = frappe.get_doc("Payment Entry", payment_entry)
+		pe.check_permission("submit")
+		same_movement = pe.bank_account == doc.bank_account and pe.reference_no in (
 			doc.reference_number,
 			doc.name,
 		)
-	):
-		frappe.throw(_("Ese cobro no es el borrador de este movimiento."))
-	pe.submit()
-	return movimiento(doc.name)
+		if pe.docstatus == 1 and same_movement:
+			return movimiento(doc.name)
+		if pe.docstatus != 0 or not same_movement:
+			frappe.throw(_("Ese cobro no es el borrador de este movimiento."))
+		pe.submit()
+		return movimiento(doc.name)
+
+	return _retry_on_conflict(_run)
 
 
 def _drafts_for(doc):

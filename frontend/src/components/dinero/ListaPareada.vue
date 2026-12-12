@@ -101,6 +101,7 @@
         variant="solid"
         :label="actionLabel"
         :loading="busy"
+        :disabled="busy || result.busy"
         :data-lista-pareada-accion="kind"
         @click="emit('act', actionable)"
       />
@@ -110,6 +111,7 @@
         variant="subtle"
         label="Deshacer"
         :loading="result.busy"
+        :disabled="busy || result.busy"
         data-por-explicar-deshacer
         @click="emit('undo')"
       />

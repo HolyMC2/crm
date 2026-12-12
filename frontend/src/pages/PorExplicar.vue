@@ -712,21 +712,32 @@ const live = useLiveList([...LIVE_DOCTYPES, TICKET_DOCTYPE], refresh, {
   me: () => '',
 })
 
+let loadSeq = 0
 async function load() {
+  const mine = ++loadSeq
   loading.value = true
   error.value = ''
   try {
-    paint(
-      await porExplicarApi('estado', {
-        company: route.query.empresa || undefined,
-      }),
-    )
+    const page = await porExplicarApi('estado', {
+      company: route.query.empresa || undefined,
+    })
+    if (mine !== loadSeq) return
+    paint(page)
     refreshCards()
   } catch (e) {
-    error.value = errorText(e)
+    if (mine === loadSeq) error.value = errorText(e)
   } finally {
-    loading.value = false
+    if (mine === loadSeq) loading.value = false
   }
+}
+
+// Serialize all accounting mutations on this page so concurrent undos or
+// cross-section taps never race on DB locks or paint stale page states.
+let writeTail = Promise.resolve()
+function enqueueWrite(task) {
+  const run = writeTail.then(task, task)
+  writeTail = run.catch(() => {})
+  return run
 }
 
 // After a call whose answer never came (the connection dropped, the server failed): read the
@@ -849,24 +860,28 @@ async function explain(g, kind, account, from = null, tags = []) {
   }
 }
 
-async function undo(h) {
+function undo(h) {
   if (h.busy) return
   const entry = hechos.find((x) => x.key === h.key)
+  if (!entry || entry.busy) return
   entry.busy = true
   entry.problem = ''
-  try {
-    const page = await porExplicarApi('deshacer', {
-      company: data.value.company,
-      polizas: entry.journals,
-    })
-    paint(page.estado)
-    hechos.splice(hechos.indexOf(entry), 1)
-    refreshCards()
-  } catch (e) {
-    entry.problem = errorText(e)
-  } finally {
-    entry.busy = false
-  }
+  return enqueueWrite(async () => {
+    try {
+      const page = await porExplicarApi('deshacer', {
+        company: data.value.company,
+        polizas: entry.journals,
+      })
+      paint(page.estado)
+      const idx = hechos.indexOf(entry)
+      if (idx >= 0) hechos.splice(idx, 1)
+      refreshCards()
+    } catch (e) {
+      entry.problem = errorText(e)
+    } finally {
+      entry.busy = false
+    }
+  })
 }
 
 function spent(done) {
@@ -886,23 +901,25 @@ function counted(done) {
   refreshCards()
 }
 
-async function undoCash() {
+function undoCash() {
   if (cash.busy) return
   cash.busy = true
-  try {
-    const page = await porExplicarApi('deshacer_efectivo', {
-      company: data.value.company,
-      poliza: cash.journal,
-    })
-    paint(page.estado)
-    cash.text = 'Deshecho: el efectivo vuelve a como estaba.'
-    cash.journal = ''
-    refreshCards()
-  } catch (e) {
-    cash.text = errorText(e)
-  } finally {
-    cash.busy = false
-  }
+  return enqueueWrite(async () => {
+    try {
+      const page = await porExplicarApi('deshacer_efectivo', {
+        company: data.value.company,
+        poliza: cash.journal,
+      })
+      paint(page.estado)
+      cash.text = 'Deshecho: el efectivo vuelve a como estaba.'
+      cash.journal = ''
+      refreshCards()
+    } catch (e) {
+      cash.text = errorText(e)
+    } finally {
+      cash.busy = false
+    }
+  })
 }
 
 function pairOf(r, key) {
@@ -995,29 +1012,31 @@ async function linkOrPay(rows, key) {
   }
 }
 
-async function undoList(key) {
+function undoList(key) {
   const list = lists[key]
   if (list.busy) return
   list.busy = true
   list.problem = ''
-  try {
-    const page = await porExplicarApi('deshacer_ligados', {
-      company: data.value.company,
-      pares: list.pairs,
-      cancelar: list.cancel ? 1 : 0,
-    })
-    paint(page.estado)
-    const undone = new Set(list.pairs.map((p) => p.movimiento))
-    Object.assign(list, emptyList(), {
-      done: list.done.filter((d) => !undone.has(d.row.name)),
-      text: 'Deshecho: esos movimientos vuelven a estar por explicar.',
-    })
-    refreshCards()
-  } catch (e) {
-    list.problem = errorText(e)
-  } finally {
-    list.busy = false
-  }
+  return enqueueWrite(async () => {
+    try {
+      const page = await porExplicarApi('deshacer_ligados', {
+        company: data.value.company,
+        pares: list.pairs,
+        cancelar: list.cancel ? 1 : 0,
+      })
+      paint(page.estado)
+      const undone = new Set(list.pairs.map((p) => p.movimiento))
+      Object.assign(list, emptyList(), {
+        done: list.done.filter((d) => !undone.has(d.row.name)),
+        text: 'Deshecho: esos movimientos vuelven a estar por explicar.',
+      })
+      refreshCards()
+    } catch (e) {
+      list.problem = errorText(e)
+    } finally {
+      list.busy = false
+    }
+  })
 }
 
 function reset() {

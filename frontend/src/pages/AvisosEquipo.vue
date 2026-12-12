@@ -642,23 +642,32 @@ async function load() {
 }
 onMounted(load)
 
-async function save(changes, key) {
+let writeTail = Promise.resolve()
+function enqueueWrite(task) {
+  const run = writeTail.then(task, task)
+  writeTail = run.catch(() => {})
+  return run
+}
+
+function save(changes, key) {
   if (!page.value?.puede_cambiar) return
-  const before = JSON.parse(JSON.stringify(page.value))
   busy.add(key)
-  try {
-    page.value = await call(API + 'guardar', { cambios: changes })
-  } catch (error) {
-    page.value = before
-    toast.error(
-      errorText(
-        error,
-        __('It was not saved. Try again.', null, 'Avisos del equipo'),
-      ),
-    )
-  } finally {
-    busy.delete(key)
-  }
+  return enqueueWrite(async () => {
+    const before = JSON.parse(JSON.stringify(page.value))
+    try {
+      page.value = await call(API + 'guardar', { cambios: changes })
+    } catch (error) {
+      page.value = before
+      toast.error(
+        errorText(
+          error,
+          __('It was not saved. Try again.', null, 'Avisos del equipo'),
+        ),
+      )
+    } finally {
+      busy.delete(key)
+    }
+  })
 }
 
 // Who may not change these sees every choice, each chip disabled (the line above says why).
@@ -678,25 +687,28 @@ async function savePerson(row, channel) {
   person.value = { ...row, canal: channel }
   await save({ por_persona: { [row.user]: channel } }, row.user)
   const fresh = page.value?.personas?.find((p) => p.user === row.user)
-  if (fresh && person.value) person.value = { ...fresh }
+  if (fresh && person.value?.user === row.user) person.value = { ...fresh }
 }
 
-async function stopWhatsApp(row) {
+function stopWhatsApp(row) {
+  if (busy.has(row.user)) return
   busy.add(row.user)
-  try {
-    page.value = await call(API + 'whatsapp_quitar', { user: row.user })
-    const fresh = page.value?.personas?.find((p) => p.user === row.user)
-    if (fresh && person.value) person.value = { ...fresh }
-  } catch (error) {
-    toast.error(
-      errorText(
-        error,
-        __('It was not saved. Try again.', null, 'Avisos del equipo'),
-      ),
-    )
-  } finally {
-    busy.delete(row.user)
-  }
+  return enqueueWrite(async () => {
+    try {
+      page.value = await call(API + 'whatsapp_quitar', { user: row.user })
+      const fresh = page.value?.personas?.find((p) => p.user === row.user)
+      if (fresh && person.value?.user === row.user) person.value = { ...fresh }
+    } catch (error) {
+      toast.error(
+        errorText(
+          error,
+          __('It was not saved. Try again.', null, 'Avisos del equipo'),
+        ),
+      )
+    } finally {
+      busy.delete(row.user)
+    }
+  })
 }
 
 function askMuelle(text) {

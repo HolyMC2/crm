@@ -933,11 +933,14 @@ function fetchCodes(codes) {
   })
 }
 
+let countsTicket = 0
 async function loadCounts() {
   if (!activeList.value) return
+  const mine = ++countsTicket
   try {
-    counts.value =
+    const answer =
       (await preciosApi('counts', { price_list: activeList.value })) || {}
+    if (mine === countsTicket) counts.value = answer
   } catch {
     // The chips just go without their numbers.
   }
@@ -1458,6 +1461,7 @@ const labelsTo = computed(() => {
 })
 
 async function save() {
+  if (saving.value) return
   const payload = savePayload(drafts, known, acks, keep)
   if (!payload.changes.length && !payload.keep.length) return
   const body = {

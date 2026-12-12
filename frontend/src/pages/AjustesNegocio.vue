@@ -473,29 +473,45 @@ function reveal() {
   flashTimer = window.setTimeout(() => (flashed.value = ''), FLASH_MS)
 }
 
+// Serialize Single DocType saves per doctype so toggling two adjacent
+// switches on the same Settings doctype never triggers TimestampMismatchError.
+const doctypeTails = new Map()
+function enqueueDoc(doctype, task) {
+  const key = doctype || '__default'
+  const prev = doctypeTails.get(key) || Promise.resolve()
+  const run = prev.then(task, task)
+  doctypeTails.set(
+    key,
+    run.catch(() => {}),
+  )
+  return run
+}
+
 // The tap shows at once; the server's answer replaces it, a refusal puts it back.
-async function toggle(row, value) {
+function toggle(row, value) {
   if (busy.has(row.key)) return
   const before = row.value
   row.value = value
   busy.add(row.key)
-  try {
-    const answer = await call(API + 'set_switch', {
-      key: row.key,
-      value: value ? 1 : 0,
-    })
-    row.value = Boolean(answer?.value)
-    toast.success(
-      row.value
-        ? __('Turned on: {0}', [row.label])
-        : __('Turned off: {0}', [row.label]),
-    )
-  } catch (error) {
-    row.value = before
-    toast.error(errorText(error, __('It did not change. Try again.')))
-  } finally {
-    busy.delete(row.key)
-  }
+  return enqueueDoc(row.doctype, async () => {
+    try {
+      const answer = await call(API + 'set_switch', {
+        key: row.key,
+        value: value ? 1 : 0,
+      })
+      row.value = Boolean(answer?.value)
+      toast.success(
+        row.value
+          ? __('Turned on: {0}', [row.label])
+          : __('Turned off: {0}', [row.label]),
+      )
+    } catch (error) {
+      row.value = before
+      toast.error(errorText(error, __('It did not change. Try again.')))
+    } finally {
+      busy.delete(row.key)
+    }
+  })
 }
 
 function chosen(row, value) {
@@ -509,7 +525,7 @@ function choiceSentence(row) {
 }
 
 // The tap shows at once; the server's answer replaces it, a refusal puts it back.
-async function choose(row, option) {
+function choose(row, option) {
   if (busy.has(row.key) || option.disabled || !row.can_change) return
   if (!row.multiple && row.value === option.value) return
   const before = row.multiple ? [...(row.value || [])] : row.value
@@ -520,27 +536,29 @@ async function choose(row, option) {
       : before.filter((value) => value !== option.value)
     : option.value
   busy.add(row.key)
-  try {
-    const answer = await call(API + 'set_choice', {
-      key: row.key,
-      value: option.value,
-      ...(row.multiple ? { on: on ? 1 : 0 } : {}),
-    })
-    if (answer && 'value' in answer) row.value = answer.value
-    const what = `${row.label}: ${option.label}`
-    toast.success(
-      !row.multiple
-        ? __('Changed: {0}', [what])
-        : on
-          ? __('Turned on: {0}', [what])
-          : __('Turned off: {0}', [what]),
-    )
-  } catch (error) {
-    row.value = before
-    toast.error(errorText(error, __('It did not change. Try again.')))
-  } finally {
-    busy.delete(row.key)
-  }
+  return enqueueDoc(row.doctype, async () => {
+    try {
+      const answer = await call(API + 'set_choice', {
+        key: row.key,
+        value: option.value,
+        ...(row.multiple ? { on: on ? 1 : 0 } : {}),
+      })
+      if (answer && 'value' in answer) row.value = answer.value
+      const what = `${row.label}: ${option.label}`
+      toast.success(
+        !row.multiple
+          ? __('Changed: {0}', [what])
+          : on
+            ? __('Turned on: {0}', [what])
+            : __('Turned off: {0}', [what]),
+      )
+    } catch (error) {
+      row.value = before
+      toast.error(errorText(error, __('It did not change. Try again.')))
+    } finally {
+      busy.delete(row.key)
+    }
+  })
 }
 
 const PALETTE_KEYS = [

@@ -323,6 +323,7 @@ const setupAction = {
 }
 const canAct = computed(
   () =>
+    !loading.value &&
     Boolean(options.value) &&
     !setupBlocked.value &&
     (Boolean(options.value.employee) || !options.value.guard),
@@ -347,10 +348,12 @@ const missingText = computed(() =>
   missing.value.map((key) => __(LABELS[key])).join(', '),
 )
 
+let openSeq = 0
 watch(
   open,
   async (value) => {
     if (!value) return
+    const mine = ++openSeq
     opener = document.activeElement
     refusal.value = null
     problem.value = null
@@ -372,16 +375,20 @@ watch(
       photo: null,
     })
     setPreview(null)
+    options.value = null
     loading.value = true
     try {
-      options.value = await claimsApi('form_options', { name: props.name })
+      const loaded = await claimsApi('form_options', { name: props.name })
+      if (mine !== openSeq) return
+      options.value = loaded
       if (!form.expense_date) form.expense_date = options.value.today || ''
       if (!form.approver) form.approver = options.value.approver || ''
     } catch (error) {
+      if (mine !== openSeq) return
       options.value = null
       problem.value = claimProblem(error)
     } finally {
-      loading.value = false
+      if (mine === openSeq) loading.value = false
     }
   },
   { immediate: true },
@@ -435,6 +442,7 @@ async function upload(name) {
 }
 
 async function submit(sending) {
+  if (busy.value || loading.value) return
   tried.value = true
   refusal.value = null
   problem.value = null

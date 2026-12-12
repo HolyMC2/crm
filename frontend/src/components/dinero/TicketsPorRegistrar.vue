@@ -590,23 +590,25 @@ async function drainBooks() {
   }
 }
 
-async function pedirFactura(t) {
+function pedirFactura(t) {
   const key = 'f-' + t.name
   if (busy.has(key)) return
   busy.add(key)
   delete problems[key]
-  try {
-    const out = await ticketsApi('pedir_factura', {
-      company: props.data.company,
-      ticket: t.name,
-    })
-    pedidas[t.name] = out.factura?.mensaje || 'pedida'
-    emit('paint', out.estado)
-  } catch (e) {
-    problems[key] = errorText(e)
-  } finally {
-    busy.delete(key)
-  }
+  return enqueueWrite(async () => {
+    try {
+      const out = await ticketsApi('pedir_factura', {
+        company: props.data.company,
+        ticket: t.name,
+      })
+      pedidas[t.name] = out.factura?.mensaje || 'pedida'
+      emit('paint', out.estado)
+    } catch (e) {
+      problems[key] = errorText(e)
+    } finally {
+      busy.delete(key)
+    }
+  })
 }
 
 function sheetDone({ kind, ticket, out }) {
@@ -677,30 +679,32 @@ function undoAlone(t) {
   })
 }
 
-async function answerOffer() {
+function answerOffer() {
   const o = offer.value
   if (!o || o.busy) return
   o.busy = true
   o.problem = ''
-  try {
-    const out = await ticketsApi('regla', {
-      company: props.data.company,
-      tienda: o.tienda,
-      solo: o.stop ? 0 : 1,
-    })
-    emit('paint', out.estado)
-    offer.value = {
-      ...o,
-      done: true,
-      busy: false,
-      text: o.stop
-        ? `Listo: los tickets de ${o.tienda} vuelven a preguntarte.`
-        : `Listo: los tickets de ${o.tienda} en efectivo se registran solos. Lo cambias en Ajustes de tickets.`,
+  return enqueueWrite(async () => {
+    try {
+      const out = await ticketsApi('regla', {
+        company: props.data.company,
+        tienda: o.tienda,
+        solo: o.stop ? 0 : 1,
+      })
+      emit('paint', out.estado)
+      offer.value = {
+        ...o,
+        done: true,
+        busy: false,
+        text: o.stop
+          ? `Listo: los tickets de ${o.tienda} vuelven a preguntarte.`
+          : `Listo: los tickets de ${o.tienda} en efectivo se registran solos. Lo cambias en Ajustes de tickets.`,
+      }
+    } catch (e) {
+      o.problem = errorText(e)
+      o.busy = false
     }
-  } catch (e) {
-    o.problem = errorText(e)
-    o.busy = false
-  }
+  })
 }
 
 async function photo(event) {

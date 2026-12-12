@@ -486,13 +486,16 @@ const back = ref([])
 const states = reactive({})
 const choice = reactive({})
 
+let loadSeq = 0
 async function load() {
+  const mine = ++loadSeq
   problem.value = ''
   try {
     const [lista, hoy] = await Promise.all([
       allCards((start, size) => mesaApi('lista', { start, page_length: size })),
       mesaApi('hoy').catch(() => null),
     ])
+    if (mine !== loadSeq) return
     data.value = lista || { rows: [], kinds: [] }
     if (hoy) today.value = hoy
     // a phone notice or a mail opens its own card first (doco pendientes/aviso)
@@ -505,9 +508,9 @@ async function load() {
       openBatch(batchSeen.value)
     }
   } catch (e) {
-    problem.value = errorText(e)
+    if (mine === loadSeq) problem.value = errorText(e)
   } finally {
-    loaded.value = true
+    if (mine === loadSeq) loaded.value = true
   }
 }
 
@@ -686,18 +689,21 @@ function applyChanged() {
 
 async function undo(target) {
   const call = undoOf(target)
-  if (!call) return
+  if (!call || busy.value) return
+  busy.value = true
   try {
     await mesaApi(call.method, call.args)
     toast.success(__('Undone'))
     await load()
   } catch (e) {
     toast.error(errorText(e))
+  } finally {
+    busy.value = false
   }
 }
 async function undoLast() {
   const current = last.value
-  if (!current?.undo) return
+  if (!current?.undo || busy.value) return
   busy.value = true
   try {
     if (current.undo.run) {
@@ -1130,6 +1136,7 @@ function openLote() {
   })
 }
 async function review() {
+  if (lote.busy) return
   const lines = linesOf(pickViews.value, tiles, selected.value)
   if (!lines.length) return
   openLote()
@@ -1146,6 +1153,7 @@ async function review() {
   }
 }
 async function openSuggested() {
+  if (lote.busy) return
   openLote()
   lote.suggested = true
   lote.busy = true
@@ -1168,6 +1176,7 @@ async function openSuggested() {
   }
 }
 async function applyLote() {
+  if (lote.busy) return
   lote.busy = true
   lote.error = ''
   try {

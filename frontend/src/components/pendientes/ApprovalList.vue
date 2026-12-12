@@ -192,6 +192,7 @@
                 : 'subtle'
             "
             :label="action.label"
+            :disabled="busy.has(rowKey(row))"
             :loading="
               busy.has(rowKey(row)) && ['settle', 'option'].includes(action.key)
             "
@@ -501,22 +502,32 @@ function afterReturn() {
   }
 }
 
+let writeTail = Promise.resolve()
+function enqueueWrite(task) {
+  const run = writeTail.then(task, task)
+  writeTail = run.catch(() => {})
+  return run
+}
+
 async function call(row, method, args) {
   const key = rowKey(row)
+  if (busy.has(key)) return null
   busy.add(key)
-  try {
-    const result = await aprobacionesApi(method, args)
-    // Owner endpoints answer {ok, message} instead of raising (Asistencia).
-    if (result?.ok === false) toast.error(result.message)
-    else if (result?.message) toast.success(result.message)
-    return result
-  } catch (error) {
-    const reason = approvalError(error)
-    toast.error(`${reason.title}. ${reason.detail}`)
-    return null
-  } finally {
-    busy.delete(key)
-  }
+  return enqueueWrite(async () => {
+    try {
+      const result = await aprobacionesApi(method, args)
+      // Owner endpoints answer {ok, message} instead of raising (Asistencia).
+      if (result?.ok === false) toast.error(result.message)
+      else if (result?.message) toast.success(result.message)
+      return result
+    } catch (error) {
+      const reason = approvalError(error)
+      toast.error(`${reason.title}. ${reason.detail}`)
+      return null
+    } finally {
+      busy.delete(key)
+    }
+  })
 }
 
 async function runGuard(row, action) {

@@ -824,11 +824,15 @@ function retryRead() {
   problem.value = null
   load()
 }
+let hiddenSeq = 0
 async function loadHidden() {
+  const mine = ++hiddenSeq
   try {
-    hiddenRows.value = (await pcApi('hidden'))?.rows || []
+    const rows = (await pcApi('hidden'))?.rows || []
+    if (mine === hiddenSeq) hiddenRows.value = rows
   } catch (error) {
-    problem.value = { ...problemOf(error), again: loadHidden }
+    if (mine === hiddenSeq)
+      problem.value = { ...problemOf(error), again: loadHidden }
   }
 }
 // Reads nobody waits on (the tab shown again, a save elsewhere) share one
@@ -873,7 +877,20 @@ watch(
   { immediate: true },
 )
 
+const supplierTails = new Map()
+function enqueueSupplier(supplier, task) {
+  const key = supplier || '__none'
+  const prev = supplierTails.get(key) || Promise.resolve()
+  const run = prev.then(task, task)
+  supplierTails.set(
+    key,
+    run.catch(() => {}),
+  )
+  return run
+}
+
 async function write(key, run, again) {
+  if (busy.has(key)) return null
   pending[key] ||= requestId()
   busy.add(key)
   problem.value = null
@@ -892,15 +909,19 @@ async function write(key, run, again) {
 }
 
 function put(key, supplier, lines, again) {
-  return write(
-    key,
-    (request_id) => putLines({ request_id, supplier, lines }),
-    again,
+  return enqueueSupplier(supplier, () =>
+    write(
+      key,
+      (request_id) => putLines({ request_id, supplier, lines }),
+      again,
+    ),
   )
 }
 
 async function addLine(entry) {
   const { line, supplier } = entry
+  clearTimeout(timers[line.item])
+  delete timers[line.item]
   const done = await put(
     `line:${line.item}`,
     supplier,
@@ -913,6 +934,10 @@ async function addLine(entry) {
 }
 
 async function addBlock(block) {
+  for (const e of block.open) {
+    clearTimeout(timers[e.line.item])
+    delete timers[e.line.item]
+  }
   const lines = block.open.map((e) => ({ item: e.line.item, qty: qtyOf(e) }))
   const done = await put(`block:${block.supplier}`, block.supplier, lines, () =>
     addBlock(block),
@@ -924,6 +949,8 @@ async function addBlock(block) {
 
 async function takeOut(entry) {
   const { line, supplier } = entry
+  clearTimeout(timers[line.item])
+  delete timers[line.item]
   const done = await put(
     `line:${line.item}`,
     supplier,
@@ -1048,14 +1075,16 @@ function setLead(block, days) {
   clearTimeout(timers[`lead:${supplier}`])
   timers[`lead:${supplier}`] = setTimeout(async () => {
     delete timers[`lead:${supplier}`]
+    const sent = leadTyped[supplier]
     const done = await write(
       `lead:${supplier}`,
-      () => pcApi('lead', { supplier, days: leadTyped[supplier] }),
-      () => setLead(block, leadTyped[supplier]),
+      () => pcApi('lead', { supplier, days: sent }),
+      () => setLead(block, sent),
     )
     if (!done) return
     await load()
-    delete leadTyped[supplier]
+    if (!timers[`lead:${supplier}`] && leadTyped[supplier] === sent)
+      delete leadTyped[supplier]
   }, SAVE_AFTER_MS)
 }
 

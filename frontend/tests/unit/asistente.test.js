@@ -381,6 +381,28 @@ describe('asistenteAvisos', () => {
       ).toBe('false')
     })
 
+    it('serializes rapid taps so settings writes never race', async () => {
+      await mount()
+      let resolveFirst
+      const first = new Promise((r) => (resolveFirst = r))
+      const order = []
+      state.call.mockImplementation((method, args) => {
+        order.push(args.cambios)
+        if (order.length === 1) return first
+        return Promise.resolve({
+          ...OWNER,
+          negocio: { ...OWNER.negocio, hora: '07:00' },
+        })
+      })
+      $('[data-testid="avisos-hora-07:00"]').click()
+      $('[data-testid="avisos-area-taller"]').click()
+      await flush()
+      expect(order).toHaveLength(1)
+      resolveFirst({ ...OWNER, negocio: { ...OWNER.negocio, hora: '07:00' } })
+      await flush()
+      expect(order).toHaveLength(2)
+    })
+
     it('the owner turns the business off with one tap', async () => {
       await mount()
       state.call.mockResolvedValueOnce({

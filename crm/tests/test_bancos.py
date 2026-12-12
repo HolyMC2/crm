@@ -764,3 +764,37 @@ class TestCuadreSite(IntegrationTestCase):
 			bancos_cuadre.cuadre(self.bank_account)
 		with self.assertRaises(frappe.PermissionError):
 			bancos_cuadre.ligar(self.bank_account, "[]")
+
+	def test_bancos_conflict_retry_and_cuadre_lock_conflict_recovery(self):
+		attempts = []
+		rollbacks = []
+
+		def flaky():
+			attempts.append(1)
+			if len(attempts) == 1:
+				raise RuntimeError(1020, "Record has changed since last read")
+			return {"ok": True}
+
+		with patch.object(frappe.db, "rollback", side_effect=lambda *a, **k: rollbacks.append(1)):
+			self.assertEqual(bancos._retry_on_conflict(flaky), {"ok": True})
+		self.assertEqual(len(attempts), 2)
+		self.assertEqual(len(rollbacks), 1)
+
+		pairs = [{"movimiento": self.b1, "doctype": "Journal Entry", "name": self.je2}]
+		detail = {
+			"can": {"conciliar": True},
+			"scope": "near",
+			"candidates": [{"doctype": "Journal Entry", "name": self.je2}],
+		}
+
+		def fail_lock(*args, **kwargs):
+			raise RuntimeError(1020, "Record has changed since last read")
+
+		with (
+			patch.object(bancos, "movimiento", lambda name: detail),
+			patch.object(bancos, "conciliar", fail_lock),
+		):
+			answer = bancos_cuadre.ligar(self.bank_account, pairs)
+		self.assertEqual(answer["ligados"], [])
+		self.assertTrue(answer["perdido"])
+		self.assertEqual([row["movimiento"] for row in answer["rechazados"]], [self.b1])

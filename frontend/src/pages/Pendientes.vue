@@ -370,7 +370,7 @@
                     :query="returnQuery"
                     :link="split ? selectLink(row) : null"
                     :selected="isSelected(row)"
-                    :busy="busy.has(row.doctype + row.name)"
+                    :busy="busy.has(rowKey(row))"
                     :fresh="fresh.has(rowKey(row))"
                     :completing="completing.has(rowKey(row))"
                     :reorderable="canReorder(row)"
@@ -435,7 +435,7 @@
                     :show-assignee="assigneeShown"
                     :link="split ? selectLink(row) : null"
                     :selected="isSelected(row)"
-                    :busy="busy.has(row.doctype + row.name)"
+                    :busy="busy.has(rowKey(row))"
                     :fresh="fresh.has(rowKey(row))"
                     :completing="completing.has(rowKey(row))"
                     :reorderable="canReorder(row)"
@@ -496,7 +496,7 @@
                       :query="returnQuery"
                       :link="split ? selectLink(row) : null"
                       :selected="isSelected(row)"
-                      :busy="busy.has(row.doctype + row.name)"
+                      :busy="busy.has(rowKey(row))"
                       @complete="undo"
                     />
                   </TransitionGroup>
@@ -1135,13 +1135,17 @@ async function load(start = 0, { quiet = false } = {}) {
 }
 // The counts of the smart lists come with «Mis pendientes»; another view asks
 // for them once, without touching what is on screen.
+let countsGeneration = 0
 async function loadCounts() {
   if (sectioned.value || state.value.q) return
+  const current = ++countsGeneration
   try {
-    mineAnswer.value = await pendientesApi(
+    const response = await pendientesApi(
       'queue',
       queueArgs({ ...state.value, segment: 'mine', q: '' }, 0),
     )
+    if (current !== countsGeneration) return
+    mineAnswer.value = response
   } catch {
     /* the island just shows no figures */
   }
@@ -1335,7 +1339,8 @@ async function undo(row) {
   load(0, { quiet: true })
 }
 async function reschedule(row, date) {
-  const key = row.doctype + row.name
+  const key = rowKey(row)
+  if (busy.has(key)) return
   busy.add(key)
   try {
     await pendientesApi('reschedule', {
@@ -1604,7 +1609,7 @@ const boardRows = computed(() =>
     : rows.value,
 )
 async function moveTo(row, next) {
-  const key = row.doctype + row.name
+  const key = rowKey(row)
   if (busy.has(key)) return
   busy.add(key)
   try {
@@ -1624,15 +1629,18 @@ async function moveTo(row, next) {
   }
   load()
 }
+let doneGeneration = 0
 async function loadDone() {
+  const current = ++doneGeneration
   try {
     const response = await pendientesApi(
       'queue',
       queueArgs({ ...state.value, segment: 'done' }, 0),
     )
+    if (current !== doneGeneration) return
     doneRows.value = (response.rows || []).slice(0, 10)
   } catch (error) {
-    problem.value = pendienteError(error)
+    if (current === doneGeneration) problem.value = pendienteError(error)
   }
 }
 function toggleDone() {
@@ -1768,13 +1776,17 @@ async function start() {
   loadApprovalCounts()
 }
 // The pills' counts, re-read whenever an approval list reloads (after a decision).
+let approvalCountsGeneration = 0
 async function loadApprovalCounts() {
   const capabilities = boot.value?.capabilities || {}
   if (!capabilities.approve && !capabilities.waiting) return
+  const current = ++approvalCountsGeneration
   try {
-    approvalCounts.value = await aprobacionesApi('counts')
+    const response = await aprobacionesApi('counts')
+    if (current !== approvalCountsGeneration) return
+    approvalCounts.value = response
   } catch {
-    approvalCounts.value = null
+    if (current === approvalCountsGeneration) approvalCounts.value = null
   }
 }
 // The approval list has its rows on screen (it restores the place itself through
