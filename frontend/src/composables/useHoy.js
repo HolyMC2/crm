@@ -45,6 +45,11 @@ export function loadHoy({ fresh = false } = {}) {
   return (!fresh && takeHoy()) || call('crm.api.hoy.page')
 }
 
+/** Today's sales cards alone, so Hoy paints them without waiting for the rest of the day. */
+export function loadHoySales() {
+  return call('crm.api.hoy.sales_today')
+}
+
 // A resync this soon after a read started finds nothing that read did not.
 // The socket's first connect lands several seconds after the page read on a
 // slow phone; a change inside that window reaches the page with its next live

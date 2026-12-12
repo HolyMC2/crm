@@ -22,6 +22,7 @@ import {
   followUpRows,
   greeting,
   landingOptions,
+  loadHoySales,
   RESYNC_FRESH_MS,
   salesToday,
   scanDrafts,
@@ -1293,6 +1294,12 @@ describe('hoySales', () => {
           items: [{ ...CREDIT.items[0], href: 'https://evil.example/x' }],
         }).rows[0].to,
       ).toBe(null)
+    })
+
+    it('loadHoySales calls crm.api.hoy.sales_today directly', async () => {
+      call.mockClear()
+      await loadHoySales()
+      expect(call).toHaveBeenCalledWith('crm.api.hoy.sales_today')
     })
 
     it('its strings are in the es-MX catalog', async () => {

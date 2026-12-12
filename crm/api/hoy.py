@@ -198,6 +198,16 @@ def _credit_today():
 	}
 
 
+@frappe.whitelist(methods=["GET", "POST"])
+def sales_today() -> dict:
+	"""Today's sales and credit-sales cards alone, so Hoy paints them without waiting for the rest of the day."""
+	_require()
+	return {
+		"ventas": _section(_sales_today),
+		"credito": _section(_credit_today),
+	}
+
+
 def _handover():
 	"""«Entrega de turno»: the handover waiting for me and the last one given (crm.handover)."""
 	from crm import handover

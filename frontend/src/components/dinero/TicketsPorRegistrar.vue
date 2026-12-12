@@ -341,9 +341,9 @@ import {
   WAITING_BANK,
   aloneOffer,
   approvable,
-  facturaLine,
+  doneDetail,
   doneTitle,
-  effectText,
+  facturaLine,
   oneTap,
   proposed,
   quickOnes,
@@ -476,16 +476,11 @@ function indexOf(name) {
 
 function addHecho(kind, t, out, at) {
   const row = (out?.tickets || []).find((r) => r.ticket === t.name) || {}
+  const ticket = { ...t, cuenta: t.cuenta || row.cuenta }
   const lines = []
   if (kind === 'registrado') {
-    const line = effectText(
-      t.total,
-      t.cuenta || row.cuenta,
-      t.caja,
-      props.names,
-      fmt,
-    )
-    if (line) lines.push(line.replace(/^Salen/, 'Salieron'))
+    const line = doneDetail(ticket, props.names)
+    if (line) lines.push(line)
     if (row.already)
       lines.push('Ya estaba registrado: no se registró otra vez.')
   }
@@ -493,12 +488,7 @@ function addHecho(kind, t, out, at) {
     key: `ticket-hecho-${++seq}`,
     at,
     ticket: t.name,
-    title: doneTitle(
-      kind,
-      { ...t, cuenta: t.cuenta || row.cuenta },
-      props.names,
-      fmt,
-    ),
+    title: doneTitle(kind, ticket, props.names, fmt),
     lines,
     canUndo: !row.already,
     busy: false,
@@ -518,44 +508,85 @@ function offerFrom(out) {
     : offer.value
 }
 
-async function book(list, key = '') {
-  const names = list.map((t) => t.name)
-  if (!names.length || names.some((n) => busy.has(n))) return
-  for (const n of [key, ...names].filter(Boolean)) busy.add(n)
-  for (const n of names) delete problems[n]
-  const at = Object.fromEntries(names.map((n) => [n, indexOf(n)]))
+// Rapid taps queue behind the active write and coalesce into one request so
+// bookings never race on DB locks or paint out-of-order page states.
+const pendingBooks = []
+let writing = false
+let writeTail = Promise.resolve()
+
+function enqueueWrite(task) {
+  const run = writeTail.then(task, task)
+  writeTail = run.catch(() => {})
+  return run
+}
+
+function book(list, key = '') {
+  const fresh = list.filter((t) => t?.name && !busy.has(t.name))
+  if (!fresh.length || (key && busy.has(key))) return
+  for (const n of [key, ...fresh.map((t) => t.name)].filter(Boolean))
+    busy.add(n)
+  for (const t of fresh) delete problems[t.name]
+  pendingBooks.push({ list: fresh, key })
+  if (writing) return
+  writing = true
+  enqueueWrite(drainBooks)
+}
+
+async function drainBooks() {
   try {
-    const out = await ticketsApi('registrar', {
-      company: props.data.company,
-      tickets: list.map((t) => ({ ticket: t.name })),
-    })
-    emit('paint', out.estado)
-    for (const row of out.tickets || []) {
-      const t = list.find((x) => x.name === row.ticket)
-      if (!t) continue
-      if (row.ok)
-        addHecho(
-          'registrado',
-          {
-            ...t,
-            cuenta: row.cuenta || t.sugerencia?.cuenta,
-            caja: t.sugerencia?.caja,
-            nota:
-              (row.cuenta || t.sugerencia?.cuenta) === t.sugerencia?.cuenta
-                ? t.sugerencia?.nota
-                : '',
-          },
-          out,
-          at[t.name],
-        )
-      else problems[t.name] = row.error
+    while (pendingBooks.length) {
+      const batch = pendingBooks.splice(0, pendingBooks.length)
+      const byName = new Map()
+      const keys = []
+      for (const entry of batch) {
+        if (entry.key) keys.push(entry.key)
+        for (const t of entry.list) {
+          if (!byName.has(t.name)) byName.set(t.name, t)
+        }
+      }
+      const list = [...byName.values()]
+      const names = list.map((t) => t.name)
+      const at = Object.fromEntries(names.map((n) => [n, indexOf(n)]))
+      try {
+        const out = await ticketsApi('registrar', {
+          company: props.data.company,
+          tickets: list.map((t) => ({ ticket: t.name })),
+        })
+        emit('paint', out.estado)
+        for (const row of out.tickets || []) {
+          const t = byName.get(row.ticket)
+          if (!t) continue
+          if (row.ok)
+            addHecho(
+              'registrado',
+              {
+                ...t,
+                cuenta: row.cuenta || t.sugerencia?.cuenta,
+                caja: t.sugerencia?.caja,
+                nota:
+                  (row.cuenta || t.sugerencia?.cuenta) === t.sugerencia?.cuenta
+                    ? t.sugerencia?.nota
+                    : '',
+              },
+              out,
+              at[t.name],
+            )
+          else problems[t.name] = row.error
+        }
+        offerFrom(out)
+      } catch (e) {
+        for (const n of names) problems[n] = errorText(e)
+        if (!pendingBooks.length) emit('reread')
+      } finally {
+        for (const n of [...keys, ...names]) busy.delete(n)
+      }
     }
-    offerFrom(out)
-  } catch (e) {
-    for (const n of names) problems[n] = errorText(e)
-    emit('reread')
   } finally {
-    for (const n of [key, ...names].filter(Boolean)) busy.delete(n)
+    writing = false
+    if (pendingBooks.length) {
+      writing = true
+      enqueueWrite(drainBooks)
+    }
   }
 }
 
@@ -593,52 +624,57 @@ function sheetDone({ kind, ticket, out }) {
   }
 }
 
-async function undo(h) {
+function undo(h) {
   if (h.busy) return
   h.busy = true
   h.problem = ''
-  try {
-    const out = await ticketsApi('deshacer', {
-      company: props.data.company,
-      tickets: [h.ticket],
-    })
-    const row = out.tickets?.[0]
-    if (row && !row.ok) {
-      h.problem = row.error
-      return
+  return enqueueWrite(async () => {
+    try {
+      const out = await ticketsApi('deshacer', {
+        company: props.data.company,
+        tickets: [h.ticket],
+      })
+      const row = out.tickets?.[0]
+      if (row && !row.ok) {
+        h.problem = row.error
+        return
+      }
+      emit('paint', out.estado)
+      const idx = hechos.indexOf(h)
+      if (idx >= 0) hechos.splice(idx, 1)
+    } catch (e) {
+      h.problem = errorText(e)
+    } finally {
+      h.busy = false
     }
-    emit('paint', out.estado)
-    hechos.splice(hechos.indexOf(h), 1)
-  } catch (e) {
-    h.problem = errorText(e)
-  } finally {
-    h.busy = false
-  }
+  })
 }
 
-async function undoAlone(t) {
+function undoAlone(t) {
   if (busy.has(t.name)) return
   busy.add(t.name)
-  try {
-    const out = await ticketsApi('deshacer', {
-      company: props.data.company,
-      tickets: [t.name],
-    })
-    emit('paint', out.estado)
-    const row = out.tickets?.[0]
-    if (row?.tienda_sola)
-      offer.value = {
-        tienda: row.tienda_sola,
-        stop: true,
-        text: `El ticket vuelve a esperar. ¿Dejar de registrar solos los de ${row.tienda_sola}?`,
-        busy: false,
-        problem: '',
-      }
-  } catch (e) {
-    problems[t.name] = errorText(e)
-  } finally {
-    busy.delete(t.name)
-  }
+  return enqueueWrite(async () => {
+    try {
+      const out = await ticketsApi('deshacer', {
+        company: props.data.company,
+        tickets: [t.name],
+      })
+      emit('paint', out.estado)
+      const row = out.tickets?.[0]
+      if (row?.tienda_sola)
+        offer.value = {
+          tienda: row.tienda_sola,
+          stop: true,
+          text: `El ticket vuelve a esperar. ¿Dejar de registrar solos los de ${row.tienda_sola}?`,
+          busy: false,
+          problem: '',
+        }
+    } catch (e) {
+      problems[t.name] = errorText(e)
+    } finally {
+      busy.delete(t.name)
+    }
+  })
 }
 
 async function answerOffer() {

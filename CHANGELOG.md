@@ -2,6 +2,15 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-12 — Por explicar rapid approvals, compact mobile receipt, and faster Today's sales (lane tickets-hoy-sales; not deployed)
+
+- **Why:** rapid taps on «Aprobar» in Bancos › Por explicar fired concurrent booking POSTs that raced on DB locks and page repaints, showing «Revisa tu conexión e inténtalo de nuevo.»; each confirmed ticket row (`HechoPorExplicar` + `doneTitle` + `effectText`) wrapped to 5–6 lines on a phone by repeating the amount and expense account; and Hoy's «Today’s sales» card sat as a skeleton waiting for the full `hoy.page` read (~2 s on lab) even though sales alone takes a few milliseconds.
+- **Change:**
+  - `TicketsPorRegistrar.vue`: queued rapid `book()` taps behind the active write and coalesced queued taps into one batched `tickets.registrar` call; serialized `undo()`/`undoAlone()` on the same write chain so responses never race or paint out of order.
+  - `tickets.js`, `TicketsPorRegistrar.vue`, `HechoPorExplicar.vue`: tightened mobile spacing/type scale (`py-3`, `text-sm`/`text-xs` on phones) and replaced redundant `doneTitle` + `Salieron …` text with one compact title (`nota · total` or `Registrado: tienda total`) plus `doneDetail` (`tienda · cuenta · de caja`).
+  - `crm/api/hoy.py`, `crm/api/resultados.py`, `useHoy.js`, `Hoy.vue`: added `crm.api.hoy.sales_today()` (marking `single_card=True` on `resultados.board` so Mercado uses its lite path), loaded it in parallel with `hoy.page` whenever Today's sales is held or cold (~5 ms cold / 0.7 ms warm vs ~2,060 ms for `hoy.page`), and refreshed live invoice events via `sales_today()` instead of reloading the full day.
+- **Tests:** `vitest` (`tienda.test.js` 60/60, `hoy.test.js` 83/83, `spanishCatalog.test.js` 5/5, `guards.test.js` 26/26); `full-retail` site lease `crm.tests.test_hoy` (31/31 OK); `pre-commit` clean.
+
 ## 2026-12-10 — Por explicar: the merchant groups and the accounts read in the worker's words (lane por-explicar-cuentas; not deployed)
 
 - **Why:** the second pass over the same screen, on its other two blocks. The 34 «Por comercio» groups were titled with whatever the bank printed: 11 of them carried the bank's own metadata after the merchant (`OPENPAY*EMPACK ; Tarjeta Digital ***2750 | BBVA Oro **4190 | corte 202…`), three ended mid-phrase because the label is only the words every row shares (`PAGO CUENTA DE`, `PAGO TARJETA DE`), and 60 per-movement paperclips were a 40 px target. Under «Tus cuentas contra el banco» every account without a bank figure said «Sin saldo del banco para comparar», which reads as a dead end.

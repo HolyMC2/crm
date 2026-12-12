@@ -289,6 +289,15 @@ class TestHoySales(IntegrationTestCase):
 		self.assertEqual(page["ventas"], {"available": False, "failed": True})
 		self.assertIn("avisos", page)
 
+	def test_sales_today_returns_sales_cards_with_single_card_flag(self):
+		ANSWER["card"] = CARD
+		with patch.object(hoy, "check_hoy_permission", return_value=True):
+			out = hoy.sales_today()
+		self.assertTrue(out["ventas"]["available"])
+		self.assertEqual(out["ventas"]["value"], CARD["value"])
+		self.assertIn("credito", out)
+		self.assertTrue(ANSWER["ctx"].get("single_card"))
+
 
 def row(key, attention=True, title="Algo"):
 	return {"key": key, "title": title, "value": "3", "detail": "", "to": "/x", "attention": attention}

@@ -214,7 +214,7 @@ def board(
 	_require_user()
 	user = frappe.session.user
 	q = query(periodo, compara, empresa, tienda, desde, hasta)
-	ctx = {"user": user, **q}
+	ctx = {"user": user, "single_card": bool(card), **q}
 	gen = generation()
 	ttl = TTL[q["periodo"]]
 	cards = []

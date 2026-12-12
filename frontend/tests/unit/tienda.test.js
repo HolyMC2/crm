@@ -12,6 +12,7 @@ import { createApp, h, nextTick, ref } from 'vue'
 import {
   aloneOffer,
   approvable,
+  doneDetail,
   doneTitle,
   effectText,
   facturaLine,
@@ -510,7 +511,13 @@ describe('tickets', () => {
       )
       expect(
         doneTitle('registrado', ticket({ cuenta: 'Cafe - E' }), NAMES, fmt),
-      ).toBe('Registrado: OXXO $42.00 en Café y comida')
+      ).toBe('Registrado: OXXO $42.00')
+      expect(
+        doneDetail(
+          ticket({ cuenta: 'Cafe - E', caja: 'Caja Fuerte - E' }),
+          NAMES,
+        ),
+      ).toBe('Café y comida · de Caja fuerte')
       expect(doneTitle('tarjeta', ticket(), NAMES, fmt)).toContain(
         'con tarjeta',
       )
@@ -597,7 +604,17 @@ describe('tickets', () => {
           NAMES,
           (n) => `$${Number(n).toFixed(2)}`,
         ),
-      ).toBe('Registrado: OXXO $42.00 · Café para el equipo en Café y comida')
+      ).toBe('Café para el equipo · $42.00')
+      expect(
+        doneDetail(
+          ticket({
+            cuenta: 'Cafe - E',
+            caja: 'Caja Fuerte - E',
+            nota: 'Café para el equipo',
+          }),
+          NAMES,
+        ),
+      ).toBe('OXXO · Café y comida · de Caja fuerte')
     })
 
     it('says until when a ticket can be invoiced, then that it was asked', () => {
@@ -774,12 +791,8 @@ describe('tickets', () => {
         },
       )
       const hecho = section.querySelector('[data-por-explicar-hecho]')
-      expect(hecho.textContent).toContain(
-        'Registrado: OXXO $42.00 en Café y comida',
-      )
-      expect(hecho.textContent).toContain(
-        'Salieron $42.00 de Caja fuerte a Café y comida.',
-      )
+      expect(hecho.textContent).toContain('Registrado: OXXO $42.00')
+      expect(hecho.textContent).toContain('Café y comida · de Caja fuerte')
 
       const offer = section.querySelector('[data-tickets-oferta]')
       expect(offer.textContent).toContain('Ya van 3 de OXXO a Café y comida.')
@@ -807,6 +820,80 @@ describe('tickets', () => {
       expect(
         section.querySelector('[data-ticket-registrar="TCK-2026-00001"]'),
       ).not.toBeNull()
+    })
+
+    it('queues rapid multi-tap approvals into sequential coalesced requests instead of racing', async () => {
+      const t1 = ticket({
+        name: 'TCK-2026-00001',
+        total: 146,
+        sugerencia: PROPOSAL,
+      })
+      const t2 = ticket({
+        name: 'TCK-2026-00002',
+        total: 120.5,
+        sugerencia: { ...PROPOSAL, nota: 'Snacks y bebidas' },
+      })
+      const t3 = ticket({
+        name: 'TCK-2026-00003',
+        total: 146,
+        sugerencia: { ...PROPOSAL, nota: 'Café para el equipo' },
+      })
+      let releaseFirst
+      const firstInFlight = new Promise((r) => (releaseFirst = r))
+      const registrarCalls = []
+      state.call.mockImplementation(async (method, args) => {
+        if (method.endsWith('por_explicar.estado'))
+          return estado({ waiting: [t1, t2, t3] })
+        if (method.endsWith('tickets.registrar')) {
+          const sent = JSON.parse(args.tickets).map((x) => x.ticket)
+          registrarCalls.push(sent)
+          if (registrarCalls.length === 1) {
+            await firstInFlight
+            return {
+              tickets: [
+                {
+                  ticket: t1.name,
+                  ok: true,
+                  poliza: 'JV-1',
+                  tienda: 'OXXO',
+                  cuenta: 'Cafe - E',
+                },
+              ],
+              ofrecer_solo: [],
+              estado: estado({ waiting: [t2, t3] }),
+            }
+          }
+          return {
+            tickets: sent.map((name, i) => ({
+              ticket: name,
+              ok: true,
+              poliza: `JV-${i + 2}`,
+              tienda: 'OXXO',
+              cuenta: 'Cafe - E',
+            })),
+            ofrecer_solo: [],
+            estado: estado({ waiting: [] }),
+          }
+        }
+        throw new Error(method)
+      })
+      await mount()
+      // Tap the first ticket; while its request is in flight, tap the next two rapidly.
+      host.querySelector(`[data-ticket-registrar="${t1.name}"]`).click()
+      await flush()
+      host.querySelector(`[data-ticket-registrar="${t2.name}"]`).click()
+      host.querySelector(`[data-ticket-registrar="${t3.name}"]`).click()
+      await flush()
+      // Only the first request fired; the other two wait in the queue.
+      expect(registrarCalls).toEqual([[t1.name]])
+
+      releaseFirst()
+      await flush()
+      // Queued taps coalesce into one batched request after the first finishes.
+      expect(registrarCalls).toEqual([[t1.name], [t2.name, t3.name]])
+      const receipts = [...host.querySelectorAll('[data-por-explicar-hecho]')]
+      expect(receipts).toHaveLength(3)
+      expect(host.textContent).not.toContain('Revisa tu conexión')
     })
 
     it('opens on the assistant’s proposal: approve books it with its note, «Cambiar» opens the form', async () => {
@@ -894,9 +981,10 @@ describe('tickets', () => {
       )
       expect(
         host.querySelector('[data-por-explicar-hecho]').textContent,
-      ).toContain(
-        'Registrado: OXXO $42.00 · Café para el equipo en Café y comida',
-      )
+      ).toContain('Café para el equipo · $42.00')
+      expect(
+        host.querySelector('[data-por-explicar-hecho]').textContent,
+      ).toContain('OXXO · Café y comida · de Caja fuerte')
     })
 
     it('opens a points ticket on nothing to book: the way out is to set it aside', async () => {
@@ -1104,8 +1192,8 @@ describe('tickets', () => {
         },
       )
       const done = host.querySelector('[data-por-explicar-hecho]').textContent
-      expect(done).toContain('Registrado: OXXO')
-      expect(done).toContain('Salieron $42.00 de Caja fuerte a Café y comida.')
+      expect(done).toContain('Registrado: OXXO $42.00')
+      expect(done).toContain('Café y comida · de Caja fuerte')
     })
 
     it('invites to read tickets from mail when no mailbox does, and keeps «Todo explicado» for when nothing waits', async () => {

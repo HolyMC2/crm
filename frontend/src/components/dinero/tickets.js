@@ -200,7 +200,7 @@ export function doneTitle(kind, t, names = {}, fmt = String) {
   const head = `${t?.tienda || 'Ticket'} ${fmt(t?.total)}`
   switch (kind) {
     case 'registrado':
-      return `Registrado: ${head}${t?.nota ? ` · ${t.nota}` : ''} en ${nameOf(names, t?.cuenta) || 'tus gastos'}`
+      return t?.nota ? `${t.nota} · ${fmt(t?.total)}` : `Registrado: ${head}`
     case 'tarjeta':
       return `${head}: con tarjeta, espera su cargo del banco`
     case 'apartado':
@@ -210,6 +210,17 @@ export function doneTitle(kind, t, names = {}, fmt = String) {
     default:
       return head
   }
+}
+
+/** One compact detail line under a booked ticket (store when the title used the note, expense account, cash). */
+export function doneDetail(t, names = {}) {
+  return [
+    t?.nota ? t?.tienda : '',
+    nameOf(names, t?.cuenta),
+    t?.caja ? `de ${nameOf(names, t.caja)}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 /** The offer after the third ticket of a store booked the same way. */

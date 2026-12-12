@@ -208,15 +208,15 @@
           </HoySection>
           <!-- 2a · Ventas de hoy (managers): Resultados' own Ventas card -->
           <HoySection
-            v-if="data?.ventas?.available || data?.ventas?.failed"
+            v-if="ventasSection?.available || ventasSection?.failed"
             id="ventas"
             :title="__('Today’s sales')"
             icon="lucide-receipt"
             :more="sales?.to ? { label: __('See sales'), to: sales.to } : null"
             :collapsed="sales?.empty ? __('No sales yet today.') : ''"
-            :skeleton="Boolean(data?.ventas?.held)"
+            :skeleton="Boolean(ventasSection?.held)"
             :skeleton-rows="1"
-            :failed="Boolean(data?.ventas?.failed)"
+            :failed="Boolean(ventasSection?.failed)"
             @retry="refresh()"
           >
             <div v-if="sales" class="px-4 pb-3 sm:px-5">
@@ -249,16 +249,16 @@
           </HoySection>
           <!-- 2a′ · Ventas a crédito (managers): what Payjoy and the like pay later -->
           <HoySection
-            v-if="data?.credito?.available || data?.credito?.failed"
+            v-if="creditoSection?.available || creditoSection?.failed"
             id="credito"
             :title="credit?.label || __('Credit sales')"
             icon="lucide-hand-coins"
             :count="credit && !credit.empty ? credit.rows.length : null"
             :more="credit?.to ? { label: __('See all'), to: credit.to } : null"
             :collapsed="credit?.empty ? __('No credit sales today.') : ''"
-            :skeleton="Boolean(data?.credito?.held)"
+            :skeleton="Boolean(creditoSection?.held)"
             :skeleton-rows="1"
-            :failed="Boolean(data?.credito?.failed)"
+            :failed="Boolean(creditoSection?.failed)"
             @retry="refresh()"
           >
             <div v-if="credit && !credit.empty">
@@ -853,6 +853,7 @@ import {
   greeting,
   hoyLive,
   loadHoy,
+  loadHoySales,
   runSourceAction,
   runSourceLater,
   salesToday,
@@ -969,8 +970,15 @@ const followUpCollapsed = computed(() => {
     ? ''
     : __('Every open deal of yours has a next step.')
 })
-const sales = computed(() => salesToday(data.value?.ventas))
-const credit = computed(() => creditToday(data.value?.credito))
+const earlySales = ref(null)
+const ventasSection = computed(
+  () => earlySales.value?.ventas ?? data.value?.ventas,
+)
+const creditoSection = computed(
+  () => earlySales.value?.credito ?? data.value?.credito,
+)
+const sales = computed(() => salesToday(ventasSection.value))
+const credit = computed(() => creditToday(creditoSection.value))
 const teamRows = computed(() => teamOverdueRows(data.value?.equipo))
 const teamQueue = withReturn('/deals?follow_up=overdue')
 const teamCount = computed(() => {
@@ -1185,13 +1193,36 @@ const avisosCollapsed = computed(() => {
 })
 
 let sequence = 0
+let salesRequest = 0
 const gate = createReadGate()
 function showAnswer(answer) {
+  earlySales.value = null
   data.value = answer
   problem.value = ''
   drafts.value = scanDrafts(undefined, {
     user: answer?.user || shellBoot.value?.user?.name || '',
   })
+}
+function fetchEarlySales(forSequence) {
+  const mine = ++salesRequest
+  loadHoySales()
+    .then((answer) => {
+      if (mine !== salesRequest || !answer) return
+      if (forSequence !== null && forSequence !== sequence) return
+      const patch = {}
+      if ('ventas' in answer) patch.ventas = answer.ventas
+      if ('credito' in answer) patch.credito = answer.credito
+      if (!Object.keys(patch).length) return
+      if (data.value) {
+        data.value = { ...data.value, ...patch }
+        if (forSequence === null) writeCachedHoy(currentScope(), data.value)
+      } else {
+        earlySales.value = patch
+      }
+    })
+    .catch(() => {
+      // Older server without sales_today, or transient error: hoy.page fills it.
+    })
 }
 async function refresh({ quiet = false, fresh = true } = {}) {
   const request = ++sequence
@@ -1204,6 +1235,8 @@ async function refresh({ quiet = false, fresh = true } = {}) {
     const saved = readCachedHoy(currentScope())
     if (saved) showAnswer(saved)
   }
+  if (!data.value || data.value?.ventas?.held || data.value?.credito?.held)
+    fetchEarlySales(request)
   const skeletonTimer = setTimeout(() => {
     if (request === sequence && !data.value) skeleton.value = true
   }, 150)
@@ -1213,6 +1246,7 @@ async function refresh({ quiet = false, fresh = true } = {}) {
   try {
     const answer = await loadHoy({ fresh })
     if (request !== sequence) return
+    salesRequest++
     writeCachedHoy(currentScope(), answer)
     showAnswer(answer)
   } catch (error) {
@@ -1259,12 +1293,14 @@ let lastReadAt = 0
 let salesTimer = null
 function salesRefresh(batch) {
   if (batch && batch.reason !== 'change') return // the hub's resyncs reach liveRefresh
-  if (!data.value?.ventas?.available && !data.value?.credito?.available) return
+  if (!ventasSection.value?.available && !creditoSection.value?.available)
+    return
   if (salesTimer) return
   const wait = Math.max(0, lastReadAt + RESYNC_FRESH_MS - Date.now())
   salesTimer = setTimeout(() => {
     salesTimer = null
-    liveRefresh()
+    lastReadAt = Date.now()
+    fetchEarlySales(null)
   }, wait)
 }
 useLiveWatch(hoyLive(socket), [...SALES_DOCTYPES], salesRefresh)

@@ -3,7 +3,7 @@
        the account stands now, and its undo. -->
   <div
     role="status"
-    class="flex items-start gap-3 py-4"
+    class="flex items-start gap-2.5 py-3 sm:gap-3"
     data-por-explicar-recibo
     :data-por-explicar-hecho="item.title"
   >
@@ -12,13 +12,15 @@
       aria-hidden="true"
     />
     <div class="min-w-0 flex-1">
-      <p class="break-words text-base font-medium text-ink-gray-9">
+      <p
+        class="break-words text-sm font-medium leading-snug text-ink-gray-9 sm:text-base"
+      >
         {{ item.title }}
       </p>
       <p
         v-for="(line, i) in item.lines"
         :key="i"
-        class="mt-0.5 text-sm text-ink-gray-8"
+        class="mt-0.5 break-words text-xs leading-snug text-ink-gray-6 sm:text-sm"
       >
         {{ line }}
       </p>
