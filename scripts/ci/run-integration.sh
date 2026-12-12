@@ -6,6 +6,8 @@ cd "$(dirname "$0")/../.."
 [[ "$CRM_CI_IMAGE" =~ ^ghcr.io/holymc2/doco-bench@sha256:[a-f0-9]{64}$ ]]
 export CRM_CI_RESULTS_DIR="$PWD/.ci-results"
 mkdir -p "$CRM_CI_RESULTS_DIR"
+export CRM_CI_CACHE_DIR="${CRM_CI_CACHE_DIR:-$CRM_CI_RESULTS_DIR/.cache}"
+mkdir -p "$CRM_CI_CACHE_DIR"
 # Container UID can differ from the runner. Only synthetic CI artifacts go here.
 chmod 0777 "$CRM_CI_RESULTS_DIR"
 git rev-parse HEAD > "$CRM_CI_RESULTS_DIR/candidate-sha.txt"

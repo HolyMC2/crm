@@ -11,6 +11,9 @@ services:
       - --collation-server=utf8mb4_unicode_ci
       - --innodb-flush-log-at-trx-commit=0
       - --innodb-doublewrite=0
+      - --innodb-buffer-pool-size=1G
+      - --innodb-log-file-size=256M
+      - --skip-log-bin
       - --sync-binlog=0
     tmpfs:
       # The site and parallel_tests.py's copies of it, one per shard.
@@ -35,9 +38,12 @@ services:
       CRM_CI_MODULES: ${CRM_CI_MODULES:-}
       CRM_CI_SHARDS: ${CRM_CI_SHARDS:-3}
       CRM_CI_MIGRATION_SUITE: ${CRM_CI_MIGRATION_SUITE:-true}
+      CRM_CI_SCHEMA_KEY: ${CRM_CI_SCHEMA_KEY:-}
+      CRM_CI_BASE_SCHEMA_KEY: ${CRM_CI_BASE_SCHEMA_KEY:-}
     volumes:
       - ../..:/candidate:ro
       - ${CRM_CI_RESULTS_DIR:?Set the disposable artifact directory}:/results
+      - ${CRM_CI_CACHE_DIR:-/tmp/crm-ci-empty-cache}:/cache
     depends_on:
       database:
         condition: service_healthy

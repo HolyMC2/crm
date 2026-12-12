@@ -86,16 +86,39 @@ def copy_site(source: str, target: str, root_password: str) -> None:
 			cur.execute(f"CREATE USER '{name}'@'%%' IDENTIFIED BY %s", (password,))
 			cur.execute(f"GRANT ALL PRIVILEGES ON `{name}`.* TO '{name}'@'%'")
 			cur.execute(
-				"SELECT table_name FROM information_schema.tables"
+				"SELECT table_name, table_type FROM information_schema.tables"
 				" WHERE table_schema = %s AND table_type IN ('BASE TABLE', 'SEQUENCE')",
 				(config["db_name"],),
 			)
-			# Base tables and sequences alike: LIKE copies a sequence's definition, INSERT its state.
-			for (table,) in cur.fetchall():
+			rows = cur.fetchall()
+			sequences = [t for t, kind in rows if kind == "SEQUENCE"]
+			tables = [t for t, kind in rows if kind != "SEQUENCE"]
+			for table in sequences:
 				cur.execute(f"CREATE TABLE `{name}`.`{table}` LIKE `{config['db_name']}`.`{table}`")
 				cur.execute(f"INSERT INTO `{name}`.`{table}` SELECT * FROM `{config['db_name']}`.`{table}`")
 	finally:
 		db.close()
+
+	host = config.get("db_host") or common.get("db_host", "127.0.0.1")
+	port = int(config.get("db_port") or common.get("db_port") or 3306)
+	src_db = config["db_name"]
+
+	def copy_batch(batch: list[str]) -> None:
+		conn = pymysql.connect(host=host, port=port, user="root", password=root_password, autocommit=True)
+		try:
+			with conn.cursor() as c:
+				c.execute("SET SESSION foreign_key_checks = 0, unique_checks = 0")
+				for table in batch:
+					c.execute(f"CREATE TABLE `{name}`.`{table}` LIKE `{src_db}`.`{table}`")
+					c.execute(f"INSERT INTO `{name}`.`{table}` SELECT * FROM `{src_db}`.`{table}`")
+		finally:
+			conn.close()
+
+	workers = 4
+	batches = [tables[i::workers] for i in range(workers)]
+	with concurrent.futures.ThreadPoolExecutor(workers) as pool:
+		for fut in [pool.submit(copy_batch, b) for b in batches if b]:
+			fut.result()
 	config.update(db_name=name, db_user=name, db_password=password)
 	(Path(target) / "site_config.json").write_text(json.dumps(config, indent=1))
 

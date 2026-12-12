@@ -55,13 +55,14 @@ for v in crm_image shell_image companion_sha ruff_pin semgrep_pin; do
 	[ -n "${!v}" ] || { echo "local ci: could not read $v from the workflow files; the script and the workflows drifted apart" >&2; exit 2; }
 done
 
+cache_root=${CRM_CI_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/muelle-ci-local/crm}
+mkdir -p "$cache_root"
 work="$repo/.ci-local"
 run="$work/${sha:0:12}-$$"
 logs="$run/logs"
 mkdir -p "$logs"
 find "$work" -mindepth 1 -maxdepth 1 -type d -mtime +2 -exec rm -rf {} + 2>/dev/null
 scratch_root=${CRM_CI_SCRATCH:-${TMPDIR:-/tmp}}
-# A killed run (its cleanup never ran) leaves its scratch; no run lives 6 hours.
 find "$scratch_root" -mindepth 1 -maxdepth 1 -type d -name 'crm-ci-*' -user "$(id -u)" -mmin +360 \
 	-exec rm -rf {} + 2>/dev/null
 scratch=$(mktemp -d "$scratch_root/crm-ci-${sha:0:12}-XXXXXX") || { echo "local ci: cannot write $scratch_root" >&2; exit 2; }
@@ -71,7 +72,6 @@ native_pids=()
 
 cleanup() {
 	trap - EXIT INT TERM
-	# Each native job's run-integration.sh takes its Docker stack down on the way out.
 	[ "${#native_pids[@]}" -gt 0 ] && kill -TERM "${native_pids[@]}" 2>/dev/null
 	wait 2>/dev/null
 	rm -rf "$scratch" "$run/trees"
@@ -103,13 +103,27 @@ step() {  # step <name> <command...>: run in the fast tree, log to logs/<name>.l
 	return "$rc"
 }
 
+ensure_venv() {  # ensure_venv <pkg...>: cached Python 3.14 venv with pyyaml and requested packages
+	local key venv
+	key=$(printf '%s\n' "py314" "pyyaml" "$@" | sha256sum | cut -c1-16)
+	venv="$cache_root/venv-$key"
+	if [ ! -f "$venv/.ready" ]; then
+		(
+			flock 9
+			if [ ! -f "$venv/.ready" ]; then
+				rm -rf "$venv"
+				uv venv --quiet --python 3.14 "$venv" && uv pip install --quiet --python "$venv/bin/python" pyyaml "$@" &&
+					touch "$venv/.ready" || { rm -rf "$venv"; exit 2; }
+			fi
+		) 9>>"$cache_root/.venv.lock" || return 2
+	fi
+	printf '%s\n' "$venv"
+}
+
 ci_step() {  # ci_step <workflow> <step name> [packages...]: the step's run script, via devflow's ci_step.py
-	# A plain venv with the packages the job installs: ruff's `python -m ruff` cannot find its binary
-	# in uv run's layered environment.
 	local workflow=$1 name=$2 venv
 	shift 2
-	venv=$(mktemp -d "$scratch/venv.XXXXXX") || return 2
-	uv venv --quiet --python 3.14 "$venv" && uv pip install --quiet --python "$venv/bin/python" pyyaml "$@" || return 2
+	venv=$(ensure_venv "$@") || return 2
 	PATH="$venv/bin:$PATH" VIRTUAL_ENV="$venv" PYTHONDONTWRITEBYTECODE=1 \
 		"$venv/bin/python" "$tools/ci_step.py" ".github/workflows/$workflow" "$name"
 }
@@ -118,7 +132,6 @@ echo "local ci: crm ${sha:0:12} against base ${base:0:12} (logs $logs)"
 fast="$run/trees/fast"
 clone "$fast" "$sha" || exit 2
 
-# Changed scope (server-tests.yml and migration-test.yml, job `changes`)
 step changed-scope python3 scripts/ci/changed_scope.py --base "$base" --github-output "$run/scope.out"
 server=$(sed -n 's/^server=//p' "$run/scope.out" 2>/dev/null)
 shell=$(sed -n 's/^shell=//p' "$run/scope.out" 2>/dev/null)
@@ -126,27 +139,106 @@ modules=$(sed -n 's/^modules=//p' "$run/scope.out" 2>/dev/null)
 migration_suite=$(sed -n 's/^migration_suite=//p' "$run/scope.out" 2>/dev/null)
 echo "  scope: $(sed -n 's/^reason=//p' "$run/scope.out" 2>/dev/null)"
 
-# setup-native-environment's first step: the native runner's own tests
-step ci-selftest python3 -m unittest discover -s scripts/ci -p 'test_*.py'
-# server-tests.yml «Undefined names (ruff)»
-step undefined-names ci_step server-tests.yml "Check for undefined names" "$ruff_pin"
-# frontend-tests.yml: Lint, Production Build; linters.yml installs the same dependencies for pre-commit
-step yarn-install ci_step frontend-tests.yml "Install dependencies"
-# linters.yml «Pre-commit Checks»: pre-commit/action runs every hook on every file. Before the build,
-# which rewrites frontend/auto-imports.d.ts.
-step pre-commit uvx --quiet --from pre-commit==4.3.0 pre-commit run --show-diff-on-failure --color=never --all-files
-step eslint ci_step frontend-tests.yml "ESLint"
-step oxlint ci_step frontend-tests.yml "Oxlint"
-step build ci_step frontend-tests.yml "Build frontend"
-# frontend-tests.yml «Unit Tests & Coverage», .github/actions/frontend-tests «Run tests (with coverage)»
-step unit-tests bash -c 'cd frontend && yarn test:coverage'
-# linters.yml «Semgrep Rules»; a dispatch's base is the merge base, as here
+need_front=true
+if [ "$want" != always ] && [ "$base" != "$sha" ]; then
+	if ! git diff --name-only "$base" "$sha" | grep -qE '^(frontend/|package\.json$|yarn\.lock$|scripts/ci/|\.github/workflows/frontend-tests\.yml$)'; then
+		need_front=false
+	fi
+fi
+
+# Cache frontend/node_modules by yarn.lock hash so frontend checks avoid cold yarn installs.
+if [ "$need_front" = true ]; then
+	lock_key=$(sha256sum "$fast/frontend/yarn.lock" | cut -c1-16)
+	nm_cache="$cache_root/node_modules-$lock_key"
+	if [ ! -d "$nm_cache" ]; then
+		step yarn-install ci_step frontend-tests.yml "Install dependencies"
+		if [ -d "$fast/frontend/node_modules" ]; then
+			(
+				flock 9
+				if [ ! -d "$nm_cache" ]; then
+					cp -a "$fast/frontend/node_modules" "$nm_cache.$$" && mv "$nm_cache.$$" "$nm_cache" || rm -rf "$nm_cache.$$"
+				fi
+			) 9>>"$cache_root/.nm.lock"
+		fi
+	else
+		t0=$SECONDS
+		cp -a --reflink=auto "$nm_cache" "$fast/frontend/node_modules"
+		printf '  ok    %-20s %4ss\n' "yarn-install" "$((SECONDS - t0))"
+	fi
+fi
+
+# Cache Semgrep rules for 24h so every run does not clone them from GitHub.
+sg_rules="$cache_root/semgrep-rules"
+if [ ! -d "$sg_rules/.git" ] || [ -n "$(find "$sg_rules" -maxdepth 0 -mtime +1 2>/dev/null)" ]; then
+	step semgrep-rules ci_step linters.yml "Download Semgrep rules"
+	if [ -d "$fast/semgrep-rules" ]; then
+		(
+			flock 9
+			rm -rf "$sg_rules.$$" && cp -a "$fast/semgrep-rules" "$sg_rules.$$" && rm -rf "$sg_rules" && mv "$sg_rules.$$" "$sg_rules"
+		) 9>>"$cache_root/.sg.lock"
+	fi
+else
+	ln -s "$sg_rules" "$fast/semgrep-rules"
+fi
+
+# Pre-commit runs before build (which rewrites auto-imports.d.ts); skip duplicate eslint hook when eslint runs alongside.
+precommit_args=(--show-diff-on-failure --color=never)
+if [ "$want" != always ] && [ "$base" != "$sha" ] &&
+	! git diff --name-only "$base" "$sha" | grep -qE '^(\.pre-commit-config\.yaml|pyproject\.toml|ruff\.toml)$'; then
+	precommit_args+=(--from-ref "$base" --to-ref "$sha")
+else
+	precommit_args+=(--all-files)
+fi
+if [ "$need_front" = true ]; then
+	precommit_skip="eslint"
+else
+	precommit_skip="eslint"
+fi
+
+declare -A fast_name fast_start
+fast_pids=()
+start_fast() {
+	local name=$1 tree=$2
+	shift 2
+	(cd "$tree" && "$@") > "$logs/$name.log" 2>&1 &
+	fast_pids+=($!)
+	fast_name[$!]=$name
+	fast_start[$!]=$SECONDS
+}
+
 semgrep_run() { SEMGREP_BASELINE_REF="$base" ci_step linters.yml "Run Semgrep rules" "$semgrep_pin"; }
-step semgrep-rules ci_step linters.yml "Download Semgrep rules"
-step semgrep semgrep_run
-# What the change adds stays free of slop: history in comments, long docstrings, new docs, swallowed errors.
-step slop python3 scripts/ci/check_slop.py "$base"
-rm -rf "$fast"
+start_fast ci-selftest "$fast" python3 -m unittest discover -s scripts/ci -p 'test_*.py'
+start_fast undefined-names "$fast" ci_step server-tests.yml "Check for undefined names" "$ruff_pin"
+start_fast pre-commit "$fast" env SKIP="$precommit_skip" uvx --quiet --from pre-commit==4.3.0 pre-commit run "${precommit_args[@]}"
+start_fast semgrep "$fast" semgrep_run
+start_fast slop "$fast" python3 scripts/ci/check_slop.py "$base"
+
+if [ "$need_front" = true ]; then
+	# Give build its own clone so its auto-imports.d.ts write never races with eslint/pre-commit.
+	build_tree="$run/trees/build"
+	clone "$build_tree" "$sha" || exit 2
+	ln -s "$fast/frontend/node_modules" "$build_tree/frontend/node_modules"
+	start_fast eslint "$fast" ci_step frontend-tests.yml "ESLint"
+	start_fast oxlint "$fast" ci_step frontend-tests.yml "Oxlint"
+	start_fast build "$build_tree" ci_step frontend-tests.yml "Build frontend"
+	start_fast unit-tests "$fast" bash -c 'cd frontend && yarn test:coverage'
+fi
+
+left=("${fast_pids[@]}")
+while [ "${#left[@]}" -gt 0 ]; do
+	wait -n -p pid "${left[@]}"
+	rc=$?
+	mapfile -t left < <(printf '%s\n' "${left[@]}" | grep -vx "$pid")
+	name=${fast_name[$pid]}
+	if [ "$rc" -eq 0 ]; then
+		printf '  ok    %-20s %4ss\n' "$name" "$((SECONDS - fast_start[$pid]))"
+	else
+		printf '  FAIL  %-20s %4ss rc=%s\n' "$name" "$((SECONDS - fast_start[$pid]))" "$rc"
+		show_failure "$logs/$name.log"
+		failed+=("$name")
+	fi
+done
+rm -rf "$fast" "$run/trees/build"
 
 if [ "${#failed[@]}" -gt 0 ]; then
 	echo "local ci: RED, ${#failed[@]} fast check(s) failed: ${failed[*]} (the native tier did not run)"
@@ -171,6 +263,31 @@ companion_src=${CRM_CI_COMPANION_SRC:-$HOME/muelle-host/frappe_whatsapp}
 git -C "$companion_src" cat-file -e "$companion_sha^{commit}" 2>/dev/null \
 	|| companion_src=https://github.com/HolyMC2/frappe_whatsapp.git
 
+schema_key_for() {
+	python3 - "$1" <<'PY'
+import hashlib, subprocess, sys
+rev = sys.argv[1]
+lines = subprocess.run(["git", "ls-tree", "-r", rev], check=True, capture_output=True, text=True).stdout.splitlines()
+h = hashlib.sha256()
+for line in sorted(lines):
+	meta, p = line.split("\t", 1)
+	blob = meta.split()[2]
+	if (
+		p in {"crm/hooks.py", "crm/patches.txt", "crm/modules.txt", "pyproject.toml", "scripts/ci/site-setup.py", "scripts/ci/inside-container.sh"}
+		or p.startswith(("crm/patches/", "crm/fixtures/", "crm/install"))
+		or (p.startswith("crm/") and "/doctype/" in p and p.endswith(".json"))
+	):
+		h.update(f"{p}\0{blob}\0".encode())
+print(h.hexdigest()[:16])
+PY
+}
+crm_schema_key=$(schema_key_for "$sha")
+crm_base_schema_key=$(schema_key_for "$base")
+crm_img_id=$(docker image inspect --format '{{.Id}}' "$crm_image" | sed 's/^sha256://' | cut -c1-16)
+crm_site_cache="$cache_root/sites-${crm_img_id}-${companion_sha:0:12}"
+mkdir -p "$crm_site_cache"
+find "$cache_root" -mindepth 1 -maxdepth 1 -type d -name 'sites-*' -mtime +30 -exec rm -rf {} + 2>/dev/null
+
 declare -A job_name job_start
 native() {  # native <job> <image> <mode> [modules]: a clean tree, then CI's runner in it, in the background
 	local job=$1 image=$2 mode=$3 mods=${4:-} tree="$run/trees/$1"
@@ -182,6 +299,10 @@ native() {  # native <job> <image> <mode> [modules]: a clean tree, then CI's run
 			cd "$tree" &&
 			CRM_CI_IMAGE=$image CRM_CI_MODE=$mode CRM_CI_MODULES=$mods GITHUB_RUN_ID="local-$job" \
 				CRM_CI_MIGRATION_SUITE=${migration_suite:-true} \
+				CRM_CI_SHARDS=${CRM_CI_SHARDS:-6} \
+				CRM_CI_CACHE_DIR=$crm_site_cache \
+				CRM_CI_SCHEMA_KEY=$crm_schema_key \
+				CRM_CI_BASE_SCHEMA_KEY=$crm_base_schema_key \
 				exec scripts/ci/run-integration.sh
 	} > "$logs/$job.log" 2>&1 &
 	native_pids+=($!)
