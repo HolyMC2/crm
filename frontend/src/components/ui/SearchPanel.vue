@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.5.0 (66325e6ed0b0). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.5.1 (571d347309a7). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <!-- A phone list's search (WhatsApp pattern, Marco 2026-10-28): only the
      search pill shows. Focusing it slides open the panel (channel or view
      toggles, filters, recent records: the default slot) over the greyed list.
@@ -70,7 +70,7 @@
             :value="query"
             :aria-label="label || placeholder"
             :placeholder="placeholder"
-            class="w-full border-0 bg-transparent p-0 text-[15px] text-ink-gray-9 placeholder:text-[var(--muelle-on-surface-variant)] focus:outline-none focus:ring-0 [&::-webkit-search-cancel-button]:hidden"
+            class="min-w-0 flex-1 border-0 bg-transparent p-0 text-[15px] text-ink-gray-9 placeholder:text-[var(--muelle-on-surface-variant)] focus:outline-none focus:ring-0 [&::-webkit-search-cancel-button]:hidden"
             @focus="open = true"
             @input="query = $event.target.value"
             @keydown.esc="onEsc"
@@ -78,7 +78,7 @@
           <button
             v-if="query"
             type="button"
-            class="press -mr-3 flex size-11 flex-none items-center justify-center rounded-full"
+            class="press -ml-1 -mr-3 flex size-10 flex-none items-center justify-center rounded-full"
             :aria-label="t('Limpiar búsqueda')"
             @click="clearQuery"
           >
@@ -194,7 +194,7 @@ import {
 } from './host'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ExpandTransition from './ExpandTransition.vue'
-import { pageToolsDocked, searchDock } from './toolDock'
+import { pageToolsDocked, searchDock, searchDockActive } from './toolDock'
 
 // Docked, the panel renders beside the root (a Teleport), so the page's
 // attributes go on the root itself.
@@ -236,6 +236,17 @@ const folded = ref(Boolean(query.value))
 watch(query, (value) => {
   folded.value = Boolean(value)
 })
+const searchActive = computed(
+  () => docked.value && (Boolean(query.value) || (open.value && !folded.value)),
+)
+watch(
+  searchActive,
+  (now, before) => {
+    if (now && !before) searchDockActive.value += 1
+    else if (!now && before) searchDockActive.value -= 1
+  },
+  { immediate: true },
+)
 function togglePanel() {
   folded.value = !folded.value
   if (folded.value) inputEl.value?.focus()
@@ -308,6 +319,7 @@ onBeforeUnmount(() => {
   unwatchKeyboard?.()
   listScroll?.stop()
   if (docked.value) pageToolsDocked.value -= 1
+  if (searchActive.value) searchDockActive.value -= 1
 })
 function clearQuery() {
   query.value = ''

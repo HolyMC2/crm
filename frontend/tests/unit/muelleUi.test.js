@@ -26,7 +26,11 @@ import {
   StatusChip,
   t,
 } from '@/components/ui'
-import { pageToolsDocked, searchDock } from '@/components/ui/toolDock'
+import {
+  pageToolsDocked,
+  searchDock,
+  searchDockActive,
+} from '@/components/ui/toolDock'
 import fs, { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import path, { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -868,6 +872,68 @@ describe('muelleUiKit', () => {
       expect(
         over().querySelector('[data-testid="search-panel-everywhere"]'),
       ).toBeNull()
+    })
+
+    it('SearchPanel & AppBar: searchDockActive stays on while a docked query or panel is active, so typed text keeps the whole bar after blur', async () => {
+      const before = searchDockActive.value
+      const { bound } = await mount(
+        SearchPanel,
+        { placeholder: 'Buscar productos', open: false, query: '' },
+        {
+          default: () =>
+            h('button', { type: 'button', 'data-chip': '' }, 'Con stock'),
+        },
+      )
+      expect(searchDockActive.value).toBe(before)
+      const input = tools().querySelector('[data-list-search]')
+      input.dispatchEvent(new Event('focus'))
+      await flush()
+      expect(searchDockActive.value).toBe(before + 1)
+      type(input, 'funda iphone')
+      await flush()
+      // Blurring (keyboard hidden / list scrolled) leaves the query active.
+      input.dispatchEvent(new Event('blur'))
+      await flush()
+      expect(searchDockActive.value).toBe(before + 1)
+      // Clearing and closing returns the bar to its idle icons.
+      type(input, '')
+      await flush()
+      tools().querySelector('[data-testid="search-panel-done"]').click()
+      await flush()
+      expect(bound.open).toBe(false)
+      expect(searchDockActive.value).toBe(before)
+      // Unmounting with an active query cleans up.
+      type(input, 'cable')
+      await flush()
+      expect(searchDockActive.value).toBe(before + 1)
+      app.unmount()
+      app = null
+      expect(searchDockActive.value).toBe(before)
+
+      // Same contract for AppBar searchable.
+      const bar = await mount(
+        AppBar,
+        {
+          title: 'Precios',
+          searchable: true,
+          search: 'funda',
+          searchOpen: false,
+        },
+        {
+          'search-panel': () =>
+            h('button', { type: 'button', 'data-chip': '' }, 'Sin precio'),
+        },
+      )
+      expect(searchDockActive.value).toBe(before + 1)
+      bar.bound.search = ''
+      await flush()
+      expect(searchDockActive.value).toBe(before)
+      bar.bound.searchOpen = true
+      await flush()
+      expect(searchDockActive.value).toBe(before + 1)
+      app.unmount()
+      app = null
+      expect(searchDockActive.value).toBe(before)
     })
   })
 

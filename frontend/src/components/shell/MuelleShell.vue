@@ -231,6 +231,7 @@
           class="relative z-10 flex shrink-0 items-center gap-1 bg-[var(--muelle-surface-container)] pb-0.5 pl-3 pr-2 pt-2"
           data-testid="shell-command-bar"
           :data-typing="barTyping ? '' : undefined"
+          :data-searching="barExpanded ? '' : undefined"
           @focusin="barFocusIn"
           @focusout="barFocusOut"
         >
@@ -274,7 +275,7 @@
              shell_api.status said yes. -->
           <button
             v-if="assistantOn"
-            v-show="!barTyping"
+            v-show="!barExpanded"
             type="button"
             :class="COMMAND_ICON"
             :aria-label="__('Ask Muelle')"
@@ -289,7 +290,7 @@
              its product, or creates it; without Productos, Escáner's picker. -->
           <button
             v-if="scanInline && !backTo"
-            v-show="!barTyping"
+            v-show="!barExpanded"
             type="button"
             :class="COMMAND_ICON"
             :aria-label="__('Scan a code')"
@@ -303,7 +304,7 @@
           </button>
           <a
             v-else-if="scanHref && !backTo"
-            v-show="!barTyping"
+            v-show="!barExpanded"
             :href="scanHref"
             :class="COMMAND_ICON"
             :aria-label="__('Scan a code')"
@@ -331,7 +332,7 @@
             <span class="lucide-camera size-6" aria-hidden="true" />
           </button>
           <div
-            v-show="!barTyping"
+            v-show="!barExpanded"
             id="shell-primary-action"
             class="flex flex-none empty:hidden"
           />
@@ -435,7 +436,11 @@ import {
 } from '@/components/captura/cameraDoor'
 import { loadScanSheet, openScan, scan } from '@/components/escaneo/scanDoor'
 import { primaryDock, primaryDockExtended } from '@/components/ui/primaryDock'
-import { pageToolsDocked, searchDock } from '@/components/ui/toolDock'
+import {
+  pageToolsDocked,
+  searchDock,
+  searchDockActive,
+} from '@/components/ui/toolDock'
 import { paletteRequest } from '@/composables/paletteDoor'
 import { pageTitle } from '@/composables/pageTitle'
 import AppBar from '@/components/ui/AppBar.vue'
@@ -584,6 +589,11 @@ watch(barRoom, (value) => (searchDock.value = Boolean(value)), {
 })
 onBeforeUnmount(() => (searchDock.value = false))
 const barTyping = ref(false)
+// While a docked search is focused, open or holds a query, it takes the whole
+// command bar so typed text stays readable even after the field blurs.
+const barExpanded = computed(
+  () => barTyping.value || searchDockActive.value > 0,
+)
 function barFocusIn(event) {
   barTyping.value = event.target?.matches?.('input, textarea') || false
 }

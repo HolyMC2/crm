@@ -388,7 +388,7 @@
           class="flex flex-wrap items-center gap-2 px-4 pb-3 sm:px-6"
         >
           <label
-            class="relative flex min-w-0 flex-1 items-center"
+            class="relative flex min-w-[12rem] flex-1 items-center"
             :class="inventory ? 'sm:max-w-xs' : ''"
           >
             <span

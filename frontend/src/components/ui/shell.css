@@ -1,4 +1,4 @@
-/* Vendored from muelle/workspace/packages/ui@0.5.0 (66325e6ed0b0). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. */
+/* Vendored from muelle/workspace/packages/ui@0.5.1 (571d347309a7). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. */
 /* The Muelle shell's look, type, motion and feel, shared by every app built on
    @muelle/ui. Import it after the @muelle/tokens CSS (0.2.0 or later: it reads
    the Material roles). It needs the frappe-ui Tailwind preset for the colour
@@ -408,10 +408,10 @@ a,
   display: flex;
   flex: 1 1 0;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
   min-height: 48px;
-  padding: 0 16px;
+  padding: 0 14px;
 }
 /* The pill's paint, also under the dock's own id: it must out-rank the class
    of the page's field it docks with, or that field's white box shows in the
@@ -429,6 +429,7 @@ a,
   outline: 0;
 }
 .dock-pill input {
+  flex: 1 1 0;
   width: 100%;
   min-width: 0;
   min-height: 48px;

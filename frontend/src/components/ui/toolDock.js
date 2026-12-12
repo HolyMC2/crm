@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/ui@0.5.0 (66325e6ed0b0). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
+// Vendored from muelle/workspace/packages/ui@0.5.1 (571d347309a7). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
 import { ref } from 'vue'
 
 // How many list pages have their tools docked in the phone shell's command
@@ -11,3 +11,9 @@ export const pageToolsDocked = ref(0)
 // thumb instead of the top bar, and the shell's own search steps aside. The
 // shell sets it; an app that never does keeps every search in its top bar.
 export const searchDock = ref(false)
+
+// How many docked searches are open or hold a query right now (ui/AppBar,
+// ui/SearchPanel). While > 0 the shell lets the search keep the whole command
+// bar even after the field blurs (keyboard dismissed, list scrolled, filters
+// tapped), so typed text is never squeezed between the bar's icons.
+export const searchDockActive = ref(0)

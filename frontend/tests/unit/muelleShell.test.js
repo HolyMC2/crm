@@ -2720,6 +2720,68 @@ describe('Ventas navigation on every screen', () => {
     _resetAssistant()
   })
 
+  it('phone command bar: keeps shell icons stepped aside while a docked search is active, even after blur', async () => {
+    const { _resetAssistant } = await import(
+      '@/components/assistant/useAssistant'
+    )
+    const { pageToolsDocked, searchDockActive } = await import(
+      '@/components/ui/toolDock'
+    )
+    _resetAssistant()
+    state.mobile.value = true
+    window.installed_apps = ['crm', 'scanner_kit']
+    state.call.mockImplementation(async (method) => {
+      if (method === 'crm.api.shell.boot')
+        return boot({
+          modules: {
+            ...boot().modules,
+            productos: { key: 'productos', enabled: true, capabilities: {} },
+          },
+        })
+      if (method.endsWith('shell_api.status')) return { enabled: true }
+      return null
+    })
+    try {
+      await mount('/contactos')
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await nextTick()
+      const bar = root.querySelector('[data-testid="shell-command-bar"]')
+      const assistant = bar.querySelector('[data-testid="shell-assistant"]')
+      const scan = bar.querySelector('[data-testid="shell-scan"]')
+      const primary = bar.querySelector('#shell-primary-action')
+      pageToolsDocked.value = 1
+      searchDockActive.value = 0
+      await nextTick()
+      expect(bar.hasAttribute('data-searching')).toBe(false)
+      expect(assistant.style.display).not.toBe('none')
+      expect(scan.style.display).not.toBe('none')
+      expect(primary.style.display).not.toBe('none')
+
+      // Active docked search (e.g. typed text after keyboard dismissal / scroll)
+      // keeps the search pill full-width without the side buttons crowding it.
+      searchDockActive.value = 1
+      await nextTick()
+      expect(bar.hasAttribute('data-searching')).toBe(true)
+      expect(assistant.style.display).toBe('none')
+      expect(scan.style.display).toBe('none')
+      expect(primary.style.display).toBe('none')
+
+      // Clearing/closing search brings the icons back.
+      searchDockActive.value = 0
+      pageToolsDocked.value = 0
+      await nextTick()
+      expect(bar.hasAttribute('data-searching')).toBe(false)
+      expect(assistant.style.display).not.toBe('none')
+      expect(scan.style.display).not.toBe('none')
+      expect(primary.style.display).not.toBe('none')
+    } finally {
+      searchDockActive.value = 0
+      pageToolsDocked.value = 0
+      delete window.installed_apps
+      _resetAssistant()
+    }
+  })
+
   it('⌘J with a dialog open and the status off closes nothing', async () => {
     const { assistant, _resetAssistant } = await import(
       '@/components/assistant/useAssistant'

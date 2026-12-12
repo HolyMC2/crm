@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.5.0 (66325e6ed0b0). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.5.1 (571d347309a7). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- The one phone top app bar (Shell SPEC §2.2.1), grown from PowerAppBar:
        up/back · title (optionally a scope picker) · ≤3 icon actions · bell.
@@ -221,7 +221,7 @@
         <button
           v-if="search"
           type="button"
-          class="press -mr-3 flex size-10 flex-none items-center justify-center rounded-full"
+          class="press -ml-1 -mr-3 flex size-10 flex-none items-center justify-center rounded-full"
           :aria-label="t('Clear search')"
           :title="t('Clear search')"
           data-appbar-search-clear
@@ -339,7 +339,7 @@ import {
   watchListScroll,
   watchSoftKeyboard,
 } from './host'
-import { pageToolsDocked, searchDock } from './toolDock'
+import { pageToolsDocked, searchDock, searchDockActive } from './toolDock'
 import UiTag from './UiTag'
 
 // The scope sheet loads on its first open: the shell header renders this bar
@@ -494,6 +494,17 @@ const panelOpen = computed(
     !folded.value &&
     Boolean(slots['search-panel']),
 )
+const searchActive = computed(
+  () => docked.value && (Boolean(props.search) || panelOpen.value),
+)
+watch(
+  searchActive,
+  (now, before) => {
+    if (now && !before) searchDockActive.value += 1
+    else if (!now && before) searchDockActive.value -= 1
+  },
+  { immediate: true },
+)
 function closeSearch() {
   emit('update:searchOpen', false)
   if (props.search) emit('update:search', '')
@@ -645,6 +656,7 @@ onBeforeUnmount(() => {
   unwatchKeyboard?.()
   listScroll?.stop()
   if (docked.value) pageToolsDocked.value -= 1
+  if (searchActive.value) searchDockActive.value -= 1
 })
 
 // The title: plain, or a button that opens the scope sheet.
