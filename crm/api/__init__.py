@@ -151,7 +151,7 @@ def accept_invitation(key: str | None = None):
 			frappe.local.response["location"] = "/crm"
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def invite_by_email(emails: str, role: str):
 	frappe.only_for(["Sales Manager", "System Manager"], True)
 

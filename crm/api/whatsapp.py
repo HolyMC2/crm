@@ -335,7 +335,7 @@ def enrich_whatsapp_messages(messages: list[dict]) -> list[dict]:
 	return native_states([message for message in messages if message["content_type"] != "reaction"])
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_whatsapp_message(
 	reference_doctype: str,
 	reference_name: str,
@@ -390,7 +390,7 @@ def create_whatsapp_message(
 	return doc.name
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def send_whatsapp_template(
 	reference_doctype: str,
 	reference_name: str,
@@ -696,7 +696,7 @@ def set_template_field_map(template: str, field_names: str = ""):
 	return {"ok": True}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def react_on_whatsapp_message(emoji: str, reply_to_name: str):
 	validate_access()
 	if not frappe.db.exists("WhatsApp Message", reply_to_name):

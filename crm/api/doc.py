@@ -212,7 +212,7 @@ def get_quick_filters(doctype: str, cached: bool = True):
 	return quick_filters
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def update_quick_filters(quick_filters: str, old_filters: str, doctype: str):
 	frappe.only_for(("System Manager", "Sales Manager"), message=True)
 	quick_filters = json.loads(quick_filters)
@@ -655,7 +655,7 @@ def get_records_based_on_order(doctype, rows, filters, page_length, order):
 	return records
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def remove_assignments(doctype: str, name: str, assignees: str | list, ignore_permissions: bool = False):
 	if ignore_permissions:
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
@@ -868,7 +868,7 @@ def remove_contact_link(doctype, docname):
 		pass
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def remove_linked_doc_reference(items: str | list, remove_contact: bool = False, delete: bool = False):
 	if isinstance(items, str):
 		items = frappe.parse_json(items)
@@ -895,7 +895,7 @@ def remove_linked_doc_reference(items: str | list, remove_contact: bool = False,
 	return "success"
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def delete_bulk_docs(doctype: str, items: str | list, delete_linked: bool = False):
 	from frappe.desk.reportview import delete_bulk
 

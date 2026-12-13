@@ -1137,3 +1137,49 @@ class TestChangePasswordSessions(TestCase):
 	def test_asked_to_it_signs_out_the_other_devices(self):
 		update = _change(logout_others=1)
 		update.assert_called_once_with(user="owner@example.test", pwd="New2@bbbb", logout_all_sessions=True)
+
+
+class TestWritesRefuseGet(TestCase):
+	"""A GET carries no CSRF token and a top-level link sends the session cookie: these writes take POST only."""
+
+	def endpoints(self):
+		from crm.api import whatsapp
+
+		return (
+			doc_api.update_quick_filters,
+			doc_api.remove_assignments,
+			doc_api.remove_linked_doc_reference,
+			doc_api.delete_bulk_docs,
+			api.invite_by_email,
+			user_api.change_password,
+			user_api.add_existing_users,
+			user_api.update_user_role,
+			user_api.remove_crm_roles_from_user,
+			whatsapp.create_whatsapp_message,
+			whatsapp.send_whatsapp_template,
+			whatsapp.react_on_whatsapp_message,
+		)
+
+	def check(self, method, endpoint):
+		from frappe.handler import is_valid_http_method
+
+		missing = object()
+		before = getattr(frappe.local, "request", missing)
+		frappe.local.request = SimpleNamespace(method=method)
+		try:
+			is_valid_http_method(endpoint)
+		finally:
+			if before is missing:
+				del frappe.local.request
+			else:
+				frappe.local.request = before
+
+	def test_get_is_refused(self):
+		for endpoint in self.endpoints():
+			with self.subTest(endpoint=endpoint.__name__), self.assertRaises(frappe.PermissionError):
+				self.check("GET", endpoint)
+
+	def test_post_still_reaches_them(self):
+		for endpoint in self.endpoints():
+			with self.subTest(endpoint=endpoint.__name__):
+				self.check("POST", endpoint)
