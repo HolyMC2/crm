@@ -40,6 +40,69 @@ const isSpec = (file) => /\.(test|spec)\./.test(file.name)
 const code = (file) => /\.(vue|js|ts)$/.test(file.name) && !isSpec(file)
 const read = (rel) => readFileSync(resolve(SRC, rel), 'utf8')
 
+describe('an interval that reads from the server rests while the tab is hidden', () => {
+  // A hidden tab has nobody to show an answer to. An interval either only
+  // repaints the screen (a clock, a ticker: listed here with why) or it names
+  // the tab's visibility (`pollWhileVisible`, `visibilityState`, `document.hidden`).
+  // A new setInterval that is neither fails with its file.
+  const LOCAL = {
+    'pages/Hoja.vue': 'clock repaint',
+    'pages/Hoy.vue': 'clock repaint',
+    'pages/Agenda.vue': 'clock repaint',
+    'pages/Cuenta.vue': 'layout settle after a scroll, 8 s at most',
+    'components/Inbox/ConversationQueue.vue': 'clock repaint',
+    'components/Activities/MessengerArea.vue': 'clock repaint',
+    'components/Activities/WhatsAppBox.vue': 'voice-note recording timer',
+    'components/dinero/RevisarTransferenciaSheet.vue': 'clock repaint',
+    'components/ui/DecideCard.vue': 'countdown repaint',
+    'components/assistant/AssistantWork.vue': 'working-phrase animation',
+    'components/CountUpTimer.vue': 'call timer repaint',
+    'components/doco/inbox/UnassignedWorkspace.vue': 'clock repaint',
+    'components/doco/inbox/ThreadSummary.vue': 'clock repaint',
+    'services/doco/silentPrint.ts': 'waits 200 ms for a print window to draw',
+  }
+  const intervals = ALL.filter(
+    (f) => code(f) && !f.dirs.includes('vendor'),
+  ).filter((f) => /\bsetInterval\(/.test(textOf(f)))
+  const gated = (text) =>
+    /pollWhileVisible|visibilityState|document\.hidden/.test(text)
+
+  it('every setInterval is a local clock or names the tab visibility', () => {
+    const open = intervals
+      .filter((f) => !LOCAL[f.rel.split('\\').join('/')] && !gated(textOf(f)))
+      .map((f) => f.rel)
+    expect(open).toEqual([])
+  })
+
+  it('keeps no stale entry in the local-clock list', () => {
+    const files = new Set(intervals.map((f) => f.rel.split('\\').join('/')))
+    expect(Object.keys(LOCAL).filter((rel) => !files.has(rel))).toEqual([])
+  })
+
+  it('a local-clock entry does not poll the server', () => {
+    for (const rel of Object.keys(LOCAL)) {
+      const text = read(rel)
+      expect(text, rel).not.toMatch(
+        /setInterval\([^)]*\b(call|fetch|createResource)\b/,
+      )
+    }
+  })
+})
+
+describe('the production build', () => {
+  const config = readFileSync(resolve(here, '../../vite.config.js'), 'utf8')
+
+  it('writes source maps only when asked (CRM_SOURCEMAP=1)', () => {
+    expect(config).toMatch(/sourcemap:\s*process\.env\.CRM_SOURCEMAP === '1'/)
+    expect(config).not.toMatch(/sourcemap:\s*true/)
+  })
+
+  it('keeps the previous builds for open tabs (never empties the output)', () => {
+    expect(config).toMatch(/emptyOutDir:\s*false/)
+    expect(config).toMatch(/retainPreviousBuilds\(\)/)
+  })
+})
+
 describe('checkboxes keep --radius-1', () => {
   // `rounded-4` is 8px in the frappe-ui 1.0 radius scale: on a 16-20px
   // checkbox it paints a circle that reads as a radio button. `src/index.css`

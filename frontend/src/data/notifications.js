@@ -5,6 +5,7 @@ import isBetween from 'dayjs/plugin/isBetween'
 import { useStorage } from '@vueuse/core'
 import { getUserSettings, useUserSettings } from '@/data/userSettings'
 import { ref, computed, onUnmounted, onMounted } from 'vue'
+import { pollWhileVisible } from '@/utils/visiblePolling'
 
 dayjs.extend(isBetween)
 
@@ -146,14 +147,14 @@ export const useEventNotificationAlert = () => {
     }
   }
 
-  const cleanupInterval = setInterval(cleanupExpiredEventAlerts, 5 * 60 * 1000)
+  const stopCleanup = pollWhileVisible(cleanupExpiredEventAlerts, 5 * 60 * 1000)
 
   onMounted(() => {
     loadNotificationSettings()
     cleanupExpiredEventAlerts()
   })
 
-  onUnmounted(() => clearInterval(cleanupInterval))
+  onUnmounted(stopCleanup)
 
   return {
     eventNotificationAlerts,

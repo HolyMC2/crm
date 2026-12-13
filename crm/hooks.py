@@ -398,7 +398,6 @@ doc_events = {
 # ---------------
 
 scheduler_events = {
-	"all": ["crm.api.event.trigger_offset_event_notifications"],
 	"hourly": ["crm.api.event.trigger_hourly_event_notifications"],
 	"daily": [
 		"crm.api.event.trigger_daily_event_notifications",
@@ -415,11 +414,12 @@ scheduler_events = {
 	"hourly_long": ["crm.lead_syncing.background_sync.sync_leads_from_sources_hourly"],
 	"monthly_long": ["crm.lead_syncing.background_sync.sync_leads_from_sources_monthly"],
 	"cron": {
-		"* * * * *": ["crm.api.outbox.recover_intents", "crm.integrations.webhooks.recover"],
+		# One job per beat for the cheap sweeps (crm.scheduling): event reminders, outbox and
+		# webhook retries every minute; snoozes and reply-goal alerts every five.
+		"* * * * *": ["crm.scheduling.every_minute"],
 		"*/5 * * * *": [
 			"crm.lead_syncing.background_sync.sync_leads_from_sources_5_minutes",
-			"crm.inbox.snooze.wake_due",
-			"crm.inbox.waiting.alert_overdue",
+			"crm.scheduling.every_five_minutes",
 		],
 		"*/10 * * * *": ["crm.lead_syncing.background_sync.sync_leads_from_sources_10_minutes"],
 		"*/15 * * * *": [
@@ -534,6 +534,7 @@ doco_approval_sources = ["crm.api.automatizaciones.flujo_aprobaciones"]
 doco_metas_indicadores = ["crm.metas.indicators"]
 
 after_migrate = [
+	"crm.utils.idle_gate.clear_on_event",
 	"crm.fcrm.doctype.fcrm_settings.fcrm_settings.after_migrate",
 	"crm.pipeline.services.configuration.sync_legacy_statuses",
 	"crm.api.whatsapp.add_roles",

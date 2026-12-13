@@ -10,10 +10,24 @@ from phonenumbers import NumberParseException
 from phonenumbers import PhoneNumberFormat as PNF
 
 
-def parse_phone_number(phone_number: str, default_country: str = "IN"):
+def _region(region: str | None) -> str | None:
+	"""The country a number without its own country code is read in.
+
+	None is the shop's (System Settings' country; none when the site names none), so no caller names a
+	country of its own by default. An empty string is a caller that already looked and found none: the
+	number is then read without a country, and one lacking its country code does not parse.
+	"""
+	if region is not None:
+		return region or None
+	from crm.tenant_locale import country_code
+
+	return country_code() or None
+
+
+def parse_phone_number(phone_number: str, default_country: str | None = None):
 	try:
 		# Parse the number
-		number = phonenumbers.parse(phone_number, default_country)
+		number = phonenumbers.parse(phone_number, _region(default_country))
 
 		# Get various information about the number
 		result = {
@@ -36,22 +50,26 @@ def parse_phone_number(phone_number: str, default_country: str = "IN"):
 		return {"success": False, "error": str(e)}
 
 
-def are_same_phone_number(number1: str, number2: str, default_region: str = "IN", validate: bool = True):
+def are_same_phone_number(
+	number1: str, number2: str, default_region: str | None = None, validate: bool = True
+):
 	"""
 	Check if two phone numbers are the same, regardless of their format.
 
 	Args:
 	    number1 (str): First phone number
 	    number2 (str): Second phone number
-	    default_region (str): Default region code for parsing ambiguous numbers
+	    default_region (str | None): Region for numbers without their country code: None is the shop's
+	        country, "" is none at all (see `_region`)
 
 	Returns:
 	    bool: True if numbers are same, False otherwise
 	"""
 	try:
 		# Parse both numbers
-		parsed1 = phonenumbers.parse(number1, default_region)
-		parsed2 = phonenumbers.parse(number2, default_region)
+		region = _region(default_region)
+		parsed1 = phonenumbers.parse(number1, region)
+		parsed2 = phonenumbers.parse(number2, region)
 
 		# Check if both numbers are valid
 		if validate and not (phonenumbers.is_valid_number(parsed1) and phonenumbers.is_valid_number(parsed2)):

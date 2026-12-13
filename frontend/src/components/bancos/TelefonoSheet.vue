@@ -74,6 +74,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Button, toast } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
 import { formatTime, parseServerDate } from '@/utils/display'
+import { pollWhileVisible } from '@/utils/visiblePolling'
 import { errorText } from './bancos'
 import { avisosApi, whatsappLink } from './avisos'
 
@@ -85,7 +86,7 @@ const emit = defineEmits(['update:open', 'paired'])
 const vinculo = ref(null)
 const problem = ref('')
 const paired = ref(null)
-let timer = null
+let stopPolling = null
 
 const qrSrc = computed(() =>
   vinculo.value
@@ -109,7 +110,7 @@ async function start() {
     vinculo.value = await avisosApi('nuevo_telefono', {
       company: props.company,
     })
-    timer = setInterval(check, 4000)
+    stopPolling = pollWhileVisible(check, 4000)
   } catch (error) {
     problem.value = errorText(error)
   }
@@ -131,8 +132,8 @@ async function check() {
   }
 }
 function stop() {
-  if (timer) clearInterval(timer)
-  timer = null
+  stopPolling?.()
+  stopPolling = null
 }
 async function copy() {
   try {

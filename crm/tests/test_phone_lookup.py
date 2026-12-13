@@ -303,6 +303,19 @@ class TestPhoneLookupScope(IntegrationTestCase):
 			self.assertFalse(api._same_phone("+4155550400", "4155550400", None, True))
 			self.assertFalse(api._same_phone(None, "4155550400", None, True))
 
+	def test_a_plus_inside_brackets_is_international_when_the_shop_has_no_country(self):
+		from unittest.mock import patch
+
+		with patch.object(api, "country_code", return_value=""):
+			# both international: compared as numbers, not as bare digits
+			self.assertTrue(api._same_phone("(+52) 667 123 4567", "+52 667 123 4567", None, True))
+			self.assertFalse(api._same_phone("(+52) 667 123 4567", "(+52) 667 123 4568", None, True))
+			# one international and one local never match, even with the same digits
+			self.assertFalse(api._same_phone("(+52) 667 123 4567", "526671234567", None, True))
+			self.assertFalse(api._same_phone("526671234567", " (+52) 667 123 4567", None, True))
+			# two local numbers still match on identical digits
+			self.assertTrue(api._same_phone("(667) 123-4567", "667 123 4567", None, True))
+
 	def test_masked_phone_cannot_be_used_to_infer_identity(self):
 		self.lead()
 		make_property_setter("CRM Lead", "mobile_no", "mask", 1, "Check")

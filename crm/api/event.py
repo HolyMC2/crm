@@ -56,6 +56,8 @@ def _process_event_notifications_by_interval(interval):
 
 	current_time = now_datetime()
 	current_user = frappe.session.user
+	if not _has_pending_events(current_user, current_time):
+		return
 	all_events_data = frappe.db.sql(
 		"""
 		SELECT
@@ -136,6 +138,32 @@ def _process_event_notifications_by_interval(interval):
 				f"Error processing {interval} notification for event {notification.get('event_name', 'Unknown')}: {e!s}"
 			)
 			continue
+
+
+def _has_pending_events(user, current_time):
+	"""Whether this user owns or joins an event that has not ended: the idle exit of the every-minute sweep.
+
+	The sweep reads one user's events (the scheduler's), so a site with none ahead, which is most sites most
+	minutes, stops here instead of running the join and the participants subquery below.
+	"""
+	return bool(
+		frappe.db.sql(
+			"""
+			SELECT 1 FROM `tabEvent` e
+			WHERE e.status != 'Cancelled'
+			AND (e.starts_on >= %(now)s OR e.ends_on > %(now)s)
+			AND (
+				e.owner = %(user)s
+				OR EXISTS (
+					SELECT 1 FROM `tabEvent Participants` ep
+					WHERE ep.parent = e.name AND ep.email = %(user)s
+				)
+			)
+			LIMIT 1
+		""",
+			{"now": current_time, "user": user},
+		)
+	)
 
 
 def _process_unified_event_data(all_events_data, interval):

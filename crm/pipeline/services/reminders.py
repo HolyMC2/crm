@@ -22,7 +22,10 @@ def remind_due() -> int:
 	"""Remind assignees of next steps due now or within LEAD_MINUTES. Returns avisos sent."""
 	now = now_datetime()
 	start = datetime.datetime.combine(now.date(), datetime.time.min)
-	steps = _steps(start, now + datetime.timedelta(minutes=LEAD_MINUTES))
+	end = now + datetime.timedelta(minutes=LEAD_MINUTES)
+	if not _any_step(start, end):
+		return 0
+	steps = _steps(start, end)
 	sent = 0
 	for step in steps:
 		user = step.assigned_to or step.deal_owner
@@ -65,6 +68,16 @@ def managers_of(user: str | None) -> list[str]:
 
 	boss = manager_of(user)
 	return [boss] if boss and _active(boss) else []
+
+
+def _any_step(start, end) -> bool:
+	"""One indexed probe: is any open next step dated in [start, end]? The idle exit of the 15-minute sweep."""
+	return bool(
+		frappe.db.exists(
+			DEAL,
+			{"next_activity_at": ["between", [start, end]], "next_activity_task": ["is", "set"]},
+		)
+	)
 
 
 def _steps(start, end):

@@ -284,6 +284,7 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Badge, Button, toast } from 'frappe-ui'
+import { pollWhileVisible } from '@/utils/visiblePolling'
 import {
   archivosApi,
   doctypeLabel,
@@ -365,17 +366,19 @@ async function run(kind) {
   }
 }
 
-// While importing, refresh the progress every 15 s (the card reloads it).
-let timer = null
+// While importing, refresh the progress every 15 s while the tab is in view
+// (the card reloads it).
+let stopTimer = null
 function stopPolling() {
-  if (timer) clearInterval(timer)
-  timer = null
+  stopTimer?.()
+  stopTimer = null
 }
 watch(
   () => progress.value.state,
   (state) => {
     stopPolling()
-    if (state === 'Running') timer = setInterval(() => emit('refresh'), 15000)
+    if (state === 'Running')
+      stopTimer = pollWhileVisible(() => emit('refresh'), 15000)
   },
   { immediate: true },
 )

@@ -62223,3 +62223,7 @@ msgstr "Queremos conectar nuestra cuenta de TikTok en Ventas, Canales. Por favor
 # The Ventas section's label (SidebarEntry and «Más» translate it without a context).
 msgid "Channels"
 msgstr "Canales"
+
+#: crm/api/doc.py
+msgid "Not deleted, because it could not be unlinked: {0}"
+msgstr "No se eliminó porque no se pudo desvincular: {0}"

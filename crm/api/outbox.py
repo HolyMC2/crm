@@ -14,6 +14,7 @@ from frappe import _
 from frappe.utils import get_datetime, now_datetime
 
 from crm.api import conversations as control
+from crm.utils import idle_gate
 
 DOCTYPE = "CRM Outbound Intent"
 _SERVICE_TOKEN = object()
@@ -1078,7 +1079,7 @@ def retry_intent(name: str):
 
 def recover_intents():
 	_worker_only()
-	if not frappe.db.exists("DocType", DOCTYPE) or frappe.conf.get("maintenance_mode"):
+	if frappe.conf.get("maintenance_mode") or not idle_gate.table_ready(DOCTYPE):
 		return
 	names = frappe.db.sql(
 		"""SELECT name FROM `tabCRM Outbound Intent`
@@ -1087,6 +1088,9 @@ def recover_intents():
         ORDER BY modified,name LIMIT 100""",
 		(now_datetime(), now_datetime()),
 	)
+	if not names and not frappe.db.sql("SELECT 1 FROM `tabCRM Outbound Intent` LIMIT 1"):
+		# A site that never sent anything has no retry, reservation or history to repair.
+		return
 	_enqueue(tuple(row[0] for row in names))
 	try:
 		release_dead_reservations()

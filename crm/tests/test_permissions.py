@@ -1139,6 +1139,112 @@ class TestChangePasswordSessions(TestCase):
 		update.assert_called_once_with(user="owner@example.test", pwd="New2@bbbb", logout_all_sessions=True)
 
 
+class TestBulkDeleteUnlinksFirst(TestCase):
+	"""delete_bulk_docs unlinks each document all-or-nothing and deletes only what it unlinked."""
+
+	def run_bulk(self, items, linked, *, delete_linked=False):
+		"""`linked` maps a document to its linked records, or to an exception to raise."""
+
+		def linked_of(doctype, docname):
+			value = linked[docname]
+			if isinstance(value, Exception):
+				raise value
+			return value
+
+		with (
+			patch.object(doc_api.frappe.db, "exists", return_value=True),
+			patch.object(doc_api.frappe.db, "savepoint") as savepoint,
+			patch.object(doc_api.frappe.db, "rollback") as rollback,
+			patch.object(doc_api.frappe, "msgprint") as msgprint,
+			patch.object(doc_api.frappe, "log_error") as log_error,
+			patch.object(doc_api.frappe, "enqueue") as enqueue,
+			patch.object(doc_api, "get_linked_docs_of_document", side_effect=linked_of),
+			patch.object(doc_api, "remove_linked_doc_reference") as unlink,
+			patch("frappe.desk.reportview.delete_bulk") as delete_bulk,
+		):
+			result = unwrap(doc_api.delete_bulk_docs)("CRM Lead", json_items(items), delete_linked)
+		return SimpleNamespace(
+			result=result,
+			savepoint=savepoint,
+			rollback=rollback,
+			msgprint=msgprint,
+			log_error=log_error,
+			unlink=unlink,
+			delete_bulk=delete_bulk,
+			enqueue=enqueue,
+		)
+
+	def test_everything_unlinked_is_deleted(self):
+		linked = {"a": [{"reference_doctype": "ToDo", "reference_docname": "t1"}], "b": []}
+		run = self.run_bulk(["a", "b"], linked)
+		self.assertEqual(run.result, "success")
+		run.delete_bulk.assert_called_once_with("CRM Lead", ["a", "b"])
+		run.unlink.assert_called_once()
+		run.msgprint.assert_not_called()
+
+	def test_a_document_that_cannot_be_unlinked_is_put_back_and_not_deleted(self):
+		linked = {"a": [], "b": frappe.ValidationError("refused")}
+		run = self.run_bulk(["a", "b"], linked)
+		self.assertEqual(run.result, "partial")
+		run.delete_bulk.assert_called_once_with("CRM Lead", ["a"])
+		run.rollback.assert_called_once_with(save_point="crm_bulk_unlink")
+		run.log_error.assert_called_once()
+		self.assertIn("b", run.msgprint.call_args.args[0])
+
+	def test_unlinking_comes_before_deleting(self):
+		order = []
+		linked = {"a": [{"reference_doctype": "ToDo", "reference_docname": "t1"}]}
+		with (
+			patch.object(doc_api.frappe.db, "exists", return_value=True),
+			patch.object(doc_api.frappe.db, "savepoint"),
+			patch.object(doc_api, "get_linked_docs_of_document", side_effect=lambda *_: linked["a"]),
+			patch.object(
+				doc_api, "remove_linked_doc_reference", side_effect=lambda *a, **k: order.append("unlink")
+			),
+			patch("frappe.desk.reportview.delete_bulk", side_effect=lambda *a, **k: order.append("delete")),
+		):
+			unwrap(doc_api.delete_bulk_docs)("CRM Lead", json_items(["a"]))
+		self.assertEqual(order, ["unlink", "delete"])
+
+	def test_nothing_left_to_delete_runs_no_delete(self):
+		run = self.run_bulk(["a"], {"a": frappe.PermissionError("no")})
+		self.assertEqual(run.result, "partial")
+		run.delete_bulk.assert_not_called()
+
+	def test_many_documents_go_to_the_queue_without_the_kept_ones(self):
+		names = [f"d{i}" for i in range(12)]
+		linked = {name: [] for name in names}
+		linked["d3"] = frappe.ValidationError("refused")
+		run = self.run_bulk(names, linked)
+		sent = run.enqueue.call_args.kwargs["items"]
+		self.assertEqual(len(sent), 11)
+		self.assertNotIn("d3", sent)
+		run.delete_bulk.assert_not_called()
+
+	def test_a_link_that_refuses_the_change_is_not_swallowed(self):
+		bad = SimpleNamespace(update=lambda *_: None, get=lambda *_: None)
+
+		def refuse(*_):
+			raise frappe.ValidationError("refused")
+
+		bad.save = refuse
+		bad.get = lambda key, default=None: None
+		with patch.object(doc_api.frappe, "get_doc", return_value=bad):
+			with self.assertRaises(frappe.ValidationError):
+				doc_api.remove_doc_link("ToDo", "t1")
+			with self.assertRaises(frappe.ValidationError):
+				doc_api.remove_contact_link("CRM Lead", "l1")
+
+	def test_a_link_already_gone_is_skipped(self):
+		with patch.object(doc_api.frappe, "get_doc", side_effect=frappe.DoesNotExistError):
+			self.assertIsNone(doc_api.remove_doc_link("ToDo", "t1"))
+			self.assertIsNone(doc_api.remove_contact_link("CRM Lead", "l1"))
+
+
+def json_items(items):
+	return json.dumps(items)
+
+
 class TestWritesRefuseGet(TestCase):
 	"""A GET carries no CSRF token and a top-level link sends the session cookie: these writes take POST only."""
 

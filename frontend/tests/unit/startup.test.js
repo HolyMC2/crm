@@ -4,7 +4,11 @@ import {
   installLinkPrefetch,
   prefetchDocument,
 } from '@/utils/speculate'
-import { DAY_MS, planRetention } from '../../scripts/retain-builds.mjs'
+import {
+  DAY_MS,
+  MAX_BUILDS,
+  planRetention,
+} from '../../scripts/retain-builds.mjs'
 import { versionJson } from '../../scripts/version-json.mjs'
 import {
   recentSelfSend,
@@ -818,6 +822,101 @@ describe('retainBuilds', () => {
         now,
       })
       expect(remove.sort()).toEqual(['assets/old.js', 'assets/recent.js.map'])
+    })
+
+    it('keeps at most maxBuilds previous builds inside the 24 h window', () => {
+      const build = (name, hoursAgo) => ({
+        entry: `assets/index-${name}.js`,
+        replacedAt: hoursAgo === null ? null : now - hoursAgo * 3600 * 1000,
+        files: [`assets/index-${name}.js`, `assets/page-${name}.js`],
+      })
+      const history = [
+        build('F', null),
+        build('E', 1),
+        build('D', 2),
+        build('C', 3),
+        build('B', 4),
+        build('A', 5),
+      ]
+      const names = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].flatMap((n) => [
+        `assets/index-${n}.js`,
+        `assets/page-${n}.js`,
+      ])
+      const { ledger, remove } = planRetention({
+        history,
+        current: ['assets/index-G.js', 'assets/page-G.js'],
+        entry: 'assets/index-G.js',
+        onDisk: disk(names),
+        now,
+        maxBuilds: 3,
+      })
+      // F is the build open tabs run; E and D fill the cap; C, B, A go.
+      expect(ledger.map((b) => b.entry)).toEqual([
+        'assets/index-G.js',
+        'assets/index-F.js',
+        'assets/index-E.js',
+        'assets/index-D.js',
+      ])
+      expect(remove.sort()).toEqual(
+        ['A', 'B', 'C']
+          .flatMap((n) => [`assets/index-${n}.js`, `assets/page-${n}.js`])
+          .sort(),
+      )
+    })
+
+    it('the default cap holds four previous builds', () => {
+      const history = ['E', 'D', 'C', 'B', 'A'].map((n, i) => ({
+        entry: `assets/index-${n}.js`,
+        replacedAt: i === 0 ? null : now - i * 1000,
+        files: [`assets/index-${n}.js`],
+      }))
+      const { ledger } = planRetention({
+        history,
+        current: ['assets/index-F.js'],
+        entry: 'assets/index-F.js',
+        onDisk: [],
+        now,
+      })
+      expect(MAX_BUILDS).toBe(4)
+      expect(ledger).toHaveLength(1 + MAX_BUILDS)
+    })
+
+    it('never retains a source map: an older ledger that listed one loses it', () => {
+      const { ledger, remove } = planRetention({
+        history: [
+          {
+            entry: 'assets/index-A.js',
+            replacedAt: null,
+            files: ['assets/index-A.js', 'assets/index-A.js.map'],
+          },
+        ],
+        // A build without CRM_SOURCEMAP names no map.
+        current: ['assets/index-B.js'],
+        entry: 'assets/index-B.js',
+        onDisk: disk([
+          'assets/index-A.js',
+          'assets/index-A.js.map',
+          'assets/index-B.js',
+        ]),
+        now,
+      })
+      expect(remove).toEqual(['assets/index-A.js.map'])
+      expect(ledger[1].files).toEqual(['assets/index-A.js'])
+      expect(
+        ledger.flatMap((b) => b.files).some((f) => f.endsWith('.map')),
+      ).toBe(false)
+    })
+
+    it('a build with maps on keeps its own and ledgers none', () => {
+      const { ledger, remove } = planRetention({
+        history: [],
+        current: ['assets/index-B.js', 'assets/index-B.js.map'],
+        entry: 'assets/index-B.js',
+        onDisk: disk(['assets/index-B.js', 'assets/index-B.js.map']),
+        now,
+      })
+      expect(remove).toEqual([])
+      expect(ledger[0].files).toEqual(['assets/index-B.js'])
     })
   })
 })

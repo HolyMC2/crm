@@ -322,7 +322,7 @@ def _lookup_phone_number(phone_number, *, trusted=False):
 	if not isinstance(phone_number, str) or len(phone_number) > 64:
 		return {"mobile_no": phone_number}
 	shop_country = country_code() or None
-	number = parse_phone_number(_modern_mexican_number(phone_number), shop_country)
+	number = parse_phone_number(_modern_mexican_number(phone_number), shop_country or "")
 	result = _resolve_contact(
 		number.get("national_number") if number.get("is_valid") else phone_number,
 		number.get("country") or shop_country,
@@ -348,17 +348,22 @@ def _modern_mexican_number(value):
 	return "+52" + digits[3:] if len(digits) == 13 and digits.startswith("521") else value
 
 
+def _is_international(value):
+	"""A number that opens with «+», even inside brackets: «(+52) 667 123 4567» is international."""
+	return re.sub(r"^[\s(]+", "", value).startswith("+")
+
+
 def _same_phone(candidate, number, country, exact_match):
 	region = country or country_code() or None
 	left = _modern_mexican_number(candidate) or ""
 	right = _modern_mexican_number(number) or ""
-	if region or (left.lstrip().startswith("+") and right.lstrip().startswith("+")):
-		return are_same_phone_number(left, right, region, validate=not exact_match)
+	if region or (_is_international(left) and _is_international(right)):
+		return are_same_phone_number(left, right, region or "", validate=not exact_match)
 	if not exact_match:
 		return False
 	# No shop country and at least one number lacks an international prefix:
 	# match only identical bare ASCII digit strings (never mixing +E.164 with local digits).
-	if left.lstrip().startswith("+") != right.lstrip().startswith("+"):
+	if _is_international(left) != _is_international(right):
 		return False
 	left_digits = re.sub(r"[ +().\t-]", "", left)
 	right_digits = re.sub(r"[ +().\t-]", "", right)

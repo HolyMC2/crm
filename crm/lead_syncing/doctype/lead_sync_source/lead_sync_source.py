@@ -4,6 +4,7 @@
 import frappe
 from frappe.model.document import Document
 
+from crm.lead_syncing.background_sync import forget_frequencies
 from crm.lead_syncing.doctype.lead_sync_source.facebook import (
 	FacebookSyncSource,
 	fetch_and_store_pages_from_facebook,
@@ -32,6 +33,13 @@ class LeadSyncSource(Document):
 
 	def validate(self):
 		self.validate_same_fb_form_active()
+
+	def on_update(self):
+		# The background sync keeps which frequencies have an enabled source.
+		forget_frequencies()
+
+	def on_trash(self):
+		forget_frequencies()
 
 	def validate_same_fb_form_active(self):
 		if not self.enabled:

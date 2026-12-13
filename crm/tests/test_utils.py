@@ -57,10 +57,10 @@ class TestUtils(UnitTestCase):
 
 	def test_are_same_phone_number_normalized_input(self):
 		# Indian number with country code and different formats
-		self.assertTrue(are_same_phone_number("+91 9845552671", "9845552671"))
-		self.assertTrue(are_same_phone_number("+91-984-555-2671", "9845552671"))
-		self.assertTrue(are_same_phone_number("+91 (984) 555-2671", "9845552671"))
-		self.assertTrue(are_same_phone_number("+91 984-555-2671", "9845552671"))
+		self.assertTrue(are_same_phone_number("+91 9845552671", "9845552671", default_region="IN"))
+		self.assertTrue(are_same_phone_number("+91-984-555-2671", "9845552671", default_region="IN"))
+		self.assertTrue(are_same_phone_number("+91 (984) 555-2671", "9845552671", default_region="IN"))
+		self.assertTrue(are_same_phone_number("+91 984-555-2671", "9845552671", default_region="IN"))
 
 		# US number with country code and different formats
 		self.assertTrue(are_same_phone_number("+1 415 555 2671", "4155552671", default_region="US"))
@@ -71,17 +71,17 @@ class TestUtils(UnitTestCase):
 	def test_are_same_phone_number_invalid_input(self):
 		# Invalid numbers should return False
 		self.assertFalse(
-			are_same_phone_number("+1 415 555 2671", "4155552671")
+			are_same_phone_number("+1 415 555 2671", "4155552671", default_region="")
 		)  # Missing default region as US
 		self.assertFalse(
 			are_same_phone_number("+91 984-555-2671", "9845552671", default_region="US")
 		)  # Wrong default region
-		self.assertFalse(are_same_phone_number("12345", "67890"))
-		self.assertFalse(are_same_phone_number("abc", "14155552671"))
+		self.assertFalse(are_same_phone_number("12345", "67890", default_region="IN"))
+		self.assertFalse(are_same_phone_number("abc", "14155552671", default_region="US"))
 
 	def test_are_same_phone_number_different_numbers(self):
 		"""Two distinct valid numbers should not be considered same."""
-		self.assertFalse(are_same_phone_number("+91 9845552671", "+91 9845552672"))
+		self.assertFalse(are_same_phone_number("+91 9845552671", "+91 9845552672", default_region="IN"))
 		self.assertFalse(are_same_phone_number("+1 415 555 2671", "+1 415 555 2672", default_region="US"))
 
 	def test_are_same_phone_number_validate_false(self):
@@ -93,7 +93,7 @@ class TestUtils(UnitTestCase):
 
 	def test_parse_phone_number_valid_indian_number(self):
 		"""A valid Indian number should return success=True with correct metadata."""
-		result = parse_phone_number("+919845552671")
+		result = parse_phone_number("+919845552671", default_country="")
 
 		self.assertTrue(result["success"])
 		self.assertTrue(result["is_valid"])
@@ -110,7 +110,7 @@ class TestUtils(UnitTestCase):
 
 	def test_parse_phone_number_valid_us_number(self):
 		"""A valid US number should return success=True with country_code 1."""
-		result = parse_phone_number("+14155552671")
+		result = parse_phone_number("+14155552671", default_country="")
 
 		self.assertTrue(result["success"])
 		self.assertTrue(result["is_valid"])
@@ -130,6 +130,24 @@ class TestUtils(UnitTestCase):
 
 		self.assertTrue(result["success"])
 		self.assertEqual(result["country"], "IN")
+
+	def test_a_number_without_its_country_code_is_read_in_the_shops_country(self):
+		"""No caller default: a local number takes the site's country, and none without one."""
+		with patch("crm.tenant_locale.country_code", return_value="IN"):
+			self.assertEqual(parse_phone_number("9845552671")["country"], "IN")
+			self.assertTrue(are_same_phone_number("+91 9845552671", "9845552671"))
+		with patch("crm.tenant_locale.country_code", return_value=""):
+			self.assertFalse(parse_phone_number("9845552671")["success"])
+			self.assertFalse(are_same_phone_number("+91 9845552671", "9845552671"))
+			# a number with its code needs no country
+			self.assertTrue(parse_phone_number("+919845552671")["success"])
+
+	def test_an_explicit_country_beats_the_shops_and_an_empty_one_means_none(self):
+		with patch("crm.tenant_locale.country_code", return_value="US"):
+			self.assertEqual(parse_phone_number("9845552671", "IN")["country"], "IN")
+			self.assertFalse(parse_phone_number("9845552671", "")["success"])
+			self.assertTrue(are_same_phone_number("+91 9845552671", "9845552671", "IN"))
+			self.assertFalse(are_same_phone_number("+91 9845552671", "9845552671", ""))
 
 
 class TestUpdateModifiedTimestamp(IntegrationTestCase):

@@ -959,6 +959,21 @@ class TestNextStepReminders(DealsListTestCase):
 		self.assertIn("Llamar para confirmar", sent[0].notification_text)
 		self.assertEqual(self.avisos(later), [])
 
+	def test_with_no_step_due_the_sweep_stops_at_one_probe(self):
+		with (
+			patch.object(reminders, "_any_step", return_value=False),
+			patch.object(reminders, "_steps") as steps,
+		):
+			self.assertEqual(reminders.remind_due(), 0)
+		steps.assert_not_called()
+
+	def test_the_probe_sees_a_step_in_its_window_and_not_outside_it(self):
+		due = now_datetime() + datetime.timedelta(minutes=5)
+		self.step(due)
+		minute = datetime.timedelta(minutes=1)
+		self.assertTrue(reminders._any_step(due - minute, due + minute))
+		self.assertFalse(reminders._any_step(datetime.datetime(2000, 1, 1), datetime.datetime(2000, 1, 2)))
+
 	def test_a_rescheduled_step_reminds_again(self):
 		user = self.make_user("Sales User")
 		deal, task = self.step(now_datetime() + datetime.timedelta(minutes=2), user=user)

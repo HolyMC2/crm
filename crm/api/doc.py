@@ -847,7 +847,9 @@ def remove_doc_link(doctype, docname):
 				}
 			)
 		linked_doc_data.save(ignore_permissions=True)
-	except (frappe.DoesNotExistError, frappe.ValidationError):
+	except frappe.DoesNotExistError:
+		# Already gone: nothing left to unlink. A record that refuses the change (a validation error)
+		# is not hidden: the caller must not go on to delete what it could not unlink.
 		pass
 
 
@@ -864,7 +866,7 @@ def remove_contact_link(doctype, docname):
 			}
 		)
 		linked_doc_data.save(ignore_permissions=True)
-	except (frappe.DoesNotExistError, frappe.ValidationError):
+	except frappe.DoesNotExistError:
 		pass
 
 
@@ -881,6 +883,7 @@ def remove_linked_doc_reference(items: str | list, remove_contact: bool = False,
 			continue
 
 		try:
+			# Unlink first, then delete: a delete is never tried on a record whose link could not be removed.
 			if remove_contact:
 				remove_contact_link(item["doctype"], item["docname"])
 			else:
@@ -888,8 +891,9 @@ def remove_linked_doc_reference(items: str | list, remove_contact: bool = False,
 
 			if delete:
 				frappe.delete_doc(item["doctype"], item["docname"])
-		except (frappe.DoesNotExistError, frappe.ValidationError):
-			# Skip if document doesn't exist or has validation errors
+		except frappe.DoesNotExistError:
+			# Already gone: nothing to unlink. A validation error is the caller's to see (the request
+			# is rolled back whole), not a silent skip.
 			continue
 
 	return "success"
@@ -909,35 +913,55 @@ def delete_bulk_docs(doctype: str, items: str | list, delete_linked: bool = Fals
 	if not isinstance(items, list):
 		frappe.throw(_("Items must be a list"))
 
+	# Unlink every document first. One whose unlinking failed was put back as it was and is not
+	# deleted: deleting it would leave its linked records pointing at nothing.
+	ready, kept = [], []
 	for doc in items:
-		try:
-			if not frappe.db.exists(doctype, doc):
-				frappe.log_error(f"Document {doctype} {doc} does not exist", "Bulk Delete Error")
+		if not frappe.db.exists(doctype, doc):
+			frappe.log_error(f"Document {doctype} {doc} does not exist", "Bulk Delete Error")
+			continue
+		if _unlink_linked_docs(doctype, doc, delete_linked):
+			ready.append(doc)
+		else:
+			kept.append(doc)
+
+	if len(ready) > 10:
+		frappe.enqueue("frappe.desk.reportview.delete_bulk", doctype=doctype, items=ready)
+	elif ready:
+		delete_bulk(doctype, ready)
+	if kept:
+		frappe.msgprint(
+			_("Not deleted, because it could not be unlinked: {0}").format(", ".join(map(str, kept))),
+			indicator="orange",
+		)
+		return "partial"
+	return "success"
+
+
+def _unlink_linked_docs(doctype, doc, delete_linked) -> bool:
+	"""Unlink (and, when asked, delete) every record linked to one document, all or none."""
+	savepoint = "crm_bulk_unlink"
+	frappe.db.savepoint(savepoint)
+	try:
+		for linked_doc in get_linked_docs_of_document(doctype, doc):
+			if not linked_doc.get("reference_doctype") or not linked_doc.get("reference_docname"):
 				continue
 
-			linked_docs = get_linked_docs_of_document(doctype, doc)
-			for linked_doc in linked_docs:
-				if not linked_doc.get("reference_doctype") or not linked_doc.get("reference_docname"):
-					continue
-
-				remove_linked_doc_reference(
-					[
-						{
-							"doctype": linked_doc["reference_doctype"],
-							"docname": linked_doc["reference_docname"],
-						}
-					],
-					remove_contact=doctype == "Contact",
-					delete=delete_linked,
-				)
-		except Exception as e:
-			frappe.log_error(f"Error processing linked docs for {doctype} {doc}: {e!s}", "Bulk Delete Error")
-
-	if len(items) > 10:
-		frappe.enqueue("frappe.desk.reportview.delete_bulk", doctype=doctype, items=items)
-	else:
-		delete_bulk(doctype, items)
-	return "success"
+			remove_linked_doc_reference(
+				[
+					{
+						"doctype": linked_doc["reference_doctype"],
+						"docname": linked_doc["reference_docname"],
+					}
+				],
+				remove_contact=doctype == "Contact",
+				delete=delete_linked,
+			)
+	except Exception as e:
+		frappe.db.rollback(save_point=savepoint)
+		frappe.log_error(f"Error processing linked docs for {doctype} {doc}: {e!s}", "Bulk Delete Error")
+		return False
+	return True
 
 
 @frappe.whitelist()

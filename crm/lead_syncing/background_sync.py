@@ -1,7 +1,35 @@
 import frappe
 
+from crm.utils import idle_gate
+
+FREQUENCIES_KEY = "lead_sync:frequencies"
+
+
+def enabled_frequencies() -> list[str]:
+	"""The sync frequencies some enabled source uses. Kept until a source is saved, deleted or a migrate runs
+	(`forget_frequencies`), so a tenant with no source costs the 5/10/15-minute ticks no query at all."""
+	return idle_gate.remembered(
+		FREQUENCIES_KEY,
+		lambda: sorted(
+			{
+				frequency
+				for frequency in frappe.get_all(
+					"Lead Sync Source", filters={"enabled": 1}, pluck="background_sync_frequency"
+				)
+				if frequency
+			}
+		),
+	)
+
+
+def forget_frequencies(*_args, **_kwargs) -> None:
+	"""A Lead Sync Source was saved or deleted (or a migrate ran): ask again on the next tick."""
+	idle_gate.forget(FREQUENCIES_KEY)
+
 
 def sync_leads_from_all_enabled_sources(frequency: str | None = None) -> None:
+	if frequency is not None and frequency not in enabled_frequencies():
+		return
 	enabled_sources = frappe.get_all(
 		"Lead Sync Source", filters={"enabled": 1, "background_sync_frequency": frequency}, pluck="name"
 	)

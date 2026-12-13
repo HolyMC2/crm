@@ -255,7 +255,10 @@ export default defineConfig(async () => {
         indexHtmlPath: '../crm/www/crm.html',
         // Never empty: tabs opened before this build still load its chunks.
         emptyOutDir: false,
-        sourcemap: true,
+        // Maps are hundreds of MB of extra output and build time. They are
+        // opt-in for debugging a build (CRM_SOURCEMAP=1); retainPreviousBuilds
+        // prunes the ones an older build left.
+        sourcemap: process.env.CRM_SOURCEMAP === '1',
       },
     }),
   )
