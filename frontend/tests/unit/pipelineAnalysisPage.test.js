@@ -43,7 +43,13 @@ vi.mock('vue-router', async (importOriginal) =>
     {
       pipelineAnalysisPage: () => ({
         useRoute: () => state.route,
-        useRouter: () => ({ push: state.push, replace: state.replace }),
+        // beforeEach and currentRoute: what the «Filtros» sheet's history reads
+        useRouter: () => ({
+          push: state.push,
+          replace: state.replace,
+          beforeEach: () => {},
+          currentRoute: { value: { fullPath: '/pipeline-analysis' } },
+        }),
       }),
       workloadRecovery: async () => {
         const { reactive } = await import('vue')
@@ -59,7 +65,12 @@ vi.mock('vue-router', async (importOriginal) =>
             mocks.leave = callback
           },
           useRoute: () => route,
-          useRouter: () => ({ push: go('push'), replace: go('replace') }),
+          useRouter: () => ({
+            push: go('push'),
+            replace: go('replace'),
+            beforeEach: () => {},
+            currentRoute: { value: { fullPath: '/workload' } },
+          }),
         }
       },
       workloadUrlState: async () => {
@@ -74,7 +85,12 @@ vi.mock('vue-router', async (importOriginal) =>
         return {
           onBeforeRouteLeave: () => {},
           useRoute: () => route,
-          useRouter: () => ({ push: go('push'), replace: go('replace') }),
+          useRouter: () => ({
+            push: go('push'),
+            replace: go('replace'),
+            beforeEach: () => {},
+            currentRoute: { value: { fullPath: '/workload' } },
+          }),
         }
       },
     },
@@ -245,11 +261,44 @@ describe('pipelineAnalysisPage', () => {
 
     it('keeps period changes in the URL so Back restores them', async () => {
       await mount({ query: { pipeline: 'P-1', period: '90d' } })
-      root.querySelector('[data-period="month"]').click()
+      root.querySelector('[data-chip="month"]').click()
       expect(state.push).toHaveBeenLastCalledWith({
         path: '/pipeline-analysis',
         query: { pipeline: 'P-1', period: 'month' },
       })
+    })
+
+    it('names the pipeline on the page and changes it from the «Filtros» sheet', async () => {
+      await mount({ query: { pipeline: 'P-1', period: '90d' } })
+      expect(
+        root.querySelector('[data-testid="pipeline-name"]').textContent,
+      ).toBe('Ventas')
+      const filters = root.querySelector('[data-ui-filters-chip]')
+      expect(filters.getAttribute('aria-label')).toBe('Filters')
+      filters.click()
+      await flush()
+      const sheet = document.querySelector('[role="dialog"]')
+      expect(sheet.textContent).toContain('Viejo · Archivado')
+      sheet.querySelector('[data-testid="pipeline-P-OLD"]').click()
+      expect(state.push).toHaveBeenLastCalledWith({
+        path: '/pipeline-analysis',
+        query: { pipeline: 'P-OLD', period: '90d' },
+      })
+    })
+
+    it('counts a pipeline other than the default as one filter, and one pipeline needs no sheet', async () => {
+      await mount({ query: { pipeline: 'P-OLD', period: '90d' } })
+      expect(
+        root.querySelector('[data-ui-filters-chip]').getAttribute('aria-label'),
+      ).toBe('1 filters on')
+      app.unmount()
+      root.remove()
+      await mount({
+        query: { pipeline: 'P-1' },
+        pipelines: [PIPELINES[1]],
+      })
+      expect(root.querySelector('[data-ui-filters-chip]')).toBeNull()
+      expect(root.querySelector('[data-testid="pipeline-name"]')).toBeNull()
     })
 
     it('shows a skeleton while loading, then an empty state for a pipeline without deals', async () => {
@@ -564,9 +613,9 @@ describe('workloadRecovery', () => {
       })
       const el = await mount()
       await vi.waitFor(() => expect(el.textContent).toContain('Old scope row'))
-      const pipeline = el.querySelector('select')
-      pipeline.value = 'next'
-      pipeline.dispatchEvent(new Event('change', { bubbles: true }))
+      el.querySelector(
+        '[data-testid="workload-filters"] [data-chip="next"]',
+      ).click()
       await nextTick()
       expect(el.querySelector('[role="status"]')).not.toBeNull()
       expect(el.textContent).not.toContain('Old scope row')
@@ -824,6 +873,66 @@ describe('workloadUrlState', () => {
           ? workload
           : { items: [], total: 0, has_more: false },
       )
+    })
+
+    it('narrows by pipeline from a chip and by company from the «Filtros» sheet', async () => {
+      mocks2.call.mockImplementation(async (url) =>
+        url.endsWith('get_workload')
+          ? {
+              ...workload,
+              pipelines: [
+                { name: 'P-A', label: 'Retail', company: 'Alfa' },
+                { name: 'P-B', label: 'Mayoreo', company: 'Beta' },
+              ],
+            }
+          : { items: [], total: 0, has_more: false },
+      )
+      const el = await mount()
+      const row = el.querySelector('[data-testid="workload-filters"]')
+      expect(row.querySelector('[data-chip=""]').textContent.trim()).toBe(
+        'All pipelines',
+      )
+      row.querySelector('[data-chip="P-B"]').click()
+      await vi.waitFor(() =>
+        expect(mocks2.navigations.at(-1)).toEqual([
+          'push',
+          { pipeline: 'P-B' },
+        ]),
+      )
+      expect(
+        mocks2.call.mock.calls.findLast(([url]) =>
+          url.endsWith('get_workload'),
+        )[1].filters,
+      ).toEqual({ pipeline: 'P-B', company: '' })
+      row.querySelector('[data-ui-filters-chip]').click()
+      await nextTick()
+      const sheet = await vi.waitFor(() => {
+        const dialog = document.querySelector('[role="dialog"]')
+        expect(dialog).toBeTruthy()
+        return dialog
+      })
+      sheet.querySelector('[data-testid="workload-company-Beta"]').click()
+      await vi.waitFor(() =>
+        expect(mocks2.navigations.at(-1)).toEqual([
+          'push',
+          { pipeline: 'P-B', company: 'Beta' },
+        ]),
+      )
+      await vi.waitFor(() =>
+        expect(
+          el.querySelector('[data-ui-filters-chip]').getAttribute('aria-label'),
+        ).toBe('1 filters on'),
+      )
+    })
+
+    it('offers no filter row with one pipeline choice and one company', async () => {
+      mocks2.call.mockImplementation(async (url) =>
+        url.endsWith('get_workload')
+          ? { ...workload, companies: ['Alfa'] }
+          : { items: [], total: 0, has_more: false },
+      )
+      const el = await mount()
+      expect(el.querySelector('[data-testid="workload-filters"]')).toBeNull()
     })
 
     it('reads one line per person, worst first, and the row opens their queue', async () => {

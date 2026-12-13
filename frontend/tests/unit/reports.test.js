@@ -1050,12 +1050,24 @@ describe('nativeSalesReports', () => {
     await flush()
   }
 
+  // Owner, pipeline and company wait in the «Filtros» sheet (a dialog on body).
+  async function openFilters(el) {
+    el.querySelector('[data-ui-filters-chip]').click()
+    await flush()
+    const sheet = document.querySelector('[role="dialog"]')
+    expect(sheet, 'the «Filtros» sheet').toBeTruthy()
+    return sheet
+  }
+
   describe('standalone sales reporting', () => {
     it('loads native metrics without any addon calls and states its denominators', async () => {
       const { el } = await mount()
       expect(calls('get_report')).toHaveLength(2)
-      expect(el.querySelector('[data-doctype="CRM Pipeline"]')).toBeTruthy()
-      expect(el.querySelector('[data-doctype="CRM Sales Pipeline"]')).toBeNull()
+      const sheet = await openFilters(el)
+      expect(sheet.querySelector('[data-doctype="CRM Pipeline"]')).toBeTruthy()
+      expect(
+        sheet.querySelector('[data-doctype="CRM Sales Pipeline"]'),
+      ).toBeNull()
       expect(
         api.call.mock.calls.every(([method]) =>
           method.startsWith('crm.api.sales_reports.'),
@@ -1343,49 +1355,99 @@ describe('nativeSalesReports', () => {
       await nextTick()
     }
 
-    it('coalesces filter edits into one navigable change and removes the old drill', async () => {
-      vi.useFakeTimers()
+    it('applies the sheet as one navigable change and removes the old drill', async () => {
       const { el, router } = await mount({
         query:
           '?from_date=2026-09-01&to_date=2026-09-28&drill_kind=leads&drill_bucket=%7B%7D',
       })
       const initialCalls = calls('get_report').length
-      await setInput(el, '[data-doctype="User"]', 's')
-      await vi.advanceTimersByTimeAsync(200)
-      await setInput(el, '[data-doctype="User"]', 'seller@example.test')
-      await vi.advanceTimersByTimeAsync(349)
+      const sheet = await openFilters(el)
+      await setInput(sheet, '[data-doctype="User"]', 's')
+      await setInput(sheet, '[data-doctype="User"]', 'seller@example.test')
+      await setInput(sheet, '[data-doctype="CRM Pipeline"]', 'Retail')
+      await new Promise((resolve) => setTimeout(resolve, 400))
+      await flush()
+      // Nothing loads while the sheet is open, however long it stays.
       expect(router.currentRoute.value.query.owner).toBeUndefined()
       expect(calls('get_report')).toHaveLength(initialCalls)
-      await vi.advanceTimersByTimeAsync(1)
+      expect(
+        el.querySelector('[data-ui-filters-chip]').getAttribute('aria-label'),
+      ).toBe('2 filters on')
+      await click(sheet, 'Show results')
+      await vi.waitFor(() =>
+        expect(router.currentRoute.value.query.owner).toBe(
+          'seller@example.test',
+        ),
+      )
       await flush()
-      expect(router.currentRoute.value.query.owner).toBe('seller@example.test')
+      expect(router.currentRoute.value.query.pipeline).toBe('Retail')
       expect(router.currentRoute.value.query.drill_kind).toBeUndefined()
       expect(calls('get_report')).toHaveLength(initialCalls + 2)
       router.back()
       await flush()
       expect(router.currentRoute.value.query.owner).toBeUndefined()
       expect(router.currentRoute.value.query.drill_kind).toBe('leads')
-      expect(el.querySelector('[data-doctype="User"]').value).toBe('')
+      expect(
+        el.querySelector('[data-ui-filters-chip]').getAttribute('aria-label'),
+      ).toBe('Filters')
+    })
+
+    it('a period chip loads its dates at once', async () => {
+      const { el, router } = await mount({
+        query: '?period=30d&owner=seller%40example.test',
+      })
+      const initialCalls = calls('get_report').length
+      el.querySelector('[data-chip="month"]').click()
+      await flush()
+      const query = router.currentRoute.value.query
+      expect(query.period).toBe('month')
+      expect(query.from_date).toBe(`${query.to_date.slice(0, 7)}-01`)
+      expect(query.owner).toBe('seller@example.test')
+      expect(calls('get_report')).toHaveLength(initialCalls + 2)
+      expect(el.querySelector('[data-testid="report-range"]')).toBeNull()
+    })
+
+    it('coalesces typed dates of a custom range into one navigable change', async () => {
+      vi.useFakeTimers()
+      const { el, router } = await mount({
+        query: '?period=custom&from_date=2026-09-01&to_date=2026-09-28',
+      })
+      const initialCalls = calls('get_report').length
+      const from =
+        '[data-testid="report-range"] input[aria-label="Created from"]'
+      await setInput(el, from, '2026-09-1')
+      await vi.advanceTimersByTimeAsync(200)
+      expect(el.querySelector('[role="alert"]')).toBeTruthy()
+      await setInput(el, from, '2026-09-10')
+      await vi.advanceTimersByTimeAsync(349)
+      expect(router.currentRoute.value.query.from_date).toBe('2026-09-01')
+      expect(calls('get_report')).toHaveLength(initialCalls)
+      await vi.advanceTimersByTimeAsync(1)
+      await flush()
+      expect(router.currentRoute.value.query.from_date).toBe('2026-09-10')
+      expect(calls('get_report')).toHaveLength(initialCalls + 2)
     })
 
     it('cancels an unsaved filter edit when browser Back restores another cohort', async () => {
       vi.useFakeTimers()
-      const { el, router } = await mount({ query: '?pipeline=Original' })
-      await setInput(el, '[data-doctype="CRM Pipeline"]', 'Retail')
+      const from =
+        '[data-testid="report-range"] input[aria-label="Created from"]'
+      const { el, router } = await mount({
+        query: '?period=custom&from_date=2026-09-01&to_date=2026-09-28',
+      })
+      await setInput(el, from, '2026-09-10')
       await vi.advanceTimersByTimeAsync(350)
       await flush()
-      expect(router.currentRoute.value.query.pipeline).toBe('Retail')
-      await setInput(el, '[data-doctype="CRM Pipeline"]', 'Unapplied')
+      expect(router.currentRoute.value.query.from_date).toBe('2026-09-10')
+      await setInput(el, from, '2026-09-20')
       router.back()
       await flush()
-      expect(router.currentRoute.value.query.pipeline).toBe('Original')
-      expect(el.querySelector('[data-doctype="CRM Pipeline"]').value).toBe(
-        'Original',
-      )
+      expect(router.currentRoute.value.query.from_date).toBe('2026-09-01')
+      expect(el.querySelector(from).value).toBe('2026-09-01')
       const restoredCalls = calls('get_report').length
       await vi.advanceTimersByTimeAsync(500)
       await flush()
-      expect(router.currentRoute.value.query.pipeline).toBe('Original')
+      expect(router.currentRoute.value.query.from_date).toBe('2026-09-01')
       expect(calls('get_report')).toHaveLength(restoredCalls)
     })
   })

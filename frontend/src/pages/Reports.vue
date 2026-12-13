@@ -2,7 +2,7 @@
   <div
     class="reports-page min-h-0 min-w-0 w-full flex-1 overflow-y-auto bg-surface-gray-1 text-ink-gray-9"
   >
-    <div class="mx-auto w-full max-w-screen-2xl space-y-4 p-3 sm:p-5">
+    <div class="mx-auto w-full max-w-screen-2xl space-y-4 p-4 sm:p-5">
       <header class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <!-- On a phone the shell AppBar already says «Reportes». -->
@@ -34,77 +34,75 @@
           </button>
         </nav>
       </header>
+      <!-- The period is the chip row; who, which pipeline and which company
+           wait in the «Filtros» sheet and apply together when it closes. -->
+      <FilterChips
+        class="-mx-4"
+        data-testid="report-filters"
+        :label="__('Period')"
+        :model-value="draft.preset"
+        :chips="periods"
+        :deselectable="false"
+        :filters-count="scopeCount"
+        @update:model-value="pickPeriod"
+        @clear-filters="clearScope"
+      >
+        <template #filters>
+          <div
+            class="report-scope space-y-4"
+            @vue:mounted="sheetOpen = true"
+            @vue:unmounted="closeSheet"
+          >
+            <Link
+              v-model="draft.owner"
+              doctype="User"
+              :hide-me="true"
+              :label="__('Owner')"
+              :placeholder="__('All owners')"
+            />
+            <Link
+              v-model="draft.pipeline"
+              doctype="CRM Pipeline"
+              :label="__('Sales pipeline')"
+              :placeholder="__('All pipelines')"
+            />
+            <label class="block min-w-0 text-sm text-ink-gray-6"
+              >{{ __('Sales company')
+              }}<input
+                v-model="draft.company"
+                maxlength="140"
+                class="report-control mt-1"
+                :placeholder="__('All companies')"
+            /></label>
+          </div>
+        </template>
+      </FilterChips>
       <form
-        class="grid min-w-0 gap-3 rounded-6 border border-outline-gray-2 bg-surface-base p-3 sm:grid-cols-2 lg:grid-cols-4"
+        v-if="draft.preset === 'custom'"
+        class="grid min-w-0 grid-cols-1 gap-3 sm:max-w-xl sm:grid-cols-2"
+        data-testid="report-range"
         @submit.prevent
       >
         <label class="min-w-0 text-sm text-ink-gray-6"
-          >{{ __('Period') }}
-          <select
-            v-model="draft.preset"
-            :aria-label="__('Period')"
-            class="report-control mt-1"
-            @change="changePreset"
-          >
-            <option
-              v-for="option in periods"
-              :key="option.key"
-              :value="option.key"
-            >
-              {{ option.label }}
-            </option>
-          </select>
-        </label>
-        <div class="min-w-0">
-          <Link
-            v-model="draft.owner"
-            doctype="User"
-            :hide-me="true"
-            :label="__('Owner')"
-            :placeholder="__('All owners')"
-          />
-        </div>
-        <div class="min-w-0">
-          <Link
-            v-model="draft.pipeline"
-            doctype="CRM Pipeline"
-            :label="__('Sales pipeline')"
-            :placeholder="__('All pipelines')"
-          />
-        </div>
-        <label class="min-w-0 text-sm text-ink-gray-6"
-          >{{ __('Sales company')
+          >{{ __('Created from')
           }}<input
-            v-model="draft.company"
-            maxlength="140"
+            v-model="draft.from_date"
             class="report-control mt-1"
-            :placeholder="__('All companies')"
+            type="date"
+            :aria-label="__('Created from')"
         /></label>
-        <div
-          v-if="draft.preset === 'custom'"
-          class="grid min-w-0 grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-2"
-        >
-          <label class="min-w-0 text-sm text-ink-gray-6"
-            >{{ __('Created from')
-            }}<input
-              v-model="draft.from_date"
-              class="report-control mt-1"
-              type="date"
-              :aria-label="__('Created from')"
-          /></label>
-          <label class="min-w-0 text-sm text-ink-gray-6"
-            >{{ __('Created through')
-            }}<input
-              v-model="draft.to_date"
-              class="report-control mt-1"
-              type="date"
-              :aria-label="__('Created through')"
-          /></label>
-        </div>
+        <label class="min-w-0 text-sm text-ink-gray-6"
+          >{{ __('Created through')
+          }}<input
+            v-model="draft.to_date"
+            class="report-control mt-1"
+            type="date"
+            :aria-label="__('Created through')"
+        /></label>
         <p
           v-if="invalidRange"
           role="alert"
-          class="text-sm text-ink-gray-7 sm:col-span-2 lg:col-span-4"
+          class="text-sm text-ink-gray-7 sm:col-span-2"
         >
           {{ __('Choose valid dates with the start on or before the end.') }}
         </p>
@@ -144,11 +142,13 @@ import {
   onBeforeUnmount,
   onMounted,
   reactive,
+  ref,
   watch,
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { addonAvailable } from '@/utils/crmCapabilities'
 import Link from '@/components/Controls/Link.vue'
+import FilterChips from '@/components/ui/FilterChips.vue'
 import SalesReport from '@/components/Reports/SalesReport.vue'
 import ReportRecords from '@/components/Reports/ReportRecords.vue'
 import {
@@ -170,13 +170,14 @@ const tabs = [
   { key: 'marketing', label: __('Marketing') },
 ]
 const periods = [
-  { key: 'today', label: __('Hoy') },
-  { key: '7d', label: __('7 días') },
-  { key: '30d', label: __('30 días') },
-  { key: 'month', label: __('Este mes') },
-  { key: 'last-month', label: __('Mes anterior') },
-  { key: 'custom', label: __('Custom range') },
+  { value: 'today', label: __('Hoy') },
+  { value: '7d', label: __('7 días') },
+  { value: '30d', label: __('30 días') },
+  { value: 'month', label: __('Este mes') },
+  { value: 'last-month', label: __('Mes anterior') },
+  { value: 'custom', label: __('Custom range') },
 ]
+const SCOPE = ['owner', 'pipeline', 'company']
 const marketing = computed(
   () => addonAvailable.value && route.query.tab === 'marketing',
 )
@@ -190,6 +191,8 @@ const invalidRange = computed(
     draft.from_date > draft.to_date,
 )
 const drawer = computed(() => readReportDrill(route.query))
+const scopeCount = computed(() => SCOPE.filter((key) => draft[key]).length)
+const sheetOpen = ref(false)
 let timer
 watch(
   () => route.query,
@@ -199,24 +202,35 @@ watch(
   },
   { deep: true },
 )
+const unchanged = () => JSON.stringify(draft) === JSON.stringify(state.value)
+function commit() {
+  clearTimeout(timer)
+  if (invalidRange.value || unchanged()) return
+  router.push({ query: reportFilterQuery(route.query, draft) })
+}
+// Typed dates settle before they load; the sheet's filters wait for it to close.
 watch(
   draft,
   () => {
     clearTimeout(timer)
-    if (
-      invalidRange.value ||
-      JSON.stringify(draft) === JSON.stringify(state.value)
-    )
-      return
-    timer = setTimeout(
-      () => router.push({ query: reportFilterQuery(route.query, draft) }),
-      350,
-    )
+    if (sheetOpen.value || invalidRange.value || unchanged()) return
+    timer = setTimeout(commit, 350)
   },
   { deep: true },
 )
-function changePreset() {
-  if (draft.preset !== 'custom') Object.assign(draft, periodRange(draft.preset))
+let leaving = false
+function closeSheet() {
+  sheetOpen.value = false
+  if (!leaving) commit()
+}
+function pickPeriod(preset) {
+  draft.preset = preset
+  if (preset === 'custom') return
+  Object.assign(draft, periodRange(preset))
+  commit()
+}
+function clearScope() {
+  for (const key of SCOPE) draft[key] = ''
 }
 function selectTab(tab) {
   clearTimeout(timer)
@@ -256,22 +270,25 @@ onMounted(() => {
     })
   }
 })
-onBeforeUnmount(() => clearTimeout(timer))
+onBeforeUnmount(() => {
+  leaving = true
+  clearTimeout(timer)
+})
 </script>
 <style scoped>
 .report-control {
   @apply block min-h-11 w-full min-w-0 max-w-full rounded-5 border border-outline-gray-2 bg-surface-gray-1 px-3 py-2 text-base text-ink-gray-8;
 }
 .reports-page :deep(input),
-.reports-page :deep([role='combobox']) {
+.reports-page :deep([role='combobox']),
+.report-scope :deep(input),
+.report-scope :deep([role='combobox']) {
   min-height: 44px;
   max-width: 100%;
 }
 /* The owner and pipeline pickers (frappe-ui Autocomplete, a 28 px button)
-   get the same 44 px target on a phone. */
-@media (max-width: 639px) {
-  .reports-page :deep(button.h-7.w-full) {
-    min-height: 44px;
-  }
+   get a 44 px target in the sheet. */
+.report-scope :deep(button.h-7.w-full) {
+  min-height: 44px;
 }
 </style>

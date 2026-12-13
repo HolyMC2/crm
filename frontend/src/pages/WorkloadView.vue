@@ -4,52 +4,32 @@
     class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-surface-base px-4 pt-4 text-ink-gray-9"
     @scroll="remember"
   >
-    <header class="mb-4 flex flex-wrap items-end justify-between gap-3">
-      <div class="min-w-0">
-        <!-- a phone has the title in the shell bar -->
-        <h1 v-if="!isMobile" class="text-xl font-semibold">
-          {{ selfView ? __('Tu carga de trabajo') : __('Carga de trabajo') }}
-        </h1>
-      </div>
-      <div v-if="!loadError" class="flex flex-wrap items-end gap-2">
-        <label class="text-xs text-ink-gray-6"
-          >{{ __('Embudo') }}
-          <select
-            class="wl-control"
-            :value="state.pipeline"
-            :disabled="moving || loading"
-            @change="navigate({ pipeline: $event.target.value })"
-          >
-            <option value="">{{ __('Todos los permitidos') }}</option>
-            <option
-              v-for="p in data.pipelines || []"
-              :key="p.name"
-              :value="p.name"
-            >
-              {{ p.label }}
-            </option>
-          </select>
-        </label>
-        <label class="text-xs text-ink-gray-6"
-          >{{ __('Empresa') }}
-          <select
-            class="wl-control"
-            :value="state.company"
-            :disabled="moving || loading"
-            @change="navigate({ company: $event.target.value })"
-          >
-            <option value="">{{ __('Todas las permitidas') }}</option>
-            <option
-              v-for="company in companies"
-              :key="company"
-              :value="company"
-            >
-              {{ company }}
-            </option>
-          </select>
-        </label>
-      </div>
-    </header>
+    <!-- a phone has the title in the shell bar -->
+    <h1 v-if="!isMobile" class="mb-2 text-xl font-semibold">
+      {{ selfView ? __('Tu carga de trabajo') : __('Carga de trabajo') }}
+    </h1>
+    <!-- The pipeline is the chip row; the company waits in the «Filtros» sheet. -->
+    <FilterChips
+      v-if="!loadError && (pipelineChips.length > 1 || companyChips.length)"
+      class="-mx-4 mb-3"
+      data-testid="workload-filters"
+      :label="__('Embudo')"
+      :model-value="state.pipeline"
+      :chips="pipelineChips"
+      :filters-count="state.company ? 1 : 0"
+      @update:model-value="(name) => navigate({ pipeline: name })"
+      @clear-filters="navigate({ company: '' })"
+    >
+      <template v-if="companyChips.length" #filters>
+        <ChipGroup
+          :label="__('Empresa')"
+          :options="companyChips"
+          :model-value="state.company"
+          testid="workload-company"
+          @update:model-value="(name) => navigate({ company: name || '' })"
+        />
+      </template>
+    </FilterChips>
 
     <template v-if="loading">
       <p role="status" aria-live="polite" class="sr-only">
@@ -424,6 +404,8 @@ import { useReloadOnReturn } from '@/composables/reloadOnReturn'
 import { isMobile } from '@/composables/breakpoint'
 import WorkloadQueue from '@/components/Workload/WorkloadQueue.vue'
 import WorkloadBulkBar from '@/components/Workload/WorkloadBulkBar.vue'
+import ChipGroup from '@/components/ui/ChipGroup.vue'
+import FilterChips from '@/components/ui/FilterChips.vue'
 import {
   decodeWorkloadQuery,
   encodeWorkloadQuery,
@@ -506,6 +488,23 @@ const companies = computed(
         (data.value.pipelines || []).map((p) => p.company).filter(Boolean),
       ),
     ],
+)
+// '' is «all»: the scope the server allows this person.
+const pipelineChips = computed(() => [
+  { value: '', label: __('All pipelines') },
+  ...(data.value.pipelines || []).map((p) => ({
+    value: p.name,
+    label: p.label,
+  })),
+])
+// One company is no choice, unless a link already narrowed to it.
+const companyChips = computed(() =>
+  companies.value.length > 1 || state.value.company
+    ? [
+        { value: '', label: __('All companies') },
+        ...companies.value.map((name) => ({ value: name, label: name })),
+      ]
+    : [],
 )
 const selectedKeys = computed(() => selected.value.map(workItemKey))
 const succeeded = computed(() => results.value.filter((row) => row.ok))
@@ -848,9 +847,6 @@ load().then(async () => {
 <style scoped>
 .wl-btn {
   @apply min-h-9 rounded-5 border border-outline-gray-2 bg-surface-base px-3 text-sm text-ink-gray-8 hover:bg-surface-gray-2 disabled:opacity-50;
-}
-.wl-control {
-  @apply mt-1 block min-h-9 w-full max-w-full rounded-5 border border-outline-gray-2 bg-surface-base px-2 text-sm text-ink-gray-8 sm:w-48;
 }
 .wl-seg {
   @apply min-h-8 rounded-4 px-2.5 text-sm text-ink-gray-6 hover:text-ink-gray-8 disabled:opacity-50;

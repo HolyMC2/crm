@@ -1,28 +1,22 @@
-<!-- Period presets plus a custom range; the page owns the state (URL query). -->
+<!-- Period presets as the chip row, plus a custom range; what else narrows the
+     page goes in the #filters slot (the «Filtros» sheet). The page owns the
+     state (URL query). -->
 <template>
   <div class="flex min-w-0 flex-col gap-2">
-    <div
-      class="-mx-4 flex flex-nowrap gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
-      role="group"
-      :aria-label="__('Período')"
+    <FilterChips
+      class="-mx-4"
+      :label="__('Período')"
+      :model-value="shown"
+      :chips="presets"
+      :deselectable="false"
+      :filters-count="filtersCount"
+      @update:model-value="pick"
+      @clear-filters="$emit('clear-filters')"
     >
-      <button
-        v-for="p in presets"
-        :key="p.key"
-        type="button"
-        class="min-h-11 shrink-0 whitespace-nowrap rounded-full px-3 text-sm transition-colors sm:min-h-8"
-        :class="
-          shown === p.key
-            ? 'bg-surface-gray-3 font-medium text-ink-gray-9'
-            : 'bg-surface-gray-1 text-ink-gray-6 hover:bg-surface-gray-2 hover:text-ink-gray-8'
-        "
-        :aria-pressed="shown === p.key"
-        :data-period="p.key"
-        @click="pick(p.key)"
-      >
-        {{ p.label }}
-      </button>
-    </div>
+      <template v-if="$slots.filters" #filters="scope">
+        <slot name="filters" v-bind="scope" />
+      </template>
+    </FilterChips>
     <form
       v-if="shown === 'custom'"
       class="flex flex-wrap items-end gap-2"
@@ -33,7 +27,7 @@
         <input
           v-model="draftFrom"
           type="date"
-          class="h-8 rounded-4 border border-outline-gray-2 bg-surface-base px-2 text-sm text-ink-gray-8"
+          class="h-11 rounded-4 border border-outline-gray-2 bg-surface-base px-2 text-sm text-ink-gray-8 sm:h-8"
           :max="draftTo || undefined"
           required
         />
@@ -43,14 +37,14 @@
         <input
           v-model="draftTo"
           type="date"
-          class="h-8 rounded-4 border border-outline-gray-2 bg-surface-base px-2 text-sm text-ink-gray-8"
+          class="h-11 rounded-4 border border-outline-gray-2 bg-surface-base px-2 text-sm text-ink-gray-8 sm:h-8"
           :min="draftFrom || undefined"
           required
         />
       </label>
       <button
         type="submit"
-        class="h-8 rounded-4 bg-surface-gray-3 px-3 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-4 disabled:opacity-50"
+        class="h-11 rounded-4 bg-surface-gray-3 px-3 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-4 disabled:opacity-50 sm:h-8"
         :disabled="!valid"
       >
         {{ __('Aplicar') }}
@@ -61,22 +55,25 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
+import FilterChips from '@/components/ui/FilterChips.vue'
 import { periodRange } from '@/utils/pipelineMath'
 
 const props = defineProps({
   period: { type: String, required: true },
   // the range currently shown, used to prefill a custom range
   range: { type: Object, default: null },
+  // how many filters of the #filters slot are on
+  filtersCount: { type: Number, default: 0 },
 })
-const emit = defineEmits(['change'])
+const emit = defineEmits(['change', 'clear-filters'])
 
 const presets = [
-  { key: '30d', label: __('30 días') },
-  { key: '90d', label: __('90 días') },
-  { key: 'month', label: __('Este mes') },
-  { key: 'prev_month', label: __('Mes anterior') },
-  { key: 'year', label: __('Este año') },
-  { key: 'custom', label: __('Personalizado') },
+  { value: '30d', label: __('30 días') },
+  { value: '90d', label: __('90 días') },
+  { value: 'month', label: __('Este mes') },
+  { value: 'prev_month', label: __('Mes anterior') },
+  { value: 'year', label: __('Este año') },
+  { value: 'custom', label: __('Personalizado') },
 ]
 
 // «Personalizado» opens the form without reloading until a range is applied.

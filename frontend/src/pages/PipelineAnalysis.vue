@@ -24,33 +24,33 @@
     <div class="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-4 sm:px-5">
       <!-- selectors -->
       <div class="flex flex-col gap-3">
-        <label
-          v-if="pipelineOptions.length"
-          class="flex min-w-0 flex-wrap items-center gap-2 text-sm text-ink-gray-6"
-        >
-          {{ __('Embudo de ventas') }}
-          <select
-            class="h-11 min-w-0 max-w-full rounded-4 border sm:h-8 border-outline-gray-2 bg-surface-base px-2 text-sm text-ink-gray-8"
-            :value="pipeline"
-            data-testid="pipeline-select"
-            @change="navigate({ pipeline: $event.target.value })"
-          >
-            <option
-              v-for="item in pipelineOptions"
-              :key="item.name"
-              :value="item.name"
-            >
-              {{ pipelineLabel(item)
-              }}{{ item.archived ? ' · ' + __('Archivado') : '' }}
-            </option>
-          </select>
-        </label>
         <PeriodPicker
           :period="state.period"
           :range="range"
+          :filters-count="pipeline && pipeline !== fallbackPipeline ? 1 : 0"
           @change="navigate"
-        />
+          @clear-filters="navigate({ pipeline: fallbackPipeline })"
+        >
+          <template v-if="pipelineOptions.length > 1" #filters>
+            <ChipGroup
+              :label="__('Embudo de ventas')"
+              :options="pipelineChips"
+              :model-value="pipeline"
+              :clear-value="pipeline"
+              testid="pipeline"
+              @update:model-value="(name) => navigate({ pipeline: name })"
+            />
+          </template>
+        </PeriodPicker>
         <p class="text-xs text-ink-gray-5">
+          <template v-if="pipelineOptions.length > 1 && pipelineName">
+            <span
+              class="font-medium text-ink-gray-7"
+              data-testid="pipeline-name"
+              >{{ pipelineName }}</span
+            >
+            ·
+          </template>
           {{
             __('Tratos creados del {0} al {1}', [
               day(range.from),
@@ -239,6 +239,7 @@ import { useRoute, useRouter } from 'vue-router'
 import FunnelSteps from '@/components/PipelineAnalysis/FunnelSteps.vue'
 import PeriodPicker from '@/components/PipelineAnalysis/PeriodPicker.vue'
 import DeltaText from '@/components/PipelineAnalysis/DeltaText.vue'
+import ChipGroup from '@/components/ui/ChipGroup.vue'
 import { formatDate } from '@/utils'
 import { money } from '@/utils/numberFormat'
 import {
@@ -284,6 +285,18 @@ const pipeline = computed(() => {
   return pipelineOptions.value.some((row) => row.name === wanted)
     ? wanted
     : fallbackPipeline.value
+})
+const named = (item) =>
+  pipelineLabel(item) + (item.archived ? ' · ' + __('Archivado') : '')
+const pipelineChips = computed(() =>
+  pipelineOptions.value.map((item) => ({
+    value: item.name,
+    label: named(item),
+  })),
+)
+const pipelineName = computed(() => {
+  const item = pipelineOptions.value.find((row) => row.name === pipeline.value)
+  return item ? named(item) : ''
 })
 const ready = computed(
   () => pipelines.fetched || !!pipelines.error || !!pipelines.data,
