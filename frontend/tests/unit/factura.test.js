@@ -11,7 +11,10 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createApp, h, nextTick, reactive } from 'vue'
 import {
+  cancelConsequence,
+  cancelLabel,
   correctionActions,
+  customerFor,
   fixedForm,
   hasProblems,
   normRfc,
@@ -24,10 +27,17 @@ import {
 import FacturaSheet from '@/components/factura/FacturaSheet.vue'
 import FacturaCorreccion from '@/components/factura/FacturaCorreccion.vue'
 
-const state = vi.hoisted(() => ({ call: vi.fn(), toast: vi.fn() }))
+const state = vi.hoisted(() => ({
+  call: vi.fn(),
+  toast: vi.fn(),
+  toastError: vi.fn(),
+}))
 vi.mock('frappe-ui', () => ({
   call: (...args) => state.call(...args),
-  toast: { success: (...a) => state.toast(...a), error: vi.fn() },
+  toast: {
+    success: (...a) => state.toast(...a),
+    error: (...a) => state.toastError(...a),
+  },
 }))
 vi.mock('@/components/ui', async () => {
   const { h } = await import('vue')
@@ -131,8 +141,12 @@ function context(extra = {}) {
     },
     relacion: null,
     motivos: [
-      { code: '03', label: 'La venta no se hizo' },
-      { code: '02', label: 'Tiene un error y no se va a rehacer' },
+      { code: '03', label: 'La venta no se hizo', alcance: 'venta' },
+      {
+        code: '02',
+        label: 'Tiene un error y no se va a rehacer',
+        alcance: 'timbre',
+      },
     ],
     correo: 'compras@ferreteria.example.com',
     ...extra,
@@ -237,6 +251,57 @@ describe('factura', () => {
     })
   })
 
+  describe('what a cancel reason does to the sale', () => {
+    it('says that only the invoice is cancelled, or that the sale goes too', () => {
+      expect(cancelConsequence({ code: '02', alcance: 'timbre' })).toMatch(
+        /^Only the invoice is cancelled in the SAT\. The sale stays recorded/,
+      )
+      expect(cancelConsequence({ code: '03', alcance: 'venta' })).toMatch(
+        /^The sale is cancelled too: its goods go back to stock/,
+      )
+      expect(cancelLabel({ alcance: 'timbre' })).toBe('Cancel the invoice')
+      expect(cancelLabel({ alcance: 'venta' })).toBe(
+        'Cancel the invoice and the sale',
+      )
+    })
+
+    it('claims nothing when the fiscal app does not say', () => {
+      expect(cancelConsequence({ code: '02' })).toBe('')
+      expect(cancelConsequence(null)).toBe('')
+      expect(cancelLabel(null)).toBe('Cancel the invoice')
+    })
+  })
+
+  describe('the customer of the receptor’s data', () => {
+    const had = (tax_id) => ({ receptor: { customer: 'CUST-1', tax_id } })
+    const typed = (tax_id) => ({ customer: 'CUST-1', tax_id })
+
+    it('stays the sale’s customer while no generic RFC comes or goes', () => {
+      expect(customerFor(typed('FPU180429TM7'), had('FPU180429TM6'))).toBe(
+        'CUST-1',
+      )
+      expect(customerFor(typed('xaxx-010101 000'), had('XAXX010101000'))).toBe(
+        'CUST-1',
+      )
+      expect(
+        customerFor({ customer: 'CUST-9', tax_id: 'CACX7605101P8' }, null),
+      ).toBe('CUST-9')
+    })
+
+    it('is left to the server when the RFC goes to a generic one or leaves one', () => {
+      // the shared walk-in customer must not take the typed RFC, nor a real customer the generic one
+      expect(
+        customerFor(typed('FPU180429TM6'), had('XAXX010101000')),
+      ).toBeNull()
+      expect(
+        customerFor(typed('XAXX010101000'), had('FPU180429TM6')),
+      ).toBeNull()
+      expect(
+        customerFor(typed('XEXX010101000'), had('XAXX010101000')),
+      ).toBeNull()
+    })
+  })
+
   describe('a correction in progress', () => {
     it('offers what its stage allows, undo marked as such', () => {
       expect(
@@ -262,7 +327,7 @@ describe('factura', () => {
     let events
 
     function mount(component, props) {
-      events = { done: [], mode: [], open: [] }
+      events = { done: [], mode: [], open: [], reload: [] }
       const live = reactive({ ...props })
       el = document.createElement('div')
       document.body.appendChild(el)
@@ -276,6 +341,7 @@ describe('factura', () => {
               live.mode = value
             },
             'onUpdate:open': (value) => events.open.push(value),
+            onReload: () => events.reload.push(true),
           }),
       })
       app.config.globalProperties.__ = globalThis.__
@@ -302,6 +368,7 @@ describe('factura', () => {
     beforeEach(() => {
       state.call.mockReset()
       state.toast.mockReset()
+      state.toastError.mockReset()
       state.call.mockImplementation(async (method) => {
         if (method === `${API}acciones`) return context()
         return { stamped: true, puede: {}, correccion: null }
@@ -537,6 +604,194 @@ describe('factura', () => {
       live.mode = 'cancelar'
       await settle()
       expect(input('factura-ir-a-corregir')).toBeNull()
+    })
+
+    it('«Cancelar» says what the chosen reason does before it is confirmed', async () => {
+      mount(FacturaSheet, { open: true, mode: 'cancelar', name: 'SINV-1' })
+      await settle()
+      const notice = () => input('factura-consecuencia')
+      const reason = (code) => el.querySelector(`[data-motivo="${code}"]`)
+      expect(notice()).toBeNull()
+      expect(confirm().textContent.trim()).toBe('Cancel the invoice')
+
+      reason('02').click()
+      await settle()
+      expect(notice().getAttribute('data-alcance')).toBe('timbre')
+      expect(notice().getAttribute('role')).toBe('status')
+      expect(notice().textContent.trim()).toBe(
+        'Only the invoice is cancelled in the SAT. The sale stays recorded, with its stock and its books.',
+      )
+      expect(confirm().textContent.trim()).toBe('Cancel the invoice')
+
+      reason('03').click()
+      await settle()
+      expect(notice().getAttribute('data-alcance')).toBe('venta')
+      expect(notice().textContent.trim()).toBe(
+        'The sale is cancelled too: its goods go back to stock and its books are reversed.',
+      )
+      expect(confirm().textContent.trim()).toBe(
+        'Cancel the invoice and the sale',
+      )
+      confirm().click()
+      await settle()
+      expect(sent(`${API}cancelar`)).toEqual([
+        [`${API}cancelar`, { name: 'SINV-1', motivo: '03' }],
+      ])
+    })
+
+    it('a global invoice’s own reason cancels only the invoice, and a reason the server does not explain shows no notice', async () => {
+      state.call.mockImplementation(async (method) =>
+        method === `${API}acciones`
+          ? context({
+              motivos: [
+                { code: '04', label: 'Una de sus ventas se facturó aparte' },
+                {
+                  code: '02',
+                  label: 'Tiene un error y no se va a rehacer',
+                  alcance: 'timbre',
+                },
+              ],
+            })
+          : { stamped: true, puede: {} },
+      )
+      mount(FacturaSheet, { open: true, mode: 'cancelar', name: 'SINV-1' })
+      await settle()
+      el.querySelector('[data-motivo="04"]').click()
+      await settle()
+      expect(input('factura-consecuencia')).toBeNull()
+      el.querySelector('[data-motivo="02"]').click()
+      await settle()
+      expect(input('factura-consecuencia').getAttribute('data-alcance')).toBe(
+        'timbre',
+      )
+    })
+
+    it('a correction that fails after its corrected invoice was issued reads the ticket again and hands over to it', async () => {
+      const late =
+        'La factura corregida ya se emitió, pero no se pudo pedir la cancelación de la original.'
+      state.call.mockImplementation(async (method) => {
+        if (method === `${API}acciones`) return context()
+        throw { messages: [late] }
+      })
+      const live = mount(FacturaSheet, {
+        open: true,
+        mode: 'corregir',
+        name: 'SINV-1',
+        cfdi: { puede: { corregir: true }, correccion: null },
+      })
+      await settle()
+      type('factura-nombre', 'Otro nombre')
+      await settle()
+      confirm().click()
+      await settle()
+      expect(events.reload).toHaveLength(1)
+      expect(events.done).toHaveLength(0)
+      expect(events.open).toEqual([])
+      expect(
+        el.querySelector('[data-testid="factura-error"]').textContent,
+      ).toContain(late)
+      // the ticket came back with the correction waiting: its banner takes over
+      live.cfdi = {
+        puede: {},
+        correccion: {
+          etapa: 'substitute',
+          acciones: ['continuar', 'deshacer'],
+        },
+      }
+      await settle()
+      expect(events.open).toEqual([false])
+      expect(state.toastError).toHaveBeenCalledWith(late)
+    })
+
+    it('a correction refused before anything was issued reads the ticket and keeps the form open', async () => {
+      state.call.mockImplementation(async (method) => {
+        if (method === `${API}acciones`) return context()
+        throw { messages: ['El mes en curso ya está cerrado.'] }
+      })
+      const live = mount(FacturaSheet, {
+        open: true,
+        mode: 'corregir',
+        name: 'SINV-1',
+        cfdi: { puede: { corregir: true }, correccion: null },
+      })
+      await settle()
+      type('factura-cp', '82010')
+      await settle()
+      confirm().click()
+      await settle()
+      expect(events.reload).toHaveLength(1)
+      live.cfdi = { puede: { corregir: true }, correccion: null }
+      await settle()
+      expect(events.open).toEqual([])
+      expect(state.toastError).not.toHaveBeenCalled()
+      expect(input('factura-cp').value).toBe('82010')
+    })
+
+    it('a failed cancel or resend does not read the ticket again', async () => {
+      state.call.mockImplementation(async (method) => {
+        if (method === `${API}acciones`) return context()
+        throw { messages: ['El SAT no respondió.'] }
+      })
+      mount(FacturaSheet, { open: true, mode: 'cancelar', name: 'SINV-1' })
+      await settle()
+      el.querySelector('[data-motivo="02"]').click()
+      await settle()
+      confirm().click()
+      await settle()
+      expect(events.reload).toHaveLength(0)
+      expect(
+        el.querySelector('[data-testid="factura-error"]').textContent,
+      ).toContain('El SAT no respondió.')
+    })
+
+    it('correcting to or from a generic RFC leaves the customer to the server', async () => {
+      mount(FacturaSheet, { open: true, mode: 'corregir', name: 'SINV-1' })
+      await settle()
+      type('factura-rfc', 'XAXX010101000')
+      await settle()
+      type('factura-uso', 'S01')
+      await settle()
+      confirm().click()
+      await settle()
+      const sentData = sent(`${API}corregir`)[0][1]
+      expect(sentData.customer).toBeNull()
+      expect(sentData.tax_id).toBe('XAXX010101000')
+      expect(sent(`${API}receptor_por_rfc`)).toHaveLength(0)
+    })
+
+    it('«Timbrar» a walk-in sale with a real RFC does not send the walk-in customer, and a generic RFC is not looked up', async () => {
+      const walkIn = context({
+        stamped: false,
+        receptor: {
+          customer: 'MOSTRADOR',
+          customer_name: 'Cliente de mostrador',
+          tax_id: 'XAXX010101000',
+          tax_regime: '',
+          zip_code: '82000',
+          mx_cfdi_use: 'S01',
+        },
+      })
+      state.call.mockImplementation(async (method) =>
+        method === `${API}acciones` ? walkIn : 'SINV-1',
+      )
+      mount(FacturaSheet, { open: true, mode: 'timbrar', name: 'SINV-1' })
+      await settle()
+      type('factura-rfc', 'FPU180429TM6')
+      type('factura-nombre', 'Ferretería del Puerto')
+      await settle()
+      type('factura-regimen', '601')
+      await settle()
+      type('factura-uso', 'G03')
+      await settle()
+      confirm().click()
+      await settle()
+      const stamp = sent(
+        'erpnext_mexico_compliance.overrides.sales_invoice.stamp_with_review',
+      )
+      expect(stamp).toHaveLength(1)
+      expect(stamp[0][1].customer).toBeNull()
+      expect(stamp[0][1].tax_id).toBe('FPU180429TM6')
+      expect(sent(`${API}receptor_por_rfc`)).toHaveLength(0)
     })
 
     it('«Reenviar» starts from the customer’s mail and sends to the one typed', async () => {

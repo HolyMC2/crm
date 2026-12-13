@@ -59566,6 +59566,21 @@ msgctxt "Factura"
 msgid "Cancellation requested"
 msgstr "Cancelación solicitada"
 
+#: frontend/src/components/factura/factura.js
+msgctxt "Factura"
+msgid "Cancel the invoice and the sale"
+msgstr "Cancelar la factura y la venta"
+
+#: frontend/src/components/factura/factura.js
+msgctxt "Factura"
+msgid "Only the invoice is cancelled in the SAT. The sale stays recorded, with its stock and its books."
+msgstr "Sólo se cancela la factura en el SAT. La venta sigue registrada, con su inventario y su contabilidad."
+
+#: frontend/src/components/factura/factura.js
+msgctxt "Factura"
+msgid "The sale is cancelled too: its goods go back to stock and its books are reversed."
+msgstr "También se cancela la venta: su mercancía regresa al inventario y su contabilidad se revierte."
+
 #: frontend/src/components/factura/FacturaSheet.vue
 msgctxt "Factura"
 msgid "Send the invoice by email"

@@ -147,6 +147,20 @@
           />
         </button>
       </div>
+      <p
+        v-if="consequence"
+        role="status"
+        :class="[
+          'mt-2 text-sm',
+          chosen.alcance === 'venta'
+            ? 'rounded-6 bg-surface-amber-1 p-3 text-ink-amber-8'
+            : 'px-1 text-ink-gray-7',
+        ]"
+        :data-alcance="chosen.alcance"
+        data-testid="factura-consecuencia"
+      >
+        {{ consequence }}
+      </p>
     </div>
     <form v-else class="pb-2" novalidate @submit.prevent="submit">
       <Field
@@ -205,10 +219,13 @@ import { BTN } from '@/documentos/tools'
 import { errorText } from '@/utils/errorText'
 import {
   CTX,
+  cancelConsequence,
   cancelInvoice,
+  cancelLabel,
   correct,
   findByRfc,
   hasProblems,
+  isGenericRfc,
   loadContext,
   normRfc,
   paymentOptions,
@@ -228,7 +245,7 @@ const props = defineProps({
   /** The ticket's `cfdi` block: its state and what this person may do. */
   cfdi: { type: Object, default: null },
 })
-const emit = defineEmits(['update:open', 'mode', 'done'])
+const emit = defineEmits(['update:open', 'mode', 'done', 'reload'])
 
 const ctx = ref(null)
 const loading = ref(false)
@@ -242,6 +259,10 @@ const form = reactive(startForm(null))
 const isForm = computed(
   () => props.mode === 'timbrar' || props.mode === 'corregir',
 )
+const chosen = computed(
+  () => (ctx.value?.motivos || []).find((r) => r.code === motive.value) || null,
+)
+const consequence = computed(() => cancelConsequence(chosen.value))
 const copy = computed(
   () =>
     ({
@@ -264,7 +285,7 @@ const copy = computed(
       cancelar: {
         title: __('Why is it cancelled?', null, CTX),
         subtitle: props.name,
-        confirm: __('Cancel the invoice', null, CTX),
+        confirm: cancelLabel(chosen.value),
         done: __('Cancellation requested', null, CTX),
       },
       reenviar: {
@@ -309,7 +330,7 @@ async function onRfc(value) {
   const rfc = normRfc(value)
   if (props.mode !== 'timbrar' || ctx.value?.receptor?.customer) return
   form.customer = null
-  if (rfc.length < 12) return
+  if (rfc.length < 12 || isGenericRfc(rfc)) return
   const known = await findByRfc(rfc).catch(() => null)
   if (!known || normRfc(form.tax_id) !== rfc) return
   Object.assign(form, {
@@ -323,7 +344,7 @@ async function onRfc(value) {
 
 function send() {
   if (props.mode === 'timbrar') return stamp(props.name, form, ctx.value)
-  if (props.mode === 'corregir') return correct(props.name, form)
+  if (props.mode === 'corregir') return correct(props.name, form, ctx.value)
   if (props.mode === 'cancelar') return cancelInvoice(props.name, motive.value)
   return resend(props.name, email.value)
 }
@@ -354,10 +375,22 @@ async function submit() {
       e,
       __('It could not be done. Try again.', null, CTX),
     )
+    // A correction can fail after its corrected invoice was issued: the ticket knows where it stands.
+    if (props.mode === 'corregir') emit('reload')
   } finally {
     busy.value = false
   }
 }
+
+// The ticket read again shows a correction under way: what can be asked of it is on the ticket, not in this form.
+watch(
+  () => props.cfdi?.correccion?.etapa,
+  (stage) => {
+    if (!stage || !props.open || props.mode !== 'corregir') return
+    if (error.value) toast.error(error.value)
+    emit('update:open', false)
+  },
+)
 
 watch(
   () => [props.open, props.name],

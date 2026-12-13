@@ -653,6 +653,7 @@
         :cfdi="doc?.cfdi || null"
         @mode="(mode) => (factura.mode = mode)"
         @done="reload"
+        @reload="reload"
       />
     </template>
   </div>

@@ -128,9 +128,17 @@ export function problems(form, ctx) {
 
 export const hasProblems = (found) => Object.values(found).some(Boolean)
 
-function receptor(form) {
+/** The customer the receptor's data belongs to. A generic RFC is nobody's: when the RFC goes to one or leaves one, the server finds or creates the customer of the typed data, and the customer the sale had keeps its own. */
+export function customerFor(form, ctx) {
+  const typed = normRfc(form.tax_id)
+  const had = normRfc(ctx?.receptor?.tax_id)
+  if (typed !== had && (GENERIC.has(typed) || GENERIC.has(had))) return null
+  return form.customer || null
+}
+
+function receptor(form, ctx) {
   return {
-    customer: form.customer || null,
+    customer: customerFor(form, ctx),
     customer_name: String(form.customer_name || '').trim(),
     tax_id: normRfc(form.tax_id),
     tax_regime: form.tax_regime || null,
@@ -139,6 +147,29 @@ function receptor(form) {
     mx_payment_mode: form.mx_payment_mode || null,
   }
 }
+
+/** What cancelling with this reason does to the sale, as the fiscal app says (`alcance`); '' when it does not say. */
+export function cancelConsequence(reason) {
+  if (reason?.alcance === 'venta')
+    return t(
+      'The sale is cancelled too: its goods go back to stock and its books are reversed.',
+    )
+  if (reason?.alcance === 'timbre')
+    return t(
+      'Only the invoice is cancelled in the SAT. The sale stays recorded, with its stock and its books.',
+    )
+  return ''
+}
+
+/** The cancel button says all it cancels. */
+export function cancelLabel(reason) {
+  return reason?.alcance === 'venta'
+    ? t('Cancel the invoice and the sale')
+    : t('Cancel the invoice')
+}
+
+/** A generic RFC has no customer of its own to look up. */
+export const isGenericRfc = (rfc) => GENERIC.has(normRfc(rfc))
 
 /** What a correction in progress lets the person ask for. */
 export function correctionActions(correction) {
@@ -155,8 +186,8 @@ export function correctionActions(correction) {
 export const loadContext = (name) => call(`${API}acciones`, { name })
 export const findByRfc = (rfc) =>
   call(`${API}receptor_por_rfc`, { rfc: normRfc(rfc) })
-export const correct = (name, form) =>
-  call(`${API}corregir`, { name, ...receptor(form) })
+export const correct = (name, form, ctx) =>
+  call(`${API}corregir`, { name, ...receptor(form, ctx) })
 export const continueCorrection = (name) =>
   call(`${API}continuar_correccion`, { name })
 export const undoCorrection = (name) =>
@@ -172,7 +203,7 @@ export const resend = (name, email) =>
 export function stamp(name, form, ctx) {
   return call(STAMP, {
     invoice_name: name,
-    ...receptor(form),
+    ...receptor(form, ctx),
     mx_payment_option: ctx?.pago?.option || null,
     mx_return_relationship: ctx?.relacion
       ? form.mx_return_relationship || null
