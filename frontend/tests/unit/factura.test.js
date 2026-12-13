@@ -288,6 +288,11 @@ describe('factura', () => {
       ).toBe('CUST-9')
     })
 
+    it('takes a generic RFC as its own when it had none', () => {
+      expect(customerFor(typed('XAXX010101000'), had(''))).toBe('CUST-1')
+      expect(customerFor(typed('FPU180429TM6'), had(null))).toBe('CUST-1')
+    })
+
     it('is left to the server when the RFC goes to a generic one or leaves one', () => {
       // the shared walk-in customer must not take the typed RFC, nor a real customer the generic one
       expect(

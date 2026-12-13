@@ -128,11 +128,12 @@ export function problems(form, ctx) {
 
 export const hasProblems = (found) => Object.values(found).some(Boolean)
 
-/** The customer the receptor's data belongs to. A generic RFC is nobody's: when the RFC goes to one or leaves one, the server finds or creates the customer of the typed data, and the customer the sale had keeps its own. */
+/** The customer the receptor's data belongs to. A generic RFC is nobody's: when the RFC leaves one, or a customer with an RFC of its own goes to one, the server finds or creates the customer of the typed data and the customer the sale had keeps its own. A customer with no RFC yet takes what is typed. */
 export function customerFor(form, ctx) {
   const typed = normRfc(form.tax_id)
   const had = normRfc(ctx?.receptor?.tax_id)
-  if (typed !== had && (GENERIC.has(typed) || GENERIC.has(had))) return null
+  if (had && typed !== had && (GENERIC.has(typed) || GENERIC.has(had)))
+    return null
   return form.customer || null
 }
 
