@@ -31,7 +31,8 @@ class CRMChannelMessage(Document):
 
 		if self.flags.get("crm_channel_service") is not WRITE_TOKEN:
 			frappe.throw(
-				frappe._("Channel messages are written by the channel broker."), frappe.PermissionError
+				frappe._("Channel messages are recorded by the system and cannot be entered by hand."),
+				frappe.PermissionError,
 			)
 
 	def on_trash(self):

@@ -88,7 +88,9 @@ def validate_context(value, source_key):
 		frappe.throw(_("Unsupported source evidence version."))
 	mode = _choice(value.get("mode"), ("manual_source", "automatic", "manager_reprocess"), _("capture mode"))
 	kind = _choice(value.get("source_kind"), tuple(KINDS), _("source kind"))
-	provider = _choice(value.get("provider"), ("Messenger", "Instagram"), _("provider"))
+	provider = _choice(
+		value.get("provider"), ("Messenger", "Instagram"), _("provider", context="Source evidence")
+	)
 	if KINDS[kind] != provider:
 		frappe.throw(_("Source kind does not belong to this provider."))
 	identity = _text(value.get("source_identity"), _("Source identity"), 500, required=True)

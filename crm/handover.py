@@ -318,7 +318,7 @@ def _due_words(value) -> str:
 	day = getdate(value)
 	today = getdate(nowdate())
 	if day < today:
-		return _("Overdue since {0}").format(frappe.utils.format_date(day, "d MMM"))
+		return _("Overdue since {0}", context="Handover").format(frappe.utils.format_date(day, "d MMM"))
 	return _("Due today")
 
 
@@ -330,7 +330,7 @@ def _when_words(value) -> str:
 		return _("today at {0}").format(clock)
 	if moment.date() == getdate(add_days(nowdate(), -1)):
 		return _("yesterday at {0}").format(clock)
-	return _("{0} at {1}").format(frappe.utils.format_date(moment.date(), "d MMM"), clock)
+	return _("{0} at {1}", context="Handover").format(frappe.utils.format_date(moment.date(), "d MMM"), clock)
 
 
 def _clock(value) -> str:

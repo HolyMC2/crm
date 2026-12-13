@@ -59700,3 +59700,2134 @@ msgstr "1 factura global necesita tu revisión"
 #: frontend/src/composables/useHoy.js
 msgid "{0} global invoices need your review"
 msgstr "{0} facturas globales necesitan tu revisión"
+
+#: crm/api/activities.py
+msgid "Unsupported activity document type"
+msgstr "Ese tipo de documento no admite actividades"
+
+#: crm/api/assignment_rule.py
+msgid "You cannot configure assignment for this document type."
+msgstr "No puedes configurar la asignación para este tipo de documento."
+
+#: crm/api/assignment_rule.py
+msgid "An assignment rule name is required."
+msgstr "Falta el nombre de la regla de asignación."
+
+#: crm/api/automation.py
+msgid "Unsupported queue view."
+msgstr "Esa vista de la cola no existe."
+
+#: crm/api/automation.py
+msgid "Invalid page cursor."
+msgstr "La página que pediste no es válida. Vuelve a cargar la lista."
+
+#: crm/api/automation.py
+msgid "The exact customer account is unavailable or disabled."
+msgstr "Esa cuenta del canal no está disponible o está desactivada."
+
+#: crm/api/automation.py
+msgid "Customer automation is not ready for {0}."
+msgstr "La automatización para clientes aún no está lista para {0}."
+
+#: crm/api/automation_departments.py
+msgid "Choose a supported department."
+msgstr "Elige un departamento de la lista."
+
+#: crm/api/automation_departments.py
+msgid "This department handles internal requests, not customer conversations."
+msgstr "Este departamento atiende solicitudes internas, no conversaciones con clientes."
+
+#: crm/api/automation_departments.py
+msgid "No role for this department is installed on this site."
+msgstr "Este sitio no tiene instalado ningún rol para ese departamento."
+
+#: crm/api/automation_policy.py
+msgid "Use the automation policy actions."
+msgstr "Usa las acciones de la política de automatización."
+
+#: crm/api/automation_policy.py
+msgid "Unsupported customer conversation provider."
+msgstr "Ese canal de conversación con clientes no está disponible."
+
+#: crm/api/automation_policy.py
+msgid "Cooldown must be between 0 and {0} minutes."
+msgstr "La pausa entre respuestas debe estar entre 0 y {0} minutos."
+
+#: crm/api/automation_policy.py
+msgid "Invalid automation policy state."
+msgstr "El estado de la política de automatización no es válido."
+
+#: crm/api/automation_policy.py
+msgid "Published automation identity is immutable."
+msgstr "La cuenta y el canal de una automatización publicada no se pueden cambiar."
+
+#: crm/api/automation_policy.py
+msgid "Only a published policy owns an account route."
+msgstr "Solo una política publicada puede atender una cuenta."
+
+#: crm/api/automation_policy.py
+msgid "Automation policy is too large."
+msgstr "La política de automatización es demasiado grande."
+
+#: crm/api/automation_policy.py
+msgid "Automation policy contains unsupported fields."
+msgstr "La política de automatización trae datos que no se admiten."
+
+#: crm/api/automation_policy.py
+msgid "Pause the published policy before editing it."
+msgstr "Pausa la política publicada antes de editarla."
+
+#: crm/api/automation_policy.py
+msgid "Enable {0}.{1} after reviewing automation."
+msgstr "Activa {0}.{1} después de revisar la automatización."
+
+#: crm/api/automation_policy.py
+msgid "Install the Doco bot platform before automating customer accounts."
+msgstr "Instala la plataforma de asistentes de Doco antes de automatizar cuentas de clientes."
+
+#: crm/api/automation_policy.py
+msgid "Create and activate a customer bot connection for this exact account."
+msgstr "Crea y activa una conexión del asistente para clientes en esta misma cuenta."
+
+#: crm/api/automation_policy.py
+msgid "The account's bot must be a customer bot."
+msgstr "El asistente de la cuenta debe ser un asistente para clientes."
+
+#: crm/api/automation_policy.py
+msgid "Activate the reviewed bot connection for this account first."
+msgstr "Primero activa la conexión del asistente ya revisada para esta cuenta."
+
+#: crm/api/automation_policy.py
+msgid "Customer automation readiness could not be verified."
+msgstr "No se pudo comprobar si la automatización para clientes está lista."
+
+#: crm/api/automation_policy.py
+msgid "The Chatflow cannot be used for automatic starts."
+msgstr "Ese flujo de chat no puede iniciar conversaciones por su cuenta."
+
+#: crm/api/automation_policy.py
+msgid "The flow and the account's bot must use the same dedicated execution User."
+msgstr "El flujo y el asistente de la cuenta deben usar el mismo usuario dedicado."
+
+#: crm/api/automation_policy.py
+msgid "Another published policy already owns this account. Pause it first."
+msgstr "Otra política publicada ya atiende esta cuenta. Páusala primero."
+
+#: crm/api/automation_policy.py
+msgid "This policy is already published."
+msgstr "Esta política ya está publicada."
+
+#: crm/api/automation_policy.py
+msgid "The account, bot or flow changed. Review the policy again."
+msgstr "Cambió la cuenta, el asistente o el flujo. Revisa la política de nuevo."
+
+#: crm/api/automation_workspace.py
+msgid "Choose a valid CRM return page."
+msgstr "Elige una página válida a la cual volver."
+
+#: crm/api/automation_workspace.py
+msgid "Choose a CRM source record."
+msgstr "Elige el registro de origen."
+
+#: crm/api/automation_workspace.py
+msgid "Sign in to open automations."
+msgstr "Inicia sesión para abrir las automatizaciones."
+
+#: crm/api/automation_workspace.py
+msgid "A sales manager must configure sales automations."
+msgstr "Las automatizaciones de ventas las configura un gerente de ventas."
+
+#: crm/api/automatizaciones.py
+msgid "Acciones: {0}"
+msgstr "Acciones: {0}"
+
+#: crm/api/automatizaciones.py
+msgid "Solo el dueño puede cambiar las automatizaciones."
+msgstr "Solo el dueño puede cambiar las automatizaciones."
+
+#: crm/api/automatizaciones.py
+msgid "Los datos no se pudieron leer. Vuelve a intentarlo."
+msgstr "Los datos no se pudieron leer. Vuelve a intentarlo."
+
+#: crm/api/automatizaciones.py
+msgid "Ese tipo de documento no existe."
+msgstr "Ese tipo de documento no existe."
+
+#: crm/api/automatizaciones.py
+msgid "Ese tipo de documento no se puede usar aquí."
+msgstr "Ese tipo de documento no se puede usar aquí."
+
+#: crm/api/automatizaciones.py
+msgid "Elige un campo de la lista."
+msgstr "Elige un campo de la lista."
+
+#: crm/api/automatizaciones.py
+msgid "Ese campo no existe en {0}."
+msgstr "Ese campo no existe en {0}."
+
+#: crm/api/automatizaciones.py
+msgid "El valor es demasiado largo."
+msgstr "El valor es demasiado largo."
+
+#: crm/api/automatizaciones.py
+msgid "Elige sí o no."
+msgstr "Elige sí o no."
+
+#: crm/api/automatizaciones.py
+msgid "Escribe un número entero."
+msgstr "Escribe un número entero."
+
+#: crm/api/automatizaciones.py
+msgid "Escribe un número."
+msgstr "Escribe un número."
+
+#: crm/api/automatizaciones.py
+msgid "Escribe el valor de la condición."
+msgstr "Escribe el valor de la condición."
+
+#: crm/api/automatizaciones.py
+msgid "Elige uno de los valores de la lista."
+msgstr "Elige uno de los valores de la lista."
+
+#: crm/api/automatizaciones.py
+msgid "No encontramos «{0}»."
+msgstr "No encontramos «{0}»."
+
+#: crm/api/automatizaciones.py
+msgid "El valor no es válido."
+msgstr "El valor no es válido."
+
+#: crm/api/automatizaciones.py
+msgid "Solo el dueño ve los avisos del sistema."
+msgstr "Solo el dueño ve los avisos del sistema."
+
+#: crm/api/automatizaciones.py
+msgid "Elige cuándo se manda el aviso."
+msgstr "Elige cuándo se manda el aviso."
+
+#: crm/api/automatizaciones.py
+msgid "{0} no se confirman ni se cancelan."
+msgstr "{0} no se confirman ni se cancelan."
+
+#: crm/api/automatizaciones.py
+msgid "Elige por dónde llega: correo o aviso en Muelle."
+msgstr "Elige por dónde llega: correo o aviso en Muelle."
+
+#: crm/api/automatizaciones.py
+msgid "Escribe el título del aviso."
+msgstr "Escribe el título del aviso."
+
+#: crm/api/automatizaciones.py
+msgid "El texto es demasiado largo."
+msgstr "El texto es demasiado largo."
+
+#: crm/api/automatizaciones.py
+msgid "Elige entre 0 y {0} días."
+msgstr "Elige entre 0 y {0} días."
+
+#: crm/api/automatizaciones.py
+msgid "Elige a quién le llega."
+msgstr "Elige a quién le llega."
+
+#: crm/api/automatizaciones.py
+msgid "Ese equipo no existe."
+msgstr "Ese equipo no existe."
+
+#: crm/api/automatizaciones.py
+msgid "Ese campo no tiene un correo."
+msgstr "Ese campo no tiene un correo."
+
+#: crm/api/automatizaciones.py
+msgid "Elige a quién le llega el aviso."
+msgstr "Elige a quién le llega el aviso."
+
+#: crm/api/automatizaciones.py
+msgid "El título es demasiado largo con esos campos. Quita alguno."
+msgstr "El título es demasiado largo con esos campos. Quita alguno."
+
+#: crm/api/automatizaciones.py
+msgid "Solo el dueño ve las reglas de asignación."
+msgstr "Solo el dueño ve las reglas de asignación."
+
+#: crm/api/automatizaciones.py
+msgid "Los pendientes no se reparten con una regla."
+msgstr "Los pendientes no se reparten con una regla."
+
+#: crm/api/automatizaciones.py
+msgid "Elige cómo se reparten."
+msgstr "Elige cómo se reparten."
+
+#: crm/api/automatizaciones.py
+msgid "Elige a las personas."
+msgstr "Elige a las personas."
+
+#: crm/api/automatizaciones.py
+msgid "{0} no puede recibir documentos."
+msgstr "{0} no puede recibir documentos."
+
+#: crm/api/automatizaciones.py
+msgid "Ese campo no nombra a una persona."
+msgstr "Ese campo no nombra a una persona."
+
+#: crm/api/automatizaciones.py
+msgid "Elige al menos a una persona."
+msgstr "Elige al menos a una persona."
+
+#: crm/api/automatizaciones.py
+msgid "Este sistema no puede repetir documentos."
+msgstr "Este sistema no puede repetir documentos."
+
+#: crm/api/automatizaciones.py
+msgid "{0} todavía no se pueden repetir. El dueño puede permitirlo."
+msgstr "{0} todavía no se pueden repetir. El dueño puede permitirlo."
+
+#: crm/api/automatizaciones.py
+msgid "Tu usuario no puede programar repeticiones. Pídelo al encargado."
+msgstr "Tu usuario no puede programar repeticiones. Pídelo al encargado."
+
+#: crm/api/automatizaciones.py
+msgid "Un documento cancelado no se repite."
+msgstr "Un documento cancelado no se repite."
+
+#: crm/api/automatizaciones.py
+msgid "Confirma {0} antes de repetirla."
+msgstr "Confirma {0} antes de repetirla."
+
+#: crm/api/automatizaciones.py
+msgid "Confirma {0} antes de repetirlo."
+msgstr "Confirma {0} antes de repetirlo."
+
+#: crm/api/automatizaciones.py
+msgid "Tu usuario no puede cambiar este documento."
+msgstr "Tu usuario no puede cambiar este documento."
+
+#: crm/api/automatizaciones.py
+msgid "Elige cada cuánto se repite."
+msgstr "Elige cada cuánto se repite."
+
+#: crm/api/automatizaciones.py
+msgid "La repetición no puede empezar antes de hoy."
+msgstr "La repetición no puede empezar antes de hoy."
+
+#: crm/api/automatizaciones.py
+msgid "La fecha de fin debe ser después del inicio."
+msgstr "La fecha de fin debe ser después del inicio."
+
+#: crm/api/automatizaciones.py
+msgid "Tu usuario no tiene correo para avisarte."
+msgstr "Tu usuario no tiene correo para avisarte."
+
+#: crm/api/automatizaciones.py
+msgid "Se creó una copia nueva de {0}."
+msgstr "Se creó una copia nueva de {0}."
+
+#: crm/api/automatizaciones.py
+msgid "Este documento ya se repite. Quita la repetición antes de poner otra."
+msgstr "Este documento ya se repite. Quita la repetición antes de poner otra."
+
+#: crm/api/automatizaciones.py
+msgid "Ya no se repite."
+msgstr "Ya no se repite."
+
+#: crm/api/automatizaciones.py
+msgid "Tu usuario no ve las repeticiones. Pídelo al encargado."
+msgstr "Tu usuario no ve las repeticiones. Pídelo al encargado."
+
+#: crm/api/automatizaciones.py
+msgid "Este tipo de documento se cambia desde su propia definición."
+msgstr "Este tipo de documento se cambia desde su propia definición."
+
+#: crm/api/automatizaciones.py
+msgid "Este tipo de documento no se puede repetir."
+msgstr "Este tipo de documento no se puede repetir."
+
+#: crm/api/automatizaciones.py
+msgid "Listo: {0} ya se pueden repetir."
+msgstr "Listo: {0} ya se pueden repetir."
+
+#: crm/api/automatizaciones.py
+msgid "Documentos"
+msgstr "Documentos"
+
+#: crm/api/automatizaciones.py
+msgid "Tu usuario ya no puede abrir este documento."
+msgstr "Tu usuario ya no puede abrir este documento."
+
+#: crm/api/automatizaciones.py
+msgid "Este documento no pasa por aprobación."
+msgstr "Este documento no pasa por aprobación."
+
+#: crm/api/automatizaciones.py
+msgid "Esto se decide en {0}."
+msgstr "Esto se decide en {0}."
+
+#: crm/api/automatizaciones.py
+msgid "Lo decide: {0}."
+msgstr "Lo decide: {0}."
+
+#: crm/api/automatizaciones.py
+msgid "Ya no puedes hacer «{0}» en este documento."
+msgstr "Ya no puedes hacer «{0}» en este documento."
+
+#: crm/api/automatizaciones.py
+msgid "Listo."
+msgstr "Listo."
+
+#: crm/api/automatizaciones.py
+msgid "Listo: quedó en «{0}»."
+msgstr "Listo: quedó en «{0}»."
+
+#: crm/api/bancos.py
+msgid "No tienes acceso a esta empresa."
+msgstr "No tienes acceso a esta empresa."
+
+#: crm/api/bancos.py
+msgid "Elige una cuenta, no un grupo."
+msgstr "Elige una cuenta, no un grupo."
+
+#: crm/api/bancos.py
+msgid "No encontramos esa cuenta."
+msgstr "No encontramos esa cuenta."
+
+#: crm/api/bancos.py
+msgid "Este movimiento no está confirmado."
+msgstr "Este movimiento no está confirmado."
+
+#: crm/api/bancos.py
+msgid "Solo se concilian pagos o pólizas existentes."
+msgstr "Solo se concilian pagos o pólizas existentes."
+
+#: crm/api/bancos.py
+msgid "Elige una factura de cliente o de proveedor."
+msgstr "Elige una factura de cliente o de proveedor."
+
+#: crm/api/bancos.py
+msgid "Ya hay un cobro o pago en borrador para este movimiento: confírmalo o revísalo."
+msgstr "Ya hay un cobro o pago en borrador para este movimiento: confírmalo o revísalo."
+
+#: crm/api/bancos.py
+msgid "Esa factura ya no está abierta por este importe. Actualiza y revisa de nuevo."
+msgstr "Esa factura ya no está abierta por este importe. Actualiza y revisa de nuevo."
+
+#: crm/api/bancos.py
+msgid "Ese cobro no es el borrador de este movimiento."
+msgstr "Ese cobro no es el borrador de este movimiento."
+
+#: crm/api/bancos.py
+msgid "Pide a tu encargado acceso al catálogo de cuentas."
+msgstr "Pide a tu encargado acceso al catálogo de cuentas."
+
+#: crm/api/bancos.py
+msgid "Pide a tu encargado acceso a los saldos contables."
+msgstr "Pide a tu encargado acceso a los saldos contables."
+
+#: crm/api/bancos.py
+msgid "Solo se agregan cuentas dentro de un grupo."
+msgstr "Solo se agregan cuentas dentro de un grupo."
+
+#: crm/api/bancos.py
+msgid "Escribe el nombre de la cuenta."
+msgstr "Escribe el nombre de la cuenta."
+
+#: crm/api/catalog_commerce.py
+msgid "Invalid catalog selection."
+msgstr "La selección del catálogo no es válida."
+
+#: crm/api/catalog_commerce.py
+msgid "Invalid catalog message type."
+msgstr "Ese tipo de mensaje de catálogo no es válido."
+
+#: crm/api/catalog_commerce.py
+msgid "Catalog message text is too long."
+msgstr "El texto del mensaje de catálogo es demasiado largo."
+
+#: crm/api/catalog_commerce.py
+msgid "Catalog commerce is not configured on this site."
+msgstr "La venta por catálogo no está configurada en este sitio."
+
+#: crm/api/catalog_commerce.py
+msgid "Catalog messages are available only in supported WhatsApp conversations."
+msgstr "Los mensajes de catálogo solo están disponibles en conversaciones de WhatsApp compatibles."
+
+#: crm/api/catalog_commerce.py
+msgid "Product selection is too large."
+msgstr "Elegiste demasiados productos."
+
+#: crm/api/catalog_commerce.py
+msgid "Choose a supported WhatsApp conversation."
+msgstr "Elige una conversación de WhatsApp compatible."
+
+#: crm/api/conversations.py
+msgid "Not permitted to access this conversation."
+msgstr "No tienes permiso para ver esta conversación."
+
+#: crm/api/conversations.py
+msgid "Conversation changed. Reload it before retrying."
+msgstr "La conversación cambió. Vuelve a cargarla antes de reintentar."
+
+#: crm/api/conversations.py
+msgid "Invalid conversation command."
+msgstr "Esa acción de la conversación no es válida."
+
+#: crm/api/conversations.py
+msgid "An exact provider account and peer are required."
+msgstr "Faltan la cuenta del canal y el destinatario."
+
+#: crm/api/conversations.py
+msgid "Invalid conversation identity."
+msgstr "Los datos que identifican la conversación no son válidos."
+
+#: crm/api/conversations.py
+msgid "Invalid conversation lock timeout."
+msgstr "El tiempo de espera de la conversación no es válido."
+
+#: crm/api/conversations.py
+msgid "Conversation dispatch requires its control fence."
+msgstr "Para enviar en esta conversación hace falta tener su control."
+
+#: crm/api/conversations.py
+msgid "A current conversation generation is required."
+msgstr "Falta la versión actual de la conversación. Vuelve a cargarla."
+
+#: crm/api/conversations.py
+msgid "Command ID was already used for different input."
+msgstr "Esa solicitud ya se usó con otros datos."
+
+#: crm/api/conversations.py
+msgid "Unsupported conversation control action."
+msgstr "Esa acción de control de la conversación no existe."
+
+#: crm/api/conversations.py
+msgid "Only transfer accepts a target owner."
+msgstr "Solo al transferir se elige a un nuevo responsable."
+
+#: crm/api/conversations.py
+msgid "An eligible target owner is required."
+msgstr "Elige a un responsable que pueda atender la conversación."
+
+#: crm/api/conversations.py
+msgid "This record type cannot be linked to customer conversations."
+msgstr "Este tipo de registro no se puede vincular a conversaciones con clientes."
+
+#: crm/api/conversations.py
+msgid "This record is not linked to the conversation."
+msgstr "Este registro no está vinculado a la conversación."
+
+#: crm/api/conversations.py
+msgid "A conversation can link at most {0} records."
+msgstr "Una conversación admite hasta {0} registros vinculados."
+
+#: crm/api/conversations.py
+msgid "Invalid automation state."
+msgstr "El estado de la automatización no es válido."
+
+#: crm/api/conversations.py
+msgid "Unsupported provider control observation."
+msgstr "Ese aviso de control del canal no se admite."
+
+#: crm/api/doc.py
+msgid "Assignees must be a list of user IDs"
+msgstr "Los responsables deben ser una lista de usuarios"
+
+#: crm/api/documentos.py
+msgid "{0} is not a filter of {1}."
+msgstr "{0} no es un filtro de {1}."
+
+#: crm/api/documentos.py
+msgid "Standard"
+msgstr "Estándar"
+
+#: crm/api/documentos_ventas.py
+msgid "Mercado Libre"
+msgstr "Mercado Libre"
+
+#: crm/api/effective_settings.py
+msgid "Choose a valid pipeline and company scope."
+msgstr "Elige un embudo y una empresa válidos."
+
+#: crm/api/effective_settings.py
+msgid "This company scope is unavailable."
+msgstr "Esa empresa no está disponible."
+
+#: crm/api/flow_messages.py
+msgid "This WhatsApp Flow has no screens."
+msgstr "Este flujo de WhatsApp no tiene pantallas."
+
+#: crm/api/impresion.py
+msgid "Este formato está dañado: no se pudo armar la vista previa."
+msgstr "Este formato está dañado: no se pudo armar la vista previa."
+
+#: crm/api/impresion.py
+msgid "Solo el dueño (administrador del sistema) puede cambiar los formatos de impresión."
+msgstr "Solo el dueño (administrador del sistema) puede cambiar los formatos de impresión."
+
+#: crm/api/impresion.py
+msgid "Ese formato de impresión ya no existe."
+msgstr "Ese formato de impresión ya no existe."
+
+#: crm/api/impresion.py
+msgid "falta cerrar un bloque ({% endif %} o {% endfor %})"
+msgstr "falta cerrar un bloque ({% endif %} o {% endfor %})"
+
+#: crm/api/impresion.py
+msgid "la etiqueta «{0}» no existe o le falta su inicio"
+msgstr "la etiqueta «{0}» no existe o le falta su inicio"
+
+#: crm/api/impresion.py
+msgid "el filtro «{0}» no existe"
+msgstr "el filtro «{0}» no existe"
+
+#: crm/api/impresion.py
+msgid "hay un error de escritura ({0})"
+msgstr "hay un error de escritura ({0})"
+
+#: crm/api/impresion.py
+msgid "«{0}» no existe en este documento"
+msgstr "«{0}» no existe en este documento"
+
+#: crm/api/impresion.py
+msgid "no tienes permiso para imprimir este documento"
+msgstr "no tienes permiso para imprimir este documento"
+
+#: crm/api/impresion.py
+msgid "no se pudo mostrar ({0})"
+msgstr "no se pudo mostrar ({0})"
+
+#: crm/api/impresion.py
+msgid "Línea {0}: {1}."
+msgstr "Línea {0}: {1}."
+
+#: crm/api/impresion.py
+msgid "La plantilla falla: {0}."
+msgstr "La plantilla falla: {0}."
+
+#: crm/api/impresion.py
+msgid "Ese documento ya no existe."
+msgstr "Ese documento ya no existe."
+
+#: crm/api/impresion.py
+msgid "Ese formato está apagado; elige otro."
+msgstr "Ese formato está apagado; elige otro."
+
+#: crm/api/impresion.py
+msgid "No tienes permiso para imprimir este documento."
+msgstr "No tienes permiso para imprimir este documento."
+
+#: crm/api/impresion.py
+msgid "Le falta su diseño en Print Designer; ábrelo ahí y guárdalo."
+msgstr "Le falta su diseño en Print Designer; ábrelo ahí y guárdalo."
+
+#: crm/api/impresion.py
+msgid "Este formato no tiene plantilla para mostrar."
+msgstr "Este formato no tiene plantilla para mostrar."
+
+#: crm/api/impresion.py
+msgid "Estándar"
+msgstr "Estándar"
+
+#: crm/api/impresion.py
+msgid "Ese formato es de otro tipo de documento."
+msgstr "Ese formato es de otro tipo de documento."
+
+#: crm/api/impresion.py
+msgid "Ese formato está apagado; enciéndelo antes de usarlo."
+msgstr "Ese formato está apagado; enciéndelo antes de usarlo."
+
+#: crm/api/impresion.py
+msgid "Duplica el formato para editarlo."
+msgstr "Duplica el formato para editarlo."
+
+#: crm/api/impresion.py
+msgid "Este formato se edita en Print Designer, en la computadora."
+msgstr "Este formato se edita en Print Designer, en la computadora."
+
+#: crm/api/impresion.py
+msgid "Este formato no es de código; duplícalo como plantilla para editarlo aquí."
+msgstr "Este formato no es de código; duplícalo como plantilla para editarlo aquí."
+
+#: crm/api/impresion.py
+msgid "Alguien más cambió este formato mientras lo editabas. Vuelve a abrirlo."
+msgstr "Alguien más cambió este formato mientras lo editabas. Vuelve a abrirlo."
+
+#: crm/api/impresion.py
+msgid "Escribe el nombre del formato nuevo."
+msgstr "Escribe el nombre del formato nuevo."
+
+#: crm/api/impresion.py
+msgid "Ya hay un formato con ese nombre."
+msgstr "Ya hay un formato con ese nombre."
+
+#: crm/api/impresion.py
+msgid "el código (+{0} −{1} líneas)"
+msgstr "el código (+{0} −{1} líneas)"
+
+#: crm/api/impresion.py
+msgid "Cambió el formato"
+msgstr "Cambió el formato"
+
+#: crm/api/impresion.py
+msgid "Cambió {0}"
+msgstr "Cambió {0}"
+
+#: crm/api/impresion.py
+msgid "Cambió {0} y {1}"
+msgstr "Cambió {0} y {1}"
+
+#: crm/api/inquiries.py
+msgid "You do not have permission for this inquiry or lead."
+msgstr "No tienes permiso para esta consulta o prospecto."
+
+#: crm/api/inquiries.py
+msgid "The inquiry or lead is unavailable."
+msgstr "La consulta o el prospecto no está disponible."
+
+#: crm/api/inquiries.py
+msgid "The inquiry operation could not be completed. Please retry."
+msgstr "No se pudo completar la operación de la consulta. Inténtalo de nuevo."
+
+#: crm/api/inquiries.py
+msgid "An enabled CRM user is required."
+msgstr "Hace falta un usuario activo del CRM."
+
+#: crm/api/inquiries.py
+msgid "Native inquiries are not installed yet. Ask an administrator to complete the CRM upgrade."
+msgstr "Las consultas aún no están instaladas. Pide a un administrador que termine la actualización del CRM."
+
+#: crm/api/inquiries.py
+msgid "{0} must be text."
+msgstr "{0} debe ser texto."
+
+#: crm/api/inquiries.py
+msgid "{0} is required and must be at most {1} characters."
+msgstr "Falta {0}; admite hasta {1} caracteres."
+
+#: crm/api/inquiries.py
+msgid "{0} must be at most {1} characters."
+msgstr "{0} admite hasta {1} caracteres."
+
+#: crm/api/inquiries.py
+msgid "{0} contains unsupported control characters."
+msgstr "{0} tiene caracteres que no se admiten."
+
+#: crm/api/inquiries.py
+msgid "{0} contains unsupported fields or is not an object."
+msgstr "{0} trae datos que no se admiten o no tiene el formato esperado."
+
+#: crm/api/inquiries.py
+msgid "Choose a valid {0}."
+msgstr "Elige una opción válida para {0}."
+
+#: crm/api/inquiries.py
+msgid "Source URL"
+msgstr "Enlace de origen"
+
+#: crm/api/inquiries.py
+msgid "Source URL must be an HTTP or HTTPS URL without embedded credentials."
+msgstr "El enlace de origen debe empezar con http o https y no llevar usuario ni contraseña."
+
+#: crm/api/inquiries.py
+msgid "Display name"
+msgstr "Nombre para mostrar"
+
+#: crm/api/inquiries.py
+msgid "person role"
+msgstr "rol de la persona"
+
+#: crm/api/inquiries.py
+msgid "Enter one valid email address."
+msgstr "Escribe un correo válido."
+
+#: crm/api/inquiries.py
+msgid "Inquiry"
+msgstr "Consulta"
+
+#: crm/api/inquiries.py
+msgid "An inquiry may contain at most {0} people."
+msgstr "Una consulta admite hasta {0} personas."
+
+#: crm/api/inquiries.py
+msgid "source type"
+msgstr "tipo de origen"
+
+#: crm/api/inquiries.py
+msgid "Source text"
+msgstr "Texto de origen"
+
+#: crm/api/inquiries.py
+msgid "Request ID"
+msgstr "Identificador de la solicitud"
+
+#: crm/api/inquiries.py
+msgid "{0} must be a valid date and time."
+msgstr "{0} debe ser una fecha y hora válidas."
+
+#: crm/api/inquiries.py
+msgid "{0} is required."
+msgstr "Falta {0}."
+
+#: crm/api/inquiries.py
+msgid "Inquiry name"
+msgstr "Nombre de la consulta"
+
+#: crm/api/inquiries.py
+msgid "Modified timestamp"
+msgstr "Fecha de modificación"
+
+#: crm/api/inquiries.py
+msgid "This inquiry changed. Reload it and retry your changes."
+msgstr "Esta consulta cambió. Vuelve a cargarla y repite tus cambios."
+
+#: crm/api/inquiries.py
+msgid "Source key"
+msgstr "Clave de origen"
+
+#: crm/api/inquiries.py
+msgid "This request ID was already used with different inquiry content."
+msgstr "Ese identificador de solicitud ya se usó con otra consulta."
+
+#: crm/api/inquiries.py
+msgid "The inquiry could not be captured. Please retry."
+msgstr "No se pudo capturar la consulta. Inténtalo de nuevo."
+
+#: crm/api/inquiries.py
+msgid "Choose a valid page between 1 and 100 records."
+msgstr "Elige una página válida, de 1 a 100 registros."
+
+#: crm/api/inquiries.py
+msgid "status"
+msgstr "estado"
+
+#: crm/api/inquiries.py
+msgid "Assignee"
+msgstr "Responsable"
+
+#: crm/api/inquiries.py
+msgid "Changes"
+msgstr "Cambios"
+
+#: crm/api/inquiries.py
+msgid "Next action"
+msgstr "Siguiente acción"
+
+#: crm/api/inquiries.py
+msgid "The selected lead is unavailable or not permitted."
+msgstr "El prospecto elegido no está disponible o no tienes permiso para verlo."
+
+#: crm/api/inquiries.py
+msgid "Person key"
+msgstr "Clave de la persona"
+
+#: crm/api/inquiries.py
+msgid "Select a person from this inquiry."
+msgstr "Elige a una persona de esta consulta."
+
+#: crm/api/inquiries.py
+msgid "A referrer cannot be converted. Add or classify an interested person explicitly."
+msgstr "Quien recomienda no se convierte en prospecto. Agrega a una persona interesada o marca a alguien como interesado."
+
+#: crm/api/inquiries.py
+msgid "This person has already been linked to a different lead."
+msgstr "Esta persona ya está vinculada a otro prospecto."
+
+#: crm/api/inquiries.py
+msgid "Reopen this inquiry before converting a person."
+msgstr "Reabre esta consulta antes de convertir a una persona."
+
+#: crm/api/inquiries.py
+msgid "Upgrade the marketing app before creating inquiry leads so campaign enrollment stays disabled. You can still link an existing lead."
+msgstr "Actualiza la app de marketing antes de crear prospectos desde consultas, para que no entren solos a campañas. Mientras tanto puedes vincular un prospecto que ya exista."
+
+#: crm/api/masivo.py
+msgid "Cambiar campo"
+msgstr "Cambiar campo"
+
+#: crm/api/masivo.py
+msgid "Asignar"
+msgstr "Asignar"
+
+#: crm/api/masivo.py
+msgid "Etiquetar"
+msgstr "Etiquetar"
+
+#: crm/api/masivo.py
+msgid "Imprimir"
+msgstr "Imprimir"
+
+#: crm/api/masivo.py
+msgid "Exportar a Excel"
+msgstr "Exportar a Excel"
+
+#: crm/api/masivo.py
+msgid "Elige al menos un documento."
+msgstr "Elige al menos un documento."
+
+#: crm/api/masivo.py
+msgid "Puedes cambiar hasta {0} documentos a la vez; elige menos."
+msgstr "Puedes cambiar hasta {0} documentos a la vez; elige menos."
+
+#: crm/api/masivo.py
+msgid "«{0}» no puede quedar vacío."
+msgstr "«{0}» no puede quedar vacío."
+
+#: crm/api/masivo.py
+msgid "Esa fecha no se entiende; elígela en el calendario."
+msgstr "Esa fecha no se entiende; elígela en el calendario."
+
+#: crm/api/masivo.py
+msgid "Elige una de las opciones de «{0}»."
+msgstr "Elige una de las opciones de «{0}»."
+
+#: crm/api/masivo.py
+msgid "No encontré «{0}»; elígelo de la lista."
+msgstr "No encontré «{0}»; elígelo de la lista."
+
+#: crm/api/masivo.py
+msgid "Elige a quién asignar."
+msgstr "Elige a quién asignar."
+
+#: crm/api/masivo.py
+msgid "Esa persona no está en tu equipo."
+msgstr "Esa persona no está en tu equipo."
+
+#: crm/api/masivo.py
+msgid "Escribe la etiqueta."
+msgstr "Escribe la etiqueta."
+
+#: crm/api/masivo.py
+msgid "No tienes permiso para cambiar este documento."
+msgstr "No tienes permiso para cambiar este documento."
+
+#: crm/api/masivo.py
+msgid "Ya no existe."
+msgstr "Ya no existe."
+
+#: crm/api/masivo.py
+msgid "Alguien lo cambió al mismo tiempo; inténtalo de nuevo."
+msgstr "Alguien lo cambió al mismo tiempo; inténtalo de nuevo."
+
+#: crm/api/masivo.py
+msgid "No se pudo cambiar."
+msgstr "No se pudo cambiar."
+
+#: crm/api/masivo.py
+msgid "Está cancelado; ya no se cambia."
+msgstr "Está cancelado; ya no se cambia."
+
+#: crm/api/masivo.py
+msgid "Ya está confirmado; este campo solo cambia en borradores."
+msgstr "Ya está confirmado; este campo solo cambia en borradores."
+
+#: crm/api/masivo.py
+msgid "{0}: {1} → {2}"
+msgstr "{0}: {1} → {2}"
+
+#: crm/api/masivo.py
+msgid "vacío"
+msgstr "vacío"
+
+#: crm/api/masivo.py
+msgid "Asignado a {0}"
+msgstr "Asignado a {0}"
+
+#: crm/api/masivo.py
+msgid "Etiqueta «{0}»"
+msgstr "Etiqueta «{0}»"
+
+#: crm/api/masivo.py
+msgid "Ese campo no se puede cambiar en varios documentos a la vez."
+msgstr "Ese campo no se puede cambiar en varios documentos a la vez."
+
+#: crm/api/masivo.py
+msgid "Esa acción no existe."
+msgstr "Esa acción no existe."
+
+#: crm/api/masivo.py
+msgid "1 documento"
+msgstr "1 documento"
+
+#: crm/api/masivo.py
+msgid "{0} documentos"
+msgstr "{0} documentos"
+
+#: crm/api/masivo.py
+msgid "Cambiar {0} · {1}"
+msgstr "Cambiar {0} · {1}"
+
+#: crm/api/masivo.py
+msgid "Asignar a {0} · {1}"
+msgstr "Asignar a {0} · {1}"
+
+#: crm/api/masivo.py
+msgid "Etiquetar con {0} · {1}"
+msgstr "Etiquetar con {0} · {1}"
+
+#: crm/api/masivo.py
+msgid "Alguien lo cambió después; revísalo a mano."
+msgstr "Alguien lo cambió después; revísalo a mano."
+
+#: crm/api/masivo.py
+msgid "Ya está confirmado; no se cambia de vuelta solo."
+msgstr "Ya está confirmado; no se cambia de vuelta solo."
+
+#: crm/api/masivo.py
+msgid "Esto no se deshace solo."
+msgstr "Esto no se deshace solo."
+
+#: crm/api/masivo.py
+msgid "Ya no se puede deshacer: pasaron más de 24 horas o ya se deshizo."
+msgstr "Ya no se puede deshacer: pasaron más de 24 horas o ya se deshizo."
+
+#: crm/api/masivo.py
+msgid "Ese formato no es de estos documentos."
+msgstr "Ese formato no es de estos documentos."
+
+#: crm/api/outbox.py
+msgid "Not permitted to dispatch this reply."
+msgstr "No tienes permiso para enviar esta respuesta."
+
+#: crm/api/outbox.py
+msgid "Invalid outbound intent identity."
+msgstr "Los datos que identifican el envío no son válidos."
+
+#: crm/api/outbox.py
+msgid "Outbound intent identity and content are immutable."
+msgstr "El destinatario y el contenido de un envío no se pueden cambiar."
+
+#: crm/api/outbox.py
+msgid "Invalid outbound intent state."
+msgstr "El estado del envío no es válido."
+
+#: crm/api/outbox.py
+msgid "Invalid outbound state history."
+msgstr "El historial de estados del envío no es válido."
+
+#: crm/api/outbox.py
+msgid "Invalid outbound state transition."
+msgstr "El envío no puede pasar a ese estado."
+
+#: crm/api/outbox.py
+msgid "Invalid outbound claim attempt."
+msgstr "El intento de tomar el envío no es válido."
+
+#: crm/api/outbox.py
+msgid "Provider message identity is immutable."
+msgstr "El identificador del mensaje en el canal no se puede cambiar."
+
+#: crm/api/outbox.py
+msgid "Catalog"
+msgstr "Catálogo"
+
+#: crm/api/outbox.py
+msgid "Invalid outbound reason."
+msgstr "El motivo del envío no es válido."
+
+#: crm/api/outbox.py
+msgid "Reply is too large."
+msgstr "La respuesta es demasiado larga."
+
+#: crm/api/outbox.py
+msgid "This reply action requires plain text."
+msgstr "Esta respuesta solo admite texto sin formato."
+
+#: crm/api/outbox.py
+msgid "Enter a reply of at most {0} characters."
+msgstr "Escribe una respuesta de hasta {0} caracteres."
+
+#: crm/api/outbox.py
+msgid "Invalid reply content."
+msgstr "El contenido de la respuesta no es válido."
+
+#: crm/api/outbox.py
+msgid "Reply request ID was already used for different content."
+msgstr "Esa solicitud de respuesta ya se usó con otro contenido."
+
+#: crm/api/outbox.py
+msgid "This reply can no longer be cancelled."
+msgstr "Esta respuesta ya no se puede cancelar."
+
+#: crm/api/outbox.py
+msgid "This reply cannot be retried. Review its current status."
+msgstr "Esta respuesta no se puede reintentar. Revisa su estado actual."
+
+#: crm/api/outbox_bridge.py
+msgid "Mensaje no enviado"
+msgstr "Mensaje no enviado"
+
+#: crm/api/outbox_bridge.py
+msgid "{0} atiende esta conversación. Solicita el control para responder."
+msgstr "{0} atiende esta conversación. Solicita el control para responder."
+
+#: crm/api/outbox_bridge.py
+msgid "Otra persona"
+msgstr "Otra persona"
+
+#: crm/api/outbox_bridge.py
+msgid "El asistente atiende esta conversación. Toma el control para responder."
+msgstr "El asistente atiende esta conversación. Toma el control para responder."
+
+#: crm/api/outbox_bridge.py
+msgid "La conversación está en pausa. Toma el control para responder."
+msgstr "La conversación está en pausa. Toma el control para responder."
+
+#: crm/api/outbox_bridge.py
+msgid "La conversación está cerrada. Reábrela para responder."
+msgstr "La conversación está cerrada. Reábrela para responder."
+
+#: crm/api/outbox_bridge.py
+msgid "Esta conversación se atiende desde la app de WhatsApp Business."
+msgstr "Esta conversación se atiende desde la app de WhatsApp Business."
+
+#: crm/api/outbox_bridge.py
+msgid "Pasaron más de 24 horas desde el último mensaje del cliente. Envía una plantilla."
+msgstr "Pasaron más de 24 horas desde el último mensaje del cliente. Envía una plantilla."
+
+#: crm/api/outbox_bridge.py
+msgid "El cliente pidió no recibir mensajes por WhatsApp."
+msgstr "El cliente pidió no recibir mensajes por WhatsApp."
+
+#: crm/api/outbox_bridge.py
+msgid "La plantilla ya no está aprobada para esta cuenta e idioma. Actualiza la selección."
+msgstr "La plantilla ya no está aprobada para esta cuenta e idioma. Actualiza la selección."
+
+#: crm/api/outbox_bridge.py
+msgid "Usa el selector de catálogo dentro de las 24 horas del último mensaje del cliente."
+msgstr "Usa el selector de catálogo dentro de las 24 horas del último mensaje del cliente."
+
+#: crm/api/outbox_bridge.py
+msgid "Registra el consentimiento explícito del destinatario antes de enviar una plantilla promocional."
+msgstr "Registra el consentimiento explícito del destinatario antes de enviar una plantilla promocional."
+
+#: crm/api/outbox_bridge.py
+msgid "La cuenta de WhatsApp no puede enviar. Revisa su configuración."
+msgstr "La cuenta de WhatsApp no puede enviar. Revisa su configuración."
+
+#: crm/api/outbox_bridge.py
+msgid "La cuenta de WhatsApp cambió antes del envío. Vuelve a enviarlo."
+msgstr "La cuenta de WhatsApp cambió antes del envío. Vuelve a enviarlo."
+
+#: crm/api/outbox_bridge.py
+msgid "No tienes acceso a esta conversación o a su cuenta."
+msgstr "No tienes acceso a esta conversación o a su cuenta."
+
+#: crm/api/outbox_bridge.py
+msgid "Este tipo de mensaje no se puede enviar en esta conversación."
+msgstr "Este tipo de mensaje no se puede enviar en esta conversación."
+
+#: crm/api/outbox_bridge.py
+msgid "La conversación cambió de responsable antes del envío."
+msgstr "La conversación cambió de responsable antes del envío."
+
+#: crm/api/outbox_bridge.py
+msgid "El mensaje venció sin enviarse."
+msgstr "El mensaje venció sin enviarse."
+
+#: crm/api/outbox_bridge.py
+msgid "Se agotaron los intentos de envío."
+msgstr "Se agotaron los intentos de envío."
+
+#: crm/api/outbox_bridge.py
+msgid "WhatsApp rechazó el mensaje."
+msgstr "WhatsApp rechazó el mensaje."
+
+#: crm/api/outbox_bridge.py
+msgid "WhatsApp limitó los envíos. Reintenta en unos minutos."
+msgstr "WhatsApp limitó los envíos. Reintenta en unos minutos."
+
+#: crm/api/outbox_bridge.py
+msgid "No se pudo confirmar el envío. Revisa el chat del cliente antes de reenviarlo."
+msgstr "No se pudo confirmar el envío. Revisa el chat del cliente antes de reenviarlo."
+
+#: crm/api/outbox_bridge.py
+msgid "Envío cancelado."
+msgstr "Envío cancelado."
+
+#: crm/api/outbox_bridge.py
+msgid "El sitio está en mantenimiento. Reintenta más tarde."
+msgstr "El sitio está en mantenimiento. Reintenta más tarde."
+
+#: crm/api/outbox_bridge.py
+msgid "Este mensaje ya está en la cola de envío."
+msgstr "Este mensaje ya está en la cola de envío."
+
+#: crm/api/outbox_bridge.py
+msgid "Se está enviando otro mensaje de esta conversación. Reintenta en unos segundos."
+msgstr "Se está enviando otro mensaje de esta conversación. Reintenta en unos segundos."
+
+#: crm/api/outbox_bridge.py
+msgid "Este envío ya no se puede repetir. Revisa su estado en el chat."
+msgstr "Este envío ya no se puede repetir. Revisa su estado en el chat."
+
+#: crm/api/outbox_bridge.py
+msgid "Este envío ya no está autorizado por la app que lo preparó. Revísalo allí antes de enviarlo de nuevo."
+msgstr "Este envío ya no está autorizado por la app que lo preparó. Revísalo allí antes de enviarlo de nuevo."
+
+#: crm/api/outbox_bridge.py
+msgid "No se pudo enviar el mensaje."
+msgstr "No se pudo enviar el mensaje."
+
+#: crm/api/outbox_bridge.py
+msgid "La cuenta de WhatsApp elegida no está disponible."
+msgstr "La cuenta de WhatsApp elegida no está disponible."
+
+#: crm/api/outbox_bridge.py
+msgid "No tienes acceso a la cuenta de WhatsApp elegida."
+msgstr "No tienes acceso a la cuenta de WhatsApp elegida."
+
+#: crm/api/provider_control.py
+msgid "Provider control applies only to Messenger and Instagram conversations."
+msgstr "El control del canal solo aplica a conversaciones de Messenger e Instagram."
+
+#: crm/api/sales_reports.py
+msgid "Choose valid report filters."
+msgstr "Elige filtros válidos para el reporte."
+
+#: crm/api/sales_reports.py
+msgid "Choose valid report filter values."
+msgstr "Elige valores válidos para los filtros del reporte."
+
+#: crm/api/sales_reports.py
+msgid "You do not have permission to read the fields in this report."
+msgstr "No tienes permiso para ver los datos de este reporte."
+
+#: crm/api/sales_reports.py
+msgid "Choose a valid conversion state."
+msgstr "Elige un estado de conversión válido."
+
+#: crm/api/sales_reports.py
+msgid "Choose Won or Lost."
+msgstr "Elige Ganado o Perdido."
+
+#: crm/api/sales_reports.py
+msgid "This filter does not apply to the selected report."
+msgstr "Este filtro no aplica al reporte elegido."
+
+#: crm/api/sales_reports.py
+msgid "This filter does not apply to task workload."
+msgstr "Este filtro no aplica a la carga de tareas."
+
+#: crm/api/sales_reports.py
+msgid "Choose a valid report page."
+msgstr "Elige una página válida del reporte."
+
+#: crm/api/scripts.py
+msgid "Solo el dueño o quien administra el sistema puede ver y cambiar los scripts."
+msgstr "Solo el dueño o quien administra el sistema puede ver y cambiar los scripts."
+
+#: crm/api/scripts.py
+msgid "Elige Servidor, Cliente o Campos."
+msgstr "Elige Servidor, Cliente o Campos."
+
+#: crm/api/scripts.py
+msgid "Tu usuario no tiene permiso para esto ({0}); pídelo a quien administra el sistema."
+msgstr "Tu usuario no tiene permiso para esto ({0}); pídelo a quien administra el sistema."
+
+#: crm/api/scripts.py
+msgid "ningún documento"
+msgstr "ningún documento"
+
+#: crm/api/scripts.py
+msgid "Se ejecutará cada vez que un documento «{0}» {1}."
+msgstr "Se ejecutará cada vez que un documento «{0}» {1}."
+
+#: crm/api/scripts.py
+msgid "programado ({0})"
+msgstr "programado ({0})"
+
+#: crm/api/scripts.py
+msgid "Tarea programada · {0}"
+msgstr "Tarea programada · {0}"
+
+#: crm/api/scripts.py
+msgid "Se ejecutará solo, {0}."
+msgstr "Se ejecutará solo, {0}."
+
+#: crm/api/scripts.py
+msgid ", también sin iniciar sesión"
+msgstr ", también sin iniciar sesión"
+
+#: crm/api/scripts.py
+msgid "Dirección de API {0}{1}"
+msgstr "Dirección de API {0}{1}"
+
+#: crm/api/scripts.py
+msgid "Se ejecutará cada vez que algo llame a {0}{1}."
+msgstr "Se ejecutará cada vez que algo llame a {0}{1}."
+
+#: crm/api/scripts.py
+msgid "{0} · decide qué ve cada usuario"
+msgstr "{0} · decide qué ve cada usuario"
+
+#: crm/api/scripts.py
+msgid "Se ejecutará cada vez que alguien abra una lista de «{0}»."
+msgstr "Se ejecutará cada vez que alguien abra una lista de «{0}»."
+
+#: crm/api/scripts.py
+msgid "Paso de un flujo de aprobación"
+msgstr "Paso de un flujo de aprobación"
+
+#: crm/api/scripts.py
+msgid "Se ejecutará cuando un flujo de aprobación llegue a él."
+msgstr "Se ejecutará cuando un flujo de aprobación llegue a él."
+
+#: crm/api/scripts.py
+msgid "Se ejecutará cuando el sistema lo llame."
+msgstr "Se ejecutará cuando el sistema lo llame."
+
+#: crm/api/scripts.py
+msgid "la lista"
+msgstr "la lista"
+
+#: crm/api/scripts.py
+msgid "el formulario"
+msgstr "el formulario"
+
+#: crm/api/scripts.py
+msgid "{0} · {1} del escritorio"
+msgstr "{0} · {1} del escritorio"
+
+#: crm/api/scripts.py
+msgid "Se ejecutará cada vez que alguien abra {0} de «{1}» en el escritorio."
+msgstr "Se ejecutará cada vez que alguien abra {0} de «{1}» en el escritorio."
+
+#: crm/api/scripts.py
+msgid "oculto"
+msgstr "oculto"
+
+#: crm/api/scripts.py
+msgid "Sistema"
+msgstr "Sistema"
+
+#: crm/api/scripts.py
+msgid "no"
+msgstr "no"
+
+#: crm/api/scripts.py
+msgid "sí"
+msgstr "sí"
+
+#: crm/api/scripts.py
+msgid "Código: +{0} −{1} líneas"
+msgstr "Código: +{0} −{1} líneas"
+
+#: crm/api/scripts.py
+msgid "Cambio"
+msgstr "Cambio"
+
+#: crm/api/scripts.py
+msgid "Creado"
+msgstr "Creado"
+
+#: crm/api/scripts.py
+msgid "Los campos no se apagan ni se editan aquí: ocultarlo no quita sus datos ni lo que los usa. Ábrelo en el escritorio si hace falta."
+msgstr "Los campos no se apagan ni se editan aquí: ocultarlo no quita sus datos ni lo que los usa. Ábrelo en el escritorio si hace falta."
+
+#: crm/api/scripts.py
+msgid "Alguien cambió este script mientras lo veías. Ábrelo de nuevo para ver sus cambios."
+msgstr "Alguien cambió este script mientras lo veías. Ábrelo de nuevo para ver sus cambios."
+
+#: crm/api/scripts.py
+msgid "El código es demasiado largo."
+msgstr "El código es demasiado largo."
+
+#: crm/api/scripts.py
+msgid "Aquí solo se crean scripts de cliente."
+msgstr "Aquí solo se crean scripts de cliente."
+
+#: crm/api/scripts.py
+msgid "Elige el tipo de documento."
+msgstr "Elige el tipo de documento."
+
+#: crm/api/shell.py
+msgid "Proyectos is not installed. Ask your manager to update the app."
+msgstr "Proyectos no está instalado. Pide a tu encargado que actualice la app."
+
+#: crm/api/shell.py
+msgid "Ask your manager for permission to read projects, then retry."
+msgstr "Pide a tu encargado permiso para ver proyectos y vuelve a intentarlo."
+
+#: crm/api/shell.py
+msgid "Ask your manager to update Inmobiliaria to open it here."
+msgstr "Pide a tu encargado que actualice Inmobiliaria para abrirla aquí."
+
+#: crm/api/whatsapp.py
+msgid "Select both a reference type and record."
+msgstr "Elige el tipo de documento y el registro."
+
+#: crm/api/whatsapp.py
+msgid "Invalid template parameters."
+msgstr "Los datos de la plantilla no son válidos."
+
+#: crm/api/whatsapp.py
+msgid "Template parameters must be a mapping."
+msgstr "Los datos de la plantilla deben venir como pares de nombre y valor."
+
+#: crm/api/whatsapp.py
+msgid "Fill every template variable before sending: {0}."
+msgstr "Llena todas las variables de la plantilla antes de enviar: {0}."
+
+#: crm/api/whatsapp.py
+msgid "Variable {0}"
+msgstr "Variable {0}"
+
+#: crm/api/whatsapp.py
+msgid "En uso"
+msgstr "En uso"
+
+#: crm/api/whatsapp.py
+msgid "Solo un gestor puede guardar el mapeo predeterminado."
+msgstr "Solo un gestor puede guardar el mapeo predeterminado."
+
+#: crm/api/whatsapp.py
+msgid "Plantilla no encontrada."
+msgstr "Plantilla no encontrada."
+
+#: crm/api/whatsapp.py
+msgid "Not permitted to edit quick replies."
+msgstr "No tienes permiso para editar las respuestas rápidas."
+
+#: crm/api/whatsapp_channel.py
+msgid "Ese número no pertenece a este registro."
+msgstr "Ese número no pertenece a este registro."
+
+#: crm/api/whatsapp_channel.py
+msgid "Este negocio no usa WhatsApp manual."
+msgstr "Este negocio no usa WhatsApp manual."
+
+#: crm/api/whatsapp_channel.py
+msgid "Plantilla no disponible para este registro."
+msgstr "Plantilla no disponible para este registro."
+
+#: crm/api/whatsapp_channel.py
+msgid "Este registro no tiene un número de WhatsApp válido."
+msgstr "Este registro no tiene un número de WhatsApp válido."
+
+#: crm/api/whatsapp_channel.py
+msgid "un mensaje"
+msgstr "un mensaje"
+
+#: crm/api/whatsapp_channel.py
+msgid "la plantilla «{0}»"
+msgstr "la plantilla «{0}»"
+
+#: crm/api/whatsapp_channel.py
+msgid "Se abrió WhatsApp manualmente hacia +{0} con {1}. Envío no confirmado."
+msgstr "Se abrió WhatsApp manualmente hacia +{0} con {1}. Envío no confirmado."
+
+#: crm/api/whatsapp_channel.py
+msgid "No tienes acceso a este documento."
+msgstr "No tienes acceso a este documento."
+
+#: crm/api/whatsapp_channel.py
+msgid "Este documento no existe."
+msgstr "Este documento no existe."
+
+#: crm/api/whatsapp_channel.py
+msgid "Este negocio tiene WhatsApp apagado."
+msgstr "Este negocio tiene WhatsApp apagado."
+
+#: crm/api/whatsapp_channel.py
+msgid "Este cliente todavía no tiene un trato ni una conversación de WhatsApp. Envíale un documento suyo (factura, cotización o pedido) para empezarla."
+msgstr "Este cliente todavía no tiene un trato ni una conversación de WhatsApp. Envíale un documento suyo (factura, cotización o pedido) para empezarla."
+
+#: crm/api/workload.py
+msgid "You cannot access the fields required for this workload."
+msgstr "No tienes acceso a los datos que necesita esta carga de trabajo."
+
+#: crm/api/workload.py
+msgid "Choose valid workload filters."
+msgstr "Elige filtros válidos para la carga de trabajo."
+
+#: crm/api/workload.py
+msgid "Choose valid workload filter values."
+msgstr "Elige valores válidos para los filtros de la carga de trabajo."
+
+#: crm/api/workload.py
+msgid "Choose a valid page."
+msgstr "Elige una página válida."
+
+#: crm/api/workload.py
+msgid "Choose leads, deals or tasks."
+msgstr "Elige prospectos, tratos o tareas."
+
+#: crm/api/workload.py
+msgid "Choose overdue or due today, not both."
+msgstr "Elige vencidas o que vencen hoy, no las dos."
+
+#: crm/api/workload.py
+msgid "Choose a valid owner."
+msgstr "Elige a un responsable válido."
+
+#: crm/api/workload.py
+msgid "Choose an enabled system user."
+msgstr "Elige a un usuario activo del sistema."
+
+#: crm/api/workload.py
+msgid "Choose an enabled CRM owner within your team."
+msgstr "Elige a un responsable activo de tu equipo."
+
+#: crm/api/workload.py
+msgid "Only tasks linked to CRM leads or deals are in this queue."
+msgstr "En esta cola solo hay tareas ligadas a prospectos o tratos."
+
+#: crm/api/workload.py
+msgid "The target owner cannot read this task's parent record."
+msgstr "El nuevo responsable no puede ver el registro al que pertenece esta tarea."
+
+#: crm/api/workload.py
+msgid "The record moved outside the selected scope. Reload the queue."
+msgstr "El registro ya no está en el filtro elegido. Vuelve a cargar la cola."
+
+#: crm/api/workload.py
+msgid "The target owner cannot access this pipeline or company."
+msgstr "El nuevo responsable no tiene acceso a este embudo o empresa."
+
+#: crm/api/workload.py
+msgid "The transaction could not be reconciled. Reload all selected records before retrying."
+msgstr "No se pudo confirmar el cambio. Vuelve a cargar los registros elegidos antes de reintentar."
+
+#: crm/api/workload.py
+msgid "Select between 1 and 25 records and a target owner."
+msgstr "Elige de 1 a 25 registros y a un nuevo responsable."
+
+#: crm/api/workload.py
+msgid "Select valid queue records with their current version."
+msgstr "Elige registros de la cola en su versión actual."
+
+#: crm/api/workload.py
+msgid "This record changed. Reload it before reassigning."
+msgstr "Este registro cambió. Vuelve a cargarlo antes de reasignarlo."
+
+#: crm/api/workload.py
+msgid "This record is no longer open. Reload the queue."
+msgstr "Este registro ya no está abierto. Vuelve a cargar la cola."
+
+#: crm/api/workload.py
+msgid "The target owner cannot read this record."
+msgstr "El nuevo responsable no puede ver este registro."
+
+#: crm/api/workload.py
+msgid "Reassigned from {0} to {1} through CRM Workload. Linked task assignees were preserved."
+msgstr "Reasignado de {0} a {1} desde Carga de trabajo. Las tareas vinculadas conservan a sus responsables."
+
+#: crm/api/workload.py
+msgid "You cannot reassign this record to that owner."
+msgstr "No puedes reasignar este registro a esa persona."
+
+#: crm/api/workload.py
+msgid "This row could not be saved. Reload and try again."
+msgstr "No se pudo guardar este renglón. Vuelve a cargar e inténtalo de nuevo."
+
+#: crm/fcrm/doctype/crm_automation_policy/crm_automation_policy.py
+msgid "Pause published automation instead of deleting its history."
+msgstr "Pausa la automatización publicada en lugar de borrar su historial."
+
+#: crm/fcrm/doctype/crm_automation_policy/crm_automation_policy.py
+msgid "Automation policy identities cannot be renamed."
+msgstr "Una política de automatización no se puede renombrar."
+
+#: crm/fcrm/doctype/crm_channel_message/crm_channel_message.py
+msgid "Channel messages are recorded by the system and cannot be entered by hand."
+msgstr "Los mensajes del canal los registra el sistema; no se capturan a mano."
+
+#: crm/fcrm/doctype/crm_conversation/crm_conversation.py
+msgid "Use the conversation control service."
+msgstr "Usa las acciones de control de la conversación."
+
+#: crm/fcrm/doctype/crm_conversation/crm_conversation.py
+msgid "Conversation identity is immutable."
+msgstr "La cuenta y el destinatario de una conversación no se pueden cambiar."
+
+#: crm/fcrm/doctype/crm_conversation/crm_conversation.py
+msgid "Invalid conversation control state."
+msgstr "El estado de control de la conversación no es válido."
+
+#: crm/fcrm/doctype/crm_conversation/crm_conversation.py
+msgid "A bot cannot own a human conversation."
+msgstr "Un asistente no puede ser responsable de una conversación que atiende una persona."
+
+#: crm/fcrm/doctype/crm_conversation/crm_conversation.py
+msgid "Conversation changes must advance generation."
+msgstr "Cada cambio de la conversación debe avanzar su versión."
+
+#: crm/fcrm/doctype/crm_conversation/crm_conversation.py
+msgid "Close conversations to preserve control history."
+msgstr "Cierra las conversaciones en lugar de borrarlas, para conservar su historial."
+
+#: crm/fcrm/doctype/crm_conversation/crm_conversation.py
+msgid "Conversation identities cannot be renamed."
+msgstr "Una conversación no se puede renombrar."
+
+#: crm/fcrm/doctype/crm_conversation_control_event/crm_conversation_control_event.py
+msgid "Invalid conversation command identity."
+msgstr "Los datos que identifican la acción de la conversación no son válidos."
+
+#: crm/fcrm/doctype/crm_conversation_control_event/crm_conversation_control_event.py
+msgid "Conversation control events are immutable."
+msgstr "El historial de control de una conversación no se puede cambiar."
+
+#: crm/fcrm/doctype/crm_inquiry/crm_inquiry.py
+msgid "Inquiry provenance and capture receipts cannot be changed."
+msgstr "El origen de la consulta y sus comprobantes de captura no se pueden cambiar."
+
+#: crm/fcrm/doctype/crm_inquiry/crm_inquiry.py
+msgid "Assign inquiries only to enabled CRM users."
+msgstr "Asigna las consultas solo a usuarios activos del CRM."
+
+#: crm/fcrm/doctype/crm_inquiry/crm_inquiry.py
+msgid "Person keys cannot be changed."
+msgstr "La clave de una persona no se puede cambiar."
+
+#: crm/fcrm/doctype/crm_inquiry/crm_inquiry.py
+msgid "A person's provenance cannot be changed."
+msgstr "El origen de una persona no se puede cambiar."
+
+#: crm/fcrm/doctype/crm_inquiry/crm_inquiry.py
+msgid "A converted person's identity cannot be changed."
+msgstr "Los datos de una persona ya convertida no se pueden cambiar."
+
+#: crm/fcrm/doctype/crm_inquiry/crm_inquiry.py
+msgid "Use the inquiry conversion action to link a lead."
+msgstr "Para vincular un prospecto usa la acción de convertir de la consulta."
+
+#: crm/fcrm/doctype/crm_inquiry/crm_inquiry.py
+msgid "A person cannot be moved between inquiries."
+msgstr "Una persona no se puede pasar de una consulta a otra."
+
+#: crm/fcrm/doctype/crm_inquiry/crm_inquiry.py
+msgid "New people cannot include conversion receipts."
+msgstr "Una persona nueva no puede traer comprobantes de conversión."
+
+#: crm/fcrm/doctype/crm_inquiry/crm_inquiry.py
+msgid "Person keys are generated by the server."
+msgstr "La clave de cada persona la asigna el sistema."
+
+#: crm/fcrm/doctype/crm_inquiry/crm_inquiry.py
+msgid "Each inquiry person must have a distinct key."
+msgstr "Cada persona de la consulta debe tener una clave distinta."
+
+#: crm/fcrm/doctype/crm_inquiry/crm_inquiry.py
+msgid "Converted people cannot be removed from an inquiry."
+msgstr "Una persona ya convertida no se puede quitar de la consulta."
+
+#: crm/fcrm/doctype/crm_inquiry/crm_inquiry.py
+msgid "Se te asignó una consulta"
+msgstr "Se te asignó una consulta"
+
+#: crm/fcrm/doctype/crm_inquiry/crm_inquiry.py
+msgid "Close inquiries to preserve their capture and conversion history."
+msgstr "Cierra las consultas en lugar de borrarlas, para conservar su historial de captura y conversión."
+
+#: crm/fcrm/doctype/crm_inquiry/crm_inquiry.py
+msgid "Inquiry names cannot be changed."
+msgstr "El nombre de una consulta no se puede cambiar."
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "{0} must be a provider identifier."
+msgstr "{0} debe ser un identificador del canal."
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "Complete the CRM source evidence upgrade before enabling capture."
+msgstr "Termina la actualización del CRM antes de activar la captura."
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "Source evidence"
+msgstr "Comprobante de origen"
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "Unsupported source evidence version."
+msgstr "Esa versión del comprobante de origen no se admite."
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "capture mode"
+msgstr "modo de captura"
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "source kind"
+msgstr "clase de origen"
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgctxt "Source evidence"
+msgid "provider"
+msgstr "canal"
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "Source kind does not belong to this provider."
+msgstr "Esa clase de origen no corresponde a este canal."
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "Source identity"
+msgstr "Identificador del origen"
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "Source evidence does not match the capture identity."
+msgstr "El comprobante de origen no coincide con los datos de la captura."
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "Capture user"
+msgstr "Usuario que captura"
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "Capture evidence must use the current CRM actor."
+msgstr "La captura debe registrarse a nombre de quien la hace."
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "Provider account"
+msgstr "Cuenta del canal"
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "Source ID"
+msgstr "Identificador de origen"
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "Capture policy"
+msgstr "Política de captura"
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "Requested by"
+msgstr "Solicitado por"
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "Public social sources cannot include a form respondent's contact purpose."
+msgstr "Un origen público de redes sociales no puede traer el motivo de contacto de quien llenó un formulario."
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "The original form respondent must be a requester."
+msgstr "Quien llenó el formulario debe quedar como solicitante."
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "response channel"
+msgstr "canal de respuesta"
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "The form respondent is missing the selected response address."
+msgstr "A quien llenó el formulario le falta el dato de contacto del canal de respuesta elegido."
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "Form ID"
+msgstr "Identificador del formulario"
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "Lead submission ID"
+msgstr "Identificador del envío del formulario"
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "Form contact purpose"
+msgstr "Motivo de contacto del formulario"
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "Form revision"
+msgstr "Versión del formulario"
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "Submitted at"
+msgstr "Enviado el"
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "Form evidence does not match the lead submission."
+msgstr "El comprobante del formulario no coincide con el envío recibido."
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "Inquiry source type does not match its evidence."
+msgstr "El tipo de origen de la consulta no coincide con su comprobante."
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "A form inquiry must start with its original respondent only."
+msgstr "Una consulta de formulario empieza solo con quien lo llenó."
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "Public social authors must be recorded as referrers."
+msgstr "Quien publica en redes sociales se registra como quien recomienda."
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "Stored source evidence is unavailable. Ask a CRM manager to review it."
+msgstr "El comprobante de origen guardado no está disponible. Pide a tu encargado que lo revise."
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "Stored source evidence uses an unsupported version."
+msgstr "El comprobante de origen guardado usa una versión que no se admite."
+
+#: crm/fcrm/doctype/crm_inquiry/source_evidence.py
+msgid "This capture identity already has different or unscoped source evidence. A manager must review the mapping."
+msgstr "Esta captura ya tiene otro comprobante de origen. Tu encargado debe revisar a cuál corresponde."
+
+#: crm/fcrm/doctype/crm_inquiry_person/crm_inquiry_person.py
+msgid "Edit people through their inquiry."
+msgstr "Edita a las personas desde su consulta."
+
+#: crm/fcrm/doctype/crm_lead/crm_lead.py
+msgid "Another task or conversion changed this lead. Review its current state and retry."
+msgstr "Otra tarea o conversión cambió este prospecto. Revisa cómo quedó e inténtalo de nuevo."
+
+#: crm/fcrm/doctype/crm_notification/crm_notification.py
+msgid "Not permitted to notify this recipient."
+msgstr "No tienes permiso para avisar a esta persona."
+
+#: crm/fcrm/doctype/crm_offer/crm_offer.py
+msgid "Offer revisions and decision evidence cannot be deleted."
+msgstr "Las revisiones de una oferta y el registro de su decisión no se pueden borrar."
+
+#: crm/fcrm/doctype/crm_offer/crm_offer.py
+msgid "Offer revision identities cannot be renamed."
+msgstr "Una revisión de oferta no se puede renombrar."
+
+#: crm/fcrm/doctype/crm_outbound_intent/crm_outbound_intent.py
+msgid "Use the native outbox service."
+msgstr "Los envíos se crean desde la conversación, no a mano."
+
+#: crm/fcrm/doctype/crm_outbound_intent/crm_outbound_intent.py
+msgid "Outbound intent history cannot be deleted."
+msgstr "El historial de envíos no se puede borrar."
+
+#: crm/fcrm/doctype/crm_outbound_intent/crm_outbound_intent.py
+msgid "Outbound intent identities cannot be renamed."
+msgstr "Un envío no se puede renombrar."
+
+#: crm/fcrm/doctype/crm_pipeline/crm_pipeline.py
+msgid "Archive pipelines to preserve their configuration and record history."
+msgstr "Archiva los embudos en lugar de borrarlos, para conservar su configuración y el historial de sus registros."
+
+#: crm/fcrm/doctype/crm_pipeline/crm_pipeline.py
+msgid "Pipeline IDs are stable. Edit the pipeline name instead."
+msgstr "El identificador de un embudo no cambia. Edita su nombre."
+
+#: crm/fcrm/doctype/crm_sales_hierarchy/crm_sales_hierarchy.py
+msgid "El usuario Administrator no puede formar parte de la jerarquía de ventas."
+msgstr "El usuario Administrator no puede formar parte de la jerarquía de ventas."
+
+#: crm/fcrm/doctype/crm_sales_hierarchy/crm_sales_hierarchy.py
+msgid "El usuario {0} debe tener el rol Sales Manager o Sales User para formar parte de la jerarquía de ventas."
+msgstr "El usuario {0} debe tener el rol Sales Manager o Sales User para formar parte de la jerarquía de ventas."
+
+#: crm/fcrm/doctype/crm_sales_hierarchy/crm_sales_hierarchy.py
+msgid "{0} no puede reportar a {1}: un Sales Manager no puede depender de un Sales User."
+msgstr "{0} no puede reportar a {1}: un Sales Manager no puede depender de un Sales User."
+
+#: crm/fcrm/doctype/fcrm_settings/fcrm_settings.py
+msgid "Advisory workload capacity must be between 0 and 100000; 0 means unset."
+msgstr "La capacidad orientativa debe estar entre 0 y 100000; 0 significa sin límite."
+
+#: crm/handover.py
+msgctxt "Handover"
+msgid "Overdue since {0}"
+msgstr "Venció el {0}"
+
+#: crm/handover.py
+msgctxt "Handover"
+msgid "{0} at {1}"
+msgstr "{0} a las {1}"
+
+#: crm/integrations/api.py
+msgid "Invalid recording URL"
+msgstr "El enlace de la grabación no es válido"
+
+#: crm/integrations/api.py
+msgid "Recording URL is not allowed"
+msgstr "Ese enlace de grabación no está permitido"
+
+#: crm/integrations/api.py
+msgid "Too many redirects while fetching recording"
+msgstr "La grabación redirige demasiadas veces y no se pudo descargar"
+
+#: crm/integrations/twilio/api.py
+msgid "Invalid Twilio request signature"
+msgstr "La firma de la solicitud de Twilio no es válida"
+
+#: crm/lead/conversion.py
+msgid "Choose a valid lead."
+msgstr "Elige un prospecto válido."
+
+#: crm/lead/conversion.py
+msgid "This lead has more than one linked deal. Review its existing deals before continuing."
+msgstr "Este prospecto tiene más de un trato vinculado. Revisa sus tratos antes de continuar."
+
+#: crm/lead/conversion.py
+msgid "The converted deal is not accessible to your account."
+msgstr "No tienes acceso al trato en que se convirtió."
+
+#: crm/lead/conversion.py
+msgid "This lead was already converted, but its deal is unavailable. Ask a manager to review it."
+msgstr "Este prospecto ya se convirtió, pero su trato no está disponible. Pide a tu encargado que lo revise."
+
+#: crm/lead/conversion.py
+msgid "Choose a valid linked identity."
+msgstr "Elige un contacto o una organización válidos."
+
+#: crm/lead/conversion.py
+msgid "Review the contact identity. Select an authorized contact or explicitly create a different person."
+msgstr "Revisa el contacto. Elige uno al que tengas acceso o crea a una persona distinta."
+
+#: crm/lead/conversion.py
+msgid "Review the organization identity. Select an authorized organization or change the lead organization before creating another."
+msgstr "Revisa la organización. Elige una a la que tengas acceso o cambia la del prospecto antes de crear otra."
+
+#: crm/lead/conversion.py
+msgid "Choose valid product or child rows."
+msgstr "Elige productos o renglones válidos."
+
+#: crm/lead/conversion.py
+msgid "Choose valid deal fields."
+msgstr "Elige datos válidos para el trato."
+
+#: crm/lead/conversion.py
+msgid "Field {0} cannot be supplied during conversion."
+msgstr "El campo {0} no se puede enviar al convertir."
+
+#: crm/lead/conversion.py
+msgid "Invalid conversion request identity."
+msgstr "Los datos que identifican la conversión no son válidos."
+
+#: crm/lead/conversion.py
+msgid "The lead changed. Review the current details before converting."
+msgstr "El prospecto cambió. Revisa sus datos actuales antes de convertirlo."
+
+#: crm/offers/follow_up.py
+msgid "You do not have permission for this offer follow-up."
+msgstr "No tienes permiso para dar seguimiento a esta oferta."
+
+#: crm/offers/follow_up.py
+msgid "Offer does not exist."
+msgstr "Esa oferta no existe."
+
+#: crm/offers/follow_up.py
+msgid "Choose an enabled fallback owner who can read this deal, offer and CRM tasks."
+msgstr "Elige a una persona activa de respaldo que pueda ver este trato, la oferta y sus tareas."
+
+#: crm/offers/follow_up.py
+msgid "Follow-up due hours must be between 1 and 720."
+msgstr "El plazo del seguimiento debe estar entre 1 y 720 horas."
+
+#: crm/offers/follow_up.py
+msgid "The pinned offer revision does not match. Start a new review."
+msgstr "La revisión de la oferta ya no es la misma. Empieza una revisión nueva."
+
+#: crm/offers/follow_up.py
+msgid "A pinned conversation generation is required."
+msgstr "Falta la versión de la conversación. Vuelve a cargarla."
+
+#: crm/offers/follow_up.py
+msgid "This follow-up history needs manual review."
+msgstr "El historial de este seguimiento necesita revisarse a mano."
+
+#: crm/offers/follow_up.py
+msgid "Follow up offer {0}"
+msgstr "Dar seguimiento a la oferta {0}"
+
+#: crm/offers/follow_up.py
+msgid "Review unanswered offer revision {0}"
+msgstr "Revisar la revisión {0} de la oferta, que sigue sin respuesta"
+
+#: crm/offers/follow_up.py
+msgid "Contact requires the normal reviewed customer outbox."
+msgstr "Para contactar al cliente usa el envío normal, con revisión."
+
+#: crm/permissions/activity_history.py
+msgid "CRM requires the supported history privacy framework base before this action."
+msgstr "Esta acción necesita una versión del sistema que proteja el historial. Pide a un administrador que lo actualice."
+
+#: crm/permissions/activity_history.py
+msgid "from a recorded source"
+msgstr "de un origen registrado"
+
+#: crm/permissions/framework.py
+msgid "This CRM action needs the supported framework base. Ask an administrator to update the site image."
+msgstr "Esta acción necesita una versión más reciente del sistema. Pide a un administrador que lo actualice."
+
+#: crm/permissions/whatsapp_read.py
+msgid "Not permitted to read this conversation reference."
+msgstr "No tienes permiso para ver el registro de esta conversación."
+
+#: crm/permissions/whatsapp_read.py
+msgid "You received a WhatsApp message in {0}: {1}"
+msgstr "Recibiste un mensaje de WhatsApp en {0}: {1}"
+
+#: crm/pipeline/api.py
+msgid "Pipeline is unavailable."
+msgstr "El embudo no está disponible."
+
+#: crm/pipeline/api.py
+msgid "Pipeline settings changed. Reload before saving."
+msgstr "La configuración del embudo cambió. Vuelve a cargar antes de guardar."
+
+#: crm/pipeline/api.py
+msgid "This deal changed. Reload before choosing a pipeline."
+msgstr "Este trato cambió. Vuelve a cargar antes de elegir un embudo."
+
+#: crm/pipeline/queries/stages.py
+msgid "{0} has no pipeline stages."
+msgstr "{0} no tiene etapas en su embudo."
+
+#: crm/pipeline/services/configuration.py
+msgid "Company {0} does not exist."
+msgstr "La empresa {0} no existe."
+
+#: crm/pipeline/services/configuration.py
+msgid "Multiple default pipelines exist. Ask a manager to choose one."
+msgstr "Hay más de un embudo predeterminado. Pide a tu encargado que elija uno."
+
+#: crm/pipeline/services/configuration.py
+msgid "You do not have access to the previous pipeline."
+msgstr "No tienes acceso al embudo anterior."
+
+#: crm/pipeline/services/configuration.py
+msgid "Select an available sales pipeline. Ask a manager to configure a default."
+msgstr "Elige un embudo de ventas disponible. Pide a tu encargado que configure uno predeterminado."
+
+#: crm/pipeline/services/configuration.py
+msgid "You do not have access to this sales pipeline."
+msgstr "No tienes acceso a este embudo de ventas."
+
+#: crm/pipeline/services/configuration.py
+msgid "This pipeline is archived. Select an active pipeline."
+msgstr "Este embudo está archivado. Elige uno activo."
+
+#: crm/pipeline/services/configuration.py
+msgid "The record company must match its pipeline company."
+msgstr "La empresa del registro debe ser la misma que la de su embudo."
+
+#: crm/pipeline/services/configuration.py
+msgid "You do not have access to this company scope."
+msgstr "No tienes acceso a esta empresa."
+
+#: crm/pipeline/services/configuration.py
+msgid "This stage is archived. Existing records retain their history; select an active stage."
+msgstr "Esta etapa está archivada. Los registros conservan su historial; elige una etapa activa."
+
+#: crm/pipeline/services/configuration.py
+msgid "Your role cannot enter this stage."
+msgstr "Tu rol no puede pasar registros a esta etapa."
+
+#: crm/pipeline/services/configuration.py
+msgid "Enter this stage from one of: {0}."
+msgstr "A esta etapa se llega desde: {0}."
+
+#: crm/pipeline/services/configuration.py
+msgid "Complete these fields for this stage: {0}."
+msgstr "Llena estos campos para esta etapa: {0}."
+
+#: crm/pipeline/services/configuration.py
+msgid "Probability must be between 0 and 100."
+msgstr "La probabilidad debe estar entre 0 y 100."
+
+#: crm/pipeline/services/configuration.py
+msgid "Add at least one stage."
+msgstr "Agrega al menos una etapa."
+
+#: crm/pipeline/services/configuration.py
+msgid "A stage can occur only once in a pipeline."
+msgstr "Una etapa solo puede aparecer una vez en un embudo."
+
+#: crm/pipeline/services/configuration.py
+msgid "Choose an existing deal stage."
+msgstr "Elige una etapa de trato que ya exista."
+
+#: crm/pipeline/services/configuration.py
+msgid "Stage probability must be between 0 and 100."
+msgstr "La probabilidad de la etapa debe estar entre 0 y 100."
+
+#: crm/pipeline/services/configuration.py
+msgid "{0} cannot be a stage requirement."
+msgstr "{0} no puede ser un requisito de la etapa."
+
+#: crm/pipeline/services/configuration.py
+msgid "Role {0} does not exist."
+msgstr "El rol {0} no existe."
+
+#: crm/pipeline/services/configuration.py
+msgid "Allowed previous stages must belong to this pipeline."
+msgstr "Las etapas anteriores permitidas deben ser de este embudo."
+
+#: crm/pipeline/services/configuration.py
+msgid "Keep an active opening stage without a previous-stage restriction."
+msgstr "Deja activa una etapa inicial a la que se pueda llegar desde cualquier otra."
+
+#: crm/pipeline/services/configuration.py
+msgid "Archive stages instead of removing them to preserve historical membership."
+msgstr "Archiva las etapas en lugar de quitarlas, para conservar el historial de los registros."
+
+#: crm/pipeline/services/configuration.py
+msgid "A pipeline with records cannot change company. Create a new pipeline."
+msgstr "Un embudo con registros no puede cambiar de empresa. Crea un embudo nuevo."
+
+#: crm/pipeline/services/configuration.py
+msgid "An archived pipeline cannot be the default."
+msgstr "Un embudo archivado no puede ser el predeterminado."
+
+#: crm/pipeline/services/configuration.py
+msgid "This company scope already has a default pipeline. Remove that default first."
+msgstr "Esta empresa ya tiene un embudo predeterminado. Quítalo primero."
+
+#: crm/pipeline/services/follow_up.py
+msgid "follow-up occurrence"
+msgstr "ocasión del seguimiento"
+
+#: crm/pipeline/services/follow_up.py
+msgid "follow-up title"
+msgstr "título del seguimiento"
+
+#: crm/pipeline/services/follow_up.py
+msgid "A follow-up closes as Done or Canceled."
+msgstr "Un seguimiento se cierra como Hecho o Cancelado."
+
+#: crm/pipeline/services/follow_up.py
+msgid "A source document is required."
+msgstr "Falta el documento de origen."
+
+#: crm/pipeline/services/follow_up.py
+msgid "A follow-up is reassigned to a user."
+msgstr "Un seguimiento se reasigna a un usuario."
+
+#: crm/pipeline/services/follow_up.py
+msgid "Another event is updating this follow-up. Retry."
+msgstr "Otro cambio está actualizando este seguimiento. Inténtalo de nuevo."
+
+#: crm/pipeline/services/follow_up.py
+msgid "A follow-up belongs to a CRM Lead or a CRM Deal."
+msgstr "Un seguimiento pertenece a un prospecto o a un trato."
+
+#: crm/pipeline/services/follow_up.py
+msgid "{0} {1} does not exist."
+msgstr "{0} {1} no existe."
+
+#: crm/pipeline/services/follow_up.py
+msgid "Not permitted to add a follow-up on {0} {1}."
+msgstr "No tienes permiso para agregar un seguimiento en {0} {1}."
+
+#: crm/pipeline/services/follow_up.py
+msgid "A follow-up needs an activity type."
+msgstr "Un seguimiento necesita un tipo de actividad."
+
+#: crm/pipeline/services/follow_up.py
+msgid "{0} is not a CRM Task {1}."
+msgstr "{0} no es una opción de {1} para una tarea."
+
+#: crm/pipeline/services/follow_up.py
+msgid "Invalid follow-up due date."
+msgstr "La fecha del seguimiento no es válida."
+
+#: crm/pipeline/services/follow_up.py
+msgid "follow-up slot"
+msgstr "lugar del seguimiento"
+
+#: crm/pipeline/services/follow_up.py
+msgid "Invalid {0}."
+msgstr "Dato no válido: {0}."
+
+#: crm/pipeline/services/migration.py
+msgid "Pipeline mapping did not complete."
+msgstr "No se terminó de asignar los embudos."
+
+#: frontend/src/components/Settings/Inbox/InboxLabels.vue
+msgid "Blue"
+msgstr "Azul"
+
+#: frontend/src/components/Settings/Inbox/InboxMacros.vue
+msgid "Marketing"
+msgstr "Marketing"
+
+#: frontend/src/components/Settings/Inbox/InboxMacros.vue
+msgid "Warehouse"
+msgstr "Almacén"
+
+#: frontend/src/components/doco/inbox/CoachingPanel.vue
+msgid "Coaching"
+msgstr "Coaching"
