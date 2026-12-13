@@ -208,6 +208,15 @@
       >
         <template #prefix>
           <span class="lucide-contact size-4" aria-hidden="true" />
+        </template> </Button
+      ><Button
+        v-if="canImportHistory"
+        label="Importar de Intercom o Freshdesk"
+        data-testid="contactos-importar-historial"
+        @click="router.push('/contactos/importar/historial')"
+      >
+        <template #prefix>
+          <span class="lucide-messages-square size-4" aria-hidden="true" />
         </template>
       </Button>
     </div>
@@ -771,6 +780,7 @@ import {
   saveSegmentScope,
 } from '@/utils/contactos'
 import { safeReturn } from '@/composables/useCompras'
+import { ADDON_APP, hasApp } from '@/utils/crmCapabilities'
 import { goToReturn } from '@/utils/atencion'
 import Icon from '@/components/Icon.vue'
 import { initials } from '@/components/ui/host'
@@ -877,6 +887,10 @@ useListKeys({
 const canImport = computed(
   () => !!capabilities.value?.sources?.customer?.create,
 )
+// «Importar de Intercom o Freshdesk» belongs to the marketing app; the server decides who may.
+const canImportHistory = computed(
+  () => !!capabilities.value?.manager && hasApp(ADDON_APP),
+)
 const segments = computed(
   () => boot.value?.segments?.rows || boot.value?.segments || [],
 )
@@ -952,6 +966,14 @@ const desktopActions = computed(() =>
           hint: 'Los contactos guardados en un celular',
           allowed: true,
         },
+        // Customers and conversations from the service the shop used before.
+        canImportHistory.value && {
+          key: 'importar-historial',
+          label: 'Importar de Intercom o Freshdesk',
+          icon: 'lucide-messages-square',
+          hint: 'Clientes y lo que se habló con ellos',
+          allowed: true,
+        },
         // «Contactos en los teléfonos»: the owner or encargado sets it up.
         capabilities.value?.manager && {
           key: 'telefonos',
@@ -971,6 +993,8 @@ function onDesktopAction({ key }) {
   else if (key === 'importar') router.push('/contactos/importar')
   else if (key === 'importar-telefono')
     router.push('/contactos/importar/telefono')
+  else if (key === 'importar-historial')
+    router.push('/contactos/importar/historial')
   else if (key === 'telefonos') router.push('/contactos/telefonos')
 }
 const segmentOptions = computed(() => [

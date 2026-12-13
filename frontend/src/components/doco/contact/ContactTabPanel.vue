@@ -36,6 +36,9 @@ const registry = {
   ContactLoyaltyTab: defineAsyncComponent(
     () => import('@/components/doco/contact/ContactLoyaltyTab.vue'),
   ),
+  ContactHistoryTab: defineAsyncComponent(
+    () => import('@/components/doco/contact/ContactHistoryTab.vue'),
+  ),
 }
 defineProps({
   component: { type: String, required: true },

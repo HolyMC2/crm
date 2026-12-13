@@ -2,6 +2,17 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-13 — «Importar de Intercom o Freshdesk» in Contactos, and a contact's imported history (lane bandeja-importar, with doco_marketing; not deployed)
+
+- **Why:** a shop that comes from Intercom or Freshdesk could bring its customers only as a sheet, and what it had said with them stayed behind.
+- **Change:** Contactos › «Importar de Intercom o Freshdesk» (`pages/ImportarHistorial.vue`, `/crm/contactos/importar/historial`; also offered on «Importar clientes»): choose the service and the file, read what it holds (how many contacts, conversations and messages, the first ones, each row left out and why), «Importar», and the result when it ends. The import goes on if the person leaves, the earlier imports are listed, and «Importar otro archivo» is there while one runs, so nobody waits on an import that stopped. The same file again ends on «Nada nuevo: todo lo de este archivo ya estaba en Muelle.»
+- **A contact:** the tab «Historial importado» lists the conversations brought for that person and opens each as its messages, the customer's on the left, the shop's on the right, a note between workers tinted (`components/doco/contact/ContactHistoryTab.vue`). It is read-only and shown as plain text.
+- **Who sees it:** the entry shows to a manager where the marketing app is installed; the server decides who may import (owner or manager) and the page says so to anyone else.
+- **Settings:** none. Spanish for its 55 strings in `crm/locale/es.po` (context «Historial»).
+- **Tests:** `importarHistorial.test.js` (13: the words, who may not import, a file reviewed before anything is imported, a refused file, one start however many taps, following it to the end, «nothing new», an import that stopped, the history as text with hostile markup). The whole suite and the build's checks ran before the land.
+- **Proof:** see doco_marketing's entry of the same lane (30 shots at 412 and 305 px, light and dark).
+- **Not done here:** the screen is under Contactos, not the inbox: an imported conversation is history, never a conversation to answer.
+
 ## 2026-12-13 — Ventas takes the shop's colour, and every colour gets ink that reads in light and dark (lane shell-acento-tokens; not deployed)
 
 - **Why:** Ventas, the inbox, Campañas, Resultados and the assistant painted with `--brand`, a second name for the shop's colour that the SPA overwrote at boot with the product teal (#0f6b78): a shop that chose Morado in Ajustes del negocio got a purple shell and teal sales screens. The override read `FCRM Settings.brand_color`, a field that does not exist, so no shop could change it. And 39 filled buttons wrote white text on that colour, which stops reading the moment the fill is the shop's own: the default accent is #ededed in dark mode.

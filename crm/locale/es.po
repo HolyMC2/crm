@@ -61831,3 +61831,278 @@ msgstr "Almacén"
 #: frontend/src/components/doco/inbox/CoachingPanel.vue
 msgid "Coaching"
 msgstr "Coaching"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "1 contact"
+msgstr "1 contacto"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "{0} contacts"
+msgstr "{0} contactos"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "1 conversation"
+msgstr "1 conversación"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "{0} conversations"
+msgstr "{0} conversaciones"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "1 message"
+msgstr "1 mensaje"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "{0} messages"
+msgstr "{0} mensajes"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "1 new contact"
+msgstr "1 contacto nuevo"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "{0} new contacts"
+msgstr "{0} contactos nuevos"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "1 contact was already in Muelle"
+msgstr "1 contacto ya estaba en Muelle"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "{0} contacts were already in Muelle"
+msgstr "{0} contactos ya estaban en Muelle"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "1 new conversation"
+msgstr "1 conversación nueva"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "{0} new conversations"
+msgstr "{0} conversaciones nuevas"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "1 conversation was already imported"
+msgstr "1 conversación ya estaba importada"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "{0} conversations were already imported"
+msgstr "{0} conversaciones ya estaban importadas"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "1 new message"
+msgstr "1 mensaje nuevo"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "{0} new messages"
+msgstr "{0} mensajes nuevos"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Back to Contactos"
+msgstr "Volver a Contactos"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "The file as {0} exports it, up to {1} MB."
+msgstr "El archivo tal como lo exporta {0}, hasta {1} MB."
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Choose the file you exported from Intercom or Freshdesk."
+msgstr "Elige el archivo que exportaste de Intercom o Freshdesk."
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Choose another file"
+msgstr "Elegir otro archivo"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Choose the file"
+msgstr "Elegir el archivo"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Closed"
+msgstr "Cerrada"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Open"
+msgstr "Abierta"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Pending"
+msgstr "Pendiente"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Conversation"
+msgstr "Conversación"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Earlier imports"
+msgstr "Importaciones anteriores"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Waiting"
+msgstr "En espera"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Importing"
+msgstr "Importando"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Finished"
+msgstr "Terminada"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Stopped"
+msgstr "Se detuvo"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Import"
+msgstr "Importar"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Import another file"
+msgstr "Importar otro archivo"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Import finished"
+msgstr "Importación terminada"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Import from Intercom or Freshdesk"
+msgstr "Importar de Intercom o Freshdesk"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Importing «{0}»…"
+msgstr "Importando «{0}»…"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Internal note"
+msgstr "Nota interna"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "It could not be read. Try again."
+msgstr "No se pudo leer. Intenta de nuevo."
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "It did not load. Try again."
+msgstr "No cargó. Intenta de nuevo."
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "It did not start. Try again."
+msgstr "No empezó. Intenta de nuevo."
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Loading…"
+msgstr "Cargando…"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Nothing new: everything in this file was already in Muelle."
+msgstr "Nada nuevo: todo lo de este archivo ya estaba en Muelle."
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Reading the file…"
+msgstr "Leyendo el archivo…"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Retry"
+msgstr "Reintentar"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Row {0}"
+msgstr "Fila {0}"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Rows left out ({0})"
+msgstr "Filas que se quedan fuera ({0})"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "See contacts"
+msgstr "Ver contactos"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "The file did not upload. Try again."
+msgstr "El archivo no subió. Intenta de nuevo."
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "The file is larger than {0} MB."
+msgstr "El archivo pesa más de {0} MB."
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "The import stopped"
+msgstr "La importación se detuvo"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "This contact has no imported conversations."
+msgstr "Este contacto no tiene conversaciones importadas."
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Uploading…"
+msgstr "Subiendo…"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Where the file comes from"
+msgstr "De dónde viene el archivo"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "You can leave this screen: the import goes on and its result waits here."
+msgstr "Puedes salir de esta pantalla: la importación sigue y su resultado te espera aquí."
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "You cannot import here"
+msgstr "No puedes importar aquí"
+
+#: frontend/src/pages/ImportarHistorial.vue
+msgctxt "Historial"
+msgid "Your contacts or your conversations from {0}"
+msgstr "Tus contactos o tus conversaciones de {0}"

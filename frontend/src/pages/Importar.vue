@@ -49,6 +49,19 @@
               {{ __('Importa los contactos del teléfono') }}
             </RouterLink>
           </p>
+          <p
+            v-if="que === 'clientes' && hasApp(ADDON_APP)"
+            class="text-sm text-ink-gray-6"
+            data-importar-historial
+          >
+            {{ __('¿Vienen de Intercom o Freshdesk?') }}
+            <RouterLink
+              to="/contactos/importar/historial"
+              class="font-medium text-ink-gray-9 underline"
+            >
+              {{ __('Impórtalos con sus conversaciones') }}
+            </RouterLink>
+          </p>
 
           <p
             v-if="!opciones && !loadProblem"
@@ -1035,6 +1048,7 @@ import { BTN } from '@/documentos/tools'
 import { documentRoute } from '@/documentos/registry'
 import { formatDate } from '@/utils/display'
 import { errorText } from '@/utils/errorText'
+import { ADDON_APP, hasApp } from '@/utils/crmCapabilities'
 import {
   defaultReturnLabel,
   safeReturn,

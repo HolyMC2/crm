@@ -195,6 +195,17 @@ const routes = [
     },
   },
   {
+    // «Importar de Intercom o Freshdesk»: customers and what was said with them.
+    path: '/contactos/importar/historial',
+    name: 'ImportarHistorial',
+    component: () => import('@/pages/ImportarHistorial.vue'),
+    meta: {
+      app: 'contactos',
+      title: 'Importar de Intercom o Freshdesk',
+      ownPhoneHeader: true,
+    },
+  },
+  {
     // «Importar clientes» from the owner's sheet, the same page as products'.
     path: '/contactos/importar',
     name: 'ImportarClientes',
