@@ -885,6 +885,20 @@ describe('factura', () => {
     })
   })
 
+  describe('the ticket page', () => {
+    it('reads the ticket again when the sheet asks, as it does after a change', () => {
+      const here = dirname(fileURLToPath(import.meta.url))
+      const page = readFileSync(
+        resolve(here, '../../src/pages/ResultadosDocumento.vue'),
+        'utf8',
+      )
+      const sheet = page.match(/<FacturaSheet[\s\S]*?\/>/)[0]
+      expect(sheet).toContain('@done="reload"')
+      expect(sheet).toContain('@reload="reload"')
+      expect(sheet).toContain(':cfdi="doc?.cfdi || null"')
+    })
+  })
+
   describe('es.po', () => {
     const here = dirname(fileURLToPath(import.meta.url))
     const po = readFileSync(resolve(here, '../../../crm/locale/es.po'), 'utf8')
