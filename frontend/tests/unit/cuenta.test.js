@@ -1116,7 +1116,9 @@ describe('cuenta', () => {
         document.querySelector('h2[id="cuenta-plan"]').textContent,
       ).toContain('Plan Pro')
       // The plan was read: the shell's boot follows the fresh summary.
-      expect(state.call).toHaveBeenCalledWith('crm.api.shell.boot')
+      expect(state.call).toHaveBeenCalledWith('crm.api.shell.boot', {
+        fresh: 1,
+      })
       button('Cancel').click()
       await flush()
       expect(router.currentRoute.value.query.activar).toBeUndefined()

@@ -13,10 +13,9 @@ def bump(base_key: str, user: str | None = None) -> None:
 
 def generation(base_key: str, user: str) -> str:
 	"""The key part that changes whenever `bump` ran for the site or for this user."""
-	site = frappe.cache.get(frappe.cache.make_key(base_key))  # nosemgrep: frappe-cache-breaks-multitenancy
-	mine = frappe.cache.get(
-		frappe.cache.make_key(f"{base_key}:u:{user}")  # nosemgrep: frappe-cache-breaks-multitenancy
-	)
+	site_key, own_key = frappe.cache.make_key(base_key), frappe.cache.make_key(f"{base_key}:u:{user}")
+	site = frappe.cache.get(site_key)  # nosemgrep: frappe-cache-breaks-multitenancy
+	mine = frappe.cache.get(own_key)  # nosemgrep: frappe-cache-breaks-multitenancy
 	return f"{int(site or 0)}:{int(mine or 0)}"
 
 
