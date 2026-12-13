@@ -135,7 +135,12 @@ export function loadShell({ refresh = false } = {}) {
   if (pending) return pending
   shellLoading.value = true
   shellError.value = ''
-  pending = call('crm.api.shell.boot')
+  // A refresh follows a change the boot shows: it asks past the server's copy.
+  pending = (
+    refresh
+      ? call('crm.api.shell.boot', { fresh: 1 })
+      : call('crm.api.shell.boot')
+  )
     .then((data) => {
       if (sessionEnded.value) {
         // The server answered as a signed-in person again (a sign-in in

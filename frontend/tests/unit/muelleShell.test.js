@@ -5157,4 +5157,24 @@ describe('inline shell boot (window.muelle_shell_boot)', () => {
     expect(got.scope).toBe('new-scope')
     expect(state.call).toHaveBeenCalledWith('crm.api.shell.boot')
   })
+
+  it('a refresh skips the inline boot and asks the server past its copy', async () => {
+    window.shell_scope = 'abc123'
+    window.muelle_shell_boot = {
+      scope: 'abc123',
+      user: { name: 'ana@shop.test' },
+      modules: { hoy: { key: 'hoy', enabled: true, state: 'ready' } },
+    }
+    state.call.mockResolvedValueOnce({
+      scope: 'abc123',
+      user: { name: 'ana@shop.test' },
+      modules: {
+        hoy: { key: 'hoy', enabled: true, state: 'ready' },
+        bancos: { key: 'bancos', enabled: true, state: 'ready' },
+      },
+    })
+    const got = await loadShell({ refresh: true })
+    expect(state.call).toHaveBeenCalledWith('crm.api.shell.boot', { fresh: 1 })
+    expect(Object.keys(got.modules)).toEqual(['hoy', 'bancos'])
+  })
 })

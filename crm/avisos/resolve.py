@@ -227,34 +227,7 @@ def _readable(doctype, name):
 		return False
 
 
-_ORIG_READABLE = _readable
-
-
-def _record_doc(doctype, name):
-	"""Read permission + label in one doc lookup when available; returns (exists, readable, doc_or_none)."""
-	if not name:
-		return False, False, None
-	try:
-		doc = frappe.get_cached_doc(doctype, name)
-	except Exception:
-		frappe.clear_last_message()
-		try:
-			if frappe.db.exists(doctype, name):
-				return True, bool(_readable(doctype, name)), None
-		except Exception:
-			frappe.clear_last_message()
-		return False, False, None
-	if _readable is not _ORIG_READABLE:
-		return True, bool(_readable(doctype, name)), doc
-	try:
-		readable = bool(frappe.has_permission(doctype, "read", doc=doc))
-	except Exception:
-		frappe.clear_last_message()
-		readable = False
-	return True, readable, doc
-
-
-def record_label(doctype, name, doc=None):
+def record_label(doctype, name):
 	"""The record's title only when its field is readable and unmasked for the caller."""
 	from crm.permissions.whatsapp_read import readable_field
 
@@ -263,19 +236,14 @@ def record_label(doctype, name, doc=None):
 			# A pendiente's title is the first line of its HTML description (Shell D8),
 			# never the hash name nor the markup.
 			if readable_field("ToDo", "description"):
-				raw = (
-					doc.get("description")
-					if doc is not None
-					else frappe.db.get_value("ToDo", name, "description")
-				)
-				return _first_line(raw) or name
+				return _first_line(frappe.db.get_value("ToDo", name, "description")) or name
 			return name
 		meta = frappe.get_meta(doctype)
 		field = meta.get_title_field()
 		if (not field or field == "name") and meta.has_field("title"):
 			field = "title"
 		if field and field != "name" and readable_field(doctype, field):
-			value = doc.get(field) if doc is not None else frappe.db.get_value(doctype, name, field)
+			value = frappe.db.get_value(doctype, name, field)
 			if value and meta.get_field(field).fieldtype == "Select":
 				# A Select stores its option key (Scan Task «count»); people read its label («Conteo»).
 				return _(value)
@@ -352,10 +320,14 @@ def record_target(group, access):
 	doctype, name = group["doctype"], group["docname"]
 	if doctype == "CRM Conversation":
 		return _conversation_target(name)
-	exists, readable, doc = _record_doc(doctype, name)
+	try:
+		exists = frappe.db.exists(doctype, name)
+	except Exception:
+		frappe.clear_last_message()
+		exists = False
 	if not exists:
 		return _target(reason=_("{0} {1} no longer exists. Mark the aviso as read.").format(_(doctype), name))
-	if not readable:
+	if not _readable(doctype, name):
 		return _target(
 			reason=_("You no longer have access to {0} {1}. Ask your manager if you still need it.").format(
 				_(doctype), name
@@ -368,7 +340,7 @@ def record_target(group, access):
 				"Syncfy is no longer used here; what it brought stays in Bancos. Mark the aviso as read."
 			)
 		)
-	label = record_label(doctype, name, doc=doc) if doc is not None else record_label(doctype, name)
+	label = record_label(doctype, name)
 	desk = desk_url(doctype, name)
 	if doctype == ROOM_DOCTYPE:
 		# A mention in a room (crm.salas) opens the room; reading it is a member's right.
@@ -409,9 +381,7 @@ def record_target(group, access):
 	if shell and access.module(shell[0]):
 		module, pattern = shell
 		if doctype == "Event":
-			start = (
-				doc.get("starts_on") if doc is not None else frappe.db.get_value("Event", name, "starts_on")
-			)
+			start = frappe.db.get_value("Event", name, "starts_on")
 			query = {"view": "day", "date": str(getdate(start)), "event": f"Event:{name}"}
 			route = "/agenda?" + urlencode(query)
 		else:

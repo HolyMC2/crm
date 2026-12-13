@@ -7,7 +7,7 @@ import frappe
 from frappe import _
 
 from crm.api import money
-from crm.utils import buscar
+from crm.utils import buscar, read_cache
 
 # The bar order saved before layouts (0.17.0): read as a personal dock, cleared on save.
 MOBILE_SLOTS_DEFAULT = "muelle_mobile_slots"
@@ -771,58 +771,28 @@ RAIL_COUNTS_CACHE_TTL = 20
 RAIL_COUNTS_GEN_KEY = "crm:shell:rail_counts:gen"
 
 
-def _use_boot_cache() -> bool:
-	return not frappe.flags.in_test or bool(getattr(frappe.flags, "muelle_test_boot_cache", False))
-
-
 def invalidate_custom_docperm(*_args, **_kwargs) -> None:
 	"""Drop the cached Custom DocPerm timestamp when permissions change."""
-	try:
-		frappe.cache.delete_value(CUSTOM_DOCPERM_CACHE_KEY)
-	except Exception:
-		pass
+	frappe.cache.delete_value(CUSTOM_DOCPERM_CACHE_KEY)
 
 
 def _custom_docperm_max():
-	if _use_boot_cache():
-		cached = frappe.cache.get_value(CUSTOM_DOCPERM_CACHE_KEY)
-		if cached is not None:
-			return cached
+	cached = frappe.cache.get_value(CUSTOM_DOCPERM_CACHE_KEY)
+	if cached is not None:
+		return cached
 	value = str(frappe.db.sql("select max(modified) from `tabCustom DocPerm`")[0][0] or "")
-	if _use_boot_cache():
-		frappe.cache.set_value(CUSTOM_DOCPERM_CACHE_KEY, value, expires_in_sec=CUSTOM_DOCPERM_CACHE_TTL)
+	frappe.cache.set_value(CUSTOM_DOCPERM_CACHE_KEY, value, expires_in_sec=CUSTOM_DOCPERM_CACHE_TTL)
 	return value
 
 
 def bump_boot_cache(user: str | None = None) -> None:
-	"""Invalidate cached shell boot (and rail counts) for one user or the whole site."""
-	try:
-		key = f"{BOOT_GEN_KEY}:u:{user}" if user else BOOT_GEN_KEY
-		frappe.cache.incr(frappe.cache.make_key(key))  # nosemgrep: frappe-cache-breaks-multitenancy
-	except Exception:
-		pass
+	"""Drop the cached shell boot of one user, or of everyone on the site."""
+	read_cache.bump(BOOT_GEN_KEY, user)
 
 
 def bump_rail_counts_cache(user: str | None = None) -> None:
-	"""Invalidate cached rail counts for one user or the whole site."""
-	try:
-		key = f"{RAIL_COUNTS_GEN_KEY}:u:{user}" if user else RAIL_COUNTS_GEN_KEY
-		frappe.cache.incr(frappe.cache.make_key(key))  # nosemgrep: frappe-cache-breaks-multitenancy
-	except Exception:
-		pass
-
-
-def _gen(base_key: str, user: str) -> str:
-	site_gen = int(
-		frappe.cache.get(frappe.cache.make_key(base_key)) or 0  # nosemgrep: frappe-cache-breaks-multitenancy
-	)
-	user_gen = int(
-		frappe.cache.get(
-			frappe.cache.make_key(f"{base_key}:u:{user}")
-		)  # nosemgrep: frappe-cache-breaks-multitenancy
-		or 0
-	)
-	return f"{site_gen}:{user_gen}"
+	"""Drop the cached rail counts of one user, or of everyone on the site."""
+	read_cache.bump(RAIL_COUNTS_GEN_KEY, user)
 
 
 def scope_hash(user: str | None = None) -> str:
@@ -830,11 +800,6 @@ def scope_hash(user: str | None = None) -> str:
 	user = user or frappe.session.user
 	if not user or user == "Guest":
 		return ""
-	use_memo = _use_boot_cache()
-	if use_memo:
-		memo = getattr(frappe.local, "_muelle_scope_hash", None)
-		if isinstance(memo, dict) and user in memo:
-			return memo[user]
 	try:
 		user_doc = frappe.get_cached_doc("User", user)
 		puesto = (
@@ -861,14 +826,7 @@ def scope_hash(user: str | None = None) -> str:
 		]
 	except Exception:
 		return ""
-	digest = hashlib.sha1(json.dumps(parts, default=str).encode()).hexdigest()[:12]
-	if use_memo:
-		memo = getattr(frappe.local, "_muelle_scope_hash", None)
-		if not isinstance(memo, dict):
-			memo = {}
-			frappe.local._muelle_scope_hash = memo
-		memo[user] = digest
-	return digest
+	return hashlib.sha1(json.dumps(parts, default=str).encode()).hexdigest()[:12]
 
 
 def _palette():
@@ -1121,7 +1079,7 @@ def _saved_rail():
 
 def _boot_cache_key(user: str, scope: str) -> str:
 	today = frappe.utils.nowdate()
-	return f"crm:shell:boot:v1:{scope}:{today}:{_gen(BOOT_GEN_KEY, user)}"
+	return f"crm:shell:boot:v1:{scope}:{today}:{read_cache.generation(BOOT_GEN_KEY, user)}"
 
 
 def _build_boot(scope: str) -> dict:
@@ -1198,33 +1156,30 @@ def _build_boot(scope: str) -> dict:
 
 
 @frappe.whitelist()
-def boot():
-	"""ShellBoot for the signed-in user: identity, locale, palette and module capabilities."""
+def boot(fresh: int = 0):
+	"""ShellBoot for the signed-in user: identity, locale, palette and module capabilities. A copy up to BOOT_CACHE_TTL seconds old answers unless `fresh` is set; the SPA sets it after it changed something the boot shows."""
 	if frappe.session.user == "Guest":
 		frappe.throw(_("Sign in to open Muelle."), frappe.AuthenticationError)
 	user = frappe.session.user
 	scope = scope_hash(user)
-	use_cache = _use_boot_cache()
-	cache_key = _boot_cache_key(user, scope) if use_cache else None
-	if cache_key:
-		cached = frappe.cache.get_value(cache_key, user=user)
+	cache_key = _boot_cache_key(user, scope)
+	if not frappe.utils.cint(fresh):
+		cached = read_cache.read(cache_key, user)
 		if cached is not None:
-			return json.loads(cached)
-	data = _build_boot(scope)
-	if cache_key and not any(dto.get("state") == "unavailable" for dto in data["modules"].values()):
-		frappe.cache.set_value(
-			cache_key, json.dumps(data, default=str), user=user, expires_in_sec=BOOT_CACHE_TTL
-		)
+			return cached
+	data = read_cache.plain(_build_boot(scope))
+	if not any(dto.get("state") == "unavailable" for dto in data["modules"].values()):
+		read_cache.keep(cache_key, user, data, BOOT_CACHE_TTL)
 	return data
 
 
 def boot_for_page():
-	"""Inline shell boot for crm.www.crm HTML: returns the boot dict or None on any failure."""
-	if frappe.session.user == "Guest" or not _use_boot_cache():
+	"""The shell boot for the page's HTML (crm.www.crm), or None for a visitor the shell refuses."""
+	if frappe.session.user == "Guest":
 		return None
 	try:
 		return boot()
-	except Exception:
+	except frappe.PermissionError:
 		frappe.clear_last_message()
 		return None
 
@@ -1442,13 +1397,12 @@ def rail_counts():
 	if frappe.session.user == "Guest":
 		frappe.throw(_("Sign in to open Muelle."), frappe.AuthenticationError)
 	user = frappe.session.user
-	use_cache = _use_boot_cache()
-	cache_key = None
-	if use_cache:
-		cache_key = f"crm:shell:rail_counts:v1:{scope_hash(user)}:{_gen(RAIL_COUNTS_GEN_KEY, user)}"
-		cached = frappe.cache.get_value(cache_key, user=user)
-		if cached is not None:
-			return json.loads(cached)
+	cache_key = (
+		f"crm:shell:rail_counts:v1:{scope_hash(user)}:{read_cache.generation(RAIL_COUNTS_GEN_KEY, user)}"
+	)
+	cached = read_cache.read(cache_key, user)
+	if cached is not None:
+		return cached
 	answer = {}
 	for key, read in (*_RAIL_COUNTS, *_app_counts()):
 		try:
@@ -1462,10 +1416,7 @@ def rail_counts():
 		except Exception:
 			frappe.logger("crm.shell").exception(f"rail count {key} failed")
 			frappe.clear_last_message()
-	if cache_key:
-		frappe.cache.set_value(
-			cache_key, json.dumps(answer, default=str), user=user, expires_in_sec=RAIL_COUNTS_CACHE_TTL
-		)
+	read_cache.keep(cache_key, user, answer, RAIL_COUNTS_CACHE_TTL)
 	return answer
 
 

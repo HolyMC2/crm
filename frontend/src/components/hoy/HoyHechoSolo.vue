@@ -50,6 +50,7 @@ const props = defineProps({
   initial: { type: Object, default: undefined },
   pending: { type: Boolean, default: false },
 })
+const emit = defineEmits(['changed'])
 
 const rows = ref([])
 const busy = ref('')
@@ -96,6 +97,7 @@ async function act(row) {
     const got = await call(`${API}${method}`, { accion: row.name })
     toast.success(got?.recibo || (row.no_lo_hagas ? 'No se hará' : 'Deshecho'))
     await load()
+    emit('changed')
   } catch (error) {
     toast.error(errorText(error, 'No se pudo.'))
   } finally {

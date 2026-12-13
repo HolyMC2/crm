@@ -8,7 +8,7 @@ from pypika.functions import Function
 
 from crm.fcrm.doctype.crm_dashboard.crm_dashboard import create_default_manager_dashboard
 from crm.pipeline.queries.stages import exclude_hidden_stages, metric_query, permitted_deals, pipeline_funnel
-from crm.utils import sales_user_only
+from crm.utils import read_cache, sales_user_only
 
 
 # Custom function for TIMESTAMPDIFF (MySQL/MariaDB)
@@ -22,27 +22,14 @@ DASHBOARD_GEN_KEY = "crm:dashboard:gen"
 
 
 def bump_dashboard_cache(*_args, **_kwargs) -> None:
-	"""Invalidate cached CRM dashboard layouts when deals, leads or dashboard config change."""
-	try:
-		frappe.cache.incr(
-			frappe.cache.make_key(DASHBOARD_GEN_KEY)
-		)  # nosemgrep: frappe-cache-breaks-multitenancy
-	except Exception:
-		pass
-
-
-def _dashboard_gen() -> int:
-	raw = frappe.cache.get(
-		frappe.cache.make_key(DASHBOARD_GEN_KEY)
-	)  # nosemgrep: frappe-cache-breaks-multitenancy
-	return int(raw or 0)
+	"""Drop everyone's cached dashboard: a deal or lead changed, or the dashboard's own layout did."""
+	read_cache.bump(DASHBOARD_GEN_KEY)
 
 
 @frappe.whitelist()
 def reset_to_default():
 	frappe.only_for("System Manager", True)
 	create_default_manager_dashboard(force=True)
-	bump_dashboard_cache()
 
 
 @frappe.whitelist()
@@ -56,15 +43,14 @@ def get_dashboard(from_date: str | None = None, to_date: str | None = None, user
 		from_date = frappe.utils.get_first_day(from_date or frappe.utils.nowdate())
 		to_date = frappe.utils.get_last_day(to_date or frappe.utils.nowdate())
 
-	use_cache = not frappe.flags.in_test
-	cache_key = None
-	if use_cache:
-		from crm.api.shell import scope_hash
+	from crm.api.shell import scope_hash
 
-		cache_key = f"crm:dashboard:v1:{scope_hash()}:{from_date}:{to_date}:{user or ''}:{_dashboard_gen()}"
-		cached = frappe.cache.get_value(cache_key, user=frappe.session.user)
-		if cached is not None:
-			return json.loads(cached)
+	reader = frappe.session.user
+	generation = read_cache.generation(DASHBOARD_GEN_KEY, reader)
+	cache_key = f"crm:dashboard:v1:{scope_hash()}:{from_date}:{to_date}:{user or ''}:{generation}"
+	cached = read_cache.read(cache_key, reader)
+	if cached is not None:
+		return cached
 
 	dashboard = frappe.db.exists("CRM Dashboard", "Manager Dashboard")
 
@@ -85,13 +71,8 @@ def get_dashboard(from_date: str | None = None, to_date: str | None = None, user
 		else:
 			l["data"] = None
 
-	if cache_key:
-		frappe.cache.set_value(
-			cache_key,
-			json.dumps(layout, default=str),
-			user=frappe.session.user,
-			expires_in_sec=DASHBOARD_CACHE_TTL,
-		)
+	layout = read_cache.plain(layout)
+	read_cache.keep(cache_key, reader, layout, DASHBOARD_CACHE_TTL)
 	return layout
 
 
@@ -168,19 +149,11 @@ def _period_bounds(from_date, to_date):
 	return start, frappe.utils.add_days(end, 1), frappe.utils.add_days(start, -(end - start).days - 1)
 
 
-def _has_pipeline_column() -> bool:
-	cached = getattr(frappe.local, "_crm_deal_has_pipeline", None)
-	if cached is None:
-		cached = bool(frappe.get_meta("CRM Deal").has_field("pipeline"))
-		frappe.local._crm_deal_has_pipeline = cached
-	return cached
-
-
 def _metric_base(fields, user=None, *, amounts=True):
 	from crm.api.sales_reports import _fields
 
 	_fields("CRM Deal", ["status", "deal_owner", *fields])
-	if _has_pipeline_column():
+	if frappe.db.has_column("CRM Deal", "pipeline"):
 		_fields("CRM Deal", ["pipeline"])
 	query, deal, status, expressions = metric_query(include_eligibility=True)
 	users = _scoped_users(user)

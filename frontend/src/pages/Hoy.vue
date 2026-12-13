@@ -402,12 +402,14 @@
             ref="llego"
             :initial="data?.llego"
             :pending="!data && loading"
+            @changed="refresh({ quiet: true })"
           />
           <!-- 2e · Hecho solo: what the owner's rules did alone, with Deshacer -->
           <HoyHechoSolo
             ref="hechoSolo"
             :initial="data?.hecho_solo"
             :pending="!data && loading"
+            @changed="refresh({ quiet: true })"
           />
         </div>
 

@@ -1,11 +1,10 @@
 """Hoy (`/crm/hoy`): the shell's landing page and its one batched read."""
 
-import json
-
 import frappe
 from frappe import _
 
 from crm.avisos import stream as avisos
+from crm.utils import read_cache
 
 LANDING_DEFAULT = "muelle_landing"
 HOY_CACHE_TTL = 30
@@ -252,77 +251,44 @@ def _doco_day():
 	return today()
 
 
-def _use_hoy_cache() -> bool:
-	return not frappe.flags.in_test or bool(getattr(frappe.flags, "muelle_test_hoy_cache", False))
-
-
 def bump_hoy_cache(user: str | None = None) -> None:
-	"""Invalidate cached Hoy page for one user or the whole site."""
-	try:
-		key = f"{HOY_GEN_KEY}:u:{user}" if user else HOY_GEN_KEY
-		frappe.cache.incr(frappe.cache.make_key(key))  # nosemgrep: frappe-cache-breaks-multitenancy
-	except Exception:
-		pass
+	"""Drop the cached Hoy page of one user, or of everyone on the site."""
+	read_cache.bump(HOY_GEN_KEY, user)
 
 
-def invalidate_on_doc_event(doc=None, method=None) -> None:
-	"""Doc event hook: bump Hoy (and rail counts) cache when underlying records change."""
+def _people(doc, *fields) -> set:
+	"""Who the record names in `fields`, now and before this save (a reassignment leaves the first person's list too)."""
+	before = doc.get_doc_before_save()
+	return {row.get(field) for row in (doc, before) if row for field in fields} - {None, ""}
+
+
+def invalidate_on_doc_event(doc, method=None) -> None:
+	"""Doc event: a changed record drops the cached Hoy page and rail counts that show it."""
 	from crm.api import shell
 
-	doctype = getattr(doc, "doctype", None)
-	# Personal records only affect their owner/recipient; shared records bump site-wide.
-	if doctype == "ToDo":
-		users = {u for u in (getattr(doc, "allocated_to", None), getattr(doc, "assigned_by", None)) if u}
-		for user in users or (None,):
-			bump_hoy_cache(user)
-			shell.bump_rail_counts_cache(user)
-		return
+	doctype = doc.doctype
+	# A personal record shows only to its people; a shared one drops everyone's copy.
 	if doctype == "Notification Log":
-		target = getattr(doc, "for_user", None)
-		bump_hoy_cache(target)
+		bump_hoy_cache(doc.for_user or None)
 		return
-	if doctype == "CRM Task":
-		users = {u for u in (getattr(doc, "assigned_to", None), getattr(doc, "owner", None)) if u}
-		for user in users or (None,):
+	personal = {"ToDo": ("allocated_to", "assigned_by"), "CRM Task": ("assigned_to", "owner")}
+	if doctype in personal:
+		for user in _people(doc, *personal[doctype]) or (None,):
 			bump_hoy_cache(user)
 			shell.bump_rail_counts_cache(user)
 		return
-	if doctype in ("WhatsApp Message", "Messenger Message", "CRM Deal", "CRM Lead"):
-		try:
-			from doco_marketing.services.inbox.hoy import bump_hoy_cache as bump_reply_queue
-
-			bump_reply_queue()
-		except Exception:
-			pass
 	if doctype in ("CRM Deal", "CRM Lead"):
-		try:
-			from crm.api.dashboard import bump_dashboard_cache
+		from crm.api.dashboard import bump_dashboard_cache
 
-			bump_dashboard_cache()
-		except Exception:
-			pass
+		bump_dashboard_cache()
 	bump_hoy_cache()
 	shell.bump_rail_counts_cache()
-
-
-def _hoy_gen(user: str) -> str:
-	site_gen = int(
-		frappe.cache.get(frappe.cache.make_key(HOY_GEN_KEY))
-		or 0  # nosemgrep: frappe-cache-breaks-multitenancy
-	)
-	user_gen = int(
-		frappe.cache.get(
-			frappe.cache.make_key(f"{HOY_GEN_KEY}:u:{user}")
-		)  # nosemgrep: frappe-cache-breaks-multitenancy
-		or 0
-	)
-	return f"{site_gen}:{user_gen}"
 
 
 def _hoy_cache_key(user: str) -> str:
 	from crm.api.shell import scope_hash
 
-	return f"crm:hoy:page:v1:{scope_hash(user)}:{frappe.utils.nowdate()}:{_hoy_gen(user)}"
+	return f"crm:hoy:page:v1:{scope_hash(user)}:{frappe.utils.nowdate()}:{read_cache.generation(HOY_GEN_KEY, user)}"
 
 
 def _hoy_llego():
@@ -364,30 +330,23 @@ def _hoy_hecho_solo():
 
 
 def cached_page() -> dict | None:
-	"""Warm cached Hoy page for inline HTML boot (crm.www.crm), or None on a miss."""
-	if frappe.session.user == "Guest" or not _use_hoy_cache():
+	"""The cached Hoy page for the page's HTML (crm.www.crm), or None when there is none to reuse."""
+	user = frappe.session.user
+	if user == "Guest" or not check_hoy_permission():
 		return None
-	try:
-		if not check_hoy_permission():
-			return None
-		cached = frappe.cache.get_value(_hoy_cache_key(frappe.session.user), user=frappe.session.user)
-		return json.loads(cached) if cached is not None else None
-	except Exception:
-		frappe.clear_last_message()
-		return None
+	return read_cache.read(_hoy_cache_key(user), user)
 
 
 @frappe.whitelist()
 def page(fresh: int = 0) -> dict:
-	"""Everything Hoy shows, in one round trip, scoped to the signed-in user."""
+	"""Everything Hoy shows, in one round trip, scoped to the signed-in user. A copy up to HOY_CACHE_TTL seconds old answers unless `fresh` is set."""
 	_require()
 	user = frappe.session.user
-	use_cache = _use_hoy_cache()
-	cache_key = _hoy_cache_key(user) if use_cache else None
-	if cache_key and not frappe.utils.cint(fresh):
-		cached = frappe.cache.get_value(cache_key, user=user)
+	cache_key = _hoy_cache_key(user)
+	if not frappe.utils.cint(fresh):
+		cached = read_cache.read(cache_key, user)
 		if cached is not None:
-			return json.loads(cached)
+			return cached
 	day = _doco_day()
 	day["avisos"] = _avisos()
 	day["seguimiento"] = _section(_follow_up)
@@ -403,10 +362,9 @@ def page(fresh: int = 0) -> dict:
 	if hecho is not None:
 		day["hecho_solo"] = hecho
 	day["landing"] = frappe.defaults.get_user_default(LANDING_DEFAULT) or ""
-	if cache_key and not any(isinstance(section, dict) and section.get("failed") for section in day.values()):
-		frappe.cache.set_value(
-			cache_key, json.dumps(day, default=str), user=user, expires_in_sec=HOY_CACHE_TTL
-		)
+	day = read_cache.plain(day)
+	if not any(isinstance(section, dict) and section.get("failed") for section in day.values()):
+		read_cache.keep(cache_key, user, day, HOY_CACHE_TTL)
 	return day
 
 

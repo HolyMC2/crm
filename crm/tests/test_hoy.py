@@ -579,11 +579,9 @@ class TestHoyPageCache(IntegrationTestCase):
 	def setUp(self):
 		self.previous_user = frappe.session.user
 		frappe.set_user("Administrator")
-		frappe.flags.muelle_test_hoy_cache = True
 		hoy.bump_hoy_cache()
 
 	def tearDown(self):
-		frappe.flags.muelle_test_hoy_cache = False
 		hoy.bump_hoy_cache()
 		frappe.set_user(self.previous_user)
 

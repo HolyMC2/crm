@@ -106,6 +106,8 @@ const props = defineProps({
   initial: { type: Object, default: undefined },
   pending: { type: Boolean, default: false },
 })
+// A card the worker answered: the page reads Hoy again, so its copies drop it.
+const emit = defineEmits(['changed'])
 
 const view = ref(null)
 const loading = ref(false)
@@ -157,6 +159,7 @@ async function run(card, method) {
     if (answer?.ok === false) toast.error(answer.message)
     else toast.success(answer?.message || __('Done'))
     await load()
+    emit('changed')
   } catch (error) {
     toast.error(
       errorText(error, __('That did not go through. Refresh and retry.')),

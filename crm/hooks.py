@@ -258,6 +258,9 @@ doc_events = {
 		"on_update": ["crm.api.shell.invalidate_custom_docperm"],
 		"on_trash": ["crm.api.shell.invalidate_custom_docperm"],
 	},
+	"CRM Dashboard": {
+		"on_update": ["crm.api.dashboard.bump_dashboard_cache"],
+	},
 	"Event": {
 		"after_insert": ["crm.api.hoy.invalidate_on_doc_event"],
 		"on_update": ["crm.api.hoy.invalidate_on_doc_event"],

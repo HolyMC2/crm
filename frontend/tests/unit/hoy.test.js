@@ -1105,6 +1105,27 @@ describe('hoyLlego', () => {
       expect($$('[data-hoy-llego-tarjeta]').length).toBe(2)
     })
 
+    it('an answered card tells the page to read Hoy again', async () => {
+      host = document.createElement('div')
+      document.body.appendChild(host)
+      const changed = vi.fn()
+      app = createApp({
+        render: () => h(HoyLlego, { initial: ANSWER, onChanged: changed }),
+      })
+      app.config.globalProperties.__ = (s) => s
+      app.mount(host)
+      await flush()
+      state.call.mockResolvedValueOnce({ ok: true, message: 'Quedó ligado' })
+      state.call.mockResolvedValueOnce({
+        ...ANSWER,
+        tarjetas: ANSWER.tarjetas.slice(1),
+      })
+      $('[data-hoy-llego-tarjeta="HLZ-1"] [data-hoy-llego-hacer]').click()
+      await flush()
+      expect($$('[data-hoy-llego-tarjeta]').length).toBe(1)
+      expect(changed).toHaveBeenCalledTimes(1)
+    })
+
     it('waits while pending is true and never fires an RPC when initial arrives', async () => {
       host = document.createElement('div')
       document.body.appendChild(host)

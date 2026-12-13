@@ -498,7 +498,7 @@ def _preload_chunks(module: str, path: str = "") -> list[str]:
 	if _BUILD_FILES_CACHE["mtime"] != mtime:
 		try:
 			files = json.loads(ledger.read_text(encoding="utf-8")).get("files") or []
-		except Exception:
+		except (OSError, ValueError):
 			return []
 		found = {}
 		for name in _ALL_PRELOAD_NAMES:

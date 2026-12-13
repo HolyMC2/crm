@@ -1962,12 +1962,10 @@ class TestShellBootCache(TestCase):
 	def setUp(self):
 		self.previous = frappe.session.user
 		frappe.set_user("Administrator")
-		frappe.flags.muelle_test_boot_cache = True
 		shell.bump_boot_cache()
 		shell.bump_rail_counts_cache()
 
 	def tearDown(self):
-		frappe.flags.muelle_test_boot_cache = False
 		shell.bump_boot_cache()
 		shell.bump_rail_counts_cache()
 		frappe.defaults.clear_user_default(shell.RAIL_DEFAULT)
@@ -1990,6 +1988,19 @@ class TestShellBootCache(TestCase):
 			third = shell.boot()
 			self.assertEqual(calls["n"], 2)
 			self.assertEqual(third["rail"], "expanded")
+			self.assertEqual(shell.boot(), third)
+
+	def test_a_fresh_boot_skips_the_copy_and_replaces_it(self):
+		answers = iter(("first", "second"))
+		orig_build = shell._build_boot
+
+		def marked_build(scope):
+			return {**orig_build(scope), "landing": next(answers)}
+
+		with patch.object(shell, "_build_boot", side_effect=marked_build):
+			self.assertEqual(shell.boot()["landing"], "first")
+			self.assertEqual(shell.boot(fresh=1)["landing"], "second")
+			self.assertEqual(shell.boot()["landing"], "second")
 
 	def test_pendientes_count_handles_dict_counts_from_doco(self):
 		self.assertEqual(shell._count_value({"value": 7, "capped": False}), 7)
