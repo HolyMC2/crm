@@ -15,6 +15,7 @@ from crm.api.whatsapp import validate
 from crm.api.whatsapp_routing import verified_receipt_reference
 from crm.integrations import api
 from crm.tests import test_conversations as fixtures
+from crm.tests.shop_region import shop_in
 
 
 class TestPhoneLookupReceipts(unittest.TestCase):
@@ -279,6 +280,14 @@ class TestPhoneLookupScope(IntegrationTestCase):
 	def test_secondary_phone_resolves_without_duplicate_identity(self):
 		contact = self.contact(number="+12025550000", secondary=self.number)
 		self.assertEqual(self.lookup()["name"], contact.name)
+
+	def test_number_without_country_code_takes_the_shop_country(self):
+		national = "55" + str(10000000 + int(self.key, 16) % 90000000)
+		contact = self.contact(number="+52" + national)
+		with shop_in("Mexico", "es"):
+			frappe.set_user(self.actor)
+			self.assertEqual(api.get_contact_by_phone_number(national).get("name"), contact.name)
+			self.assertEqual(api._get_contact_for_verified_provider(national).get("name"), contact.name)
 
 	def test_masked_phone_cannot_be_used_to_infer_identity(self):
 		self.lead()

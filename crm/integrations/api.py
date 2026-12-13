@@ -10,6 +10,7 @@ from frappe.model import get_permitted_fields
 from pypika.functions import Replace
 from werkzeug.wrappers import Response
 
+from crm.tenant_locale import country_code
 from crm.utils import are_same_phone_number, parse_phone_number
 
 
@@ -320,10 +321,11 @@ _TERMINAL_DEAL_TYPES = {"Won", "Lost", "Junk"}
 def _lookup_phone_number(phone_number, *, trusted=False):
 	if not isinstance(phone_number, str) or len(phone_number) > 64:
 		return {"mobile_no": phone_number}
-	number = parse_phone_number(_modern_mexican_number(phone_number))
+	shop_country = country_code() or None
+	number = parse_phone_number(_modern_mexican_number(phone_number), shop_country)
 	result = _resolve_contact(
 		number.get("national_number") if number.get("is_valid") else phone_number,
-		number.get("country") or "IN",
+		number.get("country") or shop_country,
 		exact_match=not number.get("is_valid"),
 		trusted=trusted,
 	)
@@ -335,8 +337,8 @@ def _get_contact_for_verified_provider(phone_number):
 	return _lookup_phone_number(phone_number, trusted=True)
 
 
-def get_contact(phone_number: str, country: str = "IN", exact_match: bool = False):
-	"""Resolve only identities visible to the current actor, including internal UI callers."""
+def get_contact(phone_number: str, country: str | None = None, exact_match: bool = False):
+	"""Resolve only identities visible to the current actor, including internal UI callers; a number without its country code takes `country`, else the shop's."""
 	return _resolve_contact(phone_number, country, exact_match=exact_match)
 
 
@@ -350,7 +352,7 @@ def _same_phone(candidate, number, country, exact_match):
 	return are_same_phone_number(
 		_modern_mexican_number(candidate),
 		_modern_mexican_number(number),
-		country or "IN",
+		country or country_code() or None,
 		validate=not exact_match,
 	)
 
