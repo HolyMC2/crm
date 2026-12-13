@@ -289,6 +289,20 @@ class TestPhoneLookupScope(IntegrationTestCase):
 			self.assertEqual(api.get_contact_by_phone_number(national).get("name"), contact.name)
 			self.assertEqual(api._get_contact_for_verified_provider(national).get("name"), contact.name)
 
+	def test_number_without_country_code_matches_exact_when_shop_has_no_country(self):
+		from unittest.mock import patch
+
+		local_num = "415" + str(1000000 + int(self.key, 16) % 9000000)
+		contact = self.contact(number=local_num)
+		with patch.object(api, "country_code", return_value=""):
+			frappe.set_user(self.actor)
+			self.assertEqual(api.get_contact_by_phone_number(local_num).get("name"), contact.name)
+			self.assertIsNone(api.get_contact_by_phone_number("+" + local_num).get("name"))
+			self.assertTrue(api._same_phone("415-555-0400", "4155550400", None, True))
+			self.assertFalse(api._same_phone("4155550400", "4155550400", None, False))
+			self.assertFalse(api._same_phone("+4155550400", "4155550400", None, True))
+			self.assertFalse(api._same_phone(None, "4155550400", None, True))
+
 	def test_masked_phone_cannot_be_used_to_infer_identity(self):
 		self.lead()
 		make_property_setter("CRM Lead", "mobile_no", "mask", 1, "Check")

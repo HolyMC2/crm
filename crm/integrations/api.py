@@ -349,11 +349,21 @@ def _modern_mexican_number(value):
 
 
 def _same_phone(candidate, number, country, exact_match):
-	return are_same_phone_number(
-		_modern_mexican_number(candidate),
-		_modern_mexican_number(number),
-		country or country_code() or None,
-		validate=not exact_match,
+	region = country or country_code() or None
+	left = _modern_mexican_number(candidate) or ""
+	right = _modern_mexican_number(number) or ""
+	if region or (left.lstrip().startswith("+") and right.lstrip().startswith("+")):
+		return are_same_phone_number(left, right, region, validate=not exact_match)
+	if not exact_match:
+		return False
+	# No shop country and at least one number lacks an international prefix:
+	# match only identical bare ASCII digit strings (never mixing +E.164 with local digits).
+	if left.lstrip().startswith("+") != right.lstrip().startswith("+"):
+		return False
+	left_digits = re.sub(r"[ +().\t-]", "", left)
+	right_digits = re.sub(r"[ +().\t-]", "", right)
+	return (
+		bool(left_digits) and left_digits.isascii() and left_digits.isdigit() and left_digits == right_digits
 	)
 
 
