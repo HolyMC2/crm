@@ -325,6 +325,63 @@
               {{ credit.attention.label }}
             </RouterLink>
           </HoySection>
+          <!-- 2a″ · Factura global (who sees the tax invoices): the period's public sales still without one -->
+          <HoySection
+            v-if="globalSection?.held || globalInvoice"
+            id="factura-global"
+            :title="__('Global invoice')"
+            icon="lucide-file-text"
+            :skeleton="Boolean(globalSection?.held)"
+            :skeleton-rows="1"
+          >
+            <div v-if="globalInvoice" class="px-4 pb-3 sm:px-5">
+              <p
+                v-if="globalInvoice.total"
+                class="text-2xl font-semibold tabular-nums text-ink-gray-9"
+                data-testid="hoy-factura-global-total"
+              >
+                {{ globalInvoice.total }}
+              </p>
+              <p
+                v-if="globalInvoice.detail"
+                class="mt-0.5 text-sm tabular-nums text-ink-gray-6"
+              >
+                {{ globalInvoice.detail }}
+              </p>
+              <p
+                v-if="globalInvoice.note"
+                class="mt-0.5 text-sm"
+                :class="
+                  globalInvoice.due ? 'text-ink-amber-8' : 'text-ink-gray-6'
+                "
+                data-testid="hoy-factura-global-nota"
+              >
+                {{ globalInvoice.note }}
+              </p>
+              <a
+                v-if="globalInvoice.href"
+                :href="globalInvoice.href"
+                class="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-ink-gray-8 hover:text-ink-gray-9 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:min-h-8"
+                data-testid="hoy-factura-global-abrir"
+              >
+                {{ globalInvoice.action }}
+                <span class="lucide-chevron-right size-4" aria-hidden="true" />
+              </a>
+              <component
+                :is="globalInvoice.attention.href ? 'a' : 'p'"
+                v-if="globalInvoice.attention"
+                :href="globalInvoice.attention.href || undefined"
+                class="mt-1 flex min-h-11 items-center gap-2 text-sm font-medium text-ink-amber-8 hover:text-ink-gray-9 sm:min-h-8"
+                data-testid="hoy-factura-global-revisar"
+              >
+                <span
+                  class="lucide-triangle-alert size-4 shrink-0"
+                  aria-hidden="true"
+                />
+                {{ globalInvoice.attention.label }}
+              </component>
+            </div>
+          </HoySection>
           <!-- 2b · Tratos sin seguimiento (sellers only) -->
           <HoySection
             v-if="data?.seguimiento?.available || data?.seguimiento?.failed"
@@ -853,6 +910,7 @@ import {
   continuarCards,
   countLabel,
   creditToday,
+  globalInvoiceToday,
   createReadGate,
   dayTitle,
   dueMore,
@@ -989,6 +1047,10 @@ const creditoSection = computed(
 )
 const sales = computed(() => salesToday(ventasSection.value))
 const credit = computed(() => creditToday(creditoSection.value))
+const globalSection = computed(() => data.value?.factura_global)
+const globalInvoice = computed(() =>
+  globalInvoiceToday(globalSection.value, locale),
+)
 const teamRows = computed(() => teamOverdueRows(data.value?.equipo))
 const teamQueue = withReturn('/deals?follow_up=overdue')
 const teamCount = computed(() => {

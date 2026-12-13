@@ -19,6 +19,8 @@ TEAM_LIMIT = 5
 TEAM_CAP = 2000
 SALES_CARD = "ventas"
 CREDIT_CARD = "credito"
+# The app that keeps the tax invoices; without it Hoy has no «Factura global».
+FISCAL_APP = "erpnext_mexico_compliance"
 
 
 def check_hoy_permission(user: str | None = None) -> bool:
@@ -201,6 +203,61 @@ def _credit_today():
 	}
 
 
+def _site_path(value) -> str | None:
+	"""A link to another app of this site, or None for anything that leaves it."""
+	path = value if isinstance(value, str) else ""
+	return path if path.startswith("/") and not path.startswith("//") else None
+
+
+def _period(period) -> dict | None:
+	if not isinstance(period, dict):
+		return None
+	return {
+		"from": period.get("desde"),
+		"to": period.get("hasta"),
+		"count": frappe.utils.cint(period.get("count")),
+		"total": frappe.utils.flt(period.get("total")),
+		"closed": bool(period.get("cerrado")),
+	}
+
+
+def _global_invoice():
+	"""«Factura global»: the public sales the fiscal app still has without a tax invoice, by the shop's period, and its global invoices that wait for a person. Off where that app is not installed, for whoever it answers nothing to (no fiscal role, a company that does not stamp, nothing waiting) and for whoever the owner keeps the money from."""
+	from crm.api import money
+
+	off = {"available": False, "reason": None}
+	if FISCAL_APP not in frappe.get_installed_apps() or money.hidden():
+		return off
+	try:
+		from erpnext_mexico_compliance.fiscal.global_resumen import resumen
+	except ImportError:
+		# A fiscal app older than this card.
+		return off
+	try:
+		card = resumen()
+	except frappe.PermissionError:
+		frappe.clear_last_message()
+		return off
+	except Exception:
+		frappe.logger("crm.hoy").exception("Hoy global invoice failed")
+		frappe.clear_last_message()
+		return off
+	if not card:
+		return off
+	due = card.get("vencidos") or []
+	review = card.get("por_revisar") if isinstance(card.get("por_revisar"), dict) else {}
+	return {
+		"available": True,
+		"currency": card.get("currency"),
+		"automatic": bool(card.get("automatica")),
+		"due": _period(due[0]) if due else None,
+		"due_periods": frappe.utils.cint(card.get("vencidos_periodos")),
+		"current": _period(card.get("actual")),
+		"href": _site_path(card.get("to")),
+		"review": {"count": frappe.utils.cint(review.get("count")), "href": _site_path(review.get("to"))},
+	}
+
+
 @frappe.whitelist(methods=["GET", "POST"])
 def sales_today() -> dict:
 	"""Today's sales and credit-sales cards alone, so Hoy paints them without waiting for the rest of the day."""
@@ -353,6 +410,7 @@ def page(fresh: int = 0) -> dict:
 	day["equipo"] = _section(_team_overdue)
 	day["ventas"] = _section(_sales_today)
 	day["credito"] = _section(_credit_today)
+	day["factura_global"] = _global_invoice()
 	day["turno"] = _section(_handover)
 	day["resumen"] = _section(_morning)
 	llego = _hoy_llego()

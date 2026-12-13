@@ -20,9 +20,11 @@ import {
   eventLink,
   followUpQueueLink,
   followUpRows,
+  globalInvoiceToday,
   greeting,
   landingOptions,
   loadHoySales,
+  periodLabel,
   RESYNC_FRESH_MS,
   salesToday,
   scanDrafts,
@@ -718,6 +720,15 @@ describe('hoyCache', () => {
         label: 'Ventas a crédito',
         items: [{ name: 'X' }],
       },
+      factura_global: {
+        available: true,
+        current: {
+          from: '2026-12-07',
+          to: '2026-12-13',
+          count: 9,
+          total: 2100,
+        },
+      },
       pendientes: { available: true, rows: [{ name: 'TODO-1' }] },
     }
 
@@ -726,6 +737,7 @@ describe('hoyCache', () => {
       const saved = readCachedHoy(SCOPE, Date.now() + HOY_MONEY_FRESH_MS - 1000)
       expect(saved.ventas.value).toBe(1880)
       expect(saved.credito.items).toHaveLength(1)
+      expect(saved.factura_global.current.total).toBe(2100)
     })
 
     it('an older copy keeps the cards but holds their figures for the read', () => {
@@ -740,6 +752,11 @@ describe('hoyCache', () => {
         available: true,
         held: true,
         label: 'Ventas a crédito',
+      })
+      expect(saved.factura_global).toEqual({
+        available: true,
+        held: true,
+        label: undefined,
       })
       // The rest of the day paints as saved.
       expect(saved.pendientes.rows).toHaveLength(1)
@@ -1278,6 +1295,160 @@ describe('hoySales', () => {
       expect(salesToday(undefined)).toBe(null)
     })
 
+    const GLOBAL = {
+      available: true,
+      currency: 'MXN',
+      automatic: false,
+      due: {
+        from: '2026-12-01',
+        to: '2026-12-06',
+        count: 42,
+        total: 12345.5,
+        closed: false,
+      },
+      due_periods: 1,
+      current: {
+        from: '2026-12-07',
+        to: '2026-12-13',
+        count: 9,
+        total: 2100,
+        closed: false,
+      },
+      href: '/contador/global?company=Tienda&year=2026&month=12&desde=2026-12-01&hasta=2026-12-06',
+      review: { count: 0, href: null },
+    }
+
+    it('global invoice: the period that is over comes first, with its sales and its link', () => {
+      const card = globalInvoiceToday(GLOBAL, 'es-MX')
+      expect(card.due).toBe(true)
+      expect(card.total).toBe('$12,345.50')
+      expect(card.detail).toMatch(
+        /^42 public sales without an invoice · 1.*6 (de )?dic/,
+      )
+      expect(card.note).toBe('')
+      expect(card.action).toBe('Issue the global invoice')
+      expect(card.href).toBe(GLOBAL.href)
+    })
+
+    it('global invoice: says how many earlier periods wait and when the month is closed', () => {
+      expect(globalInvoiceToday({ ...GLOBAL, due_periods: 2 }).note).toBe(
+        '1 earlier period is also waiting.',
+      )
+      expect(globalInvoiceToday({ ...GLOBAL, due_periods: 4 }).note).toBe(
+        '3 earlier periods are also waiting.',
+      )
+      expect(
+        globalInvoiceToday({
+          ...GLOBAL,
+          due: { ...GLOBAL.due, closed: true },
+          due_periods: 2,
+        }).note,
+      ).toBe('Its month is already closed. 1 earlier period is also waiting.')
+    })
+
+    it('global invoice: with nothing over, the period in progress, and whether it issues itself', () => {
+      const open = { ...GLOBAL, due: null, due_periods: 0 }
+      const card = globalInvoiceToday(open, 'es-MX')
+      expect(card.due).toBe(false)
+      expect(card.total).toBe('$2,100.00')
+      expect(card.detail).toMatch(
+        /^9 public sales without an invoice · 7.*13 (de )?dic/,
+      )
+      expect(card.note).toBe('')
+      expect(card.action).toBe('See the global invoice')
+      expect(globalInvoiceToday({ ...open, automatic: true }).note).toBe(
+        'It is issued by itself when the period ends.',
+      )
+      expect(
+        globalInvoiceToday({
+          ...open,
+          current: { ...GLOBAL.current, count: 1, total: 116 },
+        }).detail,
+      ).toMatch(/^1 public sale without an invoice · /)
+    })
+
+    it('global invoice: off without the section, while held, and with nothing waiting', () => {
+      expect(globalInvoiceToday(undefined)).toBeNull()
+      expect(globalInvoiceToday({ available: false, reason: null })).toBeNull()
+      expect(globalInvoiceToday({ available: true, held: true })).toBeNull()
+      expect(
+        globalInvoiceToday({
+          ...GLOBAL,
+          due: null,
+          current: { ...GLOBAL.current, count: 0, total: 0 },
+        }),
+      ).toBeNull()
+    })
+
+    it('global invoice: one that waits for a person is said in its own line, with its link', () => {
+      const href =
+        '/contador/global?company=Tienda&year=2026&month=12&attempt=GFA-9'
+      expect(globalInvoiceToday(GLOBAL).attention).toBeNull()
+      expect(
+        globalInvoiceToday({ ...GLOBAL, review: { count: 1, href } }).attention,
+      ).toEqual({ label: '1 global invoice needs your review', href })
+      // Nothing left to issue: the card is only that line.
+      const only = globalInvoiceToday({
+        ...GLOBAL,
+        due: null,
+        current: { ...GLOBAL.current, count: 0, total: 0 },
+        review: { count: 3, href },
+      })
+      expect(only).toEqual({
+        due: false,
+        total: '',
+        detail: '',
+        note: '',
+        href: null,
+        action: '',
+        attention: { label: '3 global invoices need your review', href },
+      })
+      expect(
+        globalInvoiceToday({
+          ...GLOBAL,
+          review: { count: 1, href: 'https://evil.example/x' },
+        }).attention.href,
+      ).toBeNull()
+      // A server older than this line.
+      const { review: _review, ...older } = GLOBAL
+      expect(globalInvoiceToday(older).attention).toBeNull()
+    })
+
+    it('global invoice: never links off the site', () => {
+      for (const href of [
+        'https://evil.example/contador',
+        '//evil.example/contador',
+        'javascript:alert(1)',
+        '',
+        null,
+      ])
+        expect(globalInvoiceToday({ ...GLOBAL, href }).href).toBeNull()
+    })
+
+    it('a period reads as its days in the person’s language', () => {
+      expect(periodLabel('2026-11-30', '2026-11-30', 'es-MX')).toMatch(
+        /^30 nov/,
+      )
+      expect(periodLabel('2026-12-07', '2026-12-13', 'es-MX')).toMatch(
+        /^7.*13 (de )?dic/,
+      )
+      expect(periodLabel('2026-12-07', '2026-12-13', 'en-US')).toMatch(
+        /^Dec 7.*13/,
+      )
+      expect(periodLabel('2026-12-07', '', 'es-MX')).toBe('')
+      expect(periodLabel('ayer', 'hoy', 'es-MX')).toBe('')
+    })
+
+    it('the page shows the global invoice only held or with something waiting, as a link out of the shell', () => {
+      const page = readFileSync(
+        resolve(__dirname, '../../src/pages/Hoy.vue'),
+        'utf8',
+      )
+      expect(page).toContain('v-if="globalSection?.held || globalInvoice"')
+      expect(page).toContain(':href="globalInvoice.href"')
+      expect(page).toContain('globalInvoiceToday(globalSection.value, locale)')
+    })
+
     it('held (painted from an older copy): no figures until the read lands', () => {
       expect(salesToday({ available: true, held: true })).toBeNull()
       expect(
@@ -1378,6 +1549,17 @@ describe('hoySales', () => {
         'Down payment {0}',
         '{0} pays {1}',
         'Credit provider',
+        'Global invoice',
+        '1 public sale without an invoice',
+        '{0} public sales without an invoice',
+        'Its month is already closed.',
+        '1 earlier period is also waiting.',
+        '{0} earlier periods are also waiting.',
+        'It is issued by itself when the period ends.',
+        'Issue the global invoice',
+        'See the global invoice',
+        '1 global invoice needs your review',
+        '{0} global invoices need your review',
       ])
         expect(po, text).toMatch(
           new RegExp(

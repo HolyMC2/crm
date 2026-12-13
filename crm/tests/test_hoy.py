@@ -300,6 +300,154 @@ class TestHoySales(IntegrationTestCase):
 		self.assertTrue(ANSWER["ctx"].get("single_card"))
 
 
+GLOBAL_SUMMARY = {
+	"company": "Tienda",
+	"currency": "MXN",
+	"periodicidad": "week",
+	"periodicidad_etiqueta": "Semanal",
+	"automatica": False,
+	"actual": {"desde": "2026-12-07", "hasta": "2026-12-13", "count": 9, "total": 2100.0, "cerrado": None},
+	"vencidos": [
+		{"desde": "2026-12-01", "hasta": "2026-12-06", "count": 42, "total": 12345.5, "cerrado": None},
+		{"desde": "2026-11-23", "hasta": "2026-11-29", "count": 3, "total": 348.0, "cerrado": "Declarado"},
+	],
+	"vencidos_periodos": 2,
+	"vencidos_count": 45,
+	"vencidos_total": 12693.5,
+	"to": "/contador/global?company=Tienda&year=2026&month=12&desde=2026-12-01&hasta=2026-12-06",
+	"por_revisar": {"count": 0, "to": None},
+}
+
+
+GLOBAL_OFF = {"available": False, "reason": None}
+
+
+class TestHoyGlobalInvoice(IntegrationTestCase):
+	"""«Factura global» on Hoy: what the fiscal app answers, and nothing without it."""
+
+	def fiscal_app(self, answer=None, error=None, installed=True, module=True):
+		"""The fiscal app as this site would have it: installed or not, with or without the summary read."""
+		import sys
+		import types
+
+		calls = []
+
+		def resumen():
+			calls.append(frappe.session.user)
+			if error:
+				raise error
+			return answer
+
+		apps = [app for app in frappe.get_installed_apps() if app != hoy.FISCAL_APP]
+		if installed:
+			apps.append(hoy.FISCAL_APP)
+		package = types.ModuleType(hoy.FISCAL_APP)
+		fiscal = types.ModuleType(f"{hoy.FISCAL_APP}.fiscal")
+		package.__path__, fiscal.__path__ = [], []
+		modules = {hoy.FISCAL_APP: package, f"{hoy.FISCAL_APP}.fiscal": fiscal}
+		# None in sys.modules makes the import raise ImportError: a fiscal app older than the card.
+		modules[f"{hoy.FISCAL_APP}.fiscal.global_resumen"] = (
+			types.SimpleNamespace(resumen=resumen) if module else None
+		)
+		for patcher in (
+			patch.object(frappe, "get_installed_apps", return_value=apps),
+			patch.dict(sys.modules, modules),
+		):
+			patcher.start()
+			self.addCleanup(patcher.stop)
+		return calls
+
+	def test_no_section_and_no_import_without_the_fiscal_app(self):
+		calls = self.fiscal_app(GLOBAL_SUMMARY, installed=False)
+		self.assertEqual(hoy._global_invoice(), GLOBAL_OFF)
+		self.assertEqual(calls, [])
+
+	def test_a_fiscal_app_older_than_the_card_leaves_it_off(self):
+		self.fiscal_app(module=False)
+		self.assertEqual(hoy._global_invoice(), GLOBAL_OFF)
+
+	def test_the_section_is_what_the_fiscal_app_answers(self):
+		self.fiscal_app(GLOBAL_SUMMARY)
+		self.assertEqual(
+			hoy._global_invoice(),
+			{
+				"available": True,
+				"currency": "MXN",
+				"automatic": False,
+				"due": {
+					"from": "2026-12-01",
+					"to": "2026-12-06",
+					"count": 42,
+					"total": 12345.5,
+					"closed": False,
+				},
+				"due_periods": 2,
+				"current": {
+					"from": "2026-12-07",
+					"to": "2026-12-13",
+					"count": 9,
+					"total": 2100.0,
+					"closed": False,
+				},
+				"href": GLOBAL_SUMMARY["to"],
+				"review": {"count": 0, "href": None},
+			},
+		)
+
+	def test_a_global_invoice_that_waits_for_a_person_comes_with_its_link(self):
+		to = "/contador/global?company=Tienda&year=2026&month=12&attempt=GFA-9"
+		self.fiscal_app({**GLOBAL_SUMMARY, "por_revisar": {"count": 2, "to": to}})
+		self.assertEqual(hoy._global_invoice()["review"], {"count": 2, "href": to})
+		# A fiscal app that does not say it yet: nothing to review.
+		older = {key: value for key, value in GLOBAL_SUMMARY.items() if key != "por_revisar"}
+		self.fiscal_app(older)
+		self.assertEqual(hoy._global_invoice()["review"], {"count": 0, "href": None})
+
+	def test_nothing_due_keeps_the_period_in_progress(self):
+		self.fiscal_app({**GLOBAL_SUMMARY, "vencidos": [], "vencidos_periodos": 0, "automatica": True})
+		section = hoy._global_invoice()
+		self.assertIsNone(section["due"])
+		self.assertTrue(section["automatic"])
+		self.assertEqual(section["current"]["count"], 9)
+
+	def test_no_section_when_the_fiscal_app_answers_nothing_or_refuses(self):
+		self.fiscal_app(None)
+		self.assertEqual(hoy._global_invoice(), GLOBAL_OFF)
+		self.fiscal_app(error=frappe.PermissionError("no"))
+		self.assertEqual(hoy._global_invoice(), GLOBAL_OFF)
+
+	def test_a_link_off_the_site_is_dropped(self):
+		for to in ("https://example.com/contador", "//example.com/contador", "contador/global", None, 7):
+			self.fiscal_app({**GLOBAL_SUMMARY, "to": to, "por_revisar": {"count": 1, "to": to}})
+			section = hoy._global_invoice()
+			self.assertIsNone(section["href"], to)
+			self.assertEqual(section["review"], {"count": 1, "href": None}, to)
+
+	def test_nobody_the_owner_keeps_the_money_from_sees_it(self):
+		from crm.api import money
+
+		calls = self.fiscal_app(GLOBAL_SUMMARY)
+		with patch.object(money, "hidden", return_value=True):
+			self.assertEqual(hoy._global_invoice(), GLOBAL_OFF)
+		self.assertEqual(calls, [])
+
+	def test_a_failing_fiscal_app_leaves_the_card_off_and_the_page_whole(self):
+		self.fiscal_app(error=RuntimeError("boom"))
+		hoy.bump_hoy_cache()
+		with patch.object(hoy, "check_hoy_permission", return_value=True):
+			page = hoy.page(fresh=1)
+		self.assertEqual(page["factura_global"], GLOBAL_OFF)
+		self.assertIn("avisos", page)
+
+	def test_the_page_carries_the_section(self):
+		self.fiscal_app(GLOBAL_SUMMARY)
+		hoy.bump_hoy_cache()
+		with patch.object(hoy, "check_hoy_permission", return_value=True):
+			page = hoy.page(fresh=1)
+		self.assertTrue(page["factura_global"]["available"])
+		self.assertEqual(page["factura_global"]["due"]["count"], 42)
+
+
 def row(key, attention=True, title="Algo"):
 	return {"key": key, "title": title, "value": "3", "detail": "", "to": "/x", "attention": attention}
 

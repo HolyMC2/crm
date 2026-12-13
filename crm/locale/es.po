@@ -59660,3 +59660,43 @@ msgstr "No se pudo consultar la cancelación."
 msgctxt "Resultados"
 msgid "Could not read the ticket."
 msgstr "No se pudo leer el ticket."
+
+#: frontend/src/pages/Hoy.vue
+msgid "Global invoice"
+msgstr "Factura global"
+
+#: frontend/src/composables/useHoy.js
+msgid "1 public sale without an invoice"
+msgstr "1 venta al público sin facturar"
+
+#: frontend/src/composables/useHoy.js
+msgid "{0} public sales without an invoice"
+msgstr "{0} ventas al público sin facturar"
+
+#: frontend/src/composables/useHoy.js
+msgid "Its month is already closed."
+msgstr "Su mes ya está cerrado."
+
+#: frontend/src/composables/useHoy.js
+msgid "1 earlier period is also waiting."
+msgstr "También espera 1 periodo anterior."
+
+#: frontend/src/composables/useHoy.js
+msgid "{0} earlier periods are also waiting."
+msgstr "También esperan {0} periodos anteriores."
+
+#: frontend/src/composables/useHoy.js
+msgid "It is issued by itself when the period ends."
+msgstr "Se timbra sola al terminar el periodo."
+
+#: frontend/src/composables/useHoy.js
+msgid "See the global invoice"
+msgstr "Ver la factura global"
+
+#: frontend/src/composables/useHoy.js
+msgid "1 global invoice needs your review"
+msgstr "1 factura global necesita tu revisión"
+
+#: frontend/src/composables/useHoy.js
+msgid "{0} global invoices need your review"
+msgstr "{0} facturas globales necesitan tu revisión"

@@ -11,7 +11,7 @@ export const HOY_CACHE_MAX_AGE_MS = 12 * 3600 * 1000
 // Today's money moves with every ticket: from an older copy the sales cards wait
 // for the read (a skeleton) instead of showing an earlier total as today's.
 export const HOY_MONEY_FRESH_MS = 2 * 60 * 1000
-const MONEY_SECTIONS = ['ventas', 'credito']
+const MONEY_SECTIONS = ['ventas', 'credito', 'factura_global']
 
 function keyOf(scope) {
   return HOY_CACHE_PREFIX + VERSION + scope

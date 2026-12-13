@@ -217,6 +217,77 @@ export function creditToday(section) {
   }
 }
 
+/** «7–13 dic», «30 nov»: a period's days in the person's language; '' when either date is missing. */
+export function periodLabel(from, to, locale) {
+  if (!DAY.test(from || '') || !DAY.test(to || '')) return ''
+  const days = new Intl.DateTimeFormat(locale || undefined, {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  })
+  const start = new Date(`${from}T12:00:00Z`)
+  const end = new Date(`${to}T12:00:00Z`)
+  return from === to ? days.format(end) : days.formatRange(start, end)
+}
+
+/** A link to another app of this site (`/contador/…`); anything that leaves the site is dropped. */
+function siteHref(href) {
+  const path = String(href || '')
+  return /^\/(?!\/)/.test(path) ? path : null
+}
+
+/** «Factura global» (who sees the tax invoices): the public sales of the shop's period that still have none, and the global invoices that wait for a person. The period that is over comes first; without one, the period in progress. */
+export function globalInvoiceToday(section, locale) {
+  if (!section?.available || section.held) return null
+  const due = section.due?.count ? section.due : null
+  const waiting = due || (section.current?.count ? section.current : null)
+  const review = Number(section.review?.count) || 0
+  if (!waiting && !review) return null
+  const attention = review
+    ? {
+        label:
+          review === 1
+            ? t('1 global invoice needs your review')
+            : t('{0} global invoices need your review', [review]),
+        href: siteHref(section.review.href),
+      }
+    : null
+  if (!waiting)
+    return {
+      due: false,
+      total: '',
+      detail: '',
+      note: '',
+      href: null,
+      action: '',
+      attention,
+    }
+  const period = waiting
+  const sales =
+    period.count === 1
+      ? t('1 public sale without an invoice')
+      : t('{0} public sales without an invoice', [period.count])
+  const earlier = due ? Math.max(0, (Number(section.due_periods) || 0) - 1) : 0
+  const notes = []
+  if (due?.closed) notes.push(t('Its month is already closed.'))
+  if (earlier === 1) notes.push(t('1 earlier period is also waiting.'))
+  if (earlier > 1)
+    notes.push(t('{0} earlier periods are also waiting.', [earlier]))
+  if (!due && section.automatic)
+    notes.push(t('It is issued by itself when the period ends.'))
+  return {
+    due: Boolean(due),
+    total: money(period.total, section.currency),
+    detail: [sales, periodLabel(period.from, period.to, locale)]
+      .filter(Boolean)
+      .join(' · '),
+    note: notes.join(' '),
+    href: siteHref(section.href),
+    action: due ? t('Issue the global invoice') : t('See the global invoice'),
+    attention,
+  }
+}
+
 export function saveLanding(key) {
   return call('crm.api.hoy.save_landing', { key })
 }
