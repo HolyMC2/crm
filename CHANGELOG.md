@@ -9,7 +9,8 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Server:** `crm.api.resultados_ticket.cfdi_state` adds the fiscal app's `resumen` (state, correction, what this person may do) to the ticket's `cfdi` block when that app is installed; a site without it answers as before.
 - **Settings:** «Quién puede cancelar facturas» is a row the fiscal app provides to Ajustes del negocio (a set of roles, none at first: the owner alone); the page already renders it and the owner bot's `ajuste_del_negocio` already reaches rows of this kind.
 - **Tests:** `factura.test.js` (19: the form's rules, each mode of the sheet, the banner, every string in `es.po`), 2 cases in `resultados.test.js` (the steps per permission, the chip), 2 in `ajustes.test.js` (the row); the whole suite, 170 files and 6814 tests. A build in the lane: entry JS 168.6 KB, CSS 68.5 KB, 11 daily routes within budget, translation keys complete. Found by the tests and fixed before commit: the banner's buttons were disabled at rest (`:disabled` bound to an empty string).
-- **Not done here:** no screenshots at 412 px or on a desktop were taken (the lab mirror runs the fiscal app's mainline, without these endpoints). No migration. Rollback: revert.
+- **Proof:** the sheet (correct, cancel, resend) and the banner at 412, 305 and 1280 px, light and dark, with the app's own styles and es-MX catalog and the fiscal app's answers as fixtures: 24 shots and the harness in `~/muelle-host/qc-proof/20261212-factura-acciones-crm/`; no console error and no sideways scroll at any width. Not walked: the whole ticket page on a site that runs both apps of this lane (the lab was not touched), and «Timbrar» was not shot.
+- No migration. Rollback: revert.
 
 ## 2026-12-12 — Hoy and the shell open faster (lane hoy-speed, with doco, doco_marketing and posawesome; not deployed)
 
