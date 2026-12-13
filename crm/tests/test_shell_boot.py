@@ -2002,6 +2002,13 @@ class TestShellBootCache(TestCase):
 			self.assertEqual(shell.boot(fresh=1)["landing"], "second")
 			self.assertEqual(shell.boot()["landing"], "second")
 
+	def test_the_page_boot_is_the_boot_or_nothing(self):
+		self.assertEqual(shell.boot_for_page()["user"]["name"], "Administrator")
+		for refusal in (frappe.PermissionError, RuntimeError("boom")):
+			shell.bump_boot_cache()
+			with patch.object(shell, "_build_boot", side_effect=refusal):
+				self.assertIsNone(shell.boot_for_page())
+
 	def test_pendientes_count_handles_dict_counts_from_doco(self):
 		self.assertEqual(shell._count_value({"value": 7, "capped": False}), 7)
 		self.assertEqual(shell._count_value(4), 4)

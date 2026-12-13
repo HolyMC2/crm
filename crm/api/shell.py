@@ -1174,12 +1174,16 @@ def boot(fresh: int = 0):
 
 
 def boot_for_page():
-	"""The shell boot for the page's HTML (crm.www.crm), or None for a visitor the shell refuses."""
+	"""The shell boot for the page's HTML (crm.www.crm), or None: the page still loads and the SPA asks for the boot itself, where a refusal or a failure has its own screen."""
 	if frappe.session.user == "Guest":
 		return None
 	try:
 		return boot()
 	except frappe.PermissionError:
+		frappe.clear_last_message()
+		return None
+	except Exception:
+		frappe.logger("crm.shell").exception("inline shell boot failed")
 		frappe.clear_last_message()
 		return None
 
