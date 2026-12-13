@@ -10,6 +10,7 @@ from frappe import _
 from frappe.utils import cint, cstr, escape_html, flt, get_fullname, strip_html
 
 from crm.api import documentos
+from crm.tenant_locale import shop_print_language
 from crm.utils import buscar as busca
 
 # How each curated doctype is named in a subject line and on a summary card (worker words).
@@ -709,13 +710,6 @@ def _clave_idem(request_id):
 	return f"crm:correo:enviar:{frappe.session.user}:{cstr(request_id)[:80]}"
 
 
-def _idioma_pdf():
-	lang = cstr(frappe.local.lang)
-	if lang.startswith("es"):
-		return lang
-	return "es-MX" if frappe.db.exists("Language", "es-MX") else (lang or None)
-
-
 @frappe.whitelist(methods=["POST"])
 def enviar(
 	doctype: str,
@@ -801,7 +795,7 @@ def enviar(
 		send_email=1,
 		print_format=print_format,
 		print_letterhead=1,
-		print_language=_idioma_pdf(),
+		print_language=shop_print_language(None, print_format),
 		email_template=plantilla,
 		in_reply_to=en_respuesta_a or (original.name if original is not None else None),
 	)

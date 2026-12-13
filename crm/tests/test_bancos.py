@@ -301,6 +301,20 @@ class TestBancosAccess(IntegrationTestCase):
 		self.assertTrue(answer["capabilities"]["bancos"])
 		self.assertTrue(answer["capabilities"]["catalogo"])
 
+	def test_a_company_without_a_currency_reads_the_sites_and_never_a_made_up_peso(self):
+		company = frappe.defaults.get_global_default("company") or frappe.get_all("Company", pluck="name")[0]
+		currency = frappe.db.get_value("Company", company, "default_currency")
+		site = frappe.db.get_default("currency")
+		self.addCleanup(frappe.clear_document_cache, "Company", company)
+		self.addCleanup(frappe.db.set_value, "Company", company, "default_currency", currency)
+		self.addCleanup(frappe.db.set_default, "currency", site)
+		frappe.db.set_value("Company", company, "default_currency", None)
+		frappe.clear_document_cache("Company", company)
+		for default, expected in (("COP", "COP"), (None, None)):
+			with self.subTest(default=default):
+				frappe.db.set_default("currency", default)
+				self.assertEqual(bancos.cuentas(company)["currency"], expected)
+
 	def test_worker_without_roles_is_refused(self):
 		frappe.set_user(self.USER)
 		answer = bancos.get_capabilities()

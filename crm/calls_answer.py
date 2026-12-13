@@ -6,6 +6,8 @@ import frappe
 from frappe.utils import cint
 from twilio.twiml.voice_response import VoiceResponse
 
+from crm.tenant_locale import country_code
+
 DEFAULT_RING_SECONDS = 25
 MIN_RING_SECONDS, MAX_RING_SECONDS = 5, 60
 MESSAGE_SECONDS = 120
@@ -51,9 +53,7 @@ def speech_language(lang: str, country_code: str) -> str:
 
 def site_language() -> str:
 	lang = frappe.db.get_single_value("System Settings", "language") or frappe.local.lang or ""
-	country = frappe.db.get_single_value("System Settings", "country") or ""
-	code = frappe.db.get_value("Country", country, "code") if country else ""
-	return speech_language(lang, code or "")
+	return speech_language(lang, country_code())
 
 
 def _say(resp, text, language):

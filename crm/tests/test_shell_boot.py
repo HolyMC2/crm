@@ -25,6 +25,13 @@ def read_what_the_shell_builds(case):
 	case.addCleanup(patcher.stop)
 
 
+def _set_country(country):
+	frappe.db.set_single_value("System Settings", "country", country)
+	frappe.clear_document_cache("System Settings", "System Settings")
+	# get_system_settings reads the client cache, whose own invalidation arrives later.
+	frappe.client_cache.delete_value(frappe.get_document_cache_key("System Settings", "System Settings"))
+
+
 @skipIf(not HAS_FRAPPE, "Frappe integration dependency is not installed")
 class TestShellBoot(TestCase):
 	def setUp(self):
@@ -66,12 +73,10 @@ class TestShellBoot(TestCase):
 		before = frappe.db.get_single_value("System Settings", "country")
 		try:
 			for country, code in (("Colombia", "CO"), ("United States", "US"), ("Mexico", "MX"), (None, "")):
-				frappe.db.set_single_value("System Settings", "country", country)
-				frappe.clear_document_cache("System Settings", "System Settings")
+				_set_country(country)
 				self.assertEqual(entry.get_boot(neutral=True, module="hoy")["country_code"], code)
 		finally:
-			frappe.db.set_single_value("System Settings", "country", before)
-			frappe.clear_document_cache("System Settings", "System Settings")
+			_set_country(before)
 
 	def test_older_doco_without_contactos_turns_the_module_off_not_the_shell(self):
 		with patch.dict(sys.modules, {"doco.contactos.api": None}):

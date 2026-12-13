@@ -23,6 +23,7 @@ from crm import call_rule, call_team, calls_answer, calls_board, calls_sla, meta
 from crm.integrations import api as integrations_api
 from crm.integrations.twilio import api, twilio_handler
 from crm.integrations.twilio.verification import request_is_authentic
+from crm.tests.shop_region import shop_in
 
 SHOP = "+526690000001"
 
@@ -1015,6 +1016,32 @@ class TestCalls(unittest.TestCase):
 		]
 		late = C.late_missed(rows, 30, T.replace(minute=59))
 		self.assertEqual(len(late), 2)
+
+
+class TestDialledNumber(unittest.TestCase):
+	"""A number dialled from a SIP phone becomes E.164 in the shop's country."""
+
+	def test_a_national_number_takes_the_shops_country(self):
+		for country, dialled, expected in (
+			("Mexico", "sip:6691234567@shop.sip.twilio.com:5060", "+526691234567"),
+			("Mexico", "5216691234567", "+526691234567"),
+			("Mexico", "526691234567", "+526691234567"),
+			("Colombia", "sip:3001234567@shop.sip.twilio.com", "+573001234567"),
+			("Ecuador", "0991234567", "+593991234567"),
+			("United States", "tel:2025550123", "+12025550123"),
+			("Peru", "987654321", "+51987654321"),
+		):
+			with self.subTest(country=country, dialled=dialled), shop_in(country, "es"):
+				self.assertEqual(api._normalize_e164(dialled), expected)
+
+	def test_an_international_number_keeps_its_country(self):
+		with shop_in("Colombia", "es"):
+			self.assertEqual(api._normalize_e164("+34 612 345 678"), "+34612345678")
+			self.assertEqual(api._normalize_e164("+526691234567"), "+526691234567")
+
+	def test_a_site_without_a_country_does_not_make_the_number_mexican(self):
+		with shop_in(None, "es"):
+			self.assertEqual(api._normalize_e164("3001234567"), "+3001234567")
 
 
 class TestTwilioRequestAuth(unittest.TestCase):

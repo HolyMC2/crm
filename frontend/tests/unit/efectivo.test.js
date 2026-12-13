@@ -348,6 +348,7 @@ describe('efectivo', async () => {
     cashSegments,
     custodyCount,
     faceLabel,
+    facesFor,
     holderText,
     minorCount,
     oneInstruction,
@@ -399,6 +400,44 @@ describe('efectivo', async () => {
       expect(faceLabel(50, 'MXN')).toBe('$0.50')
       expect(faceLabel(2000, 'EUR')).toBe('€20')
       expect(faceLabel(50000)).toBe('500')
+    })
+
+    it("counts each country's own bills and coins, and any other currency on the ladder", () => {
+      const units = (currency) => facesFor(currency).map((face) => face / 100)
+      expect(units('COP')).toEqual([
+        100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50,
+      ])
+      expect(units('PEN')).toEqual([
+        200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1,
+      ])
+      expect(units('eur')).toContain(0.01)
+      expect(units('EUR')[0]).toBe(500)
+      expect(units('USD')).toEqual([
+        100, 50, 20, 10, 5, 1, 0.25, 0.1, 0.05, 0.01,
+      ])
+      expect(facesFor('XYZ')).toEqual(facesFor(''))
+      expect(facesFor(undefined)).toEqual(facesFor('MXN'))
+      for (const currency of [
+        'BRL',
+        'CAD',
+        'COP',
+        'CRC',
+        'DOP',
+        'EUR',
+        'GTQ',
+        'HNL',
+        'PEN',
+        'USD',
+        'UYU',
+      ]) {
+        const faces = facesFor(currency)
+        expect(faces.every(Number.isInteger), currency).toBe(true)
+        expect(
+          [...faces].sort((a, b) => b - a),
+          currency,
+        ).toEqual(faces)
+        expect(new Set(faces).size, currency).toBe(faces.length)
+      }
     })
   })
 

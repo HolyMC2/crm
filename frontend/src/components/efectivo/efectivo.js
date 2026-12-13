@@ -232,15 +232,33 @@ export const listPhotos = (doctype, name) =>
 export const uploadPhoto = (doctype, name, content) =>
   call(`${POSA}.cash_custody.photos.upload_photo`, { doctype, name, content })
 
-// Faces in hundredths, bills then coins: how a cashier counts. A currency
-// without its own row counts on the 1-2-5 ladder most of them print.
+// Faces in hundredths, bills then coins: how a cashier counts. Cash custody
+// counts in two decimals, so a currency is listed in hundredths even where its
+// smallest coin is a whole unit. A currency without its own row counts on the
+// 1-2-5 ladder most of them print.
 const LADDER = [
   100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50,
 ]
+const hundredths = (units) => units.map((unit) => Math.round(unit * 100))
 const FACES = {
   USD: [10000, 5000, 2000, 1000, 500, 100, 25, 10, 5, 1],
+  BRL: hundredths([200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.25, 0.1, 0.05]),
+  CAD: hundredths([100, 50, 20, 10, 5, 2, 1, 0.25, 0.1, 0.05]),
+  COP: hundredths([
+    100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50,
+  ]),
+  CRC: hundredths([20000, 10000, 5000, 2000, 1000, 500, 100, 50, 25, 10, 5]),
+  DOP: hundredths([2000, 1000, 500, 200, 100, 50, 25, 10, 5, 1]),
+  EUR: hundredths([
+    500, 200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01,
+  ]),
+  GTQ: hundredths([200, 100, 50, 20, 10, 5, 1, 0.5, 0.25, 0.1, 0.05]),
+  HNL: hundredths([500, 200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1]),
+  PEN: hundredths([200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1]),
+  UYU: hundredths([2000, 1000, 500, 200, 100, 50, 20, 10, 5, 2, 1]),
 }
-export const facesFor = (currency) => FACES[currency] || LADDER
+export const facesFor = (currency) =>
+  FACES[String(currency || '').toUpperCase()] || LADDER
 
 /** rows: {face (centavos): quantity} → total in centavos (integers only). */
 export function totalMinor(rows) {

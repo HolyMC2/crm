@@ -3,6 +3,7 @@
 
 import json
 from unittest import TestCase, skipIf
+from unittest.mock import patch
 
 try:
 	import frappe
@@ -10,6 +11,7 @@ try:
 
 	from crm.api import automatizaciones as auto
 	from crm.api import correo, impresion, masivo, scripts
+	from crm.tests.shop_region import shop_in
 
 	HAS_FRAPPE = True
 except ImportError:  # bench-free run
@@ -796,6 +798,18 @@ class TestCorreoAcceso(IntegrationTestCase):
 		self.assertEqual(message["documento"]["titulo"], "Pedido especial D12")
 		self.assertNotIn("<script", message["html"])
 
+	def test_the_attached_pdf_prints_in_the_shops_language(self):
+		from frappe.core.doctype.communication import email
+
+		sent = {"name": None, "emails_not_sent_to": ""}
+		for country, language, expected in (("United States", "en", "en-US"), ("Colombia", "es", "es-CO")):
+			with self.subTest(country=country), shop_in(country, language):
+				with patch.object(email, "make", return_value=sent) as make:
+					correo.enviar(
+						"Note", self.note.name, ["d12-prueba@example.com"], "Hola", "Texto", adjuntar_pdf=0
+					)
+				self.assertEqual(make.call_args.kwargs["print_language"], expected)
+
 	def test_bad_recipients_and_empty_messages_are_refused(self):
 		with self.assertRaises(frappe.ValidationError):
 			correo.enviar("Note", self.note.name, "no-es-correo", "Hola", "Texto", adjuntar_pdf=0)
@@ -964,13 +978,37 @@ class TestImpresion(IntegrationTestCase):
 		self.assertNotIn("Traceback", out["error"]["message"])
 
 	def test_vista_previa_returns_html_and_a_spanish_pdf_link(self):
-		out = impresion.vista_previa("Note", self.note.name, FORMAT, membrete=0)
+		with shop_in("Mexico", "en"):
+			out = impresion.vista_previa("Note", self.note.name, FORMAT, membrete=0)
 		self.assertIsNone(out["error"])
 		self.assertIn("Nota D12 impresión", out["html"])
 		self.assertIn("language=es-MX", out["pdf_url"])
 		self.assertIn("no_letterhead=1", out["pdf_url"])
 		with self.assertRaises(frappe.DoesNotExistError):
 			impresion.vista_previa("Note", self.note.name, "D12 prueba que no existe")
+
+	def test_the_print_language_is_the_shops_country_not_mexico(self):
+		for country, language, expected in (
+			("Colombia", "es", "es-CO"),
+			("Ecuador", "en", "es-EC"),
+			("United States", "es", "en-US"),
+			("Mexico", "en", "es-MX"),
+		):
+			with self.subTest(country=country), shop_in(country, language):
+				out = impresion.vista_previa("Note", self.note.name, FORMAT, membrete=0)
+				self.assertIn(f"language={expected}&", out["pdf_url"])
+
+	def test_the_formats_own_language_then_the_callers_win_over_the_sites(self):
+		frappe.db.set_value("Print Format", FORMAT, "default_print_language", "en-GB")
+		frappe.clear_document_cache("Print Format", FORMAT)
+		with shop_in("Colombia", "es"):
+			self.assertIn(
+				"language=en-GB&", impresion.vista_previa("Note", self.note.name, FORMAT)["pdf_url"]
+			)
+			self.assertIn(
+				"language=es-CO&",
+				impresion.vista_previa("Note", self.note.name, FORMAT, idioma="es")["pdf_url"],
+			)
 
 	def test_a_failing_format_comes_back_as_damaged_with_a_short_detail(self):
 		frappe.db.set_value("Print Format", FORMAT, "html", "<p>{{ doc.nada.otra }}</p>")

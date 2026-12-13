@@ -11,13 +11,13 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, get_fullname
 
+from crm.tenant_locale import shop_print_language
 from crm.utils.doctypes import doctype_exists
 
 MANAGER = "System Manager"
 STANDARD = "Standard"
 # The name an unsaved template renders under in `probar`; never saved.
 PROBE = "__muelle_probar__"
-LANG = "es-MX"
 MAX_VERSIONS = 20
 MAX_CHILD_FIELDS = 24
 
@@ -179,8 +179,8 @@ def _pdf_url(doctype, name, formato, membrete, lang):
 	return "/api/method/frappe.utils.print_format.download_pdf?" + urlencode(params)
 
 
-def _lang(idioma):
-	return LANG if idioma in (None, "", "es", "es-MX") else idioma
+def _lang(idioma, formato=None):
+	return shop_print_language(idioma, formato if formato and formato != STANDARD else None)
 
 
 def _print_css():
@@ -260,7 +260,7 @@ def vista_previa(
 	name: str,
 	formato: str | None = None,
 	membrete: int | str = 1,
-	idioma: str | None = "es",
+	idioma: str | None = None,
 ):
 	"""The record rendered by printview in one format, as the caller: `{html, style, css, pdf_url, formato, kind}`."""
 	from frappe.translate import print_language
@@ -270,12 +270,12 @@ def vista_previa(
 		frappe.throw(_("Ese tipo de documento no existe."), frappe.DoesNotExistError)
 	if not frappe.db.exists(doctype, name):
 		frappe.throw(_("Ese documento ya no existe."), frappe.DoesNotExistError)
-	lang = _lang(idioma)
 	used = formato or _default_of(doctype)
 	if used != STANDARD and not frappe.db.exists("Print Format", used):
 		if formato:
 			frappe.throw(_("Ese formato de impresión ya no existe."), frappe.DoesNotExistError)
 		used = STANDARD  # a default that was deleted: printview falls back the same way
+	lang = _lang(idioma, used)
 	pf = frappe.get_cached_doc("Print Format", used) if used != STANDARD else None
 	if pf is not None and cint(pf.disabled):
 		frappe.throw(_("Ese formato está apagado; elige otro."), frappe.ValidationError)
@@ -582,7 +582,7 @@ def probar(
 	css: str | None = None,
 	formato: str | None = None,
 	membrete: int | str = 1,
-	idioma: str | None = "es",
+	idioma: str | None = None,
 ):
 	"""Render an unsaved Jinja template against a real record exactly as printview would: `{html, style, css, error}`."""
 	from frappe.translate import print_language
@@ -599,7 +599,7 @@ def probar(
 	try:
 		doc = frappe.get_doc(doctype, name, check_permission=True)
 		set_link_titles(doc)
-		with print_language(_lang(idioma)), _read_only_jinja():
+		with print_language(_lang(idioma, formato)), _read_only_jinja():
 			rendered = get_rendered_template(
 				doc=doc,
 				print_format=pf,

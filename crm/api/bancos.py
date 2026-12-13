@@ -26,6 +26,7 @@ from crm.bancos_words import (
 	root_word,
 	voucher_word,
 )
+from crm.tenant_locale import company_currency
 from crm.utils import buscar
 from crm.utils.doctypes import doctype_exists
 
@@ -201,10 +202,6 @@ def _abbr(company):
 	return frappe.get_cached_value("Company", company, "abbr") or ""
 
 
-def _currency(company):
-	return frappe.get_cached_value("Company", company, "default_currency") or "MXN"
-
-
 def _gl_sums(accounts, to_date=None):
 	"""debit - credit per leaf account, in each account's currency (callers filtered the names)."""
 	if not accounts or not frappe.has_permission("GL Entry", "read"):
@@ -352,7 +349,7 @@ def cuentas(company: str | None = None) -> dict:
 	"""Bank, card and cash accounts as cards, with the total of what is in them."""
 	can = _require()
 	company = _company(company)
-	currency = _currency(company)
+	currency = company_currency(company)
 	abbr = _abbr(company)
 	banks = _bank_accounts(company) if can["bancos"] else []
 	ledgers = [row.account for row in banks if row.account]
@@ -502,7 +499,7 @@ def _header(bank, ledger):
 		"ledger": ledger,
 		"ledger_label": account_display(account.account_name, _abbr(company)) if account else "",
 		"company": company,
-		"currency": (account.account_currency if account else None) or _currency(company),
+		"currency": (account.account_currency if account else None) or company_currency(company),
 		"balance": balance,
 		"bank_balance": synced,
 		"diferencia": _difference(synced, balance),
@@ -1712,7 +1709,7 @@ def catalogo(company: str | None = None, parent: str | None = None, q: str = "")
 	return {
 		"company": company,
 		"empresas": _empresas(company),
-		"currency": _currency(company),
+		"currency": company_currency(company),
 		"header": header,
 		"rows": items,
 		"can": {
@@ -1829,7 +1826,7 @@ def cuenta_contable(account: str, periodo: str = "anio", start: int = 0, carry: 
 	return {
 		"account": node,
 		"company": doc.company,
-		"currency": doc.account_currency or _currency(doc.company),
+		"currency": doc.account_currency or company_currency(doc.company),
 		"periodo": periodo,
 		"mayor": mayor,
 		"movements": movements,
@@ -1902,7 +1899,7 @@ def balanza(company: str | None = None, periodo: str = "mes", parent: str | None
 	return {
 		"company": company,
 		"empresas": _empresas(company),
-		"currency": _currency(company),
+		"currency": company_currency(company),
 		"periodo": periodo,
 		"from": str(from_date or ""),
 		"to": str(to_date),

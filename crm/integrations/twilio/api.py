@@ -6,6 +6,8 @@ from frappe import _
 from werkzeug.wrappers import Response
 
 from crm.integrations.api import _get_contact_for_verified_provider
+from crm.tenant_locale import country_code
+from crm.tenant_locale_pure import to_e164
 
 from .twilio_handler import IncomingCall, Twilio, TwilioCallDetails
 from .utils import get_public_url
@@ -126,8 +128,8 @@ def sip_voice(**kwargs):
 	return Response(resp.to_xml(), mimetype="text/xml")
 
 
-def _normalize_e164(number: str, default_country_code: str = "52") -> str:
-	"""Coerce a phone number to E.164 (+CCNNN...)."""
+def _normalize_e164(number: str) -> str:
+	"""Coerce a phone number to E.164 (+CCNNN...); a national number takes the shop's country."""
 	if not number:
 		return number
 	# A SIP-Domain call passes `To` as a full URI (sip:5512345678@host:5060);
@@ -140,14 +142,7 @@ def _normalize_e164(number: str, default_country_code: str = "52") -> str:
 			break
 	if "@" in s:
 		s = s.split("@", 1)[0]
-	digits = "".join(c for c in s if c.isdigit() or c == "+")
-	body = digits[1:] if digits.startswith("+") else digits
-	if body.startswith("521") and len(body) == 13:
-		body = "52" + body[3:]
-	elif len(body) == 10:
-		body = default_country_code + body
-	# 11-digit starting with "1" is left as-is (US/CA); anything else passes through
-	return "+" + body
+	return to_e164(s, country_code())
 
 
 # Twilio calls it as Guest; validate_twilio_request checks Twilio's signature first.

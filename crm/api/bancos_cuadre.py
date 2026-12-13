@@ -11,6 +11,7 @@ from frappe.utils import add_days, cint, flt, getdate, today
 from crm import bancos_cuadre as math
 from crm.api import bancos
 from crm.bancos_words import movement_words, voucher_word
+from crm.tenant_locale import company_currency
 
 PAIRS_SHOWN = 200
 ROWS_SHOWN = 50
@@ -272,7 +273,7 @@ def cuadre(cuenta: str, saldo_banco: str | None = None) -> dict:
 		"cuenta": bank.name if bank else ledger,
 		"kind": "tarjeta" if card else ("banco" if bank else "otra"),
 		"currency": frappe.get_cached_value("Account", ledger, "account_currency")
-		or bancos._currency(frappe.get_cached_value("Account", ledger, "company")),
+		or company_currency(frappe.get_cached_value("Account", ledger, "company")),
 		"as_of": as_of,
 		"bank": result["bank"],
 		"bank_at": (synced or {}).get("at") if source == "conexion" else None,

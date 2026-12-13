@@ -16,6 +16,8 @@ from frappe.utils.telemetry import capture
 from werkzeug.http import generate_etag
 from werkzeug.wrappers import Response
 
+from crm.tenant_locale import country_code
+
 no_cache = 1
 
 
@@ -399,7 +401,7 @@ def get_boot(neutral=False, module="contactos"):
 			"site_name": frappe.local.site,
 			"lang": frappe.local.lang,
 			# The SPA reads numbers and dates as the shop's country does (utils/tenantFormat.js).
-			"country_code": _country_code(),
+			"country_code": country_code(),
 			"socketio_port": frappe.conf.socketio_port,
 			"read_only_mode": frappe.flags.read_only,
 			"csrf_token": frappe.sessions.get_csrf_token(),
@@ -431,11 +433,6 @@ def get_boot(neutral=False, module="contactos"):
 			if hoy_boot:
 				boot["muelle_hoy_boot"] = hoy_boot
 	return boot
-
-
-def _country_code():
-	country = frappe.get_system_settings("country")
-	return (frappe.get_cached_value("Country", country, "code") or "").upper() if country else ""
 
 
 def _inline_shell_boot():
