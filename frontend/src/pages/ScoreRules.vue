@@ -41,8 +41,8 @@
         class="flex items-center gap-1.5 text-[11.5px] font-medium text-ink-gray-6"
       >
         <span
-          class="rounded-4 px-1.5 py-px text-[10px] font-bold text-white"
-          :style="`background:${g.color}`"
+          class="rounded-4 px-1.5 py-px text-[10px] font-bold"
+          :style="gradeFill(g.grade)"
           >{{ g.grade }}</span
         >
         {{ g.range }}
@@ -61,8 +61,7 @@
             {{ __('Reglas') }}
           </div>
           <button
-            class="rounded-6 px-3 py-1.5 text-[12px] font-semibold text-white"
-            style="background: var(--brand)"
+            class="rounded-6 px-3 py-1.5 text-[12px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
             @click="showAdd = !showAdd"
           >
             + {{ __('Nueva regla') }}
@@ -102,8 +101,7 @@
             class="fld rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[12px] focus:outline-none"
           />
           <button
-            class="rounded-5 px-2.5 py-1.5 text-[12px] font-semibold text-white disabled:opacity-50"
-            style="background: var(--brand)"
+            class="rounded-5 px-2.5 py-1.5 text-[12px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
             :disabled="!form.rule_name.trim() || !form.field.trim()"
             @click="addRule"
           >
@@ -217,8 +215,8 @@
               >{{ p.new_score }}</span
             >
             <span
-              class="rounded-4 px-1 text-[9.5px] font-bold text-white"
-              :style="`background:${gradeColor(p.new_grade)}`"
+              class="rounded-4 px-1 text-[9.5px] font-bold"
+              :style="gradeFill(p.new_grade)"
               >{{ p.new_grade }}</span
             >
           </div>
@@ -237,7 +235,7 @@ import {
   toast,
 } from 'frappe-ui'
 import { confirmDialog } from '@/utils/dialogs'
-import { GRADE_COLORS } from '@/composables/crmFormat'
+import { GRADE_COLORS, gradeFill } from '@/composables/crmFormat'
 import ScoreBacktest from '@/components/doco/ScoreBacktest.vue'
 
 const operators = [

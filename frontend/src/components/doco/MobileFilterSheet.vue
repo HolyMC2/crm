@@ -59,7 +59,7 @@
               <input
                 type="checkbox"
                 class="h-[18px] w-[18px]"
-                style="accent-color: var(--brand)"
+                style="accent-color: var(--muelle-accent)"
                 :checked="(g.selected || []).includes(o.value)"
                 @change="toggle(g, o.value)"
               />
@@ -89,8 +89,7 @@
             {{ __('Limpiar') }}
           </button>
           <button
-            class="press h-11 flex-1 rounded-[10px] text-[14px] font-semibold text-white"
-            style="background: var(--brand)"
+            class="press h-11 flex-1 rounded-[10px] text-[14px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
             @click="close"
           >
             {{ resultLabel }}

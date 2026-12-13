@@ -553,8 +553,7 @@
           </button>
           <button
             v-if="!form.manual_publish && canApprove"
-            class="rounded-6 px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-50"
-            style="background: var(--brand)"
+            class="rounded-6 px-3 py-1.5 text-[12px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
             :disabled="busy"
             @click="publishNow"
           >

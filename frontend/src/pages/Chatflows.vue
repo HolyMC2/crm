@@ -28,8 +28,7 @@
         </span>
       </div>
       <button
-        class="rounded-6 px-3.5 py-[7px] text-[12.5px] font-semibold text-white"
-        style="background: var(--brand)"
+        class="rounded-6 px-3.5 py-[7px] text-[12.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
         :disabled="saving || flowLoading || forbidden"
         @click="newFlow"
       >
@@ -116,7 +115,7 @@
           <div class="flex items-center gap-2">
             <span
               class="h-2 w-2 flex-none rounded-full"
-              :style="`background:${f.enabled ? 'var(--brand)' : 'var(--outline-gray-2)'}`"
+              :style="`background:${f.enabled ? 'var(--muelle-accent)' : 'var(--outline-gray-2)'}`"
             />
             <span
               class="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-ink-gray-9"
@@ -185,8 +184,7 @@
             <div class="flex-1" />
             <button
               v-if="dirty || saving"
-              class="rounded-6 px-3 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-50"
-              style="background: var(--brand)"
+              class="rounded-6 px-3 py-1.5 text-[12.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
               :disabled="saving"
               @click="save"
             >

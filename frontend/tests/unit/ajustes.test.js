@@ -92,7 +92,8 @@ vi.mock('@/components/ui', async () => {
 
 const shell = vi.hoisted(() => ({ apply: vi.fn(), load: vi.fn() }))
 
-vi.mock('@/utils/shellAppearance', () => ({
+vi.mock('@/utils/shellAppearance', async (original) => ({
+  ...(await original()),
   applyShellAppearance: (...args) => shell.apply(...args),
 }))
 
@@ -894,6 +895,34 @@ describe('ajustesNegocio', () => {
       expect(shell.apply.mock.calls[0][0]).not.toHaveProperty('surfaces')
       expect(shell.load).toHaveBeenCalledWith({ refresh: true })
       expect(swatch('morado').getAttribute('aria-checked')).toBe('true')
+    })
+
+    it('a swatch shows the colour with the ink that reads on it in each theme', async () => {
+      await mount(
+        null,
+        withColor({ stored: { ...COLOR.stored, accent: '#ffee00' } }),
+      )
+      const paint = (key) => {
+        const style = swatch(key).querySelector('.negocio-swatch').style
+        return [
+          '--swatch-light',
+          '--swatch-ink-light',
+          '--swatch-dark',
+          '--swatch-ink-dark',
+        ].map((name) => style.getPropertyValue(name))
+      }
+      // Gris: white on near-black in light, dark on near-white in dark.
+      expect(paint('gris')).toEqual([
+        '#171717',
+        '#ffffff',
+        '#ededed',
+        '#16222a',
+      ])
+      // The shop's own yellow is darkened for the light page and kept in dark.
+      const [light, lightInk, dark, darkInk] = paint('propio')
+      expect(light).not.toBe('#ffee00')
+      expect(lightInk).toBe('#ffffff')
+      expect([dark, darkInk]).toEqual(['#ffee00', '#16222a'])
     })
 
     it('who may not change it sees the colour and cannot tap it', async () => {

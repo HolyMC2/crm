@@ -31,12 +31,23 @@ export function initials(name) {
   return ((p[0]?.[0] || '') + (p[1]?.[0] || '')).toUpperCase() || '?'
 }
 
-// score band → [text, bg] (handoff §8)
+// score band → [colour, tint, ink on the colour] (handoff §8). A is the shop's
+// accent, whose ink is not white for every colour or theme.
 export const GRADE_COLORS = {
-  A: ['var(--brand)', 'var(--brand-soft)'],
-  B: ['#2f6fed', '#eaf1fe'],
-  C: ['#d9930b', '#fdf6e9'],
-  D: ['#e5484d', '#fdecec'],
+  A: [
+    'var(--muelle-accent)',
+    'var(--muelle-accent-soft)',
+    'var(--muelle-accent-ink)',
+  ],
+  B: ['#2f6fed', '#eaf1fe', '#ffffff'],
+  C: ['#d9930b', '#fdf6e9', '#ffffff'],
+  D: ['#e5484d', '#fdecec', '#ffffff'],
+}
+
+/** Inline style of a grade badge: its colour with the ink that reads on it. */
+export function gradeFill(grade) {
+  const [color = '#9aa2ae', , ink = '#ffffff'] = GRADE_COLORS[grade] || []
+  return `background:${color};color:${ink}`
 }
 
 // channel key → [label, dot]

@@ -40,7 +40,7 @@
         <Kpi
           :label="__('Ingresos vía CRM')"
           :value="money(kpis.revenue_via_crm)"
-          color="var(--brand)"
+          color="var(--muelle-accent)"
         />
         <Kpi
           :label="__('Ticket promedio')"

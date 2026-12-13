@@ -22,7 +22,7 @@
     >
       <div class="flex h-14 flex-none items-center gap-2 pl-4 pr-2">
         <span
-          class="text-lg leading-none text-[var(--brand)]"
+          class="text-lg leading-none text-[var(--muelle-accent)]"
           aria-hidden="true"
           >✦</span
         >

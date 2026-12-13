@@ -154,7 +154,7 @@
       <span class="inline-flex items-center gap-1.5">
         <span
           class="size-2.5 shrink-0"
-          :style="{ background: 'var(--brand)', borderRadius: '2px' }"
+          :style="{ background: 'var(--muelle-accent)', borderRadius: '2px' }"
         />{{ seriesName }}
       </span>
       <span v-if="prevPath" class="inline-flex items-center gap-1.5">
@@ -236,7 +236,7 @@ function barStyle(bucket, i) {
     width: 'min(64%, 24px)',
     ...(up ? { bottom: `${100 - zero}%` } : { top: `${zero}%` }),
     height: size,
-    background: up ? 'var(--brand)' : undefined,
+    background: up ? 'var(--muelle-accent)' : undefined,
     borderRadius: up ? '4px 4px 0 0' : '0 0 4px 4px',
     opacity: active.value < 0 || active.value === i ? 1 : 0.4,
   }

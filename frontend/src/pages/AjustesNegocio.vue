@@ -154,7 +154,7 @@
                       <span
                         v-if="ownColor(row)"
                         class="negocio-swatch flex size-10 items-center justify-center rounded-full"
-                        :style="swatchStyle(ownColor(row), ownColor(row))"
+                        :style="swatchStyle(ownColor(row))"
                       >
                         <span class="lucide-check size-5" aria-hidden="true" />
                       </span>
@@ -342,7 +342,7 @@ import AjustesSwitch from '@/components/ajustes/AjustesSwitch.vue'
 import { isMobile as isPhone } from '@/composables/breakpoint'
 import { errorText } from '@/utils/errorText'
 import { scrollWithin } from '@/utils/scrollWithin'
-import { applyShellAppearance } from '@/utils/shellAppearance'
+import { applyShellAppearance, brandPalette } from '@/utils/shellAppearance'
 import { loadShell } from '@/composables/muelleShell'
 import { matchTokens } from '@/vendor/muelle-shell/contracts/search'
 
@@ -579,19 +579,18 @@ function ownColor(row) {
   const accent = colorOf(row)
   return accent && !row.swatches.some((s) => s.accent === accent) ? accent : ''
 }
-function inkOn(hex) {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const c = parseInt(String(hex).slice(i, i + 2), 16) / 255
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-  })
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#16222a' : '#ffffff'
-}
+// A swatch is the colour as the shell paints it in each theme, with the ink
+// that reads on it: a pale colour of the shop's own shows darkened on the
+// light page, as it will be. A named colour brings its dark-mode pair.
 function swatchStyle(light, dark) {
+  const tokens = brandPalette(
+    dark ? { accent: light, accent_light: light, accent_dark: dark } : light,
+  )
   return {
-    '--swatch-light': light,
-    '--swatch-dark': dark,
-    '--swatch-ink-light': inkOn(light),
-    '--swatch-ink-dark': inkOn(dark),
+    '--swatch-light': tokens.light['--muelle-accent'],
+    '--swatch-dark': tokens.dark['--muelle-accent'],
+    '--swatch-ink-light': tokens.light['--muelle-accent-ink'],
+    '--swatch-ink-dark': tokens.dark['--muelle-accent-ink'],
   }
 }
 

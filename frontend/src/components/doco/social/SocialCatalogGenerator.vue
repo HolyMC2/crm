@@ -146,8 +146,7 @@
         }}
       </p>
       <button
-        class="w-full rounded-6 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
-        style="background: var(--brand)"
+        class="w-full rounded-6 px-3 py-2 text-sm font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
         :disabled="creating || !selected.length"
         @click="generate"
       >

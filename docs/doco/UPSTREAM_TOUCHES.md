@@ -70,7 +70,7 @@ frontend/auto-imports.d.ts (untracked and gitignored since 2026-11-13, like comp
 the build writes it; on an upstream merge keep it deleted), frontend/src/translation.js, DesktopLayout.vue,
 CallLogDetailModal.vue, LeadModal.vue, CallArea/CommentArea/EmailArea/NoteArea/
 ActivityHeader.vue (activity-header class, ±3), pages/Deal.vue, Deals.vue, Lead.vue,
-stores/settings.js (brand_color boot), utils/index.js, utils/numberFormat.js,
+stores/settings.js (brand name, logo and favicon at boot), utils/index.js, utils/numberFormat.js,
 vitest.config.js, yarn.lock.
 
 ## Delta since the 2026-07-26 regeneration

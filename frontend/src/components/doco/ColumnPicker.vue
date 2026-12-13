@@ -42,7 +42,7 @@
           >
             <input
               type="checkbox"
-              style="accent-color: var(--brand)"
+              style="accent-color: var(--muelle-accent)"
               :checked="c.fixed || selected.includes(c.key)"
               :disabled="c.fixed"
               @change="toggle(c.key)"

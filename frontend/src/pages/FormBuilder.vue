@@ -67,8 +67,7 @@
         >
           <template #trigger="{ open, setOpen }">
             <button
-              class="flex items-center gap-1.5 rounded-6 px-3.5 py-[7px] text-[12.5px] font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-4"
-              style="background: var(--brand)"
+              class="flex items-center gap-1.5 rounded-6 px-3.5 py-[7px] text-[12.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-4"
               :aria-label="__('Publish')"
               @click="
                 b.publishable.value && !b.incompatible.value.length

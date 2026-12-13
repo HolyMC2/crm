@@ -185,8 +185,7 @@
             {{ unattendedTotal }}
           </span>
           <button
-            class="min-h-11 rounded-6 px-2.5 py-1 text-[12px] font-semibold text-white sm:min-h-0"
-            style="background: var(--brand)"
+            class="min-h-11 rounded-6 px-2.5 py-1 text-[12px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] sm:min-h-0"
             :aria-label="__('New Deal')"
             @click="newDeal"
           >
@@ -913,7 +912,7 @@
             :style="
               (activeDeal === r.name &&
               activeDealDoctype === (r.ref_doctype || 'CRM Deal')
-                ? 'border-left:3px solid var(--brand);'
+                ? 'border-left:3px solid var(--muelle-accent);'
                 : r.mine_to_reply
                   ? 'border-left:3px solid #f59e0b;'
                   : 'border-left:3px solid transparent;') + rowSwipeStyle(r)
@@ -987,7 +986,7 @@
                   <span
                     v-if="r.unread_dot"
                     class="size-2.5 flex-none rounded-full"
-                    style="background: var(--brand)"
+                    style="background: var(--muelle-accent)"
                     :aria-label="__('Mensajes sin abrir')"
                     :title="
                       __(
@@ -1775,7 +1774,7 @@ const inboxTabs = computed(() => [
         {
           id: 'aprobar',
           label: __('Por aprobar'),
-          dot: 'var(--brand)',
+          dot: 'var(--muelle-accent)',
           count: autoAckCount.data,
         },
       ]

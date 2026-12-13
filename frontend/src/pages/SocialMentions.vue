@@ -321,8 +321,7 @@
             </button>
             <button
               :data-testid="`mention-send-${i}`"
-              class="rounded-6 px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-40"
-              style="background: var(--brand)"
+              class="rounded-6 px-3 py-1.5 text-[12px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-40"
               :disabled="busy === row.name"
               :title="__('Publicar la respuesta como comentario público')"
               @click="onSend(row)"
@@ -418,8 +417,7 @@
           </button>
           <button
             data-testid="mention-send-confirm"
-            class="rounded-6 px-3 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-50"
-            style="background: var(--brand)"
+            class="rounded-6 px-3 py-1.5 text-[12.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
             :disabled="busy === confirmSend.name"
             @click="doSend"
           >

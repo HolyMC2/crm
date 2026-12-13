@@ -9,7 +9,6 @@ import {
 } from 'vitest'
 import { createApp, h, nextTick, reactive, ref } from 'vue'
 import {
-  brandPalette,
   PRODUCT_IDENTITY,
   resolveProductIdentity,
 } from '@/utils/productIdentity'
@@ -288,25 +287,21 @@ describe('productIdentity', () => {
         brand_name: 'Casa de ventas',
         brand_logo: '/files/logo.png',
         favicon: 'https://example.test/favicon.ico',
-        brand_color: '#A02080',
       })
       expect(resolveProductIdentity(settings)).toEqual({
         name: 'Casa de ventas',
         tenantName: 'Casa de ventas',
         logo: '/files/logo.png',
         favicon: 'https://example.test/favicon.ico',
-        color: '#a02080',
       })
       expect(
         resolveProductIdentity({
           brand_logo: 'javascript:alert(1)',
           favicon: 'invalid',
-          brand_color: 'red;',
         }),
       ).toMatchObject({
         logo: '',
         favicon: PRODUCT_IDENTITY.favicon,
-        color: PRODUCT_IDENTITY.color,
       })
     })
 
@@ -330,11 +325,10 @@ describe('productIdentity', () => {
       expect(el.querySelector('img').getAttribute('src')).toBe('/files/new.png')
     })
 
-    it('updates reactive names, favicon and the full palette, and resets removed overrides', () => {
+    it('updates reactive names and favicon, resets removed overrides and leaves the colour to the site palette', () => {
       settingsResource.options.onSuccess({
         brand_name: 'Tienda',
         favicon: '/files/icon.ico',
-        brand_color: '#a02080',
       })
       const { brand } = getSettings()
       expect(brand.name).toBe('Tienda')
@@ -342,19 +336,14 @@ describe('productIdentity', () => {
       expect(
         document.querySelector('link[rel="icon"]').getAttribute('href'),
       ).toBe('/files/icon.ico')
-      for (const [token, color] of Object.entries(brandPalette('#a02080'))) {
-        expect(document.documentElement.style.getPropertyValue(token)).toBe(
-          color,
-        )
-      }
       probes[0].onerror()
       expect(brand.favicon).toBe(PRODUCT_IDENTITY.favicon)
       settingsResource.options.onSuccess({})
       expect(brand.name).toBe('CRM')
       expect(document.title).toBe('CRM')
-      expect(document.documentElement.style.getPropertyValue('--brand')).toBe(
-        PRODUCT_IDENTITY.color,
-      )
+      // The shop's colour is the site palette's sheet (applyShellAppearance):
+      // the identity writes no colour on the root.
+      expect(document.documentElement.getAttribute('style') || '').toBe('')
     })
 
     it('restores the tenant favicon after page metadata resets it without changing the title', () => {

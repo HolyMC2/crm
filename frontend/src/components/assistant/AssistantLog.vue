@@ -51,7 +51,9 @@
       class="m-auto flex max-w-xs flex-col items-center gap-2 py-10 text-center"
       data-testid="assistant-empty"
     >
-      <span class="text-3xl leading-none text-[var(--brand)]" aria-hidden="true"
+      <span
+        class="text-3xl leading-none text-[var(--muelle-accent)]"
+        aria-hidden="true"
         >✦</span
       >
       <p class="title-face text-2xl font-semibold text-ink-gray-9">

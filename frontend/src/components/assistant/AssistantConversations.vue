@@ -149,9 +149,11 @@
                   v-for="(part, i) in snippetParts(hit.snippet)"
                   :key="i"
                 >
-                  <mark v-if="part.mark" class="bg-[var(--brand-soft)]">{{
-                    part.text
-                  }}</mark>
+                  <mark
+                    v-if="part.mark"
+                    class="bg-[var(--muelle-accent-soft)] text-[var(--muelle-accent-soft-ink)]"
+                    >{{ part.text }}</mark
+                  >
                   <template v-else>{{ part.text }}</template>
                 </template>
               </span>
@@ -240,7 +242,7 @@
                   <span class="flex items-center gap-1.5">
                     <span
                       v-if="row.unread"
-                      class="size-2 flex-none rounded-full bg-[var(--brand)]"
+                      class="size-2 flex-none rounded-full bg-[var(--muelle-accent)]"
                       :title="__('Unread')"
                       data-mark="unread"
                     />

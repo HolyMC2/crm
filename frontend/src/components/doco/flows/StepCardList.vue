@@ -14,8 +14,7 @@
       </div>
       <button
         v-if="!frozen"
-        class="rounded-6 px-3 py-1.5 text-[12px] font-semibold text-white"
-        style="background: var(--brand)"
+        class="rounded-6 px-3 py-1.5 text-[12px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
         @click="addStep"
       >
         + {{ __('Paso') }}

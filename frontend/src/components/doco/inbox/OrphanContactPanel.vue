@@ -99,8 +99,7 @@
         class="min-w-0 flex-1 resize-none rounded-5 border border-outline-gray-2 bg-surface-gray-2 px-2 py-1 text-[12px] text-ink-gray-8 focus:border-outline-gray-4 focus:bg-surface-base focus:outline-none"
       />
       <button
-        class="flex-none rounded-5 px-2.5 py-1.5 text-[11.5px] font-semibold text-white disabled:opacity-50"
-        style="background: var(--brand)"
+        class="flex-none rounded-5 px-2.5 py-1.5 text-[11.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
         :disabled="busy || !noteText.trim()"
         @click="saveNote"
       >

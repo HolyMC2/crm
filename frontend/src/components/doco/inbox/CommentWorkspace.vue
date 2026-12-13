@@ -222,7 +222,7 @@
               </button>
               <button
                 class="font-semibold hover:underline"
-                style="color: var(--brand)"
+                style="color: var(--muelle-accent)"
                 :disabled="busy"
                 :title="__('Enviar fotos y precios por mensaje privado')"
                 @click="openCatalogForComment(cm)"

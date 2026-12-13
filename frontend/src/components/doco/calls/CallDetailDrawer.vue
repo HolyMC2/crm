@@ -171,8 +171,7 @@
               </button>
               <button
                 type="button"
-                class="rounded-6 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50"
-                style="background: var(--brand)"
+                class="rounded-6 px-3 py-1.5 text-sm font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
                 :disabled="saving"
                 @click="saveAndTask"
               >

@@ -243,8 +243,7 @@
               >
               <span
                 v-if="selected.has(r.item_code)"
-                class="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold text-white"
-                style="background: var(--brand)"
+                class="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
                 >✓</span
               >
               <span
@@ -573,8 +572,7 @@
             </button>
           </template>
           <button
-            class="rounded-6 px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
-            style="background: var(--brand)"
+            class="rounded-6 px-4 py-2 text-[13px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
             :disabled="busy || !selected.size"
             data-testid="catalog-send"
             @click="send"

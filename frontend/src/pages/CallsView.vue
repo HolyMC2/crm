@@ -109,8 +109,7 @@
           </button>
         </div>
         <button
-          class="rounded-6 px-3.5 py-[7px] text-[12.5px] font-semibold text-white"
-          style="background: var(--brand)"
+          class="rounded-6 px-3.5 py-[7px] text-[12.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
           @click="logCall"
         >
           + {{ __('Registrar llamada') }}

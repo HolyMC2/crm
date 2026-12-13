@@ -48,7 +48,7 @@ Confirmed source defects to address with this slice:
 
 - `getSettings().brand` is a reactive object, but desktop/mobile shells read `brand?.value?.name`, falling back to CRM.
 - The desktop rail renders a literal C; the phone sidebar renders an initial instead of the existing configured-logo component.
-- Tenant accent handling updates `--brand`, while soft/strong values and some active states remain independently green.
+- Tenant accent handling updated `--brand`, while soft/strong values and some active states remained independently green. Fixed 2026-12-13: the shop's colour is the site palette (`--muelle-accent*`, `utils/shellAppearance.js`), chosen in Ajustes del negocio › «Color del negocio».
 
 ## Surface inventory and implementation checklist
 

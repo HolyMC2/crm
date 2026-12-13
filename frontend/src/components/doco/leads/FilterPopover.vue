@@ -39,7 +39,7 @@
             <input
               type="checkbox"
               :checked="selected.includes(o.value)"
-              style="accent-color: var(--brand)"
+              style="accent-color: var(--muelle-accent)"
               @change="toggle(o.value)"
             />
             <!-- a stage's colour is an ink class, a score's a hex -->

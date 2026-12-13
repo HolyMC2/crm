@@ -150,7 +150,7 @@ function go(dir) {
   const el = matches.value[next]
   _clearHighlight()
   el.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  el.style.boxShadow = 'inset 0 0 0 2px var(--brand)'
+  el.style.boxShadow = 'inset 0 0 0 2px var(--muelle-accent)'
   _lastHighlight = el
 }
 

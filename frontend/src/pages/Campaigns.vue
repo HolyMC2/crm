@@ -65,16 +65,14 @@
         </button>
         <button
           v-if="mode === 'campaigns'"
-          class="rounded-6 px-3.5 py-[7px] text-[12.5px] font-semibold text-white"
-          style="background: var(--brand)"
+          class="rounded-6 px-3.5 py-[7px] text-[12.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
           @click="showNew = true"
         >
           + {{ __('Nueva campaña') }}
         </button>
         <button
           v-else
-          class="rounded-6 px-3.5 py-[7px] text-[12.5px] font-semibold text-white disabled:opacity-50"
-          style="background: var(--brand)"
+          class="rounded-6 px-3.5 py-[7px] text-[12.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
           :disabled="creatingCadence"
           @click="createCadence"
         >
@@ -155,7 +153,7 @@
           >
             {{ c.enrolled_count || 0 }}
           </div>
-          <div><Bar :pct="c.open_rate" color="var(--brand)" /></div>
+          <div><Bar :pct="c.open_rate" color="var(--muelle-accent)" /></div>
           <div><Bar :pct="c.click_rate" color="#2f6fed" /></div>
         </template>
         <Dropdown :options="rowMenu(c)" @click.stop>
@@ -283,7 +281,7 @@ function setType(key) {
 }
 
 const TYPE_META = {
-  whatsapp: ['WhatsApp', 'var(--brand)', 'var(--brand-soft)'],
+  whatsapp: ['WhatsApp', 'var(--muelle-accent)', 'var(--muelle-accent-soft)'],
   email: ['Email', '#2f6fed', '#eaf1fe'],
   sms: ['SMS', '#7b3fa0', '#f3e9fb'],
   automation: ['Auto', '#b9790a', '#fdf6e9'],

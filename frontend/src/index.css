@@ -13,19 +13,6 @@
 
 /* native controls (checkboxes, scrollbars, form widgets) follow the app theme —
    without this they render light-mode white inside dark mode */
-/* Per-tenant brand accent — single source of truth for the green that used to be
-   hardcoded ~60 places. Overridden at boot from FCRM Settings.brand_color when set
-   (stores/settings.js), so a tenant recolor is a backend field, not a rebuild. */
-:root {
-  /* Aliases of the Muelle accent (site palette, default Gris); a tenant's
-     FCRM Settings.brand_color still overrides --brand for Ventas. */
-  --brand: var(--muelle-accent);
-  --brand-soft-light: var(--muelle-accent-soft);
-  --brand-soft-dark: var(--muelle-accent-soft);
-  --brand-soft: var(--muelle-accent-soft);
-  --brand-strong: var(--muelle-accent);
-}
-
 :root[data-theme='light'] {
   color-scheme: light;
 }
@@ -162,9 +149,9 @@ body:has([data-ui-sheet-actions] > :nth-child(3))
   cursor: pointer;
 }
 .cb-token:checked {
-  /* brand tokens, not the old hardcoded green — tenant recolor must reach this */
-  background: var(--brand);
-  border-color: var(--brand-strong);
+  /* the shop's accent, with the tick in the ink that reads on it */
+  background: var(--muelle-accent);
+  border-color: var(--muelle-accent);
 }
 .cb-token:checked::after {
   content: '';
@@ -173,7 +160,7 @@ body:has([data-ui-sheet-actions] > :nth-child(3))
   top: 0.5px;
   width: 4px;
   height: 8px;
-  border: solid #fff;
+  border: solid var(--muelle-accent-ink);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }

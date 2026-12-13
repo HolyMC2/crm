@@ -453,7 +453,7 @@ rename, the codemod committed first):
 | `text-base font-medium` → `text-base-medium` | 88 / 66 files | none visible (14px, 1.35, 500; the utility adds its tracking) |
 | redundant `dark:` ink overrides (`text-ink-gray-8 dark:text-ink-gray-7` and identical pairs) | 16 / 7 files | dark inks one step brighter where the override dimmed them; the 18 `bg-surface-base dark:bg-surface-gray-1` elevation pairs are kept as design intent, and `dark:` on raw palette colours stays |
 | `--focus-*` | 0 | — |
-| `--brand*` | 76 `var(--brand)` + 12 other in 43 files | unchanged: `index.css` aliases `--brand*` to `--muelle-accent*` (the tokens README's «during migration» state); `stores/settings.js` still overrides `--brand*` from `FCRM Settings.brand_color`. Deleting the alias means routing that tenant colour through `applyShellAppearance` (a whole-shell accent, with the AA re-check) — a product decision, left for Marco |
+| `--brand*` | 76 `var(--brand)` + 12 other in 43 files | left as aliases in this round; removed 2026-12-13 (lane shell-acento-tokens): every user names `--muelle-accent*`, a fill takes `--muelle-accent-ink`, and the inline `--brand` write from `stores/settings.js` is gone, so Ventas follows the site palette like the rest of the shell (`scripts/codemods/brand-to-accent.mjs`) |
 | line-height 1.35 | preset | `text-base` lines are 1.35 (1.15 in v1 per the plan); compared shot by shot in the re-walk |
 | hover on touch | preset `future.hoverOnlyWhenSupported: true` | `hover:` rules apply only where a hover-capable pointer exists; nothing to rename |
 

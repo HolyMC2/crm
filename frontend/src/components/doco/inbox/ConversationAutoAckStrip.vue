@@ -37,8 +37,7 @@
           {{ isHold(r) ? __('No apartar') : __('Descartar') }}
         </button>
         <button
-          class="rounded-5 px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
-          style="background: var(--brand)"
+          class="rounded-5 px-2.5 py-1 text-[11px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
           :disabled="
             busy[r.name] || !((drafts[r.name] || '').trim() || r.cards?.length)
           "

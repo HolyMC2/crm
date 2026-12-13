@@ -30,7 +30,7 @@
     >
       <template v-if="live">
         <span
-          class="inline-flex w-4 flex-none justify-center text-[var(--brand)]"
+          class="inline-flex w-4 flex-none justify-center text-[var(--muelle-accent)]"
           :class="{ 'motion-safe:animate-pulse': still }"
           aria-hidden="true"
           >{{ glyph }}</span
@@ -74,7 +74,7 @@
             >
               <span
                 v-if="step.end == null"
-                class="text-[var(--brand)] motion-safe:animate-pulse"
+                class="text-[var(--muelle-accent)] motion-safe:animate-pulse"
                 >✦</span
               >
               <span

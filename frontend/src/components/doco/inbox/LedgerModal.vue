@@ -27,7 +27,7 @@
             v-for="(n, ch) in counts"
             :key="ch"
             class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold"
-            :style="`color:${chColor(ch)};background:${chColor(ch)}1a`"
+            :style="`color:${chColor(ch)};background:color-mix(in srgb, ${chColor(ch)} 10%, transparent)`"
           >
             <span
               class="h-1.5 w-1.5 rounded-full"
@@ -237,7 +237,7 @@ const COLORS = {
   Facebook: '#1877f2',
   Instagram: '#e1306c',
   Email: '#6b7280',
-  Phone: 'var(--brand)',
+  Phone: 'var(--muelle-accent)',
 }
 function chColor(ch) {
   return COLORS[ch] || '#9aa2ae'

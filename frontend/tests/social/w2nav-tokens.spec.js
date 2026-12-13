@@ -212,7 +212,7 @@ for (const theme of ['light', 'dark']) {
     }
 
     // 3. the CSS variables the nav builds inline styles from must exist (§10.4)
-    for (const v of ['--surface-base', '--brand']) {
+    for (const v of ['--surface-base', '--muelle-accent']) {
       const val = await page.evaluate(
         (n) =>
           getComputedStyle(document.documentElement).getPropertyValue(n).trim(),

@@ -424,8 +424,7 @@
       </span>
       <div class="ml-auto flex flex-none gap-1.5">
         <button
-          class="rounded-[7px] px-[11px] py-1.5 text-[11.5px] font-semibold text-white"
-          style="background: var(--brand)"
+          class="rounded-[7px] px-[11px] py-1.5 text-[11.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
           @click="markDone"
         >
           {{ __('Marcar hecho') }}

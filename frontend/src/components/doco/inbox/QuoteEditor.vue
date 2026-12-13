@@ -112,8 +112,7 @@
 
       <div class="mt-2 flex flex-wrap gap-1.5">
         <button
-          class="rounded-6 px-2.5 py-1.5 text-[11.5px] font-semibold text-white disabled:opacity-50"
-          style="background: var(--brand)"
+          class="rounded-6 px-2.5 py-1.5 text-[11.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
           :disabled="busy || !detail.lines.length"
           :title="
             __('Enviar la cotización en PDF a la conversación de WhatsApp')

@@ -2,7 +2,6 @@ import { createDocumentResource } from 'frappe-ui'
 import { reactive, ref } from 'vue'
 import {
   PRODUCT_IDENTITY,
-  brandPalette,
   resolveProductIdentity,
 } from '@/utils/productIdentity'
 
@@ -34,9 +33,6 @@ export function getSettings() {
     const previousName = brand.name
     Object.assign(brand, resolveProductIdentity(settings.value))
     if (typeof document === 'undefined') return
-    for (const [token, value] of Object.entries(brandPalette(brand.color))) {
-      document.documentElement.style.setProperty(token, value)
-    }
     // Keep record-specific titles; only replace the application title.
     if (
       [previousName, 'Frappe CRM', PRODUCT_IDENTITY.name, ''].includes(

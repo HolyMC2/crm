@@ -245,8 +245,7 @@
         class="flex flex-none gap-2 border-t border-outline-gray-1 bg-surface-base px-3 py-2 pb-[calc(env(safe-area-inset-bottom)+8px)]"
       >
         <button
-          class="press flex-1 rounded-[10px] py-2.5 text-[13.5px] font-bold text-white"
-          style="background: var(--brand)"
+          class="press flex-1 rounded-[10px] py-2.5 text-[13.5px] font-bold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
           @click="captureOpen = true"
         >
           {{
@@ -527,8 +526,7 @@
 
         <div class="mt-4 flex flex-col gap-2">
           <button
-            class="rounded-6 px-3 py-2 text-[12.5px] font-semibold text-white disabled:opacity-50"
-            style="background: var(--brand)"
+            class="rounded-6 px-3 py-2 text-[12.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
             :disabled="busy"
             @click="convert('CRM Deal')"
           >

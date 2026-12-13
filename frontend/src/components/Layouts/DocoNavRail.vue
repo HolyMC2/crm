@@ -46,7 +46,7 @@
             ? 'w-full justify-start gap-2.5 px-2.5'
             : 'w-[38px] justify-center',
           activeGroup === item.group
-            ? 'bg-[var(--brand-soft)] text-ink-gray-9'
+            ? 'bg-[var(--muelle-accent-soft)] text-ink-gray-9'
             : 'text-ink-gray-4 hover:bg-surface-gray-2',
         ]"
         @click="go(item.to)"
@@ -88,7 +88,7 @@
             ? 'w-full justify-start gap-2.5 px-2.5'
             : 'w-[38px] justify-center',
           activeGroup === item.group
-            ? 'bg-[var(--brand-soft)] text-ink-gray-9'
+            ? 'bg-[var(--muelle-accent-soft)] text-ink-gray-9'
             : 'text-ink-gray-4 hover:bg-surface-gray-2',
         ]"
         @click="go(item.to)"

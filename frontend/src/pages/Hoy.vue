@@ -42,7 +42,8 @@
                 data-testid="assistant-suggestion"
                 @click="askMuelle"
               >
-                <span class="text-[var(--brand)]" aria-hidden="true">✦</span
+                <span class="text-[var(--muelle-accent)]" aria-hidden="true"
+                  >✦</span
                 >{{ hint.verb }}
               </button>
             </template>

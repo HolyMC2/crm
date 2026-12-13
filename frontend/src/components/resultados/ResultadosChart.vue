@@ -16,12 +16,15 @@
         class="absolute inset-y-0 left-0 rounded-full opacity-30"
         :style="{
           width: `${clamp(chart.projected_pct)}%`,
-          background: 'var(--brand)',
+          background: 'var(--muelle-accent)',
         }"
       />
       <div
         class="absolute inset-y-0 left-0 rounded-full"
-        :style="{ width: `${clamp(chart.pct)}%`, background: 'var(--brand)' }"
+        :style="{
+          width: `${clamp(chart.pct)}%`,
+          background: 'var(--muelle-accent)',
+        }"
       />
     </div>
     <p class="mt-1.5 text-xs text-ink-gray-6">
@@ -105,7 +108,7 @@
             class="block h-full rounded-full"
             :style="{
               width: `${barWidth(row.value)}%`,
-              background: 'var(--brand)',
+              background: 'var(--muelle-accent)',
               opacity: i === 0 ? 1 : 0.75,
             }"
           />
@@ -153,7 +156,7 @@
           class="block w-full rounded-t-5 transition-opacity group-hover:opacity-100"
           :style="{
             height: `${Math.max(row.value > 0 ? 3 : 1, (row.value / (columnMax || 1)) * 100)}%`,
-            background: row.value > 0 ? 'var(--brand)' : undefined,
+            background: row.value > 0 ? 'var(--muelle-accent)' : undefined,
             opacity: row.value === columnMax ? 1 : 0.55,
           }"
           :class="row.value > 0 ? '' : 'bg-surface-gray-2'"
@@ -306,6 +309,6 @@ const heatMax = computed(() =>
 const hourStep = computed(() => ((props.chart.hours || []).length > 12 ? 3 : 2))
 function heatStyle(value) {
   const f = heatMax.value ? value / heatMax.value : 0
-  return { background: 'var(--brand)', opacity: 0.15 + f * 0.85 }
+  return { background: 'var(--muelle-accent)', opacity: 0.15 + f * 0.85 }
 }
 </script>

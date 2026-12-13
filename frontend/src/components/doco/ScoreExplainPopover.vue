@@ -16,8 +16,8 @@
     ref="triggerRef"
     type="button"
     class="press cursor-pointer"
-    :class="[triggerClass, variant === 'quiet' ? '' : 'text-white']"
-    :style="variant === 'quiet' ? undefined : `background:${bg}`"
+    :class="triggerClass"
+    :style="variant === 'quiet' ? undefined : fill"
     :aria-label="
       variant === 'quiet'
         ? __('Puntaje {0} ({1}): ver por qué', [score, grade])
@@ -59,8 +59,8 @@
         <div class="flex items-center justify-between gap-2 px-3.5 pb-2 pt-3">
           <div class="flex items-center gap-2">
             <span
-              class="flex-none rounded-4 px-[7px] py-px text-[11px] font-bold text-white"
-              :style="`background:${bg}`"
+              class="flex-none rounded-4 px-[7px] py-px text-[11px] font-bold"
+              :style="fill"
               >{{ grade }}</span
             >
             <span class="text-[13px] font-semibold text-ink-gray-8">{{
@@ -184,7 +184,7 @@
 <script setup>
 import { ref, reactive, computed, nextTick, watch, onBeforeUnmount } from 'vue'
 import { createResource } from 'frappe-ui'
-import { GRADE_COLORS, timeAgo } from '@/composables/crmFormat'
+import { gradeFill, timeAgo } from '@/composables/crmFormat'
 import { isMobile } from '@/composables/breakpoint'
 import {
   signedPoints,
@@ -216,7 +216,7 @@ const res = createResource({
   onError() {}, // a 403 / missing lead must not raise a toast — inline states handle it
 })
 
-const bg = computed(() => GRADE_COLORS[props.grade]?.[0] || '#9aa2ae')
+const fill = computed(() => gradeFill(props.grade))
 const triggerText = computed(() =>
   props.variant === 'header' ? `${props.grade} · ${props.score}` : props.grade,
 )

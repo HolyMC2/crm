@@ -124,7 +124,7 @@
         <path
           :d="spark.line"
           fill="none"
-          stroke="var(--brand)"
+          stroke="var(--muelle-accent)"
           stroke-width="2"
           stroke-linejoin="round"
           vector-effect="non-scaling-stroke"

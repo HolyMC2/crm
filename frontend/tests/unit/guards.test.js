@@ -104,6 +104,33 @@ describe('colour utilities', () => {
   })
 })
 
+describe('the shop accent', () => {
+  // One name for the shop's colour (`--muelle-accent*`), so a recolour reaches
+  // every screen, and its own ink on a fill: white is not the ink of every
+  // accent (the default one is #ededed in dark mode).
+  const SOURCES = ALL.filter(
+    (f) => /\.(vue|js|ts|css)$/.test(f.name) && !isSpec(f),
+  )
+
+  it('is never the retired --brand alias', () => {
+    const hits = []
+    for (const file of SOURCES)
+      for (const [i, line] of textOf(file).split('\n').entries())
+        if (line.includes('--brand')) hits.push(`${file.rel}:${i + 1}`)
+    expect(hits).toEqual([])
+  })
+
+  it('carries --muelle-accent-ink on a fill, never white', () => {
+    const FILL = /(?<![\w:-])bg-\[var\(--muelle-accent\)\]/
+    const hits = []
+    for (const file of SOURCES)
+      for (const [list] of textOf(file).matchAll(/(["'`])(?:(?!\1)[^\n])*\1/g))
+        if (FILL.test(list) && /(?<![\w:-])text-white(?![\w-])/.test(list))
+          hits.push(`${file.rel} ${list.slice(0, 80)}`)
+    expect(hits).toEqual([])
+  })
+})
+
 describe('a row that wraps a <Dropdown> answers Enter with .self', () => {
   // frappe-ui 1.0 renders the Dropdown trigger as reka's DropdownMenuTrigger,
   // which opens the menu on Enter keydown and lets the event bubble: a row that

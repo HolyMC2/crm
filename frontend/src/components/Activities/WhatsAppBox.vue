@@ -318,8 +318,7 @@
       </button>
       <button
         type="button"
-        class="press flex-none rounded-5 px-3 py-1 text-[12px] font-bold text-white"
-        style="background: var(--brand)"
+        class="press flex-none rounded-5 px-3 py-1 text-[12px] font-bold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
         :disabled="recUploading"
         @click="sendRecording"
       >

@@ -267,7 +267,7 @@
                 >
                   <input
                     type="checkbox"
-                    style="accent-color: var(--brand)"
+                    style="accent-color: var(--muelle-accent)"
                     :checked="s.selected.includes(o.value)"
                     @change="s.toggle(o.value)"
                   />

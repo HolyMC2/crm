@@ -156,7 +156,9 @@
           <span
             class="size-2 flex-none rounded-full"
             :class="
-              assistant.thinking ? 'bg-[var(--brand)]' : 'bg-surface-gray-5'
+              assistant.thinking
+                ? 'bg-[var(--muelle-accent)]'
+                : 'bg-surface-gray-5'
             "
             aria-hidden="true"
           />
@@ -231,7 +233,7 @@
                     <span class="flex items-center gap-1.5">
                       <span
                         v-if="row.unread"
-                        class="size-2 flex-none rounded-full bg-[var(--brand)]"
+                        class="size-2 flex-none rounded-full bg-[var(--muelle-accent)]"
                         :title="__('Unread')"
                         data-mark="unread"
                       />

@@ -38,8 +38,7 @@
       <div class="flex items-center gap-2">
         <button
           v-if="dirty || saving"
-          class="rounded-6 px-3 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-50"
-          style="background: var(--brand)"
+          class="rounded-6 px-3 py-1.5 text-[12.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
           :disabled="saving"
           @click="save"
         >
@@ -61,8 +60,7 @@
         </button>
         <button
           v-else-if="form.status === 'Draft'"
-          class="rounded-6 px-3 py-1.5 text-[12.5px] font-semibold text-white"
-          style="background: var(--brand)"
+          class="rounded-6 px-3 py-1.5 text-[12.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
           @click="activate"
         >
           ▶ {{ __('Activar') }}
@@ -102,7 +100,7 @@
             v-model="isCadence"
             type="checkbox"
             :disabled="cadenceLocked"
-            style="accent-color: var(--brand)"
+            style="accent-color: var(--muelle-accent)"
           />
           {{ __('Cadencia 1:1') }}
         </label>
@@ -182,7 +180,7 @@
       <Metric
         :label="__('Apertura')"
         :value="`${metrics.open_rate || 0}%`"
-        color="var(--brand)"
+        color="var(--muelle-accent)"
       />
       <Metric
         :label="__('Clics')"
@@ -410,7 +408,7 @@ async function doEnroll() {
 }
 
 const TYPE_META = {
-  whatsapp: ['WhatsApp', 'var(--brand)', 'var(--brand-soft)'],
+  whatsapp: ['WhatsApp', 'var(--muelle-accent)', 'var(--muelle-accent-soft)'],
   email: ['Email', '#2f6fed', '#eaf1fe'],
   sms: ['SMS', '#7b3fa0', '#f3e9fb'],
   automation: ['Automatización', '#b9790a', '#fdf6e9'],

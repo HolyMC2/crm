@@ -29,9 +29,12 @@ import { _resetPaletteReach } from '@/utils/paletteReach'
 import { _resetAssistant } from '@/components/assistant/useAssistant'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { applyShellAppearance } from '@/utils/shellAppearance'
+import { applyShellAppearance, brandPalette } from '@/utils/shellAppearance'
 import {
+  FRAPPE_THEMES,
+  MIN_CONTRAST,
   appearanceFrom,
+  contrast,
   materialRoles,
   shellAccent,
 } from '@/vendor/muelle-shell/tokens'
@@ -989,6 +992,152 @@ describe('shellAppearance', () => {
       expect(lines).toHaveLength(2 * (4 + ROLES.length))
       for (const line of lines) expect(css).toContain(line)
       expect(shellAccent(appearanceFrom(null)).light.accent).toBe('#171717')
+    })
+
+    it('a value that is not a colour paints the default, not a broken sheet', () => {
+      applyShellAppearance({ accent: 'red;' })
+      expect(sheet()).toContain('--muelle-accent: #171717;')
+    })
+  })
+
+  // Every shop colour gets ink that reads, in both themes: the accent on the
+  // page and the sidebar, the label on a filled accent, the ink on its tint.
+  describe('brandPalette', () => {
+    const PAGES = {
+      light: [
+        FRAPPE_THEMES.light['surface-base'],
+        FRAPPE_THEMES.light['surface-gray-1'],
+      ],
+      dark: [
+        FRAPPE_THEMES.dark['surface-base'],
+        FRAPPE_THEMES.dark['surface-gray-1'],
+      ],
+    }
+    const NAMED = {
+      gris: '#171717',
+      azul: '#0070cc',
+      verde: '#137949',
+      morado: '#6e399d',
+      rosa: '#9c2671',
+      muelle: '#0f7a8f',
+      'product teal': '#0f6b78',
+    }
+    // What a shop may pick in the colour well: the extremes and the hard ones.
+    const OWN = {
+      white: '#ffffff',
+      black: '#000000',
+      'mid gray': '#808080',
+      yellow: '#ffee00',
+      'pale pink': '#ffd6e7',
+      lime: '#b6ff00',
+      red: '#ff0000',
+      navy: '#000080',
+      orange: '#ff7a00',
+      'pale blue': '#cfe8ff',
+    }
+    const hex = (channels) =>
+      '#' + channels.map((c) => c.toString(16).padStart(2, '0')).join('')
+    // Every corner and mid step of the colour cube: 125 colours.
+    const STEPS = [0, 64, 128, 191, 255]
+    const CUBE = STEPS.flatMap((r) =>
+      STEPS.flatMap((g) => STEPS.map((b) => hex([r, g, b]))),
+    )
+
+    function failures(color, palette = brandPalette(color)) {
+      const bad = []
+      for (const theme of ['light', 'dark']) {
+        const t = palette[theme]
+        const pairs = [
+          ...PAGES[theme].map((page) => [
+            'accent on the page',
+            t['--muelle-accent'],
+            page,
+          ]),
+          ['ink on the accent', t['--muelle-accent-ink'], t['--muelle-accent']],
+          [
+            'ink on the tint',
+            t['--muelle-accent-soft-ink'],
+            t['--muelle-accent-soft'],
+          ],
+        ]
+        for (const [what, ink, fill] of pairs)
+          if (contrast(ink, fill) < MIN_CONTRAST)
+            bad.push(
+              `${color} ${theme}: ${what} ${ink} on ${fill} = ${contrast(ink, fill).toFixed(2)}`,
+            )
+      }
+      return bad
+    }
+
+    it.each(Object.entries(NAMED))(
+      '%s reads in light and dark',
+      (_name, color) => {
+        expect(failures(color)).toEqual([])
+      },
+    )
+
+    it.each(Object.entries(OWN))(
+      'a colour of the shop’s own, %s, reads in light and dark',
+      (_name, color) => {
+        expect(failures(color)).toEqual([])
+      },
+    )
+
+    it('any colour of the cube reads in light and dark', () => {
+      expect(CUBE).toHaveLength(125)
+      expect(CUBE.flatMap((color) => failures(color))).toEqual([])
+    })
+
+    it('keeps a colour that already reads and moves one that does not', () => {
+      const teal = brandPalette('#0f7a8f')
+      expect(teal.light['--muelle-accent']).toBe('#0f7a8f')
+      expect(teal.light['--muelle-accent-ink']).toBe('#ffffff')
+      // The same teal is too dark for the dark page: its lift, with dark ink.
+      expect(teal.dark['--muelle-accent']).toBe('#5cb8ca')
+      expect(teal.dark['--muelle-accent-ink']).toBe('#16222a')
+      const yellow = brandPalette('#ffee00')
+      expect(yellow.light['--muelle-accent']).not.toBe('#ffee00')
+      expect(yellow.dark['--muelle-accent']).toBe('#ffee00')
+      expect(yellow.dark['--muelle-accent-ink']).toBe('#16222a')
+    })
+
+    it('the default accent takes dark ink in dark mode, where white would not read', () => {
+      const gris = brandPalette(null).dark
+      expect(gris['--muelle-accent']).toBe('#ededed')
+      expect(contrast('#ffffff', gris['--muelle-accent'])).toBeLessThan(
+        MIN_CONTRAST,
+      )
+      expect(
+        contrast(gris['--muelle-accent-ink'], gris['--muelle-accent']),
+      ).toBeGreaterThanOrEqual(MIN_CONTRAST)
+    })
+
+    it('re-checks a palette the server resolved, ink included', () => {
+      const hostile = {
+        accent: '#ffee00',
+        accent_light: '#ffee00',
+        accent_light_ink: '#ffffff',
+        accent_dark: '#101010',
+        accent_dark_ink: '#000000',
+      }
+      expect(failures('hostile', brandPalette(hostile))).toEqual([])
+    })
+
+    it('a value that is not a colour is the default palette', () => {
+      expect(brandPalette('red;')).toEqual(brandPalette(null))
+      expect(brandPalette({ accent: 'javascript:1' })).toEqual(
+        brandPalette(null),
+      )
+    })
+
+    it('is what the shell sheet writes', () => {
+      applyShellAppearance({ accent: '#ff7a00' })
+      const [light, dark] = blocks(sheet())
+      const tokens = brandPalette('#ff7a00')
+      for (const [name, value] of Object.entries(tokens.light))
+        expect(light).toContain(`${name}: ${value};`)
+      for (const [name, value] of Object.entries(tokens.dark))
+        expect(dark).toContain(`${name}: ${value};`)
     })
   })
 

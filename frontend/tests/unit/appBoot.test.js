@@ -12,6 +12,7 @@ import {
   AVATAR_CLASSES,
   avatarClass,
   avatarColor,
+  gradeFill,
 } from '@/composables/crmFormat'
 import MobileRecordCard from '@/components/doco/MobileRecordCard.vue'
 import GitHubIcon from '@/components/Icons/GitHubIcon.vue'
@@ -266,6 +267,19 @@ describe('avatarClass', () => {
     it('uses theme token classes only, never a raw colour', () => {
       for (const cls of AVATAR_CLASSES)
         expect(cls).toMatch(/^bg-surface-[a-z]+-\d+ text-ink-[a-z]+-\d+$/)
+    })
+  })
+
+  describe('gradeFill', () => {
+    it('grade A is the shop accent with its own ink, never white', () => {
+      expect(gradeFill('A')).toBe(
+        'background:var(--muelle-accent);color:var(--muelle-accent-ink)',
+      )
+    })
+
+    it('the fixed grades keep white, and an unknown grade is gray', () => {
+      expect(gradeFill('B')).toBe('background:#2f6fed;color:#ffffff')
+      expect(gradeFill('Z')).toBe('background:#9aa2ae;color:#ffffff')
     })
   })
 

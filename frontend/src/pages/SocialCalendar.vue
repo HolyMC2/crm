@@ -148,8 +148,7 @@
           {{ composeBusy ? __('✨ generando…') : __('✨ Borrador IA') }}
         </button>
         <button
-          class="rounded-6 px-3 py-1.5 text-[12.5px] font-semibold text-white"
-          style="background: var(--brand)"
+          class="rounded-6 px-3 py-1.5 text-[12.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
           @click="openNewPost()"
         >
           + {{ __('Nueva publicación') }}
@@ -393,11 +392,8 @@
                   class="rounded-full border px-3 py-1 text-[12px] font-semibold"
                   :class="
                     composeForm.post_kind === k
-                      ? 'border-transparent text-white'
+                      ? 'border-transparent bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]'
                       : 'border-outline-gray-2 text-ink-gray-7 hover:bg-surface-gray-2'
-                  "
-                  :style="
-                    composeForm.post_kind === k ? 'background:var(--brand)' : ''
                   "
                   @click="composeForm.post_kind = k"
                 >
@@ -599,8 +595,7 @@
           </button>
           <button
             v-if="composeMode === 'editorial'"
-            class="rounded-6 px-4 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-50"
-            style="background: var(--brand)"
+            class="rounded-6 px-4 py-1.5 text-[12.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
             :disabled="
               composeBusy ||
               (['Noticia', 'Testimonio'].includes(composeForm.post_kind) &&
@@ -719,8 +714,7 @@
               </option>
             </select>
             <button
-              class="rounded-6 px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-50"
-              style="background: var(--brand)"
+              class="rounded-6 px-3 py-1.5 text-[12px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
               :disabled="onbBusy || !newEmp"
               @click="assignEmp"
             >
