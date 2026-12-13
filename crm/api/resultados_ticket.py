@@ -98,11 +98,14 @@ def cfdi_state(meta, head: dict, name: str) -> dict | None:
 		return None
 	stamped = bool(head.get("mx_uuid"))
 	out = {"stamped": stamped, "self_billing_url": None}
+	fiscal = FISCAL_APP in frappe.get_installed_apps()
+	if fiscal:
+		out.update(invoice_actions(name))
 	if (
 		not stamped
 		and cint(head.get("docstatus")) == 1
 		and not cint(head.get("is_return"))
-		and FISCAL_APP in frappe.get_installed_apps()
+		and fiscal
 		and _self_billing_open()
 	):
 		from erpnext_mexico_compliance.utils.print_helpers import facturacion_url
@@ -111,6 +114,19 @@ def cfdi_state(meta, head: dict, name: str) -> dict | None:
 			frappe._dict(name=name, grand_total=head.get("grand_total"))
 		)
 	return out
+
+
+def invoice_actions(name: str) -> dict:
+	"""The invoice's state and what this person may do with it (stamp, correct, cancel, resend, download), as the fiscal app answers; nothing when it cannot say."""
+	try:
+		from erpnext_mexico_compliance.fiscal.factura_acciones import resumen
+	except ImportError:
+		return {}
+	try:
+		return resumen(frappe.get_doc("Sales Invoice", name))
+	except Exception:
+		frappe.log_error(title="Resultados ticket: invoice actions")
+		return {}
 
 
 def _self_billing_open() -> bool:

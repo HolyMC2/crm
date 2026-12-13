@@ -1052,6 +1052,65 @@ describe('ajustesNegocio', () => {
       expect(state.call).toHaveBeenCalledTimes(2)
     })
 
+    // The fiscal app's row: the owner alone at first, then the roles they tick.
+    const CANCEL = {
+      key: 'emc.quien_cancela',
+      area: 'ventas',
+      kind: 'select',
+      label: 'Quién puede cancelar facturas',
+      help: 'El dueño siempre puede. Marca los puestos que también.',
+      value: [],
+      multiple: true,
+      can_change: true,
+      options: [
+        { value: 'Accounts Manager', label: 'Gerente de Cuentas', help: '' },
+        { value: 'Sales Manager', label: 'Gerente de Ventas', help: '' },
+      ],
+    }
+    const withCancel = (extra = {}) => ({
+      ...PAGE,
+      curated: [...PAGE.curated, { ...CANCEL, ...extra }],
+    })
+
+    it('«Quién puede cancelar facturas» starts with the owner alone and adds a role per tap', async () => {
+      await mount(null, withCancel())
+      const row = $(`[data-negocio="${CANCEL.key}"]`)
+      expect(row.textContent).toContain('Quién puede cancelar facturas')
+      expect(row.textContent).toContain('El dueño siempre puede.')
+      expect(
+        $$(`[data-negocio="${CANCEL.key}"] [role="checkbox"]`).map((el) =>
+          el.getAttribute('aria-checked'),
+        ),
+      ).toEqual(['false', 'false'])
+      state.call.mockResolvedValueOnce({
+        key: CANCEL.key,
+        value: ['Accounts Manager'],
+      })
+      option(CANCEL.key, 'Accounts Manager').click()
+      await flush()
+      expect(state.call).toHaveBeenLastCalledWith(
+        'crm.api.business_settings.set_choice',
+        { key: CANCEL.key, value: 'Accounts Manager', on: 1 },
+      )
+      expect(
+        option(CANCEL.key, 'Accounts Manager').getAttribute('aria-checked'),
+      ).toBe('true')
+    })
+
+    it('who is not the owner reads who may cancel and changes nothing', async () => {
+      await mount(
+        null,
+        withCancel({ can_change: false, value: ['Sales Manager'] }),
+      )
+      expect(
+        option(CANCEL.key, 'Sales Manager').getAttribute('aria-checked'),
+      ).toBe('true')
+      expect(option(CANCEL.key, 'Accounts Manager').disabled).toBe(true)
+      option(CANCEL.key, 'Accounts Manager').click()
+      await flush()
+      expect(state.call).toHaveBeenCalledTimes(1)
+    })
+
     it('a set of options turns one on or off per tap', async () => {
       await mount(null, withChoices())
       expect($(`[data-negocio="${GROUPS.key}"] [role="group"]`)).toBeTruthy()

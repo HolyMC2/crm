@@ -59405,3 +59405,243 @@ msgstr "Recibida en factura"
 #: frontend/src/pages/GastoFactura.vue
 msgid "Paid on bill"
 msgstr "Pagada en factura"
+
+#: frontend/src/components/factura/factura.js
+msgctxt "Factura"
+msgid "The RFC has 13 characters for a person or 12 for a company."
+msgstr "El RFC tiene 13 caracteres si es de una persona o 12 si es de una empresa."
+
+#: frontend/src/components/factura/factura.js
+msgctxt "Factura"
+msgid "Type the name the invoice is issued to."
+msgstr "Escribe la razón social."
+
+#: frontend/src/components/factura/factura.js
+msgctxt "Factura"
+msgid "Choose the tax regime."
+msgstr "Elige el régimen fiscal."
+
+#: frontend/src/components/factura/factura.js
+msgctxt "Factura"
+msgid "The postal code has 5 digits."
+msgstr "El código postal tiene 5 dígitos."
+
+#: frontend/src/components/factura/factura.js
+msgctxt "Factura"
+msgid "Choose what the invoice is for."
+msgstr "Elige el uso de la factura."
+
+#: frontend/src/components/factura/factura.js
+msgctxt "Factura"
+msgid "Choose how it was paid."
+msgstr "Elige la forma de pago."
+
+#: frontend/src/components/factura/factura.js
+msgctxt "Factura"
+msgid "Ask for the cancellation again"
+msgstr "Volver a pedir la cancelación"
+
+#: frontend/src/components/factura/factura.js
+msgctxt "Factura"
+msgid "Check with the SAT"
+msgstr "Consultar con el SAT"
+
+#: frontend/src/components/factura/factura.js
+msgctxt "Factura"
+msgid "Undo the correction"
+msgstr "Deshacer la corrección"
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "Retry"
+msgstr "Reintentar"
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "RFC"
+msgstr "RFC"
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "Name on the invoice"
+msgstr "Razón social"
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "Tax regime"
+msgstr "Régimen fiscal"
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "Choose"
+msgstr "Elige"
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "Postal code"
+msgstr "Código postal fiscal"
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "What the invoice is for"
+msgstr "Uso de la factura"
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "How it was paid"
+msgstr "Forma de pago"
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "What this credit note returns"
+msgstr "Qué devuelve esta nota de crédito"
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "It has a mistake and must be redone"
+msgstr "Tiene un error y hay que rehacerla"
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "Email"
+msgstr "Correo"
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "Type the email address."
+msgstr "Escribe el correo."
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "Back"
+msgstr "Volver"
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "Stamp the invoice"
+msgstr "Timbrar la factura"
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "Stamp"
+msgstr "Timbrar"
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "Invoice stamped"
+msgstr "Factura timbrada"
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "Correct the invoice"
+msgstr "Corregir factura"
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "The corrected invoice is issued and this one is cancelled in the SAT."
+msgstr "Se emite la factura corregida y ésta se cancela en el SAT."
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "Invoice corrected"
+msgstr "Factura corregida"
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "The corrected invoice was issued; the SAT is cancelling the other one."
+msgstr "Ya se emitió la factura corregida; el SAT está cancelando la otra."
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "Why is it cancelled?"
+msgstr "¿Por qué se cancela?"
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "Cancel the invoice"
+msgstr "Cancelar la factura"
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "Cancellation requested"
+msgstr "Cancelación solicitada"
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "Send the invoice by email"
+msgstr "Enviar la factura por correo"
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "Send"
+msgstr "Enviar"
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "Invoice sent"
+msgstr "Factura enviada"
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "Could not read the invoice."
+msgstr "No se pudo leer la factura."
+
+#: frontend/src/components/factura/FacturaSheet.vue
+msgctxt "Factura"
+msgid "It could not be done. Try again."
+msgstr "No se pudo. Intenta de nuevo."
+
+#: frontend/src/components/factura/FacturaCorreccion.vue
+msgctxt "Factura"
+msgid "Cancel the corrected invoice"
+msgstr "Cancelar la factura corregida"
+
+#: frontend/src/composables/resultadosTicket.js
+msgctxt "Resultados"
+msgid "Invoice being corrected"
+msgstr "Factura en corrección"
+
+#: frontend/src/composables/resultadosTicket.js
+msgctxt "Resultados"
+msgid "Invoice: {0}"
+msgstr "Factura: {0}"
+
+#: frontend/src/composables/resultadosTicket.js
+msgctxt "Resultados"
+msgid "Correct the invoice"
+msgstr "Corregir factura"
+
+#: frontend/src/composables/resultadosTicket.js
+msgctxt "Resultados"
+msgid "Send the invoice by email"
+msgstr "Reenviar la factura por correo"
+
+#: frontend/src/composables/resultadosTicket.js
+msgctxt "Resultados"
+msgid "Download the XML and PDF"
+msgstr "Descargar XML y PDF"
+
+#: frontend/src/composables/resultadosTicket.js
+msgctxt "Resultados"
+msgid "Check the cancellation with the SAT"
+msgstr "Consultar la cancelación con el SAT"
+
+#: frontend/src/composables/resultadosTicket.js
+msgctxt "Resultados"
+msgid "Cancel the invoice"
+msgstr "Cancelar la factura"
+
+#: frontend/src/composables/resultadosTicket.js
+msgctxt "Resultados"
+msgid "Stamp the invoice"
+msgstr "Timbrar la factura"
+
+#: frontend/src/pages/ResultadosDocumento.vue
+msgctxt "Resultados"
+msgid "Could not check the cancellation."
+msgstr "No se pudo consultar la cancelación."
+
+#: frontend/src/pages/ResultadosDocumento.vue
+msgctxt "Resultados"
+msgid "Could not read the ticket."
+msgstr "No se pudo leer el ticket."

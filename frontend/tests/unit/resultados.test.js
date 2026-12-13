@@ -53,6 +53,7 @@ import {
   ticketLine,
   ticketProfit,
   ticketRepair,
+  invoiceZipHref,
   ticketSteps,
   ticketTotals,
 } from '../../src/composables/resultadosTicket.js'
@@ -1158,6 +1159,111 @@ describe('resultadosTicket', () => {
       expect(url.pathname).toBe('/posapp/payments')
       expect(url.searchParams.get('invoice')).toBe('ACC-SINV-2026-03526')
       expect(url.searchParams.get('return_to')).toBe(ctx.returnTo)
+    })
+
+    it('the invoice steps are the ones the fiscal app lets this person take', () => {
+      const steps = (cfdi) => ticketSteps(ticket({ cfdi }), ctx)
+      const keys = (cfdi) => steps(cfdi).map((s) => s.key)
+      const url = 'https://x.invalid/facturacion?folio=A&total=350.00'
+      // who may stamp does it here; the link for the customer stays
+      expect(
+        keys({
+          stamped: false,
+          self_billing_url: url,
+          puede: { timbrar: true },
+        }),
+      ).toEqual(['print', 'stamp_invoice', 'invoice_link', 'return', 'repair'])
+      expect(
+        steps({ stamped: false, puede: { timbrar: true } }).find(
+          (s) => s.key === 'stamp_invoice',
+        ).sheet,
+      ).toBe('timbrar')
+      // who may not still opens the shop's invoicing page
+      expect(
+        keys({
+          stamped: false,
+          self_billing_url: url,
+          puede: { timbrar: false },
+        }),
+      ).toEqual(['print', 'invoice', 'invoice_link', 'return', 'repair'])
+
+      const owner = steps({
+        stamped: true,
+        puede: {
+          corregir: true,
+          reenviar: true,
+          descargar: true,
+          cancelar: true,
+        },
+      })
+      expect(owner.map((s) => s.key)).toEqual([
+        'print',
+        'fix_invoice',
+        'resend_invoice',
+        'download_invoice',
+        'cancel_invoice',
+        'return',
+        'repair',
+      ])
+      expect(owner.filter((s) => s.sheet).map((s) => s.sheet)).toEqual([
+        'corregir',
+        'reenviar',
+        'cancelar',
+      ])
+      const download = owner.find((s) => s.key === 'download_invoice')
+      expect(download.download).toBe(true)
+      expect(download.href).toBe(
+        '/api/method/erpnext_mexico_compliance.api.v1.download_cfdi_zip?doctype=Sales+Invoice&docname=ACC-SINV-2026-03526',
+      )
+      expect(invoiceZipHref('A/1 ñ')).toContain('docname=A%2F1+%C3%B1')
+
+      // a cashier reads and downloads; nobody cancels twice
+      expect(keys({ stamped: true, puede: { descargar: true } })).toEqual([
+        'print',
+        'download_invoice',
+        'return',
+        'repair',
+      ])
+      expect(
+        keys({ stamped: true, puede: { descargar: true, consultar: true } }),
+      ).toEqual([
+        'print',
+        'download_invoice',
+        'check_cancellation',
+        'return',
+        'repair',
+      ])
+      expect(
+        steps({ stamped: true, puede: { consultar: true } }).find(
+          (s) => s.key === 'check_cancellation',
+        ).action,
+      ).toBe('consultar')
+    })
+
+    it('the chip says what is happening to the invoice', () => {
+      const label = (cfdi) =>
+        ticketChips(ticket({ cfdi }), TODAY).find((c) => c.key === 'cfdi').label
+      expect(
+        label({ stamped: true, sat_status: 'Valid', estado: 'Vigente' }),
+      ).toBe('Invoiced (CFDI)')
+      expect(
+        label({
+          stamped: true,
+          sat_status: 'Cancellation Pending',
+          estado: 'Cancelación en proceso',
+        }),
+      ).toBe('Invoice: Cancelación en proceso')
+      expect(
+        label({
+          stamped: true,
+          sat_status: 'Cancellation Pending',
+          estado: 'Cancelación en proceso',
+          correccion: { etapa: 'cancelling' },
+        }),
+      ).toBe('Invoice being corrected')
+      expect(label({ stamped: true, correccion: { etapa: '' } })).toBe(
+        'Invoiced (CFDI)',
+      )
     })
 
     it('no register, a closed window, a stamped or returned sale leave those steps out', () => {

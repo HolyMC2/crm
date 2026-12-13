@@ -129,6 +129,12 @@
               __('This is a return of {0}.', [doc.header.return_against || ''])
             }}
           </p>
+          <FacturaCorreccion
+            v-if="doc?.cfdi?.correccion?.etapa"
+            :name="name"
+            :correction="doc.cfdi.correccion"
+            @done="reload"
+          />
           <div
             v-if="!doc"
             role="status"
@@ -639,6 +645,15 @@
         :title="__('Send the ticket by WhatsApp', null, CTX)"
         :subtitle="[name, head?.title].filter(Boolean).join(' · ')"
       />
+      <FacturaSheet
+        v-if="factura.mode"
+        v-model:open="factura.open"
+        :mode="factura.mode"
+        :name="name"
+        :cfdi="doc?.cfdi || null"
+        @mode="(mode) => (factura.mode = mode)"
+        @done="reload"
+      />
     </template>
   </div>
 </template>
@@ -680,6 +695,8 @@ import {
 import { recordActionsFor } from '@/documentos/acciones'
 import { useRecordWhatsapp } from '@/documentos/recordWhatsapp'
 import { BTN, copyText, shareLink } from '@/documentos/tools'
+import { checkCancellation } from '@/components/factura/factura'
+import { errorText } from '@/utils/errorText'
 import { modeOfPaymentLabel } from '@/utils/modeOfPayment'
 import { formatDay } from '@/utils/contactos'
 import { kindLabel, personName } from '@/utils/display'
@@ -697,6 +714,14 @@ const DocumentSendSheet = defineAsyncComponent(
   () => import('@/components/cobranza/CobranzaSendSheet.vue'),
 )
 
+// The sale's invoice: stamp, correct, cancel and resend open one sheet.
+const FacturaSheet = defineAsyncComponent(
+  () => import('@/components/factura/FacturaSheet.vue'),
+)
+const FacturaCorreccion = defineAsyncComponent(
+  () => import('@/components/factura/FacturaCorreccion.vue'),
+)
+
 const props = defineProps({
   doctype: { type: String, required: true },
   name: { type: String, required: true },
@@ -705,6 +730,7 @@ const route = useRoute()
 const router = useRouter()
 const doc = ref(null)
 const problem = ref(null)
+const factura = reactive({ open: false, mode: '' })
 const isPhone = isMobile
 const isTicket = props.doctype === 'Sales Invoice'
 const isClosing = props.doctype === 'POS Closing Shift'
@@ -879,6 +905,13 @@ function onBolt({ key }) {
 }
 async function runStep(step) {
   if (step.tool) return kit?.onTool(step.tool)
+  if (step.sheet) {
+    factura.mode = step.sheet
+    factura.open = true
+    return
+  }
+  if (step.download) return window.location.assign(step.href)
+  if (step.action === 'consultar') return askTheSat()
   if (step.share) {
     const result = await shareLink(step.share)
     if (result === 'copied')
@@ -901,6 +934,27 @@ function mail() {
 async function copyFolio() {
   if (await copyText(props.name)) toast.success(__('Folio copied', null, CTX))
   else toast.error(__('Could not copy the folio', null, CTX))
+}
+
+async function askTheSat() {
+  try {
+    await checkCancellation(props.name)
+    await reload()
+  } catch (error) {
+    toast.error(
+      errorText(error, __('Could not check the cancellation.', null, CTX)),
+    )
+  }
+}
+/** After a change to the invoice: read the ticket again, past the copy in memory. */
+async function reload() {
+  const { doctype, name } = props
+  try {
+    const out = await fetchDocument(doctype, name, { maxAge: 0 })
+    if (doctype === props.doctype && name === props.name) doc.value = out
+  } catch (error) {
+    toast.error(errorText(error, __('Could not read the ticket.', null, CTX)))
+  }
 }
 
 function go(href) {

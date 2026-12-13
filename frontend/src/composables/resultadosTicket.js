@@ -29,6 +29,64 @@ export function itemCount(count) {
   return count === 1 ? t('1 item') : t('{0} items', [count])
 }
 
+/** Where the invoice's XML and PDF download from, as one ZIP (the fiscal app's endpoint). */
+export function invoiceZipHref(name) {
+  const query = new URLSearchParams({ doctype: 'Sales Invoice', docname: name })
+  return `/api/method/erpnext_mexico_compliance.api.v1.download_cfdi_zip?${query}`
+}
+
+/** The invoice's state in a few words: a correction or a cancellation under way says so in the SAT's words. */
+function cfdiLabel(cfdi) {
+  if (cfdi.correccion?.etapa) return t('Invoice being corrected')
+  if (!cfdi.stamped) return t('No invoice yet')
+  return cfdi.estado && cfdi.sat_status !== 'Valid'
+    ? t('Invoice: {0}', [cfdi.estado])
+    : t('Invoiced (CFDI)')
+}
+
+/** What this person may do with the sale's invoice, as the fiscal app answered. */
+function invoiceSteps(doc) {
+  const can = doc?.cfdi?.puede || {}
+  const steps = []
+  if (can.corregir)
+    steps.push({
+      key: 'fix_invoice',
+      label: t('Correct the invoice'),
+      icon: 'lucide-file-pen-line',
+      sheet: 'corregir',
+    })
+  if (can.reenviar)
+    steps.push({
+      key: 'resend_invoice',
+      label: t('Send the invoice by email'),
+      icon: 'lucide-mail',
+      sheet: 'reenviar',
+    })
+  if (can.descargar)
+    steps.push({
+      key: 'download_invoice',
+      label: t('Download the XML and PDF'),
+      icon: 'lucide-download',
+      href: invoiceZipHref(doc.name),
+      download: true,
+    })
+  if (can.consultar)
+    steps.push({
+      key: 'check_cancellation',
+      label: t('Check the cancellation with the SAT'),
+      icon: 'lucide-refresh-cw',
+      action: 'consultar',
+    })
+  if (can.cancelar)
+    steps.push({
+      key: 'cancel_invoice',
+      label: t('Cancel the invoice'),
+      icon: 'lucide-ban',
+      sheet: 'cancelar',
+    })
+  return steps
+}
+
 /** The quiet chips under the amount: how it was paid, credit, CFDI, returns. */
 export function ticketChips(doc, today = localDay()) {
   const h = doc?.header || {}
@@ -59,7 +117,7 @@ export function ticketChips(doc, today = localDay()) {
     out.push({
       key: 'cfdi',
       icon: 'lucide-receipt',
-      label: doc.cfdi.stamped ? t('Invoiced (CFDI)') : t('No invoice yet'),
+      label: cfdiLabel(doc.cfdi),
     })
   const until = doc?.register?.return_until
   if (until && isSale(doc) && !num(h.is_return))
@@ -348,7 +406,14 @@ export function ticketSteps(doc, ctx = {}) {
       tool: 'print',
     })
   const url = doc?.cfdi?.self_billing_url
-  if (url) {
+  if (doc?.cfdi?.puede?.timbrar)
+    steps.push({
+      key: 'stamp_invoice',
+      label: t('Stamp the invoice'),
+      icon: 'lucide-receipt',
+      sheet: 'timbrar',
+    })
+  else if (url)
     steps.push({
       key: 'invoice',
       label: t('Make the invoice (CFDI)'),
@@ -356,6 +421,7 @@ export function ticketSteps(doc, ctx = {}) {
       href: url,
       external: true,
     })
+  if (url) {
     steps.push({
       key: 'invoice_link',
       label: t('Send the customer the invoicing link'),
@@ -367,6 +433,7 @@ export function ticketSteps(doc, ctx = {}) {
       },
     })
   }
+  steps.push(...invoiceSteps(doc))
   const until = doc?.register?.return_until
   if (sale && ctx.pos && !num(h.is_return) && (!until || until >= today))
     steps.push({
