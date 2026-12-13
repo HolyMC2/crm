@@ -241,7 +241,7 @@ def _global_invoice():
 	except Exception:
 		frappe.logger("crm.hoy").exception("Hoy global invoice failed")
 		frappe.clear_last_message()
-		return off
+		return dict(FAILED)
 	if not card:
 		return off
 	due = card.get("vencidos") or []

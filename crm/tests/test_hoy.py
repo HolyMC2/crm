@@ -436,7 +436,8 @@ class TestHoyGlobalInvoice(IntegrationTestCase):
 		hoy.bump_hoy_cache()
 		with patch.object(hoy, "check_hoy_permission", return_value=True):
 			page = hoy.page(fresh=1)
-		self.assertEqual(page["factura_global"], GLOBAL_OFF)
+		self.assertEqual(page["factura_global"], hoy.FAILED)
+		self.assertIsNone(hoy.cached_page())
 		self.assertIn("avisos", page)
 
 	def test_the_page_carries_the_section(self):
