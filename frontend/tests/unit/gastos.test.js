@@ -1724,6 +1724,73 @@ describe('gastosPages', () => {
       ).not.toBeNull()
     })
 
+    it('a direct on-bill payment names its method without a bank-reconcile link', async () => {
+      answers.invoice = {
+        document: bill({
+          status: 'Paid',
+          outstanding_amount: 0,
+          paid: 1000,
+        }),
+        schedule: [],
+        orders: [],
+        payments: [
+          {
+            name: 'PI-1',
+            amount: 1000,
+            currency: 'MXN',
+            posting_date: '2026-10-06',
+            mode_of_payment: 'Saldo proveedores',
+            account: 'Saldo Perfeccel - GD',
+            reconciled: false,
+            on_bill: true,
+          },
+        ],
+        assignments: [],
+        actions: [],
+      }
+      await mountAt('/gastos/factura/PI-1')
+      expect(root.textContent).toContain('Saldo proveedores')
+      expect(root.textContent).toContain('Paid on bill')
+      expect(root.textContent).not.toContain('Waiting for the bank movement')
+      expect(root.textContent).not.toContain('See in bank')
+      expect(root.textContent).not.toContain('matches payments with the bank')
+      expect(root.querySelector('a[href^="/contador/bancos"]')).toBeNull()
+    })
+
+    it('matchWords keeps distinct keys when a purchase order repeats an item', async () => {
+      const { matchWords } = await import(
+        '@/components/documentos/compras/cadena'
+      )
+      const rows = matchWords({
+        ok: false,
+        lines: [
+          {
+            order: 'PO-1',
+            po_detail: 'row-1',
+            item: 'SAM-A27',
+            item_name: 'Samsung A27',
+            ordered: 1,
+            received: 0,
+            billed: 1,
+            issues: ['faltan por recibir 1'],
+          },
+          {
+            order: 'PO-1',
+            po_detail: 'row-2',
+            item: 'SAM-A27',
+            item_name: 'Samsung A27',
+            ordered: 1,
+            received: 0,
+            billed: 1,
+            issues: ['faltan por recibir 1'],
+          },
+        ],
+        stray: [],
+      })
+      expect(rows).toHaveLength(2)
+      expect(new Set(rows.map((r) => r.key)).size).toBe(2)
+    })
+
     it('the bar names the supplier with its state and folio; Pagar leads and Escáner receives its goods', async () => {
       answers.invoice = {
         document: bill({ overdue: true }),

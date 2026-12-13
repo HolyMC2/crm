@@ -90,7 +90,7 @@ const n = (value) => Number(value || 0).toLocaleString('es-MX')
 export function matchWords(match) {
   if (!match) return []
   const out = []
-  for (const line of match.lines || []) {
+  for (const [i, line] of (match.lines || []).entries()) {
     if (!line.issues?.length) continue
     const counts = [
       line.ordered != null ? `pedido ${n(line.ordered)}` : '',
@@ -98,13 +98,13 @@ export function matchWords(match) {
       `facturado ${n(line.billed)}`,
     ].filter(Boolean)
     out.push({
-      key: `${line.order || ''}:${line.item}`,
+      key: `${line.order || ''}:${line.po_detail || line.item}:${i}`,
       text: `${line.item_name}: ${counts.join(', ')} · ${line.issues.join('; ')}`,
     })
   }
-  for (const line of match.stray || [])
+  for (const [i, line] of (match.stray || []).entries())
     out.push({
-      key: `sin-orden:${line.item}`,
+      key: `sin-orden:${line.item}:${i}`,
       text: `${line.item_name}: facturado ${n(line.billed)} sin orden de compra`,
     })
   return out

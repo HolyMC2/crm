@@ -1725,7 +1725,23 @@ const almacenRows = computed(() => {
       .join(' · '),
     to: receiptRoute(receipt.name, doc.value.name, listQuery.value),
   }))
-  if (!out.length && Number(doc.value.docstatus) === 1)
+  for (const bill of data.value.bills || []) {
+    if (Number(bill.docstatus) !== 1 || !bill.update_stock) continue
+    out.push({
+      key: `pi:${bill.name}`,
+      icon: 'lucide-receipt',
+      title: bill.bill_no || bill.name,
+      subtitle: [__('Received on bill'), formatDay(bill.posting_date)]
+        .filter(Boolean)
+        .join(' · '),
+      to: billRoute(bill.name, returnHere.value),
+    })
+  }
+  if (
+    !out.length &&
+    Number(doc.value.docstatus) === 1 &&
+    Number(data.value.summary?.per_received || 0) <= 0
+  )
     out.push({
       key: 'sin-recepcion',
       icon: 'lucide-truck',

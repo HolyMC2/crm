@@ -2,6 +2,16 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-12 — Purchase order warehouse bills, on-bill payments, and unique Cadena keys (lane bill-stock-match-fixes; not deployed)
+
+- **Why:** on a `Purchase Order` received via a `Purchase Invoice (update_stock = 1)`, `CompraOrden.vue` showed «Receipts · Nothing received yet.» even when the order was 100% received; `GastoFactura.vue` showed a broken bank-reconciliation status/link for direct `is_paid = 1` payments; and `cadena.js` `matchWords()` produced duplicate Vue keys when a PO repeated the same item code.
+- **Change:**
+  - `frontend/src/pages/CompraOrden.vue`: lists submitted `update_stock = 1` bills under «In the warehouse» («Received on bill») and suppresses «Nothing received yet.» once `per_received > 0`.
+  - `frontend/src/pages/GastoFactura.vue`: renders `on_bill` payments with a «Paid on bill» chip, falls back to account name when `mode_of_payment` is empty, and hides the Contador «See in bank» link / note for direct on-bill payments.
+  - `frontend/src/components/documentos/compras/cadena.js`: keys `matchWords` rows with `po_detail` and index.
+  - `crm/locale/es.po`: added Spanish translations for «Received on bill» and «Paid on bill».
+- **Tests:** `vitest` (`gastos.test.js`, `compraOrdenChain.test.js`, `facturacion.test.js`, `compras.test.js` — 4/4 files, 153/153 tests); `pre-commit` clean.
+
 ## 2026-12-12 — Backend and SPA concurrency hardening across bancos, settings, compras, and pendientes (lane concurrency-hardening; not deployed)
 
 - **Why:** a full-stack concurrency audit found unserialized write handlers, stale out-of-order fetch overwrites, mismatched busy keys, and unhandled MariaDB 11.8 snapshot-isolation (1020) lock conflicts across `crm` banking APIs and Vue workspaces.

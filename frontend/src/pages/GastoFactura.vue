@@ -365,11 +365,11 @@
                   >
                   <span class="flex flex-wrap items-center gap-2 pt-0.5">
                     <StatusChip
-                      :label="bankLabel(p)"
-                      :tone="p.reconciled ? 'success' : 'neutral'"
+                      :label="p.on_bill ? __('Paid on bill') : bankLabel(p)"
+                      :tone="p.on_bill || p.reconciled ? 'success' : 'neutral'"
                     />
                     <a
-                      v-if="bankAllowed"
+                      v-if="bankAllowed && !p.on_bill"
                       class="inline-flex min-h-11 items-center text-sm text-ink-gray-8 underline decoration-outline-gray-3 underline-offset-4 sm:min-h-0"
                       :href="bankUrl(p.name, doc.name)"
                       >{{ __('See in bank') }}</a
@@ -378,7 +378,10 @@
                 </span>
               </li>
             </ul>
-            <p v-if="!bankAllowed" class="pt-1 text-sm text-ink-gray-6">
+            <p
+              v-if="!bankAllowed && data.payments.some((p) => !p.on_bill)"
+              class="pt-1 text-sm text-ink-gray-6"
+            >
               {{
                 __(
                   'Your accountant matches payments with the bank statement in Contador.',
@@ -890,7 +893,7 @@ function paymentLine(p) {
     p.reference_date && p.reference_date !== p.posting_date
       ? __('bank date {0}', [formatDay(p.reference_date)])
       : '',
-    modeOfPaymentLabel(p.mode_of_payment),
+    modeOfPaymentLabel(p.mode_of_payment) || (p.on_bill ? p.account : ''),
   ]
     .filter(Boolean)
     .join(' · ')

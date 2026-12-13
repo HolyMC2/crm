@@ -220,6 +220,46 @@ describe('purchase order chain', () => {
     expect(calls.some(([m]) => m === 'start_receipt')).toBe(false)
   })
 
+  it('a purchase received directly on its bill shows the bill in the warehouse instead of Nothing received yet', async () => {
+    answers.order = {
+      ...order(
+        {
+          status: 'Completed',
+          per_received: 100,
+          per_billed: 100,
+          billing_pending: false,
+        },
+        [],
+      ),
+      summary: {
+        per_received: 100,
+        ordered_qty: 2,
+        received_qty: 2,
+        remaining_qty: 0,
+      },
+      receipts: { rows: [] },
+      bills: [
+        {
+          name: 'ACC-PINV-2026-00084',
+          bill_no: 'TI146020581',
+          docstatus: 1,
+          status: 'Paid',
+          posting_date: '2026-12-12',
+          update_stock: 1,
+          outstanding_amount: 0,
+          grand_total: 26569.05,
+          currency: 'MXN',
+        },
+      ],
+    }
+    await mountAt('/compras/orden/PO-2')
+    const almacen = root.querySelector('[data-testid="bill-almacen"]')
+    expect(almacen).not.toBeNull()
+    expect(almacen.textContent).toContain('TI146020581')
+    expect(almacen.textContent).toContain('Received on bill')
+    expect(almacen.textContent).not.toContain('Nothing received yet.')
+  })
+
   it('a new purchase asks no company when there is one, and its lines add up as they are typed', async () => {
     answers.get_capabilities = {
       ...answers.get_capabilities,

@@ -59397,3 +59397,11 @@ msgstr "Este documento cambió de estado; vuelve a abrir la tarjeta."
 #: crm/api/automatizaciones.py
 msgid "You can no longer do that on this document."
 msgstr "Ya no puedes hacer eso en este documento."
+
+#: frontend/src/pages/CompraOrden.vue
+msgid "Received on bill"
+msgstr "Recibida en factura"
+
+#: frontend/src/pages/GastoFactura.vue
+msgid "Paid on bill"
+msgstr "Pagada en factura"
