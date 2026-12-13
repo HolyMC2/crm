@@ -147,20 +147,6 @@
           />
         </button>
       </div>
-      <p
-        v-if="consequence"
-        role="status"
-        :class="[
-          'mt-2 text-sm',
-          chosen.alcance === 'venta'
-            ? 'rounded-6 bg-surface-amber-1 p-3 text-ink-amber-8'
-            : 'px-1 text-ink-gray-7',
-        ]"
-        :data-alcance="chosen.alcance"
-        data-testid="factura-consecuencia"
-      >
-        {{ consequence }}
-      </p>
     </div>
     <form v-else class="pb-2" novalidate @submit.prevent="submit">
       <Field
@@ -185,6 +171,21 @@
       {{ error }}
     </p>
     <template v-if="ctx" #actions>
+      <!-- With the button, never under the list: on a short phone the list scrolls and this must not. -->
+      <p
+        v-if="mode === 'cancelar' && consequence"
+        role="status"
+        :class="[
+          'text-sm',
+          chosen.alcance === 'venta'
+            ? 'rounded-6 bg-surface-amber-1 p-3 text-ink-amber-8'
+            : 'px-1 text-ink-gray-7',
+        ]"
+        :data-alcance="chosen.alcance"
+        data-testid="factura-consecuencia"
+      >
+        {{ consequence }}
+      </p>
       <button
         type="button"
         :class="mode === 'cancelar' ? BTN.danger : BTN.filled"
