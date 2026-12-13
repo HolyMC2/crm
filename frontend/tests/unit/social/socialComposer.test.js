@@ -1,0 +1,148 @@
+// The composer opened on a post: which network it says the post lives on, and
+// what it offers for a post the TikTok sync brought (a link out, no Facebook
+// preview, nothing to edit). Sub-panels are stubbed; no network.
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createApp, h, nextTick, ref } from 'vue'
+
+const state = vi.hoisted(() => ({ call: vi.fn() }))
+const panel = vi.hoisted(() => (name) => ({
+  default: { name, render: () => null },
+}))
+
+vi.mock('frappe-ui', async () => {
+  const { h } = await import('vue')
+  const Shell = {
+    props: ['open'],
+    setup:
+      (props, { slots }) =>
+      () =>
+        props.open ? h('div', slots.default?.()) : null,
+  }
+  return {
+    BottomSheet: Shell,
+    Dialog: Shell,
+    call: (...args) => state.call(...args),
+    createResource: vi.fn(),
+    toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
+    FileUploadHandler: class {},
+  }
+})
+vi.mock('@/utils/dialogs', () => ({ inputDialog: vi.fn() }))
+vi.mock('@/composables/breakpoint', async () => {
+  const { ref } = await import('vue')
+  return { isMobile: ref(false) }
+})
+vi.mock('@/components/doco/social/composer/VariantsPanel.vue', () =>
+  panel('VariantsPanel'),
+)
+vi.mock('@/components/doco/social/composer/SuggestTimeButton.vue', () =>
+  panel('SuggestTimeButton'),
+)
+vi.mock('@/components/doco/social/composer/MediaEditor.vue', () =>
+  panel('MediaEditor'),
+)
+vi.mock('@/components/doco/social/composer/ReviewPanel.vue', () =>
+  panel('ReviewPanel'),
+)
+vi.mock('@/components/doco/social/composer/TallerPhotosPanel.vue', () =>
+  panel('TallerPhotosPanel'),
+)
+vi.mock('@/components/doco/social/composer/MusicPanel.vue', () =>
+  panel('MusicPanel'),
+)
+vi.mock('@/components/doco/social/composer/ManualPublishPanel.vue', () =>
+  panel('ManualPublishPanel'),
+)
+
+import SocialComposer from '@/components/doco/social/SocialComposer.vue'
+
+const POST = {
+  name: 'SP-0001',
+  title: 'Funda nueva',
+  shop: 'Centro',
+  status: 'Published',
+  scheduled_time: '2026-07-15 09:30:00',
+  channels: [],
+}
+const TIKTOK = {
+  ...POST,
+  source: 'TikTok',
+  channels: [
+    {
+      channel: 'TikTok',
+      status: 'Published',
+      caption: 'Funda nueva #tienda',
+      permalink: 'https://www.tiktok.example/@tienda/video/1',
+    },
+  ],
+}
+const FACEBOOK = {
+  ...POST,
+  source: 'Manual',
+  channels: [
+    {
+      channel: 'FB Feed',
+      status: 'Published',
+      caption: 'Funda nueva',
+      permalink: 'https://www.facebook.example/1',
+    },
+  ],
+}
+
+let app
+let host
+
+async function open(doc) {
+  state.call.mockReset()
+  state.call.mockResolvedValue(doc)
+  const composer = ref(null)
+  host = document.createElement('div')
+  document.body.appendChild(host)
+  app = createApp({
+    render: () =>
+      h(SocialComposer, {
+        ref: composer,
+        shopOptions: [{ name: 'Centro', shop_name: 'Centro' }],
+        channels: ['FB Feed', 'IG Feed'],
+      }),
+  })
+  app.config.globalProperties.__ = globalThis.__
+  app.mount(host)
+  await composer.value.openEdit({ name: doc.name })
+  await nextTick()
+}
+
+afterEach(() => {
+  app?.unmount()
+  host?.remove()
+})
+
+describe('SocialComposer on a post that is live', () => {
+  it('a TikTok post links to TikTok under its own icon and shows no Facebook preview', async () => {
+    await open(TIKTOK)
+    expect(state.call).toHaveBeenCalledWith(
+      'doco_marketing.api.social.get_post',
+      { name: 'SP-0001' },
+    )
+    const link = host.querySelector('a[href^="https://www.tiktok.example"]')
+    expect(link.textContent).toContain('🎵')
+    expect(link.textContent).toContain('Ver en TikTok')
+    expect(link.textContent).not.toContain('🟦')
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(host.querySelector('[data-testid="fb-preview"]')).toBe(null)
+    expect(host.textContent).toContain(
+      'Publicación traída de TikTok — solo lectura.',
+    )
+    expect(host.textContent).not.toContain('Despublica desde la cola')
+    expect(host.textContent).not.toContain('Ver en Facebook')
+  })
+
+  it('a Facebook post keeps its icon, its link and its preview', async () => {
+    await open(FACEBOOK)
+    const link = host.querySelector('a[href="https://www.facebook.example/1"]')
+    expect(link.textContent).toContain('🟦')
+    expect(link.textContent).toContain('Ver en Facebook')
+    expect(host.querySelector('[data-testid="fb-preview"]')).not.toBe(null)
+    expect(host.textContent).toContain('Despublica desde la cola')
+  })
+})

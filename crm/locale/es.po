@@ -62106,3 +62106,120 @@ msgstr "No puedes importar aquí"
 msgctxt "Historial"
 msgid "Your contacts or your conversations from {0}"
 msgstr "Tus contactos o tus conversaciones de {0}"
+
+# Ventas › Canales (pages/Canales.vue, components/canales/TikTokCard.vue, composables/useCanales.js)
+msgctxt "Canales"
+msgid "Channels"
+msgstr "Canales"
+
+msgctxt "Canales"
+msgid "Retry"
+msgstr "Reintentar"
+
+msgctxt "Canales"
+msgid "Loading the channels…"
+msgstr "Cargando los canales…"
+
+msgctxt "Canales"
+msgid "You cannot see the channels"
+msgstr "No puedes ver los canales"
+
+msgctxt "Canales"
+msgid "The channels could not open"
+msgstr "No se pudieron abrir los canales"
+
+msgctxt "Canales"
+msgid "TikTok disconnected. What it brought stays."
+msgstr "TikTok desconectado. Lo que ya se trajo se queda."
+
+msgctxt "Canales"
+msgid "On its way. The posts arrive in a minute."
+msgstr "En camino. Las publicaciones llegan en un minuto."
+
+msgctxt "Canales"
+msgid "TikTok is not available on your site yet. Muelle support turns it on."
+msgstr "TikTok todavía no está disponible en tu sitio. Soporte de Muelle lo activa."
+
+msgctxt "Canales"
+msgid "Copy message for support"
+msgstr "Copiar mensaje para soporte"
+
+msgctxt "Canales"
+msgid "Message copied"
+msgstr "Mensaje copiado"
+
+msgctxt "Canales"
+msgid "Only a marketing manager connects TikTok."
+msgstr "Solo un responsable de marketing conecta TikTok."
+
+msgctxt "Canales"
+msgid "Bring posts now"
+msgstr "Traer publicaciones ahora"
+
+msgctxt "Canales"
+msgid "Disconnect"
+msgstr "Desconectar"
+
+msgctxt "Canales"
+msgid "Connect"
+msgstr "Conectar"
+
+msgctxt "Canales"
+msgid "Reconnect"
+msgstr "Reconectar"
+
+msgctxt "Canales"
+msgid "Connected"
+msgstr "Conectada"
+
+msgctxt "Canales"
+msgid "Disconnected"
+msgstr "Desconectada"
+
+msgctxt "Canales"
+msgid "Not connected"
+msgstr "Sin conectar"
+
+msgctxt "Canales"
+msgid "Your TikTok account"
+msgstr "Tu cuenta de TikTok"
+
+msgctxt "Canales"
+msgid "The first posts arrive in a few minutes."
+msgstr "Las primeras publicaciones llegan en unos minutos."
+
+msgctxt "Canales"
+msgid "{0} posts, {1} followers, {2}"
+msgstr "{0} publicaciones, {1} seguidores, {2}"
+
+msgctxt "Canales"
+msgid "TikTok connected. Its posts arrive in a few minutes."
+msgstr "TikTok conectado. Sus publicaciones llegan en unos minutos."
+
+msgctxt "Canales"
+msgid "TikTok did not get permission. Try again and accept every permission."
+msgstr "TikTok no dio permiso. Vuelve a intentarlo y acepta todos los permisos."
+
+msgctxt "Canales"
+msgid "The connection attempt expired. Tap «Connect» again."
+msgstr "El intento de conexión venció. Vuelve a tocar «Conectar»."
+
+msgctxt "Canales"
+msgid "That TikTok account is already connected to another branch."
+msgstr "Esa cuenta de TikTok ya está conectada en otra sucursal."
+
+msgctxt "Canales"
+msgid "TikTok did not answer. Try again in a few minutes."
+msgstr "TikTok no respondió. Vuelve a intentarlo en unos minutos."
+
+msgctxt "Canales"
+msgid "TikTok is not available on your site yet."
+msgstr "TikTok todavía no está disponible en tu sitio."
+
+msgctxt "Canales"
+msgid "We want to connect our TikTok account in Ventas, Canales. Please turn TikTok on for our site."
+msgstr "Queremos conectar nuestra cuenta de TikTok en Ventas, Canales. Por favor activen TikTok en nuestro sitio."
+
+# The Ventas section's label (SidebarEntry and «Más» translate it without a context).
+msgid "Channels"
+msgstr "Canales"

@@ -131,7 +131,28 @@ describe('filters + counts', () => {
     const c = sc.filterCounts.value
     expect(c.kinds).toEqual({ Producto: 3, Servicio: 1 })
     expect(c.statuses).toEqual({ Scheduled: 2, Published: 1, Draft: 1 })
-    expect(c.families).toEqual({ FB: 2, IG: 2 })
+    expect(c.families).toEqual({ FB: 2, IG: 2, TikTok: 0 })
+  })
+
+  it('a post the TikTok sync brought counts and filters as its own family', () => {
+    const { sc, cal } = seeded()
+    cal.data = {
+      ...cal.data,
+      scheduled: [
+        ...cal.data.scheduled,
+        {
+          name: 'T',
+          scheduled_time: '2026-07-18 09:00:00',
+          post_kind: '',
+          status: 'Published',
+          source: 'TikTok',
+          channels: [{ channel: 'TikTok', status: 'Published' }],
+        },
+      ],
+    }
+    expect(sc.filterCounts.value.families).toEqual({ FB: 2, IG: 2, TikTok: 1 })
+    sc.toggleFilter('family', 'TikTok')
+    expect(names(sc.postsByDay.value)).toEqual(['T'])
   })
 
   it('pillar filter narrows scheduled + drafts', () => {

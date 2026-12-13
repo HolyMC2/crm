@@ -117,7 +117,16 @@ export const STATUS_LABEL = {
 export const CHANNEL_FAMILIES = [
   { key: 'FB', emoji: '🟦', label: 'Facebook' },
   { key: 'IG', emoji: '🟪', label: 'Instagram' },
+  { key: 'TikTok', emoji: '🎵', label: 'TikTok' },
 ]
+
+/** The family a channel name belongs to («IG Reel» → IG), or null. */
+export function channelFamily(ch) {
+  const name = String(ch || '')
+  return CHANNEL_FAMILIES.find((f) => name.startsWith(f.key)) || null
+}
+
+export const channelEmoji = (ch) => channelFamily(ch)?.emoji || '•'
 
 function chanName(c) {
   return c && c.channel != null ? c.channel : c // A2 rows are {channel,status}; tolerate a bare string
@@ -148,7 +157,7 @@ export function chanIcons(chs) {
   // A2's get_calendar returns channels as {channel, status} dicts (was bare strings).
   // Read c.channel so the FB/IG emoji still resolve. `?? c` tolerates a legacy string.
   const has = (p) => (chs || []).some((c) => (c.channel ?? c).startsWith(p))
-  return (has('FB') ? '🟦' : '') + (has('IG') ? '🟪' : '')
+  return CHANNEL_FAMILIES.map((f) => (has(f.key) ? f.emoji : '')).join('')
 }
 
 // One badge per channel: family emoji + a status-colored dot (B1). Preserves the dict.
@@ -159,14 +168,17 @@ export function channelBadges(chs) {
     return {
       channel: ch,
       status,
-      emoji: ch.startsWith('IG') ? '🟪' : ch.startsWith('FB') ? '🟦' : '•',
+      emoji: channelEmoji(ch),
       dot: statusDot(status),
     }
   })
 }
 
-export const chLabel = (ch) =>
-  ch.startsWith('IG') ? __('Ver en Instagram') : __('Ver en Facebook')
+export function chLabel(ch) {
+  const family = channelFamily(ch)?.key
+  if (family === 'TikTok') return __('Ver en TikTok')
+  return family === 'IG' ? __('Ver en Instagram') : __('Ver en Facebook')
+}
 
 export function toDtLocal(dt) {
   return dt ? dt.replace(' ', 'T').slice(0, 16) : ''
@@ -402,9 +414,8 @@ export function useSocialCalendar() {
   function postFamilies(p) {
     const out = new Set()
     for (const c of p.channels || []) {
-      const ch = chanName(c) || ''
-      if (ch.startsWith('FB')) out.add('FB')
-      else if (ch.startsWith('IG')) out.add('IG')
+      const family = channelFamily(chanName(c))
+      if (family) out.add(family.key)
     }
     return out
   }
@@ -428,14 +439,12 @@ export function useSocialCalendar() {
     const all = [...(cal.data?.scheduled || []), ...(cal.data?.drafts || [])]
     const kinds = {},
       statuses = {},
-      families = { FB: 0, IG: 0 }
+      families = Object.fromEntries(CHANNEL_FAMILIES.map((f) => [f.key, 0]))
     for (const p of all) {
       const k = p.post_kind || ''
       kinds[k] = (kinds[k] || 0) + 1
       statuses[p.status] = (statuses[p.status] || 0) + 1
-      const f = postFamilies(p)
-      if (f.has('FB')) families.FB++
-      if (f.has('IG')) families.IG++
+      for (const key of postFamilies(p)) families[key]++
     }
     return { kinds, statuses, families }
   })

@@ -1707,6 +1707,23 @@ const routes = [
     },
   },
   {
+    // Ventas › Canales: the networks the shop connects itself (TikTok's
+    // accounts, their sync and the site's switch; doco_marketing.api.tiktok
+    // decides who changes what). stableKey: TikTok's answer (?tiktok=) and the
+    // assistant's link (?conectar=) are cleaned off the URL without remounting
+    // the page, which would lose what they said.
+    path: '/ventas/canales',
+    name: 'Canales',
+    component: () => import('@/pages/Canales.vue'),
+    meta: {
+      navLabel: 'Channels',
+      title: 'Canales',
+      app: 'ventas',
+      ownPhoneHeader: true,
+      stableKey: true,
+    },
+  },
+  {
     // Ventas › Solicitudes de clientes: the same page as a Ventas section
     // (navModel `solicitudes`), its count on the section and the rail's badge.
     path: '/ventas/solicitudes-clientes',

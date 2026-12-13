@@ -846,8 +846,8 @@ const visiblePillars = computed(() =>
 const visibleStatuses = computed(() =>
   STATUSES.filter((s) => filterCounts.value.statuses[s]),
 )
-const hasFamilies = computed(
-  () => !!(filterCounts.value.families.FB || filterCounts.value.families.IG),
+const hasFamilies = computed(() =>
+  CHANNEL_FAMILIES.some((f) => filterCounts.value.families[f.key]),
 )
 
 const composerRef = ref(null)

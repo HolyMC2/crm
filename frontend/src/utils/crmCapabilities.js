@@ -103,6 +103,7 @@ export const GATED_ROUTES = Object.freeze({
   'Social Evergreen': HOME,
   'Social Mentions': HOME,
   Temporadas: HOME,
+  Canales: HOME,
   'Score Rules': HOME,
   Webshop: HOME,
 })

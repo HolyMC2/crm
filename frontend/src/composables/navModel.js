@@ -129,6 +129,15 @@ export const navItems = [
     group: 'temporadas',
   },
   {
+    // The networks the shop connects itself (TikTok). The grid is the Desk
+    // tile's icon too: a new ~icons import here re-chunks every route.
+    key: 'canales',
+    icon: DeskIcon,
+    label: 'Channels',
+    to: '/ventas/canales',
+    group: 'canales',
+  },
+  {
     key: 'calendar',
     icon: CalendarIcon,
     label: 'Agenda',
@@ -224,6 +233,7 @@ export function routeGroup(path) {
   if (/^\/forms(\/|$)/.test(path)) return 'forms'
   if (/^\/social(\/|$)/.test(path)) return 'social'
   if (/^\/ventas\/temporadas(\/|$)/.test(path)) return 'temporadas'
+  if (/^\/ventas\/canales(\/|$)/.test(path)) return 'canales'
   if (/^\/(calendar|agenda)(\/|$)/.test(path)) return 'calendar'
   // Ordered before the /leads rule: /pipeline-analysis is its own nav entry now,
   // and the broader pattern below would otherwise swallow it.

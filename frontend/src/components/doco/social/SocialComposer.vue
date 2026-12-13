@@ -57,7 +57,7 @@
           rel="noopener"
           class="flex items-center gap-2 rounded-5 bg-surface-green-2 px-2.5 py-1.5 text-[12px] font-semibold text-ink-green-8 hover:brightness-95"
         >
-          <span>{{ c.channel.startsWith('IG') ? '🟪' : '🟦' }}</span>
+          <span>{{ channelEmoji(c.channel) }}</span>
           <span>{{ __('Publicado') }} · {{ c.channel }}</span>
           <span class="ml-auto underline">{{ chLabel(c.channel) }} ↗</span>
         </a>
@@ -66,7 +66,7 @@
           :key="'sch-' + c.channel"
           class="flex items-center gap-2 rounded-5 bg-surface-blue-2 px-2.5 py-1.5 text-[12px] font-semibold text-ink-blue-9"
         >
-          <span>{{ c.channel.startsWith('IG') ? '🟪' : '🟦' }}</span>
+          <span>{{ channelEmoji(c.channel) }}</span>
           <span>{{ __('Programado en Meta') }} · {{ c.channel }}</span>
           <span class="ml-auto text-[11px] font-normal text-ink-gray-6">{{
             __('el enlace aparece al publicarse')
@@ -405,7 +405,11 @@
         </p>
 
         <!-- live preview — how the post will look on Facebook -->
-        <div class="mt-4 border-t border-outline-gray-1 pt-3">
+        <div
+          v-if="!fromTikTok"
+          class="mt-4 border-t border-outline-gray-1 pt-3"
+          data-testid="fb-preview"
+        >
           <div class="mb-2 text-[11px] font-semibold text-ink-gray-6">
             {{ __('Vista previa (Facebook)') }}
           </div>
@@ -431,9 +435,11 @@
         class="border-t border-outline-gray-1 px-4 pt-2 text-[11px] text-ink-gray-5"
       >
         {{
-          __(
-            'Publicación en vivo o cancelada — solo lectura. Despublica desde la cola si hace falta.',
-          )
+          fromTikTok
+            ? __('Publicación traída de TikTok — solo lectura.')
+            : __(
+                'Publicación en vivo o cancelada — solo lectura. Despublica desde la cola si hace falta.',
+              )
         }}
       </div>
       <!-- evergreen / reuse — the only UI path into the rotation pool for an existing post; both calls are manager+branch-gated server-side -->
@@ -582,6 +588,7 @@ import { hasReel, nextStep } from '@/composables/socialDaily'
 import {
   chip,
   chLabel,
+  channelEmoji,
   toDtLocal,
   blankForm,
   mapComposerMedia,
@@ -665,6 +672,8 @@ const canCancel = computed(
 const isPending = computed(
   () => !!form.value.name && form.value.status === 'Pending Approval',
 )
+// A post the TikTok sync brought: it has no Facebook form to preview.
+const fromTikTok = computed(() => form.value.source === 'TikTok')
 const isLive = computed(() =>
   ['Published', 'Partially Published'].includes(form.value.status),
 )

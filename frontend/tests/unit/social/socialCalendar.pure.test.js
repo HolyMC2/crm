@@ -15,6 +15,9 @@ import {
   chip,
   chanIcons,
   chLabel,
+  channelEmoji,
+  channelFamily,
+  CHANNEL_FAMILIES,
   toDtLocal,
   fromDtLocal,
   blankForm,
@@ -50,7 +53,11 @@ describe('chanIcons (dict + legacy string tolerance)', () => {
   it('is empty for no channels / unknown families', () => {
     expect(chanIcons([])).toBe('')
     expect(chanIcons(null)).toBe('')
-    expect(chanIcons([{ channel: 'TikTok Reel' }])).toBe('')
+    expect(chanIcons([{ channel: 'X Post' }])).toBe('')
+  })
+  it('gives TikTok its own icon, after Facebook and Instagram', () => {
+    expect(chanIcons([{ channel: 'TikTok', status: 'Published' }])).toBe('🎵')
+    expect(chanIcons(['TikTok', 'IG Feed', 'FB Feed'])).toBe('🟦🟪🎵')
   })
 })
 
@@ -81,6 +88,30 @@ describe('channelBadges', () => {
     ])
     expect(channelBadges([{ channel: 'X Post' }])[0].emoji).toBe('•')
   })
+  it("a TikTok post wears the TikTok icon, not Facebook's", () => {
+    expect(channelBadges([{ channel: 'TikTok', status: 'Published' }])).toEqual(
+      [
+        {
+          channel: 'TikTok',
+          status: 'Published',
+          emoji: '🎵',
+          dot: statusDot('Published'),
+        },
+      ],
+    )
+  })
+})
+
+describe('channelFamily', () => {
+  it('names the family of a channel and none for an unknown one', () => {
+    expect(CHANNEL_FAMILIES.map((f) => f.key)).toEqual(['FB', 'IG', 'TikTok'])
+    expect(channelFamily('IG Reel').label).toBe('Instagram')
+    expect(channelFamily('TikTok').label).toBe('TikTok')
+    expect(channelFamily('X Post')).toBe(null)
+    expect(channelFamily(null)).toBe(null)
+    expect(channelEmoji('FB Feed')).toBe('🟦')
+    expect(channelEmoji('')).toBe('•')
+  })
 })
 
 describe('statusDot / pillarChip', () => {
@@ -103,6 +134,7 @@ describe('chLabel', () => {
   it('picks the platform verb by channel family', () => {
     expect(chLabel('IG Feed')).toBe('Ver en Instagram')
     expect(chLabel('FB Reel')).toBe('Ver en Facebook')
+    expect(chLabel('TikTok')).toBe('Ver en TikTok')
   })
 })
 
