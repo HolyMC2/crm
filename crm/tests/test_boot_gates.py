@@ -825,6 +825,10 @@ class TestHoyBoot(TestCase):
 	def setUp(self):
 		self.previous = frappe.session.user
 		frappe.set_user("Administrator")
+		# Each test reads what the shell and Hoy build for its own mocks, not a copy of an earlier answer.
+		copies = patch.object(shell.read_cache, "read", return_value=None)
+		copies.start()
+		self.addCleanup(copies.stop)
 
 	def tearDown(self):
 		frappe.defaults.clear_user_default(hoy.LANDING_DEFAULT)

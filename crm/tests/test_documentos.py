@@ -420,7 +420,7 @@ class TestDocumentosERPNext(IntegrationTestCase):
 	def test_boot_reports_both_modules(self):
 		from crm.api import shell
 
-		modules = shell.boot()["modules"]
+		modules = shell.boot(fresh=1)["modules"]
 		self.assertTrue(modules["documentos"]["enabled"])
 		self.assertIn("Quotation", modules["documentos"]["capabilities"]["doctypes"])
 		self.assertTrue(modules["inventario"]["enabled"])

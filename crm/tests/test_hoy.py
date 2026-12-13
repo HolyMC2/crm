@@ -62,7 +62,7 @@ class TestHoyFollowUp(DealsListTestCase):
 		with patch.object(hoy, "check_hoy_permission", return_value=True):
 			self.assertTrue(hoy.page()["seguimiento"]["available"])
 			with patch.object(hoy, "_follow_up", side_effect=RuntimeError("boom")):
-				page = hoy.page()
+				page = hoy.page(fresh=1)
 		self.assertEqual(page["seguimiento"], {"available": False, "failed": True})
 		self.assertIn("avisos", page)
 
@@ -186,6 +186,7 @@ class TestHoySales(IntegrationTestCase):
 		ANSWER.clear()
 		# A fresh generation: no card cached by another test answers this one.
 		frappe.cache.incr(frappe.cache.make_key(resultados.GEN_KEY))
+		hoy.bump_hoy_cache()
 		self.providers = patch.object(resultados, "_providers", return_value=[("ventas", CARD_PATH)])
 		self.providers.start()
 		self.addCleanup(self.providers.stop)

@@ -18,9 +18,17 @@ except ImportError:  # bench-free run
 	HAS_FRAPPE = False
 
 
+def read_what_the_shell_builds(case):
+	"""These tests read what the shell builds for the mocks of each step, not its copy of an earlier answer (TestShellBootCache holds the copy's own tests)."""
+	patcher = patch.object(shell.read_cache, "read", return_value=None)
+	patcher.start()
+	case.addCleanup(patcher.stop)
+
+
 @skipIf(not HAS_FRAPPE, "Frappe integration dependency is not installed")
 class TestShellBoot(TestCase):
 	def setUp(self):
+		read_what_the_shell_builds(self)
 		self.previous = frappe.session.user
 		frappe.set_user("Administrator")
 
@@ -1095,6 +1103,7 @@ class TestRecentResolution(TestCase):
 	"""Palette recents are references; titles come back only while the user may read them."""
 
 	def setUp(self):
+		read_what_the_shell_builds(self)
 		self.previous = frappe.session.user
 		frappe.set_user("Administrator")
 		if "doco" not in frappe.get_installed_apps():
@@ -1210,6 +1219,7 @@ class TestInmobiliariaModule(TestCase):
 	"""INMO-SH: the real-estate app's shell screens are a module only where the app is installed."""
 
 	def setUp(self):
+		read_what_the_shell_builds(self)
 		self.previous = frappe.session.user
 		frappe.set_user("Administrator")
 
@@ -1296,6 +1306,7 @@ def _taller():
 @skipIf(not HAS_FRAPPE, "Frappe integration dependency is not installed")
 class TestShellBootResilience(TestCase):
 	def setUp(self):
+		read_what_the_shell_builds(self)
 		self.previous = frappe.session.user
 		frappe.set_user("Administrator")
 
@@ -1502,6 +1513,7 @@ class TestNavRole(TestCase):
 @skipIf(not HAS_FRAPPE, "Frappe integration dependency is not installed")
 class TestScopeHash(TestCase):
 	def setUp(self):
+		read_what_the_shell_builds(self)
 		self.previous = frappe.session.user
 		frappe.set_user("Administrator")
 		if not frappe.db.exists("User", USER):
