@@ -30,8 +30,54 @@ class CRMInvitation(Document):
 		self.key = frappe.generate_hash(length=12)
 		self.invited_by = frappe.session.user
 		self.status = "Pending"
+		self.flags.ignore_permlevel_for_fields = ["key"]
+
+	def validate(self):
+		if self.role not in ("Sales User", "Sales Manager", "System Manager"):
+			frappe.throw(_("Cannot invite for this role"), frappe.PermissionError)
+		if self.flags.get("_crm_invitation_internal") or frappe.session.user == "Administrator":
+			return
+		roles = set(frappe.get_roles(frappe.session.user))
+		if self.role == "System Manager" and "System Manager" not in roles:
+			frappe.throw(_("You are not allowed to invite System Managers"), frappe.PermissionError)
+		if self.role == "Sales Manager" and "System Manager" not in roles:
+			frappe.throw(_("You are not allowed to invite Sales Managers"), frappe.PermissionError)
+		if not (roles & {"Sales Manager", "System Manager"}):
+			frappe.throw(_("Cannot invite for this role"), frappe.PermissionError)
+		if self.is_new():
+			if "System Manager" not in roles and frappe.db.exists(
+				"Has Role", {"parenttype": "User", "parent": self.email, "role": "System Manager"}
+			):
+				frappe.throw(_("You are not allowed to invite System Managers"), frappe.PermissionError)
+			return
+		before = (
+			self.get_doc_before_save()
+			or frappe.db.get_value(
+				"CRM Invitation",
+				self.name,
+				["email", "role", "key", "status", "invited_by"],
+				as_dict=True,
+			)
+			or {}
+		)
+		if self.get("key") != before.get("key"):
+			frappe.throw(_("Cannot invite for this role"), frappe.PermissionError)
+		if "System Manager" not in roles and any(
+			self.get(field) != before.get(field) for field in ("email", "role", "status", "invited_by")
+		):
+			frappe.throw(_("You are not allowed to invite System Managers"), frappe.PermissionError)
+
+	def on_trash(self):
+		if frappe.session.user == "Administrator":
+			return
+		if "System Manager" not in frappe.get_roles(frappe.session.user) and self.role in (
+			"System Manager",
+			"Sales Manager",
+		):
+			frappe.throw(_("You are not allowed to invite System Managers"), frappe.PermissionError)
 
 	def after_insert(self):
+		self.flags.pop("ignore_permlevel_for_fields", None)
 		self.invite_via_email()
 
 	def invite_via_email(self):
@@ -51,9 +97,10 @@ class CRMInvitation(Document):
 		)
 		self.db_set("email_sent_at", frappe.utils.now())
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def accept_invitation(self):
-		frappe.only_for(["System Manager", "Sales Manager"], True)
+		frappe.only_for("System Manager", True)
+		self.reload()
 		if self.accept():
 			# the invitee was not around to set a password, mail them a link to do it
 			frappe.get_doc("User", self.email).send_welcome_mail_to_user()
@@ -73,6 +120,7 @@ class CRMInvitation(Document):
 		self.status = "Accepted"
 		self.accepted_at = frappe.utils.now()
 		self.key = None
+		self.flags._crm_invitation_internal = True
 		self.save(ignore_permissions=True)
 
 		return is_new_user
@@ -104,4 +152,5 @@ def expire_invitations():
 	for invitation in invitations_to_expire:
 		invitation = frappe.get_doc("CRM Invitation", invitation.name)
 		invitation.status = "Expired"
+		invitation.flags._crm_invitation_internal = True
 		invitation.save(ignore_permissions=True)
