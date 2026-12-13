@@ -267,12 +267,13 @@ import {
   stateChip,
   whenLine,
 } from './view'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
   /** The board's row (null: a new reward). */
   reward: { type: Object, default: null },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
   company: { type: String, default: '' },
   /** What one point is worth (the program's conversion), for «valen $50». */
   pointValue: { type: Number, default: 0 },

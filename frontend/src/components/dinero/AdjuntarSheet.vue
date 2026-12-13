@@ -86,6 +86,7 @@ import { BottomSheet } from '@/components/ui'
 import { errorText, money } from '@/components/bancos/bancos'
 import { blobBase64 } from '@/components/captura/scanApi'
 import { porExplicarApi } from '@/components/dinero/porExplicar'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const KINDS = [
   { key: 'ticket', label: 'Ticket' },
@@ -105,7 +106,7 @@ const props = defineProps({
   /** The movement: {name, description, amount, date}. */
   row: { type: Object, default: null },
   company: { type: String, default: '' },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
 })
 const emit = defineEmits(['update:open'])
 const router = useRouter()

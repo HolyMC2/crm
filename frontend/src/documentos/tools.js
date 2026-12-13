@@ -1,3 +1,5 @@
+import { tenantLocale } from '@/utils/tenantFormat'
+
 // The «⋯» tools of a record (Shell SPEC §6 DD5): which tools show, in what
 // order, and why one is off. Pure, so the sheet stays a thin view and tests
 // can read the rules. Permissions come from the server (`record.actions`,
@@ -123,9 +125,11 @@ export function curateFormats(formats, curate) {
   return out
 }
 
-/** The PDF of a record in one print format, in Spanish. */
+/** The PDF of a record in one print format, in the language of the shop's country. */
 export function pdfUrl(doctype, name, format = '') {
-  const params = new URLSearchParams({ doctype, name, language: 'es-MX' })
+  const params = new URLSearchParams({ doctype, name })
+  const language = tenantLocale()
+  if (language) params.set('language', language)
   if (format) params.set('format', format)
   return `/api/method/frappe.utils.print_format.download_pdf?${params}`
 }

@@ -192,6 +192,7 @@ import {
   ledger,
   ledgerOpen,
 } from '@/composables/inbox'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 const messages = computed(() => ledger.data?.messages || [])
 const counts = computed(() => ledger.data?.counts || {})
@@ -221,11 +222,14 @@ function classLabel(c) {
 function fmtDay(ts) {
   if (!ts) return ''
   try {
-    return new Date(String(ts).replace(' ', 'T')).toLocaleDateString('es-MX', {
-      day: '2-digit',
-      month: 'short',
-      year: '2-digit',
-    })
+    return new Date(String(ts).replace(' ', 'T')).toLocaleDateString(
+      tenantLocale(),
+      {
+        day: '2-digit',
+        month: 'short',
+        year: '2-digit',
+      },
+    )
   } catch {
     return String(ts).slice(0, 10)
   }
@@ -245,12 +249,15 @@ function chColor(ch) {
 function fmt(ts) {
   if (!ts) return ''
   try {
-    return new Date(String(ts).replace(' ', 'T')).toLocaleString('es-MX', {
-      day: '2-digit',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
+    return new Date(String(ts).replace(' ', 'T')).toLocaleString(
+      tenantLocale(),
+      {
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      },
+    )
   } catch {
     return String(ts).slice(0, 16)
   }

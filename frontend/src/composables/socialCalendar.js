@@ -6,6 +6,7 @@
 // helpers the grid renders with.
 import { ref, computed, watch } from 'vue'
 import { createResource, call as frappeCall, toast } from 'frappe-ui'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 // Monday-first weekday header labels.
 export const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
@@ -302,7 +303,7 @@ export function useSocialCalendar() {
     if (calView.value === 'week') {
       const a = days.value[0].date,
         b = days.value[6].date
-      const fmt = (x, o) => x.toLocaleDateString('es-MX', o)
+      const fmt = (x, o) => x.toLocaleDateString(tenantLocale(), o)
       return a.getMonth() === b.getMonth()
         ? `${a.getDate()}–${b.getDate()} ${fmt(b, { month: 'short', year: 'numeric' })}`
         : `${fmt(a, { day: 'numeric', month: 'short' })} – ${fmt(b, { day: 'numeric', month: 'short', year: 'numeric' })}`
@@ -311,7 +312,7 @@ export function useSocialCalendar() {
       cursor.value.getFullYear(),
       cursor.value.getMonth(),
       1,
-    ).toLocaleDateString('es-MX', { month: 'long', year: 'numeric' })
+    ).toLocaleDateString(tenantLocale(), { month: 'long', year: 'numeric' })
   })
   // Only re-fetch when the fetched window actually changes (month↔list share a range).
   const rangeKey = computed(
@@ -520,7 +521,7 @@ export function useSocialCalendar() {
       )
       .map((d) => ({
         ...d,
-        label: new Date(d.date || d.key).toLocaleDateString('es-MX', {
+        label: new Date(d.date || d.key).toLocaleDateString(tenantLocale(), {
           weekday: 'short',
           day: 'numeric',
           month: 'short',

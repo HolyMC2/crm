@@ -1,6 +1,7 @@
 import { errorText as sentenceOf } from '@/utils/errorText'
 import { call } from 'frappe-ui'
 import { formatDate, formatMoney, parseServerDate } from '@/utils/display'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 // Bancos y catálogo de cuentas (Shell SPEC §6 DD19). Server: crm/api/bancos.py.
 const SERVICE = 'crm.api.bancos'
@@ -33,14 +34,14 @@ export function errorText(error) {
 }
 
 /** «+$1,500.00» / «−$775.00»: the sign is part of the amount, the minus a real one. */
-export function signedMoney(amount, currency = 'MXN') {
+export function signedMoney(amount, currency = tenantCurrency()) {
   const n = Number(amount) || 0
   const text = formatMoney(Math.abs(n), currency)
   return n > 0 ? `+${text}` : n < 0 ? `−${text}` : text
 }
 
 /** Money that may be negative (a balance), with a real minus. */
-export function money(amount, currency = 'MXN') {
+export function money(amount, currency = tenantCurrency()) {
   if (amount === null || amount === undefined) return '—'
   const n = Number(amount) || 0
   const text = formatMoney(Math.abs(n), currency)
@@ -88,7 +89,7 @@ export function movementLine(row) {
   if (row.state === 'conciliado' && match)
     return [match.word, match.party].filter(Boolean).join(' · ')
   if (row.state === 'parcial')
-    return `Falta ${formatMoney(row.remaining, row.currency || 'MXN')}`
+    return `Falta ${formatMoney(row.remaining, row.currency || tenantCurrency())}`
   return row.detail ? `${row.detail} · Sin conciliar` : 'Sin conciliar'
 }
 

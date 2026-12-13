@@ -3,13 +3,14 @@
 // back before starting; the payload is offerPayload's with discount_type
 // «Loyalty Point» (doco.fidelidad.service create_offer).
 import { formatDate, formatMoney } from '@/utils/display'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const CTX = 'AppClientes'
 
 export const POINTS_CHIPS = [10, 20, 50, 100, 200]
 
 /** «+50 points on Fundas, until 30 Nov, at the register.» */
-export function pointsPreview(draft, currency = 'MXN') {
+export function pointsPreview(draft, currency = tenantCurrency()) {
   const points = Math.round(Number(draft?.value) || 0)
   if (points <= 0) return ''
   const target =

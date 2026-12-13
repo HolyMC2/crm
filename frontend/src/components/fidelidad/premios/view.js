@@ -5,7 +5,8 @@
 // tested without a browser. The customers see them in their app
 // (/cuenta/premios of the online store).
 import { call } from 'frappe-ui'
-import { LOCALE, formatDate, formatMoney } from '@/utils/display'
+import { formatDate, formatMoney } from '@/utils/display'
+import { tenantCurrency, tenantLocale } from '@/utils/tenantFormat'
 
 export const CTX = 'AppClientes'
 const SERVICE = 'doco.fidelidad.premios_api'
@@ -26,7 +27,8 @@ const money = (value, currency) =>
   formatMoney(value, currency, {
     decimals: Number.isInteger(Number(value)) ? 0 : 2,
   })
-const count = (n) => new Intl.NumberFormat(LOCALE).format(Number(n) || 0)
+const count = (n) =>
+  new Intl.NumberFormat(tenantLocale()).format(Number(n) || 0)
 
 export const STATES = Object.freeze({
   live: { label: 'Running', tone: 'success' },
@@ -95,7 +97,7 @@ export function redeemedLine(row) {
 }
 
 /** The goal as the owner set it: «3 compras», «$2,000». */
-export function goalText(row, currency = 'MXN') {
+export function goalText(row, currency = tenantCurrency()) {
   if (row.kind === 'spend') return money(row.target, currency)
   return Number(row.target) === 1
     ? __('1 purchase', null, CTX)
@@ -109,7 +111,7 @@ export function prizeText(row) {
   return row.reward_text || row.reward_offer_title || ''
 }
 
-export function challengeLine(row, currency = 'MXN') {
+export function challengeLine(row, currency = tenantCurrency()) {
   return [goalText(row, currency), prizeText(row), whenLine(row)]
     .filter(Boolean)
     .join(' · ')
@@ -225,7 +227,11 @@ export function rewardPayload(draft, company = '') {
 }
 
 /** «Así lo ven: Funda transparente por 500 puntos (valen $50).» */
-export function rewardPreview(draft, currency = 'MXN', pointValue = 0) {
+export function rewardPreview(
+  draft,
+  currency = tenantCurrency(),
+  pointValue = 0,
+) {
   const title = (draft.title || '').trim() || draft.item?.title
   if (!title || !whole(draft.points_cost)) return ''
   const worth = Number(pointValue) * Number(draft.points_cost)
@@ -325,7 +331,11 @@ export function challengePayload(draft, company = '') {
 }
 
 /** «Así lo ven: Tres compras. Llevas 0 de 3 compras. Premio: Un café gratis.» */
-export function challengePreview(draft, currency = 'MXN', offers = []) {
+export function challengePreview(
+  draft,
+  currency = tenantCurrency(),
+  offers = [],
+) {
   const title = (draft.title || '').trim()
   if (!title || !(Number(draft.target) > 0)) return ''
   const goal = goalText({ kind: draft.kind, target: draft.target }, currency)

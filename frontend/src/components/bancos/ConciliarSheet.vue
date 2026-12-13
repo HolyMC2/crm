@@ -290,6 +290,7 @@ import {
   signedMoney,
   voucherRoute,
 } from './bancos'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -369,7 +370,7 @@ async function ask(block) {
 const CandidateLine = defineComponent({
   props: {
     candidate: { type: Object, required: true },
-    currency: { type: String, default: 'MXN' },
+    currency: { type: String, default: tenantCurrency },
   },
   setup(p) {
     return () =>

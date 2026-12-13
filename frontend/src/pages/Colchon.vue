@@ -557,6 +557,7 @@ import {
   starterCushion,
   takeFromText,
 } from '@/components/dinero/colchon'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 const route = useRoute()
 const data = ref(null)
@@ -588,7 +589,7 @@ const deudasLink = computed(() => ({
 const fmt = (amount) => money(amount, data.value?.currency)
 const dayLabel = (day) =>
   day
-    ? new Date(`${day}T12:00:00`).toLocaleDateString('es-MX', {
+    ? new Date(`${day}T12:00:00`).toLocaleDateString(tenantLocale(), {
         day: 'numeric',
         month: 'short',
         year: 'numeric',

@@ -2,6 +2,7 @@ import { errorText } from '@/utils/errorText'
 import { comprasApi, outcomeUnknown, requestId } from '@/composables/useCompras'
 import { formatMoney, relativeTime } from '@/utils/display'
 import { SOURCE_DOCTYPES } from './etiquetasLink'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 // Etiquetas (Productos › Etiquetas): what to label, the size and what each
 // label carries (its design), the copies, the preview, print in the browser or
@@ -62,7 +63,9 @@ export function jobLine(job, { now = new Date() } = {}) {
 
 export function labelsText(count) {
   const n = Number(count) || 0
-  return n === 1 ? '1 etiqueta' : `${n.toLocaleString('es-MX')} etiquetas`
+  return n === 1
+    ? '1 etiqueta'
+    : `${n.toLocaleString(tenantLocale())} etiquetas`
 }
 
 const KINDS = [
@@ -111,7 +114,9 @@ const CUSTOM = /^custom:(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$/
 const LIMITS = { min: 10, max: 300 }
 
 function mmText(value) {
-  return Number(value).toLocaleString('es-MX', { maximumFractionDigits: 1 })
+  return Number(value).toLocaleString(tenantLocale(), {
+    maximumFractionDigits: 1,
+  })
 }
 
 export function sizeText(w, h) {
@@ -283,7 +288,7 @@ export function printBlock({ rows = [], layout = '', busy = false } = {}) {
   if (!layout) return 'Elige la medida de la etiqueta.'
   const total = totalLabels(rows)
   if (total > MAX_LABELS)
-    return `Son ${total.toLocaleString('es-MX')} etiquetas; imprime hasta ${MAX_LABELS.toLocaleString('es-MX')} a la vez.`
+    return `Son ${total.toLocaleString(tenantLocale())} etiquetas; imprime hasta ${MAX_LABELS.toLocaleString(tenantLocale())} a la vez.`
   return ''
 }
 

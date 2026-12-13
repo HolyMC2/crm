@@ -119,6 +119,7 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { KpiGrid, KpiTile } from '@/components/ui'
 import { BTN } from '@/documentos/tools'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 const props = defineProps({
   // DocumentosList's `summary` event: { title, icon, chips, chip, setChip,
@@ -133,7 +134,7 @@ const shownLine = computed(() => {
   // The server's count when it has arrived; until then what is loaded.
   const exact = total != null && Number.isFinite(Number(total))
   const n = exact
-    ? Number(total).toLocaleString('es-MX')
+    ? Number(total).toLocaleString(tenantLocale())
     : more
       ? `Más de ${shown}`
       : String(shown)

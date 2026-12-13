@@ -431,6 +431,7 @@ import { copyText, rowTotal, specParts } from '@/utils/listaPrecios'
 import { listLabel } from '@/utils/hojaPedido'
 import ListaStepper from './ListaStepper.vue'
 import ListaTipos from './ListaTipos.vue'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -442,7 +443,7 @@ const props = defineProps({
   rows: { type: Object, default: () => ({}) },
   /** Lines by name, over every section. */
   lines: { type: Object, default: () => ({}) },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
   owner: { type: Boolean, default: false },
   canOrder: { type: Boolean, default: false },
   supplierName: { type: String, default: '' },

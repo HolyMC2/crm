@@ -181,6 +181,7 @@ import {
   offerSummary,
   suggestCode,
 } from '@/composables/fidelidad'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -220,7 +221,7 @@ const offers = computed(() =>
     (o) => o.coupon_based && (o.state === 'live' || o.state === 'scheduled'),
   ),
 )
-const currency = computed(() => data.value?.currency || 'MXN')
+const currency = computed(() => data.value?.currency || tenantCurrency())
 const offerOptions = computed(() =>
   offers.value.map((o) => ({
     value: o.name,

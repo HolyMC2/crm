@@ -4,9 +4,10 @@
 // the screen repaints from the answer of the tap. The calls, the words and the
 // pure rules the page, a person's row and the tests share.
 import { call } from 'frappe-ui'
-import { LOCALE, formatDate, formatMoney, initials } from '@/utils/display'
+import { formatDate, formatMoney, initials } from '@/utils/display'
 import { errorText } from '@/utils/errorText'
 import { withReturn } from '@/vendor/muelle-shell/contracts'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 export const CTX = 'Conteos'
 const SERVICE = 'scanner_kit.api.conteo.plan_dia'
@@ -239,7 +240,9 @@ export function amountText(value) {
   if (value === null || value === undefined || value === '') return ''
   const n = Number(value)
   if (!Number.isFinite(n) || n === 0) return ''
-  return new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 }).format(n)
+  return new Intl.NumberFormat(tenantLocale(), {
+    maximumFractionDigits: 2,
+  }).format(n)
 }
 
 // A long list still reads as a bar: past this many, each mark is a share.

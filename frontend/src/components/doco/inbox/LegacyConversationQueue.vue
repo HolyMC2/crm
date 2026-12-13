@@ -1259,6 +1259,7 @@ import {
   timeAgo,
   CHANNEL_META,
 } from '@/composables/inbox'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 const { getDealStatus } = statusesStore()
 
@@ -1367,12 +1368,15 @@ function openRow(r) {
 
 function fmtSnooze(ts) {
   try {
-    return new Date(String(ts).replace(' ', 'T')).toLocaleString('es-MX', {
-      day: '2-digit',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
+    return new Date(String(ts).replace(' ', 'T')).toLocaleString(
+      tenantLocale(),
+      {
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      },
+    )
   } catch (e) {
     return ts
   }

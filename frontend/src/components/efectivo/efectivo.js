@@ -8,6 +8,7 @@ import {
   formatTime,
   parseServerDate,
 } from '@/utils/display'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 // Efectivo (Shell-S14): POS Awesome's cash custody in the shell. Reads come
 // from posawesome's shell read (api/cash_custody/shell.py); every step is the
@@ -231,12 +232,15 @@ export const listPhotos = (doctype, name) =>
 export const uploadPhoto = (doctype, name, content) =>
   call(`${POSA}.cash_custody.photos.upload_photo`, { doctype, name, content })
 
-/** MXN faces in centavos, bills then coins: how a cashier counts. */
+// Faces in hundredths, bills then coins: how a cashier counts. A currency
+// without its own row counts on the 1-2-5 ladder most of them print.
+const LADDER = [
+  100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50,
+]
 const FACES = {
-  MXN: [100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50],
   USD: [10000, 5000, 2000, 1000, 500, 100, 25, 10, 5, 1],
 }
-export const facesFor = (currency) => FACES[currency] || FACES.MXN
+export const facesFor = (currency) => FACES[currency] || LADDER
 
 /** rows: {face (centavos): quantity} → total in centavos (integers only). */
 export function totalMinor(rows) {
@@ -376,7 +380,13 @@ export function shiftLine(shift, people = {}, { now, sales = true } = {}) {
 export function shiftSource(
   shift,
   people = {},
-  { currency = 'MXN', now, link = false, note = '', noteBy = '' } = {},
+  {
+    currency = tenantCurrency(),
+    now,
+    link = false,
+    note = '',
+    noteBy = '',
+  } = {},
 ) {
   if (!shift) return null
   const sold = !shift.closing

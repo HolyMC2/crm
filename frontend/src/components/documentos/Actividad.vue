@@ -156,6 +156,7 @@ import {
   formatQty,
   statusEntry,
 } from '@/utils/display'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const LIMIT = 8
 const ICONS = {
@@ -179,7 +180,7 @@ const props = defineProps({
   // «la factura», «la cotización»: the record in a sentence.
   noun: { type: String, default: 'el documento' },
   // Money in the diff lines («$2,500.00») keeps the record's currency.
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
   // Show «Adjuntar» (the record allows attaching).
   canAttach: { type: Boolean, default: false },
   // Its own «Actividad» heading and assignees line (RecordActivity draws both).

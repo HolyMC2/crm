@@ -83,7 +83,9 @@
           <td
             class="num whitespace-nowrap py-2 pr-4 text-right align-top text-ink-gray-9"
           >
-            {{ discountFigure(rule.discount, rule.currency || 'MXN') }}
+            {{
+              discountFigure(rule.discount, rule.currency || tenantCurrency())
+            }}
           </td>
           <td class="resumen-ancho py-2 pr-4 align-top text-ink-gray-8">
             {{ capital(whatText(rule.what)) }}
@@ -92,7 +94,11 @@
             {{ whoName(rule.who) }}
           </td>
           <td class="resumen-ancho py-2 align-top text-ink-gray-7">
-            {{ capital(conditionsText(rule, rule.currency || 'MXN')) || '' }}
+            {{
+              capital(
+                conditionsText(rule, rule.currency || tenantCurrency()),
+              ) || ''
+            }}
           </td>
         </tr>
       </tbody>
@@ -109,6 +115,7 @@ import {
   whatText,
   whoName,
 } from '@/composables/useDescuentos'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({ summary: { type: Object, required: true } })
 

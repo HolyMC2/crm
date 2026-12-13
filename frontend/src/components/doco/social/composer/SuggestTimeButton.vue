@@ -64,6 +64,7 @@
 import { ref } from 'vue'
 import { useSuggestTime } from '@/composables/useSuggestTime'
 import { toDtLocal } from '@/composables/socialCalendar'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 const props = defineProps({
   shop: { type: String, default: '' },
@@ -89,7 +90,7 @@ function label(s) {
   const d = new Date(when.replace(' ', 'T'))
   const wd = isNaN(d.getTime())
     ? ''
-    : d.toLocaleDateString('es-MX', { weekday: 'short' })
+    : d.toLocaleDateString(tenantLocale(), { weekday: 'short' })
   return `${wd} ${hm}`.trim()
 }
 

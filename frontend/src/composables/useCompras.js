@@ -6,6 +6,7 @@ import {
   completeReturn,
 } from '@/vendor/muelle-shell/contracts'
 import { createModuleBoot } from '@/utils/moduleBoot'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 // Compras: prepare a purchase, receive what arrived (Escáner), come back to
 // the same order. Native Material Request / Purchase Order / Purchase Receipt
@@ -148,7 +149,7 @@ export function money(value, currency) {
   try {
     return new Intl.NumberFormat(undefined, {
       style: 'currency',
-      currency: currency || 'MXN',
+      currency: currency || tenantCurrency(),
     }).format(Number(value))
   } catch {
     return `${qty(value)} ${currency || ''}`.trim()

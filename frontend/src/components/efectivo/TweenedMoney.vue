@@ -5,10 +5,11 @@
 <script setup>
 import { useTween } from '@/composables/tween'
 import { money } from './efectivo'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   value: { type: Number, default: 0 },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
 })
 const shown = useTween(() => props.value)
 </script>

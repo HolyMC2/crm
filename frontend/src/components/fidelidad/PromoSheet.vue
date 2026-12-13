@@ -169,10 +169,11 @@ import {
   offerPreview,
   untilChips,
 } from '@/composables/fidelidad'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
   company: { type: String, default: '' },
 })
 const emit = defineEmits(['update:open', 'created'])

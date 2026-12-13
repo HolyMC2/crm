@@ -217,6 +217,7 @@ import { computed, defineComponent, h } from 'vue'
 import { Badge, createResource } from 'frappe-ui'
 import { sourceHref, sourceSlugs } from '@/utils/shellRoutes'
 import { LEAD_STATUS, stageLabel } from '@/utils/stageLabel'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 const props = defineProps({
   docname: { type: String, required: true },
@@ -286,7 +287,7 @@ function title(doctype, row) {
 }
 function date(value) {
   return value
-    ? new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium' }).format(
+    ? new Intl.DateTimeFormat(tenantLocale(), { dateStyle: 'medium' }).format(
         new Date(value),
       )
     : '—'

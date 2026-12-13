@@ -9,6 +9,7 @@ import {
   statusLabel,
   statusTone,
 } from '@/utils/display'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 /** The status a worker reads: a draft and a cancelled document say so even without a `status` field. */
 export function docStatus(row, { submittable = true } = {}) {
@@ -117,7 +118,7 @@ export const genericProfile = {
         .join(' · '),
       meta:
         row.amount != null
-          ? formatMoney(row.amount, row.currency || 'MXN')
+          ? formatMoney(row.amount, row.currency || tenantCurrency())
           : '',
       metaTone: '',
       status,
@@ -141,7 +142,9 @@ export const genericProfile = {
       status,
       tone: statusTone(status),
       amount:
-        h.amount != null ? formatMoney(h.amount, h.currency || 'MXN') : '',
+        h.amount != null
+          ? formatMoney(h.amount, h.currency || tenantCurrency())
+          : '',
       date: h.date ? formatDate(h.date, { relative: false }) : '',
       due: h.due && h.outstanding ? dueLine(h.due) : '',
     }

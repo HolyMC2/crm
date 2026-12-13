@@ -68,6 +68,7 @@ import {
   fichaFromDesk,
   parseFicha,
 } from '@/utils/inmobiliariaTipos'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 // ¿…, …? or an interrogative first word (PM rule, SHELL-S1.2). Narrower than
 // the assistant's looksLikeQuestion, which also counts any 5+ word query.
@@ -963,7 +964,7 @@ export function productosItems(result, text, { taller = false } = {}) {
         kindLabel('Item'),
         row.item_group,
         row.price?.rate != null
-          ? formatMoney(row.price.rate, row.price.currency || 'MXN')
+          ? formatMoney(row.price.rate, row.price.currency || tenantCurrency())
           : '',
         !row.stock || !row.stock_item
           ? ''
@@ -1087,7 +1088,9 @@ export function dealItem(row) {
     subtitle: [
       kindLabel('CRM Deal'),
       row.status_label || (row.status ? statusLabel(row.status, 'deal') : ''),
-      row.amount ? formatMoney(row.amount, row.currency || 'MXN') : '',
+      row.amount
+        ? formatMoney(row.amount, row.currency || tenantCurrency())
+        : '',
       row.repair_order,
       row.mobile_no,
     ]

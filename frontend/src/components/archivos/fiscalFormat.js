@@ -1,12 +1,20 @@
-// es-MX formatting for the CFDI card and the fiscal gaps queue. CFDI amounts
-// and dates are Mexican fiscal data, so they read in es-MX whatever the UI.
+// es-MX formatting for the CFDI card and the fiscal gaps queue. A CFDI is a
+// Mexican fiscal document whatever the shop's country or the UI's language: it
+// reads in es-MX, and the SAT's national currency is the one it names when it
+// names none.
 
 const LOCALE = 'es-MX'
+const NATIONAL = 'MXN'
+
+/** True for a CFDI in another currency than the SAT's national one: it carries an exchange rate. */
+export function isForeign(card) {
+  return String(card?.moneda || NATIONAL) !== NATIONAL
+}
 
 /** «$1,160.00» for MXN, «US$100.00» for USD; an unknown code still reads. */
-export function money(value, currency = 'MXN') {
+export function money(value, currency = NATIONAL) {
   const n = Number(value) || 0
-  const code = String(currency || 'MXN').toUpperCase()
+  const code = String(currency || NATIONAL).toUpperCase()
   try {
     return new Intl.NumberFormat(LOCALE, {
       style: 'currency',

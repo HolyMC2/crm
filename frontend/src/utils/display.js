@@ -1,13 +1,18 @@
 // What a worker reads instead of what the database stores (Shell program SPEC
-// §2.2 pattern 7). One module for: display names instead of IDs, es-MX dates
-// (relative when close), units (never «Nos»), money, and es-MX status labels.
+// §2.2 pattern 7). One module for: display names instead of IDs, dates
+// (relative when close), units (never «Nos»), money (utils/tenantFormat.js),
+// and es-MX status labels.
 //
 // The words here are es-MX literals on purpose: they are display vocabulary,
 // not UI sentences, and bare English msgids collide across apps in the
 // translation catalog («Lines» → «Pagos del depósito»). Pure functions; every
 // one takes `now` / `locale` so tests pin the output.
 
-export const LOCALE = 'es-MX'
+import {
+  formatCurrency,
+  formatCurrencyCompact,
+  tenantLocale,
+} from '@/utils/tenantFormat'
 
 // Naming-series IDs: a capitalised prefix, then a year and a counter
 // (PUR-ORD-2026-00025, ACC-PINV-2025-00016, CRM-DEAL-2025-00086, with a
@@ -243,7 +248,7 @@ export function formatDate(
     if (diff === -1) return 'ayer'
     if (diff === 1) return 'mañana'
   }
-  const text = new Intl.DateTimeFormat(LOCALE, {
+  const text = new Intl.DateTimeFormat(tenantLocale(), {
     ...(weekday ? { weekday: 'short' } : {}),
     day: 'numeric',
     month: 'short',
@@ -261,7 +266,7 @@ export function formatDate(
 export function formatTime(value, { timeZone } = {}) {
   const date = parseServerDate(value, { timeZone })
   if (!date) return ''
-  return new Intl.DateTimeFormat(LOCALE, {
+  return new Intl.DateTimeFormat(tenantLocale(), {
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
@@ -362,44 +367,18 @@ export function unitLabel(uom, qty = 1) {
 export function formatQty(qty, uom) {
   const n = Number(qty)
   if (!Number.isFinite(n)) return ''
-  const amount = new Intl.NumberFormat(LOCALE, {
+  const amount = new Intl.NumberFormat(tenantLocale(), {
     maximumFractionDigits: 3,
   }).format(n)
   const unit = unitLabel(uom, n)
   return unit ? `${amount} ${unit}` : amount
 }
 
-/** «$1,400.00» for pesos; another currency keeps its code: «USD 12.00». */
-export function formatMoney(value, currency = 'MXN', { decimals = 2 } = {}) {
-  if (value === null || value === undefined || value === '') return '—'
-  const n = Number(value)
-  if (!Number.isFinite(n)) return '—'
-  const code = currency || 'MXN'
-  const rounded = Number(n.toFixed(decimals))
-  const number = new Intl.NumberFormat(LOCALE, {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  }).format(Math.abs(rounded))
-  const sign = rounded < 0 ? '-' : ''
-  return code === 'MXN' ? `${sign}$${number}` : `${sign}${code} ${number}`
-}
+/** «$1,400.00» in the shop's currency; another currency keeps its code: «USD 12.00». */
+export const formatMoney = formatCurrency
 
 /** «$1.5 mil», «$2.3 M»: for KPI tiles where space is short. */
-export function formatMoneyCompact(value, currency = 'MXN') {
-  if (value === null || value === undefined || value === '') return '—'
-  const n = Number(value)
-  if (!Number.isFinite(n)) return '—'
-  const abs = Math.abs(n)
-  if (Math.round(abs) < 10000) return formatMoney(n, currency, { decimals: 0 })
-  const [div, word] = abs >= 999950 ? [1e6, 'M'] : [1e3, 'mil']
-  const number = new Intl.NumberFormat(LOCALE, {
-    maximumFractionDigits: 1,
-  }).format(abs / div)
-  const prefix =
-    (n < 0 ? '-' : '') +
-    (currency === 'MXN' || !currency ? '$' : `${currency} `)
-  return `${prefix}${number} ${word}`
-}
+export const formatMoneyCompact = formatCurrencyCompact
 
 // tone: what the chip colour says. 'neutral' is the default; colour only when
 // the worker must act (red: overdue/owed/failed, amber: waiting, green: done).

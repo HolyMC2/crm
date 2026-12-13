@@ -14,6 +14,7 @@ import {
   storeName,
   titleOf,
 } from './_generic'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const OPENING = 'Opening Stock'
 
@@ -46,7 +47,7 @@ export function differenceAmount(record) {
   if (!Number.isFinite(amount) || !amount) return ''
   return `${amount > 0 ? '+' : '−'}${formatMoney(
     Math.abs(amount),
-    record?.header?.currency || 'MXN',
+    record?.header?.currency || tenantCurrency(),
   )}`
 }
 

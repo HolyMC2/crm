@@ -176,6 +176,7 @@ import {
   rangeText,
   whyText,
 } from '@/components/dinero/porExplicar'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 const props = defineProps({
   group: { type: Object, required: true },
@@ -209,7 +210,7 @@ const effect = computed(() => {
 
 function dayText(day) {
   if (!day) return ''
-  return new Date(`${day}T12:00:00`).toLocaleDateString('es-MX', {
+  return new Date(`${day}T12:00:00`).toLocaleDateString(tenantLocale(), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',

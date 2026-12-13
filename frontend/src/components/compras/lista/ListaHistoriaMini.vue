@@ -68,11 +68,12 @@ import { computed } from 'vue'
 import { money } from '@/composables/useCompras'
 import { formatDate } from '@/utils/display'
 import { storyFacts, storyShape, tellsAStory } from '@/utils/listaVivo'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   /** [{date, price, source, supplier_name, mine}], oldest first. */
   points: { type: Array, default: () => [] },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
 })
 
 const shape = computed(() =>

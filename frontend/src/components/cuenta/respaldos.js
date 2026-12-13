@@ -10,10 +10,11 @@
 // backup row reads Boat's `backups.newest_at`, the same copy the sheet lists.
 // Times come in the site's zone (ISO 8601 with its offset) and are read with
 // the site's clock. Only the fields named here are read. Pure.
-import { LOCALE, formatDate } from '@/utils/display'
+import { formatDate } from '@/utils/display'
 import { capable } from './autoservicio'
 import { siteClock } from './incidentes'
 import { whenText } from './salud'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 const t = (text, replace) => __(text, replace, 'Cuenta')
 
@@ -55,7 +56,7 @@ export function sizeText(bytes) {
   ]
   for (const [size, unit] of units)
     if (value >= size) {
-      const figure = new Intl.NumberFormat(LOCALE, {
+      const figure = new Intl.NumberFormat(tenantLocale(), {
         maximumFractionDigits: value / size >= 10 ? 0 : 1,
       }).format(value / size)
       // A no-break space keeps the unit on the figure's line.

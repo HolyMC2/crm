@@ -369,6 +369,7 @@ import {
   stateChip,
   whenLine,
 } from '@/components/fidelidad/premios/view'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -376,7 +377,7 @@ const props = defineProps({
   challenge: { type: Object, default: null },
   /** The company's coupon promotions a challenge can give ({name, title}). */
   offers: { type: Array, default: () => [] },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
   company: { type: String, default: '' },
   canEdit: { type: Boolean, default: false },
   /** Opening again after «Create a coupon promotion»: the answers stay. */

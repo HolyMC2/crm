@@ -86,10 +86,11 @@ import { RouterLink } from 'vue-router'
 import UiTag from '@/components/ui/UiTag'
 import { storeName } from '@/documentos/profiles/_generic'
 import { formatMoney, formatQty } from '@/utils/display'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   items: { type: Object, default: null },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
   // 0: every line; n: the first n, the rest behind «Mostrar … más».
   limit: { type: Number, default: 0 },
 })

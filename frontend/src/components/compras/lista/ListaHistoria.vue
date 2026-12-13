@@ -156,10 +156,11 @@ import { useElementSize } from '@vueuse/core'
 import { money } from '@/composables/useCompras'
 import { formatDate } from '@/utils/display'
 import { historyModel } from '@/utils/listaPrecios'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   points: { type: Array, default: () => [] },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
 })
 
 const HEIGHT = 180

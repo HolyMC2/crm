@@ -237,6 +237,7 @@ import {
 } from '@/composables/useEtiquetas'
 import { matchTokens } from '@/vendor/muelle-shell/contracts'
 import { formatDate, formatMoney, relativeTime } from '@/utils/display'
+import { tenantCurrency, tenantLocale } from '@/utils/tenantFormat'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -425,10 +426,12 @@ function docLine(row) {
   return parts.join(' · ')
 }
 function qtyText(value) {
-  return Number(value).toLocaleString('es-MX', { maximumFractionDigits: 2 })
+  return Number(value).toLocaleString(tenantLocale(), {
+    maximumFractionDigits: 2,
+  })
 }
 function money(value, currency) {
-  return formatMoney(Number(value), currency || 'MXN')
+  return formatMoney(Number(value), currency || tenantCurrency())
 }
 function when(value) {
   return relativeTime(value)

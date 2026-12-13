@@ -12,6 +12,7 @@ import { onBeforeUnmount, onMounted, reactive, shallowRef } from 'vue'
 import { call, toast } from 'frappe-ui'
 import { registerPageShortcuts } from '@/composables/shellKeyboard'
 import { NEXT_STEP_SHORTCUTS, nextStepAction } from '@/utils/nextStep'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 const t = (text, replace) =>
   globalThis.window?.__ ? globalThis.window.__(text, replace) : text
@@ -198,7 +199,10 @@ export function useNextStepKeys(deal, { enabled = () => true } = {}) {
   onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 }
 
-export function formatStep(at, locale = globalThis.window?.lang || 'es-MX') {
+export function formatStep(
+  at,
+  locale = globalThis.window?.lang || tenantLocale(),
+) {
   if (!at) return ''
   const [date, time = '00:00'] = String(at).split(' ')
   const [y, m, d] = date.split('-').map(Number)

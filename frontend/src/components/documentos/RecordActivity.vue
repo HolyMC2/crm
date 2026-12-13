@@ -199,6 +199,7 @@ import { docApi, errorText } from '@/documentos/api'
 import { BTN } from '@/documentos/tools'
 import { FILTERS, emailEvents, filterCounts } from '@/documentos/actividad'
 import { hilo, senderName } from '@/components/correo/correo'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const AssignSheet = defineAsyncComponent(
   () => import('@/components/documentos/AssignSheet.vue'),
@@ -221,7 +222,7 @@ const props = defineProps({
   activity: { type: Object, default: null },
   // «la factura», «el producto»: the record in a sentence.
   noun: { type: String, default: 'el documento' },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
   // The record's title for the sheets («Cliente prueba», «Pedido 0012»).
   title: { type: String, default: '' },
   // Show «Archivos» (off where the page lists files itself).

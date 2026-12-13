@@ -169,6 +169,7 @@ import { ListRow } from '@/components/ui'
 import { voucherLink } from '@/components/inventario/kardex'
 import { minimumActions } from '@/composables/useProductos'
 import { formatDate, formatMoney, formatQty } from '@/utils/display'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const CTX = 'Productos'
 const props = defineProps({
@@ -179,7 +180,7 @@ const props = defineProps({
   reorder: { type: Array, default: () => [] },
   /** The purchase action (enabled or not) from the server. */
   purchase: { type: Object, default: null },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
 })
 defineEmits(['reorder'])
 

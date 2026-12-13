@@ -12,6 +12,7 @@ import {
   STORE_FILTER,
   SUPPLIER_FILTER,
 } from './_compras'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 export const OWED = [
   'Unpaid',
@@ -82,7 +83,7 @@ export default {
     if (owed && Number(row.outstanding) < Number(row.amount))
       line = [
         line,
-        `debes ${formatMoney(row.outstanding, row.currency || 'MXN')}`,
+        `debes ${formatMoney(row.outstanding, row.currency || tenantCurrency())}`,
       ]
         .filter(Boolean)
         .join(' · ')

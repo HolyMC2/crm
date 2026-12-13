@@ -4,6 +4,7 @@ import {
   safeReturn,
   withReturn,
 } from '@/vendor/muelle-shell/contracts'
+import { tenantCurrency, tenantLocale } from '@/utils/tenantFormat'
 
 // Resultados: the owner's numbers for a period, each one opening the list
 // that owns its records (Ventas tickets, cash closings, Cobranza, Taller
@@ -150,7 +151,7 @@ export function compactValue(value, format, currency) {
   try {
     return new Intl.NumberFormat(undefined, {
       style: 'currency',
-      currency: currency || 'MXN',
+      currency: currency || tenantCurrency(),
       notation: 'compact',
       maximumFractionDigits: 1,
     }).format(n)
@@ -219,12 +220,12 @@ export function formatValue(value, format, currency) {
   // Encuestas' recommendation number (-100..100), written as its page writes it.
   if (format === 'signed') return n > 0 ? `+${n}` : String(n)
   if (format === 'percent')
-    return `${n.toLocaleString('es-MX', { maximumFractionDigits: 1 })} %`
+    return `${n.toLocaleString(tenantLocale(), { maximumFractionDigits: 1 })} %`
   if (format === 'hours')
     return tr('{0} h', [
-      n.toLocaleString('es-MX', { maximumFractionDigits: 1 }),
+      n.toLocaleString(tenantLocale(), { maximumFractionDigits: 1 }),
     ])
-  return n.toLocaleString('es-MX', { maximumFractionDigits: 0 })
+  return n.toLocaleString(tenantLocale(), { maximumFractionDigits: 0 })
 }
 
 /** «+6 %», «−1.4 pp» or null when there is nothing to compare. */
@@ -241,7 +242,7 @@ export function deltaChip(card, compara) {
   // `invert`: a rise is bad news (returns, cancellations).
   const good = card.invert ? n < 0 : n > 0
   return {
-    label: `${sign}${Math.abs(n).toLocaleString('es-MX', { maximumFractionDigits: 1 })} ${unit}`,
+    label: `${sign}${Math.abs(n).toLocaleString(tenantLocale(), { maximumFractionDigits: 1 })} ${unit}`,
     tone: n === 0 ? 'flat' : good ? 'up' : 'down',
     arrow: n > 0 ? 'up' : n < 0 ? 'down' : 'flat',
   }

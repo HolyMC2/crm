@@ -480,6 +480,7 @@ import {
   ruleRoute,
   stateChip,
 } from '@/composables/useEnvios'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   name: { type: String, default: 'nuevo' },
@@ -511,7 +512,7 @@ const currency = computed(
   () =>
     companies.value.find((c) => c.value === form.company)?.currency ||
     rule.value?.currency ||
-    'MXN',
+    tenantCurrency(),
 )
 const readOnly = computed(
   () => !canWrite.value || (rule.value && !rule.value.editable),

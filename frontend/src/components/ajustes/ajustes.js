@@ -3,6 +3,7 @@
 // with the worker's pending edits kept as one change set until «Guardar».
 import { h } from 'vue'
 import { call } from 'frappe-ui'
+import { formatCurrency, tenantLocale } from '@/utils/tenantFormat'
 
 /** A plain <button>. `<component :is="'button'">` resolves to frappe-ui's globally registered `Button` (Vue matches `button` → `Button`), which forces its own height, centring and grey fill onto a multi-line row. */
 export function NativeButton(_, { slots, attrs }) {
@@ -289,12 +290,9 @@ export function pendingDisplay(field, value) {
       field.options?.find((option) => option.value === value)?.label ?? value
     )
   if (field.fieldtype === 'Link') return linkLabel(field.link, value)
-  if (field.fieldtype === 'Currency')
-    return `$${Number(value).toLocaleString('es-MX', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })}`
-  if (NUMBER.has(field.fieldtype)) return Number(value).toLocaleString('es-MX')
+  if (field.fieldtype === 'Currency') return formatCurrency(Number(value))
+  if (NUMBER.has(field.fieldtype))
+    return Number(value).toLocaleString(tenantLocale())
   return String(value)
 }
 

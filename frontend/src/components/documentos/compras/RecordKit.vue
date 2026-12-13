@@ -22,7 +22,7 @@
         :name="kit.recordName.value"
         :activity="kit.record.value.activity || null"
         :noun="kit.noun"
-        :currency="kit.record.value.header?.currency || 'MXN'"
+        :currency="kit.record.value.header?.currency || tenantCurrency()"
         :title="title || kit.scopeTitle.value"
         :curate="kit.printFormats.value"
         :files="false"
@@ -99,6 +99,7 @@ import Conexiones from '@/components/documentos/Conexiones.vue'
 import ToolsSheet from '@/components/documentos/ToolsSheet.vue'
 import ConfirmSheet from '@/components/documentos/ConfirmSheet.vue'
 import Cadena from './Cadena.vue'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const RecordActivity = defineAsyncComponent(
   () => import('@/components/documentos/RecordActivity.vue'),

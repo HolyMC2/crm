@@ -280,13 +280,13 @@
           <template v-if="kit.record.value?.items?.rows?.length">
             <ItemsCards
               :items="kit.record.value.items"
-              :currency="doc.currency || 'MXN'"
+              :currency="doc.currency || tenantCurrency()"
               :limit="5"
             />
             <DocTotals
               :totals="kit.record.value.totals"
               :taxes="kit.record.value.taxes"
-              :currency="doc.currency || 'MXN'"
+              :currency="doc.currency || tenantCurrency()"
               :docstatus="Number(doc.docstatus)"
               owed-label="Por pagar"
             />
@@ -545,7 +545,7 @@
             v-if="kit.record.value?.fields?.length"
             :fields="kit.record.value.fields"
             :hide="DATOS_SHOWN"
-            :currency="doc.currency || 'MXN'"
+            :currency="doc.currency || tenantCurrency()"
             :boot="shellBoot"
           />
         </div>
@@ -745,6 +745,7 @@ import { keyAction } from '@/utils/powerList'
 import { formatDay } from '@/utils/contactos'
 import { displayName, formatQty } from '@/utils/display'
 import LucideLoaderCircle from '~icons/lucide/loader-circle'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const EditSheet = defineAsyncComponent(
   () => import('@/components/documentos/EditSheet.vue'),

@@ -8,6 +8,7 @@ import { contactScope, contactStorage } from '@/utils/contactos'
 import { sourceSlugs } from '@/utils/shellRoutes'
 import { takeHoy } from '@/utils/hoyPrefetch'
 import { hojaOf } from '@/components/primeros/primerosPasos'
+import { tenantCurrency, tenantLocale } from '@/utils/tenantFormat'
 
 // English source strings; the es-MX catalog (crm/locale/es.po) translates them.
 const t = (text, replace) =>
@@ -118,14 +119,17 @@ export function followUpQueueLink(section) {
 }
 
 // «$1,350.00», as the rest of the shell writes money, whatever the phone's locale.
-const money = (value, currency) => formatMoney(value, currency || 'MXN')
+const money = (value, currency) =>
+  formatMoney(value, currency || tenantCurrency())
 
 function factText(fact, currency) {
   if (fact?.value === null || fact?.value === undefined) return ''
   const value =
     fact.format === 'money'
       ? money(fact.value, currency)
-      : Number(fact.value).toLocaleString('es-MX', { maximumFractionDigits: 0 })
+      : Number(fact.value).toLocaleString(tenantLocale(), {
+          maximumFractionDigits: 0,
+        })
   return `${fact.label} ${value}`
 }
 

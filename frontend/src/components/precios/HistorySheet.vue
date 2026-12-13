@@ -217,13 +217,14 @@ import {
   preciosApi,
 } from '@/composables/usePrecios'
 import { problemOf } from '@/composables/useProductos'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
   item: { type: String, default: '' },
   list: { type: String, default: '' },
   lists: { type: Array, default: () => [] },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
 })
 const emit = defineEmits(['update:open'])
 

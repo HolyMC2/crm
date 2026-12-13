@@ -164,6 +164,7 @@
 import { errorText } from '@/utils/errorText'
 import { ref, watch } from 'vue'
 import { call } from 'frappe-ui'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 const props = defineProps({ shop: String, options: Object })
 const emit = defineEmits(['created'])
@@ -197,7 +198,7 @@ watch(
 )
 const eligible = (item) => !!item.image && (!showPrice.value || !!item.price)
 const formatPrice = (price) =>
-  new Intl.NumberFormat('es-MX', {
+  new Intl.NumberFormat(tenantLocale(), {
     style: 'currency',
     currency: price.currency,
   }).format(price.amount)

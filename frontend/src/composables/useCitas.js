@@ -1,9 +1,9 @@
 // Citas en línea inside Agenda: the cita panel actions, staff bookings («Cita con cliente»)
 // and the owner's settings, over doco.citas.api. Every call returns data or { constraints }.
 import { call } from 'frappe-ui'
-import { LOCALE } from '@/utils/display'
 import { safeReturn } from '@/composables/useAgenda'
 import { withReturn } from '@/vendor/muelle-shell/contracts'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 export const CITAS_API = 'doco.citas.api'
 // Pseudo calendar: the Event rows that are citas (kind "cita").
@@ -35,7 +35,7 @@ export const SETUP_REQUEST = Object.freeze({
 /** «Ana», «Ana y Beto», «Ana, Beto y Carla» in the person's language. */
 export function namesList(names, locale) {
   const lang =
-    locale || globalThis.document?.documentElement?.lang || LOCALE || 'es-MX'
+    locale || globalThis.document?.documentElement?.lang || tenantLocale()
   try {
     return new Intl.ListFormat(lang, {
       style: 'long',

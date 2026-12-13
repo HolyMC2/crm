@@ -182,6 +182,7 @@ import {
   money,
   rulePrice,
 } from '@/composables/usePrecios'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -190,7 +191,7 @@ const props = defineProps({
   selection: { type: Boolean, default: false },
   lists: { type: Array, default: () => [] },
   list: { type: String, default: '' },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
   costVisible: { type: Boolean, default: false },
   rounding: { type: String, default: 'centavos' },
 })

@@ -115,6 +115,7 @@ import { Button } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
 import { formatMoney } from '@/utils/display'
 import { topupChoices } from './cuenta'
+import { BILLING_CURRENCY } from './billingCurrency'
 
 const props = defineProps({
   door: { type: Object, required: true },
@@ -122,7 +123,8 @@ const props = defineProps({
 })
 defineEmits(['close'])
 
-const money = (value, decimals = 2) => formatMoney(value, 'MXN', { decimals })
+const money = (value, decimals = 2) =>
+  formatMoney(value, BILLING_CURRENCY, { decimals })
 const bounds = computed(() => topupChoices(props.door.boot.value?.store))
 function submit() {
   props.door.topup({ min: bounds.value.min, max: bounds.value.max, money })

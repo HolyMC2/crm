@@ -1,3 +1,5 @@
+import { tenantCurrency, tenantLocale } from '@/utils/tenantFormat'
+
 // Shared presentational helpers for the FCRM redesign — avatar/grade/channel/time
 // formatting used across Inbox, Leads, Campaigns, Calls, Reports. Extracted from
 // composables/inbox.js so non-inbox surfaces don't couple to inbox state.
@@ -100,10 +102,17 @@ export function formatPhone(raw) {
 export function formatMoney(v, currency) {
   const n = Number(v)
   if (!isFinite(n)) return ''
-  return new Intl.NumberFormat('es-MX', {
-    style: 'currency',
-    currency: currency || window.frappe?.boot?.sysdefaults?.currency || 'MXN',
+  const digits = {
     minimumFractionDigits: 0,
     maximumFractionDigits: Number.isInteger(n) ? 0 : 2,
-  }).format(n)
+  }
+  const code = currency || tenantCurrency()
+  try {
+    return new Intl.NumberFormat(tenantLocale(), {
+      ...(code ? { style: 'currency', currency: code } : {}),
+      ...digits,
+    }).format(n)
+  } catch {
+    return new Intl.NumberFormat(tenantLocale(), digits).format(n)
+  }
 }

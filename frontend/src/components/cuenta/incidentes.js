@@ -1,3 +1,5 @@
+import { tenantLocale } from '@/utils/tenantFormat'
+
 // A Muelle outage on this site, as its owner was told by mail (capability
 // «incidents», Boat tenant_portal.my_incidents through miplan.call): open ones,
 // and those fixed in the last 24 h. Boat writes the title and the detail in
@@ -5,7 +7,6 @@
 // are read here, never anything else Boat may add. Times come in the site's
 // zone (ISO 8601 with its offset), so the clock shown is the site's in any
 // browser. Pure.
-import { LOCALE } from '@/utils/display'
 
 const t = (text, replace) => __(text, replace, 'Cuenta')
 
@@ -64,7 +65,7 @@ export function sinceText(value, now = new Date()) {
   const one = clock.hour === 1
   if (sameSiteDay(clock, now))
     return one ? t('Since 1:{0}', [minutes]) : t('Since {0}', [time])
-  const day = new Intl.DateTimeFormat(LOCALE, {
+  const day = new Intl.DateTimeFormat(tenantLocale(), {
     day: 'numeric',
     month: 'long',
     timeZone: 'UTC',

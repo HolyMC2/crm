@@ -3,16 +3,16 @@
 // page renders what these return. Meter math keeps Mi plan's meters.js rules:
 // allowance 0 is «sin límite», a capped meter warns from 85 %.
 import {
-  LOCALE,
   dayDiff,
   formatDate,
   formatDateTime,
   formatMoney,
   parseServerDate,
 } from '@/utils/display'
+import { tenantLocale } from '@/utils/tenantFormat'
+import { BILLING_CURRENCY } from './billingCurrency'
 
 const t = (text, replace) => __(text, replace, 'Cuenta')
-const MXN = 'MXN'
 
 // Boat's site status is a key; the owner never reads it raw. Colour only
 // where the owner has something to do: an active site is grey.
@@ -47,11 +47,11 @@ export function planName(plan) {
   return plan ? PLAN_NAMES[norm(plan)] || String(plan) : ''
 }
 
-export const money = (value) => formatMoney(value || 0, MXN)
+export const money = (value) => formatMoney(value || 0, BILLING_CURRENCY)
 const num = (value) =>
   typeof value === 'number' ? value : parseFloat(value) || 0
 const int = (value) =>
-  new Intl.NumberFormat(LOCALE).format(Math.round(value || 0))
+  new Intl.NumberFormat(tenantLocale()).format(Math.round(value || 0))
 const plural = (n, one, many) => (n === 1 ? t(one) : t(many, [n]))
 
 /** Plan, trial and next charge, from the bootstrap's site and billing meter. */
@@ -563,7 +563,7 @@ export function periodRange(start, end) {
   const from = dayOf(start)
   const to = dayOf(end)
   if (!from || !to) return ''
-  const format = new Intl.DateTimeFormat(LOCALE, {
+  const format = new Intl.DateTimeFormat(tenantLocale(), {
     day: 'numeric',
     month: 'long',
   })

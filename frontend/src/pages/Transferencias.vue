@@ -392,6 +392,7 @@ import {
 } from '@/components/dinero/transferencias'
 import { proofsApi, proofsAvailable } from '@/components/doco/inbox/proofs'
 import { depositosApi } from '@/components/dinero/depositos'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const RevisarTransferenciaSheet = defineAsyncComponent(
   () => import('@/components/dinero/RevisarTransferenciaSheet.vue'),
@@ -456,7 +457,7 @@ const chips = computed(() =>
   ),
 )
 const grupos = computed(() => porDia(data.value?.filas || []))
-const fmt = (amount) => money(amount, data.value?.currency || 'MXN')
+const fmt = (amount) => money(amount, data.value?.currency || tenantCurrency())
 const unaCuenta = computed(() => (setup.value?.cuentas?.length || 0) <= 1)
 
 const emptyTitle = computed(() =>

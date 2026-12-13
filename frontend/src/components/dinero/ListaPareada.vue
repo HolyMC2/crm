@@ -124,6 +124,7 @@ import { computed, ref } from 'vue'
 import { Button } from 'frappe-ui'
 import { money } from '@/components/bancos/bancos'
 import { countText } from '@/components/dinero/porExplicar'
+import { tenantCurrency, tenantLocale } from '@/utils/tenantFormat'
 
 const SHOWN = 5
 
@@ -135,7 +136,7 @@ const props = defineProps({
   done: { type: Array, default: () => [] },
   /** The last tap: {text, problem, canUndo, busy}. */
   result: { type: Object, default: () => ({}) },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
   canAct: { type: Boolean, default: false },
   busy: { type: Boolean, default: false },
 })
@@ -193,7 +194,7 @@ function pairText(r) {
 function dayText(day) {
   if (!day) return ''
   return new Date(`${String(day).slice(0, 10)}T12:00:00`).toLocaleDateString(
-    'es-MX',
+    tenantLocale(),
     { day: 'numeric', month: 'short' },
   )
 }

@@ -1,5 +1,5 @@
 import { call } from 'frappe-ui'
-import { LOCALE } from '@/utils/display'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 // Deudas y plan de pago (crm docs/DINERO_EN_ORDEN.md §3b-§3c). Server:
 // doco.workspaces.deudas (doco/docoutils/books/deudas.py, plan_pago.py).
@@ -18,7 +18,7 @@ export function deudasApi(method, args = {}) {
 export function monthLabel(iso) {
   if (!iso) return ''
   const [year, month] = String(iso).split('-').map(Number)
-  const name = new Intl.DateTimeFormat(LOCALE, { month: 'short' })
+  const name = new Intl.DateTimeFormat(tenantLocale(), { month: 'short' })
     .format(new Date(year, month - 1, 15))
     .replace('.', '')
   return `${name} ${year}`

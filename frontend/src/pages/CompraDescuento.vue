@@ -571,6 +571,7 @@ import {
   suggestedTitle,
   whoText,
 } from '@/composables/useDescuentos'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   name: { type: String, default: 'nuevo' },
@@ -599,7 +600,7 @@ let pending = null
 // The discount this page saved, so the way back can say so.
 let saved = ''
 
-const currency = computed(() => rule.value?.currency || 'MXN')
+const currency = computed(() => rule.value?.currency || tenantCurrency())
 const symbol = computed(() => currencySymbol(currency.value))
 const readOnly = computed(
   () => !canWrite.value || (rule.value && !rule.value.editable),

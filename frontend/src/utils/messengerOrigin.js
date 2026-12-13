@@ -4,6 +4,7 @@
 // meta_auto); this only words it.
 
 import { span } from '@/utils/atencion'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 const WINDOW_MS = 24 * 3600 * 1000
 const HUMAN_AGENT_MS = 7 * 24 * 3600 * 1000
@@ -111,7 +112,7 @@ export function windowFromServer(w, now = Date.now(), channel = 'messenger') {
 }
 
 function clock(ms) {
-  return new Date(ms).toLocaleString('es-MX', {
+  return new Date(ms).toLocaleString(tenantLocale(), {
     day: 'numeric',
     month: 'short',
     hour: 'numeric',

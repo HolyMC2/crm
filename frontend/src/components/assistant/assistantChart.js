@@ -3,6 +3,7 @@
 // bubble draws the same contract with frappe-charts (doco
 // public/js/assistant_answers.js `normalizeChart`); the shell reads it here.
 import { formatMoney, formatMoneyCompact } from '@/utils/display'
+import { tenantCurrency, tenantLocale } from '@/utils/tenantFormat'
 
 const KINDS = new Set(['line', 'bar', 'stacked', 'donut'])
 const FORMATS = new Set(['money', 'int', 'pct', 'num'])
@@ -38,7 +39,7 @@ export function chartOf(answer) {
     labels,
     series,
     format: FORMATS.has(raw.format) ? raw.format : 'num',
-    currency: answer.spec?.currency || 'MXN',
+    currency: answer.spec?.currency || tenantCurrency(),
   }
 }
 
@@ -47,10 +48,10 @@ export function formatValue(value, chart) {
   const n = Number(value)
   if (chart.format === 'money') return formatMoney(n, chart.currency)
   if (chart.format === 'int')
-    return n.toLocaleString('es-MX', { maximumFractionDigits: 0 })
+    return n.toLocaleString(tenantLocale(), { maximumFractionDigits: 0 })
   if (chart.format === 'pct')
-    return `${n.toLocaleString('es-MX', { maximumFractionDigits: 1 })} %`
-  return n.toLocaleString('es-MX', { maximumFractionDigits: 2 })
+    return `${n.toLocaleString(tenantLocale(), { maximumFractionDigits: 1 })} %`
+  return n.toLocaleString(tenantLocale(), { maximumFractionDigits: 2 })
 }
 
 /** An axis tick: money short («$12.5 mil»), the rest as printed. */
@@ -60,24 +61,18 @@ function formatTick(value, chart) {
     : formatValue(value, chart)
 }
 
-const DAY = new Intl.DateTimeFormat('es-MX', {
-  day: 'numeric',
-  month: 'short',
-  timeZone: 'UTC',
-})
-const MONTH = new Intl.DateTimeFormat('es-MX', {
-  month: 'short',
-  year: 'numeric',
-  timeZone: 'UTC',
-})
+const DAY = { day: 'numeric', month: 'short', timeZone: 'UTC' }
+const MONTH = { month: 'short', year: 'numeric', timeZone: 'UTC' }
+const dated = (options, date) =>
+  new Intl.DateTimeFormat(tenantLocale(), options).format(date)
 
 /** A label as the worker reads it: «5 oct», «oct 2026»; any other label as is. */
 export function formatLabel(label) {
   const text = String(label)
   if (/^\d{4}-\d{2}-\d{2}$/.test(text))
-    return DAY.format(new Date(`${text}T00:00:00Z`))
+    return dated(DAY, new Date(`${text}T00:00:00Z`))
   if (/^\d{4}-\d{2}$/.test(text))
-    return MONTH.format(new Date(`${text}-01T00:00:00Z`))
+    return dated(MONTH, new Date(`${text}-01T00:00:00Z`))
   return text
 }
 

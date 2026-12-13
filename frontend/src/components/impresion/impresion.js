@@ -3,6 +3,7 @@
 // the pages and the unit test read the same rules.
 import { kindLabel } from '@/utils/display'
 import { matchTokens } from '@/vendor/muelle-shell/contracts/search'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 /** How a format is built (server `kind_of`), in the owner's words. */
 export const KIND_LABELS = Object.freeze({
@@ -122,7 +123,7 @@ export function formatChips(formats = [], current = '') {
 /** The iframe document for a rendered format: printview's stylesheet, the format's style, the body. */
 export function previewDocument({ html, style, css } = {}) {
   const link = css ? `<link rel="stylesheet" href="${escapeAttr(css)}">` : ''
-  return `<!DOCTYPE html><html lang="es-MX"><head><meta charset="utf-8">${link}<style>${
+  return `<!DOCTYPE html><html lang="${escapeAttr(tenantLocale() || '')}"><head><meta charset="utf-8">${link}<style>${
     style || ''
   }</style><style>html,body{margin:0;background:#fff}body{width:max-content;min-width:240px}.print-format-gutter{margin:0!important;padding:0!important;background:#fff!important}.print-format{margin:0!important;box-shadow:none!important;min-height:0!important}.action-banner,.print-hide{display:none!important}</style></head><body><div class="print-format-gutter"><div class="print-format">${
     html || ''

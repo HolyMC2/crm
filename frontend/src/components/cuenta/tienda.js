@@ -4,14 +4,16 @@
 // portal_store._store_options_core). Pure. Prices include IVA.
 import { formatMoney } from '@/utils/display'
 import { shortDay } from './salud'
+import { BILLING_CURRENCY } from './billingCurrency'
 
 const t = (text, replace) => __(text, replace, 'Cuenta')
-const MXN = 'MXN'
 
 /** «$499» for a whole amount, «$12.50» otherwise. */
 export function price(value) {
   const n = Number(value) || 0
-  return formatMoney(n, MXN, { decimals: Number.isInteger(n) ? 0 : 2 })
+  return formatMoney(n, BILLING_CURRENCY, {
+    decimals: Number.isInteger(n) ? 0 : 2,
+  })
 }
 
 const norm = (text) =>

@@ -11,6 +11,7 @@ import {
   statusTone,
 } from '@/utils/display'
 import { docStatus, titleOf } from './_generic'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 /** Today as YYYY-MM-DD on the worker's clock (never toISOString: UTC breaks evenings). */
 export function localToday(now = new Date()) {
@@ -71,7 +72,7 @@ export function purchaseRow(row, doctype, { line = '', tone = '' } = {}) {
     subtitleTone: tone,
     meta:
       row.amount != null && row.amount !== ''
-        ? formatMoney(row.amount, row.currency || 'MXN')
+        ? formatMoney(row.amount, row.currency || tenantCurrency())
         : '',
     status,
     tone: statusTone(status),

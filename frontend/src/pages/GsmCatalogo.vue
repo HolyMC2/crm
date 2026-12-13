@@ -350,6 +350,7 @@ import {
   stateChip,
   viewTitle,
 } from '@/composables/useGsmCatalogo'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const PAGE = 100
 const route = useRoute()
@@ -364,7 +365,7 @@ const searchOpen = ref(Boolean(search.value))
 const rows = ref([])
 const counts = ref({})
 const groups = ref([])
-const currency = ref('MXN')
+const currency = ref(tenantCurrency())
 const markupDefault = ref(0)
 const page = ref(1)
 const pages = ref(1)
@@ -447,7 +448,7 @@ async function load({ more = false } = {}) {
     pages.value = result.pages
     counts.value = result.counts || {}
     groups.value = result.groups || []
-    currency.value = result.currency || 'MXN'
+    currency.value = result.currency || tenantCurrency()
     markupDefault.value = Number(result.markup_pct) || 0
     if (!more) picked.value = new Set()
     loaded.value = true

@@ -239,7 +239,7 @@
             :name="name"
             :activity="record.activity"
             :noun="noun"
-            :currency="record.header.currency || 'MXN'"
+            :currency="record.header.currency || tenantCurrency()"
             :title="view?.title || scopeTitle"
             :curate="profile.printFormats || null"
             :can-attach="!!record.actions?.attach?.allowed"
@@ -456,6 +456,7 @@ import {
   uploadAttachment,
 } from '@/documentos/tools'
 import { feminineNoun, formatDue, kindLabel } from '@/utils/display'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const CommentSheet = defineAsyncComponent(
   () => import('@/components/documentos/CommentSheet.vue'),
@@ -547,7 +548,9 @@ const denied = ref(false)
 const view = computed(() =>
   record.value && profile.value ? profile.value.header(record.value) : null,
 )
-const currency = computed(() => record.value?.header?.currency || 'MXN')
+const currency = computed(
+  () => record.value?.header?.currency || tenantCurrency(),
+)
 const sections = computed(() => profile.value?.sections || [])
 const mainSections = computed(() =>
   sections.value.filter((key) => ['items', 'totals', 'datos'].includes(key)),

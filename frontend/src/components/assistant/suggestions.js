@@ -1,8 +1,10 @@
+import { tenantCurrency, tenantLocale } from '@/utils/tenantFormat'
+
 // Door 2 of «Pregúntale a Muelle»: the one «Sugerencia» a screen may show.
 // Each rule needs a concrete reason quoted from data the screen already has
 // (or one cheap read), and has one verb. No reason, no suggestion.
 
-function day(iso, locale = 'es-MX') {
+function day(iso, locale = tenantLocale()) {
   const match = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(iso || ''))
   if (!match) return ''
   const date = new Date(Date.UTC(+match[1], +match[2] - 1, +match[3], 12))
@@ -13,15 +15,19 @@ function day(iso, locale = 'es-MX') {
   }).format(date)
 }
 
-export function money(value, currency = 'MXN', locale = 'es-MX') {
+export function money(
+  value,
+  currency = tenantCurrency(),
+  locale = tenantLocale(),
+) {
   try {
     return new Intl.NumberFormat(locale, {
       style: 'currency',
-      currency: currency || 'MXN',
+      currency: currency || tenantCurrency(),
       maximumFractionDigits: Number(value) % 1 ? 2 : 0,
     }).format(Number(value) || 0)
   } catch {
-    return `$${Number(value) || 0}`
+    return String(Number(value) || 0)
   }
 }
 

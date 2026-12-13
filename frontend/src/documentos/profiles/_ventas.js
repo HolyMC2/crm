@@ -3,6 +3,7 @@
 // «¿De dónde vino?») and the curated print formats.
 import { formatDate, formatQty, formatMoney } from '@/utils/display'
 import { titleOf } from './_generic'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 /** «Concha, 2 pzas y 3 más» from `row.items` (rows asked with `_items`). */
 export function itemsLine(row) {
@@ -31,7 +32,7 @@ export function ventaRow(row, doctype, { when, tone = '', statusWords } = {}) {
     title,
     subtitle: supportLine(row, when ?? formatDate(row.date)),
     subtitleTone: tone,
-    meta: formatMoney(row.amount, row.currency || 'MXN'),
+    meta: formatMoney(row.amount, row.currency || tenantCurrency()),
     avatar: title,
     ...(statusWords ? { statusLabel: statusWords } : {}),
   }

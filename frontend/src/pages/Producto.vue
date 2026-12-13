@@ -1261,7 +1261,7 @@
                 :stock="data.stock.rows || []"
                 :reorder="minimos ? reorderStores : []"
                 :purchase="action('purchase')"
-                :currency="defaultPrice?.currency || 'MXN'"
+                :currency="defaultPrice?.currency || tenantCurrency()"
                 @reorder="reorder"
               />
 
@@ -2152,6 +2152,7 @@ import LucideTag from '~icons/lucide/tag'
 import LucideBriefcase from '~icons/lucide/briefcase'
 import LucideRepeat from '~icons/lucide/repeat'
 import LucideHash from '~icons/lucide/hash'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 // The product's pendientes (Shell D8), loaded only when the page shows them.
 const RecordPendientes = defineAsyncComponent(

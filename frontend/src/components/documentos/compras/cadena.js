@@ -1,3 +1,5 @@
+import { tenantLocale } from '@/utils/tenantFormat'
+
 // The purchase chain in words (Shell SPEC §6 DD6/DD7), from
 // crm.api.documentos_compras.cadena: one step per document in chain order,
 // and the next step that has not happened yet.
@@ -84,7 +86,7 @@ export function pendingStep(data) {
   return NEXT[last.key] || null
 }
 
-const n = (value) => Number(value || 0).toLocaleString('es-MX')
+const n = (value) => Number(value || 0).toLocaleString(tenantLocale())
 
 /** The lines of a bill's order / receipt / bill match that differ, in words: «Pantalla X: pedido 2, recibido 2, facturado 3 · se facturó 1 más de lo recibido». */
 export function matchWords(match) {

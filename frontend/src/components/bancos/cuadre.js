@@ -1,6 +1,7 @@
 import { call } from 'frappe-ui'
-import { LOCALE, formatDate } from '@/utils/display'
+import { formatDate } from '@/utils/display'
 import { money, signedMoney } from './bancos'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 // Cuadre (Shell DD19): does an account's books agree with its bank, and why
 // not. Server: crm/api/bancos_cuadre.py (the arithmetic is crm/bancos_cuadre.py).
@@ -26,7 +27,7 @@ export function monthsText(keys = [], now = new Date()) {
     const [year, month] = key.split('-').map(Number)
     return {
       year,
-      name: new Intl.DateTimeFormat(LOCALE, { month: 'long' }).format(
+      name: new Intl.DateTimeFormat(tenantLocale(), { month: 'long' }).format(
         new Date(year, month - 1, 15),
       ),
     }

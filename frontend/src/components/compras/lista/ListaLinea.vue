@@ -435,6 +435,7 @@ import {
 } from '@/utils/listaPrecios'
 import ListaHistoria from './ListaHistoria.vue'
 import ListaStepper from './ListaStepper.vue'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -442,7 +443,7 @@ const props = defineProps({
   row: { type: Object, default: null },
   owner: { type: Boolean, default: false },
   costVisible: { type: Boolean, default: false },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
   supplier: { type: String, default: '' },
   photoBusy: { type: Boolean, default: false },
   linking: { type: Boolean, default: false },

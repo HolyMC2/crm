@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { callError, errorGuard, errorKind } from '@/utils/contactos'
 import { looksLikeId } from '@/utils/display'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 // Archivos («Bandeja de comprobantes»): one intake queue over Doco evidence.
 // Pure helpers live here so the page, the record panel and tests share them.
@@ -731,7 +732,7 @@ export function issuerName(text) {
 }
 
 /** The title a worker reads for a file. */
-export function displayTitle(item, locale = 'es-MX') {
+export function displayTitle(item, locale = tenantLocale()) {
   const raw = String(item?.title || '').trim()
   // A CFDI arrives named «{UUID}.xml»: the ID test runs on the stem.
   const stem = raw.replace(/\.[a-z0-9]{2,5}$/i, '')

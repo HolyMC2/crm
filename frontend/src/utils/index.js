@@ -7,6 +7,7 @@ import DOMPurify from 'dompurify'
 import { toast, dayjsLocal, dayjs, getConfig } from 'frappe-ui'
 import Icon from '@/components/Icon.vue'
 import { h } from 'vue'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 export function formatTime(seconds) {
   const days = Math.floor(seconds / (3600 * 24))
@@ -105,7 +106,7 @@ export function formatDateTime(date) {
   // shown next to relative time so the team sees exactly when things happened.
   // es-MX, not dayjs's English «15 Oct, 10:32 am» (the thread bubbles showed it).
   return date
-    ? new Intl.DateTimeFormat('es-MX', {
+    ? new Intl.DateTimeFormat(tenantLocale(), {
         day: 'numeric',
         month: 'short',
         hour: 'numeric',

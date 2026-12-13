@@ -436,6 +436,7 @@ import { useRouter } from 'vue-router'
 import { sessionStore } from '@/stores/session'
 import SocialCaptureHealth from '@/components/SocialCaptureHealth.vue'
 import { inquiryError, requestGate } from '@/utils/inquiries'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 const TYPE_EMOJI = {
   Comentario: '💬',
@@ -499,7 +500,10 @@ function relTime(dt) {
   if (hrs < 24) return __('hace {0} h', [hrs])
   const days = Math.floor(hrs / 24)
   if (days < 7) return __('hace {0} d', [days])
-  return d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })
+  return d.toLocaleDateString(tenantLocale(), {
+    day: 'numeric',
+    month: 'short',
+  })
 }
 
 // ── shop selector (managers get every branch + "Todas"; an employee is auto-pinned) ──

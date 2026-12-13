@@ -1,5 +1,6 @@
 import { call } from 'frappe-ui'
 import { formatMoney, relativeTime, parseServerDate } from '@/utils/display'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 // Avisos del banco: the phone's bank apps and the bank's alert mails feed the
 // accounts at the moment; the statement confirms them later. Server:
@@ -83,7 +84,7 @@ export function cuentaLine(c, apps = {}) {
 }
 
 /** «Cargo $45.00 · CAFETERIA» or the notice's own text when it was not read. */
-export function avisoLine(a, currency = 'MXN') {
+export function avisoLine(a, currency = tenantCurrency()) {
   if (!a) return ''
   if (a.tipo && Number(a.importe)) {
     const who = a.contraparte ? ` · ${a.contraparte}` : ''

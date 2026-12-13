@@ -171,6 +171,7 @@ import { moduleEnabled } from '@/vendor/muelle-shell/contracts'
 import { hasApp } from '@/utils/crmCapabilities'
 import { formatMoney } from '@/utils/display'
 import InventarioMovimientos from './InventarioMovimientos.vue'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 const route = useRoute()
 const router = useRouter()
@@ -347,9 +348,9 @@ async function loadStats() {
 /** «12 productos · 340 piezas» (a store with nothing says so). */
 function storeLine(store) {
   if (!store.items) return 'Sin existencias'
-  const products = `${store.items.toLocaleString('es-MX')} ${store.items === 1 ? 'producto' : 'productos'}`
+  const products = `${store.items.toLocaleString(tenantLocale())} ${store.items === 1 ? 'producto' : 'productos'}`
   const units = Number(store.units) || 0
-  return `${products} · ${units.toLocaleString('es-MX')} ${units === 1 ? 'pieza' : 'piezas'}`
+  return `${products} · ${units.toLocaleString(tenantLocale())} ${units === 1 ? 'pieza' : 'piezas'}`
 }
 
 async function loadStores() {

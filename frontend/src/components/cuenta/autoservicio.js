@@ -5,8 +5,10 @@
 // page stays as it was. Boat refuses in one shape, {ok: false, reason,
 // message, next}: the block says Boat's sentence and offers the next step.
 // Pure.
-import { LOCALE, formatMoney, parseServerDate } from '@/utils/display'
+import { formatMoney, parseServerDate } from '@/utils/display'
 import { errorText } from '@/utils/errorText'
+import { tenantLocale } from '@/utils/tenantFormat'
+import { BILLING_CURRENCY } from './billingCurrency'
 
 const t = (text, replace) => __(text, replace, 'Cuenta')
 
@@ -16,13 +18,14 @@ export function capable(data, name) {
 }
 
 /** An amount Boat quoted, as the owner reads it: «$99.00». */
-export const money = (value) => formatMoney(Number(value) || 0, 'MXN')
+export const money = (value) =>
+  formatMoney(Number(value) || 0, BILLING_CURRENCY)
 
 /** «30 de noviembre», with the year when it is not this one; '' when unknown. */
 export function longDate(value, now = new Date()) {
   const date = parseServerDate(value)
   if (!date) return ''
-  return new Intl.DateTimeFormat(LOCALE, {
+  return new Intl.DateTimeFormat(tenantLocale(), {
     day: 'numeric',
     month: 'long',
     ...(date.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}),

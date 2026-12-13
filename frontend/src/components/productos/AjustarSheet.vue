@@ -177,6 +177,7 @@ import { BottomSheet, ListRow } from '@/components/ui'
 import RadioDot from '@/components/documentos/RadioDot.vue'
 import { docApi, errorText } from '@/documentos/api'
 import { ajusteComment, AJUSTE_REASONS, parseQty } from './ajustar'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 const open = defineModel('open', { type: Boolean, default: false })
 const props = defineProps({
@@ -237,9 +238,9 @@ function round(n) {
 }
 
 function amount(n) {
-  return new Intl.NumberFormat('es-MX', { maximumFractionDigits: 3 }).format(
-    Number(n) || 0,
-  )
+  return new Intl.NumberFormat(tenantLocale(), {
+    maximumFractionDigits: 3,
+  }).format(Number(n) || 0)
 }
 
 function step(delta) {

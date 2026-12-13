@@ -33,6 +33,7 @@ import {
 } from '@/utils/paletteReach'
 import { calculate } from '@/utils/paletteCalc'
 import { conteosDoorNow } from '@/components/inventario/conteosDoor'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 /** One palette row for a found document: party first, kind · number · date as the line. */
 export function documentItem(row, boot) {
@@ -48,7 +49,7 @@ export function documentItem(row, boot) {
       row.name,
       row.status ? statusLabel(row.status) : '',
       row.amount != null
-        ? formatMoney(row.amount, row.currency || 'MXN')
+        ? formatMoney(row.amount, row.currency || tenantCurrency())
         : formatDate(row.date),
     ]
       .filter(Boolean)

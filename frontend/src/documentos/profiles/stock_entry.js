@@ -12,6 +12,7 @@ import {
   storeName,
   titleOf,
 } from './_generic'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 // ERPNext's purpose → [the worker's word, which store it names, icon].
 // `in` names where it arrived, `out` where it left, `move` both («A → B»).
@@ -91,7 +92,7 @@ const unusualState = (state) =>
   state.status === 'Submitted' ? '' : state.statusLabel
 
 const amountOf = (value, currency) =>
-  Number(value) > 0 ? formatMoney(value, currency || 'MXN') : ''
+  Number(value) > 0 ? formatMoney(value, currency || tenantCurrency()) : ''
 
 export default {
   fields: [

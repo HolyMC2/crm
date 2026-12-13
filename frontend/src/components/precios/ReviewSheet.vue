@@ -183,6 +183,7 @@ import { RouterLink } from 'vue-router'
 import { BottomSheet } from '@/components/ui'
 import { money, pendingLine } from '@/composables/usePrecios'
 import { priceListLabel } from '@/utils/priceList'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -192,7 +193,7 @@ const props = defineProps({
   kept: { type: Array, default: () => [] },
   /** Names of the drafts on lists the worker cannot write. */
   blocked: { type: Array, default: () => [] },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
   saving: { type: Boolean, default: false },
   problem: { type: Object, default: null },
   outcome: { type: Object, default: null },

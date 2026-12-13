@@ -6,15 +6,17 @@
 // total; nothing here computes money. Only the fields named here are read,
 // never a folio, a key or a login. Times come in the site's zone (ISO 8601
 // with its offset), so a date is the site's in any browser. Pure.
-import { LOCALE, formatMoney } from '@/utils/display'
+import { formatMoney } from '@/utils/display'
 import { longDate } from './autoservicio'
 import { periodRange } from './cuenta'
 import { cfdiKinds, monthTitle, zeroAmount } from './facturacion'
 import { siteClock } from './incidentes'
+import { tenantLocale } from '@/utils/tenantFormat'
+import { BILLING_CURRENCY } from './billingCurrency'
 
 const t = (text, replace) => __(text, replace, 'Cuenta')
 const num = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0)
-const money = (value) => formatMoney(Math.abs(num(value)), 'MXN')
+const money = (value) => formatMoney(Math.abs(num(value)), BILLING_CURRENCY)
 const minus = (value) => `−${money(value)}`
 const text = (value) => (typeof value === 'string' ? value.trim() : '')
 const OVERDUE = ['Overdue', 'Failed']
@@ -34,7 +36,9 @@ export function siteWhen(value, now = new Date()) {
 }
 
 const count = (value) =>
-  new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 }).format(value)
+  new Intl.NumberFormat(tenantLocale(), { maximumFractionDigits: 2 }).format(
+    value,
+  )
 
 function lineRow(line, index) {
   const quantity = Number(line.quantity)

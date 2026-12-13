@@ -115,10 +115,11 @@ import {
   targetLabel,
 } from '@/composables/fidelidad'
 import { shownLabel } from './clientes'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   offers: { type: Array, default: () => [] },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
   /** A table row per promotion (a wide column); list rows otherwise. */
   table: { type: Boolean, default: false },
 })

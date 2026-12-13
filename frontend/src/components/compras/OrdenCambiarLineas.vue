@@ -127,12 +127,13 @@ import {
   qty,
   rowPrice,
 } from '@/composables/useCompras'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
   // Every line of the purchase as the service reads them (`order().rows`).
   rows: { type: Array, default: () => [] },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
   busy: { type: Boolean, default: false },
   error: { type: String, default: '' },
 })

@@ -102,13 +102,14 @@ import { Button } from 'frappe-ui'
 import { Field, Segmented, StatusChip } from '@/components/ui'
 import { errorText } from './bancos'
 import { avisoLine, avisoOrigen, avisosApi, estadoWord } from './avisos'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   aviso: { type: Object, required: true },
   company: { type: String, required: true },
   /** [{ value: bank_account, label }] of the accounts that receive notices. */
   cuentas: { type: Array, default: () => [] },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
 })
 const emit = defineEmits(['done'])
 const TIPOS = [

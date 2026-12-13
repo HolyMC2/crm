@@ -3,10 +3,11 @@
 // Ventas' Profile and Preferences settings make (frappe.client on User,
 // crm.api.user.change_password, the timezone list), on phone-first screens.
 import { call, frappeRequest } from 'frappe-ui'
-import { LOCALE } from '@/utils/display'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 const t = (text, replace) => __(text, replace, 'Perfil')
-const capital = (text) => text.replace(/^./, (c) => c.toLocaleUpperCase(LOCALE))
+const capital = (text) =>
+  text.replace(/^./, (c) => c.toLocaleUpperCase(tenantLocale()))
 
 export function loadProfile(user) {
   return call('frappe.client.get', { doctype: 'User', name: user })
@@ -152,7 +153,7 @@ export async function loadTimezones() {
 function genericName(zone, now) {
   try {
     return (
-      new Intl.DateTimeFormat(LOCALE, {
+      new Intl.DateTimeFormat(tenantLocale(), {
         timeZone: zone,
         timeZoneName: 'longGeneric',
       })
@@ -179,7 +180,7 @@ const CITIES_ES = {
 export function zoneLabel(zone, now = new Date()) {
   if (!zone) return ''
   const city =
-    (LOCALE.startsWith('es') && CITIES_ES[zone]) ||
+    (tenantLocale().startsWith('es') && CITIES_ES[zone]) ||
     String(zone).split('/').pop().replace(/_/g, ' ')
   const name = genericName(zone, now)
   return name && name !== city ? `${capital(name)} (${city})` : city
@@ -198,7 +199,7 @@ export function timezoneGroups(zones, { shop = '', mine = '', now } = {}) {
     row.value === shop ||
     row.value === mine ||
     (Boolean(shopClock) && row.clock === shopClock)
-  const byLabel = (a, b) => a.label.localeCompare(b.label, LOCALE)
+  const byLabel = (a, b) => a.label.localeCompare(b.label, tenantLocale())
   const strip = ({ value, label }) => ({ value, label })
   return {
     suggested: rows.filter(near).sort(byLabel).map(strip),
@@ -213,7 +214,9 @@ export function timezoneGroups(zones, { shop = '', mine = '', now } = {}) {
 export function languageLabel(code) {
   if (!code) return ''
   try {
-    const name = new Intl.DisplayNames(LOCALE, { type: 'language' }).of(code)
+    const name = new Intl.DisplayNames(tenantLocale(), { type: 'language' }).of(
+      code,
+    )
     if (name && name !== code) return capital(name)
   } catch {
     // an id Intl does not know

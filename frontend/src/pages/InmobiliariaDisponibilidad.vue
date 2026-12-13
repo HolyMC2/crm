@@ -276,6 +276,7 @@ import {
 import { useLiveList } from '@/composables/liveList'
 import { matchTokens } from '@/vendor/muelle-shell/contracts/search'
 import { formatDate, formatMoneyCompact } from '@/utils/display'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const route = useRoute()
 const router = useRouter()
@@ -416,7 +417,7 @@ function roomsText(u) {
 function unitPrice(u) {
   if (u.precio_corto) return u.precio_corto
   if (u.precio_renta)
-    return `${formatMoneyCompact(u.precio_renta, u.currency || 'MXN')}/mes`
+    return `${formatMoneyCompact(u.precio_renta, u.currency || tenantCurrency())}/mes`
   return ''
 }
 // What a screen reader (and the tooltip) says of a tile: all of the row.

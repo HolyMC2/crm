@@ -1541,6 +1541,7 @@ import {
   storiesToAsk,
   viewerName,
 } from '@/utils/listaVivo'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const ListaLinea = defineAsyncComponent(
   () => import('@/components/compras/lista/ListaLinea.vue'),
@@ -1614,7 +1615,7 @@ const canOrder = computed(() => Boolean(data.value?.can_order))
 const currency = computed(() => {
   for (const s of data.value?.sections || [])
     for (const l of s.lines) if (l.currency) return l.currency
-  return 'MXN'
+  return tenantCurrency()
 })
 const title = computed(
   () =>

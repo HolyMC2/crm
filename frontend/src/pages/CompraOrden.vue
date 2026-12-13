@@ -654,7 +654,7 @@
             <OrdenMasDatos
               :values="moreForm"
               :company="form.company"
-              :currency="doc.currency || 'MXN'"
+              :currency="doc.currency || tenantCurrency()"
               :order-rules="isNew ? [] : doc.order_rules || []"
               :can-ignore="
                 isNew
@@ -812,7 +812,7 @@
             v-if="!isNew && !editing && kit.record.value?.totals"
             :totals="kit.record.value.totals"
             :taxes="kit.record.value.taxes"
-            :currency="doc.currency || 'MXN'"
+            :currency="doc.currency || tenantCurrency()"
             :docstatus="Number(doc.docstatus)"
           />
 
@@ -862,7 +862,7 @@
             v-if="!isNew && !editing && kit.record.value?.fields?.length"
             :fields="kit.record.value.fields"
             :hide="DATOS_SHOWN"
-            :currency="doc.currency || 'MXN'"
+            :currency="doc.currency || tenantCurrency()"
             :boot="shellBoot"
           />
         </div>
@@ -882,7 +882,7 @@
           <OrdenDescuentos
             :discounts="data.discounts || {}"
             :supplier="doc.supplier || ''"
-            :currency="doc.currency || 'MXN'"
+            :currency="doc.currency || tenantCurrency()"
             :return-to="returnHere"
           />
 
@@ -1016,7 +1016,7 @@
       v-if="!isNew"
       v-model:open="linesOpen"
       :rows="rows"
-      :currency="doc.currency || 'MXN'"
+      :currency="doc.currency || tenantCurrency()"
       :busy="busy"
       :error="sheetError"
       @save="saveLines"
@@ -1142,6 +1142,7 @@ import {
   statusLabel,
 } from '@/composables/useCompras'
 import LucideTrash2 from '~icons/lucide/trash-2'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({ name: { type: String, default: '' } })
 const route = useRoute()

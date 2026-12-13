@@ -123,7 +123,7 @@
               :meta="
                 account.balance === null
                   ? ''
-                  : money(account.balance, account.currency || 'MXN')
+                  : money(account.balance, account.currency || tenantCurrency())
               "
               :icon="
                 account.type === 'Credit Card'
@@ -176,7 +176,7 @@
                 class="num whitespace-nowrap text-base font-semibold"
                 :class="amountTone(row.amount)"
               >
-                {{ signedMoney(row.amount, row.currency || 'MXN') }}
+                {{ signedMoney(row.amount, row.currency || tenantCurrency()) }}
               </p>
             </div>
             <p v-if="row.reason" class="mt-1 text-sm text-ink-amber-8">
@@ -226,6 +226,7 @@ import {
   syncfyAccountTitle,
   waitingText,
 } from './conectados'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   /** The Syncfy Connection's name (its credential id), from the route. */

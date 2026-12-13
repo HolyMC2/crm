@@ -4,8 +4,9 @@
 // before set_storage applies it. More space applies today; less waits for the
 // period's end. Every figure and price is Boat's: this module only reads it
 // back. Pure.
-import { LOCALE, dayDiff, parseServerDate } from '@/utils/display'
+import { dayDiff, parseServerDate } from '@/utils/display'
 import { longDate, money } from './autoservicio'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 const t = (text, replace) => __(text, replace, 'Cuenta')
 const num = (value) =>
@@ -13,7 +14,7 @@ const num = (value) =>
 
 /** «4.2», «15»: one decimal at most, as the meters show it. */
 export const gb = (value) =>
-  new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 }).format(
+  new Intl.NumberFormat(tenantLocale(), { maximumFractionDigits: 1 }).format(
     Number(value) || 0,
   )
 

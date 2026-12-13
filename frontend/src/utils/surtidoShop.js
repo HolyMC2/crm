@@ -3,6 +3,7 @@
 // its tests: search (words, or a /pattern/), categories, the shop's own history,
 // similar products, the cart's totals and the price minimums it falls short of.
 import { matchTokens } from '@/vendor/muelle-shell/contracts/search'
+import { formatCurrency } from '@/utils/tenantFormat'
 
 /** What a row is searched by: its name, model, code, category and printed marks. */
 const hay = (row) =>
@@ -196,12 +197,7 @@ export const cartFromPlan = (plan) =>
     (plan?.lines || []).map((l) => [l.line, Number(l.qty) || 1]),
   )
 
-const fmt = (n) =>
-  Number(n || 0).toLocaleString(undefined, {
-    style: 'currency',
-    currency: 'MXN',
-    maximumFractionDigits: 0,
-  })
+const fmt = (n) => formatCurrency(Number(n || 0), undefined, { decimals: 0 })
 
 /** The margin selling at `selling` what costs `price`, as a whole percent, or null. */
 export const marginOf = (price, selling) =>

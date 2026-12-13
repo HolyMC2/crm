@@ -13,6 +13,7 @@ import {
   decodeImage,
   fitWithin,
 } from '@/components/ui/imageFiles'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 // «Capturar documento»: a worker drops a quote, invoice, ticket or transfer
 // receipt; the books capture pipeline reads it and the shell review turns it
@@ -307,10 +308,10 @@ export function totalsSummary(totals) {
     difference: document ? round2(document - sum) : null,
     matches: t.matches === true ? true : t.matches === false ? false : null,
     verdict,
-    currency: t.currency || 'MXN',
+    currency: t.currency || tenantCurrency(),
     draft: t.draft === null || t.draft === undefined ? null : round2(t.draft),
     // a dollar document may become a peso draft: the draft says its own
-    draftCurrency: t.draft_currency || t.currency || 'MXN',
+    draftCurrency: t.draft_currency || t.currency || tenantCurrency(),
   }
 }
 

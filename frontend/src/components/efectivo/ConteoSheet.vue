@@ -208,6 +208,7 @@ import {
   money,
   totalMinor,
 } from './efectivo'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -224,7 +225,7 @@ const props = defineProps({
   subtitle: { type: String, default: '' },
   /** Who holds the cash now and who will after this step. */
   custody: { type: String, default: '' },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
   confirmLabel: { type: String, default: 'Guardar' },
   /** (result) => Promise: the parent sends the command with its request ID. */
   submit: { type: Function, required: true },

@@ -560,3 +560,57 @@ describe('es-MX copy the whole-SPA scan cannot see', () => {
     ])
   })
 })
+
+describe('no hardcoded currency or locale', () => {
+  const load = () =>
+    import(
+      pathToFileURL(
+        resolve(here, '../../scripts/verify-no-hardcoded-locale.mjs'),
+      ).href
+    )
+
+  it('src/ names none outside the listed exceptions', async () => {
+    const { check } = await load()
+    const files = ALL.filter((file) =>
+      /\.(js|jsx|ts|tsx|vue|mjs)$/.test(file.name),
+    ).map((file) => file.path)
+    expect(files.length).toBeGreaterThan(500)
+    expect(check(files)).toEqual([])
+  })
+
+  it('a literal fails in a string, a template and an identifier; a comment does not', async () => {
+    const { scan, check } = await load()
+    const currency = ['M', 'X', 'N'].join('')
+    const locale = ['es', 'MX'].join('-')
+    const seeded = [
+      `const a = '${currency}'`,
+      `// ${locale} in a comment`,
+      `const b = n.toLocaleString("${locale}")`,
+      `/* ${currency}`,
+      `   ${locale} */`,
+      `const c = \`<html lang="${locale.replace('-', '_')}">\``,
+      `const d = FACES.${currency}`,
+      `const url = 'https://example.com/' + '${currency}'`,
+      `<!-- ${currency} -->`,
+      `const format${currency} = amount_mxn`,
+    ].join('\n')
+    expect(scan(seeded).map((hit) => hit.line)).toEqual([1, 3, 6, 7, 8])
+    const file = join(SRC, 'pages/Seeded.vue')
+    expect(check([file], () => seeded)).toHaveLength(5)
+    expect(check([file], () => `// ${currency}\n`)).toEqual([])
+  })
+
+  it('an exception may not grow', async () => {
+    const { ALLOWED, check } = await load()
+    const currency = ['M', 'X', 'N'].join('')
+    for (const entry of ALLOWED) {
+      expect(entry.reason.length).toBeGreaterThan(20)
+      const file = join(SRC, entry.path)
+      const line = `const more = '${currency}'\n`
+      expect(check([file], () => line.repeat(entry.lines))).toEqual([])
+      expect(check([file], () => line.repeat(entry.lines + 1))).toHaveLength(
+        entry.lines + 1,
+      )
+    }
+  })
+})

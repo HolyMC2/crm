@@ -72,7 +72,9 @@
               :title="rule.title"
               :subtitle="ruleLine(rule)"
               :subtitle-lines="2"
-              :meta="discountFigure(rule.discount, rule.currency || 'MXN')"
+              :meta="
+                discountFigure(rule.discount, rule.currency || tenantCurrency())
+              "
               :selected="pane && rule.name === route.params.name"
               :data-descuento="rule.name"
             >
@@ -138,6 +140,7 @@ import {
   stateChip,
   stateTitle,
 } from '@/composables/useDescuentos'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   // Left pane of the desktop split (CompraReglas).

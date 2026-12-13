@@ -75,11 +75,12 @@
 import { computed } from 'vue'
 import { money } from '@/composables/useCompras'
 import { budgetBar, monthBars, monthlyAverage } from '@/utils/hojaPedido'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   /** typeRows(): [{item_group, pieces, amount, budget, history}]. */
   groups: { type: Array, default: () => [] },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
   supplierName: { type: String, default: '' },
 })
 

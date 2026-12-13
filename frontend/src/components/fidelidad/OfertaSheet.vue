@@ -179,12 +179,13 @@ import {
   offerSummary,
   offerWhen,
 } from '@/composables/fidelidad'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
   /** The board's row: shown at once while the detail loads. */
   offer: { type: Object, default: null },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
 })
 const emit = defineEmits(['update:open', 'changed', 'coupon'])
 

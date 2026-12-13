@@ -6,9 +6,11 @@
 // opens it. Boat sends facts and keys; every word is written here. Times come
 // in the site's zone (ISO 8601 with its offset) and are read with the site's
 // clock (incidentes.siteClock). Only the fields named here are read. Pure.
-import { LOCALE, formatMoney } from '@/utils/display'
+import { formatMoney } from '@/utils/display'
 import { capable } from './autoservicio'
 import { lastedText, siteClock, sinceText } from './incidentes'
+import { tenantLocale } from '@/utils/tenantFormat'
+import { BILLING_CURRENCY } from './billingCurrency'
 
 const t = (text, replace) => __(text, replace, 'Cuenta')
 const plural = (n, one, many) => (n === 1 ? t(one) : t(many, [n]))
@@ -24,7 +26,7 @@ const TONES = { ok: 'ok', slow: 'warn', down: 'bad' }
 export function percentText(pct) {
   const value = num(pct)
   if (value === null) return ''
-  const figure = new Intl.NumberFormat(LOCALE, {
+  const figure = new Intl.NumberFormat(tenantLocale(), {
     maximumFractionDigits: 1,
   }).format(value)
   // A no-break space keeps «%» on the figure's line.
@@ -39,7 +41,7 @@ export function durationWords(ms) {
   if (value <= 250) return t('a quarter of a second')
   if (value <= 500) return t('half a second')
   if (value === 1000) return t('1 second')
-  const seconds = new Intl.NumberFormat(LOCALE, {
+  const seconds = new Intl.NumberFormat(tenantLocale(), {
     maximumFractionDigits: 2,
   }).format(value / 1000)
   return t('{0} seconds', [seconds])
@@ -111,7 +113,7 @@ function calendarDay(value) {
   return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12)) : null
 }
 const dayFormat = (options) =>
-  new Intl.DateTimeFormat(LOCALE, { ...options, timeZone: 'UTC' })
+  new Intl.DateTimeFormat(tenantLocale(), { ...options, timeZone: 'UTC' })
 
 /** «14 oct»: the first day under the strip. */
 export function shortDay(value) {
@@ -245,7 +247,9 @@ export function statusView(status, now = new Date()) {
 
 // One decimal, as Resumen's storage meter shows the same figure.
 const gb = (value) =>
-  new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 }).format(value)
+  new Intl.NumberFormat(tenantLocale(), { maximumFractionDigits: 1 }).format(
+    value,
+  )
 
 /** «2.4 de 10 GB»; «2.4 GB, sin límite» without an allowance. */
 export function storageView(storage) {
@@ -273,7 +277,7 @@ export function maintenanceText(maintenance, now = new Date()) {
     : ''
 }
 
-const money = (value) => formatMoney(Number(value) || 0, 'MXN')
+const money = (value) => formatMoney(Number(value) || 0, BILLING_CURRENCY)
 const last4 = (f) => text(String(f.last4 ?? '')).slice(-4)
 
 // Each finding Boat names: its sentence, how serious, its step and button.

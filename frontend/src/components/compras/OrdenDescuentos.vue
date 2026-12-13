@@ -61,12 +61,13 @@
 <script setup>
 import { computed } from 'vue'
 import { ruleRoute, ruleSummary } from '@/composables/useDescuentos'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   // purchasing.order → discounts: { can_read, can_create, rules }
   discounts: { type: Object, default: () => ({}) },
   supplier: { type: String, default: '' },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
   // The purchase to come back to from a discount.
   returnTo: { type: String, default: '' },
 })

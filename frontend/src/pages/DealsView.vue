@@ -644,7 +644,7 @@
               >
                 {{
                   Number(r.expected_deal_value)
-                    ? formatMXN(r.expected_deal_value, r.currency)
+                    ? formatDealMoney(r.expected_deal_value, r.currency)
                     : ''
                 }}
               </div>
@@ -739,7 +739,7 @@
       :groups="boardColumns"
       :counts="groupCounts"
       group-field="status"
-      :format-value="formatMXN"
+      :format-value="formatDealMoney"
       @card-click="(r) => openDeal(r.name)"
       @change="onBoardChange"
     >
@@ -776,13 +776,13 @@
             v-if="columnValue(group)"
             class="text-[11px] font-medium text-ink-gray-5"
           >
-            {{ formatMXN(columnValue(group)) }}
+            {{ formatDealMoney(columnValue(group)) }}
           </span>
           <span
             v-if="columnWeighted(group)"
             class="text-[10px] text-ink-gray-5"
           >
-            {{ __('pond.') }} {{ formatMXN(columnWeighted(group)) }}
+            {{ __('pond.') }} {{ formatDealMoney(columnWeighted(group)) }}
           </span>
         </div>
       </template>
@@ -1424,7 +1424,7 @@ function secondLine(r) {
 // The row's figure: the deal's amount, nothing when it has none.
 function amountOf(r) {
   const value = displayValue(r, getDealStatus(r.status))
-  return Number(value) ? formatMXN(value, r.currency) : ''
+  return Number(value) ? formatDealMoney(value, r.currency) : ''
 }
 // A stage's colour as a dot beside its name (the statuses store holds an ink
 // class, `!text-green-700`, not a hex: dotBinding paints either).
@@ -2089,7 +2089,7 @@ const views = [
 function ownerName(email) {
   return getUser(email)?.full_name || email
 }
-function formatMXN(v, currency = metricsCurrency.value) {
+function formatDealMoney(v, currency = metricsCurrency.value) {
   if (v == null || v === '') return '—'
   const n = Number(v) || 0
   if (!n) return '—'

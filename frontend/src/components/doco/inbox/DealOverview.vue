@@ -318,6 +318,7 @@ import { repairOrderHref } from '@/utils/repairOrders'
 import { stageLabel } from '@/utils/stageLabel'
 import DealConversations from './DealConversations.vue'
 import DealCommercialDocs from '@/components/ventas/DealCommercialDocs.vue'
+import { tenantLocale } from '@/utils/tenantFormat'
 // The deal's pendientes and projects load after the overview paints.
 const RecordPendientes = defineAsyncComponent(
   () => import('@/components/pendientes/RecordPendientes.vue'),
@@ -382,7 +383,7 @@ const closed = computed(() =>
 const finishing = ref(false)
 function dateLabel(value) {
   return value
-    ? new Date(value + 'T12:00:00').toLocaleDateString('es-MX', {
+    ? new Date(value + 'T12:00:00').toLocaleDateString(tenantLocale(), {
         day: 'numeric',
         month: 'short',
         year: 'numeric',

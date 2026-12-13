@@ -58,11 +58,12 @@
 import { computed } from 'vue'
 import { ListRow } from '@/components/ui'
 import { amountTone, money, movementLine, signedMoney } from './bancos'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   row: { type: Object, required: true },
   vista: { type: String, default: 'banco' },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
 })
 const emit = defineEmits(['open'])
 const incoming = computed(() => Number(props.row.amount) > 0)

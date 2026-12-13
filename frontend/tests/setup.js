@@ -11,7 +11,9 @@ globalThis.__ = (msg, args) => {
 }
 
 globalThis.window = globalThis.window || {}
-globalThis.window.sysdefaults = { currency: 'USD' }
+// The specs' shop: Mexico, in pesos (what the boot gives utils/tenantFormat.js).
+globalThis.window.sysdefaults = { currency: 'MXN' }
+globalThis.window.country_code = 'MX'
 
 // vi.waitFor gives up after 1 s unless told otherwise; the first open of an async
 // sheet compiles its chunk inside that wait, which takes longer on a loaded host

@@ -4,7 +4,8 @@
 // their labels, help, availability and params; this module only groups them,
 // says why a switch is off, words the params and builds what a tap sends.
 // Pure: no Vue, no calls.
-import { LOCALE, formatMoney } from '@/utils/display'
+import { formatMoney } from '@/utils/display'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 export const CTX = 'AppClientes'
 
@@ -133,11 +134,13 @@ export function money(value, currency) {
   )
     return '—'
   if (currency) return formatMoney(n, currency)
-  return new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 }).format(n)
+  return new Intl.NumberFormat(tenantLocale(), {
+    maximumFractionDigits: 2,
+  }).format(n)
 }
 
 function count(value) {
-  return new Intl.NumberFormat(LOCALE).format(Number(value))
+  return new Intl.NumberFormat(tenantLocale()).format(Number(value))
 }
 
 function optionLabel(options, value) {
@@ -528,7 +531,7 @@ export function paramChanges(params, draft) {
 export function currencySign(currency) {
   if (!currency) return ''
   try {
-    const parts = new Intl.NumberFormat(LOCALE, {
+    const parts = new Intl.NumberFormat(tenantLocale(), {
       style: 'currency',
       currency,
     }).formatToParts(0)

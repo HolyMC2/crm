@@ -345,6 +345,7 @@ import {
   monthLabel,
   orderedDebts,
 } from '@/components/deudas/deudas'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const DeudaSheet = defineAsyncComponent(
   () => import('@/components/deudas/DeudaSheet.vue'),
@@ -364,7 +365,7 @@ const sheet = reactive({ open: false, debt: null })
 const company = computed(
   () => String(route.query.empresa || '') || board.value?.company || '',
 )
-const currency = computed(() => board.value?.currency || 'MXN')
+const currency = computed(() => board.value?.currency || tenantCurrency())
 const books = computed(() =>
   (board.value?.books || []).map((b) => ({
     value: b.company,

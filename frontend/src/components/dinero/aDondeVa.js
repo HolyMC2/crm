@@ -1,5 +1,5 @@
 import { call } from 'frappe-ui'
-import { LOCALE } from '@/utils/display'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 // «¿A dónde va el dinero?» (crm docs/DINERO_EN_ORDEN.md §3b D3). Server:
 // doco.workspaces.a_donde_va (doco/docoutils/books/a_donde_va.py, destinos.py).
@@ -18,7 +18,7 @@ export function dineroApi(method, args = {}) {
 export function monthName(key, { short = false } = {}) {
   if (!key) return ''
   const [year, month] = key.split('-').map(Number)
-  const name = new Intl.DateTimeFormat(LOCALE, {
+  const name = new Intl.DateTimeFormat(tenantLocale(), {
     month: short ? 'short' : 'long',
   })
     .format(new Date(year, month - 1, 15))

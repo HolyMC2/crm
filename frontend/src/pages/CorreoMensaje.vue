@@ -75,7 +75,10 @@
               v-if="m.documento.total"
               class="text-base-medium tabular-nums text-ink-gray-9"
               >{{
-                formatMoney(m.documento.total, m.documento.moneda || 'MXN')
+                formatMoney(
+                  m.documento.total,
+                  m.documento.moneda || tenantCurrency(),
+                )
               }}</span
             >
           </span>
@@ -349,6 +352,7 @@ import {
   shortWhen,
   vincular,
 } from '@/components/correo/correo'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const CorreoSheet = defineAsyncComponent(
   () => import('@/components/correo/CorreoSheet.vue'),

@@ -550,6 +550,7 @@ import {
   viewLabel,
 } from '@/composables/usePrecios'
 import { priceListLabel } from '@/utils/priceList'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const HistorySheet = defineAsyncComponent(
   () => import('@/components/precios/HistorySheet.vue'),
@@ -578,7 +579,7 @@ const activeList = ref('')
 const currency = computed(
   () =>
     boot.value?.price_lists?.find((list) => list.name === activeList.value)
-      ?.currency || 'MXN',
+      ?.currency || tenantCurrency(),
 )
 const ready = computed(() =>
   Boolean(boot.value?.enabled && listNames.value.length),

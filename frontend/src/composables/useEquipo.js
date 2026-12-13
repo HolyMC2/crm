@@ -2,6 +2,7 @@ import { shallowRef } from 'vue'
 import { comprasApi } from '@/composables/useCompras'
 import { money, numberMarks, typedAmount } from '@/utils/numberFormat'
 import { createModuleBoot } from '@/utils/moduleBoot'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 // Equipo: the owner's and managers' team — who works today, vacation requests
 // to decide, people without a turno, everyone. Native Employee, Leave
@@ -143,7 +144,7 @@ export function dayLabel(iso) {
   if (!iso) return ''
   const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number)
   if (!y || !m || !d) return String(iso)
-  return new Date(y, m - 1, d).toLocaleDateString('es-MX', {
+  return new Date(y, m - 1, d).toLocaleDateString(tenantLocale(), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -298,7 +299,7 @@ export function payDay(iso) {
   const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number)
   if (!y || !m || !d) return ''
   return new Date(y, m - 1, d)
-    .toLocaleDateString('es-MX', {
+    .toLocaleDateString(tenantLocale(), {
       weekday: 'short',
       day: 'numeric',
       month: 'short',

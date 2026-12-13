@@ -681,6 +681,7 @@ import LucideTrash2 from '~icons/lucide/trash-2'
 import LucideArrowRight from '~icons/lucide/arrow-right'
 import LucidePlus from '~icons/lucide/plus'
 import LucideUpload from '~icons/lucide/upload'
+import { tenantCurrency, tenantLocale } from '@/utils/tenantFormat'
 
 const ICON =
   'flex size-12 flex-none items-center justify-center rounded-full disabled:opacity-30 hover:bg-black/10'
@@ -771,7 +772,10 @@ const facts = computed(() => {
   const out = []
   if (s.party) out.push({ label: __('From', null, 'Scan'), value: s.party })
   if (s.total)
-    out.push({ label: __('Total'), value: money(s.total, s.currency || 'MXN') })
+    out.push({
+      label: __('Total'),
+      value: money(s.total, s.currency || tenantCurrency()),
+    })
   if (s.date) out.push({ label: __('Date'), value: dayWords(s.date) })
   if (s.folio) out.push({ label: __('Folio'), value: s.folio })
   if (single.value) out.push({ label: __('File'), value: single.value.name })
@@ -862,21 +866,21 @@ function outcome(option) {
 function dayWords(iso) {
   const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number)
   if (!y || !m || !d) return String(iso)
-  return new Date(y, m - 1, d).toLocaleDateString('es-MX', {
+  return new Date(y, m - 1, d).toLocaleDateString(tenantLocale(), {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
   })
 }
 
-function money(value, currency = 'MXN') {
+function money(value, currency = tenantCurrency()) {
   try {
-    return new Intl.NumberFormat('es-MX', {
+    return new Intl.NumberFormat(tenantLocale(), {
       style: 'currency',
       currency,
     }).format(value || 0)
   } catch {
-    return `$\u00a0${Number(value || 0).toFixed(2)}`
+    return Number(value || 0).toFixed(2)
   }
 }
 

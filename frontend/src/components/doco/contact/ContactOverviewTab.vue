@@ -118,6 +118,7 @@ import { createResource } from 'frappe-ui'
 import { pageRead } from '@/utils/recordPage'
 import { KpiGrid, KpiTile } from '@/components/ui'
 import { sourceHref } from '@/utils/shellRoutes'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 const props = defineProps({
   docname: { type: String, required: true },
@@ -200,15 +201,16 @@ const Row = defineComponent({
 
 function money(value, currency) {
   if (value == null || !currency) return '—'
-  return new Intl.NumberFormat('es-MX', { style: 'currency', currency }).format(
-    Number(value),
-  )
+  return new Intl.NumberFormat(tenantLocale(), {
+    style: 'currency',
+    currency,
+  }).format(Number(value))
 }
 function date(value, withTime = false) {
   if (!value) return '—'
   const parsed = new Date(value)
   return new Intl.DateTimeFormat(
-    'es-MX',
+    tenantLocale(),
     withTime
       ? { dateStyle: 'medium', timeStyle: 'short' }
       : { dateStyle: 'medium' },

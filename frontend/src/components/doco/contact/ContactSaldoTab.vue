@@ -211,6 +211,7 @@ import SectionAvailability from '@/components/doco/contact/SectionAvailability.v
 import { computed, defineComponent, h } from 'vue'
 import { Badge, createResource } from 'frappe-ui'
 import MobileRecordCard from '@/components/doco/MobileRecordCard.vue'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 const props = defineProps({
   docname: { type: String, required: true },
@@ -253,7 +254,7 @@ function money(value, currency) {
 }
 function date(value) {
   return value
-    ? new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium' }).format(
+    ? new Intl.DateTimeFormat(tenantLocale(), { dateStyle: 'medium' }).format(
         new Date(value),
       )
     : '—'

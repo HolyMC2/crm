@@ -67,13 +67,14 @@
 import { computed } from 'vue'
 import { money } from '@/components/bancos/bancos'
 import { accountKey, accountState } from '@/components/dinero/porExplicar'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   /** The page's accounts: {bank_account, label, count, net}. */
   rows: { type: Array, default: () => [] },
   /** crm Bancos' accounts (balances and difference), when readable. */
   cards: { type: Array, default: () => [] },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
   /** Keys a live read just changed (porExplicar.liveKeys), marked a moment. */
   fresh: { type: Set, default: () => new Set() },
 })

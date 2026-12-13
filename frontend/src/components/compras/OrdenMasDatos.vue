@@ -333,13 +333,14 @@ import ComprasPicker from '@/components/compras/ComprasPicker.vue'
 import { comprasApi, money } from '@/composables/useCompras'
 import { pickHint } from '@/composables/useEnvios'
 import { formatDay } from '@/utils/contactos'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   // The form's «Más datos» (useCompras moreFrom); each change comes back as
   // a patch for the form, so two changes in one tick never undo each other.
   values: { type: Object, required: true },
   company: { type: String, default: '' },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
   // Whole-order supplier discounts the last save applied.
   orderRules: { type: Array, default: () => [] },
   // «No aplicar descuentos automáticos» is the purchasing manager's (level 1).

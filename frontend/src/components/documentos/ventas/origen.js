@@ -4,6 +4,7 @@
 import { call } from 'frappe-ui'
 import { documentRoute, listRoute, profileFor } from '@/documentos/registry'
 import { formatDate, formatDateTime, formatMoney } from '@/utils/display'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const cache = new Map()
 
@@ -67,7 +68,7 @@ export function stepView(step, { boot = null, scopeLabel = '' } = {}) {
   if (one) {
     const parts = [line, formatDate(one.date)]
     if (one.amount != null)
-      parts.push(formatMoney(one.amount, one.currency || 'MXN'))
+      parts.push(formatMoney(one.amount, one.currency || tenantCurrency()))
     line = parts.filter(Boolean).join(' · ')
   } else if (docs.length > 1) line = `${line} · ${docs.length} documentos`
   if (step.hidden && !docs.length) line = `${line} (sin permiso para verlo)`

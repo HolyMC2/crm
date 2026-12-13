@@ -77,7 +77,9 @@
             v-if="caja.cash?.expected"
             class="num mt-3 text-3xl font-semibold text-ink-gray-9"
           >
-            {{ money(caja.cash.expected, caja.cash.currency || 'MXN') }}
+            {{
+              money(caja.cash.expected, caja.cash.currency || tenantCurrency())
+            }}
             <span class="block text-sm font-normal text-ink-gray-6"
               >Efectivo esperado en el cajón</span
             >
@@ -374,6 +376,7 @@ import {
 import { errorText, money } from '@/components/efectivo/efectivo'
 import { useLiveList } from '@/composables/liveList'
 import { formatDateTime } from '@/utils/display'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const CajaSheet = defineAsyncComponent(
   () => import('@/components/efectivo/CajaSheet.vue'),

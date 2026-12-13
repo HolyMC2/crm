@@ -530,6 +530,7 @@ import {
   tap,
   uploadAssistantFile,
 } from './useAssistant'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({ card: { type: Object, required: true } })
 defineEmits(['navigate'])
@@ -541,7 +542,7 @@ const result = computed(() => resultOf(props.card))
 const progress = computed(() => progressText(props.card))
 const figures = computed(() => lineFigures(props.card))
 const serials = computed(() => serialsOf(props.card))
-const currency = computed(() => props.card.line?.currency || 'MXN')
+const currency = computed(() => props.card.line?.currency || tenantCurrency())
 const state = computed(() => assistant.decisions[cardKey(props.card)] || {})
 const busy = computed(() => state.value.state === 'sending')
 const title = computed(() =>

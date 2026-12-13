@@ -5,7 +5,7 @@
 import { call } from 'frappe-ui'
 import { groupOf, pendienteError } from '@/composables/usePendientes'
 import { formatDay } from '@/utils/contactos'
-import { LOCALE } from '@/utils/display'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 // English source strings; the es-MX catalog (crm/locale/es.po) translates them.
 const t = (text, replace, context) =>
@@ -182,7 +182,7 @@ export function addDays(day, count) {
   return new Date(utc(day) + count * 86400000).toISOString().slice(0, 10)
 }
 function monthLabel(day) {
-  return new Intl.DateTimeFormat(LOCALE, {
+  return new Intl.DateTimeFormat(tenantLocale(), {
     month: 'short',
     year: 'numeric',
     timeZone: 'UTC',

@@ -60,6 +60,19 @@ class TestShellBoot(TestCase):
 		finally:
 			frappe.db.set_single_value("FCRM Settings", "persona_captured", cint(before))
 
+	def test_the_page_boot_names_the_shops_country(self):
+		from crm.www import crm as entry
+
+		before = frappe.db.get_single_value("System Settings", "country")
+		try:
+			for country, code in (("Colombia", "CO"), ("United States", "US"), ("Mexico", "MX"), (None, "")):
+				frappe.db.set_single_value("System Settings", "country", country)
+				frappe.clear_document_cache("System Settings", "System Settings")
+				self.assertEqual(entry.get_boot(neutral=True, module="hoy")["country_code"], code)
+		finally:
+			frappe.db.set_single_value("System Settings", "country", before)
+			frappe.clear_document_cache("System Settings", "System Settings")
+
 	def test_older_doco_without_contactos_turns_the_module_off_not_the_shell(self):
 		with patch.dict(sys.modules, {"doco.contactos.api": None}):
 			data = shell.boot()

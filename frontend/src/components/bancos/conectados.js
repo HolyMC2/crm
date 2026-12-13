@@ -1,4 +1,5 @@
 import { parseServerDate, relativeTime } from '@/utils/display'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 // Bancos conectados: the bank, card and SAT logins syncfy_connector keeps
 // (Syncfy Connection) shown inside Bancos. Syncfy is retired as a route, so the
@@ -130,7 +131,7 @@ export function waitingOf(conexion) {
 
 /** A count in es-MX digits: «7,562». */
 export function countText(n) {
-  return Number(n || 0).toLocaleString('es-MX')
+  return Number(n || 0).toLocaleString(tenantLocale())
 }
 
 export function waitingText({ revisar = 0, sin_enlazar = 0 } = {}) {

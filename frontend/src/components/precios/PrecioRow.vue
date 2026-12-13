@@ -292,12 +292,13 @@ import {
   signalChip,
   sparkPath,
 } from '@/composables/usePrecios'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   row: { type: Object, required: true },
   /** The lists shown, the active one first. */
   lists: { type: Array, default: () => [] },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
   /** Map key → { code, list, value }. */
   drafts: { type: Object, required: true },
   acks: { type: Object, required: true },

@@ -391,6 +391,7 @@
   </div>
 </template>
 <script setup>
+import { tenantCurrency } from '@/utils/tenantFormat'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Button } from 'frappe-ui'
@@ -571,7 +572,7 @@ const displayExamples = [
   { from: iso(-1), to: formatDate(iso(-1), { now }) },
   { from: '2025-10-17', to: formatDate('2025-10-17', { now }) },
   { from: '3 Nos', to: formatQty(3, 'Nos') },
-  { from: '1400 MXN', to: formatMoney(1400) },
+  { from: `1400 ${tenantCurrency()}`, to: formatMoney(1400) },
   { from: '12 USD', to: formatMoney(12, 'USD') },
   { from: 'Completed', to: statusLabel('Completed') },
   { from: 'Busy (llamada)', to: statusLabel('Busy', 'call') },

@@ -29,10 +29,11 @@ import {
   challengeLine,
   stateChip,
 } from '@/components/fidelidad/premios/view'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   rows: { type: Array, default: () => [] },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
 })
 defineEmits(['open'])
 

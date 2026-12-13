@@ -135,6 +135,7 @@ import { shellBoot } from '@/composables/muelleShell'
 import { formatDate, formatMoney, statusLabel } from '@/utils/display'
 import { chainSteps, matchWords, pendingStep } from './cadena'
 import { requestShort } from './words'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   doctype: { type: String, required: true },
@@ -183,7 +184,7 @@ const steps = computed(() =>
     })),
     amount:
       step.amount != null && Number(step.amount)
-        ? formatMoney(step.amount, step.currency || 'MXN')
+        ? formatMoney(step.amount, step.currency || tenantCurrency())
         : '',
   })),
 )

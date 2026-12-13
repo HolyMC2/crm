@@ -326,6 +326,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useClinicRelationships } from '@/composables/clinicRelationships'
 import { bookingRoute, clinicMessage } from '@/utils/clinicRelationships'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 const props = defineProps({
   doctype: { type: String, required: true },
@@ -374,7 +375,7 @@ const displayZone = computed(
     options.value?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone,
 )
 const appointmentDate = (value) =>
-  new Intl.DateTimeFormat('es-MX', {
+  new Intl.DateTimeFormat(tenantLocale(), {
     dateStyle: 'medium',
     timeStyle: 'short',
     timeZone: displayZone.value,

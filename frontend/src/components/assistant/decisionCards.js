@@ -5,6 +5,7 @@
 // article «Crear» would make, editable. Pure helpers: which card a message
 // carries, what its header says, what an answer sends. No Vue, no network.
 import { formatMoney } from '@/utils/display'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 export {
   CARD_TYPES,
@@ -29,7 +30,7 @@ export function progressText(card) {
 /** «1 × $1,967.00» and the line's total when it is more than one. */
 export function lineFigures(card) {
   const line = card?.line || {}
-  const currency = line.currency || 'MXN'
+  const currency = line.currency || tenantCurrency()
   if (line.qty == null || line.rate == null) return ''
   const each = `${formatQtyNumber(line.qty)} × ${formatMoney(line.rate, currency)}`
   return line.qty > 1 && line.amount != null
@@ -52,7 +53,7 @@ export function serialsOf(card) {
 }
 
 /** A match's second line: what is on hand and what was last paid. */
-export function matchFacts(match, currency = 'MXN') {
+export function matchFacts(match, currency = tenantCurrency()) {
   const bits = []
   if (match?.stock != null) {
     bits.push(

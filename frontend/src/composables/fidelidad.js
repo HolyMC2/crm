@@ -5,6 +5,7 @@
 // browser.
 import { call } from 'frappe-ui'
 import { formatDate, formatMoney } from '@/utils/display'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const SERVICE = 'doco.fidelidad.api'
 
@@ -29,7 +30,7 @@ export function fidelidadApi(method, args = {}) {
 export const ADJUST_POINTS = 'doco.clientes_frecuentes.api.adjust_points'
 
 /** «10 %», «$50.00», «Regalo», «Precio especial $99.00». */
-export function discountLabel(discount, currency = 'MXN') {
+export function discountLabel(discount, currency = tenantCurrency()) {
   if (!discount) return ''
   if (discount.kind === 'percent') return `${Number(discount.value) || 0} %`
   if (discount.kind === 'amount') return money(discount.value, currency)
@@ -39,7 +40,7 @@ export function discountLabel(discount, currency = 'MXN') {
 }
 
 /** What the promotion applies to, as the worker names it. */
-export function targetLabel(offer, currency = 'MXN') {
+export function targetLabel(offer, currency = tenantCurrency()) {
   const target = offer?.target || {}
   if (target.kind === 'ticket') {
     return offer.min_amount
@@ -50,7 +51,7 @@ export function targetLabel(offer, currency = 'MXN') {
 }
 
 /** «10 % · Fundas y Carcasas». */
-export function offerSummary(offer, currency = 'MXN') {
+export function offerSummary(offer, currency = tenantCurrency()) {
   return [
     discountLabel(offer?.discount, currency),
     targetLabel(offer, currency),
@@ -95,7 +96,7 @@ export function offerChip(offer) {
 }
 
 /** The discount as a table's figure, with what it is under it. */
-export function discountFigure(discount, currency = 'MXN') {
+export function discountFigure(discount, currency = tenantCurrency()) {
   if (!discount) return { value: '', note: '' }
   if (discount.kind === 'percent')
     return { value: `${Number(discount.value) || 0} %`, note: __('Discount') }
@@ -119,7 +120,11 @@ export function couponLine(offer) {
 }
 
 /** The board's figures: what runs, what the coupons did, who collects points and which groups buy at their own prices. */
-export function boardFigures(board, groups = null, currency = 'MXN') {
+export function boardFigures(
+  board,
+  groups = null,
+  currency = tenantCurrency(),
+) {
   const counts = board?.counts || {}
   const offers = board?.offers || []
   const program = board?.program
@@ -305,7 +310,7 @@ export function offerMissing(draft) {
 }
 
 /** The sentence the sheet reads back before starting. */
-export function offerPreview(draft, currency = 'MXN') {
+export function offerPreview(draft, currency = tenantCurrency()) {
   const value = Number(draft.value) || 0
   if (!value) return ''
   const amount = draft.kind === 'amount' ? money(value, currency) : `${value} %`

@@ -159,13 +159,14 @@ import { Button } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
 import BagItems from './BagItems.vue'
 import { errorText, money } from './efectivo'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
   title: { type: String, default: '' },
   subtitle: { type: String, default: '' },
   amount: { type: [Number, String], default: null },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
   custody: { type: String, default: '' },
   message: { type: String, default: '' },
   /** The turn the cash came from (`shiftSource`): { title, line, note?, to? }. */

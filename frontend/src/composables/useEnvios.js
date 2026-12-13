@@ -1,4 +1,5 @@
 import { comprasApi, money, qty } from '@/composables/useCompras'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 // Compras «Reglas de envío»: native buying Shipping Rules. A purchase that
 // picks one gets its charge in the taxes on every save (doco.workspaces.envios
@@ -59,7 +60,11 @@ function charge(amount, currency) {
 }
 
 /** Each range in the worker's words: «Hasta $1,000.00: $150.00», «De $1,000.00 a $3,000.00: $80.00», «Más de $3,000.00: sin cargo». */
-export function stepLines(steps = [], basedOn = 'net_total', currency = 'MXN') {
+export function stepLines(
+  steps = [],
+  basedOn = 'net_total',
+  currency = tenantCurrency(),
+) {
   return steps.map((step, index) => {
     const from = index ? steps[index - 1].to : 0
     const cost = charge(step.amount, currency)
@@ -78,7 +83,7 @@ export function stepLines(steps = [], basedOn = 'net_total', currency = 'MXN') {
 }
 
 /** A rule's ranges as table rows, what each covers and what it charges: [{ label: «De $1,000.00 a $3,000.00», charge: «$80.00» }]. */
-export function rangeRows(rule, currency = rule?.currency || 'MXN') {
+export function rangeRows(rule, currency = rule?.currency || tenantCurrency()) {
   if (!rule) return []
   const basedOn = rule.based_on
   const at = (value) => measure(value, basedOn, currency)
@@ -117,7 +122,10 @@ export function basisText(basedOn) {
 }
 
 /** What the rule charges, in one line: «$150.00 por compra», or its ranges. */
-export function chargeSummary(rule, currency = rule?.currency || 'MXN') {
+export function chargeSummary(
+  rule,
+  currency = rule?.currency || tenantCurrency(),
+) {
   if (!rule) return ''
   if (rule.based_on === 'fixed')
     return tr('{0} per purchase', [money(rule.amount, currency)])
@@ -144,7 +152,10 @@ export function ruleShape(rule) {
 }
 
 /** The row's figure: the fixed charge, or the lowest to the highest charge of its ranges («$0.00–$150.00»). */
-export function chargeRange(rule, currency = rule?.currency || 'MXN') {
+export function chargeRange(
+  rule,
+  currency = rule?.currency || tenantCurrency(),
+) {
   if (!rule) return ''
   if (rule.based_on === 'fixed') return money(rule.amount, currency)
   const amounts = (rule.steps?.length ? rule.steps : rule.ranges || []).map(
@@ -172,7 +183,7 @@ export function chargeFor(steps = [], value) {
 }
 
 /** «$» for MXN: the prefix of an amount field. */
-export function currencySymbol(currency = 'MXN') {
+export function currencySymbol(currency = tenantCurrency()) {
   try {
     return (
       new Intl.NumberFormat(undefined, { style: 'currency', currency })

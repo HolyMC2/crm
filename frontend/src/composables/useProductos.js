@@ -18,6 +18,7 @@ import {
   requestId,
 } from '@/composables/useCompras'
 import { createModuleBoot } from '@/utils/moduleBoot'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 // Productos: a product's price and stock. Native Item, Item Price, Bin and
 // Stock Ledger Entry stay the records; Doco's products service owns every
@@ -226,7 +227,7 @@ export function money(value, currency) {
   try {
     return new Intl.NumberFormat(undefined, {
       style: 'currency',
-      currency: currency || 'MXN',
+      currency: currency || tenantCurrency(),
     }).format(Number(value))
   } catch {
     return `${qty(value)} ${currency || ''}`.trim()

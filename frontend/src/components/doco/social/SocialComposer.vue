@@ -588,6 +588,7 @@ import {
   buildPayload,
   STATUS_LABEL,
 } from '@/composables/socialCalendar'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 const props = defineProps({
   shop: { type: String, default: '' },
@@ -633,7 +634,7 @@ const previewPost = computed(() => {
       timeLabel =
         __('Programado') +
         ' · ' +
-        new Date(form.value.scheduled_time).toLocaleString('es-MX', {
+        new Date(form.value.scheduled_time).toLocaleString(tenantLocale(), {
           day: '2-digit',
           month: 'short',
           hour: '2-digit',

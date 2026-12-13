@@ -72,7 +72,7 @@
               :label="
                 __('New price per {0} ({1})', [
                   unitOf(row),
-                  row.currency || 'MXN',
+                  row.currency || tenantCurrency(),
                 ])
               "
             />
@@ -227,6 +227,7 @@ import {
   recentPrices,
   requestId,
 } from '@/composables/useProductos'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 // «Cambiar precio»: the price owner's path through Productos. The worker sees
 // old → new per list and acknowledges large or multi-unit changes; a retry

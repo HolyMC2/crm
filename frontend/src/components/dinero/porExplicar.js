@@ -1,4 +1,5 @@
 import { call } from 'frappe-ui'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 // Por explicar (crm docs/DINERO_EN_ORDEN.md §3d). Server: doco.workspaces.por_explicar
 // (doco/docoutils/books/por_explicar.py, explicar.py).
@@ -426,7 +427,7 @@ export function countText(n) {
 /** «del 23 oct al 13 nov», or one day. */
 export function rangeText(first, last) {
   const fmt = (d) =>
-    new Date(`${d}T12:00:00`).toLocaleDateString('es-MX', {
+    new Date(`${d}T12:00:00`).toLocaleDateString(tenantLocale(), {
       day: 'numeric',
       month: 'short',
     })

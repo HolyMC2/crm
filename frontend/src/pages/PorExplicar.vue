@@ -470,6 +470,7 @@ import {
   ticketGuess,
 } from '@/components/dinero/porExplicar'
 import { useLiveList } from '@/composables/liveList'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 const SHOWN_ACCOUNTS = 40
 // a ticket read from a mail or booked on another phone repaints the page too
@@ -600,7 +601,7 @@ function emptyList() {
 
 function dayText(day) {
   if (!day) return ''
-  return new Date(`${day}T12:00:00`).toLocaleDateString('es-MX', {
+  return new Date(`${day}T12:00:00`).toLocaleDateString(tenantLocale(), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',

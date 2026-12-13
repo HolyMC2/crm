@@ -24,6 +24,7 @@ import {
   who,
 } from './efectivo'
 import { docApi } from '@/documentos/api'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 function guarded(fn) {
   const one = oneInstruction()
@@ -617,7 +618,7 @@ export function cancelHand(transfer, safe) {
   }
 }
 
-export function authorize(row, people, currency = 'MXN') {
+export function authorize(row, people, currency = tenantCurrency()) {
   const verb = row.event === 'cancel' ? 'cancelar' : 'registrar'
   // An approved cancellation is finished here when the approver may cancel:
   // the request asked for the cancellation, not for a second visit.

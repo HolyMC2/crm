@@ -578,6 +578,7 @@ import { formatMoney } from '@/utils/display'
 import { boardFigures, fidelidadApi, groupLine } from '@/composables/fidelidad'
 import PremiosRetos from '@/components/fidelidad/premios/PremiosRetos.vue'
 import { CTX, premiosApi } from '@/components/fidelidad/premios/view'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 // Sheets mount on their first open (they carry the forms).
 const PromoSheet = defineAsyncComponent(
@@ -626,7 +627,7 @@ const mounted = reactive({
 watch(sheet, (name) => name && name in mounted && (mounted[name] = true))
 
 const caps = computed(() => board.value?.capabilities || {})
-const currency = computed(() => board.value?.currency || 'MXN')
+const currency = computed(() => board.value?.currency || tenantCurrency())
 const program = computed(() => board.value?.program)
 const programActive = computed(() => program.value?.state === 'active')
 

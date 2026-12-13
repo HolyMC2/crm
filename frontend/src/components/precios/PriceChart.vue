@@ -153,13 +153,14 @@ import { computed, ref } from 'vue'
 import { useElementSize } from '@vueuse/core'
 import { chartModel, marginPct, money } from '@/composables/usePrecios'
 import { priceListLabel } from '@/utils/priceList'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   history: { type: Object, required: true },
   list: { type: String, required: true },
   /** Other lists drawn with it. */
   lists: { type: Array, default: () => [] },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
   unit: { type: String, default: 'pieza' },
 })
 

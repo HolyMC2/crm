@@ -1,3 +1,5 @@
+import { tenantCurrency, tenantLocale } from '@/utils/tenantFormat'
+
 const NUMBER_FORMAT_INFO = {
   '#,###.##': { decimalStr: '.', groupSep: ',' },
   '#.###,##': { decimalStr: ',', groupSep: '.' },
@@ -200,16 +202,11 @@ export function formatCurrency(value, format, currency = 'USD', precision = 2) {
   return formatNumber(value, format, precision)
 }
 
-// Tenant-aware money formatter: defaults to the company/tenant currency (window.sysdefaults
-// .currency) instead of a hard-coded "$", so a USD tenant renders US$ automatically. Zero
+// Tenant-aware money formatter: defaults to the shop's currency (utils/tenantFormat.js)
+// instead of a hard-coded "$", so a USD tenant renders US$ automatically. Zero
 // decimals by default (prices show whole pesos); pass precision to override.
 export function money(value, currency = null, precision = 0) {
-  return formatCurrency(
-    value,
-    '',
-    currency || window.sysdefaults?.currency || 'MXN',
-    precision,
-  )
+  return formatCurrency(value, '', currency || tenantCurrency(), precision)
 }
 
 function getNumberFormat(format = null) {
@@ -250,7 +247,7 @@ export function typedAmount(text, format = null, decimals = 2) {
 
 function getCurrencySymbol(currencyCode) {
   try {
-    const formatter = new Intl.NumberFormat('en-US', {
+    const formatter = new Intl.NumberFormat(tenantLocale(), {
       style: 'currency',
       currency: currencyCode,
       minimumFractionDigits: 0,

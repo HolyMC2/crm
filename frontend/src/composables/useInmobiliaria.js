@@ -6,6 +6,7 @@ import { h } from 'vue'
 import { call } from 'frappe-ui'
 import { formatDate, formatMoney } from '@/utils/display'
 import { fichaFromDesk } from '@/utils/inmobiliariaTipos'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 /** The record screens the app has: /inmobiliaria/<tipo>/:name, tipo → { doctype, etiqueta }. */
 export { TIPOS } from '@/utils/inmobiliariaTipos'
@@ -43,7 +44,9 @@ export function externalLinkOf(accion) {
 export function valueText(value) {
   if (!value || value.value === undefined || value.value === null) return ''
   if (value.tipo === 'money')
-    return formatMoney(value.value, value.currency || 'MXN', { decimals: 0 })
+    return formatMoney(value.value, value.currency || tenantCurrency(), {
+      decimals: 0,
+    })
   if (value.tipo === 'date') return formatDate(value.value)
   if (value.tipo === 'percent')
     return `${Math.round(Number(value.value) || 0)} %`

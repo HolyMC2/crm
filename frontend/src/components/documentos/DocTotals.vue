@@ -28,11 +28,12 @@
 <script setup>
 import { computed } from 'vue'
 import { formatMoney } from '@/utils/display'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   totals: { type: Object, default: () => ({}) },
   taxes: { type: Array, default: () => [] },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
   docstatus: { type: Number, default: 0 },
   owedLabel: { type: String, default: 'Saldo pendiente' },
 })

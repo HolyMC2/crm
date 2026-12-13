@@ -46,11 +46,12 @@ import {
   statusEntry,
   statusLabel,
 } from '@/utils/display'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const LIMIT = 12
 const props = defineProps({
   fields: { type: Array, default: () => [] },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
   // Fields the header and sections already show (never repeat them).
   hide: { type: Array, default: () => [] },
   boot: { type: Object, default: null },

@@ -18,6 +18,7 @@ import {
   TIENDA,
   VENDEDOR,
 } from './_ventas'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 // The seller's words: the customer owes us («Por cobrar»), not «Por pagar».
 const SALE_WORDS = {
@@ -113,7 +114,7 @@ export default {
     else if (due) {
       const partial = Number(row.outstanding) < Number(row.amount)
       subtitle = partial
-        ? `${due.label} · debe ${formatMoney(row.outstanding, row.currency || 'MXN')}`
+        ? `${due.label} · debe ${formatMoney(row.outstanding, row.currency || tenantCurrency())}`
         : due.label
     } else subtitle = formatDate(row.date)
     subtitle = [itemsLine(row), subtitle].filter(Boolean).join(' · ')
@@ -121,7 +122,7 @@ export default {
       title: titleOf(row, 'Sales Invoice'),
       subtitle,
       subtitleTone: due?.overdue ? 'danger' : '',
-      meta: formatMoney(row.amount, row.currency || 'MXN'),
+      meta: formatMoney(row.amount, row.currency || tenantCurrency()),
       status,
       statusLabel: SALE_WORDS[status] || '',
       tone: statusTone(status),

@@ -13,6 +13,7 @@ import {
   statusTone,
 } from '@/utils/display'
 import { docStatus, titleOf } from './_generic'
+import { tenantCurrency, tenantLocale } from '@/utils/tenantFormat'
 
 // A row says at most this many cells after its state; the record says the rest.
 const MAX_CELLS = 3
@@ -55,7 +56,7 @@ export function statusWord(value, label = '') {
 function numberText(value) {
   const n = Number(value)
   if (!Number.isFinite(n)) return ''
-  return n.toLocaleString('es-MX', { maximumFractionDigits: 2 })
+  return n.toLocaleString(tenantLocale(), { maximumFractionDigits: 2 })
 }
 
 /** «hoy 09:02» for a moment, «hoy» for a day. */
@@ -88,7 +89,10 @@ export function cellText(col, row, { now = new Date() } = {}) {
     case 'Time':
       return String(value).slice(0, 5)
     case 'Currency':
-      return formatMoney(value, row.currency || row.fields?.currency || 'MXN')
+      return formatMoney(
+        value,
+        row.currency || row.fields?.currency || tenantCurrency(),
+      )
     case 'Int':
     case 'Float':
       return numberText(value)
@@ -169,7 +173,9 @@ export function floorProfile(meta) {
         .slice(0, MAX_CELLS)
       const when = dateText(meta?.date, row.date, { now })
       const amount =
-        row.amount != null ? formatMoney(row.amount, row.currency || 'MXN') : ''
+        row.amount != null
+          ? formatMoney(row.amount, row.currency || tenantCurrency())
+          : ''
       const name = titleOf(row, doctype)
       // The ID only when the row has nothing else to say under the name.
       const number =

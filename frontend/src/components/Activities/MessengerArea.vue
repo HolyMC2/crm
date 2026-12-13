@@ -200,6 +200,7 @@ import {
   isWhatsappInboxMessage,
   collectFileUrls,
 } from '@/composables/useConversationArchivos'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 const MediaReadingChip = defineAsyncComponent(
   () => import('@/components/doco/inbox/MediaReadingChip.vue'),
@@ -349,12 +350,15 @@ function attachLabel(ct) {
 function fmtTime(ts) {
   if (!ts) return ''
   try {
-    return new Date(String(ts).replace(' ', 'T')).toLocaleString('es-MX', {
-      hour: '2-digit',
-      minute: '2-digit',
-      day: '2-digit',
-      month: 'short',
-    })
+    return new Date(String(ts).replace(' ', 'T')).toLocaleString(
+      tenantLocale(),
+      {
+        hour: '2-digit',
+        minute: '2-digit',
+        day: '2-digit',
+        month: 'short',
+      },
+    )
   } catch {
     return String(ts).slice(0, 16)
   }

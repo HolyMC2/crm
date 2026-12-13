@@ -255,6 +255,7 @@ import {
   previousRange,
 } from '@/utils/pipelineMath'
 import { pipelineLabel } from '@/utils/stageLabel'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 const route = useRoute()
 const router = useRouter()
@@ -405,7 +406,7 @@ function day(value) {
   const iso = String(value || '').slice(0, 10)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return formatDate(value, '', true)
   const [year, month, date] = iso.split('-').map(Number)
-  return new Intl.DateTimeFormat('es-MX', {
+  return new Intl.DateTimeFormat(tenantLocale(), {
     day: 'numeric',
     month: 'short',
     ...(year !== new Date().getFullYear() ? { year: 'numeric' } : {}),

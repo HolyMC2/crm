@@ -14,7 +14,8 @@
     "test:coverage": "vitest run --coverage",
     "format": "prettier --write src tests",
     "format:check": "prettier --check src tests",
-    "prebuild": "node scripts/verify-vendor.mjs"
+    "lint:locale": "node scripts/verify-no-hardcoded-locale.mjs",
+    "prebuild": "node scripts/verify-vendor.mjs && node scripts/verify-no-hardcoded-locale.mjs"
   },
   "dependencies": {
     "@headlessui/vue": "^1.7.23",

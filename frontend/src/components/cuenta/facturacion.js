@@ -3,17 +3,13 @@
 // one Mi plan bootstrap and the wallet_txns / payment_methods relays. Pure,
 // except `downloadCfdi`, which streams a stamped CFDI through the existing
 // download relay. Never shows a stored key: no folio, no card id, no reference.
-import {
-  LOCALE,
-  formatDate,
-  formatDateTime,
-  formatMoney,
-} from '@/utils/display'
+import { formatDate, formatDateTime, formatMoney } from '@/utils/display'
 import { downloadPath, receiptPath } from './api'
+import { tenantLocale } from '@/utils/tenantFormat'
+import { BILLING_CURRENCY } from './billingCurrency'
 
 const t = (text, replace) => __(text, replace, 'Cuenta')
-const MXN = 'MXN'
-const money = (value) => formatMoney(value || 0, MXN)
+const money = (value) => formatMoney(value || 0, BILLING_CURRENCY)
 const OVERDUE = ['Overdue', 'Failed']
 const CLOSED = ['Paid', 'Cancelled']
 
@@ -26,7 +22,10 @@ function dayOf(value) {
 export function monthTitle(value) {
   const day = dayOf(value)
   if (!day) return t('Invoice')
-  return new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric' })
+  return new Intl.DateTimeFormat(tenantLocale(), {
+    month: 'long',
+    year: 'numeric',
+  })
     .format(day)
     .replace(' de ', ' ')
     .replace(/^./, (c) => c.toUpperCase())

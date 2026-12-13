@@ -188,6 +188,7 @@
 import { ref, computed, watch } from 'vue'
 import { createResource, call as frappeCall, toast } from 'frappe-ui'
 import { confirmDialog } from '@/utils/dialogs'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 // Kept in-page (not imported from socialCalendar.js) to stay decoupled from that
 // concurrently-edited file. Values mirror the calendar's for visual consistency.
@@ -229,7 +230,7 @@ function fmtDate(dt) {
   if (!dt) return ''
   const d = new Date(String(dt).replace(' ', 'T'))
   if (isNaN(d.getTime())) return ''
-  return d.toLocaleDateString('es-MX', {
+  return d.toLocaleDateString(tenantLocale(), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',

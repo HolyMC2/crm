@@ -4,6 +4,7 @@
 import { formatDate, formatMoney } from '@/utils/display'
 import { docStatus, draftStep, genericProfile, titleOf } from './_generic'
 import { fechas, PANELS, PRINT } from './_ventas'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 // A cobro is «él».
 export const WORDS = {
@@ -61,7 +62,7 @@ export default {
       subtitle: [row.fields?.mode_of_payment, formatDate(row.date)]
         .filter(Boolean)
         .join(' · '),
-      meta: formatMoney(row.amount, row.currency || 'MXN'),
+      meta: formatMoney(row.amount, row.currency || tenantCurrency()),
       status,
       statusLabel: WORDS[status] || '',
       // Only a draft or a cancelled cobro needs a chip.

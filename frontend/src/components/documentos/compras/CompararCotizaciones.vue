@@ -71,6 +71,7 @@ import {
   formatMoney,
   parseServerDate,
 } from '@/utils/display'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   doctype: { type: String, required: true },
@@ -84,7 +85,7 @@ const suppliers = computed(() => data.value?.suppliers || [])
 const itemCount = computed(() => data.value?.items?.length || 0)
 
 function money(value, currency) {
-  return formatMoney(value, currency || 'MXN')
+  return formatMoney(value, currency || tenantCurrency())
 }
 function shortName(s) {
   const name = s.supplier_name || s.supplier || ''

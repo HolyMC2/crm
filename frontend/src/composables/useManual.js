@@ -9,6 +9,7 @@ import {
   withReturn,
 } from '@/vendor/muelle-shell/contracts'
 import { createModuleBoot } from '@/utils/moduleBoot'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 // Manual de la tienda: the shop's own procedures, read on the phone or at the
 // counter, with the button to do the step right there. «Shop Manual Article»
@@ -93,7 +94,7 @@ export function locale() {
   if (boot) return String(boot).replace('_', '-')
   if (typeof document !== 'undefined' && document.documentElement?.lang)
     return document.documentElement.lang
-  return 'es-MX'
+  return tenantLocale()
 }
 
 /** The page's way back; without a caller label, the shell module's own name (Garantías). */
@@ -125,7 +126,7 @@ export function ago(value, now = Date.now(), lang = locale()) {
 }
 
 /** «Caja · actualizado hace 3 días». */
-export function metaLine(row, now = Date.now(), lang = 'es-MX') {
+export function metaLine(row, now = Date.now(), lang = tenantLocale()) {
   return [row.category, tr('updated {0}', [ago(row.modified, now, lang)], CTX)]
     .filter(Boolean)
     .join(' · ')

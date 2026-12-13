@@ -1,5 +1,6 @@
 import { comprasApi, money, qty } from '@/composables/useCompras'
 import { formatDay } from '@/utils/contactos'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 // Compras «Descuentos de proveedor»: native buying Pricing Rules that ERPNext
 // applies to every purchase save (doco.workspaces.descuentos owns reads and
@@ -120,7 +121,7 @@ export function discountFigure(discount, currency) {
 }
 
 /** From how much and when, in a few words: «desde 10 piezas, hasta el jue 31 de dic.». */
-export function conditionsText(rule, currency = 'MXN') {
+export function conditionsText(rule, currency = tenantCurrency()) {
   const parts = []
   if (Number(rule.min_qty) > 0)
     parts.push(tr('from {0} pieces', [qty(rule.min_qty)]))
@@ -133,7 +134,7 @@ export function conditionsText(rule, currency = 'MXN') {
 }
 
 /** The row's line under the name, its figure beside it: on what, from how much and when, for whom. */
-export function ruleLine(rule, currency = rule?.currency || 'MXN') {
+export function ruleLine(rule, currency = rule?.currency || tenantCurrency()) {
   const what = whatText(rule.what)
   const head = [
     `${what.charAt(0).toUpperCase()}${what.slice(1)}`,
@@ -151,7 +152,7 @@ export function whoName(who) {
 }
 
 /** The rule in one line: what it takes off, on what, from when on, until when. */
-export function ruleSummary(rule, currency = 'MXN') {
+export function ruleSummary(rule, currency = tenantCurrency()) {
   const parts = [
     `${discountText(rule.discount, currency)} ${whatText(rule.what)}`,
   ]
@@ -221,7 +222,7 @@ export function ruleForm(rule) {
 }
 
 /** A name for a new rule when the worker gives none: «Tecnomaxx 10 %». */
-export function suggestedTitle(form, currency = 'MXN') {
+export function suggestedTitle(form, currency = tenantCurrency()) {
   const who =
     form.who_kind === 'all' ? tr('Every supplier') : form.who_label || ''
   const value = Number(form.discount_value) || 0
@@ -236,7 +237,7 @@ export function suggestedTitle(form, currency = 'MXN') {
 }
 
 /** The editor form → the allowlisted payload `save_rule` accepts. */
-export function rulePayload(form, currency = 'MXN') {
+export function rulePayload(form, currency = tenantCurrency()) {
   const number = (value) => (value === '' || value === null ? 0 : Number(value))
   return {
     ...(form.name ? { name: form.name, modified: form.modified } : {}),

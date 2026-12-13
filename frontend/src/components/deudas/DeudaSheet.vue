@@ -176,13 +176,14 @@ import { Button, toast } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
 import { errorText, money } from '@/components/bancos/bancos'
 import { KINDS, SOURCE_WORDS, deudasApi } from './deudas'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
   /** A debt of the board, or null for a new one. */
   debt: { type: Object, default: null },
   company: { type: String, required: true },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
   /** The country's tax on interest (Mexico: 16), for a new debt. */
   taxDefault: { type: Number, default: 0 },
 })

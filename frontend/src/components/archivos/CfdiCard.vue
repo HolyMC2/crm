@@ -675,6 +675,7 @@ import {
 } from '@/composables/useArchivos'
 import {
   fiscalDate,
+  isForeign,
   money,
   quantity,
   rate,
@@ -740,9 +741,7 @@ const ids = Object.fromEntries(
 )
 
 const card = computed(() => data.value?.card || null)
-const foreign = computed(
-  () => card.value && String(card.value.moneda || 'MXN') !== 'MXN',
-)
+const foreign = computed(() => card.value && isForeign(card.value))
 const shownConceptos = computed(() => {
   const all = card.value?.conceptos || []
   return showAll.value ? all : all.slice(0, CONCEPTOS_SHOWN)

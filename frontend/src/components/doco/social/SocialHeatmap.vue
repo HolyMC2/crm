@@ -127,6 +127,7 @@
 import { computed, watch, toRef } from 'vue'
 import { createResource } from 'frappe-ui'
 import { WEEKDAYS } from '@/composables/socialCalendar'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 const props = defineProps({
   // Branch scope; null/'' = all shops. Passed down by MetricsPanel from dash.params.
@@ -164,7 +165,7 @@ const WD_FULL = [
   'domingo',
 ]
 const hh = (h) => `${String(h).padStart(2, '0')}:00`
-const fmt = (v) => Number(v || 0).toLocaleString('es-MX')
+const fmt = (v) => Number(v || 0).toLocaleString(tenantLocale())
 const nLabel = (n) =>
   `${n} ${n === 1 ? __('publicación') : __('publicaciones')}`
 

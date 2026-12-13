@@ -157,11 +157,12 @@ import PremiosLista from './PremiosLista.vue'
 import PremiosSeccion from './PremiosSeccion.vue'
 import RetosLista from '@/components/fidelidad/retos/RetosLista.vue'
 import { CTX, byState } from './view'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   /** doco.fidelidad.premios_api.get_premios */
   board: { type: Object, default: null },
-  currency: { type: String, default: 'MXN' },
+  currency: { type: String, default: tenantCurrency },
   error: { type: String, default: '' },
   /** The desktop board's sections (HoySection) instead of the phone view. */
   desk: { type: Boolean, default: false },

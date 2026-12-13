@@ -475,6 +475,7 @@ import {
   setLineQty,
   tally,
 } from '@/composables/useRecepcion'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const BottomSheet = defineAsyncComponent(
   () => import('@/components/ui/BottomSheet.vue'),
@@ -607,7 +608,8 @@ function qty(value, uom) {
   const text = Number.isInteger(n) ? String(n) : String(+n.toFixed(3))
   return uom ? `${text} ${uom}` : text
 }
-const money = (value) => formatMoney(value, doc.value?.currency || 'MXN')
+const money = (value) =>
+  formatMoney(value, doc.value?.currency || tenantCurrency())
 
 function leave() {
   if (order.value)

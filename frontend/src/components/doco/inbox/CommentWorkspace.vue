@@ -323,6 +323,7 @@ import {
   openCatalog,
   timeAgo,
 } from '@/composables/inbox'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 const router = useRouter()
 const reply = ref('')
@@ -430,11 +431,14 @@ function onCanned(body) {
 function fmtPostTime(ts) {
   if (!ts) return ''
   try {
-    return new Date(String(ts).replace(' ', 'T')).toLocaleDateString('es-MX', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    })
+    return new Date(String(ts).replace(' ', 'T')).toLocaleDateString(
+      tenantLocale(),
+      {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      },
+    )
   } catch {
     return String(ts).slice(0, 10)
   }

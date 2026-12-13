@@ -8,6 +8,7 @@
 // the browser, and a reference Boat does not know for this site shows nothing.
 import { ref } from 'vue'
 import { formatMoney } from '@/utils/display'
+import { BILLING_CURRENCY } from './billingCurrency'
 
 export const RETURN_POLL_MS = 3000
 export const RETURN_READS = 10
@@ -80,7 +81,7 @@ export function createRecargaReturn({
       finish({
         tone: 'credited',
         text: t('Top-up credited: {0}', [
-          formatMoney(Number(answer.amount_mxn) || 0, 'MXN'),
+          formatMoney(Number(answer.amount_mxn) || 0, BILLING_CURRENCY),
         ]),
       })
       onCredited(answer)

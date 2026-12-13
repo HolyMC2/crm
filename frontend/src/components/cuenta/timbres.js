@@ -5,8 +5,9 @@
 // today and this month's difference is charged; fewer wait for the period's
 // end; turning CFDI on charges the month it is ready whole. Every figure,
 // price, date and rule is Boat's: this module only reads it back. Pure.
-import { LOCALE, dayDiff, parseServerDate } from '@/utils/display'
+import { dayDiff, parseServerDate } from '@/utils/display'
 import { longDate, money } from './autoservicio'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 const t = (text, replace) => __(text, replace, 'Cuenta')
 const whole = (value) => (Number.isInteger(value) ? value : null)
@@ -17,7 +18,7 @@ export const STAMPS_ADDON = 'cfdi_timbres'
 
 /** «1,000»: whole stamps, as the meters show them. */
 export const stamps = (value) =>
-  new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 }).format(
+  new Intl.NumberFormat(tenantLocale(), { maximumFractionDigits: 0 }).format(
     Number(value) || 0,
   )
 
