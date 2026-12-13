@@ -446,6 +446,35 @@ class TestBusinessSettings(IntegrationTestCase):
 			hub.set_choice("demo.calendar", "Daily")
 
 
+class ShellColourRowTests(TestCase):
+	"""The shop's colour is the shell's own setting: Ajustes del negocio lists its row even when no app's hook names it."""
+
+	OTHER = "otra_app.ajustes.rows"
+
+	def paths(self, hooks, apps, provider=None):
+		with (
+			patch.object(frappe, "get_hooks", return_value=hooks),
+			patch.object(frappe, "get_installed_apps", return_value=apps),
+			patch.object(frappe, "get_attr", side_effect=provider or (lambda path: object())),
+		):
+			return hub._paths()
+
+	def test_the_colour_row_is_listed_when_no_hook_names_it(self):
+		self.assertEqual(self.paths([self.OTHER], ["frappe", "crm", "doco"]), [self.OTHER, hub.SHELL_COLOUR])
+
+	def test_a_hook_that_names_it_lists_it_once(self):
+		hooks = [hub.SHELL_COLOUR, self.OTHER]
+		self.assertEqual(self.paths(hooks, ["frappe", "crm", "doco"]), hooks)
+
+	def test_a_site_without_the_appearance_has_no_colour_row(self):
+		self.assertEqual(self.paths([self.OTHER], ["frappe", "crm"]), [self.OTHER])
+
+		def missing(path):
+			raise AttributeError(path)
+
+		self.assertEqual(self.paths([self.OTHER], ["frappe", "crm", "doco"], missing), [self.OTHER])
+
+
 class TestEffectiveSettings(IntegrationTestCase):
 	def setUp(self):
 		super().setUp()

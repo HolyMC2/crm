@@ -5,6 +5,9 @@ from frappe import _
 from frappe.utils import cint, cstr
 
 HOOK = "muelle_business_settings"
+# The shell paints with the shop's colour (crm.api.shell._palette reads it from doco's
+# appearance), so the row that sets it is the shell's own: listed whether or not a hook names it.
+SHELL_COLOUR = "doco.erp_experience.appearance.business_rows"
 SKIPPED_APPS = frozenset({"frappe", "erpnext"})
 MAX_ADVANCED = 600
 
@@ -43,7 +46,19 @@ def curated() -> list[dict]:
 
 
 def _paths() -> list[str]:
-	return list(frappe.get_hooks(HOOK) or [])
+	paths = list(frappe.get_hooks(HOOK) or [])
+	return paths + [path for path in _shell_paths() if path not in paths]
+
+
+def _shell_paths() -> list[str]:
+	if "doco" not in frappe.get_installed_apps():
+		return []
+	try:
+		frappe.get_attr(SHELL_COLOUR)
+	except Exception:
+		# A doco from before the colour row: nothing to list.
+		return []
+	return [SHELL_COLOUR]
 
 
 def _load(path):
