@@ -187,7 +187,7 @@ def link(contact_number, call_log):
 
 
 def update_call_log(call_sid, status=None):
-	"""Update call log status."""
+	"""Update call log status; None only when Twilio is off or no log has this sid. A save that still fails after the conflict retry is logged against the log and raised."""
 	twilio = Twilio.connect()
 	if not (twilio and frappe.db.exists("CRM Call Log", call_sid)):
 		return
@@ -213,8 +213,15 @@ def update_call_log(call_sid, status=None):
 				call_sid, twilio.get_call_info(call_sid), status, keep_final_status=True
 			)
 	except Exception:
-		frappe.log_error(title="Error while updating call record")
-		frappe.db.commit()
+		frappe.db.rollback()
+		frappe.log_error(
+			title="Error while updating call record",
+			reference_doctype="CRM Call Log",
+			reference_name=call_sid,
+		)
+		# The Error Log row must outlive the request's rollback when the error propagates.
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
+		raise
 
 
 def _lock_call_log(call_sid):

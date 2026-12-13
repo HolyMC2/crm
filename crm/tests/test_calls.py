@@ -1275,18 +1275,41 @@ class TestUpdateCallLogWriteConflict(unittest.TestCase):
 		self.assertIs(api.update_call_log("CAfictional"), saved)
 		self.logged.assert_not_called()
 
-	def test_a_second_conflict_is_logged(self):
+	def test_a_second_conflict_is_logged_and_raised(self):
 		save = self._saves(frappe.QueryDeadlockError("1020"), frappe.QueryDeadlockError("1020"))
-		self.assertIsNone(api.update_call_log("CAfictional"))
+		with self.assertRaises(frappe.QueryDeadlockError):
+			api.update_call_log("CAfictional")
 		self.assertEqual(save.call_count, 2)
 		self.logged.assert_called_once()
 
-	def test_any_other_failure_is_logged_without_a_retry(self):
+	def test_any_other_failure_is_logged_and_raised_without_a_retry(self):
 		save = self._saves(frappe.ValidationError("fictional"))
-		self.assertIsNone(api.update_call_log("CAfictional"))
+		with self.assertRaises(frappe.ValidationError):
+			api.update_call_log("CAfictional")
 		self.assertEqual(save.call_count, 1)
-		self.rollback.assert_not_called()
-		self.logged.assert_called_once()
+		self.rollback.assert_called_once()
+		self.assertEqual(self.logged.call_args.kwargs["reference_name"], "CAfictional")
+
+	def test_a_failed_save_is_not_reported_to_twilio_as_a_missing_log(self):
+		self.enterContext(
+			patch.object(api, "_save_call_details", side_effect=frappe.ValidationError("fictional"))
+		)
+		with patch.object(api, "validate_twilio_request", return_value=MagicMock()):
+			for callback in (api.update_call_status_info, api.update_recording_info):
+				with (
+					self.subTest(callback=callback.__name__),
+					self.assertRaises(frappe.ValidationError) as caught,
+				):
+					callback(**_callback_args(), RecordingUrl="https://example.invalid/fictional.mp3")
+				self.assertNotIsInstance(caught.exception, frappe.DoesNotExistError)
+
+	def test_a_log_that_does_not_exist_is_still_not_found(self):
+		with (
+			patch.object(api.frappe.db, "exists", return_value=False),
+			patch.object(api, "validate_twilio_request", return_value=MagicMock()),
+			self.assertRaises(frappe.DoesNotExistError),
+		):
+			api.update_call_status_info(**_callback_args())
 
 	def test_the_retry_saves_what_twilio_says_now_not_the_first_fetch(self):
 		stale = _call_details()
