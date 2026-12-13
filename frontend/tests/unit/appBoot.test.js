@@ -985,6 +985,28 @@ describe('dashboardUnavailable', () => {
       )
     })
 
+    it('cuts the note to the tile and opens all of it over the tile on a tap', async () => {
+      const view = render({
+        value: 252.5,
+        metric_note:
+          'Open expected amount. Excluded 1 deals with missing exchange rates.',
+      })
+      const note = view.querySelector('[data-testid="metric-note"]')
+      expect(note.className).toContain('truncate')
+      expect(note.getAttribute('title')).toContain('Excluded 1')
+      expect(note.getAttribute('aria-expanded')).toBe('false')
+      note.click()
+      await nextTick()
+      expect(note.className).not.toContain('truncate')
+      expect(note.getAttribute('aria-expanded')).toBe('true')
+      expect(view.querySelector('[role="note"]').className).toContain(
+        'absolute inset-0',
+      )
+      note.click()
+      await nextTick()
+      expect(note.className).toContain('truncate')
+    })
+
     it('does not show a chart or a second note when every rate is unknown', () => {
       const view = render({
         unavailable: true,
