@@ -16,8 +16,9 @@
         {{ __('Back to {0}', [returnLabel]) }}
       </button>
     </div>
-    <!-- Phone: the shared Segmented with short labels that fit at 305px. An
-         open conversation takes the whole screen, as a WhatsApp chat does. -->
+    <!-- Phone: the shared Segmented, each segment as wide as its words so none
+         breaks at 305px. An open conversation takes the whole screen, as a
+         WhatsApp chat does. -->
     <div
       v-if="
         addonAvailable &&
@@ -29,6 +30,7 @@
       <Segmented
         :model-value="space"
         :options="phoneSpaces"
+        fit="content"
         :label="__('Espacios de la bandeja')"
         @update:model-value="selectWorkspace"
       />

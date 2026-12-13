@@ -127,7 +127,12 @@ vi.mock('vue-router', async () => {
           render('a', slots.default?.()),
     },
     useRoute: () => ({ query: context.query }),
-    useRouter: () => ({ replace: context.replace }),
+    // beforeEach and currentRoute: what the «Filtros» sheet's history reads
+    useRouter: () => ({
+      replace: context.replace,
+      beforeEach: () => {},
+      currentRoute: { value: { fullPath: '/inbox' } },
+    }),
     onBeforeRouteLeave: vi.fn(),
     onBeforeRouteUpdate: vi.fn(),
   }
@@ -790,6 +795,15 @@ describe('inboxTools', () => {
     await flush()
   }
 
+  // Order, label, availability and the manager's links: the «Filtros» sheet.
+  async function openFilters(el) {
+    el.querySelector('[data-ui-filters-chip]').click()
+    await flush()
+    const sheet = document.querySelector('[role="dialog"]')
+    expect(sheet, 'the «Filtros» sheet').toBeTruthy()
+    return sheet
+  }
+
   beforeEach(() => {
     vi.useFakeTimers()
     context.call.mockReset()
@@ -822,20 +836,78 @@ describe('inboxTools', () => {
       expect(context.replace).toHaveBeenLastCalledWith({
         query: { queue: 'unassigned' },
       })
-      const filter = [...el.querySelectorAll('select')].find((s) =>
-        s.closest('label')?.textContent.includes('Etiqueta'),
-      )
-      await choose(filter, 'VIP')
+      const sheet = await openFilters(el)
+      sheet.querySelector('[data-testid="queue-label-VIP"]').click()
+      await flush()
       expect(calls('list_queue').at(-1)[1]).toMatchObject({
         view: 'unassigned',
         label: 'VIP',
       })
+      expect(
+        el.querySelector('[data-ui-filters-chip]').getAttribute('aria-label'),
+      ).toBe('1 filters on')
     })
     it('keeps the per-account list and hides the manager report from others', async () => {
       const el = await mount()
       expect(calls('list_threads')).toHaveLength(1)
       expect(calls('list_queue')).toHaveLength(0)
-      expect(button(el, 'Desempeño del equipo')).toBeUndefined()
+      // One account's list is the filter that is on; no view chip is.
+      expect(el.querySelector('[data-chip][aria-pressed="true"]')).toBeNull()
+      expect(
+        el.querySelector('[data-ui-filters-chip]').getAttribute('aria-label'),
+      ).toBe('1 filters on')
+      const sheet = await openFilters(el)
+      expect(sheet.querySelector('[role="radio"]')).toBeNull()
+      expect(sheet.textContent).not.toContain('Desempeño del equipo')
+    })
+    it('goes from one account to every conversation by clearing the filter or tapping the account again', async () => {
+      const el = await mount()
+      let sheet = await openFilters(el)
+      const on = sheet.querySelector(
+        `[data-testid="queue-account-Webchat:${'a'.repeat(64)}"]`,
+      )
+      expect(on.getAttribute('aria-pressed')).toBe('true')
+      on.click()
+      await flush()
+      expect(calls('list_queue').at(-1)[1]).toMatchObject({ view: 'all' })
+      expect(
+        el.querySelector('[data-chip="all"]').getAttribute('aria-pressed'),
+      ).toBe('true')
+      expect(
+        el.querySelector('[data-ui-filters-chip]').getAttribute('aria-label'),
+      ).toBe('Filters')
+    })
+    it('offers the other channel accounts in the sheet, each by its exact name', async () => {
+      const second = { ...account, account_id: 'c'.repeat(64), label: 'Outlet' }
+      const whatsapp = {
+        provider: 'WhatsApp',
+        account_id: '5215550100',
+        label: 'Ventas',
+        active: false,
+      }
+      context.call.mockImplementation((method) =>
+        method.endsWith('list_accounts')
+          ? { accounts: [account, second, whatsapp] }
+          : base(method),
+      )
+      const el = await mount()
+      const sheet = await openFilters(el)
+      const inactive = sheet.querySelector(
+        '[data-testid="queue-account-WhatsApp:5215550100"]',
+      )
+      expect(inactive.textContent).toContain('WhatsApp · Ventas')
+      expect(inactive.textContent).toContain('5215550100 · Inactiva')
+      const before = calls('list_threads').length
+      sheet
+        .querySelector(
+          `[data-testid="queue-account-Webchat:${'c'.repeat(64)}"]`,
+        )
+        .click()
+      await flush()
+      expect(calls('list_threads')).toHaveLength(before + 1)
+      expect(calls('list_threads').at(-1)[1]).toMatchObject({
+        account_id: 'c'.repeat(64),
+      })
     })
   })
 
@@ -868,7 +940,8 @@ describe('inboxTools', () => {
         (n) => n.textContent === 'Espera 20 min',
       )
       expect(late.className).toContain('text-ink-red-7')
-      await [...el.querySelectorAll('[role="radio"]')]
+      const sheet = await openFilters(el)
+      await [...sheet.querySelectorAll('[role="radio"]')]
         .find((b) => b.textContent.includes('Esperan más'))
         .click()
       await flush()
@@ -892,15 +965,32 @@ describe('inboxTools', () => {
         return base(method)
       })
       const el = await mount()
-      expect(el.textContent).toContain('Tienes 2 abiertas')
-      el.querySelector('[role="switch"]').click()
+      // Receiving is the normal state: it says nothing on the list.
+      expect(el.querySelector('[data-queue-paused]')).toBeNull()
+      const sheet = await openFilters(el)
+      expect(sheet.textContent).toContain('Tienes 2 abiertas')
+      sheet.querySelector('[role="switch"]').click()
       await flush()
       expect(calls('set_availability').at(-1)[1]).toEqual({ receives_new: 0 })
-      expect(el.textContent).toContain('No te llegan nuevas')
+      // Paused stays in sight on the list, with the way back on.
+      const paused = el.querySelector('[data-queue-paused]')
+      expect(paused.textContent).toContain('No te llegan nuevas')
+      context.call.mockImplementation((method) =>
+        method.endsWith('set_availability')
+          ? { listed: true, receives_new: true, open: 2 }
+          : base(method),
+      )
+      paused.querySelector('[role="switch"]').click()
+      await flush()
+      expect(calls('set_availability').at(-1)[1]).toEqual({ receives_new: 1 })
+      expect(el.querySelector('[data-queue-paused]')).toBeNull()
     })
     it('hides the switch when automatic assignment is off', async () => {
       context.query = { queue: 'mine' }
       const el = await mount()
+      const sheet = await openFilters(el)
+      expect(sheet.querySelector('[role="radio"]')).not.toBeNull()
+      expect(sheet.querySelector('[role="switch"]')).toBeNull()
       expect(el.querySelector('[role="switch"]')).toBeNull()
     })
     it('shows the wait and the customer rating on the open conversation', async () => {
@@ -1144,7 +1234,10 @@ describe('inboxTools', () => {
         return base(method)
       })
       const el = await mount()
-      await button(el, 'Desempeño del equipo').click()
+      const sheet = await openFilters(el)
+      ;[...sheet.querySelectorAll('button')]
+        .find((b) => b.textContent.includes('Desempeño del equipo'))
+        .click()
       await flush()
       expect(calls('performance').at(-1)[1]).toEqual({
         from_date: null,

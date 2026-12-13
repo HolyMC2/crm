@@ -36,13 +36,23 @@ vi.mock('vue-router', async (importOriginal) =>
     {
       conversationRefresh: () => ({
         useRoute: () => ({ query: { conversation: 'conv1' } }),
-        useRouter: () => ({ replace: context.replace }),
+        // beforeEach and currentRoute: what the queue's «Filtros» sheet reads
+        useRouter: () => ({
+          replace: context.replace,
+          beforeEach: () => {},
+          currentRoute: { value: { fullPath: '/inbox' } },
+        }),
         onBeforeRouteLeave: vi.fn(),
         onBeforeRouteUpdate: vi.fn(),
       }),
       conversationSocialComposer: () => ({
         useRoute: () => ({ query: { conversation: 'conv-ig' } }),
-        useRouter: () => ({ replace: context2.replace }),
+        // beforeEach and currentRoute: what the queue's «Filtros» sheet reads
+        useRouter: () => ({
+          replace: context2.replace,
+          beforeEach: () => {},
+          currentRoute: { value: { fullPath: '/inbox' } },
+        }),
         onBeforeRouteLeave: vi.fn(),
         onBeforeRouteUpdate: vi.fn(),
       }),

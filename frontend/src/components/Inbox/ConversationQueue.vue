@@ -4,106 +4,108 @@
     class="flex min-h-0 min-w-0 flex-col border-r border-outline-gray-1"
     aria-label="Conversaciones de clientes"
   >
-    <div class="border-b border-outline-gray-1 p-3">
-      <nav
-        class="mb-3 flex flex-wrap gap-1 text-xs"
-        aria-label="Vista de conversaciones"
+    <!-- One row of chips for the views, «Todas» first. One account's list is
+         a filter: it, the order, the label, availability and the manager's
+         links wait in the «Filtros» sheet. -->
+    <div class="border-b border-outline-gray-1 py-1">
+      <FilterChips
+        :model-value="view"
+        :chips="VIEWS"
+        :deselectable="false"
+        label="Vista de conversaciones"
+        :filters-count="filtersOn"
+        @update:model-value="pickView"
+        @clear-filters="clearFilters"
       >
-        <button
-          v-for="item in VIEWS"
-          :key="item.id"
-          type="button"
-          class="rounded-4 border border-outline-gray-2 px-2 py-1"
-          :class="view === item.id ? 'bg-surface-gray-3 font-medium' : ''"
-          :aria-pressed="view === item.id"
-          :disabled="disabled"
-          @click="$emit('view', item.id, label)"
-        >
-          {{ item.label }}
-        </button>
-      </nav>
+        <template v-if="hasSheet" #filters="{ close }">
+          <div class="space-y-4" data-queue-filters>
+            <Segmented
+              v-if="view !== 'account'"
+              :model-value="sort"
+              :options="SORTS"
+              label="Orden de la lista"
+              @update:model-value="!disabled && $emit('sort', $event)"
+            />
+            <ChipGroup
+              v-if="view !== 'account' && labels.length"
+              label="Etiqueta"
+              :options="labelChips"
+              :model-value="label"
+              testid="queue-label"
+              @update:model-value="pickLabel"
+            />
+            <div
+              v-if="availability"
+              class="flex items-center justify-between gap-2 text-sm"
+            >
+              <p class="min-w-0">
+                <span class="block font-medium"
+                  >Recibir conversaciones nuevas</span
+                >
+                <span class="block text-ink-gray-6">{{
+                  availabilityLine
+                }}</span>
+              </p>
+              <AjustesSwitch
+                :model-value="availability.receives_new"
+                label="Recibir conversaciones nuevas"
+                :disabled="disabled || availabilityBusy"
+                @update:model-value="$emit('availability', $event)"
+              />
+            </div>
+            <section v-if="accounts.length" aria-label="Cuenta del canal">
+              <p class="mb-0.5 text-xs font-medium text-ink-gray-6">
+                Cuenta del canal
+              </p>
+              <div class="-mx-4">
+                <ListRow
+                  v-for="item in accounts"
+                  :key="accountKey(item)"
+                  :title="`${item.provider} · ${item.label}`"
+                  :subtitle="accountDetail(item)"
+                  :selected="accountOn(item)"
+                  :aria-pressed="String(accountOn(item))"
+                  :data-testid="`queue-account-${accountKey(item)}`"
+                  @click="pickAccount(item), close()"
+                />
+              </div>
+            </section>
+            <div v-if="canManage" class="-mx-4">
+              <ListRow
+                icon="lucide-chart-column"
+                title="Desempeño del equipo"
+                @click="!disabled && (close(), $emit('performance'))"
+              />
+              <ListRow
+                icon="lucide-settings"
+                title="Ajustes de la bandeja"
+                @click="close(), openInboxSettings()"
+              />
+            </div>
+          </div>
+        </template>
+      </FilterChips>
+      <!-- Off is the state to notice: it stays in sight with its way back on. -->
       <div
-        v-if="availability"
-        class="mb-3 flex items-center justify-between gap-2 text-xs"
+        v-if="availability && !availability.receives_new"
+        class="flex items-center justify-between gap-2 px-4 pb-2 pt-1 text-xs"
+        data-queue-paused
       >
-        <p class="min-w-0">
-          <span class="block font-medium">Recibir conversaciones nuevas</span>
-          <span class="block text-ink-gray-5">{{
-            availability.receives_new
-              ? `Te llegan por turno. Tienes ${availability.open} abiertas.`
-              : 'No te llegan nuevas; las tuyas siguen aquí.'
-          }}</span>
-        </p>
+        <p class="min-w-0 text-ink-gray-6">{{ availabilityLine }}</p>
         <AjustesSwitch
-          :model-value="availability.receives_new"
+          :model-value="false"
           label="Recibir conversaciones nuevas"
           :disabled="disabled || availabilityBusy"
           @update:model-value="$emit('availability', $event)"
         />
       </div>
-      <Segmented
-        v-if="view !== 'account'"
-        class="mb-3"
-        :model-value="sort"
-        :options="SORTS"
-        label="Orden de la lista"
-        @update:model-value="!disabled && $emit('sort', $event)"
-      />
-      <label
-        v-if="view !== 'account' && labels.length"
-        class="mb-3 block text-xs font-medium"
-        >Etiqueta
-        <select
-          :value="label"
-          :disabled="disabled"
-          class="mt-2 block w-full min-w-0 rounded-4 border border-outline-gray-2 bg-surface-base p-2 text-sm text-ink-gray-8"
-          @change="$emit('view', view, $event.target.value)"
-        >
-          <option value="">Todas las etiquetas</option>
-          <option v-for="item in labels" :key="item.name" :value="item.name">
-            {{ item.name }}
-          </option>
-        </select>
-      </label>
-      <div v-if="canManage" class="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
-        <button
-          type="button"
-          class="underline"
-          :disabled="disabled"
-          @click="$emit('performance')"
-        >
-          Desempeño del equipo
-        </button>
-        <button type="button" class="underline" @click="openInboxSettings">
-          Ajustes de la bandeja
-        </button>
-      </div>
-      <label v-if="view === 'account'" class="block text-xs font-medium"
-        >Cuenta del canal
-        <select
-          :value="accountKey(account)"
-          :disabled="disabled"
-          class="mt-2 block w-full min-w-0 rounded-4 border border-outline-gray-2 bg-surface-base p-2 text-sm text-ink-gray-8"
-          @change="selectAccount"
-        >
-          <option value="" disabled>Seleccionar cuenta</option>
-          <option
-            v-for="item in accounts"
-            :key="accountKey(item)"
-            :value="accountKey(item)"
-          >
-            {{ item.provider }} · {{ item.label
-            }}{{ labelOnly(item) ? '' : ' · ' + item.account_id
-            }}{{ item.active ? '' : ' (inactiva)' }}
-          </option>
-        </select>
-      </label>
+      <!-- No view chip is on in an account's list: this line names it. -->
       <p
         v-if="account && view === 'account'"
-        class="mt-2 text-xs text-ink-gray-5 [overflow-wrap:anywhere]"
+        class="px-4 pb-1 text-xs text-ink-gray-6 [overflow-wrap:anywhere]"
+        data-queue-account
       >
-        {{ account.provider }} ·
-        {{ labelOnly(account) ? account.label : account.account_id }}
+        {{ accountName(account) }}
       </p>
     </div>
     <div class="min-h-0 flex-1 overflow-y-auto">
@@ -183,8 +185,11 @@
   </section>
 </template>
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import AjustesSwitch from '@/components/ajustes/AjustesSwitch.vue'
+import ChipGroup from '@/components/ui/ChipGroup.vue'
+import FilterChips from '@/components/ui/FilterChips.vue'
+import ListRow from '@/components/ui/ListRow.vue'
 import Segmented from '@/components/ui/Segmented.vue'
 import { useListKeys } from '@/composables/pageKeys'
 import { formatDateTime, parseServerDate } from '@/utils/display'
@@ -195,12 +200,11 @@ import { openInboxSettings } from './inboxSettings'
 const labelOnly = (item) => ['Webchat', 'API'].includes(item?.provider)
 
 const VIEWS = [
-  { id: 'all', label: 'Todas' },
-  { id: 'mine', label: 'Mías' },
-  { id: 'unassigned', label: 'Sin asignar' },
-  { id: 'snoozed', label: 'Pospuestas' },
-  { id: 'media', label: 'Medios sin atender' },
-  { id: 'account', label: 'Por cuenta' },
+  { value: 'all', label: 'Todas' },
+  { value: 'mine', label: 'Mías' },
+  { value: 'unassigned', label: 'Sin asignar' },
+  { value: 'snoozed', label: 'Pospuestas' },
+  { value: 'media', label: 'Medios sin atender' },
 ]
 const SORTS = [
   { value: 'recent', label: 'Recientes' },
@@ -273,10 +277,57 @@ function waitTone(value) {
 const root = ref(null)
 useListKeys({ page: 'inbox-conversations', root, rows: true, open: true })
 const accountKey = (a) => (a ? `${a.provider}:${a.account_id}` : '')
-function selectAccount(event) {
-  emit(
-    'account',
-    props.accounts.find((a) => accountKey(a) === event.target.value),
-  )
+function pickView(view) {
+  if (!props.disabled) emit('view', view, props.label)
+}
+// The id tells two accounts of one name apart; a webchat's is not readable.
+const accountDetail = (item) =>
+  [labelOnly(item) ? '' : item.account_id, item.active ? '' : 'Inactiva']
+    .filter(Boolean)
+    .join(' · ')
+const accountName = (item) =>
+  [`${item.provider} · ${item.label}`, accountDetail(item)]
+    .filter(Boolean)
+    .join(' · ')
+const accountOn = (item) =>
+  props.view === 'account' && accountKey(item) === accountKey(props.account)
+// A second tap on the account that is on goes back to every conversation.
+function pickAccount(item) {
+  if (props.disabled) return
+  if (accountOn(item)) emit('view', 'all', '')
+  else emit('account', item)
+}
+const labelChips = computed(() => [
+  { value: '', label: 'Todas las etiquetas' },
+  ...props.labels.map((item) => ({ value: item.name, label: item.name })),
+])
+function pickLabel(name) {
+  if (!props.disabled) emit('view', props.view, name || '')
+}
+const availabilityLine = computed(() =>
+  props.availability?.receives_new
+    ? `Te llegan por turno. Tienes ${props.availability.open} abiertas.`
+    : 'No te llegan nuevas; las tuyas siguen aquí.',
+)
+const queueView = computed(() => props.view !== 'account')
+const hasSheet = computed(
+  () =>
+    props.accounts.length > 0 ||
+    queueView.value ||
+    !!props.availability ||
+    props.canManage,
+)
+// What moves the list away from everything, newest first: one account's
+// list, or an order and a label.
+const filtersOn = computed(() =>
+  queueView.value
+    ? (props.sort === 'waiting' ? 1 : 0) + (props.label ? 1 : 0)
+    : 1,
+)
+function clearFilters() {
+  if (props.disabled) return
+  if (!queueView.value) return emit('view', 'all', '')
+  if (props.sort !== 'recent') emit('sort', 'recent')
+  if (props.label) emit('view', props.view, '')
 }
 </script>

@@ -47,8 +47,19 @@
     </div>
 
     <div :class="isMobile ? 'px-4 py-3' : 'p-5'">
-      <!-- The customer cards one at a time, swiped (/crm/decidir, the Clientes area). -->
-      <div v-if="pendingCount" class="mb-3">
+      <!-- The customer cards one at a time, swiped (/crm/decidir, the Clientes
+           area): on a phone the queue's one action, in the bar by the thumb,
+           in one word so it fits at 305px. -->
+      <Fab
+        v-if="pendingCount && isMobile"
+        :to="{ path: '/decidir', query: { area: 'clientes' } }"
+        :label="__('Decide')"
+        icon="lucide-layers"
+        dock="extended"
+        data-testid="inbox-mazo"
+        data-inbox-mazo
+      />
+      <div v-else-if="pendingCount" class="mb-3">
         <RouterLink
           :to="{ path: '/decidir', query: { area: 'clientes' } }"
           class="press inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--muelle-secondary-container)] px-4 text-sm font-medium text-[var(--muelle-on-secondary-container)]"
@@ -126,7 +137,7 @@ import { createResource } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { completeTo, goTo, ownerReturn } from '@/composables/useAprobaciones'
-import { FilterChips } from '@/components/ui'
+import { Fab, FilterChips } from '@/components/ui'
 import { isMobile } from '@/composables/breakpoint'
 import LucideArrowLeft from '~icons/lucide/arrow-left'
 
