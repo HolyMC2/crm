@@ -930,7 +930,9 @@ def delete_bulk_docs(doctype: str, items: str | list, delete_linked: bool = Fals
 		delete_bulk(doctype, ready)
 	if kept:
 		frappe.msgprint(
-			_("Not deleted, because it could not be unlinked: {0}").format(", ".join([str(item) for item in kept])),
+			_("Not deleted, because it could not be unlinked: {0}").format(
+				", ".join([str(item) for item in kept])
+			),
 			indicator="orange",
 		)
 		return "partial"
