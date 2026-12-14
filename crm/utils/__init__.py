@@ -48,18 +48,7 @@ def parse_phone_number(phone_number: str, default_country: str | None = None):
 def are_same_phone_number(
 	number1: str, number2: str, default_region: str | None = None, validate: bool = True
 ):
-	"""
-	Check if two phone numbers are the same, regardless of their format.
-
-	Args:
-	    number1 (str): First phone number
-	    number2 (str): Second phone number
-	    default_region (str | None): Region for numbers without their country code: None is the shop's
-	        country, "" is none at all (see `_region`)
-
-	Returns:
-	    bool: True if numbers are same, False otherwise
-	"""
+	"""Compare phone numbers using the shop country unless a region is supplied."""
 	try:
 		# Parse both numbers
 		region = _region(default_region)
