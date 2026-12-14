@@ -157,8 +157,7 @@ never copied into artifacts; only the row ID, deleted DocType and record name.
 
 CRM cron changes may also remove generated `Scheduled Job Type` rows. The migration
 probe snapshots their names and methods before upgrading and accepts deletions only
-for `crm.api.event.trigger_offset_event_notifications`,
-`crm.api.outbox.recover_intents`, `crm.integrations.webhooks.recover`,
+for `crm.api.outbox.recover_intents`, `crm.integrations.webhooks.recover`,
 `crm.inbox.snooze.wake_due`, and `crm.inbox.waiting.alert_overdue`; after migration,
 none of those legacy methods may remain registered. Their Frappe-generated names
 vary, so the allowlist is by the snapshotted method, not by a name pattern.
