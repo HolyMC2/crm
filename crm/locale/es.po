@@ -51938,6 +51938,10 @@ msgid "For deals"
 msgstr "Para tratos"
 
 msgctxt "EnLinea"
+msgid "Add"
+msgstr "Agregar"
+
+msgctxt "EnLinea"
 msgid "For repairs"
 msgstr "Para reparaciones"
 

@@ -98,13 +98,15 @@ export function acceptableCount(lines) {
 }
 
 // The shop purchase card's arguments from the form (registrar_compra_en_linea).
+// Each line names its own repairs: the card puts a purchase-wide repair only
+// on a one-line purchase, so a cart's parts would lose theirs.
 export function shopArgs(purchase, form) {
   return {
     compra_mp: purchase.compra_mp,
     tienda: purchase.tienda,
     almacen: form.almacen || undefined,
-    lineas: form.lineas.map((l) =>
-      l.articulo
+    lineas: form.lineas.map((l) => {
+      const line = l.articulo
         ? {
             articulo: l.articulo,
             descripcion: l.descripcion,
@@ -117,16 +119,23 @@ export function shopArgs(purchase, form) {
             grupo: l.grupo || undefined,
             cantidad: l.cantidad,
             precio: l.precio,
-          },
-    ),
-    reparaciones: form.reparaciones.map((r) => r.value),
+          }
+      const repairs = (l.reparaciones || []).map((r) => r.value)
+      return repairs.length ? { ...line, reparaciones: repairs } : line
+    }),
     tratos: form.tratos.map((t) => t.value),
     sin_seguimiento: true,
   }
 }
 
+// A repair the reading names, as a chip: {value: RO-…, label: device · customer}.
+export function repairOption(r) {
+  return { value: r.orden, label: r.equipo || r.orden, hint: r.estado || '' }
+}
+
 // The form a reading starts from: each line takes its catalog match, else the
-// name and group a new item gets.
+// name and group a new item gets, and the open repair of its device when the
+// reading found exactly one (the others it may be for stay as suggestions).
 export function formFrom(reading) {
   return {
     almacen: '',
@@ -139,8 +148,15 @@ export function formFrom(reading) {
       articuloLabel: a.catalogo?.nombre || '',
       nombre: a.nuevo?.nombre || a.nombre,
       grupo: a.nuevo?.grupo || '',
+      reparaciones: a.reparacion ? [repairOption(a.reparacion)] : [],
+      posibles: (a.reparaciones_posibles || []).map(repairOption),
     })),
-    reparaciones: [],
     tratos: [],
   }
+}
+
+// The suggested repairs a line does not hold yet.
+export function suggestionsFor(line) {
+  const picked = new Set((line?.reparaciones || []).map((r) => r.value))
+  return (line?.posibles || []).filter((r) => !picked.has(r.value))
 }

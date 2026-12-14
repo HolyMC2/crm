@@ -214,6 +214,24 @@
                     }}
                   </button>
                 </div>
+                <div class="space-y-2" data-en-linea-reparaciones>
+                  <ComprasPicker
+                    :label="__('For repairs', null, 'EnLinea')"
+                    :placeholder="__('Search an open repair', null, 'EnLinea')"
+                    :load="(q) => enLineaApi('repairs', { search: q })"
+                    clear-on-pick
+                    @pick="(o) => addTo(l.reparaciones, o)"
+                  />
+                  <ChipList
+                    :items="l.reparaciones"
+                    @remove="(r) => l.reparaciones.splice(r, 1)"
+                  />
+                  <ChipList
+                    :items="suggestionsFor(l)"
+                    suggested
+                    @add="(o) => addTo(l.reparaciones, o)"
+                  />
+                </div>
               </div>
               <ComprasPicker
                 v-model="form.almacen"
@@ -230,19 +248,6 @@
                 :codes="false"
                 @pick="(o) => (form.almacenLabel = o.label)"
               />
-              <div class="space-y-2">
-                <ComprasPicker
-                  :label="__('For repairs', null, 'EnLinea')"
-                  :placeholder="__('Search an open repair', null, 'EnLinea')"
-                  :load="(q) => enLineaApi('repairs', { search: q })"
-                  clear-on-pick
-                  @pick="(o) => addTo(form.reparaciones, o)"
-                />
-                <ChipList
-                  :items="form.reparaciones"
-                  @remove="(i) => form.reparaciones.splice(i, 1)"
-                />
-              </div>
               <div class="space-y-2">
                 <ComprasPicker
                   :label="__('For deals', null, 'EnLinea')"
@@ -478,14 +483,22 @@ import {
   previewCard,
   shopArgs,
   stateChip,
+  suggestionsFor,
   undoAction,
 } from '@/composables/useComprasEnLinea'
 
 // The picked repairs and deals: removable chips (the bin is the chip's ×).
+// `suggested`: the other open repairs of the device the reading saw, outlined
+// chips a tap adds.
 const ChipList = defineComponent({
-  props: { items: { type: Array, required: true } },
-  emits: ['remove'],
+  props: {
+    items: { type: Array, required: true },
+    suggested: { type: Boolean, default: false },
+  },
+  emits: ['remove', 'add'],
   setup(props, { emit }) {
+    const icon = (name) =>
+      h('span', { class: `${name} size-3.5`, 'aria-hidden': 'true' })
     return () =>
       props.items.length
         ? h(
@@ -496,17 +509,14 @@ const ChipList = defineComponent({
                 'button',
                 {
                   type: 'button',
-                  class: ['press', chipClass(true)],
-                  'aria-label': `${__('Remove', null, 'EnLinea')} ${item.label}`,
-                  onClick: () => emit('remove', i),
+                  class: ['press', chipClass(!props.suggested)],
+                  'aria-label': `${props.suggested ? __('Add', null, 'EnLinea') : __('Remove', null, 'EnLinea')} ${item.label}`,
+                  onClick: () =>
+                    props.suggested ? emit('add', item) : emit('remove', i),
                 },
-                [
-                  item.label,
-                  h('span', {
-                    class: 'lucide-x size-3.5',
-                    'aria-hidden': 'true',
-                  }),
-                ],
+                props.suggested
+                  ? [icon('lucide-plus'), item.label]
+                  : [item.label, icon('lucide-x')],
               ),
             ),
           )

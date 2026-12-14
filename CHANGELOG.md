@@ -2,6 +2,14 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-14 — Compras › En línea: each part of a cart goes to its own repair, and the one the reading found is already picked (lane compra-linea-reparacion; not deployed)
+
+- **Why:** registering a Mercado Libre cart from /crm Compras › En línea left its parts off their repairs. The form had one purchase-wide «For repairs» picker, but `registrar_compra_en_linea` puts a purchase-wide repair only on a one-line purchase, and the screen dropped the repair the reading had already matched to each article (`articulos[].reparacion`). On Doco, the 12-06 cart (ZTE battery + Edge 60 Fusion camera glass) was registered there on 12-08 and the glass never reached RO-00784, which waited for it.
+- **Change:** each line has its own «For repairs» picker and chips (`shopArgs` sends `lineas[].reparaciones`, no purchase-wide `reparaciones`). A line starts with the open repair the reading found for its device; the other repairs it may be for (`reparaciones_posibles`) show as outlined chips one tap adds. Same card, same server rules, same «Deshacer».
+- **Doco and Mumu:** no setting; it works wherever Mercado Pago is connected.
+- **Tests:** `compras.test.js` (per-line repairs, a cart line prefilled from the reading, suggestions until picked).
+- Migration: none. Rollback: revert.
+
 ## 2026-12-13 — Smaller builds, polls that rest in a hidden tab, and idle crons that cost an empty site almost nothing (lane perf-crm-bundle-polling-crons; not deployed)
 
 - **Why (build):** every production build wrote a source map beside every chunk (`sourcemap: true`): hundreds of MB of extra output, build time and RAM, and `retain-builds` kept a day of builds with no bound on how many.

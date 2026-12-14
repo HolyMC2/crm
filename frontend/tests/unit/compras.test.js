@@ -33,6 +33,7 @@ import {
   purchaseTitle,
   shopArgs,
   stateChip,
+  suggestionsFor,
 } from '@/composables/useComprasEnLinea'
 
 describe('compras', () => {
@@ -492,28 +493,95 @@ describe('comprasEnLinea', () => {
         cantidad: 2,
       })
     })
-    it('sends the purchase, its lines, the store, repairs and deals', () => {
+    it('sends the purchase, its lines with their repairs, the store and deals', () => {
       const form = formFrom(READING)
       form.almacen = 'Tienda Centro - GD'
-      form.reparaciones.push({ value: 'RO-00812', label: 'Redmi Note 12 Pro' })
+      form.lineas[0].reparaciones.push({
+        value: 'RO-00812',
+        label: 'Redmi Note 12 Pro',
+      })
       form.tratos.push({ value: 'CRM-DEAL-2026-00044', label: 'Ana López' })
       const args = shopArgs(READING, form)
       expect(args).toMatchObject({
         compra_mp: 'MPC-2026-10492',
         tienda: 'Mercado Libre',
         almacen: 'Tienda Centro - GD',
-        reparaciones: ['RO-00812'],
         tratos: ['CRM-DEAL-2026-00044'],
       })
+      // a purchase-wide repair reaches only a one-line purchase: each line names its own
+      expect(args.reparaciones).toBeUndefined()
       expect(args.lineas[0]).toMatchObject({
         nombre: 'Bateria para Xiaomi Redmi Note 12 Pro - BP4K',
         grupo: 'Baterías',
         cantidad: 1,
+        reparaciones: ['RO-00812'],
       })
       expect(args.lineas[1]).toMatchObject({
         articulo: 'IPN000123',
         cantidad: 2,
       })
+      expect(args.lineas[1].reparaciones).toBeUndefined()
+    })
+    it('a cart line starts on the open repair the reading found for its device', () => {
+      const cart = {
+        compra_mp: 'MPC-2026-12509',
+        tienda: 'Mercado Libre',
+        articulos: [
+          {
+            nombre: 'Batería Pila Para Zte Blade V Smart',
+            cantidad: 1,
+            precio: 192.77,
+            nuevo: { nombre: 'Bateria ZTE Blade V Smart', grupo: 'Baterías' },
+          },
+          {
+            nombre: 'Cristal Camara Trasera Moto Edge 60 Fusión',
+            cantidad: 1,
+            precio: 162,
+            nuevo: {
+              nombre: 'Cristal de Camara Edge 60 Fusion',
+              grupo: 'Cristales de Cámara',
+            },
+            reparacion: {
+              orden: 'RO-00784',
+              equipo: 'Motorola Edge 60 Fusion · Alexis Tiznado',
+              estado: 'En Trabajo',
+            },
+          },
+        ],
+      }
+      const form = formFrom(cart)
+      expect(form.lineas[0].reparaciones).toEqual([])
+      expect(form.lineas[1].reparaciones).toEqual([
+        {
+          value: 'RO-00784',
+          label: 'Motorola Edge 60 Fusion · Alexis Tiznado',
+          hint: 'En Trabajo',
+        },
+      ])
+      const args = shopArgs(cart, form)
+      expect(args.lineas[0].reparaciones).toBeUndefined()
+      expect(args.lineas[1].reparaciones).toEqual(['RO-00784'])
+    })
+    it('the repairs a line may be for stay as suggestions until one is picked', () => {
+      const form = formFrom({
+        articulos: [
+          {
+            nombre: 'Pantalla A15',
+            reparaciones_posibles: [
+              { orden: 'RO-00901', equipo: 'Galaxy A15 · Ana' },
+              { orden: 'RO-00902', equipo: 'Galaxy A15 · Luis' },
+            ],
+          },
+        ],
+      })
+      const line = form.lineas[0]
+      expect(line.reparaciones).toEqual([])
+      expect(suggestionsFor(line).map((r) => r.value)).toEqual([
+        'RO-00901',
+        'RO-00902',
+      ])
+      line.reparaciones.push(line.posibles[1])
+      expect(suggestionsFor(line).map((r) => r.value)).toEqual(['RO-00901'])
     })
     it('the card applies only when a line is acceptable', () => {
       expect(acceptableCount([{ error: 'ya está registrada' }])).toBe(0)
