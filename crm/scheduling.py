@@ -1,17 +1,4 @@
-"""CRM's frequent scheduled sweeps, one job per beat instead of one per sweep.
-
-Frappe starts a worker job for every scheduled method on every site at every
-beat, whether or not the sweep finds work, and each job opens the site, its
-database connection and its cache before it asks its first question. Four
-sweeps due every minute and three more every five minutes were seven jobs for
-a site with nothing to do. They are cheap questions, so one job asks them in
-turn: each sweep keeps its own guard (the first thing it does is one indexed
-probe or a kept answer) and its own failure, so one sweep that raises or is
-slow-witted does not stop the next.
-
-Sweeps that call out to a provider (lead sync) or may run long stay their own
-jobs: they must not hold up the cheap ones.
-"""
+"""Run the cheap frequent CRM sweeps in one worker job per scheduler beat."""
 
 import frappe
 

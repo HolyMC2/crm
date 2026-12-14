@@ -11,12 +11,7 @@ from phonenumbers import PhoneNumberFormat as PNF
 
 
 def _region(region: str | None) -> str | None:
-	"""The country a number without its own country code is read in.
-
-	None is the shop's (System Settings' country; none when the site names none), so no caller names a
-	country of its own by default. An empty string is a caller that already looked and found none: the
-	number is then read without a country, and one lacking its country code does not parse.
-	"""
+	"""Resolve None to the shop country and an empty string to no default country."""
 	if region is not None:
 		return region or None
 	from crm.tenant_locale import country_code

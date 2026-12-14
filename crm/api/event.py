@@ -141,11 +141,7 @@ def _process_event_notifications_by_interval(interval):
 
 
 def _has_pending_events(user, current_time):
-	"""Whether this user owns or joins an event that has not ended: the idle exit of the every-minute sweep.
-
-	The sweep reads one user's events (the scheduler's), so a site with none ahead, which is most sites most
-	minutes, stops here instead of running the join and the participants subquery below.
-	"""
+	"""Whether this user owns or joins an event that has not ended."""
 	return bool(
 		frappe.db.sql(
 			"""

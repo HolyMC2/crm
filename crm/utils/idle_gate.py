@@ -1,17 +1,4 @@
-"""Remembered answers to «has this cron anything to do on this site?».
-
-A scheduled sweep that finds nothing still costs a worker, a site connection and
-its queries on every tick, for every site. A sweep whose work depends on
-configuration (which lead sources are switched on, which tables exist) asks
-that once and keeps the answer in Redis, until the configuration changes:
-
-    if not remembered("lead_sync:Hourly", probe): return
-
-The writer of that configuration calls `forget(name)` (or `forget()` for all)
-on save, delete and migrate, so a source switched on is seen by the next tick.
-A sweep whose work is *data* (a due retry, an upcoming event) does not use this:
-it runs one indexed probe query every time, which is always right.
-"""
+"""Cache configuration-dependent idle answers until their source changes."""
 
 import frappe
 

@@ -848,9 +848,8 @@ def remove_doc_link(doctype, docname):
 			)
 		linked_doc_data.save(ignore_permissions=True)
 	except frappe.DoesNotExistError:
-		# Already gone: nothing left to unlink. A record that refuses the change (a validation error)
-		# is not hidden: the caller must not go on to delete what it could not unlink.
-		pass
+		# Already gone: nothing left to unlink. Validation errors still reach the caller.
+		return
 
 
 def remove_contact_link(doctype, docname):
@@ -867,7 +866,7 @@ def remove_contact_link(doctype, docname):
 		)
 		linked_doc_data.save(ignore_permissions=True)
 	except frappe.DoesNotExistError:
-		pass
+		return
 
 
 @frappe.whitelist(methods=["POST"])
@@ -931,7 +930,7 @@ def delete_bulk_docs(doctype: str, items: str | list, delete_linked: bool = Fals
 		delete_bulk(doctype, ready)
 	if kept:
 		frappe.msgprint(
-			_("Not deleted, because it could not be unlinked: {0}").format(", ".join(map(str, kept))),
+			_("Not deleted, because it could not be unlinked: {0}").format(", ".join([str(item) for item in kept])),
 			indicator="orange",
 		)
 		return "partial"
