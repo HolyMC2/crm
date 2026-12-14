@@ -28,7 +28,6 @@ _REPLACEMENTS = {
 }
 # Frappe generates names for these scheduler rows, so verify their stable method instead.
 _REMOVED_SCHEDULE_METHODS = {
-	"crm.api.event.trigger_offset_event_notifications",
 	"crm.api.outbox.recover_intents",
 	"crm.integrations.webhooks.recover",
 	"crm.inbox.snooze.wake_due",

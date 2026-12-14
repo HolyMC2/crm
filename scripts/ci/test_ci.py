@@ -553,9 +553,13 @@ class MetadataDeletionTests(unittest.TestCase):
 	def test_only_snapshotted_legacy_crm_schedule_methods_may_be_removed(self):
 		identity = ("Scheduled Job Type", "random-generated-name")
 		row = {"deleted_doctype": identity[0], "deleted_name": identity[1]}
-		self.scheduled_jobs[identity[1]] = {"method": "crm.api.event.trigger_offset_event_notifications"}
+		self.scheduled_jobs[identity[1]] = {"method": "crm.api.outbox.recover_intents"}
 		self.probe._validate_deletions([row], self.before, self.after, self.scheduled_jobs)
-		for method in ("crm.some.other_job", "crm.api.outbox.retry_intent"):
+		for method in (
+			"crm.some.other_job",
+			"crm.api.outbox.retry_intent",
+			"crm.api.event.trigger_offset_event_notifications",
+		):
 			with (
 				self.subTest(method=method),
 				self.assertRaisesRegex(AssertionError, "Unexpected scheduled job"),

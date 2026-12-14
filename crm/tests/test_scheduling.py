@@ -45,8 +45,8 @@ class TestSchedulerHooks(unittest.TestCase):
 		cron = hooks.scheduler_events["cron"]
 		self.assertEqual(cron["* * * * *"], ["crm.scheduling.every_minute"])
 		self.assertIn("crm.scheduling.every_five_minutes", cron["*/5 * * * *"])
-		# «all» fired a separate job on every tick for the event reminders.
-		self.assertNotIn("all", hooks.scheduler_events)
+		# Event reminders stay on the original «all» beat so email timing does not multiply.
+		self.assertEqual(hooks.scheduler_events["all"], ["crm.api.event.trigger_offset_event_notifications"])
 
 	def test_every_audited_sweep_still_runs_from_a_hook_or_a_dispatcher(self):
 		runs = set(_hooked()) | set(scheduling.EVERY_MINUTE) | set(scheduling.EVERY_FIVE_MINUTES)
@@ -81,11 +81,13 @@ class TestDispatcher(unittest.TestCase):
 
 		with (
 			patch.object(scheduling.frappe, "get_attr", side_effect=get_attr),
+			patch.object(scheduling.frappe.db, "commit") as commit,
 			patch.object(scheduling.frappe.db, "rollback") as rollback,
 			patch.object(scheduling.frappe, "log_error") as log_error,
 		):
 			scheduling._run(("first", "second"))
 		self.assertEqual(calls, ["first", "second"])
+		commit.assert_called_once()
 		rollback.assert_called_once()
 		self.assertIn("first", log_error.call_args.kwargs["title"])
 

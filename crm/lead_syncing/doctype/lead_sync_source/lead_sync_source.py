@@ -34,12 +34,18 @@ class LeadSyncSource(Document):
 	def validate(self):
 		self.validate_same_fb_form_active()
 
+	def _forget_frequencies(self):
+		forget_frequencies()
+		add = getattr(getattr(getattr(frappe, "db", None), "after_commit", None), "add", None)
+		if callable(add):
+			add(forget_frequencies)
+
 	def on_update(self):
 		# The background sync keeps which frequencies have an enabled source.
-		forget_frequencies()
+		self._forget_frequencies()
 
 	def on_trash(self):
-		forget_frequencies()
+		self._forget_frequencies()
 
 	def validate_same_fb_form_active(self):
 		if not self.enabled:

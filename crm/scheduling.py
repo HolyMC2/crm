@@ -2,9 +2,8 @@
 
 import frappe
 
-# Every minute: event reminders, outbound retries and leases, webhook retries.
+# Every minute: outbound retries and leases, webhook retries.
 EVERY_MINUTE = (
-	"crm.api.event.trigger_offset_event_notifications",
 	"crm.api.outbox.recover_intents",
 	"crm.integrations.webhooks.recover",
 )
@@ -25,10 +24,11 @@ def every_five_minutes() -> None:
 
 
 def _run(methods) -> None:
-	"""Each sweep in order; one that fails is logged and rolled back, and the rest still run."""
+	"""Run each sweep independently, committing on success or rolling back and logging on failure."""
 	for method in methods:
 		try:
 			frappe.get_attr(method)()
+			frappe.db.commit()
 		except Exception:
 			frappe.db.rollback()
 			frappe.log_error(title=f"CRM scheduled sweep failed: {method}", message=frappe.get_traceback())

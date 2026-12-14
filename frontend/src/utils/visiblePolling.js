@@ -11,7 +11,7 @@
 //   onBeforeUnmount(stop)
 
 const isHidden = (doc) =>
-  doc.hidden === true || doc.visibilityState === 'hidden'
+  Boolean(doc) && (doc.hidden === true || doc.visibilityState === 'hidden')
 
 /** Run `tick` every `everyMs` while the tab is visible; returns the function that stops it and removes its listener. */
 export function pollWhileVisible(
