@@ -1224,7 +1224,7 @@ class TestBulkDeleteUnlinksFirst(TestCase):
 	def test_a_link_that_refuses_the_change_is_not_swallowed(self):
 		bad = SimpleNamespace(update=lambda *_: None, get=lambda *_: None)
 
-		def refuse(*_):
+		def refuse(*_, **__):
 			raise frappe.ValidationError("refused")
 
 		bad.save = refuse

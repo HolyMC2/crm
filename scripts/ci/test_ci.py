@@ -410,9 +410,10 @@ class MetadataDeletionTests(unittest.TestCase):
 		self.rows = [
 			{"deleted_doctype": doctype, "deleted_name": name} for doctype, name in self.probe._REPLACEMENTS
 		]
+		self.scheduled_jobs = {}
 
 	def validate(self):
-		self.probe._validate_deletions(self.rows, self.before, self.after)
+		self.probe._validate_deletions(self.rows, self.before, self.after, self.scheduled_jobs)
 
 	def test_migration_seed_preserves_native_historical_creation(self):
 		for returned_creation in [self.probe._LEGACY_CREATION, "2026-09-23 00:00:00"]:
@@ -539,6 +540,7 @@ class MetadataDeletionTests(unittest.TestCase):
 			("Workspace", "Escáner"),
 			("Number Card", "Mercado: Conteos activos"),
 			("Desktop Icon", "Frappe Framework"),
+			("Scheduled Job Type", "random-generated-name"),
 		]:
 			with (
 				self.subTest(doctype=doctype, name=name),
@@ -547,6 +549,18 @@ class MetadataDeletionTests(unittest.TestCase):
 				self.probe._validate_deletions(
 					[{"deleted_doctype": doctype, "deleted_name": name}], self.before, self.after
 				)
+
+	def test_only_snapshotted_legacy_crm_schedule_methods_may_be_removed(self):
+		identity = ("Scheduled Job Type", "random-generated-name")
+		row = {"deleted_doctype": identity[0], "deleted_name": identity[1]}
+		self.scheduled_jobs[identity[1]] = {
+			"method": "crm.api.event.trigger_offset_event_notifications"
+		}
+		self.probe._validate_deletions([row], self.before, self.after, self.scheduled_jobs)
+		for method in ("crm.some.other_job", "crm.api.outbox.retry_intent"):
+			with self.subTest(method=method), self.assertRaisesRegex(AssertionError, "Unexpected scheduled job"):
+				self.scheduled_jobs[identity[1]] = {"method": method}
+				self.probe._validate_deletions([row], self.before, self.after, self.scheduled_jobs)
 
 	def test_duplicate_deletion_is_rejected(self):
 		self.rows.append(self.rows[0])

@@ -26,6 +26,14 @@ _REPLACEMENTS = {
 	# workspace restore page, and workspace_sync reconciles the imported one after migrate.
 	("Workspace", "Taller"): {"module": "Repair", "public": 1, "is_hidden": 0, "title": "Taller"},
 }
+# Frappe generates names for these scheduler rows, so verify their stable method instead.
+_REMOVED_SCHEDULE_METHODS = {
+	"crm.api.event.trigger_offset_event_notifications",
+	"crm.api.outbox.recover_intents",
+	"crm.integrations.webhooks.recover",
+	"crm.inbox.snooze.wake_due",
+	"crm.inbox.waiting.alert_overdue",
+}
 _LEGACY_CREATION = "2000-01-01 00:00:00"
 _OWNER_SOURCES = {
 	"frappe": {
@@ -71,10 +79,30 @@ def _metadata_state():
 	return state
 
 
-def _validate_deletions(deletions, before, after):
+def _scheduled_jobs():
+	"""Snapshot legacy scheduler rows by stable method because their names are generated."""
+	return {
+		row["name"]: {"method": row["method"]}
+		for row in frappe.get_all(
+			"Scheduled Job Type",
+			filters={"method": ["in", sorted(_REMOVED_SCHEDULE_METHODS)]},
+			fields=["name", "method"],
+		)
+	}
+
+
+def _validate_deletions(deletions, before, after, scheduled_jobs=None):
 	seen = set()
 	for row in deletions:
 		identity = (row["deleted_doctype"], row["deleted_name"])
+		if identity[0] == "Scheduled Job Type":
+			job = (scheduled_jobs or {}).get(identity[1])
+			assert job and job["method"] in _REMOVED_SCHEDULE_METHODS, (
+				f"Unexpected scheduled job deletion: {identity}"
+			)
+			assert identity not in seen, f"Repeated deletion: {identity}"
+			seen.add(identity)
+			continue
 		assert identity in _REPLACEMENTS, f"Unexpected migration deletion: {identity}"
 		assert identity not in seen, f"Repeated migration deletion: {identity}"
 		seen.add(identity)
@@ -155,6 +183,7 @@ def seed():
 				"apps": frappe.get_installed_apps(),
 				"metadata_owner_sources": _owner_sources(),
 				"metadata": _metadata_state(),
+				"scheduled_jobs": _scheduled_jobs(),
 				"doctypes": frappe.get_all("DocType", pluck="name"),
 				"item_groups": _item_groups(),
 				"organization": organization.name,
@@ -204,7 +233,10 @@ def verify():
 	assert snapshot["metadata_owner_sources"] == _owner_sources()
 	after_metadata = _metadata_state()
 	Path("/results/migration-metadata.json").write_text(json.dumps(after_metadata, indent=2))
-	_validate_deletions(deletions, snapshot["metadata"], after_metadata)
+	_validate_deletions(
+		deletions, snapshot["metadata"], after_metadata, snapshot.get("scheduled_jobs", {})
+	)
+	assert not _scheduled_jobs(), "Legacy CRM scheduled jobs remain beside their dispatcher"
 	_validate_item_groups(snapshot["item_groups"], _item_groups())
 	organization = frappe.get_doc("CRM Organization", snapshot["organization"])
 	assert organization.currency == "USD" and float(organization.annual_revenue) == 1234.50
