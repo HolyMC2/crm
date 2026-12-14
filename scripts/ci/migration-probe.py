@@ -97,9 +97,9 @@ def _validate_deletions(deletions, before, after, scheduled_jobs=None):
 		identity = (row["deleted_doctype"], row["deleted_name"])
 		if identity[0] == "Scheduled Job Type":
 			job = (scheduled_jobs or {}).get(identity[1])
-			assert job and job["method"] in _REMOVED_SCHEDULE_METHODS, (
-				f"Unexpected scheduled job deletion: {identity}"
-			)
+			assert (
+				job and job["method"] in _REMOVED_SCHEDULE_METHODS
+			), f"Unexpected scheduled job deletion: {identity}"
 			assert identity not in seen, f"Repeated deletion: {identity}"
 			seen.add(identity)
 			continue
@@ -233,9 +233,7 @@ def verify():
 	assert snapshot["metadata_owner_sources"] == _owner_sources()
 	after_metadata = _metadata_state()
 	Path("/results/migration-metadata.json").write_text(json.dumps(after_metadata, indent=2))
-	_validate_deletions(
-		deletions, snapshot["metadata"], after_metadata, snapshot.get("scheduled_jobs", {})
-	)
+	_validate_deletions(deletions, snapshot["metadata"], after_metadata, snapshot.get("scheduled_jobs", {}))
 	assert not _scheduled_jobs(), "Legacy CRM scheduled jobs remain beside their dispatcher"
 	_validate_item_groups(snapshot["item_groups"], _item_groups())
 	organization = frappe.get_doc("CRM Organization", snapshot["organization"])
