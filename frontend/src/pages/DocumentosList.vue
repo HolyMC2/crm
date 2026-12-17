@@ -211,8 +211,8 @@
           v-else-if="!rows.length"
           :title="emptyTitle"
           :message="emptyMessage"
-          :action="hasFilters ? 'Quitar filtros' : ''"
-          @action="clearAll"
+          :action="emptyAction"
+          @action="onEmptyAction"
         />
         <template v-else>
           <ListRow
@@ -350,6 +350,7 @@ import ChipGroup from '@/components/ui/ChipGroup.vue'
 import { chipClass } from '@/components/ui/chipClass'
 import {
   chipCountFilters,
+  effectiveChip,
   filterOptions,
   listFilters,
   readListQuery,
@@ -452,9 +453,7 @@ function onBulkDone() {
   loadFacets()
 }
 
-const chipValue = computed(
-  () => state.value.chip ?? profile.value?.defaultChip ?? '',
-)
+const chipValue = computed(() => effectiveChip(profile.value, state.value))
 const chips = computed(() =>
   (profile.value?.chips || []).map((chip) => ({
     value: chip.value,
@@ -478,18 +477,17 @@ const filterFields = computed(() =>
       : field,
   ),
 )
-// Closed phone search: the status (when not the list's default) and each
-// filter, with its ×.
+// Closed phone search: every active narrowing filter, including a non-empty
+// default status chip so the worker always sees why paid/closed rows are hidden.
 const activeChips = computed(() => {
   const out = []
-  const fallback = profile.value?.defaultChip ?? ''
-  if (chipValue.value !== fallback) {
+  if (chipValue.value) {
     const chip = chips.value.find((c) => c.value === chipValue.value)
     if (chip)
       out.push({
         key: 'chip',
         label: chip.label,
-        remove: () => setChip(fallback),
+        remove: () => setChip(''),
       })
   }
   for (const field of filterFields.value) {
@@ -518,6 +516,9 @@ const filtersCount = computed(
     Object.values(state.value.filters).filter(Boolean).length +
     (state.value.scope ? 1 : 0),
 )
+const hasNarrowing = computed(
+  () => filtersCount.value > 0 || chipValue.value !== '',
+)
 const hasFilters = computed(
   () =>
     filtersCount.value > 0 ||
@@ -533,14 +534,60 @@ const shown = computed(() =>
     }),
   })),
 )
-const emptyTitle = computed(() =>
-  hasFilters.value
-    ? 'Ningún documento coincide con estos filtros'
-    : `No hay ${title.value.toLowerCase()} todavía`,
+const activeChipLabel = computed(
+  () => chips.value.find((c) => c.value === chipValue.value)?.label || '',
 )
-const emptyMessage = computed(() =>
-  hasFilters.value ? 'Prueba con otro filtro o quita los que tienes.' : '',
-)
+const emptyTitle = computed(() => {
+  const q = state.value.search.trim()
+  if (q && hasNarrowing.value)
+    return !filtersCount.value && activeChipLabel.value
+      ? `Sin resultados en «${activeChipLabel.value}»`
+      : 'Sin resultados con estos filtros'
+  if (q) return `Sin resultados para «${q}»`
+  if (hasNarrowing.value) return 'Ningún documento coincide con estos filtros'
+  return `No hay ${title.value.toLowerCase()} todavía`
+})
+const emptyMessage = computed(() => {
+  const q = state.value.search.trim()
+  if (q && hasNarrowing.value)
+    return 'Busca en todas sin quitar lo que escribiste.'
+  if (q) return 'Revisa el texto o búscalo en todo Muelle.'
+  return hasNarrowing.value
+    ? 'Prueba con otro filtro o quita los que tienes.'
+    : ''
+})
+const emptyAction = computed(() => {
+  const q = state.value.search.trim()
+  if (q && hasNarrowing.value) return 'Buscar en todas'
+  if (q) return 'Limpiar búsqueda'
+  return hasNarrowing.value ? 'Quitar filtros' : ''
+})
+function onEmptyAction() {
+  const q = state.value.search.trim()
+  if (q && hasNarrowing.value) {
+    state.value = {
+      ...state.value,
+      chip: '',
+      filters: {},
+      scope: null,
+      scopeLabel: '',
+    }
+    return apply()
+  }
+  if (q) {
+    search.value = ''
+    state.value = { ...state.value, search: '' }
+    return apply()
+  }
+  state.value = {
+    ...state.value,
+    chip: '',
+    filters: {},
+    scope: null,
+    scopeLabel: '',
+  }
+  apply()
+}
 
 // A chip only when it changes what the worker does: never on the generic
 // «Registrada», and only when the row's own line does not already say it.

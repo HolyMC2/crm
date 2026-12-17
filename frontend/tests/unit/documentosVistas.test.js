@@ -201,6 +201,40 @@ describe('documentosVistas', () => {
       })
       expect(title()).toContain('Pagadas')
     })
+
+    it('searches across all statuses when no explicit status chip was picked, and widens from an explicit chip without erasing the search', async () => {
+      await mount('/documentos/facturas?q=ACC-SINV-2026-04537')
+      const implicitCall = api.docApi.mock.calls.find(
+        ([method]) => method === 'rows',
+      )
+      expect(implicitCall?.[1]).toMatchObject({
+        doctype: 'Sales Invoice',
+        search: 'ACC-SINV-2026-04537',
+        filters: [],
+      })
+
+      app.unmount()
+      root.remove()
+      api.docApi.mockReset()
+
+      const router = await mount(
+        '/documentos/facturas?estado=por-cobrar&q=ACC-SINV-2026-04537',
+      )
+      const explicitCall = api.docApi.mock.calls.find(
+        ([method]) => method === 'rows',
+      )
+      expect(explicitCall?.[1]?.filters?.length).toBeGreaterThan(0)
+      const widenBtn = [...root.querySelectorAll('button')].find((b) =>
+        b.textContent.includes('Buscar en todas'),
+      )
+      expect(widenBtn).toBeTruthy()
+      widenBtn.click()
+      await settle()
+      expect(router.currentRoute.value.query).toMatchObject({
+        estado: '',
+        q: 'ACC-SINV-2026-04537',
+      })
+    })
   })
 })
 

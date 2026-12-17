@@ -106,10 +106,17 @@ export function fieldFilters(field, key, value, now = new Date()) {
   return [[key, '=', value]]
 }
 
+/** The status chip narrowing this list: searching drops an implicit default chip so exact IDs and closed records still turn up. */
+export function effectiveChip(profile, state) {
+  const implicit = state?.chip === null || state?.chip === undefined
+  if (implicit && state?.search?.trim()) return ''
+  return state?.chip ?? profile?.defaultChip ?? ''
+}
+
 /** The server filters: base list filters, the chip's, «Filtros» and the connection scope. */
 export function listFilters(profile, state, now = new Date()) {
   const out = [...(profile.filters || [])]
-  const chipValue = state.chip ?? profile.defaultChip ?? ''
+  const chipValue = effectiveChip(profile, state)
   const chip = (profile.chips || []).find((c) => c.value === chipValue)
   if (chip?.filters) out.push(...chip.filters)
   const fields = profile.filterFields || []

@@ -266,13 +266,13 @@
         <button
           v-if="searchAll && searchOpen"
           type="button"
-          class="state-layer relative flex min-h-11 w-full items-center gap-3 bg-[var(--muelle-surface-container)] px-5 text-left text-[15px] text-[var(--muelle-on-surface-variant)]"
+          class="state-layer relative flex min-h-11 w-full items-center gap-3 bg-[var(--muelle-surface-container)] px-5 py-2.5 text-left text-[15px] leading-snug text-[var(--muelle-on-surface-variant)]"
           data-appbar-search-all
           @pointerdown.prevent
           @click="goWide"
         >
           <span class="lucide-search size-5 flex-none" aria-hidden="true" />
-          <span class="min-w-0 truncate">{{
+          <span class="min-w-0 flex-1 break-words">{{
             search
               ? t('Search «{0}» everywhere', [search])
               : t('Search everywhere')

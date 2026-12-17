@@ -2,6 +2,14 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-17 — Searching in Documentos drops an implicit default status chip, shows active status chips on phone, and stops clipping «Search everywhere» (lane documentos-search-all-status; not deployed)
+
+- **Why:** searching a paid invoice folio (`ACC-SINV-2026-04537`) in Documentos › Facturas returned «Ningún documento coincide con estos filtros» because Facturas silently defaults to the `Por cobrar` chip (which was hidden on phones) and still applied it while searching; tapping «Quitar filtros» cleared the search and returned to `Por cobrar`. The docked «Search «…» everywhere» row also clipped mid-word (`every…`) on long folios.
+- **Change:** `effectiveChip` in `documentos/listState.js` drops an implicit default status chip while a search term is typed (keeping an explicitly picked chip). `DocumentosList.vue` shows any active non-empty status chip on phones with a one-tap `×` to switch to `Todas`, distinguishes search vs filter empty states with a «Buscar en todas» action that keeps the typed query, and clears to `Todas` when removing filters. `AppBar.vue` and `SearchPanel.vue` wrap the «Search «…» everywhere» label instead of truncating it mid-word.
+- **Doco and Mumu:** no setting; applies automatically to every Documentos list across tenants.
+- **Tests:** `documentos.test.js` (+1), `documentosVistas.test.js` (+1); both seen failing before the fix and passing after (274/274 across `documentos`, `documentosVistas`, `muelleUi`, `guards`, `spanishCatalog`).
+- Migration: none. Rollback: revert.
+
 ## 2026-12-17 — Cancelling a ticket from Resultados (or a bill from Gastos) signs an open drawer in the sheet (lane return-discount-cancel-caja; not deployed)
 
 - **Why:** cancelling a paid ticket from Resultados (`ResultadosDocumento.vue`, e.g. `ACC-SINV-2026-04537` while `Caja Tienda` had an open shift) showed the server's raw refusal («This cash account belongs to an open drawer… ask a supervisor for a posting authorization») with no way to sign. The open-drawer signature flow (`cajaAbierta.js`) was wired into `DocumentoRecord.vue`, not into `useRecordKit` / `RecordKit.vue` (used by `ResultadosDocumento.vue` and `GastoFactura.vue`).

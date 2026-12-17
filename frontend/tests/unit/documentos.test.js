@@ -255,6 +255,36 @@ describe('documentos', () => {
       ])
       expect(counts.todos).toEqual([['payment_type', '=', 'Receive']])
     })
+
+    it('drops the implicit default status chip while searching, but respects an explicit chip', () => {
+      const profile = {
+        filters: [['company', '=', 'Shop']],
+        chips: salesInvoice.chips,
+        defaultChip: 'por-cobrar',
+      }
+      // Implicit default + search: searches across all statuses so paid/cancelled IDs turn up.
+      expect(
+        listFilters(profile, {
+          chip: null,
+          search: 'ACC-SINV-2026-04537',
+          filters: {},
+        }),
+      ).toEqual([['company', '=', 'Shop']])
+      // Explicit chip + search: keeps the chosen status filter.
+      const explicit = listFilters(profile, {
+        chip: 'por-cobrar',
+        search: 'ACC-SINV-2026-04537',
+        filters: {},
+      })
+      expect(explicit).toContainEqual(['docstatus', '=', 1])
+      // Clearing the search returns to the default chip.
+      const cleared = listFilters(profile, {
+        chip: null,
+        search: '   ',
+        filters: {},
+      })
+      expect(cleared).toContainEqual(['docstatus', '=', 1])
+    })
   })
 
   describe('documentos profiles', () => {
