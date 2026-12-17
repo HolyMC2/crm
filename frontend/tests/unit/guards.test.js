@@ -439,6 +439,25 @@ describe('errorText', () => {
   })
 })
 
+describe('open-drawer cash guard on document actions', () => {
+  const ACT_CALL = /\bdocApi\s*\(\s*['"]act['"]/
+  // Only the shared cash-guarded confirm composable and Control de efectivo's
+  // own authorization step may call docApi('act') directly.
+  const ALLOWED_ACT_CALLERS = new Set([
+    'documentos/useCashConfirm.js',
+    'components/efectivo/steps.js',
+  ])
+
+  it('every docApi("act") caller goes through useCashConfirm', () => {
+    const offenders = []
+    for (const file of ALL.filter(code)) {
+      if (ALLOWED_ACT_CALLERS.has(file.rel)) continue
+      if (ACT_CALL.test(textOf(file))) offenders.push(file.rel)
+    }
+    expect(offenders).toEqual([])
+  })
+})
+
 describe('es-MX copy the whole-SPA scan cannot see', () => {
   const po = parsePo(readFileSync(PO, 'utf8'))
   const msgstr = (msgid, context = '') => po.get(`${context}\u0004${msgid}`)

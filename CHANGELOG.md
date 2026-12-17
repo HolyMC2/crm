@@ -2,6 +2,14 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-17 — Single cash-guarded confirm composable + CI guard on all `docApi('act')` callers (lane guards-return-smoke-cash-confirm; not deployed)
+
+- **Why:** `DocumentoRecord.vue` and `useRecordKit` previously maintained two separate copies of the confirm/cancel sheet flow, which let the open-drawer signature step land on one screen while leaving Resultados and Gastos without it.
+- **Change:** extracted `documentos/useCashConfirm.js` and `components/documentos/CashGuardFields.vue` so `DocumentoRecord.vue`, `recordKit.js`, and `RecordKit.vue` share one implementation. Added a structural guard in `tests/unit/guards.test.js` so CI rejects any new direct `docApi('act')` caller outside `documentos/useCashConfirm.js` and Control de efectivo's own authorization step (`components/efectivo/steps.js`).
+- **Doco and Mumu:** no setting; refactor + CI guard only.
+- **Tests:** `guards.test.js` (+1, seen failing before allowlisting `steps.js`), `recordKitTools.test.js`, `efectivo.test.js`, `documentoRecordReturn.test.js`, `recordCopyPage.test.js`, `spanishCatalog.test.js` (146/146 passing).
+- Migration: none. Rollback: revert.
+
 ## 2026-12-17 — Searching in Documentos drops an implicit default status chip, shows active status chips on phone, and stops clipping «Search everywhere» (lane documentos-search-all-status; not deployed)
 
 - **Why:** searching a paid invoice folio (`ACC-SINV-2026-04537`) in Documentos › Facturas returned «Ningún documento coincide con estos filtros» because Facturas silently defaults to the `Por cobrar` chip (which was hidden on phones) and still applied it while searching; tapping «Quitar filtros» cleared the search and returned to `Por cobrar`. The docked «Search «…» everywhere» row also clipped mid-word (`every…`) on long folios.

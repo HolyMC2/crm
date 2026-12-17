@@ -281,28 +281,7 @@
         :error="confirmError"
         @confirm="doConfirm"
       >
-        <!-- Cash in an open register or a safe: the reason and the signature. -->
-        <div v-if="cashPlan?.fields.length" class="flex flex-col gap-3 pb-3">
-          <Field
-            v-if="cashPlan.fields.includes('reason')"
-            v-model="cashValues.reason"
-            type="textarea"
-            :rows="2"
-            label="Motivo"
-            placeholder="Ocho letras o más"
-            :disabled="busy"
-            data-testid="cancelar-motivo"
-          />
-          <Field
-            v-if="cashPlan.fields.includes('password')"
-            v-model="cashValues.password"
-            type="password"
-            label="Tu contraseña"
-            autocomplete="current-password"
-            :disabled="busy"
-            data-testid="cancelar-contrasena"
-          />
-        </div>
+        <CashGuardFields v-model="cashValues" :plan="cashPlan" :busy="busy" />
       </ConfirmSheet>
       <CommentSheet
         v-model:open="commentOpen"
@@ -409,8 +388,8 @@ import RecordIsland from '@/components/documentos/RecordIsland.vue'
 import RecordCopy from '@/components/shell/RecordCopy.vue'
 import { loadRecord } from '@/utils/recordPrefetch'
 import { provideSalaRecord } from '@/salas/record'
+import CashGuardFields from '@/components/documentos/CashGuardFields.vue'
 import ConfirmSheet from '@/components/documentos/ConfirmSheet.vue'
-import { Field } from '@/components/ui'
 import {
   assistantEnabled,
   openAssistant,
@@ -427,14 +406,7 @@ import {
 } from '@/vendor/muelle-shell/contracts'
 import { FOLLOW_UP, recordActionsFor } from '@/documentos/acciones'
 import { docApi, errorText } from '@/documentos/api'
-import {
-  askCancellation,
-  cashPlan as planFor,
-  cashStatus,
-  planMissing,
-  signPosting,
-} from '@/documentos/cajaAbierta'
-import { sessionStore } from '@/stores/session'
+import { useCashConfirm } from '@/documentos/useCashConfirm'
 import { useRecordWhatsapp } from '@/documentos/recordWhatsapp'
 import { makeTarget } from '@/documentos/form'
 import { loadProfile } from '@/documentos/profiles'
@@ -804,67 +776,27 @@ const confirmCopyFor = computed(() => {
   return cashPlan.value && copy ? { ...copy, ...cashPlan.value } : copy
 })
 
-// Cash guard (posawesome cash_resources): a document whose cash sits in an open
-// register or a safe is confirmed or cancelled with a signature. The sheet
-// reads where it stands first and offers the step this worker can take.
-const session = sessionStore()
-const cashPlan = shallowRef(null)
-const cashValues = ref({ reason: '', password: '' })
-async function readCashPlan(kind) {
-  const status = await cashStatus(doctype.value, name.value)
-  cashPlan.value = planFor(status, session.user, kind)
-  return cashPlan.value
-}
+const {
+  cashPlan,
+  cashValues,
+  ask: askCashConfirm,
+  runConfirm,
+} = useCashConfirm({
+  doctype: () => doctype.value,
+  name: () => name.value,
+  isOpen: confirmOpen,
+  close: () => {
+    confirmOpen.value = false
+  },
+  busy,
+  confirmKind,
+  confirmError,
+})
 
-async function ask(kind) {
-  confirmKind.value = kind
-  confirmError.value = ''
-  cashPlan.value = null
-  cashValues.value = { reason: '', password: '' }
-  if (kind === 'submit' || kind === 'cancel') {
-    busy.value = true
+function ask(kind) {
+  return askCashConfirm(kind, () => {
     confirmOpen.value = true
-    try {
-      await readCashPlan(kind)
-    } finally {
-      busy.value = false
-    }
-    return
-  }
-  confirmOpen.value = true
-}
-
-/** The cash-guard steps; true when the sheet is done (no plain action follows). */
-async function cashStep(plan, kind) {
-  const reason = cashValues.value.reason.trim()
-  if (plan.mode === 'espera' || plan.mode === 'nadie') {
-    confirmOpen.value = false
-    return true
-  }
-  if (plan.mode === 'pedir') {
-    const out = await askCancellation(doctype.value, name.value, reason)
-    confirmOpen.value = false
-    toast.success(
-      out?.already_requested
-        ? 'Ya estaba pedida; el supervisor la firma en Control de efectivo'
-        : `Pedida; avisamos a ${out?.notified === 1 ? '1 supervisor' : `${out?.notified || 0} supervisores`}`,
-    )
-    return true
-  }
-  if (plan.mode === 'firmar') {
-    try {
-      await signPosting(
-        doctype.value,
-        name.value,
-        kind,
-        reason,
-        cashValues.value.password,
-      )
-    } finally {
-      cashValues.value = { ...cashValues.value, password: '' }
-    }
-  }
-  return false
+  })
 }
 
 async function runStep(s) {
@@ -882,24 +814,8 @@ async function runStep(s) {
   if (s.to) return router.push(s.to)
 }
 
-async function doConfirm() {
-  const kind = confirmKind.value
-  const plan = cashPlan.value
-  const missing = planMissing(plan, cashValues.value)
-  if (missing) {
-    confirmError.value = missing
-    return
-  }
-  busy.value = true
-  confirmError.value = ''
-  try {
-    if (plan && (await cashStep(plan, kind))) return
-    await docApi('act', {
-      doctype: doctype.value,
-      name: name.value,
-      action: kind,
-    })
-    confirmOpen.value = false
+function doConfirm() {
+  return runConfirm(async (kind) => {
     if (kind === 'delete') {
       toast.success('Borrador eliminado')
       return router.replace(
@@ -909,17 +825,7 @@ async function doConfirm() {
       )
     }
     await saved(kind === 'submit' ? 'Confirmado' : 'Cancelado')
-  } catch (e) {
-    confirmError.value = errorText(e)
-    // The guard moved under the sheet (a turn opened, a signature expired):
-    // show the step it asks for now, in place of its raw refusal.
-    if (kind === 'submit' || kind === 'cancel') {
-      const before = cashPlan.value
-      if ((await readCashPlan(kind)) && !before) confirmError.value = ''
-    }
-  } finally {
-    busy.value = false
-  }
+  })
 }
 
 async function saved(message) {

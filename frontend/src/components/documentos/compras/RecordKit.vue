@@ -51,30 +51,11 @@
         @update:open="close"
         @confirm="kit.doConfirm"
       >
-        <div
-          v-if="kit.cashPlan.value?.fields.length"
-          class="flex flex-col gap-3 pb-3"
-        >
-          <Field
-            v-if="kit.cashPlan.value.fields.includes('reason')"
-            v-model="cashValues.reason"
-            type="textarea"
-            :rows="2"
-            label="Motivo"
-            placeholder="Ocho letras o más"
-            :disabled="kit.busy.value"
-            data-testid="cancelar-motivo"
-          />
-          <Field
-            v-if="kit.cashPlan.value.fields.includes('password')"
-            v-model="cashValues.password"
-            type="password"
-            label="Tu contraseña"
-            autocomplete="current-password"
-            :disabled="kit.busy.value"
-            data-testid="cancelar-contrasena"
-          />
-        </div>
+        <CashGuardFields
+          v-model="cashValues"
+          :plan="kit.cashPlan.value"
+          :busy="kit.busy.value"
+        />
       </ConfirmSheet>
       <CommentSheet
         v-if="kit.open.value === 'comment'"
@@ -120,10 +101,10 @@
 </template>
 <script setup>
 import { defineAsyncComponent, ref, watch } from 'vue'
+import CashGuardFields from '@/components/documentos/CashGuardFields.vue'
 import Conexiones from '@/components/documentos/Conexiones.vue'
 import ToolsSheet from '@/components/documentos/ToolsSheet.vue'
 import ConfirmSheet from '@/components/documentos/ConfirmSheet.vue'
-import { Field } from '@/components/ui'
 import Cadena from './Cadena.vue'
 import { tenantCurrency } from '@/utils/tenantFormat'
 
