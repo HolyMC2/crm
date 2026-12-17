@@ -863,6 +863,7 @@ const kit = isTicket
   ? useRecordKit('Sales Invoice', {
       name: () => props.name,
       title: () => head.value?.title || '',
+      changed: reload,
     })
   : null
 const composerOn = computed(() => moduleEnabled(shellBoot.value, 'ventas'))

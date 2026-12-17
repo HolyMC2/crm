@@ -2,6 +2,14 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-17 — Cancelling a ticket from Resultados (or a bill from Gastos) signs an open drawer in the sheet (lane return-discount-cancel-caja; not deployed)
+
+- **Why:** cancelling a paid ticket from Resultados (`ResultadosDocumento.vue`, e.g. `ACC-SINV-2026-04537` while `Caja Tienda` had an open shift) showed the server's raw refusal («This cash account belongs to an open drawer… ask a supervisor for a posting authorization») with no way to sign. The open-drawer signature flow (`cajaAbierta.js`) was wired into `DocumentoRecord.vue`, not into `useRecordKit` / `RecordKit.vue` (used by `ResultadosDocumento.vue` and `GastoFactura.vue`).
+- **Change:** `useRecordKit` (`components/documentos/compras/recordKit.js`) reads `cashStatus` before confirm/cancel, renders the reason/password fields in `RecordKit.vue`'s `ConfirmSheet` when the cash guard applies, signs via `authorize_posting` or requests a supervisor via `request_cancellation`, clears the password when closing or after signing, and swaps a raw refusal for the signature step if a shift opens while the sheet is open. `ResultadosDocumento.vue` passes `changed: reload` so cancelling refreshes the ticket header immediately.
+- **Doco and Mumu:** no setting; works automatically wherever `posawesome` enforces the cash drawer guard.
+- **Tests:** `tests/unit/recordKitTools.test.js` (+3: owner signs and cancels, worker requests supervisor signature, shift opens under sheet; all 3 seen failing before the fix, passing after; 258/258 across `recordKitTools`, `efectivo`, `guards`, `resultados`, `resultadosVistas`).
+- Migration: none. Rollback: revert.
+
 ## 2026-12-14 — Compras › En línea: each part of a cart goes to its own repair, and the one the reading found is already picked (lane compra-linea-reparacion; not deployed)
 
 - **Why:** registering a Mercado Libre cart from /crm Compras › En línea left its parts off their repairs. The form had one purchase-wide «For repairs» picker, but `registrar_compra_en_linea` puts a purchase-wide repair only on a one-line purchase, and the screen dropped the repair the reading had already matched to each article (`articulos[].reparacion`). On Doco, the 12-06 cart (ZTE battery + Edge 60 Fusion camera glass) was registered there on 12-08 and the glass never reached RO-00784, which waited for it.

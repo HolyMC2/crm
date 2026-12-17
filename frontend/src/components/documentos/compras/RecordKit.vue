@@ -50,7 +50,32 @@
         :error="kit.confirmError.value"
         @update:open="close"
         @confirm="kit.doConfirm"
-      />
+      >
+        <div
+          v-if="kit.cashPlan.value?.fields.length"
+          class="flex flex-col gap-3 pb-3"
+        >
+          <Field
+            v-if="kit.cashPlan.value.fields.includes('reason')"
+            v-model="cashValues.reason"
+            type="textarea"
+            :rows="2"
+            label="Motivo"
+            placeholder="Ocho letras o más"
+            :disabled="kit.busy.value"
+            data-testid="cancelar-motivo"
+          />
+          <Field
+            v-if="kit.cashPlan.value.fields.includes('password')"
+            v-model="cashValues.password"
+            type="password"
+            label="Tu contraseña"
+            autocomplete="current-password"
+            :disabled="kit.busy.value"
+            data-testid="cancelar-contrasena"
+          />
+        </div>
+      </ConfirmSheet>
       <CommentSheet
         v-if="kit.open.value === 'comment'"
         :open="true"
@@ -98,6 +123,7 @@ import { defineAsyncComponent, ref, watch } from 'vue'
 import Conexiones from '@/components/documentos/Conexiones.vue'
 import ToolsSheet from '@/components/documentos/ToolsSheet.vue'
 import ConfirmSheet from '@/components/documentos/ConfirmSheet.vue'
+import { Field } from '@/components/ui'
 import Cadena from './Cadena.vue'
 import { tenantCurrency } from '@/utils/tenantFormat'
 
@@ -129,7 +155,7 @@ const props = defineProps({
 })
 
 // The kit's refs are the page's state (useRecordKit), set through it.
-const { fileInput, open } = props.kit
+const { fileInput, open, cashValues } = props.kit
 
 // «Comentar», «Etiquetar», «Compartir con tu equipo» and «Enviar por correo»
 // from the «⋯» land in Actividad y comentarios (its comment box and sheets)

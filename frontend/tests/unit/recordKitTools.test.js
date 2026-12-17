@@ -4,14 +4,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-const { errors, answers } = vi.hoisted(() => ({ errors: [], answers: [] }))
+const { errors, successes, calls, answers } = vi.hoisted(() => ({
+  errors: [],
+  successes: [],
+  calls: [],
+  answers: [],
+}))
 vi.mock('frappe-ui', () => ({
-  call: async () => {
+  call: async (method, args) => {
+    calls.push({ method, args })
     const next = answers.shift()
     if (next instanceof Error) throw next
     return next
   },
-  toast: { error: (m) => errors.push(m), success: () => {} },
+  toast: {
+    error: (m) => errors.push(m),
+    success: (m) => successes.push(m),
+  },
 }))
 vi.mock('@/documentos/profiles', () => ({ loadProfile: async () => ({}) }))
 
@@ -20,6 +29,8 @@ import { useRecordKit } from '@/components/documentos/compras/recordKit'
 let app, root
 beforeEach(() => {
   errors.length = 0
+  successes.length = 0
+  calls.length = 0
   answers.length = 0
   globalThis.requestIdleCallback = (fn) => fn()
 })
@@ -29,7 +40,7 @@ afterEach(() => {
   delete globalThis.requestIdleCallback
 })
 
-async function mountKit(options = {}) {
+async function mountKit(options = {}, doctype = 'Item', name = 'IPN005415') {
   let kit
   const router = createRouter({
     history: createMemoryHistory(),
@@ -39,7 +50,7 @@ async function mountKit(options = {}) {
   document.body.appendChild(root)
   app = createApp({
     setup() {
-      kit = useRecordKit('Item', { name: () => 'IPN005415', ...options })
+      kit = useRecordKit(doctype, { name: () => name, ...options })
       return () => h('div')
     },
   })
@@ -97,5 +108,127 @@ describe('«⋯» on a record page', () => {
     expect(kit.open.value).not.toBe('tools')
     expect(errors).toHaveLength(1)
     expect(errors[0]).toContain('No se pudieron abrir las herramientas.')
+  })
+
+  it('signs and cancels a Sales Invoice whose cash sits in an open drawer', async () => {
+    const invoice = {
+      doctype: 'Sales Invoice',
+      name: 'ACC-SINV-0001',
+      header: { title: 'Cliente' },
+      actions: {},
+      doc: {},
+    }
+    const blockedStatus = {
+      event: 'cancel',
+      blocked: true,
+      can_authorize: true,
+      can_request: false,
+      legs: [{ account: 'Caja Tienda', kind: 'Drawer', state: 'blocked' }],
+    }
+    const reloaded = vi.fn()
+    answers.push(
+      invoice, // initial load
+      blockedStatus, // posting_status on cancel
+      { ok: true }, // authorize_posting
+      { ok: true }, // docApi act cancel
+      invoice, // reload after cancel
+    )
+    const kit = await mountKit(
+      { changed: reloaded },
+      'Sales Invoice',
+      'ACC-SINV-0001',
+    )
+    await kit.onTool('cancel')
+
+    expect(kit.open.value).toBe('confirm')
+    expect(kit.cashPlan.value?.mode).toBe('firmar')
+    expect(kit.confirmCopyFor.value?.confirm).toBe('Firmar y cancelar')
+
+    // Missing reason/password refuses locally before calling the server.
+    await kit.doConfirm()
+    expect(kit.confirmError.value).toContain('motivo')
+    expect(calls.map((c) => c.method)).toEqual([
+      'crm.api.documentos.record',
+      'posawesome.posawesome.api.cash_resources.posting_status',
+    ])
+
+    kit.cashValues.value.reason = 'Error en cobro de caja'
+    kit.cashValues.value.password = 'secret'
+    await kit.doConfirm()
+
+    expect(kit.open.value).toBe('')
+    expect(kit.cashValues.value.password).toBe('')
+    expect(reloaded).toHaveBeenCalledTimes(1)
+    expect(calls.map((c) => c.method)).toEqual([
+      'crm.api.documentos.record',
+      'posawesome.posawesome.api.cash_resources.posting_status',
+      'posawesome.posawesome.api.cash_resources.authorize_posting',
+      'crm.api.documentos.act',
+      'crm.api.documentos.record',
+    ])
+  })
+
+  it('requests a supervisor signature when the worker cannot sign an open drawer', async () => {
+    const invoice = {
+      doctype: 'Sales Invoice',
+      name: 'ACC-SINV-0002',
+      header: { title: 'Cliente' },
+      actions: {},
+      doc: {},
+    }
+    answers.push(
+      invoice,
+      {
+        event: 'cancel',
+        blocked: true,
+        can_authorize: false,
+        can_request: true,
+        legs: [{ account: 'Caja Tienda', kind: 'Drawer', state: 'blocked' }],
+      },
+      { notified: 2 },
+    )
+    const kit = await mountKit({}, 'Sales Invoice', 'ACC-SINV-0002')
+    await kit.onTool('cancel')
+
+    expect(kit.cashPlan.value?.mode).toBe('pedir')
+    kit.cashValues.value.reason = 'Ticket duplicado en turno'
+    await kit.doConfirm()
+
+    expect(kit.open.value).toBe('')
+    expect(calls.map((c) => c.method)).toEqual([
+      'crm.api.documentos.record',
+      'posawesome.posawesome.api.cash_resources.posting_status',
+      'posawesome.posawesome.api.cash_resources.request_cancellation',
+    ])
+    expect(successes[0]).toContain('2 supervisores')
+  })
+
+  it('replaces a raw open-drawer refusal with the signature step if a turn opens under the sheet', async () => {
+    const invoice = {
+      doctype: 'Sales Invoice',
+      name: 'ACC-SINV-0003',
+      header: { title: 'Cliente' },
+      actions: {},
+      doc: {},
+    }
+    answers.push(
+      invoice,
+      { event: 'cancel', blocked: false, legs: [] },
+      new Error('This cash account belongs to an open drawer'),
+      {
+        event: 'cancel',
+        blocked: true,
+        can_authorize: true,
+        legs: [{ account: 'Caja Tienda', kind: 'Drawer', state: 'blocked' }],
+      },
+    )
+    const kit = await mountKit({}, 'Sales Invoice', 'ACC-SINV-0003')
+    await kit.onTool('cancel')
+    expect(kit.cashPlan.value).toBeNull()
+
+    await kit.doConfirm()
+
+    expect(kit.cashPlan.value?.mode).toBe('firmar')
+    expect(kit.confirmError.value).toBe('')
   })
 })

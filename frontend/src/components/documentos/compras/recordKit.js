@@ -5,12 +5,21 @@
 // record bundle after the page has painted (A2) and runs the same tools as
 // DocumentoRecord. One composable, two small components (head and body).
 import { errorText as sentenceOf } from '@/utils/errorText'
+import { getActivePinia } from 'pinia'
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'frappe-ui'
 import { isWide } from '@/composables/breakpoint'
 import { docApi, errorText } from '@/documentos/api'
+import {
+  askCancellation,
+  cashPlan as planFor,
+  cashStatus,
+  planMissing,
+  signPosting,
+} from '@/documentos/cajaAbierta'
 import { loadProfile } from '@/documentos/profiles'
+import { sessionStore } from '@/stores/session'
 import {
   documentRoute,
   floorRoute,
@@ -49,6 +58,8 @@ export function useRecordKit(
   const open = ref('') // tools · comment · assign · print · confirm · avisame · correo
   const confirmKind = ref('')
   const confirmError = ref('')
+  const cashPlan = shallowRef(null)
+  const cashValues = ref({ reason: '', password: '' })
   const avisame = ref(false)
   const ajustes = shallowRef(null)
   const assistant = shallowRef(null)
@@ -131,9 +142,14 @@ export function useRecordKit(
         })
       : [],
   )
-  const confirmCopyFor = computed(() =>
-    confirmCopy(confirmKind.value, { noun, title: who.value }),
-  )
+  const confirmCopyFor = computed(() => {
+    const copy = confirmCopy(confirmKind.value, {
+      noun,
+      title: who.value,
+      doctype,
+    })
+    return cashPlan.value && copy ? { ...copy, ...cashPlan.value } : copy
+  })
 
   let seq = 0
   // Why the last load failed: «⋯» says it instead of doing nothing.
@@ -199,17 +215,81 @@ export function useRecordKit(
     await changed?.()
   }
 
-  function ask(kindKey) {
+  function currentUser() {
+    return getActivePinia() ? sessionStore().user || '' : ''
+  }
+
+  async function readCashPlan(kindKey) {
+    const target = recordName.value
+    const status = await cashStatus(doctype, target)
+    if (recordName.value !== target || confirmKind.value !== kindKey)
+      return null
+    cashPlan.value = planFor(status, currentUser(), kindKey)
+    return cashPlan.value
+  }
+
+  async function ask(kindKey) {
     confirmKind.value = kindKey
     confirmError.value = ''
+    cashPlan.value = null
+    cashValues.value = { reason: '', password: '' }
+    if (kindKey === 'submit' || kindKey === 'cancel') {
+      busy.value = true
+      open.value = 'confirm'
+      try {
+        await readCashPlan(kindKey)
+      } finally {
+        busy.value = false
+      }
+      return
+    }
     open.value = 'confirm'
+  }
+
+  async function cashStep(plan, kindKey) {
+    const reason = cashValues.value.reason.trim()
+    if (plan.mode === 'espera' || plan.mode === 'nadie') {
+      open.value = ''
+      return true
+    }
+    if (plan.mode === 'pedir') {
+      const out = await askCancellation(doctype, recordName.value, reason)
+      open.value = ''
+      toast.success(
+        out?.already_requested
+          ? 'Ya estaba pedida; el supervisor la firma en Control de efectivo'
+          : `Pedida; avisamos a ${out?.notified === 1 ? '1 supervisor' : `${out?.notified || 0} supervisores`}`,
+      )
+      return true
+    }
+    if (plan.mode === 'firmar') {
+      try {
+        await signPosting(
+          doctype,
+          recordName.value,
+          kindKey,
+          reason,
+          cashValues.value.password,
+        )
+      } finally {
+        cashValues.value = { ...cashValues.value, password: '' }
+      }
+    }
+    return false
   }
 
   async function doConfirm() {
     const action = confirmKind.value
+    const plan = cashPlan.value
+    const missing = planMissing(plan, cashValues.value)
+    if (missing) {
+      confirmError.value = missing
+      return
+    }
     busy.value = true
     confirmError.value = ''
     try {
+      if (plan && (await cashStep(plan, action))) return
       await docApi('act', { doctype, name: recordName.value, action })
       open.value = ''
       if (action === 'delete') {
@@ -221,6 +301,10 @@ export function useRecordKit(
       await after(action === 'submit' ? 'Confirmado' : 'Cancelado')
     } catch (e) {
       confirmError.value = errorText(e)
+      if (action === 'submit' || action === 'cancel') {
+        const before = cashPlan.value
+        if ((await readCashPlan(action)) && !before) confirmError.value = ''
+      }
     } finally {
       busy.value = false
     }
@@ -292,7 +376,7 @@ export function useRecordKit(
         break
       case 'cancel':
       case 'delete':
-        ask(key)
+        await ask(key)
         break
       case 'ajustes':
         router.push(ajustes.value(doctype, recordName.value))
@@ -339,6 +423,11 @@ export function useRecordKit(
     }
   })
 
+  watch(open, (now, prev) => {
+    if (prev === 'confirm' && now !== 'confirm')
+      cashValues.value = { reason: '', password: '' }
+  })
+
   return {
     doctype,
     kind,
@@ -351,6 +440,8 @@ export function useRecordKit(
     open,
     confirmCopyFor,
     confirmError,
+    cashPlan,
+    cashValues,
     scopeLabel,
     scopeTitle,
     noun,
