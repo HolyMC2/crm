@@ -62251,3 +62251,95 @@ msgstr "Esta identidad no está disponible para conversaciones con clientes."
 #: crm/fcrm/doctype/crm_exotel_settings/crm_exotel_settings.py
 msgid "Please enter valid exotel Account SID, API key & API token: {0}"
 msgstr "Ingresa un Account SID, API key y API token válidos de Exotel: {0}"
+
+# «Que lo haga Muelle» on a pendiente (lane pendiente-a-muelle).
+#: frontend/src/components/pendientes/pendienteMuelle.js
+msgid "Step {0} of {1}: {2}"
+msgstr "Paso {0} de {1}: {2}"
+
+#: frontend/src/components/pendientes/pendienteMuelle.js
+msgid "Muelle is working on it"
+msgstr "Muelle lo está trabajando"
+
+#: frontend/src/components/pendientes/pendienteMuelle.js
+msgid "Muelle stopped"
+msgstr "Muelle se detuvo"
+
+#: frontend/src/components/pendientes/pendienteMuelle.js
+msgid "Muelle starts {0}"
+msgstr "Muelle empieza {0}"
+
+#: frontend/src/components/pendientes/pendienteMuelle.js
+msgid "Muelle is starting"
+msgstr "Muelle está empezando"
+
+#: frontend/src/components/pendientes/pendienteMuelle.js
+msgid "Muelle asked you"
+msgstr "Muelle te preguntó"
+
+#: frontend/src/components/pendientes/pendienteMuelle.js
+msgid "Muelle is waiting for you to decide its proposal"
+msgstr "Muelle espera que decidas su propuesta"
+
+#: frontend/src/components/pendientes/pendienteMuelle.js
+msgid "Muelle continues {0}"
+msgstr "Muelle sigue {0}"
+
+#: frontend/src/components/pendientes/pendienteMuelle.js
+msgid "Muelle is waiting for it to arrive"
+msgstr "Muelle espera que llegue"
+
+#: frontend/src/components/pendientes/pendienteMuelle.js
+msgid "Muelle paused it"
+msgstr "Muelle lo pausó"
+
+#: frontend/src/components/pendientes/pendienteMuelle.js
+msgid "Muelle finished"
+msgstr "Muelle terminó"
+
+#: frontend/src/components/pendientes/PendienteMuelleDoor.vue
+msgid "Muelle"
+msgstr "Muelle"
+
+#: frontend/src/components/pendientes/PendienteMuelleDoor.vue
+msgid "See how Muelle is doing"
+msgstr "Ver cómo va Muelle"
+
+#: frontend/src/components/pendientes/PendienteMuelleDoor.vue
+msgid "Let Muelle do it"
+msgstr "Que lo haga Muelle"
+
+#: frontend/src/components/pendientes/PendienteMuelleDoor.vue
+msgid "Ask Muelle about it"
+msgstr "Pregúntale a Muelle"
+
+#: frontend/src/components/pendientes/PendienteMuelleStatus.vue
+msgctxt "Muelle"
+msgid "Answer"
+msgstr "Responder"
+
+#: frontend/src/components/pendientes/PendienteMuelleStatus.vue
+msgctxt "Muelle"
+msgid "Review"
+msgstr "Revisar"
+
+#: frontend/src/components/pendientes/PendienteMuelleStatus.vue
+msgid "Open chat"
+msgstr "Abrir la conversación"
+
+#: frontend/src/components/pendientes/PendienteDetail.vue
+msgid "Muelle is on it"
+msgstr "Muelle ya lo está trabajando"
+
+#: frontend/src/components/pendientes/PendienteDetail.vue
+msgid "Muelle was already on it"
+msgstr "Muelle ya lo tenía"
+
+#: frontend/src/components/pendientes/PendienteDetail.vue
+msgctxt "Muelle"
+msgid "See"
+msgstr "Ver"
+
+#: frontend/src/components/pendientes/PendienteDetail.vue
+msgid "Muelle continues in a minute"
+msgstr "Muelle sigue en un minuto"

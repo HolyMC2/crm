@@ -2,6 +2,14 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-18 — «Que lo haga Muelle» on a pendiente: hand it to the assistant, or ask about it, from its page (lane pendiente-a-muelle, with doco; not deployed)
+
+- **Why:** on a phone the pendiente's action dock sits over the shell's command bar, so its sparkle («Pregúntale a Muelle») was out of reach exactly where a worker wants to hand work over.
+- **Change:** a sparkle in the pendiente's action row (phone dock and desktop detail; `PendienteMuelleDoor.vue`) opens «Que lo haga Muelle», which hands the pendiente to the assistant (doco `pendientes.api.encargar`: an encargo started now in the person's conversation), and «Pregúntale a Muelle», which opens the conversation with the pendiente as its screen. Once handed over, a card under the title (`PendienteMuelleStatus.vue`) says how it goes (working with its step, its question, a proposal to decide, paused, done with what it did) with the chat one tap away and «Seguir» for a paused one; the page reads it again on its own while Muelle has it (every 15 s working, 60 s waiting, visible only, never while a dialog is open) and when the conversation closes. The door's first option becomes «Ver cómo va Muelle» while an encargo is open, so a second hand-off never happens.
+- **Doco and Mumu:** shows for whoever has the assistant on; no setting.
+- **Tests:** `tests/unit/pendientes.test.js` › `pendienteMuelle`.
+- Migration: none here (doco's migrate adds the «Pendiente» source). Rollback: revert with doco's commit.
+
 ## 2026-12-18 — The «Search everywhere» row comes from the shared ui package again (ui 0.5.2), so the nightly roll can ship crm (lane ui-search-wrap, with muelle; not deployed)
 
 - **Why:** commit 35bae8192 (lane documentos-search-all-status) changed two files of the vendored `@muelle/ui` copy by hand (`frontend/src/components/ui/AppBar.vue`, `SearchPanel.vue`) so the «Search everywhere» row wraps instead of cutting off. A vendored copy must equal what muelle's `workspace/packages/ui/scripts/vendor.mjs` writes, so muelle's vendored-copy parity check went red on crm's head and stopped the 12-17 nightly roll (roll-20261217n) before its bake.

@@ -82,6 +82,14 @@
           {{ row.description }}
         </h1>
       </header>
+      <!-- «Que lo haga Muelle»: how the assistant's encargo about it goes. -->
+      <PendienteMuelleStatus
+        :muelle="row.muelle"
+        :continuing="continuing"
+        :disabled="busy"
+        @chat="openMuelle"
+        @continue="continueEncargo"
+      />
       <p
         v-if="row.notes"
         class="mt-3 whitespace-pre-line text-base text-ink-gray-8 [overflow-wrap:break-word]"
@@ -219,6 +227,14 @@
           :loading="saving"
           :disabled="busy"
           @click="reopen()"
+        />
+        <!-- The shell's command bar (and its sparkle) sits under this dock on
+             a phone: Muelle's door comes along, for whoever may read it. -->
+        <PendienteMuelleDoor
+          :row="row"
+          :disabled="busy"
+          @hand="handOver"
+          @chat="openMuelle"
         />
       </div>
       <p
@@ -535,7 +551,7 @@
   </div>
 </template>
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Button, Dropdown, FormControl, toast } from 'frappe-ui'
 import { initials, kindLabel, personName, relativeTime } from '@/utils/display'
@@ -547,7 +563,18 @@ import { loadRecord } from '@/utils/recordPrefetch'
 import { loadShell, shellBoot } from '@/composables/muelleShell'
 import { formatDay } from '@/utils/contactos'
 import { approvalTarget } from '@/composables/useAprobaciones'
-import { useAssistantContext } from '@/components/assistant/useAssistant'
+import {
+  assistant,
+  openAssistant,
+  useAssistantContext,
+} from '@/components/assistant/useAssistant'
+import PendienteMuelleDoor from '@/components/pendientes/PendienteMuelleDoor.vue'
+import PendienteMuelleStatus from '@/components/pendientes/PendienteMuelleStatus.vue'
+import {
+  continueMuelle,
+  handToMuelle,
+  muelleBeat,
+} from '@/components/pendientes/pendienteMuelle'
 import {
   canCreateOn,
   checklistText,
@@ -909,6 +936,89 @@ function reloadAfterConflict() {
   completeOpen.value = false
   load()
 }
+
+// «Que lo haga Muelle» (doco pendientes/muelle.py): the assistant takes the
+// pendiente as an encargo and works it in the person's conversation, so the
+// worker can hand over several and keep going; the page follows it.
+const continuing = ref(false)
+async function handOver() {
+  const target = row.value
+  if (busy.value || !target) return
+  saving.value = true
+  problem.value = null
+  try {
+    const response = await handToMuelle(target)
+    if (showing(response.row)) row.value = response.row
+    toast.success(
+      response.started ? __('Muelle is on it') : __('Muelle was already on it'),
+      {
+        duration: 8000,
+        action: { label: __('See', null, 'Muelle'), onClick: openMuelle },
+      },
+    )
+  } catch (error) {
+    problem.value = pendienteError(error)
+  } finally {
+    saving.value = false
+  }
+}
+function openMuelle() {
+  // The page's context (useAssistantContext above) names this pendiente.
+  openAssistant()
+}
+async function continueEncargo() {
+  const encargo = row.value?.muelle?.encargo
+  if (!encargo || continuing.value) return
+  continuing.value = true
+  problem.value = null
+  try {
+    await continueMuelle(encargo)
+    toast.success(__('Muelle continues in a minute'))
+    await followMuelle()
+  } catch (error) {
+    problem.value = pendienteError(error)
+  } finally {
+    continuing.value = false
+  }
+}
+// An open dialog keeps the row it opened with.
+const settled = () =>
+  !busy.value && !editOpen.value && !completeOpen.value && !createOpen.value
+// A quiet read while Muelle has it: no spinner, nothing disabled; the whole
+// row only when the pendiente itself changed (a card closed it, say).
+async function followMuelle() {
+  const target = row.value
+  if (!target || !settled() || document.visibilityState === 'hidden') return
+  try {
+    const fresh = await pendientesApi('item', {
+      doctype: target.doctype,
+      name: String(target.name),
+    })
+    if (row.value !== target || !showing(fresh) || !settled()) return
+    row.value =
+      fresh.modified === target.modified
+        ? { ...target, muelle: fresh.muelle, timeline: fresh.timeline }
+        : fresh
+  } catch {
+    // The next beat reads it again.
+  }
+}
+let beat = null
+watch(
+  () => muelleBeat(row.value?.muelle),
+  (every) => {
+    clearInterval(beat)
+    beat = every ? setInterval(followMuelle, every) : null
+  },
+)
+// Back from the conversation, the page says where it stands at once.
+watch(
+  () => assistant.open,
+  (open) => {
+    if (!open && row.value?.muelle) followMuelle()
+  },
+)
+onBeforeUnmount(() => clearInterval(beat))
 watch(() => [props.doctype, props.name], load, { immediate: true })
 defineExpose({ load, row, sourceSlug })
 </script>

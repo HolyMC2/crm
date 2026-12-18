@@ -34,6 +34,19 @@ import PendientesBoard from '@/components/pendientes/PendientesBoard.vue'
 import CreateDialog from '@/components/pendientes/CreateDialog.vue'
 import RecordPendientes from '@/components/pendientes/RecordPendientes.vue'
 import { useStubs } from './helpers/mockSwitch.js'
+import {
+  ENCARGO_ACTION,
+  WAITING_MS,
+  WORKING_MS,
+  continueMuelle,
+  handToMuelle,
+  muelleBeat,
+  muelleLine,
+  muelleOpen,
+} from '@/components/pendientes/pendienteMuelle'
+import PendienteMuelleDoor from '@/components/pendientes/PendienteMuelleDoor.vue'
+import PendienteMuelleStatus from '@/components/pendientes/PendienteMuelleStatus.vue'
+import { assistantOn } from '@/components/assistant/assistantDoor'
 
 vi.mock('frappe-ui', async (importOriginal) =>
   (await import('./helpers/mockSwitch.js')).switchable(
@@ -121,6 +134,45 @@ vi.mock('frappe-ui', async (importOriginal) =>
           },
           FeatherIcon: { render: () => null },
           call: vi.fn(async () => []),
+        }
+      },
+      pendienteMuelle: async () => {
+        const { h } = await import('vue')
+        return {
+          Button: {
+            props: ['label', 'disabled', 'loading', 'variant', 'icon'],
+            emits: ['click'],
+            setup:
+              (props, { emit, attrs }) =>
+              () =>
+                h(
+                  'button',
+                  {
+                    'data-testid': attrs['data-testid'],
+                    disabled: !!props.disabled,
+                    onClick: () => emit('click'),
+                  },
+                  props.label,
+                ),
+          },
+          // The menu's options as plain buttons, so a test can choose one.
+          Dropdown: {
+            props: ['options'],
+            setup:
+              (props, { slots }) =>
+              () =>
+                h('div', [
+                  slots.default?.(),
+                  ...(props.options || []).map((option) =>
+                    h(
+                      'button',
+                      { 'data-option': option.label, onClick: option.onClick },
+                      option.label,
+                    ),
+                  ),
+                ]),
+          },
+          call: vi.fn(async () => ({})),
         }
       },
     },
@@ -1013,6 +1065,235 @@ describe('pendientesFollow', () => {
       expect(
         root.querySelector('[data-testid=pendiente-para-otro]'),
       ).not.toBeNull()
+    })
+  })
+})
+
+// «Que lo haga Muelle» (doco pendientes/muelle.py): the pendiente's door hands
+// it to the assistant or opens the chat about it, and the page says how the
+// assistant's encargo goes and follows it while it is open.
+describe('pendienteMuelle', () => {
+  beforeAll(() => useStubs('pendienteMuelle'))
+  beforeEach(() => {
+    state.api = vi.fn(async () => ({ started: true }))
+    call.mockClear()
+    assistantOn.value = true
+  })
+  afterEach(() => {
+    assistantOn.value = null
+  })
+
+  function mount(component, props) {
+    const el = document.createElement('div')
+    const app = createApp({ render: () => h(component, props) })
+    app.config.globalProperties.__ = globalThis.__
+    app.mount(el)
+    return { el, app }
+  }
+  const options = (el) =>
+    [...el.querySelectorAll('[data-option]')].map((b) => b.dataset.option)
+  const OPEN_ROW = { doctype: 'ToDo', name: 'TD-1', status: 'Open' }
+
+  describe('muelleLine', () => {
+    it('says nothing without an encargo, or of a cancelled one', () => {
+      expect(muelleLine(null)).toBe(null)
+      expect(muelleLine({ estado: 'Cancelado' })).toBe(null)
+    })
+
+    it('working, with the step it is on', () => {
+      expect(
+        muelleLine({
+          estado: 'En curso',
+          paso: 2,
+          pasos: 4,
+          paso_texto: 'Pedir RMA',
+        }),
+      ).toEqual({
+        tone: 'working',
+        title: 'Muelle is working on it',
+        detail: 'Step 2 of 4: Pedir RMA',
+      })
+      expect(muelleLine({ estado: 'Programado' }).title).toBe(
+        'Muelle is starting',
+      )
+    })
+
+    it('its question is answered in the chat; its proposal decided there', () => {
+      expect(
+        muelleLine({
+          estado: 'Esperando',
+          espera: 'Respuesta',
+          pregunta: '¿Tienes el número de serie?',
+        }),
+      ).toMatchObject({
+        tone: 'ask',
+        detail: '«¿Tienes el número de serie?»',
+        action: 'answer',
+      })
+      expect(
+        muelleLine({ estado: 'Esperando', espera: 'Tarjeta' }).action,
+      ).toBe('review')
+    })
+
+    it('a date or a record it waits for', () => {
+      expect(
+        muelleLine({
+          estado: 'Esperando',
+          espera: 'Fecha',
+          cuando_es: 'mañana 9:00',
+        }).title,
+      ).toBe('Muelle continues mañana 9:00')
+      expect(
+        muelleLine({
+          estado: 'Esperando',
+          espera: 'Registro',
+          pregunta: 'la guía',
+        }).detail,
+      ).toBe('la guía')
+    })
+
+    it('paused or stopped goes on with Continue', () => {
+      expect(
+        muelleLine({ estado: 'Pospuesto', ultimo_error: 'no contestó' }),
+      ).toMatchObject({
+        tone: 'stopped',
+        detail: 'no contestó',
+        action: 'continue',
+      })
+      expect(
+        muelleLine({ estado: 'Programado', ultimo_error: 'Se detuvo' }).action,
+      ).toBe('continue')
+    })
+
+    it('done, with what it did', () => {
+      expect(muelleLine({ estado: 'Hecho', resultado: 'Pedí el RMA' })).toEqual(
+        { tone: 'done', title: 'Muelle finished', detail: 'Pedí el RMA' },
+      )
+    })
+  })
+
+  describe('muelleBeat', () => {
+    it('often while working, less while waiting, never once over', () => {
+      expect(muelleBeat({ estado: 'En curso' })).toBe(WORKING_MS)
+      expect(muelleBeat({ estado: 'Programado' })).toBe(WORKING_MS)
+      expect(muelleBeat({ estado: 'Esperando', espera: 'Respuesta' })).toBe(
+        WAITING_MS,
+      )
+      expect(muelleBeat({ estado: 'Pospuesto' })).toBe(WAITING_MS)
+      expect(muelleBeat({ estado: 'Hecho' })).toBe(0)
+      expect(muelleBeat(null)).toBe(0)
+      expect(muelleOpen({ estado: 'Hecho' })).toBe(false)
+    })
+  })
+
+  describe('calls', () => {
+    it('hands the pendiente over with a request id', async () => {
+      await handToMuelle({ doctype: 'CRM Task', name: 12 })
+      expect(state.api).toHaveBeenCalledWith('encargar', {
+        doctype: 'CRM Task',
+        name: '12',
+        request_id: expect.any(String),
+      })
+    })
+
+    it('Continue is the agenda’s own «seguir»', async () => {
+      await continueMuelle('abc123')
+      expect(call).toHaveBeenCalledWith(ENCARGO_ACTION, {
+        encargo: 'abc123',
+        accion: 'seguir',
+      })
+    })
+  })
+
+  describe('PendienteMuelleDoor', () => {
+    it('is not there while the assistant is off for this person', async () => {
+      assistantOn.value = false
+      const { el, app } = mount(PendienteMuelleDoor, { row: OPEN_ROW })
+      await nextTick()
+      expect(el.querySelector('[data-testid="pendiente-muelle"]')).toBeNull()
+      app.unmount()
+    })
+
+    it('an open pendiente: hand it over, or ask about it', async () => {
+      const hand = vi.fn()
+      const chat = vi.fn()
+      const { el, app } = mount(PendienteMuelleDoor, {
+        row: OPEN_ROW,
+        onHand: hand,
+        onChat: chat,
+      })
+      await nextTick()
+      expect(
+        el.querySelector('[data-testid="pendiente-muelle"]'),
+      ).not.toBeNull()
+      expect(options(el)).toEqual(['Let Muelle do it', 'Ask Muelle about it'])
+      el.querySelector('[data-option="Let Muelle do it"]').click()
+      el.querySelector('[data-option="Ask Muelle about it"]').click()
+      expect(hand).toHaveBeenCalledTimes(1)
+      expect(chat).toHaveBeenCalledTimes(1)
+      app.unmount()
+    })
+
+    it('one Muelle already has: see how it goes, never a second hand-off', async () => {
+      const { el, app } = mount(PendienteMuelleDoor, {
+        row: { ...OPEN_ROW, muelle: { estado: 'En curso' } },
+      })
+      await nextTick()
+      expect(options(el)[0]).toBe('See how Muelle is doing')
+      app.unmount()
+    })
+
+    it('a closed pendiente can still be asked about, not handed over', async () => {
+      const { el, app } = mount(PendienteMuelleDoor, {
+        row: { ...OPEN_ROW, status: 'Closed' },
+      })
+      await nextTick()
+      expect(options(el)).toEqual(['Ask Muelle about it'])
+      app.unmount()
+    })
+  })
+
+  describe('PendienteMuelleStatus', () => {
+    it('a question: the chat answers it, nothing to continue', async () => {
+      const chat = vi.fn()
+      const { el, app } = mount(PendienteMuelleStatus, {
+        muelle: {
+          estado: 'Esperando',
+          espera: 'Respuesta',
+          pregunta: '¿Serie?',
+        },
+        onChat: chat,
+      })
+      await nextTick()
+      expect(el.textContent).toContain('Muelle asked you')
+      expect(el.textContent).toContain('«¿Serie?»')
+      el.querySelector('[data-testid="pendiente-muelle-chat"]').click()
+      expect(chat).toHaveBeenCalledTimes(1)
+      expect(
+        el.querySelector('[data-testid="pendiente-muelle-continue"]'),
+      ).toBeNull()
+      app.unmount()
+    })
+
+    it('a paused one offers Continue', async () => {
+      const go = vi.fn()
+      const { el, app } = mount(PendienteMuelleStatus, {
+        muelle: { estado: 'Pospuesto' },
+        onContinue: go,
+      })
+      await nextTick()
+      el.querySelector('[data-testid="pendiente-muelle-continue"]').click()
+      expect(go).toHaveBeenCalledTimes(1)
+      app.unmount()
+    })
+
+    it('nothing without an encargo', async () => {
+      const { el, app } = mount(PendienteMuelleStatus, { muelle: null })
+      await nextTick()
+      expect(
+        el.querySelector('[data-testid="pendiente-muelle-status"]'),
+      ).toBeNull()
+      app.unmount()
     })
   })
 })
