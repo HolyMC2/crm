@@ -62231,3 +62231,23 @@ msgstr "Canales"
 #: crm/api/doc.py
 msgid "Not deleted, because it could not be unlinked: {0}"
 msgstr "No se eliminó porque no se pudo desvincular: {0}"
+
+#: crm/api/conversation_threads.py
+msgid "Invalid page size."
+msgstr "El tamaño de página no es válido."
+
+#: crm/api/conversation_threads.py
+msgid "Invalid history cursor."
+msgstr "El cursor del historial no es válido. Vuelve a cargar la conversación."
+
+#: crm/conversation_scope.py
+msgid "Invalid customer conversation identity."
+msgstr "La identidad de la conversación del cliente no es válida."
+
+#: crm/conversation_scope.py
+msgid "This identity is unavailable for customer conversations."
+msgstr "Esta identidad no está disponible para conversaciones con clientes."
+
+#: crm/fcrm/doctype/crm_exotel_settings/crm_exotel_settings.py
+msgid "Please enter valid exotel Account SID, API key & API token: {0}"
+msgstr "Ingresa un Account SID, API key y API token válidos de Exotel: {0}"

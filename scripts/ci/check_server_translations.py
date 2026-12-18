@@ -74,6 +74,53 @@ def literals(root):
 	return found
 
 
+def _is_user_notice(func):
+	return (
+		isinstance(func, ast.Attribute)
+		and func.attr in ("throw", "msgprint")
+		and ast.unparse(func.value) == "frappe"
+	)
+
+
+def fstring_translations(root):
+	"""(path, line) of every `_()` / `frappe._()` called with an f-string."""
+	found = []
+	for relative, path in _sources(root):
+		tree = ast.parse(path.read_text(encoding="utf-8"), filename=relative)
+		for node in ast.walk(tree):
+			if (
+				isinstance(node, ast.Call)
+				and _is_translate(node.func)
+				and node.args
+				and isinstance(node.args[0], ast.JoinedStr)
+			):
+				found.append((relative, node.lineno))
+	return found
+
+
+def unwrapped_throws(root):
+	"""(path, line, call_name) of frappe.throw/msgprint given a raw string or f-string."""
+	found = []
+	for relative, path in _sources(root):
+		tree = ast.parse(path.read_text(encoding="utf-8"), filename=relative)
+		for node in ast.walk(tree):
+			if not (isinstance(node, ast.Call) and _is_user_notice(node.func)):
+				continue
+			name = f"frappe.{node.func.attr}"
+			if node.args and (
+				(isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str) and node.args[0].value)
+				or isinstance(node.args[0], ast.JoinedStr)
+			):
+				found.append((relative, node.lineno, name))
+			for kw in node.keywords:
+				if kw.arg in ("msg", "title") and (
+					(isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str) and kw.value.value)
+					or isinstance(kw.value, ast.JoinedStr)
+				):
+					found.append((relative, node.lineno, f"{name}({kw.arg}=)"))
+	return found
+
+
 def untranslated(root, messages):
 	"""{(msgctxt, msgid): first (path, line)} of the literals without a msgstr."""
 	missing = {}
@@ -99,6 +146,8 @@ def main(argv, root=ROOT, catalog_path=CATALOG, baseline_path=BASELINE):
 	baseline = load_baseline(baseline_path)
 	new = {key: where for key, where in missing.items() if key not in baseline}
 	stale = baseline - set(missing)
+	fstrings = fstring_translations(root)
+	raw_throws = unwrapped_throws(root)
 	if "--prune" in argv:
 		write_baseline(baseline_path, baseline - stale)
 		print(f"{baseline_path.name}: dropped {len(stale)} translated message(s)")
@@ -106,7 +155,11 @@ def main(argv, root=ROOT, catalog_path=CATALOG, baseline_path=BASELINE):
 	for (context, msgid), (relative, line) in sorted(new.items(), key=lambda item: item[1]):
 		label = f" (context {context!r})" if context else ""
 		print(f"{relative}:{line}: no es-MX msgstr in crm/locale/es.po for {msgid!r}{label}")
-	if new:
+	for relative, line in fstrings:
+		print(f"{relative}:{line}: _() called with an f-string; use _('... {{0}}').format(...) so gettext can match it")
+	for relative, line, name in raw_throws:
+		print(f"{relative}:{line}: {name} passes an unwrapped string literal; wrap user-facing copy in _()")
+	if new or fstrings or raw_throws:
 		print(
 			"Write the message in English and add its msgstr at the end of crm/locale/es.po "
 			"(with a msgctxt when the English word needs two Spanish ones)."
@@ -116,7 +169,7 @@ def main(argv, root=ROOT, catalog_path=CATALOG, baseline_path=BASELINE):
 			f"{len(stale)} message(s) in {baseline_path.name} have a msgstr now or left the code: "
 			"run `python3 scripts/ci/check_server_translations.py --prune`."
 		)
-	return 1 if new or stale else 0
+	return 1 if new or stale or fstrings or raw_throws else 0
 
 
 if __name__ == "__main__":

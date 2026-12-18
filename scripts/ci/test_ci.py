@@ -1017,6 +1017,21 @@ class ServerTranslationGuardTests(unittest.TestCase):
 		self.assertEqual(rc, 1)
 		self.assertIn("for 'Draft'", out)
 
+	def test_rejects_fstring_translation_and_unwrapped_throw(self):
+		self.source(
+			"crm/api/bad.py",
+			'import frappe\nfrom frappe import _\n\n'
+			'def f(x):\n'
+			'\t_(f"Bad {x}")\n'
+			'\tfrappe.throw("Raw error.")\n'
+			'\tfrappe.msgprint(_("Saved."), title="Raw title")\n',
+		)
+		rc, out = self.run_guard()
+		self.assertEqual(rc, 1)
+		self.assertIn("crm/api/bad.py:5: _() called with an f-string", out)
+		self.assertIn("crm/api/bad.py:6: frappe.throw passes an unwrapped string literal", out)
+		self.assertIn("crm/api/bad.py:7: frappe.msgprint(title=) passes an unwrapped string literal", out)
+
 	def test_entries_without_a_blank_line_between_them_keep_their_own_key(self):
 		self.source(
 			"crm/api/more.py",
@@ -1030,10 +1045,10 @@ class ServerTranslationGuardTests(unittest.TestCase):
 		self.assertEqual(rc, 1)
 		self.assertIn("crm/api/more.py:3: no es-MX msgstr", out)
 
-	def test_tests_patches_and_built_messages_are_not_read(self):
+	def test_tests_patches_and_variable_messages_are_not_read(self):
 		for relative in ("crm/tests/test_x.py", "crm/patches/v1/fix.py", "crm/api/test_y.py"):
 			self.source(relative, 'from frappe import _\n\n_("Only in a test")\n')
-		self.source("crm/api/built.py", 'from frappe import _\n\nname = "x"\n_(f"Hello {name}")\n_(name)\n')
+		self.source("crm/api/built.py", 'from frappe import _\n\nname = "x"\n_(name)\n')
 		self.assertEqual(self.run_guard(), (0, ""))
 
 	def test_the_baseline_only_shrinks(self):

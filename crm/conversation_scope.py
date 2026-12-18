@@ -1,6 +1,7 @@
 """Keep private staff assistant identities outside customer conversation brokers."""
 
 import frappe
+from frappe import _
 
 from crm.utils.doctypes import doctype_exists
 
@@ -11,7 +12,7 @@ def assert_customer_peer(provider, peer_id):
 	if provider != "WhatsApp":
 		return
 	if not isinstance(peer_id, str) or not peer_id:
-		frappe.throw("Invalid customer conversation identity.", frappe.PermissionError)
+		frappe.throw(_("Invalid customer conversation identity."), frappe.PermissionError)
 	if doctype_exists("Asistente Canal"):
 		channel = frappe.qb.DocType("Asistente Canal")
 		query = (
@@ -38,7 +39,7 @@ def assert_customer_peer(provider, peer_id):
 def _deny():
 	# The response does not reveal whether the identity is a current principal,
 	# a disabled registration or historical private staff evidence.
-	frappe.throw("This identity is unavailable for customer conversations.", frappe.PermissionError)
+	frappe.throw(_("This identity is unavailable for customer conversations."), frappe.PermissionError)
 
 
 def customer_peer_condition(peer):

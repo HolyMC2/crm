@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from urllib.parse import urlencode, urlsplit
 
 import frappe
+from frappe import _
 from frappe.permissions import has_permission
 from frappe.utils.password import decrypt, encrypt
 
@@ -30,7 +31,7 @@ def _limit(value):
 	try:
 		value = int(value)
 	except (TypeError, ValueError):
-		frappe.throw("Invalid page size.")
+		frappe.throw(_("Invalid page size."))
 	return min(max(value, 1), MAX_PAGE)
 
 
@@ -103,14 +104,14 @@ def _cursor(value, context):
 	if not value:
 		return None
 	if not isinstance(value, str) or len(value) > 3000:
-		frappe.throw("Invalid page cursor.")
+		frappe.throw(_("Invalid page cursor."))
 	try:
 		payload = json.loads(decrypt(value))
 		if payload["context"] != [frappe.session.user, *context]:
 			raise ValueError()
 		return payload["position"]
 	except Exception:
-		frappe.throw("Invalid page cursor.")
+		frappe.throw(_("Invalid page cursor."))
 
 
 def _next(position, context):
@@ -232,7 +233,7 @@ def _metadata(scope, peer, *, cursor=None, limit=SCAN):
 	before = ""
 	if cursor:
 		if not isinstance(cursor, list) or len(cursor) != 2 or not all(isinstance(v, str) for v in cursor):
-			frappe.throw("Invalid history cursor.")
+			frappe.throw(_("Invalid history cursor."))
 		before = f" AND ({scope.timestamp}<%s OR ({scope.timestamp}=%s AND m.name<%s))"
 		args.extend([cursor[0], cursor[0], cursor[1]])
 	references = _reference_columns(scope)
@@ -643,7 +644,7 @@ def list_for_reference(doctype: str, name: str, cursor: str | None = None):
 	context = ["reference_threads", doctype, name]
 	after = _cursor(cursor, context) or ""
 	if not isinstance(after, str) or (after and not re.fullmatch(r"[0-9a-f]{64}", after)):
-		frappe.throw("Invalid page cursor.")
+		frappe.throw(_("Invalid page cursor."))
 	references = [(doctype, name), *_converted_from(doctype, name)]
 	rows = frappe.get_all(
 		control.DOCTYPE,
@@ -834,7 +835,7 @@ def list_threads(provider: str, account_id: str, cursor: str | None = None, limi
 	after = _cursor(cursor, context) or ""
 	pattern = control.peer_pattern(provider)
 	if not isinstance(after, str) or (after and not re.fullmatch(pattern, after)):
-		frappe.throw("Invalid page cursor.")
+		frappe.throw(_("Invalid page cursor."))
 	size = _limit(limit)
 	# Metadata-only union: materialized controls plus exact historical peers.
 	# Security review: _scope supplies only fixed SQL structure; all request values use bound parameters.
