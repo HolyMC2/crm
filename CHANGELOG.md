@@ -2,6 +2,14 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-18 — The «Search everywhere» row comes from the shared ui package again (ui 0.5.2), so the nightly roll can ship crm (lane ui-search-wrap, with muelle; not deployed)
+
+- **Why:** commit 35bae8192 (lane documentos-search-all-status) changed two files of the vendored `@muelle/ui` copy by hand (`frontend/src/components/ui/AppBar.vue`, `SearchPanel.vue`) so the «Search everywhere» row wraps instead of cutting off. A vendored copy must equal what muelle's `workspace/packages/ui/scripts/vendor.mjs` writes, so muelle's vendored-copy parity check went red on crm's head and stopped the 12-17 nightly roll (roll-20261217n) before its bake.
+- **Change:** the same wrap is now in the package (muelle, ui 0.5.2) and this copy is re-vendored from it. Every file of the copy gets the 0.5.2 header; only `AppBar.vue` and `SearchPanel.vue` change in content, and they are byte-for-byte what 35bae8192 shipped, so the screen does not change.
+- **Doco and Mumu:** no setting; nothing changes on screen.
+- **Tests:** muelle `scripts/ci/shell-vendor-parity.mjs --app crm=<this tree>`: every crm copy matches (ui@0.5.2).
+- Migration: none. Rollback: revert together with muelle's ui 0.5.2 commit.
+
 ## 2026-12-18 — Structural audit: view publish permission fix, status-guard unification, API contract & translation guards, phone E2E coverage, dead-code removal (lane crm-structural-guards; not deployed)
 
 - **Why:**

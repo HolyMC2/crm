@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.5.1 (571d347309a7). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.5.2 (9c8f99ed6f92). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- The kit's field (Material 3 filled): container-highest, 16 px corners,
        the label inside above the value, 56 px on a phone and 52 on a desk, a
