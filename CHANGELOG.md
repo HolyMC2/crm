@@ -2,6 +2,23 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-18 — Structural audit: view publish permission fix, status-guard unification, API contract & translation guards, phone E2E coverage, dead-code removal (lane crm-structural-guards; not deployed)
+
+- **Why:**
+  - `crm_view_settings.public()` checked only `Sales Manager`, locking out `System Manager` shop owners even though `can_edit()`, `documentos._can_publish_views()`, and the SPA all treat both roles as managers.
+  - `ViewControls.vue` Kanban drops checked `GUARDED_STATUSES.includes(...)` instead of rename-tolerant matching (allowing renamed stages like «Entregado ✅» or «Delivered» to skip confirmation), four callers duplicated `doco_marketing.api.inbox.set_status`, `MobileDeal.vue` / `MobileLead.vue` / `DealsView.vue` lacked the «Cambiar SIN avisar» escape while the dialog still told users to click it, and `DealContextPanel.vue` / `CallDetailDrawer.vue` printed raw `e?.messages?.[0]` instead of `errorText`.
+  - Eight `frappe.throw()` calls in `conversation_threads.py` / `conversation_scope.py` were unwrapped and `crm_exotel_settings.py` used `_(f"...")` (bypassing gettext lookup), while `check_server_translations.py` did not yet catch either pattern.
+  - Neither Playwright config defined a phone-viewport project (`390×844`), and six orphaned fork-added frontend files plus five unused Python imports remained after earlier cleanups.
+- **Change:**
+  - Exported `can_publish()` from `crm_view_settings.py` (allowing `Administrator`, `System Manager`, and `Sales Manager`), reused it in `documentos._can_publish_views()`, and added `scripts/ci/check_api_contracts.py` verifying every frontend `crm.*` call resolves to a `@frappe.whitelist()` endpoint with valid kwargs.
+  - Exported `isGuardedStatus` and `setStatusSilent` from `utils/statusGuard.js`, adapted the confirmation copy when `onSilent` is omitted, unified `ViewControls.vue`, `Deal.vue`, `Lead.vue`, `MobileDeal.vue`, `MobileLead.vue`, `DealsView.vue`, and `composables/inbox.js` onto one path, routed `DealContextPanel.vue` / `CallDetailDrawer.vue` errors through `errorText`, and added structural guards in `guards.test.js` + behavioral tests in `recordPage.test.js`.
+  - Wrapped all 8 raw `frappe.throw()` strings, fixed the Exotel f-string translation, added the 5 missing es-MX entries to `crm/locale/es.po`, and tightened `scripts/ci/check_server_translations.py` to reject unwrapped `frappe.throw`/`frappe.msgprint` literals and `_(f"...")` (updating `ServerTranslationGuardTests` to reject `_(f"...")` rather than ignore it).
+  - Added `390×844` `mobile-chromium` projects to `playwright.config.ts` and `frontend/playwright.config.js` plus `e2e/tests/phone-journey.mobile.spec.ts` and a config guard in `guards.test.js`.
+  - Removed 6 orphaned fork frontend files (`PatternPad.vue`, `RepairSendModal.vue`, `doco/forms/registry.js`, `RecordKitTools.vue`, `DocoNavRail.vue`, `backNav.js`), 4 unused Python imports, made `crm/api/contactos.py`'s `is_contactos_path` re-export explicit, and refreshed `AGENTS.md`.
+- **Doco and Mumu:** no setting; applies automatically to every tenant.
+- **Tests:** `scripts/ci` unittest suite (96/96, including `ApiContractTests` and tightened `ServerTranslationGuardTests`), `check_po_duplicates.py`, `check_whitelist_permissions.py`, `check_slop.py`, Vitest (`guards.test.js`, `recordPage.test.js`, `spanishCatalog.test.js`, `muelleUi.test.js`, `PipelineSelector.test.js`, `catalogSearch.test.js`, `encuestas.test.js`, `inboxQueue.test.js`, `presence.test.js`), plus full `land` CI gate.
+- Migration: none. Rollback: revert.
+
 ## 2026-12-17 — Single cash-guarded confirm composable + CI guard on all `docApi('act')` callers (lane guards-return-smoke-cash-confirm; not deployed)
 
 - **Why:** `DocumentoRecord.vue` and `useRecordKit` previously maintained two separate copies of the confirm/cancel sheet flow, which let the open-drawer signature step land on one screen while leaving Resultados and Gastos without it.
