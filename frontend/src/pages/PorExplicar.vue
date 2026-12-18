@@ -254,6 +254,7 @@
                   item.group.guess.account,
                   null,
                   item.group.tags,
+                  item.group.nota,
                 )
               "
               @otra="openSheet(item.group)"
@@ -382,6 +383,25 @@
           :options="data?.etiquetas || []"
           :suggested="sheet.group?.tags || []"
         />
+        <!-- Context for whoever explains it next and for Muelle's books:
+             kept on the movements and the entry, remembered for the merchant. -->
+        <div v-if="!sheet.gone">
+          <label
+            class="block text-sm font-medium text-ink-gray-7"
+            for="por-explicar-nota"
+            >Nota (opcional)</label
+          >
+          <textarea
+            id="por-explicar-nota"
+            v-model="sheet.nota"
+            rows="2"
+            maxlength="500"
+            autocomplete="off"
+            class="mt-1 min-h-11 w-full rounded-6 border border-outline-gray-2 bg-surface-base px-3 py-2 text-base text-ink-gray-9"
+            placeholder="Mensualidad del gym de Escuinapa, comida con un proveedor…"
+            data-por-explicar-nota-campo
+          />
+        </div>
         <p v-if="sheet.problem" role="alert" class="text-sm text-ink-red-7">
           {{ sheet.problem }}
         </p>
@@ -393,8 +413,18 @@
             :label="sheet.gone ? 'Cerrar' : 'Cancelar'"
             @click="sheet.open = false"
           />
+          <!-- Only a note yet: it is kept, and the movements wait to be explained. -->
           <Button
-            v-if="!sheet.gone"
+            v-if="!sheet.gone && noteOnly"
+            class="min-h-11 flex-1"
+            variant="solid"
+            label="Guardar nota"
+            :loading="busy === sheet.group?.id"
+            data-por-explicar-guardar-nota
+            @click="saveNote(sheet.group, sheet)"
+          />
+          <Button
+            v-else-if="!sheet.gone"
             class="min-h-11 flex-1"
             variant="solid"
             :label="sheetAction"
@@ -402,7 +432,14 @@
             :loading="busy === sheet.group?.id"
             data-por-explicar-guardar
             @click="
-              explain(sheet.group, sheet.kind, sheet.account, sheet, sheet.tags)
+              explain(
+                sheet.group,
+                sheet.kind,
+                sheet.account,
+                sheet,
+                sheet.tags,
+                sheet.nota,
+              )
             "
           />
         </div>
@@ -505,6 +542,7 @@ const sheet = reactive({
   query: '',
   problem: '',
   tags: [],
+  nota: '',
   gone: false,
 })
 let seq = 0
@@ -566,6 +604,10 @@ const accountQuestion = computed(() => {
       return ''
   }
 })
+// No answer chosen yet but a note written: the sheet saves the note alone.
+const noteOnly = computed(
+  () => (!sheet.kind || !sheet.account) && Boolean(sheet.nota.trim()),
+)
 const sheetAction = computed(() => {
   const n = shownRows(sheet.group).length
   return n === 1 ? 'Explicar 1 movimiento' : `Explicar ${n} movimientos`
@@ -624,6 +666,7 @@ function openSheet(g) {
     kind: g.guess?.kind || '',
     account: g.guess?.account || '',
     tags: [...(g.tags || [])],
+    nota: g.nota || '',
     query: '',
     problem: '',
     gone: false,
@@ -780,7 +823,26 @@ function addHecho(g, at, okNames, journals, note = '') {
   })
 }
 
-async function explain(g, kind, account, from = null, tags = []) {
+async function saveNote(g, from) {
+  if (!g || busy.value) return
+  busy.value = g.id
+  from.problem = ''
+  try {
+    const done = await porExplicarApi('anotar', {
+      company: data.value.company,
+      movimientos: shownRows(g).map((r) => r.name),
+      nota: from.nota.trim(),
+    })
+    paint(done.estado)
+    from.open = false
+  } catch (e) {
+    from.problem = errorText(e)
+  } finally {
+    busy.value = ''
+  }
+}
+
+async function explain(g, kind, account, from = null, tags = [], nota = '') {
   if (!g || busy.value) return
   busy.value = g.id
   delete problems[g.id]
@@ -798,6 +860,7 @@ async function explain(g, kind, account, from = null, tags = []) {
       tipo: kind,
       cuenta: account,
       etiquetas: tags?.length ? tags : undefined,
+      nota: nota?.trim() || undefined,
     })
     paint(done.estado)
     const results = done.results || []

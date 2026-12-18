@@ -2082,6 +2082,71 @@ describe('porExplicar', () => {
       )
     })
 
+    it('keeps a note alone, and the group shows it after', async () => {
+      const noted = { ...PETRO, nota: 'Gasolina del reparto a Escuinapa' }
+      state2.call.mockImplementation(async (method) => {
+        if (method.endsWith('.estado')) return estado([PETRO])
+        if (method.endsWith('.anotar'))
+          return { anotados: 1, estado: estado([noted]) }
+        throw new Error(method)
+      })
+      await mount()
+      expect(host.querySelector('[data-por-explicar-nota]')).toBeNull()
+      button('¿Qué fue?').click()
+      await flush()
+      expect(host.querySelector('[data-por-explicar-guardar-nota]')).toBeNull()
+      const field = host.querySelector('[data-por-explicar-nota-campo]')
+      field.value = '  Gasolina del reparto a Escuinapa '
+      field.dispatchEvent(new Event('input'))
+      await flush()
+      // no answer yet: the note alone is what the sheet saves
+      host.querySelector('[data-por-explicar-guardar-nota]').click()
+      await flush()
+      expect(state2.call).toHaveBeenCalledWith(
+        'doco.workspaces.por_explicar.anotar',
+        {
+          company: 'Mi Empresa',
+          movimientos: JSON.stringify(['BT7']),
+          nota: 'Gasolina del reparto a Escuinapa',
+        },
+      )
+      expect(
+        host.querySelector('[data-por-explicar-nota]').textContent,
+      ).toContain('Gasolina del reparto a Escuinapa')
+    })
+
+    it('books with the note: one tap carries the merchant’s, the sheet the typed one', async () => {
+      const gym = 'Mensualidad del gym de Escuinapa'
+      state2.call.mockImplementation(async (method) => {
+        if (method.endsWith('.estado'))
+          return estado([{ ...ANTHROPIC, nota: gym }, PETRO])
+        if (method.endsWith('.explicar'))
+          return { results: [], explained: 0, estado: estado([PETRO]) }
+        throw new Error(method)
+      })
+      await mount()
+      expect(
+        host.querySelector('[data-por-explicar-nota]').textContent,
+      ).toContain(gym)
+      button('Sí, es eso').click()
+      await flush()
+      const calls = () =>
+        state2.call.mock.calls.filter(([m]) => m.endsWith('.explicar'))
+      expect(calls()[0][1].nota).toBe(gym)
+
+      button('¿Qué fue?').click()
+      await flush()
+      host.querySelector('[data-por-explicar-tipo="gasto"]').click()
+      await flush()
+      const field = host.querySelector('[data-por-explicar-nota-campo]')
+      field.value = 'Diésel de la camioneta'
+      field.dispatchEvent(new Event('input'))
+      await flush()
+      host.querySelector('[data-por-explicar-guardar]').click()
+      await flush()
+      expect(calls()[1][1].nota).toBe('Diésel de la camioneta')
+    })
+
     it('shows what waits but no buttons to whoever may not book', async () => {
       state2.call.mockResolvedValue({
         ...estado([ANTHROPIC]),

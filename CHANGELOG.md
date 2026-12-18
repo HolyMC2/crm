@@ -8,6 +8,12 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Change:** a row Muelle has shows a chip in its meta line (`PendienteRow.vue`, `muelleChip`): «Con Muelle» while it works, «Muelle te espera» when it asked something or proposed a card, «Muelle espera» for a date or a record, «Muelle en pausa», «Muelle terminó» for 7 days. On desktop, a hand-off from the detail marks its row in the list at once.
 - **Tests:** `tests/unit/pendientes.test.js` › `pendienteMuelle` › `muelleChip`, `pendienteRow`.
 - Migration: none. Rollback: revert with doco's commit.
+## 2026-12-18 — Por explicar: a note on what the bank brought, for the books and Muelle (lane bancos-nota, with doco; not deployed)
+
+- **Why:** Marco: «this screen needs an optional notes part for further context for the agent that handles the books and classification» (a «gym» tag says nothing of which gym or why).
+- **Change:** «¿Qué fue?» has «Nota (opcional)». With an answer it is saved with the explanation; without one, «Guardar nota» keeps it on the movements so the assistant can explain them from it. A group shows its note (`GrupoPorExplicar.vue`), the merchant's note from last time comes back on its next charge, and «Sí, es eso» carries it.
+- **Tests:** `tests/unit/porComprar.test.js` › `porExplicar` › `PorExplicar page` (a note alone; one tap and the sheet book with the note).
+- Migration: none here (doco adds the field). Rollback: revert with doco's commit.
 
 ## 2026-12-18 — «Que lo haga Muelle» on a pendiente: hand it to the assistant, or ask about it, from its page (lane pendiente-a-muelle, with doco; not deployed)
 

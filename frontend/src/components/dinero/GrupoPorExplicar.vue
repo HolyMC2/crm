@@ -17,6 +17,18 @@
       {{ group.bank_label }} · {{ countText(group.count) }} ·
       {{ rangeText(group.first, group.last) }}
     </p>
+    <!-- The person's note: on these movements, or the merchant's from last time. -->
+    <p
+      v-if="group.nota"
+      class="mt-1 flex items-start gap-1.5 text-sm text-ink-gray-8"
+      data-por-explicar-nota
+    >
+      <span
+        class="lucide-sticky-note mt-0.5 size-4 flex-none text-ink-gray-6"
+        aria-hidden="true"
+      />
+      <span class="min-w-0 break-words">{{ group.nota }}</span>
+    </p>
 
     <div
       v-if="group.guess"
