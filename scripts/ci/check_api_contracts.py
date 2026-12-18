@@ -45,7 +45,9 @@ def collect_whitelisted(root):
 						pos = pos[1:]
 					n_def = len(args.defaults)
 					req_pos = pos[: len(pos) - n_def] if n_def else pos
-					req_kw = [a.arg for a, d in zip(args.kwonlyargs, args.kw_defaults, strict=False) if d is None]
+					req_kw = [
+						a.arg for a, d in zip(args.kwonlyargs, args.kw_defaults, strict=False) if d is None
+					]
 					key = f"{mod}.{cls}.{node.name}" if cls else f"{mod}.{node.name}"
 					endpoints[key] = {
 						"file": rel,
@@ -137,7 +139,9 @@ def _frontend_sources(root):
 		if not path.is_file() or path.suffix not in (".vue", ".js", ".ts", ".mjs"):
 			continue
 		rel = path.relative_to(root).as_posix()
-		if rel.startswith(("frontend/src/vendor/", "frontend/src/components/ui/", "frontend/src/framework-ui/")):
+		if rel.startswith(
+			("frontend/src/vendor/", "frontend/src/components/ui/", "frontend/src/framework-ui/")
+		):
 			continue
 		out.append((rel, path.read_text(encoding="utf-8", errors="ignore")))
 	return out
@@ -182,7 +186,9 @@ def check(root=ROOT):
 	sources = _frontend_sources(root)
 	wrappers = _discover_wrappers(sources)
 	wrap_re = (
-		re.compile(r"\b(" + "|".join(re.escape(w) for w in sorted(wrappers)) + r""")\(\s*['"]([a-zA-Z0-9_]+)['"]""")
+		re.compile(
+			r"\b(" + "|".join(re.escape(w) for w in sorted(wrappers)) + r""")\(\s*['"]([a-zA-Z0-9_]+)['"]"""
+		)
 		if wrappers
 		else None
 	)
@@ -222,7 +228,14 @@ def check(root=ROOT):
 						continue
 					cm = re.match(r"\s*,\s*\{", text[m.end() : m.end() + 25])
 					if cm:
-						_check_payload(findings, rel, ln, ep, _extract_braces(text, m.end() + cm.end() - 1), endpoints[ep])
+						_check_payload(
+							findings,
+							rel,
+							ln,
+							ep,
+							_extract_braces(text, m.end() + cm.end() - 1),
+							endpoints[ep],
+						)
 
 		if wrap_re:
 			for m in wrap_re.finditer(text):
@@ -233,7 +246,9 @@ def check(root=ROOT):
 					continue
 				cm = re.match(r"\s*,\s*\{", text[m.end() : m.end() + 25])
 				if cm:
-					_check_payload(findings, rel, ln, ep, _extract_braces(text, m.end() + cm.end() - 1), endpoints[ep])
+					_check_payload(
+						findings, rel, ln, ep, _extract_braces(text, m.end() + cm.end() - 1), endpoints[ep]
+					)
 
 		for m in FN_CALL_RE.finditer(text):
 			fn, ep = m.group(1), m.group(3)
@@ -246,7 +261,9 @@ def check(root=ROOT):
 			ep = m.group(2)
 			if ep in endpoints and endpoints[ep]["required"]:
 				ln = text[: m.start()].count("\n") + 1
-				findings.append(f"{rel}:{ln}: {ep} omits required kwarg(s) {sorted(endpoints[ep]['required'])}")
+				findings.append(
+					f"{rel}:{ln}: {ep} omits required kwarg(s) {sorted(endpoints[ep]['required'])}"
+				)
 
 		res_vars = {}
 		for rm in RESOURCE_VAR_RE.finditer(text):

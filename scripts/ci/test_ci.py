@@ -1020,8 +1020,8 @@ class ServerTranslationGuardTests(unittest.TestCase):
 	def test_rejects_fstring_translation_and_unwrapped_throw(self):
 		self.source(
 			"crm/api/bad.py",
-			'import frappe\nfrom frappe import _\n\n'
-			'def f(x):\n'
+			"import frappe\nfrom frappe import _\n\n"
+			"def f(x):\n"
 			'\t_(f"Bad {x}")\n'
 			'\tfrappe.throw("Raw error.")\n'
 			'\tfrappe.msgprint(_("Saved."), title="Raw title")\n',
@@ -1459,9 +1459,13 @@ class ApiContractTests(unittest.TestCase):
 
 	def test_view_publish_permission_has_one_source_of_truth(self):
 		root = Path(__file__).resolve().parents[2]
-		views_src = (root / "crm/fcrm/doctype/crm_view_settings/crm_view_settings.py").read_text(encoding="utf-8")
+		views_src = (root / "crm/fcrm/doctype/crm_view_settings/crm_view_settings.py").read_text(
+			encoding="utf-8"
+		)
 		docs_src = (root / "crm/api/documentos.py").read_text(encoding="utf-8")
 		self.assertIn("def can_publish()", views_src)
 		self.assertIn('"System Manager"', views_src.split("def can_publish()", 1)[1].split("def ", 1)[0])
 		self.assertIn("if not can_publish():", views_src)
-		self.assertIn("from crm.fcrm.doctype.crm_view_settings.crm_view_settings import can_publish", docs_src)
+		self.assertIn(
+			"from crm.fcrm.doctype.crm_view_settings.crm_view_settings import can_publish", docs_src
+		)

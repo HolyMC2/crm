@@ -108,13 +108,21 @@ def unwrapped_throws(root):
 				continue
 			name = f"frappe.{node.func.attr}"
 			if node.args and (
-				(isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str) and node.args[0].value)
+				(
+					isinstance(node.args[0], ast.Constant)
+					and isinstance(node.args[0].value, str)
+					and node.args[0].value
+				)
 				or isinstance(node.args[0], ast.JoinedStr)
 			):
 				found.append((relative, node.lineno, name))
 			for kw in node.keywords:
 				if kw.arg in ("msg", "title") and (
-					(isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str) and kw.value.value)
+					(
+						isinstance(kw.value, ast.Constant)
+						and isinstance(kw.value.value, str)
+						and kw.value.value
+					)
 					or isinstance(kw.value, ast.JoinedStr)
 				):
 					found.append((relative, node.lineno, f"{name}({kw.arg}=)"))
@@ -156,7 +164,9 @@ def main(argv, root=ROOT, catalog_path=CATALOG, baseline_path=BASELINE):
 		label = f" (context {context!r})" if context else ""
 		print(f"{relative}:{line}: no es-MX msgstr in crm/locale/es.po for {msgid!r}{label}")
 	for relative, line in fstrings:
-		print(f"{relative}:{line}: _() called with an f-string; use _('... {{0}}').format(...) so gettext can match it")
+		print(
+			f"{relative}:{line}: _() called with an f-string; use _('... {{0}}').format(...) so gettext can match it"
+		)
 	for relative, line, name in raw_throws:
 		print(f"{relative}:{line}: {name} passes an unwrapped string literal; wrap user-facing copy in _()")
 	if new or fstrings or raw_throws:
