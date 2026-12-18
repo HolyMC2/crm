@@ -835,9 +835,9 @@ def _clean_view_query(query):
 
 
 def _can_publish_views():
-	# The CRM's own rule for public views (crm_view_settings.public).
-	roles = frappe.get_roles()
-	return frappe.session.user == "Administrator" or bool({"System Manager", "Sales Manager"} & set(roles))
+	from crm.fcrm.doctype.crm_view_settings.crm_view_settings import can_publish
+
+	return can_publish()
 
 
 def _view_rows(doctype, label=None):

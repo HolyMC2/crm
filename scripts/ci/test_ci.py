@@ -1396,3 +1396,57 @@ class ChangeScopeTest(unittest.TestCase):
 		self.assertEqual(self.site([f"{app}/api/zz_mod.py"], texts), [beside])
 		self.assertEqual(len(self.site([self.m.SITE_ALL[0]], texts)), 4)
 		self.assertEqual(self.site([f"{self.m.FRONTEND}/src/zz/Thing.vue"], texts), [])
+
+
+class ApiContractTests(unittest.TestCase):
+	"""Frontend crm.* calls match backend @frappe.whitelist signatures."""
+
+	@classmethod
+	def setUpClass(cls):
+		cls.contracts = load("check_api_contracts")
+
+	def test_live_repo_has_no_endpoint_or_kwarg_drift(self):
+		self.assertEqual(self.contracts.check(), [])
+
+	def test_detects_missing_endpoint_unknown_kwarg_and_missing_required(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp)
+			(root / "crm/api").mkdir(parents=True)
+			(root / "frontend/src").mkdir(parents=True)
+			(root / "crm/api/sample.py").write_text(
+				"import frappe\n"
+				"@frappe.whitelist()\n"
+				"def update(name, status='Open'):\n"
+				"\treturn name\n"
+				"@frappe.whitelist()\n"
+				"def flexible(name, **kwargs):\n"
+				"\treturn name\n",
+				encoding="utf-8",
+			)
+			(root / "frontend/src/api.js").write_text(
+				"const SERVICE = 'crm.api.sample'\n"
+				"export function sampleApi(method, args = {}) { return call(`${SERVICE}.${method}`, args) }\n"
+				"sampleApi('update', { name: 'D-1', bogus: 1 })\n"
+				"sampleApi('update', { status: 'Won' })\n"
+				"sampleApi('ghost', {})\n"
+				"sampleApi('flexible', { name: 'D-1', extra: 2 })\n"
+				"call('crm.api.sample.missing', {})\n"
+				"call('crm.api.sample.update')\n",
+				encoding="utf-8",
+			)
+			findings = self.contracts.check(root)
+			joined = "\n".join(findings)
+			self.assertIn("passes unknown kwarg(s) ['bogus']", joined)
+			self.assertIn("omits required kwarg(s) ['name']", joined)
+			self.assertIn("unknown endpoint crm.api.sample.ghost", joined)
+			self.assertIn("unknown endpoint crm.api.sample.missing", joined)
+			self.assertNotIn("flexible", joined)
+
+	def test_view_publish_permission_has_one_source_of_truth(self):
+		root = Path(__file__).resolve().parents[2]
+		views_src = (root / "crm/fcrm/doctype/crm_view_settings/crm_view_settings.py").read_text(encoding="utf-8")
+		docs_src = (root / "crm/api/documentos.py").read_text(encoding="utf-8")
+		self.assertIn("def can_publish()", views_src)
+		self.assertIn('"System Manager"', views_src.split("def can_publish()", 1)[1].split("def ", 1)[0])
+		self.assertIn("if not can_publish():", views_src)
+		self.assertIn("from crm.fcrm.doctype.crm_view_settings.crm_view_settings import can_publish", docs_src)

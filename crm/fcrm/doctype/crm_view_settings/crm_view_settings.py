@@ -129,9 +129,16 @@ def delete(name: str | int):
 		frappe.delete_doc("CRM View Settings", name)
 
 
+def can_publish() -> bool:
+	"""Administrator, System Manager and Sales Manager may publish team views."""
+	return frappe.session.user == "Administrator" or bool(
+		{"System Manager", "Sales Manager"} & set(frappe.get_roles())
+	)
+
+
 @frappe.whitelist()
 def public(name: str | int, value: bool | int):
-	if frappe.session.user != "Administrator" and "Sales Manager" not in frappe.get_roles():
+	if not can_publish():
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
 	doc = frappe.get_doc("CRM View Settings", name)

@@ -382,6 +382,21 @@ class TestViewSettings(EndpointPermissionCase):
 			with self.assertRaises(frappe.PermissionError):
 				views.fetch_and_update_kanban_columns(name)
 
+	def test_system_manager_and_sales_manager_publish_views_but_seller_cannot(self):
+		owner = make_user("permisos-dueno@example.com", "System Manager")
+		own = self.view(user=SALES_USER)
+		frappe.set_user(SALES_USER)
+		with self.assertRaises(frappe.PermissionError):
+			views.public(own, True)
+		frappe.set_user(owner)
+		views.public(own, True)
+		frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.get_value("CRM View Settings", own, "public"), 1)
+		frappe.set_user(SALES_MANAGER)
+		views.public(own, False)
+		frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.get_value("CRM View Settings", own, "public"), 0)
+
 
 class TestCreateDeal(EndpointPermissionCase):
 	def test_a_seller_creates_a_deal(self):
