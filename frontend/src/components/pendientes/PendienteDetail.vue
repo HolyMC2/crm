@@ -949,6 +949,8 @@ async function handOver() {
   try {
     const response = await handToMuelle(target)
     if (showing(response.row)) row.value = response.row
+    // The list beside it (desktop) marks the row at once.
+    emit('changed', response.row)
     toast.success(
       response.started ? __('Muelle is on it') : __('Muelle was already on it'),
       {

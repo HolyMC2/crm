@@ -103,6 +103,37 @@ export function muelleLine(muelle) {
   }
 }
 
+/** A list row's word for Muelle's encargo: { label, tone }, null without one. Same tones as the record's card (muelleLine). */
+export function muelleChip(muelle) {
+  switch (muelle?.estado) {
+    case 'En curso':
+    case 'Programado':
+      return {
+        label: __('Muelle is on it', null, 'Muelle chip'),
+        tone: 'working',
+      }
+    case 'Esperando':
+      return ['Respuesta', 'Tarjeta'].includes(muelle.espera)
+        ? {
+            label: __('Muelle is waiting for you', null, 'Muelle chip'),
+            tone: 'ask',
+          }
+        : {
+            label: __('Muelle is waiting', null, 'Muelle chip'),
+            tone: 'waiting',
+          }
+    case 'Pospuesto':
+      return {
+        label: __('Muelle paused it', null, 'Muelle chip'),
+        tone: 'stopped',
+      }
+    case 'Hecho':
+      return { label: __('Muelle finished', null, 'Muelle chip'), tone: 'done' }
+    default:
+      return null
+  }
+}
+
 /** The hand-off: { row, encargo, started } (doco pendientes.api.encargar). */
 export function handToMuelle(target) {
   return pendientesApi('encargar', {

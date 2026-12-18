@@ -2,6 +2,13 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-18 — Pendientes rows say when Muelle has them (lane pendientes-muelle-marca, with doco; not deployed)
+
+- **Why:** handing several pendientes to Muelle left no trace in the list.
+- **Change:** a row Muelle has shows a chip in its meta line (`PendienteRow.vue`, `muelleChip`): «Con Muelle» while it works, «Muelle te espera» when it asked something or proposed a card, «Muelle espera» for a date or a record, «Muelle en pausa», «Muelle terminó» for 7 days. On desktop, a hand-off from the detail marks its row in the list at once.
+- **Tests:** `tests/unit/pendientes.test.js` › `pendienteMuelle` › `muelleChip`, `pendienteRow`.
+- Migration: none. Rollback: revert with doco's commit.
+
 ## 2026-12-18 — «Que lo haga Muelle» on a pendiente: hand it to the assistant, or ask about it, from its page (lane pendiente-a-muelle, with doco; not deployed)
 
 - **Why:** on a phone the pendiente's action dock sits over the shell's command bar, so its sparkle («Pregúntale a Muelle») was out of reach exactly where a worker wants to hand work over.

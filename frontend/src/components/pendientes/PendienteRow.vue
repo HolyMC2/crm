@@ -94,6 +94,16 @@
             "
             ><span class="num">{{ due }}</span></span
           >
+          <!-- «Que lo haga Muelle»: the rows the assistant has (doco pendientes/muelle.py). -->
+          <span
+            v-if="muelle"
+            class="inline-flex items-center gap-1 rounded-4 px-1.5 text-xs font-medium"
+            :class="MUELLE_TONES[muelle.tone]"
+            data-row-muelle
+            ><span class="lucide-sparkles size-3" aria-hidden="true" />{{
+              muelle.label
+            }}</span
+          >
           <span v-if="row.repeat" role="img" :aria-label="__('Repeats')"
             ><Icon icon="repeat" class="size-3.5" aria-hidden="true"
           /></span>
@@ -251,6 +261,7 @@ import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Button, Dropdown } from 'frappe-ui'
 import Icon from '@/components/Icon.vue'
+import { muelleChip } from '@/components/pendientes/pendienteMuelle'
 import ExpandTransition from '@/components/ui/ExpandTransition.vue'
 import { kindLabel, personName } from '@/utils/display'
 import {
@@ -329,8 +340,18 @@ const due = computed(() => {
     props.today,
   )
 })
+const muelle = computed(() => muelleChip(props.row.muelle))
+// Literal classes: a class built at runtime is never generated.
+const MUELLE_TONES = {
+  working: 'bg-surface-blue-1 text-ink-blue-7',
+  waiting: 'bg-surface-gray-2 text-ink-gray-7',
+  ask: 'bg-surface-amber-1 text-ink-amber-8',
+  stopped: 'bg-surface-amber-1 text-ink-amber-8',
+  done: 'bg-surface-green-1 text-ink-green-7',
+}
 const metaShown = computed(
   () =>
+    Boolean(muelle.value) ||
     Boolean(due.value) ||
     Boolean(props.row.repeat) ||
     Boolean(stateChip(props.row)) ||

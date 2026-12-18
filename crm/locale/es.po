@@ -62343,3 +62343,29 @@ msgstr "Ver"
 #: frontend/src/components/pendientes/PendienteDetail.vue
 msgid "Muelle continues in a minute"
 msgstr "Muelle sigue en un minuto"
+
+# The Pendientes list's Muelle chip (lane pendientes-muelle-marca).
+#: frontend/src/components/pendientes/pendienteMuelle.js
+msgctxt "Muelle chip"
+msgid "Muelle is on it"
+msgstr "Con Muelle"
+
+#: frontend/src/components/pendientes/pendienteMuelle.js
+msgctxt "Muelle chip"
+msgid "Muelle is waiting for you"
+msgstr "Muelle te espera"
+
+#: frontend/src/components/pendientes/pendienteMuelle.js
+msgctxt "Muelle chip"
+msgid "Muelle is waiting"
+msgstr "Muelle espera"
+
+#: frontend/src/components/pendientes/pendienteMuelle.js
+msgctxt "Muelle chip"
+msgid "Muelle paused it"
+msgstr "Muelle en pausa"
+
+#: frontend/src/components/pendientes/pendienteMuelle.js
+msgctxt "Muelle chip"
+msgid "Muelle finished"
+msgstr "Muelle terminó"

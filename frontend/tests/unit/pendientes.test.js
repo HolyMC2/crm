@@ -41,6 +41,7 @@ import {
   continueMuelle,
   handToMuelle,
   muelleBeat,
+  muelleChip,
   muelleLine,
   muelleOpen,
 } from '@/components/pendientes/pendienteMuelle'
@@ -646,6 +647,25 @@ describe('pendienteRow', () => {
       app.unmount()
     })
 
+    it('says Muelle has it, and that it waits on you', async () => {
+      const { el, app } = mount({
+        row: {
+          ...base,
+          mine: true,
+          muelle: { estado: 'Esperando', espera: 'Respuesta' },
+        },
+      })
+      await nextTick()
+      expect(el.querySelector('[data-row-muelle]').textContent).toContain(
+        'Muelle is waiting for you',
+      )
+      app.unmount()
+      const plain = mount({ row: { ...base, mine: true } })
+      await nextTick()
+      expect(plain.el.querySelector('[data-row-muelle]')).toBeNull()
+      plain.app.unmount()
+    })
+
     it('falls back to a name built from the login', async () => {
       const { el, app } = mount({
         row: { ...base, mine: false, assigned_to: 'rosa.magana@example.com' },
@@ -1169,6 +1189,25 @@ describe('pendienteMuelle', () => {
       expect(muelleLine({ estado: 'Hecho', resultado: 'Pedí el RMA' })).toEqual(
         { tone: 'done', title: 'Muelle finished', detail: 'Pedí el RMA' },
       )
+    })
+  })
+
+  describe('muelleChip', () => {
+    it('a list row says in a word whether Muelle has it and if it waits on you', () => {
+      expect(muelleChip(null)).toBe(null)
+      expect(muelleChip({ estado: 'Cancelado' })).toBe(null)
+      expect(muelleChip({ estado: 'En curso' })).toEqual({
+        label: 'Muelle is on it',
+        tone: 'working',
+      })
+      expect(muelleChip({ estado: 'Esperando', espera: 'Tarjeta' }).tone).toBe(
+        'ask',
+      )
+      expect(muelleChip({ estado: 'Esperando', espera: 'Fecha' }).tone).toBe(
+        'waiting',
+      )
+      expect(muelleChip({ estado: 'Pospuesto' }).tone).toBe('stopped')
+      expect(muelleChip({ estado: 'Hecho' }).label).toBe('Muelle finished')
     })
   })
 
