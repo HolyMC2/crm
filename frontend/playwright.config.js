@@ -53,5 +53,21 @@ export default defineConfig({
     actionTimeout: 15_000,
     navigationTimeout: 45_000,
   },
-  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+  projects: [
+    {
+      name: 'chromium',
+      testIgnore: /phone-.*\.spec\.js$/,
+      use: { browserName: 'chromium' },
+    },
+    {
+      name: 'mobile-chromium',
+      testMatch: /phone-.*\.spec\.js$/,
+      use: {
+        browserName: 'chromium',
+        viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+      },
+    },
+  ],
 })

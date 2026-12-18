@@ -501,6 +501,22 @@ describe('guarded status changes share one canonical path', () => {
   })
 })
 
+describe('Playwright suites configure a phone viewport project', () => {
+  it('both playwright configs define a 390x844 mobile-chromium project', () => {
+    for (const rel of [
+      '../../../playwright.config.ts',
+      '../../playwright.config.js',
+    ]) {
+      const cfg = readFileSync(resolve(here, rel), 'utf8')
+      expect(cfg, rel).toMatch(/name:\s*['"]mobile-chromium['"]/)
+      expect(cfg, rel).toMatch(/width:\s*390/)
+      expect(cfg, rel).toMatch(/height:\s*844/)
+      expect(cfg, rel).toMatch(/isMobile:\s*true/)
+      expect(cfg, rel).toMatch(/hasTouch:\s*true/)
+    }
+  })
+})
+
 describe('es-MX copy the whole-SPA scan cannot see', () => {
   const po = parsePo(readFileSync(PO, 'utf8'))
   const msgstr = (msgid, context = '') => po.get(`${context}\u0004${msgid}`)

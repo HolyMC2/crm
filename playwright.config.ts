@@ -41,8 +41,21 @@ export default defineConfig({
 		},
 		{
 			name: 'chromium',
+			testIgnore: /.*\.mobile\.spec\.ts/,
 			use: {
 				...devices['Desktop Chrome'],
+				storageState: authFile,
+			},
+			dependencies: ['setup'],
+		},
+		{
+			name: 'mobile-chromium',
+			testMatch: /.*\.mobile\.spec\.ts/,
+			use: {
+				...devices['Desktop Chrome'],
+				viewport: { width: 390, height: 844 },
+				isMobile: true,
+				hasTouch: true,
 				storageState: authFile,
 			},
 			dependencies: ['setup'],
