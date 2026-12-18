@@ -27,6 +27,7 @@ vi.mock('frappe-ui', () => {
 })
 vi.mock('@/utils/statusGuard', () => ({
   guardStatusChange: vi.fn((_, __, cb) => cb && cb()),
+  setStatusSilent: vi.fn(),
 }))
 
 const BROWSE = 'doco_marketing.api.catalog.browse'

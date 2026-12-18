@@ -192,6 +192,7 @@ import { StatusChip } from '@/components/ui'
 import { formatPhone } from '@/composables/crmFormat'
 import { globalStore } from '@/stores/global'
 import { statusLabel } from '@/utils/display'
+import { errorText } from '@/utils/errorText'
 import { GOAL, SENTIMENT, analysisAction, callWhen, onShift } from './calls'
 import { namesList } from './board'
 
@@ -295,7 +296,7 @@ async function saveAndTask() {
     emit('changed')
     emit('close')
   } catch (e) {
-    toast.error(e?.messages?.[0] || __('Error'))
+    toast.error(errorText(e, __('Error')))
   } finally {
     saving.value = false
   }

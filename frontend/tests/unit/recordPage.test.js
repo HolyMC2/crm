@@ -6,8 +6,9 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const mocks = vi.hoisted(() => ({ call: vi.fn() }))
+const mocks = vi.hoisted(() => ({ call: vi.fn(), createDialog: vi.fn() }))
 vi.mock('frappe-ui', () => ({ call: mocks.call }))
+vi.mock('@/utils/dialogs', () => ({ createDialog: mocks.createDialog }))
 
 import {
   DEAL_HEADER_FIELDS,
@@ -24,6 +25,11 @@ import {
 import { loadDealRepairs, dealRepairs } from '@/composables/dealRepairs'
 import '@/utils/recordLoaders'
 import { prefetchRecord, recordLoader } from '@/utils/recordPrefetch'
+import {
+  guardStatusChange,
+  isGuardedStatus,
+  setStatusSilent,
+} from '@/utils/statusGuard'
 
 const deferred = () => {
   let resolve
@@ -42,6 +48,7 @@ beforeEach(() => {
   clock = 1000
   resetRecordPages(() => clock)
   mocks.call.mockReset()
+  mocks.createDialog.mockReset()
 })
 afterEach(() => resetRecordPages())
 
@@ -231,5 +238,55 @@ describe('recordPage', () => {
     expect(await pageRead('crm.pipeline.api.get_deal_amounts', args)).toEqual({
       data: { n: 2 },
     })
+  })
+})
+
+describe('statusGuard', () => {
+  it('matches renamed completion and delivery stages regardless of accents or emoji', () => {
+    expect(isGuardedStatus('Completado')).toBe(true)
+    expect(isGuardedStatus('Entregado')).toBe(true)
+    expect(isGuardedStatus('Entregado ✅')).toBe(true)
+    expect(isGuardedStatus('Entregado al cliente')).toBe(true)
+    expect(isGuardedStatus('Delivered')).toBe(true)
+    expect(isGuardedStatus('Completed')).toBe(true)
+    expect(isGuardedStatus('En proceso')).toBe(false)
+    expect(isGuardedStatus('Nuevo')).toBe(false)
+  })
+
+  it('setStatusSilent calls the canonical silent endpoint with silent=1', async () => {
+    mocks.call.mockResolvedValue({ ok: true })
+    await setStatusSilent('CRM Deal', 'DEAL-001', 'Entregado')
+    expect(mocks.call).toHaveBeenCalledWith(
+      'doco_marketing.api.inbox.set_status',
+      {
+        reference_doctype: 'CRM Deal',
+        reference_name: 'DEAL-001',
+        status: 'Entregado',
+        silent: 1,
+      },
+    )
+  })
+
+  it('mentions «Cambiar SIN avisar» only when onSilent is provided', async () => {
+    const onConfirm = vi.fn()
+    const onSilent = vi.fn()
+
+    mocks.createDialog.mockImplementationOnce((opts) => {
+      expect(opts.message).not.toContain('Cambiar SIN avisar')
+      expect(opts.actions).toHaveLength(1)
+      opts.onClose()
+    })
+    expect(await guardStatusChange('Entregado ✅', onConfirm)).toBe(false)
+
+    mocks.createDialog.mockImplementationOnce((opts) => {
+      expect(opts.message).toContain('Cambiar SIN avisar')
+      expect(opts.actions).toHaveLength(2)
+      opts.actions[1].onClick(() => {})
+    })
+    expect(
+      await guardStatusChange('Entregado ✅', onConfirm, { onSilent }),
+    ).toBe('silent')
+    expect(onSilent).toHaveBeenCalledTimes(1)
+    expect(onConfirm).not.toHaveBeenCalled()
   })
 })

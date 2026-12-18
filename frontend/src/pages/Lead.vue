@@ -274,6 +274,7 @@ import { getMeta } from '@/stores/meta'
 import { useDocument } from '@/data/document'
 import { whatsappTabEnabled } from '@/composables/whatsapp'
 import { addonAvailable } from '@/utils/crmCapabilities'
+import { setStatusSilent } from '@/utils/statusGuard'
 import { callEnabled } from '@/composables/telephony'
 import {
   createResource,
@@ -495,12 +496,7 @@ async function triggerStatusChange(value) {
 // Silent path ("Cambiar SIN avisar", stale orders): server sets the status with
 // campaign auto-sends suppressed; mirror it locally so the picker updates.
 async function triggerStatusChangeSilent(value) {
-  await call('doco_marketing.api.inbox.set_status', {
-    reference_doctype: 'CRM Lead',
-    reference_name: props.leadId,
-    status: value,
-    silent: 1,
-  })
+  await setStatusSilent('CRM Lead', props.leadId, value)
   if (document.doc) document.doc.status = value
 }
 

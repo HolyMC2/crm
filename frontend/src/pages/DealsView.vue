@@ -912,7 +912,8 @@ import ColumnPicker from '@/components/doco/ColumnPicker.vue'
 import BoardView from '@/components/doco/BoardView.vue'
 import BoardLostPrompt from '@/components/Kanban/BoardLostPrompt.vue'
 import { boardStages, stageMove } from '@/utils/pipelineStages'
-import { guardStatusChange } from '@/utils/statusGuard'
+import { guardStatusChange, setStatusSilent } from '@/utils/statusGuard'
+import { addonAvailable } from '@/utils/crmCapabilities'
 import { requestNextStep } from '@/composables/useNextStep'
 import FunnelView from '@/components/doco/FunnelView.vue'
 import SearchPanel from '@/components/ui/SearchPanel.vue'
@@ -1723,7 +1724,25 @@ function onBoardChange(row, status) {
     lostDrop.value = { row, status }
     return
   }
-  guardStatusChange(status, () => moveDeal(row, { status })).catch(() => {})
+  guardStatusChange(status, () => moveDeal(row, { status }), {
+    onSilent: addonAvailable.value
+      ? () => moveDealSilent(row, status)
+      : undefined,
+  }).catch(() => {})
+}
+async function moveDealSilent(row, status) {
+  try {
+    await setStatusSilent('CRM Deal', row.name, status)
+  } catch (e) {
+    const message = errorText(e, __('No se pudo cambiar la etapa'))
+    toast.error(message)
+    throw new Error(message, { cause: e })
+  }
+  row.status = status
+  toast.success(__('Etapa actualizada'))
+  loadCounts()
+  if (stageMove(boardColumns.value, status) === 'flow')
+    requestNextStep({ deal: row.name, reason: 'stage' })
 }
 async function moveDeal(row, values) {
   try {

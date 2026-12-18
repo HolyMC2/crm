@@ -458,6 +458,49 @@ describe('open-drawer cash guard on document actions', () => {
   })
 })
 
+describe('guarded status changes share one canonical path', () => {
+  const SILENT_ENDPOINT = /doco_marketing\.api\.inbox\.set_status/
+  const RAW_GUARDED_CHECK = /\bGUARDED_STATUSES\.includes\s*\(/
+
+  it('only utils/statusGuard.js calls doco_marketing.api.inbox.set_status', () => {
+    const offenders = []
+    for (const file of ALL.filter(code)) {
+      if (file.rel === 'utils/statusGuard.js') continue
+      if (SILENT_ENDPOINT.test(textOf(file))) offenders.push(file.rel)
+    }
+    expect(offenders).toEqual([])
+  })
+
+  it('no caller checks GUARDED_STATUSES.includes directly instead of isGuardedStatus', () => {
+    const offenders = []
+    for (const file of ALL.filter(code)) {
+      if (file.rel === 'utils/statusGuard.js') continue
+      if (RAW_GUARDED_CHECK.test(textOf(file))) offenders.push(file.rel)
+    }
+    expect(offenders).toEqual([])
+  })
+
+  it('desktop and mobile Deal/Lead record pages all wire the silent status escape', () => {
+    for (const rel of [
+      'pages/Deal.vue',
+      'pages/Lead.vue',
+      'pages/MobileDeal.vue',
+      'pages/MobileLead.vue',
+    ]) {
+      const src = read(rel)
+      expect(src, rel).toContain('triggerStatusChangeSilent')
+      expect(src, rel).toContain('setStatusSilent')
+    }
+  })
+
+  it('guardStatusChange only mentions «Cambiar SIN avisar» when onSilent is provided', () => {
+    const src = read('utils/statusGuard.js')
+    expect(src).toMatch(/const message = onSilent\s*\?/)
+    expect(src).toContain('export function isGuardedStatus(')
+    expect(src).toContain('export function setStatusSilent(')
+  })
+})
+
 describe('es-MX copy the whole-SPA scan cannot see', () => {
   const po = parsePo(readFileSync(PO, 'utf8'))
   const msgstr = (msgid, context = '') => po.get(`${context}\u0004${msgid}`)

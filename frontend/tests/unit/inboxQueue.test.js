@@ -35,6 +35,7 @@ vi.mock('frappe-ui', () => {
 // statusGuard pulls dialog machinery — irrelevant here
 vi.mock('@/utils/statusGuard', () => ({
   guardStatusChange: vi.fn((_, __, cb) => cb && cb()),
+  setStatusSilent: vi.fn(),
 }))
 
 const QUEUE_URL = 'doco_marketing.api.inbox.get_conversation_queue'

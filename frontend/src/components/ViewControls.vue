@@ -325,7 +325,11 @@ import { viewsStore } from '@/stores/views'
 import { usersStore } from '@/stores/users'
 import { getMeta } from '@/stores/meta'
 import { isEmoji } from '@/utils'
-import { GUARDED_STATUSES, guardStatusChange } from '@/utils/statusGuard'
+import {
+  guardStatusChange,
+  isGuardedStatus,
+  setStatusSilent,
+} from '@/utils/statusGuard'
 import { addonAvailable } from '@/utils/crmCapabilities'
 import { isVirtualKey } from '@/utils/listColumns'
 import { buildExportParams, downloadListExport } from '@/utils/listExport'
@@ -1063,18 +1067,12 @@ function updateKanbanSettings(data) {
     // already moved optimistically, so cancel reloads to snap it back.
     if (
       view.value.column_field === 'status' &&
-      GUARDED_STATUSES.includes(data.to) &&
+      isGuardedStatus(data.to) &&
       ['CRM Deal', 'CRM Lead'].includes(props.doctype)
     ) {
       guardStatusChange(data.to, apply, {
         onSilent: addonAvailable.value
-          ? () =>
-              call('doco_marketing.api.inbox.set_status', {
-                reference_doctype: props.doctype,
-                reference_name: data.item,
-                status: data.to,
-                silent: 1,
-              })
+          ? () => setStatusSilent(props.doctype, data.item, data.to)
           : undefined,
       })
         .then((outcome) => {

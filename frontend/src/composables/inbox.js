@@ -5,7 +5,7 @@
 import { errorText } from '@/utils/errorText'
 import { ref, reactive, watch, computed } from 'vue'
 import { createResource, call, toast } from 'frappe-ui'
-import { guardStatusChange } from '@/utils/statusGuard'
+import { guardStatusChange, setStatusSilent } from '@/utils/statusGuard'
 import { userScopedKey } from '@/utils/storageKeys'
 import { ADDON_APP, hasApp, loadCapabilities } from '@/utils/crmCapabilities'
 import { installNetworkRecovery } from '@/utils/networkRecovery'
@@ -1361,12 +1361,7 @@ export async function setStageSilent(status) {
     status,
   })
   try {
-    await call('doco_marketing.api.inbox.set_status', {
-      reference_doctype: activeDealDoctype.value,
-      reference_name: activeDeal.value,
-      status,
-      silent: 1,
-    })
+    await setStatusSilent(activeDealDoctype.value, activeDeal.value, status)
   } catch (e) {
     undo?.()
     toast.error(errorText(e, __('No se pudo cambiar el estado')))

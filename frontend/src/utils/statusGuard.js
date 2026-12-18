@@ -1,11 +1,11 @@
+import { call } from 'frappe-ui'
 import { createDialog } from '@/utils/dialogs'
 import { stageLabel } from '@/utils/stageLabel'
 
 // Statuses whose ENTRY can auto-send WhatsApp to the customer (taller tracker
 // "entregado" template; doco_marketing campaign stage_entered enrollments).
-// Three wrong-WABA incidents came from misclicking these in adjacent-option
-// pickers — every UI path that sets one of them must pass through
-// guardStatusChange so a human explicitly confirms first.
+// Every UI path that sets one of them passes through guardStatusChange so a
+// human explicitly confirms first.
 export const GUARDED_STATUSES = ['Completado', 'Entregado']
 // Rename-tolerant matching: a cosmetic Desk rename («Entregado ✅», «Entregado
 // al cliente») must NOT silently drop the guard. Fold accents/case and also
@@ -17,12 +17,22 @@ const fold = (s) =>
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
-const isGuarded = (status) => {
+
+export function isGuardedStatus(status) {
   const f = fold(status)
   return (
     GUARDED_STATUSES.some((g) => fold(g) === f) ||
     GUARD_STEMS.some((st) => f.includes(st))
   )
+}
+
+export function setStatusSilent(referenceDoctype, referenceName, status) {
+  return call('doco_marketing.api.inbox.set_status', {
+    reference_doctype: referenceDoctype,
+    reference_name: referenceName,
+    status,
+    silent: 1,
+  })
 }
 
 // Wrap a status change: guarded statuses get an explicit dialog with TWO ways
@@ -32,7 +42,7 @@ const isGuarded = (status) => {
 // through. Resolves 'changed' | 'silent' | false (cancelled) — callers that
 // toast/refresh on success must await the outcome, not the call.
 export function guardStatusChange(status, onConfirm, { onSilent } = {}) {
-  if (!isGuarded(status))
+  if (!isGuardedStatus(status))
     return Promise.resolve(onConfirm()).then(() => 'changed')
   return new Promise((resolve, reject) => {
     let acted = false
@@ -46,11 +56,16 @@ export function guardStatusChange(status, onConfirm, { onSilent } = {}) {
       }
       close()
     }
+    const message = onSilent
+      ? __(
+          'Este estado puede enviar un WhatsApp automático al cliente. Verifica que sea la conversación correcta. Para órdenes viejas/atrasadas usa «Cambiar SIN avisar» — el cliente no recibirá ningún mensaje.',
+        )
+      : __(
+          'Este estado puede enviar un WhatsApp automático al cliente. Verifica que sea la conversación correcta.',
+        )
     createDialog({
       title: __('¿Cambiar estado a «{0}»?', [stageLabel(status)]),
-      message: __(
-        'Este estado puede enviar un WhatsApp automático al cliente. Verifica que sea la conversación correcta. Para órdenes viejas/atrasadas usa «Cambiar SIN avisar» — el cliente no recibirá ningún mensaje.',
-      ),
+      message,
       onClose: () => {
         if (!acted) resolve(false)
       },

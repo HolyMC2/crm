@@ -526,6 +526,7 @@ import { globalStore } from '@/stores/global'
 import { statusesStore } from '@/stores/statuses'
 import { usersStore } from '@/stores/users'
 import { parseAssignees } from '@/utils'
+import { errorText } from '@/utils/errorText'
 import { guardStatusChange } from '@/utils/statusGuard'
 import { repairReadyStage } from '@/utils/repairReadyStage'
 import { stageLabel } from '@/utils/stageLabel'
@@ -995,7 +996,7 @@ async function macroListo() {
     if (changed === false) return
   } catch (e) {
     toast.error(
-      e?.messages?.[0] || __('No se pudo actualizar la etapa de reparación.'),
+      errorText(e, __('No se pudo actualizar la etapa de reparación.')),
     )
     return
   }
@@ -1010,10 +1011,12 @@ async function macroCompletado() {
     confirmed = await changeStatus('Completado')
   } catch (e) {
     toast.error(
-      e?.messages?.[0] ||
+      errorText(
+        e,
         __(
           'No se pudo marcar como completado — ¿existe el estado "Completado"?',
         ),
+      ),
     )
     return
   }

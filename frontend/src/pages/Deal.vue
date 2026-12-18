@@ -421,6 +421,7 @@ import { getMeta } from '@/stores/meta'
 import { useDocument } from '@/data/document'
 import { whatsappTabEnabled } from '@/composables/whatsapp'
 import { addonAvailable, hasApp } from '@/utils/crmCapabilities'
+import { setStatusSilent } from '@/utils/statusGuard'
 import { callEnabled } from '@/composables/telephony'
 import { useBroadcast } from '@/composables/useBroadcast'
 import {
@@ -832,12 +833,7 @@ async function triggerStatusChange(value) {
 // Silent path ("Cambiar SIN avisar", stale orders): server sets the status with
 // campaign auto-sends suppressed; mirror it locally so the picker updates.
 async function triggerStatusChangeSilent(value) {
-  await call('doco_marketing.api.inbox.set_status', {
-    reference_doctype: 'CRM Deal',
-    reference_name: props.dealId,
-    status: value,
-    silent: 1,
-  })
+  await setStatusSilent('CRM Deal', props.dealId, value)
   if (document.doc) document.doc.status = value
 }
 

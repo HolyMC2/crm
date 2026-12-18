@@ -18,6 +18,7 @@
                 ? document.statuses
                 : document._statuses,
               triggerStatusChange,
+              addonAvailable.value ? triggerStatusChangeSilent : null,
             )
           "
         >
@@ -170,6 +171,8 @@ import { useRouter, useRoute } from 'vue-router'
 import ConvertToDealModal from '@/components/Modals/ConvertToDealModal.vue'
 import LucideChevronUp from '~icons/lucide/chevron-up'
 import LucideChevronDown from '~icons/lucide/chevron-down'
+import { addonAvailable } from '@/utils/crmCapabilities'
+import { setStatusSilent } from '@/utils/statusGuard'
 
 const { brand } = getSettings()
 const { $dialog, $socket } = globalStore()
@@ -388,6 +391,11 @@ function statusLabel(status) {
 async function triggerStatusChange(value) {
   await triggerOnChange('status', value)
   setLostReason()
+}
+
+async function triggerStatusChangeSilent(value) {
+  await setStatusSilent('CRM Lead', props.leadId, value)
+  if (document.doc) document.doc.status = value
 }
 
 const showLostReasonModal = ref(false)

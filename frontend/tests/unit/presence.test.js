@@ -12,7 +12,10 @@ vi.mock('frappe-ui', () => ({
   call: vi.fn(async () => ({})),
   toast: { success: vi.fn(), error: vi.fn() },
 }))
-vi.mock('@/utils/statusGuard', () => ({ guardStatusChange: vi.fn() }))
+vi.mock('@/utils/statusGuard', () => ({
+  guardStatusChange: vi.fn(),
+  setStatusSilent: vi.fn(),
+}))
 
 async function fresh() {
   vi.resetModules()
