@@ -8,7 +8,6 @@ from frappe.model import no_value_fields
 from frappe.model.delete_doc import get_dynamic_linked_docs, get_linked_docs
 from frappe.model.document import get_controller
 from frappe.utils import make_filter_tuple
-from pypika import Criterion
 
 from crm.api.list_columns import (
 	enrich_rows,

@@ -2,7 +2,7 @@
 
 import frappe
 from frappe import _
-from frappe.utils import cint, flt
+from frappe.utils import flt
 
 from crm.permissions.framework import warn_if_missing
 from crm.pipeline.services.configuration import LEGACY_PIPELINE, LEGACY_PIPELINE_NAME

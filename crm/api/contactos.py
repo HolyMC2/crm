@@ -4,7 +4,7 @@ import frappe
 from frappe import _
 
 from crm.contactos_legacy import translate_view
-from crm.contactos_routes import is_contactos_path
+from crm.contactos_routes import is_contactos_path as is_contactos_path
 
 
 def check_contactos_permission():

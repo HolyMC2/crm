@@ -1,8 +1,8 @@
 <template>
-  <!-- The engine's shared record sections for the richer purchase pages
-       (Shell SPEC §6 DD2): «Creado desde», Conexiones, Actividad y
-       comentarios, and the sheets behind the «⋯» (RecordKitTools). Files
-       stay in the page's own Archivos panel, so Actividad lists events only. -->
+  <!-- The engine's shared record sections for the richer purchase pages:
+       «Creado desde», Conexiones, Actividad y comentarios, and the sheets
+       behind «⋯». Files stay in the page's own Archivos panel, so Actividad
+       lists events only. -->
   <div class="flex flex-col gap-6 py-2" data-testid="compras-record-kit">
     <Cadena
       v-if="cadena && kit.recordName.value"

@@ -258,7 +258,7 @@ export function routeGroup(path) {
 // Desk at /desk (the /app→/desk rename), POS Awesome's web entry at /posapp.
 // No trailing slash: /taller/ and /mercado/ answer with a 301 to the bare path,
 // and /app with a 301 to /desk — each one a wasted round trip on every switch.
-// Rendered by the DocoNavRail profile panel and the mobile drawer's apps grid.
+// Rendered by the shell's app switcher and mobile apps grid.
 export const suiteApps = [
   {
     key: 'mercado',

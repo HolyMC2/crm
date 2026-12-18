@@ -73,12 +73,10 @@ they run as evaluated strings in the browser.
 | `crm/fcrm/doctype/crm_telephony_agent/` | Extended with `sip_username`, `sip_password`, `call_receiving_device='SIP Phone'` option |
 | `crm/fcrm/doctype/crm_twilio_settings/` | Extended with `enable_sip_phone` toggle + `sip_domain` |
 
-### Repair / Doco custom
+### Deal creation (Doco custom)
 | File | Role |
 |---|---|
-| `frontend/src/components/PatternPad.vue` | SVG 3×3 draggable phone-unlock pattern. v-model is the same `1-2-5-8-9` dash-string the legacy text input emitted; pointer-event based, works on mouse + touch + stylus |
-| `frontend/src/components/Modals/RepairOrderInlineForm.vue` | Inline Repair Order form inside Deal modal. Uses PatternPad when `unlock_method === 'pattern'` |
-| `frontend/src/components/Modals/DealModal.vue` | Deal create/edit modal; mounts RepairOrderInlineForm in repair-shop vertical |
+| `frontend/src/components/Modals/DealModal.vue` | Deal create/edit modal |
 
 ### Call log automation (Doco fork additions)
 | File | Role |

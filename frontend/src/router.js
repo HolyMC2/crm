@@ -1422,7 +1422,6 @@ const routes = [
     path: '/scripts',
     name: 'Scripts',
     component: () => import('@/pages/Scripts.vue'),
-    // backNav falls back to the route name («Scripts»), so no navLabel.
     meta: { desktopOnly: true, title: 'Scripts' },
   },
   {
