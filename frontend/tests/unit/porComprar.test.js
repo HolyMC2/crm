@@ -2115,6 +2115,35 @@ describe('porExplicar', () => {
       ).toContain('Gasolina del reparto a Escuinapa')
     })
 
+    it('a guessed group can keep the note alone too', async () => {
+      state2.call.mockImplementation(async (method) => {
+        if (method.endsWith('.estado')) return estado([ANTHROPIC])
+        if (method.endsWith('.anotar'))
+          return { anotados: 2, estado: estado([ANTHROPIC]) }
+        throw new Error(method)
+      })
+      await mount()
+      button('Otra cosa').click()
+      await flush()
+      // the guess fills the answer: explaining stays the main action
+      expect(host.querySelector('[data-por-explicar-guardar]')).not.toBeNull()
+      expect(host.querySelector('[data-por-explicar-solo-nota]')).toBeNull()
+      const field = host.querySelector('[data-por-explicar-nota-campo]')
+      field.value = 'Suscripción del equipo'
+      field.dispatchEvent(new Event('input'))
+      await flush()
+      host.querySelector('[data-por-explicar-solo-nota]').click()
+      await flush()
+      const [, args] = state2.call.mock.calls.find(([m]) =>
+        m.endsWith('.anotar'),
+      )
+      expect(args.nota).toBe('Suscripción del equipo')
+      expect(args.movimientos).toBe(JSON.stringify(['BT1', 'BT2']))
+      expect(
+        state2.call.mock.calls.some(([m]) => m.endsWith('.explicar')),
+      ).toBe(false)
+    })
+
     it('books with the note: one tap carries the merchant’s, the sheet the typed one', async () => {
       const gym = 'Mensualidad del gym de Escuinapa'
       state2.call.mockImplementation(async (method) => {

@@ -401,6 +401,16 @@
             placeholder="Mensualidad del gym de Escuinapa, comida con un proveedor…"
             data-por-explicar-nota-campo
           />
+          <!-- An answer is chosen (a guess fills it): the note can still go alone. -->
+          <Button
+            v-if="sheet.nota.trim() && !noteOnly"
+            class="mt-1 min-h-11"
+            variant="ghost"
+            label="Guardar solo la nota"
+            :disabled="busy === sheet.group?.id"
+            data-por-explicar-solo-nota
+            @click="saveNote(sheet.group, sheet)"
+          />
         </div>
         <p v-if="sheet.problem" role="alert" class="text-sm text-ink-red-7">
           {{ sheet.problem }}
