@@ -893,3 +893,117 @@ class TestHoyPageCache(IntegrationTestCase):
 				# A doco older than «Continuar»'s own read answers it with the day.
 				hoy._doco_day()
 		self.assertEqual(asked, [{"continuar": False}, {}])
+
+
+class TestHoyOneSource(IntegrationTestCase):
+	"""«Continuar»'s one-provider read: after its own action, a source is read alone."""
+
+	HOOK = "doco_hoy_sources"
+
+	def setUp(self):
+		self.previous_user = frappe.session.user
+		frappe.set_user("Administrator")
+		frappe.cache.delete_value(hoy.SOURCE_PATHS)
+		self.asked = []
+
+	def tearDown(self):
+		frappe.cache.delete_value(hoy.SOURCE_PATHS)
+		frappe.set_user(self.previous_user)
+
+	def hooks(self, providers, whole=None):
+		"""The site's Hoy source hooks answered by `providers` (path → its source), and the whole section."""
+		real_hooks = frappe.get_hooks
+		real_attr = frappe.get_attr
+
+		def provider(path):
+			def answer(limit=5):
+				self.asked.append(path)
+				return providers[path]
+
+			return answer
+
+		def build():
+			self.asked.append("whole")
+			return whole or {"available": True, "items": [], "sources": []}
+
+		module = type(
+			"Sources", (), {"HOOK": self.HOOK, "ROW_LIMIT": 5, "_clean": staticmethod(lambda s, limit: s)}
+		)
+		return (
+			patch.object(hoy, "check_hoy_permission", return_value=True),
+			patch.object(hoy, "_doco_sources", return_value=module),
+			patch.object(hoy, "_doco_continuar", return_value=build),
+			patch.object(
+				frappe,
+				"get_hooks",
+				side_effect=lambda hook=None, *a, **k: list(providers)
+				if hook == self.HOOK
+				else real_hooks(hook, *a, **k),
+			),
+			patch.object(
+				frappe,
+				"get_attr",
+				side_effect=lambda path: provider(path) if path in providers else real_attr(path),
+			),
+		)
+
+	def started(self, patches):
+		for each in patches:
+			each.start()
+		self.addCleanup(lambda: [each.stop() for each in reversed(patches)])
+
+	def test_reads_only_its_app_hooks_then_only_its_own(self):
+		repairs = {
+			"key": "taller.unassigned_repairs",
+			"label": "Reparaciones sin asignar",
+			"count": 3,
+			"rows": [],
+		}
+		self.started(
+			self.hooks(
+				{
+					"doco.compras.hoy_source": {"key": "doco.compras", "label": "Compras", "count": 1},
+					"taller.api.hoy.unassigned_repairs": repairs,
+					"taller.services.consultas.hoy_source": {
+						"key": "taller.consultas",
+						"label": "C",
+						"count": 1,
+					},
+				}
+			)
+		)
+		answer = hoy.continuar(provider="taller.unassigned_repairs")
+		self.assertEqual(answer, {"provider": "taller.unassigned_repairs", "source": repairs})
+		self.assertEqual(self.asked, ["taller.api.hoy.unassigned_repairs"])
+		self.asked.clear()
+		hoy.continuar(provider="taller.unassigned_repairs")
+		self.assertEqual(self.asked, ["taller.api.hoy.unassigned_repairs"])
+
+	def test_a_source_with_nothing_now_is_none(self):
+		providers = {
+			"taller.api.hoy.unassigned_repairs": {
+				"key": "taller.unassigned_repairs",
+				"label": "R",
+				"count": 1,
+			}
+		}
+		self.started(self.hooks(providers))
+		hoy.continuar(provider="taller.unassigned_repairs")
+		providers["taller.api.hoy.unassigned_repairs"] = None
+		self.asked.clear()
+		self.assertIsNone(hoy.continuar(provider="taller.unassigned_repairs")["source"])
+		self.assertEqual(self.asked, ["taller.api.hoy.unassigned_repairs"])
+
+	def test_a_source_that_is_no_hook_comes_from_the_whole_section(self):
+		archivos = {"key": "doco.archivos", "label": "Archivos", "count": 2, "rows": []}
+		whole = {"available": True, "items": [], "sources": [archivos]}
+		self.started(self.hooks({"taller.api.hoy.unassigned_repairs": None}, whole=whole))
+		self.assertEqual(hoy.continuar(provider="doco.archivos")["source"], archivos)
+		self.assertEqual(self.asked, ["whole"])
+		self.asked.clear()
+		self.assertIsNone(hoy.continuar(provider="nadie.nada")["source"])
+
+	def test_a_guest_is_refused(self):
+		frappe.set_user("Guest")
+		with self.assertRaises(frappe.AuthenticationError):
+			hoy.continuar(provider="taller.unassigned_repairs")

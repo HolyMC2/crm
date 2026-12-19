@@ -75,6 +75,7 @@ import NegocioSheet from '@/components/primeros/NegocioSheet.vue'
 import PrimerosPasosSheet from '@/components/primeros/PrimerosPasosSheet.vue'
 import ProductoSheet from '@/components/primeros/ProductoSheet.vue'
 import { createPliegue } from '@/utils/pliegue'
+import { callError } from '@/utils/contactos'
 import { useStubs } from './helpers/mockSwitch.js'
 
 vi.mock('frappe-ui', async (importOriginal) =>
@@ -113,7 +114,27 @@ vi.mock('frappe-ui', async (importOriginal) =>
         const { h } = await import('vue')
         return {
           call: (...args) => page.call(...args),
-          toast: { success: vi.fn(), error: vi.fn() },
+          toast: page.toast,
+          // The menu's entries as buttons beside its trigger.
+          Dropdown: {
+            props: ['options'],
+            setup:
+              (props, { slots }) =>
+              () =>
+                h('div', { 'data-dropdown': '' }, [
+                  slots.default?.(),
+                  ...(props.options || []).map((option) =>
+                    h(
+                      'button',
+                      {
+                        'data-option': option.label,
+                        onClick: () => option.onClick?.(),
+                      },
+                      option.label,
+                    ),
+                  ),
+                ]),
+          },
           Button: {
             props: ['label', 'variant', 'loading', 'disabled'],
             emits: ['click'],
@@ -162,8 +183,48 @@ vi.mock('frappe-ui', async (importOriginal) =>
   ),
 )
 
-// The mounted Hoy page: its calls and the live watchers it registers.
-const page = vi.hoisted(() => ({ call: vi.fn(), watches: [] }))
+// The mounted Hoy page: its calls, its toasts, the live watchers it registers
+// and what «Hecho solo» says changed.
+const page = vi.hoisted(() => ({
+  call: vi.fn(),
+  watches: [],
+  toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() },
+  childChange: undefined,
+}))
+
+// Pendientes' writes reach the page's server like its other calls.
+vi.mock('@/composables/usePendientes', async (importOriginal) => ({
+  ...(await importOriginal()),
+  pendientesApi: (method, args) =>
+    page.call(`doco.pendientes.api.${method}`, args),
+}))
+
+// «Hecho solo» as a section that answers its own write: `changed` with its rows, or a plain one.
+vi.mock('@/components/hoy/HoyHechoSolo.vue', async () => {
+  const { h } = await import('vue')
+  return {
+    default: {
+      props: ['initial', 'pending'],
+      emits: ['changed'],
+      setup:
+        (props, { emit }) =>
+        () =>
+          h('section', { 'data-hecho-solo': '' }, [
+            ...(props.initial?.rows || []).map((row) =>
+              h('p', { 'data-accion': row.name }, row.name),
+            ),
+            h('button', {
+              'data-hecho-solo-filas': '',
+              onClick: () => emit('changed', page.childChange),
+            }),
+            h('button', {
+              'data-hecho-solo-cambio': '',
+              onClick: () => emit('changed'),
+            }),
+          ]),
+    },
+  }
+})
 
 const state = vi.hoisted(() => ({
   call: vi.fn(),
@@ -3085,6 +3146,410 @@ describe('hoyPage', () => {
           .querySelector('[data-testid="hoy-turno-enterado"]')
           .getAttribute('data-variant'),
       ).toBe('solid')
+    })
+  })
+  describe('at the tap', () => {
+    const TODAY = '2026-12-18'
+    const task = (name, description, date) => ({
+      doctype: 'ToDo',
+      name,
+      description,
+      date,
+      status: 'Open',
+      group: date < TODAY ? 'overdue' : 'today',
+      modified: `${name}-v1`,
+    })
+    const dayWith = (overdue, extra = {}) => ({
+      ...DAY,
+      today: TODAY,
+      pendientes: {
+        available: true,
+        overdue: {
+          rows: overdue,
+          count: { value: overdue.length, capped: false },
+        },
+        today: { rows: [], count: { value: 0, capped: false } },
+      },
+      ...extra,
+    })
+    const REPAIRS = {
+      key: 'taller.unassigned_repairs',
+      label: 'Reparaciones sin asignar',
+      count: 3,
+      url: '/taller/monitor',
+      rows: [
+        {
+          name: 'RO-1',
+          title: 'Moto G · Pantalla',
+          url: '/taller/orders/RO-1',
+          modified: 'ro-v1',
+          group: 'LAB',
+        },
+        {
+          name: 'RO-2',
+          title: 'iPhone 11 · Batería',
+          url: '/taller/orders/RO-2',
+          modified: 'ro2-v1',
+          group: 'LAB',
+        },
+      ],
+      action: {
+        label: 'Asignar',
+        method: 'taller.api.hoy.assign',
+        field_label: 'Técnico',
+        choices: { LAB: [{ value: 'tere@example.test', label: 'Tere' }] },
+      },
+    }
+    const withRepairs = { available: true, items: [], sources: [REPAIRS] }
+    const ahora = () => section('ahora')
+    const repairs = () =>
+      section('continuar').querySelector(
+        '[data-hoy-grupo="taller.unassigned_repairs"]',
+      )
+    const option = (label) => ahora().querySelector(`[data-option="${label}"]`)
+    const toastAction = (call) => call[1].action
+    const refused = (message) =>
+      callError('doco.pendientes.api.reschedule', 417, {
+        exc_type: 'ValidationError',
+        _server_messages: JSON.stringify([JSON.stringify({ message })]),
+      })
+    async function pick() {
+      const button = [...repairs().querySelectorAll('button')].find(
+        (each) => each.textContent.trim() === 'Asignar',
+      )
+      button.click()
+      await nextTick()
+      const tere = [...host.querySelectorAll('[role="dialog"] li button')].find(
+        (each) => each.textContent.trim() === 'Tere',
+      )
+      tere.click()
+      await nextTick()
+    }
+
+    beforeEach(() => {
+      for (const fn of Object.values(page.toast)) fn.mockReset()
+      page.childChange = undefined
+    })
+    afterEach(() => vi.useRealTimers())
+
+    it('«Reprogramar» takes the row off before the write answers, with «Deshacer» that puts it back at the tap', async () => {
+      const moved = deferred()
+      serve({
+        'crm.api.hoy.page': dayWith([
+          task('T-1', 'Llamar a Ana', '2026-12-10'),
+          task('T-2', 'Pedir fundas', '2026-12-11'),
+        ]),
+        'crm.api.hoy.continuar': { continuar: CONTINUAR },
+        'doco.pendientes.api.reschedule': (args) =>
+          args.date === '2026-12-19'
+            ? moved.promise
+            : { row: { modified: 'T-1-v3' } },
+      })
+      await mount()
+      await vi.waitFor(() =>
+        expect(ahora().textContent).toContain('Llamar a Ana'),
+      )
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      page.call.mockClear()
+      option('Tomorrow').click()
+      await nextTick()
+      // Gone at the tap, the figure with it, while the write is still out.
+      expect(ahora().textContent).not.toContain('Llamar a Ana')
+      expect(ahora().querySelector('[data-count]').textContent).toBe('1')
+      expect(calls('doco.pendientes.api.reschedule')).toEqual([
+        [
+          'doco.pendientes.api.reschedule',
+          expect.objectContaining({
+            name: 'T-1',
+            date: '2026-12-19',
+            modified: 'T-1-v1',
+            fila: 0,
+          }),
+        ],
+      ])
+      const [said] = page.toast.success.mock.calls
+      expect(said[0]).toMatch(/^Moved to /)
+      expect(toastAction(said).label).toBe('Undo')
+      moved.resolve({ row: { modified: 'T-1-v2' } })
+      await vi.advanceTimersByTimeAsync(2000)
+      // No read of the day or of «Continuar» after the pendiente's own write.
+      expect(calls('crm.api.hoy.page')).toEqual([])
+      expect(calls('crm.api.hoy.continuar')).toEqual([])
+      // «Deshacer» brings it back at the tap, sent with the version the move left.
+      toastAction(said).onClick()
+      await nextTick()
+      expect(ahora().textContent).toContain('Llamar a Ana')
+      expect(ahora().textContent.indexOf('Llamar a Ana')).toBeLessThan(
+        ahora().textContent.indexOf('Pedir fundas'),
+      )
+      expect(ahora().querySelector('[data-count]').textContent).toBe('2')
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(calls('doco.pendientes.api.reschedule')[1][1]).toEqual(
+        expect.objectContaining({ date: '2026-12-10', modified: 'T-1-v2' }),
+      )
+      expect(calls('crm.api.hoy.page')).toEqual([])
+    })
+
+    it('a refused new date brings the row back with the server’s words', async () => {
+      serve({
+        'crm.api.hoy.page': dayWith([
+          task('T-1', 'Llamar a Ana', '2026-12-10'),
+          task('T-2', 'Pedir fundas', '2026-12-11'),
+        ]),
+        'crm.api.hoy.continuar': { continuar: CONTINUAR },
+        'doco.pendientes.api.reschedule': () =>
+          new Promise((_, no) =>
+            setTimeout(
+              () =>
+                no(refused('Reabre el pendiente antes de cambiar su fecha.')),
+              600,
+            ),
+          ),
+      })
+      await mount()
+      await vi.waitFor(() =>
+        expect(ahora().textContent).toContain('Llamar a Ana'),
+      )
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      option('Tomorrow').click()
+      await nextTick()
+      expect(ahora().textContent).not.toContain('Llamar a Ana')
+      await vi.advanceTimersByTimeAsync(700)
+      expect(ahora().textContent).toContain('Llamar a Ana')
+      expect(page.toast.error).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Reabre el pendiente antes de cambiar su fecha.',
+        ),
+        expect.anything(),
+      )
+    })
+
+    it('«Hecho» then the toast’s «Deshacer»: the row is open again at the tap, and no day read follows', async () => {
+      serve({
+        'crm.api.hoy.page': dayWith([
+          task('T-1', 'Llamar a Ana', '2026-12-10'),
+          task('T-2', 'Pedir fundas', '2026-12-11'),
+        ]),
+        'crm.api.hoy.continuar': { continuar: CONTINUAR },
+        'doco.pendientes.api.complete': { row: { modified: 'T-1-v2' } },
+        'doco.pendientes.api.reopen': { row: { modified: 'T-1-v3' } },
+      })
+      await mount()
+      await vi.waitFor(() =>
+        expect(ahora().textContent).toContain('Llamar a Ana'),
+      )
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      page.call.mockClear()
+      ahora().querySelector('button[role="checkbox"]').click()
+      await nextTick()
+      // Ticked in place, then off the list.
+      expect(
+        ahora()
+          .querySelector('button[role="checkbox"]')
+          .getAttribute('aria-checked'),
+      ).toBe('true')
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(ahora().textContent).not.toContain('Llamar a Ana')
+      const [said] = page.toast.success.mock.calls
+      toastAction(said).onClick()
+      await nextTick()
+      expect(ahora().textContent).toContain('Llamar a Ana')
+      expect(
+        ahora()
+          .querySelector('button[role="checkbox"]')
+          .getAttribute('aria-checked'),
+      ).toBe('false')
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(calls('doco.pendientes.api.reopen')[0][1]).toEqual(
+        expect.objectContaining({ name: 'T-1', modified: 'T-1-v2', fila: 0 }),
+      )
+      expect(calls('crm.api.hoy.page')).toEqual([])
+      expect(calls('crm.api.hoy.continuar')).toEqual([])
+    })
+
+    it('the live echo of its own write reads nothing; a teammate’s change still reads the day', async () => {
+      serve({
+        'crm.api.hoy.page': dayWith([
+          task('T-1', 'Llamar a Ana', '2026-12-10'),
+          task('T-2', 'Pedir fundas', '2026-12-11'),
+        ]),
+        'crm.api.hoy.continuar': { continuar: CONTINUAR },
+        'doco.pendientes.api.reschedule': { row: { modified: 'T-1-v2' } },
+      })
+      await mount()
+      await vi.waitFor(() =>
+        expect(ahora().textContent).toContain('Llamar a Ana'),
+      )
+      option('Tomorrow').click()
+      await vi.waitFor(() =>
+        expect(calls('doco.pendientes.api.reschedule')).toHaveLength(1),
+      )
+      page.call.mockClear()
+      expect(
+        watcher('ToDo').refetch({
+          reason: 'change',
+          full: false,
+          names: ['T-1'],
+        }),
+      ).toBe(true)
+      expect(calls('crm.api.hoy.page')).toEqual([])
+      watcher('ToDo').refetch({ reason: 'change', full: false, names: ['T-9'] })
+      await vi.waitFor(() => expect(calls('crm.api.hoy.page')).toHaveLength(1))
+    })
+
+    it('a section that says its rows patches only itself; a plain change reads the day', async () => {
+      serve({
+        'crm.api.hoy.page': {
+          ...DAY,
+          hecho_solo: { rows: [{ name: 'A-1' }, { name: 'A-2' }] },
+        },
+        'crm.api.hoy.continuar': { continuar: CONTINUAR },
+      })
+      await mount()
+      await vi.waitFor(() =>
+        expect(host.querySelector('[data-accion="A-1"]')).toBeTruthy(),
+      )
+      page.call.mockClear()
+      page.childChange = { section: 'hecho_solo', rows: [{ name: 'A-2' }] }
+      host.querySelector('[data-hecho-solo-filas]').click()
+      await nextTick()
+      expect(host.querySelector('[data-accion="A-1"]')).toBeNull()
+      expect(host.querySelector('[data-accion="A-2"]')).toBeTruthy()
+      expect(page.call).not.toHaveBeenCalled()
+      host.querySelector('[data-hecho-solo-cambio]').click()
+      await vi.waitFor(() => expect(calls('crm.api.hoy.page')).toHaveLength(1))
+      expect(calls('crm.api.hoy.continuar')).toHaveLength(1)
+    })
+
+    describe('«Asignar» in «Continuar»', () => {
+      async function mountRepairs(answers) {
+        serve({
+          'crm.api.hoy.page': DAY,
+          'crm.api.hoy.continuar': (args) =>
+            args?.provider
+              ? {
+                  provider: args.provider,
+                  source: { ...REPAIRS, count: 2, rows: REPAIRS.rows.slice(1) },
+                }
+              : { continuar: withRepairs },
+          ...answers,
+        })
+        await mount()
+        await vi.waitFor(() =>
+          expect(repairs()?.textContent).toContain('Moto G'),
+        )
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+        page.call.mockClear()
+      }
+
+      it('the repair leaves at the pick with «Deshacer»; nothing goes out until its toast is gone', async () => {
+        await mountRepairs({ 'taller.api.hoy.assign': { ok: true } })
+        await pick()
+        expect(repairs().textContent).not.toContain('Moto G')
+        expect(repairs().querySelector('[data-hoy-cifra]').textContent).toBe(
+          '2',
+        )
+        const [said] = page.toast.success.mock.calls
+        expect(said[0]).toBe('Assigned to Tere')
+        expect(toastAction(said).label).toBe('Undo')
+        expect(calls('taller.api.hoy.assign')).toEqual([])
+        await vi.advanceTimersByTimeAsync(8000)
+        expect(calls('taller.api.hoy.assign')).toEqual([
+          [
+            'taller.api.hoy.assign',
+            { name: 'RO-1', value: 'tere@example.test', modified: 'ro-v1' },
+          ],
+        ])
+        await vi.advanceTimersByTimeAsync(100)
+        // Only that provider is read again, never the day.
+        expect(calls('crm.api.hoy.continuar')).toEqual([
+          [
+            'crm.api.hoy.continuar',
+            { provider: 'taller.unassigned_repairs', fresh: 1 },
+          ],
+        ])
+        expect(calls('crm.api.hoy.page')).toEqual([])
+        expect(repairs().textContent).not.toContain('Moto G')
+        expect(repairs().textContent).toContain('iPhone 11')
+      })
+
+      it('«Deshacer» while the toast shows puts it back and sends nothing', async () => {
+        await mountRepairs({ 'taller.api.hoy.assign': { ok: true } })
+        await pick()
+        toastAction(page.toast.success.mock.calls[0]).onClick()
+        await nextTick()
+        expect(repairs().textContent).toContain('Moto G')
+        expect(repairs().querySelector('[data-hoy-cifra]').textContent).toBe(
+          '3',
+        )
+        await vi.advanceTimersByTimeAsync(10000)
+        expect(calls('taller.api.hoy.assign')).toEqual([])
+        expect(calls('crm.api.hoy.continuar')).toEqual([])
+      })
+
+      it('a refused pick comes back with the provider’s reason', async () => {
+        await mountRepairs({
+          'taller.api.hoy.assign': () =>
+            new Promise((yes) =>
+              setTimeout(
+                () =>
+                  yes({
+                    ok: false,
+                    message: 'La orden cambió; recarga el tablero',
+                  }),
+                600,
+              ),
+            ),
+          'crm.api.hoy.continuar': (args) =>
+            args?.provider
+              ? { provider: args.provider, source: REPAIRS }
+              : { continuar: withRepairs },
+        })
+        await pick()
+        expect(repairs().textContent).not.toContain('Moto G')
+        await vi.advanceTimersByTimeAsync(8700)
+        expect(repairs().textContent).toContain('Moto G')
+        expect(page.toast.error).toHaveBeenCalledWith(
+          'La orden cambió; recarga el tablero',
+        )
+      })
+
+      it('an answer that never came: the provider’s read decides whether it was kept', async () => {
+        const lost = () => Promise.reject(new TypeError('Failed to fetch'))
+        await mountRepairs({ 'taller.api.hoy.assign': lost })
+        await pick()
+        await vi.advanceTimersByTimeAsync(8100)
+        // The read shows it assigned (gone from the provider): no error.
+        expect(repairs().textContent).not.toContain('Moto G')
+        expect(page.toast.error).not.toHaveBeenCalled()
+        app.unmount()
+        host.remove()
+        vi.useRealTimers()
+        await mountRepairs({
+          'taller.api.hoy.assign': lost,
+          'crm.api.hoy.continuar': (args) =>
+            args?.provider
+              ? { provider: args.provider, source: REPAIRS }
+              : { continuar: withRepairs },
+        })
+        await pick()
+        await vi.advanceTimersByTimeAsync(8100)
+        expect(repairs().textContent).toContain('Moto G')
+        expect(page.toast.error).toHaveBeenCalledWith(
+          'That did not go through. Try again.',
+        )
+      })
+
+      it('a pick still held goes out when Hoy closes', async () => {
+        await mountRepairs({ 'taller.api.hoy.assign': { ok: true } })
+        await pick()
+        app.unmount()
+        host.remove()
+        await vi.advanceTimersByTimeAsync(0)
+        expect(calls('taller.api.hoy.assign')).toHaveLength(1)
+        expect(page.toast.dismiss).toHaveBeenCalled()
+        app = null
+      })
     })
   })
 })

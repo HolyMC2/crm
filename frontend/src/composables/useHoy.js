@@ -74,6 +74,19 @@ export function loadHoyContinuar({ fresh = false, started = null } = {}) {
   return started ? started.then((answer) => answer || read()) : read()
 }
 
+/** One «Continuar» source alone, read after its own action: {provider, source}, the source null when it has nothing for this person now. A server older than that read answers the whole section fresh ({continuar}). */
+export function loadHoySource(key) {
+  return call('crm.api.hoy.continuar', { provider: key, fresh: 1 })
+}
+
+/** The source `key` in an answer of loadHoySource: the source, null when it has none, undefined when the answer does not say. */
+export function sourceOf(answer, key) {
+  if (answer && 'source' in answer) return answer.source || null
+  const sources = answer?.continuar?.sources
+  if (!Array.isArray(sources)) return undefined
+  return sources.find((source) => source.key === key) || null
+}
+
 /** «Avisos que piden acción» alone ({avisos}): an avisos change re-reads this section, not the whole day. */
 export function loadHoyAvisos() {
   return call('crm.api.hoy.avisos_section')

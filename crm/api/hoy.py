@@ -13,6 +13,8 @@ HOY_CACHE_TTL = 30
 # «Continuar» has its own copy, dropped with the page's (the same generation).
 CONTINUAR_CACHE_TTL = 30
 HOY_GEN_KEY = "crm:hoy:page:gen"
+# «Continuar»'s source keys → the `doco_hoy_sources` hook that answers each, learned as they answer.
+SOURCE_PATHS = "crm:hoy:source_paths"
 AVISOS_LIMIT = 3
 FOLLOW_UP_LIMIT = 5
 FOLLOW_UP_CAP = 100
@@ -429,10 +431,57 @@ def cached_page() -> dict | None:
 	return _with_kept_continuar(cached, page_key, user) if cached is not None else None
 
 
+def _doco_sources():
+	"""doco's Hoy sources module (its `doco_hoy_sources` hooks), or None where doco is missing or older."""
+	if "doco" not in frappe.get_installed_apps():
+		return None
+	try:
+		from doco.workspaces import sources
+	except ImportError:
+		return None
+	return sources
+
+
+def _hook_source(sources, path):
+	"""(answered, source) of one `doco_hoy_sources` hook as «Continuar» shows it; a failing hook has not answered."""
+	try:
+		return True, sources._clean(frappe.get_attr(path)(limit=sources.ROW_LIMIT), sources.ROW_LIMIT)
+	except Exception:
+		frappe.logger("crm.hoy").exception("Hoy source %s failed", path)
+		frappe.clear_last_message()
+		return False, None
+
+
+def _one_source(key: str):
+	"""«Continuar»'s source `key` alone: its own hook, known from an earlier read or among its app's hooks, else the whole section. None when it has nothing for this person now."""
+	sources = _doco_sources()
+	paths = (frappe.get_hooks(sources.HOOK) or []) if sources else []
+	known = frappe.cache.hget(SOURCE_PATHS, key)
+	if known in paths:
+		answered, source = _hook_source(sources, known)
+		if answered and (source is None or source["key"] == key):
+			return source
+	app = key.split(".", 1)[0]
+	for path in paths:
+		if path == known or path.split(".", 1)[0] != app:
+			continue
+		_, source = _hook_source(sources, path)
+		if source:
+			frappe.cache.hset(SOURCE_PATHS, source["key"], path)
+			if source["key"] == key:
+				return source
+	# doco's own sources (such as «Archivos») are no hook: the whole section answers.
+	build = _doco_continuar()
+	whole = _section(build) if build else {}
+	return next((source for source in whole.get("sources") or [] if source.get("key") == key), None)
+
+
 @frappe.whitelist(methods=["GET", "POST"])
-def continuar(fresh: int = 0) -> dict:
-	"""«Continuar» alone (work in progress other apps own), read beside the day so the rest of Hoy paints first. A copy up to CONTINUAR_CACHE_TTL seconds old answers unless `fresh` is set."""
+def continuar(fresh: int = 0, provider: str = "") -> dict:
+	"""«Continuar» alone (work in progress other apps own), read beside the day so the rest of Hoy paints first. A copy up to CONTINUAR_CACHE_TTL seconds old answers unless `fresh` is set. With `provider`, that source alone, read after its own action: {provider, source}."""
 	_require()
+	if provider:
+		return read_cache.plain({"provider": provider, "source": _one_source(str(provider))})
 	user = frappe.session.user
 	cache_key = _continuar_cache_key(_hoy_cache_key(user))
 	if not frappe.utils.cint(fresh):

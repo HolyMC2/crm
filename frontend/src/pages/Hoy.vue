@@ -197,14 +197,14 @@
               @retry="refresh()"
             >
               <HoyTask
-                v-for="row in tasks"
+                v-for="row in shownTasks"
                 :key="row.doctype + row.name"
                 :row="row"
                 :today="today"
-                :busy="busy.has(row.doctype + row.name)"
-                @complete="complete"
+                :busy="actions.completing.has(rowKey(row))"
+                @complete="actions.complete"
                 @complete-next="openComplete"
-                @reschedule="reschedule"
+                @reschedule="actions.reschedule"
                 @outcome="openOutcome"
               />
             </HoySection>
@@ -472,14 +472,14 @@
               ref="llego"
               :initial="data?.llego"
               :pending="!data && loading"
-              @changed="refresh({ quiet: true })"
+              @changed="sectionChanged"
             />
             <!-- 2e · Hecho solo: what the owner's rules did alone, with Deshacer -->
             <HoyHechoSolo
               ref="hechoSolo"
               :initial="data?.hecho_solo"
               :pending="!data && loading"
-              @changed="refresh({ quiet: true })"
+              @changed="sectionChanged"
             />
           </div>
 
@@ -998,7 +998,7 @@
       :open="hoja === 'todos'"
       @close="closeHoja"
       @hoja="openHoja"
-      @changed="refresh({ quiet: true })"
+      @changed="sectionChanged"
     />
     <MorningSheet
       v-if="morningMounted"
@@ -1010,7 +1010,7 @@
       :open="handoverOpen"
       @close="handoverOpen = false"
       @done="refresh({ quiet: true })"
-      @changed="refresh({ quiet: true })"
+      @changed="sectionChanged"
     />
     <CompleteDialog
       v-if="completeMounted"
@@ -1092,10 +1092,12 @@ import {
   loadHoyAvisos,
   loadHoyContinuar,
   loadHoySales,
+  loadHoySource,
   runSourceAction,
   runSourceLater,
   salesToday,
   scanDrafts,
+  sourceOf,
   teamOverdueRows,
   timeText,
   trialCard,
@@ -1110,12 +1112,9 @@ import {
   useAvisosActions,
   withGroup,
 } from '@/composables/useAvisos'
-import {
-  pendienteError,
-  pendientesApi,
-  requestId,
-} from '@/composables/usePendientes'
-import { formatDay } from '@/utils/contactos'
+import { groupOf, rowKey } from '@/composables/usePendientes'
+import { usePendienteActions } from '@/composables/usePendienteActions'
+import { useTapWrites } from '@/composables/useTapWrites'
 import { errorText } from '@/utils/errorText'
 import { readCachedHoy, writeCachedHoy } from '@/utils/hoyCache'
 import { takeCarriedHoy, takeHoyContinuar } from '@/utils/hoyPrefetch'
@@ -1138,7 +1137,6 @@ const loading = ref(true)
 const skeleton = ref(false)
 const slow = ref(false)
 const busy = reactive(new Set())
-const picks = reactive({})
 const now = ref(Date.now())
 const drafts = ref([])
 const completeOpen = ref(false)
@@ -1202,9 +1200,31 @@ const continuar = computed(
 const continuarWaiting = computed(
   () => Boolean(data.value) && continuar.value === undefined,
 )
+// «Continuar»'s own writes (a provider's «Asignar»): one queue, and that
+// provider alone read again after a run. A row a pick took off stays off until
+// a read that began after its write ended.
+const sourceWrites = useTapWrites({ settle: settleSources })
+// The write generation the «Continuar» on screen was read at, and each source read alone since.
+const continuarFrom = ref(0)
+const sourceFrom = reactive(new Map())
+const shownContinuar = computed(() => {
+  const section = continuar.value
+  if (!section?.available || !sourceWrites.hidden.size) return section
+  const sources = (section.sources || []).map((source) => {
+    const from = sourceFrom.get(source.key) ?? continuarFrom.value
+    const all = source.rows || []
+    const rows = all.filter(
+      (row) => !sourceWrites.isHidden(source.key + row.name, from),
+    )
+    if (rows.length === all.length) return source
+    const count = Math.max(0, (source.count || 0) - (all.length - rows.length))
+    return { ...source, rows, count }
+  })
+  return { ...section, sources }
+})
 const cards = computed(() =>
-  continuar.value?.available
-    ? continuarCards(continuar.value, {
+  shownContinuar.value?.available
+    ? continuarCards(shownContinuar.value, {
         drafts: drafts.value,
         timeZone: timeZone.value,
         locale,
@@ -1490,15 +1510,27 @@ let answered = 0
 let avisosLanded = null
 const gate = createReadGate()
 const CONTINUAR_FAILED = Object.freeze({ available: false, failed: true })
-/** `read`: the day's read number; `from`: the aviso write generation it was read at (-1 for the saved copy). */
-function showAnswer(answer, read = 0, from = -1) {
+/** `read`: the day's read number; `from`: the aviso write generation it was read at (-1 for the saved copy); `at`: the pendiente and «Continuar» write generations it was read at. */
+function showAnswer(answer, read = 0, from = -1, at = null) {
   // A day without «Continuar» (it has its own read) keeps the one on screen.
   const kept = continuar.value
+  // A pendiente write still on its way, or ended after this read began: «Para
+  // ahora» on screen already shows it, and a read after the run brings the rest.
+  const tasksKept =
+    at && answer?.pendientes && !actions.writes.isFresh(at.tasks)
+      ? pendientes.value
+      : null
   early.value = null
   data.value =
     answer && !('continuar' in answer) && kept !== undefined
       ? { ...answer, continuar: kept }
       : answer
+  if (answer && 'continuar' in answer)
+    continuarReadAt(at ? at.sources : sourceWrites.readFrom())
+  if (tasksKept) {
+    data.value = { ...data.value, pendientes: tasksKept }
+    oweTasks()
+  }
   avisosFrom.value = from
   if (data.value && avisosLanded?.read > read) {
     data.value = { ...data.value, avisos: avisosLanded.section }
@@ -1531,7 +1563,14 @@ function fetchEarlySales(forSequence) {
       // Older server without sales_today, or transient error: hoy.page fills it.
     })
 }
-function patchContinuar(section) {
+/** «Continuar» as read when `from` «Continuar» writes had ended: rows a pick took off stay off until a newer read. */
+function continuarReadAt(from) {
+  continuarFrom.value = from
+  sourceFrom.clear()
+  sourceWrites.release(from)
+}
+function patchContinuar(section, from = null) {
+  if (from !== null) continuarReadAt(from)
   if (!data.value) {
     early.value = { ...early.value, continuar: section }
     return
@@ -1542,10 +1581,11 @@ function patchContinuar(section) {
 }
 function fetchContinuar(forSequence, fresh, started = null) {
   const mine = ++continuarRequest
+  const from = sourceWrites.readFrom()
   loadHoyContinuar({ fresh, started })
     .then((answer) => {
       if (mine !== continuarRequest || forSequence !== sequence) return
-      if (answer?.continuar) patchContinuar(answer.continuar)
+      if (answer?.continuar) patchContinuar(answer.continuar, from)
       else if (continuar.value === undefined) patchContinuar(CONTINUAR_FAILED)
     })
     .catch(() => {
@@ -1554,7 +1594,8 @@ function fetchContinuar(forSequence, fresh, started = null) {
       if (continuar.value === undefined) patchContinuar(CONTINUAR_FAILED)
     })
 }
-async function refresh({ quiet = false, fresh = true } = {}) {
+/** `continuar: false` leaves «Continuar» as it is (the read after a pendiente's own write). */
+async function refresh({ quiet = false, fresh = true, continuar = true } = {}) {
   const request = ++sequence
   const read = ++reads
   lastReadAt = Date.now()
@@ -1562,11 +1603,15 @@ async function refresh({ quiet = false, fresh = true } = {}) {
   loading.value = true
   if (!quiet) problem.value = ''
   const avisosAt = avisoWrites.readFrom()
+  const writesAt = {
+    tasks: actions.writes.readFrom(),
+    sources: sourceWrites.readFrom(),
+  }
   // «Continuar» started in <head> on a first load: taken now, used if the day lacks it.
   const headContinuar = takeHoyContinuar()
   // The day the page's HTML carried paints at once, without a read.
   let answer = fresh ? null : takeCarriedHoy()
-  if (answer) showAnswer(answer, read, avisosAt)
+  if (answer) showAnswer(answer, read, avisosAt, writesAt)
   // A return visit paints its last answer at once; the read below replaces it.
   else if (!data.value && !fresh) {
     const saved = readCachedHoy(currentScope())
@@ -1575,7 +1620,7 @@ async function refresh({ quiet = false, fresh = true } = {}) {
   if (!data.value || data.value.ventas?.held || data.value.credito?.held)
     fetchEarlySales(request)
   // A fresh day never carries «Continuar»: its own fresh read runs beside it.
-  if (fresh) fetchContinuar(request, true)
+  if (fresh && continuar) fetchContinuar(request, true)
   const skeletonTimer = setTimeout(() => {
     if (request === sequence && !data.value) skeleton.value = true
   }, 150)
@@ -1587,13 +1632,13 @@ async function refresh({ quiet = false, fresh = true } = {}) {
       answer = await loadHoy({ fresh })
       if (request !== sequence) return
       salesRequest++
-      showAnswer(answer, read, avisosAt)
+      showAnswer(answer, read, avisosAt, writesAt)
     }
     answered = request
     writeCachedHoy(currentScope(), data.value)
     // The day carries «Continuar» when its copy is kept, or from a doco older than its read.
     if (answer && 'continuar' in answer) continuarRequest++
-    else if (!fresh) fetchContinuar(request, false, headContinuar)
+    else if (!fresh && continuar) fetchContinuar(request, false, headContinuar)
   } catch (error) {
     if (request !== sequence) return
     const reason =
@@ -1622,6 +1667,18 @@ async function refresh({ quiet = false, fresh = true } = {}) {
   }
 }
 
+// A section's own write tells the page what changed: `{ section, rows }` puts
+// that section's rows on screen as its write answered them; a plain `changed`
+// reads the day again.
+function sectionChanged(change) {
+  const key = change?.section
+  const section = key ? data.value?.[key] : null
+  if (!section || typeof section !== 'object' || !Array.isArray(change.rows))
+    return refresh({ quiet: true })
+  data.value = { ...data.value, [key]: { ...section, rows: change.rows } }
+  keepDay()
+}
+
 // «Hoy llegó» and «Hecho solo» ride on hoy.page() when the server sends them;
 // a pull refreshes them through refresh(), or directly on an older server.
 const llego = ref(null)
@@ -1637,6 +1694,8 @@ const { pull, refreshing } = usePullRefresh(scroller, () => {
 // to a record that does not drop it (FRESH_READ_DOCTYPES) reads fresh.
 let owedFresh = false
 function liveRefresh(batch, fresh = false) {
+  // The echo of this page's own write: its answer and the read after its run show it.
+  if (ownEcho(batch)) return true
   const change = !batch || batch.reason === 'change'
   if (gate.admit(batch)) refresh({ quiet: true, fresh: fresh && change })
   else if (change && fresh) owedFresh = true
@@ -1727,83 +1786,122 @@ function handleDone() {
 }
 watch(() => route.query.done, handleDone)
 
-function patchTask(updated) {
-  for (const group of ['overdue', 'today']) {
-    const rows = pendientes.value?.[group]?.rows || []
-    const index = rows.findIndex(
-      (row) => row.doctype === updated.doctype && row.name === updated.name,
-    )
-    if (index >= 0) rows[index] = { ...rows[index], ...updated }
+// «Para ahora» as a tap leaves it (usePendienteActions): «Hecho», «Reprogramar»
+// and the toast's «Deshacer» answer on screen and their writes queue; no read of
+// the day follows unless a write was put back or a read overtook one.
+const actions = usePendienteActions({
+  locate: (key) => findTask(key)?.row || away.get(key) || null,
+  replace: placeTask,
+  settle: settleTasks,
+  today: () => today.value,
+})
+// A ticked row stays in place, checked, until it slides away.
+const shownTasks = computed(() =>
+  tasks.value.map((row) =>
+    actions.completing.has(rowKey(row)) ? { ...row, status: 'Closed' } : row,
+  ),
+)
+const DUE = ['overdue', 'today']
+const KEPT_ROWS = 200
+// Rows a tap took off «Para ahora» (done, another day), so «Deshacer» puts them
+// back, and where each row last left its group.
+const away = new Map()
+const leftAt = new Map()
+function remember(map, key, value) {
+  map.delete(key)
+  map.set(key, value)
+  if (map.size > KEPT_ROWS) map.delete(map.keys().next().value)
+}
+function dueList(group) {
+  return pendientes.value?.[group]?.rows || null
+}
+function findTask(key) {
+  for (const group of DUE) {
+    const list = dueList(group)
+    const index = list ? list.findIndex((row) => rowKey(row) === key) : -1
+    if (index >= 0) return { group, index, row: list[index] }
   }
+  return null
+}
+function bumpDue(group, by) {
+  const count = pendientes.value?.[group]?.count
+  if (count) count.value = Math.max(0, (Number(count.value) || 0) + by)
+}
+/** A tap's answer: the row takes `patch` where it belongs now; the function returned puts back what it changed. */
+function placeTask(key, patch) {
+  const at = findTask(key)
+  const before = at?.row || away.get(key)
+  if (!before) return () => {}
+  const after = { ...before, ...patch }
+  touch(after.name)
+  const group = after.group || groupOf(after, today.value)
+  const home =
+    after.status === 'Open' && !after.cancelled && DUE.includes(group)
+      ? group
+      : null
+  if (at && home === at.group) dueList(home)[at.index] = after
+  else {
+    if (at) {
+      dueList(at.group).splice(at.index, 1)
+      bumpDue(at.group, -1)
+      remember(leftAt, key, { group: at.group, index: at.index })
+    }
+    const list = home && dueList(home)
+    if (list) {
+      const left = leftAt.get(key)
+      const index =
+        left?.group === home ? Math.min(left.index, list.length) : list.length
+      list.splice(index, 0, after)
+      bumpDue(home, 1)
+      away.delete(key)
+    } else remember(away, key, after)
+  }
+  keepDay()
+  const kept = Object.fromEntries(
+    Object.keys(patch).map((field) => [field, before[field]]),
+  )
+  return () => {
+    tasksOwed = true
+    placeTask(key, kept)
+  }
+}
+// A write put back (refused, or its answer lost), or a read of the day that
+// began before a write ended: the read after the run decides. A toast's
+// «Actualizar» (it passes its click) reads at once.
+let tasksOwed = false
+function settleTasks(...asked) {
+  if (!asked.length && !tasksOwed) return
+  tasksOwed = false
+  return refresh({ quiet: true, fresh: false, continuar: false })
+}
+function oweTasks() {
+  tasksOwed = true
+  if (!actions.writes.queued) setTimeout(() => settleTasks(), 0)
+}
+/** The day as it is now is the copy a return visit paints. */
+function keepDay() {
+  if (data.value && answered === sequence)
+    writeCachedHoy(currentScope(), data.value)
 }
 
-async function complete(row) {
-  const key = row.doctype + row.name
-  if (busy.has(key) || row.status !== 'Open') return
-  busy.add(key)
-  patchTask({ ...row, status: 'Closed' })
-  try {
-    const response = await pendientesApi('complete', {
-      doctype: row.doctype,
-      name: String(row.name),
-      modified: row.modified,
-      request_id: requestId(),
-    })
-    toast.success(__('Pendiente completed'), {
-      duration: 8000,
-      action: { label: __('Undo'), onClick: () => reopen(response.row) },
-    })
-    refresh({ quiet: true })
-  } catch (error) {
-    patchTask(row)
-    const reason = pendienteError(error)
-    toast.error(`${reason.title}. ${reason.detail}`, {
-      action:
-        reason.kind === 'conflict'
-          ? { label: __('Refresh'), onClick: () => refresh() }
-          : undefined,
-    })
-  } finally {
-    busy.delete(key)
-  }
+// Records this page wrote a moment ago (by name): the live echo of its own
+// write reads nothing.
+const OWN_ECHO_MS = 4000
+const touched = new Map()
+function touch(name) {
+  if (name) remember(touched, String(name), Date.now())
 }
-async function reopen(row) {
-  try {
-    await pendientesApi('reopen', {
-      doctype: row.doctype,
-      name: String(row.name),
-      modified: row.modified,
-      request_id: requestId(),
-    })
-    toast.success(__('Pendiente reopened'))
-  } catch (error) {
-    const reason = pendienteError(error)
-    toast.error(`${reason.title}. ${reason.detail}`)
-  }
-  refresh({ quiet: true })
+function ownEcho(batch) {
+  if (batch?.reason !== 'change' || batch.full || !batch.names?.length)
+    return false
+  const writing = actions.writes.queued || sourceWrites.queued || held.size
+  const now = Date.now()
+  return batch.names.every(
+    (name) =>
+      touched.has(name) && (writing || now - touched.get(name) < OWN_ECHO_MS),
+  )
 }
-async function reschedule(row, date) {
-  const key = row.doctype + row.name
-  busy.add(key)
-  try {
-    await pendientesApi('reschedule', {
-      doctype: row.doctype,
-      name: String(row.name),
-      modified: row.modified,
-      date,
-      request_id: requestId(),
-    })
-    toast.success(__('Moved to {0}', [formatDay(date)]))
-    refresh({ quiet: true })
-  } catch (error) {
-    const reason = pendienteError(error)
-    toast.error(`${reason.title}. ${reason.detail}`, {
-      action: { label: __('Refresh'), onClick: () => refresh() },
-    })
-  } finally {
-    busy.delete(key)
-  }
-}
+
 function openComplete(row) {
   selected.value = row
   completeMounted.value = true
@@ -1872,21 +1970,126 @@ function openAssign(card, row) {
   assignment.value = { card, row }
   assignOpen.value = true
 }
+// A pick leaves the row off at once with «Deshacer», which keeps the write from
+// going while its toast shows; the write goes when the toast closes, the page
+// hides or Hoy closes. A refusal brings the row back with its reason, and only
+// that provider is read again after the run.
+const HOLD_MS = 8000
+const held = new Map()
+const providersRead = new Set()
 function pickAssign(value) {
-  const { card, row } = assignment.value
-  picks[card.key + row.key] = value
+  const { card, row } = assignment.value || {}
   assignOpen.value = false
-  sourceAction(card, row)
+  if (!card || !row) return
+  const key = card.key + row.key
+  if (held.has(key) || sourceWrites.pending.has(key)) return
+  const choice = assignChoices.value.find((option) => option.value === value)
+  const pick = { key, card, row, value }
+  sourceWrites.hide(key)
+  touch(row.name)
+  held.set(key, pick)
+  pick.timer = setTimeout(() => sendPick(pick), HOLD_MS)
+  pick.toast = toast.success(__('Assigned to {0}', [choice?.label || value]), {
+    duration: HOLD_MS,
+    action: { label: __('Undo'), onClick: () => undoPick(pick) },
+    onDismiss: () => sendPick(pick),
+  })
+}
+function undoPick(pick) {
+  if (held.get(pick.key) !== pick) return
+  clearTimeout(pick.timer)
+  held.delete(pick.key)
+  sourceWrites.show(pick.key)
+}
+function sendPick(pick) {
+  if (held.get(pick.key) !== pick) return
+  clearTimeout(pick.timer)
+  held.delete(pick.key)
+  toast.dismiss?.(pick.toast)
+  const { key, card, row, value } = pick
+  sourceWrites.pending.add(key)
+  providersRead.add(card.source.key)
+  return sourceWrites.run(async () => {
+    try {
+      const result = await runSourceAction(card.source, row, value)
+      if (result?.ok === false) refusePick(key, result.message)
+      else sourceWrites.leaves(key)
+    } catch (error) {
+      const reason = errorText(error)
+      if (reason) return refusePick(key, reason)
+      // No answer: the provider's own read says whether it was kept.
+      const now = await loadHoySource(card.source.key).catch(() => undefined)
+      const source = sourceOf(now, card.source.key)
+      if (
+        source === undefined ||
+        source?.rows?.some((r) => r.name === row.name)
+      )
+        refusePick(key)
+      else sourceWrites.leaves(key)
+    } finally {
+      sourceWrites.pending.delete(key)
+      touch(row.name)
+    }
+  })
+}
+function refusePick(key, reason = '') {
+  sourceWrites.show(key)
+  toast.error(reason || __('That did not go through. Try again.'))
+}
+function sendHeld() {
+  for (const pick of [...held.values()]) sendPick(pick)
+}
+function sendHeldOnHide() {
+  if (document.visibilityState === 'hidden') sendHeld()
+}
+onMounted(() => {
+  document.addEventListener('visibilitychange', sendHeldOnHide)
+  window.addEventListener('pagehide', sendHeld)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', sendHeldOnHide)
+  window.removeEventListener('pagehide', sendHeld)
+  sendHeld()
+})
+// After a run of picks: each provider it touched, read alone.
+async function settleSources() {
+  const keys = [...providersRead]
+  providersRead.clear()
+  for (const key of keys) await readSource(key)
+}
+async function readSource(key) {
+  const from = sourceWrites.readFrom()
+  let answer
+  try {
+    answer = await loadHoySource(key)
+  } catch {
+    return // the screen stays; the day's next read brings it
+  }
+  // A pick sent meanwhile: the read after its run reads this provider again.
+  if (!sourceWrites.isFresh(from)) return providersRead.add(key)
+  if (answer && 'source' in answer) paintSource(key, answer.source, from)
+  else if (answer?.continuar) patchContinuar(answer.continuar, from)
+}
+function paintSource(key, source, from) {
+  const section = continuar.value
+  if (!section?.available) return
+  const sources = section.sources || []
+  const next = sources.some((each) => each.key === key)
+    ? sources.flatMap((each) =>
+        each.key !== key ? [each] : source ? [source] : [],
+      )
+    : [...sources, ...(source ? [source] : [])]
+  sourceFrom.set(key, from)
+  patchContinuar({ ...section, sources: next })
 }
 async function sourceAction(card, row) {
   const key = card.key + row.key
   if (busy.has(key)) return
   busy.add(key)
   try {
-    const result = await runSourceAction(card.source, row, picks[key] || '')
+    const result = await runSourceAction(card.source, row)
     if (result?.ok === false) toast.error(result.message)
     else toast.success(result?.message || __('Done'))
-    delete picks[key]
     refresh({ quiet: true })
   } catch (error) {
     toast.error(
