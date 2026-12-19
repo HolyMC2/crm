@@ -23,7 +23,8 @@ function appSocket() {
     return null
   }
 }
-function sessionUser() {
+/** The signed-in login, or '' without the app's stores. */
+export function sessionUser() {
   try {
     return unref(sessionStore().user)
   } catch {

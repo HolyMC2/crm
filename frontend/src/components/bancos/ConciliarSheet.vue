@@ -84,10 +84,12 @@
                 <span class="whitespace-nowrap tabular-nums text-ink-gray-9">{{
                   money(match.amount, m.currency)
                 }}</span>
+                <!-- a match still saving keeps its link's place -->
                 <button
-                  v-if="match.readable"
+                  v-if="match.readable || match.pending"
                   type="button"
                   class="min-h-11 text-sm font-medium underline"
+                  :class="match.pending ? 'invisible' : ''"
                   @click="openVoucher(match)"
                 >
                   Ver {{ match.word.toLowerCase() }}
@@ -96,12 +98,13 @@
             </li>
           </ul>
           <Button
-            v-if="detail.can.deshacer && !saving"
+            v-if="detail.can.deshacer"
             class="mt-3 min-h-11"
+            :class="saving ? 'invisible' : ''"
             variant="outline"
             label="Deshacer"
             :loading="busy.has('deshacer')"
-            data-bancos-deshacer
+            :data-bancos-deshacer="saving ? undefined : ''"
             @click="deshacer"
           />
         </section>
@@ -425,12 +428,15 @@ function newRequestId() {
     `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
 }
 
-// `quiet`: the read after a write, behind what the sheet already shows; a read a
-// write overtook leaves the sheet to the read after that write.
+// `quiet`: the read after a write on `name`, behind what the sheet already shows:
+// none once the sheet shows another movement, and a read a write overtook leaves
+// the sheet to the read after that write. A read the worker opened always paints.
 let reads = 0
-async function load(scope = 'near', { quiet = false } = {}) {
-  const name = props.movement?.name
-  if (!name) return
+async function load(
+  scope = 'near',
+  { quiet = false, name = props.movement?.name } = {},
+) {
+  if (!name || name !== props.movement?.name) return
   const mine = ++reads
   const from = writes.readFrom()
   loading.value = true
@@ -440,7 +446,8 @@ async function load(scope = 'near', { quiet = false } = {}) {
       bank_transaction: name,
       scope,
     })
-    if (mine === reads && writes.isFresh(from)) detail.value = answer
+    if (mine === reads && (!quiet || writes.isFresh(from)))
+      detail.value = answer
   } catch (error) {
     if (!quiet && mine === reads) problem.value = errorText(error)
   } finally {
@@ -471,6 +478,8 @@ function matchedWith(d, candidate) {
         pending: true,
       },
     ],
+    // its undo's place is kept while it saves
+    can: { ...d.can, deshacer: d.can.conciliar },
     candidates: left ? d.candidates.filter((c) => c !== candidate) : [],
     invoices: left ? d.invoices : [],
     drafts: left ? d.drafts : [],
@@ -478,9 +487,9 @@ function matchedWith(d, candidate) {
   }
 }
 
-function changed(result) {
+function changed(name, result) {
   emit('changed', {
-    name: m.value.name,
+    name,
     row: {
       state: result.state,
       remaining: result.remaining,
@@ -496,11 +505,13 @@ async function conciliar(candidate) {
   if (busy.has(candidate.name) || !detail.value) return
   busy.add(candidate.name)
   problem.value = ''
+  const name = m.value.name
+  const here = () => props.movement?.name === name
   const before = detail.value
   const shown = matchedWith(before, candidate)
   detail.value = shown
   const args = {
-    bank_transaction: m.value.name,
+    bank_transaction: name,
     doctype: candidate.doctype,
     name: candidate.name,
     fingerprint: candidate.fingerprint,
@@ -509,6 +520,7 @@ async function conciliar(candidate) {
     scope: before.scope,
   }
   const refuse = (reason) => {
+    if (!here()) return
     if (detail.value === shown) detail.value = before
     problem.value = reason
   }
@@ -516,8 +528,8 @@ async function conciliar(candidate) {
     try {
       const result = await bancosApi('conciliar', args)
       if (result.ok === false) return refuse(result.message)
-      changed(result)
-      if (detail.value)
+      changed(name, result)
+      if (detail.value && here())
         detail.value = {
           ...detail.value,
           movement: { ...detail.value.movement, remaining: result.remaining },
@@ -529,17 +541,19 @@ async function conciliar(candidate) {
       busy.delete(candidate.name)
     }
   })
-  load(before.scope, { quiet: true })
+  load(before.scope, { quiet: true, name })
 }
 
 // The undo answers with the movement's state; its candidates come with the read after it.
 async function deshacer() {
-  if (busy.has('deshacer')) return
+  if (busy.has('deshacer') || saving.value) return
   busy.add('deshacer')
   problem.value = ''
+  const name = m.value.name
+  const here = () => props.movement?.name === name
   const match = detail.value.matches[0]
   const args = {
-    bank_transaction: m.value.name,
+    bank_transaction: name,
     doctype: match?.doctype,
     name: match?.name,
   }
@@ -547,16 +561,16 @@ async function deshacer() {
     try {
       const result = await bancosApi('deshacer', args)
       if (result.ok === false) {
-        problem.value = result.message
+        if (here()) problem.value = result.message
         return
       }
-      changed(result)
-      newRequestId()
+      changed(name, result)
+      if (here()) newRequestId()
     } catch (error) {
-      problem.value = errorText(error)
+      if (here()) problem.value = errorText(error)
     }
   })
-  await load(detail.value?.scope, { quiet: true })
+  await load(detail.value?.scope, { quiet: true, name })
   busy.delete('deshacer')
 }
 
@@ -564,8 +578,9 @@ async function crearPago(invoice) {
   if (busy.has(invoice.name)) return
   busy.add(invoice.name)
   problem.value = ''
+  const name = m.value.name
   const args = {
-    bank_transaction: m.value.name,
+    bank_transaction: name,
     invoice_doctype: invoice.doctype,
     invoice: invoice.name,
   }
@@ -574,11 +589,11 @@ async function crearPago(invoice) {
       await bancosApi('crear_pago', args)
       return true
     } catch (error) {
-      problem.value = errorText(error)
+      if (props.movement?.name === name) problem.value = errorText(error)
       return false
     }
   })
-  if (made) await load(detail.value?.scope, { quiet: true })
+  if (made) await load(detail.value?.scope, { quiet: true, name })
   busy.delete(invoice.name)
 }
 
@@ -586,15 +601,18 @@ async function confirmarPago(draft) {
   if (busy.has(draft.name)) return
   busy.add(draft.name)
   problem.value = ''
+  const name = m.value.name
+  const here = () => props.movement?.name === name
   const args = {
-    bank_transaction: m.value.name,
+    bank_transaction: name,
     payment_entry: draft.name,
   }
   await writes.run(async () => {
     try {
-      detail.value = await bancosApi('confirmar_pago', args)
+      const answer = await bancosApi('confirmar_pago', args)
+      if (here()) detail.value = answer
     } catch (error) {
-      problem.value = errorText(error)
+      if (here()) problem.value = errorText(error)
     } finally {
       busy.delete(draft.name)
     }

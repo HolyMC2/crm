@@ -37,6 +37,8 @@ export function useTapWrites({ settle = null, settleMs = 0 } = {}) {
   let timer = null
   // the shortest wait a write of this run asked for before its read
   let wait = null
+  // a write of this run (or a read still waiting from the run before) wants the read after it
+  let wanted = false
 
   // Serial: a write starts when the one before it has ended, whatever its outcome.
   function enqueue(task) {
@@ -45,12 +47,16 @@ export function useTapWrites({ settle = null, settleMs = 0 } = {}) {
     return run
   }
 
-  /** Queue a write; `settleMs` here shortens the wait for the read after its run (a write whose result only that read shows). */
-  function run(task, { settleMs: soon = settleMs } = {}) {
+  /** Queue a write; `settleMs` here shortens the wait for the read after its run (a write whose result only that read shows), `settle: false` asks for no read (its answer carries the page). */
+  function run(task, { settleMs: soon = settleMs, settle: read = true } = {}) {
     queued++
+    if (timer) wanted = true
     clearTimeout(timer)
     timer = null
-    wait = wait === null ? soon : Math.min(wait, soon)
+    if (read) {
+      wait = wait === null ? soon : Math.min(wait, soon)
+      wanted = true
+    }
     return enqueue(async () => {
       try {
         return await task()
@@ -64,8 +70,10 @@ export function useTapWrites({ settle = null, settleMs = 0 } = {}) {
   // Taps close together share one read: it waits `settleMs` with no new tap.
   function schedule() {
     const delay = wait ?? settleMs
+    const go = wanted
     wait = null
-    if (!settle) return
+    wanted = false
+    if (!settle || !go) return
     clearTimeout(timer)
     timer = setTimeout(() => {
       timer = null
@@ -114,6 +122,7 @@ export function useTapWrites({ settle = null, settleMs = 0 } = {}) {
     clearTimeout(timer)
     timer = null
     wait = null
+    wanted = false
     pending.clear()
     hidden.clear()
   }

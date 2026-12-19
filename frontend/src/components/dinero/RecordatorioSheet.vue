@@ -162,27 +162,30 @@ watch(
   { immediate: true },
 )
 
-// The answer is the page, painted as read when this write started.
+// The answer is the page, painted as read when this write started: no read after it.
 function save() {
   if (form.busy) return
   form.busy = true
   form.problem = ''
-  return queue.run(async ({ company, paint }) => {
-    try {
-      paint(
-        await porExplicarApi('recordatorio_guardar', {
-          company,
-          activo: form.on ? 1 : 0,
-          hora: form.hour,
-          contar_cada: form.every,
-        }),
-      )
-      emit('update:open', false)
-    } catch (e) {
-      form.problem = errorText(e)
-    } finally {
-      form.busy = false
-    }
-  })
+  return queue.run(
+    async ({ company, paint }) => {
+      try {
+        paint(
+          await porExplicarApi('recordatorio_guardar', {
+            company,
+            activo: form.on ? 1 : 0,
+            hora: form.hour,
+            contar_cada: form.every,
+          }),
+        )
+        emit('update:open', false)
+      } catch (e) {
+        form.problem = errorText(e)
+      } finally {
+        form.busy = false
+      }
+    },
+    { settle: false },
+  )
 }
 </script>

@@ -136,15 +136,21 @@
           </li>
         </ul>
         <div
-          v-if="cash.text"
+          v-for="r in cashRows"
+          :key="r.key"
           role="status"
-          class="mt-3 flex items-center gap-3"
+          class="mt-3 flex min-h-11 items-center gap-3"
           data-por-explicar-recibo
-          :data-por-explicar-guardando="cash.pending ? '' : undefined"
+          :data-por-explicar-guardando="r.pending ? '' : undefined"
         >
           <span
-            v-if="cash.pending"
+            v-if="r.pending"
             class="lucide-loader-circle size-5 flex-none animate-spin text-ink-gray-6 motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+          <span
+            v-else-if="r.retry"
+            class="lucide-circle-alert size-5 flex-none text-ink-red-7"
             aria-hidden="true"
           />
           <span
@@ -153,18 +159,28 @@
             aria-hidden="true"
           />
           <div class="min-w-0 flex-1 text-sm">
-            <p class="text-ink-gray-8">{{ cash.text }}</p>
-            <p v-if="cash.problem" role="alert" class="mt-1 text-ink-red-7">
-              {{ cash.problem }}
+            <p class="text-ink-gray-8">{{ r.text }}</p>
+            <p v-if="r.problem" role="alert" class="mt-1 text-ink-red-7">
+              {{ r.problem }}
             </p>
           </div>
           <Button
-            v-if="cash.journal"
+            v-if="r.retry"
             class="min-h-11"
             variant="subtle"
+            label="Volver a intentar"
+            data-por-explicar-reintentar
+            @click="r.retry()"
+          />
+          <!-- while it saves, its undo's place is kept: nothing moves when it arrives -->
+          <Button
+            v-else-if="r.pending ? r.hold : r.receipt.journal"
+            class="min-h-11"
+            :class="r.pending ? 'invisible' : ''"
+            variant="subtle"
             label="Deshacer"
-            data-por-explicar-deshacer
-            @click="undoCash()"
+            :data-por-explicar-deshacer="r.pending ? undefined : ''"
+            @click="undoCash(r.receipt)"
           />
         </div>
         <div v-if="data.can_book" class="mt-3 flex flex-wrap gap-2">
@@ -530,9 +546,8 @@ import {
   stillWaiting,
   ticketGuess,
 } from '@/components/dinero/porExplicar'
-import { useLiveList } from '@/composables/liveList'
+import { sessionUser, useLiveList } from '@/composables/liveList'
 import { useTapWrites } from '@/composables/useTapWrites'
-import { sessionStore } from '@/stores/session'
 import { tenantLocale } from '@/utils/tenantFormat'
 
 const SHOWN_ACCOUNTS = 40
@@ -565,7 +580,12 @@ const open = reactive(new Set())
 const hechos = reactive([])
 const problems = reactive({})
 const lists = reactive(Object.fromEntries(LISTS.map((k) => [k, emptyList()])))
-const cash = reactive({ text: '', journal: '', pending: false, problem: '' })
+// The cash receipt: what the books last answered, the saves still on their way
+// (each keyed by its own token: an answer only touches its own save), and what
+// stays beside it (a refused save to retry, a booking whose undo was refused).
+const cashBase = reactive({ text: '', journal: '', problem: '' })
+const cashFlight = reactive([])
+const cashAside = reactive([])
 const attach = reactive({ row: null })
 const sheets = reactive({
   spent: false,
@@ -617,6 +637,28 @@ const sheetTitle = computed(() =>
 const groupsCount = computed(() => {
   const n = items.value.filter((i) => i.group).length
   return n === 1 ? '1 comercio' : `${n} comercios`
+})
+// the newest save on its way shows, else the books' last answer; then what stays beside it
+const cashRows = computed(() => {
+  const flying = cashFlight[cashFlight.length - 1]
+  const main = flying
+    ? { key: 'cash', text: flying.text, pending: true, hold: flying.undo }
+    : cashBase.text
+      ? {
+          key: 'cash',
+          text: cashBase.text,
+          problem: cashBase.problem,
+          receipt: cashBase,
+        }
+      : null
+  const aside = cashAside.map((r) => ({
+    key: r.key,
+    text: r.text,
+    problem: r.problem,
+    retry: r.retry,
+    receipt: r,
+  }))
+  return main ? [main, ...aside] : aside
 })
 const sheetSubtitle = computed(() => {
   const g = sheet.group
@@ -810,16 +852,9 @@ async function refresh() {
 // which the read after the run brings.
 const live = useLiveList([...LIVE_DOCTYPES, TICKET_DOCTYPE], refresh, {
   minIntervalMs: 5000,
-  me: () => (writes.queued || Date.now() < quietUntil ? sessionUser() : ''),
+  me: () =>
+    writes.queued || Date.now() < quietUntil ? sessionUser() || '' : '',
 })
-
-function sessionUser() {
-  try {
-    return sessionStore().user || ''
-  } catch {
-    return ''
-  }
-}
 
 // The page and the balances are read side by side; a balance read for another
 // company than the page's (the default one) is read again for the page's.
@@ -1074,7 +1109,7 @@ function explain(g, kind, account, from = null, tags = [], nota = '') {
 function undo(h) {
   if (h.busy) return
   const entry = hechos.find((x) => x.key === h.key)
-  if (!entry || entry.busy) return
+  if (!entry || entry.busy || entry.pending) return
   entry.busy = true
   entry.problem = ''
   // the group comes back with the read after it: no wait for more taps
@@ -1098,33 +1133,61 @@ function undo(h) {
 }
 
 // «Gasté en efectivo» and «Contar caja» answer at the tap with what the worker
-// typed; the receipt gets its undo when the books answer, and a refusal puts
-// the receipt that was there back (the sheet reopens with the reason).
-let cashBefore = null
-function cashSaving(receipt) {
-  cashBefore = { ...cash }
-  Object.assign(cash, { text: receipt.text, journal: '', problem: '' })
-  cash.pending = true
+// typed; the receipt gets its undo when the books answer that same save. A
+// refused save leaves the receipt to what the books hold and comes back as
+// typed with the reason: its sheet reopens, or, when a sheet covers the page,
+// it waits beside the receipt with «Volver a intentar».
+function cashSaving({ token, text, undo }) {
+  cashFlight.push({ token, text, undo })
 }
 
-function cashDone(done) {
-  cash.journal = done?.journal || ''
-  cash.pending = false
-  cashBefore = null
+// → the save `token` names, taken off the ones on their way (none: another company's)
+function landed(token) {
+  const i = cashFlight.findIndex((f) => f.token === token)
+  return i < 0 ? null : cashFlight.splice(i, 1)[0]
 }
 
-function cashFailed() {
-  Object.assign(
-    cash,
-    cashBefore || { text: '', journal: '', pending: false, problem: '' },
+function cashDone({ token, journal }) {
+  const save = landed(token)
+  if (!save) return
+  // a booking whose undo was refused stays in view beside the new receipt
+  if (cashBase.journal && cashBase.problem)
+    cashAside.push({ key: `cash-${++seq}`, ...cashBase })
+  Object.assign(cashBase, {
+    text: save.text,
+    journal: journal || '',
+    problem: '',
+  })
+}
+
+function cashFailed({ token, problem, refused, retry }) {
+  if (!landed(token)) return
+  if (!sheetOpen()) return retry(problem)
+  const row = { key: `cash-${++seq}`, text: refused, problem, journal: '' }
+  row.retry = () => {
+    const at = cashAside.findIndex((r) => r.key === row.key)
+    if (at >= 0) cashAside.splice(at, 1)
+    retry(problem)
+  }
+  cashAside.push(row)
+}
+
+// a sheet on screen (this page's or another's) is the worker's: nothing pops over it
+function sheetOpen() {
+  return (
+    Object.values(sheets).some(Boolean) ||
+    sheet.open ||
+    Boolean(attach.row) ||
+    Boolean(document.querySelector('[data-ui-sheet][data-state="open"]'))
   )
-  cashBefore = null
 }
 
-function undoCash() {
-  if (!cash.journal || cash.pending) return
-  const before = { ...cash }
-  Object.assign(cash, {
+// A receipt's undo answers at the tap; a refusal puts that receipt back with the reason.
+function undoCash(receipt) {
+  if (!receipt?.journal) return
+  const before = { text: receipt.text, journal: receipt.journal }
+  const at = epoch
+  Object.assign(receipt, {
     text: 'Deshecho: el efectivo vuelve a como estaba.',
     journal: '',
     problem: '',
@@ -1138,7 +1201,8 @@ function undoCash() {
           pagina: 0,
         })
       } catch (e) {
-        Object.assign(cash, before, { problem: errorText(e) })
+        if (at === epoch)
+          Object.assign(receipt, before, { problem: errorText(e) })
       }
     },
     { settleMs: 0 },
@@ -1287,8 +1351,9 @@ function reset() {
   hechos.splice(0)
   for (const k of Object.keys(problems)) delete problems[k]
   for (const key of LISTS) Object.assign(lists[key], emptyList())
-  Object.assign(cash, { text: '', journal: '', pending: false, problem: '' })
-  cashBefore = null
+  Object.assign(cashBase, { text: '', journal: '', problem: '' })
+  cashFlight.splice(0)
+  cashAside.splice(0)
   sheet.open = false
 }
 

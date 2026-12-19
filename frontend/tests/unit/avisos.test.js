@@ -459,6 +459,22 @@ describe('avisos', async () => {
       vi.useRealTimers()
     })
 
+    it('a write whose answer carries the list asks for no read, and keeps a read the run already wants', async () => {
+      vi.useFakeTimers()
+      const settle = vi.fn()
+      const writes = useTapWrites({ settle, settleMs: 500 })
+      await writes.run(async () => {}, { settle: false })
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(settle).not.toHaveBeenCalled()
+      // with a tap that wants it, in the same run or just before
+      await writes.run(async () => {})
+      await vi.advanceTimersByTimeAsync(200)
+      await writes.run(async () => {}, { settle: false })
+      await vi.advanceTimersByTimeAsync(500)
+      expect(settle).toHaveBeenCalledTimes(1)
+      vi.useRealTimers()
+    })
+
     it("skips this tab's own realtime echo once and no one else's", () => {
       const id = newRequestId()
       expect(isOwnEcho({ request_id: id })).toBe(true)

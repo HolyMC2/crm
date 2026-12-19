@@ -37,13 +37,15 @@
       </p>
     </div>
     <span v-if="item.pending" class="sr-only">Guardando…</span>
+    <!-- while it saves, its undo's place is kept: nothing moves when it arrives -->
     <Button
-      v-else-if="item.canUndo"
+      v-if="item.pending || item.canUndo"
       class="min-h-11 flex-none"
+      :class="item.pending ? 'invisible' : ''"
       variant="subtle"
       label="Deshacer"
       :loading="item.busy"
-      data-por-explicar-deshacer
+      :data-por-explicar-deshacer="item.pending ? undefined : ''"
       @click="emit('undo')"
     />
   </div>

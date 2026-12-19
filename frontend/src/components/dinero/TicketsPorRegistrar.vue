@@ -454,6 +454,22 @@ watch(settingsOpen, (open) => {
   if (open) settingsMounted.value = true
 })
 
+// Another company: nothing of the one before stays, and its answers paint nothing.
+let scope = 0
+watch(
+  () => props.data?.company,
+  (now, before) => {
+    if (!before || now === before) return
+    scope++
+    hechos.splice(0)
+    for (const k of Object.keys(problems)) delete problems[k]
+    for (const k of Object.keys(pedidas)) delete pedidas[k]
+    back.clear()
+    undoing.clear()
+    offer.value = null
+  },
+)
+
 // A put-back ticket the page lists again, and an undone «solo» the page moved,
 // need nothing more from here.
 watch(tickets, (now) => {
@@ -587,6 +603,7 @@ function book(list) {
     )
     writes.hide(t.name)
   }
+  const mine = scope
   return run(async ({ company }) => {
     try {
       const out = await ticketsApi('registrar', {
@@ -594,6 +611,7 @@ function book(list) {
         tickets: fresh.map((t) => ({ ticket: t.name })),
         pagina: 0,
       })
+      if (mine !== scope) return
       const rows = new Map((out.tickets || []).map((r) => [r.ticket, r]))
       for (const t of fresh) {
         const row = rows.get(t.name)
@@ -611,6 +629,7 @@ function book(list) {
       }
       offerFrom(out)
     } catch (e) {
+      if (mine !== scope) return
       // the read after the run says what the books kept
       for (const t of fresh) {
         dropHecho(entries.get(t.name))
@@ -623,25 +642,28 @@ function book(list) {
   })
 }
 
-function pedirFactura(t) {
+// The store's portal can take a minute and books nothing: it runs beside the
+// page's queue, so no booking waits behind it; the page is read after it.
+async function pedirFactura(t) {
   const key = 'f-' + t.name
   if (writes.pending.has(key)) return
   writes.pending.add(key)
   delete problems[key]
-  return run(async ({ company }) => {
-    try {
-      const out = await ticketsApi('pedir_factura', {
-        company,
-        ticket: t.name,
-        pagina: 0,
-      })
-      pedidas[t.name] = out.factura?.mensaje || 'pedida'
-    } catch (e) {
-      problems[key] = errorText(e)
-    } finally {
-      writes.pending.delete(key)
-    }
-  })
+  const company = props.data.company
+  const mine = scope
+  try {
+    const out = await ticketsApi('pedir_factura', {
+      company,
+      ticket: t.name,
+      pagina: 0,
+    })
+    if (mine === scope) pedidas[t.name] = out.factura?.mensaje || 'pedida'
+  } catch (e) {
+    if (mine === scope) problems[key] = errorText(e)
+  } finally {
+    writes.pending.delete(key)
+  }
+  if (mine === scope) emit('reread')
 }
 
 // The ticket sheet saves inside the page's queue: its receipt takes the ticket's place.
@@ -677,7 +699,9 @@ function undo(h) {
   writes.show(h.ticket)
   back.set(h.ticket, { ticket: h.row, at, until: Infinity })
   // the booking stands: the receipt comes back where it was, with the reason
+  const mine = scope
   const refuse = (reason) => {
+    if (mine !== scope) return
     back.delete(h.ticket)
     writes.hide(h.ticket)
     writes.leaves(h.ticket)
@@ -707,6 +731,7 @@ function undo(h) {
 function undoAlone(t) {
   if (writes.pending.has(t.name) || undoing.has(t.name)) return
   writes.pending.add(t.name)
+  const mine = scope
   return run(
     async ({ company }) => {
       try {
@@ -716,6 +741,7 @@ function undoAlone(t) {
           pagina: 0,
         })
         const row = out.tickets?.[0]
+        if (mine !== scope) return
         if (row && !row.ok) {
           problems[t.name] = row.error
           return
@@ -730,7 +756,7 @@ function undoAlone(t) {
             problem: '',
           }
       } catch (e) {
-        problems[t.name] = errorText(e)
+        if (mine === scope) problems[t.name] = errorText(e)
       } finally {
         writes.pending.delete(t.name)
       }
@@ -744,6 +770,7 @@ function answerOffer() {
   if (!o || o.busy) return
   o.busy = true
   o.problem = ''
+  const mine = scope
   return run(async ({ company }) => {
     try {
       await ticketsApi('regla', {
@@ -752,6 +779,7 @@ function answerOffer() {
         solo: o.stop ? 0 : 1,
         pagina: 0,
       })
+      if (mine !== scope) return
       offer.value = {
         ...o,
         done: true,
@@ -778,20 +806,22 @@ async function photo(event) {
     reading: true,
     problem: '',
   })
+  // the picture is read beside the page's queue (it books nothing), then the page is read
+  const company = props.data.company
+  const mine = scope
   try {
     const light = await prepareImage(file, { keepPng: false })
-    const content = await blobBase64(light)
-    const out = await run(({ company }) =>
-      ticketsApi('foto', {
-        company,
-        file_name: light.name || file.name || 'ticket.jpg',
-        content_b64: content,
-        pagina: 0,
-      }),
-    )
+    const out = await ticketsApi('foto', {
+      company,
+      file_name: light.name || file.name || 'ticket.jpg',
+      content_b64: await blobBase64(light),
+      pagina: 0,
+    })
+    if (mine !== scope) return
     sheet.ticket = out.ticket
+    emit('reread')
   } catch (e) {
-    sheet.problem = errorText(e)
+    if (mine === scope) sheet.problem = errorText(e)
   } finally {
     sheet.reading = false
   }

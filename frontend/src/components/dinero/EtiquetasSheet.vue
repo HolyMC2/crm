@@ -207,28 +207,31 @@ function newTag() {
   }
 }
 
-// The answer is the page, painted as read when this write started.
+// The answer is the page, painted as read when this write started: no read after it.
 function create(tags) {
   if (busy.value || !tags.length || !tags[0].label) return
   busy.value = true
   problem.value = ''
-  return queue.run(async ({ company, paint }) => {
-    try {
-      paint(
-        await porExplicarApi('etiquetas_crear', {
-          company,
-          etiquetas_nuevas: tags,
-        }),
-      )
-      const made = new Set(tags.map((t) => t.label))
-      starter.value = starter.value.filter((t) => !made.has(t.label))
-      picked.value = picked.value.filter((t) => !made.has(t))
-      Object.assign(form, { label: '', grupo: 'Business', words: '' })
-    } catch (e) {
-      problem.value = errorText(e)
-    } finally {
-      busy.value = false
-    }
-  })
+  return queue.run(
+    async ({ company, paint }) => {
+      try {
+        paint(
+          await porExplicarApi('etiquetas_crear', {
+            company,
+            etiquetas_nuevas: tags,
+          }),
+        )
+        const made = new Set(tags.map((t) => t.label))
+        starter.value = starter.value.filter((t) => !made.has(t.label))
+        picked.value = picked.value.filter((t) => !made.has(t))
+        Object.assign(form, { label: '', grupo: 'Business', words: '' })
+      } catch (e) {
+        problem.value = errorText(e)
+      } finally {
+        busy.value = false
+      }
+    },
+    { settle: false },
+  )
 }
 </script>

@@ -600,6 +600,13 @@ describe('bancos', () => {
       expect(matched.textContent).toContain('$190.00')
       expect(host.querySelector('[data-bancos-suggested]')).toBeNull()
       expect(host.querySelector('[data-bancos-deshacer]')).toBeNull()
+      // the link and the undo keep their places while it saves: the sheet does not grow when saved
+      const kept = [...matched.querySelectorAll('button')]
+      expect(kept.map((b) => b.textContent.trim())).toEqual([
+        'Ver cobro',
+        'Deshacer',
+      ])
+      expect(kept.every((b) => b.classList.contains('invisible'))).toBe(true)
       expect(reads).toBe(1)
       answers[0]({
         ok: true,
@@ -615,6 +622,48 @@ describe('bancos', () => {
       expect(host.querySelector('[data-bancos-matched]').textContent).toContain(
         'Ver cobro',
       )
+    })
+
+    it('an answer for a movement the sheet has left stays with that movement', async () => {
+      const { ref } = await import('vue')
+      const OTHER = {
+        ...MOVEMENT,
+        name: 'ACC-BTN-2026-00031',
+        title: 'Pago con tarjeta',
+      }
+      let refuse
+      state.call.mockImplementation(async (method, args) => {
+        if (method.endsWith('.movimiento'))
+          return args.bank_transaction === OTHER.name
+            ? detail({ movement: OTHER })
+            : detail()
+        if (method.endsWith('.conciliar'))
+          return new Promise((resolve) => (refuse = resolve))
+      })
+      const movement = ref({ name: MOVEMENT.name })
+      const events = []
+      app = createApp({
+        render: () =>
+          h(ConciliarSheet, {
+            open: true,
+            movement: movement.value,
+            onChanged: (e) => events.push(e),
+          }),
+      })
+      app.mount(host)
+      await flush()
+      host.querySelector('[data-bancos-conciliar-btn]').click()
+      await flush()
+      // the worker opens another movement while the first one saves
+      movement.value = { name: OTHER.name }
+      await flush()
+      expect(host.querySelector('h2').textContent).toBe('Pago con tarjeta')
+      refuse({ ok: false, message: 'Ese mes ya está cerrado.' })
+      await flush()
+      expect(host.querySelector('[data-bancos-problem]')).toBeNull()
+      expect(host.querySelector('[data-bancos-suggested]')).not.toBeNull()
+      expect(host.querySelector('h2').textContent).toBe('Pago con tarjeta')
+      expect(events).toEqual([])
     })
 
     it('a lost answer puts the sheet back with the reason', async () => {

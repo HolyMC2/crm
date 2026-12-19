@@ -1214,6 +1214,109 @@ describe('tickets', () => {
       ).toContain('Factura pedida: llega a tu correo en unas horas.')
     })
 
+    it('a store portal that takes long holds no booking: «Aprobar» writes at once, and the page reads after the portal answers', async () => {
+      const por = [
+        {
+          name: 'TCK-2026-00009',
+          tienda: 'OXXO',
+          fecha: '2026-11-22 09:14:00',
+          total: 113,
+          hasta: '2027-02-18',
+        },
+      ]
+      let portal
+      state.call.mockImplementation(async (method) => {
+        if (method.endsWith('por_explicar.estado'))
+          return estado({
+            waiting: [ticket()],
+            facturas: {
+              por_pedir: por,
+              receptor: { texto: 'ANA PRUEBA', confirmado: true, falta: [] },
+            },
+          })
+        if (method.endsWith('tickets.pedir_factura'))
+          return new Promise((resolve) => (portal = resolve))
+        if (method.endsWith('tickets.registrar'))
+          return {
+            tickets: [
+              {
+                ticket: 'TCK-2026-00001',
+                ok: true,
+                poliza: 'JV-9',
+                cuenta: 'Cafe - E',
+              },
+            ],
+            ofrecer_solo: [],
+          }
+        throw new Error(method)
+      })
+      await mount()
+      const calls = (name) =>
+        state.call.mock.calls.filter(([m]) => m.endsWith(name)).length
+      host.querySelector(`[data-ticket-pedir-factura="${por[0].name}"]`).click()
+      await flush()
+      host.querySelector('[data-ticket-registrar="TCK-2026-00001"]').click()
+      await flush()
+      // the booking went while the portal still works
+      expect(calls('tickets.registrar')).toBe(1)
+      expect(
+        button('Deshacer', host.querySelector('[data-tickets]')),
+      ).toBeTruthy()
+      const reads = calls('por_explicar.estado')
+      portal({ factura: { ticket: por[0].name, mensaje: 'Factura generada' } })
+      await flush()
+      expect(calls('por_explicar.estado')).toBe(reads + 1)
+    })
+
+    it('another company starts the tickets clean: a receipt or a put-back ticket of the one before never shows there', async () => {
+      const { reactive } = await import('vue')
+      state.query = reactive({})
+      let undone
+      state.call.mockImplementation(async (method, args) => {
+        if (method.endsWith('por_explicar.estado'))
+          return {
+            ...estado({ waiting: [ticket()] }),
+            company: args.company || 'Mi Empresa',
+          }
+        if (method.endsWith('tickets.registrar'))
+          return {
+            tickets: [
+              {
+                ticket: 'TCK-2026-00001',
+                ok: true,
+                poliza: 'JV-9',
+                cuenta: 'Cafe - E',
+              },
+            ],
+            ofrecer_solo: [],
+          }
+        if (method.endsWith('tickets.deshacer'))
+          return new Promise((resolve) => (undone = resolve))
+        throw new Error(method)
+      })
+      await mount()
+      const section = () => host.querySelector('[data-tickets]')
+      host.querySelector('[data-ticket-registrar="TCK-2026-00001"]').click()
+      await flush()
+      button('Deshacer', section()).click()
+      await flush()
+      state.query.empresa = 'Otra'
+      await flush()
+      // the undo the books refuse after the switch brings nothing back here
+      undone({
+        tickets: [
+          { ticket: 'TCK-2026-00001', ok: false, error: 'Ya se pagó.' },
+        ],
+      })
+      await flush()
+      expect(section().querySelector('[data-por-explicar-hecho]')).toBeNull()
+      expect(section().textContent).not.toContain('Ya se pagó.')
+      expect(
+        section().querySelectorAll('[data-ticket="TCK-2026-00001"]'),
+      ).toHaveLength(1)
+      state.query = {}
+    })
+
     it('asks what it was when the store has no answer yet, in its sheet', async () => {
       const fresh = ticket({
         sugerencia: {

@@ -148,11 +148,17 @@
           </div>
         </template>
       </template>
-      <p v-if="form.problem" role="alert" class="text-sm text-ink-red-7">
-        {{ form.problem }}
-      </p>
     </div>
     <template #actions>
+      <!-- in the foot, so a sheet that comes back refused shows why at once -->
+      <p
+        v-if="form.problem"
+        role="alert"
+        class="text-sm text-ink-red-7"
+        data-conteo-problema
+      >
+        {{ form.problem }}
+      </p>
       <div class="flex gap-2">
         <Button
           class="min-h-11 flex-1"
@@ -192,7 +198,8 @@ const props = defineProps({
   open: { type: Boolean, default: false },
   data: { type: Object, default: null },
 })
-// saving: the receipt at the tap; done: the books' answer; failed: the receipt goes
+// saving: the receipt at the tap; done: the books' answer; failed: refused, with a
+// retry that opens the sheet again as typed (each keyed by the save's token)
 const emit = defineEmits(['update:open', 'saving', 'done', 'failed'])
 const queue = inject(PAGE_WRITES)
 
@@ -287,25 +294,41 @@ function save() {
   }
   form.problem = ''
   const typed = { ...form }
+  const label = current.value?.label
+  const token = Symbol('caja')
   emit('saving', {
-    text: current.value
-      ? `Listo: ${current.value.label} queda en ${fmt(counted.value)}.`
+    token,
+    text: label
+      ? `Listo: ${label} queda en ${fmt(counted.value)}.`
       : 'Listo: conteo guardado.',
+    // only a difference is booked, and only a booking has an undo
+    undo: Boolean(difference.value),
   })
   emit('update:open', false)
   return queue.run(
     async ({ company }) => {
       try {
-        emit('done', await porExplicarApi('ajustar', { company, ...args }))
+        const done = await porExplicarApi('ajustar', { company, ...args })
+        emit('done', { ...done, token })
       } catch (e) {
-        emit('failed')
-        Object.assign(form, typed, { problem: errorText(e) })
-        sent = false
-        reopening = !props.open
-        emit('update:open', true)
+        emit('failed', {
+          token,
+          problem: errorText(e),
+          refused: label
+            ? `No se guardó el conteo de ${label}.`
+            : 'No se guardó el conteo.',
+          retry: (problem) => reopen(typed, problem),
+        })
       }
     },
     { settleMs: 0 },
   )
+}
+
+function reopen(typed, problem) {
+  Object.assign(form, typed, { problem })
+  sent = false
+  reopening = !props.open
+  emit('update:open', true)
 }
 </script>

@@ -175,11 +175,17 @@
         />
       </div>
       <EtiquetasPicker v-model="form.tags" :options="data?.etiquetas || []" />
-      <p v-if="form.problem" role="alert" class="text-sm text-ink-red-7">
-        {{ form.problem }}
-      </p>
     </form>
     <template #actions>
+      <!-- in the foot, so a sheet that comes back refused shows why at once -->
+      <p
+        v-if="form.problem"
+        role="alert"
+        class="text-sm text-ink-red-7"
+        data-gasto-problema
+      >
+        {{ form.problem }}
+      </p>
       <div class="flex gap-2">
         <Button
           class="min-h-11 flex-1"
@@ -219,7 +225,8 @@ const props = defineProps({
   open: { type: Boolean, default: false },
   data: { type: Object, default: null },
 })
-// saving: the receipt at the tap; done: the books' answer; failed: the receipt goes
+// saving: the receipt at the tap; done: the books' answer; failed: refused, with a
+// retry that opens the sheet again as typed (each keyed by the save's token)
 const emit = defineEmits(['update:open', 'saving', 'done', 'failed'])
 const queue = inject(PAGE_WRITES)
 
@@ -316,9 +323,10 @@ function pick(account) {
 function save() {
   if (!ready.value || sent) return
   sent = true
-  const amount = parseAmount(form.amount)
+  const monto = parseAmount(form.amount)
+  const amount = money(monto, props.data?.currency)
   const args = {
-    monto: amount,
+    monto,
     cuenta: form.account,
     caja: form.cash,
     fecha: dayOf(form.day),
@@ -328,23 +336,35 @@ function save() {
   }
   form.problem = ''
   const typed = { ...form, tags: [...form.tags] }
+  const token = Symbol('caja')
   emit('saving', {
-    text: `Listo: ${money(amount, props.data?.currency)} en efectivo, en tus libros.`,
+    token,
+    text: `Listo: ${amount} en efectivo, en tus libros.`,
+    undo: true,
   })
   emit('update:open', false)
   return queue.run(
     async ({ company }) => {
       try {
-        emit('done', await porExplicarApi('gaste', { company, ...args }))
+        const done = await porExplicarApi('gaste', { company, ...args })
+        emit('done', { ...done, token })
       } catch (e) {
-        emit('failed')
-        Object.assign(form, typed, { problem: errorText(e) })
-        sent = false
-        reopening = !props.open
-        emit('update:open', true)
+        emit('failed', {
+          token,
+          problem: errorText(e),
+          refused: `No se registró: ${amount} en efectivo.`,
+          retry: (problem) => reopen(typed, problem),
+        })
       }
     },
     { settleMs: 0 },
   )
+}
+
+function reopen(typed, problem) {
+  Object.assign(form, typed, { problem })
+  sent = false
+  reopening = !props.open
+  emit('update:open', true)
 }
 </script>

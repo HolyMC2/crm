@@ -127,6 +127,7 @@ vi.mock('@/composables/liveList', async (importOriginal) =>
       porExplicar: async () => {
         const { ref } = await import('vue')
         return {
+          sessionUser: () => state2.user,
           useLiveList: (doctypes, refresh, options) => {
             const fresh = ref(new Set())
             state2.live = { doctypes, refresh, options }
@@ -257,7 +258,7 @@ vi.mock('@/components/ui', async (importOriginal) =>
                   ? h('div', { 'data-sheet': p.title }, [
                       h('h2', p.title),
                       slots.default?.(),
-                      slots.actions?.(),
+                      h('div', { 'data-sheet-actions': '' }, slots.actions?.()),
                     ])
                   : null,
           },
@@ -360,14 +361,6 @@ const state2 = vi.hoisted(() => ({
   live: null,
   user: '',
 }))
-vi.mock('@/stores/session', async (importOriginal) =>
-  (await import('./helpers/mockSwitch.js')).switchable(
-    {
-      porExplicar: () => ({ sessionStore: () => ({ user: state2.user }) }),
-    },
-    importOriginal,
-  ),
-)
 
 vi.mock('frappe-ui', async (importOriginal) =>
   (await import('./helpers/mockSwitch.js')).switchable(
@@ -2368,9 +2361,136 @@ describe('porExplicar', () => {
       expect(recibo.textContent).toContain('Listo: $350.00 en efectivo')
       expect(host.querySelector('[data-gasto-efectivo]')).not.toBeNull()
       expect(host.querySelector('[data-gasto-monto]').value).toBe('80')
-      expect(host.querySelector('[data-gasto-efectivo]').textContent).toContain(
-        'Esa caja ya está cerrada.',
+      // the reason sits in the sheet's foot, beside «Registrar», in view at once
+      expect(
+        host.querySelector('[data-sheet-actions] [data-gasto-problema]')
+          .textContent,
+      ).toContain('Esa caja ya está cerrada.')
+    })
+
+    // Two cash saves on their way: each answer touches its own save only.
+    const twoCashSaves = async (first, second) => {
+      const answers = []
+      state2.call.mockImplementation(async (method, args) => {
+        if (method.endsWith('.estado')) return estado([])
+        if (method.endsWith('.gaste'))
+          return new Promise((resolve, reject) =>
+            answers.push({ args, resolve, reject }),
+          )
+        if (method.endsWith('.deshacer_efectivo')) return {}
+        if (method.endsWith('.cuentas')) return { cards: [] }
+        throw new Error(method)
+      })
+      await mount()
+      for (const amount of ['3', '5']) {
+        button('Gasté en efectivo').click()
+        await flush()
+        await type('[data-gasto-monto]', amount)
+        host.querySelector('[data-gasto-cuenta="Gasolina - E"]').click()
+        await flush()
+        host.querySelector('[data-gasto-guardar]').click()
+        await flush()
+      }
+      const recibo = () =>
+        host.querySelector(
+          '[data-por-explicar-efectivo] [data-por-explicar-recibo]',
+        )
+      // the newest save shows, saving; the books get them one by one
+      expect(recibo().textContent).toContain('Listo: $5.00 en efectivo')
+      expect(recibo().hasAttribute('data-por-explicar-guardando')).toBe(true)
+      expect(answers).toHaveLength(1)
+      first(answers[0])
+      await flush()
+      expect(answers).toHaveLength(2)
+      expect(recibo().textContent).toContain('Listo: $5.00 en efectivo')
+      expect(recibo().hasAttribute('data-por-explicar-guardando')).toBe(true)
+      second(answers[1])
+      await flush()
+      return recibo
+    }
+    const undoneJournal = () =>
+      state2.call.mock.calls.find(([m]) =>
+        m.endsWith('.deshacer_efectivo'),
+      )?.[1].poliza
+
+    it('a first cash save refused while the next one saves: the receipt is the one booked, its undo its own', async () => {
+      const recibo = await twoCashSaves(
+        (a) => a.reject(new Error('El mes está cerrado.')),
+        (a) => a.resolve({ journal: 'JV-5', amount: 5 }),
       )
+      expect(recibo().textContent).toContain('Listo: $5.00 en efectivo')
+      expect(recibo().textContent).not.toContain('$3.00')
+      expect(recibo().hasAttribute('data-por-explicar-guardando')).toBe(false)
+      // the refused $3 came back in its sheet, as typed, with the reason
+      expect(host.querySelector('[data-gasto-monto]').value).toBe('3')
+      expect(
+        host.querySelector('[data-sheet-actions] [data-gasto-problema]')
+          .textContent,
+      ).toContain('El mes está cerrado.')
+      recibo().querySelector('[data-por-explicar-deshacer]').click()
+      await flush()
+      expect(undoneJournal()).toBe('JV-5')
+    })
+
+    it('two cash saves both booked: the receipt and its undo are the last one’s', async () => {
+      const recibo = await twoCashSaves(
+        (a) => a.resolve({ journal: 'JV-3', amount: 3 }),
+        (a) => a.resolve({ journal: 'JV-5', amount: 5 }),
+      )
+      expect(recibo().textContent).toContain('Listo: $5.00 en efectivo')
+      expect(host.querySelectorAll('[data-por-explicar-recibo]')).toHaveLength(
+        1,
+      )
+      recibo().querySelector('[data-por-explicar-deshacer]').click()
+      await flush()
+      expect(undoneJournal()).toBe('JV-5')
+    })
+
+    it('a cash save refused while the worker types another keeps their form, and waits beside the receipt to retry', async () => {
+      const answers = []
+      state2.call.mockImplementation(async (method) => {
+        if (method.endsWith('.estado')) return estado([])
+        if (method.endsWith('.gaste'))
+          return new Promise((resolve, reject) =>
+            answers.push({ resolve, reject }),
+          )
+        if (method.endsWith('.cuentas')) return { cards: [] }
+        throw new Error(method)
+      })
+      await mount()
+      button('Gasté en efectivo').click()
+      await flush()
+      await type('[data-gasto-monto]', '3')
+      host.querySelector('[data-gasto-cuenta="Gasolina - E"]').click()
+      await flush()
+      host.querySelector('[data-gasto-guardar]').click()
+      await flush()
+      // the next one is being typed when the first is refused
+      button('Gasté en efectivo').click()
+      await flush()
+      await type('[data-gasto-monto]', '7')
+      answers[0].reject(new Error('El mes está cerrado.'))
+      await flush()
+      expect(host.querySelector('[data-gasto-monto]').value).toBe('7')
+      expect(host.querySelector('[data-gasto-problema]')).toBeNull()
+      const refused = [
+        ...host.querySelectorAll('[data-por-explicar-recibo]'),
+      ].find((r) => r.querySelector('[data-por-explicar-reintentar]'))
+      expect(refused.textContent).toContain(
+        'No se registró: $3.00 en efectivo.',
+      )
+      expect(refused.textContent).toContain('El mes está cerrado.')
+      // the worker leaves that sheet; «Volver a intentar» brings the $3 back as typed
+      button('Cancelar').click()
+      await flush()
+      refused.querySelector('[data-por-explicar-reintentar]').click()
+      await flush()
+      expect(host.querySelector('[data-gasto-monto]').value).toBe('3')
+      expect(
+        host.querySelector('[data-sheet-actions] [data-gasto-problema]')
+          .textContent,
+      ).toContain('El mes está cerrado.')
+      expect(host.querySelector('[data-por-explicar-reintentar]')).toBeNull()
     })
 
     it('answers «Contar caja» at the tap with what was counted', async () => {
@@ -2407,6 +2527,28 @@ describe('porExplicar', () => {
           '[data-por-explicar-recibo] [data-por-explicar-deshacer]',
         ),
       ).not.toBeNull()
+    })
+
+    it('a refused count reopens its sheet as counted, the reason in its foot', async () => {
+      state2.call.mockImplementation(async (method) => {
+        if (method.endsWith('.estado')) return estado([])
+        if (method.endsWith('.ajustar'))
+          throw new Error('Esa caja ya está cerrada.')
+        if (method.endsWith('.cuentas')) return { cards: [] }
+        throw new Error(method)
+      })
+      await mount()
+      button('Contar caja').click()
+      await flush()
+      await type('[data-conteo-monto]', '12,000')
+      host.querySelector('[data-conteo-guardar]').click()
+      await flush()
+      expect(host.querySelector('[data-conteo-monto]').value).toBe('12,000')
+      expect(
+        host.querySelector('[data-sheet-actions] [data-conteo-problema]')
+          .textContent,
+      ).toContain('Esa caja ya está cerrada.')
+      expect(host.querySelector('[data-por-explicar-recibo]')).toBeNull()
     })
 
     it('one queue for the page: a sheet’s write waits its turn, and its page never brings back a group a later tap took', async () => {
@@ -2536,6 +2678,7 @@ describe('porExplicar', () => {
     })
 
     it('saves the reminder from the bell', async () => {
+      vi.useFakeTimers()
       state2.call.mockImplementation(async (method) => {
         if (method.endsWith('.estado')) return estado([])
         if (method.endsWith('.recordatorio_guardar'))
@@ -2551,12 +2694,18 @@ describe('porExplicar', () => {
       host.querySelector('[data-recordatorio-hora="21"]').click()
       host.querySelector('[data-recordatorio-cada="14"]').click()
       await flush()
+      const reads = () =>
+        state2.call.mock.calls.filter(([m]) => m.endsWith('.estado')).length
+      const before = reads()
       host.querySelector('[data-recordatorio-guardar]').click()
       await flush()
       const [, args] = state2.call.mock.calls.find(([m]) =>
         m.endsWith('.recordatorio_guardar'),
       )
       expect(args).toMatchObject({ activo: 1, hora: 21, contar_cada: 14 })
+      // its answer is the page: no read of the page after it
+      await settle()
+      expect(reads()).toBe(before)
     })
 
     const YA = [
@@ -2703,7 +2852,9 @@ describe('porExplicar', () => {
       const first = host.querySelector('[data-por-explicar-hecho]')
       expect(first.textContent).toContain('ANTHROPIC: 2 movimientos explicados')
       expect(first.hasAttribute('data-por-explicar-guardando')).toBe(true)
-      expect(button('Deshacer')).toBeUndefined()
+      expect(first.querySelector('[data-por-explicar-deshacer]')).toBeNull()
+      // its undo's place is kept, so the rows below do not move when it arrives
+      expect(button('Deshacer').classList.contains('invisible')).toBe(true)
       expect(
         host.querySelector('[data-por-explicar-grupo="ANTHROPIC"]'),
       ).toBeNull()
