@@ -358,7 +358,6 @@ export function groupWaiting(rows) {
       amount: bags.every((b) => b.currency === currency)
         ? money(bagsTotal(bags), currency)
         : '',
-      count: bags.length,
       state,
       chip: chipOfState(state),
     })

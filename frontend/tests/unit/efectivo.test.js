@@ -2033,6 +2033,51 @@ describe('efectivoPagina', () => {
         '1 bolsa',
       )
     })
+
+    it('while choosing, a bag of another safe keeps its icon and cannot be tapped', async () => {
+      state4.call.mockResolvedValue(
+        homeRead({
+          safes: [
+            safe(),
+            safe({
+              safe: 'SAFE-2',
+              title: 'Caja fuerte norte',
+              bags: [bag('BAG-5', 'S-0005', 'Unverified', 100, 'jenni@x')],
+              waiting: [],
+            }),
+          ],
+        }),
+      )
+      await mount(Efectivo)
+      vi.useFakeTimers()
+      try {
+        root
+          .querySelector('[data-bag="BAG-1"]')
+          .dispatchEvent(
+            new MouseEvent('pointerdown', { button: 0, bubbles: true }),
+          )
+        await vi.advanceTimersByTimeAsync(500)
+      } finally {
+        vi.useRealTimers()
+      }
+      await nextTick()
+      // Its own safe's bags offer the check target; the other safe's bag
+      // keeps the banknote and its state dot, and its row is shut.
+      expect(
+        root.querySelector('[data-bag="BAG-3"] [data-efectivo-check]'),
+      ).not.toBeNull()
+      const other = root.querySelector('[data-bag="BAG-5"]')
+      expect(other.querySelector('[data-efectivo-check]')).toBeNull()
+      expect(other.querySelector('.lucide-banknote')).not.toBeNull()
+      expect(other.querySelector('[data-state-dot]')).not.toBeNull()
+      const button = other.querySelector('[data-ui-list-row]')
+      expect(button.disabled).toBe(true)
+      button.click()
+      await nextTick()
+      expect(text(root.querySelector('[data-efectivo-bulk]'))).toContain(
+        '1 bolsa',
+      )
+    })
   })
 
   describe('Bolsa', () => {
@@ -2116,6 +2161,39 @@ describe('efectivoPagina', () => {
       )
       expect(all('[data-caja]')).toHaveLength(2)
     })
+
+    it('a slow search that fails after a newer one answered says nothing', async () => {
+      let failSlow = null
+      state4.call.mockImplementation(async (method, args) => {
+        if (method.endsWith('list_stores')) return stores
+        if (args.filter === 'attention')
+          return new Promise((resolve, reject) => {
+            failSlow = () =>
+              reject(
+                Object.assign(new Error('call'), {
+                  messages: ['Sin conexión'],
+                }),
+              )
+          })
+        return registers
+      })
+      await mount(EfectivoCajas)
+      root.querySelector('[data-chip="attention"]').click()
+      await vi.waitFor(() => expect(failSlow).not.toBeNull())
+      root.querySelector('[data-chip="setup"]').click()
+      await vi.waitFor(() =>
+        expect(state4.call).toHaveBeenLastCalledWith(
+          expect.stringMatching(/list_registers$/),
+          expect.objectContaining({ filter: 'setup' }),
+        ),
+      )
+      await new Promise((done) => setTimeout(done, 0))
+      failSlow()
+      await new Promise((done) => setTimeout(done, 0))
+      await nextTick()
+      expect(root.querySelector('[data-efectivo-cajas-error]')).toBeNull()
+      expect(all('[data-caja]')).toHaveLength(2)
+    })
   })
 })
 
@@ -2159,7 +2237,8 @@ describe('efectivoInicio', () => {
         ['request', 'Cambio para Caja 2', 'Lo pide Jenni', '$500.00'],
         ['bag', 'Llevar al banco', 'S-3 · verificada', '$70.00'],
       ])
-      expect(grouped[0]).toMatchObject({ chip: 'unverified', count: 2 })
+      expect(grouped[0]).toMatchObject({ chip: 'unverified' })
+      expect(grouped[0]).not.toHaveProperty('count')
     })
 
     it('reads an authorization in the currency of the safe it names', () => {

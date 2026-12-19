@@ -1,8 +1,9 @@
 <template>
   <!-- One bag in Efectivo's lists: its seal, where it came from and who
        answers for it, the amount, and a chip only where the list mixes states.
-       While choosing several, the bag icon turns into the check. The page
-       binds the long press on the root. -->
+       While choosing several, the bag icon turns into the check target; a bag
+       of another safe keeps its icon, since it cannot join. The page binds the
+       long press on the root. -->
   <li
     class="select-none [-webkit-touch-callout:none]"
     :class="flash ? 'ef-flash' : ''"
@@ -30,7 +31,7 @@
               : 'bg-surface-gray-2 text-ink-gray-7'
           "
           aria-hidden="true"
-          :data-efectivo-check="selecting || undefined"
+          :data-efectivo-check="(selecting && pickable) || undefined"
         >
           <Transition name="ef-pop">
             <span
@@ -38,12 +39,12 @@
               class="lucide-check absolute size-5"
             />
             <span
-              v-else-if="!selecting"
+              v-else-if="!selecting || !pickable"
               class="lucide-banknote absolute size-5"
             />
           </Transition>
           <span
-            v-if="!selecting"
+            v-if="!selecting || !pickable"
             class="ef-dot absolute -bottom-0.5 -right-0.5 size-3 rounded-full"
             :class="stateDot(bag.state)"
             :data-state-dot="bag.state"

@@ -372,21 +372,29 @@ function storeSaved(row) {
 }
 
 let sequence = 0
+/** One page of cajas; only the latest request reaches the screen, its answer or its failure. Says whether it was the latest. */
 async function loadCajas(after = null) {
   const mine = ++sequence
-  const answer = await listCajas(
-    scope.value,
-    filter.value || 'all',
-    search.value.trim(),
-    after,
-  )
-  if (mine !== sequence) return
+  let answer
+  try {
+    answer = await listCajas(
+      scope.value,
+      filter.value || 'all',
+      search.value.trim(),
+      after,
+    )
+  } catch (error) {
+    if (mine === sequence) throw error
+    return false
+  }
+  if (mine !== sequence) return false
   page.value = answer
   cajas.value = after
     ? [...cajas.value, ...(answer.registers || [])]
     : answer.registers || []
   cursor.value = answer.next_cursor || null
   listed.value = true
+  return true
 }
 async function load() {
   loadError.value = ''
@@ -414,7 +422,7 @@ async function more() {
 /** The list again for the search, the store or the filter; a failure keeps what is on screen. */
 function reloadCajas() {
   return loadCajas().then(
-    () => (listError.value = ''),
+    (latest) => latest && (listError.value = ''),
     (error) => (listError.value = errorText(error)),
   )
 }
