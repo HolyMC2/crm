@@ -1289,6 +1289,36 @@ describe('tickets', () => {
         expect(registrarCalls()).toHaveLength(1)
       })
 
+      it('a ticket still saving opens nothing, not even from its link', async () => {
+        const { reactive } = await import('vue')
+        state.query = reactive({})
+        const mine = ticket({ sugerencia: PROPOSAL })
+        const answers = []
+        state.call.mockImplementation(async (method) => {
+          if (method.endsWith('por_explicar.estado'))
+            return estado({ waiting: [mine] })
+          if (method.endsWith('tickets.registrar'))
+            return new Promise((resolve) => answers.push(resolve))
+          if (method.endsWith('tickets.uno')) return mine
+          throw new Error(method)
+        })
+        await mount()
+        host.querySelector(`[data-ticket-registrar="${mine.name}"]`).click()
+        await flush()
+        state.query.ticket = mine.name
+        await flush()
+        expect(host.querySelector('[data-ticket-sheet]')).toBeNull()
+        expect(registrarCalls()).toHaveLength(1)
+        answers[0]({
+          tickets: [
+            { ticket: mine.name, ok: true, poliza: 'JV-2', cuenta: 'Cafe - E' },
+          ],
+          ofrecer_solo: [],
+        })
+        await flush()
+        state.query = {}
+      })
+
       it('«Guardar: con tarjeta» and «Apartar» answer at the tap too, with their own receipt', async () => {
         const card = ticket({ name: 'TCK-2026-00001', forma_pago: 'Card' })
         const other = ticket({ name: 'TCK-2026-00002', tienda: 'Walmart' })
