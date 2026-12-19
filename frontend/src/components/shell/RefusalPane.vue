@@ -46,7 +46,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Button } from 'frappe-ui'
 import EmptyState from '@/components/ui/EmptyState.vue'
@@ -102,11 +102,18 @@ async function copyRequest() {
   }
 }
 
+// A retry that found nothing new answers for the refusal on screen once the
+// fresh boot has re-rendered it: the access still missing, or a module that
+// still fails on the server (no request to share there).
 async function runRetry() {
   note.value = ''
   retrying.value = true
   try {
-    if (!(await props.retry())) note.value = copy.value.missing
+    if (await props.retry()) return
+    await nextTick()
+    note.value = props.asksAccess
+      ? copy.value.missing
+      : __('{0} still does not open. Retry in a moment.', [name.value])
   } catch (error) {
     note.value = errorText(
       error,

@@ -760,6 +760,27 @@ describe('presupuesto', () => {
       expect(state.route.query.mes).toBe('2026-09')
     })
 
+    it('a month that fails to read puts the address back on the month on screen, and the next ‹ steps from it', async () => {
+      state.api.mockResolvedValue(board())
+      await mount(Presupuesto)
+      state.api.mockRejectedValueOnce(new Error('Sin conexión'))
+      const previous = root.querySelector('[aria-label="Previous month"]')
+      previous.click()
+      await flush()
+      expect(state.toast.error).toHaveBeenCalled()
+      expect(
+        root.querySelector('[data-testid="presupuesto-month"]').textContent,
+      ).toContain('noviembre 2026')
+      expect(state.route.query.mes).toBe('2026-11')
+      state.api.mockResolvedValue(
+        board({ month: '2026-10', label: 'octubre 2026' }),
+      )
+      previous.click()
+      await flush()
+      expect(calls('.board').at(-1)[1].month).toBe('2026-10')
+      expect(root.textContent).toContain('octubre 2026')
+    })
+
     it('a concept opens the records that used it', async () => {
       state.api.mockImplementation(async (method) =>
         method.endsWith('.board')

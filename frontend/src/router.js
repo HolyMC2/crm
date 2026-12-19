@@ -1879,8 +1879,8 @@ const routes = [
       ]
     : []),
   // A stale or mistyped link, and the refusal: no module's page, so neither
-  // asks for Ventas or lights a rail item. The 404 says it all on a phone
-  // without the bar's title saying it again.
+  // asks for Ventas or lights a rail item. On a phone both say it all in their
+  // pane, without a bar title saying it again.
   {
     path: '/:invalidpath',
     name: 'Invalid Page',
@@ -1890,7 +1890,12 @@ const routes = [
   {
     path: '/not-permitted',
     name: 'Not Permitted',
-    meta: { app: NO_MODULE, title: 'Permisos', recovery: true },
+    meta: {
+      app: NO_MODULE,
+      title: 'No access',
+      recovery: true,
+      ownPhoneHeader: true,
+    },
     component: () => import('@/pages/NotPermitted.vue'),
   },
 ]

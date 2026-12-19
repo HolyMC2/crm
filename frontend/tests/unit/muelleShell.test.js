@@ -467,6 +467,13 @@ describe('module registry', () => {
       .click()
     await until(() => boots().length === 2)
     expect(boots()).toHaveLength(2)
+    // Still failing on the server: the note says so, never asks to share a
+    // request this pane does not offer.
+    const note = await until(() =>
+      document.querySelector('[role="alert"] [role="status"]'),
+    )
+    expect(note.textContent).toContain('Contactos still does not open')
+    expect(note.textContent).not.toContain('Share the request')
   })
 
   it('Contactos unavailable for a permission: the page still asks for access, and a module that cannot be retried hides Retry', async () => {
@@ -5164,18 +5171,28 @@ describe('Mi cuenta and Mi perfil from the shell', () => {
 
 // A stale or mistyped link: the 404 of no module, with one tap back to work.
 describe('a link to nowhere', () => {
-  async function mountNowhere(path, modules) {
+  const bootCalls = () =>
+    state.call.mock.calls.filter(([method]) => method === 'crm.api.shell.boot')
+  async function mountNowhere(path, modules, { bootFails = false } = {}) {
     state.call.mockImplementation(async (method) => {
+      if (method === 'crm.api.shell.boot' && bootFails)
+        throw new Error('Server error')
       if (method === 'crm.api.shell.boot') return boot({ modules })
       throw new Error(`unexpected ${method}`)
     })
     router = createRouter({
       history: createMemoryHistory(),
       routes: [
+        { path: '/', redirect: '/hoy' },
         {
           path: '/hoy',
           component: { render: () => h('p', 'Hoy page') },
           meta: { app: 'hoy', title: 'Hoy' },
+        },
+        {
+          path: '/not-permitted',
+          component: NotPermitted,
+          meta: { app: NO_MODULE, title: 'No access', recovery: true },
         },
         {
           path: '/:invalidpath',
@@ -5232,6 +5249,41 @@ describe('a link to nowhere', () => {
       root.querySelector('nav[aria-label="Main navigation"]'),
     )
     expect(nav.querySelector('[aria-current="page"]')).toBeNull()
+  })
+
+  it('without a boot the 404 still offers the start, never a title alone', async () => {
+    state.mobile.value = false
+    await mountNowhere('/no-existe-esta-pagina', null, { bootFails: true })
+    const page = await until(() =>
+      root.querySelector('[data-testid="invalid-page"]'),
+    )
+    const start = await until(() =>
+      [...page.querySelectorAll('button')].find(
+        (b) => b.textContent.trim() === 'Go to start',
+      ),
+    )
+    // The shell asked once; the page does not ask again on every mount.
+    expect(bootCalls()).toHaveLength(1)
+    start.click()
+    await until(() => router.currentRoute.value.path === '/hoy')
+    expect(router.currentRoute.value.path).toBe('/hoy')
+  })
+
+  it('Not Permitted after a failed boot asks once, and «Reintentar» asks again', async () => {
+    state.mobile.value = false
+    await mountNowhere('/not-permitted?intended=/gastos', null, {
+      bootFails: true,
+    })
+    const pane = await until(() =>
+      root.querySelector('[data-testid="refusal"]'),
+    )
+    for (let i = 0; i < 20; i++) await until(() => false, 1)
+    expect(bootCalls()).toHaveLength(1)
+    ;[...pane.querySelectorAll('button')]
+      .find((b) => b.textContent.trim() === 'Retry')
+      .click()
+    await until(() => bootCalls().length === 2)
+    expect(bootCalls()).toHaveLength(2)
   })
 })
 

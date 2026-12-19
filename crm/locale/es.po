@@ -62553,3 +62553,15 @@ msgstr "Para ver tratos y prospectos necesitas acceso a Ventas. Tus demás módu
 #: frontend/src/utils/refusalCopy.js
 msgid "I need access to Ventas in Muelle: please check my sales role and my access to the module."
 msgstr "Necesito acceso a Ventas en Muelle: revisa mi rol de ventas y mi acceso al módulo."
+
+#: frontend/src/components/shell/RefusalPane.vue
+msgid "{0} still does not open. Retry in a moment."
+msgstr "{0} sigue sin abrir. Reintenta en un momento."
+
+#: frontend/src/pages/InvalidPage.vue
+msgid "Go to start"
+msgstr "Ir al inicio"
+
+#: frontend/src/router.js
+msgid "No access"
+msgstr "Sin acceso"

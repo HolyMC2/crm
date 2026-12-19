@@ -602,7 +602,12 @@ async function load(args = {}) {
   } catch (error) {
     if (mine !== ticket) return
     if (!board.value) guard.value = problemOf(error)
-    else toast.error(problemOf(error).detail)
+    else {
+      toast.error(problemOf(error).detail)
+      // The address goes back to the month on screen with it, so the next
+      // step counts from what the worker sees.
+      syncQuery(board.value)
+    }
   } finally {
     if (mine === ticket) loading.value = false
   }

@@ -22,6 +22,7 @@ import {
   hostedModules,
   loadShell,
   shellBoot,
+  shellError,
 } from '@/composables/muelleShell'
 import {
   recoveryModule,
@@ -78,7 +79,10 @@ async function retry() {
   return true
 }
 onMounted(async () => {
-  await loadShell().catch(() => null)
+  // A boot that already failed is not asked again on mount: inside the shell
+  // that would hide this page behind «Opening Muelle…» and mount it again, in
+  // a loop. «Reintentar» asks.
+  if (!shellError.value) await loadShell().catch(() => null)
   // The boot opens what the worker asked for: go on, no detour. Not after the
   // session ended: the saved boot still lists the module, but only signing in
   // opens it again.
