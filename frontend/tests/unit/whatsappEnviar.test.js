@@ -1,0 +1,732 @@
+/* eslint-disable vue/one-component-per-file -- Test-local UI boundary doubles. */
+// Sending in a WhatsApp conversation: a typed reply, a voice note and catalog cards
+// show in the thread at the tap (composables/threadSends), one after another per
+// conversation; the server's answer or the next read of the thread puts each bubble
+// right, a refusal keeps it with the reason and «Reintentar», and a new bubble
+// renders alone (WhatsAppBubble) instead of the whole thread.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createApp, defineComponent, h, nextTick, reactive, ref } from 'vue'
+
+const api = vi.hoisted(() => ({
+  call: null,
+  inbox: null,
+  times: null,
+}))
+
+vi.mock('frappe-ui', async () => {
+  const { defineComponent, h } = await import('vue')
+  const passthrough = (tag) =>
+    defineComponent({
+      inheritAttrs: false,
+      setup:
+        (_, { slots }) =>
+        () =>
+          h(tag, slots.default?.()),
+    })
+  api.call = vi.fn()
+  return {
+    call: (...args) => api.call(...args),
+    createResource: (options) => ({
+      data: [],
+      loading: false,
+      fetch: vi.fn(),
+      reload: vi.fn(),
+      submit: vi.fn(),
+      options,
+    }),
+    toast: { success: vi.fn(), error: vi.fn() },
+    // the composer's box: a real textarea, so a test types and presses Enter
+    Textarea: defineComponent({
+      props: { modelValue: { type: String, default: '' } },
+      emits: ['update:modelValue'],
+      setup:
+        (props, { emit }) =>
+        () =>
+          h('textarea', {
+            value: props.modelValue,
+            onInput: (e) => emit('update:modelValue', e.target.value),
+          }),
+    }),
+    TextInput: passthrough('div'),
+    Dialog: { render: () => null },
+    Button: passthrough('span'),
+    Tooltip: passthrough('span'),
+    Dropdown: passthrough('span'),
+    FileUploader: defineComponent({
+      setup:
+        (_, { slots }) =>
+        () =>
+          h('div', slots.default?.({ openFileSelector: () => {} })),
+    }),
+  }
+})
+vi.mock('frappe-ui/experimental', () => ({
+  TextEditor: { render: () => null },
+}))
+vi.mock('@framework/ui', () => ({
+  useTelemetry: () => ({ capture: () => {} }),
+}))
+vi.mock('@/stores/users', () => ({
+  usersStore: () => ({ users: { data: null }, getUser: () => null }),
+}))
+vi.mock('@/composables/breakpoint', async () => {
+  const { ref } = await import('vue')
+  return { isMobile: ref(true) }
+})
+vi.mock('@/composables/muelleShell', async () => {
+  const { ref } = await import('vue')
+  return { shellBoot: ref({}) }
+})
+vi.mock('vue-router', () => ({ useRoute: () => ({ params: {} }) }))
+// The thread's clock, counted: a bubble that renders again reads its time again.
+vi.mock('@/utils', async (importOriginal) => {
+  const real = await importOriginal()
+  api.times = vi.fn((d) => `t:${d}`)
+  return {
+    ...real,
+    formatDateTime: (d) => api.times(d),
+    formatTimestampFull: (d) => `full:${d}`,
+  }
+})
+vi.mock('@/composables/inbox', async () => {
+  const { reactive, ref } = await import('vue')
+  api.inbox = {
+    notifyTyping: () => {},
+    aiEnabled: ref(false),
+    composerDraft: ref(null),
+    hasTaller: ref(false),
+    tallerPhotosRequest: ref(null),
+    catalogResults: reactive({ data: null, loading: false, error: null }),
+    catalogQuery: ref('bocina'),
+    catalogCtx: ref(null),
+    catalogFilters: reactive({
+      group: '',
+      brand: '',
+      inStock: true,
+      onSale: false,
+      priceMin: '',
+      priceMax: '',
+    }),
+    catalogTemplates: reactive({ data: [], submit: vi.fn() }),
+    salesDocsEnabled: ref(false),
+    runCatalogSearch: vi.fn(),
+    onCatalogQuery: vi.fn(),
+    closeCatalog: vi.fn(),
+    setComposerDraft: vi.fn(),
+    sendCatalogItems: vi.fn(),
+    catalogStoreLink: vi.fn(),
+    catalogLinkParams: () => ({ query: 'bocina' }),
+    catalogChannel: () => 'whatsapp',
+  }
+  return api.inbox
+})
+vi.mock('@/utils/crmCapabilities', async () => {
+  const { ref } = await import('vue')
+  return { addonAvailable: ref(false) }
+})
+vi.mock('@/composables/outbox', () => ({ enqueueOutbox: vi.fn() }))
+vi.mock('@/composables/customerSignals', () => ({
+  sendCustomerSignal: () => false,
+}))
+vi.mock('@/composables/composerCommands', async () => {
+  const { reactive, ref } = await import('vue')
+  return {
+    renderTemplate: (t) => t,
+    useComposerCommands: () => ({
+      catalog: ref(null),
+      catalogLoading: ref(false),
+      loadCatalog: vi.fn(),
+      docDialog: reactive({ open: false, doctype: '' }),
+      saveDialog: reactive({ open: false, body: '' }),
+      enabled: ref(false),
+      items: ref([]),
+    }),
+  }
+})
+vi.mock('@/composables/slashCommands', async () => {
+  const { ref } = await import('vue')
+  return {
+    templateLabel: (t) => t,
+    stripSlash: (t) => t,
+    fillHole: (t) => t,
+    useSlashMenu: () => ({
+      open: ref(false),
+      ranked: ref([]),
+      activeIndex: ref(0),
+      scope: ref(''),
+      update: () => {},
+      close: () => {},
+      onKeydown: () => {},
+      pick: () => {},
+    }),
+  }
+})
+vi.mock('@/composables/salesDocs', () => ({ addItemsToQuotation: vi.fn() }))
+vi.mock('@/components/IconPicker.vue', () => ({
+  default: { render: () => null },
+}))
+vi.mock('@/components/Composer/SlashCommandMenu.vue', () => ({
+  default: { render: () => null },
+}))
+vi.mock('@/components/Composer/SendDocumentDialog.vue', () => ({
+  default: { render: () => null },
+}))
+vi.mock('@/components/Composer/SaveTemplateDialog.vue', () => ({
+  default: { render: () => null },
+}))
+vi.mock('@/components/Composer/TemplateHoles.vue', () => ({
+  default: { render: () => null },
+}))
+
+import {
+  conversationKey,
+  discardSend,
+  onThreadRead,
+  pendingSends,
+  queueSends,
+  retrySend,
+  sendMessage,
+  threadSeen,
+} from '@/composables/threadSends'
+import WhatsAppArea from '@/components/Activities/WhatsAppArea.vue'
+import WhatsAppBox from '@/components/Activities/WhatsAppBox.vue'
+import CatalogPicker from '@/components/doco/inbox/CatalogPicker.vue'
+
+const SEND = 'crm.api.whatsapp.create_whatsapp_message'
+let deals = 0
+const newKey = () => conversationKey('CRM Deal', `DEAL-${++deals}`)
+const flush = async () => {
+  for (let i = 0; i < 4; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await nextTick()
+  }
+}
+const refusal = (message, status = 417) =>
+  Object.assign(new Error(message), { messages: [message], status })
+const text = (message, extra = {}) => [
+  { message, to: '5215550001111', ...extra },
+]
+const row = (name, message, extra = {}) => ({
+  name,
+  type: 'Outgoing',
+  message,
+  attach: '',
+  content_type: 'text',
+  status: 'Success',
+  creation: '2026-12-19 12:00:00',
+  ...extra,
+})
+
+beforeEach(() => {
+  api.call = vi.fn()
+  api.times.mockClear()
+})
+
+describe('the sends of a conversation', () => {
+  it('show at the tap and leave when the read after the answer shows the row', async () => {
+    const key = newKey()
+    api.call = vi.fn(async () => 'WA-1')
+    const [bubble] = queueSends(key, text('Te la aparto'), async ([b]) => [
+      await sendMessage({ message: b.message }),
+    ])
+    expect(pendingSends(key)).toEqual([bubble])
+    expect(bubble).toMatchObject({
+      message: 'Te la aparto',
+      type: 'Outgoing',
+      status: '',
+      _optimistic: true,
+    })
+    await flush()
+    expect(api.call).toHaveBeenCalledWith(SEND, { message: 'Te la aparto' })
+    // the bubble waits for its row: a pending state never says «sent» alone
+    expect(pendingSends(key)).toEqual([bubble])
+    threadSeen(key, [row('WA-1', 'Te la aparto')], Date.now())
+    expect(pendingSends(key)).toEqual([])
+  })
+
+  it('hide behind the realtime echo that came before the answer', async () => {
+    const key = newKey()
+    let answer
+    api.call = vi.fn(() => new Promise((resolve) => (answer = resolve)))
+    threadSeen(key, [row('WA-OLD', 'Te la aparto')], Date.now())
+    const [bubble] = queueSends(key, text('Te la aparto'), async () => [
+      await sendMessage({}),
+    ])
+    await flush()
+    // the old row with the same words is not this send's
+    threadSeen(key, [row('WA-OLD', 'Te la aparto')], Date.now())
+    expect(bubble._hidden).toBe(false)
+    threadSeen(
+      key,
+      [row('WA-OLD', 'Te la aparto'), row('WA-2', 'Te la aparto')],
+      Date.now(),
+    )
+    expect(bubble._hidden).toBe(true)
+    answer('WA-2')
+    await flush()
+    expect(pendingSends(key)).toEqual([])
+  })
+
+  it('go one after another in the conversation, in the order they were tapped', async () => {
+    const key = newKey()
+    const order = []
+    let first
+    api.call = vi.fn((_, args) => {
+      order.push(args.message)
+      return args.message === 'uno'
+        ? new Promise((resolve) => (first = resolve))
+        : Promise.resolve('WA-' + args.message)
+    })
+    const send = async ([b]) => [await sendMessage({ message: b.message })]
+    queueSends(key, text('uno'), send)
+    queueSends(key, text('dos'), send)
+    await flush()
+    expect(order).toEqual(['uno'])
+    first('WA-uno')
+    await flush()
+    expect(order).toEqual(['uno', 'dos'])
+    expect(pendingSends(key).map((b) => b.message)).toEqual(['uno', 'dos'])
+  })
+
+  it('keep a refused message with the server’s reason; «Reintentar» sends the same again', async () => {
+    const key = newKey()
+    api.call = vi.fn(async () => {
+      throw refusal('Fuera de la ventana de 24 horas.')
+    })
+    const send = async ([b]) => [await sendMessage({ message: b.message })]
+    const [bubble] = queueSends(key, text('Hola'), send)
+    await flush()
+    expect(bubble).toMatchObject({
+      _failed: true,
+      _reason: 'Fuera de la ventana de 24 horas.',
+      message: 'Hola',
+    })
+    // a read without its row keeps it: it never went out
+    threadSeen(key, [], Date.now() + 1000)
+    expect(pendingSends(key)).toEqual([bubble])
+    api.call = vi.fn(async () => 'WA-3')
+    retrySend(bubble)
+    expect(bubble._failed).toBe(false)
+    await flush()
+    expect(api.call).toHaveBeenCalledWith(SEND, { message: 'Hola' })
+    threadSeen(key, [row('WA-3', 'Hola')], Date.now())
+    expect(pendingSends(key)).toEqual([])
+  })
+
+  it('wait for a read when the answer was lost, and never resend what the thread shows', async () => {
+    const key = newKey()
+    api.call = vi.fn(async () => {
+      throw new TypeError('Failed to fetch')
+    })
+    const send = async ([b]) => [await sendMessage({ message: b.message })]
+    const [lost] = queueSends(key, text('¿Te la aparto?'), send)
+    const [gone] = queueSends(key, text('¿Sigue en pie?'), send)
+    await flush()
+    expect(lost._failed).toBe(false)
+    expect(gone._failed).toBe(false)
+    // the read after the loss: the first one reached the customer, the second did not
+    threadSeen(key, [row('WA-4', '¿Te la aparto?')], Date.now() + 1000)
+    expect(pendingSends(key)).toEqual([gone])
+    expect(gone).toMatchObject({ _failed: true, _reason: 'No connection' })
+    discardSend(gone)
+    expect(pendingSends(key)).toEqual([])
+  })
+
+  it('read the thread once when no echo came after the answer', async () => {
+    vi.useFakeTimers()
+    try {
+      const key = newKey()
+      const read = vi.fn()
+      const stop = onThreadRead(key, read)
+      api.call = vi.fn(async () => 'WA-5')
+      queueSends(key, text('Listo'), async () => [await sendMessage({})])
+      await vi.advanceTimersByTimeAsync(4000)
+      expect(read).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(read).toHaveBeenCalledTimes(1)
+      stop()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('leave a message the server answered for once a later read has the thread', async () => {
+    const key = newKey()
+    const [card] = queueSends(
+      key,
+      [{ message: '*Funda*', match: { message: '*Funda*', attach: null } }],
+      async () => [{ ok: true }],
+    )
+    await flush()
+    // a read asked before the answer may lack it
+    threadSeen(key, [], 0)
+    expect(pendingSends(key)).toEqual([card])
+    threadSeen(key, [], Date.now() + 1000)
+    expect(pendingSends(key)).toEqual([])
+  })
+})
+
+describe('the thread', () => {
+  let app
+  let root
+  const messages = ref([])
+  async function mount() {
+    root = document.createElement('div')
+    document.body.append(root)
+    app = createApp(
+      defineComponent({
+        setup: () => () =>
+          h(WhatsAppArea, {
+            messages: messages.value,
+            modelValue: { reload: vi.fn() },
+            onRetry: (m) => retrySend(m),
+            onDiscard: (m) => discardSend(m),
+          }),
+      }),
+    )
+    app.component('Badge', { render: () => null })
+    app.config.globalProperties.__ = globalThis.__
+    app.mount(root)
+    await flush()
+  }
+  afterEach(() => {
+    app?.unmount()
+    root?.remove()
+  })
+  const bubbles = () => [...root.querySelectorAll('[class*="group/message"]')]
+
+  it('renders a new bubble alone: the rows already there keep their render', async () => {
+    messages.value = [
+      row('WA-10', 'Hola', { type: 'Incoming' }),
+      row('WA-11', '¿Tienen la bocina del XR?', { type: 'Incoming' }),
+      row('WA-12', 'Sí, en $650'),
+    ]
+    await mount()
+    expect(bubbles()).toHaveLength(3)
+    expect(api.times).toHaveBeenCalledTimes(3)
+    api.times.mockClear()
+    const key = newKey()
+    api.call = vi.fn(() => new Promise(() => {}))
+    queueSends(key, text('Te la aparto'), async () => [await sendMessage({})])
+    messages.value = [...messages.value, ...pendingSends(key)]
+    await flush()
+    expect(bubbles()).toHaveLength(4)
+    expect(bubbles()[3].textContent).toContain('Te la aparto')
+    expect(api.times).toHaveBeenCalledTimes(1)
+  })
+
+  it('says a send did not go out, why, and offers «Retry»', async () => {
+    const key = newKey()
+    api.call = vi.fn(async () => {
+      throw refusal('El cliente bloqueó este número.')
+    })
+    queueSends(key, text('Te la aparto'), async () => [await sendMessage({})])
+    await flush()
+    messages.value = [...pendingSends(key)]
+    await mount()
+    const failed = root.querySelector('[data-testid="send-failed"]')
+    expect(failed.textContent).toContain('Not sent')
+    expect(failed.textContent).toContain('El cliente bloqueó este número.')
+    const buttons = [...failed.querySelectorAll('button')].map((b) =>
+      b.textContent.trim(),
+    )
+    expect(buttons).toEqual(['Retry', 'Edit'])
+    expect(bubbles()[0].textContent).toContain('Te la aparto')
+    api.call = vi.fn(async () => 'WA-13')
+    failed.querySelector('button').click()
+    await flush()
+    expect(api.call).toHaveBeenCalledTimes(1)
+    expect(root.querySelector('[data-testid="send-failed"]')).toBeNull()
+  })
+})
+
+describe('the composer', () => {
+  let app
+  let root
+  const reload = vi.fn()
+  async function mount(
+    doc = { name: `DEAL-C${++deals}`, mobile_no: '521555' },
+  ) {
+    root = document.createElement('div')
+    document.body.append(root)
+    app = createApp(
+      defineComponent({
+        setup: () => () =>
+          h(WhatsAppBox, {
+            doctype: 'CRM Deal',
+            modelValue: doc,
+            whatsapp: reactive({ reload, attach: '', content_type: 'text' }),
+            reply: {},
+          }),
+      }),
+    )
+    app.config.globalProperties.__ = globalThis.__
+    app.mount(root)
+    await flush()
+    return conversationKey('CRM Deal', doc.name)
+  }
+  afterEach(() => {
+    app?.unmount()
+    root?.remove()
+    reload.mockClear()
+  })
+  async function enter(words) {
+    const box = root.querySelector('textarea')
+    box.value = words
+    box.dispatchEvent(new Event('input'))
+    await nextTick()
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    await nextTick()
+    return box
+  }
+
+  it('Enter puts the reply in the thread at once and reads nothing after the answer', async () => {
+    const key = await mount()
+    api.call = vi.fn(async () => 'WA-20')
+    const box = await enter('Sí, mañana a las 6')
+    expect(pendingSends(key).map((b) => b.message)).toEqual([
+      'Sí, mañana a las 6',
+    ])
+    expect(box.value).toBe('')
+    await flush()
+    expect(api.call).toHaveBeenCalledWith(
+      SEND,
+      expect.objectContaining({
+        reference_name: key.split('\u0000')[1],
+        message: 'Sí, mañana a las 6',
+        to: '521555',
+      }),
+    )
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('a refused reply stays in the thread with its words, not back in the box', async () => {
+    const key = await mount()
+    api.call = vi.fn(async () => {
+      throw refusal('Fuera de la ventana de 24 horas.')
+    })
+    const box = await enter('¿Te la aparto?')
+    await flush()
+    const [bubble] = pendingSends(key)
+    expect(bubble).toMatchObject({
+      message: '¿Te la aparto?',
+      _failed: true,
+      _reason: 'Fuera de la ventana de 24 horas.',
+    })
+    expect(box.value).toBe('')
+  })
+
+  it('a voice note is a bubble that plays the recording before it is uploaded', async () => {
+    class Recorder {
+      static isTypeSupported = (m) => m === 'audio/mp4'
+      constructor() {
+        this.state = 'inactive'
+      }
+      start() {
+        this.state = 'recording'
+        this.ondataavailable({ data: new Blob(['x'.repeat(2000)]) })
+      }
+      stop() {
+        this.state = 'inactive'
+        setTimeout(() => this.onstop?.(), 0)
+      }
+    }
+    vi.stubGlobal('MediaRecorder', Recorder)
+    vi.stubGlobal('navigator', {
+      ...globalThis.navigator,
+      onLine: true,
+      mediaDevices: {
+        getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }),
+      },
+    })
+    const urls = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:nota')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    let uploaded
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise((resolve) => {
+            uploaded = () =>
+              resolve({
+                ok: true,
+                json: async () => ({
+                  message: { file_url: '/files/nota.m4a' },
+                }),
+              })
+          }),
+      ),
+    )
+    try {
+      root = document.createElement('div')
+      document.body.append(root)
+      const doc = { name: 'DEAL-VOZ', mobile_no: '521555' }
+      app = createApp({
+        render: () =>
+          h(WhatsAppBox, {
+            doctype: 'CRM Deal',
+            modelValue: doc,
+            whatsapp: reactive({ reload, attach: '', content_type: 'text' }),
+            reply: {},
+          }),
+      })
+      app.config.globalProperties.__ = globalThis.__
+      app.mount(root)
+      await flush()
+      root.querySelector('[aria-label="Grabar nota de voz"]').click()
+      await flush()
+      const sendButton = [...root.querySelectorAll('button')].find(
+        (b) => b.textContent.trim() === 'Enviar',
+      )
+      sendButton.click()
+      // the bubble is there at the tap, before the recorder hands the file over
+      const key = conversationKey('CRM Deal', 'DEAL-VOZ')
+      expect(pendingSends(key)).toHaveLength(1)
+      await flush()
+      const [bubble] = pendingSends(key)
+      expect(bubble).toMatchObject({
+        content_type: 'audio',
+        attach: 'blob:nota',
+        _failed: false,
+      })
+      expect(urls).toHaveBeenCalled()
+      // the recording bar has left, the upload is still on its way
+      expect(
+        root.querySelector('[aria-label="Grabar nota de voz"]'),
+      ).not.toBeNull()
+      expect(api.call).not.toHaveBeenCalled()
+      api.call = vi.fn(async () => 'WA-30')
+      uploaded()
+      await flush()
+      expect(api.call).toHaveBeenCalledWith(
+        SEND,
+        expect.objectContaining({
+          attach: '/files/nota.m4a',
+          content_type: 'audio',
+          message: '',
+        }),
+      )
+    } finally {
+      vi.unstubAllGlobals()
+      vi.restoreAllMocks()
+    }
+  })
+})
+
+describe('the Catálogo sheet', () => {
+  let app
+  let root
+  const ITEMS = [
+    {
+      item_code: 'BOC-XR',
+      item_name: 'Bocina iPhone XR',
+      price: 650,
+      stock: 3,
+    },
+    {
+      item_code: 'BOC-XS',
+      item_name: 'Bocina iPhone XS',
+      price: 700,
+      stock: 2,
+    },
+  ]
+  beforeEach(() => {
+    const s = api.inbox
+    s.catalogResults.data = { items: ITEMS }
+    s.catalogTemplates.data = [
+      {
+        id: '',
+        title: 'Básica',
+        intro: '',
+        caption: '*{{articulo}}*\n{{precio}}',
+        closing: '',
+        store_link: 0,
+      },
+    ]
+    s.closeCatalog.mockClear()
+    s.sendCatalogItems.mockReset()
+  })
+  afterEach(() => {
+    app?.unmount()
+    root?.remove()
+  })
+  async function mount(ctx) {
+    api.inbox.catalogCtx.value = ctx
+    root = document.createElement('div')
+    document.body.append(root)
+    app = createApp({ render: () => h(CatalogPicker) })
+    app.config.globalProperties.__ = globalThis.__
+    app.mount(root)
+    await flush()
+  }
+  const cards = () =>
+    [...root.querySelectorAll('[aria-pressed]')].filter((b) =>
+      b.getAttribute('aria-label')?.startsWith('Bocina'),
+    )
+
+  it('closes at «Enviar» and the conversation shows one bubble per card', async () => {
+    const name = `DEAL-CAT${++deals}`
+    await mount({
+      reference_doctype: 'CRM Deal',
+      reference_name: name,
+      channel: 'whatsapp',
+      to: '521555',
+    })
+    for (const card of cards()) card.click()
+    await flush()
+    let answer
+    api.inbox.sendCatalogItems.mockImplementation(
+      () => new Promise((resolve) => (answer = resolve)),
+    )
+    root.querySelector('[data-testid="catalog-send"]').click()
+    expect(api.inbox.closeCatalog).toHaveBeenCalledTimes(1)
+    const key = conversationKey('CRM Deal', name)
+    expect(pendingSends(key).map((b) => b.message)).toEqual([
+      '*Bocina iPhone XR*\n$650',
+      '*Bocina iPhone XS*\n$700',
+    ])
+    await flush()
+    const [codes, , ctx] = api.inbox.sendCatalogItems.mock.calls[0]
+    expect(codes).toEqual(['BOC-XR', 'BOC-XS'])
+    expect(ctx.reference_name).toBe(name)
+    // the server took the first card and refused the second
+    answer({
+      sent: ['BOC-XR'],
+      skipped: [{ item_code: 'BOC-XS', reason: 'send_failed' }],
+      intro: '',
+      closing: '',
+    })
+    await flush()
+    const [first, second] = pendingSends(key)
+    expect(first._failed).toBe(false)
+    expect(second).toMatchObject({
+      _failed: true,
+      _reason: 'WhatsApp did not accept it.',
+    })
+    // «Reintentar» sends that card alone
+    api.inbox.sendCatalogItems.mockResolvedValue({
+      sent: ['BOC-XS'],
+      skipped: [],
+    })
+    retrySend(second)
+    await flush()
+    expect(api.inbox.sendCatalogItems.mock.calls[1][0]).toEqual(['BOC-XS'])
+    expect(second._failed).toBe(false)
+  })
+
+  it('an unassigned number’s catalog still waits for the send, then closes', async () => {
+    await mount({
+      reference_doctype: '',
+      reference_name: '',
+      channel: 'whatsapp',
+      to: '521555',
+    })
+    cards()[0].click()
+    await flush()
+    api.inbox.sendCatalogItems.mockResolvedValue({ sent_count: 1, skipped: [] })
+    root.querySelector('[data-testid="catalog-send"]').click()
+    expect(api.inbox.closeCatalog).not.toHaveBeenCalled()
+    await flush()
+    expect(api.inbox.closeCatalog).toHaveBeenCalledTimes(1)
+  })
+})

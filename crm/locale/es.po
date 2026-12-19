@@ -62688,3 +62688,25 @@ msgstr "El cliente volvió a escribir."
 #: frontend/src/composables/inbox.js
 msgid "{0} wrote again."
 msgstr "{0} volvió a escribir."
+
+#: frontend/src/components/Activities/WhatsAppBubble.vue
+msgctxt "Bandeja"
+msgid "Not sent"
+msgstr "No se envió"
+
+#: frontend/src/components/Activities/WhatsAppBubble.vue
+msgctxt "Bandeja"
+msgid "Remove"
+msgstr "Quitar"
+
+#: frontend/src/components/doco/inbox/CatalogPicker.vue
+msgid "It is no longer in the catalog."
+msgstr "Ya no está en el catálogo."
+
+#: frontend/src/components/doco/inbox/CatalogPicker.vue
+msgid "This conversation has no one to send it to."
+msgstr "Esta conversación no tiene a quién enviarlo."
+
+#: frontend/src/components/doco/inbox/CatalogPicker.vue
+msgid "WhatsApp did not accept it."
+msgstr "WhatsApp no lo aceptó."

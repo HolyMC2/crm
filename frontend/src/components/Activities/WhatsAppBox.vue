@@ -193,8 +193,10 @@
       @pick="(item) => slash.pick(item)"
       @manage="slash.close(), openEditor()"
     />
+    <!-- hidden, not unmounted, while recording: stopping is one frame -->
     <div
-      v-if="mode === 'reply' && !recording"
+      v-if="mode === 'reply'"
+      v-show="!recording"
       class="flex h-8 items-center gap-2"
     >
       <FileUploader @success="(file) => uploadFile(file)">
@@ -326,7 +328,8 @@
       </button>
     </div>
     <Textarea
-      v-if="mode !== 'comment' && !(mode === 'reply' && recording)"
+      v-if="mode !== 'comment'"
+      v-show="!(mode === 'reply' && recording)"
       ref="textareaRef"
       v-model="content"
       type="textarea"
@@ -497,6 +500,13 @@ import {
 import { addonAvailable } from '@/utils/crmCapabilities'
 import { enqueueOutbox } from '@/composables/outbox'
 import {
+  conversationKey,
+  queueSends,
+  sendMessage,
+  updateSend,
+} from '@/composables/threadSends'
+import { errorText } from '@/utils/errorText'
+import {
   ref,
   reactive,
   nextTick,
@@ -540,9 +550,6 @@ const props = defineProps({
 const emit = defineEmits([
   'pickTemplate',
   'activity',
-  'sending',
-  'sent',
-  'failed',
   'catalog',
   'openTemplates',
 ])
@@ -900,40 +907,46 @@ function cancelRecording() {
   _recChunks = []
 }
 
-async function sendRecording() {
-  if (!_rec || recUploading.value) return
-  recUploading.value = true
+// The recording, once the recorder has handed over its last part (or null for an
+// accidental tap). The bar leaves at once.
+function stopRecording() {
+  const rec = _rec
+  _rec = null
+  clearInterval(_recTimer)
+  const stopped = new Promise((res) => (rec.onstop = res))
   try {
-    const stopped = new Promise((res) => (_rec.onstop = res))
-    try {
-      if (_rec.state !== 'inactive') _rec.stop()
-    } catch {
-      // The browser may already be stopping; its onstop handler finishes the recording.
-    }
-    await stopped
+    if (rec.state !== 'inactive') rec.stop()
+  } catch {
+    // The browser may already be stopping; its onstop handler finishes the recording.
+  }
+  recording.value = false
+  return stopped.then(() => {
     _teardownRec()
     const blob = new Blob(_recChunks, { type: recMime.split(';')[0] })
     _recChunks = []
-    if (blob.size < 1000) return // accidental tap — nothing worth sending
-    const ext = recMime.startsWith('audio/ogg') ? 'ogg' : 'm4a'
-    const fd = new FormData()
-    fd.append(
-      'file',
-      new File([blob], `nota-voz-${Date.now()}.${ext}`, { type: blob.type }),
-    )
-    fd.append('is_private', '0')
-    fd.append('doctype', props.doctype)
-    fd.append('docname', doc.value.name || '')
-    const r = await fetch('/api/method/upload_file', {
-      method: 'POST',
-      headers: { 'X-Frappe-CSRF-Token': window.csrf_token || '' },
-      body: fd,
-      credentials: 'include',
-    })
-    const j = await r.json()
-    const url = j.message?.file_url
-    if (!r.ok || !url) throw new Error('upload failed')
-    whatsapp.value.attach = url
+    return blob.size < 1000 ? null : blob // accidental tap — nothing worth sending
+  })
+}
+
+function recordingFile(blob) {
+  const ext = recMime.startsWith('audio/ogg') ? 'ogg' : 'm4a'
+  return new File([blob], `nota-voz-${Date.now()}.${ext}`, { type: blob.type })
+}
+
+async function sendRecording() {
+  if (!_rec || recUploading.value) return
+  const key = conversationKey(props.doctype, doc.value?.name)
+  if (key) {
+    queueVoice(key, stopRecording())
+    capture('whatsapp_voice_sent')
+    return
+  }
+  recUploading.value = true
+  try {
+    const blob = await stopRecording()
+    if (!blob) return
+    const file = recordingFile(blob)
+    whatsapp.value.attach = await uploadForReply(file, file.name)
     whatsapp.value.content_type = 'audio'
     sendWhatsAppMessage()
     capture('whatsapp_voice_sent')
@@ -944,17 +957,61 @@ async function sendRecording() {
   }
 }
 
+// In a conversation's thread the recording is a bubble at the tap and plays from
+// it as soon as the recorder hands it over; the upload and the send follow in the
+// conversation's order, and «Reintentar» sends the file already uploaded.
+function queueVoice(key, recorded) {
+  const record = { doctype: props.doctype, name: doc.value.name || '' }
+  const args = replyArgs({ attach: '', content_type: 'audio' })
+  const unsent = `nota-voz-${Date.now()}`
+  let file = null
+  let url = ''
+  const [bubble] = queueSends(
+    key,
+    [
+      {
+        content_type: 'audio',
+        to: args.to,
+        match: { message: unsent, attach: unsent },
+      },
+    ],
+    async ([b]) => {
+      if (!file) {
+        const blob = await recorded
+        if (!blob) return [{ drop: true }]
+        file = recordingFile(blob)
+      }
+      if (!url) {
+        try {
+          url = await uploadForReply(file, file.name, record)
+        } catch {
+          return [{ reason: __('No se pudo subir la nota de voz') }]
+        }
+        updateSend(b, { match: { message: url, attach: url } })
+      }
+      return [await sendMessage({ ...args, message: '', attach: url })]
+    },
+  )
+  recorded.then((blob) => {
+    if (blob) updateSend(bubble, { local: URL.createObjectURL(blob) })
+  })
+}
+
 // camera-direct attach: the captured photo goes through the same
 // upload_file path as voice notes, then rides whatsapp.attach as a pending
 // image the agent can caption before sending (NOT auto-sent).
 const cameraInput = ref(null)
 // A file for the reply, filed on the record: its URL, or an error.
-async function uploadForReply(f, fallbackName) {
+async function uploadForReply(
+  f,
+  fallbackName,
+  record = { doctype: props.doctype, name: doc.value.name || '' },
+) {
   const fd = new FormData()
   fd.append('file', f, f.name || fallbackName)
   fd.append('is_private', '0')
-  fd.append('doctype', props.doctype)
-  fd.append('docname', doc.value.name || '')
+  fd.append('doctype', record.doctype)
+  fd.append('docname', record.name)
   const r = await fetch('/api/method/upload_file', {
     method: 'POST',
     headers: { 'X-Frappe-CSRF-Token': window.csrf_token || '' },
@@ -1173,26 +1230,35 @@ function sendTextMessage() {
   capture('whatsapp_send_message')
 }
 
-async function sendWhatsAppMessage() {
+// The send's arguments for this conversation and number.
+function replyArgs({ message = '', attach = '', content_type, canned = '' }) {
+  return {
+    reference_doctype: props.doctype,
+    reference_name: doc.value.name,
+    message,
+    to: props.toOverride || doc.value.mobile_no,
+    attach,
+    reply_to: reply.value?.name || '',
+    content_type,
+    canned,
+    whatsapp_account: props.whatsappAccount || '',
+  }
+}
+
+function sendWhatsAppMessage() {
   const canned =
     lastCanned.value && content.value.trim() === lastCanned.value.text.trim()
       ? lastCanned.value.label || ''
       : ''
-  // Capture BEFORE clearing — the optimistic bubble + a failure-restore both need it.
   const sentContent = content.value
   const sentAttach = whatsapp.value.attach || ''
-  const sentContentType = whatsapp.value.content_type
-  let args = {
-    reference_doctype: props.doctype,
-    reference_name: doc.value.name,
+  const sentContentType = whatsapp.value.content_type || 'text'
+  const args = replyArgs({
     message: sentContent,
-    to: props.toOverride || doc.value.mobile_no,
     attach: sentAttach,
-    reply_to: reply.value?.name || '',
     content_type: sentContentType,
     canned,
-    whatsapp_account: props.whatsappAccount || '',
-  }
+  })
   // Offline outbox: no link + TEXT-only send → queue it instead of failing.
   // Media sends need uploads, so they keep the normal error path.
   if (!navigator.onLine && sentContent.trim() && !sentAttach) {
@@ -1209,42 +1275,57 @@ async function sendWhatsAppMessage() {
   fileType.value = ''
   whatsapp.value.attach = ''
   whatsapp.value.content_type = 'text'
-  reply.value = {}
-  // Optimistic-reply lifecycle (#21): the PARENT (Activities) owns the pending bubble;
-  // we only emit the lifecycle keyed by a client token. No in-thread state lives here.
-  // Optimistic bubble only for TEXT sends. An attach-only send has empty content (the
-  // backend coalesces it to the media), so a content-keyed bubble couldn't reconcile and
-  // would flash a duplicate — attach-only keeps the plain reload path.
-  const optimistic = !!sentContent.trim()
-  const clientToken = `tmp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-  if (optimistic)
-    emit('sending', {
-      clientToken,
-      content: sentContent,
-      attach: sentAttach,
-      content_type: sentContentType,
-      to: args.to,
-    })
+  // a new empty object would render the whole thread again
+  if (reply.value?.name) reply.value = {}
+  if (!sentContent.trim() && !sentAttach) return
+  const key = conversationKey(props.doctype, doc.value?.name)
+  if (!key) return sendWithoutThread(args, sentContent)
+  // The thread shows it now and the conversation's queue sends it; the server's
+  // answer or the next read of the thread puts the bubble right (threadSends).
+  queueSends(
+    key,
+    [
+      {
+        message: sentContent,
+        attach: sentAttach,
+        content_type: sentContentType,
+        to: args.to,
+      },
+    ],
+    async () => [await sendMessage(args)],
+  )
+}
+
+// An unassigned number's reply bar has no thread of its own to show it in: send,
+// then read its thread again; a failure puts the words back.
+function sendWithoutThread(args, sentContent) {
   createResource({
     url: 'crm.api.whatsapp.create_whatsapp_message',
     params: args,
     auto: true,
-    // data === the created WhatsApp Message name (serverId) → deterministic reconcile.
-    onSuccess: (data) => {
-      if (optimistic) emit('sent', { clientToken, serverId: data })
-      whatsapp.value.reload()
-    },
+    onSuccess: () => whatsapp.value.reload?.(),
     onError: (error) => {
-      if (optimistic) emit('failed', { clientToken })
-      // Never lose the typed text: restore it, prepended ahead of any new draft started
-      // in the brief send window, so a failed send is always recoverable.
       if (sentContent)
         content.value = content.value
           ? `${sentContent}\n${content.value}`
           : sentContent
-      toast.error(error.messages?.[0] || __('Failed to send WhatsApp message'))
+      toast.error(errorText(error, __('Failed to send WhatsApp message')))
     },
   })
+}
+
+/** «Editar» on a message that did not go out: its words (and file) back in the composer, ahead of a new draft. */
+function restore(bubble) {
+  mode.value = 'reply'
+  if (bubble.message)
+    content.value = content.value
+      ? `${bubble.message}\n${content.value}`
+      : bubble.message
+  if (bubble.attach && !whatsapp.value.attach) {
+    whatsapp.value.attach = bubble.attach
+    whatsapp.value.content_type = bubble.content_type
+  }
+  show()
 }
 
 function toHTML(text) {
@@ -1396,5 +1477,5 @@ watch(reply, (value) => {
 // never leave the mic held open when the thread unmounts mid-recording
 onBeforeUnmount(cancelRecording)
 
-defineExpose({ show })
+defineExpose({ show, restore })
 </script>

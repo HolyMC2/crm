@@ -613,8 +613,16 @@ import {
   catalogTemplates,
   catalogChannel,
   catalogStoreLink,
+  catalogLinkParams,
   salesDocsEnabled,
 } from '@/composables/inbox'
+import {
+  conversationKey,
+  queueSends,
+  sendMessage,
+  updateSend,
+} from '@/composables/threadSends'
+import { errorText } from '@/utils/errorText'
 import { addItemsToQuotation } from '@/composables/salesDocs'
 import { chipClass } from '@/components/ui/chipClass'
 import { catalogPhoto, originalPhoto } from '@/utils/catalogPhoto'
@@ -936,8 +944,134 @@ function reset() {
   step.value = 'pick'
 }
 
-async function send() {
+function send() {
   if (!selected.size) return
+  const ctx = catalogCtx.value
+  const key = threadKey(ctx)
+  if (!key) return sendAndWait()
+  queueCatalog(key, ctx)
+  if (props.inline) reset()
+  else closeCatalog()
+}
+
+// A WhatsApp conversation of a record shows the cards in its thread at the tap
+// (composables/threadSends); an unassigned number or a comment waits for the send.
+function threadKey(ctx) {
+  if (!ctx || ctx.comment_name || ctx.channel !== 'whatsapp') return ''
+  return conversationKey(ctx.reference_doctype, ctx.reference_name)
+}
+
+// What send_items said about each piece: a card's code, or the texts before and after.
+const SKIP_REASONS = {
+  not_found: () => __('It is no longer in the catalog.'),
+  no_target: () => __('This conversation has no one to send it to.'),
+  send_failed: () => __('WhatsApp did not accept it.'),
+}
+function outcomeOf(piece, res) {
+  if (piece === 'intro' || piece === 'closing') {
+    const state = res?.[piece] || ''
+    if (state === 'sent') return { ok: true }
+    // the closing goes only after a card went out
+    return state ? { reason: SKIP_REASONS[state]?.() || '' } : { drop: true }
+  }
+  if ((res?.sent || []).includes(piece)) return { ok: true }
+  const skipped = (res?.skipped || []).find((s) => s.item_code === piece)
+  return { reason: SKIP_REASONS[skipped?.reason]?.() || '' }
+}
+
+// One bubble per card (and per text before and after) in the thread now; the
+// store link and the send run in the conversation's order with what the sheet
+// showed at the tap. «Reintentar» on a card sends that card alone.
+function queueCatalog(key, ctx) {
+  const items = pickedItems.value
+  const codes = items.map((item) => item.item_code)
+  const captions = Object.fromEntries(
+    items.map((item) => [item.item_code, captionFor(item)]),
+  )
+  const values = { ...messageValues.value }
+  const intro = texts.intro
+  const closing = texts.closing
+  const linked = store.on && storeAvailable.value
+  const linkParams = linked && !store.url ? catalogLinkParams() : null
+  let url = store.url
+  const introText = () =>
+    forChannel(renderMessage(intro, { ...values, tienda: url }), 'whatsapp')
+  const closingText = () =>
+    forChannel(
+      renderMessage(closingWithStore(closing, !!url), {
+        ...values,
+        tienda: url,
+      }),
+      'whatsapp',
+    )
+  const to = ctx.to || ''
+  const textArgs = (message) => ({
+    reference_doctype: ctx.reference_doctype,
+    reference_name: ctx.reference_name,
+    message,
+    to,
+    attach: '',
+    reply_to: '',
+    content_type: 'text',
+    whatsapp_account: ctx.whatsapp_account || '',
+  })
+  const pieces = []
+  const drafts = []
+  const text = (piece, words) => {
+    const at = pieces.push(piece) - 1
+    drafts.push({
+      message: words,
+      to,
+      again: () => sendMessage(textArgs(bubbles[at].message)),
+    })
+  }
+  if (intro.trim()) text('intro', introText())
+  for (const item of items) {
+    const code = item.item_code
+    const words = forChannel(captions[code], 'whatsapp')
+    const src = photo(item).src || ''
+    pieces.push(code)
+    drafts.push({
+      message: words,
+      attach: src,
+      content_type: src ? 'image' : 'text',
+      to,
+      // the server attaches its own copy of the photo
+      match: { message: words, attach: null },
+      again: () =>
+        sendCatalogItems(
+          [code],
+          { captions: { [code]: captions[code] } },
+          ctx,
+        ).then((res) => outcomeOf(code, res)),
+    })
+  }
+  if (closing.trim() || linked) text('closing', closingText())
+  const bubbles = queueSends(key, drafts, async () => {
+    if (linkParams) {
+      try {
+        url = (await catalogStoreLink(linkParams))?.url || ''
+      } catch (e) {
+        toast.error(errorText(e, __('No se pudo crear el enlace a la tienda')))
+      }
+      // the texts before and after now carry the link
+      pieces.forEach((piece, i) => {
+        if (piece !== 'intro' && piece !== 'closing') return
+        const words = piece === 'intro' ? introText() : closingText()
+        bubbles[i].message = words
+        updateSend(bubbles[i], { match: { message: words, attach: '' } })
+      })
+    }
+    const res = await sendCatalogItems(
+      codes,
+      { captions, intro: introText(), closing: closingText() },
+      ctx,
+    )
+    return pieces.map((piece) => outcomeOf(piece, res))
+  })
+}
+
+async function sendAndWait() {
   busy.value = true
   try {
     await ensureStoreLink()

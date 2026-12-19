@@ -201,6 +201,9 @@
           @open-note="(n) => modalRef.showNote(n)"
           @unpin-note="unpinNote"
           @open-notes="() => changeTabTo('notes')"
+          @retry="retrySend"
+          @edit="editSend"
+          @discard="discardSend"
         />
       </div>
       <div
@@ -634,9 +637,6 @@
       @pick-template="(t) => openTemplateReview(t)"
       @open-templates="showWhatsappTemplates = true"
       @activity="() => all_activities.reload()"
-      @sending="onWaSending"
-      @sent="onWaSent"
-      @failed="onWaFailed"
       @catalog="onWaCatalog"
     />
     <WhatsAppManualBox
@@ -698,6 +698,14 @@ import MessengerArea from '@/components/Activities/MessengerArea.vue'
 import MessengerBox from '@/components/Activities/MessengerBox.vue'
 import CatalogPicker from '@/components/doco/inbox/CatalogPicker.vue'
 import { catalogOpen, openCatalog } from '@/composables/inbox'
+import {
+  conversationKey,
+  discardSend,
+  onThreadRead,
+  pendingSends,
+  retrySend,
+  threadSeen,
+} from '@/composables/threadSends'
 import LoadingIndicator from '@/components/Icons/LoadingIndicator.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import LeadsIcon from '@/components/Icons/LeadsIcon.vue'
@@ -945,19 +953,20 @@ watch(
   { immediate: true },
 )
 
-// WhatsApp messages + inline comments interleaved by time, then optimistic pending
-// bubbles (#21) pinned last — a just-sent message is always newest, so append after the
+// WhatsApp messages + inline comments interleaved by time, then the bubbles being
+// sent pinned last — a just-sent message is always newest, so append after the
 // sort instead of relying on a client timestamp that may not match the server tz.
-const threadItems = computed(() => {
-  const msgs = baseWaMessages.value.map((m) => ({
-    ...m,
-    _kind: 'whatsapp',
-  }))
-  const base = [...msgs, ...threadComments.value].sort(
-    (a, b) => new Date(a.creation) - new Date(b.creation),
-  )
-  return [...base, ...optimisticWaItems.value]
-})
+// The rows keep their identity: a new bubble renders alone (WhatsAppBubble).
+const sortedThread = computed(() =>
+  [...baseWaMessages.value, ...threadComments.value].sort(
+    (a, b) => _tsMs(a.creation) - _tsMs(b.creation),
+  ),
+)
+const threadItems = computed(() =>
+  pendingWa.value.length
+    ? [...sortedThread.value, ...pendingWa.value]
+    : sortedThread.value,
+)
 
 // Notes pinned to the top of the conversation. Pinned by default; dismissing
 // one stores its name per-record in localStorage (no backend / no migrate).
@@ -1000,6 +1009,12 @@ function _waAtBottom() {
   return el.getBoundingClientRect().top < window.innerHeight + 160
 }
 
+// This conversation's sends (composables/threadSends): the bubbles shown at the tap,
+// put right by each read of the thread.
+const sendKey = computed(() => conversationKey(props.doctype, props.docname))
+// When each read was asked, oldest first: a read that started after a send's answer
+// must show its row.
+const readsAsked = []
 const whatsappMessages = createResource({
   url: 'crm.api.whatsapp.get_whatsapp_messages',
   cache: ['whatsapp_messages', props.doctype, props.docname],
@@ -1008,8 +1023,10 @@ const whatsappMessages = createResource({
     reference_name: props.docname,
   },
   auto: false,
-  transform: (data) => sortByCreation(data),
+  onFetch: () => readsAsked.push(Date.now()),
+  transform: (data) => sameRows(sortByCreation(data), whatsappMessages?.data),
   onSuccess: () => {
+    threadSeen(sendKey.value, whatsappMessages.data || [], readsAsked.shift())
     threadLoaded() // the extras around the conversation load now
     nextTick(() => {
       if (_waSuppressScroll) {
@@ -1022,10 +1039,33 @@ const whatsappMessages = createResource({
   // A failed reload must not leave the suppress latch stuck true (it would swallow the
   // next own-send scroll).
   onError: () => {
+    readsAsked.shift()
     threadLoaded()
     _waSuppressScroll = false
   },
 })
+
+// A read again keeps the row objects that did not change, so only a new or changed
+// message renders again (a realtime echo reads the whole thread).
+function sameRows(rows, before) {
+  if (!Array.isArray(rows) || !before?.length) return rows
+  const kept = new Map(before.map((row) => [row.name, row]))
+  return rows.map((row) => {
+    const old = kept.get(row.name)
+    return old && sameRow(old, row) ? old : row
+  })
+}
+function sameRow(a, b) {
+  const keys = Object.keys(b)
+  if (keys.length !== Object.keys(a).length) return false
+  return keys.every(
+    (k) =>
+      a[k] === b[k] ||
+      (a[k] && typeof a[k] === 'object'
+        ? JSON.stringify(a[k]) === JSON.stringify(b[k])
+        : false),
+  )
+}
 
 // The spinner covers the first read only; a reload keeps what is on screen.
 // The WhatsApp tab waits for its messages (and a Messenger-only thread for its
@@ -1099,14 +1139,14 @@ const messengerWindow = computed(() => {
     : { open: false }
 })
 
-// Pending out-bubbles live HERE in the parent (never in the composers — those only
-// emit a lifecycle keyed by a client token). Reconciled against the real thread by
+// Messenger's pending out-bubbles live HERE in the parent (never in MessengerBox — it
+// only emits a lifecycle keyed by a client token). Reconciled against the real thread by
 // serverId (the created message name); a content+timestamp consume-once FALLBACK
 // covers the echo-before-resolve race (the after_commit realtime reload can render the
 // committed row before the create promise resolves, when serverId isn't known yet).
 // Render-time HIDE (no key swap → no remount/flicker). A never-matched bubble ages out
 // so a hung send can't leave a ghost. Failed sends drop the bubble (composer kept text).
-const optimisticWa = ref([])
+// WhatsApp's bubbles live in composables/threadSends.
 const optimisticMsgr = ref([])
 const OPT_MAX_AGE = 120000
 
@@ -1161,39 +1201,65 @@ function _reconcile(optimistic, real, { idOf, contentOf, attachOf, isOut }) {
   return survivors
 }
 
-// On a multi-contact deal each contact is its own chat tab (filteredWhatsappMessages);
-// a pending bubble belongs ONLY to the contact it was sent to, so scope it the same way
-// — else switching tabs mid-send shows contact A's bubble in contact B's thread.
-const _scopedOptimisticWa = computed(() => {
+// The WhatsApp bubbles this conversation is sending. On a multi-contact deal each
+// contact is its own chat tab (filteredWhatsappMessages): a bubble belongs ONLY to
+// the contact it was sent to. One whose row is on screen already stays hidden.
+const pendingWa = computed(() => {
+  const list = pendingSends(sendKey.value)
+  if (!list.length) return list
   const multi = (whatsappContacts.data || []).length > 1
   const target = String(activeWhatsappContact.value?.phone || '').replace(
     /\D/g,
     '',
   )
-  if (!multi || !target) return optimisticWa.value
-  return optimisticWa.value.filter((o) => {
+  return list.filter((o) => {
+    if (o._hidden) return false
+    if (!multi || !target) return true
     const t = String(o.to || '').replace(/\D/g, '')
     return !t || t.endsWith(target) || target.endsWith(t)
   })
 })
-const optimisticWaItems = computed(() =>
-  _reconcile(_scopedOptimisticWa.value, filteredWhatsappMessages.value || [], {
-    idOf: (r) => r.name,
-    contentOf: (r) => r.message,
-    attachOf: (r) => r.attach,
-    isOut: (r) => (r.type || '').toLowerCase() === 'outgoing',
-  }).map((o) => ({
-    _kind: 'whatsapp',
-    _optimistic: true,
-    name: o.clientToken,
-    type: 'Outgoing',
-    message: o.content,
-    attach: o.attach || '',
-    content_type: o.content_type || 'text',
-    creation: new Date(o.ts).toISOString().slice(0, 19).replace('T', ' '),
-    status: '',
-  })),
+// Its own send shows at once: the thread goes to the new bubble in the next frame,
+// and to a bubble that just said it did not go out.
+function toOwnSend(state = '') {
+  nextTick(() => {
+    const e = [...ownActivities()].filter(
+      (el) => !state || el.dataset.estado === state,
+    )
+    const el = e[e.length - 1]
+    if (el) scrollWithin(el, { block: 'end', behavior: 'instant' })
+  })
+}
+watch(
+  () => pendingWa.value.length,
+  (count, before) => count > before && toOwnSend(),
 )
+watch(
+  () => pendingWa.value.filter((b) => b._failed).length,
+  (failed, before) => failed > before && toOwnSend('fallo'),
+)
+// «Editar» on a bubble that did not go out: its words go back to the composer.
+function editSend(bubble) {
+  discardSend(bubble)
+  whatsappBox.value?.restore?.(bubble)
+}
+// The send store reads this thread again when a send's answer needs it.
+let stopReading = null
+watch(
+  sendKey,
+  (key) => {
+    stopReading?.()
+    stopReading = key
+      ? onThreadRead(key, () => {
+          if (title.value === 'WhatsApp' && whatsappEnabled.value)
+            whatsappMessages.reload()
+        })
+      : null
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => stopReading?.())
+
 const optimisticMsgrItems = computed(() =>
   _reconcile(optimisticMsgr.value, messengerMessages.value, {
     idOf: (r) => r.id,
@@ -1220,21 +1286,6 @@ const messengerThreadItems = computed(() => {
   return [...base, ...optimisticMsgrItems.value]
 })
 
-// composer lifecycle → optimistic list. Snapshot the real ids present NOW so the
-// content fallback can only ever match a row that arrives afterwards.
-function onWaSending(p) {
-  const knownIds = new Set(
-    (filteredWhatsappMessages.value || []).map((r) => r.name),
-  )
-  _optAdd(optimisticWa, { ...p, knownIds })
-  nextTick(() => scroll()) // own send → scroll to the new bubble
-}
-function onWaSent(p) {
-  _optMarkSent(optimisticWa, p.clientToken, p.serverId)
-}
-function onWaFailed(p) {
-  _optDrop(optimisticWa, p.clientToken)
-}
 function onMsgrSending(p) {
   const knownIds = new Set(messengerMessages.value.map((r) => r.id))
   _optAdd(optimisticMsgr, { ...p, knownIds })

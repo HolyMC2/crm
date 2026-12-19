@@ -720,11 +720,11 @@ export function runCatalogSearch() {
     },
   )
 }
-// A short link to the store's catalog with the picker's search and filters set.
-export async function catalogStoreLink() {
+// What the store link is made of: the picker's search and filters, as they are now.
+export function catalogLinkParams() {
   const c = catalogCtx.value || {}
   const f = catalogFilters
-  return call('doco_marketing.api.catalog.store_link', {
+  return {
     query: catalogQuery.value || '',
     item_group: f.group || undefined,
     brand: f.brand || undefined,
@@ -733,12 +733,20 @@ export async function catalogStoreLink() {
     channel: catalogChannel(c),
     reference_doctype: c.reference_name ? c.reference_doctype : undefined,
     reference_name: c.reference_name || undefined,
-  })
+  }
 }
-// Send the picked items into the active conversation (one media message per item).
+// A short link to the store's catalog with the picker's search and filters set.
+export async function catalogStoreLink(params = catalogLinkParams()) {
+  return call('doco_marketing.api.catalog.store_link', params)
+}
+// Send the picked items into a conversation (one media message per item), the one
+// the picker is open on unless a queued send names its own.
 // texts: { captions: {item_code: text}, intro, closing } — what the picker shows.
-export async function sendCatalogItems(itemCodes, texts = {}) {
-  const c = catalogCtx.value
+export async function sendCatalogItems(
+  itemCodes,
+  texts = {},
+  c = catalogCtx.value,
+) {
   if (!c || !itemCodes?.length) return { sent_count: 0 }
   const words = {
     captions: texts.captions ? JSON.stringify(texts.captions) : undefined,
