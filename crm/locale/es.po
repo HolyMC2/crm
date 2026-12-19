@@ -62753,3 +62753,7 @@ msgstr "Avisando al cliente…"
 #: frontend/src/composables/inbox.js
 msgid "It could not be undone."
 msgstr "No se pudo deshacer."
+
+#: frontend/src/components/hoy/MorningSheet.vue
+msgid "The summary could not refresh. Try again."
+msgstr "No se pudo actualizar el resumen. Vuelve a intentar."

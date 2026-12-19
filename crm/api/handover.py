@@ -18,11 +18,12 @@ def prepare() -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def hand_over(note: str = "") -> dict:
+def hand_over(note: str = "", request_id: str | None = None) -> dict:
 	_require()
-	result = service.hand_over(note)
+	result = service.hand_over(note, request_id)
 	bump_hoy_cache()
-	return result
+	# Hoy's «Turno» section as it is now: the page patches it and reads nothing more.
+	return {**result, "turno": service.hoy_state()}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -30,7 +31,7 @@ def acknowledge(name: str) -> dict:
 	_require()
 	result = service.acknowledge(name)
 	bump_hoy_cache(frappe.session.user)
-	return result
+	return {**result, "turno": service.hoy_state()}
 
 
 @frappe.whitelist(methods=["POST"])

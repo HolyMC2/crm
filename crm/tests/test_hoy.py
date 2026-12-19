@@ -9,7 +9,9 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, getdate, now_datetime, nowdate
 
 from crm import handover, morning
+from crm.api import handover as handover_api
 from crm.api import hoy, resultados
+from crm.api import morning as morning_api
 from crm.tests.test_deals import DealsListTestCase, terminal_status
 
 
@@ -559,6 +561,37 @@ class TestMorning(IntegrationTestCase):
 			with self.assertRaises(frappe.ValidationError):
 				handover.save_settings({"morning_hour": 3})
 
+	def test_the_summary_is_read_once_per_person_and_day_and_its_settings_live(self):
+		owner = self.owner()
+		other = self.owner()
+		built = []
+
+		def rows(day):
+			built.append((frappe.session.user, day))
+			return [{"key": "ventas", "title": "Ventas de ayer", "value": str(len(built))}]
+
+		frappe.set_user(owner)
+		with (
+			patch.object(hoy, "check_hoy_permission", return_value=True),
+			patch.object(morning, "rows", side_effect=rows),
+		):
+			first = morning_api.summary()
+			with patch.object(handover, "_stored", return_value={"morning_hour": 9}):
+				second = morning_api.summary()
+			self.assertEqual(len(built), 1)
+			self.assertEqual(second["rows"], first["rows"])
+			# The owner's choices are always as they are now.
+			self.assertEqual(first["settings"]["morning_hour"], 8)
+			self.assertEqual(second["settings"]["morning_hour"], 9)
+			frappe.set_user(other)
+			morning_api.summary()
+			self.assertEqual(len(built), 2)
+			frappe.set_user(owner)
+			# A new day is a new summary.
+			with patch.object(morning, "yesterday", return_value=getdate(nowdate())):
+				morning_api.summary()
+			self.assertEqual(len(built), 3)
+
 	def test_yesterday_is_the_day_before_in_site_time(self):
 		self.assertEqual(morning.yesterday(), getdate(add_days(nowdate(), -1)))
 
@@ -694,6 +727,43 @@ class TestHandingOver(HandoverCase):
 		self.assertIn("Cobrar a Juan el anticipo", json.dumps(pending["sections"], ensure_ascii=False))
 		handover.acknowledge(pending["name"])
 		self.assertIsNone(handover.hoy_state()["pending"])
+
+	def test_a_retry_of_the_same_request_writes_one_note(self):
+		frappe.set_user(self.closer)
+		with (
+			patch.object(hoy, "check_hoy_permission", return_value=True),
+			patch.object(handover, "_paths", return_value=[]),
+		):
+			first = handover_api.hand_over("El proveedor viene a las 11", request_id="r-1")
+			# The answer carries Hoy's «Turno» section with the note just given.
+			self.assertEqual(first["turno"]["last"]["name"], first["last"]["name"])
+			again = handover_api.hand_over("El proveedor viene a las 11", request_id="r-1")
+			self.assertEqual(again["last"]["name"], first["last"]["name"])
+			self.assertEqual(frappe.db.count("CRM Shift Note", {"handed_by": self.closer}), 1)
+			# Switched off since, the retry still answers with the note it wrote.
+			with patch.object(handover, "_stored", return_value={"handover": False}):
+				late = handover.hand_over("El proveedor viene a las 11", request_id="r-1")
+			self.assertEqual(late["last"]["name"], first["last"]["name"])
+			handover_api.hand_over("Otra nota", request_id="r-2")
+			self.assertEqual(frappe.db.count("CRM Shift Note", {"handed_by": self.closer}), 2)
+		# Another person's same request id is another request.
+		frappe.set_user(self.next)
+		with patch.object(handover, "_paths", return_value=[]):
+			theirs = handover.hand_over("", request_id="r-1")
+		self.assertNotEqual(theirs["last"]["name"], first["last"]["name"])
+
+	def test_got_it_twice_is_got_it_once_and_answers_with_the_turno(self):
+		frappe.set_user(self.closer)
+		with patch.object(handover, "_paths", return_value=[]):
+			given = handover.hand_over("nota")
+		frappe.set_user(self.next)
+		name = given["last"]["name"]
+		with patch.object(hoy, "check_hoy_permission", return_value=True):
+			answer = handover_api.acknowledge(name)
+			handover_api.acknowledge(name)
+		self.assertIsNone(answer["turno"]["pending"])
+		seen = json.loads(frappe.db.get_value("CRM Shift Note", name, "seen_by"))
+		self.assertEqual(seen.count(self.next), 1)
 
 	def test_a_handover_older_than_a_day_is_not_shown(self):
 		frappe.set_user(self.closer)

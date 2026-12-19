@@ -1,6 +1,7 @@
 """Entrega de turno (Hoy): the closing person hands the shift over from one screen."""
 
 import datetime
+import hashlib
 import json
 import re
 
@@ -215,7 +216,11 @@ def prepare() -> dict:
 	}
 
 
-def hand_over(note: str = "") -> dict:
+def hand_over(note: str = "", request_id: str | None = None) -> dict:
+	"""Write the shift note. The same request sent again (a retry after a lost answer) answers with the note it wrote and writes nothing new."""
+	name = _request_name(request_id)
+	if name and frappe.db.exists(DOCTYPE, name):
+		return _given(frappe.get_doc(DOCTYPE, name))
 	if not settings()["handover"]:
 		frappe.throw(_("The shift handover is off in this shop."))
 	note = cstr(note).strip()
@@ -231,9 +236,27 @@ def hand_over(note: str = "") -> dict:
 			"seen_by": json.dumps([frappe.session.user]),
 		}
 	)
-	# Hoy's own gate (every staff account) decides; the doctype grants Desk reads only.
-	doc.insert(ignore_permissions=True)
+	try:
+		# Hoy's own gate (every staff account) decides; the doctype grants Desk reads only.
+		doc.insert(ignore_permissions=True, set_name=name)
+	except frappe.DuplicateEntryError:
+		if not name:
+			raise
+		# The same request, sent twice at once: the first one wrote it.
+		return _given(frappe.get_doc(DOCTYPE, name))
+	return _given(doc)
+
+
+def _given(doc) -> dict:
 	return {"message": _("Shift handed over. The next person sees it on their Hoy."), "last": _dto(doc)}
+
+
+def _request_name(request_id) -> str | None:
+	"""The note a request writes is named after the person and the request, so a retry finds it."""
+	request_id = cstr(request_id).strip()
+	if not request_id:
+		return None
+	return hashlib.sha256(f"{frappe.session.user}\n{request_id}".encode()).hexdigest()[:20]
 
 
 def pending_for(user: str | None = None) -> dict | None:
@@ -246,6 +269,7 @@ def pending_for(user: str | None = None) -> dict | None:
 
 
 def acknowledge(name: str) -> dict:
+	"""«Enterado»: this person saw the handover. Said again (a retry after a lost answer), it changes nothing."""
 	user = frappe.session.user
 	if not name or not frappe.db.exists(DOCTYPE, name):
 		frappe.throw(_("This handover no longer exists."), frappe.DoesNotExistError)

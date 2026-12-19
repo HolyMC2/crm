@@ -86,3 +86,50 @@ export function writeCachedHoy(scope, answer) {
     // Storage unavailable: the next visit waits for the read.
   }
 }
+
+// «Resumen de ayer» is fixed for the day (the server keeps one per person and
+// day): the device keeps it beside Hoy's copy, so the sheet opens filled.
+const SUMMARY_PREFIX = HOY_CACHE_PREFIX + 'resumen:' + VERSION
+
+/** The day before «YYYY-MM-DD». */
+function dayBefore(day) {
+  const [year, month, date] = day.split('-').map(Number)
+  return new Date(Date.UTC(year, month - 1, date - 1))
+    .toISOString()
+    .slice(0, 10)
+}
+
+/** The summary saved for this scope ({ answer, at }) while it is still the shop's yesterday's, else null. */
+export function readCachedSummary(scope, timeZone, now = Date.now()) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SUMMARY_PREFIX + scope))
+    const today = shopDay(now, timeZone)
+    if (
+      saved?.answer?.day &&
+      typeof saved.at === 'number' &&
+      today &&
+      saved.answer.day === dayBefore(today)
+    )
+      return saved
+  } catch {
+    // Unreadable or private mode: the sheet reads it.
+  }
+  return null
+}
+
+/** Saves the summary; this user's copies under older roles scopes go. */
+export function writeCachedSummary(scope, answer) {
+  try {
+    const key = SUMMARY_PREFIX + scope
+    const mine = SUMMARY_PREFIX + scope.slice(0, scope.lastIndexOf(':') + 1)
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const stored = localStorage.key(i)
+      if (stored?.startsWith(mine) && stored !== key)
+        localStorage.removeItem(stored)
+    }
+    if (!saveWithRoom(key, JSON.stringify({ at: Date.now(), answer })))
+      localStorage.removeItem(key)
+  } catch {
+    // Storage unavailable: the next open reads it.
+  }
+}

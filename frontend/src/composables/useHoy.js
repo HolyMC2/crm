@@ -93,6 +93,43 @@ export function loadHoyAvisos() {
   return call('crm.api.hoy.avisos_section')
 }
 
+// The two sheets of Accesos open filled: Hoy reads what they show once the day
+// is on screen, and an open sheet shares a read still on its way.
+// «Resumen de ayer» changes once a day: younger than this, a copy is not read again.
+export const SUMMARY_FRESH_MS = 15 * 60 * 1000
+// «Entregar turno» lists work that moves with the worker's own taps.
+export const HANDOVER_FRESH_MS = 30 * 1000
+let summaryRead = null
+let handoverRead = null
+let handoverKept = null
+
+/** «Resumen de ayer» (crm.morning): one read at a time; `keep(answer)` saves it as the device's copy. */
+export function loadHoySummary(keep = () => {}) {
+  summaryRead ||= call('crm.api.morning.summary')
+    .then((answer) => {
+      keep(answer)
+      return answer
+    })
+    .finally(() => (summaryRead = null))
+  return summaryRead
+}
+
+/** «Entregar turno» (crm.handover.prepare) for this scope: one read at a time, kept for the sheet's next open. */
+export function loadHoyHandover(scope) {
+  handoverRead ||= call('crm.api.handover.prepare')
+    .then((answer) => {
+      handoverKept = { scope, answer, at: Date.now() }
+      return answer
+    })
+    .finally(() => (handoverRead = null))
+  return handoverRead
+}
+
+/** The handover sheet's last answer for this scope ({ answer, at }), or null. */
+export function keptHandover(scope) {
+  return handoverKept?.scope === scope ? handoverKept : null
+}
+
 // A resync this soon after a read started finds nothing that read did not.
 // The socket's first connect lands several seconds after the page read on a
 // slow phone; a change inside that window reaches the page with its next live

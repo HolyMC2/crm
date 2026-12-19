@@ -144,12 +144,19 @@
             >
           </li>
         </ul>
-        <div class="mt-3 flex justify-end">
+        <div class="mt-3 flex items-center justify-end gap-3">
+          <p
+            v-if="turnoProblem"
+            role="alert"
+            class="min-w-0 flex-1 text-sm text-ink-red-7"
+            data-testid="hoy-turno-problema"
+          >
+            {{ turnoProblem }}
+          </p>
           <Button
             :variant="trial ? 'subtle' : 'solid'"
-            class="min-h-11"
+            class="min-h-11 shrink-0"
             :label="__('Got it')"
-            :loading="busy.has('turno')"
             data-testid="hoy-turno-enterado"
             @click="acknowledgeHandover"
           />
@@ -1003,13 +1010,17 @@
     <MorningSheet
       v-if="morningMounted"
       :open="morningOpen"
+      :time-zone="timeZone"
       @close="morningOpen = false"
     />
     <HandoverSheet
       v-if="handoverOpen || handoverMounted"
       :open="handoverOpen"
-      @close="handoverOpen = false"
-      @done="refresh({ quiet: true })"
+      :giving="Boolean(giving)"
+      :refused="handoverRefused"
+      :last="giving || data?.turno?.last || null"
+      @close="closeHandover"
+      @give="giveHandover"
       @changed="sectionChanged"
     />
     <CompleteDialog
@@ -1068,10 +1079,12 @@ import { hojaOf } from '@/components/primeros/primerosPasos'
 import { currentScope, shellBoot } from '@/composables/muelleShell'
 import {
   FRESH_READ_DOCTYPES,
+  HANDOVER_FRESH_MS,
   HOY_HOME,
   LIVE_DOCTYPES,
   RESYNC_FRESH_MS,
   SALES_DOCTYPES,
+  SUMMARY_FRESH_MS,
   accesos,
   agendaPlan,
   continuarCards,
@@ -1088,10 +1101,13 @@ import {
   greeting,
   hoyLive,
   hoyPliegue,
+  keptHandover,
   loadHoy,
   loadHoyAvisos,
   loadHoyContinuar,
+  loadHoyHandover,
   loadHoySales,
+  loadHoySummary,
   runSourceAction,
   runSourceLater,
   salesToday,
@@ -1112,8 +1128,16 @@ import {
 } from '@/composables/useAvisos'
 import { rowKey } from '@/composables/usePendientes'
 import { useAsignar, useOwnEcho, useParaAhora } from '@/composables/useHoyTaps'
-import { errorText } from '@/utils/errorText'
-import { readCachedHoy, writeCachedHoy } from '@/utils/hoyCache'
+import { errorText, httpStatus } from '@/utils/errorText'
+import {
+  readCachedHoy,
+  readCachedSummary,
+  writeCachedHoy,
+  writeCachedSummary,
+} from '@/utils/hoyCache'
+import { whenIdle } from '@/utils/idleWarm'
+import { tenantLocale } from '@/utils/tenantFormat'
+import { newRequestId, useTapWrites } from '@/composables/useTapWrites'
 import { takeCarriedHoy, takeHoyContinuar } from '@/utils/hoyPrefetch'
 import { useLiveWatch } from '@/vendor/muelle-shell/live-sync/vue'
 import { afterWholeDictionary } from '@/utils/translationsReady'
@@ -1328,9 +1352,10 @@ function openOutcome(row) {
 }
 
 // «Resumen de ayer»: loads on its first open; the morning notice opens it with ?resumen=1.
-const MorningSheet = defineAsyncComponent(
-  afterWholeDictionary(() => import('@/components/hoy/MorningSheet.vue')),
+const loadMorningSheet = afterWholeDictionary(
+  () => import('@/components/hoy/MorningSheet.vue'),
 )
+const MorningSheet = defineAsyncComponent(loadMorningSheet)
 const morningOpen = ref(false)
 const morningMounted = ref(false)
 function openMorning() {
@@ -1349,34 +1374,167 @@ watch(() => route.query.resumen, followMorning)
 onMounted(followMorning)
 
 // «Entrega de turno»: the sheet loads on its first open, not with the page.
-const HandoverSheet = defineAsyncComponent(
-  afterWholeDictionary(() => import('@/components/hoy/HandoverSheet.vue')),
+const loadHandoverSheet = afterWholeDictionary(
+  () => import('@/components/hoy/HandoverSheet.vue'),
 )
+const HandoverSheet = defineAsyncComponent(loadHandoverSheet)
 const handoverOpen = ref(false)
 const handoverMounted = ref(false)
 watch(handoverOpen, (open) => open && (handoverMounted.value = true))
-const handover = computed(() => data.value?.turno?.pending || null)
+
+// Both sheets open filled: once the day is on screen, the browser's next idle
+// moment loads each sheet and reads what it shows (a read the sheet shares if
+// it opens first).
+let sheetsWarm = false
+function warmSheets() {
+  if (sheetsWarm) return
+  sheetsWarm = true
+  whenIdle(() => {
+    const scope = currentScope()
+    if (data.value?.resumen?.available) {
+      loadMorningSheet().catch(() => {})
+      const kept = readCachedSummary(scope, timeZone.value)
+      if (!kept || Date.now() - kept.at >= SUMMARY_FRESH_MS)
+        loadHoySummary((answer) => writeCachedSummary(scope, answer)).catch(
+          () => {},
+        )
+    }
+    if (data.value?.turno?.available) {
+      loadHandoverSheet().catch(() => {})
+      const kept = keptHandover(scope)
+      if (!kept || Date.now() - kept.at >= HANDOVER_FRESH_MS)
+        loadHoyHandover(scope).catch(() => {})
+    }
+  })
+}
+
+// «Entregar turno» and «Enterado» answer at the tap; their writes queue, each
+// answer carries the «Turno» section, and nothing else is read.
+const turnoWrites = useTapWrites()
+let turnoGone = false
+onBeforeUnmount(() => (turnoGone = true))
+// The handover saved from this page a moment ago, until the server's answer.
+const giving = ref(null)
+// A refused handover: the sheet opens again with it ({ note, problem }).
+const handoverRefused = ref(null)
+// A handover sent again as typed after a lost answer goes with its first request id.
+let handoverAgain = null
+// The handovers this person said «Enterado» to here: off the screen at the tap.
+const acknowledged = reactive(new Set())
+const turnoProblem = ref('')
+const handover = computed(() => {
+  const pending = data.value?.turno?.pending
+  return pending && !acknowledged.has(pending.name) ? pending : null
+})
 // The handover tile's one meta line: when the last one was given.
 const lastHandoverText = computed(() => {
-  const when = data.value?.turno?.last?.when
+  const when = (giving.value || data.value?.turno?.last)?.when
   return when ? __('Last: {0}', [when], 'Handover') : ''
 })
-async function acknowledgeHandover() {
-  const name = handover.value?.name
-  if (!name || busy.has('turno')) return
-  busy.add('turno')
+function patchTurno(turno) {
+  if (!data.value || !turno) return
+  data.value = { ...data.value, turno }
+  keepDay()
+}
+/** «HH:MM» now in the shop's time zone, as the server writes a handover's time. */
+function clockNow() {
   try {
-    await call('crm.api.handover.acknowledge', { name })
-    data.value = {
-      ...data.value,
-      turno: { ...data.value.turno, pending: null },
-    }
-    refresh({ quiet: true })
-  } catch (error) {
-    toast.error(errorText(error, __('The handover was not saved. Try again.')))
-  } finally {
-    busy.delete('turno')
+    const parts = new Intl.DateTimeFormat(tenantLocale(), {
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+      numberingSystem: 'latn',
+      timeZone: timeZone.value || undefined,
+    }).formatToParts(new Date())
+    const part = (type) => parts.find((p) => p.type === type)?.value || ''
+    return `${part('hour')}:${part('minute')}`
+  } catch {
+    return ''
   }
+}
+// Only a lost answer may have saved: no answer at all, or the server's own fault.
+const answerLost = (error) => {
+  const status = httpStatus(error)
+  return !status || status >= 500
+}
+/** A write that lost its answer goes once more, the same request: the server tells whether it was kept. */
+async function sendTurno(method, args) {
+  try {
+    return await call(method, args)
+  } catch (error) {
+    if (!answerLost(error)) throw error
+    return call(method, args)
+  }
+}
+function closeHandover() {
+  handoverOpen.value = false
+  handoverRefused.value = null
+}
+function giveHandover(note) {
+  const same = handoverAgain?.note === note ? handoverAgain : null
+  handoverAgain = null
+  const request_id = same?.request_id || newRequestId()
+  giving.value = {
+    by: data.value?.user || '',
+    by_name: data.value?.full_name || shellBoot.value?.user?.full_name || '',
+    when: __('today at {0}', [clockNow()]),
+  }
+  closeHandover()
+  return turnoWrites.run(
+    async () => {
+      try {
+        const answer = await sendTurno('crm.api.handover.hand_over', {
+          note,
+          request_id,
+        })
+        // The live echo of the note this page wrote reads nothing.
+        echo.begin(answer?.last?.name)
+        echo.end(answer?.last?.name)
+        patchTurno(
+          answer?.turno ||
+            (answer?.last && { ...data.value?.turno, last: answer.last }),
+        )
+        toast.success(answer?.message || __('Saved.'))
+      } catch (error) {
+        if (answerLost(error)) handoverAgain = { note, request_id }
+        const problem = errorText(
+          error,
+          __('The handover was not saved. Try again.'),
+        )
+        if (turnoGone) return toast.error(problem)
+        handoverRefused.value = { note, problem }
+        handoverOpen.value = true
+      } finally {
+        giving.value = null
+      }
+    },
+    { settle: false },
+  )
+}
+function acknowledgeHandover() {
+  const name = handover.value?.name
+  if (!name) return
+  acknowledged.add(name)
+  turnoProblem.value = ''
+  return turnoWrites.run(
+    async () => {
+      try {
+        const answer = await sendTurno('crm.api.handover.acknowledge', {
+          name,
+        })
+        patchTurno(answer?.turno)
+      } catch (error) {
+        // A handover that no longer exists has nothing left to see.
+        if (httpStatus(error) === 404) return
+        acknowledged.delete(name)
+        turnoProblem.value = errorText(
+          error,
+          __('The handover was not saved. Try again.'),
+        )
+      }
+    },
+    { settle: false },
+  )
 }
 
 // «Primeros pasos»: the owner's first-hour steps finish here instead of the
@@ -1643,6 +1801,7 @@ async function refresh({
     }
     answered = request
     writeCachedHoy(currentScope(), data.value)
+    warmSheets()
     // The day carries «Continuar» when its copy is kept, or from a doco older than its read.
     if (answer && 'continuar' in answer) {
       continuarRequest++

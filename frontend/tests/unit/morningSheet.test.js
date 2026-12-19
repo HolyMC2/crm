@@ -1,8 +1,23 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { createApp, h, nextTick } from 'vue'
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
+import { createApp, h, nextTick, reactive } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import MorningSheet from '@/components/hoy/MorningSheet.vue'
 import HandoverSheet from '@/components/hoy/HandoverSheet.vue'
+import { currentScope } from '@/composables/muelleShell'
+import { loadHoyHandover } from '@/composables/useHoy'
+import {
+  HOY_CACHE_PREFIX,
+  readCachedSummary,
+  writeCachedSummary,
+} from '@/utils/hoyCache'
 import { useStubs } from './helpers/mockSwitch.js'
 
 const state = vi.hoisted(() => ({ call: vi.fn() }))
@@ -165,27 +180,41 @@ describe('morningSheet', () => {
     }
   }
 
-  async function mount(summary = SUMMARY) {
-    state.call.mockResolvedValueOnce(JSON.parse(JSON.stringify(summary)))
+  // Opens the sheet with the server's answer `summary` (null: no read answered);
+  // `settle` false returns at the first render.
+  async function mount(summary = SUMMARY, { settle = true, ...props } = {}) {
+    if (summary)
+      state.call.mockResolvedValueOnce(JSON.parse(JSON.stringify(summary)))
     host = document.createElement('div')
     document.body.appendChild(host)
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [{ path: '/:all(.*)', component: { render: () => null } }],
     })
-    app = createApp({ render: () => h(MorningSheet, { open: true }) })
+    app = createApp({
+      render: () => h(MorningSheet, { open: true, timeZone: 'UTC', ...props }),
+    })
     app.config.globalProperties.__ = globalThis.__
     app.use(router)
     app.mount(host)
-    await flush()
+    if (settle) await flush()
   }
 
   const $ = (sel) => host.querySelector(sel)
+  // The shop's yesterday (the sheet is told the shop is on UTC).
+  const yesterday = () =>
+    new Date(Date.now() - 24 * 3600 * 1000).toISOString().slice(0, 10)
+  const keepCopy = (answer, age = 0) =>
+    localStorage.setItem(
+      `${HOY_CACHE_PREFIX}resumen:v1:${currentScope()}`,
+      JSON.stringify({ at: Date.now() - age, answer }),
+    )
 
   afterEach(() => {
     app?.unmount()
     host?.parentNode?.removeChild(host)
     state.call.mockReset()
+    localStorage.clear()
   })
 
   describe('Resumen de ayer', () => {
@@ -232,6 +261,53 @@ describe('morningSheet', () => {
       expect($('[data-morning-hour]')).toBeNull()
     })
 
+    it('opens filled from the device’s copy of the day, with no read of its own', async () => {
+      writeCachedSummary(currentScope(), { ...SUMMARY, day: yesterday() })
+      await mount(null, { settle: false })
+      expect($('[data-morning="ventas"]').textContent).toContain('$12,400')
+      expect($('[role="status"]')).toBeNull()
+      await flush()
+      expect(state.call).not.toHaveBeenCalled()
+    })
+
+    it('an older copy shows at once and is read again behind it; a failed read keeps it and says so', async () => {
+      keepCopy({ ...SUMMARY, day: yesterday() }, 20 * 60 * 1000)
+      state.call.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      await mount(null, { settle: false })
+      expect($('[data-morning="ventas"]')).toBeTruthy()
+      await flush()
+      expect(state.call).toHaveBeenCalledWith('crm.api.morning.summary')
+      expect($('[data-morning="ventas"]').textContent).toContain('$12,400')
+      expect($('[role="alert"]').textContent).toBe(
+        'The summary could not refresh. Try again.',
+      )
+    })
+
+    it('a copy of another day waits for the read', async () => {
+      keepCopy({ ...SUMMARY, day: '2020-01-01' })
+      await mount({ ...SUMMARY, day: yesterday() }, { settle: false })
+      expect($('[role="status"]')).toBeTruthy()
+      expect($('[data-morning="ventas"]')).toBeNull()
+      await flush()
+      expect($('[data-morning="ventas"]')).toBeTruthy()
+      // The answer is the device's copy for the rest of the day.
+      expect(readCachedSummary(currentScope(), 'UTC').answer.rows).toHaveLength(
+        3,
+      )
+    })
+
+    it('a saved setting stays in the device’s copy', async () => {
+      await mount({ ...SUMMARY, day: yesterday() })
+      state.call.mockResolvedValueOnce({
+        settings: { ...SUMMARY.settings, morning_hour: 7 },
+      })
+      $('[data-morning-hour] [data-segment="7"]').click()
+      await flush()
+      expect(
+        readCachedSummary(currentScope(), 'UTC').answer.settings.morning_hour,
+      ).toBe(7)
+    })
+
     it('has no setting for someone who may not change it', async () => {
       await mount({
         ...SUMMARY,
@@ -267,7 +343,8 @@ describe('handoverSheet', () => {
     last: { name: 'n1', by_name: 'Tere', when: 'ayer a las 21:05' },
   }
 
-  let app, root, events
+  let app, root, events, props
+  let scopes = 0
 
   const flush = async () => {
     for (let i = 0; i < 6; i++) {
@@ -276,11 +353,13 @@ describe('handoverSheet', () => {
     }
   }
 
-  async function mount(prepare = PREPARE) {
-    state2.call.mockResolvedValueOnce(prepare)
+  // Opens the sheet with the server's answer `prepare` (null: no read answered).
+  async function mount(prepare = PREPARE, extra = {}, { settle = true } = {}) {
+    if (prepare) state2.call.mockResolvedValueOnce(prepare)
     root = document.createElement('div')
     document.body.appendChild(root)
-    events = { done: vi.fn(), close: vi.fn(), changed: vi.fn() }
+    events = { give: vi.fn(), close: vi.fn(), changed: vi.fn() }
+    props = reactive({ open: true, ...extra })
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [{ path: '/:all(.*)', component: { render: () => null } }],
@@ -288,8 +367,8 @@ describe('handoverSheet', () => {
     app = createApp({
       render: () =>
         h(HandoverSheet, {
-          open: true,
-          onDone: events.done,
+          ...props,
+          onGive: events.give,
           onClose: events.close,
           onChanged: events.changed,
         }),
@@ -297,16 +376,19 @@ describe('handoverSheet', () => {
     app.config.globalProperties.__ = globalThis.__
     app.use(router)
     app.mount(root)
-    await flush()
+    if (settle) await flush()
   }
 
   const $ = (sel) => root.querySelector(sel)
 
+  // Each case is another person on the device: Hoy's kept read is per scope.
+  beforeEach(() => (window.shell_scope = `caso-${++scopes}`))
   afterEach(() => {
     app?.unmount()
     root?.remove()
     state2.call.mockReset()
     state2.toast.mockReset()
+    delete window.shell_scope
   })
 
   describe('Entregar turno', () => {
@@ -338,34 +420,28 @@ describe('handoverSheet', () => {
       )
     })
 
-    it('hands over with the note in one tap', async () => {
+    it('gives the note to Hoy at the tap and writes nothing itself', async () => {
       await mount()
       const note = $('[data-handover-note]')
-      note.value = 'El proveedor viene a las 11'
+      note.value = '  El proveedor viene a las 11 '
       note.dispatchEvent(new Event('input'))
-      state2.call.mockResolvedValueOnce({ message: 'Turno entregado.' })
+      await nextTick()
       $('[data-handover-give]').click()
       await flush()
-      expect(state2.call).toHaveBeenLastCalledWith(
-        'crm.api.handover.hand_over',
-        {
-          note: 'El proveedor viene a las 11',
-        },
-      )
-      expect(state2.toast).toHaveBeenCalledWith('Turno entregado.')
-      expect(events.done).toHaveBeenCalled()
-      expect(events.close).toHaveBeenCalled()
+      expect(events.give).toHaveBeenCalledWith('El proveedor viene a las 11')
+      expect($('[data-handover-note]').value).toBe('')
+      expect(
+        state2.call.mock.calls.filter(([m]) => m.endsWith('.hand_over')),
+      ).toEqual([])
     })
 
-    it('shows a refusal beside the pinned button and keeps the note for another tap', async () => {
-      await mount()
-      const note = $('[data-handover-note]')
-      note.value = 'Falta cobrar RO-00706'
-      note.dispatchEvent(new Event('input'))
-      state2.call.mockRejectedValueOnce({
-        messages: ['Close the register before handing over.'],
-      })
-      $('[data-handover-give]').click()
+    it('a refused handover opens again as typed, the reason beside the pinned button', async () => {
+      await mount(PREPARE, { open: false })
+      props.refused = {
+        note: 'Falta cobrar RO-00706',
+        problem: 'Close the register before handing over.',
+      }
+      props.open = true
       await flush()
       const problem = $('[data-actions] [data-handover-problem]')
       expect(problem.getAttribute('role')).toBe('alert')
@@ -374,12 +450,51 @@ describe('handoverSheet', () => {
       )
       expect($('[data-body] [data-handover-problem]')).toBeNull()
       expect($('[data-handover-note]').value).toBe('Falta cobrar RO-00706')
-      expect(events.close).not.toHaveBeenCalled()
-      state2.call.mockResolvedValueOnce({ message: 'Turno entregado.' })
       $('[data-handover-give]').click()
-      await flush()
+      await nextTick()
+      expect(events.give).toHaveBeenCalledWith('Falta cobrar RO-00706')
       expect($('[data-handover-problem]')).toBeNull()
-      expect(events.close).toHaveBeenCalled()
+    })
+
+    it('a handover on its way takes no second one', async () => {
+      await mount(PREPARE, { giving: true })
+      $('[data-handover-give]').click()
+      await nextTick()
+      expect(events.give).not.toHaveBeenCalled()
+    })
+
+    it('opens filled from what Hoy read at idle, with no read of its own', async () => {
+      state2.call.mockResolvedValueOnce(PREPARE)
+      await loadHoyHandover(currentScope())
+      state2.call.mockReset()
+      await mount(null, {}, { settle: false })
+      expect(
+        $('[data-handover-section="taller_prometidos"]').textContent,
+      ).toContain('iPhone 12')
+      await flush()
+      expect(state2.call).not.toHaveBeenCalled()
+    })
+
+    it('an older read paints at once and is read again behind it', async () => {
+      state2.call.mockResolvedValueOnce(PREPARE)
+      const then = vi.spyOn(Date, 'now').mockReturnValue(Date.now() - 60_000)
+      await loadHoyHandover(currentScope())
+      then.mockRestore()
+      state2.call.mockReset()
+      await mount({ ...PREPARE, sections: [] }, {}, { settle: false })
+      expect($('[data-handover-section="taller_prometidos"]')).toBeTruthy()
+      await flush()
+      expect(state2.call).toHaveBeenCalledWith('crm.api.handover.prepare')
+      expect($('[data-handover-clear]')).toBeTruthy()
+    })
+
+    it('the last handover is the one Hoy knows, the one just given included', async () => {
+      await mount(PREPARE, {
+        last: { name: 'n2', by_name: 'Ana', when: 'today at 21:05' },
+      })
+      expect($('[data-handover-last]').textContent).toBe(
+        'Last handover: Ana, today at 21:05',
+      )
     })
 
     it('says so when nothing stays open', async () => {

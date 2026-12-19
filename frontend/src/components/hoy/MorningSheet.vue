@@ -115,15 +115,27 @@ import { call } from 'frappe-ui'
 import { BottomSheet, Segmented } from '@/components/ui'
 import AjustesSwitch from '@/components/ajustes/AjustesSwitch.vue'
 import { errorText } from '@/utils/errorText'
-import { withReturn } from '@/composables/useHoy'
+import { readCachedSummary, writeCachedSummary } from '@/utils/hoyCache'
+import { currentScope } from '@/composables/muelleShell'
+import {
+  SUMMARY_FRESH_MS,
+  loadHoySummary,
+  withReturn,
+} from '@/composables/useHoy'
 
-const props = defineProps({ open: { type: Boolean, default: false } })
+const props = defineProps({
+  open: { type: Boolean, default: false },
+  // The shop's time zone: whose yesterday the device's copy must be.
+  timeZone: { type: String, default: '' },
+})
 const emit = defineEmits(['close'])
 
 const API = 'crm.api.morning.'
 const state = ref(null)
 const problem = ref('')
 const busy = ref(false)
+// Settings saved since a read left: its answer keeps the ones on screen.
+let saves = 0
 
 const hourOptions = computed(() =>
   (state.value?.settings?.hours || []).map((hour) => ({
@@ -138,16 +150,27 @@ function linkOf(row) {
   return {}
 }
 
+// The device's copy paints at once; an older one is read again behind it, and
+// a read that fails leaves it on screen and says so.
 async function read() {
-  state.value = null
   problem.value = ''
+  const scope = currentScope()
+  const kept = readCachedSummary(scope, props.timeZone)
+  state.value = kept?.answer || null
+  if (kept && Date.now() - kept.at < SUMMARY_FRESH_MS) return
+  const from = saves
   try {
-    state.value = await call(API + 'summary')
-  } catch (error) {
-    problem.value = errorText(
-      error,
-      __('The summary could not open. Try again.'),
+    const answer = await loadHoySummary((fresh) =>
+      writeCachedSummary(scope, fresh),
     )
+    state.value =
+      from === saves || !state.value
+        ? answer
+        : { ...answer, settings: state.value.settings }
+  } catch (error) {
+    problem.value = state.value
+      ? errorText(error, __('The summary could not refresh. Try again.'))
+      : errorText(error, __('The summary could not open. Try again.'))
   }
 }
 watch(
@@ -158,12 +181,14 @@ watch(
 
 async function save(changes) {
   const before = { ...state.value.settings }
+  saves++
   state.value = { ...state.value, settings: { ...before, ...changes } }
   busy.value = true
   problem.value = ''
   try {
     const answer = await call(API + 'save_settings', { changes })
     state.value = { ...state.value, settings: answer.settings }
+    writeCachedSummary(currentScope(), state.value)
   } catch (error) {
     state.value = { ...state.value, settings: before }
     problem.value = errorText(

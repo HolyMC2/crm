@@ -81,11 +81,7 @@
             maxlength="1000"
             data-handover-note
           />
-          <p
-            v-if="state.last"
-            class="text-sm text-ink-gray-6"
-            data-handover-last
-          >
+          <p v-if="lastText" class="text-sm text-ink-gray-6" data-handover-last>
             {{ lastText }}
           </p>
         </template>
@@ -124,7 +120,7 @@
       <Button
         variant="solid"
         class="min-h-11 w-full"
-        :loading="busy"
+        :loading="giving"
         :label="__('Hand over the shift')"
         data-handover-give
         @click="give"
@@ -135,16 +131,28 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { Button, call, toast } from 'frappe-ui'
+import { Button, call } from 'frappe-ui'
 import { BottomSheet, Field } from '@/components/ui'
 import AjustesSwitch from '@/components/ajustes/AjustesSwitch.vue'
 import { errorText } from '@/utils/errorText'
-import { HOY_HOME } from '@/composables/useHoy'
+import { currentScope } from '@/composables/muelleShell'
+import {
+  HANDOVER_FRESH_MS,
+  HOY_HOME,
+  keptHandover,
+  loadHoyHandover,
+} from '@/composables/useHoy'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
+  // A handover still on its way: the button waits for it.
+  giving: { type: Boolean, default: false },
+  // A refused handover opens the sheet again as typed ({ note, problem }).
+  refused: { type: Object, default: null },
+  // The last handover as Hoy knows it, the one just given included.
+  last: { type: Object, default: undefined },
 })
-const emit = defineEmits(['close', 'done', 'changed'])
+const emit = defineEmits(['close', 'give', 'changed'])
 
 const API = 'crm.api.handover.'
 const state = ref(null)
@@ -153,7 +161,7 @@ const busy = ref(false)
 const note = ref('')
 
 const lastText = computed(() => {
-  const last = state.value?.last
+  const last = props.last === undefined ? state.value?.last : props.last
   if (!last) return ''
   return __('Last handover: {0}, {1}', [last.by_name, last.when])
 })
@@ -167,42 +175,41 @@ function linkOf(row) {
   return {}
 }
 
-async function read() {
-  state.value = null
-  problem.value = ''
+// What Hoy read at idle paints at once; an older copy is read again behind it.
+async function read({ again = false } = {}) {
+  const scope = currentScope()
+  const kept = again ? null : keptHandover(scope)
+  if (kept) state.value = kept.answer
+  if (kept && Date.now() - kept.at < HANDOVER_FRESH_MS) return
   try {
-    state.value = await call(API + 'prepare')
+    state.value = await loadHoyHandover(scope)
   } catch (error) {
-    problem.value = errorText(
-      error,
-      __('The handover could not open. Try again.'),
-    )
+    // The list on screen stays: the handover itself takes what is open when it is given.
+    if (!state.value)
+      problem.value = errorText(
+        error,
+        __('The handover could not open. Try again.'),
+      )
   }
 }
 watch(
   () => props.open,
-  (open) => open && read(),
+  (open) => {
+    if (!open) return
+    problem.value = props.refused?.problem || ''
+    if (props.refused) note.value = props.refused.note
+    read()
+  },
   { immediate: true },
 )
 
-async function give() {
-  if (busy.value) return
-  busy.value = true
+// The sheet closes at the tap: Hoy saves the handover, and a refusal opens it
+// again as typed, with the reason beside the button.
+function give() {
+  if (props.giving) return
   problem.value = ''
-  try {
-    const answer = await call(API + 'hand_over', { note: note.value.trim() })
-    toast.success(answer?.message || __('Saved.'))
-    note.value = ''
-    emit('done', answer)
-    emit('close')
-  } catch (error) {
-    problem.value = errorText(
-      error,
-      __('The handover was not saved. Try again.'),
-    )
-  } finally {
-    busy.value = false
-  }
+  emit('give', note.value.trim())
+  note.value = ''
 }
 
 async function setEnabled(value) {
@@ -213,7 +220,7 @@ async function setEnabled(value) {
   try {
     await call(API + 'save_settings', { changes: { handover: value } })
     emit('changed')
-    await read()
+    await read({ again: true })
   } catch (error) {
     state.value = { ...state.value, enabled: before }
     problem.value = errorText(

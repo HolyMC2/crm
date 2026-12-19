@@ -4092,4 +4092,277 @@ describe('hoyPage', () => {
       })
     })
   })
+
+  // «Resumen de ayer» and «Entregar turno» open filled; «Entregar turno» and
+  // «Enterado» answer at the tap, their writes queue and answer with «Turno».
+  describe('the handover and yesterday’s summary at the tap', () => {
+    const LAST = { name: 'N-0', by_name: 'Tere', when: 'yesterday at 21:05' }
+    const PREPARE = {
+      enabled: true,
+      can_change: false,
+      sections: [
+        {
+          key: 'pendientes',
+          title: 'Your pendientes still open',
+          count: 1,
+          rows: [{ title: 'Llamar a Juan' }],
+        },
+      ],
+      last: LAST,
+    }
+    const PENDING = {
+      name: 'H-1',
+      by: 'tere@example.test',
+      by_name: 'Tere',
+      when: 'today at 07:58',
+      note: 'El proveedor pasa a las 11',
+      sections: [],
+    }
+    const yesterday = () =>
+      new Date(Date.now() - 24 * 3600 * 1000).toISOString().slice(0, 10)
+    const summary = () => ({
+      day: yesterday(),
+      day_label: 'ayer',
+      rows: [
+        { key: 'ventas', title: 'Ventas de ayer', value: '$100', to: '/x' },
+      ],
+      settings: { morning: false, hours: [8], can_change: false },
+    })
+    const turnoDay = (turno, extra = {}) => ({
+      ...DAY,
+      turno: { available: true, ...turno },
+      ...extra,
+    })
+    const lostAnswer = () => new TypeError('Failed to fetch')
+    const refusal = (method, status, message) =>
+      callError(method, status, {
+        exc_type: 'ValidationError',
+        _server_messages: JSON.stringify([JSON.stringify({ message })]),
+      })
+    const sheet = () => host.querySelector('[data-handover-sheet]')
+    const tileLine = () =>
+      section('accesos').querySelector('[data-testid="hoy-turno-ultima"]')
+    const notice = () =>
+      host.querySelector('[data-testid="hoy-turno-anterior"]')
+    async function openHandover() {
+      await vi.waitFor(() =>
+        expect(
+          host.querySelector('[data-testid="hoy-entregar-turno"]'),
+        ).toBeTruthy(),
+      )
+      // The idle read is in before the tap.
+      await vi.waitFor(() =>
+        expect(calls('crm.api.handover.prepare')).toHaveLength(1),
+      )
+      await new Promise((done) => setTimeout(done, 0))
+      host.querySelector('[data-testid="hoy-entregar-turno"]').click()
+      await vi.waitFor(() => expect(sheet()).toBeTruthy())
+    }
+    async function give(text) {
+      const note = sheet().querySelector('[data-handover-note]')
+      note.value = text
+      note.dispatchEvent(new Event('input'))
+      await nextTick()
+      host.querySelector('[data-handover-give]').click()
+      await nextTick()
+    }
+
+    let scopes = 0
+    beforeEach(() => {
+      window.shell_scope = `turno-${++scopes}`
+      for (const fn of Object.values(page.toast)) fn.mockReset()
+    })
+    afterEach(() => delete window.shell_scope)
+
+    it('reads both sheets at idle once the day is on screen, so they open filled', async () => {
+      serve({
+        'crm.api.hoy.page': turnoDay(
+          { last: LAST },
+          { resumen: { available: true } },
+        ),
+        'crm.api.hoy.continuar': { continuar: CONTINUAR },
+        'crm.api.morning.summary': summary,
+        'crm.api.handover.prepare': PREPARE,
+      })
+      await mount()
+      await vi.waitFor(() => {
+        expect(calls('crm.api.morning.summary')).toHaveLength(1)
+        expect(calls('crm.api.handover.prepare')).toHaveLength(1)
+      })
+      await new Promise((done) => setTimeout(done, 0))
+      host.querySelector('[data-testid="hoy-ver-resumen"]').click()
+      await vi.waitFor(() =>
+        expect(host.querySelector('[data-morning="ventas"]')).toBeTruthy(),
+      )
+      host.querySelector('[data-testid="hoy-entregar-turno"]').click()
+      await vi.waitFor(() =>
+        expect(sheet().textContent).toContain('Llamar a Juan'),
+      )
+      // Neither sheet read again.
+      expect(calls('crm.api.morning.summary')).toHaveLength(1)
+      expect(calls('crm.api.handover.prepare')).toHaveLength(1)
+    })
+
+    it('«Entregar turno» closes at the tap and the tile says it at once; its answer reads nothing more', async () => {
+      const given = deferred()
+      serve({
+        'crm.api.hoy.page': turnoDay({ last: LAST }),
+        'crm.api.hoy.continuar': { continuar: CONTINUAR },
+        'crm.api.handover.prepare': PREPARE,
+        'crm.api.handover.hand_over': () => given.promise,
+      })
+      await mount()
+      await openHandover()
+      expect(tileLine().textContent).toBe('Last: yesterday at 21:05')
+      const reads = calls('crm.api.hoy.page').length
+      await give('El proveedor viene a las 11')
+      expect(sheet()).toBeNull()
+      expect(tileLine().textContent).toMatch(/^Last: today at \d\d:\d\d$/)
+      const [[, args]] = calls('crm.api.handover.hand_over')
+      expect(args.note).toBe('El proveedor viene a las 11')
+      expect(args.request_id).toBeTruthy()
+      const last = { name: 'N-1', by_name: 'Ana', when: 'today at 21:30' }
+      given.resolve({
+        message: 'Shift handed over.',
+        last,
+        turno: { available: true, pending: null, last },
+      })
+      await vi.waitFor(() =>
+        expect(page.toast.success).toHaveBeenCalledWith('Shift handed over.'),
+      )
+      expect(tileLine().textContent).toBe('Last: today at 21:30')
+      expect(calls('crm.api.hoy.page')).toHaveLength(reads)
+    })
+
+    it('a refused handover opens the sheet again as typed, the reason beside its button, and the tile as it was', async () => {
+      serve({
+        'crm.api.hoy.page': turnoDay({ last: LAST }),
+        'crm.api.hoy.continuar': { continuar: CONTINUAR },
+        'crm.api.handover.prepare': PREPARE,
+        'crm.api.handover.hand_over': () =>
+          Promise.reject(
+            refusal(
+              'crm.api.handover.hand_over',
+              417,
+              'The shift handover is off in this shop.',
+            ),
+          ),
+      })
+      await mount()
+      await openHandover()
+      await give('Falta cobrar RO-00706')
+      await vi.waitFor(() => expect(sheet()).toBeTruthy())
+      expect(
+        host.querySelector('footer [data-handover-problem]').textContent,
+      ).toContain('The shift handover is off in this shop.')
+      expect(sheet().querySelector('[data-handover-note]').value).toBe(
+        'Falta cobrar RO-00706',
+      )
+      expect(tileLine().textContent).toBe('Last: yesterday at 21:05')
+      // A refusal is not sent again by itself.
+      expect(calls('crm.api.handover.hand_over')).toHaveLength(1)
+    })
+
+    it('a lost answer goes once more as the same request, so it never writes two notes', async () => {
+      let tries = 0
+      const last = { name: 'N-1', by_name: 'Ana', when: 'today at 21:30' }
+      serve({
+        'crm.api.hoy.page': turnoDay({ last: LAST }),
+        'crm.api.hoy.continuar': { continuar: CONTINUAR },
+        'crm.api.handover.prepare': PREPARE,
+        'crm.api.handover.hand_over': () =>
+          ++tries === 1
+            ? Promise.reject(lostAnswer())
+            : {
+                message: 'Shift handed over.',
+                last,
+                turno: { available: true, last },
+              },
+      })
+      await mount()
+      await openHandover()
+      await give('Nota')
+      await vi.waitFor(() =>
+        expect(calls('crm.api.handover.hand_over')).toHaveLength(2),
+      )
+      const [[, first], [, second]] = calls('crm.api.handover.hand_over')
+      expect(second.request_id).toBe(first.request_id)
+      await vi.waitFor(() =>
+        expect(tileLine().textContent).toBe('Last: today at 21:30'),
+      )
+      expect(sheet()).toBeNull()
+    })
+
+    it('«Enterado» takes the notice off at the tap; its answer reads nothing more', async () => {
+      const seen = deferred()
+      serve({
+        'crm.api.hoy.page': turnoDay({ pending: PENDING, last: LAST }),
+        'crm.api.hoy.continuar': { continuar: CONTINUAR },
+        'crm.api.handover.prepare': PREPARE,
+        'crm.api.handover.acknowledge': () => seen.promise,
+      })
+      await mount()
+      await vi.waitFor(() => expect(notice()).toBeTruthy())
+      const reads = calls('crm.api.hoy.page').length
+      host.querySelector('[data-testid="hoy-turno-enterado"]').click()
+      await nextTick()
+      expect(notice()).toBeNull()
+      expect(calls('crm.api.handover.acknowledge')).toEqual([
+        ['crm.api.handover.acknowledge', { name: 'H-1' }],
+      ])
+      seen.resolve({
+        seen: true,
+        turno: { available: true, pending: null, last: LAST },
+      })
+      await new Promise((done) => setTimeout(done, 0))
+      expect(notice()).toBeNull()
+      expect(calls('crm.api.hoy.page')).toHaveLength(reads)
+      expect(calls('crm.api.hoy.continuar')).toHaveLength(1)
+    })
+
+    it('a refused «Enterado» brings the notice back with the reason beside its button', async () => {
+      serve({
+        'crm.api.hoy.page': turnoDay({ pending: PENDING }),
+        'crm.api.hoy.continuar': { continuar: CONTINUAR },
+        'crm.api.handover.prepare': PREPARE,
+        'crm.api.handover.acknowledge': () => Promise.reject(lostAnswer()),
+      })
+      await mount()
+      await vi.waitFor(() => expect(notice()).toBeTruthy())
+      host.querySelector('[data-testid="hoy-turno-enterado"]').click()
+      await nextTick()
+      expect(notice()).toBeNull()
+      await vi.waitFor(() => expect(notice()).toBeTruthy())
+      // A lost answer was tried once more before it was put back.
+      expect(calls('crm.api.handover.acknowledge')).toHaveLength(2)
+      expect(
+        notice().querySelector('[data-testid="hoy-turno-problema"]')
+          .textContent,
+      ).toContain('The handover was not saved. Try again.')
+    })
+
+    it('a handover that no longer exists stays off', async () => {
+      serve({
+        'crm.api.hoy.page': turnoDay({ pending: PENDING }),
+        'crm.api.hoy.continuar': { continuar: CONTINUAR },
+        'crm.api.handover.prepare': PREPARE,
+        'crm.api.handover.acknowledge': () =>
+          Promise.reject(
+            refusal(
+              'crm.api.handover.acknowledge',
+              404,
+              'This handover no longer exists.',
+            ),
+          ),
+      })
+      await mount()
+      await vi.waitFor(() => expect(notice()).toBeTruthy())
+      host.querySelector('[data-testid="hoy-turno-enterado"]').click()
+      await vi.waitFor(() =>
+        expect(calls('crm.api.handover.acknowledge')).toHaveLength(1),
+      )
+      await new Promise((done) => setTimeout(done, 0))
+      expect(notice()).toBeNull()
+    })
+  })
 })
