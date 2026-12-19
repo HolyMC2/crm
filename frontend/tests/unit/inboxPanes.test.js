@@ -115,9 +115,11 @@ vi.mock('@/composables/inbox', async (importOriginal) =>
         }
       },
       resolveSheet: () => ({
+        forgetResolvePreview: (...a) => inbox2.forgetResolvePreview(...a),
         keptPreview: (...a) => inbox2.keptPreview(...a),
         readResolvePreview: (...a) => inbox2.readResolvePreview(...a),
         resolveConversation: (...a) => inbox2.resolveConversation(...a),
+        resolveRequested: (...a) => inbox2.resolveRequested(...a),
       }),
     },
     importOriginal,
@@ -131,9 +133,11 @@ let ids = 0
 vi.mock('@/composables/useCompras', () => ({ requestId: () => `req-${++ids}` }))
 
 const inbox2 = {
+  forgetResolvePreview: vi.fn(),
   keptPreview: vi.fn(),
   readResolvePreview: vi.fn(),
   resolveConversation: vi.fn(),
+  resolveRequested: vi.fn(),
 }
 
 vi.mock('frappe-ui', async () => {
@@ -281,9 +285,7 @@ describe('resolveSheet', () => {
 
   beforeEach(() => {
     push.mockReset()
-    inbox2.keptPreview.mockReset()
-    inbox2.readResolvePreview.mockReset()
-    inbox2.resolveConversation.mockReset()
+    for (const fn of Object.values(inbox2)) fn.mockReset()
   })
 
   async function mount(events, { startOpen = false } = {}) {
@@ -300,7 +302,6 @@ describe('resolveSheet', () => {
           name: 'D-1',
           next: 'queue',
           onResolved: (out) => events.push(['resolved', out]),
-          onShowMessage: () => events.push(['show-message']),
           onReply: () => events.push(['reply']),
         }),
     })
@@ -378,17 +379,65 @@ describe('resolveSheet', () => {
       expect(testid(el, 'resolve-confirm').disabled).toBe(false)
     })
 
-    it('opened from the URL (back from Contactos), it checks again at once', async () => {
-      inbox2.readResolvePreview.mockResolvedValue(asks)
+    it('back from a guard screen (?resolve=1), it reads again before «Resolver» can be tapped', async () => {
+      // the preview from before «Configurar» is still in memory
+      inbox2.keptPreview.mockReturnValue({
+        ask: false,
+        notice: {
+          code: 'not_ready',
+          message: 'The question is off',
+          actions: [],
+        },
+      })
+      inbox2.resolveRequested.mockReturnValue(true)
+      let answer
+      inbox2.readResolvePreview.mockReturnValue(
+        new Promise((resolve) => (answer = resolve)),
+      )
       const { el } = await mount([], { startOpen: true })
       expect(inbox2.readResolvePreview).toHaveBeenCalledWith(
         'CRM Deal',
         'D-1',
         {
-          fresh: false,
+          fresh: true,
         },
       )
+      expect(el.textContent).not.toContain('The question is off')
+      expect(el.querySelector('[role="status"]')).not.toBeNull()
+      expect(testid(el, 'resolve-confirm').disabled).toBe(true)
+      answer(asks)
+      await flush()
       expect(testid(el, 'resolve-notice').textContent).toContain('We will ask')
+      expect(testid(el, 'resolve-confirm').disabled).toBe(false)
+    })
+
+    it('a guard action that leaves forgets the preview first', async () => {
+      inbox2.readResolvePreview.mockResolvedValue({
+        ask: false,
+        notice: {
+          code: 'not_ready',
+          message: 'The question is off',
+          actions: [
+            {
+              label: 'Configure',
+              kind: 'route',
+              target: '/encuestas?setup=service',
+            },
+          ],
+        },
+      })
+      const { el, open } = await mount([])
+      testid(el, 'resolve-action-route').click()
+      await nextTick()
+      expect(inbox2.forgetResolvePreview).toHaveBeenCalledWith(
+        'CRM Deal',
+        'D-1',
+      )
+      expect(push).toHaveBeenCalledTimes(1)
+      expect(push.mock.calls[0][0]).toMatch(
+        /^\/encuestas\?setup=service&return_to=/,
+      )
+      expect(open.value).toBe(false)
     })
 
     it('with nothing in memory it says it is checking, and «Resolver» waits for the answer', async () => {

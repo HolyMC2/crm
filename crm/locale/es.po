@@ -62684,3 +62684,7 @@ msgstr "No se pudo reactivar la conversación."
 #: frontend/src/composables/inbox.js
 msgid "The customer wrote again."
 msgstr "El cliente volvió a escribir."
+
+#: frontend/src/composables/inbox.js
+msgid "{0} wrote again."
+msgstr "{0} volvió a escribir."

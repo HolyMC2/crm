@@ -456,7 +456,6 @@
       :next="nextMode"
       @resolved="onResolved"
       @reply="focusReply"
-      @show-message="showNewMessage"
     />
   </div>
 </template>
@@ -495,7 +494,6 @@ import {
   dueChip,
   goToReturn,
   headerResolveLabel,
-  reloadThread,
 } from '@/utils/atencion'
 import StageStepper from '@/components/doco/StageStepper.vue'
 import ChannelComposer from '@/components/doco/channel/ChannelComposer.vue'
@@ -638,6 +636,7 @@ function seeded(resource, params) {
     } else
       Promise.resolve(resource.submit(params))
         .then(landed)
+        // the resource keeps its error; the header paints from the list row meanwhile
         .catch(() => {})
   })
 }
@@ -884,13 +883,6 @@ function onResolved() {
   if (nextMode.value === 'queue')
     openNextToAnswer(activeDealDoctype.value, activeDeal.value)
   else if (nextMode.value === 'return') goToReturn(router, returnTo.value)
-}
-// «Ver el mensaje nuevo»: «Resolver» was refused because the customer wrote meanwhile.
-// The conversation tab with its thread reloaded to the newest message; the reply flag
-// was not cleared, so it stays in «Por responder».
-function showNewMessage() {
-  activeTab.value = 'conversation'
-  nextTick(() => reloadThread(activeDealDoctype.value, activeDeal.value))
 }
 // «Responder» from the sheet: the conversation tab, with the cursor in the composer.
 function focusReply() {

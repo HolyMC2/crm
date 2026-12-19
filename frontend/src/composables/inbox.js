@@ -21,6 +21,7 @@ import {
   useTapWrites,
 } from '@/composables/useTapWrites'
 import { formatLocaleDateTime } from '@/utils/tenantFormat'
+import { displayName } from '@/utils/display'
 import { appRouter } from '@/utils/appRouter'
 import { answerCache } from '@/utils/answerCache'
 import { pageRead } from '@/utils/recordPage'
@@ -1210,6 +1211,10 @@ export function prefetchResolvePreview(doctype, name) {
   if (!doctype || !name) return
   readResolvePreview(doctype, name).catch(() => {})
 }
+/** The worker left for a guard's screen (Contactos, Encuestas): what it said there may change. */
+export function forgetResolvePreview(doctype, name) {
+  previews.delete(convKey(doctype, name))
+}
 // A message in or out of this conversation: its preview is read again while it is open.
 function previewMoved(name) {
   for (const doctype of ['CRM Deal', 'CRM Lead']) {
@@ -1312,20 +1317,44 @@ function applyReplyCounts(counts) {
   })
 }
 
-/** «Ver el mensaje nuevo»: the conversation whose resolve was refused, open on its newest messages. */
-export function openNewMessage(doctype, name) {
+// A toast that names a customer: the sentence takes the toast's width and its action goes
+// under it, so a 305 px phone reads it in two lines (the close button keeps the first).
+const STACKED_TOAST = {
+  toast: 'flex-wrap',
+  content: 'grow basis-[calc(100%-48px)]',
+  actionButton: 'order-2',
+}
+
+/** The customer as the inbox lists them, cut to fit a toast: their name, else their number. */
+function customerOf(doctype, name) {
+  const row =
+    (replyQueue.data?.conversations || []).find(isRow(doctype, name)) ||
+    queueRows.value.find(isRow(doctype, name))
+  const who =
+    displayName(row?.contact_name, doctype, { fallback: '' }) ||
+    String(row?.mobile_no || '')
+  return who.length > 24 ? who.slice(0, 23).trimEnd() + '…' : who
+}
+
+/**
+ * «Ver el mensaje nuevo»: the conversation whose resolve was refused, open on its newest
+ * messages, walked the way the worker was walking when they tapped «Resolver».
+ */
+export function openNewMessage(doctype, name, { walking = false } = {}) {
   const router = appRouter()
   if (router && router.currentRoute.value?.name !== 'Inbox') {
     router.push({
       name: 'Inbox',
-      query: { deal: name, doctype, tab: REPLY_TAB },
+      query: { deal: name, doctype, ...(walking ? { tab: REPLY_TAB } : {}) },
     })
     return
   }
-  selectDeal(name, doctype, { fromReplyQueue: true })
+  const open = activeDeal.value === name && activeDealDoctype.value === doctype
+  selectDeal(name, doctype, { fromReplyQueue: walking })
   activeTab.value = 'conversation'
   mobileView.value = 'thread'
-  loadThread()
+  // selectDeal reads the thread of a conversation it switches to
+  if (open) loadThread()
   reloadThread(doctype, name)
 }
 
@@ -1347,6 +1376,9 @@ export function resolveConversation(doctype, name, opts = {}) {
   }
   if (opts.seen) request.seen = opts.seen
   const key = REPLY_KEY + convKey(doctype, name)
+  // a refusal may come once the worker is on the next customer: it names this one
+  const who = customerOf(doctype, name)
+  const walking = fromReplyQueue.value
   const putBack = [leaveReplyQueue(doctype, name), clearChip(doctype, name)]
   const back = () => putBack.forEach((fn) => fn())
   previews.delete(convKey(doctype, name))
@@ -1393,20 +1425,24 @@ export function resolveConversation(doctype, name, opts = {}) {
         back()
         const notice = out.notice || {}
         const step = (notice.actions || []).find((a) => a.kind === 'call')
-        // the worker has moved on: why, in a few words, beside the way back to it
+        // the worker has moved on: who and why in a few words, the way back under it
+        const wrote = who
+          ? __('{0} wrote again.', [who])
+          : __('The customer wrote again.')
         toast.error(
           notice.code === 'new_message'
-            ? __('The customer wrote again.')
+            ? wrote
             : notice.message || __('Could not resolve the conversation.'),
           {
             id: said,
             duration: 10000,
+            classes: STACKED_TOAST,
             action: {
               label:
                 step?.target === 'show_message'
                   ? step.label
                   : __('See the new message'),
-              onClick: () => openNewMessage(doctype, name),
+              onClick: () => openNewMessage(doctype, name, { walking }),
             },
           },
         )
@@ -1425,6 +1461,7 @@ export function resolveConversation(doctype, name, opts = {}) {
 // A resolve whose answer was lost three times: «Por responder» read once more says
 // whether it went in (the conversation is no longer owed an answer).
 async function resolvedMeanwhile(doctype, name) {
+  const from = tapWrites.readFrom()
   try {
     const out = await call('doco_marketing.api.inbox.get_reply_queue', {
       limit: 50,
@@ -1432,7 +1469,7 @@ async function resolvedMeanwhile(doctype, name) {
     })
     const rows = out?.conversations || []
     if (rows.some(isRow(doctype, name)) || rows.length >= 50) return false
-    replyReadFrom = tapWrites.readFrom()
+    replyReadFrom = from
     replyQueue.setData(out)
     return true
   } catch {
@@ -1603,7 +1640,8 @@ export function unsnoozeConversation(doctype, name, opts = {}) {
     name,
     request_id: opts.requestId || newRequestId(),
   }
-  const said = toast.success(__('Conversation reactivated'))
+  // «Deshacer» says nothing more: the row coming back is the answer
+  const said = undo ? undefined : toast.success(__('Conversation reactivated'))
   return tapWrites.run(
     async () => {
       try {

@@ -531,11 +531,11 @@ describe('atencion', () => {
       expect(frappe.__resources[QUEUE_URL].submit).not.toHaveBeenCalled()
     })
 
-    it('a refused resolve puts the conversation back in its place with «Ver el mensaje nuevo», which reopens it', async () => {
+    it('a refused resolve puts the conversation back in its place with who wrote and «Ver el mensaje nuevo», which reopens it', async () => {
       window.history.replaceState({}, '', '/crm/inbox?tab=por-responder')
       const reply = waiting([
-        { name: 'D-1', ref_doctype: 'CRM Deal' },
-        { name: 'L-9', ref_doctype: 'CRM Lead' },
+        { name: 'D-1', ref_doctype: 'CRM Deal', contact_name: 'María López' },
+        { name: 'L-9', ref_doctype: 'CRM Lead', contact_name: 'Juan Pérez' },
       ])
       frappe.__callState.behavior = async (method) =>
         method.endsWith('.resolve')
@@ -569,14 +569,45 @@ describe('atencion', () => {
       await done
       expect(names(reply.data.conversations)).toEqual(['D-1', 'L-9'])
       expect(reply.data.count).toBe(2)
+      // the worker is on Juan's conversation: the toast names María
       const [message, options] = frappe.toast.error.mock.calls.at(-1)
-      expect(message).toBe('The customer wrote again.')
+      expect(message).toBe('María López wrote again.')
       expect(options.id).toBe('toast-1')
       expect(options.action.label).toBe('Ver el mensaje nuevo')
+      const thread =
+        frappe.__resources['doco_marketing.api.inbox.get_communications']
+      thread.submit.mockClear()
       options.action.onClick()
       expect(inbox.activeDeal.value).toBe('D-1')
       expect(inbox.activeTab.value).toBe('conversation')
       expect(inbox.mobileView.value).toBe('thread')
+      // still walking «Por responder», with one read of the thread
+      expect(inbox.fromReplyQueue.value).toBe(true)
+      expect(thread.submit).toHaveBeenCalledTimes(1)
+    })
+
+    it('a refusal names the number when the customer has no name, and keeps a conversation opened from the list out of the walk', async () => {
+      waiting([
+        { name: 'L-4', ref_doctype: 'CRM Lead', mobile_no: '+52 669 100 0103' },
+      ])
+      frappe.__callState.behavior = async (method) =>
+        method.endsWith('.resolve')
+          ? { ok: false, cleared: false, notice: { code: 'new_message' } }
+          : {}
+      inbox.selectDeal('L-4', 'CRM Lead')
+      await inbox.resolveConversation('CRM Lead', 'L-4', { announce: true })
+      const [message, options] = frappe.toast.error.mock.calls.at(-1)
+      expect(message).toBe('+52 669 100 0103 wrote again.')
+      expect(options.action.label).toBe('See the new message')
+      options.action.onClick()
+      expect(inbox.fromReplyQueue.value).toBe(false)
+
+      // nobody to name: the sentence without one
+      frappe.__resources[REPLY_URL].data = { count: 0, conversations: [] }
+      await inbox.resolveConversation('CRM Deal', 'D-404', { announce: true })
+      expect(frappe.toast.error.mock.calls.at(-1)[0]).toBe(
+        'The customer wrote again.',
+      )
     })
 
     it('a lost answer goes again with the same request id, and the conversation stays out', async () => {
@@ -599,6 +630,53 @@ describe('atencion', () => {
       expect(ids).toEqual(['req-l1l2l3l4', 'req-l1l2l3l4'])
       expect(names(reply.data.conversations)).toEqual(['L-9'])
       expect(frappe.toast.error).not.toHaveBeenCalled()
+    })
+
+    it('an answer lost three times: one read of «Por responder» says it went in, and the row stays out', async () => {
+      const reply = waiting([
+        { name: 'D-1', ref_doctype: 'CRM Deal' },
+        { name: 'L-9', ref_doctype: 'CRM Lead' },
+      ])
+      frappe.__callState.behavior = async (method) => {
+        if (method.endsWith('.resolve')) throw new TypeError('Failed to fetch')
+        if (method.endsWith('get_reply_queue'))
+          return {
+            count: 1,
+            overdue: 0,
+            mine: 0,
+            conversations: [{ name: 'L-9', ref_doctype: 'CRM Lead' }],
+          }
+        return {}
+      }
+      const done = inbox.resolveConversation('CRM Deal', 'D-1', {
+        requestId: 'req-z1z2z3z4',
+      })
+      await vi.advanceTimersByTimeAsync(6000)
+      const out = await done
+      expect(out).toMatchObject({ ok: true, replayed: true })
+      expect(sent('.resolve')).toHaveLength(3)
+      expect(sent('get_reply_queue')).toHaveLength(1)
+      expect(names(reply.data.conversations)).toEqual(['L-9'])
+      expect(frappe.toast.error).not.toHaveBeenCalled()
+    })
+
+    it('a preview kept from before a guard screen is read again once forgotten', async () => {
+      frappe.__callState.behavior = async (method) =>
+        method.endsWith('resolve_preview')
+          ? { ask: false, seen: 's-' + sent('resolve_preview').length }
+          : {}
+      inbox.prefetchResolvePreview('CRM Lead', 'L-1')
+      await vi.waitFor(() =>
+        expect(inbox.keptPreview('CRM Lead', 'L-1')?.seen).toBe('s-1'),
+      )
+      await inbox.readResolvePreview('CRM Lead', 'L-1')
+      expect(sent('resolve_preview')).toHaveLength(1)
+      // «Configurar»: the sheet forgets it before it leaves
+      inbox.forgetResolvePreview('CRM Lead', 'L-1')
+      expect(inbox.keptPreview('CRM Lead', 'L-1')).toBeNull()
+      const again = await inbox.readResolvePreview('CRM Lead', 'L-1')
+      expect(again.seen).toBe('s-2')
+      expect(sent('resolve_preview')).toHaveLength(2)
     })
 
     it('a read of «Por responder» that started before the resolve ended keeps it off', async () => {
@@ -836,12 +914,15 @@ describe('atencion', () => {
       inbox.onThreadUpdate({ deal: 'D-2' })
       expect(snoozed.fetch).toHaveBeenCalled()
 
-      // «Deshacer»: back in its place at once, then the reactivation is sent
+      // «Deshacer»: back in its place at once, then the reactivation is sent; the row
+      // coming back is the answer, no second toast
       frappe.__callState.behavior = async () => ({ ok: true, snoozed: 8 })
+      frappe.toast.success.mockClear()
       await options.action.onClick()
       expect(names(inbox.queueRows.value)).toEqual(['D-2', 'D-3'])
       expect(sent('.unsnooze_conversation')).toHaveLength(1)
       expect(snoozed.data).toBe(8)
+      expect(frappe.toast.success).not.toHaveBeenCalled()
     })
 
     it('a refused snooze brings the row back with the reason', async () => {

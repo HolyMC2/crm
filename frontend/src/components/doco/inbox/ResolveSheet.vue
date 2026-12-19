@@ -84,9 +84,11 @@ import { useRouter } from 'vue-router'
 import { Button, Dialog, call } from 'frappe-ui'
 import { newRequestId } from '@/composables/useTapWrites'
 import {
+  forgetResolvePreview,
   keptPreview,
   readResolvePreview,
   resolveConversation,
+  resolveRequested,
 } from '@/composables/inbox'
 import { guardRoute, resolveLabel, resolveReturn } from '@/utils/atencion'
 import Icon from '@/components/Icon.vue'
@@ -98,7 +100,7 @@ const props = defineProps({
   // 'queue' = «Resolver y siguiente», 'return' = back to where the worker came from
   next: { type: String, default: null },
 })
-const emit = defineEmits(['resolved', 'reply', 'show-message'])
+const emit = defineEmits(['resolved', 'reply'])
 const router = useRouter()
 
 const loading = ref(false)
@@ -151,14 +153,11 @@ async function run(action) {
     emit('reply')
     return
   }
-  if (action.kind === 'call' && action.target === 'show_message') {
-    open.value = false
-    emit('show-message')
-    return
-  }
   if (action.kind === 'route') {
     const to = guardRoute(action.target, here(), 'Conversaciones')
     if (to) {
+      // what the worker sets there («Configurar», «Registrar cliente») changes the answer
+      forgetResolvePreview(props.doctype, props.name)
       open.value = false
       router.push(to)
     }
@@ -204,14 +203,15 @@ function confirm() {
 }
 
 // Immediate: the header may open the sheet before it mounts (back from Contactos/Encuestas
-// with ?resolve=1), and an already-open sheet must check too.
+// with ?resolve=1), and an already-open sheet must check too. Back from a guard's screen it
+// reads again before «Resolver» can be tapped.
 watch(
   open,
   (value) => {
     if (!value) return
     request = newRequestId()
     status.value = ''
-    load()
+    load({ fresh: resolveRequested(props.doctype, props.name) })
   },
   { immediate: true },
 )
