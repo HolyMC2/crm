@@ -207,6 +207,20 @@ describe('kitControls', () => {
       select.dispatchEvent(new Event('change'))
       expect(pick.value).toBe('a')
     })
+
+    it('hands a page its control, to insert a variable at the caret', async () => {
+      const field = ref(null)
+      mount(() =>
+        h(Field, {
+          ref: field,
+          modelValue: 'Hola ',
+          label: 'Mensaje',
+          type: 'textarea',
+        }),
+      )
+      await tick()
+      expect(field.value.input).toBe(host.querySelector('textarea'))
+    })
   })
 
   describe('kit ListGroup', () => {
@@ -254,6 +268,162 @@ describe('kitControls', () => {
       } finally {
         primaryDock.value = false
         bar.remove()
+      }
+    })
+
+    // negocio-ui-13: at 305 px (a 412 phone at 135 % text) «Abrir otra
+    // tienda» was cut at the screen's edge.
+    it('a word the bar has no room for docks as its icon, named, and the search keeps its pill', async () => {
+      const { default: Fab } = await import('@/components/ui/Fab.vue')
+      const { primaryDock, primaryDockExtended, primaryDockRoom } =
+        await import('@/components/ui/primaryDock')
+      const bar = document.createElement('div')
+      bar.id = 'shell-primary-action'
+      document.body.appendChild(bar)
+      primaryDock.value = true
+      primaryDockRoom.value = 40
+      try {
+        mount(() =>
+          h(Fab, {
+            label: 'Abrir otra tienda',
+            icon: 'lucide-store',
+            dock: 'extended',
+          }),
+        )
+        await tick()
+        let fab = bar.querySelector('[data-ui-fab]')
+        expect(fab.className).not.toContain('px-5')
+        expect(fab.getAttribute('aria-label')).toBe('Abrir otra tienda')
+        expect(fab.getAttribute('title')).toBe('Abrir otra tienda')
+        expect(primaryDockExtended.value).toBe(0)
+        primaryDockRoom.value = 400
+        await tick()
+        fab = bar.querySelector('[data-ui-fab]')
+        expect(fab.className).toContain('px-5')
+        expect(fab.getAttribute('title')).toBeNull()
+        expect(primaryDockExtended.value).toBe(1)
+      } finally {
+        primaryDock.value = false
+        primaryDockRoom.value = Infinity
+        bar.remove()
+      }
+    })
+
+    it('the bar’s room: its width less padding, gaps and the other controls, the search as its icon', async () => {
+      const { dockRoom } = await import('@/components/ui/primaryDock')
+      const bar = document.createElement('div')
+      bar.style.cssText =
+        'display: flex; padding-left: 12px; padding-right: 8px; column-gap: 4px'
+      bar.innerHTML =
+        '<div id="shell-page-tools"></div>' +
+        '<button data-k="search" style="flex-grow: 1"></button>' +
+        '<button data-k="ask"></button><button data-k="scan"></button>' +
+        '<button data-k="camera"></button><div id="shell-primary-action"></div>'
+      document.body.appendChild(bar)
+      // At 305 px the camera steps aside; the search pill is 220 px wide.
+      const size = { search: [220, 48], ask: [48, 48], scan: [48, 48] }
+      for (const el of bar.children) {
+        const [width, height] = size[el.dataset.k] || [0, 0]
+        Object.defineProperty(el, 'offsetWidth', { value: width })
+        Object.defineProperty(el, 'offsetHeight', { value: height })
+        el.getClientRects = () => (width ? [{ width }] : [])
+      }
+      Object.defineProperty(bar, 'clientWidth', { value: 305 })
+      try {
+        expect(dockRoom(bar)).toBe(305 - 12 - 8 - 3 * (48 + 4))
+      } finally {
+        bar.remove()
+      }
+    })
+  })
+
+  describe('kit Fab with kinds', () => {
+    async function docked(props) {
+      const { default: Fab } = await import('@/components/ui/Fab.vue')
+      const { primaryDock } = await import('@/components/ui/primaryDock')
+      const bar = document.createElement('div')
+      bar.id = 'shell-primary-action'
+      document.body.appendChild(bar)
+      primaryDock.value = true
+      mount(() => h(Fab, props))
+      await tick()
+      return {
+        bar,
+        fab: bar.querySelector('[data-ui-fab]'),
+        done: () => {
+          primaryDock.value = false
+          bar.remove()
+        },
+      }
+    }
+
+    it('a tap opens the kinds above it; a pick emits its key and closes; Escape closes', async () => {
+      const picked = []
+      const { bar, fab, done } = await docked({
+        label: 'Crear',
+        items: [
+          { key: 'event', label: 'Evento', icon: 'lucide-calendar-plus' },
+          { key: 'task', label: 'Tarea', icon: 'lucide-circle-check' },
+        ],
+        onPick: (key) => picked.push(key),
+      })
+      try {
+        expect(fab.getAttribute('aria-haspopup')).toBe('menu')
+        expect(fab.getAttribute('aria-expanded')).toBe('false')
+        fab.click()
+        await tick()
+        expect(fab.getAttribute('aria-expanded')).toBe('true')
+        expect(fab.getAttribute('aria-label')).toBe('Close')
+        expect(
+          [...bar.querySelectorAll('[role="menuitem"]')].map((el) =>
+            el.textContent.trim(),
+          ),
+        ).toEqual(['Evento', 'Tarea'])
+        expect(bar.querySelector('[data-ui-fab-scrim]')).not.toBeNull()
+        bar.querySelector('[data-ui-fab-item="task"]').click()
+        await tick()
+        expect(picked).toEqual(['task'])
+        expect(fab.getAttribute('aria-expanded')).toBe('false')
+        fab.click()
+        await tick()
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+        await tick()
+        expect(fab.getAttribute('aria-expanded')).toBe('false')
+        expect(picked).toEqual(['task'])
+      } finally {
+        done()
+      }
+    })
+
+    it('one kind is a plain Fab that picks it; a plain Fab runs its click once', async () => {
+      const picked = []
+      const one = await docked({
+        label: 'Nuevo evento',
+        items: [{ key: 'event', label: 'Evento' }],
+        onPick: (key) => picked.push(key),
+      })
+      try {
+        expect(one.fab.getAttribute('aria-haspopup')).toBeNull()
+        one.fab.click()
+        await tick()
+        expect(picked).toEqual(['event'])
+        expect(one.bar.querySelector('[role="menu"]')).toBeNull()
+      } finally {
+        one.done()
+      }
+      app.unmount()
+      host.remove()
+      let clicks = 0
+      const plain = await docked({
+        label: 'Nuevo pendiente',
+        onClick: () => (clicks += 1),
+      })
+      try {
+        plain.fab.click()
+        await tick()
+        expect(clicks).toBe(1)
+      } finally {
+        plain.done()
       }
     })
   })

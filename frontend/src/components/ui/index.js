@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/ui@0.5.2 (9c8f99ed6f92). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
+// Vendored from muelle/workspace/packages/ui@0.6.0 (2f14e58e8d64). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
 // The Muelle shell's shared screen kit: the crm shell, Taller and Clínica
 // build their lists, records and sheets from it. Do and don't for each:
 // crm/docs/design/MOBILE_REFERENCES.md «Componentes»; live demo at /crm/_ui.
@@ -32,7 +32,13 @@ export { default as StatusChip } from './StatusChip.vue'
 export { default as Switch } from './Switch.vue'
 export { default as ToolDock } from './ToolDock.vue'
 export { chipClass, dotBinding } from './chipClass'
-export { primaryDock, primaryDockExtended } from './primaryDock'
+export {
+  dockRoom,
+  primaryDock,
+  primaryDockExtended,
+  primaryDockRoom,
+  watchDockRoom,
+} from './primaryDock'
 export { pageToolsDocked, searchDockActive } from './toolDock'
 export { installSheetHistory } from './sheetHistory'
 export {

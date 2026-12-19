@@ -2790,6 +2790,19 @@ describe('Ventas navigation on every screen', () => {
     _resetAssistant()
   })
 
+  // negocio-ui-13: the bar, not the page, says how much room its docked
+  // action has, so a word that does not fit docks as its icon.
+  it('phone command bar: measures the room its docked action has while it is on screen', async () => {
+    const { primaryDockRoom } = await import('@/components/ui/primaryDock')
+    state.mobile.value = true
+    await mount('/contactos')
+    await nextTick()
+    expect(Number.isFinite(primaryDockRoom.value)).toBe(true)
+    app.unmount()
+    app = null
+    expect(primaryDockRoom.value).toBe(Infinity)
+  })
+
   it('phone command bar: keeps shell icons stepped aside while a docked search is active, even after blur', async () => {
     const { _resetAssistant } = await import(
       '@/components/assistant/useAssistant'

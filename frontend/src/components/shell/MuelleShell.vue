@@ -245,9 +245,12 @@
           id="shell-page-panel"
           class="relative z-10"
         />
+        <!-- The bar measures the room its docked action has (watchDockRoom):
+             a word that does not fit docks as its icon instead of being cut. -->
         <div
           v-if="phone"
           v-show="commandBarVisible"
+          ref="commandBar"
           class="relative z-10 flex shrink-0 items-center gap-1 bg-[var(--muelle-surface-container)] pb-0.5 pl-3 pr-2 pt-2"
           data-testid="shell-command-bar"
           :data-typing="barTyping ? '' : undefined"
@@ -455,7 +458,11 @@ import {
   openCamera,
 } from '@/components/captura/cameraDoor'
 import { loadScanSheet, openScan, scan } from '@/components/escaneo/scanDoor'
-import { primaryDock, primaryDockExtended } from '@/components/ui/primaryDock'
+import {
+  primaryDock,
+  primaryDockExtended,
+  watchDockRoom,
+} from '@/components/ui/primaryDock'
 import {
   pageToolsDocked,
   searchDock,
@@ -503,6 +510,17 @@ watch(phone, (value) => (primaryDock.value = Boolean(value)), {
   immediate: true,
 })
 onBeforeUnmount(() => (primaryDock.value = false))
+const commandBar = ref(null)
+let stopDockRoom = null
+watch(
+  commandBar,
+  (bar) => {
+    stopDockRoom?.()
+    stopDockRoom = bar ? watchDockRoom(bar) : null
+  },
+  { flush: 'post' },
+)
+onBeforeUnmount(() => stopDockRoom?.())
 const paletteOpen = ref(false),
   paletteMode = ref('all'),
   paletteText = ref(''),

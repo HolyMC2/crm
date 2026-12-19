@@ -3,7 +3,9 @@
        realistic es-MX data, for screenshots at 412/305 px and as a live
        reference. `?sheet=1` opens the bottom sheet, `?filtros=1` the filters
        sheet, `?buscar=1` the bar's search, `?panel=1` the search panel,
-       `?fecha=1` the date's month. Not linked from anywhere. -->
+       `?fecha=1` the date's month, `?accion=paso` or `?accion=menu` the
+       page's one action as a next step or a create menu. Not linked from
+       anywhere. -->
   <div class="relative flex min-h-0 min-w-0 flex-1 flex-col">
     <AppBar
       v-model:scope="scope"
@@ -77,6 +79,18 @@
             />
           </template>
         </PageHeader>
+      </section>
+
+      <section id="buttons" class="px-4 pb-4">
+        <h2 :class="LABEL" class="!px-0">
+          Button: lleno, tonal, con borde, texto
+        </h2>
+        <div class="flex flex-wrap gap-2">
+          <Button variant="solid" size="lg" label="Cobrar" />
+          <Button variant="subtle" size="lg" label="Agendar" />
+          <Button variant="outline" size="lg" label="Imprimir" />
+          <Button variant="ghost" size="lg" label="Cancelar" />
+        </div>
       </section>
 
       <section id="segmented" class="px-4 pb-4">
@@ -159,6 +173,22 @@
         </p>
       </section>
 
+      <section id="list-group" class="px-4 pb-4">
+        <h2 :class="LABEL" class="!px-0">ListGroup</h2>
+        <ListGroup>
+          <ListRow
+            v-for="row in rows.slice(0, 3)"
+            :key="row.key"
+            :title="row.title"
+            :subtitle="row.subtitle"
+            :meta="row.meta"
+            :avatar="row.avatar"
+            :icon="row.icon"
+            @click="opened = row.title"
+          />
+        </ListGroup>
+      </section>
+
       <section id="kpis" class="px-4 pb-4">
         <h2 :class="LABEL" class="!px-0">KpiTile en KpiGrid</h2>
         <KpiGrid>
@@ -236,6 +266,13 @@
           multiple
           :max="4"
         />
+        <ChipGroup
+          v-model="notify"
+          label="Avisarme por"
+          :options="notifyOptions"
+          multiple
+          :allow-empty="false"
+        />
         <ChipDrill label="Más filtros" :sections="drill" />
         <div>
           <p class="mb-0.5 text-xs font-medium text-ink-gray-6">
@@ -265,10 +302,38 @@
         </div>
       </section>
 
-      <section id="date-field" class="space-y-3 px-4 pb-4">
+      <section id="date-field" class="space-y-3 px-4 pb-4 sm:max-w-xl">
         <h2 :class="LABEL" class="!px-0 !pb-0">DateField</h2>
         <DateField v-model="due" label="Vence" data-lab-date />
         <DateField v-model="visit" mode="datetime" label="Visita" />
+      </section>
+
+      <section id="field" class="space-y-3 px-4 pb-4 sm:max-w-xl">
+        <h2 :class="LABEL" class="!px-0 !pb-0">Field y Switch</h2>
+        <Field v-model="customer" label="Cliente" />
+        <Field
+          v-model="amount"
+          label="Monto"
+          type="money"
+          :currency="tenantCurrency()"
+        />
+        <Field
+          v-model="method"
+          label="Forma de pago"
+          type="select"
+          :options="methods"
+        />
+        <Field
+          v-model="phone"
+          label="Teléfono"
+          type="tel"
+          :error="
+            phone.replace(/\D/g, '').length === 10
+              ? ''
+              : 'Escribe los 10 dígitos'
+          "
+        />
+        <Switch v-model="remind" label="Recordarle por WhatsApp" />
       </section>
 
       <section id="search-panel" class="pb-4">
@@ -276,6 +341,7 @@
         <SearchPanel
           v-model:open="panelOpen"
           v-model:query="panelQuery"
+          :dock="false"
           placeholder="Buscar cliente o folio"
         >
           <ChipGroup v-model="stage" label="Etapa" :options="stages" />
@@ -331,6 +397,16 @@
         </div>
       </section>
 
+      <section id="fab" class="px-4 pb-4">
+        <h2 :class="LABEL" class="!px-0 !pb-0">Fab: la acción de la página</h2>
+        <ChipGroup
+          v-model="action"
+          :options="actions"
+          :allow-empty="false"
+          label="Abajo, en la barra"
+        />
+      </section>
+
       <section id="pane-states" class="pb-4">
         <h2 :class="LABEL">PaneState: cargando, sin acceso, error</h2>
         <div class="grid gap-2 px-4 sm:grid-cols-3">
@@ -341,7 +417,14 @@
       </section>
     </div>
 
-    <Fab label="Nuevo pendiente" @click="sheet = true" />
+    <Fab
+      :label="fab.label"
+      :icon="fab.icon"
+      :dock="fab.dock"
+      :items="fab.items"
+      @click="sheet = true"
+      @pick="(kind) => (opened = kind)"
+    />
 
     <BottomSheet
       v-model:open="sheet"
@@ -349,23 +432,18 @@
       subtitle="Factura de proveedor · vence hoy"
     >
       <div class="space-y-3">
-        <label class="block space-y-1">
-          <span class="text-sm text-ink-gray-6">Monto</span>
-          <input
-            class="h-11 w-full rounded-6 border-0 bg-surface-gray-2 px-3 text-base"
-            inputmode="decimal"
-            value="1,500.00"
-          />
-        </label>
-        <label class="block space-y-1">
-          <span class="text-sm text-ink-gray-6">Forma de pago</span>
-          <select
-            class="h-11 w-full rounded-6 border-0 bg-surface-gray-2 px-3 text-base"
-          >
-            <option>Transferencia</option>
-            <option>Efectivo</option>
-          </select>
-        </label>
+        <Field
+          v-model="amount"
+          label="Monto"
+          type="money"
+          :currency="tenantCurrency()"
+        />
+        <Field
+          v-model="method"
+          label="Forma de pago"
+          type="select"
+          :options="methods"
+        />
         <p v-for="n in 8" :key="n" class="text-sm text-ink-gray-6">
           Línea {{ n }} de contexto para que la hoja tenga más contenido que el
           60% de la pantalla y se pueda expandir arrastrando la manija.
@@ -403,9 +481,11 @@ import {
   DateField,
   EmptyState,
   Fab,
+  Field,
   FilterChips,
   KpiGrid,
   KpiTile,
+  ListGroup,
   ListRow,
   PageHeader,
   PaneState,
@@ -413,6 +493,7 @@ import {
   SearchPanel,
   Segmented,
   StatusChip,
+  Switch,
   chipClass,
 } from '@/components/ui'
 import {
@@ -628,6 +709,54 @@ const drill = computed(() => [
   },
 ])
 const kept = ref(true)
+const notifyOptions = [
+  { value: 'whatsapp', label: 'WhatsApp' },
+  { value: 'correo', label: 'Correo' },
+  { value: 'telegram', label: 'Telegram sin ligar', disabled: true },
+]
+const notify = ref(['whatsapp'])
+const customer = ref('Papelera del Norte')
+const amount = ref('1500.00')
+const methods = [
+  { value: 'transferencia', label: 'Transferencia' },
+  { value: 'efectivo', label: 'Efectivo' },
+]
+const method = ref('transferencia')
+const phone = ref('669 123 45')
+const remind = ref(true)
+// The page's one action: a list's create, a record's next step with its
+// word, or a create menu of several kinds.
+const actions = [
+  { value: 'crear', label: 'Crear' },
+  { value: 'paso', label: 'Siguiente paso' },
+  { value: 'menu', label: 'Varios tipos' },
+]
+const action = ref(
+  actions.some((a) => a.value === route.query.accion)
+    ? String(route.query.accion)
+    : 'crear',
+)
+const fab = computed(
+  () =>
+    ({
+      crear: { label: 'Nuevo pendiente', icon: 'lucide-plus', dock: 'icon' },
+      paso: {
+        label: 'Registrar pago',
+        icon: 'lucide-check',
+        dock: 'extended',
+      },
+      menu: {
+        label: 'Crear',
+        icon: 'lucide-plus',
+        dock: 'icon',
+        items: [
+          { key: 'Evento', label: 'Evento', icon: 'lucide-calendar-plus' },
+          { key: 'Tarea', label: 'Tarea', icon: 'lucide-circle-check' },
+          { key: 'Cita', label: 'Cita', icon: 'lucide-calendar-clock' },
+        ],
+      },
+    })[action.value],
+)
 const onlyOverdue = ref(true)
 const due = ref(iso(1))
 const visit = ref(`${iso(7)} 14:30:00`)

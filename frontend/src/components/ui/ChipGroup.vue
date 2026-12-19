@@ -1,10 +1,13 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.5.2 (9c8f99ed6f92). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
-<!-- One labelled row of toggle chips for a search panel: the kit's chip (32 px
-     in a 44 px target), wrapping, never scrolling sideways; the one that is on
-     takes the secondary container and a check (shell.css, .ui-chip-on).
-     `multiple` toggles values in an array;
-     otherwise one value is picked (tapping it again picks `clearValue`).
-     The option worth `clearValue` («Todos») leads, never behind «+N más». -->
+<!-- Vendored from muelle/workspace/packages/ui@0.6.0 (2f14e58e8d64). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- One labelled row of toggle chips, for a search panel or a setting: the
+     kit's chip (32 px in a 44 px target), wrapping, never scrolling sideways;
+     the one that is on takes the secondary container and a check (shell.css,
+     .ui-chip-on). `multiple` toggles values in an array; otherwise one value
+     is picked (tapping it again picks `clearValue`). A setting that must keep
+     one on passes :allow-empty="false": the last tap that would leave nothing
+     picked does nothing. An option with `disabled` (a channel not linked) is
+     greyed and takes no tap; its label says why. The option worth
+     `clearValue` («Todos») leads, never behind «+N más». -->
 <template>
   <section :aria-label="label">
     <p v-if="label" class="mb-0.5 text-xs font-medium text-ink-gray-6">
@@ -15,8 +18,12 @@
         v-for="o in shown"
         :key="o.value"
         type="button"
-        :class="chipClass(isOn(o.value))"
+        :class="[
+          chipClass(isOn(o.value)),
+          'disabled:cursor-default disabled:opacity-50',
+        ]"
         :aria-pressed="isOn(o.value)"
+        :disabled="o.disabled || undefined"
         :title="o.title || undefined"
         :data-testid="testid ? `${testid}-${o.value}` : undefined"
         @click="pick(o.value)"
@@ -51,11 +58,13 @@ import { chipClass, dotBinding } from './chipClass'
 
 const props = defineProps({
   label: { type: String, default: '' },
-  // [{ value, label, color?, count?, title? }]
+  // [{ value, label, color?, count?, title?, disabled? }]
   options: { type: Array, default: () => [] },
   multiple: { type: Boolean, default: false },
   // single mode: the value a second tap on the picked chip returns to
   clearValue: { type: [String, Number, null], default: '' },
+  // false: a tap never leaves nothing picked (a setting keeps one value on)
+  allowEmpty: { type: Boolean, default: true },
   testid: { type: String, default: '' },
   // long lists (companies, owners) show this many, the picked ones always
   // included, and «+N más» opens the rest in place
@@ -85,9 +94,11 @@ function isOn(value) {
 function pick(value) {
   if (props.multiple) {
     const list = model.value || []
-    model.value = list.includes(value)
+    const next = list.includes(value)
       ? list.filter((x) => x !== value)
       : [...list, value]
-  } else model.value = isOn(value) ? props.clearValue : value
+    if (next.length || props.allowEmpty) model.value = next
+  } else if (!isOn(value)) model.value = value
+  else if (props.allowEmpty) model.value = props.clearValue
 }
 </script>

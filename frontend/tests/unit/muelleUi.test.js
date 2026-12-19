@@ -285,6 +285,83 @@ describe('muelleUiKit', () => {
         offset.mockRestore()
       },
     )
+    // productos-ui-20: beside a back arrow the title, its count and its
+    // chevron fit on one line or take their own row («Costo / cambió (107)»
+    // wrapped beside four icons at 412 px).
+    it.each([
+      ['Costo cambió', 107, false],
+      ['Pendiente', undefined, true],
+    ])(
+      'at 412px beside three icons, «%s» (%s) stays beside the arrow: %s',
+      async (title, count, beside) => {
+        const width = vi
+          .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+          .mockReturnValue(412)
+        const offset = vi
+          .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+          .mockReturnValue(144)
+        try {
+          await mount(AppBar, {
+            title,
+            count,
+            back: '/productos',
+            picker: true,
+          })
+          await flush()
+          const heading = root.querySelector('[data-appbar-title]')
+          const row = root.querySelector('[data-appbar-back]').parentElement
+          expect(row.contains(heading)).toBe(beside)
+        } finally {
+          width.mockRestore()
+          offset.mockRestore()
+        }
+      },
+    )
+    it('measures the title as it renders, not by its letters', async () => {
+      const width = vi
+        .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+        .mockReturnValue(305)
+      const offset = vi
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockReturnValue(0)
+      const rects = Range.prototype.getClientRects
+      // «Avisos del asistente» is 163 px at the bar's 22 px; twenty letters
+      // would guess 230 px, past the 217 px beside the arrow.
+      Range.prototype.getClientRects = () => [{ width: 163 }]
+      try {
+        await mount(AppBar, { title: 'Avisos del asistente', back: true })
+        await flush()
+        const heading = root.querySelector('[data-appbar-title]')
+        const row = root.querySelector('[data-appbar-back]').parentElement
+        expect(row.contains(heading)).toBe(true)
+      } finally {
+        Range.prototype.getClientRects = rects
+        width.mockRestore()
+        offset.mockRestore()
+      }
+    })
+    // contactos-ui-9: a record whose name is its hero passes no title; at
+    // 305 px its bar opened with an empty 56 px band.
+    it('a bar with no title, context or count never gives the title a row', async () => {
+      const width = vi
+        .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+        .mockReturnValue(305)
+      const offset = vi
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockReturnValue(144)
+      try {
+        await mount(AppBar, { title: '', back: '/contactos' })
+        await flush()
+        const row = root.querySelector('[data-appbar-back]').parentElement
+        expect(row.contains(root.querySelector('[data-appbar-title]'))).toBe(
+          true,
+        )
+        expect(root.querySelector('[data-appbar]').children).toHaveLength(1)
+      } finally {
+        width.mockRestore()
+        offset.mockRestore()
+      }
+    })
     it('back: true walks history, or goes home without one', async () => {
       const { events } = await mount(AppBar, { title: 'Pendiente', back: true })
       root.querySelector('[data-appbar-back]').click()
@@ -1198,6 +1275,38 @@ describe('muelleUiKit', () => {
       expect(labels[0]).toBe('Todos')
       expect(labels).toHaveLength(9)
       expect(labels.at(-1)).toMatch(/2/)
+    })
+    it('a setting row: a disabled option takes no tap, and allowEmpty false keeps one on', async () => {
+      const options = [
+        { value: 'wa', label: 'WhatsApp' },
+        { value: 'tg', label: 'Telegram sin ligar', disabled: true },
+      ]
+      const many = await mount(ChipGroup, {
+        modelValue: ['wa'],
+        options,
+        multiple: true,
+        allowEmpty: false,
+      })
+      const [wa, tg] = root.querySelectorAll('button')
+      expect(tg.disabled).toBe(true)
+      wa.click()
+      await flush()
+      expect(many.bound.modelValue).toEqual(['wa'])
+      app.unmount()
+      const single = await mount(ChipGroup, {
+        modelValue: 'wa',
+        options,
+        allowEmpty: false,
+      })
+      root.querySelector('button').click()
+      await flush()
+      expect(single.bound.modelValue).toBe('wa')
+      app.unmount()
+      // A search panel's row still clears on a second tap.
+      const filter = await mount(ChipGroup, { modelValue: 'wa', options })
+      root.querySelector('button').click()
+      await flush()
+      expect(filter.bound.modelValue).toBe('')
     })
   })
 

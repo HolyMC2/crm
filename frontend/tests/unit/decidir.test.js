@@ -390,6 +390,38 @@ describe('the card (kit DecideCard)', () => {
     expect(guarded.el.querySelector('[data-decide="yes"]')).toBeNull()
     await nextTick()
   })
+
+  // dia-ui-16: the owner approves a WhatsApp draft by reading it; its
+  // *bold* marks printed as stray asterisks.
+  it('a WhatsApp draft reads as the customer will see it, without its marks', () => {
+    const { el } = mountCard({
+      view: cardView({
+        title: 'WhatsApp a Alfonso Maya',
+        detail: 'Tu celular ya está listo en *Celulares Doco*.',
+        act: true,
+        card: {
+          kind: 'mensaje',
+          lines: [
+            { label: '¡Buenas noticias, Alfonso!' },
+            { label: 'Tu celular ya está listo en *Celulares Doco*. ✅' },
+            { label: '📋 *Orden:* RO-00391' },
+          ],
+          options: [
+            {
+              key: 'enviar',
+              label: 'Enviar',
+              effect: 'send',
+              recommended: true,
+            },
+            { key: 'no', label: 'No enviar' },
+          ],
+        },
+      }),
+    })
+    expect(el.textContent).toContain('listo en Celulares Doco. ✅')
+    expect(el.textContent).toContain('📋 Orden: RO-00391')
+    expect(el.textContent).not.toContain('*')
+  })
 })
 
 describe('the deck (/crm/decidir)', () => {

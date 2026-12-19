@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/shell-contracts@0.22.0 (f971298c0831). DO NOT EDIT:
+// Vendored from muelle/workspace/packages/shell-contracts@0.23.0 (89af18adf5b2). DO NOT EDIT:
 // change the package, then run its scripts/vendor.mjs against this directory.
 // Module registry types and the shell's fixed module catalog (spec §1.1, §2.1, §4.7).
 // Framework-agnostic: the crm shell instantiates `ShellModule<RouteRecordRaw, …>`.

@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/shell-contracts@0.22.0 (f971298c0831). DO NOT EDIT:
+// Vendored from muelle/workspace/packages/shell-contracts@0.23.0 (89af18adf5b2). DO NOT EDIT:
 // change the package, then run its scripts/vendor.mjs against this directory.
 // Friendly token search: the rule behind the shell's search boxes, its search
 // dialogs (K and G) and long dropdowns. Order-independent, accent-blind, and
@@ -28,10 +28,10 @@ export function normalize(s: string | null | undefined): string {
 
 /** The regular expression a query between slashes stands for ("/a0[45]/"), capitals and accents aside; null for words or a pattern that does not compile. */
 export function searchPattern(query: string | null | undefined): RegExp | null {
-  const found = String(query || '').match(PATTERN)
-  if (!found || found[1].length > PATTERN_MAX) return null
+  const body = String(query || '').match(PATTERN)?.[1]
+  if (body === undefined || body.length > PATTERN_MAX) return null
   try {
-    return new RegExp(found[1].normalize('NFD').replace(/\p{M}/gu, ''), 'iu')
+    return new RegExp(body.normalize('NFD').replace(/\p{M}/gu, ''), 'iu')
   } catch {
     return null
   }

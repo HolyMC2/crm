@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/shell-contracts@0.22.0 (f971298c0831). DO NOT EDIT:
+// Vendored from muelle/workspace/packages/shell-contracts@0.23.0 (89af18adf5b2). DO NOT EDIT:
 // change the package, then run its scripts/vendor.mjs against this directory.
 // A decision card's view model, the same in every shell (0.21.0): the crm deck and
 // chat, Taller's assistant and POS (which draws it with Vuetify) read a card from
@@ -126,6 +126,8 @@ export interface SwipeMap {
 export const VISIBLE_LINES = 3
 export const MAX_CHIPS = 3
 export const NEGATIVE_KEYS = Object.freeze(['rechazar', 'no', 'saltar', 'omitir', 'visto'])
+/** Card kinds whose lines are a WhatsApp message as it will be sent (doco_marketing's supervised sends). */
+export const WHATSAPP_KINDS = Object.freeze(['mensaje'])
 const EFFECTS: readonly DecisionEffect[] = ['read', 'draft', 'write', 'send', 'submit']
 const NEEDS: readonly DecisionNeed[] = ['reason', 'date', 'person', 'password']
 const FIELD_TYPES = ['text', 'number', 'money', 'date', 'select', 'check'] as const
@@ -145,6 +147,23 @@ const num = (value: unknown): number | null => {
 const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
+
+// WhatsApp's marks around words: *bold*, _italic_, ~strike~. A mark opens after a space, an
+// opening sign or the start, touches a word, and closes before a space, a sign or the end, so
+// «5*3*2» and «nota_de_venta» stay as they are.
+const WHATSAPP_MARK = /(^|[\s([{¡¿"'«“])([*_~])(?=\S)([^\n]*?\S)\2(?=$|[\s.,:;!?)\]}"'»”…])/gu
+
+/** A WhatsApp text as the words the customer reads: its *bold*, _italic_ and ~strike~ marks dropped, line breaks kept. */
+export function whatsappPlain(text: unknown): string {
+  let out = typeof text === 'string' ? text : text === null || text === undefined ? '' : String(text)
+  // a mark inside another («*_hola_*») comes off on the next pass
+  for (let pass = 0; pass < 3; pass += 1) {
+    const next = out.replace(WHATSAPP_MARK, '$1$3')
+    if (next === out) break
+    out = next
+  }
+  return out
+}
 
 /** Two letters of a name, for a hero without a picture. */
 export function initialsOf(name: unknown): string {
@@ -240,7 +259,13 @@ export function cardView(row: unknown, t: Translate = plain): DecisionView {
   const title = str(r.title, 240)
   const options = sortOptions(list(card.options).map((o) => option(o)).filter((o): o is DecisionOption => o !== null))
   const { primary, negative } = swipeOptions(options)
-  const lines = list(card.lines).map(line).filter((l): l is DecisionLine => l !== null)
+  // a WhatsApp draft reads as the customer will see it, not with its marks
+  const whatsapp = WHATSAPP_KINDS.includes(str(card.kind, 40))
+  const words = (text: string) => (whatsapp ? whatsappPlain(text) : text)
+  const lines = list(card.lines)
+    .map(line)
+    .filter((l): l is DecisionLine => l !== null)
+    .map((l) => ({ ...l, label: words(l.label) }))
   const chips = list(card.chips).map((c) => str(c, 60)).filter(Boolean)
   const amount = num(card.amount)
   return {
@@ -252,7 +277,7 @@ export function cardView(row: unknown, t: Translate = plain): DecisionView {
     requestedBy: str(r.requested_by_name, 140),
     title,
     why: str(card.why, 400),
-    detail: str(r.detail, 400),
+    detail: words(str(r.detail, 400)),
     hero: hero(card.hero, str(r.party, 140) || title),
     amount,
     currency: str(card.currency, 6),

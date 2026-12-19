@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/ui@0.5.2 (9c8f99ed6f92). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
+// Vendored from muelle/workspace/packages/ui@0.6.0 (2f14e58e8d64). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
 // A few bytes in the entry chunk: the popstate listener that sheetHistory.js
 // (loaded with the first BottomSheet) answers through. It must be registered
 // before vue-router's own listener, because on `window` Chrome runs popstate

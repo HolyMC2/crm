@@ -1,4 +1,4 @@
-/* Vendored from muelle/workspace/packages/ui@0.5.2 (9c8f99ed6f92). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. */
+/* Vendored from muelle/workspace/packages/ui@0.6.0 (2f14e58e8d64). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. */
 /* The Muelle shell's look, type, motion and feel, shared by every app built on
    @muelle/ui. Import it after the @muelle/tokens CSS (0.2.0 or later: it reads
    the Material roles). It needs the frappe-ui Tailwind preset for the colour
@@ -532,9 +532,27 @@ a,
 .tool-scrim-leave-to {
   opacity: 0;
 }
+/* The Fab's kinds (ui/Fab items) rise into place, the nearest first. */
+@keyframes fab-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+@keyframes fab-item-fade {
+  from {
+    opacity: 0;
+  }
+}
+.ui-fab-item {
+  animation: fab-item-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
 @media (prefers-reduced-motion: reduce) {
   .tool-scrim-enter-active,
   .tool-scrim-leave-active {
     transition: none;
+  }
+  .ui-fab-item {
+    animation-name: fab-item-fade;
   }
 }

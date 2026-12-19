@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.5.2 (9c8f99ed6f92). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.6.0 (2f14e58e8d64). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- The kit's field (Material 3 filled): container-highest, 16 px corners,
        the label inside above the value, 56 px on a phone and 52 on a desk, a
@@ -18,7 +18,9 @@
       <span
         v-if="label"
         class="truncate text-xs font-medium"
-        :class="error ? 'text-ink-red-7' : 'text-[var(--muelle-on-surface-variant)]'"
+        :class="
+          error ? 'text-ink-red-7' : 'text-[var(--muelle-on-surface-variant)]'
+        "
         >{{ label }}<span v-if="required" aria-hidden="true"> *</span></span
       >
       <span class="flex min-w-0 items-baseline gap-1">
@@ -41,7 +43,9 @@
           v-bind="controlAttrs"
           @change="emit('update:modelValue', $event.target.value)"
         >
-          <option v-if="placeholder" value="" disabled>{{ placeholder }}</option>
+          <option v-if="placeholder" value="" disabled>
+            {{ placeholder }}
+          </option>
           <option v-for="o in options" :key="o.value" :value="o.value">
             {{ o.label ?? o.value }}
           </option>
@@ -66,9 +70,15 @@
           :id="inputId"
           ref="control"
           :value="modelValue ?? ''"
-          :type="type === 'number' ? 'number' : type === 'money' ? 'text' : type"
+          :type="
+            type === 'number' ? 'number' : type === 'money' ? 'text' : type
+          "
           :inputmode="
-            type === 'money' ? 'decimal' : type === 'number' ? 'numeric' : undefined
+            type === 'money'
+              ? 'decimal'
+              : type === 'number'
+                ? 'numeric'
+                : undefined
           "
           :placeholder="placeholder"
           :disabled="disabled"
@@ -150,5 +160,10 @@ function read(value) {
   return value === '' ? '' : Number(value)
 }
 
-defineExpose({ focus: (options) => control.value?.focus(options) })
+// `input` is the control itself (input, textarea or select), for a page that
+// works at the caret (inserting a variable where the worker typed).
+defineExpose({
+  focus: (options) => control.value?.focus(options),
+  input: control,
+})
 </script>

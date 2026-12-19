@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/ui@0.5.2 (9c8f99ed6f92). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
+// Vendored from muelle/workspace/packages/ui@0.6.0 (2f14e58e8d64). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
 // es-MX dates for DateField: dd/mm/aaaa typed or picked, 24-hour times, and the
 // stored Frappe forms («2026-10-18», «2026-10-18 14:30:00», «14:30:00»).
 

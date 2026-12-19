@@ -1,9 +1,12 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.5.2 (9c8f99ed6f92). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.6.0 (2f14e58e8d64). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- The one phone top app bar (Shell SPEC §2.2.1), grown from PowerAppBar:
        up/back · title (optionally a scope picker) · ≤3 icon actions · bell.
        The title wraps to two lines and never collapses to a letter: when the
        icons leave it too little room it moves to its own row (M3 medium bar).
+       Beside a back arrow the title, its count and its chevron share the row
+       only on one line. A bar with no title (a record whose name is its hero)
+       never gives the title a row.
        A record's island (`island`) follows the name from 768 px. No rule under
        it: the bar is 64 px of the page's own surface. -->
   <header
@@ -12,7 +15,7 @@
     class="sticky top-0 z-20 bg-surface-base pt-[env(safe-area-inset-top)]"
     data-appbar
   >
-    <div class="flex min-h-16 items-center gap-1 px-1">
+    <div class="flex min-h-16 items-center gap-1 px-1 py-1">
       <template v-if="selecting">
         <button
           type="button"
@@ -97,6 +100,7 @@
         </UiTag>
         <div
           v-if="!stacked"
+          ref="titleBeside"
           class="flex min-w-0 flex-1"
           :class="island ? 'md:flex-initial' : ''"
         >
@@ -144,6 +148,7 @@
     <!-- Narrow screens: the title gets its own full-width row. -->
     <div
       v-if="stacked && !selecting && !(searchOpen && searchable && !docked)"
+      ref="titleRow"
       class="flex px-1 pb-2"
     >
       <slot name="title">
@@ -602,29 +607,65 @@ watch(
 // 22px, 6.7rem on a phone under 360px, where the title is 19px.
 const titleMin = () => (props.back ? (barWidth < 360 ? 107 : 124) : 152)
 // Average glyph width, Archivo semibold at the title width (92 %) and 22px,
-// the size of both titles.
+// the size of both titles: the estimate where the title's own width is not
+// measured (a custom #title, no layout).
 const charPx = () => 11.5
 let observer = null
 // The widths come from the ResizeObserver, whose callback runs after layout
-// (free reads); a prop change reuses them, so the title, count or loading
-// state changing never forces a layout of its own.
+// (free reads); a loading or stack change reuses them, so it never forces a
+// layout of its own.
 let barWidth = 0
 let iconsWidth = 0
+// The title's width on one line: its words and count as they render, added
+// up over the lines they wrap to, so it is the same wrapped or not.
+let titleWidth = 0
+const titleBeside = ref(null)
+const titleRow = ref(null)
+const heading = () =>
+  (titleBeside.value || titleRow.value)?.querySelector('[data-appbar-title]') ||
+  null
+function measureTitle() {
+  const el = heading()
+  titleWidth = 0
+  if (!el || typeof document.createRange !== 'function') return
+  const range = document.createRange()
+  if (typeof range.getClientRects !== 'function') return
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    range.selectNodeContents(node)
+    for (const rect of range.getClientRects()) titleWidth += rect.width
+  }
+  // the count's ml-1
+  if (titleWidth && hasCount()) titleWidth += 4
+}
+const hasCount = () =>
+  props.count !== undefined && props.count !== null && props.count !== ''
 function fit() {
   if (!barWidth || !icons.value) return
+  // Nothing to title (a record whose name is its hero): no row for it.
+  if (!props.title && !props.context && !hasCount() && !slots.title) {
+    stacked.value = false
+    return
+  }
   const used =
-    iconsWidth +
-    (props.back ? 48 : 0) +
-    (props.loading ? 24 : 0) +
-    40 // the row's padding and gaps, and the title's own padding
+    iconsWidth + (props.back ? 48 : 0) + (props.loading ? 24 : 0) + 40 // the row's padding and gaps, and the title's own padding
   const room = barWidth - used
   const text = `${props.title} ${props.count ?? ''}`.trim()
-  const needed = text.length * charPx() + (pickable.value ? 24 : 0)
+  const chevron = pickable.value ? 24 : 0
+  // Beside a back arrow the title, its count and its chevron fit on one line
+  // or take their own row, where they may wrap.
+  if (props.back && props.stack) {
+    const line = (titleWidth || text.length * charPx()) + chevron
+    stacked.value = room < titleMin() || line > room
+    return
+  }
+  const needed = text.length * charPx() + chevron
   stacked.value = room < titleMin() || (props.stack && needed > room * 2 * 0.9)
 }
 function measure() {
   barWidth = bar.value?.clientWidth || 0
   iconsWidth = icons.value?.offsetWidth || 0
+  measureTitle()
   fit()
 }
 // The icons mount only in the normal mode (not while selecting or
@@ -635,21 +676,39 @@ watch(
   icons,
   (el) => {
     observer?.disconnect()
+    observedTitle = null
     if (typeof ResizeObserver !== 'undefined' && bar.value) {
       observer = new ResizeObserver(measure)
       observer.observe(bar.value)
       if (el) observer.observe(el)
+      observedTitle = heading()
+      if (observedTitle) observer.observe(observedTitle)
     }
     measure()
   },
   { flush: 'post' },
 )
+// The title's box is watched too: new words, or the font arriving, change it.
+let observedTitle = null
 watch(
-  () => [props.loading, props.back, props.title, props.count, props.stack],
-  fit,
-  {
-    flush: 'post',
+  [titleBeside, titleRow],
+  () => {
+    const el = heading()
+    if (el === observedTitle) return
+    if (observedTitle) observer?.unobserve(observedTitle)
+    observedTitle = el
+    if (el) observer?.observe(el)
   },
+  { flush: 'post' },
+)
+watch(() => [props.loading, props.back, props.stack], fit, { flush: 'post' })
+watch(
+  () => [props.title, props.count],
+  () => {
+    measureTitle()
+    fit()
+  },
+  { flush: 'post' },
 )
 onBeforeUnmount(() => {
   observer?.disconnect()
