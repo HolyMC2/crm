@@ -1112,7 +1112,7 @@ import {
   useAvisosActions,
   withGroup,
 } from '@/composables/useAvisos'
-import { groupOf, rowKey } from '@/composables/usePendientes'
+import { groupOf, pendientesApi, rowKey } from '@/composables/usePendientes'
 import { usePendienteActions } from '@/composables/usePendienteActions'
 import { useTapWrites } from '@/composables/useTapWrites'
 import { errorText } from '@/utils/errorText'
@@ -1530,7 +1530,7 @@ function showAnswer(answer, read = 0, from = -1, at = null) {
   if (tasksKept) {
     data.value = { ...data.value, pendientes: tasksKept }
     oweTasks()
-  }
+  } else if (answer?.pendientes) dueReadAs(answer.pendientes)
   avisosFrom.value = from
   if (data.value && avisosLanded?.read > read) {
     data.value = { ...data.value, avisos: avisosLanded.section }
@@ -1870,9 +1870,37 @@ function placeTask(key, patch) {
 // «Actualizar» (it passes its click) reads at once.
 let tasksOwed = false
 function settleTasks(...asked) {
-  if (!asked.length && !tasksOwed) return
+  if (!asked.length && !tasksOwed) return refillDue()
   tasksOwed = false
   return refresh({ quiet: true, fresh: false, continuar: false })
+}
+// How many rows each group showed when it was read: a run that took rows off
+// a group with more waiting refills it from Pendientes' own list.
+const dueShown = {}
+function dueReadAs(section) {
+  for (const group of DUE) dueShown[group] = section?.[group]?.rows?.length || 0
+}
+async function refillDue() {
+  for (const group of DUE) {
+    const section = pendientes.value?.[group]
+    const want = dueShown[group] || 0
+    if (!section?.has_more || (section.rows?.length || 0) >= want) continue
+    const from = actions.writes.readFrom()
+    let answer
+    try {
+      answer = await pendientesApi('queue', {
+        segment: group,
+        page_length: want,
+      })
+    } catch {
+      continue // the next read of the day fills it
+    }
+    if (!actions.writes.isFresh(from) || pendientes.value?.[group] !== section)
+      continue
+    section.rows.splice(0, section.rows.length, ...(answer?.rows || []))
+    section.has_more = Boolean(answer?.has_more)
+    keepDay()
+  }
 }
 function oweTasks() {
   tasksOwed = true

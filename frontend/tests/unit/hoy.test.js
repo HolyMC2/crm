@@ -3290,6 +3290,45 @@ describe('hoyPage', () => {
       expect(calls('crm.api.hoy.page')).toEqual([])
     })
 
+    it('a group with more waiting is refilled from Pendientes’ own list after the run, not from the day', async () => {
+      const day = dayWith([
+        task('T-1', 'Llamar a Ana', '2026-12-10'),
+        task('T-2', 'Pedir fundas', '2026-12-11'),
+      ])
+      day.pendientes.overdue.has_more = true
+      day.pendientes.overdue.count.value = 3
+      serve({
+        'crm.api.hoy.page': day,
+        'crm.api.hoy.continuar': { continuar: CONTINUAR },
+        'doco.pendientes.api.reschedule': { row: { modified: 'T-1-v2' } },
+        'doco.pendientes.api.queue': {
+          rows: [
+            task('T-2', 'Pedir fundas', '2026-12-11'),
+            task('T-3', 'Cotizar pantallas', '2026-12-12'),
+          ],
+          has_more: false,
+        },
+      })
+      await mount()
+      await vi.waitFor(() =>
+        expect(ahora().textContent).toContain('Llamar a Ana'),
+      )
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      page.call.mockClear()
+      option('Tomorrow').click()
+      await nextTick()
+      expect(ahora().textContent).not.toContain('Cotizar pantallas')
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(calls('doco.pendientes.api.queue')).toEqual([
+        ['doco.pendientes.api.queue', { segment: 'overdue', page_length: 2 }],
+      ])
+      expect(ahora().textContent).toContain('Cotizar pantallas')
+      expect(ahora().textContent).not.toContain('Llamar a Ana')
+      expect(ahora().querySelector('[data-count]').textContent).toBe('2')
+      expect(calls('crm.api.hoy.page')).toEqual([])
+      expect(calls('crm.api.hoy.continuar')).toEqual([])
+    })
+
     it('a refused new date brings the row back with the server’s words', async () => {
       serve({
         'crm.api.hoy.page': dayWith([
