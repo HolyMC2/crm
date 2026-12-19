@@ -58,6 +58,13 @@ export function readFailure(error) {
   return errorText(error, tr('The counts could not be opened.'))
 }
 
+/** Why the page on screen could not be read again: the server's reason, else the connection. */
+export function refreshFailure(error) {
+  return tr('The counts could not refresh. {0}', [
+    errorText(error, tr('Check your connection.')),
+  ])
+}
+
 /** The gate refused the page itself (not a manager of any store's counts). */
 export function isDenied(error) {
   return error?.exc_type === 'PermissionError' || error?.status === 403

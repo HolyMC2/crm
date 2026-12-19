@@ -114,6 +114,7 @@
             />
             <template v-if="others.length">
               <button
+                v-if="counters.length"
                 type="button"
                 class="state-layer flex min-h-16 w-full items-center gap-3 bg-surface-gray-1 py-2.5 pl-4 pr-4 text-left"
                 :aria-expanded="String(adding)"
@@ -496,8 +497,9 @@
   </div>
 </template>
 <script setup>
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useWindowSize } from '@vueuse/core'
+import { toast } from 'frappe-ui'
 import {
   AppBar,
   Button,
@@ -536,6 +538,7 @@ import {
   percentWords,
   productWords,
   readFailure,
+  refreshFailure,
   ruleOptions,
   toggleDay,
   turnOnArgs,
@@ -587,6 +590,14 @@ const counters = computed(() =>
 const others = computed(() =>
   (home.value?.people || []).filter((person) => !person.counts),
 )
+// With nobody counting there is nothing to fold behind: the team shows, and
+// stays open while the owner adds the first ones.
+watch(
+  () => home.value && !counters.value.length,
+  (nobody) => {
+    if (nobody) adding.value = true
+  },
+)
 const decide = computed(() =>
   home.value?.on
     ? [...decideRows(home.value.decide), ...cajasRows(home.value.cajas)]
@@ -628,7 +639,13 @@ async function load() {
       dropCachedList(at)
       home.value = null
       denied.value = readFailure(error)
-    } else failure.value = readFailure(error)
+    } else if (home.value)
+      // The kept page stays on screen, and the owner reads that it is not today's.
+      toast.error(refreshFailure(error), {
+        duration: 10000,
+        action: { label: __('Retry', null, CTX), onClick: load },
+      })
+    else failure.value = readFailure(error)
   }
 }
 onMounted(load)

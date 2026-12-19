@@ -62403,3 +62403,11 @@ msgstr "Agregar a alguien ({0})"
 msgctxt "Conteos"
 msgid "Inventario"
 msgstr "Inventario"
+
+msgctxt "Conteos"
+msgid "The counts could not refresh. {0}"
+msgstr "No se pudieron actualizar los conteos. {0}"
+
+msgctxt "Conteos"
+msgid "Check your connection."
+msgstr "Revisa tu conexión."

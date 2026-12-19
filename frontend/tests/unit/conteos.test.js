@@ -21,11 +21,17 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parsePo } from './helpers/spanishCopy.js'
 
-const state = vi.hoisted(() => ({ call: vi.fn() }))
-vi.mock('frappe-ui', async (original) => ({
-  ...(await original()),
-  call: (...args) => state.call(...args),
-}))
+const state = vi.hoisted(() => ({ call: vi.fn(), toastError: vi.fn() }))
+vi.mock('frappe-ui', async (original) => {
+  const real = await original()
+  return {
+    ...real,
+    call: (...args) => state.call(...args),
+    toast: Object.assign((...args) => real.toast(...args), real.toast, {
+      error: (...args) => state.toastError(...args),
+    }),
+  }
+})
 
 // The Inventario hub around its «Conteos del día» row: its own reads are not this page's.
 vi.mock('@/documentos/api', () => ({ docApi: vi.fn(async () => ({})) }))
@@ -308,6 +314,7 @@ beforeEach(() => {
   width = window.innerWidth
   window.installed_apps = ['frappe', 'crm', 'scanner_kit']
   state.call.mockReset()
+  state.toastError.mockReset()
   server.refuse = {}
   server.after = {}
   forgetConteosDoor()
@@ -350,6 +357,28 @@ describe('Conteos del día, apagado', () => {
     expect(one('[data-conteos-decidir]')).toBeNull()
     // Off, the list is always sized in minutes: no unit to choose.
     expect(all('[data-conteos-tamano] [role="radio"]')).toHaveLength(0)
+  })
+
+  it('with nobody counting, the team shows unfolded and stays open while adding', async () => {
+    server.after.set_person = (home, args) => ({
+      ...home,
+      people: home.people.map((p) =>
+        p.user === args.user ? { ...p, counts: !!args.counts } : p,
+      ),
+    })
+    await open(
+      off({ people: off().people.map((p) => ({ ...p, counts: false })) }),
+    )
+    expect(one('[data-conteos-agregar]')).toBeNull()
+    for (const user of ['karla@x.mx', 'beto@x.mx', 'lupita@x.mx'])
+      expect(row(user).querySelector('[data-persona-sumar]')).toBeTruthy()
+    row('karla@x.mx').querySelector('[data-persona-sumar]').click()
+    await flush()
+    // The first one counts: the rest stay open under their fold row.
+    const fold = one('[data-conteos-agregar]')
+    expect(fold.textContent.trim()).toBe('Agregar a alguien (3)')
+    expect(fold.getAttribute('aria-expanded')).toBe('true')
+    expect(row('beto@x.mx').querySelector('[data-persona-sumar]')).toBeTruthy()
   })
 
   it('«Encender» sends what the page shows and repaints from the answer', async () => {
@@ -619,6 +648,39 @@ describe('Conteos del día, encendido', () => {
     answer()
     await flush()
     expect(one('[data-conteos-decidir]')).toBeNull()
+  })
+
+  it('a failed read over the kept page keeps it and says why, with a retry', async () => {
+    await open(on())
+    app.unmount()
+    root.remove()
+    server.refuse.home = refused('Se agotó el tiempo de espera.', 'ServerError')
+    await open(on())
+    // The kept page stays, and the owner reads that it is not today's.
+    expect(row('karla@x.mx').textContent).toContain('12 de 12')
+    expect(one('[data-conteos-falla]')).toBeNull()
+    expect(state.toastError).toHaveBeenCalledTimes(1)
+    const [message, options] = state.toastError.mock.calls[0]
+    expect(message).toBe(
+      'No se pudieron actualizar los conteos. Se agotó el tiempo de espera.',
+    )
+    expect(options.action.label).toBe('Reintentar')
+    // With no reason from the server, the connection.
+    server.refuse.home = Object.assign(new TypeError('Failed to fetch'), {
+      messages: [],
+    })
+    options.action.onClick()
+    await flush()
+    expect(state.toastError.mock.calls[1][0]).toBe(
+      'No se pudieron actualizar los conteos. Revisa tu conexión.',
+    )
+    expect(row('karla@x.mx')).toBeTruthy()
+    server.refuse = {}
+    server.home = on({ to_decide: 0, decide: { ops: 0, revision: 0 } })
+    options.action.onClick()
+    await flush()
+    expect(one('[data-conteos-decidir]')).toBeNull()
+    expect(state.toastError).toHaveBeenCalledTimes(2)
   })
 
   it('has no refresh button, no door to the Desk and no heading per block', async () => {
