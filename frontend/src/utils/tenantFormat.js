@@ -130,9 +130,34 @@ function ownDigits(code) {
   }
 }
 
-/** The decimals a currency writes: 2 for pesos and dollars, 0 for Chilean pesos, 3 for Kuwaiti dinars; 2 for none or one the runtime does not know. */
+// The decimals each System Settings number format keeps, as Frappe reads them.
+const FORMAT_DECIMALS = {
+  '#,###.##': 2,
+  '#.###,##': 2,
+  '# ###.##': 2,
+  '# ###,##': 2,
+  "#'###.##": 2,
+  '#, ###.##': 2,
+  '#,##,###.##': 2,
+  '#,###.###': 3,
+  '#.###': 0,
+  '#,###': 0,
+  '#.########': 8,
+}
+
+/** The decimals the shop's books keep for its own currency, as the Desk rounds them: «Currency Precision», else the number format's; undefined when the boot names neither. */
+function bookDigits() {
+  const defaults = boot().sysdefaults || {}
+  const precision = Number.parseInt(defaults.currency_precision, 10)
+  if (precision > 0) return precision
+  return FORMAT_DECIMALS[defaults.number_format]
+}
+
+/** The decimals a currency writes: the books' for the shop's own (a Colombian shop keeps its centavos), else the currency's own: 2 for dollars, 0 for Chilean pesos, 3 for Kuwaiti dinars; 2 for none or one the runtime does not know. */
 function currencyDigits(code) {
   if (!code) return 2
+  const books = code === tenantCurrency() ? bookDigits() : undefined
+  if (books !== undefined) return books
   if (!digits.has(code)) digits.set(code, ownDigits(code))
   return digits.get(code)
 }

@@ -16,8 +16,8 @@ import { formatDate, formatMoney, formatMoneyCompact } from '@/utils/display'
 
 const plain = (text) => text.replace(/[\u00a0\u202f]/g, ' ')
 
-function shop({ currency, country, lang } = {}) {
-  window.sysdefaults = currency ? { currency } : {}
+function shop({ currency, country, lang, books = {} } = {}) {
+  window.sysdefaults = currency ? { currency, ...books } : {}
   window.country_code = country
   window.lang = lang
 }
@@ -106,6 +106,39 @@ describe('tenantFormat', () => {
     expect(formatCurrency(1.234, 'KWD')).toBe('KWD 1.234')
     expect(formatCurrency(1500, 'JPY')).toBe('JPY 1,500')
     expect(formatCurrency(1234.5, 'KWD', { decimals: 0 })).toBe('KWD 1,235')
+    expect(formatCurrency(1400)).toBe('$1,400.00')
+  })
+
+  it('the shop’s own currency keeps the decimals its books keep', () => {
+    shop({
+      currency: 'COP',
+      country: 'CO',
+      books: { currency_precision: '', number_format: '#.###,##' },
+    })
+    expect(plain(formatCurrency(1400.4))).toBe('$ 1.400,40')
+    expect(plain(formatCurrency(1400))).toBe('$ 1.400,00')
+    expect(formatCurrency(1400.4, 'USD')).toBe('USD 1.400,40')
+    expect(formatCurrency(1400.4, 'CLP')).toBe('CLP 1.400')
+    shop({
+      currency: 'COP',
+      country: 'CO',
+      books: { currency_precision: '0', number_format: '#.###,##' },
+    })
+    expect(plain(formatCurrency(1400.4))).toBe('$ 1.400,40')
+    shop({ currency: 'CLP', country: 'CL', books: { number_format: '#.###' } })
+    expect(formatCurrency(1500.6)).toBe('$1.501')
+    shop({
+      currency: 'MXN',
+      country: 'MX',
+      books: { currency_precision: '3', number_format: '#,###.##' },
+    })
+    expect(formatCurrency(12.3456)).toBe('$12.346')
+    expect(formatCurrency(12.3456, 'MXN', { decimals: 0 })).toBe('$12')
+    shop({
+      currency: 'MXN',
+      country: 'MX',
+      books: { currency_precision: '2', number_format: '#,###.##' },
+    })
     expect(formatCurrency(1400)).toBe('$1,400.00')
   })
 

@@ -167,6 +167,9 @@
             v-if="form.discount_kind !== 'product'"
             v-model="form.discount_value"
             class="descuento-fields descuento-angosto-xs"
+            :class="{
+              'prefijo-ancho': widePrefix && form.discount_kind !== 'percent',
+            }"
             type="number"
             :label="valueLabel"
             :disabled="readOnly"
@@ -602,6 +605,7 @@ let saved = ''
 
 const currency = computed(() => rule.value?.currency || tenantCurrency())
 const symbol = computed(() => currencySymbol(currency.value))
+const widePrefix = computed(() => symbol.value.length > 1)
 const readOnly = computed(
   () => !canWrite.value || (rule.value && !rule.value.editable),
 )
@@ -860,6 +864,10 @@ watch(
 onMounted(load)
 </script>
 <style scoped>
+/* A code as the prefix («USD») is wider than a symbol: the amount starts after it. */
+.prefijo-ancho :deep(input) {
+  padding-inline-start: 3rem;
+}
 /* 44 px fields on a phone, like the pickers beside them. */
 @media (max-width: 639px) {
   .descuento-fields :deep(select),

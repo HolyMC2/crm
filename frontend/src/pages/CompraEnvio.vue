@@ -129,6 +129,7 @@
             v-if="form.based_on === 'fixed'"
             v-model="form.amount"
             class="envio-fields envio-angosto-xs"
+            :class="{ 'prefijo-ancho': widePrefix }"
             type="number"
             :label="__('Charge per purchase')"
             :disabled="readOnly"
@@ -202,6 +203,10 @@
                   <FormControl
                     v-if="index < form.steps.length - 1"
                     v-model="step.to"
+                    :class="{
+                      'prefijo-ancho':
+                        widePrefix && form.based_on !== 'net_weight',
+                    }"
                     type="number"
                     :aria-label="__('Up to, range {0}', [index + 1])"
                     :disabled="readOnly"
@@ -223,6 +228,7 @@
                   </span>
                   <FormControl
                     v-model="step.amount"
+                    :class="{ 'prefijo-ancho': widePrefix }"
                     type="number"
                     :aria-label="__('Charges, range {0}', [index + 1])"
                     :placeholder="__('0 is no charge')"
@@ -269,6 +275,9 @@
               <FormControl
                 v-model="probe"
                 class="envio-angosto-xs min-w-0 flex-1"
+                :class="{
+                  'prefijo-ancho': widePrefix && form.based_on !== 'net_weight',
+                }"
                 type="number"
                 :label="
                   form.based_on === 'net_weight'
@@ -550,6 +559,7 @@ const basisOptions = computed(() => [
   { value: 'net_weight', label: __('By weight', null, 'Envios') },
 ])
 const symbol = computed(() => currencySymbol(currency.value))
+const widePrefix = computed(() => symbol.value.length > 1)
 const measure = (value) =>
   form.based_on === 'net_weight'
     ? qty(value)
@@ -720,6 +730,10 @@ watch(
 onMounted(load)
 </script>
 <style scoped>
+/* A code as the prefix («USD») is wider than a symbol: the amount starts after it. */
+.prefijo-ancho :deep(input) {
+  padding-inline-start: 3rem;
+}
 /* 44 px fields on a phone, like the pickers beside them. */
 @media (max-width: 639px) {
   .envio-fields :deep(select),

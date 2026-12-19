@@ -1907,6 +1907,31 @@ describe('envios', () => {
       ])
       expect(router.currentRoute.value.name).toBe('CompraEnvios')
     })
+    it('makes room for a currency code before the amounts, not for a symbol', async () => {
+      const widened = () =>
+        [
+          '[data-envio-hasta="0"]',
+          '[data-envio-cobra="0"]',
+          '[data-testid="envio-prueba"]',
+        ].map((selector) =>
+          Boolean(root.querySelector(selector).closest('.prefijo-ancho')),
+        )
+      answer({ rule: { rule: LADDER, can_write: true, companies: [] } })
+      await open(LADDER.name)
+      expect(widened()).toEqual([false, false, false])
+      app.unmount()
+      root.remove()
+      answer({
+        rule: {
+          rule: { ...LADDER, currency: 'USD' },
+          can_write: true,
+          companies: [],
+        },
+      })
+      await open(LADDER.name)
+      expect(root.textContent).toContain('USD')
+      expect(widened()).toEqual([true, true, true])
+    })
     it('beside the list, a save stays on the rule and reads it again', async () => {
       answer({
         rule: { rule: LADDER, can_write: true, companies: [] },
