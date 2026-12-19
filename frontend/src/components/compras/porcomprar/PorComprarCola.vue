@@ -117,14 +117,14 @@
         <span class="min-w-0 flex-1"
           ><strong>{{ problem.title }}.</strong> {{ problem.detail }}</span
         >
-        <button
+        <Button
           v-if="problem.again"
-          type="button"
-          class="press inline-flex h-10 items-center rounded-full px-4 text-sm font-medium"
+          variant="ghost"
+          theme="red"
+          size="lg"
+          :label="__('Try again', null, 'PorComprar')"
           @click="problem.again()"
-        >
-          {{ __('Try again', null, 'PorComprar') }}
-        </button>
+        />
       </div>
 
       <!-- One tonal group per supplier. Its header row is the fold: the
@@ -674,7 +674,7 @@ let covered = false
 // reuses it, for the same lines only.
 const pending = {}
 // A typed quantity or lead time saves once the taps stop, or at once when the
-// queue leaves the screen; from then on only a toast can say a save failed.
+// queue leaves the screen; from then on only a toast can say a write failed.
 const saves = saveSoon(SAVE_AFTER_MS)
 let gone = false
 let taps = 0
@@ -891,12 +891,17 @@ function acted() {
   refused = []
   problem.value = null
 }
-function refuse(error, again) {
+function refuse(error, again, lost) {
   if (again) refused.push(again)
-  problem.value = {
-    ...problemOf(error),
-    again: refused.length ? tryAgain : null,
-  }
+  const said = problemOf(error)
+  problem.value = { ...said, again: refused.length ? tryAgain : null }
+  // the queue has left the screen: a toast is the only place left to say it
+  if (gone) toast.error(lost ? lost(said.detail) : said.detail)
+}
+/** What a toast says when a write about `name` is refused after the queue left. */
+function lostChange(name) {
+  return (detail) =>
+    __('The change to {0} was not saved: {1}', [name, detail], 'PorComprar')
 }
 function tryAgain() {
   const all = refused
@@ -904,10 +909,10 @@ function tryAgain() {
   for (const again of all) again()
 }
 
-/** One write of the screen, behind the others: a refusal puts the screen back (`undo`) and says why, with «Volver a intentar» (`again`); its reason stays until the next tap (`tap`: this write is one). */
+/** One write of the screen, behind the others: a refusal puts the screen back (`undo`) and says why, with «Volver a intentar» (`again`), or in a toast (`lost`) once the queue has left the screen; its reason stays until the next tap (`tap`: this write is one). */
 function send(
   task,
-  { undo = null, again = null, settle = true, tap = true } = {},
+  { undo = null, again = null, lost = null, settle = true, tap = true } = {},
 ) {
   if (tap) acted()
   if (settle) covered = true
@@ -917,7 +922,7 @@ function send(
         return (await task()) ?? true
       } catch (error) {
         undo?.()
-        refuse(error, again)
+        refuse(error, again, lost)
         return null
       }
     },
@@ -972,7 +977,11 @@ function addLine(entry) {
       await putNow(supplier, lines)
       delete picks[line.item]
     },
-    { undo, again: () => addLine(entry) },
+    {
+      undo,
+      again: () => addLine(entry),
+      lost: lostChange(line.item_name || line.item),
+    },
   )
 }
 
@@ -987,7 +996,7 @@ function addBlock(block) {
       await putNow(supplier, lines)
       for (const { item } of lines) delete picks[item]
     },
-    { undo, again: () => addBlock(block) },
+    { undo, again: () => addBlock(block), lost: lostChange(block.label) },
   )
 }
 
@@ -1005,6 +1014,7 @@ function takeOut(entry) {
         typed[item] = typedWas
     },
     again: () => takeOut(entry),
+    lost: lostChange(line.item_name || item),
   })
 }
 
@@ -1018,25 +1028,17 @@ function setQty(entry, value) {
   // an added line saves its new quantity once the taps stop
   saves.later(line.item, async () => {
     const sent = typed[line.item]
-    const done = await send(
-      () => putNow(entry.supplier, [{ item: line.item, qty: sent }]),
-      {
-        // refused: the line shows what its draft holds
-        undo: () => {
-          if (typed[line.item] === sent && !saves.has(line.item))
-            delete typed[line.item]
-        },
-        again: () => setQty(entry, sent),
-        tap: false,
+    await send(() => putNow(entry.supplier, [{ item: line.item, qty: sent }]), {
+      // refused: the line shows what its draft holds
+      undo: () => {
+        if (typed[line.item] === sent && !saves.has(line.item))
+          delete typed[line.item]
       },
-    )
-    if (gone && !done && problem.value)
-      toast.error(
-        __('The quantity of {0} was not saved: {1}', [
-          line.item_name,
-          problem.value.detail,
-        ]),
-      )
+      again: () => setQty(entry, sent),
+      lost: (detail) =>
+        __('The quantity of {0} was not saved: {1}', [line.item_name, detail]),
+      tap: false,
+    })
   })
 }
 
@@ -1092,6 +1094,7 @@ function strike(entry) {
           typed[item] = typedWas
       },
       again: () => strike(entry),
+      lost: lostChange(line.item_name || item),
     },
   )
 }
@@ -1112,6 +1115,7 @@ function hideFor(gone, always) {
     {
       undo: () => restruck(item, { always: before }),
       again: () => hideFor(gone, always),
+      lost: lostChange(gone.line.item_name || item),
     },
   )
 }
@@ -1139,6 +1143,7 @@ function unstrike(gone) {
         unplace?.()
       },
       again: () => unstrike(gone),
+      lost: lostChange(gone.line.item_name || item),
     },
   )
 }
@@ -1161,6 +1166,7 @@ function bringBack(row) {
       hiddenShift.value += 1
     },
     again: () => bringBack(row),
+    lost: lostChange(row.item_name || row.item),
   })
 }
 
@@ -1177,21 +1183,19 @@ function setLead(block, days) {
   saves.later(`lead:${supplier}`, async () => {
     const sent = leadTyped[supplier]
     // behind the supplier's save in flight: the writes go one by one
-    const done = await send(() => pcApi('lead', { supplier, days: sent }), {
+    await send(() => pcApi('lead', { supplier, days: sent }), {
       undo: () => {
         if (leadTyped[supplier] === sent && !saves.has(`lead:${supplier}`))
           delete leadTyped[supplier]
       },
       again: () => setLead(block, sent),
-      tap: false,
-    })
-    if (gone && !done && problem.value)
-      toast.error(
+      lost: (detail) =>
         __('The delivery days of {0} were not saved: {1}', [
           block.label,
-          problem.value.detail,
+          detail,
         ]),
-      )
+      tap: false,
+    })
   })
 }
 

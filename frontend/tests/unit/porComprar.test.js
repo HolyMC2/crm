@@ -1669,6 +1669,28 @@ describe('porComprar', () => {
       )
     })
 
+    it('a block added and left before its put is refused: a toast names the supplier', async () => {
+      state2.toasts.length = 0
+      const answers = []
+      answer({
+        queue: queue(),
+        put: () =>
+          new Promise((resolve, reject) => answers.push({ resolve, reject })),
+      })
+      mount()
+      await flush()
+      block('SUP-PIX').querySelector('[data-pc-agregar]').click()
+      await flush()
+      expect(answers).toHaveLength(1)
+      app.unmount()
+      app = null
+      answers[0].reject(new Error('Ese proveedor está desactivado.'))
+      await flush()
+      expect(state2.toasts).toEqual([
+        'The change to Mayoreo Pixel was not saved: Ese proveedor está desactivado.',
+      ])
+    })
+
     it('delivery days left while the last save is still on its way follow it', async () => {
       vi.useFakeTimers()
       try {

@@ -62598,3 +62598,8 @@ msgstr "de {0} productos tienen su clave, {1} sin grupo"
 msgctxt "Productos"
 msgid "Scan (S)"
 msgstr "Escanear (S)"
+
+#: frontend/src/components/compras/porcomprar/PorComprarCola.vue
+msgctxt "PorComprar"
+msgid "The change to {0} was not saved: {1}"
+msgstr "No se guardó el cambio de {0}: {1}"

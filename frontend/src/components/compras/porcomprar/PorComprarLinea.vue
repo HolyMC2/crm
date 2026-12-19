@@ -183,7 +183,6 @@
             'inline-flex items-center gap-1',
             late ? 'font-medium text-ink-red-7' : '',
           ]"
-          :title="__('Runs out', null, 'PorComprar')"
           :data-pc-acaba="pill.kind"
         >
           <span
