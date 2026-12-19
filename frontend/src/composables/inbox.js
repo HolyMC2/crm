@@ -21,6 +21,7 @@ import {
   useTapWrites,
 } from '@/composables/useTapWrites'
 import { formatLocaleDateTime } from '@/utils/tenantFormat'
+import { appRouter } from '@/utils/appRouter'
 import { answerCache } from '@/utils/answerCache'
 import { pageRead } from '@/utils/recordPage'
 // inboxPanes reaches the panes only through here, so it rides this chunk
@@ -1313,11 +1314,12 @@ function applyReplyCounts(counts) {
 
 /** «Ver el mensaje nuevo»: the conversation whose resolve was refused, open on its newest messages. */
 export function openNewMessage(doctype, name) {
-  if (!globalThis.location?.pathname?.startsWith('/crm/inbox')) {
-    const query = new URLSearchParams({ deal: name, doctype, tab: REPLY_TAB })
-    import('@/router').then(({ default: router }) =>
-      router.push(`/inbox?${query}`),
-    )
+  const router = appRouter()
+  if (router && router.currentRoute.value?.name !== 'Inbox') {
+    router.push({
+      name: 'Inbox',
+      query: { deal: name, doctype, tab: REPLY_TAB },
+    })
     return
   }
   selectDeal(name, doctype, { fromReplyQueue: true })

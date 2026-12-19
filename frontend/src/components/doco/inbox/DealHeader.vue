@@ -524,7 +524,6 @@ import {
   openContext,
   openLedger,
   openThreadSearch,
-  mobileBack,
   mobileBackOr,
   mobileView,
   initials,
@@ -1000,13 +999,13 @@ function _nextMonday9() {
   return d
 }
 // At the tap: the row leaves the list (the phone goes back to it, as WhatsApp's archive
-// does) and the toast offers «Deshacer»; the write follows (an absolute epoch, immune to
-// device-tz vs site-tz drift).
+// does, a deep link included) and the toast offers «Deshacer»; the write follows (an
+// absolute epoch, immune to device-tz vs site-tz drift).
 function _snooze(untilDate) {
   snoozeConversation(activeDealDoctype.value, activeDeal.value, untilDate, {
     snoozed: isSnoozed.value,
   })
-  if (isMobile.value) mobileBack()
+  if (isMobile.value) goBack()
 }
 function _unsnooze() {
   unsnoozeConversation(activeDealDoctype.value, activeDeal.value, {
