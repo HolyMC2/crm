@@ -1,5 +1,4 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { call } from 'frappe-ui'
 import { sessionStore } from '@/stores/session'
 import {
   isNeutralModule,
@@ -22,37 +21,19 @@ import { legacyIdentityRoute, safeIntendedRoute } from '@/utils/shellRoutes'
 import { sessionEnded } from '@/utils/sessionGuard'
 import { legacyTasksRoute } from '@/composables/usePendientesRoutes'
 import { prefetchHoy } from '@/utils/hoyPrefetch'
-import { PERSONA_DONE_KEY, bootPersonaCaptured } from '@/utils/personaBoot'
+import { workspaceContext } from '@/utils/automationWorkspace'
 // Before createWebHistory: the sheets' popstate gate must run before the router's.
 import '@/components/ui/sheetGate'
-
-let personaChecked = false
-
-async function shouldCapturePersona() {
-  // Client-side flag guards against re-prompting if the server persist failed.
-  if (localStorage.getItem(PERSONA_DONE_KEY)) return false
-  // A page boot older than this build has no answer: ask the server as before.
-  let captured = bootPersonaCaptured()
-  if (captured === undefined) {
-    captured = await call('frappe.client.get_single_value', {
-      doctype: 'FCRM Settings',
-      field: 'persona_captured',
-    })
-  }
-  if (captured) return false
-  // The wizard only feeds telemetry; skip it entirely if the user opted out.
-  const { enabled } =
-    (await call('frappe.utils.telemetry.pulse.client.boot_config')) || {}
-  return !!enabled
-}
 
 const UI_LAB =
   import.meta.env.DEV ||
   /\.lab\./.test(globalThis.window?.location?.hostname || '')
 
-// A retired screen that lives in Desk now: leave the SPA for it.
-function toDesk(href) {
-  window.location.assign(href)
+// A retired screen that lives in Desk now: leave the SPA for it. A first load
+// (`replace`) leaves no SPA entry behind, so Back never bounces into the Desk again.
+function toDesk(href, replace = false) {
+  if (replace) window.location.replace(href)
+  else window.location.assign(href)
   return false
 }
 
@@ -1790,6 +1771,19 @@ const routes = [
       navLabel: 'Automations',
       title: 'Sales automations',
     },
+    // The row, Disparadores and a deal's link open the workspace itself, and its
+    // «Volver» comes back to where the worker was. The page only says why it
+    // can't open (not installed, still being set up, refused); a phone gets the
+    // desktop-only guard.
+    beforeEnter: async (to, from) => {
+      if (isPhone()) return true
+      const first = !from.matched.length
+      const context = await workspaceContext(
+        to.query,
+        first ? '/crm/ventas' : `/crm${from.fullPath}`,
+      ).catch(() => null)
+      return context?.available ? toDesk(context.workspace_url, first) : true
+    },
   },
   {
     path: '/chatflows',
@@ -1867,12 +1861,8 @@ const routes = [
     component: () => import('@/pages/SocialMentions.vue'),
     meta: { desktopOnly: true, navLabel: 'Social', title: 'Menciones' },
   },
-  {
-    path: '/onboarding',
-    name: 'Onboarding',
-    component: () => import('@/pages/PersonaForm.vue'),
-    meta: { title: 'Welcome' },
-  },
+  // Upstream's persona wizard is retired: an old link lands on Hoy.
+  { path: '/onboarding', redirect: { name: 'Hoy' } },
   // The shared phone primitives (components/ui), live: dev and lab only.
   ...(UI_LAB
     ? [
@@ -1955,7 +1945,7 @@ router.beforeEach(async (to, from, next) => {
     }
   }
   const { usersStore } = await import('@/stores/users')
-  const { users, isCrmUser, isAdmin, isManager } = usersStore()
+  const { users, isCrmUser, isManager } = usersStore()
 
   if (isLoggedIn && !users.fetched) {
     try {
@@ -1969,36 +1959,6 @@ router.beforeEach(async (to, from, next) => {
   // surfaces below need it before they can resolve. Cached after the first
   // answer, so later navigations do not wait.
   if (isLoggedIn && isCrmUser()) await loadCapabilities()
-
-  const isAdminUser = isLoggedIn && (isAdmin() || user === 'Administrator')
-
-  // Only admins who haven't finished may reach the wizard, even via direct URL.
-  if (isLoggedIn && to.name === 'Onboarding') {
-    try {
-      if (!isAdminUser || !(await shouldCapturePersona())) {
-        return next({ name: 'Home' })
-      }
-    } catch {
-      return next({ name: 'Home' })
-    }
-  }
-
-  if (
-    isLoggedIn &&
-    isCrmUser() &&
-    !personaChecked &&
-    to.name !== 'Onboarding' &&
-    isAdminUser
-  ) {
-    personaChecked = true
-    try {
-      if (await shouldCapturePersona()) {
-        return next({ name: 'Onboarding' })
-      }
-    } catch (error) {
-      // fail open
-    }
-  }
 
   // The CRM user list did not load (a deploy or a restart): unknown is not
   // "no access", and the server still checks every call.
@@ -2031,15 +1991,7 @@ router.beforeEach(async (to, from, next) => {
     const hash = '#' + activeTab
     next({ ...to, hash })
   } else if (
-    [
-      'Leads',
-      'Deals',
-      'Contacts',
-      'Organizations',
-      'Notes',
-      'Tasks',
-      'Call Logs',
-    ].includes(to.name) &&
+    ['Leads', 'Deals', 'Notes', 'Call Logs'].includes(to.name) &&
     !to.query?.view
   ) {
     const { viewsStore } = await import('@/stores/views')
@@ -2053,10 +2005,7 @@ router.beforeEach(async (to, from, next) => {
       const doctypeMap = {
         Leads: 'CRM Lead',
         Deals: 'CRM Deal',
-        Contacts: 'Contact',
-        Organizations: 'CRM Organization',
         Notes: 'FCRM Note',
-        Tasks: 'CRM Task',
         'Call Logs': 'CRM Call Log',
       }
 

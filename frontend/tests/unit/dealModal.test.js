@@ -314,6 +314,27 @@ describe('dealModalRepairIntake', () => {
       })
     })
 
+    it('asks for the tax ID in the shop’s own word, with no example', async () => {
+      window.tax_id_label = 'NIT'
+      try {
+        await mount()
+        const labels = [...root.querySelectorAll('[data-kit-field] label')].map(
+          (label) => label.textContent.trim(),
+        )
+        expect(labels[0]).toBe('NIT')
+        expect(root.innerHTML).not.toContain('XAXX010101000')
+        expect(root.textContent).not.toContain('for the customer record')
+      } finally {
+        delete window.tax_id_label
+      }
+      app.unmount()
+      root.remove()
+      await mount()
+      expect(root.querySelector('[data-kit-field] label').textContent).toBe(
+        'Tax ID',
+      )
+    })
+
     it('keeps plain «Create» on the immediate deal redirect', async () => {
       await submit('Create')
       expect(api.push).toHaveBeenCalledWith({

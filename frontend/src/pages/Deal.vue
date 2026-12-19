@@ -365,7 +365,6 @@
 </template>
 <script setup>
 import { errorText } from '@/utils/errorText'
-import { useCrmOnboarding } from '@/composables/onboarding'
 import SalesQueueReturn from '@/components/SalesQueueReturn.vue'
 import AutomationLink from '@/components/AutomationLink.vue'
 import OfferWorkspace from '@/components/Offers/OfferWorkspace.vue'
@@ -455,8 +454,6 @@ const { brand } = getSettings()
 const { $dialog, $socket, makeCall } = globalStore()
 const { statusOptions, getDealStatus } = statusesStore()
 const { doctypeMeta } = getMeta('CRM Deal')
-
-const { updateOnboardingStep, isOnboardingStepsCompleted } = useCrmOnboarding()
 
 const offerState = useOfferState()
 const commerceState = useCommerceState()
@@ -838,10 +835,6 @@ async function triggerStatusChangeSilent(value) {
 }
 
 function updateField(name, value) {
-  if (name == 'status' && !isOnboardingStepsCompleted.value) {
-    updateOnboardingStep('change_deal_status')
-  }
-
   value = Array.isArray(name) ? '' : value
   let oldValues = Array.isArray(name) ? {} : doc.value[name]
 

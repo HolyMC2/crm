@@ -95,7 +95,6 @@
   </div>
 </template>
 <script setup>
-import { useCrmOnboarding } from '@/composables/onboarding'
 import { useSettingsDraft } from '@/composables/settingsSession'
 import { validateEmail, convertArrayToString } from '@/utils'
 import { usersStore } from '@/stores/users'
@@ -108,7 +107,6 @@ import {
 } from 'frappe-ui'
 import { ref, computed } from 'vue'
 
-const { updateOnboardingStep } = useCrmOnboarding()
 const { users, isAdmin } = usersStore()
 const { capture } = useTelemetry()
 
@@ -190,7 +188,6 @@ const inviteByEmail = createResource({
     invitees.value = []
     pendingInvitations.reload()
     toast.success(__('Invitations sent successfully'))
-    updateOnboardingStep('invite_your_team')
     capture('user_invited')
   },
   onError(err) {

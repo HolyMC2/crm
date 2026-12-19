@@ -65,9 +65,6 @@ vi.mock('@/utils/prefetch', () => ({
   afterFirstRoute() {},
 }))
 vi.mock('@/composables/telemetry', () => ({ initTelemetry() {} }))
-// Onboarding has its own real-resource shell suite; keep this route/layout
-// test's existing assertion that every request belongs to inquiries.
-vi.mock('@/composables/onboarding', () => ({ useCrmOnboarding: () => null }))
 vi.mock('@/utils/dialogs', () => ({ Dialogs: { render: () => null } }))
 vi.mock('@/pages/NotPermitted.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/components/EventNotificationPopup.vue', () => ({

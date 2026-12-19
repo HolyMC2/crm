@@ -22,7 +22,6 @@ import { noteVisit, takeVisits } from '@/utils/visited'
 import { recentWithVisits, visitedRef } from '@/utils/shellPalette'
 import { createModuleBoot } from '@/utils/moduleBoot'
 import { readCachedList, writeCachedList } from '@/utils/listCache'
-import { bootPersonaCaptured } from '@/utils/personaBoot'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -42,6 +41,10 @@ vi.mock('frappe-ui', async (importOriginal) =>
         call: (...args) => state.call(...args),
       }),
       visited: () => ({ call: vi.fn(), toast: {} }),
+      routerAutomations: async (importOriginal) => ({
+        ...(await importOriginal()),
+        call: (...args) => state.call(...args),
+      }),
     },
     importOriginal,
   ),
@@ -72,6 +75,16 @@ vi.mock('@/stores/users', async (importOriginal) =>
           isManager: () => false,
         }),
       }),
+      routerAutomations: () => ({
+        usersStore: () => ({
+          users: {
+            fetched: true,
+            data: { crmUsers: [{ name: 'ana@example.test' }] },
+          },
+          isCrmUser: () => true,
+          isManager: () => true,
+        }),
+      }),
     },
     importOriginal,
   ),
@@ -82,6 +95,10 @@ vi.mock('@/utils/hoyPrefetch', () => ({ prefetchHoy: () => {} }))
 vi.mock('@/pages/Hoy.vue', () => ({ default: { render: () => null } }))
 
 vi.mock('@/pages/Inbox.vue', () => ({ default: { render: () => null } }))
+
+vi.mock('@/pages/AutomationWorkspace.vue', () => ({
+  default: { render: () => null },
+}))
 
 vi.mock('@/composables/breakpoint', () => ({ isMobile: ref(true) }))
 
@@ -205,7 +222,6 @@ describe('routeHomes', async () => {
     '/data-import/:importName',
     '/data-import/doctype/:doctype',
     '/ajustes/:slug/:name',
-    '/onboarding',
   ])
 
   const pages = router.getRoutes().filter((route) => !route.redirect)
@@ -458,6 +474,107 @@ describe('routerVentas', async () => {
     it('/ (Home) still lands on Hoy', async () => {
       await router.push('/inbox')
       await router.push('/')
+      expect(router.currentRoute.value.name).toBe('Hoy')
+    })
+  })
+})
+
+// Ventas › Configuración › Automatizaciones (and Disparadores' link) opens the
+// automation workspace itself; the page shows only why it can't.
+describe('routerAutomations', async () => {
+  beforeAll(() => useStubs('routerAutomations'))
+
+  window.installed_apps = ['frappe', 'erpnext', 'crm', 'doco', 'doco_marketing']
+
+  const { default: router } = await import('@/router')
+
+  const WORKSPACE = '/desk/automatizaciones?view=automatizaciones&dept=sales'
+
+  const leaves = { assign: vi.fn(), replace: vi.fn() }
+
+  beforeEach(async () => {
+    delete window.muelle_module
+    state.call.mockReset()
+    leaves.assign.mockReset()
+    leaves.replace.mockReset()
+    await router.push('/hoy')
+  })
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  describe('the Automatizaciones row', () => {
+    it('opens the workspace in one tap, coming back to where the worker was', async () => {
+      state.call.mockResolvedValue({
+        available: true,
+        workspace_url: WORKSPACE,
+      })
+      vi.stubGlobal('location', { ...window.location, ...leaves })
+      await router.push('/disparadores')
+      await router.push('/automations')
+      expect(state.call).toHaveBeenCalledWith(
+        'crm.api.automation_workspace.get_context',
+        {
+          reference_doctype: undefined,
+          reference_name: undefined,
+          return_to: '/crm/disparadores',
+        },
+      )
+      expect(leaves.assign).toHaveBeenCalledWith(WORKSPACE)
+      expect(router.currentRoute.value.name).toBe('Disparadores')
+    })
+
+    it('keeps a deal’s source and return for the workspace', async () => {
+      state.call.mockResolvedValue({
+        available: true,
+        workspace_url: WORKSPACE,
+      })
+      vi.stubGlobal('location', { ...window.location, ...leaves })
+      await router.push({
+        name: 'Automations',
+        query: {
+          reference_doctype: 'CRM Deal',
+          reference_name: 'DEAL-1',
+          return_to: '/crm/deals/DEAL-1',
+        },
+      })
+      expect(state.call.mock.calls[0][1]).toEqual({
+        reference_doctype: 'CRM Deal',
+        reference_name: 'DEAL-1',
+        return_to: '/crm/deals/DEAL-1',
+      })
+      expect(leaves.assign).toHaveBeenCalledWith(WORKSPACE)
+    })
+
+    it('shows the page when the workspace is not there, and never leaves for another site', async () => {
+      state.call.mockResolvedValueOnce({
+        available: false,
+        reason: 'not_installed',
+      })
+      await router.push('/automations')
+      expect(router.currentRoute.value.name).toBe('Automations')
+      state.call.mockResolvedValueOnce({
+        available: true,
+        workspace_url: 'https://evil.invalid/',
+      })
+      vi.stubGlobal('location', { ...window.location, ...leaves })
+      await router.push('/hoy')
+      await router.push('/automations')
+      expect(router.currentRoute.value.name).toBe('Automations')
+      expect(leaves.assign).not.toHaveBeenCalled()
+    })
+
+    it('leaves a phone on the desktop-only guard, with no call', async () => {
+      vi.stubGlobal('innerWidth', 412)
+      await router.push('/automations')
+      expect(router.currentRoute.value.name).toBe('Automations')
+      expect(state.call).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('the retired persona wizard', () => {
+    it('/onboarding lands on Hoy', async () => {
+      await router.push('/inbox')
+      await router.push('/onboarding')
       expect(router.currentRoute.value.name).toBe('Hoy')
     })
   })
@@ -794,29 +911,6 @@ describe('moduleBoot', () => {
       )
       await expect(load()).resolves.toEqual({ targets: {} })
       expect(readCachedList('boot:captura')).toBeNull()
-    })
-  })
-})
-
-describe('personaBoot', () => {
-  beforeAll(() => useStubs('personaBoot'))
-
-  describe('the persona answer in the page boot', () => {
-    afterEach(() => {
-      delete window.persona_captured
-    })
-    it('is unknown when the page boot does not carry it', () => {
-      expect(bootPersonaCaptured()).toBeUndefined()
-      window.persona_captured = null
-      expect(bootPersonaCaptured()).toBeUndefined()
-    })
-    it('reads the Check field as a boolean', () => {
-      window.persona_captured = 1
-      expect(bootPersonaCaptured()).toBe(true)
-      window.persona_captured = 0
-      expect(bootPersonaCaptured()).toBe(false)
-      window.persona_captured = true
-      expect(bootPersonaCaptured()).toBe(true)
     })
   })
 })

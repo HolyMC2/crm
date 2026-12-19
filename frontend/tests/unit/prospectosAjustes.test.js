@@ -15,18 +15,33 @@ import {
   shopProspectSettings,
 } from '@/utils/prospects'
 import Modal from '@/components/Modals/ConvertToDealModal.vue'
+import LeadModal from '@/components/Modals/LeadModal.vue'
 import {
   conversionQueueReturn,
   safeQueueReturn,
 } from '@/utils/salesQueueContext'
 import { useStubs } from './helpers/mockSwitch.js'
 
-const state = vi.hoisted(() => ({ call: vi.fn() }))
+const state = vi.hoisted(() => ({ call: vi.fn(), resources: [] }))
 
 vi.mock('frappe-ui', async (importOriginal) =>
   (await import('./helpers/mockSwitch.js')).switchable(
     {
       prospectosAjustes: () => ({ call: (...args) => state.call(...args) }),
+      leadCreate: () => ({
+        call: vi.fn(),
+        toast: {},
+        createResource: (options) => {
+          const resource = reactive({ ...options, data: null, submit: vi.fn() })
+          state.resources.push(resource)
+          return resource
+        },
+        Dialog: defineComponent({
+          setup(_, { slots }) {
+            return () => h('div', slots.default?.())
+          },
+        }),
+      }),
       leadConversion: () => ({
         call: (...args) => mocks.call(...args),
         createResource: () => reactive({ data: [] }),
@@ -108,11 +123,6 @@ vi.mock('@framework/ui', () => ({
   useTelemetry: () => ({ capture() {} }),
 }))
 
-// Completion is covered with the real native helper in crmOnboarding.test.js.
-vi.mock('@/composables/onboarding', () => ({
-  useCrmOnboarding: () => ({ updateOnboardingStep() {} }),
-}))
-
 vi.mock('@/data/document', () => ({
   useDocument: () => ({
     triggerConvertToDeal: async () => {},
@@ -121,7 +131,10 @@ vi.mock('@/data/document', () => ({
 }))
 
 vi.mock('@/stores/users', () => ({
-  usersStore: () => ({ isManager: () => false }),
+  usersStore: () => ({
+    isManager: () => false,
+    getUser: () => ({ name: 'seller@example.test' }),
+  }),
 }))
 
 vi.mock('@/stores/session', () => ({
@@ -620,6 +633,57 @@ describe('leadConversion', () => {
           query: { view: 'Team A', viewType: 'kanban' },
         }),
       ).toBe('/leads/view/kanban?view=Team+A')
+    })
+  })
+})
+
+// Prospectos «Nuevo prospecto»: the new prospect opens on the record every row opens.
+describe('leadCreate', () => {
+  beforeAll(() => useStubs('leadCreate'))
+
+  let app, el
+
+  afterEach(() => {
+    app?.unmount()
+    el?.remove()
+    state.resources = []
+    mocks.push.mockReset()
+  })
+
+  describe('after «Crear»', () => {
+    it('opens the new prospect in Prospecto', async () => {
+      el = document.createElement('div')
+      document.body.append(el)
+      app = createApp({ render: () => h(LeadModal, { modelValue: true }) })
+      app.config.globalProperties.__ = globalThis.__
+      app.component(
+        // eslint-disable-next-line vue/no-reserved-component-names -- frappe-ui registers this global name.
+        'Button',
+        defineComponent({
+          props: { label: { type: String, default: '' } },
+          setup:
+            (p, { attrs }) =>
+            () =>
+              h('button', attrs, p.label),
+        }),
+      )
+      app.component('ErrorMessage', { render: () => null })
+      app.mount(el)
+      await nextTick()
+      ;[...el.querySelectorAll('button')]
+        .find((b) => b.textContent === 'Create')
+        .click()
+      await Promise.resolve()
+      await nextTick()
+      const insert = state.resources.find(
+        (r) => r.url === 'frappe.client.insert',
+      )
+      const [, handlers] = insert.submit.mock.calls[0]
+      handlers.onSuccess({ name: 'CRM-LEAD-2026-00042' })
+      expect(mocks.push).toHaveBeenCalledExactlyOnceWith({
+        name: 'Prospecto',
+        params: { leadId: 'CRM-LEAD-2026-00042' },
+      })
     })
   })
 })

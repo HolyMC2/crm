@@ -87,9 +87,8 @@ const isDefaultMedium = ref(false)
 const show = ref(false)
 // The calling SDKs (Twilio is ~185 KB) start once the first page is up, a few
 // seconds after load, never during it. A phone or a slow line starts them on
-// its first call instead (F22): the SDK, its token and the onboarding status
-// it reads (about 55 KB, 2 calls) no longer compete with the first tap, and
-// that tab rings for incoming calls only after it. A person the shop's line
+// its first call instead (F22): the SDK and its token no longer compete with
+// the first tap, and that tab rings for incoming calls only after it. A person the shop's line
 // rings is the exception: their phone starts the SDK after the first page too,
 // or it could never ring.
 const constrained = constrainedLine()

@@ -2,6 +2,7 @@ import {
   afterAll,
   afterEach,
   beforeAll,
+  beforeEach,
   describe,
   expect,
   it,
@@ -245,6 +246,10 @@ vi.mock('@/components/ui', async (importOriginal) =>
           },
         }
       },
+      // The page's guard is the kit's own EmptyState.
+      automationWorkspace: async (importOriginal) => ({
+        EmptyState: (await importOriginal()).EmptyState,
+      }),
     },
     importOriginal,
   ),
@@ -268,6 +273,7 @@ vi.mock('vue-router', async (importOriginal) =>
       }),
       automationWorkspace: () => ({
         useRoute: () => ({ query: state3.query, fullPath: '/automations' }),
+        useRouter: () => ({ back: vi.fn(), replace: state3.replace }),
       }),
     },
     importOriginal,
@@ -286,7 +292,11 @@ vi.mock('@/components/assistant/useAssistant', async () => {
   }
 })
 
-const state3 = vi.hoisted(() => ({ call: vi.fn(), query: {} }))
+const state3 = vi.hoisted(() => ({
+  call: vi.fn(),
+  replace: vi.fn(),
+  query: {},
+}))
 
 // Automatizaciones nativas (Shell D12): the words and guards of the shell's
 // faces for Frappe Notification, Assignment Rule, Auto Repeat and Workflow.
@@ -1833,11 +1843,20 @@ describe('automationWorkspace', () => {
 
   let app, root
 
+  const leave = vi.fn()
+
+  beforeEach(() =>
+    vi.stubGlobal('location', { ...window.location, replace: leave }),
+  )
+
   afterEach(() => {
     app?.unmount()
     root?.remove()
     state3.call.mockReset()
+    state3.replace.mockReset()
+    leave.mockReset()
     state3.query = {}
+    vi.unstubAllGlobals()
   })
 
   async function mount() {
@@ -1846,12 +1865,24 @@ describe('automationWorkspace', () => {
     app = createApp({ render: () => h(AutomationWorkspace) })
     app.config.globalProperties.__ = (text) => text
     app.mount(root)
-    await Promise.resolve()
-    await nextTick()
+    await settle()
   }
 
-  describe('CRM automation workspace continuation', () => {
-    it('forwards exact source and return queue and does not activate anything', async () => {
+  async function settle() {
+    for (let i = 0; i < 4; i++) {
+      await Promise.resolve()
+      await nextTick()
+    }
+  }
+
+  const button = (label) =>
+    [...root.querySelectorAll('button')].find(
+      (node) => node.textContent.trim() === label,
+    )
+
+  // The router opens the workspace before this page mounts; the page is the guard.
+  describe('the automation workspace guard', () => {
+    it('opens the workspace when its own read finds it, keeping the deal’s source and return', async () => {
       state3.query = {
         reference_doctype: 'CRM Deal',
         reference_name: 'DEAL-1',
@@ -1867,21 +1898,47 @@ describe('automationWorkspace', () => {
         'crm.api.automation_workspace.get_context',
         state3.query,
       )
-      expect(root.querySelector('a').getAttribute('href')).toBe(
+      expect(leave).toHaveBeenCalledWith(
         '/desk/automatizaciones?dept=sales&crm_name=DEAL-1',
       )
-      expect(root.textContent).toContain('DEAL-1')
     })
-    it('renders missing integration as unavailable, with core sales still usable', async () => {
+    it('says why when the workspace is not installed, with one way back and no steps', async () => {
       state3.call.mockResolvedValue({
         available: false,
         reason: 'not_installed',
       })
       await mount()
+      expect(state3.call.mock.calls[0][1].return_to).toBe('/crm/ventas')
       expect(root.textContent).toContain('not installed')
-      expect(root.querySelector('a')).toBeNull()
+      expect(root.textContent).not.toContain('Choose a sales recipe')
+      expect(root.querySelectorAll('button')).toHaveLength(1)
+      button('Go back').click()
+      expect(state3.replace).toHaveBeenCalledWith({ name: 'Ventas' })
+      expect(leave).not.toHaveBeenCalled()
     })
-    it('retains a retry action after outage instead of showing empty success', async () => {
+    it('says who finishes the setup while it is still being set up', async () => {
+      state3.call.mockResolvedValue({
+        available: false,
+        reason: 'migration_required',
+      })
+      await mount()
+      expect(root.textContent).toContain('Ask your administrator or support')
+    })
+    it('a refusal says why, with the way back instead of a retry', async () => {
+      state3.call.mockRejectedValue(
+        Object.assign(new Error('forbidden'), {
+          exc_type: 'PermissionError',
+          messages: ['A sales manager must configure sales automations.'],
+        }),
+      )
+      await mount()
+      expect(
+        root.querySelector('[data-pane-state="denied"]').textContent,
+      ).toContain('A sales manager must configure sales automations.')
+      expect(button('Go back')).toBeTruthy()
+      expect(button('Retry')).toBeUndefined()
+    })
+    it('retains a retry action after outage, and opens the workspace once it answers', async () => {
       state3.call.mockRejectedValue(new Error('Service unavailable'))
       await mount()
       expect(root.querySelector('[role="alert"]').textContent).toContain(
@@ -1891,10 +1948,9 @@ describe('automationWorkspace', () => {
         available: true,
         workspace_url: '/desk/automatizaciones?dept=sales',
       })
-      root.querySelector('button').click()
-      await Promise.resolve()
-      await nextTick()
-      expect(root.querySelector('a')).not.toBeNull()
+      button('Retry').click()
+      await settle()
+      expect(leave).toHaveBeenCalledWith('/desk/automatizaciones?dept=sales')
     })
     it('rejects an incomplete or external workspace destination', async () => {
       state3.call.mockResolvedValue({
@@ -1905,7 +1961,7 @@ describe('automationWorkspace', () => {
       expect(root.querySelector('[role="alert"]').textContent).toContain(
         'incomplete',
       )
-      expect(root.querySelector('a')).toBeNull()
+      expect(leave).not.toHaveBeenCalled()
     })
   })
 })

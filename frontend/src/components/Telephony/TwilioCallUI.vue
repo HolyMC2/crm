@@ -171,7 +171,6 @@
 </template>
 
 <script setup>
-import { useCrmOnboarding } from '@/composables/onboarding'
 import NoteIcon from '@/components/Icons/NoteIcon.vue'
 import MinimizeIcon from '@/components/Icons/MinimizeIcon.vue'
 import PhoneIcon from '@/components/Icons/PhoneIcon.vue'
@@ -187,7 +186,6 @@ import LucideMicOff from '~icons/lucide/mic-off'
 import LucideMic from '~icons/lucide/mic'
 
 const { capture } = useTelemetry()
-const { updateOnboardingStep } = useCrmOnboarding()
 
 let device = ''
 let incomingOnly = false
@@ -265,7 +263,6 @@ async function updateNote(_note, isInsert = false) {
       call_sid: _call.parameters.CallSid,
       note: _note,
     })
-    updateOnboardingStep('create_first_note')
     capture('note_created')
   } else {
     capture('note_updated')

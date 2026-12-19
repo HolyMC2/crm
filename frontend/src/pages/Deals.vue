@@ -304,7 +304,6 @@
 </template>
 
 <script setup>
-import { useCrmOnboarding } from '@/composables/onboarding'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
 import MultipleAvatar from '@/components/MultipleAvatar.vue'
 import CustomActions from '@/components/CustomActions.vue'
@@ -375,7 +374,6 @@ const { getUser } = usersStore()
 const { getOrganization } = organizationsStore()
 const statusStore = statusesStore()
 const { getDealStatus } = statusStore
-const { updateOnboardingStep } = useCrmOnboarding()
 const { capture } = useTelemetry()
 const { showModal } = useDoctypeModal()
 
@@ -818,7 +816,6 @@ function showTask(name) {
 function after(d, isNew = false) {
   let a = d.doctype == 'CRM Task' ? 'task' : 'note'
   if (isNew) {
-    updateOnboardingStep('create_first_' + a)
     capture(a + '_created')
   } else {
     capture(a + '_updated')

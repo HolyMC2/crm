@@ -71,14 +71,11 @@
   </Dialog>
 </template>
 <script setup>
-import { useCrmOnboarding } from '@/composables/onboarding'
 import LockKeyhole from '~icons/lucide/lock-keyhole'
 import { Dialog, toast, createResource, Password } from 'frappe-ui'
 import { ref, watch } from 'vue'
 
 const show = defineModel({ type: Boolean })
-
-const { updateOnboardingStep } = useCrmOnboarding()
 
 const currentPassword = ref('')
 const newPassword = ref('')
@@ -94,7 +91,6 @@ const updatePassword = createResource({
     }
   },
   onSuccess: () => {
-    updateOnboardingStep('setup_your_password')
     toast.success(__('Password updated successfully'))
     show.value = false
     currentPassword.value = ''

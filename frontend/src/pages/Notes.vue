@@ -92,7 +92,6 @@
 </template>
 
 <script setup>
-import { useCrmOnboarding } from '@/composables/onboarding'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
@@ -110,7 +109,6 @@ import LucideTrash2 from '~icons/lucide/trash-2'
 import LucidePlus from '~icons/lucide/plus'
 
 const { getUser } = usersStore()
-const { updateOnboardingStep } = useCrmOnboarding()
 const { capture } = useTelemetry()
 
 const { showModal } = useDoctypeModal()
@@ -132,7 +130,6 @@ watch(
 const noteCallbacks = {
   afterInsert: () => {
     notes.value.reload()
-    updateOnboardingStep('create_first_note')
     capture('note_created')
   },
   afterUpdate: () => {

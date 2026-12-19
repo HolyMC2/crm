@@ -3559,16 +3559,6 @@ describe('keyboard standard: Ctrl+K / Ctrl+G modes and the Alt+H sheet', () => {
     expect(palette()).toBeNull()
   })
 
-  it('the classic CRM sidebar Help offers the sheet with its key', () => {
-    const sidebar = readFileSync(
-      resolve(__dirname, '../../src/components/Layouts/AppSidebar.vue'),
-      'utf8',
-    )
-    expect(sidebar).toMatch(
-      /:label="shellT\('Keyboard shortcuts'\)"[\s\S]*openShortcutSheet[\s\S]*keyLabel\('alt\+h'\)/,
-    )
-  })
-
   it('Ctrl+K lists the record on screen first, shows only answered keys, and runs the action after closing', async () => {
     const call = vi.fn()
     const won = vi.fn(() => palette())

@@ -8,7 +8,6 @@
   />
 </template>
 <script setup>
-import { useCrmOnboarding } from '@/composables/onboarding'
 import EventModal from '@/components/Modals/EventModal.vue'
 import { showEventModal, activeEvent } from '@/composables/event'
 import { useDoctypeModal } from '@/composables/doctypeModal'
@@ -24,7 +23,6 @@ const props = defineProps({
 const activities = defineModel({ type: Object })
 
 const { showModal } = useDoctypeModal()
-const { updateOnboardingStep } = useCrmOnboarding()
 const { capture } = useTelemetry()
 
 // Event
@@ -107,7 +105,6 @@ function afterDoctype(d, isInsert = false) {
   }
 
   if (isInsert) {
-    updateOnboardingStep('create_first_' + name)
     capture(name + '_created')
   } else {
     capture(name + '_updated')

@@ -60,12 +60,10 @@
 
 <script setup>
 import { errorText } from '@/utils/errorText'
-import { useCrmOnboarding } from '@/composables/onboarding'
 import EditIcon from '@/components/Icons/EditIcon.vue'
 import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
 import { usersStore } from '@/stores/users'
 import { statusesStore } from '@/stores/statuses'
-import { sessionStore } from '@/stores/session'
 import { isMobileView } from '@/composables/settings'
 import { showQuickEntryModal, quickEntryProps } from '@/composables/modals'
 import { useTelemetry } from '@framework/ui'
@@ -78,10 +76,8 @@ const props = defineProps({
   defaults: { type: Object, default: () => ({}) },
 })
 
-const { user } = sessionStore()
 const { getUser, isManager } = usersStore()
 const { getLeadStatus, statusOptions } = statusesStore()
-const { updateOnboardingStep } = useCrmOnboarding()
 
 const show = defineModel({ type: Boolean })
 const router = useRouter()
@@ -188,10 +184,8 @@ async function createNewLead() {
         isLeadCreating.value = false
         show.value = false
         lead.doc = {}
-        router.push({ name: 'Lead', params: { leadId: data.name } })
-        updateOnboardingStep('create_first_lead', true, false, () => {
-          localStorage.setItem('firstLead' + user, data.name)
-        })
+        // The record every Prospectos row opens.
+        router.push({ name: 'Prospecto', params: { leadId: data.name } })
       },
       onError(err) {
         isLeadCreating.value = false

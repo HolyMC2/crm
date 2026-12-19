@@ -88,7 +88,6 @@
 </template>
 
 <script setup>
-import { useCrmOnboarding } from '@/composables/onboarding'
 import EmailEditor from '@/components/EmailEditor.vue'
 import CommentBox from '@/components/CommentBox.vue'
 import CommentIcon from '@/components/Icons/CommentIcon.vue'
@@ -112,7 +111,6 @@ const reload = defineModel('reload', { type: Boolean })
 const emit = defineEmits(['scroll'])
 
 const { getUser } = usersStore()
-const { updateOnboardingStep } = useCrmOnboarding()
 const { capture } = useTelemetry()
 
 const showEmailBox = ref(false)
@@ -315,7 +313,6 @@ async function submitEmail() {
   emit('scroll')
   rememberSent(sentTo, sentSubject)
   capture('email_sent', { doctype: props.doctype })
-  updateOnboardingStep('send_first_email')
 }
 
 async function submitComment() {
@@ -337,7 +334,6 @@ async function submitComment() {
   reload.value = true
   emit('scroll')
   capture('comment_sent', { doctype: props.doctype })
-  updateOnboardingStep('add_first_comment')
 }
 
 function toggleEmailBox() {

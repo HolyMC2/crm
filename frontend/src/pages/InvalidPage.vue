@@ -5,7 +5,7 @@
     <div class="space-y-2">
       <div>{{ __('Invalid page or not permitted to access') }}</div>
       <Button
-        :route="{ name: 'Leads' }"
+        :route="{ name: 'Prospectos' }"
         :label="__('Leads')"
         :iconLeft="LeadsIcon"
       />

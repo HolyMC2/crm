@@ -54,18 +54,29 @@ class TestShellBoot(TestCase):
 		self.assertEqual(data["sales_access"], data["modules"]["ventas"]["enabled"])
 		self.assertIn("locale", data)
 
-	def test_the_page_boot_carries_the_persona_answer(self):
-		from frappe.utils import cint
+	def test_the_page_boot_names_the_tax_id_as_the_shop_does(self):
+		from types import SimpleNamespace
 
 		from crm.www import crm as entry
 
-		before = frappe.db.get_single_value("FCRM Settings", "persona_captured")
-		try:
-			for value in (0, 1):
-				frappe.db.set_single_value("FCRM Settings", "persona_captured", value)
-				self.assertEqual(entry.get_boot(neutral=True, module="hoy")["persona_captured"], value)
-		finally:
-			frappe.db.set_single_value("FCRM Settings", "persona_captured", cint(before))
+		real = frappe.get_meta
+		customer = SimpleNamespace(
+			get_field=lambda name: SimpleNamespace(label="NIT") if name == "tax_id" else None
+		)
+
+		def meta(doctype, *args, **kwargs):
+			return customer if doctype == "Customer" else real(doctype, *args, **kwargs)
+
+		with (
+			patch.object(entry.frappe, "get_meta", side_effect=meta),
+			patch.object(entry.frappe, "get_installed_apps", return_value=["frappe", "erpnext", "crm"]),
+		):
+			self.assertEqual(entry._tax_id_label(), "NIT")
+		with patch.object(entry.frappe, "get_installed_apps", return_value=["frappe", "crm"]):
+			self.assertEqual(entry._tax_id_label(), "")
+		boot = entry.get_boot(neutral=True, module="hoy")
+		self.assertIn("tax_id_label", boot)
+		self.assertNotIn("persona_captured", boot)
 
 	def test_the_page_boot_names_the_shops_country(self):
 		from crm.www import crm as entry

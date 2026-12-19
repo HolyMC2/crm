@@ -189,7 +189,6 @@
 </template>
 <script setup>
 import { errorText } from '@/utils/errorText'
-import { useCrmOnboarding } from '@/composables/onboarding'
 import OrganizationsIcon from '@/components/Icons/OrganizationsIcon.vue'
 import ContactsIcon from '@/components/Icons/ContactsIcon.vue'
 import EditIcon from '@/components/Icons/EditIcon.vue'
@@ -200,7 +199,6 @@ import { useDoctypeModal } from '@/composables/doctypeModal'
 import Link from '@/components/Controls/Link.vue'
 import { useDocument } from '@/data/document'
 import { usersStore } from '@/stores/users'
-import { sessionStore } from '@/stores/session'
 import { statusesStore } from '@/stores/statuses'
 import { stageLabel } from '@/utils/stageLabel'
 import { shopProspectSettings } from '@/utils/prospects'
@@ -317,8 +315,6 @@ watch(
 
 const { statusOptions, getDealStatus } = statusesStore()
 const { isManager } = usersStore()
-const { user } = sessionStore()
-const { updateOnboardingStep } = useCrmOnboarding()
 const { doctypeMeta: leadMeta } = getMeta('CRM Lead')
 
 const existingContactChecked = ref(false)
@@ -395,9 +391,6 @@ async function convertToDeal() {
     convertedDeal.value = result
     pending.value = null
     emit('converted', result)
-    updateOnboardingStep('convert_lead_to_deal', true, false, () =>
-      localStorage.setItem('firstDeal' + user, result),
-    )
     capture('convert_lead_to_deal')
   } catch (err) {
     if (stamp !== epoch) return

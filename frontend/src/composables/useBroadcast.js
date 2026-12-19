@@ -37,7 +37,7 @@ export function useBroadcast() {
     })
   }
 
-  // Onboarding loads on the first tap, outside any component: it only sends.
+  // A caller outside any component only sends.
   if (getCurrentInstance())
     onUnmounted(() => {
       listeners.forEach(({ event, handler }) => bus.off(event, handler))

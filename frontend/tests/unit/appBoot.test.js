@@ -832,13 +832,13 @@ describe('crmCapabilities', () => {
     })
 
     // The desktop rail's Ventas tile is /ventas: it must open Ventas, not Hoy.
-    it('Ventas opens the Inbox, or the native Leads list without the addon', async () => {
+    it('Ventas opens the Inbox, or Prospectos without the addon', async () => {
       const withAddon = await fresh({ boot: WITH_ADDON })
       await withAddon.loadCapabilities()
       expect(withAddon.gateRoute({ name: 'Ventas' })).toEqual({ name: 'Inbox' })
       const demo = await fresh({ boot: DEMO_SITE })
       await demo.loadCapabilities()
-      expect(demo.gateRoute({ name: 'Ventas' })).toEqual({ name: 'Leads' })
+      expect(demo.gateRoute({ name: 'Ventas' })).toEqual({ name: 'Prospectos' })
     })
 
     it('without the addon: custom lists fall back to the upstream list routes', async () => {

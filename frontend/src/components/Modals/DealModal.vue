@@ -74,7 +74,7 @@
               type="checkbox"
               :true-value="1"
               :false-value="0"
-              class="h-4 w-4 rounded-4 border-outline-gray-3 text-green-600 focus:ring-0"
+              class="h-4 w-4 rounded-4 border-outline-gray-3 focus:ring-0"
             />
             {{ __('El teléfono tiene WhatsApp') }}
           </label>
@@ -87,35 +87,20 @@
           <div v-if="erpSyncAvailable" class="mt-5 border-t pt-5">
             <p class="mb-3 text-sm font-semibold text-ink-gray-8">
               {{ __('Customer Details', null, 'Trato') }}
-              <span class="ml-1 text-xs font-normal text-ink-gray-5">
-                {{ __('(for the customer record)') }}
-              </span>
             </p>
             <div class="grid grid-cols-2 gap-4">
-              <FormControl
-                type="text"
-                v-model="customerDetails.tax_id"
-                :label="__('RFC / Tax ID')"
-                placeholder="XAXX010101000"
-                class="uppercase"
-              />
-              <FormControl
-                type="date"
+              <Field v-model="customerDetails.tax_id" :label="taxIdLabel" />
+              <Field
                 v-model="customerDetails.birthday"
+                type="date"
                 :label="__('Birthday')"
               />
-              <FormControl
-                type="text"
+              <Field
                 v-model="customerDetails.address_line1"
                 :label="__('Address Line 1')"
                 :placeholder="__('Street address')"
               />
-              <FormControl
-                type="text"
-                v-model="customerDetails.city"
-                :label="__('City')"
-                :placeholder="__('City')"
-              />
+              <Field v-model="customerDetails.city" :label="__('City')" />
               <Link
                 doctype="Territory"
                 v-model="customerDetails.territory"
@@ -175,7 +160,8 @@ import { isMobileView } from '@/composables/settings'
 import { showQuickEntryModal, quickEntryProps } from '@/composables/modals'
 import { useDocument } from '@/data/document'
 import { useTelemetry } from '@framework/ui'
-import { Switch, FormControl, createResource, toast } from 'frappe-ui'
+import { Field } from '@/components/ui'
+import { Switch, createResource, toast } from 'frappe-ui'
 import { computed, ref, onMounted, nextTick, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -223,6 +209,9 @@ const intakeRequested = ref(false)
 // tax_id + birthday mirror the Intake (mostrador) SPA "Más datos del cliente"
 // section so the FCRM operator can capture the same identity data without
 // switching apps.
+// What this site calls a customer's tax ID (RFC, NIT, RUC…): the label the
+// shop's Customer record carries, translated, from the page boot (crm/www/crm.py).
+const taxIdLabel = window.tax_id_label || __('Tax ID', null, 'Trato')
 const customerDetails = ref({
   address_line1: '',
   city: '',

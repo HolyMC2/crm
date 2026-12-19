@@ -417,8 +417,8 @@ def get_boot(neutral=False, module="contactos"):
 			},
 			"state_options": get_state_options(),
 			"shell_scope": _shell_scope(),
-			# The router's first route decides on the persona wizard from here, without a call.
-			"persona_captured": cint(frappe.db.get_single_value("FCRM Settings", "persona_captured")),
+			# What the shop calls a customer's tax ID (RFC, NIT, RUC…): the deal form's label.
+			"tax_id_label": _tax_id_label(),
 			# How the shop registers prospects (the Prospectos settings): the forms and pages read it here.
 			"prospect_settings": _prospect_settings(),
 		}
@@ -529,6 +529,14 @@ def _preload_chunks(module: str, path: str = "") -> list[str]:
 		if href and href not in out:
 			out.append(href)
 	return out
+
+
+def _tax_id_label():
+	"""The label this site's Customer gives its tax ID, in the worker's language; empty without ERPNext."""
+	if "erpnext" not in frappe.get_installed_apps():
+		return ""
+	field = frappe.get_meta("Customer").get_field("tax_id")
+	return _(field.label) if field and field.label else ""
 
 
 def _prospect_settings():

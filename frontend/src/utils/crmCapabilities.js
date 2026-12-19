@@ -119,10 +119,10 @@ export function gateRoute(to, available = hasApp(ADDON_APP)) {
   const name = to?.name
   // Everyone lands on Hoy (Shell SPEC Q1); the Inbox stays in the bar for sellers.
   if (name === 'Home') return { name: 'Hoy' }
-  // Ventas (the rail's tile, /ventas) opens on the Inbox, or on the native
-  // Leads list without the addon: Hoy is a module of its own, with no Ventas.
+  // Ventas (the rail's tile, /ventas) opens on the Inbox, or on Prospectos
+  // without the addon: Hoy is a module of its own, with no Ventas.
   if (name === 'Ventas')
-    return available ? { name: 'Inbox' } : { name: 'Leads' }
+    return available ? { name: 'Inbox' } : { name: 'Prospectos' }
   const fallback = GATED_ROUTES[name]
   if (!fallback || available) return null
   const target = typeof fallback === 'function' ? fallback(to) : { ...fallback }
