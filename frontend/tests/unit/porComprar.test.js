@@ -1990,19 +1990,23 @@ describe('porExplicar', () => {
       )
 
     it('books a group with its guess in one tap and undoes it', async () => {
+      let page = estado([ANTHROPIC, PETRO])
       state2.call.mockImplementation(async (method, args) => {
-        if (method.endsWith('.estado')) return estado([ANTHROPIC, PETRO])
-        if (method.endsWith('.explicar'))
+        if (method.endsWith('.estado')) return page
+        if (method.endsWith('.explicar')) {
+          page = estado([PETRO])
           return {
             results: [
               { name: 'BT1', ok: true, journal: 'JV-1', twin: null },
               { name: 'BT2', ok: true, journal: 'JV-2', twin: null },
             ],
             explained: 2,
-            estado: estado([PETRO]),
           }
-        if (method.endsWith('.deshacer'))
-          return { estado: estado([ANTHROPIC, PETRO]) }
+        }
+        if (method.endsWith('.deshacer')) {
+          page = estado([ANTHROPIC, PETRO])
+          return { undone: ['JV-1', 'JV-2'] }
+        }
         throw new Error(method + JSON.stringify(args))
       })
       await mount()
@@ -2021,6 +2025,7 @@ describe('porExplicar', () => {
           movimientos: JSON.stringify(['BT1', 'BT2']),
           tipo: 'gasto',
           cuenta: 'Software - E',
+          pagina: 0,
         },
       )
       // the result stays where the group was, with what it booked
@@ -2049,14 +2054,16 @@ describe('porExplicar', () => {
     })
 
     it('asks what it was, then which account, and books it', async () => {
+      let page = estado([PETRO])
       state2.call.mockImplementation(async (method) => {
-        if (method.endsWith('.estado')) return estado([PETRO])
-        if (method.endsWith('.explicar'))
+        if (method.endsWith('.estado')) return page
+        if (method.endsWith('.explicar')) {
+          page = estado([])
           return {
             results: [{ name: 'BT7', ok: true, journal: 'JV-7', twin: null }],
             explained: 1,
-            estado: estado([]),
           }
+        }
         throw new Error(method)
       })
       await mount()
@@ -2084,10 +2091,13 @@ describe('porExplicar', () => {
 
     it('keeps a note alone, and the group shows it after', async () => {
       const noted = { ...PETRO, nota: 'Gasolina del reparto a Escuinapa' }
+      let page = estado([PETRO])
       state2.call.mockImplementation(async (method) => {
-        if (method.endsWith('.estado')) return estado([PETRO])
-        if (method.endsWith('.anotar'))
-          return { anotados: 1, estado: estado([noted]) }
+        if (method.endsWith('.estado')) return page
+        if (method.endsWith('.anotar')) {
+          page = estado([noted])
+          return { anotados: 1 }
+        }
         throw new Error(method)
       })
       await mount()
@@ -2108,6 +2118,7 @@ describe('porExplicar', () => {
           company: 'Mi Empresa',
           movimientos: JSON.stringify(['BT7']),
           nota: 'Gasolina del reparto a Escuinapa',
+          pagina: 0,
         },
       )
       expect(
@@ -2409,6 +2420,128 @@ describe('porExplicar', () => {
         { movimiento: 'BT22', doctype: 'Payment Entry', name: 'PE-5' },
       ])
       expect(undo[1].cancelar).toBe(1)
+    })
+
+    it('shows a tap at once and keeps taking taps while the server saves them in order', async () => {
+      let page = estado([ANTHROPIC, PETRO])
+      const answers = []
+      state2.call.mockImplementation(async (method, args) => {
+        if (method.endsWith('.estado')) return page
+        if (method.endsWith('.explicar'))
+          return new Promise((resolve) => answers.push({ args, resolve }))
+        if (method.endsWith('.cuentas')) return { cards: [] }
+        throw new Error(method)
+      })
+      await mount()
+      const writes = () =>
+        state2.call.mock.calls.filter(([m]) => m.endsWith('.explicar')).length
+      const reads = () =>
+        state2.call.mock.calls.filter(([m]) => m.endsWith('.estado')).length
+      button('Sí, es eso').click()
+      await nextTick()
+      // the result is on screen in the same frame, still saving: no undo yet
+      const first = host.querySelector('[data-por-explicar-hecho]')
+      expect(first.textContent).toContain('ANTHROPIC: 2 movimientos explicados')
+      expect(first.hasAttribute('data-por-explicar-guardando')).toBe(true)
+      expect(button('Deshacer')).toBeUndefined()
+      expect(
+        host.querySelector('[data-por-explicar-grupo="ANTHROPIC"]'),
+      ).toBeNull()
+      // the next group takes its tap while the first one saves
+      button('¿Qué fue?').click()
+      await flush()
+      host.querySelector('[data-por-explicar-tipo="gasto"]').click()
+      await flush()
+      host.querySelector('[data-por-explicar-guardar]').click()
+      await flush()
+      expect(
+        host.querySelectorAll('[data-por-explicar-guardando]'),
+      ).toHaveLength(2)
+      // the server gets them one by one
+      expect(writes()).toBe(1)
+      expect(answers[0].args.pagina).toBe(0)
+      page = estado([PETRO])
+      answers[0].resolve({
+        results: [
+          { name: 'BT1', ok: true, journal: 'JV-1', twin: null },
+          { name: 'BT2', ok: true, journal: 'JV-2', twin: null },
+        ],
+        explained: 2,
+      })
+      await flush()
+      expect(writes()).toBe(2)
+      expect(
+        host.querySelectorAll('[data-por-explicar-guardando]'),
+      ).toHaveLength(1)
+      expect(button('Deshacer')).toBeTruthy()
+      page = estado([])
+      answers[1].resolve({
+        results: [{ name: 'BT7', ok: true, journal: 'JV-7', twin: null }],
+        explained: 1,
+      })
+      await flush()
+      // one read of the page for the whole run, after it
+      expect(reads()).toBe(2)
+      expect(
+        host.querySelectorAll('[data-por-explicar-guardando]'),
+      ).toHaveLength(0)
+      expect(host.querySelectorAll('[data-por-explicar-hecho]')).toHaveLength(2)
+    })
+
+    it('a refused tap brings its group back with the reason', async () => {
+      state2.call.mockImplementation(async (method) => {
+        if (method.endsWith('.estado')) return estado([PETRO])
+        if (method.endsWith('.explicar'))
+          return {
+            results: [
+              { name: 'BT7', ok: false, message: 'Esa cuenta no cabe aquí.' },
+            ],
+            explained: 0,
+          }
+        if (method.endsWith('.cuentas')) return { cards: [] }
+        throw new Error(method)
+      })
+      await mount()
+      button('¿Qué fue?').click()
+      await flush()
+      host.querySelector('[data-por-explicar-tipo="gasto"]').click()
+      await flush()
+      host.querySelector('[data-por-explicar-guardar]').click()
+      await flush()
+      expect(host.querySelector('[data-por-explicar-hecho]')).toBeNull()
+      const group = host.querySelector(
+        '[data-por-explicar-grupo="PETROPLAZAS"]',
+      )
+      expect(group.textContent).toContain('Esa cuenta no cabe aquí.')
+    })
+
+    it('a payment shows as being saved at once, then done', async () => {
+      let answer
+      state2.call.mockImplementation(async (method) => {
+        if (method.endsWith('.estado'))
+          return { ...estado([]), facturas: FACTURAS }
+        if (method.endsWith('.pagar'))
+          return new Promise((resolve) => (answer = resolve))
+        if (method.endsWith('.cuentas')) return { cards: [] }
+        throw new Error(method)
+      })
+      await mount()
+      host.querySelector('[data-lista-pareada-accion="facturas"]').click()
+      await nextTick()
+      const row = host.querySelector('[data-lista-pareada-fila="BT22"]')
+      expect(row.querySelector('[data-lista-pareada-guardando]')).not.toBeNull()
+      // nothing left to pay: the button is gone while it saves
+      expect(
+        host.querySelector('[data-lista-pareada-accion="facturas"]'),
+      ).toBeNull()
+      answer({
+        results: [{ name: 'BT22', ok: true, payment: 'PE-5' }],
+        explained: 1,
+      })
+      await flush()
+      const done = host.querySelector('[data-lista-pareada-fila="BT22"]')
+      expect(done.querySelector('[data-lista-pareada-guardando]')).toBeNull()
+      expect(done.textContent).toContain('Pago registrado y ligado.')
     })
 
     it('shows each account against its bank and where it lands', async () => {
@@ -2746,7 +2879,9 @@ describe('porExplicar', () => {
         if (method.endsWith('.estado')) {
           reads++
           if (reads === 1) return estado([ANTHROPIC, PETRO])
-          return new Promise((resolve) => (stale = resolve))
+          // the live read that started before the tap hangs; the read after the tap answers
+          if (reads === 2) return new Promise((resolve) => (stale = resolve))
+          return estado([PETRO])
         }
         if (method.endsWith('.explicar'))
           return {
@@ -2755,7 +2890,6 @@ describe('porExplicar', () => {
               { name: 'BT2', ok: true, journal: 'JV-2', twin: null },
             ],
             explained: 2,
-            estado: estado([PETRO]),
           }
         throw new Error(method)
       })

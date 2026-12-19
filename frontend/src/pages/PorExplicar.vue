@@ -194,7 +194,6 @@
         :result="lists[key]"
         :currency="data.currency"
         :can-act="data.can_explain"
-        :busy="busy === key"
         @act="(rows) => linkOrPay(rows, key)"
         @undo="undoList(key)"
       />
@@ -243,7 +242,7 @@
               :group="item.group"
               :ctx="ctx"
               :can-explain="data.can_explain"
-              :busy="busy === item.group.id"
+              :busy="pending.has(item.group.id)"
               :open="open.has(item.group.id)"
               :problem="problems[item.group.id] || ''"
               :tickets="data.tickets?.por_movimiento || {}"
@@ -407,7 +406,7 @@
             class="mt-1 min-h-11"
             variant="ghost"
             label="Guardar solo la nota"
-            :disabled="busy === sheet.group?.id"
+            :disabled="pending.has(sheet.group?.id)"
             data-por-explicar-solo-nota
             @click="saveNote(sheet.group, sheet)"
           />
@@ -429,7 +428,7 @@
             class="min-h-11 flex-1"
             variant="solid"
             label="Guardar nota"
-            :loading="busy === sheet.group?.id"
+            :loading="pending.has(sheet.group?.id)"
             data-por-explicar-guardar-nota
             @click="saveNote(sheet.group, sheet)"
           />
@@ -439,7 +438,7 @@
             variant="solid"
             :label="sheetAction"
             :disabled="!sheet.kind || !sheet.account"
-            :loading="busy === sheet.group?.id"
+            :loading="pending.has(sheet.group?.id)"
             data-por-explicar-guardar
             @click="
               explain(
@@ -530,7 +529,11 @@ const data = ref(null)
 const cards = ref([])
 const loading = ref(false)
 const error = ref('')
-const busy = ref('')
+// What a tap is saving right now (a group's id, a list's key): the tap shows its
+// result at once and the page keeps taking taps; the server gets them one by one.
+const pending = reactive(new Set())
+// Groups a tap took off the list: back only with a page read newer than the tap.
+const hidden = reactive(new Set())
 const open = reactive(new Set())
 // what each tap did, kept where the worker tapped (groups) or in its list
 const hechos = reactive([])
@@ -627,10 +630,12 @@ const sheetAction = computed(() => {
 const items = computed(() => {
   // a card charge its purchase ticket explains comes with the ticket store's answer
   const bought = data.value?.tickets?.por_movimiento || {}
-  const list = (data.value?.groups || []).map((g) => {
-    const fromTicket = ticketGuess(g, bought, data.value?.choices)
-    return { key: g.id, group: fromTicket ? { ...g, guess: fromTicket } : g }
-  })
+  const list = (data.value?.groups || [])
+    .filter((g) => !hidden.has(g.id))
+    .map((g) => {
+      const fromTicket = ticketGuess(g, bought, data.value?.choices)
+      return { key: g.id, group: fromTicket ? { ...g, guess: fromTicket } : g }
+    })
   for (const h of [...hechos].sort((a, b) => a.at - b.at))
     list.splice(Math.min(h.at, list.length), 0, {
       key: h.key,
@@ -724,9 +729,21 @@ async function refreshCards() {
 // Every write of the page goes through here: a live read that started before
 // a tap's answer never paints over it, and an open «¿Qué fue?» follows its group.
 let painted = 0
-function paint(page) {
+// A hidden group comes back only with a read that started after its write ended
+// (then it still waits for something: what failed, or rows added meanwhile).
+let writesEnded = 0
+const settled = new Map()
+const undone = new Set()
+function paint(page, readFrom = writesEnded) {
   painted++
   data.value = page
+  for (const [id, at] of settled)
+    if (at <= readFrom) {
+      hidden.delete(id)
+      settled.delete(id)
+    }
+  for (const entry of undone) dropHecho(entry)
+  undone.clear()
   followSheet()
 }
 
@@ -736,7 +753,7 @@ function followSheet() {
   if (!sheet.open || !sheet.group) return
   const now = data.value?.groups?.find((g) => g.id === sheet.group.id)
   if (now) sheet.group = now
-  else if (busy.value !== sheet.group.id) sheet.gone = true // not this sheet's own save
+  else if (!pending.has(sheet.group.id)) sheet.gone = true // not this sheet's own save
 }
 
 // A change made anywhere else (the bank's import, a teammate, this person's
@@ -746,6 +763,7 @@ function followSheet() {
 async function refresh() {
   if (!data.value || loading.value) return
   const at = painted
+  const readFrom = writesEnded
   let page
   try {
     page = await porExplicarApi('estado', { company: data.value.company })
@@ -754,7 +772,7 @@ async function refresh() {
   }
   if (at !== painted) return // a tap's answer, newer than this read, is on screen
   const before = liveKeys(data.value)
-  paint(page)
+  paint(page, readFrom)
   live.mark(before, liveKeys(page))
   refreshCards()
 }
@@ -794,11 +812,45 @@ function enqueueWrite(task) {
   return run
 }
 
+// A tap's write: queued behind the others, answered without the page (`pagina`
+// 0); when the queue empties, one read of the page and the balances for the run.
+let queued = 0
+function runWrite(task) {
+  queued++
+  return enqueueWrite(async () => {
+    try {
+      return await task()
+    } finally {
+      writesEnded++
+      if (!--queued) settle()
+    }
+  })
+}
+async function settle() {
+  const readFrom = writesEnded
+  let page
+  try {
+    page = await porExplicarApi('estado', { company: data.value.company })
+  } catch {
+    return // the live list reads it again on the next change
+  }
+  if (queued) return // another run started: its own read comes after it
+  paint(page, readFrom)
+  refreshCards()
+}
+function leaves(id) {
+  settled.set(id, writesEnded + 1)
+}
+
 // After a call whose answer never came (the connection dropped, the server failed): read the
 // page again and say what the books kept. → the names still waiting, or null when unreadable.
 async function reread(sent) {
+  const readFrom = writesEnded
   try {
-    paint(await porExplicarApi('estado', { company: data.value.company }))
+    paint(
+      await porExplicarApi('estado', { company: data.value.company }),
+      readFrom,
+    )
   } catch {
     return null
   }
@@ -806,7 +858,9 @@ async function reread(sent) {
   return stillWaiting(data.value, sent)
 }
 
-function addHecho(g, at, okNames, journals, note = '') {
+// What a tap did, where its group was. A tap's own result shows at once
+// (`pending`: still saving, no undo yet) and fills in when the server answers.
+function hechoFields(g, okNames, journals, note = '') {
   const done = g.rows.filter((r) => okNames.has(r.name))
   const n = done.length
   const kind = g.answer?.kind
@@ -820,118 +874,150 @@ function addHecho(g, at, okNames, journals, note = '') {
       )
     : []
   if (note) lines.push(note)
-  hechos.push({
-    key: `hecho-${++seq}`,
-    at,
+  return {
     account: g.bank_account,
     title: `${g.label}: ${n === 1 ? '1 movimiento explicado' : `${n} movimientos explicados`}`,
     lines,
     journals,
     canUndo: journals.length > 0,
-    busy: false,
-    problem: '',
-  })
-}
-
-async function saveNote(g, from) {
-  if (!g || busy.value) return
-  busy.value = g.id
-  from.problem = ''
-  try {
-    const done = await porExplicarApi('anotar', {
-      company: data.value.company,
-      movimientos: shownRows(g).map((r) => r.name),
-      nota: from.nota.trim(),
-    })
-    paint(done.estado)
-    from.open = false
-  } catch (e) {
-    from.problem = errorText(e)
-  } finally {
-    busy.value = ''
   }
 }
 
-async function explain(g, kind, account, from = null, tags = [], nota = '') {
-  if (!g || busy.value) return
-  busy.value = g.id
+function addHecho(g, at, okNames, journals, note = '', extra = {}) {
+  const entry = {
+    key: `hecho-${++seq}`,
+    at,
+    ...hechoFields(g, okNames, journals, note),
+    busy: false,
+    problem: '',
+    pending: false,
+    ...extra,
+  }
+  hechos.push(entry)
+  return hechos[hechos.length - 1]
+}
+
+function dropHecho(entry) {
+  const idx = hechos.indexOf(entry)
+  if (idx >= 0) hechos.splice(idx, 1)
+}
+
+function saveNote(g, from) {
+  if (!g || pending.has(g.id)) return
+  const nota = from.nota.trim()
+  const before = g.nota
+  pending.add(g.id)
   delete problems[g.id]
-  if (from) from.problem = ''
+  // the group shows its note at once; the sheet is done
+  g.nota = nota
+  from.open = false
+  return runWrite(async () => {
+    try {
+      await porExplicarApi('anotar', {
+        company: data.value.company,
+        movimientos: shownRows(g).map((r) => r.name),
+        nota,
+        pagina: 0,
+      })
+    } catch (e) {
+      g.nota = before
+      problems[g.id] = errorText(e)
+    } finally {
+      pending.delete(g.id)
+    }
+  })
+}
+
+function explain(g, kind, account, from = null, tags = [], nota = '') {
+  if (!g || pending.has(g.id)) return
+  pending.add(g.id)
+  delete problems[g.id]
   const sent = shownRows(g).map((r) => r.name)
   const at = Math.max(
     0,
     items.value.findIndex((i) => i.key === g.id),
   )
   const answered = { ...g, answer: { kind, account } }
-  try {
-    const done = await porExplicarApi('explicar', {
-      company: data.value.company,
-      movimientos: sent,
-      tipo: kind,
-      cuenta: account,
-      etiquetas: tags?.length ? tags : undefined,
-      nota: nota?.trim() || undefined,
-    })
-    paint(done.estado)
-    const results = done.results || []
-    const ok = new Set(
-      results.filter((r) => r.ok).flatMap((r) => [r.name, r.twin]),
-    )
-    const gone = results.filter((r) => r.gone)
-    const failed = results.filter((r) => !r.ok && !r.gone)
-    if (ok.size)
-      addHecho(
-        answered,
-        at,
-        ok,
-        journalsOf(done),
-        gone.length
-          ? `${countText(gone.length)} ya estaba${gone.length === 1 ? '' : 'n'} explicado${gone.length === 1 ? '' : 's'}.`
-          : '',
+  // the result takes the group's place now; a problem brings the group back
+  const entry = addHecho(answered, at, new Set(sent), [], '', {
+    pending: true,
+  })
+  hidden.add(g.id)
+  if (from) from.open = false
+  return runWrite(async () => {
+    try {
+      const done = await porExplicarApi('explicar', {
+        company: data.value.company,
+        movimientos: sent,
+        tipo: kind,
+        cuenta: account,
+        etiquetas: tags?.length ? tags : undefined,
+        nota: nota?.trim() || undefined,
+        pagina: 0,
+      })
+      const results = done.results || []
+      const ok = new Set(
+        results.filter((r) => r.ok).flatMap((r) => [r.name, r.twin]),
       )
-    else if (gone.length)
-      addHecho(
-        answered,
-        at,
-        new Set(gone.map((r) => r.name)),
-        [],
-        'Ya estaban explicados: no se registró nada otra vez.',
-      )
-    if (failed.length) {
-      const why = `${failed.length === 1 ? '1 no se pudo' : `${failed.length} no se pudieron`}: ${failed[0].message}`
-      if (from && !ok.size) from.problem = why
-      else problems[g.id] = why
+      const gone = results.filter((r) => r.gone)
+      const failed = results.filter((r) => !r.ok && !r.gone)
+      if (ok.size)
+        Object.assign(
+          entry,
+          hechoFields(
+            answered,
+            ok,
+            journalsOf(done),
+            gone.length
+              ? `${countText(gone.length)} ya estaba${gone.length === 1 ? '' : 'n'} explicado${gone.length === 1 ? '' : 's'}.`
+              : '',
+          ),
+          { pending: false },
+        )
+      else if (gone.length)
+        Object.assign(
+          entry,
+          hechoFields(
+            answered,
+            new Set(gone.map((r) => r.name)),
+            [],
+            'Ya estaban explicados: no se registró nada otra vez.',
+          ),
+          { pending: false },
+        )
+      else dropHecho(entry)
+      if (failed.length) {
+        problems[g.id] =
+          `${failed.length === 1 ? '1 no se pudo' : `${failed.length} no se pudieron`}: ${failed[0].message}`
+        hidden.delete(g.id)
+      } else leaves(g.id)
+    } catch (e) {
+      dropHecho(entry)
+      const left = await reread(sent)
+      if (left === null) {
+        hidden.delete(g.id)
+        problems[g.id] = errorText(e)
+        return
+      }
+      const kept = new Set(sent.filter((n) => !left.includes(n)))
+      if (kept.size)
+        addHecho(
+          answered,
+          at,
+          kept,
+          [],
+          'La respuesta no llegó, pero quedó guardado. Para deshacerlo, ábrelo desde su cuenta.',
+        )
+      if (left.length) {
+        hidden.delete(g.id)
+        problems[g.id] = kept.size
+          ? `${countText(left.length)} no se guardaron: ${errorText(e)}`
+          : errorText(e)
+      } else leaves(g.id)
+    } finally {
+      pending.delete(g.id)
     }
-    if (from && (ok.size || !failed.length)) from.open = false
-    refreshCards()
-  } catch (e) {
-    const left = await reread(sent)
-    if (left === null) {
-      if (from) from.problem = errorText(e)
-      else problems[g.id] = errorText(e)
-      return
-    }
-    const kept = new Set(sent.filter((n) => !left.includes(n)))
-    if (kept.size) {
-      addHecho(
-        answered,
-        at,
-        kept,
-        [],
-        'La respuesta no llegó, pero quedó guardado. Para deshacerlo, ábrelo desde su cuenta.',
-      )
-      if (from) from.open = false
-    }
-    if (left.length) {
-      const why = kept.size
-        ? `${countText(left.length)} no se guardaron: ${errorText(e)}`
-        : errorText(e)
-      if (from && !kept.size) from.problem = why
-      else problems[g.id] = why
-    }
-  } finally {
-    busy.value = ''
-  }
+  })
 }
 
 function undo(h) {
@@ -940,19 +1026,17 @@ function undo(h) {
   if (!entry || entry.busy) return
   entry.busy = true
   entry.problem = ''
-  return enqueueWrite(async () => {
+  return runWrite(async () => {
     try {
-      const page = await porExplicarApi('deshacer', {
+      await porExplicarApi('deshacer', {
         company: data.value.company,
         polizas: entry.journals,
+        pagina: 0,
       })
-      paint(page.estado)
-      const idx = hechos.indexOf(entry)
-      if (idx >= 0) hechos.splice(idx, 1)
-      refreshCards()
+      // it leaves with the read that brings its group back
+      undone.add(entry)
     } catch (e) {
       entry.problem = errorText(e)
-    } finally {
       entry.busy = false
     }
   })
@@ -1014,76 +1098,89 @@ function noteOf(result, key) {
     : 'Pago registrado y ligado.'
 }
 
-async function linkOrPay(rows, key) {
-  if (busy.value) return
-  busy.value = key
+function linkOrPay(rows, key) {
   const list = lists[key]
-  Object.assign(list, emptyList(), { done: list.done })
-  const pares = rows.map((r) => pairOf(r, key))
-  try {
-    const done = await porExplicarApi(key === 'ya' ? 'ligar' : 'pagar', {
-      company: data.value.company,
-      pares,
-    })
-    paint(done.estado)
-    const results = new Map((done.results || []).map((r) => [r.name, r]))
-    const ok = rows.filter((r) => results.get(r.name)?.ok)
-    const failed = [...results.values()].filter((r) => !r.ok)
-    list.done = [
-      ...list.done,
-      ...ok.map((row) => ({ row, note: noteOf(results.get(row.name), key) })),
-    ]
-    // a row an earlier tap (or someone else) already did is reported, never undone from here
-    const made = ok.filter((r) => !results.get(r.name).already)
-    const n = made.length
-    const before = ok.length - n
-    const parts = []
-    if (n)
-      parts.push(
-        key === 'ya'
-          ? `Listo: ${countText(n)} ligado${n === 1 ? '' : 's'}.`
-          : `Listo: ${n === 1 ? '1 pago registrado' : `${n} pagos registrados`}. Las facturas quedan pagadas y los movimientos explicados.`,
-      )
-    if (before)
-      parts.push(
-        before === 1
-          ? 'Uno ya estaba hecho: no se registró otra vez.'
-          : `${before} ya estaban hechos: no se registraron otra vez.`,
-      )
-    list.text = parts.join(' ')
-    if (failed.length)
-      list.problem = `${failed.length === 1 ? '1 no se pudo' : `${failed.length} no se pudieron`}: ${failed[0].message}`
-    list.pairs = made.map((r) =>
-      key === 'ya'
-        ? pairOf(r, key)
-        : {
-            movimiento: r.name,
-            doctype: 'Payment Entry',
-            name: results.get(r.name).payment,
-          },
+  const taken = new Set(list.done.map((d) => d.row.name))
+  const fresh = rows.filter((r) => !taken.has(r.name))
+  if (!fresh.length) return
+  list.problem = ''
+  // the rows show as being saved now; the page keeps taking taps
+  const saving = key === 'ya' ? 'Ligando…' : 'Registrando el pago…'
+  list.done = [
+    ...list.done,
+    ...fresh.map((row) => ({ row, note: saving, pending: true })),
+  ]
+  const mine = new Set(fresh.map((r) => r.name))
+  const pares = fresh.map((r) => pairOf(r, key))
+  const settle = (keep) => {
+    list.done = list.done.flatMap((d) =>
+      mine.has(d.row.name) ? keep(d.row) || [] : [d],
     )
-    list.cancel = key === 'facturas'
-    list.canUndo = list.pairs.length > 0
-    refreshCards()
-  } catch (e) {
-    const sent = rows.map((r) => r.name)
-    const left = await reread(sent)
-    if (left === null) {
-      list.problem = errorText(e)
-      return
-    }
-    const kept = rows.filter((r) => !left.includes(r.name))
-    list.done = [
-      ...list.done,
-      ...kept.map((row) => ({
-        row,
-        note: 'La respuesta no llegó, pero quedó guardado.',
-      })),
-    ]
-    if (left.length) list.problem = errorText(e)
-  } finally {
-    busy.value = ''
   }
+  return runWrite(async () => {
+    try {
+      const done = await porExplicarApi(key === 'ya' ? 'ligar' : 'pagar', {
+        company: data.value.company,
+        pares,
+        pagina: 0,
+      })
+      const results = new Map((done.results || []).map((r) => [r.name, r]))
+      settle((row) => {
+        const r = results.get(row.name)
+        return r?.ok ? { row, note: noteOf(r, key) } : null
+      })
+      const ok = fresh.filter((r) => results.get(r.name)?.ok)
+      const failed = [...results.values()].filter((r) => !r.ok)
+      // a row an earlier tap (or someone else) already did is reported, never undone from here
+      const made = ok.filter((r) => !results.get(r.name).already)
+      const n = made.length
+      const before = ok.length - n
+      const parts = []
+      if (n)
+        parts.push(
+          key === 'ya'
+            ? `Listo: ${countText(n)} ligado${n === 1 ? '' : 's'}.`
+            : `Listo: ${n === 1 ? '1 pago registrado' : `${n} pagos registrados`}. Las facturas quedan pagadas y los movimientos explicados.`,
+        )
+      if (before)
+        parts.push(
+          before === 1
+            ? 'Uno ya estaba hecho: no se registró otra vez.'
+            : `${before} ya estaban hechos: no se registraron otra vez.`,
+        )
+      list.text = parts.join(' ')
+      if (failed.length)
+        list.problem = `${failed.length === 1 ? '1 no se pudo' : `${failed.length} no se pudieron`}: ${failed[0].message}`
+      // one undo for every row this list did here
+      list.pairs = [
+        ...list.pairs,
+        ...made.map((r) =>
+          key === 'ya'
+            ? pairOf(r, key)
+            : {
+                movimiento: r.name,
+                doctype: 'Payment Entry',
+                name: results.get(r.name).payment,
+              },
+        ),
+      ]
+      list.cancel = key === 'facturas'
+      list.canUndo = list.pairs.length > 0
+    } catch (e) {
+      const left = await reread(fresh.map((r) => r.name))
+      if (left === null) {
+        settle(() => null)
+        list.problem = errorText(e)
+        return
+      }
+      settle((row) =>
+        left.includes(row.name)
+          ? null
+          : { row, note: 'La respuesta no llegó, pero quedó guardado.' },
+      )
+      if (left.length) list.problem = errorText(e)
+    }
+  })
 }
 
 function undoList(key) {
@@ -1091,20 +1188,19 @@ function undoList(key) {
   if (list.busy) return
   list.busy = true
   list.problem = ''
-  return enqueueWrite(async () => {
+  return runWrite(async () => {
     try {
-      const page = await porExplicarApi('deshacer_ligados', {
+      await porExplicarApi('deshacer_ligados', {
         company: data.value.company,
         pares: list.pairs,
         cancelar: list.cancel ? 1 : 0,
+        pagina: 0,
       })
-      paint(page.estado)
-      const undone = new Set(list.pairs.map((p) => p.movimiento))
+      const back = new Set(list.pairs.map((p) => p.movimiento))
       Object.assign(list, emptyList(), {
-        done: list.done.filter((d) => !undone.has(d.row.name)),
+        done: list.done.filter((d) => !back.has(d.row.name)),
         text: 'Deshecho: esos movimientos vuelven a estar por explicar.',
       })
-      refreshCards()
     } catch (e) {
       list.problem = errorText(e)
     } finally {

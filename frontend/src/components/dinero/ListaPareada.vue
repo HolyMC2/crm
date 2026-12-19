@@ -45,10 +45,17 @@
         </p>
         <p
           v-if="item.note"
-          class="mt-1 flex items-start gap-1.5 text-ink-green-7"
+          class="mt-1 flex items-start gap-1.5"
+          :class="item.pending ? 'text-ink-gray-6' : 'text-ink-green-7'"
+          :data-lista-pareada-guardando="item.pending ? '' : undefined"
         >
           <span
-            class="lucide-check-circle-2 mt-0.5 size-4 flex-none"
+            class="mt-0.5 size-4 flex-none"
+            :class="
+              item.pending
+                ? 'lucide-loader-circle animate-spin motion-reduce:animate-none'
+                : 'lucide-check-circle-2'
+            "
             aria-hidden="true"
           />
           <span class="min-w-0 break-words">{{ item.note }}</span>
@@ -100,8 +107,7 @@
         class="min-h-11"
         variant="solid"
         :label="actionLabel"
-        :loading="busy"
-        :disabled="busy || result.busy"
+        :disabled="result.busy"
         :data-lista-pareada-accion="kind"
         @click="emit('act', actionable)"
       />
@@ -111,7 +117,7 @@
         variant="subtle"
         label="Deshacer"
         :loading="result.busy"
-        :disabled="busy || result.busy"
+        :disabled="result.busy"
         data-por-explicar-deshacer
         @click="emit('undo')"
       />
@@ -132,22 +138,26 @@ const props = defineProps({
   /** «ya»: entries already in the books; «facturas»: open invoices to pay. */
   kind: { type: String, required: true },
   rows: { type: Array, default: () => [] },
-  /** Rows the last tap took, kept in place: {row, note}. */
+  /** Rows the taps took, kept in place: {row, note, pending}. */
   done: { type: Array, default: () => [] },
   /** The last tap: {text, problem, canUndo, busy}. */
   result: { type: Object, default: () => ({}) },
   currency: { type: String, default: tenantCurrency },
   canAct: { type: Boolean, default: false },
-  busy: { type: Boolean, default: false },
 })
 const emit = defineEmits(['act', 'undo'])
 
 const all = ref(false)
 const fmt = (amount) => money(amount, props.currency)
+// A row a tap took shows what the tap did (or that it is saving), even while
+// the page still lists it.
+const taken = computed(() => new Set(props.done.map((d) => d.row.name)))
 const items = computed(() =>
   [
-    ...props.rows.map((row) => ({ row, note: '' })),
-    ...props.done.filter((d) => !props.rows.some((r) => r.name === d.row.name)),
+    ...props.rows
+      .filter((row) => !taken.value.has(row.name))
+      .map((row) => ({ row, note: '' })),
+    ...props.done,
   ].sort((a, b) => String(b.row.date).localeCompare(String(a.row.date))),
 )
 const shown = computed(() =>
@@ -161,7 +171,9 @@ const hint = computed(() =>
     ? 'Ese dinero ya está registrado. Al ligarlo, el movimiento del banco queda explicado y tus saldos no cambian.'
     : 'Cada movimiento pagó una factura que sigue abierta. Al registrarlo, la factura queda pagada desde esa cuenta, con la fecha del movimiento, y el movimiento queda explicado.',
 )
-const actionable = computed(() => props.rows.filter(ready))
+const actionable = computed(() =>
+  props.rows.filter((r) => ready(r) && !taken.value.has(r.name)),
+)
 const actionLabel = computed(() => {
   const n = actionable.value.length
   if (props.kind === 'ya')

@@ -6,8 +6,16 @@
     class="flex items-start gap-2.5 py-3 sm:gap-3"
     data-por-explicar-recibo
     :data-por-explicar-hecho="item.title"
+    :data-por-explicar-guardando="item.pending ? '' : undefined"
   >
+    <!-- Still saving: the tap's result shows at once, its undo when it is saved. -->
     <span
+      v-if="item.pending"
+      class="lucide-loader-circle mt-0.5 size-5 flex-none animate-spin text-ink-gray-6 motion-reduce:animate-none"
+      aria-hidden="true"
+    />
+    <span
+      v-else
       class="lucide-check-circle-2 mt-0.5 size-5 flex-none text-ink-green-7"
       aria-hidden="true"
     />
@@ -28,8 +36,9 @@
         {{ item.problem }}
       </p>
     </div>
+    <span v-if="item.pending" class="sr-only">Guardando…</span>
     <Button
-      v-if="item.canUndo"
+      v-else-if="item.canUndo"
       class="min-h-11 flex-none"
       variant="subtle"
       label="Deshacer"
@@ -44,7 +53,7 @@
 import { Button } from 'frappe-ui'
 
 defineProps({
-  /** {title, lines[], canUndo, busy, problem} */
+  /** {title, lines[], canUndo, busy, problem, pending} */
   item: { type: Object, required: true },
 })
 const emit = defineEmits(['undo'])

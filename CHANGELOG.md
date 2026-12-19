@@ -2,6 +2,14 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-18 — Por explicar answers a tap at once: «Sí, es eso», «Registrar los N pagos», «Ligar», notes (lane por-explicar-rapido, with doco; not deployed)
+
+- **Why:** Marco: «make registrar pagos and all similar action buttons 10 times faster». On the lab a «Registrar los 2 pagos» tap took 833 ms to show its result (the payment write 721 ms of it), and while it ran every other button of the page was dead: one `busy` slot for the whole page. Through Cloudflare to a cell it is seconds.
+- **Change:** a tap shows its result in the same frame: the group's result takes its place (still saving: a spinner, no «Deshacer» yet) and a paired row reads «Registrando el pago…»/«Ligando…»; the page keeps taking taps. Writes queue (`runWrite`) and reach the server one by one, answered without the page (doco `pagina=0`); when the queue empties, one read of the page and the balances for the whole run. A refused or lost write brings its group or rows back with the reason. A group a tap took comes back only with a read that started after its write ended, so a slow live read never resurrects it. Undo waits for its write and leaves with the read that brings the group back.
+- **Measured (lab, doco-mirror):** before, 833 ms from tap to result; after, the result is on screen in one frame (< 50 ms); see the lane proof.
+- **Tests:** `tests/unit/porComprar.test.js` › `PorExplicar page` (a tap at once and taps queue in order with one read after; a refused tap; a payment shows saving then done), the four write tests on the new protocol.
+- Migration: none. Rollback: revert with doco's commit.
+
 ## 2026-12-18 — Pendientes rows say when Muelle has them (lane pendientes-muelle-marca, with doco; not deployed)
 
 - **Why:** handing several pendientes to Muelle left no trace in the list.
