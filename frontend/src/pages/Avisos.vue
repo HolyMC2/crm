@@ -244,11 +244,6 @@ useListKeys({ page: 'avisos', search: true, rows: true, open: true })
 const listCache = createListCache('avisos', () =>
   state.value.q ? null : [state.value.view, state.value.category],
 )
-const list = useAvisosList(() => state.value, {
-  router,
-  cache: listCache,
-  returnTo: () => '/crm' + route.fullPath,
-})
 const {
   actions,
   data,
@@ -260,7 +255,11 @@ const {
   loading,
   paintCached,
   shown,
-} = list
+} = useAvisosList(() => state.value, {
+  router,
+  cache: listCache,
+  returnTo: () => '/crm' + route.fullPath,
+})
 
 const entries = computed(() => listEntries(listed.value?.counts))
 // The title's sheet: on a phone every list; on a desk the kinds are chips, so
