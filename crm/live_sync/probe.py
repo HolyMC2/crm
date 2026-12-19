@@ -23,22 +23,23 @@ def _doctypes(value) -> list[str]:
 	return list(dict.fromkeys(names))[:MAX_DOCTYPES]
 
 
-def _readable(doctype: str) -> bool:
-	try:
-		if frappe.has_permission(doctype, "read"):
-			return True
-	except frappe.DoesNotExistError:
-		return False
+def _answerable(doctype: str) -> bool:
+	"""Whether the worker may learn when the doctype changed: they read it, or this site has no such doctype."""
+	# Checked first: a missing doctype's meta read would print «not found» into the answer.
+	if not frappe.db.exists("DocType", doctype, cache=True):
+		return True
+	if frappe.has_permission(doctype, "read"):
+		return True
 	return False
 
 
 def changed_since(doctypes) -> dict[str, int]:
 	"""{doctype: ms since it last changed, at least}; 0 for one the worker cannot read or the record cannot vouch for."""
 	names = _doctypes(doctypes)
-	readable = [d for d in names if _readable(d)]
-	began, last = journal.last_changes(readable)
+	answerable = [d for d in names if _answerable(d)]
+	began, last = journal.last_changes(answerable)
 	now = journal.now_ms()
 	ages = dict.fromkeys(names, 0)
-	for doctype in readable:
+	for doctype in answerable:
 		ages[doctype] = max(0, now - last.get(doctype, began) - CLOCK_SLACK_MS)
 	return ages

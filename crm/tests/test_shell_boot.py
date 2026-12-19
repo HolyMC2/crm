@@ -2156,14 +2156,15 @@ class TestLiveSyncProbe(TestCase):
 		with patch.object(journal, "now_ms", return_value=2_090_000):
 			self.assertEqual(probe.changed_since(["ToDo"]), {"ToDo": 90_000 - probe.CLOCK_SLACK_MS})
 
-	def test_a_doctype_the_worker_cannot_read_answers_zero(self):
+	def test_a_doctype_the_worker_cannot_read_answers_zero_and_a_missing_one_never_changes(self):
 		with patch.object(journal, "now_ms", return_value=1_000_000):
 			journal.last_changes([])
 		frappe.set_user("Guest")
+		messages = list(frappe.local.message_log)
 		with patch.object(journal, "now_ms", return_value=5_000_000):
-			self.assertEqual(
-				probe.changed_since(["ToDo", "No Such Doctype"]), {"ToDo": 0, "No Such Doctype": 0}
-			)
+			ages = probe.changed_since(["ToDo", "No Such Doctype"])
+		self.assertEqual(ages, {"ToDo": 0, "No Such Doctype": 4_000_000 - probe.CLOCK_SLACK_MS})
+		self.assertEqual(frappe.local.message_log, messages)
 
 	def test_anything_but_a_list_of_names_asks_nothing(self):
 		for junk in ("not json", '{"ToDo": 1}', [1, "", "x" * 200], None):
