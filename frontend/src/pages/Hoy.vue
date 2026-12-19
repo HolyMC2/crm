@@ -1878,10 +1878,16 @@ function oweTasks() {
   tasksOwed = true
   if (!actions.writes.queued) setTimeout(() => settleTasks(), 0)
 }
-/** The day as it is now is the copy a return visit paints. */
+/** The day as it is now is the copy a return visit paints: written once after a run of taps, never in the tap's frame. */
+const KEEP_DAY_MS = 1000
+let keepTimer = null
 function keepDay() {
-  if (data.value && answered === sequence)
-    writeCachedHoy(currentScope(), data.value)
+  if (keepTimer) return
+  keepTimer = setTimeout(() => {
+    keepTimer = null
+    if (data.value && answered === sequence)
+      writeCachedHoy(currentScope(), data.value)
+  }, KEEP_DAY_MS)
 }
 
 // Records this page wrote a moment ago (by name): the live echo of its own
