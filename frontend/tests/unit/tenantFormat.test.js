@@ -97,6 +97,16 @@ describe('tenantFormat', () => {
       expect(plain(formatCurrency(5, none))).toBe('$ 5,00')
   })
 
+  it('half a cent rounds away from zero, as the books and the phone do', () => {
+    shop({ currency: 'MXN', country: 'MX' })
+    expect(formatCurrency(163.445)).toBe('$163.45')
+    expect(formatCurrency(1.005)).toBe('$1.01')
+    expect(formatCurrency(-2.675)).toBe('-$2.68')
+    expect(formatCurrency(10.235, 'USD')).toBe('USD 10.24')
+    expect(formatCurrency(1399.5, 'MXN', { decimals: 0 })).toBe('$1,400')
+    expect(formatCurrency(1e-7)).toBe('$0.00')
+  })
+
   it('no amount reads as a dash, and zero as zero', () => {
     shop({ currency: 'MXN', country: 'MX' })
     for (const none of [null, undefined, '', NaN, 'abc', Infinity]) {

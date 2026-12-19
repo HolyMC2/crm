@@ -94,6 +94,15 @@ export function formatNumber(value, options = {}, locale = tenantLocale()) {
   return new Intl.NumberFormat(locale, options).format(n)
 }
 
+/** Half away from zero on the written decimal, as Intl and the books round: 163.445 → 163.45 (`toFixed` reads the binary 163.44499… and gives 163.44). */
+function roundTo(n, decimals) {
+  const shifted = Math.round(Number(`${Math.abs(n)}e${decimals}`))
+  const abs = Number.isFinite(shifted)
+    ? Number(`${shifted}e-${decimals}`)
+    : Number(Math.abs(n).toFixed(decimals))
+  return n < 0 ? -abs : abs
+}
+
 function homeMoney(abs, code, decimals, locale) {
   try {
     return new Intl.NumberFormat(locale, {
@@ -122,7 +131,7 @@ export function formatCurrency(
   const n = Number(value)
   if (!Number.isFinite(n)) return '—'
   const code = String(currency || tenantCurrency()).toUpperCase()
-  const rounded = Number(n.toFixed(decimals))
+  const rounded = roundTo(n, decimals)
   const abs = Math.abs(rounded)
   const sign = rounded < 0 ? '-' : ''
   const home = code && code === tenantCurrency()
