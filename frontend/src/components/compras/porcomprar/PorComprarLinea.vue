@@ -54,6 +54,7 @@
       }}</span>
       <span
         :class="[
+          'text-sm',
           figure ? 'num tabular-nums' : '',
           late ? 'font-medium text-ink-red-7' : 'text-ink-gray-8',
         ]"
