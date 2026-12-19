@@ -49,95 +49,143 @@
     </div>
 
     <template v-else>
+      <!-- A decision answers at the tap: its receipt takes the row's place
+           while the books save it, and the page reads once after a run. -->
       <ListGroup
-        v-if="porRevisar.length"
+        v-if="revisarItems.length"
         tag="ul"
         class="mx-4 mt-2 flex-none"
         aria-label="Por revisar"
         data-avisos-revisar
       >
-        <AvisoRevisar
-          v-for="a in porRevisar"
-          :key="a.name"
-          :aviso="a"
-          :company="company"
-          :cuentas="cuentasConAvisos"
-          @done="load({ quiet: true })"
-        />
+        <template v-for="item in revisarItems" :key="item.key">
+          <AvisoRecibo v-if="item.receipt" :receipt="item.receipt" />
+          <AvisoRevisar
+            v-else
+            :aviso="item.row"
+            :cuentas="cuentasConAvisos"
+            :problem="problems[item.key]"
+            :draft="drafts[item.key]"
+            @decide="
+              (accion, values, typed) => decide(item.row, accion, values, typed)
+            "
+            @retry="problems[item.key]?.retry?.()"
+          />
+        </template>
       </ListGroup>
 
       <!-- A notice the statement nearly matches (a tip, a conversion, a
            pre-authorization): one tap keeps the statement's row as the
            movement and takes the notice's own away. -->
       <ListGroup
-        v-if="pares.length"
+        v-if="paresItems.length"
         tag="ul"
         class="mx-4 mt-4 flex-none"
         aria-label="Avisos que son una fila del estado"
         data-avisos-pares
       >
-        <li
-          v-for="p in pares"
-          :key="p.name"
-          class="space-y-2 px-4 py-3"
-          :data-avisos-par="p.name"
-        >
-          <p class="text-base text-ink-gray-9">{{ parLine(p).title }}</p>
-          <p class="line-clamp-2 text-sm text-ink-gray-6">
-            {{ parLine(p).subtitle }}
-          </p>
-          <div class="flex flex-wrap gap-2">
-            <Button
-              class="min-h-11"
-              label="Sí, es esa"
-              :loading="emparejando === p.name + ':si'"
-              :disabled="!!emparejando"
-              data-avisos-par-si
-              @click="responderPar(p, 'aceptar_par')"
-            />
-            <Button
-              class="min-h-11"
-              variant="ghost"
-              label="No es esa"
-              :loading="emparejando === p.name + ':no'"
-              :disabled="!!emparejando"
-              data-avisos-par-no
-              @click="responderPar(p, 'rechazar_par')"
-            />
-          </div>
-        </li>
+        <template v-for="item in paresItems" :key="item.key">
+          <AvisoRecibo v-if="item.receipt" :receipt="item.receipt" />
+          <li
+            v-else
+            class="space-y-2 px-4 py-3"
+            :data-avisos-par="item.row.name"
+          >
+            <p class="text-base text-ink-gray-9">
+              {{ parLine(item.row).title }}
+            </p>
+            <p class="line-clamp-2 text-sm text-ink-gray-6">
+              {{ parLine(item.row).subtitle }}
+            </p>
+            <div
+              v-if="problems[item.key]"
+              role="alert"
+              class="flex flex-wrap items-center gap-x-2 text-sm text-ink-red-7"
+              data-aviso-problema
+            >
+              <p>{{ problems[item.key].text }}</p>
+              <Button
+                v-if="problems[item.key].retry"
+                variant="ghost"
+                label="Reintentar"
+                data-aviso-reintentar
+                @click="problems[item.key].retry()"
+              />
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <Button
+                class="min-h-11"
+                label="Sí, es esa"
+                data-avisos-par-si
+                @click="responderPar(item.row, 'aceptar_par')"
+              />
+              <Button
+                class="min-h-11"
+                variant="ghost"
+                label="No es esa"
+                data-avisos-par-no
+                @click="responderPar(item.row, 'rechazar_par')"
+              />
+            </div>
+          </li>
+        </template>
       </ListGroup>
 
       <ListGroup
-        v-if="noAparecen.length"
+        v-if="noAparecenItems.length"
         tag="ul"
         class="mx-4 mt-4 flex-none"
         aria-label="No están en tu estado de cuenta"
         data-avisos-no-aparecen
       >
-        <li
-          v-for="m in noAparecen"
-          :key="m.name"
-          class="flex items-center gap-3 px-4 py-3"
-        >
-          <div class="min-w-0 flex-1">
-            <p class="text-base text-ink-gray-9">
-              {{ Number(m.withdrawal) ? 'Salió' : 'Entró' }}
-              {{ money(Number(m.withdrawal) || Number(m.deposit)) }} ·
-              {{ dayText(m.date) }}
-            </p>
-            <p class="line-clamp-2 text-sm text-ink-gray-6">
-              No está en tu estado de cuenta · {{ m.description }}
-            </p>
-          </div>
-          <Button
-            class="min-h-11 flex-none"
-            label="Quitar"
-            :loading="quitando === m.name"
-            :disabled="!!quitando"
-            @click="quitar(m.name)"
-          />
-        </li>
+        <template v-for="item in noAparecenItems" :key="item.key">
+          <AvisoRecibo v-if="item.receipt" :receipt="item.receipt" />
+          <li v-else class="space-y-2 px-4 py-3">
+            <div class="flex items-center gap-3">
+              <div class="min-w-0 flex-1">
+                <p class="text-base text-ink-gray-9">
+                  {{ Number(item.row.withdrawal) ? 'Salió' : 'Entró' }}
+                  {{
+                    money(
+                      Number(item.row.withdrawal) || Number(item.row.deposit),
+                    )
+                  }}
+                  · {{ dayText(item.row.date) }}
+                </p>
+                <p class="line-clamp-2 text-sm text-ink-gray-6">
+                  No está en tu estado de cuenta · {{ item.row.description }}
+                </p>
+              </div>
+              <!-- It cancels a movement the SPA cannot bring back: the
+                   first tap asks, the second (within a few seconds) quits. -->
+              <Button
+                class="min-h-11 flex-none"
+                :theme="armed === item.row.name ? 'red' : 'gray'"
+                :label="armed === item.row.name ? '¿Quitar?' : 'Quitar'"
+                :data-avisos-quitar="item.row.name"
+                :data-avisos-quitar-armado="
+                  armed === item.row.name ? '' : undefined
+                "
+                @click="quitar(item.row)"
+              />
+            </div>
+            <div
+              v-if="problems[item.key]"
+              role="alert"
+              class="flex flex-wrap items-center gap-x-2 text-sm text-ink-red-7"
+              data-aviso-problema
+            >
+              <p>{{ problems[item.key].text }}</p>
+              <Button
+                v-if="problems[item.key].retry"
+                variant="ghost"
+                label="Reintentar"
+                data-aviso-reintentar
+                @click="problems[item.key].retry()"
+              />
+            </div>
+          </li>
+        </template>
       </ListGroup>
 
       <ListGroup
@@ -260,11 +308,21 @@
   </div>
 </template>
 <script setup>
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  defineComponent,
+  h,
+  onBeforeUnmount,
+  reactive,
+  ref,
+  watch,
+} from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { Button } from 'frappe-ui'
 import { AppBar, ListGroup, ListRow, StatusChip } from '@/components/ui'
 import { useLiveList } from '@/composables/liveList'
+import { useTapWrites } from '@/composables/useTapWrites'
 import { bancosApi, dayLabel, errorText, money } from './bancos'
 import AvisoRevisar from './AvisoRevisar.vue'
 import { parApi, parLine } from './estados'
@@ -288,12 +346,49 @@ const AvisoMoverSheet = defineAsyncComponent(
   () => import('./AvisoMoverSheet.vue'),
 )
 
+// What a decision did, in the place of its row: what it asks while the books
+// save it («Registrando…»), what it did once they answer («Registrado…»).
+const AvisoRecibo = defineComponent({
+  props: { receipt: { type: Object, required: true } },
+  setup(p) {
+    return () =>
+      h(
+        'li',
+        {
+          'data-avisos-recibo': p.receipt.name,
+          'data-avisos-guardando': p.receipt.pending ? '' : undefined,
+        },
+        h(
+          'div',
+          { role: 'status', class: 'flex items-start gap-3 px-4 py-3' },
+          [
+            h('span', {
+              class: p.receipt.pending
+                ? 'lucide-loader-circle mt-0.5 size-5 flex-none animate-spin text-ink-gray-6 motion-reduce:animate-none'
+                : 'lucide-check-circle-2 mt-0.5 size-5 flex-none text-ink-green-7',
+              'aria-hidden': 'true',
+            }),
+            h(
+              'p',
+              { class: 'min-w-0 flex-1 break-words text-base text-ink-gray-8' },
+              p.receipt.pending ? p.receipt.doing : p.receipt.done,
+            ),
+          ],
+        ),
+      )
+  },
+})
+
 defineProps({ pane: { type: Boolean, default: false } })
+// Taps close together share the one read after them.
+const SETTLE_MS = 800
+// The first «Quitar» asks; the second has this long to say yes.
+const ARMED_MS = 3000
+const LOST = 'No se pudo guardar.'
 const route = useRoute()
 const data = ref(null)
 const loadError = ref('')
 const company = ref(String(route.query.empresa || ''))
-const quitando = ref('')
 const quitandoTelefono = ref('')
 const qrOpen = ref(false)
 const qrMounted = ref(false)
@@ -306,6 +401,22 @@ const moverOpen = ref(false)
 const moverMounted = ref(false)
 watch(moverOpen, (open) => open && (moverMounted.value = true))
 const avisoMover = ref(null)
+// Every decision of the page: it answers on screen at the tap, the books get
+// them one by one, and one resumen read follows a run of taps.
+const writes = useTapWrites({ settle: settleRead, settleMs: SETTLE_MS })
+// the write generation the page on screen was read at
+const painted = ref(0)
+// bumps on a company change: an answer for the company before paints nothing
+let epoch = 0
+let unmounted = false
+// what each decision did, kept where its row was: { key, name, group, at, doing, done, pending }
+const receipts = reactive([])
+// a row's refused or lost decision ({ text, retry, lost }) and the values it was sent with
+const problems = reactive({})
+const drafts = reactive({})
+const armed = ref('')
+let disarmTimer = null
+let seq = 0
 
 const backTo = computed(() => ({
   name: 'Bancos',
@@ -314,7 +425,6 @@ const backTo = computed(() => ({
 const porRevisar = computed(() => data.value?.por_revisar || [])
 const noAparecen = computed(() => data.value?.no_aparecen || [])
 const pares = computed(() => data.value?.pares || [])
-const emparejando = ref('')
 const cuentas = computed(() => data.value?.cuentas || [])
 const telefonos = computed(() => data.value?.telefonos || [])
 const recientes = computed(() => data.value?.recientes || [])
@@ -325,13 +435,65 @@ const cuentasConAvisos = computed(() =>
     .map((c) => ({ value: c.bank_account, label: c.nombre })),
 )
 
+// The rows a decision waits on, by group; a row's key is its group and name.
+const GROUPS = {
+  revisar: (r) => r?.por_revisar || [],
+  pares: (r) => r?.pares || [],
+  mov: (r) => r?.no_aparecen || [],
+}
+const keyOf = (group, name) => `${group}:${name}`
+const waiting = (r, group, name) =>
+  GROUPS[group](r).some((row) => row.name === name)
+
+// A group as shown: rows a decision took off are gone, its receipt sits where the row was.
+function withReceipts(group, rows) {
+  const list = rows
+    .map((row) => ({ key: keyOf(group, row.name), row }))
+    .filter((item) => !writes.isHidden(item.key, painted.value))
+  const own = receipts
+    .filter((r) => r.group === group)
+    .sort((a, b) => a.at - b.at)
+  for (const receipt of own)
+    list.splice(Math.min(receipt.at, list.length), 0, {
+      key: receipt.key,
+      receipt,
+    })
+  return list
+}
+const revisarItems = computed(() => withReceipts('revisar', porRevisar.value))
+const paresItems = computed(() => withReceipts('pares', pares.value))
+const noAparecenItems = computed(() => withReceipts('mov', noAparecen.value))
+const itemsOf = {
+  revisar: revisarItems,
+  pares: paresItems,
+  mov: noAparecenItems,
+}
+
 function dayText(day) {
   return dayLabel(day)
+}
+
+// A resumen read when `from` writes had ended: what a decision took off stays
+// off until a read newer than its write, and a saved receipt whose row the
+// books still list gives the row back.
+function paint(result, from) {
+  data.value = result
+  painted.value = from
+  writes.release(from)
+  for (const receipt of [...receipts])
+    if (
+      !receipt.pending &&
+      !writes.isHidden(keyOf(receipt.group, receipt.name), from) &&
+      waiting(result, receipt.group, receipt.name)
+    )
+      dropReceipt(receipt)
 }
 
 let sequence = 0
 async function load({ quiet = false } = {}) {
   const mine = ++sequence
+  const at = epoch
+  const from = writes.readFrom()
   if (!quiet) loadError.value = ''
   try {
     if (!company.value) {
@@ -339,20 +501,239 @@ async function load({ quiet = false } = {}) {
       company.value = lista.company || ''
     }
     const result = await avisosApi('resumen', { company: company.value })
-    if (mine === sequence) data.value = result
+    if (mine !== sequence || at !== epoch) return
+    // a decision ended or started meanwhile: the read after its run paints
+    if (quiet && !writes.isFresh(from)) return
+    paint(result, from)
   } catch (error) {
     if (mine === sequence && !quiet) loadError.value = errorText(error)
   }
 }
+// After a run of decisions: one quiet read of the page.
+function settleRead() {
+  if (!unmounted && data.value) return load({ quiet: true })
+}
 watch(
   () => route.query.empresa,
-  (empresa) => {
+  (empresa, before) => {
     if (empresa) company.value = String(empresa)
+    if (before !== undefined && empresa !== before) leaveCompany()
     load()
   },
   { immediate: true },
 )
 useLiveList(LIVE_AVISOS, () => load({ quiet: true }), { minIntervalMs: 5000 })
+
+// Another company or the page leaving: nothing it decided stays on screen; queued decisions still go.
+function leaveCompany() {
+  epoch++
+  writes.reset()
+  receipts.splice(0)
+  for (const key of Object.keys(problems)) delete problems[key]
+  for (const key of Object.keys(drafts)) delete drafts[key]
+  disarm()
+}
+onBeforeUnmount(() => {
+  unmounted = true
+  leaveCompany()
+})
+
+function dropReceipt(receipt) {
+  const index = receipts.indexOf(receipt)
+  if (index >= 0) receipts.splice(index, 1)
+}
+
+// Only a lost answer can have been saved after all: no connection, or a
+// server fault. A 4xx is the books' reasoned «no».
+function answerLost(error) {
+  const status = Number(error?.status || 0)
+  return !(status >= 400 && status < 500)
+}
+
+// After a decision whose answer never came, or a retry the books refused: read
+// the page and say whether the books kept it. → whether it still waits, or null.
+async function reread(group, name, at) {
+  const from = writes.readFrom()
+  let result
+  try {
+    result = await avisosApi('resumen', { company: company.value })
+  } catch {
+    return null
+  }
+  if (at !== epoch) return null
+  paint(result, from)
+  return waiting(result, group, name)
+}
+
+/**
+ * One decision: its receipt takes the row's place now, its write queues behind
+ * the others, and a refusal puts the row back as it was sent, with the reason.
+ * `retry`: the same decision again after an answer that never came; the books
+ * refuse a second decision on the same row, so a refusal then is read first.
+ */
+function send(d, retry = false) {
+  const key = keyOf(d.group, d.name)
+  if (writes.pending.has(key)) return
+  writes.pending.add(key)
+  delete problems[key]
+  delete drafts[key]
+  const index = itemsOf[d.group].value.findIndex((item) => item.key === key)
+  receipts.push({
+    key: `recibo-${++seq}`,
+    name: d.name,
+    group: d.group,
+    at: Math.max(0, index),
+    doing: d.doing || d.done,
+    done: d.done,
+    pending: true,
+  })
+  const receipt = receipts[receipts.length - 1]
+  writes.hide(key)
+  const sentFor = company.value
+  const at = epoch
+  return writes.run(async () => {
+    try {
+      await d.write(sentFor)
+      if (at !== epoch) return
+      receipt.pending = false
+      writes.leaves(key)
+    } catch (error) {
+      if (at !== epoch) return
+      const lost = answerLost(error)
+      const still = lost || retry ? await reread(d.group, d.name, at) : true
+      if (at !== epoch) return
+      if (still === false) {
+        // the books kept it: the receipt stays
+        receipt.pending = false
+        writes.leaves(key)
+        return
+      }
+      dropReceipt(receipt)
+      writes.show(key)
+      if (d.draft) drafts[key] = d.draft
+      problems[key] = lost
+        ? { text: LOST, lost: true, retry: () => send(d, true) }
+        : { text: errorText(error) }
+    } finally {
+      writes.pending.delete(key)
+    }
+  })
+}
+
+// «Salió $480.00» from what the worker typed or the notice read.
+function moneyLine(tipo, importe) {
+  const amount = Math.abs(Number(importe) || 0)
+  if (!tipo || !amount) return ''
+  return `${tipo === 'Abono' ? 'entró' : 'salió'} ${money(amount)}`
+}
+function accountName(bankAccount) {
+  return (
+    cuentasConAvisos.value.find((c) => c.value === bankAccount)?.label || ''
+  )
+}
+// The receipt while the books save it and once they answer: «Registrando en
+// BBVA Débito: salió $480.00», then «Registrado en BBVA Débito: salió $480.00».
+function receiptWords(aviso, accion, values) {
+  const tipo = values.tipo || aviso.tipo
+  const what =
+    moneyLine(tipo, values.importe ?? aviso.importe) || avisoLine(aviso)
+  const where = accountName(values.bank_account)
+  const said = (doing, done, place = '') => ({
+    doing: `${doing}${place}: ${what}`,
+    done: `${done}${place}: ${what}`,
+  })
+  switch (accion) {
+    case 'registrar':
+      return said('Registrando', 'Registrado', where ? ` en ${where}` : '')
+    case 'asignar':
+      return said('Asignando', 'Asignado', where ? ` a ${where}` : '')
+    case 'nuevo':
+      return said('Registrando', 'Registrado', ' como nuevo')
+    default:
+      return said('Descartando', 'Descartado')
+  }
+}
+
+const AVISO_WRITES = {
+  registrar: 'corregir_aviso',
+  asignar: 'asignar_aviso',
+  nuevo: 'registrar_aviso',
+  descartar: 'descartar_aviso',
+}
+/** A notice of «Por revisar»: Registrar, Asignar, Es un movimiento nuevo or No es un movimiento. */
+function decide(aviso, accion, values = {}, typed = null) {
+  const method = AVISO_WRITES[accion]
+  if (!method) return
+  const key = keyOf('revisar', aviso.name)
+  send(
+    {
+      group: 'revisar',
+      name: aviso.name,
+      ...receiptWords(aviso, accion, values),
+      draft: typed,
+      write: (company) =>
+        avisosApi(method, { company, aviso: aviso.name, ...values }),
+    },
+    !!problems[key]?.lost,
+  )
+}
+
+function responderPar(par, method) {
+  const yes = method === 'aceptar_par'
+  const key = keyOf('pares', par.name)
+  send(
+    {
+      group: 'pares',
+      name: par.name,
+      done: `Aviso de ${money(Math.abs(Number(par.importe) || 0))}: ${yes ? 'es la fila del estado' : 'no es esa fila'}`,
+      write: (company) => parApi(method, company, par.name),
+    },
+    !!problems[key]?.lost,
+  )
+}
+
+// «Quitar» cancels a movement the SPA cannot bring back: the first tap asks
+// («¿Quitar?»), the second within a few seconds quits, any other tap forgets it.
+function quitar(m) {
+  if (armed.value !== m.name) {
+    arm(m.name)
+    return
+  }
+  disarm()
+  const key = keyOf('mov', m.name)
+  const amount = Number(m.withdrawal) || Number(m.deposit)
+  send(
+    {
+      group: 'mov',
+      name: m.name,
+      ...quitarWords(Number(m.withdrawal) ? 'salió' : 'entró', money(amount)),
+      write: (company) =>
+        avisosApi('quitar_movimiento', { company, bank_transaction: m.name }),
+    },
+    !!problems[key]?.lost,
+  )
+}
+function quitarWords(dir, amount) {
+  return {
+    doing: `Quitando: ${dir} ${amount}`,
+    done: `Quitado: ${dir} ${amount}`,
+  }
+}
+function arm(name) {
+  disarm()
+  armed.value = name
+  disarmTimer = setTimeout(disarm, ARMED_MS)
+  document.addEventListener('pointerdown', otherTap, true)
+}
+function disarm() {
+  armed.value = ''
+  clearTimeout(disarmTimer)
+  disarmTimer = null
+  document.removeEventListener('pointerdown', otherTap, true)
+}
+function otherTap(event) {
+  if (!event.target?.closest?.('[data-avisos-quitar-armado]')) disarm()
+}
 
 /** A notice in Bancos can move while another account also receives notices. */
 function movible(a) {
@@ -368,31 +749,6 @@ function openMover(a) {
 function openCuenta(c) {
   cuentaElegida.value = c
   cuentaOpen.value = true
-}
-async function quitar(name) {
-  quitando.value = name
-  try {
-    await avisosApi('quitar_movimiento', {
-      company: company.value,
-      bank_transaction: name,
-    })
-    await load({ quiet: true })
-  } catch (error) {
-    loadError.value = errorText(error)
-  } finally {
-    quitando.value = ''
-  }
-}
-async function responderPar(par, method) {
-  emparejando.value = `${par.name}:${method === 'aceptar_par' ? 'si' : 'no'}`
-  try {
-    await parApi(method, company.value, par.name)
-    await load({ quiet: true })
-  } catch (error) {
-    loadError.value = errorText(error)
-  } finally {
-    emparejando.value = ''
-  }
 }
 async function quitarTelefono(t) {
   quitandoTelefono.value = t.name

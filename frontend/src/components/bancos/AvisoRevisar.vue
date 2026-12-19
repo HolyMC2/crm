@@ -1,7 +1,7 @@
 <template>
   <!-- One notice that waits for the owner, with the decision it needs right
        there: which account it is, what it said (a notice that was not read),
-       or whether it is a new movement. -->
+       or whether it is a new movement. The page answers the tap and saves it. -->
   <li class="space-y-2 px-4 py-3" :data-aviso="aviso.name">
     <div class="flex items-start justify-between gap-3">
       <div class="min-w-0">
@@ -45,42 +45,44 @@
       placeholder="Elige la cuenta"
     />
 
-    <p v-if="problem" role="alert" class="text-sm text-ink-red-7">
-      {{ problem }}
-    </p>
+    <div
+      v-if="problem"
+      role="alert"
+      class="flex flex-wrap items-center gap-x-2 text-sm text-ink-red-7"
+      data-aviso-problema
+    >
+      <p>{{ problem.text }}</p>
+      <Button
+        v-if="problem.retry"
+        variant="ghost"
+        label="Reintentar"
+        data-aviso-reintentar
+        @click="emit('retry')"
+      />
+    </div>
     <div class="flex flex-wrap gap-2">
       <Button
         v-if="aviso.estado === 'Sin leer'"
         variant="solid"
         class="min-h-11"
         label="Registrar"
-        :loading="busy === 'registrar'"
-        :disabled="!!busy || !tipo || !Number(importe) || !cuenta"
-        @click="
-          run('registrar', 'corregir_aviso', {
-            tipo,
-            importe,
-            bank_account: cuenta,
-          })
-        "
+        :disabled="!tipo || !Number(importe) || !cuenta"
+        @click="decide('registrar', { tipo, importe, bank_account: cuenta })"
       />
       <Button
         v-else-if="aviso.estado === 'Por asignar'"
         variant="solid"
         class="min-h-11"
         label="Asignar"
-        :loading="busy === 'asignar'"
-        :disabled="!!busy || !cuenta"
-        @click="run('asignar', 'asignar_aviso', { bank_account: cuenta })"
+        :disabled="!cuenta"
+        @click="decide('asignar', { bank_account: cuenta })"
       />
       <Button
         v-else-if="aviso.estado === 'Posible duplicado'"
         variant="solid"
         class="min-h-11"
         label="Es un movimiento nuevo"
-        :loading="busy === 'nuevo'"
-        :disabled="!!busy"
-        @click="run('nuevo', 'registrar_aviso')"
+        @click="decide('nuevo')"
       />
       <Button
         class="min-h-11"
@@ -89,9 +91,7 @@
             ? 'Ya está en Bancos'
             : 'No es un movimiento'
         "
-        :loading="busy === 'descartar'"
-        :disabled="!!busy"
-        @click="run('descartar', 'descartar_aviso')"
+        @click="decide('descartar')"
       />
     </div>
   </li>
@@ -100,47 +100,44 @@
 import { computed, ref } from 'vue'
 import { Button } from 'frappe-ui'
 import { Field, Segmented, StatusChip } from '@/components/ui'
-import { errorText } from './bancos'
-import { avisoLine, avisoOrigen, avisosApi, estadoWord } from './avisos'
+import { avisoLine, avisoOrigen, estadoWord } from './avisos'
 import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   aviso: { type: Object, required: true },
-  company: { type: String, required: true },
   /** [{ value: bank_account, label }] of the accounts that receive notices. */
   cuentas: { type: Array, default: () => [] },
   currency: { type: String, default: tenantCurrency },
+  /** What the books said to the last decision: { text, retry } (retry: its answer never came). */
+  problem: { type: Object, default: null },
+  /** The values a refused decision was sent with, so the row comes back as typed. */
+  draft: { type: Object, default: null },
 })
-const emit = defineEmits(['done'])
+// decide(accion, values, typed): registrar, asignar, nuevo or descartar, with
+// what the row holds typed; retry: the decision whose answer never came
+const emit = defineEmits(['decide', 'retry'])
 const TIPOS = [
   { value: 'Cargo', label: 'Salió dinero' },
   { value: 'Abono', label: 'Entró dinero' },
 ]
-const tipo = ref(props.aviso.tipo || '')
+const tipo = ref(props.draft?.tipo || props.aviso.tipo || '')
 const importe = ref(
-  Number(props.aviso.importe) ? String(props.aviso.importe) : '',
+  props.draft?.importe ??
+    (Number(props.aviso.importe) ? String(props.aviso.importe) : ''),
 )
-const cuenta = ref(props.cuentas.length === 1 ? props.cuentas[0].value : '')
-const busy = ref('')
-const problem = ref('')
+const cuenta = ref(
+  props.draft?.bank_account ??
+    (props.cuentas.length === 1 ? props.cuentas[0].value : ''),
+)
 const word = computed(() => estadoWord(props.aviso.estado))
 const line = computed(() => avisoLine(props.aviso, props.currency))
 const origen = computed(() => avisoOrigen(props.aviso))
 
-async function run(kind, method, args = {}) {
-  busy.value = kind
-  problem.value = ''
-  try {
-    await avisosApi(method, {
-      company: props.company,
-      aviso: props.aviso.name,
-      ...args,
-    })
-    emit('done')
-  } catch (error) {
-    problem.value = errorText(error)
-  } finally {
-    busy.value = ''
-  }
+function decide(accion, values = {}) {
+  emit('decide', accion, values, {
+    tipo: tipo.value,
+    importe: importe.value,
+    bank_account: cuenta.value,
+  })
 }
 </script>
