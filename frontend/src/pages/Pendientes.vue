@@ -1248,13 +1248,6 @@ onBeforeUnmount(() => {
   stopRestore?.()
 })
 
-function replaceRow(updated, as = null) {
-  const key = as || rowKey(updated)
-  for (const list of allLists()) {
-    const index = list.findIndex((row) => rowKey(row) === key)
-    if (index >= 0) list[index] = { ...list[index], ...updated }
-  }
-}
 // Where a row sits now: its list, its index and the count it adds to.
 function whereIs(key) {
   for (const group of GROUPS) {
@@ -1517,37 +1510,23 @@ async function dropped({ list: name, key, keys }) {
     neighbour.date !== row.date
   )
     day = neighbour.date
-  if (day !== row.date) {
-    replaceRow(
-      { date: day, group: groupOf({ ...row, date: day }, today.value) },
-      key,
-    )
-    toast.success(__('Moved to {0}', [dayHeading(day, today.value)]))
-  }
+  // Its new day goes as every reschedule does (Undo, the version chain); the
+  // order follows it, and only if the day was taken.
+  const moved = day !== row.date ? actions.reschedule(row, day) : null
   const sameDay = target
     .filter((item) => (item.date || '') === (day || '') && canReorder(item))
     .slice(0, 200)
+  if (sameDay.length < 2) return
   lastTap = Date.now()
   await actions.writes.run(async () => {
+    if (moved && !(await moved)) return
     try {
-      if (day !== row.date) {
-        const response = await pendientesApi('reschedule', {
-          doctype: row.doctype,
-          name: String(row.name),
-          modified: findRow(key)?.modified || row.modified,
-          date: day,
-          request_id: requestId(),
-          fila: 0,
-        })
-        replaceRow({ modified: response.row.modified }, key)
-      }
-      if (sameDay.length > 1)
-        await pendientesApi('reorder', {
-          rows: sameDay.map((item) => ({
-            doctype: item.doctype,
-            name: String(item.name),
-          })),
-        })
+      await pendientesApi('reorder', {
+        rows: sameDay.map((item) => ({
+          doctype: item.doctype,
+          name: String(item.name),
+        })),
+      })
     } catch (error) {
       // The read after this run puts the list back as the server has it.
       pendienteToast(error)

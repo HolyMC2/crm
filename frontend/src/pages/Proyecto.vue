@@ -55,7 +55,7 @@
         :title="problem.title"
         :message="problem.detail"
         reload
-        @action="load"
+        @action="load()"
       />
       <template v-else-if="project">
         <header class="flex flex-wrap items-start gap-3">
@@ -256,7 +256,7 @@
       v-model="createOpen"
       :today="today"
       :prefill="prefill"
-      @created="load"
+      @created="load()"
     />
     <CompleteDialog
       v-model="completeOpen"
@@ -350,6 +350,8 @@ const route = useRoute(),
 const boot = computed(() => shellBoot.value?.modules?.proyectos || null)
 const project = ref(null),
   rows = ref([]),
+  // The server cut the rows: the progress comes from the project's totals.
+  rowsCapped = ref(false),
   today = ref(''),
   loading = ref(false),
   problem = ref(null),
@@ -376,7 +378,7 @@ const doneOpen = ref(false)
 // The progress the rows on screen add up to, so a tick moves it at once.
 const progress = computed(() => ({
   ...project.value,
-  ...(progressOf(rows.value, today.value) || {}),
+  ...(progressOf(rows.value, today.value, rowsCapped.value) || {}),
 }))
 // Up goes to the list it came from; a pendiente opened from here comes back here.
 const listScope = computed(() => normalizeScope(route.query.list))
@@ -433,6 +435,7 @@ async function load({ quiet = false } = {}) {
     if (!actions.writes.isFresh(from)) return
     project.value = answer?.project || null
     rows.value = answer?.rows || []
+    rowsCapped.value = Boolean(answer?.rows_capped)
     today.value = answer?.today || ''
     pendientesAllowed.value = Boolean(answer?.capabilities?.pendientes)
     if (handoff.value && canCreate.value && !handoffShown) {
@@ -522,6 +525,9 @@ function reloadAfterConflict() {
   completeOpen.value = false
   load()
 }
-watch(() => props.name, load)
-onMounted(load)
+watch(
+  () => props.name,
+  () => load(),
+)
+onMounted(() => load())
 </script>

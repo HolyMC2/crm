@@ -35262,11 +35262,6 @@ msgstr "Cancelado"
 
 #: frontend/src/composables/useProyectos.js
 msgctxt "Proyecto"
-msgid "Completed"
-msgstr "Hechos"
-
-#: frontend/src/composables/useProyectos.js
-msgctxt "Proyecto"
 msgid "Finished"
 msgstr "Terminado"
 

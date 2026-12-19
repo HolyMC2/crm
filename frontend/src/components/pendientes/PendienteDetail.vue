@@ -550,6 +550,7 @@
 </template>
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useEventListener } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { Button, Dropdown, FormControl, toast } from 'frappe-ui'
 import { initials, kindLabel, personName, relativeTime } from '@/utils/display'
@@ -795,9 +796,12 @@ function patchShown(key, patch) {
     emit('changed', row.value)
   }
 }
-// After a run: the whole pendiente once (its activity, its next work).
+// After a run: the whole pendiente once (its activity, its next work). A read
+// that failed stays owed: it goes again when the connection or the tab is back.
+let readOwed = false
 async function settleRead() {
   const target = row.value
+  readOwed = false
   if (!target || !showing(target)) return
   const from = actions.writes.readFrom()
   try {
@@ -809,9 +813,14 @@ async function settleRead() {
     if (!showing(row.value)) return
     row.value = fresh
   } catch {
-    // What the page shows stays; the next tap reads it again.
+    readOwed = true
   }
 }
+const owedRead = () => {
+  if (readOwed && document.visibilityState !== 'hidden') settleRead()
+}
+useEventListener(window, 'online', owedRead)
+useEventListener(document, 'visibilitychange', owedRead)
 function markDone() {
   if (row.value && !copy.value) actions.complete(row.value)
 }

@@ -29,7 +29,7 @@
       :aria-checked="String(checked)"
       :aria-label="__('Mark done: {0}', [row.description])"
       class="pd-check -m-2.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link"
-      :disabled="busy || row.pending"
+      :disabled="row.pending"
       data-row-complete
       @click="$emit('complete', row)"
     >
@@ -174,7 +174,7 @@
               role="checkbox"
               :aria-checked="String(step.checked)"
               class="flex min-h-10 w-full items-center gap-2.5 text-left text-sm disabled:cursor-default"
-              :disabled="!actionable || busy || checked"
+              :disabled="!actionable || checked"
               @click="$emit('step', row, step)"
             >
               <span
@@ -224,7 +224,7 @@
       :aria-pressed="String(starred)"
       :aria-label="starred ? __('Remove star') : __('Star')"
       :title="starred ? __('Remove star') : __('Star')"
-      :disabled="busy || row.pending"
+      :disabled="row.pending"
       @click="$emit('star', row)"
     >
       <svg
@@ -285,7 +285,6 @@ const props = defineProps({
   today: { type: String, default: '' },
   query: { type: Object, default: () => ({}) },
   showAssignee: { type: Boolean, default: false },
-  busy: { type: Boolean, default: false },
   /** Desktop list + detail: the row opens beside the list, not on its own page. */
   link: { type: [Object, String], default: null },
   selected: { type: Boolean, default: false },

@@ -390,6 +390,19 @@ vi.mock('@/composables/usePendientes', async (importOriginal) => ({
   pendientesApi: (...args) => state.api(...args),
 }))
 
+// The real drag; the spec keeps the page's drop handler to drop a row by hand.
+const drops = vi.hoisted(() => [])
+vi.mock('@/composables/useReorder', async (importOriginal) => {
+  const real = await importOriginal()
+  return {
+    ...real,
+    useReorder: (container, options = {}) => {
+      drops.push(options.onDrop)
+      return real.useReorder(container, options)
+    },
+  }
+})
+
 // The Pendientes page on its own: the shell's frame and boot read are not here.
 vi.mock('@/components/shell/ModuleLayout.vue', async () => {
   const { h } = await import('vue')
@@ -1546,8 +1559,7 @@ describe('completeDialog', () => {
   })
 })
 
-// Proyecto (dia-code-1, dia-code-23): a project's rows are Pendientes rows and
-// act like them. Every «⋯» entry and subtask does something, a tick and a star
+// Proyecto: a project's rows are Pendientes rows and act like them. Every «⋯» entry and subtask does something, a tick and a star
 // answer at the tap, done work folds into «Completados», a refusal comes back.
 describe('proyecto', () => {
   beforeAll(() => useStubs('proyecto'))
@@ -1565,14 +1577,17 @@ describe('proyecto', () => {
     steps: [],
     ...values,
   })
+  let capped = false
   const answer = () => ({
+    rows_capped: capped,
     project: {
       name: 'PROJ-1',
       project_name: 'Campaña',
       status: 'Open',
-      total: 3,
-      done: 1,
-      overdue: 1,
+      // At the server's cap its totals count past the rows it sent.
+      ...(capped
+        ? { total: 600, done: 200, overdue: 10 }
+        : { total: 3, done: 1, overdue: 1 }),
       late: true,
       can_write: true,
     },
@@ -1629,6 +1644,7 @@ describe('proyecto', () => {
 
   beforeEach(() => {
     reads = 0
+    capped = false
     let version = 1
     state.api.mockReset()
     state.api.mockImplementation(async (method, args) => ({
@@ -1790,11 +1806,60 @@ describe('proyecto', () => {
     expect(article('B').querySelector('[aria-pressed="true"]')).not.toBeNull()
     await vi.waitFor(() => expect(state.toast.error).toHaveBeenCalled())
     expect(article('B').querySelector('[aria-pressed="true"]')).toBeNull()
+    // Trying again cannot help a refusal: no «Reintentar» on it.
+    expect(state.toast.error.mock.calls.at(-1)[1].action).toBeUndefined()
+  })
+
+  it('«Retry» after a lost answer sends the same request again', async () => {
+    await mount()
+    let lost = true
+    state.api.mockImplementation(async (method, args) => {
+      if (method === 'complete' && lost) {
+        lost = false
+        throw Object.assign(new Error('lost'), {
+          guard: { code: 'network', message: 'No connection', actions: [] },
+        })
+      }
+      return { row: { doctype: args.doctype, name: args.name, modified: 'v9' } }
+    })
+    const check = () => article('B').querySelector('[data-row-complete]')
+    check().click()
+    await vi.waitFor(() => expect(state.toast.error).toHaveBeenCalled())
+    await nextTick()
+    expect(check().getAttribute('aria-checked')).toBe('false')
+    const retry = state.toast.error.mock.calls.at(-1)[1].action
+    expect(retry.label).toBe('Retry')
+    retry.onClick()
+    await nextTick()
+    expect(check().getAttribute('aria-checked')).toBe('true')
+    await vi.waitFor(() => expect(calls('complete')).toHaveLength(2))
+    const [first, second] = calls('complete').map(([, args]) => args)
+    expect(second.request_id).toBeTruthy()
+    expect(second).toEqual(first)
+    await vi.waitFor(() =>
+      expect(root.querySelector('[data-proyecto-done]').textContent).toMatch(
+        /Completed\s*2/,
+      ),
+    )
+  })
+
+  it('counts from the project when the server cut its rows', async () => {
+    capped = true
+    await mount()
+    // Three rows on screen, but the server's totals say how the project stands.
+    expect(root.querySelector('[data-proyecto-progress]').textContent).toMatch(
+      /200 of 600 done\s+·\s+10 overdue/,
+    )
+    article('B').querySelector('[data-row-complete]').click()
+    await vi.waitFor(() => expect(calls('complete')).toHaveLength(1))
+    expect(root.querySelector('[data-proyecto-progress]').textContent).toMatch(
+      /200 of 600 done/,
+    )
   })
 })
 
-// Pendientes (perf PAA-4): a run of taps costs its writes and one read of the
-// list, and a reschedule moves the row to its section at the tap, with Undo.
+// Pendientes: a run of taps costs its writes and one read of the list, and a
+// reschedule moves the row to its section at the tap, with Undo.
 describe('pendientesLista', () => {
   beforeAll(() => useStubs('proyecto'))
 
@@ -1821,13 +1886,21 @@ describe('pendientesLista', () => {
         count: { value: 5 },
         has_more: false,
       },
-      upcoming: { rows: [], count: { value: 0 }, has_more: false },
+      upcoming: {
+        rows: later.map(([name, date]) =>
+          row(name, { date, group: 'upcoming' }),
+        ),
+        count: { value: later.length },
+        has_more: false,
+      },
       undated: { rows: [], count: { value: 0 }, has_more: false },
     },
     done: { value: 2, capped: false },
   })
 
   let app, root, reads
+  // «Próximos» rows ([name, day]) a spec drags among.
+  let later = []
   const article = (name) =>
     [...root.querySelectorAll('[data-key-row]')].find((node) =>
       node.textContent.includes(`Tarea ${name}`),
@@ -1839,6 +1912,7 @@ describe('pendientesLista', () => {
 
   beforeEach(() => {
     reads = 0
+    later = []
     let version = 1
     sessionStorage.clear()
     state.api.mockReset()
@@ -1922,5 +1996,56 @@ describe('pendientesLista', () => {
     ])
     // The way back carries the version the first move left.
     expect(calls('reschedule')[1][1].modified).toBe('v2')
+  })
+
+  it('a row dragged among another day takes that day like any reschedule, then the order', async () => {
+    app.unmount()
+    later = [
+      ['U1', '2026-12-20'],
+      ['U2', '2026-12-21'],
+    ]
+    drops.length = 0
+    root.replaceChildren()
+    app = createApp({ render: () => h(Pendientes) })
+    app.config.globalProperties.__ = globalThis.__
+    app.component('RouterLink', {
+      setup:
+        (_p, { slots }) =>
+        () =>
+          h('a', slots.default?.()),
+    })
+    app.mount(root)
+    await vi.waitFor(() => expect(article('U2')).toBeTruthy())
+    // U2 dropped above U1: it joins U1's day.
+    await drops.at(-1)({
+      list: 'upcoming',
+      key: 'ToDo:U2',
+      keys: ['ToDo:U2', 'ToDo:U1'],
+    })
+    expect(calls('reschedule')).toHaveLength(1)
+    expect(calls('reschedule')[0][1]).toMatchObject({
+      name: 'U2',
+      date: '2026-12-20',
+      modified: 'v1',
+      fila: 0,
+    })
+    expect(calls('reschedule')[0][1].request_id).toBeTruthy()
+    // The order goes after the day, with both rows of that day.
+    const order = calls('reorder')
+    expect(order).toHaveLength(1)
+    expect(order[0][1].rows.map((item) => item.name)).toEqual(['U2', 'U1'])
+    expect(state.api.mock.calls.map(([method]) => method).slice(-2)).toEqual([
+      'reschedule',
+      'reorder',
+    ])
+    // Undo, as every reschedule has: back to its day, after the version it left.
+    const toastArgs = state.toast.success.mock.calls.at(-1)
+    expect(toastArgs[1].action.label).toBe('Undo')
+    toastArgs[1].action.onClick()
+    await vi.waitFor(() => expect(calls('reschedule')).toHaveLength(2))
+    expect(calls('reschedule')[1][1]).toMatchObject({
+      date: '2026-12-21',
+      modified: 'v2',
+    })
   })
 })

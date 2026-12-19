@@ -50,7 +50,6 @@ import {
   shellBoot,
 } from '@/composables/muelleShell'
 import {
-  dueLine,
   dueParts,
   ganttModel,
   ganttScroll,
@@ -1363,9 +1362,6 @@ describe('proyectos', () => {
       expect(progressText({ total: 8, done: 3 })).toBe('3 of 8 done')
       expect(percentOf({ total: 8, done: 3 })).toBe(38)
       expect(percentOf({ total: 0, percent_complete: 40 })).toBe(40)
-      expect(
-        dueLine({ status: 'Open', total: 8, done: 3, overdue: 2, late: false }),
-      ).toBe('3 of 8 done · 2 overdue')
       // Only the overdue figure is red, never the progress or the line.
       expect(
         dueParts({ status: 'Open', total: 8, done: 3, overdue: 2 }),
@@ -1374,14 +1370,20 @@ describe('proyectos', () => {
         { text: '2 overdue', late: true },
       ])
       expect(
-        dueLine({ status: 'Open', total: 2, done: 0, next_due: '2026-11-20' }),
-      ).toMatch(/^0 of 2 done · Next: /)
-      expect(dueLine({ status: 'Open', total: 1, done: 0, late: true })).toBe(
-        '1 of 1 done'.replace('1 of 1', '0 of 1') + ' · Past its end date',
-      )
-      expect(dueLine({ status: 'Completed', total: 3, done: 3 })).toBe(
-        'Finished',
-      )
+        dueParts({ status: 'Open', total: 2, done: 0, next_due: '2026-11-20' }),
+      ).toEqual([
+        { text: '0 of 2 done', late: false },
+        { text: expect.stringMatching(/^Next: /), late: false },
+      ])
+      expect(
+        dueParts({ status: 'Open', total: 1, done: 0, late: true }),
+      ).toEqual([
+        { text: '0 of 1 done', late: false },
+        { text: 'Past its end date', late: true },
+      ])
+      expect(dueParts({ status: 'Completed', total: 3, done: 3 })).toEqual([
+        { text: 'Finished', late: false },
+      ])
       expect(
         dueParts({ status: 'Completed', late: true }).some((p) => p.late),
       ).toBe(false)

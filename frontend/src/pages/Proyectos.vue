@@ -103,7 +103,6 @@
         >
           <ListRow
             :title="row.project_name"
-            :subtitle="dueLine(row)"
             :meta="metaOf(row)"
             icon="lucide-folder-kanban"
             :to="proyectoRoute(row.name, listQuery)"
@@ -148,7 +147,6 @@ import { useLiveList } from '@/composables/liveList'
 import { loadShell, shellBoot } from '@/composables/muelleShell'
 import {
   SCOPES,
-  dueLine,
   dueParts,
   metaOf,
   normalizeScope,

@@ -18,13 +18,17 @@ const t = (text, replace, context) =>
       ? text.replace(/{(\d+)}/g, (match, index) => replace[index] ?? match)
       : text
 
-/** A refused write's toast: why, and the step that recovers (re-read on a conflict, else try again). */
+// Only a lost answer or a passing failure can go through a second time.
+const RETRYABLE = new Set(['network', 'error'])
+
+/** A refused write's toast: why, and the step that recovers (re-read on a conflict, try again after a lost answer). */
 export function pendienteToast(error, { retry = null, refresh = null } = {}) {
   const reason = pendienteError(error)
   const action =
     reason.kind === 'conflict'
       ? refresh && { label: t('Refresh'), onClick: refresh }
-      : retry && { label: t('Retry'), onClick: retry }
+      : RETRYABLE.has(reason.kind) &&
+        retry && { label: t('Retry'), onClick: retry }
   toast.error(`${reason.title}. ${reason.detail}`, {
     action: action || undefined,
   })
@@ -72,25 +76,31 @@ export function usePendienteActions({
   // Leaving the page: no read waits for it; writes already queued still go.
   if (getCurrentInstance()) onBeforeUnmount(() => writes.reset())
 
-  function send(row, method, args, { patch = null, restore = null, retry }) {
+  /**
+   * One tap's write. `show()` puts the tap's answer on screen and returns what
+   * puts it back. The request is built once, when its turn comes (the version
+   * the write before it left), and «Reintentar» sends that same request again:
+   * same id, same version, so a write the server kept is answered from its receipt.
+   */
+  function send(row, method, args, show, pinned = null) {
     const key = rowKey(row)
-    const putBack = restore || (patch ? replace(key, patch) : null)
-    // One id for the tap and its retry: a write the server kept answers again.
-    const id = newRequestId()
+    const putBack = show()
+    let request = pinned
     return writes.run(async () => {
       try {
         if (refused.has(key)) {
           putBack?.()
           return null
         }
-        const answer = await pendientesApi(method, {
+        request ||= {
           doctype: row.doctype,
           name: String(row.name),
           modified: latest(key, row),
-          request_id: id,
+          request_id: newRequestId(),
           fila: 0,
           ...args,
-        })
+        }
+        const answer = await pendientesApi(method, request)
         const modified = answer?.row?.modified
         if (modified) {
           versions.delete(key)
@@ -101,7 +111,11 @@ export function usePendienteActions({
         return answer
       } catch (error) {
         putBack?.()
-        const reason = pendienteToast(error, { retry, refresh: settle })
+        const sent = request
+        const reason = pendienteToast(error, {
+          retry: sent && (() => send(row, method, args, show, sent)),
+          refresh: settle,
+        })
         if (reason.kind === 'conflict') refused.add(key)
         return null
       } finally {
@@ -109,6 +123,7 @@ export function usePendienteActions({
       }
     })
   }
+  const patched = (row, patch) => () => replace(rowKey(row), patch)
 
   const opened = (row) => {
     const open = { ...row, status: 'Open', cancelled: false }
@@ -123,49 +138,49 @@ export function usePendienteActions({
     const key = rowKey(row)
     if (completing.has(key) || row.status !== 'Open' || row.pending) return
     const closed = { status: 'Closed', group: 'done' }
-    let putBack = null,
-      timer = null
-    const slide = () => {
-      slides.delete(key)
-      completing.delete(key)
-      putBack = replace(key, closed)
+    // The tap's answer (and a retry's): ticked in place, then into «Completados».
+    const show = () => {
+      let putBack = null,
+        timer = null
+      const stop = () => {
+        clearTimeout(timer)
+        slides.delete(key)
+        completing.delete(key)
+      }
+      const slide = () => {
+        stop()
+        putBack = replace(key, closed)
+      }
+      if (slideMs && !reducedMotion()) {
+        completing.add(key)
+        slides.set(key, stop)
+        timer = setTimeout(slide, slideMs)
+      } else slide()
+      if (toastDone)
+        toast.success(t('Pendiente completed'), {
+          duration: 8000,
+          action: {
+            label: t('Undo'),
+            onClick: () => reopen({ ...(locate(key) || row), ...closed }),
+          },
+        })
+      return () => {
+        stop()
+        putBack?.()
+      }
     }
-    const stop = () => {
-      clearTimeout(timer)
-      slides.delete(key)
-      completing.delete(key)
-    }
-    if (slideMs && !reducedMotion()) {
-      completing.add(key)
-      slides.set(key, stop)
-      timer = setTimeout(slide, slideMs)
-    } else slide()
-    const restore = () => {
-      stop()
-      putBack?.()
-    }
-    if (toastDone)
-      toast.success(t('Pendiente completed'), {
-        duration: 8000,
-        action: {
-          label: t('Undo'),
-          onClick: () => reopen({ ...(locate(key) || row), ...closed }),
-        },
-      })
-    return send(row, 'complete', {}, { restore, retry: () => complete(row) })
+    return send(row, 'complete', {}, show)
   }
 
   /** Undo, or the check of a done row: back to its section. */
   function reopen(row, { toastDone = true } = {}) {
     if (row.status === 'Open' && !row.cancelled) return
-    slides.get(rowKey(row))?.()
-    if (toastDone) toast.success(t('Pendiente reopened'))
-    return send(
-      row,
-      'reopen',
-      {},
-      { patch: opened(row), retry: () => reopen(row, { toastDone }) },
-    )
+    const show = () => {
+      slides.get(rowKey(row))?.()
+      if (toastDone) toast.success(t('Pendiente reopened'))
+      return replace(rowKey(row), opened(row))
+    }
+    return send(row, 'reopen', {}, show)
   }
 
   /** To another day at once, with Undo back to the day it had. */
@@ -173,22 +188,26 @@ export function usePendienteActions({
     const key = rowKey(row)
     const before = row.date || ''
     if (!date || date === before) return
-    toast.success(t('Moved to {0}', [formatDay(date)]), {
-      duration: 8000,
-      action: {
-        label: t('Undo'),
-        onClick: () => redate(locate(key) || row, before),
-      },
-    })
-    return redate(row, date)
+    return redate(row, date, () =>
+      toast.success(t('Moved to {0}', [formatDay(date)]), {
+        duration: 8000,
+        action: {
+          label: t('Undo'),
+          onClick: () => redate(locate(key) || row, before),
+        },
+      }),
+    )
   }
-  function redate(row, date) {
+  function redate(row, date, said = null) {
     const patch = { date: date || null }
     patch.group = groupOf({ ...row, ...patch }, today())
-    const retry = () => redate(row, date)
+    const show = () => {
+      said?.()
+      return replace(rowKey(row), patch)
+    }
     return date
-      ? send(row, 'reschedule', { date }, { patch, retry })
-      : send(row, 'update', { values: { date: '' } }, { patch, retry })
+      ? send(row, 'reschedule', { date }, show)
+      : send(row, 'update', { values: { date: '' } }, show)
   }
 
   /** The star is «priority: high» (Google Tasks). */
@@ -198,7 +217,7 @@ export function usePendienteActions({
       row,
       'update',
       { values: { priority } },
-      { patch: { priority }, retry: () => star(row) },
+      patched(row, { priority }),
     )
   }
 
@@ -215,7 +234,7 @@ export function usePendienteActions({
       row,
       'check',
       { index: item.index, checked, text: item.text },
-      { patch, retry: () => step(row, item, field, also) },
+      patched(row, patch),
     )
   }
 
@@ -229,28 +248,20 @@ export function usePendienteActions({
       cancelled: state === 'cancelled',
     }
     patch.group = groupOf({ ...row, ...patch }, today())
-    if (toastDone)
-      toast.success(
-        state === 'cancelled'
-          ? t('Pendiente cancelled')
-          : t('Moved to {0}', [stateLabel(state)]),
-      )
-    return send(
-      row,
-      'update',
-      { values: { state } },
-      { patch, retry: () => move(row, state, { toastDone }) },
-    )
+    const show = () => {
+      // The column or the menu already names the move: the toast says the state.
+      if (toastDone)
+        toast.success(
+          state === 'cancelled' ? t('Pendiente cancelled') : stateLabel(state),
+        )
+      return replace(rowKey(row), patch)
+    }
+    return send(row, 'update', { values: { state } }, show)
   }
 
   /** Any other edit of the row, answered at once (the page's subtask line, say). */
   function edit(row, values, patch) {
-    return send(
-      row,
-      'update',
-      { values },
-      { patch, retry: () => edit(row, values, patch) },
-    )
+    return send(row, 'update', { values }, patched(row, patch))
   }
 
   return {

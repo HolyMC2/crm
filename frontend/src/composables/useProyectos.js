@@ -96,11 +96,9 @@ export function overdueText(count) {
     ? t('1 overdue', null, 'Proyecto')
     : t('{0} overdue', [count], 'Proyecto')
 }
-// The server reads at most this many rows of a project (doco proyectos ROW_CAP).
-const ROW_CAP = 500
-/** The progress the rows on screen add up to, counted as the server counts it (cancelled work left out), so a tap moves it at once; null when the rows were cut. */
-export function progressOf(rows = [], today = '') {
-  if (!Array.isArray(rows) || rows.length >= ROW_CAP) return null
+/** The progress the rows on screen add up to, counted as the server counts it (cancelled work left out), so a tap moves it at once; null when the server cut the rows (`capped`). */
+export function progressOf(rows = [], today = '', capped = false) {
+  if (!Array.isArray(rows) || capped) return null
   let total = 0,
     done = 0,
     overdue = 0
@@ -147,11 +145,6 @@ export function dueParts(row) {
       late: false,
     })
   return parts
-}
-export function dueLine(row) {
-  return dueParts(row)
-    .map((part) => part.text)
-    .join(' · ')
 }
 /** The trailing figure: the end day, or the percentage when there is none. */
 export function metaOf(row) {

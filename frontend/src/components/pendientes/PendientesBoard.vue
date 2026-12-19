@@ -33,10 +33,7 @@
           :key="row.doctype + row.name"
           :draggable="movable(row) ? 'true' : 'false'"
           class="rounded-6 border border-outline-gray-1 bg-surface-base p-3 shadow-sm"
-          :class="[
-            busy.has(row.doctype + row.name) ? 'opacity-60' : '',
-            movable(row) ? 'cursor-grab active:cursor-grabbing' : '',
-          ]"
+          :class="movable(row) ? 'cursor-grab active:cursor-grabbing' : ''"
           :data-board-card="row.doctype + row.name"
           @dragstart="start($event, row)"
           @dragend="dragging = null"
@@ -115,7 +112,6 @@ const props = defineProps({
   showAssignee: { type: Boolean, default: false },
   /** «Asignadas por mí»: who asked may move the work too (the server decides). */
   movableAll: { type: Boolean, default: false },
-  busy: { type: Object, default: () => new Set() },
 })
 const emit = defineEmits(['move'])
 const over = ref(''),

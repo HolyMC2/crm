@@ -342,6 +342,40 @@ describe('pendientesChains', () => {
       await vi.waitFor(() => expect(calls('item')).toHaveLength(2))
     })
 
+    it('owes a read that failed after a run and makes it when the connection is back', async () => {
+      const todo = (values) =>
+        item('A', {
+          doctype: 'ToDo',
+          checklist: [{ index: 0, text: 'cable', checked: false }],
+          notes_text: '- [ ] cable',
+          ...values,
+        })
+      state.api.mockResolvedValueOnce(todo())
+      mount(Pendiente, { source: 'todo', name: 'A' })
+      await flush()
+      let offline = true
+      state.api.mockImplementation(async (method) => {
+        if (method !== 'item')
+          return { row: { doctype: 'ToDo', name: 'A', modified: 'v2' } }
+        if (offline) throw new Error('lost')
+        return todo({
+          checklist: [{ index: 0, text: 'cable', checked: true }],
+          modified: 'v2',
+        })
+      })
+      const calls = (method) =>
+        state.api.mock.calls.filter(([name]) => name === method)
+      root.querySelector('li [role="checkbox"]').click()
+      await vi.waitFor(() => expect(calls('item')).toHaveLength(2))
+      offline = false
+      window.dispatchEvent(new Event('online'))
+      await vi.waitFor(() => expect(calls('item')).toHaveLength(3))
+      // Once made, it is owed no more.
+      window.dispatchEvent(new Event('online'))
+      await flush()
+      expect(calls('item')).toHaveLength(3)
+    })
+
     it("shows someone else's notes, read-only unless I may change it, and edits in the one task editor", async () => {
       state.api.mockResolvedValueOnce(
         item('73', {
