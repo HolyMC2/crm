@@ -450,15 +450,17 @@ describe('compras', () => {
       expect(qty(1234.5)).toBe('1,234.5')
     })
 
-    it('another currency keeps its code; no amount stays blank', () => {
+    it('another currency keeps its code and its decimals; no amount stays blank', () => {
       expect(money(12, 'USD')).toBe('USD 12.00')
+      expect(money(1.234, 'KWD')).toBe('KWD 1.234')
+      inShop('CLP', 'CL', () => expect(money(1500)).toBe('$1.500'))
       expect(money(null)).toBe('')
       expect(money(undefined, 'MXN')).toBe('')
     })
 
-    it('a Colombian shop reads its own separators', () => {
+    it('a Colombian shop reads its own separators and whole pesos', () => {
       inShop('COP', 'CO', () => {
-        expect(money(1500, 'COP')).toMatch(/^\$\s?1\.500,00$/)
+        expect(money(1500, 'COP')).toMatch(/^\$\s?1\.500$/)
         expect(qty(1234.5)).toBe('1.234,5')
       })
     })

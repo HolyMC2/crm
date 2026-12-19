@@ -99,6 +99,7 @@ import {
   visibleLevels,
 } from '@/utils/niveles'
 import { useStubs } from './helpers/mockSwitch.js'
+import { formatCurrency } from '@/utils/tenantFormat'
 
 const state = vi.hoisted(() => ({
   api: vi.fn(),
@@ -336,6 +337,7 @@ vi.mock('@/stores/users', () => ({
 
 vi.mock('@/documentos/tools', () => ({
   BTN: { filled: 'filled', text: 'text', tonal: 'tonal', danger: 'danger' },
+  ROW_OFF: 'off',
 }))
 
 // The price-list workbench (/compras/lista/:name): which lines a search, a
@@ -810,14 +812,6 @@ describe('listaPrecios', () => {
       } finally {
         view.done()
       }
-      const page = readFileSync(
-        resolve(here, '../../src/pages/CompraLista.vue'),
-        'utf8',
-      )
-      expect(page).toMatch(/:versions="versions"/)
-      expect(page).toMatch(
-        /const versions = computed\(\(\) => lineValues\('version'\)\)/,
-      )
     })
   })
 
@@ -875,6 +869,22 @@ describe('listaPrecios', () => {
       expect(
         m.dots.every((d) => d.x >= m.pad.left && d.x <= 400 - m.pad.right),
       ).toBe(true)
+    })
+
+    it('widens the axis gutter for a list in another currency, never narrows it', () => {
+      const money = (code) => (value) =>
+        formatCurrency(value, code, { decimals: 0 })
+      const home = historyModel(points, { width: 305, label: money('MXN') })
+      expect(home.pad.left).toBe(46)
+      const usd = historyModel(points, { width: 305, label: money('USD') })
+      const longest = Math.max(
+        ...usd.ticks.map((t) => money('USD')(t.value).length),
+      )
+      expect(usd.pad.left).toBe(longest * 6 + 6)
+      expect(usd.pad.left).toBeGreaterThan(46)
+      expect(Math.min(...usd.dots.map((d) => d.x))).toBeGreaterThanOrEqual(
+        usd.pad.left,
+      )
     })
 
     it('says when there is nothing to draw', () => {
@@ -1703,6 +1713,37 @@ describe('listaPagina', () => {
     )
   })
 
+  it("suggests in «Add a line» the versions the list's own lines carry", async () => {
+    answers.workbench = () => ({
+      ...bench('CAT-A'),
+      owner: true,
+      sections: [
+        {
+          name: '',
+          lines: [
+            { ...LINE, version: 'Latin' },
+            { ...B_LINE, version: 'Global' },
+            { ...LINE, name: 'L-A3', model: 'G35', version: 'Latin' },
+            { ...LINE, name: 'L-A4', model: 'G55', version: '' },
+          ],
+        },
+      ],
+    })
+    await mount('/compras/lista/CAT-A')
+    const bolt = () => root.querySelector('[data-testid="documentos-acciones"]')
+    await vi.waitFor(() => expect(bolt()).not.toBeNull())
+    bolt().click()
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-accion="add"]')).not.toBeNull(),
+    )
+    document.querySelector('[data-accion="add"]').click()
+    const options = () =>
+      [...document.querySelectorAll('#lista-versions option')].map(
+        (option) => option.value,
+      )
+    await vi.waitFor(() => expect(options()).toEqual(['Global', 'Latin']))
+  })
+
   it('never paints a late read of the list it left', async () => {
     let answerA
     answers.workbench = ({ catalogo }) =>
@@ -2075,6 +2116,19 @@ describe('precios', () => {
       expect(model.pricesAt(Date.UTC(2026, 2, 1))).toEqual([
         { list: LIST, value: 300 },
       ])
+    })
+
+    it('widens the axis gutter for a list in another currency', () => {
+      const money = (code) => (value) =>
+        formatCurrency(value, code, { decimals: 0 })
+      const opts = { list: LIST, width: 305, height: 200 }
+      expect(
+        chartModel(history, { ...opts, label: money('MXN') }).pad.left,
+      ).toBe(48)
+      const usd = chartModel(history, { ...opts, label: money('USD') })
+      expect(usd.ticks.map((t) => money('USD')(t.value))).toContain('USD 400')
+      expect(usd.pad.left).toBe('USD 400'.length * 6 + 6)
+      expect(usd.pricePath.startsWith(`M${usd.pad.left},`)).toBe(true)
     })
 
     it('is empty without purchases or prices', () => {

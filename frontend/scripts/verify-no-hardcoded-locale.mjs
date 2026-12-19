@@ -79,8 +79,6 @@ export const PHONE_ALLOWED = [
   },
   { path: 'components/shell/LiveSign.vue', lines: 1, reason: STILL_PHONE },
   { path: 'composables/resultadosTicket.js', lines: 1, reason: STILL_PHONE },
-  { path: 'composables/useEnvios.js', lines: 1, reason: STILL_PHONE },
-  { path: 'composables/useResultados.js', lines: 1, reason: STILL_PHONE },
   { path: 'pages/Decidir.vue', lines: 1, reason: STILL_PHONE },
   { path: 'pages/Encuesta.vue', lines: 1, reason: STILL_PHONE },
   { path: 'pages/Encuestas.vue', lines: 1, reason: STILL_PHONE },

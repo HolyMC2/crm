@@ -13,6 +13,7 @@ import {
 } from './useProductos'
 import { SOURCE_DOCTYPES } from './preciosLink'
 import { unitLabel } from '@/utils/display'
+import { axisGutter } from '@/utils/listaPrecios'
 
 export { money, requestId }
 export {
@@ -622,10 +623,10 @@ function monthTicks(x0, x1) {
   return out
 }
 
-/** The chart's geometry in a `width` × `height` box: purchase points (cost per stock unit, in `list`'s unit), the price's steps on each of `lists` (`list` first) from the opening price through each change, and the axis ticks. */
+/** The chart's geometry in a `width` × `height` box: purchase points (cost per stock unit, in `list`'s unit), the price's steps on each of `lists` (`list` first) from the opening price through each change, and the axis ticks; `label` writes a tick, and the gutter widens for a long one. */
 export function chartModel(
   history,
-  { list, lists = [], width = 340, height = 200, pad = {} } = {},
+  { list, lists = [], width = 340, height = 200, pad = {}, label = null } = {},
 ) {
   const p = { top: 16, right: 12, bottom: 24, left: 48, ...pad }
   const since = dayOf(history?.since)
@@ -670,6 +671,7 @@ export function chartModel(
       months: [],
     }
   const ticks = niceTicks(Math.min(...values) * 0.9, Math.max(...values) * 1.05)
+  if (label) p.left = axisGutter(ticks.map(label), p.left)
   const lo = ticks[0]
   const hi = ticks[ticks.length - 1]
   const x0 = Math.min(since, ...purchases.map((x) => x.t))

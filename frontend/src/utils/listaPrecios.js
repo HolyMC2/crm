@@ -497,8 +497,17 @@ function niceStep(span) {
   return 10 * mag
 }
 
-/** Positions for the history chart: paths, dots, ticks and the month marks. */
-export function historyModel(points = [], { width = 320, height = 180 } = {}) {
+/** The left gutter a value axis needs for its longest label (11 px figures run under 6 px a character, 6 px off the plot), never under `least`. */
+export function axisGutter(labels = [], least = 0) {
+  const longest = Math.max(0, ...labels.map((text) => String(text).length))
+  return Math.max(least, Math.ceil(longest * 6) + 6)
+}
+
+/** Positions for the history chart: paths, dots, ticks and the month marks; `label` writes a tick, and the gutter widens for a long one («USD 1,500»). */
+export function historyModel(
+  points = [],
+  { width = 320, height = 180, label = null } = {},
+) {
   const pad = { top: 14, right: 12, bottom: 22, left: 46 }
   const { steps, dots } = historySeries(points)
   const values = [...steps, ...dots].map((p) => p.value)
@@ -511,6 +520,7 @@ export function historyModel(points = [], { width = 320, height = 180 } = {}) {
   const hi = Math.ceil((hi0 * 1.03) / step) * step || lo + step
   const ticks = []
   for (let v = lo; v <= hi + 1e-9 && ticks.length < 8; v += step) ticks.push(v)
+  if (label) pad.left = axisGutter(ticks.map(label), pad.left)
   const times = [...steps, ...dots].map((p) => p.t)
   const x0 = Math.min(...times)
   const x1 = Math.max(Math.max(...times), x0 + DAY)

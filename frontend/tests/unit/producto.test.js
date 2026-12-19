@@ -2771,6 +2771,34 @@ describe('productos', () => {
         host.remove()
       }
     })
+
+    it("names a list's currency on the product only when it is not the shop's", async () => {
+      const { default: ProductPrices } = await import(
+        '@/components/productos/ProductPrices.vue'
+      )
+      const host = document.createElement('div')
+      document.body.append(host)
+      const app = createApp({
+        render: () =>
+          h(ProductPrices, {
+            rows: [
+              { price_list: 'Venta', rate: 90, currency: 'MXN', uom: 'Nos' },
+              { price_list: 'Dólares', rate: 5, currency: 'USD', uom: 'Nos' },
+            ],
+          }),
+      })
+      app.config.globalProperties.__ = globalThis.__
+      app.mount(host)
+      try {
+        const facts = [...host.querySelectorAll('[data-price-row]')].map(
+          (row) => row.querySelector('.text-sm').textContent.trim(),
+        )
+        expect(facts).toEqual(['pza', 'USD · pza'])
+      } finally {
+        app.unmount()
+        host.remove()
+      }
+    })
   })
 
   describe('Editar datos', () => {

@@ -177,6 +177,7 @@ const model = computed(() =>
   historyModel(props.points, {
     width: Math.max(240, Math.round(width.value || 0)),
     height: HEIGHT,
+    label: axisMoney,
   }),
 )
 const hasSource = (source) => props.points.some((p) => p.source === source)

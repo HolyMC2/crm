@@ -17,6 +17,8 @@ import {
   cardState,
   cardTitle,
   clockText,
+  compactValue,
+  dayText,
   deltaChip,
   documentFromMemory,
   drillHref,
@@ -58,6 +60,7 @@ import {
   ticketTotals,
 } from '../../src/composables/resultadosTicket.js'
 import {
+  bucketText,
   trendAxis,
   trendBuckets,
   trendGrain,
@@ -76,6 +79,8 @@ import {
   periodQuery,
 } from '@/composables/useMetas'
 import { useStubs } from './helpers/mockSwitch.js'
+
+const spaced = (text) => text.replace(/[\u00a0\u202f]/g, ' ')
 
 vi.mock('frappe-ui', async (importOriginal) =>
   (await import('./helpers/mockSwitch.js')).switchable(
@@ -429,15 +434,20 @@ describe('resultados', () => {
       expect(cardSpan('', 3)).toBe('lg:col-span-3')
     })
 
-    it('weekday 0 is Monday and hours read in the local clock', () => {
-      expect(axisLabel('weekday', 0, true)).toBe(
-        new Date(2024, 0, 1).toLocaleDateString(undefined, { weekday: 'long' }),
-      )
-      expect(axisLabel('hour', 13)).toBe(
-        new Date(2024, 0, 1, 13).toLocaleTimeString(undefined, {
-          hour: 'numeric',
-        }),
-      )
+    // The specs' shop is in Mexico; the runner's own language is not Spanish.
+    it("weekday 0 is Monday, and days and hours read in the shop's language", () => {
+      expect(axisLabel('weekday', 0, true)).toBe('lunes')
+      expect(spaced(axisLabel('hour', 13))).toBe('1 p.m.')
+      expect(dayText('2026-12-05')).toBe('5 dic')
+      expect(
+        bucketText({ from: '2026-11-01', to: '2026-11-30' }, 'month'),
+      ).toBe('nov 2026')
+    })
+
+    it("chart amounts read in the shop's format, never the phone's «MX$»", () => {
+      expect(spaced(compactValue(20000, 'money', 'MXN'))).toBe('$20 k')
+      expect(compactValue(5401, 'money', 'MXN')).not.toContain('MX$')
+      expect(compactValue(20000, 'money')).not.toContain('MX$')
     })
   })
 

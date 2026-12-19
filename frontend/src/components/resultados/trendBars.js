@@ -1,5 +1,6 @@
 /** The trend card's maths: buckets, the value axis and the date labels. */
 import { dayText } from '@/composables/useResultados'
+import { formatLocaleDate } from '@/utils/tenantFormat'
 
 const DAY_LIMIT = 45
 const WEEK_LIMIT = 190
@@ -78,7 +79,7 @@ export function trendAxis(values, count = 4) {
 
 function monthText(iso, withYear, month = withYear ? 'long' : 'short') {
   const [y, m] = iso.split('-').map(Number)
-  return new Date(y, m - 1, 1).toLocaleDateString(undefined, {
+  return formatLocaleDate(new Date(y, m - 1, 1), {
     month,
     ...(withYear ? { year: 'numeric' } : {}),
   })

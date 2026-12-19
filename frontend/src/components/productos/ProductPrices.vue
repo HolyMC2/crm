@@ -1,8 +1,8 @@
 <template>
   <!-- «Listas de precios» as rows (Shell D4.2, DD9; Mercado's Vigencia): the
-       list, its currency and unit, since when it holds and until when, the
-       next scheduled price, how fresh it is; the price and its status at the
-       end. No sideways scroll at 305px. -->
+       list, its unit (and its currency when not the shop's), since when it
+       holds and until when, the next scheduled price, how fresh it is; the
+       price and its status at the end. No sideways scroll at 305px. -->
   <ul class="divide-y divide-outline-gray-1" data-producto-prices>
     <li
       v-for="row in rows"
@@ -74,6 +74,7 @@ import {
 } from '@/composables/useProductos'
 import { priceListLabel } from '@/utils/priceList'
 import { formatDate, unitLabel } from '@/utils/display'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
 const CTX = 'Productos'
 const props = defineProps({
@@ -95,9 +96,10 @@ const age = (row) => relativeAge(row?.updated, props.today)
 const midSentence = (text) =>
   text ? text.charAt(0).toLowerCase() + text.slice(1) : text
 
-/** «MXN · pza · desde 29 may hasta 31 dic». */
+/** «pza · desde 29 may hasta 31 dic»; a list in another currency leads with it («USD · pza»). */
 function facts(row) {
-  const parts = [row.currency, unitLabel(row.uom || row.stock_uom)]
+  const foreign = row.currency && row.currency !== tenantCurrency()
+  const parts = [foreign && row.currency, unitLabel(row.uom || row.stock_uom)]
   if (hasRate(row)) {
     if (row.valid_from && row.valid_upto)
       parts.push(

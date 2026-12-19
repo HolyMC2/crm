@@ -1,5 +1,8 @@
 import { comprasApi, money, qty } from '@/composables/useCompras'
-import { tenantCurrency } from '@/utils/tenantFormat'
+import {
+  currencySymbol as shopSymbol,
+  tenantCurrency,
+} from '@/utils/tenantFormat'
 
 // Compras «Reglas de envío»: native buying Shipping Rules. A purchase that
 // picks one gets its charge in the taxes on every save (doco.workspaces.envios
@@ -182,17 +185,10 @@ export function chargeFor(steps = [], value) {
   return 0
 }
 
-/** «$» for MXN: the prefix of an amount field. */
+/** The prefix of an amount field, as amounts read: «$» for the shop's own currency, the code («USD») for another. */
 export function currencySymbol(currency = tenantCurrency()) {
-  try {
-    return (
-      new Intl.NumberFormat(undefined, { style: 'currency', currency })
-        .formatToParts(0)
-        .find((part) => part.type === 'currency')?.value || currency
-    )
-  } catch {
-    return currency
-  }
+  const code = String(currency || tenantCurrency()).toUpperCase()
+  return code === tenantCurrency() ? shopSymbol(code) : code
 }
 
 /** A rule as the purchase picker lists it: its charge as the hint. */

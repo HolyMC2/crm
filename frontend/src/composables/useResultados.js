@@ -4,7 +4,11 @@ import {
   safeReturn,
   withReturn,
 } from '@/vendor/muelle-shell/contracts'
-import { tenantCurrency, tenantLocale } from '@/utils/tenantFormat'
+import {
+  formatLocaleDate,
+  tenantCurrency,
+  tenantLocale,
+} from '@/utils/tenantFormat'
 
 // Resultados: the owner's numbers for a period, each one opening the list
 // that owns its records (Ventas tickets, cash closings, Cobranza, Taller
@@ -119,27 +123,25 @@ export function toQuery(state) {
   return q
 }
 
-/** A short local date («14 oct») for an ISO day. */
+/** A short date in the shop's locale («14 oct») for an ISO day. */
 export function dayText(iso, options = { day: 'numeric', month: 'short' }) {
   const [y, m, d] = String(iso || '')
     .split('-')
     .map(Number)
   if (!y) return ''
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, options)
+  return formatLocaleDate(new Date(y, m - 1, d), options)
 }
 
-/** «9 h» for an hour, «lun» for a weekday (0 = Monday), in the browser locale. */
+/** «9 a.m.» for an hour, «lun» for a weekday (0 = Monday), in the shop's locale. */
 export function axisLabel(axis, key, long = false) {
-  if (axis === 'weekday') {
-    return new Date(2024, 0, 1 + Number(key)).toLocaleDateString(undefined, {
+  if (axis === 'weekday')
+    return formatLocaleDate(new Date(2024, 0, 1 + Number(key)), {
       weekday: long ? 'long' : 'short',
     })
-  }
-  if (axis === 'hour') {
-    return new Date(2024, 0, 1, Number(key)).toLocaleTimeString(undefined, {
+  if (axis === 'hour')
+    return formatLocaleDate(new Date(2024, 0, 1, Number(key)), {
       hour: 'numeric',
     })
-  }
   return String(key)
 }
 
@@ -149,7 +151,7 @@ export function compactValue(value, format, currency) {
   if (Number.isNaN(n)) return '—'
   if (format !== 'money') return formatValue(n, format, currency)
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat(tenantLocale(), {
       style: 'currency',
       currency: currency || tenantCurrency(),
       notation: 'compact',

@@ -117,29 +117,51 @@ function homeMoney(abs, code, decimals, locale) {
   }
 }
 
+const digits = new Map()
+
+function ownDigits(code) {
+  try {
+    return new Intl.NumberFormat('en', {
+      style: 'currency',
+      currency: code,
+    }).resolvedOptions().maximumFractionDigits
+  } catch {
+    return 2
+  }
+}
+
+/** The decimals a currency writes: 2 for pesos and dollars, 0 for Chilean pesos, 3 for Kuwaiti dinars; 2 for none or one the runtime does not know. */
+function currencyDigits(code) {
+  if (!code) return 2
+  if (!digits.has(code)) digits.set(code, ownDigits(code))
+  return digits.get(code)
+}
+
 /**
  * «$1,400.00» in the shop's own currency; another currency keeps its code
  * («USD 12.00»), so two currencies never read alike. No currency at all (the
- * record has none and the boot names none) leaves the number alone.
+ * record has none and the boot names none) leaves the number alone. The
+ * decimals are the currency's own unless the caller asks for others.
  */
 export function formatCurrency(
   value,
   currency = tenantCurrency(),
-  { decimals = 2, locale = tenantLocale() } = {},
+  { decimals, locale = tenantLocale() } = {},
 ) {
   if (value === null || value === undefined || value === '') return '—'
   const n = Number(value)
   if (!Number.isFinite(n)) return '—'
   const code = String(currency || tenantCurrency()).toUpperCase()
-  const rounded = roundTo(n, decimals)
+  const places = decimals ?? currencyDigits(code)
+  const rounded = roundTo(n, places)
   const abs = Math.abs(rounded)
   const sign = rounded < 0 ? '-' : ''
   const home = code && code === tenantCurrency()
-  const money = home ? homeMoney(abs, code, decimals, locale) : null
+  const money = home ? homeMoney(abs, code, places, locale) : null
   if (money) return `${sign}${money}`
   const number = new Intl.NumberFormat(locale, {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
+    minimumFractionDigits: places,
+    maximumFractionDigits: places,
   }).format(abs)
   return code ? `${sign}${code} ${number}` : `${sign}${number}`
 }

@@ -46,6 +46,7 @@ import {
   chargeFor,
   chargeRange,
   chargeSummary,
+  currencySymbol,
   normalizeState,
   pickHint,
   rangeRows,
@@ -1712,6 +1713,12 @@ describe('envios', () => {
       expect(pickHint({ based_on: 'net_weight' })).toBe(
         'By the purchase’s net weight',
       )
+    })
+    it("prefixes an amount field as amounts read: the shop's symbol, another currency's code", () => {
+      expect(currencySymbol('MXN')).toBe('$')
+      expect(currencySymbol()).toBe('$')
+      expect(currencySymbol('')).toBe('$')
+      expect(currencySymbol('usd')).toBe('USD')
     })
     it('titles each state', () => {
       expect(normalizeState('nope')).toBe('activo')

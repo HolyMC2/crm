@@ -188,6 +188,7 @@ const model = computed(() =>
     lists: props.lists,
     width: Math.max(240, Math.round(width.value || 0)),
     height: HEIGHT,
+    label: axisMoney,
   }),
 )
 const legend = computed(() =>

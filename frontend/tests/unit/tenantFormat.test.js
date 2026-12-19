@@ -54,8 +54,8 @@ describe('tenantFormat', () => {
     shop({ currency: 'COP', country: 'CO' })
     expect(tenantCurrency()).toBe('COP')
     expect(tenantLocale()).toBe('es-CO')
-    expect(plain(formatCurrency(1400))).toBe('$ 1.400,00')
-    expect(plain(formatCurrency(-1400))).toBe('-$ 1.400,00')
+    expect(plain(formatCurrency(1400))).toBe('$ 1.400')
+    expect(plain(formatCurrency(-1400))).toBe('-$ 1.400')
     expect(formatNumber(1234567.5)).toBe('1.234.567,5')
     expect(formatCurrencyCompact(12500)).toBe('$12,5 mil')
     expect(formatLocaleDate('2026-10-17T12:00:00')).toBe('17/10/2026')
@@ -94,7 +94,19 @@ describe('tenantFormat', () => {
   it('a record without a currency takes the shop’s', () => {
     shop({ currency: 'COP', country: 'CO' })
     for (const none of [undefined, null, ''])
-      expect(plain(formatCurrency(5, none))).toBe('$ 5,00')
+      expect(plain(formatCurrency(5, none))).toBe('$ 5')
+  })
+
+  it('a currency keeps its own decimals unless the screen asks for others', () => {
+    shop({ currency: 'CLP', country: 'CL' })
+    expect(formatCurrency(1500)).toBe('$1.500')
+    expect(formatCurrency(1500.6)).toBe('$1.501')
+    expect(formatCurrency(1500, 'CLP', { decimals: 2 })).toBe('$1.500,00')
+    shop({ currency: 'MXN', country: 'MX' })
+    expect(formatCurrency(1.234, 'KWD')).toBe('KWD 1.234')
+    expect(formatCurrency(1500, 'JPY')).toBe('JPY 1,500')
+    expect(formatCurrency(1234.5, 'KWD', { decimals: 0 })).toBe('KWD 1,235')
+    expect(formatCurrency(1400)).toBe('$1,400.00')
   })
 
   it('half a cent rounds away from zero, as the books and the phone do', () => {
@@ -157,7 +169,7 @@ describe('tenantFormat', () => {
   it('the display helpers read the shop’s currency and locale', () => {
     const now = new Date(2026, 10, 1)
     shop({ currency: 'COP', country: 'CO' })
-    expect(plain(formatMoney(1400))).toBe('$ 1.400,00')
+    expect(plain(formatMoney(1400))).toBe('$ 1.400')
     expect(formatMoney(1400, 'MXN')).toBe('MXN 1.400,00')
     expect(formatMoneyCompact(2300000)).toBe('$2,3 M')
     shop({ currency: 'USD', country: 'US' })
