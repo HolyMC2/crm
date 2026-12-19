@@ -160,13 +160,24 @@ vi.mock('@/components/pendientes/CreateDialog.vue', async () => {
     __esModule: true,
     default: {
       props: ['modelValue', 'reference', 'today'],
-      setup: (props) => () =>
-        props.modelValue
-          ? h('div', {
-              'data-testid': 'pendiente-sheet',
-              'data-reference': props.reference?.reference_name,
-            })
-          : null,
+      emits: ['update:modelValue'],
+      setup:
+        (props, { emit }) =>
+        () =>
+          props.modelValue
+            ? h(
+                'div',
+                {
+                  'data-testid': 'pendiente-sheet',
+                  'data-reference': props.reference?.reference_name,
+                },
+                h(
+                  'button',
+                  { onClick: () => emit('update:modelValue', false) },
+                  'Cerrar hoja',
+                ),
+              )
+            : null,
     },
   }
 })
@@ -1180,7 +1191,14 @@ describe('contactosEditors', () => {
         source: { doctype: 'Contact', name: 'CONT-1' },
         followup: task,
       })
-      await type('[data-label="Fecha *"]', '2026-10-09')
+      // The pendiente's words once and the one date: nothing greyed out.
+      expect(root.textContent).toContain('Llamar')
+      expect(
+        [...root.querySelectorAll('[data-label]')].map((el) =>
+          el.getAttribute('data-label'),
+        ),
+      ).toEqual(['Fecha'])
+      await type('[data-label="Fecha"]', '2026-10-09')
       await click('Reprogramar')
       expect(root.textContent).toContain('Versión actual')
       await click('Reaplicar mis cambios')
@@ -1361,13 +1379,13 @@ describe('contactosEditors', () => {
         source: { doctype: 'Customer', name: 'ACME' },
         followup: task,
       })
-      await type('[data-label="Fecha *"]', '2026-10-20')
+      await type('[data-label="Fecha"]', '2026-10-20')
       unmount()
       await mount(FollowupEditor, {
         source: { doctype: 'Supplier', name: 'ACME' },
         followup: task,
       })
-      expect(root.querySelector('[data-label="Fecha *"]').value).toBe(
+      expect(root.querySelector('[data-label="Fecha"]').value).toBe(
         '2026-10-05',
       )
     })
@@ -1613,14 +1631,19 @@ describe('contactosPendientes', () => {
         return { ok: true, status: 200, json: async () => ({ message }) }
       } catch (error) {
         if (!error.refusal) throw error
-        return { ok: false, status: 417, json: async () => error.refusal }
+        return {
+          ok: false,
+          status: error.status || 417,
+          json: async () => error.refusal,
+        }
       }
     })
   }
-  const refusal = (message) =>
+  const refusal = (message, status = 417) =>
     Object.assign(new Error(message), {
+      status,
       refusal: {
-        exc_type: 'ValidationError',
+        exc_type: status >= 500 ? 'Exception' : 'ValidationError',
         _server_messages: JSON.stringify([JSON.stringify({ message })]),
       },
     })
@@ -1724,7 +1747,11 @@ describe('contactosPendientes', () => {
       .filter((el) => !el.closest('.text-ink-gray-6'))
       .map((el) => el.textContent.trim())
 
+  // The pendientes' overlay outlives a page, per site and user: each case is
+  // its own site, so no tap carries over into the next case.
+  let site = 0
   beforeEach(() => {
+    window.site_name = `pendientes-${++site}`
     tasks = [
       open('TODO-1', 'Llamar para confirmar', '2026-12-18'),
       open('TODO-2', 'Enviar cotización', '2026-12-19'),
@@ -1743,7 +1770,9 @@ describe('contactosPendientes', () => {
     root?.remove()
     app = root = null
     delete globalThis.fetch
+    delete window.site_name
   })
+  const hero = () => root.querySelector('.c-followup-cta')?.textContent || ''
 
   describe('Contacto', () => {
     it('speaks of pendientes and offers «Nuevo pendiente» when none is open', async () => {
@@ -1826,22 +1855,25 @@ describe('contactosPendientes', () => {
       })
     })
 
-    it('a refused «Hecho» brings the row back with the reason, and «Reintentar» sends the same write', async () => {
+    it('a refused «Hecho» brings the row back with the reason, which the read after it leaves in place, and «Reintentar» sends the same write', async () => {
       let refuse = true
       standardServer((args) => {
         if (refuse) {
           refuse = false
-          throw refusal('No hay conexión con el servidor.')
+          throw refusal('El servidor no respondió.', 503)
         }
         return accept(args)
       })
       await mount('/contactos/contact/CONT-1')
       await vi.waitFor(() => expect(openTitles()).toHaveLength(2))
+      await settle()
+      const reads = calls('list_followups').length
       button('Hecho', section().querySelector('article')).click()
       await vi.waitFor(() =>
-        expect(section().textContent).toContain(
-          'No hay conexión con el servidor.',
-        ),
+        expect(section().textContent).toContain('El servidor no respondió.'),
+      )
+      expect(section().textContent).toContain(
+        '«Llamar para confirmar» sigue pendiente',
       )
       expect(openTitles()).toEqual([
         'Llamar para confirmar',
@@ -1849,32 +1881,63 @@ describe('contactosPendientes', () => {
       ])
       expect(section().textContent).toContain('Completados (1)')
       expect(state.toast.dismiss).toHaveBeenCalledWith('toast-1')
+      // The quiet read after the run answers: the reason and «Reintentar» stay.
+      await vi.waitFor(
+        () => expect(calls('list_followups').length).toBe(reads + 3),
+        { timeout: 2000 },
+      )
+      await settle()
+      expect(section().textContent).toContain('El servidor no respondió.')
       button('Reintentar', section()).click()
       await vi.waitFor(() => expect(writes).toHaveLength(2))
       expect(writes[1].request_id).toBe(writes[0].request_id)
       await vi.waitFor(() =>
         expect(openTitles()).toEqual(['Enviar cotización']),
       )
+      expect(section().textContent).not.toContain('El servidor no respondió.')
     })
 
-    it('«Hecho y siguiente» closes it and opens the pendiente sheet on this record', async () => {
+    it('a refusal that trying again cannot fix gives the reason alone', async () => {
+      standardServer(() => {
+        throw refusal('Solo quien lo asignó puede cerrarlo.')
+      })
+      await mount('/contactos/contact/CONT-1')
+      await vi.waitFor(() => expect(openTitles()).toHaveLength(2))
+      button('Hecho', section().querySelector('article')).click()
+      await vi.waitFor(() =>
+        expect(section().textContent).toContain(
+          'Solo quien lo asignó puede cerrarlo.',
+        ),
+      )
+      expect(button('Reintentar', section())).toBeUndefined()
+      expect(section().textContent).not.toContain('borrador')
+      expect(openTitles()).toHaveLength(2)
+    })
+
+    it('«Hecho y siguiente» closes it, opens the pendiente sheet on this record, and says «Pendiente hecho» once the sheet closes', async () => {
       standardServer(accept)
       await mount('/contactos/contact/CONT-1')
       await vi.waitFor(() => expect(openTitles()).toHaveLength(2))
       button('Hecho y siguiente', section().querySelector('article')).click()
-      await vi.waitFor(() =>
-        expect(
-          root.querySelector('[data-testid="pendiente-sheet"]'),
-        ).not.toBeNull(),
-      )
-      expect(
-        root
-          .querySelector('[data-testid="pendiente-sheet"]')
-          .getAttribute('data-reference'),
-      ).toBe('CONT-1')
+      const sheet = () => root.querySelector('[data-testid="pendiente-sheet"]')
+      await vi.waitFor(() => expect(sheet()).not.toBeNull())
+      expect(sheet().getAttribute('data-reference')).toBe('CONT-1')
       expect(openTitles()).toEqual(['Enviar cotización'])
       // Not the old editor rescheduling another one.
       expect(root.textContent).not.toContain('Qué necesitas hacer')
+      await vi.waitFor(() => expect(writes).toHaveLength(1))
+      await settle()
+      // Nothing lands on the sheet the worker fills next.
+      expect(state.toast.success).not.toHaveBeenCalled()
+      button('Cerrar hoja', sheet()).click()
+      await settle()
+      expect(state.toast.success).toHaveBeenCalledTimes(1)
+      expect(state.toast.success).toHaveBeenCalledWith(
+        'Pendiente hecho',
+        expect.objectContaining({
+          action: expect.objectContaining({ label: 'Deshacer' }),
+        }),
+      )
     })
 
     it('a tap leaves silent updates free: a request id is no draft', async () => {
@@ -1922,8 +1985,9 @@ describe('contactosPendientes', () => {
         ...root.querySelectorAll('[data-testid="followup-done-row"]'),
       ].map((el) => el.textContent.replace(/\s+/g, ' ').trim())
       expect(done).toHaveLength(2)
-      expect(done.join(' ')).toContain('Completado')
-      expect(done.join(' ')).toContain('Cancelado')
+      // The fold already says «Completados»; a cancelled one says so.
+      expect(done.join(' ')).not.toContain('Completado')
+      expect(done.filter((row) => row.includes('Cancelado'))).toHaveLength(1)
     })
 
     it('«Hecho y siguiente» opens the next record at once and leaves no draft behind', async () => {
@@ -1949,6 +2013,63 @@ describe('contactosPendientes', () => {
       await vi.waitFor(() => expect(writes).toHaveLength(1))
       expect(writes[0].payload.status).toBe('Closed')
       expect(window.__MUELLE_HAS_DRAFT__).toBe(false)
+    })
+
+    it('«Hecho y siguiente» onto the same person: the record already shows it done, and reads once the write lands', async () => {
+      const write = deferred()
+      standardServer((args) => write.promise.then(() => accept(args)))
+      await mount('/contactos?segment=followups')
+      await vi.waitFor(() => expect(listOpen()).toHaveLength(2))
+      const first = root.querySelector('article.c-task-row[data-key-row]')
+      button('Hecho y siguiente', first).click()
+      await vi.waitFor(() =>
+        expect(router.currentRoute.value.params).toMatchObject({
+          name: 'CONT-1',
+        }),
+      )
+      await vi.waitFor(() =>
+        expect(section().textContent).toContain('Completados (2)'),
+      )
+      expect(openTitles()).toEqual(['Enviar cotización'])
+      expect(hero()).toContain('Pendiente hoy')
+      await settle()
+      const reads = calls('list_followups').length
+      write.resolve()
+      await vi.waitFor(
+        () => expect(calls('list_followups').length).toBe(reads + 3),
+        { timeout: 2000 },
+      )
+      await settle()
+      expect(calls('list_followups').length).toBe(reads + 3)
+      expect(openTitles()).toEqual(['Enviar cotización'])
+    })
+
+    it('back on the list while the write is on its way, the done one stays off it', async () => {
+      tasks[1].reference_name = 'CONT-2'
+      const write = deferred()
+      standardServer((args) => write.promise.then(() => accept(args)))
+      await mount('/contactos?segment=followups')
+      await vi.waitFor(() => expect(listOpen()).toHaveLength(2))
+      const first = root.querySelector('article.c-task-row[data-key-row]')
+      button('Hecho y siguiente', first).click()
+      await vi.waitFor(() =>
+        expect(router.currentRoute.value.params).toMatchObject({
+          name: 'CONT-2',
+        }),
+      )
+      await router.push('/contactos?segment=followups')
+      await settle()
+      await vi.waitFor(() =>
+        expect(calls('list_followups').some((a) => a.status === 'Open')).toBe(
+          true,
+        ),
+      )
+      await settle()
+      expect(listOpen()).toEqual(['Enviar cotización'])
+      write.resolve()
+      await vi.waitFor(() => expect(tasks[0].status).toBe('Closed'))
+      await settle()
+      expect(listOpen()).toEqual(['Enviar cotización'])
     })
 
     it('a refusal after the list has gone says what stayed and why', async () => {

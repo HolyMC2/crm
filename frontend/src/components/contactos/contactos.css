@@ -668,6 +668,10 @@
   font-weight: 500;
   color: var(--c-muted);
 }
+/* On a record the fold lines up with the section's own rows. */
+.c-record-section .c-task-fold {
+  padding: 0;
+}
 .c-relation-endpoints {
   display: flex;
   flex-direction: column;

@@ -546,44 +546,31 @@
           />
         </div>
       </div>
-      <!-- Done and cancelled work folds away under the open list (Tasks). -->
-      <template
-        v-if="state.segment === 'followups' && (doneShown.length || doneMore)"
+      <DoneFold
+        v-if="state.segment === 'followups'"
+        v-model:open="doneOpen"
+        :count="doneShown.length"
+        :more="doneMore"
       >
-        <button
-          type="button"
-          class="c-task-fold"
-          :aria-expanded="doneOpen"
-          data-testid="followups-done-toggle"
-          @click="doneOpen = !doneOpen"
+        <article
+          v-for="task in doneShown"
+          :key="task.name"
+          class="c-task-row text-ink-gray-6"
+          data-testid="followup-done-row"
         >
-          <Icon
-            :icon="doneOpen ? 'chevron-down' : 'chevron-right'"
-            class="h-4 w-4"
-          />
-          Completados ({{ doneShown.length }}{{ doneMore ? '+' : '' }})
-        </button>
-        <template v-if="doneOpen">
-          <article
-            v-for="task in doneShown"
-            :key="task.name"
-            class="c-task-row text-ink-gray-6"
-            data-testid="followup-done-row"
-          >
-            <div>
-              <h3>{{ plainText(task.description) }}</h3>
-              <p>
-                {{ task.status === 'Cancelled' ? 'Cancelado' : 'Completado' }} ·
-                {{ formatDay(task.date || task.due_date) || 'Sin fecha' }} ·
-                {{ task.reference_label || task.reference_name }}
-              </p>
-            </div>
-            <div class="c-actions">
-              <Button label="Abrir registro" @click="openTask(task)" />
-            </div>
-          </article>
-        </template>
-      </template>
+          <div>
+            <h3>{{ plainText(task.description) }}</h3>
+            <p>
+              {{ task.status === 'Cancelled' ? 'Cancelado ·' : '' }}
+              {{ formatDay(task.date || task.due_date) || 'Sin fecha' }} ·
+              {{ task.reference_label || task.reference_name }}
+            </p>
+          </div>
+          <div class="c-actions">
+            <Button label="Abrir registro" @click="openTask(task)" />
+          </div>
+        </article>
+      </DoneFold>
     </div>
     <Fab
       v-if="isPhone && capabilities.create"
@@ -761,12 +748,14 @@ import IdentityEditor from '@/components/contactos/IdentityEditor.vue'
 import NativeLinkField from '@/components/contactos/NativeLinkField.vue'
 import RecoveryMessage from '@/components/contactos/RecoveryMessage.vue'
 import ExtraFieldsSettings from '@/components/contactos/ExtraFieldsSettings.vue'
+import DoneFold from '@/components/contactos/DoneFold.vue'
 import {
   contactosApi,
   contactosReadKey,
   contactosReads,
   personalizarApi,
   prefetchRecord,
+  readDoneFollowups,
   useContactosBootstrap,
   useFollowupTaps,
   useRequestIds,
@@ -899,10 +888,13 @@ const taps = useFollowupTaps({
 const doneTasks = ref([]),
   doneMore = ref(false),
   doneOpen = ref(false)
-const taskRows = computed(() =>
-  state.segment === 'followups' ? taps.open(rows.value) : [],
+const pendientes = computed(() =>
+  state.segment === 'followups'
+    ? taps.shown(rows.value, doneTasks.value)
+    : { open: [], done: [] },
 )
-const doneShown = computed(() => taps.done(doneTasks.value))
+const taskRows = computed(() => pendientes.value.open)
+const doneShown = computed(() => pendientes.value.done)
 const shownRows = computed(() =>
   state.segment === 'followups' ? taskRows.value : rows.value,
 )
@@ -911,21 +903,10 @@ async function loadDone() {
   const own = ++doneGeneration
   const from = taps.readFrom()
   try {
-    const pages = await Promise.all(
-      ['Closed', 'Cancelled'].map((status) =>
-        contactosReads.load(
-          contactosReadKey('list_followups', { status }),
-          () => contactosApi('list_followups', { status }),
-        ),
-      ),
-    )
+    const { rows: done, more } = await readDoneFollowups()
     if (own !== doneGeneration) return
-    doneTasks.value = pages
-      .flatMap((page) => (page.available === false ? [] : page.rows || []))
-      .sort((a, b) =>
-        String(b.modified || '').localeCompare(String(a.modified || '')),
-      )
-    doneMore.value = pages.some((page) => page.has_more)
+    doneTasks.value = done
+    doneMore.value = more
     taps.painted('done', from)
   } catch {
     // The open list is what the worker acts on; a failed history stays folded.

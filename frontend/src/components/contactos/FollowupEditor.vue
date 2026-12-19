@@ -17,25 +17,8 @@
           @reapply="reapply"
           @discard="useLatest"
         />
-        <FormControl
-          v-model="draft.description"
-          type="textarea"
-          label="Qué necesitas hacer"
-          disabled
-        />
-        <FormControl v-model="draft.date" type="date" label="Fecha *" />
-        <FormControl
-          v-model="draft.priority"
-          type="select"
-          label="Prioridad"
-          disabled
-          :options="
-            ['Medium', 'High', 'Low'].map((value) => ({
-              value,
-              label: { Medium: 'Normal', High: 'Alta', Low: 'Baja' }[value],
-            }))
-          "
-        />
+        <p class="font-medium text-ink-gray-8">{{ words }}</p>
+        <FormControl v-model="draft.date" type="date" label="Fecha" />
         <div class="c-actions c-editor-footer">
           <Button label="Cancelar" @click="open = false" /><Button
             label="Reprogramar"
@@ -64,6 +47,10 @@ const open = computed({
   get: () => props.modelValue,
   set: (v) => emit('update:modelValue', v),
 })
+// The pendiente being moved: its words once, the date is what changes.
+const words = computed(() =>
+  String(props.followup.description || '').replace(/<[^>]*>/g, ''),
+)
 const saving = ref(false),
   error = ref(null),
   conflict = ref(null),
@@ -76,9 +63,7 @@ const versionBase = (task) => ({
 const { draft, id, clear } = useContactosDraft(
   `followup:${sourceRef(props.source).source}:${props.source.name}:${props.followup.name}`,
   {
-    description: props.followup.description || '',
     date: props.followup.date || props.followup.due_date || '',
-    priority: props.followup.priority || 'Medium',
     // The task version this draft started from; a restored draft keeps it.
     base: versionBase(props.followup),
   },

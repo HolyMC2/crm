@@ -17,7 +17,6 @@ import {
   createReadCache,
   contactStorage,
   enterContactScope,
-  errorKind,
   loadContactState,
   recovery,
   saveContactState,
@@ -269,6 +268,8 @@ const byDate = (a, b) =>
   String(a.date || a.due_date || '9999').localeCompare(
     String(b.date || b.due_date || '9999'),
   )
+const newestFirst = (a, b) =>
+  String(b.modified || '').localeCompare(String(a.modified || ''))
 const taskWords = (task) => {
   const text = String(task?.description || '')
     .replace(/<[^>]*>/g, ' ')
@@ -276,77 +277,141 @@ const taskWords = (task) => {
     .trim()
   return text.length > 60 ? `${text.slice(0, 59)}…` : text
 }
-/** A tap's write refused where its row is no longer on screen: what stayed as it was, why, and «Reintentar» when trying again can help. */
-function toastRefused(task, status, error, retry) {
-  const what = taskWords(task)
-  const kind = errorKind(error)
-  toast.error(
-    status === 'Closed'
-      ? `«${what}» sigue pendiente`
-      : `«${what}» no se reabrió`,
-    {
-      description: errorText(error) || recovery(error).title,
-      action:
-        kind === 'conflict' || kind === 'permission'
-          ? undefined
-          : { label: 'Reintentar', onClick: retry },
-    },
+/** Done and cancelled pendientes, newest first: a record's (`source`, `name`) or all of mine. */
+export async function readDoneFollowups(source = {}) {
+  const pages = await Promise.all(
+    ['Closed', 'Cancelled'].map(async (status) => {
+      const args = { ...source, status }
+      // A record's page read carries its first ones (utils/recordPage).
+      const hit = source.name
+        ? await pageRead('doco.contactos.api.list_followups', args)
+        : null
+      return hit
+        ? hit.data
+        : contactosReads.load(contactosReadKey('list_followups', args), () =>
+            contactosApi('list_followups', args),
+          )
+    }),
   )
+  return {
+    rows: pages
+      .flatMap((page) => (page.available === false ? [] : page.rows || []))
+      .sort(newestFirst),
+    more: pages.some((page) => page.has_more),
+  }
+}
+/** A refused tap: what stayed as it was, why, and `retry` only where trying again can help (no answer, or the server failed). */
+function tapRefusal(task, status, error, again) {
+  const { kind, title } = recovery(error)
+  const code = Number(error?.status || error?.httpStatus || 0)
+  const what = taskWords(task)
+  return {
+    title:
+      status === 'Closed'
+        ? `«${what}» sigue pendiente`
+        : `«${what}» no se reabrió`,
+    reason: errorText(error) || (kind === 'network' ? 'Sin conexión.' : title),
+    retry: kind === 'network' || code >= 500 ? again : null,
+  }
+}
+function toastRefused({ title, reason, retry }) {
+  toast.error(title, {
+    description: reason,
+    action: retry ? { label: 'Reintentar', onClick: retry } : undefined,
+  })
+}
+// One overlay per site and user, shared by every page that shows my pendientes:
+// «Hecho y siguiente» on the list opens the next record while the write is on
+// its way, and that record (or the list again) already shows it done.
+let overlay = null
+function followupOverlay() {
+  const scope = contactScope()
+  if (overlay?.scope === scope) return overlay
+  const pages = new Set()
+  overlay = {
+    scope,
+    pages,
+    // one queue; the read after a run is each open page's own
+    writes: useTapWrites({
+      settle: () => pages.forEach((page) => page.settle?.()),
+      settleMs: FOLLOWUP_SETTLE_MS,
+    }),
+    // name → the task as the tap left it, until a page reads both lists after it
+    moved: reactive(new Map()),
+    // name → the write generation from which a read carries it
+    settledAt: new Map(),
+    // name → the version its last write left, for its next write
+    versions: new Map(),
+    // name → its latest tap: an earlier write's answer no longer paints
+    turns: new Map(),
+    // a refusal in this run: the task's later writes would meet it again
+    refusedNow: new Set(),
+    // name → a «Pendiente hecho» held back until announce(name)
+    held: new Map(),
+  }
+  return overlay
 }
 /**
  * The worker's own pendientes on Contactos (the record and «Mis pendientes»):
  * «Hecho» and «Reabrir» move the row on the tap, the write queues behind the
  * others with the version the write before it left, one quiet `settle()` read
- * follows a run of taps, and a refusal puts the row back and hands the reason
- * to `refused(task, error, retry)` (a toast once the page has left). A list
- * read paints through `painted(list, from)` with the `readFrom()` it started
- * at; `open(rows)` and `done(rows)` are what the screen shows.
+ * follows a run of taps on every open page, and a refusal puts the row back and
+ * hands `refused({ title, reason, retry })` to the page it was tapped on (a
+ * toast once that page has gone). A list read paints through
+ * `painted(list, from)` with the `readFrom()` it started at; `shown(open, done)`
+ * is what the screen shows.
  */
-export function useFollowupTaps({
-  key,
-  settle = null,
-  refused = null,
-  settleMs = FOLLOWUP_SETTLE_MS,
-}) {
-  const writes = useTapWrites({ settle, settleMs })
+export function useFollowupTaps({ key, settle = null, refused = null }) {
+  const store = followupOverlay()
+  const { writes, moved, settledAt, versions, turns, refusedNow, held } = store
   const { id } = useRequestIds(key)
-  // name → the task as the tap left it, until both lists read it back
-  const moved = reactive(new Map())
-  // name → the write generation from which a read carries it
-  const settledAt = new Map()
-  // the version each write left, for the next write of the same task
-  const versions = new Map()
-  // a refusal in this run: the task's later writes would meet it again
-  const refusedNow = new Set()
-  // the generation each list's last server read started at
+  // the generation each list's last server read here started at
   const from = reactive({ open: 0, done: 0 })
-  // another record, or the page left: a late answer touches nothing on screen
+  // what this page has read: another page's taps show here on these only
+  const seen = new Set()
+  // another record here, or the page gone: a refusal becomes a toast
   let epoch = 0
+  let alive = !!getCurrentInstance()
+  if (alive) {
+    const page = { settle }
+    store.pages.add(page)
+    onBeforeUnmount(() => {
+      alive = false
+      store.pages.delete(page)
+    })
+  }
+  /** Another record on this page: nothing read here yet. */
   function reset() {
     epoch++
-    writes.reset()
-    moved.clear()
-    settledAt.clear()
+    from.open = 0
+    from.done = 0
+    seen.clear()
   }
-  if (getCurrentInstance()) onBeforeUnmount(reset)
 
-  function send(task, status, said, pinned = null) {
+  function send(task, status, said, { quiet = false, request = null } = {}) {
     const name = task.name
     const at = epoch
+    const turn = (turns.get(name) || 0) + 1
+    turns.set(name, turn)
+    seen.add(name)
     moved.set(name, { ...task, status })
     writes.hide(name)
-    const toastId = said?.()
-    let request = pinned
+    let shown
+    const raise = () => {
+      shown = said?.()
+    }
+    if (quiet) held.set(name, raise)
+    else raise()
     const back = () => {
-      if (at !== epoch) return
       moved.delete(name)
       writes.show(name)
+      held.delete(name)
+      if (shown !== undefined) toast.dismiss(shown)
     }
     return writes.run(async () => {
       try {
         if (refusedNow.has(name)) {
           back()
-          if (toastId !== undefined) toast.dismiss(toastId)
           return null
         }
         if (!request) {
@@ -362,7 +427,7 @@ export function useFollowupTaps({
         const answer = await contactosApi('update_followup', request)
         const row = (answer?.rows || []).find((r) => r.name === name)
         if (row?.modified) versions.set(name, row.modified)
-        if (at === epoch) {
+        if (turns.get(name) === turn) {
           moved.set(name, row || { ...task, status })
           writes.leaves(name)
           settledAt.set(name, writes.readFrom() + 1)
@@ -371,34 +436,38 @@ export function useFollowupTaps({
       } catch (error) {
         back()
         refusedNow.add(name)
-        if (toastId !== undefined) toast.dismiss(toastId)
-        const sent = request
-        const retry = () => {
+        const again = () => {
           refusedNow.delete(name)
-          return send(task, status, said, sent)
+          return send(task, status, said, { request })
         }
-        if (at === epoch && refused) refused(task, error, retry)
-        else toastRefused(task, status, error, retry)
+        const refusal = tapRefusal(task, status, error, again)
+        if (alive && at === epoch && refused) refused(refusal)
+        else toastRefused(refusal)
         return null
       } finally {
+        if (turns.get(name) === turn) turns.delete(name)
         if (writes.queued <= 1) refusedNow.clear()
       }
     })
   }
 
-  /** «Hecho»: into «Completados» at once, with «Deshacer». */
-  function complete(task) {
+  /** «Hecho»: into «Completados» at once, with «Deshacer»; `quiet` holds that until announce(). */
+  function complete(task, { quiet = false } = {}) {
     if (task?.status !== 'Open' || moved.get(task.name)?.status === 'Closed')
       return null
-    return send(task, 'Closed', () =>
-      toast.success('Pendiente hecho', {
-        duration: 8000,
-        action: {
-          label: 'Deshacer',
-          onClick: () =>
-            reopen({ ...task, ...moved.get(task.name), status: 'Closed' }),
-        },
-      }),
+    return send(
+      task,
+      'Closed',
+      () =>
+        toast.success('Pendiente hecho', {
+          duration: 8000,
+          action: {
+            label: 'Deshacer',
+            onClick: () =>
+              reopen({ ...task, ...moved.get(task.name), status: 'Closed' }),
+          },
+        }),
+      { quiet },
     )
   }
 
@@ -408,11 +477,17 @@ export function useFollowupTaps({
     return send(task, 'Open', () => toast.success('Pendiente reabierto'))
   }
 
-  /** A list read that started at `at` is on screen: what both lists show needs no overlay. */
+  /** A held «Pendiente hecho» (a sheet opened over the tap) says so now, unless the write was refused. */
+  function announce(name) {
+    const raise = held.get(name)
+    held.delete(name)
+    raise?.()
+  }
+
+  /** A list read that started at `at` is on screen: what both lists here show needs no overlay. */
   function painted(list, at) {
     from[list] = at
     const both = Math.min(from.open, from.done)
-    writes.release(both)
     for (const [name, gen] of settledAt)
       if (gen <= both) {
         settledAt.delete(name)
@@ -420,36 +495,37 @@ export function useFollowupTaps({
       }
   }
 
-  const shownFrom = (rows, list, open) =>
+  const fromRead = (rows, list, open) =>
     rows.filter(
       (t) =>
         !writes.isHidden(t.name, from[list]) &&
         ((moved.get(t.name)?.status || t.status) === 'Open') === open,
     )
-  const movedTo = (open, shown) =>
+  const movedTo = (open, rows) =>
     [...moved.values()].filter(
       (t) =>
-        (t.status === 'Open') === open && !shown.some((s) => s.name === t.name),
+        seen.has(t.name) &&
+        (t.status === 'Open') === open &&
+        !rows.some((r) => r.name === t.name),
     )
 
-  /** The open rows on screen: a read's rows with this run's taps applied, by date. */
-  function open(rows = []) {
-    const shown = shownFrom(rows, 'open', true)
-    return [...movedTo(true, shown), ...shown].sort(byDate)
-  }
-
-  /** The done and cancelled rows on screen, the ones done in this run first. */
-  function done(rows = []) {
-    const shown = shownFrom(rows, 'done', false)
-    return [...movedTo(false, shown), ...shown]
+  /** What the screen shows: the reads' rows with the taps on their way applied, open ones by date, done ones newest first. */
+  function shown(openRows = [], doneRows = []) {
+    for (const row of openRows) seen.add(row.name)
+    for (const row of doneRows) seen.add(row.name)
+    const open = fromRead(openRows, 'open', true)
+    const done = fromRead(doneRows, 'done', false)
+    return {
+      open: [...movedTo(true, open), ...open].sort(byDate),
+      done: [...movedTo(false, done), ...done],
+    }
   }
 
   return {
-    writes,
     complete,
     reopen,
-    open,
-    done,
+    announce,
+    shown,
     painted,
     reset,
     readFrom: () => writes.readFrom(),
