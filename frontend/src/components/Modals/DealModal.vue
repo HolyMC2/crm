@@ -88,7 +88,7 @@
             <p class="mb-3 text-sm font-semibold text-ink-gray-8">
               {{ __('Customer Details', null, 'Trato') }}
             </p>
-            <div class="grid grid-cols-2 gap-4">
+            <div class="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2">
               <Field v-model="customerDetails.tax_id" :label="taxIdLabel" />
               <Field
                 v-model="customerDetails.birthday"
