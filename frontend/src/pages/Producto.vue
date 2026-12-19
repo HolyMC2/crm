@@ -1464,7 +1464,7 @@
             <aside class="min-w-0 space-y-4 lg:space-y-5">
               <section
                 v-if="data.cost"
-                class="rounded-7 border border-outline-gray-2 bg-surface-base"
+                class="overflow-hidden rounded-7 border border-outline-gray-2 bg-surface-base"
                 :aria-label="__('Cost and margin')"
               >
                 <header

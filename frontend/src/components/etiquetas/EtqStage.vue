@@ -107,13 +107,23 @@
       </div>
     </div>
 
-    <!-- «1 de 12»: the products, one label each. -->
+    <!-- The foot: the product on the mat at its start, mirroring the size
+         chip; «1 de 12» pages through the products, one label each. -->
     <div
-      v-if="paged"
-      class="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center p-2"
+      v-if="paged || footText"
+      class="pointer-events-none absolute inset-x-0 bottom-0 flex items-end gap-2 p-2"
+      :class="footText ? 'justify-between' : 'justify-center'"
     >
+      <span
+        v-if="footText"
+        class="inline-flex min-h-8 min-w-0 items-center rounded-full bg-surface-base px-3 text-xs text-ink-gray-7 shadow-sm"
+        data-etq-caption
+      >
+        <span class="truncate">{{ footText }}</span>
+      </span>
       <div
-        class="pointer-events-auto flex items-center rounded-full bg-surface-base p-0.5 shadow-sm"
+        v-if="paged"
+        class="pointer-events-auto flex flex-none items-center rounded-full bg-surface-base p-0.5 shadow-sm"
         data-etq-pager
       >
         <button
@@ -141,7 +151,6 @@
         </button>
       </div>
     </div>
-    <slot name="caption" />
   </figure>
 </template>
 <script setup>
@@ -166,6 +175,10 @@ const props = defineProps({
   label: { type: String, default: '' },
   // The label alone, as large as it fits: no chips, no pager.
   compact: { type: Boolean, default: false },
+  // The product on the mat («2 copias · Funda»), in the foot. A stage given
+  // one keeps the foot's room even while it is empty, so the label never
+  // shrinks when the first product arrives.
+  caption: { type: String, default: undefined },
   loading: { type: Boolean, default: false },
   title: { type: String, default: 'Vista previa de las etiquetas' },
   empty: {
@@ -194,11 +207,20 @@ const single = computed(
 const framed = computed(() => !single.value)
 const paged = computed(() => single.value && all.value > 1 && !props.compact)
 const scrolls = computed(() => single.value && view.value === 'real')
+const foot = computed(
+  () => props.caption !== undefined && sized.value && !props.compact,
+)
+const footText = computed(() => (foot.value ? props.caption : ''))
 
-// Room around the label: the chips above (52 px tall), the pager below.
+// Room around the label: the chips above (52 px tall), the pager and the
+// caption below.
 const pad = computed(() => {
   if (props.compact) return { top: 12, bottom: 12, side: 12 }
-  return { top: sized.value ? 60 : 20, bottom: paged.value ? 60 : 20, side: 20 }
+  return {
+    top: sized.value ? 60 : 20,
+    bottom: paged.value || foot.value ? 60 : 20,
+    side: 20,
+  }
 })
 const padStyle = computed(() => ({
   padding: `${pad.value.top}px ${pad.value.side}px ${pad.value.bottom}px`,
@@ -252,7 +274,7 @@ const stageCss = computed(() => {
     const room = (px) => `${(px / z).toFixed(1)}px`
     return (
       `html{zoom:${z.toFixed(3)};background:#e9e9ea!important}` +
-      `body{margin:0!important;padding:${room(props.compact ? 12 : 60)} ${room(12)} ${room(12)}!important;` +
+      `body{margin:0!important;padding:${room(props.compact ? 12 : 60)} ${room(12)} ${room(foot.value ? 60 : 12)}!important;` +
       `background:#e9e9ea!important;display:flex;flex-wrap:wrap;gap:${room(10)};` +
       'justify-content:center;align-content:flex-start}' +
       '.doco-label{margin:0!important;box-shadow:0 1px 3px rgba(0,0,0,.2)!important}'

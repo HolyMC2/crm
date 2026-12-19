@@ -942,7 +942,7 @@ describe('Etiquetas › the label and its design', () => {
       .click()
     await flush()
     expect(pager()).toContain('2 de 2')
-    expect(text()).toContain('Funda sin precio · 1 copia')
+    expect(text()).toContain('1 copia · Funda sin precio')
     const name = root.querySelector('[aria-label="Nombre en la etiqueta de B"]')
     type(name, 'Funda azul A14', 'change')
     await flush()
@@ -1279,18 +1279,23 @@ describe('Etiquetas › on a phone', () => {
       root.querySelector('[data-etq-preview] [data-etq-stage]')
     const frame = () => stage().querySelector('iframe')
     const caption = () =>
-      root.querySelector('[data-etq-caption]').textContent.trim()
+      stage().querySelector('[data-etq-caption]')?.textContent.trim() || ''
     expect(frame().getAttribute('srcdoc')).toContain('Producto de ejemplo')
-    // The sample shows itself: no caption under it.
+    // The sample shows itself: no caption in the stage's foot, and nothing
+    // under the stage waits for one.
     expect(caption()).toBe('')
+    for (const el of root.querySelectorAll('[data-etq-caption]'))
+      expect(stage().contains(el)).toBe(true)
     search().dispatchEvent(new Event('focus'))
     type(search(), 'Funda')
     await vi.advanceTimersByTimeAsync(300)
     await flush()
     button('Funda', root.querySelector('[data-etq-results]')).click()
     await flush()
-    // The caption names the product; the stage says it is drawing it.
+    // The stage's foot names the product while it says it is drawing it.
     expect(caption()).toContain(ROWS.B.item_name)
+    for (const el of root.querySelectorAll('[data-etq-caption]'))
+      expect(stage().contains(el)).toBe(true)
     expect(frame()).toBeNull()
     expect(stage().textContent).toContain('Dibujando las etiquetas…')
     await settle()

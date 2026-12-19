@@ -94,7 +94,7 @@
           <EtqStage
             v-model:index="shownIndex"
             v-model:view="stageView"
-            class="h-64 sm:h-72 lg:h-[min(28rem,calc(100dvh-15rem))]"
+            class="h-72 lg:h-[min(28rem,calc(100dvh-15rem))]"
             :html="stageHtml"
             :size="previewSize"
             :designed="isSize"
@@ -105,22 +105,8 @@
             :label="layoutName(currentLayout)"
             :title="stageTitle"
             :empty="previewProblem || 'Elige una medida para ver la etiqueta.'"
+            :caption="caption"
           />
-          <!-- Room for two caption lines on a phone, so the first product's
-               line never moves what is below the sample. -->
-          <div
-            class="flex items-baseline justify-between gap-3 px-1 text-sm leading-5"
-          >
-            <p
-              class="min-h-10 min-w-0 break-words text-ink-gray-8 lg:min-h-0"
-              data-etq-caption
-            >
-              {{ caption }}
-            </p>
-            <p v-if="rows.length" class="num flex-none text-ink-gray-6">
-              {{ labelsText(total) }}
-            </p>
-          </div>
           <!-- Desk: the print under the label, in sight. -->
           <div v-if="wide" class="space-y-2 pt-1" data-etq-desk-print>
             <EtqPrintBar
@@ -1219,11 +1205,9 @@ const caption = computed(() => {
   if (!previewHtml.value || !rows.value.length) return ''
   if (stageView.value === 'todas') {
     const from = previewOffset.value
-    const span =
-      rows.value.length > previewShown.value
-        ? `Del ${from + 1} al ${from + previewShown.value} de ${rows.value.length}, una`
-        : 'Una'
-    return `${span} de cada producto; se imprimen ${labelsText(total.value)}.`
+    return rows.value.length > previewShown.value
+      ? `Del ${from + 1} al ${from + previewShown.value} de ${rows.value.length}`
+      : ''
   }
   const row = shownRow.value
   if (!row) return ''
@@ -1232,7 +1216,8 @@ const caption = computed(() => {
     : row.qty === 1
       ? '1 copia'
       : `${row.qty} copias`
-  return `${row.item_name} · ${copies}`
+  // The copies first: a narrow stage cuts the name, which the label carries.
+  return `${copies} · ${row.item_name}`
 })
 function showRow(position) {
   if (stageView.value === 'todas') stageView.value = 'una'

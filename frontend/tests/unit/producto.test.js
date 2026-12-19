@@ -905,6 +905,10 @@ describe('productoRecord', () => {
       expect(text).not.toContain('Margin over')
       expect(text).not.toContain('No margin')
       expect(text).not.toContain('Unit: Nos')
+      // With the figures last, the card still clips them to its round corners.
+      expect(
+        root.querySelector('section[aria-label="Cost and margin"]').classList,
+      ).toContain('overflow-hidden')
     })
 
     it('a margin without its cost says why it reads «—»', async () => {
@@ -3954,7 +3958,13 @@ describe('productosPage', () => {
       const boot = answers.bootstrap
       answers.bootstrap = () => ({
         ...boot(),
-        capabilities: { read: true, scanner: true, count: true, photo: true },
+        capabilities: {
+          read: true,
+          scanner: true,
+          count: true,
+          photo: true,
+          create_item: true,
+        },
         arrival_photos: { can_configure: true, enabled: false, days: 30 },
       })
       try {
@@ -3969,6 +3979,13 @@ describe('productosPage', () => {
         expect(block.textContent).toContain('Take photos (3)')
         expect(block.textContent).not.toContain('still has no photo')
         expect(block.textContent).not.toContain('nobody is asked')
+        // The run is the screen's one filled action: «New product» steps back.
+        const run = block.querySelector('[data-productos-tomar-fotos]')
+        const create = [...root.querySelectorAll('button')].find(
+          (b) => b.textContent.trim() === 'New product',
+        )
+        expect(run.className).toMatch(/bg-surface-gray-10/)
+        expect(create.className).not.toMatch(/bg-surface-gray-10/)
       } finally {
         answers.bootstrap = boot
       }

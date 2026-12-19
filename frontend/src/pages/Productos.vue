@@ -209,11 +209,12 @@
               {{ __('Scan', null, 'Productos') }}
             </button>
             <!-- Creating is the list's one primary action (the Fab, or this on
-               wide screens); the pack stays a quiet text button. -->
+               wide screens) unless the photo run is on screen; the pack stays
+               a quiet text button. -->
             <Button
               v-if="canCreate && !isPhone"
               class="min-h-11 sm:min-h-8"
-              variant="solid"
+              :variant="runShown ? 'subtle' : 'solid'"
               :label="__('New product', null, 'Productos')"
               @click="newProduct()"
             />
@@ -624,7 +625,7 @@
             />
           </template>
           <Button
-            v-if="photoRun && walk.length"
+            v-if="runShown"
             variant="solid"
             class="ml-auto min-h-11 sm:min-h-8"
             :label="__('Take photos ({0})', [walk.length], 'Fotos')"
@@ -1281,6 +1282,14 @@ const photoRun = computed(
 /** The camera walk over the list: its products that still have no photo. */
 const walk = computed(() =>
   walkOf(rows.value).filter((product) => !shots[product.key]),
+)
+// «Tomar fotos (N)» is the arrival view's one filled action while it shows.
+const runShown = computed(
+  () =>
+    arrivalView.value &&
+    !reason.value &&
+    photoRun.value &&
+    walk.value.length > 0,
 )
 function rowDetail(row) {
   if (row.arrived) return arrivedLine(row.arrived)
