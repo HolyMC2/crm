@@ -40,10 +40,15 @@ vi.mock('frappe-ui', async () => {
             r.data = shown(answer)
             return r.data
           }
-          if (r.held)
+          if (r.held) {
+            r.loading = true
             return new Promise((resolve) => {
-              r.release = (answer) => resolve(land(answer))
+              r.release = (answer) => {
+                r.loading = false
+                resolve(land(answer))
+              }
             })
+          }
           return Promise.resolve(
             r.answer === undefined ? r.data : land(r.answer),
           )
@@ -164,6 +169,19 @@ describe('sinAsignarAlToque', () => {
       await vi.advanceTimersByTimeAsync(3000)
       expect(res[URL.unassigned].submit).toHaveBeenCalledTimes(1)
       expect(res[URL.queue].submit).not.toHaveBeenCalled()
+    })
+
+    it('a read that started before «Archivar» and answers after a later read still keeps the row off', async () => {
+      res[URL.unassigned].held = true
+      const early = inbox.reloadUnassigned()
+      const answerEarly = res[URL.unassigned].release
+      await inbox.archiveOrphan('whatsapp', ANA)
+      const late = inbox.reloadUnassigned()
+      res[URL.unassigned].release([orphan(BETO)])
+      await late
+      answerEarly([orphan(ANA), orphan(BETO)])
+      await early
+      expect(phones(res[URL.unassigned].data)).toEqual([BETO])
     })
 
     it('a refused «Archivar» puts the row back in its place and opens the chat again with the reason', async () => {

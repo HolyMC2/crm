@@ -78,7 +78,7 @@
           class="text-[11px] font-medium text-ink-gray-5"
           data-testid="orphan-moving"
         >
-          {{ moving.doctype === 'CRM Lead' ? __('Lead') : __('Trato') }}
+          {{ moving.doctype === 'CRM Lead' ? __('Lead') : __('Deal') }}
         </div>
         <div
           v-else

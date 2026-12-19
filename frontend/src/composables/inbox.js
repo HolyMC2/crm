@@ -173,7 +173,8 @@ export function toggleCleared() {
 }
 export const showArchived = ref(false) // is the Archivados section expanded
 export function reloadArchived() {
-  orphanLists.archived.from = orphanWrites.readFrom()
+  // a read still out keeps the older generation, so its later answer is judged by it
+  if (!archived.loading) orphanLists.archived.from = orphanWrites.readFrom()
   return archived.submit({ limit: 50 })
 }
 export function toggleArchived() {
@@ -915,7 +916,8 @@ export function resetInbox() {
 }
 
 export function reloadUnassigned() {
-  orphanLists.unassigned.from = orphanWrites.readFrom()
+  // a read still out keeps the older generation, so its later answer is judged by it
+  if (!unassigned.loading) orphanLists.unassigned.from = orphanWrites.readFrom()
   return unassigned.submit({ limit: 50 })
 }
 
@@ -2318,16 +2320,11 @@ export function assignUnassigned(
   channel = 'whatsapp',
   { title = '', draft = null } = {},
 ) {
-  // a Messenger chat becomes a Lead or a Deal (no «+ Cliente» there)
-  const doctype =
-    channel === 'messenger' && targetDoctype === 'Customer'
-      ? 'CRM Lead'
-      : targetDoctype
   return moveOrphan({
     id,
     channel,
     request: { target_doctype: targetDoctype, ...fields },
-    doctype,
+    doctype: targetDoctype,
     title,
     draft,
   })
