@@ -922,6 +922,100 @@ describe('avisos', async () => {
       await until(() => streams().some((c) => c.args.category === 'alerts'))
       expect(router.currentRoute.value.query).toEqual({ category: 'alerts' })
     })
+
+    it('with a search, the chip in use counts the matches and the other kinds go bare', async () => {
+      frappeUi.call.mockImplementation((method, args) => {
+        sent.push({ method, args })
+        if (method.endsWith('get_stream'))
+          return Promise.resolve({
+            ...STREAM,
+            groups: STREAM.groups.slice(0, 1),
+            total: 6,
+          })
+        return Promise.resolve({ count: 20, capped: false })
+      })
+      await mount(Avisos, {}, '/avisos?q=banco')
+      await until(() => streams().length)
+      const chips = await until(() => {
+        const found = root.querySelectorAll(
+          '[data-avisos-herramientas] [data-chip]',
+        )
+        return found[0]?.textContent.includes('6') ? found : null
+      })
+      expect(
+        [...chips].map((c) =>
+          [...c.querySelectorAll('span')].map((part) => part.textContent),
+        ),
+      ).toEqual([
+        ['All', '6'],
+        ['For you'],
+        ['Messages'],
+        ['Alerts'],
+        ['System'],
+      ])
+    })
+
+    it('the search sits under the title when a view has no chips beside it', async () => {
+      await mount(Avisos, {}, '/avisos?view=history')
+      const input = await until(() =>
+        root.querySelector(
+          '[data-avisos-herramientas] input[data-list-search]',
+        ),
+      )
+      expect(
+        root.querySelector('[data-avisos-herramientas] [data-chip]'),
+      ).toBeNull()
+      expect(input.closest('label').classList.contains('ml-auto')).toBe(false)
+    })
+
+    it('an empty inbox says «all caught up» once, with no line that repeats it', async () => {
+      frappeUi.call.mockImplementation((method, args) => {
+        sent.push({ method, args })
+        if (method.endsWith('get_stream'))
+          return Promise.resolve({
+            ...STREAM,
+            groups: [],
+            total: 0,
+            counts: {},
+          })
+        return Promise.resolve({ count: 0, capped: false })
+      })
+      await mount(AvisosPanel, { open: true })
+      const state = await until(() =>
+        document.body.querySelector(
+          '[data-shell-layer="avisos"] [data-pane-state="empty"]',
+        ),
+      )
+      expect(state.textContent).toContain("You're all caught up")
+      expect(state.querySelectorAll('p')).toHaveLength(1)
+    })
+
+    it('a refused stream in the panel keeps «Retry», which reads again', async () => {
+      frappeUi.call.mockImplementation((method, args) => {
+        sent.push({ method, args })
+        if (method.endsWith('get_stream'))
+          return Promise.reject(
+            Object.assign(new Error('refused'), {
+              exc_type: 'PermissionError',
+              messages: ['Avisos is available to staff accounts only.'],
+            }),
+          )
+        return Promise.resolve({ count: 0, capped: false })
+      })
+      await mount(AvisosPanel, { open: true })
+      const guard = await until(() =>
+        document.body.querySelector(
+          '[data-shell-layer="avisos"] [data-pane-state="denied"]',
+        ),
+      )
+      const retry = [...guard.querySelectorAll('button')].find(
+        (b) => b.textContent === 'Retry',
+      )
+      expect(retry).toBeTruthy()
+      retry.click()
+      await until(() => streams().length === 2)
+      expect(streams()).toHaveLength(2)
+    })
   })
 })
 

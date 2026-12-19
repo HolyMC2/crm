@@ -68,7 +68,8 @@
             @update:model-value="pickKind"
           />
           <label
-            class="ui-focus ml-auto flex h-10 min-w-40 max-w-xs flex-1 items-center gap-2 rounded-full bg-surface-gray-4 px-4 text-[var(--muelle-on-surface-variant)]"
+            class="ui-focus flex h-10 min-w-40 max-w-xs flex-1 items-center gap-2 rounded-full bg-surface-gray-4 px-4 text-[var(--muelle-on-surface-variant)]"
+            :class="state.view === 'inbox' ? 'ml-auto' : ''"
           >
             <span
               :class="[
@@ -101,24 +102,7 @@
             </button>
           </label>
         </div>
-        <p
-          v-if="actions.status.value"
-          role="status"
-          class="mx-4 mb-3 flex items-center gap-2 rounded-6 px-3 py-2 text-sm"
-          :class="
-            actions.status.value.error
-              ? 'bg-surface-red-1 text-ink-red-7'
-              : 'bg-surface-gray-2 text-ink-gray-8'
-          "
-        >
-          <span class="flex-1">{{ actions.status.value.text }}</span>
-          <Button
-            v-if="actions.status.value.undo"
-            variant="ghost"
-            :label="__('Undo')"
-            @click="actions.undo()"
-          />
-        </p>
+        <AvisosStatus :actions="actions" class="mx-4 mb-3" />
         <p v-if="data?.capped" class="mx-4 mb-3 text-sm text-ink-gray-6">
           {{
             __(
@@ -207,6 +191,7 @@ import ModuleLayout from '@/components/shell/ModuleLayout.vue'
 import { AppBar, EmptyState, FilterChips, ListGroup } from '@/components/ui'
 import AvisosList from '@/components/avisos/AvisosList.vue'
 import AvisosPrefs from '@/components/avisos/AvisosPrefs.vue'
+import AvisosStatus from '@/components/avisos/AvisosStatus.vue'
 import { isMobile as phone } from '@/composables/breakpoint'
 import { useListKeys } from '@/composables/pageKeys'
 import {
@@ -269,7 +254,17 @@ const scopeEntries = computed(() =>
     .filter((e) => phone.value || !CATEGORIES.includes(e.value))
     .map(({ value, label, count }) => ({ value, label, count })),
 )
-const chips = computed(() => categoryChips(listed.value?.counts))
+// A search counts only its own matches: the chip in use carries that count and
+// the other kinds go bare, so no figure disagrees with the rows below.
+const chips = computed(() => {
+  if (!state.value.q) return categoryChips(listed.value?.counts)
+  const inUse = state.value.category === 'all' ? '' : state.value.category
+  return categoryChips().map((chip) =>
+    chip.value === inUse
+      ? { ...chip, count: listed.value?.total || undefined }
+      : chip,
+  )
+})
 const canReadAll = computed(
   () => state.value.view === 'inbox' && shown.value.length > 0,
 )
@@ -294,10 +289,7 @@ const heading = computed(() => {
 })
 const empty = computed(() =>
   state.value.view === 'inbox'
-    ? {
-        title: __("You're all caught up"),
-        text: __('New avisos for you will show up here.'),
-      }
+    ? { title: __("You're all caught up"), text: '' }
     : state.value.view === 'muted'
       ? {
           title: __('Nothing muted'),

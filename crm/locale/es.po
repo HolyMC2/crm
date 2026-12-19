@@ -13012,10 +13012,6 @@ msgid "Undo"
 msgstr "Deshacer"
 
 #: frontend/src/components/avisos
-msgid "Loading avisos…"
-msgstr "Cargando avisos…"
-
-#: frontend/src/components/avisos
 msgid "Retry"
 msgstr "Reintentar"
 
@@ -13024,24 +13020,12 @@ msgid "You're all caught up"
 msgstr "Estás al día"
 
 #: frontend/src/components/avisos
-msgid "New avisos for you will show up here."
-msgstr "Aquí aparecerán tus nuevos avisos."
-
-#: frontend/src/components/avisos
 msgid "See all {0} avisos"
 msgstr "Ver los {0} avisos"
 
 #: frontend/src/components/avisos
 msgid "Aviso preferences"
 msgstr "Preferencias de avisos"
-
-#: frontend/src/components/avisos
-msgid "Choose what counts on the bell. «List only» keeps avisos here without the red count; «Hide» moves them to Muted."
-msgstr "Elige qué cuenta en la campana. «Solo en la lista» los deja aquí sin el número rojo; «Ocultar» los manda a Silenciados."
-
-#: frontend/src/components/avisos
-msgid "Preference for {0}"
-msgstr "Preferencia para {0}"
 
 #: frontend/src/components/avisos
 msgid "Mentions and assignments always stay in your list. Email delivery is set in your Desk notification settings."
@@ -13104,20 +13088,8 @@ msgid "See history"
 msgstr "Ver historial"
 
 #: frontend/src/pages/Avisos.vue
-msgid "Avisos you read in the last 30 days."
-msgstr "Avisos que leíste en los últimos 30 días."
-
-#: frontend/src/pages/Avisos.vue
-msgid "Hidden from the bell. Unmute a kind to see it again."
-msgstr "Ocultos de la campana. Reactiva un tipo para volver a verlo."
-
-#: frontend/src/pages/Avisos.vue
 msgid "{0} to review, grouped by record."
 msgstr "{0} por atender, agrupados por registro."
-
-#: frontend/src/pages/Avisos.vue
-msgid "Nothing waiting for you."
-msgstr "Nada pendiente para ti."
 
 #: frontend/src/pages/Avisos.vue
 msgid "Nothing muted"
@@ -17463,10 +17435,6 @@ msgstr "{0} avisos iguales"
 #: frontend/src/composables/useAvisos.js
 msgid "newest {0}"
 msgstr "el más reciente {0}"
-
-#: frontend/src/pages/Avisos.vue
-msgid "{0} to review. Identical avisos are grouped, newest first."
-msgstr "{0} por atender. Los avisos iguales se agrupan; el más reciente va primero."
 
 #: crm/avisos/resolve.py
 msgid "Open in {0}"
@@ -50103,10 +50071,6 @@ msgstr "Compra"
 #: frontend/src/components/assistant/AssistantSidePanels.vue
 msgid "See all ({0})"
 msgstr "Ver todo ({0})"
-
-#: frontend/src/components/avisos/AvisosPrefs.vue
-msgid "Mentions and assignments always stay in your list. Email delivery is set in your system notification settings."
-msgstr "Las menciones y asignaciones siempre se quedan en tu lista. El envío por correo se configura en las notificaciones del sistema."
 
 #: frontend/src/components/doco/ComingSoon.vue
 msgid "Coming in Phase {0}"

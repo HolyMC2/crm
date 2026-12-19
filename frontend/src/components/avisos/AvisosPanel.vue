@@ -50,24 +50,7 @@
           :label="__('Kind of aviso')"
           @update:model-value="(value) => (category = value || 'all')"
         />
-        <p
-          v-if="actions.status.value"
-          role="status"
-          class="mx-4 mb-2 flex items-center gap-2 rounded-6 px-3 py-2 text-sm"
-          :class="
-            actions.status.value.error
-              ? 'bg-surface-red-1 text-ink-red-7'
-              : 'bg-surface-gray-2 text-ink-gray-8'
-          "
-        >
-          <span class="flex-1">{{ actions.status.value.text }}</span>
-          <Button
-            v-if="actions.status.value.undo"
-            variant="ghost"
-            :label="__('Undo')"
-            @click="actions.undo()"
-          />
-        </p>
+        <AvisosStatus :actions="actions" class="mx-4 mb-2" />
         <div class="min-h-0 flex-1 overflow-y-auto">
           <EmptyState v-if="loading && !data" state="loading" />
           <EmptyState
@@ -75,6 +58,8 @@
             state="denied"
             :title="__('Avisos is not available')"
             :message="denied"
+            :action="__('Retry')"
+            @action="load()"
           />
           <EmptyState
             v-else-if="loadError"
@@ -94,11 +79,7 @@
               @read="actions.read"
               @mute="actions.mute"
             />
-            <EmptyState
-              v-else
-              :title="caughtUp.title"
-              :message="caughtUp.text"
-            />
+            <EmptyState v-else :title="caughtUp" />
             <p
               v-if="data?.more"
               class="px-4 py-3 text-center text-sm text-ink-gray-6"
@@ -135,6 +116,7 @@ import {
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { EmptyState } from '@/components/ui'
+import AvisosStatus from '@/components/avisos/AvisosStatus.vue'
 import {
   avisosVersion,
   categoryChips,
@@ -169,10 +151,7 @@ const { actions, data, denied, listed, load, loadError, loading, shown } =
     onNavigate: () => close(),
   })
 const chips = computed(() => categoryChips(listed.value?.counts))
-const caughtUp = {
-  title: __("You're all caught up"),
-  text: __('New avisos for you will show up here.'),
-}
+const caughtUp = __("You're all caught up")
 
 // Esc closes from wherever the focus went and Tab stays in the panel; closed,
 // the focus returns to the bell unless a next page or record already took it.
