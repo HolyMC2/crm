@@ -4,14 +4,15 @@
 // server's answer, which carries the row as it is now (doco autonomia `fila`).
 // «No lo hagas» goes out at once, ahead of anything queued: the decision's hour
 // or grace may pass while it waits. A refusal brings the row back with the
-// server's sentence; an undo that left a line keeps the row with why.
+// server's sentence, and one read gives the row the taps it has left (a window
+// that closed takes its «Deshacer»); an undo that left a line keeps the row with why.
 import { reactive } from 'vue'
 import { call } from 'frappe-ui'
 import { API } from '@/components/autonomia/autonomia'
 import { useTapWrites } from '@/composables/useTapWrites'
 import { errorText } from '@/utils/errorText'
 
-export const ASKED = {
+const ASKED = {
   deshacer: 'Deshaciendo…',
   no_lo_hagas: 'No se hará',
   estuvo_mal: 'Anotado',
@@ -29,7 +30,7 @@ const lost = (error) => {
 /**
  * rows      the list on screen (a ref of hecho_solo rows)
  * changed   (rows) after an answer changed the list
- * reread    reads the rows again; it decides a tap whose answer never came
+ * reread    reads the rows again: after a refusal, and to decide a tap whose answer never came
  * settle    one quiet read after a run of queued taps (useTapWrites)
  * receipt   (method, answer) for what the row cannot say (Estuvo mal's rule)
  */
@@ -73,13 +74,20 @@ export function useHechoSoloTaps({
     })
   }
 
+  async function readAgain() {
+    if (!reread) return
+    await Promise.resolve(reread()).catch(() => {})
+    changed(rows.value)
+  }
+
   function refused(name, text) {
     asked.delete(name)
     notes.set(name, { text, tone: 'error' })
+    readAgain()
   }
 
   async function settleLost(name, method) {
-    if (reread) await Promise.resolve(reread()).catch(() => {})
+    await readAgain()
     asked.delete(name)
     const now = (rows.value || []).find((row) => row.name === name)
     // the read still offers the tap (a row's flags are named after them): it never got there
@@ -114,5 +122,5 @@ export function useHechoSoloTaps({
     return writes.run(() => send(method, name), { settle: Boolean(settle) })
   }
 
-  return { asked, notes, tap, merge, writes }
+  return { asked, notes, tap, merge }
 }

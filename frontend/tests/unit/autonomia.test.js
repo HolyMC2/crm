@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, ref } from 'vue'
 import HoyHechoSolo from '@/components/hoy/HoyHechoSolo.vue'
+import Autonomia from '@/pages/Autonomia.vue'
 import { useHechoSoloTaps } from '@/components/autonomia/hechoSoloTaps'
 import {
   NO_CAP,
@@ -19,7 +20,10 @@ import {
   stateChip,
 } from '@/components/autonomia/autonomia'
 
-const server = vi.hoisted(() => ({ call: vi.fn() }))
+const server = vi.hoisted(() => ({
+  call: vi.fn(),
+  route: { query: {} },
+}))
 
 vi.mock('frappe-ui', async () => {
   const { h } = await import('vue')
@@ -45,6 +49,51 @@ vi.mock('@/components/hoy/HoySection.vue', async () => {
         () =>
           h('section', attrs, slots.default?.()),
     },
+  }
+})
+
+vi.mock('vue-router', () => ({
+  RouterLink: { props: ['to'], template: '<a><slot /></a>' },
+  useRoute: () => server.route,
+  useRouter: () => ({ replace: ({ query }) => (server.route.query = query) }),
+}))
+
+vi.mock('@/composables/breakpoint', async () => {
+  const { ref } = await import('vue')
+  return { isMobile: ref(false) }
+})
+
+// The shell's pieces, as plain markup: the page's own wiring is what is tested.
+vi.mock('@/components/ui', async () => {
+  const { h } = await import('vue')
+  const none = { render: () => null }
+  const wrap = {
+    props: ['tag'],
+    setup:
+      (p, { slots, attrs }) =>
+      () =>
+        h(p.tag || 'div', attrs, slots.default?.()),
+  }
+  return {
+    AppBar: none,
+    BottomSheet: none,
+    Field: none,
+    Segmented: none,
+    Switch: none,
+    ListGroup: wrap,
+    ListRow: none,
+    EmptyState: {
+      props: ['title'],
+      setup: (p) => () => h('p', p.title),
+    },
+    StatusChip: {
+      props: ['label', 'tone'],
+      setup:
+        (p, { attrs }) =>
+        () =>
+          h('span', { ...attrs, 'data-chip': p.tone }, p.label),
+    },
+    chipClass: () => '',
   }
 })
 
@@ -301,6 +350,39 @@ describe('hecho solo taps', () => {
     expect(taps.merge([applied()])[0].estado).toBe('Aplicada')
   })
 
+  it('a lost answer goes once more, then one read decides what the row says', async () => {
+    const gone = () =>
+      Object.assign(new Error('Failed to fetch'), { status: 0 })
+    // the read still offers «Deshacer»: the tap never got there
+    const rows = ref([applied()])
+    const reread = vi.fn(async () => (rows.value = [applied()]))
+    const taps = useHechoSoloTaps({ rows, reread })
+    server.call.mockRejectedValueOnce(gone()).mockRejectedValueOnce(gone())
+    taps.tap('deshacer', rows.value[0])
+    await flush()
+    expect(
+      server.call.mock.calls.filter(([m]) => m === `${API}deshacer`).length,
+    ).toBe(2)
+    expect(reread).toHaveBeenCalledTimes(1)
+    expect(taps.asked.has('ACC-1')).toBe(false)
+    expect(taps.notes.get('ACC-1')).toEqual({
+      text: 'No llegó la respuesta.',
+      tone: 'error',
+    })
+    // the read says it was undone: the row shows that, and nothing is said under it
+    server.call.mockReset()
+    const done = ref([applied()])
+    const undone = { ...applied(), estado: 'Deshecha', deshacer: false }
+    const read = vi.fn(async () => (done.value = [undone]))
+    const others = useHechoSoloTaps({ rows: done, reread: read })
+    server.call.mockRejectedValueOnce(gone()).mockRejectedValueOnce(gone())
+    others.tap('deshacer', done.value[0])
+    await flush()
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(done.value[0].estado).toBe('Deshecha')
+    expect(others.notes.has('ACC-1')).toBe(false)
+  })
+
   describe("on Hoy's block", () => {
     let app
     let host
@@ -330,7 +412,10 @@ describe('hecho solo taps', () => {
       expect($('[data-hoy-hecho="ACC-1"]').textContent).toContain(
         'Deshaciendo…',
       )
-      expect($('[data-hoy-hecho="ACC-1"] button')).toBeNull()
+      // its button keeps its place unseen, so the rows below do not move
+      expect(
+        $('[data-hoy-hecho="ACC-1"] button').classList.contains('invisible'),
+      ).toBe(true)
       // the rest of the block stays live
       expect($('[data-hoy-hecho="ACC-2"] button').textContent).toBe(
         'No lo hagas',
@@ -348,17 +433,132 @@ describe('hecho solo taps', () => {
       ).toEqual([])
     })
 
-    it("a refusal brings the row back with the server's sentence", async () => {
-      await mount({ rows: [applied()] })
+    it("a refusal brings the row back with the server's sentence, and the taps it has left", async () => {
+      const changed = vi.fn()
+      await mount({ rows: [applied(), waiting()] }, changed)
       server.call.mockRejectedValueOnce(
         refusal('Ya pasó su tiempo para deshacer: revísalo en su registro.'),
       )
+      // the window closed: the read after the refusal has no «Deshacer» on it
+      const closed = { ...applied(), deshacer: false }
+      server.call.mockResolvedValueOnce({ rows: [closed, waiting()] })
       $('[data-hoy-hecho="ACC-1"] button').click()
       await flush()
-      expect($('[data-hoy-hecho="ACC-1"] button').textContent).toBe('Deshacer')
+      expect(server.call).toHaveBeenLastCalledWith(`${API}hecho_solo`, {
+        dias: 1,
+      })
+      expect($('[data-hoy-hecho="ACC-1"] button')).toBeNull()
+      expect($('[data-hoy-hecho="ACC-1"]').textContent).toContain('Hecho')
       expect($('[data-hoy-hecho-motivo]').textContent).toBe(
         'Ya pasó su tiempo para deshacer: revísalo en su registro.',
       )
+      expect(changed).toHaveBeenLastCalledWith({
+        section: 'hecho_solo',
+        rows: [closed, waiting()],
+      })
     })
+
+    it('a refusal whose tap is still open brings the button back', async () => {
+      await mount({ rows: [applied()] })
+      server.call.mockRejectedValueOnce(refusal('Eso no lo hizo una regla.'))
+      server.call.mockResolvedValueOnce({ rows: [applied()] })
+      $('[data-hoy-hecho="ACC-1"] button').click()
+      await flush()
+      const button = $('[data-hoy-hecho="ACC-1"] button')
+      expect(button.textContent).toBe('Deshacer')
+      expect(button.classList.contains('invisible')).toBe(false)
+      expect($('[data-hoy-hecho-motivo]').textContent).toBe(
+        'Eso no lo hizo una regla.',
+      )
+    })
+  })
+})
+
+describe('Autonomía › Hecho solo', () => {
+  let app
+  let host
+  const $ = (sel) => host.querySelector(sel)
+  const estado = () => ({ areas: [], niveles: [], pausa: false, moneda: 'MXN' })
+
+  afterEach(() => {
+    app?.unmount()
+    host?.remove()
+    server.call.mockReset()
+    server.route.query = {}
+  })
+
+  it("says what was asked on the row, keeps its buttons' place, and reads the areas once after a run of taps", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      server.route.query = { ver: 'hecho' }
+      const third = { ...applied(), name: 'ACC-3' }
+      const reads = []
+      const undo = deferred()
+      server.call.mockImplementation((method, args) => {
+        const name = method.replace(API, '')
+        reads.push(name)
+        if (name === 'estado') return Promise.resolve(estado())
+        if (name === 'hecho_solo')
+          return Promise.resolve({ rows: [applied(), waiting(), third] })
+        if (name === 'deshacer' && args.accion === 'ACC-1') return undo.promise
+        return Promise.resolve({
+          aviso: 'No se pudo deshacer todo: el pedido ya se recibió',
+          failed: [{ n: 1, error: 'el pedido ya se recibió' }],
+          fila: third,
+        })
+      })
+      host = document.createElement('div')
+      document.body.appendChild(host)
+      app = createApp({ render: () => h(Autonomia) })
+      app.mount(host)
+      await flush()
+      const row = (name) => $(`[data-autonomia-hecho="${name}"]`)
+      const tap = (name, label) =>
+        [...row(name).querySelectorAll('button')]
+          .find((b) => b.textContent === label)
+          .click()
+      reads.length = 0
+      tap('ACC-1', 'Deshacer')
+      tap('ACC-3', 'Deshacer')
+      await nextTick()
+      expect(row('ACC-1').querySelector('[data-chip]').textContent).toBe(
+        'Deshaciendo…',
+      )
+      // the buttons keep their place unseen: the rows below do not move
+      expect(
+        row('ACC-1').querySelector('.contents').classList.contains('invisible'),
+      ).toBe(true)
+      expect(
+        row('ACC-2').querySelector('.contents').classList.contains('invisible'),
+      ).toBe(false)
+      undo.resolve({
+        done: [1],
+        failed: [],
+        queued: [],
+        aviso: '',
+        fila: { ...applied(), estado: 'Deshecha', deshacer: false },
+      })
+      await flush()
+      await vi.runOnlyPendingTimersAsync()
+      await flush()
+      expect(row('ACC-1').querySelector('[data-chip]').textContent).toBe(
+        'Deshecho',
+      )
+      // an undo that left a line keeps its «Deshacer» with why
+      expect(
+        row('ACC-3')
+          .querySelector('[data-autonomia-motivo]')
+          .textContent.trim(),
+      ).toBe('No se pudo deshacer todo: el pedido ya se recibió')
+      expect(
+        [...row('ACC-3').querySelectorAll('button')].some(
+          (b) => b.textContent === 'Deshacer',
+        ),
+      ).toBe(true)
+      expect(reads.filter((name) => name === 'estado')).toEqual(['estado'])
+      expect(reads).not.toContain('hecho_solo')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

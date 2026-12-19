@@ -120,7 +120,11 @@
                     class="text-sm text-[var(--muelle-on-surface-variant)]"
                     >{{ formatDay(row.creation) }}</span
                   >
-                  <template v-if="!taps.asked.has(row.name)">
+                  <!-- while asked they keep their place unseen: the rows below stay under the thumb -->
+                  <span
+                    class="contents"
+                    :class="{ invisible: taps.asked.has(row.name) }"
+                  >
                     <span class="flex-1" />
                     <Button
                       v-if="rowActions(row).noLoHagas"
@@ -141,7 +145,7 @@
                       label="Estuvo mal"
                       @click="taps.tap('estuvo_mal', row)"
                     />
-                  </template>
+                  </span>
                 </div>
                 <!-- Why the server refused the tap, or what an undo left. -->
                 <p

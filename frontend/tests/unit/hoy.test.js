@@ -1362,6 +1362,14 @@ describe('hoyLlego', () => {
         ['HLZ-1', true, false],
         ['HLZ-2', false, true],
       ])
+      // only the server says a tap just marks it seen
+      expect(view.cards.map((c) => c.seen)).toEqual([false, false])
+      expect(
+        hoyLlegoView({
+          ...ANSWER,
+          tarjetas: [{ ...ANSWER.tarjetas[1], visto: true }],
+        }).cards[0].seen,
+      ).toBe(true)
     })
 
     it('is nothing when the person has nothing here', () => {
@@ -1524,6 +1532,106 @@ describe('hoyLlego', () => {
         expect(new Set(again)).toEqual(new Set([sent[0]]))
         expect(state.toast).toHaveBeenCalledWith('Quedó ligado')
         expect($('[data-hoy-llego-tarjeta="HLZ-1"]')).toBeNull()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    // HLZ-2 has no card to run: «Ya lo vi» only marks it seen
+    const SEEN = {
+      ...ANSWER,
+      tarjetas: [ANSWER.tarjetas[0], { ...ANSWER.tarjetas[1], visto: true }],
+    }
+
+    it('«Ya lo vi» takes the card off at the tap; a refusal brings it back with why', async () => {
+      state.call.mockResolvedValueOnce(SEEN)
+      await mount()
+      let answer
+      state.call.mockReturnValueOnce(
+        new Promise((resolve) => (answer = resolve)),
+      )
+      $('[data-hoy-llego-tarjeta="HLZ-2"] [data-hoy-llego-hacer]').click()
+      await nextTick()
+      expect($('[data-hoy-llego-tarjeta="HLZ-2"]')).toBeNull()
+      expect($('[data-hoy-llego-haciendo]')).toBeNull()
+      const [method, args] = state.call.mock.calls.at(-1)
+      expect(method).toBe(ANSWER.hacer)
+      expect(args.name).toBe('HLZ-2')
+      answer({ ok: false, message: 'Ese aviso ya no te toca.' })
+      await flush()
+      expect(
+        $('[data-hoy-llego-tarjeta="HLZ-2"] [data-hoy-llego-motivo]')
+          .textContent,
+      ).toContain('Ese aviso ya no te toca.')
+      expect(reads()).toBe(1)
+    })
+
+    it('a request whose first run is still going says so, with «Retry», not as a lost answer', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      try {
+        state.call.mockResolvedValueOnce(ANSWER)
+        await mount()
+        const still = {
+          ok: false,
+          running: true,
+          message: 'Muelle todavía lo está haciendo.',
+        }
+        state.call.mockResolvedValueOnce(still)
+        state.call.mockResolvedValueOnce(still)
+        $('[data-hoy-llego-tarjeta="HLZ-1"] [data-hoy-llego-hacer]').click()
+        await flush()
+        await vi.advanceTimersByTimeAsync(1600)
+        await flush()
+        expect(
+          state.call.mock.calls.filter(([m]) => m === ANSWER.hacer).length,
+        ).toBe(2)
+        const said = $(
+          '[data-hoy-llego-tarjeta="HLZ-1"] [data-hoy-llego-motivo]',
+        )
+        expect(said.textContent.trim()).toBe('Muelle todavía lo está haciendo.')
+        expect(said.getAttribute('role')).toBe('status')
+        expect(said.classList.contains('text-ink-red-7')).toBe(false)
+        expect(
+          $('[data-hoy-llego-tarjeta="HLZ-1"] [data-hoy-llego-reintentar]'),
+        ).not.toBeNull()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('a «Mañana» whose answer is lost twice is decided by one read', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      try {
+        state.call.mockResolvedValueOnce(ANSWER)
+        await mount()
+        const gone = Object.assign(new Error('Failed to fetch'), { status: 0 })
+        state.call.mockRejectedValueOnce(gone)
+        state.call.mockRejectedValueOnce(gone)
+        // it got there: the server no longer lists it
+        state.call.mockResolvedValueOnce({
+          ...ANSWER,
+          tarjetas: ANSWER.tarjetas.slice(0, 1),
+        })
+        $('[data-hoy-llego-tarjeta="HLZ-2"] [data-hoy-llego-manana]').click()
+        await flush()
+        await vi.advanceTimersByTimeAsync(1600)
+        await flush()
+        expect(reads()).toBe(2)
+        expect($('[data-hoy-llego-tarjeta="HLZ-2"]')).toBeNull()
+        expect($('[data-hoy-llego-motivo]')).toBeNull()
+        // it never got there: the read still lists it, and it comes back said so
+        state.call.mockRejectedValueOnce(gone)
+        state.call.mockRejectedValueOnce(gone)
+        state.call.mockResolvedValueOnce(ANSWER)
+        $('[data-hoy-llego-tarjeta="HLZ-1"] [data-hoy-llego-manana]').click()
+        await flush()
+        await vi.advanceTimersByTimeAsync(1600)
+        await flush()
+        expect(reads()).toBe(3)
+        expect(
+          $('[data-hoy-llego-tarjeta="HLZ-1"] [data-hoy-llego-motivo]')
+            .textContent,
+        ).toContain('No answer came back.')
       } finally {
         vi.useRealTimers()
       }

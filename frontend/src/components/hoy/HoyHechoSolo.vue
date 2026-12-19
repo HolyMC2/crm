@@ -44,9 +44,11 @@
             >{{ taps.notes.get(row.name).text }}</span
           >
         </span>
+        <!-- while asked it keeps its place unseen: the rows below stay under the thumb -->
         <Button
-          v-if="!taps.asked.has(row.name) && (row.no_lo_hagas || row.deshacer)"
+          v-if="row.no_lo_hagas || row.deshacer"
           class="min-h-11 shrink-0"
+          :class="{ invisible: taps.asked.has(row.name) }"
           :label="row.no_lo_hagas ? 'No lo hagas' : 'Deshacer'"
           @click="taps.tap(row.no_lo_hagas ? 'no_lo_hagas' : 'deshacer', row)"
         />

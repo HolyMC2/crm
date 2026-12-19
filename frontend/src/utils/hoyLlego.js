@@ -30,6 +30,8 @@ export function hoyLlegoView(answer) {
     urgent: row.nivel === 'urgente',
     action: row.action_label || '',
     acts: Boolean(row.card),
+    // «Ya lo vi»: the tap only marks it seen
+    seen: row.visto === true,
     open: row.open_label || '',
     ...sourceLink(row.url || ''),
   }))

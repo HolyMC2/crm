@@ -106,14 +106,19 @@
             </button>
           </template>
         </div>
-        <!-- Why the server refused the last tap on it, or that its answer never came. -->
+        <!-- Why the server refused the last tap on it, that its answer never came, or that its first run is still going. -->
         <p
           v-if="notes.has(card.name)"
-          role="alert"
-          class="px-4 pb-2 text-sm text-ink-red-7 sm:px-5"
+          :role="notes.get(card.name).tone === 'error' ? 'alert' : 'status'"
+          class="px-4 pb-2 text-sm sm:px-5"
+          :class="
+            notes.get(card.name).tone === 'error'
+              ? 'text-ink-red-7'
+              : 'text-[var(--muelle-on-surface-variant)]'
+          "
           data-hoy-llego-motivo
         >
-          {{ notes.get(card.name) }}
+          {{ notes.get(card.name).text }}
         </p>
       </li>
     </ul>
@@ -149,8 +154,9 @@ const writes = useTapWrites()
 // card → the «Hacer» on its way: its request (sent again as is after a lost
 // answer) and whether that answer was lost
 const doing = reactive(new Map())
-// card → why the server refused its last tap
+// card → { text, tone } under it: why the server refused its last tap, or that the answer has not come
 const notes = reactive(new Map())
+const note = (name, text, tone = 'error') => notes.set(name, { text, tone })
 // Taken off at the tap («Mañana», a «Hacer» answered): off every list until one
 // read without them, so a read that started before the write cannot bring them back.
 const cards = computed(() =>
@@ -216,14 +222,17 @@ const lost = (error) => {
 }
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** One tap's write, behind the others; `answered(result)` runs for an answer, `missed()` when none came back twice. */
-function send(name, method, args, { answered, missed }) {
+/** One tap's write, behind the others; `answered(result)` runs for an answer, `missed()` when none came back twice, `still(message)` when the request's first run is still going. */
+function send(name, method, args, { answered, missed, still = missed }) {
   writes.pending.add(name)
   const attempt = async (again) => {
     try {
       const result = await call(method, args)
-      if (result?.running)
-        throw Object.assign(new Error('running'), { status: 0 })
+      // the first run of this request is still going: ask once more, then say so
+      if (result?.running && again > 0) {
+        await wait(1500)
+        return attempt(again - 1)
+      }
       return { result }
     } catch (error) {
       if (lost(error) && again > 0) {
@@ -245,6 +254,7 @@ function send(name, method, args, { answered, missed }) {
           name,
           errorText(error, __('That did not go through. Try again.')),
         )
+      if (result?.running) return still(result.message)
       if (last && Array.isArray(result?.tarjetas)) place(result.tarjetas)
       if (result?.ok === false) return refused(name, result.message)
       answered(result)
@@ -271,7 +281,22 @@ function refused(name, why) {
   doing.delete(name)
   writes.show(name)
   if (!cards.value.some((card) => card.name === name)) toast.error(why)
-  else notes.set(name, why)
+  else note(name, why)
+}
+
+// No answer twice to a tap that took the card off: one read decides, and the
+// card comes back only if the server still lists it.
+async function decide(name) {
+  let rows = null
+  try {
+    rows = (await call(HOY_LLEGO_METHOD))?.tarjetas
+  } catch {
+    // no read either: the card comes back, said so
+  }
+  if (!Array.isArray(rows) || rows.some((row) => row.name === name))
+    return refused(name, __('No answer came back.'))
+  said.delete(name)
+  place(rows)
 }
 
 function act(card) {
@@ -280,8 +305,15 @@ function act(card) {
   notes.delete(card.name)
   // its request id stays with it: a lost answer goes again as the same request and never runs the card twice
   const run = { args: { name: card.name, request_id: writes.requestId() } }
+  if (card.seen) return seen(card.name, method, run.args)
   doing.set(card.name, { ...run, method, lost: false })
   go(card.name)
+}
+
+// «Ya lo vi» only marks the card seen: it leaves at the tap, and a refusal brings it back with why.
+function seen(name, method, args) {
+  writes.hide(name)
+  send(name, method, args, { answered() {}, missed: () => decide(name) })
 }
 
 function go(name) {
@@ -294,7 +326,11 @@ function go(name) {
     },
     missed() {
       doing.set(name, { ...run, lost: true })
-      notes.set(name, __('No answer came back.'))
+      note(name, __('No answer came back.'))
+    },
+    still(message) {
+      doing.set(name, { ...run, lost: true })
+      note(name, message || __('No answer came back.'), 'info')
     },
   })
 }
@@ -339,9 +375,7 @@ function later(card) {
       answered() {
         said.delete(card.name)
       },
-      missed() {
-        refused(card.name, __('No answer came back.'))
-      },
+      missed: () => decide(card.name),
     },
   )
 }
@@ -364,7 +398,7 @@ function undo(name, method) {
     {
       answered() {},
       missed() {
-        notes.set(name, __('No answer came back.'))
+        note(name, __('No answer came back.'))
       },
     },
   )
