@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.6.0 (93ff9ef1e47d). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.6.0 (0fb64390ff11). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- The quick fixes a shop photo needs, on the worker's own device: turn it,
        mirror it, crop it (the frame is on from the start; a shape is one tap)

@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.6.0 (93ff9ef1e47d). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.6.0 (0fb64390ff11). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- The one create action of a list (Shell SPEC §2.2.6), on the shop's
        accent wherever it sits, 16 px corners. On a phone it docks at the end of
@@ -11,8 +11,9 @@
        the bar has no room for the word (a narrow phone, large text) it docks
        as its icon instead, so nothing in the bar is ever cut. With `items` (two
        kinds or more: Evento, Tarea, Cita) a tap opens them above it over a
-       scrim, and a pick emits `pick` with the item's key; with one item it is
-       a plain Fab that picks it. -->
+       scrim, the action showing only its close icon, and a pick emits `pick`
+       with the item's key; with one item it is a plain Fab that picks it (and
+       goes to its `to`). -->
   <Teleport to="#shell-primary-action" :disabled="!primaryDock" defer>
     <Transition name="tool-scrim">
       <div
@@ -24,9 +25,9 @@
       />
     </Transition>
     <UiTag
-      :as="to && !items.length ? RouterLink : 'button'"
-      :to="to && !items.length ? to : undefined"
-      :type="to && !items.length ? undefined : 'button'"
+      :as="link ? RouterLink : 'button'"
+      :to="link || undefined"
+      :type="link ? undefined : 'button'"
       :class="
         primaryDock
           ? keepsWord
@@ -35,7 +36,7 @@
           : [
               FLOATING,
               position === 'center' ? 'left-1/2 -translate-x-1/2' : 'right-4',
-              extended ? 'px-5' : 'w-14',
+              extended && !open ? 'px-5' : 'w-14',
             ]
       "
       :aria-label="label"
@@ -55,7 +56,7 @@
         />
       </Transition>
       <span
-        v-if="primaryDock ? dock === 'extended' : extended"
+        v-if="primaryDock ? dock === 'extended' : extended && !open"
         ref="word"
         :class="
           primaryDock && !keepsWord
@@ -158,6 +159,12 @@ const DOCKED_EXTENDED =
 const EXTENDED_REM = 4.625
 
 const menu = computed(() => props.items.length > 1)
+// Where the action itself goes: its own `to`, or its one kind's.
+const link = computed(() =>
+  props.items.length > 1
+    ? null
+    : (props.items.length ? props.items[0].to : props.to) || null,
+)
 const open = ref(false)
 const list = ref(null)
 // The button that opened the kinds gets the focus back when Escape closes them.

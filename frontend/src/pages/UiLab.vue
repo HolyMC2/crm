@@ -712,7 +712,7 @@ const kept = ref(true)
 const notifyOptions = [
   { value: 'whatsapp', label: 'WhatsApp' },
   { value: 'correo', label: 'Correo' },
-  { value: 'telegram', label: 'Telegram sin ligar', disabled: true },
+  { value: 'telegram', label: 'Telegram sin vincular', disabled: true },
 ]
 const notify = ref(['whatsapp'])
 const customer = ref('Papelera del Norte')

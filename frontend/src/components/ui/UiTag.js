@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/ui@0.6.0 (93ff9ef1e47d). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
+// Vendored from muelle/workspace/packages/ui@0.6.0 (0fb64390ff11). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
 import { h } from 'vue'
 
 // Renders `as` (a native tag name or a component such as RouterLink) with the

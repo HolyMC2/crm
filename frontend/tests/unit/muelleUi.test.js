@@ -1277,7 +1277,7 @@ describe('muelleUiKit', () => {
     it('a setting row: a disabled option takes no tap, and allowEmpty false keeps one on', async () => {
       const options = [
         { value: 'wa', label: 'WhatsApp' },
-        { value: 'tg', label: 'Telegram sin ligar', disabled: true },
+        { value: 'tg', label: 'Telegram sin vincular', disabled: true },
       ]
       const many = await mount(ChipGroup, {
         modelValue: ['wa'],

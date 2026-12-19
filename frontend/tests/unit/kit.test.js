@@ -499,6 +499,51 @@ describe('kitControls', () => {
         plain.done()
       }
     })
+
+    it('one kind with a `to` is a link to it that still emits its pick', async () => {
+      const picked = []
+      const { fab, done } = await docked({
+        label: 'Nueva cita',
+        items: [{ key: 'visit', label: 'Cita', to: '/agenda/nueva' }],
+        onPick: (key) => picked.push(key),
+      })
+      try {
+        expect(fab.tagName).toBe('A')
+        expect(fab.getAttribute('href')).toBe('/agenda/nueva')
+        expect(fab.getAttribute('type')).toBeNull()
+        fab.click()
+        await tick()
+        expect(picked).toEqual(['visit'])
+      } finally {
+        done()
+      }
+    })
+
+    it('a floating extended Fab drops its word while its kinds are open', async () => {
+      const { default: Fab } = await import('@/components/ui/Fab.vue')
+      mount(() =>
+        h(Fab, {
+          label: 'Crear',
+          items: [
+            { key: 'event', label: 'Evento' },
+            { key: 'task', label: 'Tarea' },
+          ],
+        }),
+      )
+      await tick()
+      const fab = host.querySelector('[data-ui-fab]')
+      expect(fab.textContent.trim()).toBe('Crear')
+      expect(fab.className).toContain('px-5')
+      fab.click()
+      await tick()
+      expect(fab.textContent.trim()).toBe('')
+      expect(fab.className).toContain('w-14')
+      expect(fab.getAttribute('aria-label')).toBe('Crear')
+      expect(fab.getAttribute('aria-expanded')).toBe('true')
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      await tick()
+      expect(fab.textContent.trim()).toBe('Crear')
+    })
   })
 })
 
