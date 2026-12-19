@@ -141,6 +141,9 @@ def parse_args(argv=None) -> argparse.Namespace:
 		"--db-root-password", default=os.environ.get("CRM_CI_DB_ROOT_PASSWORD", "integration-only")
 	)
 	parser.add_argument("--logs", default="/results")
+	parser.add_argument(
+		"--modules", nargs="+", help="explicit dotted test modules to shard instead of app discovery"
+	)
 	parser.add_argument("--run-shard", nargs=2, metavar=("SITE", "MODULES_FILE"), help=argparse.SUPPRESS)
 	args = parser.parse_args(argv)
 	if not args.run_shard and not args.site:
@@ -157,7 +160,15 @@ def main_() -> None:
 		return
 
 	started = time.monotonic()
-	modules, root = discover(args.site)
+	if args.modules:
+		import frappe
+
+		frappe.init(args.site)
+		root = Path(frappe.get_app_path(APP)).parent
+		frappe.destroy()
+		modules = list(dict.fromkeys(args.modules))
+	else:
+		modules, root = discover(args.site)
 	weights = {m: weight(root.joinpath(*m.split(".")).with_suffix(".py")) for m in modules}
 	shards = partition(modules, weights, max(1, args.shards))
 	sites = [args.site] + [f"crm-shard-{index}.localhost" for index in range(2, len(shards) + 1)]

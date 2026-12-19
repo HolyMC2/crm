@@ -146,39 +146,49 @@ if [ "$want" != always ] && [ "$base" != "$sha" ]; then
 	fi
 fi
 
-# Cache frontend/node_modules by yarn.lock hash so frontend checks avoid cold yarn installs.
+# Cache frontend/node_modules by yarn.lock hash; hardlink (cp -al) into the clean clone so
+# realpaths stay inside the clone (Vite server.fs.allow) with near-zero copy cost.
 if [ "$need_front" = true ]; then
 	lock_key=$(sha256sum "$fast/frontend/yarn.lock" | cut -c1-16)
-	nm_cache="$cache_root/node_modules-$lock_key"
+	nm_cache="$cache_root/nm-$lock_key/node_modules"
 	if [ ! -d "$nm_cache" ]; then
 		step yarn-install ci_step frontend-tests.yml "Install dependencies"
 		if [ -d "$fast/frontend/node_modules" ]; then
 			(
 				flock 9
 				if [ ! -d "$nm_cache" ]; then
+					mkdir -p "$(dirname "$nm_cache")"
 					cp -a "$fast/frontend/node_modules" "$nm_cache.$$" && mv "$nm_cache.$$" "$nm_cache" || rm -rf "$nm_cache.$$"
 				fi
 			) 9>>"$cache_root/.nm.lock"
 		fi
 	else
 		t0=$SECONDS
-		cp -a --reflink=auto "$nm_cache" "$fast/frontend/node_modules"
+		cp -al "$nm_cache" "$fast/frontend/node_modules" 2>/dev/null || cp -a --reflink=auto "$nm_cache" "$fast/frontend/node_modules"
 		printf '  ok    %-20s %4ss\n' "yarn-install" "$((SECONDS - t0))"
 	fi
 fi
 
-# Cache Semgrep rules for 24h so every run does not clone them from GitHub.
-sg_rules="$cache_root/semgrep-rules"
-if [ ! -d "$sg_rules/.git" ] || [ -n "$(find "$sg_rules" -maxdepth 0 -mtime +1 2>/dev/null)" ]; then
+# Cache Semgrep rules permanently by the pinned SHAs in linters.yml (both frappe-semgrep-rules
+# and semgrep-registry-rules are fetched at immutable commit SHAs).
+sg_key=$(grep -E 'semgrep-rules\.git' "$fast/.github/workflows/linters.yml" | sha256sum | cut -c1-16)
+sg_cache="$cache_root/sg-$sg_key"
+if [ ! -d "$sg_cache/frappe-semgrep-rules/rules" ] || [ ! -d "$sg_cache/semgrep-registry-rules/python/lang/correctness" ]; then
 	step semgrep-rules ci_step linters.yml "Download Semgrep rules"
-	if [ -d "$fast/semgrep-rules" ]; then
+	if [ -d "$fast/frappe-semgrep-rules/rules" ] && [ -d "$fast/semgrep-registry-rules/python/lang/correctness" ]; then
 		(
 			flock 9
-			rm -rf "$sg_rules.$$" && cp -a "$fast/semgrep-rules" "$sg_rules.$$" && rm -rf "$sg_rules" && mv "$sg_rules.$$" "$sg_rules"
+			if [ ! -d "$sg_cache/frappe-semgrep-rules/rules" ]; then
+				rm -rf "$sg_cache.$$" && mkdir -p "$sg_cache.$$" &&
+					cp -a "$fast/frappe-semgrep-rules" "$sg_cache.$$/frappe-semgrep-rules" &&
+					cp -a "$fast/semgrep-registry-rules" "$sg_cache.$$/semgrep-registry-rules" &&
+					rm -rf "$sg_cache" && mv "$sg_cache.$$" "$sg_cache" || rm -rf "$sg_cache.$$"
+			fi
 		) 9>>"$cache_root/.sg.lock"
 	fi
 else
-	ln -s "$sg_rules" "$fast/semgrep-rules"
+	ln -s "$sg_cache/frappe-semgrep-rules" "$fast/frappe-semgrep-rules"
+	ln -s "$sg_cache/semgrep-registry-rules" "$fast/semgrep-registry-rules"
 fi
 
 # Pre-commit runs before build (which rewrites auto-imports.d.ts); skip duplicate eslint hook when eslint runs alongside.
@@ -217,11 +227,24 @@ if [ "$need_front" = true ]; then
 	# Give build its own clone so its auto-imports.d.ts write never races with eslint/pre-commit.
 	build_tree="$run/trees/build"
 	clone "$build_tree" "$sha" || exit 2
-	ln -s "$fast/frontend/node_modules" "$build_tree/frontend/node_modules"
-	start_fast eslint "$fast" ci_step frontend-tests.yml "ESLint"
+	cp -al "$fast/frontend/node_modules" "$build_tree/frontend/node_modules" 2>/dev/null || ln -s "$fast/frontend/node_modules" "$build_tree/frontend/node_modules"
+	run_eslint() {
+		if [ "$want" != always ] && [ "$base" != "$sha" ] &&
+			! git diff --name-only "$base" "$sha" | grep -qE '^frontend/(\.eslintrc.*|eslint\.config\..*|yarn\.lock|package\.json)$'; then
+			mapfile -t changed_es < <(git diff --name-only --diff-filter=ACMR "$base" "$sha" -- 'frontend/src/*.js' 'frontend/src/*.ts' 'frontend/src/*.vue' 'frontend/src/**/*.js' 'frontend/src/**/*.ts' 'frontend/src/**/*.vue' | sed 's|^frontend/||')
+			if [ "${#changed_es[@]}" -eq 0 ]; then
+				echo "eslint: no frontend/src JS/TS/Vue files changed"
+				return 0
+			fi
+			(cd frontend && npx eslint "${changed_es[@]}")
+		else
+			ci_step frontend-tests.yml "ESLint"
+		fi
+	}
+	start_fast eslint "$fast" run_eslint
 	start_fast oxlint "$fast" ci_step frontend-tests.yml "Oxlint"
 	start_fast build "$build_tree" ci_step frontend-tests.yml "Build frontend"
-	start_fast unit-tests "$fast" bash -c 'cd frontend && yarn test:coverage'
+	start_fast unit-tests "$fast" bash -c 'cd frontend && yarn test:run'
 fi
 
 left=("${fast_pids[@]}")
@@ -300,6 +323,7 @@ native() {  # native <job> <image> <mode> [modules]: a clean tree, then CI's run
 			CRM_CI_IMAGE=$image CRM_CI_MODE=$mode CRM_CI_MODULES=$mods GITHUB_RUN_ID="local-$job" \
 				CRM_CI_MIGRATION_SUITE=${migration_suite:-true} \
 				CRM_CI_SHARDS=${CRM_CI_SHARDS:-6} \
+				CRM_CI_SHELL_SHARDS=${CRM_CI_SHELL_SHARDS:-4} \
 				CRM_CI_CACHE_DIR=$crm_site_cache \
 				CRM_CI_SCHEMA_KEY=$crm_schema_key \
 				CRM_CI_BASE_SCHEMA_KEY=$crm_base_schema_key \

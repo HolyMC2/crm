@@ -218,9 +218,13 @@ if [ "${CRM_CI_COVERAGE:-false}" = true ]; then
   test -s sites/coverage.xml
   cp sites/coverage.xml /results/coverage.xml
 elif [ "$mode" = shell ]; then
-  for module in "${shell_modules[@]}"; do
-    bench --site "$site" run-tests --app crm --module "$module"
-  done
+  if [ "${CRM_CI_SHELL_SHARDS:-1}" -gt 1 ] && [ "${#shell_modules[@]}" -gt 1 ]; then
+    env/bin/python /candidate/scripts/ci/parallel_tests.py --site "$site" --shards "$CRM_CI_SHELL_SHARDS" --modules "${shell_modules[@]}"
+  else
+    for module in "${shell_modules[@]}"; do
+      bench --site "$site" run-tests --app crm --module "$module"
+    done
+  fi
 else
   # The whole suite in CRM_CI_SHARDS shards, each on its own copy of this site (parallel_tests.py).
   env/bin/python /candidate/scripts/ci/parallel_tests.py --site "$site"

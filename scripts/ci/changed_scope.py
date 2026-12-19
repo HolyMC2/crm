@@ -45,7 +45,7 @@ MIGRATE_HOOKS = ("before_install", "after_install", "before_migrate", "after_mig
 
 
 def migrate_modules(root=ROOT):
-	"""crm/… .py paths of the modules the install and migrate hooks name, and every crm module those import, statically (the import closure)."""
+	"""crm/… .py paths of the modules the install and migrate hooks name, and every crm module reachable from those hook functions (top-level imports plus the hook function's own call graph within its module)."""
 	files = {}
 	for path in (root / "crm").rglob("*.py"):
 		parts = path.relative_to(root).with_suffix("").parts
@@ -59,31 +59,86 @@ def migrate_modules(root=ROOT):
 			parts.pop()
 		return None
 
+	def collect_imports(nodes):
+		found = []
+		for node in nodes:
+			if isinstance(node, ast.Import):
+				found += [alias.name for alias in node.names]
+			elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+				found += [node.module, *(f"{node.module}.{alias.name}" for alias in node.names)]
+		return found
+
+	def top_level_nodes(tree):
+		out = []
+		for stmt in tree.body:
+			if isinstance(stmt, ast.Import | ast.ImportFrom):
+				out.append(stmt)
+			elif isinstance(stmt, ast.If | ast.Try | ast.With):
+				for sub in ast.walk(stmt):
+					if isinstance(sub, ast.Import | ast.ImportFrom):
+						out.append(sub)
+		return out
+
+	def hook_nodes(tree, func_name):
+		funcs = {
+			node.name: node for node in tree.body if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+		}
+		if not func_name or func_name not in funcs:
+			return list(ast.walk(tree))
+		# Follow top-level imports plus imports inside the hook function and same-module helpers it names.
+		nodes = top_level_nodes(tree)
+		visited = set()
+		queue = [func_name]
+		while queue:
+			fn = queue.pop()
+			if fn in visited or fn not in funcs:
+				continue
+			visited.add(fn)
+			for sub in ast.walk(funcs[fn]):
+				if isinstance(sub, ast.Import | ast.ImportFrom):
+					nodes.append(sub)
+				elif isinstance(sub, ast.Name) and sub.id in funcs and sub.id not in visited:
+					queue.append(sub.id)
+		return nodes
+
 	# The hooks' values, read as literals: a value that is not one raises, and the caller runs the suite.
-	todo = []
+	raw_hooks = []
 	for node in ast.parse((root / "crm/hooks.py").read_text(encoding="utf-8")).body:
 		if isinstance(node, ast.Assign | ast.AugAssign):
 			targets = node.targets if isinstance(node, ast.Assign) else [node.target]
 			if any(isinstance(t, ast.Name) and t.id in MIGRATE_HOOKS for t in targets):
 				value = ast.literal_eval(node.value)
-				todo += [value] if isinstance(value, str) else list(value)
+				raw_hooks += [value] if isinstance(value, str) else list(value)
+
 	seen = set()
-	todo = [resolve(name) for name in todo]
-	while todo:
-		module = todo.pop()
-		if module is None or module in seen:
+	todo = []
+	for target in raw_hooks:
+		mod = resolve(target)
+		if mod is None:
 			continue
-		seen.add(module)
+		suffix = target[len(mod) + 1 :] if target.startswith(mod + ".") else ""
+		func = suffix.split(".", 1)[0] if suffix else ""
+		todo.append((mod, func))
+
+	while todo:
+		module, func = todo.pop()
+		key = (module, func)
+		if module is None or key in seen:
+			continue
+		seen.add(key)
 		tree = ast.parse(files[module].read_text(encoding="utf-8"))
-		for node in ast.walk(tree):
-			if isinstance(node, ast.Import):
-				names = [alias.name for alias in node.names]
-			elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
-				names = [node.module, *(f"{node.module}.{alias.name}" for alias in node.names)]
-			else:
+		nodes = hook_nodes(tree, func) if func else top_level_nodes(tree)
+		for name in collect_imports(nodes):
+			if not name.startswith("crm."):
 				continue
-			todo += [resolve(name) for name in names if name.startswith("crm.")]
-	return {files[module].relative_to(root).as_posix() for module in seen}
+			target_mod = resolve(name)
+			if target_mod is None or target_mod == module:
+				continue
+			rem = name[len(target_mod) + 1 :] if name.startswith(target_mod + ".") else ""
+			sub_fn = rem.split(".", 1)[0] if rem else ""
+			if (target_mod, sub_fn) not in seen:
+				todo.append((target_mod, sub_fn))
+	return {files[module].relative_to(root).as_posix() for module, _ in seen}
 
 
 def migration_suite(changes, server, reached):
