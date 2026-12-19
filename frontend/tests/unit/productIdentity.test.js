@@ -805,6 +805,10 @@ describe('productoEquipo', () => {
       await flush()
       expect(text('h2')).toBe('Usar en la tienda')
       expect(text('[data-subtitle]')).toBe('Samsung Tab A9')
+      // The effect line under the fields says what happens; nothing opens the sheet.
+      expect(find('[data-equipo-sheet]').firstElementChild.matches('p')).toBe(
+        false,
+      )
       expect(
         all('[data-chips="equipo-tienda"] button').map((b) => b.textContent),
       ).toEqual(['Hidalgo 5 pzas', 'Bodega 1 pza'])

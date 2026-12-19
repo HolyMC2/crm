@@ -70,11 +70,20 @@
                 cover.done.toLocaleString()
               }}</span>
               {{
-                __(
-                  'of {0} products have their key',
-                  [cover.total.toLocaleString()],
-                  CTX,
-                )
+                data.sin_grupo
+                  ? __(
+                      'of {0} products have their key, {1} without a group',
+                      [
+                        cover.total.toLocaleString(),
+                        data.sin_grupo.toLocaleString(),
+                      ],
+                      CTX,
+                    )
+                  : __(
+                      'of {0} products have their key',
+                      [cover.total.toLocaleString()],
+                      CTX,
+                    )
               }}
             </p>
             <div
@@ -86,19 +95,6 @@
                 :style="{ width: `${Math.round(cover.share * 100)}%` }"
               />
             </div>
-            <p
-              v-if="data.sin_grupo"
-              class="mt-2 text-sm text-ink-gray-7"
-              data-claves-sin-grupo
-            >
-              {{
-                __(
-                  '{0} products have no group: their key goes in each product.',
-                  [data.sin_grupo.toLocaleString()],
-                  CTX,
-                )
-              }}
-            </p>
           </section>
 
           <div class="flex flex-wrap items-center gap-2">

@@ -901,8 +901,25 @@ describe('productoRecord', () => {
       const text = root.textContent
       expect(text).toContain('Cost and margin')
       expect(text).toContain('38.5%')
-      expect(text).toContain('Margin over Precio de venta')
+      // The figures carry the margin; a line only says why one is missing.
+      expect(text).not.toContain('Margin over')
+      expect(text).not.toContain('No margin')
       expect(text).not.toContain('Unit: Nos')
+    })
+
+    it('a margin without its cost says why it reads «—»', async () => {
+      record.cost = {
+        last_cost: null,
+        valuation_rate: null,
+        currency: 'MXN',
+        basis_price_list: 'Standard Selling',
+        basis_rate: 130,
+        basis_cost: 'last_cost',
+        margin: null,
+        margin_pct: null,
+      }
+      await mountAt('/productos/ABIBMEX000130')
+      expect(root.textContent).toContain('No margin: the cost is missing.')
     })
 
     it('«All settings» opens every setting of the product', async () => {
@@ -1028,9 +1045,8 @@ describe('productoRecord', () => {
       const router = await mountAt('/productos/ABIBMEX000130')
       const section = root.querySelector('#existencias')
       expect(words(section.querySelector('h2'))).toBe('Minimums by store')
-      expect(words(section.querySelector('[data-minimos-story]'))).toBe(
-        'How much each store should have. If it drops, I let you know once and take you to order.',
-      )
+      // The rows say it: no sentence under the heading.
+      expect(section.querySelector('header p')).toBeNull()
       // The stores with stock first, then those that hold none yet; a store
       // with nothing there and no minimum waits under one line.
       const listed = () =>
@@ -1905,6 +1921,8 @@ describe('productoFotos', () => {
       expect(one('[data-testid="fotos-agregar"]').textContent).toContain(
         'Add photos or videos',
       )
+      // A drop or a paste works without a line saying so.
+      expect(root.textContent).not.toContain('drop them here')
     })
 
     it('shows a reader the pictures and why they cannot change them, and no tools', async () => {
@@ -3919,6 +3937,43 @@ describe('productosPage', () => {
       )
     })
 
+    it('names the queue with no sentence under it, and its doors carry no tooltip', async () => {
+      await mountAt(
+        `/productos?vista=sin-cajon&tienda=${encodeURIComponent(W)}`,
+      )
+      expect(root.querySelector('h1').textContent).toContain('No bin')
+      expect(root.textContent).not.toContain('biggest value first')
+      const doors = root.querySelectorAll(
+        '[data-productos-precios], [data-productos-etiquetas], [data-productos-altas], [data-productos-claves-sat]',
+      )
+      expect(doors.length).toBeGreaterThan(0)
+      for (const door of doors) expect(door.hasAttribute('title')).toBe(false)
+    })
+
+    it('«Arrived without photo» is the owner’s switch and the run, no sentences', async () => {
+      const boot = answers.bootstrap
+      answers.bootstrap = () => ({
+        ...boot(),
+        capabilities: { read: true, scanner: true, count: true, photo: true },
+        arrival_photos: { can_configure: true, enabled: false, days: 30 },
+      })
+      try {
+        await mountAt(`/productos?vista=llegaron-sin-foto`)
+        const block = root.querySelector('[data-productos-llegada]')
+        expect(block.querySelector('[data-productos-llegada-switch]')).not.toBe(
+          null,
+        )
+        expect(block.textContent).toContain(
+          'Ask for the photos of what arrives',
+        )
+        expect(block.textContent).toContain('Take photos (3)')
+        expect(block.textContent).not.toContain('still has no photo')
+        expect(block.textContent).not.toContain('nobody is asked')
+      } finally {
+        answers.bootstrap = boot
+      }
+    })
+
     it('switches views through the URL and resets the selection', async () => {
       const router = await mountAt(
         `/productos?vista=sin-cajon&tienda=${encodeURIComponent(W)}&sel=IPN1`,
@@ -4450,6 +4505,42 @@ describe('productosVariantes', () => {
       expect(variantsLabel({ count: 12, matching: 3 })).toBe('3 of 12 variants')
       // Every variant matching is just «N variants».
       expect(variantsLabel({ count: 3, matching: 3 })).toBe('3 variants')
+    })
+
+    it('a template’s variants open on their search, with no box explaining them', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => ({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            message: { rows: [], has_more: false, total: 0 },
+          }),
+        })),
+      )
+      const { default: VariantGrid } = await import(
+        '@/components/productos/VariantGrid.vue'
+      )
+      const host = document.createElement('div')
+      document.body.append(host)
+      const app = createApp({
+        render: () => h(VariantGrid, { item: 'IPN000109', count: 4 }),
+      })
+      app.config.globalProperties.__ = globalThis.__
+      app.mount(host)
+      await nextTick()
+      try {
+        const section = host.querySelector('#variantes')
+        expect(section.querySelector('header').textContent).toContain(
+          '4 variants',
+        )
+        expect(section.textContent).not.toContain('This product is a template')
+        expect(section.querySelector('input[type="search"]')).not.toBeNull()
+      } finally {
+        app.unmount()
+        host.remove()
+        vi.unstubAllGlobals()
+      }
     })
 
     it('opens a template with the search that found it', () => {

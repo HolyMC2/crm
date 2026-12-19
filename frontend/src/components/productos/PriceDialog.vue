@@ -2,13 +2,6 @@
   <Dialog v-model="open" :title="__('Change price')">
     <template #default>
       <div class="space-y-4">
-        <p class="text-sm text-ink-gray-7">
-          {{
-            __(
-              'Write the new price for each list. Review old and new before confirming; the change is recorded with your name.',
-            )
-          }}
-        </p>
         <div
           v-if="costLine"
           class="flex items-start gap-2 rounded-6 bg-surface-gray-2 p-3 text-sm tabular-nums text-ink-gray-8"

@@ -273,9 +273,8 @@
           </button>
         </li>
       </ul>
-      <p v-if="canManage" class="px-4 pb-4 text-sm text-ink-gray-6">
+      <p v-if="canManage && isPhone" class="px-4 pb-4 text-sm">
         <button
-          v-if="isPhone"
           type="button"
           class="press min-h-11 font-medium text-ink-gray-8 underline underline-offset-2"
           data-testid="fotos-galeria"
@@ -283,9 +282,6 @@
         >
           {{ __('Choose from the gallery', null, CTX) }}
         </button>
-        <template v-else>{{
-          __('Or drop them here, or paste one you copied.', null, CTX)
-        }}</template>
       </p>
     </template>
 

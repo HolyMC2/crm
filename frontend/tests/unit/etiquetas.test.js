@@ -824,7 +824,8 @@ describe('Etiquetas › straight to the label printer', () => {
 
   it('picks this computer’s printer from the ones Muelle QZ sees', async () => {
     await mountAt('/productos/etiquetas?codigos=A')
-    expect(line()).toContain('Imprime con la impresora que elijas.')
+    // With no printer chosen the line is the choice alone, no sentence.
+    expect(line().trim()).toBe('Elegir impresora')
     button('Elegir impresora').click()
     const printers = await sheet('[data-etq-printer="M110S"]')
     const list = document.body.querySelector('[data-etq-printers]')
@@ -833,7 +834,9 @@ describe('Etiquetas › straight to the label printer', () => {
     printers.click()
     await flush()
     expect(localStorage.getItem('muelle:etiquetas:impresora')).toBe('M110S')
-    expect(line()).toContain('Salen directo en «M110S», sin diálogo.')
+    expect(
+      root.querySelector('[data-etq-printer-line] p').textContent.trim(),
+    ).toBe('M110S')
     expect(button('Cambiar')).toBeTruthy()
   })
 
@@ -1278,7 +1281,8 @@ describe('Etiquetas › on a phone', () => {
     const caption = () =>
       root.querySelector('[data-etq-caption]').textContent.trim()
     expect(frame().getAttribute('srcdoc')).toContain('Producto de ejemplo')
-    expect(caption()).toContain('Producto de ejemplo')
+    // The sample shows itself: no caption under it.
+    expect(caption()).toBe('')
     search().dispatchEvent(new Event('focus'))
     type(search(), 'Funda')
     await vi.advanceTimersByTimeAsync(300)

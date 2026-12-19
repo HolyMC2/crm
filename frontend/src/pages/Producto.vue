@@ -633,28 +633,15 @@
                 <header
                   class="flex flex-wrap items-start gap-2 border-b border-outline-gray-1 px-4 py-3"
                 >
-                  <div class="min-w-0 flex-1">
-                    <h2 class="text-base font-semibold text-ink-gray-9">
-                      {{
-                        minimos
-                          ? __('Minimums by store', null, 'Productos')
-                          : __('Stock by store')
-                      }}
-                    </h2>
-                    <p
-                      v-if="minimos"
-                      class="mt-0.5 text-sm text-ink-gray-6"
-                      data-minimos-story
-                    >
-                      {{
-                        __(
-                          'How much each store should have. If it drops, I let you know once and take you to order.',
-                          null,
-                          'Productos',
-                        )
-                      }}
-                    </p>
-                  </div>
+                  <h2
+                    class="min-w-0 flex-1 text-base font-semibold text-ink-gray-9"
+                  >
+                    {{
+                      minimos
+                        ? __('Minimums by store', null, 'Productos')
+                        : __('Stock by store')
+                    }}
+                  </h2>
                   <span
                     v-if="
                       data.stock.readable &&
@@ -1509,7 +1496,9 @@
                     </dd>
                   </div>
                 </dl>
-                <p class="px-4 py-2 text-xs text-ink-gray-6">{{ costBasis }}</p>
+                <p v-if="costBasis" class="px-4 py-2 text-xs text-ink-gray-6">
+                  {{ costBasis }}
+                </p>
               </section>
 
               <section
@@ -2961,20 +2950,13 @@ const costFigures = computed(() => {
     },
   ]
 })
+// Why the margin reads «—»; a margin with figures needs no line.
 const costBasis = computed(() => {
   const cost = data.value?.cost
-  if (!cost) return ''
-  if (cost.margin === null || cost.margin === undefined)
-    return cost.basis_price_list
-      ? __('No margin: the cost is missing.')
-      : __('No margin: the cost or the price is missing.')
-  return cost.basis_cost === 'last_cost'
-    ? __('Margin over {0}, against the last purchase cost.', [
-        priceListLabel(cost.basis_price_list),
-      ])
-    : __('Margin over {0}, against the valuation.', [
-        priceListLabel(cost.basis_price_list),
-      ])
+  if (!cost || (cost.margin !== null && cost.margin !== undefined)) return ''
+  return cost.basis_price_list
+    ? __('No margin: the cost is missing.')
+    : __('No margin: the cost or the price is missing.')
 })
 // «Más datos»: supplier, units, lead time, weight, shelf life, end of life.
 const moreFacts = computed(() => {

@@ -94,10 +94,6 @@
           <h1 class="title-face text-3xl font-semibold text-ink-gray-9">
             {{ desktopTitle }}
           </h1>
-          <p class="text-sm text-ink-gray-6">
-            Lo que te costó cada producto contra lo que lo vendes. Cambia muchos
-            precios a la vez o confirma que siguen igual.
-          </p>
         </div>
         <AccionesMenu
           v-if="ready"
@@ -227,12 +223,6 @@
             />
             {{ priceListLabel(name) }}
           </button>
-          <span
-            v-if="!phone && canWrite"
-            class="ml-auto text-sm text-ink-gray-6"
-            data-precios-teclas
-            >Tab o Enter pasa al siguiente precio</span
-          >
         </div>
 
         <p

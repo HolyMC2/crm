@@ -6,13 +6,6 @@
       <PageHeader
         class="mx-auto max-w-xl !px-0"
         :title="__('New product', null, 'Productos')"
-        :subtitle="
-          __(
-            'Only what you need to sell it: name, group and price. Photos, labels and stock come next, on the product.',
-            null,
-            'Productos',
-          )
-        "
         :level="1"
       />
     </div>
@@ -106,9 +99,6 @@
               type="text"
               maxlength="40"
               :label="__('Barcode (optional)', null, 'Productos')"
-              :description="
-                __('If it is printed on the package.', null, 'Productos')
-              "
               :error="problems.barcode"
             />
           </div>

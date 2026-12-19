@@ -190,7 +190,6 @@
         <PageHeader
           v-if="!isPhone || returnTo"
           :title="isPhone ? '' : heading"
-          :subtitle="isPhone ? '' : subtitle"
           :level="1"
         >
           <template #actions>
@@ -221,7 +220,6 @@
             <RouterLink
               to="/productos/precios"
               class="inline-flex min-h-11 items-center gap-1.5 rounded-5 px-3 text-base text-ink-gray-8 hover:bg-surface-gray-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:min-h-8"
-              title="Revisa muchos precios contra lo que te costaron y cámbialos a la vez"
               data-productos-precios
             >
               <span class="lucide-percent h-4 w-4" aria-hidden="true" />
@@ -233,19 +231,6 @@
               v-if="altas"
               to="/productos/altas"
               class="inline-flex min-h-11 items-center gap-1.5 rounded-5 px-3 text-base text-ink-gray-8 hover:bg-surface-gray-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:min-h-8"
-              :title="
-                altas.decide
-                  ? __(
-                      'Pieces the team registered, to create or not',
-                      null,
-                      'Altas',
-                    )
-                  : __(
-                      'Register a piece that is not in the system',
-                      null,
-                      'Altas',
-                    )
-              "
               data-productos-altas
             >
               <span class="lucide-package-plus h-4 w-4" aria-hidden="true" />
@@ -259,7 +244,6 @@
             <RouterLink
               to="/productos/etiquetas"
               class="inline-flex min-h-11 items-center gap-1.5 rounded-5 px-3 text-base text-ink-gray-8 hover:bg-surface-gray-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:min-h-8"
-              title="Imprime etiquetas de precio y anaquel, y ve tus trabajos"
               data-productos-etiquetas
             >
               <span class="lucide-tag h-4 w-4" aria-hidden="true" />
@@ -270,9 +254,6 @@
               v-if="clavesSat"
               to="/productos/claves-sat"
               class="inline-flex min-h-11 items-center gap-1.5 rounded-5 px-3 text-base text-ink-gray-8 hover:bg-surface-gray-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:min-h-8"
-              :title="
-                __('The SAT key of each product group', null, 'Claves SAT')
-              "
               data-productos-claves-sat
             >
               <span class="lucide-receipt h-4 w-4" aria-hidden="true" />
@@ -283,13 +264,6 @@
               class="min-h-11 sm:min-h-8"
               variant="ghost"
               :label="__('Build a pack', null, 'Productos')"
-              :title="
-                __(
-                  'Images, PDF or a price message of this list, to send',
-                  null,
-                  'Productos',
-                )
-              "
               @click="packOpen = true"
             >
               <template #prefix>
@@ -613,34 +587,15 @@
         <!-- «Llegaron sin foto»: the walk over the list, and the owner's switch
              for asking after every receipt (Fotos de lo que llega). -->
         <section
-          v-if="arrivalView && !reason"
-          class="mx-4 mb-3 flex flex-col gap-3 rounded-7 bg-surface-gray-1 p-3 sm:mx-6"
+          v-if="
+            arrivalView &&
+            !reason &&
+            (arrival?.can_configure || (photoRun && walk.length))
+          "
+          class="mx-4 mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-7 bg-surface-gray-1 p-3 sm:mx-6"
           data-productos-llegada
         >
-          <div class="flex flex-wrap items-center gap-3">
-            <p class="min-w-0 flex-1 text-base text-ink-gray-8">
-              {{
-                __(
-                  'What came in during the last {0} days and still has no photo, newest first.',
-                  [arrival?.days || 30],
-                  'Fotos',
-                )
-              }}
-            </p>
-            <Button
-              v-if="photoRun && walk.length"
-              variant="solid"
-              class="min-h-11 sm:min-h-8"
-              :label="__('Take photos ({0})', [walk.length], 'Fotos')"
-              data-productos-tomar-fotos
-              @pointerenter="loadCameraSheet"
-              @click="shootAll"
-            />
-          </div>
-          <div
-            v-if="arrival?.can_configure"
-            class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-outline-gray-2 pt-3"
-          >
+          <template v-if="arrival?.can_configure">
             <label
               class="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-base text-ink-gray-9"
             >
@@ -652,12 +607,9 @@
                 data-productos-llegada-switch
                 @change="saveArrival({ enabled: $event.target.checked })"
               />
-              <span class="min-w-0">
-                {{ __('Ask for the photos of what arrives', null, 'Fotos') }}
-                <span class="block text-sm text-ink-gray-6">{{
-                  arrivalHelp
-                }}</span>
-              </span>
+              <span class="min-w-0">{{
+                __('Ask for the photos of what arrives', null, 'Fotos')
+              }}</span>
             </label>
             <FormControl
               v-if="arrival.enabled"
@@ -670,7 +622,16 @@
               data-productos-llegada-persona
               @update:model-value="(value) => saveArrival({ user: value })"
             />
-          </div>
+          </template>
+          <Button
+            v-if="photoRun && walk.length"
+            variant="solid"
+            class="ml-auto min-h-11 sm:min-h-8"
+            :label="__('Take photos ({0})', [walk.length], 'Fotos')"
+            data-productos-tomar-fotos
+            @pointerenter="loadCameraSheet"
+            @click="shootAll"
+          />
         </section>
         <div
           v-if="problem"
@@ -1363,25 +1324,6 @@ watch(
   },
   { immediate: true },
 )
-const arrivalHelp = computed(() => {
-  if (!arrival.value?.enabled)
-    return __(
-      'Off: nobody is asked; this list still shows them.',
-      null,
-      'Fotos',
-    )
-  return arrival.value.notify_label
-    ? __(
-        'After each receipt Muelle asks {0} for them, by the assistant and on Hoy.',
-        [arrival.value.notify_label],
-        'Fotos',
-      )
-    : __(
-        'After each receipt Muelle asks whoever received for them, by the assistant and on Hoy.',
-        null,
-        'Fotos',
-      )
-})
 const arrivalPeople = computed(() => {
   const choices = [
     { label: __('Whoever received', null, 'Fotos'), value: '' },
@@ -1591,43 +1533,6 @@ const heading = computed(() =>
   searching.value
     ? __('Results for “{0}”', [searching.value], 'Productos')
     : viewLabel(view.value),
-)
-const subtitle = computed(() =>
-  searching.value && view.value === 'todos'
-    ? __(
-        'Exact code first, then the closest match; variants under their product.',
-        null,
-        'Productos',
-      )
-    : {
-        todos: __(
-          'Every active product: on hand and selling first, variants under their product.',
-          null,
-          'Productos',
-        ),
-        'sin-precio': __('For sale but without a price in the store list.'),
-        'precio-revisar': __(
-          'Prices with dates, units or packs that need a decision.',
-        ),
-        faltan: __('Products with a minimum and nothing on hand in a store.'),
-        'bajo-minimo': __('Still on hand, but below the store minimum.'),
-        'sin-cajon': __(
-          'On hand but not filed in a bin of that store; biggest value first.',
-        ),
-        'sin-contar': __(
-          'On hand and not counted in {0} days (cycle count, bin count or stock adjustment); biggest value first.',
-          [state.value.days],
-        ),
-        negativo: __(
-          'The system says less than zero: something left without being recorded coming in.',
-        ),
-        'por-revisar': __(
-          'Counts with a difference waiting for review, and draft stock adjustments.',
-        ),
-        'conteos-abiertos': __(
-          'Counts asked of someone and not sent yet, oldest first.',
-        ),
-      }[view.value],
 )
 const emptyTitle = computed(() =>
   search.value ? __('No products match') : __('Nothing here'),

@@ -446,6 +446,9 @@ describe('Precios standalone', () => {
     expect(rows.view).toBe('costo')
     expect(text()).toMatch(/Costo cambió\s*1/)
     expect(text()).toContain('Pantalla Moto G15')
+    // The title, the views and the rows: no lede, no key hint.
+    expect(text()).not.toContain('Lo que te costó')
+    expect(text()).not.toContain('Tab o Enter')
   })
 })
 

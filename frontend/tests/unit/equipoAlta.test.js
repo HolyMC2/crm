@@ -684,6 +684,19 @@ describe('altas', () => {
       expect(state2.photos).toEqual([['ALTA-00001', 'etiqueta.jpg']])
       expect(root.querySelector('[data-alta-enviada]')).not.toBeNull()
     })
+
+    it('the kinds and the place read as their labels, no line under them', async () => {
+      const root = await mount('AltaNueva')
+      const kinds = [...root.querySelectorAll('fieldset label')].map((label) =>
+        label.textContent.trim(),
+      )
+      expect(kinds).toEqual([
+        'To sell',
+        'Used in the workshop',
+        'Tool or equipment',
+      ])
+      expect(root.textContent).not.toContain('Without a place')
+    })
   })
 
   describe('Altas por revisar', () => {
@@ -708,6 +721,8 @@ describe('altas', () => {
         root.querySelector(`[data-alta="${name}"] img`)?.getAttribute('src')
       expect(src('ALTA-1')).toBe('/private/files/ALTA-1-card.webp')
       expect(src('ALTA-2')).toBe('/private/files/ALTA-2.jpg')
+      // The cards follow the views: no sentence above them.
+      expect(root.textContent).not.toContain('The assistant proposes the name')
     })
   })
 

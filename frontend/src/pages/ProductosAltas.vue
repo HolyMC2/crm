@@ -38,15 +38,6 @@
           data-altas-vistas
           @update:model-value="setView"
         />
-        <p v-if="view === 'revisar'" class="text-base text-ink-gray-7">
-          {{
-            __(
-              'What the team found that is not in the system. The assistant proposes the name; you decide.',
-              null,
-              CTX,
-            )
-          }}
-        </p>
 
         <EmptyState
           v-if="loading && !rows.length"

@@ -37,17 +37,14 @@ export function tipos(t = plain) {
     {
       value: 'Para vender',
       label: t('To sell', null, CTX),
-      hint: t('It goes on the counter or online', null, CTX),
     },
     {
       value: 'Se usa en el taller',
       label: t('Used in the workshop', null, CTX),
-      hint: t('It is spent on repairs', null, CTX),
     },
     {
       value: 'Herramienta o equipo',
       label: t('Tool or equipment', null, CTX),
-      hint: t('It stays in the shop', null, CTX),
     },
   ]
 }

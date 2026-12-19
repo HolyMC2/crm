@@ -34,10 +34,6 @@
         <h1 class="title-face text-3xl font-semibold text-ink-gray-9">
           Etiquetas
         </h1>
-        <p class="text-sm text-ink-gray-6">
-          Precios, anaqueles, piezas con serie o lote: elige qué etiquetar,
-          diseña la etiqueta e imprime.
-        </p>
       </div>
       <Segmented
         v-if="boot && !bootState"
@@ -110,8 +106,8 @@
             :title="stageTitle"
             :empty="previewProblem || 'Elige una medida para ver la etiqueta.'"
           />
-          <!-- Room for two caption lines on a phone, so the sample's longer
-               line giving way to a product's never moves what is below. -->
+          <!-- Room for two caption lines on a phone, so the first product's
+               line never moves what is below the sample. -->
           <div
             class="flex items-baseline justify-between gap-3 px-1 text-sm leading-5"
           >
@@ -149,7 +145,7 @@
               data-etq-printer-line
             >
               <Icon icon="printer" class="mt-0.5 size-4 flex-none" />
-              <p class="min-w-0 flex-1">{{ printerText }}</p>
+              <p v-if="printerText" class="min-w-0 flex-1">{{ printerText }}</p>
               <button
                 type="button"
                 class="press -my-2 min-h-9 flex-none rounded-6 px-2 font-medium text-ink-gray-8 hover:bg-surface-gray-2"
@@ -687,18 +683,13 @@ const designMeta = computed(() => {
   const meta = boot.value?.design || {}
   return { ...meta, parts: meta.parts || boot.value?.fields || [] }
 })
+// Where the labels go: the chosen printer, or why it is skipped. With none
+// chosen the line is only «Elegir impresora».
 const printerText = computed(() => {
-  const size = currentLayout.value?.size
-  if (direct.value)
-    return `Salen directo en «${labelPrinter.value}», sin diálogo.`
+  if (direct.value) return labelPrinter.value
   if (labelPrinter.value)
     return 'Esta plantilla no dice su medida: sale con el diálogo de impresión.'
-  const base =
-    boot.value?.printer?.text ||
-    'Imprime con la impresora que elijas en el diálogo de impresión.'
-  return size
-    ? `${base} Si sale chica o en una hoja, elige papel de ${size}, escala 100 % y sin márgenes.`
-    : base
+  return ''
 })
 
 // The whole screen's guard: it says why and offers the way on.
@@ -1225,9 +1216,7 @@ const stageTitle = computed(() =>
     : 'Etiqueta de ejemplo',
 )
 const caption = computed(() => {
-  if (!previewHtml.value) return ''
-  if (!rows.value.length)
-    return 'Producto de ejemplo: así sale con lo que elegiste.'
+  if (!previewHtml.value || !rows.value.length) return ''
   if (stageView.value === 'todas') {
     const from = previewOffset.value
     const span =

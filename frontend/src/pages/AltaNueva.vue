@@ -223,15 +223,6 @@
                 </button>
               </li>
             </ul>
-            <p class="text-sm text-ink-gray-6">
-              {{
-                __(
-                  'Without a place it goes to your usual store; the drawer can be set later.',
-                  null,
-                  CTX,
-                )
-              }}
-            </p>
           </template>
         </div>
 
@@ -242,7 +233,7 @@
           <label
             v-for="tipo in tipoOptions"
             :key="tipo.value"
-            class="press flex min-h-14 cursor-pointer items-center gap-3 rounded-6 px-3"
+            class="press flex min-h-12 cursor-pointer items-center gap-3 rounded-6 px-3"
             :class="
               form.tipo === tipo.value
                 ? 'bg-surface-gray-3 ring-1 ring-outline-gray-4'
@@ -256,10 +247,9 @@
               :value="tipo.value"
               class="size-4"
             />
-            <span class="flex min-w-0 flex-col">
-              <span class="text-base text-ink-gray-9">{{ tipo.label }}</span>
-              <span class="text-sm text-ink-gray-6">{{ tipo.hint }}</span>
-            </span>
+            <span class="min-w-0 text-base text-ink-gray-9">{{
+              tipo.label
+            }}</span>
           </label>
         </fieldset>
 

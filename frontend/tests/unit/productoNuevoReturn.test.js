@@ -120,6 +120,13 @@ describe('a new product from Hoy', () => {
     expect(router.currentRoute.value.fullPath).toBe('/hoy')
   })
 
+  it('the form opens on its fields: no sentence under the title or the barcode', async () => {
+    await mount('/productos/nuevo')
+    expect(root.textContent).toContain('New product')
+    expect(root.textContent).not.toContain('Only what you need')
+    expect(root.textContent).not.toContain('printed on the package')
+  })
+
   it('without a return the product opens with its notice, as before', async () => {
     const router = await mount('/productos/nuevo')
     fill()

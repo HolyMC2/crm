@@ -11,22 +11,7 @@
       </h2>
       <span class="text-sm tabular-nums text-ink-gray-6">{{ countLabel }}</span>
     </header>
-    <p
-      class="m-4 flex items-start gap-3 rounded-6 border border-outline-gray-2 bg-surface-gray-1 p-3 text-sm text-ink-gray-7"
-    >
-      <LucideLayers
-        class="mt-0.5 h-4 w-4 shrink-0 text-ink-gray-5"
-        aria-hidden="true"
-      />
-      {{
-        __(
-          'This product is a template: each variant has its own code, stock and price. A variant without its own price sells at the template price.',
-          null,
-          'Productos',
-        )
-      }}
-    </p>
-    <div class="flex flex-wrap items-end gap-2 px-4 pb-3">
+    <div class="flex flex-wrap items-end gap-2 px-4 pb-3 pt-3">
       <label class="flex min-w-[12rem] flex-1 flex-col gap-1 text-xs">
         <span class="text-ink-gray-6">{{
           __('Search variants', null, 'Productos')
@@ -141,7 +126,6 @@ import {
   productosApi,
   variantsLabel,
 } from '@/composables/useProductos'
-import LucideLayers from '~icons/lucide/layers'
 
 // A template's variants: filter by attribute and search, open one. The
 // rows are list rows (photo, price, stock in the worker's stores), so a

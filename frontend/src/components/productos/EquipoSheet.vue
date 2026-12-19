@@ -11,10 +11,6 @@
     :dismissible="!saving"
   >
     <div class="space-y-5 pt-2" data-equipo-sheet>
-      <p class="text-sm text-ink-gray-7">
-        Para equipo que la tienda usa para trabajar. No se cobra: sale del
-        inventario y queda como activo de la tienda.
-      </p>
       <ChipGroup
         v-if="stores.length > 1"
         v-model="warehouse"

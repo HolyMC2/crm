@@ -312,6 +312,9 @@ describe('the SAT keys screen', () => {
     expect(el.querySelector('[data-claves-cobertura]').textContent).toContain(
       'of 51 products have their key',
     )
+    expect(
+      el.querySelector('[data-claves-cobertura]').textContent,
+    ).not.toContain('without a group')
     expect(el.querySelector('[data-fab]')).toBeNull()
     el.querySelector('[data-vista=""]').click()
     await settle()
@@ -326,6 +329,15 @@ describe('the SAT keys screen', () => {
     const empty = el.querySelector('[data-claves-grupo="Smartwatches"]')
     expect(empty.textContent).toContain('Nothing for sale yet')
     expect(empty.querySelector('[data-claves-cambiar]')).not.toBeNull()
+  })
+
+  it('products without a group join the coverage line, with no sentence of their own', async () => {
+    const el = await mount({ ...ANSWER, sin_grupo: 560 })
+    const line = el
+      .querySelector('[data-claves-cobertura]')
+      .textContent.replace(/\s+/g, ' ')
+      .trim()
+    expect(line).toBe('16 of 51 products have their key, 560 without a group')
   })
 
   it('applies the accepted suggestions with the key each group had', async () => {

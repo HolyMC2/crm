@@ -645,6 +645,10 @@ describe('dialogKeys', async () => {
       const input = document.activeElement
       expect(input?.tagName).toBe('INPUT')
       expect(input.closest('[role="dialog"]')).not.toBe(null)
+      // The price field opens the dialog: no sentence above it.
+      expect(input.closest('[role="dialog"]').textContent).not.toContain(
+        'Write the new price',
+      )
       input.value = '900'
       input.dispatchEvent(new Event('input', { bubbles: true }))
       await nextTick()
