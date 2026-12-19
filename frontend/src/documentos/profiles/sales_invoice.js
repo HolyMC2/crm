@@ -99,7 +99,6 @@ export default {
       key: 'cobranza',
       label: 'Cobranza',
       icon: 'lucide-hand-coins',
-      hint: 'Quién te debe, cuánto y desde cuándo',
       to: { path: '/cobranza' },
       app: 'cobranza',
     },

@@ -26,7 +26,6 @@ export default {
       key: 'decidir',
       label: 'Decidir',
       icon: 'lucide-layers',
-      hint: 'Lo de ventas que espera tu decisión',
       to: { path: '/decidir', query: { area: 'ventas' } },
     },
   ],

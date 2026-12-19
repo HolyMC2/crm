@@ -26,14 +26,8 @@
       </p>
 
       <!-- A record: one condition, a date for «si no … para el». -->
-      <section v-else-if="!isItem" aria-labelledby="avisame-when">
-        <h3
-          id="avisame-when"
-          class="px-4 pb-1 pt-2 text-sm font-medium text-ink-gray-7"
-        >
-          Te llega a Avisos. Al cliente no se le escribe.
-        </h3>
-        <ul role="radiogroup" aria-labelledby="avisame-when">
+      <section v-else-if="!isItem">
+        <ul role="radiogroup" aria-label="Cuándo te aviso">
           <li v-for="option in options" :key="option.key">
             <ListRow
               role="radio"
@@ -42,7 +36,7 @@
               :title="option.label"
               :subtitle="optionHint(option)"
               :selected="choice === option.key"
-              :class="option.active ? 'opacity-60' : ''"
+              :class="option.active ? ROW_OFF : ''"
               @click="choice = option.key"
             >
               <template #leading>
@@ -58,16 +52,13 @@
         >
           {{ optionsNote }}
         </p>
-        <div v-if="chosen?.needs_date" class="px-4 pt-2">
-          <FormControl
-            v-model="untilDate"
-            type="date"
-            label="Fecha límite"
-            placeholder="Elige la fecha"
-            class="[&_input]:min-h-12"
-            :min="today"
-          />
-        </div>
+        <DateField
+          v-if="chosen?.needs_date"
+          v-model="untilDate"
+          label="Fecha límite"
+          required
+          class="px-4 pt-2"
+        />
       </section>
 
       <!-- An item: a store, nothing to type. The aviso follows the store's
@@ -189,8 +180,9 @@
 </template>
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { Button, FormControl, toast } from 'frappe-ui'
-import { BottomSheet, ListRow } from '@/components/ui'
+import { Button, toast } from 'frappe-ui'
+import { BottomSheet, DateField, ListRow } from '@/components/ui'
+import { ROW_OFF } from '@/documentos/tools'
 import RadioDot from './RadioDot.vue'
 import { formatQty } from '@/utils/display'
 import {
@@ -202,7 +194,6 @@ import {
   misAvisos,
   quitarAviso,
   storeMinimum,
-  todayIso,
 } from './avisame'
 
 const open = defineModel('open', { type: Boolean, default: false })
@@ -228,7 +219,6 @@ const props = defineProps({
 // that store's «Mínimo».
 const emit = defineEmits(['changed', 'set-minimum'])
 
-const today = todayIso()
 const isItem = computed(() => props.doctype === 'Item')
 const loading = ref(false)
 const saving = ref(false)

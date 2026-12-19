@@ -2010,6 +2010,15 @@ describe('documentosTools', () => {
       })
       expect(k.indexOf('ajustes')).toBeLessThan(k.indexOf('duplicate'))
     })
+    it('a tool says what it does in its label, with no gloss under it', () => {
+      const tools = toolsFor(record(0), {
+        wide: true,
+        avisame: true,
+        camera: true,
+      })
+      expect(tools.length).toBeGreaterThan(10)
+      for (const t of tools) expect(t.hint ?? '', t.key).toBe('')
+    })
     it('every label is Spanish', () => {
       for (const t of toolsFor(record(2), { wide: true, avisame: true }))
         expect(t.label).not.toMatch(/\b(Assign|Print|Cancel|Delete|Share)\b/)

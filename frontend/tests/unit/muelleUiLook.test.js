@@ -33,6 +33,7 @@ import {
   StatusChip,
 } from '@/components/ui'
 import Link from '@/components/Controls/Link.vue'
+import { BTN, ROW_OFF } from '@/documentos/tools'
 import { useStubs } from './helpers/mockSwitch.js'
 
 vi.mock('frappe-ui', async (importOriginal) =>
@@ -911,6 +912,49 @@ describe('muelleUiLook', () => {
       }
       walk(src)
       expect(found).toEqual([])
+    })
+  })
+
+  describe('the documentos buttons (BTN) are the kit Button on a native control', () => {
+    it('every look presses, the tonal one on the secondary container, a disabled one in the kit’s inks', () => {
+      for (const [look, recipe] of Object.entries(BTN)) {
+        const names = recipe.split(' ')
+        expect(names, look).toContain('press')
+        expect(names, look).toContain('rounded-full')
+        // the state layer is the only hover; a disabled one is never faded
+        expect(recipe, look).not.toMatch(/hover:|active:bg-|opacity/)
+        expect(names, look).toContain('disabled:text-ink-gray-5')
+      }
+      expect(BTN.filled).toContain('bg-surface-gray-10')
+      expect(BTN.tonal.split(' ')).toEqual(
+        expect.arrayContaining([
+          'bg-[var(--muelle-secondary-container)]',
+          'text-[var(--muelle-on-secondary-container)]',
+          'disabled:bg-surface-gray-2',
+        ]),
+      )
+      expect(BTN.tonal.split(' ')).not.toContain('bg-surface-gray-2')
+    })
+
+    it('a list row that is off takes the disabled ink on its name and disc, not a fade', async () => {
+      await mount(ListRow, {
+        title: 'Seleccionar varios',
+        subtitle: 'La lista está vacía.',
+        icon: 'lucide-square-check-big',
+        class: ROW_OFF,
+        'aria-disabled': 'true',
+        onClick: () => {},
+      })
+      const row = one('[data-ui-list-row]')
+      expect(classes(row)).toEqual(
+        expect.arrayContaining([
+          '[&>[aria-hidden]]:text-ink-gray-5',
+          '[&_[data-ui-list-row-title]]:text-ink-gray-5',
+        ]),
+      )
+      expect(classes(row).some((name) => name.startsWith('opacity'))).toBe(
+        false,
+      )
     })
   })
 

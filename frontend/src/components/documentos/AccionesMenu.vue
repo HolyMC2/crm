@@ -78,7 +78,7 @@ const props = defineProps({
 const emit = defineEmits(['pick'])
 
 const BOLT =
-  'press flex size-12 flex-none items-center justify-center rounded-full text-ink-gray-7 active:bg-surface-gray-2 [@media(hover:hover)]:hover:bg-surface-gray-2'
+  'press flex size-12 flex-none items-center justify-center rounded-full text-ink-gray-7'
 
 const openState = ref(false)
 // The sheet mounts on its first open.

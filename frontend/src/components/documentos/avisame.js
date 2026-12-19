@@ -56,12 +56,6 @@ export function errorText(
   return sentenceOf(failure, fallback)
 }
 
-/** Today in the browser as YYYY-MM-DD (a date input's min). */
-export function todayIso(now = new Date()) {
-  const pad = (value) => String(value).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-}
-
 /** A store's minimum (its ERPNext reorder level); 0 when it has none. */
 export function storeMinimum(row) {
   const level = Number(row?.reorder_level)

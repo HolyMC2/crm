@@ -162,8 +162,12 @@ vi.mock('@/components/ui', async (importOriginal) =>
         const { h } = await import('vue')
         const ListRow = (await vi.importActual('@/components/ui/ListRow.vue'))
           .default
+        const DateField = (
+          await vi.importActual('@/components/ui/DateField.vue')
+        ).default
         return {
           ListRow,
+          DateField,
           BottomSheet: {
             props: ['open', 'title', 'subtitle'],
             setup:
@@ -757,14 +761,26 @@ describe('avisame', () => {
         'Si no se paga para el…Eliges la fecha límite',
       ])
       expect(radios[0].disabled).toBe(true)
+      // Asked already: the kit's disabled ink on its name, never a fade.
+      expect(radios[0].className).toContain('text-ink-gray-5')
+      expect(radios[0].className).not.toMatch(/opacity-/)
       expect(radios[1].getAttribute('aria-checked')).toBe('true')
       expect(root.textContent).toContain('Tus avisos')
+      // The conditions read alone: no sentence over them.
+      expect(
+        root.querySelector('[role="radiogroup"]').getAttribute('aria-label'),
+      ).toBe('Cuándo te aviso')
+      expect(root.textContent).not.toContain('Te llega a Avisos')
 
       const save = button('Avísame')
       expect(save.disabled).toBe(true) // no date yet
-      const date = root.querySelector('[data-label="Fecha límite"]')
-      date.value = '2026-10-20'
+      // The kit's es-MX date: typed day/month/year (or a chip), never FormControl.
+      const date = root.querySelector(
+        '[data-ui-date-field] input[aria-label="Fecha límite"]',
+      )
+      date.value = '20/10/2026'
       date.dispatchEvent(new Event('input'))
+      date.dispatchEvent(new Event('change'))
       await flush()
       expect(button('Avísame').disabled).toBe(false)
       button('Avísame').click()
@@ -819,7 +835,7 @@ describe('avisame', () => {
       expect(root.querySelector('[data-avisame-done]').textContent.trim()).toBe(
         'Esta factura ya está pagada.',
       )
-      expect(root.textContent).not.toContain('Te llega a Avisos')
+      expect(root.querySelector('[role="radiogroup"]')).toBeNull()
       expect(root.querySelectorAll('[role="radio"]')).toHaveLength(0)
       expect(button('Avísame').disabled).toBe(true)
     })
@@ -835,7 +851,7 @@ describe('avisame', () => {
       const bound = mount({ doctype: 'Sales Order', name: 'SAL-ORD-1' })
       bound.open = true
       await flush()
-      expect(root.textContent).toContain('Te llega a Avisos')
+      expect(root.querySelectorAll('[role="radio"]')).toHaveLength(1)
       expect(root.querySelector('[data-avisame-done]').textContent.trim()).toBe(
         'Esta orden ya está facturada.',
       )

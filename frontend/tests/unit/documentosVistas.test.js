@@ -291,6 +291,45 @@ describe('documentosAcciones', () => {
       expect(labels(lista)).toContain('Quitar filtros')
     })
 
+    it('says a row in its label: a second line only for a state', () => {
+      const groups = listActionsFor(
+        { ...stockEntry, sorts: salesInvoice.sorts },
+        {
+          createTo: { path: '/inventario/entradas/nuevo' },
+          modules: { inventario: ON },
+          rows: 3,
+          sort: 'due_date asc',
+          vistas: true,
+          exportar: true,
+          importar: true,
+          hasFilters: true,
+        },
+      )
+      const lines = Object.fromEntries(
+        groups.flatMap((g) => g.items).map((item) => [item.key, item.hint]),
+      )
+      expect(lines).toEqual({
+        'crear:entrada': '',
+        'crear:salida': '',
+        'crear:traspaso': '',
+        movimientos: '',
+        ordenar: 'Vencen primero',
+        vistas: '',
+        exportar: '',
+        importar: '',
+        seleccionar: '',
+        limpiar: '',
+      })
+      const [lista] = listActionsFor(genericProfile, {
+        rows: 1,
+        vistas: true,
+        saved: 2,
+      })
+      expect(lista.items.find((i) => i.key === 'vistas').hint).toBe(
+        '2 guardadas',
+      )
+    })
+
     it('opens each kind of stock entry with its type picked, only for who may create', () => {
       const createTo = { path: '/inventario/entradas/nuevo' }
       const groups = listActionsFor(stockEntry, {
@@ -305,9 +344,7 @@ describe('documentosAcciones', () => {
         path: '/inventario/entradas/nuevo',
         query: { stock_entry_type: 'Material Transfer' },
       })
-      expect(labels(group(groups, 'atajos'))).toEqual([
-        'Movimientos por producto',
-      ])
+      expect(labels(group(groups, 'atajos'))).toEqual(['Movimientos'])
 
       const reader = listActionsFor(stockEntry, { modules: {}, rows: 1 })
       expect(reader.map((g) => g.key)).toEqual(['lista'])
@@ -423,6 +460,36 @@ describe('documentosAcciones', () => {
       expect(router.currentRoute.value.fullPath).toBe(
         '/inventario/entradas/nuevo?stock_entry_type=Material+Transfer',
       )
+    })
+
+    it('reads as rows in words: no group headings, no glosses, a hairline between groups', async () => {
+      setWidth(400)
+      await mount('/inventario/entradas')
+      await openAcciones()
+      const panel = document.querySelector('[data-testid="acciones"]')
+      const groups = panel.querySelectorAll('[data-acciones-group]')
+      expect([...groups].map((g) => g.dataset.accionesGroup)).toEqual([
+        'crear',
+        'atajos',
+        'lista',
+      ])
+      // The titles name the groups for readers; nothing on screen says them.
+      expect(groups[2].getAttribute('aria-label')).toBe('Esta lista')
+      for (const heading of ['Crear', 'Ir a', 'Esta lista'])
+        expect(
+          [...panel.querySelectorAll('p, h2, h3')].map((el) =>
+            el.textContent.trim(),
+          ),
+        ).not.toContain(heading)
+      expect(panel.querySelectorAll('hr')).toHaveLength(2)
+      expect(accion('crear:entrada').getAttribute('title')).toBeNull()
+      const line = (key) =>
+        accion(key).querySelectorAll('[data-ui-list-row-title] ~ span').length
+      expect(accion('movimientos').textContent.trim()).toBe('Movimientos')
+      expect(line('movimientos')).toBe(0)
+      expect(line('seleccionar')).toBe(0)
+      // Ordenar keeps its state: the sort the list is in.
+      expect(line('ordenar')).toBe(1)
     })
 
     it('sorts from the dropdown and starts selecting from the menu', async () => {

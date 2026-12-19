@@ -3,7 +3,9 @@ import { tenantLocale } from '@/utils/tenantFormat'
 // The «⋯» tools of a record (Shell SPEC §6 DD5): which tools show, in what
 // order, and why one is off. Pure, so the sheet stays a thin view and tests
 // can read the rules. Permissions come from the server (`record.actions`,
-// Frappe permissions and docstatus); a refused tool keeps its reason.
+// Frappe permissions and docstatus); a refused tool keeps its reason. A label
+// says what the tool does: a row's second line (`hint`) is only a state or the
+// reason it is off, never a gloss.
 
 /** The tools sheet entries for a record, in order. */
 export function toolsFor(
@@ -23,7 +25,6 @@ export function toolsFor(
       allowed: action ? !!action.allowed : true,
       reason: action && !action.allowed ? action.reason || '' : '',
       danger: !!opts.danger,
-      hint: opts.hint || '',
     }
   }
   const out = [
@@ -31,19 +32,13 @@ export function toolsFor(
     tool('comment', 'Comentar', 'lucide-message-square', {
       action: 'comment',
     }),
-    tool('tag', 'Etiquetar', 'lucide-tag', {
-      hint: 'Para encontrarlo y agruparlo después',
-    }),
+    tool('tag', 'Etiquetar', 'lucide-tag'),
     tool('attach', 'Adjuntar', 'lucide-paperclip', { action: 'attach' }),
     ...(camera
       ? [tool('camera', 'Tomar foto', 'lucide-camera', { action: 'attach' })]
       : []),
-    tool('share', 'Compartir', 'lucide-square-arrow-out-up-right', {
-      hint: 'Manda el PDF o el enlace',
-    }),
-    tool('team', 'Compartir con tu equipo', 'lucide-users', {
-      hint: 'Ábreselo a alguien que aún no lo ve',
-    }),
+    tool('share', 'Compartir', 'lucide-square-arrow-out-up-right'),
+    tool('team', 'Compartir con tu equipo', 'lucide-users'),
     tool('print', 'Imprimir o PDF', 'lucide-file-text', { action: 'print' }),
   ]
   if (avisame) out.push(tool('avisame', 'Avísame…', 'lucide-bell-ring'))
@@ -195,17 +190,24 @@ export function confirmCopy(
   return null
 }
 
-// Button styles of the documentos sheets (Material 3: one filled action, tonal
-// and text for the rest; 48px targets).
+// Button styles of the documentos sheets, on native buttons and links: the
+// kit Button's looks (components/ui/Button.vue) at 48 px targets. One filled
+// action, the rest tonal (the secondary container) or text; every variant
+// presses, and a disabled one takes the kit's disabled inks instead of a fade.
+const PILL =
+  'press inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 text-base-medium transition-colors'
+const OFF = 'disabled:bg-surface-gray-2 disabled:text-ink-gray-5'
 export const BTN = Object.freeze({
-  filled:
-    'inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-surface-gray-10 px-5 text-base-medium text-ink-base hover:bg-surface-gray-9 disabled:opacity-50',
-  danger:
-    'inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-surface-red-7 px-5 text-base-medium text-white hover:opacity-80 disabled:opacity-50',
-  tonal:
-    'inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-surface-gray-2 px-5 text-base-medium text-ink-gray-9 hover:bg-surface-gray-3 disabled:opacity-50',
-  text: 'inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-4 text-base-medium text-ink-gray-8 hover:bg-surface-gray-2 disabled:opacity-50',
+  filled: `${PILL} bg-surface-gray-10 text-ink-base ${OFF}`,
+  danger: `${PILL} bg-surface-red-7 text-ink-base dark:text-ink-red-9 ${OFF}`,
+  tonal: `${PILL} bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)] ${OFF}`,
+  text: 'press inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-4 text-base-medium text-ink-gray-8 transition-colors disabled:text-ink-gray-5',
 })
+
+// A list row (ListRow) that is off: the kit's disabled ink on its name and
+// its leading disc, never a fade; its reason keeps the secondary ink.
+export const ROW_OFF =
+  '[&>[aria-hidden]]:text-ink-gray-5 [&_[data-ui-list-row-title]]:text-ink-gray-5'
 
 /** Copy text; true when it worked (clipboard API, then a hidden textarea). */
 export async function copyText(text) {

@@ -2,16 +2,20 @@
 // list as a whole, for every doctype. Pure like tools.js: the page renders the
 // groups and runs what comes back.
 //
-// A group is { key, title, items, tiles? }. An item is
+// A group is { key, title, items, tiles? }; the title names the group for
+// readers only (a hairline parts the groups on screen). An item is
 //   { key, label, icon, hint, allowed, reason, to?, href?, options? }
-// with `to` a route the item opens, `href` another app's page the menu loads in
-// this tab, `options` a dropdown that unfolds in place ({ value, label,
-// selected }), and none of them a command the page runs by key.
+// with `hint` the row's second line, and only for a state (the current sort,
+// the saved views): the label says what happens, so no gloss; a row that is
+// off shows its `reason` instead. `to` is a route the item opens, `href`
+// another app's page the menu loads in this tab, `options` a dropdown that
+// unfolds in place ({ value, label, selected }), and none of them a command
+// the page runs by key.
 //
 // A profile adds its own:
-//   createOptions(ctx) → [{ key, label, icon, hint, query }]: kinds of new
+//   createOptions(ctx) → [{ key, label, icon, query }]: kinds of new
 //     document, opened as `/nuevo?<query>` (documentos/form.js prefillFromQuery).
-//   listActions(ctx) → [{ key, label, icon, hint, to, app? }]: anything else;
+//   listActions(ctx) → [{ key, label, icon, to, app? }]: anything else;
 //     an item with `app` shows only while that shell module is on.
 
 const ok = (item) => ({ allowed: true, reason: '', hint: '', ...item })
@@ -23,7 +27,6 @@ function createGroup(profile, ctx) {
       key: `crear:${option.key}`,
       label: option.label,
       icon: option.icon,
-      hint: option.hint || '',
       to: { path: ctx.createTo.path, query: { ...(option.query || {}) } },
     }),
   )
@@ -70,7 +73,7 @@ function listGroup(profile, ctx) {
           ? ctx.saved === 1
             ? '1 guardada'
             : `${ctx.saved} guardadas`
-          : 'Guarda estos filtros con un nombre',
+          : '',
       }),
     )
   if (ctx.exportar)
@@ -79,7 +82,6 @@ function listGroup(profile, ctx) {
         key: 'exportar',
         label: 'Exportar a Excel',
         icon: 'lucide-download',
-        hint: 'La lista como la ves, con sus filtros y su búsqueda',
         allowed: ctx.rows > 0,
         reason: 'La lista está vacía. Quita un filtro para exportar.',
       }),
@@ -90,24 +92,23 @@ function listGroup(profile, ctx) {
         key: 'importar',
         label: 'Importar desde una hoja',
         icon: 'lucide-upload',
-        hint: 'Registros nuevos o cambios desde tu Excel, con prueba antes',
       }),
     )
-  items.push({
-    key: 'seleccionar',
-    label: 'Seleccionar varios',
-    icon: 'lucide-square-check-big',
-    hint: 'Asignar, etiquetar, imprimir o exportar a la vez',
-    allowed: ctx.rows > 0,
-    reason: 'La lista está vacía. Quita un filtro o crea un documento.',
-  })
+  items.push(
+    ok({
+      key: 'seleccionar',
+      label: 'Seleccionar varios',
+      icon: 'lucide-square-check-big',
+      allowed: ctx.rows > 0,
+      reason: 'La lista está vacía. Quita un filtro o crea un documento.',
+    }),
+  )
   if (ctx.hasFilters)
     items.push(
       ok({
         key: 'limpiar',
         label: 'Quitar filtros',
         icon: 'lucide-x',
-        hint: 'Vuelve a la lista como abre',
       }),
     )
   return { key: 'lista', title: 'Esta lista', items }
@@ -153,7 +154,6 @@ export function recordActionsFor({ steps = [], canEdit = false, tools = [] }) {
         key: 'editar',
         label: 'Editar',
         icon: 'lucide-pencil',
-        hint: 'Cambia el borrador',
       }),
     )
   const follow = FOLLOW_UP.map((key) => tools.find((t) => t.key === key))

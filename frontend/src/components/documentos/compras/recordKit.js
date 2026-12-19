@@ -37,7 +37,7 @@ const AJUSTES = import.meta.glob('../../ajustes/ajustes.js')
 const PENDIENTES = import.meta.glob('../../pendientes/RecordPendientes.vue')
 const ASSISTANT = import.meta.glob('../../assistant/useAssistant.js')
 
-/** `doctype`: the record's doctype; `name`: a getter of its name; `title`: a getter of the party or name the worker reads; `changed`: what to run after a tool changed the document (the page reloads its own payload); `modified`: a getter of the page's own `modified`, so the kit follows the page's saves; `pageTools`: a getter of the page's own tools for «⋯» (toolsFor entries: { key, label, icon, allowed, reason, hint }), run by `onPageTool(key)`. */
+/** `doctype`: the record's doctype; `name`: a getter of its name; `title`: a getter of the party or name the worker reads; `changed`: what to run after a tool changed the document (the page reloads its own payload); `modified`: a getter of the page's own `modified`, so the kit follows the page's saves; `pageTools`: a getter of the page's own tools for «⋯» (toolsFor entries: { key, label, icon, allowed, reason, hint? }: `hint` only for a state), run by `onPageTool(key)`. */
 export function useRecordKit(
   doctype,
   { name, title, changed, modified, pageTools, onPageTool } = {},
@@ -93,7 +93,6 @@ export function useRecordKit(
         label: 'Ficha completa',
         icon: 'lucide-sliders-horizontal',
         allowed: true,
-        hint: 'Cada campo con lo que hace',
       })
     if (Object.keys(PENDIENTES).length)
       out.push({
@@ -101,7 +100,6 @@ export function useRecordKit(
         label: 'Nuevo pendiente',
         icon: 'lucide-circle-check',
         allowed: true,
-        hint: 'Queda ligado a este documento',
       })
     if (assistant.value?.assistantEnabled?.value)
       out.push({
@@ -119,7 +117,6 @@ export function useRecordKit(
         icon: 'lucide-mail',
         allowed: !!email.allowed,
         reason: email.reason || '',
-        hint: 'Con el PDF y una plantilla',
       })
     return out
   })

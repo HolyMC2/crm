@@ -67,7 +67,7 @@
         <button
           v-if="pane"
           type="button"
-          class="flex size-12 flex-none items-center justify-center rounded-full text-ink-gray-7 hover:bg-surface-gray-2"
+          class="press flex size-12 flex-none items-center justify-center rounded-full text-ink-gray-7"
           aria-label="Cerrar documento (Esc)"
           @click="close"
         >
@@ -646,7 +646,6 @@ const extraTools = computed(() => {
       label: 'Ficha completa',
       icon: 'lucide-sliders-horizontal',
       allowed: true,
-      hint: 'Cada campo con lo que hace',
     })
   if (recordPendientes)
     out.push({
@@ -654,7 +653,6 @@ const extraTools = computed(() => {
       label: 'Nuevo pendiente',
       icon: 'lucide-circle-check',
       allowed: true,
-      hint: 'Queda ligado a este documento',
     })
   if (assistantEnabled.value)
     out.push({
@@ -677,7 +675,6 @@ const extraTools = computed(() => {
       label: 'Imprimir etiquetas',
       icon: 'lucide-tag',
       allowed: true,
-      hint: 'Una por pieza de este documento',
     })
   // Prices of what this document moved (Precios): what it cost against what
   // it sells for, and the change in place for all of them at once.
@@ -687,7 +684,6 @@ const extraTools = computed(() => {
       label: 'Revisar precios',
       icon: 'lucide-percent',
       allowed: true,
-      hint: 'Lo que costó contra lo que lo vendes',
     })
   const actions = record.value?.actions || {}
   if (actions.email)
@@ -697,7 +693,6 @@ const extraTools = computed(() => {
       icon: 'lucide-mail',
       allowed: !!actions.email.allowed,
       reason: actions.email.reason || '',
-      hint: 'Con el PDF y una plantilla',
     })
   // «Repetir cada…» shows when it can run, and on a confirmed document with
   // the reason (the owner can allow it); drafts do not list it.
@@ -713,7 +708,7 @@ const extraTools = computed(() => {
       label: 'Repetir cada…',
       icon: 'lucide-refresh-cw',
       allowed: true,
-      hint: repeat.allowed ? 'Se crea una copia sola' : repeat.reason || '',
+      hint: repeat.allowed ? '' : repeat.reason || '',
     })
   return out
 })

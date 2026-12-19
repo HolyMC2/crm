@@ -55,7 +55,7 @@
           v-for="v in facet.values"
           :key="v.value"
           type="button"
-          class="press flex min-h-11 w-full items-center gap-3 rounded-md text-left hover:bg-surface-gray-1"
+          class="press flex min-h-11 w-full items-center gap-3 rounded-md text-left"
           :aria-pressed="String(v.value === facet.selected)"
           :data-facet-value="v.value"
           @click="

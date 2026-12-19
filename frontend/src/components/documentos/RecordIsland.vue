@@ -45,7 +45,7 @@
       <button
         v-if="showMail"
         type="button"
-        :class="[ICON, mail.allowed ? '' : 'opacity-50']"
+        :class="mail.allowed ? ICON : ICON_OFF"
         :aria-label="mail.allowed ? `Correo a ${who}` : 'Correo'"
         :title="mail.allowed ? reach.email || 'Enviar por correo' : mail.reason"
         :aria-disabled="mail.allowed ? undefined : 'true'"
@@ -68,7 +68,7 @@
     />
     <button
       type="button"
-      class="press flex size-12 flex-none items-center justify-center rounded-full text-ink-gray-7 active:bg-surface-gray-2 [@media(hover:hover)]:hover:bg-surface-gray-2"
+      class="press flex size-12 flex-none items-center justify-center rounded-full text-ink-gray-7"
       aria-label="Herramientas"
       title="Herramientas"
       aria-keyshortcuts="."
@@ -105,8 +105,11 @@ const props = defineProps({
 })
 const emit = defineEmits(['message', 'mail', 'pick', 'tools'])
 
-const ICON =
-  'press flex size-10 flex-none items-center justify-center rounded-full text-ink-gray-7 active:bg-surface-gray-3 [@media(hover:hover)]:hover:bg-surface-gray-3'
+const ICON_SHAPE =
+  'press flex size-10 flex-none items-center justify-center rounded-full'
+const ICON = `${ICON_SHAPE} text-ink-gray-7`
+// Mail the worker cannot send from here: the kit's disabled ink, never a fade.
+const ICON_OFF = `${ICON_SHAPE} text-ink-gray-5`
 
 const digits = computed(() =>
   String(props.reach?.phone || '').replace(/[^+\d]/g, ''),

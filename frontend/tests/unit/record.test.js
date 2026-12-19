@@ -782,12 +782,7 @@ describe('recordIsland', () => {
         tools: [
           { key: 'assign', label: 'Asignar', allowed: true },
           { key: 'avisame', label: 'Avísame…', allowed: true },
-          {
-            key: 'repetir',
-            label: 'Repetir cada…',
-            allowed: true,
-            hint: 'Se crea una copia sola',
-          },
+          { key: 'repetir', label: 'Repetir cada…', allowed: true },
           { key: 'pendiente', label: 'Nuevo pendiente', allowed: true },
         ],
       })
@@ -1020,8 +1015,55 @@ describe('recordIsland', () => {
       expect(reach('mail').getAttribute('title')).toBe(
         'Guarda el borrador primero.',
       )
+      // The kit's disabled ink, never a fade.
+      expect(reach('mail').className).toContain('text-ink-gray-5')
+      expect(reach('mail').className).not.toMatch(/opacity-/)
       reach('mail').click()
       expect(events).toEqual(['mail'])
+    })
+
+    it('presses with the state layer alone: no fill of its own under the pointer', () => {
+      mount({
+        reach: { phone: '6671002000', email: 'ana@example.com' },
+        mail: { allowed: true },
+        groups: recordActionsFor({ steps: [{ label: 'Confirmar' }] }),
+      })
+      const controls = root.querySelectorAll('.press')
+      expect(controls.length).toBeGreaterThanOrEqual(5)
+      for (const control of controls)
+        expect(control.className).not.toMatch(/(hover|active):bg-/)
+    })
+
+    it('the bolt lists steps and follow-ups as rows: no headings, a hairline between, a refused one says why', async () => {
+      mount({
+        reach: {},
+        groups: recordActionsFor({
+          steps: [{ label: 'Confirmar' }, { label: 'Facturar' }],
+          canEdit: true,
+          tools: [
+            { key: 'pendiente', label: 'Nuevo pendiente', allowed: true },
+            {
+              key: 'avisame',
+              label: 'Avísame…',
+              allowed: false,
+              reason: 'Sin permiso para avisos.',
+            },
+          ],
+        }),
+      })
+      runRecordAction('acciones')
+      await nextTick()
+      const pop = root.querySelector('[role="dialog"][aria-label="Acciones"]')
+      expect(pop.textContent).not.toContain('Siguiente paso')
+      expect(pop.textContent).not.toContain('Dar seguimiento')
+      expect(pop.querySelectorAll('hr')).toHaveLength(1)
+      const row = (key) => pop.querySelector(`[data-accion="${key}"]`)
+      expect(row('editar').textContent.trim()).toBe('Editar')
+      const off = row('avisame')
+      expect(off.getAttribute('aria-disabled')).toBe('true')
+      expect(off.textContent).toContain('Sin permiso para avisos.')
+      expect(off.className).toContain('text-ink-gray-5')
+      expect(off.className).not.toMatch(/opacity-/)
     })
   })
 
