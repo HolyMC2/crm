@@ -723,6 +723,14 @@ describe('Bandeja queue: groups over the conversations', () => {
       clearedByName('karla@x.com', { full_name: 'Karla Martínez López' }),
     ).toBe('Karla M.')
     expect(clearedByName('aaron@x.com', { full_name: 'Aarón' })).toBe('Aarón')
+    expect(
+      clearedByName('asistente@x.com', {
+        full_name: 'Asistente para clientes',
+      }),
+    ).toBe('Asistente')
+    expect(clearedByName('angel@x.com', { full_name: 'Ángel Úrsulo' })).toBe(
+      'Ángel Ú.',
+    )
     expect(clearedByName('trgc111409@x.com', { full_name: 'trgc111409' })).toBe(
       '',
     )
