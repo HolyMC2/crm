@@ -121,7 +121,7 @@
               variant="subtle"
               :label="proposed(item.ticket) ? 'Aprobar' : 'Registrar'"
               :data-ticket-registrar="item.ticket.name"
-              @click="book([item.ticket])"
+              @click="answer([item.ticket])"
             />
           </div>
         </div>
@@ -138,7 +138,7 @@
           : `Registrar los ${quick.length} con su cuenta`
       "
       data-tickets-todos
-      @click="book(quick)"
+      @click="answer(quick)"
     />
 
     <div
@@ -309,7 +309,8 @@
       :problem="sheet.problem"
       :data="data"
       :names="names"
-      @done="sheetDone"
+      :again="sheet.again"
+      @save="sheetSave"
       @retake="photo"
     />
     <TicketsAjustesSheet
@@ -327,12 +328,13 @@ import {
   computed,
   defineAsyncComponent,
   inject,
+  onBeforeUnmount,
   reactive,
   ref,
   watch,
 } from 'vue'
 import { useRoute } from 'vue-router'
-import { Button } from 'frappe-ui'
+import { Button, toast } from 'frappe-ui'
 import HechoPorExplicar from '@/components/dinero/HechoPorExplicar.vue'
 import { errorText, money } from '@/components/bancos/bancos'
 import { blobBase64 } from '@/components/captura/scanApi'
@@ -385,9 +387,12 @@ const problems = reactive({})
 const back = reactive(new Map())
 // an undone «solo» ticket stays in its list, saving, until the read that moves it
 const undoing = reactive(new Set())
-// a booking whose answer never came: name → {entry, problem, after}. Its receipt
-// stays saving until a read from after its write says what the books kept.
+// an answer whose reply never came: name → {entry, problem, after, from, ticket, retry}.
+// Its receipt stays saving until a read from after its write says what the books kept.
 const unsure = new Map()
+// a sheet's answer the books refused: name → {form, aside, problem}, so the sheet
+// opens again on what was typed until the next answer for that ticket
+const again = new Map()
 const offer = ref(null)
 const settingsOpen = ref(false)
 const settingsMounted = ref(false)
@@ -397,6 +402,7 @@ const sheet = reactive({
   ticket: null,
   reading: false,
   problem: '',
+  again: null,
 })
 let seq = 0
 
@@ -470,9 +476,13 @@ watch(
     back.clear()
     undoing.clear()
     unsure.clear()
+    again.clear()
     offer.value = null
   },
 )
+// The page left: an answer still on its way paints nothing here (a sheet's refusal
+// says so in a toast).
+onBeforeUnmount(() => scope++)
 
 // A put-back ticket the page lists again, and an undone «solo» the page moved,
 // need nothing more from here.
@@ -482,14 +492,14 @@ watch(tickets, (now) => {
     if (listed.has(name) || painted.value >= b.until) back.delete(name)
   const alone = new Set(solos.value.map((t) => t.name))
   for (const name of undoing) if (!alone.has(name)) undoing.delete(name)
-  // a booking with no answer: still waiting means it was not kept, gone means booked
+  // an answer with no reply: still in the list it was in means it was not kept, gone means kept
   for (const [name, u] of unsure) {
     if (painted.value < u.after) continue
     unsure.delete(name)
     writes.show(name)
-    if (listed.has(name)) {
+    if ((now?.[u.from] || []).some((t) => t.name === name)) {
       dropHecho(u.entry)
-      problems[name] = u.problem
+      comeBack(u.ticket, u.problem, u.retry)
     } else u.entry.pending = false
   }
 })
@@ -519,13 +529,16 @@ watch(
   { immediate: true },
 )
 
+// A ticket still saving opens nothing: its receipt holds its place.
 function openTicket(t) {
+  if (writes.pending.has(t.name)) return
   Object.assign(sheet, {
     mounted: true,
     open: true,
     ticket: t,
     reading: false,
     problem: '',
+    again: again.get(t.name) || null,
   })
 }
 
@@ -598,72 +611,181 @@ function offerFrom(out) {
     : offer.value
 }
 
-// One tap books the tickets with their store's answer: each receipt takes its
-// ticket's place at once (still saving, no undo yet), the write waits its turn
-// in the page's queue, and a refusal brings the ticket back with the reason.
-function book(list) {
+// A tap answers tickets, from their row (booked with their store's answer: the
+// defaults) or from the sheet: each receipt takes its ticket's place at once (still
+// saving, no undo yet), the write waits its turn in the page's queue, and a refusal
+// brings the ticket back with the reason. `how`: the answer (kind) and its call
+// (method, args), the ticket as its receipt shows it (shown), what follows in the
+// same task once the books kept it (then) and, from the sheet, the sheet to open
+// again as typed when they refuse it (retry).
+function answer(list, how = {}) {
+  const {
+    kind = 'registrado',
+    method = 'registrar',
+    args = (fresh) => ({ tickets: fresh.map((t) => ({ ticket: t.name })) }),
+    shown = booked,
+    then = null,
+    retry = null,
+  } = how
   const fresh = list.filter((t) => t?.name && !writes.pending.has(t.name))
   if (!fresh.length) return
   const entries = new Map()
+  // the list each ticket waits in: still there after a lost reply means not kept
+  const from = new Map()
   for (const t of fresh) {
     delete problems[t.name]
+    again.delete(t.name)
     writes.pending.add(t.name)
+    from.set(t.name, listOf(t.name))
     entries.set(
       t.name,
-      addHecho('registrado', booked(t), null, indexOf(t.name), {
+      addHecho(kind, shown(t), null, indexOf(t.name), {
         pending: true,
-        row: t,
+        row: waiting.value.find((w) => w.name === t.name) || t,
       }),
     )
     writes.hide(t.name)
   }
   const mine = scope
+  const failed =
+    kind === 'registrado' ? 'No se pudo registrar.' : 'No se pudo guardar.'
+  // the books kept nothing: back in its place with the reason, or a toast once gone
+  const refuse = (t, reason) => {
+    if (mine !== scope) {
+      if (retry)
+        toast.error(`${doneTitle(null, t, props.names, fmt)}. ${reason}`)
+      return
+    }
+    dropHecho(entries.get(t.name))
+    writes.show(t.name)
+    writes.pending.delete(t.name)
+    comeBack(t, reason, retry)
+  }
   return run(async ({ company }) => {
     try {
-      const out = await ticketsApi('registrar', {
+      const out = await ticketsApi(method, {
         company,
-        tickets: fresh.map((t) => ({ ticket: t.name })),
+        ...args(fresh),
         pagina: 0,
       })
-      if (mine !== scope) return
       const rows = new Map((out.tickets || []).map((r) => [r.ticket, r]))
+      let kept = false
       for (const t of fresh) {
         const row = rows.get(t.name)
-        const entry = entries.get(t.name)
-        if (row?.ok) {
-          Object.assign(entry, hechoFields('registrado', booked(t, row), row), {
-            pending: false,
-          })
-          writes.leaves(t.name)
-        } else {
-          dropHecho(entry)
-          writes.show(t.name)
-          problems[t.name] = row?.error || 'No se pudo registrar.'
+        if (!row?.ok) {
+          refuse(t, row?.error || failed)
+          continue
         }
+        kept = true
+        if (mine !== scope) continue
+        Object.assign(entries.get(t.name), {
+          ...hechoFields(kind, shown(t, row), row),
+          pending: false,
+        })
+        writes.leaves(t.name)
       }
-      offerFrom(out)
+      if (then && kept) await then({ out, company, entries, mine })
+      else if (mine === scope) offerFrom(out)
     } catch (e) {
-      if (mine !== scope) return
-      // no answer: the books may have kept it, and the read after the run says so
-      if (!booksSaidNo(e)) {
+      const reason = errorText(e)
+      // no reply: the books may have kept it, and the read after the run says so
+      if (mine === scope && !booksSaidNo(e)) {
         const after = writes.readFrom() + 1
         for (const t of fresh)
           unsure.set(t.name, {
             entry: entries.get(t.name),
-            problem: errorText(e),
+            problem: reason,
             after,
+            from: from.get(t.name),
+            ticket: t,
+            retry,
           })
         return
       }
-      for (const t of fresh) {
-        dropHecho(entries.get(t.name))
-        writes.show(t.name)
-        problems[t.name] = errorText(e)
-      }
+      for (const t of fresh) refuse(t, reason)
     } finally {
       for (const t of fresh) writes.pending.delete(t.name)
     }
   })
+}
+
+function listOf(name) {
+  const bank = tickets.value?.esperando_banco || []
+  return bank.some((t) => t.name === name) ? 'esperando_banco' : 'por_registrar'
+}
+
+// A ticket the books did not take, back in its list with the reason; one answered
+// from the sheet opens it again as typed, unless a sheet is already on screen.
+function comeBack(t, reason, retry) {
+  problems[t.name] = reason
+  if (!retry) return
+  again.set(t.name, { ...retry.typed, problem: reason })
+  if (
+    !sheet.open &&
+    !settingsOpen.value &&
+    !document.querySelector('[data-ui-sheet][data-state="open"]')
+  )
+    openTicket(retry.ticket)
+}
+
+// The sheet hands over the answer as chosen there; from then on it is the row's tap.
+function sheetSave({ kind, ticket: t, line, motivo, solo, typed }) {
+  if (!sheet.open || !t?.name || writes.pending.has(t.name)) return
+  sheet.open = false
+  const retry = { ticket: t, typed }
+  const asIs = (x) => x
+  if (kind === 'apartado')
+    return answer([t], {
+      kind,
+      method: 'apartar',
+      args: () => ({ tickets: [t.name], motivo }),
+      shown: asIs,
+      retry,
+    })
+  if (kind === 'tarjeta')
+    return answer([t], {
+      kind,
+      method: 'con_tarjeta',
+      args: () => ({ tickets: [t.name] }),
+      shown: asIs,
+      retry,
+    })
+  return answer([t], {
+    args: () => ({ tickets: [line] }),
+    shown: (x) => ({
+      ...x,
+      cuenta: line.cuenta,
+      caja: line.caja,
+      nota: line.nota,
+    }),
+    then: solo === undefined ? null : (done) => storeAlone(t, line, solo, done),
+    retry,
+  })
+}
+
+// The «registrar solos» switch, after the booking was kept, in the same queued task.
+async function storeAlone(t, line, solo, { out, company, entries, mine }) {
+  try {
+    await ticketsApi('regla', {
+      company,
+      tienda: t.tienda,
+      solo: solo ? 1 : 0,
+      cuenta: line.cuenta,
+      caja: line.caja,
+      etiquetas: line.etiquetas,
+      pagina: 0,
+    })
+    if (mine !== scope) return
+    if (!solo) return offerFrom(out)
+    offer.value = {
+      tienda: t.tienda,
+      done: true,
+      text: `Listo: los tickets de ${t.tienda} en efectivo se registran solos. Lo cambias en Ajustes de tickets.`,
+    }
+  } catch (e) {
+    // the booking stands; its receipt says why the switch did not
+    if (mine === scope) entries.get(t.name).problem = errorText(e)
+  }
 }
 
 // The store's portal can take a minute and books nothing: it runs beside the
@@ -688,25 +810,6 @@ async function pedirFactura(t) {
     writes.pending.delete(key)
   }
   if (mine === scope) emit('reread')
-}
-
-// The ticket sheet saves inside the page's queue: its receipt takes the ticket's place.
-function sheetDone({ kind, ticket, out }) {
-  if (kind === 'nada') return
-  addHecho(kind, ticket, out, indexOf(ticket.name), {
-    row: waiting.value.find((t) => t.name === ticket.name) || ticket,
-  })
-  writes.hide(ticket.name)
-  writes.leaves(ticket.name)
-  if (kind === 'registrado') {
-    if (out.solo === true)
-      offer.value = {
-        tienda: ticket.tienda,
-        done: true,
-        text: `Listo: los tickets de ${ticket.tienda} en efectivo se registran solos. Lo cambias en Ajustes de tickets.`,
-      }
-    else offerFrom(out)
-  }
 }
 
 // «Deshacer» puts the ticket back where it was at once; a refusal brings the
@@ -829,6 +932,7 @@ async function photo(event) {
     ticket: null,
     reading: true,
     problem: '',
+    again: null,
   })
   // the picture is read beside the page's queue (it books nothing), then the page is read
   const company = props.data.company

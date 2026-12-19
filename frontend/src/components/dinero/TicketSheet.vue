@@ -406,14 +406,6 @@
         </div>
 
         <p
-          v-if="form.problem"
-          role="alert"
-          class="text-sm text-ink-red-7"
-          data-ticket-problema
-        >
-          {{ form.problem }}
-        </p>
-        <p
           v-if="!data?.can_book && !aside.on"
           class="text-sm text-ink-gray-6"
           data-ticket-sin-permiso
@@ -423,6 +415,15 @@
       </template>
     </div>
     <template v-if="ticket && !reading" #actions>
+      <!-- in the foot, so a sheet that comes back refused shows why at once -->
+      <p
+        v-if="form.problem"
+        role="alert"
+        class="text-sm text-ink-red-7"
+        data-ticket-problema
+      >
+        {{ form.problem }}
+      </p>
       <div class="flex gap-2">
         <Button
           class="min-h-11 flex-1"
@@ -444,7 +445,6 @@
           variant="solid"
           :label="action"
           :disabled="!ready"
-          :loading="form.busy"
           data-ticket-guardar
           @click="save()"
         />
@@ -454,19 +454,18 @@
 </template>
 
 <script setup>
-import { computed, inject, reactive, watch } from 'vue'
+import { computed, reactive, watch } from 'vue'
 import { Button } from 'frappe-ui'
 import { BottomSheet, Segmented } from '@/components/ui'
 import EtiquetasPicker from '@/components/dinero/EtiquetasPicker.vue'
-import { errorText, money } from '@/components/bancos/bancos'
-import { PAGE_WRITES, accountsFor } from '@/components/dinero/porExplicar'
+import { money } from '@/components/bancos/bancos'
+import { accountsFor } from '@/components/dinero/porExplicar'
 import {
   REASONS,
   effectText,
   notCash,
   proposalLine,
   proposed,
-  ticketsApi,
   whenText,
 } from '@/components/dinero/tickets'
 
@@ -483,10 +482,12 @@ const props = defineProps({
   data: { type: Object, default: null },
   /** {account: label} of every account the page names. */
   names: { type: Object, default: () => ({}) },
+  /** The form as typed for an answer the books refused, {form, aside, problem}: the sheet opens on it. */
+  again: { type: Object, default: null },
 })
-const emit = defineEmits(['update:open', 'done', 'retake'])
-// Por explicar's one write queue: the sheet's answer waits its turn behind the page's taps
-const queue = inject(PAGE_WRITES)
+// save: the answer as chosen, {kind, ticket, line?, motivo?, solo?, typed}; the list
+// shows its receipt at the tap and writes it in the page's queue
+const emit = defineEmits(['update:open', 'save', 'retake'])
 
 const form = reactive({
   way: 'efectivo',
@@ -499,7 +500,6 @@ const form = reactive({
   alone: false,
   searching: false,
   query: '',
-  busy: false,
   problem: '',
 })
 const aside = reactive({ on: false, reason: '' })
@@ -574,7 +574,7 @@ const action = computed(() => {
   return form.way === 'tarjeta' ? 'Guardar: con tarjeta' : 'Registrar'
 })
 const ready = computed(() => {
-  if (!props.ticket || form.busy) return false
+  if (!props.ticket) return false
   if (aside.on) return Boolean(aside.reason)
   if (form.way === 'tarjeta') return true
   return Boolean(props.data?.can_book && form.account && form.cash)
@@ -600,10 +600,14 @@ watch(
       alone: Boolean(s.solo),
       searching: false,
       query: '',
-      busy: false,
       problem: '',
     })
     Object.assign(aside, { on: false, reason: '' })
+    // refused: the form exactly as it was typed, with the books' reason
+    if (props.again) {
+      Object.assign(form, props.again.form, { problem: props.again.problem })
+      Object.assign(aside, props.again.aside)
+    }
   },
   { immediate: true },
 )
@@ -619,85 +623,37 @@ function toggleAside() {
   form.problem = ''
 }
 
-async function save() {
+// The answer as chosen goes to the list at the tap: its receipt takes the ticket's
+// place and the sheet closes. A refusal opens it again on `typed`, with the reason.
+function save() {
   if (!ready.value) return
-  form.busy = true
-  form.problem = ''
   const t = props.ticket
-  try {
-    await queue.run(({ company }) => write(t, company))
-  } catch (e) {
-    form.problem = errorText(e)
-  } finally {
-    form.busy = false
+  const typed = {
+    form: { ...form, tags: [...form.tags], problem: '' },
+    aside: { ...aside },
   }
-}
-
-// The answers come without the page (`pagina` 0): the page reads it once after its run.
-async function write(t, company) {
-  if (aside.on) {
-    const out = await ticketsApi('apartar', {
-      company,
-      tickets: [t.name],
+  if (aside.on)
+    return emit('save', {
+      kind: 'apartado',
+      ticket: t,
       motivo: aside.reason,
-      pagina: 0,
+      typed,
     })
-    return finish('apartado', out)
-  }
-  if (form.way === 'tarjeta') {
-    const out = await ticketsApi('con_tarjeta', {
-      company,
-      tickets: [t.name],
-      pagina: 0,
-    })
-    return finish('tarjeta', out)
-  }
-  const out = await ticketsApi('registrar', {
-    company,
-    tickets: [
-      {
-        ticket: t.name,
-        cuenta: form.account,
-        caja: form.cash,
-        etiquetas: form.tags,
-        nota: form.note.trim(),
-      },
-    ],
-    pagina: 0,
-  })
-  const row = out.tickets?.[0]
-  if (!row?.ok) {
-    form.problem = row?.error || 'No se pudo registrar.'
-    emit('done', { kind: 'nada', ticket: t, out })
-    return
-  }
-  if (form.alone !== Boolean(t.sugerencia?.solo))
-    await ticketsApi('regla', {
-      company,
-      tienda: t.tienda,
-      solo: form.alone ? 1 : 0,
+  if (form.way === 'tarjeta')
+    return emit('save', { kind: 'tarjeta', ticket: t, typed })
+  emit('save', {
+    kind: 'registrado',
+    ticket: t,
+    line: {
+      ticket: t.name,
       cuenta: form.account,
       caja: form.cash,
-      etiquetas: form.tags,
-      pagina: 0,
-    })
-  finish(
-    'registrado',
-    form.alone !== Boolean(t.sugerencia?.solo)
-      ? { ...out, solo: form.alone }
-      : out,
-    { cuenta: form.account, caja: form.cash, nota: form.note.trim() },
-  )
-}
-
-function finish(kind, out, extra = {}) {
-  const row = out.tickets?.[0]
-  if (row && !row.ok) {
-    form.problem = row.error || 'No se pudo guardar.'
-    emit('done', { kind: 'nada', ticket: props.ticket, out })
-    return
-  }
-  emit('done', { kind, ticket: { ...props.ticket, ...extra }, out })
-  emit('update:open', false)
+      etiquetas: [...form.tags],
+      nota: form.note.trim(),
+    },
+    // the «registrar solos» switch, only when it changed
+    solo: form.alone !== Boolean(t.sugerencia?.solo) ? form.alone : undefined,
+    typed,
+  })
 }
 </script>

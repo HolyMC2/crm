@@ -59,6 +59,7 @@ const state = vi.hoisted(() => ({
   query: {},
   push: vi.fn(),
   live: null,
+  toast: vi.fn(),
 }))
 
 vi.mock('frappe-ui', async (importOriginal) =>
@@ -68,6 +69,7 @@ vi.mock('frappe-ui', async (importOriginal) =>
         const { h } = await import('vue')
         return {
           call: (...args) => state.call(...args),
+          toast: { error: (...args) => state.toast(...args) },
           Button: {
             props: ['label', 'variant', 'loading', 'disabled', 'type'],
             emits: ['click'],
@@ -191,7 +193,12 @@ vi.mock('@/components/ui', async (importOriginal) =>
                   ? h('div', { 'data-sheet': p.title }, [
                       h('h2', p.title),
                       slots.default?.(),
-                      slots.actions?.(),
+                      // the kit's foot, where a sheet puts its buttons and a refusal's reason
+                      h(
+                        'div',
+                        { 'data-ui-sheet-actions': '' },
+                        slots.actions?.(),
+                      ),
                     ])
                   : null,
           },
@@ -1198,6 +1205,353 @@ describe('tickets', () => {
         'doco.workspaces.tickets.uno',
         expect.anything(),
       )
+    })
+
+    // the sheet's own answers: the receipt at the tap, the books follow in the page's queue
+    describe('the ticket sheet answers at the tap', () => {
+      const REFUSED = 'Di de qué efectivo salió.'
+      const registrarCalls = () =>
+        state.call.mock.calls.filter(([m]) => m.endsWith('tickets.registrar'))
+      const openSheet = async (name) => {
+        host.querySelector(`[data-ticket-abrir="${name}"]`).click()
+        await flush()
+        return host.querySelector('[data-ticket-sheet]')
+      }
+      const typeNote = async (sheet, text) => {
+        const note = sheet.querySelector('[data-ticket-nota]')
+        note.value = text
+        note.dispatchEvent(new Event('input'))
+        await flush()
+      }
+
+      it('«Aprobar» closes the sheet and puts the receipt in the ticket’s place before the books answer; a second tap saves nothing', async () => {
+        const mine = ticket({ sugerencia: PROPOSAL })
+        const answers = []
+        state.call.mockImplementation(async (method) => {
+          if (method.endsWith('por_explicar.estado'))
+            return estado({ waiting: [mine] })
+          if (method.endsWith('tickets.registrar'))
+            return new Promise((resolve) => answers.push(resolve))
+          throw new Error(method)
+        })
+        await mount()
+        await openSheet(mine.name)
+        const save = host.querySelector('[data-ticket-guardar]')
+        expect(save.textContent.trim()).toBe('Aprobar')
+        save.click()
+        save.click()
+        await nextTick()
+        // at the tap: the sheet is gone, the receipt saving where the ticket was
+        expect(host.querySelector('[data-ticket-sheet]')).toBeNull()
+        const section = host.querySelector('[data-tickets]')
+        let hecho = section.querySelector('[data-por-explicar-hecho]')
+        expect(hecho.textContent).toContain('Café para el equipo · $42.00')
+        expect(hecho.textContent).toContain(
+          'OXXO · Café y comida · de Caja fuerte',
+        )
+        expect(hecho.hasAttribute('data-por-explicar-guardando')).toBe(true)
+        expect(hecho.querySelector('[data-por-explicar-deshacer]')).toBeNull()
+        expect(
+          section.querySelector(`[data-ticket-abrir="${mine.name}"]`),
+        ).toBeNull()
+        await flush()
+        expect(registrarCalls()).toEqual([
+          [
+            'doco.workspaces.tickets.registrar',
+            {
+              company: 'Mi Empresa',
+              tickets: JSON.stringify([
+                {
+                  ticket: mine.name,
+                  cuenta: 'Cafe - E',
+                  caja: 'Caja Fuerte - E',
+                  etiquetas: ['Equipo de la tienda'],
+                  nota: 'Café para el equipo',
+                },
+              ]),
+              pagina: 0,
+            },
+          ],
+        ])
+        // kept: the receipt settles with its undo
+        answers[0]({
+          tickets: [
+            { ticket: mine.name, ok: true, poliza: 'JV-2', cuenta: 'Cafe - E' },
+          ],
+          ofrecer_solo: [],
+        })
+        await flush()
+        hecho = section.querySelector('[data-por-explicar-hecho]')
+        expect(hecho.hasAttribute('data-por-explicar-guardando')).toBe(false)
+        expect(
+          hecho.querySelector('[data-por-explicar-deshacer]'),
+        ).not.toBeNull()
+        expect(registrarCalls()).toHaveLength(1)
+      })
+
+      it('«Guardar: con tarjeta» and «Apartar» answer at the tap too, with their own receipt', async () => {
+        const card = ticket({ name: 'TCK-2026-00001', forma_pago: 'Card' })
+        const other = ticket({ name: 'TCK-2026-00002', tienda: 'Walmart' })
+        const answers = []
+        state.call.mockImplementation(async (method, args) => {
+          if (method.endsWith('por_explicar.estado'))
+            return estado({ waiting: [card, other] })
+          if (
+            method.endsWith('tickets.con_tarjeta') ||
+            method.endsWith('tickets.apartar')
+          )
+            return new Promise((resolve) =>
+              answers.push(() =>
+                resolve({
+                  tickets: JSON.parse(args.tickets).map((t) => ({
+                    ticket: t,
+                    ok: true,
+                  })),
+                }),
+              ),
+            )
+          throw new Error(method)
+        })
+        await mount()
+        await openSheet(card.name)
+        expect(
+          host.querySelector('[data-ticket-guardar]').textContent.trim(),
+        ).toBe('Guardar: con tarjeta')
+        host.querySelector('[data-ticket-guardar]').click()
+        await nextTick()
+        const section = host.querySelector('[data-tickets]')
+        expect(
+          section.querySelector('[data-por-explicar-guardando]').textContent,
+        ).toContain('OXXO $42.00: con tarjeta, espera su cargo del banco')
+        await openSheet(other.name)
+        host.querySelector('[data-ticket-apartar-boton]').click()
+        await flush()
+        button('No es del negocio').click()
+        await flush()
+        host.querySelector('[data-ticket-guardar]').click()
+        await nextTick()
+        expect(host.querySelector('[data-ticket-sheet]')).toBeNull()
+        expect(
+          section.querySelectorAll('[data-por-explicar-guardando]'),
+        ).toHaveLength(2)
+        expect(section.textContent).toContain('Apartado: Walmart $42.00')
+        await flush()
+        answers[0]()
+        await flush()
+        answers[1]()
+        await flush()
+        expect(state.call).toHaveBeenCalledWith(
+          'doco.workspaces.tickets.apartar',
+          {
+            company: 'Mi Empresa',
+            tickets: JSON.stringify([other.name]),
+            motivo: 'No es del negocio',
+            pagina: 0,
+          },
+        )
+        expect(
+          section.querySelectorAll('[data-por-explicar-guardando]'),
+        ).toHaveLength(0)
+        expect(
+          section.querySelectorAll('[data-por-explicar-deshacer]'),
+        ).toHaveLength(2)
+      })
+
+      it('a refusal brings the ticket back and opens the sheet again as typed, with the reason in its foot', async () => {
+        const mine = ticket({ sugerencia: PROPOSAL })
+        const answers = []
+        state.call.mockImplementation(async (method) => {
+          if (method.endsWith('por_explicar.estado'))
+            return estado({ waiting: [mine] })
+          if (method.endsWith('tickets.registrar'))
+            return new Promise((resolve) => answers.push(resolve))
+          throw new Error(method)
+        })
+        await mount()
+        let sheet = await openSheet(mine.name)
+        button('Cambiar', document.body).click()
+        await flush()
+        await typeNote(sheet, 'Café de la junta')
+        host.querySelector('[data-ticket-guardar]').click()
+        await nextTick()
+        expect(host.querySelector('[data-ticket-sheet]')).toBeNull()
+        await flush()
+        answers[0]({
+          tickets: [{ ticket: mine.name, ok: false, error: REFUSED }],
+          ofrecer_solo: [],
+        })
+        await flush()
+        // the receipt leaves, the ticket is back in its place with the reason
+        const section = host.querySelector('[data-tickets]')
+        expect(section.querySelector('[data-por-explicar-hecho]')).toBeNull()
+        expect(
+          section.querySelector(`[data-ticket="${mine.name}"]`).textContent,
+        ).toContain(REFUSED)
+        // and the sheet is open again on what was typed, the reason beside its buttons
+        sheet = host.querySelector('[data-ticket-sheet]')
+        expect(sheet).not.toBeNull()
+        expect(sheet.querySelector('[data-ticket-propuesta]')).toBeNull()
+        expect(sheet.querySelector('[data-ticket-nota]').value).toBe(
+          'Café de la junta',
+        )
+        const why = host.querySelector('[data-ticket-problema]')
+        expect(why.textContent.trim()).toBe(REFUSED)
+        expect(why.closest('[data-ui-sheet-actions]')).not.toBeNull()
+        expect(
+          host.querySelector('[data-ticket-guardar]').textContent.trim(),
+        ).toBe('Registrar')
+      })
+
+      it('a refusal that lands after the page is gone says so in a toast', async () => {
+        const mine = ticket({ sugerencia: PROPOSAL })
+        const answers = []
+        state.toast.mockReset()
+        state.call.mockImplementation(async (method) => {
+          if (method.endsWith('por_explicar.estado'))
+            return estado({ waiting: [mine] })
+          if (method.endsWith('tickets.registrar'))
+            return new Promise((resolve) => answers.push(resolve))
+          throw new Error(method)
+        })
+        await mount()
+        await openSheet(mine.name)
+        host.querySelector('[data-ticket-guardar]').click()
+        await flush()
+        app.unmount()
+        app = null
+        answers[0]({
+          tickets: [{ ticket: mine.name, ok: false, error: REFUSED }],
+          ofrecer_solo: [],
+        })
+        await flush()
+        expect(state.toast).toHaveBeenCalledWith(`OXXO $42.00. ${REFUSED}`)
+      })
+
+      it('a lost reply keeps the receipt saving until the read: not kept opens the sheet again as typed, kept settles it', async () => {
+        const mine = ticket({ sugerencia: PROPOSAL })
+        let kept = false
+        let reads = 0
+        state.call.mockImplementation(async (method) => {
+          if (method.endsWith('por_explicar.estado')) {
+            reads++
+            return estado({ waiting: kept ? [] : [mine] })
+          }
+          if (method.endsWith('tickets.registrar'))
+            throw new TypeError('Failed to fetch')
+          if (method.endsWith('.cuentas')) return { cards: [] }
+          throw new Error(method)
+        })
+        await mount()
+        const sheet = await openSheet(mine.name)
+        button('Cambiar', document.body).click()
+        await flush()
+        await typeNote(sheet, 'Café de la junta')
+        host.querySelector('[data-ticket-guardar]').click()
+        await flush()
+        // no reply yet says nothing: saving, neither booked nor back
+        const section = host.querySelector('[data-tickets]')
+        expect(
+          section.querySelectorAll('[data-por-explicar-guardando]'),
+        ).toHaveLength(1)
+        expect(host.querySelector('[data-ticket-sheet]')).toBeNull()
+        await vi.waitFor(() => expect(reads).toBe(2), { timeout: 3000 })
+        await flush()
+        // the books did not keep it: back as typed, with the reason
+        expect(section.querySelector('[data-por-explicar-hecho]')).toBeNull()
+        expect(host.querySelector('[data-ticket-nota]').value).toBe(
+          'Café de la junta',
+        )
+        expect(
+          host.querySelector('[data-ticket-problema]').textContent,
+        ).toContain('Revisa tu conexión')
+        // sent again, the reply is lost once more, and this time the books kept it
+        kept = true
+        host.querySelector('[data-ticket-guardar]').click()
+        await flush()
+        expect(
+          section.querySelectorAll('[data-por-explicar-guardando]'),
+        ).toHaveLength(1)
+        await vi.waitFor(() => expect(reads).toBe(3), { timeout: 3000 })
+        await flush()
+        expect(
+          section.querySelectorAll('[data-por-explicar-guardando]'),
+        ).toHaveLength(0)
+        expect(
+          section.querySelector('[data-por-explicar-deshacer]'),
+        ).not.toBeNull()
+        expect(host.querySelector('[data-ticket-sheet]')).toBeNull()
+      })
+
+      it('«Registrar solos» goes after its booking is kept, in the same write; a refused booking saves no rule', async () => {
+        const mine = ticket({ sugerencia: PROPOSAL, ofrecer_solo: true })
+        let refuse = true
+        state.call.mockImplementation(async (method) => {
+          if (method.endsWith('por_explicar.estado'))
+            return estado({ waiting: [mine] })
+          if (method.endsWith('tickets.registrar'))
+            return {
+              tickets: [
+                refuse
+                  ? { ticket: mine.name, ok: false, error: REFUSED }
+                  : {
+                      ticket: mine.name,
+                      ok: true,
+                      poliza: 'JV-2',
+                      cuenta: 'Cafe - E',
+                    },
+              ],
+              ofrecer_solo: [],
+            }
+          if (method.endsWith('tickets.regla')) return { tienda: {} }
+          throw new Error(method)
+        })
+        await mount()
+        let sheet = await openSheet(mine.name)
+        button('Cambiar', document.body).click()
+        await flush()
+        sheet.querySelector('[data-ticket-solos]').click()
+        await flush()
+        host.querySelector('[data-ticket-guardar]').click()
+        await flush()
+        const writes = () =>
+          state.call.mock.calls
+            .map(([m]) => m.split('.').pop())
+            .filter((m) => ['registrar', 'regla'].includes(m))
+        expect(writes()).toEqual(['registrar'])
+        // back as typed, the switch still on
+        sheet = host.querySelector('[data-ticket-sheet]')
+        expect(
+          sheet
+            .querySelector('[data-ticket-solos]')
+            .getAttribute('aria-checked'),
+        ).toBe('true')
+        refuse = false
+        host.querySelector('[data-ticket-guardar]').click()
+        await flush()
+        expect(writes()).toEqual(['registrar', 'registrar', 'regla'])
+        expect(state.call).toHaveBeenCalledWith(
+          'doco.workspaces.tickets.regla',
+          {
+            company: 'Mi Empresa',
+            tienda: 'OXXO',
+            solo: 1,
+            cuenta: 'Cafe - E',
+            caja: 'Caja Fuerte - E',
+            etiquetas: JSON.stringify(['Equipo de la tienda']),
+            pagina: 0,
+          },
+        )
+        expect(
+          host.querySelector('[data-tickets-oferta]').textContent,
+        ).toContain(
+          'Listo: los tickets de OXXO en efectivo se registran solos.',
+        )
+        expect(
+          host.querySelector(
+            '[data-por-explicar-hecho] [data-por-explicar-deshacer]',
+          ),
+        ).not.toBeNull()
+      })
     })
 
     it('asks a store for a ticket’s invoice once the data is confirmed, and asks to confirm it first', async () => {
