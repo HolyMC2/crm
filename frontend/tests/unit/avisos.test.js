@@ -1,5 +1,12 @@
-// @vitest-environment node
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import {
   capOptions,
@@ -43,7 +50,18 @@ import { useStubs } from './helpers/mockSwitch.js'
 vi.mock('frappe-ui', async (importOriginal) =>
   (await import('./helpers/mockSwitch.js')).switchable(
     {
-      avisos: () => ({ call: vi.fn() }),
+      avisos: async () => {
+        const { h } = await import('vue')
+        return {
+          call: vi.fn(),
+          Dropdown: {
+            setup:
+              (props, { slots }) =>
+              () =>
+                h('div', slots.default?.()),
+          },
+        }
+      },
       avisosEquipo: () => ({ call: vi.fn(() => Promise.resolve({})) }),
       bancosAvisos: () => ({ call: (...args) => state.call(...args) }),
     },
@@ -60,6 +78,7 @@ describe('avisos', async () => {
     actionLabel,
     activeEntry,
     avisosQuery,
+    categoryChips,
     avisosState,
     badgeLabel,
     entryState,
@@ -109,13 +128,32 @@ describe('avisos', async () => {
       expect(avisosQuery({ view: 'inbox', category: 'all', q: '' })).toEqual({})
     })
 
-    it('shows unread group counts on the inbox and category entries', () => {
+    it('counts unread groups beside each list, never inside its label', () => {
       const entries = listEntries({ direct: 2, alerts: 1 })
-      expect(entries[0].label).toBe('To review · 3')
-      expect(entries.find((e) => e.value === 'direct').label).toBe(
-        'For you · 2',
-      )
-      expect(entries.find((e) => e.value === 'system').label).toBe('System')
+      expect(entries[0]).toMatchObject({ label: 'To review', count: 3 })
+      expect(entries.find((e) => e.value === 'direct')).toMatchObject({
+        label: 'For you',
+        count: 2,
+      })
+      expect(entries.find((e) => e.value === 'system').count).toBeUndefined()
+    })
+
+    it('offers every kind as a chip, «All» first with the whole count', () => {
+      const chips = categoryChips({ direct: 3, alerts: 17, system: 1 })
+      expect(chips.map((c) => c.value)).toEqual([
+        '',
+        'direct',
+        'messages',
+        'alerts',
+        'system',
+      ])
+      expect(chips.map((c) => [c.label, c.count])).toEqual([
+        ['All', 21],
+        ['For you', 3],
+        ['Messages', undefined],
+        ['Alerts', 17],
+        ['System', 1],
+      ])
     })
 
     it('caps the bell at 99+', () => {
@@ -222,7 +260,7 @@ describe('avisos', async () => {
       expect(line).toBe('5 minutes ago')
     })
 
-    it('names no record whose id is only a hash', () => {
+    it('never prints a record key: series, hex or base-36 names', () => {
       const at = {
         lang: 'en',
         timezone: { system: 'UTC' },
@@ -234,12 +272,30 @@ describe('avisos', async () => {
         title: 'Pago al SAT confirmado',
         latest: '2026-10-05 10:00:00',
       }
-      expect(metaLine({ ...group, docname: '4vv6e0b4bu' }, at)).toBe(
-        '5 minutes ago',
-      )
-      expect(metaLine({ ...group, docname: 'SAT-2026-08' }, at)).toBe(
-        'SAT-2026-08 · 5 minutes ago',
-      )
+      for (const key of [
+        'DEP-2026-00001',
+        'ACC-PINV-2026-00060',
+        'cececacd8a6fdda93569e7a0',
+        '4vv6e0b4bu',
+        'l6g2au3ao9',
+        'ED3F5F15-41F4-43C7-BB90-5DE184555385',
+      ]) {
+        // neither the stored name nor a label that is only the key
+        expect(metaLine({ ...group, docname: key }, at)).toBe('5 minutes ago')
+        expect(
+          metaLine({ ...group, docname: key, target: { label: key } }, at),
+        ).toBe('5 minutes ago')
+      }
+      expect(
+        metaLine(
+          {
+            ...group,
+            docname: 'SAL-ORD-2026-00027',
+            target: { label: 'Acme' },
+          },
+          at,
+        ),
+      ).toBe('Acme · 5 minutes ago')
     })
 
     it('names the action that resolves the aviso, or none for a dead end', () => {
@@ -658,6 +714,213 @@ describe('avisos', async () => {
       expect(avisosVersion.value).toBe(version)
       handlers.avisos_changed({})
       expect(avisosVersion.value).toBe(version + 1)
+    })
+  })
+
+  describe('Avisos on screen (bell panel and page)', async () => {
+    const frappeUi = await import('frappe-ui')
+    const { createApp, h, nextTick } = await import('vue')
+    const { memoryRouter } = await import('./helpers/memoryRouter')
+    const AvisosPanel = (await import('@/components/avisos/AvisosPanel.vue'))
+      .default
+    const Avisos = (await import('@/pages/Avisos.vue')).default
+    const Button = {
+      props: ['label', 'variant', 'icon', 'iconLeft', 'loading', 'disabled'],
+      emits: ['click'],
+      setup:
+        (props, { emit, attrs, slots }) =>
+        () =>
+          h(
+            'button',
+            {
+              ...attrs,
+              type: 'button',
+              disabled: props.disabled,
+              onClick: (event) => emit('click', event),
+            },
+            props.label ?? slots.default?.(),
+          ),
+    }
+    const STREAM = {
+      groups: [
+        {
+          key: 'screen-1',
+          unread: 1,
+          visibility: 'badge',
+          category: 'alerts',
+          count: 1,
+          title: 'Acme Bank necesita que la reconectes desde Bancos.',
+          docname: 'cececacd8a6fdda93569e7a0',
+          latest: '2026-12-18 10:00:00',
+          target: { desk: '/app/bank/1' },
+        },
+        {
+          key: 'screen-2',
+          unread: 1,
+          visibility: 'badge',
+          category: 'alerts',
+          count: 1,
+          title: 'Apliqué solo un depósito.',
+          docname: 'DEP-2026-00001',
+          latest: '2026-12-18 09:00:00',
+          target: { label: 'DEP-2026-00001', desk: '/app/dep/1' },
+        },
+      ],
+      counts: { direct: 3, alerts: 17, system: 1 },
+      total: 21,
+      badge: 20,
+    }
+    const sent = []
+    let app = null
+    let root = null
+    beforeEach(() => {
+      sent.length = 0
+      frappeUi.call.mockReset()
+      frappeUi.call.mockImplementation((method, args) => {
+        sent.push({ method, args })
+        if (method.endsWith('get_stream')) return Promise.resolve(STREAM)
+        return Promise.resolve({ count: 20, capped: false })
+      })
+    })
+    afterEach(() => {
+      app?.unmount()
+      root?.remove()
+      app = null
+    })
+    const streams = () => sent.filter((c) => c.method.endsWith('get_stream'))
+    async function until(find) {
+      for (let i = 0; i < 200; i++) {
+        const found = find()
+        if (found) return found
+        await new Promise((resolve) => setTimeout(resolve, 5))
+        await nextTick()
+      }
+      return find()
+    }
+    async function mount(component, props = {}, path = '/') {
+      root = document.createElement('div')
+      document.body.appendChild(root)
+      const router = memoryRouter()
+      await router.push(path)
+      app = createApp({ render: () => h(component, props) })
+      app.use(router)
+      // eslint-disable-next-line vue/no-reserved-component-names -- frappe-ui registers this global name.
+      app.component('Button', Button)
+      app.config.globalProperties.__ = (...args) => globalThis.__(...args)
+      app.mount(root)
+      return router
+    }
+
+    it('reads the stream at once when the panel mounts already open (the first tap on a Ventas site)', async () => {
+      await mount(AvisosPanel, { open: true })
+      const rows = await until(() => {
+        const found = document.body.querySelectorAll(
+          '[data-shell-layer="avisos"] li',
+        )
+        return found.length ? found : null
+      })
+      expect(rows.length).toBe(2)
+      expect(streams()).toHaveLength(1)
+      expect(streams()[0].args).toMatchObject({
+        view: 'inbox',
+        category: 'all',
+      })
+      expect(document.body.textContent).not.toContain('all caught up')
+    })
+
+    it('does not read while the panel mounts closed', async () => {
+      await mount(AvisosPanel, { open: false })
+      await nextTick()
+      expect(streams()).toHaveLength(0)
+    })
+
+    it('filters by every kind with its count, «All» first and selected', async () => {
+      await mount(AvisosPanel, { open: true })
+      const chips = await until(() => {
+        const found = document.body.querySelectorAll(
+          '[data-shell-layer="avisos"] [data-chip]',
+        )
+        return found.length ? found : null
+      })
+      expect([...chips].map((c) => c.dataset.chip)).toEqual([
+        '',
+        'direct',
+        'messages',
+        'alerts',
+        'system',
+      ])
+      expect(
+        [...chips].map((c) =>
+          [...c.querySelectorAll('span')].map((part) => part.textContent),
+        ),
+      ).toEqual([
+        ['All', '21'],
+        ['For you', '3'],
+        ['Messages'],
+        ['Alerts', '17'],
+        ['System', '1'],
+      ])
+      expect(chips[0].getAttribute('aria-pressed')).toBe('true')
+      chips[4].click()
+      await until(() => streams().length === 2)
+      expect(streams()[1].args.category).toBe('system')
+    })
+
+    it('rows name no record key in their second line', async () => {
+      await mount(AvisosPanel, { open: true })
+      const rows = await until(() => {
+        const found = document.body.querySelectorAll(
+          '[data-shell-layer="avisos"] li',
+        )
+        return found.length ? found : null
+      })
+      const text = [...rows].map((row) => row.textContent).join(' ')
+      expect(text).not.toContain('cececacd8a6fdda93569e7a0')
+      expect(text).not.toContain('DEP-2026-00001')
+    })
+
+    it('the page on a desk: kinds as chips beside the search, no list column, no lede', async () => {
+      await mount(Avisos, {}, '/avisos')
+      await until(() =>
+        root.querySelector('[data-avisos-herramientas] [data-chip]'),
+      )
+      expect(root.querySelector('aside')).toBeNull()
+      const tools = root.querySelector('[data-avisos-herramientas]')
+      expect(
+        [...tools.querySelectorAll('[data-chip]')].map((c) => c.dataset.chip),
+      ).toEqual(['', 'direct', 'messages', 'alerts', 'system'])
+      expect(tools.querySelector('input[data-list-search]')).toBeTruthy()
+      expect(root.textContent).not.toContain('Identical avisos are grouped')
+      // the title is the door to the lists
+      expect(root.querySelector('[data-appbar-title]').textContent).toBe(
+        'To review',
+      )
+      expect(
+        root.querySelector('[data-appbar] button[aria-haspopup="dialog"]'),
+      ).toBeTruthy()
+    })
+
+    it("the panel's «Preferences» lands on the page with the sheet open and a clean URL", async () => {
+      const router = await mount(Avisos, {}, '/avisos?prefs=1')
+      const sheet = await until(() =>
+        document.body.querySelector('[data-avisos-preferencias]'),
+      )
+      expect(sheet).toBeTruthy()
+      expect(router.currentRoute.value.query).toEqual({})
+      // one select per kind, its label inside
+      expect(sheet.querySelectorAll('select')).toHaveLength(4)
+      expect(document.body.textContent).not.toContain('Choose what counts')
+    })
+
+    it('a kind chip on the page narrows the list in the URL', async () => {
+      const router = await mount(Avisos, {}, '/avisos')
+      const chip = await until(() =>
+        root.querySelector('[data-avisos-herramientas] [data-chip="alerts"]'),
+      )
+      chip.click()
+      await until(() => router.currentRoute.value.query.category === 'alerts')
+      await until(() => streams().some((c) => c.args.category === 'alerts'))
+      expect(router.currentRoute.value.query).toEqual({ category: 'alerts' })
     })
   })
 })

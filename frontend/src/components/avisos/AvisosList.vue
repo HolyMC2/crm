@@ -1,13 +1,12 @@
 <template>
   <ul class="divide-y divide-outline-gray-1" :aria-label="label">
     <li v-for="group in groups" :key="group.key" data-key-row class="relative">
-      <div
-        class="flex min-h-16 items-center gap-3 px-4 py-2"
-        :class="group.unread ? '' : 'opacity-80'"
-      >
+      <!-- Unread is the accent dot and a semibold title; a read row keeps full
+           ink at normal weight (never faded). The icon tells the kinds apart. -->
+      <div class="flex min-h-16 items-center gap-3 px-4 py-2">
         <span
           class="size-2 shrink-0 rounded-full"
-          :class="group.unread ? 'bg-surface-blue-3' : 'bg-transparent'"
+          :class="group.unread ? 'bg-[var(--muelle-accent)]' : 'bg-transparent'"
           :aria-label="group.unread ? __('Unread') : undefined"
         />
         <Icon
@@ -35,7 +34,7 @@
             :class="
               group.unread
                 ? 'font-semibold text-ink-gray-9'
-                : 'font-medium text-ink-gray-8'
+                : 'font-normal text-ink-gray-8'
             "
             >{{ group.title }}</span
           >

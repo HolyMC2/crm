@@ -43,27 +43,13 @@
             @click="close"
           />
         </header>
-        <div
-          class="flex gap-1 overflow-x-auto px-4 pb-2"
-          role="tablist"
-          :aria-label="__('Kind of aviso')"
-        >
-          <button
-            v-for="chip in chips"
-            :key="chip.value"
-            role="tab"
-            :aria-selected="category === chip.value"
-            class="min-h-9 shrink-0 rounded-full px-3 text-sm"
-            :class="
-              category === chip.value
-                ? 'bg-surface-gray-10 text-ink-base'
-                : 'bg-surface-gray-2 text-ink-gray-7 hover:bg-surface-gray-3'
-            "
-            @click="category = chip.value"
-          >
-            {{ chip.label }}
-          </button>
-        </div>
+        <FilterChips
+          class="pb-1"
+          :model-value="category === 'all' ? '' : category"
+          :chips="chips"
+          :label="__('Kind of aviso')"
+          @update:model-value="(value) => (category = value || 'all')"
+        />
         <p
           v-if="actions.status.value"
           role="status"
@@ -83,13 +69,20 @@
           />
         </p>
         <div class="min-h-0 flex-1 overflow-y-auto">
-          <div v-if="loading && !data" role="status" class="p-4 text-sm">
-            {{ __('Loading avisos…') }}
-          </div>
-          <div v-else-if="loadError" role="alert" class="space-y-3 p-4">
-            <p class="text-sm text-ink-gray-7">{{ loadError }}</p>
-            <Button :label="__('Retry')" @click="load" />
-          </div>
+          <EmptyState v-if="loading && !data" state="loading" />
+          <EmptyState
+            v-else-if="denied"
+            state="denied"
+            :title="__('Avisos is not available')"
+            :message="denied"
+          />
+          <EmptyState
+            v-else-if="loadError"
+            state="error"
+            :message="loadError"
+            :action="__('Retry')"
+            @action="load()"
+          />
           <template v-else>
             <AvisosList
               v-if="shown.length"
@@ -101,15 +94,11 @@
               @read="actions.read"
               @mute="actions.mute"
             />
-            <div v-else class="space-y-2 p-6 text-center">
-              <LucideCircleCheckBig class="mx-auto size-8 text-ink-gray-4" />
-              <p class="text-base-medium">
-                {{ __("You're all caught up") }}
-              </p>
-              <p class="text-sm text-ink-gray-6">
-                {{ __('New avisos for you will show up here.') }}
-              </p>
-            </div>
+            <EmptyState
+              v-else
+              :title="caughtUp.title"
+              :message="caughtUp.text"
+            />
             <p
               v-if="data?.more"
               class="px-4 py-3 text-center text-sm text-ink-gray-6"
@@ -145,18 +134,12 @@ import {
   watch,
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { EmptyState } from '@/components/ui'
 import {
-  avisoWrites,
   avisosVersion,
-  categoryMeta,
-  countedBack,
-  countedWithout,
-  errorText,
-  loadStream,
-  paintBadge,
+  categoryChips,
   readingStream,
-  useAvisosActions,
-  withGroup,
+  useAvisosList,
 } from '@/composables/useAvisos'
 import { useShellLayer } from '@/composables/shellKeyboard'
 import LucideCircleCheckBig from '~icons/lucide/circle-check-big'
@@ -164,9 +147,13 @@ import LucideMaximize2 from '~icons/lucide/maximize-2'
 import LucideX from '~icons/lucide/x'
 import LucideSlidersVertical from '~icons/lucide/sliders-vertical'
 
-// The list renders only while the panel is open (bundle budget, SPEC §4).
+// The list and the chips (with their filters sheet) render only while the
+// panel is open (bundle budget, SPEC §4).
 const AvisosList = defineAsyncComponent(
   () => import('@/components/avisos/AvisosList.vue'),
+)
+const FilterChips = defineAsyncComponent(
+  () => import('@/components/ui/FilterChips.vue'),
 )
 
 const open = defineModel('open', { type: Boolean, default: false })
@@ -174,80 +161,17 @@ const router = useRouter()
 const route = useRoute()
 const panel = ref(null)
 const category = ref('all')
-const data = ref(null)
-const loading = ref(false)
-const loadError = ref('')
-// The write generation and the chip the rows on screen were read at (see Avisos.vue).
-const shownFrom = ref(-1)
-const shownCategory = ref('')
-const shown = computed(() =>
-  (data.value?.groups || []).filter(
-    (g) => !avisoWrites.isHidden(g.key, shownFrom.value),
-  ),
-)
-const listed = computed(() =>
-  countedWithout(
-    data.value,
-    (data.value?.groups || []).filter((g) =>
-      avisoWrites.isHidden(g.key, shownFrom.value),
-    ),
-  ),
-)
-
-const actions = useAvisosActions(router, {
-  returnTo: () => '/crm' + route.fullPath,
-  onNavigate: () => close(),
-  listKey: () => category.value,
-  restore(group) {
-    if (!data.value) return
-    const back = withGroup(data.value.groups, group)
-    if (back !== data.value.groups)
-      data.value = { ...countedBack(data.value, group), groups: back }
-  },
-})
-
-const chips = computed(() => {
-  const counts = listed.value?.counts || {}
-  const label = (text, count) => (count ? `${text} · ${count}` : text)
-  return [
-    { value: 'all', label: __('All') },
-    ...['direct', 'messages', 'alerts'].map((cat) => ({
-      value: cat,
-      label: label(categoryMeta(cat).label, counts[cat]),
-    })),
-  ]
-})
-
-let sequence = 0
-async function load() {
-  const mine = ++sequence
-  const from = avisoWrites.readFrom()
-  const chip = category.value
-  loading.value = true
-  loadError.value = ''
-  try {
-    const result = await loadStream({
-      view: 'inbox',
-      category: chip,
-      q: '',
-    })
-    if (mine !== sequence) return
-    // read before a tap's write ended, over the same chip: the read after the run paints
-    if (
-      data.value &&
-      chip === shownCategory.value &&
-      !avisoWrites.isFresh(from)
-    )
-      return
-    data.value = result
-    shownFrom.value = from
-    shownCategory.value = chip
-    paintBadge(result, 'inbox', from)
-  } catch (error) {
-    if (mine === sequence) loadError.value = errorText(error)
-  } finally {
-    if (mine === sequence) loading.value = false
-  }
+// The same list engine as the Avisos page, over the inbox and one kind.
+const { actions, data, denied, listed, load, loadError, loading, shown } =
+  useAvisosList(() => ({ view: 'inbox', category: category.value, q: '' }), {
+    router,
+    returnTo: () => '/crm' + route.fullPath,
+    onNavigate: () => close(),
+  })
+const chips = computed(() => categoryChips(listed.value?.counts))
+const caughtUp = {
+  title: __("You're all caught up"),
+  text: __('New avisos for you will show up here.'),
 }
 
 // Esc closes from wherever the focus went and Tab stays in the panel; closed,
@@ -287,31 +211,39 @@ function seeAll(query = {}) {
   })
 }
 
-// While open, the panel's reads carry the badge.
+// While open, the panel's reads carry the badge. Immediate: on a Ventas site
+// the bell's first tap swaps in a panel that mounts already open, and it reads
+// at once instead of saying «all caught up» over a waiting list.
 let stopReading = null
-watch(open, async (value) => {
-  stopReading?.()
-  stopReading = value ? readingStream() : null
-  if (!value) {
-    const focused = document.activeElement
-    if (
-      returnFocus?.isConnected &&
-      (escaped ||
-        !focused ||
-        focused === document.body ||
-        panel.value?.contains(focused))
-    )
-      returnFocus.focus?.()
-    returnFocus = null
-    escaped = false
-    return
-  }
-  returnFocus = document.activeElement
-  actions.status.value = null
-  load()
-  await nextTick()
-  panel.value?.focus()
-})
+watch(
+  open,
+  async (value, was) => {
+    stopReading?.()
+    stopReading = value ? readingStream() : null
+    if (!value) {
+      // Mounted closed: there is no focus to give back.
+      if (was === undefined) return
+      const focused = document.activeElement
+      if (
+        returnFocus?.isConnected &&
+        (escaped ||
+          !focused ||
+          focused === document.body ||
+          panel.value?.contains(focused))
+      )
+        returnFocus.focus?.()
+      returnFocus = null
+      escaped = false
+      return
+    }
+    returnFocus = document.activeElement
+    actions.status.value = null
+    load()
+    await nextTick()
+    panel.value?.focus()
+  },
+  { immediate: true },
+)
 onBeforeUnmount(() => stopReading?.())
 watch(category, () => open.value && load())
 watch(avisosVersion, () => open.value && load())

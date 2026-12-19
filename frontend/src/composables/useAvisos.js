@@ -1,6 +1,7 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { call } from 'frappe-ui'
 import { errorKind, formatMoment } from '@/utils/contactos'
+import { looksLikeKey } from '@/utils/display'
 import { prefetchDocument } from '@/utils/speculate'
 import { shellBoot } from '@/composables/muelleShell'
 import { isOwnEcho, useTapWrites } from '@/composables/useTapWrites'
@@ -41,19 +42,37 @@ export function modeLabel(mode) {
   }[mode]
 }
 
-/** Sidebar lists: the inbox, one per category, then history and muted. */
+/** The lists: the inbox, one per category, then history and muted. Each unread count sits beside its label (`count`), never in it. */
 export function listEntries(counts = {}) {
-  const withCount = (label, count) => (count ? `${label} · ${count}` : label)
   const inbox = CATEGORIES.reduce((sum, cat) => sum + (counts[cat] || 0), 0)
   return [
-    { value: 'inbox', label: withCount(t('To review'), inbox), icon: 'inbox' },
+    {
+      value: 'inbox',
+      label: t('To review'),
+      icon: 'inbox',
+      count: inbox || undefined,
+    },
     ...CATEGORIES.map((cat) => ({
       value: cat,
-      label: withCount(categoryMeta(cat).label, counts[cat]),
+      label: categoryMeta(cat).label,
       icon: categoryMeta(cat).icon,
+      count: counts[cat] || undefined,
     })),
     { value: 'history', label: t('History'), icon: 'clock' },
     { value: 'muted', label: t('Muted'), icon: 'bell-off' },
+  ]
+}
+
+/** The inbox's kinds as filter chips: «All» ('') first, then every category, each with its unread count. */
+export function categoryChips(counts = {}) {
+  const all = CATEGORIES.reduce((sum, cat) => sum + (counts[cat] || 0), 0)
+  return [
+    { value: '', label: t('All'), count: all || undefined },
+    ...CATEGORIES.map((cat) => ({
+      value: cat,
+      label: categoryMeta(cat).label,
+      count: counts[cat] || undefined,
+    })),
   ]
 }
 
@@ -95,17 +114,13 @@ export function badgeLabel(badge) {
   return count > 99 || (badge?.capped && count >= 99) ? '99+' : String(count)
 }
 
-/** One line under the title: «3 avisos iguales · Trato DEAL-0042 · el más reciente hace 5 minutos». */
-const HASH_ID = /^(?=.*\d)[a-z0-9]{8,12}$/
-
+/** One line under the title: «3 avisos iguales · Juan Pérez · el más reciente hace 5 minutos». The record goes by its name only: never its key («DEP-2026-00001», «cececacd8a6f…», «l6g2au3ao9»). */
 export function metaLine(group, { lang, timezone, now } = {}) {
   const parts = []
   if (group.count > 1) parts.push(t('{0} identical avisos', [group.count]))
-  // A record id that is only a hash («4vv6e0b4bu») names nothing for the worker.
-  const record =
-    group.target?.label ||
-    (HASH_ID.test(group.docname || '') ? '' : group.docname)
-  if (record && !group.title?.includes(record)) parts.push(record)
+  const record = group.target?.label
+  if (record && !looksLikeKey(record) && !group.title?.includes(record))
+    parts.push(record)
   if (group.from_name && group.category === 'direct')
     parts.push(group.from_name)
   const moment = formatMoment(group.latest, { lang, timezone, now })
@@ -590,4 +605,95 @@ export function useAvisosActions(
   }
 
   return { status, busy, open, warm, read, readAll, undo, mute }
+}
+
+/** One list of the stream on screen (the Avisos page, the bell's panel). `state()` names it ({ view, category, q }). A row a tap took off stays off until a read that began after its write; the counts leave it out; a read that began before a tap's write ended never paints over the same list. `cache` (utils/listCache) paints a list's last answer while its read runs. → { data, groups, shown, listed, loading, loadError, denied, load, paintCached, actions } */
+export function useAvisosList(
+  state,
+  { router, cache = null, ...options } = {},
+) {
+  const data = ref(null)
+  const groups = ref([])
+  const loading = ref(false)
+  const loadError = ref('')
+  // The server refused the stream (not staff): the reason, shown as the guard.
+  const denied = ref('')
+  // The write generation the rows on screen were read at, and which list they are.
+  const shownFrom = ref(-1)
+  const shownList = ref('')
+  const listOf = (s) => JSON.stringify([s.view, s.category, s.q || ''])
+  const hidden = (g) => avisoWrites.isHidden(g.key, shownFrom.value)
+  const shown = computed(() => groups.value.filter((g) => !hidden(g)))
+  const listed = computed(() =>
+    countedWithout(data.value, groups.value.filter(hidden)),
+  )
+
+  const actions = useAvisosActions(router, {
+    ...options,
+    listKey: () => listOf(state()),
+    restore(group) {
+      const back = withGroup(groups.value, group)
+      if (back === groups.value) return
+      groups.value = back
+      data.value = countedBack(data.value, group)
+    },
+  })
+
+  function show(result, from) {
+    data.value = result
+    groups.value = result?.groups || []
+    shownFrom.value = from
+    shownList.value = listOf(state())
+  }
+
+  function paintCached() {
+    cache?.paint((result) => show(result, -1))
+  }
+
+  let sequence = 0
+  async function load(start = 0) {
+    const mine = ++sequence
+    const listAt = start ? null : cache?.key()
+    const from = avisoWrites.readFrom()
+    const current = state()
+    const list = listOf(current)
+    loading.value = true
+    loadError.value = ''
+    try {
+      const result = await loadStream(current, start)
+      if (mine !== sequence) return
+      // A tap's write ended (or started) after this read began: over the same
+      // list it would paint an undone row away; the read after the run paints.
+      if (!start && list === shownList.value && !avisoWrites.isFresh(from))
+        return
+      denied.value = ''
+      if (start) {
+        data.value = result
+        groups.value = [...groups.value, ...(result?.groups || [])]
+      } else {
+        show(result, from)
+        cache?.save(listAt, result)
+      }
+      paintBadge(result, current.view, from)
+    } catch (error) {
+      if (mine !== sequence) return
+      if (errorKind(error) === 'permission') denied.value = errorText(error)
+      else loadError.value = errorText(error)
+    } finally {
+      if (mine === sequence) loading.value = false
+    }
+  }
+
+  return {
+    data,
+    groups,
+    shown,
+    listed,
+    loading,
+    loadError,
+    denied,
+    load,
+    paintCached,
+    actions,
+  }
 }

@@ -37,6 +37,17 @@ export function looksLikeId(value) {
   )
 }
 
+// Frappe's random names in base 36 («l6g2au3ao9», «4vv6e0b4bu»): 8 to 12
+// lowercase letters and digits with at least one of each. Not in looksLikeId:
+// displayName would then drop a lower-case model name such as «a15pro2024».
+const HASH_NAME = /^(?=.*\d)(?=.*[a-z])[a-z0-9]{8,12}$/
+
+/** True when a label is a record's key, never its name: an ID or a random base-36 name. */
+export function looksLikeKey(value) {
+  const text = String(value ?? '').trim()
+  return looksLikeId(text) || HASH_NAME.test(text)
+}
+
 // The fields that name a record, best first. Doctype-specific ones come first.
 const NAME_FIELDS = {
   'CRM Deal': ['deal_name', 'organization', 'lead_name', 'contact_name'],

@@ -1,62 +1,39 @@
 <template>
   <BottomSheet v-model:open="open" :title="__('Aviso preferences')">
-    <div class="space-y-4 px-1 pb-2">
-      <p class="text-sm text-ink-gray-7">
-        {{
-          __(
-            'Choose what counts on the bell. «List only» keeps avisos here without the red count; «Hide» moves them to Muted.',
-          )
-        }}
-      </p>
-      <div class="space-y-3">
-        <div
-          v-for="cat in CATEGORIES"
-          :key="cat"
-          class="flex flex-col gap-2 sm:flex-row sm:items-center"
-        >
-          <span class="flex-1 text-base-medium">{{
-            categoryMeta(cat).label
-          }}</span>
-          <FormControl
-            type="select"
-            class="w-full sm:w-44 [&_select]:min-h-11"
-            :aria-label="__('Preference for {0}', [categoryMeta(cat).label])"
-            :model-value="draft[cat]"
-            :options="options(cat)"
-            @update:model-value="(value) => (draft[cat] = value)"
-          />
-        </div>
-      </div>
-      <p class="text-sm text-ink-gray-6">
-        {{
-          __(
-            'Mentions and assignments always stay in your list. Email delivery is set in your system notification settings.',
-          )
-        }}
-      </p>
-      <p v-if="error" role="alert" class="text-sm text-ink-red-6">
-        {{ error }}
-      </p>
-      <div class="flex justify-end gap-2 pt-2">
-        <Button
-          class="min-h-11 min-w-24"
-          :label="__('Cancel')"
-          @click="open = false"
-        />
-        <Button
-          class="min-h-11 min-w-24"
-          variant="solid"
-          :label="__('Save')"
-          :loading="saving"
-          @click="save"
-        />
-      </div>
+    <!-- The choices say what they do; «For you» has no «Hide». -->
+    <div class="grid gap-2 pb-2 sm:grid-cols-2" data-avisos-preferencias>
+      <Field
+        v-for="cat in CATEGORIES"
+        :key="cat"
+        type="select"
+        :label="categoryMeta(cat).label"
+        :model-value="draft[cat]"
+        :options="options(cat)"
+        @update:model-value="(value) => (draft[cat] = value)"
+      />
     </div>
+    <p v-if="error" role="alert" class="pb-2 text-sm text-ink-red-6">
+      {{ error }}
+    </p>
+    <template #actions>
+      <Button
+        class="min-h-11 w-full"
+        :label="__('Cancel')"
+        @click="open = false"
+      />
+      <Button
+        class="min-h-11 w-full"
+        variant="solid"
+        :label="__('Save')"
+        :loading="saving"
+        @click="save"
+      />
+    </template>
   </BottomSheet>
 </template>
 <script setup>
 import { reactive, ref, watch } from 'vue'
-import { BottomSheet } from '@/components/ui'
+import { BottomSheet, Field } from '@/components/ui'
 import {
   CATEGORIES,
   MODES,
