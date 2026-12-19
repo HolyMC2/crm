@@ -1787,13 +1787,12 @@ export const captureOptions = createResource({
   auto: false,
 })
 
-// ── «Sin asignar» at the tap ──────────────────────────────────────────────────────────
-// «Archivar», «Desarchivar», a conversion («+ Trato», «+ Prospecto», «+ Cliente»),
-// «Vincular» and a Messenger reply answer on the screen at the tap. Their writes queue one
-// behind the other and no list is read after them: a list read that started before a write
-// ended keeps what the tap showed (a row that left stays off, one that came stays on; the
-// latest tap on a chat wins). A refusal puts the screen back and says why. (Their queue,
-// orphanWrites, sits with the header's above.)
+// «Sin asignar»: «Archivar», «Desarchivar», a conversion («+ Trato», «+ Prospecto»,
+// «+ Cliente»), «Vincular» and a Messenger reply answer on the screen at the tap. Their
+// writes queue one behind the other and no list is read after them: a list read that
+// started before a write ended keeps what the tap showed (a row that left stays off, one
+// that came stays on; the latest tap on a chat wins). A refusal puts the screen back and
+// says why. (Their queue, orphanWrites, sits with the header's above.)
 
 /** An orphan chat's key: its PSID, or the number's last ten digits. */
 export function orphanKeyOf(channel, id) {
