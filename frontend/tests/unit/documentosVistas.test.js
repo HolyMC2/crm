@@ -492,6 +492,17 @@ describe('documentosAcciones', () => {
       expect(line('ordenar')).toBe(1)
     })
 
+    it('holds the open bolt with the kit layer, never a fill of its own', async () => {
+      await mount('/inventario/entradas')
+      await openAcciones()
+      const bolt = root.querySelector('[data-testid="documentos-acciones"]')
+      expect(bolt.getAttribute('aria-expanded')).toBe('true')
+      expect(bolt.className).toContain(
+        'bg-[image:linear-gradient(color-mix(in_srgb,currentColor_12%,transparent)_0_0)]',
+      )
+      expect(bolt.className).not.toMatch(/(?<![\w-])bg-surface-/)
+    })
+
     it('sorts from the dropdown and starts selecting from the menu', async () => {
       const router = await mount('/inventario/entradas')
       await openAcciones()

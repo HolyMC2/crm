@@ -6,7 +6,7 @@
     <button
       ref="bolt"
       type="button"
-      :class="[BOLT, openState ? 'bg-surface-gray-2' : '']"
+      :class="[BOLT, openState ? HELD : '']"
       aria-label="Acciones"
       title="Acciones"
       aria-haspopup="true"
@@ -79,6 +79,10 @@ const emit = defineEmits(['pick'])
 
 const BOLT =
   'press flex size-12 flex-none items-center justify-center rounded-full text-ink-gray-7'
+// Open, the bolt stays held: the kit Button's one step of the ink, the same
+// layer a press paints, so a pointer over it adds nothing.
+const HELD =
+  'bg-[image:linear-gradient(color-mix(in_srgb,currentColor_12%,transparent)_0_0)]'
 
 const openState = ref(false)
 // The sheet mounts on its first open.
