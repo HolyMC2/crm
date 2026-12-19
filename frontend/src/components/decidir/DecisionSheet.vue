@@ -5,7 +5,8 @@
        fields, «Otra cosa…» hands words to Muelle while the card waits) and
        the note a «No» or a decision takes; for many chosen cards also «Crear
        tarea» (one for all or one each) and «Reasignar». Each ends in one
-       filled button; the page calls the door with what it says. -->
+       filled button; the page calls the door with what it says, and hands
+       the sheet back as it was chosen (`draft`) when the door refuses. -->
   <BottomSheet
     :open="Boolean(mode)"
     :title="title"
@@ -132,11 +133,16 @@
       />
     </div>
 
-    <p v-if="error" role="alert" class="mt-3 text-sm text-ink-red-7">
-      {{ error }}
-    </p>
-
     <template #actions>
+      <!-- in the foot, so a sheet that comes back refused shows why at once -->
+      <p
+        v-if="error"
+        role="alert"
+        class="text-sm text-ink-red-7"
+        data-decision-error
+      >
+        {{ error }}
+      </p>
       <Button :label="__('Cancel')" :disabled="busy" @click="$emit('close')" />
       <Button
         variant="solid"
@@ -171,6 +177,10 @@ const props = defineProps({
   option: { type: Object, default: null },
   busy: { type: Boolean, default: false },
   error: { type: String, default: '' },
+  /** The sheet as it was when it was sent (the second argument of every emit): it opens like that again. */
+  draft: { type: Object, default: null },
+  /** Read the team for «Pasar a» now, before the sheet opens (the deck has loaded). */
+  warm: { type: Boolean, default: false },
 })
 const emit = defineEmits([
   'close',
@@ -234,6 +244,13 @@ watch(search, () => {
   clearTimeout(timer)
   timer = setTimeout(loadPeople, 250)
 })
+watch(
+  () => props.warm,
+  (on) => {
+    if (on && !people.value.length && !loadingPeople.value) loadPeople()
+  },
+  { immediate: true },
+)
 
 const fields = computed(() => props.view?.editable || [])
 const values = reactive({})
@@ -294,11 +311,41 @@ const touched = ref(false)
 const localError = ref('')
 const error = computed(() => props.error || localError.value)
 
+// what was chosen, to open the sheet like that again
+function draftOf() {
+  return {
+    when: when.value,
+    at: at.value,
+    laterMode: laterMode.value,
+    passMode: passMode.value,
+    taskMode: taskMode.value,
+    search: search.value,
+    who: who.value,
+    date: date.value,
+    note: note.value,
+    values: { ...values },
+  }
+}
+function restore(kept) {
+  when.value = kept.when
+  at.value = kept.at
+  laterMode.value = kept.laterMode
+  passMode.value = kept.passMode
+  taskMode.value = kept.taskMode
+  search.value = kept.search
+  who.value = kept.who
+  date.value = kept.date
+  note.value = kept.note
+  for (const key of Object.keys(values)) delete values[key]
+  Object.assign(values, kept.values)
+}
+
 watch(
-  () => props.mode,
-  (mode) => {
+  () => [props.mode, props.draft],
+  ([mode, kept]) => {
     localError.value = ''
     touched.value = false
+    if (mode && kept) return restore(kept)
     if (mode === 'later') {
       presets.value = laterPresets()
       when.value = 'manana'
@@ -350,23 +397,29 @@ const submitLabel = computed(() => {
 function submit() {
   touched.value = true
   if (!ready.value) return
+  const draft = draftOf()
   if (props.mode === 'later') {
     const preset = presets.value.find((p) => p.key === when.value)
     const hasta = at.value ? at.value.replace('T', ' ') + ':00' : preset?.hasta
-    return emit('later', {
-      hasta,
-      modo: canSchedule.value ? laterMode.value : 'recordar',
-    })
+    return emit(
+      'later',
+      { hasta, modo: canSchedule.value ? laterMode.value : 'recordar' },
+      draft,
+    )
   }
   const nombre = people.value.find((p) => p.user === who.value)?.name || ''
   if (props.mode === 'pass')
-    return emit('pass', {
-      usuario: who.value,
-      nombre,
-      modo: passMode.value,
-      fecha: passMode.value === 'haga' ? date.value : '',
-      nota: note.value.trim(),
-    })
+    return emit(
+      'pass',
+      {
+        usuario: who.value,
+        nombre,
+        modo: passMode.value,
+        fecha: passMode.value === 'haga' ? date.value : '',
+        nota: note.value.trim(),
+      },
+      draft,
+    )
   if (props.mode === 'task')
     return emit('task', {
       usuario: who.value,
@@ -379,8 +432,8 @@ function submit() {
     return emit('reassign', { usuario: who.value, nombre })
   if (props.mode === 'edit') {
     if (!validate()) return
-    return emit('edit', changes())
+    return emit('edit', changes(), draft)
   }
-  return emit('note', { nota: note.value.trim(), option: props.option })
+  return emit('note', { nota: note.value.trim(), option: props.option }, draft)
 }
 </script>

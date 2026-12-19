@@ -117,6 +117,15 @@
         >
           {{ __('Undo') }}
         </button>
+        <button
+          v-else-if="last.retry"
+          type="button"
+          class="press min-h-11 rounded-full px-3 font-medium text-ink-gray-9"
+          data-decidir-reintentar
+          @click="last.retry()"
+        >
+          {{ __('Retry') }}
+        </button>
       </p>
       <p
         v-if="problem"
@@ -171,10 +180,12 @@
             class="flex min-h-11 items-center gap-2 rounded-6 bg-surface-gray-1 pl-3 pr-1 text-sm text-ink-gray-8"
           >
             <span class="min-w-0 flex-1 truncate">{{
-              receipt.recibo || receipt.resumen
+              undoing.has(receipt.accion)
+                ? __('Undoing: {0}', [receipt.recibo || receipt.resumen])
+                : receipt.recibo || receipt.resumen
             }}</span>
             <button
-              v-if="undoOf(receipt)"
+              v-if="undoOf(receipt) && !undoing.has(receipt.accion)"
               type="button"
               class="press min-h-11 rounded-full px-3 font-medium text-ink-gray-9"
               @click="undo(receipt)"
@@ -269,10 +280,10 @@
             :who="topState.who"
             :age="ageOf(top)"
             :money="money"
-            :swipe="busy ? null : swipe"
+            :swipe="topBusy ? null : swipe"
             :ways="ways"
             :passable="passable(top)"
-            :busy="busy"
+            :busy="topBusy"
             :option="choice[top.id] || ''"
             @update:option="(key) => (choice[top.id] = key)"
             @decide="(o) => act(o.negative ? 'no' : 'yes', o)"
@@ -366,8 +377,10 @@
       :mode="sheet.mode"
       :view="sheet.view"
       :option="sheet.option"
-      :busy="busy"
+      :busy="sheetBusy"
       :error="sheet.error"
+      :draft="sheet.draft"
+      :warm="loaded && state.view === 'mazo'"
       @close="closeSheet"
       @later="postpone"
       @pass="passTo"
@@ -400,6 +413,7 @@ import DecisionSheet from '@/components/decidir/DecisionSheet.vue'
 import LoteGrid from '@/components/decidir/LoteGrid.vue'
 import LoteBar from '@/components/decidir/LoteBar.vue'
 import { isMobile as isPhone } from '@/composables/breakpoint'
+import { useTapWrites } from '@/composables/useTapWrites'
 import { loadAssistant } from '@/components/assistant/assistantDoor'
 import { formatMoney } from '@/utils/display'
 import { formatMoment } from '@/utils/contactos'
@@ -561,12 +575,18 @@ function bringUp(id) {
   back.value = [id, ...back.value.filter((x) => x !== id)]
 }
 
-const busy = ref(false)
+// Decisions and the sheets' writes go one by one in tap order, each with its
+// request id; a card waits only for its own write, so the next one is live at once.
+const writes = useTapWrites()
+const saving = writes.pending
+const topBusy = computed(() => Boolean(top.value && saving.has(top.value.id)))
+// the batch sheets' own calls (a task, a reassignment) keep their sheet open
+const sheetBusy = ref(false)
 const swipe = useSwipeDeck({
   allowed: () =>
     states[top.value?.id]?.state === 'cambio'
       ? {}
-      : allowedOf(top.value, { busy: busy.value }),
+      : allowedOf(top.value, { busy: topBusy.value }),
   onCommit: (dir) =>
     act({ right: 'yes', left: 'no', up: 'edit', down: 'later' }[dir]),
 })
@@ -575,19 +595,31 @@ watch(
   () => swipe.reset(),
 )
 
-// `target`: '' one card on top, 'tile' one chosen card, 'lote' every chosen card
+// `target`: '' one card on top, 'tile' one chosen card, 'lote' every chosen card;
+// `draft`: the sheet as it was chosen, when a refusal brings it back
 const sheet = reactive({
   mode: '',
   view: null,
   option: null,
   error: '',
   target: '',
+  draft: null,
 })
+// The line over the deck: the last tap and how it went. A decision says what
+// was asked at the tap and takes the door's answer when it comes, so a send or
+// money never reads as done before the server says so.
 const last = ref(null)
+let lines = 0
+function say(view, text) {
+  lines += 1
+  last.value = { id: lines, view, text, undo: null, retry: null }
+  return lines
+}
+const ownsLine = (line) => Boolean(line) && last.value?.id === line
 
 function act(action, option = null) {
   const view = top.value
-  if (!view || busy.value) return
+  if (!view || saving.has(view.id)) return
   const chosen =
     option ||
     (action === 'yes'
@@ -604,30 +636,100 @@ function act(action, option = null) {
       view,
       option: view.options.find((o) => o.key === intent.option) || chosen,
       error: '',
+      draft: null,
     })
   return decide(view, intent.option)
 }
 
-async function decide(view, option, extra = {}) {
-  busy.value = true
-  // the card leaves at once; a refusal brings it back on top with why
-  done.add(view.id)
-  try {
-    const result = await mesaApi('decidir', decidirArgs(view, option, extra))
-    const chosen = view.options.find((o) => o.key === option)
-    finish(view, result, chosen)
-    closeSheet()
-    return true
-  } catch (e) {
-    refused(view, e)
-    return false
-  } finally {
-    busy.value = false
+function askedText(view, option) {
+  if (option?.effect === 'send') return __('Sending: {0}', [view.title])
+  if (option?.negative) return __('You said no: {0}', [view.title])
+  return __('Approving: {0}', [view.title])
+}
+
+// No answer from the door (the line dropped, a proxy page, a server fault, a
+// twin of the same request still saving): it may have been done, so it is
+// sent again with the same request id and never called a refusal.
+const RESEND_MS = [500, 1500]
+function answerLost(error) {
+  const status = Number(error?.status || 0)
+  if (!error?.exc_type || status >= 500 || status === 429) return true
+  return /sigue guard/i.test(errorText(error))
+}
+async function resend(method, args) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await mesaApi(method, args)
+    } catch (error) {
+      if (!answerLost(error) || attempt >= RESEND_MS.length) throw error
+      await new Promise((resolve) => setTimeout(resolve, RESEND_MS[attempt]))
+    }
   }
 }
 
-function finish(view, result, chosen) {
+/** One write of a card, queued: `answered` takes the door's answer; a refusal comes back on the card (and its sheet); no answer leaves the line with «Reintentar», the same request again. */
+function queue(
+  view,
+  method,
+  args,
+  { text = '', answered = null, reopen = null },
+) {
+  saving.add(view.id)
+  const line = text ? say(view, text) : 0
+  return writes.run(async () => {
+    try {
+      const result = await resend(method, args)
+      answered?.(result, line)
+      return result
+    } catch (error) {
+      if (!answerLost(error)) refused(view, error, line, reopen)
+      else
+        last.value = {
+          id: line || ++lines,
+          view,
+          text: __('We do not know if it was done: {0}', [view.title]),
+          undo: null,
+          retry: () => queue(view, method, args, { text, answered, reopen }),
+        }
+      return null
+    } finally {
+      saving.delete(view.id)
+    }
+  })
+}
+
+// the sheet as it is now, to bring back if its write is refused
+function sheetAgain(draft) {
+  return {
+    mode: sheet.mode,
+    view: sheet.view,
+    option: sheet.option,
+    target: '',
+    draft: draft || null,
+  }
+}
+
+function decide(view, option, extra = {}, reopen = null) {
+  const chosen = view.options.find((o) => o.key === option) || null
+  const args = decidirArgs(view, option, extra)
+  if (reopen) closeSheet()
+  // the card leaves at once; a refusal brings it back on top with why
+  done.add(view.id)
+  return queue(view, 'decidir', args, {
+    text: askedText(view, chosen),
+    reopen,
+    answered: (result, line) => finish(view, result, chosen, line),
+  })
+}
+
+// «En espera» with no hour is held for the other signature (segunda.retener), not the grace window
+function receiptState(result, chosen) {
   const state = stateOf(result, chosen)
+  return state === 'espera' && !result?.ejecutar_en ? 'firma' : state
+}
+
+function finish(view, result, chosen, line) {
+  const state = receiptState(result, chosen)
   states[view.id] = {
     state,
     receipt: { text: result?.recibo || '', undo: Boolean(undoOf(result)) },
@@ -636,19 +738,26 @@ function finish(view, result, chosen) {
   back.value = back.value.filter((id) => id !== view.id)
   if (state !== 'bloqueada')
     today.value = { ...today.value, hechas: today.value.hechas + 1 }
+  // a failure takes the line; any other answer only while the line is still this tap's
+  if (state !== 'bloqueada' && !ownsLine(line)) return
   last.value = {
+    id: line,
+    view,
     text:
       state === 'espera'
         ? __('It goes out in a moment: {0}', [result?.recibo || view.title])
-        : state === 'bloqueada'
-          ? __('It was not done: {0}', [result?.recibo || view.title])
-          : result?.recibo || view.title,
+        : state === 'firma'
+          ? __('Waiting for the second signature: {0}', [view.title])
+          : state === 'bloqueada'
+            ? __('It was not done: {0}', [result?.recibo || view.title])
+            : result?.recibo || view.title,
     undo: undoOf(result),
-    view,
+    retry: null,
+    sent: chosen?.effect === 'send',
   }
 }
 
-function refused(view, error) {
+function refused(view, error, line = 0, reopen = null) {
   const why = refusalOf(error)
   if (why.state === 'cambio' && why.row) {
     done.delete(view.id)
@@ -656,14 +765,18 @@ function refused(view, error) {
     replaceRow(view.id, why.row)
     states[now.id] = { state: 'cambio', diff: cardDiff(view, now, tr) }
     bringUp(now.id)
+    if (ownsLine(line)) last.value = null
   } else if (why.state === 'decidida') {
     states[view.id] = { state: 'decidida' }
-    last.value = { text: why.message, undo: null, view }
+    last.value = { id: line, text: why.message, undo: null, retry: null, view }
   } else {
     done.delete(view.id)
     states[view.id] = { state: 'nueva' }
     bringUp(view.id)
-    if (sheet.mode) sheet.error = why.message
+    if (ownsLine(line)) last.value = null
+    // a sheet's write comes back as it was chosen, with why (a toast while another sheet is open)
+    if (reopen && !sheet.mode)
+      Object.assign(sheet, { ...reopen, error: why.message })
     else toast.error(why.message || __('It was not applied. Try again.'))
   }
 }
@@ -687,45 +800,95 @@ function applyChanged() {
   act('yes')
 }
 
-async function undo(target) {
-  const call = undoOf(target)
-  if (!call || busy.value) return
-  busy.value = true
+// a card back on the deck after an undo: from memory, or that one card read
+// again (mesa.una), never the whole deck
+async function bringBack(id) {
+  if (!id) return
+  done.delete(id)
+  delete states[id]
+  let card = id
+  if (!data.value.rows.some((r) => r.id === id)) {
+    try {
+      const found = await mesaApi('una', { card: id })
+      if (!found?.row) return
+      replaceRow(id, found.row)
+      card = found.row.id
+    } catch {
+      return
+    }
+  }
+  bringUp(card)
+}
+
+// «Deshacer» on a receipt of the empty deck: the row says so at the tap
+const undoing = reactive(new Set())
+async function undo(receipt) {
+  const call = undoOf(receipt)
+  if (!call || undoing.has(receipt.accion)) return
+  undoing.add(receipt.accion)
   try {
     await mesaApi(call.method, call.args)
     toast.success(__('Undone'))
-    await load()
+    today.value = {
+      ...today.value,
+      recibos: today.value.recibos.filter((r) => r.accion !== receipt.accion),
+    }
+    await bringBack(receipt.card)
+    // «Hecho hoy» as the door counts it
+    mesaApi('hoy').then(
+      (hoy) => hoy && (today.value = hoy),
+      () => {},
+    )
   } catch (e) {
     toast.error(errorText(e))
   } finally {
-    busy.value = false
+    undoing.delete(receipt.accion)
   }
 }
+
+// The line's «Deshacer» runs at once, beside the queue: its decision has
+// answered already, and a waiting send's grace window must not pass behind
+// later decisions.
 async function undoLast() {
   const current = last.value
-  if (!current?.undo || busy.value) return
-  busy.value = true
-  try {
-    if (current.undo.run) {
+  if (!current?.undo || sheetBusy.value) return
+  if (current.undo.run) {
+    sheetBusy.value = true
+    try {
       await current.undo.run()
       last.value = null
       toast.success(__('Undone'))
       return load()
+    } catch (e) {
+      toast.error(errorText(e))
+    } finally {
+      sheetBusy.value = false
     }
-    await mesaApi(current.undo.method, current.undo.args)
-    done.delete(current.view.id)
-    delete states[current.view.id]
-    bringUp(current.view.id)
+    return
+  }
+  const { view, undo: call } = current
+  const line = say(view, __('Undoing: {0}', [view.title]))
+  try {
+    await mesaApi(call.method, call.args)
+    await bringBack(view.id)
     today.value = {
       ...today.value,
       hechas: Math.max(0, today.value.hechas - 1),
     }
-    last.value = null
-    load()
+    if (ownsLine(line)) last.value = null
   } catch (e) {
-    toast.error(errorText(e))
-  } finally {
-    busy.value = false
+    // too late: the door says what happened (a send already went out)
+    const why = errorText(e, __('It was not applied. Try again.'))
+    last.value = {
+      id: line,
+      view,
+      text:
+        call.method === 'cancelar' && current.sent
+          ? __('It already went out: {0}', [why])
+          : why,
+      undo: null,
+      retry: null,
+    }
   }
 }
 
@@ -736,11 +899,13 @@ function closeSheet() {
     option: null,
     error: '',
     target: '',
+    draft: null,
   })
 }
 
-async function call(view, method, args) {
-  busy.value = true
+// the batch sheets' calls: the sheet waits for their answer
+async function call(method, args) {
+  sheetBusy.value = true
   sheet.error = ''
   try {
     const result = await mesaApi(method, args)
@@ -751,11 +916,12 @@ async function call(view, method, args) {
     sheet.error = why.message
     return null
   } finally {
-    busy.value = false
+    sheetBusy.value = false
   }
 }
 
-async function postpone({ hasta, modo }) {
+// «Después», «Pasar a», «Editar» and the note close at the tap; the card takes its state
+function postpone({ hasta, modo }, draft) {
   if (sheet.target)
     return setChosen(
       modo === 'hacer'
@@ -763,21 +929,25 @@ async function postpone({ hasta, modo }) {
         : { despues: hasta, programar: '', pasar: null },
     )
   const view = sheet.view
-  const option = view.primary?.key || ''
-  const result = await call(view, 'posponer', {
-    card: view.id,
-    hasta,
-    modo,
-    opcion: option,
-    request_id: requestId(),
-  })
-  if (!result) return
+  const reopen = sheetAgain(draft)
+  closeSheet()
   done.add(view.id)
   states[view.id] = { state: 'pospuesta' }
-  last.value = { text: __('Back later: {0}', [view.title]), undo: null, view }
+  return queue(
+    view,
+    'posponer',
+    {
+      card: view.id,
+      hasta,
+      modo,
+      opcion: view.primary?.key || '',
+      request_id: requestId(),
+    },
+    { text: __('Back later: {0}', [view.title]), reopen },
+  )
 }
 
-async function passTo(args) {
+function passTo(args, draft) {
   if (sheet.target)
     return setChosen({
       pasar: {
@@ -791,37 +961,61 @@ async function passTo(args) {
       programar: '',
     })
   const view = sheet.view
-  const result = await call(view, 'pasar_a', {
-    card: view.id,
-    request_id: requestId(),
-    ...args,
-  })
-  if (!result) return
+  const reopen = sheetAgain(draft)
+  closeSheet()
   done.add(view.id)
   states[view.id] = { state: 'pasada' }
-  last.value = { text: __('Passed on: {0}', [view.title]), undo: null, view }
+  return queue(
+    view,
+    'pasar_a',
+    {
+      card: view.id,
+      request_id: requestId(),
+      usuario: args.usuario,
+      modo: args.modo,
+      fecha: args.fecha,
+      nota: args.nota,
+    },
+    {
+      text: args.nombre
+        ? __('Passed to {0}: {1}', [args.nombre, view.title])
+        : __('Passed on: {0}', [view.title]),
+      reopen,
+    },
+  )
 }
 
-async function saveEdit(cambios) {
+function saveEdit(cambios, draft) {
   const view = sheet.view
+  const reopen = sheetAgain(draft)
   if (view.source !== 'asistente') {
     const option = view.primary?.key
-    if (option) await decide(view, option, { cambios })
+    if (option) decide(view, option, { cambios }, reopen)
     return
   }
-  const result = await call(view, 'editar', {
-    card: view.id,
-    cambios,
-    request_id: requestId(),
-  })
-  // the edited card is read again with the rest
-  if (!result?.row) return load()
-  replaceRow(view.id, result.row)
-  states[result.card] = { state: 'editada' }
-  bringUp(result.card)
+  // an assistant card is prepared again under a new id: it stays on top,
+  // «Editada», and waits for that id before it can be decided
+  closeSheet()
+  states[view.id] = { state: 'editada' }
+  return queue(
+    view,
+    'editar',
+    { card: view.id, cambios, request_id: requestId() },
+    {
+      reopen,
+      answered: (result) => {
+        delete states[view.id]
+        // the edited card is read again with the rest
+        if (!result?.row) return load()
+        replaceRow(view.id, result.row)
+        states[result.card] = { state: 'editada' }
+        bringUp(result.card)
+      },
+    },
+  )
 }
 
-async function withNote({ nota, option }) {
+function withNote({ nota, option }, draft) {
   if (sheet.target === 'lote' && sheet.mode === 'reason') {
     const got = noToAll(pickViews.value, selected.value, tiles, nota)
     Object.assign(tiles, got.tiles)
@@ -832,7 +1026,7 @@ async function withNote({ nota, option }) {
   if (sheet.target) return setChosen({ nota })
   const view = sheet.view
   const key = option?.key || choice[view.id] || view.primary?.key
-  if (key) await decide(view, key, { nota })
+  if (key) decide(view, key, { nota }, sheetAgain(draft))
 }
 
 function askMuelle(text) {
@@ -953,7 +1147,7 @@ function fan(from) {
 let pressTimer = 0
 let pressAt = null
 function pressStart(event) {
-  if (pick.value || busy.value) return
+  if (pick.value) return
   if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return
   pressAt = { x: event.clientX, y: event.clientY }
   clearTimeout(pressTimer)
@@ -1058,7 +1252,7 @@ function bulkAction(key) {
 
 async function makeTask(args) {
   const cards = [...selected.value]
-  const result = await call(null, 'tarea_lote', {
+  const result = await call('tarea_lote', {
     cards,
     usuario: args.usuario,
     modo: args.modo,
@@ -1085,7 +1279,7 @@ async function reassign({ usuario, nombre }) {
       continue
     ;(byType[row.doctype] ||= []).push(row.name)
   }
-  busy.value = true
+  sheetBusy.value = true
   const tokens = []
   let doneCount = 0
   const refused = []
@@ -1122,7 +1316,7 @@ async function reassign({ usuario, nombre }) {
       view: null,
     }
   } finally {
-    busy.value = false
+    sheetBusy.value = false
   }
 }
 

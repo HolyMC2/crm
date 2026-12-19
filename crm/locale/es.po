@@ -62606,3 +62606,35 @@ msgstr "No se guardó el cambio de {0}: {1}"
 #: frontend/src/components/productos/PriceDialog.vue
 msgid "New price per {0}"
 msgstr "Precio nuevo por {0}"
+
+#: frontend/src/pages/Decidir.vue
+msgid "Sending: {0}"
+msgstr "Enviando: {0}"
+
+#: frontend/src/pages/Decidir.vue
+msgid "Approving: {0}"
+msgstr "Aprobando: {0}"
+
+#: frontend/src/pages/Decidir.vue
+msgid "You said no: {0}"
+msgstr "Dijiste que no: {0}"
+
+#: frontend/src/pages/Decidir.vue
+msgid "We do not know if it was done: {0}"
+msgstr "No se supo si se hizo: {0}"
+
+#: frontend/src/pages/Decidir.vue
+msgid "Waiting for the second signature: {0}"
+msgstr "Espera la segunda firma: {0}"
+
+#: frontend/src/pages/Decidir.vue
+msgid "Undoing: {0}"
+msgstr "Deshaciendo: {0}"
+
+#: frontend/src/pages/Decidir.vue
+msgid "It already went out: {0}"
+msgstr "Ya salió: {0}"
+
+#: frontend/src/pages/Decidir.vue
+msgid "Passed to {0}: {1}"
+msgstr "Se la pasaste a {0}: {1}"
