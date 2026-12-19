@@ -10,7 +10,7 @@
   >
     <AppBar
       :title="__('Daily counts', null, CTX)"
-      :context="__('Inventario', null, CTX)"
+      context="Inventario"
       :back="{ name: 'Inventario' }"
       :back-label="__('Back to Inventario', null, CTX)"
       :stack="false"
@@ -183,7 +183,8 @@
             data-conteos-plan
           >
             <!-- The whole shop's switch leads the plan; off, «Encender» takes
-                 its place on a wide screen (a phone keeps it at the thumb). -->
+                 its place in the two-column layout. In one column the plan
+                 sits under the team, so the button stays at the thumb. -->
             <section
               v-if="home.on"
               class="rounded-7 bg-surface-gray-1 px-4 py-2"
@@ -206,7 +207,7 @@
               </p>
             </section>
             <div
-              v-else-if="!phone && home.can_edit"
+              v-else-if="isWide && home.can_edit"
               class="flex flex-col gap-2"
             >
               <Button
@@ -470,9 +471,10 @@
         </div>
       </main>
 
-      <!-- Off, on a phone: the one filled button, in the thumb's reach. -->
+      <!-- Off, in one column: the one filled button, in the thumb's reach. -->
       <div
-        v-if="phone && !home.on && home.can_edit"
+        v-if="!isWide && !home.on && home.can_edit"
+        data-conteos-pie
         class="sticky bottom-0 z-10 mt-auto bg-surface-base px-4 pb-3 pt-2"
       >
         <p
@@ -545,7 +547,7 @@ import {
   unitOptions,
 } from '@/components/inventario/conteos'
 import { noteConteosDoor } from '@/components/inventario/conteosDoor'
-import { isMobile as phone } from '@/composables/breakpoint'
+import { isMobile as phone, isWide } from '@/composables/breakpoint'
 import { createListCache, dropCachedList } from '@/utils/listCache'
 
 const home = ref(null)

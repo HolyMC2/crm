@@ -267,9 +267,9 @@ const setWidth = (value) => {
 let app
 let root
 let width
-async function open(home, { phone = false } = {}) {
+async function open(home, { phone = false, at } = {}) {
   server.home = home
-  setWidth(phone ? 400 : 1280)
+  setWidth(at ?? (phone ? 400 : 1280))
   const stub = { render: () => null }
   const router = createRouter({
     history: createMemoryHistory('/crm'),
@@ -453,6 +453,20 @@ describe('Conteos del día, apagado', () => {
       ),
     ).toBeTruthy()
     expect(one('[data-conteos-encender]')).toBeNull()
+  })
+
+  it('in one column «Encender» stays at the thumb, and in two it leads the plan', async () => {
+    // A tablet stacks the plan under the team: the button keeps to the foot.
+    await open(off(), { at: 768 })
+    expect(all('[data-conteos-encender]')).toHaveLength(1)
+    expect(one('[data-conteos-pie] [data-conteos-encender]')).toBeTruthy()
+    expect(one('[data-conteos-plan] [data-conteos-encender]')).toBeNull()
+    app.unmount()
+    root.remove()
+    await open(off(), { at: 1024 })
+    expect(all('[data-conteos-encender]')).toHaveLength(1)
+    expect(one('[data-conteos-pie]')).toBeNull()
+    expect(one('[data-conteos-plan] [data-conteos-encender]')).toBeTruthy()
   })
 
   it('a change made while off saves on the tap, without switching on', async () => {
