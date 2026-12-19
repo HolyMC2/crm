@@ -1936,7 +1936,7 @@ export function archiveOrphan(channel, identifier) {
   const kept = joinOrphans('archived', live.row)
   const putBack = [live.back, kept.back, closeOrphan(key)]
   const back = () => putBack.forEach((fn) => fn())
-  const said = toast.success(__('Conversation archived'), {
+  const said = toast.success(__('Archived', null, 'Conversación'), {
     duration: 8000,
     action: {
       label: __('Undo'),
@@ -1968,7 +1968,7 @@ export function archiveOrphan(channel, identifier) {
 
 /**
  * «Desarchivar» at the tap: the row leaves «Archivados» for «Sin asignar» and the open chat
- * offers «Archivar» again. «Deshacer» on «Conversación archivada» comes here with `undo`,
+ * offers «Archivar» again. «Deshacer» on «Archivada» comes here with `undo`,
  * which puts the row and the chat back where the archive took them. A refusal says why.
  */
 export function unarchiveOrphan(channel, identifier, opts = {}) {
@@ -2117,7 +2117,6 @@ function queueRowFor(row, { name, doctype, title, id, channel }) {
     sla_overdue: false,
     repair_count: 0,
     tags: [],
-    _provisional: true,
   }
 }
 /** A lost answer: the chat read again says whether its messages left «Sin asignar». */
@@ -2158,13 +2157,15 @@ function moveOrphan({
   const toQueue = doctype === 'CRM Deal' || doctype === 'CRM Lead'
   const live = (unassigned.data || []).find(sameOrphan(key)) || null
   const putBack = []
+  // the chat's leaving «Sin asignar» and «Archivados» is kept (the answer named its record)
+  let leftDone = () => {}
   let queued = null
   let name = existing || ''
   if (toQueue) {
     const gone = leaveOrphans('unassigned', key)
     const shelf = leaveOrphans('archived', key)
     putBack.push(gone.back, shelf.back)
-    putBack.done = () => {
+    leftDone = () => {
       gone.done()
       shelf.done()
     }
@@ -2228,18 +2229,17 @@ function moveOrphan({
       }
       return out
     }
-    const row = out.queue_row || {
-      ...queueRowFor(live, {
+    const row =
+      out.queue_row ||
+      queueRowFor(live, {
         name: ref.name,
         doctype: ref.doctype,
         title,
         id,
         channel,
-      }),
-      _provisional: false,
-    }
+      })
     if (toQueue) {
-      putBack.done()
+      leftDone()
       queued?.swap(row)
       provisional.delete(name)
       orphanMoving.delete(key)
@@ -2260,7 +2260,7 @@ function moveOrphan({
   const placedUnnamed = () => {
     if (toQueue) {
       queued?.back()
-      putBack.done()
+      leftDone()
       if (!existing) provisional.delete(name)
       orphanMoving.delete(key)
     } else {

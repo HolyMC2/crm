@@ -182,7 +182,7 @@
           <!-- WhatsApp's 24 h: past it only an approved template goes out, and this
                reply bar (no record yet) has none, so it says what to do. -->
           <div
-            v-if="!isMessenger && waNotice"
+            v-if="!isMessenger && waNotice && !moving"
             class="px-3 pt-2 text-[11.5px] leading-snug"
             :class="
               waNotice.tone === 'gray' ? 'text-ink-gray-5' : 'text-ink-amber-9'
@@ -297,6 +297,7 @@
         :role="isMobile && captureOpen ? 'dialog' : undefined"
         :aria-modal="isMobile && captureOpen ? 'true' : undefined"
         :aria-label="isMobile ? __('Capturar y convertir') : undefined"
+        :aria-busy="moving ? 'true' : undefined"
         class="scb flex flex-col overflow-y-auto bg-surface-base px-3.5 py-3.5"
         :class="
           isMobile
@@ -548,21 +549,24 @@
         </p>
         <div class="mt-4 flex flex-col gap-2">
           <button
-            class="rounded-6 px-3 py-2 text-[12.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
+            class="rounded-6 px-3 py-2 text-[12.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
+            :disabled="!!moving"
             @click="convert('CRM Deal')"
           >
             + {{ __('Crear Trato') }}
           </button>
           <div class="grid grid-cols-2 gap-2">
             <button
-              class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
+              class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2 disabled:opacity-50"
+              :disabled="!!moving"
               @click="convert('CRM Lead')"
             >
               + {{ __('Lead') }}
             </button>
             <button
               v-if="!isMessenger && !boundContact"
-              class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
+              class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2 disabled:opacity-50"
+              :disabled="!!moving"
               @click="convert('Customer')"
             >
               + {{ __('Cliente') }}
@@ -587,7 +591,8 @@
               <button
                 v-for="t in suggestionRows"
                 :key="'s:' + t.doctype + ':' + t.name"
-                class="flex items-center justify-between gap-2 rounded-5 border border-outline-blue-4 bg-surface-blue-1 px-2.5 py-1.5 text-left text-[12px] hover:bg-surface-blue-2"
+                class="flex items-center justify-between gap-2 rounded-5 border border-outline-blue-4 bg-surface-blue-1 px-2.5 py-1.5 text-left text-[12px] hover:bg-surface-blue-2 disabled:opacity-50"
+                :disabled="!!moving"
                 @click="linkTo(t)"
               >
                 <span class="min-w-0">
@@ -633,7 +638,8 @@
             <button
               v-for="t in linkResults"
               :key="t.doctype + ':' + t.name"
-              class="flex items-center justify-between gap-2 rounded-5 border border-outline-gray-2 px-2.5 py-1.5 text-left text-[12px] hover:bg-surface-gray-2"
+              class="flex items-center justify-between gap-2 rounded-5 border border-outline-gray-2 px-2.5 py-1.5 text-left text-[12px] hover:bg-surface-gray-2 disabled:opacity-50"
+              :disabled="!!moving"
               @click="linkTo(t)"
             >
               <span class="min-w-0">
@@ -670,6 +676,7 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { replyWindow, windowNotice } from '@/utils/messengerOrigin'
 import { toast, call, FileUploader, Dropdown } from 'frappe-ui'
 import { errorText } from '@/utils/errorText'
+import { mediaKind } from '@/components/ui/imageFiles'
 import LucideMessageCircleQuestion from '~icons/lucide/message-circle-question'
 import LucideChevronLeft from '~icons/lucide/chevron-left'
 import LucideArchive from '~icons/lucide/archive'
@@ -825,17 +832,11 @@ function giveBack(psid, text, error, fallback) {
     msgrReply.value = text
   toast.error(errorText(error, fallback))
 }
-const IMAGE_RE = /\.(png|jpe?g|gif|webp|heic)$/i
-const VIDEO_RE = /\.(mp4|mov|webm|3gp)$/i
 function onMsgrFile(file) {
   if (!file?.file_url) return
   const text = msgrReply.value.trim()
   const psid = activeUnassigned.value
-  const kind = IMAGE_RE.test(file.file_url)
-    ? 'image'
-    : VIDEO_RE.test(file.file_url)
-      ? 'video'
-      : 'file'
+  const kind = mediaKind(file.file_url) || 'file'
   msgrReply.value = ''
   sendUnassignedMessenger(text, file.file_url, kind).catch((e) =>
     giveBack(psid, text, e, __('No se pudo enviar el adjunto')),

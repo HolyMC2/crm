@@ -62719,8 +62719,9 @@ msgid "Not uploaded"
 msgstr "No se subió"
 
 #: frontend/src/composables/inbox.js
-msgid "Conversation archived"
-msgstr "Conversación archivada"
+msgctxt "Conversación"
+msgid "Archived"
+msgstr "Archivada"
 
 #: frontend/src/composables/inbox.js
 msgid "Could not archive the conversation."

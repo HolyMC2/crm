@@ -62,8 +62,18 @@ vi.mock('frappe-ui', async () => {
       return state.behavior(...a)
     },
     toast,
+    FileUploader: { render: () => null },
+    Dropdown: { render: () => null },
   }
 })
+// The «Sin asignar» workspace mounts with its chat, composer and contact pane as blanks.
+const blank = vi.hoisted(() => () => ({ default: { render: () => null } }))
+vi.mock('@/components/Activities/WhatsAppBox.vue', blank)
+vi.mock('@/components/Activities/WhatsAppArea.vue', blank)
+vi.mock('@/components/Activities/MessengerArea.vue', blank)
+vi.mock('@/components/IconPicker.vue', blank)
+vi.mock('@/components/doco/inbox/CannedReplyPicker.vue', blank)
+vi.mock('@/components/doco/inbox/CatalogPicker.vue', blank)
 vi.mock('@/utils/statusGuard', () => ({
   guardStatusChange: vi.fn((_, __, cb) => cb && cb()),
   setStatusSilent: vi.fn(),
@@ -136,7 +146,7 @@ describe('sinAsignarAlToque', () => {
       expect(inbox.activeUnassigned.value).toBe(null)
       expect(inbox.mobileView.value).toBe('list')
       const [text, options] = frappe.toast.success.mock.calls.at(-1)
-      expect(text).toBe('Conversation archived')
+      expect(text).toBe('Archived')
       expect(options.action.label).toBe('Undo')
       // a read that started before the write ended still lists it: it stays off
       res[URL.unassigned].held = true
@@ -250,7 +260,6 @@ describe('sinAsignarAlToque', () => {
         contact_name: 'Ana',
         ref_doctype: 'CRM Deal',
         last_message: 'hola',
-        _provisional: true,
       })
       expect(names(inbox.queueRows.value).slice(1)).toEqual(['D-1', 'D-2'])
       expect(phones(res[URL.unassigned].data)).toEqual([BETO])
@@ -291,6 +300,45 @@ describe('sinAsignarAlToque', () => {
       await vi.advanceTimersByTimeAsync(3000)
       expect(res[URL.queue].submit).not.toHaveBeenCalled()
       expect(res[URL.unassigned].submit).not.toHaveBeenCalled()
+    })
+
+    it('on desktop the capture panel waits while its conversion is on its way, and takes taps again after a refusal', async () => {
+      const write = held('.assign_unassigned')
+      const { default: Workspace } = await import(
+        '@/components/doco/inbox/UnassignedWorkspace.vue'
+      )
+      const root = document.createElement('div')
+      document.body.appendChild(root)
+      const app = createApp(Workspace)
+      app.config.globalProperties.__ = globalThis.__
+      app.mount(root)
+      const buttons = () =>
+        [...root.querySelectorAll('button')].filter((b) =>
+          /^\+ (Crear Trato|Lead|Cliente)$/.test(b.textContent.trim()),
+        )
+      await nextTick()
+      expect(buttons()).toHaveLength(3)
+      expect(buttons().some((b) => b.disabled)).toBe(false)
+      buttons()[0].click()
+      await nextTick()
+      // the panel says it is busy, and its buttons dim
+      const busy = root.querySelector('[aria-busy="true"]')
+      expect(busy?.contains(buttons()[0])).toBe(true)
+      expect(buttons().every((b) => b.disabled)).toBe(true)
+      // a second tap sends nothing
+      buttons()[1].click()
+      await vi.waitFor(() => expect(write.fail).toBeTypeOf('function'))
+      expect(sent('.assign_unassigned')).toHaveLength(1)
+      write.fail(failure(417, 'Falta el valor estimado del trato.'))
+      await vi.waitFor(() =>
+        expect(root.textContent).toContain(
+          'Falta el valor estimado del trato.',
+        ),
+      )
+      expect(root.querySelector('[aria-busy]')).toBe(null)
+      expect(buttons().some((b) => b.disabled)).toBe(false)
+      app.unmount()
+      root.remove()
     })
 
     it('a refused conversion brings the chat back to «Sin asignar», and its sheet the fields and the reason', async () => {
