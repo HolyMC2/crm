@@ -49,6 +49,7 @@
           <span class="truncate text-[15px] font-semibold text-ink-gray-9">
             {{
               boundContact?.name ||
+              moving?.title ||
               prefillName ||
               (isMessenger
                 ? __('Messenger') + ' · ' + (activeUnassigned || '').slice(-8)
@@ -71,6 +72,14 @@
             · {{ boundContact.email }}</template
           >
         </div>
+        <!-- a conversion on its way: the record it becomes -->
+        <div
+          v-else-if="moving"
+          class="text-[11px] font-medium text-ink-gray-5"
+          data-testid="orphan-moving"
+        >
+          {{ moving.doctype === 'CRM Lead' ? __('Lead') : __('Trato') }}
+        </div>
         <div
           v-else
           class="text-[11px] font-medium"
@@ -86,27 +95,27 @@
 
       <!-- Archive = "cerrar sin trato pero conservar". Leaves "Sin asignar"; the thread
            stays here in Archivados and a nuevo mensaje la reaparece sola. -->
-      <button
-        v-if="!isArchived"
-        class="ml-auto flex flex-none items-center gap-1 rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[11.5px] font-semibold text-ink-gray-6 hover:bg-surface-gray-2 disabled:opacity-50"
-        :disabled="busy"
-        :aria-label="__('Archivar')"
-        :title="__('Archivar sin crear prospecto/trato — seguirá disponible')"
-        @click="onArchive"
-      >
-        <LucideArchive class="h-3.5 w-3.5" />
-        <span class="hidden sm:inline">{{ __('Archivar') }}</span>
-      </button>
-      <button
-        v-else
-        class="ml-auto flex flex-none items-center gap-1 rounded-5 border border-outline-blue-4 bg-surface-blue-1 px-2 py-1.5 text-[11.5px] font-semibold text-ink-blue-9 hover:bg-surface-blue-2 disabled:opacity-50"
-        :disabled="busy"
-        :aria-label="__('Desarchivar')"
-        @click="onUnarchive"
-      >
-        <LucideArchiveRestore class="h-3.5 w-3.5" />
-        <span class="hidden sm:inline">{{ __('Desarchivar') }}</span>
-      </button>
+      <template v-if="!moving">
+        <button
+          v-if="!isArchived"
+          class="ml-auto flex flex-none items-center gap-1 rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[11.5px] font-semibold text-ink-gray-6 hover:bg-surface-gray-2"
+          :aria-label="__('Archivar')"
+          :title="__('Archivar sin crear prospecto/trato — seguirá disponible')"
+          @click="onArchive"
+        >
+          <LucideArchive class="h-3.5 w-3.5" />
+          <span class="hidden sm:inline">{{ __('Archivar') }}</span>
+        </button>
+        <button
+          v-else
+          class="ml-auto flex flex-none items-center gap-1 rounded-5 border border-outline-blue-4 bg-surface-blue-1 px-2 py-1.5 text-[11.5px] font-semibold text-ink-blue-9 hover:bg-surface-blue-2"
+          :aria-label="__('Desarchivar')"
+          @click="onUnarchive"
+        >
+          <LucideArchiveRestore class="h-3.5 w-3.5" />
+          <span class="hidden sm:inline">{{ __('Desarchivar') }}</span>
+        </button>
+      </template>
     </div>
 
     <div class="flex min-h-0 flex-1" :class="isMobile ? 'flex-col' : ''">
@@ -119,7 +128,11 @@
       >
         <!-- Messenger orphans render through MessengerArea (reactions + referral chip +
              inline image attachments, identical to the assigned conversation). -->
-        <MessengerArea v-if="isMessenger" :messages="messages" class="flex-1" />
+        <MessengerArea
+          v-if="isMessenger"
+          :messages="messengerMessages"
+          class="flex-1"
+        />
         <div
           v-else
           class="scb flex flex-1 flex-col gap-2 overflow-y-auto px-4 py-4"
@@ -230,7 +243,7 @@
             <button
               class="rounded-6 px-3 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
               style="background: #0084ff"
-              :disabled="busy || !msgrReply.trim()"
+              :disabled="!msgrReply.trim()"
               @click="sendMsgr"
             >
               {{ __('Enviar') }}
@@ -241,7 +254,7 @@
 
       <!-- mobile CTA: opens the capture sheet (replaces the scroll-to-form UX) -->
       <div
-        v-if="isMobile"
+        v-if="isMobile && !moving"
         class="flex flex-none gap-2 border-t border-outline-gray-1 bg-surface-base px-3 py-2 pb-[calc(env(safe-area-inset-bottom)+8px)]"
       >
         <button
@@ -265,7 +278,7 @@
       <!-- desktop without room for thread and form side by side: the form
            folds to a strip, and opening it folds the queue (utils/inboxPanes) -->
       <PaneFold
-        v-if="!isMobile && panes.fold"
+        v-if="!isMobile && panes.fold && !moving"
         side="right"
         :open="panes.panel"
         :label="
@@ -280,7 +293,7 @@
       />
       <!-- capture form: docked 300px panel on desktop; bottom sheet on mobile -->
       <div
-        v-show="isMobile ? captureOpen : panes.panel"
+        v-show="isMobile ? captureOpen : panes.panel && !moving"
         :role="isMobile && captureOpen ? 'dialog' : undefined"
         :aria-modal="isMobile && captureOpen ? 'true' : undefined"
         :aria-label="isMobile ? __('Capturar y convertir') : undefined"
@@ -524,26 +537,32 @@
           </label>
         </div>
 
+        <!-- a refused conversion or link: the server's reason, the fields as typed -->
+        <p
+          v-if="refusal"
+          class="mt-3 text-[12px] text-ink-red-7"
+          role="alert"
+          data-testid="orphan-refusal"
+        >
+          {{ refusal }}
+        </p>
         <div class="mt-4 flex flex-col gap-2">
           <button
-            class="rounded-6 px-3 py-2 text-[12.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
-            :disabled="busy"
+            class="rounded-6 px-3 py-2 text-[12.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
             @click="convert('CRM Deal')"
           >
             + {{ __('Crear Trato') }}
           </button>
           <div class="grid grid-cols-2 gap-2">
             <button
-              class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2 disabled:opacity-50"
-              :disabled="busy"
+              class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
               @click="convert('CRM Lead')"
             >
               + {{ __('Lead') }}
             </button>
             <button
               v-if="!isMessenger && !boundContact"
-              class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2 disabled:opacity-50"
-              :disabled="busy"
+              class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
               @click="convert('Customer')"
             >
               + {{ __('Cliente') }}
@@ -568,8 +587,7 @@
               <button
                 v-for="t in suggestionRows"
                 :key="'s:' + t.doctype + ':' + t.name"
-                class="flex items-center justify-between gap-2 rounded-5 border border-outline-blue-4 bg-surface-blue-1 px-2.5 py-1.5 text-left text-[12px] hover:bg-surface-blue-2 disabled:opacity-50"
-                :disabled="busy"
+                class="flex items-center justify-between gap-2 rounded-5 border border-outline-blue-4 bg-surface-blue-1 px-2.5 py-1.5 text-left text-[12px] hover:bg-surface-blue-2"
                 @click="linkTo(t)"
               >
                 <span class="min-w-0">
@@ -615,8 +633,7 @@
             <button
               v-for="t in linkResults"
               :key="t.doctype + ':' + t.name"
-              class="flex items-center justify-between gap-2 rounded-5 border border-outline-gray-2 px-2.5 py-1.5 text-left text-[12px] hover:bg-surface-gray-2 disabled:opacity-50"
-              :disabled="busy"
+              class="flex items-center justify-between gap-2 rounded-5 border border-outline-gray-2 px-2.5 py-1.5 text-left text-[12px] hover:bg-surface-gray-2"
               @click="linkTo(t)"
             >
               <span class="min-w-0">
@@ -652,6 +669,7 @@
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { replyWindow, windowNotice } from '@/utils/messengerOrigin'
 import { toast, call, FileUploader, Dropdown } from 'frappe-ui'
+import { errorText } from '@/utils/errorText'
 import LucideMessageCircleQuestion from '~icons/lucide/message-circle-question'
 import LucideChevronLeft from '~icons/lucide/chevron-left'
 import LucideArchive from '~icons/lucide/archive'
@@ -677,6 +695,11 @@ import {
   sendUnassignedMessenger,
   archiveOrphan,
   unarchiveOrphan,
+  orphanKeyOf,
+  orphanMoving,
+  orphanRefusal,
+  orphanDrafts,
+  pendingOrphanSends,
   mobileBack,
   forecastingEnabled,
   catalogOpen,
@@ -728,30 +751,18 @@ function onCatalogSent() {
   unassignedThread.reload()
 }
 const isArchived = computed(() => activeUnassignedArchived.value)
+// This chat's key, and the conversion or link on its way from it (inbox.js answers at the tap).
+const chatKey = computed(() =>
+  orphanKeyOf(activeUnassignedChannel.value, activeUnassigned.value),
+)
+const moving = computed(() => orphanMoving.get(chatKey.value) || null)
 
-async function onArchive() {
-  if (busy.value) return
-  busy.value = true
-  try {
-    await archiveOrphan(activeUnassignedChannel.value, activeUnassigned.value)
-    toast.success(__('Conversación archivada'))
-  } catch (e) {
-    toast.error(e?.messages?.[0] || __('No se pudo archivar'))
-  } finally {
-    busy.value = false
-  }
+// «Archivar» and «Desarchivar» answer at the tap (the chat closes, the row moves).
+function onArchive() {
+  archiveOrphan(activeUnassignedChannel.value, activeUnassigned.value)
 }
-async function onUnarchive() {
-  if (busy.value) return
-  busy.value = true
-  try {
-    await unarchiveOrphan(activeUnassignedChannel.value, activeUnassigned.value)
-    toast.success(__('Conversación desarchivada'))
-  } catch (e) {
-    toast.error(e?.messages?.[0] || __('No se pudo desarchivar'))
-  } finally {
-    busy.value = false
-  }
+function onUnarchive() {
+  unarchiveOrphan(activeUnassignedChannel.value, activeUnassigned.value)
 }
 
 // auto-suggested existing Contact/Lead/Deal matches (by name + number) for this orphan
@@ -808,37 +819,45 @@ function msgrUploadOptions(openFileSelector) {
     },
   ]
 }
-async function onMsgrFile(file) {
-  if (busy.value || !file?.file_url) return
-  busy.value = true
-  try {
-    await sendUnassignedMessenger(msgrReply.value.trim(), file.file_url)
-    msgrReply.value = ''
-  } catch (e) {
-    toast.error(e?.messages?.[0] || __('No se pudo enviar el adjunto'))
-  } finally {
-    busy.value = false
-  }
+// A refused reply: its words come back to the bar (when it is still this chat's and empty).
+function giveBack(psid, text, error, fallback) {
+  if (text && activeUnassigned.value === psid && !msgrReply.value.trim())
+    msgrReply.value = text
+  toast.error(errorText(error, fallback))
+}
+const IMAGE_RE = /\.(png|jpe?g|gif|webp|heic)$/i
+const VIDEO_RE = /\.(mp4|mov|webm|3gp)$/i
+function onMsgrFile(file) {
+  if (!file?.file_url) return
+  const text = msgrReply.value.trim()
+  const psid = activeUnassigned.value
+  const kind = IMAGE_RE.test(file.file_url)
+    ? 'image'
+    : VIDEO_RE.test(file.file_url)
+      ? 'video'
+      : 'file'
+  msgrReply.value = ''
+  sendUnassignedMessenger(text, file.file_url, kind).catch((e) =>
+    giveBack(psid, text, e, __('No se pudo enviar el adjunto')),
+  )
 }
 // «/cat fundas 15 pro max» typed in the Messenger bar opens the picker with that search,
 // as it does in the WhatsApp box.
 const MSGR_CAT_RE = /^\/(cat|cat[aá]logo)\b\s*/i
-async function sendMsgr() {
-  if (busy.value || !msgrReply.value.trim()) return
-  if (MSGR_CAT_RE.test(msgrReply.value.trim())) {
-    onMsgrCatalog(msgrReply.value.trim().replace(MSGR_CAT_RE, ''))
+// The bubble shows at the tap and the bar empties; the send queues (inbox.js).
+function sendMsgr() {
+  const text = msgrReply.value.trim()
+  if (!text) return
+  if (MSGR_CAT_RE.test(text)) {
+    onMsgrCatalog(text.replace(MSGR_CAT_RE, ''))
     msgrReply.value = ''
     return
   }
-  busy.value = true
-  try {
-    await sendUnassignedMessenger(msgrReply.value.trim())
-    msgrReply.value = ''
-  } catch (e) {
-    toast.error(e?.messages?.[0] || __('No se pudo enviar'))
-  } finally {
-    busy.value = false
-  }
+  const psid = activeUnassigned.value
+  msgrReply.value = ''
+  sendUnassignedMessenger(text).catch((e) =>
+    giveBack(psid, text, e, __('No se pudo enviar')),
+  )
 }
 watch(activeUnassigned, () => (msgrReply.value = ''))
 
@@ -868,32 +887,19 @@ function onSearch() {
     }
   }, 250)
 }
-async function linkTo(t) {
-  if (busy.value) return
-  busy.value = true
-  try {
-    const res = await linkUnassignedToExisting(
-      activeUnassigned.value,
-      t.doctype,
-      t.name,
-      activeUnassignedChannel.value,
-    )
-    if (res?.kept_unassigned) {
-      toast.success(
-        __(
-          'Identidad vinculada al contacto · la conversación sigue sin asignar (sin trato abierto)',
-        ),
-      )
-    } else {
-      toast.success(`${__('Vinculado a')} ${res.name}`)
-    }
-    linkQuery.value = ''
-    linkResults.value = []
-  } catch (e) {
-    toast.error(e?.messages?.[0] || __('No se pudo vincular'))
-  } finally {
-    busy.value = false
-  }
+// «Vincular» answers at the tap: the sheet closes and the chat joins the record (inbox.js).
+function linkTo(t) {
+  refusal.value = ''
+  captureOpen.value = false
+  linkUnassignedToExisting(
+    activeUnassigned.value,
+    t.doctype,
+    t.name,
+    activeUnassignedChannel.value,
+    { title: t.label || '' },
+  )
+  linkQuery.value = ''
+  linkResults.value = []
 }
 
 // Reply-bar models for WhatsAppBox. No reference doc (name=''), so the send goes
@@ -913,14 +919,31 @@ const waList = ref({ reload: () => unassignedThread.reload() })
 const inputCls =
   'w-full rounded-5 border border-outline-gray-2 bg-surface-gray-2 px-2 py-1 text-[12.5px] text-ink-gray-8 hover:bg-surface-gray-3 focus:bg-surface-base focus:border-outline-gray-4 focus:outline-none focus:ring-0 disabled:opacity-60'
 
-const busy = ref(false)
 // mobile capture bottom sheet — closed by default, reset when switching orphans
 const captureOpen = ref(false)
+// why the last conversion or link of this chat was refused (shown in the sheet)
+const refusal = ref('')
 watch(activeUnassigned, () => {
   captureOpen.value = false
+  refusal.value = ''
+})
+watch(captureOpen, (open) => {
+  if (!open) refusal.value = ''
+})
+// A refused conversion or link of this chat: the sheet comes back with the reason.
+watch(orphanRefusal, (r) => {
+  if (!r || r.key !== chatKey.value) return
+  refusal.value = r.reason
+  if (isMobile.value) captureOpen.value = true
+  else if (panes.value.fold) panelChoice.value = true
 })
 const showFiscal = ref(false)
 const messages = computed(() => unassignedThread.data?.messages || [])
+// A Messenger chat's replies still on their way show after the thread's own.
+const messengerMessages = computed(() => [
+  ...messages.value,
+  ...pendingOrphanSends(activeUnassigned.value, messages.value),
+])
 
 // The WhatsApp orphan's reply window (utils/messengerOrigin, WhatsApp rules).
 const waNow = ref(Date.now())
@@ -1029,9 +1052,10 @@ const prefillName = computed(() => {
   return [p.first_name, p.last_name].filter(Boolean).join(' ') || null
 })
 
-// Reset the capture form + picker when switching orphans.
+// Reset the capture form + picker when switching orphans; a refused conversion's
+// fields come back as they were sent.
 watch(activeUnassigned, () => {
-  Object.assign(form, emptyForm())
+  Object.assign(form, emptyForm(), orphanDrafts.get(chatKey.value) || {})
   linkQuery.value = ''
   linkResults.value = []
 })
@@ -1058,8 +1082,9 @@ function formatPhone(raw) {
   return raw ? `+${d}` : '—'
 }
 
-async function convert(target) {
-  if (busy.value) return
+// A conversion answers at the tap: the sheet closes and the chat moves (inbox.js); a
+// refusal brings the sheet back with these fields and the reason.
+function convert(target) {
   // Forecasting: a Deal needs an expected value, else the server MandatoryErrors. Block
   // the blank submit with a clear hint instead of bouncing the raw validation error.
   if (
@@ -1070,46 +1095,38 @@ async function convert(target) {
     toast.error(__('Captura el valor estimado para crear el trato.'))
     return
   }
-  busy.value = true
-  try {
-    const fields = {}
-    const customer = {}
-    for (const [k, v] of Object.entries(form)) {
-      if (!v || k === 'device') continue
-      if (CUSTOMER_KEYS.includes(k)) customer[k] = v
-      else fields[k] = v
-    }
-    if (target === 'Customer') fields.customer = customer
-    // one "Dispositivo / Empresa" input: the repair device on a Deal, the
-    // organization on a Lead/Customer.
-    if (form.device) {
-      if (target === 'CRM Deal') fields.device = form.device
-      else fields.organization = form.device
-    }
-    const res = await assignUnassigned(
-      activeUnassigned.value,
-      target,
-      fields,
-      activeUnassignedChannel.value,
-    )
-    const label =
-      target === 'CRM Deal'
-        ? __('Trato')
-        : target === 'Customer'
-          ? __('Cliente')
-          : __('Lead')
-    toast.success(
-      res?.kept_unassigned
-        ? __(
-            'Cliente {0} creado · la conversación sigue aquí hasta que la archives',
-            [res.name],
-          )
-        : `${label} ${__('creado')}: ${res.name}`,
-    )
-  } catch (e) {
-    toast.error(e?.messages?.[0] || __('No se pudo convertir'))
-  } finally {
-    busy.value = false
+  const fields = {}
+  const customer = {}
+  for (const [k, v] of Object.entries(form)) {
+    if (!v || k === 'device') continue
+    if (CUSTOMER_KEYS.includes(k)) customer[k] = v
+    else fields[k] = v
   }
+  if (target === 'Customer') fields.customer = customer
+  // one "Dispositivo / Empresa" input: the repair device on a Deal, the
+  // organization on a Lead/Customer.
+  if (form.device) {
+    if (target === 'CRM Deal') fields.device = form.device
+    else fields.organization = form.device
+  }
+  refusal.value = ''
+  captureOpen.value = false
+  assignUnassigned(
+    activeUnassigned.value,
+    target,
+    fields,
+    activeUnassignedChannel.value,
+    { title: typedName(), draft: { ...form } },
+  )
+}
+// The name the conversation takes in the queue until the record answers with its own.
+function typedName() {
+  return (
+    [form.first_name, form.last_name].filter(Boolean).join(' ') ||
+    prefillName.value ||
+    (isMessenger.value
+      ? __('Messenger') + ' · ' + (activeUnassigned.value || '').slice(-8)
+      : formatPhone(activeUnassigned.value))
+  )
 }
 </script>

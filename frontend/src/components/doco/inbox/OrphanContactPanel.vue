@@ -69,7 +69,6 @@
         </button>
         <button
           class="font-semibold text-ink-green-7 hover:underline"
-          :disabled="busy"
           @click="complete(task)"
         >
           {{ __('Hecho') }}
@@ -100,27 +99,31 @@
       />
       <button
         class="flex-none rounded-5 px-2.5 py-1.5 text-[11.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
-        :disabled="busy || !noteText.trim()"
+        :disabled="!noteText.trim()"
         @click="saveNote"
       >
         {{ __('Guardar') }}
       </button>
     </div>
     <div
-      v-for="note in notes"
+      v-for="note in shownNotes"
       :key="note.name"
       class="mt-1.5 border-l-2 border-outline-gray-2 pl-2"
+      :data-pending="note._pending || undefined"
     >
       <p class="whitespace-pre-line text-[12px] text-ink-gray-8">
         {{ plain(note.content || note.comment || note.text) }}
       </p>
-      <small class="text-[10px] text-ink-gray-4"
+      <small v-if="note._pending" class="text-[10px] text-ink-gray-4">{{
+        __('Saving…')
+      }}</small>
+      <small v-else class="text-[10px] text-ink-gray-4"
         >{{ note.comment_by || note.owner }} ·
         {{ formatMoment(note.creation) }}</small
       >
     </div>
     <p
-      v-if="!loading && !notes.length"
+      v-if="!loading && !shownNotes.length"
       class="mt-1 text-[11px] text-ink-gray-4"
     >
       {{ __('Aún no hay notas.') }}
@@ -156,9 +159,11 @@ import { shellBoot } from '@/composables/muelleShell'
 import {
   contactosApi,
   readRecord,
+  useFollowupTaps,
   useRequestIds,
 } from '@/composables/useContactos'
 import { contactoRoute, dueLabel, formatMoment } from '@/utils/contactos'
+import { errorText } from '@/utils/errorText'
 // The task sheet loads on the first «Añadir», not with the chat.
 const CreateDialog = defineAsyncComponent(
   () => import('@/components/pendientes/CreateDialog.vue'),
@@ -171,7 +176,6 @@ const props = defineProps({
 
 const record = ref(null)
 const loading = ref(false)
-const busy = ref(false)
 const error = ref('')
 const noteText = ref('')
 const followupOpen = ref(false)
@@ -183,7 +187,18 @@ const today = computed(() => shellBoot.value?.modules?.pendientes?.today || '')
 
 const caps = computed(() => record.value?.capabilities || {})
 const notes = computed(() => record.value?.notes?.rows || [])
-const followups = computed(() => record.value?.followups?.rows || [])
+// «Hecho» answers at the tap with «Deshacer», as on the Contacto page (useFollowupTaps):
+// the row leaves at once, the write queues, one quiet read of the contact follows a run.
+const taps = useFollowupTaps({
+  key: () => `inbox-contact:${props.contact.contact}`,
+  settle: () => load(true),
+})
+const followups = computed(
+  () => taps.shown(record.value?.followups?.rows || [], []).open,
+)
+// Notes saved at the tap and not answered yet, newest first.
+const pendingNotes = ref([])
+const shownNotes = computed(() => [...pendingNotes.value, ...notes.value])
 
 const { id } = useRequestIds(() => `inbox-contact:${props.contact.contact}`)
 
@@ -195,10 +210,13 @@ async function load(fresh = false) {
   const name = props.contact.contact
   if (!name) return
   loading.value = true
+  const from = taps.readFrom()
   try {
     const result = await readRecord({ source: 'contact', name }, { fresh })
     if (name !== props.contact.contact) return
     record.value = result
+    taps.painted('open', from)
+    taps.painted('done', from)
     error.value = ''
   } catch (e) {
     error.value =
@@ -208,21 +226,42 @@ async function load(fresh = false) {
   }
 }
 
+// The note shows at the tap; the answer's row takes its place. A refusal gives the
+// words back to the box with the reason.
+let notesMade = 0
 async function saveNote() {
-  busy.value = true
+  const text = noteText.value
+  const contact = props.contact.contact
+  const payload = { source: 'contact', name: contact, content: text }
+  const note = { name: `tmp-${++notesMade}`, content: text, _pending: true }
+  pendingNotes.value = [note, ...pendingNotes.value]
+  noteText.value = ''
+  error.value = ''
   try {
-    const payload = {
-      source: 'contact',
-      name: props.contact.contact,
-      content: noteText.value,
-    }
-    await contactosApi('add_note', { payload, request_id: id(payload) })
-    noteText.value = ''
-    await load(true)
+    const out = await contactosApi('add_note', {
+      payload,
+      request_id: id(payload),
+    })
+    if (contact !== props.contact.contact) return
+    const rows = out?.rows || []
+    if (record.value?.notes)
+      record.value = {
+        ...record.value,
+        notes: {
+          ...record.value.notes,
+          rows: [
+            ...rows,
+            ...notes.value.filter((n) => !rows.some((r) => r.name === n.name)),
+          ],
+        },
+      }
+    else load(true)
   } catch (e) {
-    error.value = e?.messages?.[0] || __('No se pudo guardar la nota.')
+    if (contact !== props.contact.contact) return
+    if (!noteText.value.trim()) noteText.value = text
+    error.value = errorText(e, __('No se pudo guardar la nota.'))
   } finally {
-    busy.value = false
+    pendingNotes.value = pendingNotes.value.filter((n) => n.name !== note.name)
   }
 }
 
@@ -236,21 +275,8 @@ function addFollowup() {
   createOpen.value = true
 }
 
-async function complete(task) {
-  busy.value = true
-  try {
-    const payload = {
-      name: task.name,
-      modified: task.modified,
-      status: 'Closed',
-    }
-    await contactosApi('update_followup', { payload, request_id: id(payload) })
-    await load(true)
-  } catch (e) {
-    error.value = e?.messages?.[0] || __('No se pudo completar el seguimiento.')
-  } finally {
-    busy.value = false
-  }
+function complete(task) {
+  taps.complete(task)
 }
 
 watch(
@@ -258,6 +284,8 @@ watch(
   () => {
     record.value = null
     noteText.value = ''
+    pendingNotes.value = []
+    taps.reset()
     load()
   },
   { immediate: true },

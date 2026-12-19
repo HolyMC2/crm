@@ -144,6 +144,7 @@ export const unassigned = createResource({
   url: 'doco_marketing.api.inbox.get_unassigned_conversations',
   params: { limit: 50 },
   auto: false,
+  transform: (rows) => orphansShown('unassigned', rows),
 })
 export const unassignedThread = createResource({
   url: 'doco_marketing.api.inbox.get_unassigned_thread',
@@ -155,6 +156,7 @@ export const archived = createResource({
   url: 'doco_marketing.api.inbox.get_archived_orphans',
   params: { limit: 50 },
   auto: false,
+  transform: (rows) => orphansShown('archived', rows),
 })
 // «Limpiados»: conversations an operator cleaned out by hand (the × on the Responder
 // chip). The ledger answers "what did we mark as handled, and who did it" — the row
@@ -171,7 +173,8 @@ export function toggleCleared() {
 }
 export const showArchived = ref(false) // is the Archivados section expanded
 export function reloadArchived() {
-  archived.submit({ limit: 50 })
+  orphanLists.archived.from = orphanWrites.readFrom()
+  return archived.submit({ limit: 50 })
 }
 export function toggleArchived() {
   showArchived.value = !showArchived.value
@@ -201,6 +204,8 @@ export const channelCounts = createResource({
 // the counts, so no read follows them; a list read that started before a write ended
 // keeps that write's row off the screen (hide / leaves / isHidden).
 const tapWrites = useTapWrites()
+// «Sin asignar»'s writes queue on their own (see «Sin asignar» at the tap below).
+const orphanWrites = useTapWrites()
 const REPLY_KEY = 'reply:'
 const LIST_KEY = 'list:'
 const convKey = (doctype, name) => `${doctype || 'CRM Deal'}:${name}`
@@ -910,7 +915,8 @@ export function resetInbox() {
 }
 
 export function reloadUnassigned() {
-  unassigned.submit({ limit: 50 })
+  orphanLists.unassigned.from = orphanWrites.readFrom()
+  return unassigned.submit({ limit: 50 })
 }
 
 // The backend pages via start/limit; the SPA never did, so the queue was capped at the
@@ -985,6 +991,7 @@ export function reloadQueue(opts = {}) {
   if (!merge) _queueStart = 0
   const myId = ++_queueReqId
   const from = tapWrites.readFrom()
+  const fromOrphan = orphanWrites.readFrom()
   _lastQueueFetch = Date.now()
   return queue
     .submit({
@@ -998,7 +1005,8 @@ export function reloadQueue(opts = {}) {
     })
     .then(() => {
       if (myId !== _queueReqId) return // a newer reload superseded this page
-      const fresh = shownRows(queue.data || [], from)
+      const read = shownRows(queue.data || [], from)
+      const fresh = withQueueCame(read, fromOrphan)
       if (merge) {
         const freshKeys = new Set(fresh.map(_rowKey))
         queueRows.value = fresh.concat(
@@ -1007,7 +1015,7 @@ export function reloadQueue(opts = {}) {
       } else {
         queueRows.value = fresh
       }
-      queueHasMore.value = fresh.length === QUEUE_PAGE
+      queueHasMore.value = read.length === QUEUE_PAGE
       queueFromCache.value = false
       // Only the UNFILTERED list may seed the offline preview cache — caching a
       // filtered page would repaint it as "the inbox" on the next cold start.
@@ -1019,7 +1027,7 @@ export function reloadQueue(opts = {}) {
         try {
           // trim the persisted preview — the cache must paint the list, not
           // archive conversations
-          const rows = fresh.slice(0, 30).map((r) => ({
+          const rows = read.slice(0, 30).map((r) => ({
             ...r,
             last_message: (r.last_message || '').slice(0, 60),
           }))
@@ -1117,6 +1125,12 @@ export function resolveRequested(doctype, name) {
 }
 
 export function selectDeal(name, doctype = 'CRM Deal', opts = {}) {
+  // a conversion still on its way: its row opens the chat it came from
+  const moving = provisional.get(name)
+  if (moving) {
+    selectUnassigned(moving.id, moving.channel)
+    return
+  }
   activeUnassigned.value = null // leaving the triage view
   activeCommentPost.value = null
   mobileView.value = 'thread' // mobile: advance the stack to the conversation
@@ -1766,35 +1780,6 @@ export function loadSuggestions() {
   })
 }
 
-// Convert an orphan number to a Lead, Deal, or Customer; the backend re-points
-// its messages. A Deal/Lead then enters the normal queue and we open it; a
-// Customer files under its Contact (out of the deal/lead queue).
-export async function assignUnassigned(
-  id,
-  targetDoctype,
-  fields = {},
-  channel = 'whatsapp',
-) {
-  const params = { target_doctype: targetDoctype, ...fields }
-  if (channel === 'messenger') params.psid = id
-  else params.phone = id
-  const res = await call('doco_marketing.api.inbox.assign_unassigned', params)
-  reloadUnassigned()
-  // «+ Cliente»: the person is now a Contact but has no Lead/Deal, so the chat
-  // stays open here (notes, follow-ups, replies) until someone archives it.
-  if (res?.kept_unassigned) {
-    unassignedThread.reload()
-    return res
-  }
-  activeUnassigned.value = null
-  activeUnassignedArchived.value = false
-  reloadQueue()
-  if (showArchived.value) reloadArchived() // converting an archived orphan drops it from Archivados
-  if (res?.doctype === 'CRM Deal' || res?.doctype === 'CRM Lead')
-    selectDeal(res.name, res.doctype)
-  return res
-}
-
 // «+ Cliente»'s ERPNext choices (customer group, territory, SAT regime, CFDI use).
 export const captureOptions = createResource({
   url: 'doco_marketing.api.inbox.get_capture_options',
@@ -1802,59 +1787,569 @@ export const captureOptions = createResource({
   auto: false,
 })
 
-// Archive an orphan (no lead/deal worth opening): it leaves "Sin asignar" but the thread
-// stays reachable in Archivados + replyable, and a newer inbound auto-resurfaces it. Closes
-// the open orphan workspace (it's no longer in the live list).
-export async function archiveOrphan(channel, identifier) {
-  const res = await call('doco_marketing.api.inbox.archive_orphan', {
-    channel,
-    identifier,
+// ── «Sin asignar» at the tap ──────────────────────────────────────────────────────────
+// «Archivar», «Desarchivar», a conversion («+ Trato», «+ Prospecto», «+ Cliente»),
+// «Vincular» and a Messenger reply answer on the screen at the tap. Their writes queue one
+// behind the other and no list is read after them: a list read that started before a write
+// ended keeps what the tap showed (a row that left stays off, one that came stays on; the
+// latest tap on a chat wins). A refusal puts the screen back and says why. (Their queue,
+// orphanWrites, sits with the header's above.)
+
+/** An orphan chat's key: its PSID, or the number's last ten digits. */
+export function orphanKeyOf(channel, id) {
+  return channel === 'messenger'
+    ? `messenger:${id || ''}`
+    : `whatsapp:${String(id || '')
+        .replace(/\D/g, '')
+        .slice(-10)}`
+}
+function orphanRowKey(row) {
+  return row?.last_channel === 'messenger'
+    ? orphanKeyOf('messenger', row.psid)
+    : orphanKeyOf('whatsapp', row?.phone)
+}
+const sameOrphan = (key) => (row) => orphanRowKey(row) === key
+const openOrphanKey = () =>
+  activeUnassigned.value
+    ? orphanKeyOf(activeUnassignedChannel.value, activeUnassigned.value)
+    : ''
+
+// Each orphan list: the write generation its last read started at, and the rows taps brought in.
+const orphanLists = {
+  unassigned: { from: 0, came: new Map() },
+  archived: { from: 0, came: new Map() },
+}
+const orphanList = (name) => (name === 'archived' ? archived : unassigned)
+/** «Sin asignar» lists the newest message first; «Archivados» the one archived last. */
+function placeOrphan(name, rows, row) {
+  if (name === 'archived') return [row, ...rows]
+  const ts = row.last_message_ts || ''
+  const at = rows.findIndex((r) => (r.last_message_ts || '') < ts)
+  return at === -1
+    ? [...rows, row]
+    : [...rows.slice(0, at), row, ...rows.slice(at)]
+}
+/** A read of an orphan list with the taps it does not have yet. */
+function orphansShown(name, rows) {
+  if (!Array.isArray(rows)) return rows
+  const list = orphanLists[name]
+  let out = rows.filter(
+    (row) =>
+      !orphanWrites.isHidden(`${name}:gone:${orphanRowKey(row)}`, list.from),
+  )
+  for (const [key, row] of list.came) {
+    if (!orphanWrites.isHidden(`${name}:came:${key}`, list.from))
+      list.came.delete(key)
+    else if (!out.some(sameOrphan(key))) out = placeOrphan(name, out, row)
+  }
+  return out
+}
+/** The chat leaves list `name` at the tap: its row, `done` inside its write, `back` on a refusal. */
+function leaveOrphans(name, key) {
+  const res = orphanList(name)
+  const tag = `${name}:gone:${key}`
+  orphanLists[name].came.delete(key)
+  orphanWrites.show(`${name}:came:${key}`)
+  orphanWrites.hide(tag)
+  const rows = res.data || []
+  const at = rows.findIndex(sameOrphan(key))
+  const row = at === -1 ? null : rows[at]
+  if (row) res.setData(rows.filter((_, i) => i !== at))
+  return {
+    row,
+    done: () => orphanWrites.leaves(tag),
+    back: once(() => {
+      orphanWrites.show(tag)
+      const now = res.data
+      if (!row || !now || now.some(sameOrphan(key))) return
+      const next = now.slice()
+      next.splice(Math.min(at, next.length), 0, row)
+      res.setData(next)
+    }),
+  }
+}
+/** The chat joins list `name` at the tap (a list never read shows it once read). */
+function joinOrphans(name, row) {
+  if (!row) return { done: () => {}, back: () => {} }
+  const key = orphanRowKey(row)
+  const res = orphanList(name)
+  const tag = `${name}:came:${key}`
+  orphanWrites.show(`${name}:gone:${key}`)
+  orphanWrites.hide(tag)
+  orphanLists[name].came.set(key, row)
+  if (res.data) res.setData(res.data)
+  return {
+    done: () => orphanWrites.leaves(tag),
+    back: once(() => {
+      orphanWrites.show(tag)
+      orphanLists[name].came.delete(key)
+      if (res.data?.some(sameOrphan(key)))
+        res.setData(res.data.filter((r) => !sameOrphan(key)(r)))
+    }),
+  }
+}
+/** The chat's row in «Sin asignar» takes `patch` → what gives the row back. */
+function patchOrphan(key, patch) {
+  const rows = unassigned.data || []
+  const at = rows.findIndex(sameOrphan(key))
+  if (at === -1) return () => {}
+  const before = rows[at]
+  unassigned.setData(rows.map((r, i) => (i === at ? { ...r, ...patch } : r)))
+  return once(() => {
+    const now = unassigned.data || []
+    const i = now.findIndex(sameOrphan(key))
+    if (i !== -1) unassigned.setData(now.map((r, j) => (j === i ? before : r)))
   })
+}
+/** The open chat closes (back to the list) → what opens it again, while nothing else was opened. */
+function closeOrphan(key) {
+  if (openOrphanKey() !== key) return () => {}
+  const was = {
+    id: activeUnassigned.value,
+    channel: activeUnassignedChannel.value,
+    archived: activeUnassignedArchived.value,
+    thread: unassignedThread.data,
+    view: mobileView.value,
+  }
   activeUnassigned.value = null
   activeUnassignedArchived.value = false
   unassignedThread.data = null
   mobileView.value = 'list'
-  reloadUnassigned()
-  if (showArchived.value) reloadArchived()
-  return res
-}
-
-// Bring an archived orphan back into "Sin asignar" now. Keeps the thread open (the operator
-// may want to keep replying) and flips the header back to "Archivar".
-export async function unarchiveOrphan(channel, identifier) {
-  const res = await call('doco_marketing.api.inbox.unarchive_orphan', {
-    channel,
-    identifier,
+  return once(() => {
+    if (activeUnassigned.value || activeDeal.value || activeCommentPost.value)
+      return
+    activeUnassigned.value = was.id
+    activeUnassignedChannel.value = was.channel
+    activeUnassignedArchived.value = was.archived
+    unassignedThread.data = was.thread
+    mobileView.value = was.view
   })
-  activeUnassignedArchived.value = false
-  reloadUnassigned()
-  reloadArchived()
-  return res
 }
 
-// Universal LINK-TO-EXISTING: re-point an orphan (any channel) onto an existing
-// Lead/Deal + bind its durable identity (PSID/phone) so future inbound auto-links.
-export async function linkUnassignedToExisting(
+/**
+ * «Archivar» at the tap: the chat closes, its row leaves «Sin asignar» (and joins
+ * «Archivados»), and the toast offers «Deshacer». The write queues; no list is read after
+ * it. A refusal (a private number) puts the row back, opens the chat again and says why.
+ */
+export function archiveOrphan(channel, identifier) {
+  const key = orphanKeyOf(channel, identifier)
+  const live = leaveOrphans('unassigned', key)
+  const kept = joinOrphans('archived', live.row)
+  const putBack = [live.back, kept.back, closeOrphan(key)]
+  const back = () => putBack.forEach((fn) => fn())
+  const said = toast.success(__('Conversation archived'), {
+    duration: 8000,
+    action: {
+      label: __('Undo'),
+      onClick: () =>
+        unarchiveOrphan(channel, identifier, { undo: back, row: live.row }),
+    },
+  })
+  return orphanWrites.run(
+    async () => {
+      try {
+        const out = await sendKept('doco_marketing.api.inbox.archive_orphan', {
+          channel,
+          identifier,
+        })
+        live.done()
+        kept.done()
+        return out
+      } catch (error) {
+        back()
+        failed(error, __('Could not archive the conversation.'), said, () =>
+          archiveOrphan(channel, identifier),
+        )
+        return null
+      }
+    },
+    { settle: false },
+  )
+}
+
+/**
+ * «Desarchivar» at the tap: the row leaves «Archivados» for «Sin asignar» and the open chat
+ * offers «Archivar» again. «Deshacer» on «Conversación archivada» comes here with `undo`,
+ * which puts the row and the chat back where the archive took them. A refusal says why.
+ */
+export function unarchiveOrphan(channel, identifier, opts = {}) {
+  const key = orphanKeyOf(channel, identifier)
+  const undo = opts.undo || null
+  undo?.()
+  const shelf = leaveOrphans('archived', key)
+  const row =
+    shelf.row ||
+    opts.row ||
+    (unassigned.data || []).find(sameOrphan(key)) ||
+    null
+  const live = joinOrphans('unassigned', row)
+  const open = openOrphanKey() === key
+  const wasArchived = open && activeUnassignedArchived.value
+  if (open) activeUnassignedArchived.value = false
+  const back = () => {
+    shelf.back()
+    live.back()
+    if (open && openOrphanKey() === key)
+      activeUnassignedArchived.value = wasArchived
+  }
+  return orphanWrites.run(
+    async () => {
+      try {
+        const out = await sendKept(
+          'doco_marketing.api.inbox.unarchive_orphan',
+          { channel, identifier },
+        )
+        shelf.done()
+        live.done()
+        return out
+      } catch (error) {
+        back()
+        // «Deshacer» has no picture of the archive to restore: the lists are read again.
+        if (undo) {
+          reloadUnassigned()
+          if (archived.data) reloadArchived()
+        }
+        failed(
+          error,
+          __('Could not unarchive the conversation.'),
+          undefined,
+          () => unarchiveOrphan(channel, identifier, { row }),
+        )
+        return null
+      }
+    },
+    { settle: false },
+  )
+}
+
+// A conversion or a link on its way, by chat: { doctype, kind } (the chat offers no second one).
+export const orphanMoving = reactive(new Map())
+// A refused conversion or link, for its chat to bring the sheet back: { key, reason, at }.
+export const orphanRefusal = ref(null)
+// What a refused conversion was sent with, by chat, so the sheet shows it again.
+export const orphanDrafts = new Map()
+// Rows a conversion put on top of the queue before a read has them: conversation key → row.
+const queueCame = new Map()
+// Their provisional names, until the answer names the record: name → { id, channel }.
+const provisional = new Map()
+
+/** A queue read with the rows conversions put on top and a read started before them lacks. */
+function withQueueCame(rows, from) {
+  if (!queueCame.size) return rows
+  let out = rows
+  const top = []
+  for (const [key, row] of queueCame) {
+    if (!orphanWrites.isHidden(`queue:came:${key}`, from)) {
+      queueCame.delete(key)
+      continue
+    }
+    out = out.filter((r) => _rowKey(r) !== key)
+    top.push(row)
+  }
+  return top.length ? [...top, ...out] : rows
+}
+/** The queue shows conversations of this channel now (not Pospuestas, Comentarios or a search). */
+function queueTakes(channel) {
+  if (queueSearch.value || ['snoozed', 'comments'].includes(inboxTab.value))
+    return false
+  return !queueChannel.value || queueChannel.value === channel
+}
+/** `row` on top of the queue at the tap: `swap` puts the answer's row in its place, `back` undoes. */
+function joinQueue(row) {
+  let key = _rowKey(row)
+  const tag = (k) => `queue:came:${k}`
+  const at = queueRows.value.findIndex((r) => _rowKey(r) === key)
+  const before = at === -1 ? null : queueRows.value[at]
+  orphanWrites.hide(tag(key))
+  queueCame.set(key, row)
+  queueRows.value = [row, ...queueRows.value.filter((_, i) => i !== at)]
+  return {
+    // inside the write: reads that start after it ends carry the record themselves
+    swap(next) {
+      const nextKey = _rowKey(next)
+      orphanWrites.show(tag(key))
+      queueCame.delete(key)
+      queueRows.value = [
+        next,
+        ...queueRows.value.filter(
+          (r) => _rowKey(r) !== key && _rowKey(r) !== nextKey,
+        ),
+      ]
+      key = nextKey
+      orphanWrites.hide(tag(key))
+      queueCame.set(key, next)
+      orphanWrites.leaves(tag(key))
+    },
+    back: once(() => {
+      orphanWrites.show(tag(key))
+      queueCame.delete(key)
+      const rest = queueRows.value.filter((r) => _rowKey(r) !== key)
+      if (before) rest.splice(Math.min(at, rest.length), 0, before)
+      queueRows.value = rest
+    }),
+  }
+}
+/** The open chat's thread shows `contact` as its person → what gives the thread back. */
+function showContact(key, contact) {
+  if (openOrphanKey() !== key || !unassignedThread.data) return () => {}
+  const before = unassignedThread.data.contact ?? null
+  unassignedThread.data = { ...unassignedThread.data, contact }
+  return once(() => {
+    if (openOrphanKey() === key && unassignedThread.data)
+      unassignedThread.data = { ...unassignedThread.data, contact: before }
+  })
+}
+/** The chat's row as a conversation of the queue, until the answer's row replaces it. */
+function queueRowFor(row, { name, doctype, title, id, channel }) {
+  return {
+    deal: name,
+    name,
+    ref_doctype: doctype,
+    contact_name: title,
+    mobile_no: channel === 'messenger' ? null : id,
+    status: null,
+    last_message: row?.last_message || '',
+    last_message_ts: row?.last_message_ts || null,
+    last_channel: channel,
+    last_direction: row?.last_direction || 'in',
+    unread: false,
+    unread_dot: false,
+    waiting_secs: null,
+    sla_overdue: false,
+    repair_count: 0,
+    tags: [],
+    _provisional: true,
+  }
+}
+/** A lost answer: the chat read again says whether its messages left «Sin asignar». */
+async function placedMeanwhile(channel, id) {
+  try {
+    const out = await call(
+      'doco_marketing.api.inbox.get_unassigned_thread',
+      channel === 'messenger' ? { psid: id } : { phone: id },
+    )
+    return !(out?.messages || []).length
+  } catch {
+    return false
+  }
+}
+
+/**
+ * A conversion or a link at the tap. One that ends in a Lead or Deal moves the chat out of
+ * «Sin asignar» to the top of the queue (a new record under a provisional name) and the
+ * chat stays open until the answer names the record, which then opens. «+ Cliente» and a
+ * link to a contact keep the chat here with the person's name and the «Contacto» chip. The
+ * write queues with its request id (a lost answer goes again with it; the server answers a
+ * repeat with the first record). A refusal puts the chat back and hands its sheet the reason.
+ */
+function moveOrphan({
+  id,
+  channel,
+  request,
+  doctype,
+  title,
+  existing,
+  draft,
+  requestId = newRequestId(),
+}) {
+  const key = orphanKeyOf(channel, id)
+  const params = { ...request, request_id: requestId }
+  if (channel === 'messenger') params.psid = id
+  else params.phone = id
+  const toQueue = doctype === 'CRM Deal' || doctype === 'CRM Lead'
+  const live = (unassigned.data || []).find(sameOrphan(key)) || null
+  const putBack = []
+  let queued = null
+  let name = existing || ''
+  if (toQueue) {
+    const gone = leaveOrphans('unassigned', key)
+    const shelf = leaveOrphans('archived', key)
+    putBack.push(gone.back, shelf.back)
+    putBack.done = () => {
+      gone.done()
+      shelf.done()
+    }
+    if (!name) {
+      name = `nuevo-${requestId.slice(0, 8)}`
+      provisional.set(name, { id, channel })
+    }
+    if (queueTakes(channel))
+      queued = joinQueue(
+        queueRowFor(gone.row || live, { name, doctype, title, id, channel }),
+      )
+    if (queued) putBack.push(queued.back)
+    orphanMoving.set(key, { doctype, title })
+  } else {
+    putBack.push(
+      patchOrphan(key, { registered: true, contact_name: title }),
+      showContact(key, {
+        contact: '',
+        name: title,
+        phone: channel === 'messenger' ? null : id,
+        email: request.email || null,
+      }),
+    )
+  }
+  const back = () => {
+    putBack.forEach((fn) => fn())
+    if (!existing) provisional.delete(name)
+    orphanMoving.delete(key)
+  }
+  const refuse = (reason, retry) => {
+    back()
+    orphanDrafts.set(key, draft || {})
+    orphanRefusal.value = { key, reason, at: Date.now() }
+    if (openOrphanKey() !== key)
+      toast.error(reason, {
+        action: retry ? { label: __('Retry'), onClick: retry } : undefined,
+      })
+  }
+  // The answer's record: a Lead or Deal opens in the queue; a contact keeps the chat here.
+  const settle = (out) => {
+    orphanDrafts.delete(key)
+    const ref = out?.reference || {}
+    if (
+      out?.kept_unassigned ||
+      !['CRM Deal', 'CRM Lead'].includes(ref.doctype)
+    ) {
+      // a contact with no open deal: the chat stays, now with the person's record
+      back()
+      if (out?.contact) {
+        patchOrphan(key, {
+          registered: true,
+          contact: out.contact,
+          contact_name: title,
+        })
+        showContact(key, {
+          contact: out.contact,
+          name: title,
+          phone: channel === 'messenger' ? null : id,
+          email: request.email || null,
+        })
+      }
+      return out
+    }
+    const row = out.queue_row || {
+      ...queueRowFor(live, {
+        name: ref.name,
+        doctype: ref.doctype,
+        title,
+        id,
+        channel,
+      }),
+      _provisional: false,
+    }
+    if (toQueue) {
+      putBack.done()
+      queued?.swap(row)
+      provisional.delete(name)
+      orphanMoving.delete(key)
+    } else {
+      // a contact link that found an open deal: the chat moves now
+      back()
+      leaveOrphans('unassigned', key).done()
+      if (queueTakes(channel)) joinQueue(row).swap(row)
+    }
+    if (openOrphanKey() === key) {
+      activeUnassigned.value = null
+      activeUnassignedArchived.value = false
+      selectDeal(ref.name, ref.doctype)
+    }
+    return out
+  }
+  // its messages left «Sin asignar» but no answer names the record: the queue read says it
+  const placedUnnamed = () => {
+    if (toQueue) {
+      queued?.back()
+      putBack.done()
+      if (!existing) provisional.delete(name)
+      orphanMoving.delete(key)
+    } else {
+      back()
+      leaveOrphans('unassigned', key).done()
+    }
+    closeOrphan(key)
+    reloadQueue({ merge: true })
+    return null
+  }
+  // «Reintentar» sends the same request again (the server answers a repeat with its record)
+  const retry = () =>
+    moveOrphan({
+      id,
+      channel,
+      request,
+      doctype,
+      title,
+      existing,
+      draft,
+      requestId,
+    })
+  return orphanWrites.run(
+    async () => {
+      try {
+        return settle(
+          await sendKept('doco_marketing.api.inbox.assign_unassigned', params),
+        )
+      } catch (error) {
+        if (answerLost(error) && (await placedMeanwhile(channel, id))) {
+          // it went in: the same request asked again names the record
+          try {
+            return settle(
+              await call('doco_marketing.api.inbox.assign_unassigned', params),
+            )
+          } catch {
+            return placedUnnamed()
+          }
+        }
+        refuse(
+          errorText(error, __('Could not convert the conversation.')),
+          answerLost(error) ? retry : null,
+        )
+        return null
+      }
+    },
+    { settle: false },
+  )
+}
+/** «+ Trato», «+ Prospecto» or «+ Cliente» for an orphan chat, at the tap (moveOrphan). */
+export function assignUnassigned(
+  id,
+  targetDoctype,
+  fields = {},
+  channel = 'whatsapp',
+  { title = '', draft = null } = {},
+) {
+  // a Messenger chat becomes a Lead or a Deal (no «+ Cliente» there)
+  const doctype =
+    channel === 'messenger' && targetDoctype === 'Customer'
+      ? 'CRM Lead'
+      : targetDoctype
+  return moveOrphan({
+    id,
+    channel,
+    request: { target_doctype: targetDoctype, ...fields },
+    doctype,
+    title,
+    draft,
+  })
+}
+
+/** «Vincular» an orphan chat to an existing contact, lead or deal, at the tap (moveOrphan). */
+export function linkUnassignedToExisting(
   id,
   refDoctype,
   refName,
   channel = 'whatsapp',
+  { title = '' } = {},
 ) {
-  const params = { reference_doctype: refDoctype, reference_name: refName }
-  if (channel === 'messenger') params.psid = id
-  else params.phone = id
-  const res = await call('doco_marketing.api.inbox.assign_unassigned', params)
-  reloadUnassigned()
-  reloadQueue()
-  // Linked to a Contact with no OPEN deal: the identity was bound (ledger) but the
-  // conversation stays unassigned — don't navigate into a closed deal.
-  if (res?.kept_unassigned) {
-    reloadUnassignedThread()
-    return res
-  }
-  activeUnassigned.value = null
-  selectDeal(res.name, res.doctype)
-  return res
+  return moveOrphan({
+    id,
+    channel,
+    request: { reference_doctype: refDoctype, reference_name: refName },
+    doctype: refDoctype,
+    title,
+    existing: refDoctype === 'Contact' ? '' : refName,
+  })
 }
 
 export function loadThread() {
@@ -2113,34 +2608,135 @@ export function reloadUnassignedThread() {
   )
 }
 
-// Reply to an orphan Messenger thread WITHOUT assigning it — the PSID is the
-// recipient, no CRM record needed. Stores a reference-less Outgoing row that stays
-// in this thread; converting/linking later re-points every row onto the record.
-export async function sendUnassignedMessenger(content, attach) {
-  if (!activeUnassigned.value || (!content?.trim() && !attach)) return
-  const res = await call('doco_marketing.api.inbox.send_unassigned_messenger', {
-    psid: activeUnassigned.value,
-    content: content || undefined,
-    attach: attach || undefined,
+// A Messenger reply to an orphan chat (the PSID is the recipient, no record needed): its
+// bubble shows at the tap and stays until the thread shows the stored row. The send queues
+// behind the group's other writes; it is never sent twice, so a lost answer is settled by
+// reading the thread. A refusal drops the bubble and the page gives the words back.
+export const orphanSends = reactive(new Map()) // psid → bubbles, oldest first
+const ownSends = new Map() // psid → when this tab last sent to it (its realtime echo)
+let bubbles = 0
+
+/** The bubbles of `psid` the thread `messages` does not show yet. */
+export function pendingOrphanSends(psid, messages = []) {
+  const list = orphanSends.get(psid) || []
+  if (!list.length) return list
+  const taken = new Set()
+  return list.filter((b) => {
+    const i = messages.findIndex(
+      (m, at) =>
+        !taken.has(at) &&
+        m.direction === 'out' &&
+        (b.serverId
+          ? m.id === b.serverId
+          : !b.known.has(m.id) &&
+            (m.content || '') === (b.content || '') &&
+            (m.attach || '') === (b.attach || '')),
+    )
+    if (i === -1) return true
+    taken.add(i)
+    return false
   })
-  lastSendAt.value = Date.now() // suppress the echo self-ping
-  reloadUnassignedThread()
-  reloadUnassigned()
-  return res
+}
+function dropSend(psid, bubble) {
+  const left = (orphanSends.get(psid) || []).filter((b) => b !== bubble)
+  if (left.length) orphanSends.set(psid, left)
+  else orphanSends.delete(psid)
+}
+// A read of the open Messenger chat lets go of the bubbles it shows.
+watch(
+  () => unassignedThread.data,
+  (data) => {
+    const psid = activeUnassigned.value
+    if (activeUnassignedChannel.value !== 'messenger' || !orphanSends.has(psid))
+      return
+    const left = pendingOrphanSends(psid, data?.messages || [])
+    if (left.length) orphanSends.set(psid, left)
+    else orphanSends.delete(psid)
+  },
+)
+/** The open orphan chat read again, when it is still `psid`. */
+function readOrphanThread(psid) {
+  if (
+    activeUnassigned.value === psid &&
+    activeUnassignedChannel.value === 'messenger'
+  )
+    reloadUnassignedThread()
+}
+/** A lost answer: the thread read again says whether the reply was stored. */
+async function sentMeanwhile(psid, bubble) {
+  try {
+    const out = await call('doco_marketing.api.inbox.get_unassigned_thread', {
+      psid,
+    })
+    const shown = !pendingOrphanSends(psid, out?.messages || []).includes(
+      bubble,
+    )
+    if (shown && activeUnassigned.value === psid) unassignedThread.data = out
+    return shown
+  } catch {
+    return false
+  }
 }
 
-// Messenger inbound/echo realtime (webhook → publish_thread_update — now fires for
-// orphans too, the missing piece that made Messenger surface only after a WABA msg).
-// Refresh the queue + Sin-asignar, and the open orphan thread if its PSID matches.
+/** Reply to the open Messenger orphan chat: the bubble at the tap, the send queued (resolves to the answer, rejects with the refusal). */
+export function sendUnassignedMessenger(content, attach, contentType = '') {
+  const psid = activeUnassigned.value
+  if (!psid || (!content?.trim() && !attach)) return Promise.resolve(null)
+  const bubble = reactive({
+    id: `tmp-${Date.now().toString(36)}-${++bubbles}`,
+    _optimistic: true,
+    channel: 'messenger',
+    direction: 'out',
+    content: content || '',
+    content_type: attach ? contentType || 'file' : 'text',
+    attach: attach || '',
+    timestamp: new Date().toISOString(),
+    serverId: null,
+    known: new Set((unassignedThread.data?.messages || []).map((m) => m.id)),
+  })
+  orphanSends.set(psid, [...(orphanSends.get(psid) || []), bubble])
+  lastSendAt.value = Date.now() // suppress the echo self-ping
+  ownSends.set(String(psid), Date.now())
+  return orphanWrites.run(
+    async () => {
+      try {
+        const out = await call(
+          'doco_marketing.api.inbox.send_unassigned_messenger',
+          { psid, content: content || undefined, attach: attach || undefined },
+        )
+        bubble.serverId = out?.name || null
+        readOrphanThread(psid)
+        return out
+      } catch (error) {
+        if (answerLost(error) && (await sentMeanwhile(psid, bubble)))
+          return { psid }
+        dropSend(psid, bubble)
+        throw error
+      }
+    },
+    { settle: false },
+  )
+}
+
+// Messenger inbound/echo realtime (webhook → publish_thread_update, which fires for orphans
+// too). Refresh the queue and «Sin asignar», and the open orphan thread if its PSID matches;
+// this tab's own reply to an orphan chat changes neither list, so only its thread is read.
 // The OPEN ASSIGNED thread is refreshed by Activities.vue's own messenger listener.
 export function onMessengerInbound(payload) {
-  reloadQueue()
-  reloadUnassigned()
+  const psid = String(payload?.psid || '')
+  const own =
+    payload?.direction === 'Outgoing' &&
+    !payload?.reference_name &&
+    Date.now() - (ownSends.get(psid) || 0) < 30000
+  if (!own) {
+    reloadQueue()
+    reloadUnassigned()
+  }
   if (
     activeUnassigned.value &&
     activeUnassignedChannel.value === 'messenger' &&
-    payload?.psid &&
-    String(payload.psid) === String(activeUnassigned.value)
+    psid &&
+    psid === String(activeUnassigned.value)
   ) {
     reloadUnassignedThread()
   }

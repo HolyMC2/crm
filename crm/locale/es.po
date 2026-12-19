@@ -62717,3 +62717,19 @@ msgstr "Quitar"
 #: frontend/src/components/pendientes/PendienteDetail.vue
 msgid "Not uploaded"
 msgstr "No se subió"
+
+#: frontend/src/composables/inbox.js
+msgid "Conversation archived"
+msgstr "Conversación archivada"
+
+#: frontend/src/composables/inbox.js
+msgid "Could not archive the conversation."
+msgstr "No se pudo archivar la conversación."
+
+#: frontend/src/composables/inbox.js
+msgid "Could not unarchive the conversation."
+msgstr "No se pudo desarchivar la conversación."
+
+#: frontend/src/composables/inbox.js
+msgid "Could not convert the conversation."
+msgstr "No se pudo convertir la conversación."
