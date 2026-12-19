@@ -229,6 +229,8 @@ const props = defineProps({
   confirmLabel: { type: String, default: 'Guardar' },
   /** (result) => Promise: the parent sends the command with its request ID. */
   submit: { type: Function, required: true },
+  /** A refused step opens again as the worker left it: { values (what `submit` got), problem }. */
+  kept: { type: Object, default: null },
 })
 const emit = defineEmits(['update:open', 'done'])
 
@@ -299,13 +301,14 @@ watch(
   () => props.open,
   (open) => {
     if (!open) return
-    rows.value = {}
-    seal.value = ''
-    note.value = ''
-    photo.value = ''
-    error.value = ''
-    purpose.value = 'Takings'
-    source.value = ''
+    const kept = props.kept?.values || {}
+    rows.value = { ...kept.rows }
+    seal.value = kept.seal || ''
+    note.value = kept.note || ''
+    photo.value = kept.photo || ''
+    error.value = props.kept?.problem || ''
+    purpose.value = kept.purpose || 'Takings'
+    source.value = kept.source || ''
     if (props.mode === 'fund') loadSources()
   },
   { immediate: true },

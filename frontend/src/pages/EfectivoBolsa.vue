@@ -64,8 +64,8 @@
               {{ money(bag.amount, safe.currency) }}
             </p>
             <StatusChip
-              :label="bagState(bag.state).label"
-              :tone="bagState(bag.state).tone"
+              :label="bag.pending || bagState(bag.state).label"
+              :tone="bag.pending ? 'neutral' : bagState(bag.state).tone"
             />
           </div>
           <p class="mt-1 text-sm text-ink-gray-6">
@@ -295,7 +295,7 @@
         </li>
       </ul>
     </BottomSheet>
-    <StepHost :step="step" @close="step = null" @done="load" />
+    <StepHost :step="step" :take="take" @close="close" />
     <!-- The next step is the page's one action: docked with its word on a
          phone, the hero's filled button on a desk. -->
     <Fab
@@ -337,15 +337,19 @@ import {
 } from '@/components/efectivo/efectivo'
 import {
   confirmDeposit,
+  custodyWrites,
   dispatchBag,
+  markedBag,
+  ownEcho,
   returnFromBank,
   reviewCount,
   sendOffsite,
   unpackBag,
+  useCustodySteps,
   verifyBag,
 } from '@/components/efectivo/steps'
 import { isWide } from '@/composables/breakpoint'
-import { useLiveList } from '@/composables/liveList'
+import { sessionUser, useLiveList } from '@/composables/liveList'
 import { shellBoot } from '@/composables/muelleShell'
 import { formatDateTime } from '@/utils/display'
 import { moduleEnabled } from '@/vendor/muelle-shell/contracts'
@@ -353,13 +357,18 @@ import { moduleEnabled } from '@/vendor/muelle-shell/contracts'
 const props = defineProps({ name: { type: String, required: true } })
 const data = ref(null)
 const loadError = ref('')
-const step = ref(null)
+// A step answers at the tap: the hero wears what the worker asked until the bag is read again.
+const { step, marks, close, take, painted } = useCustodySteps({
+  settle: () => load(),
+  settleMs: 0,
+  me: () => data.value?.me || '',
+})
 const photos = ref({ photos: [], can_upload: false })
 const uploading = ref(false)
 const photoError = ref('')
 const printing = ref(false)
 
-const bag = computed(() => data.value?.bag || null)
+const bag = computed(() => markedBag(data.value?.bag || null, marks.values()))
 const safe = computed(() => data.value?.safe || { can: {} })
 const people = computed(() => data.value?.people || {})
 const counts = computed(() => data.value?.counts || [])
@@ -373,6 +382,7 @@ const sourceOf = (extra = {}) =>
 const source = computed(() => sourceOf())
 
 const next = computed(() => {
+  if (bag.value?.pending) return null
   const found = bagStep(bag.value, safe.value, data.value?.me)
   if (
     found?.reason &&
@@ -399,7 +409,8 @@ const end = computed(() =>
 
 const secondary = computed(() => {
   const b = bag.value
-  const can = safe.value.can || {}
+  // a step on its way: only printing until the bag is read again
+  const can = b?.pending ? {} : safe.value.can || {}
   const out = []
   if (b?.state === 'In Transit' && (can.dispatch || can.confirm_bank))
     out.push({
@@ -417,7 +428,7 @@ const secondary = computed(() => {
   if (
     ['Available', 'Unverified'].includes(b?.state) &&
     (can.transfer_safe ||
-      (safe.value.can_manage && safe.value.transfer_blocker))
+      (!b.pending && safe.value.can_manage && safe.value.transfer_blocker))
   )
     out.push({
       label: 'Sacar de la tienda',
@@ -536,16 +547,21 @@ function addPhoto(event) {
 let sequence = 0
 async function load() {
   const mine = ++sequence
+  const from = custodyWrites.readFrom()
   loadError.value = ''
   try {
     const result = await bagRead(props.name)
     if (mine !== sequence) return
     data.value = result
+    painted(from)
   } catch (error) {
     if (mine === sequence) loadError.value = errorText(error)
   }
   loadPhotos()
 }
 watch(() => props.name, load, { immediate: true })
-useLiveList(['POS Cash Bag', 'POS Cash Count'], load)
+useLiveList(['POS Cash Bag', 'POS Cash Count'], load, {
+  // This tab's own steps come back through the read after them.
+  me: () => (ownEcho() ? sessionUser() : ''),
+})
 </script>

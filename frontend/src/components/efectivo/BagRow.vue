@@ -10,12 +10,14 @@
     :data-bag="bag.name"
   >
     <ListRow
-      :title="bag.seal"
+      :title="bag.seal || 'Sello asignándose'"
       :subtitle="line"
       :subtitle-lines="2"
       :subtitle-tone="bag.state === 'Disputed' ? 'danger' : ''"
       :to="
-        selecting ? null : { name: 'EfectivoBolsa', params: { name: bag.name } }
+        selecting || bag.unsaved
+          ? null
+          : { name: 'EfectivoBolsa', params: { name: bag.name } }
       "
       :selected="selected"
       :aria-pressed="selecting ? selected : undefined"
@@ -65,7 +67,7 @@ import { ListRow, StatusChip } from '@/components/ui'
 import { money, stateDot } from './efectivo'
 
 defineProps({
-  /** A bag of the home read, tagged with its safe's currency. */
+  /** A bag of the home read, tagged with its safe's currency; a bag still being sealed is `unsaved` (no page yet, its seal maybe still to come). */
   bag: { type: Object, required: true },
   /** bagLine(bag, people) */
   line: { type: String, default: '' },

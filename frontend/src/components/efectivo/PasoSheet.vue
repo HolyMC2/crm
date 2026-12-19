@@ -180,6 +180,8 @@ const props = defineProps({
   confirmLabel: { type: String, default: 'Confirmar' },
   danger: { type: Boolean, default: false },
   submit: { type: Function, required: true },
+  /** A refused step opens again as the worker left it: { values (what `submit` got), problem }. */
+  kept: { type: Object, default: null },
 })
 const emit = defineEmits(['update:open', 'done'])
 const values = reactive({})
@@ -190,15 +192,18 @@ watch(
   () => props.open,
   (open) => {
     if (!open) return
+    const kept = props.kept?.values || {}
     for (const key of Object.keys(values)) delete values[key]
     for (const field of props.fields)
       values[field.key] =
-        field.kind === 'confirm'
-          ? false
-          : field.kind === 'choice'
-            ? field.options?.[0]?.value ?? ''
-            : ''
-    error.value = ''
+        field.kind !== 'password' && field.key in kept
+          ? kept[field.key]
+          : field.kind === 'confirm'
+            ? false
+            : field.kind === 'choice'
+              ? field.options?.[0]?.value ?? ''
+              : ''
+    error.value = props.kept?.problem || ''
   },
   { immediate: true },
 )

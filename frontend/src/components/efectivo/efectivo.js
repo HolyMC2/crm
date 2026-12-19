@@ -16,7 +16,12 @@ import { tenantCurrency } from '@/utils/tenantFormat'
 const POSA = 'posawesome.posawesome.api'
 const READ = `${POSA}.cash_custody.shell`
 
-export const homeRead = () => call(`${READ}.home`, { history_limit: 20 })
+/** Every safe the worker sees, or only `safes` (the read after a run of steps: those safes, the authorizations, no cajas). */
+export const homeRead = (safes) =>
+  call(`${READ}.home`, {
+    history_limit: 20,
+    ...(safes ? { safes: JSON.stringify(safes) } : {}),
+  })
 export const bagRead = (name) => call(`${READ}.bag`, { name })
 
 // One safe's settings sheet (posawesome safe_settings_api): the bags at closing
@@ -90,7 +95,8 @@ export function oneInstruction() {
   }
 }
 
-function answered(error) {
+/** The server answered the instruction (a refusal included); otherwise the answer was lost on the way. */
+export function answered(error) {
   const status = Number(error?.status) || 0
   return Boolean(
     error?.messages?.length ||

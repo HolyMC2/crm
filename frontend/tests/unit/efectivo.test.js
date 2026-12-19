@@ -15,6 +15,7 @@ import * as home from '@/components/efectivo/home'
 import ViajeCard from '@/components/efectivo/ViajeCard.vue'
 import {
   confirmDeposit,
+  custodyWrites,
   dispatchBags,
   returnFromBank,
 } from '@/components/efectivo/steps'
@@ -438,8 +439,13 @@ const state4 = vi.hoisted(() => ({
 }))
 
 // The pages here read live changes through liveHub; a spec reloads by hand.
+const live = vi.hoisted(() => ({ options: [] }))
 vi.mock('@/composables/liveList', () => ({
-  useLiveList: () => ({ fresh: { value: new Set() }, mark: () => {} }),
+  useLiveList: (_doctypes, _refresh, options = {}) => {
+    live.options.push(options)
+    return { fresh: { value: new Set() }, mark: () => {} }
+  },
+  sessionUser: () => 'karla@x',
 }))
 
 describe('efectivo', async () => {
@@ -917,15 +923,16 @@ describe('efectivo', async () => {
 
       const each = step.props.fallback()
       expect(each.props.title).toBe('Contar SEAL-B1 · 1 de 2')
+      // the next count opens at the tap, while this one saves
+      expect(each.then.props.title).toBe('Contar SEAL-B2 · 2 de 2')
       answer = async () => ({ state: 'Available' })
       const first = await each.submit({ count: custodyCount({ 100000: 1 }) })
       expect(first.toast).toBe('Bolsa verificada · falta 1')
-      expect(first.next.props.title).toBe('Contar SEAL-B2 · 2 de 2')
       answer = async () => ({ state: 'Disputed' })
-      const last = await first.next.submit({
+      const last = await each.then.submit({
         count: custodyCount({ 50000: 1 }),
       })
-      expect(last.next).toBeUndefined()
+      expect(each.then.then).toBeNull()
       expect(last.toast).toBe('No cuadró: la bolsa queda con diferencia')
       expect(
         calls
@@ -2127,6 +2134,285 @@ describe('efectivoPagina', () => {
     })
   })
 
+  // Every custody step answers at the tap (Marco 2026-12-19): the sheet closes, the
+  // rows wear what the worker asked, the instruction waits in one queue with its
+  // request ID, and one read of the safes it touched follows the run.
+  describe('steps answer at the tap', () => {
+    const WRITE = /cash_custody\.(service|batch)\.command$|authorize_posting$/
+    // each instruction waits until the spec answers it
+    let held
+    let bolsa
+    const homeReads = () =>
+      state4.call.mock.calls.filter(([m]) => m.endsWith('.shell.home'))
+    // the page's sheets render in place while open (the BottomSheet stub)
+    const openSheet = () => root.querySelector('[data-sheet]')
+    const payload = (n) => JSON.parse(held[n].args.payload)
+    const firstBag = () => root.querySelector('[data-efectivo-bags] [data-bag]')
+    const refusal = (message) =>
+      Object.assign(new Error('x'), { status: 417, messages: [message] })
+
+    beforeEach(() => {
+      held = []
+      bolsa = {
+        bag: bag('BAG-1', 'S-0001', 'Unverified', 910, 'teresa@x'),
+        safe: safe(),
+        people,
+        counts: [],
+        events: [],
+        me: 'karla@x',
+      }
+      state4.call.mockImplementation((method, args) => {
+        if (WRITE.test(method))
+          return new Promise((resolve, reject) =>
+            held.push({ method, args, resolve, reject }),
+          )
+        if (method.endsWith('.shell.home')) return Promise.resolve(homeRead())
+        if (method.endsWith('.shell.bag')) return Promise.resolve(bolsa)
+        return Promise.resolve({ photos: [], can_upload: false })
+      })
+    })
+    afterEach(async () => {
+      // nothing stays in the queue for the next spec
+      await vi.waitFor(() => {
+        for (const c of held) c.resolve({})
+        expect(custodyWrites.queued).toBe(0)
+      })
+    })
+
+    async function confirmSheet(fill = () => {}) {
+      await vi.waitFor(() =>
+        expect(
+          openSheet()?.querySelector('[data-efectivo-confirm]'),
+        ).toBeTruthy(),
+      )
+      const sheet = openSheet()
+      await fill(sheet)
+      await nextTick()
+      sheet.querySelector('[data-efectivo-confirm]').click()
+      for (let i = 0; i < 4; i += 1) await nextTick()
+    }
+    const onePiece = (sheet) =>
+      sheet
+        .querySelector('[data-face] button[aria-label^="Una pieza más"]')
+        .click()
+    async function sealOne(seal = '') {
+      root.querySelector('[data-fab]').click()
+      await confirmSheet(async (sheet) => {
+        onePiece(sheet)
+        if (!seal) return
+        const input = sheet.querySelector('[data-efectivo-seal]')
+        input.value = seal
+        input.dispatchEvent(new Event('input'))
+      })
+    }
+
+    it('«Sellar bolsa» closes at the tap; the bag reads «Sellando…» with its amount until the server names it', async () => {
+      await mount(Efectivo)
+      const reads = homeReads().length
+      await sealOne()
+      expect(openSheet()).toBeNull()
+      expect(held).toHaveLength(1)
+      expect(text(firstBag())).toBe(
+        'Sello asignándose Responde karla $1,000.00 Sellando…',
+      )
+      // no page for it until the server names it
+      expect(firstBag().querySelector('a')).toBeNull()
+      expect(seals().slice(1)).toEqual(['S-0001', 'S-0002', 'S-0003'])
+
+      held[0].resolve({ bag: 'BAG-9', seal: 'S-0100', amount: 1000 })
+      await vi.waitFor(() => expect(text(firstBag())).toContain('S-0100'))
+      expect(text(firstBag())).not.toContain('Sellando…')
+      // one read after it: the safe it touched
+      await vi.waitFor(() => expect(homeReads()).toHaveLength(reads + 1), {
+        timeout: 3000,
+      })
+      expect(homeReads().at(-1)[1].safes).toBe('["SAFE-1"]')
+    })
+
+    it('two seals in a row reach the server in order, each with its own request ID, and one read follows the run', async () => {
+      await mount(Efectivo)
+      const reads = homeReads().length
+      await sealOne('S-0101')
+      await sealOne('S-0102')
+      expect(seals().slice(0, 2)).toEqual(['S-0102', 'S-0101'])
+      // the second waits for the first
+      expect(held).toHaveLength(1)
+      expect(payload(0).seal).toBe('S-0101')
+      held[0].resolve({ bag: 'BAG-11', seal: 'S-0101', amount: 1000 })
+      await vi.waitFor(() => expect(held).toHaveLength(2))
+      expect(payload(1).seal).toBe('S-0102')
+      expect(payload(1).request_id).not.toBe(payload(0).request_id)
+      expect(homeReads()).toHaveLength(reads)
+      held[1].resolve({ bag: 'BAG-12', seal: 'S-0102', amount: 1000 })
+      await vi.waitFor(() => expect(homeReads()).toHaveLength(reads + 1), {
+        timeout: 3000,
+      })
+    })
+
+    it('a refused seal puts the row back and opens the sheet again as it was, with the reason', async () => {
+      await mount(Efectivo)
+      await sealOne('S-0100')
+      expect(openSheet()).toBeNull()
+      held[0].reject(
+        refusal(
+          'Este sello de bolsa ya se utilizó en el sitio. Elige un sello nuevo.',
+        ),
+      )
+      await vi.waitFor(() =>
+        expect(
+          openSheet()?.querySelector('[data-efectivo-error]'),
+        ).toBeTruthy(),
+      )
+      const sheet = openSheet()
+      expect(text(sheet.querySelector('[data-efectivo-error]'))).toBe(
+        'Este sello de bolsa ya se utilizó en el sitio. Elige un sello nuevo.',
+      )
+      expect(sheet.querySelector('[data-efectivo-seal]').value).toBe('S-0100')
+      expect(text(sheet.querySelector('[data-efectivo-total]'))).toBe(
+        '$1,000.00',
+      )
+      expect(seals()).toEqual(['S-0001', 'S-0002', 'S-0003'])
+    })
+
+    it('a lost answer is sent again with the same request ID while the bag stays «Sellando…»', async () => {
+      await mount(Efectivo)
+      await sealOne('S-0100')
+      held[0].reject(Object.assign(new Error('Failed to fetch'), { status: 0 }))
+      await vi.waitFor(() => expect(held).toHaveLength(2), { timeout: 3000 })
+      expect(payload(1).request_id).toBe(payload(0).request_id)
+      expect(text(firstBag())).toContain('Sellando…')
+      expect(openSheet()).toBeNull()
+      held[1].resolve({ bag: 'BAG-9', seal: 'S-0100', amount: 1000 })
+      await vi.waitFor(() =>
+        expect(text(firstBag())).not.toContain('Sellando…'),
+      )
+    })
+
+    it('«Guardar conteo» keeps the count blind: «Contada · guardando» until the server says whether it matched', async () => {
+      await mount(EfectivoBolsa, { name: 'BAG-1' })
+      const hero = () => root.querySelector('[data-efectivo-bolsa-hero]')
+      root.querySelector('[data-fab]').click()
+      await confirmSheet(onePiece)
+      expect(openSheet()).toBeNull()
+      expect(text(hero())).toContain('Contada · guardando')
+      expect(text(hero())).not.toMatch(/verificada|diferencia|cuadr/i)
+      expect(root.querySelector('[data-fab]')).toBeNull()
+      expect(held[0].args.action).toBe('verify')
+
+      bolsa = { ...bolsa, bag: { ...bolsa.bag, state: 'Disputed' } }
+      held[0].resolve({ bag: 'BAG-1', state: 'Disputed', amount: 1000 })
+      await vi.waitFor(() => expect(text(hero())).toContain('Con diferencia'))
+    })
+
+    it('«Salgo al banco» on the trip card leaves at once and its bag reads «Saliendo al banco…»', async () => {
+      const trip = safe({
+        waiting: [{ kind: 'trip', name: 'SAFE-1', action: 'bank_trip' }],
+        bank_trip: {
+          on: true,
+          due: true,
+          bank: 'Banorte',
+          bags: [{ name: 'BAG-2', seal: 'S-0002', amount: 200 }],
+          amount: 200,
+        },
+      })
+      state4.call.mockImplementation((method, args) => {
+        if (WRITE.test(method))
+          return new Promise((resolve, reject) =>
+            held.push({ method, args, resolve, reject }),
+          )
+        return Promise.resolve(homeRead({ safes: [trip] }))
+      })
+      await mount(Efectivo)
+      root.querySelector('[data-efectivo-viajes] [data-viaje-accion]').click()
+      await nextTick()
+      await nextTick()
+      expect(root.querySelector('[data-efectivo-viajes]')).toBeNull()
+      expect(text(root.querySelector('[data-bag="BAG-2"]'))).toContain(
+        'Saliendo al banco…',
+      )
+      expect(held[0].args.action).toBe('dispatch')
+      expect(JSON.parse(held[0].args.payload).bags).toEqual(['BAG-2'])
+
+      // refused: the card is back as the worker left it, with the reason
+      held[0].reject(refusal('S-0002: Only verified bags can leave.'))
+      await vi.waitFor(() =>
+        expect(
+          text(
+            root.querySelector('[data-efectivo-viajes] [data-viaje-problema]'),
+          ),
+        ).toBe('S-0002: Only verified bags can leave.'),
+      )
+      expect(text(root.querySelector('[data-bag="BAG-2"]'))).not.toContain(
+        'Saliendo',
+      )
+    })
+
+    it('«Autorizar» waits for the server, is sent once, and the request leaves without reading every safe', async () => {
+      state4.call.mockImplementation((method, args) => {
+        if (WRITE.test(method))
+          return new Promise((resolve, reject) =>
+            held.push({ method, args, resolve, reject }),
+          )
+        return Promise.resolve(
+          homeRead({
+            authorizations: [
+              {
+                name: 'AUTH-1',
+                document_type: 'Journal Entry',
+                document_name: 'JV-1',
+                event: 'submit',
+                requested_by: 'jenni@x',
+                request_reason: 'Pago al proveedor',
+                amount_minor: '10000',
+                legs: [],
+              },
+            ],
+          }),
+        )
+      })
+      await mount(Efectivo)
+      const reads = homeReads().length
+      root
+        .querySelector('[data-waiting-kind="authorization"] [data-ui-list-row]')
+        .click()
+      await confirmSheet(async (sheet) => {
+        for (const [field, value] of [
+          ['reason', 'Revisado con la factura'],
+          ['password', 'secreto'],
+        ]) {
+          const input = sheet.querySelector(`[data-field="${field}"]`)
+          input.value = value
+          input.dispatchEvent(new Event('input'))
+        }
+      })
+      expect(openSheet()).not.toBeNull()
+      expect(text(openSheet().querySelector('[data-efectivo-confirm]'))).toBe(
+        'Guardando…',
+      )
+      expect(held).toHaveLength(1)
+      held[0].resolve({})
+      await vi.waitFor(() => expect(openSheet()).toBeNull())
+      expect(waitingRows().join(' ')).not.toContain('Autorizar un registro')
+      await vi.waitFor(() => expect(homeReads()).toHaveLength(reads + 1), {
+        timeout: 3000,
+      })
+      expect(homeReads().at(-1)[1].safes).toBe('[]')
+      expect(held).toHaveLength(1)
+    })
+
+    it('skips this tab’s own saves while a step is on its way, never a teammate’s afterwards', async () => {
+      await mount(Efectivo)
+      const { me } = live.options.at(-1)
+      const later = vi
+        .spyOn(Date, 'now')
+        .mockReturnValue(new Date().getTime() + 60_000)
+      expect(me()).toBe('')
+      later.mockRestore()
+      await sealOne()
+      expect(me()).toBe('karla@x')
+    })
+  })
+
   describe('Cajas', () => {
     const stores = {
       stores: [
@@ -2395,6 +2681,8 @@ describe('efectivoViaje', () => {
       document.body.appendChild(host)
       done = vi.fn()
     })
+    // The card says what the worker chose; its step sends the one batch.
+    const send = (step) => step.submit(done.mock.calls.at(-1)[0])
     afterEach(() => {
       app?.unmount()
       host.remove()
@@ -2409,7 +2697,7 @@ describe('efectivoViaje', () => {
             people: { 'ana@x.mx': 'Ana Ruiz', 'luis@x.mx': 'Luis Paz' },
             me: 'ana@x.mx',
             showsMoney: true,
-            onDone: done,
+            onConfirm: done,
             ...props,
           }),
       })
@@ -2439,13 +2727,19 @@ describe('efectivoViaje', () => {
       )
       host.querySelector('[data-viaje-accion]').click()
       await flush()
+      expect(state.call).not.toHaveBeenCalled()
+      expect(done.mock.calls[0][0]).toMatchObject({
+        action: 'dispatch',
+        bags: ['B1', 'B2'],
+      })
+      const out = await send(dispatchBags(BAGS, SAFE, {}, 'ana@x.mx'))
       const [method, action, payload] = sent()
       expect(method).toBe(BATCH)
       expect(action).toBe('dispatch')
       expect(payload.bags).toEqual(['B1', 'B2'])
       expect(payload.carrier).toBeUndefined()
       expect(payload.request_id).toMatch(/^[A-Za-z0-9_-]{16,}$/)
-      expect(done.mock.calls[0][0].toast).toBe('2 bolsas en camino al banco')
+      expect(out.toast).toBe('2 bolsas en camino al banco')
     })
 
     it('the last checked bag cannot be left behind', async () => {
@@ -2468,6 +2762,7 @@ describe('efectivoViaje', () => {
       await flush()
       host.querySelector('[data-viaje-accion]').click()
       await flush()
+      await send(dispatchBags(BAGS, SAFE, {}, 'ana@x.mx'))
       expect(sent()[2].carrier).toBe('Karla')
     })
 
@@ -2510,27 +2805,57 @@ describe('efectivoViaje', () => {
       await flush()
       go().click()
       await flush()
+      await send(returnFromBank(BAGS[0], SAFE, {}))
       const [, action, payload] = sent()
       expect(action).toBe('return_bank')
       expect(payload.note).toBe('El banco cerró antes de llegar')
     })
 
-    it('a refusal shows the server’s sentence and the retry keeps the request ID', async () => {
-      const refusal = Object.assign(new Error('x'), {
-        status: 417,
-        messages: [
-          'ANA-221126-01: Only verified available bags can leave for the bank.',
-        ],
+    it('a refused trip comes back as the worker left it, with the server’s sentence', async () => {
+      mount({
+        stage: 'salir',
+        kept: {
+          values: {
+            form: { checked: ['B1', 'B2'], naming: true, carrier: 'Karla' },
+          },
+          problem:
+            'ANA-221126-01: Only verified available bags can leave for the bank.',
+        },
       })
-      state.call.mockRejectedValueOnce(refusal)
-      mount({ stage: 'salir' })
-      await flush()
-      host.querySelector('[data-viaje-accion]').click()
       await flush()
       expect(host.querySelector('[data-viaje-problema]').textContent).toContain(
         'Only verified available bags',
       )
-      expect(done).not.toHaveBeenCalled()
+      expect(
+        host
+          .querySelector('[data-viaje-bolsa="B3"]')
+          .getAttribute('aria-checked'),
+      ).toBe('false')
+      expect(host.querySelector('input[data-viaje-quien]').value).toBe('Karla')
+    })
+
+    it('a lost answer keeps the request ID for the resend; a refusal frees it', async () => {
+      const step = dispatchBags(BAGS, SAFE, {}, 'ana@x.mx')
+      const values = { action: 'dispatch', bags: ['B1'], carrier: '' }
+      state.call.mockRejectedValueOnce(
+        Object.assign(new Error('Failed to fetch'), { status: 0 }),
+      )
+      await expect(step.submit(values)).rejects.toMatchObject({ lost: true })
+      await step.submit(values)
+      state.call.mockRejectedValueOnce(
+        Object.assign(new Error('x'), {
+          status: 417,
+          messages: ['Only verified available bags can leave for the bank.'],
+        }),
+      )
+      await expect(step.submit(values)).rejects.toMatchObject({ lost: false })
+      await step.submit(values)
+      const ids = state.call.mock.calls.map(
+        ([, args]) => JSON.parse(args.payload).request_id,
+      )
+      expect(ids[1]).toBe(ids[0])
+      expect(ids[2]).not.toBe(ids[1])
+      expect(ids[3]).not.toBe(ids[2])
     })
   })
 

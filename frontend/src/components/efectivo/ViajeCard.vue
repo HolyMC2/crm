@@ -86,9 +86,7 @@
           class="state-layer flex min-h-12 w-full items-center gap-3 bg-[var(--muelle-surface-container-high)] px-3 text-left disabled:cursor-default"
           :aria-checked="checked.has(bag.name)"
           :disabled="
-            busy ||
-            stage !== 'salir' ||
-            (checked.has(bag.name) && checked.size === 1)
+            stage !== 'salir' || (checked.has(bag.name) && checked.size === 1)
           "
           :data-viaje-bolsa="bag.name"
           @click="toggle(bag.name)"
@@ -128,7 +126,6 @@
           v-if="!naming"
           type="button"
           :class="chipClass(false)"
-          :disabled="busy"
           data-viaje-lleva
           @click="naming = true"
         >
@@ -139,7 +136,6 @@
           v-else
           v-model="carrier"
           label="Quién las lleva"
-          :disabled="busy"
           data-viaje-quien
         />
       </template>
@@ -147,7 +143,6 @@
         <Field
           v-model="reference"
           label="Folio de la ficha"
-          :disabled="busy"
           :error="referenceError"
           data-viaje-folio
         />
@@ -158,7 +153,6 @@
         label="Por qué"
         type="textarea"
         :rows="2"
-        :disabled="busy"
         data-viaje-porque
       />
 
@@ -177,7 +171,6 @@
           variant="ghost"
           size="lg"
           :label="returning ? 'Registrar la ficha' : 'Regresó sin depositar'"
-          :disabled="busy"
           data-viaje-regreso
           @click="returning = !returning"
         />
@@ -186,7 +179,6 @@
           variant="solid"
           size="lg"
           :label="mainLabel"
-          :loading="busy"
           :disabled="!ready"
           data-viaje-accion
           @click="go"
@@ -200,14 +192,7 @@
 import { computed, ref, watch } from 'vue'
 import { Button, Field, chipClass } from '@/components/ui'
 import { formatDateTime } from '@/utils/display'
-import {
-  bagsWord,
-  custodyBatch,
-  errorText,
-  money,
-  oneInstruction,
-  who,
-} from './efectivo'
+import { bagsWord, money, who } from './efectivo'
 
 const props = defineProps({
   // 'salir' (leave for the bank) or 'ficha' (the slip, or the trip that came back)
@@ -228,23 +213,20 @@ const props = defineProps({
   canConfirm: { type: Boolean, default: true },
   // opened from «Regresó sin depositar»
   startReturning: { type: Boolean, default: false },
+  // a refused trip, as the worker left it: { values (what `confirm` said), problem }
+  kept: { type: Object, default: null },
 })
-const emit = defineEmits(['done'])
+// The worker's choice ({action, bags, carrier?, reference?, note?}); the page's step sends it.
+const emit = defineEmits(['confirm'])
 
-const checked = ref(new Set(props.bags.map((bag) => bag.name)))
-const naming = ref(false)
-const carrier = ref('')
-const reference = ref('')
-const why = ref('')
-const returning = ref(props.startReturning)
-const busy = ref(false)
-const problem = ref('')
-// One request ID per instruction: a retry after a lost answer reuses it.
-const instructions = {
-  dispatch: oneInstruction(),
-  confirm_bank: oneInstruction(),
-  return_bank: oneInstruction(),
-}
+const was = props.kept?.values?.form || {}
+const checked = ref(new Set(was.checked || props.bags.map((bag) => bag.name)))
+const naming = ref(Boolean(was.naming))
+const carrier = ref(was.carrier || '')
+const reference = ref(was.reference || '')
+const why = ref(was.why || '')
+const returning = ref(was.returning ?? props.startReturning)
+const problem = ref(props.kept?.problem || '')
 
 watch(
   () => props.bags.map((bag) => bag.name).join(','),
@@ -288,7 +270,7 @@ const referenceError = computed(() =>
   reference.value.trim().length > 140 ? 'Hasta 140 caracteres' : '',
 )
 const ready = computed(() => {
-  if (busy.value || !picked.value.length) return false
+  if (!picked.value.length) return false
   if (props.stage === 'salir') return true
   if (returning.value) return why.value.trim().length >= 8
   const folio = reference.value.trim()
@@ -311,43 +293,31 @@ function toggle(name) {
   checked.value = next
 }
 
-async function go() {
+function go() {
   if (!ready.value) return
   const bags = picked.value.map((bag) => bag.name)
-  const [action, payload, toast] =
+  const action =
     props.stage === 'salir'
-      ? [
-          'dispatch',
-          {
-            bags,
-            carrier: naming.value
-              ? carrier.value.trim() || undefined
-              : undefined,
-          },
-          `${bagsWord(bags.length)} en camino al banco`,
-        ]
+      ? 'dispatch'
       : returning.value
-        ? [
-            'return_bank',
-            { bags, note: why.value.trim() },
-            'De vuelta en la caja fuerte',
-          ]
-        : [
-            'confirm_bank',
-            { bags, reference: reference.value.trim() },
-            'Depósito registrado',
-          ]
-  busy.value = true
+        ? 'return_bank'
+        : 'confirm_bank'
   problem.value = ''
-  try {
-    const result = await instructions[action].send((id) =>
-      custodyBatch(action, props.safe, payload, id),
-    )
-    emit('done', { ...result, toast })
-  } catch (error) {
-    problem.value = errorText(error)
-  } finally {
-    busy.value = false
-  }
+  emit('confirm', {
+    action,
+    bags,
+    carrier: naming.value ? carrier.value.trim() : '',
+    reference: reference.value.trim(),
+    note: why.value.trim(),
+    // what the card shows again when the server refuses it
+    form: {
+      checked: [...checked.value],
+      naming: naming.value,
+      carrier: carrier.value,
+      reference: reference.value,
+      why: why.value,
+      returning: returning.value,
+    },
+  })
 }
 </script>

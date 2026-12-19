@@ -246,6 +246,7 @@
                   <ListRow
                     :title="countTitle(c)"
                     :subtitle="
+                      c.pending ||
                       countLine(c, c._safe, people, { difference: false })
                     "
                     :subtitle-lines="2"
@@ -258,6 +259,7 @@
                     "
                     @click="
                       !c.bag &&
+                        !c.pending &&
                         c.state === 'Exception' &&
                         c._safe.can.review &&
                         open(
@@ -294,7 +296,8 @@
                 v-for="card in tripCards"
                 :key="card.key"
                 v-bind="card.props"
-                @done="tripDone"
+                :kept="tripsKept[card.key] || null"
+                @confirm="(v) => takeTrip(card, v)"
               />
             </div>
             <!-- Te toca: this worker's next steps, oldest first; a step that
@@ -400,7 +403,8 @@
               >
                 <BagRow
                   v-for="bag in listedBags"
-                  :key="bag.name"
+                  :key="rowKey(bag)"
+                  :class="bag.unsaved ? 'ef-now' : ''"
                   v-bind="rowOf(bag, mixed)"
                   @toggle="toggle(bag)"
                   @pointerdown="pressStart($event, bag)"
@@ -451,7 +455,7 @@
                 >
                   <BagRow
                     v-for="bag in doneBags"
-                    :key="bag.name"
+                    :key="rowKey(bag)"
                     v-bind="rowOf(bag, true)"
                     @toggle="toggle(bag)"
                     @pointerdown="pressStart($event, bag)"
@@ -476,7 +480,7 @@
                 <li v-for="t in liveTransfers" :key="t.name">
                   <ListRow
                     :title="transferTitle(t)"
-                    :subtitle="transferLine(t, people)"
+                    :subtitle="t.pending || transferLine(t, people)"
                     icon="lucide-arrow-left-right"
                     @click="transferStep(t)"
                   >
@@ -574,7 +578,7 @@
         </li>
       </ul>
     </BottomSheet>
-    <StepHost :step="step" @close="step = null" @done="afterStep" />
+    <StepHost :step="step" :take="take" @close="close" @done="afterStep" />
     <CajaFuerteSheet
       v-if="bolsasSafe"
       :open="bolsasOpen"
@@ -639,6 +643,14 @@ import {
   approveChange,
   authorize,
   confirmDeposit,
+  custodyWrites,
+  hiddenKeys,
+  mergeHome,
+  ownEcho,
+  rowKey,
+  tripStep,
+  useCustodySteps,
+  withMarks,
   confirmDeposits,
   countSafe,
   declineChange,
@@ -659,7 +671,7 @@ import {
   verifyTogether,
 } from '@/components/efectivo/steps'
 import { isWide } from '@/composables/breakpoint'
-import { useLiveList } from '@/composables/liveList'
+import { sessionUser, useLiveList } from '@/composables/liveList'
 import { shellBoot } from '@/composables/muelleShell'
 import { useTween } from '@/composables/tween'
 import { createListCache } from '@/utils/listCache'
@@ -673,7 +685,6 @@ const loadError = ref('')
 const reloadError = ref('')
 const search = ref('')
 const searchOpen = ref(false)
-const step = ref(null)
 const choosing = ref(false)
 /** The bag chip that is on: '' is every open bag. */
 const bagView = ref('')
@@ -682,7 +693,15 @@ const doneOpen = ref(false)
 const searching = computed(() => Boolean(search.value.trim()))
 
 const people = computed(() => data.value?.people || {})
-const safes = computed(() => data.value?.safes || [])
+// Every custody step answers at the tap: the sheet closes, the rows wear what the
+// worker asked until the read after the run (steps.js useCustodySteps); the cash
+// card keeps the books' figures until that read.
+const { step, marks, open, close, take, painted } = useCustodySteps({
+  settle: (only) => load({ only }),
+  me: () => data.value?.user || '',
+})
+const baseSafes = computed(() => data.value?.safes || [])
+const safes = computed(() => withMarks(baseSafes.value, marks.values()))
 const stores = computed(() => data.value?.cajas?.stores || [])
 /** «3 cajas, 1 abierta · 1 por atender» */
 function storeLine(store) {
@@ -701,16 +720,30 @@ const safeScopes = computed(() =>
       ]
     : [],
 )
-const visibleSafes = computed(() =>
-  scope.value ? safes.value.filter((s) => s.safe === scope.value) : safes.value,
-)
+const inScope = (list) =>
+  scope.value ? list.filter((s) => s.safe === scope.value) : list
+const visibleSafes = computed(() => inScope(safes.value))
 function pickScope(value) {
   router.replace({ query: { ...route.query, caja: value || undefined } })
 }
 const known = (n) => n !== null && n !== undefined
 
-const cash = computed(() => cashMap(visibleSafes.value))
+const cash = computed(() => {
+  const map = cashMap(inScope(baseSafes.value))
+  const coming = visibleSafes.value.reduce((n, s) => n + (s.funding || 0), 0)
+  return map && coming
+    ? { ...map, label: `Ingresando ${money(coming, map.currency)}…` }
+    : map
+})
 const me = computed(() => data.value?.user)
+
+/** The posting requests still to sign: one just signed leaves at once. */
+const authorizations = computed(() => {
+  const hidden = hiddenKeys(marks.values())
+  return (data.value?.authorizations || []).filter(
+    (a) => !hidden.has(`authorization:${a.name}`),
+  )
+})
 
 // Te toca: every step on this worker (the title's count), shown with a step
 // that covers several bags as one row; a search keeps the steps that are not
@@ -718,7 +751,7 @@ const me = computed(() => data.value?.user)
 const waiting = computed(() =>
   waitingRows(visibleSafes.value, {
     people: people.value,
-    authorizations: data.value?.authorizations || [],
+    authorizations: authorizations.value,
     currencySafes: safes.value,
   }),
 )
@@ -880,7 +913,9 @@ function rowOf(bag, mixedStates) {
   return {
     bag,
     line: bagLine(bag, people.value),
-    chip: bagChip(bag, mixedStates),
+    chip: bag.pending
+      ? { label: bag.pending, tone: 'neutral' }
+      : bagChip(bag, mixedStates),
     selecting: selecting.value,
     selected: selected.value.has(bag.name),
     pickable: pickable(bag),
@@ -915,6 +950,7 @@ const liveTransfers = computed(() =>
 function transferStep(t) {
   const safe = t._safe
   if (
+    !t.pending &&
     t.source_kind === 'Safe' &&
     ['Draft', 'Prepared'].includes(t.state) &&
     safe.can.prepare
@@ -941,9 +977,15 @@ const selecting = ref(false)
 const selected = ref(new Set())
 const actionsOpen = ref(false)
 
-function tripDone(result) {
-  if (result?.toast) toast.success(result.toast)
-  load()
+// A trip card on the page leaves at the tap; a refusal brings it back as the worker left it.
+const tripsKept = ref({})
+function takeTrip(card, values) {
+  tripsKept.value = { ...tripsKept.value, [card.key]: null }
+  take(tripStep(card), values, {
+    refused: (kept) =>
+      (tripsKept.value = { ...tripsKept.value, [card.key]: kept }),
+  })
+  afterStep()
 }
 const BULK_CAN = [
   'verify',
@@ -964,7 +1006,9 @@ const selectedBags = computed(() =>
 /** The first chosen bag names the safe: a batch moves the bags of one safe. */
 const selectionSafe = computed(() => selectedBags.value[0]?._safe || null)
 const pickable = (bag) =>
-  !selectionSafe.value || bag._safe.safe === selectionSafe.value.safe
+  !bag.pending &&
+  !bag.unsaved &&
+  (!selectionSafe.value || bag._safe.safe === selectionSafe.value.safe)
 const otherSafe = computed(() => listedBags.value.some((b) => !pickable(b)))
 function toggle(bag) {
   if (!pickable(bag)) return
@@ -1093,9 +1137,6 @@ function startSeal() {
   if (sealable.value.length === 1) open(sealBag(sealable.value[0]))
   else choosing.value = true
 }
-function open(next) {
-  step.value = next
-}
 
 // The safe's settings sheet (CajaFuerteSheet: bags at closing and the bank
 // trip), mounted on first open; for whoever may configure either.
@@ -1117,17 +1158,20 @@ function afterBolsas(result) {
 
 const listCache = createListCache('efectivo', () => [])
 let sequence = 0
-async function load() {
+/** The home read; `only`: the safes a run of steps touched (their rows, the authorizations), the read after it. */
+async function load({ only } = {}) {
   const mine = ++sequence
   const at = listCache.key()
-  listCache.paint((result) => (data.value = result))
+  const from = custodyWrites.readFrom()
+  if (!only) listCache.paint((result) => (data.value = result))
   loadError.value = ''
   try {
-    const result = await homeRead()
+    const result = await homeRead(only)
     if (mine !== sequence) return
-    data.value = result
+    data.value = mergeHome(data.value, result)
+    painted(from)
     reloadError.value = ''
-    listCache.save(at, result)
+    listCache.save(at, data.value)
   } catch (error) {
     if (mine !== sequence) return
     // On screen already: keep it, say why it may be old, offer the retry.
@@ -1135,12 +1179,9 @@ async function load() {
     else loadError.value = errorText(error)
   }
 }
-function afterStep(result) {
+function afterStep() {
   navigator.vibrate?.(10)
   clearSelection()
-  load()
-  // The next bag of «Contar una por una», once this sheet has closed.
-  if (result?.next) setTimeout(() => open(result.next))
 }
 watch(scope, () => (bagView.value = ''))
 watch([scope, bagView], () => (selected.value = new Set()))
@@ -1153,9 +1194,11 @@ useLiveList(
     'POS Cash Transfer',
     'POS Cash Change Request',
   ],
-  load,
+  () => load(),
+  // This tab's own steps come back through the read after them.
+  { me: () => (ownEcho() ? sessionUser() : '') },
 )
-defineExpose({ reload: load })
+defineExpose({ reload: () => load() })
 </script>
 <style scoped>
 /* A bag that leaves its tab (verified, deposited, sent) slides out while the
@@ -1182,6 +1225,14 @@ defineExpose({ reload: load })
 .ef-row-leave-to {
   opacity: 0;
   transform: translateX(24px);
+}
+/* A bag the worker just sealed is there at the tap: it does not fade in. */
+.ef-row-enter-active.ef-now {
+  transition: none;
+}
+.ef-row-enter-from.ef-now {
+  opacity: 1;
+  transform: none;
 }
 /* The selection's bar rises from the thumb and leaves the same way. */
 .ef-bar-enter-active {
