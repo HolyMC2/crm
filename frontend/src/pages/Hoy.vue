@@ -1383,8 +1383,8 @@ const handoverMounted = ref(false)
 watch(handoverOpen, (open) => open && (handoverMounted.value = true))
 
 // Both sheets open filled: once the day is on screen, the browser's next idle
-// moment loads each sheet and reads what it shows (a read the sheet shares if
-// it opens first).
+// moment loads and mounts each sheet, closed, and reads what it shows (a read
+// the sheet shares if it opens first), so a tap only opens it.
 let sheetsWarm = false
 function warmSheets() {
   if (sheetsWarm) return
@@ -1392,7 +1392,10 @@ function warmSheets() {
   whenIdle(() => {
     const scope = currentScope()
     if (data.value?.resumen?.available) {
-      loadMorningSheet().catch(() => {})
+      loadMorningSheet().then(
+        () => (morningMounted.value = true),
+        () => {},
+      )
       const kept = readCachedSummary(scope, timeZone.value)
       if (!kept || Date.now() - kept.at >= SUMMARY_FRESH_MS)
         loadHoySummary((answer) => writeCachedSummary(scope, answer)).catch(
@@ -1400,7 +1403,10 @@ function warmSheets() {
         )
     }
     if (data.value?.turno?.available) {
-      loadHandoverSheet().catch(() => {})
+      loadHandoverSheet().then(
+        () => (handoverMounted.value = true),
+        () => {},
+      )
       const kept = keptHandover(scope)
       if (!kept || Date.now() - kept.at >= HANDOVER_FRESH_MS)
         loadHoyHandover(scope).catch(() => {})
