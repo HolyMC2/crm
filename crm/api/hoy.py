@@ -478,12 +478,16 @@ def _one_source(key: str):
 
 @frappe.whitelist(methods=["GET", "POST"])
 def continuar(fresh: int = 0, provider: str = "") -> dict:
-	"""«Continuar» alone (work in progress other apps own), read beside the day so the rest of Hoy paints first. A copy up to CONTINUAR_CACHE_TTL seconds old answers unless `fresh` is set. With `provider`, that source alone, read after its own action: {provider, source}."""
+	"""«Continuar» alone (work in progress other apps own), read beside the day so the rest of Hoy paints first. A copy up to CONTINUAR_CACHE_TTL seconds old answers unless `fresh` is set. With `provider`, that source alone, read after its own action: {provider, source}, and the kept copy dropped."""
 	_require()
-	if provider:
-		return read_cache.plain({"provider": provider, "source": _one_source(str(provider))})
 	user = frappe.session.user
 	cache_key = _continuar_cache_key(_hoy_cache_key(user))
+	if provider:
+		source = _one_source(str(provider))
+		# The kept copy still shows the source before its action (a Repair Order save drops no
+		# copy): the next read without `fresh` builds «Continuar» again instead.
+		frappe.cache.delete_value(cache_key, user=user)
+		return read_cache.plain({"provider": provider, "source": source})
 	if not frappe.utils.cint(fresh):
 		cached = read_cache.read(cache_key, user)
 		if cached is not None:

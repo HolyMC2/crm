@@ -1581,7 +1581,14 @@ function fetchContinuar(forSequence, fresh, started = null) {
       if (continuar.value === undefined) patchContinuar(CONTINUAR_FAILED)
     })
 }
-/** `withContinuar: false` leaves «Continuar» as it is, and its read still on the way (the read after a pendiente's own write). */
+/** The day without «Continuar»: for a read that leaves the one on screen as it is. */
+function withoutContinuar(answer) {
+  if (!answer || !('continuar' in answer)) return answer
+  const day = { ...answer }
+  delete day.continuar
+  return day
+}
+/** `withContinuar: false` leaves «Continuar» as it is, and its read still on the way (the read after a pendiente's own write), even when the day carries the server's kept copy. */
 async function refresh({
   quiet = false,
   fresh = true,
@@ -1589,6 +1596,7 @@ async function refresh({
 } = {}) {
   const request = ++sequence
   const ownsContinuar = withContinuar || continuarOwed
+  const own = (answer) => (ownsContinuar ? answer : withoutContinuar(answer))
   if (ownsContinuar) {
     continuarSequence = request
     continuarOwed = true
@@ -1606,7 +1614,7 @@ async function refresh({
   // «Continuar» started in <head> on a first load: taken now, used if the day lacks it.
   const headContinuar = takeHoyContinuar()
   // The day the page's HTML carried paints at once, without a read.
-  let answer = fresh ? null : takeCarriedHoy()
+  let answer = fresh ? null : own(takeCarriedHoy())
   if (answer) showAnswer(answer, read, avisosAt, writesAt)
   // A return visit paints its last answer at once; the read below replaces it.
   else if (!data.value && !fresh) {
@@ -1628,7 +1636,7 @@ async function refresh({
   }, 8000)
   try {
     if (!answer) {
-      answer = await loadHoy({ fresh })
+      answer = own(await loadHoy({ fresh }))
       if (request !== sequence) return
       salesRequest++
       showAnswer(answer, read, avisosAt, writesAt)

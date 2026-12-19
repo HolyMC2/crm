@@ -3498,6 +3498,35 @@ describe('hoyPage', () => {
       expect(calls('crm.api.hoy.continuar')).toEqual([])
     })
 
+    it('that read keeps the «Continuar» on screen even when the day carries the server’s kept copy', async () => {
+      const deal = {
+        ...task('T-1', 'Llamar a Ana', '2026-12-10'),
+        doctype: 'CRM Task',
+        reference_type: 'CRM Deal',
+        reference_name: 'D-1',
+      }
+      let days = 0
+      serve({
+        // The first read leaves «Continuar» to its own; the one after the run carries an older copy.
+        'crm.api.hoy.page': () =>
+          days++
+            ? dayWith([], { continuar: CONTINUAR })
+            : dayWith([deal, task('T-2', 'Pedir fundas', '2026-12-11')]),
+        'crm.api.hoy.continuar': { continuar: withRepairs },
+        'doco.pendientes.api.reschedule': { row: { modified: 'T-1-v2' } },
+      })
+      await mount()
+      await vi.waitFor(() => expect(repairs()).not.toBeNull())
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      page.call.mockClear()
+      option('Tomorrow').click()
+      await nextTick()
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(calls('crm.api.hoy.page')).toHaveLength(1)
+      expect(repairs()).not.toBeNull()
+      expect(section('continuar').textContent).not.toContain('Compras')
+    })
+
     it('«Hecho» then the toast’s «Deshacer»: the row is open again at the tap, and no day read follows', async () => {
       serve({
         'crm.api.hoy.page': dayWith([

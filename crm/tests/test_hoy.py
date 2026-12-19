@@ -772,7 +772,8 @@ class TestHoyPageCache(IntegrationTestCase):
 			self.assertEqual(calls["count"], 3)
 			self.assertEqual(fourth["marker"], 3)
 
-	def keeping_off(self):
+	@staticmethod
+	def keeping_off():
 		"""Every section of the day but «Continuar», off, without a source of its own."""
 		off = {"available": False, "reason": None}
 		return (
@@ -904,10 +905,12 @@ class TestHoyOneSource(IntegrationTestCase):
 		self.previous_user = frappe.session.user
 		frappe.set_user("Administrator")
 		frappe.cache.delete_value(hoy.SOURCE_PATHS)
+		hoy.bump_hoy_cache("Administrator")
 		self.asked = []
 
 	def tearDown(self):
 		frappe.cache.delete_value(hoy.SOURCE_PATHS)
+		hoy.bump_hoy_cache("Administrator")
 		frappe.set_user(self.previous_user)
 
 	def hooks(self, providers, whole=None):
@@ -1002,6 +1005,26 @@ class TestHoyOneSource(IntegrationTestCase):
 		self.assertEqual(self.asked, ["whole"])
 		self.asked.clear()
 		self.assertIsNone(hoy.continuar(provider="nadie.nada")["source"])
+
+	def test_the_kept_copy_never_brings_back_what_the_action_changed(self):
+		def repairs(*names):
+			rows = [{"name": name} for name in names]
+			return {"key": "taller.unassigned_repairs", "label": "R", "count": len(rows), "rows": rows}
+
+		providers = {"taller.api.hoy.unassigned_repairs": repairs("R-1", "R-2")}
+		whole = {"available": True, "items": [], "sources": [repairs("R-1", "R-2")]}
+		self.started([*self.hooks(providers, whole=whole), *TestHoyPageCache.keeping_off()])
+		hoy.continuar()
+		self.assertEqual(hoy.page()["continuar"], whole)
+		# R-1 is assigned: its Repair Order save drops no kept copy.
+		providers["taller.api.hoy.unassigned_repairs"] = repairs("R-2")
+		whole["sources"] = [repairs("R-2")]
+		self.assertEqual(hoy.continuar(provider="taller.unassigned_repairs")["source"], repairs("R-2"))
+		self.assertNotIn("continuar", hoy.page())
+		self.assertNotIn("continuar", hoy.cached_page())
+		self.asked.clear()
+		self.assertEqual(hoy.continuar()["continuar"]["sources"], [repairs("R-2")])
+		self.assertEqual(self.asked, ["whole"])
 
 	def test_a_guest_is_refused(self):
 		frappe.set_user("Guest")
