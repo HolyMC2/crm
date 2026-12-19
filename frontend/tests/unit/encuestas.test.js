@@ -73,6 +73,9 @@ vi.mock('frappe-ui', () => {
         }),
         fetch: vi.fn(),
         reload: vi.fn(),
+        setData: vi.fn((data) => {
+          r.data = opts.transform ? opts.transform(data) : data
+        }),
       }
       resources[opts.url] = r
       return r
@@ -81,7 +84,11 @@ vi.mock('frappe-ui', () => {
       callState.calls.push(a)
       return callState.behavior(...a)
     },
-    toast: { success: vi.fn(), error: vi.fn() },
+    toast: {
+      success: vi.fn(() => 'toast-1'),
+      error: vi.fn(),
+      info: vi.fn(),
+    },
   }
 })
 
@@ -420,10 +427,36 @@ describe('atencion', () => {
       frappe = await import('frappe-ui')
       frappe.__callState.calls.length = 0
       frappe.__callState.behavior = async () => ({})
+      for (const fn of Object.values(frappe.toast)) fn.mockClear()
     })
     afterEach(() => vi.useRealTimers())
 
-    it('resolves with the question and one request id, then refreshes Por responder', async () => {
+    const QUEUE_URL = 'doco_marketing.api.inbox.get_conversation_queue'
+    const SNOOZED_URL = 'doco_marketing.api.inbox.get_snoozed_count'
+    const names = (rows) => rows.map((r) => r.name)
+    const sent = (end) =>
+      frappe.__callState.calls.filter(([m]) => m.endsWith(end))
+    // A write the test answers by hand: behavior keeps its resolver.
+    function held(end, other = async () => ({})) {
+      const box = { answer: null }
+      frappe.__callState.behavior = (method, args) =>
+        method.endsWith(end)
+          ? new Promise((resolve) => (box.answer = resolve))
+          : other(method, args)
+      return box
+    }
+    function waiting(rows) {
+      const reply = frappe.__resources[REPLY_URL]
+      reply.data = {
+        count: rows.length,
+        overdue: rows.filter((r) => r.sla_overdue).length,
+        mine: rows.filter((r) => r.mine_to_reply).length,
+        conversations: rows,
+      }
+      return reply
+    }
+
+    it('resolves with the question and one request id, and reads nothing after', async () => {
       frappe.__callState.behavior = async (method) =>
         method.endsWith('.resolve')
           ? { ok: true, asked: true, review: 'WSR-1' }
@@ -443,7 +476,182 @@ describe('atencion', () => {
         ask: 1,
         request_id: 'req-12345678',
       })
-      expect(frappe.__resources[REPLY_URL].submit).toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(frappe.__resources[REPLY_URL].submit).not.toHaveBeenCalled()
+      expect(frappe.__resources[QUEUE_URL].submit).not.toHaveBeenCalled()
+    })
+
+    it('«Resolver y siguiente» opens the next conversation before the server answers, and the answer carries the counts', async () => {
+      const reply = waiting([
+        {
+          name: 'D-1',
+          ref_doctype: 'CRM Deal',
+          sla_overdue: true,
+          mine_to_reply: true,
+        },
+        { name: 'L-9', ref_doctype: 'CRM Lead' },
+        { name: 'D-3', ref_doctype: 'CRM Deal' },
+      ])
+      inbox.selectDeal('D-1', 'CRM Deal', { fromReplyQueue: true })
+      const write = held('.resolve')
+      const done = inbox.resolveConversation('CRM Deal', 'D-1', {
+        ask: false,
+        requestId: 'req-a1b2c3d4',
+        seen: '2026-12-19 09:00:00.000001',
+        announce: true,
+      })
+      // the tap: out of «Por responder» and its counts, the next one open
+      expect(names(reply.data.conversations)).toEqual(['L-9', 'D-3'])
+      expect(reply.data).toMatchObject({ count: 2, overdue: 0, mine: 0 })
+      expect(frappe.toast.success).toHaveBeenCalledWith(
+        'Conversation resolved.',
+      )
+      expect(inbox.openNextToAnswer('CRM Deal', 'D-1').name).toBe('L-9')
+      expect(inbox.activeDeal.value).toBe('L-9')
+      expect(inbox.fromReplyQueue.value).toBe(true)
+      await vi.waitFor(() => expect(write.answer).toBeTypeOf('function'))
+      expect(sent('.resolve')[0][1]).toMatchObject({
+        ask: 0,
+        request_id: 'req-a1b2c3d4',
+        seen: '2026-12-19 09:00:00.000001',
+      })
+      write.answer({
+        ok: true,
+        cleared: true,
+        asked: false,
+        reply_queue: { count: 7, overdue: 2, mine: 1 },
+      })
+      await done
+      expect(reply.data).toMatchObject({ count: 7, overdue: 2, mine: 1 })
+      expect(names(reply.data.conversations)).toEqual(['L-9', 'D-3'])
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(reply.submit).not.toHaveBeenCalled()
+      expect(sent('get_reply_queue')).toHaveLength(0)
+      expect(sent('get_queue_counts')).toHaveLength(0)
+      expect(frappe.__resources[QUEUE_URL].submit).not.toHaveBeenCalled()
+    })
+
+    it('a refused resolve puts the conversation back in its place with «Ver el mensaje nuevo», which reopens it', async () => {
+      window.history.replaceState({}, '', '/crm/inbox?tab=por-responder')
+      const reply = waiting([
+        { name: 'D-1', ref_doctype: 'CRM Deal' },
+        { name: 'L-9', ref_doctype: 'CRM Lead' },
+      ])
+      frappe.__callState.behavior = async (method) =>
+        method.endsWith('.resolve')
+          ? {
+              ok: false,
+              cleared: false,
+              asked: false,
+              notice: {
+                code: 'new_message',
+                message: 'El cliente volvió a escribir mientras resolvías.',
+                actions: [
+                  {
+                    label: 'Ver el mensaje nuevo',
+                    kind: 'call',
+                    target: 'show_message',
+                  },
+                ],
+              },
+              seen: '2026-12-19 09:01:00.000001',
+            }
+          : {}
+      inbox.selectDeal('D-1', 'CRM Deal', { fromReplyQueue: true })
+      const done = inbox.resolveConversation('CRM Deal', 'D-1', {
+        ask: true,
+        requestId: 'req-r1r2r3r4',
+        seen: '2026-12-19 09:00:00.000001',
+        announce: true,
+      })
+      inbox.openNextToAnswer('CRM Deal', 'D-1')
+      expect(inbox.activeDeal.value).toBe('L-9')
+      await done
+      expect(names(reply.data.conversations)).toEqual(['D-1', 'L-9'])
+      expect(reply.data.count).toBe(2)
+      const [message, options] = frappe.toast.error.mock.calls.at(-1)
+      expect(message).toBe('El cliente volvió a escribir mientras resolvías.')
+      expect(options.id).toBe('toast-1')
+      expect(options.action.label).toBe('Ver el mensaje nuevo')
+      options.action.onClick()
+      expect(inbox.activeDeal.value).toBe('D-1')
+      expect(inbox.activeTab.value).toBe('conversation')
+      expect(inbox.mobileView.value).toBe('thread')
+    })
+
+    it('a lost answer goes again with the same request id, and the conversation stays out', async () => {
+      const reply = waiting([
+        { name: 'D-1', ref_doctype: 'CRM Deal' },
+        { name: 'L-9', ref_doctype: 'CRM Lead' },
+      ])
+      let tries = 0
+      frappe.__callState.behavior = async (method) => {
+        if (!method.endsWith('.resolve')) return {}
+        if (++tries === 1) throw new TypeError('Failed to fetch')
+        return { ok: true, cleared: true, replayed: true }
+      }
+      const done = inbox.resolveConversation('CRM Deal', 'D-1', {
+        requestId: 'req-l1l2l3l4',
+      })
+      await vi.advanceTimersByTimeAsync(1600)
+      await done
+      const ids = sent('.resolve').map(([, args]) => args.request_id)
+      expect(ids).toEqual(['req-l1l2l3l4', 'req-l1l2l3l4'])
+      expect(names(reply.data.conversations)).toEqual(['L-9'])
+      expect(frappe.toast.error).not.toHaveBeenCalled()
+    })
+
+    it('a read of «Por responder» that started before the resolve ended keeps it off', async () => {
+      const reply = waiting([
+        { name: 'D-1', ref_doctype: 'CRM Deal' },
+        { name: 'L-9', ref_doctype: 'CRM Lead' },
+      ])
+      const write = held('.resolve', async (method) =>
+        method.endsWith('get_queue_counts')
+          ? {
+              channel_counts: { all: 2 },
+              reply_queue: {
+                count: 2,
+                overdue: 0,
+                mine: 0,
+                conversations: [
+                  { name: 'D-1', ref_doctype: 'CRM Deal' },
+                  { name: 'L-9', ref_doctype: 'CRM Lead' },
+                ],
+              },
+            }
+          : {},
+      )
+      const done = inbox.resolveConversation('CRM Deal', 'D-1', {})
+      await inbox.reloadCounts()
+      expect(names(reply.data.conversations)).toEqual(['L-9'])
+      expect(reply.data.count).toBe(1)
+      await vi.waitFor(() => expect(write.answer).toBeTypeOf('function'))
+      write.answer({ ok: true, cleared: true })
+      await done
+      expect(names(reply.data.conversations)).toEqual(['L-9'])
+    })
+
+    it('a message in the open conversation reads its preview again', async () => {
+      frappe.__callState.behavior = async (method) =>
+        method.endsWith('resolve_preview')
+          ? {
+              ask: false,
+              notice: null,
+              seen: 's-' + sent('resolve_preview').length,
+            }
+          : {}
+      inbox.selectDeal('D-5', 'CRM Deal')
+      inbox.prefetchResolvePreview('CRM Deal', 'D-5')
+      await vi.waitFor(() =>
+        expect(inbox.keptPreview('CRM Deal', 'D-5')?.seen).toBe('s-1'),
+      )
+      await inbox.readResolvePreview('CRM Deal', 'D-5')
+      expect(sent('resolve_preview')).toHaveLength(1)
+      inbox.onThreadUpdate({ deal: 'D-5' })
+      await vi.waitFor(() =>
+        expect(inbox.keptPreview('CRM Deal', 'D-5')?.seen).toBe('s-2'),
+      )
     })
 
     it('sends back the newest message the sheet judged, so a newer one refuses', async () => {
@@ -475,7 +683,7 @@ describe('atencion', () => {
       ]
       await inbox.reloadQueue()
       frappe.__callState.behavior = async () => {
-        throw new Error('Not permitted')
+        throw Object.assign(new Error('Not permitted'), { status: 403 })
       }
       await inbox.clearResponder('CRM Deal', 'D-2')
       const [, args] = frappe.__callState.calls.find(([m]) =>
@@ -499,7 +707,7 @@ describe('atencion', () => {
       }
       inbox.selectDeal('D-1', 'CRM Deal', { fromReplyQueue: true })
       expect(inbox.activeTab.value).toBe('conversation')
-      const next = await inbox.openNextToAnswer('CRM Deal', 'D-1')
+      const next = inbox.openNextToAnswer('CRM Deal', 'D-1')
       expect(next.name).toBe('L-9')
       expect(inbox.activeDeal.value).toBe('L-9')
       expect(inbox.activeDealDoctype.value).toBe('CRM Lead')
@@ -511,7 +719,7 @@ describe('atencion', () => {
         mine: 0,
         conversations: [{ name: 'L-9', ref_doctype: 'CRM Lead' }],
       }
-      expect(await inbox.openNextToAnswer('CRM Lead', 'L-9')).toBeNull()
+      expect(inbox.openNextToAnswer('CRM Lead', 'L-9')).toBeNull()
       expect(inbox.inboxTab.value).toBe(REPLY_TAB)
       expect(inbox.activeDeal.value).toBeNull()
       expect(inbox.mobileView.value).toBe('list')
@@ -564,6 +772,114 @@ describe('atencion', () => {
     it('counts overdue conversations, not every one owed, as unattended', () => {
       frappe.__resources[REPLY_URL].data = { count: 5, overdue: 2, mine: 1 }
       expect(inbox.unattendedTotal.value).toBe(2)
+    })
+  })
+
+  describe('Posponer and Reactivar through the inbox composable', () => {
+    let inbox, frappe
+    const QUEUE_URL = 'doco_marketing.api.inbox.get_conversation_queue'
+    const SNOOZED_URL = 'doco_marketing.api.inbox.get_snoozed_count'
+    const names = (rows) => rows.map((r) => r.name)
+    const sent = (end) =>
+      frappe.__callState.calls.filter(([m]) => m.endsWith(end))
+
+    beforeEach(async () => {
+      vi.resetModules()
+      vi.useFakeTimers()
+      localStorage.clear()
+      inbox = await import('@/composables/inbox')
+      frappe = await import('frappe-ui')
+      frappe.__callState.calls.length = 0
+      frappe.__callState.behavior = async () => ({})
+      for (const fn of Object.values(frappe.toast)) fn.mockClear()
+      frappe.__resources[QUEUE_URL].data = [
+        { name: 'D-2', deal: 'D-2', ref_doctype: 'CRM Deal' },
+        { name: 'D-3', deal: 'D-3', ref_doctype: 'CRM Deal' },
+      ]
+      await inbox.reloadQueue()
+      frappe.__resources[QUEUE_URL].submit.mockClear()
+      frappe.__resources[SNOOZED_URL].data = 4
+    })
+    afterEach(() => vi.useRealTimers())
+
+    it('«Posponer» takes the row out at once with «Deshacer», counts it, and skips its own echo', async () => {
+      const box = { answer: null }
+      frappe.__callState.behavior = (method) =>
+        method.endsWith('.snooze_conversation')
+          ? new Promise((resolve) => (box.answer = resolve))
+          : Promise.resolve({})
+      const snoozed = frappe.__resources[SNOOZED_URL]
+      const until = new Date(Date.now() + 3600e3)
+      const done = inbox.snoozeConversation('CRM Deal', 'D-2', until)
+      expect(names(inbox.queueRows.value)).toEqual(['D-3'])
+      expect(snoozed.data).toBe(5)
+      expect(inbox.isSnoozedNow('CRM Deal', 'D-2')).toBe(true)
+      const [text, options] = frappe.toast.success.mock.calls.at(-1)
+      expect(text).toBe(`Snoozed until ${inbox.snoozeUntilLabel(until)}`)
+      expect(options.action.label).toBe('Undo')
+      await vi.waitFor(() => expect(box.answer).toBeTypeOf('function'))
+      const [, args] = sent('.snooze_conversation')[0]
+      expect(args).toMatchObject({
+        doctype: 'CRM Deal',
+        name: 'D-2',
+        until_epoch: until.getTime(),
+      })
+      expect(args.request_id).toBeTruthy()
+      box.answer({ ok: true, until: '2026-12-19 11:00:00', snoozed: 9 })
+      await done
+      expect(snoozed.data).toBe(9)
+      // its own echo reads nothing; a teammate's does
+      inbox.onThreadUpdate({ deal: 'D-2', request_id: args.request_id })
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(snoozed.fetch).not.toHaveBeenCalled()
+      expect(frappe.__resources[QUEUE_URL].submit).not.toHaveBeenCalled()
+      inbox.onThreadUpdate({ deal: 'D-2' })
+      expect(snoozed.fetch).toHaveBeenCalled()
+
+      // «Deshacer»: back in its place at once, then the reactivation is sent
+      frappe.__callState.behavior = async () => ({ ok: true, snoozed: 8 })
+      await options.action.onClick()
+      expect(names(inbox.queueRows.value)).toEqual(['D-2', 'D-3'])
+      expect(sent('.unsnooze_conversation')).toHaveLength(1)
+      expect(snoozed.data).toBe(8)
+    })
+
+    it('a refused snooze brings the row back with the reason', async () => {
+      frappe.__callState.behavior = async (method) => {
+        if (method.endsWith('.snooze_conversation'))
+          throw Object.assign(new Error('ValidationError'), {
+            status: 417,
+            messages: ['La fecha debe ser en el futuro'],
+          })
+        return {}
+      }
+      await inbox.snoozeConversation(
+        'CRM Deal',
+        'D-2',
+        new Date(Date.now() + 3600e3),
+      )
+      expect(names(inbox.queueRows.value)).toEqual(['D-2', 'D-3'])
+      expect(frappe.__resources[SNOOZED_URL].data).toBe(4)
+      expect(inbox.isSnoozedNow('CRM Deal', 'D-2')).toBe(false)
+      const [message, options] = frappe.toast.error.mock.calls.at(-1)
+      expect(message).toBe('La fecha debe ser en el futuro')
+      expect(options.action).toBeUndefined()
+      expect(sent('.snooze_conversation')).toHaveLength(1)
+    })
+
+    it('«Reactivar ahora» in «Pospuestas» takes the row out and counts one less', async () => {
+      inbox.inboxTab.value = 'snoozed'
+      frappe.__callState.behavior = async () => ({ ok: true, snoozed: 3 })
+      const soon = new Date(Date.now() + 3600e3).toISOString()
+      inbox.queueRows.value[0].snoozed_until = soon
+      const done = inbox.unsnoozeConversation('CRM Deal', 'D-2')
+      expect(names(inbox.queueRows.value)).toEqual(['D-3'])
+      expect(frappe.__resources[SNOOZED_URL].data).toBe(3)
+      await done
+      expect(sent('.unsnooze_conversation')[0][1].request_id).toBeTruthy()
+      expect(frappe.toast.success).toHaveBeenCalledWith(
+        'Conversation reactivated',
+      )
     })
   })
 

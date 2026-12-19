@@ -115,7 +115,8 @@ vi.mock('@/composables/inbox', async (importOriginal) =>
         }
       },
       resolveSheet: () => ({
-        resolvePreview: (...a) => inbox2.resolvePreview(...a),
+        keptPreview: (...a) => inbox2.keptPreview(...a),
+        readResolvePreview: (...a) => inbox2.readResolvePreview(...a),
         resolveConversation: (...a) => inbox2.resolveConversation(...a),
       }),
     },
@@ -129,7 +130,11 @@ let ids = 0
 
 vi.mock('@/composables/useCompras', () => ({ requestId: () => `req-${++ids}` }))
 
-const inbox2 = { resolvePreview: vi.fn(), resolveConversation: vi.fn() }
+const inbox2 = {
+  keptPreview: vi.fn(),
+  readResolvePreview: vi.fn(),
+  resolveConversation: vi.fn(),
+}
 
 vi.mock('frappe-ui', async () => {
   const { h } = await import('vue')
@@ -276,7 +281,8 @@ describe('resolveSheet', () => {
 
   beforeEach(() => {
     push.mockReset()
-    inbox2.resolvePreview.mockReset()
+    inbox2.keptPreview.mockReset()
+    inbox2.readResolvePreview.mockReset()
     inbox2.resolveConversation.mockReset()
   })
 
@@ -312,21 +318,20 @@ describe('resolveSheet', () => {
   const testid = (el, id) => el.querySelector(`[data-testid="${id}"]`)
 
   describe('Resolver sheet', () => {
-    it('sends back the newest message it judged with «Resolver y siguiente»', async () => {
-      inbox2.resolvePreview.mockResolvedValue({
-        ask: true,
-        notice: { code: 'ask', message: 'We will ask', actions: [] },
-        seen: '2026-10-13 10:50:00.123456',
-      })
-      inbox2.resolveConversation.mockResolvedValue({
-        ok: true,
-        cleared: true,
-        asked: true,
-      })
+    const asks = {
+      ask: true,
+      notice: { code: 'ask', message: 'We will ask', actions: [] },
+      seen: '2026-10-13 10:50:00.123456',
+    }
+
+    it('closes at «Resolver y siguiente» and sends back the newest message it judged', async () => {
+      inbox2.readResolvePreview.mockResolvedValue(asks)
+      // the write is still on its way: the sheet does not wait for it
+      inbox2.resolveConversation.mockReturnValue(new Promise(() => {}))
       const events = []
       const { el, open } = await mount(events)
       testid(el, 'resolve-confirm').click()
-      await flush()
+      await nextTick()
       expect(inbox2.resolveConversation).toHaveBeenCalledWith(
         'CRM Deal',
         'D-1',
@@ -334,63 +339,70 @@ describe('resolveSheet', () => {
           ask: true,
           requestId: expect.any(String),
           seen: '2026-10-13 10:50:00.123456',
+          announce: true,
         },
       )
       expect(events).toEqual([
-        ['resolved', { ok: true, cleared: true, asked: true }],
+        ['resolved', { asked: true, answer: expect.any(Promise) }],
       ])
       expect(open.value).toBe(false)
     })
 
-    it('opened from the URL (back from Contactos), it checks again at once', async () => {
-      inbox2.resolvePreview.mockResolvedValue({
-        ask: true,
-        notice: { code: 'ask', message: 'We will ask', actions: [] },
-        seen: '2026-10-13 10:50:00',
+    it('draws the preview read with the conversation at the tap, with no «Checking…»', async () => {
+      inbox2.keptPreview.mockReturnValue(asks)
+      // the quiet re-read has not answered yet
+      inbox2.readResolvePreview.mockReturnValue(new Promise(() => {}))
+      const el = document.createElement('div')
+      document.body.append(el)
+      const open = ref(false)
+      const app = createApp({
+        render: () =>
+          h(ResolveSheet, {
+            modelValue: open.value,
+            'onUpdate:modelValue': (value) => (open.value = value),
+            doctype: 'CRM Deal',
+            name: 'D-1',
+            next: 'queue',
+          }),
       })
+      app.config.globalProperties.__ = globalThis.__
+      app.mount(el)
+      cleanups.push(() => {
+        app.unmount()
+        el.remove()
+      })
+      open.value = true
+      await nextTick()
+      expect(el.textContent).not.toContain('Checking')
+      expect(testid(el, 'resolve-notice').textContent).toContain('We will ask')
+      expect(testid(el, 'resolve-confirm').disabled).toBe(false)
+    })
+
+    it('opened from the URL (back from Contactos), it checks again at once', async () => {
+      inbox2.readResolvePreview.mockResolvedValue(asks)
       const { el } = await mount([], { startOpen: true })
-      expect(inbox2.resolvePreview).toHaveBeenCalledWith('CRM Deal', 'D-1')
+      expect(inbox2.readResolvePreview).toHaveBeenCalledWith(
+        'CRM Deal',
+        'D-1',
+        {
+          fresh: false,
+        },
+      )
       expect(testid(el, 'resolve-notice').textContent).toContain('We will ask')
     })
 
-    it('stays open on a refusal, never moves on, and leads to the new message', async () => {
-      inbox2.resolvePreview.mockResolvedValue({
-        ask: true,
-        notice: { code: 'ask', message: 'We will ask', actions: [] },
-        seen: '2026-10-13 10:50:00',
-      })
-      inbox2.resolveConversation.mockResolvedValue({
-        ok: false,
-        cleared: false,
-        asked: false,
-        notice: {
-          code: 'new_message',
-          message: 'The customer wrote again while you were resolving.',
-          actions: [
-            {
-              label: 'See the new message',
-              kind: 'call',
-              target: 'show_message',
-            },
-          ],
-        },
-        seen: '2026-10-13 10:55:00',
-      })
-      const events = []
-      const { el, open } = await mount(events)
-      testid(el, 'resolve-confirm').click()
-      await flush()
-      // Nothing resolved: no «Siguiente», the sheet says why and offers the message.
-      expect(events).toEqual([])
-      expect(open.value).toBe(true)
-      expect(testid(el, 'resolve-notice').textContent).toContain(
-        'wrote again while you were resolving',
+    it('with nothing in memory it says it is checking, and «Resolver» waits for the answer', async () => {
+      let answer
+      inbox2.readResolvePreview.mockReturnValue(
+        new Promise((resolve) => (answer = resolve)),
       )
-      expect(testid(el, 'resolve-confirm')).toBeNull()
-      testid(el, 'resolve-action-show_message').click()
+      const { el } = await mount([])
+      expect(el.querySelector('[role="status"]')).not.toBeNull()
+      expect(testid(el, 'resolve-confirm').disabled).toBe(true)
+      answer(asks)
       await flush()
-      expect(events).toEqual([['show-message']])
-      expect(open.value).toBe(false)
+      expect(el.querySelector('[role="status"]')).toBeNull()
+      expect(testid(el, 'resolve-confirm').disabled).toBe(false)
     })
   })
 })

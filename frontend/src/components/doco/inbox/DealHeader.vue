@@ -155,6 +155,8 @@
           :title="headerResolveLabel(nextMode)"
           :aria-label="headerResolveLabel(nextMode)"
           data-testid="header-resolve"
+          @pointerenter="prefetchPreview"
+          @pointerdown="prefetchPreview"
           @click="resolveOpen = true"
         >
           <LucideCheckCheck class="h-4 w-4" />
@@ -288,6 +290,7 @@
             "
             :aria-label="__('Más opciones')"
             data-testid="deal-header-more"
+            @pointerdown="prefetchPreview"
           >
             <LucideEllipsisVertical class="size-5" />
           </button>
@@ -511,6 +514,10 @@ import {
   replyQueue,
   fromReplyQueue,
   openNextToAnswer,
+  prefetchResolvePreview,
+  isSnoozedNow,
+  snoozeConversation,
+  unsnoozeConversation,
   resolveRequest,
   resolveRequested,
   requestStage,
@@ -523,7 +530,6 @@ import {
   initials,
   timeAgo,
   salesDocsEnabled,
-  snoozedCount,
   reloadQueue,
   conversationTags,
   hasTaller,
@@ -598,12 +604,28 @@ const isDeal = computed(() => activeDealDoctype.value === 'CRM Deal')
 const queueRow = computed(
   () => queueRows.value.find((r) => r.deal === activeDeal.value) || {},
 )
+// The conversation's row in «Por responder»: the header paints from it when «Resolver y
+// siguiente» opens a conversation the list has not loaded.
+const replyRow = computed(
+  () =>
+    (replyQueue.data?.conversations || []).find(
+      (r) =>
+        r.name === activeDeal.value &&
+        (r.ref_doctype || 'CRM Deal') === activeDealDoctype.value,
+    ) || null,
+)
 const dealFetch = createResource({ url: 'frappe.client.get_value' })
 const leadFetch = createResource({ url: 'frappe.client.get_value' })
+// The conversation dealFetch's data belongs to: another one's name never shows.
+const fetchedFor = ref(null)
 // Deal 360's page read (utils/recordPage) carries this read on the first open;
 // after that, or anywhere else, the resource asks.
 function seeded(resource, params) {
   const deal = activeDeal.value
+  const landed = () => {
+    if (resource === dealFetch && deal === activeDeal.value)
+      fetchedFor.value = deal
+  }
   resource.loading = true
   pageRead('frappe.client.get_value', {
     ...params,
@@ -613,7 +635,11 @@ function seeded(resource, params) {
     if (hit) {
       resource.data = hit.data
       resource.loading = false
-    } else resource.submit(params)
+      landed()
+    } else
+      Promise.resolve(resource.submit(params))
+        .then(landed)
+        .catch(() => {})
   })
 }
 watch(
@@ -651,10 +677,11 @@ watch(
       fieldname: JSON.stringify(LEAD_HEADER_FIELDS),
     }),
 )
+const fetched = computed(() => fetchedFor.value === activeDeal.value)
 const row = computed(() => {
   if (queueRow.value.deal) return queueRow.value
-  const d = dealFetch.data || {}
-  const l = leadFetch.data || {}
+  const d = (fetched.value && dealFetch.data) || {}
+  const l = (fetched.value && leadFetch.data) || {}
   return {
     deal: activeDeal.value,
     status: d.status,
@@ -664,11 +691,12 @@ const row = computed(() => {
     lead_score: l.lead_score ?? d.lead_score,
     score_grade: l.score_grade ?? d.score_grade,
     deal_owner: d.deal_owner,
+    ...replyRow.value,
   }
 })
 const name = computed(
   () =>
-    (isDeal.value && dealFetch.data?.deal_name) ||
+    (isDeal.value && fetched.value && dealFetch.data?.deal_name) ||
     row.value.contact_name ||
     row.value.mobile_no ||
     '',
@@ -809,14 +837,6 @@ const waWindow = computed(() => {
 // The chip reads the inbox's response clock from the conversation's row (the reply
 // queue when it is there, else the loaded queue page): no second clock on screen.
 const route = useRoute()
-const replyRow = computed(
-  () =>
-    (replyQueue.data?.conversations || []).find(
-      (r) =>
-        r.name === activeDeal.value &&
-        (r.ref_doctype || 'CRM Deal') === activeDealDoctype.value,
-    ) || null,
-)
 const due = computed(() => dueChip(replyRow.value || queueRow.value))
 const canResolve = computed(
   () =>
@@ -848,14 +868,20 @@ watch(resolveOpen, (value) => {
   if (!value && resolveRequested(activeDealDoctype.value, activeDeal.value))
     resolveRequest.value = null
 })
-function onResolved(out) {
-  toast.success(
-    out?.asked
-      ? __(
-          'Resolved. We will ask how we did once a manager approves the message.',
-        )
-      : __('Conversation resolved.'),
-  )
+// «Resolver»'s preview is read with a conversation owed an answer (or walked from «Por
+// responder»), and on the way to the button anywhere else, so the sheet draws at the tap.
+function prefetchPreview() {
+  if (canResolve.value)
+    prefetchResolvePreview(activeDealDoctype.value, activeDeal.value)
+}
+watch(
+  () => [activeDeal.value, activeDealDoctype.value, !!due.value],
+  () => (fromReplyQueue.value || due.value) && prefetchPreview(),
+  { immediate: true },
+)
+// The sheet closed at the tap and the write is on its way: the next conversation (or the
+// screen the worker came from) opens now, from what is in memory.
+function onResolved() {
   if (nextMode.value === 'queue')
     openNextToAnswer(activeDealDoctype.value, activeDeal.value)
   else if (nextMode.value === 'return') goToReturn(router, returnTo.value)
@@ -951,10 +977,9 @@ async function removeTag(tag) {
   }
 }
 
-const isSnoozed = computed(() => {
-  const su = row.value.snoozed_until
-  return !!su && new Date(String(su).replace(' ', 'T')) > new Date()
-})
+const isSnoozed = computed(() =>
+  isSnoozedNow(activeDealDoctype.value, activeDeal.value, row.value),
+)
 const showSnoozeDialog = ref(false)
 const snoozeCustom = ref('')
 const minLocal = computed(() => {
@@ -974,34 +999,19 @@ function _nextMonday9() {
   d.setHours(9, 0, 0, 0)
   return d
 }
-async function _snooze(untilDate) {
-  try {
-    // absolute epoch — immune to device-tz vs site-tz drift
-    await frappeCall('doco_marketing.api.inbox.snooze_conversation', {
-      doctype: activeDealDoctype.value,
-      name: activeDeal.value,
-      until_epoch: untilDate.getTime(),
-    })
-    toast.success(__('Pospuesta — reaparece sola con aviso'))
-    snoozedCount.fetch()
-    reloadQueue()
-    if (isMobile.value) mobileBack() // WhatsApp-archive feel: back to the list
-  } catch (e) {
-    toast.error(e.messages?.[0] || __('No se pudo posponer'))
-  }
+// At the tap: the row leaves the list (the phone goes back to it, as WhatsApp's archive
+// does) and the toast offers «Deshacer»; the write follows (an absolute epoch, immune to
+// device-tz vs site-tz drift).
+function _snooze(untilDate) {
+  snoozeConversation(activeDealDoctype.value, activeDeal.value, untilDate, {
+    snoozed: isSnoozed.value,
+  })
+  if (isMobile.value) mobileBack()
 }
-async function _unsnooze() {
-  try {
-    await frappeCall('doco_marketing.api.inbox.unsnooze_conversation', {
-      doctype: activeDealDoctype.value,
-      name: activeDeal.value,
-    })
-    toast.success(__('Conversación reactivada'))
-    snoozedCount.fetch()
-    reloadQueue()
-  } catch (e) {
-    toast.error(e.messages?.[0] || __('No se pudo reactivar'))
-  }
+function _unsnooze() {
+  unsnoozeConversation(activeDealDoctype.value, activeDeal.value, {
+    snoozed: isSnoozed.value,
+  })
 }
 function confirmCustomSnooze() {
   if (!snoozeCustom.value) return

@@ -62661,3 +62661,22 @@ msgstr "No llegó la respuesta."
 #: frontend/src/components/pendientes/ApprovalList.vue
 msgid "No answer came back: {0}"
 msgstr "No llegó la respuesta: {0}"
+#: frontend/src/composables/inbox.js
+msgid "See the new message"
+msgstr "Ver el mensaje nuevo"
+
+#: frontend/src/composables/inbox.js
+msgid "Snoozed until {0}"
+msgstr "Pospuesta hasta {0}"
+
+#: frontend/src/composables/inbox.js
+msgid "Conversation reactivated"
+msgstr "Conversación reactivada"
+
+#: frontend/src/composables/inbox.js
+msgid "Could not snooze the conversation."
+msgstr "No se pudo posponer la conversación."
+
+#: frontend/src/composables/inbox.js
+msgid "Could not reactivate the conversation."
+msgstr "No se pudo reactivar la conversación."

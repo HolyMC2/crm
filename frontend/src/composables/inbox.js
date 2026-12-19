@@ -9,7 +9,18 @@ import { guardStatusChange, setStatusSilent } from '@/utils/statusGuard'
 import { userScopedKey } from '@/utils/storageKeys'
 import { ADDON_APP, hasApp, loadCapabilities } from '@/utils/crmCapabilities'
 import { installNetworkRecovery } from '@/utils/networkRecovery'
-import { REPLY_TAB, nextReplyRow } from '@/utils/atencion'
+import {
+  REPLY_TAB,
+  nextReplyRow,
+  reloadThread,
+  resolveRefused,
+} from '@/utils/atencion'
+import {
+  isOwnEcho,
+  newRequestId,
+  useTapWrites,
+} from '@/composables/useTapWrites'
+import { formatLocaleDateTime } from '@/utils/tenantFormat'
 import { answerCache } from '@/utils/answerCache'
 import { pageRead } from '@/utils/recordPage'
 // inboxPanes reaches the panes only through here, so it rides this chunk
@@ -182,19 +193,58 @@ export const channelCounts = createResource({
   url: 'doco_marketing.api.inbox.get_channel_counts',
   auto: false,
 })
+// The conversation header's writes («Resolver», «Posponer», «Reactivar»): the screen
+// answers at the tap and each write queues behind the one before it. Their answers carry
+// the counts, so no read follows them; a list read that started before a write ended
+// keeps that write's row off the screen (hide / leaves / isHidden).
+const tapWrites = useTapWrites()
+const REPLY_KEY = 'reply:'
+const LIST_KEY = 'list:'
+const convKey = (doctype, name) => `${doctype || 'CRM Deal'}:${name}`
+const isRow = (doctype, name) => (row) =>
+  row?.name === name && (row.ref_doctype || 'CRM Deal') === doctype
+
 // «Por responder»: {count, overdue, mine, conversations} — every Deal/Lead conversation
 // in this user's scope still owed an answer, most overdue first, then soonest due
 // (doco_marketing's response clock, the one the escalation and the nav badge use).
 // Same refresh cadence as channelCounts — a reply/inbound changes who is owed.
+let replyReadFrom = 0
 export const replyQueue = createResource({
   url: 'doco_marketing.api.inbox.get_reply_queue',
   auto: false,
+  transform: (data) => withoutHidden(data, replyReadFrom),
 })
 export const replyMine = ref(false) // «Míos» chip on Por responder
 // The open conversation came from Por responder: «Resolver y siguiente» opens the next one.
 export const fromReplyQueue = ref(false)
 export function reloadReplyQueue() {
+  replyReadFrom = tapWrites.readFrom()
   return replyQueue.submit({ limit: 50, mine: replyMine.value ? 1 : 0 })
+}
+// A read of «Por responder» that started before a resolve or a snooze ended still lists
+// that conversation: it stays off, and the counts with it.
+function withoutHidden(data, from) {
+  const rows = data?.conversations
+  if (!Array.isArray(rows)) return data
+  const gone = rows.filter((row) =>
+    tapWrites.isHidden(REPLY_KEY + convKey(row.ref_doctype, row.name), from),
+  )
+  if (!gone.length) return data
+  let out = {
+    ...data,
+    conversations: rows.filter((row) => !gone.includes(row)),
+  }
+  for (const row of gone) out = shiftCounts(out, row, -1)
+  return out
+}
+function shiftCounts(data, row, by) {
+  const n = (value, when = true) => Math.max(0, (value || 0) + (when ? by : 0))
+  return {
+    ...data,
+    count: n(data.count),
+    overdue: n(data.overdue, !!row.sla_overdue),
+    mine: n(data.mine, !!row.mine_to_reply),
+  }
 }
 export function setReplyMine(value) {
   replyMine.value = !!value
@@ -203,12 +253,14 @@ export function setReplyMine(value) {
 // The tab badges and «Por responder» together, from one server read: each one
 // alone reads every conversation in scope with its last message.
 export async function reloadCounts() {
+  const from = tapWrites.readFrom()
   try {
     const out = await call('doco_marketing.api.inbox.get_queue_counts', {
       limit: 50,
       mine: replyMine.value ? 1 : 0,
     })
     channelCounts.setData(out.channel_counts)
+    replyReadFrom = from
     replyQueue.setData(out.reply_queue)
   } catch {
     // A server without get_queue_counts still answers the two reads.
@@ -897,6 +949,17 @@ try {
 function _rowKey(r) {
   return (r.ref_doctype || 'CRM Deal') + ':' + r.name
 }
+// A page read that started before a snooze or a resolve ended: the snoozed row stays
+// off the list and the resolved one keeps its chip cleared.
+function shownRows(rows, from) {
+  return rows
+    .filter((r) => !tapWrites.isHidden(LIST_KEY + _rowKey(r), from))
+    .map((r) =>
+      tapWrites.isHidden(REPLY_KEY + _rowKey(r), from)
+        ? { ...r, unread: false, waiting_secs: null }
+        : r,
+    )
+}
 
 let _searchTimer = null
 let _lastQueueFetch = 0
@@ -910,6 +973,7 @@ export function reloadQueue(opts = {}) {
   const merge = !!opts.merge
   if (!merge) _queueStart = 0
   const myId = ++_queueReqId
+  const from = tapWrites.readFrom()
   _lastQueueFetch = Date.now()
   return queue
     .submit({
@@ -923,7 +987,7 @@ export function reloadQueue(opts = {}) {
     })
     .then(() => {
       if (myId !== _queueReqId) return // a newer reload superseded this page
-      const fresh = queue.data || []
+      const fresh = shownRows(queue.data || [], from)
       if (merge) {
         const freshKeys = new Set(fresh.map(_rowKey))
         queueRows.value = fresh.concat(
@@ -983,6 +1047,7 @@ export function loadMoreQueue() {
   // MISS rows that moved across the boundary (dedupe only fixed the duplicate
   // half of that bug). Falls back to offset when the tail lacks keys.
   const tail = queueRows.value[queueRows.value.length - 1]
+  const from = tapWrites.readFrom()
   return queue
     .submit({
       channel: queueChannel.value || undefined,
@@ -1005,7 +1070,7 @@ export function loadMoreQueue() {
       // conversations in prod.
       const seen = new Set(queueRows.value.map(_rowKey))
       queueRows.value = queueRows.value.concat(
-        (queue.data || []).filter((r) => !seen.has(_rowKey(r))),
+        shownRows(queue.data || [], from).filter((r) => !seen.has(_rowKey(r))),
       )
       queueHasMore.value = (queue.data || []).length === QUEUE_PAGE
     })
@@ -1088,32 +1153,10 @@ export async function markRead(doctype, name) {
 }
 
 // «Resolver sin preguntar» (the chip's × and the row swipe): close the reply flag without
-// replying and without asking the customer anything. A later inbound message re-raises
-// it. Optimistic: drop the chip now, persist async, revert if the server refuses.
-export async function clearResponder(doctype, name) {
-  if (!doctype || !name) return
-  const same = (x) =>
-    x.name === name && (x.ref_doctype || 'CRM Deal') === doctype
-  // The row in the recency list and in «Por responder» (when loaded) both lose the chip.
-  const rows = [
-    queueRows.value.find(same),
-    (replyQueue.data?.conversations || []).find(same),
-  ].filter(Boolean)
-  const before = rows.map((r) => ({
-    unread: r.unread,
-    waiting_secs: r.waiting_secs,
-  }))
-  for (const r of rows) {
-    r.unread = false
-    r.waiting_secs = null
-  }
-  try {
-    await resolveConversation(doctype, name, { ask: false })
-  } catch (e) {
-    rows.forEach((r, i) => Object.assign(r, before[i]))
-    reloadQueue() // revert the optimistic clear if the server rejected it
-    toast.error(e?.messages?.[0] || __('Could not resolve the conversation.'))
-  }
+// replying and without asking the customer anything. A later inbound message re-raises it.
+export function clearResponder(doctype, name) {
+  if (!doctype || !name) return Promise.resolve(null)
+  return resolveConversation(doctype, name, { ask: false })
 }
 
 // What «Resolver» will do here: ask «¿Cómo te atendimos?», or why not and the way out.
@@ -1123,27 +1166,276 @@ export function resolvePreview(doctype, name) {
     reference_name: name,
   })
 }
-/** Close the reply flag; with ask, stage the question for a manager to approve. */
-export async function resolveConversation(doctype, name, opts = {}) {
-  const out = await call('doco_marketing.api.inbox.resolve', {
+
+// «Resolver»'s preview is read before the sheet opens (with a conversation owed an answer,
+// or when a finger heads for «Resolver»), so the sheet draws it at the tap. A message in or
+// out drops it; what is left stale the server's seen check refuses on «Resolver».
+const PREVIEW_FRESH_MS = 60_000
+const PREVIEWS_KEPT = 50
+const previews = new Map()
+/** The preview in memory for this conversation, or null. */
+export function keptPreview(doctype, name) {
+  return previews.get(convKey(doctype, name))?.data || null
+}
+/** The preview: from memory while fresh, else one read (shared with a read already on its way). */
+export function readResolvePreview(doctype, name, { fresh = false } = {}) {
+  const key = convKey(doctype, name)
+  const kept = previews.get(key)
+  if (kept?.asking) return kept.asking
+  if (kept?.data && !fresh && Date.now() - kept.at < PREVIEW_FRESH_MS)
+    return Promise.resolve(kept.data)
+  const asking = resolvePreview(doctype, name).then(
+    (data) => {
+      if (previews.get(key)?.asking === asking)
+        previews.set(key, { data, at: Date.now() })
+      return data
+    },
+    (error) => {
+      if (previews.get(key)?.asking === asking) {
+        if (kept?.data) previews.set(key, { data: kept.data, at: kept.at })
+        else previews.delete(key)
+      }
+      throw error
+    },
+  )
+  previews.delete(key)
+  previews.set(key, { data: kept?.data || null, at: kept?.at || 0, asking })
+  if (previews.size > PREVIEWS_KEPT)
+    previews.delete(previews.keys().next().value)
+  return asking
+}
+/** Read the preview ahead of the tap; a failure waits for the sheet to say it. */
+export function prefetchResolvePreview(doctype, name) {
+  if (!doctype || !name) return
+  readResolvePreview(doctype, name).catch(() => {})
+}
+// A message in or out of this conversation: its preview is read again while it is open.
+function previewMoved(name) {
+  for (const doctype of ['CRM Deal', 'CRM Lead']) {
+    const had = previews.delete(convKey(doctype, name))
+    if (had && activeDeal.value === name && activeDealDoctype.value === doctype)
+      prefetchResolvePreview(doctype, name)
+  }
+}
+watch(lastSendAt, () => activeDeal.value && previewMoved(activeDeal.value))
+
+// A lost answer (no connection, a server fault) goes again with the same request id: the
+// server answers a repeat from its receipt. A refusal with a reason never goes again.
+const RESEND_MS = [1500, 4000]
+function answerLost(error) {
+  const status = Number(error?.status || 0)
+  return (
+    status >= 500 ||
+    error instanceof TypeError ||
+    globalThis.navigator?.onLine === false
+  )
+}
+async function sendKept(method, request) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await call(method, request)
+    } catch (error) {
+      if (!answerLost(error) || attempt >= RESEND_MS.length) throw error
+      await new Promise((resolve) => setTimeout(resolve, RESEND_MS[attempt]))
+    }
+  }
+}
+function once(fn) {
+  let done = false
+  return () => {
+    if (done) return
+    done = true
+    fn()
+  }
+}
+
+/** «Por responder» without the conversation and its counts one less → what puts it back in its place. */
+function leaveReplyQueue(doctype, name) {
+  const key = REPLY_KEY + convKey(doctype, name)
+  const data = replyQueue.data
+  const rows = data?.conversations || []
+  const at = rows.findIndex(isRow(doctype, name))
+  if (at === -1) return () => {}
+  const row = rows[at]
+  tapWrites.hide(key)
+  replyQueue.setData(
+    shiftCounts(
+      { ...data, conversations: rows.filter((_, i) => i !== at) },
+      row,
+      -1,
+    ),
+  )
+  return once(() => {
+    tapWrites.show(key)
+    const now = replyQueue.data
+    const list = now?.conversations || []
+    if (!now || list.some(isRow(doctype, name))) return
+    const next = list.slice()
+    next.splice(Math.min(at, next.length), 0, row)
+    replyQueue.setData(shiftCounts({ ...now, conversations: next }, row, 1))
+  })
+}
+/** The conversation's row in the list loses its «Responder» chip → what gives it back. */
+function clearChip(doctype, name) {
+  const row = queueRows.value.find(isRow(doctype, name))
+  if (!row) return () => {}
+  const before = { unread: row.unread, waiting_secs: row.waiting_secs }
+  _patchQueueRow(doctype, name, { unread: false, waiting_secs: null })
+  return once(() => _patchQueueRow(doctype, name, before))
+}
+/** The conversation leaves the list → what puts it back in its place. */
+function leaveList(doctype, name) {
+  const key = LIST_KEY + convKey(doctype, name)
+  const at = queueRows.value.findIndex(isRow(doctype, name))
+  tapWrites.hide(key)
+  const row = at === -1 ? null : queueRows.value[at]
+  if (row) queueRows.value = queueRows.value.filter((_, i) => i !== at)
+  return once(() => {
+    tapWrites.show(key)
+    if (!row || queueRows.value.some(isRow(doctype, name))) return
+    const next = queueRows.value.slice()
+    next.splice(Math.min(at, next.length), 0, row)
+    queueRows.value = next
+  })
+}
+
+// After a resolve the counts come from its answer, unless another write is still to come.
+function applyReplyCounts(counts) {
+  const data = replyQueue.data
+  if (!data || !counts || tapWrites.queued > 1) return
+  replyQueue.setData({
+    ...data,
+    count: counts.count,
+    overdue: counts.overdue,
+    mine: counts.mine,
+  })
+}
+
+/** «Ver el mensaje nuevo»: the conversation whose resolve was refused, open on its newest messages. */
+export function openNewMessage(doctype, name) {
+  if (!globalThis.location?.pathname?.startsWith('/crm/inbox')) {
+    const query = new URLSearchParams({ deal: name, doctype, tab: REPLY_TAB })
+    import('@/router').then(({ default: router }) =>
+      router.push(`/inbox?${query}`),
+    )
+    return
+  }
+  selectDeal(name, doctype, { fromReplyQueue: true })
+  activeTab.value = 'conversation'
+  mobileView.value = 'thread'
+  loadThread()
+  reloadThread(doctype, name)
+}
+
+/**
+ * «Resolver» at the tap: the conversation leaves «Por responder» and its count, its chip
+ * clears in the list, and the write queues behind the others (`announce` says so in a
+ * toast). The answer carries «Por responder»'s counts. A refusal (the customer wrote
+ * meanwhile, no permission) puts the row back with the server's reason; a lost answer
+ * goes again with the same request id. Resolves to the answer, or null when nothing was
+ * resolved.
+ */
+export function resolveConversation(doctype, name, opts = {}) {
+  const ask = Boolean(opts.ask)
+  const request = {
     reference_doctype: doctype,
     reference_name: name,
-    ask: opts.ask ? 1 : 0,
-    request_id: opts.requestId || undefined,
-    seen: opts.seen || undefined,
-  })
-  // The queue, the tab count and the header badge all read the same flag.
-  reloadReplyQueue()
-  scheduleQueueReload()
-  return out
-}
-/** After resolving, «Siguiente»: the next conversation still owed an answer, or back to «Por responder» when nobody else is waiting. */
-export async function openNextToAnswer(doctype, name) {
-  try {
-    await reloadReplyQueue()
-  } catch {
-    // The list below is the last one loaded; the next open re-checks on the server.
+    ask: ask ? 1 : 0,
+    request_id: opts.requestId || newRequestId(),
   }
+  if (opts.seen) request.seen = opts.seen
+  const key = REPLY_KEY + convKey(doctype, name)
+  const putBack = [leaveReplyQueue(doctype, name), clearChip(doctype, name)]
+  const back = () => putBack.forEach((fn) => fn())
+  previews.delete(convKey(doctype, name))
+  const said = opts.announce
+    ? toast.success(
+        ask
+          ? __(
+              'Resolved. We will ask how we did once a manager approves the message.',
+            )
+          : __('Conversation resolved.'),
+      )
+    : undefined
+  return tapWrites.run(
+    async () => {
+      let out
+      try {
+        out = await sendKept('doco_marketing.api.inbox.resolve', request)
+      } catch (error) {
+        if (answerLost(error) && (await resolvedMeanwhile(doctype, name))) {
+          tapWrites.leaves(key)
+          return { ok: true, cleared: true, asked: false, replayed: true }
+        }
+        back()
+        toast.error(
+          errorText(error, __('Could not resolve the conversation.')),
+          {
+            id: said,
+            action: answerLost(error)
+              ? {
+                  label: __('Retry'),
+                  onClick: () =>
+                    resolveConversation(doctype, name, {
+                      ...opts,
+                      requestId: request.request_id,
+                      announce: false,
+                    }),
+                }
+              : undefined,
+          },
+        )
+        return null
+      }
+      if (resolveRefused(out)) {
+        back()
+        const notice = out.notice || {}
+        const step = (notice.actions || []).find((a) => a.kind === 'call')
+        toast.error(
+          notice.message || __('Could not resolve the conversation.'),
+          {
+            id: said,
+            duration: 10000,
+            action: {
+              label:
+                step?.target === 'show_message'
+                  ? step.label
+                  : __('See the new message'),
+              onClick: () => openNewMessage(doctype, name),
+            },
+          },
+        )
+        return out
+      }
+      tapWrites.leaves(key)
+      applyReplyCounts(out?.reply_queue)
+      // Another question to this number got in first: the toast says why none goes out.
+      if (said !== undefined && ask && !out?.asked && out?.notice?.message)
+        toast.info(out.notice.message, { id: said })
+      return out
+    },
+    { settle: false },
+  )
+}
+// A resolve whose answer was lost three times: «Por responder» read once more says
+// whether it went in (the conversation is no longer owed an answer).
+async function resolvedMeanwhile(doctype, name) {
+  try {
+    const out = await call('doco_marketing.api.inbox.get_reply_queue', {
+      limit: 50,
+      mine: replyMine.value ? 1 : 0,
+    })
+    const rows = out?.conversations || []
+    if (rows.some(isRow(doctype, name)) || rows.length >= 50) return false
+    replyReadFrom = tapWrites.readFrom()
+    replyQueue.setData(out)
+    return true
+  } catch {
+    return false
+  }
+}
+/** After resolving, «Siguiente» at once: the next conversation still owed an answer from «Por responder» in memory, or back to the list when nobody else is waiting. */
+export function openNextToAnswer(doctype, name) {
   const next = nextReplyRow(replyQueue.data?.conversations || [], doctype, name)
   if (next) {
     selectDeal(next.name, next.ref_doctype || 'CRM Deal', {
@@ -1153,9 +1445,187 @@ export async function openNextToAnswer(doctype, name) {
   }
   fromReplyQueue.value = false
   activeDeal.value = null
-  setInboxTab(REPLY_TAB)
+  if (inboxTab.value !== REPLY_TAB) setInboxTab(REPLY_TAB)
+  else if ((replyQueue.data?.count || 0) > 0) reloadReplyQueue()
   mobileView.value = 'list'
   return null
+}
+
+// 💤 What the worker set and the server has not read back yet: conversation → when it
+// comes back ('' when it was brought back now). The header's alarm reads it first.
+export const snoozeShown = reactive(new Map())
+/** The conversation is snoozed now: what the worker set, else its row's own date. */
+export function isSnoozedNow(doctype, name, row = null) {
+  const key = convKey(doctype, name)
+  const until = snoozeShown.has(key)
+    ? snoozeShown.get(key)
+    : (row || queueRows.value.find(isRow(doctype, name)))?.snoozed_until
+  return !!until && new Date(String(until).replace(' ', 'T')) > new Date()
+}
+/** «10:41 a.m.» today, «lun 9:00 a.m.» this week, «21 dic, 9:00 a.m.» later, in the shop's locale. */
+export function snoozeUntilLabel(until, now = new Date()) {
+  const time = { hour: 'numeric', minute: '2-digit' }
+  if (until.toDateString() === now.toDateString())
+    return formatLocaleDateTime(until, time)
+  if (until - now < 6 * 86400000)
+    return formatLocaleDateTime(until, { weekday: 'short', ...time })
+  return formatLocaleDateTime(until, {
+    day: 'numeric',
+    month: 'short',
+    ...time,
+  })
+}
+function showSnooze(doctype, name, until) {
+  const key = convKey(doctype, name)
+  const had = snoozeShown.has(key)
+  const before = snoozeShown.get(key)
+  snoozeShown.set(key, until ? until.toISOString() : '')
+  return once(() =>
+    had ? snoozeShown.set(key, before) : snoozeShown.delete(key),
+  )
+}
+function patchSnoozeRow(doctype, name, until) {
+  const row = queueRows.value.find(isRow(doctype, name))
+  if (!row) return () => {}
+  const before = row.snoozed_until ?? null
+  _patchQueueRow(doctype, name, {
+    snoozed_until: until ? until.toISOString() : null,
+  })
+  return once(() => _patchQueueRow(doctype, name, { snoozed_until: before }))
+}
+function shiftSnoozed(by) {
+  if (!by) return () => {}
+  const move = (step) =>
+    snoozedCount.setData(Math.max(0, (snoozedCount.data || 0) + step))
+  move(by)
+  return once(() => move(-by))
+}
+// After a (un)snooze the «Pospuestas» count comes from its answer, unless another write is still to come.
+function applySnoozed(count) {
+  if (typeof count === 'number' && tapWrites.queued <= 1)
+    snoozedCount.setData(count)
+}
+function failed(error, fallback, said, retry) {
+  toast.error(errorText(error, fallback), {
+    id: said,
+    action: answerLost(error)
+      ? { label: __('Retry'), onClick: retry }
+      : undefined,
+  })
+}
+
+/**
+ * «Posponer» at the tap: the conversation leaves the list and «Por responder», «Pospuestas»
+ * counts it, and the toast offers «Deshacer». The write queues with its request id (its
+ * realtime echo is skipped) and answers the count. A refusal (a past date, no permission)
+ * brings the row back with the reason.
+ */
+export function snoozeConversation(doctype, name, until, opts = {}) {
+  const key = convKey(doctype, name)
+  // `snoozed`: the caller's own reading (the header knows the row it shows)
+  const was = opts.snoozed ?? isSnoozedNow(doctype, name)
+  const inSnoozed = inboxTab.value === 'snoozed'
+  const putBack = [
+    inSnoozed ? patchSnoozeRow(doctype, name, until) : leaveList(doctype, name),
+    leaveReplyQueue(doctype, name),
+    shiftSnoozed(was ? 0 : 1),
+    showSnooze(doctype, name, until),
+  ]
+  const back = () => putBack.forEach((fn) => fn())
+  const request = {
+    doctype,
+    name,
+    until_epoch: until.getTime(),
+    request_id: opts.requestId || newRequestId(),
+  }
+  const said = toast.success(
+    __('Snoozed until {0}', [snoozeUntilLabel(until)]),
+    {
+      duration: 8000,
+      action: {
+        label: __('Undo'),
+        onClick: () => unsnoozeConversation(doctype, name, { undo: back }),
+      },
+    },
+  )
+  return tapWrites.run(
+    async () => {
+      try {
+        const out = await sendKept(
+          'doco_marketing.api.inbox.snooze_conversation',
+          request,
+        )
+        tapWrites.leaves(LIST_KEY + key)
+        tapWrites.leaves(REPLY_KEY + key)
+        applySnoozed(out?.snoozed)
+        return out
+      } catch (error) {
+        back()
+        failed(error, __('Could not snooze the conversation.'), said, () =>
+          snoozeConversation(doctype, name, until, {
+            requestId: request.request_id,
+            snoozed: was,
+          }),
+        )
+        return null
+      }
+    },
+    { settle: false },
+  )
+}
+
+/**
+ * «Reactivar ahora», and the snooze toast's «Deshacer» (`undo` puts the rows back where the
+ * snooze took them): at the tap, queued with its request id, answering the count. A refusal
+ * says why and reads the list again.
+ */
+export function unsnoozeConversation(doctype, name, opts = {}) {
+  const undo = opts.undo || null
+  const was = opts.snoozed ?? isSnoozedNow(doctype, name)
+  const inSnoozed = inboxTab.value === 'snoozed'
+  const putBack = undo
+    ? []
+    : [
+        inSnoozed
+          ? leaveList(doctype, name)
+          : patchSnoozeRow(doctype, name, null),
+        shiftSnoozed(was ? -1 : 0),
+        showSnooze(doctype, name, null),
+      ]
+  undo?.()
+  const request = {
+    doctype,
+    name,
+    request_id: opts.requestId || newRequestId(),
+  }
+  const said = toast.success(__('Conversation reactivated'))
+  return tapWrites.run(
+    async () => {
+      try {
+        const out = await sendKept(
+          'doco_marketing.api.inbox.unsnooze_conversation',
+          request,
+        )
+        applySnoozed(out?.snoozed)
+        return out
+      } catch (error) {
+        putBack.forEach((fn) => fn())
+        // «Deshacer» has no picture of the snooze to restore: the lists are read again.
+        if (undo) {
+          reloadQueue({ merge: true })
+          snoozedCount.fetch()
+        }
+        failed(error, __('Could not reactivate the conversation.'), said, () =>
+          unsnoozeConversation(doctype, name, {
+            requestId: request.request_id,
+            snoozed: was,
+          }),
+        )
+        return null
+      }
+    },
+    { settle: false },
+  )
 }
 
 export function loadContactCard() {
@@ -1437,6 +1907,14 @@ export function catchUpInbox() {
 
 // onThreadUpdate: wired to realtime in the page; reload if it's for the open deal.
 export function onThreadUpdate(payload) {
+  // This tab's own snooze or reactivation: its answer already moved the row and the counts.
+  if (isOwnEcho(payload)) return
+  if (payload?.deal) {
+    previewMoved(payload.deal)
+    // a teammate's snooze or reactivation: the rows read next say it
+    for (const doctype of ['CRM Deal', 'CRM Lead'])
+      snoozeShown.delete(convKey(doctype, payload.deal))
+  }
   if (payload?.deal && payload.deal === activeDeal.value) loadThread()
   scheduleQueueReload() // debounced merge — bursts + the whatsapp_message reload coalesce
   // A new message may flip a conversation's channel and changes who is owed an answer.

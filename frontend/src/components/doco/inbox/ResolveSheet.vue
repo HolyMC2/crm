@@ -30,7 +30,6 @@
               v-for="action in notice.actions"
               :key="action.label"
               :label="action.label"
-              :variant="refused ? 'solid' : undefined"
               :loading="busy === action.label"
               class="min-h-11 sm:min-h-8"
               :data-testid="
@@ -65,12 +64,10 @@
           class="min-h-11 sm:min-h-8"
           @click="open = false"
         />
-        <!-- After a refusal the way forward is the notice's own action (read the new message). -->
+        <!-- It closes at the tap; a refusal comes back as a toast with the way to the new message. -->
         <Button
-          v-if="!refused"
           variant="solid"
           :label="resolveLabel({ ask: Boolean(preview?.ask), next })"
-          :loading="busy === 'resolve'"
           :disabled="loading"
           class="min-h-11 sm:min-h-8"
           data-testid="resolve-confirm"
@@ -85,14 +82,13 @@ import { errorText } from '@/utils/errorText'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Button, Dialog, call } from 'frappe-ui'
-import { requestId } from '@/composables/useCompras'
-import { resolvePreview, resolveConversation } from '@/composables/inbox'
+import { newRequestId } from '@/composables/useTapWrites'
 import {
-  guardRoute,
-  resolveLabel,
-  resolveRefused,
-  resolveReturn,
-} from '@/utils/atencion'
+  keptPreview,
+  readResolvePreview,
+  resolveConversation,
+} from '@/composables/inbox'
+import { guardRoute, resolveLabel, resolveReturn } from '@/utils/atencion'
 import Icon from '@/components/Icon.vue'
 
 const open = defineModel({ type: Boolean, default: false })
@@ -110,10 +106,8 @@ const busy = ref('')
 const preview = ref(null)
 const problem = ref('')
 const status = ref('')
-// The server refused because the customer wrote something this sheet did not show.
-const refused = ref(false)
 // One id per opening: a double tap on «Resolver» stages one question.
-let request = requestId()
+let request = newRequestId()
 
 const notice = computed(() => preview.value?.notice || null)
 
@@ -121,14 +115,23 @@ function messageOf(error) {
   return errorText(error, __('Something went wrong. Try again.'))
 }
 
-async function load() {
-  loading.value = true
+// The preview read with the conversation draws at once; «Revisando…» only when none is in
+// memory. An older one is read again behind it.
+async function load({ fresh = false } = {}) {
+  const { doctype, name } = props
+  const kept = fresh ? null : keptPreview(doctype, name)
   problem.value = ''
+  preview.value = kept
+  loading.value = !kept
   try {
-    preview.value = await resolvePreview(props.doctype, props.name)
+    const data = await readResolvePreview(doctype, name, { fresh })
+    if (open.value && doctype === props.doctype && name === props.name)
+      preview.value = data
   } catch (error) {
-    preview.value = null
-    problem.value = messageOf(error)
+    if (!kept) {
+      preview.value = null
+      problem.value = messageOf(error)
+    }
   } finally {
     loading.value = false
   }
@@ -175,7 +178,7 @@ async function run(action) {
     try {
       await call(action.target, action.args || {})
       status.value = __('Done. Checking again…')
-      await load()
+      await load({ fresh: true })
     } catch (error) {
       problem.value = messageOf(error)
     } finally {
@@ -184,31 +187,20 @@ async function run(action) {
   }
 }
 
-async function confirm() {
-  busy.value = 'resolve'
-  problem.value = ''
-  try {
-    const out = await resolveConversation(props.doctype, props.name, {
-      ask: Boolean(preview.value?.ask),
-      requestId: request,
-      seen: preview.value?.seen,
-    })
-    if (resolveRefused(out)) {
-      // Nothing was resolved: the conversation stays in «Por responder» and the sheet
-      // stays here with why and the way to the new message (never «Siguiente»).
-      refused.value = true
-      preview.value = { ask: false, notice: out.notice, seen: out.seen }
-      request = requestId()
-      return
-    }
-    open.value = false
-    emit('resolved', out)
-  } catch (error) {
-    // The sheet stays open with what happened; nothing was resolved.
-    problem.value = messageOf(error)
-  } finally {
-    busy.value = ''
-  }
+// At the tap: the sheet closes, the conversation leaves «Por responder» and the header
+// opens the next one; the write follows with this opening's request id and the newest
+// message the sheet judged. A refusal (the customer wrote meanwhile) puts the conversation
+// back and its toast leads to the new message.
+function confirm() {
+  const ask = Boolean(preview.value?.ask)
+  const answer = resolveConversation(props.doctype, props.name, {
+    ask,
+    requestId: request,
+    seen: preview.value?.seen,
+    announce: true,
+  })
+  open.value = false
+  emit('resolved', { asked: ask, answer })
 }
 
 // Immediate: the header may open the sheet before it mounts (back from Contactos/Encuestas
@@ -217,10 +209,8 @@ watch(
   open,
   (value) => {
     if (!value) return
-    request = requestId()
+    request = newRequestId()
     status.value = ''
-    refused.value = false
-    preview.value = null
     load()
   },
   { immediate: true },
