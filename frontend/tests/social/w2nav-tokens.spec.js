@@ -30,14 +30,6 @@ async function authed(page, attempts = 5) {
   }
 }
 
-// Upstream's persona wizard asks for `FCRM Settings.persona_captured` on every route
-// resolve (router.js). No `bench migrate` has been run on trackb/merge, so lab has no such
-// field and Frappe answers 417. It is a migrate gap in shared-core, not nav rendering —
-// filtered here, and reported rather than silently swallowed.
-const NAV_IGNORE = [/get_single_value/]
-const realErrors = (errors) =>
-  errors.real().filter((t) => !NAV_IGNORE.some((re) => re.test(t)))
-
 const DESKTOP = { width: 1280, height: 800 }
 const MOBILE = { width: 390, height: 844 } // iPhone 14-ish; < 768 → MobileLayout
 
@@ -244,7 +236,7 @@ test('desktop rail renders in both themes', async ({ page }) => {
     expect(c.a, `rail background transparent in ${theme}`).toBeGreaterThan(0)
     await shot(page, `w2nav-desktop-rail-${theme}`)
   }
-  expect(realErrors(errors)).toEqual([])
+  expect(errors.real()).toEqual([])
 })
 
 test('mobile shell renders tab bar and drawer in both themes', async ({
@@ -324,7 +316,7 @@ test('mobile shell renders tab bar and drawer in both themes', async ({
     await page.keyboard.press('Escape')
     await page.waitForTimeout(500)
   }
-  expect(realErrors(errors)).toEqual([])
+  expect(errors.real()).toEqual([])
 })
 
 // The SidebarLink call site (MobileSidebar.vue:111, import at :258). SidebarLink.vue is

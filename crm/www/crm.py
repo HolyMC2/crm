@@ -9,7 +9,6 @@ from urllib.parse import quote
 
 import frappe
 from frappe import _, get_installed_apps
-from frappe.integrations.frappe_providers.frappecloud_billing import is_fc_site
 from frappe.translate import get_translated_doctypes
 from frappe.utils import cint, get_system_timezone
 from frappe.utils.telemetry import capture
@@ -408,7 +407,6 @@ def get_boot(neutral=False, module="contactos"):
 			"sysdefaults": frappe.defaults.get_defaults(),
 			"is_demo_site": frappe.conf.get("is_demo_site"),
 			"demo_data_created": False if neutral else frappe.db.get_default("crm_demo_data_created") == "1",
-			"is_fc_site": is_fc_site(),
 			"translated_doctypes": get_translated_doctypes(),
 			"timezone": {
 				"system": get_system_timezone(),

@@ -62411,3 +62411,7 @@ msgstr "Revisa tu conexión."
 msgctxt "Trato"
 msgid "Tax ID"
 msgstr "Identificación fiscal"
+
+#: frontend/src/pages/AutomationWorkspace.vue
+msgid "The automation workspace is not installed on this site."
+msgstr "El espacio de automatizaciones no está instalado en este sitio."

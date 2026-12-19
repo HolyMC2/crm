@@ -271,14 +271,6 @@ const ROUTES = [
   ['webshop', '/webshop'],
 ]
 
-// Known-benign, root-caused, and NOT a UI regression: the router's persona guard
-// (router.js:13) reads FCRM Settings.persona_captured, a field upstream added in
-// d308c084 that arrived with the merge. Lab has had no `bench migrate` since, so
-// the column does not exist yet and frappe.client.get_single_value answers 417.
-// It fires on every navigation, so it would otherwise mask every real console
-// error in this sweep. Delete this filter once lab is migrated.
-const PENDING_MIGRATE_417 = /get_single_value|417 \(EXPECTATION FAILED\)/
-
 test.describe('W2-doco route render sweep', () => {
   test('every bucket route mounts and stays quiet in both themes', async () => {
     test.setTimeout(300_000)
@@ -315,10 +307,7 @@ test.describe('W2-doco route render sweep', () => {
         })
       }
 
-      const fresh = errors
-        .real()
-        .slice(before)
-        .filter((e) => !PENDING_MIGRATE_417.test(e))
+      const fresh = errors.real().slice(before)
       if (fresh.length)
         failures.push(`${name}: console errors:\n  ` + fresh.join('\n  '))
       seen.push(`${name} ${fresh.length ? 'ERR' : 'ok'}`)

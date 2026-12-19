@@ -1861,7 +1861,7 @@ const routes = [
     component: () => import('@/pages/SocialMentions.vue'),
     meta: { desktopOnly: true, navLabel: 'Social', title: 'Menciones' },
   },
-  // Upstream's persona wizard is retired: an old link lands on Hoy.
+  // An old /onboarding link lands on Hoy.
   { path: '/onboarding', redirect: { name: 'Hoy' } },
   // The shared phone primitives (components/ui), live: dev and lab only.
   ...(UI_LAB

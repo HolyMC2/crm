@@ -1910,7 +1910,10 @@ describe('automationWorkspace', () => {
       })
       await mount()
       expect(state3.call.mock.calls[0][1].return_to).toBe('/crm/ventas')
-      expect(root.textContent).toContain('not installed')
+      expect(root.textContent).toContain(
+        'The automation workspace is not installed on this site.',
+      )
+      expect(root.textContent).not.toContain('continue managing sales')
       expect(root.textContent).not.toContain('Choose a sales recipe')
       expect(root.querySelectorAll('button')).toHaveLength(1)
       button('Go back').click()

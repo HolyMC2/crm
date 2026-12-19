@@ -14,9 +14,7 @@
       :title="__('Sales automations')"
       :message="
         context.reason === 'not_installed'
-          ? __(
-              'The automation workspace is not installed on this site. You can continue managing sales and next steps in CRM.',
-            )
+          ? __('The automation workspace is not installed on this site.')
           : __(
               'Automations are still being set up on this system. Ask your administrator or support to finish the setup.',
             )

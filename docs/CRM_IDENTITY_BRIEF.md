@@ -58,7 +58,7 @@ Confirmed source defects to address with this slice:
 | Desktop/mobile navigation | `frontend/src/components/Layouts/DocoNavRail.vue`, `Mobile/MobileSidebar.vue`, `stores/settings.js` | One effective name/logo resolver; tenant overrides work on both shells |
 | Browser and installed PWA | `frontend/index.html`, `frontend/vite.config.js`, `frontend/public/favicon.png`, `crm/public/manifest/` | Titles, shortcuts, maskable/Apple icons and splash assets agree; old installations upgrade coherently |
 | Public app/form entry | `crm/www/crm.py`, `crm/www/crm_form.html` | Consistent product identity without changing form authority or URLs |
-| About, help and permissions | `Modals/AboutModal.vue`, `pages/NotPermitted.vue`, `pages/PersonaForm.vue` | Fork/product/support identity is clear; upstream attribution retained |
+| About, help and permissions | `Modals/AboutModal.vue`, `pages/NotPermitted.vue` | Fork/product/support identity is clear; upstream attribution retained |
 | Invitations | `crm/fcrm/doctype/crm_invitation/crm_invitation.py`, `crm/templates/emails/crm_invitation.html` | New default identity in preview/subject/body; existing invitations continue to work |
 | Desk workspace | `crm/fcrm/workspace/frappe_crm/frappe_crm.json` | Visible title/icon changes safely; links and workspace identity remain compatible |
 | Documentation/assets | `README.md`, `.github/logo.svg`, package description and screenshots | Fork's features/setup/support are distinguished from upstream; no false hosting links |
