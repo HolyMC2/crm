@@ -1644,7 +1644,10 @@ describe('aprobaciones', () => {
       answers.queue = page([card(1)])
       await mount('/pendientes?segment=approve', List)
       await tap(1)
-      const now = { ...card(1), title: 'WhatsApp a Cliente 1, otra versión' }
+      // the door's row as mesa answers it: no list fields such as `state`
+      const door = card(1)
+      delete door.state
+      const now = { ...door, title: 'WhatsApp a Cliente 1, otra versión' }
       now.card = { ...now.card, snapshot_hash: 'h9' }
       next('decidir').resolve(
         refused('La tarjeta cambió desde que la viste.', { tarjeta: now }),

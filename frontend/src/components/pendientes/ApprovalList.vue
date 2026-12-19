@@ -801,15 +801,17 @@ function refusedDecision(line, error, typed) {
   const why = refusalOf(error)
   if (why.state === 'cambio' && why.row) {
     const before = faceOf(line.row)
+    // the door's card as it is now, over the list's row (its ask and state stay)
+    const now = { ...line.row, ...why.row }
     lines.delete(line.key)
     const next = [...rows.value]
     const at = next.findIndex((row) => rowKey(row) === line.key)
-    if (at >= 0) next.splice(at, 1, why.row)
-    else next.splice(Math.min(line.index, next.length), 0, why.row)
+    if (at >= 0) next.splice(at, 1, now)
+    else next.splice(Math.min(line.index, next.length), 0, now)
     rows.value = next
     changes.set(
-      rowKey(why.row),
-      cardDiff(before, faceOf(why.row), (text, args) => __(text, args)),
+      rowKey(now),
+      cardDiff(before, faceOf(now), (text, args) => __(text, args)),
     )
     emit('decided', 1)
     return
