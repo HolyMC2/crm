@@ -267,11 +267,15 @@ const ready = computed(
 
 // a refused save opens the sheet again on what was typed, with the reason
 let reopening = false
+// saved once: a second tap while the sheet slides away books nothing more
+let sent = false
 
 watch(
   () => props.open,
   (open) => {
-    if (!open || reopening) {
+    if (!open) return
+    sent = false
+    if (reopening) {
       reopening = false
       return
     }
@@ -310,7 +314,8 @@ function pick(account) {
 
 // The receipt answers at the tap and the sheet closes; the books follow.
 function save() {
-  if (!ready.value) return
+  if (!ready.value || sent) return
+  sent = true
   const amount = parseAmount(form.amount)
   const args = {
     monto: amount,
@@ -334,6 +339,7 @@ function save() {
       } catch (e) {
         emit('failed')
         Object.assign(form, typed, { problem: errorText(e) })
+        sent = false
         reopening = !props.open
         emit('update:open', true)
       }

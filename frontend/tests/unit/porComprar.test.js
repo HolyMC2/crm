@@ -2317,7 +2317,9 @@ describe('porExplicar', () => {
       await type('[data-gasto-monto]', '350')
       host.querySelector('[data-gasto-cuenta="Gasolina - E"]').click()
       await flush()
-      host.querySelector('[data-gasto-guardar]').click()
+      const save = host.querySelector('[data-gasto-guardar]')
+      save.click()
+      save.click() // a second tap while the sheet slides away
       await nextTick()
       // the receipt is there at the tap and the sheet is gone; undo once it is saved
       let recibo = host.querySelector('[data-por-explicar-recibo]')
@@ -2332,6 +2334,7 @@ describe('porExplicar', () => {
         m.endsWith('.gaste'),
       )
       expect(args).toMatchObject({ monto: 350, pagina: 0 })
+      expect(answers).toHaveLength(1) // booked once
       answers[0].resolve({ journal: 'JV-9', amount: 350 })
       await flush()
       recibo = host.querySelector('[data-por-explicar-recibo]')

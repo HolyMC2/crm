@@ -667,7 +667,11 @@ function sheetDone({ kind, ticket, out }) {
 // receipt back with the reason.
 function undo(h) {
   if (h.busy || h.pending) return
-  const at = h.at
+  // where the receipt is among the tickets still waiting
+  const pos = items.value.findIndex((i) => i.hecho === h)
+  const at = items.value
+    .slice(0, Math.max(0, pos))
+    .filter((i) => i.ticket).length
   dropHecho(h)
   h.problem = ''
   writes.show(h.ticket)
