@@ -1,4 +1,10 @@
-import { getCurrentInstance, onBeforeUnmount, provide, reactive } from 'vue'
+import {
+  getCurrentInstance,
+  nextTick,
+  onBeforeUnmount,
+  provide,
+  reactive,
+} from 'vue'
 import { toast } from 'frappe-ui'
 import { formatDay } from '@/utils/contactos'
 import { newRequestId, useTapWrites } from '@/composables/useTapWrites'
@@ -28,9 +34,12 @@ export function answerLost(error, kind) {
   )
 }
 
-/** A refused write's toast: why, and the step that recovers (re-read on a conflict, try again after a lost answer). */
-export function pendienteToast(error, { retry = null, refresh = null } = {}) {
-  const reason = pendienteError(error)
+/** A refused write's toast: why (`reason` when already read from the error), and the step that recovers (re-read on a conflict, try again after a lost answer). */
+export function pendienteToast(
+  error,
+  { retry = null, refresh = null, reason: known = null } = {},
+) {
+  const reason = known || pendienteError(error)
   const action =
     reason.kind === 'conflict'
       ? refresh && { label: t('Refresh'), onClick: refresh }
@@ -40,6 +49,43 @@ export function pendienteToast(error, { retry = null, refresh = null } = {}) {
     action: action || undefined,
   })
   return reason
+}
+
+/**
+ * A sheet that closes at the tap (CreateDialog, CompleteDialog) and comes back
+ * when its save is refused: on what was typed, with the reason. With the sheet
+ * gone, open on something else, or not opened again by its page, a toast says it.
+ *   isOpen()  the sheet is open now      reopen()  asks the page to open it
+ * `opening()` in the sheet's open watcher: true when a refusal brought it back.
+ * `refused({ forget, restore })` for one save: `forget()` drops its request id
+ * (kept after a lost answer, so the same words go as the same request);
+ * `restore(reason)` puts the words and the reason back.
+ */
+export function sheetRefusal({ isOpen, reopen }) {
+  let reopening = false
+  let gone = false
+  if (getCurrentInstance()) onBeforeUnmount(() => (gone = true))
+  function opening() {
+    const back = reopening
+    reopening = false
+    return back
+  }
+  function refused({ forget, restore }) {
+    return (reason, error) => {
+      if (!(error && answerLost(error, reason.kind))) forget()
+      const say = () => pendienteToast(error, { reason })
+      if (gone || isOpen()) return say()
+      restore(reason)
+      reopening = true
+      reopen()
+      nextTick(() => {
+        if (isOpen() || !reopening) return
+        reopening = false
+        say()
+      })
+    }
+  }
+  return { opening, refused }
 }
 
 // The check fills and the tick draws before a list slides the row into «Completados».

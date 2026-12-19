@@ -245,12 +245,7 @@
       :label="__('New pendiente')"
       @click="openCreate"
     />
-    <CreateDialog
-      v-model="createOpen"
-      :today="today"
-      :prefill="prefill"
-      @created="load()"
-    />
+    <CreateDialog v-model="createOpen" :today="today" :prefill="prefill" />
     <CompleteDialog
       v-model="completeOpen"
       :row="completeRow"
@@ -473,9 +468,23 @@ function patchRow(key, patch) {
     if (now >= 0) rows.value[now] = { ...rows.value[now], ...kept }
   }
 }
+// A new pendiente of this project shows on top of its section at once, still
+// saving → a function that takes the server's row in its place (null: off).
+function placeNew(temp) {
+  if (!project.value || temp.project !== project.value.name) return null
+  rows.value.unshift(temp)
+  const key = rowKey(temp)
+  return (real) => {
+    const at = rows.value.findIndex((row) => rowKey(row) === key)
+    if (at < 0) return
+    if (real) rows.value.splice(at, 1, real)
+    else rows.value.splice(at, 1)
+  }
+}
 const actions = usePendienteActions({
   locate,
   replace: patchRow,
+  place: placeNew,
   settle: () => load({ quiet: true }),
   today: () => today.value,
 })
@@ -499,20 +508,13 @@ const rowEvents = {
     outcomeOpen.value = true
   },
 }
+// The row was done at the tap; the read after the run brings the rest.
 function afterComplete(response) {
-  const row = completeRow.value
-  if (row && response?.row)
-    patchRow(rowKey(row), {
-      status: 'Closed',
-      group: 'done',
-      modified: response.row.modified,
-    })
   toast.success(
     response?.created
       ? __('Done. Next pendiente scheduled.')
       : __('Pendiente completed'),
   )
-  load({ quiet: true })
 }
 function reloadAfterConflict() {
   completeOpen.value = false

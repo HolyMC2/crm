@@ -503,6 +503,12 @@ describe('pendientesChains', () => {
       expect(
         activity().querySelector('[data-comment-problem]').textContent,
       ).toContain('Este pendiente ya no existe.')
+      // Rewriting the words, the reason goes.
+      const restored = activity().querySelector('textarea')
+      restored.value = 'Ya los conté todos'
+      restored.dispatchEvent(new Event('input'))
+      await nextTick()
+      expect(root.querySelector('[data-comment-problem]')).toBeNull()
       // Sent again, the answer's timeline takes the comment's place.
       activity().querySelector('form').dispatchEvent(new Event('submit'))
       await vi.waitFor(() => expect(writes).toHaveLength(2))
@@ -513,7 +519,7 @@ describe('pendientesChains', () => {
               kind: 'comment',
               name: 'c1',
               who: 'Vero',
-              text: 'Ya los conté',
+              text: 'Ya los conté todos',
               at: '2026-10-05 10:00:00',
             },
           ],
@@ -521,7 +527,7 @@ describe('pendientesChains', () => {
       })
       await flush()
       expect(activity().querySelector('ol').textContent).toContain(
-        'Ya los conté',
+        'Ya los conté todos',
       )
       expect(activity().querySelector('ol').textContent).not.toContain(
         'Sending…',
@@ -561,7 +567,7 @@ describe('pendientesChains', () => {
       }
     })
 
-    it('a photo shows in Archivos at the tap while it goes up; a failure keeps it with the reason and Retry', async () => {
+    it('a photo shows in Archivos at the tap while it goes up; a refusal keeps it with the reason, a lost answer with Retry', async () => {
       const real = globalThis.fetch
       const created = URL.createObjectURL
       const uploads = []
@@ -599,10 +605,20 @@ describe('pendientesChains', () => {
         })
         await flush()
         expect(tile().textContent).toContain('El archivo es demasiado grande.')
-        button(tile(), 'Retry').click()
+        // The same file meets the same «no»: only «Quitar».
+        expect(button(tile(), 'Retry')).toBeUndefined()
+        tile().querySelector('button[aria-label="Remove"]').click()
+        await flush()
+        expect(tile()).toBeNull()
+        // Picked again, its answer is lost on the way: «Reintentar» sends it again.
+        input.dispatchEvent(new Event('change'))
         await vi.waitFor(() => expect(uploads).toHaveLength(2))
+        uploads[1].reject(new TypeError('Failed to fetch'))
+        await flush()
+        button(tile(), 'Retry').click()
+        await vi.waitFor(() => expect(uploads).toHaveLength(3))
         expect(tile().textContent).toContain('Uploading…')
-        uploads[1].resolve({
+        uploads[2].resolve({
           ok: true,
           status: 200,
           json: async () => ({
@@ -626,6 +642,61 @@ describe('pendientesChains', () => {
       } finally {
         globalThis.fetch = real
         URL.createObjectURL = created
+      }
+    })
+
+    it('a read that started before an upload’s answer keeps the file it lacks', async () => {
+      const real = globalThis.fetch
+      let uploaded
+      globalThis.fetch = vi.fn(
+        () => new Promise((resolve) => (uploaded = resolve)),
+      )
+      try {
+        await open()
+        const reads = []
+        state.api.mockImplementation((method) => {
+          const write = ask()
+          if (method === 'item') reads.push(write)
+          else writes.push({ method, ...write })
+          return write.promise
+        })
+        // «Hecho»: its run ends with one read of the pendiente.
+        button(root, 'Mark done').click()
+        await vi.waitFor(() => expect(writes).toHaveLength(1))
+        writes[0].resolve({
+          row: { doctype: 'ToDo', name: 'A', modified: 'v2' },
+        })
+        await vi.waitFor(() => expect(reads).toHaveLength(1))
+        // While that read is out, a file goes up and is filed.
+        const input = root.querySelector('input[type="file"]:not([capture])')
+        const pdf = new File(['x'], 'nota.pdf', { type: 'application/pdf' })
+        Object.defineProperty(input, 'files', { value: [pdf] })
+        input.dispatchEvent(new Event('change'))
+        await vi.waitFor(() => expect(uploaded).toBeTypeOf('function'))
+        uploaded({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            message: {
+              name: 'F-2',
+              file_name: 'nota.pdf',
+              file_url: '/private/files/nota.pdf',
+            },
+          }),
+        })
+        await flush()
+        reads[0].resolve(
+          todo({ status: 'Closed', modified: 'v2', files: [], timeline: [] }),
+        )
+        await flush()
+        const files = root.querySelector(
+          'section[aria-labelledby="pendiente-files"]',
+        )
+        expect(files.querySelector('a').getAttribute('href')).toBe(
+          '/private/files/nota.pdf',
+        )
+      } finally {
+        globalThis.fetch = real
       }
     })
   })

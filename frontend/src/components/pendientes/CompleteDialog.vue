@@ -79,8 +79,8 @@
   </Dialog>
 </template>
 <script setup>
-import { inject, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
-import { Button, Dialog, FormControl, toast } from 'frappe-ui'
+import { inject, nextTick, reactive, ref, watch } from 'vue'
+import { Button, Dialog, FormControl } from 'frappe-ui'
 import DateField from '@/components/ui/DateField.vue'
 import { stableRequest } from '@/utils/contactos'
 import {
@@ -91,7 +91,7 @@ import {
 } from '@/composables/usePendientes'
 import {
   PENDIENTE_ACTIONS,
-  answerLost,
+  sheetRefusal,
   usePendienteActions,
 } from '@/composables/usePendienteActions'
 
@@ -120,19 +120,17 @@ const actions =
 // saved once: a second tap while the dialog leaves saves nothing more
 let sent = false
 // a refused save opens the dialog again as typed, with the reason
-let reopening = false
-let gone = false
-onBeforeUnmount(() => (gone = true))
+const refusal = sheetRefusal({
+  isOpen: () => props.modelValue,
+  reopen: () => emit('update:modelValue', true),
+})
 // A new task resets the form; reopening the same task keeps unsaved text.
 watch(
   () => [props.modelValue, props.row?.doctype, props.row?.name],
   ([open], previous) => {
     if (!open) return
     sent = false
-    if (reopening) {
-      reopening = false
-      return
-    }
+    if (refusal.opening()) return
     const same =
       previous &&
       previous[1] === props.row?.doctype &&
@@ -184,21 +182,12 @@ function save() {
   actions
     .finish(row, args, args.next_task && nextRow(row, args.next_task), {
       ticket,
-      refused: (reason, error) => {
-        if (receipt === ticket && !(error && answerLost(error, reason.kind)))
-          receipt = null
-        const say = () => toast.error(`${reason.title}. ${reason.detail}`)
-        if (gone || props.modelValue) return say()
-        problem.value = reason
-        reopening = true
-        emit('update:modelValue', true)
-        // A page that does not open it again still hears why.
-        nextTick(() => {
-          if (props.modelValue || !reopening) return
-          reopening = false
-          say()
-        })
-      },
+      refused: refusal.refused({
+        forget: () => {
+          if (receipt === ticket) receipt = null
+        },
+        restore: (reason) => (problem.value = reason),
+      }),
     })
     .then((answer) => {
       if (!answer) return

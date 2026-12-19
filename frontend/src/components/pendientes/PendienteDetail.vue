@@ -450,7 +450,8 @@
             </a>
           </li>
           <!-- On its way up: the picture from this phone, then the server's file.
-               Refused, it takes the row: why, «Reintentar» and «Quitar». -->
+               Refused, it takes the row: why, «Quitar», and «Reintentar»
+               when only the answer was lost. -->
           <li
             v-for="file in uploading"
             :key="file.key"
@@ -469,7 +470,7 @@
               class="lucide-file size-5 shrink-0"
               aria-hidden="true"
             />
-            <span class="min-w-40 flex-1">
+            <span :class="file.failed ? 'min-w-40 flex-1' : 'min-w-0'">
               <span class="block truncate">{{ file.file_name }}</span>
               <span
                 v-if="file.failed"
@@ -483,6 +484,7 @@
             </span>
             <span v-if="file.failed" class="ml-auto flex gap-2">
               <Button
+                v-if="file.lost"
                 class="min-h-11 sm:min-h-8"
                 :label="__('Retry')"
                 @click="sendFile(file)"
@@ -561,11 +563,12 @@
         >
           <FormControl
             v-model="comment"
-            class="min-w-0 flex-1"
+            class="max-h-40 min-w-0 flex-1 [field-sizing:content]"
             type="textarea"
             :rows="1"
             :placeholder="__('Write a comment')"
             :aria-label="__('Comment')"
+            @update:model-value="commentProblem = null"
             @keydown.enter.exact.prevent="sendComment"
           />
           <Button
@@ -637,6 +640,7 @@ import {
   muelleBeat,
 } from '@/components/pendientes/pendienteMuelle'
 import {
+  CHECK_LINE,
   canCreateOn,
   checklistText,
   datePresets,
@@ -657,6 +661,7 @@ import {
 } from '@/composables/usePendientes'
 import {
   answerLost,
+  pendienteToast,
   usePendienteActions,
 } from '@/composables/usePendienteActions'
 import LucideCircleCheckBig from '~icons/lucide/circle-check-big'
@@ -894,7 +899,7 @@ async function settleRead() {
     })
     if (!actions.writes.isFresh(from) || !showing(fresh)) return
     if (!showing(row.value)) return
-    row.value = fresh
+    row.value = withUploads(fresh)
   } catch {
     readOwed = true
   }
@@ -956,7 +961,7 @@ function toggleLine(text, index, checked) {
   const lines = String(text || '').split('\n')
   let seen = -1
   for (const [at, line] of lines.entries()) {
-    if (!/^\s*(?:[-*]\s*)?\[[ xX]\]/.test(line)) continue
+    if (!CHECK_LINE.test(line)) continue
     seen += 1
     if (seen !== index) continue
     lines[at] = line.replace(/\[[ xX]\]/, checked ? '[x]' : '[ ]')
@@ -1012,7 +1017,7 @@ function sendComment() {
         if (showing(where)) {
           if (!comment.value.trim()) comment.value = text
           commentProblem.value = reason
-        } else toast.error(`${reason.title}. ${reason.detail}`)
+        } else pendienteToast(error, { reason })
       } finally {
         // the list holds its reactive copy: by name
         sending.value = sending.value.filter((item) => item.name !== entry.name)
@@ -1044,6 +1049,7 @@ function upload(event) {
     is_image: image,
     preview,
     failed: '',
+    lost: false,
     target: { doctype: row.value.doctype, name: String(row.value.name) },
   })
   uploads.value = [...uploads.value, entry]
@@ -1051,6 +1057,7 @@ function upload(event) {
 }
 async function sendFile(entry) {
   entry.failed = ''
+  entry.lost = false
   try {
     // A photo goes up cut to the kit's size (2000 px), never as the camera took it.
     const file = entry.is_image ? await prepareImage(entry.file) : entry.file
@@ -1083,16 +1090,29 @@ async function sendFile(entry) {
           url: saved.file_url || entry.preview,
           is_image: entry.is_image,
           preview: entry.preview,
+          uploaded: true,
         },
       ],
     }
     toast.success(__('File attached'))
   } catch (error) {
     const reason = pendienteError(error)
+    // A reasoned «no» (too big, not allowed) meets the same file again.
+    entry.lost = answerLost(error, reason.kind)
     entry.failed =
       errorText(error) ||
       (reason.kind === 'network' ? reason.title : __('Try again.'))
   }
+}
+// A read that started before an upload's answer lacks its file: it stays.
+function withUploads(fresh) {
+  const names = new Set((fresh.files || []).map((file) => file.name))
+  const kept = (row.value?.files || []).filter(
+    (file) => file.uploaded && !names.has(file.name),
+  )
+  return kept.length
+    ? { ...fresh, files: [...(fresh.files || []), ...kept] }
+    : fresh
 }
 function dropUpload(entry) {
   uploads.value = uploads.value.filter((item) => item.key !== entry.key)
@@ -1200,7 +1220,7 @@ function handOver() {
         if (showing(row.value) && showing(where)) {
           patchShown(rowKey(where), { muelle: before })
           problem.value = reason
-        } else toast.error(`${reason.title}. ${reason.detail}`)
+        } else pendienteToast(error, { reason })
       } finally {
         handing--
       }
@@ -1248,7 +1268,7 @@ async function followMuelle() {
     row.value =
       fresh.modified === target.modified
         ? { ...target, muelle: fresh.muelle, timeline: fresh.timeline }
-        : fresh
+        : withUploads(fresh)
   } catch {
     // The next beat reads it again.
   }

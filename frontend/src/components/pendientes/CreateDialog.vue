@@ -400,12 +400,11 @@ import {
   defineAsyncComponent,
   inject,
   nextTick,
-  onBeforeUnmount,
   reactive,
   ref,
   watch,
 } from 'vue'
-import { Button, FormControl, call, toast } from 'frappe-ui'
+import { Button, FormControl, call } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
 import DateField from '@/components/ui/DateField.vue'
 import { stableRequest } from '@/utils/contactos'
@@ -414,6 +413,7 @@ import { shellBoot } from '@/composables/muelleShell'
 import {
   REPEATS,
   groupOf,
+  notesView,
   pendienteError,
   pendientesApi,
   priorityLabel,
@@ -426,7 +426,7 @@ import {
 import { proyectoError, proyectosApi } from '@/composables/useProyectos'
 import {
   PENDIENTE_ACTIONS,
-  answerLost,
+  sheetRefusal,
   usePendienteActions,
 } from '@/composables/usePendienteActions'
 import Icon from '@/components/Icon.vue'
@@ -495,9 +495,10 @@ const actions =
 // saved once: a second tap while the sheet slides away saves nothing more
 let sent = false
 // a refused save opens the sheet again as typed, with the reason
-let reopening = false
-let gone = false
-onBeforeUnmount(() => (gone = true))
+const refusal = sheetRefusal({
+  isOpen: () => props.modelValue,
+  reopen: () => emit('update:modelValue', true),
+})
 
 const priorities = computed(() =>
   ['High', 'Medium', 'Low'].map((value) => ({
@@ -803,10 +804,7 @@ watch(
   async (isOpen) => {
     if (!isOpen) return
     sent = false
-    if (reopening) {
-      reopening = false
-      return
-    }
+    if (refusal.opening()) return
     problem.value = null
     if (editing.value) fill(props.row)
     else if (props.prefill)
@@ -914,28 +912,19 @@ function save() {
     })
 }
 
-// A refusal opens the sheet again on what was typed, with the reason; the
-// next try is a new request unless the answer was only lost. With the sheet
-// gone, or open on something else, a toast says it.
+// A refusal opens the sheet again on what was typed, with the reason.
 function refusedSave(ticket, typed) {
-  return (reason, error) => {
-    if (receipt === ticket && !(error && answerLost(error, reason.kind)))
-      receipt = null
-    const say = () => toast.error(`${reason.title}. ${reason.detail}`)
-    if (gone || props.modelValue) return say()
-    Object.assign(form, typed.form)
-    initial = typed.initial
-    open.value = ''
-    problem.value = reason
-    reopening = true
-    emit('update:modelValue', true)
-    // A page that does not open it again still hears why.
-    nextTick(() => {
-      if (props.modelValue || !reopening) return
-      reopening = false
-      say()
-    })
-  }
+  return refusal.refused({
+    forget: () => {
+      if (receipt === ticket) receipt = null
+    },
+    restore: (reason) => {
+      Object.assign(form, typed.form)
+      initial = typed.initial
+      open.value = ''
+      problem.value = reason
+    },
+  })
 }
 
 // What the page shows of the save until its read: the row as the editor leaves it.
@@ -1010,28 +999,5 @@ function newRow(args) {
   }
   row.group = groupOf(row, props.today)
   return row
-}
-
-// The notes as the record page reads them: the text, and its «- [ ]» lines as the checklist.
-const CHECK_LINE = /^[ \t]*(?:[-*][ \t]*)?\[([ xX])\][ \t]*(.*)$/
-function notesView(text) {
-  const rest = []
-  const checklist = []
-  for (const line of String(text || '').split('\n')) {
-    const found = line.match(CHECK_LINE)
-    if (found)
-      checklist.push({
-        index: checklist.length,
-        text: found[2].trim(),
-        checked: found[1] !== ' ',
-      })
-    else rest.push(line)
-  }
-  return {
-    notes_text: String(text || '').trim(),
-    notes: rest.join('\n').trim(),
-    checklist,
-    steps: checklist,
-  }
 }
 </script>

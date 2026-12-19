@@ -269,6 +269,36 @@ export function groupOf(row, today) {
   return day === today ? 'today' : 'upcoming'
 }
 
+// A checklist line of the notes as the server reads it (doco tarea._TXT): «- [ ] x», «[x] x».
+export const CHECK_LINE = /^[ \t]*(?:[-*][ \t]*)?\[([ xX])\][ \t]*(.*)$/
+// What a row shows of its checklist (doco tarea.steps): the first 30, 140 characters each.
+const STEPS_SHOWN = 30
+const STEP_CHARS = 140
+
+/** Notes as the server projects them (tarea.notes_view, tarea.steps): the text, its checklist, and the row's steps. */
+export function notesView(text) {
+  const rest = []
+  const checklist = []
+  for (const line of String(text || '').split('\n')) {
+    const found = line.match(CHECK_LINE)
+    if (found)
+      checklist.push({
+        index: checklist.length,
+        text: found[2].trim(),
+        checked: found[1] !== ' ',
+      })
+    else rest.push(line)
+  }
+  return {
+    notes_text: String(text || '').trim(),
+    notes: rest.join('\n').trim(),
+    checklist,
+    steps: checklist
+      .slice(0, STEPS_SHOWN)
+      .map((item) => ({ ...item, text: item.text.slice(0, STEP_CHARS) })),
+  }
+}
+
 export function queueArgs(state, start = 0) {
   return {
     segment: serverSegment(state.segment),

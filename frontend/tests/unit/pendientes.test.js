@@ -13,6 +13,7 @@ import {
   datePresets,
   dueText,
   legacyTasksRoute,
+  notesView,
   parseQuery,
   pendienteError,
   pendienteRoute,
@@ -657,6 +658,23 @@ describe('pendientes', () => {
       expect(pendienteError(denied)).toMatchObject({
         kind: 'permission',
         detail: 'Solo puedes cambiar tus propios pendientes.',
+      })
+    })
+    it('reads notes as the server does: the text, the whole checklist, and the row’s first 30 steps cut at 140', () => {
+      const long = 'x'.repeat(150)
+      const lines = Array.from({ length: 32 }, (_, at) =>
+        at === 1 ? `* [x] ${long}` : `- [ ] paso ${at}`,
+      )
+      const view = notesView(`Llevar el cable\n${lines.join('\n')}\n`)
+      expect(view.notes).toBe('Llevar el cable')
+      expect(view.checklist).toHaveLength(32)
+      expect(view.checklist[1]).toEqual({ index: 1, text: long, checked: true })
+      expect(view.steps).toHaveLength(30)
+      expect(view.steps[1].text).toHaveLength(140)
+      expect(view.steps[0]).toEqual({
+        index: 0,
+        text: 'paso 0',
+        checked: false,
       })
     })
   })
@@ -2261,6 +2279,107 @@ describe('proyecto', () => {
       expect(root.querySelector('[data-proyecto-done]').textContent).toMatch(
         /Completed\s*2/,
       ),
+    )
+  })
+
+  // The sheets close at the tap: the page shows the save at once and the one
+  // quiet read after the run is the only read of the project.
+  const newPendienteButton = () =>
+    [...root.querySelectorAll('button')].find(
+      (node) => node.textContent === 'New pendiente',
+    )
+  const stillOneReadAfter = async () => {
+    await flush()
+    expect(reads).toBe(1)
+    await vi.waitFor(() => expect(reads).toBe(2))
+    await new Promise((done) => setTimeout(done, 120))
+    expect(reads).toBe(2)
+  }
+
+  it('«Guardar pendiente» puts the new pendiente in its section at the tap, greyed, and reads the project once after', async () => {
+    await mount()
+    let created
+    state.api.mockImplementation((method) =>
+      method === 'create'
+        ? new Promise((done) => (created = done))
+        : Promise.resolve({ rows: [] }),
+    )
+    newPendienteButton().click()
+    await vi.waitFor(() =>
+      expect(
+        root.querySelector('textarea[data-control="What needs to happen?"]'),
+      ).not.toBeNull(),
+    )
+    const title = root.querySelector(
+      'textarea[data-control="What needs to happen?"]',
+    )
+    title.value = 'Pedir cotización'
+    title.dispatchEvent(new Event('input'))
+    await nextTick()
+    title.closest('form').dispatchEvent(new Event('submit'))
+    await nextTick()
+    const shown = () =>
+      [...section('today').querySelectorAll('[data-key-row]')].find((node) =>
+        node.textContent.includes('Pedir cotización'),
+      )
+    expect(shown().className).toContain('opacity-70')
+    expect(root.querySelector('[data-proyecto-progress]').textContent).toMatch(
+      /1 of 4 done/,
+    )
+    await vi.waitFor(() => expect(calls('create')).toHaveLength(1))
+    expect(calls('create')[0][1]).toMatchObject({
+      description: 'Pedir cotización',
+      project: 'PROJ-1',
+      date: TODAY,
+    })
+    created({
+      row: row('N', {
+        description: 'Pedir cotización',
+        date: TODAY,
+        project: 'PROJ-1',
+      }),
+    })
+    await flush()
+    expect(shown().className).not.toContain('opacity-70')
+    expect(root.querySelector('[data-empty="loading"]')).toBeNull()
+    await stillOneReadAfter()
+  })
+
+  it('«Hecho y programar» marks the row done at the tap and reads the project once after', async () => {
+    await mount()
+    let done
+    state.api.mockImplementation((method) =>
+      method === 'complete'
+        ? new Promise((resolve) => (done = resolve))
+        : Promise.resolve({ rows: [] }),
+    )
+    option('B', 'Done and schedule next').click()
+    await vi.waitFor(() =>
+      expect(
+        root.querySelector('[data-dialog="Done and schedule next"]'),
+      ).not.toBeNull(),
+    )
+    const next = root.querySelector(
+      '[data-dialog] textarea[data-control="What comes next?"]',
+    )
+    next.value = 'Mandar la factura'
+    next.dispatchEvent(new Event('input'))
+    await nextTick()
+    root.querySelector('[data-dialog] form').dispatchEvent(new Event('submit'))
+    await nextTick()
+    expect(root.querySelector('[data-dialog]')).toBeNull()
+    expect(root.querySelector('[data-proyecto-done]').textContent).toMatch(
+      /Completed\s*2/,
+    )
+    await vi.waitFor(() => expect(calls('complete')).toHaveLength(1))
+    expect(calls('complete')[0][1]).toMatchObject({ name: 'B', fila: 0 })
+    done({
+      row: { doctype: 'ToDo', name: 'B', modified: 'v2' },
+      created: { doctype: 'ToDo', name: 'N' },
+    })
+    await stillOneReadAfter()
+    expect(state.toast.success.mock.calls.at(-1)[0]).toBe(
+      'Done. Next pendiente scheduled.',
     )
   })
 
