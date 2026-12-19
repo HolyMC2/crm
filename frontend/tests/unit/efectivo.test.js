@@ -2134,7 +2134,7 @@ describe('efectivoPagina', () => {
     })
   })
 
-  // Every custody step answers at the tap (Marco 2026-12-19): the sheet closes, the
+  // Every custody step answers at the tap: the sheet closes, the
   // rows wear what the worker asked, the instruction waits in one queue with its
   // request ID, and one read of the safes it touched follows the run.
   describe('steps answer at the tap', () => {
