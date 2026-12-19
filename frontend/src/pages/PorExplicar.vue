@@ -94,7 +94,6 @@
       <TicketsPorRegistrar
         :data="data"
         :names="ticketNames"
-        @paint="paint"
         @reread="refresh"
       />
 
@@ -141,18 +140,29 @@
           role="status"
           class="mt-3 flex items-center gap-3"
           data-por-explicar-recibo
+          :data-por-explicar-guardando="cash.pending ? '' : undefined"
         >
           <span
+            v-if="cash.pending"
+            class="lucide-loader-circle size-5 flex-none animate-spin text-ink-gray-6 motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+          <span
+            v-else
             class="lucide-check-circle-2 size-5 flex-none text-ink-green-7"
             aria-hidden="true"
           />
-          <p class="min-w-0 flex-1 text-sm text-ink-gray-8">{{ cash.text }}</p>
+          <div class="min-w-0 flex-1 text-sm">
+            <p class="text-ink-gray-8">{{ cash.text }}</p>
+            <p v-if="cash.problem" role="alert" class="mt-1 text-ink-red-7">
+              {{ cash.problem }}
+            </p>
+          </div>
           <Button
             v-if="cash.journal"
             class="min-h-11"
             variant="subtle"
             label="Deshacer"
-            :loading="cash.busy"
             data-por-explicar-deshacer
             @click="undoCash()"
           />
@@ -242,7 +252,7 @@
               :group="item.group"
               :ctx="ctx"
               :can-explain="data.can_explain"
-              :busy="pending.has(item.group.id)"
+              :busy="writes.pending.has(item.group.id)"
               :open="open.has(item.group.id)"
               :problem="problems[item.group.id] || ''"
               :tickets="data.tickets?.por_movimiento || {}"
@@ -406,7 +416,7 @@
             class="mt-1 min-h-11"
             variant="ghost"
             label="Guardar solo la nota"
-            :disabled="pending.has(sheet.group?.id)"
+            :disabled="writes.pending.has(sheet.group?.id)"
             data-por-explicar-solo-nota
             @click="saveNote(sheet.group, sheet)"
           />
@@ -428,7 +438,7 @@
             class="min-h-11 flex-1"
             variant="solid"
             label="Guardar nota"
-            :loading="pending.has(sheet.group?.id)"
+            :loading="writes.pending.has(sheet.group?.id)"
             data-por-explicar-guardar-nota
             @click="saveNote(sheet.group, sheet)"
           />
@@ -438,7 +448,7 @@
             variant="solid"
             :label="sheetAction"
             :disabled="!sheet.kind || !sheet.account"
-            :loading="pending.has(sheet.group?.id)"
+            :loading="writes.pending.has(sheet.group?.id)"
             data-por-explicar-guardar
             @click="
               explain(
@@ -457,14 +467,18 @@
     <GastoEfectivoSheet
       v-model:open="sheets.spent"
       :data="data"
-      @done="spent"
+      @saving="cashSaving"
+      @done="cashDone"
+      @failed="cashFailed"
     />
-    <ConteoCajaSheet v-model:open="sheets.count" :data="data" @done="counted" />
-    <RecordatorioSheet
-      v-model:open="sheets.reminder"
+    <ConteoCajaSheet
+      v-model:open="sheets.count"
       :data="data"
-      @done="paint"
+      @saving="cashSaving"
+      @done="cashDone"
+      @failed="cashFailed"
     />
+    <RecordatorioSheet v-model:open="sheets.reminder" :data="data" />
     <AdjuntarSheet
       :open="!!attach.row"
       :row="attach.row"
@@ -472,12 +486,12 @@
       :currency="data?.currency"
       @update:open="(v) => !v && (attach.row = null)"
     />
-    <EtiquetasSheet v-model:open="sheets.tags" :data="data" @done="paint" />
+    <EtiquetasSheet v-model:open="sheets.tags" :data="data" />
   </div>
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, provide, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Button } from 'frappe-ui'
 import { AppBar, BottomSheet, EmptyState } from '@/components/ui'
@@ -511,17 +525,24 @@ import {
   lastCountText,
   liveKeys,
   ownBalances,
+  PAGE_WRITES,
   porExplicarApi,
   stillWaiting,
   ticketGuess,
 } from '@/components/dinero/porExplicar'
 import { useLiveList } from '@/composables/liveList'
+import { useTapWrites } from '@/composables/useTapWrites'
+import { sessionStore } from '@/stores/session'
 import { tenantLocale } from '@/utils/tenantFormat'
 
 const SHOWN_ACCOUNTS = 40
 // a ticket read from a mail or booked on another phone repaints the page too
 const TICKET_DOCTYPE = 'Ticket de Compra'
 const LISTS = ['ya', 'facturas']
+// Taps close together share the read after them.
+const SETTLE_MS = 800
+// A save of this person's arriving this long after a write here is its echo.
+const OWN_ECHO_MS = 3000
 
 const route = useRoute()
 const router = useRouter()
@@ -529,17 +550,22 @@ const data = ref(null)
 const cards = ref([])
 const loading = ref(false)
 const error = ref('')
-// What a tap is saving right now (a group's id, a list's key): the tap shows its
-// result at once and the page keeps taking taps; the server gets them one by one.
-const pending = reactive(new Set())
-// Groups a tap took off the list: back only with a page read newer than the tap.
-const hidden = reactive(new Set())
+// Every write of the page, its tickets and its sheets: a tap shows its result at
+// once and the page keeps taking taps; the server gets them one by one, each with
+// the company of its tap, and one read of the page follows a run. `pending` holds
+// what a tap is saving (a group's id, a ticket's name), `hide` what a tap took off.
+const writes = useTapWrites({ settle: settleRead, settleMs: SETTLE_MS })
+// the write generation the page on screen was read at
+const painted = ref(0)
+// bumps on a company change: an answer for the company before paints nothing
+let epoch = 0
+let quietUntil = 0
 const open = reactive(new Set())
 // what each tap did, kept where the worker tapped (groups) or in its list
 const hechos = reactive([])
 const problems = reactive({})
 const lists = reactive(Object.fromEntries(LISTS.map((k) => [k, emptyList()])))
-const cash = reactive({ text: '', journal: '', busy: false })
+const cash = reactive({ text: '', journal: '', pending: false, problem: '' })
 const attach = reactive({ row: null })
 const sheets = reactive({
   spent: false,
@@ -631,7 +657,7 @@ const items = computed(() => {
   // a card charge its purchase ticket explains comes with the ticket store's answer
   const bought = data.value?.tickets?.por_movimiento || {}
   const list = (data.value?.groups || [])
-    .filter((g) => !hidden.has(g.id))
+    .filter((g) => !writes.isHidden(g.id, painted.value))
     .map((g) => {
       const fromTicket = ticketGuess(g, bought, data.value?.choices)
       return { key: g.id, group: fromTicket ? { ...g, guess: fromTicket } : g }
@@ -712,9 +738,15 @@ function withAccount(h) {
   return { ...h, lines: [...h.lines, `${row.label} ahora: ${now}`] }
 }
 
+// the page is gone: a write still on its way reads nothing after it
+let unmounted = false
+onBeforeUnmount(() => {
+  unmounted = true
+  writes.reset()
+})
+
 let cardsRead = 0
-async function refreshCards() {
-  const company = data.value?.company
+async function refreshCards(company = data.value?.company) {
   if (!company) return
   const mine = ++cardsRead
   try {
@@ -726,24 +758,19 @@ async function refreshCards() {
   }
 }
 
-// Every write of the page goes through here: a live read that started before
-// a tap's answer never paints over it, and an open «¿Qué fue?» follows its group.
-let painted = 0
-// A hidden group comes back only with a read that started after its write ended
-// (then it still waits for something: what failed, or rows added meanwhile).
-let writesEnded = 0
-const settled = new Map()
-const undone = new Set()
-function paint(page, readFrom = writesEnded) {
-  painted++
+// A page on screen, read when `from` writes had ended: a group a tap took off
+// stays off until a read newer than its write, an undone result leaves with the
+// read that brings its group back, and an open «¿Qué fue?» follows its group.
+const undone = new Map()
+function paint(page, from = writes.readFrom()) {
   data.value = page
-  for (const [id, at] of settled)
-    if (at <= readFrom) {
-      hidden.delete(id)
-      settled.delete(id)
+  painted.value = from
+  writes.release(from)
+  for (const [entry, at] of undone)
+    if (at <= from) {
+      dropHecho(entry)
+      undone.delete(entry)
     }
-  for (const entry of undone) dropHecho(entry)
-  undone.clear()
   followSheet()
 }
 
@@ -753,49 +780,67 @@ function followSheet() {
   if (!sheet.open || !sheet.group) return
   const now = data.value?.groups?.find((g) => g.id === sheet.group.id)
   if (now) sheet.group = now
-  else if (!pending.has(sheet.group.id)) sheet.gone = true // not this sheet's own save
+  else if (!writes.pending.has(sheet.group.id)) sheet.gone = true // not this sheet's own save
 }
 
 // A change made anywhere else (the bank's import, a teammate, this person's
 // other phone) reads the page again in place: each tap's result stays where it
 // is, and the groups and accounts whose count or amount changed are marked a
-// moment. A failed live read keeps the page as it is.
+// moment. A failed live read keeps the page as it is; a read a write overtook
+// leaves the page to the read after that write's run.
 async function refresh() {
   if (!data.value || loading.value) return
-  const at = painted
-  const readFrom = writesEnded
+  const from = writes.readFrom()
+  const at = epoch
   let page
   try {
     page = await porExplicarApi('estado', { company: data.value.company })
   } catch {
     return
   }
-  if (at !== painted) return // a tap's answer, newer than this read, is on screen
+  if (at !== epoch || !writes.isFresh(from)) return
   const before = liveKeys(data.value)
-  paint(page, readFrom)
+  paint(page, from)
   live.mark(before, liveKeys(page))
   refreshCards()
 }
 
 // Saves by this same person count too: they may come from their other phone.
-// The price is one more read after a tap here, at most every 5 s.
+// During a run of taps and just after it, theirs are this page's own writes,
+// which the read after the run brings.
 const live = useLiveList([...LIVE_DOCTYPES, TICKET_DOCTYPE], refresh, {
   minIntervalMs: 5000,
-  me: () => '',
+  me: () => (writes.queued || Date.now() < quietUntil ? sessionUser() : ''),
 })
 
+function sessionUser() {
+  try {
+    return sessionStore().user || ''
+  } catch {
+    return ''
+  }
+}
+
+// The page and the balances are read side by side; a balance read for another
+// company than the page's (the default one) is read again for the page's.
 let loadSeq = 0
 async function load() {
   const mine = ++loadSeq
+  const from = writes.readFrom()
   loading.value = true
   error.value = ''
+  const company = route.query.empresa || undefined
+  const balances = bancosApi('cuentas', { company }).catch(() => null)
   try {
-    const page = await porExplicarApi('estado', {
-      company: route.query.empresa || undefined,
-    })
+    const page = await porExplicarApi('estado', { company })
     if (mine !== loadSeq) return
-    paint(page)
-    refreshCards()
+    paint(page, from)
+    loading.value = false
+    const answer = await balances
+    if (mine !== loadSeq || !answer) return
+    if (answer.company === page.company)
+      cards.value = Array.isArray(answer.cards) ? answer.cards : []
+    else refreshCards(page.company)
   } catch (e) {
     if (mine === loadSeq) error.value = errorText(e)
   } finally {
@@ -803,59 +848,65 @@ async function load() {
   }
 }
 
-// Serialize all accounting mutations on this page so concurrent undos or
-// cross-section taps never race on DB locks or paint stale page states.
-let writeTail = Promise.resolve()
-function enqueueWrite(task) {
-  const run = writeTail.then(task, task)
-  writeTail = run.catch(() => {})
-  return run
-}
-
-// A tap's write: queued behind the others, answered without the page (`pagina`
-// 0); when the queue empties, one read of the page and the balances for the run.
-let queued = 0
-function runWrite(task) {
-  queued++
-  return enqueueWrite(async () => {
+// A tap's write goes into the page's queue with the company of the tap; a page
+// its answer carries paints as read when the write started, never over a
+// company chosen since.
+function run(task, options) {
+  const company = data.value?.company
+  const at = epoch
+  return writes.run(async () => {
+    const from = writes.readFrom()
     try {
-      return await task()
+      return await task({
+        company,
+        paint: (page) => {
+          if (page && at === epoch) paint(page, from)
+        },
+        reread: (sent) => reread(company, at, sent),
+      })
     } finally {
-      writesEnded++
-      if (!--queued) settle()
+      quietUntil = Date.now() + OWN_ECHO_MS
     }
-  })
+  }, options)
 }
-async function settle() {
-  const readFrom = writesEnded
+provide(PAGE_WRITES, {
+  run,
+  writes,
+  painted,
+  shown: (key) => !writes.isHidden(key, painted.value),
+})
+
+// After a run of taps: one read of the page and the balances. A write that
+// started meanwhile reads again after its own run.
+async function settleRead() {
+  if (!data.value || unmounted) return
+  const from = writes.readFrom()
+  const at = epoch
   let page
   try {
     page = await porExplicarApi('estado', { company: data.value.company })
   } catch {
     return // the live list reads it again on the next change
   }
-  if (queued) return // another run started: its own read comes after it
-  paint(page, readFrom)
+  if (at !== epoch || !writes.isFresh(from)) return
+  paint(page, from)
   refreshCards()
-}
-function leaves(id) {
-  settled.set(id, writesEnded + 1)
 }
 
 // After a call whose answer never came (the connection dropped, the server failed): read the
 // page again and say what the books kept. → the names still waiting, or null when unreadable.
-async function reread(sent) {
-  const readFrom = writesEnded
+async function reread(company, at, sent) {
+  const from = writes.readFrom()
+  let page
   try {
-    paint(
-      await porExplicarApi('estado', { company: data.value.company }),
-      readFrom,
-    )
+    page = await porExplicarApi('estado', { company })
   } catch {
     return null
   }
+  if (at !== epoch) return null
+  paint(page, from)
   refreshCards()
-  return stillWaiting(data.value, sent)
+  return stillWaiting(page, sent)
 }
 
 // What a tap did, where its group was. A tap's own result shows at once
@@ -903,18 +954,18 @@ function dropHecho(entry) {
 }
 
 function saveNote(g, from) {
-  if (!g || pending.has(g.id)) return
+  if (!g || writes.pending.has(g.id)) return
   const nota = from.nota.trim()
   const before = g.nota
-  pending.add(g.id)
+  writes.pending.add(g.id)
   delete problems[g.id]
   // the group shows its note at once; the sheet is done
   g.nota = nota
   from.open = false
-  return runWrite(async () => {
+  return run(async ({ company }) => {
     try {
       await porExplicarApi('anotar', {
-        company: data.value.company,
+        company,
         movimientos: shownRows(g).map((r) => r.name),
         nota,
         pagina: 0,
@@ -923,14 +974,14 @@ function saveNote(g, from) {
       g.nota = before
       problems[g.id] = errorText(e)
     } finally {
-      pending.delete(g.id)
+      writes.pending.delete(g.id)
     }
   })
 }
 
 function explain(g, kind, account, from = null, tags = [], nota = '') {
-  if (!g || pending.has(g.id)) return
-  pending.add(g.id)
+  if (!g || writes.pending.has(g.id)) return
+  writes.pending.add(g.id)
   delete problems[g.id]
   const sent = shownRows(g).map((r) => r.name)
   const at = Math.max(
@@ -942,12 +993,12 @@ function explain(g, kind, account, from = null, tags = [], nota = '') {
   const entry = addHecho(answered, at, new Set(sent), [], '', {
     pending: true,
   })
-  hidden.add(g.id)
+  writes.hide(g.id)
   if (from) from.open = false
-  return runWrite(async () => {
+  return run(async ({ company, reread }) => {
     try {
       const done = await porExplicarApi('explicar', {
-        company: data.value.company,
+        company,
         movimientos: sent,
         tipo: kind,
         cuenta: account,
@@ -989,13 +1040,13 @@ function explain(g, kind, account, from = null, tags = [], nota = '') {
       if (failed.length) {
         problems[g.id] =
           `${failed.length === 1 ? '1 no se pudo' : `${failed.length} no se pudieron`}: ${failed[0].message}`
-        hidden.delete(g.id)
-      } else leaves(g.id)
+        writes.show(g.id)
+      } else writes.leaves(g.id)
     } catch (e) {
       dropHecho(entry)
       const left = await reread(sent)
       if (left === null) {
-        hidden.delete(g.id)
+        writes.show(g.id)
         problems[g.id] = errorText(e)
         return
       }
@@ -1009,13 +1060,13 @@ function explain(g, kind, account, from = null, tags = [], nota = '') {
           'La respuesta no llegó, pero quedó guardado. Para deshacerlo, ábrelo desde su cuenta.',
         )
       if (left.length) {
-        hidden.delete(g.id)
+        writes.show(g.id)
         problems[g.id] = kept.size
           ? `${countText(left.length)} no se guardaron: ${errorText(e)}`
           : errorText(e)
-      } else leaves(g.id)
+      } else writes.leaves(g.id)
     } finally {
-      pending.delete(g.id)
+      writes.pending.delete(g.id)
     }
   })
 }
@@ -1026,58 +1077,72 @@ function undo(h) {
   if (!entry || entry.busy) return
   entry.busy = true
   entry.problem = ''
-  return runWrite(async () => {
-    try {
-      await porExplicarApi('deshacer', {
-        company: data.value.company,
-        polizas: entry.journals,
-        pagina: 0,
-      })
-      // it leaves with the read that brings its group back
-      undone.add(entry)
-    } catch (e) {
-      entry.problem = errorText(e)
-      entry.busy = false
-    }
-  })
+  // the group comes back with the read after it: no wait for more taps
+  return run(
+    async ({ company }) => {
+      try {
+        await porExplicarApi('deshacer', {
+          company,
+          polizas: entry.journals,
+          pagina: 0,
+        })
+        // it leaves with the read that brings its group back
+        undone.set(entry, writes.readFrom() + 1)
+      } catch (e) {
+        entry.problem = errorText(e)
+        entry.busy = false
+      }
+    },
+    { settleMs: 0 },
+  )
 }
 
-function spent(done) {
-  paint(done.estado)
-  cash.text = `Listo: ${fmt(done.amount)} en efectivo, en tus libros.`
-  cash.journal = done.journal
-  refreshCards()
+// «Gasté en efectivo» and «Contar caja» answer at the tap with what the worker
+// typed; the receipt gets its undo when the books answer, and a refusal puts
+// the receipt that was there back (the sheet reopens with the reason).
+let cashBefore = null
+function cashSaving(receipt) {
+  cashBefore = { ...cash }
+  Object.assign(cash, { text: receipt.text, journal: '', problem: '' })
+  cash.pending = true
 }
 
-function counted(done) {
-  paint(done.estado)
-  const left = data.value.efectivo?.find((c) => c.label === done.label)
-  cash.text = left
-    ? `Listo: ${done.label} queda en ${fmt(left.balance)}.`
-    : 'Listo: conteo guardado.'
-  cash.journal = done.journal || ''
-  refreshCards()
+function cashDone(done) {
+  cash.journal = done?.journal || ''
+  cash.pending = false
+  cashBefore = null
+}
+
+function cashFailed() {
+  Object.assign(
+    cash,
+    cashBefore || { text: '', journal: '', pending: false, problem: '' },
+  )
+  cashBefore = null
 }
 
 function undoCash() {
-  if (cash.busy) return
-  cash.busy = true
-  return enqueueWrite(async () => {
-    try {
-      const page = await porExplicarApi('deshacer_efectivo', {
-        company: data.value.company,
-        poliza: cash.journal,
-      })
-      paint(page.estado)
-      cash.text = 'Deshecho: el efectivo vuelve a como estaba.'
-      cash.journal = ''
-      refreshCards()
-    } catch (e) {
-      cash.text = errorText(e)
-    } finally {
-      cash.busy = false
-    }
+  if (!cash.journal || cash.pending) return
+  const before = { ...cash }
+  Object.assign(cash, {
+    text: 'Deshecho: el efectivo vuelve a como estaba.',
+    journal: '',
+    problem: '',
   })
+  return run(
+    async ({ company }) => {
+      try {
+        await porExplicarApi('deshacer_efectivo', {
+          company,
+          poliza: before.journal,
+          pagina: 0,
+        })
+      } catch (e) {
+        Object.assign(cash, before, { problem: errorText(e) })
+      }
+    },
+    { settleMs: 0 },
+  )
 }
 
 function pairOf(r, key) {
@@ -1117,10 +1182,10 @@ function linkOrPay(rows, key) {
       mine.has(d.row.name) ? keep(d.row) || [] : [d],
     )
   }
-  return runWrite(async () => {
+  return run(async ({ company, reread }) => {
     try {
       const done = await porExplicarApi(key === 'ya' ? 'ligar' : 'pagar', {
-        company: data.value.company,
+        company,
         pares,
         pagina: 0,
       })
@@ -1188,32 +1253,43 @@ function undoList(key) {
   if (list.busy) return
   list.busy = true
   list.problem = ''
-  return runWrite(async () => {
-    try {
-      await porExplicarApi('deshacer_ligados', {
-        company: data.value.company,
-        pares: list.pairs,
-        cancelar: list.cancel ? 1 : 0,
-        pagina: 0,
-      })
-      const back = new Set(list.pairs.map((p) => p.movimiento))
-      Object.assign(list, emptyList(), {
-        done: list.done.filter((d) => !back.has(d.row.name)),
-        text: 'Deshecho: esos movimientos vuelven a estar por explicar.',
-      })
-    } catch (e) {
-      list.problem = errorText(e)
-    } finally {
-      list.busy = false
-    }
-  })
+  // the rows come back with the read after it: no wait for more taps
+  return run(
+    async ({ company }) => {
+      try {
+        await porExplicarApi('deshacer_ligados', {
+          company,
+          pares: list.pairs,
+          cancelar: list.cancel ? 1 : 0,
+          pagina: 0,
+        })
+        const back = new Set(list.pairs.map((p) => p.movimiento))
+        Object.assign(list, emptyList(), {
+          done: list.done.filter((d) => !back.has(d.row.name)),
+          text: 'Deshecho: esos movimientos vuelven a estar por explicar.',
+        })
+      } catch (e) {
+        list.problem = errorText(e)
+      } finally {
+        list.busy = false
+      }
+    },
+    { settleMs: 0 },
+  )
 }
 
+// Another company: nothing of the one before stays on screen or waits to paint.
 function reset() {
+  epoch++
+  writes.reset()
+  undone.clear()
+  open.clear()
   hechos.splice(0)
   for (const k of Object.keys(problems)) delete problems[k]
   for (const key of LISTS) Object.assign(lists[key], emptyList())
-  Object.assign(cash, { text: '', journal: '', busy: false })
+  Object.assign(cash, { text: '', journal: '', pending: false, problem: '' })
+  cashBefore = null
+  sheet.open = false
 }
 
 watch(

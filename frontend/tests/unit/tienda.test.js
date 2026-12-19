@@ -746,30 +746,19 @@ describe('tickets', () => {
       )
 
     it('books a ticket in one tap with its store’s answer, offers to book them alone, and undoes', async () => {
+      const answers = []
+      let page = estado({ waiting: [ticket()] })
       state.call.mockImplementation(async (method, args) => {
-        if (method.endsWith('por_explicar.estado'))
-          return estado({ waiting: [ticket()] })
+        if (method.endsWith('por_explicar.estado')) return page
         if (method.endsWith('tickets.registrar'))
-          return {
-            tickets: [
-              {
-                ticket: 'TCK-2026-00001',
-                ok: true,
-                poliza: 'JV-9',
-                tienda: 'OXXO',
-                cuenta: 'Cafe - E',
-              },
-            ],
-            ofrecer_solo: [{ tienda: 'OXXO', cuenta: 'Cafe - E', veces: 3 }],
-            estado: estado(),
-          }
-        if (method.endsWith('tickets.regla'))
-          return { tienda: {}, estado: estado() }
-        if (method.endsWith('tickets.deshacer'))
+          return new Promise((resolve) => answers.push(resolve))
+        if (method.endsWith('tickets.regla')) return { tienda: {} }
+        if (method.endsWith('tickets.deshacer')) {
+          page = estado({ waiting: [ticket()] })
           return {
             tickets: [{ ticket: 'TCK-2026-00001', ok: true, tienda_sola: '' }],
-            estado: estado({ waiting: [ticket()] }),
           }
+        }
         throw new Error(method + JSON.stringify(args))
       })
       await mount()
@@ -782,17 +771,42 @@ describe('tickets', () => {
       expect(state.live.doctypes).toContain('Ticket de Compra')
 
       host.querySelector('[data-ticket-registrar="TCK-2026-00001"]').click()
+      await nextTick()
+      // the receipt takes the ticket's place at the tap, saving: no undo yet
+      let hecho = section.querySelector('[data-por-explicar-hecho]')
+      expect(hecho.textContent).toContain('Registrado: OXXO $42.00')
+      expect(hecho.textContent).toContain('Café y comida · de Caja fuerte')
+      expect(hecho.hasAttribute('data-por-explicar-guardando')).toBe(true)
+      expect(
+        section.querySelector('[data-ticket-registrar="TCK-2026-00001"]'),
+      ).toBeNull()
+      expect(section.textContent).toContain('Nada por registrar')
       await flush()
       expect(state.call).toHaveBeenCalledWith(
         'doco.workspaces.tickets.registrar',
         {
           company: 'Mi Empresa',
           tickets: JSON.stringify([{ ticket: 'TCK-2026-00001' }]),
+          pagina: 0,
         },
       )
-      const hecho = section.querySelector('[data-por-explicar-hecho]')
-      expect(hecho.textContent).toContain('Registrado: OXXO $42.00')
-      expect(hecho.textContent).toContain('Café y comida · de Caja fuerte')
+      page = estado()
+      answers[0]({
+        tickets: [
+          {
+            ticket: 'TCK-2026-00001',
+            ok: true,
+            poliza: 'JV-9',
+            tienda: 'OXXO',
+            cuenta: 'Cafe - E',
+          },
+        ],
+        ofrecer_solo: [{ tienda: 'OXXO', cuenta: 'Cafe - E', veces: 3 }],
+      })
+      await flush()
+      hecho = section.querySelector('[data-por-explicar-hecho]')
+      expect(hecho.hasAttribute('data-por-explicar-guardando')).toBe(false)
+      expect(button('Deshacer', section)).toBeTruthy()
 
       const offer = section.querySelector('[data-tickets-oferta]')
       expect(offer.textContent).toContain('Ya van 3 de OXXO a Café y comida.')
@@ -802,27 +816,91 @@ describe('tickets', () => {
         company: 'Mi Empresa',
         tienda: 'OXXO',
         solo: 0 + 1,
+        pagina: 0,
       })
       expect(
         section.querySelector('[data-tickets-oferta]').textContent,
       ).toContain('se registran solos')
 
+      // «Deshacer» puts the ticket back where it was at once
       button('Deshacer', section).click()
+      await nextTick()
+      expect(section.querySelector('[data-por-explicar-hecho]')).toBeNull()
+      expect(
+        section.querySelector('[data-ticket-registrar="TCK-2026-00001"]'),
+      ).not.toBeNull()
       await flush()
       expect(state.call).toHaveBeenCalledWith(
         'doco.workspaces.tickets.deshacer',
         {
           company: 'Mi Empresa',
           tickets: JSON.stringify(['TCK-2026-00001']),
+          pagina: 0,
         },
       )
-      expect(section.querySelector('[data-por-explicar-hecho]')).toBeNull()
       expect(
         section.querySelector('[data-ticket-registrar="TCK-2026-00001"]'),
       ).not.toBeNull()
     })
 
-    it('queues rapid multi-tap approvals into sequential coalesced requests instead of racing', async () => {
+    it('a refused ticket comes back with the reason, and a refused undo brings its receipt back', async () => {
+      // what the books hold: the ticket waits until a booking stands
+      let waits = true
+      state.call.mockImplementation(async (method, args) => {
+        if (method.endsWith('por_explicar.estado'))
+          return estado({ waiting: waits ? [ticket()] : [] })
+        if (method.endsWith('tickets.registrar')) {
+          const n = state.call.mock.calls.filter(([m]) =>
+            m.endsWith('tickets.registrar'),
+          ).length
+          waits = n === 1
+          return {
+            tickets: [
+              n === 1
+                ? {
+                    ticket: 'TCK-2026-00001',
+                    ok: false,
+                    error: 'El mes ya está cerrado.',
+                  }
+                : {
+                    ticket: 'TCK-2026-00001',
+                    ok: true,
+                    poliza: 'JV-9',
+                    cuenta: 'Cafe - E',
+                  },
+            ],
+            ofrecer_solo: [],
+          }
+        }
+        if (method.endsWith('tickets.deshacer'))
+          return {
+            tickets: [
+              { ticket: 'TCK-2026-00001', ok: false, error: 'Ya se pagó.' },
+            ],
+          }
+        throw new Error(method + JSON.stringify(args))
+      })
+      await mount()
+      const section = host.querySelector('[data-tickets]')
+      host.querySelector('[data-ticket-registrar="TCK-2026-00001"]').click()
+      await flush()
+      expect(section.querySelector('[data-por-explicar-hecho]')).toBeNull()
+      const row = section.querySelector('[data-ticket="TCK-2026-00001"]')
+      expect(row.textContent).toContain('El mes ya está cerrado.')
+
+      host.querySelector('[data-ticket-registrar="TCK-2026-00001"]').click()
+      await flush()
+      button('Deshacer', section).click()
+      await flush()
+      const hecho = section.querySelector('[data-por-explicar-hecho]')
+      expect(hecho.textContent).toContain('Registrado: OXXO $42.00')
+      expect(hecho.textContent).toContain('Ya se pagó.')
+      expect(
+        section.querySelector('[data-ticket-registrar="TCK-2026-00001"]'),
+      ).toBeNull()
+    })
+
+    it('a run of ticket taps answers each at the tap, writes them one by one and reads the page once after', async () => {
       const t1 = ticket({
         name: 'TCK-2026-00001',
         total: 146,
@@ -838,8 +916,7 @@ describe('tickets', () => {
         total: 146,
         sugerencia: { ...PROPOSAL, nota: 'Café para el equipo' },
       })
-      let releaseFirst
-      const firstInFlight = new Promise((r) => (releaseFirst = r))
+      const answers = []
       const registrarCalls = []
       state.call.mockImplementation(async (method, args) => {
         if (method.endsWith('por_explicar.estado'))
@@ -847,52 +924,56 @@ describe('tickets', () => {
         if (method.endsWith('tickets.registrar')) {
           const sent = JSON.parse(args.tickets).map((x) => x.ticket)
           registrarCalls.push(sent)
-          if (registrarCalls.length === 1) {
-            await firstInFlight
-            return {
-              tickets: [
-                {
-                  ticket: t1.name,
+          return new Promise((resolve) =>
+            answers.push(() =>
+              resolve({
+                tickets: sent.map((name) => ({
+                  ticket: name,
                   ok: true,
-                  poliza: 'JV-1',
+                  poliza: `JV-${name}`,
                   tienda: 'OXXO',
                   cuenta: 'Cafe - E',
-                },
-              ],
-              ofrecer_solo: [],
-              estado: estado({ waiting: [t2, t3] }),
-            }
-          }
-          return {
-            tickets: sent.map((name, i) => ({
-              ticket: name,
-              ok: true,
-              poliza: `JV-${i + 2}`,
-              tienda: 'OXXO',
-              cuenta: 'Cafe - E',
-            })),
-            ofrecer_solo: [],
-            estado: estado({ waiting: [] }),
-          }
+                })),
+                ofrecer_solo: [],
+              }),
+            ),
+          )
         }
         throw new Error(method)
       })
       await mount()
-      // Tap the first ticket; while its request is in flight, tap the next two rapidly.
-      host.querySelector(`[data-ticket-registrar="${t1.name}"]`).click()
+      const reads = () =>
+        state.call.mock.calls.filter(([m]) => m.endsWith('.estado')).length
+      expect(reads()).toBe(1)
+      // three taps in a row: three receipts at once, saving
+      for (const t of [t1, t2, t3])
+        host.querySelector(`[data-ticket-registrar="${t.name}"]`).click()
       await flush()
-      host.querySelector(`[data-ticket-registrar="${t2.name}"]`).click()
-      host.querySelector(`[data-ticket-registrar="${t3.name}"]`).click()
-      await flush()
-      // Only the first request fired; the other two wait in the queue.
+      expect(
+        host.querySelectorAll('[data-por-explicar-guardando]'),
+      ).toHaveLength(3)
+      // the server gets them one by one, without the page
       expect(registrarCalls).toEqual([[t1.name]])
-
-      releaseFirst()
+      answers[0]()
       await flush()
-      // Queued taps coalesce into one batched request after the first finishes.
-      expect(registrarCalls).toEqual([[t1.name], [t2.name, t3.name]])
-      const receipts = [...host.querySelectorAll('[data-por-explicar-hecho]')]
-      expect(receipts).toHaveLength(3)
+      expect(registrarCalls).toEqual([[t1.name], [t2.name]])
+      answers[1]()
+      await flush()
+      answers[2]()
+      await flush()
+      expect(registrarCalls).toEqual([[t1.name], [t2.name], [t3.name]])
+      expect(
+        state.call.mock.calls
+          .filter(([m]) => m.endsWith('tickets.registrar'))
+          .every(([, a]) => a.pagina === 0),
+      ).toBe(true)
+      expect(
+        host.querySelectorAll('[data-por-explicar-guardando]'),
+      ).toHaveLength(0)
+      expect(host.querySelectorAll('[data-por-explicar-hecho]')).toHaveLength(3)
+      // one read of the page for the run, a moment after it
+      expect(reads()).toBe(1)
+      await vi.waitFor(() => expect(reads()).toBe(2), { timeout: 3000 })
       expect(host.textContent).not.toContain('Revisa tu conexión')
     })
 
@@ -977,6 +1058,7 @@ describe('tickets', () => {
               nota: 'Café para el equipo',
             },
           ]),
+          pagina: 0,
         },
       )
       expect(
@@ -1065,6 +1147,7 @@ describe('tickets', () => {
               nota: 'Café para el equipo',
             },
           ]),
+          pagina: 0,
         },
       )
       // the answer repaints the page; the link must not open the ticket again
@@ -1123,7 +1206,7 @@ describe('tickets', () => {
       await flush()
       expect(state.call).toHaveBeenCalledWith(
         'doco.workspaces.tickets.pedir_factura',
-        { company: 'Mi Empresa', ticket: por[0].name },
+        { company: 'Mi Empresa', ticket: por[0].name, pagina: 0 },
       )
       expect(
         host.querySelector(`[data-ticket-factura="${por[0].name}"]`)
@@ -1189,6 +1272,7 @@ describe('tickets', () => {
               nota: '',
             },
           ]),
+          pagina: 0,
         },
       )
       const done = host.querySelector('[data-por-explicar-hecho]').textContent

@@ -14,6 +14,14 @@ export function porExplicarApi(method, args = {}) {
   return call(`${SERVICE}.${method}`, params)
 }
 
+/**
+ * The page's one write queue, provided by PorExplicar to its tickets and sheets:
+ * { run(task, opts), writes, painted, shown(key) }. `task({ company, paint, reread })`
+ * gets the company of its tap; `paint(page)` draws a page an answer carries as
+ * read when the write started.
+ */
+export const PAGE_WRITES = Symbol('porExplicarWrites')
+
 const WITHDRAWAL = 'Withdrawal'
 
 // The answers a movement can take on each side, in the order they are offered.

@@ -57,7 +57,13 @@
           data-bancos-matched
         >
           <p class="flex items-center gap-2 text-sm font-semibold">
-            <span class="lucide-check-check size-4" aria-hidden="true" />
+            <!-- a tap's match shows at once, saving until the books answer -->
+            <span
+              v-if="saving"
+              class="lucide-loader-circle size-4 animate-spin motion-reduce:animate-none"
+              aria-hidden="true"
+            />
+            <span v-else class="lucide-check-check size-4" aria-hidden="true" />
             {{ m.remaining > 0 ? 'Conciliado en parte con' : 'Conciliado con' }}
           </p>
           <ul class="mt-2 space-y-2">
@@ -90,11 +96,11 @@
             </li>
           </ul>
           <Button
-            v-if="detail.can.deshacer"
+            v-if="detail.can.deshacer && !saving"
             class="mt-3 min-h-11"
             variant="outline"
             label="Deshacer"
-            :loading="busy === 'deshacer'"
+            :loading="busy.has('deshacer')"
             data-bancos-deshacer
             @click="deshacer"
           />
@@ -141,7 +147,7 @@
             class="mt-3 min-h-11 w-full"
             variant="solid"
             label="Conciliar"
-            :loading="busy === suggested.name"
+            :loading="busy.has(suggested.name)"
             data-bancos-conciliar-btn
             @click="conciliar(suggested)"
           />
@@ -163,7 +169,7 @@
                 v-if="detail.can.conciliar"
                 class="mt-2 min-h-11"
                 label="Conciliar con este"
-                :loading="busy === option.name"
+                :loading="busy.has(option.name)"
                 @click="conciliar(option)"
               />
             </li>
@@ -206,7 +212,7 @@
                 class="min-h-11"
                 variant="solid"
                 :label="`Confirmar ${draft.word.toLowerCase()}`"
-                :loading="busy === draft.name"
+                :loading="busy.has(draft.name)"
                 data-bancos-confirmar-pago
                 @click="confirmarPago(draft)"
               />
@@ -244,7 +250,7 @@
                   ? 'Registrar cobro'
                   : 'Registrar pago'
               "
-              :loading="busy === invoice.name"
+              :loading="busy.has(invoice.name)"
               data-bancos-crear-pago
               @click="crearPago(invoice)"
             />
@@ -275,12 +281,13 @@
   </BottomSheet>
 </template>
 <script setup>
-import { computed, defineComponent, h, ref, watch } from 'vue'
+import { computed, defineComponent, h, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Button } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
 import CapturarDocumentoButton from '@/components/captura/CapturarDocumentoButton.vue'
 import { shellBoot } from '@/composables/muelleShell'
+import { useTapWrites } from '@/composables/useTapWrites'
 import { formatDate } from '@/utils/display'
 import {
   amountTone,
@@ -302,11 +309,17 @@ const router = useRouter()
 
 const detail = ref(null)
 const loading = ref(false)
-const busy = ref('')
+// what a tap is saving (a candidate, a draft, an invoice, «deshacer»); the
+// sheet's writes go one by one, and the other buttons keep taking taps
+const busy = reactive(new Set())
+const writes = useTapWrites()
 const problem = ref('')
 let requestId = ''
 
 const m = computed(() => detail.value?.movement || props.movement || null)
+const saving = computed(() =>
+  (detail.value?.matches || []).some((match) => match.pending),
+)
 const subtitle = computed(() => {
   const row = m.value
   if (!row?.date) return ''
@@ -412,20 +425,56 @@ function newRequestId() {
     `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
 }
 
-async function load(scope = 'near') {
+// `quiet`: the read after a write, behind what the sheet already shows; a read a
+// write overtook leaves the sheet to the read after that write.
+let reads = 0
+async function load(scope = 'near', { quiet = false } = {}) {
   const name = props.movement?.name
   if (!name) return
+  const mine = ++reads
+  const from = writes.readFrom()
   loading.value = true
-  problem.value = ''
+  if (!quiet) problem.value = ''
   try {
-    detail.value = await bancosApi('movimiento', {
+    const answer = await bancosApi('movimiento', {
       bank_transaction: name,
       scope,
     })
+    if (mine === reads && writes.isFresh(from)) detail.value = answer
   } catch (error) {
-    problem.value = errorText(error)
+    if (!quiet && mine === reads) problem.value = errorText(error)
   } finally {
-    loading.value = false
+    if (mine === reads) loading.value = false
+  }
+}
+
+// The sheet as the books will read once the tap is saved: the candidate is its match.
+function matchedWith(d, candidate) {
+  const applied = Number(candidate.apply_amount ?? candidate.amount) || 0
+  const remaining = Math.max(
+    0,
+    Math.round((Number(d.movement?.remaining || 0) - applied) * 100) / 100,
+  )
+  const left = remaining > 0
+  return {
+    ...d,
+    movement: { ...d.movement, remaining },
+    matches: [
+      ...d.matches,
+      {
+        doctype: candidate.doctype,
+        name: candidate.name,
+        word: candidate.word,
+        party: candidate.party,
+        amount: applied,
+        readable: false,
+        pending: true,
+      },
+    ],
+    candidates: left ? d.candidates.filter((c) => c !== candidate) : [],
+    invoices: left ? d.invoices : [],
+    drafts: left ? d.drafts : [],
+    blocked: d.blocked.filter((b) => b.code !== 'no_candidates'),
   }
 }
 
@@ -440,85 +489,116 @@ function changed(result) {
   })
 }
 
+// «Conciliado con» shows the chosen payment at the tap; the books' answer fills
+// it in, and a refusal (closed month, moved payment) puts the sheet back with
+// the reason. The movement is read again behind it.
 async function conciliar(candidate) {
-  if (busy.value) return
-  busy.value = candidate.name
+  if (busy.has(candidate.name) || !detail.value) return
+  busy.add(candidate.name)
   problem.value = ''
-  try {
-    const result = await bancosApi('conciliar', {
-      bank_transaction: m.value.name,
-      doctype: candidate.doctype,
-      name: candidate.name,
-      fingerprint: candidate.fingerprint,
-      apply_amount: candidate.apply_amount,
-      request_id: requestId,
-      scope: detail.value?.scope,
-    })
-    if (result.ok !== false) changed(result)
-    await load(detail.value?.scope)
-    // The reload clears the line; a refusal (closed month, moved payment) stays.
-    if (result.ok === false) problem.value = result.message
-  } catch (error) {
-    problem.value = errorText(error)
-  } finally {
-    busy.value = ''
+  const before = detail.value
+  const shown = matchedWith(before, candidate)
+  detail.value = shown
+  const args = {
+    bank_transaction: m.value.name,
+    doctype: candidate.doctype,
+    name: candidate.name,
+    fingerprint: candidate.fingerprint,
+    apply_amount: candidate.apply_amount,
+    request_id: requestId,
+    scope: before.scope,
   }
+  const refuse = (reason) => {
+    if (detail.value === shown) detail.value = before
+    problem.value = reason
+  }
+  await writes.run(async () => {
+    try {
+      const result = await bancosApi('conciliar', args)
+      if (result.ok === false) return refuse(result.message)
+      changed(result)
+      if (detail.value)
+        detail.value = {
+          ...detail.value,
+          movement: { ...detail.value.movement, remaining: result.remaining },
+          matches: result.matches || [],
+        }
+    } catch (error) {
+      refuse(errorText(error))
+    } finally {
+      busy.delete(candidate.name)
+    }
+  })
+  load(before.scope, { quiet: true })
 }
 
+// The undo answers with the movement's state; its candidates come with the read after it.
 async function deshacer() {
-  if (busy.value) return
-  busy.value = 'deshacer'
+  if (busy.has('deshacer')) return
+  busy.add('deshacer')
   problem.value = ''
-  try {
-    const match = detail.value.matches[0]
-    const result = await bancosApi('deshacer', {
-      bank_transaction: m.value.name,
-      doctype: match?.doctype,
-      name: match?.name,
-    })
-    if (result.ok !== false) changed(result)
-    newRequestId()
-    await load()
-    if (result.ok === false) problem.value = result.message
-  } catch (error) {
-    problem.value = errorText(error)
-  } finally {
-    busy.value = ''
+  const match = detail.value.matches[0]
+  const args = {
+    bank_transaction: m.value.name,
+    doctype: match?.doctype,
+    name: match?.name,
   }
+  await writes.run(async () => {
+    try {
+      const result = await bancosApi('deshacer', args)
+      if (result.ok === false) {
+        problem.value = result.message
+        return
+      }
+      changed(result)
+      newRequestId()
+    } catch (error) {
+      problem.value = errorText(error)
+    }
+  })
+  await load(detail.value?.scope, { quiet: true })
+  busy.delete('deshacer')
 }
 
 async function crearPago(invoice) {
-  if (busy.value) return
-  busy.value = invoice.name
+  if (busy.has(invoice.name)) return
+  busy.add(invoice.name)
   problem.value = ''
-  try {
-    await bancosApi('crear_pago', {
-      bank_transaction: m.value.name,
-      invoice_doctype: invoice.doctype,
-      invoice: invoice.name,
-    })
-    await load(detail.value?.scope)
-  } catch (error) {
-    problem.value = errorText(error)
-  } finally {
-    busy.value = ''
+  const args = {
+    bank_transaction: m.value.name,
+    invoice_doctype: invoice.doctype,
+    invoice: invoice.name,
   }
+  const made = await writes.run(async () => {
+    try {
+      await bancosApi('crear_pago', args)
+      return true
+    } catch (error) {
+      problem.value = errorText(error)
+      return false
+    }
+  })
+  if (made) await load(detail.value?.scope, { quiet: true })
+  busy.delete(invoice.name)
 }
 
 async function confirmarPago(draft) {
-  if (busy.value) return
-  busy.value = draft.name
+  if (busy.has(draft.name)) return
+  busy.add(draft.name)
   problem.value = ''
-  try {
-    detail.value = await bancosApi('confirmar_pago', {
-      bank_transaction: m.value.name,
-      payment_entry: draft.name,
-    })
-  } catch (error) {
-    problem.value = errorText(error)
-  } finally {
-    busy.value = ''
+  const args = {
+    bank_transaction: m.value.name,
+    payment_entry: draft.name,
   }
+  await writes.run(async () => {
+    try {
+      detail.value = await bancosApi('confirmar_pago', args)
+    } catch (error) {
+      problem.value = errorText(error)
+    } finally {
+      busy.delete(draft.name)
+    }
+  })
 }
 
 async function openVoucher(voucher) {

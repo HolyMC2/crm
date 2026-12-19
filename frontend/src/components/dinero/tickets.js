@@ -3,7 +3,7 @@ import { formatDate, formatTime } from '@/utils/display'
 
 // Tickets de compra (crm docs/DINERO_EN_ORDEN.md §3f). Server: doco.workspaces.tickets
 // (doco/docoutils/books/tickets.py, tickets_leer.py). The page's data comes with Por
-// explicar's (`estado.tickets`); every write answers with the whole page.
+// explicar's (`estado.tickets`); a write sends `pagina: 0` and the page reads it once after a run.
 const SERVICE = 'doco.workspaces.tickets'
 
 export function ticketsApi(method, args = {}) {

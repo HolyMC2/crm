@@ -118,7 +118,7 @@
 </template>
 
 <script setup>
-import { reactive, watch } from 'vue'
+import { inject, reactive, watch } from 'vue'
 import { Button } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
 import { errorText } from '@/components/bancos/bancos'
@@ -127,6 +127,7 @@ import {
   REMIND_HOURS,
   everyText,
   hourText,
+  PAGE_WRITES,
   porExplicarApi,
 } from '@/components/dinero/porExplicar'
 
@@ -134,7 +135,8 @@ const props = defineProps({
   open: { type: Boolean, default: false },
   data: { type: Object, default: null },
 })
-const emit = defineEmits(['update:open', 'done'])
+const emit = defineEmits(['update:open'])
+const queue = inject(PAGE_WRITES)
 
 const form = reactive({
   on: true,
@@ -160,23 +162,27 @@ watch(
   { immediate: true },
 )
 
-async function save() {
+// The answer is the page, painted as read when this write started.
+function save() {
   if (form.busy) return
   form.busy = true
   form.problem = ''
-  try {
-    const page = await porExplicarApi('recordatorio_guardar', {
-      company: props.data.company,
-      activo: form.on ? 1 : 0,
-      hora: form.hour,
-      contar_cada: form.every,
-    })
-    emit('done', page)
-    emit('update:open', false)
-  } catch (e) {
-    form.problem = errorText(e)
-  } finally {
-    form.busy = false
-  }
+  return queue.run(async ({ company, paint }) => {
+    try {
+      paint(
+        await porExplicarApi('recordatorio_guardar', {
+          company,
+          activo: form.on ? 1 : 0,
+          hora: form.hour,
+          contar_cada: form.every,
+        }),
+      )
+      emit('update:open', false)
+    } catch (e) {
+      form.problem = errorText(e)
+    } finally {
+      form.busy = false
+    }
+  })
 }
 </script>

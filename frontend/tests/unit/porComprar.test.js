@@ -358,7 +358,16 @@ const state2 = vi.hoisted(() => ({
   query: {},
   push: vi.fn(),
   live: null,
+  user: '',
 }))
+vi.mock('@/stores/session', async (importOriginal) =>
+  (await import('./helpers/mockSwitch.js')).switchable(
+    {
+      porExplicar: () => ({ sessionStore: () => ({ user: state2.user }) }),
+    },
+    importOriginal,
+  ),
+)
 
 vi.mock('frappe-ui', async (importOriginal) =>
   (await import('./helpers/mockSwitch.js')).switchable(
@@ -1978,6 +1987,7 @@ describe('porExplicar', () => {
     afterEach(() => {
       app?.unmount()
       host.remove()
+      vi.useRealTimers()
     })
     const mount = async () => {
       app = createApp({ render: () => h(PorExplicar) })
@@ -1988,8 +1998,14 @@ describe('porExplicar', () => {
       [...host.querySelectorAll('button')].find(
         (b) => b.textContent.trim() === text,
       )
+    // the read after a run of taps waits a moment for more taps (fake timers)
+    const settle = async () => {
+      await vi.advanceTimersByTimeAsync(1000)
+      await flush()
+    }
 
     it('books a group with its guess in one tap and undoes it', async () => {
+      vi.useFakeTimers()
       let page = estado([ANTHROPIC, PETRO])
       state2.call.mockImplementation(async (method, args) => {
         if (method.endsWith('.estado')) return page
@@ -2048,12 +2064,17 @@ describe('porExplicar', () => {
       )
       expect(undos).toHaveLength(1)
       expect(undos[0][1].polizas).toBe(JSON.stringify(['JV-1', 'JV-2']))
+      expect(undos[0][1].pagina).toBe(0)
+      // the group comes back with the read after the undo
+      await settle()
       expect(
         host.querySelector('[data-por-explicar-grupo="ANTHROPIC"]'),
       ).not.toBeNull()
+      expect(host.querySelector('[data-por-explicar-hecho]')).toBeNull()
     })
 
     it('asks what it was, then which account, and books it', async () => {
+      vi.useFakeTimers()
       let page = estado([PETRO])
       state2.call.mockImplementation(async (method) => {
         if (method.endsWith('.estado')) return page
@@ -2084,6 +2105,7 @@ describe('porExplicar', () => {
       )
       expect(args.tipo).toBe('gasto')
       expect(args.cuenta).toBe('Gasolina - E')
+      await settle()
       expect(host.querySelector('[data-empty]').textContent).toBe(
         'Todo explicado',
       )
@@ -2276,6 +2298,240 @@ describe('porExplicar', () => {
       })
     })
 
+    it('answers «Gasté en efectivo» at the tap; a refusal puts the receipt back and reopens the sheet', async () => {
+      const answers = []
+      state2.call.mockImplementation(async (method) => {
+        if (method.endsWith('.estado')) return estado([])
+        if (method.endsWith('.gaste'))
+          return new Promise((resolve, reject) =>
+            answers.push({ resolve, reject }),
+          )
+        if (method.endsWith('.deshacer_efectivo'))
+          throw new Error('El mes ya está cerrado.')
+        if (method.endsWith('.cuentas')) return { cards: [] }
+        throw new Error(method)
+      })
+      await mount()
+      button('Gasté en efectivo').click()
+      await flush()
+      await type('[data-gasto-monto]', '350')
+      host.querySelector('[data-gasto-cuenta="Gasolina - E"]').click()
+      await flush()
+      host.querySelector('[data-gasto-guardar]').click()
+      await nextTick()
+      // the receipt is there at the tap and the sheet is gone; undo once it is saved
+      let recibo = host.querySelector('[data-por-explicar-recibo]')
+      expect(recibo.textContent).toContain(
+        'Listo: $350.00 en efectivo, en tus libros.',
+      )
+      expect(recibo.hasAttribute('data-por-explicar-guardando')).toBe(true)
+      expect(host.querySelector('[data-gasto-efectivo]')).toBeNull()
+      expect(recibo.querySelector('[data-por-explicar-deshacer]')).toBeNull()
+      await flush()
+      const [, args] = state2.call.mock.calls.find(([m]) =>
+        m.endsWith('.gaste'),
+      )
+      expect(args).toMatchObject({ monto: 350, pagina: 0 })
+      answers[0].resolve({ journal: 'JV-9', amount: 350 })
+      await flush()
+      recibo = host.querySelector('[data-por-explicar-recibo]')
+      expect(recibo.hasAttribute('data-por-explicar-guardando')).toBe(false)
+
+      // an undo the books refuse puts the receipt and its undo back, with the reason
+      recibo.querySelector('[data-por-explicar-deshacer]').click()
+      await nextTick()
+      expect(
+        host.querySelector('[data-por-explicar-recibo]').textContent,
+      ).toContain('Deshecho: el efectivo vuelve a como estaba.')
+      await flush()
+      recibo = host.querySelector('[data-por-explicar-recibo]')
+      expect(recibo.textContent).toContain('en efectivo, en tus libros')
+      expect(recibo.textContent).toContain('El mes ya está cerrado.')
+      expect(
+        recibo.querySelector('[data-por-explicar-deshacer]'),
+      ).not.toBeNull()
+
+      // a refused save: the receipt before it comes back, the sheet reopens as typed
+      button('Gasté en efectivo').click()
+      await flush()
+      await type('[data-gasto-monto]', '80')
+      host.querySelector('[data-gasto-cuenta="Software - E"]').click()
+      await flush()
+      host.querySelector('[data-gasto-guardar]').click()
+      await flush()
+      answers[1].reject(new Error('Esa caja ya está cerrada.'))
+      await flush()
+      recibo = host.querySelector('[data-por-explicar-recibo]')
+      expect(recibo.textContent).toContain('Listo: $350.00 en efectivo')
+      expect(host.querySelector('[data-gasto-efectivo]')).not.toBeNull()
+      expect(host.querySelector('[data-gasto-monto]').value).toBe('80')
+      expect(host.querySelector('[data-gasto-efectivo]').textContent).toContain(
+        'Esa caja ya está cerrada.',
+      )
+    })
+
+    it('answers «Contar caja» at the tap with what was counted', async () => {
+      let answer
+      state2.call.mockImplementation(async (method) => {
+        if (method.endsWith('.estado')) return estado([])
+        if (method.endsWith('.ajustar'))
+          return new Promise((resolve) => (answer = resolve))
+        if (method.endsWith('.cuentas')) return { cards: [] }
+        throw new Error(method)
+      })
+      await mount()
+      button('Contar caja').click()
+      await flush()
+      await type('[data-conteo-monto]', '11,000')
+      host.querySelector('[data-conteo-tipo="personal"]').click()
+      await flush()
+      host.querySelector('[data-conteo-guardar]').click()
+      await nextTick()
+      const recibo = host.querySelector('[data-por-explicar-recibo]')
+      expect(recibo.textContent).toContain(
+        'Listo: Caja fuerte queda en $11,000.00.',
+      )
+      expect(recibo.hasAttribute('data-por-explicar-guardando')).toBe(true)
+      await flush()
+      const [, args] = state2.call.mock.calls.find(([m]) =>
+        m.endsWith('.ajustar'),
+      )
+      expect(args.pagina).toBe(0)
+      answer({ journal: 'JV-10', difference: -1000 })
+      await flush()
+      expect(
+        host.querySelector(
+          '[data-por-explicar-recibo] [data-por-explicar-deshacer]',
+        ),
+      ).not.toBeNull()
+    })
+
+    it('one queue for the page: a sheet’s write waits its turn, and its page never brings back a group a later tap took', async () => {
+      let explained
+      let reminded
+      const pages = []
+      state2.call.mockImplementation(async (method, args) => {
+        if (method.endsWith('.estado')) return estado([ANTHROPIC, PETRO])
+        if (method.endsWith('.explicar')) {
+          if (JSON.parse(args.movimientos).includes('BT7'))
+            return {
+              results: [{ name: 'BT7', ok: true, journal: 'JV-7', twin: null }],
+              explained: 1,
+            }
+          return new Promise((resolve) => (explained = resolve))
+        }
+        if (method.endsWith('.recordatorio_guardar'))
+          return new Promise((resolve) => (reminded = resolve))
+        if (method.endsWith('.cuentas')) return { cards: [] }
+        throw new Error(method)
+      })
+      await mount()
+      button('Sí, es eso').click()
+      await flush()
+      host.querySelector('[data-por-explicar-recordatorio]').click()
+      await flush()
+      host.querySelector('[data-recordatorio-guardar]').click()
+      await flush()
+      const sent = () =>
+        state2.call.mock.calls
+          .map(([m]) => m.split('.').pop())
+          .filter((m) => ['explicar', 'recordatorio_guardar'].includes(m))
+      // the reminder waits for the tap before it
+      expect(sent()).toEqual(['explicar'])
+      explained({
+        results: [
+          { name: 'BT1', ok: true, journal: 'JV-1', twin: null },
+          { name: 'BT2', ok: true, journal: 'JV-2', twin: null },
+        ],
+        explained: 2,
+      })
+      await flush()
+      expect(sent()).toEqual(['explicar', 'recordatorio_guardar'])
+      // PETROPLAZAS is tapped while the reminder saves
+      button('¿Qué fue?').click()
+      await flush()
+      host.querySelector('[data-por-explicar-tipo="gasto"]').click()
+      await flush()
+      host.querySelector('[data-por-explicar-guardar]').click()
+      await flush()
+      // the reminder's page was read before PETROPLAZAS' write: it still lists it
+      pages.push(estado([PETRO]))
+      reminded({ ...pages[0], recordatorio: { remind: 1, hour: 21, every: 7 } })
+      await flush()
+      expect(
+        host.querySelector('[data-por-explicar-grupo="ANTHROPIC"]'),
+      ).toBeNull()
+      expect(
+        host.querySelector('[data-por-explicar-grupo="PETROPLAZAS"]'),
+      ).toBeNull()
+      expect(host.querySelectorAll('[data-por-explicar-hecho]')).toHaveLength(2)
+      expect(sent()).toEqual(['explicar', 'recordatorio_guardar', 'explicar'])
+    })
+
+    it('another company starts clean, and an answer for the one before paints nothing', async () => {
+      const { reactive: live } = await import('vue')
+      state2.query = live({})
+      let explained
+      state2.call.mockImplementation(async (method, args) => {
+        if (method.endsWith('.estado'))
+          return args.company === 'Otra'
+            ? { ...estado([ANTHROPIC]), company: 'Otra' }
+            : estado([ANTHROPIC, PETRO])
+        if (method.endsWith('.explicar'))
+          return new Promise((resolve) => (explained = resolve))
+        if (method.endsWith('.cuentas')) return { cards: [] }
+        throw new Error(method)
+      })
+      await mount()
+      button('Ver movimientos').click()
+      await flush()
+      button('Sí, es eso').click()
+      await flush()
+      state2.query.empresa = 'Otra'
+      await flush()
+      explained({
+        results: [
+          { name: 'BT1', ok: true, journal: 'JV-1', twin: null },
+          { name: 'BT2', ok: true, journal: 'JV-2', twin: null },
+        ],
+        explained: 2,
+      })
+      await flush()
+      // the tap went with the company it was made in
+      const [, args] = state2.call.mock.calls.find(([m]) =>
+        m.endsWith('.explicar'),
+      )
+      expect(args.company).toBe('Mi Empresa')
+      // the other company's ANTHROPIC shows, folded, with nothing of the tap
+      expect(
+        host.querySelector('[data-por-explicar-grupo="ANTHROPIC"]'),
+      ).not.toBeNull()
+      expect(host.querySelector('[data-por-explicar-hecho]')).toBeNull()
+      expect(button('Ocultar')).toBeUndefined()
+    })
+
+    it('skips this person’s own saves only during and just after a run of taps', async () => {
+      state2.user = 'ana@tienda.test'
+      let explained
+      state2.call.mockImplementation(async (method) => {
+        if (method.endsWith('.estado')) return estado([ANTHROPIC, PETRO])
+        if (method.endsWith('.explicar'))
+          return new Promise((resolve) => (explained = resolve))
+        if (method.endsWith('.cuentas')) return { cards: [] }
+        throw new Error(method)
+      })
+      await mount()
+      // at rest a save of theirs comes from their other phone: it is read
+      expect(state2.live.options.me()).toBe('')
+      button('Sí, es eso').click()
+      await flush()
+      expect(state2.live.options.me()).toBe('ana@tienda.test')
+      explained({ results: [], explained: 0 })
+      await flush()
+      expect(state2.live.options.me()).toBe('ana@tienda.test')
+      state2.user = ''
+    })
+
     it('saves the reminder from the bell', async () => {
       state2.call.mockImplementation(async (method) => {
         if (method.endsWith('.estado')) return estado([])
@@ -2423,6 +2679,7 @@ describe('porExplicar', () => {
     })
 
     it('shows a tap at once and keeps taking taps while the server saves them in order', async () => {
+      vi.useFakeTimers()
       let page = estado([ANTHROPIC, PETRO])
       const answers = []
       state2.call.mockImplementation(async (method, args) => {
@@ -2480,7 +2737,9 @@ describe('porExplicar', () => {
         explained: 1,
       })
       await flush()
-      // one read of the page for the whole run, after it
+      expect(reads()).toBe(1)
+      // one read of the page for the whole run, a moment after it
+      await settle()
       expect(reads()).toBe(2)
       expect(
         host.querySelectorAll('[data-por-explicar-guardando]'),

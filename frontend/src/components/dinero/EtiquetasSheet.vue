@@ -136,11 +136,11 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, inject, reactive, ref, watch } from 'vue'
 import { Button } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
 import { errorText } from '@/components/bancos/bancos'
-import { porExplicarApi } from '@/components/dinero/porExplicar'
+import { PAGE_WRITES, porExplicarApi } from '@/components/dinero/porExplicar'
 
 const GROUP_WORDS = Object.freeze({
   Business: 'Del negocio',
@@ -152,7 +152,8 @@ const props = defineProps({
   open: { type: Boolean, default: false },
   data: { type: Object, default: null },
 })
-const emit = defineEmits(['update:open', 'done'])
+const emit = defineEmits(['update:open'])
+const queue = inject(PAGE_WRITES)
 
 const starter = ref([])
 const picked = ref([])
@@ -206,24 +207,28 @@ function newTag() {
   }
 }
 
-async function create(tags) {
+// The answer is the page, painted as read when this write started.
+function create(tags) {
   if (busy.value || !tags.length || !tags[0].label) return
   busy.value = true
   problem.value = ''
-  try {
-    const page = await porExplicarApi('etiquetas_crear', {
-      company: props.data.company,
-      etiquetas_nuevas: tags,
-    })
-    emit('done', page)
-    const made = new Set(tags.map((t) => t.label))
-    starter.value = starter.value.filter((t) => !made.has(t.label))
-    picked.value = picked.value.filter((t) => !made.has(t))
-    Object.assign(form, { label: '', grupo: 'Business', words: '' })
-  } catch (e) {
-    problem.value = errorText(e)
-  } finally {
-    busy.value = false
-  }
+  return queue.run(async ({ company, paint }) => {
+    try {
+      paint(
+        await porExplicarApi('etiquetas_crear', {
+          company,
+          etiquetas_nuevas: tags,
+        }),
+      )
+      const made = new Set(tags.map((t) => t.label))
+      starter.value = starter.value.filter((t) => !made.has(t.label))
+      picked.value = picked.value.filter((t) => !made.has(t))
+      Object.assign(form, { label: '', grupo: 'Business', words: '' })
+    } catch (e) {
+      problem.value = errorText(e)
+    } finally {
+      busy.value = false
+    }
+  })
 }
 </script>

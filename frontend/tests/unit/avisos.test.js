@@ -440,6 +440,25 @@ describe('avisos', async () => {
       expect(writes.hidden.has('k')).toBe(false)
     })
 
+    it('another scope forgets what was hidden and saving, and the read a run waited for', async () => {
+      vi.useFakeTimers()
+      const settle = vi.fn()
+      const writes = useTapWrites({ settle, settleMs: 500 })
+      writes.hide('k')
+      writes.pending.add('k')
+      await writes.run(async () => {})
+      writes.reset()
+      expect(writes.hidden.size).toBe(0)
+      expect(writes.pending.size).toBe(0)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(settle).not.toHaveBeenCalled()
+      // the queue still takes writes, and their run reads once after
+      await writes.run(async () => {})
+      await vi.advanceTimersByTimeAsync(500)
+      expect(settle).toHaveBeenCalledTimes(1)
+      vi.useRealTimers()
+    })
+
     it("skips this tab's own realtime echo once and no one else's", () => {
       const id = newRequestId()
       expect(isOwnEcho({ request_id: id })).toBe(true)

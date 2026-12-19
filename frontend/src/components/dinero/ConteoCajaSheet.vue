@@ -164,7 +164,6 @@
           variant="solid"
           :label="difference ? `Dejar en ${fmt(counted || 0)}` : 'Listo'"
           :disabled="!ready"
-          :loading="form.busy"
           data-conteo-guardar
           @click="save()"
         />
@@ -174,7 +173,7 @@
 </template>
 
 <script setup>
-import { computed, reactive, watch } from 'vue'
+import { computed, inject, reactive, watch } from 'vue'
 import { Button } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
 import { errorText, money } from '@/components/bancos/bancos'
@@ -185,6 +184,7 @@ import {
   differenceText,
   kindsFor,
   lastCountText,
+  PAGE_WRITES,
   porExplicarApi,
 } from '@/components/dinero/porExplicar'
 
@@ -192,7 +192,9 @@ const props = defineProps({
   open: { type: Boolean, default: false },
   data: { type: Object, default: null },
 })
-const emit = defineEmits(['update:open', 'done'])
+// saving: the receipt at the tap; done: the books' answer; failed: the receipt goes
+const emit = defineEmits(['update:open', 'saving', 'done', 'failed'])
+const queue = inject(PAGE_WRITES)
 
 const form = reactive({
   cash: '',
@@ -200,7 +202,6 @@ const form = reactive({
   kind: '',
   account: '',
   query: '',
-  busy: false,
   problem: '',
 })
 
@@ -233,17 +234,22 @@ const ready = computed(
     (!difference.value || (form.kind && form.account)),
 )
 
+// a refused save opens the sheet again on what was typed, with the reason
+let reopening = false
+
 watch(
   () => props.open,
   (open) => {
-    if (!open) return
+    if (!open || reopening) {
+      reopening = false
+      return
+    }
     Object.assign(form, {
       cash: cash.value[0]?.account || '',
       counted: '',
       kind: '',
       account: '',
       query: '',
-      busy: false,
       problem: '',
     })
   },
@@ -263,24 +269,37 @@ function pickKind(kind) {
   form.query = ''
 }
 
-async function save() {
-  if (!ready.value || form.busy) return
-  form.busy = true
-  form.problem = ''
-  try {
-    const done = await porExplicarApi('ajustar', {
-      company: props.data.company,
-      caja: form.cash,
-      contado: counted.value,
-      tipo: difference.value ? form.kind : undefined,
-      cuenta: difference.value ? form.account : undefined,
-    })
-    emit('done', { ...done, label: current.value?.label })
-    emit('update:open', false)
-  } catch (e) {
-    form.problem = errorText(e)
-  } finally {
-    form.busy = false
+// The receipt answers at the tap with the count (the books will say it) and the
+// sheet closes; the books follow.
+function save() {
+  if (!ready.value) return
+  const args = {
+    caja: form.cash,
+    contado: counted.value,
+    tipo: difference.value ? form.kind : undefined,
+    cuenta: difference.value ? form.account : undefined,
+    pagina: 0,
   }
+  form.problem = ''
+  const typed = { ...form }
+  emit('saving', {
+    text: current.value
+      ? `Listo: ${current.value.label} queda en ${fmt(counted.value)}.`
+      : 'Listo: conteo guardado.',
+  })
+  emit('update:open', false)
+  return queue.run(
+    async ({ company }) => {
+      try {
+        emit('done', await porExplicarApi('ajustar', { company, ...args }))
+      } catch (e) {
+        emit('failed')
+        Object.assign(form, typed, { problem: errorText(e) })
+        reopening = !props.open
+        emit('update:open', true)
+      }
+    },
+    { settleMs: 0 },
+  )
 }
 </script>

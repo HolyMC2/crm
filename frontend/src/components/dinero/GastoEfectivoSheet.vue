@@ -191,7 +191,6 @@
           variant="solid"
           label="Registrar"
           :disabled="!ready"
-          :loading="form.busy"
           data-gasto-guardar
           @click="save()"
         />
@@ -201,7 +200,7 @@
 </template>
 
 <script setup>
-import { computed, reactive, watch } from 'vue'
+import { computed, inject, reactive, watch } from 'vue'
 import { Button } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
 import EtiquetasPicker from '@/components/dinero/EtiquetasPicker.vue'
@@ -211,6 +210,7 @@ import {
   accountNames,
   accountsFor,
   dayOf,
+  PAGE_WRITES,
   porExplicarApi,
 } from '@/components/dinero/porExplicar'
 import { frequentChips } from '@/components/dinero/tickets'
@@ -219,7 +219,9 @@ const props = defineProps({
   open: { type: Boolean, default: false },
   data: { type: Object, default: null },
 })
-const emit = defineEmits(['update:open', 'done'])
+// saving: the receipt at the tap; done: the books' answer; failed: the receipt goes
+const emit = defineEmits(['update:open', 'saving', 'done', 'failed'])
+const queue = inject(PAGE_WRITES)
 
 const QUICK = 6
 const DAYS = [
@@ -236,7 +238,6 @@ const form = reactive({
   tags: [],
   searching: false,
   query: '',
-  busy: false,
   problem: '',
 })
 
@@ -264,10 +265,16 @@ const ready = computed(
   () => parseAmount(form.amount) > 0 && form.account && form.cash,
 )
 
+// a refused save opens the sheet again on what was typed, with the reason
+let reopening = false
+
 watch(
   () => props.open,
   (open) => {
-    if (!open) return
+    if (!open || reopening) {
+      reopening = false
+      return
+    }
     Object.assign(form, {
       amount: '',
       account: '',
@@ -277,7 +284,6 @@ watch(
       tags: [],
       searching: false,
       query: '',
-      busy: false,
       problem: '',
     })
   },
@@ -302,26 +308,37 @@ function pick(account) {
   form.searching = false
 }
 
-async function save() {
-  if (!ready.value || form.busy) return
-  form.busy = true
-  form.problem = ''
-  try {
-    const done = await porExplicarApi('gaste', {
-      company: props.data.company,
-      monto: parseAmount(form.amount),
-      cuenta: form.account,
-      caja: form.cash,
-      fecha: dayOf(form.day),
-      nota: form.note.trim(),
-      etiquetas: form.tags.length ? form.tags : undefined,
-    })
-    emit('done', done)
-    emit('update:open', false)
-  } catch (e) {
-    form.problem = errorText(e)
-  } finally {
-    form.busy = false
+// The receipt answers at the tap and the sheet closes; the books follow.
+function save() {
+  if (!ready.value) return
+  const amount = parseAmount(form.amount)
+  const args = {
+    monto: amount,
+    cuenta: form.account,
+    caja: form.cash,
+    fecha: dayOf(form.day),
+    nota: form.note.trim(),
+    etiquetas: form.tags.length ? form.tags : undefined,
+    pagina: 0,
   }
+  form.problem = ''
+  const typed = { ...form, tags: [...form.tags] }
+  emit('saving', {
+    text: `Listo: ${money(amount, props.data?.currency)} en efectivo, en tus libros.`,
+  })
+  emit('update:open', false)
+  return queue.run(
+    async ({ company }) => {
+      try {
+        emit('done', await porExplicarApi('gaste', { company, ...args }))
+      } catch (e) {
+        emit('failed')
+        Object.assign(form, typed, { problem: errorText(e) })
+        reopening = !props.open
+        emit('update:open', true)
+      }
+    },
+    { settleMs: 0 },
+  )
 }
 </script>

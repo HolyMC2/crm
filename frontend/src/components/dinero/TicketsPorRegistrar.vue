@@ -120,7 +120,6 @@
               class="min-h-11"
               variant="subtle"
               :label="proposed(item.ticket) ? 'Aprobar' : 'Registrar'"
-              :loading="busy.has(item.ticket.name)"
               :data-ticket-registrar="item.ticket.name"
               @click="book([item.ticket])"
             />
@@ -138,9 +137,8 @@
           ? `Aprobar los ${quick.length}`
           : `Registrar los ${quick.length} con su cuenta`
       "
-      :loading="busy.has('todos')"
       data-tickets-todos
-      @click="book(quick, 'todos')"
+      @click="book(quick)"
     />
 
     <div
@@ -201,18 +199,14 @@
             class="min-h-11 flex-none"
             variant="subtle"
             label="Deshacer"
-            :loading="busy.has(t.name)"
+            :loading="writes.pending.has(t.name) || undoing.has(t.name)"
             @click="undoAlone(t)"
           />
         </li>
       </ul>
     </details>
 
-    <details
-      v-if="tickets.esperando_banco?.length"
-      class="mt-1"
-      data-tickets-banco
-    >
+    <details v-if="esperando.length" class="mt-1" data-tickets-banco>
       <summary
         class="fold-summary press flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm text-ink-gray-7"
       >
@@ -220,12 +214,12 @@
           class="lucide-chevron-right size-4 transition-transform"
           aria-hidden="true"
         />
-        {{ ticketsCount(tickets.esperando_banco.length) }} con tarjeta esperan
-        su cargo del banco
+        {{ ticketsCount(esperando.length) }} con tarjeta esperan su cargo del
+        banco
       </summary>
       <ul class="divide-y divide-outline-gray-1">
         <li
-          v-for="t in tickets.esperando_banco"
+          v-for="t in esperando"
           :key="t.name"
           class="flex items-center justify-between gap-3 py-2 text-sm"
         >
@@ -296,7 +290,7 @@
             class="min-h-11 flex-none"
             variant="subtle"
             label="Pedir factura"
-            :loading="busy.has('f-' + t.name)"
+            :loading="writes.pending.has('f-' + t.name)"
             :data-ticket-pedir-factura="t.name"
             @click="pedirFactura(t)"
           />
@@ -329,13 +323,21 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, reactive, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  inject,
+  reactive,
+  ref,
+  watch,
+} from 'vue'
 import { useRoute } from 'vue-router'
 import { Button } from 'frappe-ui'
 import HechoPorExplicar from '@/components/dinero/HechoPorExplicar.vue'
 import { errorText, money } from '@/components/bancos/bancos'
 import { blobBase64 } from '@/components/captura/scanApi'
 import { prepareImage } from '@/components/ui/imageFiles'
+import { PAGE_WRITES } from '@/components/dinero/porExplicar'
 import {
   WAITING,
   WAITING_BANK,
@@ -370,13 +372,19 @@ const props = defineProps({
   /** {account: label} of every account the page names. */
   names: { type: Object, default: () => ({}) },
 })
-// paint: a write's answer (the whole page); reread: something changed outside the page's data
-const emit = defineEmits(['paint', 'reread'])
+// reread: something changed outside the page's data (the tickets settings)
+const emit = defineEmits(['reread'])
 const route = useRoute()
+// Por explicar's one write queue: a tap answers on screen and its write waits its turn
+const { run, writes, shown, painted } = inject(PAGE_WRITES)
 
 const hechos = reactive([])
 const problems = reactive({})
-const busy = reactive(new Set())
+// a ticket an undo put back, while the page on screen was read before the undo:
+// name → {ticket, at, until} (until: the write generation from which a read has it)
+const back = reactive(new Map())
+// an undone «solo» ticket stays in its list, saving, until the read that moves it
+const undoing = reactive(new Set())
 const offer = ref(null)
 const settingsOpen = ref(false)
 const settingsMounted = ref(false)
@@ -391,8 +399,21 @@ let seq = 0
 
 const tickets = computed(() => props.data?.tickets || null)
 const fmt = (amount) => money(amount, props.data?.currency)
-const waiting = computed(() => tickets.value?.por_registrar || [])
+// what waits, without what a tap took off and with what an undo put back
+const waiting = computed(() => {
+  const listed = (tickets.value?.por_registrar || []).filter((t) =>
+    shown(t.name),
+  )
+  const names = new Set(listed.map((t) => t.name))
+  for (const b of back.values())
+    if (!names.has(b.ticket.name) && painted.value < b.until)
+      listed.splice(Math.min(b.at, listed.length), 0, b.ticket)
+  return listed
+})
 const quick = computed(() => quickOnes(waiting.value))
+const esperando = computed(() =>
+  (tickets.value?.esperando_banco || []).filter((t) => shown(t.name)),
+)
 const porFacturar = computed(() => tickets.value?.facturas?.por_pedir || [])
 const receptor = computed(() => tickets.value?.facturas?.receptor || null)
 // what a tap asked of each store, while the page still lists the ticket
@@ -409,12 +430,13 @@ const solosText = computed(() => {
   const total = solos.value.reduce((s, t) => s + Number(t.total || 0), 0)
   return `${n === 1 ? '1 se registró solo' : `${n} se registraron solos`} esta semana (${fmt(total)})`
 })
+// what waits as the list shows it, so a tap changes the count with the row
 const headline = computed(() => {
-  const r = tickets.value?.resumen || {}
-  if (!r.count)
+  const count = waiting.value.length
+  if (!count)
     return 'Nada por registrar: los tickets de tu correo y tus fotos llegan aquí.'
-  const ready = quickOnes(waiting.value)
-  return `${ticketsCount(r.count)} · ${fmt(r.total)}. ${tapLine(r.count, ready.length, waiting.value.filter(approvable).length)}`
+  const total = waiting.value.reduce((s, t) => s + Number(t.total || 0), 0)
+  return `${ticketsCount(count)} · ${fmt(total)}. ${tapLine(count, quick.value.length, waiting.value.filter(approvable).length)}`
 })
 // each tap's result sits where its ticket was
 const items = computed(() => {
@@ -430,6 +452,16 @@ const items = computed(() => {
 
 watch(settingsOpen, (open) => {
   if (open) settingsMounted.value = true
+})
+
+// A put-back ticket the page lists again, and an undone «solo» the page moved,
+// need nothing more from here.
+watch(tickets, (now) => {
+  const listed = new Set((now?.por_registrar || []).map((t) => t.name))
+  for (const [name, b] of back)
+    if (listed.has(name) || painted.value >= b.until) back.delete(name)
+  const alone = new Set(solos.value.map((t) => t.name))
+  for (const name of undoing) if (!alone.has(name)) undoing.delete(name)
 })
 
 // A bell or a link opens one ticket once: /bancos/por-explicar?ticket=TCK-…
@@ -474,26 +506,54 @@ function indexOf(name) {
   )
 }
 
-function addHecho(kind, t, out, at) {
-  const row = (out?.tickets || []).find((r) => r.ticket === t.name) || {}
-  const ticket = { ...t, cuenta: t.cuenta || row.cuenta }
+// A booked ticket as its store's answer books it: the row it leaves shows this at the tap.
+function booked(t, row = {}) {
+  const cuenta = row.cuenta || t.sugerencia?.cuenta
+  return {
+    ...t,
+    cuenta,
+    caja: t.sugerencia?.caja,
+    nota: cuenta === t.sugerencia?.cuenta ? t.sugerencia?.nota : '',
+  }
+}
+
+function hechoFields(kind, t, row = {}) {
   const lines = []
   if (kind === 'registrado') {
-    const line = doneDetail(ticket, props.names)
+    const line = doneDetail(t, props.names)
     if (line) lines.push(line)
     if (row.already)
       lines.push('Ya estaba registrado: no se registró otra vez.')
   }
-  hechos.push({
+  return {
+    title: doneTitle(kind, t, props.names, fmt),
+    lines,
+    canUndo: !row.already,
+  }
+}
+
+function addHecho(kind, t, out, at, extra = {}) {
+  const row = (out?.tickets || []).find((r) => r.ticket === t.name) || {}
+  const ticket = { ...t, cuenta: t.cuenta || row.cuenta }
+  const entry = {
     key: `ticket-hecho-${++seq}`,
     at,
     ticket: t.name,
-    title: doneTitle(kind, ticket, props.names, fmt),
-    lines,
-    canUndo: !row.already,
+    // the row as it waited, for an undo that puts it back
+    row: extra.row || t,
+    ...hechoFields(kind, ticket, row),
     busy: false,
     problem: '',
-  })
+    pending: false,
+    ...extra,
+  }
+  hechos.push(entry)
+  return hechos[hechos.length - 1]
+}
+
+function dropHecho(entry) {
+  const idx = hechos.indexOf(entry)
+  if (idx >= 0) hechos.splice(idx, 1)
 }
 
 function offerFrom(out) {
@@ -508,113 +568,90 @@ function offerFrom(out) {
     : offer.value
 }
 
-// Rapid taps queue behind the active write and coalesce into one request so
-// bookings never race on DB locks or paint out-of-order page states.
-const pendingBooks = []
-let writing = false
-let writeTail = Promise.resolve()
-
-function enqueueWrite(task) {
-  const run = writeTail.then(task, task)
-  writeTail = run.catch(() => {})
-  return run
-}
-
-function book(list, key = '') {
-  const fresh = list.filter((t) => t?.name && !busy.has(t.name))
-  if (!fresh.length || (key && busy.has(key))) return
-  for (const n of [key, ...fresh.map((t) => t.name)].filter(Boolean))
-    busy.add(n)
-  for (const t of fresh) delete problems[t.name]
-  pendingBooks.push({ list: fresh, key })
-  if (writing) return
-  writing = true
-  enqueueWrite(drainBooks)
-}
-
-async function drainBooks() {
-  try {
-    while (pendingBooks.length) {
-      const batch = pendingBooks.splice(0, pendingBooks.length)
-      const byName = new Map()
-      const keys = []
-      for (const entry of batch) {
-        if (entry.key) keys.push(entry.key)
-        for (const t of entry.list) {
-          if (!byName.has(t.name)) byName.set(t.name, t)
-        }
-      }
-      const list = [...byName.values()]
-      const names = list.map((t) => t.name)
-      const at = Object.fromEntries(names.map((n) => [n, indexOf(n)]))
-      try {
-        const out = await ticketsApi('registrar', {
-          company: props.data.company,
-          tickets: list.map((t) => ({ ticket: t.name })),
-        })
-        emit('paint', out.estado)
-        for (const row of out.tickets || []) {
-          const t = byName.get(row.ticket)
-          if (!t) continue
-          if (row.ok)
-            addHecho(
-              'registrado',
-              {
-                ...t,
-                cuenta: row.cuenta || t.sugerencia?.cuenta,
-                caja: t.sugerencia?.caja,
-                nota:
-                  (row.cuenta || t.sugerencia?.cuenta) === t.sugerencia?.cuenta
-                    ? t.sugerencia?.nota
-                    : '',
-              },
-              out,
-              at[t.name],
-            )
-          else problems[t.name] = row.error
-        }
-        offerFrom(out)
-      } catch (e) {
-        for (const n of names) problems[n] = errorText(e)
-        if (!pendingBooks.length) emit('reread')
-      } finally {
-        for (const n of [...keys, ...names]) busy.delete(n)
-      }
-    }
-  } finally {
-    writing = false
-    if (pendingBooks.length) {
-      writing = true
-      enqueueWrite(drainBooks)
-    }
+// One tap books the tickets with their store's answer: each receipt takes its
+// ticket's place at once (still saving, no undo yet), the write waits its turn
+// in the page's queue, and a refusal brings the ticket back with the reason.
+function book(list) {
+  const fresh = list.filter((t) => t?.name && !writes.pending.has(t.name))
+  if (!fresh.length) return
+  const entries = new Map()
+  for (const t of fresh) {
+    delete problems[t.name]
+    writes.pending.add(t.name)
+    entries.set(
+      t.name,
+      addHecho('registrado', booked(t), null, indexOf(t.name), {
+        pending: true,
+        row: t,
+      }),
+    )
+    writes.hide(t.name)
   }
-}
-
-function pedirFactura(t) {
-  const key = 'f-' + t.name
-  if (busy.has(key)) return
-  busy.add(key)
-  delete problems[key]
-  return enqueueWrite(async () => {
+  return run(async ({ company }) => {
     try {
-      const out = await ticketsApi('pedir_factura', {
-        company: props.data.company,
-        ticket: t.name,
+      const out = await ticketsApi('registrar', {
+        company,
+        tickets: fresh.map((t) => ({ ticket: t.name })),
+        pagina: 0,
       })
-      pedidas[t.name] = out.factura?.mensaje || 'pedida'
-      emit('paint', out.estado)
+      const rows = new Map((out.tickets || []).map((r) => [r.ticket, r]))
+      for (const t of fresh) {
+        const row = rows.get(t.name)
+        const entry = entries.get(t.name)
+        if (row?.ok) {
+          Object.assign(entry, hechoFields('registrado', booked(t, row), row), {
+            pending: false,
+          })
+          writes.leaves(t.name)
+        } else {
+          dropHecho(entry)
+          writes.show(t.name)
+          problems[t.name] = row?.error || 'No se pudo registrar.'
+        }
+      }
+      offerFrom(out)
     } catch (e) {
-      problems[key] = errorText(e)
+      // the read after the run says what the books kept
+      for (const t of fresh) {
+        dropHecho(entries.get(t.name))
+        writes.show(t.name)
+        problems[t.name] = errorText(e)
+      }
     } finally {
-      busy.delete(key)
+      for (const t of fresh) writes.pending.delete(t.name)
     }
   })
 }
 
+function pedirFactura(t) {
+  const key = 'f-' + t.name
+  if (writes.pending.has(key)) return
+  writes.pending.add(key)
+  delete problems[key]
+  return run(async ({ company }) => {
+    try {
+      const out = await ticketsApi('pedir_factura', {
+        company,
+        ticket: t.name,
+        pagina: 0,
+      })
+      pedidas[t.name] = out.factura?.mensaje || 'pedida'
+    } catch (e) {
+      problems[key] = errorText(e)
+    } finally {
+      writes.pending.delete(key)
+    }
+  })
+}
+
+// The ticket sheet saves inside the page's queue: its receipt takes the ticket's place.
 function sheetDone({ kind, ticket, out }) {
-  if (out?.estado) emit('paint', out.estado)
   if (kind === 'nada') return
-  addHecho(kind, ticket, out, indexOf(ticket.name))
+  addHecho(kind, ticket, out, indexOf(ticket.name), {
+    row: waiting.value.find((t) => t.name === ticket.name) || ticket,
+  })
+  writes.hide(ticket.name)
+  writes.leaves(ticket.name)
   if (kind === 'registrado') {
     if (out.solo === true)
       offer.value = {
@@ -626,57 +663,76 @@ function sheetDone({ kind, ticket, out }) {
   }
 }
 
+// «Deshacer» puts the ticket back where it was at once; a refusal brings the
+// receipt back with the reason.
 function undo(h) {
-  if (h.busy) return
-  h.busy = true
+  if (h.busy || h.pending) return
+  const at = h.at
+  dropHecho(h)
   h.problem = ''
-  return enqueueWrite(async () => {
-    try {
-      const out = await ticketsApi('deshacer', {
-        company: props.data.company,
-        tickets: [h.ticket],
-      })
-      const row = out.tickets?.[0]
-      if (row && !row.ok) {
-        h.problem = row.error
-        return
+  writes.show(h.ticket)
+  back.set(h.ticket, { ticket: h.row, at, until: Infinity })
+  // the booking stands: the receipt comes back where it was, with the reason
+  const refuse = (reason) => {
+    back.delete(h.ticket)
+    writes.hide(h.ticket)
+    writes.leaves(h.ticket)
+    h.problem = reason
+    hechos.push(h)
+  }
+  return run(
+    async ({ company }) => {
+      try {
+        const out = await ticketsApi('deshacer', {
+          company,
+          tickets: [h.ticket],
+          pagina: 0,
+        })
+        const row = out.tickets?.[0]
+        if (row && !row.ok) return refuse(row.error)
+        const put = back.get(h.ticket)
+        if (put) put.until = writes.readFrom() + 1
+      } catch (e) {
+        refuse(errorText(e))
       }
-      emit('paint', out.estado)
-      const idx = hechos.indexOf(h)
-      if (idx >= 0) hechos.splice(idx, 1)
-    } catch (e) {
-      h.problem = errorText(e)
-    } finally {
-      h.busy = false
-    }
-  })
+    },
+    { settleMs: 0 },
+  )
 }
 
 function undoAlone(t) {
-  if (busy.has(t.name)) return
-  busy.add(t.name)
-  return enqueueWrite(async () => {
-    try {
-      const out = await ticketsApi('deshacer', {
-        company: props.data.company,
-        tickets: [t.name],
-      })
-      emit('paint', out.estado)
-      const row = out.tickets?.[0]
-      if (row?.tienda_sola)
-        offer.value = {
-          tienda: row.tienda_sola,
-          stop: true,
-          text: `El ticket vuelve a esperar. ¿Dejar de registrar solos los de ${row.tienda_sola}?`,
-          busy: false,
-          problem: '',
+  if (writes.pending.has(t.name) || undoing.has(t.name)) return
+  writes.pending.add(t.name)
+  return run(
+    async ({ company }) => {
+      try {
+        const out = await ticketsApi('deshacer', {
+          company,
+          tickets: [t.name],
+          pagina: 0,
+        })
+        const row = out.tickets?.[0]
+        if (row && !row.ok) {
+          problems[t.name] = row.error
+          return
         }
-    } catch (e) {
-      problems[t.name] = errorText(e)
-    } finally {
-      busy.delete(t.name)
-    }
-  })
+        undoing.add(t.name)
+        if (row?.tienda_sola)
+          offer.value = {
+            tienda: row.tienda_sola,
+            stop: true,
+            text: `El ticket vuelve a esperar. ¿Dejar de registrar solos los de ${row.tienda_sola}?`,
+            busy: false,
+            problem: '',
+          }
+      } catch (e) {
+        problems[t.name] = errorText(e)
+      } finally {
+        writes.pending.delete(t.name)
+      }
+    },
+    { settleMs: 0 },
+  )
 }
 
 function answerOffer() {
@@ -684,14 +740,14 @@ function answerOffer() {
   if (!o || o.busy) return
   o.busy = true
   o.problem = ''
-  return enqueueWrite(async () => {
+  return run(async ({ company }) => {
     try {
-      const out = await ticketsApi('regla', {
-        company: props.data.company,
+      await ticketsApi('regla', {
+        company,
         tienda: o.tienda,
         solo: o.stop ? 0 : 1,
+        pagina: 0,
       })
-      emit('paint', out.estado)
       offer.value = {
         ...o,
         done: true,
@@ -720,12 +776,15 @@ async function photo(event) {
   })
   try {
     const light = await prepareImage(file, { keepPng: false })
-    const out = await ticketsApi('foto', {
-      company: props.data.company,
-      file_name: light.name || file.name || 'ticket.jpg',
-      content_b64: await blobBase64(light),
-    })
-    emit('paint', out.estado)
+    const content = await blobBase64(light)
+    const out = await run(({ company }) =>
+      ticketsApi('foto', {
+        company,
+        file_name: light.name || file.name || 'ticket.jpg',
+        content_b64: content,
+        pagina: 0,
+      }),
+    )
     sheet.ticket = out.ticket
   } catch (e) {
     sheet.problem = errorText(e)

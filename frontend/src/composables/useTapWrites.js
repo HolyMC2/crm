@@ -109,6 +109,15 @@ export function useTapWrites({ settle = null, settleMs = 0 } = {}) {
     for (const [key, at] of hidden) if (at <= from) hidden.delete(key)
   }
 
+  /** Another scope (a company change, the page leaving): nothing hidden or saving, no read waiting; queued writes still run. */
+  function reset() {
+    clearTimeout(timer)
+    timer = null
+    wait = null
+    pending.clear()
+    hidden.clear()
+  }
+
   return {
     pending,
     hidden,
@@ -121,6 +130,7 @@ export function useTapWrites({ settle = null, settleMs = 0 } = {}) {
     show,
     isHidden,
     release,
+    reset,
     requestId: newRequestId,
     isOwnEcho,
     get queued() {

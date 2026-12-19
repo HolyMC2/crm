@@ -558,6 +558,79 @@ describe('bancos', () => {
       expect(host.querySelector('[data-bancos-problem]').textContent).toContain(
         'Ese mes ya está cerrado.',
       )
+      // the sheet is back as it was: the suggestion to tap again, no match
+      expect(host.querySelector('[data-bancos-suggested]')).not.toBeNull()
+      expect(host.querySelector('[data-bancos-matched]')).toBeNull()
+      expect(events).toEqual([])
+    })
+
+    it('shows «Conciliado con» at the tap and reads the movement again behind it', async () => {
+      const answers = []
+      let reads = 0
+      const MATCH = {
+        doctype: 'Payment Entry',
+        name: 'ACC-PAY-2026-00001',
+        word: 'Cobro',
+        party: 'Mercado Pago',
+        amount: 190,
+        readable: true,
+      }
+      state.call.mockImplementation(async (method) => {
+        if (method.endsWith('.movimiento')) {
+          reads++
+          return reads === 1
+            ? detail()
+            : detail({
+                movement: { ...MOVEMENT, remaining: 0 },
+                candidates: [],
+                matches: [MATCH],
+              })
+        }
+        if (method.endsWith('.conciliar'))
+          return new Promise((resolve) => answers.push(resolve))
+      })
+      const events = mount()
+      await flush()
+      host.querySelector('[data-bancos-conciliar-btn]').click()
+      await nextTick()
+      // the chosen payment is the match at once, saving: no undo yet
+      const matched = host.querySelector('[data-bancos-matched]')
+      expect(matched.textContent).toContain('Conciliado con')
+      expect(matched.textContent).toContain('Mercado Pago')
+      expect(matched.textContent).toContain('$190.00')
+      expect(host.querySelector('[data-bancos-suggested]')).toBeNull()
+      expect(host.querySelector('[data-bancos-deshacer]')).toBeNull()
+      expect(reads).toBe(1)
+      answers[0]({
+        ok: true,
+        state: 'conciliado',
+        remaining: 0,
+        matches: [MATCH],
+      })
+      await flush()
+      expect(events).toHaveLength(1)
+      // one read of the movement after the write, behind what is on screen
+      expect(reads).toBe(2)
+      expect(host.querySelector('[data-bancos-deshacer]')).not.toBeNull()
+      expect(host.querySelector('[data-bancos-matched]').textContent).toContain(
+        'Ver cobro',
+      )
+    })
+
+    it('a lost answer puts the sheet back with the reason', async () => {
+      state.call.mockImplementation(async (method) => {
+        if (method.endsWith('.movimiento')) return detail()
+        if (method.endsWith('.conciliar'))
+          throw { messages: ['Traceback (most recent call last): …'] }
+      })
+      const events = mount()
+      await flush()
+      host.querySelector('[data-bancos-conciliar-btn]').click()
+      await flush()
+      expect(host.querySelector('[data-bancos-suggested]')).not.toBeNull()
+      expect(host.querySelector('[data-bancos-problem]').textContent).toContain(
+        'Revisa tu conexión',
+      )
       expect(events).toEqual([])
     })
 
@@ -1710,6 +1783,7 @@ describe('bancosEstados', () => {
     let app, host
     beforeEach(() => {
       state4.call.mockReset()
+      state4.query = {}
       host = document.createElement('div')
       document.body.appendChild(host)
     })
@@ -1759,6 +1833,80 @@ describe('bancosEstados', () => {
       await mount()
       expect(host.querySelector('[data-bancos-subir-estado]')).toBeNull()
       expect(host.querySelector('[data-bancos-como-llega-cuenta]')).toBeNull()
+    })
+
+    it('a run of «Conciliar» taps marks each row at once and reads the hero and the list once after', async () => {
+      const ROW = {
+        name: 'ACC-BTN-2026-00024',
+        title: 'Transferencia recibida',
+        detail: 'Mercado Pago',
+        amount: 190,
+        remaining: 190,
+        currency: 'MXN',
+        date: '2026-04-17',
+        state: 'pendiente',
+      }
+      state4.query = { movimiento: ROW.name }
+      state4.call.mockImplementation(async (method) => {
+        if (method.endsWith('.cuenta')) return { header: header(), can: {} }
+        if (method.endsWith('.movimientos'))
+          return { rows: [ROW], readable: true, vista: 'banco', next: null }
+        if (method.endsWith('.movimiento'))
+          return {
+            movement: ROW,
+            candidates: [
+              {
+                doctype: 'Payment Entry',
+                name: 'ACC-PAY-2026-00001',
+                word: 'Cobro',
+                party: 'Mercado Pago',
+                amount: 190,
+                apply_amount: 190,
+                fingerprint: 'fp-1',
+                reason: 'Mismo importe',
+                suggested: true,
+              },
+            ],
+            invoices: [],
+            drafts: [],
+            matches: [],
+            blocked: [],
+            can: { conciliar: true, deshacer: true, gasto: false },
+            scope: 'near',
+          }
+        if (method.endsWith('.conciliar'))
+          return {
+            ok: true,
+            state: 'conciliado',
+            remaining: 0,
+            matches: [{ word: 'Cobro', party: 'Mercado Pago', amount: 190 }],
+          }
+        return {}
+      })
+      await mount()
+      const tap = await vi.waitFor(
+        () => {
+          const button = document.querySelector('[data-bancos-conciliar-btn]')
+          if (!button) throw new Error('the sheet has not loaded yet')
+          return button
+        },
+        { timeout: 15000, interval: 10 },
+      )
+      const reads = () =>
+        state4.call.mock.calls.filter(
+          ([m]) => m.endsWith('.cuenta') || m.endsWith('.movimientos'),
+        ).length
+      const before = reads()
+      tap.click()
+      await flush()
+      // the row says it at once; the hero and the list wait for the run to end
+      expect(
+        host.querySelector(`[data-bancos-row="${ROW.name}"]`).textContent,
+      ).toContain('Cobro · Mercado Pago')
+      expect(reads()).toBe(before)
+      await vi.waitFor(() => expect(reads()).toBe(before + 2), {
+        timeout: 3000,
+      })
     })
 
     it('sends the picked file to this account and says it arrived', async () => {

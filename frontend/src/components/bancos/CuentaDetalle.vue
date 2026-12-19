@@ -548,12 +548,16 @@ async function openRow(row) {
   const to = await voucherRoute(row.voucher, shellBoot.value)
   if (to) router.push(to)
 }
+// A run of taps in the movement's sheet reads the hero and the list once, after it.
+const refreshAfterTaps = useDebounceFn(() => {
+  loadHeader({ quiet: true })
+  load(0, { quiet: true })
+}, 1200)
 function onChanged(result) {
   // The row reads its new state at once; the hero and the list refresh behind it.
   const row = rows.value.find((r) => r.name === result?.name)
   if (row && result) Object.assign(row, result.row || {})
-  loadHeader()
-  load()
+  refreshAfterTaps()
 }
 
 // A bank line imported, a payment or a sale posted elsewhere shows here
