@@ -204,8 +204,10 @@ const confirmandoDeshacer = ref(false)
 const pendiente = ref(null)
 const problema = ref('')
 
+// Another deposit or another state starts the card over; the same one read
+// again (the page's read after a run of taps) keeps the pick and a refusal.
 watch(
-  () => [props.deposito?.name, props.deposito?.estado],
+  () => `${props.deposito?.name}|${props.deposito?.estado}`,
   () => {
     elegido.value = preseleccion(props.deposito)
     aFavor.value = false

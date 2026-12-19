@@ -5181,7 +5181,7 @@ describe('transferencias', () => {
       expect(lista.desde).toBe(lista.hasta)
     })
 
-    it('three deposit choices answer on their cards at once, save one by one and make one deposits read', async () => {
+    it('three deposit choices answer on their cards at once, save one by one and make one deposits read; a refusal outlives it', async () => {
       state3.query = { ver: 'depositos' }
       const deposito = (n) => ({
         name: `DEP-2026-0000${n}`,
@@ -5221,13 +5221,22 @@ describe('transferencias', () => {
             puede_reglas: true,
           })
         if (method.endsWith('depositos.api.no_es'))
-          return new Promise((resolve) =>
+          return new Promise((resolve, refuse) =>
             answers.push(() =>
-              resolve({
-                ...deposito(Number(args.name.slice(-1))),
-                estado: 'No es de un cliente',
-                puede_decidir: false,
-              }),
+              args.name.endsWith('3')
+                ? refuse(
+                    Object.assign(new Error('ValidationError'), {
+                      exc_type: 'ValidationError',
+                      messages: [
+                        'Este depósito ya se decidió (Aplicado por regla).',
+                      ],
+                    }),
+                  )
+                : resolve({
+                    ...deposito(Number(args.name.slice(-1))),
+                    estado: 'No es de un cliente',
+                    puede_decidir: false,
+                  }),
             ),
           )
         return Promise.reject(new Error(method))
@@ -5261,6 +5270,12 @@ describe('transferencias', () => {
       await new Promise((r) => setTimeout(r, 30))
       expect(count('.no_es')).toBe(3)
       expect(count('depositos.api.lista')).toBe(reads + 1)
+      // the read after the run brings the refused one back as it was: its reason stays
+      const third = host.querySelector('[data-deposito-card="DEP-2026-00003"]')
+      expect(third.querySelector('[role="alert"]').textContent).toContain(
+        'ya se decidió',
+      )
+      expect(third.querySelector('[data-deposito-no-es]')).not.toBeNull()
     })
   })
 
