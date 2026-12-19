@@ -1004,15 +1004,18 @@ function queueCatalog(key, ctx) {
   let url = store.url
   const introText = () =>
     forChannel(renderMessage(intro, { ...values, tienda: url }), 'whatsapp')
-  // the store line only while the switch was on at the tap, as the sheet showed it
-  const closingText = () =>
-    forChannel(
-      renderMessage(closingWithStore(closing, linked && !!url), {
+  // the store line only while the switch was on at the tap, as the sheet showed it;
+  // the bubble at the tap holds its place while the link is being made
+  const closingText = (atTap = false) => {
+    const pending = atTap && !!linkParams
+    return forChannel(
+      renderMessage(closingWithStore(closing, linked && (pending || !!url)), {
         ...values,
-        tienda: url,
+        tienda: url || (pending ? '…' : ''),
       }),
       'whatsapp',
     )
+  }
   const to = ctx.to || ''
   const textArgs = (message) => ({
     reference_doctype: ctx.reference_doctype,
@@ -1055,7 +1058,7 @@ function queueCatalog(key, ctx) {
         ).then((res) => outcomeOf(code, res)),
     })
   }
-  if (closing.trim() || linked) text('closing', closingText())
+  if (closing.trim() || linked) text('closing', closingText(true))
   const bubbles = queueSends(key, drafts, async () => {
     if (linkParams) {
       try {

@@ -206,7 +206,7 @@
             :src="message.attach"
             controls
             preload="none"
-            class="max-w-[60vw] cursor-pointer"
+            class="max-w-full cursor-pointer"
           />
           <!-- A customer's voice note in words (doco_marketing voice_notes). -->
           <p
@@ -298,7 +298,7 @@
       <!-- a send that did not go out: say why here and let the operator act -->
       <div
         v-if="message._failed"
-        class="mt-1 flex flex-wrap items-center gap-x-2 border-t border-outline-gray-2 pt-1 text-xs text-ink-gray-6"
+        class="mt-1 flex flex-wrap items-center gap-x-2 border-t border-outline-gray-1 pt-1 text-xs text-ink-gray-6"
         data-testid="send-failed"
       >
         <!-- the reason takes the line on a phone, the actions go under it -->

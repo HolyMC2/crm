@@ -920,7 +920,15 @@ function stopRecording() {
   _recChunks = []
   _recStream = null
   clearInterval(_recTimer)
-  const stopped = new Promise((res) => (rec.onstop = res))
+  // A recorder whose track ended (a call took the mic, a headset left) has
+  // stopped already: its stop event is gone, and the conversation's sends wait on this.
+  const stopped =
+    rec.state === 'inactive'
+      ? Promise.resolve()
+      : new Promise((res) => {
+          rec.onstop = res
+          rec.onerror = res
+        })
   try {
     if (rec.state !== 'inactive') rec.stop()
   } catch {

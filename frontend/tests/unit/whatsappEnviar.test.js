@@ -806,6 +806,93 @@ describe('a voice note right after another', () => {
       vi.restoreAllMocks()
     }
   })
+
+  it('a recorder that stopped by itself (a call took the mic) still sends its note, and what is typed after it goes out', async () => {
+    const recorders = []
+    class Recorder {
+      static isTypeSupported = (m) => m === 'audio/mp4'
+      constructor() {
+        this.state = 'inactive'
+        recorders.push(this)
+      }
+      start() {
+        this.state = 'recording'
+      }
+      stop() {
+        this.state = 'inactive'
+      }
+    }
+    vi.stubGlobal('MediaRecorder', Recorder)
+    vi.stubGlobal('navigator', {
+      ...globalThis.navigator,
+      onLine: true,
+      mediaDevices: {
+        getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }),
+      },
+    })
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:nota')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({ message: { file_url: '/files/nota.m4a' } }),
+      })),
+    )
+    api.call = vi.fn(async (_, args) => `WA-${args.content_type}`)
+    const root = document.createElement('div')
+    document.body.append(root)
+    const app = createApp({
+      render: () =>
+        h(WhatsAppBox, {
+          doctype: 'CRM Deal',
+          modelValue: { name: 'DEAL-VOZ3', mobile_no: '521555' },
+          whatsapp: reactive({
+            reload: vi.fn(),
+            attach: '',
+            content_type: 'text',
+          }),
+          reply: {},
+        }),
+    })
+    app.config.globalProperties.__ = globalThis.__
+    try {
+      app.mount(root)
+      await flush()
+      root.querySelector('[aria-label="Grabar nota de voz"]').click()
+      await flush()
+      // the track ended: the recorder handed over its last part and stopped alone
+      recorders[0].ondataavailable({ data: new Blob(['a'.repeat(2000)]) })
+      recorders[0].state = 'inactive'
+      recorders[0].onstop?.()
+      ;[...root.querySelectorAll('button')]
+        .find((b) => b.textContent.trim() === 'Enviar')
+        .click()
+      await flush()
+      const box = root.querySelector('textarea')
+      box.value = 'Te la aparto'
+      box.dispatchEvent(new Event('input'))
+      await nextTick()
+      box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+      await flush()
+      expect(api.call).toHaveBeenCalledWith(
+        SEND,
+        expect.objectContaining({
+          attach: '/files/nota.m4a',
+          content_type: 'audio',
+        }),
+      )
+      expect(api.call).toHaveBeenCalledWith(
+        SEND,
+        expect.objectContaining({ message: 'Te la aparto' }),
+      )
+    } finally {
+      app.unmount()
+      root.remove()
+      vi.unstubAllGlobals()
+      vi.restoreAllMocks()
+    }
+  })
 })
 
 describe('the Catálogo sheet', () => {
@@ -960,6 +1047,54 @@ describe('the Catálogo sheet', () => {
     await flush()
     const [, texts] = api.inbox.sendCatalogItems.mock.calls[0]
     expect(texts.closing).toBe('')
+  })
+
+  it('sent from the pick step, the store line holds its place until the link is made', async () => {
+    const name = `DEAL-CAT${++deals}`
+    api.inbox.catalogResults.data = {
+      items: ITEMS,
+      store: { route: '/tienda' },
+    }
+    api.inbox.catalogTemplates.data = [
+      {
+        id: 'con-tienda',
+        title: 'Con tienda',
+        intro: '',
+        caption: '*{{articulo}}*\n{{precio}}',
+        closing: '',
+        store_link: 1,
+      },
+    ]
+    let made
+    api.inbox.catalogStoreLink.mockImplementation(
+      () => new Promise((resolve) => (made = resolve)),
+    )
+    api.inbox.sendCatalogItems.mockResolvedValue({
+      sent: ['BOC-XR'],
+      closing: 'sent',
+    })
+    await mount({
+      reference_doctype: 'CRM Deal',
+      reference_name: name,
+      channel: 'whatsapp',
+      to: '521555',
+    })
+    cards()[0].click()
+    await flush()
+    root.querySelector('[data-testid="catalog-send"]').click()
+    const key = conversationKey('CRM Deal', name)
+    expect(pendingSends(key).map((b) => b.message)).toEqual([
+      '*Bocina iPhone XR*\n$650',
+      'Ve más en la tienda: …',
+    ])
+    await flush()
+    made({ url: 'https://tienda.example/c' })
+    await flush()
+    expect(pendingSends(key)[1].message).toBe(
+      'Ve más en la tienda: https://tienda.example/c',
+    )
+    const [, texts] = api.inbox.sendCatalogItems.mock.calls[0]
+    expect(texts.closing).toBe('Ve más en la tienda: https://tienda.example/c')
   })
 
   it('an unassigned number’s catalog still waits for the send, then closes', async () => {
