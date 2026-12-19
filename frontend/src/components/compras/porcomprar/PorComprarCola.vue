@@ -1080,10 +1080,13 @@ function setLead(block, days) {
   leadTyped[supplier] = Math.max(0, Math.min(365, days))
   saves.later(`lead:${supplier}`, async () => {
     const sent = leadTyped[supplier]
-    const done = await write(
-      `lead:${supplier}`,
-      () => pcApi('lead', { supplier, days: sent }),
-      () => setLead(block, sent),
+    // after the supplier's save in flight, never dropped by its busy key
+    const done = await enqueueSupplier(supplier, () =>
+      write(
+        `lead:${supplier}`,
+        () => pcApi('lead', { supplier, days: sent }),
+        () => setLead(block, sent),
+      ),
     )
     if (gone && !done && problem.value)
       toast.error(

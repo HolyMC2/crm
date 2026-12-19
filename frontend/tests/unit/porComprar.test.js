@@ -1235,6 +1235,49 @@ describe('porComprar', () => {
       )
     })
 
+    it('delivery days left while the last save is still on its way follow it', async () => {
+      vi.useFakeTimers()
+      try {
+        let arrive
+        answer({
+          queue: queue(),
+          lead: (args) =>
+            args.days === 4
+              ? new Promise((resolve) => {
+                  arrive = () => resolve({ supplier: args.supplier })
+                })
+              : { supplier: args.supplier },
+        })
+        mount()
+        await flush()
+        host
+          .querySelector('[data-pc-bloque="SUP-PIX"] [data-pc-entrega]')
+          .click()
+        await flush()
+        const more = () =>
+          host
+            .querySelector(
+              '[data-pc-bloque="SUP-PIX"] [data-pc-entrega-editar]',
+            )
+            .querySelectorAll('button')[1]
+        more().click()
+        await flush()
+        vi.advanceTimersByTime(700)
+        await flush()
+        more().click()
+        await flush()
+        app.unmount()
+        app = null
+        await flush()
+        expect(calls('lead').map(([, args]) => args.days)).toEqual([4])
+        arrive()
+        await flush()
+        expect(calls('lead').map(([, args]) => args.days)).toEqual([4, 5])
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
     it('folded: one header row per supplier with no line on the page, «Agregar N» and the delivery days at hand', async () => {
       answer({ queue: queue() })
       mount()

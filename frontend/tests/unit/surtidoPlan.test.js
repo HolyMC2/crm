@@ -31,7 +31,7 @@ import {
   similarRows,
 } from '@/utils/surtidoShop'
 
-const state = vi.hoisted(() => ({ calls: [], plan: null }))
+const state = vi.hoisted(() => ({ calls: [], plan: null, hold: null }))
 
 vi.mock('@/composables/useCompras', async (importOriginal) => {
   const actual = await importOriginal()
@@ -45,6 +45,7 @@ vi.mock('@/composables/useCompras', async (importOriginal) => {
           id: 'sp-3',
           lines: [{ ...state.plan.lines[0], qty: 3 }],
         }
+      if (method.endsWith('.plan_change') && state.hold) await state.hold
       if (method.endsWith('.plan_change'))
         return {
           ...state.plan,
@@ -181,6 +182,7 @@ describe('surtidoPlan', () => {
     app?.unmount()
     root?.remove()
     state.calls.length = 0
+    state.hold = null
   })
 
   describe('Buy plan page', () => {
@@ -337,6 +339,30 @@ describe('surtidoPlan', () => {
       ])
       // the answer names the chain's next plan; the page that left moves nothing
       expect(replace).not.toHaveBeenCalled()
+    })
+
+    it('leaving while a correction is on its way sends it once, not again', async () => {
+      window.__ = (text, args) =>
+        String(text).replace(/\{(\d+)\}/g, (_, i) => args?.[i] ?? '')
+      state.plan = onePlan()
+      let arrive
+      state.hold = new Promise((resolve) => (arrive = resolve))
+      await mount()
+      vi.useFakeTimers()
+      root.querySelector('button[aria-label="One more"]').click()
+      await vi.advanceTimersByTimeAsync(500)
+      vi.useRealTimers()
+      expect(changes()).toHaveLength(1)
+      app.unmount()
+      app = null
+      arrive()
+      await settle()
+      expect(changes().map(([, args]) => args)).toEqual([
+        {
+          plan: 'sp-1',
+          changes: JSON.stringify([{ op: 'qty', line: 'm:a58', qty: 7 }]),
+        },
+      ])
     })
 
     it('another plan opening sends the last one its + and shows only its own lines', async () => {

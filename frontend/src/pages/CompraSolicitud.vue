@@ -400,7 +400,7 @@ const step = computed(() => {
     return {
       key: 'prepare',
       label: supplier.value ? a.label : __('Choose supplier'),
-      icon: 'lucide-shopping-cart',
+      icon: supplier.value ? 'lucide-shopping-cart' : 'lucide-truck',
       busy: true,
       run: supplier.value ? prepare : focusSupplier,
     }

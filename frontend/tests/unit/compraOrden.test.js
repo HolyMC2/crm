@@ -550,8 +550,6 @@ describe('compraOrdenCambios', () => {
   })
 })
 
-// A purchase order reads its dates like the rest of the shell («jue, 15 oct»),
-// never as raw ISO («entrega 2026-10-15»).
 // Compras' record pages show one record at a time: a late read of the record
 // left never paints over the one open, the request's step says what it waits
 // for, and an online purchase registers for the shop and undoes.
@@ -740,6 +738,8 @@ describe('comprasRegistros', () => {
     expect(root.textContent).toContain('Ordered 0, received 0 of 5 pzas')
     expect(root.textContent).not.toContain('Nos')
     expect(step().textContent.trim()).toBe('Choose supplier')
+    // where the bar leaves room for its icon only, the icon still says supplier
+    expect(step().querySelector('.lucide-truck')).not.toBeNull()
     expect(step().disabled).toBe(false)
     // print waits in the bolt, not beside the step
     expect(root.querySelector('[data-step="print"]')).toBeNull()
@@ -751,6 +751,7 @@ describe('comprasRegistros', () => {
     option.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
     await flush()
     expect(step().textContent.trim()).toBe('Prepare purchase')
+    expect(step().querySelector('.lucide-shopping-cart')).not.toBeNull()
     expect(sent('prepare_from_request')).toHaveLength(0)
   })
 
@@ -880,6 +881,8 @@ describe('comprasRegistros', () => {
   })
 })
 
+// A purchase order reads its dates like the rest of the shell («jue, 15 oct»),
+// never as raw ISO («entrega 2026-10-15»).
 describe('compraOrdenDates', () => {
   const flush = async () => {
     for (let i = 0; i < 6; i++) {

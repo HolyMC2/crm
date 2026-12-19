@@ -698,6 +698,15 @@ function onReturn() {
   if (document.visibilityState !== 'hidden') follow(plan.value?.id)
 }
 
+// What save() is sending: a page leaving mid-send sends only what came after.
+let sending = {}
+let sendingAll = Promise.resolve()
+
+async function sendAll(sent, on) {
+  for (const batch of changesOf(sent))
+    if (!(await correct({ changes: JSON.stringify(batch) }, on))) return
+}
+
 async function save() {
   if (saving.value) {
     saves.later('plan', save)
@@ -705,9 +714,10 @@ async function save() {
   }
   const on = chain
   const sent = { ...edits.value }
-  for (const batch of changesOf(sent)) {
-    if (!(await correct({ changes: JSON.stringify(batch) }, on))) break
-  }
+  sending = sent
+  sendingAll = sendAll(sent, on)
+  await sendingAll
+  if (sending === sent) sending = {}
   if (on !== chain) return
   // what changed while the request ran stays for the next save
   const left = {}
@@ -719,16 +729,17 @@ async function save() {
 
 /** The page leaves or opens another plan: what still waits goes to its own plan, after the correction in flight. */
 async function saveNow() {
-  const sent = { ...edits.value }
+  const left = Object.fromEntries(
+    Object.entries(edits.value).filter(([key, qty]) => sending[key] !== qty),
+  )
   const on = chain
   saves.drop('plan')
   chain = { id: '' }
   edits.value = {}
-  if (!Object.keys(sent).length) return
+  if (!Object.keys(left).length) return
+  await sendingAll
   await inFlight
-  for (const batch of changesOf(sent)) {
-    if (!(await correct({ changes: JSON.stringify(batch) }, on))) break
-  }
+  await sendAll(left, on)
 }
 
 function removeShown() {

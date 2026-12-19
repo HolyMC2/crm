@@ -144,6 +144,7 @@ import {
   valuesOf,
 } from '@/components/compras/proveedorCondiciones'
 import ProveedorCondiciones from '@/components/compras/ProveedorCondiciones.vue'
+import { toast } from 'frappe-ui'
 import { creditText } from '@/components/deudas/deudas'
 
 const credit = (over = {}) => ({
@@ -518,5 +519,33 @@ describe('ProveedorCondiciones', () => {
       { supplier: 'NORTE', lead_days: 4 },
     ])
     expect(root.querySelector('[data-pv-entrega]').textContent).toContain('9')
+  })
+
+  it('days refused after the page left name the supplier and which days', async () => {
+    toast.error.mockClear()
+    state.call.mockImplementation(async (method, args) => {
+      if (method.endsWith('.dias')) throw new Error('Not allowed to change it')
+      return board({ supplier: args.supplier })
+    })
+    app = createApp({
+      render: () =>
+        h(ProveedorCondiciones, {
+          supplier: 'NORTE',
+          supplierTitle: 'Refacciones del Norte',
+        }),
+    })
+    app.config.globalProperties.__ = globalThis.__
+    app.mount(root)
+    await flush()
+    dayMore().click()
+    root.querySelector('[data-pv-cadencia] [aria-label="One day more"]').click()
+    await flush()
+    app.unmount()
+    app = null
+    await flush()
+    expect(toast.error.mock.calls.map(([text]) => text).sort()).toEqual([
+      'The days between lists of Refacciones del Norte were not saved: Not allowed to change it',
+      'The delivery days of Refacciones del Norte were not saved: Not allowed to change it',
+    ])
   })
 })

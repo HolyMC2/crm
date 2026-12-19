@@ -655,6 +655,7 @@ function setDays(which, value) {
   days[which] = value
   // the supplier as tapped: the save goes there whatever shows next
   const supplier = props.supplier
+  const title = props.supplierTitle || supplier
   saves.later(which, async () => {
     try {
       const out = await condicionesApi('dias', {
@@ -663,8 +664,21 @@ function setDays(which, value) {
       })
       if (supplier === props.supplier && !gone) show(out)
     } catch (e) {
-      toast.error(errorText(e))
-      if (supplier === props.supplier && !gone) load()
+      if (supplier === props.supplier && !gone) {
+        toast.error(errorText(e))
+        load()
+        return
+      }
+      // the page shows another supplier or none: name whose days stayed
+      const why = errorText(e)
+      toast.error(
+        which === 'list'
+          ? __('The days between lists of {0} were not saved: {1}', [
+              title,
+              why,
+            ])
+          : __('The delivery days of {0} were not saved: {1}', [title, why]),
+      )
     }
   })
 }
