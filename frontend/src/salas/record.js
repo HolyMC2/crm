@@ -5,11 +5,12 @@ import { inject, provide, toValue } from 'vue'
 
 const SALA_RECORD = Symbol('salaRecord')
 
-/** `doctype` and `name`: strings, refs or getters. */
-export function provideSalaRecord(doctype, name) {
+/** `doctype`, `name` and `title` (what the page's bar reads): strings, refs or getters. */
+export function provideSalaRecord(doctype, name, title = '') {
   provide(SALA_RECORD, {
     doctype: () => String(toValue(doctype) || ''),
     name: () => String(toValue(name) || ''),
+    title: () => String(toValue(title) || ''),
   })
 }
 

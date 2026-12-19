@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick } from 'vue'
-import { createRouter, createWebHistory } from 'vue-router'
+import { RouterView, createRouter, createWebHistory } from 'vue-router'
 import SalaCard from '@/components/salas/SalaCard.vue'
 import SalaDoor from '@/components/salas/SalaDoor.vue'
 import SalaComposer from '@/components/salas/SalaComposer.vue'
 import Sala from '@/pages/Sala.vue'
-import { uploadToRoom } from '@/salas/api'
-import { toast } from 'frappe-ui'
+import { openForRecord, salasApi, uploadToRoom } from '@/salas/api'
+import { scrollWithin } from '@/utils/scrollWithin'
+import { call, toast } from 'frappe-ui'
 import { provideSalaRecord } from '@/salas/record'
+import { refreshSalas } from '@/salas/live'
 import {
   bodyParts,
   firstUnread,
@@ -62,12 +64,18 @@ vi.mock('@/salas/api', () => {
     salasApi,
     uploadToRoom: vi.fn(),
     NEW_ROOM: 'nueva',
-    openForRecord: (doctype, name) =>
+    openForRecord: vi.fn((doctype, name) =>
       salasApi('open_for_record', { doctype, name }),
+    ),
     failedWith: (error, kind) =>
       new RegExp(kind).test(String(error?.exc_type || '')),
   }
 })
+
+vi.mock('@/utils/scrollWithin', async (importOriginal) => ({
+  ...(await importOriginal()),
+  scrollWithin: vi.fn(() => false),
+}))
 
 vi.mock('@/components/assistant/AssistantMic.vue', () => ({
   default: { render: () => null },
@@ -482,8 +490,15 @@ describe('salasSurface', () => {
       await nextTick()
     }
 
+    const shownBy = () =>
+      scrollWithin.mock.calls.map(([el, options]) => [
+        el.getAttribute('data-testid'),
+        options.block,
+      ])
+
     beforeEach(() => {
       toast.error.mockClear()
+      scrollWithin.mockClear()
       uploadToRoom.mockReset()
       globalThis.URL.createObjectURL = vi.fn(() => 'blob:local')
       globalThis.URL.revokeObjectURL = vi.fn()
@@ -601,21 +616,30 @@ describe('salasSurface', () => {
       expect(posts()).toHaveLength(3)
     })
 
-    it('says why a refused message did not go, and «Editar» puts it back in the box', async () => {
+    it('says why a refused message did not go, in view, and «Editar» puts it back in the box once the room is open', async () => {
       answers.post = refused(
         417,
         'ValidationError',
         'Esta sala está archivada. Ábrela de nuevo desde su registro para escribir.',
       )
       await openRoom()
+      // archived meanwhile: the read after the refusal says so
+      answers.read = roomRead('Archived')
       await write('Ya la pegué')
       await vi.waitFor(() =>
-        expect($('[data-testid="sala-not-sent"]')).toBeTruthy(),
+        expect($('[data-testid="sala-archived"]')).toBeTruthy(),
       )
       expect(posts()).toHaveLength(1)
       expect($('[data-testid="sala-not-sent"]').textContent).toContain(
         'No se mandó: Esta sala está archivada.',
       )
+      expect(shownBy()).toContainEqual(['sala-not-sent', 'nearest'])
+      // no box to go back to while the room is archived
+      expect($('[data-testid="sala-not-sent-action"]')).toBeNull()
+      answers.open_for_record = { room: 'SALA-1' }
+      answers.read = roomRead('Open')
+      $('[data-testid="sala-archived"] button').click()
+      await nextTick()
       const action = $('[data-testid="sala-not-sent-action"]')
       expect(action.textContent.trim()).toBe('Editar')
       action.click()
@@ -683,7 +707,7 @@ describe('salasSurface', () => {
         expect($('[data-testid="sala-card-answer"] .lucide-check')).toBeTruthy()
       })
 
-      it('brings its buttons back with the reason when the tap is refused', async () => {
+      it('brings its buttons back with the reason in view when the tap is refused', async () => {
         answers.card_action = refused(
           403,
           'PermissionError',
@@ -698,6 +722,10 @@ describe('salasSurface', () => {
         )
         expect(buttons()).toEqual(['Voy', 'Hecho'])
         expect($('[data-testid="sala-card-answer"]')).toBeNull()
+        expect(scrollWithin).toHaveBeenCalledWith(
+          $('[data-message="C1"] [data-testid="sala-card-error"]'),
+          { block: 'nearest' },
+        )
       })
     })
 
@@ -715,6 +743,36 @@ describe('salasSurface', () => {
       await vi.waitFor(() => expect(reads()).toHaveLength(2))
       expect($('[data-testid="sala-archived"]')).toBeNull()
       expect($('[data-message="M0"]')).toBeTruthy()
+    })
+
+    it('keeps a thread read to its end at its end when «Abrir de nuevo» brings the taller box', async () => {
+      await openRoom(roomRead('Archived'))
+      const thread = $('[data-testid="sala-thread"]')
+      let top = 500
+      Object.defineProperties(thread, {
+        scrollHeight: { configurable: true, get: () => 1000 },
+        // the composer takes more of the screen than the archived strip
+        clientHeight: {
+          configurable: true,
+          get: () => ($('[data-testid="sala-composer"]') ? 300 : 500),
+        },
+        scrollTop: {
+          configurable: true,
+          get: () => top,
+          set(value) {
+            top = value
+          },
+        },
+      })
+      thread.scrollTo = ({ top: to }) =>
+        (top = Math.min(to, thread.scrollHeight - thread.clientHeight))
+      answers.open_for_record = { room: 'SALA-1' }
+      answers.read = roomRead('Open')
+      $('[data-testid="sala-archived"] button').click()
+      await vi.waitFor(() => expect(reads()).toHaveLength(2))
+      await wait()
+      expect(top).toBe(700)
+      expect($('[data-testid="sala-new-below"]')).toBeNull()
     })
 
     it('shows the room archived again with the reason when the reopen is refused', async () => {
@@ -768,6 +826,71 @@ describe('salasSurface', () => {
       )
       expect(root.textContent).toContain('Ir a mis salas')
       expect(reads()).toEqual([])
+    })
+
+    it('opens a record’s room on the one call its door made, the page arriving after the answer', async () => {
+      const real = await vi.importActual('@/salas/api')
+      openForRecord.mockImplementation(real.openForRecord)
+      call.mockImplementation((method, args) =>
+        salasApi(method.replace('crm.api.salas.', ''), args),
+      )
+      try {
+        // where the shop has rooms on, as the rooms' status reads it
+        answers.status = { enabled: true, doctypes: ['Repair Order'] }
+        await refreshSalas()
+        answers.for_record = { enabled: true, rooms: [], can_open: true }
+        answers.open_for_record = { room: 'SALA-1' }
+        const read = deferred()
+        answers.read = () => read.promise
+        const page = deferred()
+        const Orden = defineComponent({
+          setup() {
+            provideSalaRecord('Repair Order', 'RO-1', 'iPhone 14 de Ana')
+            return () => h(SalaDoor)
+          },
+        })
+        router = createRouter({
+          history: createWebHistory('/crm'),
+          routes: [
+            { path: '/ordenes/:name', component: Orden },
+            { path: '/salas', component: { render: () => null } },
+            // the room page's chunk comes after the server's answer
+            { path: '/salas/:name', component: () => page.promise },
+          ],
+        })
+        router.push('/ordenes/RO-1')
+        await router.isReady()
+        root = document.createElement('div')
+        document.body.appendChild(root)
+        app = createApp(RouterView)
+        app.use(router)
+        app.mount(root)
+        await vi.waitFor(() =>
+          expect($('[data-testid="sala-door"]')).toBeTruthy(),
+        )
+        $('[data-testid="sala-door"]').click()
+        await vi.waitFor(() =>
+          expect(calls.filter((c) => c[0] === 'open_for_record')).toHaveLength(
+            1,
+          ),
+        )
+        await wait()
+        page.resolve(Sala)
+        await vi.waitFor(() =>
+          expect(router.currentRoute.value.path).toBe('/salas/SALA-1'),
+        )
+        expect(calls.filter((c) => c[0] === 'open_for_record')).toHaveLength(1)
+        // the bar reads the record until the room's own title comes
+        expect(root.textContent).toContain('iPhone 14 de Ana')
+        read.resolve(roomRead())
+        await vi.waitFor(() => expect($('[data-message="M0"]')).toBeTruthy())
+        expect(root.textContent).not.toContain('iPhone 14 de Ana')
+      } finally {
+        openForRecord.mockImplementation((doctype, name) =>
+          salasApi('open_for_record', { doctype, name }),
+        )
+        call.mockReset()
+      }
     })
   })
 })

@@ -506,7 +506,7 @@ const doctype = computed(
 )
 const name = computed(() => String(route.params.name || ''))
 // The record island's room door (crm.salas) reads which record this is.
-provideSalaRecord(doctype, name)
+provideSalaRecord(doctype, name, () => view.value?.title)
 
 const root = ref(null)
 const profile = ref(null)

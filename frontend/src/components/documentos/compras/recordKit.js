@@ -56,7 +56,7 @@ export function useRecordKit(
 
   const recordName = computed(() => String(name?.() || ''))
   // The record island's room door (crm.salas) reads which record this is.
-  provideSalaRecord(doctype, recordName)
+  provideSalaRecord(doctype, recordName, () => who.value)
   const entry = computed(() => profileFor(doctype))
   const kind = kindLabel(doctype) || doctype
   const noun = feminineNoun(kind)

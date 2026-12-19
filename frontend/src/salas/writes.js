@@ -55,7 +55,8 @@ export function askedAnswer(button, value, members = []) {
  * header()      the room as read ({ status, record, members… }), or null
  * messages      the thread as read (a ref)
  * merge(list)   put the server's messages in the thread
- * readAgain()   read the room's newest page again (a promise)
+ * readAgain()   read the room's newest page again (a promise that never
+ *               rejects: a read that fails leaves the thread as it was)
  */
 export function useSalaWrites({ room, header, messages, merge, readAgain }) {
   const writes = useTapWrites()
@@ -151,6 +152,8 @@ export function useSalaWrites({ room, header, messages, merge, readAgain }) {
       }
       return item.uploaded.name
     })
+    // Promise.all in the task meets each failure; this only keeps one that
+    // fails before the task runs from reading as unhandled.
     uploads.forEach((upload) => upload.catch(() => {}))
     return queue(async () => {
       try {
@@ -182,17 +185,16 @@ export function useSalaWrites({ room, header, messages, merge, readAgain }) {
         message.state = 'failed'
         message.lost = lost
         message.error = lost ? '' : errorText(error, NOT_SENT)
+        // A refusal may come from the room itself (archived): one read after
+        // the run shows it, with «Abrir de nuevo».
+        if (!lost) owed = true
       }
     })
   }
 
   /** The room, read again, holds the message the tap sent (the server kept it and its answer was lost). */
   async function inThread(message) {
-    try {
-      await readAgain()
-    } catch {
-      return false
-    }
+    await readAgain()
     if (!isKnown(message.client_id)) return false
     outbox.value = outbox.value.filter((m) => m !== message)
     return true
@@ -275,12 +277,8 @@ export function useSalaWrites({ room, header, messages, merge, readAgain }) {
         let reason = errorText(error, NOT_DONE)
         if (answerLost(error)) {
           // The answer was lost, not the tap: the room says whether it went.
-          try {
-            await readAgain()
-            if ((cardOf(key)?.answer?.at || '') !== before) reason = ''
-          } catch {
-            reason = NOT_DONE
-          }
+          await readAgain()
+          if ((cardOf(key)?.answer?.at || '') !== before) reason = ''
         }
         if (reason) cardErrors[key] = reason
       } finally {
@@ -307,12 +305,8 @@ export function useSalaWrites({ room, header, messages, merge, readAgain }) {
       } catch (error) {
         let open = false
         if (answerLost(error)) {
-          try {
-            await readAgain()
-            open = header()?.status === 'Open'
-          } catch {
-            open = false
-          }
+          await readAgain()
+          open = header()?.status === 'Open'
         }
         if (!open) toast.error(errorText(error, 'No se pudo abrir de nuevo.'))
       } finally {
@@ -349,8 +343,5 @@ export function useSalaWrites({ room, header, messages, merge, readAgain }) {
     reopening,
     changed,
     reset,
-    get busy() {
-      return writes.queued > 0
-    },
   }
 }

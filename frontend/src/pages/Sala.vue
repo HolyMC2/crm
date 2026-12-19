@@ -11,10 +11,9 @@
       v-if="phone"
       :back="backTo"
       back-label="Salas"
-      :title="room?.title || 'Sala'"
+      :title="title"
       :context="room?.record?.kind || ''"
       :stack="false"
-      :loading="loading"
     >
       <template #actions>
         <component
@@ -73,7 +72,7 @@
           room.record.kind
         }}</span>
         <h1 class="title-face truncate text-2xl font-semibold text-ink-gray-9">
-          {{ room?.title || 'Sala' }}
+          {{ title }}
         </h1>
       </span>
       <component
@@ -169,6 +168,7 @@
               :first="row.first"
               :last="row.last"
               :card-error="writes.cardErrors[row.message.name] || ''"
+              :editable="!archived"
               :members="room?.members || []"
               @view="view"
               @card="writes.answerCard"
@@ -208,7 +208,7 @@
           variant="solid"
           class="min-h-11"
           label="Abrir de nuevo"
-          @click="writes.reopen()"
+          @click="reopen"
         />
       </div>
       <SalaComposer
@@ -269,6 +269,7 @@ import { firstUnread, threadRows } from '@/salas/text'
 import { dayLabel } from '@/salas/when'
 import { useSalaWrites } from '@/salas/writes'
 import { errorText } from '@/utils/errorText'
+import { scrollWithin } from '@/utils/scrollWithin'
 
 const SalaMembersSheet = defineAsyncComponent(
   () => import('@/components/salas/SalaMembersSheet.vue'),
@@ -294,6 +295,8 @@ const membersWanted = ref(false)
 const viewer = reactive({ open: false, index: 0, items: [] })
 const scroller = ref(null)
 const composer = ref(null)
+// The record's title its door sent, for the bar until the room's own arrives.
+const arriving = ref('')
 
 watch(membersOpen, (open) => {
   if (open) membersWanted.value = true
@@ -322,6 +325,7 @@ const rows = computed(() =>
 const archived = computed(
   () => !!room.value && room.value.status !== 'Open' && !writes.reopening(),
 )
+const title = computed(() => room.value?.title || arriving.value || 'Sala')
 // Everyone in the room, the people from outside too.
 const people = computed(
   () => (room.value?.members.length || 0) + (room.value?.outside?.length || 0),
@@ -388,6 +392,7 @@ function markRead() {
 
 let seq = 0
 async function load() {
+  arriving.value = String(window.history.state?.titulo || '')
   if (name.value === NEW_ROOM) return start()
   const mine = ++seq
   loading.value = true
@@ -428,11 +433,12 @@ async function start() {
     return
   }
   try {
-    const out = await openForRecord(doctype, record)
+    const out = await openForRecord(doctype, record, { take: true })
     if (mine !== seq) return
     router.replace({
       path: `/salas/${encodeURIComponent(out.room)}`,
       query: route.query.de ? { de: route.query.de } : {},
+      state: { titulo: arriving.value },
     })
   } catch (error) {
     if (mine !== seq) return
@@ -493,14 +499,42 @@ function send(draft) {
   toBottom()
 }
 
-// A message that did not go grows a line under it: keep it in view.
+// «Abrir de nuevo»: the composer takes the strip's place; a thread read to
+// its end stays at its end.
+function reopen() {
+  const stick = nearBottom()
+  writes.reopen()
+  if (stick) toBottom()
+}
+
+// A tap that did not go says why under its row (a card's buttons back, a
+// message «No se mandó»): the thread moves just enough to show that line.
+let said = new Set()
 watch(
-  () => writes.outbox.value.map((m) => m.state).join(),
-  () => {
-    if (nearBottom()) toBottom()
+  () => [
+    ...Object.keys(writes.cardErrors).map((key) => [key, 'sala-card-error']),
+    ...writes.outbox.value
+      .filter((m) => m.state === 'failed')
+      .map((m) => [m.name, 'sala-not-sent']),
+  ],
+  (lines) => {
+    const now = new Set()
+    for (const [key, testid] of lines) {
+      now.add(`${key} ${testid}`)
+      if (!said.has(`${key} ${testid}`)) reveal(key, testid)
+    }
+    said = now
   },
   { flush: 'post' },
 )
+
+function reveal(key, testid) {
+  const row = [
+    ...(scroller.value?.querySelectorAll('[data-message]') || []),
+  ].find((el) => el.dataset.message === key)
+  const why = row?.querySelector(`[data-testid="${testid}"]`)
+  if (why) scrollWithin(why, { block: 'nearest' })
+}
 
 // «Editar» on a refused message: its words and files go back to the box.
 function edit(message) {

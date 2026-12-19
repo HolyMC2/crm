@@ -9,7 +9,8 @@
        sent outside says under it what became of it for each person. A message
        still on its way says «Enviando…» where its hour goes; one that did not
        go says so, with «Reintentar» when its answer was lost or the server's
-       reason and «Editar» when it was refused. -->
+       reason and «Editar» when it was refused (while the room takes
+       messages). -->
   <div
     class="flex flex-col"
     :class="[
@@ -132,6 +133,7 @@
         message.error ? `No se mandó: ${message.error}` : 'No se mandó'
       }}</span>
       <button
+        v-if="message.lost || editable"
         type="button"
         class="press min-h-11 flex-none rounded-full px-3 text-sm font-medium text-ink-gray-8"
         data-testid="sala-not-sent-action"
@@ -175,6 +177,8 @@ const props = defineProps({
   last: { type: Boolean, default: true },
   /** Why the last tap on this card's button did not go, or ''. */
   cardError: { type: String, default: '' },
+  /** Whether a refused message's «Editar» has a box to go back to (not while the room is archived). */
+  editable: { type: Boolean, default: true },
   /** The room's people, for a card button that passes the work on. */
   members: { type: Array, default: () => [] },
 })

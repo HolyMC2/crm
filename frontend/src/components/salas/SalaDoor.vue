@@ -95,6 +95,8 @@ function go(room, query = {}) {
     .push({
       path: `/salas/${encodeURIComponent(room)}`,
       query: { ...query, de: route.fullPath },
+      // the room page's bar reads the record until the room's own title comes
+      state: { titulo: record?.title?.() || '' },
     })
     .finally(() => (going.value = false))
 }
