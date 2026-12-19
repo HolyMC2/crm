@@ -4,6 +4,7 @@ import { activityLabel, activityState } from '@/utils/activityState'
 
 const h = vi.hoisted(() => ({
   requests: [],
+  resources: {},
   activityRows: [],
   handlers: {},
   addon: null,
@@ -78,7 +79,7 @@ vi.mock('frappe-ui', async () => {
         return Promise.resolve()
       }
       if (options.auto) request(options.params)
-      return reactive({
+      const resource = reactive({
         data:
           options.url === 'crm.api.activities.get_activities'
             ? options.transform([h.activityRows, [], [], [], []])
@@ -88,6 +89,8 @@ vi.mock('frappe-ui', async () => {
         reload: request,
         submit: request,
       })
+      h.resources[options.url] = { options, resource }
+      return resource
     },
   }
 })
@@ -285,6 +288,7 @@ describe('activitiesStandalone', () => {
 
   beforeEach(() => {
     h.requests = []
+    h.resources = {}
     h.activityRows = []
     h.handlers = {}
     h.addon.value = false
@@ -379,6 +383,45 @@ describe('activitiesStandalone', () => {
       expect(
         h.requests.some((r) => r.url.startsWith('crm.api.whatsapp.')),
       ).toBe(false)
+    })
+
+    it('a WhatsApp read again keeps the rows that did not change, so only a new or changed message renders', async () => {
+      await mountActivities(false, true, 'WhatsApp')
+      const { options, resource } =
+        h.resources['crm.api.whatsapp.get_whatsapp_messages']
+      const read = (status) => [
+        {
+          name: 'WA-1',
+          type: 'Incoming',
+          message: '¿Tienen la bocina?',
+          status: '',
+          creation: '2026-12-19 10:00:00',
+        },
+        {
+          name: 'WA-2',
+          type: 'Outgoing',
+          message: 'Sí, en $650',
+          status,
+          creation: '2026-12-19 10:01:00',
+        },
+      ]
+      resource.data = options.transform(read('sent'))
+      const [asked, answer] = resource.data
+      // the realtime echo of a status change and of a new message
+      resource.data = options.transform([
+        ...read('read'),
+        {
+          name: 'WA-3',
+          type: 'Outgoing',
+          message: 'Te la aparto',
+          status: 'sent',
+          creation: '2026-12-19 10:02:00',
+        },
+      ])
+      expect(resource.data.map((r) => r.name)).toEqual(['WA-1', 'WA-2', 'WA-3'])
+      expect(resource.data[0]).toBe(asked)
+      expect(resource.data[1]).not.toBe(answer)
+      expect(resource.data[1].status).toBe('read')
     })
 
     it('API WhatsApp never shows the manual composer', async () => {

@@ -304,27 +304,28 @@
         <!-- the reason takes the line on a phone, the actions go under it -->
         <span class="min-w-0 flex-1 basis-56">
           <span class="font-semibold text-ink-red-6">{{
-            __('Not sent', null, 'Bandeja')
+            __('Not sent.')
           }}</span>
           {{ message._reason }}
         </span>
-        <span class="ml-auto flex gap-x-2">
-          <button
-            type="button"
-            class="font-semibold text-ink-gray-8 underline"
+        <span class="-mr-1.5 ml-auto flex">
+          <Button
+            v-if="!message._final"
+            variant="ghost"
+            size="sm"
             @mousedown.prevent
             @click="emit('retry')"
           >
             {{ __('Retry') }}
-          </button>
-          <button
-            type="button"
-            class="underline"
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
             @mousedown.prevent
             @click="emit(editable ? 'edit' : 'discard')"
           >
             {{ editable ? __('Edit') : __('Remove', null, 'Bandeja') }}
-          </button>
+          </Button>
         </span>
       </div>
       <div
@@ -388,6 +389,7 @@ import CheckIcon from '@/components/Icons/CheckIcon.vue'
 import DoubleCheckIcon from '@/components/Icons/DoubleCheckIcon.vue'
 import DocumentIcon from '@/components/Icons/DocumentIcon.vue'
 import ReactIcon from '@/components/Icons/ReactIcon.vue'
+import { Button } from '@/components/ui'
 import { formatDateTime, formatTimestampFull, sanitizeHTML } from '@/utils'
 import { scrollWithin } from '@/utils/scrollWithin'
 import { archivosHref } from '@/composables/useArchivos'
@@ -494,7 +496,7 @@ const messageOptions = computed(() => {
   const message = props.message
   const options = [
     {
-      label: 'Reply',
+      label: __('Reply'),
       onClick: () =>
         emit('reply', {
           ...message,

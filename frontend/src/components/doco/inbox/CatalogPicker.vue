@@ -967,16 +967,24 @@ const SKIP_REASONS = {
   no_target: () => __('This conversation has no one to send it to.'),
   send_failed: () => __('WhatsApp did not accept it.'),
 }
+// Sending again would only fail again: the bubble offers no «Reintentar».
+const FINAL_REASONS = new Set(['not_found', 'no_target'])
+function skipOutcome(code) {
+  return {
+    reason: SKIP_REASONS[code]?.() || '',
+    final: FINAL_REASONS.has(code),
+  }
+}
 function outcomeOf(piece, res) {
   if (piece === 'intro' || piece === 'closing') {
     const state = res?.[piece] || ''
     if (state === 'sent') return { ok: true }
     // the closing goes only after a card went out
-    return state ? { reason: SKIP_REASONS[state]?.() || '' } : { drop: true }
+    return state ? skipOutcome(state) : { drop: true }
   }
   if ((res?.sent || []).includes(piece)) return { ok: true }
   const skipped = (res?.skipped || []).find((s) => s.item_code === piece)
-  return { reason: SKIP_REASONS[skipped?.reason]?.() || '' }
+  return skipOutcome(skipped?.reason)
 }
 
 // One bubble per card (and per text before and after) in the thread now; the
@@ -996,9 +1004,10 @@ function queueCatalog(key, ctx) {
   let url = store.url
   const introText = () =>
     forChannel(renderMessage(intro, { ...values, tienda: url }), 'whatsapp')
+  // the store line only while the switch was on at the tap, as the sheet showed it
   const closingText = () =>
     forChannel(
-      renderMessage(closingWithStore(closing, !!url), {
+      renderMessage(closingWithStore(closing, linked && !!url), {
         ...values,
         tienda: url,
       }),

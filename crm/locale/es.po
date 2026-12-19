@@ -62691,11 +62691,6 @@ msgstr "{0} volvió a escribir."
 
 #: frontend/src/components/Activities/WhatsAppBubble.vue
 msgctxt "Bandeja"
-msgid "Not sent"
-msgstr "No se envió"
-
-#: frontend/src/components/Activities/WhatsAppBubble.vue
-msgctxt "Bandeja"
 msgid "Remove"
 msgstr "Quitar"
 

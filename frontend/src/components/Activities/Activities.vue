@@ -704,6 +704,7 @@ import {
   onThreadRead,
   pendingSends,
   retrySend,
+  threadReadFailed,
   threadSeen,
 } from '@/composables/threadSends'
 import LoadingIndicator from '@/components/Icons/LoadingIndicator.vue'
@@ -1040,6 +1041,7 @@ const whatsappMessages = createResource({
   // next own-send scroll).
   onError: () => {
     readsAsked.shift()
+    threadReadFailed(sendKey.value)
     threadLoaded()
     _waSuppressScroll = false
   },

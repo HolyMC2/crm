@@ -872,9 +872,11 @@ async function startRecording() {
     toast.error(__('Permiso de micrófono denegado'))
     return
   }
-  _recChunks = []
+  // this recording's own parts: a recorder still stopping never writes into the next
+  const chunks = []
+  _recChunks = chunks
   _rec = new MediaRecorder(_recStream, { mimeType: recMime })
-  _rec.ondataavailable = (e) => e.data.size && _recChunks.push(e.data)
+  _rec.ondataavailable = (e) => e.data.size && chunks.push(e.data)
   _rec.start(1000)
   recording.value = true
   recSecs.value = 0
@@ -908,10 +910,15 @@ function cancelRecording() {
 }
 
 // The recording, once the recorder has handed over its last part (or null for an
-// accidental tap). The bar leaves at once.
+// accidental tap). The bar leaves at once, and the mic is free for the next one:
+// this recording keeps its own parts and stream.
 function stopRecording() {
   const rec = _rec
+  const chunks = _recChunks
+  const stream = _recStream
   _rec = null
+  _recChunks = []
+  _recStream = null
   clearInterval(_recTimer)
   const stopped = new Promise((res) => (rec.onstop = res))
   try {
@@ -921,9 +928,8 @@ function stopRecording() {
   }
   recording.value = false
   return stopped.then(() => {
-    _teardownRec()
-    const blob = new Blob(_recChunks, { type: recMime.split(';')[0] })
-    _recChunks = []
+    stream?.getTracks().forEach((t) => t.stop())
+    const blob = new Blob(chunks, { type: recMime.split(';')[0] })
     return blob.size < 1000 ? null : blob // accidental tap — nothing worth sending
   })
 }

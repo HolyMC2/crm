@@ -186,6 +186,7 @@ import {
   queueSends,
   retrySend,
   sendMessage,
+  threadReadFailed,
   threadSeen,
 } from '@/composables/threadSends'
 import WhatsAppArea from '@/components/Activities/WhatsAppArea.vue'
@@ -332,6 +333,80 @@ describe('the sends of a conversation', () => {
     expect(pendingSends(key)).toEqual([])
   })
 
+  it('let a message said lost leave when a later read shows it went out after all', async () => {
+    const key = newKey()
+    api.call = vi.fn(async () => {
+      throw new TypeError('Failed to fetch')
+    })
+    const [late] = queueSends(key, text('Paso a las 6'), async () => [
+      await sendMessage({}),
+    ])
+    await flush()
+    threadSeen(key, [], Date.now() + 1000)
+    expect(late).toMatchObject({ _failed: true, _reason: 'No connection' })
+    // the realtime echo of the message that did reach the customer
+    threadSeen(key, [row('WA-7', 'Paso a las 6')], Date.now() + 2000)
+    expect(pendingSends(key)).toEqual([])
+  })
+
+  it('ask again when the read after a lost answer failed too, waiting longer each time', async () => {
+    vi.useFakeTimers()
+    try {
+      const key = newKey()
+      const read = vi.fn()
+      const stop = onThreadRead(key, read)
+      api.call = vi.fn(async () => {
+        throw new TypeError('Failed to fetch')
+      })
+      const [lost] = queueSends(key, text('¿La recoges hoy?'), async () => [
+        await sendMessage({}),
+      ])
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(read).toHaveBeenCalledTimes(1)
+      threadReadFailed(key)
+      threadReadFailed(key) // one read waiting, however many fail
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(read).toHaveBeenCalledTimes(2)
+      threadReadFailed(key)
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(read).toHaveBeenCalledTimes(2)
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(read).toHaveBeenCalledTimes(3)
+      // offline: the next read waits for the connection
+      vi.stubGlobal('navigator', { ...globalThis.navigator, onLine: false })
+      threadReadFailed(key)
+      await vi.advanceTimersByTimeAsync(60000)
+      expect(read).toHaveBeenCalledTimes(3)
+      window.dispatchEvent(new Event('online'))
+      expect(read).toHaveBeenCalledTimes(4)
+      threadSeen(key, [], Date.now())
+      expect(lost).toMatchObject({ _failed: true, _reason: 'No connection' })
+      // said: nothing more to ask
+      threadReadFailed(key)
+      window.dispatchEvent(new Event('online'))
+      await vi.advanceTimersByTimeAsync(60000)
+      expect(read).toHaveBeenCalledTimes(4)
+      stop()
+    } finally {
+      vi.unstubAllGlobals()
+      vi.useRealTimers()
+    }
+  })
+
+  it('offer no «Reintentar» for a refusal that sending again cannot change', async () => {
+    const key = newKey()
+    const send = vi.fn(async () => [
+      { reason: 'It is no longer in the catalog.', final: true },
+    ])
+    const [card] = queueSends(key, text('*Funda*'), send)
+    await flush()
+    expect(card).toMatchObject({ _failed: true, _final: true })
+    retrySend(card)
+    await flush()
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(card._failed).toBe(true)
+  })
+
   it('read the thread once when no echo came after the answer', async () => {
     vi.useFakeTimers()
     try {
@@ -437,6 +512,29 @@ describe('the thread', () => {
     await flush()
     expect(api.call).toHaveBeenCalledTimes(1)
     expect(root.querySelector('[data-testid="send-failed"]')).toBeNull()
+  })
+
+  it('a card the catalog no longer has offers only «Remove»', async () => {
+    const key = newKey()
+    queueSends(
+      key,
+      [
+        {
+          message: '*Funda*',
+          attach: '/files/funda.jpg',
+          content_type: 'image',
+        },
+      ],
+      async () => [{ reason: 'It is no longer in the catalog.', final: true }],
+    )
+    await flush()
+    messages.value = [...pendingSends(key)]
+    await mount()
+    const failed = root.querySelector('[data-testid="send-failed"]')
+    expect(failed.textContent).toContain('It is no longer in the catalog.')
+    expect(
+      [...failed.querySelectorAll('button')].map((b) => b.textContent.trim()),
+    ).toEqual(['Remove'])
   })
 })
 
@@ -613,6 +711,103 @@ describe('the composer', () => {
   })
 })
 
+describe('a voice note right after another', () => {
+  it('the mic tapped again while the last one is stopping records anew, and each note keeps its own sound', async () => {
+    const recorders = []
+    class Recorder {
+      static isTypeSupported = (m) => m === 'audio/mp4'
+      constructor(stream) {
+        this.stream = stream
+        this.state = 'inactive'
+        recorders.push(this)
+      }
+      start() {
+        this.state = 'recording'
+      }
+      stop() {
+        this.state = 'inactive'
+      }
+    }
+    const streams = []
+    vi.stubGlobal('MediaRecorder', Recorder)
+    vi.stubGlobal('navigator', {
+      ...globalThis.navigator,
+      onLine: true,
+      mediaDevices: {
+        getUserMedia: async () => {
+          const track = { stop: vi.fn() }
+          streams.push(track)
+          return { getTracks: () => [track] }
+        },
+      },
+    })
+    const blobs = []
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+      blobs.push(blob)
+      return `blob:${blobs.length}`
+    })
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => {})),
+    )
+    const root = document.createElement('div')
+    document.body.append(root)
+    const app = createApp({
+      render: () =>
+        h(WhatsAppBox, {
+          doctype: 'CRM Deal',
+          modelValue: { name: 'DEAL-VOZ2', mobile_no: '521555' },
+          whatsapp: reactive({
+            reload: vi.fn(),
+            attach: '',
+            content_type: 'text',
+          }),
+          reply: {},
+        }),
+    })
+    app.config.globalProperties.__ = globalThis.__
+    try {
+      app.mount(root)
+      await flush()
+      const mic = () => root.querySelector('[aria-label="Grabar nota de voz"]')
+      const send = () =>
+        [...root.querySelectorAll('button')]
+          .find((b) => b.textContent.trim() === 'Enviar')
+          .click()
+      mic().click()
+      await flush()
+      recorders[0].ondataavailable({ data: new Blob(['a'.repeat(2000)]) })
+      send()
+      // the first recorder has not handed over its last part yet
+      mic().click()
+      await flush()
+      expect(recorders).toHaveLength(2)
+      recorders[0].ondataavailable({ data: new Blob(['b'.repeat(1000)]) })
+      recorders[0].onstop()
+      await flush()
+      // the second recording goes on: its bar, its mic
+      expect(root.textContent).toContain('Grabando nota de voz…')
+      expect(streams[0].stop).toHaveBeenCalled()
+      expect(streams[1].stop).not.toHaveBeenCalled()
+      expect(blobs[0].size).toBe(3000)
+      recorders[1].ondataavailable({ data: new Blob(['c'.repeat(1500)]) })
+      send()
+      recorders[1].onstop()
+      await flush()
+      expect(blobs[1].size).toBe(1500)
+      expect(
+        pendingSends(conversationKey('CRM Deal', 'DEAL-VOZ2')),
+      ).toHaveLength(2)
+    } finally {
+      app.unmount()
+      root.remove()
+      vi.unstubAllGlobals()
+      vi.restoreAllMocks()
+    }
+  })
+})
+
 describe('the Catálogo sheet', () => {
   let app
   let root
@@ -645,6 +840,7 @@ describe('the Catálogo sheet', () => {
     ]
     s.closeCatalog.mockClear()
     s.sendCatalogItems.mockReset()
+    s.catalogStoreLink.mockReset()
   })
   afterEach(() => {
     app?.unmount()
@@ -712,6 +908,58 @@ describe('the Catálogo sheet', () => {
     await flush()
     expect(api.inbox.sendCatalogItems.mock.calls[1][0]).toEqual(['BOC-XS'])
     expect(second._failed).toBe(false)
+  })
+
+  async function reviewWithStoreLink() {
+    const name = `DEAL-CAT${++deals}`
+    api.inbox.catalogResults.data = {
+      items: ITEMS,
+      store: { route: '/tienda' },
+    }
+    api.inbox.catalogStoreLink.mockResolvedValue({
+      url: 'https://tienda.example/b',
+    })
+    await mount({
+      reference_doctype: 'CRM Deal',
+      reference_name: name,
+      channel: 'whatsapp',
+      to: '521555',
+    })
+    cards()[0].click()
+    await flush()
+    root.querySelector('[data-testid="catalog-review-open"]').click()
+    await flush()
+    // the worker switches the store link on: the link is made
+    root.querySelector('[data-testid="store-link-toggle"]').click()
+    await flush()
+    expect(api.inbox.catalogStoreLink).toHaveBeenCalledTimes(1)
+    api.inbox.sendCatalogItems.mockResolvedValue({ sent: ['BOC-XR'] })
+    return conversationKey('CRM Deal', name)
+  }
+
+  it('sends the store link the sheet showed, in its own bubble after the cards', async () => {
+    const key = await reviewWithStoreLink()
+    root.querySelector('[data-testid="catalog-send"]').click()
+    expect(pendingSends(key).map((b) => b.message)).toEqual([
+      '*Bocina iPhone XR*\n$650',
+      'Ve más en la tienda: https://tienda.example/b',
+    ])
+    await flush()
+    const [, texts] = api.inbox.sendCatalogItems.mock.calls[0]
+    expect(texts.closing).toBe('Ve más en la tienda: https://tienda.example/b')
+  })
+
+  it('a store link switched off after it was made never reaches the customer', async () => {
+    const key = await reviewWithStoreLink()
+    root.querySelector('[data-testid="store-link-toggle"]').click()
+    await flush()
+    root.querySelector('[data-testid="catalog-send"]').click()
+    expect(pendingSends(key).map((b) => b.message)).toEqual([
+      '*Bocina iPhone XR*\n$650',
+    ])
+    await flush()
+    const [, texts] = api.inbox.sendCatalogItems.mock.calls[0]
+    expect(texts.closing).toBe('')
   })
 
   it('an unassigned number’s catalog still waits for the send, then closes', async () => {

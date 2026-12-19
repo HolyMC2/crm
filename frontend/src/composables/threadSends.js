@@ -13,12 +13,15 @@ export const SEND_URL = 'crm.api.whatsapp.create_whatsapp_message'
 // The thread is read again only when a bubble is still unresolved this long after
 // its run: the realtime echo of the send reads it first.
 const SETTLE_MS = 5000
+// A read that failed while an answer is lost is asked again, waiting longer each time.
+const RETRY_MAX_MS = 60000
 const NONE = Object.freeze([])
 
 const lists = reactive(new Map()) // conversation → its bubbles, in tap order
 const queues = new Map() // conversation → useTapWrites
 const readers = new Map() // conversation → Set of «read the thread again»
 const seenIds = new Map() // conversation → the message names of its last read
+const rereads = new Map() // conversation → { wait, cancel } of a failed read asked again
 const jobs = new WeakMap() // bubble → what only this module needs
 let made = 0
 
@@ -87,6 +90,7 @@ export function queueSends(key, drafts, send) {
       status: '',
       _optimistic: true,
       _failed: false,
+      _final: false,
       _reason: '',
       _hidden: false,
     })
@@ -144,7 +148,7 @@ function answered(bubble, outcome) {
   const job = jobs.get(bubble)
   if (!job) return
   if (outcome?.drop) return remove(bubble)
-  if (!outcome?.ok) return fail(bubble, outcome?.reason || '')
+  if (!outcome?.ok) return fail(bubble, outcome?.reason || '', outcome?.final)
   job.serverId = outcome.serverId || null
   job.answeredAt = Date.now()
   // its row came with the echo before this answer: the bubble's work is done
@@ -152,9 +156,11 @@ function answered(bubble, outcome) {
     remove(bubble)
 }
 
-function fail(bubble, reason) {
+// `final`: sending it again would only fail again (no «Reintentar»).
+function fail(bubble, reason, final = false) {
   const job = jobs.get(bubble)
   bubble._failed = true
+  bubble._final = !!final
   bubble._reason = reason
   bubble._hidden = false
   if (job) job.echoedBy = null
@@ -184,6 +190,8 @@ function sameRow(row, match) {
  */
 export function threadSeen(key, rows, startedAt = 0) {
   if (!key) return
+  rereads.get(key)?.cancel()
+  rereads.delete(key)
   seenIds.set(key, new Set((rows || []).map((r) => r.name)))
   const list = pendingSends(key)
   if (!list.length) return
@@ -194,7 +202,8 @@ export function threadSeen(key, rows, startedAt = 0) {
   const keep = []
   for (const bubble of list) {
     const job = jobs.get(bubble)
-    if (bubble._failed) {
+    // a refused send never went out; one whose answer was lost may show up late
+    if (bubble._failed && !job.lostAt) {
       keep.push(bubble)
       continue
     }
@@ -222,14 +231,43 @@ export function threadSeen(key, rows, startedAt = 0) {
       forget(bubble)
       continue
     }
-    if (job.lostAt && startedAt >= job.lostAt) fail(bubble, job.lostReason)
-    else if (bubble._hidden) {
+    if (job.lostAt && startedAt >= job.lostAt) {
+      if (!bubble._failed) fail(bubble, job.lostReason)
+    } else if (bubble._hidden) {
       job.echoedBy = null
       bubble._hidden = false
     }
     keep.push(bubble)
   }
   if (keep.length !== list.length) setList(key, keep)
+}
+
+/**
+ * A read of the thread failed. While a bubble's answer is lost and no read has said
+ * whether it went out, the thread is read again: when the browser is back online,
+ * or after a wait that doubles each time.
+ */
+export function threadReadFailed(key) {
+  const waiting = pendingSends(key).some(
+    (b) => !b._failed && jobs.get(b)?.lostAt,
+  )
+  const last = rereads.get(key)
+  if (!waiting || last?.armed) return
+  const wait = Math.min((last?.wait || SETTLE_MS / 2) * 2, RETRY_MAX_MS)
+  const offline = navigator.onLine === false
+  const entry = { wait, armed: true, cancel }
+  const again = () => {
+    cancel()
+    settleRead(key)
+  }
+  const timer = offline ? 0 : setTimeout(again, wait)
+  if (offline) window.addEventListener('online', again)
+  function cancel() {
+    clearTimeout(timer)
+    window.removeEventListener('online', again)
+    entry.armed = false
+  }
+  rereads.set(key, entry)
 }
 
 function forget(bubble) {
@@ -241,7 +279,7 @@ function forget(bubble) {
 /** «Reintentar»: the same message again, behind what the conversation is sending now. */
 export function retrySend(bubble) {
   const job = jobs.get(bubble)
-  if (!job || !bubble._failed) return
+  if (!job || !bubble._failed || bubble._final) return
   bubble._failed = false
   bubble._reason = ''
   Object.assign(job, {
