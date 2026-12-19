@@ -2,102 +2,44 @@
   <!-- «Conteos del día» (scanner_kit api.conteo.plan_dia): the owner turns the
        daily counts on, says who counts and how, and reads each person's day.
        One surface: off it is the proposal with «Encender», on it is the day
-       and the same controls. Every tap saves, and the server's answer is the
-       whole page. -->
+       and the same controls. Every tap saves, and the server answers the
+       parts of the page it changed. -->
   <div
     class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
     data-conteos
   >
     <AppBar
-      v-if="phone"
       :title="__('Daily counts', null, CTX)"
+      :context="__('Inventario', null, CTX)"
       :back="{ name: 'Inventario' }"
       :back-label="__('Back to Inventario', null, CTX)"
       :stack="false"
+      :bell="phone"
       :loading="busy > 0"
-    >
-      <template #actions>
-        <AjustesSwitch
-          v-if="home?.on"
-          :model-value="true"
-          :label="__('Daily counts on', null, CTX)"
-          :disabled="!home.can_edit"
-          data-conteos-switch
-          @update:model-value="turnOff"
-        />
-      </template>
-    </AppBar>
-    <header
-      v-else
-      class="mx-auto flex w-full max-w-5xl items-end gap-4 px-6 pb-3 pt-6"
-    >
-      <div class="min-w-0 flex-1">
-        <RouterLink
-          :to="{ name: 'Inventario' }"
-          class="mb-1 inline-flex min-h-8 items-center gap-1 text-sm text-ink-gray-6 hover:text-ink-gray-9"
-        >
-          <span class="lucide-arrow-left size-4" aria-hidden="true" />
-          {{ __('Back to Inventario', null, CTX) }}
-        </RouterLink>
-        <h1 class="title-face text-2xl font-semibold text-ink-gray-9">
-          {{ __('Daily counts', null, CTX) }}
-        </h1>
-      </div>
-      <AjustesSwitch
-        v-if="home?.on"
-        :model-value="true"
-        :label="__('Daily counts on', null, CTX)"
-        :disabled="!home.can_edit"
-        data-conteos-switch
-        @update:model-value="turnOff"
-      />
-      <button
-        v-else-if="home && home.can_edit"
-        type="button"
-        :class="FILLED"
-        :disabled="turningOn"
-        data-conteos-encender
-        @click="turnOn"
-      >
-        <span
-          v-if="turningOn"
-          class="lucide-loader-circle size-4 animate-spin"
-          aria-hidden="true"
-        />
-        {{ __('Turn on', null, CTX) }}
-      </button>
-    </header>
+    />
 
-    <div
-      v-if="failure"
-      role="alert"
-      class="mx-auto w-full max-w-5xl space-y-3 px-4 py-6 sm:px-6"
-      data-conteos-falla
-    >
-      <p class="text-base text-ink-gray-8">{{ failure }}</p>
-      <button type="button" :class="TONAL" @click="load">
-        {{ __('Retry', null, CTX) }}
-      </button>
-    </div>
     <EmptyState
-      v-else-if="denied"
+      v-if="denied"
       class="py-10"
       state="denied"
       :title="__('You cannot open the daily counts', null, CTX)"
       :message="denied"
     />
-    <div
+    <EmptyState
+      v-else-if="failure && !home"
+      class="py-10"
+      state="error"
+      :message="failure"
+      :action="__('Retry', null, CTX)"
+      data-conteos-falla
+      @action="load"
+    />
+    <EmptyState
       v-else-if="!home"
-      role="status"
-      class="mx-auto w-full max-w-5xl space-y-3 px-4 pt-2 sm:px-6"
-      :aria-label="__('Opening the counts…', null, CTX)"
-    >
-      <div
-        v-for="n in 4"
-        :key="n"
-        class="h-16 animate-pulse rounded-7 bg-surface-gray-2"
-      />
-    </div>
+      class="py-10"
+      state="loading"
+      :title="__('Opening the counts…', null, CTX)"
+    />
 
     <template v-else>
       <main
@@ -105,16 +47,6 @@
       >
         <!-- The day: what the counts found, what waits for a decision, each person. -->
         <div class="flex min-w-0 flex-col gap-3">
-          <!-- Why the switch or «Encender» was refused; on a phone that is
-               off, it reads over the button instead. -->
-          <p
-            v-if="errors.on && !(phone && !home.on)"
-            role="alert"
-            class="text-sm text-ink-red-7"
-            data-conteos-error
-          >
-            {{ errors.on }}
-          </p>
           <KpiGrid v-if="home.on" data-conteos-cifras>
             <KpiTile
               v-if="cajas.per_shift"
@@ -166,27 +98,57 @@
               aria-hidden="true"
             />
           </a>
+          <!-- Who counts, then everyone else folded behind one row: adding
+               someone is the rare tap, the day is what the owner reads. -->
           <div
             v-if="home.people.length"
             class="flex flex-col gap-0.5 overflow-hidden rounded-7"
             data-conteos-personas
           >
             <ConteoPersona
-              v-for="person in home.people"
+              v-for="person in counters"
               :key="person.user"
-              :person="person"
-              :on="home.on"
-              :settings="home.settings"
-              :cajas="cajas.people?.[person.user] || null"
-              :groups="home.groups"
-              :warehouses="home.warehouses"
-              :open="openPerson === person.user"
-              :errors="errors"
-              @toggle="
-                openPerson = openPerson === person.user ? '' : person.user
-              "
+              v-bind="personProps(person)"
+              @toggle="togglePerson(person)"
               @set="(what, args, paint) => setPerson(person, what, args, paint)"
             />
+            <template v-if="others.length">
+              <button
+                type="button"
+                class="state-layer flex min-h-16 w-full items-center gap-3 bg-surface-gray-1 py-2.5 pl-4 pr-4 text-left"
+                :aria-expanded="String(adding)"
+                data-conteos-agregar
+                @click="adding = !adding"
+              >
+                <span
+                  class="flex size-10 flex-none items-center justify-center rounded-full bg-surface-gray-3 text-ink-gray-8"
+                  aria-hidden="true"
+                >
+                  <span
+                    class="size-5"
+                    :class="adding ? 'lucide-x' : 'lucide-plus'"
+                  />
+                </span>
+                <span
+                  class="min-w-0 flex-1 text-md font-medium text-ink-gray-9"
+                  >{{ __('Add someone ({0})', [others.length], CTX) }}</span
+                >
+              </button>
+              <ExpandTransition>
+                <div v-if="adding" class="flex flex-col gap-0.5">
+                  <ConteoPersona
+                    v-for="person in others"
+                    :key="person.user"
+                    v-bind="personProps(person)"
+                    @toggle="togglePerson(person)"
+                    @set="
+                      (what, args, paint) =>
+                        setPerson(person, what, args, paint)
+                    "
+                  />
+                </div>
+              </ExpandTransition>
+            </template>
           </div>
           <!-- Only who uses Escáner can count: with nobody, the way to give access. -->
           <div
@@ -216,10 +178,54 @@
           </p>
           <div
             class="flex min-w-0 flex-col gap-3"
-            :class="home.can_edit ? '' : 'opacity-60'"
             :inert="home.can_edit ? undefined : true"
             data-conteos-plan
           >
+            <!-- The whole shop's switch leads the plan; off, «Encender» takes
+                 its place on a wide screen (a phone keeps it at the thumb). -->
+            <section
+              v-if="home.on"
+              class="rounded-7 bg-surface-gray-1 px-4 py-2"
+              data-conteos-encendido
+            >
+              <Switch
+                :model-value="true"
+                :label="__('Count every day', null, CTX)"
+                :disabled="!home.can_edit"
+                data-conteos-switch
+                @update:model-value="turnOff"
+              />
+              <p
+                v-if="errors.on"
+                role="alert"
+                class="pb-2 text-sm text-ink-red-7"
+                data-conteos-error
+              >
+                {{ errors.on }}
+              </p>
+            </section>
+            <div
+              v-else-if="!phone && home.can_edit"
+              class="flex flex-col gap-2"
+            >
+              <Button
+                variant="solid"
+                size="lg"
+                class="min-h-12 w-full"
+                :label="__('Turn on', null, CTX)"
+                :loading="turningOn"
+                data-conteos-encender
+                @click="turnOn"
+              />
+              <p
+                v-if="errors.on"
+                role="alert"
+                class="px-1 text-sm text-ink-red-7"
+                data-conteos-error
+              >
+                {{ errors.on }}
+              </p>
+            </div>
             <section
               class="rounded-7 bg-surface-gray-1 p-3"
               data-conteos-tamano
@@ -378,7 +384,7 @@
               class="rounded-7 bg-surface-gray-1 px-4 py-2"
               data-conteos-extra
             >
-              <AjustesSwitch
+              <Switch
                 :model-value="Boolean(settings.extra_work)"
                 :label="__('Less to count with extra tasks', null, CTX)"
                 @update:model-value="setExtraWork"
@@ -476,30 +482,25 @@
         >
           {{ errors.on }}
         </p>
-        <button
-          type="button"
-          :class="[FILLED, 'w-full']"
-          :disabled="turningOn"
+        <Button
+          variant="solid"
+          size="lg"
+          class="min-h-12 w-full"
+          :label="__('Turn on', null, CTX)"
+          :loading="turningOn"
           data-conteos-encender
           @click="turnOn"
-        >
-          <span
-            v-if="turningOn"
-            class="lucide-loader-circle size-4 animate-spin"
-            aria-hidden="true"
-          />
-          {{ __('Turn on', null, CTX) }}
-        </button>
+        />
       </div>
     </template>
   </div>
 </template>
 <script setup>
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
-import { RouterLink } from 'vue-router'
 import { useWindowSize } from '@vueuse/core'
 import {
   AppBar,
+  Button,
   ChipGroup,
   EmptyState,
   ExpandTransition,
@@ -507,8 +508,8 @@ import {
   KpiTile,
   ListRow,
   Segmented,
+  Switch,
 } from '@/components/ui'
-import AjustesSwitch from '@/components/ajustes/AjustesSwitch.vue'
 import ConteoComo from '@/components/inventario/ConteoComo.vue'
 import ConteoGrupos from '@/components/inventario/ConteoGrupos.vue'
 import ConteoMonto from '@/components/inventario/ConteoMonto.vue'
@@ -542,12 +543,7 @@ import {
 } from '@/components/inventario/conteos'
 import { noteConteosDoor } from '@/components/inventario/conteosDoor'
 import { isMobile as phone } from '@/composables/breakpoint'
-
-// The one filled button of the page, and the tonal one of a failed read.
-const FILLED =
-  'press inline-flex min-h-12 flex-none items-center justify-center gap-2 rounded-full bg-[var(--muelle-accent)] px-6 text-base font-semibold text-[var(--muelle-accent-ink)] disabled:opacity-60'
-const TONAL =
-  'press inline-flex min-h-11 items-center justify-center rounded-full bg-surface-gray-3 px-5 text-base font-medium text-ink-gray-9'
+import { createListCache, dropCachedList } from '@/utils/listCache'
 
 const home = ref(null)
 const failure = ref('')
@@ -555,17 +551,25 @@ const denied = ref('')
 const errors = reactive({})
 const busy = ref(0)
 const openPerson = ref('')
+// Everyone who does not count, unfolded under «Agregar a alguien».
+const adding = ref(false)
 const turningOn = ref(false)
 // «Recuenta otra persona» was tapped and waits for its ceiling: nothing is
 // saved until the amount is in, so Muelle never adjusts without one.
 const askingCap = ref(false)
 const capField = ref(null)
 
+// The last page this person read, painted at once on the next visit while
+// the fresh read runs; each answer keeps it current.
+const pageCache = createListCache('conteos', () => [])
 const writer = createWriter({
   page: home,
   errors,
   busy,
-  onAnswer: (answer) => noteConteosDoor({ can_open: true, on: answer.on }),
+  onAnswer: (page) => {
+    noteConteosDoor({ can_open: true, on: page.on })
+    pageCache.save(pageCache.key(), page)
+  },
 })
 
 // «Recuenta otra persona» on one line where the track has room for both
@@ -577,6 +581,12 @@ const settings = computed(() => home.value?.settings || {})
 const byProducts = computed(() => settings.value.unit === 'products')
 const cycle = computed(() => cycleWords(home.value?.kpis?.cycle_months))
 const cajas = computed(() => home.value?.cajas || {})
+const counters = computed(() =>
+  (home.value?.people || []).filter((person) => person.counts),
+)
+const others = computed(() =>
+  (home.value?.people || []).filter((person) => !person.counts),
+)
 const decide = computed(() =>
   home.value?.on
     ? [...decideRows(home.value.decide), ...cajasRows(home.value.cajas)]
@@ -592,20 +602,54 @@ const differenceWords = computed(
     )?.label || '',
 )
 
+let reading = 0
 async function load() {
+  const mine = ++reading
+  const at = pageCache.key()
+  if (!home.value) pageCache.paint((page) => writer.settle(page))
   failure.value = ''
   denied.value = ''
+  const writes = writer.writes()
   try {
-    writer.settle(await conteosApi.home())
-    noteConteosDoor({ can_open: true, on: home.value.on })
+    const page = await conteosApi.home()
+    if (mine !== reading) return
+    // A tap answered while this read ran: its answer is newer, so read again.
+    if (writer.writes() !== writes) {
+      await writer.idle()
+      if (mine === reading) load()
+      return
+    }
+    writer.settle(page)
+    pageCache.save(at, page)
+    noteConteosDoor({ can_open: true, on: page.on })
   } catch (error) {
-    if (isDenied(error)) denied.value = readFailure(error)
-    else failure.value = readFailure(error)
+    if (mine !== reading) return
+    if (isDenied(error)) {
+      dropCachedList(at)
+      home.value = null
+      denied.value = readFailure(error)
+    } else failure.value = readFailure(error)
   }
 }
 onMounted(load)
 
-/** One of the shop's choices: the tap shows at once, the answer is the page. */
+function personProps(person) {
+  return {
+    person,
+    on: home.value.on,
+    settings: home.value.settings,
+    cajas: cajas.value.people?.[person.user] || null,
+    groups: home.value.groups,
+    warehouses: home.value.warehouses,
+    open: openPerson.value === person.user,
+    errors,
+  }
+}
+function togglePerson(person) {
+  openPerson.value = openPerson.value === person.user ? '' : person.user
+}
+
+/** One of the shop's choices: the tap shows at once, and the answer repaints what it changed. */
 function saveShop(what, args, paint) {
   return writer.write(
     what,

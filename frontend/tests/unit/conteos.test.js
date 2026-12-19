@@ -1,8 +1,9 @@
 // «Conteos del día» (crm /inventario/conteos): the owner's page over
 // scanner_kit's api.conteo.plan_dia. Off it is the proposal with «Encender»;
 // on it is each person's day and the same controls. Every tap saves, the
-// answer is the whole page, and a refusal puts the control back with the
-// server's reason. The page is read in es-MX, from the catalog the shop gets.
+// answer repaints the parts of the page it changed, and a refusal puts the
+// control back with the server's reason. The last page read paints at once on
+// the next visit. The page is read in es-MX, from the catalog the shop gets.
 import {
   afterAll,
   afterEach,
@@ -47,6 +48,7 @@ import {
 import {
   createWriter,
   cycleWords,
+  mergeAnswer,
   decideRows,
   groupChoices,
   personLine,
@@ -282,6 +284,11 @@ async function open(home, { phone = false } = {}) {
   await flush()
 }
 const one = (selector) => root.querySelector(selector)
+// Who does not count waits behind «Agregar a alguien (N)».
+const unfold = async () => {
+  one('[data-conteos-agregar]').click()
+  await flush()
+}
 const all = (selector) => [...root.querySelectorAll(selector)]
 const row = (user) => one(`[data-persona="${user}"]`)
 const chip = (testid) => one(`[data-testid="${testid}"]`)
@@ -297,6 +304,7 @@ const type = async (input, text) => {
 }
 
 beforeEach(() => {
+  localStorage.clear()
   width = window.innerWidth
   window.installed_apps = ['frappe', 'crm', 'scanner_kit']
   state.call.mockReset()
@@ -321,7 +329,12 @@ describe('Conteos del día, apagado', () => {
     expect(row('beto@x.mx').textContent).toContain('15 min · 13 productos')
     // Someone the proposal counts who does not work today.
     expect(row('dani@x.mx').textContent).toContain('Descansa')
-    // Someone who does not count: the name and «+», nothing to open.
+    // Who does not count folds behind one row; unfolded, the name and «+».
+    expect(row('lupita@x.mx')).toBeNull()
+    const fold = one('[data-conteos-agregar]')
+    expect(fold.textContent.trim()).toBe('Agregar a alguien (1)')
+    expect(fold.getAttribute('aria-expanded')).toBe('false')
+    await unfold()
     expect(
       row('lupita@x.mx').querySelector('[data-persona-sumar]'),
     ).toBeTruthy()
@@ -386,7 +399,7 @@ describe('Conteos del día, apagado', () => {
     expect(nobody.querySelector('a').getAttribute('href')).toBe('/crm/equipo')
   })
 
-  it('on a phone the switch is in the bar and «Encender» is the one button', async () => {
+  it('on a phone «Encender» is the one button, and on the switch leads the plan', async () => {
     await open(off(), { phone: true })
     expect(one('[data-appbar]')).toBeTruthy()
     expect(all('[data-conteos-encender]')).toHaveLength(1)
@@ -403,7 +416,13 @@ describe('Conteos del día, apagado', () => {
     server.after.save = () => on()
     one('[data-conteos-encender]').click()
     await flush()
-    expect(one('[data-appbar] [data-conteos-switch]')).toBeTruthy()
+    // The bar keeps the title and the shell's icons only.
+    expect(one('[data-appbar] [data-conteos-switch]')).toBeNull()
+    expect(
+      one(
+        '[data-conteos-plan] > [data-conteos-encendido] [data-conteos-switch]',
+      ),
+    ).toBeTruthy()
     expect(one('[data-conteos-encender]')).toBeNull()
   })
 
@@ -454,6 +473,7 @@ describe('Conteos del día, encendido', () => {
     expect(beto.filter((m) => m === 'todo')).toHaveLength(8)
     expect(row('beto@x.mx').textContent).toContain('5 de 13')
     expect(row('dani@x.mx').textContent).toContain('Descansa')
+    await unfold()
     expect(
       row('lupita@x.mx').querySelector('[data-persona-sumar]'),
     ).toBeTruthy()
@@ -509,14 +529,96 @@ describe('Conteos del día, encendido', () => {
     expect(rows[1].getAttribute('href')).toContain('/scan/conteo/revision')
   })
 
-  it('the switch in the bar turns the counts off', async () => {
+  it('the plan’s first row is the labelled switch that turns the counts off', async () => {
     await open(on())
+    const first = one('[data-conteos-plan]').firstElementChild
+    expect(first.matches('[data-conteos-encendido]')).toBe(true)
+    expect(first.textContent.trim()).toBe('Contar cada día')
+    // A tap on the words turns it too: the row is the switch.
+    expect(one('[data-appbar] [data-conteos-switch]')).toBeNull()
     server.after.save = () => off()
-    one('[data-conteos-switch]').click()
+    first.querySelector('[data-kit-switch-row] span').click()
     await flush()
     expect(calls('save')).toEqual([{ on: 0 }])
     expect(one('[data-conteos-switch]')).toBeNull()
     expect(one('[data-conteos-encender]')).toBeTruthy()
+  })
+
+  it('one header at every width: the bar with the way back, no second title', async () => {
+    await open(on())
+    expect(all('[data-appbar]')).toHaveLength(1)
+    expect(one('[data-appbar]').textContent).toContain('Conteos del día')
+    expect(one('[data-appbar-back]').getAttribute('aria-label')).toBe(
+      'Volver a Inventario',
+    )
+    expect(all('h1')).toHaveLength(0)
+    expect(root.textContent).not.toContain('Volver a Inventario')
+  })
+
+  it('the extra-tasks switch says what it does, and its words turn it', async () => {
+    await open(on({ settings: settings({ extra_work: true }) }))
+    const tile = one('[data-conteos-extra]')
+    expect(tile.textContent.trim()).toBe('Menos por contar con tareas extra')
+    server.after.save = (home, args) => ({
+      on: home.on,
+      settings: { ...home.settings, extra_work: !!args.extra_work },
+    })
+    tile.querySelector('[data-kit-switch-row] span').click()
+    await flush()
+    expect(calls('save')).toEqual([{ extra_work: 0 }])
+    expect(
+      tile.querySelector('[role="switch"]').getAttribute('aria-checked'),
+    ).toBe('false')
+  })
+
+  it('a write answers what it changed; the rest of the page stays', async () => {
+    await open(on())
+    // The server answers the settings and the figures a write moves.
+    server.after.save = (home, args) => ({
+      on: true,
+      settings: { ...home.settings, minutes: args.minutes },
+      people: home.people,
+      kpis: { cycle_months: 1.4, cycle_from: 'counts', unassigned_products: 0 },
+    })
+    one('[data-conteos-tamano] [data-paso-mas]').click()
+    await settle()
+    expect(calls('save')).toEqual([{ minutes: 20 }])
+    expect(server.home).not.toHaveProperty('decide')
+    // What it left out is still on screen: the queue, and the 30-day figures.
+    expect(one('[data-conteos-decidir]').textContent).toContain('2 por decidir')
+    expect(one('[data-conteos-cifras]').textContent).toContain('38 %')
+    expect(one('[data-conteos-vuelta]').textContent).toContain('≈ 1 mes')
+    expect(
+      mergeAnswer(
+        { on: true, kpis: { coverage_pct: 38, cycle_months: 3 }, groups: [1] },
+        { on: true, kpis: { cycle_months: 2 }, person: { user: 'a' } },
+      ),
+    ).toEqual({
+      on: true,
+      kpis: { coverage_pct: 38, cycle_months: 2 },
+      groups: [1],
+    })
+  })
+
+  it('paints the last page at once on the next visit, then the fresh one', async () => {
+    await open(on())
+    app.unmount()
+    root.remove()
+    // The next visit: the read is slow, the page is there already.
+    let answer
+    const fresh = on({ to_decide: 0, decide: { ops: 0, revision: 0 } })
+    state.call.mockImplementation((method) =>
+      method.endsWith('.home')
+        ? new Promise((done) => (answer = () => done(fresh)))
+        : Promise.resolve({ can_open: true, on: true }),
+    )
+    await open(on())
+    expect(row('karla@x.mx').textContent).toContain('12 de 12')
+    expect(one('[data-conteos-decidir]')).toBeTruthy()
+    expect(one('[data-pane-state="loading"]')).toBeNull()
+    answer()
+    await flush()
+    expect(one('[data-conteos-decidir]')).toBeNull()
   })
 
   it('has no refresh button, no door to the Desk and no heading per block', async () => {
@@ -813,9 +915,12 @@ describe('A person, in place', () => {
         p.user === args.user ? { ...p, counts: !!args.counts } : p,
       ),
     })
+    await unfold()
     row('lupita@x.mx').querySelector('[data-persona-sumar]').click()
     await flush()
     expect(calls('set_person')[0]).toEqual({ user: 'lupita@x.mx', counts: 1 })
+    // Counting, they leave the fold for the people who count.
+    expect(one('[data-conteos-agregar]')).toBeNull()
     expect(
       row('lupita@x.mx').querySelector('[data-persona-abrir]'),
     ).toBeTruthy()
@@ -853,6 +958,7 @@ describe('A person, in place', () => {
         ],
       }),
     )
+    await unfold()
     row('lupita@x.mx').querySelector('[data-persona-sumar]').click()
     await flush()
     // Nothing is sent until the page knows where.
@@ -907,6 +1013,7 @@ describe('A person, in place', () => {
     )
     // «+» refused: the person stays off, with why, on their own row.
     server.refuse.set_person = refused('Lupita Paz no usa Escáner.')
+    await unfold()
     row('lupita@x.mx').querySelector('[data-persona-sumar]').click()
     await flush()
     expect(
@@ -1227,6 +1334,8 @@ describe('Who sees what', () => {
       'Lo cambia quien lleva todos los almacenes',
     )
     expect(one('[data-conteos-plan]').hasAttribute('inert')).toBe(true)
+    // Read, not faded: the plan keeps its inks at full strength.
+    expect(one('[data-conteos-plan]').className).not.toContain('opacity')
     expect(one('[data-conteos-switch]').disabled).toBe(true)
     expect(row('beto@x.mx').querySelector('[data-persona-abrir]')).toBeTruthy()
     app.unmount()
@@ -1242,6 +1351,7 @@ describe('Who sees what', () => {
     )
     await open(off())
     expect(root.textContent).toContain('No puedes abrir los conteos del día')
+    expect(one('[data-pane-state="denied"]')).toBeTruthy()
     expect(root.textContent).toContain(
       'Solo quien administra el conteo de un almacén puede hacer esto.',
     )

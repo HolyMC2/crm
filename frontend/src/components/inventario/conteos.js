@@ -1,8 +1,8 @@
 // «Conteos del día» (crm /inventario/conteos): the owner turns the daily
 // counts on, says who counts and how, and reads each person's day, over
-// scanner_kit's api.conteo.plan_dia. Every write answers the whole page, so
-// the screen repaints from the answer of the tap. The calls, the words and the
-// pure rules the page, a person's row and the tests share.
+// scanner_kit's api.conteo.plan_dia. Every write answers the parts of the page
+// it can change, and the screen repaints from them. The calls, the words and
+// the pure rules the page, a person's row and the tests share.
 import { call } from 'frappe-ui'
 import { formatDate, formatMoney, initials } from '@/utils/display'
 import { errorText } from '@/utils/errorText'
@@ -63,6 +63,17 @@ export function isDenied(error) {
   return error?.exc_type === 'PermissionError' || error?.status === 403
 }
 
+/** The page after a write's answer: the parts it sent replace the page's, and its figures join the ones it left out. */
+export function mergeAnswer(page, answer) {
+  // `person` is one row of `people` on its own: the page reads it there.
+  const parts = { ...answer }
+  delete parts.person
+  if (!page) return parts
+  const next = { ...page, ...parts }
+  if (parts.kpis && page.kpis) next.kpis = { ...page.kpis, ...parts.kpis }
+  return next
+}
+
 /** The page's state over the server's answers. */
 export function createWriter({ page, errors, busy, onAnswer }) {
   let truth = clone(page.value)
@@ -74,6 +85,10 @@ export function createWriter({ page, errors, busy, onAnswer }) {
       truth = clone(answer)
       page.value = answer
     },
+    /** How many taps were sent so far: a read that saw this number change is older than the page. */
+    writes: () => latest,
+    /** Resolves once every tap sent so far has its answer. */
+    idle: () => queue,
     write(key, paint, send) {
       const mine = ++latest
       delete errors[key]
@@ -81,10 +96,10 @@ export function createWriter({ page, errors, busy, onAnswer }) {
       busy.value += 1
       queue = queue.then(async () => {
         try {
-          const answer = await send()
-          truth = clone(answer)
-          if (mine === latest) page.value = answer
-          onAnswer?.(answer)
+          const next = mergeAnswer(truth, await send())
+          truth = clone(next)
+          if (mine === latest) page.value = next
+          onAnswer?.(next)
           return true
         } catch (error) {
           errors[key] = refusal(error)

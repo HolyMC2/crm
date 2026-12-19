@@ -53690,10 +53690,6 @@ msgid "Daily counts"
 msgstr "Conteos del día"
 
 msgctxt "Conteos"
-msgid "Daily counts on"
-msgstr "Conteos del día encendidos"
-
-msgctxt "Conteos"
 msgid "Back to Inventario"
 msgstr "Volver a Inventario"
 
@@ -54733,7 +54729,7 @@ msgstr "Meta de llamadas contestadas (%)"
 
 msgctxt "Conteos"
 msgid "Less to count with extra tasks"
-msgstr "Menos conteo cuando hay tareas extra"
+msgstr "Menos por contar con tareas extra"
 
 msgctxt "Equipo"
 msgid "Team workload"
@@ -62395,3 +62391,15 @@ msgstr "Media"
 msgctxt "Handover"
 msgid "Last: {0}"
 msgstr "Última: {0}"
+
+msgctxt "Conteos"
+msgid "Count every day"
+msgstr "Contar cada día"
+
+msgctxt "Conteos"
+msgid "Add someone ({0})"
+msgstr "Agregar a alguien ({0})"
+
+msgctxt "Conteos"
+msgid "Inventario"
+msgstr "Inventario"
