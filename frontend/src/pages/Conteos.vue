@@ -475,7 +475,7 @@
       <div
         v-if="!isWide && !home.on && home.can_edit"
         data-conteos-pie
-        class="sticky bottom-0 z-10 mt-auto bg-surface-base px-4 pb-3 pt-2"
+        class="sticky bottom-0 z-10 mt-auto bg-surface-base px-4 pb-3 pt-2 sm:px-6"
       >
         <p
           v-if="errors.on"
