@@ -39,6 +39,10 @@ import {
   example,
   FIXED,
   missingText,
+  OPTION_KINDS,
+  optionDefaults,
+  optionShown,
+  optionsSummary,
   payeesLabel,
   pays,
   PER_PIECE,
@@ -47,6 +51,8 @@ import {
   progressWidth,
   ruleSummary,
   TEAM,
+  withWord,
+  wordsFrom,
 } from '../../src/composables/useBonos.js'
 import {
   extraLabel,
@@ -284,6 +290,88 @@ describe('equipoBonos', () => {
       expect(payeesLabel({ ...marco, scope: TEAM }, people)).toBe(
         'Everybody active in Equipo',
       )
+    })
+  })
+
+  describe('what a measure’s options say (paid, minimum, quick jobs, financed)', () => {
+    const paidRepairs = {
+      ...repairs,
+      options: [
+        { key: 'count_warranty', type: OPTION_KINDS.CHECK, default: 0 },
+        { key: 'only_paid', label: 'Only paid', type: 'check', default: 0 },
+        {
+          key: 'min_paid',
+          label: 'Minimum paid',
+          type: OPTION_KINDS.MONEY,
+          default: 0,
+          depends_on: 'only_paid',
+        },
+        {
+          key: 'skip_quick',
+          label: 'No quick jobs',
+          type: 'check',
+          default: 0,
+        },
+        {
+          key: 'quick_words',
+          label: 'Quick jobs',
+          type: OPTION_KINDS.WORDS,
+          default: ['Revisión', 'Diagnóstico'],
+          depends_on: 'skip_quick',
+        },
+      ],
+    }
+
+    it('reads a list of words from text or a list, once each', () => {
+      expect(wordsFrom('Payjoy, payjoy\n  Otra  financiera ;')).toEqual([
+        'Payjoy',
+        'Otra financiera',
+      ])
+      expect(wordsFrom(['Revisión', 'revision', '', null])).toEqual([
+        'Revisión',
+      ])
+      expect(withWord(['Revisión'], 'Virus')).toEqual(['Revisión', 'Virus'])
+      expect(withWord(['Revisión', 'Virus'], 'REVISION', false)).toEqual([
+        'Virus',
+      ])
+    })
+    it('starts each rule with its own copy of the defaults', () => {
+      const a = optionDefaults(paidRepairs)
+      const b = optionDefaults(paidRepairs)
+      a.quick_words.push('Virus')
+      expect(b.quick_words).toEqual(['Revisión', 'Diagnóstico'])
+      expect(a).toMatchObject({ only_paid: 0, min_paid: 0, skip_quick: 0 })
+    })
+    it('shows an option that hangs from a switch only while it is on', () => {
+      const minimum = paidRepairs.options[2]
+      expect(optionShown(minimum, { only_paid: 0 })).toBe(false)
+      expect(optionShown(minimum, { only_paid: 1 })).toBe(true)
+      expect(optionShown(paidRepairs.options[1], {})).toBe(true)
+    })
+    it('says in the rules list what a rule leaves out', () => {
+      const rule = {
+        options: {
+          ...optionDefaults(paidRepairs),
+          only_paid: 1,
+          min_paid: 250,
+          skip_quick: 1,
+        },
+      }
+      expect(optionsSummary(rule, paidRepairs, usd)).toBe(
+        'Only paid · Minimum paid $250 · No quick jobs',
+      )
+      rule.options.quick_words = ['Exprés']
+      expect(optionsSummary(rule, paidRepairs, usd)).toBe(
+        'Only paid · Minimum paid $250 · No quick jobs · Quick jobs: Exprés',
+      )
+      // A minimum left behind with its switch off says nothing.
+      expect(
+        optionsSummary(
+          { options: { only_paid: 0, min_paid: 250 } },
+          paidRepairs,
+          usd,
+        ),
+      ).toBe('')
     })
   })
 

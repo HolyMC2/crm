@@ -10,6 +10,7 @@ import {
 import { createApp, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import EquipoPrenomina from '@/pages/EquipoPrenomina.vue'
+import EquipoBonosReglas from '@/pages/EquipoBonosReglas.vue'
 import {
   AGUINALDO_APPLY,
   AGUINALDO_PREVIEW,
@@ -73,6 +74,10 @@ vi.mock('@/composables/breakpoint', async (importOriginal) =>
         state2.phone = ref(false)
         return { ...(await importOriginal()), isMobile: state2.phone }
       },
+      equipoBonosReglas: async (importOriginal) => {
+        const { ref } = await import('vue')
+        return { ...(await importOriginal()), isMobile: ref(false) }
+      },
     },
     importOriginal,
   ),
@@ -97,10 +102,16 @@ vi.mock('@/composables/useEquipo', async (importOriginal) =>
         ...(await importOriginal()),
         equipoApi: (...args) => state2.api(...args),
       }),
+      equipoBonosReglas: async (importOriginal) => ({
+        ...(await importOriginal()),
+        equipoApi: (...args) => state3.api(...args),
+      }),
     },
     importOriginal,
   ),
 )
+
+const state3 = vi.hoisted(() => ({ api: vi.fn() }))
 
 const state2 = vi.hoisted(() => ({
   api: vi.fn(),
@@ -2093,5 +2104,179 @@ describe('equipoSueldoPrenomina', () => {
       expect(q('aguinaldo-hoja')).not.toBeNull()
       expect(calls(SET_SUELDO)).toHaveLength(0)
     })
+  })
+})
+
+// Equipo › Bonos › Reglas: the editor renders each kind of option a measure
+// describes (a switch, an amount, a list of words) and hides the ones that hang
+// from a switch that is off; what it saves is the options as typed.
+describe('equipoBonosReglas', () => {
+  beforeAll(() => useStubs('equipoBonosReglas'))
+
+  const REPAIRS = {
+    key: 'reparaciones',
+    label: 'Reparaciones',
+    one: 'reparación',
+    many: 'reparaciones',
+    options: [
+      {
+        key: 'count_warranty',
+        label: 'Contar garantías',
+        type: 'check',
+        default: 0,
+      },
+      {
+        key: 'only_paid',
+        label: 'Solo reparaciones pagadas',
+        type: 'check',
+        default: 0,
+      },
+      {
+        key: 'min_paid',
+        label: 'Pago mínimo',
+        type: 'money',
+        default: 0,
+        depends_on: 'only_paid',
+      },
+      {
+        key: 'skip_quick',
+        label: 'Excluir trabajos rápidos',
+        type: 'check',
+        default: 0,
+      },
+      {
+        key: 'quick_words',
+        label: 'Trabajos rápidos',
+        type: 'words',
+        default: ['Revisión', 'Diagnóstico'],
+        depends_on: 'skip_quick',
+        empty: 'Ninguno: cuentan todas',
+        suggestions: ['Revisión', 'Formateo'],
+      },
+    ],
+  }
+  const RULES = {
+    rules: [],
+    sources: [REPAIRS],
+    people: [],
+    companies: ['Empresa'],
+    can_edit: true,
+  }
+
+  let app, root
+
+  const flush = async () => {
+    for (let i = 0; i < 15; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await nextTick()
+    }
+  }
+
+  async function mount() {
+    state3.api.mockImplementation(async (method) =>
+      method.endsWith('list_rules') ? RULES : { name: 'B-1' },
+    )
+    const page = { render: () => h('p', 'page') }
+    const router = createRouter({
+      history: createMemoryHistory('/crm'),
+      routes: [
+        { path: '/equipo/bonos/reglas', component: EquipoBonosReglas },
+        { path: '/equipo/bonos', name: 'EquipoBonos', component: page },
+      ],
+    })
+    router.push('/equipo/bonos/reglas?nuevo=1')
+    await router.isReady()
+    root = document.createElement('div')
+    document.body.appendChild(root)
+    app = createApp({ render: () => h(RouterView) })
+    app.use(router)
+    app.config.globalProperties.__ = (text, values) =>
+      String(text).replace(/{(\d+)}/g, (m, i) => values?.[i] ?? m)
+    app.mount(root)
+    await flush()
+  }
+
+  const option = (key) => root.querySelector(`[data-option="${key}"]`)
+  const words = () =>
+    [...root.querySelectorAll('[data-option="quick_words"] [data-word]')].map(
+      (el) => el.dataset.word,
+    )
+
+  async function tick(key) {
+    option(key).click()
+    await flush()
+  }
+
+  beforeEach(() => {
+    window.__ = (text, values) =>
+      String(text).replace(/{(\d+)}/g, (m, i) => values?.[i] ?? m)
+    state3.api.mockReset()
+  })
+
+  afterEach(() => {
+    app?.unmount()
+    root?.remove()
+    app = root = null
+  })
+
+  it('shows the amount and the list only while their switch is on', async () => {
+    await mount()
+    expect(option('only_paid')).not.toBeNull()
+    expect(option('min_paid')).toBeNull()
+    expect(option('quick_words')).toBeNull()
+    await tick('only_paid')
+    expect(option('min_paid').type).toBe('number')
+    await tick('skip_quick')
+    expect(words()).toEqual(['Revisión', 'Diagnóstico'])
+    expect(
+      [...root.querySelectorAll('datalist option')].map((o) => o.value),
+    ).toEqual(['Revisión', 'Formateo'])
+  })
+
+  it('adds and removes words, and saves the options as typed', async () => {
+    await mount()
+    await tick('only_paid')
+    const minimum = option('min_paid')
+    minimum.value = '250'
+    minimum.dispatchEvent(new Event('input'))
+    await tick('skip_quick')
+    root
+      .querySelector('[data-word="Diagnóstico"] button')
+      .dispatchEvent(new Event('click'))
+    await flush()
+    const add = root.querySelector('[data-add="quick_words"]')
+    add.value = 'Virus, revisión'
+    add.dispatchEvent(new Event('input'))
+    add.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    await flush()
+    expect(words()).toEqual(['Revisión', 'Virus'])
+    // A name typed and not added yet goes in with the save.
+    add.value = 'Formateo'
+    add.dispatchEvent(new Event('input'))
+    root
+      .querySelector('[data-testid="bono-form"]')
+      .dispatchEvent(new Event('submit'))
+    await flush()
+    const saved = state3.api.mock.calls.find(([m]) => m.endsWith('save_rule'))
+    expect(saved[1].rule.options).toMatchObject({
+      only_paid: 1,
+      min_paid: 250,
+      skip_quick: 1,
+      quick_words: ['Revisión', 'Virus', 'Formateo'],
+    })
+  })
+
+  it('shows the empty list in its own words', async () => {
+    await mount()
+    await tick('skip_quick')
+    root
+      .querySelectorAll('[data-option="quick_words"] [data-word] button')
+      .forEach((b) => b.dispatchEvent(new Event('click')))
+    await flush()
+    expect(words()).toEqual([])
+    expect(
+      root.querySelector('[data-option="quick_words"] [data-empty]')
+        .textContent,
+    ).toContain('Ninguno: cuentan todas')
   })
 })

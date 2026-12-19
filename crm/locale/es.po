@@ -35563,6 +35563,16 @@ msgstr "Periodo del bono"
 msgid "Bonus rules"
 msgstr "Reglas de bonos"
 
+msgctxt "Equipo"
+msgid "Remove {0}"
+msgstr "Quitar {0}"
+
+msgid "Add to {0}"
+msgstr "Agregar a {0}"
+
+msgid "Type a name and add it"
+msgstr "Escribe un nombre y agrégalo"
+
 msgid "Bonuses"
 msgstr "Bonos"
 

@@ -106,12 +106,9 @@
                   </option>
                 </select>
               </label>
-              <template
-                v-for="option in source?.options || []"
-                :key="option.key"
-              >
+              <template v-for="option in shownOptions" :key="option.key">
                 <label
-                  v-if="option.type === 'select'"
+                  v-if="option.type === KIND.SELECT"
                   class="grid min-w-0 gap-1 text-ink-gray-8"
                   >{{ option.label }}
                   <select
@@ -127,6 +124,90 @@
                       {{ c.label }}
                     </option>
                   </select>
+                </label>
+                <label
+                  v-else-if="
+                    option.type === KIND.MONEY || option.type === KIND.NUMBER
+                  "
+                  class="grid min-w-0 gap-1 text-ink-gray-8"
+                  >{{ option.label }}
+                  <input
+                    v-model.number="editing.options[option.key]"
+                    type="number"
+                    min="0"
+                    :step="option.type === KIND.MONEY ? '0.01' : '1'"
+                    :class="[field, 'text-right tabular-nums']"
+                    :data-option="option.key"
+                  />
+                </label>
+                <div
+                  v-else-if="option.type === KIND.WORDS"
+                  class="grid min-w-0 gap-1 text-ink-gray-8 sm:col-span-2"
+                  :data-option="option.key"
+                >
+                  <span>{{ option.label }}</span>
+                  <ul
+                    v-if="wordsOf(option).length"
+                    class="flex flex-wrap gap-1.5"
+                  >
+                    <li
+                      v-for="word in wordsOf(option)"
+                      :key="word"
+                      class="flex min-h-9 items-center gap-1 rounded-4 bg-surface-gray-2 pl-2 text-ink-gray-8"
+                      :data-word="word"
+                    >
+                      {{ word }}
+                      <button
+                        type="button"
+                        class="press flex min-h-9 min-w-9 items-center justify-center rounded-4 text-ink-gray-6"
+                        :aria-label="__('Remove {0}', [word], 'Equipo')"
+                        :title="__('Remove {0}', [word], 'Equipo')"
+                        @click="setWord(option, word, false)"
+                      >
+                        <LucideX class="h-3.5 w-3.5" />
+                      </button>
+                    </li>
+                  </ul>
+                  <span
+                    v-else
+                    class="flex min-h-9 w-fit items-center rounded-4 border border-dashed border-outline-gray-2 px-2 text-ink-gray-7"
+                    data-empty
+                    >{{ option.empty || __('Nothing here yet') }}</span
+                  >
+                  <div class="flex min-w-0 gap-2">
+                    <input
+                      v-model="drafts[option.key]"
+                      :list="`bono-${option.key}-suggestions`"
+                      :class="field"
+                      :aria-label="__('Add to {0}', [option.label])"
+                      :placeholder="__('Type a name and add it')"
+                      :data-add="option.key"
+                      @keydown.enter.prevent="addDraft(option)"
+                    />
+                    <Button
+                      class="min-h-11 shrink-0 sm:min-h-9"
+                      :label="__('Add')"
+                      :disabled="!String(drafts[option.key] || '').trim()"
+                      @click="addDraft(option)"
+                    />
+                    <datalist :id="`bono-${option.key}-suggestions`">
+                      <option
+                        v-for="hint in option.suggestions || []"
+                        :key="hint"
+                        :value="hint"
+                      />
+                    </datalist>
+                  </div>
+                </div>
+                <label
+                  v-else-if="option.type === KIND.TEXT"
+                  class="grid min-w-0 gap-1 text-ink-gray-8"
+                  >{{ option.label }}
+                  <input
+                    v-model="editing.options[option.key]"
+                    :class="field"
+                    :data-option="option.key"
+                  />
                 </label>
                 <label
                   v-else
@@ -416,6 +497,12 @@
               <span class="block text-xs text-ink-gray-6">{{
                 ruleSummary(rule, sourceOf(rule))
               }}</span>
+              <span
+                v-if="optionsSummary(rule, sourceOf(rule))"
+                class="block text-xs text-ink-gray-6"
+                data-testid="bono-options"
+                >{{ optionsSummary(rule, sourceOf(rule)) }}</span
+              >
               <span class="block text-xs text-ink-gray-6">{{
                 payeesLabel(rule, data.people)
               }}</span>
@@ -474,6 +561,7 @@ import {
   BONOS,
   COUNT,
   FIXED,
+  OPTION_KINDS as KIND,
   OWN,
   PERCENT,
   PERIODS,
@@ -481,13 +569,19 @@ import {
   TEAM,
   blankRule,
   example,
+  optionDefaults,
+  optionShown,
+  optionsSummary,
   payeesLabel,
   periodLabel,
   ruleSummary,
+  withWord,
+  wordsFrom,
 } from '@/composables/useBonos'
 import LucideArrowLeft from '~icons/lucide/arrow-left'
 import LucidePlus from '~icons/lucide/plus'
 import LucideTrash2 from '~icons/lucide/trash-2'
+import LucideX from '~icons/lucide/x'
 
 const field =
   'h-11 w-full min-w-0 rounded-4 border border-outline-gray-2 bg-surface-base px-2 text-base text-ink-gray-9 sm:h-9 sm:text-sm'
@@ -510,6 +604,30 @@ const backTo = computed(() =>
 const sourceOf = (rule) =>
   data.value?.sources.find((s) => s.key === rule?.source)
 const source = computed(() => sourceOf(editing.value))
+// An option that hangs from a check (the financing company, the quick jobs) shows while it is on.
+const shownOptions = computed(() =>
+  (source.value?.options || []).filter((o) =>
+    optionShown(o, editing.value?.options),
+  ),
+)
+// What is typed in each words option before it is added.
+const drafts = ref({})
+function wordsOf(option) {
+  return wordsFrom(editing.value?.options?.[option.key])
+}
+function setWord(option, word, on) {
+  editing.value.options[option.key] = withWord(
+    editing.value.options[option.key],
+    word,
+    on,
+  )
+}
+function addDraft(option) {
+  const typed = wordsFrom(drafts.value[option.key])
+  if (!typed.length) return
+  for (const word of typed) setWord(option, word, true)
+  drafts.value[option.key] = ''
+}
 const companyPeople = computed(() =>
   (data.value?.people || []).filter(
     (p) => !editing.value?.company || p.company === editing.value.company,
@@ -540,17 +658,14 @@ function edit(rule) {
     ...blankRule(data.value.sources),
     ...rule,
     company: rule.company || '',
-    options: { ...defaults(sourceOf(rule)), ...(rule.options || {}) },
+    options: { ...optionDefaults(sourceOf(rule)), ...(rule.options || {}) },
     people: [...(rule.people || [])],
   }
-}
-function defaults(about) {
-  return Object.fromEntries(
-    (about?.options || []).map((o) => [o.key, o.default ?? '']),
-  )
+  drafts.value = {}
 }
 function resetOptions() {
-  editing.value.options = defaults(source.value)
+  editing.value.options = optionDefaults(source.value)
+  drafts.value = {}
   // Pieces without money: counted and paid per piece or at the goal, never by amount.
   if (source.value?.counts_only) {
     editing.value.goal_in = COUNT
@@ -571,6 +686,9 @@ function togglePerson(employee, on) {
 async function save() {
   const rule = editing.value
   if (!rule || saving.value) return
+  // A name typed and not added yet goes in with the save.
+  for (const option of shownOptions.value)
+    if (option.type === KIND.WORDS) addDraft(option)
   saving.value = true
   problem.value = ''
   try {

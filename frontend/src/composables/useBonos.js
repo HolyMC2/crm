@@ -48,12 +48,109 @@ export function pieces(n, source) {
   return `${Number(n) || 0} ${word || ''}`.trim()
 }
 
+// The kinds of option a measure describes (bonos.CHECK…TEXT on the server).
+export const OPTION_KINDS = Object.freeze({
+  CHECK: 'check',
+  SELECT: 'select',
+  MONEY: 'money',
+  NUMBER: 'number',
+  WORDS: 'words',
+  TEXT: 'text',
+})
+
+function fold(text) {
+  return String(text ?? '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .join(' ')
+}
+
+/** A words option as a clean list: one per line, comma or semicolon; no repeats (case and accents aside). */
+export function wordsFrom(value) {
+  const parts = Array.isArray(value)
+    ? value
+    : String(value ?? '').split(/[\n,;]/)
+  const out = []
+  const seen = new Set()
+  for (const part of parts) {
+    const word = String(part ?? '')
+      .split(/\s+/)
+      .filter(Boolean)
+      .join(' ')
+    if (word && !seen.has(fold(word))) {
+      seen.add(fold(word))
+      out.push(word)
+    }
+  }
+  return out
+}
+
+/** The list with `word` added (once) or taken out. */
+export function withWord(list, word, on = true) {
+  const words = wordsFrom(list)
+  if (on) return wordsFrom([...words, word])
+  return words.filter((w) => fold(w) !== fold(word))
+}
+
+/** Each option's default, lists copied so two rules never share one. */
+export function optionDefaults(source) {
+  return Object.fromEntries(
+    (source?.options || []).map((o) => [
+      o.key,
+      Array.isArray(o.default) ? [...o.default] : o.default ?? '',
+    ]),
+  )
+}
+
+/** Whether an option shows: one that hangs from a check shows while the check is on. */
+export function optionShown(option, options = {}) {
+  if (!option?.depends_on) return true
+  return Boolean(
+    Number(options[option.depends_on]) || options[option.depends_on] === true,
+  )
+}
+
+/** The options that differ from the measure's defaults, in a few words, for the rules list. */
+export function optionsSummary(rule, source, format = money) {
+  const options = rule?.options || {}
+  const bits = []
+  for (const option of source?.options || []) {
+    if (!(option.key in options) || !optionShown(option, options)) continue
+    const value = options[option.key]
+    const fallback = option.default
+    if (option.type === OPTION_KINDS.CHECK) {
+      if (Boolean(Number(value)) && !Number(fallback)) bits.push(option.label)
+    } else if (
+      option.type === OPTION_KINDS.MONEY ||
+      option.type === OPTION_KINDS.NUMBER
+    ) {
+      if (Number(value) && Number(value) !== Number(fallback))
+        bits.push(
+          `${option.label} ${option.type === OPTION_KINDS.MONEY ? format(value) : Number(value)}`,
+        )
+    } else if (option.type === OPTION_KINDS.WORDS) {
+      const words = wordsFrom(value)
+      const same =
+        words.map(fold).join('\n') === wordsFrom(fallback).map(fold).join('\n')
+      if (!same && words.length)
+        bits.push(
+          `${option.label}: ${words.slice(0, 4).join(', ')}${words.length > 4 ? '…' : ''}`,
+        )
+    } else if (value && value !== fallback) {
+      const choice = (option.choices || []).find((c) => c.value === value)
+      bits.push(`${option.label}: ${choice?.label || value}`)
+    }
+  }
+  return bits.join(' · ')
+}
+
 /** A new rule. */
 export function blankRule(sources = []) {
   const source = sources[0]
-  const options = Object.fromEntries(
-    (source?.options || []).map((o) => [o.key, o.default ?? '']),
-  )
+  const options = optionDefaults(source)
   return {
     bono_name: '',
     enabled: 1,
