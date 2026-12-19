@@ -1,16 +1,17 @@
 <template>
   <!-- A row of the Bandeja's groups in the conversation rows' shape: a grey
        disc with the initials (an icon when there is no name), the title once
-       with its time, one line under it. #badge and #chip hold a state only
-       when it sets the row apart from its neighbours. The caller's role,
-       tabindex and data-* land on the button. -->
+       with its time, one line under it. #chip holds a state only when it sets
+       the row apart from its neighbours. The pointer's layer is a
+       background-image, so the selected row keeps its container under it.
+       The caller's role, tabindex and data-* land on the button. -->
   <button
     type="button"
-    class="mb-1 flex w-full items-center gap-3 rounded-[11px] py-2 pl-[14px] pr-[11px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-4"
+    class="state-layer mb-1 flex w-full items-center gap-3 rounded-[11px] py-2 pl-[14px] pr-[11px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-4"
     :class="
       selected
         ? 'bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
-        : 'hover:bg-surface-gray-2'
+        : ''
     "
   >
     <span
@@ -28,7 +29,7 @@
           data-queue-row-title
           >{{ title }}</span
         >
-        <slot name="badge" />
+        <span v-if="channel" class="sr-only">{{ channel }}</span>
         <span class="flex-none text-[12px] text-ink-gray-5">{{ meta }}</span>
       </span>
       <span
@@ -58,6 +59,8 @@ defineProps({
   name: { type: String, default: '' },
   /** A literal lucide mask class for the disc when there is no name. */
   icon: { type: String, default: 'lucide-phone' },
+  /** The channel's name, for a screen reader only («WhatsApp»). */
+  channel: { type: String, default: '' },
   selected: { type: Boolean, default: false },
 })
 </script>

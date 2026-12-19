@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createApp, nextTick } from 'vue'
 import { groupOpen, BANDEJA_PLIEGUE_STORAGE } from '@/utils/inboxGroups'
-import { orphanSubtitle, orphanTitle } from '@/utils/inboxOrphans'
+import {
+  clearedByName,
+  orphanSubtitle,
+  orphanTitle,
+} from '@/utils/inboxOrphans'
 
 // frappe-ui mock: every createResource is registered by url so tests can drive
 // `data` + observe `submit` params. call/toast are inert.
@@ -49,6 +53,15 @@ vi.mock('vue-router', async (importOriginal) => ({
 }))
 vi.mock('@/stores/statuses', () => ({
   statusesStore: () => ({ getDealStatus: () => null }),
+}))
+// A user the store has a name for, and one it knows only by the login (its stub).
+vi.mock('@/stores/users', () => ({
+  usersStore: () => ({
+    getUser: (user) =>
+      user === 'karla@x.com'
+        ? { name: user, full_name: 'Karla Martínez' }
+        : { name: user, full_name: String(user).split('@')[0] },
+  }),
 }))
 vi.mock('@/components/doco/inbox/QueueFilters.vue', () => ({
   default: { render: () => null },
@@ -578,13 +591,20 @@ describe('Bandeja queue: groups over the conversations', () => {
     // no message, no count; past the 24 h, no chip
     expect(silent.querySelector('[data-queue-row-subtitle]')).toBeNull()
     expect(silent.querySelector('[data-testid="orphan-chip"]')).toBeNull()
-    // a registered contact keeps its name and a neutral «Contacto»
-    expect(answered.querySelector('[data-queue-row-title]').textContent).toBe(
-      'Chalán',
-    )
+    // a registered contact keeps its name and a neutral «Contacto» on the
+    // message's line, so the name keeps the title's width
+    const title = answered.querySelector('[data-queue-row-title]')
+    expect(title.textContent).toBe('Chalán')
+    expect(title.parentElement.textContent).not.toContain('Contacto')
+    expect(
+      answered.querySelector('[data-queue-row-subtitle]').parentElement
+        .textContent,
+    ).toContain('Contacto')
     expect(answered.querySelector('[data-ui-status]').textContent).toContain(
       'Contacto',
     )
+    // no dot says the channel: a screen reader still hears it
+    expect(waiting.querySelector('.sr-only').textContent).toBe('WhatsApp')
     expect(answered.querySelector('[data-testid="orphan-chip"]')).toBeNull()
     // the open window warms the group's count
     expect(
@@ -621,6 +641,36 @@ describe('Bandeja queue: groups over the conversations', () => {
     const current = el.querySelector('[data-row-current]')
     expect(current.className).toContain('muelle-secondary-container')
     expect(current.getAttribute('style')).not.toContain('muelle-accent')
+    // the pointer's layer paints over the container instead of replacing it
+    expect(current.className).toContain('state-layer')
+    expect(current.className).not.toMatch(/hover:bg-/)
+  })
+
+  it('names who cleared a Limpiados row, never by the login', async () => {
+    const { el } = await mountQueue()
+    const { __resources } = await import('frappe-ui')
+    __resources['doco_marketing.api.inbox.get_cleared_conversations'].data = [
+      {
+        unassigned: 1,
+        phone: '5216691234567',
+        cleared_by: 'karla@x.com',
+        cleared_at: ago(1),
+      },
+      {
+        unassigned: 1,
+        phone: '5216647626963',
+        cleared_by: 'trgc111409@x.com',
+        cleared_at: ago(2),
+      },
+    ]
+    header(el, 'limpiados').click()
+    await nextTick()
+    const lines = [
+      ...el.querySelectorAll(
+        '[data-cola-grupo="limpiados"] [data-queue-row-subtitle]',
+      ),
+    ].map((line) => line.textContent)
+    expect(lines).toEqual(['Sin asignar · Karla M.', 'Sin asignar'])
   })
 
   it('folds only when two or more groups sit above the conversations', () => {
@@ -666,5 +716,17 @@ describe('Bandeja queue: groups over the conversations', () => {
       }),
     ).toBe('↪ Listo (2)')
     expect(orphanSubtitle({ last_message: '', count: 7 })).toBe('')
+  })
+
+  it('shortens the clearer to a first name and an initial, and drops a bare login', () => {
+    expect(
+      clearedByName('karla@x.com', { full_name: 'Karla Martínez López' }),
+    ).toBe('Karla M.')
+    expect(clearedByName('aaron@x.com', { full_name: 'Aarón' })).toBe('Aarón')
+    expect(clearedByName('trgc111409@x.com', { full_name: 'trgc111409' })).toBe(
+      '',
+    )
+    expect(clearedByName('bot@x.com', { full_name: 'bot@x.com' })).toBe('')
+    expect(clearedByName('bot@x.com', null)).toBe('')
   })
 })

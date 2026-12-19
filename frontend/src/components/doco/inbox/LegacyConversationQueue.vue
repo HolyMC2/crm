@@ -1,4 +1,4 @@
-<!-- Inbox left pane (286px): search + channel pills + conversation rows. handoff §5.1 -->
+<!-- The Bandeja's queue (286 px on the desk): its search, the channel chips, the folded groups and the conversation rows. -->
 <template>
   <div
     class="flex flex-col bg-surface-base"
@@ -192,7 +192,7 @@
           :title="__('Ocultar bandeja')"
           @click="queueCollapsed = true"
         >
-          ⟨
+          <span class="lucide-chevron-left size-4" aria-hidden="true" />
         </button>
       </div>
       <!-- one row for the in-list search and «Filtros» -->
@@ -335,6 +335,7 @@
           :icon="
             u.last_channel === 'messenger' ? 'lucide-user' : 'lucide-phone'
           "
+          :channel="chName(u.last_channel || 'whatsapp')"
           :selected="orphanSelected(u)"
           @click="
             selectUnassigned(
@@ -343,22 +344,22 @@
             )
           "
         >
-          <!-- registered with «+ Cliente», still no Lead/Deal: stays here
-               until archived (notes and follow-ups live on the contact) -->
-          <template v-if="u.registered" #badge>
+          <template v-if="orphanChip(u) || u.registered" #chip>
+            <!-- the customer still waits inside the free 24 h window -->
             <StatusChip
-              :label="__('Contacto')"
-              tone="neutral"
-              class="flex-none"
-            />
-          </template>
-          <!-- the customer still waits inside the free 24 h window -->
-          <template v-if="orphanChip(u)" #chip>
-            <StatusChip
+              v-if="orphanChip(u)"
               :label="orphanChip(u).text"
               tone="warning"
               class="flex-none"
               data-testid="orphan-chip"
+            />
+            <!-- registered with «+ Cliente», still no Lead/Deal: stays here
+                 until archived (notes and follow-ups live on the contact) -->
+            <StatusChip
+              v-if="u.registered"
+              :label="__('Contacto')"
+              tone="neutral"
+              class="flex-none"
             />
           </template>
         </QueueRow>
@@ -400,8 +401,10 @@
               c.unassigned
                 ? __('Sin asignar')
                 : recordStageLabel(c.status, c.ref_doctype) || '—',
-              __('por') + ' ' + (c.cleared_by || '').split('@')[0],
-            ].join(' · ')
+              clearedBy(c),
+            ]
+              .filter(Boolean)
+              .join(' · ')
           "
           :meta="timeAgo(c.cleared_at)"
           :name="c.contact_name || ''"
@@ -443,6 +446,7 @@
           :icon="
             u.last_channel === 'messenger' ? 'lucide-user' : 'lucide-phone'
           "
+          :channel="chName(u.last_channel || 'whatsapp')"
           :selected="orphanSelected(u)"
           @click="
             selectUnassigned(
@@ -688,7 +692,7 @@
               activeDealDoctype === (r.ref_doctype || 'CRM Deal')
             "
             :tabindex="rovingKey === convKey(r) ? 0 : -1"
-            class="mb-1 block w-full cursor-pointer rounded-[11px] p-[11px] text-left hover:bg-surface-gray-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-green-4"
+            class="state-layer mb-1 block w-full cursor-pointer rounded-[11px] p-[11px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-green-4"
             :class="[
               activeDeal === r.name &&
               activeDealDoctype === (r.ref_doctype || 'CRM Deal')
@@ -950,6 +954,7 @@ import LucideVolumeX from '~icons/lucide/volume-x'
 import LucideRefreshCw from '~icons/lucide/refresh-cw'
 import { useRoute } from 'vue-router'
 import { statusesStore } from '@/stores/statuses'
+import { usersStore } from '@/stores/users'
 import { recordStageLabel } from '@/utils/stageLabel'
 import { soundEnabled, toggleSound } from '@/composables/notificationSound'
 import {
@@ -970,6 +975,7 @@ import { isMobile } from '@/composables/breakpoint'
 import { lastMessageText } from '@/utils/inboxMessage'
 import { orphanChip } from '@/utils/messengerOrigin'
 import {
+  clearedByName,
   clearedKey,
   clearedTarget,
   filtersHideUnstatused,
@@ -1056,6 +1062,7 @@ import {
 import { tenantLocale } from '@/utils/tenantFormat'
 
 const { getDealStatus } = statusesStore()
+const { getUser } = usersStore()
 
 // Phone search panel (ui/SearchPanel) and the chats opened lately on this
 // device, as «Recientes» bubbles.
@@ -1417,6 +1424,21 @@ function openCleared(row) {
   const t = clearedTarget(row)
   if (t.kind === 'orphan') selectUnassigned(t.id, t.channel)
   else selectDeal(t.name, t.doctype)
+}
+// Who cleared a «Limpiados» row, by name. The users store reads the people it
+// does not know yet when the rows arrive, outside the render; a login with no
+// name shows nothing.
+watch(
+  () => cleared.data,
+  (rows) => {
+    for (const c of rows || []) if (c.cleared_by) getUser(c.cleared_by)
+  },
+  { immediate: true },
+)
+function clearedBy(row) {
+  return row.cleared_by
+    ? clearedByName(row.cleared_by, getUser(row.cleared_by))
+    : ''
 }
 function orphanKey(u) {
   return u.last_channel === 'messenger' ? 'm:' + u.psid : 'w:' + u.phone

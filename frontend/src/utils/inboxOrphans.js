@@ -75,3 +75,12 @@ export function orphanSubtitle(row) {
     lastMessageText(row.last_message)
   return row.count > 1 ? `${text} (${row.count})` : text
 }
+
+/** Who cleared a «Limpiados» row as «Karla M.» from their user record; '' while only the login is known. */
+export function clearedByName(user, record) {
+  const login = String(user || '')
+  const full = String(record?.full_name || '').trim()
+  if (!full || full === login || full === login.split('@')[0]) return ''
+  const [first, second] = full.split(/\s+/)
+  return second ? `${first} ${second[0]}.` : first
+}
