@@ -35,7 +35,7 @@ const entries = [
   { value: 'companies', label: 'Empresas', icon: 'briefcase' },
   { value: 'customers', label: 'Clientes', icon: 'shopping-bag' },
   { value: 'suppliers', label: 'Proveedores', icon: 'truck' },
-  { value: 'followups', label: 'Mis seguimientos', icon: 'check-circle' },
+  { value: 'followups', label: 'Mis pendientes', icon: 'check-circle' },
   { value: 'addresses', label: 'Direcciones', icon: 'map-pin' },
   { value: 'duplicates', label: 'Posibles duplicados', icon: 'copy' },
 ]

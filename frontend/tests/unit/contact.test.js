@@ -428,7 +428,7 @@ describe('contact360Tabs', () => {
     state2.resources = []
   })
 
-  describe('Contact360 tabs keep no persistent cache (R2 H2)', () => {
+  describe('Contact360 tabs keep no persistent cache', () => {
     it('requests each selected account fresh, without a shared cache key', async () => {
       await mount(
         ContactRepairsTab,
@@ -465,7 +465,7 @@ describe('contact360Tabs', () => {
     })
   })
 
-  describe('unknown amounts are not zero (R2 M8)', () => {
+  describe('unknown amounts are not zero', () => {
     it('formats protected or missing amounts as a dash', () => {
       expect(formatMoney(null, 'MXN')).toBe('—')
       expect(formatMoney(undefined)).toBe('—')
@@ -1389,7 +1389,7 @@ describe('dedupe', () => {
 describe('duplicateReview', () => {
   beforeAll(() => useStubs('duplicateReview'))
 
-  describe('duplicate review helpers (CRM-S3.2)', () => {
+  describe('duplicate review helpers', () => {
     it('names linked records in Spanish, singular and plural', () => {
       expect(linkLabel('CRM Deal', 1)).toBe('1 trato')
       expect(linkLabel('CRM Deal', 7)).toBe('7 tratos')

@@ -1,16 +1,10 @@
 <template>
-  <Dialog
-    v-model="open"
-    :title="followup ? 'Reprogramar seguimiento' : 'Añadir seguimiento'"
-  >
+  <Dialog v-model="open" title="Reprogramar pendiente">
     <template #default
       ><div class="c-editor">
-        <p class="c-muted">
-          Se guarda en tu tarea nativa y aparece en Pendientes.
-        </p>
         <RecoveryMessage
           :error="conflict ? null : error"
-          action="editar mi seguimiento"
+          action="reprogramar mis pendientes"
           @retry="save"
           @compare="compare"
           @reload="useLatest"
@@ -26,15 +20,15 @@
         <FormControl
           v-model="draft.description"
           type="textarea"
-          label="Qué necesitas hacer *"
-          :disabled="!!followup"
+          label="Qué necesitas hacer"
+          disabled
         />
         <FormControl v-model="draft.date" type="date" label="Fecha *" />
         <FormControl
           v-model="draft.priority"
           type="select"
           label="Prioridad"
-          :disabled="!!followup"
+          disabled
           :options="
             ['Medium', 'High', 'Low'].map((value) => ({
               value,
@@ -42,15 +36,12 @@
             }))
           "
         />
-        <p v-if="followup" class="c-muted">
-          Reprogramar cambia la fecha de esta misma tarea.
-        </p>
         <div class="c-actions c-editor-footer">
           <Button label="Cancelar" @click="open = false" /><Button
-            label="Guardar seguimiento"
+            label="Reprogramar"
             variant="solid"
             :loading="saving"
-            :disabled="!!conflict || !draft.description.trim() || !draft.date"
+            :disabled="!!conflict || !draft.date"
             @click="save"
           />
         </div></div
@@ -66,7 +57,7 @@ import RecoveryMessage from './RecoveryMessage.vue'
 const props = defineProps({
   modelValue: Boolean,
   source: { type: Object, required: true },
-  followup: Object,
+  followup: { type: Object, required: true },
 })
 const emit = defineEmits(['update:modelValue', 'saved'])
 const open = computed({
@@ -77,20 +68,17 @@ const saving = ref(false),
   error = ref(null),
   conflict = ref(null),
   latest = ref(null)
-const versionBase = (task) =>
-  task
-    ? {
-        modified: task.modified,
-        date: task.date || task.due_date || '',
-        status: task.status,
-      }
-    : null
+const versionBase = (task) => ({
+  modified: task.modified,
+  date: task.date || task.due_date || '',
+  status: task.status,
+})
 const { draft, id, clear } = useContactosDraft(
-  `followup:${sourceRef(props.source).source}:${props.source.name}:${props.followup?.name || 'new'}`,
+  `followup:${sourceRef(props.source).source}:${props.source.name}:${props.followup.name}`,
   {
-    description: props.followup?.description || '',
-    date: props.followup?.date || props.followup?.due_date || '',
-    priority: props.followup?.priority || 'Medium',
+    description: props.followup.description || '',
+    date: props.followup.date || props.followup.due_date || '',
+    priority: props.followup.priority || 'Medium',
     // The task version this draft started from; a restored draft keeps it.
     base: versionBase(props.followup),
   },
@@ -141,29 +129,22 @@ async function save() {
   error.value = null
   try {
     const base = draft.value.base || versionBase(props.followup)
-    const payload = props.followup
-      ? {
-          name: props.followup.name,
-          modified: base.modified,
-          status: base.status,
-          date: draft.value.date,
-        }
-      : {
-          ...sourceRef(props.source),
-          description: draft.value.description,
-          date: draft.value.date,
-          priority: draft.value.priority,
-        }
-    const result = await contactosApi(
-      props.followup ? 'update_followup' : 'create_followup',
-      { payload, request_id: id(payload) },
-    )
+    const payload = {
+      name: props.followup.name,
+      modified: base.modified,
+      status: base.status,
+      date: draft.value.date,
+    }
+    const result = await contactosApi('update_followup', {
+      payload,
+      request_id: id(payload),
+    })
     clear()
     emit('saved', result)
     open.value = false
   } catch (e) {
     error.value = e
-    if (props.followup && errorKind(e) === 'conflict') await compare()
+    if (errorKind(e) === 'conflict') await compare()
   } finally {
     saving.value = false
   }

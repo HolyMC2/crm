@@ -274,7 +274,7 @@ import { AppBar } from '@/components/ui'
 import { isMobile as isPhone } from '@/composables/breakpoint'
 import { formatPhone } from '@/composables/crmFormat'
 import RecoveryMessage from '@/components/contactos/RecoveryMessage.vue'
-import { contactosApi, useContactosDraft } from '@/composables/useContactos'
+import { contactosApi, useRequestIds } from '@/composables/useContactos'
 import {
   FIELD_LABELS,
   STRENGTH,
@@ -288,7 +288,7 @@ import LucideRefreshCw from '~icons/lucide/refresh-cw'
 
 const PAGE = 20
 const router = useRouter()
-const { id } = useContactosDraft('duplicate-review')
+const { id } = useRequestIds('duplicate-review')
 const groups = ref([])
 const total = ref(0)
 const partial = ref(false)

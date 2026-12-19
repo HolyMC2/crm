@@ -43,6 +43,8 @@ import {
   prefetchRecord,
   readRecord,
   useContactosBootstrap,
+  useContactosDraft,
+  useRequestIds,
 } from '../../src/composables/useContactos.js'
 import {
   contactColumns,
@@ -58,19 +60,33 @@ import {
   phoneStatus,
   platformLabel,
 } from '@/utils/contactosTelefonos'
-import { createApp, h, nextTick } from 'vue'
+import { createApp, effectScope, h, nextTick } from 'vue'
+import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { Button, Dialog, FormControl } from 'frappe-ui'
 import IdentityEditor from '@/components/contactos/IdentityEditor.vue'
 import FollowupEditor from '@/components/contactos/FollowupEditor.vue'
 import TagEditor from '@/components/contactos/TagEditor.vue'
 import AddressEditor from '@/components/contactos/AddressEditor.vue'
 
-const state = vi.hoisted(() => ({ call: vi.fn() }))
+const state = vi.hoisted(() => ({
+  call: vi.fn(),
+  toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() },
+}))
 
 vi.mock('frappe-ui', async () => {
   const { h } = await import('vue')
   return {
     call: (...args) => state.call(...args),
+    toast: state.toast,
+    createResource: (options) => ({
+      data: null,
+      error: null,
+      loading: false,
+      params: options?.params || {},
+      reload: () => Promise.resolve(null),
+      submit: () => Promise.resolve(null),
+      fetch: () => Promise.resolve(null),
+    }),
     Dialog: {
       props: ['modelValue', 'options'],
       setup:
@@ -104,6 +120,82 @@ vi.mock('frappe-ui', async () => {
     },
   }
 })
+
+// The contact record and the list around their pendientes: the parts that read
+// other apps (Contact 360, Archivos, the assistant, the task sheet) stay quiet.
+const quiet = vi.hoisted(() => async () => {
+  return {
+    default: {
+      inheritAttrs: false,
+      render: () => null,
+      methods: { reload() {} },
+    },
+  }
+})
+vi.mock('@/components/contactos/ContactosLayout.vue', async () => {
+  const { h } = await import('vue')
+  return {
+    default: {
+      setup:
+        (_, { slots }) =>
+        () =>
+          h('div', slots.default?.()),
+    },
+  }
+})
+vi.mock('@/components/pendientes/RecordPendientes.vue', quiet)
+vi.mock('@/components/assistant/AssistantSuggestion.vue', quiet)
+vi.mock('@/components/captura/CapturarDocumentoButton.vue', quiet)
+vi.mock('@/components/doco/contact/ContactTabPanel.vue', quiet)
+vi.mock('@/components/contactos/ExtraFieldsPanel.vue', quiet)
+vi.mock('@/components/contactos/ExtraFieldsSettings.vue', quiet)
+vi.mock('@/components/documentos/AccionesMenu.vue', quiet)
+vi.mock('@/components/archivos', async () => ({
+  ArchivosRegistroPanel: (await quiet()).default,
+}))
+// The shared pendiente sheet: it says it is open and on which record.
+vi.mock('@/components/pendientes/CreateDialog.vue', async () => {
+  const { h } = await import('vue')
+  return {
+    __esModule: true,
+    default: {
+      props: ['modelValue', 'reference', 'today'],
+      setup: (props) => () =>
+        props.modelValue
+          ? h('div', {
+              'data-testid': 'pendiente-sheet',
+              'data-reference': props.reference?.reference_name,
+            })
+          : null,
+    },
+  }
+})
+vi.mock('@/components/doco/contact/useContact360Tabs', async () => {
+  const { ref } = await import('vue')
+  return {
+    useContact360Tabs: () => ({
+      contactTabs: ref([]),
+      sections: { error: null, reload() {} },
+    }),
+  }
+})
+vi.mock('@/components/documentos/timeline', () => ({
+  loadTimeline: () => new Promise(() => {}),
+}))
+vi.mock('@/components/memoria/memoria', () => ({ memoryRecord: () => null }))
+vi.mock('@/utils/crmCapabilities', () => ({
+  ADDON_APP: 'doco_marketing',
+  hasApp: () => false,
+  loadCapabilities: () => {},
+}))
+vi.mock('@/composables/liveList', async () => {
+  const { ref } = await import('vue')
+  return { useLiveList: () => ({ fresh: ref(new Set()), mark: () => {} }) }
+})
+vi.mock('@/composables/pageKeys', () => ({
+  focusSearch: () => {},
+  useListKeys: () => {},
+}))
 
 // Editable inputs per meta field, enough to change one value like a worker.
 vi.mock('@/components/contactos/MetaFields.vue', async () => {
@@ -377,7 +469,7 @@ describe('contactos', () => {
     })
   })
 
-  describe('structured recovery (finding 7)', () => {
+  describe('structured recovery', () => {
     const spanish =
       'Alguien cambió estos datos. Recarga y compara antes de guardar.'
     it('classifies conflicts from the exception type, not the Spanish text', () => {
@@ -405,7 +497,7 @@ describe('contactos', () => {
     })
   })
 
-  describe('three-way draft comparison (finding 3)', () => {
+  describe('three-way draft comparison', () => {
     it('keeps my change, shows theirs and rebases onto the latest', () => {
       const base = { first_name: 'Ana', last_name: 'López' }
       const mine = { first_name: 'Ana María', last_name: 'López' }
@@ -428,7 +520,7 @@ describe('contactos', () => {
     })
   })
 
-  describe('follow-up refresh (finding 8)', () => {
+  describe('follow-up page merge', () => {
     it('replaces the page unless more was explicitly requested', () => {
       const first = [{ name: 'A' }]
       expect(mergeTaskPage(first, [{ name: 'A' }], { saved: true })).toEqual([
@@ -441,7 +533,7 @@ describe('contactos', () => {
     })
   })
 
-  describe('es-MX select labels (finding 12)', () => {
+  describe('es-MX select labels', () => {
     it('localizes labels and keeps native values', () => {
       expect(fieldOptions({ options: 'Company\nIndividual' }, 'es-MX')).toEqual(
         [
@@ -495,7 +587,7 @@ describe('contactos', () => {
     })
   })
 
-  describe('follow-up access loss (R2 M7)', () => {
+  describe('follow-up access loss', () => {
     it('treats unavailable sections and permission refusals as lost access', () => {
       expect(accessLost({ unavailable: true })).toBe(true)
       expect(accessLost({ exc_type: 'PermissionError' })).toBe(true)
@@ -980,7 +1072,7 @@ describe('contactosEditors', () => {
   afterEach(unmount)
 
   describe('IdentityEditor on an existing record', () => {
-    it('a name-only edit from Inbox keeps both secondary channels (finding 2)', async () => {
+    it('a name-only edit from Inbox keeps both secondary channels', async () => {
       api({
         get_editor_meta: () => CONTACT_META,
         get_record: () => contact('v1'),
@@ -1007,7 +1099,7 @@ describe('contactosEditors', () => {
       expect(payload.channel_mode).toBeUndefined()
     })
 
-    it('a restored draft over a newer version asks before saving (finding 3)', async () => {
+    it('a restored draft over a newer version asks before saving', async () => {
       let version = 'v1'
       api({
         get_editor_meta: () => CONTACT_META,
@@ -1033,7 +1125,7 @@ describe('contactosEditors', () => {
       expect(payload.fields).toEqual({ first_name: 'Ana María' })
     })
 
-    it('a save refused for a stale version shows the comparison and keeps the draft (finding 7)', async () => {
+    it('a save refused for a stale version shows the comparison and keeps the draft', async () => {
       let refused = false
       api({
         get_editor_meta: () => CONTACT_META,
@@ -1089,10 +1181,10 @@ describe('contactosEditors', () => {
         followup: task,
       })
       await type('[data-label="Fecha *"]', '2026-10-09')
-      await click('Guardar seguimiento')
+      await click('Reprogramar')
       expect(root.textContent).toContain('Versión actual')
       await click('Reaplicar mis cambios')
-      await click('Guardar seguimiento')
+      await click('Reprogramar')
       const payload = calls('update_followup')[1][1].payload
       expect(payload).toMatchObject({ modified: 't2', date: '2026-10-09' })
     })
@@ -1225,8 +1317,8 @@ describe('contactosEditors', () => {
     })
   })
 
-  describe('review round 2', () => {
-    it('Reintentar after a failed first save keeps the edits and replays one request (H3)', async () => {
+  describe('editor retries and draft scope', () => {
+    it('Reintentar after a failed first save keeps the edits and replays one request', async () => {
       let attempts = 0
       api({
         get_editor_meta: () => CONTACT_META,
@@ -1256,22 +1348,28 @@ describe('contactosEditors', () => {
       expect(sent[1].payload.fields.email_ids).toEqual([EMAILS[0]])
     })
 
-    it('unsent follow-ups of a Customer and a Supplier with the same name stay apart (M6)', async () => {
-      api({ create_followup: () => ({ ok: true }) })
+    it('an unsaved new date on a Customer stays apart from a Supplier with the same name', async () => {
+      const task = {
+        name: 'TODO-9',
+        modified: 't1',
+        status: 'Open',
+        date: '2026-10-05',
+        description: 'Cobrar saldo',
+      }
+      api({})
       await mount(FollowupEditor, {
         source: { doctype: 'Customer', name: 'ACME' },
+        followup: task,
       })
-      await type(
-        '[data-label="Qué necesitas hacer *"]',
-        'Cobrar saldo del cliente',
-      )
+      await type('[data-label="Fecha *"]', '2026-10-20')
       unmount()
       await mount(FollowupEditor, {
         source: { doctype: 'Supplier', name: 'ACME' },
+        followup: task,
       })
-      expect(
-        root.querySelector('[data-label="Qué necesitas hacer *"]').value,
-      ).toBe('')
+      expect(root.querySelector('[data-label="Fecha *"]').value).toBe(
+        '2026-10-05',
+      )
     })
   })
 
@@ -1480,6 +1578,435 @@ describe('contactosEditors', () => {
       expect(customerSave.fields).toEqual({
         customer_name: 'Carlos Morales R.',
       })
+    })
+  })
+})
+
+describe('contactosPendientes', () => {
+  const TODAY = '2026-12-19'
+  const open = (name, description, date, modified = 't1') => ({
+    name,
+    description,
+    date,
+    modified,
+    status: 'Open',
+    reference_type: 'Contact',
+    reference_name: 'CONT-1',
+    reference_label: 'Ana López',
+  })
+  let tasks, writes, app, root, router
+
+  // contactosApi talks to Frappe with fetch; every other read answers nothing.
+  function server(handlers) {
+    state.call.mockImplementation(async (method, args) => {
+      if (!method.startsWith('doco.contactos.api.')) return null
+      const name = method.replace('doco.contactos.api.', '')
+      if (!handlers[name]) throw new Error(`unexpected ${name}`)
+      return handlers[name](args)
+    })
+    globalThis.fetch = vi.fn(async (url, options) => {
+      try {
+        const message = await state.call(
+          url.replace('/api/method/', ''),
+          JSON.parse(options.body),
+        )
+        return { ok: true, status: 200, json: async () => ({ message }) }
+      } catch (error) {
+        if (!error.refusal) throw error
+        return { ok: false, status: 417, json: async () => error.refusal }
+      }
+    })
+  }
+  const refusal = (message) =>
+    Object.assign(new Error(message), {
+      refusal: {
+        exc_type: 'ValidationError',
+        _server_messages: JSON.stringify([JSON.stringify({ message })]),
+      },
+    })
+  const calls = (name) =>
+    state.call.mock.calls
+      .filter(([m]) => m === `doco.contactos.api.${name}`)
+      .map(([, args]) => args)
+
+  function standardServer(update) {
+    server({
+      bootstrap: () => ({
+        capabilities: { followups: { create: true } },
+        today: TODAY,
+        configuration: {},
+      }),
+      get_record: () => ({
+        doctype: 'Contact',
+        name: 'CONT-1',
+        source: 'contact',
+        title: 'Ana López',
+        kind: 'person',
+        capabilities: { write: true },
+        fields: {},
+        editor_meta: { fields: [] },
+        refs: [],
+        relations: [],
+        addresses: [],
+        notes: { rows: [] },
+        followups: { rows: tasks.filter((t) => t.status === 'Open') },
+      }),
+      list_followups: ({ status }) => ({
+        rows: tasks.filter((t) => t.status === status),
+        has_more: false,
+      }),
+      update_followup: (args) => {
+        writes.push(args)
+        return update(args)
+      },
+    })
+  }
+  // The server's side of an accepted write: the task as it is now.
+  function accept({ payload }) {
+    const task = tasks.find((t) => t.name === payload.name)
+    Object.assign(task, { status: payload.status, modified: 't2' })
+    return { rows: [{ ...task }] }
+  }
+  function deferred() {
+    let resolve, reject
+    const promise = new Promise((ok, no) => {
+      resolve = ok
+      reject = no
+    })
+    return { promise, resolve, reject }
+  }
+
+  async function settle() {
+    for (let i = 0; i < 10; i++) {
+      await Promise.resolve()
+      await nextTick()
+    }
+  }
+  async function mount(path) {
+    const Contacto = (await import('@/pages/Contacto.vue')).default
+    const Contactos = (await import('@/pages/Contactos.vue')).default
+    router = createRouter({
+      history: createMemoryHistory('/crm'),
+      routes: [
+        { path: '/contactos', name: 'Contactos', component: Contactos },
+        {
+          path: '/contactos/:source/:name',
+          name: 'Contacto',
+          component: Contacto,
+        },
+      ],
+    })
+    await router.push(path)
+    root = document.createElement('div')
+    document.body.append(root)
+    app = createApp({ render: () => h(RouterView) })
+    app.config.globalProperties.__ = globalThis.__
+    // main.js registers these globally for the whole SPA.
+    for (const [name, component] of Object.entries({
+      Button,
+      Dialog,
+      FormControl,
+    }))
+      app.component(name, component)
+    app.use(router)
+    app.mount(root)
+    await router.isReady()
+    await settle()
+  }
+  const button = (text, within = root) =>
+    [...within.querySelectorAll('button')].find(
+      (el) => el.textContent.trim() === text,
+    )
+  const section = () =>
+    root.querySelector('.c-followup-section') || document.createElement('div')
+  const openTitles = () =>
+    [...section().querySelectorAll('article.c-followup h3')]
+      .filter((el) => !el.closest('.text-ink-gray-6'))
+      .map((el) => el.textContent.trim())
+
+  beforeEach(() => {
+    tasks = [
+      open('TODO-1', 'Llamar para confirmar', '2026-12-18'),
+      open('TODO-2', 'Enviar cotización', '2026-12-19'),
+      { ...open('TODO-3', 'Confirmar envío', '2026-12-16'), status: 'Closed' },
+    ]
+    writes = []
+    state.call.mockReset()
+    Object.values(state.toast).forEach((fn) => fn.mockReset())
+    state.toast.success.mockReturnValue('toast-1')
+    sessionStorage.clear()
+    contactosReads.clear()
+    window.__MUELLE_HAS_DRAFT__ = false
+  })
+  afterEach(() => {
+    app?.unmount()
+    root?.remove()
+    app = root = null
+    delete globalThis.fetch
+  })
+
+  describe('Contacto', () => {
+    it('speaks of pendientes and offers «Nuevo pendiente» when none is open', async () => {
+      tasks = []
+      standardServer(accept)
+      await mount('/contactos/contact/CONT-1')
+      await vi.waitFor(() =>
+        expect(root.querySelector('.c-followup-cta')?.textContent).toContain(
+          'Nuevo pendiente',
+        ),
+      )
+      expect(section().querySelector('h2').textContent).toBe('Pendientes')
+      expect(section().textContent).toContain('No tienes pendientes aquí.')
+      expect(root.textContent).not.toContain('seguimiento')
+    })
+
+    it('«Hecho» moves the pendiente into Completados on the tap and says so where the finger is', async () => {
+      const write = deferred()
+      standardServer((args) => write.promise.then(() => accept(args)))
+      await mount('/contactos/contact/CONT-1')
+      await vi.waitFor(() =>
+        expect(openTitles()).toEqual([
+          'Llamar para confirmar',
+          'Enviar cotización',
+        ]),
+      )
+      expect(root.querySelector('.c-followup-cta').textContent).toContain(
+        'Pendiente vencido',
+      )
+      button('Hecho', section().querySelector('article')).click()
+      await settle()
+      // The write has not answered yet: the screen already has.
+      expect(openTitles()).toEqual(['Enviar cotización'])
+      expect(section().textContent).toContain('Completados (2)')
+      expect(root.querySelector('.c-followup-cta').textContent).toContain(
+        'Pendiente hoy',
+      )
+      expect(state.toast.success).toHaveBeenCalledWith(
+        'Pendiente hecho',
+        expect.objectContaining({
+          action: expect.objectContaining({ label: 'Deshacer' }),
+        }),
+      )
+      expect(root.textContent).not.toContain('Seguimiento completado')
+      const reads = calls('list_followups').length
+      write.resolve()
+      await settle()
+      // One quiet read of both lists after the run, and the row stays done.
+      await vi.waitFor(() =>
+        expect(calls('list_followups').length).toBe(reads + 3),
+      )
+      await settle()
+      expect(openTitles()).toEqual(['Enviar cotización'])
+      expect(writes[0].payload).toEqual({
+        name: 'TODO-1',
+        modified: 't1',
+        status: 'Closed',
+      })
+    })
+
+    it('«Deshacer» reopens it with the version the «Hecho» left', async () => {
+      standardServer(accept)
+      await mount('/contactos/contact/CONT-1')
+      await vi.waitFor(() => expect(openTitles()).toHaveLength(2))
+      button('Hecho', section().querySelector('article')).click()
+      await settle()
+      await vi.waitFor(() => expect(writes).toHaveLength(1))
+      const [, options] = state.toast.success.mock.calls[0]
+      options.action.onClick()
+      await settle()
+      expect(openTitles()).toEqual([
+        'Llamar para confirmar',
+        'Enviar cotización',
+      ])
+      await vi.waitFor(() => expect(writes).toHaveLength(2))
+      expect(writes[1].payload).toEqual({
+        name: 'TODO-1',
+        modified: 't2',
+        status: 'Open',
+      })
+    })
+
+    it('a refused «Hecho» brings the row back with the reason, and «Reintentar» sends the same write', async () => {
+      let refuse = true
+      standardServer((args) => {
+        if (refuse) {
+          refuse = false
+          throw refusal('No hay conexión con el servidor.')
+        }
+        return accept(args)
+      })
+      await mount('/contactos/contact/CONT-1')
+      await vi.waitFor(() => expect(openTitles()).toHaveLength(2))
+      button('Hecho', section().querySelector('article')).click()
+      await vi.waitFor(() =>
+        expect(section().textContent).toContain(
+          'No hay conexión con el servidor.',
+        ),
+      )
+      expect(openTitles()).toEqual([
+        'Llamar para confirmar',
+        'Enviar cotización',
+      ])
+      expect(section().textContent).toContain('Completados (1)')
+      expect(state.toast.dismiss).toHaveBeenCalledWith('toast-1')
+      button('Reintentar', section()).click()
+      await vi.waitFor(() => expect(writes).toHaveLength(2))
+      expect(writes[1].request_id).toBe(writes[0].request_id)
+      await vi.waitFor(() =>
+        expect(openTitles()).toEqual(['Enviar cotización']),
+      )
+    })
+
+    it('«Hecho y siguiente» closes it and opens the pendiente sheet on this record', async () => {
+      standardServer(accept)
+      await mount('/contactos/contact/CONT-1')
+      await vi.waitFor(() => expect(openTitles()).toHaveLength(2))
+      button('Hecho y siguiente', section().querySelector('article')).click()
+      await vi.waitFor(() =>
+        expect(
+          root.querySelector('[data-testid="pendiente-sheet"]'),
+        ).not.toBeNull(),
+      )
+      expect(
+        root
+          .querySelector('[data-testid="pendiente-sheet"]')
+          .getAttribute('data-reference'),
+      ).toBe('CONT-1')
+      expect(openTitles()).toEqual(['Enviar cotización'])
+      // Not the old editor rescheduling another one.
+      expect(root.textContent).not.toContain('Qué necesitas hacer')
+    })
+
+    it('a tap leaves silent updates free: a request id is no draft', async () => {
+      standardServer(accept)
+      await mount('/contactos/contact/CONT-1')
+      await vi.waitFor(() => expect(openTitles()).toHaveLength(2))
+      button('Hecho', section().querySelector('article')).click()
+      await vi.waitFor(() => expect(writes).toHaveLength(1))
+      await settle()
+      expect(window.__MUELLE_HAS_DRAFT__).toBe(false)
+    })
+  })
+
+  describe('Mis pendientes', () => {
+    const listOpen = () =>
+      [...root.querySelectorAll('article.c-task-row[data-key-row] h3')].map(
+        (el) => el.textContent.trim(),
+      )
+
+    it('lists the open ones and folds the done and cancelled under «Completados»', async () => {
+      tasks.push({
+        ...open('TODO-4', 'Avisar que está listo', '2026-12-17'),
+        status: 'Cancelled',
+      })
+      standardServer(accept)
+      await mount('/contactos?segment=followups')
+      await vi.waitFor(() =>
+        expect(listOpen()).toEqual([
+          'Llamar para confirmar',
+          'Enviar cotización',
+        ]),
+      )
+      expect(root.textContent).not.toContain('Cancelados')
+      const fold = () =>
+        root.querySelector('[data-testid="followups-done-toggle"]')
+      await vi.waitFor(() =>
+        expect(fold()?.textContent).toContain('Completados (2)'),
+      )
+      expect(
+        root.querySelectorAll('[data-testid="followup-done-row"]'),
+      ).toHaveLength(0)
+      fold().click()
+      await settle()
+      const done = [
+        ...root.querySelectorAll('[data-testid="followup-done-row"]'),
+      ].map((el) => el.textContent.replace(/\s+/g, ' ').trim())
+      expect(done).toHaveLength(2)
+      expect(done.join(' ')).toContain('Completado')
+      expect(done.join(' ')).toContain('Cancelado')
+    })
+
+    it('«Hecho y siguiente» opens the next record at once and leaves no draft behind', async () => {
+      tasks[1].reference_name = 'CONT-2'
+      const write = deferred()
+      standardServer((args) => write.promise.then(() => accept(args)))
+      await mount('/contactos?segment=followups')
+      await vi.waitFor(() => expect(listOpen()).toHaveLength(2))
+      const first = root.querySelector('article.c-task-row[data-key-row]')
+      button('Hecho y siguiente', first).click()
+      await settle()
+      await vi.waitFor(() =>
+        expect(router.currentRoute.value.params).toMatchObject({
+          source: 'contact',
+          name: 'CONT-2',
+        }),
+      )
+      expect(state.toast.success).toHaveBeenCalledWith(
+        'Pendiente hecho',
+        expect.anything(),
+      )
+      write.resolve()
+      await vi.waitFor(() => expect(writes).toHaveLength(1))
+      expect(writes[0].payload.status).toBe('Closed')
+      expect(window.__MUELLE_HAS_DRAFT__).toBe(false)
+    })
+
+    it('a refusal after the list has gone says what stayed and why', async () => {
+      tasks[1].reference_name = 'CONT-2'
+      standardServer(() => {
+        throw refusal('El pendiente cambió.')
+      })
+      await mount('/contactos?segment=followups')
+      await vi.waitFor(() => expect(listOpen()).toHaveLength(2))
+      const first = root.querySelector('article.c-task-row[data-key-row]')
+      button('Hecho y siguiente', first).click()
+      await vi.waitFor(() => expect(state.toast.error).toHaveBeenCalled())
+      expect(state.toast.error).toHaveBeenCalledWith(
+        '«Llamar para confirmar» sigue pendiente',
+        expect.objectContaining({ description: 'El pendiente cambió.' }),
+      )
+    })
+  })
+
+  describe('request ids and drafts', () => {
+    it('a request id stays the same on a retry and never holds silent updates back', () => {
+      const scope = effectScope()
+      scope.run(() => {
+        const { id } = useRequestIds('duplicate-review')
+        const merge = { source: 'A', target: 'B' }
+        const first = id(merge)
+        expect(id({ ...merge })).toBe(first)
+        expect(id({ source: 'A', target: 'C' })).not.toBe(first)
+        const { id: draftId } = useContactosDraft('list-operations')
+        draftId({ name: 'TODO-1', status: 'Closed' })
+      })
+      scope.stop()
+      expect(window.__MUELLE_HAS_DRAFT__).toBe(false)
+    })
+
+    it('typed text is a draft until it is saved; an old receipt with nothing typed is not', async () => {
+      const scope = effectScope()
+      await scope.run(async () => {
+        const note = useContactosDraft('note:contact:CONT-1', { text: '' })
+        note.draft.value.text = 'Llamar el lunes'
+        await nextTick()
+        expect(window.__MUELLE_HAS_DRAFT__).toBe(true)
+        note.clear()
+        expect(window.__MUELLE_HAS_DRAFT__).toBe(false)
+        // What an older build left after a «Hecho»: a receipt marked dirty.
+        sessionStorage.setItem(
+          `contactos:${contactScope()}:draft:record-actions:contact:CONT-1`,
+          JSON.stringify({
+            draft: {},
+            receipt: { id: 'r1' },
+            dirty: true,
+            savedAt: Date.now(),
+          }),
+        )
+        useContactosDraft('note:contact:CONT-2', { text: '' })
+      })
+      scope.stop()
+      expect(window.__MUELLE_HAS_DRAFT__).toBe(false)
     })
   })
 })

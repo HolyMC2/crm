@@ -38,7 +38,7 @@
       <button
         v-if="caps.followups?.create"
         class="text-[11px] font-semibold text-ink-blue-7 hover:underline"
-        @click="editFollowup(null)"
+        @click="addFollowup"
       >
         + {{ __('Añadir') }}
       </button>
@@ -127,25 +127,42 @@
     </p>
 
     <FollowupEditor
-      v-if="followupOpen"
+      v-if="followupOpen && selectedFollowup"
       v-model="followupOpen"
       :source="{ source: 'contact', name: contact.contact }"
       :followup="selectedFollowup"
       @saved="load(true)"
     />
+    <!-- A new follow-up is a pendiente like any other (the shared task sheet). -->
+    <CreateDialog
+      v-if="createLoaded"
+      v-model="createOpen"
+      :today="today"
+      :reference="{
+        reference_type: 'Contact',
+        reference_name: contact.contact,
+        reference_label: record?.title || contact.name || '',
+      }"
+      @created="load(true)"
+    />
   </section>
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import FollowupEditor from '@/components/contactos/FollowupEditor.vue'
+import { shellBoot } from '@/composables/muelleShell'
 import {
   contactosApi,
   readRecord,
-  useContactosDraft,
+  useRequestIds,
 } from '@/composables/useContactos'
 import { contactoRoute, dueLabel, formatMoment } from '@/utils/contactos'
+// The task sheet loads on the first «Añadir», not with the chat.
+const CreateDialog = defineAsyncComponent(
+  () => import('@/components/pendientes/CreateDialog.vue'),
+)
 
 const props = defineProps({
   // {contact, name, phone, email} from the orphan thread (unassignedThread.contact)
@@ -159,12 +176,16 @@ const error = ref('')
 const noteText = ref('')
 const followupOpen = ref(false)
 const selectedFollowup = ref(null)
+const createLoaded = ref(false)
+const createOpen = ref(false)
+// The shop's civil day, as Pendientes reads it.
+const today = computed(() => shellBoot.value?.modules?.pendientes?.today || '')
 
 const caps = computed(() => record.value?.capabilities || {})
 const notes = computed(() => record.value?.notes?.rows || [])
 const followups = computed(() => record.value?.followups?.rows || [])
 
-const { id } = useContactosDraft(() => `inbox-contact:${props.contact.contact}`)
+const { id } = useRequestIds(() => `inbox-contact:${props.contact.contact}`)
 
 function plain(value) {
   return String(value || '').replace(/<[^>]*>/g, '')
@@ -208,6 +229,11 @@ async function saveNote() {
 function editFollowup(task) {
   selectedFollowup.value = task
   followupOpen.value = true
+}
+
+function addFollowup() {
+  createLoaded.value = true
+  createOpen.value = true
 }
 
 async function complete(task) {

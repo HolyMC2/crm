@@ -124,8 +124,8 @@
           class="c-followup-cta"
           :label="
             nextTask
-              ? `Seguimiento ${dueLabel(nextTask, boot?.today).toLowerCase()}`
-              : 'Añadir seguimiento'
+              ? `Pendiente ${dueLabel(nextTask, boot?.today).toLowerCase()}`
+              : 'Nuevo pendiente'
           "
           variant="solid"
           :icon-left="LucideCircleCheckBig"
@@ -404,7 +404,7 @@
           :style="sectionStyle('followups')"
         >
           <div class="c-section-heading">
-            <h2>Seguimientos</h2>
+            <h2>Pendientes</h2>
             <Button
               v-if="canFollowup"
               label="Añadir"
@@ -415,13 +415,12 @@
           </div>
           <RecoveryMessage
             :error="taskError"
-            action="editar mi seguimiento"
-            @retry="refreshFollowups"
-            @compare="refreshFollowups"
+            action="cambiar mis pendientes"
+            @retry="retryFollowup"
             @reload="refreshFollowups"
           />
           <article
-            v-for="task in followups"
+            v-for="task in openShown"
             :key="task.name"
             class="c-followup"
           >
@@ -431,11 +430,10 @@
               >{{ dueLabel(task, boot?.today) }}</span
             >
             <h3>{{ plainText(task.description) }}</h3>
-            <p>
-              {{ formatDay(task.date || task.due_date) || 'Sin fecha' }} ·
-              {{ task.allocated_to || 'Mi seguimiento' }}
+            <p v-if="task.date || task.due_date">
+              {{ formatDay(task.date || task.due_date) }}
             </p>
-            <div v-if="task.status === 'Open'" class="c-actions">
+            <div class="c-actions">
               <Button label="Reprogramar" @click="editFollowup(task)" /><Button
                 label="Hecho"
                 @click="complete(task)"
@@ -445,16 +443,12 @@
               />
             </div>
           </article>
-          <p v-if="!followups.length" class="c-muted">
-            No tienes seguimientos pendientes para este registro.
+          <p v-if="!openShown.length" class="c-muted">
+            No tienes pendientes aquí.
           </p>
-          <Button
-            v-if="taskMore"
-            label="Cargar más seguimientos"
-            @click="loadTasks(true)"
-          />
+          <Button v-if="taskMore" label="Cargar más" @click="loadTasks(true)" />
           <!-- Done and cancelled work folds away under the open list (Tasks). -->
-          <div v-if="doneTasks.length || doneMore" class="mt-2">
+          <div v-if="doneShown.length || doneMore" class="mt-2">
             <button
               type="button"
               class="flex min-h-11 w-full items-center gap-2 text-sm font-medium text-ink-gray-7"
@@ -466,11 +460,11 @@
                 :icon="doneOpen ? 'chevron-down' : 'chevron-right'"
                 class="h-4 w-4"
               />
-              Completados ({{ doneTasks.length }}{{ doneMore ? '+' : '' }})
+              Completados ({{ doneShown.length }}{{ doneMore ? '+' : '' }})
             </button>
             <template v-if="doneOpen">
               <article
-                v-for="task in doneTasks"
+                v-for="task in doneShown"
                 :key="task.name"
                 class="c-followup text-ink-gray-6"
               >
@@ -805,7 +799,7 @@
             boot.optional_sections.contact360.reason ||
             'Las secciones comerciales requieren Doco Marketing.'
           }}
-          Los datos, notas y seguimientos siguen disponibles.
+          Los datos, notas y pendientes siguen disponibles.
         </p>
         <Button
           label="Copiar solicitud de configuración"
@@ -936,10 +930,6 @@
           @click="scheduleOpen = false"
         />
       </BottomSheet>
-      <div v-if="doneMessage" class="c-success" role="status">
-        {{ doneMessage
-        }}<Button label="Volver a la lista" variant="ghost" @click="back" />
-      </div>
     </div>
   </ContactosLayout>
 </template>
@@ -985,6 +975,8 @@ import {
   readRecord,
   useContactosBootstrap,
   useContactosDraft,
+  useFollowupTaps,
+  useRequestIds,
 } from '@/composables/useContactos'
 import {
   contactoRoute,
@@ -1065,8 +1057,7 @@ const record = ref(null),
   selectedAddress = ref(null),
   selectedFollowup = ref(null),
   unlinkTarget = ref(null),
-  relationError = ref(null),
-  doneMessage = ref('')
+  relationError = ref(null)
 const selectedPanelContact = ref(''),
   tagsOpen = ref(false),
   roleOpen = ref(false)
@@ -1211,19 +1202,32 @@ const email = computed(
   () => record.value?.fields?.email_id || emailRows.value[0]?.email_id || '',
 )
 const followups = ref([]),
-  openTasks = ref([]),
-  taskStatus = ref('Open'),
   taskError = ref(null),
   taskMore = ref(false),
   taskCursor = ref(null)
-const nextTask = computed(() => nextFollowup(openTasks.value))
 // Done and cancelled follow-ups, folded under the open list.
 const doneTasks = ref([]),
   doneMore = ref(false),
   doneOpen = ref(false)
+// «Hecho» and «Reabrir» answer on the tap; a refusal brings the row back here
+// with the reason, and «Reintentar» sends that same write again.
+const taskRetry = ref(null)
+const taps = useFollowupTaps({
+  key: () =>
+    `record-actions:${nativeRoute.value.source}:${nativeRoute.value.name}`,
+  settle: () => refreshFollowups(),
+  refused: (task, error, retry) => {
+    taskError.value = error
+    taskRetry.value = retry
+  },
+})
+const openShown = computed(() => taps.open(followups.value))
+const doneShown = computed(() => taps.done(doneTasks.value))
+const nextTask = computed(() => nextFollowup(openShown.value))
 let doneGeneration = 0
 async function loadDone() {
   const own = ++doneGeneration
+  const from = taps.readFrom()
   const source = sourceRef(selectedSource.value || nativeRoute.value)
   try {
     const pages = await Promise.all(
@@ -1242,6 +1246,7 @@ async function loadDone() {
       String(b.modified || '').localeCompare(String(a.modified || '')),
     )
     doneMore.value = pages.some((page) => page.has_more)
+    taps.painted('done', from)
   } catch {
     // The open list is what the worker acts on; a failed history stays folded.
     if (own === doneGeneration) doneTasks.value = []
@@ -1288,7 +1293,7 @@ const {
   () => `note:${nativeRoute.value.source}:${nativeRoute.value.name}`,
   { text: '' },
 )
-const { id } = useContactosDraft(
+const { id } = useRequestIds(
   () => `record-actions:${nativeRoute.value.source}:${nativeRoute.value.name}`,
 )
 // «Mensaje»: the authorised channels for this person (the composer asks
@@ -1442,7 +1447,14 @@ watch(record, (value) => {
 function applySaved(result) {
   if (!result?.name || result.name !== record.value?.name) return reload()
   record.value = result
-  openTasks.value = result.followups?.rows || openTasks.value
+  if (result.followups) {
+    taskGeneration++
+    try {
+      applyTasks(result.followups, false, taps.readFrom())
+    } catch (e) {
+      taskFailed(e)
+    }
+  }
 }
 function openSection(key) {
   if (key === 'identity' && record.value?.capabilities?.write) editIdentity()
@@ -1454,6 +1466,7 @@ let generation = 0,
   taskGeneration = 0
 async function reload({ freshBoot = false } = {}) {
   const own = ++generation
+  const from = taps.readFrom()
   loading.value = true
   error.value = null
   try {
@@ -1474,7 +1487,6 @@ async function reload({ freshBoot = false } = {}) {
     if (own !== generation) return
     copy.value = false
     record.value = result
-    openTasks.value = result.followups?.rows || []
     selectedKey.value = `${result.doctype || result.refs?.find((r) => r.name === result.name)?.doctype}:${result.name}`
     if (
       selectedCustomer.value &&
@@ -1482,10 +1494,10 @@ async function reload({ freshBoot = false } = {}) {
     )
       selectedCustomer.value = ''
     // get_record already carries this record's open follow-ups page.
-    if (taskStatus.value === 'Open' && result.followups) {
+    if (result.followups) {
       taskGeneration++
       try {
-        applyTasks(result.followups, false)
+        applyTasks(result.followups, false, from)
       } catch (e) {
         taskFailed(e)
       }
@@ -1509,24 +1521,25 @@ async function selectSource(value) {
 }
 async function loadTasks(more = false) {
   const own = ++taskGeneration
+  const from = taps.readFrom()
   try {
     const result = await contactosApi('list_followups', {
       ...sourceRef(selectedSource.value || nativeRoute.value),
-      status: taskStatus.value,
+      status: 'Open',
       cursor: more ? taskCursor.value : null,
     })
     if (own !== taskGeneration) return
-    applyTasks(result, more)
+    applyTasks(result, more, from)
   } catch (e) {
     if (own === taskGeneration) taskFailed(e)
   }
 }
-function applyTasks(result, more) {
+function applyTasks(result, more, from) {
   if (result.available === false)
     throw Object.assign(
       new Error(
         result.reason ||
-          'No tienes permiso para leer tus seguimientos. Pide acceso al responsable.',
+          'No tienes permiso para leer tus pendientes. Pide acceso al responsable.',
       ),
       { unavailable: true },
     )
@@ -1534,34 +1547,30 @@ function applyTasks(result, more) {
   taskCursor.value = result.next_cursor
   taskMore.value = !!result.has_more
   taskError.value = null
-  if (taskStatus.value === 'Open') openTasks.value = followups.value
+  taskRetry.value = null
+  if (!more) taps.painted('open', from)
 }
 function taskFailed(e) {
   taskError.value = e
-  followups.value = []
   // Lost access must not leave a protected task on the next-action card.
-  if (accessLost(e)) openTasks.value = []
+  if (accessLost(e)) followups.value = []
 }
-// After a follow-up is created, reprogrammed or completed the current list and
-// the next-action card are replaced, never appended (an event payload is not a
-// «load more» request).
-async function refreshFollowups() {
+// After a follow-up is created, reprogrammed or completed (one read after a run
+// of taps), the open list and the done one are read again, never appended (an
+// event payload is not a «load more» request).
+function refreshFollowups() {
   loadDone()
-  await loadTasks(false)
-  if (taskStatus.value === 'Open') return
-  try {
-    const open = await contactosApi('list_followups', {
-      ...sourceRef(selectedSource.value || nativeRoute.value),
-      status: 'Open',
-    })
-    openTasks.value = open.available === false ? [] : open.rows || []
-  } catch (e) {
-    taskError.value = e
-    if (accessLost(e)) openTasks.value = []
-  }
+  return loadTasks(false)
+}
+// «Reintentar» on a refused tap sends that same write again; otherwise it reads.
+function retryFollowup() {
+  const retry = taskRetry.value
+  taskError.value = null
+  taskRetry.value = null
+  return retry ? retry() : refreshFollowups()
 }
 
-function editFollowup(task = null) {
+function editFollowup(task) {
   selectedFollowup.value = task
   followupOpen.value = true
 }
@@ -1645,31 +1654,18 @@ async function editIdentity() {
     error.value = e
   }
 }
-async function complete(task, scheduleNext = false) {
-  try {
-    const payload = {
-      name: task.name,
-      modified: task.modified,
-      status: 'Closed',
-    }
-    await contactosApi('update_followup', { payload, request_id: id(payload) })
-    await refreshFollowups()
-    doneMessage.value = 'Seguimiento completado.'
-    if (scheduleNext) editFollowup(nextTask.value)
-  } catch (e) {
-    taskError.value = e
-  }
+// «Hecho y siguiente»: this one done, and the pendiente sheet opens for the
+// next step with this person.
+function complete(task, scheduleNext = false) {
+  taskError.value = null
+  taskRetry.value = null
+  taps.complete(task)
+  if (scheduleNext) addFollowup()
 }
-async function reopen(task) {
-  try {
-    const payload = { name: task.name, modified: task.modified, status: 'Open' }
-    await contactosApi('update_followup', { payload, request_id: id(payload) })
-    taskStatus.value = 'Open'
-    await refreshFollowups()
-    doneMessage.value = 'Seguimiento reabierto.'
-  } catch (e) {
-    taskError.value = e
-  }
+function reopen(task) {
+  taskError.value = null
+  taskRetry.value = null
+  taps.reopen(task)
 }
 async function saveNote() {
   noteSaving.value = true
@@ -1810,6 +1806,10 @@ watch(
     selectedPanelContact.value = ''
     addressTargetKey.value = ''
     followups.value = []
+    doneTasks.value = []
+    taskError.value = null
+    taskRetry.value = null
+    taps.reset()
     taskGeneration++
     identityOpen.value = false
     addressOpen.value = false

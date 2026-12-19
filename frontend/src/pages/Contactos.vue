@@ -369,23 +369,8 @@
     <div v-if="loading" class="c-loading" role="status">Buscando…</div>
     <div ref="scroller" class="c-list-scroll" @scroll="remember">
       <template v-if="state.segment === 'followups'">
-        <div class="c-queue-tabs">
-          <Button
-            :variant="state.taskStatus === 'Open' ? 'solid' : 'ghost'"
-            label="Pendientes"
-            @click="state.taskStatus = 'Open'"
-          /><Button
-            :variant="state.taskStatus === 'Closed' ? 'solid' : 'ghost'"
-            label="Hechos"
-            @click="state.taskStatus = 'Closed'"
-          /><Button
-            :variant="state.taskStatus === 'Cancelled' ? 'solid' : 'ghost'"
-            label="Cancelados"
-            @click="state.taskStatus = 'Cancelled'"
-          />
-        </div>
         <article
-          v-for="task in rows"
+          v-for="task in taskRows"
           :key="task.name"
           data-key-row
           class="c-task-row"
@@ -407,11 +392,7 @@
               label="Abrir registro"
               data-row-link
               @click="openTask(task)"
-            /><Button
-              v-if="task.status === 'Open'"
-              label="Hecho y siguiente"
-              @click="completeTask(task)"
-            />
+            /><Button label="Hecho y siguiente" @click="completeTask(task)" />
           </div>
         </article>
       </template>
@@ -534,14 +515,14 @@
           >
         </button>
       </template>
-      <div v-if="!loading && !rows.length && !error" class="c-empty">
+      <div v-if="!loading && !shownRows.length && !error" class="c-empty">
         <LucideUsers class="h-8 w-8" />
         <h2>
           {{
             state.q || activeFilters.length
               ? 'No encontramos coincidencias'
               : state.segment === 'followups'
-                ? 'Tu lista de seguimientos está al día'
+                ? 'Tus pendientes están al día'
                 : 'Aún no hay contactos en esta lista'
           }}
         </h2>
@@ -565,6 +546,44 @@
           />
         </div>
       </div>
+      <!-- Done and cancelled work folds away under the open list (Tasks). -->
+      <template
+        v-if="state.segment === 'followups' && (doneShown.length || doneMore)"
+      >
+        <button
+          type="button"
+          class="c-task-fold"
+          :aria-expanded="doneOpen"
+          data-testid="followups-done-toggle"
+          @click="doneOpen = !doneOpen"
+        >
+          <Icon
+            :icon="doneOpen ? 'chevron-down' : 'chevron-right'"
+            class="h-4 w-4"
+          />
+          Completados ({{ doneShown.length }}{{ doneMore ? '+' : '' }})
+        </button>
+        <template v-if="doneOpen">
+          <article
+            v-for="task in doneShown"
+            :key="task.name"
+            class="c-task-row text-ink-gray-6"
+            data-testid="followup-done-row"
+          >
+            <div>
+              <h3>{{ plainText(task.description) }}</h3>
+              <p>
+                {{ task.status === 'Cancelled' ? 'Cancelado' : 'Completado' }} ·
+                {{ formatDay(task.date || task.due_date) || 'Sin fecha' }} ·
+                {{ task.reference_label || task.reference_name }}
+              </p>
+            </div>
+            <div class="c-actions">
+              <Button label="Abrir registro" @click="openTask(task)" />
+            </div>
+          </article>
+        </template>
+      </template>
     </div>
     <Fab
       v-if="isPhone && capabilities.create"
@@ -658,7 +677,7 @@
               doctype="Country"
               label="País de la tienda para teléfonos" />
             <p>
-              La acción principal prioriza tus seguimientos vencidos y próximos.
+              La acción principal prioriza tus pendientes vencidos y próximos.
               Si no hay pendientes, permite añadir uno.
             </p>
             <div
@@ -749,7 +768,8 @@ import {
   personalizarApi,
   prefetchRecord,
   useContactosBootstrap,
-  useContactosDraft,
+  useFollowupTaps,
+  useRequestIds,
 } from '@/composables/useContactos'
 import { useLiveList } from '@/composables/liveList'
 import { listKey, readCachedList, writeCachedList } from '@/utils/listCache'
@@ -820,7 +840,6 @@ const state = reactive({
   scrollTop: 0,
   density: 'compact',
   columns: ['roles', 'phone', 'company', 'next'],
-  taskStatus: 'Open',
   ...saved,
 })
 if (route.query.segment) state.segment = String(route.query.segment)
@@ -868,7 +887,51 @@ const rows = ref([]),
   configError = ref(null),
   sectionOrder = ref([]),
   configurationCountry = ref('')
-const { id } = useContactosDraft('list-operations')
+const { id } = useRequestIds('list-operations')
+// «Mis pendientes»: «Hecho y siguiente» answers on the tap and opens the next
+// one; done and cancelled ones fold under «Completados (n)» at the list's foot.
+const taps = useFollowupTaps({
+  key: 'list-operations',
+  settle: () => {
+    if (state.segment === 'followups') fetchRows(true)
+  },
+})
+const doneTasks = ref([]),
+  doneMore = ref(false),
+  doneOpen = ref(false)
+const taskRows = computed(() =>
+  state.segment === 'followups' ? taps.open(rows.value) : [],
+)
+const doneShown = computed(() => taps.done(doneTasks.value))
+const shownRows = computed(() =>
+  state.segment === 'followups' ? taskRows.value : rows.value,
+)
+let doneGeneration = 0
+async function loadDone() {
+  const own = ++doneGeneration
+  const from = taps.readFrom()
+  try {
+    const pages = await Promise.all(
+      ['Closed', 'Cancelled'].map((status) =>
+        contactosReads.load(
+          contactosReadKey('list_followups', { status }),
+          () => contactosApi('list_followups', { status }),
+        ),
+      ),
+    )
+    if (own !== doneGeneration) return
+    doneTasks.value = pages
+      .flatMap((page) => (page.available === false ? [] : page.rows || []))
+      .sort((a, b) =>
+        String(b.modified || '').localeCompare(String(a.modified || '')),
+      )
+    doneMore.value = pages.some((page) => page.has_more)
+    taps.painted('done', from)
+  } catch {
+    // The open list is what the worker acts on; a failed history stays folded.
+    if (own === doneGeneration) doneTasks.value = []
+  }
+}
 // Keyboard standard: / and Ctrl+Shift+K search, j/k rows, Enter opens, c new.
 useListKeys({
   page: 'contactos',
@@ -900,7 +963,7 @@ const names = {
   companies: 'Empresas',
   customers: 'Clientes',
   suppliers: 'Proveedores',
-  followups: 'Mis seguimientos',
+  followups: 'Mis pendientes',
   addresses: 'Direcciones',
 }
 const title = computed(
@@ -1010,7 +1073,7 @@ const availableColumns = [
 ]
 const sectionLabels = {
   identity: 'Datos',
-  followups: 'Seguimientos',
+  followups: 'Pendientes',
   notes: 'Notas',
   addresses: 'Direcciones',
   relations: 'Relaciones',
@@ -1182,6 +1245,7 @@ async function fetchRows(restore = false) {
     return
   }
   const own = ++generation
+  const from = taps.readFrom()
   error.value = null
   const [method, args] = listRequest()
   const key = contactosReadKey(method, args)
@@ -1200,6 +1264,10 @@ async function fetchRows(restore = false) {
     )
     if (own !== generation) return
     await showRows(result, restore && !hit, !!hit)
+    if (state.segment === 'followups') {
+      taps.painted('open', from)
+      if (!args.cursor) loadDone()
+    }
     if (kept) writeCachedList(kept, result)
   } catch (e) {
     if (own === generation) {
@@ -1212,10 +1280,7 @@ async function fetchRows(restore = false) {
 }
 function listRequest() {
   if (state.segment === 'followups')
-    return [
-      'list_followups',
-      { status: state.taskStatus, cursor: state.cursor },
-    ]
+    return ['list_followups', { status: 'Open', cursor: state.cursor }]
   return [
     'search',
     {
@@ -1233,7 +1298,7 @@ async function showRows(result, restore, keepScroll = false) {
   if (result.available === false)
     throw new Error(
       result.reason ||
-        'No tienes permiso para leer tus seguimientos. Pide acceso al responsable.',
+        'No tienes permiso para leer tus pendientes. Pide acceso al responsable.',
     )
   rows.value = result.rows || []
   hasMore.value = !!result.has_more
@@ -1506,19 +1571,11 @@ async function saveConfiguration() {
     configError.value = e
   }
 }
-async function completeTask(task) {
-  try {
-    const payload = {
-      name: task.name,
-      modified: task.modified,
-      status: 'Closed',
-    }
-    await contactosApi('update_followup', { payload, request_id: id(payload) })
-    await fetchRows()
-    if (rows.value[0]) openTask(rows.value[0])
-  } catch (e) {
-    error.value = e
-  }
+// «Hecho y siguiente» in the queue: this one done, and the next one's record opens.
+function completeTask(task) {
+  const next = taskRows.value.find((row) => row.name !== task.name)
+  taps.complete(task)
+  if (next) openTask(next)
 }
 function tags(row) {
   return (
@@ -1552,12 +1609,7 @@ function plainText(value) {
 // Typing waits for a pause; a segment, filter or status choice loads at once
 // (a page seen before then renders from memory without any wait).
 watch(
-  () => [
-    state.q,
-    JSON.stringify(state.filters),
-    state.segment,
-    state.taskStatus,
-  ],
+  () => [state.q, JSON.stringify(state.filters), state.segment],
   ([q], [previousQ]) => {
     resetPage()
     clearTimeout(debounce)
