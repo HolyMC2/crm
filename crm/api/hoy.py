@@ -1,5 +1,7 @@
 """Hoy (`/crm/hoy`): the shell's landing page and its one batched read."""
 
+from functools import partial
+
 import frappe
 from frappe import _
 
@@ -8,6 +10,8 @@ from crm.utils import read_cache
 
 LANDING_DEFAULT = "muelle_landing"
 HOY_CACHE_TTL = 30
+# «Continuar» has its own copy, dropped with the page's (the same generation).
+CONTINUAR_CACHE_TTL = 30
 HOY_GEN_KEY = "crm:hoy:page:gen"
 AVISOS_LIMIT = 3
 FOLLOW_UP_LIMIT = 5
@@ -296,6 +300,17 @@ def _section(build):
 		return {"available": False, "failed": True}
 
 
+def _doco_continuar():
+	"""doco's own «Continuar» read, or None where doco is missing or older than it."""
+	if "doco" not in frappe.get_installed_apps():
+		return None
+	try:
+		from doco.workspaces.hoy import continuar as build
+	except ImportError:
+		return None
+	return build
+
+
 def _doco_day():
 	try:
 		# A doco older than Hoy (crm updated first) leaves those sections off, not the page.
@@ -305,12 +320,17 @@ def _doco_day():
 	if "doco" not in frappe.get_installed_apps() or today is None:
 		off = {"available": False, "reason": None}
 		return {"pendientes": off, "agenda": off, "continuar": off}
-	return today()
+	# «Continuar» waits on every app's sources: it has its own read (continuar()). A doco
+	# older than that read answers it with the day.
+	return today(continuar=False) if _doco_continuar() else today()
 
 
 def bump_hoy_cache(user: str | None = None) -> None:
 	"""Drop the cached Hoy page of one user, or of everyone on the site."""
 	read_cache.bump(HOY_GEN_KEY, user)
+	# A read between the change and its commit kept the old rows under the new generation:
+	# drop them again once the change is visible, so a live read never gets them.
+	frappe.db.after_commit.add(partial(read_cache.bump, HOY_GEN_KEY, user))
 
 
 def _people(doc, *fields) -> set:
@@ -346,6 +366,19 @@ def _hoy_cache_key(user: str) -> str:
 	from crm.api.shell import scope_hash
 
 	return f"crm:hoy:page:v1:{scope_hash(user)}:{frappe.utils.nowdate()}:{read_cache.generation(HOY_GEN_KEY, user)}"
+
+
+def _continuar_cache_key(page_key: str) -> str:
+	"""«Continuar»'s copy sits beside the page's: the same scope, day and generation."""
+	return page_key.replace("crm:hoy:page:", "crm:hoy:continuar:", 1)
+
+
+def _with_kept_continuar(day: dict, page_key: str, user: str) -> dict:
+	"""The day with «Continuar» when its copy is kept, so a repeated read needs no second round trip."""
+	if "continuar" in day:
+		return day
+	kept = read_cache.read(_continuar_cache_key(page_key), user)
+	return {**day, **kept} if kept else day
 
 
 def _hoy_llego():
@@ -387,23 +420,51 @@ def _hoy_hecho_solo():
 
 
 def cached_page() -> dict | None:
-	"""The cached Hoy page for the page's HTML (crm.www.crm), or None when there is none to reuse."""
+	"""The cached Hoy page for the page's HTML (crm.www.crm), with «Continuar» only when its own copy is kept too, or None when there is none to reuse."""
 	user = frappe.session.user
 	if user == "Guest" or not check_hoy_permission():
 		return None
-	return read_cache.read(_hoy_cache_key(user), user)
+	page_key = _hoy_cache_key(user)
+	cached = read_cache.read(page_key, user)
+	return _with_kept_continuar(cached, page_key, user) if cached is not None else None
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def continuar(fresh: int = 0) -> dict:
+	"""«Continuar» alone (work in progress other apps own), read beside the day so the rest of Hoy paints first. A copy up to CONTINUAR_CACHE_TTL seconds old answers unless `fresh` is set."""
+	_require()
+	user = frappe.session.user
+	cache_key = _continuar_cache_key(_hoy_cache_key(user))
+	if not frappe.utils.cint(fresh):
+		cached = read_cache.read(cache_key, user)
+		if cached is not None:
+			return cached
+	build = _doco_continuar()
+	answer = read_cache.plain(
+		{"continuar": _section(build) if build else {"available": False, "reason": None}}
+	)
+	if not answer["continuar"].get("failed"):
+		read_cache.keep(cache_key, user, answer, CONTINUAR_CACHE_TTL)
+	return answer
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def avisos_section() -> dict:
+	"""«Avisos que piden acción» alone: an avisos change re-reads this section, not the whole day."""
+	_require()
+	return {"avisos": _avisos()}
 
 
 @frappe.whitelist()
 def page(fresh: int = 0) -> dict:
-	"""Everything Hoy shows, in one round trip, scoped to the signed-in user. A copy up to HOY_CACHE_TTL seconds old answers unless `fresh` is set."""
+	"""Everything Hoy shows but «Continuar» (its own read, carried here when its copy is kept), scoped to the signed-in user. A copy up to HOY_CACHE_TTL seconds old answers unless `fresh` is set."""
 	_require()
 	user = frappe.session.user
 	cache_key = _hoy_cache_key(user)
 	if not frappe.utils.cint(fresh):
 		cached = read_cache.read(cache_key, user)
 		if cached is not None:
-			return cached
+			return _with_kept_continuar(cached, cache_key, user)
 	day = _doco_day()
 	day["avisos"] = _avisos()
 	day["seguimiento"] = _section(_follow_up)
@@ -423,7 +484,8 @@ def page(fresh: int = 0) -> dict:
 	day = read_cache.plain(day)
 	if not any(isinstance(section, dict) and section.get("failed") for section in day.values()):
 		read_cache.keep(cache_key, user, day, HOY_CACHE_TTL)
-	return day
+	# A fresh read leaves «Continuar» to its own fresh read: a kept copy would answer it older.
+	return day if frappe.utils.cint(fresh) else _with_kept_continuar(day, cache_key, user)
 
 
 def dedicated_app():

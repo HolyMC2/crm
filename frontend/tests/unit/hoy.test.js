@@ -23,6 +23,8 @@ import {
   globalInvoiceToday,
   greeting,
   landingOptions,
+  loadHoyAvisos,
+  loadHoyContinuar,
   loadHoySales,
   periodLabel,
   RESYNC_FRESH_MS,
@@ -32,7 +34,12 @@ import {
   withReturn,
 } from '@/composables/useHoy'
 import { PULL_THRESHOLD, pullDistance } from '@/composables/usePullRefresh'
-import { prefetchHoy, takeHoy } from '@/utils/hoyPrefetch'
+import {
+  prefetchHoy,
+  takeCarriedHoy,
+  takeHoy,
+  takeHoyContinuar,
+} from '@/utils/hoyPrefetch'
 import { call } from 'frappe-ui'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -41,6 +48,7 @@ import {
   HOY_CACHE_PREFIX,
   HOY_MONEY_FRESH_MS,
   readCachedHoy,
+  shopDay,
   writeCachedHoy,
 } from '@/utils/hoyCache'
 import { createApp, h, nextTick, ref } from 'vue'
@@ -97,6 +105,25 @@ vi.mock('frappe-ui', async (importOriginal) =>
         ...(await importOriginal()),
         call: vi.fn(() => Promise.resolve({})),
       }),
+      hoyPage: async () => {
+        const { h } = await import('vue')
+        return {
+          call: (...args) => page.call(...args),
+          toast: { success: vi.fn(), error: vi.fn() },
+          Button: {
+            props: ['label', 'variant', 'loading', 'disabled'],
+            emits: ['click'],
+            setup:
+              (props, { emit, attrs }) =>
+              () =>
+                h(
+                  'button',
+                  { ...attrs, onClick: () => emit('click') },
+                  props.label,
+                ),
+          },
+        }
+      },
       primerosPasos: async () => {
         const { h } = await import('vue')
         return {
@@ -127,6 +154,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
   ),
 )
 
+// The mounted Hoy page: its calls and the live watchers it registers.
+const page = vi.hoisted(() => ({ call: vi.fn(), watches: [] }))
+
 const state = vi.hoisted(() => ({
   call: vi.fn(),
   toast: vi.fn(),
@@ -138,6 +168,11 @@ const state = vi.hoisted(() => ({
 vi.mock('vue-router', async () => {
   const { h } = await import('vue')
   return {
+    useRoute: () => ({ query: {}, params: {} }),
+    useRouter: () => ({
+      push: vi.fn(),
+      replace: vi.fn(() => Promise.resolve()),
+    }),
     RouterLink: {
       props: ['to'],
       setup:
@@ -153,19 +188,33 @@ vi.mock('@/utils/crmCapabilities', () => ({
   loadCapabilities: () => state.load(),
 }))
 
+vi.mock('@/vendor/muelle-shell/live-sync/vue', () => ({
+  useLiveWatch: (hub, doctypes, refetch) =>
+    page.watches.push({ doctypes: [...doctypes], refetch }),
+}))
+
 vi.mock('@/components/hoy/HoySection.vue', async () => {
   const { h } = await import('vue')
   return {
     default: {
-      props: ['title', 'count', 'skeleton'],
+      props: ['title', 'count', 'skeleton', 'collapsed', 'failed'],
       setup:
         (p, { slots, attrs }) =>
         () =>
-          h('section', { ...attrs }, [
-            h('h2', p.title),
-            h('span', { 'data-count': '' }, p.count),
-            slots.default?.(),
-          ]),
+          h(
+            'section',
+            {
+              ...attrs,
+              'data-skeleton': p.skeleton ? '' : undefined,
+              'data-failed': p.failed ? '' : undefined,
+              'data-collapsed': p.collapsed || undefined,
+            },
+            [
+              h('h2', p.title),
+              h('span', { 'data-count': '' }, p.count),
+              slots.default?.(),
+            ],
+          ),
     },
   }
 })
@@ -618,6 +667,60 @@ describe('hoy', () => {
       expect(takeHoy()).toBeTruthy()
       expect(takeHoy()).toBeNull()
     })
+
+    it('hands over the day the HTML carried at once, once', async () => {
+      call.mockClear()
+      const day = { today: '2026-12-18', continuar: { available: true } }
+      window.muelle_hoy_boot = day
+      expect(takeCarriedHoy()).toBe(day)
+      expect(takeCarriedHoy()).toBeNull()
+      expect(takeHoy()).toBeNull()
+      expect(call).not.toHaveBeenCalled()
+    })
+
+    it('leaves a day read started in <head> to takeHoy', async () => {
+      const early = Promise.resolve({ today: '2026-12-18' })
+      window.__muelle_hoy_promise__ = early
+      expect(takeCarriedHoy()).toBeNull()
+      expect(await takeHoy()).toEqual({ today: '2026-12-18' })
+    })
+
+    it('hands over «Continuar» started in <head> once', async () => {
+      window.__muelle_hoy_continuar__ = Promise.resolve({
+        continuar: { available: true },
+      })
+      expect(await takeHoyContinuar()).toEqual({
+        continuar: { available: true },
+      })
+      expect(takeHoyContinuar()).toBeNull()
+    })
+  })
+
+  describe('reads apart from the day', () => {
+    it('«Continuar» reads the server copy, or fresh, or what <head> started', async () => {
+      call.mockClear()
+      await loadHoyContinuar()
+      await loadHoyContinuar({ fresh: true })
+      expect(call.mock.calls).toEqual([
+        ['crm.api.hoy.continuar'],
+        ['crm.api.hoy.continuar', { fresh: 1 }],
+      ])
+      call.mockClear()
+      const head = { continuar: { available: true } }
+      expect(await loadHoyContinuar({ started: Promise.resolve(head) })).toBe(
+        head,
+      )
+      expect(call).not.toHaveBeenCalled()
+      // A <head> read that failed is asked again.
+      await loadHoyContinuar({ started: Promise.resolve(null) })
+      expect(call).toHaveBeenCalledWith('crm.api.hoy.continuar')
+    })
+
+    it('the avisos section has its own read', async () => {
+      call.mockClear()
+      await loadHoyAvisos()
+      expect(call).toHaveBeenCalledWith('crm.api.hoy.avisos_section')
+    })
   })
 })
 
@@ -704,7 +807,7 @@ describe('hoyCache', () => {
         'utf8',
       )
       expect(page).toContain('readCachedHoy(currentScope())')
-      expect(page).toContain('writeCachedHoy(currentScope(), answer)')
+      expect(page).toContain('writeCachedHoy(currentScope(), data.value)')
     })
   })
 
@@ -765,6 +868,74 @@ describe('hoyCache', () => {
       expect(
         readCachedHoy(SCOPE, Date.now() + HOY_MONEY_FRESH_MS + 1000).ventas,
       ).toEqual({ available: false })
+    })
+  })
+
+  describe('the morning opens from yesterday’s copy', () => {
+    const EVENING = Date.parse('2026-12-17T23:00:00Z')
+    const saveAt = (at, extra) =>
+      localStorage.setItem(
+        HOY_CACHE_PREFIX + 'v1:' + SCOPE,
+        JSON.stringify({
+          at,
+          answer: answer({
+            today: '2026-12-17',
+            time_zone: 'UTC',
+            pendientes: { available: true, today: { rows: [{ name: 'T-1' }] } },
+            agenda: { available: true, events: [{ id: 'E-1' }] },
+            avisos: { available: true, groups: [{ key: 'a' }] },
+            ...extra,
+          }),
+        }),
+      )
+
+    it('a copy of 13 hours paints, holding what was due and the agenda of its day', () => {
+      saveAt(EVENING)
+      const saved = readCachedHoy(SCOPE, EVENING + 13 * 3600 * 1000)
+      expect(saved.today).toBe('2026-12-18')
+      expect(saved.pendientes).toEqual({
+        available: true,
+        held: true,
+        label: undefined,
+      })
+      expect(saved.agenda).toEqual({
+        available: true,
+        held: true,
+        label: undefined,
+      })
+      // The rest paints as saved.
+      expect(saved.avisos.groups).toHaveLength(1)
+      expect(saved.continuar).toEqual({ available: true })
+      // A section that was off stays off.
+      saveAt(EVENING, { agenda: { available: false, reason: 'x' } })
+      expect(readCachedHoy(SCOPE, EVENING + 13 * 3600 * 1000).agenda).toEqual({
+        available: false,
+        reason: 'x',
+      })
+    })
+
+    it('a copy of the same day keeps what is due and the agenda', () => {
+      saveAt(EVENING - 3 * 3600 * 1000)
+      const saved = readCachedHoy(SCOPE, EVENING)
+      expect(saved.today).toBe('2026-12-17')
+      expect(saved.pendientes.today.rows).toHaveLength(1)
+      expect(saved.agenda.events).toHaveLength(1)
+    })
+
+    it('the window is a day and a half', () => {
+      saveAt(EVENING)
+      expect(readCachedHoy(SCOPE, EVENING + HOY_CACHE_MAX_AGE_MS - 1)).not.toBe(
+        null,
+      )
+      expect(readCachedHoy(SCOPE, EVENING + HOY_CACHE_MAX_AGE_MS)).toBeNull()
+      expect(HOY_CACHE_MAX_AGE_MS).toBe(36 * 3600 * 1000)
+    })
+
+    it('the day is the shop’s, not the phone’s', () => {
+      const at = Date.parse('2026-12-18T05:00:00Z')
+      expect(shopDay(at, 'UTC')).toBe('2026-12-18')
+      expect(shopDay(at, 'America/Mazatlan')).toBe('2026-12-17')
+      expect(shopDay(at, 'Not/AZone')).toBe('')
     })
   })
 })
@@ -2305,5 +2476,239 @@ describe('primerosPasos', () => {
         { mostrar: 0 },
       )
     })
+  })
+})
+
+// The page itself: the day paints without waiting for «Continuar», which has its
+// own read; the day the HTML carried needs no read; an avisos change re-reads
+// only the avisos; live changes and returns read the server's copy, at most once
+// per RESYNC_FRESH_MS for a resync.
+describe('hoyPage', () => {
+  let Hoy
+  let app
+  let host
+  let avisosVersion
+  beforeAll(async () => {
+    useStubs('hoyPage')
+    Hoy = (await import('@/pages/Hoy.vue')).default
+    ;({ avisosVersion } = await import('@/composables/useAvisos'))
+  })
+
+  const DAY = {
+    user: 'ana@example.test',
+    full_name: 'Ana',
+    today: '2026-12-18',
+    time_zone: 'UTC',
+    pendientes: { available: true, overdue: { rows: [] }, today: { rows: [] } },
+    agenda: { available: true, events: [], sources: ['Event'] },
+    avisos: { available: true, groups: [], total: 0 },
+    ventas: { available: false },
+    credito: { available: false },
+    factura_global: { available: false },
+    llego: { available: false },
+    hecho_solo: { rows: [] },
+  }
+  const CONTINUAR = {
+    available: true,
+    items: [],
+    sources: [
+      {
+        key: 'doco.compras',
+        label: 'Compras',
+        count: 2,
+        detail: '2 por recibir',
+        url: '/crm/compras',
+        rows: [],
+      },
+    ],
+  }
+  const AVISO = {
+    key: 'a-1',
+    title: 'Te asignaron una tarea',
+    category: 'direct',
+    count: 1,
+    unread: true,
+    latest: '2026-12-18 10:00:00',
+  }
+
+  function deferred() {
+    let resolve
+    let reject
+    const promise = new Promise((yes, no) => {
+      resolve = yes
+      reject = no
+    })
+    return { promise, resolve, reject }
+  }
+  /** The server: each method answers from `answers` (a value, a function of the args, or a promise). */
+  function serve(answers) {
+    page.call.mockImplementation(async (method, args) => {
+      const answer = answers[method]
+      return typeof answer === 'function' ? answer(args) : answer ?? {}
+    })
+  }
+  const calls = (method) =>
+    page.call.mock.calls.filter(([name]) => name === method)
+  const section = (id) => host.querySelector(`section#${id}`)
+  const watcher = (doctype) =>
+    page.watches.find((watch) => watch.doctypes.includes(doctype))
+  async function mount() {
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp({ render: () => h(Hoy) })
+    app.config.globalProperties.__ = globalThis.__
+    app.mount(host)
+  }
+
+  beforeEach(() => {
+    localStorage.clear()
+    page.call.mockReset()
+    page.watches.length = 0
+    delete window.muelle_hoy_boot
+    delete window.__muelle_hoy_promise__
+    delete window.__muelle_hoy_continuar__
+  })
+  afterEach(() => {
+    app?.unmount()
+    host?.remove()
+  })
+
+  it('paints the day the HTML carried without reading it or today’s sales', async () => {
+    window.muelle_hoy_boot = { ...DAY }
+    window.__muelle_hoy_continuar__ = Promise.resolve({ continuar: CONTINUAR })
+    serve({})
+    await mount()
+    await vi.waitFor(() =>
+      expect(section('continuar').textContent).toContain('Compras'),
+    )
+    expect(calls('crm.api.hoy.page')).toEqual([])
+    expect(calls('crm.api.hoy.sales_today')).toEqual([])
+    // «Continuar» came from the read <head> started.
+    expect(calls('crm.api.hoy.continuar')).toEqual([])
+  })
+
+  it('«Continuar» holds its place until its own read lands, then fills it and the copy', async () => {
+    const continuar = deferred()
+    serve({
+      'crm.api.hoy.page': DAY,
+      'crm.api.hoy.continuar': () => continuar.promise,
+    })
+    await mount()
+    await vi.waitFor(() =>
+      expect(section('continuar').hasAttribute('data-skeleton')).toBe(true),
+    )
+    expect(calls('crm.api.hoy.page')).toEqual([['crm.api.hoy.page']])
+    expect(calls('crm.api.hoy.continuar')).toEqual([['crm.api.hoy.continuar']])
+    // The rest of the day is on screen meanwhile.
+    expect(section('avisos').hasAttribute('data-skeleton')).toBe(false)
+    continuar.resolve({ continuar: CONTINUAR })
+    await vi.waitFor(() =>
+      expect(section('continuar').textContent).toContain('Compras'),
+    )
+    expect(section('continuar').hasAttribute('data-skeleton')).toBe(false)
+    expect(JSON.stringify({ ...localStorage })).toContain('doco.compras')
+  })
+
+  it('a day that carries «Continuar» needs no second read', async () => {
+    serve({ 'crm.api.hoy.page': { ...DAY, continuar: CONTINUAR } })
+    await mount()
+    await vi.waitFor(() =>
+      expect(section('continuar').textContent).toContain('Compras'),
+    )
+    expect(calls('crm.api.hoy.continuar')).toEqual([])
+  })
+
+  it('a «Continuar» read that fails says so instead of holding its place', async () => {
+    serve({
+      'crm.api.hoy.page': DAY,
+      'crm.api.hoy.continuar': () => Promise.reject(new Error('offline')),
+    })
+    await mount()
+    await vi.waitFor(() =>
+      expect(section('continuar').hasAttribute('data-failed')).toBe(true),
+    )
+    expect(section('continuar').hasAttribute('data-skeleton')).toBe(false)
+    expect(section('continuar').getAttribute('data-collapsed')).toBe(
+      'This section could not load.',
+    )
+  })
+
+  it('an avisos change re-reads only the avisos', async () => {
+    serve({
+      'crm.api.hoy.page': DAY,
+      'crm.api.hoy.continuar': { continuar: CONTINUAR },
+      'crm.api.hoy.avisos_section': {
+        avisos: { available: true, groups: [AVISO], total: 1 },
+      },
+    })
+    await mount()
+    await vi.waitFor(() =>
+      expect(section('continuar').textContent).toContain('Compras'),
+    )
+    page.call.mockClear()
+    avisosVersion.value += 1
+    await vi.waitFor(() =>
+      expect(section('avisos').textContent).toContain('Te asignaron una tarea'),
+    )
+    expect(calls('crm.api.hoy.avisos_section')).toHaveLength(1)
+    expect(calls('crm.api.hoy.page')).toEqual([])
+    expect(calls('crm.api.hoy.continuar')).toEqual([])
+  })
+
+  it('five returns to the app right after a read never read the day again', async () => {
+    serve({
+      'crm.api.hoy.page': DAY,
+      'crm.api.hoy.continuar': { continuar: CONTINUAR },
+      'crm.api.hoy.avisos_section': { avisos: DAY.avisos },
+    })
+    await mount()
+    await vi.waitFor(() =>
+      expect(section('continuar').textContent).toContain('Compras'),
+    )
+    page.call.mockClear()
+    for (let i = 0; i < 5; i++) {
+      // A return: useAvisos bumps the avisos, the hub resyncs every watcher.
+      avisosVersion.value += 1
+      for (const watch of page.watches)
+        watch.refetch({ reason: 'resync', full: true, names: [] })
+      await vi.waitFor(() =>
+        expect(calls('crm.api.hoy.avisos_section').length).toBeGreaterThan(i),
+      )
+    }
+    expect(calls('crm.api.hoy.page')).toEqual([])
+    expect(calls('crm.api.hoy.continuar')).toEqual([])
+  })
+
+  it('a live change reads the server copy; a register or repair change reads fresh', async () => {
+    serve({
+      'crm.api.hoy.page': DAY,
+      'crm.api.hoy.continuar': { continuar: CONTINUAR },
+    })
+    await mount()
+    await vi.waitFor(() =>
+      expect(section('continuar').textContent).toContain('Compras'),
+    )
+    page.call.mockClear()
+    watcher('ToDo').refetch({ reason: 'change', full: false, names: ['T-1'] })
+    await vi.waitFor(() =>
+      expect(calls('crm.api.hoy.continuar')).toHaveLength(1),
+    )
+    expect(calls('crm.api.hoy.page')).toEqual([['crm.api.hoy.page']])
+    expect(calls('crm.api.hoy.continuar')).toEqual([['crm.api.hoy.continuar']])
+    expect(watcher('ToDo').doctypes).not.toContain('Repair Order')
+
+    page.call.mockClear()
+    watcher('Repair Order').refetch({
+      reason: 'change',
+      full: false,
+      names: ['RO-1'],
+    })
+    await vi.waitFor(() => expect(calls('crm.api.hoy.page')).toHaveLength(1))
+    expect(calls('crm.api.hoy.page')).toEqual([
+      ['crm.api.hoy.page', { fresh: 1 }],
+    ])
+    expect(calls('crm.api.hoy.continuar')).toEqual([
+      ['crm.api.hoy.continuar', { fresh: 1 }],
+    ])
   })
 })

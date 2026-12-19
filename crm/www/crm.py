@@ -31,12 +31,11 @@ def get_context():
 		path, context.translations_version
 	)
 	context.preload_chunks = _preload_chunks(module if neutral else "ventas", path)
-	context.prefetch_hoy = bool(
-		neutral
-		and module == "hoy"
-		and frappe.session.user != "Guest"
-		and not context.boot.get("muelle_hoy_boot")
-	)
+	hoy_page = neutral and module == "hoy" and frappe.session.user != "Guest"
+	carried = context.boot.get("muelle_hoy_boot")
+	context.prefetch_hoy = bool(hoy_page and not carried)
+	# «Continuar» is its own read: it starts with the day's, unless the HTML carries it.
+	context.prefetch_hoy_continuar = bool(hoy_page and "continuar" not in (carried or {}))
 	if frappe.session.user != "Guest" and not neutral:
 		capture("active_site", "crm")
 	return context

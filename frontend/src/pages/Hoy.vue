@@ -183,7 +183,7 @@
                 ? { label: __('See all'), to: '/pendientes' }
                 : null
             "
-            :skeleton="skeleton"
+            :skeleton="skeleton || Boolean(pendientes?.held)"
             :collapsed="dueCollapsed"
             :failed="Boolean(pendientes?.failed)"
             @retry="refresh()"
@@ -488,7 +488,7 @@
                 }
               : null
           "
-          :skeleton="skeleton"
+          :skeleton="skeleton || Boolean(agenda?.held)"
           :skeleton-rows="4"
           :collapsed="agendaCollapsed"
           :failed="Boolean(agenda?.failed)"
@@ -560,10 +560,10 @@
           class="lg:col-start-1 lg:row-start-2"
           :title="__('Continue')"
           icon="lucide-history"
-          :skeleton="skeleton"
+          :skeleton="skeleton || continuarWaiting"
           :skeleton-rows="2"
           :collapsed="continuarCollapsed"
-          :failed="Boolean(data?.continuar?.failed)"
+          :failed="Boolean(continuar?.failed)"
           @retry="refresh()"
         >
           <div class="pb-1">
@@ -902,6 +902,7 @@ import { BottomSheet, ListRow } from '@/components/ui'
 import { hojaOf } from '@/components/primeros/primerosPasos'
 import { currentScope, shellBoot } from '@/composables/muelleShell'
 import {
+  FRESH_READ_DOCTYPES,
   HOY_HOME,
   LIVE_DOCTYPES,
   RESYNC_FRESH_MS,
@@ -922,6 +923,8 @@ import {
   greeting,
   hoyLive,
   loadHoy,
+  loadHoyAvisos,
+  loadHoyContinuar,
   loadHoySales,
   runSourceAction,
   runSourceLater,
@@ -949,6 +952,7 @@ import {
 import { formatDay } from '@/utils/contactos'
 import { errorText } from '@/utils/errorText'
 import { readCachedHoy, writeCachedHoy } from '@/utils/hoyCache'
+import { takeCarriedHoy, takeHoyContinuar } from '@/utils/hoyPrefetch'
 import { useLiveWatch } from '@/vendor/muelle-shell/live-sync/vue'
 import { afterWholeDictionary } from '@/utils/translationsReady'
 
@@ -1024,9 +1028,18 @@ const plan = computed(() =>
     ? agendaPlan(agenda.value.events, now.value)
     : { rows: [], earlier: 0, total: 0 },
 )
+// «Continuar» has its own read: until it lands the day keeps the one on screen,
+// and with none a skeleton holds its place.
+const early = ref(null)
+const continuar = computed(
+  () => early.value?.continuar ?? data.value?.continuar,
+)
+const continuarWaiting = computed(
+  () => Boolean(data.value) && continuar.value === undefined,
+)
 const cards = computed(() =>
-  data.value?.continuar?.available
-    ? continuarCards(data.value.continuar, {
+  continuar.value?.available
+    ? continuarCards(continuar.value, {
         drafts: drafts.value,
         timeZone: timeZone.value,
         locale,
@@ -1034,7 +1047,7 @@ const cards = computed(() =>
     : [],
 )
 const trial = computed(() =>
-  data.value?.continuar?.available ? trialCard(data.value.continuar) : null,
+  continuar.value?.available ? trialCard(continuar.value) : null,
 )
 function openTrial() {
   if (trial.value?.to) router.push(trial.value.to)
@@ -1053,12 +1066,9 @@ const followUpCollapsed = computed(() => {
     ? ''
     : __('Every open deal of yours has a next step.')
 })
-const earlySales = ref(null)
-const ventasSection = computed(
-  () => earlySales.value?.ventas ?? data.value?.ventas,
-)
+const ventasSection = computed(() => early.value?.ventas ?? data.value?.ventas)
 const creditoSection = computed(
-  () => earlySales.value?.credito ?? data.value?.credito,
+  () => early.value?.credito ?? data.value?.credito,
 )
 const sales = computed(() => salesToday(ventasSection.value))
 const credit = computed(() => creditToday(creditoSection.value))
@@ -1085,6 +1095,8 @@ const allClear = computed(
     agenda.value?.available === true &&
     !pendientes.value?.failed &&
     !agenda.value?.failed &&
+    !pendientes.value?.held &&
+    !agenda.value?.held &&
     !tasks.value.length &&
     !plan.value.rows.length,
 )
@@ -1248,7 +1260,7 @@ function unavailable(section, label) {
 }
 const dueCollapsed = computed(() => {
   const section = pendientes.value
-  if (!section) return ''
+  if (!section || section.held) return ''
   if (!section.available) return unavailable(section, 'Pendientes')
   return tasks.value.length
     ? ''
@@ -1256,7 +1268,7 @@ const dueCollapsed = computed(() => {
 })
 const agendaCollapsed = computed(() => {
   const section = agenda.value
-  if (!section) return ''
+  if (!section || section.held) return ''
   if (!section.available) return unavailable(section, 'Agenda')
   if (plan.value.rows.length) return ''
   return plan.value.earlier
@@ -1264,7 +1276,7 @@ const agendaCollapsed = computed(() => {
     : __('Nothing on your agenda for today.')
 })
 const continuarCollapsed = computed(() => {
-  const section = data.value?.continuar
+  const section = continuar.value
   if (!section) return ''
   if (!section.available && !drafts.value.length)
     return section.failed
@@ -1281,10 +1293,31 @@ const avisosCollapsed = computed(() => {
 
 let sequence = 0
 let salesRequest = 0
+let continuarRequest = 0
+// The day's reads and the avisos' own, numbered as they start: an answer never
+// replaces one from a read that started after it.
+let reads = 0
+let shownRead = 0
+// The refresh whose own answer is on screen: only its day is saved as the copy.
+let answered = 0
+let avisosLanded = null
 const gate = createReadGate()
-function showAnswer(answer) {
-  earlySales.value = null
-  data.value = answer
+const CONTINUAR_FAILED = Object.freeze({ available: false, failed: true })
+/** `read`: the day's read number; `from`: the aviso write generation it was read at (-1 for the saved copy). */
+function showAnswer(answer, read = 0, from = -1) {
+  // A day without «Continuar» (it has its own read) keeps the one on screen.
+  const kept = continuar.value
+  early.value = null
+  data.value =
+    answer && !('continuar' in answer) && kept !== undefined
+      ? { ...answer, continuar: kept }
+      : answer
+  avisosFrom.value = from
+  if (data.value && avisosLanded?.read > read) {
+    data.value = { ...data.value, avisos: avisosLanded.section }
+    avisosFrom.value = avisosLanded.from
+  }
+  shownRead = read
   problem.value = ''
   drafts.value = scanDrafts(undefined, {
     user: answer?.user || shellBoot.value?.user?.name || '',
@@ -1304,43 +1337,76 @@ function fetchEarlySales(forSequence) {
         data.value = { ...data.value, ...patch }
         if (forSequence === null) writeCachedHoy(currentScope(), data.value)
       } else {
-        earlySales.value = patch
+        early.value = { ...early.value, ...patch }
       }
     })
     .catch(() => {
       // Older server without sales_today, or transient error: hoy.page fills it.
     })
 }
+function patchContinuar(section) {
+  if (!data.value) {
+    early.value = { ...early.value, continuar: section }
+    return
+  }
+  data.value = { ...data.value, continuar: section }
+  if (answered === sequence && !section.failed)
+    writeCachedHoy(currentScope(), data.value)
+}
+function fetchContinuar(forSequence, fresh, started = null) {
+  const mine = ++continuarRequest
+  loadHoyContinuar({ fresh, started })
+    .then((answer) => {
+      if (mine !== continuarRequest || forSequence !== sequence) return
+      if (answer?.continuar) patchContinuar(answer.continuar)
+      else if (continuar.value === undefined) patchContinuar(CONTINUAR_FAILED)
+    })
+    .catch(() => {
+      if (mine !== continuarRequest || forSequence !== sequence) return
+      // The «Continuar» on screen stays; with none, its place says it could not load.
+      if (continuar.value === undefined) patchContinuar(CONTINUAR_FAILED)
+    })
+}
 async function refresh({ quiet = false, fresh = true } = {}) {
   const request = ++sequence
+  const read = ++reads
   lastReadAt = Date.now()
   gate.start()
   loading.value = true
   if (!quiet) problem.value = ''
+  const avisosAt = avisoWrites.readFrom()
+  // «Continuar» started in <head> on a first load: taken now, used if the day lacks it.
+  const headContinuar = takeHoyContinuar()
+  // The day the page's HTML carried paints at once, without a read.
+  let answer = fresh ? null : takeCarriedHoy()
+  if (answer) showAnswer(answer, read, avisosAt)
   // A return visit paints its last answer at once; the read below replaces it.
-  if (!data.value && !fresh) {
+  else if (!data.value && !fresh) {
     const saved = readCachedHoy(currentScope())
-    if (saved) {
-      showAnswer(saved)
-      avisosFrom.value = -1
-    }
+    if (saved) showAnswer(saved)
   }
-  if (!data.value || data.value?.ventas?.held || data.value?.credito?.held)
+  if (!data.value || data.value.ventas?.held || data.value.credito?.held)
     fetchEarlySales(request)
+  // A fresh day never carries «Continuar»: its own fresh read runs beside it.
+  if (fresh) fetchContinuar(request, true)
   const skeletonTimer = setTimeout(() => {
     if (request === sequence && !data.value) skeleton.value = true
   }, 150)
   const slowTimer = setTimeout(() => {
     if (request === sequence) slow.value = true
   }, 8000)
-  const avisosAt = avisoWrites.readFrom()
   try {
-    const answer = await loadHoy({ fresh })
-    if (request !== sequence) return
-    salesRequest++
-    writeCachedHoy(currentScope(), answer)
-    showAnswer(answer)
-    avisosFrom.value = avisosAt
+    if (!answer) {
+      answer = await loadHoy({ fresh })
+      if (request !== sequence) return
+      salesRequest++
+      showAnswer(answer, read, avisosAt)
+    }
+    answered = request
+    writeCachedHoy(currentScope(), data.value)
+    // The day carries «Continuar» when its copy is kept, or from a doco older than its read.
+    if (answer && 'continuar' in answer) continuarRequest++
+    else if (!fresh) fetchContinuar(request, false, headContinuar)
   } catch (error) {
     if (request !== sequence) return
     const reason =
@@ -1351,6 +1417,8 @@ async function refresh({ quiet = false, fresh = true } = {}) {
     if (data.value && !quiet)
       toast.error(__('Hoy could not refresh. {0}', [reason]))
     else if (!data.value) problem.value = reason
+    // No «Continuar» read follows a failed day: its place says it could not load.
+    if (!fresh && continuarWaiting.value) patchContinuar(CONTINUAR_FAILED)
   } finally {
     clearTimeout(skeletonTimer)
     clearTimeout(slowTimer)
@@ -1359,7 +1427,11 @@ async function refresh({ quiet = false, fresh = true } = {}) {
       skeleton.value = false
       slow.value = false
     }
-    if (gate.end()) refresh({ quiet: true })
+    if (gate.end()) {
+      const owed = owedFresh
+      owedFresh = false
+      refresh({ quiet: true, fresh: owed })
+    }
   }
 }
 
@@ -1374,10 +1446,22 @@ const { pull, refreshing } = usePullRefresh(scroller, () => {
 })
 
 // Live pushes go through the gate: one read per render (see createReadGate).
-function liveRefresh(batch) {
-  if (gate.admit(batch)) refresh({ quiet: true })
+// They read the server's copy of Hoy, which the change already dropped; a change
+// to a record that does not drop it (FRESH_READ_DOCTYPES) reads fresh.
+let owedFresh = false
+function liveRefresh(batch, fresh = false) {
+  const change = !batch || batch.reason === 'change'
+  if (gate.admit(batch)) refresh({ quiet: true, fresh: fresh && change })
+  else if (change && fresh) owedFresh = true
 }
-useLiveWatch(hoyLive(socket), [...LIVE_DOCTYPES], liveRefresh)
+useLiveWatch(
+  hoyLive(socket),
+  LIVE_DOCTYPES.filter((doctype) => !FRESH_READ_DOCTYPES.includes(doctype)),
+  (batch) => liveRefresh(batch),
+)
+useLiveWatch(hoyLive(socket), [...FRESH_READ_DOCTYPES], (batch) =>
+  liveRefresh(batch, true),
+)
 
 // A ticket anywhere moves «Ventas de hoy»: for whoever sees that card, a sale
 // or a cancellation reads Hoy again, at most once per RESYNC_FRESH_MS (a busy
@@ -1398,7 +1482,42 @@ function salesRefresh(batch) {
 }
 useLiveWatch(hoyLive(socket), [...SALES_DOCTYPES], salesRefresh)
 onBeforeUnmount(() => clearTimeout(salesTimer))
-watch(avisosVersion, () => liveRefresh())
+
+// An avisos change (a notification, a read, coming back to the app) re-reads
+// only «Avisos que piden acción»; the hub's resync on return covers the rest of
+// the day, at most once per RESYNC_FRESH_MS.
+let avisosReading = false
+let avisosOwed = false
+function refreshAvisos() {
+  if (avisosReading) {
+    avisosOwed = true
+    return
+  }
+  avisosReading = true
+  const read = ++reads
+  const from = avisoWrites.readFrom()
+  loadHoyAvisos()
+    .then((answer) => {
+      const section = answer?.avisos
+      if (!section || read < shownRead) return
+      avisosLanded = { read, from, section }
+      if (!data.value) return
+      data.value = { ...data.value, avisos: section }
+      avisosFrom.value = from
+      if (answered === sequence) writeCachedHoy(currentScope(), data.value)
+    })
+    .catch(() => {
+      // The avisos on screen stay until the next change or the day's next read.
+    })
+    .finally(() => {
+      avisosReading = false
+      if (avisosOwed) {
+        avisosOwed = false
+        refreshAvisos()
+      }
+    })
+}
+watch(avisosVersion, () => refreshAvisos())
 
 let clock
 onMounted(() => {
@@ -1622,11 +1741,14 @@ const avisoActions = useAvisosActions(router, {
 async function openAviso(group) {
   await avisoActions.open(group)
 }
+// Each of these changes the avisos (useAvisos bumps avisosVersion after the
+// run of taps), which re-reads their section (refreshAvisos); the rest of the
+// day is unchanged.
 function readAviso(group) {
   return avisoActions.read(group)
 }
 async function muteAviso(group, muted) {
-  if (await avisoActions.mute(group, muted)) refresh({ quiet: true })
+  await avisoActions.mute(group, muted)
 }
 function undoAviso() {
   return avisoActions.undo()

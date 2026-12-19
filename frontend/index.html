@@ -35,6 +35,25 @@
           return null
         })
     </script>
+    {% endif %} {% if prefetch_hoy_continuar %}
+    <script>
+      window.__muelle_hoy_continuar__ = fetch(
+        '/api/method/crm.api.hoy.continuar',
+        {
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json' },
+        },
+      )
+        .then(function (r) {
+          return r.ok ? r.json() : null
+        })
+        .then(function (d) {
+          return d && d.message ? d.message : null
+        })
+        .catch(function () {
+          return null
+        })
+    </script>
     {% endif %}
   </head>
   <body class="sm:overscroll-y-none no-scrollbar">

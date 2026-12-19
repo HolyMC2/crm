@@ -861,6 +861,9 @@ class TestHoyBoot(TestCase):
 
 	def test_page_returns_every_section_and_avisos_top_three(self):
 		data = hoy.page()
+		# «Continuar» is its own read where doco serves it apart; an older doco answers it here.
+		self.assertEqual("continuar" in data, hoy._doco_continuar() is None)
+		data = {**data, **hoy.continuar()}
 		for key in ("pendientes", "agenda", "continuar", "avisos"):
 			with self.subTest(section=key):
 				self.assertIn("available", data[key])

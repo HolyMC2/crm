@@ -36,6 +36,14 @@ export const LIVE_DOCTYPES = Object.freeze([
   // «Del turno anterior»: a handover given on another device shows at once.
   'CRM Shift Note',
 ])
+// Of those, the records whose change does not drop the server's copy of Hoy
+// (crm.api.hoy.invalidate_on_doc_event): a change to one reads Hoy fresh. Any
+// other change, and every resync, may take that copy.
+export const FRESH_READ_DOCTYPES = Object.freeze([
+  'Patient Appointment',
+  'POS Opening Shift',
+  'Repair Order',
+])
 
 // The tickets behind «Ventas de hoy» and «Credit sales»: a change re-reads Hoy
 // for whoever sees those cards (pages/Hoy.vue, at most once per RESYNC_FRESH_MS).
@@ -54,6 +62,20 @@ export function loadHoy({ fresh = false } = {}) {
 /** Today's sales cards alone, so Hoy paints them without waiting for the rest of the day. */
 export function loadHoySales() {
   return call('crm.api.hoy.sales_today')
+}
+
+/** «Continuar» alone ({continuar}): its sources take longer than the rest of the day, so it is read beside it. `started`: the read <head> began on a first load (null when it failed). */
+export function loadHoyContinuar({ fresh = false, started = null } = {}) {
+  const read = () =>
+    fresh
+      ? call('crm.api.hoy.continuar', { fresh: 1 })
+      : call('crm.api.hoy.continuar')
+  return started ? started.then((answer) => answer || read()) : read()
+}
+
+/** «Avisos que piden acción» alone ({avisos}): an avisos change re-reads this section, not the whole day. */
+export function loadHoyAvisos() {
+  return call('crm.api.hoy.avisos_section')
 }
 
 // A resync this soon after a read started finds nothing that read did not.

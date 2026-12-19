@@ -771,3 +771,125 @@ class TestHoyPageCache(IntegrationTestCase):
 			fourth = hoy.page()
 			self.assertEqual(calls["count"], 3)
 			self.assertEqual(fourth["marker"], 3)
+
+	def keeping_off(self):
+		"""Every section of the day but «Continuar», off, without a source of its own."""
+		off = {"available": False, "reason": None}
+		return (
+			patch.object(hoy, "check_hoy_permission", return_value=True),
+			patch.object(hoy, "_doco_day", return_value={"pendientes": off, "agenda": off}),
+			patch.object(hoy, "_avisos", return_value=off),
+			patch.object(hoy, "_follow_up", return_value=off),
+			patch.object(hoy, "_team_overdue", return_value=off),
+			patch.object(hoy, "_sales_today", return_value=off),
+			patch.object(hoy, "_credit_today", return_value=off),
+			patch.object(hoy, "_global_invoice", return_value=off),
+			patch.object(hoy, "_handover", return_value=off),
+			patch.object(hoy, "_hoy_llego", return_value=None),
+			patch.object(hoy, "_hoy_hecho_solo", return_value=None),
+		)
+
+	def test_continuar_has_its_own_copy_dropped_with_the_page(self):
+		built = {"count": 0}
+
+		def build():
+			built["count"] += 1
+			return {"available": True, "items": [], "sources": [], "marker": built["count"]}
+
+		with (
+			patch.object(hoy, "check_hoy_permission", return_value=True),
+			patch.object(hoy, "_doco_continuar", return_value=build),
+		):
+			first = hoy.continuar()
+			self.assertEqual(first["continuar"]["marker"], 1)
+			self.assertEqual(hoy.continuar(), first)
+			self.assertEqual(hoy.continuar(fresh=1)["continuar"]["marker"], 2)
+			# A change that drops the page's copy drops this one too.
+			hoy.bump_hoy_cache("Administrator")
+			self.assertEqual(hoy.continuar()["continuar"]["marker"], 3)
+			self.assertEqual(built["count"], 3)
+
+	def test_a_failed_continuar_is_never_kept(self):
+		def boom():
+			raise RuntimeError("boom")
+
+		with (
+			patch.object(hoy, "check_hoy_permission", return_value=True),
+			patch.object(hoy, "_doco_continuar", return_value=boom),
+		):
+			self.assertEqual(hoy.continuar(), {"continuar": {"available": False, "failed": True}})
+		with (
+			patch.object(hoy, "check_hoy_permission", return_value=True),
+			patch.object(hoy, "_doco_continuar", return_value=lambda: {"available": True, "items": []}),
+		):
+			self.assertTrue(hoy.continuar()["continuar"]["available"])
+
+	def test_without_doco_continuar_is_off(self):
+		with (
+			patch.object(hoy, "check_hoy_permission", return_value=True),
+			patch.object(hoy, "_doco_continuar", return_value=None),
+		):
+			self.assertEqual(hoy.continuar(), {"continuar": {"available": False, "reason": None}})
+
+	def test_the_day_carries_continuar_only_from_its_kept_copy(self):
+		kept = {"available": True, "items": [], "sources": []}
+		patches = self.keeping_off()
+		for each in patches:
+			each.start()
+		self.addCleanup(lambda: [each.stop() for each in reversed(patches)])
+		with patch.object(hoy, "_doco_continuar", return_value=lambda: kept):
+			self.assertNotIn("continuar", hoy.page())
+			self.assertNotIn("continuar", hoy.cached_page())
+			hoy.continuar()
+			self.assertEqual(hoy.page()["continuar"], kept)
+			self.assertEqual(hoy.cached_page()["continuar"], kept)
+			# A fresh day leaves it to «Continuar»'s own fresh read.
+			self.assertNotIn("continuar", hoy.page(fresh=1))
+
+	def test_the_avisos_section_reads_alone(self):
+		section = {"available": True, "groups": [], "total": 0, "more": False, "badge": {}}
+		with (
+			patch.object(hoy, "check_hoy_permission", return_value=True),
+			patch.object(hoy, "_avisos", return_value=section),
+		):
+			self.assertEqual(hoy.avisos_section(), {"avisos": section})
+		frappe.set_user("Guest")
+		with self.assertRaises(frappe.AuthenticationError):
+			hoy.avisos_section()
+		with self.assertRaises(frappe.AuthenticationError):
+			hoy.continuar()
+
+	def test_a_change_drops_the_copies_again_once_committed(self):
+		from frappe.utils import CallbackManager
+
+		from crm.utils import read_cache
+
+		def generation():
+			return read_cache.generation(hoy.HOY_GEN_KEY, "Administrator")
+
+		committed = CallbackManager()
+		with patch.object(frappe.db, "after_commit", committed):
+			before = generation()
+			hoy.bump_hoy_cache("Administrator")
+			changed = generation()
+			committed.run()
+		# A read between the change and its commit kept old rows under `changed`.
+		self.assertNotEqual(before, changed)
+		self.assertNotEqual(changed, generation())
+
+	def test_the_day_leaves_continuar_to_its_own_read(self):
+		if "doco" not in frappe.get_installed_apps():
+			self.skipTest("doco is not installed on this site")
+		asked = []
+
+		def today(**kwargs):
+			asked.append(kwargs)
+			return {}
+
+		with patch("doco.workspaces.hoy.today", side_effect=today):
+			with patch.object(hoy, "_doco_continuar", return_value=lambda: {}):
+				hoy._doco_day()
+			with patch.object(hoy, "_doco_continuar", return_value=None):
+				# A doco older than «Continuar»'s own read answers it with the day.
+				hoy._doco_day()
+		self.assertEqual(asked, [{"continuar": False}, {}])
