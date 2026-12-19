@@ -126,6 +126,12 @@
             class="lucide-clock size-5 flex-none text-ink-gray-6"
             aria-hidden="true"
           />
+          <!-- what went out before «Deshacer», or was decided elsewhere: not this tap's success -->
+          <span
+            v-else-if="['salio', 'decidida'].includes(line.state)"
+            class="lucide-check size-5 flex-none text-ink-gray-6"
+            aria-hidden="true"
+          />
           <span
             v-else
             class="lucide-check-circle-2 size-5 flex-none text-ink-green-7"
@@ -334,6 +340,7 @@ import { cardDiff, cardView } from '@/vendor/muelle-shell/contracts'
 import ExpandTransition from '@/components/ui/ExpandTransition.vue'
 import { toQuery } from '@/composables/usePendientes'
 import { useTapWrites } from '@/composables/useTapWrites'
+import { offerUndo, runUndo } from '@/composables/powerUndo'
 import { mesaApi, refusalOf } from '@/utils/decidir'
 import {
   approvalArgs,
@@ -398,6 +405,9 @@ const refusals = reactive(new Map())
 // key → a card the door refused as changed under its filled option: what changed
 // and the option «Aplicar así» applies (the row is the new card)
 const changes = reactive(new Map())
+// key → a reason refused while another row's dialog was open: its words and why,
+// for that row's next «No aprobar»
+const drafts = new Map()
 // the reason dialog's title stays while it leaves
 const askedTitle = ref('')
 watch(asking, (now) => {
@@ -536,13 +546,22 @@ function opened() {
 
 let generation = 0,
   gone = false
+
+/** The list leaves (another filter, segment or page): a waiting send's «Deshacer» goes on in the undo toast, the rest of the visit's lines go. */
+function forget() {
+  for (const line of lines.values())
+    if (line.state === 'espera' && line.undo)
+      handOver(line.text, line.row.title, line.undo.args)
+  lines.clear()
+  refusals.clear()
+  changes.clear()
+  drafts.clear()
+}
 onBeforeUnmount(() => {
   gone = true
   writes.reset()
   // a write that ends after this says how it went in a toast
-  lines.clear()
-  refusals.clear()
-  changes.clear()
+  forget()
 })
 /** One page of the list; `quiet`: the read after a run of taps (no spinner, no banner, the place kept), dropped when a newer tap overtook it. */
 async function load(start = 0, { quiet = false } = {}) {
@@ -554,10 +573,11 @@ async function load(start = 0, { quiet = false } = {}) {
     problem.value = null
   }
   try {
-    const page = await aprobacionesApi(
-      'queue',
-      approvalArgs(props.state, start),
-    )
+    const args = approvalArgs(props.state, start)
+    // the read after a run keeps the rows «Cargar más» brought (the door pages 100 at most)
+    if (quiet && !start)
+      args.page_length = Math.min(100, Math.max(30, rows.value.length))
+    const page = await aprobacionesApi('queue', args)
     if (current !== generation || (quiet && !writes.isFresh(from))) return
     answer.kinds = page.kinds || []
     answer.count = page.count || null
@@ -697,6 +717,7 @@ function take(row, text, hold = false) {
   const key = rowKey(row)
   refusals.delete(key)
   changes.delete(key)
+  drafts.delete(key)
   const focused = Boolean(elementOf(key)?.contains(document.activeElement))
   const line = reactive({
     key,
@@ -757,6 +778,10 @@ function send(line, call, { answered, refused, again = 1 }) {
       if (isShown(line)) answered(result)
       else if (result?.estado === 'Fallida')
         toast.error(__('It did not go through: {0}', [result.recibo || title]))
+      else if (result?.estado === 'En espera' && result.ejecutar_en)
+        handOver(__('It goes out in a moment: {0}', [title]), title, {
+          accion: result.accion,
+        })
       return result
     } catch (error) {
       emit('decided', 0)
@@ -800,6 +825,16 @@ function answerLine(line, result, option = null) {
   if (estado === 'Cancelada') return putBack(line)
   if (estado === 'Fallida')
     return putBack(line, __('It did not go through: {0}', [recibo || title]))
+  // a replayed receipt whose moment is running: as asked until the event says how it ended
+  if (estado === 'Aplicando')
+    return Object.assign(line, {
+      saving: true,
+      hold: false,
+      undo: null,
+      retry: null,
+      unsure: null,
+      detail: '',
+    })
   const base = {
     saving: false,
     retry: null,
@@ -872,12 +907,10 @@ function refusedDecision(line, error, { option, note }) {
     }
     refusals.set(key, why.message)
     if (note)
-      asking.value = {
-        row: now,
-        option,
-        reason: note,
-        problem: approvalError(error),
-      }
+      reopen(
+        { row: now, option, reason: note, problem: approvalError(error) },
+        why.message,
+      )
     return
   }
   if (why.state === 'decidida')
@@ -889,12 +922,10 @@ function refusedDecision(line, error, { option, note }) {
     })
   if (note) {
     putBack(line)
-    asking.value = {
-      row: line.row,
-      option,
-      reason: note,
-      problem: approvalError(error),
-    }
+    reopen(
+      { row: line.row, option, reason: note, problem: approvalError(error) },
+      why.message,
+    )
     return
   }
   putBack(line, why.message)
@@ -908,6 +939,20 @@ function applyChanged(row) {
   const chosen = faceOf(row).options.find((o) => o.key === option)
   if (chosen)
     act(row, { key: 'option', option: chosen.key, needs: chosen.needs })
+}
+
+/** A waiting send's «Deshacer» once its line is gone: the undo toast stops it while its moment has not come; the door's «Ya se hizo» reads as sent, as on the line. */
+function handOver(text, title, args) {
+  offerUndo(text, () =>
+    runUndo(() => mesaApi('cancelar', args), {
+      done: __('Undone'),
+      describe: (error) =>
+        lost(error)
+          ? __('No answer came back: {0}', [title])
+          : __('Already sent: {0}', [title]),
+      reload: () => (gone ? null : writes.run(async () => null)),
+    }),
+  )
 }
 
 /** «Deshacer» on a line: it goes now, beside the queue (its decision has answered), so a waiting send's grace window cannot pass behind later taps; the read after the run waits for it. */
@@ -1046,15 +1091,35 @@ function decline(row, reason) {
         hold: false,
       }),
     refused: (error) => {
+      const problem = approvalError(error)
       putBack(line)
-      asking.value = {
-        row,
-        option: null,
-        reason,
-        problem: approvalError(error),
-      }
+      reopen({ row, option: null, reason, problem }, problem.detail)
     },
   })
+}
+
+/** A refused reason asks again with its words and why. Another row's open dialog is never taken over: the refused row keeps the sentence, and its next «No aprobar» opens with the words. */
+function reopen(ask, sentence) {
+  if (!asking.value) {
+    asking.value = ask
+    return
+  }
+  const key = rowKey(ask.row)
+  refusals.set(key, sentence)
+  drafts.set(key, ask)
+}
+
+/** The reason dialog for a row, with the words a refusal left on it. */
+function openAsk(row, option = null) {
+  const key = rowKey(row)
+  const draft = drafts.get(key)
+  drafts.delete(key)
+  asking.value = {
+    row,
+    option,
+    reason: draft?.reason || '',
+    problem: draft && draft.option === option ? draft.problem : null,
+  }
 }
 
 // The reason dialog closed on its button: the decision goes behind the tap.
@@ -1070,10 +1135,7 @@ function act(row, action) {
   const key = action.key
   if (lines.has(rowKey(row))) return
   if (key === 'option') {
-    if (action.needs === 'reason') {
-      asking.value = { row, option: action.option, reason: '', problem: null }
-      return
-    }
+    if (action.needs === 'reason') return openAsk(row, action.option)
     return decide(row, action.option)
   }
   if (key === 'later') return later(row)
@@ -1084,10 +1146,7 @@ function act(row, action) {
     if (target?.href) return window.location.assign(target.href)
     return
   }
-  if (key === 'decline') {
-    asking.value = { row, option: null, reason: '', problem: null }
-    return
-  }
+  if (key === 'decline') return openAsk(row)
   if (key === 'settle') return settle(row)
 }
 
@@ -1098,9 +1157,7 @@ watch(
     loaded.value = false
     rows.value = []
     notice.value = ''
-    lines.clear()
-    refusals.clear()
-    changes.clear()
+    forget()
     writes.reset()
     load()
   },

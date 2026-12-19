@@ -146,29 +146,6 @@ export function decisionArgs(row, option, note = '') {
   }
 }
 
-/** What a decision's answer says, and how «Deshacer» undoes it (or null). */
-export function decisionOutcome(result) {
-  if (!result) return null
-  if (result.estado === 'En espera')
-    return {
-      kind: 'waiting',
-      message: t('It goes out in a moment: {0}', [result.recibo || '']),
-      undo: { method: 'cancelar', args: { accion: result.accion } },
-    }
-  if (result.estado === 'Fallida')
-    return {
-      kind: 'failed',
-      message: result.recibo || t('It did not go through'),
-    }
-  return {
-    kind: 'done',
-    message: result.recibo || t('Done'),
-    undo: result.deshacer
-      ? { method: 'deshacer', args: { accion: result.accion } }
-      : null,
-  }
-}
-
 /** What the person asked can do on this row, besides opening it. */
 export function rowActions(row, segment) {
   if (segment !== 'approve' || !row) return []

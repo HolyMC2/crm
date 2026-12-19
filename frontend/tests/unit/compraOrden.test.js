@@ -38,7 +38,6 @@ import {
   requestText,
   rowActions,
   decisionArgs,
-  decisionOutcome,
 } from '@/composables/useAprobaciones'
 import CompraEnvio from '@/pages/CompraEnvio.vue'
 import {
@@ -1187,22 +1186,6 @@ describe('aprobaciones', () => {
         huella: 'h1',
       })
       expect(args.request_id).toBeTruthy()
-      expect(
-        decisionOutcome({ estado: 'En espera', accion: 'ACC-1', recibo: 'x' }),
-      ).toMatchObject({
-        kind: 'waiting',
-        undo: { method: 'cancelar', args: { accion: 'ACC-1' } },
-      })
-      expect(
-        decisionOutcome({ estado: 'Aplicada', accion: 'ACC-2', deshacer: true })
-          .undo,
-      ).toEqual({ method: 'deshacer', args: { accion: 'ACC-2' } })
-      expect(
-        decisionOutcome({ estado: 'Aplicada', accion: 'ACC-3', recibo: 'ok' }),
-      ).toEqual({ kind: 'done', message: 'ok', undo: null })
-      expect(decisionOutcome({ estado: 'Fallida', recibo: 'no' }).kind).toBe(
-        'failed',
-      )
     })
   })
 
@@ -1219,7 +1202,7 @@ describe('aprobaciones', () => {
 
   let app, root
 
-  async function mount(path, component, routes = []) {
+  async function mount(path, component, routes = [], socket = null) {
     const router = createRouter({
       history: createMemoryHistory('/crm'),
       routes: [
@@ -1246,6 +1229,7 @@ describe('aprobaciones', () => {
     app = createApp({ template: '<RouterView />' })
     app.use(router)
     app.config.globalProperties.__ = window.__
+    if (socket) app.config.globalProperties.$socket = socket
     app.mount(root)
     await flush()
     return router
@@ -1562,6 +1546,10 @@ describe('aprobaciones', () => {
       expect(sent('queue').length).toBe(reads)
       await vi.advanceTimersByTimeAsync(800)
       expect(sent('queue').length).toBe(reads + 1)
+      expect(sent('queue').at(-1)[1]).toMatchObject({
+        start: 0,
+        page_length: 30,
+      })
       expect(sent('counts')).toEqual([])
       expect(sent('decidir').map(([, args]) => args.card)).toEqual([
         'whatsapp:WhatsApp Send Review:W-1',
@@ -1626,6 +1614,9 @@ describe('aprobaciones', () => {
       // the door's sentence points to a «Deshacer» the line does not have
       expect(rowText(1)).not.toContain(ALREADY)
       expect(row(1).querySelector('[data-approval-deshacer]')).toBeNull()
+      // not the green check of the worker's own decision: the undo lost
+      expect(row(1).querySelector('.lucide-check-circle-2')).toBeNull()
+      expect(row(1).querySelector('.lucide-check')).not.toBeNull()
     })
 
     it('a lost cancel goes once more and stops the send when it answers', async () => {
@@ -1829,11 +1820,66 @@ describe('aprobaciones', () => {
     describe('after the list has left', () => {
       beforeEach(() => {
         toast.error.mockClear()
+        toast.success.mockClear()
       })
       const leave = () => {
         app.unmount()
         app = null
       }
+      // the undo toast offered last: its text, and its «Deshacer» tapped
+      const undoToast = async () => {
+        const [message, options] = toast.success.mock.calls.at(-1)
+        expect(options.action.label).toBe('Undo')
+        options.action.onClick()
+        await flush()
+        return message
+      }
+
+      it('a waiting send’s «Deshacer» goes on in the undo toast when the list changes', async () => {
+        answers.queue = page([card(1), card(2)])
+        const router = await mount('/pendientes?segment=approve', List)
+        await tap(1)
+        next('decidir').resolve(
+          answered({
+            accion: 'ACC-1',
+            estado: 'En espera',
+            ejecutar_en: '2026-12-19 10:00:08',
+          }),
+        )
+        await flush()
+        await router.replace('/pendientes?segment=approve&q=cliente')
+        await flush()
+        expect(row(1).hasAttribute('data-approval-recibo')).toBe(false)
+        expect(await undoToast()).toBe(
+          'It goes out in a moment: WhatsApp a Cliente 1',
+        )
+        expect(next('cancelar').args).toEqual({ accion: 'ACC-1' })
+      })
+
+      it('a send that answers «En espera» after the list left offers its «Deshacer» in a toast', async () => {
+        answers.queue = page([card(1)])
+        await mount('/pendientes?segment=approve', List)
+        await tap(1)
+        leave()
+        next('decidir').resolve(
+          answered({
+            accion: 'ACC-1',
+            estado: 'En espera',
+            ejecutar_en: '2026-12-19 10:00:08',
+          }),
+        )
+        await flush()
+        expect(await undoToast()).toBe(
+          'It goes out in a moment: WhatsApp a Cliente 1',
+        )
+        const cancel = next('cancelar')
+        expect(cancel.args).toEqual({ accion: 'ACC-1' })
+        cancel.resolve(refused(ALREADY))
+        await flush()
+        expect(toast.error).toHaveBeenCalledWith(
+          'Already sent: WhatsApp a Cliente 1',
+        )
+      })
 
       it('a refusal says so in a toast', async () => {
         answers.queue = page([card(1)])
@@ -1914,6 +1960,37 @@ describe('aprobaciones', () => {
       expect(lineText(1)).toBe('Enviado')
     })
 
+    it('a replayed receipt still «Aplicando» keeps what was asked until the event says how it ended', async () => {
+      const handlers = {}
+      answers.queue = page([card(1)])
+      await mount('/pendientes?segment=approve', List, [], {
+        on: (event, run) => (handlers[event] = run),
+        off: () => {},
+      })
+      await tap(1)
+      next('decidir').reject(new TypeError('Failed to fetch'))
+      await flush()
+      next('decidir').resolve(
+        answered({
+          accion: 'ACC-1',
+          estado: 'Aplicando',
+          recibo: 'Enviar: WhatsApp a Cliente 1',
+        }),
+      )
+      await flush()
+      expect(lineText(1)).toBe('Sending: WhatsApp a Cliente 1')
+      expect(row(1).querySelector('.lucide-loader-circle')).not.toBeNull()
+      expect(row(1).querySelector('[data-approval-deshacer]')).toBeNull()
+      handlers.mesa_decision({
+        accion: 'ACC-1',
+        estado: 'Aplicada',
+        recibo: 'Enviado: WhatsApp a Cliente 1',
+      })
+      await flush()
+      expect(lineText(1)).toBe('Enviado: WhatsApp a Cliente 1')
+      expect(row(1).querySelector('.lucide-loader-circle')).toBeNull()
+    })
+
     it('«No aprobar» closes at the tap and opens again with the words and why when refused', async () => {
       answers.queue = page([bill])
       await mount('/pendientes?segment=approve', List)
@@ -1955,6 +2032,107 @@ describe('aprobaciones', () => {
       expect(document.body.textContent).toContain(
         'Esta solicitud ya se contestó.',
       )
+    })
+  })
+
+  describe('Por aprobar at the tap: two reasons', () => {
+    let waiting
+    beforeEach(() => {
+      waiting = []
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((url, init) => {
+          const method = String(url).split('.').pop()
+          calls.push([method, JSON.parse(init.body)])
+          if (method === 'queue' || method === 'counts')
+            return Promise.resolve({
+              ok: true,
+              status: 200,
+              json: async () => ({ message: answers[method] }),
+            })
+          return new Promise((resolve) =>
+            waiting.push({ method, args: JSON.parse(init.body), resolve }),
+          )
+        }),
+      )
+    })
+
+    it('a refused «No aprobar» never takes over another row’s open dialog: its words wait on its row', async () => {
+      const other = {
+        ...bill,
+        name: 'PI-2',
+        title: 'Luz · F-78',
+        ask: 'TODO-2',
+      }
+      answers.queue = page([bill, other])
+      await mount('/pendientes?segment=approve', List)
+      const decline = (name) =>
+        [
+          ...root
+            .querySelector(`[data-row="Purchase Invoice:${name}"]`)
+            .querySelectorAll('button'),
+        ]
+          .find((b) => b.textContent.trim() === "Don't approve")
+          .click()
+      const dialog = () => document.body.querySelector('[role="dialog"]')
+      const write = async (text) => {
+        const reason = document.body.querySelector('textarea')
+        reason.value = text
+        reason.dispatchEvent(new Event('input'))
+        await flush()
+      }
+      const submit = async () => {
+        ;[...document.body.querySelectorAll('button')]
+          .filter((b) => b.textContent.trim() === "Don't approve")
+          .at(-1)
+          .click()
+        await flush()
+      }
+      decline('PI-1')
+      await flush()
+      await write('Falta el XML')
+      await submit()
+      decline('PI-2')
+      await flush()
+      await write('No es de este mes')
+      // PI-1's decline is refused while PI-2's dialog is open
+      waiting.shift().resolve({
+        ok: false,
+        status: 417,
+        json: async () => ({
+          exc_type: 'ValidationError',
+          _server_messages: JSON.stringify([
+            JSON.stringify({ message: 'Esta solicitud ya se contestó.' }),
+          ]),
+        }),
+      })
+      await flush()
+      expect(dialog().getAttribute('data-state')).toBe('open')
+      expect(dialog().textContent).toContain('Luz · F-78')
+      expect(dialog().textContent).not.toContain(
+        'Esta solicitud ya se contestó.',
+      )
+      expect(document.body.querySelector('textarea').value).toBe(
+        'No es de este mes',
+      )
+      expect(
+        root
+          .querySelector(
+            '[data-row="Purchase Invoice:PI-1"] [data-approval-motivo]',
+          )
+          .textContent.trim(),
+      ).toBe('Esta solicitud ya se contestó.')
+      await submit()
+      expect(waiting.at(-1).args).toMatchObject({
+        todo: 'TODO-2',
+        reason: 'No es de este mes',
+      })
+      // PI-1's next «No aprobar» opens with its words and why
+      decline('PI-1')
+      await flush()
+      expect(document.body.querySelector('textarea').value).toBe('Falta el XML')
+      expect(dialog().textContent).toContain('Renta Local · F-77')
+      expect(dialog().textContent).toContain('Esta solicitud ya se contestó.')
     })
   })
 
