@@ -12,6 +12,7 @@ import { errorText as sentenceOf } from '@/utils/errorText'
 import { reactive } from 'vue'
 import { call } from 'frappe-ui'
 import { parseServerDate, dayDiff } from '@/utils/display'
+import { useTapWrites } from '@/composables/useTapWrites'
 import { normalizeRow } from './assistantText'
 import { loadAgenda } from './assistantAgenda'
 import { openBtw } from './assistantBtw'
@@ -32,6 +33,8 @@ export const CURRENT = 'current'
 export const SEARCH_MIN = 2
 /** Finished conversations older than this many days leave the list on «Liquidar». */
 export const SETTLE_DAYS = 7
+/** Taps close together share the one quiet read of their list after them. */
+export const SETTLE_MS = 800
 /** «Posponer»: the server turns each preset into a time (site time). */
 export const SNOOZE_PRESETS = [
   { preset: '1h', label: () => __('In 1 hour') },
@@ -196,19 +199,47 @@ export function settledLine(settled) {
   return parts.join(' ')
 }
 
-export async function loadConversations() {
-  const out = await guarded(() =>
-    call(`${ASSISTANT_API}.conversations`, {
-      archived: sessions.showArchived ? 1 : 0,
-    }),
-  )
-  if (!out) return
+// A conversation row's tap shows in the list at once; its write waits its turn
+// behind the others, and one quiet read of the list follows a run of taps.
+let rowWrites = conversationWrites()
+function conversationWrites() {
+  return useTapWrites({
+    settle: () => loadConversations({ quiet: true }),
+    settleMs: SETTLE_MS,
+  })
+}
+
+/** The list as the server says, less the rows a tap took out (`from`: rowWrites.readFrom() when the read started). */
+function paintConversations(out, from) {
   sessions.available = out.available !== false
   sessions.current = out.current || null
-  sessions.list = out.conversations || []
+  sessions.list = (out.conversations || []).filter(
+    (row) => !rowWrites.isHidden(row.id, from),
+  )
   sessions.archivedCount = out.archived || 0
   sessions.archiveDays = out.archive_days || 0
   sessions.snoozed = out.snoozed || []
+  if (rowWrites.isFresh(from)) rowWrites.release(from)
+}
+
+/** `quiet`: the read after a run of taps; a tap since it started brings its own, and a refusal's reason stays on screen. */
+export async function loadConversations({ quiet = false } = {}) {
+  const from = rowWrites.readFrom()
+  const read = () =>
+    call(`${ASSISTANT_API}.conversations`, {
+      archived: sessions.showArchived ? 1 : 0,
+    })
+  if (!quiet) {
+    const out = await guarded(read)
+    if (out) paintConversations(out, from)
+    return
+  }
+  try {
+    const out = await read()
+    if (rowWrites.isFresh(from)) paintConversations(out, from)
+  } catch {
+    // the next open of the list reads it again
+  }
 }
 
 export function toggleArchived() {
@@ -246,59 +277,153 @@ export async function continueConversation(id) {
   )
 }
 
-async function change(method, args) {
-  const out = await guarded(() => call(`${ASSISTANT_API}.${method}`, args))
-  if (out !== null) await loadConversations()
-  return out
+/** Where a row is on screen: its list ('list' or 'snoozed'), its place and the row. */
+function locate(id) {
+  for (const list of ['list', 'snoozed']) {
+    const at = sessions[list].findIndex((row) => row.id === id)
+    if (at >= 0) return { list, at, row: sessions[list][at] }
+  }
+  return null
+}
+
+/** `row` into `list` at `at`, or where the server would put it (snoozed: soonest first; the rest: newest first). */
+function placeRow(list, row, at = -1) {
+  const rows = sessions[list].filter((r) => r.id !== row.id)
+  let index = at
+  if (index < 0 || index > rows.length) {
+    index = rows.findIndex((r) =>
+      list === 'snoozed'
+        ? String(r.snoozed_until || '') > String(row.snoozed_until || '')
+        : String(r.ended_at || '') < String(row.ended_at || ''),
+    )
+    if (index < 0) index = rows.length
+  }
+  rows.splice(index, 0, row)
+  sessions[list] = rows
+}
+
+const pick = (row, keys) =>
+  Object.fromEntries(
+    keys.filter((k) => k in (row || {})).map((k) => [k, row[k]]),
+  )
+
+/**
+ * One row's write, shown at the tap. `show(row)`: the row as the tap leaves it,
+ * or null when it leaves its list; `into`: the list it moves to; `joins`: the
+ * list the server's row joins once it answers (a snooze's wake-up time is the
+ * server's); `keep`: the answer's fields the row takes; `count`: how the
+ * archived count moves. A refusal puts the row back where it was and says why.
+ */
+function rowWrite(
+  method,
+  args,
+  { show, into = '', joins = '', keep = [], count = 0 },
+) {
+  const id = args.conversation_id
+  sessions.error = ''
+  sessions.notice = ''
+  const from = locate(id)
+  const shown = from ? show(from.row) : null
+  if (from) {
+    sessions[from.list] = sessions[from.list].filter((r) => r.id !== id)
+    if (shown) placeRow(into || from.list, shown, into ? -1 : from.at)
+    else rowWrites.hide(id)
+  }
+  sessions.archivedCount += count
+  return rowWrites.run(async () => {
+    try {
+      const answer = await call(`${ASSISTANT_API}.${method}`, args)
+      if (!shown) rowWrites.leaves(id)
+      const now = locate(id)
+      if (now && keep.length)
+        sessions[now.list] = sessions[now.list].map((r) =>
+          r.id === id ? { ...r, ...pick(answer, keep) } : r,
+        )
+      if (joins && answer?.id) placeRow(joins, { ...from?.row, ...answer })
+      return answer
+    } catch (error) {
+      for (const list of ['list', 'snoozed'])
+        sessions[list] = sessions[list].filter((r) => r.id !== id)
+      if (from) placeRow(from.list, from.row, from.at)
+      rowWrites.show(id)
+      sessions.archivedCount -= count
+      sessions.error = errorText(error)
+      return null
+    }
+  })
 }
 
 export function renameConversation(id, title) {
-  return change('conversation_rename', {
-    conversation_id: id,
-    title: String(title || '').trim(),
-  })
+  const name = String(title || '').trim()
+  return rowWrite(
+    'conversation_rename',
+    { conversation_id: id, title: name },
+    { show: (row) => ({ ...row, title: name || row.title }), keep: ['title'] },
+  )
 }
 
 export function pinConversation(id, pinned) {
-  return change('conversation_pin', {
-    conversation_id: id,
-    pinned: pinned ? 1 : 0,
-  })
+  return rowWrite(
+    'conversation_pin',
+    { conversation_id: id, pinned: pinned ? 1 : 0 },
+    { show: (row) => ({ ...row, pinned: Boolean(pinned) }), keep: ['pinned'] },
+  )
 }
 
 export function archiveConversation(id, archived) {
-  return change('conversation_archive', {
-    conversation_id: id,
-    archived: archived ? 1 : 0,
-  })
+  return rowWrite(
+    'conversation_archive',
+    { conversation_id: id, archived: archived ? 1 : 0 },
+    { show: () => null, count: archived ? 1 : -1 },
+  )
 }
 
 /** Resolved: done with, at the foot of the list. */
 export function settleConversation(id, settled) {
-  return change('conversation_settle', {
-    conversation_id: id,
-    settled: settled ? 1 : 0,
-  })
+  return rowWrite(
+    'conversation_settle',
+    { conversation_id: id, settled: settled ? 1 : 0 },
+    {
+      show: (row) => ({
+        ...row,
+        settled: Boolean(settled),
+        ...(settled && { unread: false, snoozed_until: null }),
+      }),
+      keep: ['settled', 'unread'],
+    },
+  )
 }
 
 /** Out of the list until a preset's time, then back unread; no preset brings it back now. */
 export function snoozeConversation(id, preset = null) {
-  return change('conversation_snooze', {
-    conversation_id: id,
-    ...(preset && { preset }),
-  })
+  if (preset)
+    return rowWrite(
+      'conversation_snooze',
+      { conversation_id: id, preset },
+      { show: () => null, joins: 'snoozed' },
+    )
+  return rowWrite(
+    'conversation_snooze',
+    { conversation_id: id },
+    { show: (row) => ({ ...row, snoozed_until: null }), into: 'list' },
+  )
 }
 
 export function markUnread(id, unread) {
-  return change('conversation_unread', {
-    conversation_id: id,
-    unread: unread ? 1 : 0,
-  })
+  return rowWrite(
+    'conversation_unread',
+    { conversation_id: id, unread: unread ? 1 : 0 },
+    { show: (row) => ({ ...row, unread: Boolean(unread) }), keep: ['unread'] },
+  )
 }
 
-/** A new title from the person's own questions (doco's cheap model). */
+/** A new title from the person's own questions (doco's cheap model): the row takes it when it comes. */
 export function retitleConversation(id) {
-  return change('conversation_retitle', { conversation_id: id })
+  return rowWrite(
+    'conversation_retitle',
+    { conversation_id: id },
+    { show: (row) => row, keep: ['title'] },
+  )
 }
 
 /** The conversation as text (doco's export) on the clipboard. */
@@ -368,14 +493,43 @@ export function groupConversations(rows, now = new Date()) {
   return groups.filter((g) => g.rows.length)
 }
 
-export async function loadOpenWork() {
-  const out = await guarded(() => call(`${ASSISTANT_API}.open_work`))
-  if (!out) return
-  sessions.work = {
-    captures: out.captures || [],
-    proposals: out.proposals || [],
-    count: out.count || 0,
+// A proposal's «Rechazar» leaves the tray at the tap; «Aplicar» changes the
+// shop's records, so it shows «Aplicando…» until doco's receipt. One quiet read
+// of the tray follows a run of taps.
+let workWrites = proposalWrites()
+function proposalWrites() {
+  return useTapWrites({
+    settle: () => loadOpenWork({ quiet: true }),
+    settleMs: SETTLE_MS,
+  })
+}
+
+/** `quiet`: the read after a run of taps (see loadConversations). */
+export async function loadOpenWork({ quiet = false } = {}) {
+  const from = workWrites.readFrom()
+  const read = () => call(`${ASSISTANT_API}.open_work`)
+  let out
+  if (quiet) {
+    try {
+      out = await read()
+    } catch {
+      return
+    }
+    if (!workWrites.isFresh(from)) return
+  } else {
+    out = await guarded(read)
+    if (!out) return
   }
+  const proposals = (out.proposals || []).filter(
+    (row) => !workWrites.isHidden(row.name, from),
+  )
+  const captures = out.captures || []
+  sessions.work = {
+    captures,
+    proposals,
+    count: captures.length + proposals.length,
+  }
+  if (workWrites.isFresh(from)) workWrites.release(from)
 }
 
 /** «Aplicar» asks once more on the row itself: the tray shows no preview. */
@@ -397,20 +551,56 @@ export function keepProposal(name) {
   sessions.proposals = next
 }
 
-async function settle(name, state, method) {
-  sessions.proposals = { ...sessions.proposals, [name]: state }
-  const out = await guarded(() =>
-    call(`${ACTIONS_API}.${method}`, { accion: name }),
-  )
-  keepProposal(name)
-  if (!out) return
-  // the row leaves the list once settled; its receipt stays on top of the tray
-  const row = sessions.work.proposals.find((p) => p.name === name)
+/** The row out of the tray, its receipt on top → what puts both back. */
+function settleRow(name, row, text) {
+  const at = sessions.work.proposals.findIndex((p) => p.name === name)
+  const proposals = sessions.work.proposals.filter((p) => p.name !== name)
+  sessions.work = {
+    ...sessions.work,
+    proposals,
+    count: sessions.work.captures.length + proposals.length,
+  }
+  workWrites.hide(name)
   sessions.receipts = {
     ...sessions.receipts,
-    [name]: { summary: row?.summary || name, text: out.recibo || __('Done.') },
+    [name]: { summary: row?.summary || name, text },
   }
-  await loadOpenWork()
+  return () => {
+    const back = sessions.work.proposals.filter((p) => p.name !== name)
+    if (row) back.splice(at < 0 ? back.length : at, 0, row)
+    sessions.work = {
+      ...sessions.work,
+      proposals: back,
+      count: sessions.work.captures.length + back.length,
+    }
+    workWrites.show(name)
+    const receipts = { ...sessions.receipts }
+    delete receipts[name]
+    sessions.receipts = receipts
+  }
+}
+
+function settle(name, state, method) {
+  sessions.error = ''
+  const row = sessions.work.proposals.find((p) => p.name === name)
+  const declined = method === 'rechazar'
+  // a decline changes nothing in the shop: it leaves the tray at the tap
+  const putBack = declined ? settleRow(name, row, __('Not applied.')) : null
+  if (!declined) sessions.proposals = { ...sessions.proposals, [name]: state }
+  return workWrites.run(async () => {
+    try {
+      const out = await call(`${ACTIONS_API}.${method}`, { accion: name })
+      if (!declined) settleRow(name, row, out?.recibo || __('Done.'))
+      workWrites.leaves(name)
+      return out
+    } catch (error) {
+      putBack?.()
+      sessions.error = errorText(error)
+      return null
+    } finally {
+      keepProposal(name)
+    }
+  })
 }
 
 /** Tests only. */
@@ -436,4 +626,8 @@ export function _resetSessions() {
     settled: null,
   })
   searchTurn = 0
+  rowWrites.reset()
+  workWrites.reset()
+  rowWrites = conversationWrites()
+  workWrites = proposalWrites()
 }

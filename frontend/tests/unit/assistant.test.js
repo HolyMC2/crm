@@ -695,9 +695,11 @@ describe('assistant', () => {
       expect(mocks.call).toHaveBeenCalledWith(`${API}.callback`, {
         data: 'agr:RUN-1:p1:a',
       })
-      expect(assistant.cards['agr:RUN-1:p1:a']).toBe('confirmed')
+      // an approval writes: «Aplicando…» until Muelle's reply about it
+      expect(assistant.cards['agr:RUN-1:p1:a']).toBe('sending')
       // the agent's own words may come first; the card waits for the link
       onMessage({ chat_id: staff.chat_id, mid: 'n1', text: 'Quedó ligado.' })
+      expect(assistant.cards['agr:RUN-1:p1:a']).toBe('confirmed')
       expect(assistant.awaitingReceipt).toBe('agr:RUN-1:p1:a')
       onMessage({
         chat_id: staff.chat_id,
@@ -1028,6 +1030,118 @@ describe('assistant', () => {
       expect([onLater.mock.calls.length, onMute.mock.calls.length]).toEqual([
         1, 1,
       ])
+    })
+
+    it('a card answers at the tap, before doco does', async () => {
+      await openAssistant()
+      mocks.call.mockImplementation((method, args) =>
+        method === `${API}.callback`
+          ? new Promise(() => {})
+          : answer(method, args),
+      )
+      onMessage({
+        chat_id: staff.chat_id,
+        mid: 'h1',
+        text: 'Ana Ruiz no ha contestado la cotización de fundas',
+        buttons: [
+          [
+            { text: '⚡ Tomarla', callback_data: 'rda:t:M5' },
+            { text: '⏰ Mañana', callback_data: 'rda:m:M5' },
+            { text: '🔕 No me avises', callback_data: 'rda:n:M5' },
+          ],
+        ],
+      })
+      const { el, app } = mount(AssistantLog, {})
+      await nextTick()
+      el.querySelector('[data-decide="later"]').click()
+      await nextTick()
+      expect(el.querySelector('[data-decide-card]').dataset.state).toBe('no')
+      expect(el.textContent).toContain('Noted.')
+      app.unmount()
+    })
+
+    it('callbacks go out one after another, in the order tapped', async () => {
+      await openAssistant()
+      const held = []
+      mocks.call.mockImplementation((method, args) =>
+        method === `${API}.callback`
+          ? new Promise((resolve) => held.push(() => resolve({ ok: true })))
+          : answer(method, args),
+      )
+      const sent = () =>
+        mocks.call.mock.calls
+          .filter(([method]) => method === `${API}.callback`)
+          .map(([, args]) => args.data)
+      const later = tap('rda:m:M1', 'rda:t:M1')
+      const mute = tap('rda:n:M2', 'rda:t:M2')
+      // both cards say what doco will answer before it does
+      expect(assistant.cards['rda:t:M1']).toBe('changed')
+      expect(assistant.cards['rda:t:M2']).toBe('changed')
+      await vi.waitFor(() => expect(sent()).toEqual(['rda:m:M1']))
+      held.shift()()
+      expect(await later).toBe(true)
+      await vi.waitFor(() => expect(sent()).toEqual(['rda:m:M1', 'rda:n:M2']))
+      held.shift()()
+      expect(await mute).toBe(true)
+    })
+
+    it('a tap that may move money or reach someone shows «Aplicando…» until Muelle replies', async () => {
+      await openAssistant()
+      // «Aprobar y enviar» on a finding: a message goes to a customer
+      await tap('rda:a:M3', 'rda:a:M3')
+      expect(assistant.cards['rda:a:M3']).toBe('sending')
+      onMessage({ chat_id: staff.chat_id, mid: 'p1', text: 'Enviando…' })
+      expect(assistant.cards['rda:a:M3']).toBe('sending')
+      onMessage({
+        chat_id: staff.chat_id,
+        mid: 'r1',
+        text: '✅ «Ana Ruiz»: enviado.',
+      })
+      expect(assistant.cards['rda:a:M3']).toBe('changed')
+      // a parked expense whose write failed never reads done
+      await tap('act:c123', 'act:c123')
+      expect(assistant.cards['act:c123']).toBe('sending')
+      onMessage({
+        chat_id: staff.chat_id,
+        mid: 'r2',
+        text: '⚠ No se aplicó: falta la cuenta.',
+        receipt: 'failed',
+      })
+      expect(assistant.cards['act:c123']).toBe('notApplied')
+    })
+
+    it('a refused tap brings its buttons back with the reason', async () => {
+      await openAssistant()
+      let refuse
+      mocks.call.mockImplementation((method, args) =>
+        method === `${API}.callback`
+          ? new Promise((resolve, reject) => (refuse = reject))
+          : answer(method, args),
+      )
+      const card = {
+        id: 'rda:t:M4',
+        summary: 'Ana Ruiz no ha contestado',
+        confirm: 'rda:t:M4',
+        confirmLabel: 'Tomarla',
+        change: null,
+        later: 'rda:m:M4',
+        mute: 'rda:n:M4',
+        finding: true,
+      }
+      const pending = tap(card.later, card.id)
+      expect(assistant.cards[card.id]).toBe('changed')
+      await vi.waitFor(() => expect(refuse).toBeTypeOf('function'))
+      refuse(Object.assign(new Error('Ese aviso ya no está.'), { status: 417 }))
+      expect(await pending).toBe(false)
+      expect(assistant.cards[card.id]).toBe('failed')
+      expect(assistant.error).toContain('Ese aviso ya no está.')
+      const { el, app } = mount(ActionCard, { card, state: 'failed' })
+      await nextTick()
+      expect(el.querySelector('[data-decide="later"]').disabled).toBe(false)
+      expect(el.querySelector('[role="alert"]').textContent).toContain(
+        'It was not applied. Try again.',
+      )
+      app.unmount()
     })
 
     it('a receipt shows «Abrir» once, on its card; without the card the reply keeps it', async () => {

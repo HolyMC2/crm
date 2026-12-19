@@ -8,6 +8,8 @@
 import { errorText as sentenceOf } from '@/utils/errorText'
 import { reactive } from 'vue'
 import { call } from 'frappe-ui'
+import { formatDateTime } from '@/utils/display'
+import { useTapWrites } from '@/composables/useTapWrites'
 import { shellPathFor } from './assistantText'
 import { ASSISTANT_API } from './useAssistant'
 
@@ -16,7 +18,7 @@ export const agenda = reactive({
   loaded: false,
   /** false once the server says it has no agenda (an older doco). */
   available: true,
-  /** encargo → 'posponer' | 'cancelar' | 'cerrar' while it runs */
+  /** encargo → the action whose answer the row waits for (a repeating encargo's «Hecho»: doco picks its next time) */
   busy: {},
   /** the encargo whose «Posponer» picks are open */
   picking: null,
@@ -32,14 +34,33 @@ function errorText(error) {
     : __('Muelle did not answer. Check your connection and try again.')
 }
 
-export async function loadAgenda() {
+/** Taps close together share the one quiet read of the agenda after them. */
+export const AGENDA_SETTLE_MS = 800
+// An encargo's tap shows on its row at once; its write waits its turn behind
+// the others, and one quiet read of the agenda follows a run of taps.
+let writes = agendaWrites()
+function agendaWrites() {
+  return useTapWrites({
+    settle: () => loadAgenda({ quiet: true }),
+    settleMs: AGENDA_SETTLE_MS,
+  })
+}
+
+/** `quiet`: the read after a run of taps; a tap since it started brings its own, and a refusal's reason stays on screen. */
+export async function loadAgenda({ quiet = false } = {}) {
   if (!agenda.available) return
+  const from = writes.readFrom()
   try {
     const out = await call(`${ASSISTANT_API}.encargos`)
-    agenda.items = out?.items || []
+    if (quiet && !writes.isFresh(from)) return
+    agenda.items = (out?.items || []).filter(
+      (row) => !writes.isHidden(row.encargo, from),
+    )
     agenda.loaded = true
-    agenda.error = ''
+    if (!quiet) agenda.error = ''
+    if (writes.isFresh(from)) writes.release(from)
   } catch (error) {
+    if (quiet) return
     // a server without the agenda: the tab goes away instead of erroring
     if (
       /not whitelisted|has no attribute|Failed to get method/i.test(
@@ -198,34 +219,75 @@ export function recordTarget(row) {
     : { href, label: ref.title || ref.name }
 }
 
-async function act(row, accion, args = {}) {
-  const name = row.encargo
-  if (agenda.busy[name]) return null
-  agenda.busy = { ...agenda.busy, [name]: accion }
-  agenda.error = ''
-  let out = null
-  try {
-    out = await call(`${ASSISTANT_API}.encargo_accion`, {
-      encargo: name,
-      accion,
-      ...args,
-    })
-  } catch (error) {
-    agenda.error = errorText(error)
-  }
-  const next = { ...agenda.busy }
-  delete next[name]
-  agenda.busy = next
-  if (out) {
-    agenda.picking = null
-    agenda.confirming = null
-    await loadAgenda()
-  }
-  return out
+const CLOSED = ['Hecho', 'Cancelado']
+// what a change of plan clears on the row (encargos_bot.NO_WAIT)
+const NO_WAIT = { espera: '', pregunta: '', ultimo_error: '' }
+
+function replaceRow(name, row) {
+  agenda.items = agenda.items.map((r) => (r.encargo === name ? row : r))
 }
 
+/**
+ * One encargo's tap. `show(row)`: the row as the tap leaves it, null when it
+ * leaves the agenda, undefined when only doco knows (a repeating encargo's next
+ * time: the row waits, its buttons off). doco's answer is the row as it is now;
+ * a refusal puts the row back and says why.
+ */
+function act(row, accion, args = {}, show = () => undefined) {
+  const name = row.encargo
+  if (agenda.busy[name]) return null
+  agenda.error = ''
+  agenda.picking = null
+  agenda.confirming = null
+  const at = agenda.items.findIndex((r) => r.encargo === name)
+  const before = at >= 0 ? agenda.items[at] : null
+  const shown = show(before || row)
+  if (shown === undefined) agenda.busy = { ...agenda.busy, [name]: accion }
+  else if (shown === null) {
+    agenda.items = agenda.items.filter((r) => r.encargo !== name)
+    writes.hide(name)
+  } else replaceRow(name, shown)
+  return writes.run(async () => {
+    try {
+      const out = await call(`${ASSISTANT_API}.encargo_accion`, {
+        encargo: name,
+        accion,
+        ...args,
+      })
+      if (shown === null || CLOSED.includes(out?.estado)) {
+        agenda.items = agenda.items.filter((r) => r.encargo !== name)
+        writes.hide(name)
+        writes.leaves(name)
+      } else if (out?.encargo === name) replaceRow(name, out)
+      return out
+    } catch (error) {
+      if (before) {
+        const items = agenda.items.filter((r) => r.encargo !== name)
+        items.splice(Math.min(at, items.length), 0, before)
+        agenda.items = items
+      }
+      writes.show(name)
+      agenda.error = errorText(error)
+      return null
+    } finally {
+      if (agenda.busy[name]) {
+        const next = { ...agenda.busy }
+        delete next[name]
+        agenda.busy = next
+      }
+    }
+  })
+}
+
+/** To `hasta` («YYYY-MM-DD HH:MM», site time): the row moves to its new time at once; doco's words for it follow. */
 export function snooze(row, hasta) {
-  return act(row, 'posponer', { hasta })
+  return act(row, 'posponer', { hasta }, (now) => ({
+    ...now,
+    ...NO_WAIT,
+    estado: 'Programado',
+    cuando: hasta,
+    cuando_es: formatDateTime(hasta),
+  }))
 }
 
 /** The bin asks once in place («Cancelar» where the bin was), then cancels. */
@@ -234,16 +296,23 @@ export function cancelEncargo(row) {
     agenda.confirming = row.encargo
     return null
   }
-  return act(row, 'cancelar')
+  return act(row, 'cancelar', {}, () => null)
 }
 
+/** «Hecho»: out of the agenda at once; a repeating encargo waits for doco's next time. */
 export function doneEncargo(row) {
-  return act(row, 'cerrar')
+  return act(row, 'cerrar', {}, (now) => (now.repetir ? undefined : null))
 }
 
 /** «Seguir»: the assistant works a waiting or stopped encargo now. */
 export function continueEncargo(row) {
-  return act(row, 'seguir')
+  return act(row, 'seguir', {}, (now) => ({
+    ...now,
+    ...NO_WAIT,
+    estado: 'Programado',
+    cuando: stamp(new Date()),
+    cuando_es: __('Now'),
+  }))
 }
 
 export function togglePicks(row) {
@@ -262,4 +331,6 @@ export function _resetAgenda() {
     confirming: null,
     error: '',
   })
+  writes.reset()
+  writes = agendaWrites()
 }

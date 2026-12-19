@@ -12,11 +12,13 @@
   >
     <!-- Answered: what the answer did, and the article it touched. -->
     <div v-if="!pending" class="flex items-start gap-2 p-3">
+      <!-- grey until doco answers: the line says what was asked, the green
+           check what was done -->
       <span
         :class="[
           result.icon,
           'mt-0.5 size-4 flex-none',
-          result.skipped ? 'text-ink-gray-5' : 'text-ink-green-7',
+          result.skipped || busy ? 'text-ink-gray-5' : 'text-ink-green-7',
         ]"
         aria-hidden="true"
       />
@@ -566,11 +568,31 @@ const shownOptions = computed(() =>
 
 function link(match) {
   if (match.i != null) return answer('link', match)
-  return answer('code', match.code)
+  return answer('code', match.code, match.name)
 }
 
-function answer(action, value) {
-  return answerCard(props.card, choiceFor(props.card, action, value))
+// What the card says at the tap, until doco's answer says what was done.
+const ASKED = {
+  link: 'link',
+  code: 'link',
+  write: 'link',
+  create: 'create',
+  new: 'create',
+  skip: 'skip',
+}
+function askedLine(action, value, name) {
+  if (action === 'link') return value.name || value.label || ''
+  if (action === 'create') return draftName(value)
+  if (action === 'new') return props.card.proposal?.name || ''
+  if (action === 'skip') return ''
+  return name || String(value).trim()
+}
+
+function answer(action, value, name = '') {
+  return answerCard(props.card, choiceFor(props.card, action, value), {
+    action: ASKED[action],
+    summary: askedLine(action, value, name),
+  })
 }
 
 function searchFor(kind, txt) {

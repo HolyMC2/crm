@@ -13,6 +13,7 @@ import {
 } from '@/components/assistant/useAssistant'
 import {
   _resetAgenda,
+  AGENDA_SETTLE_MS,
   agenda,
   dueCount,
   fromPicker,
@@ -50,6 +51,7 @@ import {
   searchConversations,
   sessions,
   SETTLE_DAYS,
+  SETTLE_MS,
   settledLine,
   showView,
   undoSettle,
@@ -546,10 +548,11 @@ describe('assistantWorkspace', () => {
       ])
     })
 
-    it('«⋯» unfolds the actions in place and resolving reloads the list', async () => {
+    it('«⋯» unfolds the actions in place; resolving shows on the row at the tap and the list is read once after', async () => {
+      let answerSettle
       answers[`${API}.conversation_settle`] = ({ settled }) => {
         rows[0].settled = !!settled
-        return Promise.resolve(rows[0])
+        return new Promise((resolve) => (answerSettle = () => resolve(rows[0])))
       }
       const { app, restore } = await openWorkspace()
       more('C1').click()
@@ -574,18 +577,59 @@ describe('assistantWorkspace', () => {
       // the keyboard is in the menu
       expect(document.activeElement).toBe(action('pin'))
       const before = calls('conversations').length
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
       action('settle').click()
       await flush()
       expect(calls('conversation_settle')[0][1]).toEqual({
         conversation_id: 'C1',
         settled: 1,
       })
-      expect(calls('conversations').length).toBe(before + 1)
+      // the row is resolved before the server answers
       expect(q('[data-conversation-actions]')).toBeNull()
       expect(q('[data-conversation="C1"] [data-mark="settled"]')).not.toBeNull()
       expect(q('[data-testid="assistant-sidebar"]').textContent).toContain(
         'Resolved',
       )
+      answerSettle()
+      await flush()
+      expect(calls('conversations').length).toBe(before)
+      // one quiet read after the run of taps, none per tap
+      await vi.advanceTimersByTimeAsync(SETTLE_MS)
+      await flush()
+      expect(calls('conversations').length).toBe(before + 1)
+      expect(q('[data-conversation="C1"] [data-mark="settled"]')).not.toBeNull()
+      vi.useRealTimers()
+      app.unmount()
+      restore()
+    })
+
+    it('a refused pin puts the row back where it was and says why', async () => {
+      let refuse
+      answers[`${API}.conversation_pin`] = () =>
+        new Promise((resolve, reject) => (refuse = reject))
+      const { app, restore } = await openWorkspace()
+      more('C1').click()
+      await flush()
+      action('pin').click()
+      await flush()
+      // pinned at the tap
+      expect(q('[data-testid="assistant-sidebar"]').textContent).toContain(
+        'Pinned',
+      )
+      refuse(
+        Object.assign(
+          new Error(
+            'Ya tienes 10 conversaciones fijadas. Quita una de «Fijadas» para fijar esta.',
+          ),
+          { status: 417 },
+        ),
+      )
+      await flush()
+      expect(q('[data-testid="assistant-sidebar"]').textContent).not.toContain(
+        'Pinned',
+      )
+      expect(q('[data-conversation="C1"]')).not.toBeNull()
+      expect(sessions.error).toContain('Ya tienes 10 conversaciones fijadas')
       app.unmount()
       restore()
     })
@@ -873,43 +917,115 @@ describe('assistantAgenda', () => {
       return el
     }
 
-    it('snoozes with a quick pick, marks done, and cancels on the second tap', async () => {
+    it('snoozes with a quick pick, marks done, and cancels on the second tap, each at the tap', async () => {
       const el = await mount()
-      const row = el.querySelector('[data-encargo="ENC-0001"]')
-      expect(row.textContent).toContain('¿Ya llegaron las pilas?')
-      expect(row.textContent).toContain('mañana 9:00')
-      row.querySelector('[data-testid="encargo-snooze"]').click()
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      const held = []
+      mocks.call.mockImplementation((method, args) =>
+        method === `${API}.encargo_accion`
+          ? new Promise((resolve) =>
+              held.push(() =>
+                resolve({
+                  ...items.find((r) => r.encargo === args.encargo),
+                  cuando_es: 'el viernes a las 9:00',
+                }),
+              ),
+            )
+          : answer(method),
+      )
+      const row = () => el.querySelector('[data-encargo="ENC-0001"]')
+      expect(row().textContent).toContain('¿Ya llegaron las pilas?')
+      expect(row().textContent).toContain('mañana 9:00')
+      row().querySelector('[data-testid="encargo-snooze"]').click()
       await flush()
-      row.querySelector('[data-pick="manana"]').click()
+      row().querySelector('[data-pick="manana"]').click()
       await flush()
       const [[, snoozed]] = calls(`${API}.encargo_accion`)
       expect(snoozed).toMatchObject({ encargo: 'ENC-0001', accion: 'posponer' })
       expect(snoozed.hasta).toMatch(/^\d{4}-\d{2}-\d{2} 09:00$/)
-      // the list reloads after each action
-      expect(calls(`${API}.encargos`)).toHaveLength(2)
+      // the picks close and the row shows its new time before the answer
+      expect(el.querySelector('[data-testid="encargo-picks"]')).toBeNull()
+      expect(agenda.items.find((r) => r.encargo === 'ENC-0001').cuando).toBe(
+        snoozed.hasta,
+      )
 
       el.querySelector(
         '[data-encargo="ENC-0002"] [data-testid="encargo-done"]',
       ).click()
       await flush()
-      expect(calls(`${API}.encargo_accion`)[1][1]).toEqual({
-        encargo: 'ENC-0002',
-        accion: 'cerrar',
-      })
+      // done leaves the agenda at the tap
+      expect(el.querySelector('[data-encargo="ENC-0002"]')).toBeNull()
 
       el.querySelector(
         '[data-encargo="ENC-0004"] [data-testid="encargo-cancel"]',
       ).click()
       await flush()
-      expect(calls(`${API}.encargo_accion`)).toHaveLength(2)
       el.querySelector(
         '[data-encargo="ENC-0004"] [data-testid="encargo-cancel-confirm"]',
       ).click()
+      await flush()
+      expect(el.querySelector('[data-encargo="ENC-0004"]')).toBeNull()
+      // the writes go one after another; doco's words for the new time follow
+      held.shift()()
+      await flush()
+      expect(row().textContent).toContain('el viernes a las 9:00')
+      expect(calls(`${API}.encargo_accion`)[1][1]).toEqual({
+        encargo: 'ENC-0002',
+        accion: 'cerrar',
+      })
+      held.shift()()
       await flush()
       expect(calls(`${API}.encargo_accion`)[2][1]).toEqual({
         encargo: 'ENC-0004',
         accion: 'cancelar',
       })
+      held.shift()()
+      await flush()
+      // the agenda was read on open and is read once after the run
+      expect(calls(`${API}.encargos`)).toHaveLength(1)
+      await vi.advanceTimersByTimeAsync(AGENDA_SETTLE_MS)
+      expect(calls(`${API}.encargos`)).toHaveLength(2)
+      vi.useRealTimers()
+    })
+
+    it("a repeating encargo waits for doco's next time; a refusal puts a row back with the reason", async () => {
+      const el = await mount()
+      let refuse
+      mocks.call.mockImplementation((method, args) => {
+        if (method !== `${API}.encargo_accion`) return answer(method)
+        if (args.encargo === 'ENC-0003')
+          return Promise.resolve({ ...posts, cuando: '2026-11-05 10:00' })
+        return new Promise((resolve, reject) => (refuse = reject))
+      })
+      const repeating = '[data-encargo="ENC-0003"] [data-testid="encargo-done"]'
+      el.querySelector(repeating).click()
+      await flush()
+      expect(calls(`${API}.encargo_accion`)[0][1]).toEqual({
+        encargo: 'ENC-0003',
+        accion: 'cerrar',
+      })
+      // doco answers with its next time: the row stays, moved
+      expect(agenda.items.find((r) => r.encargo === 'ENC-0003').cuando).toBe(
+        '2026-11-05 10:00',
+      )
+      expect(agenda.busy).toEqual({})
+
+      el.querySelector(
+        '[data-encargo="ENC-0002"] [data-testid="encargo-done"]',
+      ).click()
+      await flush()
+      expect(el.querySelector('[data-encargo="ENC-0002"]')).toBeNull()
+      refuse(
+        Object.assign(
+          new Error('El encargo «Revisar los cobros» está cancelado.'),
+          {
+            status: 417,
+          },
+        ),
+      )
+      await flush()
+      expect(el.querySelector('[data-encargo="ENC-0002"]')).not.toBeNull()
+      expect(agenda.error).toContain('está cancelado')
     })
 
     it('shows the checklist and why it waits, and «Seguir» works it now', async () => {
@@ -934,13 +1050,22 @@ describe('assistantAgenda', () => {
           '[data-encargo="ENC-0002"] [data-testid="encargo-continue"]',
         ),
       ).toBeNull()
+      mocks.call.mockImplementation((method) =>
+        method === `${API}.encargo_accion`
+          ? new Promise(() => {})
+          : answer(method),
+      )
       row.querySelector('[data-testid="encargo-continue"]').click()
       await flush()
       expect(calls(`${API}.encargo_accion`)[0][1]).toEqual({
         encargo: 'ENC-0005',
         accion: 'seguir',
       })
-      expect(calls(`${API}.encargos`)).toHaveLength(2)
+      // it waits on nothing now: out of «En espera», no question, no list read
+      const now = el.querySelector('[data-encargo="ENC-0005"]')
+      expect(now.querySelector('[data-testid="encargo-waiting"]')).toBeNull()
+      expect(now.closest('[data-group]').dataset.group).toBe('hoy')
+      expect(calls(`${API}.encargos`)).toHaveLength(1)
     })
 
     it('says what to ask for when the agenda is empty', async () => {
@@ -2200,49 +2325,57 @@ describe('assistantSessions', () => {
       expect(sessions.results).toEqual({ query: 'amovil', results: [] })
     })
 
-    it('renames, pins and archives from the list, then reloads it', async () => {
+    it('renames, pins and archives from the list at the tap, then reads it once', async () => {
+      const conversation = {
+        id: 'CONV-1',
+        title: 'Compras AMOVIL',
+        ended_at: '2026-10-20 10:00:00',
+        messages: 4,
+        pinned: false,
+        archived: false,
+      }
       answers[`${API}.conversations`] = () => ({
         available: true,
         current: { title: 'Hoy', messages: 2 },
-        conversations: [
-          {
-            id: 'CONV-1',
-            title: 'Compras AMOVIL',
-            ended_at: '2026-10-20 10:00:00',
-            messages: 4,
-            pinned: false,
-            archived: false,
-          },
-        ],
-        archived: 3,
+        conversations: conversation.archived ? [] : [{ ...conversation }],
+        archived: 3 + (conversation.archived ? 1 : 0),
       })
+      const held = []
+      const answering = (change) => (args) =>
+        new Promise((resolve) =>
+          held.push(() =>
+            resolve({ ...Object.assign(conversation, change(args)) }),
+          ),
+        )
+      answers[`${API}.conversation_pin`] = answering((a) => ({
+        pinned: !!a.pinned,
+      }))
+      answers[`${API}.conversation_rename`] = answering((a) => ({
+        title: a.title,
+      }))
+      answers[`${API}.conversation_archive`] = answering((a) => ({
+        archived: !!a.archived,
+      }))
       const { el } = await mount(AssistantConversations)
       await showView('list')
       await flush()
-      const row = el.querySelector('[data-conversation="CONV-1"]')
-      expect(row.textContent).toContain('Compras AMOVIL')
+      const row = () => el.querySelector('[data-conversation="CONV-1"]')
+      expect(row().textContent).toContain('Compras AMOVIL')
       expect(
         el.querySelector('[data-testid="assistant-archived"]').textContent,
       ).toContain('Archived (3)')
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
 
-      row.querySelector('[aria-label="Pin"]').click()
+      row().querySelector('[aria-label="Pin"]').click()
       await flush()
       expect(calls(`${API}.conversation_pin`)[0][1]).toEqual({
         conversation_id: 'CONV-1',
         pinned: 1,
       })
-      el.querySelector(
-        '[data-conversation="CONV-1"] [aria-label="Archive"]',
-      ).click()
-      await flush()
-      expect(calls(`${API}.conversation_archive`)[0][1]).toEqual({
-        conversation_id: 'CONV-1',
-        archived: 1,
-      })
+      // under «Fijadas» before the server answers
+      expect(el.querySelector('section h3').textContent).toContain('Pinned')
       // rename lives in the row's «⋯», which unfolds in place
-      el.querySelector(
-        '[data-conversation="CONV-1"] [data-testid="assistant-conversation-more"]',
-      ).click()
+      row().querySelector('[data-testid="assistant-conversation-more"]').click()
       await flush()
       el.querySelector(
         '[data-conversation-actions] [data-action="rename"]',
@@ -2253,12 +2386,37 @@ describe('assistantSessions', () => {
       input.dispatchEvent(new Event('input'))
       input.closest('form').dispatchEvent(new Event('submit'))
       await flush()
+      expect(row().textContent).toContain('AMOVIL octubre')
+      row().querySelector('[aria-label="Archive"]').click()
+      await flush()
+      // out of the list and counted with the archived ones at the tap
+      expect(row()).toBeNull()
+      expect(
+        el.querySelector('[data-testid="assistant-archived"]').textContent,
+      ).toContain('Archived (4)')
+      // the writes go out one after another, in the order tapped
+      expect(calls(`${API}.conversation_rename`)).toHaveLength(0)
+      held.shift()()
+      await flush()
       expect(calls(`${API}.conversation_rename`)[0][1]).toEqual({
         conversation_id: 'CONV-1',
         title: 'AMOVIL octubre',
       })
-      // each change reloads the list (once on open, then after each of the three)
-      expect(calls(`${API}.conversations`)).toHaveLength(4)
+      held.shift()()
+      await flush()
+      expect(calls(`${API}.conversation_archive`)[0][1]).toEqual({
+        conversation_id: 'CONV-1',
+        archived: 1,
+      })
+      held.shift()()
+      await flush()
+      // the list was read once on open and once after the run, not after each tap
+      expect(calls(`${API}.conversations`)).toHaveLength(1)
+      await vi.advanceTimersByTimeAsync(SETTLE_MS)
+      await flush()
+      expect(calls(`${API}.conversations`)).toHaveLength(2)
+      expect(row()).toBeNull()
+      vi.useRealTimers()
     })
   })
 
@@ -2346,15 +2504,69 @@ describe('assistantSessions', () => {
       expect(sessions.proposals).toEqual({})
     })
 
-    it('declines a proposal at once', async () => {
+    it('declines a proposal at once, and a refusal brings it back with the reason', async () => {
       work = { captures: [], proposals: [proposal], count: 1 }
       await showView('open')
-      answers[`${ACTIONS_API}.rechazar`] = () => ({ recibo: 'Descartado.' })
-      await rejectProposal(proposal.name)
+      let answerReject
+      answers[`${ACTIONS_API}.rechazar`] = () =>
+        new Promise((resolve, reject) => (answerReject = { resolve, reject }))
+      const declined = rejectProposal(proposal.name)
+      // out of the tray with its receipt before the server answers
+      expect(sessions.work.proposals).toEqual([])
+      expect(sessions.work.count).toBe(0)
+      expect(sessions.receipts[proposal.name].text).toBe('Not applied.')
+      await flush()
       expect(calls(`${ACTIONS_API}.rechazar`)[0][1]).toEqual({
         accion: proposal.name,
       })
-      expect(sessions.receipts[proposal.name].text).toBe('Descartado.')
+      answerReject.resolve({ recibo: '⊘ crear_pendiente: no se aplicó nada.' })
+      await declined
+      // the receipt never shows the tool's stored name
+      expect(sessions.receipts[proposal.name].text).toBe('Not applied.')
+      expect(calls(`${API}.open_work`)).toHaveLength(1)
+
+      _resetSessions()
+      work = { captures: [], proposals: [proposal], count: 1 }
+      await showView('open')
+      const refused = rejectProposal(proposal.name)
+      expect(sessions.work.proposals).toEqual([])
+      await flush()
+      answerReject.reject(
+        Object.assign(new Error('Esta acción ya no está en Propuesta.'), {
+          status: 417,
+        }),
+      )
+      await refused
+      expect(sessions.work.proposals.map((p) => p.name)).toEqual([
+        proposal.name,
+      ])
+      expect(sessions.receipts[proposal.name]).toBeUndefined()
+      expect(sessions.error).toContain('ya no está en Propuesta')
+    })
+
+    it('an applied proposal shows «Aplicando…» until the receipt, and the tray is read once after', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      work = { captures: [], proposals: [proposal], count: 1 }
+      await showView('open')
+      let receipt
+      answers[`${ACTIONS_API}.aplicar`] = () =>
+        new Promise((resolve) => (receipt = resolve))
+      await applyProposal(proposal.name)
+      const applying = applyProposal(proposal.name)
+      await flush()
+      // a change of the shop's records never claims it is done before doco
+      expect(sessions.proposals[proposal.name]).toBe('applying')
+      expect(sessions.work.proposals).toHaveLength(1)
+      receipt({ recibo: '✅ Seguimiento creado' })
+      await applying
+      expect(sessions.work.proposals).toEqual([])
+      expect(sessions.receipts[proposal.name].text).toBe(
+        '✅ Seguimiento creado',
+      )
+      expect(calls(`${API}.open_work`)).toHaveLength(1)
+      await vi.advanceTimersByTimeAsync(SETTLE_MS)
+      expect(calls(`${API}.open_work`)).toHaveLength(2)
+      vi.useRealTimers()
     })
   })
 

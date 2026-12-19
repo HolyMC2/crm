@@ -1688,5 +1688,137 @@ describe('decisionCards', () => {
       expect(el.textContent).not.toContain('Crear nuevo')
       expect(el.textContent).not.toContain('¿Cuál es «Z9»?')
     })
+
+    it('«Vincular» closes the card at the tap with the article asked for; doco says what it did', async () => {
+      assistant.loaded = true
+      assistant.messages = [
+        { id: 'm1', mid: 'm1', role: 'bot', card: itemCard() },
+      ]
+      let reply
+      mocks.call.mockImplementation((method) =>
+        method === `${API}.decision_apply`
+          ? new Promise((resolve) => (reply = resolve))
+          : Promise.resolve({}),
+      )
+      const { el } = mount(AssistantLog, {})
+      await tick()
+      el.querySelector('[data-testid="decision-link"]').click()
+      await nextTick()
+      // answered at the tap: the article asked for, grey until doco answers
+      const line = () => el.querySelector('[data-testid="decision-result"]')
+      expect(line().textContent).toContain('Celular Prueba Z9 128GB Verde')
+      const icon = () => line().closest('div').querySelector('[aria-hidden]')
+      expect(icon().className).toContain('text-ink-gray-5')
+      expect(el.querySelector('[data-testid="decision-open"]')).toBeNull()
+      await vi.waitFor(() => expect(reply).toBeTypeOf('function'))
+      reply({
+        ok: true,
+        applied: 1,
+        errors: [],
+        rows: [
+          {
+            n: 2,
+            summary: 'vinculé «CELULAR PRUEBA Z9» a IPN001',
+            action: 'link',
+            doctype: 'Item',
+            name: 'IPN001',
+          },
+        ],
+      })
+      await tick()
+      expect(line().textContent).toContain(
+        'Vinculé «CELULAR PRUEBA Z9» a IPN001',
+      )
+      expect(icon().className).toContain('text-ink-green-7')
+      expect(
+        el.querySelector('[data-testid="decision-open"]').getAttribute('href'),
+      ).toBe('/productos/IPN001')
+    })
+
+    it('a refused answer opens the card again with the reason', async () => {
+      assistant.loaded = true
+      assistant.messages = [
+        { id: 'm1', mid: 'm1', role: 'bot', card: itemCard() },
+      ]
+      let reply
+      mocks.call.mockImplementation((method) =>
+        method === `${API}.decision_apply`
+          ? new Promise((resolve) => (reply = resolve))
+          : Promise.resolve({}),
+      )
+      const { el } = mount(AssistantLog, {})
+      await tick()
+      el.querySelector('[data-testid="decision-link"]').click()
+      await nextTick()
+      expect(el.querySelector('[data-testid="decision-link"]')).toBeNull()
+      await vi.waitFor(() => expect(reply).toBeTypeOf('function'))
+      reply({
+        ok: true,
+        applied: 0,
+        rows: [],
+        errors: [{ n: 2, summary: 'Ese artículo está deshabilitado.' }],
+      })
+      await tick()
+      expect(el.querySelector('[data-testid="decision-link"]').disabled).toBe(
+        false,
+      )
+      expect(
+        el.querySelector('[data-testid="decision-error"]').textContent,
+      ).toContain('Ese artículo está deshabilitado.')
+      expect(assistant.messages[0].card.status).toBe('pending')
+    })
+
+    it('a lost answer goes once more and doco answers it with what the first one did; a reasoned «no» does not', async () => {
+      const card = itemCard()
+      const other = itemCard({ di: 2 })
+      assistant.messages = [
+        { id: 'm1', mid: 'm1', role: 'bot', card },
+        { id: 'm2', mid: 'm2', role: 'bot', card: other },
+      ]
+      mocks.call
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+        .mockResolvedValueOnce({
+          ok: true,
+          applied: 0,
+          errors: [],
+          rows: [
+            {
+              n: 2,
+              summary: 'creé «Celular Prueba Z9 256GB Verde» — IPN005430',
+              action: 'create',
+              doctype: 'Item',
+              name: 'IPN005430',
+              replay: 1,
+            },
+          ],
+        })
+      const choice = { di: 1, op: 'n', fields: {} }
+      expect(
+        await answerCard(card, choice, {
+          action: 'create',
+          summary: 'Celular Prueba Z9 256GB Verde',
+        }),
+      ).toBe(true)
+      const applied = () =>
+        mocks.call.mock.calls.filter(
+          ([method]) => method === `${API}.decision_apply`,
+        )
+      // the same answer twice: doco's replay, never a second article
+      expect(applied()).toHaveLength(2)
+      expect(applied()[1][1]).toEqual(applied()[0][1])
+      expect(assistant.messages[0].card.result.name).toBe('IPN005430')
+
+      mocks.call.mockRejectedValueOnce(
+        Object.assign(new Error('No puedes crear artículos.'), { status: 403 }),
+      )
+      expect(await answerCard(other, { di: 2, op: 'n', fields: {} })).toBe(
+        false,
+      )
+      expect(applied()).toHaveLength(3)
+      expect(assistant.messages[1].card.status).toBe('pending')
+      expect(assistant.decisions['abcdef123456:2'].error).toContain(
+        'No puedes crear artículos.',
+      )
+    })
   })
 })

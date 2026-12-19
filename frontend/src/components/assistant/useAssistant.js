@@ -5,8 +5,9 @@
 // shell_api): same principal and gates as the Desk, staff only. Replies
 // arrive as user-addressed realtime events; history() is the backfill.
 import { errorText as sentenceOf } from '@/utils/errorText'
-import { computed, reactive } from 'vue'
+import { computed, reactive, toRaw } from 'vue'
 import { call } from 'frappe-ui'
+import { useTapWrites } from '@/composables/useTapWrites'
 import {
   firstRecordLink,
   isProgress,
@@ -72,6 +73,8 @@ export const assistant = reactive({
   contextOn: true,
   /** card id → 'sending' | 'confirmed' | 'changed' | 'failed' | 'notApplied' */
   cards: {},
+  /** A card whose tap may move money or reach someone ({ id, state }): «Aplicando…» until the reply about it. */
+  owed: null,
   /** The card whose receipt is the next reply. */
   awaitingReceipt: null,
   /** decision card (sid:di) → { state: 'sending' | 'failed', error } */
@@ -142,6 +145,7 @@ export function retireConversation() {
     messages: assistant.messages,
     cards: assistant.cards,
     awaitingReceipt: assistant.awaitingReceipt,
+    owed: assistant.owed,
     thinking: assistant.thinking,
     progress: assistant.progress,
     busy: retired.busy,
@@ -175,6 +179,7 @@ export function retireConversation() {
     cards: {},
     decisions: {},
     awaitingReceipt: null,
+    owed: null,
     thinking: false,
     progress: '',
     error: '',
@@ -192,6 +197,7 @@ export function restoreConversation(before) {
     messages: before.messages,
     cards: before.cards,
     awaitingReceipt: before.awaitingReceipt,
+    owed: before.owed,
     thinking: before.thinking,
     progress: before.progress,
   })
@@ -287,6 +293,8 @@ function armWatchdog() {
   silence = setTimeout(() => {
     assistant.thinking = false
     assistant.progress = ''
+    // no reply came: the card stops spinning and says what its tap was
+    settleOwed()
     assistant.error = __(
       'This is taking longer than usual. The answer will appear here when it is ready.',
     )
@@ -575,6 +583,30 @@ function patchMessage(id, patch) {
   )
 }
 
+// The sheet's writes on one ordered queue: a tap answers on its card at once and
+// its call goes behind the ones before it. doco's executors claim each proposal,
+// so a tap that reaches them twice does nothing twice.
+let writes = useTapWrites()
+
+// The taps a card answers at once: a finding put off, silenced, seen, discarded,
+// taken or started, and an approval declined. Any other tap may move money or
+// reach someone outside (an approval, a parked proposal, a draft approved and
+// sent, a transfer seen in the bank): «Aplicando…» until Muelle's reply about it.
+const AT_THE_TAP = /^rda:[mnvdte]:|^agr:[^:]+:[^:]+:r$/
+
+function setCard(id, state) {
+  assistant.cards = { ...assistant.cards, [id]: state }
+}
+
+/** The reply an owed card waited for arrived, or the wait ended: the card says what its tap was (`failed`: doco's receipt says the write did not apply). */
+function settleOwed(failed = false) {
+  const owed = assistant.owed
+  if (!owed) return
+  assistant.owed = null
+  if (assistant.cards[owed.id] === 'sending')
+    setCard(owed.id, failed ? 'notApplied' : owed.state)
+}
+
 /** A choice under a reply: the message closes at once with the option as its state (doco closes it too and tells every screen showing it); a refusal opens it again. */
 export async function choose(message, choice) {
   patchMessage(message.id, { answered: choice.label })
@@ -583,32 +615,54 @@ export async function choose(message, choice) {
   return ok
 }
 
-/** A tap on a card or a choice: the same callback strings as the Desk. */
-export async function tap(data, cardId = null, mid = null) {
-  if (cardId) assistant.cards = { ...assistant.cards, [cardId]: 'sending' }
+/** A tap on a card or a choice: the same callback strings as the Desk. The card shows at the tap the state doco will answer, or «Aplicando…» while a tap that may move money or reach someone waits for Muelle's reply; the callback waits its turn on the queue, and a refusal brings the buttons back with the reason. */
+export function tap(data, cardId = null, mid = null) {
+  const approved = /:a$|^act:/.test(data)
+  const answer = approved ? 'confirmed' : 'changed'
+  const now = Boolean(cardId) && AT_THE_TAP.test(data)
+  if (cardId) setCard(cardId, now ? answer : 'sending')
   assistant.error = ''
-  try {
-    await call(`${ASSISTANT_API}.callback`, mid ? { data, mid } : { data })
-    if (cardId) {
-      const approved = /:a$|^act:/.test(data)
-      assistant.cards = {
-        ...assistant.cards,
-        [cardId]: approved ? 'confirmed' : 'changed',
+  return writes.enqueue(async () => {
+    try {
+      await call(`${ASSISTANT_API}.callback`, mid ? { data, mid } : { data })
+      if (cardId && !now) {
+        // an earlier card still waiting stops spinning: doco took its tap
+        settleOwed()
+        assistant.owed = { id: cardId, state: answer }
       }
-      if (approved) assistant.awaitingReceipt = cardId
+      if (cardId && approved) assistant.awaitingReceipt = cardId
+      assistant.thinking = true
+      armWatchdog()
+      return true
+    } catch (error) {
+      if (cardId) setCard(cardId, 'failed')
+      assistant.error = errorText(error)
+      return false
     }
-    assistant.thinking = true
-    armWatchdog()
-    return true
+  })
+}
+
+// No answer came back, or doco fell over: the same answer can go once more, and
+// doco answers a resent one with what the first one did. A 4xx is its reasoned «no».
+function answerLost(error) {
+  const status = Number(
+    error?.status || error?.httpStatus || error?.response?.status || 0,
+  )
+  return !(status >= 400 && status < 500)
+}
+
+async function applyDecision(card, choice) {
+  const args = { session_id: card.sid, choices: JSON.stringify([choice]) }
+  try {
+    return await call(`${ASSISTANT_API}.decision_apply`, args)
   } catch (error) {
-    if (cardId) assistant.cards = { ...assistant.cards, [cardId]: 'failed' }
-    assistant.error = errorText(error)
-    return false
+    if (!answerLost(error)) throw error
+    return call(`${ASSISTANT_API}.decision_apply`, args)
   }
 }
 
-/** An answer on a decision card (DecisionCard.vue): applied inline through doco's decision_apply, the same resolvers and gates as a tap, so a refusal shows on the card itself. */
-export async function answerCard(card, choice) {
+/** An answer on a decision card (DecisionCard.vue): the card closes at the tap with what was asked (`asked`: { action, summary }), and doco's decision_apply (the same resolvers and gates as a tap) follows on the queue. Its row says what was done; a refusal opens the card again with the reason. */
+export function answerCard(card, choice, asked = null) {
   const key = cardKey(card)
   const mark = (value) => {
     const next = { ...assistant.decisions }
@@ -616,40 +670,53 @@ export async function answerCard(card, choice) {
     else delete next[key]
     assistant.decisions = next
   }
+  const local = answeredLocally(card, asked)
+  const before = new Map()
+  assistant.messages = assistant.messages.map((m) => {
+    if (!m.card || cardKey(m.card) !== key) return m
+    before.set(m.id, toRaw(m.card))
+    return { ...m, card: local }
+  })
   mark({ state: 'sending' })
-  try {
-    const result = await call(`${ASSISTANT_API}.decision_apply`, {
-      session_id: card.sid,
-      choices: JSON.stringify([choice]),
-    })
-    if (!result?.ok) {
-      mark({
-        state: 'failed',
-        error:
-          result?.reason === 'expired'
-            ? __(
-                'This question is closed. Send the document again if something is missing.',
-              )
-            : __('It was not applied. Try again.'),
-      })
-      return false
-    }
-    if (result.errors?.length) {
-      mark({ state: 'failed', error: String(result.errors[0].summary || '') })
-      return false
-    }
-    if (result.applied) {
-      const done = answeredLocally(card, result.rows?.[0])
-      assistant.messages = assistant.messages.map((m) =>
-        m.card && cardKey(m.card) === key ? { ...m, card: done } : m,
-      )
-    }
-    mark(null)
-    return true
-  } catch (error) {
-    mark({ state: 'failed', error: errorText(error) })
+  // only the card this tap drew changes: doco's own edit of the message stays
+  const swap = (to) => {
+    assistant.messages = assistant.messages.map((m) =>
+      toRaw(m.card) === local ? { ...m, card: to(m) } : m,
+    )
+  }
+  const putBack = (error) => {
+    swap((m) => before.get(m.id) || card)
+    mark(error ? { state: 'failed', error } : null)
     return false
   }
+  return writes.enqueue(async () => {
+    let result
+    try {
+      result = await applyDecision(card, choice)
+    } catch (error) {
+      return putBack(errorText(error))
+    }
+    if (!result?.ok)
+      return putBack(
+        result?.reason === 'expired'
+          ? __(
+              'This question is closed. Send the document again if something is missing.',
+            )
+          : __('It was not applied. Try again.'),
+      )
+    if (result.errors?.length)
+      return putBack(
+        String(result.errors[0].summary || '') ||
+          __('It was not applied. Try again.'),
+      )
+    const row =
+      (result.rows || []).find((r) => r.n === choice.di + 1) || result.rows?.[0]
+    // nothing applied and nothing refused: doco said why in the chat
+    if (!row) return putBack('')
+    swap(() => answeredLocally(card, row))
+    mark(null)
+    return true
+  })
 }
 
 function ours(payload) {
@@ -709,6 +776,8 @@ export function onMessage(payload) {
     assistant.progress = incoming.text
     assistant.thinking = true
   } else {
+    // the reply about a card that showed «Aplicando…» since its tap
+    settleOwed(payload.receipt === 'failed')
     assistant.progress = ''
     assistant.thinking = false
     assistant.error = ''
@@ -845,8 +914,10 @@ export function _resetAssistant() {
     cards: {},
     decisions: {},
     awaitingReceipt: null,
+    owed: null,
     loaded: false,
   })
+  writes = useTapWrites()
   _resetAssistantDoor()
   _resetActivity()
   healed.clear()
