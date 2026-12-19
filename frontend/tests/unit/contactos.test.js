@@ -1940,6 +1940,28 @@ describe('contactosPendientes', () => {
       )
     })
 
+    it('leaving the record with the next sheet still up still says «Pendiente hecho»', async () => {
+      standardServer(accept)
+      await mount('/contactos/contact/CONT-1')
+      await vi.waitFor(() => expect(openTitles()).toHaveLength(2))
+      button('Hecho y siguiente', section().querySelector('article')).click()
+      await vi.waitFor(() =>
+        expect(
+          root.querySelector('[data-testid="pendiente-sheet"]'),
+        ).not.toBeNull(),
+      )
+      await vi.waitFor(() => expect(writes).toHaveLength(1))
+      await settle()
+      expect(state.toast.success).not.toHaveBeenCalled()
+      app.unmount()
+      app = null
+      expect(state.toast.success).toHaveBeenCalledTimes(1)
+      expect(state.toast.success).toHaveBeenCalledWith(
+        'Pendiente hecho',
+        expect.anything(),
+      )
+    })
+
     it('a tap leaves silent updates free: a request id is no draft', async () => {
       standardServer(accept)
       await mount('/contactos/contact/CONT-1')
@@ -1988,6 +2010,33 @@ describe('contactosPendientes', () => {
       // The fold already says «Completados»; a cancelled one says so.
       expect(done.join(' ')).not.toContain('Completado')
       expect(done.filter((row) => row.includes('Cancelado'))).toHaveLength(1)
+      // A done row is quiet: the row itself opens the record, no pill per row.
+      const rows = [
+        ...root.querySelectorAll('[data-testid="followup-done-row"]'),
+      ]
+      expect(rows.every((row) => row.tagName === 'A')).toBe(true)
+      expect(rows[0].getAttribute('href')).toBe('/crm/contactos/contact/CONT-1')
+      expect(rows.some((row) => row.querySelector('button'))).toBe(false)
+    })
+
+    it('with every pendiente done the list only says it is up to date', async () => {
+      tasks = tasks.map((t) => ({ ...t, status: 'Closed' }))
+      standardServer(accept)
+      await mount('/contactos?segment=followups')
+      await vi.waitFor(() =>
+        expect(root.querySelector('.c-empty h2')?.textContent).toContain(
+          'Tus pendientes están al día',
+        ),
+      )
+      const empty = root.querySelector('.c-empty')
+      expect(empty.querySelector('p')).toBeNull()
+      expect(empty.querySelector('button')).toBeNull()
+      await vi.waitFor(() =>
+        expect(
+          root.querySelector('[data-testid="followups-done-toggle"]')
+            ?.textContent,
+        ).toContain('Completados (3)'),
+      )
     })
 
     it('«Hecho y siguiente» opens the next record at once and leaves no draft behind', async () => {

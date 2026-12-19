@@ -526,25 +526,28 @@
                 : 'Aún no hay contactos en esta lista'
           }}
         </h2>
-        <p>
-          {{
-            state.q
-              ? 'Prueba otro nombre o un canal secundario.'
-              : 'Crea un registro o cambia de lista para continuar.'
-          }}
-        </p>
-        <div class="c-actions">
-          <Button label="Limpiar filtros" @click="clearSearch" /><Button
-            v-if="canImport && !state.q && !activeFilters.length"
-            label="Importar clientes"
-            @click="router.push('/contactos/importar')"
-          /><Button
-            v-if="capabilities.create && !isPhone"
-            label="Nuevo contacto"
-            variant="solid"
-            @click="newIdentity = true"
-          />
-        </div>
+        <!-- An empty «Mis pendientes» is the goal, not a dead end: no advice, no buttons. -->
+        <template v-if="!pendientesAlDia">
+          <p>
+            {{
+              state.q
+                ? 'Prueba otro nombre o un canal secundario.'
+                : 'Crea un registro o cambia de lista para continuar.'
+            }}
+          </p>
+          <div class="c-actions">
+            <Button label="Limpiar filtros" @click="clearSearch" /><Button
+              v-if="canImport && !state.q && !activeFilters.length"
+              label="Importar clientes"
+              @click="router.push('/contactos/importar')"
+            /><Button
+              v-if="capabilities.create && !isPhone"
+              label="Nuevo contacto"
+              variant="solid"
+              @click="newIdentity = true"
+            />
+          </div>
+        </template>
       </div>
       <DoneFold
         v-if="state.segment === 'followups'"
@@ -552,10 +555,12 @@
         :count="doneShown.length"
         :more="doneMore"
       >
-        <article
+        <!-- A done row is quiet: the row itself opens its record. -->
+        <RouterLink
           v-for="task in doneShown"
           :key="task.name"
-          class="c-task-row text-ink-gray-6"
+          :to="taskRoute(task)"
+          class="c-task-row state-layer text-ink-gray-6"
           data-testid="followup-done-row"
         >
           <div>
@@ -566,10 +571,7 @@
               {{ task.reference_label || task.reference_name }}
             </p>
           </div>
-          <div class="c-actions">
-            <Button label="Abrir registro" @click="openTask(task)" />
-          </div>
-        </article>
+        </RouterLink>
       </DoneFold>
     </div>
     <Fab
@@ -732,7 +734,7 @@ import {
   watch,
 } from 'vue'
 import { call } from 'frappe-ui'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useElementSize } from '@vueuse/core'
 import ContactosLayout from '@/components/contactos/ContactosLayout.vue'
 import { Fab, ListRow } from '@/components/ui'
@@ -1116,6 +1118,11 @@ const activeFilters = computed(() =>
       ]
     }),
 )
+// Every pendiente done and no search or filter on: the empty list is the goal.
+const pendientesAlDia = computed(
+  () =>
+    state.segment === 'followups' && !state.q && !activeFilters.value.length,
+)
 // «Más datos» filter row: the clientes' extra fields this person may read.
 const extraFilter = reactive({ field: '', value: '', from: '', to: '' })
 // Only on lists of clientes (or any list not already scoped to another source),
@@ -1428,13 +1435,13 @@ function openRow(row) {
   remember()
   router.push(contactoRoute(row))
 }
+const taskRoute = (task) =>
+  contactoRoute({
+    source: sourceSlug(task.reference_type),
+    name: task.reference_name,
+  })
 function openTask(task) {
-  router.push(
-    contactoRoute({
-      source: sourceSlug(task.reference_type),
-      name: task.reference_name,
-    }),
-  )
+  router.push(taskRoute(task))
 }
 // Line 2 of a phone row: how to reach them, else where they work. Never the ID.
 function rowLine(row) {

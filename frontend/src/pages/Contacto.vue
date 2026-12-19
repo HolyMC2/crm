@@ -927,7 +927,13 @@
   </ContactosLayout>
 </template>
 <script setup>
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  ref,
+  watch,
+} from 'vue'
 import { loadTimeline } from '@/components/documentos/timeline'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { call, toast } from 'frappe-ui'
@@ -1648,11 +1654,16 @@ function complete(task, scheduleNext = false) {
   heldDone = task.name
   addFollowup()
 }
-watch(createFollowupOpen, (open) => {
-  if (open || !heldDone) return
+function announceDone() {
+  if (!heldDone) return
   taps.announce(heldDone)
   heldDone = ''
+}
+watch(createFollowupOpen, (open) => {
+  if (!open) announceDone()
 })
+// Leaving with the sheet still up (back gesture) still confirms the tap.
+onBeforeUnmount(announceDone)
 function reopen(task) {
   tapRefused.value = null
   taps.reopen(task)

@@ -8,14 +8,22 @@
       data-testid="followups-done-toggle"
       @click="open = !open"
     >
-      <Icon :icon="open ? 'chevron-down' : 'chevron-right'" class="h-4 w-4" />
+      <Icon
+        icon="chevron-right"
+        class="h-4 w-4 transition-transform duration-150"
+        :class="open ? 'rotate-90' : ''"
+        aria-hidden="true"
+      />
       Completados ({{ count }}{{ more ? '+' : '' }})
     </button>
-    <slot v-if="open" />
+    <ExpandTransition>
+      <div v-if="open"><slot /></div>
+    </ExpandTransition>
   </div>
 </template>
 <script setup>
 import Icon from '@/components/Icon.vue'
+import { ExpandTransition } from '@/components/ui'
 defineProps({ count: { type: Number, default: 0 }, more: Boolean })
 const open = defineModel('open', { type: Boolean, default: false })
 </script>
