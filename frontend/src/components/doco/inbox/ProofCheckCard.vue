@@ -347,7 +347,7 @@ import { Field, StatusChip, chipClass } from '@/components/ui'
 import { formatDate, formatMoney } from '@/utils/display'
 import { errorText } from '@/utils/errorText'
 import { scrollWithin } from '@/utils/scrollWithin'
-import { proofTap, proofTaps, showing } from './mediaTaps'
+import { onAnswer, proofTap, proofTaps, showing } from './mediaTaps'
 import {
   MOTIVOS,
   bancoDe,
@@ -437,13 +437,13 @@ watch(
 )
 
 // The server's answer to this proof's tap: the host takes the proof as it is now.
-watch(
-  () => [props.proof?.name, proofTaps.answers.get(props.proof?.name)],
-  ([name, answer], [before]) => {
-    if (!answer || name !== before) return
+onAnswer(
+  proofTaps,
+  () => props.proof?.name,
+  (record) => {
     deshaciendo.value = false
-    emit('update:proof', answer.record)
-    emit('decidido', answer.record)
+    emit('update:proof', record)
+    emit('decidido', record)
   },
 )
 

@@ -5,7 +5,7 @@
 // proof's choice as it was). Everything waits here by the record's name, because the sheet
 // that held the card may close before the answer: a card opened again shows what is saving,
 // what came back or why it was refused, and a refusal no card is showing is a toast too.
-import { reactive } from 'vue'
+import { reactive, watch } from 'vue'
 import { toast } from 'frappe-ui'
 import { useTapWrites } from '@/composables/useTapWrites'
 import { errorText } from '@/utils/errorText'
@@ -99,4 +99,23 @@ export function proposalTap(propuesta, method, pending) {
 export function fresher(kind, record, from) {
   const answer = record ? kind.answers.get(record.name) : null
   return answer && answer.at > from ? answer.record : record
+}
+
+/** Inside a card's setup: `fn(record)` once for each answer to the record `name()` names that comes while the card is on screen, never one it found when it opened or one it passed on already. */
+export function onAnswer(kind, name, fn) {
+  let at = name()
+  let seen = kind.answers.get(at)
+  watch(
+    () => [name(), kind.answers.get(name())],
+    ([now, answer]) => {
+      if (now !== at) {
+        at = now
+        seen = answer
+        return
+      }
+      if (!answer || answer === seen) return
+      seen = answer
+      fn(answer.record)
+    },
+  )
 }

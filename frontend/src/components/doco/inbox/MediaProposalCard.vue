@@ -153,7 +153,7 @@ import {
 } from 'vue'
 import { Button } from 'frappe-ui'
 import { StatusChip } from '@/components/ui'
-import { proposalTap, proposalTaps, showing } from './mediaTaps'
+import { onAnswer, proposalTap, proposalTaps, showing } from './mediaTaps'
 import { propuestaArchivo } from './proofs'
 
 const MediaViewer = defineAsyncComponent(
@@ -184,15 +184,12 @@ watch(
 onBeforeUnmount(() => bye?.())
 
 // The app's answer: the host takes the proposal as it is now.
-watch(
-  () => [
-    props.propuesta?.name,
-    proposalTaps.answers.get(props.propuesta?.name),
-  ],
-  ([name, answer], [before]) => {
-    if (!answer || name !== before) return
-    emit('update:propuesta', answer.record)
-    emit('decidida', answer.record)
+onAnswer(
+  proposalTaps,
+  () => props.propuesta?.name,
+  (record) => {
+    emit('update:propuesta', record)
+    emit('decidida', record)
   },
 )
 

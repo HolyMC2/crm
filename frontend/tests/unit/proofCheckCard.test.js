@@ -1075,6 +1075,38 @@ describe('the deposit card', () => {
     expect(host.querySelector('[data-proof-si]')).not.toBeNull()
   })
 
+  it('an undone proof corrected afterwards keeps the correction, the undo told once', async () => {
+    forgetTaps()
+    const proof = shallowRef(REGLA)
+    const decididos = []
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp({
+      render: () =>
+        h(ProofCheckCard, {
+          proof: proof.value,
+          'onUpdate:proof': (next) => (proof.value = next),
+          onDecidido: (p) => decididos.push(p.estado),
+        }),
+    })
+    app.mount(host)
+    await flush()
+    host.querySelector('[data-proof-deshacer]').click()
+    await flush()
+    state.call.mockResolvedValue({ ...POR_REVISAR })
+    host.querySelector('[data-proof-deshacer-si]').click()
+    await flush()
+    expect(decididos).toEqual(['Por revisar'])
+    state.call.mockResolvedValue({ ...POR_REVISAR, monto: 650 })
+    host.querySelector('[data-proof-abrir-corregir]').click()
+    await flush()
+    host.querySelector('[data-proof-guardar-correccion]').click()
+    await flush()
+    expect(proof.value.monto).toBe(650)
+    expect(host.querySelector('.num').textContent).toContain('650')
+    expect(decididos).toEqual(['Por revisar'])
+  })
+
   it('a refused undo brings the receipt back with the reason', async () => {
     forgetTaps()
     mount(ProofCheckCard, { proof: REGLA })
