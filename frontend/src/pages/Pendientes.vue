@@ -651,6 +651,7 @@ import {
   pendienteError,
   pendienteRoute,
   pendientesApi,
+  priorityLabel,
   queueArgs,
   requestId,
   segmentEntries,
@@ -842,7 +843,7 @@ const activeChips = computed(() => {
 })
 const priorityChips = computed(() => [
   { value: 'High', label: __('High') },
-  { value: 'Medium', label: __('Medium') },
+  { value: 'Medium', label: priorityLabel('Medium') },
   { value: 'Low', label: __('Low') },
 ])
 const viewOptions = computed(() => [

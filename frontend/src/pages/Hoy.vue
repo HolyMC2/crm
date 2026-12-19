@@ -104,7 +104,7 @@
            left open, until this person says «Enterado». -->
       <section
         v-if="handover"
-        class="mb-4 rounded-7 border border-outline-amber-2 bg-surface-amber-1 px-4 py-3 sm:px-5"
+        class="mb-4 rounded-7 bg-surface-amber-1 px-4 py-3 sm:px-5"
         aria-labelledby="hoy-turno-anterior"
         data-testid="hoy-turno-anterior"
       >
@@ -146,7 +146,7 @@
         </ul>
         <div class="mt-3 flex justify-end">
           <Button
-            variant="solid"
+            :variant="trial ? 'subtle' : 'solid'"
             class="min-h-11"
             :label="__('Got it')"
             :loading="busy.has('turno')"
@@ -159,7 +159,7 @@
       <p
         v-if="allClear"
         role="status"
-        class="mb-4 flex items-center gap-2 rounded-7 border border-outline-gray-2 bg-surface-base px-4 py-3 text-base text-ink-gray-8"
+        class="mb-4 flex items-center gap-2 text-base text-ink-gray-8"
       >
         <span
           class="lucide-circle-check size-5 shrink-0 text-ink-green-8"
@@ -167,127 +167,251 @@
         />
         {{ __('All clear: nothing overdue, due today or on your agenda.') }}
       </p>
+      <!-- Two columns from lg, each flowing on its own: the work on the left,
+           the agenda, avisos and accesos on the right, so they are on the first
+           desktop screen. On a phone both columns step aside (contents) and
+           `order` keeps the reading order. -->
       <div
-        class="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:grid-rows-[auto_auto_auto_1fr] lg:items-start"
+        class="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start"
       >
-        <!-- 1 · Para ahora, and the seller's deals without a next step -->
-        <div class="flex min-w-0 flex-col gap-2 lg:col-start-1 lg:row-start-1">
-          <HoySection
-            v-if="!allClear"
-            id="ahora"
-            :title="__('For now')"
-            icon="lucide-square-check-big"
-            :count="dueCount"
-            :more="
-              pendientes?.available
-                ? { label: __('See all'), to: '/pendientes' }
-                : null
-            "
-            :skeleton="skeleton || Boolean(pendientes?.held)"
-            :collapsed="dueCollapsed"
-            :failed="Boolean(pendientes?.failed)"
-            @retry="refresh()"
-          >
-            <HoyTask
-              v-for="row in tasks"
-              :key="row.doctype + row.name"
-              :row="row"
-              :today="today"
-              :busy="busy.has(row.doctype + row.name)"
-              @complete="complete"
-              @complete-next="openComplete"
-              @reschedule="reschedule"
-              @outcome="openOutcome"
-            />
-            <RouterLink
-              v-if="moreTasks"
-              to="/pendientes"
-              class="mx-4 mt-1 flex min-h-11 items-center text-sm font-medium text-ink-gray-7 hover:text-ink-gray-9 sm:mx-5"
+        <div
+          class="contents min-w-0 gap-2 lg:col-start-1 lg:row-start-1 lg:flex lg:flex-col"
+        >
+          <!-- 1 · Para ahora, and the seller's deals without a next step -->
+          <div class="order-1 flex min-w-0 flex-col gap-2">
+            <HoySection
+              v-if="!allClear"
+              id="ahora"
+              :title="__('For now')"
+              icon="lucide-square-check-big"
+              :count="dueCount"
+              :more="
+                pendientes?.available
+                  ? { label: __('See all'), to: '/pendientes' }
+                  : null
+              "
+              :skeleton="skeleton || Boolean(pendientes?.held)"
+              :collapsed="dueCollapsed"
+              :failed="Boolean(pendientes?.failed)"
+              @retry="refresh()"
             >
-              {{ __('More pendientes due — open Pendientes') }}
-            </RouterLink>
-          </HoySection>
-          <!-- 2a · Ventas de hoy (managers): Resultados' own Ventas card -->
-          <HoySection
-            v-if="ventasSection?.available || ventasSection?.failed"
-            id="ventas"
-            :title="__('Today’s sales')"
-            icon="lucide-receipt"
-            :more="sales?.to ? { label: __('See sales'), to: sales.to } : null"
-            :collapsed="sales?.empty ? __('No sales yet today.') : ''"
-            :skeleton="Boolean(ventasSection?.held)"
-            :skeleton-rows="1"
-            :failed="Boolean(ventasSection?.failed)"
-            @retry="refresh()"
-          >
-            <div v-if="sales" class="px-4 pb-3 sm:px-5">
-              <p
-                class="text-2xl font-semibold tabular-nums text-ink-gray-9"
-                data-testid="hoy-ventas-total"
-              >
-                {{ sales.total }}
-              </p>
-              <p
-                v-if="sales.facts.length || sales.yesterday"
-                class="mt-0.5 text-sm tabular-nums text-ink-gray-6"
-              >
-                {{
-                  [...sales.facts, sales.yesterday].filter(Boolean).join(' · ')
-                }}
-              </p>
+              <HoyTask
+                v-for="row in tasks"
+                :key="row.doctype + row.name"
+                :row="row"
+                :today="today"
+                :busy="busy.has(row.doctype + row.name)"
+                @complete="complete"
+                @complete-next="openComplete"
+                @reschedule="reschedule"
+                @outcome="openOutcome"
+              />
+            </HoySection>
+            <!-- 2a · Ventas de hoy (managers): Resultados' own Ventas card -->
+            <HoySection
+              v-if="ventasSection?.available || ventasSection?.failed"
+              id="ventas"
+              :title="__('Today’s sales')"
+              icon="lucide-receipt"
+              :more="
+                sales?.to ? { label: __('See sales'), to: sales.to } : null
+              "
+              :collapsed="sales?.empty ? __('No sales yet today.') : ''"
+              :skeleton="Boolean(ventasSection?.held)"
+              :skeleton-rows="1"
+              :failed="Boolean(ventasSection?.failed)"
+              @retry="refresh()"
+            >
+              <div v-if="sales" class="px-4 pb-3 sm:px-5">
+                <p
+                  class="text-2xl font-semibold tabular-nums text-ink-gray-9"
+                  data-testid="hoy-ventas-total"
+                >
+                  {{ sales.total }}
+                </p>
+                <p
+                  v-if="sales.facts.length || sales.yesterday"
+                  class="mt-0.5 text-sm tabular-nums text-ink-gray-6"
+                >
+                  {{
+                    [...sales.facts, sales.yesterday]
+                      .filter(Boolean)
+                      .join(' · ')
+                  }}
+                </p>
+                <RouterLink
+                  v-if="sales.attention?.to"
+                  :to="sales.attention.to"
+                  class="mt-1 flex min-h-11 items-center gap-2 text-sm font-medium text-ink-amber-8 hover:text-ink-gray-9 sm:min-h-8"
+                >
+                  <span
+                    class="lucide-triangle-alert size-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                  {{ sales.attention.label }}
+                </RouterLink>
+              </div>
+            </HoySection>
+            <!-- 2a′ · Ventas a crédito (managers): what Payjoy and the like pay later -->
+            <HoySection
+              v-if="creditoSection?.available || creditoSection?.failed"
+              id="credito"
+              :title="credit?.label || __('Credit sales')"
+              icon="lucide-hand-coins"
+              :count="credit && !credit.empty ? credit.rows.length : null"
+              :more="
+                credit?.to ? { label: __('See all'), to: credit.to } : null
+              "
+              :collapsed="credit?.empty ? __('No credit sales today.') : ''"
+              :skeleton="Boolean(creditoSection?.held)"
+              :skeleton-rows="1"
+              :failed="Boolean(creditoSection?.failed)"
+              @retry="refresh()"
+            >
+              <div v-if="credit && !credit.empty">
+                <div class="px-4 pb-2 sm:px-5">
+                  <p
+                    v-if="credit.total"
+                    class="text-2xl font-semibold tabular-nums text-ink-gray-9"
+                    data-testid="hoy-credito-total"
+                  >
+                    {{ credit.total }}
+                    <span
+                      v-if="credit.totalLabel"
+                      class="text-sm font-normal text-ink-gray-6"
+                      >{{ credit.totalLabel }}</span
+                    >
+                  </p>
+                  <p
+                    v-if="credit.facts.length"
+                    class="mt-0.5 text-sm tabular-nums text-ink-gray-6"
+                  >
+                    {{ credit.facts.join(' · ') }}
+                  </p>
+                </div>
+                <ul :aria-label="credit.label">
+                  <li v-for="row in credit.rows" :key="row.name">
+                    <component
+                      :is="row.to ? 'RouterLink' : 'div'"
+                      :to="row.to || undefined"
+                      class="flex min-h-12 items-center gap-3 px-4 py-1.5 hover:bg-surface-gray-1 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink-blue-link sm:px-5"
+                    >
+                      <span class="min-w-0 flex-1">
+                        <span
+                          class="block text-base text-ink-gray-9 [text-wrap:balance]"
+                          >{{ row.title }}</span
+                        >
+                        <span
+                          class="line-clamp-2 block text-sm tabular-nums text-ink-gray-6"
+                          >{{ row.detail }}</span
+                        >
+                      </span>
+                      <span
+                        v-if="row.missing"
+                        class="shrink-0 rounded-full bg-surface-amber-1 px-2 py-0.5 text-sm font-medium text-ink-amber-8"
+                        >{{ __('No credit price') }}</span
+                      >
+                      <span
+                        v-else-if="row.pays"
+                        class="shrink-0 text-base font-medium tabular-nums text-ink-gray-9"
+                        >{{ row.pays }}</span
+                      >
+                    </component>
+                  </li>
+                </ul>
+              </div>
               <RouterLink
-                v-if="sales.attention?.to"
-                :to="sales.attention.to"
-                class="mt-1 flex min-h-11 items-center gap-2 text-sm font-medium text-ink-amber-8 hover:text-ink-gray-9 sm:min-h-8"
+                v-if="credit?.attention?.to"
+                :to="credit.attention.to"
+                class="mx-4 mt-1 flex min-h-11 items-center gap-2 text-sm font-medium text-ink-amber-8 hover:text-ink-gray-9 sm:mx-5 sm:min-h-8"
               >
                 <span
                   class="lucide-triangle-alert size-4 shrink-0"
                   aria-hidden="true"
                 />
-                {{ sales.attention.label }}
+                {{ credit.attention.label }}
               </RouterLink>
-            </div>
-          </HoySection>
-          <!-- 2a′ · Ventas a crédito (managers): what Payjoy and the like pay later -->
-          <HoySection
-            v-if="creditoSection?.available || creditoSection?.failed"
-            id="credito"
-            :title="credit?.label || __('Credit sales')"
-            icon="lucide-hand-coins"
-            :count="credit && !credit.empty ? credit.rows.length : null"
-            :more="credit?.to ? { label: __('See all'), to: credit.to } : null"
-            :collapsed="credit?.empty ? __('No credit sales today.') : ''"
-            :skeleton="Boolean(creditoSection?.held)"
-            :skeleton-rows="1"
-            :failed="Boolean(creditoSection?.failed)"
-            @retry="refresh()"
-          >
-            <div v-if="credit && !credit.empty">
-              <div class="px-4 pb-2 sm:px-5">
+            </HoySection>
+            <!-- 2a″ · Factura global (who sees the tax invoices): the period's public sales still without one -->
+            <HoySection
+              v-if="globalSection?.held || globalInvoice"
+              id="factura-global"
+              :title="__('Global invoice')"
+              icon="lucide-file-text"
+              :skeleton="Boolean(globalSection?.held)"
+              :skeleton-rows="1"
+            >
+              <div v-if="globalInvoice" class="px-4 pb-3 sm:px-5">
                 <p
-                  v-if="credit.total"
+                  v-if="globalInvoice.total"
                   class="text-2xl font-semibold tabular-nums text-ink-gray-9"
-                  data-testid="hoy-credito-total"
+                  data-testid="hoy-factura-global-total"
                 >
-                  {{ credit.total }}
-                  <span
-                    v-if="credit.totalLabel"
-                    class="text-sm font-normal text-ink-gray-6"
-                    >{{ credit.totalLabel }}</span
-                  >
+                  {{ globalInvoice.total }}
                 </p>
                 <p
-                  v-if="credit.facts.length"
+                  v-if="globalInvoice.detail"
                   class="mt-0.5 text-sm tabular-nums text-ink-gray-6"
                 >
-                  {{ credit.facts.join(' · ') }}
+                  {{ globalInvoice.detail }}
                 </p>
+                <p
+                  v-if="globalInvoice.note"
+                  class="mt-0.5 text-sm"
+                  :class="
+                    globalInvoice.due ? 'text-ink-amber-8' : 'text-ink-gray-6'
+                  "
+                  data-testid="hoy-factura-global-nota"
+                >
+                  {{ globalInvoice.note }}
+                </p>
+                <a
+                  v-if="globalInvoice.href"
+                  :href="globalInvoice.href"
+                  class="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-ink-gray-8 hover:text-ink-gray-9 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:min-h-8"
+                  data-testid="hoy-factura-global-abrir"
+                >
+                  {{ globalInvoice.action }}
+                  <span
+                    class="lucide-chevron-right size-4"
+                    aria-hidden="true"
+                  />
+                </a>
+                <component
+                  :is="globalInvoice.attention.href ? 'a' : 'p'"
+                  v-if="globalInvoice.attention"
+                  :href="globalInvoice.attention.href || undefined"
+                  class="mt-1 flex min-h-11 items-center gap-2 text-sm font-medium text-ink-amber-8 hover:text-ink-gray-9 sm:min-h-8"
+                  data-testid="hoy-factura-global-revisar"
+                >
+                  <span
+                    class="lucide-triangle-alert size-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                  {{ globalInvoice.attention.label }}
+                </component>
               </div>
-              <ul :aria-label="credit.label">
-                <li v-for="row in credit.rows" :key="row.name">
-                  <component
-                    :is="row.to ? 'RouterLink' : 'div'"
-                    :to="row.to || undefined"
+            </HoySection>
+            <!-- 2b · Tratos sin seguimiento (sellers only) -->
+            <HoySection
+              v-if="data?.seguimiento?.available || data?.seguimiento?.failed"
+              id="seguimiento"
+              :title="__('Deals without a next step')"
+              icon="lucide-calendar-clock"
+              :count="followUpCount"
+              :more="
+                followUpQueue
+                  ? { label: __('See all'), to: followUpQueue }
+                  : null
+              "
+              :collapsed="followUpCollapsed"
+              :failed="Boolean(data?.seguimiento?.failed)"
+              @retry="refresh()"
+            >
+              <ul :aria-label="__('Deals without a next step')">
+                <li v-for="row in followUps" :key="row.name">
+                  <RouterLink
+                    :to="row.to"
                     class="flex min-h-12 items-center gap-3 px-4 py-1.5 hover:bg-surface-gray-1 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink-blue-link sm:px-5"
                   >
                     <span class="min-w-0 flex-1">
@@ -296,520 +420,487 @@
                         >{{ row.title }}</span
                       >
                       <span
-                        class="line-clamp-2 block text-sm tabular-nums text-ink-gray-6"
-                        >{{ row.detail }}</span
+                        v-if="row.status"
+                        class="line-clamp-2 block text-sm text-ink-gray-6"
+                        >{{ __(row.status) }}</span
                       >
                     </span>
-                    <span
-                      v-if="row.missing"
-                      class="shrink-0 rounded-full bg-surface-amber-1 px-2 py-0.5 text-sm font-medium text-ink-amber-8"
-                      >{{ __('No credit price') }}</span
-                    >
-                    <span
-                      v-else-if="row.pays"
-                      class="shrink-0 text-base font-medium tabular-nums text-ink-gray-9"
-                      >{{ row.pays }}</span
-                    >
-                  </component>
+                    <span class="shrink-0 text-sm text-ink-gray-7">{{
+                      __('Schedule', null, 'Hoy')
+                    }}</span>
+                  </RouterLink>
                 </li>
               </ul>
-            </div>
-            <RouterLink
-              v-if="credit?.attention?.to"
-              :to="credit.attention.to"
-              class="mx-4 mt-1 flex min-h-11 items-center gap-2 text-sm font-medium text-ink-amber-8 hover:text-ink-gray-9 sm:mx-5 sm:min-h-8"
+            </HoySection>
+            <!-- 2c · Seguimientos vencidos del equipo (managers only) -->
+            <HoySection
+              v-if="data?.equipo?.available || data?.equipo?.failed"
+              id="equipo"
+              :title="__('Team follow-ups overdue')"
+              icon="lucide-alarm-clock"
+              :count="teamCount"
+              :more="
+                data?.equipo?.available
+                  ? { label: __('See all'), to: teamQueue }
+                  : null
+              "
+              :collapsed="teamCollapsed"
+              :failed="Boolean(data?.equipo?.failed)"
+              @retry="refresh()"
             >
-              <span
-                class="lucide-triangle-alert size-4 shrink-0"
-                aria-hidden="true"
-              />
-              {{ credit.attention.label }}
-            </RouterLink>
-          </HoySection>
-          <!-- 2a″ · Factura global (who sees the tax invoices): the period's public sales still without one -->
+              <ul :aria-label="__('Team follow-ups overdue')">
+                <li v-for="row in teamRows" :key="row.owner || '-'">
+                  <RouterLink
+                    :to="row.to"
+                    class="flex min-h-12 items-center gap-3 px-4 py-1.5 hover:bg-surface-gray-1 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink-blue-link sm:px-5"
+                  >
+                    <span
+                      class="min-w-0 flex-1 text-base text-ink-gray-9 [text-wrap:balance]"
+                      >{{ row.owner ? row.name : __('No owner') }}</span
+                    >
+                    <span
+                      class="shrink-0 rounded-full bg-surface-red-1 px-2 py-0.5 text-sm font-medium text-ink-red-7"
+                      >{{ row.count }}</span
+                    >
+                  </RouterLink>
+                </li>
+              </ul>
+            </HoySection>
+            <!-- 2d · Hoy llegó: what came in since yesterday and what waits for a tap -->
+            <HoyLlego
+              ref="llego"
+              :initial="data?.llego"
+              :pending="!data && loading"
+              @changed="refresh({ quiet: true })"
+            />
+            <!-- 2e · Hecho solo: what the owner's rules did alone, with Deshacer -->
+            <HoyHechoSolo
+              ref="hechoSolo"
+              :initial="data?.hecho_solo"
+              :pending="!data && loading"
+              @changed="refresh({ quiet: true })"
+            />
+          </div>
+
+          <!-- 3 · Continuar -->
           <HoySection
-            v-if="globalSection?.held || globalInvoice"
-            id="factura-global"
-            :title="__('Global invoice')"
-            icon="lucide-file-text"
-            :skeleton="Boolean(globalSection?.held)"
-            :skeleton-rows="1"
-          >
-            <div v-if="globalInvoice" class="px-4 pb-3 sm:px-5">
-              <p
-                v-if="globalInvoice.total"
-                class="text-2xl font-semibold tabular-nums text-ink-gray-9"
-                data-testid="hoy-factura-global-total"
-              >
-                {{ globalInvoice.total }}
-              </p>
-              <p
-                v-if="globalInvoice.detail"
-                class="mt-0.5 text-sm tabular-nums text-ink-gray-6"
-              >
-                {{ globalInvoice.detail }}
-              </p>
-              <p
-                v-if="globalInvoice.note"
-                class="mt-0.5 text-sm"
-                :class="
-                  globalInvoice.due ? 'text-ink-amber-8' : 'text-ink-gray-6'
-                "
-                data-testid="hoy-factura-global-nota"
-              >
-                {{ globalInvoice.note }}
-              </p>
-              <a
-                v-if="globalInvoice.href"
-                :href="globalInvoice.href"
-                class="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-ink-gray-8 hover:text-ink-gray-9 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:min-h-8"
-                data-testid="hoy-factura-global-abrir"
-              >
-                {{ globalInvoice.action }}
-                <span class="lucide-chevron-right size-4" aria-hidden="true" />
-              </a>
-              <component
-                :is="globalInvoice.attention.href ? 'a' : 'p'"
-                v-if="globalInvoice.attention"
-                :href="globalInvoice.attention.href || undefined"
-                class="mt-1 flex min-h-11 items-center gap-2 text-sm font-medium text-ink-amber-8 hover:text-ink-gray-9 sm:min-h-8"
-                data-testid="hoy-factura-global-revisar"
-              >
-                <span
-                  class="lucide-triangle-alert size-4 shrink-0"
-                  aria-hidden="true"
-                />
-                {{ globalInvoice.attention.label }}
-              </component>
-            </div>
-          </HoySection>
-          <!-- 2b · Tratos sin seguimiento (sellers only) -->
-          <HoySection
-            v-if="data?.seguimiento?.available || data?.seguimiento?.failed"
-            id="seguimiento"
-            :title="__('Deals without a next step')"
-            icon="lucide-calendar-clock"
-            :count="followUpCount"
-            :more="
-              followUpQueue ? { label: __('See all'), to: followUpQueue } : null
-            "
-            :collapsed="followUpCollapsed"
-            :failed="Boolean(data?.seguimiento?.failed)"
+            id="continuar"
+            class="order-3"
+            :title="__('Continue')"
+            icon="lucide-history"
+            :skeleton="skeleton || continuarWaiting"
+            :skeleton-rows="2"
+            :collapsed="continuarCollapsed"
+            :failed="Boolean(continuar?.failed)"
             @retry="refresh()"
           >
-            <ul :aria-label="__('Deals without a next step')">
-              <li v-for="row in followUps" :key="row.name">
+            <div class="pb-1">
+              <template v-for="(card, index) in cards" :key="card.key">
+                <!-- A source with documents: one header row (its icon, its
+                   name, the figure in one right-hand column) that opens its
+                   rows in place; with two or more each starts folded. The
+                   way to the whole list sits beside the toggle, never inside. -->
+                <div
+                  v-if="card.rows.length"
+                  :data-hoy-grupo="card.key"
+                  :data-hoy-plegado="openCards.has(card.key) ? undefined : ''"
+                >
+                  <div
+                    class="relative flex min-h-14 items-center gap-3 py-2 pl-4 pr-2 sm:pl-5 sm:pr-3"
+                  >
+                    <button
+                      type="button"
+                      class="state-layer absolute inset-0 size-full"
+                      :aria-expanded="openCards.has(card.key)"
+                      :aria-controls="`hoy-grupo-${index}`"
+                      :aria-labelledby="`hoy-grupo-${index}-nombre hoy-grupo-${index}-cifra`"
+                      data-hoy-plegar
+                      @click="toggleCard(card)"
+                    />
+                    <span
+                      class="pointer-events-none relative -my-1 flex size-10 flex-none items-center justify-center rounded-full bg-surface-gray-4 text-ink-gray-7"
+                      aria-hidden="true"
+                    >
+                      <span :class="[card.icon, 'size-5']" />
+                    </span>
+                    <span
+                      class="pointer-events-none relative flex min-w-0 flex-1 flex-col"
+                      aria-hidden="true"
+                    >
+                      <span class="flex items-baseline gap-3">
+                        <span class="flex min-w-0 flex-1 items-center gap-1">
+                          <span
+                            :id="`hoy-grupo-${index}-nombre`"
+                            class="line-clamp-2 min-w-0 break-words text-md font-semibold leading-snug text-ink-gray-9"
+                            >{{ card.title }}</span
+                          >
+                          <span
+                            :class="[
+                              'lucide-chevron-down size-4 flex-none text-ink-gray-6 transition-transform motion-reduce:transition-none',
+                              openCards.has(card.key) ? 'rotate-180' : '',
+                            ]"
+                          />
+                        </span>
+                        <span
+                          :id="`hoy-grupo-${index}-cifra`"
+                          class="num w-12 flex-none text-right text-lg font-semibold leading-snug text-ink-gray-9"
+                          data-hoy-cifra
+                          >{{ card.count }}</span
+                        >
+                      </span>
+                      <span
+                        v-if="card.note"
+                        class="line-clamp-2 break-words text-sm leading-snug text-ink-gray-6"
+                        data-hoy-nota
+                        >{{ card.note }}</span
+                      >
+                    </span>
+                    <RouterLink
+                      v-if="card.to && card.action"
+                      :to="card.to"
+                      :class="GROUP_LINK"
+                      :aria-label="`${card.action}: ${card.title}`"
+                      :title="card.action"
+                      data-hoy-ver-todos
+                      ><span
+                        class="lucide-chevron-right size-5"
+                        aria-hidden="true"
+                    /></RouterLink>
+                    <a
+                      v-else-if="card.href && card.action"
+                      :href="card.href"
+                      :class="GROUP_LINK"
+                      :aria-label="`${card.action}: ${card.title}`"
+                      :title="card.action"
+                      data-hoy-ver-todos
+                      ><span
+                        class="lucide-chevron-right size-5"
+                        aria-hidden="true"
+                    /></a>
+                    <button
+                      v-else-if="card.hoja && card.action"
+                      type="button"
+                      :class="GROUP_LINK"
+                      :aria-label="`${card.action}: ${card.title}`"
+                      :title="card.action"
+                      data-hoy-ver-todos
+                      @click="openHoja(card.hoja)"
+                    >
+                      <span
+                        class="lucide-chevron-right size-5"
+                        aria-hidden="true"
+                      />
+                    </button>
+                    <span v-else class="size-11 flex-none" aria-hidden="true" />
+                  </div>
+                  <ExpandTransition>
+                    <div
+                      v-if="openCards.has(card.key)"
+                      :id="`hoy-grupo-${index}`"
+                      class="pb-1"
+                    >
+                      <!-- A row with the provider's action: the row opens its record
+                         and the action sits beside it (never inside the link). -->
+                      <div
+                        v-for="row in card.rows"
+                        :key="card.key + row.key"
+                        class="flex items-center"
+                      >
+                        <div class="min-w-0 flex-1">
+                          <ListRow
+                            :title="row.title"
+                            :subtitle="rowSubtitle(card, row)"
+                            :meta="rowReference(card, row)"
+                            :subtitle-lines="2"
+                            :icon="row.icon || card.icon"
+                            :to="row.to"
+                            :href="row.href"
+                            v-on="
+                              row.hoja
+                                ? { click: () => openHoja(row.hoja) }
+                                : {}
+                            "
+                          />
+                        </div>
+                        <template v-if="card.source?.action">
+                          <Button
+                            v-if="choicesFor(card, row)"
+                            variant="subtle"
+                            class="mr-4 min-h-11 shrink-0 sm:mr-5"
+                            :label="row.actionLabel || card.source.action.label"
+                            :disabled="!choicesFor(card, row).length"
+                            @click="openAssign(card, row)"
+                          />
+                          <Button
+                            v-else
+                            variant="subtle"
+                            class="min-h-11 shrink-0"
+                            :class="
+                              card.source.action.later ? 'mr-1' : 'mr-4 sm:mr-5'
+                            "
+                            :label="row.actionLabel || card.source.action.label"
+                            :loading="busy.has(card.key + row.key)"
+                            data-hoy-row-action
+                            @click="sourceAction(card, row)"
+                          />
+                          <!-- the provider's second action (the round's «Mañana»): one tap puts it off -->
+                          <button
+                            v-if="card.source.action.later"
+                            type="button"
+                            class="press state-layer mr-3 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-gray-7 sm:mr-4"
+                            :aria-label="card.source.action.later.label"
+                            :title="card.source.action.later.label"
+                            :disabled="busy.has(card.key + row.key)"
+                            data-hoy-row-later
+                            @click="sourceLater(card, row)"
+                          >
+                            <span
+                              class="lucide-alarm-clock size-5"
+                              aria-hidden="true"
+                            />
+                          </button>
+                        </template>
+                      </div>
+                    </div>
+                  </ExpandTransition>
+                </div>
+                <!-- A card without documents is itself the row: it opens its app. -->
+                <ListRow
+                  v-else
+                  :title="card.title"
+                  :subtitle="card.detail"
+                  :subtitle-lines="2"
+                  :icon="card.icon"
+                  :to="card.to"
+                  :href="card.to ? '' : card.href"
+                  v-on="card.hoja ? { click: () => openHoja(card.hoja) } : {}"
+                />
+              </template>
+            </div>
+            <!-- The technician (or other choice) picker for a source action: a sheet, not a select. -->
+            <BottomSheet
+              v-model:open="assignOpen"
+              :title="assignment?.row?.title || ''"
+              :subtitle="assignField"
+              flush
+            >
+              <ul class="px-2 pb-3" :aria-label="assignField">
+                <li v-for="choice in assignChoices" :key="choice.value">
+                  <button
+                    type="button"
+                    class="flex min-h-12 w-full items-center rounded-7 px-4 text-left text-base hover:bg-surface-gray-1"
+                    @click="pickAssign(choice.value)"
+                  >
+                    {{ choice.label || choice.value }}
+                  </button>
+                </li>
+              </ul>
+              <p
+                v-if="!assignChoices.length"
+                class="px-4 pb-4 text-sm text-ink-gray-6"
+              >
+                {{ __('No one to assign yet.') }}
+              </p>
+            </BottomSheet>
+          </HoySection>
+        </div>
+
+        <div
+          class="contents min-w-0 gap-2 lg:col-start-2 lg:row-start-1 lg:flex lg:flex-col"
+        >
+          <!-- 2 · Agenda de hoy -->
+          <HoySection
+            v-if="!allClear"
+            id="agenda"
+            :class="agendaCollapsed ? 'order-2 max-lg:order-last' : 'order-2'"
+            :title="__('Today’s agenda')"
+            icon="lucide-calendar-days"
+            :count="plan.total ? String(plan.total) : ''"
+            :more="
+              agenda?.available
+                ? {
+                    label: __('Open Agenda'),
+                    to: eventLink(null, today, agenda?.sources),
+                  }
+                : null
+            "
+            :skeleton="skeleton || Boolean(agenda?.held)"
+            :skeleton-rows="4"
+            :collapsed="agendaCollapsed"
+            :failed="Boolean(agenda?.failed)"
+            @retry="refresh()"
+          >
+            <p
+              v-if="plan.earlier"
+              class="px-4 pb-1 text-sm text-ink-gray-6 sm:px-5"
+            >
+              {{
+                plan.earlier === 1
+                  ? __('1 earlier today')
+                  : __('{0} earlier today', [plan.earlier])
+              }}
+            </p>
+            <ul :aria-label="__('Today’s agenda')">
+              <li v-for="event in plan.rows" :key="event.source + event.id">
                 <RouterLink
-                  :to="row.to"
+                  :to="eventLink(event, today, agenda?.sources)"
+                  data-key-row
                   class="flex min-h-12 items-center gap-3 px-4 py-1.5 hover:bg-surface-gray-1 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink-blue-link sm:px-5"
                 >
+                  <span
+                    class="w-20 shrink-0 whitespace-nowrap text-sm tabular-nums text-ink-gray-7"
+                  >
+                    {{
+                      event.allDay
+                        ? __('All day')
+                        : timeText(event.start, timeZone, locale)
+                    }}
+                  </span>
                   <span class="min-w-0 flex-1">
                     <span
                       class="block text-base text-ink-gray-9 [text-wrap:balance]"
-                      >{{ row.title }}</span
+                      >{{ event.title }}</span
                     >
                     <span
-                      v-if="row.status"
+                      v-if="eventMeta(event)"
                       class="line-clamp-2 block text-sm text-ink-gray-6"
-                      >{{ __(row.status) }}</span
+                      >{{ eventMeta(event) }}</span
                     >
                   </span>
-                  <span class="shrink-0 text-sm text-ink-gray-7">{{
-                    __('Schedule')
-                  }}</span>
+                  <StatusChip
+                    v-if="event.state === 'now' || event.state === 'next'"
+                    class="shrink-0"
+                    :label="event.state === 'now' ? __('Now') : __('Next')"
+                    :tone="event.state === 'now' ? 'success' : 'info'"
+                  />
                 </RouterLink>
-              </li>
-            </ul>
-          </HoySection>
-          <!-- 2c · Seguimientos vencidos del equipo (managers only) -->
-          <HoySection
-            v-if="data?.equipo?.available || data?.equipo?.failed"
-            id="equipo"
-            :title="__('Team follow-ups overdue')"
-            icon="lucide-alarm-clock"
-            :count="teamCount"
-            :more="
-              data?.equipo?.available
-                ? { label: __('See all'), to: teamQueue }
-                : null
-            "
-            :collapsed="teamCollapsed"
-            :failed="Boolean(data?.equipo?.failed)"
-            @retry="refresh()"
-          >
-            <ul :aria-label="__('Team follow-ups overdue')">
-              <li v-for="row in teamRows" :key="row.owner || '-'">
-                <RouterLink
-                  :to="row.to"
-                  class="flex min-h-12 items-center gap-3 px-4 py-1.5 hover:bg-surface-gray-1 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink-blue-link sm:px-5"
-                >
-                  <span
-                    class="min-w-0 flex-1 text-base text-ink-gray-9 [text-wrap:balance]"
-                    >{{ row.owner ? row.name : __('No owner') }}</span
-                  >
-                  <span
-                    class="shrink-0 rounded-full bg-surface-red-1 px-2 py-0.5 text-sm font-medium text-ink-red-7"
-                    >{{ row.count }}</span
-                  >
-                </RouterLink>
-              </li>
-            </ul>
-          </HoySection>
-          <!-- 2d · Hoy llegó: what came in since yesterday and what waits for a tap -->
-          <HoyLlego
-            ref="llego"
-            :initial="data?.llego"
-            :pending="!data && loading"
-            @changed="refresh({ quiet: true })"
-          />
-          <!-- 2e · Hecho solo: what the owner's rules did alone, with Deshacer -->
-          <HoyHechoSolo
-            ref="hechoSolo"
-            :initial="data?.hecho_solo"
-            :pending="!data && loading"
-            @changed="refresh({ quiet: true })"
-          />
-        </div>
-
-        <!-- 2 · Agenda de hoy -->
-        <HoySection
-          v-if="!allClear"
-          id="agenda"
-          class="lg:col-start-2 lg:row-span-4 lg:row-start-1"
-          :class="agendaCollapsed ? 'max-lg:order-last' : ''"
-          :title="__('Today’s agenda')"
-          icon="lucide-calendar-days"
-          :count="plan.total ? String(plan.total) : ''"
-          :more="
-            agenda?.available
-              ? {
-                  label: __('Open Agenda'),
-                  to: eventLink(null, today, agenda?.sources),
-                }
-              : null
-          "
-          :skeleton="skeleton || Boolean(agenda?.held)"
-          :skeleton-rows="4"
-          :collapsed="agendaCollapsed"
-          :failed="Boolean(agenda?.failed)"
-          @retry="refresh()"
-        >
-          <p
-            v-if="plan.earlier"
-            class="px-4 pb-1 text-sm text-ink-gray-6 sm:px-5"
-          >
-            {{
-              plan.earlier === 1
-                ? __('1 earlier today')
-                : __('{0} earlier today', [plan.earlier])
-            }}
-          </p>
-          <ul :aria-label="__('Today’s agenda')">
-            <li v-for="event in plan.rows" :key="event.source + event.id">
-              <RouterLink
-                :to="eventLink(event, today, agenda?.sources)"
-                data-key-row
-                class="flex min-h-12 items-center gap-3 px-4 py-1.5 hover:bg-surface-gray-1 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink-blue-link sm:px-5"
-              >
-                <span
-                  class="w-20 shrink-0 whitespace-nowrap text-sm tabular-nums text-ink-gray-7"
-                >
-                  {{
-                    event.allDay
-                      ? __('All day')
-                      : timeText(event.start, timeZone, locale)
-                  }}
-                </span>
-                <span class="min-w-0 flex-1">
-                  <span
-                    class="block text-base text-ink-gray-9 [text-wrap:balance]"
-                    >{{ event.title }}</span
-                  >
-                  <span
-                    v-if="eventMeta(event)"
-                    class="line-clamp-2 block text-sm text-ink-gray-6"
-                    >{{ eventMeta(event) }}</span
-                  >
-                </span>
-                <span
-                  v-if="event.state === 'now' || event.state === 'next'"
-                  class="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium"
-                  :class="
-                    event.state === 'now'
-                      ? 'bg-surface-green-1 text-ink-green-8'
-                      : 'bg-surface-blue-1 text-ink-blue-9'
-                  "
-                  >{{ event.state === 'now' ? __('Now') : __('Next') }}</span
-                >
-              </RouterLink>
-            </li>
-          </ul>
-          <p
-            v-for="item in agenda?.problems || []"
-            :key="item.source"
-            role="status"
-            class="px-4 py-1 text-sm text-ink-gray-6 sm:px-5"
-          >
-            {{ item.message }}
-          </p>
-        </HoySection>
-
-        <!-- 3 · Continuar -->
-        <HoySection
-          id="continuar"
-          class="lg:col-start-1 lg:row-start-2"
-          :title="__('Continue')"
-          icon="lucide-history"
-          :skeleton="skeleton || continuarWaiting"
-          :skeleton-rows="2"
-          :collapsed="continuarCollapsed"
-          :failed="Boolean(continuar?.failed)"
-          @retry="refresh()"
-        >
-          <div class="pb-1">
-            <template v-for="card in cards" :key="card.key">
-              <!-- A source with documents: one quiet group line, then one row per document. -->
-              <div
-                v-if="card.rows.length"
-                class="flex flex-wrap items-baseline justify-between gap-x-3 px-4 pb-1 pt-3 sm:px-5"
-              >
-                <p class="min-w-0 text-sm font-medium text-ink-gray-7">
-                  {{ card.title }}
-                  <span class="font-normal text-ink-gray-6"
-                    >· {{ card.detail }}</span
-                  >
-                </p>
-                <RouterLink
-                  v-if="card.to && card.action"
-                  :to="card.to"
-                  :class="MORE_LINK"
-                  >{{ card.action
-                  }}<span
-                    class="lucide-chevron-right ml-0.5 size-4"
-                    aria-hidden="true"
-                /></RouterLink>
-                <a
-                  v-else-if="card.href && card.action"
-                  :href="card.href"
-                  :class="MORE_LINK"
-                  >{{ card.action
-                  }}<span
-                    class="lucide-chevron-right ml-0.5 size-4"
-                    aria-hidden="true"
-                /></a>
-                <button
-                  v-else-if="card.hoja && card.action"
-                  type="button"
-                  :class="MORE_LINK"
-                  @click="openHoja(card.hoja)"
-                >
-                  {{ card.action
-                  }}<span
-                    class="lucide-chevron-right ml-0.5 size-4"
-                    aria-hidden="true"
-                  />
-                </button>
-              </div>
-              <!-- A row with the provider's action: the row opens its record
-                   and the action sits beside it (never inside the link). -->
-              <div
-                v-for="row in card.rows"
-                :key="card.key + row.key"
-                class="flex items-center"
-              >
-                <div class="min-w-0 flex-1">
-                  <ListRow
-                    :title="row.title"
-                    :subtitle="rowSubtitle(card, row)"
-                    :meta="rowReference(card, row)"
-                    :subtitle-lines="2"
-                    :icon="row.icon || card.icon"
-                    :to="row.to"
-                    :href="row.href"
-                    v-on="row.hoja ? { click: () => openHoja(row.hoja) } : {}"
-                  />
-                </div>
-                <template v-if="card.source?.action">
-                  <Button
-                    v-if="choicesFor(card, row)"
-                    variant="subtle"
-                    class="mr-4 min-h-11 shrink-0 sm:mr-5"
-                    :label="row.actionLabel || card.source.action.label"
-                    :disabled="!choicesFor(card, row).length"
-                    @click="openAssign(card, row)"
-                  />
-                  <Button
-                    v-else
-                    variant="subtle"
-                    class="min-h-11 shrink-0"
-                    :class="card.source.action.later ? 'mr-1' : 'mr-4 sm:mr-5'"
-                    :label="row.actionLabel || card.source.action.label"
-                    :loading="busy.has(card.key + row.key)"
-                    data-hoy-row-action
-                    @click="sourceAction(card, row)"
-                  />
-                  <!-- the provider's second action (the round's «Mañana»): one tap puts it off -->
-                  <button
-                    v-if="card.source.action.later"
-                    type="button"
-                    class="press state-layer mr-3 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-gray-7 sm:mr-4"
-                    :aria-label="card.source.action.later.label"
-                    :title="card.source.action.later.label"
-                    :disabled="busy.has(card.key + row.key)"
-                    data-hoy-row-later
-                    @click="sourceLater(card, row)"
-                  >
-                    <span
-                      class="lucide-alarm-clock size-5"
-                      aria-hidden="true"
-                    />
-                  </button>
-                </template>
-              </div>
-              <!-- A card without documents is itself the row: it opens its app. -->
-              <ListRow
-                v-if="!card.rows.length"
-                :title="card.title"
-                :subtitle="card.detail"
-                :subtitle-lines="2"
-                :icon="card.icon"
-                :to="card.to"
-                :href="card.to ? '' : card.href"
-                v-on="card.hoja ? { click: () => openHoja(card.hoja) } : {}"
-              />
-            </template>
-          </div>
-          <!-- The technician (or other choice) picker for a source action: a sheet, not a select. -->
-          <BottomSheet
-            v-model:open="assignOpen"
-            :title="assignment?.row?.title || ''"
-            :subtitle="assignField"
-            flush
-          >
-            <ul class="px-2 pb-3" :aria-label="assignField">
-              <li v-for="choice in assignChoices" :key="choice.value">
-                <button
-                  type="button"
-                  class="flex min-h-12 w-full items-center rounded-7 px-4 text-left text-base hover:bg-surface-gray-1"
-                  @click="pickAssign(choice.value)"
-                >
-                  {{ choice.label || choice.value }}
-                </button>
               </li>
             </ul>
             <p
-              v-if="!assignChoices.length"
-              class="px-4 pb-4 text-sm text-ink-gray-6"
+              v-for="item in agenda?.problems || []"
+              :key="item.source"
+              role="status"
+              class="px-4 py-1 text-sm text-ink-gray-6 sm:px-5"
             >
-              {{ __('No one to assign yet.') }}
+              {{ item.message }}
             </p>
-          </BottomSheet>
-        </HoySection>
+          </HoySection>
 
-        <!-- 4 · Avisos que piden acción -->
-        <HoySection
-          id="avisos"
-          class="lg:col-start-1 lg:row-start-3"
-          :title="__('Avisos that need you')"
-          icon="lucide-bell"
-          :count="avisosShown.total ? String(avisosShown.total) : ''"
-          :more="
-            avisos?.available ? { label: __('See all'), to: '/avisos' } : null
-          "
-          :skeleton="skeleton"
-          :skeleton-rows="2"
-          :collapsed="avisosCollapsed"
-          :failed="Boolean(avisos?.failed)"
-          @retry="refresh()"
-        >
-          <AvisosList
-            :groups="avisosShown.groups"
-            :label="__('Avisos that need you')"
-            compact
-            @open="openAviso"
-            @warm="avisoActions.warm"
-            @read="readAviso"
-            @mute="muteAviso"
-          />
-          <p
-            v-if="avisoActions.status.value"
-            role="status"
-            class="mx-4 mt-1 flex items-center gap-2 text-sm text-ink-gray-7 sm:mx-5"
+          <!-- 4 · Avisos que piden acción -->
+          <HoySection
+            id="avisos"
+            class="order-4"
+            :title="__('Avisos that need you')"
+            icon="lucide-bell"
+            :count="avisosShown.total ? String(avisosShown.total) : ''"
+            :more="
+              avisos?.available ? { label: __('See all'), to: '/avisos' } : null
+            "
+            :skeleton="skeleton"
+            :skeleton-rows="2"
+            :collapsed="avisosCollapsed"
+            :failed="Boolean(avisos?.failed)"
+            @retry="refresh()"
           >
-            <span class="flex-1">{{ avisoActions.status.value.text }}</span>
-            <Button
-              v-if="avisoActions.status.value.undo"
-              variant="ghost"
-              :label="__('Undo')"
-              @click="undoAviso"
+            <AvisosList
+              :groups="avisosShown.groups"
+              :label="__('Avisos that need you')"
+              compact
+              @open="openAviso"
+              @warm="avisoActions.warm"
+              @read="readAviso"
+              @mute="muteAviso"
             />
-          </p>
-        </HoySection>
-
-        <!-- 5 · Accesos -->
-        <HoySection
-          id="accesos"
-          class="lg:col-start-1 lg:row-start-4"
-          :title="__('Shortcuts')"
-          icon="lucide-zap"
-          :skeleton="!shellBoot"
-          :skeleton-rows="1"
-          :collapsed="
-            shortcuts.length ? '' : __('No quick actions for your puesto yet.')
-          "
-        >
-          <!-- «Resumen de ayer»: what yesterday left, for owners and managers. -->
-          <div
-            v-if="data?.resumen?.available"
-            class="mx-4 mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-6 border border-outline-gray-2 px-3 py-2 sm:mx-5"
-            data-testid="hoy-resumen"
-          >
-            <span class="min-w-0 flex-1 basis-40 text-sm text-ink-gray-7">{{
-              __('What yesterday left: sales, follow-ups, the register.')
-            }}</span>
-            <Button
-              class="min-h-11 sm:min-h-8"
-              :label="__('Yesterday’s summary')"
-              data-testid="hoy-ver-resumen"
-              @click="openMorning"
-            />
-          </div>
-          <!-- «Entregar turno»: the closing person hands over what stays open. -->
-          <div
-            v-if="data?.turno?.available"
-            class="mx-4 mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-6 border border-outline-gray-2 px-3 py-2 sm:mx-5"
-            data-testid="hoy-turno"
-          >
-            <span class="min-w-0 flex-1 basis-40 text-sm text-ink-gray-7">{{
-              lastHandoverText
-            }}</span>
-            <Button
-              class="min-h-11 sm:min-h-8"
-              :label="__('Hand over the shift')"
-              data-testid="hoy-entregar-turno"
-              @click="handoverOpen = true"
-            />
-          </div>
-          <div
-            class="grid grid-cols-2 gap-2 px-4 pb-2 pt-1 sm:grid-cols-3 sm:px-5"
-          >
-            <RouterLink
-              v-for="item in shortcuts"
-              :key="item.key"
-              :to="item.to"
-              class="flex min-h-12 items-center gap-2 rounded-6 border border-outline-gray-2 px-3 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link"
+            <p
+              v-if="avisoActions.status.value"
+              role="status"
+              class="mx-4 mt-1 flex items-center gap-2 text-sm text-ink-gray-7 sm:mx-5"
             >
-              <span
-                :class="item.icon"
-                class="size-4 shrink-0 text-ink-gray-6"
-                aria-hidden="true"
+              <span class="flex-1">{{ avisoActions.status.value.text }}</span>
+              <Button
+                v-if="avisoActions.status.value.undo"
+                variant="ghost"
+                :label="__('Undo')"
+                @click="undoAviso"
               />
-              <span class="line-clamp-2 min-w-0 [text-wrap:balance]">{{
-                item.label
-              }}</span>
-            </RouterLink>
-          </div>
-        </HoySection>
+            </p>
+          </HoySection>
+
+          <!-- 5 · Accesos: tiles of tone, «Resumen de ayer» and «Entregar turno» first -->
+          <HoySection
+            id="accesos"
+            class="order-5"
+            :title="__('Shortcuts')"
+            icon="lucide-zap"
+            :skeleton="!shellBoot"
+            :skeleton-rows="1"
+            :collapsed="
+              shortcuts.length ||
+              data?.resumen?.available ||
+              data?.turno?.available
+                ? ''
+                : __('No quick actions for your puesto yet.')
+            "
+          >
+            <div
+              class="grid grid-cols-2 gap-2 px-4 pb-2 pt-1 sm:grid-cols-3 sm:px-5 lg:grid-cols-2"
+            >
+              <button
+                v-if="data?.resumen?.available"
+                type="button"
+                :class="TILE"
+                data-testid="hoy-ver-resumen"
+                @click="openMorning"
+              >
+                <span
+                  class="lucide-clipboard-list size-4 shrink-0 text-ink-gray-6"
+                  aria-hidden="true"
+                />
+                <span class="line-clamp-2 min-w-0 [text-wrap:balance]">{{
+                  __('Yesterday’s summary')
+                }}</span>
+              </button>
+              <button
+                v-if="data?.turno?.available"
+                type="button"
+                :class="TILE"
+                data-testid="hoy-entregar-turno"
+                @click="handoverOpen = true"
+              >
+                <span
+                  class="lucide-arrow-right-left size-4 shrink-0 text-ink-gray-6"
+                  aria-hidden="true"
+                />
+                <span class="flex min-w-0 flex-col">
+                  <span class="line-clamp-2 [text-wrap:balance]">{{
+                    __('Hand over the shift')
+                  }}</span>
+                  <span
+                    v-if="lastHandoverText"
+                    class="truncate font-normal text-ink-gray-6"
+                    data-testid="hoy-turno-ultima"
+                    >{{ lastHandoverText }}</span
+                  >
+                </span>
+              </button>
+              <RouterLink
+                v-for="item in shortcuts"
+                :key="item.key"
+                :to="item.to"
+                :class="TILE"
+              >
+                <span
+                  :class="item.icon"
+                  class="size-4 shrink-0 text-ink-gray-6"
+                  aria-hidden="true"
+                />
+                <span class="line-clamp-2 min-w-0 [text-wrap:balance]">{{
+                  item.label
+                }}</span>
+              </RouterLink>
+            </div>
+          </HoySection>
+        </div>
       </div>
       <!-- «Abrir Muelle en» lives in Más › Configuración (SHELL-S1.2), not on a work screen. -->
     </div>
@@ -898,7 +989,12 @@ import { useListKeys } from '@/composables/pageKeys'
 import AvisosList from '@/components/avisos/AvisosList.vue'
 import { isMobile } from '@/composables/breakpoint'
 import { pageTitle } from '@/composables/pageTitle'
-import { BottomSheet, ListRow } from '@/components/ui'
+import {
+  BottomSheet,
+  ExpandTransition,
+  ListRow,
+  StatusChip,
+} from '@/components/ui'
 import { hojaOf } from '@/components/primeros/primerosPasos'
 import { currentScope, shellBoot } from '@/composables/muelleShell'
 import {
@@ -910,18 +1006,19 @@ import {
   accesos,
   agendaPlan,
   continuarCards,
+  continuarOpen,
   countLabel,
   creditToday,
   globalInvoiceToday,
   createReadGate,
   dayTitle,
-  dueMore,
   dueRows,
   eventLink,
   followUpQueueLink,
   followUpRows,
   greeting,
   hoyLive,
+  hoyPliegue,
   loadHoy,
   loadHoyAvisos,
   loadHoyContinuar,
@@ -1014,7 +1111,6 @@ watch(
 onBeforeUnmount(() => (pageTitle.value = ''))
 
 const tasks = computed(() => dueRows(pendientes.value))
-const moreTasks = computed(() => dueMore(pendientes.value))
 const dueCount = computed(() => {
   const section = pendientes.value
   if (!section?.available) return ''
@@ -1046,6 +1142,21 @@ const cards = computed(() =>
       })
     : [],
 )
+// Which groups show their rows: what this person opened, kept on the device
+// per company (utils/pliegue.js), else folded when there are two or more.
+const company = computed(() => shellBoot.value?.company || '')
+const remembered = ref({ open: {} })
+watch(company, (name) => (remembered.value = hoyPliegue.read(name)), {
+  immediate: true,
+})
+const openCards = computed(() =>
+  continuarOpen(cards.value, remembered.value.open),
+)
+function toggleCard(card) {
+  remembered.value = hoyPliegue.write(company.value, {
+    open: { [card.key]: !openCards.value.has(card.key) },
+  })
+}
 const trial = computed(() =>
   continuar.value?.available ? trialCard(continuar.value) : null,
 )
@@ -1161,10 +1272,10 @@ const handoverOpen = ref(false)
 const handoverMounted = ref(false)
 watch(handoverOpen, (open) => open && (handoverMounted.value = true))
 const handover = computed(() => data.value?.turno?.pending || null)
+// The handover tile's one meta line: when the last one was given.
 const lastHandoverText = computed(() => {
-  const last = data.value?.turno?.last
-  if (!last) return __('Closing? Leave the next shift what stays open.')
-  return __('Last handover: {0}, {1}', [last.by_name, last.when])
+  const when = data.value?.turno?.last?.when
+  return when ? __('Last: {0}', [when], 'Handover') : ''
 })
 async function acknowledgeHandover() {
   const name = handover.value?.name
@@ -1652,9 +1763,13 @@ function choicesFor(card, row) {
 // small trailing reference (people quote it), and the detail line drops it, so it
 // leads with the customer name taller puts first.
 const REPAIR_SOURCE = 'taller.unassigned_repairs'
-// The same «Ver todos ›» as HoySection's header link.
-const MORE_LINK =
-  'ml-auto flex min-h-11 shrink-0 items-center rounded-6 px-2 text-sm font-medium text-ink-gray-7 hover:bg-surface-gray-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:min-h-8'
+// A shortcut tile: tone instead of a border, the icon and the word.
+const TILE =
+  'state-layer flex min-h-12 items-center gap-2 rounded-7 bg-surface-gray-1 px-3 py-2 text-left text-sm font-medium text-ink-gray-8 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link'
+// A group's way to its whole list, beside its fold: one 44 px «›», so the
+// figures stay in one column whatever the provider calls it.
+const GROUP_LINK =
+  'press relative flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-7 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link'
 function rowReference(card, row) {
   return card.key === REPAIR_SOURCE && row.name ? String(row.name) : ''
 }

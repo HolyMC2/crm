@@ -59,7 +59,7 @@
         data-schedule-save
         @click="save(false)"
       >
-        {{ __('Schedule') }}
+        {{ __('Schedule', null, 'Gastos') }}
       </button>
     </template>
   </BottomSheet>

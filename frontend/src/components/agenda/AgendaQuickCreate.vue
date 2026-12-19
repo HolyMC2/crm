@@ -335,7 +335,7 @@ const titleInput = ref(null)
 const error = ref('')
 const priorities = [
   { value: 'Low', label: __('Low') },
-  { value: 'Medium', label: __('Medium') },
+  { value: 'Medium', label: __('Medium', null, 'Pendientes') },
   { value: 'High', label: __('High') },
 ]
 // «Para»: the quick card starts on «Me»; coworkers load only when the row is opened.

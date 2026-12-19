@@ -17322,10 +17322,6 @@ msgid "For now"
 msgstr "Para ahora"
 
 #: frontend/src/pages/Hoy.vue
-msgid "More pendientes due — open Pendientes"
-msgstr "Hay más pendientes por vencer: abre Pendientes"
-
-#: frontend/src/pages/Hoy.vue
 msgid "Today’s agenda"
 msgstr "Agenda de hoy"
 
@@ -51381,9 +51377,6 @@ msgstr "Otros ajustes"
 msgid "Hand over the shift"
 msgstr "Entregar turno"
 
-msgid "What stays open, for whoever comes next."
-msgstr "Lo que queda abierto, para quien sigue."
-
 msgid "Nothing open to hand over. You can still leave a note."
 msgstr "No queda nada abierto. Igual puedes dejar una nota."
 
@@ -51394,10 +51387,7 @@ msgid "and {0} more"
 msgstr "y {0} más"
 
 msgid "Note for the next shift"
-msgstr "Nota para el siguiente turno"
-
-msgid "For example: the supplier comes at 11 to collect"
-msgstr "Por ejemplo: el proveedor viene a las 11 a cobrar"
+msgstr "Nota para quien sigue"
 
 msgid "The shift handover is off in this shop."
 msgstr "La entrega de turno está apagada en este negocio."
@@ -51428,9 +51418,6 @@ msgstr "{0} lo entregó {1}"
 
 msgid "Got it"
 msgstr "Enterado"
-
-msgid "Closing? Leave the next shift what stays open."
-msgstr "¿Ya cierras? Deja al siguiente turno lo que queda abierto."
 
 msgid "Only the owner or a manager changes Hoy."
 msgstr "Solo el dueño o un encargado cambia Hoy."
@@ -51479,9 +51466,6 @@ msgstr "No se pudo abrir el resumen. Vuelve a intentar."
 
 msgid "The summary setting was not saved. Try again."
 msgstr "No se guardó el ajuste del resumen. Vuelve a intentar."
-
-msgid "What yesterday left: sales, follow-ups, the register."
-msgstr "Lo que dejó ayer: ventas, seguimientos, la caja."
 
 msgid "Yesterday's sales"
 msgstr "Ventas de ayer"
@@ -62379,3 +62363,34 @@ msgstr "Muelle en pausa"
 msgctxt "Muelle chip"
 msgid "Muelle finished"
 msgstr "Muelle terminó"
+
+#: frontend/src/pages/Hoy.vue
+#: frontend/src/components/assistant/suggestions.js
+msgctxt "Hoy"
+msgid "Schedule"
+msgstr "Agendar"
+
+#: frontend/src/components/doco/deals/NextStepDialog.vue
+msgctxt "Trato"
+msgid "Schedule"
+msgstr "Agendar"
+
+#: frontend/src/components/agenda/AgendaList.vue
+msgctxt "Agenda"
+msgid "Schedule"
+msgstr "Agendar"
+
+#: frontend/src/components/gastos/ScheduleSheet.vue
+msgctxt "Gastos"
+msgid "Schedule"
+msgstr "Programar"
+
+#: frontend/src/composables/usePendientes.js
+msgctxt "Pendientes"
+msgid "Medium"
+msgstr "Media"
+
+#: frontend/src/pages/Hoy.vue
+msgctxt "Handover"
+msgid "Last: {0}"
+msgstr "Última: {0}"

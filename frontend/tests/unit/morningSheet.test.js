@@ -81,16 +81,26 @@ vi.mock('@/components/ui', async (importOriginal) =>
           },
         }
       },
-      handoverSheet: async () => {
+      handoverSheet: async (importOriginal) => {
         const { h } = await import('vue')
         return {
+          ...(await importOriginal()),
           BottomSheet: {
             props: ['open', 'title', 'subtitle'],
             setup:
               (p, { slots }) =>
               () =>
                 p.open
-                  ? h('div', { 'data-sheet': p.title }, slots.default?.())
+                  ? h(
+                      'div',
+                      { 'data-sheet': p.title, 'data-sub': p.subtitle },
+                      [
+                        h('div', { 'data-body': '' }, slots.default?.()),
+                        slots.actions
+                          ? h('footer', { 'data-actions': '' }, slots.actions())
+                          : null,
+                      ],
+                    )
                   : null,
           },
         }
@@ -312,6 +322,22 @@ describe('handoverSheet', () => {
       expect($('[data-handover-last]').textContent).toContain('Tere')
     })
 
+    it('keeps «Entregar turno» at the thumb, under no lede, and the note is a kit field', async () => {
+      await mount()
+      expect($('[data-sheet]').getAttribute('data-sub')).toBeNull()
+      expect($('[data-actions] [data-handover-give]')).toBeTruthy()
+      expect($('[data-body] [data-handover-give]')).toBeNull()
+      const note = $('[data-kit-field] textarea[data-handover-note]')
+      expect(note.placeholder).toBe('')
+      expect($('[data-kit-field]').textContent).toContain(
+        'Note for the next shift',
+      )
+      // The owner's switch keeps its label and no hint line.
+      expect($('label[for="entrega-switch"]').textContent.trim()).toBe(
+        'Ask for the shift handover',
+      )
+    })
+
     it('hands over with the note in one tap', async () => {
       await mount()
       const note = $('[data-handover-note]')
@@ -356,6 +382,8 @@ describe('handoverSheet', () => {
         },
       )
       expect($('[data-handover-off]')).toBeTruthy()
+      // Off, there is nothing to hand over: no button at the thumb.
+      expect($('[data-handover-give]')).toBeNull()
       expect(events.changed).toHaveBeenCalled()
     })
 

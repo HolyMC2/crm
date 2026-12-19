@@ -87,7 +87,7 @@
           v-if="canCreate"
           variant="ghost"
           class="min-h-11"
-          :label="__('Schedule')"
+          :label="__('Schedule', null, 'Agenda')"
           @click="emit('create', group.date)"
         />
       </div>

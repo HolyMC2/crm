@@ -63,7 +63,7 @@ export function hoySuggestion(data) {
     return {
       id: `hoy:trato:${deal.name}`,
       reason: __('«{0}» has no next step', [deal.title]),
-      verb: __('Schedule'),
+      verb: __('Schedule', null, 'Hoy'),
       prompt: __(
         'The deal «{0}» has no next step. Propose a follow-up for it.',
         [deal.title],

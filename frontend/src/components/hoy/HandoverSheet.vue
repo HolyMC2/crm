@@ -1,10 +1,10 @@
 <template>
   <!-- «Entregar turno» (crm.handover): what is still open, built by Hoy,
-       a note for the next person, and one tap to hand it over. -->
+       a note for the next person, and one tap to hand it over, pinned at
+       the thumb (the sheet's #actions, Ctrl+↵). -->
   <BottomSheet
     :open="open"
     :title="__('Hand over the shift')"
-    :subtitle="__('What stays open, for whoever comes next.')"
     layer="entrega-turno"
     @update:open="(value) => !value && emit('close')"
   >
@@ -73,21 +73,13 @@
               {{ __('And {0} more', [section.count - section.rows.length]) }}
             </p>
           </section>
-          <label class="flex flex-col gap-1">
-            <span class="text-sm font-semibold text-ink-gray-7">{{
-              __('Note for the next shift')
-            }}</span>
-            <textarea
-              v-model="note"
-              rows="3"
-              maxlength="1000"
-              class="w-full rounded-6 border-0 bg-surface-gray-2 px-3 py-2 text-base text-ink-gray-9 placeholder:text-ink-gray-5 focus:ring-2 focus:ring-outline-gray-4"
-              :placeholder="
-                __('For example: the supplier comes at 11 to collect')
-              "
-              data-handover-note
-            />
-          </label>
+          <Field
+            v-model="note"
+            type="textarea"
+            :label="__('Note for the next shift')"
+            maxlength="1000"
+            data-handover-note
+          />
           <p
             v-if="state.last"
             class="text-sm text-ink-gray-6"
@@ -95,16 +87,6 @@
           >
             {{ lastText }}
           </p>
-          <div class="flex justify-end">
-            <Button
-              variant="solid"
-              class="min-h-11"
-              :loading="busy"
-              :label="__('Hand over the shift')"
-              data-handover-give
-              @click="give"
-            />
-          </div>
         </template>
         <p v-else class="text-base text-ink-gray-7" data-handover-off>
           {{ __('The shift handover is off in this shop.') }}
@@ -113,18 +95,11 @@
           v-if="state.can_change"
           class="flex min-h-14 items-center gap-3 border-t border-outline-gray-1 pt-3"
         >
-          <label for="entrega-switch" class="flex min-w-0 flex-1 flex-col">
-            <span class="text-base text-ink-gray-9">{{
-              __('Ask for the shift handover')
-            }}</span>
-            <span class="text-sm text-ink-gray-6">{{
-              state.enabled
-                ? __(
-                    'Hoy offers «Hand over the shift» and shows it to the next person.',
-                  )
-                : __('Nobody is asked to hand over the shift.')
-            }}</span>
-          </label>
+          <label
+            for="entrega-switch"
+            class="min-w-0 flex-1 text-base text-ink-gray-9"
+            >{{ __('Ask for the shift handover') }}</label
+          >
           <AjustesSwitch
             id="entrega-switch"
             :model-value="state.enabled"
@@ -136,13 +111,23 @@
         </div>
       </template>
     </div>
+    <template v-if="state?.enabled" #actions>
+      <Button
+        variant="solid"
+        class="min-h-11 w-full"
+        :loading="busy"
+        :label="__('Hand over the shift')"
+        data-handover-give
+        @click="give"
+      />
+    </template>
   </BottomSheet>
 </template>
 
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { Button, call, toast } from 'frappe-ui'
-import { BottomSheet } from '@/components/ui'
+import { BottomSheet, Field } from '@/components/ui'
 import AjustesSwitch from '@/components/ajustes/AjustesSwitch.vue'
 import { errorText } from '@/utils/errorText'
 import { HOY_HOME } from '@/composables/useHoy'

@@ -12,6 +12,7 @@ import {
   ACCESOS_LIMIT,
   agendaPlan,
   continuarCards,
+  continuarOpen,
   createReadGate,
   creditToday,
   dayTitle,
@@ -22,6 +23,7 @@ import {
   followUpRows,
   globalInvoiceToday,
   greeting,
+  HOY_PLIEGUE_STORAGE,
   landingOptions,
   loadHoyAvisos,
   loadHoyContinuar,
@@ -29,6 +31,7 @@ import {
   periodLabel,
   RESYNC_FRESH_MS,
   salesToday,
+  saysMore,
   scanDrafts,
   sourceLink,
   withReturn,
@@ -71,6 +74,7 @@ import InvitarSheet from '@/components/primeros/InvitarSheet.vue'
 import NegocioSheet from '@/components/primeros/NegocioSheet.vue'
 import PrimerosPasosSheet from '@/components/primeros/PrimerosPasosSheet.vue'
 import ProductoSheet from '@/components/primeros/ProductoSheet.vue'
+import { createPliegue } from '@/utils/pliegue'
 import { useStubs } from './helpers/mockSwitch.js'
 
 vi.mock('frappe-ui', async (importOriginal) =>
@@ -118,7 +122,11 @@ vi.mock('frappe-ui', async (importOriginal) =>
               () =>
                 h(
                   'button',
-                  { ...attrs, onClick: () => emit('click') },
+                  {
+                    ...attrs,
+                    'data-variant': props.variant || 'subtle',
+                    onClick: () => emit('click'),
+                  },
                   props.label,
                 ),
           },
@@ -492,6 +500,92 @@ describe('hoy', () => {
       // A step that waits on an earlier one has no link, only its reason.
       expect(pasos.rows[0].href).toBe('')
       expect(pasos.source.action.method).toBe('abordo.primeros_pasos.hoy.hide')
+    })
+
+    it('a folded group carries its figure, and its own line only when it says more', () => {
+      const [taller, compras, explicar, archivos] = continuarCards({
+        items: [
+          { key: 'taller', count: 30, capped: true, url: '/taller', rows: [] },
+        ],
+        sources: [
+          { key: 'doco.compras', label: 'Compras', count: 29, rows: [] },
+          {
+            key: 'doco.explicar',
+            label: 'Por explicar',
+            count: 5,
+            detail: '4 con respuesta sugerida',
+            rows: [],
+          },
+          {
+            key: 'doco.archivos',
+            label: 'Archivos',
+            count: 289,
+            capped: true,
+            detail: '289',
+            rows: [],
+          },
+        ],
+      })
+      expect(compras.count).toBe('29')
+      // The fallback line stays on a card without rows; the header never says it.
+      expect(compras.detail).toBe('29 to handle')
+      expect(compras.note).toBe('')
+      expect(explicar.note).toBe('4 con respuesta sugerida')
+      expect(archivos.count).toBe('289+')
+      expect(archivos.note).toBe('')
+      expect(taller.count).toBe('30+')
+      expect(saysMore('29 to handle', 29)).toBe('')
+      expect(saysMore(' 2 por recibir ', 2)).toBe('2 por recibir')
+    })
+  })
+
+  describe('Continuar folds', () => {
+    const group = (key, rows = 1) => ({
+      key,
+      rows: Array.from({ length: rows }, (_, n) => ({ key: `${key}-${n}` })),
+    })
+
+    it('with two or more groups each starts folded; a group alone opens', () => {
+      expect([...continuarOpen([group('a'), group('b')])]).toEqual([])
+      expect([...continuarOpen([group('a'), group('caja', 0)])]).toEqual(['a'])
+      expect([...continuarOpen([])]).toEqual([])
+    })
+
+    it('what the person opened or folded wins over the default', () => {
+      const open = continuarOpen([group('a'), group('b'), group('c')], {
+        b: true,
+        z: true,
+      })
+      expect([...open]).toEqual(['b'])
+      expect([...continuarOpen([group('a')], { a: false })]).toEqual([])
+    })
+
+    it('is kept per company on the device, and only for the tab when storage refuses', () => {
+      const data = new Map()
+      const storage = {
+        getItem: (key) => data.get(key) ?? null,
+        setItem: (key, value) => data.set(key, String(value)),
+      }
+      const memory = createPliegue({
+        key: HOY_PLIEGUE_STORAGE,
+        storage: () => storage,
+      })
+      memory.write('Doco', { open: { 'doco.compras': true } })
+      memory.write('Mumu', { open: { 'doco.compras': false } })
+      const again = createPliegue({
+        key: HOY_PLIEGUE_STORAGE,
+        storage: () => storage,
+      })
+      expect(again.read('Doco')).toEqual({ open: { 'doco.compras': true } })
+      expect(again.read('Mumu')).toEqual({ open: { 'doco.compras': false } })
+      const refusing = createPliegue({
+        key: HOY_PLIEGUE_STORAGE,
+        storage: () => {
+          throw new DOMException('denied', 'SecurityError')
+        },
+      })
+      refusing.write('Doco', { open: { a: true } })
+      expect(refusing.read('Doco')).toEqual({ open: { a: true } })
     })
   })
 
@@ -1060,6 +1154,12 @@ describe('hoyFollowUp', () => {
         'See all',
       ])
         expect(catalog.has(text), text).toBe(true)
+      // The row's verb carries Hoy's context, so a Desk «Programación» for
+      // the bare word never reaches it; a pendiente's priority is feminine.
+      expect(po).toContain('msgctxt "Hoy"\nmsgid "Schedule"\nmsgstr "Agendar"')
+      expect(po).toContain(
+        'msgctxt "Pendientes"\nmsgid "Medium"\nmsgstr "Media"',
+      )
     })
   })
 
@@ -2710,5 +2810,228 @@ describe('hoyPage', () => {
     expect(calls('crm.api.hoy.continuar')).toEqual([
       ['crm.api.hoy.continuar', { fresh: 1 }],
     ])
+  })
+
+  describe('Continuar in folds', () => {
+    const GROUPS = {
+      available: true,
+      items: [{ key: 'pos', url: '/posapp/', rows: [] }],
+      sources: [
+        {
+          key: 'doco.compras',
+          label: 'Compras por continuar',
+          count: 29,
+          url: '/crm/compras',
+          rows: [
+            { name: 'PO-1', title: 'CellCity', url: '/crm/compras/orden/PO-1' },
+          ],
+        },
+        {
+          key: 'doco.explicar',
+          label: 'Por explicar',
+          count: 5,
+          detail: '4 con respuesta sugerida',
+          url: '/crm/por-explicar',
+          rows: [{ name: 'BT-1', title: 'OXXO', url: '/crm/por-explicar' }],
+        },
+      ],
+    }
+    const group = (key) =>
+      section('continuar').querySelector(`[data-hoy-grupo="${key}"]`)
+
+    it('two or more groups start as one header row each: name, figure, the way to the list', async () => {
+      serve({ 'crm.api.hoy.page': { ...DAY, continuar: GROUPS } })
+      await mount()
+      await vi.waitFor(() => expect(group('doco.compras')).toBeTruthy())
+      const compras = group('doco.compras')
+      expect(compras.hasAttribute('data-hoy-plegado')).toBe(true)
+      expect(compras.textContent).toContain('Compras por continuar')
+      expect(compras.querySelector('[data-hoy-cifra]').textContent).toBe('29')
+      // The figure says it: no «29 to handle» line under a folded header.
+      expect(compras.querySelector('[data-hoy-nota]')).toBeNull()
+      expect(compras.textContent).not.toContain('CellCity')
+      expect(
+        group('doco.explicar').querySelector('[data-hoy-nota]').textContent,
+      ).toBe('4 con respuesta sugerida')
+      // «Ver todos» sits beside the toggle, never inside it.
+      const link = compras.querySelector('[data-hoy-ver-todos]')
+      expect(link.closest('button[data-hoy-plegar]')).toBeNull()
+      expect(link.getAttribute('data-to')).toContain('/compras')
+      // A source without rows (the register) stays one row.
+      expect(section('continuar').textContent).toContain('Register open')
+    })
+
+    it('a tap opens the rows in place and the device remembers it', async () => {
+      serve({ 'crm.api.hoy.page': { ...DAY, continuar: GROUPS } })
+      await mount()
+      await vi.waitFor(() => expect(group('doco.compras')).toBeTruthy())
+      const toggle = group('doco.compras').querySelector('[data-hoy-plegar]')
+      expect(toggle.getAttribute('aria-expanded')).toBe('false')
+      toggle.click()
+      await nextTick()
+      expect(group('doco.compras').textContent).toContain('CellCity')
+      expect(toggle.getAttribute('aria-expanded')).toBe('true')
+      expect(JSON.parse(localStorage.getItem(HOY_PLIEGUE_STORAGE))).toEqual({
+        '': { open: { 'doco.compras': true } },
+      })
+      app.unmount()
+      host.remove()
+      await mount()
+      await vi.waitFor(() => expect(group('doco.compras')).toBeTruthy())
+      expect(group('doco.compras').textContent).toContain('CellCity')
+      expect(group('doco.explicar').hasAttribute('data-hoy-plegado')).toBe(true)
+    })
+
+    it('a group alone opens', async () => {
+      serve({
+        'crm.api.hoy.page': {
+          ...DAY,
+          continuar: { ...GROUPS, sources: GROUPS.sources.slice(0, 1) },
+        },
+      })
+      await mount()
+      await vi.waitFor(() =>
+        expect(group('doco.compras')?.textContent).toContain('CellCity'),
+      )
+    })
+  })
+
+  describe('the rest of the day', () => {
+    it('Accesos starts with «Resumen de ayer» and «Entregar turno» as tiles, the last handover as its one line', async () => {
+      serve({
+        'crm.api.hoy.page': {
+          ...DAY,
+          resumen: { available: true },
+          turno: {
+            available: true,
+            last: { by_name: 'Tere', when: 'ayer a las 21:05' },
+          },
+        },
+        'crm.api.hoy.continuar': { continuar: CONTINUAR },
+      })
+      await mount()
+      await vi.waitFor(() =>
+        expect(
+          section('accesos').querySelector(
+            '[data-testid="hoy-entregar-turno"]',
+          ),
+        ).toBeTruthy(),
+      )
+      const tiles = section('accesos').querySelectorAll('button')
+      expect(tiles[0].getAttribute('data-testid')).toBe('hoy-ver-resumen')
+      expect(tiles[1].getAttribute('data-testid')).toBe('hoy-entregar-turno')
+      expect(
+        section('accesos').querySelector('[data-testid="hoy-turno-ultima"]')
+          .textContent,
+      ).toBe('Last: ayer a las 21:05')
+      expect(section('accesos').getAttribute('data-collapsed')).toBeNull()
+    })
+
+    it('no handover yet: the tile has no line under its word', async () => {
+      serve({
+        'crm.api.hoy.page': { ...DAY, turno: { available: true } },
+        'crm.api.hoy.continuar': { continuar: CONTINUAR },
+      })
+      await mount()
+      await vi.waitFor(() =>
+        expect(
+          section('accesos').querySelector(
+            '[data-testid="hoy-entregar-turno"]',
+          ),
+        ).toBeTruthy(),
+      )
+      expect(
+        section('accesos').querySelector('[data-testid="hoy-turno-ultima"]'),
+      ).toBeNull()
+    })
+
+    it('«Para ahora» has no extra line for more pendientes: its figure and «Ver todos» say it', async () => {
+      serve({
+        'crm.api.hoy.page': {
+          ...DAY,
+          pendientes: {
+            available: true,
+            overdue: { rows: [], has_more: true },
+            today: { rows: [] },
+          },
+          agenda: {
+            available: true,
+            sources: ['Event'],
+            events: [
+              {
+                id: 'E-1',
+                source: 'Event',
+                title: 'Cita',
+                start: '2099-12-18T18:00:00Z',
+                end: '2099-12-18T19:00:00Z',
+              },
+            ],
+          },
+        },
+        'crm.api.hoy.continuar': { continuar: CONTINUAR },
+      })
+      await mount()
+      await vi.waitFor(() => expect(section('ahora')).toBeTruthy())
+      expect(
+        section('ahora').querySelector('[data-to="/pendientes"]'),
+      ).toBeNull()
+    })
+
+    it('«Enterado» steps down to tonal while the trial card holds the filled «Activar»', async () => {
+      const trial = {
+        ...CONTINUAR,
+        sources: [
+          {
+            key: 'doco.cuenta',
+            label: 'Te quedan 5 días de prueba',
+            count: 1,
+            url: '/crm/cuenta?activar=1',
+            rows: [],
+          },
+        ],
+      }
+      const pending = {
+        name: 'H-1',
+        by_name: 'Tere',
+        when: 'ayer',
+        note: 'El proveedor pasa a las 11',
+      }
+      serve({
+        'crm.api.hoy.page': {
+          ...DAY,
+          continuar: trial,
+          turno: { available: true, pending },
+        },
+      })
+      await mount()
+      await vi.waitFor(() =>
+        expect(host.querySelector('[data-testid="hoy-activar"]')).toBeTruthy(),
+      )
+      expect(
+        host
+          .querySelector('[data-testid="hoy-turno-enterado"]')
+          .getAttribute('data-variant'),
+      ).toBe('subtle')
+      app.unmount()
+      host.remove()
+      serve({
+        'crm.api.hoy.page': {
+          ...DAY,
+          continuar: CONTINUAR,
+          turno: { available: true, pending },
+        },
+      })
+      await mount()
+      await vi.waitFor(() =>
+        expect(
+          host.querySelector('[data-testid="hoy-turno-enterado"]'),
+        ).toBeTruthy(),
+      )
+      expect(
+        host
+          .querySelector('[data-testid="hoy-turno-enterado"]')
+          .getAttribute('data-variant'),
+      ).toBe('solid')
+    })
   })
 })

@@ -5,7 +5,7 @@
        section folds into its own heading line instead of a box. -->
   <section
     :aria-labelledby="headingId"
-    class="-mx-4 border-t border-outline-gray-2 sm:mx-0"
+    class="-mx-4 border-t border-outline-gray-1 sm:mx-0"
     :aria-busy="skeleton || undefined"
   >
     <header

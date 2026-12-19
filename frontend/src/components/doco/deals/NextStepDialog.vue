@@ -199,7 +199,7 @@ const heading = computed(() => {
 const saveLabel = computed(() => {
   if (draft.mode === 'complete')
     return draft.scheduleNext ? __('Done and schedule') : __('Mark done')
-  return draft.task ? __('Save') : __('Schedule')
+  return draft.task ? __('Save') : __('Schedule', null, 'Trato')
 })
 const reasonLine = computed(() => {
   const reason = nextStepDialog.reason

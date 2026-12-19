@@ -433,7 +433,13 @@ export function countText(count) {
 }
 
 export function priorityLabel(priority) {
-  return { High: t('High'), Medium: t('Medium'), Low: t('Low') }[priority] || ''
+  return (
+    {
+      High: t('High'),
+      Medium: t('Medium', null, 'Pendientes'),
+      Low: t('Low'),
+    }[priority] || ''
+  )
 }
 
 // One task model (Shell D8): the states a source has, in worker words.

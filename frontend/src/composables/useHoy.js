@@ -9,6 +9,7 @@ import { sourceSlugs } from '@/utils/shellRoutes'
 import { takeHoy } from '@/utils/hoyPrefetch'
 import { hojaOf } from '@/components/primeros/primerosPasos'
 import { tenantCurrency, tenantLocale } from '@/utils/tenantFormat'
+import { createPliegue } from '@/utils/pliegue'
 
 // English source strings; the es-MX catalog (crm/locale/es.po) translates them.
 const t = (text, replace) =>
@@ -554,6 +555,29 @@ export function scanDrafts(
   return rows.sort((a, b) => (b.at || 0) - (a.at || 0))
 }
 
+/** A source's own line under its folded header, only when it says more than its figure: «4 con respuesta sugerida», never a bare «29» or «29 por atender». */
+export function saysMore(detail, count) {
+  const text = typeof detail === 'string' ? detail.trim() : ''
+  if (!text || text === String(count)) return ''
+  return text === t('{0} to handle', [count]) ? '' : text
+}
+
+/** Which «Continuar» groups show their rows: with two or more groups each starts folded to its header, a group alone opens, and what the person chose on this device wins. */
+export function continuarOpen(cards = [], remembered = {}) {
+  const groups = cards.filter((card) => card.rows?.length)
+  const alone = groups.length < 2
+  const open = new Set()
+  for (const card of groups) {
+    const chosen = remembered[card.key]
+    if (typeof chosen === 'boolean' ? chosen : alone) open.add(card.key)
+  }
+  return open
+}
+
+/** «Continuar» on this device: the groups each person opened, per company. */
+export const HOY_PLIEGUE_STORAGE = 'muelle.hoy.continuar.v1'
+export const hoyPliegue = createPliegue({ key: HOY_PLIEGUE_STORAGE, max: 100 })
+
 /** Cards for «Continuar»: work in progress that other apps own, each opening there with the return to Hoy. */
 export function continuarCards(
   continuar,
@@ -586,6 +610,8 @@ export function continuarCards(
         detail: t('{0} in progress', [
           item.capped ? `${item.count}+` : item.count,
         ]),
+        count: item.capped ? `${item.count}+` : String(item.count ?? ''),
+        note: '',
         href: withReturn(item.url),
         action: t('Open Taller'),
         rows: (item.rows || []).map((row) => ({
@@ -627,6 +653,8 @@ export function continuarCards(
       icon: SOURCE_ICONS[source.key] || 'lucide-inbox',
       title: source.label,
       detail: source.detail || t('{0} to handle', [source.count]),
+      count: source.capped ? `${source.count}+` : String(source.count),
+      note: saysMore(source.detail, source.count),
       ...sourceLink(source.url),
       action: source.url ? t('See all') : '',
       rows: (source.rows || []).map((row) => ({
@@ -649,6 +677,8 @@ export function continuarCards(
       icon: 'lucide-file-pen-line',
       title: t('Unsaved drafts'),
       detail: t('{0} kept in this tab', [drafts.length]),
+      count: String(drafts.length),
+      note: t('{0} kept in this tab', [drafts.length]),
       href: '',
       action: '',
       rows: drafts.map((draft) => ({
