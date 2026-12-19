@@ -19,19 +19,6 @@ const READ = `${POSA}.cash_custody.shell`
 export const homeRead = () => call(`${READ}.home`, { history_limit: 20 })
 export const bagRead = (name) => call(`${READ}.bag`, { name })
 
-// Bags at closing (posawesome api/cash_custody/bag_plan_api.py): the safe's
-// float pieces, the change it keeps and the bills that go to the bank.
-const PLAN = `${POSA}.cash_custody.bag_plan_api`
-export const bagPlanRead = (safe) => call(`${PLAN}.settings`, { safe })
-export const bagPlanSave = (safe, { on, floatMix, changeTarget, bankFrom }) =>
-  call(`${PLAN}.save_settings`, {
-    safe,
-    on: on ? 1 : 0,
-    float_mix: JSON.stringify(floatMix),
-    change_target: changeTarget,
-    bank_from: bankFrom,
-  })
-
 // One safe's settings sheet (posawesome safe_settings_api): the bags at closing
 // and the bank trip, read and saved together.
 const SAFE_SETTINGS = `${POSA}.cash_custody.safe_settings_api`
@@ -572,20 +559,20 @@ export const bagsWord = (n) => (n === 1 ? '1 bolsa' : `${n} bolsas`)
 export const bagsTotal = (bags) =>
   bags.reduce((n, b) => n + Math.round((Number(b.amount) || 0) * 100), 0) / 100
 
-/** Where the safe's money sits, in the order it moves: loose, sealed and waiting for a second count, ready, with a difference, on its way to the bank. */
+/** Where the safe's money sits, in the order it moves: loose, sealed and waiting for a second count, ready, with a difference, on its way to the bank. `view` is the bag chip (home.js BAG_CHIPS) a part opens. */
 export const CASH_PARTS = [
   { key: 'loose', label: 'Suelto', dot: 'bg-surface-gray-6' },
   {
     key: 'Unverified',
     label: 'Por verificar',
     dot: 'bg-surface-amber-7',
-    view: 'sealed',
+    view: 'unverified',
   },
   {
     key: 'Available',
     label: 'Listas',
     dot: 'bg-surface-green-7',
-    view: 'sealed',
+    view: 'ready',
   },
   {
     key: 'Disputed',

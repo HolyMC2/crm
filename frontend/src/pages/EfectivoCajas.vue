@@ -99,13 +99,23 @@
           />
         </section>
 
-        <div v-if="stores.length" class="px-4 pb-2 pt-2">
-          <Segmented
-            v-model="filter"
-            label="Cajas"
-            fit="content"
-            :options="filterOptions"
-          />
+        <FilterChips
+          v-if="stores.length && filterOptions.length > 1"
+          v-model="filter"
+          :chips="filterOptions"
+          label="Cajas"
+          class="pb-2 pt-2"
+          data-efectivo-cajas-chips
+        />
+        <!-- A search or filter that failed keeps the list and says so. -->
+        <div
+          v-if="listError"
+          role="alert"
+          class="mx-4 mb-2 flex items-center gap-3 rounded-6 bg-surface-red-1 py-2 pl-4 pr-2 text-sm text-ink-red-7"
+          data-efectivo-cajas-error
+        >
+          <p class="min-w-0 flex-1">{{ listError }}</p>
+          <Button label="Reintentar" @click="reloadCajas()" />
         </div>
 
         <ul
@@ -215,8 +225,8 @@ import {
   BottomSheet,
   EmptyState,
   Fab,
+  FilterChips,
   ListRow,
-  Segmented,
   StatusChip,
 } from '@/components/ui'
 import StepHost from '@/components/efectivo/StepHost.vue'
@@ -248,10 +258,12 @@ const cajas = ref([])
 const cursor = ref(null)
 const listed = ref(false)
 const loadError = ref('')
+const listError = ref('')
 const loadingMore = ref(false)
 const search = ref('')
 const searchOpen = ref(false)
-const filter = ref('all')
+/** The filter chip that is on: '' is every caja. */
+const filter = ref('')
 const step = ref(null)
 const choosing = ref(false)
 const cajaStore = ref(null)
@@ -313,20 +325,21 @@ const island = computed(() => {
   return out
 })
 
+/** «Todas» first, then only the filters that hold a caja. */
 const filterOptions = computed(() => {
   const sum = page.value?.summary || {}
   return [
-    { value: 'all', label: 'Todas', count: sum.total },
+    { value: '', label: 'Todas', count: sum.total },
     { value: 'attention', label: 'Por atender', count: sum.attention },
     { value: 'open', label: 'Abiertas', count: sum.open },
     { value: 'setup', label: 'Por configurar', count: sum.setup },
-  ]
+  ].filter((chip) => !chip.value || chip.count || chip.value === filter.value)
 })
 const emptyLine = computed(() =>
   search.value.trim()
     ? 'Ninguna caja con ese nombre o código.'
     : {
-        all: 'Esta tienda aún no tiene cajas.',
+        '': 'Esta tienda aún no tiene cajas.',
         attention: 'Ninguna caja necesita atención.',
         open: 'Ninguna caja tiene turno abierto.',
         setup: 'Todas las cajas están listas.',
@@ -363,7 +376,7 @@ async function loadCajas(after = null) {
   const mine = ++sequence
   const answer = await listCajas(
     scope.value,
-    filter.value,
+    filter.value || 'all',
     search.value.trim(),
     after,
   )
@@ -382,6 +395,7 @@ async function load() {
     stores.value = answer.stores || []
     canCreateIn.value = answer.can_create_in || []
     if (stores.value.length) await loadCajas()
+    listError.value = ''
   } catch (error) {
     loadError.value = errorText(error)
   }
@@ -397,17 +411,20 @@ async function more() {
   }
 }
 
+/** The list again for the search, the store or the filter; a failure keeps what is on screen. */
+function reloadCajas() {
+  return loadCajas().then(
+    () => (listError.value = ''),
+    (error) => (listError.value = errorText(error)),
+  )
+}
 let typing = 0
 watch(search, () => {
   clearTimeout(typing)
-  typing = setTimeout(
-    () => stores.value?.length && loadCajas().catch(() => {}),
-    250,
-  )
+  typing = setTimeout(() => stores.value?.length && reloadCajas(), 250)
 })
 watch([scope, filter], () => {
-  if (stores.value?.length)
-    loadCajas().catch((error) => (loadError.value = errorText(error)))
+  if (stores.value?.length) reloadCajas()
 })
 load()
 // Another supervisor's change, a caja opening or closing, land without a reload.

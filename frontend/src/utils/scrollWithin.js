@@ -20,8 +20,9 @@ export function scrollParent(el) {
  * @param {Element} el
  * @param {{ block?: 'start' | 'center' | 'end', behavior?: ScrollBehavior }} [options]
  *   `end` puts the element's bottom at the list's bottom (a chat's latest
- *   message); `start` its top at the list's top; `center` its middle at the
- *   list's middle (a row another page sent the worker to).
+ *   message); `start` its top at the list's top, less its `scroll-margin-top`
+ *   as scrollIntoView does (a section under a sticky bar); `center` its middle
+ *   at the list's middle (a row another page sent the worker to).
  * @returns {boolean} whether a list scrolled
  */
 export function scrollWithin(
@@ -30,10 +31,15 @@ export function scrollWithin(
 ) {
   const box = scrollParent(el)
   if (!box) return false
+  const margin =
+    block === 'start'
+      ? parseFloat(getComputedStyle(el).scrollMarginTop) || 0
+      : 0
   const top =
     box.scrollTop +
     el.getBoundingClientRect().top -
-    box.getBoundingClientRect().top
+    box.getBoundingClientRect().top -
+    margin
   const height = el.getBoundingClientRect().height
   const target =
     block === 'end'

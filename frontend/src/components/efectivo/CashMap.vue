@@ -45,7 +45,7 @@
         <button
           v-if="part.view"
           type="button"
-          class="press flex min-h-10 w-full items-center gap-2 rounded-6 px-2 text-left hover:bg-surface-gray-2 focus-visible:bg-surface-gray-2"
+          class="press flex min-h-10 w-full items-center gap-2 rounded-6 px-2 text-left"
           :aria-label="`${part.label}: ${partLine(part)}. Ver esas bolsas`"
           @pointerenter="focus = part.key"
           @pointerleave="focus = ''"

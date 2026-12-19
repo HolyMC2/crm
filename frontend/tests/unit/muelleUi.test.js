@@ -2374,6 +2374,16 @@ describe('scrollWithin', () => {
       })
     })
 
+    it('keeps a section clear of a sticky bar with its scroll margin', () => {
+      const { list, message } = layout()
+      message.style.scrollMarginTop = '64px'
+      scrollWithin(message)
+      expect(list.scrollTo).toHaveBeenCalledWith({
+        top: 636,
+        behavior: 'smooth',
+      })
+    })
+
     it('centres a row another page sent the worker to', () => {
       const { page, list, message } = layout()
       scrollWithin(message, { block: 'center', behavior: 'auto' })

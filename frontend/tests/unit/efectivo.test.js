@@ -7,10 +7,11 @@ import {
   it,
   vi,
 } from 'vitest'
-import { createApp, h, nextTick } from 'vue'
+import { createApp, h, nextTick, ref } from 'vue'
 import CajaFuerteSheet from '@/components/efectivo/CajaFuerteSheet.vue'
 import CashMap from '@/components/efectivo/CashMap.vue'
 import { cashMap } from '@/components/efectivo/efectivo'
+import * as home from '@/components/efectivo/home'
 import ViajeCard from '@/components/efectivo/ViajeCard.vue'
 import {
   confirmDeposit,
@@ -34,6 +35,9 @@ import {
   orderedDebts,
 } from '@/components/deudas/deudas'
 import Deudas from '@/pages/Deudas.vue'
+import Efectivo from '@/pages/Efectivo.vue'
+import EfectivoBolsa from '@/pages/EfectivoBolsa.vue'
+import EfectivoCajas from '@/pages/EfectivoCajas.vue'
 import {
   barras,
   diaTexto,
@@ -89,6 +93,11 @@ vi.mock('frappe-ui', async (importOriginal) =>
       efectivoViaje: async () => ({
         call: (...args) => state.call(...args),
         toast: { success: vi.fn(), error: vi.fn() },
+      }),
+      efectivoPagina: async () => ({
+        call: (...args) => state4.call(...args),
+        toast: { success: vi.fn(), error: vi.fn() },
+        Button: (await import('@/components/ui/Button.vue')).default,
       }),
       cajaAbierta: () => ({
         call: async (method, args) => {
@@ -179,6 +188,72 @@ vi.mock('@/components/ui', async (importOriginal) =>
                     ])
                   : null,
           },
+        }
+      },
+      efectivoPagina: async () => {
+        const { h } = await import('vue')
+        const { chipClass } = await import('@/components/ui/chipClass')
+        return {
+          // The bar: its title and count, the docked search field and the
+          // header's own actions.
+          AppBar: {
+            props: ['title', 'count', 'search'],
+            emits: ['update:search'],
+            setup:
+              (p, { slots, emit }) =>
+              () =>
+                h('header', [
+                  h('h1', { 'data-title': '' }, [
+                    p.title,
+                    p.count ? ` ${p.count}` : '',
+                  ]),
+                  h('input', {
+                    'data-appbar-search': '',
+                    value: p.search,
+                    onInput: (e) => emit('update:search', e.target.value),
+                  }),
+                  slots.actions?.(),
+                ]),
+          },
+          BottomSheet: {
+            props: ['open', 'title'],
+            setup:
+              (p, { slots }) =>
+              () =>
+                p.open
+                  ? h('div', { 'data-sheet': p.title }, [
+                      slots.default?.(),
+                      slots.actions?.(),
+                    ])
+                  : null,
+          },
+          EmptyState: {
+            props: ['title'],
+            setup: (p) => () => h('div', { 'data-empty': '' }, p.title),
+          },
+          Fab: {
+            props: ['label'],
+            emits: ['click'],
+            setup:
+              (p, { emit }) =>
+              () =>
+                h(
+                  'button',
+                  { 'data-fab': '', onClick: () => emit('click') },
+                  p.label,
+                ),
+          },
+          Button: (await import('@/components/ui/Button.vue')).default,
+          ExpandTransition: (
+            await import('@/components/ui/ExpandTransition.vue')
+          ).default,
+          Field: (await import('@/components/ui/Field.vue')).default,
+          FilterChips: (await import('@/components/ui/FilterChips.vue'))
+            .default,
+          ListGroup: (await import('@/components/ui/ListGroup.vue')).default,
+          ListRow: (await import('@/components/ui/ListRow.vue')).default,
+          StatusChip: (await import('@/components/ui/StatusChip.vue')).default,
+          chipClass,
         }
       },
       colchon: async () => {
@@ -327,6 +402,24 @@ vi.mock('vue-router', async (importOriginal) =>
         useRoute: () => ({ query: state3.query }),
         useRouter: () => ({ replace: state3.replace }),
       }),
+      efectivoPagina: async () => {
+        const { h } = await import('vue')
+        return {
+          RouterLink: {
+            props: ['to'],
+            setup:
+              (p, { slots, attrs }) =>
+              () =>
+                h(
+                  'a',
+                  { ...attrs, 'data-to': JSON.stringify(p.to) },
+                  slots.default?.(),
+                ),
+          },
+          useRoute: () => state4.route,
+          useRouter: () => ({ replace: state4.replace, push: vi.fn() }),
+        }
+      },
     },
     importOriginal,
   ),
@@ -336,6 +429,17 @@ const state3 = vi.hoisted(() => ({
   call: vi.fn(),
   replace: vi.fn(),
   query: {},
+}))
+
+const state4 = vi.hoisted(() => ({
+  call: vi.fn(),
+  replace: vi.fn(),
+  route: { query: {}, params: {} },
+}))
+
+// The pages here read live changes through liveHub; a spec reloads by hand.
+vi.mock('@/composables/liveList', () => ({
+  useLiveList: () => ({ fresh: { value: new Set() }, mark: () => {} }),
 }))
 
 describe('efectivo', async () => {
@@ -866,7 +970,7 @@ describe('efectivo', async () => {
       ...over,
     })
 
-    it('splits the safe by where its money sits, in the order it moves', () => {
+    it('splits the safe by where its money sits, each part opening its bag chip', () => {
       const map = cashMap([safe()])
       expect(map.label).toBe('En Caja fuerte centro')
       expect(map.balance).toBe(10000)
@@ -874,8 +978,8 @@ describe('efectivo', async () => {
         map.parts.map((p) => [p.label, p.amount, p.count, p.view]),
       ).toEqual([
         ['Suelto', 2600, null, undefined],
-        ['Por verificar', 3711.5, 2, 'sealed'],
-        ['Listas', 3688.5, 1, 'sealed'],
+        ['Por verificar', 3711.5, 2, 'unverified'],
+        ['Listas', 3688.5, 1, 'ready'],
         ['En camino', 3100, 1, 'transit'],
       ])
     })
@@ -1591,8 +1695,519 @@ describe('efectivoCashMap', () => {
       expect(picked).toHaveBeenCalledOnce()
       expect(picked.mock.calls[0][0]).toMatchObject({
         key: 'Available',
-        view: 'sealed',
+        view: 'ready',
       })
+    })
+  })
+})
+
+// Efectivo's home, its bags and cajas pages, mounted: what the safe's keeper
+// reads first, the search, the chips and where each create or step sits.
+describe('efectivoPagina', () => {
+  beforeAll(() => useStubs('efectivoPagina'))
+
+  const people = { 'teresa@x': 'Teresa Ruiz', 'jenni@x': 'Jenni Corona' }
+
+  const shift = (cashier, closing) => ({
+    cashier,
+    closing,
+    opened: '2026-12-18 09:00:00',
+    closed: '2026-12-18 15:00:00',
+    sales: 4,
+  })
+
+  const bag = (name, seal, state, amount, cashier) => ({
+    name,
+    seal,
+    state,
+    amount,
+    purpose: 'Takings',
+    prepared_by: cashier,
+    shift: shift(cashier, `CL-${name}`),
+    holder: { kind: 'safe', user: 'karla@x' },
+  })
+
+  const safe = (over = {}) => ({
+    safe: 'SAFE-1',
+    title: 'Caja fuerte centro',
+    store: 'S1',
+    currency: 'MXN',
+    balance: 5000,
+    loose_balance: 3390,
+    in_transit: 0,
+    bags: [
+      bag('BAG-1', 'S-0001', 'Unverified', 910, 'teresa@x'),
+      bag('BAG-2', 'S-0002', 'Available', 200, 'jenni@x'),
+      bag('BAG-3', 'S-0003', 'Unverified', 500, 'jenni@x'),
+      {
+        ...bag('BAG-4', 'S-0099', 'Deposited', 300, 'jenni@x'),
+        holder: { kind: 'bank' },
+      },
+    ],
+    counts: [],
+    transfers: [],
+    requests: [],
+    waiting: [
+      { kind: 'bag', name: 'BAG-1', action: 'verify' },
+      { kind: 'bag', name: 'BAG-3', action: 'verify' },
+      { kind: 'bag', name: 'BAG-2', action: 'dispatch' },
+    ],
+    can: {
+      prepare: true,
+      verify: true,
+      dispatch: true,
+      fund: true,
+      count_safe: true,
+    },
+    ...over,
+  })
+
+  const homeRead = (over = {}) => ({
+    safes: [safe()],
+    authorizations: [],
+    people,
+    user: 'karla@x',
+    cajas: { stores: [] },
+    ...over,
+  })
+
+  let app
+
+  let root
+
+  const page = ref(null)
+
+  /** The phone (412 px) or a desk (1280 px), as the shell's breakpoints read it. */
+  function width(px) {
+    window.innerWidth = px
+    window.dispatchEvent(new Event('resize'))
+  }
+
+  async function mount(component, props = {}) {
+    root = document.createElement('div')
+    document.body.appendChild(root)
+    app = createApp({
+      setup: () => () => h(component, { ...props, ref: page }),
+    })
+    app.mount(root)
+    await vi.waitFor(() =>
+      expect(root.querySelector('[role="status"]')).toBeNull(),
+    )
+    await nextTick()
+  }
+
+  /** What the worker reads, one piece of text after another. */
+  function text(el) {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    const pieces = []
+    while (walker.nextNode()) pieces.push(walker.currentNode.textContent.trim())
+    return pieces.filter(Boolean).join(' ')
+  }
+  const all = (selector) => [...root.querySelectorAll(selector)]
+  const seals = () =>
+    all('[data-efectivo-bags] [data-bag] [data-ui-list-row-title]').map(text)
+  const waitingRows = () => all('[data-efectivo-waiting] li').map(text)
+  const chips = (selector) =>
+    all(`${selector} [data-chip]`).map((chip) => text(chip))
+
+  async function type(value) {
+    const input = root.querySelector('[data-appbar-search]')
+    input.value = value
+    input.dispatchEvent(new Event('input'))
+    await nextTick()
+  }
+
+  beforeEach(() => {
+    localStorage.clear()
+    state4.call.mockReset()
+    state4.replace.mockReset()
+    state4.route = { query: {}, params: {} }
+    width(412)
+  })
+
+  afterEach(() => {
+    app?.unmount()
+    root?.remove()
+    width(1024)
+  })
+
+  describe('Efectivo', () => {
+    it('groups a step that covers several bags into one row that opens them', async () => {
+      state4.call.mockResolvedValue(homeRead())
+      await mount(Efectivo)
+      expect(text(root.querySelector('[data-title]'))).toBe('Efectivo 3')
+      expect(waitingRows()).toEqual([
+        'Contar y verificar 2 bolsas $1,410.00',
+        expect.stringMatching(
+          /^Llevar al banco S-0002 · Corte de Jenni .* \$200\.00$/,
+        ),
+      ])
+      // «Sellar bolsa» is the one filled accent: Te toca's discs are not.
+      expect(
+        root.querySelector('[data-efectivo-waiting] [class*="muelle-accent"]'),
+      ).toBeNull()
+
+      root.querySelector('[data-waiting-kind="bags"] button').click()
+      await nextTick()
+      expect(
+        root
+          .querySelector('[data-efectivo-bolsas-chips] [aria-pressed="true"]')
+          .getAttribute('data-chip'),
+      ).toBe('unverified')
+      expect(seals()).toEqual(['S-0001', 'S-0003'])
+    })
+
+    it('shows the bags as chips with no empty state, the ended ones folded at the foot', async () => {
+      state4.call.mockResolvedValue(homeRead())
+      await mount(Efectivo)
+      expect(chips('[data-efectivo-vistas]')).toEqual([
+        'Todo',
+        'Te toca 3',
+        'Bolsas',
+      ])
+      expect(chips('[data-efectivo-bolsas-chips]')).toEqual([
+        'Todas',
+        'Por verificar 2',
+        'Listas 1',
+      ])
+      // States mix under «Todas»: the bag still to verify says so.
+      expect(seals()).toEqual(['S-0001', 'S-0002', 'S-0003'])
+      expect(text(root.querySelector('[data-bag="BAG-1"]'))).toContain(
+        'Falta verificar',
+      )
+      expect(text(root.querySelector('[data-bag="BAG-2"]'))).not.toContain(
+        'Falta verificar',
+      )
+
+      const fold = root.querySelector('[data-efectivo-terminadas]')
+      expect(text(fold)).toBe('Terminadas 1')
+      expect(fold.getAttribute('aria-expanded')).toBe('false')
+      fold.click()
+      await nextTick()
+      expect(text(root.querySelector('#efectivo-terminadas'))).toContain(
+        'S-0099',
+      )
+      expect(text(root.querySelector('#efectivo-terminadas'))).toContain(
+        'Depositada',
+      )
+
+      // One state left: its chip would repeat «Todas», so no chip row.
+      app.unmount()
+      root.remove()
+      state4.call.mockResolvedValue(
+        homeRead({
+          safes: [
+            safe({ bags: safe().bags.filter((b) => b.name !== 'BAG-2') }),
+          ],
+        }),
+      )
+      await mount(Efectivo)
+      expect(root.querySelector('[data-efectivo-bolsas-chips]')).toBeNull()
+      expect(text(root.querySelector('[data-bag="BAG-1"]'))).not.toContain(
+        'Falta verificar',
+      )
+    })
+
+    it('finds a bag by its seal or a cashier, and shows only what matches', async () => {
+      state4.call.mockResolvedValue(homeRead())
+      await mount(Efectivo)
+      await type('S-0002')
+      expect(seals()).toEqual(['S-0002'])
+      expect(root.querySelector('[data-efectivo-hero]')).toBeNull()
+      expect(root.querySelector('[data-efectivo-vistas]')).toBeNull()
+      expect(root.querySelector('[data-efectivo-waiting]')).toBeNull()
+
+      await type('Teresa')
+      expect(seals()).toEqual(['S-0001'])
+
+      // The search crosses the chips and the bags whose road ended.
+      await type('0099')
+      expect(seals()).toEqual(['S-0099'])
+
+      await type('910')
+      expect(seals()).toEqual(['S-0001'])
+
+      await type('zzqx')
+      expect(seals()).toEqual([])
+      expect(text(root.querySelector('[data-efectivo-sin-resultado]'))).toBe(
+        'Ninguna bolsa con «zzqx»',
+      )
+
+      await type('')
+      expect(root.querySelector('[data-efectivo-hero]')).not.toBeNull()
+      expect(waitingRows()).toHaveLength(2)
+    })
+
+    it('lists several safes as rows that scope the page; one safe keeps its actions in the cash card', async () => {
+      state4.call.mockResolvedValue(
+        homeRead({
+          safes: [
+            safe(),
+            safe({
+              safe: 'SAFE-2',
+              title: 'Caja fuerte norte',
+              bags: [bag('BAG-5', 'S-0005', 'Available', 100, 'jenni@x')],
+              waiting: [],
+            }),
+          ],
+        }),
+      )
+      await mount(Efectivo)
+      const rows = all('[data-safe]')
+      expect(rows.map(text)).toEqual([
+        'Caja fuerte centro 3 bolsas selladas $5,000.00',
+        'Caja fuerte norte 1 bolsa sellada $5,000.00',
+      ])
+      expect(
+        root.querySelector('[data-safe] [data-efectivo-action]'),
+      ).toBeNull()
+      rows[1].querySelector('button').click()
+      expect(state4.replace).toHaveBeenCalledWith({
+        query: { caja: 'SAFE-2' },
+      })
+
+      app.unmount()
+      root.remove()
+      state4.route = { query: { caja: 'SAFE-2' }, params: {} }
+      await mount(Efectivo)
+      expect(root.querySelector('[data-safe]')).toBeNull()
+      expect(
+        all('[data-efectivo-acciones] [data-efectivo-action]').map(text),
+      ).toEqual(['Ingresar', 'Contar'])
+    })
+
+    it('keeps the screen when a reload fails, says why and retries', async () => {
+      state4.call.mockResolvedValue(homeRead())
+      await mount(Efectivo)
+      state4.call.mockRejectedValueOnce(
+        Object.assign(new Error('call'), { messages: ['Sin conexión'] }),
+      )
+      await page.value.reload()
+      await nextTick()
+      const line = root.querySelector('[data-efectivo-reload-error]')
+      expect(text(line)).toBe('Sin conexión Reintentar')
+      expect(waitingRows()).toHaveLength(2)
+
+      line.querySelector('button').click()
+      await vi.waitFor(() =>
+        expect(root.querySelector('[data-efectivo-reload-error]')).toBeNull(),
+      )
+    })
+
+    it('creates from the header on a desk and from the docked action on a phone', async () => {
+      state4.call.mockResolvedValue(homeRead())
+      await mount(Efectivo)
+      expect(root.querySelector('[data-fab]')).not.toBeNull()
+      expect(root.querySelector('[data-efectivo-sellar]')).toBeNull()
+
+      width(1280)
+      await nextTick()
+      expect(root.querySelector('[data-fab]')).toBeNull()
+      expect(text(root.querySelector('[data-efectivo-sellar]'))).toBe(
+        'Sellar bolsa',
+      )
+    })
+
+    it('marks a chosen bag on the secondary container, never the accent', async () => {
+      state4.call.mockResolvedValue(homeRead())
+      await mount(Efectivo)
+      // A long press starts choosing with that bag.
+      vi.useFakeTimers()
+      try {
+        root
+          .querySelector('[data-bag="BAG-1"]')
+          .dispatchEvent(
+            new MouseEvent('pointerdown', { button: 0, bubbles: true }),
+          )
+        await vi.advanceTimersByTimeAsync(500)
+      } finally {
+        vi.useRealTimers()
+      }
+      await nextTick()
+      const check = root.querySelector(
+        '[data-bag="BAG-1"] [data-efectivo-check]',
+      )
+      expect(check.className).toContain('muelle-secondary-container')
+      expect(check.className).not.toContain('surface-gray-10')
+      expect(text(root.querySelector('[data-efectivo-bulk]'))).toContain(
+        '1 bolsa',
+      )
+    })
+  })
+
+  describe('Bolsa', () => {
+    const read = {
+      bag: bag('BAG-1', 'S-0001', 'Unverified', 910, 'teresa@x'),
+      safe: safe(),
+      people,
+      counts: [],
+      events: [],
+      me: 'karla@x',
+    }
+
+    it('puts the next step in the hero on a desk and docks it on a phone', async () => {
+      state4.call.mockImplementation(async (method) =>
+        method.endsWith('.bag') ? read : { photos: [], can_upload: false },
+      )
+      await mount(EfectivoBolsa, { name: 'BAG-1' })
+      expect(text(root.querySelector('[data-fab]'))).toBe('Contar y verificar')
+      expect(
+        root.querySelector('[data-efectivo-bolsa-hero] [data-efectivo-next]'),
+      ).toBeNull()
+
+      width(1280)
+      await nextTick()
+      expect(root.querySelector('[data-fab]')).toBeNull()
+      expect(
+        text(
+          root.querySelector('[data-efectivo-bolsa-hero] [data-efectivo-next]'),
+        ),
+      ).toBe('Contar y verificar')
+    })
+  })
+
+  describe('Cajas', () => {
+    const stores = {
+      stores: [
+        {
+          name: 'S1',
+          store_name: 'Centro',
+          status: 'Active',
+          registers: 2,
+          can_configure: false,
+        },
+      ],
+      can_create_in: [],
+    }
+    const registers = {
+      registers: [
+        { name: 'REG-1', label: 'Caja 1', lifecycle: 'Ready' },
+        { name: 'REG-2', label: 'Caja 2', lifecycle: 'Draft' },
+      ],
+      summary: { total: 2, attention: 1, open: 0, setup: 1 },
+    }
+
+    it('filters by chips with «Todas» first and none at zero; a failed search keeps the list', async () => {
+      state4.call.mockImplementation(async (method, args) => {
+        if (method.endsWith('list_stores')) return stores
+        if (args.search)
+          throw Object.assign(new Error('call'), { messages: ['Sin conexión'] })
+        return registers
+      })
+      await mount(EfectivoCajas)
+      expect(chips('[data-efectivo-cajas-chips]')).toEqual([
+        'Todas 2',
+        'Por atender 1',
+        'Por configurar 1',
+      ])
+      root.querySelector('[data-chip="attention"]').click()
+      await vi.waitFor(() =>
+        expect(state4.call).toHaveBeenLastCalledWith(
+          expect.stringMatching(/list_registers$/),
+          expect.objectContaining({ filter: 'attention' }),
+        ),
+      )
+
+      await type('caja 9')
+      await vi.waitFor(() =>
+        expect(text(root.querySelector('[data-efectivo-cajas-error]'))).toBe(
+          'Sin conexión Reintentar',
+        ),
+      )
+      expect(all('[data-caja]')).toHaveLength(2)
+    })
+  })
+})
+
+// Efectivo's home rows (components/efectivo/home.js), pure.
+describe('efectivoInicio', () => {
+  const safe = {
+    safe: 'SAFE-1',
+    currency: 'MXN',
+    bags: [
+      { name: 'B1', seal: 'S-1', state: 'Unverified', amount: 100 },
+      { name: 'B2', seal: 'S-2', state: 'Unverified', amount: 50.25 },
+      { name: 'B3', seal: 'S-3', state: 'Available', amount: 70 },
+    ],
+    counts: [],
+    requests: [
+      {
+        name: 'R1',
+        register_label: 'Caja 2',
+        requested_by: 'jenni@x',
+        amount_minor: '50000',
+      },
+    ],
+    transfers: [],
+    waiting: [
+      { kind: 'bag', name: 'B1', action: 'verify' },
+      { kind: 'request', name: 'R1' },
+      { kind: 'bag', name: 'B2', action: 'verify' },
+      { kind: 'bag', name: 'B3', action: 'dispatch' },
+    ],
+  }
+
+  describe('Te toca', () => {
+    it('keeps one row per step and groups the bags of one step where the first stood', () => {
+      const rows = home.waitingRows([safe], { people: { 'jenni@x': 'Jenni' } })
+      expect(rows.map((r) => r.kind)).toEqual(['bag', 'request', 'bag', 'bag'])
+      const grouped = home.groupWaiting(rows)
+      expect(
+        grouped.map((r) => [r.kind, r.title, r.subtitle, r.amount]),
+      ).toEqual([
+        ['bags', 'Contar y verificar', '2 bolsas', '$150.25'],
+        ['request', 'Cambio para Caja 2', 'Lo pide Jenni', '$500.00'],
+        ['bag', 'Llevar al banco', 'S-3 · verificada', '$70.00'],
+      ])
+      expect(grouped[0]).toMatchObject({ chip: 'unverified', count: 2 })
+    })
+
+    it('reads an authorization in the currency of the safe it names', () => {
+      const usd = { ...safe, safe: 'SAFE-USD', currency: 'USD', waiting: [] }
+      const [row] = home.waitingRows([{ ...safe, waiting: [] }, usd], {
+        authorizations: [
+          {
+            name: 'A1',
+            event: 'cancel',
+            document_name: 'PE-1',
+            requested_by: 'jenni@x',
+            amount_minor: '1250',
+            legs: [{ account: 'Caja USD', safe: 'SAFE-USD' }],
+          },
+        ],
+      })
+      expect(row.currency).toBe('USD')
+      expect(row.amount).toContain('12.50')
+      expect(row.amount).not.toBe('$12.50')
+    })
+  })
+
+  describe('bags', () => {
+    it('offers «Todas» and the states that hold bags, and says which chip a part opens', () => {
+      expect(home.bagChips(safe.bags)).toEqual([
+        { value: '', label: 'Todas' },
+        { value: 'unverified', label: 'Por verificar', count: 2 },
+        { value: 'ready', label: 'Listas', count: 1 },
+      ])
+      expect(home.chipOfState('In Transit')).toBe('transit')
+      expect(home.chipStates('')).toEqual(home.OPEN_STATES)
+    })
+
+    it('matches a seal, a person or an amount, never the other way round', () => {
+      const b = {
+        seal: 'QA-0048',
+        amount: 910,
+        currency: 'MXN',
+        state: 'Unverified',
+        prepared_by: 'teresa@x',
+        shift: { cashier: 'teresa@x' },
+      }
+      const people = { 'teresa@x': 'Teresa Ruiz' }
+      expect(home.bagMatches(b, '0048', people)).toBe(true)
+      expect(home.bagMatches(b, 'teresa', people)).toBe(true)
+      expect(home.bagMatches(b, '$910', people)).toBe(true)
+      expect(home.bagMatches(b, 'jenni', people)).toBe(false)
+      expect(home.bagMatches(b, '', people)).toBe(true)
     })
   })
 })

@@ -10,7 +10,7 @@
     <AppBar
       title="Efectivo"
       context="Dinero"
-      :count="waitingRows.length + tripCards.length || undefined"
+      :count="waitingTotal || undefined"
       :scopes="safeScopes"
       :scope="scope"
       scope-title="Caja fuerte"
@@ -28,7 +28,20 @@
       @start-select="selecting = true"
       @select-all="selectShown"
       @clear-selection="clearSelection"
-    />
+    >
+      <!-- A desk creates from the header; the phone docks it in the bar. -->
+      <template v-if="isWide && sealable.length" #actions>
+        <Button
+          variant="solid"
+          size="lg"
+          class="mr-2"
+          icon-left="lucide-package-plus"
+          label="Sellar bolsa"
+          data-efectivo-sellar
+          @click="startSeal"
+        />
+      </template>
+    </AppBar>
 
     <div class="mx-auto w-full max-w-3xl flex-1 lg:max-w-6xl">
       <div
@@ -53,6 +66,16 @@
         />
       </div>
       <template v-else>
+        <!-- A reload that failed keeps the screen and says so. -->
+        <div
+          v-if="reloadError"
+          role="alert"
+          class="mx-4 mt-2 flex items-center gap-3 rounded-6 bg-surface-red-1 py-2 pl-4 pr-2 text-sm text-ink-red-7"
+          data-efectivo-reload-error
+        >
+          <p class="min-w-0 flex-1">{{ reloadError }}</p>
+          <Button label="Reintentar" @click="load()" />
+        </div>
         <EmptyState
           v-if="!safes.length && !stores.length"
           class="py-10"
@@ -60,31 +83,24 @@
           title="Sin cajas fuertes a tu cargo"
           message="Cuando el encargado te dé acceso a la caja fuerte de tu tienda, aquí ves sus bolsas y lo que te toca."
         />
+        <EmptyState
+          v-else-if="searching && !shownWaiting.length && !foundBags.length"
+          class="py-10"
+          state="empty"
+          :title="`Ninguna bolsa con «${search.trim()}»`"
+          data-efectivo-sin-resultado
+        />
 
         <!-- The page's views instead of a heading per block: everything, or
-             one kind of work. -->
-        <div
-          v-if="views.length > 2"
-          class="flex flex-wrap gap-x-2 px-4 pt-1"
-          role="group"
-          aria-label="Ver"
+             one kind of work. A search shows only what it found. -->
+        <FilterChips
+          v-if="!searching && views.length > 2"
+          v-model="view"
+          :chips="views"
+          label="Ver"
+          class="pt-1"
           data-efectivo-vistas
-        >
-          <button
-            v-for="v in views"
-            :key="v.value"
-            type="button"
-            :class="chipClass(view === v.value)"
-            :aria-pressed="view === v.value"
-            :data-vista="v.value"
-            @click="view = v.value"
-          >
-            {{ v.label }}
-            <span v-if="v.count" class="tabular-nums font-normal">{{
-              v.count
-            }}</span>
-          </button>
-        </div>
+        />
 
         <!-- Phone: one column in the order below (order-N). Desk: the cash and
              the safes on the left, the work (Te toca, bags, traslados) on the right. -->
@@ -93,69 +109,90 @@
         >
           <div class="contents lg:block">
             <!-- Hero: the cash this worker answers for and where it sits. -->
-            <div v-if="cash" class="order-1">
+            <div v-if="cash && !searching" class="order-1">
               <CashMap :map="cash" @pick="pickPart" />
               <div
                 v-if="actionsInCard"
                 class="mx-4 mt-2 flex flex-wrap gap-2"
                 data-efectivo-acciones
               >
-                <SafeActions :of="visibleSafes[0]" />
+                <Button
+                  v-for="a in safeActions(visibleSafes[0])"
+                  :key="a.key"
+                  size="lg"
+                  :icon-left="a.icon"
+                  :label="a.label"
+                  :data-efectivo-action="a.key"
+                  @click="a.run()"
+                />
               </div>
             </div>
             <p
-              v-else-if="safes.length"
+              v-else-if="safes.length && !searching"
               class="order-1 mx-4 mt-2 rounded-8 bg-surface-gray-1 p-4 text-sm text-ink-gray-7"
             >
               Los saldos de la caja fuerte los ve quien la cuida. Aquí ves tus
               bolsas y quién las tiene.
             </p>
 
-            <!-- The safes: balance and the island of what the safe itself needs. -->
+            <!-- The safes: several are plain rows, a tap scopes the page to one
+                 (its cash card then carries its actions); a single safe with no
+                 card keeps its actions under its row. -->
             <section
-              v-if="
-                see('cajas') &&
-                !actionsInCard &&
-                (visibleSafes.length > 1 ||
-                  (visibleSafes[0] &&
-                    (visibleSafes[0].can.count_safe ||
-                      visibleSafes[0].can.fund ||
-                      configurable(visibleSafes[0]))))
-              "
+              v-if="!searching && see('cajas') && safesShown"
               class="order-3 mt-4"
               aria-label="Cajas fuertes"
             >
               <ListGroup tag="ul" class="mx-4">
-                <li
-                  v-for="safe in visibleSafes"
-                  :key="safe.safe"
-                  class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3"
-                  :data-safe="safe.safe"
-                >
-                  <span
-                    class="lucide-vault size-6 flex-none text-ink-gray-6"
-                    aria-hidden="true"
-                  />
-                  <div class="min-w-24 flex-1">
-                    <p class="truncate text-base font-medium text-ink-gray-9">
-                      {{ safe.title }}
-                    </p>
-                    <p class="truncate text-sm text-ink-gray-6">
-                      {{ safeLine(safe) }}
-                    </p>
-                  </div>
-                  <span
-                    v-if="safe.balance !== null"
-                    class="num text-base font-semibold text-ink-gray-9"
-                    >{{ money(safe.balance, safe.currency) }}</span
+                <template v-if="visibleSafes.length > 1">
+                  <li
+                    v-for="safe in visibleSafes"
+                    :key="safe.safe"
+                    :data-safe="safe.safe"
                   >
-                  <div
-                    v-if="
-                      safe.can.count_safe || safe.can.fund || configurable(safe)
-                    "
-                    class="flex w-full flex-wrap gap-2"
+                    <ListRow
+                      :title="safe.title"
+                      :subtitle="safeLine(safe)"
+                      icon="lucide-vault"
+                      @click="pickScope(safe.safe)"
+                    >
+                      <template v-if="known(safe.balance)" #trailing>
+                        <span
+                          class="num text-base font-semibold text-ink-gray-9"
+                          >{{ money(safe.balance, safe.currency) }}</span
+                        >
+                      </template>
+                    </ListRow>
+                  </li>
+                </template>
+                <li v-else class="pb-3" :data-safe="visibleSafes[0].safe">
+                  <ListRow
+                    :title="visibleSafes[0].title"
+                    :subtitle="safeLine(visibleSafes[0])"
+                    icon="lucide-vault"
                   >
-                    <SafeActions :of="safe" />
+                    <template v-if="known(visibleSafes[0].balance)" #trailing>
+                      <span
+                        class="num text-base font-semibold text-ink-gray-9"
+                        >{{
+                          money(
+                            visibleSafes[0].balance,
+                            visibleSafes[0].currency,
+                          )
+                        }}</span
+                      >
+                    </template>
+                  </ListRow>
+                  <div class="flex flex-wrap gap-2 px-4" data-efectivo-acciones>
+                    <Button
+                      v-for="a in safeActions(visibleSafes[0])"
+                      :key="a.key"
+                      size="lg"
+                      :icon-left="a.icon"
+                      :label="a.label"
+                      :data-efectivo-action="a.key"
+                      @click="a.run()"
+                    />
                   </div>
                 </li>
               </ListGroup>
@@ -163,7 +200,7 @@
 
             <!-- Cajas: each store's registers, managed on their own page. -->
             <section
-              v-if="stores.length && see('cajas')"
+              v-if="!searching && stores.length && see('cajas')"
               class="order-4 mt-4"
               aria-label="Cajas"
               data-efectivo-cajas
@@ -193,7 +230,7 @@
 
             <!-- Arqueos: recent safe counts and every count still waiting for review. -->
             <section
-              v-if="arqueos.length && see('arqueos')"
+              v-if="!searching && arqueos.length && see('arqueos')"
               class="order-7 mt-4"
               aria-label="Arqueos"
             >
@@ -201,7 +238,9 @@
                 <li v-for="c in arqueos" :key="c.name">
                   <ListRow
                     :title="countTitle(c)"
-                    :subtitle="countLine(c, c._safe, { difference: false })"
+                    :subtitle="
+                      countLine(c, c._safe, people, { difference: false })
+                    "
                     :subtitle-lines="2"
                     :subtitle-tone="c.state === 'Exception' ? 'danger' : ''"
                     icon="lucide-calculator"
@@ -215,27 +254,20 @@
                         c.state === 'Exception' &&
                         c._safe.can.review &&
                         open(
-                          reviewCount(
-                            c,
-                            c._safe,
-                            people,
-                            countSource(c, c._safe),
-                          ),
+                          reviewCount(c, c._safe, people, sourceOf(c, c._safe)),
                         )
                     "
                   >
                     <template #trailing>
-                      <div class="flex flex-col items-end">
-                        <span
-                          class="num text-base font-semibold text-ink-gray-9"
-                          >{{ money(c.amount, c._safe.currency) }}</span
-                        >
-                        <span
-                          v-if="c.state === 'Exception' && c.difference"
-                          class="num text-sm text-ink-red-7"
-                          >{{ signed(c.difference, c._safe.currency) }}</span
-                        >
-                      </div>
+                      <span
+                        class="num text-base font-semibold text-ink-gray-9"
+                        >{{ money(c.amount, c._safe.currency) }}</span
+                      >
+                      <span
+                        v-if="c.state === 'Exception' && c.difference"
+                        class="num text-sm text-ink-red-7"
+                        >{{ signed(c.difference, c._safe.currency) }}</span
+                      >
                     </template>
                   </ListRow>
                 </li>
@@ -247,7 +279,7 @@
             <!-- The bank trip and its slips: before the cash on a phone, first
                  in the work column on a desk. -->
             <div
-              v-if="tripCards.length && see('te-toca')"
+              v-if="!searching && tripCards.length && see('te-toca')"
               class="order-0 mx-4 mt-2 space-y-3"
               data-efectivo-viajes
             >
@@ -258,9 +290,10 @@
                 @done="tripDone"
               />
             </div>
-            <!-- Te toca: this worker's next steps, oldest first. -->
+            <!-- Te toca: this worker's next steps, oldest first; a step that
+                 covers several bags is one row that opens them. -->
             <section
-              v-if="waitingRows.length && see('te-toca')"
+              v-if="shownWaiting.length && see('te-toca')"
               class="order-2 mt-4 lg:mt-2"
               aria-label="Te toca"
               data-efectivo-waiting
@@ -271,6 +304,7 @@
                   :key="row.key"
                   class="flex items-center"
                   :data-waiting="row.action"
+                  :data-waiting-kind="row.kind"
                 >
                   <ListRow
                     class="min-w-0 flex-1"
@@ -279,14 +313,12 @@
                     :subtitle-lines="2"
                     :subtitle-tone="row.urgent ? 'danger' : ''"
                     :to="row.to"
-                    @click="row.open && row.open()"
+                    @click="tapWaiting(row)"
                   >
                     <template #leading>
-                      <!-- this worker's step: the lit disc -->
                       <span
-                        class="grid size-10 flex-none place-items-center rounded-full bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
+                        class="grid size-10 flex-none place-items-center rounded-full bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]"
                         aria-hidden="true"
-                        data-efectivo-lit
                       >
                         <span :class="[row.icon, 'size-5']" />
                       </span>
@@ -299,45 +331,51 @@
                     </template>
                   </ListRow>
                   <button
-                    v-if="row.decline"
+                    v-if="row.kind === 'request'"
                     type="button"
                     class="press mr-3 grid size-10 flex-none place-items-center rounded-full bg-surface-gray-2 text-ink-gray-7"
                     aria-label="No dar el cambio"
                     title="No dar el cambio"
-                    @click="row.decline()"
+                    @click="open(declineChange(row.request, row.safe, people))"
                   >
                     <span class="lucide-x size-5" aria-hidden="true" />
                   </button>
                 </li>
               </ListGroup>
               <button
-                v-if="waitingRows.length > shownWaiting.length"
+                v-if="!searching && waitingGrouped.length > shownWaiting.length"
                 type="button"
                 class="press mx-4 mt-1 inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-medium text-ink-gray-8"
                 data-efectivo-more
                 @click="allWaiting = true"
               >
-                Ver los {{ waitingRows.length }}
+                Ver los {{ waitingGrouped.length }}
                 <span class="lucide-chevron-down size-4" aria-hidden="true" />
               </button>
             </section>
 
-            <!-- Bags by state. A long press on one starts choosing several. -->
+            <!-- Bags: chips by state, the ended ones folded at the foot; a
+                 search lists every bag it found. A long press on one starts
+                 choosing several. -->
             <section
-              v-if="allBags.length && see('bolsas')"
+              v-if="
+                allBags.length &&
+                see('bolsas') &&
+                (!searching || foundBags.length)
+              "
               ref="bagsSection"
               class="order-5 mt-4 scroll-mt-16"
               aria-label="Bolsas"
               data-efectivo-bags
             >
-              <div class="px-4 pb-2">
-                <Segmented
-                  v-model="bagView"
-                  label="Bolsas"
-                  fit="content"
-                  :options="bagViews"
-                />
-              </div>
+              <FilterChips
+                v-if="!searching && bagChipRow.length > 2"
+                v-model="bagView"
+                :chips="bagChipRow"
+                label="Bolsas"
+                class="pb-2"
+                data-efectivo-bolsas-chips
+              />
               <p
                 v-if="selecting && otherSafe"
                 class="px-4 pb-2 text-sm text-ink-gray-6"
@@ -346,18 +384,18 @@
                 fuerte se manejan aparte.
               </p>
               <TransitionGroup
-                :key="bagView"
+                v-if="listedBags.length"
+                :key="searching ? 'buscar' : chipOn"
                 tag="ul"
                 name="ef-row"
                 class="relative mx-4 flex flex-col gap-0.5 overflow-hidden rounded-7 [&>*]:bg-[var(--muelle-surface-container-low)]"
                 data-ui-list-group
               >
-                <li
-                  v-for="bag in shownBags"
+                <BagRow
+                  v-for="bag in listedBags"
                   :key="bag.name"
-                  class="select-none [-webkit-touch-callout:none]"
-                  :class="flash === bag.state ? 'ef-flash' : ''"
-                  :data-bag="bag.name"
+                  v-bind="rowOf(bag, mixed)"
+                  @toggle="toggle(bag)"
                   @pointerdown="pressStart($event, bag)"
                   @pointermove="pressMove"
                   @pointerup="pressEnd"
@@ -365,86 +403,65 @@
                   @pointerleave="pressEnd"
                   @click.capture="afterLongPress"
                   @contextmenu="pressMenu"
-                >
-                  <ListRow
-                    :title="bag.seal"
-                    :subtitle="bagLine(bag)"
-                    :subtitle-lines="2"
-                    :subtitle-tone="bag.state === 'Disputed' ? 'danger' : ''"
-                    :to="
-                      selecting
-                        ? null
-                        : { name: 'EfectivoBolsa', params: { name: bag.name } }
-                    "
-                    :selected="selected.has(bag.name)"
-                    :aria-pressed="
-                      selecting ? selected.has(bag.name) : undefined
-                    "
-                    :disabled="selecting && !pickable(bag)"
-                    :class="selecting && !pickable(bag) ? 'opacity-50' : ''"
-                    @click="selecting && toggle(bag)"
-                  >
-                    <template #leading>
-                      <span
-                        class="ef-glyph relative grid size-9 flex-none place-items-center rounded-full"
-                        :class="
-                          selecting && selected.has(bag.name)
-                            ? 'bg-surface-gray-10 text-ink-base'
-                            : 'bg-surface-gray-2 text-ink-gray-7'
-                        "
-                        aria-hidden="true"
-                        :data-efectivo-check="selecting || undefined"
-                      >
-                        <Transition name="ef-pop">
-                          <span
-                            v-if="selecting && selected.has(bag.name)"
-                            class="lucide-check absolute size-5"
-                          />
-                          <span
-                            v-else-if="!selecting"
-                            class="lucide-banknote absolute size-5"
-                          />
-                        </Transition>
-                        <span
-                          v-if="!selecting"
-                          class="ef-dot absolute -bottom-0.5 -right-0.5 size-3 rounded-full"
-                          :class="stateDot(bag.state)"
-                          :data-state-dot="bag.state"
-                        />
-                      </span>
-                    </template>
-                    <template #trailing>
-                      <div class="flex flex-col items-end gap-1">
-                        <span
-                          class="num text-base font-semibold text-ink-gray-9"
-                          >{{ money(bag.amount, bag.currency) }}</span
-                        >
-                        <StatusChip
-                          v-if="bag.state === 'Unverified'"
-                          label="Falta verificar"
-                          tone="warning"
-                        />
-                        <StatusChip
-                          v-else-if="bagView === 'done'"
-                          :label="bagState(bag.state).label"
-                          tone="neutral"
-                        />
-                      </div>
-                    </template>
-                  </ListRow>
-                </li>
+                />
               </TransitionGroup>
               <p
-                v-if="!shownBags.length"
+                v-else-if="!searching"
                 class="px-4 py-3 text-sm text-ink-gray-6"
               >
                 {{ emptyBags }}
               </p>
+              <!-- Ended bags fold at the foot (Tasks «Completadas»), opened in place. -->
+              <div
+                v-if="!searching && !chipOn && doneBags.length"
+                class="px-4 pt-2"
+              >
+                <button
+                  type="button"
+                  class="state-layer flex min-h-12 w-full items-center gap-2 rounded-7 px-2 text-left text-base font-medium text-ink-gray-8"
+                  :aria-expanded="String(doneOpen)"
+                  aria-controls="efectivo-terminadas"
+                  data-efectivo-terminadas
+                  @click="doneOpen = !doneOpen"
+                >
+                  <span
+                    class="lucide-chevron-right size-5 flex-none transition-transform duration-150"
+                    :class="doneOpen ? 'rotate-90' : ''"
+                    aria-hidden="true"
+                  />
+                  Terminadas
+                  <span class="num font-normal">{{ doneBags.length }}</span>
+                </button>
+              </div>
+              <ExpandTransition>
+                <TransitionGroup
+                  v-if="!searching && !chipOn && doneOpen && doneBags.length"
+                  id="efectivo-terminadas"
+                  tag="ul"
+                  name="ef-row"
+                  class="relative mx-4 mt-1 flex flex-col gap-0.5 overflow-hidden rounded-7 [&>*]:bg-[var(--muelle-surface-container-low)]"
+                  data-ui-list-group
+                >
+                  <BagRow
+                    v-for="bag in doneBags"
+                    :key="bag.name"
+                    v-bind="rowOf(bag, true)"
+                    @toggle="toggle(bag)"
+                    @pointerdown="pressStart($event, bag)"
+                    @pointermove="pressMove"
+                    @pointerup="pressEnd"
+                    @pointercancel="pressEnd"
+                    @pointerleave="pressEnd"
+                    @click.capture="afterLongPress"
+                    @contextmenu="pressMenu"
+                  />
+                </TransitionGroup>
+              </ExpandTransition>
             </section>
 
             <!-- Traslados between the safe and the cajas. -->
             <section
-              v-if="liveTransfers.length && see('bolsas')"
+              v-if="!searching && liveTransfers.length && see('bolsas')"
               class="order-6 mt-4"
               aria-label="Traslados"
             >
@@ -452,25 +469,14 @@
                 <li v-for="t in liveTransfers" :key="t.name">
                   <ListRow
                     :title="transferTitle(t)"
-                    :subtitle="transferLine(t)"
+                    :subtitle="transferLine(t, people)"
                     icon="lucide-arrow-left-right"
                     @click="transferStep(t)"
                   >
                     <template #trailing>
                       <span
                         class="num text-base font-semibold text-ink-gray-9"
-                        >{{
-                          t.amounts_hidden
-                            ? ''
-                            : money(
-                                fromMinor(
-                                  t.dispatched_minor !== '0'
-                                    ? t.dispatched_minor
-                                    : t.declared_minor,
-                                ),
-                                t.currency,
-                              )
-                        }}</span
+                        >{{ transferAmount(t, t.currency) }}</span
                       >
                     </template>
                   </ListRow>
@@ -533,8 +539,9 @@
       </ul>
     </BottomSheet>
 
+    <!-- The phone docks «Sellar bolsa» in the bar; a desk has it in the header. -->
     <Fab
-      v-if="sealable.length && !selecting"
+      v-if="!isWide && sealable.length && !selecting"
       label="Sellar bolsa"
       icon="lucide-package-plus"
       @click="startSeal"
@@ -571,28 +578,20 @@
   </div>
 </template>
 <script setup>
-import {
-  computed,
-  defineAsyncComponent,
-  defineComponent,
-  h,
-  nextTick,
-  ref,
-  watch,
-} from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Button, toast } from 'frappe-ui'
 import {
   AppBar,
   BottomSheet,
   EmptyState,
+  ExpandTransition,
   Fab,
+  FilterChips,
   ListGroup,
   ListRow,
-  Segmented,
-  StatusChip,
-  chipClass,
 } from '@/components/ui'
+import BagRow from '@/components/efectivo/BagRow.vue'
 import CashMap from '@/components/efectivo/CashMap.vue'
 import StepHost from '@/components/efectivo/StepHost.vue'
 import ViajeCard from '@/components/efectivo/ViajeCard.vue'
@@ -601,23 +600,34 @@ const CajaFuerteSheet = defineAsyncComponent(
 )
 import PowerBulkBar from '@/components/power/PowerBulkBar.vue'
 import {
-  WAITING_LABELS,
-  bagState,
   bagsTotal,
   bagsWord,
   bulkActions,
   cashMap,
   errorText,
-  fromMinor,
-  holderText,
   homeRead,
   money,
   printLabels,
-  shiftLine,
-  shiftSource,
-  stateDot,
-  who,
 } from '@/components/efectivo/efectivo'
+import {
+  DONE_STATES,
+  bagChip,
+  bagChips,
+  bagLine,
+  bagMatches,
+  chipStates,
+  countLine,
+  countSource,
+  countTitle,
+  groupWaiting,
+  rowMatches,
+  safeLine,
+  transferAmount,
+  transferLine,
+  transferTitle,
+  tripCards as buildTripCards,
+  waitingRows,
+} from '@/components/efectivo/home'
 import {
   approveChange,
   authorize,
@@ -641,22 +651,28 @@ import {
   verifyEach,
   verifyTogether,
 } from '@/components/efectivo/steps'
+import { isWide } from '@/composables/breakpoint'
 import { useLiveList } from '@/composables/liveList'
 import { shellBoot } from '@/composables/muelleShell'
 import { useTween } from '@/composables/tween'
 import { createListCache } from '@/utils/listCache'
-import { formatDateTime } from '@/utils/display'
-import { matchTokens, moduleEnabled } from '@/vendor/muelle-shell/contracts'
+import { scrollWithin } from '@/utils/scrollWithin'
+import { moduleEnabled } from '@/vendor/muelle-shell/contracts'
 
 const route = useRoute()
 const router = useRouter()
 const data = ref(null)
 const loadError = ref('')
+const reloadError = ref('')
 const search = ref('')
 const searchOpen = ref(false)
 const step = ref(null)
 const choosing = ref(false)
-const bagView = ref('sealed')
+/** The bag chip that is on: '' is every open bag. */
+const bagView = ref('')
+const doneOpen = ref(false)
+/** A typed search shows only what it found. */
+const searching = computed(() => Boolean(search.value.trim()))
 
 const people = computed(() => data.value?.people || {})
 const safes = computed(() => data.value?.safes || [])
@@ -684,18 +700,69 @@ const visibleSafes = computed(() =>
 function pickScope(value) {
   router.replace({ query: { ...route.query, caja: value || undefined } })
 }
+const known = (n) => n !== null && n !== undefined
 
 const cash = computed(() => cashMap(visibleSafes.value))
+const me = computed(() => data.value?.user)
+
+// Te toca: every step on this worker (the title's count), shown with a step
+// that covers several bags as one row; a search keeps the steps that are not
+// a bag, since the bags it found are listed by their seal below.
+const waiting = computed(() =>
+  waitingRows(visibleSafes.value, {
+    people: people.value,
+    authorizations: data.value?.authorizations || [],
+  }),
+)
+const tripCards = computed(() =>
+  buildTripCards(visibleSafes.value, { people: people.value, me: me.value }),
+)
+const waitingTotal = computed(
+  () => waiting.value.length + tripCards.value.length,
+)
+const waitingGrouped = computed(() =>
+  searching.value
+    ? waiting.value.filter(
+        (row) => row.kind !== 'bag' && rowMatches(row, search.value),
+      )
+    : groupWaiting(waiting.value),
+)
+const allWaiting = ref(false)
+const WAITING_SHOWN = 5
+const shownWaiting = computed(() =>
+  allWaiting.value || searching.value
+    ? waitingGrouped.value
+    : waitingGrouped.value.slice(0, WAITING_SHOWN),
+)
+/** A Te toca row's tap: its bags, its sheet, or (a link) nothing more. */
+function tapWaiting(row) {
+  if (row.kind === 'bags') openBagsOn(row.chip, row.state)
+  else if (row.kind === 'count' && !row.to)
+    open(
+      reviewCount(
+        row.count,
+        row.safe,
+        people.value,
+        sourceOf(row.count, row.safe),
+      ),
+    )
+  else if (row.kind === 'request')
+    open(approveChange(row.request, row.safe, people.value))
+  else if (row.kind === 'transfer')
+    transferStep({ ...row.transfer, _safe: row.safe })
+  else if (row.kind === 'authorization')
+    open(authorize(row.authorization, people.value, row.currency))
+}
 
 // The views: everything, or one kind of work; each chip says how many.
-const view = ref('todo')
+const view = ref('')
 const views = computed(() =>
   [
-    { value: 'todo', label: 'Todo' },
-    waitingRows.value.length + tripCards.value.length && {
+    { value: '', label: 'Todo' },
+    waitingTotal.value && {
       value: 'te-toca',
       label: 'Te toca',
-      count: waitingRows.value.length + tripCards.value.length,
+      count: waitingTotal.value,
     },
     allBags.value.length && { value: 'bolsas', label: 'Bolsas' },
     arqueos.value.length && { value: 'arqueos', label: 'Arqueos' },
@@ -706,98 +773,50 @@ const views = computed(() =>
   ].filter(Boolean),
 )
 const see = (key) =>
-  view.value === 'todo' ||
-  view.value === key ||
-  !views.value.some((v) => v.value === view.value)
+  searching.value
+    ? key === 'te-toca' || key === 'bolsas'
+    : view.value === '' ||
+      view.value === key ||
+      !views.value.some((v) => v.value === view.value)
+
+// The safes' own actions, each with its word: tonal pills.
+function safeActions(safe) {
+  if (!safe) return []
+  return [
+    safe.can.fund && {
+      key: 'fund',
+      label: 'Ingresar',
+      icon: 'lucide-hand-coins',
+      run: () => open(fundSafe(safe)),
+    },
+    safe.can.count_safe && {
+      key: 'count',
+      label: 'Contar',
+      icon: 'lucide-calculator',
+      run: () => open(countSafe(safe)),
+    },
+    configurable(safe) && {
+      key: 'settings',
+      label: 'Ajustes',
+      icon: 'lucide-sliders-horizontal',
+      run: () => openBolsas(safe),
+    },
+  ].filter(Boolean)
+}
 // One safe and its cash on screen: the safe's actions sit in the cash card and
 // its repeated row goes.
-const actionsInCard = computed(() => {
-  const only = visibleSafes.value.length === 1 ? visibleSafes.value[0] : null
-  return Boolean(
-    cash.value &&
-      only &&
-      (only.can.count_safe || only.can.fund || configurable(only)),
-  )
-})
-// A safe's own actions, each with its word: tonal pills.
-const SafeActions = defineComponent({
-  props: { of: { type: Object, required: true } },
-  setup(p) {
-    const pill =
-      'press inline-flex h-10 items-center gap-2 rounded-full bg-[var(--muelle-secondary-container)] px-4 text-sm font-medium text-[var(--muelle-on-secondary-container)]'
-    const glyph = (name) =>
-      h('span', { class: [name, 'size-4'], 'aria-hidden': 'true' })
-    const action = (on, attr, icon, word, run) =>
-      on &&
-      h('button', { type: 'button', class: pill, [attr]: '', onClick: run }, [
-        glyph(icon),
-        word,
-      ])
-    return () =>
-      [
-        action(
-          p.of.can.fund,
-          'data-efectivo-fund',
-          'lucide-hand-coins',
-          'Ingresar',
-          () => open(fundSafe(p.of)),
-        ),
-        action(
-          p.of.can.count_safe,
-          'data-efectivo-contar',
-          'lucide-calculator',
-          'Contar',
-          () => open(countSafe(p.of)),
-        ),
-        action(
-          configurable(p.of),
-          'data-efectivo-bolsas-open',
-          'lucide-sliders-horizontal',
-          'Ajustes',
-          () => openBolsas(p.of),
-        ),
-      ].filter(Boolean)
-  },
-})
-const bagsSection = ref(null)
-/** A part of the cash map opens its bags: the tab, then the list in view. */
-const flash = ref('')
-let flashTimer = 0
-function pickPart(part) {
-  if (view.value !== 'todo') view.value = 'bolsas'
-  bagView.value = part.view
-  // The bags the tile meant light up once (a tab can hold two states).
-  flash.value = part.key
-  clearTimeout(flashTimer)
-  flashTimer = setTimeout(() => (flash.value = ''), 1600)
-  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  nextTick(() =>
-    bagsSection.value?.scrollIntoView({
-      behavior: still ? 'auto' : 'smooth',
-      block: 'start',
-    }),
-  )
-}
-
-function safeLine(safe) {
-  const open = safe.bags.filter((b) =>
-    ['Unverified', 'Available', 'Disputed'].includes(b.state),
-  ).length
-  const transit = safe.bags.filter((b) => b.state === 'In Transit').length
-  const parts = []
-  parts.push(open === 1 ? '1 bolsa sellada' : `${open} bolsas selladas`)
-  if (transit) parts.push(`${transit} rumbo al banco`)
-  // The plan's line: short of change leads, it is the one thing to act on.
-  const plan = safe.bag_plan
-  if (plan?.on) {
-    const short =
-      (plan.change_target || 0) - (plan.change ?? plan.change_target)
-    if (short > 0)
-      parts.unshift(`Faltan ${money(short, safe.currency)} de cambio`)
-    else parts.push('el POS arma las bolsas')
-  }
-  return parts.join(', ')
-}
+const actionsInCard = computed(
+  () =>
+    Boolean(cash.value) &&
+    visibleSafes.value.length === 1 &&
+    safeActions(visibleSafes.value[0]).length > 0,
+)
+const safesShown = computed(
+  () =>
+    !actionsInCard.value &&
+    (visibleSafes.value.length > 1 ||
+      safeActions(visibleSafes.value[0]).length > 0),
+)
 
 const tagged = (key) =>
   visibleSafes.value.flatMap((safe) =>
@@ -808,68 +827,76 @@ const tagged = (key) =>
     })),
   )
 const allBags = computed(() => tagged('bags'))
-const matches = (bag) =>
-  !search.value.trim() ||
-  matchTokens(
-    [
-      bag.seal,
-      who(bag.prepared_by, people.value),
-      who(bag.holder?.user, people.value),
-      String(bag.amount),
-      bagState(bag.state).label,
-      shiftLine(bag.shift, people.value),
-      who(bag.shift?.cashier, people.value),
-    ].join(' '),
-    search.value,
-  )
-const VIEWS = {
-  sealed: ['Unverified', 'Available'],
-  transit: ['In Transit'],
-  diff: ['Disputed'],
-  done: ['Deposited', 'Issued', 'Unpacked', 'Transferred'],
-}
-const bagViews = computed(() => {
-  const count = (v) =>
-    allBags.value.filter((b) => VIEWS[v].includes(b.state)).length
-  return [
-    { value: 'sealed', label: 'Selladas', count: count('sealed') },
-    { value: 'transit', label: 'En camino', count: count('transit') },
-    { value: 'diff', label: 'Con diferencia', count: count('diff') },
-    { value: 'done', label: 'Terminadas', count: count('done') },
-  ]
-})
+const openBags = computed(() =>
+  allBags.value.filter((b) => !DONE_STATES.includes(b.state)),
+)
+const doneBags = computed(() =>
+  allBags.value.filter((b) => DONE_STATES.includes(b.state)),
+)
+/** «Todas», then a chip per state that holds bags; with one state the row adds nothing. */
+const bagChipRow = computed(() => bagChips(openBags.value))
+const chipOn = computed(() =>
+  bagChipRow.value.length > 2 &&
+  bagChipRow.value.some((c) => c.value === bagView.value)
+    ? bagView.value
+    : '',
+)
 const shownBags = computed(() =>
-  allBags.value.filter(
-    (b) => VIEWS[bagView.value].includes(b.state) && matches(b),
-  ),
+  chipOn.value
+    ? openBags.value.filter((b) => chipStates(chipOn.value).includes(b.state))
+    : openBags.value,
+)
+/** A search crosses the chips and the ended bags. */
+const foundBags = computed(() =>
+  allBags.value.filter((b) => bagMatches(b, search.value, people.value)),
+)
+const listedBags = computed(() =>
+  searching.value ? foundBags.value : shownBags.value,
+)
+/** The state chip shows only where the list mixes states. */
+const mixed = computed(
+  () => new Set(listedBags.value.map((b) => b.state)).size > 1,
 )
 const emptyBags = computed(
   () =>
     ({
-      sealed: 'No hay bolsas selladas en la caja fuerte.',
+      unverified: 'Ninguna bolsa por verificar.',
+      ready: 'Ninguna bolsa lista.',
       transit: 'Ninguna bolsa va rumbo al banco.',
       diff: 'Ninguna bolsa tiene diferencia.',
-      done: 'Aún no hay bolsas terminadas.',
-    })[bagView.value],
+    })[chipOn.value] || 'No hay bolsas en la caja fuerte.',
 )
-/** The row's second line: what the bag is for, the turn its cash came from and who answers for it now («Corte de Teresa · vie 6 nov, 15:05–19:49 · 7 ventas · responde Teresa»; «En el banco · ficha 0048 · Corte de Jennifer…»). */
-function bagLine(bag) {
-  const fund = bag.purpose === 'Float'
-  const h = bag.holder || {}
-  const holder =
-    h.kind === 'safe' && h.user
-      ? `responde ${who(h.user, people.value)}`
-      : holderText(bag, people.value)
-  const turn = shiftLine(bag.shift, people.value, { sales: !fund })
-  // In the safe the corte leads; once the bag left, where it went does.
-  const line = [
-    fund ? 'Fondo' : '',
-    ...(h.kind === 'safe' ? [turn, holder] : [holder, turn]),
-  ]
-    .filter(Boolean)
-    .join(' · ')
-  return line.charAt(0).toUpperCase() + line.slice(1)
+const flash = ref('')
+let flashTimer = 0
+function rowOf(bag, mixedStates) {
+  return {
+    bag,
+    line: bagLine(bag, people.value),
+    chip: bagChip(bag, mixedStates),
+    selecting: selecting.value,
+    selected: selected.value.has(bag.name),
+    pickable: pickable(bag),
+    flash: flash.value === bag.state,
+  }
 }
+
+const bagsSection = ref(null)
+/** A part of the cash map, or a Te toca step, opens its bags: the chip, then the list in view. */
+function openBagsOn(chip, state) {
+  if (view.value !== '') view.value = 'bolsas'
+  bagView.value = chip
+  // The bags it meant light up once.
+  flash.value = state
+  clearTimeout(flashTimer)
+  flashTimer = setTimeout(() => (flash.value = ''), 1600)
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  nextTick(
+    () =>
+      bagsSection.value &&
+      scrollWithin(bagsSection.value, { behavior: still ? 'auto' : 'smooth' }),
+  )
+}
+const pickPart = (part) => openBagsOn(part.view, part.key)
 
 const liveTransfers = computed(() =>
   tagged('transfers').filter(
@@ -877,30 +904,6 @@ const liveTransfers = computed(() =>
       !['Completed', 'Cancelled', 'Returned', 'Received'].includes(t.state),
   ),
 )
-const TRANSFER_KIND = {
-  Float: 'Fondo',
-  Change: 'Cambio',
-  Drop: 'Retiro',
-  SafeHandoff: 'Entrega',
-}
-function transferTitle(t) {
-  const to =
-    t.destination_kind === 'Safe'
-      ? 'la caja fuerte'
-      : t.destination_label || 'una caja'
-  return `${TRANSFER_KIND[t.kind] || 'Traslado'} para ${to}`
-}
-function transferLine(t) {
-  const holder = who(t.custodian, people.value)
-  const words = {
-    Draft: 'Aprobado, falta contarlo y sellarlo',
-    Prepared: 'Sellado en la caja fuerte, falta entregarlo',
-    InTransit: holder ? `Lo lleva ${holder}` : 'En camino',
-    ReceivedPendingReview: 'Recibido con diferencia, por revisar',
-    Disputed: 'Con diferencia',
-  }
-  return words[t.state] || t.state
-}
 function transferStep(t) {
   const safe = t._safe
   if (
@@ -916,230 +919,20 @@ const arqueos = computed(() =>
     .filter((c) => c.state === 'Exception' || c.scope === 'Safe')
     .slice(0, 8),
 )
-function countTitle(c) {
-  const what =
-    {
-      Safe: 'Arqueo de la caja fuerte',
-      Bag: 'Conteo de bolsa',
-      Drawer: 'Corte de caja',
-      Fund: 'Ingreso a la caja fuerte',
-    }[c.scope] || 'Conteo'
-  return c.state === 'Exception' ? `${what}: no cuadró` : what
-}
-/** The turn a count closed: its own, or the one of the bag it counted. */
-function countShift(c, safe) {
-  return (
-    c.shift || (c.bag && safe.bags.find((b) => b.name === c.bag)?.shift) || null
-  )
-}
-/** A count's second line: the turn it closed, who counted when it was not that cashier, the difference and the counter's own note («Corte de Jennifer · mar 3 nov, 09:28–15:01 · 7 ventas · faltan $150.00 · «faltan las recargas»»). */
-function countLine(c, safe, { difference = true } = {}) {
-  const shift = countShift(c, safe)
-  const counter = who(c.counted_by, people.value)
-  const d = Number(c.difference) || 0
-  return [
-    shift
-      ? shiftLine(shift, people.value)
-      : `Contó ${counter} · ${formatDateTime(c.modified)}`,
-    shift && c.counted_by && shift.cashier !== c.counted_by
-      ? `contó ${counter}`
-      : '',
-    difference && c.state === 'Exception' && d
-      ? `${d < 0 ? 'faltan' : 'sobran'} ${money(Math.abs(d), safe.currency)}`
-      : '',
-    c.note ? `«${c.note}»` : '',
-  ]
-    .filter(Boolean)
-    .join(' · ')
-}
 /** Documentos opens the whole turn; without that module the turn still reads, unlinked. */
 const corteLink = computed(() => moduleEnabled(shellBoot.value, 'documentos'))
-/** The review sheet's «De qué corte»: the turn, its closing and the counter's note. */
-function countSource(c, safe) {
-  const shift = countShift(c, safe)
-  if (!shift)
-    return c.note
-      ? {
-          title: `Nota de ${who(c.counted_by, people.value)}`,
-          note: `«${c.note}»`,
-        }
-      : null
-  return shiftSource(shift, people.value, {
-    currency: safe.currency,
-    link: corteLink.value,
-    note: c.note,
-    noteBy: c.counted_by,
-  })
-}
+const sourceOf = (c, safe) =>
+  countSource(c, safe, people.value, { link: corteLink.value })
 function signed(n, currency) {
   const v = Number(n) || 0
   return `${v > 0 ? '+' : v < 0 ? '−' : ''}${money(Math.abs(v), currency)}`
 }
 
-/** A Te toca bag's line after its seal: its turn, then who last touched it. */
-function waitingLine(action, bag) {
-  const name = (u) => who(u, people.value)
-  const turn = shiftLine(bag.shift, people.value)
-  let step = holderText(bag, people.value)
-  // The turn already names who sealed it when that was its own cashier.
-  if (action === 'verify')
-    step =
-      turn && bag.shift.cashier === bag.prepared_by
-        ? ''
-        : `la selló ${name(bag.prepared_by)}`
-  if (action === 'dispatch')
-    step = bag.verified_by
-      ? `la verificó ${name(bag.verified_by)}`
-      : 'verificada'
-  return [turn, step].filter(Boolean).join(' · ')
-}
-
-/** Te toca: one row per step, with what it is and the money it moves. */
-const waitingRows = computed(() => {
-  const rows = []
-  for (const safe of visibleSafes.value) {
-    for (const w of safe.waiting || []) {
-      if (w.kind === 'bag') {
-        const bag = safe.bags.find((b) => b.name === w.name)
-        if (!bag || !matches(bag)) continue
-        rows.push({
-          key: `b:${w.name}:${w.action}`,
-          action: w.action,
-          title: WAITING_LABELS[w.action],
-          subtitle: `${bag.seal} · ${waitingLine(w.action, bag)}`,
-          icon: 'lucide-banknote',
-          amount: money(bag.amount, safe.currency),
-          to: { name: 'EfectivoBolsa', params: { name: bag.name } },
-        })
-      } else if (w.kind === 'count') {
-        const c = safe.counts.find((x) => x.name === w.name)
-        if (!c) continue
-        rows.push({
-          key: `c:${w.name}`,
-          action: 'review',
-          title: countTitle(c),
-          subtitle: countLine(c, safe),
-          urgent: true,
-          icon: 'lucide-calculator',
-          amount: money(c.amount, safe.currency),
-          to: c.bag ? { name: 'EfectivoBolsa', params: { name: c.bag } } : null,
-          open: c.bag
-            ? null
-            : () =>
-                open(reviewCount(c, safe, people.value, countSource(c, safe))),
-        })
-      } else if (w.kind === 'request') {
-        const r = safe.requests.find((x) => x.name === w.name)
-        if (!r) continue
-        rows.push({
-          key: `r:${w.name}`,
-          action: 'assign',
-          title: `Cambio para ${r.register_label || 'una caja'}`,
-          subtitle: `Lo pide ${who(r.requested_by, people.value)}`,
-          icon: 'lucide-coins',
-          amount: money(fromMinor(r.amount_minor), safe.currency),
-          open: () => open(approveChange(r, safe, people.value)),
-          decline: () => open(declineChange(r, safe, people.value)),
-        })
-      } else if (w.kind === 'transfer') {
-        const t = safe.transfers.find((x) => x.name === w.name)
-        if (!t) continue
-        rows.push({
-          key: `t:${w.name}`,
-          action: w.action,
-          title: transferTitle(t),
-          subtitle: transferLine(t),
-          icon: 'lucide-arrow-left-right',
-          amount: t.amounts_hidden
-            ? ''
-            : money(fromMinor(t.declared_minor), safe.currency),
-          open: () => transferStep({ ...t, _safe: safe }),
-        })
-      }
-    }
-  }
-  for (const a of data.value?.authorizations || []) {
-    rows.push({
-      key: `a:${a.name}`,
-      action: 'authorize',
-      title:
-        a.event === 'cancel'
-          ? 'Autorizar una cancelación'
-          : 'Autorizar un registro',
-      subtitle: `${a.title || a.document_name} · lo pide ${who(a.requested_by, people.value)}`,
-      urgent: true,
-      icon: 'lucide-signature',
-      amount: money(fromMinor(a.amount_minor), safes.value[0]?.currency),
-      open: () => open(authorize(a, people.value, safes.value[0]?.currency)),
-    })
-  }
-  return rows
-})
-
-const allWaiting = ref(false)
-const WAITING_SHOWN = 5
-const shownWaiting = computed(() =>
-  allWaiting.value || search.value.trim()
-    ? waitingRows.value
-    : waitingRows.value.slice(0, WAITING_SHOWN),
-)
-
 // Seleccionar: several bags of one safe, one instruction (`batch.command`).
 const selecting = ref(false)
 const selected = ref(new Set())
 const actionsOpen = ref(false)
-const me = computed(() => data.value?.user)
 
-// The bank trip (posawesome bank_trip_api): the trip a safe proposes and each
-// trip on its way, as cards; the bags of a trip are the safe's own rows.
-const tripCards = computed(() =>
-  visibleSafes.value.flatMap((safe) =>
-    (safe.waiting || [])
-      .filter((w) => w.kind === 'trip')
-      .map((w) => {
-        const common = {
-          safe,
-          bank: safe.bank_trip?.bank || '',
-          people: people.value,
-          me: me.value,
-        }
-        if (w.action === 'bank_trip') {
-          const trip = safe.bank_trip || {}
-          return {
-            key: `viaje:${safe.safe}`,
-            props: {
-              ...common,
-              stage: 'salir',
-              bags: trip.bags || [],
-              reason: {
-                reason: trip.reason,
-                days: trip.days,
-                over: trip.over_amount,
-              },
-              showsMoney: trip.amount !== undefined && trip.amount !== null,
-            },
-          }
-        }
-        const bags = (w.bags || [])
-          .map((name) => safe.bags.find((b) => b.name === name))
-          .filter(Boolean)
-        return {
-          key: `ficha:${w.name}`,
-          props: {
-            ...common,
-            stage: 'ficha',
-            bags,
-            by: w.by || '',
-            at: w.at || '',
-            showsMoney:
-              safe.balance !== null &&
-              safe.balance !== undefined &&
-              bags.every((b) => b.amount !== null && b.amount !== undefined),
-          },
-        }
-      }),
-  ),
-)
 function tripDone(result) {
   if (result?.toast) toast.success(result.toast)
   load()
@@ -1164,7 +957,7 @@ const selectedBags = computed(() =>
 const selectionSafe = computed(() => selectedBags.value[0]?._safe || null)
 const pickable = (bag) =>
   !selectionSafe.value || bag._safe.safe === selectionSafe.value.safe
-const otherSafe = computed(() => shownBags.value.some((b) => !pickable(b)))
+const otherSafe = computed(() => listedBags.value.some((b) => !pickable(b)))
 function toggle(bag) {
   if (!pickable(bag)) return
   const next = new Set(selected.value)
@@ -1173,12 +966,12 @@ function toggle(bag) {
   selected.value = next
 }
 function selectShown() {
-  const first = shownBags.value.find(pickable)
+  const first = listedBags.value.find(pickable)
   if (!first) return
   const safe = selectionSafe.value?.safe || first._safe.safe
   selected.value = new Set([
     ...selected.value,
-    ...shownBags.value.filter((b) => b._safe.safe === safe).map((b) => b.name),
+    ...listedBags.value.filter((b) => b._safe.safe === safe).map((b) => b.name),
   ])
 }
 function clearSelection() {
@@ -1325,9 +1118,13 @@ async function load() {
     const result = await homeRead()
     if (mine !== sequence) return
     data.value = result
+    reloadError.value = ''
     listCache.save(at, result)
   } catch (error) {
-    if (mine === sequence && !data.value) loadError.value = errorText(error)
+    if (mine !== sequence) return
+    // On screen already: keep it, say why it may be old, offer the retry.
+    if (data.value) reloadError.value = errorText(error)
+    else loadError.value = errorText(error)
   }
 }
 function afterStep(result) {
@@ -1337,7 +1134,7 @@ function afterStep(result) {
   // The next bag of «Contar una por una», once this sheet has closed.
   if (result?.next) setTimeout(() => open(result.next))
 }
-watch(scope, () => (bagView.value = 'sealed'))
+watch(scope, () => (bagView.value = ''))
 watch([scope, bagView], () => (selected.value = new Set()))
 load()
 // A cajero's drop, a teammate's verification or the bank run land without a reload.
@@ -1378,39 +1175,6 @@ defineExpose({ reload: load })
   opacity: 0;
   transform: translateX(24px);
 }
-/* The bags a cash-map tile opened light up once, after the scroll arrives. */
-@keyframes ef-flash {
-  from {
-    background-color: var(--surface-gray-3);
-  }
-  to {
-    background-color: transparent;
-  }
-}
-.ef-flash {
-  animation: ef-flash 1.2s ease-out 0.3s both;
-}
-/* The selection mark: the check pops in where the bag icon was. */
-.ef-glyph {
-  transition:
-    background-color 160ms ease,
-    color 160ms ease;
-}
-.ef-pop-enter-active,
-.ef-pop-leave-active {
-  transition:
-    opacity 140ms ease,
-    transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.ef-pop-enter-from,
-.ef-pop-leave-to {
-  opacity: 0;
-  transform: scale(0.5);
-}
-/* The state dot sits on the icon's edge, cut out of the page around it. */
-.ef-dot {
-  box-shadow: 0 0 0 2px var(--surface-base);
-}
 /* The selection's bar rises from the thumb and leaves the same way. */
 .ef-bar-enter-active {
   transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1);
@@ -1426,16 +1190,12 @@ defineExpose({ reload: load })
   .ef-row-move,
   .ef-row-enter-active,
   .ef-row-leave-active,
-  .ef-pop-enter-active,
-  .ef-pop-leave-active,
   .ef-bar-enter-active,
   .ef-bar-leave-active {
     transition: opacity 120ms;
   }
   .ef-row-enter-from,
   .ef-row-leave-to,
-  .ef-pop-enter-from,
-  .ef-pop-leave-to,
   .ef-bar-enter-from,
   .ef-bar-leave-to {
     transform: none;

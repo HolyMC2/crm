@@ -81,6 +81,17 @@
             />
             {{ holderText(bag, people) }}
           </p>
+          <!-- A desk takes the next step in the hero; the phone docks it. -->
+          <Button
+            v-if="isWide && next?.action"
+            variant="solid"
+            size="lg"
+            class="mt-4"
+            :icon-left="NEXT_ICON[next.action] || 'lucide-arrow-right'"
+            :label="next.label"
+            data-efectivo-next
+            @click="run(next.action)"
+          />
         </section>
 
         <!-- One stepper: every event, then the next step (lit when it is this
@@ -286,9 +297,9 @@
     </BottomSheet>
     <StepHost :step="step" @close="step = null" @done="load" />
     <!-- The next step is the page's one action: docked with its word on a
-         phone, an extended button at the bottom end elsewhere. -->
+         phone, the hero's filled button on a desk. -->
     <Fab
-      v-if="bag && next?.action"
+      v-if="bag && next?.action && !isWide"
       dock="extended"
       :label="next.label"
       :icon="NEXT_ICON[next.action] || 'lucide-arrow-right'"
@@ -333,6 +344,7 @@ import {
   unpackBag,
   verifyBag,
 } from '@/components/efectivo/steps'
+import { isWide } from '@/composables/breakpoint'
 import { useLiveList } from '@/composables/liveList'
 import { shellBoot } from '@/composables/muelleShell'
 import { formatDateTime } from '@/utils/display'
