@@ -96,6 +96,7 @@ vi.mock('frappe-ui', async (importOriginal) =>
           toast: {
             success: (...args) => state.toast(...args),
             error: (...args) => state.error(...args),
+            dismiss: (...args) => state.dismiss(...args),
           },
           Button: {
             props: ['label', 'loading'],
@@ -230,6 +231,7 @@ const state = vi.hoisted(() => ({
   call: vi.fn(),
   toast: vi.fn(),
   error: vi.fn(),
+  dismiss: vi.fn(),
   apps: new Set(['doco']),
   load: () => Promise.resolve(),
 }))
@@ -1344,6 +1346,7 @@ describe('hoyLlego', () => {
     state.call.mockReset()
     state.toast.mockReset()
     state.error.mockReset()
+    state.dismiss.mockReset()
     state.apps = new Set(['doco'])
     state.load = () => Promise.resolve()
   })
@@ -1468,9 +1471,12 @@ describe('hoyLlego', () => {
         message: 'Ya no es tuyo',
         tarjetas: ANSWER.tarjetas,
       })
+      state.toast.mockReturnValueOnce('manana-HLZ-2')
       $('[data-hoy-llego-tarjeta="HLZ-2"] [data-hoy-llego-manana]').click()
       await flush()
       expect(state.call).toHaveBeenCalledWith(ANSWER.manana, { name: 'HLZ-2' })
+      // the toast that said it went is taken back
+      expect(state.dismiss).toHaveBeenCalledWith('manana-HLZ-2')
       expect(
         $('[data-hoy-llego-tarjeta="HLZ-2"] [data-hoy-llego-motivo]')
           .textContent,

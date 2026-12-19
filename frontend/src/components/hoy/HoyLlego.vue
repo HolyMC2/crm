@@ -265,6 +265,9 @@ function place(rows) {
 }
 
 function refused(name, why) {
+  // «Mañana»'s toast said it went: it did not
+  if (said.has(name)) toast.dismiss(said.get(name))
+  said.delete(name)
   doing.delete(name)
   writes.show(name)
   if (!cards.value.some((card) => card.name === name)) toast.error(why)
@@ -304,8 +307,9 @@ function retry(card) {
   go(card.name)
 }
 
-// card → its row and place when «Mañana» took it off, for «Deshacer»
+// card → its row and place when «Mañana» took it off, for «Deshacer», and the toast that said so
 const away = new Map()
+const said = new Map()
 
 function later(card) {
   const method = view.value?.manana
@@ -317,7 +321,7 @@ function later(card) {
   writes.hide(card.name)
   const back = view.value?.volver
   const hour = view.value?.vuelve
-  toast.success(
+  const shown = toast.success(
     hour ? __('Tomorrow at {0} it comes back.', [hour]) : __('Tomorrow'),
     back
       ? {
@@ -326,12 +330,15 @@ function later(card) {
         }
       : undefined,
   )
+  if (shown !== undefined) said.set(card.name, shown)
   send(
     card.name,
     method,
     { name: card.name },
     {
-      answered() {},
+      answered() {
+        said.delete(card.name)
+      },
       missed() {
         refused(card.name, __('No answer came back.'))
       },
@@ -341,6 +348,7 @@ function later(card) {
 
 // «Deshacer» on «Mañana»'s toast: the card is back at once and waits again.
 function undo(name, method) {
+  said.delete(name)
   writes.show(name)
   const gone = away.get(name)
   const rows = answer?.tarjetas || []
