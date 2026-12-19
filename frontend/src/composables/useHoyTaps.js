@@ -23,6 +23,9 @@ const t = (text, replace) =>
       ? text.replace(/{(\d+)}/g, (match, index) => replace[index] ?? match)
       : text
 
+const nextFrame = (run) =>
+  globalThis.requestAnimationFrame ? requestAnimationFrame(run) : run()
+
 const KEPT = 200
 function remember(map, key, value) {
   map.delete(key)
@@ -311,10 +314,14 @@ export function useAsignar({
     writes.hide(key)
     held.set(key, one)
     one.timer = setTimeout(() => send(one), holdMs)
-    one.toast = toast.success(t('Assigned to {0}', [label]), {
-      duration: holdMs,
-      action: { label: t('Undo'), onClick: () => undo(one) },
-      onDismiss: () => send(one),
+    // The row leaves in this frame alone; its toast comes in the next one.
+    nextFrame(() => {
+      if (held.get(key) !== one) return
+      one.toast = toast.success(t('Assigned to {0}', [label]), {
+        duration: holdMs,
+        action: { label: t('Undo'), onClick: () => undo(one) },
+        onDismiss: () => send(one),
+      })
     })
   }
   function undo(one) {
@@ -329,7 +336,7 @@ export function useAsignar({
     if (held.get(one.key) !== one) return
     clearTimeout(one.timer)
     held.delete(one.key)
-    toast.dismiss?.(one.toast)
+    if (one.toast != null) toast.dismiss?.(one.toast)
     const { key, card, row, value } = one
     writes.pending.add(key)
     toRead.add(card.source.key)

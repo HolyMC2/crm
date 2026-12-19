@@ -3224,6 +3224,8 @@ describe('hoyPage', () => {
       ].find((each) => each.textContent.trim() === who)
       choice.click()
       await nextTick()
+      // Its toast comes in the frame after the row leaves.
+      await new Promise((done) => setImmediate(done))
     }
 
     beforeEach(() => {
@@ -3757,6 +3759,7 @@ describe('hoyPage', () => {
           json: async () => ({ message: { ok: true } }),
         }))
         vi.stubGlobal('fetch', sent)
+        page.toast.success.mockReturnValue('held')
         try {
           await pick()
           window.dispatchEvent(new Event('pagehide'))
@@ -3773,7 +3776,7 @@ describe('hoyPage', () => {
             modified: 'ro-v1',
           })
           expect(calls('taller.api.hoy.assign')).toEqual([])
-          expect(page.toast.dismiss).toHaveBeenCalled()
+          expect(page.toast.dismiss).toHaveBeenCalledWith('held')
         } finally {
           vi.unstubAllGlobals()
         }
@@ -3818,12 +3821,13 @@ describe('hoyPage', () => {
 
       it('a pick still held goes out when Hoy closes', async () => {
         await mountRepairs({ 'taller.api.hoy.assign': { ok: true } })
+        page.toast.success.mockReturnValue('held')
         await pick()
         app.unmount()
         host.remove()
         await vi.advanceTimersByTimeAsync(0)
         expect(calls('taller.api.hoy.assign')).toHaveLength(1)
-        expect(page.toast.dismiss).toHaveBeenCalled()
+        expect(page.toast.dismiss).toHaveBeenCalledWith('held')
         app = null
       })
     })
