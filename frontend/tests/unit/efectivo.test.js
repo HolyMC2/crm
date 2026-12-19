@@ -2215,8 +2215,9 @@ describe('efectivoPagina', () => {
       expect(text(firstBag())).toBe(
         'Sello asignándose Responde karla $1,000.00 Sellando…',
       )
-      // no page for it until the server names it
+      // no page for it until the server names it, and it does not light up
       expect(firstBag().querySelector('a')).toBeNull()
+      expect(firstBag().className).not.toContain('ef-flash')
       expect(seals().slice(1)).toEqual(['S-0001', 'S-0002', 'S-0003'])
 
       held[0].resolve({ bag: 'BAG-9', seal: 'S-0100', amount: 1000 })
@@ -2227,6 +2228,25 @@ describe('efectivoPagina', () => {
         timeout: 3000,
       })
       expect(homeReads().at(-1)[1].safes).toBe('["SAFE-1"]')
+    })
+
+    it('a bag still being sealed adds no state chip to the bags around it', async () => {
+      const unverified = safe({
+        bags: safe().bags.filter((b) => b.state === 'Unverified'),
+      })
+      state4.call.mockImplementation((method, args) => {
+        if (WRITE.test(method))
+          return new Promise((resolve, reject) =>
+            held.push({ method, args, resolve, reject }),
+          )
+        return Promise.resolve(homeRead({ safes: [unverified] }))
+      })
+      await mount(Efectivo)
+      await sealOne()
+      expect(text(firstBag())).toContain('Sellando…')
+      expect(text(root.querySelector('[data-efectivo-bags]'))).not.toContain(
+        'Falta verificar',
+      )
     })
 
     it('two seals in a row reach the server in order, each with its own request ID, and one read follows the run', async () => {

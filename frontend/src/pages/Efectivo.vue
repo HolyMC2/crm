@@ -894,9 +894,11 @@ const foundBags = computed(() =>
 const listedBags = computed(() =>
   searching.value ? foundBags.value : shownBags.value,
 )
-/** The state chip shows only where the list mixes states. */
+/** The state chip shows only where the list mixes states (a bag still being sealed has none yet). */
 const mixed = computed(
-  () => new Set(listedBags.value.map((b) => b.state)).size > 1,
+  () =>
+    new Set(listedBags.value.filter((b) => !b.unsaved).map((b) => b.state))
+      .size > 1,
 )
 const emptyBags = computed(
   () =>
@@ -919,7 +921,7 @@ function rowOf(bag, mixedStates) {
     selecting: selecting.value,
     selected: selected.value.has(bag.name),
     pickable: pickable(bag),
-    flash: flash.value === bag.state,
+    flash: !!flash.value && flash.value === bag.state,
   }
 }
 
