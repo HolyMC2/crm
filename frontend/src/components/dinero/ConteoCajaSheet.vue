@@ -186,6 +186,7 @@ import { errorText, money } from '@/components/bancos/bancos'
 import { parseAmount } from '@/components/dinero/colchon'
 import {
   accountsFor,
+  booksSaidNo,
   differenceSide,
   differenceText,
   kindsFor,
@@ -198,9 +199,10 @@ const props = defineProps({
   open: { type: Boolean, default: false },
   data: { type: Object, default: null },
 })
-// saving: the receipt at the tap; done: the books' answer; failed: refused, with a
-// retry that opens the sheet again as typed (each keyed by the save's token)
-const emit = defineEmits(['update:open', 'saving', 'done', 'failed'])
+const emit = defineEmits(['update:open'])
+// the page's queue; its cash receipt takes this save at the tap (saving), the books'
+// answer (done) and a failure with a retry that opens the sheet again as typed
+// (failed), each keyed by the save's token
 const queue = inject(PAGE_WRITES)
 
 const form = reactive({
@@ -295,11 +297,13 @@ function save() {
   form.problem = ''
   const typed = { ...form }
   const label = current.value?.label
+  const total = fmt(counted.value)
   const token = Symbol('caja')
-  emit('saving', {
+  const cash = queue.cash
+  cash.saving({
     token,
     text: label
-      ? `Listo: ${label} queda en ${fmt(counted.value)}.`
+      ? `Listo: ${label} queda en ${total}.`
       : 'Listo: conteo guardado.',
     // only a difference is booked, and only a booking has an undo
     undo: Boolean(difference.value),
@@ -309,14 +313,20 @@ function save() {
     async ({ company }) => {
       try {
         const done = await porExplicarApi('ajustar', { company, ...args })
-        emit('done', { ...done, token })
+        cash.done({ ...done, token })
       } catch (e) {
-        emit('failed', {
+        // only the books' own no says it was not saved; a count sent again
+        // books only what is still missing, so retrying is safe either way
+        const said = booksSaidNo(e)
+        const refused = !said
+          ? `${label || 'Conteo'}: ${total}.`
+          : label
+            ? `No se guardó el conteo de ${label}.`
+            : 'No se guardó el conteo.'
+        cash.failed({
           token,
           problem: errorText(e),
-          refused: label
-            ? `No se guardó el conteo de ${label}.`
-            : 'No se guardó el conteo.',
+          refused,
           retry: (problem) => reopen(typed, problem),
         })
       }

@@ -215,19 +215,22 @@ import { parseAmount } from '@/components/dinero/colchon'
 import {
   accountNames,
   accountsFor,
+  booksSaidNo,
   dayOf,
   PAGE_WRITES,
   porExplicarApi,
 } from '@/components/dinero/porExplicar'
 import { frequentChips } from '@/components/dinero/tickets'
+import { newRequestId } from '@/composables/useTapWrites'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
   data: { type: Object, default: null },
 })
-// saving: the receipt at the tap; done: the books' answer; failed: refused, with a
-// retry that opens the sheet again as typed (each keyed by the save's token)
-const emit = defineEmits(['update:open', 'saving', 'done', 'failed'])
+const emit = defineEmits(['update:open'])
+// the page's queue; its cash receipt takes this save at the tap (saving), the books'
+// answer (done) and a failure with a retry that opens the sheet again as typed
+// (failed), each keyed by the save's token
 const queue = inject(PAGE_WRITES)
 
 const QUICK = 6
@@ -276,6 +279,10 @@ const ready = computed(
 let reopening = false
 // saved once: a second tap while the sheet slides away books nothing more
 let sent = false
+// The save a retry repeats: sent again as typed, it goes with the same request id,
+// so a gasto the books kept while its answer was lost is not booked twice; any
+// change makes it another gasto.
+let again = null
 
 watch(
   () => props.open,
@@ -286,6 +293,7 @@ watch(
       reopening = false
       return
     }
+    again = null
     Object.assign(form, {
       amount: '',
       account: '',
@@ -325,19 +333,38 @@ function save() {
   sent = true
   const monto = parseAmount(form.amount)
   const amount = money(monto, props.data?.currency)
+  const nota = form.note.trim()
+  const key = JSON.stringify([
+    monto,
+    form.account,
+    form.cash,
+    form.day,
+    nota,
+    form.tags,
+  ])
+  const same = again?.key === key ? again : null
+  again = null
+  const retryAs = {
+    key,
+    request_id: same?.request_id || newRequestId(),
+    // the day it was typed for, also when it is sent again after midnight
+    fecha: same?.fecha || dayOf(form.day),
+  }
   const args = {
     monto,
     cuenta: form.account,
     caja: form.cash,
-    fecha: dayOf(form.day),
-    nota: form.note.trim(),
+    fecha: retryAs.fecha,
+    nota,
     etiquetas: form.tags.length ? form.tags : undefined,
+    request_id: retryAs.request_id,
     pagina: 0,
   }
   form.problem = ''
   const typed = { ...form, tags: [...form.tags] }
   const token = Symbol('caja')
-  emit('saving', {
+  const cash = queue.cash
+  cash.saving({
     token,
     text: `Listo: ${amount} en efectivo, en tus libros.`,
     undo: true,
@@ -347,13 +374,16 @@ function save() {
     async ({ company }) => {
       try {
         const done = await porExplicarApi('gaste', { company, ...args })
-        emit('done', { ...done, token })
+        cash.done({ ...done, token })
       } catch (e) {
-        emit('failed', {
+        cash.failed({
           token,
           problem: errorText(e),
-          refused: `No se registró: ${amount} en efectivo.`,
-          retry: (problem) => reopen(typed, problem),
+          // only the books' own no says it was not booked; without an answer it may have been
+          refused: booksSaidNo(e)
+            ? `No se registró: ${amount} en efectivo.`
+            : `${amount} en efectivo.`,
+          retry: (problem) => reopen(typed, problem, retryAs),
         })
       }
     },
@@ -361,10 +391,11 @@ function save() {
   )
 }
 
-function reopen(typed, problem) {
+function reopen(typed, problem, retryAs) {
   Object.assign(form, typed, { problem })
   sent = false
   reopening = !props.open
+  again = retryAs
   emit('update:open', true)
 }
 </script>

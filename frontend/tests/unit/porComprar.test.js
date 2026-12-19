@@ -360,6 +360,7 @@ const state2 = vi.hoisted(() => ({
   push: vi.fn(),
   live: null,
   user: '',
+  toasts: [],
 }))
 
 vi.mock('frappe-ui', async (importOriginal) =>
@@ -369,6 +370,7 @@ vi.mock('frappe-ui', async (importOriginal) =>
         const { h } = await import('vue')
         return {
           call: (...args) => state2.call(...args),
+          toast: { error: (text) => state2.toasts.push(text) },
           Button: {
             props: ['label', 'variant', 'loading', 'disabled', 'type'],
             emits: ['click'],
@@ -2219,6 +2221,14 @@ describe('porExplicar', () => {
       input.dispatchEvent(new Event('input'))
       await flush()
     }
+    // the books' own no: Frappe answers with its exception type and sentence
+    const refusal = (text) =>
+      Object.assign(new Error(text), {
+        exc_type: 'ValidationError',
+        messages: [text],
+      })
+    // no answer at all: the line dropped or the proxy timed out
+    const lost = () => new TypeError('Failed to fetch')
 
     it('books cash spent in three taps and undoes it', async () => {
       state2.call.mockImplementation(async (method) => {
@@ -2355,7 +2365,7 @@ describe('porExplicar', () => {
       await flush()
       host.querySelector('[data-gasto-guardar]').click()
       await flush()
-      answers[1].reject(new Error('Esa caja ya está cerrada.'))
+      answers[1].reject(refusal('Esa caja ya está cerrada.'))
       await flush()
       recibo = host.querySelector('[data-por-explicar-recibo]')
       expect(recibo.textContent).toContain('Listo: $350.00 en efectivo')
@@ -2415,7 +2425,7 @@ describe('porExplicar', () => {
 
     it('a first cash save refused while the next one saves: the receipt is the one booked, its undo its own', async () => {
       const recibo = await twoCashSaves(
-        (a) => a.reject(new Error('El mes está cerrado.')),
+        (a) => a.reject(refusal('El mes está cerrado.')),
         (a) => a.resolve({ journal: 'JV-5', amount: 5 }),
       )
       expect(recibo().textContent).toContain('Listo: $5.00 en efectivo')
@@ -2469,7 +2479,7 @@ describe('porExplicar', () => {
       button('Gasté en efectivo').click()
       await flush()
       await type('[data-gasto-monto]', '7')
-      answers[0].reject(new Error('El mes está cerrado.'))
+      answers[0].reject(refusal('El mes está cerrado.'))
       await flush()
       expect(host.querySelector('[data-gasto-monto]').value).toBe('7')
       expect(host.querySelector('[data-gasto-problema]')).toBeNull()
@@ -2491,6 +2501,104 @@ describe('porExplicar', () => {
           .textContent,
       ).toContain('El mes está cerrado.')
       expect(host.querySelector('[data-por-explicar-reintentar]')).toBeNull()
+    })
+
+    it('a gasto whose answer was lost is not called unbooked, and its retry goes with the same request id', async () => {
+      const answers = []
+      state2.call.mockImplementation(async (method, args) => {
+        if (method.endsWith('.estado')) return estado([])
+        if (method.endsWith('.gaste'))
+          return new Promise((resolve, reject) =>
+            answers.push({ args, resolve, reject }),
+          )
+        if (method.endsWith('.cuentas')) return { cards: [] }
+        throw new Error(method)
+      })
+      await mount()
+      button('Gasté en efectivo').click()
+      await flush()
+      await type('[data-gasto-monto]', '3')
+      host.querySelector('[data-gasto-cuenta="Gasolina - E"]').click()
+      await flush()
+      host.querySelector('[data-gasto-guardar]').click()
+      await flush()
+      // the next one is being typed when the first one's answer is lost
+      button('Gasté en efectivo').click()
+      await flush()
+      await type('[data-gasto-monto]', '7')
+      answers[0].reject(lost())
+      await flush()
+      const row = [...host.querySelectorAll('[data-por-explicar-recibo]')].find(
+        (r) => r.querySelector('[data-por-explicar-reintentar]'),
+      )
+      // the books may have kept it: the row says what it was and why, never «No se registró»
+      expect(row.textContent).toContain('$3.00 en efectivo.')
+      expect(row.textContent).not.toContain('No se registró')
+      expect(row.textContent).toContain('Revisa tu conexión')
+      button('Cancelar').click()
+      await flush()
+      row.querySelector('[data-por-explicar-reintentar]').click()
+      await flush()
+      host.querySelector('[data-gasto-guardar]').click()
+      await flush()
+      // as typed: the same request id, so a gasto the books kept is answered, not booked again
+      expect(answers).toHaveLength(2)
+      expect(answers[0].args.request_id).toBeTruthy()
+      expect(answers[1].args.request_id).toBe(answers[0].args.request_id)
+      expect(answers[1].args.fecha).toBe(answers[0].args.fecha)
+      answers[1].reject(lost())
+      await flush()
+      // lost again, no sheet open: it reopens as typed; another amount is another gasto
+      expect(host.querySelector('[data-gasto-monto]').value).toBe('3')
+      await type('[data-gasto-monto]', '4')
+      host.querySelector('[data-gasto-guardar]').click()
+      await flush()
+      expect(answers).toHaveLength(3)
+      expect(answers[2].args.request_id).toBeTruthy()
+      expect(answers[2].args.request_id).not.toBe(answers[0].args.request_id)
+      answers[2].resolve({ journal: 'JV-4', amount: 4, replayed: false })
+      await flush()
+      expect(
+        host.querySelector('[data-por-explicar-recibo]').textContent,
+      ).toContain('Listo: $4.00 en efectivo, en tus libros.')
+      // a new gasto just like it later is its own booking
+      button('Gasté en efectivo').click()
+      await flush()
+      await type('[data-gasto-monto]', '4')
+      host.querySelector('[data-gasto-cuenta="Gasolina - E"]').click()
+      await flush()
+      host.querySelector('[data-gasto-guardar]').click()
+      await flush()
+      expect(answers[3].args.request_id).not.toBe(answers[2].args.request_id)
+    })
+
+    it('a cash save that fails after the worker left the page still says so', async () => {
+      state2.toasts.length = 0
+      const answers = []
+      state2.call.mockImplementation(async (method) => {
+        if (method.endsWith('.estado')) return estado([])
+        if (method.endsWith('.gaste'))
+          return new Promise((resolve, reject) =>
+            answers.push({ resolve, reject }),
+          )
+        if (method.endsWith('.cuentas')) return { cards: [] }
+        throw new Error(method)
+      })
+      await mount()
+      button('Gasté en efectivo').click()
+      await flush()
+      await type('[data-gasto-monto]', '3')
+      host.querySelector('[data-gasto-cuenta="Gasolina - E"]').click()
+      await flush()
+      host.querySelector('[data-gasto-guardar]').click()
+      await flush()
+      app.unmount()
+      app = null
+      answers[0].reject(refusal('El mes está cerrado.'))
+      await flush()
+      expect(state2.toasts).toEqual([
+        'No se registró: $3.00 en efectivo. El mes está cerrado.',
+      ])
     })
 
     it('answers «Contar caja» at the tap with what was counted', async () => {
@@ -2533,7 +2641,7 @@ describe('porExplicar', () => {
       state2.call.mockImplementation(async (method) => {
         if (method.endsWith('.estado')) return estado([])
         if (method.endsWith('.ajustar'))
-          throw new Error('Esa caja ya está cerrada.')
+          throw refusal('Esa caja ya está cerrada.')
         if (method.endsWith('.cuentas')) return { cards: [] }
         throw new Error(method)
       })

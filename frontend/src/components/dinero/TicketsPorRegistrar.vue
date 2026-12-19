@@ -337,7 +337,7 @@ import HechoPorExplicar from '@/components/dinero/HechoPorExplicar.vue'
 import { errorText, money } from '@/components/bancos/bancos'
 import { blobBase64 } from '@/components/captura/scanApi'
 import { prepareImage } from '@/components/ui/imageFiles'
-import { PAGE_WRITES } from '@/components/dinero/porExplicar'
+import { booksSaidNo, PAGE_WRITES } from '@/components/dinero/porExplicar'
 import {
   WAITING,
   WAITING_BANK,
@@ -385,6 +385,9 @@ const problems = reactive({})
 const back = reactive(new Map())
 // an undone «solo» ticket stays in its list, saving, until the read that moves it
 const undoing = reactive(new Set())
+// a booking whose answer never came: name → {entry, problem, after}. Its receipt
+// stays saving until a read from after its write says what the books kept.
+const unsure = new Map()
 const offer = ref(null)
 const settingsOpen = ref(false)
 const settingsMounted = ref(false)
@@ -466,6 +469,7 @@ watch(
     for (const k of Object.keys(pedidas)) delete pedidas[k]
     back.clear()
     undoing.clear()
+    unsure.clear()
     offer.value = null
   },
 )
@@ -478,6 +482,16 @@ watch(tickets, (now) => {
     if (listed.has(name) || painted.value >= b.until) back.delete(name)
   const alone = new Set(solos.value.map((t) => t.name))
   for (const name of undoing) if (!alone.has(name)) undoing.delete(name)
+  // a booking with no answer: still waiting means it was not kept, gone means booked
+  for (const [name, u] of unsure) {
+    if (painted.value < u.after) continue
+    unsure.delete(name)
+    writes.show(name)
+    if (listed.has(name)) {
+      dropHecho(u.entry)
+      problems[name] = u.problem
+    } else u.entry.pending = false
+  }
 })
 
 // A bell or a link opens one ticket once: /bancos/por-explicar?ticket=TCK-…
@@ -630,7 +644,17 @@ function book(list) {
       offerFrom(out)
     } catch (e) {
       if (mine !== scope) return
-      // the read after the run says what the books kept
+      // no answer: the books may have kept it, and the read after the run says so
+      if (!booksSaidNo(e)) {
+        const after = writes.readFrom() + 1
+        for (const t of fresh)
+          unsure.set(t.name, {
+            entry: entries.get(t.name),
+            problem: errorText(e),
+            after,
+          })
+        return
+      }
       for (const t of fresh) {
         dropHecho(entries.get(t.name))
         writes.show(t.name)

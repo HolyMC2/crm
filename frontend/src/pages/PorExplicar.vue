@@ -480,20 +480,8 @@
         </div>
       </template>
     </BottomSheet>
-    <GastoEfectivoSheet
-      v-model:open="sheets.spent"
-      :data="data"
-      @saving="cashSaving"
-      @done="cashDone"
-      @failed="cashFailed"
-    />
-    <ConteoCajaSheet
-      v-model:open="sheets.count"
-      :data="data"
-      @saving="cashSaving"
-      @done="cashDone"
-      @failed="cashFailed"
-    />
+    <GastoEfectivoSheet v-model:open="sheets.spent" :data="data" />
+    <ConteoCajaSheet v-model:open="sheets.count" :data="data" />
     <RecordatorioSheet v-model:open="sheets.reminder" :data="data" />
     <AdjuntarSheet
       :open="!!attach.row"
@@ -509,7 +497,7 @@
 <script setup>
 import { computed, onBeforeUnmount, provide, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Button } from 'frappe-ui'
+import { Button, toast } from 'frappe-ui'
 import { AppBar, BottomSheet, EmptyState } from '@/components/ui'
 import {
   LIVE_DOCTYPES,
@@ -586,6 +574,8 @@ const lists = reactive(Object.fromEntries(LISTS.map((k) => [k, emptyList()])))
 const cashBase = reactive({ text: '', journal: '', problem: '' })
 const cashFlight = reactive([])
 const cashAside = reactive([])
+// saves on their way when the worker left the page or its company: a failure still says so
+const cashLeft = new Set()
 const attach = reactive({ row: null })
 const sheets = reactive({
   spent: false,
@@ -785,6 +775,7 @@ let unmounted = false
 onBeforeUnmount(() => {
   unmounted = true
   writes.reset()
+  leaveCash()
 })
 
 let cardsRead = 0
@@ -865,6 +856,7 @@ async function load() {
   loading.value = true
   error.value = ''
   const company = route.query.empresa || undefined
+  const card = ++cardsRead
   const balances = bancosApi('cuentas', { company }).catch(() => null)
   try {
     const page = await porExplicarApi('estado', { company })
@@ -872,7 +864,8 @@ async function load() {
     paint(page, from)
     loading.value = false
     const answer = await balances
-    if (mine !== loadSeq || !answer) return
+    // a later balances read (after a run of taps) is newer than this one
+    if (mine !== loadSeq || !answer || card !== cardsRead) return
     if (answer.company === page.company)
       cards.value = Array.isArray(answer.cards) ? answer.cards : []
     else refreshCards(page.company)
@@ -909,6 +902,7 @@ provide(PAGE_WRITES, {
   writes,
   painted,
   shown: (key) => !writes.isHidden(key, painted.value),
+  cash: { saving: cashSaving, done: cashDone, failed: cashFailed },
 })
 
 // After a run of taps: one read of the page and the balances. A write that
@@ -1147,7 +1141,15 @@ function landed(token) {
   return i < 0 ? null : cashFlight.splice(i, 1)[0]
 }
 
+// The page or its company left with saves on their way: their receipts go with it,
+// and a failure among them says so wherever the worker is now.
+function leaveCash() {
+  for (const f of cashFlight) cashLeft.add(f.token)
+  cashFlight.splice(0)
+}
+
 function cashDone({ token, journal }) {
+  if (cashLeft.delete(token)) return
   const save = landed(token)
   if (!save) return
   // a booking whose undo was refused stays in view beside the new receipt
@@ -1161,6 +1163,7 @@ function cashDone({ token, journal }) {
 }
 
 function cashFailed({ token, problem, refused, retry }) {
+  if (cashLeft.delete(token)) return toast.error(`${refused} ${problem}`)
   if (!landed(token)) return
   if (!sheetOpen()) return retry(problem)
   const row = { key: `cash-${++seq}`, text: refused, problem, journal: '' }
@@ -1352,7 +1355,7 @@ function reset() {
   for (const k of Object.keys(problems)) delete problems[k]
   for (const key of LISTS) Object.assign(lists[key], emptyList())
   Object.assign(cashBase, { text: '', journal: '', problem: '' })
-  cashFlight.splice(0)
+  leaveCash()
   cashAside.splice(0)
   sheet.open = false
 }

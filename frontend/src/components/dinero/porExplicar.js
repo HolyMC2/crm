@@ -16,11 +16,21 @@ export function porExplicarApi(method, args = {}) {
 
 /**
  * The page's one write queue, provided by PorExplicar to its tickets and sheets:
- * { run(task, opts), writes, painted, shown(key) }. `task({ company, paint, reread })`
+ * { run(task, opts), writes, painted, shown(key), cash }. `task({ company, paint, reread })`
  * gets the company of its tap; `paint(page)` draws a page an answer carries as
- * read when the write started.
+ * read when the write started. `cash.saving/done/failed` take a cash save's receipt,
+ * answer and refusal: the page's own, so an answer that lands after the sheet or the
+ * page has gone still reaches the worker.
  */
 export const PAGE_WRITES = Symbol('porExplicarWrites')
+
+/** The books answered and kept nothing (a refusal, with its sentence). No answer (the line dropped, a timeout, a proxy error) or «still saving» (429): they may have kept it. */
+export function booksSaidNo(error) {
+  return (
+    typeof error?.exc_type === 'string' &&
+    error.exc_type !== 'TooManyRequestsError'
+  )
+}
 
 const WITHDRAWAL = 'Withdrawal'
 

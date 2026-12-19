@@ -683,6 +683,93 @@ describe('bancos', () => {
       expect(events).toEqual([])
     })
 
+    it('«Deshacer» waits for the movement’s read to say who may undo', async () => {
+      const MATCH = {
+        doctype: 'Payment Entry',
+        name: 'ACC-PAY-2026-00001',
+        word: 'Cobro',
+        party: 'Mercado Pago',
+        amount: 190,
+        readable: true,
+      }
+      const NO_UNDO = { conciliar: true, deshacer: false, gasto: false }
+      let reread
+      let reads = 0
+      state.call.mockImplementation(async (method) => {
+        if (method.endsWith('.movimiento')) {
+          reads++
+          if (reads === 1) return detail({ can: NO_UNDO })
+          return new Promise((resolve) => (reread = resolve))
+        }
+        if (method.endsWith('.conciliar'))
+          return {
+            ok: true,
+            state: 'conciliado',
+            remaining: 0,
+            matches: [MATCH],
+          }
+      })
+      mount()
+      await flush()
+      host.querySelector('[data-bancos-conciliar-btn]').click()
+      await flush()
+      // saved, the read still on its way: the undo's place is kept, never offered
+      const held = [
+        ...host.querySelectorAll('[data-bancos-matched] button'),
+      ].find((b) => b.textContent.trim() === 'Deshacer')
+      expect(held.classList.contains('invisible')).toBe(true)
+      expect(host.querySelector('[data-bancos-deshacer]')).toBeNull()
+      reread(
+        detail({
+          movement: { ...MOVEMENT, remaining: 0 },
+          candidates: [],
+          matches: [MATCH],
+          can: NO_UNDO,
+        }),
+      )
+      await flush()
+      expect(host.querySelector('[data-bancos-matched]')).not.toBeNull()
+      expect(
+        host.querySelector('[data-bancos-matched]').textContent,
+      ).not.toContain('Deshacer')
+    })
+
+    it('a lost answer the books kept: the read shows the match and the reason goes', async () => {
+      const MATCH = {
+        doctype: 'Payment Entry',
+        name: 'ACC-PAY-2026-00001',
+        word: 'Cobro',
+        party: 'Mercado Pago',
+        amount: 190,
+        readable: true,
+      }
+      let reads = 0
+      state.call.mockImplementation(async (method) => {
+        if (method.endsWith('.movimiento')) {
+          reads++
+          return reads === 1
+            ? detail()
+            : detail({
+                movement: { ...MOVEMENT, remaining: 0 },
+                candidates: [],
+                matches: [MATCH],
+              })
+        }
+        if (method.endsWith('.conciliar'))
+          throw new TypeError('Failed to fetch')
+      })
+      mount()
+      await flush()
+      host.querySelector('[data-bancos-conciliar-btn]').click()
+      await flush()
+      expect(reads).toBe(2)
+      expect(host.querySelector('[data-bancos-matched]').textContent).toContain(
+        'Conciliado con',
+      )
+      expect(host.querySelector('[data-bancos-problem]')).toBeNull()
+      expect(host.querySelector('[data-bancos-deshacer]')).not.toBeNull()
+    })
+
     it('a read-only worker sees the match but no button', async () => {
       state.call.mockResolvedValue(
         detail({ can: { conciliar: false, deshacer: false, gasto: false } }),

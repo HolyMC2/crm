@@ -97,14 +97,15 @@
               </span>
             </li>
           </ul>
+          <!-- its place is kept until the books' read says who may undo -->
           <Button
             v-if="detail.can.deshacer"
             class="mt-3 min-h-11"
-            :class="saving ? 'invisible' : ''"
+            :class="held ? 'invisible' : ''"
             variant="outline"
             label="Deshacer"
             :loading="busy.has('deshacer')"
-            :data-bancos-deshacer="saving ? undefined : ''"
+            :data-bancos-deshacer="held ? undefined : ''"
             @click="deshacer"
           />
         </section>
@@ -323,6 +324,9 @@ const m = computed(() => detail.value?.movement || props.movement || null)
 const saving = computed(() =>
   (detail.value?.matches || []).some((match) => match.pending),
 )
+// a match drawn at the tap: «Deshacer» waits for a read of the movement to say
+// whether this worker may undo
+const held = computed(() => saving.value || Boolean(detail.value?.optimistic))
 const subtitle = computed(() => {
   const row = m.value
   if (!row?.date) return ''
@@ -422,19 +426,15 @@ const CandidateLine = defineComponent({
   },
 })
 
-function newRequestId() {
-  requestId =
-    globalThis.crypto?.randomUUID?.() ||
-    `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
-}
-
 // `quiet`: the read after a write on `name`, behind what the sheet already shows:
 // none once the sheet shows another movement, and a read a write overtook leaves
 // the sheet to the read after that write. A read the worker opened always paints.
+// `kept`: a match whose answer failed ({ doctype, name, reason }); when the books
+// show it matched after all, its reason goes.
 let reads = 0
 async function load(
   scope = 'near',
-  { quiet = false, name = props.movement?.name } = {},
+  { quiet = false, name = props.movement?.name, kept = null } = {},
 ) {
   if (!name || name !== props.movement?.name) return
   const mine = ++reads
@@ -446,8 +446,13 @@ async function load(
       bank_transaction: name,
       scope,
     })
-    if (mine === reads && (!quiet || writes.isFresh(from)))
+    if (mine === reads && (!quiet || writes.isFresh(from))) {
       detail.value = answer
+      const matched = (answer?.matches || []).some(
+        (x) => x.doctype === kept?.doctype && x.name === kept?.name,
+      )
+      if (matched && problem.value === kept.reason) problem.value = ''
+    }
   } catch (error) {
     if (!quiet && mine === reads) problem.value = errorText(error)
   } finally {
@@ -478,7 +483,8 @@ function matchedWith(d, candidate) {
         pending: true,
       },
     ],
-    // its undo's place is kept while it saves
+    // its undo's place is kept (hidden) until a read of the movement says who may undo
+    optimistic: true,
     can: { ...d.can, deshacer: d.can.conciliar },
     candidates: left ? d.candidates.filter((c) => c !== candidate) : [],
     invoices: left ? d.invoices : [],
@@ -519,10 +525,12 @@ async function conciliar(candidate) {
     request_id: requestId,
     scope: before.scope,
   }
+  let kept = null
   const refuse = (reason) => {
     if (!here()) return
     if (detail.value === shown) detail.value = before
     problem.value = reason
+    kept = { doctype: candidate.doctype, name: candidate.name, reason }
   }
   await writes.run(async () => {
     try {
@@ -541,12 +549,12 @@ async function conciliar(candidate) {
       busy.delete(candidate.name)
     }
   })
-  load(before.scope, { quiet: true, name })
+  load(before.scope, { quiet: true, name, kept })
 }
 
 // The undo answers with the movement's state; its candidates come with the read after it.
 async function deshacer() {
-  if (busy.has('deshacer') || saving.value) return
+  if (busy.has('deshacer') || held.value) return
   busy.add('deshacer')
   problem.value = ''
   const name = m.value.name
@@ -565,7 +573,7 @@ async function deshacer() {
         return
       }
       changed(name, result)
-      if (here()) newRequestId()
+      if (here()) requestId = writes.requestId()
     } catch (error) {
       if (here()) problem.value = errorText(error)
     }
@@ -631,7 +639,7 @@ watch(
   ([open]) => {
     if (!open) return
     detail.value = null
-    newRequestId()
+    requestId = writes.requestId()
     load()
   },
   { immediate: true },

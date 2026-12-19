@@ -977,6 +977,48 @@ describe('tickets', () => {
       expect(host.textContent).not.toContain('Revisa tu conexión')
     })
 
+    it('a booking whose answer was lost keeps its receipt saving until the read says what the books kept', async () => {
+      const t1 = ticket({ name: 'TCK-2026-00001', sugerencia: PROPOSAL })
+      const t2 = ticket({
+        name: 'TCK-2026-00002',
+        sugerencia: { ...PROPOSAL, nota: 'Snacks y bebidas' },
+      })
+      let reads = 0
+      state.call.mockImplementation(async (method) => {
+        if (method.endsWith('por_explicar.estado'))
+          // the books kept the first one and not the second
+          return estado({ waiting: ++reads === 1 ? [t1, t2] : [t2] })
+        if (method.endsWith('tickets.registrar'))
+          throw new TypeError('Failed to fetch')
+        if (method.endsWith('.cuentas')) return { cards: [] }
+        throw new Error(method)
+      })
+      await mount()
+      for (const t of [t1, t2])
+        host.querySelector(`[data-ticket-registrar="${t.name}"]`).click()
+      await flush()
+      // no answer yet says nothing: both stay saving, neither booked nor back
+      expect(
+        host.querySelectorAll('[data-por-explicar-guardando]'),
+      ).toHaveLength(2)
+      expect(host.textContent).not.toContain('Revisa tu conexión')
+      await vi.waitFor(() => expect(reads).toBe(2), { timeout: 3000 })
+      await flush()
+      const section = host.querySelector('[data-tickets]')
+      // gone from the list: booked, with its undo; still listed: back with the reason
+      expect(
+        section.querySelectorAll('[data-por-explicar-guardando]'),
+      ).toHaveLength(0)
+      const hechos = section.querySelectorAll('[data-por-explicar-hecho]')
+      expect(hechos).toHaveLength(1)
+      expect(
+        hechos[0].querySelector('[data-por-explicar-deshacer]'),
+      ).not.toBeNull()
+      const back = section.querySelector('[data-ticket="TCK-2026-00002"]')
+      expect(back.textContent).toContain('Revisa tu conexión')
+      expect(section.querySelector('[data-ticket="TCK-2026-00001"]')).toBeNull()
+    })
+
     it('opens on the assistant’s proposal: approve books it with its note, «Cambiar» opens the form', async () => {
       const mine = ticket({ sugerencia: PROPOSAL })
       const other = ticket({
