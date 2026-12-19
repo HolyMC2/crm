@@ -328,6 +328,7 @@ function pick(event) {
 }
 
 async function confirm() {
+  if (busy.value) return
   busy.value = true
   error.value = ''
   try {

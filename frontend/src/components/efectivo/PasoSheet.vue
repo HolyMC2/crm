@@ -231,6 +231,7 @@ const missing = computed(() => {
 })
 
 async function confirm() {
+  if (busy.value) return
   busy.value = true
   error.value = ''
   try {

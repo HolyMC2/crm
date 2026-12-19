@@ -74,13 +74,15 @@ watch(
   { immediate: true },
 )
 
+// Only the page's step is taken: a second tap on a sheet sliding out sends nothing.
 function send(step, values) {
-  if (!step) return Promise.resolve(null)
+  if (!step || step !== props.step) return Promise.resolve(null)
   return props.take ? props.take(step, values) : step.submit(values)
 }
 
 function done(result) {
-  if (result?.toast) toast.success(result.toast)
+  if (!result) return
+  if (result.toast) toast.success(result.toast)
   emit('done', result)
 }
 // The card in the sheet says what the worker chose; the step sends it.

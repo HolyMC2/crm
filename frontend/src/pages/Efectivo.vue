@@ -640,17 +640,18 @@ import {
   waitingRows,
 } from '@/components/efectivo/home'
 import {
+  custodyWrites,
+  hiddenKeys,
+  homeReads,
+  ownEcho,
+  rowKey,
+  useCustodySteps,
+  withMarks,
+} from '@/components/efectivo/alToque'
+import {
   approveChange,
   authorize,
   confirmDeposit,
-  custodyWrites,
-  hiddenKeys,
-  mergeHome,
-  ownEcho,
-  rowKey,
-  tripStep,
-  useCustodySteps,
-  withMarks,
   confirmDeposits,
   countSafe,
   declineChange,
@@ -665,6 +666,7 @@ import {
   sealBag,
   sendOffsite,
   sendOffsiteBags,
+  tripStep,
   unpackBag,
   unpackBags,
   verifyEach,
@@ -694,9 +696,9 @@ const searching = computed(() => Boolean(search.value.trim()))
 
 const people = computed(() => data.value?.people || {})
 // Every custody step answers at the tap: the sheet closes, the rows wear what the
-// worker asked until the read after the run (steps.js useCustodySteps); the cash
+// worker asked until the read after the run (alToque.js useCustodySteps); the cash
 // card keeps the books' figures until that read.
-const { step, marks, open, close, take, painted } = useCustodySteps({
+const { step, marks, open, close, later, take, painted } = useCustodySteps({
   settle: (only) => load({ only }),
   me: () => data.value?.user || '',
 })
@@ -1044,7 +1046,13 @@ let pressTimer = 0
 let pressAt = null
 let longPressed = false
 function pressStart(event, bag) {
-  if (selecting.value || !selectable.value || event.button > 0) return
+  if (
+    selecting.value ||
+    !selectable.value ||
+    !pickable(bag) ||
+    event.button > 0
+  )
+    return
   longPressed = false
   pressAt = { x: event.clientX, y: event.clientY }
   clearTimeout(pressTimer)
@@ -1159,31 +1167,37 @@ function afterBolsas(result) {
 }
 
 const listCache = createListCache('efectivo', () => [])
-let sequence = 0
+const fold = homeReads()
+let started = 0
+let wholeRead = 0
 /** The home read; `only`: the safes a run of steps touched (their rows, the authorizations), the read after it. */
 async function load({ only } = {}) {
-  const mine = ++sequence
+  const mine = ++started
+  if (!only) wholeRead = mine
   const at = listCache.key()
   const from = custodyWrites.readFrom()
   if (!only) listCache.paint((result) => (data.value = result))
   loadError.value = ''
   try {
     const result = await homeRead(only)
-    if (mine !== sequence) return
-    data.value = mergeHome(data.value, result)
+    // a newer read of every safe is on its way
+    if (mine < wholeRead) return
+    data.value = fold(data.value, result, mine)
     painted(from)
     reloadError.value = ''
     listCache.save(at, data.value)
   } catch (error) {
-    if (mine !== sequence) return
+    if (mine !== started) return
     // On screen already: keep it, say why it may be old, offer the retry.
     if (data.value) reloadError.value = errorText(error)
     else loadError.value = errorText(error)
   }
 }
-function afterStep() {
+function afterStep(result) {
   navigator.vibrate?.(10)
   clearSelection()
+  // «Contar una por una» after a refused count of the pile, once this sheet has closed.
+  if (result?.next) later(result.next, true)
 }
 watch(scope, () => (bagView.value = ''))
 watch([scope, bagView], () => (selected.value = new Set()))

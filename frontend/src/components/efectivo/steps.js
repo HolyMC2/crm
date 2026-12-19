@@ -2,14 +2,10 @@
 // A step = { sheet: 'conteo' | 'paso' | 'viaje', props for that sheet, submit(values) };
 // submit sends one instruction (oneInstruction keeps its request ID across a
 // retry) and rethrows the server's sentence, never a traceback.
-// A step with `tap(values)` answers at the tap (useCustodySteps): the sheet closes, the page
-// shows what the worker asked as a pending state, and the instruction waits in the one queue
-// Efectivo's pages share; `answered(result)` says what the server's answer shows until the
-// read after the run. «Autorizar» has no `tap`: its sheet waits for the server.
-import { onScopeDispose, reactive, shallowRef } from 'vue'
-import { toast } from 'frappe-ui'
+// `tap(values)` is what the page shows the moment the worker confirms and `answered(result)`
+// what the server's answer shows until the read after the run (alToque.js runs them).
+// «Autorizar» has no `tap`: its sheet waits for the server.
 import {
-  answered,
   assignRequest,
   authorizePosting,
   bagsTotal,
@@ -29,36 +25,9 @@ import {
   uploadPhoto,
   who,
 } from './efectivo'
+import { custodyWrites, sentence } from './alToque'
 import { docApi } from '@/documentos/api'
-import { useTapWrites } from '@/composables/useTapWrites'
 import { tenantCurrency } from '@/utils/tenantFormat'
-
-/** Steps taken close together share the read after them. */
-export const SETTLE_MS = 800
-/** A lost answer is sent again with the same request ID after these waits: the server replays what it kept. */
-export const RESEND_MS = [1000, 3000]
-/** A save of this worker's arriving this long after a step here is its own echo. */
-const OWN_ECHO_MS = 3000
-
-const settlers = new Set()
-/** Every custody instruction of Efectivo's pages, one after another in the order the worker took them. */
-export const custodyWrites = useTapWrites({
-  settle: () => {
-    for (const read of settlers) read()
-  },
-  settleMs: SETTLE_MS,
-})
-let lastWrite = 0
-/** While a step is on its way (and a moment after), this worker's own saves are this tab's echo. */
-export const ownEcho = () =>
-  custodyWrites.queued > 0 || Date.now() - lastWrite < OWN_ECHO_MS
-
-function sentence(error) {
-  // Lost: the server never answered, so the request ID stays for the resend.
-  return Object.assign(new Error(errorText(error), { cause: error }), {
-    lost: !answered(error),
-  })
-}
 
 function guarded(fn) {
   const one = oneInstruction()
@@ -71,193 +40,13 @@ function guarded(fn) {
   }
 }
 
-async function resending(send, waits = RESEND_MS) {
-  for (let tries = 0; ; tries++) {
-    try {
-      return await send()
-    } catch (error) {
-      if (!error?.lost || tries >= waits.length) throw error
-      await new Promise((resolve) => setTimeout(resolve, waits[tries]))
-    }
-  }
-}
-
-let taps = 0
-const stepName = (s) =>
-  s.props.title || (s.props.stage === 'salir' ? 'Al banco' : 'Ficha del banco')
-
-/** A page's custody steps: the sheet on screen (`step`), what each step taken at the tap shows until the read after it (`marks`), and the page's read after a run (`settle(safes)`, the safes the run touched). */
-export function useCustodySteps({
-  settle = () => {},
-  settleMs = SETTLE_MS,
-  me = () => '',
-} = {}) {
-  const step = shallowRef(null)
-  const marks = reactive(new Map())
-  // Steps to open once the sheet on screen closes: a refused one first, then the next of a run.
-  const queued = []
-  let gone = false
-  const read = () =>
-    settle([...new Set([...marks.values()].flatMap((m) => m.scope || []))])
-  settlers.add(read)
-  onScopeDispose(() => {
-    gone = true
-    settlers.delete(read)
-  })
-
-  function open(next) {
-    step.value = next
-  }
-  function close() {
-    step.value = null
-    const next = queued.shift()
-    if (next) setTimeout(() => (step.value ? queued.unshift(next) : open(next)))
-  }
-  function later(next, first = false) {
-    if (!step.value) open(next)
-    else if (first) queued.unshift(next)
-    else queued.push(next)
-  }
-  function ended(id, mark) {
-    if (mark) marks.set(id, { ...mark, ended: custodyWrites.readFrom() })
-    else if (marks.has(id)) marks.get(id).ended = custodyWrites.readFrom()
-  }
-
-  /** The worker confirmed a step. One that answers at the tap paints its pending state and lets the sheet close now; `refused(kept)` takes a refusal instead of reopening the sheet (a card on the page). */
-  function take(s, values, { refused } = {}) {
-    const ctx = { me: me() }
-    if (!s.tap) return served(s, values, ctx)
-    const id = ++taps
-    marks.set(id, s.tap(values, ctx))
-    if (s.then) later(s.then)
-    custodyWrites
-      .run(() => resending(() => s.submit(values)), {
-        settleMs: s.settleMs ?? settleMs,
-      })
-      .then(
-        (answer) => {
-          lastWrite = Date.now()
-          if (answer?.toast) toast.success(answer.toast)
-          ended(id, s.answered?.(answer, values, ctx))
-        },
-        (error) => {
-          lastWrite = Date.now()
-          // A lost answer stays pending until a read says what the server kept.
-          if (error?.lost) ended(id)
-          else marks.delete(id)
-          const kept = { values, problem: errorText(error) }
-          if (gone)
-            toast.error(`No se guardó «${stepName(s)}»: ${kept.problem}`)
-          else if (refused) refused(kept)
-          else later({ ...s, then: null, kept }, true)
-        },
-      )
-    return Promise.resolve({ taken: true })
-  }
-
-  // «Autorizar»: the sheet waits for the server, which is never asked twice.
-  async function served(s, values, ctx) {
-    const answer = await custodyWrites.run(() => s.submit(values), { settleMs })
-    lastWrite = Date.now()
-    const mark = s.answered?.(answer, values, ctx)
-    if (mark) ended(++taps, mark)
-    return answer
-  }
-
-  /** A read that started at `from` is on screen: what it shows replaces the marks of the steps that had ended. */
-  function painted(from) {
-    for (const [id, mark] of marks)
-      if (mark.ended !== undefined && mark.ended <= from) marks.delete(id)
-  }
-
-  return { step, marks, open, close, take, painted }
-}
-
-// What a step shows from the tap until the read after it. `scope`: the safes the read takes;
-// `hide`: what no longer waits on the worker (waitingKey); `bags`, `counts`, `transfers`: a
-// row's pending label (`pending`) or the state the answer gave; `newBags`, `newCounts`: rows
-// the step adds; `fund`: money coming in (the cash card says so).
+// What a step shows from the tap until the read after it (alToque.js reads these marks).
 function marking(safe, extra = {}) {
   return { scope: safe?.safe ? [safe.safe] : [], hide: [], ...extra }
 }
 const each = (names, row) => Object.fromEntries(names.map((n) => [n, row]))
-/** The key a mark hides a Te toca entry by (safe.waiting rows and authorizations). */
-export function waitingKey(w) {
-  if (w.kind === 'trip')
-    return w.action === 'bank_trip' ? 'trip' : `slip:${w.name}`
-  return `${w.kind}:${w.name}`
-}
-
-/** The home read's safes with the marks of the steps on their way. */
-export function withMarks(safes, marks) {
-  const list = [...marks]
-  if (!list.length) return safes
-  return safes.map((safe) => {
-    const mine = list.filter((m) => m.scope?.includes(safe.safe))
-    if (!mine.length) return safe
-    const hide = new Set(mine.flatMap((m) => m.hide || []))
-    const merged = (key) => Object.assign({}, ...mine.map((m) => m[key] || {}))
-    const bags = merged('bags')
-    const counts = merged('counts')
-    const transfers = merged('transfers')
-    const has = new Set((safe.bags || []).map((b) => b.name))
-    const hasCount = new Set((safe.counts || []).map((c) => c.name))
-    const marked = (rows, by) =>
-      (rows || []).map((row) =>
-        by[row.name] ? { ...row, ...by[row.name] } : row,
-      )
-    const hidden = (w) =>
-      hide.has(waitingKey(w)) ||
-      (w.kind === 'trip' && (w.bags || []).some((b) => hide.has(`bag:${b}`)))
-    // what a step adds goes first, the latest on top, as the read lists them
-    const latest = [...mine].reverse()
-    return {
-      ...safe,
-      bags: [
-        ...latest
-          .flatMap((m) => m.newBags || [])
-          .filter((b) => !has.has(b.name)),
-        ...marked(safe.bags, bags),
-      ],
-      counts: [
-        ...latest
-          .flatMap((m) => m.newCounts || [])
-          .filter((c) => !hasCount.has(c.name)),
-        ...marked(safe.counts, counts),
-      ],
-      transfers: marked(safe.transfers, transfers),
-      waiting: (safe.waiting || []).filter((w) => !hidden(w)),
-      funding: mine.reduce((n, m) => n + (m.fund || 0), 0),
-    }
-  })
-}
-
-/** What the marks hide outside the safes (the authorizations a worker signed). */
-export const hiddenKeys = (marks) =>
-  new Set([...marks].flatMap((m) => m.hide || []))
-
-/** One bag with what the steps on their way show of it. */
-export function markedBag(bag, marks) {
-  if (!bag) return bag
-  const rows = [...marks].map((m) => m.bags?.[bag.name]).filter(Boolean)
-  return rows.length ? Object.assign({}, bag, ...rows) : bag
-}
-
-/** A read of some safes folded into the page's home: those safes, the authorizations and the people are new; the rest stays. */
-export function mergeHome(before, answer) {
-  if (!before || !Array.isArray(answer?.scoped)) return answer
-  const asked = new Set(answer.scoped)
-  const fresh = new Map((answer.safes || []).map((s) => [s.safe, s]))
-  return {
-    ...before,
-    safes: (before.safes || [])
-      .filter((s) => !asked.has(s.safe) || fresh.has(s.safe))
-      .map((s) => fresh.get(s.safe) || s),
-    authorizations: answer.authorizations || [],
-    people: { ...before.people, ...answer.people },
-    user: answer.user || before.user,
-  }
-}
+// Rows a step adds before the server names them.
+let added = 0
 
 const DOING = {
   prepare: 'Sellando…',
@@ -306,11 +95,6 @@ function onBags(action, safe, names) {
   }
 }
 
-// A bag sealed here keeps the row it had while sealing: no row swap when the server names it.
-const sealedRows = new Map()
-/** The key of a bag's row in a list. */
-export const rowKey = (bag) => bag.key || sealedRows.get(bag.name) || bag.name
-
 /** Sent after the step's own instruction, in the same queue; the bag is sealed either way and a photo that fails is added again from the bag. */
 function attachLater(name, photo) {
   if (!photo || !name) return
@@ -332,25 +116,28 @@ export function sealBag(safe) {
       confirmLabel: 'Sellar bolsa',
     },
     // A new bag at once with its amount; the server gives its seal when none was typed.
-    tap: (v, ctx) =>
-      marking(safe, {
+    // `row`: the key the bag's row keeps once the server names it.
+    tap: (v, { me }) => {
+      const row = `nueva-${++added}`
+      return marking(safe, {
+        row,
         newBags: [
           {
-            name: (ctx.row = `nueva-${++taps}`),
-            key: ctx.row,
+            name: row,
+            key: row,
             unsaved: true,
             seal: v.seal,
             purpose: v.purpose,
             state: '',
             amount: fromMinor(v.total),
-            holder: { kind: 'safe', user: ctx.me },
+            holder: { kind: 'safe', user: me },
             pending: DOING.prepare,
           },
         ],
-      }),
-    answered: (result, v, { me, row }) => {
-      sealedRows.set(result?.bag, row)
-      return marking(safe, {
+      })
+    },
+    answered: (result, v, { me, row }) =>
+      marking(safe, {
         newBags: [
           {
             name: result?.bag,
@@ -363,8 +150,7 @@ export function sealBag(safe) {
             holder: { kind: 'safe', user: me },
           },
         ],
-      })
-    },
+      }),
     submit: guarded(async (v, id) => {
       const result = await custody(
         'prepare',
@@ -441,7 +227,7 @@ export function countSafe(safe) {
       marking(safe, {
         newCounts: [
           {
-            name: `nuevo-${++taps}`,
+            name: `nuevo-${++added}`,
             scope: 'Safe',
             state: '',
             amount: fromMinor(v.total),
@@ -551,10 +337,11 @@ function viaje(stage, bags, safe, extra = {}) {
 }
 
 const trips = new Map()
-/** A trip card on the page (home.js tripCards) as a step; the same card keeps its request IDs across reads. */
+/** A trip card on the page (home.js tripCards) as a step; the same card with the same bags keeps its request IDs across reads, other bags get new ones. */
 export function tripStep(card) {
-  if (!trips.has(card.key)) trips.set(card.key, trip(card.props.safe))
-  return { sheet: 'viaje', props: card.props, ...trips.get(card.key) }
+  const key = [card.key, ...card.props.bags.map((b) => b.name)].join('|')
+  if (!trips.has(key)) trips.set(key, trip(card.props.safe))
+  return { sheet: 'viaje', props: card.props, ...trips.get(key) }
 }
 
 export function dispatchBag(bag, safe, people, me) {

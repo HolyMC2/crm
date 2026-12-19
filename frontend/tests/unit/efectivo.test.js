@@ -14,10 +14,15 @@ import { cashMap } from '@/components/efectivo/efectivo'
 import * as home from '@/components/efectivo/home'
 import ViajeCard from '@/components/efectivo/ViajeCard.vue'
 import {
-  confirmDeposit,
+  RESEND_MS,
+  SETTLE_MS,
   custodyWrites,
+} from '@/components/efectivo/alToque'
+import {
+  confirmDeposit,
   dispatchBags,
   returnFromBank,
+  tripStep,
 } from '@/components/efectivo/steps'
 import {
   coveredText,
@@ -2308,6 +2313,69 @@ describe('efectivoPagina', () => {
       )
     })
 
+    // The answer of a seal lost on its first send and on both resends.
+    async function lostThrice() {
+      const lost = () =>
+        Object.assign(new Error('Failed to fetch'), { status: 0 })
+      held[0].reject(lost())
+      for (const [n, wait] of RESEND_MS.entries()) {
+        await vi.advanceTimersByTimeAsync(wait)
+        held[n + 1].reject(lost())
+      }
+      await vi.advanceTimersByTimeAsync(10)
+      return lost
+    }
+
+    it('an answer lost after the resends is asked once more after the read: a seal the server kept closes with nothing reopened', async () => {
+      await mount(Efectivo)
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        await sealOne('S-0100')
+        const reads = homeReads().length
+        await lostThrice()
+        expect(held).toHaveLength(3)
+        // nothing reopens before the read says what the server kept
+        expect(openSheet()).toBeNull()
+        expect(text(firstBag())).toContain('Sellando…')
+        await vi.advanceTimersByTimeAsync(SETTLE_MS + 10)
+        expect(homeReads()).toHaveLength(reads + 1)
+        expect(held).toHaveLength(4)
+        expect(payload(3).request_id).toBe(payload(0).request_id)
+        held[3].resolve({ bag: 'BAG-9', seal: 'S-0100', amount: 1000 })
+        await vi.advanceTimersByTimeAsync(10)
+      } finally {
+        vi.useRealTimers()
+      }
+      expect(openSheet()).toBeNull()
+      expect(seals()).toContain('S-0100')
+    })
+
+    it('a seal still unanswered after the read opens again as it was, with the same request ID', async () => {
+      await mount(Efectivo)
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        await sealOne('S-0100')
+        const lost = await lostThrice()
+        await vi.advanceTimersByTimeAsync(SETTLE_MS + 10)
+        held[3].reject(lost())
+        await vi.advanceTimersByTimeAsync(10)
+      } finally {
+        vi.useRealTimers()
+      }
+      await vi.waitFor(() =>
+        expect(
+          openSheet()?.querySelector('[data-efectivo-error]'),
+        ).toBeTruthy(),
+      )
+      expect(openSheet().querySelector('[data-efectivo-seal]').value).toBe(
+        'S-0100',
+      )
+      expect(seals()).not.toContain('Sello asignándose')
+      openSheet().querySelector('[data-efectivo-confirm]').click()
+      await vi.waitFor(() => expect(held).toHaveLength(5))
+      expect(payload(4).request_id).toBe(payload(0).request_id)
+    })
+
     it('«Guardar conteo» keeps the count blind: «Contada · guardando» until the server says whether it matched', async () => {
       await mount(EfectivoBolsa, { name: 'BAG-1' })
       const hero = () => root.querySelector('[data-efectivo-bolsa-hero]')
@@ -2367,6 +2435,27 @@ describe('efectivoPagina', () => {
       )
     })
 
+    it('a trip card keeps its request ID for the same bags after a lost answer, never for other bags', async () => {
+      const card = (...names) => ({
+        key: 'viaje:SAFE-1',
+        props: {
+          stage: 'salir',
+          safe: safe(),
+          bags: names.map((name) => ({ name })),
+        },
+      })
+      const leave = (step, bags) =>
+        step.submit({ action: 'dispatch', bags }).catch((error) => error)
+      const first = leave(tripStep(card('BAG-2')), ['BAG-2'])
+      held[0].reject(Object.assign(new Error('Failed to fetch'), { status: 0 }))
+      expect((await first).lost).toBe(true)
+      leave(tripStep(card('BAG-2')), ['BAG-2'])
+      leave(tripStep(card('BAG-2', 'BAG-7')), ['BAG-2', 'BAG-7'])
+      await vi.waitFor(() => expect(held).toHaveLength(3))
+      expect(payload(1).request_id).toBe(payload(0).request_id)
+      expect(payload(2).request_id).not.toBe(payload(0).request_id)
+    })
+
     it('«Autorizar» waits for the server, is sent once, and the request leaves without reading every safe', async () => {
       state4.call.mockImplementation((method, args) => {
         if (WRITE.test(method))
@@ -2418,6 +2507,157 @@ describe('efectivoPagina', () => {
       })
       expect(homeReads().at(-1)[1].safes).toBe('[]')
       expect(held).toHaveLength(1)
+    })
+
+    async function longPress(name) {
+      const row = root.querySelector(`[data-bag="${name}"]`)
+      // the clock stays real: Vue ignores a click older than the listener it reaches
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        row.dispatchEvent(
+          new MouseEvent('pointerdown', { button: 0, bubbles: true }),
+        )
+        await vi.advanceTimersByTimeAsync(500)
+        row.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }))
+        await vi.advanceTimersByTimeAsync(1)
+      } finally {
+        vi.useRealTimers()
+      }
+      await nextTick()
+    }
+
+    it('«Contar una por una» after a refused count of the pile opens the first bag’s count', async () => {
+      const counted = safe({ can: { ...safe().can, verify_together: true } })
+      state4.call.mockImplementation((method, args) => {
+        if (WRITE.test(method))
+          return new Promise((resolve, reject) =>
+            held.push({ method, args, resolve, reject }),
+          )
+        return Promise.resolve(homeRead({ safes: [counted] }))
+      })
+      await mount(Efectivo)
+      await longPress('BAG-1')
+      root.querySelector('[data-bag="BAG-3"] [data-ui-list-row]').click()
+      await nextTick()
+      root.querySelector('[data-efectivo-bulk-main]').click()
+      await confirmSheet(onePiece)
+      expect(held[0].args.action).toBe('verify_together')
+      held[0].reject(
+        refusal(
+          'El conteo no cuadra con lo que suman las bolsas: cuéntalas una por una.',
+        ),
+      )
+      await vi.waitFor(() =>
+        expect(
+          openSheet()?.querySelector('[data-efectivo-fallback]'),
+        ).toBeTruthy(),
+      )
+      expect(openSheet().getAttribute('data-sheet')).toBe(
+        'Contar 2 bolsas juntas',
+      )
+      openSheet().querySelector('[data-efectivo-fallback]').click()
+      await vi.waitFor(() =>
+        expect(openSheet()?.getAttribute('data-sheet')).toBe(
+          'Contar S-0001 · 1 de 2',
+        ),
+      )
+      expect(held).toHaveLength(1)
+    })
+
+    it('a second tap on a sheet that is closing sends nothing', async () => {
+      await mount(Efectivo)
+      root.querySelector('[data-fab]').click()
+      await vi.waitFor(() =>
+        expect(
+          openSheet()?.querySelector('[data-efectivo-confirm]'),
+        ).toBeTruthy(),
+      )
+      onePiece(openSheet())
+      await nextTick()
+      const button = openSheet().querySelector('[data-efectivo-confirm]')
+      // two taps before the page repaints
+      button.click()
+      button.click()
+      for (let i = 0; i < 4; i += 1) await nextTick()
+      expect(openSheet()).toBeNull()
+      // and one while the sheet slides out, its button free again
+      button.disabled = false
+      button.click()
+      for (let i = 0; i < 4; i += 1) await nextTick()
+      held[0].resolve({ bag: 'BAG-9', seal: 'S-0100', amount: 1000 })
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(held).toHaveLength(1)
+      expect(seals().filter((s) => s === 'S-0100')).toHaveLength(1)
+      expect(seals()).not.toContain('Sello asignándose')
+    })
+
+    it('a long press on a bag still being sealed does not start choosing', async () => {
+      await mount(Efectivo)
+      await sealOne()
+      expect(text(firstBag())).toContain('Sellando…')
+      const name = firstBag().getAttribute('data-bag')
+      await longPress(name)
+      held[0].resolve({ bag: 'BAG-9', seal: 'S-0100', amount: 1000 })
+      await vi.waitFor(() => expect(seals()).toContain('S-0100'))
+      expect(root.querySelector('[data-efectivo-check]')).toBeNull()
+      expect(root.querySelector('[data-fab]')).not.toBeNull()
+    })
+
+    it('a read of every safe that started before the read after a run still brings the other safes', async () => {
+      const norte = (bags) =>
+        safe({
+          safe: 'SAFE-2',
+          title: 'Caja fuerte norte',
+          bags,
+          waiting: [],
+        })
+      const first = [bag('BAG-5', 'S-0005', 'Available', 100, 'jenni@x')]
+      const reads = []
+      state4.call.mockImplementation((method, args) => {
+        if (WRITE.test(method))
+          return new Promise((resolve, reject) =>
+            held.push({ method, args, resolve, reject }),
+          )
+        if (method.endsWith('.shell.home') && reads.held)
+          return new Promise((resolve) => reads.push({ args, resolve }))
+        return Promise.resolve(homeRead({ safes: [safe(), norte(first)] }))
+      })
+      await mount(Efectivo)
+      root.querySelector('[data-fab]').click()
+      await vi.waitFor(() =>
+        expect(openSheet()?.querySelector('[data-ui-list-row]')).toBeTruthy(),
+      )
+      openSheet().querySelector('[data-ui-list-row]').click()
+      await confirmSheet(onePiece)
+      reads.held = true
+      held[0].resolve({ bag: 'BAG-9', seal: 'S-0100', amount: 1000 })
+      // a teammate's change reads every safe while the run settles
+      page.value.reload()
+      await vi.waitFor(() => expect(reads).toHaveLength(2), { timeout: 3000 })
+      const [whole, after] = reads
+      expect(whole.args.safes).toBeUndefined()
+      expect(after.args.safes).toBe('["SAFE-1"]')
+      const sealed = {
+        ...bag('BAG-9', 'S-0100', 'Unverified', 1000, 'karla@x'),
+      }
+      after.resolve(
+        homeRead({
+          safes: [safe({ bags: [sealed, ...safe().bags] })],
+          scoped: ['SAFE-1'],
+          cajas: undefined,
+        }),
+      )
+      await vi.waitFor(() => expect(seals()).toContain('S-0100'))
+      whole.resolve(
+        homeRead({
+          safes: [
+            safe(),
+            norte([...first, bag('BAG-6', 'S-0006', 'Available', 50, 'x@x')]),
+          ],
+        }),
+      )
+      await vi.waitFor(() => expect(seals()).toContain('S-0006'))
+      expect(seals()).toContain('S-0100')
     })
 
     it('skips this tab’s own saves while a step is on its way, never a teammate’s afterwards', async () => {
