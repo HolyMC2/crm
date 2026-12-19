@@ -607,6 +607,52 @@ describe('the check card', () => {
     expect(host.querySelector('[data-proof-si]').disabled).toBe(false)
   })
 
+  it('a refused decision is not an error in «Corregir», and a saved correction drops it', async () => {
+    state.call.mockImplementation(async () => {
+      throw refusal('Ese anticipo ya se pagó con otro comprobante.')
+    })
+    mount(POR_REVISAR)
+    await flush()
+    host.querySelector('[data-proof-candidato="RO-00745"]').click()
+    await flush()
+    const select = host.querySelector('[data-proof-cuenta]')
+    select.value = 'MP'
+    select.dispatchEvent(new Event('change'))
+    await flush()
+    host.querySelector('[data-proof-si]').click()
+    await flush()
+    expect(host.querySelector('[data-proof-problema]').textContent).toContain(
+      'Ese anticipo ya se pagó',
+    )
+    host.querySelector('[data-proof-abrir-corregir]').click()
+    await flush()
+    expect(
+      host.querySelector('[data-proof-corregir] [role="alert"]'),
+    ).toBeNull()
+    state.call.mockReset()
+    state.call.mockResolvedValue({ ...POR_REVISAR, monto: 650 })
+    host.querySelector('[data-proof-guardar-correccion]').click()
+    await flush()
+    expect(state.call).toHaveBeenCalledWith(
+      'doco.docoutils.comprobantes_pago.api.corregir',
+      expect.objectContaining({ name: 'CPG-2026-00001' }),
+    )
+    expect(host.querySelector('[data-proof-corregir]')).toBeNull()
+    expect(host.querySelector('[data-proof-si]')).not.toBeNull()
+    expect(host.querySelector('[data-proof-problema]')).toBeNull()
+    // a card opened again starts from the corrected proof, not the refused choice
+    app.unmount()
+    host.remove()
+    mount(POR_REVISAR)
+    await flush()
+    expect(host.querySelector('[data-proof-problema]')).toBeNull()
+    expect(
+      host
+        .querySelector('[data-proof-candidato="RO-00745"]')
+        .getAttribute('aria-checked'),
+    ).toBe('false')
+  })
+
   it('a card closed while it saves shows «Confirmando…» when it opens again', async () => {
     let answer
     state.call.mockImplementation(() => new Promise((r) => (answer = r)))
@@ -677,6 +723,37 @@ describe('the proof sheet', () => {
     app = createApp({ render: () => h(ProofSheet, { open: true, ...props }) })
     app.mount(host)
   }
+
+  it('opened on a proof this tab answered before, tells its host nothing new', async () => {
+    const decidido = vi.fn()
+    const CONFIRMADO = {
+      ...POR_REVISAR,
+      estado: 'Confirmado',
+      puede_decidir: false,
+    }
+    proofTaps.answers.set(POR_REVISAR.name, { record: CONFIRMADO, at: 1 })
+    state.call.mockResolvedValue(CONFIRMADO)
+    // the list's sheet waits mounted and closed, then opens on that proof
+    const open = ref(false)
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp({
+      render: () =>
+        h(ProofSheet, {
+          open: open.value,
+          name: POR_REVISAR.name,
+          onDecidido: decidido,
+        }),
+    })
+    app.mount(host)
+    await flush()
+    open.value = true
+    await flush()
+    expect(host.querySelector('[data-proof-estado]').textContent).toBe(
+      'Confirmado',
+    )
+    expect(decidido).not.toHaveBeenCalled()
+  })
 
   it('opens drawn from what the thread carried, read again behind it', async () => {
     let read

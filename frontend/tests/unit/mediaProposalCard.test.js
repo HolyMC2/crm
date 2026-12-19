@@ -35,6 +35,7 @@ vi.mock('@/components/ui', async () => {
 
 import MediaProposalCard from '@/components/doco/inbox/MediaProposalCard.vue'
 import { proposalTaps } from '@/components/doco/inbox/mediaTaps'
+import { shellBoot } from '@/composables/muelleShell'
 
 const flush = async () => {
   for (let i = 0; i < 6; i++) {
@@ -115,14 +116,18 @@ describe('media proposal card', () => {
 
   const text = (sel) => host.querySelector(sel)?.textContent.trim()
 
-  it('«No» reads «Descartada» at the tap; the line from the server follows', async () => {
+  it('«No» reads «Descartada» at the tap in the words the server answers', async () => {
     let answer
     state.call.mockImplementation(() => new Promise((r) => (answer = r)))
+    shellBoot.value = { user: { full_name: 'Karla M.' } }
     mount(PROPUESTA)
     host.querySelector('[data-media-proposal-no]').click()
     await nextTick()
+    shellBoot.value = null
     expect(text('[data-media-proposal-estado]')).toBe('Descartada')
-    expect(text('[data-media-proposal-pendiente]')).toBe('La descartaste.')
+    expect(text('[data-media-proposal-pendiente]')).toBe(
+      'Karla M. la descartó.',
+    )
     expect(host.querySelector('[data-media-proposal-si]')).toBeNull()
     expect(host.querySelector('[data-media-proposal-no]')).toBeNull()
     expect(state.call).toHaveBeenCalledWith(

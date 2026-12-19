@@ -153,6 +153,7 @@ import {
 } from 'vue'
 import { Button } from 'frappe-ui'
 import { StatusChip } from '@/components/ui'
+import { shellBoot } from '@/composables/muelleShell'
 import { onAnswer, proposalTap, proposalTaps, showing } from './mediaTaps'
 import { propuestaArchivo } from './proofs'
 
@@ -213,14 +214,19 @@ const decidida = computed(() => {
   return p.motivo ? `${who} la descartó: ${p.motivo}` : `${who} la descartó.`
 })
 
-// «No» touches no record: it reads as done at the tap. «Sí» runs the app's
-// change, which can refuse: it says only that it is applying.
-const PENDIENTE = {
-  descartar: { estado: 'Descartada', texto: 'La descartaste.' },
-  aplicar: { estado: '', texto: 'Aplicando…' },
+// «No» touches no record: it reads as done at the tap, in the words the
+// server's answer will use. «Sí» runs the app's change, which can refuse: it
+// says only that it is applying.
+function pendienteDe(method) {
+  if (method === 'aplicar') return { estado: '', texto: 'Aplicando…' }
+  const who = shellBoot.value?.user?.full_name
+  return {
+    estado: 'Descartada',
+    texto: who ? `${who} la descartó.` : 'La descartaste.',
+  }
 }
 
 function decidir(method) {
-  proposalTap(props.propuesta, method, PENDIENTE[method])
+  proposalTap(props.propuesta, method, pendienteDe(method))
 }
 </script>

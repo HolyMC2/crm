@@ -472,7 +472,7 @@ def media_cards(doctype, names):
 		try:
 			cards.update(frappe.get_attr(path)(doctype, list(names)) or {})
 		except Exception:
-			frappe.log_error(title="crm_media_cards", message=path)
+			frappe.log_error(title=f"crm_media_cards {path}")
 	return cards
 
 

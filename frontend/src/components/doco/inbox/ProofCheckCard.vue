@@ -131,12 +131,12 @@
         />
         <Field v-model="fix.fecha" type="date" label="Fecha del pago" />
         <p
-          v-if="problema"
+          v-if="fallo"
           role="alert"
           class="col-span-2 text-sm text-ink-red-7"
           data-proof-problema
         >
-          {{ problema }}
+          {{ fallo }}
         </p>
         <div class="col-span-2 flex gap-2">
           <Button
@@ -167,12 +167,12 @@
           @update:model-value="pickCustomer"
         />
         <p
-          v-if="problema"
+          v-if="fallo"
           role="alert"
           class="text-sm text-ink-red-7"
           data-proof-problema
         >
-          {{ problema }}
+          {{ fallo }}
         </p>
         <Button label="Cancelar" @click="eligiendoCliente = false" />
       </div>
@@ -541,10 +541,12 @@ function openFile() {
   if (props.proof?.archivo) window.open(props.proof.archivo, '_blank')
 }
 
-// «Corregir» and another customer wait for the proof read again (what it may pay changes).
+// «Corregir» and another customer wait for the proof read again (what it may
+// pay changes); a decision refused before them is old news once they run.
 async function run(method, args) {
   busy.value = true
   fallo.value = ''
+  proofTaps.refused.delete(props.proof.name)
   try {
     const next = await proofsApi(method, { name: props.proof.name, ...args })
     emit('update:proof', next)

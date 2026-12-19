@@ -28,7 +28,7 @@ import { ref, watch } from 'vue'
 import { BottomSheet } from '@/components/ui'
 import ProofCheckCard from './ProofCheckCard.vue'
 import { errorText } from '@/utils/errorText'
-import { fresher, mediaWrites, proofTaps } from './mediaTaps'
+import { fresher, mediaWrites, onAnswer, proofTaps } from './mediaTaps'
 import { proofsApi } from './proofs'
 
 const props = defineProps({
@@ -85,15 +85,14 @@ watch(
   { immediate: true },
 )
 
-// A decision or an undo answered, also while the sheet was closed.
-let taken = null
-watch(
-  () => proofTaps.answers.get(proof.value?.name),
-  (answer) => {
-    if (!answer || answer === taken) return
-    taken = answer
-    proof.value = answer.record
-    emit('decidido', answer.record)
+// A decision or an undo answered, also while the sheet was closed; an answer
+// the proof already had when the sheet took it is not news.
+onAnswer(
+  proofTaps,
+  () => proof.value?.name,
+  (record) => {
+    proof.value = record
+    emit('decidido', record)
   },
 )
 </script>

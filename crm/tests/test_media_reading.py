@@ -88,4 +88,5 @@ class TestMediaReading(unittest.TestCase):
 		):
 			api.with_media_cards("WhatsApp Message", messages, "name")
 		self.assertNotIn("media_card", messages[0])
-		logged.assert_called_once()
+		# the app's path names the entry; the traceback stays its message
+		logged.assert_called_once_with(title="crm_media_cards app.cards")
