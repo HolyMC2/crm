@@ -349,6 +349,7 @@ import { booksSaidNo, PAGE_WRITES } from '@/components/dinero/porExplicar'
 import {
   WAITING,
   WAITING_BANK,
+  aloneDone,
   aloneOffer,
   approvable,
   doneDetail,
@@ -510,15 +511,11 @@ watch(tickets, (now) => {
       continue
     }
     u.entry.pending = false
-    if (u.then)
-      run(({ company }) =>
-        u.then({
-          out: {},
-          company,
-          entries: new Map([[name, u.entry]]),
-          mine: scope,
-        }),
-      )
+    if (!u.then) continue
+    const mine = scope
+    run(({ company }) =>
+      u.then({ out: {}, company, entries: new Map([[name, u.entry]]), mine }),
+    )
   }
 })
 
@@ -547,9 +544,14 @@ watch(
   { immediate: true },
 )
 
-// A ticket still saving opens nothing: its receipt holds its place.
+// A ticket still saving opens nothing: its receipt holds its place, also after a
+// lost reply until the read says what the books kept.
+function saving(name) {
+  return writes.pending.has(name) || unsure.has(name)
+}
+
 function openTicket(t) {
-  if (writes.pending.has(t.name)) return
+  if (saving(t.name)) return
   Object.assign(sheet, {
     mounted: true,
     open: true,
@@ -643,7 +645,7 @@ function answer(list, how = {}) {
     then = null,
     retry = null,
   } = how
-  const fresh = list.filter((t) => t?.name && !writes.pending.has(t.name))
+  const fresh = list.filter((t) => t?.name && !saving(t.name))
   if (!fresh.length) return
   const entries = new Map()
   // the list each ticket waits in: still there after a lost reply means not kept
@@ -666,10 +668,13 @@ function answer(list, how = {}) {
   const failed =
     kind === 'registrado' ? 'No se pudo registrar.' : 'No se pudo guardar.'
   // the books kept nothing: back in its place with the reason, or a toast once gone
-  const refuse = (t, reason) => {
+  // (only the books' own no says it was not saved; without a reply it may have been)
+  const refuse = (t, reason, said) => {
     if (mine !== scope) {
-      if (retry)
-        toast.error(`${doneTitle(null, t, props.names, fmt)}. ${reason}`)
+      if (!retry) return
+      const head = doneTitle(null, t, props.names, fmt)
+      const no = kind === 'registrado' ? 'No se registró' : 'No se guardó'
+      toast.error(`${said ? `${no}: ${head}` : head}. ${reason}`)
       return
     }
     dropHecho(entries.get(t.name))
@@ -689,7 +694,7 @@ function answer(list, how = {}) {
       for (const t of fresh) {
         const row = rows.get(t.name)
         if (!row?.ok) {
-          refuse(t, row?.error || failed)
+          refuse(t, row?.error || failed, Boolean(row))
           continue
         }
         kept = true
@@ -719,7 +724,7 @@ function answer(list, how = {}) {
           })
         return
       }
-      for (const t of fresh) refuse(t, reason)
+      for (const t of fresh) refuse(t, reason, booksSaidNo(e))
     } finally {
       for (const t of fresh) writes.pending.delete(t.name)
     }
@@ -743,7 +748,7 @@ function comeBack(t, reason, retry) {
 
 // The sheet hands over the answer as chosen there; from then on it is the row's tap.
 function sheetSave({ kind, ticket: t, line, motivo, solo, typed }) {
-  if (!sheet.open || !t?.name || writes.pending.has(t.name)) return
+  if (!sheet.open || !t?.name || saving(t.name)) return
   sheet.open = false
   const retry = { ticket: t, typed }
   const asIs = (x) => x
@@ -793,7 +798,7 @@ async function storeAlone(t, line, solo, { out, company, entries, mine }) {
     offer.value = {
       tienda: t.tienda,
       done: true,
-      text: `Listo: los tickets de ${t.tienda} en efectivo se registran solos. Lo cambias en Ajustes de tickets.`,
+      text: aloneDone(t.tienda),
     }
   } catch (e) {
     // the booking stands; its receipt says why the switch did not
@@ -926,7 +931,7 @@ function answerOffer() {
         busy: false,
         text: o.stop
           ? `Listo: los tickets de ${o.tienda} vuelven a preguntarte.`
-          : `Listo: los tickets de ${o.tienda} en efectivo se registran solos. Lo cambias en Ajustes de tickets.`,
+          : aloneDone(o.tienda),
       }
     } catch (e) {
       o.problem = errorText(e)

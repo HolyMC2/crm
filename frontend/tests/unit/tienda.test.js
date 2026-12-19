@@ -1319,6 +1319,51 @@ describe('tickets', () => {
         state.query = {}
       })
 
+      it('a ticket whose reply was lost opens nothing from its link until the read says what the books kept', async () => {
+        const { reactive } = await import('vue')
+        state.query = reactive({})
+        const mine = ticket({ sugerencia: PROPOSAL })
+        const reads = []
+        state.call.mockImplementation(async (method) => {
+          if (method.endsWith('por_explicar.estado')) {
+            if (!reads.length) {
+              reads.push(null)
+              return estado({ waiting: [mine] })
+            }
+            return new Promise((resolve) => reads.push(resolve))
+          }
+          if (method.endsWith('tickets.registrar'))
+            throw new TypeError('Failed to fetch')
+          if (method.endsWith('tickets.uno')) return mine
+          if (method.endsWith('.cuentas')) return { cards: [] }
+          throw new Error(method)
+        })
+        await mount()
+        host.querySelector(`[data-ticket-registrar="${mine.name}"]`).click()
+        await vi.waitFor(() => expect(reads).toHaveLength(2), {
+          timeout: 3000,
+        })
+        // the reply is lost and the read has not answered: the receipt holds the place
+        state.query.ticket = mine.name
+        await flush()
+        expect(host.querySelector('[data-ticket-sheet]')).toBeNull()
+        const section = host.querySelector('[data-tickets]')
+        expect(
+          section.querySelectorAll('[data-por-explicar-guardando]'),
+        ).toHaveLength(1)
+        // the read says the books kept it: one receipt, with its undo
+        reads[1](estado({ waiting: [] }))
+        await flush()
+        expect(
+          section.querySelectorAll('[data-por-explicar-hecho]'),
+        ).toHaveLength(1)
+        expect(
+          section.querySelector('[data-por-explicar-deshacer]'),
+        ).not.toBeNull()
+        expect(registrarCalls()).toHaveLength(1)
+        state.query = {}
+      })
+
       it('«Guardar: con tarjeta» and «Apartar» answer at the tap too, with their own receipt', async () => {
         const card = ticket({ name: 'TCK-2026-00001', forma_pago: 'Card' })
         const other = ticket({ name: 'TCK-2026-00002', tienda: 'Walmart' })
@@ -1432,7 +1477,7 @@ describe('tickets', () => {
         ).toBe('Registrar')
       })
 
-      it('a refusal that lands after the page is gone says so in a toast', async () => {
+      it('a refusal that lands after the page is gone says so in a toast; a lost reply does not say it was not saved', async () => {
         const mine = ticket({ sugerencia: PROPOSAL })
         const answers = []
         state.toast.mockReset()
@@ -1440,21 +1485,36 @@ describe('tickets', () => {
           if (method.endsWith('por_explicar.estado'))
             return estado({ waiting: [mine] })
           if (method.endsWith('tickets.registrar'))
-            return new Promise((resolve) => answers.push(resolve))
+            return new Promise((resolve, reject) =>
+              answers.push({ resolve, reject }),
+            )
           throw new Error(method)
         })
-        await mount()
-        await openSheet(mine.name)
-        host.querySelector('[data-ticket-guardar]').click()
-        await flush()
-        app.unmount()
-        app = null
-        answers[0]({
+        const sendAndLeave = async () => {
+          await mount()
+          await openSheet(mine.name)
+          host.querySelector('[data-ticket-guardar]').click()
+          await flush()
+          app.unmount()
+          app = null
+        }
+        await sendAndLeave()
+        answers[0].resolve({
           tickets: [{ ticket: mine.name, ok: false, error: REFUSED }],
           ofrecer_solo: [],
         })
         await flush()
-        expect(state.toast).toHaveBeenCalledWith(`OXXO $42.00. ${REFUSED}`)
+        expect(state.toast).toHaveBeenCalledWith(
+          `No se registró: OXXO $42.00. ${REFUSED}`,
+        )
+        state.toast.mockReset()
+        await sendAndLeave()
+        answers[1].reject(new TypeError('Failed to fetch'))
+        await flush()
+        expect(state.toast).toHaveBeenCalledTimes(1)
+        const [said] = state.toast.mock.calls[0]
+        expect(said).toMatch(/^OXXO \$42\.00\. /)
+        expect(said).not.toContain('No se registró')
       })
 
       it('a lost reply keeps the receipt saving until the read: not kept opens the sheet again as typed, kept settles it', async () => {

@@ -223,6 +223,11 @@ export function doneDetail(t, names = {}) {
     .join(' · ')
 }
 
+/** What the page says once a store's cash tickets book themselves. */
+export function aloneDone(tienda) {
+  return `Listo: los tickets de ${tienda} en efectivo se registran solos. Lo cambias en Ajustes de tickets.`
+}
+
 /** The offer after the third ticket of a store booked the same way. */
 export function aloneOffer(offer, names = {}) {
   if (!offer) return ''
