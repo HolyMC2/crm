@@ -1177,8 +1177,9 @@ const live = useLiveList(
 const fresh = computed(() => live.fresh.value)
 
 // The pills («Por aprobar», «Esperando respuesta») are read again when what
-// they count changes (an ask, the assistant's proposals) or the tab comes back,
-// never on the hub's reconcile each minute nor on the echo of this list's taps.
+// they count changes (an ask, the assistant's proposals), the tab comes back or
+// the socket reconnects, never on the hub's minute check nor on the echo of
+// this list's taps.
 const APPROVAL_DOCTYPES = ['ToDo', 'Asistente Accion', 'Asistente Hallazgo']
 const OWN_ECHO_MS = 4000
 const COUNTS_FRESH_MS = 20000
@@ -1189,7 +1190,10 @@ useLiveWatch(socket ? liveHub(socket) : null, APPROVAL_DOCTYPES, (batch) => {
   const now = Date.now()
   if (batch.reason === 'change') {
     if (actions.writes.queued || now - lastTap < OWN_ECHO_MS) return
-  } else if (batch.reason !== 'resync' || now - countsReadAt < COUNTS_FRESH_MS)
+  } else if (
+    !['connect', 'reconnect', 'resync'].includes(batch.reason) ||
+    now - countsReadAt < COUNTS_FRESH_MS
+  )
     return
   loadApprovalCounts()
 })

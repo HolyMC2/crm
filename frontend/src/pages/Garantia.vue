@@ -1173,11 +1173,13 @@ const transitionHint = computed(() => {
   }
 })
 
+/** Reads the case; false when it could not (the guard or the problem says why). */
 async function load() {
   problem.value = null
   try {
     claim.value = await garantiasApi('get_claim', { name: props.name })
     guard.value = null
+    return true
   } catch (error) {
     const found = problemOf(error)
     if (!claim.value)
@@ -1189,6 +1191,7 @@ async function load() {
         detail: found.detail,
       }
     else problem.value = found
+    return false
   }
 }
 
@@ -1422,12 +1425,16 @@ async function takeCase() {
   }
 }
 
+// A change to this case made elsewhere reads it again; another case's change
+// does not. The hub's first connect and its minute check come only when a case
+// changed after this one was read. Never under the worker's hands: open forms
+// keep what is typed, and a case left unread is offered again (liveHub).
 const socket = getCurrentInstance()?.appContext.config.globalProperties.$socket
 useLiveWatch(
   hoyLive(socket),
   LIVE_DOCTYPES,
-  () => {
-    // Never under the worker's hands: open forms keep what is typed.
+  (batch) => {
+    if (!batch.full && !batch.names.includes(props.name)) return
     const typing =
       assigning.value ||
       notifying.value ||
@@ -1436,7 +1443,8 @@ useLiveWatch(
       pending.value ||
       picking.value ||
       outcomeLinking.value
-    if (!typing && !busy.value && !problem.value && claim.value) load()
+    if (typing || busy.value || problem.value || !claim.value) return
+    return load()
   },
   { minIntervalMs: 3000 },
 )

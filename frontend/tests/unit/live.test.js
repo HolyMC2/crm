@@ -9,7 +9,12 @@ import {
 } from 'vitest'
 import { createApp, nextTick, ref } from 'vue'
 import { createLiveSync } from '@/vendor/muelle-shell/live-sync'
-import { muelleChange, scopedDoctypes } from '@/composables/liveHub'
+import {
+  PROBE_METHOD,
+  changedSince,
+  muelleChange,
+  scopedDoctypes,
+} from '@/composables/liveHub'
 import {
   installNetworkRecovery,
   isNetworkFailure,
@@ -249,6 +254,47 @@ describe('liveHub', () => {
         undefined,
       )
       expect(muelleChange(null)).toBe(null)
+    })
+
+    it('asks the server how long ago the watched doctypes last changed', async () => {
+      call.mockReset()
+      call.mockResolvedValueOnce({ ToDo: 120_000 })
+      await expect(changedSince(['ToDo'])).resolves.toEqual({ ToDo: 120_000 })
+      expect(call).toHaveBeenCalledWith('crm.api.live_sync.changed_since', {
+        doctypes: ['ToDo'],
+      })
+    })
+
+    it('the tab’s hub asks once on the first connect and leaves a current view alone', async () => {
+      vi.useFakeTimers()
+      vi.resetModules()
+      const { liveHub } = await import('@/composables/liveHub')
+      const handlers = {}
+      const socket = {
+        connected: false,
+        on: (event, fn) => (handlers[event] ||= []).push(fn),
+        off: () => {},
+        emit: () => {},
+      }
+      call.mockReset()
+      call.mockResolvedValue({ 'Bank Transaction': 3_600_000 })
+      const hub = liveHub(socket)
+      try {
+        await vi.advanceTimersByTimeAsync(0)
+        const refetch = vi.fn()
+        hub.watch('Bank Transaction', refetch)
+        await vi.advanceTimersByTimeAsync(1_500)
+        socket.connected = true
+        handlers.connect.forEach((fn) => fn())
+        await vi.advanceTimersByTimeAsync(1_000)
+        expect(call.mock.calls).toEqual([
+          [PROBE_METHOD, { doctypes: ['Bank Transaction'] }],
+        ])
+        expect(refetch).not.toHaveBeenCalled()
+      } finally {
+        hub.destroy()
+        vi.useRealTimers()
+      }
     })
 
     describe('on a site with Mercado', () => {

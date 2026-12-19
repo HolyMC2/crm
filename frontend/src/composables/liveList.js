@@ -9,9 +9,11 @@ import { sessionStore } from '@/stores/session'
 // once for every view that shows the doctype (the websocket server checks
 // that the worker may read it), and turns a burst of saves into one refresh.
 // The worker's own saves are already on screen. A hidden tab refreshes when
-// the worker comes back; a reconnect and the hub's reconciliation each minute
-// read the list again, since saves in between may have been missed. While the
-// socket is down those reads wait for it: its reconnect reads the list again.
+// the worker comes back and a reconnect reads the list again, since saves in
+// between may have been missed; the socket's first connect and the hub's check
+// each minute read it only when its doctypes changed since it last read
+// (composables/liveHub). While the socket is down those reads wait for it:
+// its reconnect reads the list again.
 
 export const LIVE_DELAY_MS = 800
 
@@ -67,6 +69,8 @@ export function useLiveList(doctype, refresh, options = {}) {
     if (!doctypes.includes(data?.doctype) || !data.name) return
     if (data.user && data.user === me()) own.add(data.name)
   }
+  // The answer tells the hub whether the list read: a promise or true, or
+  // nothing when it waits (the hub offers it again while it is behind).
   function onBatch(batch) {
     if (batch.reason !== 'change' && socket && !socket.connected) return
     const mine =
@@ -75,7 +79,7 @@ export function useLiveList(doctype, refresh, options = {}) {
       batch.names.length > 0 &&
       batch.names.every((name) => own.has(name))
     for (const name of batch.names) own.delete(name)
-    if (!mine) return refresh()
+    return mine || refresh()
   }
 
   // The next doctypes are watched before the last ones are left, so a room

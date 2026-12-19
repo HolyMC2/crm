@@ -1,3 +1,4 @@
+import { call } from 'frappe-ui'
 import { bootScope } from '@/vendor/muelle-shell/contracts'
 import { createLiveSync } from '@/vendor/muelle-shell/live-sync'
 
@@ -13,6 +14,11 @@ import { createLiveSync } from '@/vendor/muelle-shell/live-sync'
 // doctypes join no room, so Frappe's room-wide `list_update` never hands this
 // tab the names of another shop's records. Announcements carry identifiers
 // only; every view reads what it shows through its own API.
+//
+// The views read before the deferred socket joins their rooms, and a room can
+// miss an announcement while it stays joined. On the first connect and once a
+// minute the hub asks the server how long ago each watched doctype last
+// changed (crm.api.live_sync) and reloads only the views that are behind.
 
 export const SCOPED_DOCTYPES = Object.freeze({
   mercado: ['Sales Invoice', 'POS Invoice', 'Payment Entry'],
@@ -35,6 +41,13 @@ export function scopedDoctypes(apps = globalThis.window?.installed_apps) {
         .flatMap(([, doctypes]) => doctypes),
     ),
   ]
+}
+
+export const PROBE_METHOD = 'crm.api.live_sync.changed_since'
+
+/** How long ago each doctype last changed, at least (ms on the server's clock). */
+export function changedSince(doctypes) {
+  return call(PROBE_METHOD, { doctypes })
 }
 
 /** mercado / taller `muelle_change` envelope → the record it announces. */
@@ -64,6 +77,7 @@ export function liveHub(socket) {
       namespace: bootScope(window.site_name || location.host, user),
       events: { muelle_change: muelleChange },
       scopedDoctypes: scopedDoctypes(),
+      probe: changedSince,
     })
   }
   return hub

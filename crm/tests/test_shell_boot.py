@@ -12,6 +12,8 @@ try:
 	from unidecode import unidecode
 
 	from crm.api import documentos, shell
+	from crm.api import live_sync as live_sync_api
+	from crm.live_sync import journal, probe
 
 	HAS_FRAPPE = True
 except ImportError:  # bench-free run
@@ -2107,3 +2109,62 @@ class TestShellBootCache(TestCase):
 			)
 			deals = crm_www._preload_chunks("ventas", "/crm/deals")
 			self.assertIn("/assets/crm/frontend/assets/DealsView-22222222.js", deals)
+
+
+@skipIf(not HAS_FRAPPE, "Frappe integration dependency is not installed")
+class TestLiveSyncProbe(TestCase):
+	"""The shell's live views ask how long ago their doctypes changed instead of reading everything again."""
+
+	def setUp(self):
+		self.previous = frappe.session.user
+		frappe.set_user("Administrator")
+		frappe.cache.delete_value(journal.KEY)
+
+	def tearDown(self):
+		frappe.cache.delete_value(journal.KEY)
+		frappe.set_user(self.previous)
+
+	def note(self, *doctypes, at):
+		for doctype in doctypes:
+			journal.note_change(frappe._dict(doctype=doctype))
+		with patch.object(journal, "now_ms", return_value=at):
+			journal._flush()
+
+	def test_a_change_is_written_after_the_commit_once_per_transaction(self):
+		journal.last_changes([])
+		journal.note_change(frappe._dict(doctype="ToDo"))
+		journal.note_change(frappe._dict(doctype="Event"))
+		self.assertEqual(journal.last_changes(["ToDo", "Event"])[1], {})
+		journal._flush()
+		began, last = journal.last_changes(["ToDo", "Event", "Note"])
+		self.assertEqual(set(last), {"ToDo", "Event"})
+		self.assertEqual(last["ToDo"], last["Event"])
+		self.assertLessEqual(began, last["ToDo"])
+
+	def test_each_doctype_answers_how_long_ago_it_changed_at_least(self):
+		with patch.object(journal, "now_ms", return_value=1_000_000):
+			journal.last_changes([])
+		self.note("ToDo", at=1_100_000)
+		with patch.object(journal, "now_ms", return_value=1_160_000):
+			ages = live_sync_api.changed_since('["ToDo", "Event", "ToDo"]')
+		slack = probe.CLOCK_SLACK_MS
+		self.assertEqual(ages, {"ToDo": 60_000 - slack, "Event": 160_000 - slack})
+
+	def test_without_its_record_the_server_vouches_for_nothing(self):
+		with patch.object(journal, "now_ms", return_value=2_000_000):
+			self.assertEqual(probe.changed_since(["ToDo"]), {"ToDo": 0})
+		with patch.object(journal, "now_ms", return_value=2_090_000):
+			self.assertEqual(probe.changed_since(["ToDo"]), {"ToDo": 90_000 - probe.CLOCK_SLACK_MS})
+
+	def test_a_doctype_the_worker_cannot_read_answers_zero(self):
+		with patch.object(journal, "now_ms", return_value=1_000_000):
+			journal.last_changes([])
+		frappe.set_user("Guest")
+		with patch.object(journal, "now_ms", return_value=5_000_000):
+			self.assertEqual(
+				probe.changed_since(["ToDo", "No Such Doctype"]), {"ToDo": 0, "No Such Doctype": 0}
+			)
+
+	def test_anything_but_a_list_of_names_asks_nothing(self):
+		for junk in ("not json", '{"ToDo": 1}', [1, "", "x" * 200], None):
+			self.assertEqual(probe.changed_since(junk), {})

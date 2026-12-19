@@ -14,7 +14,9 @@ const state = vi.hoisted(() => ({
   mobile: null,
   person: null,
   claim: null,
+  claimReads: 0,
   answer: null,
+  live: null,
 }))
 
 vi.mock('vue-router', async () => {
@@ -64,7 +66,10 @@ vi.mock('@/composables/useGarantias', async (importOriginal) => {
     ...(await importOriginal()),
     garantiasBoot: ref({ enabled: true }),
     loadGarantiasBoot: async () => {},
-    garantiasApi: async () => state.claim,
+    garantiasApi: async () => {
+      state.claimReads += 1
+      return state.claim
+    },
   }
 })
 vi.mock('@/composables/useEncuestas', async (importOriginal) => {
@@ -82,7 +87,9 @@ vi.mock('@/composables/whatsapp', async () => {
 })
 vi.mock('@/composables/useHoy', () => ({ hoyLive: () => ({}) }))
 vi.mock('@/vendor/muelle-shell/live-sync/vue', () => ({
-  useLiveWatch: () => {},
+  useLiveWatch: (hub, doctypes, refetch, options) => {
+    state.live = { doctypes, refetch, options }
+  },
 }))
 vi.mock('@/composables/shellKeyboard', () => ({
   appleKeys: false,
@@ -356,6 +363,24 @@ describe('Garantía record (F12-3, F12-4)', () => {
     expect(describedBy(open)?.textContent.trim()).toBe(
       'Repair order MAT-RO-2026-00042',
     )
+  })
+
+  it('reads the case again for its own change only, and tells the hub when it read', async () => {
+    await mount((await page()).default, { name: 'SER-WRN-2026-00001' })
+    const reads = state.claimReads
+    const { refetch } = state.live
+    expect(state.live.doctypes).toEqual(['Warranty Claim'])
+    expect(
+      refetch({ names: ['SER-WRN-2026-00002'], full: false, reason: 'change' }),
+    ).toBeUndefined()
+    expect(state.claimReads).toBe(reads)
+    await expect(
+      refetch({ names: ['SER-WRN-2026-00001'], full: false, reason: 'change' }),
+    ).resolves.toBe(true)
+    await expect(
+      refetch({ names: [], full: true, reason: 'connect' }),
+    ).resolves.toBe(true)
+    expect(state.claimReads).toBe(reads + 2)
   })
 
   it('shows the complaint and purchase dates as the shell does, never ISO', async () => {

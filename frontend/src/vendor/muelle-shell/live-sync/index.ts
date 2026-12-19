@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/live-sync@0.1.0 (c813e3981ed0). DO NOT EDIT:
+// Vendored from muelle/workspace/packages/live-sync@0.2.0 (c8f2967bb3cb). DO NOT EDIT:
 // change the package, then run its scripts/vendor.mjs against this directory.
 export type {
   Batch,
@@ -9,6 +9,7 @@ export type {
   LiveSync,
   LiveSyncOptions,
   LiveSyncStatus,
+  Probe,
   Refetch,
   SocketLike,
   WatchOptions,

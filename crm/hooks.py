@@ -234,7 +234,10 @@ doc_events = {
 		"on_update_after_submit": ["crm.integrations.documents.on_update", "crm.salas.jobs.record_updated"],
 		"on_submit": "crm.integrations.documents.on_submit",
 		"on_cancel": "crm.integrations.documents.on_cancel",
-		"on_trash": "crm.integrations.documents.on_trash",
+		# The shell's live views ask when a doctype last changed (crm.live_sync): every save,
+		# db_set and delete notes it, one write per transaction after the commit.
+		"on_change": "crm.live_sync.journal.note_change",
+		"on_trash": ["crm.integrations.documents.on_trash", "crm.live_sync.journal.note_change"],
 	},
 	# The shipped translations hold DocType names, labels and Select options (crm.shell_dictionary).
 	"DocType": {"on_update": "crm.shell_dictionary.clear", "on_trash": "crm.shell_dictionary.clear"},

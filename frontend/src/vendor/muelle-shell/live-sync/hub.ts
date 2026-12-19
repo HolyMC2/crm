@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/live-sync@0.1.0 (c813e3981ed0). DO NOT EDIT:
+// Vendored from muelle/workspace/packages/live-sync@0.2.0 (c8f2967bb3cb). DO NOT EDIT:
 // change the package, then run its scripts/vendor.mjs against this directory.
 import type {
   Batch,
@@ -8,6 +8,7 @@ import type {
   LiveSync,
   LiveSyncOptions,
   LiveSyncStatus,
+  Probe,
   Refetch,
   SocketLike,
   WatchOptions,
@@ -17,9 +18,11 @@ import type {
  * One hub per tab. Views `watch` the doctypes they show; the hub joins the
  * matching Frappe rooms, turns every change announcement into one coalesced
  * refetch per view, and keeps views current across reconnects, hidden tabs
- * and sibling tabs. Correctness never depends on replay: every (re)connect,
- * every return to the tab, every network recovery and a periodic
- * reconciliation reload what the views show.
+ * and sibling tabs. Correctness never depends on replay: every reconnect,
+ * every return to the tab and every network recovery reload what the views
+ * show. The first connect and a periodic reconciliation ask the host's probe
+ * which watched doctypes changed since each view last read, and reload only
+ * those views (every view when there is no probe or it fails).
  *
  * Permission model: record-scoped doctypes (`scopedDoctypes`) arrive only as
  * app events the server sends per authorized user; watching them joins no
@@ -49,6 +52,8 @@ interface Watcher {
   rerun: boolean
   failures: number
   active: boolean
+  /** From when the view may be missing changes: the start of its last read. */
+  since: number
 }
 
 interface Room {
@@ -78,6 +83,10 @@ function defaultEnv(): HubEnv {
     now: () => Date.now(),
     random: () => Math.random(),
   }
+}
+
+function isThenable(value: unknown): value is PromiseLike<unknown> {
+  return !!value && typeof (value as PromiseLike<unknown>).then === 'function'
 }
 
 function asChanges(value: unknown): Change[] {
@@ -110,6 +119,7 @@ export function createLiveSync(options: LiveSyncOptions = {}): LiveSync {
   const reconcileMs = options.reconcileMs ?? 60_000
   const maxRooms = options.maxRooms ?? 24
   const maxDocRooms = options.maxDocRooms ?? 16
+  const firstReadSlackMs = options.firstReadSlackMs ?? 10_000
   const events = options.events ?? {}
   const scoped = new Set(options.scopedDoctypes ?? [])
 
@@ -160,11 +170,15 @@ export function createLiveSync(options: LiveSyncOptions = {}): LiveSync {
     w.full = false
     w.reason = 'change'
     w.firstAt = null
-    w.lastRunAt = env.now()
+    const startedAt = env.now()
+    w.lastRunAt = startedAt
     w.running = true
     let failed = false
+    let read = false
     try {
-      await w.refetch(batch)
+      const result = w.refetch(batch)
+      const value = await result
+      read = isThenable(result) ? value !== false : value === true
     } catch (err) {
       failed = true
       console.warn('[live-sync] refetch failed', err)
@@ -172,6 +186,7 @@ export function createLiveSync(options: LiveSyncOptions = {}): LiveSync {
       w.running = false
     }
     if (!w.active) return
+    if (read) w.since = Math.max(w.since, startedAt)
     if (failed) {
       // Retry the whole view with backoff; newer changes fold into the retry.
       w.failures += 1
@@ -208,12 +223,52 @@ export function createLiveSync(options: LiveSyncOptions = {}): LiveSync {
     }
   }
 
-  function resync(jitter = false, reason: BatchReason = 'resync') {
-    for (const w of watchers) {
+  function mark(list: Iterable<Watcher>, reason: BatchReason, jitter: boolean) {
+    for (const w of list) {
+      if (!w.active) continue
       w.full = true
       if (w.reason === 'change') w.reason = reason
       schedule(w, jitter ? Math.floor(env.random() * jitterMs) : 0)
     }
+  }
+
+  function resync(jitter = false, reason: BatchReason = 'resync') {
+    mark(watchers, reason, jitter)
+  }
+
+  let checking = false
+
+  /** Reloads the views whose doctypes changed after their last read: one probe
+   *  for all of them. Without a probe, or when it fails, every view reloads. */
+  async function check(probe: Probe | undefined, reason: BatchReason, jitter: boolean) {
+    const list = [...watchers]
+    if (!probe) return mark(list, reason, jitter)
+    if (checking || list.length === 0 || isHidden()) return // a return to the tab reloads them all
+    checking = true
+    const doctypes = [...new Set(list.flatMap((w) => [...w.doctypes]))]
+    let ages: Record<string, number> | null = null
+    try {
+      const answer = await probe(doctypes)
+      if (answer && typeof answer === 'object') ages = answer
+      else console.warn('[live-sync] the probe gave no answer; reloading every view')
+    } catch (err) {
+      console.warn('[live-sync] probe failed; reloading every view', err)
+    } finally {
+      checking = false
+    }
+    if (destroyed) return
+    if (!ages) return mark(list, reason, jitter)
+    // An age is at least how long ago the doctype last changed, on the
+    // server's clock; counted back from the answer's arrival it can only come
+    // out late, never early. A doctype the answer leaves out counts as changed.
+    const answered = env.now()
+    const last = ages
+    const changed = (w: Watcher) =>
+      [...w.doctypes].some((d) => {
+        const age = last[d]
+        return !(typeof age === 'number' && age >= 0) || answered - age >= w.since
+      })
+    mark(list.filter(changed), reason, jitter)
   }
 
   // ---- sibling tabs -------------------------------------------------------
@@ -331,14 +386,16 @@ export function createLiveSync(options: LiveSyncOptions = {}): LiveSync {
     ]
     const onConnect = () => {
       // Every connection starts with no rooms and replays nothing: re-join,
-      // then reload what the views show (the first connect too, since views
-      // loaded before their rooms existed).
+      // then catch up. The views read before their rooms existed, so the
+      // first connect reloads those whose doctypes changed since; a reconnect
+      // reloads them all.
       for (const room of rooms.values()) if (room.joined) emitRoom(room.join)
-      resync(true)
       if (!everConnected) {
         everConnected = true
+        void check(options.probe, 'connect', true)
         return
       }
+      resync(true, 'reconnect')
       for (const listener of reconnectListeners) {
         try {
           listener()
@@ -374,7 +431,7 @@ export function createLiveSync(options: LiveSyncOptions = {}): LiveSync {
     const wait = Math.floor(reconcileMs * (0.9 + env.random() * 0.2))
     reconcileTimer = env.setTimeout(() => {
       reconcileTimer = null
-      resync(false, 'reconcile')
+      void check(options.probe, 'reconcile', false)
       planReconcile()
     }, wait)
   }
@@ -427,6 +484,9 @@ export function createLiveSync(options: LiveSyncOptions = {}): LiveSync {
       rerun: false,
       failures: 0,
       active: true,
+      // The view's first read is its own, from about now (a prefetched
+      // answer may be a little older).
+      since: env.now() - firstReadSlackMs,
     }
     const keys: string[] = []
     for (const doctype of w.doctypes) {

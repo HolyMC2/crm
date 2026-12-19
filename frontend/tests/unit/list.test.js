@@ -2637,4 +2637,94 @@ describe('liveList', () => {
       expect(live.fresh.value.size).toBe(0)
     })
   })
+
+  // A cold page reads its list before the deferred socket joins the room. On
+  // the first connect the hub asks the server how long ago each doctype last
+  // changed (liveHub's probe) and reads again only a list that is behind; the
+  // check each minute does the same.
+  describe('read once on a cold open', () => {
+    // The server's memory of when each doctype last changed (crm.live_sync).
+    let changedAt, probe
+    const changed = (doctype) => (changedAt[doctype] = Date.now())
+
+    async function cold() {
+      hub.destroy()
+      socket = fakeSocket()
+      socket.connected = false
+      changedAt = {}
+      const began = Date.now() - 3_600_000
+      probe = vi.fn(async (doctypes) =>
+        Object.fromEntries(
+          doctypes.map((d) => [d, Date.now() - (changedAt[d] ?? began)]),
+        ),
+      )
+      hub = createLiveSync({
+        socket,
+        channel: false,
+        reconcileMs: 60_000,
+        probe,
+        env: { random: () => 0.5 },
+      })
+      await Promise.resolve()
+      await Promise.resolve()
+    }
+
+    async function connectLate() {
+      await vi.advanceTimersByTimeAsync(1_700)
+      socket.connected = true
+      socket.fire('connect')
+      await vi.advanceTimersByTimeAsync(500)
+    }
+
+    it('does not read the list again when nothing changed since it read', async () => {
+      await cold()
+      const refresh = vi.fn(async () => {})
+      mount('Bank Transaction', refresh)
+      await connectLate()
+      expect(probe).toHaveBeenCalledWith(['Bank Transaction'])
+      expect(socket.emitted).toEqual([
+        ['doctype_subscribe', 'Bank Transaction'],
+      ])
+      expect(refresh).not.toHaveBeenCalled()
+    })
+
+    it('reads it again when a teammate saved before the room was joined', async () => {
+      await cold()
+      const refresh = vi.fn(async () => {})
+      mount('Bank Transaction', refresh)
+      await vi.advanceTimersByTimeAsync(800)
+      changed('Bank Transaction') // its announcement went out before the join
+      await connectLate()
+      expect(refresh).toHaveBeenCalledTimes(1)
+    })
+
+    it('a list that read is not read again by the minute check, a behind one is', async () => {
+      await cold()
+      const refresh = vi.fn(async () => {})
+      mount('ToDo', refresh)
+      await connectLate()
+      changed('ToDo')
+      socket.fire('list_update', save('ToDo', 'T1'))
+      await vi.advanceTimersByTimeAsync(150)
+      expect(refresh).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(probe).toHaveBeenCalledTimes(2)
+      expect(refresh).toHaveBeenCalledTimes(1)
+      changed('ToDo') // a save whose announcement never came
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(refresh).toHaveBeenCalledTimes(2)
+    })
+
+    it('the worker’s own save counts as read', async () => {
+      await cold()
+      const refresh = vi.fn(async () => {})
+      mount('ToDo', refresh)
+      await connectLate()
+      changed('ToDo')
+      socket.fire('list_update', save('ToDo', 'T1', 'me@shop'))
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(probe).toHaveBeenCalledTimes(2)
+      expect(refresh).not.toHaveBeenCalled()
+    })
+  })
 })
