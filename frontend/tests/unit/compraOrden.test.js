@@ -739,7 +739,7 @@ describe('comprasRegistros', () => {
     // the line reads in the worker's units, no stored key
     expect(root.textContent).toContain('Ordered 0, received 0 of 5 pzas')
     expect(root.textContent).not.toContain('Nos')
-    expect(step().textContent.trim()).toBe('Choose the supplier')
+    expect(step().textContent.trim()).toBe('Choose supplier')
     expect(step().disabled).toBe(false)
     // print waits in the bolt, not beside the step
     expect(root.querySelector('[data-step="print"]')).toBeNull()
@@ -870,7 +870,7 @@ describe('comprasRegistros', () => {
       await mountAt('/compras/solicitud/MR-1')
       expect(root.querySelector('[data-testid="solicitud-next"]')).toBeNull()
       const fab = document.querySelector('[data-testid="solicitud-paso"]')
-      expect(fab.textContent.trim()).toBe('Choose the supplier')
+      expect(fab.textContent.trim()).toBe('Choose supplier')
     } finally {
       // back to a desk while mounted, so the phone's parts leave cleanly
       window.innerWidth = 1024

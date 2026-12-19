@@ -62579,8 +62579,8 @@ msgid "The changes to the plan were not saved: {0}"
 msgstr "No se guardaron los cambios del plan: {0}"
 
 #: frontend/src/pages/CompraSolicitud.vue
-msgid "Choose the supplier"
-msgstr "Elige el proveedor"
+msgid "Choose supplier"
+msgstr "Elegir proveedor"
 
 #: frontend/src/pages/CompraSolicitud.vue
 msgid "Ordered {0}, received {1} of {2}"

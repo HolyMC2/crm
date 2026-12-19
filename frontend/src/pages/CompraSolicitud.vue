@@ -399,7 +399,7 @@ const step = computed(() => {
   if (a?.allowed)
     return {
       key: 'prepare',
-      label: supplier.value ? a.label : __('Choose the supplier'),
+      label: supplier.value ? a.label : __('Choose supplier'),
       icon: 'lucide-shopping-cart',
       busy: true,
       run: supplier.value ? prepare : focusSupplier,
