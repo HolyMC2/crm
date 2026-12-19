@@ -679,6 +679,85 @@ describe('pendientesChains', () => {
         sessionStorage.clear()
       }
     })
+
+    it('a decision in «Por aprobar» reads no counts: one list read after the run', async () => {
+      const card = (n) => ({
+        id: `whatsapp:WhatsApp Send Review:W-${n}`,
+        doctype: 'WhatsApp Send Review',
+        name: `W-${n}`,
+        title: `WhatsApp a Cliente ${n}`,
+        kind: 'whatsapp',
+        kind_label: 'Mensajes',
+        url: '/crm/bandeja',
+        state: 'pending',
+        guard: null,
+        act: true,
+        card: {
+          snapshot_hash: `h${n}`,
+          options: [
+            { key: 'enviar', label: 'Enviar', effect: 'send', recommended: 1 },
+          ],
+        },
+      })
+      const page = (rows) => ({
+        view: 'decide',
+        kinds: [{ key: 'whatsapp', label: 'Mensajes', count: rows.length }],
+        rows,
+        has_more: false,
+        count: { value: rows.length, capped: false },
+      })
+      const sent = []
+      const answers = {
+        counts: {
+          approve: { value: 2, capped: false },
+          waiting: { value: 0, capped: false },
+        },
+        queue: page([card(1), card(2)]),
+        decidir: { accion: 'ACC-1', estado: 'Aplicada', recibo: 'Enviado' },
+      }
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url) => {
+          const method = String(url).split('.').pop()
+          sent.push(method)
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ message: answers[method] }),
+          }
+        }),
+      )
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        shellBoot.value.modules.pendientes.capabilities.approve = true
+        state.route.query = { segment: 'approve' }
+        mount(Pendientes)
+        await vi.advanceTimersByTimeAsync(0)
+        await flush()
+        expect(sent.filter((m) => m === 'counts')).toHaveLength(1)
+        const reads = sent.filter((m) => m === 'queue').length
+        answers.queue = page([card(2)])
+        root
+          .querySelector(
+            '[data-row="WhatsApp Send Review:W-1"] [data-decide="yes"]',
+          )
+          .click()
+        await vi.advanceTimersByTimeAsync(0)
+        await flush()
+        expect(
+          root
+            .querySelector('[data-row="WhatsApp Send Review:W-1"]')
+            .textContent.trim(),
+        ).toBe('Enviado')
+        await vi.advanceTimersByTimeAsync(800)
+        await flush()
+        expect(sent.filter((m) => m === 'queue')).toHaveLength(reads + 1)
+        expect(sent.filter((m) => m === 'counts')).toHaveLength(1)
+      } finally {
+        vi.useRealTimers()
+        vi.unstubAllGlobals()
+      }
+    })
   })
 
   describe('Permission recovery', () => {

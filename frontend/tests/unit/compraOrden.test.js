@@ -1423,6 +1423,300 @@ describe('aprobaciones', () => {
     })
   })
 
+  // A decision answers at the tap: the row gives way to what was asked, the
+  // write queues behind the others, the line takes the door's answer, and one
+  // quiet read follows a run of taps.
+  describe('Por aprobar at the tap', () => {
+    // every write waits until the test answers it; the queue read answers at once
+    let waiting
+    const answered = (message) => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ message }),
+    })
+    const refused = (message, extra = {}) => ({
+      ok: false,
+      status: 417,
+      json: async () => ({
+        exc_type: 'ValidationError',
+        _server_messages: JSON.stringify([JSON.stringify({ message })]),
+        ...extra,
+      }),
+    })
+    const next = (method) => {
+      const at = waiting.findIndex((call) => call.method === method)
+      expect(at, method).toBeGreaterThanOrEqual(0)
+      return waiting.splice(at, 1)[0]
+    }
+    const sent = (method) => calls.filter(([m]) => m === method)
+    // the door's writes, in the order they went (a late call of an earlier screen is not one)
+    const DOOR = ['decidir', 'posponer', 'cancelar', 'deshacer', 'decline']
+    const writes = (list) => list.filter((m) => DOOR.includes(m))
+
+    beforeEach(() => {
+      waiting = []
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((url, init) => {
+          const method = String(url).split('.').pop()
+          const args = JSON.parse(init.body)
+          calls.push([method, args])
+          if (method === 'queue' || method === 'counts')
+            return Promise.resolve(answered(answers[method]))
+          return new Promise((resolve, reject) =>
+            waiting.push({ method, args, resolve, reject }),
+          )
+        }),
+      )
+    })
+    afterEach(() => vi.useRealTimers())
+
+    const card = (n) => ({
+      id: `whatsapp:WhatsApp Send Review:W-${n}`,
+      doctype: 'WhatsApp Send Review',
+      name: `W-${n}`,
+      title: `WhatsApp a Cliente ${n}`,
+      kind: 'whatsapp',
+      kind_label: 'Mensajes',
+      requested_by_name: 'Ana',
+      requested_at: '2026-12-18 09:00:00',
+      url: '/crm/bandeja',
+      state: 'pending',
+      guard: null,
+      act: true,
+      card: {
+        snapshot_hash: `h${n}`,
+        options: [
+          { key: 'enviar', label: 'Enviar', effect: 'send', recommended: true },
+          { key: 'no', label: 'No enviar', effect: 'write' },
+        ],
+      },
+    })
+    const row = (n) =>
+      root.querySelector(`[data-row="WhatsApp Send Review:W-${n}"]`)
+    const tap = async (n, way = 'yes') => {
+      row(n).querySelector(`[data-decide="${way}"]`).click()
+      await nextTick()
+    }
+    // what the line says (its first sentence); the row's whole text has the rest
+    const lineText = (n) => row(n).querySelector('p').textContent.trim()
+    const rowText = (n) => row(n).textContent.replace(/\s+/g, ' ')
+    const order = () =>
+      [...root.querySelectorAll('[data-row]')].map((el) => el.dataset.row)
+
+    it('the row gives way to what was asked before the door answers, then takes its answer', async () => {
+      answers.queue = page([card(1), card(2)])
+      await mount('/pendientes?segment=approve', List)
+      await tap(1)
+      expect(row(1).hasAttribute('data-approval-recibo')).toBe(true)
+      expect(lineText(1)).toBe('Sending: WhatsApp a Cliente 1')
+      expect(row(1).querySelector('[data-approval-deshacer]')).toBeNull()
+      // the other cards stay live while it saves
+      expect(row(2).querySelector('[data-decide="yes"]').disabled).toBe(false)
+      const decision = next('decidir')
+      expect(decision.args).toMatchObject({
+        card: 'whatsapp:WhatsApp Send Review:W-1',
+        opcion: 'enviar',
+        huella: 'h1',
+      })
+      expect(decision.args.request_id).toBeTruthy()
+      decision.resolve(
+        answered({
+          accion: 'ACC-1',
+          estado: 'En espera',
+          recibo: 'Enviar: WhatsApp a Cliente 1',
+          ejecutar_en: '2026-12-19 10:00:08',
+        }),
+      )
+      await flush()
+      expect(lineText(1)).toContain(
+        'It goes out in a moment: WhatsApp a Cliente 1',
+      )
+      expect(row(1).querySelector('[data-approval-deshacer]')).not.toBeNull()
+    })
+
+    it('a run of taps writes in tap order, «Después» included, and reads the list once after it', async () => {
+      answers.queue = page([card(1), card(2), card(3)])
+      answers.counts = { approve: { value: 3, capped: false } }
+      await mount('/pendientes?segment=approve', List)
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      const reads = sent('queue').length
+      await tap(1)
+      await tap(2, 'later')
+      await tap(3)
+      expect(order()).toEqual([
+        'WhatsApp Send Review:W-1',
+        'WhatsApp Send Review:W-2',
+        'WhatsApp Send Review:W-3',
+      ])
+      expect(lineText(2)).toBe('It comes back tomorrow: WhatsApp a Cliente 2')
+      // one write at a time, in the order of the taps
+      expect(writes(waiting.map((call) => call.method))).toEqual(['decidir'])
+      next('decidir').resolve(answered({ accion: 'A1', estado: 'Aplicada' }))
+      await vi.advanceTimersByTimeAsync(0)
+      next('posponer').resolve(answered({ card: 'x', hasta: 'manana' }))
+      await vi.advanceTimersByTimeAsync(0)
+      next('decidir').resolve(answered({ accion: 'A3', estado: 'Aplicada' }))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(sent('queue').length).toBe(reads)
+      await vi.advanceTimersByTimeAsync(800)
+      expect(sent('queue').length).toBe(reads + 1)
+      expect(sent('counts')).toEqual([])
+      expect(sent('decidir').map(([, args]) => args.card)).toEqual([
+        'whatsapp:WhatsApp Send Review:W-1',
+        'whatsapp:WhatsApp Send Review:W-3',
+      ])
+    })
+
+    it('«Deshacer» of a waiting send goes before the taps queued after it', async () => {
+      answers.queue = page([card(1), card(2), card(3)])
+      await mount('/pendientes?segment=approve', List)
+      await tap(1)
+      next('decidir').resolve(
+        answered({
+          accion: 'ACC-1',
+          estado: 'En espera',
+          ejecutar_en: '2026-12-19 10:00:08',
+        }),
+      )
+      await flush()
+      await tap(2)
+      await tap(3)
+      row(1).querySelector('[data-approval-deshacer]').click()
+      await nextTick()
+      expect(lineText(1)).toContain('Undoing: WhatsApp a Cliente 1')
+      // W-2 is still deciding and W-3 waits behind it: the cancel did not wait
+      expect(writes(calls.map(([m]) => m))).toEqual([
+        'decidir',
+        'decidir',
+        'cancelar',
+      ])
+      const cancel = next('cancelar')
+      expect(cancel.args).toEqual({ accion: 'ACC-1' })
+      cancel.resolve(answered({ accion: 'ACC-1', estado: 'Cancelada' }))
+      await flush()
+      // back on the list, live
+      expect(row(1).querySelector('[data-approval-card]')).not.toBeNull()
+    })
+
+    it('a cancel that lost the race says it went out, with the door’s sentence', async () => {
+      answers.queue = page([card(1)])
+      await mount('/pendientes?segment=approve', List)
+      await tap(1)
+      next('decidir').resolve(
+        answered({
+          accion: 'ACC-1',
+          estado: 'En espera',
+          ejecutar_en: '2026-12-19 10:00:08',
+        }),
+      )
+      await flush()
+      row(1).querySelector('[data-approval-deshacer]').click()
+      await flush()
+      next('cancelar').resolve(
+        refused('Ya se hizo: usa «Deshacer» en su recibo.'),
+      )
+      await flush()
+      expect(lineText(1)).toContain('Already sent: WhatsApp a Cliente 1')
+      expect(rowText(1)).toContain('Ya se hizo: usa «Deshacer» en su recibo.')
+    })
+
+    it('a refusal puts the row back in its place with the door’s sentence', async () => {
+      answers.queue = page([card(1), card(2), card(3)])
+      await mount('/pendientes?segment=approve', List)
+      await tap(2)
+      next('decidir').resolve(
+        refused('Vuelve a abrir la tarjeta para decidirla.'),
+      )
+      await flush()
+      expect(order()).toEqual([
+        'WhatsApp Send Review:W-1',
+        'WhatsApp Send Review:W-2',
+        'WhatsApp Send Review:W-3',
+      ])
+      expect(row(2).querySelector('[data-approval-card]')).not.toBeNull()
+      expect(
+        row(2).querySelector('[data-approval-motivo]').textContent.trim(),
+      ).toBe('Vuelve a abrir la tarjeta para decidirla.')
+    })
+
+    it('a card that changed comes back as it is now', async () => {
+      answers.queue = page([card(1)])
+      await mount('/pendientes?segment=approve', List)
+      await tap(1)
+      const now = { ...card(1), title: 'WhatsApp a Cliente 1, otra versión' }
+      now.card = { ...now.card, snapshot_hash: 'h9' }
+      next('decidir').resolve(
+        refused('La tarjeta cambió desde que la viste.', { tarjeta: now }),
+      )
+      await flush()
+      expect(row(1).querySelector('[data-decide-diff]')).not.toBeNull()
+      expect(row(1).textContent).toContain('otra versión')
+    })
+
+    it('a lost answer goes again with the same request id, then waits for «Reintentar» with it', async () => {
+      answers.queue = page([card(1)])
+      await mount('/pendientes?segment=approve', List)
+      await tap(1)
+      next('decidir').reject(new TypeError('Failed to fetch'))
+      await flush()
+      next('decidir').reject(new TypeError('Failed to fetch'))
+      await flush()
+      // never put back as if refused: the decision may have gone through
+      expect(row(1).hasAttribute('data-approval-recibo')).toBe(true)
+      expect(rowText(1)).toContain('No answer came back.')
+      row(1).querySelector('[data-approval-reintentar]').click()
+      await flush()
+      next('decidir').resolve(
+        answered({ accion: 'ACC-1', estado: 'Aplicada', recibo: 'Enviado' }),
+      )
+      await flush()
+      const ids = new Set(sent('decidir').map(([, args]) => args.request_id))
+      expect(sent('decidir').length).toBe(3)
+      expect(ids.size).toBe(1)
+      expect(lineText(1)).toBe('Enviado')
+    })
+
+    it('«No aprobar» closes at the tap and opens again with the words and why when refused', async () => {
+      answers.queue = page([bill])
+      await mount('/pendientes?segment=approve', List)
+      const find = (text) =>
+        [...document.body.querySelectorAll('button')].filter(
+          (b) => b.textContent.trim() === text,
+        )
+      find("Don't approve")[0].click()
+      await flush()
+      const reason = document.body.querySelector('textarea')
+      reason.value = 'Falta el XML'
+      reason.dispatchEvent(new Event('input'))
+      await flush()
+      find("Don't approve").at(-1).click()
+      await nextTick()
+      await nextTick()
+      // closed before the door answers (it leaves with its transition)
+      const dialogs = () =>
+        [...document.body.querySelectorAll('[role="dialog"]')].map((d) =>
+          d.getAttribute('data-state'),
+        )
+      expect(dialogs()).not.toContain('open')
+      expect(
+        root.querySelector('[data-row="Purchase Invoice:PI-1"]').textContent,
+      ).toContain('Declining: Renta Local · F-77')
+      const decline = next('decline')
+      expect(decline.args).toMatchObject({
+        todo: 'TODO-1',
+        reason: 'Falta el XML',
+      })
+      decline.resolve(refused('Esta solicitud ya se contestó.'))
+      await flush()
+      expect(dialogs()).toContain('open')
+      expect(document.body.querySelector('textarea').value).toBe('Falta el XML')
+      expect(document.body.textContent).toContain(
+        'Esta solicitud ya se contestó.',
+      )
+    })
+  })
+
   describe('A bill opened from Por aprobar', () => {
     beforeEach(() => {
       answers.get_capabilities = {

@@ -250,6 +250,7 @@
             :state="state"
             :restore="restoreScroll"
             @loaded="approvalLoaded"
+            @decided="approvalDecided"
             @segment="selectSegment"
           />
           <template v-else>
@@ -1697,8 +1698,8 @@ async function start() {
   loadCounts()
   loadApprovalCounts()
 }
-// The pills' counts: on open, after a decision (an approval list reloads) and
-// when what they count changes (the live watch above).
+// The pills' counts: on open and when what they count changes (the live watch
+// above); a decision moves its pill at the tap and the list's next read sets it.
 let approvalCountsGeneration = 0
 async function loadApprovalCounts() {
   const capabilities = boot.value?.capabilities || {}
@@ -1714,10 +1715,28 @@ async function loadApprovalCounts() {
   }
 }
 // The approval list has its rows on screen (it restores the place itself through
-// `restore` before moving the focus); from now on scrolling saves the place.
-function approvalLoaded() {
+// `restore` before moving the focus); from now on scrolling saves the place. Its
+// read carries the view's total, so the pill takes it without a counts read.
+function approvalLoaded(count) {
   approvalReady.value = true
-  loadApprovalCounts()
+  if (count)
+    approvalCounts.value = {
+      ...approvalCounts.value,
+      [state.value.segment]: count,
+    }
+}
+// A tap in the approval list: its row left (-1), came back (+1) or a write ended
+// (0). The echo of its own write reads nothing, and a counts read from before the
+// tap no longer lands.
+function approvalDecided(delta) {
+  lastTap = Date.now()
+  const count = approvalCounts.value?.approve
+  if (!delta || !count || count.capped) return
+  approvalCountsGeneration++
+  approvalCounts.value = {
+    ...approvalCounts.value,
+    approve: { ...count, value: Math.max(0, count.value + delta) },
+  }
 }
 async function retryBoot() {
   await loadShell({ refresh: true }).catch(() => {})

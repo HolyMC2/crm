@@ -52,13 +52,16 @@ import {
 } from '@/composables/useAprobaciones'
 
 // «No aprobar» on an ask: the reason is required and goes to whoever asked.
-// `submit(reason)`: a card decided through the door instead of the ask's own
-// «No aprobar» (Pendientes, doco pendientes/mesa).
+// `submit(reason)`: the caller saves it behind the tap (Pendientes' list, an ask
+// or a card decided through doco pendientes/mesa) and the dialog closes at once;
+// a refusal opens it again with the words typed (`typed`) and why (`refused`).
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   todo: { type: String, default: '' },
   title: { type: String, default: '' },
   submit: { type: Function, default: null },
+  typed: { type: String, default: '' },
+  refused: { type: Object, default: null },
 })
 const emit = defineEmits(['update:modelValue', 'declined'])
 const reason = ref(''),
@@ -71,7 +74,11 @@ let attempt = null
 watch(
   () => [props.modelValue, props.todo],
   ([open]) => {
-    if (open) return
+    if (open) {
+      reason.value = props.typed || reason.value
+      problem.value = props.refused
+      return
+    }
     reason.value = ''
     missing.value = false
     problem.value = null
@@ -88,16 +95,19 @@ async function send() {
   problem.value = null
   missing.value = !reason.value.trim()
   if (missing.value) return
+  if (props.submit) {
+    props.submit(reason.value.trim())
+    emit('update:modelValue', false)
+    return
+  }
   busy.value = true
   attempt ||= requestId()
   try {
-    const answer = props.submit
-      ? await props.submit(reason.value.trim())
-      : await aprobacionesApi('decline', {
-          todo: props.todo,
-          reason: reason.value.trim(),
-          request_id: attempt,
-        })
+    const answer = await aprobacionesApi('decline', {
+      todo: props.todo,
+      reason: reason.value.trim(),
+      request_id: attempt,
+    })
     emit('declined', answer)
     emit('update:modelValue', false)
   } catch (error) {

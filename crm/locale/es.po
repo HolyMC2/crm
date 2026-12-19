@@ -62642,3 +62642,30 @@ msgstr "Se la pasaste a {0}: {1}"
 #: frontend/src/pages/Decidir.vue
 msgid "It could not be undone. Try again."
 msgstr "No se pudo deshacer. Inténtalo otra vez."
+#: frontend/src/components/pendientes/ApprovalList.vue
+msgid "Sending: {0}"
+msgstr "Enviando: {0}"
+
+#: frontend/src/components/pendientes/ApprovalList.vue
+msgid "Approving: {0}"
+msgstr "Aprobando: {0}"
+
+#: frontend/src/components/pendientes/ApprovalList.vue
+msgid "Declining: {0}"
+msgstr "Rechazando: {0}"
+
+#: frontend/src/components/pendientes/ApprovalList.vue
+msgid "Signature 1 of 2: {0}"
+msgstr "Firma 1 de 2: {0}"
+
+#: frontend/src/components/pendientes/ApprovalList.vue
+msgid "Already sent: {0}"
+msgstr "Ya salió: {0}"
+
+#: frontend/src/components/pendientes/ApprovalList.vue
+msgid "Undoing: {0}"
+msgstr "Deshaciendo: {0}"
+
+#: frontend/src/components/pendientes/ApprovalList.vue
+msgid "No answer came back."
+msgstr "No llegó la respuesta."

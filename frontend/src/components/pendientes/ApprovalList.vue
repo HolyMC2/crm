@@ -87,7 +87,7 @@
     </div>
     <template v-else-if="loaded">
       <div
-        v-if="!rows.length"
+        v-if="!entries.length"
         class="mx-auto max-w-md px-6 py-10 text-center text-ink-gray-7"
       >
         <p class="text-lg font-semibold">{{ empty.title }}</p>
@@ -99,126 +99,196 @@
           @click="empty.action.run"
         />
       </div>
-      <article
-        v-for="row in rows"
-        :key="rowKey(row)"
-        :data-row="`${row.doctype}:${row.name}`"
-        :data-scroll-key="rowKey(row)"
-        tabindex="-1"
-        class="border-b border-outline-gray-1 px-4 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:px-6"
-        :class="row.state === 'resolved' ? 'bg-surface-gray-1' : ''"
-      >
-        <!-- A card decided here (doco pendientes/mesa): its face, compact. -->
-        <DecideCard
-          v-if="decidable(row)"
-          size="compact"
-          :view="faceOf(row)"
-          :age="requestText(row, state.segment)"
-          :busy="busy.has(rowKey(row))"
-          :ways="{ up: false, down: true }"
-          data-approval-card
-          @decide="
-            (o) => act(row, { key: 'option', option: o.key, needs: o.needs })
-          "
-          @later="act(row, { key: 'later' })"
-        />
-        <component
-          :is="linkOf(row).is"
+      <template v-for="{ key, row, line } in entries" :key="key">
+        <!-- A row decided here: what was asked, then the server's answer, in its place. -->
+        <article
+          v-if="line"
+          :data-row="`${row.doctype}:${row.name}`"
+          :data-scroll-key="key"
+          tabindex="-1"
+          role="status"
+          class="flex min-h-11 items-center gap-3 border-b border-outline-gray-1 px-4 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:px-6"
+          data-approval-recibo
+          :data-approval-estado="line.state"
+        >
+          <span
+            v-if="line.saving"
+            class="lucide-loader-circle size-5 flex-none animate-spin text-ink-gray-6 motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+          <span
+            v-else-if="line.retry"
+            class="lucide-circle-alert size-5 flex-none text-ink-red-7"
+            aria-hidden="true"
+          />
+          <span
+            v-else-if="line.state === 'espera' || line.state === 'firma'"
+            class="lucide-clock size-5 flex-none text-ink-gray-6"
+            aria-hidden="true"
+          />
+          <span
+            v-else
+            class="lucide-check-circle-2 size-5 flex-none text-ink-green-7"
+            aria-hidden="true"
+          />
+          <div class="min-w-0 flex-1 text-sm">
+            <p class="break-words text-ink-gray-8">{{ line.text }}</p>
+            <p
+              v-if="line.detail"
+              :role="line.retry ? 'alert' : undefined"
+              class="mt-0.5 break-words"
+              :class="line.retry ? 'text-ink-red-7' : 'text-ink-gray-6'"
+            >
+              {{ line.detail }}
+            </p>
+          </div>
+          <Button
+            v-if="line.retry"
+            class="min-h-11 flex-none"
+            variant="subtle"
+            :label="__('Retry')"
+            data-approval-reintentar
+            @click="line.retry()"
+          />
+          <!-- while it saves, its undo's place is kept: nothing moves when it arrives -->
+          <Button
+            v-else-if="line.undo || (line.saving && line.hold)"
+            class="min-h-11 flex-none"
+            :class="line.undo ? '' : 'invisible'"
+            variant="subtle"
+            :label="__('Undo')"
+            :data-approval-deshacer="line.undo ? '' : undefined"
+            @click="undo(line)"
+          />
+        </article>
+        <article
           v-else
-          v-bind="linkOf(row).attrs"
-          class="block min-w-0 rounded-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link"
-          @click="remember(row)"
+          :data-row="`${row.doctype}:${row.name}`"
+          :data-scroll-key="key"
+          tabindex="-1"
+          class="border-b border-outline-gray-1 px-4 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:px-6"
+          :class="row.state === 'resolved' ? 'bg-surface-gray-1' : ''"
         >
-          <p class="flex flex-wrap items-center gap-2 text-xs">
-            <span
-              class="rounded-4 bg-surface-gray-2 px-1.5 py-0.5 font-medium text-ink-gray-7"
-              >{{ row.kind_label }}</span
-            >
-            <span
-              v-if="row.state === 'resolved'"
-              class="rounded-4 bg-surface-green-1 px-1.5 py-0.5 font-medium text-ink-green-8"
-              >{{ __('Already settled') }}</span
-            >
-          </p>
-          <p class="mt-1 line-clamp-2 text-base text-ink-gray-9">
-            {{ row.title }}
-          </p>
-          <p v-if="row.detail" class="mt-0.5 text-sm text-ink-gray-7">
-            {{ row.detail }}
-          </p>
+          <!-- Why the server refused the last tap on it: the row is back in its place. -->
           <p
-            v-if="requestText(row, state.segment)"
-            class="mt-0.5 text-sm text-ink-gray-5"
+            v-if="refusals.has(key)"
+            role="alert"
+            class="mb-2 text-sm text-ink-red-7"
+            data-approval-motivo
           >
-            {{ requestText(row, state.segment) }}
+            {{ refusals.get(key) }}
           </p>
-        </component>
-        <div
-          v-if="row.guard"
-          class="mt-2 flex flex-wrap items-center gap-2 rounded-6 p-2 text-sm"
-          :class="
-            row.state === 'resolved'
-              ? 'bg-surface-gray-2 text-ink-gray-8'
-              : 'bg-surface-amber-1 text-ink-amber-9'
-          "
-          role="note"
-        >
-          <span class="min-w-0 flex-1">{{ row.guard.message }}</span>
-          <Button
-            v-for="action in row.guard.actions"
-            :key="action.label"
-            class="min-h-11 sm:min-h-8"
-            :label="action.label"
-            :loading="busy.has(rowKey(row))"
-            @click="runGuard(row, action)"
-          />
-        </div>
-        <div
-          v-if="
-            (!decidable(row) && rowActions(row, state.segment).length) ||
-            row.party
-          "
-          class="mt-2 flex flex-wrap gap-2"
-        >
-          <Button
-            v-for="action in decidable(row)
-              ? []
-              : rowActions(row, state.segment)"
-            :key="action.option || action.key"
-            class="min-h-11 sm:min-h-8"
-            :variant="
-              action.solid || ['settle', 'open'].includes(action.key)
-                ? 'solid'
-                : 'subtle'
+          <!-- A card decided here (doco pendientes/mesa): its face, compact. -->
+          <DecideCard
+            v-if="decidable(row)"
+            size="compact"
+            :view="faceOf(row)"
+            :state="changes.has(key) ? 'cambio' : 'nueva'"
+            :diff="changes.get(key) || []"
+            :age="requestText(row, state.segment)"
+            :ways="{ up: false, down: true }"
+            data-approval-card
+            @decide="
+              (o) => act(row, { key: 'option', option: o.key, needs: o.needs })
             "
-            :label="action.label"
-            :disabled="busy.has(rowKey(row))"
-            :loading="
-              busy.has(rowKey(row)) && ['settle', 'option'].includes(action.key)
+            @later="act(row, { key: 'later' })"
+            @apply-changed="applyChanged(row)"
+          />
+          <component
+            :is="linkOf(row).is"
+            v-else
+            v-bind="linkOf(row).attrs"
+            class="block min-w-0 rounded-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link"
+            @click="remember(row)"
+          >
+            <p class="flex flex-wrap items-center gap-2 text-xs">
+              <span
+                class="rounded-4 bg-surface-gray-2 px-1.5 py-0.5 font-medium text-ink-gray-7"
+                >{{ row.kind_label }}</span
+              >
+              <span
+                v-if="row.state === 'resolved'"
+                class="rounded-4 bg-surface-green-1 px-1.5 py-0.5 font-medium text-ink-green-8"
+                >{{ __('Already settled') }}</span
+              >
+            </p>
+            <p class="mt-1 line-clamp-2 text-base text-ink-gray-9">
+              {{ row.title }}
+            </p>
+            <p v-if="row.detail" class="mt-0.5 text-sm text-ink-gray-7">
+              {{ row.detail }}
+            </p>
+            <p
+              v-if="requestText(row, state.segment)"
+              class="mt-0.5 text-sm text-ink-gray-5"
+            >
+              {{ requestText(row, state.segment) }}
+            </p>
+          </component>
+          <div
+            v-if="row.guard"
+            class="mt-2 flex flex-wrap items-center gap-2 rounded-6 p-2 text-sm"
+            :class="
+              row.state === 'resolved'
+                ? 'bg-surface-gray-2 text-ink-gray-8'
+                : 'bg-surface-amber-1 text-ink-amber-9'
             "
-            @click="act(row, action)"
-          />
-          <!-- The customer's or supplier's context: what is open with them,
-               their last payments and conversations (doco revisiones). -->
-          <Button
-            v-if="row.party"
-            class="min-h-11 sm:min-h-8"
-            variant="ghost"
-            :label="__('Context', null, 'Revisiones')"
-            :aria-expanded="contextOpen.has(rowKey(row)) ? 'true' : 'false'"
-            data-approval-contexto
-            @click="toggleContext(row)"
-          />
-        </div>
-        <ExpandTransition>
-          <ContextoParte
-            v-if="row.party && contextOpen.has(rowKey(row))"
-            class="mt-2"
-            :party-type="row.party_type"
-            :party="row.party"
-          />
-        </ExpandTransition>
-      </article>
+            role="note"
+          >
+            <span class="min-w-0 flex-1">{{ row.guard.message }}</span>
+            <Button
+              v-for="action in row.guard.actions"
+              :key="action.label"
+              class="min-h-11 sm:min-h-8"
+              :label="action.label"
+              :loading="busy.has(key)"
+              @click="runGuard(row, action)"
+            />
+          </div>
+          <div
+            v-if="
+              (!decidable(row) && rowActions(row, state.segment).length) ||
+              row.party
+            "
+            class="mt-2 flex flex-wrap gap-2"
+          >
+            <Button
+              v-for="action in decidable(row)
+                ? []
+                : rowActions(row, state.segment)"
+              :key="action.option || action.key"
+              class="min-h-11 sm:min-h-8"
+              :variant="
+                action.solid || ['settle', 'open'].includes(action.key)
+                  ? 'solid'
+                  : 'subtle'
+              "
+              :label="action.label"
+              :disabled="busy.has(key)"
+              @click="act(row, action)"
+            />
+            <!-- The customer's or supplier's context: what is open with them,
+                 their last payments and conversations (doco revisiones). -->
+            <Button
+              v-if="row.party"
+              class="min-h-11 sm:min-h-8"
+              variant="ghost"
+              :label="__('Context', null, 'Revisiones')"
+              :aria-expanded="contextOpen.has(key) ? 'true' : 'false'"
+              data-approval-contexto
+              @click="toggleContext(row)"
+            />
+          </div>
+          <ExpandTransition>
+            <ContextoParte
+              v-if="row.party && contextOpen.has(key)"
+              class="mt-2"
+              :party-type="row.party_type"
+              :party="row.party"
+            />
+          </ExpandTransition>
+        </article>
+      </template>
       <div v-if="hasMore" class="px-4 py-3 sm:px-6">
         <Button
           class="min-h-11 sm:min-h-8"
@@ -228,21 +298,15 @@
         />
       </div>
     </template>
+    <!-- «No aprobar» on an ask, or a card option that needs a reason: it closes at
+         the tap; a refusal opens it again with the words and why. -->
     <DeclineDialog
-      :model-value="Boolean(declining)"
-      :todo="declining?.ask || ''"
-      :title="declining?.title || ''"
-      @update:model-value="(open) => !open && (declining = null)"
-      @declined="declined"
-    />
-    <!-- A card option that needs a reason («No aprobar» on a deck card): the
-         same dialog, decided through the door. -->
-    <DeclineDialog
-      :model-value="Boolean(reasoning)"
-      :title="reasoning?.row.title || ''"
-      :submit="decideWithReason"
-      @update:model-value="(open) => !open && (reasoning = null)"
-      @declined="reasoned"
+      :model-value="Boolean(asking)"
+      :title="asking?.row.title || ''"
+      :typed="asking?.reason || ''"
+      :refused="asking?.problem || null"
+      :submit="answerAsking"
+      @update:model-value="(open) => !open && (asking = null)"
     />
   </div>
 </template>
@@ -262,10 +326,11 @@ import { useRoute, useRouter } from 'vue-router'
 import { Button, toast } from 'frappe-ui'
 import DeclineDialog from '@/components/pendientes/DeclineDialog.vue'
 import DecideCard from '@/components/ui/DecideCard.vue'
-import { cardView } from '@/vendor/muelle-shell/contracts'
-import { offerUndo, runUndo } from '@/composables/powerUndo'
+import { cardDiff, cardView } from '@/vendor/muelle-shell/contracts'
 import ExpandTransition from '@/components/ui/ExpandTransition.vue'
 import { toQuery } from '@/composables/usePendientes'
+import { useTapWrites } from '@/composables/useTapWrites'
+import { mesaApi, refusalOf } from '@/utils/decidir'
 import {
   approvalArgs,
   approvalError,
@@ -273,8 +338,6 @@ import {
   aprobacionesApi,
   countText,
   decisionArgs,
-  decisionOutcome,
-  MESA,
   MESA_EVENT,
   doneOf,
   requestId,
@@ -287,7 +350,9 @@ import {
 // «Por aprobar» / «Esperando respuesta»: rows the owners report (Gastos,
 // Compras, Asistencia, WhatsApp…), oldest request first. A row opens its
 // owner's screen, which decides and comes back with `done`; the list then
-// says «Listo» and moves the focus to the next row.
+// says «Listo» and moves the focus to the next row. A row decided here gives
+// way to its receipt line at the tap; its write queues behind the others and
+// one quiet read follows a run of taps.
 const props = defineProps({
   state: { type: Object, required: true },
   // The page's scroll restore (utils/listScroll, through Pendientes): resolves
@@ -296,7 +361,9 @@ const props = defineProps({
   // The page the list's filters live on: Pendientes, or the deck's «Lista» (Decidir).
   routeName: { type: String, default: 'Pendientes' },
 })
-const emit = defineEmits(['loaded', 'segment'])
+// `loaded(count)`: the rows are on screen, with the view's total;
+// `decided(delta)`: a tap took a row off (-1), put one back (+1) or a write ended (0).
+const emit = defineEmits(['loaded', 'segment', 'decided'])
 const route = useRoute(),
   router = useRouter()
 const answer = reactive({ kinds: [], count: null }),
@@ -307,20 +374,51 @@ const answer = reactive({ kinds: [], count: null }),
   problem = ref(null),
   notice = ref(''),
   busy = reactive(new Set()),
-  declining = ref(null),
-  reasoning = ref(null),
+  asking = ref(null),
   root = ref(null),
   contextOpen = reactive(new Set())
 const OPENED = 'muelle:aprobaciones:opened'
+// a tap on these waits the grace window, and «Deshacer» stops it (doco tarjeta.IRREVERSIBLE)
+const WAITS = ['send', 'submit']
 const ContextoParte = defineAsyncComponent(
   () => import('@/components/revisiones/ContextoParte.vue'),
 )
+const writes = useTapWrites({
+  settle: () => load(0, { quiet: true }),
+  settleMs: 800,
+})
+// key → the receipt line a decided row gave way to, in its place for the visit
+const lines = reactive(new Map())
+// key → the server's sentence over a row a refusal put back
+const refusals = reactive(new Map())
+// key → what changed on a card the door refused as changed (the row is the new card)
+const changes = reactive(new Map())
 
 function toggleContext(row) {
   const key = rowKey(row)
   if (contextOpen.has(key)) contextOpen.delete(key)
   else contextOpen.add(key)
 }
+
+// The rows as the last read has them, each decided one as its line; a line
+// whose row a read no longer has keeps the place it was tapped in.
+const entries = computed(() => {
+  const out = rows.value.map((row) => {
+    const key = rowKey(row)
+    return { key, row, line: lines.get(key) || null }
+  })
+  const shown = new Set(out.map((entry) => entry.key))
+  const loose = [...lines.values()]
+    .filter((line) => !shown.has(line.key))
+    .sort((a, b) => a.index - b.index)
+  for (const line of loose)
+    out.splice(Math.min(line.index, out.length), 0, {
+      key: line.key,
+      row: line.row,
+      line,
+    })
+  return out
+})
 
 const failed = computed(() => answer.kinds.filter((kind) => kind.failed))
 const chips = computed(() => [
@@ -428,24 +526,39 @@ function opened() {
 
 let generation = 0,
   gone = false
-onBeforeUnmount(() => (gone = true))
-async function load(start = 0) {
+onBeforeUnmount(() => {
+  gone = true
+  writes.reset()
+})
+/** One page of the list; `quiet`: the read after a run of taps (no spinner, no banner, the place kept), dropped when a newer tap overtook it. */
+async function load(start = 0, { quiet = false } = {}) {
   const current = ++generation
-  loading.value = true
-  problem.value = null
+  const from = writes.readFrom()
+  if (!quiet) {
+    loading.value = true
+    problem.value = null
+  }
   try {
     const page = await aprobacionesApi(
       'queue',
       approvalArgs(props.state, start),
     )
-    if (current !== generation) return
+    if (current !== generation || (quiet && !writes.isFresh(from))) return
     answer.kinds = page.kinds || []
     answer.count = page.count || null
     rows.value = start ? [...rows.value, ...page.rows] : page.rows || []
     hasMore.value = Boolean(page.has_more)
     loaded.value = true
-    emit('loaded')
-    if (!start) {
+    // a row decided here that the server still lists (its grace window) is not counted again
+    const held = rows.value.filter((row) => lines.has(rowKey(row))).length
+    const count = answer.count
+    emit(
+      'loaded',
+      count && held && !count.capped
+        ? { ...count, value: Math.max(0, count.value - held) }
+        : count,
+    )
+    if (!start && !quiet) {
       const back = afterReturn()
       // The same place first (rendered rows, page settled), then «Listo» and the
       // focus: never a jump to «nearest» instead of the saved place. The notice
@@ -458,7 +571,7 @@ async function load(start = 0) {
       focusRow(back.index)
     }
   } catch (error) {
-    if (current === generation) problem.value = approvalError(error)
+    if (current === generation && !quiet) problem.value = approvalError(error)
   } finally {
     if (current === generation) loading.value = false
   }
@@ -502,32 +615,29 @@ function afterReturn() {
   }
 }
 
-let writeTail = Promise.resolve()
-function enqueueWrite(task) {
-  const run = writeTail.then(task, task)
-  writeTail = run.catch(() => {})
-  return run
-}
-
-async function call(row, method, args) {
+// A guard's own call («Quitar de la lista»): behind the decisions, then the list again.
+async function guardCall(row, method, args) {
   const key = rowKey(row)
   if (busy.has(key)) return null
   busy.add(key)
-  return enqueueWrite(async () => {
-    try {
-      const result = await aprobacionesApi(method, args)
-      // Owner endpoints answer {ok, message} instead of raising (Asistencia).
-      if (result?.ok === false) toast.error(result.message)
-      else if (result?.message) toast.success(result.message)
-      return result
-    } catch (error) {
-      const reason = approvalError(error)
-      toast.error(`${reason.title}. ${reason.detail}`)
-      return null
-    } finally {
-      busy.delete(key)
-    }
-  })
+  return writes.run(
+    async () => {
+      try {
+        const result = await aprobacionesApi(method, args)
+        // Owner endpoints answer {ok, message} instead of raising (Asistencia).
+        if (result?.ok === false) toast.error(result.message)
+        else if (result?.message) toast.success(result.message)
+        return result
+      } catch (error) {
+        const reason = approvalError(error)
+        toast.error(`${reason.title}. ${reason.detail}`)
+        return null
+      } finally {
+        busy.delete(key)
+      }
+    },
+    { settle: false },
+  )
 }
 
 async function runGuard(row, action) {
@@ -542,7 +652,7 @@ async function runGuard(row, action) {
     const ours = action.target.startsWith('doco.pendientes.aprobaciones.')
     const args = { ...(action.args || {}) }
     if (ours) args.request_id = requestId()
-    const result = await call(row, action.target, args)
+    const result = await guardCall(row, action.target, args)
     if (result) {
       if (ours) notice.value = __('Removed from your list: {0}', [row.title])
       load()
@@ -552,84 +662,305 @@ async function runGuard(row, action) {
   load()
 }
 
-// A card decided here (doco pendientes/mesa): the option goes through the
-// door as the person; a send waits a moment and «Deshacer» stops it, a done
-// one offers «Deshacer» when it can be undone.
-async function decide(row, option, note = '') {
-  const result = await call(
+// What a tap asked shows at once in the row's place; the line takes the
+// server's state when it answers and never says done, sent or paid before.
+
+/** The row gives way to its line, saying what was asked. */
+function take(row, text, hold = false) {
+  const key = rowKey(row)
+  refusals.delete(key)
+  changes.delete(key)
+  const line = reactive({
+    key,
     row,
-    `${MESA}.decidir`,
-    decisionArgs(row, option, note),
-  )
-  tellOutcome(decisionOutcome(result))
-  if (result) load()
-  return result
+    index: Math.max(
+      entries.value.findIndex((entry) => entry.key === key),
+      0,
+    ),
+    state: 'saving',
+    text,
+    detail: '',
+    saving: true,
+    hold,
+    undo: null,
+    retry: null,
+    accion: '',
+  })
+  lines.set(key, line)
+  emit('decided', -1)
+  return line
+}
+const isShown = (line) => lines.get(line.key) === line
+
+/** The row back in its place, live, with the server's sentence when there is one. */
+function putBack(line, sentence = '') {
+  if (!isShown(line)) return
+  lines.delete(line.key)
+  if (!rows.value.some((row) => rowKey(row) === line.key)) {
+    const at = Math.min(line.index, rows.value.length)
+    rows.value = [...rows.value.slice(0, at), line.row, ...rows.value.slice(at)]
+  }
+  if (sentence) refusals.set(line.key, sentence)
+  emit('decided', 1)
 }
 
-// A decision that waited its moment and then did not go through says so
-// here too (the bell keeps it; doco pendientes/mesa.fire).
+// Only a lost answer may go out again, with its own request id: no connection,
+// a server fault, or the door still saving the same request.
+function lost(error) {
+  const status = Number(error?.status || 0)
+  if (!status || status === 429 || status >= 500) return true
+  return /sigue guard/i.test(approvalError(error).detail)
+}
+
+/** One tap's write, behind the others: `call` sends the same request every time (its request id included); a lost answer goes once more by itself, then waits for «Reintentar». */
+function send(line, call, { answered, refused, again = 1 }) {
+  return writes.run(async () => {
+    try {
+      const result = await call()
+      emit('decided', 0)
+      if (isShown(line)) answered(result)
+      return result
+    } catch (error) {
+      emit('decided', 0)
+      if (lost(error)) {
+        if (again > 0) send(line, call, { answered, refused, again: again - 1 })
+        else if (isShown(line))
+          Object.assign(line, {
+            saving: false,
+            detail: __('No answer came back.'),
+            retry: () => {
+              Object.assign(line, { saving: true, detail: '', retry: null })
+              send(line, call, { answered, refused, again: 0 })
+            },
+          })
+        return null
+      }
+      if (isShown(line)) refused(error)
+      else toast.error(approvalError(error).detail)
+      return null
+    }
+  })
+}
+
+/** What was asked, before the server says how it went. */
+function askedText(option, title) {
+  if (option?.negative) return __('Declining: {0}', [title])
+  if (option && WAITS.includes(option.effect))
+    return __('Sending: {0}', [title])
+  return __('Approving: {0}', [title])
+}
+
+/** The line as the door's receipt leaves it (mesa.decidir, the grace job's event). */
+function answerLine(line, result, option = null) {
+  const title = line.row.title
+  const estado = result?.estado || ''
+  const recibo = result?.recibo || ''
+  if (result?.accion) line.accion = result.accion
+  if (estado === 'Cancelada') return putBack(line)
+  if (estado === 'Fallida')
+    return putBack(line, __('It did not go through: {0}', [recibo || title]))
+  const base = { saving: false, retry: null, detail: '', hold: false }
+  if (estado === 'En espera') {
+    // held for the other signer (doco segunda.retener), it has no hour to go out at
+    const firma = !result.ejecutar_en
+    return Object.assign(line, base, {
+      state: firma ? 'firma' : 'espera',
+      text: firma
+        ? __('Signature 1 of 2: {0}', [title])
+        : __('It goes out in a moment: {0}', [title]),
+      undo: { method: 'cancelar', args: { accion: result.accion } },
+    })
+  }
+  Object.assign(line, base, {
+    state: estado === 'Rechazada' || option?.negative ? 'no' : 'hecha',
+    text: recibo || __('Done: {0}', [title]),
+    undo: result?.deshacer
+      ? { method: 'deshacer', args: { accion: result.accion } }
+      : null,
+  })
+}
+
+/** A card's option through the door, as the person: the card as shown (huella) and one request id for every try. */
+function decide(row, option, note = '') {
+  if (lines.has(rowKey(row))) return
+  const chosen = faceOf(row).options.find((o) => o.key === option) || null
+  const line = take(
+    row,
+    askedText(chosen, row.title),
+    Boolean(chosen && (chosen.undo || WAITS.includes(chosen.effect))),
+  )
+  const args = decisionArgs(row, option, note)
+  return send(line, () => mesaApi('decidir', args), {
+    answered: (result) => answerLine(line, result, chosen),
+    refused: (error) => refusedDecision(line, error, note && { option, note }),
+  })
+}
+
+/** The door said no: a changed card comes back as it is now, one decided elsewhere says so, anything else puts the row back with why (a reason's dialog opens again). */
+function refusedDecision(line, error, typed) {
+  const why = refusalOf(error)
+  if (why.state === 'cambio' && why.row) {
+    const before = faceOf(line.row)
+    lines.delete(line.key)
+    const next = [...rows.value]
+    const at = next.findIndex((row) => rowKey(row) === line.key)
+    if (at >= 0) next.splice(at, 1, why.row)
+    else next.splice(Math.min(line.index, next.length), 0, why.row)
+    rows.value = next
+    changes.set(
+      rowKey(why.row),
+      cardDiff(before, faceOf(why.row), (text, args) => __(text, args)),
+    )
+    emit('decided', 1)
+    return
+  }
+  if (why.state === 'decidida')
+    return Object.assign(line, {
+      state: 'decidida',
+      text: why.message,
+      saving: false,
+      hold: false,
+    })
+  if (typed) {
+    putBack(line)
+    asking.value = {
+      row: line.row,
+      option: typed.option,
+      reason: typed.note,
+      problem: approvalError(error),
+    }
+    return
+  }
+  putBack(line, why.message)
+}
+
+// «Aplicar así» on a changed card: its filled option, on the card as it is now.
+function applyChanged(row) {
+  changes.delete(rowKey(row))
+  const primary = faceOf(row).primary
+  if (primary)
+    act(row, { key: 'option', option: primary.key, needs: primary.needs })
+}
+
+/** «Deshacer» on a line: it goes now, beside the queue (its decision has answered), so a waiting send's grace window cannot pass behind later taps. */
+function undo(line) {
+  const call = line.undo
+  if (!call || !isShown(line)) return
+  const before = { state: line.state, text: line.text, undo: call }
+  Object.assign(line, {
+    state: 'saving',
+    text: __('Undoing: {0}', [line.row.title]),
+    saving: true,
+    undo: null,
+    detail: '',
+  })
+  emit('decided', 0)
+  const done = mesaApi(call.method, call.args).then(
+    () => putBack(line),
+    (error) => {
+      if (!isShown(line)) return
+      // the grace window ended first: it went out
+      if (call.method === 'cancelar' && !lost(error))
+        return Object.assign(line, {
+          state: 'salio',
+          text: __('Already sent: {0}', [line.row.title]),
+          detail: refusalOf(error).message,
+          saving: false,
+        })
+      Object.assign(line, before, {
+        saving: false,
+        detail: lost(error)
+          ? __('No answer came back.')
+          : refusalOf(error).message,
+      })
+    },
+  )
+  // the read after: one, once every write of this run has answered
+  writes.run(() => done)
+}
+
+// A decision that waited its moment and then went (or did not) updates its
+// line; one decided elsewhere brings the list again (the bell keeps a failure;
+// doco pendientes/mesa.fire).
 const socket = getCurrentInstance()?.appContext.config.globalProperties.$socket
 function onDecision(receipt) {
   if (gone || !receipt) return
+  const line = [...lines.values()].find(
+    (item) => item.accion && item.accion === receipt.accion,
+  )
+  if (line) return answerLine(line, receipt)
   if (receipt.estado === 'Fallida')
     toast.error(__('It did not go through: {0}', [receipt.recibo || '']))
-  load()
+  writes.run(async () => null)
 }
 onMounted(() => socket?.on(MESA_EVENT, onDecision))
 onBeforeUnmount(() => socket?.off(MESA_EVENT, onDecision))
 
-function tellOutcome(outcome) {
-  if (!outcome) return
-  if (outcome.kind === 'failed') return toast.error(outcome.message)
-  if (!outcome.undo) return toast.success(outcome.message)
-  offerUndo(outcome.message, () =>
-    runUndo(
-      () =>
-        aprobacionesApi(`${MESA}.${outcome.undo.method}`, outcome.undo.args),
-      {
-        done: __('Undone'),
-        describe: (error) => approvalError(error).detail,
-        reload: load,
-      },
-    ),
-  )
+function later(row) {
+  const line = take(row, __('It comes back tomorrow: {0}', [row.title]))
+  const args = { card: row.id, hasta: 'manana' }
+  return send(line, () => mesaApi('posponer', args), {
+    answered: () =>
+      Object.assign(line, { state: 'pospuesta', saving: false, hold: false }),
+    refused: (error) => putBack(line, refusalOf(error).message),
+  })
 }
 
-async function decideWithReason(reason) {
-  const pending = reasoning.value
-  const result = await aprobacionesApi(
-    `${MESA}.decidir`,
-    decisionArgs(pending.row, pending.action.option, reason),
-  )
-  tellOutcome(decisionOutcome(result))
-  return result
+// «Listo» on an ask nothing else settles (help, access).
+function settle(row) {
+  const line = take(row, __('Done: {0}', [row.title]))
+  const args = { todo: row.ask, request_id: requestId() }
+  return send(line, () => aprobacionesApi('settle', args), {
+    answered: () =>
+      Object.assign(line, { state: 'hecha', saving: false, hold: false }),
+    refused: (error) => putBack(line, approvalError(error).detail),
+  })
 }
 
-function reasoned() {
-  reasoning.value = null
-  load()
+// «No aprobar» on an ask: the reason goes to whoever asked.
+function decline(row, reason) {
+  const line = take(row, __('Declining: {0}', [row.title]))
+  const args = { todo: row.ask, reason, request_id: requestId() }
+  return send(line, () => aprobacionesApi('decline', args), {
+    answered: () =>
+      Object.assign(line, {
+        state: 'no',
+        text: __('Not approved: {0}. We told who asked.', [row.title]),
+        saving: false,
+        hold: false,
+      }),
+    refused: (error) => {
+      putBack(line)
+      asking.value = {
+        row,
+        option: null,
+        reason,
+        problem: approvalError(error),
+      }
+    },
+  })
 }
 
-async function act(row, action) {
+// The reason dialog closed on its button: the decision goes behind the tap.
+function answerAsking(reason) {
+  const pending = asking.value
+  asking.value = null
+  if (!pending) return
+  if (pending.option) decide(pending.row, pending.option, reason)
+  else decline(pending.row, reason)
+}
+
+function act(row, action) {
   const key = action.key
+  if (lines.has(rowKey(row))) return
   if (key === 'option') {
     if (action.needs === 'reason') {
-      reasoning.value = { row, action }
+      asking.value = { row, option: action.option, reason: '', problem: null }
       return
     }
     return decide(row, action.option)
   }
-  if (key === 'later') {
-    const result = await call(row, `${MESA}.posponer`, {
-      card: row.id,
-      hasta: 'manana',
-    })
-    if (result) {
-      notice.value = __('It comes back tomorrow: {0}', [row.title])
-      load()
-    }
-    return
-  }
+  if (key === 'later') return later(row)
   if (key === 'open') {
     const target = approvalTarget(row, props.state)
     remember(row)
@@ -638,26 +969,10 @@ async function act(row, action) {
     return
   }
   if (key === 'decline') {
-    declining.value = row
+    asking.value = { row, option: null, reason: '', problem: null }
     return
   }
-  if (key === 'settle') {
-    const result = await call(row, 'settle', {
-      todo: row.ask,
-      request_id: requestId(),
-    })
-    if (result) {
-      notice.value = __('Done: {0}', [row.title])
-      load()
-    }
-  }
-}
-
-function declined() {
-  const row = declining.value
-  declining.value = null
-  notice.value = __('Not approved: {0}. We told who asked.', [row?.title || ''])
-  load()
+  if (key === 'settle') return settle(row)
 }
 
 // Each value on its own: a return that only drops `done` must not reload.
@@ -667,6 +982,10 @@ watch(
     loaded.value = false
     rows.value = []
     notice.value = ''
+    lines.clear()
+    refusals.clear()
+    changes.clear()
+    writes.reset()
     load()
   },
   { immediate: true },
