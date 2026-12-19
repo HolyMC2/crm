@@ -231,8 +231,7 @@
         :query="returnQuery"
         :show-assignee="assigneeShown"
         :movable-all="state.segment === 'delegated'"
-        :busy="busy"
-        @move="moveTo"
+        @move="actions.move"
       />
       <div v-else class="flex min-h-0 flex-1">
         <div
@@ -370,15 +369,14 @@
                     :query="returnQuery"
                     :link="split ? selectLink(row) : null"
                     :selected="isSelected(row)"
-                    :busy="busy.has(rowKey(row))"
                     :fresh="fresh.has(rowKey(row))"
-                    :completing="completing.has(rowKey(row))"
+                    :completing="actions.completing.has(rowKey(row))"
                     :reorderable="canReorder(row)"
-                    @complete="quickComplete"
+                    @complete="actions.complete"
                     @complete-next="openComplete"
-                    @reschedule="reschedule"
-                    @star="toggleStar"
-                    @step="tickStep"
+                    @reschedule="actions.reschedule"
+                    @star="actions.star"
+                    @step="actions.step"
                     @outcome="openOutcome"
                   />
                 </TransitionGroup>
@@ -435,15 +433,14 @@
                     :show-assignee="assigneeShown"
                     :link="split ? selectLink(row) : null"
                     :selected="isSelected(row)"
-                    :busy="busy.has(rowKey(row))"
                     :fresh="fresh.has(rowKey(row))"
-                    :completing="completing.has(rowKey(row))"
+                    :completing="actions.completing.has(rowKey(row))"
                     :reorderable="canReorder(row)"
-                    @complete="quickComplete"
+                    @complete="actions.complete"
                     @complete-next="openComplete"
-                    @reschedule="reschedule"
-                    @star="toggleStar"
-                    @step="tickStep"
+                    @reschedule="actions.reschedule"
+                    @star="actions.star"
+                    @step="actions.step"
                     @outcome="openOutcome"
                   />
                 </TransitionGroup>
@@ -496,8 +493,7 @@
                       :query="returnQuery"
                       :link="split ? selectLink(row) : null"
                       :selected="isSelected(row)"
-                      :busy="busy.has(rowKey(row))"
-                      @complete="undo"
+                      @complete="actions.reopen"
                     />
                   </TransitionGroup>
                   <div class="px-4 py-2 sm:px-6">
@@ -578,7 +574,7 @@
       return-to="/crm/pendientes"
       return-label="Pendientes"
       @close="outcomeOpen = false"
-      @done="load(0, { quiet: true })"
+      @done="settleRead"
     />
     <CreateDialog
       v-model="createOpen"
@@ -596,6 +592,7 @@
 import {
   computed,
   defineAsyncComponent,
+  getCurrentInstance,
   nextTick,
   onBeforeUnmount,
   onMounted,
@@ -615,6 +612,8 @@ import { useMediaQuery } from '@vueuse/core'
 import { isMobile as phone } from '@/composables/breakpoint'
 import { useListKeys } from '@/composables/pageKeys'
 import { useLiveList } from '@/composables/liveList'
+import { liveHub } from '@/composables/liveHub'
+import { useLiveWatch } from '@/vendor/muelle-shell/live-sync/vue'
 import { useReorder } from '@/composables/useReorder'
 import PendienteRow from '@/components/pendientes/PendienteRow.vue'
 import ApprovalList from '@/components/pendientes/ApprovalList.vue'
@@ -654,15 +653,19 @@ import {
   priorityLabel,
   queueArgs,
   requestId,
+  rowKey,
   segmentEntries,
   segmentLabel,
   selectionKey,
   serverSegment,
-  stateLabel,
   toQuery,
   viewCounts,
   viewGroups,
 } from '@/composables/usePendientes'
+import {
+  pendienteToast,
+  usePendienteActions,
+} from '@/composables/usePendienteActions'
 import { createListCache } from '@/utils/listCache'
 import LucideBriefcase from '~icons/lucide/briefcase'
 import LucidePlus from '~icons/lucide/plus'
@@ -892,8 +895,6 @@ const guard = ref(''),
   sections = reactive({}),
   rows = ref([]),
   hasMore = ref(false),
-  busy = reactive(new Set()),
-  completing = reactive(new Set()),
   scroller = ref(null),
   composer = ref(null),
   composerOpen = ref(false),
@@ -920,13 +921,13 @@ useListKeys({
       id: 'pendiente.complete',
       keys: ['x'],
       description: 'Complete',
-      run: () => onFocusedRow(quickComplete),
+      run: () => onFocusedRow(actions.complete),
     },
     {
       id: 'pendiente.star',
       keys: ['s'],
       description: 'Star',
-      run: () => onFocusedRow(toggleStar),
+      run: () => onFocusedRow(actions.star),
     },
   ],
 })
@@ -1015,7 +1016,6 @@ function emptyText(group) {
   )
 }
 
-const rowKey = (row) => `${row.doctype}:${row.name}`
 function allLists() {
   return [
     rows.value,
@@ -1058,9 +1058,13 @@ function isSelected(row) {
 function closeDetail() {
   router.replace({ name: 'Pendientes', query: toQuery(state.value) })
 }
+// The pendiente beside the list answered a tap: its row moves here at once, and
+// the list is read once its run of taps has settled.
+let detailTimer = null
 function detailChanged(row) {
-  if (row) replaceRow(row)
-  load()
+  if (row) placeRow(rowKey(row), row)
+  clearTimeout(detailTimer)
+  detailTimer = setTimeout(settleRead, SETTLE_MS)
 }
 function selectSegment(segment) {
   if (!segment || segment === state.value.segment) return
@@ -1118,11 +1122,14 @@ async function load(start = 0, { quiet = false } = {}) {
   // The painted copy already holds the remembered place; the read keeps it.
   const fromCache = !start && listCache.showing()
   const before = quiet ? visibleKeys() : null
+  const from = actions.writes.readFrom()
   loading.value = true
-  problem.value = null
+  if (!quiet) problem.value = null
   try {
     const response = await pendientesApi('queue', queueArgs(state.value, start))
     if (current !== generation) return
+    // A tap since this read started: the read after its run paints the list.
+    if (quiet && !actions.writes.isFresh(from)) return
     showQueue(response, start)
     if (before) live.mark(before, visibleKeys())
     if (response.sections && (doneOpen.value || board.value)) loadDone()
@@ -1165,12 +1172,27 @@ const live = useLiveList(
     guard.value || approvals.value
       ? ''
       : ['ToDo', ...(boot.value?.sources?.['CRM Task'] ? ['CRM Task'] : [])],
-  () => {
-    load(0, { quiet: true })
-    loadApprovalCounts()
-  },
+  () => load(0, { quiet: true }),
 )
 const fresh = computed(() => live.fresh.value)
+
+// The pills («Por aprobar», «Esperando respuesta») are read again when what
+// they count changes (an ask, the assistant's proposals) or the tab comes back,
+// never on the hub's reconcile each minute nor on the echo of this list's taps.
+const APPROVAL_DOCTYPES = ['ToDo', 'Asistente Accion', 'Asistente Hallazgo']
+const OWN_ECHO_MS = 4000
+const COUNTS_FRESH_MS = 20000
+let lastTap = 0,
+  countsReadAt = 0
+const socket = getCurrentInstance()?.appContext.config.globalProperties.$socket
+useLiveWatch(socket ? liveHub(socket) : null, APPROVAL_DOCTYPES, (batch) => {
+  const now = Date.now()
+  if (batch.reason === 'change') {
+    if (actions.writes.queued || now - lastTap < OWN_ECHO_MS) return
+  } else if (batch.reason !== 'resync' || now - countsReadAt < COUNTS_FRESH_MS)
+    return
+  loadApprovalCounts()
+})
 
 // Back from a record (phone back gesture, browser back or «Back to
 // Pendientes») returns to the same row. The position is saved when leaving and
@@ -1233,195 +1255,119 @@ function replaceRow(updated, as = null) {
     if (index >= 0) list[index] = { ...list[index], ...updated }
   }
 }
-// Where a row sits now: its list and index, so a failed write puts it back.
-function locate(key) {
+// Where a row sits now: its list, its index and the count it adds to.
+function whereIs(key) {
   for (const group of GROUPS) {
     const list = sections[group]?.rows
     const index = list ? list.findIndex((row) => rowKey(row) === key) : -1
     if (index >= 0) return { list, index, group }
   }
-  const index = rows.value.findIndex((row) => rowKey(row) === key)
-  return index >= 0 ? { list: rows.value, index, group: '' } : null
+  for (const [list, group] of [
+    [doneRows.value, 'done'],
+    [rows.value, ''],
+  ]) {
+    const index = list.findIndex((row) => rowKey(row) === key)
+    if (index >= 0) return { list, index, group }
+  }
+  return null
+}
+// Where a row belongs in this view now (null: this view no longer shows it).
+function homeOf(row) {
+  const segment = state.value.segment
+  if (sectioned.value) {
+    if (row.status === 'Closed')
+      return row.cancelled ? null : { list: doneRows.value, group: 'done' }
+    const group = groupOf(row, today.value)
+    if (!viewGroups(segment).includes(group)) return null
+    sections[group] ||= { rows: [], has_more: false, count: null }
+    sections[group].rows ||= []
+    return { list: sections[group].rows, group }
+  }
+  if ((row.status === 'Closed') !== (segment === 'done')) return null
+  if (
+    ['overdue', 'today', 'undated', 'upcoming'].includes(segment) &&
+    groupOf(row, today.value) !== segment
+  )
+    return null
+  return { list: rows.value, group: '' }
+}
+function bump(group, by) {
+  if (group === 'done') doneCount.value = Math.max(0, doneCount.value + by)
+  else if (group) bumpCount(group, by)
+}
+// Into its day: the done fold takes it on top, a section by its date.
+function slotIn(list, row, group) {
+  if (group === 'done') return 0
+  const day = String(row.date || '9999-12-31')
+  const at = list.findIndex((item) => String(item.date || '9999-12-31') > day)
+  return at < 0 ? list.length : at
+}
+// A tap's answer: the row takes its patch and moves to where it belongs now;
+// the function returned puts it back where it was, as it was.
+function placeRow(key, patch) {
+  const from = whereIs(key)
+  if (!from) return () => {}
+  const before = from.list[from.index]
+  const after = { ...before, ...patch }
+  const to = homeOf(after)
+  if (to && to.list === from.list) from.list[from.index] = after
+  else {
+    from.list.splice(from.index, 1)
+    bump(from.group, -1)
+    if (to) {
+      to.list.splice(slotIn(to.list, after, to.group), 0, after)
+      bump(to.group, 1)
+    }
+  }
+  const kept = Object.fromEntries(Object.keys(patch).map((k) => [k, before[k]]))
+  return () => {
+    const now = whereIs(key)
+    const back = { ...(now ? now.list[now.index] : after), ...kept }
+    if (now) {
+      now.list.splice(now.index, 1)
+      bump(now.group, -1)
+    }
+    from.list.splice(Math.min(from.index, from.list.length), 0, back)
+    bump(from.group, 1)
+  }
 }
 function bumpCount(group, by) {
   const count = sections[group]?.count
   if (count) count.value = Math.max(0, count.value + by)
 }
-const reduced = () =>
-  globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
 
-// One tap: the check fills, the row slides into «Completadas», undo in the
-// toast. The write starts at once; a refusal puts the row back where it was.
-async function quickComplete(row) {
-  const key = rowKey(row)
-  if (busy.has(key) || completing.has(key) || row.status !== 'Open') return
-  busy.add(key)
-  completing.add(key)
-  const request = pendientesApi('complete', {
-    doctype: row.doctype,
-    name: String(row.name),
-    modified: row.modified,
-    request_id: requestId(),
-  })
-  const place = locate(key)
-  const closed = { ...row, status: 'Closed', group: 'done' }
-  const slide = new Promise((resolve) =>
-    setTimeout(resolve, reduced() ? 0 : 320),
-  )
-  await slide
-  if (place) {
-    const index = place.list.findIndex((item) => rowKey(item) === key)
-    if (index >= 0) place.list.splice(index, 1)
-    if (place.group) bumpCount(place.group, -1)
+// One set of row actions (usePendienteActions): a tick, a star, a subtask, a
+// reschedule or a move answers at the tap, Undo sits in the toast, a refusal
+// puts the row back where it was with the reason; the writes queue and one
+// read of the list follows a run of taps.
+const SETTLE_MS = 800
+const actions = usePendienteActions({
+  locate: findRow,
+  replace: (key, patch) => {
+    lastTap = Date.now()
+    return placeRow(key, patch)
+  },
+  settle: settleRead,
+  today: () => today.value,
+  settleMs: SETTLE_MS,
+})
+// The read after a run: one in flight, and one more if a run ended meanwhile.
+let settling = null,
+  owed = false
+async function settleRead() {
+  if (settling) {
+    owed = true
+    return
   }
-  completing.delete(key)
-  doneCount.value += 1
-  doneRows.value = [closed, ...doneRows.value]
+  settling = load(0, { quiet: true })
   try {
-    const response = await request
-    replaceRow(response.row, key)
-    toast.success(__('Pendiente completed'), {
-      duration: 8000,
-      action: { label: __('Undo'), onClick: () => undo(response.row) },
-    })
-    load(0, { quiet: true })
-  } catch (error) {
-    doneRows.value = doneRows.value.filter((item) => rowKey(item) !== key)
-    doneCount.value = Math.max(0, doneCount.value - 1)
-    if (place) {
-      place.list.splice(Math.min(place.index, place.list.length), 0, row)
-      if (place.group) bumpCount(place.group, 1)
-    }
-    const reason = pendienteError(error)
-    toast.error(`${reason.title}. ${reason.detail}`, {
-      action:
-        reason.kind === 'conflict'
-          ? { label: __('Refresh'), onClick: () => load() }
-          : undefined,
-    })
+    await settling
   } finally {
-    busy.delete(key)
+    settling = null
   }
-}
-// Undo (the toast, or the check of a done row): it goes back to its section first.
-async function undo(row) {
-  const key = rowKey(row)
-  if (busy.has(key)) return
-  busy.add(key)
-  const wasDone = doneRows.value.some((item) => rowKey(item) === key)
-  if (wasDone) {
-    doneRows.value = doneRows.value.filter((item) => rowKey(item) !== key)
-    doneCount.value = Math.max(0, doneCount.value - 1)
-  }
-  const open = {
-    ...row,
-    status: 'Open',
-    group: groupOf({ ...row, status: 'Open' }, today.value),
-  }
-  const list = sectioned.value ? sections[open.group]?.rows : null
-  if (list && !list.some((item) => rowKey(item) === key)) {
-    list.unshift(open)
-    bumpCount(open.group, 1)
-  }
-  try {
-    await pendientesApi('reopen', {
-      doctype: row.doctype,
-      name: String(row.name),
-      modified: row.modified,
-      request_id: requestId(),
-    })
-    toast.success(__('Pendiente reopened'))
-  } catch (error) {
-    const reason = pendienteError(error)
-    toast.error(`${reason.title}. ${reason.detail}`)
-  } finally {
-    busy.delete(key)
-  }
-  load(0, { quiet: true })
-}
-async function reschedule(row, date) {
-  const key = rowKey(row)
-  if (busy.has(key)) return
-  busy.add(key)
-  try {
-    await pendientesApi('reschedule', {
-      doctype: row.doctype,
-      name: String(row.name),
-      modified: row.modified,
-      date,
-      request_id: requestId(),
-    })
-    toast.success(__('Moved to {0}', [formatDay(date)]))
-    load()
-  } catch (error) {
-    const reason = pendienteError(error)
-    toast.error(`${reason.title}. ${reason.detail}`, {
-      action: { label: __('Refresh'), onClick: () => load() },
-    })
-  } finally {
-    busy.delete(key)
-  }
-}
-// The star is «priority: high» (Google Tasks): flips at once, saved behind.
-async function toggleStar(row) {
-  const key = rowKey(row)
-  if (busy.has(key) || row.pending) return
-  const before = row.priority || 'Medium'
-  const priority = before === 'High' ? 'Medium' : 'High'
-  busy.add(key)
-  replaceRow({ ...row, priority })
-  try {
-    const response = await pendientesApi('update', {
-      doctype: row.doctype,
-      name: String(row.name),
-      modified: row.modified,
-      values: { priority },
-      request_id: requestId(),
-    })
-    replaceRow(response.row, key)
-  } catch (error) {
-    replaceRow({ ...row, priority: before }, key)
-    const reason = pendienteError(error)
-    toast.error(`${reason.title}. ${reason.detail}`)
-  } finally {
-    busy.delete(key)
-  }
-}
-// A subtask ticked from the row: the rest of the note stays as it was.
-async function tickStep(row, step) {
-  const key = rowKey(row)
-  if (busy.has(key)) return
-  busy.add(key)
-  const flip = (checked) =>
-    replaceRow(
-      {
-        ...row,
-        steps: (row.steps || []).map((item) =>
-          item.index === step.index ? { ...item, checked } : item,
-        ),
-      },
-      key,
-    )
-  flip(!step.checked)
-  try {
-    const response = await pendientesApi('check', {
-      doctype: row.doctype,
-      name: String(row.name),
-      modified: row.modified,
-      index: step.index,
-      checked: !step.checked,
-      text: step.text,
-      request_id: requestId(),
-    })
-    replaceRow(response.row, key)
-  } catch (error) {
-    flip(step.checked)
-    const reason = pendienteError(error)
-    toast.error(`${reason.title}. ${reason.detail}`, {
-      action: { label: __('Refresh'), onClick: () => load() },
-    })
-  } finally {
-    busy.delete(key)
+  if (owed) {
+    owed = false
+    settleRead()
   }
 }
 
@@ -1445,12 +1391,16 @@ async function quickAdd({ values, parsed }) {
     pending: true,
   }
   temp.group = groupOf(temp, today.value)
-  const key = rowKey(temp)
   const list = others ? null : listFor(temp)
   if (list) {
     list.unshift(temp)
     if (sectioned.value) bumpCount(temp.group, 1)
   }
+  lastTap = Date.now()
+  await actions.writes.run(() => addRow({ values, parsed, temp, list, others }))
+}
+async function addRow({ values, parsed, temp, list, others }) {
+  const key = rowKey(temp)
   try {
     const response = await pendientesApi('create', {
       ...values,
@@ -1481,7 +1431,6 @@ async function quickAdd({ values, parsed }) {
           },
         },
       )
-    load(0, { quiet: true })
   } catch (error) {
     if (list) {
       const index = list.findIndex((item) => rowKey(item) === key)
@@ -1490,8 +1439,7 @@ async function quickAdd({ values, parsed }) {
     }
     if (!composer.value?.text)
       composer.value?.restore(parsed.title && textOf(parsed))
-    const reason = pendienteError(error)
-    toast.error(`${reason.title}. ${reason.detail}`)
+    pendienteToast(error)
   }
 }
 // The words as typed, to give back after a refusal.
@@ -1569,33 +1517,42 @@ async function dropped({ list: name, key, keys }) {
     neighbour.date !== row.date
   )
     day = neighbour.date
-  try {
-    if (day !== row.date) {
-      const response = await pendientesApi('reschedule', {
-        doctype: row.doctype,
-        name: String(row.name),
-        modified: row.modified,
-        date: day,
-        request_id: requestId(),
-      })
-      replaceRow(response.row, key)
-      toast.success(__('Moved to {0}', [dayHeading(day, today.value)]))
-    }
-    const sameDay = target
-      .filter((item) => (item.date || '') === (day || '') && canReorder(item))
-      .slice(0, 200)
-    if (sameDay.length > 1)
-      await pendientesApi('reorder', {
-        rows: sameDay.map((item) => ({
-          doctype: item.doctype,
-          name: String(item.name),
-        })),
-      })
-  } catch (error) {
-    const reason = pendienteError(error)
-    toast.error(`${reason.title}. ${reason.detail}`)
-    load(0, { quiet: true })
+  if (day !== row.date) {
+    replaceRow(
+      { date: day, group: groupOf({ ...row, date: day }, today.value) },
+      key,
+    )
+    toast.success(__('Moved to {0}', [dayHeading(day, today.value)]))
   }
+  const sameDay = target
+    .filter((item) => (item.date || '') === (day || '') && canReorder(item))
+    .slice(0, 200)
+  lastTap = Date.now()
+  await actions.writes.run(async () => {
+    try {
+      if (day !== row.date) {
+        const response = await pendientesApi('reschedule', {
+          doctype: row.doctype,
+          name: String(row.name),
+          modified: findRow(key)?.modified || row.modified,
+          date: day,
+          request_id: requestId(),
+          fila: 0,
+        })
+        replaceRow({ modified: response.row.modified }, key)
+      }
+      if (sameDay.length > 1)
+        await pendientesApi('reorder', {
+          rows: sameDay.map((item) => ({
+            doctype: item.doctype,
+            name: String(item.name),
+          })),
+        })
+    } catch (error) {
+      // The read after this run puts the list back as the server has it.
+      pendienteToast(error)
+    }
+  })
 }
 
 // The board shows the list's rows; «Mis pendientes» adds the recent done ones.
@@ -1609,27 +1566,6 @@ const boardRows = computed(() =>
       ]
     : rows.value,
 )
-async function moveTo(row, next) {
-  const key = rowKey(row)
-  if (busy.has(key)) return
-  busy.add(key)
-  try {
-    await pendientesApi('update', {
-      doctype: row.doctype,
-      name: String(row.name),
-      modified: row.modified,
-      values: { state: next },
-      request_id: requestId(),
-    })
-    toast.success(__('Moved to {0}', [stateLabel(next)]))
-  } catch (error) {
-    const reason = pendienteError(error)
-    toast.error(`${reason.title}. ${reason.detail}`)
-  } finally {
-    busy.delete(key)
-  }
-  load()
-}
 let doneGeneration = 0
 async function loadDone() {
   const current = ++doneGeneration
@@ -1667,16 +1603,17 @@ function salesFromCreate() {
   newSalesTask()
 }
 function openComplete(row) {
-  selected.value = row
+  selected.value = findRow(rowKey(row)) || row
   completeOpen.value = true
 }
 function afterComplete(response) {
+  if (response?.row) placeRow(rowKey(response.row), response.row)
   toast.success(
     response.created
       ? __('Done. Next pendiente scheduled.')
       : __('Pendiente completed'),
   )
-  load()
+  settleRead()
 }
 
 // Contextual creation: /crm/pendientes?create=1&reference_type=…&return_to=…
@@ -1776,11 +1713,13 @@ async function start() {
   loadCounts()
   loadApprovalCounts()
 }
-// The pills' counts, re-read whenever an approval list reloads (after a decision).
+// The pills' counts: on open, after a decision (an approval list reloads) and
+// when what they count changes (the live watch above).
 let approvalCountsGeneration = 0
 async function loadApprovalCounts() {
   const capabilities = boot.value?.capabilities || {}
   if (!capabilities.approve && !capabilities.waiting) return
+  countsReadAt = Date.now()
   const current = ++approvalCountsGeneration
   try {
     const response = await aprobacionesApi('counts')

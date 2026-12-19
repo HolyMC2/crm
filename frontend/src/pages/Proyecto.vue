@@ -93,28 +93,30 @@
             @click="openCreate"
           />
         </header>
-        <!-- Progress: done over total, the overdue figure in red when there is one. -->
+        <!-- Progress: done over total, then how many are late; it follows each tap. -->
         <div class="mt-4 space-y-1" data-proyecto-progress>
           <div class="flex items-baseline justify-between gap-3 text-sm">
-            <span class="text-ink-gray-7">{{ progressText(project) }}</span>
-            <span class="num text-ink-gray-6">{{ percentOf(project) }} %</span>
+            <span class="text-ink-gray-7"
+              >{{ progressText(progress)
+              }}<template v-if="progress.overdue">
+                · {{ overdueText(progress.overdue) }}</template
+              ></span
+            >
+            <span class="num text-ink-gray-6">{{ percentOf(progress) }} %</span>
           </div>
           <div
             class="h-2 overflow-hidden rounded-full bg-surface-gray-2"
             role="progressbar"
-            :aria-valuenow="percentOf(project)"
+            :aria-valuenow="percentOf(progress)"
             aria-valuemin="0"
             aria-valuemax="100"
-            :aria-label="progressText(project)"
+            :aria-label="progressText(progress)"
           >
             <div
               class="h-full rounded-full bg-[var(--muelle-accent)] transition-[width] motion-reduce:transition-none"
-              :style="{ width: `${percentOf(project)}%` }"
+              :style="{ width: `${percentOf(progress)}%` }"
             />
           </div>
-          <p v-if="project.overdue" class="num text-sm text-ink-red-7">
-            {{ __('{0} overdue', [project.overdue]) }}
-          </p>
         </div>
         <p
           v-if="project.notes"
@@ -155,8 +157,7 @@
           :query="returnQuery"
           show-assignee
           movable-all
-          :busy="busy"
-          @move="moveTo"
+          @move="actions.move"
         />
         <Cronograma
           v-else-if="view === 'gantt'"
@@ -168,7 +169,7 @@
         />
         <div v-else class="mt-3" :aria-busy="loading" data-proyecto-list>
           <section
-            v-for="section in sections"
+            v-for="section in openSections"
             :key="section.key"
             class="mb-4"
             :data-proyecto-section="section.key"
@@ -177,9 +178,15 @@
               class="flex items-baseline gap-2 px-1 pb-1 text-sm font-semibold text-ink-gray-8"
             >
               {{ section.label }}
-              <span class="num font-medium text-ink-gray-5">{{
-                section.rows.length
-              }}</span>
+              <span
+                class="num font-medium"
+                :class="
+                  section.key === 'overdue'
+                    ? 'text-ink-red-7'
+                    : 'text-ink-gray-5'
+                "
+                >{{ section.rows.length }}</span
+              >
             </h2>
             <ul class="divide-y divide-outline-gray-1">
               <li v-for="row in section.rows" :key="row.doctype + row.name">
@@ -188,13 +195,53 @@
                   :today="today"
                   :query="returnQuery"
                   show-assignee
-                  :busy="busy.has(row.doctype + row.name)"
-                  @complete="complete"
-                  @star="star"
-                  @reschedule="reschedule"
+                  :completing="actions.completing.has(rowKey(row))"
+                  v-on="rowEvents"
                 />
               </li>
             </ul>
+          </section>
+          <!-- Done work folds under the open work, as in Pendientes. -->
+          <section
+            v-if="doneRows.length"
+            class="border-t border-outline-gray-1"
+            data-proyecto-section="done"
+          >
+            <button
+              type="button"
+              class="flex min-h-14 w-full items-center gap-2 px-1 text-left text-base font-semibold text-ink-gray-8"
+              :aria-expanded="String(doneOpen)"
+              aria-controls="proyecto-done"
+              data-proyecto-done
+              @click="doneOpen = !doneOpen"
+            >
+              <span
+                class="lucide-chevron-right size-5 text-ink-gray-5 transition-transform duration-150"
+                :class="doneOpen ? 'rotate-90' : ''"
+                aria-hidden="true"
+              />
+              {{ __('Completed', null, 'Pendientes') }}
+              <span class="num font-medium text-ink-gray-5">{{
+                doneRows.length
+              }}</span>
+            </button>
+            <ExpandTransition>
+              <ul
+                v-if="doneOpen"
+                id="proyecto-done"
+                class="divide-y divide-outline-gray-1"
+              >
+                <li v-for="row in doneRows" :key="row.doctype + row.name">
+                  <PendienteRow
+                    :row="row"
+                    :today="today"
+                    :query="returnQuery"
+                    show-assignee
+                    v-on="rowEvents"
+                  />
+                </li>
+              </ul>
+            </ExpandTransition>
           </section>
         </div>
       </template>
@@ -211,6 +258,23 @@
       :prefill="prefill"
       @created="load"
     />
+    <CompleteDialog
+      v-model="completeOpen"
+      :row="completeRow"
+      :today="today"
+      :with-next="true"
+      @done="afterComplete"
+      @reload="reloadAfterConflict"
+    />
+    <OutcomeSheet
+      v-if="outcomeRow"
+      :open="outcomeOpen"
+      :row="outcomeRow"
+      :return-to="returnQuery.return_to"
+      :return-label="returnQuery.return_label"
+      @close="outcomeOpen = false"
+      @done="load({ quiet: true })"
+    />
     <ProyectoSheet
       v-model="editOpen"
       :project="project"
@@ -223,21 +287,27 @@
 import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Button, toast } from 'frappe-ui'
-import { AppBar, EmptyState, Fab, Segmented, StatusChip } from '@/components/ui'
+import {
+  AppBar,
+  EmptyState,
+  ExpandTransition,
+  Fab,
+  Segmented,
+  StatusChip,
+} from '@/components/ui'
 import PendienteRow from '@/components/pendientes/PendienteRow.vue'
 import { isMobile as phone } from '@/composables/breakpoint'
 import { shellBoot } from '@/composables/muelleShell'
-import {
-  pendienteError,
-  pendientesApi,
-  stateLabel,
-} from '@/composables/usePendientes'
+import { rowKey } from '@/composables/usePendientes'
+import { usePendienteActions } from '@/composables/usePendienteActions'
 import {
   VIEWS,
   normalizeScope,
   normalizeView,
+  overdueText,
   percentOf,
   isClosed,
+  progressOf,
   progressText,
   proyectoError,
   proyectosApi,
@@ -247,7 +317,6 @@ import {
   statusTone,
   viewLabel,
 } from '@/composables/useProyectos'
-import { requestId } from '@/utils/contactos'
 import {
   handoffFrom,
   returnFrom,
@@ -267,6 +336,13 @@ const CreateDialog = defineAsyncComponent(
 const ProyectoSheet = defineAsyncComponent(
   () => import('@/components/proyectos/ProyectoSheet.vue'),
 )
+const CompleteDialog = defineAsyncComponent(
+  () => import('@/components/pendientes/CompleteDialog.vue'),
+)
+// «¿Qué pasó?» on a follow-up of a prospect or a deal.
+const OutcomeSheet = defineAsyncComponent(
+  () => import('@/components/hoy/OutcomeSheet.vue'),
+)
 
 const props = defineProps({ name: { type: String, required: true } })
 const route = useRoute(),
@@ -280,7 +356,6 @@ const project = ref(null),
   createOpen = ref(false),
   editOpen = ref(false),
   pendientesAllowed = ref(false)
-const busy = ref(new Set())
 const closed = computed(() => isClosed(project.value))
 const canCreate = computed(
   () =>
@@ -291,6 +366,18 @@ const canCreate = computed(
 const view = computed(() => normalizeView(route.query.view))
 const viewOptions = VIEWS.map((value) => ({ value, label: viewLabel(value) }))
 const sections = computed(() => sectionsOf(rows.value, today.value))
+const openSections = computed(() =>
+  sections.value.filter((section) => section.key !== 'done'),
+)
+const doneRows = computed(
+  () => sections.value.find((section) => section.key === 'done')?.rows || [],
+)
+const doneOpen = ref(false)
+// The progress the rows on screen add up to, so a tick moves it at once.
+const progress = computed(() => ({
+  ...project.value,
+  ...(progressOf(rows.value, today.value) || {}),
+}))
 // Up goes to the list it came from; a pendiente opened from here comes back here.
 const listScope = computed(() => normalizeScope(route.query.list))
 const listTarget = computed(() => ({
@@ -331,13 +418,19 @@ let generation = 0,
 watch(createOpen, (open) => {
   if (!open && handoffShown) handoff.value = null
 })
-async function load() {
+// `quiet` (the read after a run of taps): the page stays as it is, a failed
+// read keeps it, and a read a newer tap overtook leaves it to that tap's read.
+async function load({ quiet = false } = {}) {
   const current = ++generation
-  loading.value = true
-  problem.value = null
+  const from = actions.writes.readFrom()
+  if (!quiet) {
+    loading.value = true
+    problem.value = null
+  }
   try {
     const answer = await proyectosApi('proyecto', { name: props.name })
     if (current !== generation) return
+    if (!actions.writes.isFresh(from)) return
     project.value = answer?.project || null
     rows.value = answer?.rows || []
     today.value = answer?.today || ''
@@ -348,7 +441,7 @@ async function load() {
       router.replace({ query: withoutHandoff(route.query) })
     }
   } catch (error) {
-    if (current !== generation) return
+    if (current !== generation || quiet) return
     problem.value = proyectoError(error)
   } finally {
     if (current === generation) loading.value = false
@@ -368,40 +461,66 @@ function afterEdit(saved) {
   load()
 }
 
-// Row actions write through the Pendientes API, like the Pendientes page.
-async function change(row, values, done) {
-  const key = row.doctype + row.name
-  if (busy.value.has(key)) return
-  busy.value.add(key)
-  try {
-    await pendientesApi('update', {
-      doctype: row.doctype,
-      name: String(row.name),
-      modified: row.modified,
-      values,
-      request_id: requestId(),
-    })
-    if (done) toast.success(done)
-  } catch (error) {
-    const reason = pendienteError(error)
-    toast.error(`${reason.title}. ${reason.detail}`)
-  } finally {
-    busy.value.delete(key)
-    load()
+// A project's rows act as Pendientes' rows do, through the same actions: the
+// tap answers here at once, the write queues, one read follows a run of taps.
+function locate(key) {
+  return rows.value.find((row) => rowKey(row) === key) || null
+}
+function patchRow(key, patch) {
+  const at = rows.value.findIndex((row) => rowKey(row) === key)
+  if (at < 0) return () => {}
+  const before = rows.value[at]
+  rows.value[at] = { ...before, ...patch }
+  const kept = Object.fromEntries(Object.keys(patch).map((k) => [k, before[k]]))
+  return () => {
+    const now = rows.value.findIndex((row) => rowKey(row) === key)
+    if (now >= 0) rows.value[now] = { ...rows.value[now], ...kept }
   }
 }
-function moveTo(row, next) {
-  change(row, { state: next }, __('Moved to {0}', [stateLabel(next)]))
+const actions = usePendienteActions({
+  locate,
+  replace: patchRow,
+  settle: () => load({ quiet: true }),
+  today: () => today.value,
+})
+const completeOpen = ref(false),
+  completeRow = ref(null),
+  outcomeOpen = ref(false),
+  outcomeRow = ref(null)
+const rowEvents = {
+  // The check of a done row takes it back, as in Pendientes.
+  complete: (row) =>
+    row.status === 'Open' ? actions.complete(row) : actions.reopen(row),
+  completeNext: (row) => {
+    completeRow.value = locate(rowKey(row)) || row
+    completeOpen.value = true
+  },
+  star: actions.star,
+  reschedule: actions.reschedule,
+  step: actions.step,
+  outcome: (row) => {
+    outcomeRow.value = row
+    outcomeOpen.value = true
+  },
 }
-function complete(row) {
-  if (row.status !== 'Open') return
-  change(row, { state: 'done' }, __('Done', null, 'Pendiente'))
+function afterComplete(response) {
+  const row = completeRow.value
+  if (row && response?.row)
+    patchRow(rowKey(row), {
+      status: 'Closed',
+      group: 'done',
+      modified: response.row.modified,
+    })
+  toast.success(
+    response?.created
+      ? __('Done. Next pendiente scheduled.')
+      : __('Pendiente completed'),
+  )
+  load({ quiet: true })
 }
-function star(row) {
-  change(row, { priority: row.priority === 'High' ? 'Medium' : 'High' })
-}
-function reschedule(row, day) {
-  change(row, { date: day }, __('Rescheduled'))
+function reloadAfterConflict() {
+  completeOpen.value = false
+  load()
 }
 watch(() => props.name, load)
 onMounted(load)

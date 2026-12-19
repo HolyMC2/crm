@@ -51,6 +51,7 @@ import {
 } from '@/composables/muelleShell'
 import {
   dueLine,
+  dueParts,
   ganttModel,
   ganttScroll,
   isClosed,
@@ -62,7 +63,6 @@ import {
   proyectoError,
   proyectoRoute,
   recordProyectoLine,
-  rowTone,
   scopeLabel,
   SECTIONS,
   sectionsOf,
@@ -1366,9 +1366,13 @@ describe('proyectos', () => {
       expect(
         dueLine({ status: 'Open', total: 8, done: 3, overdue: 2, late: false }),
       ).toBe('3 of 8 done · 2 overdue')
-      expect(rowTone({ status: 'Open', total: 8, done: 3, overdue: 2 })).toBe(
-        'danger',
-      )
+      // Only the overdue figure is red, never the progress or the line.
+      expect(
+        dueParts({ status: 'Open', total: 8, done: 3, overdue: 2 }),
+      ).toEqual([
+        { text: '3 of 8 done', late: false },
+        { text: '2 overdue', late: true },
+      ])
       expect(
         dueLine({ status: 'Open', total: 2, done: 0, next_due: '2026-11-20' }),
       ).toMatch(/^0 of 2 done · Next: /)
@@ -1378,7 +1382,9 @@ describe('proyectos', () => {
       expect(dueLine({ status: 'Completed', total: 3, done: 3 })).toBe(
         'Finished',
       )
-      expect(rowTone({ status: 'Completed', late: true })).toBe('')
+      expect(
+        dueParts({ status: 'Completed', late: true }).some((p) => p.late),
+      ).toBe(false)
       expect(metaOf({ total: 4, done: 1 })).toBe('25 %')
       expect(spanText({})).toBe('')
       expect(

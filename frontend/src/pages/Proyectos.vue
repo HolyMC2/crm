@@ -104,13 +104,23 @@
           <ListRow
             :title="row.project_name"
             :subtitle="dueLine(row)"
-            :subtitle-tone="rowTone(row)"
             :meta="metaOf(row)"
-            :meta-tone="row.late ? 'danger' : ''"
             icon="lucide-folder-kanban"
             :to="proyectoRoute(row.name, listQuery)"
             :data-proyecto-row="row.name"
-          />
+          >
+            <!-- Red on the overdue figure only (MOBILE_REFERENCES 11). -->
+            <template #subtitle>
+              <template v-for="(part, index) in dueParts(row)" :key="index"
+                ><template v-if="index"> · </template
+                ><span
+                  :class="part.late ? 'text-ink-red-7' : undefined"
+                  :data-proyecto-late="part.late ? '' : undefined"
+                  >{{ part.text }}</span
+                ></template
+              >
+            </template>
+          </ListRow>
         </li>
       </ul>
       <Fab
@@ -139,12 +149,12 @@ import { loadShell, shellBoot } from '@/composables/muelleShell'
 import {
   SCOPES,
   dueLine,
+  dueParts,
   metaOf,
   normalizeScope,
   proyectoError,
   proyectoRoute,
   proyectosApi,
-  rowTone,
   scopeDescription,
   scopeLabel,
 } from '@/composables/useProyectos'

@@ -49,6 +49,8 @@ import {
 import PendienteMuelleDoor from '@/components/pendientes/PendienteMuelleDoor.vue'
 import PendienteMuelleStatus from '@/components/pendientes/PendienteMuelleStatus.vue'
 import { assistantOn } from '@/components/assistant/assistantDoor'
+import Proyecto from '@/pages/Proyecto.vue'
+import Pendientes from '@/pages/Pendientes.vue'
 
 vi.mock('frappe-ui', async (importOriginal) =>
   (await import('./helpers/mockSwitch.js')).switchable(
@@ -222,6 +224,60 @@ vi.mock('frappe-ui', async (importOriginal) =>
           call: vi.fn(async () => ({})),
         }
       },
+      proyecto: async () => {
+        const { h } = await import('vue')
+        return {
+          Button: {
+            props: ['label', 'disabled', 'loading', 'variant', 'icon', 'type'],
+            emits: ['click'],
+            setup:
+              (props, { emit, attrs }) =>
+              () =>
+                h(
+                  'button',
+                  {
+                    type: props.type || 'button',
+                    disabled: !!props.disabled,
+                    'aria-label': attrs['aria-label'],
+                    onClick: () => emit('click'),
+                  },
+                  props.label,
+                ),
+          },
+          // The menu's options as plain buttons, so a test can choose one.
+          Dropdown: {
+            props: ['options'],
+            setup:
+              (props, { slots }) =>
+              () =>
+                h('div', [
+                  slots.default?.(),
+                  ...(props.options || []).map((option) =>
+                    h(
+                      'button',
+                      { 'data-option': option.label, onClick: option.onClick },
+                      option.label,
+                    ),
+                  ),
+                ]),
+          },
+          Dialog: {
+            props: ['modelValue', 'title'],
+            setup:
+              (props, { slots }) =>
+              () =>
+                props.modelValue
+                  ? h('div', { 'data-dialog': props.title }, [
+                      slots.default?.(),
+                    ])
+                  : null,
+          },
+          FormControl: { render: () => null },
+          FeatherIcon: { render: () => null },
+          toast: state.toast,
+          call: (...args) => state.call(...args),
+        }
+      },
     },
     importOriginal,
   ),
@@ -246,15 +302,39 @@ vi.mock('vue-router', async (importOriginal) =>
         useRoute: () => ({ fullPath: '/contactos/ana', params: {}, query: {} }),
         useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
       }),
+      proyecto: async () => {
+        const { h } = await import('vue')
+        return {
+          useRoute: () => ({
+            fullPath: '/proyectos/PROJ-1',
+            params: {},
+            query: {},
+          }),
+          useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+          onBeforeRouteLeave: () => {},
+          RouterLink: {
+            props: ['to'],
+            setup:
+              (_p, { slots, attrs }) =>
+              () =>
+                h('a', attrs, slots.default?.()),
+          },
+        }
+      },
     },
     importOriginal,
   ),
 )
 
-const state = vi.hoisted(() => ({ api: vi.fn() }))
+const state = vi.hoisted(() => ({
+  api: vi.fn(),
+  call: vi.fn(),
+  toast: { success: vi.fn(), error: vi.fn() },
+}))
 
 vi.mock('@/components/ui', async () => {
   const { h } = await import('vue')
+  const plain = { render: () => null }
   return {
     BottomSheet: {
       props: ['open'],
@@ -262,6 +342,26 @@ vi.mock('@/components/ui', async () => {
         (props, { slots }) =>
         () =>
           props.open ? h('div', [slots.default?.(), slots.actions?.()]) : null,
+    },
+    // What Proyecto draws around its rows.
+    AppBar: plain,
+    EmptyState: {
+      props: ['title', 'state'],
+      setup: (props) => () =>
+        h('p', { 'data-empty': props.state }, props.title),
+    },
+    ExpandTransition: {
+      setup:
+        (_p, { slots }) =>
+        () =>
+          slots.default?.(),
+    },
+    Fab: plain,
+    FilterChips: plain,
+    Segmented: plain,
+    StatusChip: {
+      props: ['label'],
+      setup: (props) => () => h('span', props.label),
     },
   }
 })
@@ -289,6 +389,23 @@ vi.mock('@/composables/usePendientes', async (importOriginal) => ({
   ...(await importOriginal()),
   pendientesApi: (...args) => state.api(...args),
 }))
+
+// The Pendientes page on its own: the shell's frame and boot read are not here.
+vi.mock('@/components/shell/ModuleLayout.vue', async () => {
+  const { h } = await import('vue')
+  return {
+    default: {
+      setup:
+        (_p, { slots }) =>
+        () =>
+          h('div', slots.default?.()),
+    },
+  }
+})
+vi.mock('@/composables/muelleShell', async (importOriginal) => {
+  const actual = await importOriginal()
+  return { ...actual, loadShell: async () => actual.shellBoot.value }
+})
 
 describe('pendientes', () => {
   beforeAll(() => useStubs('pendientes'))
@@ -1426,5 +1543,384 @@ describe('completeDialog', () => {
       globalThis.__ = saved.global
       globalThis.window.__ = saved.window
     }
+  })
+})
+
+// Proyecto (dia-code-1, dia-code-23): a project's rows are Pendientes rows and
+// act like them. Every «⋯» entry and subtask does something, a tick and a star
+// answer at the tap, done work folds into «Completados», a refusal comes back.
+describe('proyecto', () => {
+  beforeAll(() => useStubs('proyecto'))
+
+  const TODAY = '2026-12-18'
+  const row = (name, values = {}) => ({
+    doctype: 'ToDo',
+    name,
+    description: `Tarea ${name}`,
+    status: 'Open',
+    state: 'open',
+    priority: 'Medium',
+    modified: 'v1',
+    mine: true,
+    steps: [],
+    ...values,
+  })
+  const answer = () => ({
+    project: {
+      name: 'PROJ-1',
+      project_name: 'Campaña',
+      status: 'Open',
+      total: 3,
+      done: 1,
+      overdue: 1,
+      late: true,
+      can_write: true,
+    },
+    rows: [
+      row('A', {
+        doctype: 'CRM Task',
+        date: '2026-12-10',
+        group: 'overdue',
+        reference_type: 'CRM Deal',
+        reference_name: 'D-1',
+        reference_label: 'Ana López',
+      }),
+      row('B', {
+        steps: [{ index: 0, text: 'Imprimir', checked: false }],
+      }),
+      row('C', { status: 'Closed', state: 'done', date: '2026-12-01' }),
+    ],
+    today: TODAY,
+    capabilities: { pendientes: true },
+  })
+
+  let app, root, reads
+  const flush = async () => {
+    for (let i = 0; i < 6; i++) {
+      await Promise.resolve()
+      await nextTick()
+    }
+  }
+  const article = (name) =>
+    [...root.querySelectorAll('[data-key-row]')].find((node) =>
+      node.textContent.includes(`Tarea ${name}`),
+    )
+  const option = (name, label) =>
+    article(name).querySelector(`[data-option="${label}"]`)
+  const section = (key) =>
+    root.querySelector(`[data-proyecto-section="${key}"]`)
+  const calls = (method) =>
+    state.api.mock.calls.filter(([name]) => name === method)
+
+  async function mount() {
+    root = document.createElement('div')
+    document.body.appendChild(root)
+    app = createApp({ render: () => h(Proyecto, { name: 'PROJ-1' }) })
+    app.config.globalProperties.__ = globalThis.__
+    app.component('RouterLink', {
+      setup:
+        (_p, { slots }) =>
+        () =>
+          h('a', slots.default?.()),
+    })
+    app.mount(root)
+    await vi.waitFor(() => expect(article('A')).toBeTruthy())
+  }
+
+  beforeEach(() => {
+    reads = 0
+    let version = 1
+    state.api.mockReset()
+    state.api.mockImplementation(async (method, args) => ({
+      row: {
+        doctype: args.doctype,
+        name: args.name,
+        modified: `v${++version}`,
+      },
+    }))
+    state.call.mockReset()
+    state.call.mockImplementation(async (method) => {
+      if (method.endsWith('.proyecto')) {
+        reads++
+        return answer()
+      }
+      return { task: 'A', title: 'Llamar', actions: [] }
+    })
+    state.toast.success.mockReset()
+    state.toast.error.mockReset()
+    shellBoot.value = {
+      modules: {
+        proyectos: { enabled: true, capabilities: { pendientes: true } },
+        pendientes: { enabled: true, today: TODAY, capabilities: {} },
+      },
+    }
+  })
+
+  afterEach(() => {
+    app?.unmount()
+    root?.remove()
+  })
+
+  it('reads overdue one way, red on the end date only, and folds done work', async () => {
+    await mount()
+    expect(root.querySelector('[data-proyecto-progress]').textContent).toMatch(
+      /1 of 3 done\s+·\s+1 overdue/,
+    )
+    expect(
+      root.querySelector('[data-proyecto-progress] .text-ink-red-7'),
+    ).toBeNull()
+    expect(section('overdue').querySelector('h2').textContent).toContain(
+      'Overdue',
+    )
+    // «Completados 1», folded: no struck row and no «Completado» line under it.
+    const fold = root.querySelector('[data-proyecto-done]')
+    expect(fold.getAttribute('aria-expanded')).toBe('false')
+    expect(fold.textContent).toMatch(/Completed\s*1/)
+    expect(article('C')).toBeUndefined()
+    fold.click()
+    await flush()
+    expect(article('C').textContent).not.toContain('Completed')
+  })
+
+  it('makes a call from every «⋯» entry and subtask of my open rows', async () => {
+    await mount()
+    // ¿Qué pasó? on a follow-up of a deal opens its outcomes.
+    option('A', 'What happened?').click()
+    await vi.waitFor(() =>
+      expect(state.call).toHaveBeenCalledWith(
+        'crm.api.follow_up_outcomes.options',
+        { task: 'A' },
+      ),
+    )
+    // Destacar: the star shows at the tap, then the write goes.
+    option('B', 'Star').click()
+    await nextTick()
+    expect(article('B').querySelector('[aria-pressed="true"]')).not.toBeNull()
+    await vi.waitFor(() =>
+      expect(state.api).toHaveBeenCalledWith(
+        'update',
+        expect.objectContaining({
+          name: 'B',
+          values: { priority: 'High' },
+          fila: 0,
+        }),
+      ),
+    )
+    // A subtask ticks at the tap, with the version the star's answer left.
+    article('B').querySelector('[aria-expanded]').click()
+    await nextTick()
+    article('B').querySelector('li [role="checkbox"]').click()
+    await nextTick()
+    expect(
+      article('B')
+        .querySelector('li [role="checkbox"]')
+        .getAttribute('aria-checked'),
+    ).toBe('true')
+    await vi.waitFor(() => expect(calls('check')).toHaveLength(1))
+    expect(calls('check')[0][1]).toMatchObject({
+      index: 0,
+      checked: true,
+      modified: 'v2',
+    })
+    // A reschedule moves the row to its day at the tap, with Undo.
+    option('B', 'Reschedule: Tomorrow').click()
+    await nextTick()
+    expect(section('upcoming').textContent).toContain('Tarea B')
+    expect(state.toast.success.mock.calls.at(-1)[1].action.label).toBe('Undo')
+    await vi.waitFor(() =>
+      expect(state.api).toHaveBeenCalledWith(
+        'reschedule',
+        expect.objectContaining({ name: 'B', date: '2026-12-19' }),
+      ),
+    )
+    // Hecho y programar siguiente: one tap opens its dialog on that row.
+    option('A', 'Done and schedule next').click()
+    await vi.waitFor(() =>
+      expect(
+        root.querySelector('[data-dialog="Done and schedule next"]'),
+      ).not.toBeNull(),
+    )
+    root.querySelector('[data-dialog] form').dispatchEvent(new Event('submit'))
+    await vi.waitFor(() =>
+      expect(state.api).toHaveBeenCalledWith(
+        'complete',
+        expect.objectContaining({ doctype: 'CRM Task', name: 'A' }),
+      ),
+    )
+  })
+
+  it('ticks at once, slides into Completados with Undo, and reads once after the run', async () => {
+    await mount()
+    article('B').querySelector('[data-row-complete]').click()
+    await nextTick()
+    expect(
+      article('B')
+        .querySelector('[data-row-complete]')
+        .getAttribute('aria-checked'),
+    ).toBe('true')
+    await vi.waitFor(() =>
+      expect(root.querySelector('[data-proyecto-done]').textContent).toMatch(
+        /Completed\s*2/,
+      ),
+    )
+    expect(root.querySelector('[data-proyecto-progress]').textContent).toMatch(
+      /2 of 3 done/,
+    )
+    expect(calls('complete')[0][1]).toMatchObject({ name: 'B', fila: 0 })
+    // Undo from the toast: back to its section, after the complete's version.
+    state.toast.success.mock.calls.at(-1)[1].action.onClick()
+    await nextTick()
+    expect(section('undated').textContent).toContain('Tarea B')
+    await vi.waitFor(() => expect(calls('reopen')).toHaveLength(1))
+    expect(calls('reopen')[0][1].modified).toBe('v2')
+    // One read of the project after the run, not one per tap.
+    await vi.waitFor(() => expect(reads).toBe(2))
+  })
+
+  it('puts a refused star back and says why', async () => {
+    await mount()
+    state.api.mockImplementation(async () => {
+      throw Object.assign(new Error('nope'), {
+        exc_type: 'PermissionError',
+        messages: ['Solo quien lo tiene asignado puede cambiarlo.'],
+      })
+    })
+    option('B', 'Star').click()
+    await nextTick()
+    expect(article('B').querySelector('[aria-pressed="true"]')).not.toBeNull()
+    await vi.waitFor(() => expect(state.toast.error).toHaveBeenCalled())
+    expect(article('B').querySelector('[aria-pressed="true"]')).toBeNull()
+  })
+})
+
+// Pendientes (perf PAA-4): a run of taps costs its writes and one read of the
+// list, and a reschedule moves the row to its section at the tap, with Undo.
+describe('pendientesLista', () => {
+  beforeAll(() => useStubs('proyecto'))
+
+  const TODAY = '2026-12-18'
+  const row = (name, values = {}) => ({
+    doctype: 'ToDo',
+    name,
+    description: `Tarea ${name}`,
+    status: 'Open',
+    state: 'open',
+    priority: 'Medium',
+    date: TODAY,
+    group: 'today',
+    modified: 'v1',
+    mine: true,
+    steps: [],
+    ...values,
+  })
+  const queue = () => ({
+    sections: {
+      overdue: { rows: [], count: { value: 0 }, has_more: false },
+      today: {
+        rows: ['1', '2', '3', '4', '5'].map((name) => row(name)),
+        count: { value: 5 },
+        has_more: false,
+      },
+      upcoming: { rows: [], count: { value: 0 }, has_more: false },
+      undated: { rows: [], count: { value: 0 }, has_more: false },
+    },
+    done: { value: 2, capped: false },
+  })
+
+  let app, root, reads
+  const article = (name) =>
+    [...root.querySelectorAll('[data-key-row]')].find((node) =>
+      node.textContent.includes(`Tarea ${name}`),
+    )
+  const section = (group) =>
+    root.querySelector(`section[aria-labelledby="pendientes-${group}"]`)
+  const calls = (method) =>
+    state.api.mock.calls.filter(([name]) => name === method)
+
+  beforeEach(() => {
+    reads = 0
+    let version = 1
+    sessionStorage.clear()
+    state.api.mockReset()
+    state.api.mockImplementation(async (method, args) => {
+      if (method === 'queue') {
+        reads++
+        return queue()
+      }
+      return {
+        row: {
+          doctype: args.doctype,
+          name: args.name,
+          modified: `v${++version}`,
+        },
+      }
+    })
+    state.toast.success.mockReset()
+    state.toast.error.mockReset()
+    shellBoot.value = {
+      modules: {
+        pendientes: {
+          key: 'pendientes',
+          enabled: true,
+          user: 'vendedor@example.test',
+          today: TODAY,
+          sources: { ToDo: true },
+          capabilities: { read: true, create: false },
+        },
+      },
+    }
+    root = document.createElement('div')
+    document.body.appendChild(root)
+    app = createApp({ render: () => h(Pendientes) })
+    app.config.globalProperties.__ = globalThis.__
+    app.component('RouterLink', {
+      setup:
+        (_p, { slots }) =>
+        () =>
+          h('a', slots.default?.()),
+    })
+    app.mount(root)
+  })
+
+  afterEach(() => {
+    app?.unmount()
+    root?.remove()
+  })
+
+  it('five ticks in a row: five writes and one read of the list', async () => {
+    await vi.waitFor(() => expect(article('5')).toBeTruthy())
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      for (const name of ['1', '2', '3', '4', '5'])
+        article(name).querySelector('[data-row-complete]').click()
+      // the rows slide into «Completados» before any answer is read
+      await vi.advanceTimersByTimeAsync(400)
+      expect(root.querySelectorAll('[data-key-row]')).toHaveLength(0)
+      // the writes run one after another, then the run settles: one read
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(calls('complete')).toHaveLength(5)
+      expect(calls('complete').every(([, args]) => args.fila === 0)).toBe(true)
+      expect(reads).toBe(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('moves a rescheduled row to its section at the tap, and Undo brings it back', async () => {
+    await vi.waitFor(() => expect(article('3')).toBeTruthy())
+    article('3').querySelector('[data-option="Reschedule: Tomorrow"]').click()
+    await nextTick()
+    expect(section('upcoming').textContent).toContain('Tarea 3')
+    expect(section('today').textContent).not.toContain('Tarea 3')
+    state.toast.success.mock.calls.at(-1)[1].action.onClick()
+    await nextTick()
+    expect(section('today').textContent).toContain('Tarea 3')
+    await vi.waitFor(() => expect(calls('reschedule')).toHaveLength(2))
+    expect(calls('reschedule').map(([, args]) => args.date)).toEqual([
+      '2026-12-19',
+      TODAY,
+    ])
+    // The way back carries the version the first move left.
+    expect(calls('reschedule')[1][1].modified).toBe('v2')
   })
 })

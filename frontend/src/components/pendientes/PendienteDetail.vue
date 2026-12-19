@@ -198,7 +198,6 @@
             variant="solid"
             class="min-h-11 sm:min-h-8"
             :label="__('Mark done')"
-            :loading="saving"
             :disabled="busy"
             @click="markDone"
           />
@@ -224,7 +223,6 @@
           variant="solid"
           class="min-h-11 sm:min-h-8"
           :label="__('Reopen')"
-          :loading="saving"
           :disabled="busy"
           @click="reopen()"
         />
@@ -590,10 +588,12 @@ import {
   reminderText,
   repeatLabel,
   requestId,
+  rowKey,
   sourceLabel,
   sourceSlug,
   stateLabel,
 } from '@/composables/usePendientes'
+import { usePendienteActions } from '@/composables/usePendienteActions'
 import LucideCircleCheckBig from '~icons/lucide/circle-check-big'
 import LucideCalendar from '~icons/lucide/calendar'
 import LucidePen from '~icons/lucide/pen'
@@ -630,8 +630,9 @@ const row = ref(null),
 const boot = computed(() => shellBoot.value?.modules?.pendientes || null)
 const today = computed(() => boot.value?.today || '')
 // The saved copy is on screen while the fresh read runs: nothing acts on it.
+// A tap never holds the page: it answers at once and its write queues.
 const copy = ref(false)
-const busy = computed(() => loading.value || saving.value || copy.value)
+const busy = computed(() => copy.value || saving.value)
 const canAct = computed(
   () => Boolean(row.value?.can_change) && !row.value?.cancelled,
 )
@@ -768,72 +769,108 @@ async function load() {
     if (current === generation) loading.value = false
   }
 }
-async function act(method, extra = {}, target = row.value) {
-  if (busy.value || !target) return null
-  saving.value = true
-  problem.value = null
-  try {
-    const response = await pendientesApi(method, {
-      doctype: target.doctype,
-      name: String(target.name),
-      modified: target.modified,
-      request_id: requestId(),
-      ...extra,
-    })
-    if (showing(response.row)) {
-      row.value = response.row
-      emit('loaded', response.row)
-    }
-    emit('changed', response.row)
-    return response
-  } catch (error) {
-    problem.value = pendienteError(error)
-    return null
-  } finally {
-    saving.value = false
+// The page's taps (done, reopen, a date, a state, a subtask) go through the
+// list's actions: the page answers at once, the writes queue with the version
+// each answer leaves, a refusal puts the page back and says why, and the
+// pendiente is read once a run of taps has settled.
+const actions = usePendienteActions({
+  locate: (key) => (row.value && rowKey(row.value) === key ? row.value : null),
+  replace: patchShown,
+  settle: settleRead,
+  today: () => today.value,
+  settleMs: 600,
+  slideMs: 0,
+})
+function patchShown(key, patch) {
+  if (!row.value || rowKey(row.value) !== key) return () => {}
+  const kept = Object.fromEntries(
+    Object.keys(patch).map((field) => [field, row.value[field]]),
+  )
+  row.value = { ...row.value, ...patch }
+  // The list beside it (desktop) moves the row at once.
+  emit('changed', row.value)
+  return () => {
+    if (!row.value || rowKey(row.value) !== key) return
+    row.value = { ...row.value, ...kept }
+    emit('changed', row.value)
   }
 }
-async function markDone() {
-  const response = await act('complete')
-  if (response)
-    toast.success(__('Pendiente completed'), {
-      duration: 8000,
-      action: {
-        label: __('Undo'),
-        // The completed task, even if the screen has moved to another one.
-        onClick: () => reopen(response.row),
-      },
+// After a run: the whole pendiente once (its activity, its next work).
+async function settleRead() {
+  const target = row.value
+  if (!target || !showing(target)) return
+  const from = actions.writes.readFrom()
+  try {
+    const fresh = await pendientesApi('item', {
+      doctype: target.doctype,
+      name: String(target.name),
     })
+    if (!actions.writes.isFresh(from) || !showing(fresh)) return
+    if (!showing(row.value)) return
+    row.value = fresh
+  } catch {
+    // What the page shows stays; the next tap reads it again.
+  }
 }
-async function reopen(target = row.value) {
-  if (await act('reopen', {}, target)) toast.success(__('Pendiente reopened'))
+function markDone() {
+  if (row.value && !copy.value) actions.complete(row.value)
 }
-async function reschedule(date) {
-  if (await act('reschedule', { date }))
-    toast.success(__('Moved to {0}', [formatDay(date)]))
+function reopen(target = row.value) {
+  if (target && !copy.value) actions.reopen(target)
 }
-async function setState(state) {
-  if (await act('update', { values: { state } }))
-    toast.success(
-      state === 'cancelled' ? __('Pendiente cancelled') : stateLabel(state),
-    )
+function reschedule(date) {
+  if (row.value && !copy.value) actions.reschedule(row.value, date)
+}
+function setState(state) {
+  if (row.value && !copy.value) actions.move(row.value, state)
 }
 const newItem = ref('')
+// «Agregar subtarea»: the line shows at once; a refusal gives the words back.
 async function addItem() {
   const text = newItem.value.trim()
-  if (!text) return
-  const notes = String(row.value?.notes_text || '').replace(/\s+$/, '')
-  const response = await act('update', {
-    values: { notes: `${notes ? `${notes}\n` : ''}- [ ] ${text}` },
-  })
-  if (response) newItem.value = ''
+  const target = row.value
+  if (!text || !target || copy.value) return
+  const notes = String(target.notes_text || '').replace(/\s+$/, '')
+  const line = `- [ ] ${text}`
+  const checklist = target.checklist || []
+  newItem.value = ''
+  const answer = await actions.edit(
+    target,
+    { notes: `${notes ? `${notes}\n` : ''}${line}` },
+    {
+      notes_text: `${notes ? `${notes}\n` : ''}${line}`,
+      checklist: [
+        ...checklist,
+        { index: checklist.length, text, checked: false },
+      ],
+    },
+  )
+  if (!answer && !newItem.value) newItem.value = text
 }
-async function tick(item) {
-  await act('check', {
-    index: item.index,
-    checked: !item.checked,
-    text: item.text,
-  })
+function tick(item) {
+  const target = row.value
+  if (!target || copy.value) return
+  // The notes keep the tick too, so a subtask added next keeps it.
+  const notes = toggleLine(target.notes_text, item.index, !item.checked)
+  actions.step(
+    target,
+    item,
+    'checklist',
+    notes === null ? null : { notes_text: notes },
+  )
+}
+// The index-th «- [ ]» line of the notes, ticked or not (null: not found).
+function toggleLine(text, index, checked) {
+  const lines = String(text || '').split('\n')
+  let seen = -1
+  for (const [at, line] of lines.entries()) {
+    if (!/^\s*(?:[-*]\s*)?\[[ xX]\]/.test(line)) continue
+    seen += 1
+    if (seen !== index) continue
+    lines[at] = line.replace(/\[[ xX]\]/, checked ? '[x]' : '[ ]')
+    return lines.join('\n')
+  }
+  return null
 }
 async function sendComment() {
   const text = comment.value.trim()
@@ -902,7 +939,7 @@ function showing(item) {
 }
 function afterComplete(response) {
   if (showing(response.row)) row.value = response.row
-  emit('changed', response.row)
+  if (response.row) emit('changed', response.row)
   toast.success(
     response.created
       ? __('Done. Next pendiente scheduled.')

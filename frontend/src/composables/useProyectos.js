@@ -90,6 +90,28 @@ export function progressText(row) {
     return isClosed(row) ? t('No pendientes') : t('No pendientes yet')
   return t('{0} of {1} done', [row.done || 0, row.total])
 }
+/** «4 vencidos»: a project's late pendientes. */
+export function overdueText(count) {
+  return count === 1
+    ? t('1 overdue', null, 'Proyecto')
+    : t('{0} overdue', [count], 'Proyecto')
+}
+// The server reads at most this many rows of a project (doco proyectos ROW_CAP).
+const ROW_CAP = 500
+/** The progress the rows on screen add up to, counted as the server counts it (cancelled work left out), so a tap moves it at once; null when the rows were cut. */
+export function progressOf(rows = [], today = '') {
+  if (!Array.isArray(rows) || rows.length >= ROW_CAP) return null
+  let total = 0,
+    done = 0,
+    overdue = 0
+  for (const row of rows) {
+    if (row.cancelled) continue
+    total += 1
+    if (row.status === 'Closed') done += 1
+    else if (groupOf(row, today) === 'overdue') overdue += 1
+  }
+  return { total, done, overdue }
+}
 /** Done over total; a project without pendientes keeps ERPNext's manual figure. */
 export function percentOf(row) {
   if (!row) return 0
@@ -107,20 +129,29 @@ export function spanText(row) {
   if (start) return t('From {0}', [start])
   return ''
 }
-/** The list row's second line: progress, then what needs the eye. */
-export function dueLine(row) {
-  if (!row) return ''
-  if (row.status === 'Completed') return statusLabel(row.status)
-  if (row.status === 'Cancelled') return statusLabel(row.status)
-  const parts = [progressText(row)]
-  if (row.status === 'On hold') parts.push(statusLabel(row.status))
-  else if (row.overdue) parts.push(t('{0} overdue', [row.overdue]))
-  else if (row.late) parts.push(t('Past its end date'))
-  else if (row.next_due) parts.push(t('Next: {0}', [formatDay(row.next_due)]))
-  return parts.join(' · ')
+/** The list row's second line in parts: progress, then what needs the eye; only the overdue part is red. */
+export function dueParts(row) {
+  if (!row) return []
+  if (row.status === 'Completed' || row.status === 'Cancelled')
+    return [{ text: statusLabel(row.status), late: false }]
+  const parts = [{ text: progressText(row), late: false }]
+  if (row.status === 'On hold')
+    parts.push({ text: statusLabel(row.status), late: false })
+  else if (row.overdue)
+    parts.push({ text: overdueText(row.overdue), late: row.status === 'Open' })
+  else if (row.late)
+    parts.push({ text: t('Past its end date'), late: row.status === 'Open' })
+  else if (row.next_due)
+    parts.push({
+      text: t('Next: {0}', [formatDay(row.next_due)]),
+      late: false,
+    })
+  return parts
 }
-export function rowTone(row) {
-  return row?.status === 'Open' && (row.overdue || row.late) ? 'danger' : ''
+export function dueLine(row) {
+  return dueParts(row)
+    .map((part) => part.text)
+    .join(' · ')
 }
 /** The trailing figure: the end day, or the percentage when there is none. */
 export function metaOf(row) {
@@ -151,11 +182,11 @@ export const SECTIONS = Object.freeze([
 export function sectionLabel(key) {
   return (
     {
-      overdue: t('Overdue'),
+      overdue: t('Overdue', null, 'Pendientes section'),
       today: t('Today'),
       upcoming: t('Upcoming'),
       undated: t('No date'),
-      done: t('Completed', null, 'Proyecto'),
+      done: t('Completed', null, 'Pendientes'),
     }[key] || ''
   )
 }

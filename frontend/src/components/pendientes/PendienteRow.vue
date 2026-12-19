@@ -331,14 +331,13 @@ const actionable = computed(() => props.row.mine && !props.row.cancelled)
 // Red only while it is still late: a ticked row is done, not overdue.
 const late = computed(() => props.row.group === 'overdue' && !checked.value)
 const dueToday = computed(() => props.row.group === 'today')
-// «Sin fecha» says nothing on a row; a dateless row shows no due at all.
+// «Sin fecha» says nothing on a row; a dateless row shows no due at all. A done
+// row is struck through: its check says it, and a row being ticked keeps its line.
 const due = computed(() => {
-  if (!props.row.date && !checked.value) return ''
-  if (late.value) return lateText(props.row, props.today)
-  return dueText(
-    props.completing ? { ...props.row, status: 'Closed' } : props.row,
-    props.today,
-  )
+  if (props.row.cancelled) return dueText(props.row, props.today)
+  if (props.row.status === 'Closed' || !props.row.date) return ''
+  if (props.row.group === 'overdue') return lateText(props.row, props.today)
+  return dueText(props.row, props.today)
 })
 const muelle = computed(() => muelleChip(props.row.muelle))
 // Literal classes: a class built at runtime is never generated.

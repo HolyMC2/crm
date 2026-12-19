@@ -300,6 +300,48 @@ describe('pendientesChains', () => {
       app = null
     })
 
+    it('ticks subtasks at the tap, chains their versions and reads the page once after the run', async () => {
+      const lines = (a, b) => [
+        { index: 0, text: 'cable', checked: a },
+        { index: 1, text: 'factura', checked: b },
+      ]
+      const todo = (values) =>
+        item('A', {
+          doctype: 'ToDo',
+          checklist: lines(false, false),
+          notes_text: '- [ ] cable\n- [ ] factura',
+          ...values,
+        })
+      state.api.mockResolvedValueOnce(todo())
+      mount(Pendiente, { source: 'todo', name: 'A' })
+      await flush()
+      let version = 1
+      state.api.mockImplementation(async (method) =>
+        method === 'item'
+          ? todo({ checklist: lines(true, true), modified: 'v3' })
+          : { row: { doctype: 'ToDo', name: 'A', modified: `v${++version}` } },
+      )
+      const boxes = () => [...root.querySelectorAll('li [role="checkbox"]')]
+      boxes()[0].click()
+      boxes()[1].click()
+      await nextTick()
+      // Both answer at once, and nothing on the page waits for the first.
+      expect(boxes().map((box) => box.getAttribute('aria-checked'))).toEqual([
+        'true',
+        'true',
+      ])
+      expect(button(root, 'Mark done').disabled).toBe(false)
+      const calls = (method) =>
+        state.api.mock.calls.filter(([name]) => name === method)
+      await vi.waitFor(() => expect(calls('check')).toHaveLength(2))
+      expect(calls('check').map(([, args]) => args.modified)).toEqual([
+        '2026-10-05 10:00:00',
+        'v2',
+      ])
+      // The first read, then one after the run (not one per tick).
+      await vi.waitFor(() => expect(calls('item')).toHaveLength(2))
+    })
+
     it("shows someone else's notes, read-only unless I may change it, and edits in the one task editor", async () => {
       state.api.mockResolvedValueOnce(
         item('73', {

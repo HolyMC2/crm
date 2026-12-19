@@ -616,4 +616,6 @@ export function pendienteError(error) {
   }
 }
 
+export const rowKey = (row) => `${row?.doctype}:${row?.name}`
+
 export { requestId }
