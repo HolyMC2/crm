@@ -1211,13 +1211,12 @@ const caption = computed(() => {
   }
   const row = shownRow.value
   if (!row) return ''
-  const copies = row.serial_no
+  // Only the copies: the label and the marked row in «Por imprimir» name it.
+  return row.serial_no
     ? '1 pieza'
     : row.qty === 1
       ? '1 copia'
       : `${row.qty} copias`
-  // The copies first: a narrow stage cuts the name, which the label carries.
-  return `${copies} · ${row.item_name}`
 })
 function showRow(position) {
   if (stageView.value === 'todas') stageView.value = 'una'

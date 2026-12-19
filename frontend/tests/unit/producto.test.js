@@ -3948,7 +3948,7 @@ describe('productosPage', () => {
       expect(root.querySelector('h1').textContent).toContain('No bin')
       expect(root.textContent).not.toContain('biggest value first')
       const doors = root.querySelectorAll(
-        '[data-productos-precios], [data-productos-etiquetas], [data-productos-altas], [data-productos-claves-sat]',
+        '[data-productos-precios], [data-productos-etiquetas], [data-productos-altas], [data-productos-claves-sat], [data-productos-importar]',
       )
       expect(doors.length).toBeGreaterThan(0)
       for (const door of doors) expect(door.hasAttribute('title')).toBe(false)
@@ -4498,6 +4498,8 @@ describe('productosPage', () => {
       )
       const button = root.querySelector('[data-productos-scan]')
       expect(button.tagName).toBe('BUTTON')
+      expect(button.getAttribute('title')).toBe('Scan (S)')
+      expect(button.getAttribute('aria-keyshortcuts')).toBe('S')
       expect(button.hasAttribute('href')).toBe(false)
       button.click()
       expect(scan.open).toBe(true)

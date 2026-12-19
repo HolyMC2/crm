@@ -197,9 +197,8 @@
             <button
               type="button"
               class="press hidden min-h-11 items-center gap-1.5 rounded-5 sm:inline-flex bg-surface-gray-2 px-3 text-base text-ink-gray-8 hover:bg-surface-gray-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:min-h-8"
-              :title="
-                __('Scan a code and open its product (S)', null, 'Productos')
-              "
+              :title="__('Scan (S)', null, 'Productos')"
+              aria-keyshortcuts="S"
               data-productos-scan
               @pointerenter="loadScanSheet"
               @focus="loadScanSheet"
@@ -500,13 +499,6 @@
             v-if="!returnTo && canImport"
             to="/productos/importar"
             class="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-ink-gray-8 sm:order-last sm:ml-auto sm:min-h-8"
-            :title="
-              __(
-                'Load your products from the Excel you already have',
-                null,
-                'Productos',
-              )
-            "
             data-productos-importar
           >
             <span class="lucide-upload h-4 w-4" aria-hidden="true" />
@@ -588,11 +580,7 @@
         <!-- «Llegaron sin foto»: the walk over the list, and the owner's switch
              for asking after every receipt (Fotos de lo que llega). -->
         <section
-          v-if="
-            arrivalView &&
-            !reason &&
-            (arrival?.can_configure || (photoRun && walk.length))
-          "
+          v-if="arrivalView && !reason && (arrival?.can_configure || runShown)"
           class="mx-4 mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-7 bg-surface-gray-1 p-3 sm:mx-6"
           data-productos-llegada
         >

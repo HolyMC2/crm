@@ -90,11 +90,11 @@
         {{ backName }}
       </button>
       <div class="flex items-start gap-3">
-        <div class="min-w-0 flex-1">
-          <h1 class="title-face text-3xl font-semibold text-ink-gray-9">
-            {{ desktopTitle }}
-          </h1>
-        </div>
+        <h1
+          class="title-face min-w-0 flex-1 text-3xl font-semibold text-ink-gray-9"
+        >
+          {{ desktopTitle }}
+        </h1>
         <AccionesMenu
           v-if="ready"
           :groups="actionGroups"

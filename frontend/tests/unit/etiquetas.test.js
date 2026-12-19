@@ -942,7 +942,9 @@ describe('Etiquetas › the label and its design', () => {
       .click()
     await flush()
     expect(pager()).toContain('2 de 2')
-    expect(text()).toContain('1 copia · Funda sin precio')
+    // The foot counts the copies; the label itself names the product.
+    const foot = root.querySelector('[data-etq-preview] [data-etq-caption]')
+    expect(foot.textContent.trim()).toBe('1 copia')
     const name = root.querySelector('[aria-label="Nombre en la etiqueta de B"]')
     type(name, 'Funda azul A14', 'change')
     await flush()
@@ -1292,8 +1294,8 @@ describe('Etiquetas › on a phone', () => {
     await flush()
     button('Funda', root.querySelector('[data-etq-results]')).click()
     await flush()
-    // The stage's foot names the product while it says it is drawing it.
-    expect(caption()).toContain(ROWS.B.item_name)
+    // The stage's foot holds the product's copies while it draws it.
+    expect(caption()).toBe('1 copia')
     for (const el of root.querySelectorAll('[data-etq-caption]'))
       expect(stage().contains(el)).toBe(true)
     expect(frame()).toBeNull()

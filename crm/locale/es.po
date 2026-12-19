@@ -62593,3 +62593,8 @@ msgstr "No se guardaron los días entre listas de {0}: {1}"
 msgctxt "Claves SAT"
 msgid "of {0} products have their key, {1} without a group"
 msgstr "de {0} productos tienen su clave, {1} sin grupo"
+
+#: frontend/src/pages/Productos.vue
+msgctxt "Productos"
+msgid "Scan (S)"
+msgstr "Escanear (S)"
