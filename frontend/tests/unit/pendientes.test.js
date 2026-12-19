@@ -1810,6 +1810,58 @@ describe('proyecto', () => {
     expect(state.toast.error.mock.calls.at(-1)[1].action).toBeUndefined()
   })
 
+  it('a reasoned «no» from the server puts the row back with its words and no Retry', async () => {
+    await mount()
+    state.api.mockImplementation(async () => {
+      throw Object.assign(new Error('x'), {
+        exc_type: 'ValidationError',
+        status: 417,
+        messages: ['Reabre el pendiente antes de cambiar su fecha.'],
+      })
+    })
+    option('B', 'Reschedule: Tomorrow').click()
+    await nextTick()
+    expect(section('upcoming').textContent).toContain('Tarea B')
+    await vi.waitFor(() => expect(state.toast.error).toHaveBeenCalled())
+    await nextTick()
+    expect(section('upcoming')?.textContent || '').not.toContain('Tarea B')
+    expect(section('undated').textContent).toContain('Tarea B')
+    const [text, options] = state.toast.error.mock.calls.at(-1)
+    expect(text).toContain('Reabre el pendiente antes de cambiar su fecha.')
+    expect(options.action).toBeUndefined()
+  })
+
+  it('a newer save by someone else puts the run on that row back, offers Refresh and sends nothing more for it', async () => {
+    await mount()
+    state.api.mockImplementation(async (method, args) => {
+      if (method === 'complete')
+        throw Object.assign(new Error('changed'), {
+          exc_type: 'TimestampMismatchError',
+          status: 417,
+          messages: ['Otra persona lo guardó antes.'],
+        })
+      return { row: { doctype: args.doctype, name: args.name, modified: 'v9' } }
+    })
+    const check = () => article('B').querySelector('[data-row-complete]')
+    // «Hecho», then the star from «⋯» on the same row while the first write is out.
+    check().click()
+    option('B', 'Star').click()
+    await nextTick()
+    expect(check().getAttribute('aria-checked')).toBe('true')
+    await vi.waitFor(() => expect(state.toast.error).toHaveBeenCalled())
+    await flush()
+    // Both answers are taken back: open and unstarred, one toast to re-read.
+    expect(check().getAttribute('aria-checked')).toBe('false')
+    expect(article('B').querySelector('[aria-pressed="true"]')).toBeNull()
+    expect(state.toast.error).toHaveBeenCalledTimes(1)
+    expect(state.toast.error.mock.calls[0][1].action.label).toBe('Refresh')
+    // The star would meet the same newer version: it is never sent.
+    expect(calls('update')).toHaveLength(0)
+    expect(root.querySelector('[data-proyecto-done]').textContent).toMatch(
+      /Completed\s*1/,
+    )
+  })
+
   it('«Retry» after a lost answer sends the same request again', async () => {
     await mount()
     let lost = true

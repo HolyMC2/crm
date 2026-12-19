@@ -188,7 +188,7 @@
                 >{{ section.rows.length }}</span
               >
             </h2>
-            <ul class="divide-y divide-outline-gray-1">
+            <ul>
               <li v-for="row in section.rows" :key="row.doctype + row.name">
                 <PendienteRow
                   :row="row"
@@ -201,15 +201,12 @@
               </li>
             </ul>
           </section>
-          <!-- Done work folds under the open work, as in Pendientes. -->
-          <section
-            v-if="doneRows.length"
-            class="border-t border-outline-gray-1"
-            data-proyecto-section="done"
-          >
+          <!-- Done work folds under the open work, as in Pendientes; the
+               last row's own hairline is the one rule above it. -->
+          <section v-if="doneRows.length" data-proyecto-section="done">
             <button
               type="button"
-              class="flex min-h-14 w-full items-center gap-2 px-1 text-left text-base font-semibold text-ink-gray-8"
+              class="state-layer flex min-h-14 w-full items-center gap-2 px-1 text-left text-base font-semibold text-ink-gray-8"
               :aria-expanded="String(doneOpen)"
               aria-controls="proyecto-done"
               data-proyecto-done
@@ -226,11 +223,7 @@
               }}</span>
             </button>
             <ExpandTransition>
-              <ul
-                v-if="doneOpen"
-                id="proyecto-done"
-                class="divide-y divide-outline-gray-1"
-              >
+              <ul v-if="doneOpen" id="proyecto-done">
                 <li v-for="row in doneRows" :key="row.doctype + row.name">
                   <PendienteRow
                     :row="row"
@@ -432,7 +425,7 @@ async function load({ quiet = false } = {}) {
   try {
     const answer = await proyectosApi('proyecto', { name: props.name })
     if (current !== generation) return
-    if (!actions.writes.isFresh(from)) return
+    if (quiet && !actions.writes.isFresh(from)) return
     project.value = answer?.project || null
     rows.value = answer?.rows || []
     rowsCapped.value = Boolean(answer?.rows_capped)

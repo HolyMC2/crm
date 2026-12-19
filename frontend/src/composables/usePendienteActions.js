@@ -18,8 +18,15 @@ const t = (text, replace, context) =>
       ? text.replace(/{(\d+)}/g, (match, index) => replace[index] ?? match)
       : text
 
-// Only a lost answer or a passing failure can go through a second time.
-const RETRYABLE = new Set(['network', 'error'])
+// Only a lost answer can go through a second time: no connection, a call that
+// never came back, or a server fault. A 4xx is the server's reasoned «no»
+// («Reabre el pendiente…», «ya no existe»): the same request meets it again.
+function answerLost(error, kind) {
+  const status = Number(error?.status || error?.httpStatus || 0)
+  return (
+    kind === 'network' || (kind === 'error' && !(status >= 400 && status < 500))
+  )
+}
 
 /** A refused write's toast: why, and the step that recovers (re-read on a conflict, try again after a lost answer). */
 export function pendienteToast(error, { retry = null, refresh = null } = {}) {
@@ -27,7 +34,7 @@ export function pendienteToast(error, { retry = null, refresh = null } = {}) {
   const action =
     reason.kind === 'conflict'
       ? refresh && { label: t('Refresh'), onClick: refresh }
-      : RETRYABLE.has(reason.kind) &&
+      : answerLost(error, reason.kind) &&
         retry && { label: t('Retry'), onClick: retry }
   toast.error(`${reason.title}. ${reason.detail}`, {
     action: action || undefined,

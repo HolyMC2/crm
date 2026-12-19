@@ -462,7 +462,7 @@
             >
               <button
                 type="button"
-                class="flex min-h-14 w-full items-center gap-2 px-4 text-left text-base font-semibold text-ink-gray-8 sm:px-6"
+                class="state-layer flex min-h-14 w-full items-center gap-2 px-4 text-left text-base font-semibold text-ink-gray-8 sm:px-6"
                 :aria-expanded="String(doneOpen)"
                 aria-controls="pendientes-done"
                 @click="toggleDone"
@@ -1246,6 +1246,7 @@ onBeforeUnmount(() => {
   // the route has already changed here: never save under the next page's key
   leaving = true
   stopRestore?.()
+  clearTimeout(detailTimer)
 })
 
 // Where a row sits now: its list, its index and the count it adds to.
