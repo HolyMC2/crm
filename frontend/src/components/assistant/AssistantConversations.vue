@@ -374,7 +374,12 @@
       </template>
     </template>
 
-    <p v-if="sessions.error" role="alert" class="text-sm text-ink-red-7">
+    <p
+      v-if="sessions.error"
+      ref="reason"
+      role="alert"
+      class="text-sm text-ink-red-7"
+    >
       {{ sessions.error }}
     </p>
     <p
@@ -387,8 +392,9 @@
   </div>
 </template>
 <script setup>
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { formatDateTime } from '@/utils/display'
+import { scrollWithin } from '@/utils/scrollWithin'
 import ExpandTransition from '@/components/ui/ExpandTransition.vue'
 import AssistantConversationActions from './AssistantConversationActions.vue'
 import AssistantProse from './AssistantProse.vue'
@@ -468,4 +474,16 @@ async function saveName(row) {
   renaming.value = null
   if (title && title !== row.title) await renameConversation(row.id, title)
 }
+
+// a refused row went back to its place: its reason is read where it shows,
+// under the list, even when the list is longer than the screen
+const reason = ref(null)
+watch(
+  () => sessions.error,
+  (text) =>
+    text &&
+    nextTick(
+      () => reason.value && scrollWithin(reason.value, { block: 'end' }),
+    ),
+)
 </script>

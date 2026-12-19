@@ -364,7 +364,12 @@
           </li>
         </ul>
       </section>
-      <p v-if="sessions.error" role="alert" class="px-3 text-sm text-ink-red-7">
+      <p
+        v-if="sessions.error"
+        ref="reason"
+        role="alert"
+        class="px-3 text-sm text-ink-red-7"
+      >
         {{ sessions.error }}
       </p>
       <p
@@ -395,6 +400,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { formatDateTime } from '@/utils/display'
+import { scrollWithin } from '@/utils/scrollWithin'
 import ExpandTransition from '@/components/ui/ExpandTransition.vue'
 import AssistantConversationActions from './AssistantConversationActions.vue'
 import { agenda, dueCount } from './assistantAgenda'
@@ -449,6 +455,16 @@ watch(
 watch(
   () => assistant.thinking,
   (thinking, was) => was && !thinking && loadConversations(),
+)
+// a refused row went back to its place: its reason is read under the list
+const reason = ref(null)
+watch(
+  () => sessions.error,
+  (text) =>
+    text &&
+    nextTick(
+      () => reason.value && scrollWithin(reason.value, { block: 'end' }),
+    ),
 )
 
 function stamp(row) {

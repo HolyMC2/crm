@@ -470,6 +470,7 @@
 
       <p
         v-if="state.error"
+        ref="reason"
         role="alert"
         class="px-3 pt-2 text-sm text-ink-red-7"
         data-testid="decision-error"
@@ -507,11 +508,12 @@
   </article>
 </template>
 <script setup>
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { call } from 'frappe-ui'
 import ComprasPicker from '@/components/compras/ComprasPicker.vue'
 import { prepareImage } from '@/components/ui/imageFiles'
 import { errorText } from '@/utils/errorText'
+import { scrollWithin } from '@/utils/scrollWithin'
 import {
   cardKey,
   choiceFor,
@@ -547,6 +549,16 @@ const serials = computed(() => serialsOf(props.card))
 const currency = computed(() => props.card.line?.currency || tenantCurrency())
 const state = computed(() => assistant.decisions[cardKey(props.card)] || {})
 const busy = computed(() => state.value.state === 'sending')
+// a refused answer opens the card again: its reason, under the choices, is read
+const reason = ref(null)
+watch(
+  () => state.value.error,
+  (text) =>
+    text &&
+    nextTick(
+      () => reason.value && scrollWithin(reason.value, { block: 'end' }),
+    ),
+)
 const title = computed(() =>
   __('Question about «{0}»', [props.card.line?.text || props.card.subject]),
 )
