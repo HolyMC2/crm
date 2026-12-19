@@ -206,7 +206,7 @@
             :src="message.attach"
             controls
             preload="none"
-            class="cursor-pointer"
+            class="max-w-[60vw] cursor-pointer"
           />
           <!-- A customer's voice note in words (doco_marketing voice_notes). -->
           <p
@@ -301,28 +301,31 @@
         class="mt-1 flex flex-wrap items-center gap-x-2 border-t border-outline-gray-2 pt-1 text-xs text-ink-gray-6"
         data-testid="send-failed"
       >
-        <span class="min-w-0 flex-1">
+        <!-- the reason takes the line on a phone, the actions go under it -->
+        <span class="min-w-0 flex-1 basis-56">
           <span class="font-semibold text-ink-red-6">{{
             __('Not sent', null, 'Bandeja')
           }}</span>
           {{ message._reason }}
         </span>
-        <button
-          type="button"
-          class="font-semibold text-ink-gray-8 underline"
-          @mousedown.prevent
-          @click="emit('retry')"
-        >
-          {{ __('Retry') }}
-        </button>
-        <button
-          type="button"
-          class="underline"
-          @mousedown.prevent
-          @click="emit(editable ? 'edit' : 'discard')"
-        >
-          {{ editable ? __('Edit') : __('Remove', null, 'Bandeja') }}
-        </button>
+        <span class="ml-auto flex gap-x-2">
+          <button
+            type="button"
+            class="font-semibold text-ink-gray-8 underline"
+            @mousedown.prevent
+            @click="emit('retry')"
+          >
+            {{ __('Retry') }}
+          </button>
+          <button
+            type="button"
+            class="underline"
+            @mousedown.prevent
+            @click="emit(editable ? 'edit' : 'discard')"
+          >
+            {{ editable ? __('Edit') : __('Remove', null, 'Bandeja') }}
+          </button>
+        </span>
       </div>
       <div
         v-else-if="
