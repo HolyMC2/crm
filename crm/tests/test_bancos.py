@@ -720,6 +720,112 @@ class TestCuadreSite(IntegrationTestCase):
 		self.assertEqual(after["pairs"], [])
 		self.assertEqual(after["difference"], -350.0)  # linking moves no money
 
+	def _paid_purchase(self, date, amount):
+		"""A purchase paid from the account (is_paid): the charge's own record in the books, no Payment Entry."""
+		tag = uuid.uuid4().hex[:6]
+		supplier = (
+			frappe.get_doc(
+				{
+					"doctype": "Supplier",
+					"supplier_name": f"Cuadre proveedor {tag}",
+					"supplier_group": frappe.db.get_value("Supplier Group", {"is_group": 0}, "name"),
+				}
+			)
+			.insert()
+			.name
+		)
+		item = (
+			frappe.get_doc(
+				{
+					"doctype": "Item",
+					"item_code": f"CUADRE-SERV-{tag}",
+					"item_name": f"Cuadre servicio {tag}",
+					"is_stock_item": 0,
+					"item_group": frappe.db.get_value("Item Group", {"is_group": 0}, "name"),
+					"stock_uom": "Nos",
+				}
+			)
+			.insert()
+			.name
+		)
+		expense = frappe.get_cached_value(
+			"Company", self.company, "default_expense_account"
+		) or frappe.db.get_value(
+			"Account", {"company": self.company, "root_type": "Expense", "is_group": 0}, "name"
+		)
+		doc = frappe.get_doc(
+			{
+				"doctype": "Purchase Invoice",
+				"company": self.company,
+				"supplier": supplier,
+				"posting_date": date,
+				"set_posting_time": 1,
+				"update_stock": 0,
+				"currency": self.currency,
+				"conversion_rate": 1,
+				"disable_rounded_total": 1,
+				"items": [{"item_code": item, "qty": 1, "rate": amount, "expense_account": expense}],
+				"is_paid": 1,
+				"cash_bank_account": self.ledger,
+				"paid_amount": amount,
+			}
+		).insert()
+		doc.submit()
+		return doc.name
+
+	def _a_paid_purchase_pairs_with_its_charge_and_links(self):
+		date = add_days(self.start, 3)
+		purchase = self._paid_purchase(date, 80)
+		charge = self._bt(date, -80, "COMPRA CON TARJETA PROVEEDOR")
+		answer = bancos_cuadre.cuadre(self.bank_account)
+		found = next(row for row in answer["pairs"] if row["movimiento"]["name"] == charge)
+		self.assertEqual(
+			(found["registro"]["doctype"], found["registro"]["name"]), ("Purchase Invoice", purchase)
+		)
+		self.assertTrue(found["ligable"])
+		self.assertEqual(found["registro"]["word"], "Compra")
+		self.assertIn(
+			purchase,
+			[row["name"] for row in bancos_cuadre.unlinked_entries(self.bank_account) if row["matchable"]],
+		)
+		# Either engine (Contador where it owns reconciliation, else ERPNext's) proposes and links it.
+		proposed = bancos.movimiento(charge)["candidates"]
+		self.assertIn(("Purchase Invoice", purchase), [(row["doctype"], row["name"]) for row in proposed])
+		linked = bancos_cuadre.ligar(
+			self.bank_account, [{"movimiento": charge, "doctype": "Purchase Invoice", "name": purchase}]
+		)
+		self.assertEqual([row["movimiento"] for row in linked["ligados"]], [charge], linked["rechazados"])
+		self.assertEqual(frappe.db.get_value("Bank Transaction", charge, "unallocated_amount"), 0)
+		self.assertTrue(frappe.db.get_value("Purchase Invoice", purchase, "clearance_date"))
+
+	def _a_paid_purchase_from_another_account_is_not_a_candidate(self):
+		date = add_days(self.start, 3)
+		self.ledger, mine = self.other, self.ledger
+		try:
+			elsewhere = self._paid_purchase(date, 80)
+		finally:
+			self.ledger = mine
+		charge = self._bt(date, -80, "COMPRA CON TARJETA PROVEEDOR")
+		detail = bancos.movimiento(charge, "month")
+		self.assertNotIn(
+			("Purchase Invoice", elsewhere), [(row["doctype"], row["name"]) for row in detail["candidates"]]
+		)
+		answer = bancos.conciliar(charge, "Purchase Invoice", elsewhere, scope="month")
+		self.assertFalse(answer["ok"])
+		self.assertEqual(frappe.db.get_value("Bank Transaction", charge, "unallocated_amount"), 80)
+
+	def test_a_paid_purchase_pairs_with_its_charge_and_links(self):
+		self._a_paid_purchase_pairs_with_its_charge_and_links()
+
+	def test_a_paid_purchase_from_another_account_is_not_a_candidate(self):
+		self._a_paid_purchase_from_another_account_is_not_a_candidate()
+
+	def test_with_erpnexts_engine_a_paid_purchase_links_and_one_from_another_account_does_not(self):
+		# A site without Contador's bank review reconciles with ERPNext's own engine.
+		with patch.object(bancos, "_contador_module", return_value=None):
+			self._a_paid_purchase_pairs_with_its_charge_and_links()
+			self._a_paid_purchase_from_another_account_is_not_a_candidate()
+
 	def test_request_ids_are_stable_and_in_contadors_shape(self):
 		first = bancos_cuadre._request_id("ACC-BTN-2026-00437", "Payment Entry", "ACC-PAY-2026-00182")
 		self.assertEqual(

@@ -60098,8 +60098,8 @@ msgid "Este movimiento no está confirmado."
 msgstr "Este movimiento no está confirmado."
 
 #: crm/api/bancos.py
-msgid "Solo se concilian pagos o pólizas existentes."
-msgstr "Solo se concilian pagos o pólizas existentes."
+msgid "Solo se concilian pagos, pólizas o compras pagadas existentes."
+msgstr "Solo se concilian pagos, pólizas o compras pagadas existentes."
 
 #: crm/api/bancos.py
 msgid "Elige una factura de cliente o de proveedor."

@@ -74,6 +74,7 @@ def _before(bank_name, start):
 
 def _book_since(ledger, bank_name, start, to_date):
 	"""Book entries on the ledger since start, one per voucher, linked to no bank movement."""
+	matchable = bancos._matchable(bancos._contador_module())
 	linked = {
 		(doctype, name)
 		for doctype, name in frappe.db.sql(
@@ -102,7 +103,7 @@ def _book_since(ledger, bank_name, start, to_date):
 			"name": row.voucher_no,
 			"date": str(row.date),
 			"amount": flt(row.amount, 2),
-			"matchable": row.voucher_type in bancos.MATCHABLE,
+			"matchable": row.voucher_type in matchable,
 			"party_type": row.party_type,
 			"party": row.party,
 		}

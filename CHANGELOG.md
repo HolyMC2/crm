@@ -2,6 +2,13 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-18 — Cuadre «Ligar» and Por explicar link a purchase paid from the account (lane contador-compras-pagadas, with erpnext_mexico_compliance; not deployed)
+
+- **Why:** a Purchase Invoice paid from the account (`is_paid`, `cash_bank_account`) is the charge's only record in the books, but `MATCHABLE` (Payment Entry, Journal Entry) made it «no ligable» in Cuadre and in Doco's Por explicar «Ya está en tus libros», and `conciliar` refused it before asking the engine.
+- **Change:** where Contador owns reconciliation, its own list decides what links (`_matchable`, from `bank_automation.VOUCHERS`; an older Contador without it keeps ours), so the paid purchases and transfer sales it proposes now link from here too. With ERPNext's own engine, paid purchases join payments and journal entries (`get_linked_payments` with `purchase_invoice`, kept inside the ±7-day or month window). The refusal names them.
+- **Tests:** `crm/tests/test_bancos.py` › `TestCuadreSite` (with Contador and with ERPNext's engine: a paid purchase pairs with its charge, is ligable, is proposed and links; one paid from another account is not a candidate and is refused).
+- Migration: none. Rollback: revert (with erpnext_mexico_compliance's commit for Contador's side).
+
 ## 2026-12-18 — Por explicar answers a tap at once: «Sí, es eso», «Registrar los N pagos», «Ligar», notes (lane por-explicar-rapido, with doco; not deployed)
 
 - **Why:** Marco: «make registrar pagos and all similar action buttons 10 times faster». On the lab a «Registrar los 2 pagos» tap took 833 ms to show its result (the payment write 721 ms of it), and while it ran every other button of the page was dead: one `busy` slot for the whole page. Through Cloudflare to a cell it is seconds.

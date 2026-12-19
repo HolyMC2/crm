@@ -33,7 +33,12 @@ from crm.utils.doctypes import doctype_exists
 CONTADOR = "erpnext_mexico_compliance"
 SYNCFY = "syncfy_connector"
 PAGE = 50
-MATCHABLE = ("Payment Entry", "Journal Entry")
+# What ERPNext's own engine links a movement to here: payments, journal entries and paid purchases
+# (a Purchase Invoice paid from the account is its own payment). Where Contador owns reconciliation,
+# its list decides instead (`_matchable`).
+MATCHABLE = ("Payment Entry", "Journal Entry", "Purchase Invoice")
+# ERPNext's discovery of paid purchases has no date filter; only rows inside the window are kept.
+UNDATED = ("Purchase Invoice",)
 OPEN_INVOICE = {"deposit": "Sales Invoice", "withdrawal": "Purchase Invoice"}
 PERIODOS = ("mes", "mes-pasado", "anio", "todo")
 ROOT_ORDER = {"Asset": 0, "Liability": 1, "Equity": 2, "Income": 3, "Expense": 4}
@@ -1022,6 +1027,13 @@ def _contador_module():
 	return bank_automation if entitlements.allows("bank_automation") else None
 
 
+def _matchable(contador=None):
+	"""What a movement can be linked to: the list of the engine that links it (Contador's where it owns reconciliation; an older Contador without one keeps ours)."""
+	if contador:
+		return tuple(getattr(contador, "VOUCHERS", None) or MATCHABLE)
+	return MATCHABLE
+
+
 def _fiscal_role():
 	try:
 		from erpnext_mexico_compliance.utils.permissions import has_fiscal_role
@@ -1112,11 +1124,18 @@ def _native_candidates(doc, scope):
 	if scope == "month":
 		start, end = min(start, get_first_day(date)), max(end, get_last_day(date))
 	remaining = flt(doc.unallocated_amount, 2)
-	rows = get_linked_payments(doc.name, ["payment_entry", "journal_entry"], start, end) or []
+	rows = (
+		get_linked_payments(doc.name, ["payment_entry", "journal_entry", "purchase_invoice"], start, end)
+		or []
+	)
 	out, seen = [], set()
 	for row in rows:
 		identity = (row.get("doctype"), row.get("name"))
 		if identity[0] not in MATCHABLE or identity in seen:
+			continue
+		if identity[0] in UNDATED and not (
+			row.get("posting_date") and start <= getdate(row.get("posting_date")) <= end
+		):
 			continue
 		if not frappe.has_permission(identity[0], "read", identity[1]):
 			continue
@@ -1359,14 +1378,14 @@ def conciliar(
 	request_id: str | None = None,
 	scope: str = "near",
 ) -> dict:
-	"""Link the movement to an existing payment or journal entry the worker saw proposed."""
+	"""Link the movement to an existing payment, journal entry or paid purchase the worker saw proposed."""
 	_require()
-	if doctype not in MATCHABLE or not name:
-		frappe.throw(_("Solo se concilian pagos o pólizas existentes."))
+	contador = _contador_module()
+	if doctype not in _matchable(contador) or not name:
+		frappe.throw(_("Solo se concilian pagos, pólizas o compras pagadas existentes."))
 	doc = _transaction(bank_transaction)
 	if any(row.payment_document == doctype and row.payment_entry == name for row in doc.payment_entries):
 		return _result(doc.name)  # already linked: the same tap twice is a no-op
-	contador = _contador_module()
 	if contador:
 		answer = contador.confirm_movement(
 			doc.company,
