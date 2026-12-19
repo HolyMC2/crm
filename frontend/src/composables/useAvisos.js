@@ -3,6 +3,7 @@ import { call } from 'frappe-ui'
 import { errorKind, formatMoment } from '@/utils/contactos'
 import { prefetchDocument } from '@/utils/speculate'
 import { shellBoot } from '@/composables/muelleShell'
+import { isOwnEcho, useTapWrites } from '@/composables/useTapWrites'
 
 // English source strings; the es-MX catalog (crm/locale/es.po) translates them.
 const t = (text, replace) =>
@@ -193,19 +194,65 @@ export const avisosPanelOpen = ref(false)
 /** Bumped on every server-side change so open lists reload. */
 export const avisosVersion = ref(0)
 
-let badgeRequest
+// Taps close together (a few rows marked read in a row) share the read after them.
+const SETTLE_MS = 800
+
+// Every mark read and undo of this tab: the row and the badge change at the tap,
+// the writes reach the server one by one, and after a run of taps each open list
+// reads the stream once (that read carries the badge).
+export const avisoWrites = useTapWrites({
+  settle: settled,
+  settleMs: SETTLE_MS,
+})
+
+// Lists on screen that read the stream (the Avisos page, the open panel).
+let streamReaders = 0
+/** A list that reads the stream is on screen: its reads paint the badge. → stop() */
+export function readingStream() {
+  streamReaders++
+  let done = false
+  return () => {
+    if (done) return
+    done = true
+    streamReaders--
+  }
+}
+
+function settled() {
+  avisosVersion.value += 1
+  if (!streamReaders) refreshBadge()
+}
+
+/** The badge a stream answer carries, unless a tap's write ended after that read began. */
+export function paintBadge(result, view, from) {
+  if (!result || !avisoWrites.isFresh(from)) return
+  avisosBadge.value = {
+    count: Number(result.badge || 0),
+    // history's «capped» is about read rows, not the badge
+    capped:
+      view === 'history' ? avisosBadge.value.capped : Boolean(result.capped),
+  }
+}
+
+let badgeRequest = null
+let badgeFrom = -1
 export function refreshBadge() {
-  if (badgeRequest) return badgeRequest
-  badgeRequest = call('crm.api.avisos.get_badge')
+  const from = avisoWrites.readFrom()
+  if (badgeRequest && badgeFrom === from) return badgeRequest
+  badgeFrom = from
+  const request = call('crm.api.avisos.get_badge')
     .then((badge) => {
-      avisosBadge.value = badge || { count: 0, capped: false }
+      // a count read before a tap's write ended would undo what the tap showed
+      if (avisoWrites.isFresh(from))
+        avisosBadge.value = badge || { count: 0, capped: false }
       return avisosBadge.value
     })
     .catch(() => avisosBadge.value)
     .finally(() => {
-      badgeRequest = null
+      if (badgeRequest === request) badgeRequest = null
     })
-  return badgeRequest
+  badgeRequest = request
+  return request
 }
 
 function changed() {
@@ -219,8 +266,12 @@ let liveTimer
 export function startAvisosLive(socket) {
   if (socket && socket !== liveSocket) {
     liveSocket = socket
-    for (const event of ['notification', 'crm_notification', 'avisos_changed'])
+    for (const event of ['notification', 'crm_notification'])
       socket.on(event, changed)
+    // This tab's own mark read or undo: the read after its run covers it.
+    socket.on('avisos_changed', (payload) => {
+      if (!isOwnEcho(payload)) changed()
+    })
   }
   if (liveTimer || typeof document === 'undefined') return
   const visible = () => document.visibilityState !== 'hidden'
@@ -253,18 +304,25 @@ export function loadStream(state, start = 0) {
   })
 }
 
-export async function markRead({ keys = null, category = null, view } = {}) {
-  const result = await call('crm.api.avisos.mark_read', {
+/** `names` (a stream group's rows) lets the server update them by name instead of regrouping every unread row. */
+export function markRead({
+  keys = null,
+  names = null,
+  category = null,
+  view,
+  requestId = null,
+} = {}) {
+  return call('crm.api.avisos.mark_read', {
     keys: keys ? JSON.stringify(keys) : null,
+    names: names ? JSON.stringify(names) : null,
     category,
     view: view || 'inbox',
+    request_id: requestId,
   })
-  changed()
-  return result
 }
 
 /** Mark read on the way out of the page: a keepalive request outlives the full page load that follows, so the click does not wait for the server first. */
-export function markReadOnLeave(keys) {
+export function markReadOnLeave(keys, names = null) {
   if (typeof fetch !== 'function') return false
   const headers = {
     Accept: 'application/json',
@@ -272,25 +330,123 @@ export function markReadOnLeave(keys) {
   }
   const token = globalThis.window?.csrf_token
   if (token) headers['X-Frappe-CSRF-Token'] = token
+  const body = new URLSearchParams({
+    keys: JSON.stringify(keys),
+    view: 'inbox',
+  })
+  if (names) body.set('names', JSON.stringify(names))
   fetch('/api/method/crm.api.avisos.mark_read', {
     method: 'POST',
     headers,
-    body: new URLSearchParams({
-      keys: JSON.stringify(keys),
-      view: 'inbox',
-    }).toString(),
+    body: body.toString(),
     keepalive: true,
     credentials: 'same-origin',
   }).catch(() => {})
   return true
 }
 
-export async function undoRead(result) {
-  await call('crm.api.avisos.mark_unread', {
+export function undoRead(result, requestId = null) {
+  return call('crm.api.avisos.mark_unread', {
     native: JSON.stringify(result?.native || []),
     crm: JSON.stringify(result?.crm || []),
+    request_id: requestId,
   })
-  changed()
+}
+
+const inBadge = (group) =>
+  Boolean(group?.unread) && group.visibility === 'badge'
+function moveBadge(group, step) {
+  const badge = avisosBadge.value
+  // a capped count is a floor, not a number to step
+  if (!inBadge(group) || badge.capped) return
+  avisosBadge.value = {
+    ...badge,
+    count: Math.max(0, Number(badge.count || 0) + step),
+  }
+}
+function takeOff(group) {
+  avisoWrites.hide(group.key)
+  moveBadge(group, -1)
+}
+function putBack(group) {
+  avisoWrites.show(group.key)
+  moveBadge(group, 1)
+}
+
+/** One group read at the tap: off every list and the badge now, its write queued; a refusal puts it back. → the tap ({ group, done, result, error }) */
+function markGroupRead(group) {
+  const tap = { group, result: null, error: null, undone: false }
+  avisoWrites.pending.add(group.key)
+  takeOff(group)
+  tap.done = avisoWrites.run(async () => {
+    try {
+      tap.result = await markRead({
+        keys: [group.key],
+        names: group.names || null,
+        requestId: avisoWrites.requestId(),
+      })
+      avisoWrites.leaves(group.key)
+      return tap.result
+    } catch (error) {
+      tap.error = error
+      if (!tap.undone) putBack(group)
+      return null
+    } finally {
+      avisoWrites.pending.delete(group.key)
+    }
+  })
+  return tap
+}
+
+/** Undo a tap: the group is back (unread) at once; its write runs after the mark's. A refusal reads it again. */
+function unmarkGroup(tap) {
+  tap.undone = true
+  putBack(tap.group)
+  return avisoWrites.run(async () => {
+    // the mark ran first (same queue): nothing went through, nothing to restore
+    if (!tap.result) return true
+    try {
+      await undoRead(tap.result, avisoWrites.requestId())
+      return true
+    } catch (error) {
+      tap.undone = false
+      takeOff(tap.group)
+      avisoWrites.leaves(tap.group.key)
+      throw error
+    }
+  })
+}
+
+/** An undone group back in a list a newer read had already taken it out of, newest first like the stream. → the list itself when the group is there */
+export function withGroup(list, group) {
+  if (!Array.isArray(list) || list.some((g) => g.key === group.key)) return list
+  const at = list.findIndex((g) => String(g.latest) < String(group.latest))
+  const out = [...list]
+  out.splice(at < 0 ? out.length : at, 0, group)
+  return out
+}
+
+/** A stream answer's counts and total with an undone group counted again. */
+export function countedBack(result, group) {
+  if (!result) return result
+  const counts = { ...(result.counts || {}) }
+  if (group.unread && group.visibility !== 'off')
+    counts[group.category] = (counts[group.category] || 0) + 1
+  return { ...result, counts, total: (result.total || 0) + 1 }
+}
+
+/** A stream answer's counts and total without the groups a tap took off. */
+export function countedWithout(result, taken) {
+  if (!result || !taken.length) return result
+  const counts = { ...(result.counts || {}) }
+  for (const group of taken)
+    if (group.unread && group.visibility !== 'off' && counts[group.category])
+      counts[group.category] -= 1
+  return {
+    ...result,
+    counts,
+    total: Math.max(0, (result.total || 0) - taken.length),
+  }
 }
 
 export async function setMuted(kind, muted) {
@@ -310,10 +466,16 @@ export async function savePreferences(categories) {
   return prefs
 }
 
-/** Open / mark read / undo / mute with one status line. */
+/** Open / mark read / undo / mute with one status line. `restore(group)` puts an undone group back in the caller's list when a read after the tap already dropped it; `listKey()` names that list, so a group goes back only to the list it was taken from. */
 export function useAvisosActions(
   router,
-  { returnTo = () => '', returnLabel = '', onNavigate } = {},
+  {
+    returnTo = () => '',
+    returnLabel = '',
+    onNavigate,
+    restore = null,
+    listKey = () => '',
+  } = {},
 ) {
   const status = ref(null)
   const busy = ref(false)
@@ -334,14 +496,17 @@ export function useAvisosActions(
     const where = openTarget(group, router, returnTo(), returnLabel)
     if (where.kind === 'none') return where
     if (where.kind === 'route') {
-      if (group.unread) markRead({ keys: [group.key] }).catch(() => null)
+      if (group.unread && !avisoWrites.pending.has(group.key))
+        markGroupRead(group)
       onNavigate?.()
       await router.push(where.to)
     } else {
       // Desk and sibling apps are a full page load: the keepalive mark survives
       // it, so the page starts loading now instead of after the server answers.
-      if (group.unread && !markReadOnLeave([group.key]))
-        await markRead({ keys: [group.key] }).catch(() => null)
+      if (group.unread && !markReadOnLeave([group.key], group.names))
+        await markRead({ keys: [group.key], names: group.names }).catch(
+          () => null,
+        )
       onNavigate?.()
       globalThis.window?.location.assign(where.href)
     }
@@ -355,31 +520,62 @@ export function useAvisosActions(
       prefetchDocument(where.href)
   }
 
+  /** Read at the tap: the row leaves and «Undo» shows now; a refusal brings the row back with the reason. → the server's answer, or null */
   async function read(group) {
-    const result = await run(() => markRead({ keys: [group.key] }))
-    if (result)
-      status.value = { text: t('Aviso marked as read.'), undo: result }
+    if (!group?.key || avisoWrites.pending.has(group.key)) return null
+    const tap = markGroupRead(group)
+    tap.list = listKey()
+    status.value = { text: t('Aviso marked as read.'), undo: tap }
+    const result = await tap.done
+    if (tap.error && !tap.undone)
+      status.value = { text: errorText(tap.error), error: true }
     return result
   }
 
   async function readAll(category, view) {
+    // the list shows what it marked only with the read after it: no wait for more taps
     const result = await run(() =>
-      markRead({ category: category || 'all', view }),
+      avisoWrites.run(
+        () =>
+          markRead({
+            category: category || 'all',
+            view,
+            requestId: avisoWrites.requestId(),
+          }),
+        { settleMs: 0 },
+      ),
     )
     if (result) {
       const count = (result.native?.length || 0) + (result.crm?.length || 0)
       status.value = count
-        ? { text: t('Avisos marked as read.'), undo: result }
+        ? { text: t('Avisos marked as read.'), undo: { result } }
         : { text: t('Nothing left to mark as read.') }
     }
     return result
   }
 
   async function undo() {
-    const result = status.value?.undo
-    if (!result) return
-    if ((await run(() => undoRead(result))) !== null)
-      status.value = { text: t('Restored as unread.') }
+    const tap = status.value?.undo
+    if (!tap || tap.undone) return
+    if (!tap.group) {
+      // «Mark all as read»: the rows come back with the read after it
+      tap.undone = true
+      const done = await run(() =>
+        avisoWrites.run(() => undoRead(tap.result, avisoWrites.requestId()), {
+          settleMs: 0,
+        }),
+      )
+      if (done !== null) status.value = { text: t('Restored as unread.') }
+      else tap.undone = false
+      return
+    }
+    status.value = { text: t('Restored as unread.') }
+    if (restore && tap.list === listKey()) restore(tap.group)
+    try {
+      await unmarkGroup(tap)
+    } catch (error) {
+      status.value = { text: errorText(error), error: true, undo: tap }
+    }
   }
 
   async function mute(group, muted) {

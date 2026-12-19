@@ -442,8 +442,18 @@ def _reworded(title, group, out):
 	return title
 
 
-def _public(group, access):
+def _row_names(group):
+	"""The group's rows as mark_read takes them back: {"native": [...], "crm": [...]}."""
+	names = {"native": [], "crm": []}
+	for source, name in group["rows"]:
+		names[source].append(name)
+	return names
+
+
+def _public(group, access, names=False):
 	out = {key: value for key, value in group.items() if key not in ("rows", "raw_title")}
+	if names:
+		out["names"] = _row_names(group)
 	out["latest"] = str(group["latest"])
 	out["from_name"] = _actor_name(group)
 	out["target"] = resolve.target(group, access)
@@ -493,7 +503,10 @@ def stream(view="inbox", category="all", q="", start=0, limit=PAGE, actionable=F
 		if _in_view(g, view) and _matches(g, category, q) and not (actionable and g["category"] == "system")
 	]
 	access = resolve.Access()
-	page = [_public(group, access) for group in visible[start : start + limit]]
+	# Each unread group carries its rows, so marking it read updates them by name. A capped
+	# scan may have left some of a group's rows out: those groups go by key.
+	names = view != "history" and not capped
+	page = [_public(group, access, names) for group in visible[start : start + limit]]
 	muted = [
 		{"kind": key, "category": kinds.key_category(key), "label": _muted_label(key)}
 		for key in prefs["muted"]
@@ -534,7 +547,7 @@ def _locked(fetch):
 		raise
 
 
-def _set_read(rows, value):
+def _set_read(rows, value, request_id=None):
 	user = frappe.session.user
 	native = [name for source, name in rows if source == "native"]
 	crm = [name for source, name in rows if source == "crm"]
@@ -555,42 +568,67 @@ def _set_read(rows, value):
 			.where(note.name.isin(crm))
 		).run()
 	if native or crm:
-		frappe.publish_realtime("avisos_changed", {}, user=user, after_commit=True)
+		# The writer's own tab knows the request id and skips this echo; its other tabs reload.
+		payload = {"request_id": str(request_id)[:64]} if request_id else {}
+		frappe.publish_realtime("avisos_changed", payload, user=user, after_commit=True)
 	return {"native": native, "crm": crm}
 
 
-def mark_read(keys=None, category=None, view="inbox"):
-	"""Mark the caller's unread rows of the given groups (or of a whole category) read."""
+def _names(value):
+	return [str(name) for name in (value or []) if name][:5000]
+
+
+def _own_rows(user, read, native, crm):
+	"""The caller's rows among these names whose read flag is ``read`` now: by name, with no scan or lock."""
+	rows = []
+	if native:
+		log = frappe.qb.DocType("Notification Log")
+		found = (
+			frappe.qb.from_(log)
+			.select(log.name)
+			.where(log.for_user == user)
+			.where(log.read == (1 if read else 0))
+			.where(log.name.isin(native))
+		).run(pluck=True)
+		rows.extend(("native", name) for name in found)
+	if crm:
+		# CRM rows keep the stream's read scope (a WhatsApp notice the reader may no longer open).
+		rows.extend(("crm", row["name"]) for row in _crm_rows(user, read, limit=5000, names=crm)[0])
+	return rows
+
+
+def mark_read(keys=None, category=None, view="inbox", names=None, request_id=None):
+	"""Mark the caller's unread rows of the given groups (or of a whole category) read; ``names`` (the groups' rows from the stream) skips the regrouping."""
 	user = _user()
 	keys = [str(key) for key in (keys or []) if key][:200]
-	if not keys and category is None:
-		frappe.throw(_("Choose which avisos to mark as read."), frappe.ValidationError)
-	prefs = get_prefs(user)
-	rows = _locked(
-		lambda: _native_rows(user, False, lock=True, limit=5000)[0]
-		+ _crm_rows(user, False, lock=True, limit=5000)[0]
-	)
-	chosen = []
 	wanted = set(keys)
-	for group in group_rows(rows, prefs):
-		if wanted:
-			if group["key"] not in wanted:
+	if isinstance(names, dict):
+		chosen = _locked(
+			lambda: _own_rows(user, False, _names(names.get("native")), _names(names.get("crm")))
+		)
+	else:
+		if not keys and category is None:
+			frappe.throw(_("Choose which avisos to mark as read."), frappe.ValidationError)
+		prefs = get_prefs(user)
+		rows = _locked(
+			lambda: _native_rows(user, False, lock=True, limit=5000)[0]
+			+ _crm_rows(user, False, lock=True, limit=5000)[0]
+		)
+		chosen = []
+		for group in group_rows(rows, prefs):
+			if wanted:
+				if group["key"] not in wanted:
+					continue
+			elif not (_in_view(group, view) and _matches(group, category, "")):
 				continue
-		elif not (_in_view(group, view) and _matches(group, category, "")):
-			continue
-		chosen.extend(group["rows"])
-	result = _set_read(chosen, 1)
+			chosen.extend(group["rows"])
+	result = _locked(lambda: _set_read(chosen, 1, request_id))
 	result["groups"] = len(wanted) if wanted else None
 	return result
 
 
-def mark_unread(native=None, crm=None):
+def mark_unread(native=None, crm=None, request_id=None):
 	"""Undo: only the caller's rows, only those currently read."""
 	user = _user()
-	native = [str(name) for name in (native or [])][:5000]
-	crm = [str(name) for name in (crm or [])][:5000]
-	rows = _locked(
-		lambda: _native_rows(user, True, lock=True, limit=5000, names=native)[0]
-		+ (_crm_rows(user, True, lock=True, limit=5000, names=crm)[0] if crm else [])
-	)
-	return _set_read([(row["source"], row["name"]) for row in rows], 0)
+	rows = _locked(lambda: _own_rows(user, True, _names(native), _names(crm)))
+	return _locked(lambda: _set_read(rows, 0, request_id))

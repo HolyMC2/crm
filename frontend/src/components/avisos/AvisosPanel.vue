@@ -18,7 +18,7 @@
         <header class="flex items-center gap-1 px-4 pb-2 pt-3">
           <h2 class="flex-1 text-lg font-semibold">{{ __('Avisos') }}</h2>
           <Button
-            v-if="data?.groups?.length"
+            v-if="shown.length"
             variant="ghost"
             :icon="LucideCircleCheckBig"
             class="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8"
@@ -92,9 +92,9 @@
           </div>
           <template v-else>
             <AvisosList
-              v-if="data?.groups?.length"
+              v-if="shown.length"
               compact
-              :groups="data.groups"
+              :groups="shown"
               :label="__('Avisos')"
               @open="openGroup"
               @warm="actions.warm"
@@ -116,7 +116,7 @@
             >
               <Button
                 variant="ghost"
-                :label="__('See all {0} avisos', [data.total])"
+                :label="__('See all {0} avisos', [listed.total])"
                 @click="seeAll"
               />
             </p>
@@ -136,14 +136,27 @@
   </Teleport>
 </template>
 <script setup>
-import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onBeforeUnmount,
+  ref,
+  watch,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
+  avisoWrites,
   avisosVersion,
   categoryMeta,
+  countedBack,
+  countedWithout,
   errorText,
   loadStream,
+  paintBadge,
+  readingStream,
   useAvisosActions,
+  withGroup,
 } from '@/composables/useAvisos'
 import { useShellLayer } from '@/composables/shellKeyboard'
 import LucideCircleCheckBig from '~icons/lucide/circle-check-big'
@@ -164,14 +177,37 @@ const category = ref('all')
 const data = ref(null)
 const loading = ref(false)
 const loadError = ref('')
+// The write generation and the chip the rows on screen were read at (see Avisos.vue).
+const shownFrom = ref(-1)
+const shownCategory = ref('')
+const shown = computed(() =>
+  (data.value?.groups || []).filter(
+    (g) => !avisoWrites.isHidden(g.key, shownFrom.value),
+  ),
+)
+const listed = computed(() =>
+  countedWithout(
+    data.value,
+    (data.value?.groups || []).filter((g) =>
+      avisoWrites.isHidden(g.key, shownFrom.value),
+    ),
+  ),
+)
 
 const actions = useAvisosActions(router, {
   returnTo: () => '/crm' + route.fullPath,
   onNavigate: () => close(),
+  listKey: () => category.value,
+  restore(group) {
+    if (!data.value) return
+    const back = withGroup(data.value.groups, group)
+    if (back !== data.value.groups)
+      data.value = { ...countedBack(data.value, group), groups: back }
+  },
 })
 
 const chips = computed(() => {
-  const counts = data.value?.counts || {}
+  const counts = listed.value?.counts || {}
   const label = (text, count) => (count ? `${text} · ${count}` : text)
   return [
     { value: 'all', label: __('All') },
@@ -185,15 +221,28 @@ const chips = computed(() => {
 let sequence = 0
 async function load() {
   const mine = ++sequence
+  const from = avisoWrites.readFrom()
+  const chip = category.value
   loading.value = true
   loadError.value = ''
   try {
     const result = await loadStream({
       view: 'inbox',
-      category: category.value,
+      category: chip,
       q: '',
     })
-    if (mine === sequence) data.value = result
+    if (mine !== sequence) return
+    // read before a tap's write ended, over the same chip: the read after the run paints
+    if (
+      data.value &&
+      chip === shownCategory.value &&
+      !avisoWrites.isFresh(from)
+    )
+      return
+    data.value = result
+    shownFrom.value = from
+    shownCategory.value = chip
+    paintBadge(result, 'inbox', from)
   } catch (error) {
     if (mine === sequence) loadError.value = errorText(error)
   } finally {
@@ -238,7 +287,11 @@ function seeAll(query = {}) {
   })
 }
 
+// While open, the panel's reads carry the badge.
+let stopReading = null
 watch(open, async (value) => {
+  stopReading?.()
+  stopReading = value ? readingStream() : null
   if (!value) {
     const focused = document.activeElement
     if (
@@ -259,6 +312,7 @@ watch(open, async (value) => {
   await nextTick()
   panel.value?.focus()
 })
+onBeforeUnmount(() => stopReading?.())
 watch(category, () => open.value && load())
 watch(avisosVersion, () => open.value && load())
 watch(

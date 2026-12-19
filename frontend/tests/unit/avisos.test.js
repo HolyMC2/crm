@@ -365,6 +365,266 @@ describe('avisos', async () => {
       vi.unstubAllGlobals()
     })
   })
+
+  describe('Tap writes (useTapWrites)', async () => {
+    const { useTapWrites, newRequestId, isOwnEcho } = await import(
+      '@/composables/useTapWrites'
+    )
+    const gate = () => {
+      let open
+      const promise = new Promise((resolve) => (open = resolve))
+      return { promise, open }
+    }
+
+    it('runs writes one by one and reads once after the run', async () => {
+      vi.useFakeTimers()
+      const settle = vi.fn()
+      const writes = useTapWrites({ settle, settleMs: 500 })
+      const order = []
+      const first = gate()
+      const a = writes.run(async () => {
+        order.push('a start')
+        await first.promise
+        order.push('a end')
+      })
+      const b = writes.run(async () => order.push('b'))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(order).toEqual(['a start'])
+      first.open()
+      await Promise.all([a, b])
+      expect(order).toEqual(['a start', 'a end', 'b'])
+      expect(settle).not.toHaveBeenCalled()
+      // a tap inside the wait starts it again: the run shares one read
+      await vi.advanceTimersByTimeAsync(300)
+      await writes.run(async () => {})
+      await vi.advanceTimersByTimeAsync(300)
+      expect(settle).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(200)
+      expect(settle).toHaveBeenCalledTimes(1)
+      // a write that asks for its read sooner gets it
+      await writes.run(async () => {}, { settleMs: 0 })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(settle).toHaveBeenCalledTimes(2)
+      vi.useRealTimers()
+    })
+
+    it('drops a read that started before a write ended, or while one ran', async () => {
+      const writes = useTapWrites()
+      const before = writes.readFrom()
+      expect(writes.isFresh(before)).toBe(true)
+      const held = gate()
+      const run = writes.run(() => held.promise)
+      expect(writes.isFresh(before)).toBe(false) // a write is on its way
+      const during = writes.readFrom()
+      held.open()
+      await run
+      expect(writes.isFresh(before)).toBe(false)
+      expect(writes.isFresh(during)).toBe(false)
+      expect(writes.isFresh(writes.readFrom())).toBe(true)
+    })
+
+    it('keeps a taken key off a list read before its write ended', async () => {
+      const writes = useTapWrites()
+      const old = writes.readFrom()
+      writes.hide('k')
+      expect(writes.isHidden('k', old)).toBe(true)
+      await writes.run(async () => writes.leaves('k'))
+      const after = writes.readFrom()
+      expect(writes.isHidden('k', old)).toBe(true)
+      // a read after the write lacks it already: nothing to hide
+      expect(writes.isHidden('k', after)).toBe(false)
+      writes.hide('j')
+      writes.show('j')
+      expect(writes.isHidden('j', old)).toBe(false)
+      writes.release(after)
+      expect(writes.hidden.has('k')).toBe(false)
+    })
+
+    it("skips this tab's own realtime echo once and no one else's", () => {
+      const id = newRequestId()
+      expect(isOwnEcho({ request_id: id })).toBe(true)
+      expect(isOwnEcho({ request_id: id })).toBe(false)
+      expect(isOwnEcho({ request_id: 'another-tab' })).toBe(false)
+      expect(isOwnEcho({})).toBe(false)
+      expect(isOwnEcho(undefined)).toBe(false)
+    })
+  })
+
+  describe('Avisos mark read at the tap', async () => {
+    const frappeUi = await import('frappe-ui')
+    const {
+      avisoWrites,
+      avisosBadge,
+      avisosVersion,
+      readingStream,
+      startAvisosLive,
+      withGroup,
+    } = await import('@/composables/useAvisos')
+    const answers = {}
+    const sent = []
+    const held = {}
+    beforeEach(() => {
+      sent.length = 0
+      frappeUi.call.mockReset()
+      frappeUi.call.mockImplementation((method, args) => {
+        sent.push({ method, args })
+        if (held[method]) return held[method].promise
+        const answer = answers[method]
+        return answer instanceof Error
+          ? Promise.reject(answer)
+          : Promise.resolve(answer)
+      })
+      for (const key of Object.keys(held)) delete held[key]
+      for (const key of Object.keys(answers)) delete answers[key]
+      avisosBadge.value = { count: 3, capped: false }
+    })
+    const hold = (method) => {
+      let open, fail
+      const promise = new Promise((resolve, reject) => {
+        open = resolve
+        fail = reject
+      })
+      held[method] = { promise, open, fail }
+      return held[method]
+    }
+    const group = (key, extra = {}) => ({
+      key,
+      unread: 1,
+      visibility: 'badge',
+      category: 'alerts',
+      latest: '2026-12-18 10:00:00',
+      names: { native: [`${key}-1`, `${key}-2`], crm: [] },
+      ...extra,
+    })
+    const methods = () => sent.map((c) => c.method.split('.').pop())
+
+    it('takes the row and the badge down and offers Undo before the server answers', async () => {
+      vi.useFakeTimers()
+      const stop = readingStream()
+      const write = hold('crm.api.avisos.mark_read')
+      const actions = useAvisosActions(router)
+      const from = avisoWrites.readFrom()
+      const version = avisosVersion.value
+      const g = group('tap-1')
+      const done = actions.read(g)
+      expect(avisoWrites.isHidden('tap-1', from)).toBe(true)
+      expect(avisosBadge.value.count).toBe(2)
+      expect(actions.status.value.text).toBe('Aviso marked as read.')
+      expect(actions.status.value.undo).toBeTruthy()
+      await vi.advanceTimersByTimeAsync(0)
+      // the group's rows go by name, with this tab's request id
+      expect(methods()).toEqual(['mark_read'])
+      expect(JSON.parse(sent[0].args.names)).toEqual(g.names)
+      expect(sent[0].args.request_id).toBeTruthy()
+      write.open({ native: g.names.native, crm: [] })
+      await done
+      // no read of its own: one quiet read after the run, and no badge call
+      // while a list that reads the stream is on screen
+      expect(methods()).toEqual(['mark_read'])
+      await vi.advanceTimersByTimeAsync(800)
+      expect(avisosVersion.value).toBe(version + 1)
+      expect(methods()).toEqual(['mark_read'])
+      expect(avisoWrites.isHidden('tap-1', from)).toBe(true)
+      expect(avisoWrites.isHidden('tap-1', avisoWrites.readFrom())).toBe(false)
+      stop()
+      vi.useRealTimers()
+    })
+
+    it('brings the row and the badge back with the reason when the server refuses', async () => {
+      answers['crm.api.avisos.mark_read'] = Object.assign(new Error('x'), {
+        messages: ['No se pudo marcar.'],
+      })
+      const actions = useAvisosActions(router)
+      const from = avisoWrites.readFrom()
+      const result = await actions.read(group('tap-2'))
+      expect(result).toBeNull()
+      expect(avisoWrites.isHidden('tap-2', from)).toBe(false)
+      expect(avisosBadge.value.count).toBe(3)
+      expect(actions.status.value).toEqual({
+        text: 'No se pudo marcar.',
+        error: true,
+      })
+    })
+
+    it('undoes at once and sends the undo after the mark, with what it marked', async () => {
+      const write = hold('crm.api.avisos.mark_read')
+      answers['crm.api.avisos.mark_unread'] = { native: ['tap-3-1'], crm: [] }
+      const actions = useAvisosActions(router)
+      const from = avisoWrites.readFrom()
+      const read = actions.read(group('tap-3'))
+      const undo = actions.undo()
+      expect(avisoWrites.isHidden('tap-3', from)).toBe(false)
+      expect(avisosBadge.value.count).toBe(3)
+      expect(actions.status.value.text).toBe('Restored as unread.')
+      write.open({ native: ['tap-3-1'], crm: [] })
+      await Promise.all([read, undo])
+      expect(methods()).toEqual(['mark_read', 'mark_unread'])
+      expect(JSON.parse(sent[1].args.native)).toEqual(['tap-3-1'])
+      expect(avisoWrites.isHidden('tap-3', from)).toBe(false)
+      expect(actions.status.value.text).toBe('Restored as unread.')
+    })
+
+    it('puts an undone row back only in the list it was taken from', async () => {
+      answers['crm.api.avisos.mark_read'] = { native: ['tap-4-1'], crm: [] }
+      answers['crm.api.avisos.mark_unread'] = { native: ['tap-4-1'], crm: [] }
+      const restore = vi.fn()
+      let list = 'alerts'
+      const actions = useAvisosActions(router, {
+        restore,
+        listKey: () => list,
+      })
+      const g = group('tap-4')
+      await actions.read(g)
+      await actions.undo()
+      expect(restore).toHaveBeenCalledWith(g)
+      restore.mockClear()
+      await actions.read(g)
+      list = 'direct'
+      await actions.undo()
+      expect(restore).not.toHaveBeenCalled()
+      const newer = { key: 'n', latest: '2026-12-18 11:00:00' }
+      const older = { key: 'o', latest: '2026-12-18 09:00:00' }
+      expect(withGroup([newer, older], g).map((x) => x.key)).toEqual([
+        'n',
+        'tap-4',
+        'o',
+      ])
+      const same = [newer, g]
+      expect(withGroup(same, g)).toBe(same)
+    })
+
+    it('takes the row down again with the reason when the undo is refused', async () => {
+      answers['crm.api.avisos.mark_read'] = { native: ['tap-5-1'], crm: [] }
+      answers['crm.api.avisos.mark_unread'] = Object.assign(new Error('x'), {
+        messages: ['Sin conexión.'],
+      })
+      const actions = useAvisosActions(router)
+      const from = avisoWrites.readFrom()
+      await actions.read(group('tap-5'))
+      await actions.undo()
+      expect(avisoWrites.isHidden('tap-5', from)).toBe(true)
+      expect(avisosBadge.value.count).toBe(2)
+      expect(actions.status.value.text).toBe('Sin conexión.')
+      expect(actions.status.value.error).toBe(true)
+      expect(actions.status.value.undo).toBeTruthy()
+    })
+
+    it("ignores its own write's realtime echo and reloads for anyone else's", async () => {
+      const handlers = {}
+      startAvisosLive({ on: (event, fn) => (handlers[event] = fn) })
+      answers['crm.api.avisos.mark_read'] = { native: ['tap-6-1'], crm: [] }
+      answers['crm.api.avisos.get_badge'] = { count: 2, capped: false }
+      const actions = useAvisosActions(router)
+      await actions.read(group('tap-6'))
+      const own = sent.find((c) => c.method.endsWith('mark_read')).args
+        .request_id
+      const version = avisosVersion.value
+      handlers.avisos_changed({ request_id: own })
+      expect(avisosVersion.value).toBe(version)
+      handlers.avisos_changed({})
+      expect(avisosVersion.value).toBe(version + 1)
+    })
+  })
 })
 
 describe('avisosEquipo', () => {

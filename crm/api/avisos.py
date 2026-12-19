@@ -28,6 +28,12 @@ def _list(value) -> list:
 	return value if isinstance(value, list) else []
 
 
+def _dict(value) -> dict | None:
+	if isinstance(value, str):
+		value = json.loads(value) if value else None
+	return value if isinstance(value, dict) else None
+
+
 @frappe.whitelist()
 def get_capabilities() -> dict:
 	"""Avisos capability and badge for the shell; each endpoint re-checks."""
@@ -54,15 +60,25 @@ def get_badge() -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def mark_read(keys: str | list | None = None, category: str | None = None, view: str = "inbox") -> dict:
+def mark_read(
+	keys: str | list | None = None,
+	category: str | None = None,
+	view: str = "inbox",
+	names: str | dict | None = None,
+	request_id: str | None = None,
+) -> dict:
 	_require()
-	return avisos.mark_read(keys=_list(keys), category=category, view=view)
+	return avisos.mark_read(
+		keys=_list(keys), category=category, view=view, names=_dict(names), request_id=request_id
+	)
 
 
 @frappe.whitelist(methods=["POST"])
-def mark_unread(native: str | list | None = None, crm: str | list | None = None) -> dict:
+def mark_unread(
+	native: str | list | None = None, crm: str | list | None = None, request_id: str | None = None
+) -> dict:
 	_require()
-	return avisos.mark_unread(native=_list(native), crm=_list(crm))
+	return avisos.mark_unread(native=_list(native), crm=_list(crm), request_id=request_id)
 
 
 @frappe.whitelist(methods=["POST"])

@@ -147,9 +147,9 @@
         <p class="text-sm text-ink-gray-7">{{ loadError }}</p>
         <Button :label="__('Retry')" @click="load()" />
       </div>
-      <template v-else-if="groups.length">
+      <template v-else-if="shown.length">
         <AvisosList
-          :groups="groups"
+          :groups="shown"
           :label="heading"
           @open="actions.open"
           @warm="actions.warm"
@@ -180,7 +180,14 @@
   </ModuleLayout>
 </template>
 <script setup>
-import { computed, getCurrentInstance, onMounted, ref, watch } from 'vue'
+import {
+  computed,
+  getCurrentInstance,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Dropdown } from 'frappe-ui'
 import { useDebounceFn } from '@vueuse/core'
@@ -192,16 +199,22 @@ import { isMobile as phone } from '@/composables/breakpoint'
 import { useListKeys } from '@/composables/pageKeys'
 import {
   activeEntry,
+  avisoWrites,
   avisosQuery,
   avisosState,
   avisosVersion,
   categoryMeta,
+  countedBack,
+  countedWithout,
   entryState,
   errorText,
   listEntries,
   loadStream,
+  paintBadge,
+  readingStream,
   startAvisosLive,
   useAvisosActions,
+  withGroup,
 } from '@/composables/useAvisos'
 import { createListCache } from '@/utils/listCache'
 import { errorKind } from '@/utils/contactos'
@@ -225,11 +238,32 @@ const prefsOpen = ref(false)
 // Keyboard standard: search, j/k avisos, Enter opens where it is settled.
 useListKeys({ page: 'avisos', search: true, rows: true, open: true })
 
+// The write generation the rows on screen were read at: a group a tap took off
+// stays off until a read that started after its write ended.
+const shownFrom = ref(-1)
+// Which list (view, category, search) those rows are.
+const shownList = ref('')
+const listOf = (s) => JSON.stringify([s.view, s.category, s.q])
+const shown = computed(() =>
+  groups.value.filter((g) => !avisoWrites.isHidden(g.key, shownFrom.value)),
+)
+const taken = computed(() =>
+  groups.value.filter((g) => avisoWrites.isHidden(g.key, shownFrom.value)),
+)
+const listed = computed(() => countedWithout(data.value, taken.value))
+
 const actions = useAvisosActions(router, {
   returnTo: () => '/crm' + route.fullPath,
+  listKey: () => listOf(state.value),
+  restore(group) {
+    const back = withGroup(groups.value, group)
+    if (back === groups.value) return
+    groups.value = back
+    data.value = countedBack(data.value, group)
+  },
 })
 
-const entries = computed(() => listEntries(data.value?.counts))
+const entries = computed(() => listEntries(listed.value?.counts))
 // The bar's scope sheet lists the same entries as the desktop sidebar, without icons.
 const scopeEntries = computed(() =>
   entries.value.map((e) => ({ value: e.value, label: e.label })),
@@ -259,9 +293,9 @@ const subtitle = computed(() => {
     return __('Avisos you read in the last 30 days.')
   if (state.value.view === 'muted')
     return __('Hidden from the bell. Unmute a kind to see it again.')
-  return data.value.total
+  return listed.value.total
     ? __('{0} to review. Identical avisos are grouped, newest first.', [
-        data.value.total,
+        listed.value.total,
       ])
     : __('Nothing waiting for you.')
 })
@@ -291,6 +325,8 @@ function paintCached() {
   listCache.paint((result) => {
     data.value = result
     groups.value = result.groups || []
+    shownFrom.value = -1
+    shownList.value = listOf(state.value)
   })
 }
 
@@ -298,15 +334,27 @@ let sequence = 0
 async function load(start = 0) {
   const mine = ++sequence
   const listAt = start ? null : listCache.key()
+  const from = avisoWrites.readFrom()
+  const view = state.value.view
+  const list = listOf(state.value)
   loading.value = true
   loadError.value = ''
   try {
     const result = await loadStream(state.value, start)
     if (mine !== sequence) return
+    // A tap's write ended (or started) after this read began: over the same
+    // list it would paint an undone row away; the read after the run paints.
+    if (!start && list === shownList.value && !avisoWrites.isFresh(from)) return
     guard.value = ''
     data.value = result
-    groups.value = start ? [...groups.value, ...result.groups] : result.groups
-    if (!start) listCache.save(listAt, result)
+    if (start) groups.value = [...groups.value, ...result.groups]
+    else {
+      groups.value = result.groups
+      shownFrom.value = from
+      shownList.value = list
+      listCache.save(listAt, result)
+    }
+    paintBadge(result, view, from)
   } catch (error) {
     if (mine !== sequence) return
     if (errorKind(error) === 'permission') guard.value = errorText(error)
@@ -333,6 +381,9 @@ watch(
   },
 )
 watch(avisosVersion, () => load())
+
+// This page's reads carry the badge: the read after a run of taps is the only one.
+onBeforeUnmount(readingStream())
 
 onMounted(() => {
   startAvisosLive(socket)

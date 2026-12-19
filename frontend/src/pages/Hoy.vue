@@ -712,7 +712,7 @@
           class="lg:col-start-1 lg:row-start-3"
           :title="__('Avisos that need you')"
           icon="lucide-bell"
-          :count="avisos?.total ? String(avisos.total) : ''"
+          :count="avisosShown.total ? String(avisosShown.total) : ''"
           :more="
             avisos?.available ? { label: __('See all'), to: '/avisos' } : null
           "
@@ -723,7 +723,7 @@
           @retry="refresh()"
         >
           <AvisosList
-            :groups="avisos?.groups || []"
+            :groups="avisosShown.groups"
             :label="__('Avisos that need you')"
             compact
             @open="openAviso"
@@ -934,9 +934,12 @@ import {
 } from '@/composables/useHoy'
 import { usePullRefresh } from '@/composables/usePullRefresh'
 import {
+  avisoWrites,
   avisosVersion,
+  countedBack,
   startAvisosLive,
   useAvisosActions,
+  withGroup,
 } from '@/composables/useAvisos'
 import {
   pendienteError,
@@ -975,6 +978,17 @@ const scroller = ref(null)
 const pendientes = computed(() => data.value?.pendientes)
 const agenda = computed(() => data.value?.agenda)
 const avisos = computed(() => data.value?.avisos)
+// The aviso write generation Hoy's answer was read at: an aviso a tap marked
+// read stays off until an answer read after its write ended.
+const avisosFrom = ref(-1)
+const avisosShown = computed(() => {
+  const groups = avisos.value?.groups || []
+  const shown = groups.filter(
+    (g) => !avisoWrites.isHidden(g.key, avisosFrom.value),
+  )
+  const total = (avisos.value?.total || 0) - (groups.length - shown.length)
+  return { groups: shown, total: Math.max(0, total) }
+})
 const today = computed(() => data.value?.today || '')
 const timeZone = computed(
   () => data.value?.time_zone || globalThis.window?.timezone?.system,
@@ -1306,7 +1320,10 @@ async function refresh({ quiet = false, fresh = true } = {}) {
   // A return visit paints its last answer at once; the read below replaces it.
   if (!data.value && !fresh) {
     const saved = readCachedHoy(currentScope())
-    if (saved) showAnswer(saved)
+    if (saved) {
+      showAnswer(saved)
+      avisosFrom.value = -1
+    }
   }
   if (!data.value || data.value?.ventas?.held || data.value?.credito?.held)
     fetchEarlySales(request)
@@ -1316,12 +1333,14 @@ async function refresh({ quiet = false, fresh = true } = {}) {
   const slowTimer = setTimeout(() => {
     if (request === sequence) slow.value = true
   }, 8000)
+  const avisosAt = avisoWrites.readFrom()
   try {
     const answer = await loadHoy({ fresh })
     if (request !== sequence) return
     salesRequest++
     writeCachedHoy(currentScope(), answer)
     showAnswer(answer)
+    avisosFrom.value = avisosAt
   } catch (error) {
     if (request !== sequence) return
     const reason =
@@ -1586,21 +1605,30 @@ async function sourceLater(card, row) {
   }
 }
 
+// A tap answers at once; Hoy reads again with the read after the run of taps
+// (avisosVersion), not after each write.
 const avisoActions = useAvisosActions(router, {
   returnTo: () => HOY_HOME,
   returnLabel: 'Hoy',
+  restore(group) {
+    const section = data.value?.avisos
+    if (!section?.groups) return
+    const back = withGroup(section.groups, group)
+    if (back === section.groups) return
+    const { total } = countedBack(section, group)
+    data.value = { ...data.value, avisos: { ...section, groups: back, total } }
+  },
 })
 async function openAviso(group) {
   await avisoActions.open(group)
 }
-async function readAviso(group) {
-  if (await avisoActions.read(group)) refresh({ quiet: true })
+function readAviso(group) {
+  return avisoActions.read(group)
 }
 async function muteAviso(group, muted) {
   if (await avisoActions.mute(group, muted)) refresh({ quiet: true })
 }
-async function undoAviso() {
-  await avisoActions.undo()
-  refresh({ quiet: true })
+function undoAviso() {
+  return avisoActions.undo()
 }
 </script>

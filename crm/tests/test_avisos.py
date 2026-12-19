@@ -1,5 +1,6 @@
 """Avisos stream: own rows only, grouping, mark/undo, mute, targets and the gate."""
 
+import json
 from unittest import TestCase
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
@@ -171,6 +172,55 @@ class TestAvisos(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("Notification Log", a, "read"), 0)
 		# A forged key matches nothing.
 		self.assertEqual(api.mark_read(keys=["direct|native|Mention|User|x"])["native"], [])
+
+	def test_marking_by_the_streams_row_names_writes_only_those_without_a_scan(self):
+		a = log(ANA, "POS sale did not post: S-1", doctype="ToDo", docname=self.todo.name)
+		b = log(ANA, "POS sale did not post: S-1", doctype="ToDo", docname=self.todo.name)
+		other = log(ANA, "Otro aviso", "Mention")
+		theirs = log(BETO, "Para Beto", doctype="ToDo", docname=self.private.name)
+		frappe.set_user(ANA)
+		group = self.group(api.get_stream(), "alerts")[0]
+		self.assertEqual(sorted(group["names"]["native"]), sorted([a, b]))
+		self.assertEqual(group["names"]["crm"], [])
+		# A forged name of someone else's row is not written.
+		names = {"native": [*group["names"]["native"], theirs], "crm": []}
+		queries = []
+		sql = frappe.db.sql
+
+		def counted(query, *args, **kwargs):
+			queries.append(str(query))
+			return sql(query, *args, **kwargs)
+
+		with patch.object(frappe.db, "sql", counted), patch("frappe.publish_realtime") as published:
+			result = api.mark_read(
+				keys=json.dumps([group["key"]]), names=json.dumps(names), request_id="tap-1"
+			)
+		self.assertEqual(sorted(result["native"]), sorted([a, b]))
+		self.assertEqual(frappe.db.get_value("Notification Log", other, "read"), 0)
+		self.assertEqual(frappe.db.get_value("Notification Log", theirs, "read"), 0)
+		# By name: no scan of every unread row and no lock, whatever the reader has waiting.
+		self.assertLessEqual(len(queries), 6, queries)
+		self.assertFalse([q for q in queries if "for update" in q.lower()])
+		# The writer's tab skips its own echo by this id.
+		published.assert_called_once_with(
+			"avisos_changed", {"request_id": "tap-1"}, user=ANA, after_commit=True
+		)
+		self.assertEqual(api.mark_read(names={"native": [a, b], "crm": []})["native"], [])
+		api.mark_unread(native=result["native"], crm=result["crm"], request_id="tap-2")
+		self.assertEqual(frappe.db.get_value("Notification Log", a, "read"), 0)
+		self.assertEqual(frappe.db.get_value("Notification Log", b, "read"), 0)
+
+	def test_a_capped_scan_or_history_sends_no_row_names(self):
+		for index in range(3):
+			log(ANA, f"Stock Balance report {index} is ready", doctype="ToDo", docname=self.todo.name)
+		frappe.set_user(ANA)
+		with patch.object(stream, "SCAN_LIMIT", 2):
+			data = api.get_stream()
+		self.assertTrue(data["capped"])
+		self.assertTrue(data["groups"])
+		self.assertFalse([g for g in data["groups"] if "names" in g])
+		api.mark_read(category="all")
+		self.assertFalse([g for g in api.get_stream(view="history")["groups"] if "names" in g])
 
 	def test_mute_moves_a_kind_out_of_the_inbox_and_badge(self):
 		log(ANA, "Stock Balance report is ready", doctype="ToDo", docname=self.todo.name)
