@@ -2,14 +2,15 @@
   <!-- Mounts the sheet of the step a page asked for (steps.js); each sheet
        loads on its first open. The bank's steps are the trip card in a sheet.
        With the page's `take` (useCustodySteps), a step that answers at the tap
-       closes its sheet at once; a refused one comes back as `step.kept`. -->
+       closes its sheet at once; a refused one comes back as `step.kept`. A
+       sheet still sliding out closes nothing: the page may show another. -->
   <ConteoSheet
     v-if="used.conteo"
     v-bind="conteo?.props || {}"
     :kept="conteo?.kept || null"
     :open="!!step && step.sheet === 'conteo'"
     :submit="(v) => send(conteo, v)"
-    @update:open="(v) => !v && $emit('close')"
+    @update:open="(v) => !v && conteo === step && $emit('close')"
     @done="done"
   />
   <PasoSheet
@@ -18,7 +19,7 @@
     :kept="paso?.kept || null"
     :open="!!step && step.sheet === 'paso'"
     :submit="(v) => send(paso, v)"
-    @update:open="(v) => !v && $emit('close')"
+    @update:open="(v) => !v && paso === step && $emit('close')"
     @done="done"
   />
   <BottomSheet
@@ -27,7 +28,7 @@
     :title="viaje.props.stage === 'salir' ? 'Al banco' : 'Ficha del banco'"
     :subtitle="viaje.props.safe?.title || ''"
     data-viaje-hoja
-    @update:open="(v) => !v && $emit('close')"
+    @update:open="(v) => !v && viaje === step && $emit('close')"
   >
     <ViajeCard
       :key="viajeKey"
@@ -87,8 +88,9 @@ function done(result) {
 }
 // The card in the sheet says what the worker chose; the step sends it.
 async function viajeConfirm(values) {
-  const result = await send(viaje.value, values)
+  const step = viaje.value
+  const result = await send(step, values)
   done(result)
-  emit('close')
+  if (step === props.step) emit('close')
 }
 </script>

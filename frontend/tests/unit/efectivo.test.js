@@ -7,9 +7,13 @@ import {
   it,
   vi,
 } from 'vitest'
-import { createApp, h, nextTick, ref } from 'vue'
+import { toast } from 'frappe-ui'
+import { createApp, h, nextTick, ref, shallowReactive } from 'vue'
 import CajaFuerteSheet from '@/components/efectivo/CajaFuerteSheet.vue'
 import CashMap from '@/components/efectivo/CashMap.vue'
+import ConteoSheet from '@/components/efectivo/ConteoSheet.vue'
+import PasoSheet from '@/components/efectivo/PasoSheet.vue'
+import StepHost from '@/components/efectivo/StepHost.vue'
 import { cashMap } from '@/components/efectivo/efectivo'
 import * as home from '@/components/efectivo/home'
 import ViajeCard from '@/components/efectivo/ViajeCard.vue'
@@ -22,7 +26,9 @@ import {
   confirmDeposit,
   dispatchBags,
   returnFromBank,
+  sealBag,
   tripStep,
+  unpackBag,
 } from '@/components/efectivo/steps'
 import {
   coveredText,
@@ -2374,6 +2380,113 @@ describe('efectivoPagina', () => {
       openSheet().querySelector('[data-efectivo-confirm]').click()
       await vi.waitFor(() => expect(held).toHaveLength(5))
       expect(payload(4).request_id).toBe(payload(0).request_id)
+    })
+
+    it('a seal still unanswered when the worker opens a bag is asked again from that page, never shown as «No se guardó»', async () => {
+      const lost = () =>
+        Object.assign(new Error('Failed to fetch'), { status: 0 })
+      toast.error.mockClear()
+      await mount(Efectivo)
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        await sealOne('S-0100')
+        held[0].reject(lost())
+        await vi.advanceTimersByTimeAsync(10)
+        // the worker taps a bag while the resends go
+        app.unmount()
+        root.remove()
+        await mount(EfectivoBolsa, { name: 'BAG-1' })
+        const reads = state4.call.mock.calls.length
+        for (const [n, wait] of RESEND_MS.entries()) {
+          await vi.advanceTimersByTimeAsync(wait)
+          held[n + 1].reject(lost())
+        }
+        await vi.advanceTimersByTimeAsync(10)
+        // the bag's page reads, then asks once more with the same request ID
+        await vi.waitFor(() => expect(held).toHaveLength(4))
+        expect(
+          state4.call.mock.calls
+            .slice(reads)
+            .some(([m]) => m.endsWith('.shell.bag')),
+        ).toBe(true)
+        expect(payload(3).request_id).toBe(payload(0).request_id)
+        expect(toast.error).not.toHaveBeenCalled()
+        held[3].reject(lost())
+        await vi.advanceTimersByTimeAsync(SETTLE_MS + 10)
+      } finally {
+        vi.useRealTimers()
+      }
+      await vi.waitFor(() => expect(toast.error).toHaveBeenCalledOnce())
+      expect(toast.error.mock.calls[0][0]).toBe(
+        'Sin respuesta a «Sellar una bolsa»: revisa en Efectivo si quedó antes de repetirlo.',
+      )
+      expect(held).toHaveLength(4)
+      expect(openSheet()).toBeNull()
+    })
+
+    it('a seal left without an answer on a closed page is asked again by the next Efectivo page, and a seal the server kept closes quietly', async () => {
+      const lost = () =>
+        Object.assign(new Error('Failed to fetch'), { status: 0 })
+      toast.error.mockClear()
+      await mount(Efectivo)
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        await sealOne('S-0100')
+        held[0].reject(lost())
+        await vi.advanceTimersByTimeAsync(10)
+        app.unmount()
+        root.remove()
+        for (const [n, wait] of RESEND_MS.entries()) {
+          await vi.advanceTimersByTimeAsync(wait)
+          held[n + 1].reject(lost())
+        }
+        await vi.advanceTimersByTimeAsync(SETTLE_MS + 10)
+      } finally {
+        vi.useRealTimers()
+      }
+      // nothing to read it on: no verdict yet
+      expect(held).toHaveLength(3)
+      expect(toast.error).not.toHaveBeenCalled()
+      await mount(Efectivo)
+      await vi.waitFor(() => expect(held).toHaveLength(4))
+      expect(payload(3).request_id).toBe(payload(0).request_id)
+      // it shows here as the step it is while it is asked
+      expect(text(firstBag())).toContain('Sellando…')
+      held[3].resolve({ bag: 'BAG-9', seal: 'S-0100', amount: 1000 })
+      await vi.waitFor(() => expect(seals()).toContain('S-0100'))
+      expect(seals()).not.toContain('Sello asignándose')
+      expect(toast.error).not.toHaveBeenCalled()
+      expect(openSheet()).toBeNull()
+    })
+
+    it('a sheet still sliding out closes nothing the page opened since', async () => {
+      const closes = vi.fn()
+      const shown = shallowReactive({
+        step: null,
+        take: async () => ({ taken: true }),
+        onClose: closes,
+      })
+      await mount(StepHost, shown)
+      // what a sheet tells StepHost when it closes
+      const closed = (type) =>
+        page.value.$.subTree.children
+          .find((c) => c.type?.__asyncResolved === type)
+          .props['onUpdate:open'](false)
+      shown.step = unpackBag(bag('BAG-2', 'S-0002', 'Available', 200), safe())
+      await vi.waitFor(() =>
+        expect(openSheet()?.getAttribute('data-sheet')).toBe('Abrir S-0002'),
+      )
+      // a refused seal opens while the bag's sheet slides out
+      shown.step = sealBag(safe())
+      await vi.waitFor(() =>
+        expect(openSheet()?.getAttribute('data-sheet')).toBe(
+          'Sellar una bolsa',
+        ),
+      )
+      closed(PasoSheet)
+      expect(closes).not.toHaveBeenCalled()
+      closed(ConteoSheet)
+      expect(closes).toHaveBeenCalledOnce()
     })
 
     it('«Guardar conteo» keeps the count blind: «Contada · guardando» until the server says whether it matched', async () => {

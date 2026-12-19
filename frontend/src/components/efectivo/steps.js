@@ -337,10 +337,28 @@ function viaje(stage, bags, safe, extra = {}) {
 }
 
 const trips = new Map()
-/** A trip card on the page (home.js tripCards) as a step; the same card with the same bags keeps its request IDs across reads, other bags get new ones. */
+/** A trip card on the page (home.js tripCards) as a step; the same card with the same bags keeps its request IDs across reads until the server answers, other bags get new ones. */
 export function tripStep(card) {
   const key = [card.key, ...card.props.bags.map((b) => b.name)].join('|')
-  if (!trips.has(key)) trips.set(key, trip(card.props.safe))
+  if (!trips.has(key)) {
+    const one = trip(card.props.safe)
+    // answered, its request ID is spent: the card shown next gets a fresh one
+    const spent = () => trips.get(key) === kept && trips.delete(key)
+    const kept = {
+      ...one,
+      async submit(v) {
+        try {
+          const answer = await one.submit(v)
+          spent()
+          return answer
+        } catch (error) {
+          if (!error?.lost) spent()
+          throw error
+        }
+      },
+    }
+    trips.set(key, kept)
+  }
   return { sheet: 'viaje', props: card.props, ...trips.get(key) }
 }
 

@@ -17,6 +17,9 @@ export const RESEND_MS = [1000, 3000]
 const OWN_ECHO_MS = 3000
 
 const settlers = new Set()
+// Steps whose page closed before any answer came: the next Efectivo page that reads takes
+// them, paints their mark and asks them once more with the same request ID.
+const orphans = []
 /** Every custody instruction of Efectivo's pages, one after another in the order the worker took them. */
 export const custodyWrites = useTapWrites({
   settle: () => {
@@ -56,6 +59,13 @@ let taps = 0
 const stepName = (s) =>
   s.props.title || (s.props.stage === 'salir' ? 'Al banco' : 'Ficha del banco')
 
+function orphan(job) {
+  orphans.push(job)
+  // an Efectivo page on screen reads now and asks it after that read
+  const [page] = settlers
+  page?.()
+}
+
 /** A page's custody steps: the sheet on screen (`step`), what each step taken at the tap shows until the read after it (`marks`), and the page's read after a run (`settle(safes)`, the safes the run touched). */
 export function useCustodySteps({
   settle = () => {},
@@ -70,10 +80,12 @@ export function useCustodySteps({
   // follows them, with the same request ID, so one the server kept closes by its replay.
   const unanswered = []
   let gone = false
-  const read = () =>
-    Promise.resolve(
+  const read = () => {
+    unanswered.push(...adopt())
+    return Promise.resolve(
       settle([...new Set([...marks.values()].flatMap((m) => m.scope || []))]),
     ).finally(askAgain)
+  }
   settlers.add(read)
   onScopeDispose(() => {
     gone = true
@@ -82,6 +94,13 @@ export function useCustodySteps({
   })
   function askAgain() {
     for (const job of unanswered.splice(0)) send(job, true)
+  }
+  /** What a closed page left unanswered, taken by this one: its mark shows here while it is asked. */
+  function adopt() {
+    return orphans.splice(0).map((job) => {
+      marks.set(job.id, { ...job.mark, ended: undefined })
+      return { ...job, adopted: true }
+    })
   }
 
   function open(next) {
@@ -109,7 +128,7 @@ export function useCustodySteps({
     const ctx = { me: me() }
     if (!s.tap) return served(s, values, ctx)
     const mark = s.tap(values, ctx)
-    const job = { id: ++taps, s, values, ctx: { ...ctx, row: mark.row } }
+    const job = { id: ++taps, s, values, mark, ctx: { ...ctx, row: mark.row } }
     marks.set(job.id, mark)
     if (s.then) later(s.then)
     send({ ...job, refused })
@@ -135,16 +154,24 @@ export function useCustodySteps({
         },
         (error) => {
           lastWrite = Date.now()
+          const lost = error?.lost
           // Still no answer: the row stays pending until the read, then the step is asked again.
-          if (error?.lost && !last && !gone) {
+          if (lost && !last && !gone) {
             ended(id)
             unanswered.push(job)
             return
           }
           marks.delete(id)
+          // The page closed first: whether the server kept it is unknown until it is asked again.
+          if (lost && gone && !job.adopted) return orphan(job)
           const kept = { values, problem: errorText(error) }
-          if (gone)
-            toast.error(`No se guardó «${stepName(s)}»: ${kept.problem}`)
+          // No sheet of this step is on screen to take it again with its request ID.
+          if (gone || job.adopted)
+            toast.error(
+              lost
+                ? `Sin respuesta a «${stepName(s)}»: revisa en Efectivo si quedó antes de repetirlo.`
+                : `No se guardó «${stepName(s)}»: ${kept.problem}`,
+            )
           else if (refused) refused(kept)
           else later({ ...s, then: null, kept }, true)
         },
@@ -163,6 +190,7 @@ export function useCustodySteps({
   function painted(from) {
     for (const [id, mark] of marks)
       if (mark.ended !== undefined && mark.ended <= from) marks.delete(id)
+    if (!gone) for (const job of adopt()) send(job, true)
   }
 
   return { step, marks, open, close, later, take, painted }
