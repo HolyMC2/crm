@@ -2850,9 +2850,19 @@ describe('hoyPage', () => {
       // The figure says it: no «29 to handle» line under a folded header.
       expect(compras.querySelector('[data-hoy-nota]')).toBeNull()
       expect(compras.textContent).not.toContain('CellCity')
+      const nota = group('doco.explicar').querySelector('[data-hoy-nota]')
+      expect(nota.textContent).toBe('4 con respuesta sugerida')
+      // A screen reader hears the note with the toggle, not only name and figure.
       expect(
-        group('doco.explicar').querySelector('[data-hoy-nota]').textContent,
-      ).toBe('4 con respuesta sugerida')
+        group('doco.explicar')
+          .querySelector('[data-hoy-plegar]')
+          .getAttribute('aria-describedby'),
+      ).toBe(nota.id)
+      expect(
+        compras
+          .querySelector('[data-hoy-plegar]')
+          .hasAttribute('aria-describedby'),
+      ).toBe(false)
       // «Ver todos» sits beside the toggle, never inside it.
       const link = compras.querySelector('[data-hoy-ver-todos]')
       expect(link.closest('button[data-hoy-plegar]')).toBeNull()

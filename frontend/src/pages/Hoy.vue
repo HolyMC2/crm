@@ -528,6 +528,9 @@
                       :aria-expanded="openCards.has(card.key)"
                       :aria-controls="`hoy-grupo-${index}`"
                       :aria-labelledby="`hoy-grupo-${index}-nombre hoy-grupo-${index}-cifra`"
+                      :aria-describedby="
+                        card.note ? `hoy-grupo-${index}-nota` : undefined
+                      "
                       data-hoy-plegar
                       @click="toggleCard(card)"
                     />
@@ -536,6 +539,9 @@
                       :to="card.to"
                       class="state-layer absolute inset-0 size-full"
                       :aria-labelledby="`hoy-grupo-${index}-nombre hoy-grupo-${index}-cifra`"
+                      :aria-describedby="
+                        card.note ? `hoy-grupo-${index}-nota` : undefined
+                      "
                       data-hoy-abrir
                     />
                     <a
@@ -543,6 +549,9 @@
                       :href="card.href"
                       class="state-layer absolute inset-0 size-full"
                       :aria-labelledby="`hoy-grupo-${index}-nombre hoy-grupo-${index}-cifra`"
+                      :aria-describedby="
+                        card.note ? `hoy-grupo-${index}-nota` : undefined
+                      "
                       data-hoy-abrir
                     />
                     <button
@@ -550,6 +559,9 @@
                       type="button"
                       class="state-layer absolute inset-0 size-full"
                       :aria-labelledby="`hoy-grupo-${index}-nombre hoy-grupo-${index}-cifra`"
+                      :aria-describedby="
+                        card.note ? `hoy-grupo-${index}-nota` : undefined
+                      "
                       data-hoy-abrir
                       @click="openHoja(card.hoja)"
                     />
@@ -589,6 +601,7 @@
                       </span>
                       <span
                         v-if="card.note"
+                        :id="`hoy-grupo-${index}-nota`"
                         class="line-clamp-2 break-words text-sm leading-snug text-ink-gray-6"
                         data-hoy-nota
                         >{{ card.note }}</span

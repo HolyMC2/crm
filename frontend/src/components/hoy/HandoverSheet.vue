@@ -9,8 +9,9 @@
     @update:open="(value) => !value && emit('close')"
   >
     <div class="space-y-5 pb-2" data-handover-sheet>
+      <!-- With the button pinned, a refusal shows beside it instead. -->
       <p
-        v-if="problem"
+        v-if="problem && !state?.enabled"
         role="alert"
         class="rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-7"
         data-handover-problem
@@ -112,6 +113,14 @@
       </template>
     </div>
     <template v-if="state?.enabled" #actions>
+      <p
+        v-if="problem"
+        role="alert"
+        class="rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-7"
+        data-handover-problem
+      >
+        {{ problem }}
+      </p>
       <Button
         variant="solid"
         class="min-h-11 w-full"

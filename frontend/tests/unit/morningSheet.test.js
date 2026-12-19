@@ -357,6 +357,31 @@ describe('handoverSheet', () => {
       expect(events.close).toHaveBeenCalled()
     })
 
+    it('shows a refusal beside the pinned button and keeps the note for another tap', async () => {
+      await mount()
+      const note = $('[data-handover-note]')
+      note.value = 'Falta cobrar RO-00706'
+      note.dispatchEvent(new Event('input'))
+      state2.call.mockRejectedValueOnce({
+        messages: ['Close the register before handing over.'],
+      })
+      $('[data-handover-give]').click()
+      await flush()
+      const problem = $('[data-actions] [data-handover-problem]')
+      expect(problem.getAttribute('role')).toBe('alert')
+      expect(problem.textContent).toContain(
+        'Close the register before handing over.',
+      )
+      expect($('[data-body] [data-handover-problem]')).toBeNull()
+      expect($('[data-handover-note]').value).toBe('Falta cobrar RO-00706')
+      expect(events.close).not.toHaveBeenCalled()
+      state2.call.mockResolvedValueOnce({ message: 'Turno entregado.' })
+      $('[data-handover-give]').click()
+      await flush()
+      expect($('[data-handover-problem]')).toBeNull()
+      expect(events.close).toHaveBeenCalled()
+    })
+
     it('says so when nothing stays open', async () => {
       await mount({ ...PREPARE, sections: [] })
       expect($('[data-handover-clear]')).toBeTruthy()
