@@ -376,10 +376,16 @@ class TestSalas(IntegrationTestCase):
 		doc = note(ANA, public=1)
 		self.as_user(ANA)
 		room = api.open_for_record("Note", doc.name)["room"]
+		api.add_member(room, BETO)
 		first = api.post(room, body="una vez", client_id="c-1")
 		second = api.post(room, body="una vez", client_id="c-1")
 		self.assertEqual(first["name"], second["name"])
 		self.assertEqual(frappe.db.count("Sala Mensaje", {"sala": room, "client_id": "c-1"}), 1)
+		# the sender's read names the request, so a page whose answer was lost finds its message
+		self.assertEqual(first["client_id"], "c-1")
+		self.assertEqual(api.read(room)["messages"][-1]["client_id"], "c-1")
+		frappe.set_user(BETO)
+		self.assertIsNone(api.read(room)["messages"][-1]["client_id"])
 
 	def test_an_empty_message_is_refused(self):
 		doc = note(ANA, public=1)

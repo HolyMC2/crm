@@ -584,6 +584,23 @@ describe('salasSurface', () => {
       expect(bubbles('Ya la pegué')).toHaveLength(1)
     })
 
+    it('shows the server’s message, not «No se mandó», when the room holds what a lost answer sent', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      answers.post = () => Promise.reject(new TypeError('Failed to fetch'))
+      await openRoom()
+      // the server kept the post; only its answers were lost
+      answers.read = () =>
+        roomRead('Open', [
+          saved(posts()[0], 'M13', { client_id: posts()[0].client_id }),
+        ])
+      await write('Ya la pegué')
+      await vi.advanceTimersByTimeAsync(6000)
+      await vi.waitFor(() => expect($('[data-message="M13"]')).toBeTruthy())
+      expect($('[data-testid="sala-not-sent"]')).toBeNull()
+      expect(bubbles('Ya la pegué')).toHaveLength(1)
+      expect(posts()).toHaveLength(3)
+    })
+
     it('says why a refused message did not go, and «Editar» puts it back in the box', async () => {
       answers.post = refused(
         417,

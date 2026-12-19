@@ -308,13 +308,15 @@ const writes = useSalaWrites({
 })
 
 // The thread as read, a card answered at the tap as it shows now, then the
-// messages still on their way.
+// messages still on their way (one a read already brought shows once).
 const rows = computed(() =>
   threadRows([
     ...messages.value.map((m) =>
       writes.cardsAsked[m.name] ? { ...m, card: writes.cardsAsked[m.name] } : m,
     ),
-    ...writes.outbox.value.filter((m) => m.room === name.value),
+    ...writes.outbox.value.filter(
+      (m) => m.room === name.value && !writes.isKnown(m.client_id),
+    ),
   ]),
 )
 const archived = computed(

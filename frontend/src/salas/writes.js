@@ -91,8 +91,6 @@ export function useSalaWrites({ room, header, messages, merge, readAgain }) {
     return writes.run(task, { settle: false }).finally(afterRun)
   }
 
-  // ── Messages ──────────────────────────────────────────────────────────
-
   function fileUrl(item) {
     if (item.previewUrl) {
       owned.add(item.previewUrl)
@@ -174,15 +172,35 @@ export function useSalaWrites({ room, header, messages, merge, readAgain }) {
         )
         settle(message, saved)
       } catch (error) {
+        const lost = answerLost(error)
+        // Only the answer may be lost: the room says whether the message is in it.
+        if (lost && !gone && (await inThread(message))) return
         if (gone) {
           toast.error(errorText(error, NOT_SENT))
           return
         }
         message.state = 'failed'
-        message.lost = answerLost(error)
-        message.error = message.lost ? '' : errorText(error, NOT_SENT)
+        message.lost = lost
+        message.error = lost ? '' : errorText(error, NOT_SENT)
       }
     })
+  }
+
+  /** The room, read again, holds the message the tap sent (the server kept it and its answer was lost). */
+  async function inThread(message) {
+    try {
+      await readAgain()
+    } catch {
+      return false
+    }
+    if (!isKnown(message.client_id)) return false
+    outbox.value = outbox.value.filter((m) => m !== message)
+    return true
+  }
+
+  /** A message the thread already has from the server, by the request id the tap gave it. */
+  function isKnown(clientId) {
+    return !!clientId && messages.value.some((m) => m.client_id === clientId)
   }
 
   // The server's message takes the place of the one shown at the tap; its
@@ -220,8 +238,6 @@ export function useSalaWrites({ room, header, messages, merge, readAgain }) {
     }
     return message.draft
   }
-
-  // ── Cards ─────────────────────────────────────────────────────────────
 
   function cardOf(name) {
     return messages.value.find((m) => m.name === name)?.card || null
@@ -274,8 +290,6 @@ export function useSalaWrites({ room, header, messages, merge, readAgain }) {
     })
   }
 
-  // ── Opening an archived room again ────────────────────────────────────
-
   /** «Abrir de nuevo»: the room shows open at once; the server's «opened again» line follows. */
   function reopen() {
     const row = header()
@@ -324,6 +338,7 @@ export function useSalaWrites({ room, header, messages, merge, readAgain }) {
 
   return {
     outbox,
+    isKnown,
     cardsAsked,
     cardErrors,
     send,

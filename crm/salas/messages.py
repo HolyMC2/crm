@@ -25,6 +25,7 @@ FIELDS = [
 	"to_members",
 	"to_customer",
 	"external_member",
+	"client_id",
 ]
 CARD_HOOK = "salas_card_handlers"
 
@@ -264,12 +265,15 @@ def shape(message, user):
 				"kind": outside_people.kind_label(member.party_doctype),
 				"channel": member.channel,
 			}
+	mine = bool(message.sender and message.sender == user)
 	return {
 		"name": message.name,
 		"kind": message.kind,
 		"sender": message.sender,
 		"sender_name": message.sender_name or rooms.person_name(message.sender),
-		"mine": bool(message.sender and message.sender == user),
+		"mine": mine,
+		# the sender's own request id: their page knows a message it is still showing as sent from it
+		"client_id": message.get("client_id") if mine else None,
 		"body": message.body or "",
 		"files": _json(message.attachments, []),
 		"mentions": [{"user": u, "name": rooms.person_name(u), "me": u == user} for u in mentions],
