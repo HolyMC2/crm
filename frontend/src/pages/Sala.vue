@@ -488,8 +488,17 @@ async function loadOlder() {
 function send(draft) {
   writes.send(draft)
   unreadFrom.value = ''
-  toBottom(true)
+  toBottom()
 }
+
+// A message that did not go grows a line under it: keep it in view.
+watch(
+  () => writes.outbox.value.map((m) => m.state).join(),
+  () => {
+    if (nearBottom()) toBottom()
+  },
+  { flush: 'post' },
+)
 
 // «Editar» on a refused message: its words and files go back to the box.
 function edit(message) {

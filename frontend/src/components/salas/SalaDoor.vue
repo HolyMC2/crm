@@ -11,12 +11,21 @@
     class="relative"
     :aria-label="label"
     :title="label"
+    :aria-busy="going ? 'true' : undefined"
     data-reach="sala"
     data-testid="sala-door"
     @pointerdown="warm"
     @click="open()"
   >
-    <span class="lucide-message-square-text size-5" aria-hidden="true" />
+    <span
+      :class="[
+        going
+          ? 'lucide-loader-circle animate-spin motion-reduce:animate-none'
+          : 'lucide-message-square-text',
+        'size-5',
+      ]"
+      aria-hidden="true"
+    />
     <span
       v-if="unread"
       class="num pointer-events-none absolute right-0 top-0 min-w-4 rounded-full bg-[var(--muelle-accent)] px-1 text-center text-[10px] font-semibold leading-4 text-[var(--muelle-accent-ink)]"
@@ -41,6 +50,8 @@ const record = useSalaRecord()
 const route = useRoute()
 const router = useRouter()
 const state = ref(null)
+// the room page is on its way (it loads while the tap lands)
+const going = ref(false)
 
 const doctype = computed(() => record?.doctype() || '')
 const name = computed(() => record?.name() || '')
@@ -79,10 +90,13 @@ const stop = onSalaEvent((data) => {
 onBeforeUnmount(stop)
 
 function go(room, query = {}) {
-  router.push({
-    path: `/salas/${encodeURIComponent(room)}`,
-    query: { ...query, de: route.fullPath },
-  })
+  going.value = true
+  router
+    .push({
+      path: `/salas/${encodeURIComponent(room)}`,
+      query: { ...query, de: route.fullPath },
+    })
+    .finally(() => (going.value = false))
 }
 
 // A press starts loading the room page, so the tap lands on it.
@@ -93,6 +107,7 @@ function warm() {
 }
 
 function open() {
+  if (going.value) return
   if (mine.value) return go(mine.value.name)
   if (state.value && state.value.can_open === false) {
     toast.error(
