@@ -1002,6 +1002,7 @@ function _snooze(untilDate) {
 function _unsnooze() {
   unsnoozeConversation(activeDealDoctype.value, activeDeal.value, {
     snoozed: isSnoozed.value,
+    row: row.value,
   })
 }
 function confirmCustomSnooze() {

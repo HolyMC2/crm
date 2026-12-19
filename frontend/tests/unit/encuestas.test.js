@@ -586,9 +586,9 @@ describe('atencion', () => {
       expect(thread.submit).toHaveBeenCalledTimes(1)
     })
 
-    it('a refusal names the number when the customer has no name, and keeps a conversation opened from the list out of the walk', async () => {
+    it('a refusal names the number as the header prints it when the customer has no name, and keeps a conversation opened from the list out of the walk', async () => {
       waiting([
-        { name: 'L-4', ref_doctype: 'CRM Lead', mobile_no: '+52 669 100 0103' },
+        { name: 'L-4', ref_doctype: 'CRM Lead', mobile_no: '5216691000103' },
       ])
       frappe.__callState.behavior = async (method) =>
         method.endsWith('.resolve')
@@ -894,6 +894,8 @@ describe('atencion', () => {
       expect(inbox.isSnoozedNow('CRM Deal', 'D-2')).toBe(true)
       const [text, options] = frappe.toast.success.mock.calls.at(-1)
       expect(text).toBe(`Snoozed until ${inbox.snoozeUntilLabel(until)}`)
+      // the date wraps whole in a narrow toast
+      expect(inbox.snoozeUntilLabel(until)).not.toContain(' ')
       expect(options.action.label).toBe('Undo')
       await vi.waitFor(() => expect(box.answer).toBeTypeOf('function'))
       const [, args] = sent('.snooze_conversation')[0]
@@ -948,7 +950,7 @@ describe('atencion', () => {
       expect(sent('.snooze_conversation')).toHaveLength(1)
     })
 
-    it('«Reactivar ahora» in «Pospuestas» takes the row out and counts one less', async () => {
+    it('«Reactivar ahora» in «Pospuestas» takes the row out and counts one less; the next list read shows it again', async () => {
       inbox.inboxTab.value = 'snoozed'
       frappe.__callState.behavior = async () => ({ ok: true, snoozed: 3 })
       const soon = new Date(Date.now() + 3600e3).toISOString()
@@ -958,9 +960,47 @@ describe('atencion', () => {
       expect(frappe.__resources[SNOOZED_URL].data).toBe(3)
       await done
       expect(sent('.unsnooze_conversation')[0][1].request_id).toBeTruthy()
-      expect(frappe.toast.success).toHaveBeenCalledWith(
+      const [text] = frappe.toast.success.mock.calls.at(-1)
+      expect(text).toBe('Conversation reactivated')
+      // back in «Chats», a read that starts after the write lists it
+      inbox.inboxTab.value = 'chats'
+      await inbox.reloadQueue()
+      expect(names(inbox.queueRows.value)).toEqual(['D-2', 'D-3'])
+    })
+
+    it('«Deshacer» on «Conversación reactivada» snoozes it again until the date it had', async () => {
+      inbox.inboxTab.value = 'snoozed'
+      frappe.__callState.behavior = async (method) =>
+        method.endsWith('.unsnooze_conversation')
+          ? { ok: true, snoozed: 3 }
+          : { ok: true, snoozed: 4 }
+      const until = new Date(Date.now() + 3600e3)
+      until.setMilliseconds(0)
+      inbox.queueRows.value[0].snoozed_until = until.toISOString()
+      await inbox.unsnoozeConversation('CRM Deal', 'D-2')
+      const [, options] = frappe.toast.success.mock.calls.at(-1)
+      expect(options.action.label).toBe('Undo')
+      frappe.toast.success.mockClear()
+      await options.action.onClick()
+      expect(names(inbox.queueRows.value)).toEqual(['D-2', 'D-3'])
+      expect(inbox.isSnoozedNow('CRM Deal', 'D-2')).toBe(true)
+      expect(frappe.__resources[SNOOZED_URL].data).toBe(4)
+      const [, args] = sent('.snooze_conversation')[0]
+      expect(args.until_epoch).toBe(until.getTime())
+      // the row coming back is the answer
+      expect(frappe.toast.success).not.toHaveBeenCalled()
+    })
+
+    it('«Reactivar ahora» offers no «Deshacer» when the date it had is past', async () => {
+      inbox.queueRows.value[0].snoozed_until = new Date(
+        Date.now() - 60e3,
+      ).toISOString()
+      frappe.__callState.behavior = async () => ({ ok: true, snoozed: 4 })
+      await inbox.unsnoozeConversation('CRM Deal', 'D-2')
+      expect(frappe.toast.success.mock.calls.at(-1)).toEqual([
         'Conversation reactivated',
-      )
+        undefined,
+      ])
     })
   })
 

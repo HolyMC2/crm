@@ -67,6 +67,16 @@
 :root[data-theme='dark'] [data-sonner-toast] {
   --ink-blue-link: var(--dark-blue-800);
 }
+/* A toast with an action keeps one row while the sentence, the action and the
+   close fit; when they don't, the sentence takes the toast's width (beside its
+   16px icon and 8px gap) and the action drops under it with the close, so a
+   305px phone reads two rows instead of a narrow column beside the action. */
+[data-sonner-toast]:has([data-button]) {
+  flex-wrap: wrap;
+}
+[data-sonner-toast]:has([data-button]) [data-content] {
+  max-width: calc(100% - 24px);
+}
 /* A toast sat on an open bottom sheet's action bar («Cancelar», «Guardar»)
    for its few seconds, so a quick series of taps hid the buttons that end
    the sheet. While a sheet with actions is open, toasts rise above that bar:

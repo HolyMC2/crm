@@ -128,10 +128,6 @@ vi.mock('@/composables/inbox', async (importOriginal) =>
 
 const push = vi.fn()
 
-let ids = 0
-
-vi.mock('@/composables/useCompras', () => ({ requestId: () => `req-${++ids}` }))
-
 const inbox2 = {
   forgetResolvePreview: vi.fn(),
   keptPreview: vi.fn(),

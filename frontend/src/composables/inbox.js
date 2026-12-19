@@ -21,7 +21,8 @@ import {
   useTapWrites,
 } from '@/composables/useTapWrites'
 import { formatLocaleDateTime } from '@/utils/tenantFormat'
-import { displayName } from '@/utils/display'
+import { displayName, parseServerDate } from '@/utils/display'
+import { formatPhone } from '@/composables/crmFormat'
 import { appRouter } from '@/utils/appRouter'
 import { answerCache } from '@/utils/answerCache'
 import { pageRead } from '@/utils/recordPage'
@@ -1317,14 +1318,6 @@ function applyReplyCounts(counts) {
   })
 }
 
-// A toast that names a customer: the sentence takes the toast's width and its action goes
-// under it, so a 305 px phone reads it in two lines (the close button keeps the first).
-const STACKED_TOAST = {
-  toast: 'flex-wrap',
-  content: 'grow basis-[calc(100%-48px)]',
-  actionButton: 'order-2',
-}
-
 /** The customer as the inbox lists them, cut to fit a toast: their name, else their number. */
 function customerOf(doctype, name) {
   const row =
@@ -1332,7 +1325,7 @@ function customerOf(doctype, name) {
     queueRows.value.find(isRow(doctype, name))
   const who =
     displayName(row?.contact_name, doctype, { fallback: '' }) ||
-    String(row?.mobile_no || '')
+    (row?.mobile_no ? formatPhone(row.mobile_no) : '')
   return who.length > 24 ? who.slice(0, 23).trimEnd() + '…' : who
 }
 
@@ -1436,7 +1429,6 @@ export function resolveConversation(doctype, name, opts = {}) {
           {
             id: said,
             duration: 10000,
-            classes: STACKED_TOAST,
             action: {
               label:
                 step?.target === 'show_message'
@@ -1496,26 +1488,37 @@ export function openNextToAnswer(doctype, name) {
 // 💤 What the worker set and the server has not read back yet: conversation → when it
 // comes back ('' when it was brought back now). The header's alarm reads it first.
 export const snoozeShown = reactive(new Map())
-/** The conversation is snoozed now: what the worker set, else its row's own date. */
-export function isSnoozedNow(doctype, name, row = null) {
+/** When the conversation comes back (what the worker set, else its row's own date), or null when it is not snoozed now. */
+function snoozedUntil(doctype, name, row = null) {
   const key = convKey(doctype, name)
   const until = snoozeShown.has(key)
     ? snoozeShown.get(key)
     : (row || queueRows.value.find(isRow(doctype, name)))?.snoozed_until
-  return !!until && new Date(String(until).replace(' ', 'T')) > new Date()
+  const at = until ? parseServerDate(until) : null
+  return at && at > new Date() ? at : null
 }
-/** «10:41 a.m.» today, «lun 9:00 a.m.» this week, «21 dic, 9:00 a.m.» later, in the shop's locale. */
+/** The conversation is snoozed now: what the worker set, else its row's own date. */
+export function isSnoozedNow(doctype, name, row = null) {
+  return !!snoozedUntil(doctype, name, row)
+}
+/**
+ * «10:41 a.m.» today, «lun 9:00 a.m.» this week, «21 dic, 9:00 a.m.» later, in the shop's
+ * locale, with no-break spaces so a narrow toast wraps the sentence around the date whole.
+ */
 export function snoozeUntilLabel(until, now = new Date()) {
   const time = { hour: 'numeric', minute: '2-digit' }
+  let label
   if (until.toDateString() === now.toDateString())
-    return formatLocaleDateTime(until, time)
-  if (until - now < 6 * 86400000)
-    return formatLocaleDateTime(until, { weekday: 'short', ...time })
-  return formatLocaleDateTime(until, {
-    day: 'numeric',
-    month: 'short',
-    ...time,
-  })
+    label = formatLocaleDateTime(until, time)
+  else if (until - now < 6 * 86400000)
+    label = formatLocaleDateTime(until, { weekday: 'short', ...time })
+  else
+    label = formatLocaleDateTime(until, {
+      day: 'numeric',
+      month: 'short',
+      ...time,
+    })
+  return label.replace(/ /g, '\u00a0')
 }
 function showSnooze(doctype, name, until) {
   const key = convKey(doctype, name)
@@ -1560,19 +1563,26 @@ function failed(error, fallback, said, retry) {
  * «Posponer» at the tap: the conversation leaves the list and «Por responder», «Pospuestas»
  * counts it, and the toast offers «Deshacer». The write queues with its request id (its
  * realtime echo is skipped) and answers the count. A refusal (a past date, no permission)
- * brings the row back with the reason.
+ * brings the row back with the reason. «Deshacer» on «Conversación reactivada» comes here
+ * with `undo`, which puts the rows back where the reactivation took them.
  */
 export function snoozeConversation(doctype, name, until, opts = {}) {
   const key = convKey(doctype, name)
+  const undo = opts.undo || null
   // `snoozed`: the caller's own reading (the header knows the row it shows)
   const was = opts.snoozed ?? isSnoozedNow(doctype, name)
   const inSnoozed = inboxTab.value === 'snoozed'
-  const putBack = [
-    inSnoozed ? patchSnoozeRow(doctype, name, until) : leaveList(doctype, name),
-    leaveReplyQueue(doctype, name),
-    shiftSnoozed(was ? 0 : 1),
-    showSnooze(doctype, name, until),
-  ]
+  const putBack = undo
+    ? []
+    : [
+        inSnoozed
+          ? patchSnoozeRow(doctype, name, until)
+          : leaveList(doctype, name),
+        leaveReplyQueue(doctype, name),
+        shiftSnoozed(was ? 0 : 1),
+        showSnooze(doctype, name, until),
+      ]
+  undo?.()
   const back = () => putBack.forEach((fn) => fn())
   const request = {
     doctype,
@@ -1580,16 +1590,16 @@ export function snoozeConversation(doctype, name, until, opts = {}) {
     until_epoch: until.getTime(),
     request_id: opts.requestId || newRequestId(),
   }
-  const said = toast.success(
-    __('Snoozed until {0}', [snoozeUntilLabel(until)]),
-    {
-      duration: 8000,
-      action: {
-        label: __('Undo'),
-        onClick: () => unsnoozeConversation(doctype, name, { undo: back }),
-      },
-    },
-  )
+  // «Deshacer» says nothing more: the row coming back is the answer
+  const said = undo
+    ? undefined
+    : toast.success(__('Snoozed until {0}', [snoozeUntilLabel(until)]), {
+        duration: 8000,
+        action: {
+          label: __('Undo'),
+          onClick: () => unsnoozeConversation(doctype, name, { undo: back }),
+        },
+      })
   return tapWrites.run(
     async () => {
       try {
@@ -1603,6 +1613,11 @@ export function snoozeConversation(doctype, name, until, opts = {}) {
         return out
       } catch (error) {
         back()
+        // «Deshacer» has no picture of the reactivation to restore: the lists are read again.
+        if (undo) {
+          reloadQueue({ merge: true })
+          snoozedCount.fetch()
+        }
         failed(error, __('Could not snooze the conversation.'), said, () =>
           snoozeConversation(doctype, name, until, {
             requestId: request.request_id,
@@ -1618,12 +1633,15 @@ export function snoozeConversation(doctype, name, until, opts = {}) {
 
 /**
  * «Reactivar ahora», and the snooze toast's «Deshacer» (`undo` puts the rows back where the
- * snooze took them): at the tap, queued with its request id, answering the count. A refusal
- * says why and reads the list again.
+ * snooze took them): at the tap, queued with its request id, answering the count. Its own
+ * toast offers «Deshacer» back to the date the conversation had, while that is still ahead.
+ * A refusal says why and reads the list again.
  */
 export function unsnoozeConversation(doctype, name, opts = {}) {
+  const key = convKey(doctype, name)
   const undo = opts.undo || null
-  const was = opts.snoozed ?? isSnoozedNow(doctype, name)
+  const was = opts.snoozed ?? isSnoozedNow(doctype, name, opts.row)
+  const until = undo ? null : snoozedUntil(doctype, name, opts.row)
   const inSnoozed = inboxTab.value === 'snoozed'
   const putBack = undo
     ? []
@@ -1635,13 +1653,31 @@ export function unsnoozeConversation(doctype, name, opts = {}) {
         showSnooze(doctype, name, null),
       ]
   undo?.()
+  const back = () => putBack.forEach((fn) => fn())
   const request = {
     doctype,
     name,
     request_id: opts.requestId || newRequestId(),
   }
   // «Deshacer» says nothing more: the row coming back is the answer
-  const said = undo ? undefined : toast.success(__('Conversation reactivated'))
+  const said = undo
+    ? undefined
+    : toast.success(
+        __('Conversation reactivated'),
+        until
+          ? {
+              duration: 8000,
+              action: {
+                label: __('Undo'),
+                onClick: () =>
+                  snoozeConversation(doctype, name, until, {
+                    undo: back,
+                    snoozed: false,
+                  }),
+              },
+            }
+          : undefined,
+      )
   return tapWrites.run(
     async () => {
       try {
@@ -1649,10 +1685,11 @@ export function unsnoozeConversation(doctype, name, opts = {}) {
           'doco_marketing.api.inbox.unsnooze_conversation',
           request,
         )
+        tapWrites.leaves(LIST_KEY + key)
         applySnoozed(out?.snoozed)
         return out
       } catch (error) {
-        putBack.forEach((fn) => fn())
+        back()
         // «Deshacer» has no picture of the snooze to restore: the lists are read again.
         if (undo) {
           reloadQueue({ merge: true })
