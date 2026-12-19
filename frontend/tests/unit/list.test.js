@@ -1655,6 +1655,17 @@ describe('listWarmup', () => {
         expect(copy.plan).toEqual(plan)
       })
 
+      it('a fresh copy is not read again, but the capabilities are, once per page load', async () => {
+        writeAgendaCopy({ caps, tasks: true, plan })
+        expect(await warmLists(['agenda'])).toEqual([])
+        expect(methods().sort()).toEqual([
+          'crm.api.agenda.get_capabilities',
+          'doco.pendientes.api.bootstrap',
+        ])
+        await warmLists(['agenda'])
+        expect(methods()).toHaveLength(2)
+      })
+
       it('a calendar that fails keeps no range, so the page never paints a gap', async () => {
         vi.useFakeTimers({ toFake: ['Date'] })
         writeAgendaCopy({ caps, tasks: true, plan })

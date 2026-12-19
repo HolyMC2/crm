@@ -48,7 +48,12 @@ export const WARMERS = {
     }
   },
   async agenda() {
-    const { agendaWarmTarget } = await import('@/composables/useAgenda')
+    const { agendaWarmTarget, loadAgendaBoot } = await import(
+      '@/composables/useAgenda'
+    )
+    // Read once per page load whatever the copy's age: a fresh copy paints
+    // the first visit, and these let its quiet read start at once.
+    loadAgendaBoot().catch(() => {})
     return agendaWarmTarget()
   },
   async productos() {
