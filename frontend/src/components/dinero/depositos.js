@@ -98,12 +98,34 @@ export function decididoTexto(d) {
   return d.motivo || ''
 }
 
+/** What a choice says on the card while the books save it: what it pays, never «Aplicado» before they answer. */
+export function eleccionTexto({ como, titulo = '', cliente = '' }) {
+  switch (como) {
+    case 'no_es':
+      return 'No es de un cliente'
+    case 'saldo_a_favor':
+      return `Queda a favor de ${cliente}`
+    case 'anticipo':
+      return `Es el anticipo de ${titulo}`
+    case 'solo_prueba':
+      return `Prueba la venta ${titulo}`
+    case 'comprobante':
+      return `Es del comprobante ${titulo}`
+    case 'transferencia':
+      return `Es la transferencia ${titulo}`
+    default:
+      return `Es el pago de ${titulo}`
+  }
+}
+
 /** One line under what a review rule applied: the rule, the amount, when. */
 export function aplicadaTexto(a) {
   return [
-    a.estado === 'Deshecho'
-      ? `Deshecho${a.deshecho_por ? ` por ${a.deshecho_por}` : ''}`
-      : reglaLabel(a.tipo),
+    a.deshaciendo
+      ? 'Deshaciendo'
+      : a.estado === 'Deshecho'
+        ? `Deshecho${a.deshecho_por ? ` por ${a.deshecho_por}` : ''}`
+        : reglaLabel(a.tipo),
     formatMoney(a.monto, a.moneda || undefined),
     a.aplicado_en ? String(a.aplicado_en).slice(0, 16) : '',
   ]

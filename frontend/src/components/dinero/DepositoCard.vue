@@ -2,7 +2,9 @@
      explained, what the bank says about it, what it may pay (best first) and
      the one tap that books it, or «No es de un cliente». A decided deposit
      says what it paid and who decided (or which rule), with «Deshacer» while
-     it can be undone. -->
+     it can be undone. A tap answers on the card at once and its write waits
+     in the page's queue: «Guardando» until the books answer, «Deshaciendo»
+     for an undo (a stamped payment is cancelled at the PAC). -->
 <template>
   <article
     v-if="deposito"
@@ -23,8 +25,8 @@
         </p>
       </div>
       <StatusChip
-        :label="estado.label"
-        :tone="estado.tone"
+        :label="pendiente ? pendiente.chip : estado.label"
+        :tone="pendiente ? 'neutral' : estado.tone"
         data-deposito-estado
       />
     </header>
@@ -45,11 +47,11 @@
       {{ deposito.alerta }}
     </p>
 
-    <template v-if="!deposito.puede_decidir">
+    <template v-if="pendiente || !deposito.puede_decidir">
       <p class="text-sm text-ink-gray-8" data-deposito-decidido>
-        {{ decididoTexto(deposito) }}
+        {{ pendiente ? pendiente.texto : decididoTexto(deposito) }}
       </p>
-      <template v-if="deposito.puede_deshacer">
+      <template v-if="!pendiente && deposito.puede_deshacer">
         <Button
           v-if="!confirmandoDeshacer"
           label="Deshacer"
@@ -60,13 +62,14 @@
           v-else
           theme="red"
           :label="`Deshacer ${amount}`"
-          :loading="busy"
           data-deposito-deshacer-si
-          @click="run('deshacer')"
+          @click="deshacer()"
         />
       </template>
       <Button
-        v-if="deposito.comprobante && deposito.estado === 'Aplicado'"
+        v-if="
+          !pendiente && deposito.comprobante && deposito.estado === 'Aplicado'
+        "
         label="Abrir el comprobante"
         data-deposito-abrir-comprobante
         @click="emit('comprobante', deposito.comprobante)"
@@ -123,7 +126,6 @@
             variant="solid"
             label="Dejarlo a su favor"
             :disabled="!cliente"
-            :loading="busy"
             data-deposito-a-favor-si
             @click="aplicar(true)"
           />
@@ -135,7 +137,6 @@
           class="min-h-12"
           :label="siLabel"
           :disabled="!actual"
-          :loading="busy"
           data-deposito-si
           @click="aplicar(false)"
         />
@@ -153,9 +154,8 @@
             class="flex-1"
             variant="ghost"
             label="No es de un cliente"
-            :loading="busy"
             data-deposito-no-es
-            @click="run('no_es')"
+            @click="noEs()"
           />
         </div>
       </div>
@@ -171,11 +171,14 @@
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { Button } from 'frappe-ui'
 import { StatusChip } from '@/components/ui'
+import { useTapWrites } from '@/composables/useTapWrites'
 import { formatDate, formatMoney } from '@/utils/display'
 import { errorText } from '@/utils/errorText'
+import { booksSaidNo } from './porExplicar'
 import {
   decididoTexto,
   depositosApi,
+  eleccionTexto,
   estadoDe,
   opcion,
   preseleccion,
@@ -187,14 +190,18 @@ const CustomerLink = defineAsyncComponent(
 
 const props = defineProps({
   deposito: { type: Object, default: null },
+  /** The page's write queue (useTapWrites): its read follows a run of taps. */
+  writes: { type: Object, default: null },
 })
-const emit = defineEmits(['update:deposito', 'decidido', 'comprobante'])
+const emit = defineEmits(['update:deposito', 'comprobante'])
 
+const writes = props.writes || useTapWrites()
 const elegido = ref('')
 const aFavor = ref(false)
 const cliente = ref('')
 const confirmandoDeshacer = ref(false)
-const busy = ref(false)
+// {chip, texto} while a decision or an undo saves
+const pendiente = ref(null)
 const problema = ref('')
 
 watch(
@@ -240,23 +247,31 @@ const siLabel = computed(() =>
       : 'Es su pago',
 )
 
-async function run(method, args = {}) {
-  busy.value = true
+// The card answers at the tap; the write waits its turn in the queue. With no
+// answer the deposit is read again first: the books may have kept it.
+function run(method, args, paint) {
+  const { name, estado: antes } = props.deposito
   problema.value = ''
-  try {
-    const next = await depositosApi(method, {
-      name: props.deposito.name,
-      ...args,
-    })
-    emit('update:deposito', next)
-    emit('decidido', next)
-    return next
-  } catch (e) {
-    problema.value = errorText(e, 'No se pudo. Intenta otra vez.')
-    return null
-  } finally {
-    busy.value = false
-  }
+  pendiente.value = paint
+  return writes.run(async () => {
+    try {
+      const next = await depositosApi(method, { name, ...args })
+      emit('update:deposito', next)
+      return next
+    } catch (e) {
+      const leido = booksSaidNo(e)
+        ? null
+        : await depositosApi('ver', { name }).catch(() => null)
+      if (leido && leido.estado !== antes) {
+        emit('update:deposito', leido)
+        return leido
+      }
+      problema.value = errorText(e, 'No se pudo. Intenta otra vez.')
+      return null
+    } finally {
+      pendiente.value = null
+    }
+  })
 }
 
 async function aplicar(saldoAFavor) {
@@ -264,8 +279,30 @@ async function aplicar(saldoAFavor) {
   const args = saldoAFavor
     ? { doctype: 'Customer', docname: cliente.value, como: 'saldo_a_favor' }
     : { doctype: c?.doctype, docname: c?.name, como: c?.como }
-  const next = await run('aplicar', args)
+  const texto = eleccionTexto({
+    como: args.como,
+    titulo: c?.titulo,
+    cliente: cliente.value,
+  })
+  const next = await run('aplicar', args, { chip: 'Guardando', texto })
   if (next?.comprobante && args.como === 'comprobante')
     emit('comprobante', next.comprobante)
+}
+
+function noEs() {
+  run(
+    'no_es',
+    {},
+    { chip: 'Guardando', texto: eleccionTexto({ como: 'no_es' }) },
+  )
+}
+
+function deshacer() {
+  confirmandoDeshacer.value = false
+  run(
+    'deshacer',
+    {},
+    { chip: 'Deshaciendo', texto: decididoTexto(props.deposito) },
+  )
 }
 </script>

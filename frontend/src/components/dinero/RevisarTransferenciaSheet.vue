@@ -1,7 +1,8 @@
 <template>
   <!-- «¿Ya llegó?» (crm docs/DINERO_EN_ORDEN.md §3e): a photo of the customer's
-       receipt or its amount, bank and tracking key; Banxico answers while the
-       customer waits, and the sheet follows the check until it settles. -->
+       receipt or its amount, bank and tracking key. «Revisar» shows the check
+       searching at the tap (the server asks Banxico after it answers), and the
+       sheet follows the check until it settles. -->
   <BottomSheet
     :open="open"
     :title="check ? '' : '¿Ya llegó la transferencia?'"
@@ -52,7 +53,7 @@
       </p>
       <p
         v-if="check.estado !== 'Arrived'"
-        class="mt-2 max-w-sm text-sm text-ink-gray-6"
+        class="mt-2 min-h-5 max-w-sm text-sm text-ink-gray-6"
         data-revisar-motivo
       >
         {{ check.motivo }}
@@ -316,6 +317,13 @@
         />
       </div>
 
+      <p v-if="falta && touched && !problem" class="text-sm text-ink-gray-6">
+        {{ falta }}
+      </p>
+    </form>
+
+    <template #actions>
+      <!-- in the foot, so a check the server refused shows why at once -->
       <p
         v-if="problem"
         role="alert"
@@ -324,12 +332,6 @@
       >
         {{ problem }}
       </p>
-      <p v-else-if="falta && touched" class="text-sm text-ink-gray-6">
-        {{ falta }}
-      </p>
-    </form>
-
-    <template #actions>
       <div v-if="check" class="flex flex-wrap gap-2">
         <Button
           v-if="check.estado === 'Does not match'"
@@ -374,7 +376,6 @@
           class="min-h-11 flex-1"
           variant="solid"
           :label="mismoBanco ? 'Revisar en el banco' : 'Revisar con Banxico'"
-          :loading="busy"
           :disabled="reading"
           data-revisar-enviar
           @click="submit()"
@@ -386,10 +387,11 @@
 
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
-import { Button } from 'frappe-ui'
+import { Button, toast } from 'frappe-ui'
 import { BottomSheet, Segmented } from '@/components/ui'
 import { prepareImage } from '@/components/ui/imageFiles'
 import { errorText, money } from '@/components/bancos/bancos'
+import { booksSaidNo } from '@/components/dinero/porExplicar'
 import {
   bancoCorto,
   estadoDe,
@@ -434,6 +436,9 @@ const check = ref(null)
 const now = ref(Date.now())
 let poll = null
 let clock = null
+// each «Revisar» and each reset: an answer for a check the sheet left only
+// reaches the page
+let vuelta = 0
 
 function blank() {
   return {
@@ -579,35 +584,68 @@ async function onFile(event) {
   }
 }
 
+/** The check the server is about to answer, drawn from the form at the tap. */
+function buscando(datos) {
+  return {
+    name: '',
+    estado: 'Searching',
+    motivo: '',
+    monto: Number(datos.monto),
+    banco_emisor:
+      bancos.value.find((b) => b.codigo === datos.banco_emisor)?.nombre || '',
+    ordenante: '',
+    clave_rastreo: String(datos.clave_rastreo || '')
+      .replace(/\s/g, '')
+      .toUpperCase(),
+    cuenta: cuentaElegida.value,
+    mismo_banco: mismoBanco.value,
+    intentos: 0,
+    creada: new Date().toISOString(),
+  }
+}
+
+// The sheet answers at the tap with the check searching; the server checks the
+// form, keeps the check and asks Banxico after it answers. A refusal brings the
+// form back as typed, the reason in the foot; with no answer the page reads its
+// list again, and «Revisar» once more answers the same check.
 async function submit() {
   touched.value = true
-  if (falta.value || busy.value) return
-  busy.value = true
+  if (falta.value || check.value) return
   problem.value = ''
+  const datos = {
+    monto: form.monto,
+    fecha: form.fecha,
+    banco_emisor: form.banco_emisor,
+    bank_account: form.bank_account || undefined,
+    folio: form.folio || undefined,
+    ...(mismoBanco.value
+      ? {}
+      : form.usarReferencia
+        ? { referencia: form.referencia }
+        : { clave_rastreo: form.clave_rastreo }),
+  }
+  const mine = ++vuelta
+  stop()
+  now.value = Date.now()
+  check.value = buscando(datos)
+  clock = setInterval(() => (now.value = Date.now()), 1000)
   try {
-    const datos = {
-      monto: form.monto,
-      fecha: form.fecha,
-      banco_emisor: form.banco_emisor,
-      bank_account: form.bank_account || undefined,
-      folio: form.folio || undefined,
-      ...(mismoBanco.value
-        ? {}
-        : form.usarReferencia
-          ? { referencia: form.referencia }
-          : { clave_rastreo: form.clave_rastreo }),
-    }
-    check.value = await transferenciasApi('revisar', {
+    const answer = await transferenciasApi('revisar', {
       datos,
       foto: photo.data || undefined,
       filename: photo.filename || undefined,
     })
-    emit('revisada', check.value)
+    emit('revisada', answer)
+    if (mine !== vuelta) return
+    check.value = answer
     follow()
   } catch (e) {
-    problem.value = errorText(e)
-  } finally {
-    busy.value = false
+    const reason = errorText(e)
+    if (!booksSaidNo(e)) emit('revisada', null)
+    if (mine !== vuelta) return toast.error(reason)
+    stop()
+    check.value = null
+    problem.value = reason
   }
 }
 
@@ -650,6 +688,7 @@ function stop() {
 
 async function reintentar() {
   busy.value = true
+  problem.value = ''
   try {
     check.value = await transferenciasApi('reintentar', {
       name: check.value.name,
@@ -668,6 +707,7 @@ function corregir() {
 }
 
 function reset() {
+  vuelta++
   stop()
   check.value = null
   Object.assign(form, blank(), {

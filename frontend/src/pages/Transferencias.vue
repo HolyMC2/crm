@@ -201,8 +201,8 @@
           v-for="(d, i) in depositos?.filas || []"
           :key="d.name"
           :deposito="d"
+          :writes="depositWrites"
           @update:deposito="(next) => (depositos.filas[i] = next)"
-          @decidido="loadDepositos()"
           @comprobante="openProof"
         />
       </div>
@@ -341,6 +341,7 @@
       v-if="reglasWanted"
       v-model:open="sheets.reglas"
       :company="String(route.query.empresa || '')"
+      :writes="depositWrites"
       @guardado="loadDepositos()"
     />
     <ProofSheet
@@ -392,6 +393,7 @@ import {
 } from '@/components/dinero/transferencias'
 import { proofsApi, proofsAvailable } from '@/components/doco/inbox/proofs'
 import { depositosApi } from '@/components/dinero/depositos'
+import { useTapWrites } from '@/composables/useTapWrites'
 import { tenantCurrency } from '@/utils/tenantFormat'
 
 const RevisarTransferenciaSheet = defineAsyncComponent(
@@ -440,6 +442,9 @@ const proofs = ref(null)
 const proofName = ref('')
 const proofWanted = ref(false)
 const depositos = ref(null)
+// The deposit cards' and the rules sheet's taps: one write at a time, one
+// deposits read after a run of them.
+const depositWrites = useTapWrites({ settle: () => loadDepositos() })
 const reglasWanted = ref(sheets.reglas)
 let timer = null
 let searchTimer = null
@@ -537,6 +542,8 @@ async function loadProofs() {
 /** Deposits nobody said whose they are (doco depositos), for who sees the money. */
 async function loadDepositos() {
   if (!proofsAvailable()) return
+  // a read a write overtook would paint the cards from before it
+  const from = depositWrites.readFrom()
   try {
     const out = await depositosApi('lista', {
       company: route.query.empresa || undefined,
@@ -551,9 +558,9 @@ async function loadDepositos() {
           : await depositosApi('ver', { name: wanted }).catch(() => null)
       if (row) out.filas.unshift(row)
     }
-    depositos.value = out
+    if (depositWrites.isFresh(from)) depositos.value = out
   } catch {
-    depositos.value = null
+    if (depositWrites.isFresh(from)) depositos.value = null
   }
 }
 

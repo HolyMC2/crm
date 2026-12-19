@@ -1,8 +1,9 @@
 // Payment proofs customers send by chat (doco comprobantes_pago): the check
 // card in each of its states, what a tap sends, and the thread's chip words;
-// the deposit card (doco depositos): whose a deposit is, and the owner's
-// rule's booking undone from either card; and the review cards (doco
-// revisiones): a party's context and the «Reglas de aplicación» sheet's words.
+// the deposit card (doco depositos): whose a deposit is, answered at the tap,
+// and the owner's rule's booking undone from either card; and the review
+// cards (doco revisiones): a party's context and the «Reglas de aplicación»
+// sheet's words and its undo.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 
@@ -33,6 +34,18 @@ vi.mock('frappe-ui', async () => {
 vi.mock('@/components/ui', async () => {
   const { h } = await import('vue')
   return {
+    BottomSheet: {
+      props: ['open', 'title'],
+      setup:
+        (p, { slots }) =>
+        () =>
+          p.open ? h('div', [slots.default?.(), slots.actions?.()]) : null,
+    },
+    ChipGroup: { setup: () => () => null },
+    Switch: {
+      props: ['modelValue', 'label'],
+      setup: (p) => () => h('span', p.label),
+    },
     chipClass: () => 'chip',
     StatusChip: {
       props: ['label', 'tone'],
@@ -91,6 +104,7 @@ vi.mock('@/components/ajustes/AjustesLink.vue', async () => {
 
 import ProofCheckCard from '@/components/doco/inbox/ProofCheckCard.vue'
 import DepositoCard from '@/components/dinero/DepositoCard.vue'
+import DepositosReglasSheet from '@/components/dinero/DepositosReglasSheet.vue'
 import ContextoParte from '@/components/revisiones/ContextoParte.vue'
 import { destino } from '@/components/revisiones/contexto'
 import {
@@ -513,7 +527,9 @@ describe('the deposit card', () => {
     app = createApp({ render: () => h(component, props) })
     app.mount(host)
   }
-  beforeEach(() => state.call.mockReset())
+  beforeEach(() => {
+    state.call.mockReset()
+  })
   afterEach(() => {
     app?.unmount()
     host?.remove()
@@ -586,6 +602,133 @@ describe('the deposit card', () => {
     )
   })
 
+  // the card as the page holds it: the answer it emits replaces it
+  function mountCard(deposito) {
+    const shown = shallowRef({ ...deposito })
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp({
+      render: () =>
+        h(DepositoCard, {
+          deposito: shown.value,
+          'onUpdate:deposito': (next) => (shown.value = next),
+        }),
+    })
+    app.mount(host)
+  }
+  const text = (sel) => host.querySelector(sel)?.textContent.trim()
+  const refusal = (sentence) =>
+    Object.assign(new Error('ValidationError'), {
+      exc_type: 'ValidationError',
+      messages: [sentence],
+    })
+  const APLICADO = {
+    ...DEPOSITO,
+    estado: 'Aplicado',
+    puede_decidir: false,
+    puede_deshacer: true,
+    destino: { doctype: 'Repair Order', name: 'RO-00745' },
+    revisado_por: 'Tere',
+  }
+
+  it('a choice answers on the card at the tap, «Guardando» until the books say «Aplicado»', async () => {
+    let answer
+    state.call.mockImplementation(() => new Promise((r) => (answer = r)))
+    mountCard(DEPOSITO)
+    await flush()
+    host.querySelector('[data-deposito-si]').click()
+    await nextTick()
+    expect(text('[data-deposito-decidido]')).toBe(
+      'Es el anticipo de RO-00745 · Moto G24',
+    )
+    expect(text('[data-deposito-estado]')).toBe('Guardando')
+    expect(host.querySelector('[data-deposito-si]')).toBeNull()
+    expect(host.querySelector('[data-deposito-deshacer]')).toBeNull()
+    answer(APLICADO)
+    await flush()
+    expect(text('[data-deposito-estado]')).toBe('Aplicado')
+    expect(text('[data-deposito-decidido]')).toBe('Tere lo aplicó a RO-00745')
+    expect(host.querySelector('[data-deposito-deshacer]')).not.toBeNull()
+  })
+
+  it('a refusal gives the choices back with the reason, the pick kept', async () => {
+    let refuse
+    state.call.mockImplementation(() => new Promise((_, no) => (refuse = no)))
+    mountCard(DEPOSITO)
+    await flush()
+    host.querySelector('[data-deposito-candidato="ACC-SINV-9"]').click()
+    await flush()
+    host.querySelector('[data-deposito-si]').click()
+    await nextTick()
+    expect(text('[data-deposito-decidido]')).toBe('Es el pago de ACC-SINV-9')
+    refuse(
+      refusal(
+        'ACC-SINV-9 ya no está entre lo que este depósito puede pagar. Actualiza la tarjeta.',
+      ),
+    )
+    await flush()
+    expect(text('[data-deposito-estado]')).toBe('¿De quién es?')
+    expect(
+      host
+        .querySelector('[data-deposito-candidato="ACC-SINV-9"]')
+        .getAttribute('aria-checked'),
+    ).toBe('true')
+    expect(text('[role="alert"]')).toContain('ya no está')
+    // the books answered: nothing to read again
+    expect(state.call).toHaveBeenCalledTimes(1)
+  })
+
+  it('with no answer the deposit is read again before anything says no', async () => {
+    let after = APLICADO
+    state.call.mockImplementation(async (method) => {
+      if (method.endsWith('.no_es')) throw new TypeError('Failed to fetch')
+      if (method.endsWith('.ver')) return after
+      throw new Error(method)
+    })
+    mountCard(DEPOSITO)
+    await flush()
+    host.querySelector('[data-deposito-no-es]').click()
+    await flush()
+    expect(state.call.mock.calls.map((c) => c[0])).toEqual([
+      'doco.docoutils.depositos.api.no_es',
+      'doco.docoutils.depositos.api.ver',
+    ])
+    // the books kept it: no refusal shown
+    expect(host.querySelector('[role="alert"]')).toBeNull()
+    expect(text('[data-deposito-estado]')).toBe('Aplicado')
+    app.unmount()
+    host.remove()
+    state.call.mockClear()
+    // the books did not: the choices come back with why
+    after = DEPOSITO
+    mountCard(DEPOSITO)
+    await flush()
+    host.querySelector('[data-deposito-no-es]').click()
+    await flush()
+    expect(state.call).toHaveBeenCalledTimes(2)
+    expect(host.querySelector('[data-deposito-si]')).not.toBeNull()
+    expect(text('[role="alert"]')).toBe('No se pudo. Intenta otra vez.')
+  })
+
+  it('«Deshacer $X» says «Deshaciendo» until the books answer', async () => {
+    let answer
+    state.call.mockImplementation(() => new Promise((r) => (answer = r)))
+    mountCard(APLICADO)
+    await flush()
+    host.querySelector('[data-deposito-deshacer]').click()
+    await flush()
+    host.querySelector('[data-deposito-deshacer-si]').click()
+    await nextTick()
+    expect(text('[data-deposito-estado]')).toBe('Deshaciendo')
+    expect(text('[data-deposito-decidido]')).toBe('Tere lo aplicó a RO-00745')
+    expect(host.querySelector('[data-deposito-deshacer-si]')).toBeNull()
+    expect(host.querySelector('[data-deposito-deshacer]')).toBeNull()
+    answer({ ...DEPOSITO })
+    await flush()
+    expect(text('[data-deposito-estado]')).toBe('¿De quién es?')
+    expect(host.querySelector('[data-deposito-si]')).not.toBeNull()
+  })
+
   it('a proof the rule applied: the bank shows it, and the proof card undoes it', async () => {
     mount(ProofCheckCard, {
       proof: {
@@ -622,7 +765,9 @@ describe('the deposit card', () => {
 
 describe('the review cards', () => {
   let host, app
-  beforeEach(() => state.call.mockReset())
+  beforeEach(() => {
+    state.call.mockReset()
+  })
   afterEach(() => {
     app?.unmount()
     host?.remove()
@@ -730,5 +875,105 @@ describe('the review cards', () => {
     expect(
       aplicadaTexto({ ...aplicada, estado: 'Deshecho', deshecho_por: 'Ana' }),
     ).toMatch(/^Deshecho por Ana/)
+  })
+
+  describe('the rules sheet undo', () => {
+    const ROW = {
+      name: 'APR-2026-00002',
+      tipo: 'compra_mp_conocida',
+      estado: 'Aplicado por regla',
+      monto: 129,
+      moneda: 'MXN',
+      detalle: '$129.00 de PRUEBA SOFTWARE registrado como gasto.',
+      aplicado_en: '2026-12-18 10:15:00',
+      puede_deshacer: true,
+    }
+    const DESHECHO = {
+      ...ROW,
+      estado: 'Deshecho',
+      deshecho_por: 'Tere',
+      puede_deshacer: false,
+    }
+    function serve({ deshacer, aplicadas = ROW }) {
+      state.call.mockImplementation((method) => {
+        if (method.endsWith('.ajustes_depositos'))
+          return Promise.resolve({
+            company: 'Tienda',
+            puede_cambiar: true,
+            preguntar: 1,
+            reglas: [],
+            revisores: [],
+            aplicadas: [ROW],
+          })
+        if (method.endsWith('revisiones.api.deshacer')) return deshacer()
+        if (method.endsWith('revisiones.api.aplicadas'))
+          return Promise.resolve({ filas: [aplicadas] })
+        return Promise.reject(new Error(method))
+      })
+    }
+    async function undo() {
+      host = document.createElement('div')
+      document.body.appendChild(host)
+      app = createApp({
+        render: () =>
+          h(DepositosReglasSheet, { open: true, company: 'Tienda' }),
+      })
+      app.mount(host)
+      await flush()
+      const button = () =>
+        host.querySelector(`[data-revision-deshacer="${ROW.name}"]`)
+      button().click()
+      await flush()
+      expect(button().textContent).toBe('Sí, deshacer')
+      button().click()
+      await nextTick()
+      return button
+    }
+    const line = () =>
+      host.querySelector('[data-revision-estado]').textContent.trim()
+    const calls = (end) =>
+      state.call.mock.calls.filter(([m]) => m.endsWith(end)).length
+
+    it('«Sí, deshacer» marks the row at the tap and takes the answer’s row, the sheet not read again', async () => {
+      let answer
+      serve({ deshacer: () => new Promise((r) => (answer = r)) })
+      const button = await undo()
+      expect(line()).toMatch(/^Deshaciendo, \$129\.00/)
+      expect(button()).toBeNull()
+      answer(DESHECHO)
+      await flush()
+      expect(line()).toMatch(/^Deshecho por Tere, \$129\.00/)
+      expect(calls('.ajustes_depositos')).toBe(1)
+      expect(calls('.aplicadas')).toBe(0)
+    })
+
+    it('a refused undo comes back with its reason; one already undone counts as done', async () => {
+      const no = () =>
+        Promise.reject(
+          Object.assign(new Error('PermissionError'), {
+            exc_type: 'PermissionError',
+            messages: [
+              'No puedes deshacer lo que aplicó esta regla, o ya pasaron 7 días.',
+            ],
+          }),
+        )
+      serve({ deshacer: no })
+      let button = await undo()
+      await flush()
+      expect(calls('.aplicadas')).toBe(1)
+      expect(button().textContent).toBe('Deshacer')
+      expect(host.querySelector('[role="alert"]').textContent).toContain(
+        'ya pasaron 7 días',
+      )
+      app.unmount()
+      host.remove()
+      // a retry after a lost answer: the server says no, the rows say done
+      serve({ deshacer: no, aplicadas: DESHECHO })
+      button = await undo()
+      await flush()
+      expect(line()).toMatch(/^Deshecho por Tere/)
+      expect(button()).toBeNull()
+      expect(host.querySelector('[role="alert"]')).toBeNull()
+    })
   })
 })

@@ -334,7 +334,7 @@ vi.mock('@/components/ui', async (importOriginal) =>
                   ? h('div', { 'data-sheet': p.title }, [
                       h('h2', p.title),
                       slots.default?.(),
-                      slots.actions?.(),
+                      h('div', { 'data-sheet-actions': '' }, slots.actions?.()),
                     ])
                   : null,
           },
@@ -395,6 +395,7 @@ vi.mock('frappe-ui', async (importOriginal) =>
         const { h } = await import('vue')
         return {
           call: (...args) => state3.call(...args),
+          toast: { error: (text) => state3.toasts.push(text) },
           Button: {
             props: [
               'label',
@@ -431,6 +432,7 @@ const state3 = vi.hoisted(() => ({
   call: vi.fn(),
   query: {},
   replace: vi.fn(),
+  toasts: [],
 }))
 
 vi.mock('@/components/ui/imageFiles', () => ({ prepareImage: async (f) => f }))
@@ -4967,6 +4969,89 @@ describe('transferencias', () => {
       )
     })
 
+    async function typeAndSend(props = {}) {
+      app = createApp({
+        render: () =>
+          h(RevisarTransferenciaSheet, { open: true, setup: SETUP, ...props }),
+      })
+      app.mount(host)
+      await flush()
+      const monto = host.querySelector('[data-revisar-monto]')
+      monto.value = '500'
+      monto.dispatchEvent(new Event('input'))
+      host.querySelector('[data-revisar-banco="40002"]').click()
+      const clave = host.querySelector('[data-revisar-clave]')
+      clave.value = 'mban01002611170099'
+      clave.dispatchEvent(new Event('input'))
+      await flush()
+      host.querySelector('[data-revisar-enviar]').click()
+      await nextTick()
+    }
+    const refusal = (sentence) =>
+      Object.assign(new Error('ValidationError'), {
+        exc_type: 'ValidationError',
+        messages: [sentence],
+      })
+    const PAGADA =
+      'Esta transferencia ya pagó Factura ACC-SINV-1. Una transferencia paga una sola venta.'
+
+    it('«Revisar» answers «Buscando en Banxico» at the tap; a refusal brings the form back as typed, the reason in the foot', async () => {
+      let refuse
+      state3.call.mockImplementation((method) =>
+        method.endsWith('.revisar')
+          ? new Promise((_, no) => (refuse = no))
+          : Promise.reject(new Error(method)),
+      )
+      await typeAndSend()
+      const searching = host.querySelector('[data-revisar-estado]')
+      expect(searching.dataset.estado).toBe('Searching')
+      expect(searching.textContent).toContain('Buscando en Banxico')
+      expect(searching.textContent).toContain('MBAN01002611170099')
+      expect(searching.textContent).toContain('BBVA')
+      expect(host.querySelector('[data-revisar-enviar]')).toBeNull()
+      refuse(refusal(PAGADA))
+      await flush()
+      expect(host.querySelector('[data-revisar-estado]')).toBeNull()
+      expect(host.querySelector('[data-revisar-monto]').value).toBe('500')
+      expect(host.querySelector('[data-revisar-clave]').value).toBe(
+        'mban01002611170099',
+      )
+      expect(
+        host.querySelector('[data-sheet-actions] [data-revisar-problema]')
+          .textContent,
+      ).toContain('ya pagó')
+    })
+
+    it('with no answer the form comes back and the page reads its list again', async () => {
+      const revisada = vi.fn()
+      state3.call.mockRejectedValue(new TypeError('Failed to fetch'))
+      await typeAndSend({ onRevisada: revisada })
+      await flush()
+      expect(revisada).toHaveBeenCalledWith(null)
+      expect(host.querySelector('[data-revisar-clave]').value).toBe(
+        'mban01002611170099',
+      )
+      expect(host.querySelector('[data-revisar-problema]').textContent).toBe(
+        'Revisa tu conexión e inténtalo de nuevo.',
+      )
+    })
+
+    it('a refusal for a check the sheet already left reaches the worker as a toast', async () => {
+      let refuse
+      state3.toasts.length = 0
+      state3.call.mockImplementation(
+        () => new Promise((_, no) => (refuse = no)),
+      )
+      await typeAndSend()
+      host.querySelector('[data-revisar-otra]').click()
+      await flush()
+      refuse(refusal(PAGADA))
+      await flush()
+      expect(host.querySelector('[data-revisar-monto]').value).toBe('')
+      expect(host.querySelector('[data-revisar-problema]')).toBeNull()
+      expect(state3.toasts).toEqual([PAGADA])
+    })
+
     it('a transfer between two accounts of the same bank waits for the bank, no key asked', async () => {
       app = createApp({
         render: () =>
@@ -5094,6 +5179,88 @@ describe('transferencias', () => {
         m.endsWith('.lista'),
       )[1]
       expect(lista.desde).toBe(lista.hasta)
+    })
+
+    it('three deposit choices answer on their cards at once, save one by one and make one deposits read', async () => {
+      state3.query = { ver: 'depositos' }
+      const deposito = (n) => ({
+        name: `DEP-2026-0000${n}`,
+        estado: 'Por revisar',
+        monto: 100 * n,
+        moneda: 'MXN',
+        fecha: '2026-12-18',
+        banco: 'BBVA Débito',
+        cliente: { customer: '', nombre: '' },
+        candidatos: [],
+        puede_decidir: true,
+      })
+      const answers = []
+      state3.call.mockImplementation((method, args) => {
+        if (method.endsWith('transferencias.inicio'))
+          return Promise.resolve(SETUP)
+        if (method.endsWith('transferencias.lista'))
+          return Promise.resolve({
+            filas: [],
+            resumen: {
+              llegaron: 0,
+              llegaron_total: 0,
+              buscando: 0,
+              no_coinciden: 0,
+              no_aparecen: 0,
+              sin_venta: 0,
+              sin_venta_total: 0,
+              propias: 0,
+            },
+            ve_todas: true,
+            currency: 'MXN',
+          })
+        if (method.endsWith('depositos.api.lista'))
+          return Promise.resolve({
+            filas: [1, 2, 3].map(deposito),
+            por_revisar: 3,
+            puede_reglas: true,
+          })
+        if (method.endsWith('depositos.api.no_es'))
+          return new Promise((resolve) =>
+            answers.push(() =>
+              resolve({
+                ...deposito(Number(args.name.slice(-1))),
+                estado: 'No es de un cliente',
+                puede_decidir: false,
+              }),
+            ),
+          )
+        return Promise.reject(new Error(method))
+      })
+      app = createApp({ render: () => h(Transferencias) })
+      app.mount(host)
+      await vi.waitFor(() =>
+        expect(host.querySelectorAll('[data-deposito-no-es]')).toHaveLength(3),
+      )
+      const count = (end) =>
+        state3.call.mock.calls.filter(([m]) => m.endsWith(end)).length
+      const reads = count('depositos.api.lista')
+      for (const button of host.querySelectorAll('[data-deposito-no-es]'))
+        button.click()
+      await flush()
+      expect(
+        [...host.querySelectorAll('[data-deposito-estado]')].map(
+          (c) => c.textContent,
+        ),
+      ).toEqual(['Guardando', 'Guardando', 'Guardando'])
+      // one write at a time
+      expect(count('.no_es')).toBe(1)
+      for (let i = 0; i < 3; i++) {
+        await vi.waitFor(() => expect(answers).toHaveLength(1))
+        answers.shift()()
+        await flush()
+      }
+      await vi.waitFor(() =>
+        expect(count('depositos.api.lista')).toBe(reads + 1),
+      )
+      await new Promise((r) => setTimeout(r, 30))
+      expect(count('.no_es')).toBe(3)
+      expect(count('depositos.api.lista')).toBe(reads + 1)
     })
   })
 

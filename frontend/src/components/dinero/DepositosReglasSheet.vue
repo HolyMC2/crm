@@ -4,7 +4,8 @@
        finding, the capped rules that apply a bank-proven payment or an
        arriving CFDI or purchase without a tap (all off until the owner turns
        one on with its cap), who reviews each source in Pendientes, and what
-       the rules applied by themselves, with its undo. -->
+       the rules applied by themselves, with its undo: the row says
+       «Deshaciendo» at the tap and takes the books' answer. -->
   <BottomSheet
     :open="open"
     title="Reglas de aplicación"
@@ -109,16 +110,22 @@
         >
           <div class="min-w-0 flex-1">
             <p class="text-sm text-ink-gray-9">{{ a.detalle }}</p>
-            <p class="mt-0.5 text-sm text-ink-gray-7">
+            <p class="mt-0.5 text-sm text-ink-gray-7" data-revision-estado>
               {{ aplicadaTexto(a) }}
+            </p>
+            <p
+              v-if="fallos[a.name]"
+              role="alert"
+              class="mt-0.5 text-sm text-ink-red-7"
+            >
+              {{ fallos[a.name] }}
             </p>
           </div>
           <Button
-            v-if="a.puede_deshacer"
+            v-if="a.puede_deshacer && !a.deshaciendo"
             class="min-h-11 flex-none sm:min-h-8"
             :variant="confirmando === a.name ? 'solid' : 'subtle'"
             :label="confirmando === a.name ? 'Sí, deshacer' : 'Deshacer'"
-            :loading="deshaciendo === a.name"
             :data-revision-deshacer="a.name"
             @click="deshacer(a)"
           />
@@ -143,7 +150,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { Button, call } from 'frappe-ui'
 import {
   BottomSheet,
@@ -152,6 +159,7 @@ import {
   Switch,
   chipClass,
 } from '@/components/ui'
+import { useTapWrites } from '@/composables/useTapWrites'
 import { formatMoney } from '@/utils/display'
 import { errorText } from '@/utils/errorText'
 import {
@@ -160,19 +168,26 @@ import {
   reglaLabel,
   revisoresCambiados,
 } from './depositos'
+import { booksSaidNo } from './porExplicar'
+
+const REVISIONES = 'doco.docoutils.revisiones.api'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
   company: { type: String, default: '' },
+  /** The page's write queue (useTapWrites), shared with the deposit cards. */
+  writes: { type: Object, default: null },
 })
 const emit = defineEmits(['update:open', 'guardado'])
 
+const writes = props.writes || useTapWrites()
 const ajustes = ref(null)
 const form = ref(null)
 const busy = ref(false)
 const problema = ref('')
 const confirmando = ref('')
-const deshaciendo = ref('')
+// name → why its undo did not happen, under its row
+const fallos = reactive({})
 
 const fuentes = computed(() => ajustes.value?.revisores || [])
 const aplicadas = computed(() => ajustes.value?.aplicadas || [])
@@ -279,23 +294,41 @@ async function guardar() {
   }
 }
 
+function fila(name, next) {
+  const rows = ajustes.value?.aplicadas || []
+  const at = rows.findIndex((r) => r.name === name)
+  if (at >= 0) rows[at] = next
+}
+
 // «Deshacer» then «Sí, deshacer» in place: the rule's draft dropped or its
-// entry cancelled, with the person's own rights.
-async function deshacer(a) {
+// entry cancelled, with the person's own rights. The row answers at the tap
+// and takes the answer's row; a refusal or no answer reads the rows again
+// first, since one already undone counts as done.
+function deshacer(a) {
   if (confirmando.value !== a.name) {
     confirmando.value = a.name
     return
   }
-  deshaciendo.value = a.name
-  problema.value = ''
-  try {
-    await call('doco.docoutils.revisiones.api.deshacer', { name: a.name })
-    confirmando.value = ''
-    await load()
-  } catch (e) {
-    problema.value = errorText(e, 'No se pudo deshacer.')
-  } finally {
-    deshaciendo.value = ''
-  }
+  confirmando.value = ''
+  delete fallos[a.name]
+  fila(a.name, { ...a, deshaciendo: true })
+  writes.run(
+    async () => {
+      try {
+        fila(a.name, await call(`${REVISIONES}.deshacer`, { name: a.name }))
+      } catch (e) {
+        const leidas = await call(`${REVISIONES}.aplicadas`, {
+          company: props.company || ajustes.value?.company || undefined,
+        }).catch(() => null)
+        const now = leidas?.filas?.find((r) => r.name === a.name)
+        if (now?.estado === 'Deshecho') return fila(a.name, now)
+        fila(a.name, now || a)
+        fallos[a.name] = booksSaidNo(e)
+          ? errorText(e, 'No se pudo deshacer.')
+          : errorText(e, 'No hubo respuesta. Intenta otra vez.')
+      }
+    },
+    { settle: false },
+  )
 }
 </script>
