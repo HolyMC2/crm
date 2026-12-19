@@ -22,7 +22,6 @@
           type="button"
           :class="chipClass(!line.struck.always)"
           :aria-pressed="!line.struck.always"
-          :disabled="busy"
           data-pc-ocultar-dias
           @click="emit('hide-for', false)"
         >
@@ -32,7 +31,6 @@
           type="button"
           :class="chipClass(line.struck.always)"
           :aria-pressed="line.struck.always"
-          :disabled="busy"
           data-pc-ocultar-siempre
           @click="emit('hide-for', true)"
         >
@@ -40,9 +38,8 @@
         </button>
         <button
           type="button"
-          class="press flex size-11 items-center justify-center rounded-full text-ink-gray-8 hover:bg-surface-gray-2"
+          class="press flex size-11 items-center justify-center rounded-full text-ink-gray-8"
           :aria-label="__('Undo', null, 'PorComprar')"
-          :disabled="busy"
           data-pc-deshacer
           @click="emit('undo')"
         >
@@ -55,23 +52,14 @@
       <span class="min-w-0 break-words text-base text-ink-gray-9">{{
         line.item_name
       }}</span>
-      <span>
-        <span
-          v-if="pill"
-          :class="[
-            PILL,
-            pill.kind === 'agotado' || pill.kind === 'pide'
-              ? PILL_OUT
-              : PILL_SOFT,
-          ]"
-          :data-pc-pill="pill.kind"
-          ><span
-            v-if="pill.kind === 'dias' || pill.kind === 'pide'"
-            class="lucide-hourglass size-3.5"
-            aria-hidden="true"
-          />{{ pill.short || pill.label }}</span
-        >
-      </span>
+      <span
+        :class="[
+          figure ? 'num tabular-nums' : '',
+          late ? 'font-medium text-ink-red-7' : 'text-ink-gray-8',
+        ]"
+        :data-pc-acaba="pill?.kind"
+        >{{ pill ? pill.short || pill.label : '' }}</span
+      >
       <span class="num text-right tabular-nums">{{ qty(line.sold) }}</span>
       <span class="num text-right tabular-nums">{{ qty(line.on_hand) }}</span>
       <span class="num text-right tabular-nums text-ink-gray-7">{{
@@ -90,7 +78,7 @@
         <button
           type="button"
           :class="addClass"
-          :disabled="!canAdd || !ready || busy"
+          :disabled="!canAdd || !ready"
           :aria-pressed="String(added)"
           :aria-label="addLabel"
           :data-pc-linea-agregar="added ? 'agregada' : 'no'"
@@ -175,7 +163,7 @@
           <button
             type="button"
             :class="addClass"
-            :disabled="!canAdd || !ready || busy"
+            :disabled="!canAdd || !ready"
             :aria-pressed="String(added)"
             :aria-label="addLabel"
             :data-pc-linea-agregar="added ? 'agregada' : 'no'"
@@ -191,18 +179,21 @@
         <span
           v-if="pill"
           :class="[
-            PILL,
-            pill.kind === 'agotado' || pill.kind === 'pide'
-              ? PILL_OUT
-              : PILL_SOFT,
+            'inline-flex items-center gap-1',
+            late ? 'font-medium text-ink-red-7' : '',
           ]"
-          :data-pc-pill="pill.kind"
-          ><span
-            v-if="pill.kind === 'dias' || pill.kind === 'pide'"
-            class="lucide-hourglass size-3.5"
-            aria-hidden="true"
-          />{{ pill.label }}</span
+          :title="__('Runs out', null, 'PorComprar')"
+          :data-pc-acaba="pill.kind"
         >
+          <span
+            v-if="figure"
+            class="lucide-hourglass size-4 text-ink-gray-6"
+            aria-hidden="true"
+          />
+          <span :class="figure ? 'num tabular-nums' : ''">{{
+            pill.short || pill.label
+          }}</span>
+        </span>
         <span
           class="inline-flex items-center gap-1"
           :title="soldLabel"
@@ -312,7 +303,6 @@ const props = defineProps({
   quantity: { type: Number, default: 0 },
   wide: { type: Boolean, default: false },
   canAdd: { type: Boolean, default: false },
-  busy: { type: Boolean, default: false },
   quantitiesOnly: { type: Boolean, default: false },
   currency: { type: String, default: '' },
   cycle: { type: Number, default: 14 },
@@ -327,17 +317,21 @@ const emit = defineEmits([
   'undo',
 ])
 
-const PILL =
-  'inline-flex h-6 items-center gap-1 rounded-full px-2 text-sm font-medium'
-const PILL_OUT = 'bg-surface-red-2 text-ink-red-8'
-const PILL_SOFT = 'bg-surface-gray-3 text-ink-gray-8'
 const PRICE_BUTTON =
-  'press -mr-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-sm hover:bg-surface-gray-2'
+  'press -mr-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-sm'
 
 const line = computed(() => props.entry.line)
 const offer = computed(() => props.entry.offer || {})
 const supplier = computed(() => props.entry.supplier)
 const pill = computed(() => pillOf(line.value))
+// a day or a count of days, read as a figure beside the hourglass
+const figure = computed(
+  () => Boolean(pill.value?.short) || pill.value?.kind === 'dias',
+)
+// «Agotado», or a day the order cannot wait past: the line's one red
+const late = computed(
+  () => pill.value?.kind === 'agotado' || pill.value?.kind === 'pide',
+)
 const price = computed(() => unitPrice(line.value, props.entry.offer))
 const added = computed(() => Boolean(line.value.in_draft))
 const ready = computed(
@@ -349,13 +343,7 @@ const addClass = computed(() => [
     ? 'border-2 border-current text-ink-gray-9'
     : 'bg-surface-gray-2 text-ink-gray-9',
 ])
-const addIcon = computed(() =>
-  props.busy
-    ? 'lucide-loader-circle animate-spin'
-    : added.value
-      ? 'lucide-check'
-      : 'lucide-plus',
-)
+const addIcon = computed(() => (added.value ? 'lucide-check' : 'lucide-plus'))
 const addLabel = computed(() =>
   added.value
     ? __('Take {0} out of the purchase', [line.value.item_name], 'PorComprar')

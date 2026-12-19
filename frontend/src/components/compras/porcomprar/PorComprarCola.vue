@@ -120,7 +120,7 @@
         <button
           v-if="problem.again"
           type="button"
-          class="press inline-flex h-10 items-center rounded-full px-4 text-sm font-medium hover:bg-surface-red-2"
+          class="press inline-flex h-10 items-center rounded-full px-4 text-sm font-medium"
           @click="problem.again()"
         >
           {{ __('Try again', null, 'PorComprar') }}
@@ -179,12 +179,13 @@
               aria-hidden="true"
             />
           </span>
-          <!-- The options door sits beside the name's line, never at the end of
-               the chip row below: a row that scrolls has no spare end to hold it. -->
+          <!-- A phone's one options door sits beside the name's line, never at
+               the end of the chip row below: a row that scrolls has no spare end
+               to hold it. A desk ends the fact line with it instead. -->
           <button
             v-if="block.supplier && !wide"
             type="button"
-            class="pc-opciones press pointer-events-auto relative flex size-8 flex-none items-center justify-center rounded-full text-ink-gray-7 hover:bg-surface-gray-2"
+            class="pc-opciones press pointer-events-auto relative flex size-8 flex-none items-center justify-center rounded-full text-ink-gray-7"
             :aria-label="
               __('Supplier options: {0}', [block.label], 'PorComprar')
             "
@@ -232,7 +233,7 @@
               <button
                 v-else-if="queue.can_configure"
                 type="button"
-                class="press pointer-events-auto -mx-2 flex min-h-8 flex-none items-center gap-1 rounded-full px-2 text-ink-gray-7 hover:bg-surface-gray-2"
+                class="press pointer-events-auto -mx-2 flex min-h-8 flex-none items-center gap-1 rounded-full px-2 text-ink-gray-7"
                 :aria-label="
                   __(
                     'Delivery days: {0}',
@@ -269,7 +270,7 @@
                 v-if="chip.lists"
                 type="button"
                 :class="[
-                  'press pointer-events-auto -mx-1 flex min-h-8 flex-none items-center gap-1 whitespace-nowrap rounded-full bg-surface-gray-2 px-2 hover:bg-surface-gray-3',
+                  'press pointer-events-auto -mx-1 flex min-h-8 flex-none items-center gap-1 whitespace-nowrap rounded-full bg-surface-gray-2 px-2',
                   chip.warn ? 'text-ink-amber-8' : 'text-ink-gray-8',
                 ]"
                 :aria-label="listChipsText(chip.count) + ': ' + block.label"
@@ -285,7 +286,7 @@
                 v-else
                 :to="chip.to"
                 :class="[
-                  'press pointer-events-auto -mx-2 flex min-h-8 flex-none items-center gap-1 whitespace-nowrap rounded-full px-2 hover:bg-surface-gray-2',
+                  'press pointer-events-auto -mx-2 flex min-h-8 flex-none items-center gap-1 whitespace-nowrap rounded-full px-2',
                   chip.warn ? 'text-ink-amber-8' : 'text-ink-gray-7',
                 ]"
                 :data-pc-chip="chip.key"
@@ -299,7 +300,7 @@
             <button
               v-if="block.supplier && wide"
               type="button"
-              class="press pointer-events-auto -mr-2 flex min-h-8 flex-none items-center rounded-full px-2 text-ink-gray-7 hover:bg-surface-gray-2"
+              class="press pointer-events-auto -mr-2 flex min-h-8 flex-none items-center rounded-full px-2 text-ink-gray-7"
               :aria-label="
                 __('Supplier options: {0}', [block.label], 'PorComprar')
               "
@@ -310,67 +311,40 @@
               <span class="lucide-ellipsis size-4" aria-hidden="true" />
             </button>
           </span>
-          <!-- The options door sits on the name's line, never in the chip row:
-               a chip row that scrolls has no room to end. -->
-          <button
-            v-if="block.supplier"
-            type="button"
-            class="pc-opciones press pointer-events-auto relative flex size-8 flex-none items-center justify-center rounded-full text-ink-gray-7 hover:bg-surface-gray-2"
-            :aria-label="
-              __('Supplier options: {0}', [block.label], 'PorComprar')
-            "
-            :title="__('Supplier options', null, 'PorComprar')"
-            :data-pc-opciones-abrir="blockKey(block.supplier)"
-            @click="optionsOpen = block.supplier"
-          >
-            <span class="lucide-ellipsis size-4" aria-hidden="true" />
-          </button>
-          <button
+          <!-- Every block's action is tonal: the screen's one filled button is
+               «Nueva compra». A draft a tap is still making shows «Revisar»
+               spinning until its name is back. -->
+          <Button
             v-if="block.draft"
-            type="button"
-            :class="[
-              'pc-accion press relative',
-              index === 0 ? BTN.filled : BTN.tonal,
-              wide ? '' : 'pc-accion-corta',
-            ]"
+            size="lg"
+            :class="['pc-accion relative', wide ? '' : 'pc-accion-corta']"
+            :icon="wide ? undefined : 'lucide-clipboard-check'"
+            :label="
+              wide
+                ? __('Review', null, 'PorComprar')
+                : __('Review the draft', null, 'PorComprar')
+            "
+            :loading="!block.draft.order"
             :aria-label="__('Review the draft', null, 'PorComprar')"
             data-pc-revisar
             @click="review(block)"
-          >
-            <span
-              v-if="!wide"
-              class="lucide-clipboard-check size-4"
-              aria-hidden="true"
-            />
-            <span v-else>{{ __('Review', null, 'PorComprar') }}</span>
-          </button>
-          <button
+          />
+          <Button
             v-else-if="block.supplier && queue.can_add && block.open.length"
-            type="button"
-            :class="[
-              'pc-accion press relative',
-              index === 0 ? BTN.filled : BTN.tonal,
-              wide ? '' : 'pc-accion-corta',
-            ]"
-            :disabled="busy.has(`block:${block.supplier}`)"
+            size="lg"
+            :class="['pc-accion relative', wide ? '' : 'pc-accion-corta']"
             :aria-label="__('Add {0}', [block.open.length], 'PorComprar')"
             data-pc-agregar
             @click="addBlock(block)"
           >
-            <span
-              :class="[
-                busy.has(`block:${block.supplier}`)
-                  ? 'lucide-loader-circle animate-spin'
-                  : 'lucide-plus',
-                'size-4',
-              ]"
-              aria-hidden="true"
-            />
-            <span v-if="wide">{{
+            <template #prefix>
+              <span class="lucide-plus size-4" aria-hidden="true" />
+            </template>
+            <template v-if="wide">{{
               __('Add {0}', [block.open.length], 'PorComprar')
-            }}</span>
-            <span v-else class="num text-sm">{{ block.open.length }}</span>
-          </button>
+            }}</template>
+            <span v-else class="num">{{ block.open.length }}</span>
+          </Button>
         </header>
 
         <!-- Folded, a block keeps no line on the page. -->
@@ -412,11 +386,6 @@
               :quantity="qtyOf(entry)"
               :wide="wide"
               :can-add="Boolean(queue.can_add)"
-              :busy="
-                busy.has(`line:${entry.line.item}`) ||
-                busy.has(`hide:${entry.line.item}`) ||
-                busy.has(`show:${entry.line.item}`)
-              "
               :quantities-only="Boolean(queue.quantities_only)"
               :currency="queue.currency || ''"
               :cycle="Number(queue.cycle) || 14"
@@ -478,7 +447,7 @@
 
       <!-- What was taken off the queue, back with one tap. -->
       <section
-        v-if="queue.hidden"
+        v-if="hiddenCount"
         class="overflow-hidden rounded-7 bg-surface-gray-1"
         data-pc-ocultos
       >
@@ -496,7 +465,7 @@
           <span class="flex-1 text-base text-ink-gray-9"
             >{{ __('Hidden', null, 'PorComprar') }}
             <span class="num ml-1 font-semibold tabular-nums">{{
-              queue.hidden
+              hiddenCount
             }}</span></span
           >
           <span
@@ -526,11 +495,10 @@
             <button
               v-if="queue.can_add"
               type="button"
-              class="press flex size-11 items-center justify-center rounded-full text-ink-gray-8 hover:bg-surface-gray-2"
+              class="press flex size-11 items-center justify-center rounded-full text-ink-gray-8"
               :aria-label="
                 __('Bring back {0}', [row.item_name || row.item], 'PorComprar')
               "
-              :disabled="busy.has(`show:${row.item}`)"
               data-pc-traer
               @click="bringBack(row)"
             >
@@ -576,6 +544,7 @@ import {
   onMounted,
   reactive,
   ref,
+  toRaw,
   useId,
   watch,
 } from 'vue'
@@ -585,13 +554,14 @@ import { chipClass } from '@/components/ui/chipClass'
 import ExpandTransition from '@/components/ui/ExpandTransition.vue'
 import { initials } from '@/components/ui/host'
 import AjustesSwitch from '@/components/ajustes/AjustesSwitch.vue'
+import Button from '@/components/ui/Button.vue'
 import { useLiveList } from '@/composables/liveList'
+import { useTapWrites } from '@/composables/useTapWrites'
 import {
   LIVE_DOCTYPES,
   money,
   outcomeUnknown,
   problemOf,
-  requestId,
 } from '@/composables/useCompras'
 import DiasStepper from './DiasStepper.vue'
 import PorComprarLinea from './PorComprarLinea.vue'
@@ -611,6 +581,7 @@ import {
   listChipsText,
   openBlocks,
   pcApi,
+  placedQueue,
   proposedCount,
   putLines,
   searchOn,
@@ -662,16 +633,10 @@ const emit = defineEmits(['drafts', 'count', 'on'])
 
 const route = useRoute()
 const router = useRouter()
-const BTN = Object.freeze({
-  filled:
-    'ml-auto inline-flex h-10 flex-none items-center gap-1.5 rounded-full bg-surface-gray-10 px-4 text-sm font-medium text-ink-base hover:bg-surface-gray-9 disabled:opacity-50',
-  tonal:
-    'ml-auto inline-flex h-10 flex-none items-center gap-1.5 rounded-full bg-[var(--muelle-secondary-container)] px-4 text-sm font-medium text-[var(--muelle-on-secondary-container)] disabled:opacity-50',
-})
 const SAVE_AFTER_MS = 600
-// A live save this soon after one of this screen's own writes is that write:
-// the screen already read the queue again after it.
-const OWN_WRITE_MS = 1500
+// The read after a run of taps waits past the live hub's echo of the run's last
+// write (it calls after 800 ms of quiet), so that echo needs no read of its own.
+const SETTLE_MS = 1000
 
 const queue = ref(null)
 const problem = ref(null)
@@ -686,6 +651,8 @@ const optionsOpen = ref('')
 const leadTyped = reactive({})
 const hiddenOpen = ref(false)
 const hiddenRows = ref(null)
+// products taken off (+) or brought back (−) since the last read
+const hiddenShift = ref(0)
 const sheet = reactive({ open: false, entry: null })
 const ajustes = reactive({ open: false, turnOn: false, focus: '' })
 // What this device remembers for the queue's company (pliegue.js), and the
@@ -694,12 +661,23 @@ const company = ref(null)
 const remembered = ref({ open: {}, sort: '', hiddenOpen: false })
 const searchToggles = reactive({})
 const uid = useId()
-// One request id per pending write: asking again after a lost answer reuses it.
+// A tap shows its result at once: the line in or out of its supplier's draft
+// (`placed`), and the draft a write made (`orders`), until a read shows them.
+const placed = reactive({})
+const orders = reactive({})
+// The writes go one by one behind the screen; one quiet read follows a run.
+const writes = useTapWrites({ settle: settled, settleMs: SETTLE_MS })
+// a run of taps is on its way or its read has not started yet: that read shows
+// whatever was saved meanwhile, a teammate's purchase included
+let covered = false
+// One request id per supplier's pending put: asking again after a lost answer
+// reuses it, for the same lines only.
 const pending = {}
 // A typed quantity or lead time saves once the taps stop, or at once when the
 // queue leaves the screen; from then on only a toast can say a save failed.
 const saves = saveSoon(SAVE_AFTER_MS)
 let gone = false
+let taps = 0
 
 const soldLabel = computed(() =>
   __('Sold {0} wk', [queue.value?.weeks || 8], 'PorComprar'),
@@ -717,14 +695,20 @@ const sortChips = computed(() => [
     icon: 'lucide-package',
   },
 ])
+// the queue as the worker's taps left it
+const shown = computed(() => placedQueue(queue.value, placed))
 const blocks = computed(() =>
-  blocksOf(queue.value, {
+  blocksOf(shown.value, {
     picks,
     typed,
     struck: struck.value,
+    orders,
     sort: sort.value,
     search: props.search,
   }),
+)
+const hiddenCount = computed(() =>
+  Math.max(0, (Number(queue.value?.hidden) || 0) + hiddenShift.value),
 )
 
 const opened = computed(() =>
@@ -734,10 +718,11 @@ const opened = computed(() =>
     toggles: searchToggles,
   }),
 )
-const optionsBlock = computed(
-  () =>
-    blocks.value.find((block) => block.supplier === optionsOpen.value) || null,
-)
+// the sheet steps the delivery days the header shows, typed ones included
+const optionsBlock = computed(() => {
+  const block = blocks.value.find((b) => b.supplier === optionsOpen.value)
+  return block ? { ...block, lead: leadDays(block) } : null
+})
 const anyOpen = computed(() => opened.value.size > 0)
 const foldAllLabel = computed(() =>
   anyOpen.value
@@ -803,22 +788,34 @@ watch(
   },
 )
 
+/** A read that saw every write of the screen: what the taps showed is the server's now. */
+function settleTaps(data) {
+  for (const key of Object.keys(placed)) delete placed[key]
+  for (const key of Object.keys(orders)) delete orders[key]
+  for (const supplier of Object.keys(leadTyped))
+    if (!saves.has(`lead:${supplier}`)) delete leadTyped[supplier]
+  struck.value = struck.value.filter((s) => !s.shown)
+  hiddenShift.value = 0
+  // what the server now holds needs no typed number of its own
+  for (const line of data?.lines || [])
+    if (
+      line.in_draft &&
+      !saves.has(line.item) &&
+      Number(line.in_draft.qty) === typed[line.item]
+    )
+      delete typed[line.item]
+}
+
 let reading = 0
 async function load() {
   const ticket = ++reading
+  const from = writes.readFrom()
   try {
     const data = await pcApi('queue')
     if (ticket !== reading) return
     if (data?.on) adopt(data.company)
+    if (writes.isFresh(from)) settleTaps(data)
     queue.value = data
-    // what the server now holds needs no typed number of its own
-    for (const line of data?.lines || [])
-      if (
-        line.in_draft &&
-        !saves.has(line.item) &&
-        Number(line.in_draft.qty) === typed[line.item]
-      )
-        delete typed[line.item]
     if (hiddenOpen.value && data?.hidden) loadHidden()
   } catch (error) {
     if (ticket !== reading) return
@@ -840,8 +837,9 @@ async function loadHidden() {
       problem.value = { ...problemOf(error), again: loadHidden }
   }
 }
-// Reads nobody waits on (the tab shown again, a save elsewhere) share one
-// read in flight, and one more after it when another arrived meanwhile.
+// Reads nobody waits on (the tab shown again, a save elsewhere, the read after
+// a run of taps) share one read in flight, and one more after it when another
+// arrived meanwhile.
 let passive = null
 let rerun = false
 function reload() {
@@ -857,111 +855,133 @@ function reload() {
   })().finally(() => (passive = null))
   return passive
 }
+function settled() {
+  covered = false
+  if (!gone) reload()
+}
 function onVisible() {
   if (document.visibilityState === 'visible') reload()
 }
 // A purchase, request, receipt or bill saved elsewhere changes what the queue
 // proposes: a teammate, or the assistant and another tab under the same login.
-let wroteAt = 0
 useLiveList(
   LIVE_DOCTYPES,
   () => {
-    if (!queue.value?.on || Date.now() - wroteAt < OWN_WRITE_MS) return
+    if (!queue.value?.on || covered) return
     return reload()
   },
   { ownSaves: true },
 )
 
 watch(
-  queue,
+  shown,
   (data) => {
     emit('on', Boolean(data?.on))
     emit('count', proposedCount(data))
-    emit('drafts', draftsShown(data))
+    emit('drafts', draftsShown(queue.value))
   },
   { immediate: true },
 )
 
-const supplierTails = new Map()
-function enqueueSupplier(supplier, task) {
+/** One write of the screen, behind the others: a refusal puts the screen back (`undo`) and says why, with «Volver a intentar» (`again`). */
+function send(task, { undo = null, again = null, settle = true } = {}) {
+  if (settle) covered = true
+  return writes.run(
+    async () => {
+      problem.value = null
+      try {
+        return (await task()) ?? true
+      } catch (error) {
+        undo?.()
+        problem.value = { ...problemOf(error), again }
+        return null
+      }
+    },
+    { settle },
+  )
+}
+
+/** The supplier's draft takes these lines now (inside a write). */
+async function putNow(supplier, lines) {
   const key = supplier || '__none'
-  const prev = supplierTails.get(key) || Promise.resolve()
-  const run = prev.then(task, task)
-  supplierTails.set(
-    key,
-    run.catch(() => {}),
-  )
-  return run
-}
-
-async function write(key, run, again) {
-  if (busy.has(key)) return null
-  pending[key] ||= requestId()
-  busy.add(key)
-  problem.value = null
+  const sig = JSON.stringify(lines)
+  if (pending[key]?.sig !== sig) pending[key] = { id: writes.requestId(), sig }
+  const mine = pending[key]
+  let result
   try {
-    const result = await run(pending[key])
-    delete pending[key]
-    return result ?? true
+    result = await putLines({ request_id: mine.id, supplier, lines })
   } catch (error) {
-    if (!outcomeUnknown(error)) delete pending[key]
-    problem.value = { ...problemOf(error), again }
-    return null
-  } finally {
-    busy.delete(key)
-    wroteAt = Date.now()
+    if (!outcomeUnknown(error) && pending[key] === mine) delete pending[key]
+    throw error
+  }
+  if (pending[key] === mine) delete pending[key]
+  if (result?.deleted) delete orders[supplier]
+  else if (result?.name) orders[supplier] = result.name
+  return result
+}
+
+/** The lines show in (`{ qty }`) or out (`{ out: true }`) of the draft at once; → undo. */
+function place(items, supplier) {
+  const before = items.map(({ item, qty, out }) => {
+    const prev = placed[item]
+    const mark = out ? { out: true } : { qty, supplier }
+    placed[item] = mark
+    return { item, prev, mark }
+  })
+  return () => {
+    for (const { item, prev, mark } of before)
+      if (toRaw(placed[item]) === mark) {
+        if (prev) placed[item] = prev
+        else delete placed[item]
+      }
   }
 }
 
-function put(key, supplier, lines, again) {
-  return enqueueSupplier(supplier, () =>
-    write(
-      key,
-      (request_id) => putLines({ request_id, supplier, lines }),
-      again,
-    ),
-  )
-}
-
-async function addLine(entry) {
+function addLine(entry) {
   const { line, supplier } = entry
+  if (!supplier) return
   saves.drop(line.item)
-  const done = await put(
-    `line:${line.item}`,
-    supplier,
-    [{ item: line.item, qty: qtyOf(entry) }],
-    () => addLine(entry),
+  const lines = [{ item: line.item, qty: qtyOf(entry) }]
+  const undo = place(lines, supplier)
+  return send(
+    async () => {
+      await putNow(supplier, lines)
+      delete picks[line.item]
+    },
+    { undo, again: () => addLine(entry) },
   )
-  if (!done) return
-  delete picks[line.item]
-  await load()
 }
 
-async function addBlock(block) {
-  for (const e of block.open) {
-    saves.drop(e.line.item)
-  }
+function addBlock(block) {
+  const { supplier } = block
+  for (const e of block.open) saves.drop(e.line.item)
   const lines = block.open.map((e) => ({ item: e.line.item, qty: qtyOf(e) }))
-  const done = await put(`block:${block.supplier}`, block.supplier, lines, () =>
-    addBlock(block),
+  if (!supplier || !lines.length) return
+  const undo = place(lines, supplier)
+  return send(
+    async () => {
+      await putNow(supplier, lines)
+      for (const { item } of lines) delete picks[item]
+    },
+    { undo, again: () => addBlock(block) },
   )
-  if (!done) return
-  for (const e of block.open) delete picks[e.line.item]
-  await load()
 }
 
-async function takeOut(entry) {
+function takeOut(entry) {
   const { line, supplier } = entry
-  saves.drop(line.item)
-  const done = await put(
-    `line:${line.item}`,
-    supplier,
-    [{ item: line.item, qty: 0 }],
-    () => takeOut(entry),
-  )
-  if (!done) return
-  delete typed[line.item]
-  await load()
+  const item = line.item
+  saves.drop(item)
+  const typedWas = typed[item]
+  delete typed[item]
+  const unplace = place([{ item, out: true }], supplier)
+  return send(() => putNow(supplier, [{ item, qty: 0 }]), {
+    undo: () => {
+      unplace()
+      if (typedWas !== undefined && typed[item] === undefined)
+        typed[item] = typedWas
+    },
+    again: () => takeOut(entry),
+  })
 }
 
 function setQty(entry, value) {
@@ -972,11 +992,17 @@ function setQty(entry, value) {
   if (!line.in_draft) return
   // an added line saves its new quantity once the taps stop
   saves.later(line.item, async () => {
-    const done = await put(
-      `line:${line.item}`,
-      entry.supplier,
-      [{ item: line.item, qty: typed[line.item] }],
-      () => setQty(entry, typed[line.item]),
+    const sent = typed[line.item]
+    const done = await send(
+      () => putNow(entry.supplier, [{ item: line.item, qty: sent }]),
+      {
+        // refused: the line shows what its draft holds
+        undo: () => {
+          if (typed[line.item] === sent && !saves.has(line.item))
+            delete typed[line.item]
+        },
+        again: () => setQty(entry, sent),
+      },
     )
     if (gone && !done && problem.value)
       toast.error(
@@ -985,88 +1011,131 @@ function setQty(entry, value) {
           problem.value.detail,
         ]),
       )
-    if (done && !gone) await load()
   })
 }
 
+function restruck(item, change) {
+  struck.value = struck.value.map((s) =>
+    s.line.item === item ? { ...s, ...change } : s,
+  )
+}
+
 /** Stepped to 0: off the queue for «Pedido cada» days, in place, with undo. */
-async function strike(entry) {
+function strike(entry) {
   const { line, rank, supplier } = entry
   if (!queue.value?.can_add) return
+  const item = line.item
   const was = {
     inDraft: Boolean(line.in_draft),
     qty: qtyOf(entry),
     supplier,
   }
-  if (was.inDraft) {
-    const out = await put(
-      `line:${line.item}`,
-      supplier,
-      [{ item: line.item, qty: 0 }],
-      () => strike(entry),
-    )
-    if (!out) return
-  }
-  const hidden = await write(
-    `hide:${line.item}`,
-    () => pcApi('hide', { item: line.item }),
-    () => strike(entry),
-  )
-  if (!hidden) return
-  delete typed[line.item]
-  saves.drop(line.item)
+  const typedWas = typed[item]
+  delete typed[item]
+  saves.drop(item)
+  const tap = ++taps
   struck.value = [
-    ...struck.value.filter((s) => s.line.item !== line.item),
+    ...struck.value.filter((s) => s.line.item !== item),
     {
-      line: { ...line, in_draft: null },
+      line: { ...line, in_draft: null, placed_supplier: '' },
       rank,
-      always: Boolean(hidden.always),
-      until: hidden.until || null,
+      always: false,
+      until: null,
       was,
+      tap,
     },
   ]
-  await load()
+  hiddenShift.value += 1
+  const unplace = was.inDraft ? place([{ item, out: true }], supplier) : null
+  return send(
+    async () => {
+      if (was.inDraft) await putNow(supplier, [{ item, qty: 0 }])
+      const hidden = await pcApi('hide', { item })
+      restruck(item, {
+        always: Boolean(hidden?.always),
+        until: hidden?.until || null,
+      })
+    },
+    {
+      undo: () => {
+        if (!struck.value.some((s) => s.tap === tap)) return
+        struck.value = struck.value.filter((s) => s.tap !== tap)
+        hiddenShift.value -= 1
+        unplace?.()
+        if (typedWas !== undefined && typed[item] === undefined)
+          typed[item] = typedWas
+      },
+      again: () => strike(entry),
+    },
+  )
 }
 
-async function hideFor(gone, always) {
+function hideFor(gone, always) {
   if (gone.always === always) return
-  const hidden = await write(
-    `hide:${gone.line.item}`,
-    () => pcApi('hide', { item: gone.line.item, always: always ? 1 : 0 }),
-    () => hideFor(gone, always),
-  )
-  if (!hidden) return
-  struck.value = struck.value.map((s) =>
-    s.line.item === gone.line.item
-      ? { ...s, always: Boolean(hidden.always), until: hidden.until || null }
-      : s,
-  )
-}
-
-async function unstrike(gone) {
   const item = gone.line.item
-  const shown = await write(
-    `show:${item}`,
-    () => pcApi('show', { item }),
-    () => unstrike(gone),
+  const before = gone.always
+  restruck(item, { always })
+  return send(
+    async () => {
+      const hidden = await pcApi('hide', { item, always: always ? 1 : 0 })
+      restruck(item, {
+        always: Boolean(hidden?.always),
+        until: hidden?.until || null,
+      })
+    },
+    {
+      undo: () => restruck(item, { always: before }),
+      again: () => hideFor(gone, always),
+    },
   )
-  if (!shown) return
-  struck.value = struck.value.filter((s) => s.line.item !== item)
-  if (gone.was.inDraft && gone.was.supplier)
-    await put(`line:${item}`, gone.was.supplier, [{ item, qty: gone.was.qty }])
-  await load()
 }
 
-async function bringBack(row) {
-  const shown = await write(
-    `show:${row.item}`,
-    () => pcApi('show', { item: row.item }),
-    () => bringBack(row),
+function unstrike(gone) {
+  const item = gone.line.item
+  const tap = ++taps
+  // back in its place at once, as the line it was
+  restruck(item, { shown: true, tap })
+  hiddenShift.value -= 1
+  const back = gone.was.inDraft && gone.was.supplier
+  const unplace = back
+    ? place([{ item, qty: gone.was.qty }], gone.was.supplier)
+    : null
+  return send(
+    async () => {
+      await pcApi('show', { item })
+      if (back) await putNow(gone.was.supplier, [{ item, qty: gone.was.qty }])
+    },
+    {
+      undo: () => {
+        if (!struck.value.some((s) => s.tap === tap)) return
+        restruck(item, { shown: false, tap: gone.tap })
+        hiddenShift.value += 1
+        unplace?.()
+      },
+      again: () => unstrike(gone),
+    },
   )
-  if (!shown) return
+}
+
+function bringBack(row) {
+  const rows = hiddenRows.value || []
+  const at = rows.findIndex((r) => r.item === row.item)
+  hiddenRows.value = rows.filter((r) => r.item !== row.item)
   struck.value = struck.value.filter((s) => s.line.item !== row.item)
-  await load()
-  await loadHidden()
+  hiddenShift.value -= 1
+  return send(() => pcApi('show', { item: row.item }), {
+    undo: () => {
+      const now = hiddenRows.value || []
+      if (!now.some((r) => r.item === row.item))
+        hiddenRows.value = [
+          ...now.slice(0, Math.max(at, 0)),
+          row,
+          ...now.slice(Math.max(at, 0)),
+        ]
+      hiddenShift.value += 1
+    },
+    again: () => bringBack(row),
+  })
 }
 
 function toggleHidden() {
@@ -1080,14 +1149,14 @@ function setLead(block, days) {
   leadTyped[supplier] = Math.max(0, Math.min(365, days))
   saves.later(`lead:${supplier}`, async () => {
     const sent = leadTyped[supplier]
-    // after the supplier's save in flight, never dropped by its busy key
-    const done = await enqueueSupplier(supplier, () =>
-      write(
-        `lead:${supplier}`,
-        () => pcApi('lead', { supplier, days: sent }),
-        () => setLead(block, sent),
-      ),
-    )
+    // behind the supplier's save in flight: the writes go one by one
+    const done = await send(() => pcApi('lead', { supplier, days: sent }), {
+      undo: () => {
+        if (leadTyped[supplier] === sent && !saves.has(`lead:${supplier}`))
+          delete leadTyped[supplier]
+      },
+      again: () => setLead(block, sent),
+    })
     if (gone && !done && problem.value)
       toast.error(
         __('The delivery days of {0} were not saved: {1}', [
@@ -1095,10 +1164,6 @@ function setLead(block, days) {
           problem.value.detail,
         ]),
       )
-    if (gone || !done) return
-    await load()
-    if (!saves.has(`lead:${supplier}`) && leadTyped[supplier] === sent)
-      delete leadTyped[supplier]
   })
 }
 
@@ -1130,16 +1195,19 @@ function openAjustes({ turnOn = false, focus = '' } = {}) {
 }
 async function turnOn() {
   if (queue.value?.needs_receive_at) return openAjustes({ turnOn: true })
-  const done = await write(
-    'switch',
-    () => pcApi('save_settings', { on: 1 }),
-    turnOn,
-  )
-  if (done) await load()
+  if (busy.has('switch')) return
+  busy.add('switch')
+  // the queue shows only once it is read: its read follows the switch at once
+  const done = await send(() => pcApi('save_settings', { on: 1 }), {
+    again: turnOn,
+    settle: false,
+  })
+  busy.delete('switch')
+  if (done) await reload()
 }
 async function settingsSaved() {
   ajustes.open = false
-  await load()
+  await reload()
 }
 
 onMounted(() => {
@@ -1185,10 +1253,10 @@ defineExpose({ load })
 </script>
 
 <style scoped>
-/* A block's header row. Phone: the name and the total, then what it holds
-   with «Agregar N» under the total. Wide: the button spans both lines. The
-   toggle covers the row under its parts; only the delivery days and the
-   button take the pointer themselves. */
+/* A block's header row. Phone: the name, the options door and the total, then
+   what it holds with «Agregar N» under the total. Wide: the button spans both
+   lines and the door ends the fact line. The toggle covers the row under its
+   parts; only the doors and the button take the pointer themselves. */
 .pc-cabeza {
   display: grid;
   grid-template-columns: 2.5rem minmax(0, 1fr) auto auto;
@@ -1237,6 +1305,7 @@ defineExpose({ load })
   width: 2.5rem;
   padding-left: 0;
   padding-right: 0;
+  gap: 0.125rem;
   justify-content: center;
 }
 

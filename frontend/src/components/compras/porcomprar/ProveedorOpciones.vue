@@ -134,6 +134,7 @@
 import { computed } from 'vue'
 import { BottomSheet } from '@/components/ui'
 import { sourceRoute } from '@/utils/shellRoutes'
+import DiasStepper from './DiasStepper.vue'
 import { creditChip, daysText, listChips } from './porComprar'
 
 const props = defineProps({

@@ -19,6 +19,7 @@ import {
   listChips,
   openBlocks,
   pillOf,
+  placedQueue,
   proposedCount,
   putLines,
   shortDay,
@@ -652,6 +653,83 @@ describe('porComprar', () => {
       expect(proposedCount(q)).toBe(1)
     })
 
+    it('a tap on its way shows in the block: in or out of the draft, the total moved by what changed', () => {
+      const q = queue({
+        lines: [
+          line({ in_draft: { order: 'PUR-ORD-1', qty: 4 } }),
+          line({ item: 'BAT-A32', qty: 5, price: 96 }),
+        ],
+        drafts: [
+          {
+            supplier: 'SUP-ALT',
+            order: 'PUR-ORD-1',
+            count: 1,
+            net_total: 1648,
+            currency: 'MXN',
+          },
+        ],
+      })
+      // BAT-A32 added, then PANT-11 stepped to 6 while its save waits
+      const added = placedQueue(q, {
+        'BAT-A32': { qty: 5, supplier: 'SUP-ALT' },
+      })
+      const [block] = blocksOf(added, { typed: { 'PANT-11': 6 } })
+      expect(block.added).toBe(2)
+      expect(block.open).toHaveLength(0)
+      // 1648 + 5 × 96 + 2 × 412
+      expect(block.amount).toBe(1648 + 480 + 824)
+      expect(proposedCount(added)).toBe(0)
+      // PANT-11 taken out: the draft's total drops by its line
+      const [out] = blocksOf(placedQueue(q, { 'PANT-11': { out: true } }))
+      expect(out.draft).toBeNull()
+      expect(out.open.map((e) => e.line.item)).toEqual(['PANT-11', 'BAT-A32'])
+      expect(placedQueue(q, {})).toBe(q)
+    })
+
+    it('a draft a tap is still making waits for its name, then takes the one the write answered', () => {
+      const q = placedQueue(queue(), {
+        'PANT-11': { qty: 4, supplier: 'SUP-ALT' },
+      })
+      const [making] = blocksOf(q)
+      expect(making.draft).toEqual({ supplier: 'SUP-ALT', order: null })
+      // no server total yet: the lines in the draft
+      expect(making.amount).toBe(4 * 412)
+      const [named] = blocksOf(q, { orders: { 'SUP-ALT': 'PUR-ORD-9' } })
+      expect(named.draft.order).toBe('PUR-ORD-9')
+    })
+
+    it('a supplier picked on screen and added keeps the line in that block', () => {
+      const q = placedQueue(queue(), {
+        'PANT-11': { qty: 4, supplier: 'SUP-PIX' },
+      })
+      const pixel = blocksOf(q).find((b) => b.supplier === 'SUP-PIX')
+      expect(pixel.entries.map((e) => e.line.item)).toContain('PANT-11')
+      expect(pixel.added).toBe(1)
+    })
+
+    it('a product struck on screen takes the server line’s place until the next visit', () => {
+      const q = queue()
+      const struckLine = {
+        line: { ...q.lines[0], in_draft: null },
+        rank: 0,
+        always: false,
+        was: { inDraft: false, qty: 4, supplier: 'SUP-ALT' },
+      }
+      const [block] = blocksOf(q, { struck: [struckLine] })
+      expect(block.entries.map((e) => e.line.item)).toEqual([
+        'PANT-11',
+        'BAT-A32',
+      ])
+      expect(block.entries[0].line.struck).toBe(struckLine)
+      expect(block.total).toBe(1)
+      // brought back: the line as it was, until a read lists it again
+      const [back] = blocksOf(queue({ lines: q.lines.slice(1) }), {
+        struck: [{ ...struckLine, shown: true }],
+      })
+      expect(back.entries[0].line.struck).toBeUndefined()
+      expect(back.total).toBe(2)
+    })
+
     it('a supplier block carries every one of its current lists', () => {
       const block = blocksOf(
         queue({
@@ -939,7 +1017,7 @@ describe('porComprar', () => {
       expect(host.querySelector('[data-pc-guardar]').disabled).toBe(true)
     })
 
-    it('shows the blocks, the filled button on the top one only, and the count', async () => {
+    it('shows the blocks, the top one first, every block action tonal, and the count', async () => {
       answer({ queue: queue() })
       mount()
       await flush()
@@ -956,8 +1034,12 @@ describe('porComprar', () => {
         'Add 1',
       ])
       expect(adds.map((b) => b.textContent.trim())).toEqual(['2', '1'])
-      expect(adds[0].className).toContain('bg-surface-gray-10')
-      expect(adds[1].className).not.toContain('bg-surface-gray-10')
+      // the screen's one filled button is «Nueva compra»: the top block leads by
+      // its place, every block's action is the kit's tonal button
+      expect(adds[0].closest('[data-pc-bloque]').dataset.pcBloque).toBe(
+        'SUP-ALT',
+      )
+      expect(adds.map((b) => b.dataset.kitButton)).toEqual(['subtle', 'subtle'])
       expect(
         blocks[0].querySelector('[data-pc-importe]').textContent,
       ).toContain('2,128')
@@ -990,26 +1072,175 @@ describe('porComprar', () => {
       )
     })
 
-    it('«Agregar N» posts the block once and reads the queue again', async () => {
-      answer({
-        queue: queue(),
-        put: { name: 'PUR-ORD-9', created: true },
-      })
-      mount()
-      await flush()
-      host.querySelector('[data-pc-agregar]').click()
-      await flush()
-      const puts = calls('put')
-      expect(puts).toHaveLength(1)
-      expect(puts[0][1]).toMatchObject({
-        supplier: 'SUP-ALT',
-        lines: [
-          { item: 'PANT-11', qty: 4 },
-          { item: 'BAT-A32', qty: 5 },
-        ],
-      })
-      expect(puts[0][1].request_id).toBeTruthy()
-      expect(calls('queue')).toHaveLength(2)
+    it('«Agregar N» shows the lines in the draft at once, posts the block once and reads the queue once after the run', async () => {
+      vi.useFakeTimers()
+      try {
+        let arrive
+        answer({
+          queue: queue(),
+          put: () =>
+            new Promise((resolve) => {
+              arrive = () => resolve({ name: 'PUR-ORD-9', created: true })
+            }),
+        })
+        mount()
+        await flush()
+        block('SUP-ALT').querySelector('[data-pc-agregar]').click()
+        await flush()
+        // at the tap: the lines are in the draft, «Revisar» waits for its name
+        const header = block('SUP-ALT')
+        expect(header.querySelector('[data-pc-agregar]')).toBeNull()
+        expect(
+          header.querySelector('[data-pc-borrador]').textContent.trim(),
+        ).toBe('Draft 2 of 2')
+        const review = header.querySelector('[data-pc-revisar]')
+        expect(review.getAttribute('aria-busy')).toBe('true')
+        expect(events.count).toHaveBeenLastCalledWith(2)
+        const puts = calls('put')
+        expect(puts).toHaveLength(1)
+        expect(puts[0][1]).toMatchObject({
+          supplier: 'SUP-ALT',
+          lines: [
+            { item: 'PANT-11', qty: 4 },
+            { item: 'BAT-A32', qty: 5 },
+          ],
+        })
+        expect(puts[0][1].request_id).toBeTruthy()
+        arrive()
+        await flush()
+        // the write's answer names the draft before any read
+        expect(
+          block('SUP-ALT')
+            .querySelector('[data-pc-revisar]')
+            .getAttribute('aria-busy'),
+        ).toBeNull()
+        expect(calls('queue')).toHaveLength(1)
+        await vi.advanceTimersByTimeAsync(1000)
+        await flush()
+        expect(calls('queue')).toHaveLength(2)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('taps on several blocks in a row: one put each, behind each other, and one read after the run', async () => {
+      vi.useFakeTimers()
+      try {
+        const arrivals = []
+        answer({
+          queue: queue(),
+          put: (args) =>
+            new Promise((resolve) =>
+              arrivals.push(() =>
+                resolve({ name: `PUR-${args.supplier}`, created: true }),
+              ),
+            ),
+        })
+        mount()
+        await flush()
+        block('SUP-ALT').querySelector('[data-pc-agregar]').click()
+        block('SUP-PIX').querySelector('[data-pc-agregar]').click()
+        await flush()
+        // both show at once; the second waits for the first
+        expect(host.querySelectorAll('[data-pc-agregar]')).toHaveLength(0)
+        expect(calls('put')).toHaveLength(1)
+        arrivals.shift()()
+        await flush()
+        expect(calls('put').map(([, args]) => args.supplier)).toEqual([
+          'SUP-ALT',
+          'SUP-PIX',
+        ])
+        await vi.advanceTimersByTimeAsync(600)
+        arrivals.shift()()
+        await flush()
+        expect(calls('queue')).toHaveLength(1)
+        await vi.advanceTimersByTimeAsync(1000)
+        await flush()
+        expect(calls('queue')).toHaveLength(2)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('a refused put brings the lines back with the reason and a way to try again', async () => {
+      vi.useFakeTimers()
+      try {
+        let refuse = true
+        answer({
+          queue: queue(),
+          put: () => {
+            if (refuse) {
+              const error = new Error('Ese proveedor está desactivado.')
+              error.messages = ['Ese proveedor está desactivado. Elige otro.']
+              throw error
+            }
+            return { name: 'PUR-ORD-9' }
+          },
+        })
+        mount()
+        await flush()
+        await openBlock('SUP-ALT')
+        const add = () =>
+          host.querySelector(
+            '[data-pc-linea="PANT-11"] [data-pc-linea-agregar]',
+          )
+        add().click()
+        await flush()
+        expect(add().dataset.pcLineaAgregar).toBe('no')
+        const alert = host.querySelector('[data-pc-problema]')
+        expect(alert.textContent).toContain('desactivado')
+        expect(
+          block('SUP-ALT').querySelector('[data-pc-agregar]'),
+        ).not.toBeNull()
+        refuse = false
+        alert.querySelector('button').click()
+        await flush()
+        expect(add().dataset.pcLineaAgregar).toBe('agregada')
+        expect(host.querySelector('[data-pc-problema]')).toBeNull()
+        expect(calls('put')).toHaveLength(2)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('a line answers its taps while its save is on its way: added, then out, in order', async () => {
+      vi.useFakeTimers()
+      try {
+        let arrive
+        answer({
+          queue: queue(),
+          put: (args) =>
+            args.lines[0].qty
+              ? new Promise((resolve) => {
+                  arrive = () => resolve({ name: 'PUR-ORD-9', created: true })
+                })
+              : { name: 'PUR-ORD-9', deleted: true },
+        })
+        mount()
+        await flush()
+        await openBlock('SUP-ALT')
+        const add = () =>
+          host.querySelector(
+            '[data-pc-linea="PANT-11"] [data-pc-linea-agregar]',
+          )
+        add().click()
+        await flush()
+        expect(add().disabled).toBe(false)
+        expect(add().dataset.pcLineaAgregar).toBe('agregada')
+        add().click()
+        await flush()
+        expect(add().dataset.pcLineaAgregar).toBe('no')
+        expect(calls('put')).toHaveLength(1)
+        arrive()
+        await flush()
+        expect(calls('put').map(([, args]) => args.lines)).toEqual([
+          [{ item: 'PANT-11', qty: 4 }],
+          [{ item: 'PANT-11', qty: 0 }],
+        ])
+        expect(add().dataset.pcLineaAgregar).toBe('no')
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it('«Revisar» opens the draft the queue filled', async () => {
@@ -1498,24 +1729,119 @@ describe('porComprar', () => {
       ).toBe('Draft 1 of 1')
     })
 
-    it('live: this screen’s own write is not read twice; a save a moment later is', async () => {
-      answer({ queue: queue(), put: { name: 'PUR-ORD-9', created: true } })
-      mount()
-      await flush()
-      block('SUP-ALT').querySelector('[data-pc-agregar]').click()
-      await flush()
-      const after = calls('queue').length
-      await state.live[0].refresh()
-      await flush()
-      expect(calls('queue')).toHaveLength(after)
-      const now = Date.now()
-      const later = vi.spyOn(Date, 'now').mockReturnValue(now + 2000)
+    it('live: a save while a run of taps is on its way waits for the read after the run; one after that reads again', async () => {
+      vi.useFakeTimers()
       try {
+        answer({ queue: queue(), put: { name: 'PUR-ORD-9', created: true } })
+        mount()
+        await flush()
+        block('SUP-ALT').querySelector('[data-pc-agregar]').click()
+        await flush()
+        // this tap's own echo, or a teammate's save meanwhile: the read after the
+        // run shows both
         await state.live[0].refresh()
         await flush()
-        expect(calls('queue')).toHaveLength(after + 1)
+        expect(calls('queue')).toHaveLength(1)
+        await vi.advanceTimersByTimeAsync(1000)
+        await flush()
+        expect(calls('queue')).toHaveLength(2)
+        // a save after that read began is read again
+        await state.live[0].refresh()
+        await flush()
+        expect(calls('queue')).toHaveLength(3)
       } finally {
-        later.mockRestore()
+        vi.useRealTimers()
+      }
+    })
+
+    it('one options door per supplier header, on the phone and on a desk', async () => {
+      answer({ queue: queue() })
+      mount()
+      await flush()
+      for (const key of ['SUP-ALT', 'SUP-PIX'])
+        expect(
+          block(key).querySelectorAll('[data-pc-opciones-abrir]'),
+        ).toHaveLength(1)
+      expect(
+        block('sin-proveedor').querySelectorAll('[data-pc-opciones-abrir]'),
+      ).toHaveLength(0)
+      app.unmount()
+      host.innerHTML = ''
+      mount({ wide: true })
+      await flush()
+      const door = block('SUP-ALT').querySelectorAll('[data-pc-opciones-abrir]')
+      expect(door).toHaveLength(1)
+      // the desk's door ends the fact line
+      expect(door[0].closest('.pc-meta')).not.toBeNull()
+      door[0].click()
+      await flush()
+      expect(host.querySelector('[data-pc-opciones]')).not.toBeNull()
+    })
+
+    it('the options sheet steps the delivery days from what the header shows', async () => {
+      vi.useFakeTimers()
+      try {
+        answer({
+          queue: queue(),
+          lead: (args) => ({ supplier: args.supplier, lead_days: args.days }),
+        })
+        mount()
+        await flush()
+        block('SUP-PIX').querySelector('[data-pc-opciones-abrir]').click()
+        await flush()
+        const more = () =>
+          host
+            .querySelector('[data-pc-opcion-entrega]')
+            .querySelectorAll('button')[1]
+        more().click()
+        await flush()
+        more().click()
+        await flush()
+        expect(
+          block('SUP-PIX').querySelector('[data-pc-entrega]').textContent,
+        ).toContain('5 days')
+        await vi.advanceTimersByTimeAsync(700)
+        await flush()
+        expect(calls('lead')).toEqual([
+          [`${API}.lead`, { supplier: 'SUP-PIX', days: 5 }],
+        ])
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('«Se acaba» reads as words: «Agotado» in red, a day plain, no chip', async () => {
+      answer({
+        queue: queue({
+          lines: [
+            line(),
+            line({
+              item: 'BAT-A32',
+              state: 'dias',
+              cover_days: 12,
+              runs_out: '2026-12-10',
+              order_now: false,
+            }),
+          ],
+        }),
+      })
+      for (const wide of [false, true]) {
+        mount({ wide })
+        await flush()
+        const out = host.querySelector(
+          '[data-pc-linea="PANT-11"] [data-pc-acaba="agotado"]',
+        )
+        expect(out.textContent.trim()).toBe('Out of stock')
+        expect(out.className).toContain('text-ink-red-7')
+        expect(out.className).not.toMatch(/bg-surface|rounded-full/)
+        const day = host.querySelector(
+          '[data-pc-linea="BAT-A32"] [data-pc-acaba="dias"]',
+        )
+        expect(day.textContent.trim()).toBe(shortDay('2026-12-10'))
+        expect(day.className).not.toContain('text-ink-red')
+        app.unmount()
+        app = null
+        host.innerHTML = ''
       }
     })
 

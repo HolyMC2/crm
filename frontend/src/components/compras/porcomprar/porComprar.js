@@ -145,25 +145,68 @@ const URGENT = {
     Number(a.line.on_hand) - Number(b.line.on_hand) || a.rank - b.rank,
 }
 
-/** The queue as blocks, one per supplier, from the server's lines (most urgent first) and the suppliers picked on screen. */
+/** The queue with the taps still on their way: a line a tap put in its supplier's draft (`{ qty, supplier }`) or took out (`{ out: true }`), until a read shows it. */
+export function placedQueue(queue, placed = {}) {
+  if (!queue?.lines || !Object.keys(placed).length) return queue
+  return {
+    ...queue,
+    lines: queue.lines.map((line) => {
+      const tap = placed[line.item]
+      if (!tap) return line
+      return {
+        ...line,
+        in_draft: tap.out ? null : { ...(line.in_draft || {}), qty: tap.qty },
+        placed_supplier: tap.out ? '' : tap.supplier || '',
+        // what the server's draft holds, for the block's total
+        served_qty: line.served_qty ?? (Number(line.in_draft?.qty) || 0),
+      }
+    }),
+  }
+}
+
+/** The quantity of a line the server's draft holds now. */
+function servedQty(line) {
+  return line.served_qty ?? (Number(line.in_draft?.qty) || 0)
+}
+
+/** The queue as blocks, one per supplier, from the server's lines (most urgent first) and what was picked, typed, placed and hidden on screen. `orders` names the drafts a tap's write made that no read lists yet. */
 export function blocksOf(
   queue,
-  { picks = {}, typed = {}, struck = [], sort = 'alcanza', search = '' } = {},
+  {
+    picks = {},
+    typed = {},
+    struck = [],
+    orders = {},
+    sort = 'alcanza',
+    search = '',
+  } = {},
 ) {
   if (!queue?.on) return []
   const labels = new Map((queue.suppliers || []).map((s) => [s.supplier, s]))
   const drafts = new Map((queue.drafts || []).map((d) => [d.supplier, d]))
   const noMoney = Boolean(queue.quantities_only)
-  const lines = [...(queue.lines || [])]
-  // a product hidden on this screen keeps its place until the next visit
-  for (const gone of struck)
-    if (!lines.some((l) => l.item === gone.line.item))
-      lines.splice(Math.min(gone.rank, lines.length), 0, {
-        ...gone.line,
-        struck: gone,
+  const served = new Map(
+    (queue.lines || []).map((line) => [line.item, servedQty(line)]),
+  )
+  // A product hidden on this screen keeps its place until the next visit, struck
+  // through; one brought back shows as itself until a read lists it again.
+  const gone = new Map(struck.map((s) => [s.line.item, s]))
+  const lines = (queue.lines || []).filter(
+    (line) => !gone.has(line.item) || gone.get(line.item).shown,
+  )
+  for (const s of struck) {
+    if (!s.shown)
+      lines.splice(Math.min(s.rank, lines.length), 0, {
+        ...s.line,
+        struck: s,
       })
+    else if (!lines.some((l) => l.item === s.line.item))
+      lines.splice(Math.min(s.rank, lines.length), 0, { ...s.line })
+  }
   const entries = lines.map((line, rank) => {
-    const picked = line.in_draft ? null : picks[line.item] || null
+    const picked = line.in_draft
+      ? line.placed_supplier || null
+      : picks[line.item] || null
     const offer = offerOf(line, picked)
     const supplier = offer?.supplier || ''
     return { line, rank, offer, supplier }
@@ -188,21 +231,37 @@ export function blocksOf(
   for (const [supplier, group] of bySupplier) {
     const info = labels.get(supplier)
     const added = group.filter((e) => e.line.in_draft && !e.line.struck)
-    const draft = added.length ? drafts.get(supplier) || null : null
+    // a draft a tap is still making: «Revisar» waits for its name
+    const draft = added.length
+      ? drafts.get(supplier) || {
+          supplier,
+          order:
+            orders[supplier] ||
+            added.find((e) => e.line.in_draft.order)?.line.in_draft.order ||
+            null,
+        }
+      : null
     const open = group.filter(
       (e) => !e.line.in_draft && !e.line.struck && lineQty(e.line, typed) > 0,
     )
     let amount = null
     if (!noMoney) {
-      if (draft && draft.net_total !== undefined && draft.net_total !== null)
-        amount = Number(draft.net_total)
-      else {
-        amount = 0
-        for (const e of group) {
-          if (e.line.struck || e.offer?.price_foreign) continue
-          const price = unitPrice(e.line, e.offer)
-          if (price !== null) amount += price * lineQty(e.line, typed)
-        }
+      // the draft's own total, moved by what the taps changed since it was read;
+      // else what buying every line would cost
+      const base =
+        draft?.net_total !== undefined && draft?.net_total !== null
+          ? Number(draft.net_total)
+          : null
+      amount = base ?? 0
+      for (const e of group) {
+        if (e.offer?.price_foreign) continue
+        const price = unitPrice(e.line, e.offer)
+        if (price === null) continue
+        let qtyNow = 0
+        if (!e.line.struck && (!added.length || e.line.in_draft))
+          qtyNow = lineQty(e.line, typed)
+        const counted = base === null ? 0 : served.get(e.line.item) ?? 0
+        amount += price * (qtyNow - counted)
       }
     }
     blocks.push({
