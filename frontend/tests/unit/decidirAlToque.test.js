@@ -1,9 +1,10 @@
-// «Por decidir» at the tap (lane decidir-al-toque): the next card is live while
-// the first one's decision is on its way; decisions queue in tap order, each
-// with its own request id kept across resends; a lost answer is never called a
-// refusal; a refusal comes back on top with its diff; the sheets close at the
-// tap and come back as chosen when the door refuses; «Pasar a» has its people
-// before it opens; «Deshacer» brings the card back without reading the deck.
+// «Por decidir» at the tap: the next card is live while the first one's
+// decision is on its way; decisions queue in tap order, each with its own
+// request id kept across resends; a lost answer is never called a refusal and
+// is read again; a refusal comes back on top with its diff; the sheets close at
+// the tap and come back as chosen when the door refuses; «Pasar a» has its
+// people before it opens; «Deshacer» brings the card back without reading the
+// deck, and keeps its button when its own answer is lost.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -231,21 +232,24 @@ describe('Decidir at the tap', () => {
   })
 
   it('no answer even after resending is never a refusal: the card stays off and «Reintentar» sends the same request', async () => {
-    let answered = false
+    let down = false
     const { of } = door(async (method) => {
-      if (method !== 'decidir') return READS[method]
-      if (!answered) throw new TypeError('Failed to fetch')
-      return SENT('M-1')
+      if (down) throw new TypeError('Failed to fetch')
+      if (method === 'decidir') return SENT('M-1')
+      return READS[method]
     })
     const deck = await mountDeck()
+    down = true
     deck.button('yes').click()
     await new Promise((r) => setTimeout(r, 2300))
     await deck.settle()
     expect(of('decidir')).toHaveLength(3)
     expect(new Set(of('decidir').map(([, a]) => a.request_id)).size).toBe(1)
+    // the read after it found no door either
+    expect(of('una')).toHaveLength(1)
     expect(deck.top()).toBe('Mensaje M-2')
     expect(deck.line()).toContain('We do not know if it was done: Mensaje M-1')
-    answered = true
+    down = false
     document.querySelector('[data-decidir-reintentar]').click()
     await nextTick()
     expect(deck.line()).toContain('Sending: Mensaje M-1')
@@ -408,24 +412,202 @@ describe('Decidir at the tap', () => {
     deck.app.unmount()
   })
 
-  it('a waiting send whose window passed: the line says it already went out, with the door’s sentence', async () => {
+  it.each([
+    ['Aplicada', 'It already went out: Mensaje enviado a Ana'],
+    ['Fallida', 'It was not done: Mensaje enviado a Ana'],
+    [null, 'Ya se hizo: usa «Deshacer» en su recibo.'],
+  ])(
+    'a waiting send whose window passed (%s): the line says how its receipt ended, «Ya salió» only when it went',
+    async (estado, said) => {
+      let cancelled = false
+      const { of } = door(async (method) => {
+        if (method === 'decidir') return SENT('M-1')
+        if (method === 'cancelar') {
+          cancelled = true
+          return refusal('Ya se hizo: usa «Deshacer» en su recibo.')
+        }
+        if (method === 'hoy' && cancelled && estado)
+          return {
+            hechas: 5,
+            regla: 0,
+            recibos: [
+              {
+                accion: 'ACC-M-1',
+                estado,
+                recibo: 'Mensaje enviado a Ana',
+                deshacer: false,
+                card: 'whatsapp:WhatsApp Send Review:M-1',
+              },
+            ],
+          }
+        return READS[method]
+      })
+      const deck = await mountDeck()
+      deck.button('yes').click()
+      await deck.settle()
+      document.querySelector('[data-decidir-deshacer]').click()
+      await deck.settle()
+      expect(of('hoy')).toHaveLength(2)
+      expect(deck.line()).toContain(said)
+      expect(deck.line()).not.toContain('It already went out: Ya se hizo')
+      if (estado !== 'Aplicada')
+        expect(deck.line()).not.toContain('It already went out')
+      expect(document.querySelector('[data-decidir-deshacer]')).toBeNull()
+      expect(deck.top()).toBe('Mensaje M-2')
+      deck.app.unmount()
+    },
+  )
+
+  it.each([
+    ['cancelar', SENT('M-1'), 'It goes out in a moment: Enviar: Mensaje M-1'],
+    [
+      'deshacer',
+      {
+        accion: 'ACC-M-1',
+        estado: 'Aplicada',
+        recibo: 'Mensaje enviado a Ana',
+        deshacer: true,
+      },
+      'Mensaje enviado a Ana',
+    ],
+  ])(
+    'a «Deshacer» (%s) whose answer is lost keeps «Deshacer» on the line and never says it went out',
+    async (undoMethod, receipt, said) => {
+      let lost = true
+      const { of } = door(async (method) => {
+        if (method === 'decidir') return receipt
+        if (method === undoMethod) {
+          if (lost) throw new TypeError('Failed to fetch')
+          return { accion: 'ACC-M-1', estado: 'Cancelada' }
+        }
+        return READS[method]
+      })
+      const deck = await mountDeck()
+      deck.button('yes').click()
+      await deck.settle()
+      document.querySelector('[data-decidir-deshacer]').click()
+      await deck.settle()
+      expect(of(undoMethod)).toHaveLength(1)
+      expect(deck.line()).toContain(said)
+      expect(deck.line()).not.toContain('It already went out')
+      expect(document.querySelector('[data-decidir-deshacer]')).not.toBeNull()
+      expect(deck.top()).toBe('Mensaje M-2')
+      // the owner taps it again and it goes through
+      lost = false
+      document.querySelector('[data-decidir-deshacer]').click()
+      await deck.settle()
+      expect(of(undoMethod)).toHaveLength(2)
+      expect(deck.top()).toBe('Mensaje M-1')
+      expect(deck.line()).toBe('')
+      deck.app.unmount()
+    },
+  )
+
+  it('a decision held for the second signature says so, with «Deshacer», and never that it goes out', async () => {
     door(async (method) => {
-      if (method === 'decidir') return SENT('M-1')
-      if (method === 'cancelar')
-        return refusal('Ya se hizo: usa «Deshacer» en su recibo.')
+      if (method === 'decidir')
+        return {
+          ...SENT('M-1'),
+          recibo: 'Enviar: Mensaje M-1',
+          ejecutar_en: null,
+        }
       return READS[method]
     })
     const deck = await mountDeck()
     deck.button('yes').click()
     await deck.settle()
-    document.querySelector('[data-decidir-deshacer]').click()
-    await deck.settle()
     expect(deck.line()).toContain(
-      'It already went out: Ya se hizo: usa «Deshacer» en su recibo.',
+      'Waiting for the second signature: Mensaje M-1',
     )
-    expect(deck.top()).toBe('Mensaje M-2')
+    expect(deck.line()).not.toContain('It goes out in a moment')
+    expect(document.querySelector('[data-decidir-deshacer]')).not.toBeNull()
     deck.app.unmount()
   })
+
+  it('a decision whose answer was lost is read again: its receipt today says it went', async () => {
+    let tried = false
+    const { of } = door(async (method) => {
+      if (method === 'decidir') {
+        tried = true
+        throw new TypeError('Failed to fetch')
+      }
+      if (method === 'hoy' && tried)
+        return {
+          hechas: 5,
+          regla: 0,
+          recibos: [
+            { ...SENT('M-1'), card: 'whatsapp:WhatsApp Send Review:M-1' },
+          ],
+        }
+      if (method === 'una') return { row: row('M-1') }
+      return READS[method]
+    })
+    const deck = await mountDeck()
+    deck.button('yes').click()
+    await new Promise((r) => setTimeout(r, 2300))
+    await deck.settle()
+    expect(of('decidir')).toHaveLength(3)
+    expect(deck.line()).toContain(
+      'It goes out in a moment: Enviar: Mensaje M-1',
+    )
+    expect(deck.line()).not.toContain('We do not know')
+    expect(document.querySelector('[data-decidir-deshacer]')).not.toBeNull()
+    expect(deck.top()).toBe('Mensaje M-2')
+    expect(deck.done()).toBe('5')
+    deck.app.unmount()
+  }, 15000)
+
+  it('a server fault is not sent again; the read finds the card still waiting as shown: back on top «No se hizo», and a second tap keeps the request id', async () => {
+    let fault = true
+    const { of } = door(async (method, args) => {
+      if (method === 'decidir') {
+        if (fault)
+          return {
+            ok: false,
+            status: 500,
+            json: async () => ({ exc_type: 'OperationalError' }),
+          }
+        return SENT(args.card.split(':').pop())
+      }
+      if (method === 'una') return { row: row(args.card.split(':').pop()) }
+      return READS[method]
+    })
+    const deck = await mountDeck()
+    deck.button('yes').click()
+    await deck.settle()
+    expect(of('decidir')).toHaveLength(1)
+    expect(deck.top()).toBe('Mensaje M-1')
+    expect(deck.line()).toContain('It was not done: Mensaje M-1')
+    expect(deck.line()).not.toContain('We do not know')
+    fault = false
+    deck.button('yes').click()
+    await deck.settle()
+    expect(of('decidir')).toHaveLength(2)
+    expect(of('decidir')[1][1].request_id).toBe(of('decidir')[0][1].request_id)
+    expect(deck.line()).toContain(
+      'It goes out in a moment: Enviar: Mensaje M-1',
+    )
+    deck.app.unmount()
+  })
+
+  it('a decision whose answer was lost and whose card no longer waits leaves no doubt behind', async () => {
+    const { of } = door(async (method) => {
+      if (method === 'decidir') throw new TypeError('Failed to fetch')
+      if (method === 'una')
+        return refusal(
+          'Esto ya no espera tu decisión: lo decidieron en otro lado.',
+        )
+      return READS[method]
+    })
+    const deck = await mountDeck()
+    deck.button('yes').click()
+    await new Promise((r) => setTimeout(r, 2300))
+    await deck.settle()
+    expect(of('una')).toHaveLength(1)
+    expect(deck.line()).toBe('')
+    expect(deck.top()).toBe('Mensaje M-2')
+    deck.app.unmount()
+  }, 15000)
 
   it('a receipt of the empty deck undoes in place and reads only its own card back', async () => {
     const { of } = door(async (method, args) => {

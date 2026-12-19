@@ -62638,3 +62638,7 @@ msgstr "Ya salió: {0}"
 #: frontend/src/pages/Decidir.vue
 msgid "Passed to {0}: {1}"
 msgstr "Se la pasaste a {0}: {1}"
+
+#: frontend/src/pages/Decidir.vue
+msgid "It could not be undone. Try again."
+msgstr "No se pudo deshacer. Inténtalo otra vez."

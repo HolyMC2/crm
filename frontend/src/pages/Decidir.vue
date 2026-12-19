@@ -106,7 +106,11 @@
         class="mx-4 mb-2 flex min-h-11 items-center gap-2 rounded-6 bg-surface-gray-2 pl-3 pr-1 text-sm text-ink-gray-8 lg:mx-6"
         data-decidir-ultimo
       >
-        <span class="min-w-0 flex-1 truncate">{{ last.text }}</span>
+        <span
+          class="min-w-0 flex-1"
+          :class="last.undo || last.retry ? 'line-clamp-2' : 'truncate'"
+          >{{ last.text }}</span
+        >
         <button
           v-if="last.undo"
           type="button"
@@ -609,11 +613,11 @@ const sheet = reactive({
 // was asked at the tap and takes the door's answer when it comes, so a send or
 // money never reads as done before the server says so.
 const last = ref(null)
-let lines = 0
+let lineSeq = 0
 function say(view, text) {
-  lines += 1
-  last.value = { id: lines, view, text, undo: null, retry: null }
-  return lines
+  lineSeq += 1
+  last.value = { id: lineSeq, view, text, undo: null, retry: null }
+  return lineSeq
 }
 const ownsLine = (line) => Boolean(line) && last.value?.id === line
 
@@ -647,27 +651,31 @@ function askedText(view, option) {
   return __('Approving: {0}', [view.title])
 }
 
-// No answer from the door (the line dropped, a proxy page, a server fault, a
-// twin of the same request still saving): it may have been done, so it is
-// sent again with the same request id and never called a refusal.
+// No answer, or one that says nothing ran yet (the line dropped, a proxy page,
+// a busy server, a twin of the same request still saving): sent again with
+// the same request id.
 const RESEND_MS = [500, 1500]
-function answerLost(error) {
-  const status = Number(error?.status || 0)
-  if (!error?.exc_type || status >= 500 || status === 429) return true
-  return /sigue guard/i.test(errorText(error))
+const BUSY = [429, 502, 503, 504]
+const twin = (error) => /sigue guard/i.test(errorText(error))
+function resendable(error) {
+  return !error?.exc_type || BUSY.includes(Number(error.status)) || twin(error)
+}
+// it may have been done: a lost answer or a server fault is never a refusal
+function inDoubt(error) {
+  return resendable(error) || Number(error?.status || 0) >= 500
 }
 async function resend(method, args) {
   for (let attempt = 0; ; attempt++) {
     try {
       return await mesaApi(method, args)
     } catch (error) {
-      if (!answerLost(error) || attempt >= RESEND_MS.length) throw error
+      if (!resendable(error) || attempt >= RESEND_MS.length) throw error
       await new Promise((resolve) => setTimeout(resolve, RESEND_MS[attempt]))
     }
   }
 }
 
-/** One write of a card, queued: `answered` takes the door's answer; a refusal comes back on the card (and its sheet); no answer leaves the line with «Reintentar», the same request again. */
+/** One write of a card, queued: `answered` takes the door's answer; a refusal comes back on the card (and its sheet); a decision with no answer is read again; still unknown, the line keeps «Reintentar», the same request again. */
 function queue(
   view,
   method,
@@ -679,13 +687,20 @@ function queue(
   return writes.run(async () => {
     try {
       const result = await resend(method, args)
+      delete unanswered[view.id]
       answered?.(result, line)
       return result
     } catch (error) {
-      if (!answerLost(error)) refused(view, error, line, reopen)
-      else
+      if (!inDoubt(error)) {
+        delete unanswered[view.id]
+        refused(view, error, line, reopen)
+      } else if (
+        method !== 'decidir' ||
+        twin(error) ||
+        !(await readAgain(view, args, { answered, line, reopen }))
+      )
         last.value = {
-          id: line || ++lines,
+          id: line || ++lineSeq,
           view,
           text: __('We do not know if it was done: {0}', [view.title]),
           undo: null,
@@ -696,6 +711,50 @@ function queue(
       saving.delete(view.id)
     }
   })
+}
+
+async function todayRead() {
+  try {
+    return (await mesaApi('hoy')) || null
+  } catch {
+    return null
+  }
+}
+
+/** A decision whose answer never came, read again: its receipt today says it was done; its card still waiting as shown says it was not (back on top); false while either read is unanswered. A twin still saving never gets here: only the same request knows. */
+async function readAgain(view, args, { answered, line, reopen }) {
+  const [hoy, una] = await Promise.all([
+    todayRead(),
+    mesaApi('una', { card: view.id }).then(
+      (got) => ({ row: got?.row || null }),
+      (error) => ({ error }),
+    ),
+  ])
+  if (!hoy) return false
+  const receipt = (hoy.recibos || []).find((r) => r.card === view.id)
+  if (receipt) answered?.(receipt, line)
+  // «Hecho hoy» as the door counts it
+  today.value = hoy
+  if (receipt) return true
+  if (una.error) {
+    const why = refusalOf(una.error)
+    // no longer waiting: decided, here or elsewhere
+    if (why.state === 'decidida') {
+      if (ownsLine(line)) last.value = null
+      return true
+    }
+    if (why.state !== 'cambio' || !why.row) return false
+    changed(view, why.row, line)
+    return true
+  }
+  if (!una.row) return false
+  if ((una.row.card?.snapshot_hash || '') !== (args.huella || ''))
+    changed(view, una.row, line)
+  else {
+    unanswered[view.id] = args
+    notDone(view, line, reopen)
+  }
+  return true
 }
 
 // the sheet as it is now, to bring back if its write is refused
@@ -709,9 +768,18 @@ function sheetAgain(draft) {
   }
 }
 
+// A decision the read found not done keeps its request id: tapped again the
+// same way, a first send still on its way is answered once, never twice.
+const unanswered = {}
+const sameAsked = (a, b) =>
+  JSON.stringify({ ...a, request_id: '' }) ===
+  JSON.stringify({ ...b, request_id: '' })
+
 function decide(view, option, extra = {}, reopen = null) {
   const chosen = view.options.find((o) => o.key === option) || null
-  const args = decidirArgs(view, option, extra)
+  const asked = decidirArgs(view, option, extra)
+  const before = unanswered[view.id]
+  const args = before && sameAsked(before, asked) ? before : asked
   if (reopen) closeSheet()
   // the card leaves at once; a refusal brings it back on top with why
   done.add(view.id)
@@ -757,16 +825,39 @@ function finish(view, result, chosen, line) {
   }
 }
 
+// the card as it is now, back on top with what changed
+function changed(view, row, line) {
+  done.delete(view.id)
+  const now = cardView(row, tr)
+  replaceRow(view.id, row)
+  states[now.id] = { state: 'cambio', diff: cardDiff(view, now, tr) }
+  bringUp(now.id)
+  if (ownsLine(line)) last.value = null
+}
+
+// the door never did it: the card back on top, a sheet's as it was chosen
+function notDone(view, line, reopen) {
+  const why = __('It was not done: {0}', [view.title])
+  done.delete(view.id)
+  states[view.id] = { state: 'nueva' }
+  bringUp(view.id)
+  if (reopen && !sheet.mode) {
+    Object.assign(sheet, { ...reopen, error: why })
+    if (ownsLine(line)) last.value = null
+  } else
+    last.value = {
+      id: line || ++lineSeq,
+      view,
+      text: why,
+      undo: null,
+      retry: null,
+    }
+}
+
 function refused(view, error, line = 0, reopen = null) {
   const why = refusalOf(error)
-  if (why.state === 'cambio' && why.row) {
-    done.delete(view.id)
-    const now = cardView(why.row, tr)
-    replaceRow(view.id, why.row)
-    states[now.id] = { state: 'cambio', diff: cardDiff(view, now, tr) }
-    bringUp(now.id)
-    if (ownsLine(line)) last.value = null
-  } else if (why.state === 'decidida') {
+  if (why.state === 'cambio' && why.row) changed(view, why.row, line)
+  else if (why.state === 'decidida') {
     states[view.id] = { state: 'decidida' }
     last.value = { id: line, text: why.message, undo: null, retry: null, view }
   } else {
@@ -801,7 +892,7 @@ function applyChanged() {
 }
 
 // a card back on the deck after an undo: from memory, or that one card read
-// again (mesa.una), never the whole deck
+// again (mesa.una); the whole deck only when that read brings nothing
 async function bringBack(id) {
   if (!id) return
   done.delete(id)
@@ -810,11 +901,11 @@ async function bringBack(id) {
   if (!data.value.rows.some((r) => r.id === id)) {
     try {
       const found = await mesaApi('una', { card: id })
-      if (!found?.row) return
+      if (!found?.row) return load()
       replaceRow(id, found.row)
       card = found.row.id
     } catch {
-      return
+      return load()
     }
   }
   bringUp(card)
@@ -877,19 +968,37 @@ async function undoLast() {
     }
     if (ownsLine(line)) last.value = null
   } catch (e) {
-    // too late: the door says what happened (a send already went out)
-    const why = errorText(e, __('It was not applied. Try again.'))
+    const lost = inDoubt(e)
+    // the door's receipt says how a cancel that came too late ended
+    const hoy = !lost && call.method === 'cancelar' ? await todayRead() : null
+    if (hoy) today.value = hoy
+    if (!ownsLine(line))
+      return toast.error(__('It could not be undone: {0}', [view.title]))
+    const why = errorText(e, __('It could not be undone. Try again.'))
+    // no answer: a waiting send may still be in its window, so «Deshacer» stays
+    if (lost) {
+      last.value = { ...current, id: line }
+      return toast.error(why)
+    }
+    const receipt = hoy?.recibos?.find((r) => r.accion === call.args.accion)
     last.value = {
       id: line,
       view,
-      text:
-        call.method === 'cancelar' && current.sent
-          ? __('It already went out: {0}', [why])
-          : why,
-      undo: null,
+      text: receipt ? lateText(view, receipt, current.sent) : why,
+      undo: receipt ? undoOf(receipt) : null,
       retry: null,
     }
   }
+}
+
+// «Ya salió» only when the receipt says it went
+function lateText(view, receipt, sent) {
+  const said = receipt.recibo || view.title
+  const state = stateOf(receipt)
+  if (state === 'bloqueada') return __('It was not done: {0}', [said])
+  return sent && state === 'hecha'
+    ? __('It already went out: {0}', [said])
+    : said
 }
 
 function closeSheet() {
@@ -1489,7 +1598,8 @@ function onKey(event) {
   event.preventDefault()
   if (action === 'yes' || action === 'no') {
     const dir = action === 'yes' ? 'right' : 'left'
-    if (allowedOf(top.value)[dir] === 'fly') return swipe.fly(dir)
+    if (allowedOf(top.value, { busy: topBusy.value })[dir] === 'fly')
+      return swipe.fly(dir)
   }
   act(action)
 }
