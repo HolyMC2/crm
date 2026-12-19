@@ -3,7 +3,10 @@
      when the chat did not tell), what of the customer's it may pay or «Saldo
      a favor», and the one tap that books it («Sí, es su pago»), or «No
      coincide» with its reason, or «No es comprobante». The same card sits in
-     the thread, the deal's panel and Bancos > Transferencias. -->
+     the thread, the deal's panel and Bancos > Transferencias. A decision or
+     an undo answers on the card at the tap («Confirmando…») and waits its
+     turn in the tab's queue (mediaTaps.js); what it booked shows only when the
+     server says so, and a refusal puts the choice back with the reason. -->
 <template>
   <article
     v-if="proof"
@@ -70,16 +73,28 @@
       {{ aviso }}
     </p>
 
+    <!-- A tap on its way: what it asked, nothing the server has not said. -->
+    <p
+      v-if="pendiente"
+      class="text-sm text-ink-gray-8"
+      aria-live="polite"
+      data-proof-pendiente
+    >
+      {{ pendiente }}
+    </p>
     <!-- Decided: what it paid and who decided. -->
     <p
-      v-if="!proof.puede_decidir && proof.estado !== 'Por revisar'"
+      v-else-if="!proof.puede_decidir && proof.estado !== 'Por revisar'"
       class="text-sm text-ink-gray-8"
       data-proof-decidido
     >
       {{ decididoTexto }}
     </p>
     <!-- Applied by the owner's rule: undone in place while it can be. -->
-    <template v-if="proof.regla?.puede_deshacer">
+    <template v-if="proof.regla?.puede_deshacer && !pendiente">
+      <p v-if="problema" role="alert" class="text-sm text-ink-red-7">
+        {{ problema }}
+      </p>
       <Button
         v-if="!deshaciendo"
         label="Deshacer"
@@ -90,13 +105,12 @@
         v-else
         theme="red"
         :label="`Deshacer ${amount}`"
-        :loading="busy"
         data-proof-deshacer-si
         @click="deshacer"
       />
     </template>
 
-    <template v-if="proof.puede_decidir">
+    <template v-if="proof.puede_decidir && !pendiente">
       <!-- Misread amount or date: fixed in place. -->
       <div
         v-if="corrigiendo"
@@ -110,6 +124,13 @@
           :currency="proof.moneda"
         />
         <Field v-model="fix.fecha" type="date" label="Fecha del pago" />
+        <p
+          v-if="problema"
+          role="alert"
+          class="col-span-2 text-sm text-ink-red-7"
+        >
+          {{ problema }}
+        </p>
         <div class="col-span-2 flex gap-2">
           <Button
             class="flex-1"
@@ -138,6 +159,9 @@
           required
           @update:model-value="pickCustomer"
         />
+        <p v-if="problema" role="alert" class="text-sm text-ink-red-7">
+          {{ problema }}
+        </p>
         <Button label="Cancelar" @click="eligiendoCliente = false" />
       </div>
       <div v-else class="flex flex-wrap gap-1">
@@ -223,6 +247,13 @@
         label="Mensaje al cliente"
         data-proof-confirmacion
       />
+      <p
+        v-if="problema && !corrigiendo && !eligiendoCliente"
+        role="alert"
+        class="text-sm text-ink-red-7"
+      >
+        {{ problema }}
+      </p>
 
       <div v-if="rechazando" class="flex flex-col gap-2" data-proof-rechazo>
         <div
@@ -254,7 +285,6 @@
             class="flex-1"
             label="No coincide"
             :disabled="!motivo"
-            :loading="busy"
             data-proof-no-confirmar
             @click="decidir('no')"
           />
@@ -266,7 +296,6 @@
           class="min-h-12"
           :label="siLabel(proof, actual)"
           :disabled="!puedeSi"
-          :loading="busy"
           data-proof-si
           @click="decidir('si')"
         />
@@ -282,26 +311,28 @@
             class="flex-1"
             label="No es comprobante"
             variant="ghost"
-            :loading="busy"
             data-proof-no-es
             @click="decidir('no_es')"
           />
         </div>
       </div>
     </template>
-
-    <p v-if="problema" role="alert" class="text-sm text-ink-red-7">
-      {{ problema }}
-    </p>
   </article>
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  ref,
+  watch,
+} from 'vue'
 import { Button } from 'frappe-ui'
 import { Field, StatusChip, chipClass } from '@/components/ui'
 import { formatDate, formatMoney } from '@/utils/display'
 import { errorText } from '@/utils/errorText'
+import { proofTap, proofTaps, showing } from './mediaTaps'
 import {
   MOTIVOS,
   bancoDe,
@@ -336,21 +367,55 @@ const corrigiendo = ref(false)
 const eligiendoCliente = ref(false)
 const fix = ref({ monto: '', fecha: '' })
 const busy = ref(false)
-const problema = ref('')
+const fallo = ref('')
 const deshaciendo = ref(false)
+// what the person chose, kept with a refused tap to put it back
+const choice = {
+  elegido,
+  cuenta,
+  confirmacion,
+  rechazando,
+  motivo,
+  rechazoTexto,
+}
 
+// What this proof's tap shows until the server answers, and why it was refused.
+const pendiente = computed(() => proofTaps.saving.get(props.proof?.name) || '')
+const rechazo = computed(() => proofTaps.refused.get(props.proof?.name))
+const problema = computed(() => fallo.value || rechazo.value?.problema || '')
+
+let bye = null
 watch(
   () => props.proof?.name,
-  () => {
+  (name) => {
+    bye?.()
+    bye = name ? showing(proofTaps, name) : null
     elegido.value = preseleccion(props.proof)
     confirmacion.value = props.proof?.texto_confirmacion || ''
     cuenta.value = ''
     rechazando.value = false
     motivo.value = ''
-    problema.value = ''
+    rechazoTexto.value = ''
+    fallo.value = ''
     eligiendoCliente.value = false
+    deshaciendo.value = false
+    // a refused tap comes back as the person left it, also in a card opened again
+    for (const [key, value] of Object.entries(rechazo.value?.eleccion || {}))
+      choice[key].value = value
   },
   { immediate: true },
+)
+onBeforeUnmount(() => bye?.())
+
+// The server's answer to this proof's tap: the host takes the proof as it is now.
+watch(
+  () => [props.proof?.name, proofTaps.answers.get(props.proof?.name)],
+  ([name, answer], [before]) => {
+    if (!answer || name !== before) return
+    deshaciendo.value = false
+    emit('update:proof', answer.record)
+    emit('decidido', answer.record)
+  },
 )
 
 const estado = computed(() => estadoDe(props.proof?.estado))
@@ -447,37 +512,27 @@ function openFile() {
   if (props.proof?.archivo) window.open(props.proof.archivo, '_blank')
 }
 
+// «Corregir» and another customer wait for the proof read again (what it may pay changes).
 async function run(method, args) {
   busy.value = true
-  problema.value = ''
+  fallo.value = ''
   try {
     const next = await proofsApi(method, { name: props.proof.name, ...args })
     emit('update:proof', next)
     return next
   } catch (e) {
-    problema.value = errorText(e, 'No se pudo. Intenta otra vez.')
+    fallo.value = errorText(e, 'No se pudo. Intenta otra vez.')
     return null
   } finally {
     busy.value = false
   }
 }
 
-// The rule's booking undone (doco depositos): the proof waits for a person again.
-async function deshacer() {
-  busy.value = true
-  problema.value = ''
-  try {
-    const { depositosApi } = await import('@/components/dinero/depositos')
-    await depositosApi('deshacer', { name: props.proof.regla.deposito })
-    const next = await proofsApi('ver', { name: props.proof.name })
-    deshaciendo.value = false
-    emit('update:proof', next)
-    emit('decidido', next)
-  } catch (e) {
-    problema.value = errorText(e, 'No se pudo deshacer. Intenta otra vez.')
-  } finally {
-    busy.value = false
-  }
+// The rule's booking undone (doco depositos, through the proof): the proof waits for a person again.
+function deshacer() {
+  fallo.value = ''
+  deshaciendo.value = false
+  proofTap(props.proof, 'deshacer', {}, 'Deshaciendo…')
 }
 
 async function corregir() {
@@ -497,7 +552,13 @@ async function pickCustomer(customer) {
   }
 }
 
-async function decidir(accion) {
+const PENDIENTE = {
+  si: 'Confirmando…',
+  no: 'Marcando que no coincide…',
+  no_es: 'Marcando que no es comprobante…',
+}
+
+function decidir(accion) {
   const c = actual.value
   const args =
     accion === 'si'
@@ -512,7 +573,10 @@ async function decidir(accion) {
       : accion === 'no'
         ? { accion, motivo: motivo.value, texto: rechazoTexto.value }
         : { accion }
-  const next = await run('decidir', args)
-  if (next) emit('decidido', next)
+  fallo.value = ''
+  const eleccion = Object.fromEntries(
+    Object.entries(choice).map(([key, value]) => [key, value.value]),
+  )
+  proofTap(props.proof, 'decidir', args, PENDIENTE[accion], eleccion)
 }
 </script>

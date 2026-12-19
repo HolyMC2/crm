@@ -300,6 +300,11 @@ def enrich_whatsapp_messages(messages: list[dict]) -> list[dict]:
 			from crm.api.conversation_threads import media_proposal
 
 			message["media_proposal"] = media_proposal("WhatsApp Message", message["name"], message)
+	# A payment proof's chip opens its check drawn (for those who review proofs).
+	if any(message.get("doco_lectura_estado") for message in messages):
+		from crm.api.conversation_threads import with_media_cards
+
+		with_media_cards("WhatsApp Message", messages, "name")
 	# Filter messages to get only replies
 	reply_messages = [message for message in messages if message["is_reply"]]
 

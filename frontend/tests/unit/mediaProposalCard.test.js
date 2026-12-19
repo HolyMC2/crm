@@ -1,6 +1,7 @@
 // What an app proposes with a file a customer sent (doco propuestas): the card
-// shows what would change, «Sí» does it as the person who taps, and a decided
-// proposal says who did it.
+// shows what would change, «Sí» does it as the person who taps («Aplicando…»
+// until the app answers), «No» reads «Descartada» at the tap, a refusal brings
+// the buttons back with the reason, and a decided proposal says who did it.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, ref } from 'vue'
 
@@ -9,6 +10,7 @@ vi.mock('frappe-ui', async () => {
   const { h } = await import('vue')
   return {
     call: (...args) => state.call(...args),
+    toast: { error: () => {} },
     Button: {
       props: ['label', 'loading', 'disabled', 'variant'],
       setup:
@@ -23,12 +25,16 @@ vi.mock('@/components/ui', async () => {
   return {
     StatusChip: {
       props: ['label', 'tone'],
-      setup: (p) => () => h('span', p.label),
+      setup:
+        (p, { attrs }) =>
+        () =>
+          h('span', attrs, p.label),
     },
   }
 })
 
 import MediaProposalCard from '@/components/doco/inbox/MediaProposalCard.vue'
+import { proposalTaps } from '@/components/doco/inbox/mediaTaps'
 
 const flush = async () => {
   for (let i = 0; i < 6; i++) {
@@ -69,7 +75,15 @@ describe('media proposal card', () => {
     })
     app.mount(host)
   }
-  beforeEach(() => state.call.mockReset())
+  beforeEach(() => {
+    state.call.mockReset()
+    for (const map of [
+      proposalTaps.saving,
+      proposalTaps.refused,
+      proposalTaps.answers,
+    ])
+      map.clear()
+  })
   afterEach(() => {
     app?.unmount()
     host?.remove()
@@ -97,6 +111,79 @@ describe('media proposal card', () => {
       host.querySelector('[data-media-proposal-decidida]').textContent.trim(),
     ).toBe('Lo hizo Karla M.: datos fiscales actualizados.')
     expect(host.querySelector('[data-media-proposal-si]')).toBeNull()
+  })
+
+  const text = (sel) => host.querySelector(sel)?.textContent.trim()
+
+  it('«No» reads «Descartada» at the tap; the line from the server follows', async () => {
+    let answer
+    state.call.mockImplementation(() => new Promise((r) => (answer = r)))
+    mount(PROPUESTA)
+    host.querySelector('[data-media-proposal-no]').click()
+    await nextTick()
+    expect(text('[data-media-proposal-estado]')).toBe('Descartada')
+    expect(text('[data-media-proposal-pendiente]')).toBe('La descartaste.')
+    expect(host.querySelector('[data-media-proposal-si]')).toBeNull()
+    expect(host.querySelector('[data-media-proposal-no]')).toBeNull()
+    expect(state.call).toHaveBeenCalledWith(
+      'doco.docoutils.comprobantes_pago.propuestas.descartar',
+      { name: 'PMD-2026-00001' },
+    )
+    answer({
+      ...PROPUESTA,
+      estado: 'Descartada',
+      puede_decidir: false,
+      decidida_por: 'Karla M.',
+    })
+    await flush()
+    expect(text('[data-media-proposal-decidida]')).toBe('Karla M. la descartó.')
+    expect(model.value.estado).toBe('Descartada')
+  })
+
+  it('«Sí» says «Aplicando…» at the tap and claims nothing until the app answers', async () => {
+    let answer
+    state.call.mockImplementation(() => new Promise((r) => (answer = r)))
+    mount(PROPUESTA)
+    host.querySelector('[data-media-proposal-si]').click()
+    await nextTick()
+    expect(text('[data-media-proposal-pendiente]')).toBe('Aplicando…')
+    expect(text('[data-media-proposal-estado]')).toBe('Por decidir')
+    expect(host.querySelector('[data-media-proposal-no]')).toBeNull()
+    answer({
+      ...PROPUESTA,
+      estado: 'Aplicada',
+      puede_decidir: false,
+      decidida_por: 'Karla M.',
+      resultado_texto: 'datos fiscales actualizados',
+    })
+    await flush()
+    expect(text('[data-media-proposal-decidida]')).toBe(
+      'Lo hizo Karla M.: datos fiscales actualizados.',
+    )
+  })
+
+  it('a refusal brings the buttons back with the reason', async () => {
+    let refuse
+    state.call.mockImplementation(
+      () => new Promise((_, reject) => (refuse = reject)),
+    )
+    mount(PROPUESTA)
+    host.querySelector('[data-media-proposal-si]').click()
+    await nextTick()
+    expect(text('[data-media-proposal-pendiente]')).toBe('Aplicando…')
+    refuse(
+      Object.assign(new Error('refused'), {
+        exc_type: 'ValidationError',
+        messages: ['La app que propuso esto ya no está instalada.'],
+      }),
+    )
+    await flush()
+    expect(host.querySelector('[data-media-proposal-pendiente]')).toBeNull()
+    expect(host.querySelector('[data-media-proposal-si]')).not.toBeNull()
+    expect(text('[role="alert"]')).toBe(
+      'La app que propuso esto ya no está instalada.',
+    )
+    expect(text('[data-media-proposal-estado]')).toBe('Por decidir')
   })
 
   it('someone not asked sees who decides', async () => {

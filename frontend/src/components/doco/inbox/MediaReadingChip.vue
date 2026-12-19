@@ -1,8 +1,9 @@
 <!-- Under a picture, document or video in the thread: what doco's reading
      found («comprobante de pago, $600.00, BBVA — en revisión», «Foto del
      equipo: pantalla estrellada») or that nobody could read it. A payment
-     proof opens its check card; a file an app proposed something with opens
-     that proposal. -->
+     proof opens its check card, drawn from what the thread carried, its
+     sheet's code loaded while the chip is on screen; a file an app proposed
+     something with opens that proposal. -->
 <template>
   <template v-if="chip">
     <button
@@ -42,6 +43,7 @@
       v-if="sheetWanted"
       v-model:open="sheet"
       :mensaje="{ doctype, name }"
+      :carried="message.media_card || null"
     />
     <MediaProposalSheet
       v-if="proposalsWanted"
@@ -55,7 +57,8 @@
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { lecturaChip } from './proofs'
 
-const ProofSheet = defineAsyncComponent(() => import('./ProofSheet.vue'))
+const loadProofSheet = () => import('./ProofSheet.vue')
+const ProofSheet = defineAsyncComponent(loadProofSheet)
 const MediaProposalSheet = defineAsyncComponent(
   () => import('./MediaProposalSheet.vue'),
 )
@@ -69,6 +72,12 @@ const name = computed(() => props.message?.name || props.message?.id || '')
 const chip = computed(() => lecturaChip(props.message))
 const sheet = ref(false)
 const sheetWanted = ref(false)
+// the check opens in the frame of the tap: its code is here before the tap
+watch(
+  () => Boolean(chip.value?.proof && props.canReview),
+  (on) => on && loadProofSheet().catch(() => {}),
+  { immediate: true },
+)
 watch(sheet, (on) => {
   if (on) sheetWanted.value = true
 })

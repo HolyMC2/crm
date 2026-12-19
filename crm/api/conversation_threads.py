@@ -459,6 +459,37 @@ def media_proposal(doctype, name, row):
 	return bool(frappe.db.exists(PROPOSAL, {"mensaje_doctype": doctype, "mensaje": name}))
 
 
+# Apps that read files draw the card a read file opens: f(message doctype, names) -> {name: card}.
+MEDIA_CARDS_HOOK = "crm_media_cards"
+
+
+def media_cards(doctype, names):
+	"""The cards the apps draw for these read files (doco: a payment proof's check, for those who review proofs), so the chip opens one drawn; a failing app leaves its chips to read on the tap."""
+	cards = {}
+	if not names:
+		return cards
+	for path in frappe.get_hooks(MEDIA_CARDS_HOOK) or []:
+		try:
+			cards.update(frappe.get_attr(path)(doctype, list(names)) or {})
+		except Exception:
+			frappe.log_error(title="crm_media_cards", message=path)
+	return cards
+
+
+def with_media_cards(doctype, messages, key):
+	"""Each read file among `messages` takes its card (`media_card`) in one call per app."""
+	read = [
+		m[key]
+		for m in messages
+		if str(m.get("media_state") or m.get("doco_lectura_estado") or "").startswith("Listo")
+	]
+	cards = media_cards(doctype, read)
+	for message in messages:
+		if message[key] in cards:
+			message["media_card"] = cards[message[key]]
+	return messages
+
+
 def _reading_fields(doctype):
 	return list(READING) if frappe.db.has_column(doctype, "doco_lectura_estado") else []
 
@@ -954,6 +985,7 @@ def get_history(conversation: str, cursor: str | None = None, limit: int | str =
 		if len(items) == size:
 			break
 	more = bool(last and any((str(row.timestamp), row.name) < tuple(last) for row in rows))
+	with_media_cards(scope.doctype, items, "id")
 	return {
 		"conversation": _detail(doc),
 		"messages": list(reversed(items)),

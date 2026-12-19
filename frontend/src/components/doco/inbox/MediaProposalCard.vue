@@ -2,7 +2,10 @@
      device photo to the order's evidence, update the customer's fiscal data.
      The picture, what it would change, and the one tap that does it as the
      person who taps («Sí»), or «No». The same card sits in the thread's sheet
-     and on the page Pendientes opens. -->
+     and on the page Pendientes opens. «No» changes no record, so it reads
+     «Descartada» at the tap; «Sí» reads «Aplicando…» until the app answers
+     (it can refuse). Both wait in the tab's queue (mediaTaps.js), and a
+     refusal brings the buttons back with the reason. -->
 <template>
   <article
     v-if="propuesta"
@@ -57,7 +60,11 @@
           {{ propuesta.detalle }}
         </p>
       </div>
-      <StatusChip :label="estado.label" :tone="estado.tone" />
+      <StatusChip
+        :label="estado.label"
+        :tone="estado.tone"
+        data-media-proposal-estado
+      />
     </header>
 
     <dl
@@ -83,34 +90,42 @@
     </dl>
 
     <p
-      v-if="propuesta.estado !== 'Pendiente'"
+      v-if="pendiente"
+      class="text-sm text-ink-gray-8"
+      aria-live="polite"
+      data-media-proposal-pendiente
+    >
+      {{ pendiente.texto }}
+    </p>
+    <p
+      v-else-if="propuesta.estado !== 'Pendiente'"
       class="text-sm text-ink-gray-8"
       data-media-proposal-decidida
     >
       {{ decidida }}
     </p>
-    <div v-else-if="propuesta.puede_decidir" class="flex gap-2">
-      <Button
-        class="flex-1"
-        label="No"
-        :disabled="busy"
-        data-media-proposal-no
-        @click="decidir('descartar')"
-      />
-      <Button
-        class="flex-1"
-        variant="solid"
-        label="Sí"
-        :loading="busy"
-        data-media-proposal-si
-        @click="decidir('aplicar')"
-      />
-    </div>
+    <template v-else-if="propuesta.puede_decidir">
+      <p v-if="problema" role="alert" class="text-sm text-ink-red-7">
+        {{ problema }}
+      </p>
+      <div class="flex gap-2">
+        <Button
+          class="flex-1"
+          label="No"
+          data-media-proposal-no
+          @click="decidir('descartar')"
+        />
+        <Button
+          class="flex-1"
+          variant="solid"
+          label="Sí"
+          data-media-proposal-si
+          @click="decidir('aplicar')"
+        />
+      </div>
+    </template>
     <p v-else class="text-sm text-ink-gray-7">
       Esto lo decide {{ propuesta.para?.join(', ') || 'otra persona' }}.
-    </p>
-    <p v-if="problema" role="alert" class="text-sm text-ink-red-7">
-      {{ problema }}
     </p>
     <MediaViewer
       v-if="viewing"
@@ -129,11 +144,17 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, ref } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  ref,
+  watch,
+} from 'vue'
 import { Button } from 'frappe-ui'
 import { StatusChip } from '@/components/ui'
-import { errorText } from '@/utils/errorText'
-import { mediosApi, propuestaArchivo } from './proofs'
+import { proposalTap, proposalTaps, showing } from './mediaTaps'
+import { propuestaArchivo } from './proofs'
 
 const MediaViewer = defineAsyncComponent(
   () => import('@/components/ui/MediaViewer.vue'),
@@ -144,22 +165,46 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:propuesta', 'decidida'])
 
-const busy = ref(false)
-const problema = ref('')
 const viewing = ref(false)
+// what this proposal's tap shows until the app answers ({estado, texto}), and why it was refused
+const pendiente = computed(() => proposalTaps.saving.get(props.propuesta?.name))
+const problema = computed(
+  () => proposalTaps.refused.get(props.propuesta?.name)?.problema || '',
+)
+
+let bye = null
+watch(
+  () => props.propuesta?.name,
+  (name) => {
+    bye?.()
+    bye = name ? showing(proposalTaps, name) : null
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => bye?.())
+
+// The app's answer: the host takes the proposal as it is now.
+watch(
+  () => [
+    props.propuesta?.name,
+    proposalTaps.answers.get(props.propuesta?.name),
+  ],
+  ([name, answer], [before]) => {
+    if (!answer || name !== before) return
+    emit('update:propuesta', answer.record)
+    emit('decidida', answer.record)
+  },
+)
 
 const ESTADOS = {
   Pendiente: { label: 'Por decidir', tone: 'warning' },
   Aplicada: { label: 'Hecho', tone: 'success' },
   Descartada: { label: 'Descartada', tone: 'neutral' },
 }
-const estado = computed(
-  () =>
-    ESTADOS[props.propuesta?.estado] || {
-      label: props.propuesta?.estado || '',
-      tone: 'neutral',
-    },
-)
+const estado = computed(() => {
+  const shown = pendiente.value?.estado || props.propuesta?.estado
+  return ESTADOS[shown] || { label: shown || '', tone: 'neutral' }
+})
 const url = computed(() => propuestaArchivo(props.propuesta?.name || ''))
 const decidida = computed(() => {
   const p = props.propuesta || {}
@@ -171,17 +216,14 @@ const decidida = computed(() => {
   return p.motivo ? `${who} la descartó: ${p.motivo}` : `${who} la descartó.`
 })
 
-async function decidir(method) {
-  busy.value = true
-  problema.value = ''
-  try {
-    const next = await mediosApi(method, { name: props.propuesta.name })
-    emit('update:propuesta', next)
-    emit('decidida', next)
-  } catch (e) {
-    problema.value = errorText(e, 'No se pudo guardar. Intenta otra vez.')
-  } finally {
-    busy.value = false
-  }
+// «No» touches no record: it reads as done at the tap. «Sí» runs the app's
+// change, which can refuse: it says only that it is applying.
+const PENDIENTE = {
+  descartar: { estado: 'Descartada', texto: 'La descartaste.' },
+  aplicar: { estado: '', texto: 'Aplicando…' },
+}
+
+function decidir(method) {
+  proposalTap(props.propuesta, method, PENDIENTE[method])
 }
 </script>

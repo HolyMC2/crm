@@ -34,6 +34,7 @@ import { computed, ref, watch } from 'vue'
 import { BottomSheet } from '@/components/ui'
 import { errorText } from '@/utils/errorText'
 import MediaProposalCard from './MediaProposalCard.vue'
+import { fresher, mediaWrites, proposalTaps } from './mediaTaps'
 import { mediosApi } from './proofs'
 
 const props = defineProps({
@@ -52,8 +53,9 @@ async function load() {
   if (!open.value) return
   loading.value = true
   problema.value = ''
+  const from = mediaWrites.readFrom()
   try {
-    propuestas.value = props.name
+    const read = props.name
       ? [await mediosApi('ver', { name: props.name })]
       : (
           await mediosApi('del_mensaje', {
@@ -61,6 +63,8 @@ async function load() {
             name: props.mensaje?.name,
           })
         ).propuestas || []
+    // a tap answered while this read was on its way shows its answer
+    propuestas.value = read.map((p) => fresher(proposalTaps, p, from))
   } catch (e) {
     propuestas.value = []
     problema.value = errorText(e, 'No se pudo abrir.')

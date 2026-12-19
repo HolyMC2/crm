@@ -1,4 +1,4 @@
-"""What a thread message says about a picture or document doco read (conversation_threads.media_reading), and that a site without doco's reading fields asks for none of them."""
+"""What a thread message says about a picture or document doco read (conversation_threads.media_reading), the card an app draws for it (a proof's check, only for whom the app allows), and that a site without doco's reading fields asks for none of them."""
 
 import unittest
 from unittest.mock import patch
@@ -46,3 +46,46 @@ class TestMediaReading(unittest.TestCase):
 			self.assertEqual(api._reading_fields("WhatsApp Message"), [])
 		with patch.object(frappe.db, "has_column", return_value=True):
 			self.assertEqual(api._reading_fields("Messenger Message"), list(api.READING))
+
+	def test_a_read_proof_carries_the_card_its_app_draws_in_one_call(self):
+		calls = []
+
+		def cards(doctype, names):
+			calls.append((doctype, names))
+			return {"m2": {"name": "CPG-1", "monto": 600}}
+
+		messages = [
+			{"id": "m1", "media_state": None},
+			{"id": "m2", "media_state": "Listo"},
+			{"id": "m3", "media_state": "Omitido:linea"},
+			{"id": "m4", "media_state": "Listo"},
+		]
+		with (
+			patch.object(frappe, "get_hooks", return_value=["app.cards"]),
+			patch.object(frappe, "get_attr", return_value=cards),
+		):
+			api.with_media_cards("WhatsApp Message", messages, "id")
+		self.assertEqual(calls, [("WhatsApp Message", ["m2", "m4"])])
+		self.assertEqual(messages[1]["media_card"], {"name": "CPG-1", "monto": 600})
+		self.assertEqual([m for m in messages if "media_card" in m], [messages[1]])
+
+	def test_whom_the_app_gives_no_card_gets_no_amount_and_a_failing_app_breaks_no_thread(self):
+		messages = [{"name": "m1", "doco_lectura_estado": "Listo"}]
+		with (
+			patch.object(frappe, "get_hooks", return_value=["app.cards"]),
+			patch.object(frappe, "get_attr", return_value=lambda doctype, names: {}),
+		):
+			api.with_media_cards("WhatsApp Message", messages, "name")
+		self.assertNotIn("media_card", messages[0])
+
+		def broken(doctype, names):
+			raise RuntimeError("down")
+
+		with (
+			patch.object(frappe, "get_hooks", return_value=["app.cards"]),
+			patch.object(frappe, "get_attr", return_value=broken),
+			patch.object(frappe, "log_error") as logged,
+		):
+			api.with_media_cards("WhatsApp Message", messages, "name")
+		self.assertNotIn("media_card", messages[0])
+		logged.assert_called_once()

@@ -1,5 +1,7 @@
 // Payment proofs customers send by chat (doco comprobantes_pago): the check
-// card in each of its states, what a tap sends, and the thread's chip words;
+// card in each of its states, what a tap sends, what it shows at the tap and
+// when the server answers, refuses or never answers, the sheet drawn from what
+// the thread carried, and the thread's chip words;
 // the deposit card (doco depositos): whose a deposit is, answered at the tap,
 // and the owner's rule's booking undone from either card; and the review
 // cards (doco revisiones): a party's context and the «Reglas de aplicación»
@@ -7,11 +9,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, ref, shallowRef } from 'vue'
 
-const state = vi.hoisted(() => ({ call: vi.fn() }))
+const state = vi.hoisted(() => ({ call: vi.fn(), toast: vi.fn() }))
 vi.mock('frappe-ui', async () => {
   const { h } = await import('vue')
   return {
     call: (...args) => state.call(...args),
+    toast: { error: (...args) => state.toast(...args) },
     Button: {
       props: ['label', 'variant', 'loading', 'disabled'],
       emits: ['click'],
@@ -103,6 +106,8 @@ vi.mock('@/components/ajustes/AjustesLink.vue', async () => {
 })
 
 import ProofCheckCard from '@/components/doco/inbox/ProofCheckCard.vue'
+import ProofSheet from '@/components/doco/inbox/ProofSheet.vue'
+import { proofTaps } from '@/components/doco/inbox/mediaTaps'
 import DepositoCard from '@/components/dinero/DepositoCard.vue'
 import DepositosReglasSheet from '@/components/dinero/DepositosReglasSheet.vue'
 import ContextoParte from '@/components/revisiones/ContextoParte.vue'
@@ -127,6 +132,18 @@ const flush = async () => {
     await nextTick()
   }
 }
+
+// The taps' store outlives a card; each case starts with none on its way.
+function forgetTaps() {
+  for (const map of [proofTaps.saving, proofTaps.refused, proofTaps.answers])
+    map.clear()
+}
+
+const refusal = (message) =>
+  Object.assign(new Error('refused'), {
+    exc_type: 'ValidationError',
+    messages: [message],
+  })
 
 const POR_REVISAR = {
   name: 'CPG-2026-00001',
@@ -259,9 +276,10 @@ describe('the proofs helpers', () => {
 })
 
 describe('the check card', () => {
-  let host, app
+  let host, app, shown
   function mount(p) {
     const proof = shallowRef({ ...p })
+    shown = proof
     host = document.createElement('div')
     document.body.appendChild(host)
     app = createApp({
@@ -275,6 +293,8 @@ describe('the check card', () => {
   }
   beforeEach(() => {
     state.call.mockReset()
+    state.toast.mockReset()
+    forgetTaps()
   })
   afterEach(() => {
     app?.unmount()
@@ -481,6 +501,230 @@ describe('the check card', () => {
     await flush()
     expect(host.querySelector('[role="alert"]').textContent).toContain(
       'Solo quien revisa',
+    )
+  })
+
+  const CONFIRMADO = {
+    ...POR_REVISAR,
+    estado: 'Confirmado',
+    puede_decidir: false,
+    revisado_por: 'Ana López',
+    destino: { doctype: 'POS Invoice', name: 'ACC-PSINV-1' },
+  }
+
+  it('«Sí» answers at the tap with «Confirmando…»; what it booked only from the server', async () => {
+    let answer
+    state.call.mockImplementation(() => new Promise((r) => (answer = r)))
+    mount(POR_REVISAR)
+    await flush()
+    host.querySelector('[data-proof-si]').click()
+    await nextTick()
+    expect(
+      host.querySelector('[data-proof-pendiente]').textContent.trim(),
+    ).toBe('Confirmando…')
+    expect(host.querySelector('[data-proof-si]')).toBeNull()
+    expect(host.querySelector('[data-proof-no]')).toBeNull()
+    expect(host.querySelector('[data-proof-decidido]')).toBeNull()
+    // the server still says «Por revisar»: nothing paid or told is claimed
+    expect(host.querySelector('[data-proof-estado]').textContent).toBe(
+      'Por revisar',
+    )
+    answer(CONFIRMADO)
+    await flush()
+    expect(host.querySelector('[data-proof-pendiente]')).toBeNull()
+    expect(host.querySelector('[data-proof-decidido]').textContent).toContain(
+      'Ana López pagó ACC-PSINV-1',
+    )
+    expect(state.call).toHaveBeenCalledTimes(1)
+  })
+
+  it('«No coincide» and «No es comprobante» say what they mark until the answer', async () => {
+    const held = []
+    state.call.mockImplementation(() => new Promise((r) => held.push(r)))
+    mount(POR_REVISAR)
+    await flush()
+    host.querySelector('[data-proof-no]').click()
+    await flush()
+    host.querySelector('[data-proof-motivo="otro_monto"]').click()
+    await flush()
+    host.querySelector('[data-proof-no-confirmar]').click()
+    await nextTick()
+    expect(
+      host.querySelector('[data-proof-pendiente]').textContent.trim(),
+    ).toBe('Marcando que no coincide…')
+    app.unmount()
+    host.remove()
+    forgetTaps()
+    mount({ ...POR_REVISAR, name: 'CPG-2026-00002' })
+    await flush()
+    host.querySelector('[data-proof-no-es]').click()
+    await nextTick()
+    expect(
+      host.querySelector('[data-proof-pendiente]').textContent.trim(),
+    ).toBe('Marcando que no es comprobante…')
+    // the tab's one queue goes on with the next case
+    for (const answer of held.splice(0)) answer({ ...POR_REVISAR })
+    await flush()
+    for (const answer of held.splice(0)) answer({ ...POR_REVISAR })
+    await flush()
+  })
+
+  it('a card closed before a refusal comes back with the reason and the choice as it was', async () => {
+    let refuse
+    state.call.mockImplementation(
+      () => new Promise((_, reject) => (refuse = reject)),
+    )
+    mount(POR_REVISAR)
+    await flush()
+    host.querySelector('[data-proof-candidato="RO-00745"]').click()
+    await flush()
+    const select = host.querySelector('[data-proof-cuenta]')
+    select.value = 'MP'
+    select.dispatchEvent(new Event('change'))
+    await flush()
+    host.querySelector('[data-proof-si]').click()
+    await nextTick()
+    // the sheet closes while it saves
+    app.unmount()
+    host.remove()
+    refuse(refusal('Ese anticipo ya se pagó con otro comprobante.'))
+    await flush()
+    // nobody sees the card: the reason is a toast
+    expect(state.toast).toHaveBeenCalledWith(
+      'Ese anticipo ya se pagó con otro comprobante.',
+    )
+    mount(POR_REVISAR)
+    await flush()
+    expect(host.querySelector('[role="alert"]').textContent).toContain(
+      'Ese anticipo ya se pagó',
+    )
+    expect(
+      host
+        .querySelector('[data-proof-candidato="RO-00745"]')
+        .getAttribute('aria-checked'),
+    ).toBe('true')
+    expect(host.querySelector('[data-proof-cuenta]').value).toBe('MP')
+    expect(host.querySelector('[data-proof-si]').disabled).toBe(false)
+  })
+
+  it('a card closed while it saves shows «Confirmando…» when it opens again', async () => {
+    let answer
+    state.call.mockImplementation(() => new Promise((r) => (answer = r)))
+    mount(POR_REVISAR)
+    await flush()
+    host.querySelector('[data-proof-si]').click()
+    await nextTick()
+    app.unmount()
+    host.remove()
+    mount(POR_REVISAR)
+    await flush()
+    expect(host.querySelector('[data-proof-pendiente]')).not.toBeNull()
+    expect(host.querySelector('[data-proof-si]')).toBeNull()
+    answer(CONFIRMADO)
+    await flush()
+    expect(shown.value.estado).toBe('Confirmado')
+  })
+
+  it('a lost answer reads the proof again before anything shows as refused', async () => {
+    state.call.mockImplementation(async (method) => {
+      if (method.endsWith('.decidir')) throw new TypeError('Failed to fetch')
+      return CONFIRMADO
+    })
+    mount(POR_REVISAR)
+    await flush()
+    host.querySelector('[data-proof-si]').click()
+    await flush()
+    expect(state.call.mock.calls.map((c) => c[0])).toEqual([
+      'doco.docoutils.comprobantes_pago.api.decidir',
+      'doco.docoutils.comprobantes_pago.api.ver',
+    ])
+    // the server kept it: the answer is the proof as it is, no refusal
+    expect(host.querySelector('[role="alert"]')).toBeNull()
+    expect(host.querySelector('[data-proof-decidido]').textContent).toContain(
+      'Ana López pagó ACC-PSINV-1',
+    )
+  })
+
+  it('a lost answer the server never kept asks for another tap', async () => {
+    state.call.mockImplementation(async (method) => {
+      if (method.endsWith('.decidir')) throw new TypeError('Failed to fetch')
+      return POR_REVISAR
+    })
+    mount(POR_REVISAR)
+    await flush()
+    host.querySelector('[data-proof-si]').click()
+    await flush()
+    expect(host.querySelector('[role="alert"]').textContent).toBe(
+      'No se pudo. Intenta otra vez.',
+    )
+    expect(host.querySelector('[data-proof-si]').disabled).toBe(false)
+  })
+})
+
+describe('the proof sheet', () => {
+  let host, app
+  beforeEach(() => {
+    state.call.mockReset()
+    forgetTaps()
+  })
+  afterEach(() => {
+    app?.unmount()
+    host?.remove()
+  })
+  function mount(props) {
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp({ render: () => h(ProofSheet, { open: true, ...props }) })
+    app.mount(host)
+  }
+
+  it('opens drawn from what the thread carried, read again behind it', async () => {
+    let read
+    state.call.mockImplementation(() => new Promise((r) => (read = r)))
+    mount({
+      mensaje: { doctype: 'WhatsApp Message', name: 'wa-1' },
+      carried: POR_REVISAR,
+    })
+    await nextTick()
+    expect(host.textContent).not.toContain('Cargando')
+    expect(host.querySelector('[data-proof-si]').disabled).toBe(false)
+    expect(state.call).toHaveBeenCalledWith(
+      'doco.docoutils.comprobantes_pago.api.ver',
+      { name: 'CPG-2026-00001' },
+    )
+    // someone else decided it meanwhile: the read draws what changed
+    read({ ...POR_REVISAR, monto: 650 })
+    await flush()
+    expect(host.querySelector('.num').textContent).toContain('650')
+  })
+
+  it('a decision answered while the read was on its way is not undone by that read', async () => {
+    const reads = []
+    state.call.mockImplementation(
+      (method) =>
+        new Promise((r) =>
+          method.endsWith('.ver')
+            ? reads.push(r)
+            : r({
+                ...POR_REVISAR,
+                estado: 'Confirmado',
+                puede_decidir: false,
+                revisado_por: 'Ana López',
+                destino: { doctype: 'POS Invoice', name: 'ACC-PSINV-1' },
+              }),
+        ),
+    )
+    mount({
+      mensaje: { doctype: 'WhatsApp Message', name: 'wa-1' },
+      carried: POR_REVISAR,
+    })
+    await nextTick()
+    host.querySelector('[data-proof-si]').click()
+    await flush()
+    reads[0]({ ...POR_REVISAR })
+    await flush()
+    expect(host.querySelector('[data-proof-decidido]').textContent).toContain(
+      'Ana López pagó ACC-PSINV-1',
     )
   })
 })
@@ -775,21 +1019,32 @@ describe('the deposit card', () => {
     expect(host.querySelector('[data-deposito-si]')).not.toBeNull()
   })
 
-  it('a proof the rule applied: the bank shows it, and the proof card undoes it', async () => {
-    mount(ProofCheckCard, {
-      proof: {
-        ...POR_REVISAR,
-        estado: 'Confirmado',
-        puede_decidir: false,
-        banco: { estado: 'Aviso del banco', prueba: true },
-        destino: { doctype: 'Sales Invoice', name: 'ACC-SINV-1' },
-        regla: {
-          deposito: 'DEP-2026-00002',
-          nombre: 'comprobante y movimiento del banco',
-          puede_deshacer: true,
-        },
-      },
+  const REGLA = {
+    ...POR_REVISAR,
+    estado: 'Confirmado',
+    puede_decidir: false,
+    banco: { estado: 'Aviso del banco', prueba: true },
+    destino: { doctype: 'Sales Invoice', name: 'ACC-SINV-1' },
+    regla: {
+      deposito: 'DEP-2026-00002',
+      nombre: 'comprobante y movimiento del banco',
+      puede_deshacer: true,
+    },
+  }
+
+  it('a proof the rule applied: the bank shows it, and the proof card undoes it at the tap', async () => {
+    forgetTaps()
+    const proof = shallowRef(REGLA)
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp({
+      render: () =>
+        h(ProofCheckCard, {
+          proof: proof.value,
+          'onUpdate:proof': (next) => (proof.value = next),
+        }),
     })
+    app.mount(host)
     await flush()
     expect(host.querySelector('[data-proof-banco]').textContent).toBe(
       'El banco ya lo muestra',
@@ -799,13 +1054,48 @@ describe('the deposit card', () => {
     )
     host.querySelector('[data-proof-deshacer]').click()
     await flush()
-    state.call.mockResolvedValue({ ...POR_REVISAR })
+    let answer
+    state.call.mockImplementation(() => new Promise((r) => (answer = r)))
     host.querySelector('[data-proof-deshacer-si]').click()
-    await vi.waitFor(() => expect(state.call).toHaveBeenCalledTimes(2))
-    expect(state.call.mock.calls.map((c) => c[0])).toEqual([
-      'doco.docoutils.depositos.api.deshacer',
-      'doco.docoutils.comprobantes_pago.api.ver',
+    await nextTick()
+    expect(
+      host.querySelector('[data-proof-pendiente]').textContent.trim(),
+    ).toBe('Deshaciendo…')
+    expect(host.querySelector('[data-proof-deshacer]')).toBeNull()
+    expect(host.querySelector('[data-proof-deshacer-si]')).toBeNull()
+    answer({ ...POR_REVISAR })
+    await flush()
+    // one call: the proof's own undo answers with the proof, no second read
+    expect(state.call.mock.calls).toEqual([
+      [
+        'doco.docoutils.comprobantes_pago.api.deshacer',
+        { name: 'CPG-2026-00001' },
+      ],
     ])
+    expect(host.querySelector('[data-proof-si]')).not.toBeNull()
+  })
+
+  it('a refused undo brings the receipt back with the reason', async () => {
+    forgetTaps()
+    mount(ProofCheckCard, { proof: REGLA })
+    await flush()
+    host.querySelector('[data-proof-deshacer]').click()
+    await flush()
+    state.call.mockRejectedValue(
+      refusal(
+        'Pasaron más de 7 días: cancela el pago en Bancos si no era de este cliente.',
+      ),
+    )
+    host.querySelector('[data-proof-deshacer-si]').click()
+    await nextTick()
+    expect(host.querySelector('[data-proof-pendiente]')).not.toBeNull()
+    await flush()
+    expect(host.querySelector('[data-proof-pendiente]')).toBeNull()
+    expect(host.querySelector('[data-proof-decidido]')).not.toBeNull()
+    expect(host.querySelector('[data-proof-deshacer]')).not.toBeNull()
+    expect(host.querySelector('[role="alert"]').textContent).toContain(
+      'Pasaron más de 7 días',
+    )
   })
 })
 
