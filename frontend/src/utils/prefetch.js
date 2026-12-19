@@ -92,6 +92,66 @@ export function warmAfterFirstRoute(router, work, options) {
   afterFirstRoute(router, work, options)
 }
 
+const DATA_SAVING_LINES = new Set(['slow-2g', '2g'])
+/** Data saver on or a 2g line: nothing loads ahead of the tap that needs it. */
+export function savesData(connection = globalThis.navigator?.connection) {
+  return Boolean(
+    connection?.saveData || DATA_SAVING_LINES.has(connection?.effectiveType),
+  )
+}
+
+// vue-router keeps a lazy route component as the plain function that imports
+// it (its own isRouteComponent test); calling it loads the very chunk the
+// navigation will ask for.
+function routeLoaders(router, places) {
+  const loaders = new Set()
+  for (const place of places) {
+    if (place.app || !place.to) continue
+    let matched
+    try {
+      matched = router.resolve(place.to).matched
+    } catch {
+      continue
+    }
+    for (const record of matched)
+      for (const component of Object.values(record.components || {}))
+        if (
+          typeof component === 'function' &&
+          !('displayName' in component) &&
+          !('props' in component) &&
+          !('__vccOpts' in component)
+        )
+          loaders.add(component)
+  }
+  return [...loaders]
+}
+
+let barWarmed = false
+/** Once per page load, after the first route: the route chunks of the bar's places (`places()`), one per idle slot once the whole dictionary is in, so a first tap on the bar waits for its data only. Phones too; never on data saver or 2g. */
+export function warmBarChunks(router, places) {
+  if (barWarmed) return
+  barWarmed = true
+  afterFirstRoute(router, () => {
+    if (savesData()) return
+    const loaders = routeLoaders(router, places())
+    const next = () => {
+      const load = loaders.shift()
+      if (!load) return
+      // A failure is the router's to show when the place opens.
+      Promise.resolve(whenWholeDictionary())
+        .then(load)
+        .catch(() => {})
+        .finally(() => idle(next))
+    }
+    next()
+  })
+}
+
+/** Tests only. */
+export function _resetBarChunks() {
+  barWarmed = false
+}
+
 export function prefetchHotChunks(router, { delay = PREFETCH_DELAY_MS } = {}) {
   let chunks = HOT_CHUNKS
   let i = 0

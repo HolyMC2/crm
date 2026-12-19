@@ -5,21 +5,21 @@
     :aria-label="__('Main navigation')"
   >
     <!-- A docked app (Escáner on a stock worker's bar) is a plain link that
-         leaves the shell with the way back (`href`, from MuelleShell). -->
-    <component
-      :is="module.app ? 'a' : RouterLink"
+         leaves the shell with the way back (`href`, from MuelleShell). A shell
+         place lights at the tap and opens after that frame (shellBarTap). -->
+    <a
       v-for="module in slots"
       :key="module.key"
-      v-bind="module.app ? { href: module.href } : { to: module.to }"
+      :href="module.app ? module.href : hrefOf(module)"
       :data-sibling="module.app ? module.key : undefined"
-      :class="[TAB, module.key === active ? TAB_ON : TAB_OFF]"
+      :class="[TAB, module.key === lit ? TAB_ON : TAB_OFF]"
       :aria-current="module.key === active ? 'page' : undefined"
+      :data-lit="module.key === lit ? '' : undefined"
+      @click="module.app || tap(module, $event)"
     >
       <span :class="PILL_BOX" aria-hidden="true">
-        <span :class="[PILL, module.key === active ? PILL_ON : PILL_OFF]" />
-        <span
-          :class="[module.icon, ICON, module.key === active ? ICON_ON : '']"
-        />
+        <span :class="[PILL, module.key === lit ? PILL_ON : PILL_OFF]" />
+        <span :class="[module.icon, ICON, module.key === lit ? ICON_ON : '']" />
         <span
           v-if="counts[module.key]"
           :class="[BADGE, badgeTone(counts[module.key])]"
@@ -31,13 +31,13 @@
       <span v-if="counts[module.key]" class="sr-only">
         · {{ counts[module.key].text }}</span
       >
-    </component>
+    </a>
     <!-- «Más» lights up while the page is a module the bar does not hold: the
          worker reached it from the sheet, so the way back stays visible. -->
     <button
       :class="[TAB, moreLit ? TAB_ON : TAB_OFF]"
       aria-haspopup="dialog"
-      :aria-current="moreLit ? 'page' : undefined"
+      :aria-current="moreCurrent ? 'page' : undefined"
       @click="$emit('more')"
     >
       <span :class="PILL_BOX" aria-hidden="true">
@@ -56,18 +56,14 @@
   </nav>
 </template>
 <script setup>
-import {
-  computed,
-  onBeforeUnmount,
-  onMounted,
-  resolveComponent,
-  watch,
-} from 'vue'
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import {
   moduleCount,
   railCounts,
   refreshRailCounts,
 } from '@/composables/shellRail'
+import { barPending, openBarPlace, ownClick } from '@/composables/shellBarTap'
 
 const props = defineProps({
   slots: { type: Array, default: () => [] },
@@ -76,7 +72,18 @@ const props = defineProps({
   modules: { type: Array, default: () => [] },
 })
 defineEmits(['more'])
-const RouterLink = resolveComponent('RouterLink')
+const router = useRouter()
+const hrefOf = (module) => router.resolve(module.to).href
+// The tab a tap is opening lights before its page arrives; the route's own
+// tab answers again once the navigation settles, whatever it ended in.
+const lit = computed(() => barPending.value?.key || props.active)
+function tap(module, event) {
+  if (ownClick(event)) return
+  event.preventDefault()
+  if (module.key === props.active && !barPending.value)
+    return router.push(module.to).catch(() => {})
+  openBarPlace(module, () => router.push(module.to))
+}
 // Five tabs below 360 px leave ~61 px each: «Documentos» at 11 px (~58 px)
 // touches its neighbours. 10 px and tighter tracking keep whole words with air
 // between tabs (measured at 305: «Documentos» 52 px); the ellipsis inside the
@@ -105,9 +112,9 @@ const ICON_ON = 'text-[var(--muelle-on-secondary-container)]'
 const PILL_ON = 'opacity-100'
 const PILL_OFF = 'scale-x-50 opacity-0'
 
-const moreLit = computed(
-  () => !!props.active && !props.slots.some((m) => m.key === props.active),
-)
+const offBar = (key) => !!key && !props.slots.some((m) => m.key === key)
+const moreLit = computed(() => offBar(lit.value))
+const moreCurrent = computed(() => offBar(props.active))
 
 // What waits in each module («14» on Ventas), the same counts as the desktop
 // rail, which a phone does not mount: read here on the same rhythm.

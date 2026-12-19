@@ -54,6 +54,7 @@ import {
 } from '@/composables/muelleShell'
 import { call } from 'frappe-ui'
 import ShellBottomNav from '@/components/shell/ShellBottomNav.vue'
+import { _resetBarTap, barPending } from '@/composables/shellBarTap'
 import {
   placeHref,
   railCounts,
@@ -121,7 +122,9 @@ vi.mock('@/composables/breakpoint', async () => {
 
 const push = vi.fn()
 
-vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push, resolve: (to) => ({ href: to }) }),
+}))
 
 const state2 = vi.hoisted(() => ({ call: vi.fn() }))
 
@@ -1430,14 +1433,6 @@ describe('shellBootCache', () => {
 describe('shellBottomNav', () => {
   beforeAll(() => useStubs('shellBottomNav'))
 
-  // RouterLink is a plain anchor here: the test is about which tab is lit.
-  const RouterLink = {
-    props: ['to'],
-    setup(props, { slots, attrs }) {
-      return () => h('a', { href: props.to, ...attrs }, slots.default?.())
-    },
-  }
-
   const bar = [
     { key: 'hoy', label: 'Hoy', icon: 'lucide-house', to: '/hoy' },
     {
@@ -1456,6 +1451,8 @@ describe('shellBottomNav', () => {
     app?.unmount()
     host?.remove()
     resetRailCountsForTests()
+    _resetBarTap()
+    push.mockReset()
   })
 
   function mountNav(active, modules = []) {
@@ -1465,10 +1462,97 @@ describe('shellBottomNav', () => {
       render: () => h(ShellBottomNav, { slots: bar, active, modules }),
     })
     app.config.globalProperties.__ = globalThis.__
-    app.component('RouterLink', RouterLink)
     app.mount(host)
     return host
   }
+
+  // The tab lit only once the route had moved: after the page's chunk
+  // downloaded and rendered, up to two seconds on a slow phone.
+  describe('ShellBottomNav answers the tap', () => {
+    const click = (element, init = {}) => {
+      const event = new MouseEvent('click', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        ...init,
+      })
+      element.dispatchEvent(event)
+      return event
+    }
+
+    it('lights the tapped tab at once and opens its place after that frame', async () => {
+      push.mockResolvedValue(undefined)
+      const root = mountNav('hoy')
+      const tab = root.querySelector('a[href="/contactos"]')
+      expect(click(tab).defaultPrevented).toBe(true)
+      expect(push).not.toHaveBeenCalled()
+      await nextTick()
+      expect(tab.hasAttribute('data-lit')).toBe(true)
+      expect(tab.querySelector('.opacity-100')).not.toBeNull()
+      expect(root.querySelector('a[href="/hoy"] .opacity-100')).toBeNull()
+      // Lit is not current: the route is still Hoy's.
+      expect(tab.getAttribute('aria-current')).toBeNull()
+      expect(
+        root.querySelector('a[href="/hoy"]').getAttribute('aria-current'),
+      ).toBe('page')
+      await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/contactos'))
+      await vi.waitFor(() => expect(barPending.value).toBeNull())
+    })
+
+    it.each([
+      ['a refusal', () => Promise.resolve({ type: 4 })],
+      ['a failed chunk', () => Promise.reject(new Error('chunk'))],
+    ])('%s puts the route’s tab back', async (_, answer) => {
+      push.mockImplementation(answer)
+      const root = mountNav('hoy')
+      click(root.querySelector('a[href="/contactos"]'))
+      await nextTick()
+      expect(barPending.value?.key).toBe('contactos')
+      await vi.waitFor(() => expect(barPending.value).toBeNull())
+      await nextTick()
+      expect(
+        root.querySelector('a[href="/hoy"]').hasAttribute('data-lit'),
+      ).toBe(true)
+      expect(
+        root.querySelector('a[href="/contactos"]').hasAttribute('data-lit'),
+      ).toBe(false)
+    })
+
+    it('a later tap owns the bar while the first navigation settles', async () => {
+      let first
+      push
+        .mockImplementationOnce(() => new Promise((done) => (first = done)))
+        .mockImplementationOnce(() => new Promise(() => {}))
+      const root = mountNav('contactos')
+      click(root.querySelector('a[href="/hoy"]'))
+      await vi.waitFor(() => expect(first).toBeTypeOf('function'))
+      click(root.querySelector('a[href="/contactos"]'))
+      await vi.waitFor(() => expect(push).toHaveBeenCalledTimes(2))
+      first({ type: 8 })
+      await new Promise((done) => setTimeout(done, 0))
+      expect(barPending.value?.key).toBe('contactos')
+    })
+
+    it('a new tab, a modified click or another button is the browser’s', () => {
+      const root = mountNav('hoy')
+      const tab = root.querySelector('a[href="/contactos"]')
+      for (const init of [{ ctrlKey: true }, { metaKey: true }, { button: 1 }])
+        expect(click(tab, init).defaultPrevented).toBe(false)
+      expect(barPending.value).toBeNull()
+      expect(push).not.toHaveBeenCalled()
+    })
+
+    it('«Más» lights while a sheet place is current, and gives way to a tapped tab', async () => {
+      push.mockImplementation(() => new Promise(() => {}))
+      const root = mountNav('cobranza')
+      const more = root.querySelector('button')
+      expect(more.querySelector('.opacity-100')).not.toBeNull()
+      click(root.querySelector('a[href="/hoy"]'))
+      await nextTick()
+      expect(more.querySelector('.opacity-100')).toBeNull()
+      expect(more.getAttribute('aria-current')).toBe('page')
+    })
+  })
 
   describe('ShellBottomNav «Más»', () => {
     it('a bar module is current and «Más» is not lit', () => {

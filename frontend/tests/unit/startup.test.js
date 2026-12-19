@@ -416,14 +416,18 @@ describe('prefetch', () => {
 
   // A fresh module registry and fresh mocks per test, so every dynamic import
   // the test triggers is recorded.
-  let constrainedLine, prefetchHotChunks, warmAfterFirstRoute
+  let constrainedLine, prefetchHotChunks, warmAfterFirstRoute, warmBarChunks
 
   beforeEach(async () => {
     vi.resetModules()
     for (const [path, name] of Object.entries(CHUNKS))
       vi.doMock(path, () => (loaded.push(name), {}))
-    ;({ constrainedLine, prefetchHotChunks, warmAfterFirstRoute } =
-      await import('@/utils/prefetch'))
+    ;({
+      constrainedLine,
+      prefetchHotChunks,
+      warmAfterFirstRoute,
+      warmBarChunks,
+    } = await import('@/utils/prefetch'))
   })
 
   const media = (matches) => () => ({ matches })
@@ -601,6 +605,67 @@ describe('prefetch', () => {
       await vi.advanceTimersByTimeAsync(20000)
       expect(work).not.toHaveBeenCalled()
     })
+  })
+
+  // A phone never fetched the bar's pages ahead: a first tap on Agenda or
+  // Productos waited for 40-140 KB of code before its page could start.
+  describe('warmBarChunks', () => {
+    const page = (name) => () => (loaded.push(name), Promise.resolve({}))
+    const routerFor = (pages) => ({
+      isReady: () => Promise.resolve(),
+      resolve: (to) => ({
+        matched: [
+          { components: { default: { name: 'Shell' } } },
+          { components: { default: pages[to] } },
+        ],
+      }),
+    })
+    const bar = [
+      { key: 'hoy', to: '/hoy' },
+      { key: 'scan', app: true, href: '/scan/pick' },
+      { key: 'agenda', to: '/agenda' },
+      { key: 'productos', to: '/productos' },
+    ]
+    const pages = () => ({
+      '/hoy': { name: 'Hoy', props: {} },
+      '/agenda': page('Agenda'),
+      '/productos': page('Productos'),
+    })
+
+    it('fetches the pages of the bar on a phone after the first route, one per idle slot', async () => {
+      vi.useFakeTimers()
+      phone(true)
+      vi.stubGlobal('navigator', { connection: { effectiveType: '4g' } })
+      warmBarChunks(routerFor(pages()), () => bar)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(loaded).toEqual([])
+      await vi.advanceTimersByTimeAsync(30000)
+      // A page already loaded (a component) and a docked app are left alone.
+      expect(loaded).toEqual(['Agenda', 'Productos'])
+    })
+
+    it('reads the bar when it starts, once per page load', async () => {
+      vi.useFakeTimers()
+      phone(true)
+      let places = []
+      warmBarChunks(routerFor(pages()), () => places)
+      warmBarChunks(routerFor(pages()), () => bar)
+      places = bar.slice(2, 3)
+      await vi.advanceTimersByTimeAsync(30000)
+      expect(loaded).toEqual(['Agenda'])
+    })
+
+    it.each([[{ saveData: true }], [{ effectiveType: '2g' }]])(
+      'fetches nothing on data saver or a 2g line (%o)',
+      async (connection) => {
+        vi.useFakeTimers()
+        phone(true)
+        vi.stubGlobal('navigator', { connection })
+        warmBarChunks(routerFor(pages()), () => bar)
+        await vi.advanceTimersByTimeAsync(30000)
+        expect(loaded).toEqual([])
+      },
+    )
   })
 })
 

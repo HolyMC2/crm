@@ -785,12 +785,6 @@ describe('muelleUiLook', () => {
   })
 
   describe('the phone nav: a tonal bar, the open place on a pill', () => {
-    const RouterLinkStub = {
-      props: ['to'],
-      setup(props, { slots, attrs }) {
-        return () => h('a', { href: props.to, ...attrs }, slots.default?.())
-      },
-    }
     let navApp
     let navHost
     afterEach(() => {
@@ -816,7 +810,12 @@ describe('muelleUiLook', () => {
           }),
       })
       navApp.config.globalProperties.__ = globalThis.__
-      navApp.component('RouterLink', RouterLinkStub)
+      navApp.use(
+        createRouter({
+          history: createMemoryHistory(),
+          routes: [{ path: '/:rest(.*)*', component: { render: () => null } }],
+        }),
+      )
       navApp.mount(navHost)
       return navHost.querySelector('nav')
     }

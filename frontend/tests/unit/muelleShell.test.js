@@ -1043,6 +1043,75 @@ describe('one frame for every route', () => {
     ).not.toBeNull()
   })
 
+  // A bar tab lit only once its page's chunk had loaded and rendered: up to
+  // two seconds on a slow phone with nothing on screen answering the tap.
+  it('phone: a bar tap lights its tab, names its place and covers the page at once; a refusal puts all back', async () => {
+    state.mobile.value = true
+    state.call.mockImplementation(async (method) => {
+      if (method === 'crm.api.shell.boot')
+        return boot({
+          modules: {
+            ...boot().modules,
+            agenda: { key: 'agenda', enabled: true, capabilities: {} },
+          },
+        })
+      if (method === 'crm.api.shell.rail_counts') return {}
+      throw new Error(`unexpected ${method}`)
+    })
+    await mount('/contactos')
+    let release
+    const refuse = router.beforeEach((to) =>
+      to.path === '/agenda' ? new Promise((done) => (release = done)) : true,
+    )
+    const tab = root.querySelector(
+      'nav[aria-label="Main navigation"] a[href="/agenda"]',
+    )
+    const title = () =>
+      root.querySelector('[data-testid="shell-title"]').textContent.trim()
+    tab.click()
+    await nextTick()
+    expect(tab.hasAttribute('data-lit')).toBe(true)
+    expect(tab.querySelector('.opacity-100')).not.toBeNull()
+    // The route has not moved: the page's own tab is still the current one.
+    expect(tab.getAttribute('aria-current')).toBeNull()
+    expect(title()).toBe('Agenda')
+    expect(root.querySelector('[data-testid="shell-pending"]')).not.toBeNull()
+    // The page being left stays under the skeleton, as it was.
+    expect(root.querySelector('#muelle-content > p').textContent).toBe('page')
+    await until(() => release)
+    release(false)
+    await until(() => !tab.hasAttribute('data-lit') || null)
+    expect(router.currentRoute.value.path).toBe('/contactos')
+    expect(title()).toBe('Contactos')
+    expect(root.querySelector('[data-testid="shell-pending"]')).toBeNull()
+    expect(
+      root
+        .querySelector('nav[aria-label="Main navigation"] a[href="/contactos"]')
+        .hasAttribute('data-lit'),
+    ).toBe(true)
+    refuse()
+  })
+
+  it('phone: a bar tap that lands leaves the new page with its own tab and title', async () => {
+    state.mobile.value = true
+    await mount('/hoy')
+    const nav = root.querySelector('nav[aria-label="Main navigation"]')
+    const tab = nav.querySelector('a[href="/contactos"]')
+    tab.click()
+    expect(tab.hasAttribute('data-lit')).toBe(false)
+    await nextTick()
+    expect(tab.hasAttribute('data-lit')).toBe(true)
+    await until(() => router.currentRoute.value.path === '/contactos' || null)
+    await until(
+      () => !root.querySelector('[data-testid="shell-pending"]') || null,
+    )
+    expect(tab.getAttribute('aria-current')).toBe('page')
+    expect(tab.hasAttribute('data-lit')).toBe(true)
+    expect(
+      root.querySelector('[data-testid="shell-title"]').textContent.trim(),
+    ).toBe('Contactos')
+  })
+
   it('phone deal record owns the top: no shell header, no bottom nav', async () => {
     state.mobile.value = true
     mobileView.value = 'thread'

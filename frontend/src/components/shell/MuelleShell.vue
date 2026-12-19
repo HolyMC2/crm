@@ -30,12 +30,15 @@
         <!-- One compact row on phone. It slides away while the worker scrolls
            down and comes back on the first scroll up; drill-down records
            (deal, inbox thread) bring their own identity row instead, and pages
-           with `meta.ownPhoneHeader` (the Agenda's calendar app bar) their own. -->
+           with `meta.ownPhoneHeader` (the Agenda's calendar app bar) their own.
+           While a bar tap opens a place, the bar names that place. -->
         <!-- The phone's top bar is the shared AppBar. Drill-down records (a
            Cobranza or Compras record, Producto, Equipo's vacation sheet) take
            a back arrow to their list, from meta.listParent. -->
         <AppBar
-          v-if="phone && !drillDown && !route.meta.ownPhoneHeader"
+          v-if="
+            phone && !drillDown && (barPending || !route.meta.ownPhoneHeader)
+          "
           data-testid="shell-header"
           :back="backTo"
           :title="barTitle"
@@ -201,10 +204,27 @@
           v-else
           v-show="!appShown"
           id="muelle-content"
-          class="flex min-h-0 min-w-0 flex-1 overflow-hidden"
+          class="relative flex min-h-0 min-w-0 flex-1 overflow-hidden"
           @scroll.capture.passive="onContentScroll"
         >
           <slot />
+          <!-- A bar tap answers at once: the place's skeleton covers the page
+             being left (kept as it was, in case the navigation is refused)
+             until the new page is in (shellBarTap). -->
+          <div
+            v-if="barPending"
+            class="absolute inset-0 z-40 space-y-2 overflow-hidden bg-surface-base px-4 pt-3"
+            role="status"
+            aria-busy="true"
+            data-testid="shell-pending"
+          >
+            <span class="sr-only">{{ __('Loading...') }}</span>
+            <div
+              v-for="row in 7"
+              :key="row"
+              class="h-14 animate-pulse rounded-6 bg-surface-gray-2 motion-reduce:animate-none"
+            />
+          </div>
         </main>
         <!-- Apps opened from the rail (appStrip) take this place while one is
            on screen; the page above stays mounted, as the worker left it. -->
@@ -426,7 +446,7 @@ import {
 } from '@/components/assistant/assistantDoor'
 import { moduleEnabled, moduleMeta } from '@/vendor/muelle-shell/contracts'
 import { warmListsAfterFirstRoute } from '@/utils/listWarmup'
-import { warmAfterFirstRoute } from '@/utils/prefetch'
+import { warmAfterFirstRoute, warmBarChunks } from '@/utils/prefetch'
 import { afterWholeDictionary } from '@/utils/translationsReady'
 import { noteVisit } from '@/utils/visited'
 import {
@@ -443,6 +463,7 @@ import {
 } from '@/components/ui/toolDock'
 import { paletteRequest } from '@/composables/paletteDoor'
 import { pageTitle } from '@/composables/pageTitle'
+import { barPending } from '@/composables/shellBarTap'
 import AppBar from '@/components/ui/AppBar.vue'
 import ExpandTransition from '@/components/ui/ExpandTransition.vue'
 import { currentApp, openApps, showShell } from '@/composables/appStrip'
@@ -538,7 +559,7 @@ const blocked = computed(() =>
 // A record opened from a filtered list carries it in `list` (Compras, Gastos,
 // Documentos): the arrow goes back to that list with its filters.
 const backTo = computed(() => {
-  if (!route.meta.listParent) return false
+  if (barPending.value || !route.meta.listParent) return false
   const list = route.query.list
   if (typeof list === 'string' && /^\/[a-z]/.test(list) && !list.includes('//'))
     return list
@@ -794,16 +815,18 @@ watch(
   { immediate: true },
 )
 // The worker's main lists are read once in idle time after the first route,
-// so their first open this session paints at once (utils/listWarmup.js).
+// so their first open this session paints at once (utils/listWarmup.js), and
+// their pages' code is fetched then too, on a phone as well (utils/prefetch.js).
 watch(
   shellBoot,
   (booted) => {
-    if (booted)
-      warmListsAfterFirstRoute(
-        router,
-        () => navSlots.value.map((slot) => slot.key),
-        () => activeKey.value,
-      )
+    if (!booted) return
+    warmListsAfterFirstRoute(
+      router,
+      () => navSlots.value.map((slot) => slot.key),
+      () => activeKey.value,
+    )
+    warmBarChunks(router, () => navSlots.value)
   },
   { immediate: true },
 )
@@ -842,9 +865,18 @@ onBeforeUnmount(() => {
 })
 // Every route names itself through meta.title (English source, es-MX catalog).
 const headerTitle = computed(() => shellTitle(route, activeModule.value))
+// A bar tap names the place it opens before the place is in.
+const pendingTitle = computed(
+  () =>
+    barPending.value &&
+    shellTitle(router.resolve(barPending.value.to), barPending.value),
+)
 // The bar shows the page's own title when it set one (Hoy's greeting).
 const barTitle = computed(
-  () => (!backTo.value && pageTitle.value) || headerTitle.value,
+  () =>
+    pendingTitle.value ||
+    (!backTo.value && pageTitle.value) ||
+    headerTitle.value,
 )
 // «c» creates in the module the worker is in: the palette's create action for
 // it. A page with its own create (a dialog on the list) answers first.
