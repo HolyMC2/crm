@@ -5066,11 +5066,14 @@ describe('transferencias', () => {
       ])
     })
 
-    it('a refusal brings the worker back to where they were in the form', async () => {
+    it('a refusal brings the worker back to the field they were at, above the reason', async () => {
       // the sheet's body scrolls: the receipt's key sits below the fold
       host.style.overflowY = 'auto'
       Object.defineProperty(host, 'scrollHeight', { value: 1400 })
-      Object.defineProperty(host, 'clientHeight', { value: 600 })
+      // the reason in the foot takes 44 px off the body
+      Object.defineProperty(host, 'clientHeight', {
+        get: () => (host.querySelector('[data-revisar-problema]') ? 556 : 600),
+      })
       host.scrollTop = 520
       let refuse
       state3.call.mockImplementation(
@@ -5084,7 +5087,8 @@ describe('transferencias', () => {
       expect(host.querySelector('[data-revisar-clave]').value).toBe(
         'mban01002611170099',
       )
-      expect(host.scrollTop).toBe(520)
+      // the same bottom edge: the key field stays just above the reason
+      expect(host.scrollTop).toBe(564)
     })
 
     it('a transfer between two accounts of the same bank waits for the bank, no key asked', async () => {

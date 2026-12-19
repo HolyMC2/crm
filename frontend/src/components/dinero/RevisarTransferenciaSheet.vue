@@ -628,8 +628,10 @@ async function submit() {
         : { clave_rastreo: form.clave_rastreo }),
   }
   const mine = ++vuelta
-  // where the worker was in the form, for a refusal to bring them back there
-  const lugar = scrollParent(formEl.value)?.scrollTop || 0
+  // the bottom of what the worker saw of the form (the field just above
+  // «Revisar»), for a refusal to bring them back there
+  const body = scrollParent(formEl.value)
+  const lugar = body ? body.scrollTop + body.clientHeight : 0
   stop()
   now.value = Date.now()
   check.value = buscando(datos)
@@ -659,8 +661,9 @@ async function submit() {
     check.value = null
     problem.value = reason
     await nextTick()
-    const box = scrollParent(formEl.value)
-    if (box) box.scrollTop = lugar
+    // the reason in the foot makes the body shorter: keep its bottom edge
+    const box = lugar && scrollParent(formEl.value)
+    if (box) box.scrollTop = lugar - box.clientHeight
   }
 }
 
