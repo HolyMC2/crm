@@ -62621,7 +62621,7 @@ msgstr "Dijiste que no: {0}"
 
 #: frontend/src/pages/Decidir.vue
 msgid "We do not know if it was done: {0}"
-msgstr "No se supo si se hizo: {0}"
+msgstr "No sabemos si se hizo: {0}"
 
 #: frontend/src/pages/Decidir.vue
 msgid "Waiting for the second signature: {0}"

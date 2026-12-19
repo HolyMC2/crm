@@ -2,12 +2,14 @@
 // decision is on its way; decisions queue in tap order, each with its own
 // request id kept across resends; a lost answer is never called a refusal and
 // is read again; a refusal comes back on top with its diff; the sheets close at
-// the tap and come back as chosen when the door refuses; «Pasar a» has its
-// people before it opens; «Deshacer» brings the card back without reading the
-// deck, and keeps its button when its own answer is lost.
+// the tap and come back as chosen when the door refuses; a refused tap gives
+// the line back to the tap before it; «Pasar a» has its people before it
+// opens; «Deshacer» brings the card back without reading the deck, and keeps
+// its button when its own answer is lost.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { toast } from 'frappe-ui'
 
 vi.mock('@/components/ui', async (importOriginal) => {
   const real = await importOriginal()
@@ -66,6 +68,21 @@ const READS = {
   hoy: { hechas: 4, regla: 0, recibos: [] },
   people: PEOPLE,
   antes: { rows: [] },
+}
+// a send of the empty deck still in its window
+const EMPTY_DAY = {
+  hechas: 3,
+  regla: 0,
+  recibos: [
+    {
+      accion: 'ACC-9',
+      estado: 'En espera',
+      recibo: 'Enviar: Mensaje M-9',
+      deshacer: false,
+      ejecutar_en: '2026-12-19 10:00:08',
+      card: 'whatsapp:WhatsApp Send Review:M-9',
+    },
+  ],
 }
 const SENT = (id) => ({
   accion: `ACC-${id}`,
@@ -162,6 +179,8 @@ describe('Decidir at the tap', () => {
   afterEach(() => {
     document.body.replaceChildren()
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    vi.useRealTimers()
   })
 
   it('the next card is live while the first one is on its way; a send never reads as sent before the door says so', async () => {
@@ -239,9 +258,10 @@ describe('Decidir at the tap', () => {
       return READS[method]
     })
     const deck = await mountDeck()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     down = true
     deck.button('yes').click()
-    await new Promise((r) => setTimeout(r, 2300))
+    await vi.advanceTimersByTimeAsync(2300)
     await deck.settle()
     expect(of('decidir')).toHaveLength(3)
     expect(new Set(of('decidir').map(([, a]) => a.request_id)).size).toBe(1)
@@ -261,7 +281,7 @@ describe('Decidir at the tap', () => {
     )
     expect(deck.top()).toBe('Mensaje M-2')
     deck.app.unmount()
-  }, 15000)
+  })
 
   it('a refusal comes back on top with its diff, and the decision tapped after it still goes', async () => {
     const gate = deferred()
@@ -295,6 +315,69 @@ describe('Decidir at the tap', () => {
     expect(document.querySelector('[data-decide-diff]').textContent).toContain(
       'Amount',
     )
+    deck.app.unmount()
+  })
+
+  it.each([
+    ['answered before B is tapped', true],
+    ['answered after B is tapped', false],
+  ])(
+    'a waiting send keeps its «Deshacer» when the next decision is refused (A %s)',
+    async (_, first) => {
+      const gate = deferred()
+      const refuse = deferred()
+      const { of } = door(async (method, args) => {
+        if (method !== 'decidir') return READS[method]
+        if (args.card.endsWith('M-1')) {
+          await gate.promise
+          return SENT('M-1')
+        }
+        await refuse.promise
+        return refusal('Vuelve a abrir la tarjeta para decidirla.')
+      })
+      const toastError = vi.spyOn(toast, 'error')
+      const deck = await mountDeck()
+      deck.button('yes').click()
+      await nextTick()
+      if (first) {
+        gate.resolve()
+        await deck.settle()
+      }
+      deck.button('yes').click()
+      await nextTick()
+      expect(deck.line()).toContain('Sending: Mensaje M-2')
+      gate.resolve()
+      await deck.settle()
+      refuse.resolve()
+      await deck.settle()
+      expect(of('decidir')).toHaveLength(2)
+      // B is back on top with why; the line is A's, its «Deshacer» still there
+      expect(deck.top()).toBe('Mensaje M-2')
+      expect(toastError).toHaveBeenCalledWith(
+        'Vuelve a abrir la tarjeta para decidirla.',
+      )
+      expect(deck.line()).toContain(
+        'It goes out in a moment: Enviar: Mensaje M-1',
+      )
+      expect(document.querySelector('[data-decidir-deshacer]')).not.toBeNull()
+      deck.app.unmount()
+    },
+  )
+
+  it('a refused decision with no line before it keeps the line in place: «No se hizo»', async () => {
+    door(async (method) => {
+      if (method === 'decidir')
+        return refusal('Vuelve a abrir la tarjeta para decidirla.')
+      return READS[method]
+    })
+    const deck = await mountDeck()
+    deck.button('yes').click()
+    await nextTick()
+    expect(deck.line()).toContain('Sending: Mensaje M-1')
+    await deck.settle()
+    expect(deck.top()).toBe('Mensaje M-1')
+    expect(deck.line()).toContain('It was not done: Mensaje M-1')
+    expect(document.querySelector('[data-decidir-deshacer]')).toBeNull()
     deck.app.unmount()
   })
 
@@ -341,9 +424,10 @@ describe('Decidir at the tap', () => {
     })
     gate.resolve()
     await deck.settle()
-    // refused: the card is back on top, the sheet as it was chosen, why in its foot
+    // refused: the card is back on top, the sheet as it was chosen, why in its
+    // foot; the line stays where it was and says it was not done
     expect(deck.top()).toBe('Mensaje M-1')
-    expect(deck.line()).toBe('')
+    expect(deck.line()).toContain('It was not done: Mensaje M-1')
     expect(names()[1].getAttribute('aria-current')).toBe('true')
     expect(deck.sheet().querySelector('textarea').value).toBe('Tú lo ves')
     expect(
@@ -414,7 +498,7 @@ describe('Decidir at the tap', () => {
 
   it.each([
     ['Aplicada', 'It already went out: Mensaje enviado a Ana'],
-    ['Fallida', 'It was not done: Mensaje enviado a Ana'],
+    ['Rechazada', 'Mensaje enviado a Ana'],
     [null, 'Ya se hizo: usa «Deshacer» en su recibo.'],
   ])(
     'a waiting send whose window passed (%s): the line says how its receipt ended, «Ya salió» only when it went',
@@ -543,8 +627,9 @@ describe('Decidir at the tap', () => {
       return READS[method]
     })
     const deck = await mountDeck()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     deck.button('yes').click()
-    await new Promise((r) => setTimeout(r, 2300))
+    await vi.advanceTimersByTimeAsync(2300)
     await deck.settle()
     expect(of('decidir')).toHaveLength(3)
     expect(deck.line()).toContain(
@@ -555,7 +640,7 @@ describe('Decidir at the tap', () => {
     expect(deck.top()).toBe('Mensaje M-2')
     expect(deck.done()).toBe('5')
     deck.app.unmount()
-  }, 15000)
+  })
 
   it('a server fault is not sent again; the read finds the card still waiting as shown: back on top «No se hizo», and a second tap keeps the request id', async () => {
     let fault = true
@@ -600,14 +685,18 @@ describe('Decidir at the tap', () => {
       return READS[method]
     })
     const deck = await mountDeck()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     deck.button('yes').click()
-    await new Promise((r) => setTimeout(r, 2300))
+    await vi.advanceTimersByTimeAsync(2300)
     await deck.settle()
     expect(of('una')).toHaveLength(1)
-    expect(deck.line()).toBe('')
+    // the door's sentence in place of the doubt; the deck does not move
+    expect(deck.line()).toContain('lo decidieron en otro lado')
+    expect(deck.line()).not.toContain('We do not know')
+    expect(deck.line()).not.toContain('It was not done')
     expect(deck.top()).toBe('Mensaje M-2')
     deck.app.unmount()
-  }, 15000)
+  })
 
   it('a receipt of the empty deck undoes in place and reads only its own card back', async () => {
     const { of } = door(async (method, args) => {
@@ -643,6 +732,69 @@ describe('Decidir at the tap', () => {
     })
     expect(deck.top()).toBe('Mensaje M-9')
     expect(of('lista')).toHaveLength(1)
+    deck.app.unmount()
+  })
+
+  it('a receipt of the empty deck whose «Deshacer» answer is lost keeps its button and says to try again', async () => {
+    const { of } = door(async (method) => {
+      if (method === 'lista') return { rows: [], kinds: [], count: 0 }
+      if (method === 'hoy') return EMPTY_DAY
+      if (method === 'cancelar') throw new TypeError('Failed to fetch')
+      return READS[method]
+    })
+    const toastError = vi.spyOn(toast, 'error')
+    const deck = await mountDeck()
+    const receipt = () => document.querySelector('[data-decidir-recibos] li')
+    receipt().querySelector('button').click()
+    await deck.settle()
+    expect(of('cancelar')).toHaveLength(1)
+    expect(toastError).toHaveBeenCalledWith(
+      'It could not be undone. Try again.',
+    )
+    expect(receipt().textContent).toContain('Enviar: Mensaje M-9')
+    expect(receipt().textContent).not.toContain('Undoing')
+    expect(receipt().querySelector('button')).not.toBeNull()
+    // nothing is read again: the door never said no
+    expect(of('hoy')).toHaveLength(1)
+    deck.app.unmount()
+  })
+
+  it('a receipt of the empty deck whose cancel came too late shows the receipt as it is now', async () => {
+    let cancelled = false
+    const { of } = door(async (method) => {
+      if (method === 'lista') return { rows: [], kinds: [], count: 0 }
+      if (method === 'hoy')
+        return cancelled
+          ? {
+              ...EMPTY_DAY,
+              recibos: [
+                {
+                  ...EMPTY_DAY.recibos[0],
+                  estado: 'Aplicada',
+                  recibo: 'Mensaje enviado a Ana',
+                  deshacer: false,
+                },
+              ],
+            }
+          : EMPTY_DAY
+      if (method === 'cancelar') {
+        cancelled = true
+        return refusal('Ya se hizo: usa «Deshacer» en su recibo.')
+      }
+      return READS[method]
+    })
+    const toastError = vi.spyOn(toast, 'error')
+    const deck = await mountDeck()
+    const receipt = () => document.querySelector('[data-decidir-recibos] li')
+    receipt().querySelector('button').click()
+    await deck.settle()
+    expect(of('hoy')).toHaveLength(2)
+    expect(toastError).toHaveBeenCalledWith(
+      'Ya se hizo: usa «Deshacer» en su recibo.',
+    )
+    expect(receipt().textContent).toContain('Mensaje enviado a Ana')
+    // the receipt as the door has it now: no «Deshacer» left to tap
+    expect(receipt().querySelector('button')).toBeNull()
     deck.app.unmount()
   })
 })

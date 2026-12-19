@@ -108,7 +108,9 @@
       >
         <span
           class="min-w-0 flex-1"
-          :class="last.undo || last.retry ? 'line-clamp-2' : 'truncate'"
+          :class="
+            last.undo || last.retry ? 'line-clamp-2 leading-tight' : 'truncate'
+          "
           >{{ last.text }}</span
         >
         <button
@@ -381,7 +383,7 @@
       :mode="sheet.mode"
       :view="sheet.view"
       :option="sheet.option"
-      :busy="sheetBusy"
+      :busy="batchBusy"
       :error="sheet.error"
       :draft="sheet.draft"
       :warm="loaded && state.view === 'mazo'"
@@ -585,7 +587,7 @@ const writes = useTapWrites()
 const saving = writes.pending
 const topBusy = computed(() => Boolean(top.value && saving.has(top.value.id)))
 // the batch sheets' own calls (a task, a reassignment) keep their sheet open
-const sheetBusy = ref(false)
+const batchBusy = ref(false)
 const swipe = useSwipeDeck({
   allowed: () =>
     states[top.value?.id]?.state === 'cambio'
@@ -613,13 +615,53 @@ const sheet = reactive({
 // was asked at the tap and takes the door's answer when it comes, so a send or
 // money never reads as done before the server says so.
 const last = ref(null)
+// Every tap's line as it stands now, answered or not: a tap whose write comes
+// back undone gives the line back to the tap before it.
+const lines = new Map()
 let lineSeq = 0
-function say(view, text) {
+function say(view, text, more = {}) {
   lineSeq += 1
-  last.value = { id: lineSeq, view, text, undo: null, retry: null }
-  return lineSeq
+  const line = { id: lineSeq, view, text, undo: null, retry: null, ...more }
+  return show({ ...line, prior: last.value?.id || 0 })
 }
 const ownsLine = (line) => Boolean(line) && last.value?.id === line
+// the line takes this tap at once
+function show(line) {
+  lines.set(line.id, line)
+  last.value = line
+  return line.id
+}
+// a tap as it stands now; on the line only while the line is still that tap's
+function keep(id, line) {
+  if (line) lines.set(id, line)
+  else lines.delete(id)
+  if (ownsLine(id)) last.value = line
+}
+// a tap given back stands for the one before it
+function lineNow(id) {
+  let line = lines.get(id)
+  while (line?.given) line = lines.get(line.prior)
+  return line || null
+}
+/** A tap whose write came back undone (refused, changed, decided elsewhere, its sheet open again): the line goes back to the tap before it as that one stands now, or says `text` («No se hizo») in place, so the deck never moves under the card that returns; the card, its sheet or a toast says why. */
+function giveBack(line, view, text = __('It was not done: {0}', [view.title])) {
+  const mine = lines.get(line)
+  if (!mine) return
+  lines.set(
+    line,
+    lineNow(mine.prior)
+      ? { ...mine, given: true }
+      : {
+          id: line,
+          view,
+          text,
+          undo: null,
+          retry: null,
+          prior: 0,
+        },
+  )
+  if (ownsLine(line)) last.value = lineNow(line)
+}
 
 function act(action, option = null) {
   const view = top.value
@@ -685,11 +727,9 @@ function queue(
   saving.add(view.id)
   const line = text ? say(view, text) : 0
   return writes.run(async () => {
+    let result
     try {
-      const result = await resend(method, args)
-      delete unanswered[view.id]
-      answered?.(result, line)
-      return result
+      result = await resend(method, args)
     } catch (error) {
       if (!inDoubt(error)) {
         delete unanswered[view.id]
@@ -699,18 +739,35 @@ function queue(
         twin(error) ||
         !(await readAgain(view, args, { answered, line, reopen }))
       )
-        last.value = {
-          id: line || ++lineSeq,
-          view,
-          text: __('We do not know if it was done: {0}', [view.title]),
-          undo: null,
-          retry: () => queue(view, method, args, { text, answered, reopen }),
-        }
+        doubt(view, line, () =>
+          queue(view, method, args, { text, answered, reopen }),
+        )
       return null
     } finally {
       saving.delete(view.id)
     }
+    // only the request's own failure is a doubt: the page's handler runs once
+    delete unanswered[view.id]
+    answered?.(result, line)
+    return result
   })
+}
+
+// «No sabemos si se hizo» takes the line; «Reintentar» steps it aside for the same request
+function doubt(view, line, again) {
+  const id = line || ++lineSeq
+  const mine = {
+    id,
+    view,
+    text: __('We do not know if it was done: {0}', [view.title]),
+    undo: null,
+    retry: () => {
+      lines.set(id, { ...mine, given: true })
+      return again()
+    },
+    prior: lines.get(line)?.prior || 0,
+  }
+  show(mine)
 }
 
 async function todayRead() {
@@ -740,7 +797,7 @@ async function readAgain(view, args, { answered, line, reopen }) {
     const why = refusalOf(una.error)
     // no longer waiting: decided, here or elsewhere
     if (why.state === 'decidida') {
-      if (ownsLine(line)) last.value = null
+      giveBack(line, view, why.message)
       return true
     }
     if (why.state !== 'cambio' || !why.row) return false
@@ -806,9 +863,7 @@ function finish(view, result, chosen, line) {
   back.value = back.value.filter((id) => id !== view.id)
   if (state !== 'bloqueada')
     today.value = { ...today.value, hechas: today.value.hechas + 1 }
-  // a failure takes the line; any other answer only while the line is still this tap's
-  if (state !== 'bloqueada' && !ownsLine(line)) return
-  last.value = {
+  const now = {
     id: line,
     view,
     text:
@@ -822,7 +877,11 @@ function finish(view, result, chosen, line) {
     undo: undoOf(result),
     retry: null,
     sent: chosen?.effect === 'send',
+    prior: lines.get(line)?.prior || 0,
   }
+  // a failure takes the line; any other answer only while the line is still this tap's
+  if (state === 'bloqueada') show(now)
+  else keep(line, now)
 }
 
 // the card as it is now, back on top with what changed
@@ -832,7 +891,7 @@ function changed(view, row, line) {
   replaceRow(view.id, row)
   states[now.id] = { state: 'cambio', diff: cardDiff(view, now, tr) }
   bringUp(now.id)
-  if (ownsLine(line)) last.value = null
+  giveBack(line, view)
 }
 
 // the door never did it: the card back on top, a sheet's as it was chosen
@@ -843,15 +902,16 @@ function notDone(view, line, reopen) {
   bringUp(view.id)
   if (reopen && !sheet.mode) {
     Object.assign(sheet, { ...reopen, error: why })
-    if (ownsLine(line)) last.value = null
+    giveBack(line, view)
   } else
-    last.value = {
+    show({
       id: line || ++lineSeq,
       view,
       text: why,
       undo: null,
       retry: null,
-    }
+      prior: lines.get(line)?.prior || 0,
+    })
 }
 
 function refused(view, error, line = 0, reopen = null) {
@@ -859,12 +919,19 @@ function refused(view, error, line = 0, reopen = null) {
   if (why.state === 'cambio' && why.row) changed(view, why.row, line)
   else if (why.state === 'decidida') {
     states[view.id] = { state: 'decidida' }
-    last.value = { id: line, text: why.message, undo: null, retry: null, view }
+    show({
+      id: line || ++lineSeq,
+      view,
+      text: why.message,
+      undo: null,
+      retry: null,
+      prior: lines.get(line)?.prior || 0,
+    })
   } else {
     done.delete(view.id)
     states[view.id] = { state: 'nueva' }
     bringUp(view.id)
-    if (ownsLine(line)) last.value = null
+    giveBack(line, view)
     // a sheet's write comes back as it was chosen, with why (a toast while another sheet is open)
     if (reopen && !sheet.mode)
       Object.assign(sheet, { ...reopen, error: why.message })
@@ -931,7 +998,12 @@ async function undo(receipt) {
       () => {},
     )
   } catch (e) {
-    toast.error(errorText(e))
+    // a cancel that came too late: the row shows its receipt as it is now
+    if (!inDoubt(e)) {
+      const hoy = await todayRead()
+      if (hoy) today.value = hoy
+    }
+    toast.error(errorText(e, __('It could not be undone. Try again.')))
   } finally {
     undoing.delete(receipt.accion)
   }
@@ -942,18 +1014,18 @@ async function undo(receipt) {
 // later decisions.
 async function undoLast() {
   const current = last.value
-  if (!current?.undo || sheetBusy.value) return
+  if (!current?.undo || batchBusy.value) return
   if (current.undo.run) {
-    sheetBusy.value = true
+    batchBusy.value = true
     try {
       await current.undo.run()
-      last.value = null
+      keep(current.id, null)
       toast.success(__('Undone'))
       return load()
     } catch (e) {
       toast.error(errorText(e))
     } finally {
-      sheetBusy.value = false
+      batchBusy.value = false
     }
     return
   }
@@ -966,37 +1038,40 @@ async function undoLast() {
       ...today.value,
       hechas: Math.max(0, today.value.hechas - 1),
     }
-    if (ownsLine(line)) last.value = null
+    // that «Deshacer» is spent: nothing gives the line back to it
+    lines.delete(current.id)
+    keep(line, null)
   } catch (e) {
     const lost = inDoubt(e)
     // the door's receipt says how a cancel that came too late ended
     const hoy = !lost && call.method === 'cancelar' ? await todayRead() : null
     if (hoy) today.value = hoy
-    if (!ownsLine(line))
-      return toast.error(__('It could not be undone: {0}', [view.title]))
     const why = errorText(e, __('It could not be undone. Try again.'))
-    // no answer: a waiting send may still be in its window, so «Deshacer» stays
-    if (lost) {
-      last.value = { ...current, id: line }
-      return toast.error(why)
-    }
     const receipt = hoy?.recibos?.find((r) => r.accion === call.args.accion)
-    last.value = {
-      id: line,
-      view,
-      text: receipt ? lateText(view, receipt, current.sent) : why,
-      undo: receipt ? undoOf(receipt) : null,
-      retry: null,
-    }
+    const mine = ownsLine(line)
+    // no answer: a waiting send may still be in its window, so «Deshacer» stays
+    keep(
+      line,
+      lost
+        ? { ...current, id: line }
+        : {
+            id: line,
+            view,
+            text: receipt ? lateText(view, receipt, current.sent) : why,
+            undo: receipt ? undoOf(receipt) : null,
+            retry: null,
+            prior: current.prior,
+          },
+    )
+    if (!mine) toast.error(__('It could not be undone: {0}', [view.title]))
+    else if (lost) toast.error(why)
   }
 }
 
 // «Ya salió» only when the receipt says it went
 function lateText(view, receipt, sent) {
   const said = receipt.recibo || view.title
-  const state = stateOf(receipt)
-  if (state === 'bloqueada') return __('It was not done: {0}', [said])
-  return sent && state === 'hecha'
+  return sent && stateOf(receipt) === 'hecha'
     ? __('It already went out: {0}', [said])
     : said
 }
@@ -1014,7 +1089,7 @@ function closeSheet() {
 
 // the batch sheets' calls: the sheet waits for their answer
 async function call(method, args) {
-  sheetBusy.value = true
+  batchBusy.value = true
   sheet.error = ''
   try {
     const result = await mesaApi(method, args)
@@ -1025,7 +1100,7 @@ async function call(method, args) {
     sheet.error = why.message
     return null
   } finally {
-    sheetBusy.value = false
+    batchBusy.value = false
   }
 }
 
@@ -1370,13 +1445,11 @@ async function makeTask(args) {
     request_id: requestId(),
   })
   if (!result) return
-  last.value = {
-    text: __('Task for {0}', [args.nombre || '']),
+  say(null, __('Task for {0}', [args.nombre || '']), {
     undo: result.deshacer_todo
       ? { run: () => mesaApi('deshacer_lote', { lote: result.lote }) }
       : null,
-    view: null,
-  }
+  })
 }
 
 // «Reasignar»: the records behind the chosen cards, assigned through the lists' bulk edit
@@ -1388,7 +1461,7 @@ async function reassign({ usuario, nombre }) {
       continue
     ;(byType[row.doctype] ||= []).push(row.name)
   }
-  sheetBusy.value = true
+  batchBusy.value = true
   const tokens = []
   let doneCount = 0
   const refused = []
@@ -1410,22 +1483,24 @@ async function reassign({ usuario, nombre }) {
       }
     }
     closeSheet()
-    last.value = {
-      text: refused.length
+    say(
+      null,
+      refused.length
         ? __('Assigned to {0}: {1}. {2}', [nombre, doneCount, refused[0]])
         : __('Assigned to {0}: {1}', [nombre, doneCount]),
-      undo: tokens.length
-        ? {
-            run: () =>
-              Promise.all(
-                tokens.map((token) => masivoApi('deshacer', { token })),
-              ),
-          }
-        : null,
-      view: null,
-    }
+      {
+        undo: tokens.length
+          ? {
+              run: () =>
+                Promise.all(
+                  tokens.map((token) => masivoApi('deshacer', { token })),
+                ),
+            }
+          : null,
+      },
+    )
   } finally {
-    sheetBusy.value = false
+    batchBusy.value = false
   }
 }
 
