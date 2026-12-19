@@ -370,16 +370,12 @@
           </li>
         </ul>
       </section>
-
-      <div
-        v-if="problem"
-        role="alert"
-        class="rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-7"
-      >
-        <strong>{{ problem.title }}.</strong> {{ problem.detail }}
-      </div>
     </form>
     <template #actions>
+      <!-- in the foot, so a sheet that comes back refused shows why at once -->
+      <p v-if="problem" role="alert" class="text-sm text-ink-red-7">
+        <strong>{{ problem.title }}.</strong> {{ problem.detail }}
+      </p>
       <Button
         size="lg"
         class="min-h-11 w-full"
@@ -392,7 +388,6 @@
         variant="solid"
         size="lg"
         class="min-h-11 w-full"
-        :loading="saving"
         :disabled="!form.title.trim()"
         :label="editing ? __('Save changes') : __('Save pendiente')"
       />
@@ -403,12 +398,14 @@
 import {
   computed,
   defineAsyncComponent,
+  inject,
   nextTick,
+  onBeforeUnmount,
   reactive,
   ref,
   watch,
 } from 'vue'
-import { Button, FormControl, call } from 'frappe-ui'
+import { Button, FormControl, call, toast } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
 import DateField from '@/components/ui/DateField.vue'
 import { stableRequest } from '@/utils/contactos'
@@ -416,6 +413,7 @@ import { initials, kindLabel } from '@/utils/display'
 import { shellBoot } from '@/composables/muelleShell'
 import {
   REPEATS,
+  groupOf,
   pendienteError,
   pendientesApi,
   priorityLabel,
@@ -426,6 +424,11 @@ import {
   stateLabel,
 } from '@/composables/usePendientes'
 import { proyectoError, proyectosApi } from '@/composables/useProyectos'
+import {
+  PENDIENTE_ACTIONS,
+  answerLost,
+  usePendienteActions,
+} from '@/composables/usePendienteActions'
 import Icon from '@/components/Icon.vue'
 
 // The day's Agenda loads with the agenda helpers, apart from the sheet.
@@ -481,10 +484,20 @@ const blank = () => ({
 const form = reactive(blank())
 let initial = blank()
 const open = ref(''),
-  saving = ref(false),
   problem = ref(null),
   titleInput = ref(null)
 let receipt = null
+// The page's actions show the save at once and queue its write; opened
+// anywhere else, the sheet keeps a queue of its own.
+const actions =
+  inject(PENDIENTE_ACTIONS, null) ||
+  usePendienteActions({ locate: () => null, replace: () => () => {} })
+// saved once: a second tap while the sheet slides away saves nothing more
+let sent = false
+// a refused save opens the sheet again as typed, with the reason
+let reopening = false
+let gone = false
+onBeforeUnmount(() => (gone = true))
 
 const priorities = computed(() =>
   ['High', 'Medium', 'Low'].map((value) => ({
@@ -789,6 +802,11 @@ watch(
   () => props.modelValue,
   async (isOpen) => {
     if (!isOpen) return
+    sent = false
+    if (reopening) {
+      reopening = false
+      return
+    }
     problem.value = null
     if (editing.value) fill(props.row)
     else if (props.prefill)
@@ -849,44 +867,171 @@ function changes() {
   return values
 }
 
-async function save() {
-  if (saving.value || !form.title.trim()) return
-  saving.value = true
+// The page shows the save at the tap and the sheet closes; the write queues
+// behind the page's other taps. The same words keep their request id, so a
+// save the server kept while its answer was lost is not made twice.
+function save() {
+  if (sent || !form.title.trim()) return
   problem.value = null
-  try {
-    if (editing.value) {
-      const values = changes()
-      if (!Object.keys(values).length) {
-        emit('update:modelValue', false)
-        return
-      }
-      receipt = stableRequest(receipt, { name: props.row.name, values })
-      const response = await pendientesApi('update', {
-        doctype: props.row.doctype,
-        name: String(props.row.name),
-        modified: props.row.modified,
-        values,
-        request_id: receipt.id,
-      })
-      receipt = null
-      emit('saved', response.row)
-    } else {
-      const args = createArgs()
-      receipt = stableRequest(receipt, args)
-      const response = await pendientesApi('create', {
-        ...args,
-        request_id: receipt.id,
-      })
-      receipt = null
-      Object.assign(form, blank())
-      initial = blank()
-      emit('created', response.row)
+  const typed = { form: { ...form }, initial: { ...initial } }
+  if (editing.value) {
+    const values = changes()
+    if (!Object.keys(values).length) {
+      emit('update:modelValue', false)
+      return
     }
+    sent = true
+    const row = props.row
+    receipt = stableRequest(receipt, { name: row.name, values })
+    const ticket = receipt
     emit('update:modelValue', false)
-  } catch (error) {
-    problem.value = pendienteError(error)
-  } finally {
-    saving.value = false
+    actions
+      .edit(row, values, rowPatch(values), {
+        ticket,
+        refused: refusedSave(ticket, typed),
+      })
+      .then((answer) => {
+        if (!answer) return
+        if (receipt === ticket) receipt = null
+        emit('saved', answer.row)
+      })
+    return
+  }
+  sent = true
+  const args = createArgs()
+  receipt = stableRequest(receipt, args)
+  const ticket = receipt
+  const temp = newRow(args)
+  Object.assign(form, blank())
+  initial = blank()
+  emit('update:modelValue', false)
+  actions
+    .create(args, temp, { ticket, refused: refusedSave(ticket, typed) })
+    .then((answer) => {
+      if (!answer) return
+      if (receipt === ticket) receipt = null
+      emit('created', answer.row)
+    })
+}
+
+// A refusal opens the sheet again on what was typed, with the reason; the
+// next try is a new request unless the answer was only lost. With the sheet
+// gone, or open on something else, a toast says it.
+function refusedSave(ticket, typed) {
+  return (reason, error) => {
+    if (receipt === ticket && !(error && answerLost(error, reason.kind)))
+      receipt = null
+    const say = () => toast.error(`${reason.title}. ${reason.detail}`)
+    if (gone || props.modelValue) return say()
+    Object.assign(form, typed.form)
+    initial = typed.initial
+    open.value = ''
+    problem.value = reason
+    reopening = true
+    emit('update:modelValue', true)
+    // A page that does not open it again still hears why.
+    nextTick(() => {
+      if (props.modelValue || !reopening) return
+      reopening = false
+      say()
+    })
+  }
+}
+
+// What the page shows of the save until its read: the row as the editor leaves it.
+function rowPatch(values) {
+  const patch = {}
+  if ('title' in values) patch.description = values.title
+  if ('notes' in values) Object.assign(patch, notesView(values.notes))
+  if ('date' in values) patch.date = values.date || null
+  if ('time' in values) patch.time = values.time || null
+  if ('priority' in values) patch.priority = values.priority
+  if ('state' in values) {
+    const closed = ['done', 'cancelled'].includes(values.state)
+    Object.assign(patch, {
+      state: values.state,
+      status: closed ? 'Closed' : 'Open',
+      cancelled: values.state === 'cancelled',
+    })
+  }
+  if ('assigned_to' in values) {
+    const mine = !values.assigned_to || values.assigned_to === me.value
+    Object.assign(patch, {
+      assigned_to: values.assigned_to || me.value,
+      assigned_to_name: mine ? boot.value?.full_name : form.assigned_name,
+      mine,
+    })
+  }
+  if ('remind_at' in values) patch.reminder = values.remind_at || null
+  if ('repeat' in values) patch.repeat = values.repeat || null
+  if ('reference_name' in values)
+    Object.assign(patch, {
+      reference_type: values.reference_type,
+      reference_name: values.reference_name,
+      reference_label: values.reference_name ? form.reference_label : null,
+    })
+  if ('project' in values)
+    Object.assign(patch, {
+      project: values.project,
+      project_name: values.project ? form.project_name : null,
+    })
+  if ('start' in values) patch.start = values.start || null
+  patch.group = groupOf({ ...props.row, ...patch }, props.today)
+  return patch
+}
+
+// The new pendiente on the page while it saves (the list's own shape).
+let tempId = 0
+function newRow(args) {
+  const others = Boolean(args.assigned_to)
+  const row = {
+    doctype: savesAsSalesTask(args) ? 'CRM Task' : 'ToDo',
+    name: `nuevo-hoja-${++tempId}`,
+    description: args.description,
+    date: args.date || null,
+    time: args.date && args.time ? args.time : null,
+    priority: args.priority,
+    repeat: args.repeat || null,
+    status: 'Open',
+    state: 'open',
+    cancelled: false,
+    mine: !others,
+    assigned_to: args.assigned_to || me.value,
+    assigned_to_name: others ? form.assigned_name : boot.value?.full_name,
+    reference_type: args.reference_type,
+    reference_name: args.reference_name,
+    reference_label:
+      fixedReference.value?.reference_label || form.reference_label || null,
+    project: args.project,
+    project_name: args.project ? form.project_name : null,
+    start: args.start || null,
+    ...notesView(args.notes),
+    pending: true,
+  }
+  row.group = groupOf(row, props.today)
+  return row
+}
+
+// The notes as the record page reads them: the text, and its «- [ ]» lines as the checklist.
+const CHECK_LINE = /^[ \t]*(?:[-*][ \t]*)?\[([ xX])\][ \t]*(.*)$/
+function notesView(text) {
+  const rest = []
+  const checklist = []
+  for (const line of String(text || '').split('\n')) {
+    const found = line.match(CHECK_LINE)
+    if (found)
+      checklist.push({
+        index: checklist.length,
+        text: found[2].trim(),
+        checked: found[1] !== ' ',
+      })
+    else rest.push(line)
+  }
+  return {
+    notes_text: String(text || '').trim(),
+    notes: rest.join('\n').trim(),
+    checklist,
+    steps: checklist,
   }
 }
 </script>

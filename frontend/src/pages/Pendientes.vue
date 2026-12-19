@@ -1346,6 +1346,7 @@ const actions = usePendienteActions({
     lastTap = Date.now()
     return placeRow(key, patch)
   },
+  place: placeNew,
   settle: settleRead,
   today: () => today.value,
   settleMs: SETTLE_MS,
@@ -1370,9 +1371,30 @@ async function settleRead() {
   }
 }
 
-// ── quick add ──
-// The line becomes a row at once (new work on top of its day, Google Tasks);
-// the server's row replaces it, a refusal gives the words back.
+// ── new pendientes ──
+// New work shows at once, still saving, on top of its day where this list
+// shows it (Google Tasks) → a function that takes the server's row in its
+// place, or takes it off (null).
+function placeNew(temp) {
+  const list = temp.mine ? listFor(temp) : null
+  if (!list) return null
+  list.unshift(temp)
+  if (sectioned.value) bumpCount(temp.group, 1)
+  lastTap = Date.now()
+  const key = rowKey(temp)
+  return (row) => {
+    const index = list.findIndex((item) => rowKey(item) === key)
+    if (index < 0) return
+    if (row) {
+      list.splice(index, 1, row)
+      live.mark([], [rowKey(row)])
+      return
+    }
+    list.splice(index, 1)
+    if (sectioned.value) bumpCount(temp.group, -1)
+  }
+}
+// The quick line becomes a row at once; a refusal gives the words back.
 let tempId = 0
 async function quickAdd({ values, parsed }) {
   const others = Boolean(values.assigned_to)
@@ -1385,32 +1407,22 @@ async function quickAdd({ values, parsed }) {
     priority: values.priority,
     repeat: values.repeat || null,
     status: 'Open',
-    mine: true,
+    mine: !others,
     steps: [],
     pending: true,
   }
   temp.group = groupOf(temp, today.value)
-  const list = others ? null : listFor(temp)
-  if (list) {
-    list.unshift(temp)
-    if (sectioned.value) bumpCount(temp.group, 1)
-  }
+  const swap = placeNew(temp)
   lastTap = Date.now()
-  await actions.writes.run(() => addRow({ values, parsed, temp, list, others }))
+  await actions.writes.run(() => addRow({ values, parsed, swap, others }))
 }
-async function addRow({ values, parsed, temp, list, others }) {
-  const key = rowKey(temp)
+async function addRow({ values, parsed, swap, others }) {
   try {
     const response = await pendientesApi('create', {
       ...values,
       request_id: requestId(),
     })
-    const row = response.row
-    if (list) {
-      const index = list.findIndex((item) => rowKey(item) === key)
-      if (index >= 0) list.splice(index, 1, row)
-      live.mark([], [rowKey(row)])
-    }
+    swap?.(response.row)
     if (others)
       toast.success(__('Handed to {0}', [parsed.person?.name || '']), {
         action: {
@@ -1418,7 +1430,7 @@ async function addRow({ values, parsed, temp, list, others }) {
           onClick: () => selectSegment('delegated'),
         },
       })
-    else if (!list)
+    else if (!swap)
       toast.success(
         __('Added for {0}', [
           values.date ? dayHeading(values.date, today.value) : __('No date'),
@@ -1431,11 +1443,7 @@ async function addRow({ values, parsed, temp, list, others }) {
         },
       )
   } catch (error) {
-    if (list) {
-      const index = list.findIndex((item) => rowKey(item) === key)
-      if (index >= 0) list.splice(index, 1)
-      if (sectioned.value) bumpCount(temp.group, -1)
-    }
+    swap?.(null)
     if (!composer.value?.text)
       composer.value?.restore(parsed.title && textOf(parsed))
     pendienteToast(error)
@@ -1464,7 +1472,8 @@ function listFor(row) {
   return null
 }
 function detailsFromComposer(parsed) {
-  createPrefill.value = {
+  composerOpen.value = false
+  openCreate(null, {
     title: parsed.title,
     date: parsed.date || '',
     time: parsed.date ? parsed.time || '' : '',
@@ -1472,9 +1481,7 @@ function detailsFromComposer(parsed) {
     repeat: parsed.repeat || '',
     assigned_to: parsed.person?.user || '',
     assigned_name: parsed.person?.name || '',
-  }
-  composerOpen.value = false
-  openCreate()
+  })
 }
 
 // ── my order: drag on the desk, long-press on the phone ──
@@ -1591,24 +1598,22 @@ function openComplete(row) {
   selected.value = findRow(rowKey(row)) || row
   completeOpen.value = true
 }
+// The row was done at the tap; the read after the run brings the rest.
 function afterComplete(response) {
-  if (response?.row) placeRow(rowKey(response.row), response.row)
   toast.success(
     response.created
       ? __('Done. Next pendiente scheduled.')
       : __('Pendiente completed'),
   )
-  settleRead()
 }
 
 // Contextual creation: /crm/pendientes?create=1&reference_type=…&return_to=…
-function openCreate(reference = null) {
+// The quick line's words stay the sheet's prefill until its save answers.
+function openCreate(reference = null, prefill = null) {
   createReference.value = reference
+  createPrefill.value = prefill
   createOpen.value = true
 }
-watch(createOpen, (open) => {
-  if (!open) createPrefill.value = null
-})
 // A sales task with assignee, activity and time: CRM's native create form.
 function newSalesTask() {
   nativeEditor.value = true
@@ -1649,7 +1654,6 @@ function afterCreate(row) {
     },
   })
   if (route.query.create) update({})
-  load()
 }
 
 async function handoffs() {

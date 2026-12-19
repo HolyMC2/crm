@@ -3,6 +3,7 @@ import { createApp, h, nextTick, reactive } from 'vue'
 import { firstModuleRoute, shellBoot } from '@/composables/muelleShell'
 import Pendiente from '@/pages/Pendiente.vue'
 import Pendientes from '@/pages/Pendientes.vue'
+import { assistantOn } from '@/components/assistant/assistantDoor'
 import { recoveryModule, recoveryReady } from '@/utils/shellRoutes'
 import HuecosFiscales from '../../src/components/archivos/HuecosFiscales.vue'
 import {
@@ -45,14 +46,39 @@ vi.mock('frappe-ui', async () => {
   }
   return {
     Button: button,
+    // The menu's options as plain buttons, so a test can choose one.
     Dropdown: {
+      props: ['options'],
       setup:
-        (_p, { slots }) =>
+        (props, { slots }) =>
         () =>
-          h('div', slots.default?.()),
+          h('div', [
+            slots.default?.(),
+            ...(props.options || []).map((option) =>
+              h(
+                'button',
+                { 'data-option': option.label, onClick: option.onClick },
+                option.label,
+              ),
+            ),
+          ]),
     },
     FeatherIcon: { render: () => null },
-    FormControl: { render: () => null },
+    // A text box that answers keystrokes (the comment box).
+    FormControl: {
+      props: ['modelValue', 'type'],
+      emits: ['update:modelValue'],
+      setup:
+        (props, { emit }) =>
+        () =>
+          props.type === 'textarea'
+            ? h('textarea', {
+                value: props.modelValue,
+                onInput: (event) =>
+                  emit('update:modelValue', event.target.value),
+              })
+            : null,
+    },
     toast: { success: vi.fn(), error: vi.fn() },
     call: vi.fn(),
   }
@@ -407,6 +433,200 @@ describe('pendientesChains', () => {
       await flush()
       expect(root.querySelector('[data-create]')).not.toBeNull()
       expect(state.showModal).not.toHaveBeenCalled()
+    })
+  })
+
+  // The pendiente page's comment, «Que lo haga Muelle» and attach answer at
+  // the tap; their writes go behind, and a refusal brings back what was there.
+  describe('Pendiente record at the tap', () => {
+    const ask = () => {
+      let resolve, reject
+      const promise = new Promise((done, fail) => {
+        resolve = done
+        reject = fail
+      })
+      return { promise, resolve, reject }
+    }
+    const refused = (message, status = 417) =>
+      Object.assign(new Error('ValidationError'), {
+        exc_type: 'ValidationError',
+        status,
+        messages: [message],
+      })
+    const todo = (values) =>
+      item('A', {
+        doctype: 'ToDo',
+        can_comment: true,
+        timeline: [],
+        files: [],
+        ...values,
+      })
+    let writes
+    async function open(values = {}) {
+      writes = []
+      state.api.mockImplementation((method) => {
+        if (method === 'item') return Promise.resolve(todo(values))
+        const write = ask()
+        writes.push({ method, ...write })
+        return write.promise
+      })
+      mount(Pendiente, { source: 'todo', name: 'A' })
+      await flush()
+    }
+    const activity = () =>
+      root.querySelector('section[aria-labelledby="pendiente-activity"]')
+    const calls = (method) =>
+      state.api.mock.calls.filter(([name]) => name === method)
+
+    it('a comment shows in the timeline at the tap, marked as sending; a refusal gives the words back with the reason', async () => {
+      await open()
+      const box = activity().querySelector('textarea')
+      box.value = 'Ya los conté'
+      box.dispatchEvent(new Event('input'))
+      await nextTick()
+      activity().querySelector('form').dispatchEvent(new Event('submit'))
+      await nextTick()
+      expect(activity().querySelector('ol').textContent).toContain(
+        'Ya los conté',
+      )
+      expect(activity().querySelector('ol').textContent).toContain('Sending…')
+      expect(activity().querySelector('textarea').value).toBe('')
+      await vi.waitFor(() => expect(writes).toHaveLength(1))
+      writes[0].reject(
+        refused('Este pendiente ya no existe. Vuelve a la lista.', 404),
+      )
+      await flush()
+      expect(activity().querySelector('ol').textContent).not.toContain(
+        'Ya los conté',
+      )
+      expect(activity().querySelector('textarea').value).toBe('Ya los conté')
+      expect(
+        activity().querySelector('[data-comment-problem]').textContent,
+      ).toContain('Este pendiente ya no existe.')
+      // Sent again, the answer's timeline takes the comment's place.
+      activity().querySelector('form').dispatchEvent(new Event('submit'))
+      await vi.waitFor(() => expect(writes).toHaveLength(2))
+      writes[1].resolve({
+        row: todo({
+          timeline: [
+            {
+              kind: 'comment',
+              name: 'c1',
+              who: 'Vero',
+              text: 'Ya los conté',
+              at: '2026-10-05 10:00:00',
+            },
+          ],
+        }),
+      })
+      await flush()
+      expect(activity().querySelector('ol').textContent).toContain(
+        'Ya los conté',
+      )
+      expect(activity().querySelector('ol').textContent).not.toContain(
+        'Sending…',
+      )
+      expect(root.querySelector('[data-comment-problem]')).toBeNull()
+    })
+
+    it('«Que lo haga Muelle» shows Muelle’s card at the tap; a refusal takes it back with the reason', async () => {
+      assistantOn.value = true
+      try {
+        await open()
+        button(root, 'Let Muelle do it').click()
+        await nextTick()
+        expect(
+          root.querySelector('[data-testid="pendiente-muelle-status"]')
+            .textContent,
+        ).toContain('Muelle is starting')
+        await vi.waitFor(() => expect(writes).toHaveLength(1))
+        expect(calls('encargar')[0][1]).toMatchObject({
+          doctype: 'ToDo',
+          name: 'A',
+        })
+        writes[0].reject(
+          refused(
+            'Este pendiente ya está cerrado; ábrelo de nuevo para encargárselo a Muelle.',
+          ),
+        )
+        await flush()
+        expect(
+          root.querySelector('[data-testid="pendiente-muelle-status"]'),
+        ).toBeNull()
+        expect(root.querySelector('[role="alert"]').textContent).toContain(
+          'ábrelo de nuevo',
+        )
+      } finally {
+        assistantOn.value = null
+      }
+    })
+
+    it('a photo shows in Archivos at the tap while it goes up; a failure keeps it with the reason and Retry', async () => {
+      const real = globalThis.fetch
+      const created = URL.createObjectURL
+      const uploads = []
+      globalThis.fetch = vi.fn(() => {
+        const upload = ask()
+        uploads.push(upload)
+        return upload.promise
+      })
+      URL.createObjectURL = vi.fn(() => 'blob:foto')
+      try {
+        await open()
+        const input = root.querySelector('input[type="file"]:not([capture])')
+        const photo = new File(['x'], 'mostrador.png', { type: 'image/png' })
+        Object.defineProperty(input, 'files', {
+          value: [photo],
+          configurable: true,
+        })
+        input.dispatchEvent(new Event('change'))
+        await nextTick()
+        const tile = () => root.querySelector('[data-upload]')
+        expect(tile().textContent).toContain('mostrador.png')
+        expect(tile().textContent).toContain('Uploading…')
+        expect(tile().querySelector('img').getAttribute('src')).toBe(
+          'blob:foto',
+        )
+        await vi.waitFor(() => expect(uploads).toHaveLength(1))
+        uploads[0].resolve({
+          ok: false,
+          status: 413,
+          json: async () => ({
+            _server_messages: JSON.stringify([
+              JSON.stringify({ message: 'El archivo es demasiado grande.' }),
+            ]),
+          }),
+        })
+        await flush()
+        expect(tile().textContent).toContain('El archivo es demasiado grande.')
+        button(tile(), 'Retry').click()
+        await vi.waitFor(() => expect(uploads).toHaveLength(2))
+        expect(tile().textContent).toContain('Uploading…')
+        uploads[1].resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            message: {
+              name: 'F-1',
+              file_name: 'mostrador.png',
+              file_url: '/private/files/mostrador.png',
+            },
+          }),
+        })
+        await flush()
+        expect(tile()).toBeNull()
+        const files = root.querySelector(
+          'section[aria-labelledby="pendiente-files"]',
+        )
+        expect(files.querySelector('a').getAttribute('href')).toBe(
+          '/private/files/mostrador.png',
+        )
+        // The answer files it: the record is not read again for one file.
+        expect(calls('item')).toHaveLength(1)
+      } finally {
+        globalThis.fetch = real
+        URL.createObjectURL = created
+      }
     })
   })
 

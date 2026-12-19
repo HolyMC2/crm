@@ -134,12 +134,12 @@ export function muelleChip(muelle) {
   }
 }
 
-/** The hand-off: { row, encargo, started } (doco pendientes.api.encargar). */
-export function handToMuelle(target) {
+/** The hand-off: { row, encargo, started } (doco pendientes.api.encargar). A hand-off sent again after a lost answer passes its first `request_id`. */
+export function handToMuelle(target, request_id = requestId()) {
   return pendientesApi('encargar', {
     doctype: target.doctype,
     name: String(target.name),
-    request_id: requestId(),
+    request_id,
   })
 }
 

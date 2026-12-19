@@ -356,7 +356,19 @@
         </h2>
         <ul class="mt-2 divide-y divide-outline-gray-1">
           <li v-for="task in row.next" :key="task.doctype + task.name">
+            <!-- A new one still saving opens nothing yet. -->
+            <div
+              v-if="task.pending"
+              class="flex min-h-11 items-center justify-between gap-3 py-2 text-base opacity-70"
+              data-next-pending
+            >
+              <span class="min-w-0 truncate">{{ task.description }}</span>
+              <span class="shrink-0 text-sm text-ink-gray-6">{{
+                dueText(task, today)
+              }}</span>
+            </div>
             <RouterLink
+              v-else
               :to="pendienteRoute(task, route.query)"
               class="flex min-h-11 items-center justify-between gap-3 py-2 text-base hover:text-ink-gray-9"
             >
@@ -392,16 +404,12 @@
               class="min-h-11 sm:min-h-8"
               :icon-left="LucideCamera"
               :label="__('Take photo')"
-              :loading="uploading === 'camera'"
-              :disabled="Boolean(uploading)"
               @click="cameraInput?.click()"
             />
             <Button
               class="min-h-11 sm:min-h-8"
               :icon-left="LucidePaperclip"
               :label="__('Attach')"
-              :loading="uploading === 'file'"
-              :disabled="Boolean(uploading)"
               @click="fileInput?.click()"
             />
           </template>
@@ -411,16 +419,14 @@
             accept="image/*"
             capture="environment"
             class="hidden"
-            @change="upload($event, 'camera')"
+            @change="upload"
           />
-          <input
-            ref="fileInput"
-            type="file"
-            class="hidden"
-            @change="upload($event, 'file')"
-          />
+          <input ref="fileInput" type="file" class="hidden" @change="upload" />
         </div>
-        <ul v-if="row.files?.length" class="mt-2 flex flex-wrap gap-2">
+        <ul
+          v-if="row.files?.length || uploading.length"
+          class="mt-2 flex flex-wrap gap-2"
+        >
           <li v-for="file in row.files" :key="file.name">
             <a
               :href="file.url"
@@ -430,7 +436,7 @@
             >
               <img
                 v-if="file.is_image"
-                :src="file.url"
+                :src="file.preview || file.url"
                 alt=""
                 class="size-10 shrink-0 rounded-4 object-cover"
                 loading="lazy"
@@ -442,6 +448,53 @@
               />
               <span class="truncate">{{ file.file_name }}</span>
             </a>
+          </li>
+          <!-- On its way up: the picture from this phone, then the server's file.
+               Refused, it takes the row: why, «Reintentar» and «Quitar». -->
+          <li
+            v-for="file in uploading"
+            :key="file.key"
+            class="flex min-h-11 items-center gap-2 rounded-6 bg-surface-gray-1 p-1 text-sm text-ink-gray-8"
+            :class="file.failed ? 'w-full flex-wrap' : 'max-w-60 pr-3'"
+            data-upload
+          >
+            <img
+              v-if="file.preview"
+              :src="file.preview"
+              alt=""
+              class="size-10 shrink-0 rounded-4 object-cover"
+            />
+            <span
+              v-else
+              class="lucide-file size-5 shrink-0"
+              aria-hidden="true"
+            />
+            <span class="min-w-40 flex-1">
+              <span class="block truncate">{{ file.file_name }}</span>
+              <span
+                v-if="file.failed"
+                role="alert"
+                class="block text-xs text-ink-red-7"
+                >{{ __('Not uploaded: {0}', [file.failed]) }}</span
+              >
+              <span v-else class="block text-xs text-ink-gray-6">{{
+                __('Uploading…')
+              }}</span>
+            </span>
+            <span v-if="file.failed" class="ml-auto flex gap-2">
+              <Button
+                class="min-h-11 sm:min-h-8"
+                :label="__('Retry')"
+                @click="sendFile(file)"
+              />
+              <Button
+                class="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8"
+                :icon="LucideX"
+                :aria-label="__('Remove', null, 'Upload')"
+                :title="__('Remove', null, 'Upload')"
+                @click="dropUpload(file)"
+              />
+            </span>
           </li>
         </ul>
       </section>
@@ -456,7 +509,7 @@
         </h2>
         <ol class="mt-2 space-y-3">
           <li
-            v-for="entry in row.timeline"
+            v-for="entry in timeline"
             :key="entry.name || entry.kind + entry.at"
             class="flex gap-3"
           >
@@ -477,7 +530,7 @@
               >
                 <span class="font-medium text-ink-gray-8">{{ entry.who }}</span>
                 ·
-                {{ relativeTime(entry.at) }}
+                {{ entry.sending ? __('Sending…') : relativeTime(entry.at) }}
               </p>
               <p
                 class="text-base [overflow-wrap:break-word]"
@@ -519,10 +572,18 @@
             type="submit"
             class="min-h-11 sm:min-h-8"
             :label="__('Send')"
-            :loading="commenting"
             :disabled="!comment.trim()"
           />
         </form>
+        <p
+          v-if="commentProblem"
+          role="alert"
+          class="mt-2 text-sm text-ink-red-7"
+          data-comment-problem
+        >
+          <strong>{{ commentProblem.title }}.</strong>
+          {{ commentProblem.detail }}
+        </p>
       </section>
     </div>
     <CompleteDialog
@@ -537,7 +598,6 @@
       v-model="createOpen"
       :today="today"
       :reference="row && row.reference_name ? row : null"
-      @created="load"
     />
     <CreateDialog
       v-model="editOpen"
@@ -549,7 +609,7 @@
   </div>
 </template>
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { Button, Dropdown, FormControl, toast } from 'frappe-ui'
@@ -559,8 +619,10 @@ import CompleteDialog from '@/components/pendientes/CompleteDialog.vue'
 import CreateDialog from '@/components/pendientes/CreateDialog.vue'
 import RecordCopy from '@/components/shell/RecordCopy.vue'
 import { loadRecord } from '@/utils/recordPrefetch'
+import { prepareImage } from '@/components/ui/imageFiles'
 import { loadShell, shellBoot } from '@/composables/muelleShell'
-import { formatDay } from '@/utils/contactos'
+import { callError, formatDay, stableRequest } from '@/utils/contactos'
+import { errorText } from '@/utils/errorText'
 import { approvalTarget } from '@/composables/useAprobaciones'
 import {
   assistant,
@@ -588,13 +650,15 @@ import {
   referenceTarget,
   reminderText,
   repeatLabel,
-  requestId,
   rowKey,
   sourceLabel,
   sourceSlug,
   stateLabel,
 } from '@/composables/usePendientes'
-import { usePendienteActions } from '@/composables/usePendienteActions'
+import {
+  answerLost,
+  usePendienteActions,
+} from '@/composables/usePendienteActions'
 import LucideCircleCheckBig from '~icons/lucide/circle-check-big'
 import LucideCalendar from '~icons/lucide/calendar'
 import LucidePen from '~icons/lucide/pen'
@@ -602,6 +666,7 @@ import LucideEllipsis from '~icons/lucide/ellipsis'
 import LucidePlus from '~icons/lucide/plus'
 import LucideCamera from '~icons/lucide/camera'
 import LucidePaperclip from '~icons/lucide/paperclip'
+import LucideX from '~icons/lucide/x'
 
 const props = defineProps({
   doctype: { type: String, default: '' },
@@ -617,15 +682,13 @@ const route = useRoute(),
 const row = ref(null),
   approval = ref(null),
   loading = ref(false),
-  saving = ref(false),
   problem = ref(null),
   completeOpen = ref(false),
   createOpen = ref(false),
   editOpen = ref(false),
   editFocus = ref(''),
   comment = ref(''),
-  commenting = ref(false),
-  uploading = ref(''),
+  commentProblem = ref(null),
   cameraInput = ref(null),
   fileInput = ref(null)
 const boot = computed(() => shellBoot.value?.modules?.pendientes || null)
@@ -633,7 +696,7 @@ const today = computed(() => boot.value?.today || '')
 // The saved copy is on screen while the fresh read runs: nothing acts on it.
 // A tap never holds the page: it answers at once and its write queues.
 const copy = ref(false)
-const busy = computed(() => copy.value || saving.value)
+const busy = computed(() => copy.value)
 const canAct = computed(
   () => Boolean(row.value?.can_change) && !row.value?.cancelled,
 )
@@ -777,6 +840,7 @@ async function load() {
 const actions = usePendienteActions({
   locate: (key) => (row.value && rowKey(row.value) === key ? row.value : null),
   replace: patchShown,
+  place: placeNext,
   settle: settleRead,
   today: () => today.value,
   settleMs: 600,
@@ -794,6 +858,25 @@ function patchShown(key, patch) {
     if (!row.value || rowKey(row.value) !== key) return
     row.value = { ...row.value, ...kept }
     emit('changed', row.value)
+  }
+}
+// A new pendiente on this record shows in «Siguiente en…» at once, still saving.
+function placeNext(temp) {
+  const target = row.value
+  if (
+    !target?.reference_name ||
+    temp.reference_type !== target.reference_type ||
+    temp.reference_name !== target.reference_name
+  )
+    return null
+  const key = rowKey(temp)
+  row.value = { ...target, next: [...(target.next || []), temp] }
+  return (real) => {
+    if (!row.value?.next) return
+    const next = row.value.next.flatMap((task) =>
+      rowKey(task) !== key ? [task] : real ? [real] : [],
+    )
+    row.value = { ...row.value, next }
   }
 }
 // After a run: the whole pendiente once (its activity, its next work). A read
@@ -881,35 +964,101 @@ function toggleLine(text, index, checked) {
   }
   return null
 }
-async function sendComment() {
+// A comment shows in the timeline at the tap, marked as sending; its write
+// queues behind the page's taps and its answer brings the timeline. A refusal
+// gives the words back with the reason; the same words keep their request id.
+const sending = ref([])
+const timeline = computed(() => [
+  ...(row.value?.timeline || []),
+  ...sending.value.filter((entry) => showing(entry.target)),
+])
+let commentTicket = null,
+  sendingId = 0
+function sendComment() {
   const text = comment.value.trim()
-  if (!text || commenting.value || !row.value || copy.value) return
-  commenting.value = true
-  try {
-    const response = await pendientesApi('comment', {
-      doctype: row.value.doctype,
-      name: String(row.value.name),
-      text,
-      request_id: requestId(),
-    })
-    comment.value = ''
-    if (showing(response.row)) row.value = response.row
-  } catch (error) {
-    problem.value = pendienteError(error)
-  } finally {
-    commenting.value = false
+  const target = row.value
+  if (!text || !target || copy.value) return
+  const where = { doctype: target.doctype, name: String(target.name) }
+  commentTicket = stableRequest(commentTicket, { ...where, text })
+  const ticket = commentTicket
+  const entry = {
+    kind: 'comment',
+    name: `enviando-${++sendingId}`,
+    who: boot.value?.full_name || personName(boot.value?.user),
+    mine: true,
+    text,
+    at: new Date().toISOString(),
+    sending: true,
+    target: where,
   }
+  comment.value = ''
+  commentProblem.value = null
+  sending.value = [...sending.value, entry]
+  actions.writes.run(
+    async () => {
+      try {
+        const answer = await pendientesApi('comment', {
+          ...where,
+          text,
+          request_id: ticket.id,
+        })
+        if (commentTicket === ticket) commentTicket = null
+        if (showing(answer.row) && showing(row.value))
+          row.value = { ...row.value, timeline: answer.row.timeline }
+      } catch (error) {
+        const reason = pendienteError(error)
+        if (commentTicket === ticket && !answerLost(error, reason.kind))
+          commentTicket = null
+        if (showing(where)) {
+          if (!comment.value.trim()) comment.value = text
+          commentProblem.value = reason
+        } else toast.error(`${reason.title}. ${reason.detail}`)
+      } finally {
+        // the list holds its reactive copy: by name
+        sending.value = sending.value.filter((item) => item.name !== entry.name)
+      }
+    },
+    { settle: false },
+  )
 }
-async function upload(event, kind) {
+// A photo or a file shows in «Archivos» at the tap, from this phone, while it
+// goes up behind; the server's answer files it, with no read of the record.
+// A failure keeps it there with the reason and «Reintentar».
+const uploads = ref([])
+const uploading = computed(() =>
+  uploads.value.filter((entry) => showing(entry.target)),
+)
+const previews = []
+let uploadId = 0
+function upload(event) {
   const file = event.target.files?.[0]
   event.target.value = ''
   if (!file || !row.value || copy.value) return
-  uploading.value = kind
+  const image = /^image\//.test(file.type || '')
+  const preview = image ? URL.createObjectURL(file) : ''
+  if (preview) previews.push(preview)
+  const entry = reactive({
+    key: `subiendo-${++uploadId}`,
+    file,
+    file_name: file.name || 'foto.jpg',
+    is_image: image,
+    preview,
+    failed: '',
+    target: { doctype: row.value.doctype, name: String(row.value.name) },
+  })
+  uploads.value = [...uploads.value, entry]
+  sendFile(entry)
+}
+async function sendFile(entry) {
+  entry.failed = ''
   try {
+    // A photo goes up cut to the kit's size (2000 px), never as the camera took it.
+    const file = entry.is_image ? await prepareImage(entry.file) : entry.file
+    entry.file = file
     const body = new FormData()
-    body.append('file', file, file.name || 'foto.jpg')
-    body.append('doctype', row.value.doctype)
-    body.append('docname', String(row.value.name))
+    body.append('file', file, file.name || entry.file_name)
+    body.append('doctype', entry.target.doctype)
+    body.append('docname', entry.target.name)
     body.append('is_private', '1')
     const headers = { Accept: 'application/json' }
     if (window.csrf_token && window.csrf_token !== '{{ csrf_token }}')
@@ -919,24 +1068,45 @@ async function upload(event, kind) {
       headers,
       body,
     })
-    if (!response.ok)
-      throw new Error(__('The file could not be attached. Try again.'))
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) throw callError('upload_file', response.status, data)
+    const saved = data?.message || {}
+    dropUpload(entry)
+    if (!showing(entry.target) || !showing(row.value)) return
+    row.value = {
+      ...row.value,
+      files: [
+        ...(row.value.files || []),
+        {
+          name: saved.name || entry.key,
+          file_name: saved.file_name || entry.file_name,
+          url: saved.file_url || entry.preview,
+          is_image: entry.is_image,
+          preview: entry.preview,
+        },
+      ],
+    }
     toast.success(__('File attached'))
-    await load()
   } catch (error) {
-    problem.value = pendienteError(error)
-  } finally {
-    uploading.value = ''
+    const reason = pendienteError(error)
+    entry.failed =
+      errorText(error) ||
+      (reason.kind === 'network' ? reason.title : __('Try again.'))
   }
 }
+function dropUpload(entry) {
+  uploads.value = uploads.value.filter((item) => item.key !== entry.key)
+}
+onBeforeUnmount(() => {
+  for (const url of previews) URL.revokeObjectURL(url)
+})
 function edit(focus = '') {
   if (copy.value) return
   editFocus.value = focus
   editOpen.value = true
 }
-function saved(updated) {
-  if (showing(updated)) row.value = updated
-  emit('changed', updated)
+// The page took the edit at the tap; the read after the run brings the rest.
+function saved() {
   toast.success(__('Pendiente saved'))
 }
 function showing(item) {
@@ -947,8 +1117,6 @@ function showing(item) {
   )
 }
 function afterComplete(response) {
-  if (showing(response.row)) row.value = response.row
-  if (response.row) emit('changed', response.row)
   toast.success(
     response.created
       ? __('Done. Next pendiente scheduled.')
@@ -987,28 +1155,58 @@ function reloadAfterConflict() {
 // pendiente as an encargo and works it in the person's conversation, so the
 // worker can hand over several and keep going; the page follows it.
 const continuing = ref(false)
-async function handOver() {
+// The card says Muelle is starting at the tap; the hand-off queues behind the
+// page's taps and its answer says how it goes. A refusal takes the card back
+// with the reason; a hand-off whose answer was lost goes again with its id.
+let handing = 0,
+  muelleTicket = null
+function handOver() {
   const target = row.value
   if (busy.value || !target) return
-  saving.value = true
+  const where = { doctype: target.doctype, name: String(target.name) }
+  muelleTicket = stableRequest(muelleTicket, where)
+  const ticket = muelleTicket
+  const before = target.muelle
   problem.value = null
-  try {
-    const response = await handToMuelle(target)
-    if (showing(response.row)) row.value = response.row
-    // The list beside it (desktop) marks the row at once.
-    emit('changed', response.row)
-    toast.success(
-      response.started ? __('Muelle is on it') : __('Muelle was already on it'),
-      {
-        duration: 8000,
-        action: { label: __('See', null, 'Muelle'), onClick: openMuelle },
-      },
-    )
-  } catch (error) {
-    problem.value = pendienteError(error)
-  } finally {
-    saving.value = false
-  }
+  handing++
+  patchShown(rowKey(target), { muelle: { estado: 'Programado' } })
+  actions.writes.run(
+    async () => {
+      try {
+        const response = await handToMuelle(where, ticket.id)
+        if (muelleTicket === ticket) muelleTicket = null
+        if (showing(response.row) && showing(row.value)) {
+          row.value = {
+            ...row.value,
+            muelle: response.row.muelle,
+            timeline: response.row.timeline,
+          }
+          // The list beside it (desktop) marks the row at once.
+          emit('changed', row.value)
+        }
+        toast.success(
+          response.started
+            ? __('Muelle is on it')
+            : __('Muelle was already on it'),
+          {
+            duration: 8000,
+            action: { label: __('See', null, 'Muelle'), onClick: openMuelle },
+          },
+        )
+      } catch (error) {
+        const reason = pendienteError(error)
+        if (muelleTicket === ticket && !answerLost(error, reason.kind))
+          muelleTicket = null
+        if (showing(row.value) && showing(where)) {
+          patchShown(rowKey(where), { muelle: before })
+          problem.value = reason
+        } else toast.error(`${reason.title}. ${reason.detail}`)
+      } finally {
+        handing--
+      }
+    },
+    { settle: false },
+  )
 }
 function openMuelle() {
   // The page's context (useAssistantContext above) names this pendiente.
@@ -1031,7 +1229,11 @@ async function continueEncargo() {
 }
 // An open dialog keeps the row it opened with.
 const settled = () =>
-  !busy.value && !editOpen.value && !completeOpen.value && !createOpen.value
+  !busy.value &&
+  !handing &&
+  !editOpen.value &&
+  !completeOpen.value &&
+  !createOpen.value
 // A quiet read while Muelle has it: no spinner, nothing disabled; the whole
 // row only when the pendiente itself changed (a card closed it, say).
 async function followMuelle() {

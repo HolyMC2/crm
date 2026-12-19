@@ -23,6 +23,7 @@ import {
   toQuery,
 } from '@/composables/usePendientes'
 import { isNeutralModule, shellBoot } from '@/composables/muelleShell'
+import { usePendienteActions } from '@/composables/usePendienteActions'
 import { createApp, h, nextTick, reactive } from 'vue'
 import { call } from 'frappe-ui'
 import DayPeek from '@/components/pendientes/DayPeek.vue'
@@ -137,6 +138,7 @@ vi.mock('frappe-ui', async (importOriginal) =>
                 }),
           },
           FeatherIcon: { render: () => null },
+          toast: state.toast,
           call: vi.fn(async () => []),
         }
       },
@@ -183,8 +185,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
         const { h } = await import('vue')
         return {
           Button: {
-            props: ['label'],
-            setup: (props) => () => h('button', props.label),
+            props: ['label', 'type'],
+            setup: (props) => () =>
+              h('button', { type: props.type || 'button' }, props.label),
           },
           Dialog: {
             props: ['modelValue', 'title'],
@@ -218,9 +221,15 @@ vi.mock('frappe-ui', async (importOriginal) =>
                           h('option', { value: option.value }, option.label),
                         ),
                       )
-                    : h('textarea', { 'data-control': props.label }),
+                    : h('textarea', {
+                        'data-control': props.label,
+                        value: props.modelValue,
+                        onInput: (event) =>
+                          emit('update:modelValue', event.target.value),
+                      }),
           },
           FeatherIcon: { render: () => null },
+          toast: state.toast,
           call: vi.fn(async () => ({})),
         }
       },
@@ -272,7 +281,22 @@ vi.mock('frappe-ui', async (importOriginal) =>
                     ])
                   : null,
           },
-          FormControl: { render: () => null },
+          // A text box that answers keystrokes (the dialog's «¿Qué sigue?»).
+          FormControl: {
+            props: ['modelValue', 'type', 'label'],
+            emits: ['update:modelValue'],
+            setup:
+              (props, { emit }) =>
+              () =>
+                props.type === 'checkbox'
+                  ? null
+                  : h('textarea', {
+                      'data-control': props.label,
+                      value: props.modelValue,
+                      onInput: (event) =>
+                        emit('update:modelValue', event.target.value),
+                    }),
+          },
           FeatherIcon: { render: () => null },
           toast: state.toast,
           call: (...args) => state.call(...args),
@@ -1263,6 +1287,206 @@ describe('pendientesFollow', () => {
       ).not.toBeNull()
     })
   })
+
+  // The editor closes at the tap: the page shows the save at once (the
+  // page's actions), the write queues, and a refusal opens it again as typed.
+  describe('CreateDialog answers at the tap', () => {
+    const ROW = {
+      doctype: 'ToDo',
+      name: '9',
+      description: 'Cerrar caja',
+      date: '2026-10-20',
+      priority: 'Medium',
+      status: 'Open',
+      mine: true,
+      modified: '2026-10-18 10:00:00',
+    }
+    const key = (row) => `${row.doctype}:${row.name}`
+    function deferred() {
+      let resolve, reject
+      const promise = new Promise((done, fail) => {
+        resolve = done
+        reject = fail
+      })
+      return { promise, resolve, reject }
+    }
+    const refusal = () =>
+      Object.assign(new Error('ValidationError'), {
+        exc_type: 'ValidationError',
+        status: 417,
+        messages: ['Revisa los cambios del pendiente.'],
+      })
+    let page, writes
+    // The page around the sheet: its row, its new rows, and the list's actions.
+    function mountPage({ create = false } = {}) {
+      writes = []
+      state.api.mockImplementation((method) => {
+        if (method === 'people') return Promise.resolve({ rows: [] })
+        const write = deferred()
+        writes.push(write)
+        return write.promise
+      })
+      page = reactive({ row: { ...ROW }, open: true, list: [], done: [] })
+      const Page = {
+        setup() {
+          usePendienteActions({
+            locate: (at) => (key(page.row) === at ? page.row : null),
+            replace: (at, patch) => {
+              if (key(page.row) !== at) return () => {}
+              const kept = Object.fromEntries(
+                Object.keys(patch).map((field) => [field, page.row[field]]),
+              )
+              page.row = { ...page.row, ...patch }
+              return () => (page.row = { ...page.row, ...kept })
+            },
+            place: (temp) => {
+              page.list.unshift(temp)
+              return (real) => {
+                const at = page.list.findIndex((row) => key(row) === key(temp))
+                if (real) page.list.splice(at, 1, real)
+                else page.list.splice(at, 1)
+              }
+            },
+            settleMs: 0,
+          })
+          return () =>
+            h('div', [
+              h('p', { 'data-page': '' }, page.row.priority),
+              h(CreateDialog, {
+                modelValue: page.open,
+                'onUpdate:modelValue': (open) => (page.open = open),
+                today: '2026-10-18',
+                row: create ? null : page.row,
+                onSaved: (row) => page.done.push(row),
+                onCreated: (row) => page.done.push(row),
+              }),
+            ])
+        },
+      }
+      mount(Page)
+    }
+    const chip = (label) =>
+      [...root.querySelectorAll('[aria-expanded]')].find((node) =>
+        node.textContent.includes(label),
+      )
+    const submit = () =>
+      root.querySelector('form').dispatchEvent(new Event('submit'))
+    const calls = (method) =>
+      state.api.mock.calls.filter(([name]) => name === method)
+    async function pickHigh() {
+      await flush()
+      chip('Priority').click()
+      await nextTick()
+      root.querySelector('button[data-label="High"]').click()
+      await nextTick()
+    }
+
+    it('«Guardar cambios» closes the sheet and the page shows the edit before the write answers', async () => {
+      mountPage()
+      await pickHigh()
+      submit()
+      await nextTick()
+      expect(page.open).toBe(false)
+      expect(root.querySelector('[data-page]').textContent).toBe('High')
+      await vi.waitFor(() => expect(calls('update')).toHaveLength(1))
+      expect(calls('update')[0][1]).toMatchObject({
+        name: '9',
+        modified: '2026-10-18 10:00:00',
+        values: { priority: 'High' },
+        fila: 0,
+      })
+      expect(page.done).toEqual([])
+      writes[0].resolve({ row: { doctype: 'ToDo', name: '9', modified: 'v2' } })
+      await flush()
+      expect(page.done).toHaveLength(1)
+      expect(page.row).toMatchObject({ priority: 'High', modified: 'v2' })
+    })
+
+    it('a refused save puts the page back and opens the sheet again as typed, with the reason in its foot', async () => {
+      mountPage()
+      await pickHigh()
+      submit()
+      await nextTick()
+      expect(page.open).toBe(false)
+      await vi.waitFor(() => expect(writes).toHaveLength(1))
+      writes[0].reject(refusal())
+      await flush()
+      expect(page.open).toBe(true)
+      expect(page.row.priority).toBe('Medium')
+      expect(chip('Priority').textContent).toContain('high')
+      expect(root.querySelector('[role="alert"]').textContent).toContain(
+        'Revisa los cambios del pendiente.',
+      )
+      // The server said no: the next try is a new request.
+      submit()
+      await vi.waitFor(() => expect(calls('update')).toHaveLength(2))
+      expect(calls('update')[1][1].request_id).not.toBe(
+        calls('update')[0][1].request_id,
+      )
+    })
+
+    it('after a lost answer the same words go again as the same request', async () => {
+      mountPage()
+      await pickHigh()
+      submit()
+      await nextTick()
+      expect(page.open).toBe(false)
+      await vi.waitFor(() => expect(writes).toHaveLength(1))
+      writes[0].reject(new Error('lost'))
+      await flush()
+      expect(page.open).toBe(true)
+      expect(page.row.priority).toBe('Medium')
+      submit()
+      await vi.waitFor(() => expect(calls('update')).toHaveLength(2))
+      // Same id and same version: a save the server kept answers from its receipt.
+      expect(calls('update')[1][1]).toEqual(calls('update')[0][1])
+    })
+
+    it('a new pendiente is on the page at the tap, still saving, and the server’s row takes its place', async () => {
+      mountPage({ create: true })
+      await flush()
+      type(root.querySelector('textarea'), 'Llamar a Ana')
+      await nextTick()
+      submit()
+      await nextTick()
+      expect(page.open).toBe(false)
+      expect(page.list).toEqual([
+        expect.objectContaining({
+          description: 'Llamar a Ana',
+          date: '2026-10-18',
+          mine: true,
+          pending: true,
+          group: 'today',
+        }),
+      ])
+      await vi.waitFor(() => expect(calls('create')).toHaveLength(1))
+      writes[0].resolve({
+        row: { doctype: 'ToDo', name: 'TD-9', description: 'Llamar a Ana' },
+      })
+      await flush()
+      expect(page.list.map((row) => row.name)).toEqual(['TD-9'])
+      expect(page.done).toEqual([expect.objectContaining({ name: 'TD-9' })])
+    })
+
+    it('a refused new pendiente leaves the page and comes back to the sheet as typed', async () => {
+      mountPage({ create: true })
+      await flush()
+      type(root.querySelector('textarea'), 'Llamar a Ana')
+      await nextTick()
+      submit()
+      await nextTick()
+      expect(page.list).toHaveLength(1)
+      await vi.waitFor(() => expect(writes).toHaveLength(1))
+      writes[0].reject(refusal())
+      await flush()
+      expect(page.list).toEqual([])
+      expect(page.open).toBe(true)
+      expect(root.querySelector('textarea').value).toBe('Llamar a Ana')
+      expect(root.querySelector('[role="alert"]').textContent).toContain(
+        'Revisa los cambios del pendiente.',
+      )
+    })
+  })
 })
 
 // «Que lo haga Muelle» (doco pendientes/muelle.py): the pendiente's door hands
@@ -1402,12 +1626,18 @@ describe('pendienteMuelle', () => {
   })
 
   describe('calls', () => {
-    it('hands the pendiente over with a request id', async () => {
+    it('hands the pendiente over with a request id, the first one again after a lost answer', async () => {
       await handToMuelle({ doctype: 'CRM Task', name: 12 })
       expect(state.api).toHaveBeenCalledWith('encargar', {
         doctype: 'CRM Task',
         name: '12',
         request_id: expect.any(String),
+      })
+      await handToMuelle({ doctype: 'CRM Task', name: 12 }, 'first-id')
+      expect(state.api).toHaveBeenLastCalledWith('encargar', {
+        doctype: 'CRM Task',
+        name: '12',
+        request_id: 'first-id',
       })
     })
 
@@ -1556,6 +1786,139 @@ describe('completeDialog', () => {
       globalThis.__ = saved.global
       globalThis.window.__ = saved.window
     }
+  })
+
+  // «Hecho y programar»: the row is done and its next one in place at the
+  // tap; the dialog closes; a refusal opens it again as typed.
+  describe('answers at the tap', () => {
+    const ROW = {
+      doctype: 'ToDo',
+      name: 'TD-1',
+      description: 'Llamar',
+      status: 'Open',
+      modified: 'v1',
+      reference_type: 'Contact',
+      reference_name: 'ana',
+    }
+    let page, app, el, writes
+    function mountPage() {
+      writes = []
+      state.api = vi.fn(() => {
+        let resolve, reject
+        const promise = new Promise((done, fail) => {
+          resolve = done
+          reject = fail
+        })
+        writes.push({ resolve, reject })
+        return promise
+      })
+      page = reactive({ row: { ...ROW }, open: true, list: [], done: [] })
+      const key = (row) => `${row.doctype}:${row.name}`
+      const Page = {
+        setup() {
+          usePendienteActions({
+            locate: (at) => (key(page.row) === at ? page.row : null),
+            replace: (at, patch) => {
+              const kept = Object.fromEntries(
+                Object.keys(patch).map((field) => [field, page.row[field]]),
+              )
+              page.row = { ...page.row, ...patch }
+              return () => (page.row = { ...page.row, ...kept })
+            },
+            place: (temp) => {
+              page.list.push(temp)
+              return (real) => {
+                const at = page.list.findIndex((row) => key(row) === key(temp))
+                if (real) page.list.splice(at, 1, real)
+                else page.list.splice(at, 1)
+              }
+            },
+            settleMs: 0,
+          })
+          return () =>
+            h(CompleteDialog, {
+              modelValue: page.open,
+              'onUpdate:modelValue': (open) => (page.open = open),
+              row: page.row,
+              today: '2026-12-18',
+              withNext: true,
+              onDone: (answer) => page.done.push(answer),
+            })
+        },
+      }
+      el = document.createElement('div')
+      app = createApp({ render: () => h(Page) })
+      app.config.globalProperties.__ = globalThis.__
+      app.mount(el)
+    }
+    afterEach(() => app?.unmount())
+    async function fillAndSave() {
+      await nextTick()
+      const next = el.querySelector('textarea[data-control="What comes next?"]')
+      next.value = 'Mandar la factura'
+      next.dispatchEvent(new Event('input'))
+      await nextTick()
+      el.querySelector('form').dispatchEvent(new Event('submit'))
+      await nextTick()
+    }
+
+    it('closes at the tap with the row done and the next one in place, still saving', async () => {
+      mountPage()
+      await fillAndSave()
+      expect(page.open).toBe(false)
+      expect(page.row.status).toBe('Closed')
+      expect(page.list).toEqual([
+        expect.objectContaining({
+          description: 'Mandar la factura',
+          reference_name: 'ana',
+          pending: true,
+        }),
+      ])
+      await vi.waitFor(() => expect(writes).toHaveLength(1))
+      expect(state.api).toHaveBeenCalledWith(
+        'complete',
+        expect.objectContaining({
+          name: 'TD-1',
+          modified: 'v1',
+          fila: 0,
+          next_task: expect.objectContaining({
+            description: 'Mandar la factura',
+          }),
+        }),
+      )
+      writes[0].resolve({
+        row: { doctype: 'ToDo', name: 'TD-1', modified: 'v2' },
+        created: { doctype: 'ToDo', name: 'TD-2' },
+      })
+      await vi.waitFor(() => expect(page.done).toHaveLength(1))
+      expect(page.list).toEqual([
+        expect.objectContaining({ name: 'TD-2', pending: false }),
+      ])
+    })
+
+    it('a refusal opens the row and the dialog again as typed, with the reason', async () => {
+      mountPage()
+      await fillAndSave()
+      expect(page.open).toBe(false)
+      await vi.waitFor(() => expect(writes).toHaveLength(1))
+      writes[0].reject(
+        Object.assign(new Error('ValidationError'), {
+          exc_type: 'ValidationError',
+          status: 417,
+          messages: ['Este pendiente ya está cerrado.'],
+        }),
+      )
+      await vi.waitFor(() => expect(page.open).toBe(true))
+      await nextTick()
+      expect(page.row.status).toBe('Open')
+      expect(page.list).toEqual([])
+      expect(
+        el.querySelector('textarea[data-control="What comes next?"]').value,
+      ).toBe('Mandar la factura')
+      expect(el.querySelector('[role="alert"]').textContent).toContain(
+        'Este pendiente ya está cerrado.',
+      )
+    })
   })
 })
 
@@ -1756,6 +2119,12 @@ describe('proyecto', () => {
         root.querySelector('[data-dialog="Done and schedule next"]'),
       ).not.toBeNull(),
     )
+    const next = root.querySelector(
+      '[data-dialog] textarea[data-control="What comes next?"]',
+    )
+    next.value = 'Mandar la factura'
+    next.dispatchEvent(new Event('input'))
+    await nextTick()
     root.querySelector('[data-dialog] form').dispatchEvent(new Event('submit'))
     await vi.waitFor(() =>
       expect(state.api).toHaveBeenCalledWith(

@@ -62705,3 +62705,11 @@ msgstr "Esta conversación no tiene a quién enviarlo."
 #: frontend/src/components/doco/inbox/CatalogPicker.vue
 msgid "WhatsApp did not accept it."
 msgstr "WhatsApp no lo aceptó."
+#: frontend/src/components/pendientes/PendienteDetail.vue
+msgid "Not uploaded: {0}"
+msgstr "No se subió: {0}"
+
+#: frontend/src/components/pendientes/PendienteDetail.vue
+msgctxt "Upload"
+msgid "Remove"
+msgstr "Quitar"

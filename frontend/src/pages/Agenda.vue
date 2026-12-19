@@ -607,13 +607,17 @@
       </div>
     </BottomSheet>
 
-    <!-- «Más opciones» on a task: the shared pendiente sheet, prefilled from the card -->
+    <!-- «Más opciones» on a task: the shared pendiente sheet, prefilled from the
+         card. It stays mounted once used: it closes at the tap and its save
+         answers after, or opens it again refused. -->
     <CreateDialog
-      v-if="taskSheet"
+      v-if="taskSheetUsed"
       :model-value="Boolean(taskSheet)"
       :today="state.date"
       :prefill="taskSheet"
-      @update:model-value="(value) => !value && (taskSheet = null)"
+      @update:model-value="
+        (value) => (taskSheet = value ? taskSheet || {} : null)
+      "
       @created="afterTaskSheet"
     />
 
@@ -962,6 +966,7 @@ const form = ref(null)
 const quick = ref(null)
 // «Más opciones» on a task: the shared pendiente sheet, prefilled from the card.
 const taskSheet = ref(null)
+const taskSheetUsed = ref(false)
 const calendarRoot = ref(null)
 const anchorRect = ref(null)
 const drawer = ref(false)
@@ -2572,6 +2577,7 @@ function quickMore(payload) {
   quick.value = null
   if (payload.kind === 'task') {
     // The full sheet every other source uses, carrying what the card already knows.
+    taskSheetUsed.value = true
     taskSheet.value = {
       title: payload.title,
       date: payload.date,

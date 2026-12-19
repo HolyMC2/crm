@@ -1,4 +1,4 @@
-import { getCurrentInstance, onBeforeUnmount, reactive } from 'vue'
+import { getCurrentInstance, onBeforeUnmount, provide, reactive } from 'vue'
 import { toast } from 'frappe-ui'
 import { formatDay } from '@/utils/contactos'
 import { newRequestId, useTapWrites } from '@/composables/useTapWrites'
@@ -21,7 +21,7 @@ const t = (text, replace, context) =>
 // Only a lost answer can go through a second time: no connection, a call that
 // never came back, or a server fault. A 4xx is the server's reasoned «no»
 // («Reabre el pendiente…», «ya no existe»): the same request meets it again.
-function answerLost(error, kind) {
+export function answerLost(error, kind) {
   const status = Number(error?.status || error?.httpStatus || 0)
   return (
     kind === 'network' || (kind === 'error' && !(status >= 400 && status < 500))
@@ -49,6 +49,9 @@ const SETTLE_MS = 800
 const reducedMotion = () =>
   globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
 
+/** The page's actions, for the sheets it opens (CreateDialog, CompleteDialog). */
+export const PENDIENTE_ACTIONS = Symbol('pendiente actions')
+
 /**
  * One pendiente's actions for every screen that lists them (Pendientes, Proyecto,
  * the pendiente page): a tap answers on screen at once, its write queues behind
@@ -59,6 +62,9 @@ const reducedMotion = () =>
  *   settle()           the screen's one quiet read after a run
  *   today()            the shop's civil day, for the section a moved row takes
  *   slideMs            how long a completed row stays in place, ticked (0: none)
+ *   place(row)         shows a new pendiente still saving where it belongs → a function
+ *                      that takes the server's row in its place (null: takes it off)
+ * Sheets opened inside the page find these actions (PENDIENTE_ACTIONS).
  */
 export function usePendienteActions({
   locate,
@@ -67,12 +73,13 @@ export function usePendienteActions({
   today = () => '',
   settleMs = SETTLE_MS,
   slideMs = SLIDE_MS,
+  place = null,
 }) {
   const writes = useTapWrites({ settle, settleMs })
   // Ticked a moment ago: checked in place until it slides away.
   const completing = reactive(new Set())
-  // A conflict in this run: the row's later writes would meet it again.
-  const refused = new Set()
+  // A conflict in this run (with its reason): the row's later writes would meet it again.
+  const refused = new Map()
   // The version each write left, for a row no longer on screen (Undo after it left a list).
   const versions = new Map()
   const latest = (key, row) => {
@@ -88,25 +95,32 @@ export function usePendienteActions({
    * puts it back. The request is built once, when its turn comes (the version
    * the write before it left), and «Reintentar» sends that same request again:
    * same id, same version, so a write the server kept is answered from its receipt.
+   * A sheet's save brings its own `ticket` (stableRequest): its id, and the
+   * request its first try built, ride every try of the same words; its
+   * `refused(reason, error)` takes the refusal instead of the toast.
    */
-  function send(row, method, args, show, pinned = null) {
+  function send(row, method, args, show, options = {}) {
+    const { pinned = null, ticket = null } = options
+    const sheetRefused = options.refused || null
     const key = rowKey(row)
     const putBack = show()
-    let request = pinned
+    let request = pinned || ticket?.request || null
     return writes.run(async () => {
       try {
         if (refused.has(key)) {
           putBack?.()
+          sheetRefused?.(refused.get(key), null)
           return null
         }
         request ||= {
           doctype: row.doctype,
           name: String(row.name),
           modified: latest(key, row),
-          request_id: newRequestId(),
+          request_id: ticket?.id || newRequestId(),
           fila: 0,
           ...args,
         }
+        if (ticket) ticket.request = request
         const answer = await pendientesApi(method, request)
         const modified = answer?.row?.modified
         if (modified) {
@@ -119,11 +133,15 @@ export function usePendienteActions({
       } catch (error) {
         putBack?.()
         const sent = request
-        const reason = pendienteToast(error, {
-          retry: sent && (() => send(row, method, args, show, sent)),
-          refresh: settle,
-        })
-        if (reason.kind === 'conflict') refused.add(key)
+        const reason = sheetRefused
+          ? pendienteError(error)
+          : pendienteToast(error, {
+              retry:
+                sent && (() => send(row, method, args, show, { pinned: sent })),
+              refresh: settle,
+            })
+        sheetRefused?.(reason, error)
+        if (reason.kind === 'conflict') refused.set(key, reason)
         return null
       } finally {
         if (writes.queued <= 1) refused.clear()
@@ -266,12 +284,59 @@ export function usePendienteActions({
     return send(row, 'update', { values: { state } }, show)
   }
 
-  /** Any other edit of the row, answered at once (the page's subtask line, say). */
-  function edit(row, values, patch) {
-    return send(row, 'update', { values }, patched(row, patch))
+  /** Any other edit of the row, answered at once (the page's subtask line, the editor's «Guardar cambios»). */
+  function edit(row, values, patch, options) {
+    return send(row, 'update', { values }, patched(row, patch), options)
   }
 
-  return {
+  /** «Hecho» from its sheet, with what happened and the next pendiente: the row done and the next one in its place at once. */
+  function finish(row, args, next = null, options = {}) {
+    const key = rowKey(row)
+    let swap = null
+    const show = () => {
+      slides.get(key)?.()
+      const back = replace(key, { status: 'Closed', group: 'done' })
+      swap = next ? place?.(next) || null : null
+      return () => {
+        back?.()
+        swap?.(null)
+        swap = null
+      }
+    }
+    return send(row, 'complete', args, show, options).then((answer) => {
+      // The new one's name; the read after the run brings the rest of it.
+      if (answer && swap)
+        swap(
+          answer.created
+            ? { ...next, ...answer.created, pending: false }
+            : null,
+        )
+      return answer
+    })
+  }
+
+  /** A new pendiente from the editor: where it belongs at once, still saving; the server's row in its place after. */
+  function create(args, temp = null, options = {}) {
+    const sheetRefused = options.refused || null
+    const swap = temp ? place?.(temp) || null : null
+    return writes.run(async () => {
+      try {
+        const answer = await pendientesApi('create', {
+          ...args,
+          request_id: options.ticket?.id || newRequestId(),
+        })
+        swap?.(answer.row)
+        return answer
+      } catch (error) {
+        swap?.(null)
+        if (sheetRefused) sheetRefused(pendienteError(error), error)
+        else pendienteToast(error)
+        return null
+      }
+    })
+  }
+
+  const api = {
     writes,
     completing,
     complete,
@@ -281,5 +346,9 @@ export function usePendienteActions({
     step,
     move,
     edit,
+    finish,
+    create,
   }
+  if (getCurrentInstance()) provide(PENDIENTE_ACTIONS, api)
+  return api
 }

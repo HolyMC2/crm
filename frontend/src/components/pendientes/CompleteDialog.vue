@@ -53,12 +53,7 @@
               :label="__('Load current version')"
               @click="$emit('reload')"
             />
-            <Button
-              v-else
-              :label="__('Retry')"
-              :loading="saving"
-              @click="save"
-            />
+            <Button v-else :label="__('Retry')" @click="save" />
           </div>
         </div>
         <div class="flex flex-wrap justify-end gap-2">
@@ -69,7 +64,6 @@
           <Button
             type="submit"
             variant="solid"
-            :loading="saving"
             :disabled="scheduleNext && !next.description.trim()"
             :label="scheduleNext ? __('Done and schedule') : __('Mark done')"
           />
@@ -85,16 +79,21 @@
   </Dialog>
 </template>
 <script setup>
-import { nextTick, reactive, ref, watch } from 'vue'
-import { Button, Dialog, FormControl } from 'frappe-ui'
+import { inject, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { Button, Dialog, FormControl, toast } from 'frappe-ui'
 import DateField from '@/components/ui/DateField.vue'
 import { stableRequest } from '@/utils/contactos'
 import {
   datePresets,
-  pendienteError,
-  pendientesApi,
+  groupOf,
   priorityLabel,
+  savesAsSalesTask,
 } from '@/composables/usePendientes'
+import {
+  PENDIENTE_ACTIONS,
+  answerLost,
+  usePendienteActions,
+} from '@/composables/usePendienteActions'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -105,7 +104,6 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'done', 'reload'])
 const result = ref(''),
   scheduleNext = ref(false),
-  saving = ref(false),
   problem = ref(null),
   nextInput = ref(null)
 const next = reactive({ description: '', date: '', priority: 'Medium' })
@@ -114,11 +112,27 @@ const priorityOptions = ['High', 'Medium', 'Low'].map((value) => ({
   value,
 }))
 let receipt = null
+// The page's actions mark the row done at the tap and queue the write; opened
+// anywhere else, the dialog keeps a queue of its own.
+const actions =
+  inject(PENDIENTE_ACTIONS, null) ||
+  usePendienteActions({ locate: () => null, replace: () => () => {} })
+// saved once: a second tap while the dialog leaves saves nothing more
+let sent = false
+// a refused save opens the dialog again as typed, with the reason
+let reopening = false
+let gone = false
+onBeforeUnmount(() => (gone = true))
 // A new task resets the form; reopening the same task keeps unsaved text.
 watch(
   () => [props.modelValue, props.row?.doctype, props.row?.name],
   ([open], previous) => {
     if (!open) return
+    sent = false
+    if (reopening) {
+      reopening = false
+      return
+    }
     const same =
       previous &&
       previous[1] === props.row?.doctype &&
@@ -141,12 +155,14 @@ watch(scheduleNext, async (value) => {
     nextInput.value?.$el?.querySelector?.('input')?.focus()
   }
 })
-async function save() {
-  if (!props.row || saving.value) return
+// The row is done at the tap (and its next one in place) and the dialog
+// closes; the write queues behind the page's other taps. The same words keep
+// their request id, so a lost answer never schedules a second follow-up.
+function save() {
+  const row = props.row
+  if (!row || sent) return
+  if (scheduleNext.value && !next.description.trim()) return
   const args = {
-    doctype: props.row.doctype,
-    name: String(props.row.name),
-    modified: props.row.modified,
     result: result.value.trim(),
     next_task: scheduleNext.value
       ? {
@@ -156,22 +172,63 @@ async function save() {
         }
       : null,
   }
-  // The same payload retried keeps its request id, so a lost response
-  // never schedules a second follow-up.
-  receipt = stableRequest(receipt, args)
-  saving.value = true
+  receipt = stableRequest(receipt, {
+    doctype: row.doctype,
+    name: String(row.name),
+    ...args,
+  })
+  const ticket = receipt
+  sent = true
   problem.value = null
-  try {
-    const response = await pendientesApi('complete', {
-      ...args,
-      request_id: receipt.id,
+  emit('update:modelValue', false)
+  actions
+    .finish(row, args, args.next_task && nextRow(row, args.next_task), {
+      ticket,
+      refused: (reason, error) => {
+        if (receipt === ticket && !(error && answerLost(error, reason.kind)))
+          receipt = null
+        const say = () => toast.error(`${reason.title}. ${reason.detail}`)
+        if (gone || props.modelValue) return say()
+        problem.value = reason
+        reopening = true
+        emit('update:modelValue', true)
+        // A page that does not open it again still hears why.
+        nextTick(() => {
+          if (props.modelValue || !reopening) return
+          reopening = false
+          say()
+        })
+      },
     })
-    emit('done', response)
-    emit('update:modelValue', false)
-  } catch (error) {
-    problem.value = pendienteError(error)
-  } finally {
-    saving.value = false
+    .then((answer) => {
+      if (!answer) return
+      if (receipt === ticket) receipt = null
+      emit('done', answer)
+    })
+}
+
+// The next pendiente on the page while it saves: on the same record, for me.
+let tempId = 0
+function nextRow(row, task) {
+  const crm = row.doctype === 'CRM Task' || savesAsSalesTask(row)
+  const temp = {
+    doctype: crm ? 'CRM Task' : 'ToDo',
+    name: `siguiente-${++tempId}`,
+    description: task.description,
+    date: task.date || null,
+    time: null,
+    priority: task.priority,
+    status: 'Open',
+    state: 'open',
+    cancelled: false,
+    mine: true,
+    reference_type: row.reference_type || null,
+    reference_name: row.reference_name || null,
+    reference_label: row.reference_label || null,
+    steps: [],
+    pending: true,
   }
+  temp.group = groupOf(temp, props.today)
+  return temp
 }
 </script>
