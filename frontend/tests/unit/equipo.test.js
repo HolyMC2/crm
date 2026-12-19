@@ -364,6 +364,20 @@ describe('equipoBonos', () => {
       expect(optionsSummary(rule, paidRepairs, usd)).toBe(
         'Only paid · Minimum paid $250 · No quick jobs · Quick jobs: Exprés',
       )
+      // An emptied list says that nothing is left out, in the measure's words.
+      rule.options.quick_words = []
+      expect(optionsSummary(rule, paidRepairs, usd)).toBe(
+        'Only paid · Minimum paid $250 · No quick jobs · Quick jobs: —',
+      )
+      const withEmpty = {
+        ...paidRepairs,
+        options: paidRepairs.options.map((o) =>
+          o.key === 'quick_words' ? { ...o, empty: 'None: all count' } : o,
+        ),
+      }
+      expect(optionsSummary(rule, withEmpty, usd)).toBe(
+        'Only paid · Minimum paid $250 · No quick jobs · Quick jobs: None: all count',
+      )
       // A minimum left behind with its switch off says nothing.
       expect(
         optionsSummary(

@@ -20,7 +20,7 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 ## 2026-12-18 — Bonus rules: amounts and word lists as options (lane bonos-payjoy-reparaciones, with doco and taller; not deployed)
 
 - **Why:** the measures now offer «Pago mínimo», «Trabajos rápidos» and «Financiera»; the editor rendered only switches and selects.
-- **Change:** `EquipoBonosReglas.vue` renders an amount or number option as a number field and a words option as chips (tap × to take one out) with a field to add more and the measure's suggestions; an option that hangs from a switch shows while it is on, and a name typed but not added goes in with the save. The rules list adds a line with what each rule leaves out (`useBonos.optionsSummary`).
+- **Change:** `EquipoBonosReglas.vue` renders an amount or number option as a number field and a words option as chips (tap × to take one out) with a field to add more and the measure's suggestions; an option that hangs from a switch shows while it is on, and a name typed but not added goes in with the save. The rules list adds a line with what each rule leaves out (`useBonos.optionsSummary`); an emptied word list says so in the measure's words («Trabajos rápidos: Ninguno: cuentan todas»), as the owner bot's card does.
 - **Tests:** `tests/unit/equipo.test.js` › `equipoBonos` (words, defaults, `optionShown`, `optionsSummary`), `tests/unit/equipoNomina.test.js` › `equipoBonosReglas` (renders, adds, removes and saves).
 - Migration: none. Rollback: revert with doco's and taller's commits.
 ## 2026-12-18 — Pendientes rows say when Muelle has them (lane pendientes-muelle-marca, with doco; not deployed)

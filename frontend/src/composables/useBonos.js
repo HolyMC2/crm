@@ -135,9 +135,12 @@ export function optionsSummary(rule, source, format = money) {
       const words = wordsFrom(value)
       const same =
         words.map(fold).join('\n') === wordsFrom(fallback).map(fold).join('\n')
-      if (!same && words.length)
+      // An emptied list says so (the measure's own words for it): nothing is left out then.
+      if (!same)
         bits.push(
-          `${option.label}: ${words.slice(0, 4).join(', ')}${words.length > 4 ? '…' : ''}`,
+          words.length
+            ? `${option.label}: ${words.slice(0, 4).join(', ')}${words.length > 4 ? '…' : ''}`
+            : `${option.label}: ${option.empty || '—'}`,
         )
     } else if (value && value !== fallback) {
       const choice = (option.choices || []).find((c) => c.value === value)
