@@ -278,7 +278,7 @@
       <!-- desktop without room for thread and form side by side: the form
            folds to a strip, and opening it folds the queue (utils/inboxPanes) -->
       <PaneFold
-        v-if="!isMobile && panes.fold && !moving"
+        v-if="!isMobile && panes.fold"
         side="right"
         :open="panes.panel"
         :label="
@@ -293,7 +293,7 @@
       />
       <!-- capture form: docked 300px panel on desktop; bottom sheet on mobile -->
       <div
-        v-show="isMobile ? captureOpen : panes.panel && !moving"
+        v-show="isMobile ? captureOpen : panes.panel"
         :role="isMobile && captureOpen ? 'dialog' : undefined"
         :aria-modal="isMobile && captureOpen ? 'true' : undefined"
         :aria-label="isMobile ? __('Capturar y convertir') : undefined"
@@ -889,6 +889,8 @@ function onSearch() {
 }
 // «Vincular» answers at the tap: the sheet closes and the chat joins the record (inbox.js).
 function linkTo(t) {
+  // one conversion at a time: the desktop panel stays until the record opens
+  if (moving.value) return
   refusal.value = ''
   captureOpen.value = false
   linkUnassignedToExisting(
@@ -1085,6 +1087,7 @@ function formatPhone(raw) {
 // A conversion answers at the tap: the sheet closes and the chat moves (inbox.js); a
 // refusal brings the sheet back with these fields and the reason.
 function convert(target) {
+  if (moving.value) return
   // Forecasting: a Deal needs an expected value, else the server MandatoryErrors. Block
   // the blank submit with a clear hint instead of bouncing the raw validation error.
   if (
