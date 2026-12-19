@@ -5,7 +5,7 @@
 // cards (doco revisiones): a party's context and the «Reglas de aplicación»
 // sheet's words and its undo.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp, h, nextTick, shallowRef } from 'vue'
+import { createApp, h, nextTick, ref, shallowRef } from 'vue'
 
 const state = vi.hoisted(() => ({ call: vi.fn() }))
 vi.mock('frappe-ui', async () => {
@@ -710,6 +710,52 @@ describe('the deposit card', () => {
     expect(text('[role="alert"]')).toBe('No se pudo. Intenta otra vez.')
   })
 
+  it('«Dejarlo a su favor» names the customer on the line, never their record id', async () => {
+    state.call.mockImplementation((method) =>
+      method.endsWith('record_fields.title')
+        ? Promise.resolve('Lupita Ochoa')
+        : new Promise(() => {}),
+    )
+    // the deposit's own customer: the name it came with
+    mountCard({
+      ...DEPOSITO,
+      cliente: { customer: 'CUST-00031', nombre: 'Carlos Praga' },
+    })
+    await flush()
+    host.querySelector('[data-deposito-a-favor-abrir]').click()
+    await flush()
+    host.querySelector('[data-deposito-a-favor-si]').click()
+    await nextTick()
+    expect(text('[data-deposito-decidido]')).toBe(
+      'Queda a favor de Carlos Praga',
+    )
+    app.unmount()
+    host.remove()
+    // another customer picked in the search: the title the box shows
+    mountCard(DEPOSITO)
+    await flush()
+    host.querySelector('[data-deposito-a-favor-abrir]').click()
+    await vi.waitFor(() =>
+      expect(host.querySelector('[data-test-customer-link]')).not.toBeNull(),
+    )
+    const link = host.querySelector('[data-test-customer-link]')
+    link.value = 'CUST-00047'
+    link.dispatchEvent(new Event('change'))
+    // the box shows the title once doco answers; the card takes the same one
+    await vi.waitFor(() =>
+      expect(state.call).toHaveBeenCalledWith(
+        'doco.docoutils.assistant.record_fields.title',
+        { doctype: 'Customer', name: 'CUST-00047' },
+      ),
+    )
+    await flush()
+    host.querySelector('[data-deposito-a-favor-si]').click()
+    await nextTick()
+    expect(text('[data-deposito-decidido]')).toBe(
+      'Queda a favor de Lupita Ochoa',
+    )
+  })
+
   it('«Deshacer $X» says «Deshaciendo» until the books answer', async () => {
     let answer
     state.call.mockImplementation(() => new Promise((r) => (answer = r)))
@@ -973,6 +1019,44 @@ describe('the review cards', () => {
       await flush()
       expect(line()).toMatch(/^Deshecho por Tere/)
       expect(button()).toBeNull()
+      expect(host.querySelector('[role="alert"]')).toBeNull()
+    })
+
+    it('a refused undo’s reason does not outlive the sheet closing and opening again', async () => {
+      serve({
+        deshacer: () =>
+          Promise.reject(
+            Object.assign(new Error('PermissionError'), {
+              exc_type: 'PermissionError',
+              messages: ['Ya pasaron 7 días.'],
+            }),
+          ),
+      })
+      const open = ref(true)
+      host = document.createElement('div')
+      document.body.appendChild(host)
+      app = createApp({
+        render: () =>
+          h(DepositosReglasSheet, { open: open.value, company: 'Tienda' }),
+      })
+      app.mount(host)
+      await flush()
+      const button = () =>
+        host.querySelector(`[data-revision-deshacer="${ROW.name}"]`)
+      button().click()
+      await flush()
+      button().click()
+      await flush()
+      await flush()
+      expect(host.querySelector('[role="alert"]').textContent).toContain(
+        '7 días',
+      )
+      open.value = false
+      await flush()
+      open.value = true
+      await flush()
+      expect(calls('.ajustes_depositos')).toBe(2)
+      expect(button().textContent).toBe('Deshacer')
       expect(host.querySelector('[role="alert"]')).toBeNull()
     })
   })

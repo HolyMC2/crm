@@ -106,6 +106,7 @@
     <!-- The receipt. -->
     <form
       v-else
+      ref="formEl"
       class="space-y-4 pb-2"
       data-revisar-form
       @submit.prevent="submit()"
@@ -386,10 +387,11 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { Button, toast } from 'frappe-ui'
 import { BottomSheet, Segmented } from '@/components/ui'
 import { prepareImage } from '@/components/ui/imageFiles'
+import { scrollParent } from '@/utils/scrollWithin'
 import { errorText, money } from '@/components/bancos/bancos'
 import { booksSaidNo } from '@/components/dinero/porExplicar'
 import {
@@ -425,6 +427,7 @@ const bancosVisibles = computed(() =>
 )
 
 const fileInput = ref(null)
+const formEl = ref(null)
 const form = reactive(blank())
 const photo = reactive({ preview: '', data: '', filename: '' })
 const avisos = ref([])
@@ -606,7 +609,7 @@ function buscando(datos) {
 
 // The sheet answers at the tap with the check searching; the server checks the
 // form, keeps the check and asks Banxico after it answers. A refusal brings the
-// form back as typed, the reason in the foot; with no answer the page reads its
+// form back as typed and where it was, the reason in the foot; with no answer the page reads its
 // list again, and «Revisar» once more answers the same check.
 async function submit() {
   touched.value = true
@@ -625,6 +628,8 @@ async function submit() {
         : { clave_rastreo: form.clave_rastreo }),
   }
   const mine = ++vuelta
+  // where the worker was in the form, for a refusal to bring them back there
+  const lugar = scrollParent(formEl.value)?.scrollTop || 0
   stop()
   now.value = Date.now()
   check.value = buscando(datos)
@@ -641,11 +646,21 @@ async function submit() {
     follow()
   } catch (e) {
     const reason = errorText(e)
-    if (!booksSaidNo(e)) emit('revisada', null)
-    if (mine !== vuelta) return toast.error(reason)
+    const said = booksSaidNo(e)
+    if (!said) emit('revisada', null)
+    // the sheet moved on: a lost answer names which transfer it was
+    if (mine !== vuelta)
+      return toast.error(
+        said
+          ? reason
+          : `No se pudo revisar la transferencia de ${money(datos.monto)}. ${reason}`,
+      )
     stop()
     check.value = null
     problem.value = reason
+    await nextTick()
+    const box = scrollParent(formEl.value)
+    if (box) box.scrollTop = lugar
   }
 }
 

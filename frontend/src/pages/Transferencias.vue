@@ -660,6 +660,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
   clearTimeout(timer)
   clearTimeout(searchTimer)
+  // no deposits read after the page left
+  depositWrites.reset()
   window.removeEventListener('pointerdown', wakeRefresh)
   window.removeEventListener('keydown', wakeRefresh)
   document.removeEventListener('visibilitychange', onVisible)

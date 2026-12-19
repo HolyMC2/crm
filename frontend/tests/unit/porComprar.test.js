@@ -5052,6 +5052,41 @@ describe('transferencias', () => {
       expect(state3.toasts).toEqual([PAGADA])
     })
 
+    it('a lost answer for a check the sheet already left names the transfer in its toast', async () => {
+      let lose
+      state3.toasts.length = 0
+      state3.call.mockImplementation(() => new Promise((_, no) => (lose = no)))
+      await typeAndSend()
+      host.querySelector('[data-revisar-otra]').click()
+      await flush()
+      lose(new TypeError('Failed to fetch'))
+      await flush()
+      expect(state3.toasts).toEqual([
+        'No se pudo revisar la transferencia de $500.00. Revisa tu conexión e inténtalo de nuevo.',
+      ])
+    })
+
+    it('a refusal brings the worker back to where they were in the form', async () => {
+      // the sheet's body scrolls: the receipt's key sits below the fold
+      host.style.overflowY = 'auto'
+      Object.defineProperty(host, 'scrollHeight', { value: 1400 })
+      Object.defineProperty(host, 'clientHeight', { value: 600 })
+      host.scrollTop = 520
+      let refuse
+      state3.call.mockImplementation(
+        () => new Promise((_, no) => (refuse = no)),
+      )
+      await typeAndSend()
+      // the short check took the body back to its top
+      host.scrollTop = 0
+      refuse(refusal('Esa clave de rastreo ya está en TRF-9.'))
+      await flush()
+      expect(host.querySelector('[data-revisar-clave]').value).toBe(
+        'mban01002611170099',
+      )
+      expect(host.scrollTop).toBe(520)
+    })
+
     it('a transfer between two accounts of the same bank waits for the bank, no key asked', async () => {
       app = createApp({
         render: () =>
@@ -5276,6 +5311,55 @@ describe('transferencias', () => {
         'ya se decidió',
       )
       expect(third.querySelector('[data-deposito-no-es]')).not.toBeNull()
+    })
+
+    it('a page left before the read after a run reads no deposits', async () => {
+      state3.query = { ver: 'depositos' }
+      const deposito = {
+        name: 'DEP-2026-00001',
+        estado: 'Por revisar',
+        monto: 100,
+        moneda: 'MXN',
+        fecha: '2026-12-18',
+        banco: 'BBVA Débito',
+        cliente: { customer: '', nombre: '' },
+        candidatos: [],
+        puede_decidir: true,
+      }
+      let answer
+      state3.call.mockImplementation((method) => {
+        if (method.endsWith('transferencias.inicio'))
+          return Promise.resolve(SETUP)
+        if (method.endsWith('transferencias.lista'))
+          return Promise.resolve({ filas: [], resumen: {}, ve_todas: true })
+        if (method.endsWith('depositos.api.lista'))
+          return Promise.resolve({ filas: [deposito], por_revisar: 1 })
+        if (method.endsWith('depositos.api.no_es'))
+          return new Promise((r) => (answer = r))
+        return Promise.reject(new Error(method))
+      })
+      app = createApp({ render: () => h(Transferencias) })
+      app.mount(host)
+      await vi.waitFor(() =>
+        expect(host.querySelector('[data-deposito-no-es]')).not.toBeNull(),
+      )
+      const reads = () =>
+        state3.call.mock.calls.filter(([m]) =>
+          m.endsWith('depositos.api.lista'),
+        ).length
+      const before = reads()
+      host.querySelector('[data-deposito-no-es]').click()
+      await vi.waitFor(() => expect(answer).toBeTypeOf('function'))
+      answer({
+        ...deposito,
+        estado: 'No es de un cliente',
+        puede_decidir: false,
+      })
+      await flush()
+      app.unmount()
+      app = null
+      await new Promise((r) => setTimeout(r, 30))
+      expect(reads()).toBe(before)
     })
   })
 

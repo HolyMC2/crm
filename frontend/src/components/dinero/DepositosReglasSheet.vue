@@ -217,6 +217,8 @@ function rolOpciones(f) {
 
 async function load() {
   problema.value = ''
+  // the rows read again carry no old reasons
+  for (const name of Object.keys(fallos)) delete fallos[name]
   try {
     ajustes.value = await depositosApi('ajustes_depositos', {
       company: props.company || undefined,

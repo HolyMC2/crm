@@ -222,6 +222,25 @@ const estado = computed(() => estadoDe(props.deposito?.estado))
 const amount = computed(() =>
   formatMoney(props.deposito?.monto, props.deposito?.moneda || undefined),
 )
+// The name the line says for a balance in favour: the deposit's own customer
+// has it already; another one takes the title the search box shows, from the
+// same cache, so nothing more is asked.
+const clienteNombre = ref('')
+watch(
+  cliente,
+  async (value) => {
+    const suyo = props.deposito?.cliente
+    if (!value || value === suyo?.customer) {
+      clienteNombre.value = suyo?.nombre || ''
+      return
+    }
+    clienteNombre.value = ''
+    const { loadLinkTitle } = await import('@/components/ajustes/ajustes')
+    const title = await loadLinkTitle('Customer', value)
+    if (cliente.value === value) clienteNombre.value = title
+  },
+  { immediate: true },
+)
 const quien = computed(
   () =>
     props.deposito?.cliente?.nombre ||
@@ -284,7 +303,7 @@ async function aplicar(saldoAFavor) {
   const texto = eleccionTexto({
     como: args.como,
     titulo: c?.titulo,
-    cliente: cliente.value,
+    cliente: clienteNombre.value || cliente.value,
   })
   const next = await run('aplicar', args, { chip: 'Guardando', texto })
   if (next?.comprobante && args.como === 'comprobante')
