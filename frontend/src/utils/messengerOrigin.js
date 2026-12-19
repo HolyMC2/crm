@@ -156,69 +156,18 @@ export function windowNotice(win, now = Date.now()) {
   }
 }
 
-const VIA_SHORT = {
-  crm: 'CRM',
-  bot: 'Bot',
-  meta: 'Meta',
-  phone: 'Celular',
-}
-
-function answeredTitle(row) {
-  if (row.last_sent_via === 'meta')
-    return tr(
-      'La última respuesta salió desde Business Suite o la app de Messenger.',
-    )
-  if (row.last_sent_via === 'phone')
-    return tr(
-      'La última respuesta salió desde WhatsApp Business en el celular.',
-    )
-  return row.last_sent_by
-    ? tr('Respondió {0}', [row.last_sent_by])
-    : tr('La última palabra fue nuestra.')
-}
-
-/** The chip of a «Sin asignar» row (Messenger or WhatsApp): answered (and from where) or how long the customer has waited and how much of the 24 h is left. */
+/** The one chip of a «Sin asignar» row: the customer still waits inside the free 24 h window, «Quedan 3 h». Null otherwise: a state every row shares says nothing. */
 export function orphanChip(row, now = Date.now()) {
   const channel = row?.last_channel
   if (
     !row ||
     !['messenger', 'whatsapp'].includes(channel) ||
-    !row.last_direction
+    row.last_direction !== 'in'
   )
     return null
-  if (row.last_direction === 'out') {
-    const via = VIA_SHORT[row.last_sent_via]
-    return {
-      tone: 'green',
-      text: via ? tr('Respondido · {0}', [via]) : tr('Respondido'),
-      title: answeredTitle(row),
-    }
-  }
-  const since = tsMs(row.waiting_since)
-  if (Number.isNaN(since)) return null
   const win = windowFromServer(row.reply_window, now, channel)
-  const closed = win.state !== 'open'
-  const left = win.state === 'open' ? win.closesAt - now : 0
-  return {
-    tone: closed ? 'red' : left < SOON_MS ? 'amber' : 'gray',
-    text: closed
-      ? tr('Sin respuesta · {0}', [span((now - since) / 1000)])
-      : tr('Esperando {0} · quedan {1}', [
-          span((now - since) / 1000),
-          span(left / 1000),
-        ]),
-    title: closed
-      ? channel === 'whatsapp'
-        ? tr(
-            'Nadie le respondió y ya pasaron 24 h: WhatsApp solo deja enviarle una plantilla aprobada.',
-          )
-        : tr(
-            'Nadie le respondió y ya pasaron las 24 h que Meta da para contestar.',
-          )
-      : tr(
-          'Nadie le ha respondido. Se puede contestar libremente 24 h después de su último mensaje.',
-        ),
-  }
+  if (win.state !== 'open') return null
+  return { text: tr('Quedan {0}', [span((win.closesAt - now) / 1000)]) }
 }
 
 export const ORIGIN_CHIP_CLASS = {

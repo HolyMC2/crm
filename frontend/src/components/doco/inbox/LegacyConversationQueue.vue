@@ -67,24 +67,20 @@
           </button>
         </div>
         <!-- «Por responder»: everyone's conversations, or only mine (deal/lead owner) -->
-        <div v-if="replying" class="mt-2 flex items-center gap-1.5">
+        <div v-if="replying" class="flex items-center gap-2">
           <button
-            class="press inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold"
-            :class="
-              replyMine
-                ? 'bg-surface-green-2 text-ink-green-8'
-                : 'bg-surface-gray-2 text-ink-gray-6 hover:bg-surface-gray-3'
-            "
-            :aria-pressed="replyMine"
+            type="button"
+            :class="chipClass(replyMine)"
+            :aria-pressed="String(replyMine)"
             data-testid="reply-mine"
             @click="setReplyMine(!replyMine)"
           >
             {{ __('Mine') }}
-            <span v-if="replyQueue.data" class="text-[10px] opacity-70">{{
+            <span v-if="replyQueue.data" class="tabular-nums font-normal">{{
               replyQueue.data.mine
             }}</span>
           </button>
-          <span class="text-[11px] text-ink-gray-5">{{
+          <span class="text-[12px] text-ink-gray-5">{{
             __('Most overdue first')
           }}</span>
         </div>
@@ -115,95 +111,92 @@
         @update:model-value="(tag) => setQueueTag(tag || queueTag)"
       />
     </SearchPanel>
-    <div v-else class="flex-none px-3.5 pb-2.5 pt-3.5">
-      <!-- Phone: the shell bar already names the page; message search, sound,
-           push and the unattended count live behind ⋯ and «Nuevo trato» is the
-           FAB (Shell S4, inbox #3–#6). -->
-      <div class="mb-3 flex items-center justify-between">
-        <div class="text-[15px] font-bold text-ink-gray-9">
-          {{ __('Mi bandeja') }}
-        </div>
-        <div class="flex items-center gap-2">
-          <button
-            class="flex size-11 items-center justify-center text-ink-gray-5 hover:text-ink-gray-9 sm:size-auto"
-            :title="__('Buscar mensajes')"
-            :aria-label="__('Buscar mensajes')"
-            @click="showGlobalSearch = true"
-          >
-            <LucideSearch class="h-4 w-4" />
-          </button>
-          <button
-            class="flex size-11 items-center justify-center sm:size-auto"
-            :class="soundEnabled ? 'text-ink-green-7' : 'text-ink-gray-5'"
-            :title="
-              soundEnabled
-                ? __('Sonido de notificación activado')
-                : __('Activar sonido de notificación')
-            "
-            :aria-label="__('Sonido de notificación')"
-            :aria-pressed="soundEnabled"
-            @click="toggleSound"
-          >
-            <LucideVolume2 v-if="soundEnabled" class="h-4 w-4" />
-            <LucideVolumeX v-else class="h-4 w-4" />
-          </button>
-          <!-- Web Push toggle (spec 1.1) — was mobile-sidebar-only; desktop operators
-               couldn't subscribe at all. Hidden when unsupported/unconfigured. -->
-          <button
-            v-if="!['unsupported', 'unconfigured'].includes(pushState)"
-            class="flex size-11 items-center justify-center sm:size-auto"
-            :class="pushState === 'on' ? 'text-ink-green-7' : 'text-ink-gray-5'"
-            :disabled="pushBusy || pushState === 'denied'"
-            :title="
-              pushState === 'denied'
-                ? __('Notificaciones bloqueadas en el navegador')
-                : pushState === 'on'
-                  ? __('Notificaciones push activadas')
-                  : __('Activar notificaciones push')
-            "
-            :aria-label="__('Notificaciones push')"
-            :aria-pressed="pushState === 'on'"
-            @click="togglePush"
-          >
-            <LucideBellRing v-if="pushState === 'on'" class="h-4 w-4" />
-            <LucideBellOff v-else class="h-4 w-4" />
-          </button>
-          <span
-            class="rounded-full px-2 py-0.5 text-[11px] font-semibold"
-            :class="
-              unattendedTotal
-                ? 'text-ink-amber-9 bg-surface-amber-2'
-                : 'text-ink-green-8 bg-surface-green-2'
-            "
-            :title="
-              __(
-                'Cosas sin atender (sin asignar + vencidos + comentarios nuevos)',
-              )
-            "
-            :aria-label="__('Cosas sin atender') + ': ' + unattendedTotal"
-          >
-            {{ unattendedTotal }}
-          </span>
-          <button
-            class="min-h-11 rounded-6 px-2.5 py-1 text-[12px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] sm:min-h-0"
-            :aria-label="__('New Deal')"
-            @click="newDeal"
-          >
-            + {{ __('Trato') }}
-          </button>
-          <button
-            v-if="!isMobile"
-            class="text-[13px] text-ink-gray-5 hover:text-ink-gray-9"
-            :aria-label="__('Ocultar bandeja')"
-            :title="__('Ocultar bandeja')"
-            @click="queueCollapsed = true"
-          >
-            ⟨
-          </button>
-        </div>
+    <div v-else class="flex-none px-3.5 pb-2.5">
+      <!-- One 48 px row: message search, sound and push, the unattended
+           count, the one filled «Nuevo trato» and the fold. The shell's bar
+           already names the page. -->
+      <div class="flex h-12 items-center gap-0.5">
+        <button
+          type="button"
+          class="press flex size-8 flex-none items-center justify-center rounded-full text-ink-gray-6"
+          :title="__('Buscar mensajes')"
+          :aria-label="__('Buscar mensajes')"
+          @click="showGlobalSearch = true"
+        >
+          <LucideSearch class="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          class="press flex size-8 flex-none items-center justify-center rounded-full"
+          :class="soundEnabled ? 'text-ink-green-7' : 'text-ink-gray-6'"
+          :title="
+            soundEnabled
+              ? __('Sonido de notificación activado')
+              : __('Activar sonido de notificación')
+          "
+          :aria-label="__('Sonido de notificación')"
+          :aria-pressed="String(soundEnabled)"
+          @click="toggleSound"
+        >
+          <LucideVolume2 v-if="soundEnabled" class="h-4 w-4" />
+          <LucideVolumeX v-else class="h-4 w-4" />
+        </button>
+        <!-- Web Push for this browser; hidden where it can't work -->
+        <button
+          v-if="!['unsupported', 'unconfigured'].includes(pushState)"
+          type="button"
+          class="press flex size-8 flex-none items-center justify-center rounded-full"
+          :class="pushState === 'on' ? 'text-ink-green-7' : 'text-ink-gray-6'"
+          :disabled="pushBusy || pushState === 'denied'"
+          :title="
+            pushState === 'denied'
+              ? __('Notificaciones bloqueadas en el navegador')
+              : pushState === 'on'
+                ? __('Notificaciones push activadas')
+                : __('Activar notificaciones push')
+          "
+          :aria-label="__('Notificaciones push')"
+          :aria-pressed="String(pushState === 'on')"
+          @click="togglePush"
+        >
+          <LucideBellRing v-if="pushState === 'on'" class="h-4 w-4" />
+          <LucideBellOff v-else class="h-4 w-4" />
+        </button>
+        <span
+          class="ml-1 flex-none rounded-full px-2 py-0.5 text-[12px] font-semibold tabular-nums"
+          :class="
+            unattendedTotal
+              ? 'text-ink-amber-9 bg-surface-amber-2'
+              : 'text-ink-green-8 bg-surface-green-2'
+          "
+          :title="
+            __(
+              'Cosas sin atender (sin asignar + vencidos + comentarios nuevos)',
+            )
+          "
+          :aria-label="__('Cosas sin atender') + ': ' + unattendedTotal"
+        >
+          {{ unattendedTotal }}
+        </span>
+        <Button
+          variant="solid"
+          size="md"
+          class="ml-auto"
+          :label="__('Nuevo trato')"
+          @click="newDeal"
+        />
+        <button
+          type="button"
+          class="press flex size-8 flex-none items-center justify-center rounded-full text-[13px] text-ink-gray-6"
+          :aria-label="__('Ocultar bandeja')"
+          :title="__('Ocultar bandeja')"
+          @click="queueCollapsed = true"
+        >
+          ⟨
+        </button>
       </div>
       <!-- one row for the in-list search and «Filtros» -->
-      <div class="mb-3 flex items-center gap-1">
+      <div class="mb-1 flex items-center gap-1">
         <div
           class="flex min-w-0 flex-1 items-center gap-2 rounded-[9px] border border-outline-gray-2 px-2.5 py-[7px] focus-within:border-outline-gray-4 focus-within:ring-1 focus-within:ring-outline-gray-3"
         >
@@ -233,53 +226,30 @@
              and Por aprobar are separate surfaces with their own queries. -->
         <QueueFilters v-if="filterableTab" />
       </div>
-      <!-- omnichannel tabs (Meta-style): Todos | WhatsApp | Messenger | Comentarios | …
-           They wrap and never scroll sideways (Marco, 2026-10-21). -->
-      <div class="flex flex-wrap gap-1.5">
-        <button
-          v-for="t in inboxTabs"
-          :key="t.id"
-          class="inline-flex flex-none items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold"
-          :class="
-            inboxTab === t.id
-              ? 'bg-surface-green-2 text-ink-green-8'
-              : 'bg-surface-gray-2 text-ink-gray-6 hover:bg-surface-gray-3'
-          "
-          :aria-pressed="inboxTab === t.id"
-          :title="t.title || undefined"
-          :data-testid="`inbox-tab-${t.id}`"
-          @click="setInboxTab(t.id)"
-        >
-          <span
-            v-if="t.dot"
-            class="h-1.5 w-1.5 rounded-full"
-            :style="`background:${t.dot}`"
-          />
-          {{ t.label }}
-          <span v-if="t.count != null" class="text-[10px] opacity-70">{{
-            t.count
-          }}</span>
-        </button>
-      </div>
+      <!-- the channels and views as the kit's filter chips, «Todos» first;
+           with a mouse the row wraps, so every chip stays in reach -->
+      <FilterChips
+        class="-mx-4"
+        :label="__('Mostrar')"
+        :chips="tabChips"
+        :model-value="inboxTab === 'all' ? '' : inboxTab"
+        @update:model-value="(tab) => setInboxTab(tab || 'all')"
+      />
       <!-- «Por responder»: everyone's conversations, or only mine (deal/lead owner) -->
-      <div v-if="replying" class="mt-2 flex items-center gap-1.5">
+      <div v-if="replying" class="flex items-center gap-2">
         <button
-          class="press inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold"
-          :class="
-            replyMine
-              ? 'bg-surface-green-2 text-ink-green-8'
-              : 'bg-surface-gray-2 text-ink-gray-6 hover:bg-surface-gray-3'
-          "
-          :aria-pressed="replyMine"
+          type="button"
+          :class="chipClass(replyMine)"
+          :aria-pressed="String(replyMine)"
           data-testid="reply-mine"
           @click="setReplyMine(!replyMine)"
         >
           {{ __('Mine') }}
-          <span v-if="replyQueue.data" class="text-[10px] opacity-70">{{
+          <span v-if="replyQueue.data" class="tabular-nums font-normal">{{
             replyQueue.data.mine
           }}</span>
         </button>
-        <span class="text-[11px] text-ink-gray-5">{{
+        <span class="text-[12px] text-ink-gray-5">{{
           __('Most overdue first')
         }}</span>
       </div>
@@ -335,42 +305,37 @@
           :style="!ptrRefreshing ? `transform:rotate(${ptrY * 2.4}deg)` : ''"
         />
       </div>
-      <!-- "Sin asignar": inbound WhatsApp from numbers with no Lead/Deal. Pinned
-        above the deals so an unknown customer never goes unseen; clicking opens
-        the orphan thread + Crear Lead/Trato. -->
-      <div v-if="shownUnassigned.length" class="mb-1.5">
-        <div
-          class="flex items-center gap-1.5 px-1.5 pb-1 pt-1.5 text-[10px] font-bold uppercase tracking-wide text-ink-amber-9"
-        >
-          ⚠ {{ __('Sin asignar') }}
-          <span
-            class="rounded-full bg-surface-amber-1 px-1.5 text-[10px] text-ink-amber-9"
-            >{{ shownUnassigned.length }}</span
-          >
-        </div>
-        <button
+      <!-- The groups above the conversations. With two or more, each starts
+           folded to its header row so the conversations with known customers
+           show first; Sin asignar and Comentarios remember what the person
+           opened on this device (utils/inboxGroups), Limpiados and Archivados
+           read their rows when opened. -->
+      <!-- «Sin asignar»: inbound messages from numbers with no Lead or Deal;
+           a row opens the chat with «Capturar y convertir». -->
+      <QueueGroup
+        v-if="shownUnassigned.length"
+        id="sin-asignar"
+        :label="__('Sin asignar')"
+        :count="shownUnassigned.length"
+        :open="groupIsOpen('unassigned')"
+        :warm="unassignedWarm"
+        @toggle="toggleGroup('unassigned')"
+      >
+        <QueueRow
           v-for="u in shownUnassigned"
           :key="orphanKey(u)"
           data-key-row
           role="option"
-          :aria-selected="
-            activeUnassigned ===
-            (u.last_channel === 'messenger' ? u.psid : u.phone)
-          "
+          :aria-selected="String(orphanSelected(u))"
           :tabindex="rovingKey === orphanKey(u) ? 0 : -1"
-          class="mb-1 block w-full rounded-[11px] p-[11px] text-left hover:bg-surface-gray-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-amber-4"
-          :class="
-            activeUnassigned ===
-            (u.last_channel === 'messenger' ? u.psid : u.phone)
-              ? 'bg-surface-amber-1'
-              : ''
+          :title="orphanTitle(u)"
+          :subtitle="orphanSubtitle(u)"
+          :meta="timeAgo(u.last_message_ts)"
+          :name="u.contact_name || ''"
+          :icon="
+            u.last_channel === 'messenger' ? 'lucide-user' : 'lucide-phone'
           "
-          :style="
-            activeUnassigned ===
-            (u.last_channel === 'messenger' ? u.psid : u.phone)
-              ? 'border-left:3px solid #f59e0b'
-              : 'border-left:3px solid #f59e0b66'
-          "
+          :selected="orphanSelected(u)"
           @click="
             selectUnassigned(
               u.last_channel === 'messenger' ? u.psid : u.phone,
@@ -378,306 +343,131 @@
             )
           "
         >
-          <div class="mb-1 flex items-center gap-2">
-            <span
-              class="flex h-[30px] w-[30px] flex-none items-center justify-center rounded-full bg-surface-amber-1 text-ink-amber-9"
-            >
-              <LucideMessageCircleQuestion class="h-4 w-4" />
-            </span>
-            <div class="min-w-0 flex-1">
-              <div class="flex min-w-0 items-center gap-1.5">
-                <span
-                  class="truncate text-[13px] font-semibold text-ink-gray-9"
-                  >{{
-                    u.contact_name ||
-                    (u.last_channel === 'messenger'
-                      ? __('Messenger') + ' ' + (u.psid || '').slice(-6)
-                      : formatPhone(u.phone))
-                  }}</span
-                >
-                <!-- registered with «+ Cliente», still no Lead/Deal: stays here
-                     until archived (notes and follow-ups live on the contact) -->
-                <span
-                  v-if="u.registered"
-                  class="flex-none rounded-4 px-1.5 py-0.5 text-[9.5px] font-semibold"
-                  style="color: #5b21b6; background: #ede9fe"
-                  >{{ __('Contacto') }}</span
-                >
-              </div>
-              <div class="truncate text-[11px] text-ink-gray-5">
-                {{
-                  u.last_channel === 'messenger'
-                    ? __('Messenger')
-                    : formatPhone(u.phone)
-                }}
-              </div>
-            </div>
-            <div
-              class="flex-none text-right text-[10px] font-semibold text-ink-gray-4"
-            >
-              {{ timeAgo(u.last_message_ts) }}
-            </div>
-          </div>
-          <div class="flex items-center gap-1.5 text-[11.5px] text-ink-gray-6">
-            <span
-              v-if="u.last_message"
-              class="size-1.5 flex-none rounded-full"
-              :style="`background: ${u.last_channel === 'messenger' ? '#0084ff' : '#25d366'}`"
-              :title="chName(u.last_channel || 'whatsapp')"
-            /><span v-if="u.last_message" class="sr-only">{{
-              chName(u.last_channel || 'whatsapp')
-            }}</span>
-            <span v-if="u.last_message" class="truncate"
-              >{{ u.last_direction === 'out' ? '↪ ' : ''
-              }}{{ lastMessageText(u.last_message) }}</span
-            >
-            <span
-              v-if="u.count > 1"
-              class="flex-none text-[10px] text-ink-gray-4"
-              >· {{ u.count }}</span
-            >
-          </div>
-          <!-- Messenger: answered (and from where: CRM, bot or Meta's apps) or how
-               long the customer has waited and how much of Meta's 24 h is left.
-               Meta's automatic greeting is not an answer (utils/messengerOrigin). -->
-          <div v-if="orphanChip(u)" class="mt-1 flex">
-            <span
-              class="rounded-4 px-1.5 py-px text-[11px] font-semibold"
-              :class="ORIGIN_CHIP_CLASS[orphanChip(u).tone]"
-              :title="orphanChip(u).title"
+          <!-- registered with «+ Cliente», still no Lead/Deal: stays here
+               until archived (notes and follow-ups live on the contact) -->
+          <template v-if="u.registered" #badge>
+            <StatusChip
+              :label="__('Contacto')"
+              tone="neutral"
+              class="flex-none"
+            />
+          </template>
+          <!-- the customer still waits inside the free 24 h window -->
+          <template v-if="orphanChip(u)" #chip>
+            <StatusChip
+              :label="orphanChip(u).text"
+              tone="warning"
+              class="flex-none"
               data-testid="orphan-chip"
-              >{{ orphanChip(u).text }}</span
-            >
-          </div>
-        </button>
-        <div class="mx-1 mb-1 mt-0.5 border-b border-outline-gray-1" />
-      </div>
+            />
+          </template>
+        </QueueRow>
+      </QueueGroup>
 
       <!-- «Limpiados»: the ledger of conversations an operator marked handled with the
            × on the Responder chip. On a CLOSED deal that also takes it out of the queue,
            so this is where it went — with who cleared it and when. A «Sin asignar» chat
            the assistant cleared after a bare «ok» (`unassigned`) opens as that chat. -->
-      <div
-        v-if="
-          inboxTab !== 'comments' &&
-          inboxTab !== 'aprobar' &&
-          inboxTab !== 'snoozed' &&
-          !replying &&
-          !unstatusedHidden
-        "
-        class="mb-1.5"
-      >
-        <button
-          class="flex w-full items-center gap-1.5 rounded-5 px-1.5 py-1 text-[10px] font-bold uppercase tracking-wide text-ink-gray-5 hover:bg-surface-gray-2"
-          :aria-expanded="showCleared"
-          @click="toggleCleared"
-        >
-          <LucideCheckCheck class="h-3 w-3" />
-          {{ __('Limpiados') }}
-          <span
-            v-if="showCleared && (cleared.data || []).length"
-            class="rounded-full bg-surface-gray-3 px-1.5 text-ink-gray-6"
-            >{{ (cleared.data || []).length }}</span
-          >
-          <LucideChevronDown
-            class="ml-auto h-3.5 w-3.5 transition-transform"
-            :class="showCleared ? 'rotate-180' : ''"
-          />
-        </button>
-        <div v-if="showCleared" class="mt-0.5">
-          <div
-            v-if="cleared.loading && !(cleared.data || []).length"
-            class="px-2 py-3 text-center text-[11px] text-ink-gray-4"
-          >
-            {{ __('Cargando…') }}
-          </div>
-          <div
-            v-else-if="!(cleared.data || []).length"
-            class="px-2 py-3 text-center text-[11px] text-ink-gray-4"
-          >
-            {{ __('Nada limpiado todavía') }}
-          </div>
-          <button
-            v-for="c in cleared.data || []"
-            :key="'cleared:' + clearedKey(c)"
-            class="mb-1 block w-full rounded-[11px] p-[11px] text-left opacity-75 hover:bg-surface-gray-2 hover:opacity-100"
-            style="border-left: 3px solid #94a3b8"
-            @click="openCleared(c)"
-          >
-            <div class="flex items-center gap-2">
-              <span
-                class="flex h-[30px] w-[30px] flex-none items-center justify-center rounded-full bg-surface-gray-3 text-ink-gray-7"
-              >
-                <LucideCheckCheck class="h-3.5 w-3.5" />
-              </span>
-              <div class="min-w-0 flex-1">
-                <div class="truncate text-[13px] font-semibold text-ink-gray-8">
-                  {{
-                    c.contact_name ||
-                    (c.unassigned
-                      ? c.last_channel === 'messenger'
-                        ? __('Messenger') + ' ' + (c.psid || '').slice(-6)
-                        : formatPhone(c.phone)
-                      : formatPhone(c.mobile_no))
-                  }}
-                </div>
-                <div class="truncate text-[11px] text-ink-gray-5">
-                  {{
-                    c.unassigned
-                      ? __('Sin asignar')
-                      : recordStageLabel(c.status, c.ref_doctype) || '—'
-                  }}
-                  ·
-                  {{ __('por') }}
-                  {{ (c.cleared_by || '').split('@')[0] }}
-                </div>
-              </div>
-              <div
-                class="flex-none text-right text-[10px] font-semibold text-ink-gray-4"
-              >
-                {{ timeAgo(c.cleared_at) }}
-              </div>
-            </div>
-          </button>
-        </div>
-        <div class="mx-1 mb-1 mt-0.5 border-b border-outline-gray-1" />
-      </div>
-
-      <!-- "Archivados": orphans the operator closed-but-kept (no lead/deal worth opening).
-        Discreet collapsed toggle; loaded on demand. The thread stays reachable + replyable
-        and a NEWER inbound auto-resurfaces it back into "Sin asignar". -->
-      <!-- orphans carry no deal/lead/repair status, so a record filter must hide them —
-           otherwise "Completado" still shows a wall of Sin-asignar numbers -->
-      <div
-        v-if="
-          inboxTab !== 'comments' &&
-          inboxTab !== 'aprobar' &&
-          inboxTab !== 'snoozed' &&
-          !replying &&
-          !unstatusedHidden
-        "
-        class="mb-1.5"
-      >
-        <button
-          class="flex w-full items-center gap-1.5 rounded-5 px-1.5 py-1 text-[10px] font-bold uppercase tracking-wide text-ink-gray-5 hover:bg-surface-gray-2"
-          :aria-expanded="showArchived"
-          @click="toggleArchived"
-        >
-          <LucideArchive class="h-3 w-3" />
-          {{ __('Archivados') }}
-          <span
-            v-if="showArchived && visibleArchived.length"
-            class="rounded-full bg-surface-gray-3 px-1.5 text-ink-gray-6"
-            >{{ visibleArchived.length }}</span
-          >
-          <LucideChevronDown
-            class="ml-auto h-3.5 w-3.5 transition-transform"
-            :class="showArchived ? 'rotate-180' : ''"
-          />
-        </button>
-        <div v-if="showArchived" class="mt-0.5">
-          <div
-            v-if="archived.loading && !visibleArchived.length"
-            class="px-2 py-3 text-center text-[11px] text-ink-gray-4"
-          >
-            {{ __('Cargando…') }}
-          </div>
-          <div
-            v-else-if="!visibleArchived.length"
-            class="px-2 py-3 text-center text-[11px] text-ink-gray-4"
-          >
-            {{ __('Nada archivado') }}
-          </div>
-          <button
-            v-for="u in visibleArchived"
-            :key="'arch:' + orphanKey(u)"
-            class="mb-1 block w-full rounded-[11px] p-[11px] text-left opacity-75 hover:bg-surface-gray-2 hover:opacity-100"
-            :class="
-              activeUnassigned ===
-              (u.last_channel === 'messenger' ? u.psid : u.phone)
-                ? 'bg-surface-gray-2 opacity-100'
-                : ''
-            "
-            style="border-left: 3px solid #cbd5e1"
-            @click="
-              selectUnassigned(
-                u.last_channel === 'messenger' ? u.psid : u.phone,
-                u.last_channel,
-                true,
-              )
-            "
-          >
-            <div class="mb-1 flex items-center gap-2">
-              <span
-                class="flex h-[30px] w-[30px] flex-none items-center justify-center rounded-full bg-surface-gray-3 text-ink-gray-7"
-              >
-                <LucideArchive class="h-3.5 w-3.5" />
-              </span>
-              <div class="min-w-0 flex-1">
-                <div class="truncate text-[13px] font-semibold text-ink-gray-8">
-                  {{
-                    u.contact_name ||
-                    (u.last_channel === 'messenger'
-                      ? __('Messenger') + ' ' + (u.psid || '').slice(-6)
-                      : formatPhone(u.phone))
-                  }}
-                </div>
-                <div class="truncate text-[11px] text-ink-gray-5">
-                  {{
-                    u.last_channel === 'messenger'
-                      ? __('Messenger')
-                      : formatPhone(u.phone)
-                  }}
-                </div>
-              </div>
-              <div
-                class="flex-none text-right text-[10px] font-semibold text-ink-gray-4"
-              >
-                {{ timeAgo(u.last_message_ts) }}
-              </div>
-            </div>
-            <div
-              class="flex items-center gap-1.5 text-[11.5px] text-ink-gray-6"
-            >
-              <span
-                v-if="u.last_message"
-                class="size-1.5 flex-none rounded-full"
-                :style="`background: ${u.last_channel === 'messenger' ? '#0084ff' : '#25d366'}`"
-                :title="chName(u.last_channel || 'whatsapp')"
-              /><span v-if="u.last_message" class="sr-only">{{
-                chName(u.last_channel || 'whatsapp')
-              }}</span>
-              <span v-if="u.last_message" class="truncate"
-                >{{ u.last_direction === 'out' ? '↪ ' : ''
-                }}{{ lastMessageText(u.last_message) }}</span
-              >
-            </div>
-          </button>
-        </div>
-        <div class="mx-1 mb-1 mt-0.5 border-b border-outline-gray-1" />
-      </div>
-
-      <!-- "Comentarios": comments on our Facebook posts. In the Comentarios TAB the
-        status chips (Nuevos/Respondidos/Todos) let you review answered ones too. -->
-      <!-- same reason as Sin asignar: a FB comment has no deal/lead/repair status, so
-           it must not survive a record filter on the Todos tab -->
-      <div
-        v-if="
-          inboxTab === 'comments' ||
-          (inboxTab === 'all' && commentGroups.length && !unstatusedHidden)
-        "
-        class="mb-1.5"
+      <QueueGroup
+        v-if="ledgersShown"
+        id="limpiados"
+        :label="__('Limpiados')"
+        :count="cleared.data ? cleared.data.length : null"
+        :open="showCleared"
+        @toggle="toggleCleared"
       >
         <div
-          class="flex items-center gap-1.5 px-1.5 pb-1 pt-1.5 text-[10px] font-bold uppercase tracking-wide text-ink-blue-9"
+          v-if="cleared.loading && !(cleared.data || []).length"
+          class="px-2 py-3 text-center text-[12px] text-ink-gray-5"
         >
-          <FacebookIcon aria-hidden="true" focusable="false" class="h-3 w-3" />
-          {{ __('Comentarios') }}
-          <span
-            class="rounded-full bg-surface-blue-1 px-1.5 text-[10px] text-ink-blue-9"
-            >{{ commentGroups.length }}</span
-          >
+          {{ __('Cargando…') }}
         </div>
+        <div
+          v-else-if="!(cleared.data || []).length"
+          class="px-2 py-3 text-center text-[12px] text-ink-gray-5"
+        >
+          {{ __('Nada limpiado todavía') }}
+        </div>
+        <QueueRow
+          v-for="c in cleared.data || []"
+          :key="'cleared:' + clearedKey(c)"
+          :title="
+            c.contact_name ||
+            (c.unassigned ? orphanTitle(c) : formatPhone(c.mobile_no))
+          "
+          :subtitle="
+            [
+              c.unassigned
+                ? __('Sin asignar')
+                : recordStageLabel(c.status, c.ref_doctype) || '—',
+              __('por') + ' ' + (c.cleared_by || '').split('@')[0],
+            ].join(' · ')
+          "
+          :meta="timeAgo(c.cleared_at)"
+          :name="c.contact_name || ''"
+          @click="openCleared(c)"
+        />
+      </QueueGroup>
+
+      <!-- «Archivados»: orphans the operator closed but kept (no lead or deal worth
+           opening), read on demand. The chat stays reachable and replyable, and a
+           newer inbound brings it back into «Sin asignar» by itself. Orphans carry
+           no deal, lead or repair status, so a record filter hides them. -->
+      <QueueGroup
+        v-if="ledgersShown"
+        id="archivados"
+        :label="__('Archivados')"
+        :count="archived.data ? visibleArchived.length : null"
+        :open="showArchived"
+        @toggle="toggleArchived"
+      >
+        <div
+          v-if="archived.loading && !visibleArchived.length"
+          class="px-2 py-3 text-center text-[12px] text-ink-gray-5"
+        >
+          {{ __('Cargando…') }}
+        </div>
+        <div
+          v-else-if="!visibleArchived.length"
+          class="px-2 py-3 text-center text-[12px] text-ink-gray-5"
+        >
+          {{ __('Nada archivado') }}
+        </div>
+        <QueueRow
+          v-for="u in visibleArchived"
+          :key="'arch:' + orphanKey(u)"
+          :title="orphanTitle(u)"
+          :subtitle="orphanSubtitle(u)"
+          :meta="timeAgo(u.last_message_ts)"
+          :name="u.contact_name || ''"
+          :icon="
+            u.last_channel === 'messenger' ? 'lucide-user' : 'lucide-phone'
+          "
+          :selected="orphanSelected(u)"
+          @click="
+            selectUnassigned(
+              u.last_channel === 'messenger' ? u.psid : u.phone,
+              u.last_channel,
+              true,
+            )
+          "
+        />
+      </QueueGroup>
+
+      <!-- «Comentarios»: comments on our Facebook posts, grouped by post. On Todos a
+           group like the others; on the Comentarios tab they are the list, with
+           the status chips (Nuevos/Respondidos/Todos) and their own search. A
+           comment has no deal, lead or repair status either, so a record filter
+           hides the group on Todos. -->
+      <QueueGroup
+        v-if="commentsShown"
+        id="comentarios"
+        :fold="inboxTab !== 'comments'"
+        :label="__('Comentarios')"
+        :count="commentGroups.length"
+        :open="groupIsOpen('comments')"
+        @toggle="toggleGroup('comments')"
+      >
         <!-- status sub-filter — answered comments stay reviewable, never lost -->
         <div v-if="inboxTab === 'comments'" class="mb-1.5 flex gap-1.5 px-1.5">
           <button
@@ -810,8 +600,7 @@
             >
           </div>
         </button>
-        <div class="mx-1 mb-1 mt-0.5 border-b border-outline-gray-1" />
-      </div>
+      </QueueGroup>
 
       <!-- "Por aprobar": review-gated auto-acuses (#22) swap the whole list for the
         approval panel — nothing here has been sent to a customer yet. -->
@@ -903,7 +692,7 @@
             :class="[
               activeDeal === r.name &&
               activeDealDoctype === (r.ref_doctype || 'CRM Deal')
-                ? 'bg-surface-green-2'
+                ? 'bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
                 : r.mine_to_reply
                   ? 'bg-surface-amber-1'
                   : '',
@@ -912,7 +701,7 @@
             :style="
               (activeDeal === r.name &&
               activeDealDoctype === (r.ref_doctype || 'CRM Deal')
-                ? 'border-left:3px solid var(--muelle-accent);'
+                ? 'border-left:3px solid transparent;'
                 : r.mine_to_reply
                   ? 'border-left:3px solid #f59e0b;'
                   : 'border-left:3px solid transparent;') + rowSwipeStyle(r)
@@ -1150,13 +939,12 @@ import LucideEllipsisVertical from '~icons/lucide/ellipsis-vertical'
 import BottomSheet from '@/components/ui/BottomSheet.vue'
 import Fab from '@/components/ui/Fab.vue'
 import ListRow from '@/components/ui/ListRow.vue'
+import Button from '@/components/ui/Button.vue'
+import FilterChips from '@/components/ui/FilterChips.vue'
+import StatusChip from '@/components/ui/StatusChip.vue'
 import LucideX from '~icons/lucide/x'
-import LucideMessageCircleQuestion from '~icons/lucide/message-circle-question'
 import FacebookIcon from '@/components/Icons/FacebookIcon.vue'
 import InstagramIcon from '@/components/Icons/InstagramIcon.vue'
-import LucideArchive from '~icons/lucide/archive'
-import LucideCheckCheck from '~icons/lucide/check-check'
-import LucideChevronDown from '~icons/lucide/chevron-down'
 import LucideVolume2 from '~icons/lucide/volume-2'
 import LucideVolumeX from '~icons/lucide/volume-x'
 import LucideRefreshCw from '~icons/lucide/refresh-cw'
@@ -1180,18 +968,24 @@ import {
 } from '@/composables/push'
 import { isMobile } from '@/composables/breakpoint'
 import { lastMessageText } from '@/utils/inboxMessage'
-import { ORIGIN_CHIP_CLASS, orphanChip } from '@/utils/messengerOrigin'
+import { orphanChip } from '@/utils/messengerOrigin'
 import {
   clearedKey,
   clearedTarget,
   filtersHideUnstatused,
+  orphanSubtitle,
+  orphanTitle,
   orphansForFilters,
 } from '@/utils/inboxOrphans'
-import { formatMoney } from '@/composables/crmFormat'
+import { bandejaPliegue, groupOpen } from '@/utils/inboxGroups'
+import { shellBoot } from '@/composables/muelleShell'
+import { formatMoney, formatPhone } from '@/composables/crmFormat'
 import { useListKeys } from '@/composables/pageKeys'
 import AutoAckReview from '@/components/doco/inbox/AutoAckReview.vue'
 import GlobalSearch from '@/components/doco/inbox/GlobalSearch.vue'
 import QueueFilters from '@/components/doco/inbox/QueueFilters.vue'
+import QueueGroup from '@/components/doco/inbox/QueueGroup.vue'
+import QueueRow from '@/components/doco/inbox/QueueRow.vue'
 import SearchPanel from '@/components/ui/SearchPanel.vue'
 import ChipGroup from '@/components/ui/ChipGroup.vue'
 import RecentPicks from '@/components/ui/RecentPicks.vue'
@@ -1553,6 +1347,70 @@ const visibleArchived = computed(() => {
   return archivedRows.value
 })
 
+// Limpiados and Archivados sit over the recency list only: not on Comentarios,
+// Por aprobar, Pospuestas or Por responder, and not under a record filter.
+const ledgersShown = computed(
+  () =>
+    !['comments', 'aprobar', 'snoozed'].includes(inboxTab.value) &&
+    !replying.value &&
+    !unstatusedHidden.value,
+)
+// The comments are the list on their own tab, a group on Todos.
+const commentsShown = computed(
+  () =>
+    inboxTab.value === 'comments' ||
+    (inboxTab.value === 'all' &&
+      commentGroups.value.length > 0 &&
+      !unstatusedHidden.value),
+)
+// The groups over the conversations right now, for the «two or more» rule.
+const shownGroups = computed(() =>
+  [
+    shownUnassigned.value.length ? 'unassigned' : '',
+    ledgersShown.value ? 'cleared' : '',
+    ledgersShown.value ? 'archived' : '',
+    commentsShown.value ? 'comments' : '',
+  ].filter(Boolean),
+)
+// What this device remembers for the shop (utils/inboxGroups), and the taps
+// made while a search is typed, which last only for that search.
+const company = computed(() => shellBoot.value?.company || '')
+const remembered = ref({ open: {} })
+watch(company, (name) => (remembered.value = bandejaPliegue.read(name)), {
+  immediate: true,
+})
+const searchToggles = ref({})
+watch(queueSearch, () => (searchToggles.value = {}))
+function groupIsOpen(key) {
+  const searching = Boolean(queueSearch.value.trim())
+  return groupOpen(key, {
+    shown: shownGroups.value,
+    remembered: remembered.value.open,
+    searching,
+    matched: key === 'unassigned' && shownUnassigned.value.length > 0,
+    toggled: searchToggles.value[key],
+  })
+}
+function toggleGroup(key) {
+  const open = !groupIsOpen(key)
+  if (queueSearch.value.trim())
+    searchToggles.value = { ...searchToggles.value, [key]: open }
+  else
+    remembered.value = bandejaPliegue.write(company.value, {
+      open: { [key]: open },
+    })
+}
+// Amber only while a customer of the group still waits inside the free 24 h window.
+const unassignedWarm = computed(() =>
+  shownUnassigned.value.some((u) => orphanChip(u)),
+)
+function orphanSelected(u) {
+  return (
+    activeUnassigned.value ===
+    (u.last_channel === 'messenger' ? u.psid : u.phone)
+  )
+}
+
 // Per-row identity, shared by the v-for, the roving tab stop, and selection detection.
 const listEl = ref(null)
 function openCleared(row) {
@@ -1580,16 +1438,17 @@ const selectedRowKey = computed(() => {
   if (activeDeal.value) return activeDealDoctype.value + ':' + activeDeal.value
   return null
 })
-// Keys of the rows actually rendered, in DOM order (orphans → comments → conversations).
+// Keys of the rows actually rendered, in DOM order (orphans → comments →
+// conversations); a folded group renders none.
 const renderedKeys = computed(() => {
   const ks = []
-  for (const u of shownUnassigned.value) ks.push(orphanKey(u))
-  const commentsShown =
-    inboxTab.value === 'comments' ||
-    (inboxTab.value === 'all' &&
-      commentGroups.value.length &&
-      !unstatusedHidden.value)
-  if (commentsShown) for (const g of commentGroups.value) ks.push(commentKey(g))
+  if (groupIsOpen('unassigned'))
+    for (const u of shownUnassigned.value) ks.push(orphanKey(u))
+  if (
+    commentsShown.value &&
+    (inboxTab.value === 'comments' || groupIsOpen('comments'))
+  )
+    for (const g of commentGroups.value) ks.push(commentKey(g))
   if (inboxTab.value !== 'comments' && inboxTab.value !== 'aprobar')
     for (const r of rows.value) ks.push(convKey(r))
   return ks
@@ -1678,18 +1537,6 @@ onMounted(refreshPushState)
 function togglePush() {
   if (pushState.value === 'on') disablePush()
   else enablePush() // user gesture — permission prompt allowed here
-}
-
-// Pretty-print a raw WhatsApp number (e.g. 5216691530561 / 526691530561) as
-// +52 669 153 0561 — strip the country code + the MX mobile "1", group the rest.
-function formatPhone(raw) {
-  const d = String(raw || '').replace(/\D/g, '')
-  let n = d
-  if (n.startsWith('521')) n = n.slice(3)
-  else if (n.startsWith('52')) n = n.slice(2)
-  if (n.length === 10)
-    return `+52 ${n.slice(0, 3)} ${n.slice(3, 6)} ${n.slice(6)}`
-  return raw ? `+${d}` : '—'
 }
 
 // Card subtitle. A repair conversation shows the job (Equipo · Reparación); any
@@ -1784,6 +1631,15 @@ const inboxTabs = computed(() => [
       ]
     : []),
 ])
+// The desktop's chip row: '' is «Todos» (FilterChips leads with it), counts in
+// the chip's own ink, no dots: each row already shows its channel.
+const tabChips = computed(() =>
+  inboxTabs.value.map((t) => ({
+    value: t.id === 'all' ? '' : t.id,
+    label: t.label,
+    count: t.count,
+  })),
+)
 // Comentarios status sub-filter chips (review answered comments).
 const commentStatusChips = computed(() => [
   { id: 'all', label: __('Todos'), count: commentCounts.data?.all },

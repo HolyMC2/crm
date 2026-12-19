@@ -1,3 +1,9 @@
+import { formatPhone } from '@/composables/crmFormat'
+import { lastMessageText } from '@/utils/inboxMessage'
+
+const tr = (text) =>
+  typeof globalThis.__ === 'function' ? globalThis.__(text) : text
+
 // Rows with no Lead/Deal status — «Sin asignar» orphans, «Archivados»,
 // «Limpiados», Facebook comments — can't match a status, and an orphan is open
 // by nature. So the default «Abiertos» view and «Todos los estados» keep them.
@@ -51,4 +57,21 @@ export function clearedTarget(row) {
 export function clearedKey(row) {
   const t = clearedTarget(row)
   return t.kind === 'orphan' ? `${t.channel}:${t.id}` : `${t.doctype}:${t.name}`
+}
+
+/** An unknown number's row title: the contact's name, else the number (a Messenger ID's tail), once. */
+export function orphanTitle(row) {
+  if (row?.contact_name) return row.contact_name
+  if (row?.last_channel === 'messenger')
+    return `${tr('Messenger')} ${String(row.psid || '').slice(-6)}`
+  return formatPhone(row?.phone)
+}
+
+/** The line under it: the last message (ours marked ↪) and how many came in, only when there is a message. */
+export function orphanSubtitle(row) {
+  if (!row?.last_message) return ''
+  const text =
+    (row.last_direction === 'out' ? '↪ ' : '') +
+    lastMessageText(row.last_message)
+  return row.count > 1 ? `${text} (${row.count})` : text
 }

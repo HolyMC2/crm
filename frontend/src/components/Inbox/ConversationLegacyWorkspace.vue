@@ -1,9 +1,11 @@
 <!--
-  Inbox / Deal workspace — FCRM redesign default workspace (handoff §5.1).
-  Desktop: 3-pane row (conversation queue | deal workspace | context panel).
-  Mobile (<640px): WhatsApp-style single-pane stack — list → thread → context.
-  Stack state in the inbox composable (mobileView); hardware-back pops a pane.
-  Data via doco_marketing.api.inbox.* (B1). Realtime refresh on thread_update + WA events.
+  The Bandeja's deal space: the conversation queue, the open conversation and
+  the record's data.
+  Desktop: three panes in a row (queue | conversation | data).
+  Phone (<640px): one pane at a time, WhatsApp-style: list → thread → context.
+  The stack lives in the inbox composable (mobileView); hardware back pops a pane.
+  Data via doco_marketing.api.inbox.*; realtime refresh on thread_update and the
+  WhatsApp and Messenger events.
 -->
 <template>
   <!-- desktop: the three panes side by side where the thread keeps a reading
@@ -147,16 +149,14 @@ function onCallEnded(payload) {
 }
 const route = useRoute()
 
-// crm core (apps/crm/crm/api/whatsapp.py:on_update) emits a single
-// `whatsapp_message` event for every WhatsApp Message insert/update, both
-// directions, payload { reference_doctype, reference_name }. The old code
-// listened for `whatsapp_message_in` / `whatsapp_message_out`, which nothing
-// emits — so inbound messages never refreshed the LEFT QUEUE (had to F5). This
-// owns the queue/preview only; the open thread's bubbles are refreshed by the
-// upstream Activities component's own `whatsapp_message` handler.
-// playPing self-gates on the sound toggle (composables/notificationSound). It
-// only fires here on a genuinely new inbound — detected by the unread-dot count
-// rising after a reload — so outbound status echoes and our own sends don't ping.
+// crm core (apps/crm/crm/api/whatsapp.py:on_update) emits one
+// `whatsapp_message` event per WhatsApp Message insert or update, both
+// directions, payload { reference_doctype, reference_name }: this refreshes the
+// queue and its previews. The open thread's bubbles refresh through the
+// Activities component's own `whatsapp_message` handler.
+// playPing gates itself on the sound switch (composables/notificationSound). It
+// fires only on a new inbound, seen as the unread-dot count rising after the
+// reload, so status echoes and our own sends never ping.
 let prevUnread = 0
 function onWaMessage(payload) {
   reloadUnassigned() // a new inbound from an unknown number adds a Sin-asignar row
@@ -242,11 +242,11 @@ function onPopState(e) {
   }
 }
 
-// Events fired while the socket was down or the tab slept are lost forever —
-// the reason "some messages only show after F5". Two recovery signals:
-// socket.js announces a reconnect after a real gap; and a tab returning to the
-// foreground after ≥60s hidden (sleep/phone-lock throttling can starve the
-// socket without a clean disconnect). Both trigger one full inbox refetch.
+// Events fired while the socket was down or the tab slept never arrive, so the
+// queue would miss messages until a reload. Two signals catch up: socket.js
+// announces a reconnect after a real gap, and a tab back in the foreground after
+// 60 s or more hidden (a locked phone can starve the socket without a clean
+// disconnect). Each triggers one full inbox refetch.
 function onSocketReconnected() {
   catchUpInbox()
 }
@@ -282,10 +282,10 @@ onMounted(() => {
 onUnmounted(() => stopWarm())
 onMounted(() => {
   mounting = true
-  paneEpoch = Date.now() // new epoch per mount — invalidates stale depth tags (M1)
-  // Deep link (?deal= from Tasks/push notifications) owns the selection: skip the
-  // async restore that would otherwise clobber it with the persisted
-  // conversation. ?doctype=CRM Lead opens leads correctly (was hardcoded Deal).
+  paneEpoch = Date.now() // a new epoch per mount: older depth tags no longer count
+  // A deep link (?deal= from Tasks or a push notification) owns the selection:
+  // skip the async restore, which would replace it with the remembered
+  // conversation. ?doctype=CRM Lead opens a lead; anything else opens a deal.
   const deepLink = route.query.deal
   initInbox({ skipRestore: !!deepLink })
   // Back from a «Resolver» hand-off (Contactos, Encuestas) on «Por responder»: the

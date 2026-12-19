@@ -787,7 +787,7 @@ describe('messengerOrigin', () => {
     })
   })
 
-  describe('«Sin asignar» Messenger chip', () => {
+  describe('«Sin asignar» row chip', () => {
     const row = {
       last_channel: 'messenger',
       last_direction: 'in',
@@ -795,47 +795,25 @@ describe('messengerOrigin', () => {
       reply_window: { last_incoming: '2026-11-18 15:36:49' },
     }
 
-    it('says how long the customer waited and how much window is left', () => {
-      expect(orphanChip(row, NOW)).toMatchObject({
-        tone: 'gray',
-        text: 'Esperando 17 h · quedan 6 h',
-      })
-      expect(
-        orphanChip(row, at('2026-11-20 10:00:00')).text.startsWith(
-          'Sin respuesta',
-        ),
-      ).toBe(true)
+    it('shows only while the customer waits inside the free 24 h window', () => {
+      expect(orphanChip(row, NOW)).toEqual({ text: 'Quedan 6 h' })
+      expect(orphanChip(row, at('2026-11-20 10:00:00'))).toBeNull()
     })
 
-    it('says where the answer came from', () => {
-      const answered = { ...row, last_direction: 'out', waiting_since: null }
-      expect(
-        orphanChip({ ...answered, last_sent_via: 'meta' }, NOW),
-      ).toMatchObject({ tone: 'green', text: 'Respondido · Meta' })
-      expect(
-        orphanChip(
-          { ...answered, last_sent_via: 'crm', last_sent_by: 'Tere' },
-          NOW,
-        ).title,
-      ).toBe('Respondió Tere')
+    it('says nothing on a row we already answered', () => {
+      const answered = {
+        ...row,
+        last_direction: 'out',
+        waiting_since: null,
+        last_sent_via: 'meta',
+      }
+      expect(orphanChip(answered, NOW)).toBeNull()
     })
 
-    it('gives WhatsApp rows WhatsApp’s rule: 24 h, then only a template', () => {
+    it('gives WhatsApp rows the same 24 h', () => {
       const wa = { ...row, last_channel: 'whatsapp' }
-      expect(orphanChip(wa, NOW).text).toBe('Esperando 17 h · quedan 6 h')
-      const late = orphanChip(wa, at('2026-11-21 10:00:00'))
-      expect(late.text.startsWith('Sin respuesta')).toBe(true)
-      expect(late.title).toContain('plantilla')
-      expect(
-        orphanChip(
-          {
-            last_channel: 'whatsapp',
-            last_direction: 'out',
-            last_sent_via: 'phone',
-          },
-          NOW,
-        ),
-      ).toMatchObject({ text: 'Respondido · Celular' })
+      expect(orphanChip(wa, NOW).text).toBe('Quedan 6 h')
+      expect(orphanChip(wa, at('2026-11-21 10:00:00'))).toBeNull()
     })
 
     it('stays off rows from an older server', () => {

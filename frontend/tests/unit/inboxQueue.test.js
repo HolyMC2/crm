@@ -1,4 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { createApp, nextTick } from 'vue'
+import { groupOpen, BANDEJA_PLIEGUE_STORAGE } from '@/utils/inboxGroups'
+import { orphanSubtitle, orphanTitle } from '@/utils/inboxOrphans'
 
 // frappe-ui mock: every createResource is registered by url so tests can drive
 // `data` + observe `submit` params. call/toast are inert.
@@ -36,6 +39,25 @@ vi.mock('frappe-ui', () => {
 vi.mock('@/utils/statusGuard', () => ({
   guardStatusChange: vi.fn((_, __, cb) => cb && cb()),
   setStatusSilent: vi.fn(),
+}))
+
+// The queue's heavy neighbours: the route, the deal statuses and the panels
+// that open from its header stay out of the queue's own specs.
+vi.mock('vue-router', async (importOriginal) => ({
+  ...(await importOriginal()),
+  useRoute: () => ({ query: {}, name: 'Inbox' }),
+}))
+vi.mock('@/stores/statuses', () => ({
+  statusesStore: () => ({ getDealStatus: () => null }),
+}))
+vi.mock('@/components/doco/inbox/QueueFilters.vue', () => ({
+  default: { render: () => null },
+}))
+vi.mock('@/components/doco/inbox/AutoAckReview.vue', () => ({
+  default: { render: () => null },
+}))
+vi.mock('@/components/doco/inbox/GlobalSearch.vue', () => ({
+  default: { render: () => null },
 }))
 
 const QUEUE_URL = 'doco_marketing.api.inbox.get_conversation_queue'
@@ -430,5 +452,219 @@ describe('«Fotos del taller» handoff', () => {
     })
     expect(inbox.activeTab.value).toBe('conversation')
     expect(inbox.mobileView.value).toBe('thread')
+  })
+})
+
+describe('Bandeja queue: groups over the conversations', () => {
+  const UNASSIGNED = 'doco_marketing.api.inbox.get_unassigned_conversations'
+  const HOUR = 3600 * 1000
+  // a site datetime as the browser reads it back: local, no zone
+  const siteTime = (ms) => {
+    const d = new Date(ms)
+    const two = (n) => String(n).padStart(2, '0')
+    return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`
+  }
+  const ago = (hours) => siteTime(Date.now() - hours * HOUR)
+  const orphans = () => [
+    {
+      phone: '5216691234567',
+      last_channel: 'whatsapp',
+      last_direction: 'in',
+      last_message: 'Hola, ¿tienen pantalla?',
+      last_message_ts: ago(2),
+      count: 7,
+      waiting_since: ago(2),
+      reply_window: { last_incoming: ago(2) },
+    },
+    {
+      phone: '5216647626963',
+      last_channel: 'whatsapp',
+      last_direction: 'in',
+      last_message: '',
+      last_message_ts: ago(300),
+      count: 3,
+      waiting_since: ago(300),
+      reply_window: { last_incoming: ago(300) },
+    },
+    {
+      phone: '5216690000202',
+      contact_name: 'Chalán',
+      registered: 1,
+      last_channel: 'whatsapp',
+      last_direction: 'out',
+      last_message: 'Te las mando mañana',
+      last_message_ts: ago(30),
+      count: 1,
+    },
+  ]
+  let app = null
+
+  async function mountQueue({ rows = orphans(), stored } = {}) {
+    const { inbox, queue } = await freshInbox()
+    if (stored) localStorage.setItem(BANDEJA_PLIEGUE_STORAGE, stored)
+    const { __resources } = await import('frappe-ui')
+    __resources[UNASSIGNED].data = rows
+    queue.data = [row('D-1', { contact_name: 'Ana López' })]
+    await inbox.reloadQueue()
+    const { shellBoot } = await import('@/composables/muelleShell')
+    shellBoot.value = { company: 'Tienda Uno' }
+    const Queue = (
+      await import('@/components/doco/inbox/LegacyConversationQueue.vue')
+    ).default
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    app = createApp(Queue)
+    app.config.globalProperties.__ = globalThis.__
+    app.mount(el)
+    await nextTick()
+    return { inbox, el }
+  }
+  const header = (el, id) =>
+    el.querySelector(`[data-cola-grupo="${id}"] [data-cola-plegar]`)
+  const orphanRows = (el) =>
+    el.querySelectorAll('[data-cola-grupo="sin-asignar"] [data-key-row]')
+
+  afterEach(() => {
+    app?.unmount()
+    app = null
+    document.body.innerHTML = ''
+  })
+
+  it('folds Sin asignar to its header row while other groups sit above the deals', async () => {
+    const { el } = await mountQueue()
+    const head = header(el, 'sin-asignar')
+    expect(head.getAttribute('aria-expanded')).toBe('false')
+    expect(head.textContent).toContain('Sin asignar')
+    expect(head.querySelector('[data-cola-cuenta]').textContent).toBe('3')
+    expect(orphanRows(el)).toHaveLength(0)
+    // the conversation with a known customer is right under the headers
+    expect(
+      el.querySelector('[data-row-current], div[data-key-row]').textContent,
+    ).toContain('Ana López')
+  })
+
+  it('opens in place with a tap and keeps it open on this device for the shop', async () => {
+    const { el } = await mountQueue()
+    header(el, 'sin-asignar').click()
+    await nextTick()
+    expect(orphanRows(el)).toHaveLength(3)
+    expect(
+      JSON.parse(localStorage.getItem(BANDEJA_PLIEGUE_STORAGE))['Tienda Uno']
+        .open,
+    ).toEqual({ unassigned: true })
+
+    app.unmount()
+    const again = await mountQueue({
+      stored: JSON.stringify({ 'Tienda Uno': { open: { unassigned: true } } }),
+    })
+    expect(orphanRows(again.el)).toHaveLength(3)
+  })
+
+  it('reads an unknown number once, its last message with the count, and the window chip only while it runs', async () => {
+    const { el } = await mountQueue({
+      stored: JSON.stringify({ 'Tienda Uno': { open: { unassigned: true } } }),
+    })
+    const [waiting, silent, answered] = orphanRows(el)
+    expect(waiting.querySelector('[data-queue-row-title]').textContent).toBe(
+      '+52 669 123 4567',
+    )
+    expect(waiting.textContent.split('+52 669 123 4567')).toHaveLength(2)
+    expect(waiting.querySelector('[data-queue-row-subtitle]').textContent).toBe(
+      'Hola, ¿tienen pantalla? (7)',
+    )
+    expect(
+      waiting.querySelector('[data-testid="orphan-chip"]').textContent,
+    ).toContain('Quedan 21 h')
+    // no message, no count; past the 24 h, no chip
+    expect(silent.querySelector('[data-queue-row-subtitle]')).toBeNull()
+    expect(silent.querySelector('[data-testid="orphan-chip"]')).toBeNull()
+    // a registered contact keeps its name and a neutral «Contacto»
+    expect(answered.querySelector('[data-queue-row-title]').textContent).toBe(
+      'Chalán',
+    )
+    expect(answered.querySelector('[data-ui-status]').textContent).toContain(
+      'Contacto',
+    )
+    expect(answered.querySelector('[data-testid="orphan-chip"]')).toBeNull()
+    // the open window warms the group's count
+    expect(
+      header(el, 'sin-asignar').querySelector('[data-cola-cuenta]').className,
+    ).toContain('status-orange-ink')
+  })
+
+  it('a search opens the group it matched and remembers nothing', async () => {
+    const { inbox, el } = await mountQueue()
+    inbox.queueSearch.value = 'chalan'
+    await nextTick()
+    expect(header(el, 'sin-asignar').getAttribute('aria-expanded')).toBe('true')
+    expect(orphanRows(el)).toHaveLength(1)
+    expect(localStorage.getItem(BANDEJA_PLIEGUE_STORAGE)).toBeNull()
+    inbox.queueSearch.value = ''
+    await nextTick()
+    expect(orphanRows(el)).toHaveLength(0)
+  })
+
+  it('shows the channels as kit chips with «Todos» first and on', async () => {
+    const { inbox, el } = await mountQueue()
+    const chips = [...el.querySelectorAll('[data-chip]')]
+    expect(chips[0].textContent).toContain('Todos')
+    expect(chips[0].getAttribute('aria-pressed')).toBe('true')
+    chips.find((chip) => chip.dataset.chip === 'whatsapp').click()
+    expect(inbox.inboxTab.value).toBe('whatsapp')
+  })
+
+  it('the open conversation takes the secondary container, with no stripe', async () => {
+    const { inbox, el } = await mountQueue()
+    inbox.activeDealDoctype.value = 'CRM Deal'
+    inbox.activeDeal.value = 'D-1'
+    await nextTick()
+    const current = el.querySelector('[data-row-current]')
+    expect(current.className).toContain('muelle-secondary-container')
+    expect(current.getAttribute('style')).not.toContain('muelle-accent')
+  })
+
+  it('folds only when two or more groups sit above the conversations', () => {
+    expect(groupOpen('unassigned', { shown: ['unassigned'] })).toBe(true)
+    expect(groupOpen('unassigned', { shown: ['unassigned', 'cleared'] })).toBe(
+      false,
+    )
+    expect(
+      groupOpen('unassigned', {
+        shown: ['unassigned', 'cleared'],
+        remembered: { unassigned: true },
+      }),
+    ).toBe(true)
+    expect(
+      groupOpen('unassigned', {
+        shown: ['unassigned'],
+        remembered: { unassigned: false },
+        searching: true,
+        matched: true,
+      }),
+    ).toBe(true)
+    expect(
+      groupOpen('unassigned', {
+        searching: true,
+        matched: true,
+        toggled: false,
+      }),
+    ).toBe(false)
+  })
+
+  it('names an unknown chat by its contact, its number or its Messenger ID', () => {
+    expect(orphanTitle({ phone: '526691234567' })).toBe('+52 669 123 4567')
+    expect(orphanTitle({ contact_name: 'Rosa', phone: '1' })).toBe('Rosa')
+    expect(
+      orphanTitle({ last_channel: 'messenger', psid: '24000000ee6ed3' }),
+    ).toBe('Messenger ee6ed3')
+    expect(orphanSubtitle({ last_message: 'ok', count: 1 })).toBe('ok')
+    expect(
+      orphanSubtitle({
+        last_message: 'Listo',
+        last_direction: 'out',
+        count: 2,
+      }),
+    ).toBe('↪ Listo (2)')
+    expect(orphanSubtitle({ last_message: '', count: 7 })).toBe('')
   })
 })
