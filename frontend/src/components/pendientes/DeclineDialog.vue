@@ -71,17 +71,15 @@ const reason = ref(''),
 // One id per answer: a retry after a lost response is the same «No aprobar».
 let attempt = null
 
+// Each opening starts from what the caller hands it; a closing dialog keeps its
+// words while it leaves.
 watch(
   () => [props.modelValue, props.todo],
   ([open]) => {
-    if (open) {
-      reason.value = props.typed || reason.value
-      problem.value = props.refused
-      return
-    }
-    reason.value = ''
+    if (!open) return
+    reason.value = props.typed || ''
     missing.value = false
-    problem.value = null
+    problem.value = props.refused
     attempt = null
   },
 )

@@ -62669,3 +62669,7 @@ msgstr "Deshaciendo: {0}"
 #: frontend/src/components/pendientes/ApprovalList.vue
 msgid "No answer came back."
 msgstr "No llegó la respuesta."
+
+#: frontend/src/components/pendientes/ApprovalList.vue
+msgid "No answer came back: {0}"
+msgstr "No llegó la respuesta: {0}"

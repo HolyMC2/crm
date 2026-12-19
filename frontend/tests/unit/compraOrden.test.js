@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { toast } from 'frappe-ui'
 import CompraOrden from '@/pages/CompraOrden.vue'
 import CompraSolicitud from '@/pages/CompraSolicitud.vue'
 import CompraEnLineaDetalle from '@/pages/CompraEnLineaDetalle.vue'
@@ -1599,8 +1600,9 @@ describe('aprobaciones', () => {
       expect(row(1).querySelector('[data-approval-card]')).not.toBeNull()
     })
 
-    it('a cancel that lost the race says it went out, with the door’s sentence', async () => {
-      answers.queue = page([card(1)])
+    // a waiting send on W-1, its «Deshacer» tapped
+    const waitingSend = async (cards = [card(1)]) => {
+      answers.queue = page(cards)
       await mount('/pendientes?segment=approve', List)
       await tap(1)
       next('decidir').resolve(
@@ -1613,12 +1615,112 @@ describe('aprobaciones', () => {
       await flush()
       row(1).querySelector('[data-approval-deshacer]').click()
       await flush()
+    }
+    const ALREADY = 'Ya se hizo: usa «Deshacer» en su recibo.'
+
+    it('a cancel that lost the race says it went out, and only that', async () => {
+      await waitingSend()
+      next('cancelar').resolve(refused(ALREADY))
+      await flush()
+      expect(lineText(1)).toBe('Already sent: WhatsApp a Cliente 1')
+      // the door's sentence points to a «Deshacer» the line does not have
+      expect(rowText(1)).not.toContain(ALREADY)
+      expect(row(1).querySelector('[data-approval-deshacer]')).toBeNull()
+    })
+
+    it('a lost cancel goes once more and stops the send when it answers', async () => {
+      await waitingSend()
+      next('cancelar').reject(new TypeError('Failed to fetch'))
+      await flush()
+      // never back to «It goes out in a moment» with «Deshacer» while unsure
+      expect(lineText(1)).toBe('Undoing: WhatsApp a Cliente 1')
+      expect(row(1).querySelector('[data-approval-deshacer]')).toBeNull()
       next('cancelar').resolve(
-        refused('Ya se hizo: usa «Deshacer» en su recibo.'),
+        answered({ accion: 'ACC-1', estado: 'Cancelada' }),
       )
       await flush()
-      expect(lineText(1)).toContain('Already sent: WhatsApp a Cliente 1')
-      expect(rowText(1)).toContain('Ya se hizo: usa «Deshacer» en su recibo.')
+      expect(row(1).querySelector('[data-approval-card]')).not.toBeNull()
+    })
+
+    it('«Ya se hizo» after a lost cancel waits for the read: listed again, the lost one stopped it', async () => {
+      await waitingSend([card(1), card(2)])
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      next('cancelar').reject(new TypeError('Failed to fetch'))
+      await vi.advanceTimersByTimeAsync(0)
+      next('cancelar').resolve(refused(ALREADY))
+      await vi.advanceTimersByTimeAsync(0)
+      // no claim before the read: neither «Ya salió» nor the send's line
+      expect(lineText(1)).toBe('Undoing: WhatsApp a Cliente 1')
+      expect(rowText(1)).not.toContain('Already sent')
+      // the read lists W-1 again: the first cancel went through
+      await vi.advanceTimersByTimeAsync(800)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(row(1).querySelector('[data-approval-card]')).not.toBeNull()
+    })
+
+    it('«Ya se hizo» after a lost cancel, and the read no longer lists it: it went out', async () => {
+      await waitingSend([card(1), card(2)])
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      next('cancelar').reject(new TypeError('Failed to fetch'))
+      await vi.advanceTimersByTimeAsync(0)
+      next('cancelar').resolve(refused(ALREADY))
+      await vi.advanceTimersByTimeAsync(0)
+      answers.queue = page([card(2)])
+      await vi.advanceTimersByTimeAsync(800)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(lineText(1)).toBe('Already sent: WhatsApp a Cliente 1')
+    })
+
+    it('a cancel lost twice claims nothing and asks again with «Reintentar»', async () => {
+      await waitingSend()
+      next('cancelar').reject(new TypeError('Failed to fetch'))
+      await flush()
+      next('cancelar').reject(new TypeError('Failed to fetch'))
+      await flush()
+      expect(lineText(1)).toBe('Undoing: WhatsApp a Cliente 1')
+      expect(rowText(1)).toContain('No answer came back.')
+      expect(row(1).querySelector('[data-approval-deshacer]')).toBeNull()
+      row(1).querySelector('[data-approval-reintentar]').click()
+      await flush()
+      const again = next('cancelar')
+      expect(again.args).toEqual({ accion: 'ACC-1' })
+      again.resolve(answered({ accion: 'ACC-1', estado: 'Cancelada' }))
+      await flush()
+      expect(row(1).querySelector('[data-approval-card]')).not.toBeNull()
+    })
+
+    it('a money «Aprobar» (submit) reads «Approving», only a send reads «Sending»', async () => {
+      const pago = card(1)
+      pago.card = {
+        snapshot_hash: 'h1',
+        options: [
+          {
+            key: 'pagar',
+            label: 'Aprobar',
+            effect: 'submit',
+            money: true,
+            recommended: true,
+          },
+          { key: 'no', label: 'No', effect: 'write' },
+        ],
+      }
+      answers.queue = page([pago, card(2)])
+      await mount('/pendientes?segment=approve', List)
+      await tap(1)
+      expect(lineText(1)).toBe('Approving: WhatsApp a Cliente 1')
+      await tap(2)
+      expect(lineText(2)).toBe('Sending: WhatsApp a Cliente 2')
+    })
+
+    it('the focus on a tapped card moves to its line', async () => {
+      answers.queue = page([card(1), card(2)])
+      await mount('/pendientes?segment=approve', List)
+      const button = row(1).querySelector('[data-decide="yes"]')
+      button.focus()
+      button.click()
+      await flush()
+      expect(document.activeElement).toBe(row(1))
+      expect(row(1).hasAttribute('data-approval-recibo')).toBe(true)
     })
 
     it('a refusal puts the row back in its place with the door’s sentence', async () => {
@@ -1640,21 +1742,153 @@ describe('aprobaciones', () => {
       ).toBe('Vuelve a abrir la tarjeta para decidirla.')
     })
 
-    it('a card that changed comes back as it is now', async () => {
+    // the door's row as mesa answers it after a change: no list fields such as `state`
+    const changed = (base) => {
+      const door = { ...base, title: `${base.title}, otra versión` }
+      delete door.state
+      door.card = { ...door.card, snapshot_hash: 'h9' }
+      return door
+    }
+    const CHANGED = 'La tarjeta cambió desde que la viste.'
+
+    it('a card that changed under its filled option comes back as it is now, and «Aplicar así» applies that option', async () => {
       answers.queue = page([card(1)])
       await mount('/pendientes?segment=approve', List)
       await tap(1)
-      // the door's row as mesa answers it: no list fields such as `state`
-      const door = card(1)
-      delete door.state
-      const now = { ...door, title: 'WhatsApp a Cliente 1, otra versión' }
-      now.card = { ...now.card, snapshot_hash: 'h9' }
-      next('decidir').resolve(
-        refused('La tarjeta cambió desde que la viste.', { tarjeta: now }),
-      )
+      next('decidir').resolve(refused(CHANGED, { tarjeta: changed(card(1)) }))
       await flush()
       expect(row(1).querySelector('[data-decide-diff]')).not.toBeNull()
       expect(row(1).textContent).toContain('otra versión')
+      row(1).querySelector('[data-decide="apply-changed"]').click()
+      await flush()
+      expect(next('decidir').args).toMatchObject({
+        opcion: 'enviar',
+        huella: 'h9',
+      })
+    })
+
+    it('a card that changed under «No» comes back live with the door’s sentence, never with a filled «Aplicar así»', async () => {
+      answers.queue = page([card(1)])
+      await mount('/pendientes?segment=approve', List)
+      await tap(1, 'no')
+      const decision = next('decidir')
+      expect(decision.args.opcion).toBe('no')
+      decision.resolve(refused(CHANGED, { tarjeta: changed(card(1)) }))
+      await flush()
+      expect(row(1).querySelector('[data-decide-diff]')).toBeNull()
+      expect(row(1).querySelector('[data-decide="apply-changed"]')).toBeNull()
+      expect(row(1).querySelector('[data-decide="yes"]')).not.toBeNull()
+      expect(row(1).textContent).toContain('otra versión')
+      expect(
+        row(1).querySelector('[data-approval-motivo]').textContent.trim(),
+      ).toBe(CHANGED)
+    })
+
+    it('a card that changed under a reason comes back live and the reason opens again with the words', async () => {
+      const ask = card(1)
+      ask.card = {
+        snapshot_hash: 'h1',
+        options: [
+          { key: 'enviar', label: 'Enviar', effect: 'send', recommended: true },
+          {
+            key: 'rechazar',
+            label: 'Rechazar',
+            effect: 'write',
+            needs: 'reason',
+          },
+        ],
+      }
+      answers.queue = page([ask])
+      await mount('/pendientes?segment=approve', List)
+      await tap(1, 'no')
+      await flush()
+      const reason = document.body.querySelector('textarea')
+      reason.value = 'No es la foto'
+      reason.dispatchEvent(new Event('input'))
+      await flush()
+      ;[...document.body.querySelectorAll('button')]
+        .filter((b) => b.textContent.trim() === "Don't approve")
+        .at(-1)
+        .click()
+      await flush()
+      const decision = next('decidir')
+      expect(decision.args).toMatchObject({
+        opcion: 'rechazar',
+        nota: 'No es la foto',
+      })
+      decision.resolve(refused(CHANGED, { tarjeta: changed(ask) }))
+      await flush()
+      expect(row(1).querySelector('[data-decide="apply-changed"]')).toBeNull()
+      expect(row(1).textContent).toContain('otra versión')
+      expect(document.body.querySelector('textarea').value).toBe(
+        'No es la foto',
+      )
+      expect(document.body.textContent).toContain(CHANGED)
+    })
+
+    describe('after the list has left', () => {
+      beforeEach(() => {
+        toast.error.mockClear()
+      })
+      const leave = () => {
+        app.unmount()
+        app = null
+      }
+
+      it('a refusal says so in a toast', async () => {
+        answers.queue = page([card(1)])
+        await mount('/pendientes?segment=approve', List)
+        await tap(1)
+        leave()
+        next('decidir').resolve(
+          refused('Vuelve a abrir la tarjeta para decidirla.'),
+        )
+        await flush()
+        expect(toast.error).toHaveBeenCalledWith(
+          'Vuelve a abrir la tarjeta para decidirla.',
+        )
+      })
+
+      it('a decision that did not go through says so in a toast', async () => {
+        answers.queue = page([card(1)])
+        await mount('/pendientes?segment=approve', List)
+        await tap(1)
+        leave()
+        next('decidir').resolve(
+          answered({
+            accion: 'ACC-1',
+            estado: 'Fallida',
+            recibo: 'El cliente bloqueó el número',
+          }),
+        )
+        await flush()
+        expect(toast.error).toHaveBeenCalledWith(
+          'It did not go through: El cliente bloqueó el número',
+        )
+      })
+
+      it('a lost answer says so in a toast whose «Reintentar» sends the same request', async () => {
+        answers.queue = page([card(1)])
+        await mount('/pendientes?segment=approve', List)
+        await tap(1)
+        leave()
+        next('decidir').reject(new TypeError('Failed to fetch'))
+        await flush()
+        next('decidir').reject(new TypeError('Failed to fetch'))
+        await flush()
+        const [message, options] = toast.error.mock.calls.at(-1)
+        expect(message).toBe('No answer came back: WhatsApp a Cliente 1')
+        expect(options.action.label).toBe('Retry')
+        options.action.onClick()
+        await flush()
+        next('decidir').resolve(
+          answered({ accion: 'ACC-1', estado: 'Aplicada' }),
+        )
+        await flush()
+        const ids = new Set(sent('decidir').map(([, args]) => args.request_id))
+        expect(sent('decidir').length).toBe(3)
+        expect(ids.size).toBe(1)
+      })
     })
 
     it('a lost answer goes again with the same request id, then waits for «Reintentar» with it', async () => {
@@ -1702,6 +1936,10 @@ describe('aprobaciones', () => {
           d.getAttribute('data-state'),
         )
       expect(dialogs()).not.toContain('open')
+      // while it leaves it looks as it did at the tap: the title and the words stay
+      const leaving = document.body.querySelector('[role="dialog"]')
+      expect(leaving.textContent).toContain('Renta Local · F-77')
+      expect(leaving.querySelector('textarea').value).toBe('Falta el XML')
       expect(
         root.querySelector('[data-row="Purchase Invoice:PI-1"]').textContent,
       ).toContain('Declining: Renta Local · F-77')

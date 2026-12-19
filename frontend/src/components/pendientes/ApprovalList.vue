@@ -117,12 +117,12 @@
             aria-hidden="true"
           />
           <span
-            v-else-if="line.retry"
+            v-else-if="line.retry || line.unsure"
             class="lucide-circle-alert size-5 flex-none text-ink-red-7"
             aria-hidden="true"
           />
           <span
-            v-else-if="line.state === 'espera' || line.state === 'firma'"
+            v-else-if="['espera', 'firma', 'pospuesta'].includes(line.state)"
             class="lucide-clock size-5 flex-none text-ink-gray-6"
             aria-hidden="true"
           />
@@ -132,12 +132,16 @@
             aria-hidden="true"
           />
           <div class="min-w-0 flex-1 text-sm">
-            <p class="break-words text-ink-gray-8">{{ line.text }}</p>
+            <p class="line-clamp-2 break-words text-ink-gray-8">
+              {{ line.text }}
+            </p>
             <p
               v-if="line.detail"
-              :role="line.retry ? 'alert' : undefined"
+              :role="line.retry || line.unsure ? 'alert' : undefined"
               class="mt-0.5 break-words"
-              :class="line.retry ? 'text-ink-red-7' : 'text-ink-gray-6'"
+              :class="
+                line.retry || line.unsure ? 'text-ink-red-7' : 'text-ink-gray-6'
+              "
             >
               {{ line.detail }}
             </p>
@@ -148,7 +152,7 @@
             variant="subtle"
             :label="__('Retry')"
             data-approval-reintentar
-            @click="line.retry()"
+            @click="line.retry?.()"
           />
           <!-- while it saves, its undo's place is kept: nothing moves when it arrives -->
           <Button
@@ -184,7 +188,7 @@
             size="compact"
             :view="faceOf(row)"
             :state="changes.has(key) ? 'cambio' : 'nueva'"
-            :diff="changes.get(key) || []"
+            :diff="changes.get(key)?.diff || []"
             :age="requestText(row, state.segment)"
             :ways="{ up: false, down: true }"
             data-approval-card
@@ -302,7 +306,7 @@
          the tap; a refusal opens it again with the words and why. -->
     <DeclineDialog
       :model-value="Boolean(asking)"
-      :title="asking?.row.title || ''"
+      :title="askedTitle"
       :typed="asking?.reason || ''"
       :refused="asking?.problem || null"
       :submit="answerAsking"
@@ -391,8 +395,14 @@ const writes = useTapWrites({
 const lines = reactive(new Map())
 // key → the server's sentence over a row a refusal put back
 const refusals = reactive(new Map())
-// key → what changed on a card the door refused as changed (the row is the new card)
+// key → a card the door refused as changed under its filled option: what changed
+// and the option «Aplicar así» applies (the row is the new card)
 const changes = reactive(new Map())
+// the reason dialog's title stays while it leaves
+const askedTitle = ref('')
+watch(asking, (now) => {
+  if (now) askedTitle.value = now.row.title || ''
+})
 
 function toggleContext(row) {
   const key = rowKey(row)
@@ -529,9 +539,14 @@ let generation = 0,
 onBeforeUnmount(() => {
   gone = true
   writes.reset()
+  // a write that ends after this says how it went in a toast
+  lines.clear()
+  refusals.clear()
+  changes.clear()
 })
 /** One page of the list; `quiet`: the read after a run of taps (no spinner, no banner, the place kept), dropped when a newer tap overtook it. */
 async function load(start = 0, { quiet = false } = {}) {
+  if (gone) return
   const current = ++generation
   const from = writes.readFrom()
   if (!quiet) {
@@ -549,6 +564,7 @@ async function load(start = 0, { quiet = false } = {}) {
     rows.value = start ? [...rows.value, ...page.rows] : page.rows || []
     hasMore.value = Boolean(page.has_more)
     loaded.value = true
+    if (!start && writes.isFresh(from)) settleUnsure()
     // a row decided here that the server still lists (its grace window) is not counted again
     const held = rows.value.filter((row) => lines.has(rowKey(row))).length
     const count = answer.count
@@ -571,7 +587,11 @@ async function load(start = 0, { quiet = false } = {}) {
       focusRow(back.index)
     }
   } catch (error) {
-    if (current === generation && !quiet) problem.value = approvalError(error)
+    if (current !== generation) return
+    if (quiet) {
+      // a newer run's read settles what this one was to settle
+      if (writes.isFresh(from)) unsettled()
+    } else problem.value = approvalError(error)
   } finally {
     if (current === generation) loading.value = false
   }
@@ -665,11 +685,19 @@ async function runGuard(row, action) {
 // What a tap asked shows at once in the row's place; the line takes the
 // server's state when it answers and never says done, sent or paid before.
 
-/** The row gives way to its line, saying what was asked. */
+/** The row's element on the page: its card, or the line it gave way to. */
+function elementOf(key) {
+  return [...(root.value?.querySelectorAll('[data-scroll-key]') || [])].find(
+    (item) => item.dataset.scrollKey === key,
+  )
+}
+
+/** The row gives way to its line, saying what was asked; a focus that was on the row moves to the line. */
 function take(row, text, hold = false) {
   const key = rowKey(row)
   refusals.delete(key)
   changes.delete(key)
+  const focused = Boolean(elementOf(key)?.contains(document.activeElement))
   const line = reactive({
     key,
     row,
@@ -684,10 +712,16 @@ function take(row, text, hold = false) {
     hold,
     undo: null,
     retry: null,
+    // a lost «Deshacer»: how to ask again, until the door or the read says how it ended
+    unsure: null,
     accion: '',
   })
   lines.set(key, line)
   emit('decided', -1)
+  if (focused)
+    nextTick(() => {
+      if (isShown(line)) elementOf(key)?.focus({ preventScroll: true })
+    })
   return line
 }
 const isShown = (line) => lines.get(line.key) === line
@@ -712,13 +746,17 @@ function lost(error) {
   return /sigue guard/i.test(approvalError(error).detail)
 }
 
-/** One tap's write, behind the others: `call` sends the same request every time (its request id included); a lost answer goes once more by itself, then waits for «Reintentar». */
+/** One tap's write, behind the others: `call` sends the same request every time (its request id included); a lost answer goes once more by itself, then waits for «Reintentar». Once its line has left the page (another list, the page closed), what did not go through says so in a toast. */
 function send(line, call, { answered, refused, again = 1 }) {
+  const title = line.row.title
+  const retry = () => send(line, call, { answered, refused, again: 0 })
   return writes.run(async () => {
     try {
       const result = await call()
       emit('decided', 0)
       if (isShown(line)) answered(result)
+      else if (result?.estado === 'Fallida')
+        toast.error(__('It did not go through: {0}', [result.recibo || title]))
       return result
     } catch (error) {
       emit('decided', 0)
@@ -730,8 +768,12 @@ function send(line, call, { answered, refused, again = 1 }) {
             detail: __('No answer came back.'),
             retry: () => {
               Object.assign(line, { saving: true, detail: '', retry: null })
-              send(line, call, { answered, refused, again: 0 })
+              retry()
             },
+          })
+        else
+          toast.error(__('No answer came back: {0}', [title]), {
+            action: { label: __('Retry'), onClick: retry },
           })
         return null
       }
@@ -745,8 +787,7 @@ function send(line, call, { answered, refused, again = 1 }) {
 /** What was asked, before the server says how it went. */
 function askedText(option, title) {
   if (option?.negative) return __('Declining: {0}', [title])
-  if (option && WAITS.includes(option.effect))
-    return __('Sending: {0}', [title])
+  if (option?.effect === 'send') return __('Sending: {0}', [title])
   return __('Approving: {0}', [title])
 }
 
@@ -759,7 +800,13 @@ function answerLine(line, result, option = null) {
   if (estado === 'Cancelada') return putBack(line)
   if (estado === 'Fallida')
     return putBack(line, __('It did not go through: {0}', [recibo || title]))
-  const base = { saving: false, retry: null, detail: '', hold: false }
+  const base = {
+    saving: false,
+    retry: null,
+    unsure: null,
+    detail: '',
+    hold: false,
+  }
   if (estado === 'En espera') {
     // held for the other signer (doco segunda.retener), it has no hour to go out at
     const firma = !result.ejecutar_en
@@ -792,12 +839,12 @@ function decide(row, option, note = '') {
   const args = decisionArgs(row, option, note)
   return send(line, () => mesaApi('decidir', args), {
     answered: (result) => answerLine(line, result, chosen),
-    refused: (error) => refusedDecision(line, error, note && { option, note }),
+    refused: (error) => refusedDecision(line, error, { option, note }),
   })
 }
 
-/** The door said no: a changed card comes back as it is now, one decided elsewhere says so, anything else puts the row back with why (a reason's dialog opens again). */
-function refusedDecision(line, error, typed) {
+/** The door said no. A card changed under its filled option comes back as it is now, with what changed and «Aplicar así»; under any other option, or with a reason typed, it comes back live with the door's sentence and the reason's dialog opens again with the words. One decided elsewhere says so; anything else puts the row back with why. */
+function refusedDecision(line, error, { option, note }) {
   const why = refusalOf(error)
   if (why.state === 'cambio' && why.row) {
     const before = faceOf(line.row)
@@ -809,11 +856,28 @@ function refusedDecision(line, error, typed) {
     if (at >= 0) next.splice(at, 1, now)
     else next.splice(Math.min(line.index, next.length), 0, now)
     rows.value = next
-    changes.set(
-      rowKey(now),
-      cardDiff(before, faceOf(now), (text, args) => __(text, args)),
-    )
     emit('decided', 1)
+    const key = rowKey(now)
+    const after = faceOf(now)
+    if (
+      !note &&
+      before.primary?.key === option &&
+      after.options.some((o) => o.key === option)
+    ) {
+      changes.set(key, {
+        option,
+        diff: cardDiff(before, after, (text, args) => __(text, args)),
+      })
+      return
+    }
+    refusals.set(key, why.message)
+    if (note)
+      asking.value = {
+        row: now,
+        option,
+        reason: note,
+        problem: approvalError(error),
+      }
     return
   }
   if (why.state === 'decidida')
@@ -823,12 +887,12 @@ function refusedDecision(line, error, typed) {
       saving: false,
       hold: false,
     })
-  if (typed) {
+  if (note) {
     putBack(line)
     asking.value = {
       row: line.row,
-      option: typed.option,
-      reason: typed.note,
+      option,
+      reason: note,
       problem: approvalError(error),
     }
     return
@@ -836,15 +900,17 @@ function refusedDecision(line, error, typed) {
   putBack(line, why.message)
 }
 
-// «Aplicar así» on a changed card: its filled option, on the card as it is now.
+// «Aplicar así» on a changed card: the option it was tapped with, on the card as it is now.
 function applyChanged(row) {
-  changes.delete(rowKey(row))
-  const primary = faceOf(row).primary
-  if (primary)
-    act(row, { key: 'option', option: primary.key, needs: primary.needs })
+  const key = rowKey(row)
+  const option = changes.get(key)?.option
+  changes.delete(key)
+  const chosen = faceOf(row).options.find((o) => o.key === option)
+  if (chosen)
+    act(row, { key: 'option', option: chosen.key, needs: chosen.needs })
 }
 
-/** «Deshacer» on a line: it goes now, beside the queue (its decision has answered), so a waiting send's grace window cannot pass behind later taps. */
+/** «Deshacer» on a line: it goes now, beside the queue (its decision has answered), so a waiting send's grace window cannot pass behind later taps; the read after the run waits for it. */
 function undo(line) {
   const call = line.undo
   if (!call || !isShown(line)) return
@@ -854,31 +920,79 @@ function undo(line) {
     text: __('Undoing: {0}', [line.row.title]),
     saving: true,
     undo: null,
+    retry: null,
+    unsure: null,
     detail: '',
   })
   emit('decided', 0)
-  const done = mesaApi(call.method, call.args).then(
-    () => putBack(line),
-    (error) => {
-      if (!isShown(line)) return
-      // the grace window ended first: it went out
-      if (call.method === 'cancelar' && !lost(error))
-        return Object.assign(line, {
-          state: 'salio',
-          text: __('Already sent: {0}', [line.row.title]),
-          detail: refusalOf(error).message,
-          saving: false,
-        })
-      Object.assign(line, before, {
+  const done = undoing(line, call, before, call.method === 'cancelar' ? 1 : 0)
+  writes.run(() => done)
+}
+
+/** One «Deshacer» call. A lost cancel goes once more by itself (it only stops what still waits) and never puts back «Se hace en unos segundos»: after a lost try, «Ya se hizo» may mean the lost one stopped it, so the read after the run decides (settleUnsure). */
+async function undoing(line, call, before, again, afterLost = false) {
+  try {
+    await mesaApi(call.method, call.args)
+    putBack(line)
+  } catch (error) {
+    if (!isShown(line)) return
+    if (call.method !== 'cancelar')
+      return Object.assign(line, before, {
         saving: false,
         detail: lost(error)
           ? __('No answer came back.')
           : refusalOf(error).message,
       })
-    },
-  )
-  // the read after: one, once every write of this run has answered
-  writes.run(() => done)
+    const unsure = () => {
+      Object.assign(line, { saving: true, detail: '', retry: null })
+      const done = undoing(line, call, before, 0, true)
+      writes.run(() => done)
+    }
+    if (lost(error)) {
+      if (again > 0) return undoing(line, call, before, again - 1, true)
+      // nothing is claimed: it may have stopped, or it may still go out
+      return Object.assign(line, {
+        saving: false,
+        unsure,
+        detail: __('No answer came back.'),
+        retry: unsure,
+      })
+    }
+    if (afterLost) return Object.assign(line, { unsure })
+    // the grace window ended first: it went out
+    Object.assign(line, {
+      state: 'salio',
+      text: __('Already sent: {0}', [line.row.title]),
+      detail: '',
+      saving: false,
+    })
+  }
+}
+
+/** A cancel that met «Ya se hizo» after a lost try, by a read that saw every write: listed again, the lost one stopped it; gone, it went out. */
+function settleUnsure() {
+  for (const line of [...lines.values()]) {
+    if (!line.unsure || !line.saving) continue
+    if (rows.value.some((row) => rowKey(row) === line.key)) putBack(line)
+    else if (!hasMore.value || line.index < rows.value.length)
+      Object.assign(line, {
+        state: 'salio',
+        text: __('Already sent: {0}', [line.row.title]),
+        saving: false,
+        unsure: null,
+      })
+  }
+}
+
+/** The read that was to settle a lost cancel did not come back: the line asks for the cancel again. */
+function unsettled() {
+  for (const line of lines.values())
+    if (line.unsure && line.saving)
+      Object.assign(line, {
+        saving: false,
+        detail: __('No answer came back.'),
+        retry: line.unsure,
+      })
 }
 
 // A decision that waited its moment and then went (or did not) updates its
