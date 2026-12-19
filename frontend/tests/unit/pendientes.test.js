@@ -32,6 +32,7 @@ import { moveTaskTo, taskToEvent } from '@/composables/useAgenda'
 import PendienteRow from '@/components/pendientes/PendienteRow.vue'
 import PendientesBoard from '@/components/pendientes/PendientesBoard.vue'
 import CreateDialog from '@/components/pendientes/CreateDialog.vue'
+import CompleteDialog from '@/components/pendientes/CompleteDialog.vue'
 import RecordPendientes from '@/components/pendientes/RecordPendientes.vue'
 import { useStubs } from './helpers/mockSwitch.js'
 import {
@@ -173,6 +174,51 @@ vi.mock('frappe-ui', async (importOriginal) =>
                   ),
                 ]),
           },
+          call: vi.fn(async () => ({})),
+        }
+      },
+      completeDialog: async () => {
+        const { h } = await import('vue')
+        return {
+          Button: {
+            props: ['label'],
+            setup: (props) => () => h('button', props.label),
+          },
+          Dialog: {
+            props: ['modelValue', 'title'],
+            setup:
+              (props, { slots }) =>
+              () =>
+                props.modelValue
+                  ? h('div', [slots.default?.(), slots.actions?.()])
+                  : null,
+          },
+          // A checkbox, a select with its options, or a text box.
+          FormControl: {
+            props: ['modelValue', 'type', 'label', 'options'],
+            emits: ['update:modelValue'],
+            setup:
+              (props, { emit }) =>
+              () =>
+                props.type === 'checkbox'
+                  ? h('input', {
+                      type: 'checkbox',
+                      'data-control': props.label,
+                      checked: !!props.modelValue,
+                      onChange: (event) =>
+                        emit('update:modelValue', event.target.checked),
+                    })
+                  : props.type === 'select'
+                    ? h(
+                        'select',
+                        { 'data-control': props.label },
+                        (props.options || []).map((option) =>
+                          h('option', { value: option.value }, option.label),
+                        ),
+                      )
+                    : h('textarea', { 'data-control': props.label }),
+          },
+          FeatherIcon: { render: () => null },
           call: vi.fn(async () => ({})),
         }
       },
@@ -1334,5 +1380,51 @@ describe('pendienteMuelle', () => {
       ).toBeNull()
       app.unmount()
     })
+  })
+})
+
+// «Hecho y programar siguiente»: the next pendiente's priority reads as on the
+// list and in the Agenda (a pendiente's «Media»), never the bare «Medio».
+describe('completeDialog', () => {
+  beforeAll(() => useStubs('completeDialog'))
+
+  it('the next pendiente offers Alta, Media, Baja, in the list’s words', async () => {
+    const saved = { global: globalThis.__, window: globalThis.window.__ }
+    const words = (text, args, context) =>
+      text === 'Medium'
+        ? context === 'Pendientes'
+          ? 'Media'
+          : 'Medio'
+        : saved.global(text, args)
+    globalThis.__ = words
+    globalThis.window.__ = words
+    const el = document.createElement('div')
+    const app = createApp({
+      render: () =>
+        h(CompleteDialog, {
+          modelValue: true,
+          row: { doctype: 'ToDo', name: 'TD-1', description: 'Llamar' },
+          today: '2026-12-18',
+        }),
+    })
+    app.config.globalProperties.__ = words
+    try {
+      app.mount(el)
+      await nextTick()
+      const box = el.querySelector('input[type="checkbox"]')
+      box.checked = true
+      box.dispatchEvent(new Event('change'))
+      await nextTick()
+      const select = el.querySelector('select[data-control="Priority"]')
+      expect([...select.options].map((option) => option.textContent)).toEqual([
+        'High',
+        'Media',
+        'Low',
+      ])
+    } finally {
+      app.unmount()
+      globalThis.__ = saved.global
+      globalThis.window.__ = saved.window
+    }
   })
 })

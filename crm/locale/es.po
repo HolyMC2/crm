@@ -62386,6 +62386,7 @@ msgid "Schedule"
 msgstr "Programar"
 
 #: frontend/src/composables/usePendientes.js
+#: frontend/src/components/pendientes/CompleteDialog.vue
 msgctxt "Pendientes"
 msgid "Medium"
 msgstr "Media"

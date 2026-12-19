@@ -170,7 +170,8 @@
       <!-- Two columns from lg, each flowing on its own: the work on the left,
            the agenda, avisos and accesos on the right, so they are on the first
            desktop screen. On a phone both columns step aside (contents) and
-           `order` keeps the reading order. -->
+           `order` shows the agenda second; the DOM (a screen reader, j/k)
+           still reaches Continuar first, the price of independent columns. -->
       <div
         class="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start"
       >
@@ -498,17 +499,30 @@
               <template v-for="(card, index) in cards" :key="card.key">
                 <!-- A source with documents: one header row (its icon, its
                    name, the figure in one right-hand column) that opens its
-                   rows in place; with two or more each starts folded. The
-                   way to the whole list sits beside the toggle, never inside. -->
+                   rows in place; with two or more each starts folded, and an
+                   open one sits on one step of tone. The way to the whole list
+                   sits beside the toggle, never inside. A source with a count
+                   and no documents is the same row, and the row is its link. -->
                 <div
-                  v-if="card.rows.length"
+                  v-if="card.rows.length || card.count"
                   :data-hoy-grupo="card.key"
-                  :data-hoy-plegado="openCards.has(card.key) ? undefined : ''"
+                  :data-hoy-plegado="
+                    card.rows.length && !openCards.has(card.key)
+                      ? ''
+                      : undefined
+                  "
+                  class="transition-colors motion-reduce:transition-none"
+                  :class="
+                    openCards.has(card.key)
+                      ? 'overflow-hidden bg-surface-gray-1 sm:rounded-7'
+                      : ''
+                  "
                 >
                   <div
-                    class="relative flex min-h-14 items-center gap-3 py-2 pl-4 pr-2 sm:pl-5 sm:pr-3"
+                    class="relative flex min-h-14 items-center gap-3 py-2 pl-4 pr-2 sm:pr-3"
                   >
                     <button
+                      v-if="card.rows.length"
                       type="button"
                       class="state-layer absolute inset-0 size-full"
                       :aria-expanded="openCards.has(card.key)"
@@ -516,6 +530,28 @@
                       :aria-labelledby="`hoy-grupo-${index}-nombre hoy-grupo-${index}-cifra`"
                       data-hoy-plegar
                       @click="toggleCard(card)"
+                    />
+                    <RouterLink
+                      v-else-if="card.to"
+                      :to="card.to"
+                      class="state-layer absolute inset-0 size-full"
+                      :aria-labelledby="`hoy-grupo-${index}-nombre hoy-grupo-${index}-cifra`"
+                      data-hoy-abrir
+                    />
+                    <a
+                      v-else-if="card.href"
+                      :href="card.href"
+                      class="state-layer absolute inset-0 size-full"
+                      :aria-labelledby="`hoy-grupo-${index}-nombre hoy-grupo-${index}-cifra`"
+                      data-hoy-abrir
+                    />
+                    <button
+                      v-else-if="card.hoja"
+                      type="button"
+                      class="state-layer absolute inset-0 size-full"
+                      :aria-labelledby="`hoy-grupo-${index}-nombre hoy-grupo-${index}-cifra`"
+                      data-hoy-abrir
+                      @click="openHoja(card.hoja)"
                     />
                     <span
                       class="pointer-events-none relative -my-1 flex size-10 flex-none items-center justify-center rounded-full bg-surface-gray-4 text-ink-gray-7"
@@ -538,6 +574,7 @@
                           }}<span class="whitespace-nowrap"
                             >{{ nameParts(card.title)[1]
                             }}<span
+                              v-if="card.rows.length"
                               :class="[
                                 'lucide-chevron-down ml-1 inline-block size-4 align-middle text-ink-gray-6 transition-transform motion-reduce:transition-none',
                                 openCards.has(card.key) ? 'rotate-180' : '',
@@ -557,43 +594,60 @@
                         >{{ card.note }}</span
                       >
                     </span>
-                    <RouterLink
-                      v-if="card.to && card.action"
-                      :to="card.to"
-                      :class="GROUP_LINK"
-                      :aria-label="`${card.action}: ${card.title}`"
-                      :title="card.action"
-                      data-hoy-ver-todos
-                      ><span
-                        class="lucide-chevron-right size-5"
-                        aria-hidden="true"
-                    /></RouterLink>
-                    <a
-                      v-else-if="card.href && card.action"
-                      :href="card.href"
-                      :class="GROUP_LINK"
-                      :aria-label="`${card.action}: ${card.title}`"
-                      :title="card.action"
-                      data-hoy-ver-todos
-                      ><span
-                        class="lucide-chevron-right size-5"
-                        aria-hidden="true"
-                    /></a>
-                    <button
-                      v-else-if="card.hoja && card.action"
-                      type="button"
-                      :class="GROUP_LINK"
-                      :aria-label="`${card.action}: ${card.title}`"
-                      :title="card.action"
-                      data-hoy-ver-todos
-                      @click="openHoja(card.hoja)"
-                    >
+                    <template v-if="card.rows.length">
+                      <RouterLink
+                        v-if="card.to && card.action"
+                        :to="card.to"
+                        :class="GROUP_LINK"
+                        :aria-label="`${card.action}: ${card.title}`"
+                        :title="card.action"
+                        data-hoy-ver-todos
+                        ><span
+                          class="lucide-chevron-right size-5"
+                          aria-hidden="true"
+                      /></RouterLink>
+                      <a
+                        v-else-if="card.href && card.action"
+                        :href="card.href"
+                        :class="GROUP_LINK"
+                        :aria-label="`${card.action}: ${card.title}`"
+                        :title="card.action"
+                        data-hoy-ver-todos
+                        ><span
+                          class="lucide-chevron-right size-5"
+                          aria-hidden="true"
+                      /></a>
+                      <button
+                        v-else-if="card.hoja && card.action"
+                        type="button"
+                        :class="GROUP_LINK"
+                        :aria-label="`${card.action}: ${card.title}`"
+                        :title="card.action"
+                        data-hoy-ver-todos
+                        @click="openHoja(card.hoja)"
+                      >
+                        <span
+                          class="lucide-chevron-right size-5"
+                          aria-hidden="true"
+                        />
+                      </button>
                       <span
-                        class="lucide-chevron-right size-5"
+                        v-else
+                        class="size-11 flex-none"
                         aria-hidden="true"
                       />
-                    </button>
-                    <span v-else class="size-11 flex-none" aria-hidden="true" />
+                    </template>
+                    <!-- the row itself goes to the list: the same «›», in the same column -->
+                    <span
+                      v-else
+                      class="pointer-events-none relative flex size-11 flex-none items-center justify-center text-ink-gray-7"
+                      aria-hidden="true"
+                    >
+                      <span
+                        v-if="card.to || card.href || card.hoja"
+                        class="lucide-chevron-right size-5"
+                      />
+                    </span>
                   </div>
                   <ExpandTransition>
                     <div
@@ -666,7 +720,7 @@
                     </div>
                   </ExpandTransition>
                 </div>
-                <!-- A card without documents is itself the row: it opens its app. -->
+                <!-- A card with no count and no documents: one row that opens its app. -->
                 <ListRow
                   v-else
                   :title="card.title"
@@ -879,7 +933,7 @@
                   }}</span>
                   <span
                     v-if="lastHandoverText"
-                    class="truncate font-normal text-ink-gray-6"
+                    class="line-clamp-2 break-words font-normal text-ink-gray-6 [text-wrap:balance]"
                     data-testid="hoy-turno-ultima"
                     >{{ lastHandoverText }}</span
                   >

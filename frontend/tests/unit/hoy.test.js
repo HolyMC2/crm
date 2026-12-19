@@ -2859,6 +2859,43 @@ describe('hoyPage', () => {
       expect(link.getAttribute('data-to')).toContain('/compras')
       // A source without rows (the register) stays one row.
       expect(section('continuar').textContent).toContain('Register open')
+      // The header's disc sits on the kit row's 16 px edge at every width.
+      const head = compras.querySelector('[data-hoy-plegar]').parentElement
+      expect(head.className).toContain('pl-4')
+      expect(head.className).not.toMatch(/sm:pl-/)
+    })
+
+    it('a source with a count and no rows is a header too: its figure in the column, the row its link', async () => {
+      serve({
+        'crm.api.hoy.page': {
+          ...DAY,
+          continuar: {
+            ...GROUPS,
+            sources: [
+              ...GROUPS.sources,
+              {
+                key: 'doco.transferencias',
+                label: 'Transferencias',
+                count: 5,
+                detail: '5 comprobantes por revisar',
+                url: '/crm/transferencias',
+                rows: [],
+              },
+            ],
+          },
+        },
+      })
+      await mount()
+      await vi.waitFor(() => expect(group('doco.transferencias')).toBeTruthy())
+      const row = group('doco.transferencias')
+      expect(row.querySelector('[data-hoy-cifra]').textContent).toBe('5')
+      expect(row.querySelector('[data-hoy-plegar]')).toBeNull()
+      expect(row.hasAttribute('data-hoy-plegado')).toBe(false)
+      expect(
+        row.querySelector('[data-hoy-abrir]').getAttribute('data-to'),
+      ).toContain('/transferencias')
+      // It does not count as a group: the two with rows still start folded.
+      expect(group('doco.compras').hasAttribute('data-hoy-plegado')).toBe(true)
     })
 
     it('a tap opens the rows in place and the device remembers it', async () => {
@@ -2867,10 +2904,13 @@ describe('hoyPage', () => {
       await vi.waitFor(() => expect(group('doco.compras')).toBeTruthy())
       const toggle = group('doco.compras').querySelector('[data-hoy-plegar]')
       expect(toggle.getAttribute('aria-expanded')).toBe('false')
+      expect(group('doco.compras').className).not.toContain('bg-surface-gray-1')
       toggle.click()
       await nextTick()
       expect(group('doco.compras').textContent).toContain('CellCity')
       expect(toggle.getAttribute('aria-expanded')).toBe('true')
+      // An open group sits on one step of tone, so its rows read as its own.
+      expect(group('doco.compras').className).toContain('bg-surface-gray-1')
       expect(JSON.parse(localStorage.getItem(HOY_PLIEGUE_STORAGE))).toEqual({
         '': { open: { 'doco.compras': true } },
       })
@@ -2920,10 +2960,13 @@ describe('hoyPage', () => {
       const tiles = section('accesos').querySelectorAll('button')
       expect(tiles[0].getAttribute('data-testid')).toBe('hoy-ver-resumen')
       expect(tiles[1].getAttribute('data-testid')).toBe('hoy-entregar-turno')
-      expect(
-        section('accesos').querySelector('[data-testid="hoy-turno-ultima"]')
-          .textContent,
-      ).toBe('Last: ayer a las 21:05')
+      const last = section('accesos').querySelector(
+        '[data-testid="hoy-turno-ultima"]',
+      )
+      expect(last.textContent).toBe('Last: ayer a las 21:05')
+      // The time is the point: the line wraps to a second line, never «…».
+      expect(last.className).not.toContain('truncate')
+      expect(last.className).toContain('line-clamp-2')
       expect(section('accesos').getAttribute('data-collapsed')).toBeNull()
     })
 

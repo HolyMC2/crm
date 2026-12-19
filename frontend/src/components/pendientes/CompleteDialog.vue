@@ -93,6 +93,7 @@ import {
   datePresets,
   pendienteError,
   pendientesApi,
+  priorityLabel,
 } from '@/composables/usePendientes'
 
 const props = defineProps({
@@ -108,11 +109,10 @@ const result = ref(''),
   problem = ref(null),
   nextInput = ref(null)
 const next = reactive({ description: '', date: '', priority: 'Medium' })
-const priorityOptions = [
-  { label: __('High'), value: 'High' },
-  { label: __('Medium'), value: 'Medium' },
-  { label: __('Low'), value: 'Low' },
-]
+const priorityOptions = ['High', 'Medium', 'Low'].map((value) => ({
+  label: priorityLabel(value),
+  value,
+}))
 let receipt = null
 // A new task resets the form; reopening the same task keeps unsaved text.
 watch(
