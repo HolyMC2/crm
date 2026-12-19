@@ -325,6 +325,7 @@ import { Button } from 'frappe-ui'
 import { AppBar, ListGroup, ListRow, StatusChip } from '@/components/ui'
 import { useLiveList } from '@/composables/liveList'
 import { useTapWrites } from '@/composables/useTapWrites'
+import { formatDate } from '@/utils/display'
 import { bancosApi, dayLabel, errorText, money } from './bancos'
 import AvisoRevisar from './AvisoRevisar.vue'
 import { parApi, parLine } from './estados'
@@ -492,6 +493,13 @@ function paint(result, from) {
       waiting(result, receipt.group, receipt.name)
     )
       dropReceipt(receipt)
+  // a row the books no longer list takes its problem and typed values with it
+  for (const held of [problems, drafts])
+    for (const key of Object.keys(held)) {
+      const cut = key.indexOf(':')
+      if (!waiting(result, key.slice(0, cut), key.slice(cut + 1)))
+        delete held[key]
+    }
 }
 
 let sequence = 0
@@ -763,7 +771,8 @@ function quitar(m) {
   }
   if (Date.now() - armedAt < SURE_MS) return
   disarm()
-  const movement = `${Number(m.withdrawal) ? 'salió' : 'entró'} ${money(Number(m.withdrawal) || Number(m.deposit))}`
+  // the day the row showed tells apart two movements of the same amount
+  const movement = `${Number(m.withdrawal) ? 'salió' : 'entró'} ${money(Number(m.withdrawal) || Number(m.deposit))}, ${formatDate(m.date, { weekday: true })}`
   send(
     {
       group: 'mov',

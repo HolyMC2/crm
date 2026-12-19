@@ -519,7 +519,7 @@ describe('Avisos del banco at the tap', () => {
       return { ok: true }
     })
     const page = await mountPage()
-    vi.useFakeTimers()
+    vi.useFakeTimers({ now: new Date(2026, 11, 19, 10) })
     page.quitar().click()
     await nextTick()
     expect(door.of('quitar_movimiento')).toEqual([])
@@ -539,7 +539,11 @@ describe('Avisos del banco at the tap', () => {
     await nextTick()
     expect(page.mov()).toBeNull()
     expect(page.receipts()).toEqual([
-      { name: 'M-1', text: 'Quitando: salió $120.00', saving: true },
+      {
+        name: 'M-1',
+        text: 'Quitando: salió $120.00, sáb 12 dic',
+        saving: true,
+      },
     ])
     await vi.advanceTimersByTimeAsync(0)
     expect(door.of('quitar_movimiento')).toEqual([
@@ -548,7 +552,11 @@ describe('Avisos del banco at the tap', () => {
     gate.resolve()
     await vi.advanceTimersByTimeAsync(1000)
     expect(page.receipts()).toEqual([
-      { name: 'M-1', text: 'Quitado: salió $120.00', saving: false },
+      {
+        name: 'M-1',
+        text: 'Quitado: salió $120.00, sáb 12 dic',
+        saving: false,
+      },
     ])
   })
 
@@ -586,6 +594,12 @@ describe('Avisos del banco at the tap', () => {
     await page.pick('A-2', 'BA-2')
     expect(back().querySelector('[data-aviso-reintentar]')).toBeNull()
     expect(page.problem(back())).toBe('No se pudo guardar.')
+    // the line keeps its height: «Asignar» does not move under the thumb
+    expect(
+      back()
+        .querySelector('[data-aviso-problema]')
+        .classList.contains('min-h-11'),
+    ).toBe(true)
     // back to what was sent: the same decision again
     await page.pick('A-2', 'BA-1')
     expect(back().querySelector('[data-aviso-reintentar]')).not.toBeNull()

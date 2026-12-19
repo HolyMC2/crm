@@ -49,6 +49,7 @@
       v-if="problem"
       role="alert"
       class="flex flex-wrap items-center gap-x-2 text-sm text-ink-red-7"
+      :class="problem.retry ? 'min-h-11' : ''"
       data-aviso-problema
     >
       <p>{{ problem.text }}</p>
