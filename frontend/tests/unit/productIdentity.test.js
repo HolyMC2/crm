@@ -12,7 +12,6 @@ import {
   PRODUCT_IDENTITY,
   resolveProductIdentity,
 } from '@/utils/productIdentity'
-import BrandLogo from '@/components/BrandLogo.vue'
 import { getSettings, syncBrandFavicon } from '@/stores/settings'
 import {
   _resetProductIndex,
@@ -234,8 +233,6 @@ vi.mock('@/composables/breakpoint', async () => {
 describe('productIdentity', () => {
   beforeAll(() => useStubs('productIdentity'))
 
-  const cleanups = []
-
   const probes = []
 
   beforeEach(() => {
@@ -252,22 +249,9 @@ describe('productIdentity', () => {
   })
 
   afterEach(() => {
-    cleanups.splice(0).forEach((cleanup) => cleanup())
     probes.length = 0
     vi.unstubAllGlobals()
   })
-
-  function mountLogo(brand) {
-    const el = document.createElement('div')
-    document.body.append(el)
-    const app = createApp({ render: () => h(BrandLogo, { modelValue: brand }) })
-    app.mount(el)
-    cleanups.push(() => {
-      app.unmount()
-      el.remove()
-    })
-    return el
-  }
 
   describe('CRM display identity', () => {
     it('has usable defaults while settings are unavailable', () => {
@@ -276,10 +260,6 @@ describe('productIdentity', () => {
         logo: '',
         favicon: PRODUCT_IDENTITY.favicon,
       })
-      const el = mountLogo(resolveProductIdentity())
-      expect(
-        el.querySelector('svg[role="img"]').getAttribute('aria-label'),
-      ).toBe('CRM')
     })
 
     it('preserves custom settings without mutating them', () => {
@@ -303,26 +283,6 @@ describe('productIdentity', () => {
         logo: '',
         favicon: PRODUCT_IDENTITY.favicon,
       })
-    })
-
-    it('falls back after a broken tenant logo and recovers after changing it', async () => {
-      const brand = reactive(
-        resolveProductIdentity({
-          brand_name: 'A long tenant name',
-          brand_logo: '/files/missing.png',
-        }),
-      )
-      const el = mountLogo(brand)
-      expect(el.querySelector('img').alt).toBe('A long tenant name')
-      el.querySelector('img').dispatchEvent(new Event('error'))
-      await nextTick()
-      expect(el.querySelector('img')).toBeNull()
-      expect(el.querySelector('svg').getAttribute('aria-label')).toBe(
-        'A long tenant name',
-      )
-      brand.logo = '/files/new.png'
-      await nextTick()
-      expect(el.querySelector('img').getAttribute('src')).toBe('/files/new.png')
     })
 
     it('updates reactive names and favicon, resets removed overrides and leaves the colour to the site palette', () => {

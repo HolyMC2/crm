@@ -82,6 +82,7 @@ import {
 } from '@/components/scripts/scripts'
 import Scripts from '@/pages/Scripts.vue'
 import AutomationWorkspace from '@/pages/AutomationWorkspace.vue'
+import { readWorkspace } from '@/utils/automationWorkspace'
 import { useStubs } from './helpers/mockSwitch.js'
 
 const calls = vi.hoisted(() => [])
@@ -1950,6 +1951,44 @@ describe('automationWorkspace', () => {
       })
       button('Retry').click()
       await settle()
+      expect(leave).toHaveBeenCalledWith('/desk/automatizaciones?dept=sales')
+    })
+    it('draws the guard from the router’s read, asking nothing again', async () => {
+      state3.call.mockResolvedValue({
+        available: false,
+        reason: 'not_installed',
+      })
+      await readWorkspace(
+        { fullPath: '/automations', query: {} },
+        '/crm/disparadores',
+      )
+      state3.call.mockClear()
+      await mount()
+      expect(state3.call).not.toHaveBeenCalled()
+      expect(root.textContent).toContain('not installed')
+    })
+    it('a retry after the router’s failed read asks with the router’s way back', async () => {
+      state3.call.mockRejectedValue(new Error('Service unavailable'))
+      await readWorkspace(
+        { fullPath: '/automations', query: {} },
+        '/crm/disparadores',
+      )
+      state3.call.mockClear()
+      await mount()
+      expect(state3.call).not.toHaveBeenCalled()
+      expect(root.querySelector('[role="alert"]').textContent).toContain(
+        'Service unavailable',
+      )
+      state3.call.mockResolvedValue({
+        available: true,
+        workspace_url: '/desk/automatizaciones?dept=sales',
+      })
+      button('Retry').click()
+      await settle()
+      expect(state3.call).toHaveBeenCalledExactlyOnceWith(
+        'crm.api.automation_workspace.get_context',
+        expect.objectContaining({ return_to: '/crm/disparadores' }),
+      )
       expect(leave).toHaveBeenCalledWith('/desk/automatizaciones?dept=sales')
     })
     it('rejects an incomplete or external workspace destination', async () => {

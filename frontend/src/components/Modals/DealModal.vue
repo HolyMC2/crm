@@ -98,7 +98,6 @@
               <Field
                 v-model="customerDetails.address_line1"
                 :label="__('Address Line 1')"
-                :placeholder="__('Street address')"
               />
               <Field v-model="customerDetails.city" :label="__('City')" />
               <Link
@@ -203,15 +202,16 @@ const chooseExistingOrganization = ref(false)
 
 const intakeRequested = ref(false)
 
+// What this site calls a customer's tax ID (RFC, NIT, RUC…): the label the
+// shop's Customer record carries, translated, from the page boot (crm/www/crm.py).
+const taxIdLabel = window.tax_id_label || __('Tax ID', null, 'Trato')
+
 // Doco customization: customer details for ERPNext sync.
 // Pre-filled from company defaults; passed to sync_deal_contacts_to_erpnext
 // after deal creation so every contact gets an Individual Customer + address.
 // tax_id + birthday mirror the Intake (mostrador) SPA "Más datos del cliente"
 // section so the FCRM operator can capture the same identity data without
 // switching apps.
-// What this site calls a customer's tax ID (RFC, NIT, RUC…): the label the
-// shop's Customer record carries, translated, from the page boot (crm/www/crm.py).
-const taxIdLabel = window.tax_id_label || __('Tax ID', null, 'Trato')
 const customerDetails = ref({
   address_line1: '',
   city: '',

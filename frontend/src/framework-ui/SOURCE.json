@@ -8,11 +8,7 @@
   "paths": [
     "ui/src/telemetry/index.ts",
     "ui/src/telemetry/telemetry.ts",
-    "ui/src/telemetry/pulse.ts",
-    "ui/src/components/Onboarding/",
-    "ui/src/components/SignupBanner/",
-    "ui/src/components/TrialBanner/",
-    "ui/src/utils/session.ts"
+    "ui/src/telemetry/pulse.ts"
   ],
   "omitted": [
     "*.test.ts, README.md",
@@ -20,23 +16,10 @@
   ],
   "formatting": "prettier 3.2.5 with frontend/.prettierrc.json (semi: false, singleQuote), so a diff against upstream shows style plus the changes below",
   "local_changes": {
-    "components/Onboarding/onboarding.ts": [
-      "1. steps are registered per (appName, user) and the status resource is cached per user, so a second user on the same tab does not read the first user's steps",
-      "2. updateOnboardingStep, updateAll, skip, skipAll, reset and resetAll return the native persistence promise; local completion and callbacks publish only after the status POST succeeds, and a rejection reaches the caller (CRM retains the failed action and offers Retry)",
-      "3. saved steps are matched by name, keeping historical hidden steps and adding newly eligible ones; a new eligible step reopens a completed onboarding; setUp re-registers and replaces callbacks"
-    ],
-    "components/Onboarding/types.ts": [
-      "the six write methods return Promise<void>"
-    ],
-    "index.ts": ["crm-authored root barrel limited to the vendored pieces"],
+    "index.ts": ["crm-authored root barrel limited to the vendored telemetry"],
     "lint": [
-      "crm eslint errors fixed in place: HelpModal.vue footer v-for :key and headingTitle returns '' when neither heading applies; pulse.ts empty catch blocks carry a comment; session.ts let -> const"
-    ],
-    "i18n": [
-      "every visible string of HelpModal, HelpCenter, OnboardingSteps, GettingStartedBanner, IntermediateStepModal, SignupBanner and TrialBanner (text, label, placeholder, aria-label, the computed headings and menu labels) goes through crm's global __() with its es-MX msgstr in crm/locale/es.po; strings built by concatenation or template literals became __() with {0} placeholders",
-      "TrialBanner's trialMessage is a computed, so a newer dictionary repaints it",
-      "HelpModal's footer item reads «Help center» like its heading (upstream spells it «Help centre»)"
+      "crm eslint errors fixed in place: pulse.ts empty catch blocks carry a comment"
     ]
   },
-  "tests": "frontend/tests/unit/crmOnboarding.test.js and startupTelemetry.test.js exercise the vendored files through the alias"
+  "tests": "frontend/tests/unit/startupTelemetry.test.js exercises the vendored files through the alias"
 }

@@ -152,8 +152,7 @@ describe('the whole /crm SPA speaks Spanish', () => {
   })
 
   it('passes no English as a static attribute', () => {
-    // src/framework-ui (frappe's @framework/ui as vendored) is checked too: its
-    // copy goes through __() as a recorded local change (SOURCE.json).
+    // src/framework-ui (frappe's @framework/ui as vendored) is checked too.
     const hardCoded = sources
       .filter((path) => path.endsWith('.vue'))
       .flatMap((path) =>

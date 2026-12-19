@@ -16,6 +16,7 @@ import {
 } from '@/composables/navModel'
 import { routeKey } from '@/utils/routeKey'
 import { canReturnToReferrer } from '@/utils/historyBack'
+import { takeWorkspaceRead } from '@/utils/automationWorkspace'
 import { ref } from 'vue'
 import { swipeBackHandlers } from '@/composables/swipeBack'
 import { noteVisit, takeVisits } from '@/utils/visited'
@@ -552,6 +553,12 @@ describe('routerAutomations', async () => {
       })
       await router.push('/automations')
       expect(router.currentRoute.value.name).toBe('Automations')
+      // The page draws its guard from this read instead of asking again.
+      expect(state.call).toHaveBeenCalledOnce()
+      expect(takeWorkspaceRead('/automations')).toMatchObject({
+        returnTo: '/crm/hoy',
+        context: { available: false, reason: 'not_installed' },
+      })
       state.call.mockResolvedValueOnce({
         available: true,
         workspace_url: 'https://evil.invalid/',

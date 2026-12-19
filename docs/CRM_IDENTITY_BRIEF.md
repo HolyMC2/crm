@@ -55,7 +55,7 @@ Confirmed source defects to address with this slice:
 | Surface | Source anchors | Required result |
 | --- | --- | --- |
 | App metadata and launcher | `crm/hooks.py` | New display name/description/mark; existing app identity and permission checks retained |
-| Desktop/mobile navigation | `frontend/src/components/Layouts/DocoNavRail.vue`, `Mobile/MobileSidebar.vue`, `BrandLogo.vue`, `stores/settings.js` | One effective name/logo resolver; tenant overrides work on both shells |
+| Desktop/mobile navigation | `frontend/src/components/Layouts/DocoNavRail.vue`, `Mobile/MobileSidebar.vue`, `stores/settings.js` | One effective name/logo resolver; tenant overrides work on both shells |
 | Browser and installed PWA | `frontend/index.html`, `frontend/vite.config.js`, `frontend/public/favicon.png`, `crm/public/manifest/` | Titles, shortcuts, maskable/Apple icons and splash assets agree; old installations upgrade coherently |
 | Public app/form entry | `crm/www/crm.py`, `crm/www/crm_form.html` | Consistent product identity without changing form authority or URLs |
 | About, help and permissions | `Modals/AboutModal.vue`, `pages/NotPermitted.vue`, `pages/PersonaForm.vue` | Fork/product/support identity is clear; upstream attribution retained |

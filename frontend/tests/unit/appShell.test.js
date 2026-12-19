@@ -41,8 +41,9 @@ import { debounce, highlightSegments } from '@/utils/searchHighlight'
 
 describe('aboutModal', () => {
   // A `bare` Dialog renders no header and no X (frappe-ui 1.0.2); AboutModal has
-  // to bring its own close control. UserDropdown is the only opener and the shell
-  // rail replaced it, so this is the only place the control is exercised.
+  // to bring its own close control. GlobalModals mounts it on showAboutModal
+  // (composables/modals.js), which no shell control sets, so this is the only
+  // place the control is exercised.
   let app
 
   let root

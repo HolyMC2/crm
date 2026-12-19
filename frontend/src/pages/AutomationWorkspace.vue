@@ -29,7 +29,10 @@
 </template>
 <script setup>
 import { errorText } from '@/utils/errorText'
-import { workspaceContext } from '@/utils/automationWorkspace'
+import {
+  takeWorkspaceRead,
+  workspaceContext,
+} from '@/utils/automationWorkspace'
 import { refused } from '@/composables/muelleShell'
 import { EmptyState } from '@/components/ui'
 import { onUnmounted, ref, watch } from 'vue'
@@ -40,15 +43,21 @@ const context = ref(null),
   error = ref(''),
   denied = ref(false)
 let epoch = 0
+// Where the workspace's «Volver» returns: the router's choice, kept for Retry.
+let returnTo
 async function load() {
   const stamp = ++epoch
   error.value = ''
   denied.value = false
   context.value = null
+  const read = takeWorkspaceRead(route.fullPath)
+  if (read) returnTo = read.returnTo
   try {
-    const result = await workspaceContext(route.query)
+    if (read?.error) throw read.error
+    const result =
+      read?.context || (await workspaceContext(route.query, returnTo))
     if (stamp !== epoch) return
-    // The router's own read failed a moment ago and this one answered: open it.
+    // A retry or a later read found it: open it.
     if (result.available) return window.location.replace(result.workspace_url)
     context.value = result
   } catch (e) {

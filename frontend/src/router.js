@@ -21,7 +21,7 @@ import { legacyIdentityRoute, safeIntendedRoute } from '@/utils/shellRoutes'
 import { sessionEnded } from '@/utils/sessionGuard'
 import { legacyTasksRoute } from '@/composables/usePendientesRoutes'
 import { prefetchHoy } from '@/utils/hoyPrefetch'
-import { workspaceContext } from '@/utils/automationWorkspace'
+import { readWorkspace } from '@/utils/automationWorkspace'
 // Before createWebHistory: the sheets' popstate gate must run before the router's.
 import '@/components/ui/sheetGate'
 
@@ -1773,15 +1773,15 @@ const routes = [
     },
     // The row, Disparadores and a deal's link open the workspace itself, and its
     // «Volver» comes back to where the worker was. The page only says why it
-    // can't open (not installed, still being set up, refused); a phone gets the
-    // desktop-only guard.
+    // can't open (not installed, still being set up, refused), from this same
+    // read; a phone gets the desktop-only guard.
     beforeEnter: async (to, from) => {
       if (isPhone()) return true
       const first = !from.matched.length
-      const context = await workspaceContext(
-        to.query,
+      const { context } = await readWorkspace(
+        to,
         first ? '/crm/ventas' : `/crm${from.fullPath}`,
-      ).catch(() => null)
+      )
       return context?.available ? toDesk(context.workspace_url, first) : true
     },
   },
