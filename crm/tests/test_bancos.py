@@ -720,8 +720,8 @@ class TestCuadreSite(IntegrationTestCase):
 		self.assertEqual(after["pairs"], [])
 		self.assertEqual(after["difference"], -350.0)  # linking moves no money
 
-	def _paid_purchase(self, date, amount):
-		"""A purchase paid from the account (is_paid): the charge's own record in the books, no Payment Entry."""
+	def _paid_purchase(self, date, amount, is_return=False):
+		"""A purchase paid from the account (is_paid): the charge's own record in the books, no Payment Entry; its return puts the money back."""
 		tag = uuid.uuid4().hex[:6]
 		supplier = (
 			frappe.get_doc(
@@ -764,10 +764,18 @@ class TestCuadreSite(IntegrationTestCase):
 				"currency": self.currency,
 				"conversion_rate": 1,
 				"disable_rounded_total": 1,
-				"items": [{"item_code": item, "qty": 1, "rate": amount, "expense_account": expense}],
+				"is_return": int(is_return),
+				"items": [
+					{
+						"item_code": item,
+						"qty": -1 if is_return else 1,
+						"rate": amount,
+						"expense_account": expense,
+					}
+				],
 				"is_paid": 1,
 				"cash_bank_account": self.ledger,
-				"paid_amount": amount,
+				"paid_amount": -amount if is_return else amount,
 			}
 		).insert()
 		doc.submit()
@@ -825,6 +833,47 @@ class TestCuadreSite(IntegrationTestCase):
 		with patch.object(bancos, "_contador_module", return_value=None):
 			self._a_paid_purchase_pairs_with_its_charge_and_links()
 			self._a_paid_purchase_from_another_account_is_not_a_candidate()
+
+	def test_a_paid_purchase_return_offers_ligar_only_where_the_engine_proposes_it(self):
+		date = add_days(self.start, 3)
+		refund = self._paid_purchase(date, 70, is_return=True)
+		deposit = self._bt(date, 70, "DEVOLUCION PROVEEDOR")
+
+		def state():
+			answer = bancos_cuadre.cuadre(self.bank_account)
+			paired = {
+				row["movimiento"]["name"]: (
+					row["registro"]["doctype"],
+					row["registro"]["name"],
+					row["ligable"],
+				)
+				for row in answer["pairs"]
+			}
+			books = [row["name"] for row in answer["only_books"]]
+			ready = [
+				row["name"] for row in bancos_cuadre.unlinked_entries(self.bank_account) if row["matchable"]
+			]
+			return paired.get(deposit), refund in books, refund in ready
+
+		# ERPNext's engine proposes a paid purchase only for a charge: Cuadre offers no «Ligar» for the refund
+		# (it stays apart, in the books only) and Doco's Por explicar does not count it as ready.
+		with patch.object(bancos, "_contador_module", return_value=None):
+			self.assertEqual(state(), (None, True, False))
+		if not bancos._contador_module():
+			return
+		# Contador pairs the return with the refund and links it.
+		self.assertEqual(state(), (("Purchase Invoice", refund, True), False, True))
+		linked = bancos_cuadre.ligar(
+			self.bank_account, [{"movimiento": deposit, "doctype": "Purchase Invoice", "name": refund}]
+		)
+		self.assertEqual([row["movimiento"] for row in linked["ligados"]], [deposit], linked["rechazados"])
+		self.assertEqual(frappe.db.get_value("Bank Transaction", deposit, "unallocated_amount"), 0)
+
+	def test_an_older_contador_without_its_own_list_links_only_payments_and_journal_entries(self):
+		older = SimpleNamespace()
+		self.assertEqual(bancos._matchable(older), ("Payment Entry", "Journal Entry"))
+		entries = [("Journal Entry", "JE-1", 10.0), ("Purchase Invoice", "PINV-1", -10.0)]
+		self.assertEqual(bancos._linkable(self.ledger, entries, older), {("Journal Entry", "JE-1")})
 
 	def test_request_ids_are_stable_and_in_contadors_shape(self):
 		first = bancos_cuadre._request_id("ACC-BTN-2026-00437", "Payment Entry", "ACC-PAY-2026-00182")

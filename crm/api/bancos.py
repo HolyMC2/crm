@@ -37,6 +37,8 @@ PAGE = 50
 # (a Purchase Invoice paid from the account is its own payment). Where Contador owns reconciliation,
 # its list decides instead (`_matchable`).
 MATCHABLE = ("Payment Entry", "Journal Entry", "Purchase Invoice")
+# What a Contador from before it published its own list (bank_automation.VOUCHERS) confirms from here.
+CONTADOR_BEFORE_VOUCHERS = ("Payment Entry", "Journal Entry")
 # ERPNext's discovery of paid purchases has no date filter; only rows inside the window are kept.
 UNDATED = ("Purchase Invoice",)
 OPEN_INVOICE = {"deposit": "Sales Invoice", "withdrawal": "Purchase Invoice"}
@@ -1028,10 +1030,35 @@ def _contador_module():
 
 
 def _matchable(contador=None):
-	"""What a movement can be linked to: the list of the engine that links it (Contador's where it owns reconciliation; an older Contador without one keeps ours)."""
+	"""What a movement can be linked to: the list of the engine that links it (Contador's where it owns reconciliation; an older Contador without one, what it confirmed before)."""
 	if contador:
-		return tuple(getattr(contador, "VOUCHERS", None) or MATCHABLE)
+		return tuple(getattr(contador, "VOUCHERS", None) or CONTADOR_BEFORE_VOUCHERS)
 	return MATCHABLE
+
+
+def _linkable(ledger, entries, contador=None):
+	"""Which unlinked book entries on a bank ledger the linking engine can propose for a movement: `entries` are (doctype, name, amount), the ledger's signed amount (money in positive). Contador judges its own; ERPNext's engine proposes a paid purchase only against a charge and in the ledger's currency."""
+	if contador and hasattr(contador, "linkable"):
+		return set(contador.linkable(ledger, entries))
+	matchable = _matchable(contador)
+	out = {(doctype, name) for doctype, name, _amount in entries if doctype in matchable}
+	purchases = sorted(name for doctype, name in out if doctype == "Purchase Invoice")
+	if not purchases:
+		return out
+	company, currency = frappe.get_cached_value("Account", ledger, ["company", "account_currency"]) or (
+		None,
+		None,
+	)
+	currency = currency or (company_currency(company) if company else None)
+	fits = set(
+		frappe.get_all(
+			"Purchase Invoice", filters={"name": ["in", purchases], "currency": currency}, pluck="name"
+		)
+	)
+	for doctype, name, amount in entries:
+		if doctype == "Purchase Invoice" and (flt(amount, 2) >= 0 or name not in fits):
+			out.discard((doctype, name))
+	return out
 
 
 def _fiscal_role():
