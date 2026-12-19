@@ -3213,16 +3213,16 @@ describe('hoyPage', () => {
         exc_type: 'ValidationError',
         _server_messages: JSON.stringify([JSON.stringify({ message })]),
       })
-    async function pick() {
+    async function pick(who = 'Tere') {
       const button = [...repairs().querySelectorAll('button')].find(
         (each) => each.textContent.trim() === 'Asignar',
       )
       button.click()
       await nextTick()
-      const tere = [...host.querySelectorAll('[role="dialog"] li button')].find(
-        (each) => each.textContent.trim() === 'Tere',
-      )
-      tere.click()
+      const choice = [
+        ...host.querySelectorAll('[role="dialog"] li button'),
+      ].find((each) => each.textContent.trim() === who)
+      choice.click()
       await nextTick()
     }
 
@@ -3290,7 +3290,7 @@ describe('hoyPage', () => {
       expect(calls('crm.api.hoy.page')).toEqual([])
     })
 
-    it('a group with more waiting is refilled from Pendientes’ own list after the run, not from the day', async () => {
+    it('a group with more waiting is refilled from Pendientes’ own list as soon as the write answers, and «Deshacer» keeps its length', async () => {
       const day = dayWith([
         task('T-1', 'Llamar a Ana', '2026-12-10'),
         task('T-2', 'Pedir fundas', '2026-12-11'),
@@ -3318,13 +3318,23 @@ describe('hoyPage', () => {
       option('Tomorrow').click()
       await nextTick()
       expect(ahora().textContent).not.toContain('Cotizar pantallas')
-      await vi.advanceTimersByTimeAsync(2000)
+      // No settling wait: the group is whole again a moment after the answer.
+      await vi.advanceTimersByTimeAsync(10)
       expect(calls('doco.pendientes.api.queue')).toEqual([
         ['doco.pendientes.api.queue', { segment: 'overdue', page_length: 2 }],
       ])
       expect(ahora().textContent).toContain('Cotizar pantallas')
       expect(ahora().textContent).not.toContain('Llamar a Ana')
       expect(ahora().querySelector('[data-count]').textContent).toBe('2')
+      // «Deshacer» puts the row back in its place; the group keeps its two rows.
+      toastAction(page.toast.success.mock.calls[0]).onClick()
+      await nextTick()
+      expect(ahora().querySelectorAll('article')).toHaveLength(2)
+      expect(ahora().textContent).toContain('Llamar a Ana')
+      expect(ahora().textContent).not.toContain('Cotizar pantallas')
+      expect(ahora().querySelector('[data-count]').textContent).toBe('3')
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(calls('doco.pendientes.api.queue')).toHaveLength(1)
       expect(calls('crm.api.hoy.page')).toEqual([])
       expect(calls('crm.api.hoy.continuar')).toEqual([])
     })
@@ -3350,9 +3360,11 @@ describe('hoyPage', () => {
         expect(ahora().textContent).toContain('Llamar a Ana'),
       )
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      page.toast.success.mockReturnValue('moved')
       option('Tomorrow').click()
       await nextTick()
       expect(ahora().textContent).not.toContain('Llamar a Ana')
+      expect(page.toast.success.mock.calls[0][0]).toMatch(/^Moved to /)
       await vi.advanceTimersByTimeAsync(700)
       expect(ahora().textContent).toContain('Llamar a Ana')
       expect(page.toast.error).toHaveBeenCalledWith(
@@ -3361,6 +3373,127 @@ describe('hoyPage', () => {
         ),
         expect.anything(),
       )
+      // Its «Movido a…» goes with it: that «Deshacer» would undo nothing.
+      expect(page.toast.dismiss).toHaveBeenCalledWith('moved')
+    })
+
+    it('a refused tap while «Continuar» is still on its way keeps that read: «Continuar» fills when it lands', async () => {
+      const later = deferred()
+      serve({
+        'crm.api.hoy.page': dayWith([
+          task('T-1', 'Llamar a Ana', '2026-12-10'),
+          task('T-2', 'Pedir fundas', '2026-12-11'),
+        ]),
+        'crm.api.hoy.continuar': () => later.promise,
+        'doco.pendientes.api.reschedule': () =>
+          Promise.reject(
+            refused('Reabre el pendiente antes de cambiar su fecha.'),
+          ),
+      })
+      await mount()
+      await vi.waitFor(() =>
+        expect(ahora().textContent).toContain('Llamar a Ana'),
+      )
+      expect(section('continuar').hasAttribute('data-skeleton')).toBe(true)
+      option('Tomorrow').click()
+      // The put-back reads the day again, «Continuar» left to its own read.
+      await vi.waitFor(() => expect(calls('crm.api.hoy.page')).toHaveLength(2))
+      await new Promise((done) => setTimeout(done, 0))
+      expect(ahora().textContent).toContain('Llamar a Ana')
+      later.resolve({ continuar: CONTINUAR })
+      await vi.waitFor(() =>
+        expect(section('continuar').textContent).toContain('Compras'),
+      )
+      expect(section('continuar').hasAttribute('data-skeleton')).toBe(false)
+      expect(calls('crm.api.hoy.continuar')).toHaveLength(1)
+    })
+
+    it('a put-back read that overtakes a teammate’s read takes over its «Continuar» read', async () => {
+      const reads = []
+      serve({
+        'crm.api.hoy.page': () => {
+          if (!reads.length) {
+            reads.push(null)
+            return dayWith([
+              task('T-1', 'Llamar a Ana', '2026-12-10'),
+              task('T-2', 'Pedir fundas', '2026-12-11'),
+            ])
+          }
+          const read = deferred()
+          reads.push(read)
+          return read.promise
+        },
+        'crm.api.hoy.continuar': { continuar: CONTINUAR },
+        'doco.pendientes.api.reschedule': () =>
+          Promise.reject(
+            refused('Reabre el pendiente antes de cambiar su fecha.'),
+          ),
+      })
+      await mount()
+      await vi.waitFor(() =>
+        expect(section('continuar').textContent).toContain('Compras'),
+      )
+      page.call.mockClear()
+      // A teammate's change reads the day (and, after it, «Continuar»)…
+      watcher('Event').refetch({
+        reason: 'change',
+        full: false,
+        names: ['E-1'],
+      })
+      await vi.waitFor(() => expect(reads).toHaveLength(2))
+      // …and a refused move reads the day again before that read answers.
+      option('Tomorrow').click()
+      await vi.waitFor(() => expect(reads).toHaveLength(3))
+      const moved = {
+        ...CONTINUAR,
+        sources: [{ ...CONTINUAR.sources[0], label: 'Compras de hoy' }],
+      }
+      serve({
+        'crm.api.hoy.page': () => reads.at(-1).promise,
+        'crm.api.hoy.continuar': { continuar: moved },
+      })
+      reads[2].resolve(
+        dayWith([
+          task('T-1', 'Llamar a Ana', '2026-12-10'),
+          task('T-2', 'Pedir fundas', '2026-12-11'),
+        ]),
+      )
+      reads[1].resolve(dayWith([task('T-2', 'Pedir fundas', '2026-12-11')]))
+      await vi.waitFor(() =>
+        expect(section('continuar').textContent).toContain('Compras de hoy'),
+      )
+      expect(calls('crm.api.hoy.continuar')).toEqual([
+        ['crm.api.hoy.continuar'],
+      ])
+    })
+
+    it('a deal’s next step moved: the day is read once after the run, for «Tratos sin seguimiento»', async () => {
+      serve({
+        'crm.api.hoy.page': dayWith([
+          {
+            ...task('T-1', 'Llamar a Ana', '2026-12-10'),
+            doctype: 'CRM Task',
+            reference_type: 'CRM Deal',
+            reference_name: 'D-1',
+          },
+          task('T-2', 'Pedir fundas', '2026-12-11'),
+        ]),
+        'crm.api.hoy.continuar': { continuar: CONTINUAR },
+        'doco.pendientes.api.reschedule': { row: { modified: 'T-1-v2' } },
+      })
+      await mount()
+      await vi.waitFor(() =>
+        expect(ahora().textContent).toContain('Llamar a Ana'),
+      )
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      page.call.mockClear()
+      option('Tomorrow').click()
+      await nextTick()
+      expect(ahora().textContent).not.toContain('Llamar a Ana')
+      await vi.advanceTimersByTimeAsync(2000)
+      // The server's copy, which the task's change already dropped; «Continuar» stays.
+      expect(calls('crm.api.hoy.page')).toEqual([['crm.api.hoy.page']])
+      expect(calls('crm.api.hoy.continuar')).toEqual([])
     })
 
     it('«Hecho» then the toast’s «Deshacer»: the row is open again at the tap, and no day read follows', async () => {
@@ -3434,6 +3567,44 @@ describe('hoyPage', () => {
       expect(calls('crm.api.hoy.page')).toEqual([])
       watcher('ToDo').refetch({ reason: 'change', full: false, names: ['T-9'] })
       await vi.waitFor(() => expect(calls('crm.api.hoy.page')).toHaveLength(1))
+    })
+
+    it('another write still on its way does not hide a teammate’s change to a record written minutes ago', async () => {
+      const slow = deferred()
+      serve({
+        'crm.api.hoy.page': dayWith([
+          task('T-1', 'Llamar a Ana', '2026-12-10'),
+          task('T-2', 'Pedir fundas', '2026-12-11'),
+        ]),
+        'crm.api.hoy.continuar': { continuar: CONTINUAR },
+        'doco.pendientes.api.reschedule': (args) =>
+          args.name === 'T-2' ? slow.promise : { row: { modified: 'T-1-v2' } },
+      })
+      await mount()
+      await vi.waitFor(() =>
+        expect(ahora().textContent).toContain('Llamar a Ana'),
+      )
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+      option('Tomorrow').click()
+      await vi.advanceTimersByTimeAsync(5000)
+      // T-2's write is still out when a teammate changes T-1.
+      option('Tomorrow').click()
+      await nextTick()
+      expect(calls('doco.pendientes.api.reschedule')).toHaveLength(2)
+      page.call.mockClear()
+      expect(
+        watcher('ToDo').refetch({
+          reason: 'change',
+          full: false,
+          names: ['T-2'],
+        }),
+      ).toBe(true)
+      expect(calls('crm.api.hoy.page')).toEqual([])
+      watcher('ToDo').refetch({ reason: 'change', full: false, names: ['T-1'] })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(calls('crm.api.hoy.page')).toHaveLength(1)
+      slow.resolve({ row: { modified: 'T-2-v2' } })
+      await vi.advanceTimersByTimeAsync(2000)
     })
 
     it('a section that says its rows patches only itself; a plain change reads the day', async () => {
@@ -3577,6 +3748,72 @@ describe('hoyPage', () => {
         expect(page.toast.error).toHaveBeenCalledWith(
           'That did not go through. Try again.',
         )
+      })
+
+      it('a pick still held when the page goes away goes out as a keepalive request, which outlives the page', async () => {
+        await mountRepairs({ 'taller.api.hoy.assign': { ok: true } })
+        const sent = vi.fn(async () => ({
+          ok: true,
+          json: async () => ({ message: { ok: true } }),
+        }))
+        vi.stubGlobal('fetch', sent)
+        try {
+          await pick()
+          window.dispatchEvent(new Event('pagehide'))
+          await vi.advanceTimersByTimeAsync(0)
+          expect(sent).toHaveBeenCalledTimes(1)
+          const [url, init] = sent.mock.calls[0]
+          expect(url).toBe('/api/method/taller.api.hoy.assign')
+          expect(init).toEqual(
+            expect.objectContaining({ method: 'POST', keepalive: true }),
+          )
+          expect(JSON.parse(init.body)).toEqual({
+            name: 'RO-1',
+            value: 'tere@example.test',
+            modified: 'ro-v1',
+          })
+          expect(calls('taller.api.hoy.assign')).toEqual([])
+          expect(page.toast.dismiss).toHaveBeenCalled()
+        } finally {
+          vi.unstubAllGlobals()
+        }
+      })
+
+      it('a pick for the worker reads the whole «Continuar» after the run: their own work in it moves too', async () => {
+        const mine = {
+          ...REPAIRS,
+          action: {
+            ...REPAIRS.action,
+            choices: {
+              LAB: [
+                ...REPAIRS.action.choices.LAB,
+                { value: 'ana@example.test', label: 'Ana' },
+              ],
+            },
+          },
+        }
+        const left = { ...mine, count: 2, rows: REPAIRS.rows.slice(1) }
+        await mountRepairs({
+          'taller.api.hoy.assign': { ok: true },
+          'crm.api.hoy.continuar': (args) =>
+            args?.fresh
+              ? {
+                  continuar: {
+                    available: true,
+                    items: [],
+                    sources: [left],
+                  },
+                }
+              : { continuar: { ...withRepairs, sources: [mine] } },
+        })
+        await pick('Ana')
+        await vi.advanceTimersByTimeAsync(8100)
+        expect(calls('crm.api.hoy.continuar')).toEqual([
+          ['crm.api.hoy.continuar', { fresh: 1 }],
+        ])
+        expect(calls('crm.api.hoy.page')).toEqual([])
+        expect(repairs().textContent).not.toContain('Moto G')
+        expect(repairs().textContent).toContain('iPhone 11')
       })
 
       it('a pick still held goes out when Hoy closes', async () => {

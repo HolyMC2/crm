@@ -4,7 +4,7 @@
 import { call } from 'frappe-ui'
 import { formatMoney } from '@/utils/display'
 import { can, moduleEnabled } from '@/vendor/muelle-shell/contracts'
-import { contactScope, contactStorage } from '@/utils/contactos'
+import { callError, contactScope, contactStorage } from '@/utils/contactos'
 import { sourceSlugs } from '@/utils/shellRoutes'
 import { takeHoy } from '@/utils/hoyPrefetch'
 import { hojaOf } from '@/components/primeros/primerosPasos'
@@ -704,13 +704,31 @@ export function continuarCards(
   return cards
 }
 
-/** The provider's own action on one row (e.g. Taller's «Asignar»), same method as Desk Hoy. */
-export function runSourceAction(source, row, value = '') {
-  return call(source.action.method, {
-    name: row.name,
-    value,
-    modified: row.modified,
+/** The provider's own action on one row (e.g. Taller's «Asignar»), same method as Desk Hoy. `keepalive`: sent as the page goes away, so the write outlives it. */
+export function runSourceAction(source, row, value = '', { keepalive } = {}) {
+  const args = { name: row.name, value, modified: row.modified }
+  const method = source.action.method
+  return keepalive ? postKeepalive(method, args) : call(method, args)
+}
+
+async function postKeepalive(method, args) {
+  const headers = {
+    Accept: 'application/json',
+    'Content-Type': 'application/json; charset=utf-8',
+  }
+  const token = globalThis.window?.csrf_token
+  if (token && token !== '{{ csrf_token }}')
+    headers['X-Frappe-CSRF-Token'] = token
+  const response = await fetch(`/api/method/${method}`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(args),
+    keepalive: true,
+    credentials: 'same-origin',
   })
+  const data = await response.json().catch(() => ({}))
+  if (response.ok) return data.message
+  throw callError(method, response.status, data)
 }
 
 /** The provider's second action beside it (the round's «Mañana»), when it has one. */

@@ -214,6 +214,9 @@ export function usePendienteActions({
 
   // A ticked row on its way to «Completados»: Undo stops it where it is.
   const slides = new Map()
+  // A write put back takes its «Hecho» or «Movido a…» toast with it: that
+  // toast's «Deshacer» would undo nothing.
+  const unsay = (id) => id != null && toast.dismiss?.(id)
 
   /** «Hecho» in one tap, with Undo; a row already on its way stays as it is. */
   function complete(row, { toastDone = true } = {}) {
@@ -238,16 +241,18 @@ export function usePendienteActions({
         slides.set(key, stop)
         timer = setTimeout(slide, slideMs)
       } else slide()
-      if (toastDone)
-        toast.success(t('Pendiente completed'), {
-          duration: 8000,
-          action: {
-            label: t('Undo'),
-            onClick: () => reopen({ ...(locate(key) || row), ...closed }),
-          },
-        })
+      const said = toastDone
+        ? toast.success(t('Pendiente completed'), {
+            duration: 8000,
+            action: {
+              label: t('Undo'),
+              onClick: () => reopen({ ...(locate(key) || row), ...closed }),
+            },
+          })
+        : null
       return () => {
         stop()
+        unsay(said)
         putBack?.()
       }
     }
@@ -284,8 +289,12 @@ export function usePendienteActions({
     const patch = { date: date || null }
     patch.group = groupOf({ ...row, ...patch }, today())
     const show = () => {
-      said?.()
-      return replace(rowKey(row), patch)
+      const shown = said?.()
+      const back = replace(rowKey(row), patch)
+      return () => {
+        unsay(shown)
+        back?.()
+      }
     }
     return date
       ? send(row, 'reschedule', { date }, show)
