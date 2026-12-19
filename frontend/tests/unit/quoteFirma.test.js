@@ -746,10 +746,12 @@ describe('presupuesto', () => {
         '2026-10',
         '2026-09',
       ])
-      // Reading: the month on screen stays, never a blank page.
+      // Reading: the header names the month asked for at the tap, and the
+      // figures of the month on screen stay, never a blank page.
       expect(
         root.querySelector('[data-testid="presupuesto-month"]').textContent,
-      ).toContain('noviembre 2026')
+      ).toContain(monthLabel('2026-09'))
+      expect(root.querySelector('[data-tile="spent"]')).toBeTruthy()
       answers['2026-09'](board({ month: '2026-09', label: 'septiembre 2026' }))
       await flush()
       answers['2026-10'](board({ month: '2026-10', label: 'octubre 2026' }))

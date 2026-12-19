@@ -3,6 +3,7 @@
 // doco.workspaces.presupuesto serves it. This file keeps the URL state, the
 // wording and the edit payload pure so the page and its tests share them.
 import { money } from '@/composables/useCompras'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 function tr(message, replace, context = null) {
   if (typeof window !== 'undefined' && typeof window.__ === 'function')
@@ -34,16 +35,13 @@ export function shiftMonth(key, delta) {
   return `${year}-${String(month).padStart(2, '0')}`
 }
 
-/** «noviembre de 2026» for a month key or a date, in the page's language. */
+/** «noviembre 2026» for a month key or a date: the server's «MMMM yyyy», in the shop's locale. */
 export function monthLabel(value) {
   const match = /^(\d{4})-(\d{2})/.exec(String(value || ''))
   if (!match) return String(value || '')
   const date = new Date(Number(match[1]), Number(match[2]) - 1, 1)
-  const lang =
-    typeof document !== 'undefined' && document.documentElement?.lang
-      ? document.documentElement.lang
-      : undefined
-  return date.toLocaleDateString(lang, { month: 'long', year: 'numeric' })
+  const month = date.toLocaleDateString(tenantLocale(), { month: 'long' })
+  return `${month} ${match[1]}`
 }
 
 /** 0–100 for a bar: a line over its budget fills the bar, never overflows it. */

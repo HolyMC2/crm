@@ -19,8 +19,9 @@ vi.mock('frappe-ui', async () => {
       setColorScheme: vi.fn(),
     }),
     Button: {
-      props: ['label'],
-      setup: (props) => () => h('button', props.label),
+      props: ['label', 'variant'],
+      setup: (props) => () =>
+        h('button', { 'data-variant': props.variant || 'subtle' }, props.label),
     },
     createResource: () => ({ data: null, fetch: vi.fn() }),
     // The assistant sheet (its own suite) still uses frappe-ui's sheet.
@@ -5279,6 +5280,14 @@ describe('a link to nowhere', () => {
     )
     for (let i = 0; i < 20; i++) await until(() => false, 1)
     expect(bootCalls()).toHaveLength(1)
+    // The boot did not load: Gastos did not open, which is no denial, and
+    // with nowhere else to go «Reintentar» is the one filled button.
+    expect(pane.textContent).toContain('We could not open Gastos')
+    expect(pane.textContent).not.toContain('You do not have access')
+    const filled = [...pane.querySelectorAll('button')].filter(
+      (b) => b.dataset.variant === 'solid',
+    )
+    expect(filled.map((b) => b.textContent.trim())).toEqual(['Retry'])
     ;[...pane.querySelectorAll('button')]
       .find((b) => b.textContent.trim() === 'Retry')
       .click()

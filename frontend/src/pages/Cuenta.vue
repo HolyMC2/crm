@@ -261,7 +261,7 @@ import {
   watch,
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Button } from 'frappe-ui'
+import { Button, toast } from 'frappe-ui'
 import { EmptyState, Segmented } from '@/components/ui'
 import CuentaResumen from '@/components/cuenta/CuentaResumen.vue'
 import RefusalPane from '@/components/shell/RefusalPane.vue'
@@ -280,6 +280,7 @@ import {
   shellBoot,
 } from '@/composables/muelleShell'
 import { usePullRefresh } from '@/composables/usePullRefresh'
+import { errorText } from '@/utils/errorText'
 import { cuentaAllowed } from '@/utils/shellRoutes'
 
 // Sheets mount on their first open; Facturación and Tienda load with their tab.
@@ -408,9 +409,21 @@ async function refresh() {
   if (door.boot.value && !door.error.value)
     loadShell({ refresh: true }).catch(() => {})
 }
-// A pull re-reads the plan, or the permission when the page is guarded.
+// A pull re-reads the plan, or the permission when the page is guarded; a
+// check that could not run says so, as the pane's «Reintentar» does.
 const { pull, refreshing } = usePullRefresh(scroller, () =>
-  allowed.value ? refresh() : retryAccess().catch(() => {}),
+  allowed.value
+    ? refresh()
+    : retryAccess().catch((error) =>
+        toast.error(
+          errorText(
+            error,
+            __(
+              'We could not check your permissions. Retry once you are back online.',
+            ),
+          ),
+        ),
+      ),
 )
 
 // Mi plan offers «Activar plan» only on a trial. A link (Hoy's card, the

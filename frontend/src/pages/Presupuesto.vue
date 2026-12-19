@@ -60,7 +60,7 @@
             class="title-face min-w-0 flex-1 truncate text-center text-xl font-semibold text-ink-gray-9"
             aria-live="polite"
           >
-            {{ board.label }}
+            {{ monthShown }}
           </h2>
           <button
             type="button"
@@ -572,6 +572,14 @@ let focusTimer = 0
 // Two quick taps on ‹ read two months; only the last one asked lands.
 let ticket = 0
 
+// The month the worker stepped to shows at the tap; the figures stay on the
+// month read until its answer lands.
+const monthShown = computed(() => {
+  const asked = queryMonth(route.query.mes)
+  return asked && asked !== board.value?.month
+    ? monthLabel(asked)
+    : board.value?.label
+})
 const tiles = computed(() => boardTiles(board.value))
 const groups = computed(() => groupLines(board.value?.lines || []))
 const columns = computed(() => historyColumns(board.value?.history || []))

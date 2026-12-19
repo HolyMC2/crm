@@ -2,7 +2,8 @@
   <!-- One refusal for every guard (the shell's blocked module, Not Permitted,
        Mi cuenta): why, then the way on. The server's fix or the worker's own
        landing is the one filled button; asking for access and retrying are
-       tonal beside it. -->
+       tonal beside it. Without either, «Reintentar» (else «Pedir acceso»)
+       is the one filled. -->
   <EmptyState
     :state="state"
     :title="title"
@@ -25,12 +26,14 @@
     />
     <Button
       v-if="asksAccess"
+      :variant="lit === 'ask' ? 'solid' : 'subtle'"
       class="min-h-11"
       :label="__('Ask for access')"
       @click="copyRequest"
     />
     <Button
       v-if="retry"
+      :variant="lit === 'retry' ? 'solid' : 'subtle'"
       class="min-h-11"
       :label="__('Retry')"
       :loading="retrying"
@@ -84,6 +87,12 @@ const name = computed(
     '',
 )
 const copy = computed(() => refusalCopy(props.module, name.value))
+// The one filled button when there is neither a fix nor a landing.
+const lit = computed(() => {
+  if (props.resolve || props.landing) return ''
+  if (props.retry) return 'retry'
+  return props.asksAccess ? 'ask' : ''
+})
 const title = computed(
   () =>
     (props.state === 'denied' && copy.value.title) ||

@@ -6,8 +6,8 @@
   <RefusalPane
     v-else
     :module="module"
-    :state="failed && !asksAccess ? 'error' : 'denied'"
-    :reason="failed?.reason_text || ''"
+    :state="(failed && !asksAccess) || bootFailed ? 'error' : 'denied'"
+    :reason="failed?.reason_text || (bootFailed ? shellError : '')"
     :detail="failed?.detail || ''"
     :asks-access="asksAccess"
     :retry="!failed || failed.retry ? retry : null"
@@ -44,6 +44,9 @@ const failed = computed(() => {
 const asksAccess = computed(
   () => !failed.value || failed.value.reason_code === 'permission',
 )
+// No boot came at all (a deploy, the network): the module did not open, which
+// is not a denial; the shell's own blocked pane says the same.
+const bootFailed = computed(() => !shellBoot.value && Boolean(shellError.value))
 // The module asked for, when the shell already opens it to this worker: a
 // page gate refused what the shell allows (the server answers an
 // Inmobiliaria address with the Ventas check), so the way on is the screen

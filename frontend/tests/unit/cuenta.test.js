@@ -1075,6 +1075,36 @@ describe('cuenta', () => {
       expect(state.read).not.toHaveBeenCalled()
     })
 
+    it('a pull on the guard that cannot check the permission says so', async () => {
+      await page('/cuenta', { cuenta: false, available: true, plan: null })
+      const { toast } = await import('frappe-ui')
+      toast.error.mockClear()
+      shellBoot.value = null
+      state.call.mockRejectedValue(new Error('Sin conexión'))
+      const scroller = root.firstElementChild
+      const touch = (type, y) => {
+        const point = {
+          identifier: 1,
+          target: scroller,
+          clientX: 20,
+          clientY: y,
+        }
+        scroller.dispatchEvent(
+          new TouchEvent(type, {
+            bubbles: true,
+            touches: type === 'touchend' ? [] : [point],
+            changedTouches: [point],
+          }),
+        )
+      }
+      touch('touchstart', 100)
+      touch('touchmove', 300)
+      touch('touchend', 300)
+      await flush()
+      expect(state.call).toHaveBeenCalled()
+      expect(toast.error).toHaveBeenCalledTimes(1)
+    })
+
     it('a site without an account says so', async () => {
       await page('/cuenta', undefined)
       expect(root.textContent).toContain(
