@@ -624,6 +624,31 @@ describe('Bandeja queue: groups over the conversations', () => {
     expect(orphanRows(el)).toHaveLength(0)
   })
 
+  it('the group that holds the open chat shows its row, and a tap still folds it', async () => {
+    const { inbox, el } = await mountQueue()
+    inbox.queueSearch.value = 'chalan'
+    await nextTick()
+    inbox.activeUnassignedChannel.value = 'whatsapp'
+    inbox.activeUnassigned.value = '5216690000202'
+    inbox.queueSearch.value = ''
+    await nextTick()
+    const head = header(el, 'sin-asignar')
+    expect(head.getAttribute('aria-expanded')).toBe('true')
+    expect(orphanRows(el)).toHaveLength(3)
+    expect(el.querySelector('[aria-selected="true"]').textContent).toContain(
+      'Chalán',
+    )
+    head.click()
+    await nextTick()
+    expect(orphanRows(el)).toHaveLength(0)
+    // another conversation, then this one again: the open chat's group opens
+    inbox.activeUnassigned.value = null
+    await nextTick()
+    inbox.activeUnassigned.value = '5216690000202'
+    await nextTick()
+    expect(orphanRows(el)).toHaveLength(3)
+  })
+
   it('shows the channels as kit chips with «Todos» first and on', async () => {
     const { inbox, el } = await mountQueue()
     const chips = [...el.querySelectorAll('[data-chip]')]
@@ -696,6 +721,21 @@ describe('Bandeja queue: groups over the conversations', () => {
       groupOpen('unassigned', {
         searching: true,
         matched: true,
+        toggled: false,
+      }),
+    ).toBe(false)
+    // the open chat's group shows its row over a remembered fold, until a tap
+    expect(
+      groupOpen('unassigned', {
+        shown: ['unassigned', 'cleared'],
+        remembered: { unassigned: false },
+        holdsSelection: true,
+      }),
+    ).toBe(true)
+    expect(
+      groupOpen('unassigned', {
+        shown: ['unassigned', 'cleared'],
+        holdsSelection: true,
         toggled: false,
       }),
     ).toBe(false)

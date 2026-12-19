@@ -187,7 +187,7 @@
         />
         <button
           type="button"
-          class="press flex size-8 flex-none items-center justify-center rounded-full text-[13px] text-ink-gray-6"
+          class="press flex size-8 flex-none items-center justify-center rounded-full text-ink-gray-6"
           :aria-label="__('Ocultar bandeja')"
           :title="__('Ocultar bandeja')"
           @click="queueCollapsed = true"
@@ -1380,29 +1380,38 @@ const shownGroups = computed(() =>
   ].filter(Boolean),
 )
 // What this device remembers for the shop (utils/inboxGroups), and the taps
-// made while a search is typed, which last only for that search.
+// made during this search or since the open chat changed: they win over the
+// group that holds the open chat, so its header still folds on a tap.
 const company = computed(() => shellBoot.value?.company || '')
 const remembered = ref({ open: {} })
-watch(company, (name) => (remembered.value = bandejaPliegue.read(name)), {
-  immediate: true,
+const tapped = ref({})
+watch(
+  company,
+  (name) => {
+    remembered.value = bandejaPliegue.read(name)
+    tapped.value = {}
+  },
+  { immediate: true },
+)
+watch(queueSearch, () => (tapped.value = {}))
+watch(activeUnassigned, () => {
+  if (!queueSearch.value.trim()) tapped.value = {}
 })
-const searchToggles = ref({})
-watch(queueSearch, () => (searchToggles.value = {}))
 function groupIsOpen(key) {
-  const searching = Boolean(queueSearch.value.trim())
   return groupOpen(key, {
     shown: shownGroups.value,
     remembered: remembered.value.open,
-    searching,
+    searching: Boolean(queueSearch.value.trim()),
     matched: key === 'unassigned' && shownUnassigned.value.length > 0,
-    toggled: searchToggles.value[key],
+    holdsSelection:
+      key === 'unassigned' && shownUnassigned.value.some(orphanSelected),
+    toggled: tapped.value[key],
   })
 }
 function toggleGroup(key) {
   const open = !groupIsOpen(key)
-  if (queueSearch.value.trim())
-    searchToggles.value = { ...searchToggles.value, [key]: open }
-  else
+  tapped.value = { ...tapped.value, [key]: open }
+  if (!queueSearch.value.trim())
     remembered.value = bandejaPliegue.write(company.value, {
       open: { [key]: open },
     })

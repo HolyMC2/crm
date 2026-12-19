@@ -3,7 +3,8 @@
 // Sin asignar and Comentarios start folded to their header row, so the first
 // conversations with known customers show on the first screen. What the
 // person opens or folds stays on this device per company (utils/pliegue.js);
-// a search opens the groups it found and remembers nothing.
+// a search opens the groups it found and remembers nothing, and the group that
+// holds the open chat shows its row until the person folds it.
 import { createPliegue } from '@/utils/pliegue'
 
 export const BANDEJA_PLIEGUE_STORAGE = 'muelle.bandeja.grupos.v1'
@@ -12,7 +13,7 @@ export const bandejaPliegue = createPliegue({
   max: 10,
 })
 
-/** Whether group `key` shows its rows. `shown`: the groups above the conversations now; `matched`: the search found rows in it; `toggled`: a tap made during this search. */
+/** Whether group `key` shows its rows. `shown`: the groups above the conversations now; `matched`: the search found rows in it; `holdsSelection`: the open chat is one of its rows; `toggled`: a tap made during this search or since the open chat changed. */
 export function groupOpen(
   key,
   {
@@ -20,11 +21,12 @@ export function groupOpen(
     remembered = {},
     searching = false,
     matched = false,
+    holdsSelection = false,
     toggled,
   } = {},
 ) {
-  if (searching && typeof toggled === 'boolean') return toggled
-  if (searching && matched) return true
+  if (typeof toggled === 'boolean') return toggled
+  if (holdsSelection || (searching && matched)) return true
   if (typeof remembered[key] === 'boolean') return remembered[key]
   return shown.length < 2
 }
