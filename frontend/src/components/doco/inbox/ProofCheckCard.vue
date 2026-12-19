@@ -10,6 +10,7 @@
 <template>
   <article
     v-if="proof"
+    ref="card"
     class="flex flex-col gap-3 rounded-7 bg-surface-gray-1 p-4"
     :data-proof-card="proof.name"
     :data-estado="proof.estado"
@@ -92,7 +93,12 @@
     </p>
     <!-- Applied by the owner's rule: undone in place while it can be. -->
     <template v-if="proof.regla?.puede_deshacer && !pendiente">
-      <p v-if="problema" role="alert" class="text-sm text-ink-red-7">
+      <p
+        v-if="problema"
+        role="alert"
+        class="text-sm text-ink-red-7"
+        data-proof-problema
+      >
         {{ problema }}
       </p>
       <Button
@@ -128,6 +134,7 @@
           v-if="problema"
           role="alert"
           class="col-span-2 text-sm text-ink-red-7"
+          data-proof-problema
         >
           {{ problema }}
         </p>
@@ -159,7 +166,12 @@
           required
           @update:model-value="pickCustomer"
         />
-        <p v-if="problema" role="alert" class="text-sm text-ink-red-7">
+        <p
+          v-if="problema"
+          role="alert"
+          class="text-sm text-ink-red-7"
+          data-proof-problema
+        >
           {{ problema }}
         </p>
         <Button label="Cancelar" @click="eligiendoCliente = false" />
@@ -251,6 +263,7 @@
         v-if="problema && !corrigiendo && !eligiendoCliente"
         role="alert"
         class="text-sm text-ink-red-7"
+        data-proof-problema
       >
         {{ problema }}
       </p>
@@ -324,6 +337,7 @@
 import {
   computed,
   defineAsyncComponent,
+  nextTick,
   onBeforeUnmount,
   ref,
   watch,
@@ -332,6 +346,7 @@ import { Button } from 'frappe-ui'
 import { Field, StatusChip, chipClass } from '@/components/ui'
 import { formatDate, formatMoney } from '@/utils/display'
 import { errorText } from '@/utils/errorText'
+import { scrollWithin } from '@/utils/scrollWithin'
 import { proofTap, proofTaps, showing } from './mediaTaps'
 import {
   MOTIVOS,
@@ -406,6 +421,20 @@ watch(
   { immediate: true },
 )
 onBeforeUnmount(() => bye?.())
+
+// A refusal comes back where the card had shrunk to its pending line: its
+// reason is brought into view, the buttons under it.
+const card = ref(null)
+watch(
+  rechazo,
+  async (now) => {
+    if (!now) return
+    await nextTick()
+    const line = card.value?.querySelector('[data-proof-problema]')
+    if (line) scrollWithin(line, { block: 'center' })
+  },
+  { immediate: true },
+)
 
 // The server's answer to this proof's tap: the host takes the proof as it is now.
 watch(
