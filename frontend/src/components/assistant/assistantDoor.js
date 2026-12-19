@@ -32,9 +32,16 @@ const CHECK_DELAY_MS = 1500
 export const STATUS_FRESH_MS = 5 * 60 * 1000
 
 let statusPromise = null
-/** shell_api.status, asked once; every door reuses the answer. */
+/** shell_api.status, asked once; every door reuses the answer, and a saved one younger than STATUS_FRESH_MS answers as the boot's does. */
 export function loadAssistantStatus({ refresh = false } = {}) {
   if (statusPromise && !refresh) return statusPromise
+  // A reload inside the window asked nothing at boot: Más, ⌘J and the sheet
+  // answer from the same copy instead of asking on their first open.
+  const saved = !refresh && readCachedList(SAVED, undefined, STATUS_FRESH_MS)
+  if (saved) {
+    assistantOn.value = Boolean(saved.enabled)
+    return (statusPromise = Promise.resolve(saved))
+  }
   statusPromise = call(`${ASSISTANT_API}.status`)
     .then((status) => {
       if (status) writeCachedList(SAVED, status)

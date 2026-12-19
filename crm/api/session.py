@@ -19,21 +19,27 @@ def get_session_role_flags():
 	}
 
 
+# What the SPA shows of a user (names, avatars, the user type) plus `role` and
+# `is_telephony_agent`, worked out below; nothing reads more of each row.
 USER_FIELDS = [
 	"name",
 	"email",
 	"enabled",
 	"user_image",
-	"first_name",
-	"last_name",
 	"full_name",
 	"user_type",
-	"language",
 ]
 
 
+def _flag(value):
+	"""A whitelisted boolean as the HTTP layer sends it (a string) or as Python passes it."""
+	if isinstance(value, str):
+		return value.lower() in ("1", "true", "yes")
+	return bool(value)
+
+
 @frappe.whitelist()
-def get_users(include_all: bool = False):
+def get_users(include_all: bool = False, once: bool = False):
 	"""Return (users, crm_users) for the CRM frontend.
 
 	By default (`include_all=False`) the User query is filtered at SQL level
@@ -48,11 +54,10 @@ def get_users(include_all: bool = False):
 	"""
 	session_roles = get_session_role_flags()
 
-	# Param arrives as a string from the HTTP layer; coerce.
-	if isinstance(include_all, str):
-		include_all = include_all.lower() in ("1", "true", "yes")
-	if not session_roles["is_system_manager"]:
-		include_all = False
+	include_all = _flag(include_all) and session_roles["is_system_manager"]
+	# With `once` the answer holds one list where both positions would be the same
+	# rows (the CRM users), or only the full list the background fetch reads.
+	once = _flag(once)
 
 	# Always need the CRM user name set — used both as the filter for the
 	# fast path and as the membership check on the full path.
@@ -78,10 +83,7 @@ def get_users(include_all: bool = False):
 	).run(as_dict=1)
 
 	if not users:
-		return [], []
-
-	system_language = frappe.db.get_single_value("System Settings", "language")
-	session_user = frappe.session.user
+		return [[]] if once else ([], [])
 
 	# Has Role lookup — restrict by parent on the fast path (tiny IN list);
 	# unfiltered scan on the full path because the IN list would otherwise
@@ -103,35 +105,26 @@ def get_users(include_all: bool = False):
 	crm_users = []
 
 	for user in users:
-		if session_user == user.name:
-			user.session_user = True
-
 		# Administrator has every role implicitly via frappe.get_roles() but
 		# its Has Role child table is not guaranteed to contain System Manager
 		# on every install — special-case it to avoid locking the admin out.
 		if user.name == "Administrator":
-			user.roles = ["System Manager", "All"]
 			user.role = "System Manager"
 		else:
 			# Mirror frappe.get_roles() which appends implicit "All" and "Guest"
-			user.roles = [*roles_by_user.get(user.name, []), "All", "Guest"]
-			user.role = ""
-			for role in role_priority:
-				if role in user.roles:
-					user.role = role
-					break
+			held = {*roles_by_user.get(user.name, ()), "All", "Guest"}
+			user.role = next((role for role in role_priority if role in held), "")
 
 		user.is_telephony_agent = user.name in telephony_agents
-		user.language = user.language or system_language
 
 		if user.role in CRM_ALLOWED_ROLES:
 			crm_users.append(user)
 
 	if not include_all:
 		# Fast path — both positions are the CRM users.
-		return crm_users, crm_users
+		return [crm_users] if once else (crm_users, crm_users)
 
-	return users, crm_users
+	return [users] if once else (users, crm_users)
 
 
 @frappe.whitelist()

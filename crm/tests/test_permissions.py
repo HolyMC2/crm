@@ -19,7 +19,7 @@ from frappe.utils import add_to_date, nowdate
 from frappe.utils.typing_validations import transform_parameter_types
 
 from crm import api
-from crm.api import capabilities, onboarding
+from crm.api import capabilities, onboarding, session
 from crm.api import doc as doc_api
 from crm.api import settings as settings_api
 from crm.api import user as user_api
@@ -831,6 +831,34 @@ class TestGetCapabilities(IntegrationTestCase):
 			with self.assertRaises(frappe.PermissionError):
 				capabilities.get_capabilities()
 			apps.assert_not_called()
+
+
+class TestCrmUserList(IntegrationTestCase):
+	# Every row carried all of the user's Frappe roles and the CRM users went out
+	# twice: 61 KB here for 77 users (76 KB with everyone, for an admin).
+	SHOWN = frozenset(
+		("name", "email", "enabled", "user_image", "full_name", "user_type", "role", "is_telephony_agent")
+	)
+
+	def test_rows_hold_only_what_the_spa_reads(self):
+		users, crm_users = session.get_users()
+		self.assertEqual(users, crm_users)
+		admin = next(row for row in crm_users if row.name == "Administrator")
+		self.assertEqual(admin.role, "System Manager")
+		for row in crm_users:
+			self.assertLessEqual(set(row), self.SHOWN)
+
+	def test_once_sends_the_crm_users_one_time(self):
+		_, crm_users = session.get_users()
+		self.assertEqual(session.get_users(once="1"), [crm_users])
+		(everyone,) = session.get_users(include_all="1", once="1")
+		self.assertEqual(everyone, session.get_users(include_all="1")[0])
+		self.assertLessEqual({row.name for row in crm_users}, {row.name for row in everyone})
+
+	def test_include_all_stays_with_system_managers(self):
+		with patch.object(session, "get_session_role_flags", return_value={"is_system_manager": False}):
+			(rows,) = session.get_users(include_all="1", once="1")
+		self.assertEqual(rows, session.get_users(once="1")[0])
 
 
 class VerticalCapabilitiesTests(TestCase):

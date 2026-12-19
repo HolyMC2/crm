@@ -84,8 +84,32 @@ describe('the assistant doors show from the last answer', () => {
     expect(call).toHaveBeenCalledTimes(1)
   })
 
+  // Más asked shell_api.status again on its first open after a reload
+  // (36 ms and 52 queries), though the boot had trusted the saved answer.
+  it('a door after a reload answers from a copy younger than the freshness window', async () => {
+    vi.useFakeTimers()
+    writeCachedList('assistant:status', { enabled: true, chat_id: 'c1' })
+    bootAssistantStatus(router)
+    expect(await loadAssistantStatus()).toEqual({
+      enabled: true,
+      chat_id: 'c1',
+    })
+    expect(await loadAssistantStatus()).toEqual({
+      enabled: true,
+      chat_id: 'c1',
+    })
+    await vi.runAllTimersAsync()
+    expect(call).not.toHaveBeenCalled()
+    call.mockResolvedValue({ enabled: false })
+    expect(await loadAssistantStatus({ refresh: true })).toEqual({
+      enabled: false,
+    })
+    expect(call).toHaveBeenCalledTimes(1)
+  })
+
   it('offline keeps the last answer; a refusal hides the doors and drops it', async () => {
-    writeCachedList('assistant:status', { enabled: true })
+    vi.useFakeTimers()
+    saveOld({ enabled: true })
     call.mockRejectedValueOnce(new Error('offline'))
     await loadAssistantStatus()
     expect(assistantOn.value).toBe(true)

@@ -46,6 +46,7 @@ vi.mock('frappe-ui', async (importOriginal) =>
   ),
 )
 
+const usersRead = vi.hoisted(() => ({ count: 0 }))
 vi.mock('@/stores/users', async (importOriginal) =>
   (await import('./helpers/mockSwitch.js')).switchable(
     {
@@ -53,7 +54,7 @@ vi.mock('@/stores/users', async (importOriginal) =>
         usersStore: () => ({ isManager: () => false }),
       }),
       ventasArrange: () => ({
-        usersStore: () => ({ isManager: () => true }),
+        usersStore: () => (usersRead.count++, { isManager: () => true }),
       }),
     },
     importOriginal,
@@ -331,6 +332,24 @@ describe('ventasArrange', async () => {
       mounted?.app.unmount()
       shellBoot.value = null
       sectionsSheet.value = null
+    })
+
+    // Opening Más read every CRM user (61 KB here, 76 KB more for an
+    // admin) only to know whether the worker manages sales.
+    it('the shell boot says who manages sales, with no read of the CRM users', () => {
+      usersRead.count = 0
+      shellBoot.value = { modules: {}, user: { manages_sales: false } }
+      mounted = mountNav()
+      expect(mounted.nav.settings.value).toEqual([])
+      expect(usersRead.count).toBe(0)
+      shellBoot.value = { modules: {}, user: { manages_sales: true } }
+      expect(mounted.nav.settings.value.length).toBeGreaterThan(0)
+      mounted.app.unmount()
+      // A boot from before the flag: the CRM user list answers.
+      shellBoot.value = { modules: {}, user: {} }
+      mounted = mountNav()
+      expect(usersRead.count).toBe(1)
+      expect(mounted.nav.settings.value.length).toBeGreaterThan(0)
     })
 
     it('ships its daily lists first and the rest in Más when nobody arranged them', () => {

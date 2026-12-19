@@ -1119,6 +1119,9 @@ def _build_boot(scope: str) -> dict:
 			"puesto": puesto,
 			"nav_role": klass,
 			"is_admin": is_admin,
+			# Ventas' manager-only lists: the same test as the CRM user list's isManager,
+			# so the Más sheet needs no read of every CRM user to show them.
+			"manages_sales": is_admin or "Sales Manager" in roles,
 			# May set the bar and Más for each puesto (Más > Barra por puesto).
 			"arranges_team": arranges_team,
 		},

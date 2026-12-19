@@ -9,7 +9,11 @@ import {
   ventasSection,
 } from '@/composables/ventasSections'
 import { usersStore } from '@/stores/users'
-import { moduleLayout, openSectionsSheet } from '@/composables/muelleShell'
+import {
+  moduleLayout,
+  openSectionsSheet,
+  shellBoot,
+} from '@/composables/muelleShell'
 import {
   refreshSolicitudesCounts,
   solicitudesBadge,
@@ -95,9 +99,16 @@ export function toggleVentasCompact() {
   }
 }
 
+/** Whether I manage sales: from the shell boot when it says, else from the CRM user list (which then loads). */
+function salesManager() {
+  if (typeof shellBoot.value?.user?.manages_sales === 'boolean')
+    return () => shellBoot.value.user.manages_sales
+  return usersStore().isManager
+}
+
 export function useVentasNav() {
   const router = useRouter()
-  const { isManager } = usersStore()
+  const isManager = salesManager()
   loadCapabilities()
   const visible = (items) =>
     items.filter(

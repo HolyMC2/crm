@@ -15,14 +15,17 @@ export const usersStore = defineStore('crm-users', () => {
   // interactive immediately. Non-CRM user profile data is filled in
   // afterwards by the background `usersFull` fetch (and by `get_user_info`
   // for the race window before that lands).
+  // `once`: the server sends the CRM users one time instead of the same rows
+  // in both positions; a copy kept from an older answer still has both.
   const users = createResource({
     url: 'crm.api.session.get_users',
+    params: { once: 1 },
     cache: 'crm-users',
     initialData: [],
     auto: true,
     transform([allUsers, crmUsers]) {
       allUsers = normalizeUsers(allUsers)
-      crmUsers = normalizeUsers(crmUsers)
+      crmUsers = crmUsers ? normalizeUsers(crmUsers) : allUsers
       for (let user of allUsers) {
         usersByName[user.name] = user
         if (user.name === 'Administrator') {
@@ -50,7 +53,7 @@ export const usersStore = defineStore('crm-users', () => {
   // authors, doc owners, email recipient typeahead, etc.).
   const usersFull = createResource({
     url: 'crm.api.session.get_users',
-    params: { include_all: 1 },
+    params: { include_all: 1, once: 1 },
     cache: 'crm-users-full',
     auto: false,
     transform([allUsers]) {

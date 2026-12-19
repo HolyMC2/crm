@@ -272,6 +272,13 @@ class TestShellBoot(TestCase):
 			frappe.defaults.clear_user_default(shell.MODULE_LAYOUTS_DEFAULT)
 			frappe.defaults.set_global_default(shell.TEAM_MODULE_LAYOUTS_DEFAULT, before or "")
 
+	def test_boot_says_who_manages_sales(self):
+		# Más read every CRM user only to know this.
+		self.assertIs(shell.boot()["user"]["manages_sales"], True)
+		for roles, manages in ((["Sales Manager", "Sales User"], True), (["Sales User"], False)):
+			with self.subTest(roles=roles), patch.object(frappe, "get_roles", return_value=roles):
+				self.assertIs(shell.boot()["user"]["manages_sales"], manages)
+
 	def test_only_the_owner_arranges_the_team(self):
 		self.assertTrue(shell.boot()["user"]["arranges_team"])
 		with patch.object(shell, "_may_arrange_team", return_value=False):

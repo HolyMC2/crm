@@ -33,7 +33,7 @@ function boot(role) {
   setActivePinia(createPinia())
   const store = usersStore()
   const users = resource(
-    (r) => r.url === 'crm.api.session.get_users' && !r.params,
+    (r) => r.url === 'crm.api.session.get_users' && !r.params?.include_all,
   )
   const me = { name: 'ana@example.test', email: 'ana@example.test', role }
   users.data = users.transform([[me], [me]])
@@ -58,6 +58,27 @@ describe('the full user list', () => {
     expect(full.fetch).not.toHaveBeenCalled()
     work()
     expect(full.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  // The same CRM users went out twice in every answer.
+  it('asks for the CRM users once and reads them as both lists', () => {
+    setActivePinia(createPinia())
+    const store = usersStore()
+    const users = resource(
+      (r) => r.url === 'crm.api.session.get_users' && !r.params?.include_all,
+    )
+    expect(users.params).toEqual({ once: 1 })
+    expect(resource((r) => r.params?.include_all === 1).params).toEqual({
+      include_all: 1,
+      once: 1,
+    })
+    const me = { name: 'ana@example.test', role: 'Sales User' }
+    users.data = users.transform([[me]])
+    expect(users.data.crmUsers).toEqual(users.data.allUsers)
+    expect(store.isCrmUser('ana@example.test')).toBeTruthy()
+    // A copy kept from the older answer (both lists) still reads.
+    users.data = users.transform([[me], []])
+    expect(users.data.crmUsers).toEqual([])
   })
 
   it('is never scheduled for a Sales User', () => {
