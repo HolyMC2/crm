@@ -1276,6 +1276,16 @@ async function markTicket(alcance, on) {
   }
 }
 
+// A handoff in the address (`accion`, `seccion`) opens once: the address
+// forgets it first. Every navigation closes the open sheets (the sheets'
+// history guard), the one that cleans the address too, so the sheet opens
+// after it has landed, never under it.
+function forgetQuery(key) {
+  const query = { ...route.query }
+  delete query[key]
+  return router.replace({ query })
+}
+
 // Compras › Facturas opens a bill on the step it lit (`seccion`): the CFDI or
 // the repair sheet, over the bill's CFDI row or its lines.
 const SECTIONS = {
@@ -1285,9 +1295,7 @@ const SECTIONS = {
 async function openSection() {
   const [target, door] = SECTIONS[route.query.seccion] || []
   if (!target) return
-  const query = { ...route.query }
-  delete query.seccion
-  router.replace({ query })
+  await forgetQuery('seccion')
   await nextTick()
   const el = document.getElementById(target)
   if (el) scrollWithin(el)
@@ -1363,11 +1371,9 @@ function decided() {
 
 // «Revisar y registrar» handed over by the list (key R): opened once, then
 // the URL forgets it so a reload does not ask again.
-function openFromList() {
+async function openFromList() {
   if (route.query.accion !== 'registrar') return
-  const query = { ...route.query }
-  delete query.accion
-  router.replace({ query })
+  await forgetQuery('accion')
   const submit = actions.value.find((a) => a.key === 'submit')
   if (submit?.allowed) reviewOpen.value = true
   // Not this worker's to register: the reason and «Pedir aprobación».
@@ -1440,7 +1446,7 @@ onMounted(async () => {
   window.addEventListener(REGISTRATION_CHANGED, onRegistration)
   await loadGastosBoot()
   await load()
-  openFromList()
+  await openFromList()
   openSection()
 })
 onBeforeUnmount(() => {

@@ -569,6 +569,8 @@ const guard = ref(null)
 const loading = ref(false)
 const focusKey = ref('')
 let focusTimer = 0
+// Two quick taps on ‹ read two months; only the last one asked lands.
+let ticket = 0
 
 const tiles = computed(() => boardTiles(board.value))
 const groups = computed(() => groupLines(board.value?.lines || []))
@@ -584,6 +586,7 @@ const companies = computed(() =>
 const rowId = (key) => 'linea-' + String(key).replace(/[^\w-]/g, '_')
 
 async function load(args = {}) {
+  const mine = ++ticket
   guard.value = null
   loading.value = true
   try {
@@ -591,15 +594,17 @@ async function load(args = {}) {
       company: args.company ?? board.value?.company ?? null,
       month: args.month ?? (queryMonth(route.query.mes) || null),
     })
+    if (mine !== ticket) return
     board.value = next
     syncQuery(next)
     await nextTick()
     focusLine(route.query.linea)
   } catch (error) {
+    if (mine !== ticket) return
     if (!board.value) guard.value = problemOf(error)
     else toast.error(problemOf(error).detail)
   } finally {
-    loading.value = false
+    if (mine === ticket) loading.value = false
   }
 }
 
@@ -621,9 +626,14 @@ function focusLine(key) {
 }
 
 // The month lives in the URL (`?mes=`): the switch writes it and the watcher
-// below reads it back, so a shared link and the arrows take the same road.
+// below reads it back, so a shared link and the arrows take the same road. A
+// step counts from the month last asked for, so a second tap while the first
+// month reads steps on instead of asking for the same month again.
 function go(delta) {
-  const month = shiftMonth(board.value?.month, delta)
+  const month = shiftMonth(
+    queryMonth(route.query.mes) || board.value?.month,
+    delta,
+  )
   if (!month) return
   const query = { ...route.query, mes: month }
   delete query.linea

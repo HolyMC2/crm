@@ -1507,6 +1507,22 @@ describe('gastosPages', () => {
       ).not.toBeNull()
     })
 
+    it('Facturas’ «CFDI» opens the bill on its CFDI sheet, and the address forgets it', async () => {
+      answers.invoice = {
+        ...record({ state: 'missing', can_mark: false }),
+        pasos: { can_request_cfdi: true },
+      }
+      const router = await mountAt(
+        '/compras/factura/PI-1?list=%2Fcompras&seccion=fiscal',
+      )
+      await vi.waitFor(() =>
+        expect(
+          document.body.querySelector('[data-fiscal-request]'),
+        ).not.toBeNull(),
+      )
+      expect(router.currentRoute.value.query).toEqual({ list: '/compras' })
+    })
+
     it('the step Facturas lit leads, the bolt holds the other doors and the chain says what does not match', async () => {
       answers.invoice = {
         ...record(
@@ -1980,6 +1996,31 @@ describe('gastosPages', () => {
       expect(text).toContain('Euros · EUR')
       const account = document.body.querySelector('[role="combobox"]')
       expect(account.hasAttribute('disabled')).toBe(true)
+    })
+
+    it('«R» from the list opens «Review and register» on the bill at once, and the address forgets it', async () => {
+      answers.invoice = {
+        document: bill({ docstatus: 0, paid: 0, outstanding_amount: 0 }),
+        schedule: [],
+        orders: [],
+        payments: [],
+        assignments: [],
+        actions: [{ key: 'submit', allowed: true }],
+      }
+      const router = await mountAt(
+        '/gastos/factura/PI-1?list=%2Fgastos%3Ffoco%3DPI-1&accion=registrar',
+      )
+      await vi.waitFor(() =>
+        expect(document.body.textContent).toContain(
+          'It registers in the background',
+        ),
+      )
+      expect(document.body.querySelector('[role="dialog"]')).not.toBeNull()
+      expect(router.currentRoute.value.query).toEqual({
+        list: '/gastos?foco=PI-1',
+      })
+      // One read of the bill: the cleaned address keeps the page.
+      expect(calls.filter(([m]) => m === 'invoice')).toHaveLength(1)
     })
 
     it('a draft offers «Review and register»', async () => {

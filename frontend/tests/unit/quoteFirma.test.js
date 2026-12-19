@@ -727,6 +727,39 @@ describe('presupuesto', () => {
       expect(root.textContent).toContain('octubre 2026')
     })
 
+    it('two quick taps on ‹ step two months, the page stays while it reads, and only the last month asked lands', async () => {
+      state.api.mockResolvedValue(board())
+      await mount(Presupuesto)
+      const answers = {}
+      state.api.mockImplementation(
+        (method, args) =>
+          new Promise((resolve) => (answers[args.month] = resolve)),
+      )
+      const previous = root.querySelector('[aria-label="Previous month"]')
+      previous.click()
+      await flush()
+      previous.click()
+      await flush()
+      expect(state.route.query.mes).toBe('2026-09')
+      expect(calls('.board').map(([, args]) => args.month)).toEqual([
+        null,
+        '2026-10',
+        '2026-09',
+      ])
+      // Reading: the month on screen stays, never a blank page.
+      expect(
+        root.querySelector('[data-testid="presupuesto-month"]').textContent,
+      ).toContain('noviembre 2026')
+      answers['2026-09'](board({ month: '2026-09', label: 'septiembre 2026' }))
+      await flush()
+      answers['2026-10'](board({ month: '2026-10', label: 'octubre 2026' }))
+      await flush()
+      expect(
+        root.querySelector('[data-testid="presupuesto-month"]').textContent,
+      ).toContain('septiembre 2026')
+      expect(state.route.query.mes).toBe('2026-09')
+    })
+
     it('a concept opens the records that used it', async () => {
       state.api.mockImplementation(async (method) =>
         method.endsWith('.board')
