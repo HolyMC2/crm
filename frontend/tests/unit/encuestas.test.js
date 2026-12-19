@@ -570,7 +570,7 @@ describe('atencion', () => {
       expect(names(reply.data.conversations)).toEqual(['D-1', 'L-9'])
       expect(reply.data.count).toBe(2)
       const [message, options] = frappe.toast.error.mock.calls.at(-1)
-      expect(message).toBe('El cliente volvió a escribir mientras resolvías.')
+      expect(message).toBe('The customer wrote again.')
       expect(options.id).toBe('toast-1')
       expect(options.action.label).toBe('Ver el mensaje nuevo')
       options.action.onClick()

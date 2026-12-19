@@ -1393,8 +1393,11 @@ export function resolveConversation(doctype, name, opts = {}) {
         back()
         const notice = out.notice || {}
         const step = (notice.actions || []).find((a) => a.kind === 'call')
+        // the worker has moved on: why, in a few words, beside the way back to it
         toast.error(
-          notice.message || __('Could not resolve the conversation.'),
+          notice.code === 'new_message'
+            ? __('The customer wrote again.')
+            : notice.message || __('Could not resolve the conversation.'),
           {
             id: said,
             duration: 10000,
