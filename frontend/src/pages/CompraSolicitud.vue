@@ -2,9 +2,9 @@
   <!-- A purchase request (Shell look, record-header): the bar names what is
        asked for with its state and number, the bolt with its steps and «⋯»
        with every tool. The hero says how much is ordered and received, when
-       it is needed and the one next step: choose the supplier and prepare
-       the purchase. Then the lines and the purchases made from it; Actividad
-       sits beside them on a desk. -->
+       it is needed and the supplier to buy from; the one next step is lit in
+       the hero on a desk and docked at the thumb on a phone. Then the lines
+       and the purchases made from it; Actividad sits beside them on a desk. -->
   <div class="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden">
     <AppBar
       island
@@ -123,66 +123,52 @@
                 {{ __('Check result') }}
               </button>
             </div>
-            <template v-if="action?.allowed">
-              <div data-solicitud-proveedor class="max-w-xl pt-2">
-                <ComprasPicker
-                  v-model="supplier"
-                  :display="supplierLabel"
-                  :label="__('Supplier for this purchase')"
-                  :placeholder="__('Search supplier')"
-                  :empty-text="__('No supplier you can use matches.')"
-                  :load="(q) => comprasApi('suppliers', { search: q })"
-                  @pick="(o) => (supplierLabel = o.label)"
-                />
-              </div>
-              <p class="text-sm text-ink-gray-6">
-                {{
-                  __(
-                    'If a draft purchase for this supplier already exists, you continue it instead of creating another.',
-                  )
-                }}
-              </p>
-            </template>
+            <div
+              v-if="action?.allowed"
+              ref="supplierBox"
+              data-solicitud-proveedor
+              class="max-w-xl pt-2"
+            >
+              <ComprasPicker
+                v-model="supplier"
+                :display="supplierLabel"
+                :label="__('Supplier for this purchase')"
+                :placeholder="__('Search supplier')"
+                :empty-text="__('No supplier you can use matches.')"
+                :load="(q) => comprasApi('suppliers', { search: q })"
+                @pick="(o) => (supplierLabel = o.label)"
+              />
+            </div>
             <p v-else-if="action" class="break-words text-base text-ink-gray-8">
               {{ action.reason }}
             </p>
             <div
-              v-if="nextSteps.length"
+              v-if="step && !phone"
               class="flex flex-wrap gap-2 pt-2"
               data-testid="solicitud-next"
             >
-              <template v-for="(step, i) in nextSteps" :key="step.key">
-                <!-- Native elements: `:is="'button'"` would resolve to the
-                     globally registered frappe-ui Button. -->
-                <a
-                  v-if="step.href"
-                  :href="step.href"
-                  :class="['press', i === 0 ? BTN.filled : BTN.tonal]"
-                  :data-step="step.key"
-                >
-                  <span :class="[step.icon, 'size-5']" aria-hidden="true" />
-                  {{ step.label }}
-                </a>
-                <button
-                  v-else
-                  type="button"
-                  :class="['press', i === 0 ? BTN.filled : BTN.tonal]"
-                  :disabled="step.disabled || (busy && step.busy)"
-                  :data-step="step.key"
-                  @click="step.run()"
-                >
-                  <span
-                    :class="[
-                      busy && step.busy
-                        ? 'lucide-loader-circle animate-spin'
-                        : step.icon,
-                      'size-5',
-                    ]"
-                    aria-hidden="true"
-                  />
-                  {{ step.label }}
-                </button>
-              </template>
+              <!-- Native elements: `:is="'button'"` would resolve to the
+                   globally registered frappe-ui Button. -->
+              <a
+                v-if="step.href"
+                :href="step.href"
+                :class="['press', BTN.filled]"
+                :data-step="step.key"
+              >
+                <span :class="[step.icon, 'size-5']" aria-hidden="true" />
+                {{ step.label }}
+              </a>
+              <button
+                v-else
+                type="button"
+                :class="['press', BTN.filled]"
+                :disabled="busy && step.busy"
+                :data-step="step.key"
+                @click="step.run()"
+              >
+                <span :class="[stepIcon, 'size-5']" aria-hidden="true" />
+                {{ step.label }}
+              </button>
             </div>
           </section>
 
@@ -206,7 +192,7 @@
                   </p>
                   <p class="break-words text-sm text-ink-gray-6">
                     {{
-                      [row.item_code, row.warehouse].filter(Boolean).join(' · ')
+                      [row.item_code, row.warehouse].filter(Boolean).join(', ')
                     }}
                   </p>
                   <p
@@ -218,17 +204,16 @@
                     "
                   >
                     {{
-                      __('Ordered {0} · received {1} of {2} {3}', [
+                      __('Ordered {0}, received {1} of {2}', [
                         qty(row.ordered_qty),
                         qty(row.received_qty),
-                        qty(row.stock_qty),
-                        row.stock_uom,
+                        formatQty(row.stock_qty, row.stock_uom),
                       ])
                     }}
                   </p>
                 </div>
                 <p class="num shrink-0 text-base tabular-nums text-ink-gray-9">
-                  {{ qty(row.qty) }} {{ row.uom }}
+                  {{ formatQty(row.qty, row.uom) }}
                 </p>
               </li>
             </ul>
@@ -287,6 +272,17 @@
         </aside>
       </div>
     </div>
+    <!-- On a phone the step docks at the thumb with its word. -->
+    <Fab
+      v-if="step && phone"
+      :label="step.label"
+      :icon="stepIcon"
+      dock="extended"
+      :disabled="busy && step.busy"
+      data-testid="solicitud-paso"
+      :data-step="step.key"
+      @click="step.href ? goTo(step.href) : step.run()"
+    />
     <HandoffDialog
       v-if="data.document"
       v-model="handoffOpen"
@@ -303,13 +299,14 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { toast } from 'frappe-ui'
-import { AppBar, EmptyState, StatusChip } from '@/components/ui'
+import { AppBar, EmptyState, Fab, StatusChip } from '@/components/ui'
 import RecordIsland from '@/components/documentos/RecordIsland.vue'
 import { isMobile } from '@/composables/breakpoint'
 import { recordActionsFor } from '@/documentos/acciones'
 import { BTN } from '@/documentos/tools'
 import { formatDay } from '@/utils/contactos'
-import { dayDiff, parseServerDate } from '@/utils/display'
+import { dayDiff, formatQty, parseServerDate } from '@/utils/display'
+import { scrollWithin } from '@/utils/scrollWithin'
 import ComprasPicker from '@/components/compras/ComprasPicker.vue'
 import HandoffDialog from '@/components/compras/HandoffDialog.vue'
 import {
@@ -341,6 +338,7 @@ const problem = ref(null)
 const busy = ref(false)
 const supplier = ref('')
 const supplierLabel = ref('')
+const supplierBox = ref(null)
 const handoffOpen = ref(false)
 let prepareId = null
 
@@ -394,63 +392,74 @@ function onBack(event) {
 }
 
 const canPrint = computed(() => !!kit.record.value?.actions?.print?.allowed)
-const nextSteps = computed(() => {
-  const out = []
+// The one next step. Without a supplier it says so and takes the worker to the
+// picker; with one, preparing continues that supplier's draft if there is one.
+const step = computed(() => {
   const a = action.value
   if (a?.allowed)
-    out.push({
+    return {
       key: 'prepare',
-      label: a.label,
+      label: supplier.value ? a.label : __('Choose the supplier'),
       icon: 'lucide-shopping-cart',
       busy: true,
-      disabled: !supplier.value,
-      run: prepare,
-    })
-  else if (a?.resolve?.kind === 'desk')
+      run: supplier.value ? prepare : focusSupplier,
+    }
+  if (a?.resolve?.kind === 'desk')
     // Drafts and transfer/manufacture requests continue on their own form.
-    out.push({
+    return {
       key: 'desk',
       label: a.resolve.label,
       icon: 'lucide-file-text',
       href: a.resolve.href,
-    })
-  else if (a?.resolve)
-    out.push({
+    }
+  if (a?.resolve)
+    return {
       key: 'ask',
       label: a.resolve.label,
       icon: 'lucide-send',
       run: () => (handoffOpen.value = true),
-    })
-  if (canPrint.value)
-    out.push({
-      key: 'print',
-      label: __('Print', null, 'Compras'),
-      icon: 'lucide-printer',
-      run: () => kit.onTool('print'),
-    })
-  return out
+    }
+  return null
 })
-
-// ── the bolt: the hero's steps; «⋯» keeps print, share, mail and the rest ─
-const boltSteps = computed(() =>
-  nextSteps.value.map((step) =>
-    step.key === 'prepare' && !supplier.value
-      ? // No supplier yet: the bolt takes the worker to the picker.
-        { ...step, run: focusSupplier }
-      : step,
-  ),
+const stepIcon = computed(() =>
+  busy.value && step.value?.busy
+    ? 'lucide-loader-circle animate-spin'
+    : step.value?.icon,
 )
+function goTo(href) {
+  window.location.assign(href)
+}
+
+// The bolt holds the step and print; «⋯» keeps share, mail and the rest.
+const boltSteps = computed(() => [
+  ...(step.value ? [step.value] : []),
+  ...(canPrint.value
+    ? [
+        {
+          key: 'print',
+          label: __('Print', null, 'Compras'),
+          icon: 'lucide-printer',
+          run: () => kit.onTool('print'),
+        },
+      ]
+    : []),
+])
 const boltGroups = computed(() =>
   recordActionsFor({ steps: boltSteps.value, tools: kit.tools.value }),
 )
 function onBolt({ key }) {
-  if (key.startsWith('paso:')) boltSteps.value[Number(key.slice(5))]?.run()
-  else kit.onTool(key)
+  if (key.startsWith('paso:')) {
+    const picked = boltSteps.value[Number(key.slice(5))]
+    if (picked?.href) goTo(picked.href)
+    else picked?.run()
+  } else kit.onTool(key)
 }
+// Only the page's own list scrolls: the shell and the document stay put.
 function focusSupplier() {
-  const box = document.querySelector('[data-solicitud-proveedor]')
-  box?.scrollIntoView({ block: 'center' })
-  box?.querySelector('button, input')?.focus()
+  const box = supplierBox.value
+  if (!box) return
+  scrollWithin(box, { block: 'center' })
+  box.querySelector('input')?.focus({ preventScroll: true })
 }
 function mail() {
   const action = kit.record.value?.actions?.email
@@ -459,11 +468,19 @@ function mail() {
     toast.error(action?.reason || __('This request cannot be sent by email.'))
 }
 
+// An answer for a request the page no longer shows (another request opened, a
+// newer read went out) paints nothing.
+let reading = 0
 async function load() {
+  const mine = ++reading
+  const name = props.name
   guard.value = null
   try {
-    data.value = await comprasApi('request', { name: props.name })
+    const out = await comprasApi('request', { name })
+    if (mine !== reading || name !== props.name) return
+    data.value = out
   } catch (error) {
+    if (mine !== reading || name !== props.name) return
     const p = problemOf(error)
     guard.value = {
       title:
@@ -531,7 +548,19 @@ useRecordPower({
   doctypes: ['Material Request', 'Purchase Order'],
 })
 
-watch(() => props.name, load)
+// Another request opened on this page starts clean: its own supplier, no
+// problem or pending preparation of the one before.
+watch(
+  () => props.name,
+  () => {
+    data.value = {}
+    supplier.value = ''
+    supplierLabel.value = ''
+    problem.value = null
+    prepareId = null
+    load()
+  },
+)
 onMounted(async () => {
   await loadComprasBoot()
   if (!comprasBoot.value?.enabled) {

@@ -391,6 +391,7 @@ import DiasStepper from '@/components/compras/porcomprar/DiasStepper.vue'
 import { daysText, shortDay } from '@/components/compras/porcomprar/porComprar'
 import { offerUndo, runUndo } from '@/composables/powerUndo'
 import { errorText } from '@/utils/errorText'
+import { saveSoon } from '@/utils/saveSoon'
 import {
   accountOptions,
   asideLines,
@@ -437,7 +438,10 @@ const confirm = reactive({
   error: '',
 })
 const SAVE_AFTER_MS = 600
-const timers = {}
+// The days save once the taps stop, or at once when the page leaves or shows
+// another supplier.
+const saves = saveSoon(SAVE_AFTER_MS)
+let gone = false
 
 const currency = computed(() => board.value?.credit?.currency || '')
 const hero = computed(() => heroOf(board.value?.credit) || {})
@@ -476,11 +480,13 @@ function show(out) {
 }
 
 async function load() {
+  const supplier = props.supplier
   error.value = ''
   try {
-    show(await condicionesApi('condiciones', { supplier: props.supplier }))
+    const out = await condicionesApi('condiciones', { supplier })
+    if (supplier === props.supplier) show(out)
   } catch (e) {
-    error.value = errorText(e)
+    if (supplier === props.supplier) error.value = errorText(e)
   }
 }
 
@@ -647,20 +653,20 @@ function localDay(now = new Date()) {
 
 function setDays(which, value) {
   days[which] = value
-  clearTimeout(timers[which])
-  timers[which] = setTimeout(async () => {
+  // the supplier as tapped: the save goes there whatever shows next
+  const supplier = props.supplier
+  saves.later(which, async () => {
     try {
-      show(
-        await condicionesApi('dias', {
-          supplier: props.supplier,
-          [which === 'list' ? 'list_days' : 'lead_days']: value,
-        }),
-      )
+      const out = await condicionesApi('dias', {
+        supplier,
+        [which === 'list' ? 'list_days' : 'lead_days']: value,
+      })
+      if (supplier === props.supplier && !gone) show(out)
     } catch (e) {
       toast.error(errorText(e))
-      load()
+      if (supplier === props.supplier && !gone) load()
     }
-  }, SAVE_AFTER_MS)
+  })
 }
 
 async function askList() {
@@ -678,10 +684,18 @@ async function askList() {
 }
 
 onBeforeUnmount(() => {
-  for (const timer of Object.values(timers)) clearTimeout(timer)
+  gone = true
+  saves.now()
 })
 
-watch(() => props.supplier, load, { immediate: true })
+watch(
+  () => props.supplier,
+  () => {
+    saves.now()
+    load()
+  },
+  { immediate: true },
+)
 
 defineExpose({ load })
 </script>

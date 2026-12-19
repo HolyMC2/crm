@@ -1929,7 +1929,13 @@ function formFrom(payload) {
   }
 }
 
+// An answer for an order the page no longer shows (another order opened, a
+// newer read went out) paints nothing.
+let reading = 0
 async function load() {
+  const mine = ++reading
+  const name = props.name
+  const stale = () => mine !== reading || name !== props.name
   if (isNew.value) {
     loaded.value = true
     editing.value = true
@@ -1941,13 +1947,15 @@ async function load() {
   guard.value = null
   try {
     // Never confirm or edit from an incomplete review: every row page is loaded.
-    const payload = await loadWholeOrder(comprasApi, props.name)
+    const payload = await loadWholeOrder(comprasApi, name)
+    if (stale()) return
     data.value = payload
     rows.value = payload.rows
     loaded.value = true
     if (!editing.value) Object.assign(form, formFrom(payload))
     offerDraft()
   } catch (error) {
+    if (stale()) return
     const p = problemOf(error)
     if (!loaded.value)
       guard.value = {
@@ -1959,7 +1967,7 @@ async function load() {
       }
     else problem.value = p
   } finally {
-    loading.value = false
+    if (mine === reading) loading.value = false
   }
 }
 function loadMoreRows() {
@@ -2276,13 +2284,15 @@ async function recheck() {
 
 async function compare() {
   const mine = { ...form, items: form.items.map((row) => ({ ...row })) }
+  const name = props.name
   let current
   try {
-    current = await loadWholeOrder(comprasApi, props.name)
+    current = await loadWholeOrder(comprasApi, name)
   } catch (error) {
-    problem.value = problemOf(error)
+    if (name === props.name) problem.value = problemOf(error)
     return
   }
+  if (name !== props.name) return
   const document = current.document || {}
   const diffs = [
     [

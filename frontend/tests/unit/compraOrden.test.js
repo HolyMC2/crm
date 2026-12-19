@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import CompraOrden from '@/pages/CompraOrden.vue'
+import CompraSolicitud from '@/pages/CompraSolicitud.vue'
+import CompraEnLineaDetalle from '@/pages/CompraEnLineaDetalle.vue'
 import OrdenMasDatos from '@/components/compras/OrdenMasDatos.vue'
 import {
   comprasBoot,
@@ -550,6 +552,334 @@ describe('compraOrdenCambios', () => {
 
 // A purchase order reads its dates like the rest of the shell («jue, 15 oct»),
 // never as raw ISO («entrega 2026-10-15»).
+// Compras' record pages show one record at a time: a late read of the record
+// left never paints over the one open, the request's step says what it waits
+// for, and an online purchase registers for the shop and undoes.
+describe('comprasRegistros', () => {
+  const flush = async () => {
+    for (let i = 0; i < 8; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await nextTick()
+    }
+  }
+  let app, root, router, calls, answers
+
+  beforeEach(() => {
+    comprasBoot.value = null
+    calls = []
+    window.__ = (text, values) =>
+      String(text).replace(/{(\d+)}/g, (match, i) => values?.[i] ?? match)
+    answers = {
+      get_capabilities: {
+        enabled: true,
+        user: 'compras@example.test',
+        capabilities: { confirm: true, receive: true },
+      },
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, init) => {
+        const method = String(url).split('.').pop()
+        const args = init?.body ? JSON.parse(init.body) : {}
+        calls.push([method, args])
+        const answer = answers[method]
+        const message =
+          typeof answer === 'function' ? await answer(args) : answer ?? []
+        return { ok: true, status: 200, json: async () => ({ message }) }
+      }),
+    )
+  })
+
+  afterEach(() => {
+    app?.unmount()
+    root?.remove()
+    document.body.innerHTML = ''
+    vi.unstubAllGlobals()
+  })
+
+  async function mountAt(path) {
+    router = createRouter({
+      history: createMemoryHistory('/crm'),
+      routes: [
+        {
+          path: '/compras/orden/:name',
+          name: 'CompraOrden',
+          component: CompraOrden,
+          props: true,
+        },
+        {
+          path: '/compras/solicitud/:name',
+          name: 'CompraSolicitud',
+          component: CompraSolicitud,
+          props: true,
+        },
+        {
+          path: '/compras/en-linea/:name',
+          name: 'CompraEnLineaDetalle',
+          component: CompraEnLineaDetalle,
+        },
+        ...[
+          'Compras',
+          'CompraRecepcion',
+          'CompraEnLinea',
+          'CompraFactura',
+          'Contactos',
+          'Gastos',
+        ].map((name) => ({
+          path: `/${name}/:name?`,
+          name,
+          component: { render: () => null },
+        })),
+      ],
+    })
+    router.push(path)
+    await router.isReady()
+    root = document.createElement('div')
+    document.body.appendChild(root)
+    app = createApp({ template: '<RouterView />' })
+    app.use(router)
+    app.config.globalProperties.__ = window.__
+    app.mount(root)
+    await flush()
+  }
+  const sent = (method) => calls.filter(([name]) => name === method)
+
+  const order = (name, item) => ({
+    document: {
+      doctype: 'Purchase Order',
+      name,
+      party: 'Perfeccel',
+      supplier: 'PERFECCEL',
+      company: 'Tienda',
+      docstatus: 1,
+      status: 'To Receive and Bill',
+      per_received: 0,
+      per_billed: 0,
+      grand_total: 100,
+      currency: 'MXN',
+      modified: '2026-11-11 10:00:00',
+      labels: {},
+      restricted: [],
+    },
+    rows: [
+      {
+        name: `${name}-r1`,
+        item_code: item,
+        item_name: item,
+        qty: 1,
+        uom: 'Pza',
+        stock_uom: 'Pza',
+        rate: 100,
+        amount: 100,
+        received_qty: 0,
+        remaining_qty: 1,
+      },
+    ],
+    rows_scope: { total: 1, has_more: false },
+    receipts: { rows: [] },
+    bills: [],
+    actions: [],
+    changes: [],
+    followups: { rows: [] },
+  })
+
+  it('an order never shows the lines of the one opened before it', async () => {
+    let answerFirst
+    answers.order = ({ name }) =>
+      name === 'PO-1'
+        ? new Promise((resolve) => (answerFirst = resolve))
+        : order('PO-2', 'MICA-X')
+    await mountAt('/compras/orden/PO-1')
+    await router.push('/compras/orden/PO-2')
+    await flush()
+    expect(root.textContent).toContain('MICA-X')
+    answerFirst(order('PO-1', 'FUNDA-A17'))
+    await flush()
+    expect(root.textContent).toContain('MICA-X')
+    expect(root.textContent).not.toContain('FUNDA-A17')
+  })
+
+  const request = (over = {}) => ({
+    document: {
+      doctype: 'Material Request',
+      name: 'MR-1',
+      title: 'Pantalla Moto G15',
+      docstatus: 1,
+      per_ordered: 0,
+      per_received: 0,
+      schedule_date: '2026-12-30',
+      modified: '2026-12-01 10:00:00',
+    },
+    actions: [{ key: 'prepare', allowed: true, label: 'Prepare purchase' }],
+    rows: [
+      {
+        name: 'mr-r1',
+        item_code: 'PANT-G15',
+        item_name: 'Pantalla Moto G15',
+        warehouse: 'Centro',
+        qty: 5,
+        uom: 'Nos',
+        stock_qty: 5,
+        stock_uom: 'Nos',
+        ordered_qty: 0,
+        received_qty: 0,
+      },
+    ],
+    rows_scope: { total: 1 },
+    orders: [],
+    ...over,
+  })
+  const step = () =>
+    root.querySelector('[data-testid="solicitud-next"] [data-step="prepare"]')
+
+  it('a request without a supplier says so on its step, which takes the worker to the field', async () => {
+    answers.request = request()
+    answers.suppliers = [{ value: 'SUP-1', label: 'Perfeccel' }]
+    await mountAt('/compras/solicitud/MR-1')
+    // the line reads in the worker's units, no stored key
+    expect(root.textContent).toContain('Ordered 0, received 0 of 5 pzas')
+    expect(root.textContent).not.toContain('Nos')
+    expect(step().textContent.trim()).toBe('Choose the supplier')
+    expect(step().disabled).toBe(false)
+    // print waits in the bolt, not beside the step
+    expect(root.querySelector('[data-step="print"]')).toBeNull()
+    step().click()
+    await flush()
+    const field = root.querySelector('[data-solicitud-proveedor] input')
+    expect(document.activeElement).toBe(field)
+    const option = root.querySelector('[role="option"]')
+    option.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    await flush()
+    expect(step().textContent.trim()).toBe('Prepare purchase')
+    expect(sent('prepare_from_request')).toHaveLength(0)
+  })
+
+  it('preparing again after a lost answer reuses its request id', async () => {
+    answers.request = request()
+    answers.suppliers = [{ value: 'SUP-1', label: 'Perfeccel' }]
+    let lost = true
+    await mountAt('/compras/solicitud/MR-1')
+    step().click()
+    await flush()
+    root
+      .querySelector('[role="option"]')
+      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    await flush()
+    const fetchOk = globalThis.fetch
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, init) => {
+        if (lost && String(url).endsWith('.prepare_from_request')) {
+          calls.push(['prepare_from_request', JSON.parse(init.body)])
+          throw new TypeError('Failed to fetch')
+        }
+        return fetchOk(url, init)
+      }),
+    )
+    answers.prepare_from_request = { name: 'PO-9', reused: false }
+    step().click()
+    await flush()
+    expect(root.querySelector('[role="alert"]').textContent).toContain(
+      'Check result',
+    )
+    lost = false
+    step().click()
+    await flush()
+    const [first, second] = sent('prepare_from_request').map(([, a]) => a)
+    expect(first).toMatchObject({ material_request: 'MR-1', supplier: 'SUP-1' })
+    expect(second.request_id).toBe(first.request_id)
+    expect(router.currentRoute.value.name).toBe('CompraOrden')
+  })
+
+  it('a request never shows the lines of the one opened before it', async () => {
+    let answerFirst
+    answers.request = ({ name }) =>
+      name === 'MR-1'
+        ? new Promise((resolve) => (answerFirst = resolve))
+        : request({
+            document: { ...request().document, name: 'MR-2', title: 'Mica' },
+            rows: [{ ...request().rows[0], item_name: 'Mica A05' }],
+          })
+    await mountAt('/compras/solicitud/MR-1')
+    await router.push('/compras/solicitud/MR-2')
+    await flush()
+    expect(root.textContent).toContain('Mica A05')
+    answerFirst(request())
+    await flush()
+    expect(root.textContent).toContain('Mica A05')
+    expect(root.textContent).not.toContain('Pantalla Moto G15')
+  })
+
+  const purchase = (name, item, over = {}) => ({
+    compra_mp: name,
+    tienda: 'mercadolibre',
+    estado_compra: 'por revisar',
+    total: 250,
+    moneda: 'MXN',
+    fecha: '2026-12-10',
+    pago: { medio: 'Tarjeta' },
+    articulos: [{ nombre: item, cantidad: 1, precio: 250 }],
+    ...over,
+  })
+
+  it('an online purchase registers for the shop and undoes from its receipt', async () => {
+    answers.purchase = ({ name }) =>
+      purchase(
+        name,
+        'Cable USB-C',
+        calls.some(([m]) => m === 'apply')
+          ? { estado_compra: 'registrada' }
+          : {},
+      )
+    answers.preview = { lines: [{ n: 1, label: 'Cable USB-C, 1 pza' }] }
+    answers.apply = { receipt: 'Compra registrada', action: 'ACT-1' }
+    answers.undo = { receipt: 'Compra deshecha' }
+    await mountAt('/compras/en-linea/MP-1')
+    root.querySelector('[data-en-linea-revisar]').click()
+    await flush()
+    expect(sent('preview')[0][1].tool).toBe('registrar_compra_en_linea')
+    document.querySelector('[data-en-linea-aplicar]').click()
+    await flush()
+    const [apply] = sent('apply')
+    expect(apply[1]).toMatchObject({ tool: 'registrar_compra_en_linea' })
+    expect(apply[1].request_id).toBeTruthy()
+    expect(root.textContent).toContain('Compra registrada')
+    root.querySelector('[data-en-linea-deshacer]').click()
+    await flush()
+    expect(sent('undo')[0][1]).toEqual({ action: 'ACT-1' })
+    expect(root.textContent).toContain('Compra deshecha')
+  })
+
+  it('another online purchase opened on the page reads that one', async () => {
+    answers.purchase = ({ name }) =>
+      purchase(name, name === 'MP-2' ? 'Funda A05' : 'Cable USB-C')
+    await mountAt('/compras/en-linea/MP-1')
+    expect(root.textContent).toContain('Cable USB-C')
+    await router.push('/compras/en-linea/MP-2')
+    await flush()
+    expect(sent('purchase').map(([, a]) => a.name)).toEqual(['MP-1', 'MP-2'])
+    expect(root.textContent).toContain('Funda A05')
+    expect(root.textContent).not.toContain('Cable USB-C')
+  })
+
+  it('on a phone the step docks at the thumb and the hero keeps no copy of it', async () => {
+    window.innerWidth = 412
+    window.dispatchEvent(new Event('resize'))
+    try {
+      answers.request = request()
+      await mountAt('/compras/solicitud/MR-1')
+      expect(root.querySelector('[data-testid="solicitud-next"]')).toBeNull()
+      const fab = document.querySelector('[data-testid="solicitud-paso"]')
+      expect(fab.textContent.trim()).toBe('Choose the supplier')
+    } finally {
+      // back to a desk while mounted, so the phone's parts leave cleanly
+      window.innerWidth = 1024
+      window.dispatchEvent(new Event('resize'))
+      await flush()
+    }
+  })
+})
+
 describe('compraOrdenDates', () => {
   const flush = async () => {
     for (let i = 0; i < 6; i++) {
@@ -1576,7 +1906,13 @@ describe('envios', () => {
       expect(root.querySelector('[data-testid="envio-cerrar"]')).not.toBeNull()
       root.querySelector('[data-testid="envio-guardar"]').click()
       await flush()
-      expect(calls.map((c) => c.method)).toEqual(['rule', 'save_rule', 'rule'])
+      // the record kit's own read (documentos `record`, by doctype) comes on its time
+      const ruleCalls = calls.filter((c) => !c.args.doctype)
+      expect(ruleCalls.map((c) => c.method)).toEqual([
+        'rule',
+        'save_rule',
+        'rule',
+      ])
       expect(router.currentRoute.value.name).toBe('CompraEnvio')
       root.querySelector('[data-testid="envio-cerrar"]').click()
       await flush()

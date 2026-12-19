@@ -44,6 +44,9 @@ import {
 } from '@/utils/listaPrecios'
 import { addPictures, uploadPictures } from '@/utils/catalogUpload'
 import { createApp, h, nextTick } from 'vue'
+import { createPinia } from 'pinia'
+import { RouterView, createMemoryHistory, createRouter } from 'vue-router'
+import CompraLista from '@/pages/CompraLista.vue'
 import ListaProveedor from '@/components/compras/lista/ListaProveedor.vue'
 import PorComprarAjustes from '@/components/compras/porcomprar/PorComprarAjustes.vue'
 import {
@@ -97,7 +100,10 @@ import {
 } from '@/utils/niveles'
 import { useStubs } from './helpers/mockSwitch.js'
 
-const state = vi.hoisted(() => ({ api: vi.fn() }))
+const state = vi.hoisted(() => ({
+  api: vi.fn(),
+  toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() },
+}))
 
 vi.mock('@/composables/useCompras', async (importOriginal) =>
   (await import('./helpers/mockSwitch.js')).switchable(
@@ -244,6 +250,7 @@ vi.mock('@/components/ui', async (importOriginal) =>
           },
         }
       },
+      listaPagina: (original) => original(),
     },
     importOriginal,
   ),
@@ -262,12 +269,21 @@ vi.mock('frappe-ui', async (importOriginal) =>
         },
         toast: { success: () => {}, error: () => {} },
       }),
+      listaPagina: async (original) => ({
+        ...(await original()),
+        toast: state.toast,
+      }),
     },
     importOriginal,
   ),
 )
 
 const state2 = vi.hoisted(() => ({ calls: [], answers: {} }))
+
+// The price-list page names who else edits the order; no one here.
+vi.mock('@/stores/users', () => ({
+  usersStore: () => ({ getUser: () => null }),
+}))
 
 vi.mock('@/documentos/tools', () => ({
   BTN: { filled: 'filled', text: 'text', tonal: 'tonal', danger: 'danger' },
@@ -1424,7 +1440,7 @@ describe('listaVivo', () => {
     it('listens to the order announcements and reads the order part alone', () => {
       expect(page).toContain('socket?.on?.(LIVE_EVENT, onOrderEvent)')
       expect(page).toContain('socket?.off?.(LIVE_EVENT, onOrderEvent)')
-      expect(page).toContain("call('estado', { catalogo: props.name })")
+      expect(page).toContain("call('estado', { catalogo: name })")
       expect(page).toContain('useLiveWatch(')
     })
 
@@ -1446,6 +1462,157 @@ describe('listaVivo', () => {
       )
       expect(page).toContain('openPresence(null)')
     })
+  })
+})
+
+// The page itself: a quantity tapped and then left (back, another list) is
+// saved at once, on the list it was tapped on, and a late read of another
+// list never paints over the one on screen.
+describe('listaPagina', () => {
+  beforeAll(() => useStubs('listaPagina'))
+
+  const LINE = {
+    name: 'L-A1',
+    brand: 'Moto',
+    model: 'G15',
+    code: 'PANT-G15',
+    price: 100,
+    section: '',
+    tiers: [],
+  }
+  const bench = (catalogo, line = LINE) => ({
+    catalog: { name: catalogo, supplier: 'SUP-1', supplier_name: 'Gamma' },
+    can_order: true,
+    sections: [{ name: '', lines: [line] }],
+    rows: {
+      [line.name]: {
+        name: `row-${line.name}`,
+        catalogo_linea: line.name,
+        qty: 2,
+        catalog_price: 100,
+        status: 'Pendiente',
+      },
+    },
+    totals: {},
+  })
+  const B_LINE = { ...LINE, name: 'L-B1', model: 'G24', code: 'PANT-G24' }
+
+  let app, root, router, sent, answers
+  const settle = async () => {
+    for (let i = 0; i < 6; i++) {
+      await new Promise((r) => setTimeout(r, 0))
+      await nextTick()
+    }
+  }
+  const plus = () => root.querySelector('[aria-label="One more"]')
+  const writes = () => sent.filter(([name]) => name === 'set_qty')
+
+  beforeEach(() => {
+    sent = []
+    answers = {
+      workbench: ({ catalogo }) =>
+        catalogo === 'CAT-B' ? bench('CAT-B', B_LINE) : bench(catalogo),
+      set_qty: () => ({ rows: {} }),
+    }
+    state.toast.error.mockClear()
+    state.api.mockReset()
+    state.api.mockImplementation(async (method, args) => {
+      const name = method.split('.').pop()
+      sent.push([name, args])
+      return answers[name] ? answers[name](args) : {}
+    })
+  })
+
+  afterEach(() => {
+    app?.unmount()
+    root?.remove()
+  })
+
+  async function mount(path) {
+    router = createRouter({
+      history: createMemoryHistory('/crm'),
+      routes: [
+        {
+          path: '/compras/lista/:name',
+          name: 'CompraLista',
+          component: CompraLista,
+          props: true,
+        },
+        ...['CompraSurtido', 'CompraNiveles', 'Compras'].map((name) => ({
+          path: `/${name}`,
+          name,
+          component: { render: () => null },
+        })),
+      ],
+    })
+    router.push(path)
+    await router.isReady()
+    root = document.createElement('div')
+    document.body.appendChild(root)
+    app = createApp({ render: () => h(RouterView) })
+    app.config.globalProperties.__ = globalThis.__
+    app.use(createPinia())
+    app.use(router)
+    app.mount(root)
+  }
+
+  it('saves a quantity tapped just before going back, at once', async () => {
+    await mount('/compras/lista/CAT-A')
+    await vi.waitFor(() => expect(plus()).not.toBeNull())
+    plus().click()
+    await nextTick()
+    expect(writes()).toEqual([])
+    app.unmount()
+    app = null
+    await settle()
+    expect(writes()).toEqual([
+      ['set_qty', { catalogo: 'CAT-A', line: 'L-A1', qty: 3 }],
+    ])
+  })
+
+  it('saves it on the list it was tapped on when another list opens', async () => {
+    await mount('/compras/lista/CAT-A')
+    await vi.waitFor(() => expect(plus()).not.toBeNull())
+    plus().click()
+    await nextTick()
+    await router.push('/compras/lista/CAT-B')
+    await settle()
+    expect(writes()).toEqual([
+      ['set_qty', { catalogo: 'CAT-A', line: 'L-A1', qty: 3 }],
+    ])
+    await vi.waitFor(() => expect(root.textContent).toContain('G24'))
+    expect(root.textContent).not.toContain('G15')
+  })
+
+  it('says which quantity was not saved once the list is gone', async () => {
+    answers.set_qty = () => {
+      throw new Error('That line belongs to another list')
+    }
+    await mount('/compras/lista/CAT-A')
+    await vi.waitFor(() => expect(plus()).not.toBeNull())
+    plus().click()
+    await nextTick()
+    app.unmount()
+    app = null
+    await settle()
+    expect(state.toast.error).toHaveBeenCalledWith(
+      'The quantity of Moto G15 was not saved: That line belongs to another list',
+    )
+  })
+
+  it('never paints a late read of the list it left', async () => {
+    let answerA
+    answers.workbench = ({ catalogo }) =>
+      catalogo === 'CAT-A'
+        ? new Promise((resolve) => (answerA = () => resolve(bench('CAT-A'))))
+        : bench('CAT-B', B_LINE)
+    await mount('/compras/lista/CAT-A')
+    await router.push('/compras/lista/CAT-B')
+    await vi.waitFor(() => expect(root.textContent).toContain('G24'))
+    answerA()
+    await settle()
+    expect(root.textContent).toContain('G24')
+    expect(root.textContent).not.toContain('G15')
   })
 })
 

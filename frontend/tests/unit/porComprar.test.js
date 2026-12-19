@@ -1182,6 +1182,59 @@ describe('porComprar', () => {
       }
     })
 
+    it('a quantity stepped on an added line and left at once is saved', async () => {
+      answer({
+        queue: queue({
+          lines: [line({ in_draft: { order: 'PUR-ORD-1', qty: 4 } })],
+        }),
+        put: { name: 'PUR-ORD-1' },
+      })
+      mount()
+      await flush()
+      // one supplier: its block opens by itself
+      host
+        .querySelector('[data-pc-linea="PANT-11"] [aria-label="One more"]')
+        .click()
+      await flush()
+      expect(calls('put')).toHaveLength(0)
+      app.unmount()
+      app = null
+      await flush()
+      expect(calls('put').map(([, args]) => args.lines)).toEqual([
+        [{ item: 'PANT-11', qty: 5 }],
+      ])
+      // the queue is gone: nothing reads it again
+      expect(calls('queue')).toHaveLength(1)
+    })
+
+    it('delivery days stepped and left at once are saved; a refusal says so', async () => {
+      state2.toasts.length = 0
+      answer({
+        queue: queue(),
+        lead: () => {
+          throw new Error('Not allowed to change it')
+        },
+      })
+      mount()
+      await flush()
+      host.querySelector('[data-pc-bloque="SUP-PIX"] [data-pc-entrega]').click()
+      await flush()
+      host
+        .querySelector('[data-pc-bloque="SUP-PIX"] [data-pc-entrega-editar]')
+        .querySelectorAll('button')[1]
+        .click()
+      await flush()
+      app.unmount()
+      app = null
+      await flush()
+      expect(calls('lead')).toEqual([
+        [`${API}.lead`, { supplier: 'SUP-PIX', days: 4 }],
+      ])
+      expect(state2.toasts.at(-1)).toMatch(
+        /^The delivery days of .+ were not saved: Not allowed to change it$/,
+      )
+    })
+
     it('folded: one header row per supplier with no line on the page, «Agregar N» and the delivery days at hand', async () => {
       answer({ queue: queue() })
       mount()

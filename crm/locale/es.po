@@ -62565,3 +62565,23 @@ msgstr "Ir al inicio"
 #: frontend/src/router.js
 msgid "No access"
 msgstr "Sin acceso"
+#: frontend/src/pages/CompraLista.vue
+msgid "The quantity of {0} was not saved: {1}"
+msgstr "No se guardó la cantidad de {0}: {1}"
+
+#: frontend/src/components/compras/porcomprar/PorComprarCola.vue
+msgid "The delivery days of {0} were not saved: {1}"
+msgstr "No se guardaron los días de entrega de {0}: {1}"
+
+#: frontend/src/pages/CompraPlan.vue
+msgctxt "Surtido"
+msgid "The changes to the plan were not saved: {0}"
+msgstr "No se guardaron los cambios del plan: {0}"
+
+#: frontend/src/pages/CompraSolicitud.vue
+msgid "Choose the supplier"
+msgstr "Elige el proveedor"
+
+#: frontend/src/pages/CompraSolicitud.vue
+msgid "Ordered {0}, received {1} of {2}"
+msgstr "Pedido {0}, recibido {1} de {2}"

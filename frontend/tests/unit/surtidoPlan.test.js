@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createApp, nextTick } from 'vue'
+import { createApp, h, nextTick, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import {
   changedLines,
@@ -143,7 +143,7 @@ describe('surtidoPlan', () => {
     }
   }
 
-  async function mount() {
+  async function mount(id = ref('sp-1')) {
     router = createRouter({
       history: createMemoryHistory(),
       routes: [
@@ -158,7 +158,7 @@ describe('surtidoPlan', () => {
     await router.isReady()
     root = document.createElement('div')
     document.body.appendChild(root)
-    app = createApp(CompraPlan, { id: 'sp-1' })
+    app = createApp({ render: () => h(CompraPlan, { id: id.value }) })
     state.socket = {
       handlers: {},
       on(event, fn) {
@@ -290,6 +290,69 @@ describe('surtidoPlan', () => {
         changes: JSON.stringify([{ op: 'qty', line: 'm:a58', qty: 7 }]),
       })
       expect(router.currentRoute.value.query.plan).toBe('sp-2')
+    })
+
+    const onePlan = () => ({
+      id: 'sp-1',
+      chain: 'sp-1',
+      source: 'tienda',
+      total: 60,
+      owner: true,
+      lines: [
+        {
+          line: 'm:a58',
+          model: 'OPPO A58 4G',
+          stock: 7,
+          moved: 6,
+          qty: 6,
+          price: 10,
+          reasons: [],
+          history: [],
+        },
+      ],
+      left_out: [],
+      notes: [],
+      warehouses: [],
+    })
+    const changes = () =>
+      state.calls.filter(([m]) => m.endsWith('.plan_change'))
+
+    it('a + tapped just before leaving still corrects the plan, and the route stays put', async () => {
+      window.__ = (text, args) =>
+        String(text).replace(/\{(\d+)\}/g, (_, i) => args?.[i] ?? '')
+      state.plan = onePlan()
+      await mount()
+      root.querySelector('button[aria-label="One more"]').click()
+      await nextTick()
+      expect(changes()).toHaveLength(0)
+      const replace = vi.spyOn(router, 'replace')
+      app.unmount()
+      app = null
+      await settle()
+      expect(changes().map(([, args]) => args)).toEqual([
+        {
+          plan: 'sp-1',
+          changes: JSON.stringify([{ op: 'qty', line: 'm:a58', qty: 7 }]),
+        },
+      ])
+      // the answer names the chain's next plan; the page that left moves nothing
+      expect(replace).not.toHaveBeenCalled()
+    })
+
+    it('another plan opening sends the last one its + and shows only its own lines', async () => {
+      window.__ = (text, args) =>
+        String(text).replace(/\{(\d+)\}/g, (_, i) => args?.[i] ?? '')
+      state.plan = onePlan()
+      const id = ref('sp-1')
+      await mount(id)
+      root.querySelector('button[aria-label="One more"]').click()
+      await nextTick()
+      id.value = 'sp-3'
+      await settle()
+      expect(changes().map(([, args]) => args.plan)).toEqual(['sp-1'])
+      const row = root.querySelector('[data-testid="plan-linea-m:a58"]')
+      expect(row.textContent).toContain('7 on hand, 10 after')
+      expect(router.currentRoute.value.query.plan).not.toBe('sp-2')
     })
   })
 })

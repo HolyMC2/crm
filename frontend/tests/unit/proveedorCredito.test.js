@@ -1,7 +1,7 @@
 // A supplier's credit (doco books/credito_proveedor) where the worker meets it:
 // the chips of a Por comprar block, the supplier page's section and the debts.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp, h, nextTick } from 'vue'
+import { createApp, h, nextTick, ref } from 'vue'
 
 const state = vi.hoisted(() => ({ call: vi.fn(), undo: vi.fn() }))
 
@@ -320,9 +320,9 @@ describe('ProveedorCondiciones', () => {
     root.remove()
   })
 
-  const mount = () => {
+  const mount = (supplier = ref('NORTE')) => {
     app = createApp({
-      render: () => h(ProveedorCondiciones, { supplier: 'NORTE' }),
+      render: () => h(ProveedorCondiciones, { supplier: supplier.value }),
     })
     app.config.globalProperties.__ = globalThis.__
     app.mount(root)
@@ -477,5 +477,46 @@ describe('ProveedorCondiciones', () => {
     expect(root.querySelector('[data-pv-editar]')).toBeNull()
     expect(root.querySelector('[data-pv-confirmar]')).toBeNull()
     expect(root.querySelector('[data-pv-pedir]')).toBeNull()
+  })
+
+  const dayMore = () =>
+    root.querySelector('[data-pv-entrega] [aria-label="One day more"]')
+  const sentDays = () =>
+    state.call.mock.calls.filter(([method]) => method.endsWith('.dias'))
+
+  it('delivery days stepped just before leaving are saved at once', async () => {
+    state.call.mockImplementation(async (method, args) =>
+      board({ supplier: args.supplier }),
+    )
+    mount()
+    await flush()
+    dayMore().click()
+    await flush()
+    expect(sentDays()).toHaveLength(0)
+    app.unmount()
+    app = null
+    await flush()
+    expect(sentDays().map(([, args]) => args)).toEqual([
+      { supplier: 'NORTE', lead_days: 4 },
+    ])
+  })
+
+  it('another supplier showing sends the last one its days, never its own', async () => {
+    state.call.mockImplementation(async (method, args) =>
+      args.supplier === 'SUR'
+        ? board({ supplier: 'SUR', lead_days: 9 })
+        : board({ supplier: args.supplier }),
+    )
+    const supplier = ref('NORTE')
+    mount(supplier)
+    await flush()
+    dayMore().click()
+    await flush()
+    supplier.value = 'SUR'
+    await flush()
+    expect(sentDays().map(([, args]) => args)).toEqual([
+      { supplier: 'NORTE', lead_days: 4 },
+    ])
+    expect(root.querySelector('[data-pv-entrega]').textContent).toContain('9')
   })
 })

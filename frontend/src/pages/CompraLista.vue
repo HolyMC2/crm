@@ -1494,6 +1494,7 @@ import { isMobile as phone } from '@/composables/breakpoint'
 import { comprasApi, money, problemOf } from '@/composables/useCompras'
 import { BTN } from '@/documentos/tools'
 import { formatDate } from '@/utils/display'
+import { saveSoon } from '@/utils/saveSoon'
 import { progressOf, progressView } from '@/utils/catalogProgress'
 import {
   addPictures as addPicturesTo,
@@ -2137,18 +2138,25 @@ function mergeLine(line) {
   if (target) target.lines.push(line)
   else sections.push({ name: line.section || '', lines: [line] })
 }
+// An answer for a list the page no longer shows (another list opened, a newer
+// read went out) paints nothing.
+let reading = 0
 async function load({ quiet = false } = {}) {
+  const mine = ++reading
+  const name = props.name
   if (!quiet) loading.value = true
   try {
-    const out = await call('workbench', { catalogo: props.name })
+    const out = await call('workbench', { catalogo: name })
+    if (mine !== reading || name !== props.name) return
     data.value = out
     applyState(out)
     guard.value = null
   } catch (error) {
+    if (mine !== reading || name !== props.name) return
     if (data.value) problem.value = problemOf(error)
     else guard.value = problemOf(error)
   } finally {
-    loading.value = false
+    if (mine === reading) loading.value = false
   }
 }
 async function run(key, fn) {
@@ -2164,9 +2172,11 @@ async function run(key, fn) {
   }
 }
 
-// Quantities: the row changes at once; the server hears 400 ms after the last tap.
-const timers = new Map()
+// Quantities: the row changes at once; the server hears 400 ms after the last
+// tap, or at once when the page leaves or opens another list.
+const qtySaves = saveSoon(QTY_WAIT_MS)
 const seq = new Map()
+let gone = false
 function blankRow(lineName) {
   const line = linesByName.value[lineName]
   return {
@@ -2193,29 +2203,33 @@ function setQty(lineName, value) {
   else delete next[lineName]
   rows.value = next
   pendingQty[lineName] = qty
-  clearTimeout(timers.get(lineName))
-  timers.set(
-    lineName,
-    setTimeout(() => flush(lineName), QTY_WAIT_MS),
-  )
+  // the list and the line as tapped: the save goes there whatever opens next
+  const catalogo = props.name
+  const title = lineTitle(line)
+  qtySaves.later(lineName, () => flush(lineName, catalogo, title))
 }
-async function flush(lineName) {
-  timers.delete(lineName)
+async function flush(lineName, catalogo, title) {
   const qty = pendingQty[lineName]
   const n = (seq.get(lineName) || 0) + 1
   seq.set(lineName, n)
   ownWrites.set(lineName, Date.now())
   try {
-    const out = await call('set_qty', {
-      catalogo: props.name,
-      line: lineName,
-      qty,
-    })
+    const out = await call('set_qty', { catalogo, line: lineName, qty })
     ownWrites.set(lineName, Date.now())
-    if (seq.get(lineName) !== n) return
-    if (!timers.has(lineName)) delete pendingQty[lineName]
+    if (gone || catalogo !== props.name || seq.get(lineName) !== n) return
+    if (!qtySaves.has(lineName)) delete pendingQty[lineName]
     applyState(out)
   } catch (error) {
+    if (gone || catalogo !== props.name) {
+      // The worker left the list: the toast is the only place left to say it.
+      toast.error(
+        __('The quantity of {0} was not saved: {1}', [
+          title,
+          problemOf(error).detail,
+        ]),
+      )
+      return
+    }
     if (seq.get(lineName) !== n) return
     delete pendingQty[lineName]
     problem.value = problemOf(error)
@@ -2302,7 +2316,9 @@ function liveRefresh() {
       do {
         refreshAgain = false
         const before = rows.value
-        const out = await call('estado', { catalogo: props.name })
+        const name = props.name
+        const out = await call('estado', { catalogo: name })
+        if (name !== props.name) return
         applyState(out)
         markChanges(changedLines(before, rows.value, pendingQty))
       } while (refreshAgain)
@@ -3129,6 +3145,10 @@ function onAction({ key }) {
 watch(
   () => props.name,
   () => {
+    // what the last list still waited to save goes to that list now
+    qtySaves.now()
+    for (const key of Object.keys(pendingQty)) delete pendingQty[key]
+    seq.clear()
     data.value = null
     rows.value = {}
     totals.value = {}
@@ -3155,6 +3175,7 @@ onBeforeUnmount(() => {
   socket?.off?.(LIVE_EVENT, onOrderEvent)
   socket?.off?.('doc_viewers', onViewers)
   socket?.off?.('connect', reopenPresence)
-  for (const t of timers.values()) clearTimeout(t)
+  gone = true
+  qtySaves.now()
 })
 </script>

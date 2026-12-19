@@ -580,6 +580,7 @@ import {
   watch,
 } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { toast } from 'frappe-ui'
 import { chipClass } from '@/components/ui/chipClass'
 import ExpandTransition from '@/components/ui/ExpandTransition.vue'
 import { initials } from '@/components/ui/host'
@@ -598,6 +599,7 @@ import ProveedorSheet from './ProveedorSheet.vue'
 import ProveedorOpciones from './ProveedorOpciones.vue'
 import PorComprarAjustes from './PorComprarAjustes.vue'
 import { sourceRoute } from '@/utils/shellRoutes'
+import { saveSoon } from '@/utils/saveSoon'
 import {
   blockKey,
   blocksOf,
@@ -694,7 +696,10 @@ const searchToggles = reactive({})
 const uid = useId()
 // One request id per pending write: asking again after a lost answer reuses it.
 const pending = {}
-const timers = {}
+// A typed quantity or lead time saves once the taps stop, or at once when the
+// queue leaves the screen; from then on only a toast can say a save failed.
+const saves = saveSoon(SAVE_AFTER_MS)
+let gone = false
 
 const soldLabel = computed(() =>
   __('Sold {0} wk', [queue.value?.weeks || 8], 'PorComprar'),
@@ -810,7 +815,7 @@ async function load() {
     for (const line of data?.lines || [])
       if (
         line.in_draft &&
-        !timers[line.item] &&
+        !saves.has(line.item) &&
         Number(line.in_draft.qty) === typed[line.item]
       )
         delete typed[line.item]
@@ -920,8 +925,7 @@ function put(key, supplier, lines, again) {
 
 async function addLine(entry) {
   const { line, supplier } = entry
-  clearTimeout(timers[line.item])
-  delete timers[line.item]
+  saves.drop(line.item)
   const done = await put(
     `line:${line.item}`,
     supplier,
@@ -935,8 +939,7 @@ async function addLine(entry) {
 
 async function addBlock(block) {
   for (const e of block.open) {
-    clearTimeout(timers[e.line.item])
-    delete timers[e.line.item]
+    saves.drop(e.line.item)
   }
   const lines = block.open.map((e) => ({ item: e.line.item, qty: qtyOf(e) }))
   const done = await put(`block:${block.supplier}`, block.supplier, lines, () =>
@@ -949,8 +952,7 @@ async function addBlock(block) {
 
 async function takeOut(entry) {
   const { line, supplier } = entry
-  clearTimeout(timers[line.item])
-  delete timers[line.item]
+  saves.drop(line.item)
   const done = await put(
     `line:${line.item}`,
     supplier,
@@ -969,17 +971,22 @@ function setQty(entry, value) {
   typed[line.item] = n
   if (!line.in_draft) return
   // an added line saves its new quantity once the taps stop
-  clearTimeout(timers[line.item])
-  timers[line.item] = setTimeout(async () => {
-    delete timers[line.item]
+  saves.later(line.item, async () => {
     const done = await put(
       `line:${line.item}`,
       entry.supplier,
       [{ item: line.item, qty: typed[line.item] }],
       () => setQty(entry, typed[line.item]),
     )
-    if (done) await load()
-  }, SAVE_AFTER_MS)
+    if (gone && !done && problem.value)
+      toast.error(
+        __('The quantity of {0} was not saved: {1}', [
+          line.item_name,
+          problem.value.detail,
+        ]),
+      )
+    if (done && !gone) await load()
+  })
 }
 
 /** Stepped to 0: off the queue for «Pedido cada» days, in place, with undo. */
@@ -1007,8 +1014,7 @@ async function strike(entry) {
   )
   if (!hidden) return
   delete typed[line.item]
-  clearTimeout(timers[line.item])
-  delete timers[line.item]
+  saves.drop(line.item)
   struck.value = [
     ...struck.value.filter((s) => s.line.item !== line.item),
     {
@@ -1072,20 +1078,25 @@ function toggleHidden() {
 function setLead(block, days) {
   const supplier = block.supplier
   leadTyped[supplier] = Math.max(0, Math.min(365, days))
-  clearTimeout(timers[`lead:${supplier}`])
-  timers[`lead:${supplier}`] = setTimeout(async () => {
-    delete timers[`lead:${supplier}`]
+  saves.later(`lead:${supplier}`, async () => {
     const sent = leadTyped[supplier]
     const done = await write(
       `lead:${supplier}`,
       () => pcApi('lead', { supplier, days: sent }),
       () => setLead(block, sent),
     )
-    if (!done) return
+    if (gone && !done && problem.value)
+      toast.error(
+        __('The delivery days of {0} were not saved: {1}', [
+          block.label,
+          problem.value.detail,
+        ]),
+      )
+    if (gone || !done) return
     await load()
-    if (!timers[`lead:${supplier}`] && leadTyped[supplier] === sent)
+    if (!saves.has(`lead:${supplier}`) && leadTyped[supplier] === sent)
       delete leadTyped[supplier]
-  }, SAVE_AFTER_MS)
+  })
 }
 
 function openSheet(entry) {
@@ -1134,7 +1145,8 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', onVisible)
-  for (const timer of Object.values(timers)) clearTimeout(timer)
+  gone = true
+  saves.now()
   for (const watcher of metaWatchers) watcher.disconnect()
 })
 

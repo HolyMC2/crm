@@ -472,6 +472,7 @@ import {
 import { comprasApi, money, problemOf } from '@/composables/useCompras'
 import { BTN } from '@/documentos/tools'
 import { formatDate } from '@/utils/display'
+import { saveSoon } from '@/utils/saveSoon'
 import {
   FILTERS,
   changedLines,
@@ -510,8 +511,15 @@ const plan = ref(null)
 const filter = ref('todas')
 const edits = ref({})
 const years = yearChips()
-let saveTimer = null
+// The steps save once the taps stop, or at once when the page leaves or opens
+// another plan.
+const saves = saveSoon(SAVE_PAUSE)
 let markTimer = null
+// The plans the page edits: each correction answers the chain's next plan.
+// Leaving, or opening another plan, starts a new chain; an answer for the old
+// one still saves but no longer paints or moves the route.
+let chain = { id: '' }
+let inFlight = Promise.resolve()
 const changed = ref(new Set())
 const socket = getCurrentInstance()?.appContext.config.globalProperties.$socket
 let dropContext = null
@@ -588,6 +596,7 @@ function show(next, { mark = false } = {}) {
     clearTimeout(markTimer)
     markTimer = setTimeout(() => (changed.value = new Set()), MARK_MS)
   }
+  chain.id = next.id || chain.id
   plan.value = {
     lines: [],
     left_out: [],
@@ -600,10 +609,14 @@ function show(next, { mark = false } = {}) {
 }
 
 async function start() {
+  const on = chain
   guard.value = null
   try {
-    show(await call('plan_page', { plan: props.id }))
+    const next = await call('plan_page', { plan: props.id })
+    if (on !== chain) return
+    show(next)
   } catch (error) {
+    if (on !== chain) return
     guard.value = {
       title: __('Could not open the plan', null, 'Surtido'),
       detail: problemOf(error).detail,
@@ -618,22 +631,37 @@ function step(line, delta) {
     ...edits.value,
     [line.line]: Math.max(0, Number(qtyOf(line)) + delta),
   }
-  clearTimeout(saveTimer)
-  saveTimer = setTimeout(save, SAVE_PAUSE)
+  saves.later('plan', save)
 }
 
-async function correct(args) {
-  problem.value = null
-  saving.value = true
+/** Send a correction to the chain `on`; true once it is saved. */
+async function correct(args, on = chain) {
+  const shown = on === chain
+  if (shown) {
+    problem.value = null
+    saving.value = true
+  }
+  const run = call('plan_change', { plan: on.id, ...args })
+  inFlight = run.catch(() => {})
   try {
-    show(await call('plan_change', { plan: plan.value.id, ...args }))
+    const next = await run
+    if (on === chain) show(next)
+    else on.id = next.id || on.id
     return true
   } catch (error) {
-    problem.value = problemOf(error)
+    if (on === chain) problem.value = problemOf(error)
+    else
+      toast.error(
+        __(
+          'The changes to the plan were not saved: {0}',
+          [problemOf(error).detail],
+          'Surtido',
+        ),
+      )
     return false
   } finally {
-    saving.value = false
-    catchUp()
+    if (shown) saving.value = false
+    if (on === chain) catchUp()
   }
 }
 
@@ -647,10 +675,10 @@ async function follow(id) {
     heard = id
     return
   }
+  const on = chain
   try {
-    show(await call('plan_page', { plan: id || plan.value.id }), {
-      mark: true,
-    })
+    const next = await call('plan_page', { plan: id || plan.value.id })
+    if (on === chain) show(next, { mark: true })
   } catch {
     // the next event, reconnect or visit reads it again
   }
@@ -672,24 +700,40 @@ function onReturn() {
 
 async function save() {
   if (saving.value) {
-    saveTimer = setTimeout(save, SAVE_PAUSE)
+    saves.later('plan', save)
     return
   }
+  const on = chain
   const sent = { ...edits.value }
   for (const batch of changesOf(sent)) {
-    if (!(await correct({ changes: JSON.stringify(batch) }))) break
+    if (!(await correct({ changes: JSON.stringify(batch) }, on))) break
   }
+  if (on !== chain) return
   // what changed while the request ran stays for the next save
   const left = {}
   for (const [key, value] of Object.entries(edits.value))
     if (sent[key] !== value) left[key] = value
   edits.value = left
-  if (Object.keys(left).length) saveTimer = setTimeout(save, SAVE_PAUSE)
+  if (Object.keys(left).length) saves.later('plan', save)
+}
+
+/** The page leaves or opens another plan: what still waits goes to its own plan, after the correction in flight. */
+async function saveNow() {
+  const sent = { ...edits.value }
+  const on = chain
+  saves.drop('plan')
+  chain = { id: '' }
+  edits.value = {}
+  if (!Object.keys(sent).length) return
+  await inFlight
+  for (const batch of changesOf(sent)) {
+    if (!(await correct({ changes: JSON.stringify(batch) }, on))) break
+  }
 }
 
 function removeShown() {
   edits.value = { ...edits.value, ...removals(shown.value) }
-  clearTimeout(saveTimer)
+  saves.drop('plan')
   filter.value = 'todas'
   save()
 }
@@ -717,7 +761,7 @@ function startOrder() {
 
 async function order() {
   if (Object.keys(edits.value).length) {
-    clearTimeout(saveTimer)
+    saves.drop('plan')
     await save()
   }
   busy.value = 'order'
@@ -767,7 +811,10 @@ function onBack(event) {
 watch(
   () => props.id,
   (id, old) => {
-    if (id && old && id !== plan.value?.id) start()
+    if (id && old && id !== plan.value?.id) {
+      saveNow()
+      start()
+    }
   },
 )
 onMounted(() => {
@@ -778,7 +825,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   dropContext?.()
-  clearTimeout(saveTimer)
+  saveNow()
   clearTimeout(markTimer)
   socket?.off(PLAN_EVENT, onPlanEvent)
   window.removeEventListener('socket:reconnected', onReturn)

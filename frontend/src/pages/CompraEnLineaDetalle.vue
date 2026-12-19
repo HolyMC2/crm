@@ -456,7 +456,7 @@
   </div>
 </template>
 <script setup>
-import { computed, defineComponent, h, onMounted, reactive, ref } from 'vue'
+import { computed, defineComponent, h, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { toast } from 'frappe-ui'
 import {
@@ -565,14 +565,19 @@ const modes = computed(() => [
   { value: 'apartar', label: __('Set aside', null, 'EnLinea') },
 ])
 
+// An answer for a purchase the page no longer shows paints nothing.
+let ticket = 0
 async function load() {
+  const mine = ++ticket
   guard.value = null
   try {
     const got = await enLineaApi('purchase', { name: route.params.name })
+    if (mine !== ticket) return
     reading.value = got
     Object.assign(form, formFrom(got))
     form.lineas.forEach((l) => (l.nuevo = !l.articulo))
   } catch (error) {
+    if (mine !== ticket) return
     const p = problemOf(error)
     guard.value = {
       title: __('Could not open the purchase', null, 'EnLinea'),
@@ -639,7 +644,21 @@ async function undo() {
   }
 }
 
-onMounted(load)
+// Another purchase opened on this page (a notice, the assistant) reads that
+// one; leaving for another page reads nothing.
+watch(
+  () => route.name === 'CompraEnLineaDetalle' && route.params.name,
+  (name, was) => {
+    if (!name) return
+    if (was) {
+      reading.value = null
+      done.value = null
+      sheet.open = false
+    }
+    load()
+  },
+  { immediate: true },
+)
 </script>
 <style scoped>
 /* The shell's filled field (Compra nueva's), 44 px on a phone, 40 on a desk. */
