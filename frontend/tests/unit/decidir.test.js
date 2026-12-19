@@ -391,8 +391,6 @@ describe('the card (kit DecideCard)', () => {
     await nextTick()
   })
 
-  // dia-ui-16: the owner approves a WhatsApp draft by reading it; its
-  // *bold* marks printed as stray asterisks.
   it('a WhatsApp draft reads as the customer will see it, without its marks', () => {
     const { el } = mountCard({
       view: cardView({

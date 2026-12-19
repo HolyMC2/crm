@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/ui@0.6.0 (2f14e58e8d64). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
+// Vendored from muelle/workspace/packages/ui@0.6.0 (93ff9ef1e47d). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
 import { ref } from 'vue'
 
 // True while the phone shell's command bar is mounted: ui/Fab then teleports
@@ -16,22 +16,34 @@ export const primaryDockRoom = ref(Infinity)
 const SLOT = 'shell-primary-action'
 const TOOLS = 'shell-page-tools'
 
-// The least a control of the bar takes: one that grows (the search, a docked
-// list's pill) shrinks to the square it is as an icon, the docked tools add
-// up their own controls, and a hidden one takes nothing.
-function least(el) {
+// What a docked list's search pill keeps past its icon, in rem: a few letters.
+const PILL_LETTERS = 5
+
+// The least a control of the bar takes. The bar's own search shrinks to the
+// square it is as an icon. A docked list's tools add up their controls; their
+// search pill never shrinks, so it counts as its icon and a few letters. A
+// hidden control takes nothing.
+function least(el, rem, inTools = false) {
   if (!el.getClientRects().length) return 0
-  if (el.id === TOOLS) {
-    const gap = parseFloat(getComputedStyle(el).columnGap) || 0
-    const shown = [...el.children].map(least).filter(Boolean)
+  const style = getComputedStyle(el)
+  const grows = parseFloat(style.flexGrow) > 0
+  const holds =
+    inTools &&
+    grows &&
+    el.children.length &&
+    !el.classList.contains('dock-pill')
+  if (el.id === TOOLS || holds) {
+    const gap = parseFloat(style.columnGap) || 0
+    const shown = [...el.children]
+      .map((child) => least(child, rem, true))
+      .filter(Boolean)
     return (
       shown.reduce((sum, width) => sum + width, 0) +
       gap * Math.max(shown.length - 1, 0)
     )
   }
-  return parseFloat(getComputedStyle(el).flexGrow) > 0
-    ? el.offsetHeight
-    : el.offsetWidth
+  if (!grows) return el.offsetWidth
+  return inTools ? el.offsetHeight + PILL_LETTERS * rem : el.offsetHeight
 }
 
 /** The room the bar leaves its docked action: its width less its padding, its
@@ -39,28 +51,37 @@ function least(el) {
 export function dockRoom(bar) {
   const style = getComputedStyle(bar)
   const gap = parseFloat(style.columnGap) || 0
+  const rem =
+    parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
   let room =
     bar.clientWidth -
     (parseFloat(style.paddingLeft) || 0) -
     (parseFloat(style.paddingRight) || 0)
   for (const child of bar.children) {
     if (child.id === SLOT) continue
-    const width = least(child)
+    const width = least(child, rem)
     if (width) room -= width + gap
   }
   return Math.floor(room)
 }
 
-/** Keep primaryDockRoom current for this bar (its size and what it shows);
- *  returns the stop. */
+/** Keep primaryDockRoom current for this bar: on a resize at once (its
+ *  callback runs after layout), on a change of what it shows once a frame
+ *  however many arrive. Returns the stop. */
 export function watchDockRoom(bar) {
   if (!bar || typeof ResizeObserver === 'undefined') return () => {}
+  let frame = 0
   const measure = () => {
+    if (frame) cancelAnimationFrame(frame)
+    frame = 0
     primaryDockRoom.value = dockRoom(bar)
+  }
+  const schedule = () => {
+    if (!frame) frame = requestAnimationFrame(measure)
   }
   const resized = new ResizeObserver(measure)
   resized.observe(bar)
-  const changed = new MutationObserver(measure)
+  const changed = new MutationObserver(schedule)
   changed.observe(bar, {
     childList: true,
     subtree: true,
@@ -69,6 +90,7 @@ export function watchDockRoom(bar) {
   })
   measure()
   return () => {
+    if (frame) cancelAnimationFrame(frame)
     resized.disconnect()
     changed.disconnect()
     primaryDockRoom.value = Infinity

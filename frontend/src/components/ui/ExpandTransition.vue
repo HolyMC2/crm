@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.6.0 (2f14e58e8d64). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.6.0 (93ff9ef1e47d). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <!-- Height + fade for content that opens in place (search panels, filter
      rows): the rows below slide instead of jumping. Respects reduced motion. -->
 <template>

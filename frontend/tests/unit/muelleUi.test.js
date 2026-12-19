@@ -285,9 +285,8 @@ describe('muelleUiKit', () => {
         offset.mockRestore()
       },
     )
-    // productos-ui-20: beside a back arrow the title, its count and its
-    // chevron fit on one line or take their own row («Costo / cambió (107)»
-    // wrapped beside four icons at 412 px).
+    // Beside a back arrow the title, its count and its chevron share the
+    // row only on one line; otherwise they take their own row.
     it.each([
       ['Costo cambió', 107, false],
       ['Pendiente', undefined, true],
@@ -340,8 +339,7 @@ describe('muelleUiKit', () => {
         offset.mockRestore()
       }
     })
-    // contactos-ui-9: a record whose name is its hero passes no title; at
-    // 305 px its bar opened with an empty 56 px band.
+    // A record whose name is its hero passes no title.
     it('a bar with no title, context or count never gives the title a row', async () => {
       const width = vi
         .spyOn(HTMLElement.prototype, 'clientWidth', 'get')

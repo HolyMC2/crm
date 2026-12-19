@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.6.0 (2f14e58e8d64). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.6.0 (93ff9ef1e47d). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- The one full-screen view of photos and videos: tap a picture anywhere and
        it opens here. A swipe (← → on a keyboard, the arrows with a mouse)

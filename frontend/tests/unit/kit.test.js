@@ -271,8 +271,6 @@ describe('kitControls', () => {
       }
     })
 
-    // negocio-ui-13: at 305 px (a 412 phone at 135 % text) «Abrir otra
-    // tienda» was cut at the screen's edge.
     it('a word the bar has no room for docks as its icon, named, and the search keeps its pill', async () => {
       const { default: Fab } = await import('@/components/ui/Fab.vue')
       const { primaryDock, primaryDockExtended, primaryDockRoom } =
@@ -335,6 +333,40 @@ describe('kitControls', () => {
         bar.remove()
       }
     })
+
+    it('a docked list’s search pill counts as its icon and a few letters, however squeezed', async () => {
+      const { dockRoom } = await import('@/components/ui/primaryDock')
+      const bar = document.createElement('div')
+      bar.style.cssText =
+        'display: flex; padding-left: 12px; padding-right: 8px; column-gap: 4px'
+      bar.innerHTML =
+        '<div id="shell-page-tools" style="flex-grow: 1; column-gap: 4px">' +
+        '<div data-k="panel" style="flex-grow: 1; column-gap: 4px">' +
+        '<label data-k="pill" class="dock-pill" style="flex-grow: 1"></label>' +
+        '<button data-k="filter"></button></div></div>' +
+        '<button data-k="ask"></button><div id="shell-primary-action"></div>'
+      document.body.appendChild(bar)
+      const size = {
+        'shell-page-tools': [160, 48],
+        panel: [160, 48],
+        pill: [60, 48],
+        filter: [48, 48],
+        ask: [48, 48],
+      }
+      for (const el of bar.querySelectorAll('*')) {
+        const [width, height] = size[el.id || el.dataset.k] || [0, 0]
+        Object.defineProperty(el, 'offsetWidth', { value: width })
+        Object.defineProperty(el, 'offsetHeight', { value: height })
+        el.getClientRects = () => (width ? [{ width }] : [])
+      }
+      Object.defineProperty(bar, 'clientWidth', { value: 412 })
+      try {
+        const tools = 48 + 5 * 16 + 4 + 48
+        expect(dockRoom(bar)).toBe(412 - 12 - 8 - (tools + 4) - (48 + 4))
+      } finally {
+        bar.remove()
+      }
+    })
   })
 
   describe('kit Fab with kinds', () => {
@@ -373,7 +405,7 @@ describe('kitControls', () => {
         fab.click()
         await tick()
         expect(fab.getAttribute('aria-expanded')).toBe('true')
-        expect(fab.getAttribute('aria-label')).toBe('Close')
+        expect(fab.getAttribute('aria-label')).toBe('Crear')
         expect(
           [...bar.querySelectorAll('[role="menuitem"]')].map((el) =>
             el.textContent.trim(),
@@ -390,6 +422,47 @@ describe('kitControls', () => {
         await tick()
         expect(fab.getAttribute('aria-expanded')).toBe('false')
         expect(picked).toEqual(['task'])
+      } finally {
+        done()
+      }
+    })
+
+    it('the arrows, Home and End move between the kinds', async () => {
+      const { fab, done } = await docked({
+        label: 'Crear',
+        items: [
+          { key: 'event', label: 'Evento' },
+          { key: 'task', label: 'Tarea' },
+          { key: 'visit', label: 'Cita' },
+        ],
+      })
+      const key = (name) =>
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: name }))
+      const focused = () => document.activeElement?.dataset?.uiFabItem
+      try {
+        fab.focus()
+        fab.click()
+        await tick()
+        expect(focused()).toBe('event')
+        key('ArrowUp')
+        expect(focused()).toBe('visit')
+        fab.focus()
+        key('ArrowDown')
+        expect(focused()).toBe('event')
+        key('ArrowDown')
+        expect(focused()).toBe('task')
+        key('End')
+        expect(focused()).toBe('visit')
+        key('ArrowDown')
+        expect(focused()).toBe('event')
+        key('Home')
+        expect(focused()).toBe('event')
+        key('ArrowUp')
+        expect(focused()).toBe('visit')
+        key('Escape')
+        await tick()
+        expect(document.activeElement).toBe(fab)
+        expect(fab.getAttribute('aria-expanded')).toBe('false')
       } finally {
         done()
       }

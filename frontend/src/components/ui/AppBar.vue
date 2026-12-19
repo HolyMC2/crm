@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.6.0 (2f14e58e8d64). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.6.0 (93ff9ef1e47d). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- The one phone top app bar (Shell SPEC §2.2.1), grown from PowerAppBar:
        up/back · title (optionally a scope picker) · ≤3 icon actions · bell.
@@ -599,18 +599,20 @@ watch(
   { immediate: true },
 )
 
-// The title gets its own row (M3 medium bar) when it would not fit in two
-// lines beside the icons, or when the icons leave it too little room: 9.5rem
-// for a top-level title that may wrap (at 22px a narrower slot breaks «Por
-// comprar» one word per line); beside a back arrow, where a record's name
-// stays on one line and truncates, room for about eleven letters: 7.75rem at
-// 22px, 6.7rem on a phone under 360px, where the title is 19px.
+// The title gets its own row (M3 medium bar) when the icons leave it too
+// little room, or when it does not fit beside them: a top-level title may wrap
+// to two lines there, a back title (with its count and chevron) only takes
+// one. Too little room is 9.5rem for a top-level title (at 22px a narrower
+// slot breaks «Por comprar» one word per line) and, beside a back arrow, about
+// eleven letters: 7.75rem at 22px, 6.7rem on a phone under 360px, where the
+// title is 19px.
 const titleMin = () => (props.back ? (barWidth < 360 ? 107 : 124) : 152)
 // Average glyph width, Archivo semibold at the title width (92 %) and 22px,
 // the size of both titles: the estimate where the title's own width is not
 // measured (a custom #title, no layout).
 const charPx = () => 11.5
 let observer = null
+let observedTitle = null
 // The widths come from the ResizeObserver, whose callback runs after layout
 // (free reads); a loading or stack change reuses them, so it never forces a
 // layout of its own.
@@ -647,8 +649,9 @@ function fit() {
     stacked.value = false
     return
   }
+  // 40: the row's padding and gaps, and the title's own padding.
   const used =
-    iconsWidth + (props.back ? 48 : 0) + (props.loading ? 24 : 0) + 40 // the row's padding and gaps, and the title's own padding
+    iconsWidth + (props.back ? 48 : 0) + (props.loading ? 24 : 0) + 40
   const room = barWidth - used
   const text = `${props.title} ${props.count ?? ''}`.trim()
   const chevron = pickable.value ? 24 : 0
@@ -689,7 +692,6 @@ watch(
   { flush: 'post' },
 )
 // The title's box is watched too: new words, or the font arriving, change it.
-let observedTitle = null
 watch(
   [titleBeside, titleRow],
   () => {

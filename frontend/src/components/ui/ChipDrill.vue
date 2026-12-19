@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.6.0 (2f14e58e8d64). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.6.0 (93ff9ef1e47d). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <!-- «Más filtros» for a search panel: one chip per long option list (stage,
      owner, source…); tapping it slides that list open under the row as more
      chips, one list at a time, on a tonal tile (container-low). -->

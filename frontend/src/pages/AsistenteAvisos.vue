@@ -388,7 +388,7 @@
     <Fab
       v-if="page?.yo && (page.negocio.activo || page.dueno)"
       :label="busy.has('probar') ? __('Sending…') : __('Send it to me')"
-      icon="lucide-sparkles"
+      icon="lucide-send"
       dock="extended"
       data-avisos-probar
       @click="tryNow"

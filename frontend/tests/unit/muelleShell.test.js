@@ -2790,8 +2790,7 @@ describe('Ventas navigation on every screen', () => {
     _resetAssistant()
   })
 
-  // negocio-ui-13: the bar, not the page, says how much room its docked
-  // action has, so a word that does not fit docks as its icon.
+  // The bar, not the page, says how much room its docked action has.
   it('phone command bar: measures the room its docked action has while it is on screen', async () => {
     const { primaryDockRoom } = await import('@/components/ui/primaryDock')
     state.mobile.value = true

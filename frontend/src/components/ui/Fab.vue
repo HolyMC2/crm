@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.6.0 (2f14e58e8d64). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.6.0 (93ff9ef1e47d). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- The one create action of a list (Shell SPEC §2.2.6), on the shop's
        accent wherever it sits, 16 px corners. On a phone it docks at the end of
@@ -38,7 +38,7 @@
               extended ? 'px-5' : 'w-14',
             ]
       "
-      :aria-label="open ? t('Close') : label"
+      :aria-label="label"
       :title="primaryDock && !keepsWord ? label : undefined"
       :aria-haspopup="menu ? 'menu' : undefined"
       :aria-expanded="menu ? String(open) : undefined"
@@ -118,7 +118,6 @@ import {
   useAttrs,
   watch,
 } from 'vue'
-import { t } from './host'
 import {
   primaryDock,
   primaryDockExtended,
@@ -225,12 +224,30 @@ function pick(item) {
   open.value = false
   emit('pick', item.key)
 }
-// Escape closes the kinds and nothing else (capture: before the page's keys).
+// While the kinds are open (capture: before the page's keys) Escape closes
+// them and nothing else, and from the action or a kind the arrows, Home and
+// End move between the kinds.
 function onKey(event) {
-  if (event.key !== 'Escape') return
+  if (event.key === 'Escape') {
+    event.stopPropagation()
+    open.value = false
+    opener?.focus?.()
+    return
+  }
+  const kinds = [...(list.value?.querySelectorAll('[role="menuitem"]') || [])]
+  const at = kinds.indexOf(document.activeElement)
+  if (!kinds.length || (at < 0 && document.activeElement !== opener)) return
+  const last = kinds.length - 1
+  const to = {
+    ArrowDown: at < 0 || at === last ? 0 : at + 1,
+    ArrowUp: at <= 0 ? last : at - 1,
+    Home: 0,
+    End: last,
+  }[event.key]
+  if (to === undefined) return
+  event.preventDefault()
   event.stopPropagation()
-  open.value = false
-  opener?.focus?.()
+  kinds[to].focus()
 }
 watch(open, (now) => {
   if (now) document.addEventListener('keydown', onKey, true)
