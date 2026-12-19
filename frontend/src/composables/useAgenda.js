@@ -2,6 +2,8 @@
 // for unit tests; the page owns presentation.
 import { errorText as sentenceOf } from '@/utils/errorText'
 import { call } from 'frappe-ui'
+import { currentScope } from '@/composables/muelleShell'
+import { listKey, readCachedList, writeCachedList } from '@/utils/listCache'
 import {
   calendarRange,
   dayBounds,
@@ -821,6 +823,119 @@ export function createRangeCache(limit = 24) {
     },
     clear() {
       entries.clear()
+    },
+  }
+}
+
+// What the Agenda read in this page load, kept across its visits: the
+// capabilities with whether pendientes show, the sync status, and the ranges
+// it loaded. A revisit paints from them at once and refreshes the range
+// quietly; another user or roles scope starts empty.
+let memory = null
+/** This page load's Agenda reads for the signed-in scope. */
+export function agendaMemory(scope = currentScope()) {
+  if (memory?.scope !== scope)
+    memory = {
+      scope,
+      boot: null,
+      answer: null,
+      prefs: false,
+      sync: null,
+      cache: createRangeCache(),
+    }
+  return memory
+}
+
+/** The capabilities and whether pendientes show, read together once per page load (the list warm-up and every visit share the answer; `refresh` reads again); a failure is read again next time. */
+export function loadAgendaBoot({ refresh = false } = {}) {
+  const kept = agendaMemory()
+  if (!kept.boot || refresh) {
+    const pending = Promise.all([loadCapabilities(), tasksAvailable()]).then(
+      ([caps, tasks]) => (kept.answer = { caps, tasks }),
+    )
+    kept.boot = pending
+    pending.catch(() => {
+      if (kept.boot === pending) kept.boot = null
+    })
+  }
+  return kept.boot
+}
+
+/** Tests only. */
+export function resetAgendaMemoryForTests() {
+  memory = null
+}
+
+/** The range key the Agenda loads by: its bounds, the sources it reads and whether its pendientes show. */
+export function rangeKey(range, sources, tasks) {
+  return [range.start, range.end, sources.join(','), Boolean(tasks)].join('|')
+}
+
+/** One range: the calendars' events (one batched read where the server batches them) and the pendientes, read side by side; `tasks` is null when the pendientes failed. */
+export async function readRange(target, { sources, batch, tasks, timeZone }) {
+  const [parts, rows] = await Promise.all([
+    batch
+      ? querySources(sources, target, { batch: true }).then((part) => [part])
+      : Promise.all(sources.map((source) => querySources([source], target))),
+    tasks ? queryTasks(target, timeZone).catch(() => null) : [],
+  ])
+  return { parts, tasks: rows }
+}
+
+// The Agenda's copy on this device, kept with the lists (utils/listCache.js):
+// the capabilities, the plan of its plain /agenda (default view, week start,
+// list length, calendars) and that range's events, so the first visit of a
+// page load paints at once and reads quietly.
+export const AGENDA_COPY = listKey('agenda', 'today')
+
+/** The saved copy: { caps, tasks, plan, key, events, problems }, or null. */
+export function readAgendaCopy() {
+  const copy = readCachedList(AGENDA_COPY)
+  return copy?.caps ? copy : null
+}
+
+export function writeAgendaCopy(copy) {
+  writeCachedList(AGENDA_COPY, copy)
+}
+
+/** The range a plain /agenda opens on today, for a saved plan. */
+export function planRange(plan) {
+  return rangeFor(
+    { view: plan.view, date: today(plan.timeZone) },
+    plan.timeZone,
+    plan.weekStart,
+    plan.listDays,
+  )
+}
+
+/** listWarmup's Agenda: the capabilities, then today's range of the plan the last visit saved, read the way the page reads it. */
+export function agendaWarmTarget() {
+  return {
+    list: AGENDA_COPY,
+    async read() {
+      const { caps, tasks } = await loadAgendaBoot()
+      if (!caps?.enabled) return null
+      const plan = readAgendaCopy()?.plan
+      if (!plan) return { caps, tasks }
+      const wanted = Boolean(tasks && plan.tasks)
+      const range = planRange(plan)
+      const read = await readRange(range, {
+        sources: plan.sources,
+        batch: caps.batch_query,
+        tasks: wanted,
+        timeZone: plan.timeZone,
+      })
+      const problems = read.parts.flatMap((part) => part.problems)
+      // A copy with a calendar or the pendientes missing would paint a gap.
+      if (problems.length || read.tasks === null) return { caps, tasks, plan }
+      return {
+        caps,
+        tasks,
+        plan,
+        key: rangeKey(range, plan.sources, wanted),
+        events: [...read.parts.flatMap((part) => part.events), ...read.tasks],
+        problems,
+      }
     },
   }
 }

@@ -1,6 +1,6 @@
 import { currentScope } from '@/composables/muelleShell'
 import { listKey, readCachedList, writeCachedList } from './listCache'
-import { afterFirstRoute } from './prefetch'
+import { afterFirstRoute, savesData } from './prefetch'
 
 // The worker's main modules (the phone bar's slots) have their default list
 // read once per page load in idle time after the first route, and saved the
@@ -11,7 +11,6 @@ import { afterFirstRoute } from './prefetch'
 // A copy younger than this needs no warm-up.
 export const WARM_FRESH_MS = 10 * 60 * 1000
 const PAGE = 30
-const SLOW_LINES = new Set(['slow-2g', '2g'])
 
 /** Each module's default list: its key and its read (null: nothing to warm). */
 export const WARMERS = {
@@ -47,6 +46,10 @@ export const WARMERS = {
           page_length: PAGE,
         }),
     }
+  },
+  async agenda() {
+    const { agendaWarmTarget } = await import('@/composables/useAgenda')
+    return agendaWarmTarget()
   },
   async productos() {
     const {
@@ -90,7 +93,7 @@ function idleSlot() {
 
 /** Data saver or a 2g line: lists load when opened. */
 export function warmUpAllowed(connection = globalThis.navigator?.connection) {
-  return !connection?.saveData && !SLOW_LINES.has(connection?.effectiveType)
+  return !savesData(connection)
 }
 
 /** Reads the default list of each module in `modules` (skipping `except`, the one on screen) one after another; failures are ignored, the page reads again when opened. */

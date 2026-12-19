@@ -16,7 +16,11 @@ import { pageShortcuts, useShellKeyboard } from '@/composables/shellKeyboard'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createTask, taskRoute } from '@/composables/useAgenda'
+import {
+  createTask,
+  resetAgendaMemoryForTests,
+  taskRoute,
+} from '@/composables/useAgenda'
 
 const calls = []
 
@@ -138,6 +142,7 @@ describe('agendaPage', () => {
     calls.length = 0
     localStorage.clear()
     resetAgendaPrefsForTests()
+    resetAgendaMemoryForTests()
     window.__ = (text, values) =>
       String(text).replace(/{(\d+)}/g, (match, i) => values?.[i] ?? match)
     window.timezone = { system: TZ }
@@ -1058,6 +1063,7 @@ describe('agendaPage', () => {
       app.unmount()
       root.remove()
       resetAgendaPrefsForTests()
+      resetAgendaMemoryForTests()
       await mountAt('/agenda?view=week&date=2026-10-07')
       expect(root.querySelector('.ag-sidebar').textContent).toContain(
         'Dr. Soto',
@@ -1480,6 +1486,7 @@ describe('agendaTaskCreate', () => {
     calls.length = 0
     localStorage.clear()
     resetAgendaPrefsForTests()
+    resetAgendaMemoryForTests()
     window.__ = (text, values) =>
       String(text).replace(/{(\d+)}/g, (match, i) => values?.[i] ?? match)
     window.timezone = { system: TZ }
@@ -1699,6 +1706,147 @@ describe('agendaTaskCreate', () => {
           (b) => b.textContent.trim() === 'Priority: high',
         ),
       ).toBe(true)
+    })
+  })
+
+  // A visit re-read the capabilities, the pendientes flag, the worker's
+  // settings and the sync status, then the events and only then the
+  // pendientes; a revisit started from nothing.
+  describe('the Agenda keeps its reads between visits', () => {
+    const count = (name) => methods().filter((m) => m === name).length
+    const never = () => new Promise(() => {})
+    const timed = (id, start) => ({
+      id,
+      source: 'Event',
+      title: `Cita ${id}`,
+      start: new Date(start).toISOString(),
+      end: new Date(start + 60000).toISOString(),
+      timeZone: TZ,
+      resourceIds: [],
+      status: 'Scheduled',
+      version: 'v1',
+      draggable: true,
+      actions: [],
+      canEdit: true,
+      kind: 'event',
+    })
+
+    it('the first load waits for the pendientes flag and reads the range once', async () => {
+      const business = handler
+      let flag
+      handler = (method, args) =>
+        method === 'doco.pendientes.api.bootstrap'
+          ? new Promise((resolve) => (flag = resolve))
+          : business(method, args)
+      const mounted = mountAt('/agenda?view=week&date=2026-10-07')
+      await vi.waitFor(() => expect(flag).toBeTypeOf('function'))
+      await flush()
+      expect(count('query')).toBe(0)
+      flag({ enabled: true })
+      await mounted
+      await flush()
+      expect(count('query')).toBe(1)
+      expect(count('queue')).toBe(2)
+    })
+
+    it('reads the events and the pendientes side by side', async () => {
+      const business = handler
+      handler = (method, args) =>
+        method.endsWith('.query') ? never() : business(method, args)
+      await mountAt('/agenda?view=week&date=2026-10-07')
+      expect(count('query')).toBe(1)
+      expect(count('queue')).toBe(2)
+    })
+
+    it('a revisit paints the range at once and reads only the range again', async () => {
+      handler.taskRows = [task()]
+      await mountAt('/agenda?view=week&date=2026-10-07')
+      expect(root.querySelector('[data-event-id="ToDo:TD-1"]')).not.toBeNull()
+      app.unmount()
+      root.remove()
+      calls.length = 0
+      const business = handler
+      handler = (method, args) =>
+        method.endsWith('.query') || method.endsWith('.queue')
+          ? never()
+          : business(method, args)
+      await mountAt('/agenda?view=week&date=2026-10-07')
+      expect(root.querySelector('[data-event-id="ToDo:TD-1"]')).not.toBeNull()
+      expect(methods()).not.toContain('get_capabilities')
+      expect(methods()).not.toContain('bootstrap')
+      expect(methods()).not.toContain('get')
+      expect(methods()).not.toContain('status')
+      expect(count('query')).toBe(1)
+      expect(count('queue')).toBe(2)
+    })
+
+    it('the first visit of a page load paints the copy this device kept, then reads it quietly', async () => {
+      const business = handler
+      const now = Date.now()
+      handler = (method, args) =>
+        method.endsWith('.query')
+          ? { timeZone: TZ, resources: [], events: [timed('EV-7', now)] }
+          : business(method, args)
+      await mountAt('/agenda')
+      expect(root.querySelector('[data-event-id="EV-7"]')).not.toBeNull()
+      app.unmount()
+      root.remove()
+      // Another page load: nothing in memory, the copy on this device.
+      resetAgendaMemoryForTests()
+      calls.length = 0
+      let capabilities
+      handler = (method, args) => {
+        if (method.endsWith('.query')) return never()
+        if (method === 'crm.api.agenda.get_capabilities')
+          return new Promise((resolve) => (capabilities = resolve))
+        return business(method, args)
+      }
+      await mountAt('/agenda')
+      expect(root.querySelector('[data-event-id="EV-7"]')).not.toBeNull()
+      expect(root.querySelector('.ag-view').getAttribute('aria-busy')).toBe(
+        'false',
+      )
+      capabilities(business('crm.api.agenda.get_capabilities'))
+      await flush()
+      expect(count('query')).toBe(1)
+      // The quiet read keeps the copy on screen with no skeleton.
+      expect(root.querySelector('[data-event-id="EV-7"]')).not.toBeNull()
+    })
+
+    it('a copy painted for an Agenda the worker can no longer open goes', async () => {
+      const business = handler
+      const now = Date.now()
+      handler = (method, args) =>
+        method.endsWith('.query')
+          ? { timeZone: TZ, resources: [], events: [timed('EV-8', now)] }
+          : business(method, args)
+      await mountAt('/agenda')
+      expect(root.querySelector('[data-event-id="EV-8"]')).not.toBeNull()
+      app.unmount()
+      root.remove()
+      resetAgendaMemoryForTests()
+      handler = (method, args) =>
+        method === 'crm.api.agenda.get_capabilities'
+          ? { enabled: false, reason: 'Sin permiso', sources: [] }
+          : business(method, args)
+      await mountAt('/agenda')
+      expect(root.querySelector('[data-event-id="EV-8"]')).toBeNull()
+      expect(root.textContent).toContain('We could not open the Agenda')
+    })
+
+    it('«Retry permissions» reads the capabilities again', async () => {
+      const business = handler
+      handler = (method, args) =>
+        method === 'crm.api.agenda.get_capabilities'
+          ? { enabled: false, reason: 'Sin permiso', sources: [] }
+          : business(method, args)
+      await mountAt('/agenda?view=week&date=2026-10-07')
+      expect(count('get_capabilities')).toBe(1)
+      handler = business
+      buttonNamed('Retry permissions').click()
+      await flush()
+      expect(count('get_capabilities')).toBe(2)
+      expect(count('query')).toBe(1)
     })
   })
 

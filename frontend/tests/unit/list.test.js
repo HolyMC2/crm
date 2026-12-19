@@ -66,7 +66,14 @@ import { createApp, defineComponent, h, nextTick, reactive, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import ListSummary from '@/components/documentos/ListSummary.vue'
 import ModuleLayout from '@/components/shell/ModuleLayout.vue'
-import { WARMERS, warmLists } from '@/utils/listWarmup'
+import { WARMERS, WARM_FRESH_MS, warmLists } from '@/utils/listWarmup'
+import {
+  planRange,
+  rangeKey,
+  readAgendaCopy,
+  resetAgendaMemoryForTests,
+  writeAgendaCopy,
+} from '@/composables/useAgenda'
 import KanbanView from '@/components/Kanban/KanbanView.vue'
 import SavedViewPicker from '@/components/doco/deals/SavedViewPicker.vue'
 import { viewPayload } from '@/utils/dealViewSettings'
@@ -111,6 +118,7 @@ const api = vi.hoisted(() => ({
   pendientes: vi.fn(),
   compras: vi.fn(),
   comprasBoot: vi.fn(),
+  call: vi.fn(),
 }))
 
 vi.mock('@/composables/usePendientes', async (original) => ({
@@ -171,6 +179,7 @@ vi.mock('frappe-ui', async (importOriginal) =>
           return resource
         },
       }),
+      listWarmup: () => ({ call: (...args) => api.call(...args) }),
       powerBulkBar: async () => {
         const { h } = await import('vue')
         return {
@@ -1569,10 +1578,96 @@ describe('listWarmup', () => {
 
     it('every warmer names a shell module', () => {
       expect(Object.keys(WARMERS).sort()).toEqual([
+        'agenda',
         'compras',
         'pendientes',
         'productos',
       ])
+    })
+
+    // The Agenda's first visit re-read its capabilities and the pendientes
+    // flag, then its range, before anything showed.
+    describe('Agenda', () => {
+      const TZ = 'America/Mexico_City'
+      const caps = {
+        enabled: true,
+        batch_query: true,
+        sources: [
+          { key: 'Event', enabled: true, timeZone: TZ },
+          { key: 'Turno', enabled: true, timeZone: TZ },
+        ],
+      }
+      const plan = {
+        view: 'list',
+        weekStart: 1,
+        listDays: 14,
+        timeZone: TZ,
+        sources: ['Event', 'Turno'],
+        tasks: true,
+      }
+      const answer = (method) => {
+        if (method === 'crm.api.agenda.get_capabilities') return caps
+        if (method === 'doco.pendientes.api.bootstrap') return { enabled: true }
+        if (method === 'doco.agenda.api.query_many')
+          return {
+            results: {
+              Event: {
+                timeZone: TZ,
+                events: [{ id: 'EV-1', source: 'Event' }],
+              },
+              Turno: { timeZone: TZ, events: [] },
+            },
+          }
+        if (method === 'doco.pendientes.api.queue') return { rows: [] }
+        return {}
+      }
+      const methods = () => api.call.mock.calls.map(([method]) => method)
+
+      beforeEach(() => {
+        resetAgendaMemoryForTests()
+        api.call.mockImplementation(async (method) => answer(method))
+      })
+      afterEach(() => vi.useRealTimers())
+
+      it('before any visit keeps the capabilities and the pendientes flag', async () => {
+        expect(await warmLists(['agenda'])).toEqual(['agenda'])
+        expect(methods().sort()).toEqual([
+          'crm.api.agenda.get_capabilities',
+          'doco.pendientes.api.bootstrap',
+        ])
+        expect(readAgendaCopy()).toEqual({ caps, tasks: true })
+      })
+
+      it("reads today's range of the plan the last visit kept, the way the page keys it", async () => {
+        vi.useFakeTimers({ toFake: ['Date'] })
+        writeAgendaCopy({ caps, tasks: true, plan })
+        vi.setSystemTime(Date.now() + WARM_FRESH_MS + 1000)
+        expect(await warmLists(['agenda'])).toEqual(['agenda'])
+        const range = planRange(plan)
+        expect(api.call).toHaveBeenCalledWith('doco.agenda.api.query_many', {
+          sources: ['Event', 'Turno'],
+          start: range.start,
+          end: range.end,
+        })
+        const copy = readAgendaCopy()
+        expect(copy.key).toBe(rangeKey(range, plan.sources, true))
+        expect(copy.events.map((event) => event.id)).toEqual(['EV-1'])
+        expect(copy.plan).toEqual(plan)
+      })
+
+      it('a calendar that fails keeps no range, so the page never paints a gap', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] })
+        writeAgendaCopy({ caps, tasks: true, plan })
+        vi.setSystemTime(Date.now() + WARM_FRESH_MS + 1000)
+        api.call.mockImplementation(async (method) =>
+          method === 'doco.agenda.api.query_many'
+            ? { constraints: [{ code: 'x', message: 'no', severity: 'block' }] }
+            : answer(method),
+        )
+        await warmLists(['agenda'])
+        expect(readAgendaCopy().key).toBeUndefined()
+        expect(readAgendaCopy().events).toBeUndefined()
+      })
     })
   })
 })

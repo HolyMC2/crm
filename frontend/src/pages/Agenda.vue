@@ -261,7 +261,7 @@
                 class="min-h-11"
                 variant="solid"
                 :label="__('Retry permissions')"
-                @click="boot"
+                @click="retryBoot"
               />
               <Button
                 class="min-h-11"
@@ -838,7 +838,7 @@ import { useSwipeNav } from '@/components/agenda/agendaSwipe'
 import { isMobile } from '@/composables/breakpoint'
 import { registerPageKeys } from '@/composables/shellKeyboard'
 import { DENSITIES, useAgendaPrefs } from '@/composables/useAgendaPrefs'
-import { hoyLive } from '@/composables/useHoy'
+import { createReadGate, hoyLive } from '@/composables/useHoy'
 import { useLiveWatch } from '@/vendor/muelle-shell/live-sync/vue'
 import { shiftCalendarDate } from '@/vendor/muelle-calendar/core'
 import {
@@ -850,13 +850,13 @@ import {
   PER_RESOURCE,
   TASKS,
   agendaLocale,
+  agendaMemory,
   agendaShortcuts,
   calendarKey,
   calendarLabel,
   completeTask,
   connectGoogle,
   createEvent,
-  createRangeCache,
   createTask,
   disconnectGoogle,
   errorText,
@@ -864,15 +864,16 @@ import {
   eventKey,
   formatWhen,
   icsSubscription,
-  loadCapabilities,
+  loadAgendaBoot,
   moveEvent,
   moveTaskTo,
   moveToDateTimes,
   parseEventKey,
   parseState,
-  queryTasks,
-  querySources,
   rangeFor,
+  rangeKey,
+  readAgendaCopy,
+  readRange,
   readResourceCache,
   reopenTask,
   resourceCalendarKey,
@@ -888,13 +889,13 @@ import {
   step,
   syncGoogle,
   syncStatus,
-  tasksAvailable,
   taskRoute,
   today,
   updateEvent,
   usesHour12,
   wallToInstant,
   weekStartsOn,
+  writeAgendaCopy,
   writeResourceCache,
   zoneName,
 } from '@/composables/useAgenda'
@@ -970,7 +971,9 @@ const sync = ref(null)
 const syncBusy = ref('')
 const syncError = ref('')
 const tasksEnabled = ref(false)
-const cache = createRangeCache()
+// This page load's reads (useAgenda agendaMemory): a revisit paints at once.
+const kept = agendaMemory()
+const cache = kept.cache
 // Doctors and technicians per source (each one a calendar), remembered on this device.
 const resources = ref(readResourceCache())
 // Phone: the date dropdown under the title, the Create menu and how far the list reaches.
@@ -1345,19 +1348,65 @@ function resetPrefs() {
   toast.success(__('Agenda settings restored'))
 }
 
-async function boot() {
+// The first load waits for the capabilities and the pendientes flag, so its
+// range key is final and no second load starts for the same range.
+let booting = false
+async function boot({ refresh = false } = {}) {
   capsError.value = ''
   copied.value = ''
-  loadRemote()
-  tasksAvailable().then((value) => (tasksEnabled.value = value))
-  try {
-    caps.value = await loadCapabilities()
-  } catch (error) {
-    capsError.value = errorText(error)
-    return
+  booting = true
+  // The worker's choices from other devices: once per page load.
+  if (!kept.prefs) {
+    kept.prefs = true
+    loadRemote()
   }
-  await load()
-  refreshSync()
+  // This page load's answer, or the copy kept on this device: the Agenda
+  // paints at once and reads quietly behind it.
+  const painted = !refresh && paintKept()
+  try {
+    const answer = await loadAgendaBoot({ refresh })
+    caps.value = answer.caps
+    tasksEnabled.value = answer.tasks
+  } catch (error) {
+    // With capabilities on screen the range still loads (its own read says
+    // what failed); without them there is nothing to load.
+    if (refresh || !caps.value) {
+      booting = false
+      capsError.value = errorText(error)
+      return
+    }
+  }
+  booting = false
+  // A copy painted for an Agenda this worker can no longer open goes.
+  if (!caps.value?.enabled) {
+    events.value = []
+    problems.value = []
+  }
+  await load({ quiet: painted })
+  if (kept.sync) sync.value = kept.sync
+  else refreshSync()
+}
+const retryBoot = () => boot({ refresh: true })
+/** Puts what this page load already read (or the copy kept on this device) on screen; true when it painted the range. */
+function paintKept() {
+  const copy = readAgendaCopy()
+  const known = kept.answer || copy
+  if (!known?.caps) return false
+  caps.value = known.caps
+  tasksEnabled.value = Boolean(known.tasks)
+  const cached = fromCache(range.value)
+  if (cached) {
+    events.value = cached
+    syncSelection()
+    return true
+  }
+  if (copy?.key && copy.key === loadKey.value && Array.isArray(copy.events)) {
+    events.value = copy.events
+    problems.value = copy.problems || []
+    syncSelection()
+    return true
+  }
+  return false
 }
 
 const neededSources = computed(() =>
@@ -1372,10 +1421,14 @@ const wantTasks = computed(
 
 async function fetchRange(target, { store = true } = {}) {
   const sources = neededSources.value
-  // One request for all the calendars where the server batches them, else one each.
-  const parts = caps.value?.batch_query
-    ? [await querySources(sources, target, { batch: true })]
-    : await Promise.all(sources.map((source) => querySources([source], target)))
+  // One request for all the calendars where the server batches them, else
+  // one each; the pendientes beside them.
+  const { parts, tasks } = await readRange(target, {
+    sources,
+    batch: caps.value?.batch_query,
+    tasks: wantTasks.value,
+    timeZone: timeZone.value,
+  })
   if (store) {
     const failed = new Set(
       parts.flatMap((part) => part.problems.map((problem) => problem.source)),
@@ -1386,20 +1439,13 @@ async function fetchRange(target, { store = true } = {}) {
     for (const source of sources)
       if (!failed.has(source))
         cache.set(cache.key(source, target), bySource[source])
-  }
-  let tasks = []
-  if (wantTasks.value) {
-    try {
-      tasks = await queryTasks(target, timeZone.value)
-      if (store) cache.set(cache.key(TASKS, target), tasks)
-    } catch {
-      tasks = []
-    }
+    if (wantTasks.value && tasks) cache.set(cache.key(TASKS, target), tasks)
   }
   learnResources(parts)
   return {
-    events: [...parts.flatMap((part) => part.events), ...tasks],
+    events: [...parts.flatMap((part) => part.events), ...(tasks || [])],
     problems: parts.flatMap((part) => part.problems),
+    complete: tasks !== null,
   }
 }
 // The people each per-resource source returned: they become (or stay) calendars.
@@ -1436,13 +1482,42 @@ function fromCache(target) {
 let sequence = 0
 let loadedKey = ''
 const loadKey = computed(() =>
-  [
-    range.value.start,
-    range.value.end,
-    neededSources.value.join(','),
-    wantTasks.value,
-  ].join('|'),
+  rangeKey(range.value, neededSources.value, wantTasks.value),
 )
+// A plain /agenda (today, the default view) with the worker's own calendars:
+// its range is the one kept on this device for the next first visit.
+const plan = computed(() => ({
+  view: parseState(
+    {},
+    {
+      phone: phone.value,
+      timeZone: timeZone.value,
+      defaultView: prefs.view,
+    },
+  ).view,
+  weekStart: firstWeekday.value,
+  listDays: phone.value ? PHONE_LIST_DAYS : LIST_DAYS,
+  timeZone: timeZone.value,
+  sources: neededSources.value,
+  tasks: wantTasks.value,
+}))
+function keepCopy(result) {
+  if (state.value.calendars || state.value.date !== todayDate.value) return
+  const plain = plan.value
+  if (state.value.view !== plain.view || listDays.value !== plain.listDays)
+    return
+  writeAgendaCopy({
+    caps: caps.value,
+    tasks: tasksEnabled.value,
+    plan: plain,
+    key: loadKey.value,
+    events: result.events.filter((event) => !event.pending),
+    problems: result.problems,
+  })
+}
+// One read per range: the live hub's resyncs while a load is in flight (its
+// first connect lands during the first one) or just after it find nothing new.
+const reads = createReadGate()
 async function load({ quiet = false } = {}) {
   if (!caps.value?.enabled) return
   loadedKey = loadKey.value
@@ -1462,6 +1537,8 @@ async function load({ quiet = false } = {}) {
     () => request === sequence && (slow.value = true),
     8000,
   )
+  reads.start()
+  let owed
   try {
     const result = await fetchRange(target)
     if (request !== sequence) return
@@ -1470,16 +1547,20 @@ async function load({ quiet = false } = {}) {
     if (result.events.some((event) => calendarKey(event) === CITAS))
       remember(CITAS)
     syncSelection()
+    if (result.complete && !result.problems.length) keepCopy(result)
     prefetch()
   } finally {
     clearTimeout(skeleton)
     clearTimeout(lag)
+    owed = reads.end()
     if (request === sequence) {
       loading.value = false
       showSkeleton.value = false
       slow.value = false
     }
   }
+  // A change arrived while this read was in flight: read once more.
+  if (owed) liveReload()
 }
 // The next and previous ranges load in the background, so paging feels instant.
 let prefetchTimer
@@ -1571,8 +1652,14 @@ function pickPhoneView(view) {
   setView(view)
 }
 // Range and calendar changes reload (once: boot's own load already covers its key).
-watch(loadKey, (key) => caps.value && key !== loadedKey && load())
+watch(loadKey, (key) => caps.value && !booting && key !== loadedKey && load())
 // Someone (or another tab) changed an event, a task or a shift: refresh quietly.
+async function liveReload() {
+  invalidate()
+  const before = new Set(events.value.map(eventKey))
+  await load({ quiet: true })
+  markFresh(before)
+}
 useLiveWatch(
   hoyLive(socket),
   [
@@ -1583,12 +1670,7 @@ useLiveWatch(
     'Patient Appointment',
     'Repair Order',
   ],
-  async () => {
-    invalidate()
-    const before = new Set(events.value.map(eventKey))
-    await load({ quiet: true })
-    markFresh(before)
-  },
+  (batch) => (reads.admit(batch) ? liveReload() : undefined),
 )
 // A teammate's new event shows marked for a moment, as a new row does in the lists.
 let freshTimer = 0
@@ -1897,7 +1979,9 @@ async function openCitaMessage(purpose) {
   }
 }
 async function refreshCitas() {
-  caps.value = await loadCapabilities()
+  const answer = await loadAgendaBoot({ refresh: true })
+  caps.value = answer.caps
+  tasksEnabled.value = answer.tasks
   await load()
 }
 // Context from other screens: ?new_cita=1&contact=&contact_label=&conversation=,
@@ -2787,7 +2871,7 @@ function openSettings(section) {
 }
 async function refreshSync() {
   try {
-    sync.value = await syncStatus()
+    sync.value = kept.sync = await syncStatus()
   } catch {
     sync.value = {
       google: {
