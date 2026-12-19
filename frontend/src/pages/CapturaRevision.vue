@@ -929,6 +929,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { Badge, Button, FormControl, toast } from 'frappe-ui'
 import ComprasPicker from '@/components/compras/ComprasPicker.vue'
 import { money, qty as qtyText } from '@/composables/useCompras'
+import { formatDate } from '@/utils/display'
 import {
   POLL_LIMIT_MS,
   POLL_MS,
@@ -1036,14 +1037,7 @@ function priceFacts(line) {
 }
 
 function shortDay(value) {
-  const day = new Date(`${String(value).slice(0, 10)}T12:00:00`)
-  return Number.isNaN(day.getTime())
-    ? ''
-    : day.toLocaleDateString(undefined, {
-        day: 'numeric',
-        month: 'short',
-        year: '2-digit',
-      })
+  return formatDate(String(value).slice(0, 10))
 }
 
 function openHistory(line) {

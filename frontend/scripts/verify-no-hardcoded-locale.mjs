@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // No code in src/ names a currency or a locale: amounts and dates read the
 // shop's own (src/utils/tenantFormat.js). Fails on `MXN`, `es-MX` or `es_MX`
-// anywhere outside a comment: a string, a template, an identifier.
+// anywhere outside a comment: a string, a template, an identifier. Fails too on
+// `Intl.*(undefined, …)`, which formats in the phone's language instead of the
+// shop's («MX$1,500.00» on a phone set to English).
 //
-// ALLOWED lists the files that name one on purpose, each with its reason and
-// the exact number of lines that do. A new literal there fails too.
+// ALLOWED and PHONE_ALLOWED list the files that do it on purpose, each with its
+// reason and the exact number of lines that do. A new line there fails too.
 //
 //   node scripts/verify-no-hardcoded-locale.mjs            # the whole of src/
 //   node scripts/verify-no-hardcoded-locale.mjs <file>...  # these files
@@ -17,6 +19,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SRC = path.join(root, 'src')
 
 export const BANNED = /(?<![A-Za-z0-9_])(?:MXN|es[-_]MX)(?![A-Za-z0-9_])/
+
+/** A formatter given no locale: the runtime picks the phone's. */
+export const PHONE_LOCALE =
+  /(?<![A-Za-z0-9_$.])Intl\.[A-Za-z]+\(\s*undefined(?![A-Za-z0-9_$])/
 
 export const ALLOWED = [
   {
@@ -37,6 +43,53 @@ export const ALLOWED = [
     reason:
       'Vendored @muelle/ui kit (byte-checked): the weekday of DateField is fixed in the package.',
   },
+]
+
+const STILL_PHONE =
+  "Still formats in the phone's language; moves to tenantFormat when this screen is next edited, and the count only shrinks."
+
+export const PHONE_ALLOWED = [
+  {
+    path: 'components/ui/Field.vue',
+    lines: 1,
+    reason:
+      "Vendored @muelle/ui kit (byte-checked): the money field reads what the worker types in the phone's own digits.",
+  },
+  {
+    path: 'components/Reports/reportFilters.js',
+    lines: 1,
+    reason:
+      "Reads today's year, month and day as Latin digits in the shop's time zone; no words reach the screen.",
+  },
+  {
+    path: 'components/shell/ShellTopBar.vue',
+    lines: 1,
+    reason:
+      "The fallback when the runtime refuses the shop's locale or time zone.",
+  },
+  {
+    path: 'components/efectivo/efectivo.js',
+    lines: 1,
+    reason: "The fallback when the runtime refuses the record's currency.",
+  },
+  {
+    path: 'salas/when.js',
+    lines: 1,
+    reason: "The fallback when the runtime refuses the shop's language tag.",
+  },
+  { path: 'components/shell/LiveSign.vue', lines: 1, reason: STILL_PHONE },
+  { path: 'composables/resultadosTicket.js', lines: 1, reason: STILL_PHONE },
+  { path: 'composables/useEnvios.js', lines: 1, reason: STILL_PHONE },
+  { path: 'composables/useResultados.js', lines: 1, reason: STILL_PHONE },
+  { path: 'pages/Decidir.vue', lines: 1, reason: STILL_PHONE },
+  { path: 'pages/Encuesta.vue', lines: 1, reason: STILL_PHONE },
+  { path: 'pages/Encuestas.vue', lines: 1, reason: STILL_PHONE },
+  { path: 'utils/repairOrders.js', lines: 2, reason: STILL_PHONE },
+]
+
+const RULES = [
+  { pattern: BANNED, allowed: ALLOWED },
+  { pattern: PHONE_LOCALE, allowed: PHONE_ALLOWED },
 ]
 
 /** The text with every comment blanked (line breaks kept), so strings and code are what is left. */
@@ -81,14 +134,15 @@ export function stripComments(text) {
   return out
 }
 
-/** [{ line, text }] for every line of `text` that names a currency or a locale outside a comment. */
-export function scan(text) {
+/** [{ line, text }] for every line of `text` where `pattern` matches outside a comment (a match may span lines: it counts on the line it starts). */
+export function scan(text, pattern = BANNED) {
   const original = text.split('\n')
-  return stripComments(text)
-    .split('\n')
-    .map((code, index) => ({ line: index + 1, code, text: original[index] }))
-    .filter((row) => BANNED.test(row.code))
-    .map(({ line, text: source }) => ({ line, text: source.trim() }))
+  const code = stripComments(text)
+  const every = new RegExp(pattern.source, 'g')
+  const lines = new Set()
+  for (const match of code.matchAll(every))
+    lines.add(code.slice(0, match.index).split('\n').length)
+  return [...lines].map((line) => ({ line, text: original[line - 1].trim() }))
 }
 
 function walk(dir, out = []) {
@@ -105,16 +159,19 @@ export function check(files, read = (file) => fs.readFileSync(file, 'utf8')) {
   const problems = []
   for (const file of files) {
     const rel = path.relative(SRC, file).split(path.sep).join('/')
-    const hits = scan(read(file))
-    const allowed = ALLOWED.find((entry) => entry.path === rel)
-    if (allowed && hits.length <= allowed.lines) continue
-    for (const hit of hits) {
-      problems.push(
-        `src/${rel}:${hit.line}: ${hit.text}` +
-          (allowed
-            ? `  (this file may name it on ${allowed.lines} line(s))`
-            : ''),
-      )
+    const text = read(file)
+    for (const rule of RULES) {
+      const hits = scan(text, rule.pattern)
+      const allowed = rule.allowed.find((entry) => entry.path === rel)
+      if (allowed && hits.length <= allowed.lines) continue
+      for (const hit of hits) {
+        problems.push(
+          `src/${rel}:${hit.line}: ${hit.text}` +
+            (allowed
+              ? `  (this file may do it on ${allowed.lines} line(s))`
+              : ''),
+        )
+      }
     }
   }
   return problems
@@ -135,9 +192,9 @@ function main(args) {
   }
   console.error(problems.join('\n'))
   console.error(
-    `\n${problems.length} line(s) name a currency or a locale. Read the shop's instead:\n` +
+    `\n${problems.length} line(s) name a currency or a locale, or format in the phone's. Read the shop's instead:\n` +
       "  import { tenantCurrency, tenantLocale, formatCurrency, formatNumber, formatLocaleDate } from '@/utils/tenantFormat'\n" +
-      'A record in another currency passes its own code. A real exception goes in ALLOWED of this script, with its reason.',
+      'A record in another currency passes its own code. A real exception goes in ALLOWED or PHONE_ALLOWED of this script, with its reason.',
   )
   return 1
 }

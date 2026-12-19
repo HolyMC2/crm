@@ -22,7 +22,7 @@
       </span>
       <span v-if="model.points.length" class="inline-flex items-center gap-1.5">
         <span class="legend-dot legend-cost" aria-hidden="true" />
-        Costo por {{ unit }}
+        {{ unitWord ? `Costo por ${unitWord}` : 'Costo' }}
       </span>
     </figcaption>
     <div
@@ -152,8 +152,13 @@
 import { computed, ref } from 'vue'
 import { useElementSize } from '@vueuse/core'
 import { chartModel, marginPct, money } from '@/composables/usePrecios'
+import { formatQty, unitLabel } from '@/utils/display'
 import { priceListLabel } from '@/utils/priceList'
-import { tenantCurrency } from '@/utils/tenantFormat'
+import {
+  formatCurrency,
+  tenantCurrency,
+  tenantLocale,
+} from '@/utils/tenantFormat'
 
 const props = defineProps({
   history: { type: Object, required: true },
@@ -161,7 +166,8 @@ const props = defineProps({
   /** Other lists drawn with it. */
   lists: { type: Array, default: () => [] },
   currency: { type: String, default: tenantCurrency },
-  unit: { type: String, default: 'pieza' },
+  /** The stored unit of the cost («Nos», «Caja»); the chart says it in the shop's words. */
+  unit: { type: String, default: '' },
 })
 
 const HEIGHT = 208
@@ -219,19 +225,20 @@ const summary = computed(() => {
   return bits.join('; ')
 })
 
-const shortMoney = new Intl.NumberFormat(undefined, {
-  maximumFractionDigits: 0,
-})
+const unitWord = computed(() => unitLabel(props.unit))
 function axisMoney(value) {
-  return `$${shortMoney.format(value)}`
+  return formatCurrency(value, props.currency, { decimals: 0 })
 }
 function monthLabel(t) {
-  return new Intl.DateTimeFormat(undefined, { month: 'short', timeZone: 'UTC' })
+  return new Intl.DateTimeFormat(tenantLocale(), {
+    month: 'short',
+    timeZone: 'UTC',
+  })
     .format(new Date(t))
     .replace('.', '')
 }
 function dayLabel(t) {
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(tenantLocale(), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -241,8 +248,7 @@ function dayLabel(t) {
     .replace(/\./g, '')
 }
 function qtyLabel(qty) {
-  const n = Number(qty || 0)
-  return `${n.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${props.unit}`
+  return formatQty(Number(qty || 0), props.unit)
 }
 
 function scrub(event) {

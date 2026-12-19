@@ -32,7 +32,7 @@
           matching.map((g) => ({
             value: g.value,
             label: g.value,
-            count: g.count.toLocaleString(),
+            count: formatNumber(g.count),
           }))
         "
         :model-value="state.group"
@@ -122,7 +122,7 @@
       >
         <span>{{ __('Group', null, 'Productos') }}</span>
         <span v-if="groups.length" class="tabular-nums normal-case">{{
-          groups.length.toLocaleString()
+          formatNumber(groups.length)
         }}</span>
       </legend>
       <input
@@ -159,7 +159,7 @@
           >{{ group.value }}</span
         >
         <span class="shrink-0 text-xs tabular-nums text-ink-gray-5">{{
-          group.count.toLocaleString()
+          formatNumber(group.count)
         }}</span>
       </button>
       <p
@@ -192,6 +192,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { groupFacets } from '@/composables/useProductos'
+import { formatNumber } from '@/utils/tenantFormat'
 import Icon from '@/components/Icon.vue'
 import ChipGroup from '@/components/ui/ChipGroup.vue'
 import { matchTokens } from '@/vendor/muelle-shell/contracts/search'
@@ -210,8 +211,6 @@ const SHOWN = 10
 const groupSearch = ref('')
 const showAll = ref(false)
 
-const count = (value) =>
-  value === undefined || value === null ? '' : Number(value).toLocaleString()
 const active = computed(
   () => props.state.group || props.state.stock || props.state.photo,
 )
@@ -226,13 +225,13 @@ const stockOptions = computed(() => [
     value: 'con',
     label: __('With stock'),
     dot: 'bg-surface-green-3',
-    count: count(props.facets?.stock?.con),
+    count: formatNumber(props.facets?.stock?.con),
   },
   {
     value: 'sin',
     label: __('Sold out'),
     dot: 'bg-surface-red-7',
-    count: count(props.facets?.stock?.sin),
+    count: formatNumber(props.facets?.stock?.sin),
   },
 ])
 const photoOptions = computed(() => [
@@ -246,13 +245,13 @@ const photoOptions = computed(() => [
     value: 'con',
     label: __('With photo'),
     icon: 'image',
-    count: count(props.facets?.photo?.con),
+    count: formatNumber(props.facets?.photo?.con),
   },
   {
     value: 'sin',
     label: __('Without photo'),
     icon: 'camera-off',
-    count: count(props.facets?.photo?.sin),
+    count: formatNumber(props.facets?.photo?.sin),
   },
 ])
 // ERPNext's root group is not one to pick: «Todos los grupos» counts it.
@@ -260,7 +259,7 @@ const facetGroups = computed(() => props.facets?.groups || [])
 const groups = computed(() => groupFacets(facetGroups.value))
 const allGroups = computed(() =>
   facetGroups.value.length
-    ? facetGroups.value.reduce((sum, g) => sum + g.count, 0).toLocaleString()
+    ? formatNumber(facetGroups.value.reduce((sum, g) => sum + g.count, 0))
     : '',
 )
 // The shell's search rule: any word order, accent-blind (contracts/search).

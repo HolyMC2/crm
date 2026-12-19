@@ -2727,6 +2727,50 @@ describe('productos', () => {
       ])
       expect(recentPrices([], row)).toEqual([])
     })
+
+    it("reads the unit in the shop's words and names a currency only when it is not the shop's", async () => {
+      const { default: PriceDialog } = await import(
+        '@/components/productos/PriceDialog.vue'
+      )
+      const base = {
+        uom: 'Nos',
+        stock_uom: 'Nos',
+        can_write: true,
+        warning_percent: 50,
+      }
+      const host = document.createElement('div')
+      document.body.append(host)
+      const app = createApp({
+        render: () =>
+          h(PriceDialog, {
+            item: 'MOD00485',
+            rows: [
+              { ...base, price_list: 'Venta', rate: 90, currency: 'MXN' },
+              { ...base, price_list: 'Dólares', rate: null, currency: 'USD' },
+            ],
+            cost: { last_cost: 60, currency: 'MXN' },
+            modelValue: true,
+          }),
+      })
+      app.config.globalProperties.__ = globalThis.__
+      app.mount(host)
+      try {
+        await vi.waitFor(() =>
+          expect(document.querySelector('[role="dialog"]')).not.toBe(null),
+        )
+        const text = document.querySelector('[role="dialog"]').textContent
+        expect(text).toContain('Now $90.00 per pza')
+        expect(text).toContain('No price yet per pza')
+        expect(text).toContain('Last cost $60.00 per pza')
+        expect(text).toMatch(/New price per pza(?! \()/)
+        expect(text).toContain('New price per pza (USD)')
+        expect(text).not.toContain('(MXN)')
+        expect(text).not.toMatch(/\bNos\b/)
+      } finally {
+        app.unmount()
+        host.remove()
+      }
+    })
   })
 
   describe('Editar datos', () => {

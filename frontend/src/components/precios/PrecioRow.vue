@@ -292,7 +292,8 @@ import {
   signalChip,
   sparkPath,
 } from '@/composables/usePrecios'
-import { tenantCurrency } from '@/utils/tenantFormat'
+import { unitLabel } from '@/utils/display'
+import { formatNumber, tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
   row: { type: Object, required: true },
@@ -337,14 +338,12 @@ const stockText = computed(() => {
   const qty = props.row.stock
   if (qty === null || qty === undefined) return ''
   if (qty <= 0) return 'Sin existencia'
-  return `${Number(qty).toLocaleString(undefined, { maximumFractionDigits: 2 })} en existencia`
+  return `${formatNumber(qty, { maximumFractionDigits: 2 })} en existencia`
 })
 const lineText = computed(() => {
   const line = props.row.line
   if (!line) return ''
-  const qty = Number(line.qty || 0).toLocaleString(undefined, {
-    maximumFractionDigits: 2,
-  })
+  const qty = formatNumber(Number(line.qty || 0), { maximumFractionDigits: 2 })
   if (line.kind === 'venta' && line.sold_at)
     return `Se vendieron ${qty} a ${money(line.sold_at, props.currency)}`
   return line.kind === 'compra' ? `Llegaron ${qty}` : `${qty} en el documento`
@@ -354,7 +353,7 @@ function valueOf(cell) {
   return props.drafts.get(cell.key)?.value ?? ''
 }
 function unitOf(cell) {
-  return cell?.uom || props.row.stock_uom || ''
+  return unitLabel(cell?.uom || props.row.stock_uom)
 }
 const toNumber = (value) => Number(String(value ?? '').replace(',', '.'))
 

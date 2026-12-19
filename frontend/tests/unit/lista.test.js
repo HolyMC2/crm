@@ -103,7 +103,56 @@ import { useStubs } from './helpers/mockSwitch.js'
 const state = vi.hoisted(() => ({
   api: vi.fn(),
   toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() },
+  // A chart measures its box; happy-dom has none, so a case gives it a width.
+  width: 0,
 }))
+
+vi.mock('@vueuse/core', async (importOriginal) => {
+  const actual = await importOriginal()
+  const { ref } = await import('vue')
+  return {
+    ...actual,
+    useElementSize: (...args) =>
+      state.width
+        ? { width: ref(state.width), height: ref(200) }
+        : actual.useElementSize(...args),
+  }
+})
+
+// The shop the boot names (tests/setup.js: pesos in Mexico), changed for one case.
+async function inShop(currency, country, run) {
+  const before = [window.sysdefaults, window.country_code]
+  window.sysdefaults = { ...before[0], currency }
+  window.country_code = country
+  try {
+    return await run()
+  } finally {
+    ;[window.sysdefaults, window.country_code] = before
+  }
+}
+
+const SPANISH_MONTH = /^(ene|feb|mar|abr|may|jun|jul|ago|sept?|oct|nov|dic)$/
+
+async function mountSized(component, props, { width = 360, router } = {}) {
+  state.width = width
+  const host = document.createElement('div')
+  document.body.append(host)
+  const app = createApp({ render: () => h(component, props) })
+  app.config.globalProperties.__ = globalThis.__
+  if (router) app.use(router)
+  app.mount(host)
+  for (let i = 0; i < 6; i++) await nextTick()
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  await nextTick()
+  return {
+    host,
+    done() {
+      app.unmount()
+      host.remove()
+      state.width = 0
+    },
+  }
+}
 
 vi.mock('@/composables/useCompras', async (importOriginal) =>
   (await import('./helpers/mockSwitch.js')).switchable(
@@ -742,6 +791,34 @@ describe('listaPrecios', () => {
       expect(manualFields(form).tiers).toHaveLength(2)
       expect(manualFields(form).price).toBeUndefined()
     })
+
+    it('suggests the versions the list itself uses, with no example typed in', async () => {
+      const ListaForma = (
+        await import('@/components/compras/lista/ListaForma.vue')
+      ).default
+      const view = await mountSized(ListaForma, {
+        open: true,
+        versions: ['Global', 'Latin'],
+      })
+      try {
+        const options = [
+          ...view.host.querySelectorAll('#lista-versions option'),
+        ].map((option) => option.value)
+        expect(options).toEqual(['Global', 'Latin'])
+        const field = view.host.querySelector('[list="lista-versions"]')
+        expect(field.getAttribute('placeholder')).toBe(null)
+      } finally {
+        view.done()
+      }
+      const page = readFileSync(
+        resolve(here, '../../src/pages/CompraLista.vue'),
+        'utf8',
+      )
+      expect(page).toMatch(/:versions="versions"/)
+      expect(page).toMatch(
+        /const versions = computed\(\(\) => lineValues\('version'\)\)/,
+      )
+    })
   })
 
   describe('the history chart', () => {
@@ -806,6 +883,32 @@ describe('listaPrecios', () => {
         historyModel([{ date: '2026-01-01', price: 100, source: 'lista' }])
           .empty,
       ).toBe(false)
+    })
+
+    it("reads its axis and months in the shop's currency and language", async () => {
+      const ListaHistoria = (
+        await import('@/components/compras/lista/ListaHistoria.vue')
+      ).default
+      await inShop('EUR', 'ES', async () => {
+        const view = await mountSized(ListaHistoria, {
+          points,
+          currency: 'EUR',
+        })
+        try {
+          const labels = [...view.host.querySelectorAll('svg text')].map(
+            (text) => text.textContent.trim(),
+          )
+          const ticks = labels.filter((label) => /\d/.test(label))
+          expect(ticks.length).toBeGreaterThan(1)
+          expect(ticks.every((tick) => tick.endsWith('€'))).toBe(true)
+          expect(labels.join(' ')).not.toContain('$')
+          const months = labels.filter((label) => !/\d/.test(label))
+          expect(months.length).toBeGreaterThan(0)
+          expect(months.every((month) => SPANISH_MONTH.test(month))).toBe(true)
+        } finally {
+          view.done()
+        }
+      })
     })
   })
 
@@ -1979,6 +2082,83 @@ describe('precios', () => {
         chartModel({ since: '2026-01-01', today: '2026-02-01' }, { list: LIST })
           .empty,
       ).toBe(true)
+    })
+
+    it('a shop in euros reads its own axis and months, the cost per «pza»', async () => {
+      const PriceChart = (await import('@/components/precios/PriceChart.vue'))
+        .default
+      await inShop('EUR', 'ES', async () => {
+        const view = await mountSized(PriceChart, {
+          history: {
+            ...history,
+            item: row({ stock_uom: 'Nos', uoms: { Nos: 1 } }),
+          },
+          list: LIST,
+          currency: 'EUR',
+          unit: 'Nos',
+        })
+        try {
+          const labels = [...view.host.querySelectorAll('svg text')].map(
+            (text) => text.textContent.trim(),
+          )
+          const ticks = labels.filter((label) => /^\d/.test(label))
+          expect(ticks.length).toBeGreaterThan(1)
+          expect(ticks.every((tick) => tick.endsWith('€'))).toBe(true)
+          expect(labels.join(' ')).not.toContain('$')
+          const months = labels.filter((label) => !/\d/.test(label))
+          expect(months.length).toBeGreaterThan(0)
+          expect(months.every((month) => SPANISH_MONTH.test(month))).toBe(true)
+          const legend = view.host.querySelector('figcaption').textContent
+          expect(legend).toContain('Costo por pza')
+          expect(legend).not.toMatch(/\bnos\b/i)
+        } finally {
+          view.done()
+        }
+      })
+    })
+
+    it('the history sheet names the product and its purchases in pieces', async () => {
+      const HistorySheet = (
+        await import('@/components/precios/HistorySheet.vue')
+      ).default
+      const item = row({
+        item_code: 'MOD00485',
+        stock_uom: 'Nos',
+        uoms: { Nos: 1 },
+        prices: { [LIST]: cell({ uom: 'Nos', rate: 1100 }) },
+      })
+      state.api.mockReset()
+      state.api.mockResolvedValue({ ...history, item })
+      const router = createRouter({
+        history: createMemoryHistory('/crm'),
+        routes: [
+          { path: '/:any(.*)', component: { render: () => null } },
+          {
+            path: '/productos/:item',
+            name: 'Producto',
+            component: { render: () => null },
+          },
+        ],
+      })
+      const view = await mountSized(
+        HistorySheet,
+        { open: true, item: 'MOD00485', list: LIST, lists: [LIST] },
+        { router },
+      )
+      try {
+        await vi.waitFor(() =>
+          expect(view.host.textContent).toContain('Costo por pza'),
+        )
+        const text = view.host.textContent
+        expect(text).toContain('10 pzas')
+        expect(text).not.toMatch(/\bNos\b/)
+        // The sheet's subtitle: the code and the unit in the shop's words.
+        expect(
+          view.host.querySelector('[data-sheet]').getAttribute('subtitle'),
+        ).toBe('MOD00485, pza')
+      } finally {
+        view.done()
+      }
     })
 
     it('sums the window up by quantity', () => {

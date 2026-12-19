@@ -156,7 +156,11 @@ import { useElementSize } from '@vueuse/core'
 import { money } from '@/composables/useCompras'
 import { formatDate } from '@/utils/display'
 import { historyModel } from '@/utils/listaPrecios'
-import { tenantCurrency } from '@/utils/tenantFormat'
+import {
+  formatCurrency,
+  tenantCurrency,
+  tenantLocale,
+} from '@/utils/tenantFormat'
 
 const props = defineProps({
   points: { type: Array, default: () => [] },
@@ -191,17 +195,18 @@ const summary = computed(() => {
   )
 })
 
-const shortMoney = new Intl.NumberFormat(undefined, {
-  maximumFractionDigits: 0,
-})
-const axisMoney = (value) => `$${shortMoney.format(value)}`
+const axisMoney = (value) =>
+  formatCurrency(value, props.currency, { decimals: 0 })
 function monthLabel(t) {
-  return new Intl.DateTimeFormat(undefined, { month: 'short', timeZone: 'UTC' })
+  return new Intl.DateTimeFormat(tenantLocale(), {
+    month: 'short',
+    timeZone: 'UTC',
+  })
     .format(new Date(t))
     .replace('.', '')
 }
 function dayLabel(t) {
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(tenantLocale(), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',

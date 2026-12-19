@@ -62603,3 +62603,6 @@ msgstr "Escanear (S)"
 msgctxt "PorComprar"
 msgid "The change to {0} was not saved: {1}"
 msgstr "No se guardó el cambio de {0}: {1}"
+#: frontend/src/components/productos/PriceDialog.vue
+msgid "New price per {0}"
+msgstr "Precio nuevo por {0}"

@@ -67,7 +67,7 @@
           :list="shownList"
           :lists="listNames"
           :currency="shownCurrency"
-          :unit="unitWord"
+          :unit="uom"
         />
 
         <dl
@@ -203,7 +203,7 @@ import { BottomSheet, Segmented, chipClass } from '@/components/ui'
 import PriceChart from './PriceChart.vue'
 import { documentRoute } from '@/documentos/registry'
 import { shellBoot } from '@/composables/muelleShell'
-import { formatDate } from '@/utils/display'
+import { formatDate, formatQty, unitLabel } from '@/utils/display'
 import { priceListLabel } from '@/utils/priceList'
 import {
   RANGES,
@@ -241,12 +241,12 @@ const listNames = computed(() =>
 )
 const cell = computed(() => cellOf(row.value, shownList.value))
 const shownCurrency = computed(() => cell.value?.currency || props.currency)
-const unitWord = computed(() =>
-  String(cell.value?.uom || row.value?.stock_uom || 'pieza').toLowerCase(),
-)
+const uom = computed(() => cell.value?.uom || row.value?.stock_uom || '')
 const subtitle = computed(() => {
   if (!row.value) return ''
-  return [row.value.item_code, row.value.stock_uom].filter(Boolean).join(' · ')
+  return [row.value.item_code, unitLabel(row.value.stock_uom)]
+    .filter(Boolean)
+    .join(', ')
 })
 
 async function load() {
@@ -334,6 +334,6 @@ const changes = computed(() =>
 )
 
 function qtyText(qty) {
-  return `${Number(qty || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${row.value?.stock_uom || ''}`.trim()
+  return formatQty(Number(qty || 0), row.value?.stock_uom)
 }
 </script>

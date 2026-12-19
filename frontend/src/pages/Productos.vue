@@ -314,9 +314,9 @@
                 __(
                   '{0} products with stock · this week {1} counted, {2} filed',
                   [
-                    summary.stocked.toLocaleString(),
-                    summary.week.counted.toLocaleString(),
-                    summary.week.cajones.toLocaleString(),
+                    formatNumber(summary.stocked),
+                    formatNumber(summary.week.counted),
+                    formatNumber(summary.week.cajones),
                   ],
                 )
               }}
@@ -451,13 +451,13 @@
           <p class="text-ink-gray-7" role="status">
             <template v-if="total !== null">
               <strong class="font-semibold tabular-nums text-ink-gray-9">{{
-                rows.length.toLocaleString()
+                formatNumber(rows.length)
               }}</strong>
-              {{ __('of {0} products', [total.toLocaleString()]) }}
+              {{ __('of {0} products', [formatNumber(total)]) }}
             </template>
             <template v-else-if="rows.length">
               <strong class="font-semibold tabular-nums text-ink-gray-9">{{
-                rows.length.toLocaleString()
+                formatNumber(rows.length)
               }}</strong>
               {{
                 hasMore
@@ -1104,6 +1104,7 @@ import {
   withoutDone,
 } from '@/composables/useProductos'
 import Icon from '@/components/Icon.vue'
+import { formatNumber } from '@/utils/tenantFormat'
 import LucideLayers from '~icons/lucide/layers'
 
 const PAGE = 30
@@ -1234,9 +1235,7 @@ const layoutOptions = computed(() => [
   },
 ])
 const facetCount = (value) =>
-  value === undefined || value === null
-    ? ''
-    : ` (${Number(value).toLocaleString()})`
+  value === undefined || value === null ? '' : ` (${formatNumber(value)})`
 const stockChoices = computed(() => [
   { label: __('Stock: all'), value: '' },
   {
@@ -1415,7 +1414,7 @@ let anchor = ''
 function countLabel(value) {
   const count = counts.value[value]
   return count
-    ? `${viewLabel(value)} · ${count.count.toLocaleString()}${count.more ? '+' : ''}`
+    ? `${viewLabel(value)} · ${formatNumber(count.count)}${count.more ? '+' : ''}`
     : viewLabel(value)
 }
 const entries = computed(() =>
@@ -1439,7 +1438,7 @@ const viewChips = computed(() =>
       value: entry.value,
       label: viewLabel(entry.value),
       count: count
-        ? `${count.count.toLocaleString()}${count.more ? '+' : ''}`
+        ? `${formatNumber(count.count)}${count.more ? '+' : ''}`
         : undefined,
     }
   }),
@@ -1474,14 +1473,14 @@ const dayOptions = computed(() =>
 const groupOptions = computed(() => [
   { label: __('All groups'), value: '' },
   ...groupFacets(filterOptions.value.groups).map((g) => ({
-    label: `${g.value} (${g.count.toLocaleString()})`,
+    label: `${g.value} (${formatNumber(g.count)})`,
     value: g.value,
   })),
 ])
 const brandOptions = computed(() => [
   { label: __('All brands'), value: '' },
   ...filterOptions.value.brands.map((b) => ({
-    label: `${b.value} (${b.count.toLocaleString()})`,
+    label: `${b.value} (${formatNumber(b.count)})`,
     value: b.value,
   })),
 ])

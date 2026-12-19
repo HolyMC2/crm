@@ -12,6 +12,7 @@ import {
   requestId,
 } from './useProductos'
 import { SOURCE_DOCTYPES } from './preciosLink'
+import { unitLabel } from '@/utils/display'
 
 export { money, requestId }
 export {
@@ -336,7 +337,9 @@ export function savePayload(drafts, rows, acks = new Set(), keep = new Set()) {
 /** The sentence beside the OK a draft needs before it can save. */
 export function ackText(cell, check) {
   if (cell?.requires_ack) {
-    const units = (cell.impact || []).map((unit) => unit.uom).join(', ')
+    const units = (cell.impact || [])
+      .map((unit) => unitLabel(unit.uom))
+      .join(', ')
     return units
       ? `Este precio también cambia las otras presentaciones (${units}). Las revisé.`
       : 'Este precio también cambia las otras presentaciones. Las revisé.'

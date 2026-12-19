@@ -52,7 +52,7 @@
             v-model="form.version"
             :class="INPUT"
             list="lista-versions"
-            placeholder="Nacional"
+            autocomplete="off"
           />
         </label>
         <label class="block">
@@ -153,7 +153,7 @@
         <option v-for="b in brands" :key="b" :value="b" />
       </datalist>
       <datalist id="lista-versions">
-        <option v-for="v in VERSIONS" :key="v" :value="v" />
+        <option v-for="v in versions" :key="v" :value="v" />
       </datalist>
       <datalist id="lista-sections">
         <option v-for="s in sections" :key="s" :value="s" />
@@ -207,6 +207,8 @@ const props = defineProps({
   line: { type: Object, default: null },
   sections: { type: Array, default: () => [] },
   brands: { type: Array, default: () => [] },
+  /** The versions this list's own lines use, for the field's suggestions. */
+  versions: { type: Array, default: () => [] },
   busy: { type: Boolean, default: false },
   problem: { type: String, default: '' },
 })
@@ -215,15 +217,6 @@ const emit = defineEmits(['update:open', 'save'])
 const LABEL = 'mb-1 block text-xs font-medium text-ink-gray-6'
 const INPUT =
   'block w-full rounded-6 border border-outline-gray-2 bg-surface-base px-3 py-2 text-sm text-ink-gray-9 placeholder:text-ink-gray-4 focus:border-outline-gray-4 focus:ring-0'
-const VERSIONS = [
-  'Nacional',
-  'Latin',
-  'Telcel',
-  'Libre',
-  'Global',
-  'Euro',
-  'Internacional',
-]
 
 const form = reactive(formOf(null))
 const tagsText = ref('')

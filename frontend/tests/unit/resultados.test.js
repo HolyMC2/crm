@@ -64,6 +64,7 @@ import {
   trendLabels,
 } from '../../src/components/resultados/trendBars.js'
 import ResultadosTrend from '../../src/components/resultados/ResultadosTrend.vue'
+import { formatCurrency } from '@/utils/tenantFormat'
 import EquipoMetas from '@/pages/EquipoMetas.vue'
 import {
   barWidth,
@@ -779,11 +780,8 @@ describe('resultadosTicket', () => {
 
   const TODAY = '2026-11-17'
 
-  const money = (n) =>
-    new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: 'MXN',
-    }).format(n)
+  // The shop's pesos (tests/setup.js), whatever the runner's own language.
+  const money = (n) => formatCurrency(n, 'MXN')
 
   // A repair ticket as crm.api.resultados.document sends it.
   function ticket(extra = {}) {

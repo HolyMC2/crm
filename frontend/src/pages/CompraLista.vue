@@ -1390,6 +1390,7 @@
       :line="formLine"
       :sections="sectionOptions.map((o) => o.value).filter(Boolean)"
       :brands="brands"
+      :versions="versions"
       :busy="busy === 'form'"
       :problem="formProblem"
       @save="saveForm"
@@ -1773,15 +1774,17 @@ const sectionOptions = computed(() =>
     count: s.lines.length,
   })),
 )
-const brands = computed(() =>
+// What the list's own lines say, as the line form's suggestions.
+const lineValues = (field) =>
   [
     ...new Set(
       Object.values(linesByName.value)
-        .map((l) => l.brand)
+        .map((l) => l[field])
         .filter(Boolean),
     ),
-  ].sort(),
-)
+  ].sort()
+const brands = computed(() => lineValues('brand'))
+const versions = computed(() => lineValues('version'))
 const activeChips = computed(() => {
   const chips = []
   if (filter.value)

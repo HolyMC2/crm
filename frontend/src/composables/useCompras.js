@@ -6,7 +6,7 @@ import {
   completeReturn,
 } from '@/vendor/muelle-shell/contracts'
 import { createModuleBoot } from '@/utils/moduleBoot'
-import { tenantCurrency } from '@/utils/tenantFormat'
+import { formatCurrency, formatNumber } from '@/utils/tenantFormat'
 
 // Compras: prepare a purchase, receive what arrived (Escáner), come back to
 // the same order. Native Material Request / Purchase Order / Purchase Receipt
@@ -137,23 +137,15 @@ export function normalizeChip(segment, value) {
     : ''
 }
 
+/** A quantity in the shop's locale: «1,234.5» in Mexico, «1.234,5» in Colombia. */
 export function qty(value) {
-  const number = Number(value || 0)
-  return new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 }).format(
-    number,
-  )
+  return formatNumber(Number(value || 0), { maximumFractionDigits: 3 })
 }
 
+/** An amount in the shop's currency and locale («$1,500.00»); a record in another currency keeps its code. '' for no amount. */
 export function money(value, currency) {
   if (value === null || value === undefined) return ''
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: currency || tenantCurrency(),
-    }).format(Number(value))
-  } catch {
-    return `${qty(value)} ${currency || ''}`.trim()
-  }
+  return formatCurrency(value, currency)
 }
 
 /** «Recibido 1 de 3 · faltan 2» when the order has one unit; % otherwise. */

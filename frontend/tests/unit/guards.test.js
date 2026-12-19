@@ -741,17 +741,38 @@ describe('no hardcoded currency or locale', () => {
     expect(check([file], () => `// ${currency}\n`)).toEqual([])
   })
 
+  it("a formatter given no locale fails, split over lines too; the shop's locale or a comment does not", async () => {
+    const { PHONE_LOCALE, scan, check } = await load()
+    const seeded = [
+      'const a = new Intl.NumberFormat(undefined, { style: "currency" })',
+      '// Intl.DateTimeFormat(undefined) in a comment',
+      'const b = new Intl.DateTimeFormat(',
+      '  undefined,',
+      '  { month: "short" },',
+      ')',
+      'const c = new Intl.NumberFormat(tenantLocale())',
+      'const d = myIntl.NumberFormat(undefined)',
+    ].join('\n')
+    expect(scan(seeded, PHONE_LOCALE).map((hit) => hit.line)).toEqual([1, 3])
+    const file = join(SRC, 'pages/Seeded.vue')
+    expect(check([file], () => seeded)).toHaveLength(2)
+  })
+
   it('an exception may not grow', async () => {
-    const { ALLOWED, check } = await load()
+    const { ALLOWED, PHONE_ALLOWED, check } = await load()
     const currency = ['M', 'X', 'N'].join('')
-    for (const entry of ALLOWED) {
-      expect(entry.reason.length).toBeGreaterThan(20)
-      const file = join(SRC, entry.path)
-      const line = `const more = '${currency}'\n`
-      expect(check([file], () => line.repeat(entry.lines))).toEqual([])
-      expect(check([file], () => line.repeat(entry.lines + 1))).toHaveLength(
-        entry.lines + 1,
-      )
+    for (const [list, line] of [
+      [ALLOWED, `const more = '${currency}'\n`],
+      [PHONE_ALLOWED, 'const more = new Intl.NumberFormat(undefined)\n'],
+    ]) {
+      for (const entry of list) {
+        expect(entry.reason.length).toBeGreaterThan(20)
+        const file = join(SRC, entry.path)
+        expect(check([file], () => line.repeat(entry.lines))).toEqual([])
+        expect(check([file], () => line.repeat(entry.lines + 1))).toHaveLength(
+          entry.lines + 1,
+        )
+      }
     }
   })
 })

@@ -223,6 +223,7 @@ import { BottomSheet } from '@/components/ui'
 import ComprasPicker from '@/components/compras/ComprasPicker.vue'
 import { BTN } from '@/documentos/tools'
 import { comprasApi, money } from '@/composables/useCompras'
+import { formatDate } from '@/utils/display'
 import { productFacts } from '@/utils/surtidoShop'
 
 const props = defineProps({
@@ -308,14 +309,5 @@ const pointLabel = (p) =>
   ]
     .filter(Boolean)
     .join(', ')
-const formatDay = (d) => {
-  const day = d ? new Date(`${String(d).slice(0, 10)}T12:00:00`) : null
-  return day && !Number.isNaN(day.getTime())
-    ? day.toLocaleDateString(undefined, {
-        day: 'numeric',
-        month: 'short',
-        year: '2-digit',
-      })
-    : ''
-}
+const formatDay = (d) => (d ? formatDate(String(d).slice(0, 10)) : '')
 </script>

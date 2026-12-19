@@ -7,6 +7,7 @@ import {
   listMemoryKey,
   loadWholeOrder,
   missingFields,
+  money,
   moreFrom,
   morePayload,
   moreValues,
@@ -17,6 +18,7 @@ import {
   parseDone,
   pendingSave,
   progressLabel,
+  qty,
   queueState,
   reapplyRows,
   recordRoute,
@@ -424,6 +426,41 @@ describe('compras', () => {
       }
       await expect(createOrder(refused, 'k', form)).rejects.toThrow('no')
       expect(pendingSave('k')).toBeNull()
+    })
+  })
+
+  // Gastos, Presupuesto, Suscripciones, Resultados and Productos read their
+  // amounts through useCompras.money: the shop's format, never the phone's.
+  describe("amounts in the shop's currency and language", () => {
+    function inShop(currency, country, run) {
+      const before = [window.sysdefaults, window.country_code]
+      window.sysdefaults = { ...before[0], currency }
+      window.country_code = country
+      try {
+        return run()
+      } finally {
+        ;[window.sysdefaults, window.country_code] = before
+      }
+    }
+
+    it('a Mexican shop reads pesos as «$1,500.00», whatever the runner speaks', () => {
+      expect(money(1500, 'MXN')).toBe('$1,500.00')
+      expect(money(1500)).toBe('$1,500.00')
+      expect(money(-80.5, 'MXN')).toBe('-$80.50')
+      expect(qty(1234.5)).toBe('1,234.5')
+    })
+
+    it('another currency keeps its code; no amount stays blank', () => {
+      expect(money(12, 'USD')).toBe('USD 12.00')
+      expect(money(null)).toBe('')
+      expect(money(undefined, 'MXN')).toBe('')
+    })
+
+    it('a Colombian shop reads its own separators', () => {
+      inShop('COP', 'CO', () => {
+        expect(money(1500, 'COP')).toMatch(/^\$\s?1\.500,00$/)
+        expect(qty(1234.5)).toBe('1.234,5')
+      })
     })
   })
 })

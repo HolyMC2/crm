@@ -25,7 +25,7 @@
           {{
             __(
               'You came from a {0} line. These prices are per {1}; the price per {0} is not changed here.',
-              [requestedUnit, unitOf(rows[0])],
+              [unitLabel(requestedUnit), unitWord(rows[0])],
             )
           }}
         </p>
@@ -41,10 +41,10 @@
             <span class="text-sm tabular-nums text-ink-gray-7">
               {{
                 row.rate === null || row.rate === undefined
-                  ? __('No price yet per {0}', [unitOf(row)])
+                  ? __('No price yet per {0}', [unitWord(row)])
                   : __('Now {0} per {1}', [
                       money(row.rate, row.currency),
-                      unitOf(row),
+                      unitWord(row),
                     ])
               }}
             </span>
@@ -62,12 +62,7 @@
               inputmode="decimal"
               min="0"
               step="0.01"
-              :label="
-                __('New price per {0} ({1})', [
-                  unitOf(row),
-                  row.currency || tenantCurrency(),
-                ])
-              "
+              :label="priceLabel(row)"
             />
             <p
               v-if="checks[row.price_list]?.changed"
@@ -77,7 +72,7 @@
                 checks[row.price_list].first
                   ? __('First price: {0} per {1}', [
                       money(drafts[row.price_list], row.currency),
-                      unitOf(row),
+                      unitWord(row),
                     ])
                   : __('{0} → {1} ({2}%)', [
                       money(row.rate, row.currency),
@@ -206,7 +201,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { Button, Dialog, FormControl } from 'frappe-ui'
 import { priceListLabel } from '@/utils/priceList'
-import { formatDate } from '@/utils/display'
+import { formatDate, unitLabel } from '@/utils/display'
 import {
   missingAcks,
   money,
@@ -272,7 +267,7 @@ const costLine = computed(() => {
   const cost = props.cost
   if (!cost || (!cost.last_cost && !cost.valuation_rate)) return null
   const currency = cost.currency || props.rows[0]?.currency
-  const unit = props.rows[0]?.stock_uom || ''
+  const unit = unitLabel(props.rows[0]?.stock_uom)
   const parts = []
   if (cost.last_cost)
     parts.push(
@@ -292,8 +287,19 @@ const ready = computed(
 function unitOf(row) {
   return row?.uom || row?.stock_uom || ''
 }
+/** The row's unit in the worker's words: «pza», not the stored «Nos». */
+function unitWord(row) {
+  return unitLabel(unitOf(row))
+}
+/** The currency is named only when the list is not in the shop's own. */
+function priceLabel(row) {
+  const currency = row.currency || tenantCurrency()
+  return currency === tenantCurrency()
+    ? __('New price per {0}', [unitWord(row)])
+    : __('New price per {0} ({1})', [unitWord(row), currency])
+}
 function unitList(row) {
-  return (row.impact || []).map((unit) => unit.uom).join(', ')
+  return (row.impact || []).map((unit) => unitLabel(unit.uom)).join(', ')
 }
 function proposal() {
   const list =

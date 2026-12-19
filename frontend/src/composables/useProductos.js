@@ -13,12 +13,13 @@ import {
 export { withoutDone }
 import {
   comprasApi,
+  money,
   outcomeUnknown,
   qty,
   requestId,
 } from '@/composables/useCompras'
 import { createModuleBoot } from '@/utils/moduleBoot'
-import { tenantCurrency } from '@/utils/tenantFormat'
+import { formatNumber } from '@/utils/tenantFormat'
 
 // Productos: a product's price and stock. Native Item, Item Price, Bin and
 // Stock Ledger Entry stay the records; Doco's products service owns every
@@ -222,17 +223,7 @@ export function stockLabel(row) {
     : qty(stock.qty) + unit
 }
 
-export function money(value, currency) {
-  if (value === null || value === undefined) return ''
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: currency || tenantCurrency(),
-    }).format(Number(value))
-  } catch {
-    return `${qty(value)} ${currency || ''}`.trim()
-  }
-}
+export { money }
 
 /** Server messages may carry a link; the page shows text and its own actions. */
 export function plain(text) {
@@ -1026,7 +1017,7 @@ export function healthChips(summary) {
   const chips = []
   const pct = (view) =>
     views[view]?.pct !== undefined && views[view]?.pct !== null
-      ? `${Number(views[view].pct).toLocaleString(undefined, { maximumFractionDigits: 1 })} %`
+      ? `${formatNumber(views[view].pct, { maximumFractionDigits: 1 })} %`
       : ''
   if (views['sin-cajon'])
     chips.push({
@@ -1050,7 +1041,7 @@ export function healthChips(summary) {
       chips.push({
         view,
         text: tr(text, [
-          `${views[view].count.toLocaleString()}${views[view].more ? '+' : ''}`,
+          `${formatNumber(views[view].count)}${views[view].more ? '+' : ''}`,
         ]),
       })
   return chips

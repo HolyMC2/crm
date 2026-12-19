@@ -67,21 +67,18 @@
           <section data-claves-cobertura>
             <p class="text-sm text-ink-gray-7">
               <span class="num font-semibold text-ink-gray-9">{{
-                cover.done.toLocaleString()
+                formatNumber(cover.done)
               }}</span>
               {{
                 data.sin_grupo
                   ? __(
                       'of {0} products have their key, {1} without a group',
-                      [
-                        cover.total.toLocaleString(),
-                        data.sin_grupo.toLocaleString(),
-                      ],
+                      [formatNumber(cover.total), formatNumber(data.sin_grupo)],
                       CTX,
                     )
                   : __(
                       'of {0} products have their key',
-                      [cover.total.toLocaleString()],
+                      [formatNumber(cover.total)],
                       CTX,
                     )
               }}
@@ -305,6 +302,7 @@ import {
 } from '@/components/ui'
 import { isMobile as isPhone } from '@/composables/breakpoint'
 import { errorText } from '@/utils/errorText'
+import { formatNumber } from '@/utils/tenantFormat'
 import {
   API,
   acceptable,
@@ -368,10 +366,9 @@ const options = computed(() => {
 
 function subtitle(row) {
   const parts = []
-  if (row.faltan)
-    parts.push(t('{0} without a key', [row.faltan.toLocaleString()]))
+  if (row.faltan) parts.push(t('{0} without a key', [formatNumber(row.faltan)]))
   else if (row.articulos)
-    parts.push(t('{0} products', [row.articulos.toLocaleString()]))
+    parts.push(t('{0} products', [formatNumber(row.articulos)]))
   else parts.push(t('Nothing for sale yet'))
   if (row.servicio) parts.push(t('Services'))
   if (row.padre) parts.push(t('in {0}', [row.padre]))
