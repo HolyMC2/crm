@@ -4,7 +4,7 @@
 // doco's assistant through its shell adapter (doco.docoutils.assistant.
 // shell_api): same principal and gates as the Desk, staff only. Replies
 // arrive as user-addressed realtime events; history() is the backfill.
-import { errorText as sentenceOf } from '@/utils/errorText'
+import { httpStatus, errorText as sentenceOf } from '@/utils/errorText'
 import { computed, reactive, toRaw } from 'vue'
 import { call } from 'frappe-ui'
 import { useTapWrites } from '@/composables/useTapWrites'
@@ -73,8 +73,6 @@ export const assistant = reactive({
   contextOn: true,
   /** card id → 'sending' | 'confirmed' | 'changed' | 'failed' | 'notApplied' */
   cards: {},
-  /** A card whose tap may move money or reach someone ({ id, state }): «Aplicando…» until the reply about it. */
-  owed: null,
   /** The card whose receipt is the next reply. */
   awaitingReceipt: null,
   /** decision card (sid:di) → { state: 'sending' | 'failed', error } */
@@ -145,7 +143,7 @@ export function retireConversation() {
     messages: assistant.messages,
     cards: assistant.cards,
     awaitingReceipt: assistant.awaitingReceipt,
-    owed: assistant.owed,
+    expected,
     thinking: assistant.thinking,
     progress: assistant.progress,
     busy: retired.busy,
@@ -174,12 +172,12 @@ export function retireConversation() {
   // what the old turn wrote to the Lienzo stays there, not under a new answer
   canvas.pending = []
   resetActivity()
+  expected = []
   Object.assign(assistant, {
     messages: [],
     cards: {},
     decisions: {},
     awaitingReceipt: null,
-    owed: null,
     thinking: false,
     progress: '',
     error: '',
@@ -193,11 +191,11 @@ export function restoreConversation(before) {
   for (const mid of before.mids) retired.mids.delete(mid)
   retired.busy = before.busy
   generation += 1
+  expected = before.expected
   Object.assign(assistant, {
     messages: before.messages,
     cards: before.cards,
     awaitingReceipt: before.awaitingReceipt,
-    owed: before.owed,
     thinking: before.thinking,
     progress: before.progress,
   })
@@ -258,6 +256,7 @@ export async function loadHistory() {
       : askHistory())
     if (asked !== generation) return
     writeCachedList(HISTORY_CACHE, rows || [])
+    const shown = new Set(assistant.messages.map((m) => m.mid).filter(Boolean))
     // the painted copy only held the place: what the server says replaces it
     const live = assistant.messages.filter((m) => !m.cached)
     const known = mergeHistory(
@@ -272,16 +271,12 @@ export async function loadHistory() {
     )
     assistant.messages = [...known, ...unsent]
     assistant.loaded = true
-    // the reply about a card still on «Aplicando…» came while the socket was away
-    const owed = assistant.owed
-    if (
-      owed &&
-      known.some(
-        (m) =>
-          m.role === 'bot' && m.mid && !owed.known.has(m.mid) && !isProgress(m),
-      )
+    // replies that came while the socket was away: the oldest taps', in turn
+    const missed = known.filter(
+      (m) => m.role === 'bot' && m.mid && !shown.has(m.mid) && !isProgress(m),
     )
-      settleOwed()
+    for (const [i, ticket] of expected.slice(0, missed.length).entries())
+      pay(ticket, replyOf(missed[i]))
     // the latest turns' steps: a running turn's line and the answers' «Trabajó …»
     loadActivity(() => asked === generation)
   } catch (error) {
@@ -307,8 +302,9 @@ function armWatchdog() {
       'This is taking longer than usual. The answer will appear here when it is ready.',
     )
     await loadHistory()
-    // no reply came, in the socket or the history: the card stops spinning
-    settleOwed('silence')
+    // no reply came, in the socket or the history: the cards stop spinning
+    for (const ticket of expected)
+      if (ticket.answered) settle(ticket, 'silence')
   }, SILENCE_MS)
 }
 
@@ -608,41 +604,71 @@ function setCard(id, state) {
   assistant.cards = { ...assistant.cards, [id]: state }
 }
 
-/** A card on «Aplicando…» until Muelle's reply about it. `lost`: the callback's answer never came back, so doco may or may not have the tap. `known`: the messages already on screen, so a history read can tell a new reply. */
-function owe(id, state, lost = false) {
-  settleOwed('next')
-  const known = new Set(assistant.messages.map((m) => m.mid).filter(Boolean))
-  assistant.owed = { id, state, lost, known }
+// Every tap on a card waits for Muelle's reply about it, oldest first: Muelle
+// answers taps in turn, so a reply (progress lines and repaints aside) is the
+// oldest waiting tap's, and one card's reply never settles another card. A
+// ticket: { id (the card), state (what it says once the reply comes; null when
+// it said it at the tap), answered (doco took the tap), lost (the callback's
+// answer never came back), reply (Muelle's, when it came first) }.
+let expected = []
+
+function drop(ticket) {
+  expected = expected.filter((t) => t !== ticket)
 }
 
 /**
- * The card that showed «Aplicando…» since its tap says what happened. `by`:
+ * A tap's reply came (or never will): its card says what happened. `by`:
  * 'reply' (Muelle's reply about it), 'failed' (that reply says the write did
  * not apply), 'next' (doco took a later tap) or 'silence' (no reply came). An
  * answer lost on the way that no reply settles reads not applied, with its
  * buttons back: a tap again does nothing twice.
  */
-function settleOwed(by = 'reply') {
-  const owed = assistant.owed
-  if (!owed) return
-  assistant.owed = null
-  if (assistant.cards[owed.id] !== 'sending') return
-  if (by === 'failed') setCard(owed.id, 'notApplied')
-  else if (owed.lost && by !== 'reply') {
-    if (assistant.awaitingReceipt === owed.id) assistant.awaitingReceipt = null
-    setCard(owed.id, 'failed')
-  } else setCard(owed.id, owed.state)
+function settle(ticket, by = 'reply') {
+  drop(ticket)
+  if (!ticket.state || assistant.cards[ticket.id] !== 'sending') return
+  if (by === 'failed') setCard(ticket.id, 'notApplied')
+  else if (ticket.lost && by !== 'reply') {
+    if (assistant.awaitingReceipt === ticket.id)
+      assistant.awaitingReceipt = null
+    setCard(ticket.id, 'failed')
+  } else setCard(ticket.id, ticket.state)
 }
 
-// Muelle's replies no card on «Aplicando…» took (progress lines aside), and what
-// the last one said: a callback whose answer comes after the reply about it
-// settles at once.
-let replies = { free: 0, id: null, failed: false, linked: false }
+/** The tap's callback answered (or its answer was lost) after Muelle's reply about it came: the card says it now, and an approved write's reply is its receipt. */
+function settleEarly(ticket, approved) {
+  const reply = ticket.reply
+  settle(ticket, reply.failed ? 'failed' : 'reply')
+  if (!approved || reply.failed) return
+  patchMessage(reply.id, { receiptOf: ticket.id })
+  if (!reply.linked) assistant.awaitingReceipt = ticket.id
+}
 
-function statusOf(error) {
-  return Number(
-    error?.status || error?.httpStatus || error?.response?.status || 0,
+/** What a reply says about the tap it answers: the message, whether the write did not apply, whether it names the saved record. */
+function replyOf(message, payload = {}) {
+  return {
+    id: message.id,
+    failed: payload.receipt === 'failed',
+    linked: Boolean(firstRecordLink(message.text)),
+  }
+}
+
+/** Muelle's reply about `ticket` came: its card settles now, or when its callback answers. */
+function pay(ticket, reply) {
+  if (ticket.answered) return settle(ticket, reply.failed ? 'failed' : 'reply')
+  drop(ticket)
+  ticket.reply = reply
+}
+
+/** Which waiting tap a reply is about: { ticket } for the oldest one's, { receipt } for an approved card's receipt that came after its first reply, {} for none. */
+function replyAbout(incoming, payload) {
+  const waiting = assistant.awaitingReceipt
+  if (
+    waiting &&
+    !expected.some((t) => t.id === waiting) &&
+    (payload.receipt === 'failed' || firstRecordLink(incoming.text))
   )
+    return { receipt: waiting }
+  return expected.length ? { ticket: expected[0] } : {}
 }
 
 /** A choice under a reply: the message closes at once with the option as its state (doco closes it too and tells every screen showing it); a refusal opens it again. */
@@ -662,47 +688,48 @@ export function tap(data, cardId = null, mid = null) {
   if (cardId) setCard(cardId, now ? answer : 'sending')
   assistant.error = ''
   return writes.enqueue(async () => {
-    const seen = replies.free
+    const ticket = cardId ? { id: cardId, state: owed ? answer : null } : null
+    if (ticket) expected.push(ticket)
+    let lost = false
     try {
       await call(`${ASSISTANT_API}.callback`, mid ? { data, mid } : { data })
     } catch (error) {
-      if (!owed || statusOf(error)) {
+      if (!owed || httpStatus(error)) {
+        if (ticket) drop(ticket)
         if (cardId) setCard(cardId, 'failed')
         assistant.error = errorText(error)
         return false
       }
       // no answer came back: doco may have the tap, so the card keeps
       // «Aplicando…» until Muelle's reply, and a silence reads not applied
-      owe(cardId, answer, true)
-      if (approved) assistant.awaitingReceipt = cardId
-      assistant.thinking = true
-      armWatchdog()
-      return null
+      lost = true
+      ticket.lost = true
     }
-    if (replies.free > seen) {
+    if (ticket?.reply) {
       // Muelle's reply came before this answer did: nothing left to wait for
-      if (owed) {
-        settleOwed('next')
-        setCard(cardId, replies.failed ? 'notApplied' : answer)
-      }
-      if (cardId && approved && !replies.failed) {
-        patchMessage(replies.id, { receiptOf: cardId })
-        if (!replies.linked) assistant.awaitingReceipt = cardId
-      }
+      settleEarly(ticket, approved)
       return true
     }
-    if (owed) owe(cardId, answer)
+    if (ticket) {
+      ticket.answered = true
+      // doco took this tap: an earlier one whose answer was lost and still has
+      // no reply gets its buttons back
+      const at = expected.indexOf(ticket)
+      if (!lost && at > 0)
+        for (const before of expected.slice(0, at))
+          if (before.lost) settle(before, 'next')
+    }
     if (cardId && approved) assistant.awaitingReceipt = cardId
     assistant.thinking = true
     armWatchdog()
-    return true
+    return lost ? null : true
   })
 }
 
 // No answer came back, or doco fell over: the same answer can go once more, and
 // doco answers a resent one with what the first one did. A 4xx is its reasoned «no».
 function answerLost(error) {
-  const status = statusOf(error)
+  const status = httpStatus(error)
   return !(status >= 400 && status < 500)
 }
 
@@ -798,8 +825,13 @@ export function onMessage(payload) {
     if (index >= 0) patchMessage(assistant.messages[index].id, incoming)
     return
   }
-  if (!isProgress(incoming) && canvas.pending.length)
-    incoming.canvas = takePendingCanvas()
+  // a repaint of a message already said (a card whose other proposals are
+  // still open) is no reply; a progress line that becomes the answer is
+  const reply =
+    !isProgress(incoming) &&
+    (index < 0 || isProgress(assistant.messages[index]))
+  const about = reply ? replyAbout(incoming, payload) : {}
+  if (reply && canvas.pending.length) incoming.canvas = takePendingCanvas()
   if (index >= 0) {
     const next = assistant.messages.slice()
     next[index] = {
@@ -811,9 +843,11 @@ export function onMessage(payload) {
   } else {
     // The receipt is the reply that names the saved record; the agent's own
     // words may land first («Quedó ligado…»), so the card keeps waiting for
-    // the line with the link (SHELL-S2c walk, 305px).
-    if (assistant.awaitingReceipt && !isProgress(incoming)) {
-      incoming.receiptOf = assistant.awaitingReceipt
+    // the line with the link (SHELL-S2c walk, 305px). Another card's reply
+    // is not its receipt.
+    const waiting = assistant.awaitingReceipt
+    if (waiting && reply && (about.ticket?.id || waiting) === waiting) {
+      incoming.receiptOf = waiting
       if (payload.receipt === 'failed') {
         // doco books/action_cards.receipt_markup: the approved write did not
         // apply, so the card must not read «Hecho»
@@ -830,20 +864,13 @@ export function onMessage(payload) {
   if (isProgress(incoming)) {
     assistant.progress = incoming.text
     assistant.thinking = true
-  } else {
-    // the reply about a card that showed «Aplicando…» since its tap; with none
-    // waiting, it may be about a tap whose callback has not answered yet
-    if (assistant.owed)
-      settleOwed(payload.receipt === 'failed' ? 'failed' : 'reply')
-    else
-      replies = {
-        free: replies.free + 1,
-        id: incoming.id,
-        failed: payload.receipt === 'failed',
-        linked: Boolean(firstRecordLink(incoming.text)),
-      }
+  } else if (reply) {
+    // the oldest waiting tap's reply; one whose callback has not answered yet
+    // settles when it does
+    if (about.ticket) pay(about.ticket, replyOf(incoming, payload))
     assistant.progress = ''
-    assistant.thinking = false
+    // still thinking while a tap doco took waits for its reply
+    assistant.thinking = expected.some((t) => t.answered)
     assistant.error = ''
   }
   armWatchdog()
@@ -978,11 +1005,10 @@ export function _resetAssistant() {
     cards: {},
     decisions: {},
     awaitingReceipt: null,
-    owed: null,
     loaded: false,
   })
   writes = useTapWrites()
-  replies = { free: 0, id: null, failed: false, linked: false }
+  expected = []
   _resetAssistantDoor()
   _resetActivity()
   healed.clear()

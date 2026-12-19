@@ -1216,6 +1216,120 @@ describe('assistant', () => {
       vi.useRealTimers()
     })
 
+    it("replies go to taps in order: one card's reply never settles another", async () => {
+      await openAssistant()
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      const held = []
+      mocks.call.mockImplementation((method, args) =>
+        method === `${API}.callback`
+          ? new Promise((resolve) => held.push(() => resolve({ ok: true })))
+          : answer(method, args),
+      )
+      onMessage({
+        chat_id: staff.chat_id,
+        mid: 'card-5',
+        text: 'Dos propuestas',
+        buttons: [
+          [
+            { text: 'Sí', callback_data: 'agr:RUN-5:p1:a' },
+            { text: 'Sí', callback_data: 'agr:RUN-5:p2:a' },
+          ],
+        ],
+      })
+      // «Mañana» answers at the tap; «Sí» on another card waits for its own reply
+      const later = tap('rda:m:M9', 'rda:t:M9')
+      await vi.waitFor(() => expect(held).toHaveLength(1))
+      held.shift()()
+      expect(await later).toBe(true)
+      const approved = tap('agr:RUN-5:p1:a', 'agr:RUN-5:p1:a')
+      await vi.waitFor(() => expect(held).toHaveLength(1))
+      // the first card's «Anotado» lands while the approval is on its way
+      onMessage({
+        chat_id: staff.chat_id,
+        mid: 's1',
+        text: '⏰ Te lo vuelvo a decir mañana a las 09:00: «Fundas».',
+      })
+      held.shift()()
+      expect(await approved).toBe(true)
+      expect(assistant.cards['agr:RUN-5:p1:a']).toBe('sending')
+      expect(
+        assistant.messages.find((m) => m.mid === 's1').receiptOf,
+      ).toBeUndefined()
+      expect(assistant.thinking).toBe(true)
+      // a card repainted with its other proposals open is not the reply
+      onMessage({
+        chat_id: staff.chat_id,
+        mid: 'card-5',
+        edit: true,
+        text: 'Una propuesta',
+        buttons: [[{ text: 'Sí', callback_data: 'agr:RUN-5:p2:a' }]],
+      })
+      expect(assistant.cards['agr:RUN-5:p1:a']).toBe('sending')
+      // its own receipt settles it
+      onMessage({
+        chat_id: staff.chat_id,
+        mid: 's2',
+        text: '✅ Listo: [Seguimiento SEG-0010](/app/crm-task/SEG-0010)',
+      })
+      expect(assistant.cards['agr:RUN-5:p1:a']).toBe('confirmed')
+      expect(assistant.messages.find((m) => m.mid === 's2').receiptOf).toBe(
+        'agr:RUN-5:p1:a',
+      )
+      expect(assistant.thinking).toBe(false)
+
+      // two approvals in a row: each waits for its own receipt
+      const one = tap('act:c201', 'act:c201')
+      await vi.waitFor(() => expect(held).toHaveLength(1))
+      held.shift()()
+      await one
+      const two = tap('act:c202', 'act:c202')
+      await vi.waitFor(() => expect(held).toHaveLength(1))
+      held.shift()()
+      await two
+      expect(assistant.cards['act:c201']).toBe('sending')
+      expect(assistant.cards['act:c202']).toBe('sending')
+      onMessage({
+        chat_id: staff.chat_id,
+        mid: 's3',
+        text: '✅ Gasto registrado: [ACC-PAY-1](/app/payment-entry/ACC-PAY-1)',
+      })
+      expect(assistant.cards['act:c201']).toBe('confirmed')
+      expect(assistant.cards['act:c202']).toBe('sending')
+      expect(assistant.thinking).toBe(true)
+      onMessage({
+        chat_id: staff.chat_id,
+        mid: 's4',
+        text: '⚠ No se aplicó: falta la cuenta.',
+        receipt: 'failed',
+      })
+      expect(assistant.cards['act:c202']).toBe('notApplied')
+      vi.useRealTimers()
+    })
+
+    it('a reply that comes before a lost answer settles the card', async () => {
+      await openAssistant()
+      let lose
+      mocks.call.mockImplementation((method, args) =>
+        method === `${API}.callback`
+          ? new Promise((resolve, reject) => (lose = reject))
+          : answer(method, args),
+      )
+      const approved = tap('agr:RUN-6:p1:a', 'agr:RUN-6:p1:a')
+      await vi.waitFor(() => expect(lose).toBeTypeOf('function'))
+      onMessage({
+        chat_id: staff.chat_id,
+        mid: 't1',
+        text: '✅ Listo: [Seguimiento SEG-0011](/app/crm-task/SEG-0011)',
+      })
+      lose(new Error('Failed to fetch'))
+      expect(await approved).toBe(true)
+      expect(assistant.cards['agr:RUN-6:p1:a']).toBe('confirmed')
+      expect(assistant.messages.find((m) => m.mid === 't1').receiptOf).toBe(
+        'agr:RUN-6:p1:a',
+      )
+      expect(assistant.thinking).toBe(false)
+    })
+
     it('a refused tap brings its buttons back with the reason', async () => {
       await openAssistant()
       let refuse

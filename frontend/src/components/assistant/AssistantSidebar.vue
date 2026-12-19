@@ -469,10 +469,11 @@ watch(
   () => sessions.busy,
   (busy, was) => was && !busy && loadConversations(),
 )
-// the live one gets its title from its first question
+// the live one gets its title from its first question; a quiet read keeps a
+// row moved at the tap and a refusal's reason under its row
 watch(
   () => assistant.thinking,
-  (thinking, was) => was && !thinking && loadConversations(),
+  (thinking, was) => was && !thinking && loadConversations({ quiet: true }),
 )
 // a refused row went back to its place: its reason under it, in view
 const refused = computed(() => refusedConversation())

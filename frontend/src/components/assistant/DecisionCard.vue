@@ -31,14 +31,14 @@
         @click="open = !open"
       >
         <span
-          class="break-words text-base text-ink-gray-9"
-          :class="open ? 'block' : 'line-clamp-2'"
+          class="block break-words text-base text-ink-gray-9"
           data-testid="decision-result"
         >
           {{ result.text }}
         </span>
+        <!-- the paper's line, unless the answer already quotes it -->
         <span
-          v-if="card.line?.text && card.line.text !== result.text"
+          v-if="card.line?.text && !quotes(result.text, card.line.text)"
           class="mt-0.5 block text-sm text-ink-gray-6"
           :class="open ? 'break-words' : 'truncate'"
         >
@@ -545,6 +545,9 @@ const CAPTURE_SEARCH = 'doco.docoutils.books.shell_capture.search'
 
 const pending = computed(() => isPending(props.card))
 const result = computed(() => resultOf(props.card))
+function quotes(text, line) {
+  return String(text).toLowerCase().includes(String(line).toLowerCase())
+}
 const progress = computed(() => progressText(props.card))
 const figures = computed(() => lineFigures(props.card))
 const serials = computed(() => serialsOf(props.card))

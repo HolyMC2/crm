@@ -224,16 +224,17 @@ watch(
 // The left column's counts and the panels' dot are live while the panels
 // are closed: what is open, the agenda and the Lienzo load here, and again
 // after each answer (it may have parked a capture, left an encargo or
-// written a file).
-function refresh() {
-  loadOpenWork()
-  loadAgenda()
+// written a file); that read is quiet, so a row moved at the tap and a
+// refusal's reason stay.
+function refresh(quiet = false) {
+  loadOpenWork({ quiet })
+  loadAgenda({ quiet })
   loadCanvas()
 }
-onMounted(refresh)
+onMounted(() => refresh())
 watch(
   () => assistant.thinking,
-  (thinking, was) => was && !thinking && refresh(),
+  (thinking, was) => was && !thinking && refresh(true),
 )
 
 // A new conversation: the greeting and the composer together, mid screen.

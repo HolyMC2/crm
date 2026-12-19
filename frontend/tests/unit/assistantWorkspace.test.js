@@ -641,6 +641,16 @@ describe('assistantWorkspace', () => {
           '[role="alert"]',
         ),
       ).toHaveLength(1)
+      // a bot turn ending reads the column quietly: the reason stays under its row
+      const reads = calls('conversations').length
+      assistant.thinking = true
+      await flush()
+      assistant.thinking = false
+      await flush()
+      expect(calls('conversations').length).toBe(reads + 1)
+      expect(
+        q('[data-conversation="C1"] [role="alert"]').textContent,
+      ).toContain('Ya tienes 10 conversaciones fijadas')
       app.unmount()
       restore()
     })

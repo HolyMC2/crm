@@ -49,3 +49,10 @@ export function errorText(error, fallback = '', separator = ' ') {
   if (isSentence(own) && !isRequest && !TRANSPORT.test(own)) return own
   return fallback
 }
+
+/** The HTTP status a failed call carries, 0 when no answer came back. */
+export function httpStatus(error) {
+  return Number(
+    error?.status || error?.httpStatus || error?.response?.status || 0,
+  )
+}

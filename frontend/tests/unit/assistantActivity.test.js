@@ -1709,6 +1709,10 @@ describe('decisionCards', () => {
       expect(line().textContent).toContain('Celular Prueba Z9 128GB Verde')
       const icon = () => line().closest('div').querySelector('[aria-hidden]')
       expect(icon().className).toContain('text-ink-gray-5')
+      // the paper's line under it, until doco's answer quotes it
+      expect(
+        el.querySelector('[data-testid="decision-result-body"]').textContent,
+      ).toContain('CELULAR PRUEBA Z9 256GB 8 RAM VERDE')
       expect(el.querySelector('[data-testid="decision-open"]')).toBeNull()
       await vi.waitFor(() => expect(reply).toBeTypeOf('function'))
       reply({
@@ -1718,7 +1722,8 @@ describe('decisionCards', () => {
         rows: [
           {
             n: 2,
-            summary: 'vinculé «CELULAR PRUEBA Z9» a IPN001',
+            summary:
+              'vinculé «CELULAR PRUEBA Z9 256GB 8 RAM VERDE» a «Celular Prueba Z9 128GB Verde»',
             action: 'link',
             doctype: 'Item',
             name: 'IPN001',
@@ -1726,18 +1731,20 @@ describe('decisionCards', () => {
         ],
       })
       await tick()
-      expect(line().textContent).toContain(
-        'Vinculé «CELULAR PRUEBA Z9» a IPN001',
-      )
       expect(icon().className).toContain('text-ink-green-7')
       expect(
         el.querySelector('[data-testid="decision-open"]').getAttribute('href'),
       ).toBe('/productos/IPN001')
-      // doco's longer line keeps the asked line's height: two lines, a tap opens it
-      expect(line().className).toContain('line-clamp-2')
-      el.querySelector('[data-testid="decision-result-body"]').click()
-      await nextTick()
-      expect(line().className).not.toContain('line-clamp-2')
+      // doco's whole line, the article it touched included; the paper's line
+      // it quotes is not said again under it
+      expect(line().textContent.trim()).toBe(
+        'Vinculé «CELULAR PRUEBA Z9 256GB 8 RAM VERDE» a «Celular Prueba Z9 128GB Verde»',
+      )
+      expect(line().className).not.toContain('line-clamp')
+      const body = el.querySelector('[data-testid="decision-result-body"]')
+      expect(
+        body.textContent.split('CELULAR PRUEBA Z9 256GB 8 RAM VERDE').length,
+      ).toBe(2)
     })
 
     it('a searched article without a name reads as the line asked about, never its code', async () => {

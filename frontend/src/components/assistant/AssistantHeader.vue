@@ -110,10 +110,11 @@ const closeKey = keyLabel('mod+j')
 
 // «Abierto» counts what the chat left open each time the sheet opens, and
 // again after each answer (it may have parked a capture or a proposal).
-// The agenda too: an answer may have left an encargo on it.
-function refreshWork() {
-  loadOpenWork()
-  loadAgenda()
+// The agenda too: an answer may have left an encargo on it. After an answer
+// the read is quiet: a row moved at the tap and a refusal's reason stay.
+function refreshWork(quiet = false) {
+  loadOpenWork({ quiet })
+  loadAgenda({ quiet })
 }
 watch(
   () => assistant.open,
@@ -122,7 +123,7 @@ watch(
 )
 watch(
   () => assistant.thinking,
-  (thinking, was) => was && !thinking && assistant.open && refreshWork(),
+  (thinking, was) => was && !thinking && assistant.open && refreshWork(true),
 )
 const due = computed(() => dueCount(agenda.items))
 // what waits behind the conversations button: the agenda due today, «Abierto»
