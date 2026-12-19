@@ -147,7 +147,10 @@ describe('salasSurface', () => {
         'for_record',
         { doctype: 'Repair Order', name: 'RO-1' },
       ])
-      root.querySelector('[data-testid="sala-door"]').click()
+      const door = root.querySelector('[data-testid="sala-door"]')
+      // a finger on it warms the room page (utils/recordPrefetch.js)
+      expect(door.getAttribute('data-record-href')).toBe('/crm/salas/nueva')
+      door.click()
       await wait()
       // the room has not answered yet: the page it waits on is already there
       expect(calls.map((c) => c[0])).toContain('open_for_record')
@@ -648,6 +651,34 @@ describe('salasSurface', () => {
       expect($('[data-testid="sala-input"]').value).toBe('Ya la pegué')
     })
 
+    it('sends a refused message’s file again as filed after «Editar», with no second upload', async () => {
+      uploadToRoom.mockResolvedValue({ name: 'F1' })
+      answers.post = refused(
+        417,
+        'ValidationError',
+        'Escribe menos de 2000 letras.',
+      )
+      await openRoom()
+      const picker = $('[data-testid="sala-file-input"]')
+      Object.defineProperty(picker, 'files', {
+        configurable: true,
+        value: [new File(['a'], 'nota.pdf', { type: 'application/pdf' })],
+      })
+      picker.dispatchEvent(new Event('change'))
+      await nextTick()
+      await write('Mira')
+      await vi.waitFor(() =>
+        expect($('[data-testid="sala-not-sent-action"]')).toBeTruthy(),
+      )
+      $('[data-testid="sala-not-sent-action"]').click()
+      await nextTick()
+      answers.post = (args) => saved(args, 'M14')
+      await write('Mira')
+      await vi.waitFor(() => expect($('[data-message="M14"]')).toBeTruthy())
+      expect(uploadToRoom).toHaveBeenCalledTimes(1)
+      expect(posts().map((p) => JSON.parse(p.files))).toEqual([['F1'], ['F1']])
+    })
+
     describe('a card for me', () => {
       const card = {
         name: 'C1',
@@ -722,8 +753,9 @@ describe('salasSurface', () => {
         )
         expect(buttons()).toEqual(['Voy', 'Hecho'])
         expect($('[data-testid="sala-card-answer"]')).toBeNull()
+        // the whole card comes into view, its foot under the reason
         expect(scrollWithin).toHaveBeenCalledWith(
-          $('[data-message="C1"] [data-testid="sala-card-error"]'),
+          $('[data-message="C1"] [data-testid="sala-card"]'),
           { block: 'nearest' },
         )
       })
@@ -880,11 +912,14 @@ describe('salasSurface', () => {
           expect(router.currentRoute.value.path).toBe('/salas/SALA-1'),
         )
         expect(calls.filter((c) => c[0] === 'open_for_record')).toHaveLength(1)
-        // the bar reads the record until the room's own title comes
+        // the bar reads the record and its kind until the room's own come
         expect(root.textContent).toContain('iPhone 14 de Ana')
+        expect(root.textContent).toContain('Reparación')
         read.resolve(roomRead())
         await vi.waitFor(() => expect($('[data-message="M0"]')).toBeTruthy())
         expect(root.textContent).not.toContain('iPhone 14 de Ana')
+        expect(root.textContent).not.toContain('Reparación')
+        expect(root.textContent).toContain('Orden')
       } finally {
         openForRecord.mockImplementation((doctype, name) =>
           salasApi('open_for_record', { doctype, name }),

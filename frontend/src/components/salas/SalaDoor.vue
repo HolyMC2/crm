@@ -14,7 +14,7 @@
     :aria-busy="going ? 'true' : undefined"
     data-reach="sala"
     data-testid="sala-door"
-    @pointerdown="warm"
+    :data-record-href="`/crm/salas/${NEW_ROOM}`"
     @click="open()"
   >
     <span
@@ -96,16 +96,9 @@ function go(room, query = {}) {
       path: `/salas/${encodeURIComponent(room)}`,
       query: { ...query, de: route.fullPath },
       // the room page's bar reads the record until the room's own title comes
-      state: { titulo: record?.title?.() || '' },
+      state: { titulo: record?.title?.() || '', tipo: doctype.value },
     })
     .finally(() => (going.value = false))
-}
-
-// A press starts loading the room page, so the tap lands on it.
-function warm() {
-  const page = router.resolve(`/salas/${NEW_ROOM}`).matched.at(-1)
-  const load = page?.components?.default
-  if (typeof load === 'function') Promise.resolve(load()).catch(() => {})
 }
 
 function open() {

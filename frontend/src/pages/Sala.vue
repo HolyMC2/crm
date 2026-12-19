@@ -12,7 +12,7 @@
       :back="backTo"
       back-label="Salas"
       :title="title"
-      :context="room?.record?.kind || ''"
+      :context="kind"
       :stack="false"
     >
       <template #actions>
@@ -68,9 +68,7 @@
         <span class="lucide-arrow-left size-5" aria-hidden="true" />
       </RouterLink>
       <span class="flex min-w-0 flex-1 flex-col">
-        <span v-if="room?.record?.kind" class="text-sm text-ink-gray-6">{{
-          room.record.kind
-        }}</span>
+        <span v-if="kind" class="text-sm text-ink-gray-6">{{ kind }}</span>
         <h1 class="title-face truncate text-2xl font-semibold text-ink-gray-9">
           {{ title }}
         </h1>
@@ -268,6 +266,7 @@ import { onSalaEvent, refreshSalas, startSalasLive } from '@/salas/live'
 import { firstUnread, threadRows } from '@/salas/text'
 import { dayLabel } from '@/salas/when'
 import { useSalaWrites } from '@/salas/writes'
+import { kindLabel } from '@/utils/display'
 import { errorText } from '@/utils/errorText'
 import { scrollWithin } from '@/utils/scrollWithin'
 
@@ -295,8 +294,9 @@ const membersWanted = ref(false)
 const viewer = reactive({ open: false, index: 0, items: [] })
 const scroller = ref(null)
 const composer = ref(null)
-// The record's title its door sent, for the bar until the room's own arrives.
+// The record's title and kind its door sent, for the bar until the room's own arrive.
 const arriving = ref('')
+const arrivingKind = ref('')
 
 watch(membersOpen, (open) => {
   if (open) membersWanted.value = true
@@ -326,6 +326,9 @@ const archived = computed(
   () => !!room.value && room.value.status !== 'Open' && !writes.reopening(),
 )
 const title = computed(() => room.value?.title || arriving.value || 'Sala')
+const kind = computed(
+  () => (room.value ? room.value.record?.kind : arrivingKind.value) || '',
+)
 // Everyone in the room, the people from outside too.
 const people = computed(
   () => (room.value?.members.length || 0) + (room.value?.outside?.length || 0),
@@ -392,7 +395,9 @@ function markRead() {
 
 let seq = 0
 async function load() {
-  arriving.value = String(window.history.state?.titulo || '')
+  const sent = window.history.state || {}
+  arriving.value = String(sent.titulo || '')
+  arrivingKind.value = kindLabel(String(sent.tipo || route.query.tipo || ''))
   if (name.value === NEW_ROOM) return start()
   const mine = ++seq
   loading.value = true
@@ -438,7 +443,7 @@ async function start() {
     router.replace({
       path: `/salas/${encodeURIComponent(out.room)}`,
       query: route.query.de ? { de: route.query.de } : {},
-      state: { titulo: arriving.value },
+      state: { titulo: arriving.value, tipo: doctype },
     })
   } catch (error) {
     if (mine !== seq) return
@@ -533,7 +538,12 @@ function reveal(key, testid) {
     ...(scroller.value?.querySelectorAll('[data-message]') || []),
   ].find((el) => el.dataset.message === key)
   const why = row?.querySelector(`[data-testid="${testid}"]`)
-  if (why) scrollWithin(why, { block: 'nearest' })
+  if (!why) return
+  // A card's reason sits inside it: the whole card shows, its foot under the
+  // reason, unless the card is taller than the thread.
+  const card = why.closest('[data-testid="sala-card"]')
+  const fits = card && card.offsetHeight <= (scroller.value?.clientHeight || 0)
+  scrollWithin(fits ? card : why, { block: 'nearest' })
 }
 
 // «Editar» on a refused message: its words and files go back to the box.

@@ -233,11 +233,11 @@ export function useSalaWrites({ room, header, messages, merge, readAgain }) {
   function edit(message) {
     if (message.state !== 'failed') return null
     outbox.value = outbox.value.filter((m) => m !== message)
-    for (const item of message.draft.files || []) {
-      // the box shows it again; a file the server refused uploads again
+    // The box shows the files again. One already filed in the room goes with
+    // the next «Mandar» as it is; one whose upload was refused has no
+    // `uploaded` and uploads again.
+    for (const item of message.draft.files || [])
       if (item.previewUrl) owned.delete(item.previewUrl)
-      item.uploaded = null
-    }
     return message.draft
   }
 
