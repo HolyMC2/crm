@@ -357,26 +357,18 @@
         <ul class="mt-2 divide-y divide-outline-gray-1">
           <li v-for="task in row.next" :key="task.doctype + task.name">
             <!-- A new one still saving opens nothing yet. -->
-            <div
-              v-if="task.pending"
-              class="flex min-h-11 items-center justify-between gap-3 py-2 text-base opacity-70"
-              data-next-pending
+            <component
+              :is="task.pending ? 'div' : 'RouterLink'"
+              :to="task.pending ? undefined : pendienteRoute(task, route.query)"
+              class="flex min-h-11 items-center justify-between gap-3 py-2 text-base"
+              :class="task.pending ? 'opacity-70' : 'hover:text-ink-gray-9'"
+              :data-next-pending="task.pending ? '' : undefined"
             >
               <span class="min-w-0 truncate">{{ task.description }}</span>
               <span class="shrink-0 text-sm text-ink-gray-6">{{
                 dueText(task, today)
               }}</span>
-            </div>
-            <RouterLink
-              v-else
-              :to="pendienteRoute(task, route.query)"
-              class="flex min-h-11 items-center justify-between gap-3 py-2 text-base hover:text-ink-gray-9"
-            >
-              <span class="min-w-0 truncate">{{ task.description }}</span>
-              <span class="shrink-0 text-sm text-ink-gray-6">{{
-                dueText(task, today)
-              }}</span>
-            </RouterLink>
+            </component>
           </li>
         </ul>
         <p v-if="!row.next.length" class="mt-1 text-sm text-ink-gray-6">
@@ -476,7 +468,11 @@
                 v-if="file.failed"
                 role="alert"
                 class="block text-xs text-ink-red-7"
-                >{{ __('Not uploaded: {0}', [file.failed]) }}</span
+                >{{
+                  file.lost
+                    ? file.failed
+                    : __('Not uploaded: {0}', [file.failed])
+                }}</span
               >
               <span v-else class="block text-xs text-ink-gray-6">{{
                 __('Uploading…')
@@ -1051,6 +1047,8 @@ function upload(event) {
     failed: '',
     lost: false,
     target: { doctype: row.value.doctype, name: String(row.value.name) },
+    // The files already there: a read after a lost answer tells this one apart.
+    before: new Set((row.value.files || []).map((item) => item.name)),
   })
   uploads.value = [...uploads.value, entry]
   sendFile(entry)
@@ -1078,30 +1076,57 @@ async function sendFile(entry) {
     const data = await response.json().catch(() => ({}))
     if (!response.ok) throw callError('upload_file', response.status, data)
     const saved = data?.message || {}
-    dropUpload(entry)
-    if (!showing(entry.target) || !showing(row.value)) return
-    row.value = {
-      ...row.value,
-      files: [
-        ...(row.value.files || []),
-        {
-          name: saved.name || entry.key,
-          file_name: saved.file_name || entry.file_name,
-          url: saved.file_url || entry.preview,
-          is_image: entry.is_image,
-          preview: entry.preview,
-          uploaded: true,
-        },
-      ],
-    }
-    toast.success(__('File attached'))
+    filed(entry, {
+      name: saved.name,
+      file_name: saved.file_name,
+      url: saved.file_url,
+    })
   } catch (error) {
     const reason = pendienteError(error)
     // A reasoned «no» (too big, not allowed) meets the same file again.
-    entry.lost = answerLost(error, reason.kind)
-    entry.failed =
-      errorText(error) ||
-      (reason.kind === 'network' ? reason.title : __('Try again.'))
+    const lost = answerLost(error, reason.kind)
+    // A lost answer may hide a file the server kept: one read says which.
+    if (lost && (await keptMeanwhile(entry))) return
+    entry.lost = lost
+    // Lost: «Reintentar» says the rest; offline, the line says so.
+    entry.failed = !lost
+      ? errorText(error) || __('Try again.')
+      : reason.kind === 'network'
+        ? reason.title
+        : __('Not uploaded')
+  }
+}
+// The server's file takes the upload's place in «Archivos».
+function filed(entry, saved) {
+  dropUpload(entry)
+  if (!showing(entry.target) || !showing(row.value)) return
+  row.value = {
+    ...row.value,
+    files: [
+      ...(row.value.files || []),
+      {
+        name: saved.name || entry.key,
+        file_name: saved.file_name || entry.file_name,
+        url: saved.url || entry.preview,
+        is_image: entry.is_image,
+        preview: entry.preview,
+        uploaded: true,
+      },
+    ],
+  }
+  toast.success(__('File attached'))
+}
+async function keptMeanwhile(entry) {
+  const name = entry.file?.name || entry.file_name
+  try {
+    const fresh = await pendientesApi('item', { ...entry.target })
+    const kept = (fresh.files || []).find(
+      (item) => !entry.before.has(item.name) && item.file_name === name,
+    )
+    if (kept) filed(entry, kept)
+    return Boolean(kept)
+  } catch {
+    return false
   }
 }
 // A read that started before an upload's answer lacks its file: it stays.

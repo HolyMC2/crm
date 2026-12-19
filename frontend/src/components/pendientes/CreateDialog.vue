@@ -398,7 +398,6 @@
 import {
   computed,
   defineAsyncComponent,
-  inject,
   nextTick,
   reactive,
   ref,
@@ -420,15 +419,13 @@ import {
   reminderOptions,
   reminderText,
   repeatLabel,
+  rowKey,
   savesAsSalesTask,
   stateLabel,
+  tempRow,
 } from '@/composables/usePendientes'
 import { proyectoError, proyectosApi } from '@/composables/useProyectos'
-import {
-  PENDIENTE_ACTIONS,
-  sheetRefusal,
-  usePendienteActions,
-} from '@/composables/usePendienteActions'
+import { sheetActions, sheetRefusal } from '@/composables/usePendienteActions'
 import Icon from '@/components/Icon.vue'
 
 // The day's Agenda loads with the agenda helpers, apart from the sheet.
@@ -487,11 +484,8 @@ const open = ref(''),
   problem = ref(null),
   titleInput = ref(null)
 let receipt = null
-// The page's actions show the save at once and queue its write; opened
-// anywhere else, the sheet keeps a queue of its own.
-const actions =
-  inject(PENDIENTE_ACTIONS, null) ||
-  usePendienteActions({ locate: () => null, replace: () => () => {} })
+// The page's actions show the save at once and queue its write.
+const actions = sheetActions()
 // saved once: a second tap while the sheet slides away saves nothing more
 let sent = false
 // a refused save opens the sheet again as typed, with the reason
@@ -880,40 +874,56 @@ function save() {
     }
     sent = true
     const row = props.row
+    const key = rowKey(row)
+    const patch = rowPatch(values)
     receipt = stableRequest(receipt, { name: row.name, values })
     const ticket = receipt
     emit('update:modelValue', false)
-    actions
-      .edit(row, values, rowPatch(values), {
-        ticket,
-        refused: refusedSave(ticket, typed),
-      })
-      .then((answer) => {
+    const send = () =>
+      actions.edit(row, values, patch, { ticket, refused }).then((answer) => {
         if (!answer) return
         if (receipt === ticket) receipt = null
         emit('saved', answer.row)
       })
+    const refused = refusedSave(ticket, typed, {
+      holds: () => editing.value && rowKey(props.row) === key,
+      retry: () => send(),
+    })
+    send()
     return
   }
   sent = true
   const args = createArgs()
+  const shown = newRow(args)
+  const where = fixedReference.value?.reference_name || ''
   receipt = stableRequest(receipt, args)
   const ticket = receipt
-  const temp = newRow(args)
   Object.assign(form, blank())
   initial = blank()
   emit('update:modelValue', false)
-  actions
-    .create(args, temp, { ticket, refused: refusedSave(ticket, typed) })
-    .then((answer) => {
-      if (!answer) return
-      if (receipt === ticket) receipt = null
-      emit('created', answer.row)
-    })
+  const today = props.today
+  const send = () =>
+    actions
+      .create(args, tempRow(shown, today), { ticket, refused })
+      .then((answer) => {
+        if (!answer) return
+        if (receipt === ticket) receipt = null
+        emit('created', answer.row)
+      })
+  // A new draft begun since, or the sheet on another record: the toast says it.
+  const refused = refusedSave(ticket, typed, {
+    holds: () =>
+      !editing.value &&
+      !form.title.trim() &&
+      (fixedReference.value?.reference_name || '') === where,
+    retry: () => send(),
+  })
+  send()
 }
 
-// A refusal opens the sheet again on what was typed, with the reason.
-function refusedSave(ticket, typed) {
+// A refusal opens the sheet again on what was typed, with the reason; the
+// sheet on another pendiente by then, a toast says it.
+function refusedSave(ticket, typed, { holds, retry }) {
   return refusal.refused({
     forget: () => {
       if (receipt === ticket) receipt = null
@@ -924,6 +934,8 @@ function refusedSave(ticket, typed) {
       open.value = ''
       problem.value = reason
     },
+    holds,
+    retry,
   })
 }
 
@@ -970,20 +982,15 @@ function rowPatch(values) {
 }
 
 // The new pendiente on the page while it saves (the list's own shape).
-let tempId = 0
 function newRow(args) {
   const others = Boolean(args.assigned_to)
-  const row = {
+  return {
     doctype: savesAsSalesTask(args) ? 'CRM Task' : 'ToDo',
-    name: `nuevo-hoja-${++tempId}`,
     description: args.description,
     date: args.date || null,
     time: args.date && args.time ? args.time : null,
     priority: args.priority,
     repeat: args.repeat || null,
-    status: 'Open',
-    state: 'open',
-    cancelled: false,
     mine: !others,
     assigned_to: args.assigned_to || me.value,
     assigned_to_name: others ? form.assigned_name : boot.value?.full_name,
@@ -995,9 +1002,6 @@ function newRow(args) {
     project_name: args.project ? form.project_name : null,
     start: args.start || null,
     ...notesView(args.notes),
-    pending: true,
   }
-  row.group = groupOf(row, props.today)
-  return row
 }
 </script>

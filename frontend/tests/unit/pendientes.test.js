@@ -1460,6 +1460,29 @@ describe('pendientesFollow', () => {
       expect(calls('update')[1][1]).toEqual(calls('update')[0][1])
     })
 
+    it('a refused edit with the sheet on another pendiente by then says it in a toast, and Retry edits the saved one', async () => {
+      mountPage()
+      await pickHigh()
+      submit()
+      await vi.waitFor(() => expect(writes).toHaveLength(1))
+      const first = { ...calls('update')[0][1] }
+      page.row = { ...ROW, name: '12', description: 'Pagar la luz' }
+      page.open = true
+      await flush()
+      page.open = false
+      await nextTick()
+      state.toast.error.mockReset()
+      writes[0].reject(new TypeError('Failed to fetch'))
+      await vi.waitFor(() => expect(state.toast.error).toHaveBeenCalled())
+      await nextTick()
+      expect(page.open).toBe(false)
+      const { action } = state.toast.error.mock.calls.at(-1)[1]
+      expect(action.label).toBe('Retry')
+      action.onClick()
+      await vi.waitFor(() => expect(calls('update')).toHaveLength(2))
+      expect(calls('update')[1][1]).toEqual(first)
+    })
+
     it('a new pendiente is on the page at the tap, still saving, and the server’s row takes its place', async () => {
       mountPage({ create: true })
       await flush()
@@ -1837,6 +1860,7 @@ describe('completeDialog', () => {
           usePendienteActions({
             locate: (at) => (key(page.row) === at ? page.row : null),
             replace: (at, patch) => {
+              if (key(page.row) !== at) return () => {}
               const kept = Object.fromEntries(
                 Object.keys(patch).map((field) => [field, page.row[field]]),
               )
@@ -1909,8 +1933,9 @@ describe('completeDialog', () => {
         created: { doctype: 'ToDo', name: 'TD-2' },
       })
       await vi.waitFor(() => expect(page.done).toHaveLength(1))
+      // Its real name, still greyed until the read brings its version.
       expect(page.list).toEqual([
-        expect.objectContaining({ name: 'TD-2', pending: false }),
+        expect.objectContaining({ name: 'TD-2', pending: true }),
       ])
     })
 
@@ -1936,6 +1961,42 @@ describe('completeDialog', () => {
       expect(el.querySelector('[role="alert"]').textContent).toContain(
         'Este pendiente ya está cerrado.',
       )
+    })
+
+    it('a refusal after another row’s dialog opened and closed comes as a toast aimed at the saved row', async () => {
+      mountPage()
+      await fillAndSave()
+      await vi.waitFor(() => expect(writes).toHaveLength(1))
+      const first = { ...state.api.mock.calls[0][1] }
+      // Another row's dialog, opened and cancelled while the answer is out.
+      page.row = { ...ROW, name: 'TD-5', description: 'Pagar la luz' }
+      page.open = true
+      await nextTick()
+      page.open = false
+      await nextTick()
+      state.toast.error.mockReset()
+      writes[0].reject(new TypeError('Failed to fetch'))
+      await vi.waitFor(() => expect(state.toast.error).toHaveBeenCalled())
+      await nextTick()
+      // The sheet stays shut: TD-5's words are not TD-1's.
+      expect(page.open).toBe(false)
+      expect(page.list).toEqual([])
+      const [text, options] = state.toast.error.mock.calls.at(-1)
+      expect(text).toBeTruthy()
+      expect(options.action.label).toBe('Retry')
+      // «Reintentar» sends TD-1's same request; TD-5 is never written.
+      options.action.onClick()
+      await vi.waitFor(() => expect(writes).toHaveLength(2))
+      expect(state.api.mock.calls[1]).toEqual(['complete', first])
+      expect(page.list).toEqual([
+        expect.objectContaining({
+          description: 'Mandar la factura',
+          pending: true,
+        }),
+      ])
+      expect(
+        state.api.mock.calls.filter(([, args]) => args.name === 'TD-5'),
+      ).toEqual([])
     })
   })
 })

@@ -659,6 +659,7 @@ import {
   segmentLabel,
   selectionKey,
   serverSegment,
+  tempRow,
   toQuery,
   viewCounts,
   viewGroups,
@@ -1395,23 +1396,20 @@ function placeNew(temp) {
   }
 }
 // The quick line becomes a row at once; a refusal gives the words back.
-let tempId = 0
 async function quickAdd({ values, parsed }) {
   const others = Boolean(values.assigned_to)
-  const temp = {
-    doctype: 'ToDo',
-    name: `nuevo-${++tempId}`,
-    description: values.description,
-    date: values.date || null,
-    time: values.date && values.time ? values.time : null,
-    priority: values.priority,
-    repeat: values.repeat || null,
-    status: 'Open',
-    mine: !others,
-    steps: [],
-    pending: true,
-  }
-  temp.group = groupOf(temp, today.value)
+  const temp = tempRow(
+    {
+      doctype: 'ToDo',
+      description: values.description,
+      date: values.date || null,
+      time: values.date && values.time ? values.time : null,
+      priority: values.priority,
+      repeat: values.repeat || null,
+      mine: !others,
+    },
+    today.value,
+  )
   const swap = placeNew(temp)
   lastTap = Date.now()
   await actions.writes.run(() => addRow({ values, parsed, swap, others }))

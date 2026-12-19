@@ -610,11 +610,16 @@ describe('pendientesChains', () => {
         tile().querySelector('button[aria-label="Remove"]').click()
         await flush()
         expect(tile()).toBeNull()
-        // Picked again, its answer is lost on the way: «Reintentar» sends it again.
+        // Picked again, its answer is lost on the way: one read finds no
+        // such file, and «Reintentar» sends it again.
         input.dispatchEvent(new Event('change'))
         await vi.waitFor(() => expect(uploads).toHaveLength(2))
         uploads[1].reject(new TypeError('Failed to fetch'))
         await flush()
+        expect(calls('item')).toHaveLength(2)
+        expect(tile().querySelector('[role="alert"]').textContent).toBe(
+          'Not uploaded',
+        )
         button(tile(), 'Retry').click()
         await vi.waitFor(() => expect(uploads).toHaveLength(3))
         expect(tile().textContent).toContain('Uploading…')
@@ -638,7 +643,54 @@ describe('pendientesChains', () => {
           '/private/files/mostrador.png',
         )
         // The answer files it: the record is not read again for one file.
-        expect(calls('item')).toHaveLength(1)
+        expect(calls('item')).toHaveLength(2)
+      } finally {
+        globalThis.fetch = real
+        URL.createObjectURL = created
+      }
+    })
+
+    it('a lost upload answer the server kept is filed from one read, with no Retry and no second copy', async () => {
+      const real = globalThis.fetch
+      const created = URL.createObjectURL
+      globalThis.fetch = vi.fn(async () => {
+        throw new TypeError('Failed to fetch')
+      })
+      URL.createObjectURL = vi.fn(() => 'blob:foto')
+      try {
+        await open({
+          files: [{ name: 'F-0', file_name: 'mostrador.png', url: '/f0' }],
+        })
+        // The read after the lost answer has the new file beside the old one.
+        state.api.mockImplementation((method) =>
+          method === 'item'
+            ? Promise.resolve(
+                todo({
+                  files: [
+                    { name: 'F-0', file_name: 'mostrador.png', url: '/f0' },
+                    { name: 'F-1', file_name: 'mostrador.png', url: '/f1' },
+                  ],
+                }),
+              )
+            : new Promise(() => {}),
+        )
+        const input = root.querySelector('input[type="file"]:not([capture])')
+        const photo = new File(['x'], 'mostrador.png', { type: 'image/png' })
+        Object.defineProperty(input, 'files', {
+          value: [photo],
+          configurable: true,
+        })
+        input.dispatchEvent(new Event('change'))
+        await vi.waitFor(() => expect(calls('item')).toHaveLength(2))
+        await flush()
+        expect(root.querySelector('[data-upload]')).toBeNull()
+        const links = [
+          ...root.querySelectorAll(
+            'section[aria-labelledby="pendiente-files"] a',
+          ),
+        ].map((link) => link.getAttribute('href'))
+        expect(links).toEqual(['/f0', '/f1'])
+        expect(globalThis.fetch).toHaveBeenCalledTimes(1)
       } finally {
         globalThis.fetch = real
         URL.createObjectURL = created

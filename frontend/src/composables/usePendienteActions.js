@@ -1,5 +1,6 @@
 import {
   getCurrentInstance,
+  inject,
   nextTick,
   onBeforeUnmount,
   provide,
@@ -57,9 +58,11 @@ export function pendienteToast(
  * gone, open on something else, or not opened again by its page, a toast says it.
  *   isOpen()  the sheet is open now      reopen()  asks the page to open it
  * `opening()` in the sheet's open watcher: true when a refusal brought it back.
- * `refused({ forget, restore })` for one save: `forget()` drops its request id
- * (kept after a lost answer, so the same words go as the same request);
- * `restore(reason)` puts the words and the reason back.
+ * `refused({ forget, restore, holds, retry })` for one save: `forget()` drops
+ * its request id (kept after a lost answer, so the same words go as the same
+ * request); `restore(reason)` puts the words and the reason back; `holds()`
+ * the sheet is still on the saved row (on another one now: only the toast);
+ * `retry()` sends the same words again from the toast after a lost answer.
  */
 export function sheetRefusal({ isOpen, reopen }) {
   let reopening = false
@@ -70,11 +73,11 @@ export function sheetRefusal({ isOpen, reopen }) {
     reopening = false
     return back
   }
-  function refused({ forget, restore }) {
+  function refused({ forget, restore, holds = () => true, retry = null }) {
     return (reason, error) => {
       if (!(error && answerLost(error, reason.kind))) forget()
-      const say = () => pendienteToast(error, { reason })
-      if (gone || isOpen()) return say()
+      const say = () => pendienteToast(error, { reason, retry })
+      if (gone || isOpen() || !holds()) return say()
       restore(reason)
       reopening = true
       reopen()
@@ -97,6 +100,14 @@ const reducedMotion = () =>
 
 /** The page's actions, for the sheets it opens (CreateDialog, CompleteDialog). */
 export const PENDIENTE_ACTIONS = Symbol('pendiente actions')
+
+/** A sheet's actions: its page's, or, opened anywhere else, a queue of its own. */
+export function sheetActions() {
+  return (
+    inject(PENDIENTE_ACTIONS, null) ||
+    usePendienteActions({ locate: () => null, replace: () => () => {} })
+  )
+}
 
 /**
  * One pendiente's actions for every screen that lists them (Pendientes, Proyecto,
@@ -350,13 +361,10 @@ export function usePendienteActions({
       }
     }
     return send(row, 'complete', args, show, options).then((answer) => {
-      // The new one's name; the read after the run brings the rest of it.
+      // The new one's name, still greyed: the read after the run brings the
+      // rest of it, its version included.
       if (answer && swap)
-        swap(
-          answer.created
-            ? { ...next, ...answer.created, pending: false }
-            : null,
-        )
+        swap(answer.created ? { ...next, ...answer.created } : null)
       return answer
     })
   }

@@ -79,21 +79,18 @@
   </Dialog>
 </template>
 <script setup>
-import { inject, nextTick, reactive, ref, watch } from 'vue'
+import { nextTick, reactive, ref, watch } from 'vue'
 import { Button, Dialog, FormControl } from 'frappe-ui'
 import DateField from '@/components/ui/DateField.vue'
 import { stableRequest } from '@/utils/contactos'
 import {
   datePresets,
-  groupOf,
   priorityLabel,
+  rowKey,
   savesAsSalesTask,
+  tempRow,
 } from '@/composables/usePendientes'
-import {
-  PENDIENTE_ACTIONS,
-  sheetRefusal,
-  usePendienteActions,
-} from '@/composables/usePendienteActions'
+import { sheetActions, sheetRefusal } from '@/composables/usePendienteActions'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -112,11 +109,8 @@ const priorityOptions = ['High', 'Medium', 'Low'].map((value) => ({
   value,
 }))
 let receipt = null
-// The page's actions mark the row done at the tap and queue the write; opened
-// anywhere else, the dialog keeps a queue of its own.
-const actions =
-  inject(PENDIENTE_ACTIONS, null) ||
-  usePendienteActions({ locate: () => null, replace: () => () => {} })
+// The page's actions mark the row done at the tap and queue the write.
+const actions = sheetActions()
 // saved once: a second tap while the dialog leaves saves nothing more
 let sent = false
 // a refused save opens the dialog again as typed, with the reason
@@ -155,11 +149,18 @@ watch(scheduleNext, async (value) => {
 })
 // The row is done at the tap (and its next one in place) and the dialog
 // closes; the write queues behind the page's other taps. The same words keep
-// their request id, so a lost answer never schedules a second follow-up.
+// their request id, so a lost answer never schedules a second follow-up. A
+// refusal opens the dialog again on them, unless it is on another row by then.
 function save() {
   const row = props.row
   if (!row || sent) return
   if (scheduleNext.value && !next.description.trim()) return
+  const typed = {
+    result: result.value,
+    scheduleNext: scheduleNext.value,
+    next: { ...next },
+  }
+  const key = rowKey(row)
   const args = {
     result: result.value.trim(),
     next_task: scheduleNext.value
@@ -179,45 +180,54 @@ function save() {
   sent = true
   problem.value = null
   emit('update:modelValue', false)
-  actions
-    .finish(row, args, args.next_task && nextRow(row, args.next_task), {
-      ticket,
-      refused: refusal.refused({
-        forget: () => {
-          if (receipt === ticket) receipt = null
-        },
-        restore: (reason) => (problem.value = reason),
-      }),
-    })
-    .then((answer) => {
-      if (!answer) return
+  const today = props.today
+  const refused = refusal.refused({
+    forget: () => {
       if (receipt === ticket) receipt = null
-      emit('done', answer)
-    })
+    },
+    restore: (reason) => {
+      result.value = typed.result
+      scheduleNext.value = typed.scheduleNext
+      Object.assign(next, typed.next)
+      problem.value = reason
+    },
+    holds: () => rowKey(props.row) === key,
+    retry: () => send(),
+  })
+  const send = () =>
+    actions
+      .finish(
+        row,
+        args,
+        args.next_task && nextRow(row, args.next_task, today),
+        {
+          ticket,
+          refused,
+        },
+      )
+      .then((answer) => {
+        if (!answer) return
+        if (receipt === ticket) receipt = null
+        emit('done', answer)
+      })
+  send()
 }
 
 // The next pendiente on the page while it saves: on the same record, for me.
-let tempId = 0
-function nextRow(row, task) {
+function nextRow(row, task, today) {
   const crm = row.doctype === 'CRM Task' || savesAsSalesTask(row)
-  const temp = {
-    doctype: crm ? 'CRM Task' : 'ToDo',
-    name: `siguiente-${++tempId}`,
-    description: task.description,
-    date: task.date || null,
-    time: null,
-    priority: task.priority,
-    status: 'Open',
-    state: 'open',
-    cancelled: false,
-    mine: true,
-    reference_type: row.reference_type || null,
-    reference_name: row.reference_name || null,
-    reference_label: row.reference_label || null,
-    steps: [],
-    pending: true,
-  }
-  temp.group = groupOf(temp, props.today)
-  return temp
+  return tempRow(
+    {
+      doctype: crm ? 'CRM Task' : 'ToDo',
+      description: task.description,
+      date: task.date || null,
+      time: null,
+      priority: task.priority,
+      reference_type: row.reference_type || null,
+      reference_name: row.reference_name || null,
+      reference_label: row.reference_label || null,
+    },
+    today,
+  )
 }
 </script>

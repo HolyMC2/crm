@@ -269,6 +269,23 @@ export function groupOf(row, today) {
   return day === today ? 'today' : 'upcoming'
 }
 
+let tempIds = 0
+/** A new pendiente on screen while it saves: open, mine unless `base` says whose, greyed, in its section. */
+export function tempRow(base, today) {
+  const row = {
+    status: 'Open',
+    state: 'open',
+    cancelled: false,
+    mine: true,
+    steps: [],
+    ...base,
+    name: `nuevo-${++tempIds}`,
+    pending: true,
+  }
+  row.group = groupOf(row, today)
+  return row
+}
+
 // A checklist line of the notes as the server reads it (doco tarea._TXT): «- [ ] x», «[x] x».
 export const CHECK_LINE = /^[ \t]*(?:[-*][ \t]*)?\[([ xX])\][ \t]*(.*)$/
 // What a row shows of its checklist (doco tarea.steps): the first 30, 140 characters each.

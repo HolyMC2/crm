@@ -62713,3 +62713,7 @@ msgstr "No se subió: {0}"
 msgctxt "Upload"
 msgid "Remove"
 msgstr "Quitar"
+
+#: frontend/src/components/pendientes/PendienteDetail.vue
+msgid "Not uploaded"
+msgstr "No se subió"
