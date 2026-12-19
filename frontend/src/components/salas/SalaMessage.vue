@@ -6,7 +6,10 @@
        a chip that downloads. A card for me carries its buttons (SalaCard); a
        card for someone else reads as what it asks, of whom and its answer.
        Someone from outside reads with what they are («Proveedor»); a message
-       sent outside says under it what became of it for each person. -->
+       sent outside says under it what became of it for each person. A message
+       still on its way says «Enviando…» where its hour goes; one that did not
+       go says so, with «Reintentar» when its answer was lost or the server's
+       reason and «Editar» when it was refused. -->
   <div
     class="flex flex-col"
     :class="[
@@ -28,7 +31,7 @@
       <SalaCard
         :card="message.card"
         :members="members"
-        :state="cardState"
+        :error="cardError"
         @answer="(key, value) => $emit('card', message, key, value)"
       />
     </div>
@@ -64,7 +67,7 @@
         >
           <img
             v-if="file.kind === 'image'"
-            :src="file.url"
+            :src="file.preview || file.url"
             :alt="file.file_name"
             loading="lazy"
             class="size-full object-cover"
@@ -119,8 +122,32 @@
       data-testid="sala-outside-state"
       >{{ line.text }}</span
     >
+    <div
+      v-if="message.state === 'failed'"
+      class="flex max-w-[85%] items-center gap-1 pl-3"
+      role="alert"
+      data-testid="sala-not-sent"
+    >
+      <span class="min-w-0 text-right text-xs text-ink-red-6">{{
+        message.error ? `No se mandó: ${message.error}` : 'No se mandó'
+      }}</span>
+      <button
+        type="button"
+        class="press min-h-11 flex-none rounded-full px-3 text-sm font-medium text-ink-gray-8"
+        data-testid="sala-not-sent-action"
+        @click="$emit(message.lost ? 'retry' : 'edit', message)"
+      >
+        {{ message.lost ? 'Reintentar' : 'Editar' }}
+      </button>
+    </div>
     <span
-      v-if="last"
+      v-else-if="message.state === 'sending' && last"
+      class="mt-0.5 px-3 text-xs text-ink-gray-6"
+      data-testid="sala-sending"
+      >Enviando…</span
+    >
+    <span
+      v-else-if="last && !message.state"
       class="num mt-0.5 px-3 text-xs text-ink-gray-6"
       :aria-label="`Enviado ${clock}`"
       >{{ clock
@@ -146,12 +173,12 @@ const props = defineProps({
   message: { type: Object, required: true },
   first: { type: Boolean, default: true },
   last: { type: Boolean, default: true },
-  /** A tap on this card's button is on its way, or it failed. */
-  cardState: { type: String, default: '' },
+  /** Why the last tap on this card's button did not go, or ''. */
+  cardError: { type: String, default: '' },
   /** The room's people, for a card button that passes the work on. */
   members: { type: Array, default: () => [] },
 })
-defineEmits(['view', 'card'])
+defineEmits(['view', 'card', 'retry', 'edit'])
 
 const files = computed(() => props.message.files || [])
 const tiles = computed(() =>

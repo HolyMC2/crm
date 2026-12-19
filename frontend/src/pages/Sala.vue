@@ -3,7 +3,9 @@
        record and the people as the bar's two icons; the thread fills the
        screen and the composer sits at the thumb. New messages arrive live
        (crm_sala on the person's own channel); reading the room clears its
-       count and its mentions in the bell. -->
+       count and its mentions in the bell. What the person does here shows at
+       the tap (salas/writes.js). Opened from a record whose room is still to
+       start, the page waits on it under /salas/nueva. -->
   <div class="flex h-full w-full min-w-0 flex-col" data-sala-room>
     <AppBar
       v-if="phone"
@@ -166,10 +168,12 @@
               :message="row.message"
               :first="row.first"
               :last="row.last"
-              :card-state="cardStates[row.message.name] || ''"
+              :card-error="writes.cardErrors[row.message.name] || ''"
               :members="room?.members || []"
               @view="view"
-              @card="answerCard"
+              @card="writes.answerCard"
+              @retry="writes.retry"
+              @edit="edit"
             />
           </template>
         </template>
@@ -192,7 +196,7 @@
 
     <div class="mx-auto w-full max-w-3xl flex-none">
       <div
-        v-if="room && room.status !== 'Open'"
+        v-if="archived"
         class="m-3 flex flex-wrap items-center gap-3 rounded-7 bg-surface-gray-2 px-4 py-3"
         data-testid="sala-archived"
       >
@@ -204,17 +208,17 @@
           variant="solid"
           class="min-h-11"
           label="Abrir de nuevo"
-          :loading="reopening"
-          @click="reopen"
+          @click="writes.reopen()"
         />
       </div>
       <SalaComposer
         v-else-if="room"
+        ref="composer"
         :room="name"
         :members="room.members"
         :outside="room.outside || []"
         :customer="room.customer"
-        @sent="sent"
+        @send="send"
       />
     </div>
 
@@ -227,7 +231,7 @@
       :outside="room.outside || []"
       :can-add-outside="!!room.can_add_outside"
       :manages="room.manages"
-      :archived="room.status !== 'Open'"
+      :archived="archived"
       @changed="(members) => (room.members = members)"
       @outside="(list) => (room.outside = list)"
       @left="left"
@@ -259,10 +263,11 @@ import { AppBar, EmptyState } from '@/components/ui'
 import SalaComposer from '@/components/salas/SalaComposer.vue'
 import SalaMessage from '@/components/salas/SalaMessage.vue'
 import { isMobile as phone } from '@/composables/breakpoint'
-import { failedWith, salasApi } from '@/salas/api'
+import { NEW_ROOM, failedWith, openForRecord, salasApi } from '@/salas/api'
 import { onSalaEvent, refreshSalas, startSalasLive } from '@/salas/live'
 import { firstUnread, threadRows } from '@/salas/text'
 import { dayLabel } from '@/salas/when'
+import { useSalaWrites } from '@/salas/writes'
 import { errorText } from '@/utils/errorText'
 
 const SalaMembersSheet = defineAsyncComponent(
@@ -286,16 +291,35 @@ const unreadFrom = ref('')
 const behind = ref(false)
 const membersOpen = ref(false)
 const membersWanted = ref(false)
-const reopening = ref(false)
-const cardStates = reactive({})
 const viewer = reactive({ open: false, index: 0, items: [] })
 const scroller = ref(null)
+const composer = ref(null)
 
 watch(membersOpen, (open) => {
   if (open) membersWanted.value = true
 })
 
-const rows = computed(() => threadRows(messages.value))
+const writes = useSalaWrites({
+  room: () => name.value,
+  header: () => room.value,
+  messages,
+  merge,
+  readAgain: fresh,
+})
+
+// The thread as read, a card answered at the tap as it shows now, then the
+// messages still on their way.
+const rows = computed(() =>
+  threadRows([
+    ...messages.value.map((m) =>
+      writes.cardsAsked[m.name] ? { ...m, card: writes.cardsAsked[m.name] } : m,
+    ),
+    ...writes.outbox.value.filter((m) => m.room === name.value),
+  ]),
+)
+const archived = computed(
+  () => !!room.value && room.value.status !== 'Open' && !writes.reopening(),
+)
 // Everyone in the room, the people from outside too.
 const people = computed(
   () => (room.value?.members.length || 0) + (room.value?.outside?.length || 0),
@@ -362,6 +386,7 @@ function markRead() {
 
 let seq = 0
 async function load() {
+  if (name.value === NEW_ROOM) return start()
   const mine = ++seq
   loading.value = true
   problem.value = ''
@@ -382,6 +407,39 @@ async function load() {
     problem.value = errorText(error, 'Revisa tu conexión e inténtalo de nuevo.')
   } finally {
     if (mine === seq) loading.value = false
+  }
+}
+
+// A record's room opened from its door: the page shows at the tap and waits
+// here on the open (or the start) the door already asked for.
+async function start() {
+  const mine = ++seq
+  loading.value = true
+  problem.value = ''
+  denied.value = false
+  const doctype = String(route.query.tipo || '')
+  const record = String(route.query.registro || '')
+  if (!doctype || !record) {
+    denied.value = true
+    problem.value = 'Ábrela desde su registro.'
+    loading.value = false
+    return
+  }
+  try {
+    const out = await openForRecord(doctype, record)
+    if (mine !== seq) return
+    router.replace({
+      path: `/salas/${encodeURIComponent(out.room)}`,
+      query: route.query.de ? { de: route.query.de } : {},
+    })
+  } catch (error) {
+    if (mine !== seq) return
+    denied.value = failedWith(error, 'PermissionError|DoesNotExistError')
+    problem.value = errorText(
+      error,
+      'No se pudo abrir la sala. Inténtalo de nuevo.',
+    )
+    loading.value = false
   }
 }
 
@@ -427,10 +485,15 @@ async function loadOlder() {
   }
 }
 
-function sent(message) {
-  if (message) merge([message])
+function send(draft) {
+  writes.send(draft)
   unreadFrom.value = ''
   toBottom(true)
+}
+
+// «Editar» on a refused message: its words and files go back to the box.
+function edit(message) {
+  composer.value?.restore(writes.edit(message))
 }
 
 function view(message, index) {
@@ -441,41 +504,6 @@ function view(message, index) {
   viewer.open = true
 }
 
-async function answerCard(message, action, value) {
-  if (!action || cardStates[message.name] === 'sending') return
-  cardStates[message.name] = 'sending'
-  try {
-    const data = await salasApi('card_action', {
-      message: message.name,
-      action,
-      ...(value ? { value } : {}),
-    })
-    // The card as it reads now: its answer and the buttons it keeps.
-    delete cardStates[message.name]
-    if (data?.message) merge([data.message])
-  } catch (error) {
-    cardStates[message.name] = 'failed'
-    toast.error(errorText(error, 'No se aplicó. Inténtalo de nuevo.'))
-  }
-}
-
-async function reopen() {
-  const record = room.value?.record
-  if (!record || reopening.value) return
-  reopening.value = true
-  try {
-    await salasApi('open_for_record', {
-      doctype: record.doctype,
-      name: record.name,
-    })
-    await load()
-  } catch (error) {
-    toast.error(errorText(error, 'No se pudo abrir de nuevo.'))
-  } finally {
-    reopening.value = false
-  }
-}
-
 function left() {
   membersOpen.value = false
   toast.success('Saliste de la sala')
@@ -484,14 +512,14 @@ function left() {
 }
 
 function onVisible() {
-  if (document.visibilityState !== 'hidden' && room.value) fresh()
+  if (document.visibilityState !== 'hidden' && room.value) writes.changed()
 }
 
 const socket = getCurrentInstance()?.appContext.config.globalProperties.$socket
 const stop = onSalaEvent((data) => {
   if (data?.room && data.room !== name.value) return
-  if (data?.type === 'read') return
-  fresh()
+  if (data?.type === 'read' || !room.value) return
+  writes.changed()
 })
 onMounted(() => {
   startSalasLive(socket)
@@ -507,6 +535,7 @@ watch(name, (value, before) => {
   if (value && value !== before) {
     messages.value = []
     room.value = null
+    writes.reset()
     load()
   }
 })

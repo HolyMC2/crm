@@ -22,9 +22,35 @@ export async function uploadToRoom(room, file) {
   if (!response.ok || !data?.message?.name) {
     const error = new Error('upload failed')
     error.messages = serverMessages(data)
+    error.status = response.status
     throw error
   }
   return data.message
+}
+
+/** The room page's name while a record's room is being opened or started (`tipo` and `registro` in the query). */
+export const NEW_ROOM = 'nueva'
+
+// A record's room being opened: the door that asked and the room page it went
+// to share one call.
+const opening = new Map()
+
+/** Open (or start) a record's room for this person → { room }. */
+export function openForRecord(doctype, name) {
+  const key = `${doctype}\n${name}`
+  if (!opening.has(key)) {
+    const attempt = (retry) =>
+      salasApi('open_for_record', { doctype, name }).catch((error) => {
+        // Two people started the room in the same instant: once more finds it.
+        if (retry && failedWith(error, 'RoomRace')) return attempt(false)
+        throw error
+      })
+    opening.set(
+      key,
+      attempt(true).finally(() => opening.delete(key)),
+    )
+  }
+  return opening.get(key)
 }
 
 function serverMessages(data) {

@@ -1,8 +1,9 @@
 <template>
   <!-- The record's room, in its island beside the ways to reach the person:
-       one tap opens it (and starts it the first time). The count is what is
-       new for this person in it. Shown only where the shop turned rooms on for
-       this kind of record. -->
+       one tap opens it (and starts it the first time: the room page shows at
+       once and waits there on the start). The count is what is new for this
+       person in it. Shown only where the shop turned rooms on for this kind of
+       record. -->
   <button
     v-if="shown"
     type="button"
@@ -10,20 +11,12 @@
     class="relative"
     :aria-label="label"
     :title="label"
-    :aria-busy="busy ? 'true' : undefined"
     data-reach="sala"
     data-testid="sala-door"
+    @pointerdown="warm"
     @click="open()"
   >
-    <span
-      :class="[
-        busy
-          ? 'lucide-loader-circle animate-spin motion-reduce:animate-none'
-          : 'lucide-message-square-text',
-        'size-5',
-      ]"
-      aria-hidden="true"
-    />
+    <span class="lucide-message-square-text size-5" aria-hidden="true" />
     <span
       v-if="unread"
       class="num pointer-events-none absolute right-0 top-0 min-w-4 rounded-full bg-[var(--muelle-accent)] px-1 text-center text-[10px] font-semibold leading-4 text-[var(--muelle-accent-ink)]"
@@ -37,10 +30,9 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'frappe-ui'
-import { failedWith, salasApi } from '@/salas/api'
+import { NEW_ROOM, openForRecord, salasApi } from '@/salas/api'
 import { countLabel, onSalaEvent, salasFor } from '@/salas/live'
 import { useSalaRecord } from '@/salas/record'
-import { errorText } from '@/utils/errorText'
 
 const ICON =
   'press flex size-10 flex-none items-center justify-center rounded-full text-ink-gray-7 active:bg-surface-gray-3 [@media(hover:hover)]:hover:bg-surface-gray-3'
@@ -49,7 +41,6 @@ const record = useSalaRecord()
 const route = useRoute()
 const router = useRouter()
 const state = ref(null)
-const busy = ref(false)
 
 const doctype = computed(() => record?.doctype() || '')
 const name = computed(() => record?.name() || '')
@@ -87,15 +78,21 @@ const stop = onSalaEvent((data) => {
 })
 onBeforeUnmount(stop)
 
-function go(room) {
+function go(room, query = {}) {
   router.push({
     path: `/salas/${encodeURIComponent(room)}`,
-    query: { de: route.fullPath },
+    query: { ...query, de: route.fullPath },
   })
 }
 
-async function open(retry = true) {
-  if (busy.value) return
+// A press starts loading the room page, so the tap lands on it.
+function warm() {
+  const page = router.resolve(`/salas/${NEW_ROOM}`).matched.at(-1)
+  const load = page?.components?.default
+  if (typeof load === 'function') Promise.resolve(load()).catch(() => {})
+}
+
+function open() {
   if (mine.value) return go(mine.value.name)
   if (state.value && state.value.can_open === false) {
     toast.error(
@@ -103,23 +100,8 @@ async function open(retry = true) {
     )
     return
   }
-  busy.value = true
-  try {
-    const out = await salasApi('open_for_record', {
-      doctype: doctype.value,
-      name: name.value,
-    })
-    busy.value = false
-    go(out.room)
-  } catch (error) {
-    busy.value = false
-    // Two people started the room in the same instant: once more finds it.
-    if (retry && failedWith(error, 'RoomRace')) {
-      return open(false)
-    }
-    toast.error(
-      errorText(error, 'No se pudo abrir la sala. Inténtalo de nuevo.'),
-    )
-  }
+  // The room page shows now and waits on this call; a refusal reads there.
+  openForRecord(doctype.value, name.value).catch(() => {})
+  go(NEW_ROOM, { tipo: doctype.value, registro: name.value })
 }
 </script>

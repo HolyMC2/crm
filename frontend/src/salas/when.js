@@ -26,6 +26,30 @@ export function dayIn(date = new Date(), timeZone = boot().time_zone) {
   }
 }
 
+/** Now on the shop's wall clock, as the server writes a datetime («2026-12-05 17:40:12.000000»). */
+export function nowAt(date = new Date(), timeZone = boot().time_zone) {
+  const options = {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }
+  let parts
+  try {
+    parts = new Intl.DateTimeFormat('en-CA', {
+      ...options,
+      timeZone: timeZone || undefined,
+    }).formatToParts(date)
+  } catch {
+    parts = new Intl.DateTimeFormat('en-CA', options).formatToParts(date)
+  }
+  const at = Object.fromEntries(parts.map((p) => [p.type, p.value]))
+  return `${at.year}-${at.month}-${at.day} ${at.hour}:${at.minute}:${at.second}.000000`
+}
+
 function asDate(day) {
   const [y, m, d] = String(day).split('-').map(Number)
   return new Date(Date.UTC(y, (m || 1) - 1, d || 1, 12))

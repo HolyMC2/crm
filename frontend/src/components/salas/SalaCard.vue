@@ -4,7 +4,9 @@
        theirs). The first button is the filled one. A button that passes the
        work on opens the room's people as chips in place, one that asks why
        opens a field; the button's own word confirms. Everyone else reads what
-       it asks, of whom, and its answer. -->
+       it asks, of whom, and its answer. A tap shows its answer at once; the
+       check comes when the server has it, and a refusal brings the buttons
+       back with the reason. -->
   <article
     class="rounded-7 border border-outline-gray-2 bg-surface-base px-3 pb-3 pt-3"
     :aria-label="
@@ -33,7 +35,11 @@
       class="mt-2 flex min-h-8 items-center gap-1 text-sm text-ink-gray-8"
       data-testid="sala-card-answer"
     >
-      <span class="lucide-check size-4 flex-none" aria-hidden="true" />
+      <span
+        :class="card.answer.asked ? '' : 'lucide-check'"
+        class="size-4 flex-none"
+        aria-hidden="true"
+      />
       <span class="min-w-0"
         >{{ card.answer.text
         }}<template v-if="card.answer.by">
@@ -65,7 +71,6 @@
             type="button"
             :class="chipClass(chosen === person.user)"
             :aria-pressed="chosen === person.user"
-            :disabled="busy"
             @click="chosen = person.user"
           >
             {{ person.name }}
@@ -81,7 +86,6 @@
           <button
             type="button"
             class="press min-h-11 rounded-full px-4 text-sm font-medium text-ink-gray-8"
-            :disabled="busy"
             @click="cancelPick"
           >
             Cancelar
@@ -89,7 +93,7 @@
           <button
             type="button"
             class="press min-h-11 rounded-full bg-surface-gray-10 px-5 text-sm font-medium text-ink-base disabled:opacity-50"
-            :disabled="busy || !picked"
+            :disabled="!picked"
             data-testid="sala-card-pick-confirm"
             @click="$emit('answer', picking.key, picked)"
           >
@@ -108,20 +112,20 @@
               ? 'bg-surface-gray-10 px-5 text-ink-base'
               : 'text-ink-gray-8'
           "
-          :disabled="busy"
           :data-action="action.key"
           data-testid="sala-card-action"
           @click="tap(action)"
         >
-          {{ busy && pressed === action.key ? 'Enviando…' : action.label }}
+          {{ action.label }}
         </button>
       </div>
       <p
-        v-if="state === 'failed'"
+        v-if="error"
         role="alert"
         class="mt-2 text-sm text-ink-red-7"
+        data-testid="sala-card-error"
       >
-        No se aplicó. Inténtalo de nuevo.
+        {{ error }}
       </p>
     </template>
   </article>
@@ -134,19 +138,17 @@ const props = defineProps({
   card: { type: Object, required: true },
   /** The room's people ({ user, name, me, bot }), for a button that passes the work on. */
   members: { type: Array, default: () => [] },
-  /** '' | 'sending' | 'failed' */
-  state: { type: String, default: '' },
+  /** Why the last tap did not go, or ''. */
+  error: { type: String, default: '' },
 })
 const emit = defineEmits(['answer'])
 
 const actions = computed(() =>
   (props.card.actions || []).filter((a) => a && a.key),
 )
-const busy = computed(() => props.state === 'sending')
 const picking = ref(null)
 const chosen = ref('')
 const reason = ref('')
-const pressed = ref('')
 const candidates = computed(() =>
   props.members.filter((m) => !m.me && !m.bot && m.user),
 )
@@ -155,7 +157,6 @@ const picked = computed(() =>
 )
 
 function tap(action) {
-  pressed.value = action.key
   if (action.pick === 'member' || action.pick === 'text') {
     picking.value = action
     chosen.value = ''

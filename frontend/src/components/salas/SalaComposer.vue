@@ -6,7 +6,9 @@
        also come by paste and by dropping them on the room. When the room has
        people from outside or a customer, «Para» chips over the text send the
        message to them too: it waits in Por aprobar (text only) unless the
-       person is a worker reached without review. -->
+       person is a worker reached without review. «Mandar» hands the draft to
+       the room page (the message shows in the thread at once) and empties the
+       box for the next one. -->
   <form
     ref="form"
     class="px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1"
@@ -150,19 +152,11 @@
         <button
           type="submit"
           class="flex size-11 flex-none items-center justify-center rounded-full bg-surface-gray-10 text-ink-base disabled:bg-surface-gray-3 disabled:text-ink-gray-5"
-          :disabled="!ready || sending"
+          :disabled="!ready"
           aria-label="Enviar"
           data-testid="sala-send"
         >
-          <span
-            :class="[
-              sending
-                ? 'lucide-loader-circle animate-spin motion-reduce:animate-none'
-                : 'lucide-arrow-up',
-              'size-5',
-            ]"
-            aria-hidden="true"
-          />
+          <span class="lucide-arrow-up size-5" aria-hidden="true" />
         </button>
       </div>
     </div>
@@ -187,16 +181,13 @@ import {
   fileKind,
   pastedFiles,
 } from '@/components/assistant/assistantFiles'
-import { prepareImage } from '@/components/ui/imageFiles'
 import { chipClass } from '@/components/ui'
-import { salasApi, uploadToRoom } from '@/salas/api'
 import {
   insertMention,
   keptMentions,
   matchMembers,
   mentionQuery,
 } from '@/salas/text'
-import { errorText } from '@/utils/errorText'
 
 const props = defineProps({
   room: { type: String, required: true },
@@ -209,7 +200,7 @@ const props = defineProps({
   /** The record's customer conversation ({ can_send }), or null. */
   customer: { type: Object, default: null },
 })
-const emit = defineEmits(['sent'])
+const emit = defineEmits(['send'])
 
 const FILES_MAX = 10
 const ACCEPT =
@@ -221,7 +212,6 @@ const form = ref(null)
 const draft = ref('')
 const files = ref([])
 const chosen = ref([]) // people picked with «@» ({ user, name })
-const sending = ref(false)
 const suggest = reactive({ open: false, items: [], active: 0, start: 0 })
 
 // «Para»: the customer first, then the room's people from outside.
@@ -372,53 +362,47 @@ function heard(text) {
   nextTick(grow)
 }
 
-async function submit() {
-  if (!ready.value || sending.value || props.disabledReason) return
-  sending.value = true
+function submit() {
+  if (!ready.value || props.disabledReason) return
   closeSuggest()
-  const clientId =
-    globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`
-  try {
-    const names = []
-    for (const item of files.value) {
-      if (!item.uploaded) {
-        const file = await prepareImage(item.file)
-        item.uploaded = await uploadToRoom(props.room, file)
-      }
-      names.push(item.uploaded.name)
-    }
-    const message = await salasApi('post', {
-      room: props.room,
-      body: draft.value,
-      files: JSON.stringify(names),
-      mentions: JSON.stringify(
-        keptMentions(draft.value, chosen.value).map((p) => p.user),
-      ),
-      client_id: clientId,
-      ...(para.value.length
-        ? {
-            outside: JSON.stringify(
-              para.value.filter((key) => key !== CUSTOMER),
-            ),
-            to_customer: para.value.includes(CUSTOMER) ? 1 : 0,
-          }
-        : {}),
-    })
-    para.value = []
-    for (const item of files.value)
-      if (item.previewUrl) URL.revokeObjectURL(item.previewUrl)
-    draft.value = ''
-    files.value = []
-    chosen.value = []
-    nextTick(grow)
-    emit('sent', message)
-  } catch (error) {
-    toast.error(
-      errorText(error, 'No se mandó. Revisa tu conexión e inténtalo de nuevo.'),
-    )
-  } finally {
-    sending.value = false
-  }
+  emit('send', {
+    body: draft.value,
+    files: files.value,
+    chosen: chosen.value,
+    mentions: keptMentions(draft.value, chosen.value),
+    para: para.value,
+    outside: para.value.filter((key) => key !== CUSTOMER),
+    toCustomer: para.value.includes(CUSTOMER),
+  })
+  // The files go with the message now: the page keeps their pictures.
+  draft.value = ''
+  files.value = []
+  chosen.value = []
+  para.value = []
+  nextTick(grow)
+}
+
+/** A refused message back in the box as it was written, before what is there now. */
+function restore(back) {
+  if (!back) return
+  draft.value = [back.body, draft.value.trim()].filter(Boolean).join('\n')
+  const all = [...(back.files || []), ...files.value]
+  for (const item of all.slice(FILES_MAX))
+    if (item.previewUrl) URL.revokeObjectURL(item.previewUrl)
+  files.value = all.slice(0, FILES_MAX)
+  const users = new Set(chosen.value.map((p) => p.user))
+  chosen.value = [
+    ...chosen.value,
+    ...(back.chosen || []).filter((p) => !users.has(p.user)),
+  ]
+  const keys = new Set(targets.value.map((t) => t.key))
+  para.value = [...new Set([...(back.para || []), ...para.value])].filter(
+    (key) => keys.has(key),
+  )
+  nextTick(() => {
+    grow()
+    input.value?.focus()
+  })
 }
 
 function onPaste(event) {
@@ -487,5 +471,5 @@ watch(targets, (list) => {
   const keys = new Set(list.map((t) => t.key))
   para.value = para.value.filter((key) => keys.has(key))
 })
-defineExpose({ focus: () => input.value?.focus() })
+defineExpose({ focus: () => input.value?.focus(), restore })
 </script>

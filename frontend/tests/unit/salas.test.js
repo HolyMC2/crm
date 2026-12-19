@@ -4,6 +4,9 @@ import { createRouter, createWebHistory } from 'vue-router'
 import SalaCard from '@/components/salas/SalaCard.vue'
 import SalaDoor from '@/components/salas/SalaDoor.vue'
 import SalaComposer from '@/components/salas/SalaComposer.vue'
+import Sala from '@/pages/Sala.vue'
+import { uploadToRoom } from '@/salas/api'
+import { toast } from 'frappe-ui'
 import { provideSalaRecord } from '@/salas/record'
 import {
   bodyParts,
@@ -18,10 +21,20 @@ import {
 import { clockOf, dayLabel, whenLabel } from '@/salas/when'
 import { filterCounts, inFilter } from '@/documentos/actividad'
 
-vi.mock('frappe-ui', () => ({
-  toast: { error: vi.fn(), success: vi.fn() },
-  call: vi.fn(),
-}))
+vi.mock('frappe-ui', async () => {
+  const { defineComponent, h } = await import('vue')
+  return {
+    toast: { error: vi.fn(), success: vi.fn() },
+    call: vi.fn(),
+    Button: defineComponent({
+      props: { label: { type: String, default: '' } },
+      setup:
+        (props, { attrs }) =>
+        () =>
+          h('button', attrs, props.label),
+    }),
+  }
+})
 
 vi.mock('@/composables/muelleShell', async () => {
   const { ref } = await import('vue')
@@ -38,17 +51,23 @@ const calls = []
 
 let answers = {}
 
-vi.mock('@/salas/api', () => ({
-  salasApi: vi.fn(async (method, args) => {
+vi.mock('@/salas/api', () => {
+  const salasApi = vi.fn(async (method, args) => {
     calls.push([method, args])
     const answer = answers[method]
     if (answer instanceof Error) throw answer
     return typeof answer === 'function' ? answer(args) : answer
-  }),
-  uploadToRoom: vi.fn(),
-  failedWith: (error, kind) =>
-    new RegExp(kind).test(String(error?.exc_type || '')),
-}))
+  })
+  return {
+    salasApi,
+    uploadToRoom: vi.fn(),
+    NEW_ROOM: 'nueva',
+    openForRecord: (doctype, name) =>
+      salasApi('open_for_record', { doctype, name }),
+    failedWith: (error, kind) =>
+      new RegExp(kind).test(String(error?.exc_type || '')),
+  }
+})
 
 vi.mock('@/components/assistant/AssistantMic.vue', () => ({
   default: { render: () => null },
@@ -112,9 +131,9 @@ describe('salasSurface', () => {
       expect(calls).toEqual([])
     })
 
-    it('starts the room on the first tap and comes back to the record', async () => {
+    it('starts the room on the first tap and goes to it at once, back to the record', async () => {
       answers.for_record = { enabled: true, rooms: [], can_open: true }
-      answers.open_for_record = { room: 'SALA-00001' }
+      answers.open_for_record = () => new Promise(() => {})
       await mount(SalaDoor, {}, { doctype: 'Repair Order', name: 'RO-1' })
       expect(calls[0]).toEqual([
         'for_record',
@@ -122,11 +141,14 @@ describe('salasSurface', () => {
       ])
       root.querySelector('[data-testid="sala-door"]').click()
       await wait()
+      // the room has not answered yet: the page it waits on is already there
       expect(calls.map((c) => c[0])).toContain('open_for_record')
-      expect(router.currentRoute.value.path).toBe('/salas/SALA-00001')
-      expect(router.currentRoute.value.query.de).toBe(
-        '/documentos/tipo/Repair%20Order/RO-1',
-      )
+      expect(router.currentRoute.value.path).toBe('/salas/nueva')
+      expect(router.currentRoute.value.query).toEqual({
+        tipo: 'Repair Order',
+        registro: 'RO-1',
+        de: '/documentos/tipo/Repair%20Order/RO-1',
+      })
     })
 
     it('opens the person’s room straight away and shows what is new in it', async () => {
@@ -186,9 +208,13 @@ describe('salasSurface', () => {
       )
     })
 
-    it('mentions a coworker picked with «@» and sends text, mentions and an id', async () => {
-      answers.post = (args) => ({ name: 'M1', body: args.body })
-      await mount(SalaComposer, { room: 'SALA-1', members })
+    it('mentions a coworker picked with «@» and hands over the text and mentions', async () => {
+      const sent = []
+      await mount(SalaComposer, {
+        room: 'SALA-1',
+        members,
+        onSend: (draft) => sent.push(draft),
+      })
       type('@lu')
       await wait()
       const options = root.querySelectorAll(
@@ -207,18 +233,21 @@ describe('salasSurface', () => {
         .querySelector('[data-testid="sala-composer"]')
         .dispatchEvent(new Event('submit', { cancelable: true }))
       await wait()
-      const post = calls.find((c) => c[0] === 'post')
-      expect(post[1].room).toBe('SALA-1')
-      expect(post[1].body).toBe('@Luis Pérez ¿ya llegó la pantalla?')
-      expect(JSON.parse(post[1].mentions)).toEqual(['luis@x'])
-      expect(JSON.parse(post[1].files)).toEqual([])
-      expect(post[1].client_id).toBeTruthy()
+      expect(sent).toHaveLength(1)
+      expect(sent[0].body).toBe('@Luis Pérez ¿ya llegó la pantalla?')
+      expect(sent[0].mentions.map((p) => p.user)).toEqual(['luis@x'])
+      expect(sent[0].files).toEqual([])
       expect(input.value).toBe('')
+      expect(calls.map((c) => c[0])).not.toContain('post')
     })
 
     it('drops a mention whose name was deleted from the text', async () => {
-      answers.post = { name: 'M2' }
-      await mount(SalaComposer, { room: 'SALA-1', members })
+      const sent = []
+      await mount(SalaComposer, {
+        room: 'SALA-1',
+        members,
+        onSend: (draft) => sent.push(draft),
+      })
       type('@lu')
       await wait()
       root
@@ -231,8 +260,7 @@ describe('salasSurface', () => {
         .querySelector('[data-testid="sala-composer"]')
         .dispatchEvent(new Event('submit', { cancelable: true }))
       await wait()
-      const post = calls.find((c) => c[0] === 'post')
-      expect(JSON.parse(post[1].mentions)).toEqual([])
+      expect(sent[0].mentions).toEqual([])
     })
   })
 
@@ -243,12 +271,13 @@ describe('salasSurface', () => {
     ]
 
     it('sends the text to whom «Para» picks and says it waits for approval', async () => {
-      answers.post = { name: 'M3' }
+      const sent = []
       await mount(SalaComposer, {
         room: 'SALA-1',
         members: [],
         outside,
         customer: { can_send: true },
+        onSend: (draft) => sent.push(draft),
       })
       const chips = [...root.querySelectorAll('[data-para]')]
       expect(chips.map((c) => c.textContent.trim())).toEqual([
@@ -273,9 +302,8 @@ describe('salasSurface', () => {
         .querySelector('[data-testid="sala-composer"]')
         .dispatchEvent(new Event('submit', { cancelable: true }))
       await wait()
-      const post = calls.find((c) => c[0] === 'post')
-      expect(JSON.parse(post[1].outside)).toEqual(['M2', 'M1'])
-      expect(post[1].to_customer).toBe(1)
+      expect(sent[0].outside).toEqual(['M2', 'M1'])
+      expect(sent[0].toCustomer).toBe(true)
       expect(
         root.querySelector('[data-para="M1"]').getAttribute('aria-pressed'),
       ).toBe('false')
@@ -348,6 +376,381 @@ describe('salasSurface', () => {
       await wait()
       confirm.click()
       expect(answered.at(-1)).toEqual(['reasignar', 'carla@x'])
+    })
+  })
+  // A room's writes answer at the tap (salas/writes.js): the message is in the
+  // thread and the box empty before the post answers; the card shows the answer
+  // asked for; an archived room is open at once; a record's door goes to the
+  // room page, which waits there on the start.
+  describe('the room at the tap', () => {
+    const members = [
+      { user: 'luis@x', name: 'Luis Pérez', me: true },
+      { user: 'ana@x', name: 'Ana López' },
+    ]
+    const first = {
+      name: 'M0',
+      kind: 'Text',
+      sender: 'ana@x',
+      sender_name: 'Ana López',
+      mine: false,
+      body: '¿Ya llegó la pantalla?',
+      files: [],
+      mentions: [],
+      at: '2026-12-19 10:00:00.000000',
+      card: null,
+    }
+    const roomRead = (status = 'Open', more = []) => ({
+      room: {
+        name: 'SALA-1',
+        title: 'iPhone 14',
+        status,
+        record: { doctype: 'Repair Order', name: 'RO-1', kind: 'Orden' },
+        members,
+        outside: [],
+        customer: null,
+        manages: true,
+      },
+      messages: [first, ...more],
+      more: false,
+      last_read: null,
+    })
+    const saved = (args, name, extra = {}) => ({
+      name,
+      kind: 'Text',
+      sender: 'luis@x',
+      sender_name: 'Luis Pérez',
+      mine: true,
+      body: args.body,
+      files: [],
+      mentions: [],
+      at: '2026-12-19 10:05:00.000000',
+      card: null,
+      ...extra,
+    })
+    const refused = (status, excType, sentence) =>
+      Object.assign(new Error('refused'), {
+        status,
+        exc_type: excType,
+        messages: [sentence],
+      })
+    function deferred() {
+      let resolve, reject
+      const promise = new Promise((yes, no) => {
+        resolve = yes
+        reject = no
+      })
+      return { promise, resolve, reject }
+    }
+    const $ = (selector) => root.querySelector(selector)
+    const posts = () => calls.filter((c) => c[0] === 'post').map((c) => c[1])
+    const reads = () => calls.filter((c) => c[0] === 'read')
+    const bubbles = (text) =>
+      [...root.querySelectorAll('[data-testid="sala-message"]')].filter((m) =>
+        m.textContent.includes(text),
+      )
+
+    async function mountRoom(path) {
+      router = createRouter({
+        history: createWebHistory('/crm'),
+        routes: [
+          { path: '/salas', component: { render: () => null } },
+          { path: '/salas/:name', component: { render: () => null } },
+        ],
+      })
+      router.push(path)
+      await router.isReady()
+      root = document.createElement('div')
+      document.body.appendChild(root)
+      app = createApp(Sala)
+      app.config.globalProperties.__ = (text) => text
+      app.use(router)
+      app.mount(root)
+    }
+    async function openRoom(read = roomRead()) {
+      answers.read = read
+      await mountRoom('/salas/SALA-1')
+      await vi.waitFor(() => expect($('[data-message="M0"]')).toBeTruthy())
+    }
+    async function write(text) {
+      const input = $('[data-testid="sala-input"]')
+      input.value = text
+      input.dispatchEvent(new Event('input'))
+      await nextTick()
+      $('[data-testid="sala-composer"]').dispatchEvent(
+        new Event('submit', { cancelable: true }),
+      )
+      await nextTick()
+    }
+
+    beforeEach(() => {
+      toast.error.mockClear()
+      uploadToRoom.mockReset()
+      globalThis.URL.createObjectURL = vi.fn(() => 'blob:local')
+      globalThis.URL.revokeObjectURL = vi.fn()
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('shows the message in the thread and empties the box at the tap, then puts the server’s in its place', async () => {
+      const post = deferred()
+      answers.post = () => post.promise
+      await openRoom()
+      await write('¿Ya quedó la pantalla?')
+      // the post has not answered: the message is already in the thread
+      expect($('[data-testid="sala-input"]').value).toBe('')
+      expect(bubbles('¿Ya quedó la pantalla?')).toHaveLength(1)
+      expect($('[data-testid="sala-sending"]').textContent).toBe('Enviando…')
+      await vi.waitFor(() => expect(posts()).toHaveLength(1))
+      expect(posts()[0].client_id).toBeTruthy()
+      post.resolve(saved(posts()[0], 'M9'))
+      await vi.waitFor(() => expect($('[data-message="M9"]')).toBeTruthy())
+      expect(bubbles('¿Ya quedó la pantalla?')).toHaveLength(1)
+      expect($('[data-testid="sala-sending"]')).toBeNull()
+    })
+
+    it('posts to whom «Para» picks, the customer too', async () => {
+      answers.post = (args) => saved(args, 'M12')
+      const read = roomRead()
+      read.room.outside = [{ member: 'EXT-1', name: 'Refacciones López' }]
+      read.room.customer = { can_send: true, label: 'Ana', route: '/x' }
+      await openRoom(read)
+      $('[data-para="cliente"]').click()
+      $('[data-para="EXT-1"]').click()
+      await nextTick()
+      await write('¿Tienes la pantalla?')
+      await vi.waitFor(() => expect(posts()).toHaveLength(1))
+      expect(JSON.parse(posts()[0].outside)).toEqual(['EXT-1'])
+      expect(posts()[0].to_customer).toBe(1)
+    })
+
+    it('uploads a message’s files side by side, the post waiting for all of them', async () => {
+      const uploads = []
+      uploadToRoom.mockImplementation((room, file) => {
+        const upload = deferred()
+        uploads.push([file.name, upload])
+        return upload.promise
+      })
+      answers.post = (args) => saved(args, 'M10')
+      await openRoom()
+      const picker = $('[data-testid="sala-file-input"]')
+      Object.defineProperty(picker, 'files', {
+        configurable: true,
+        value: [
+          new File(['a'], 'nota.pdf', { type: 'application/pdf' }),
+          new File(['b'], 'cotizacion.pdf', { type: 'application/pdf' }),
+        ],
+      })
+      picker.dispatchEvent(new Event('change'))
+      await nextTick()
+      await write('')
+      await vi.waitFor(() =>
+        expect(uploads.map((u) => u[0])).toEqual([
+          'nota.pdf',
+          'cotizacion.pdf',
+        ]),
+      )
+      // both are on their way at once, and the thread shows them already
+      expect(posts()).toEqual([])
+      expect(root.querySelectorAll('[data-testid="sala-file"]')).toHaveLength(2)
+      uploads[1][1].resolve({ name: 'F2' })
+      uploads[0][1].resolve({ name: 'F1' })
+      await vi.waitFor(() => expect(posts()).toHaveLength(1))
+      expect(JSON.parse(posts()[0].files)).toEqual(['F1', 'F2'])
+    })
+
+    it('keeps a message whose answer was lost, and «Reintentar» sends the same one', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      answers.post = () => Promise.reject(new TypeError('Failed to fetch'))
+      await openRoom()
+      await write('Ya la pegué')
+      await vi.advanceTimersByTimeAsync(6000)
+      await vi.waitFor(() =>
+        expect($('[data-testid="sala-not-sent"]')).toBeTruthy(),
+      )
+      // sent again twice by itself, always as the same message
+      expect(posts()).toHaveLength(3)
+      expect(new Set(posts().map((p) => p.client_id)).size).toBe(1)
+      expect($('[data-testid="sala-not-sent"]').textContent).toContain(
+        'No se mandó',
+      )
+      expect(bubbles('Ya la pegué')).toHaveLength(1)
+      const id = posts()[0].client_id
+      answers.post = (args) => saved(args, 'M11')
+      $('[data-testid="sala-not-sent-action"]').click()
+      await vi.waitFor(() => expect($('[data-message="M11"]')).toBeTruthy())
+      expect(posts().at(-1).client_id).toBe(id)
+      expect($('[data-testid="sala-not-sent"]')).toBeNull()
+      expect(bubbles('Ya la pegué')).toHaveLength(1)
+    })
+
+    it('says why a refused message did not go, and «Editar» puts it back in the box', async () => {
+      answers.post = refused(
+        417,
+        'ValidationError',
+        'Esta sala está archivada. Ábrela de nuevo desde su registro para escribir.',
+      )
+      await openRoom()
+      await write('Ya la pegué')
+      await vi.waitFor(() =>
+        expect($('[data-testid="sala-not-sent"]')).toBeTruthy(),
+      )
+      expect(posts()).toHaveLength(1)
+      expect($('[data-testid="sala-not-sent"]').textContent).toContain(
+        'No se mandó: Esta sala está archivada.',
+      )
+      const action = $('[data-testid="sala-not-sent-action"]')
+      expect(action.textContent.trim()).toBe('Editar')
+      action.click()
+      await nextTick()
+      expect(bubbles('Ya la pegué')).toHaveLength(0)
+      expect($('[data-testid="sala-input"]').value).toBe('Ya la pegué')
+    })
+
+    describe('a card for me', () => {
+      const card = {
+        name: 'C1',
+        kind: 'Card',
+        sender: 'bot@x',
+        sender_name: 'Asistente',
+        mine: false,
+        body: '',
+        files: [],
+        mentions: [],
+        at: '2026-12-19 10:01:00.000000',
+        card: {
+          summary: 'Traer la pantalla',
+          mine: true,
+          for_name: 'Luis Pérez',
+          actions: [
+            { key: 'voy', label: 'Voy' },
+            { key: 'hecho', label: 'Hecho' },
+          ],
+          answer: null,
+        },
+      }
+      const buttons = () =>
+        [...root.querySelectorAll('[data-testid="sala-card-action"]')].map(
+          (b) => b.textContent.trim(),
+        )
+
+      it('shows the answer asked for at the tap, then the server’s', async () => {
+        const answer = deferred()
+        answers.card_action = () => answer.promise
+        await openRoom(roomRead('Open', [card]))
+        $('[data-action="hecho"]').click()
+        await nextTick()
+        expect(buttons()).toEqual([])
+        const line = $('[data-testid="sala-card-answer"]')
+        expect(line.textContent).toContain('Hecho · Luis Pérez')
+        expect(line.querySelector('.lucide-check')).toBeNull()
+        answer.resolve({
+          message: {
+            ...card,
+            card: {
+              ...card.card,
+              actions: [],
+              answer: {
+                text: 'Listo',
+                by: 'Luis Pérez',
+                at: '2026-12-19 10:06',
+              },
+            },
+          },
+        })
+        await vi.waitFor(() =>
+          expect($('[data-testid="sala-card-answer"]').textContent).toContain(
+            'Listo · Luis Pérez',
+          ),
+        )
+        expect($('[data-testid="sala-card-answer"] .lucide-check')).toBeTruthy()
+      })
+
+      it('brings its buttons back with the reason when the tap is refused', async () => {
+        answers.card_action = refused(
+          403,
+          'PermissionError',
+          'Ya no es tuyo: lo tiene Ana López.',
+        )
+        await openRoom(roomRead('Open', [card]))
+        $('[data-action="hecho"]').click()
+        await vi.waitFor(() =>
+          expect($('[data-testid="sala-card-error"]').textContent).toContain(
+            'Ya no es tuyo: lo tiene Ana López.',
+          ),
+        )
+        expect(buttons()).toEqual(['Voy', 'Hecho'])
+        expect($('[data-testid="sala-card-answer"]')).toBeNull()
+      })
+    })
+
+    it('opens an archived room at the tap, with no second load of the room', async () => {
+      const open = deferred()
+      answers.open_for_record = () => open.promise
+      await openRoom(roomRead('Archived'))
+      $('[data-testid="sala-archived"] button').click()
+      await nextTick()
+      expect($('[data-testid="sala-archived"]')).toBeNull()
+      expect($('[data-testid="sala-composer"]')).toBeTruthy()
+      answers.read = roomRead('Open')
+      open.resolve({ room: 'SALA-1' })
+      // one quiet read after it brings the «opened again» line
+      await vi.waitFor(() => expect(reads()).toHaveLength(2))
+      expect($('[data-testid="sala-archived"]')).toBeNull()
+      expect($('[data-message="M0"]')).toBeTruthy()
+    })
+
+    it('shows the room archived again with the reason when the reopen is refused', async () => {
+      answers.open_for_record = refused(
+        403,
+        'PermissionError',
+        'No puedes abrir esta sala.',
+      )
+      await openRoom(roomRead('Archived'))
+      $('[data-testid="sala-archived"] button').click()
+      await vi.waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith('No puedes abrir esta sala.'),
+      )
+      expect($('[data-testid="sala-archived"]')).toBeTruthy()
+      expect(reads()).toHaveLength(1)
+    })
+
+    it('waits on a record’s room start on the room page, then shows the room', async () => {
+      const open = deferred()
+      answers.open_for_record = () => open.promise
+      answers.read = roomRead()
+      await mountRoom(
+        '/salas/nueva?tipo=Repair%20Order&registro=RO-1&de=%2Fdocumentos%2Ftipo%2FRepair%2520Order%2FRO-1',
+      )
+      await vi.waitFor(() =>
+        expect(root.textContent).toContain('Abriendo la sala…'),
+      )
+      expect(calls).toContainEqual([
+        'open_for_record',
+        { doctype: 'Repair Order', name: 'RO-1' },
+      ])
+      open.resolve({ room: 'SALA-1' })
+      await vi.waitFor(() => expect($('[data-message="M0"]')).toBeTruthy())
+      expect(router.currentRoute.value.path).toBe('/salas/SALA-1')
+      expect(router.currentRoute.value.query.de).toBe(
+        '/documentos/tipo/Repair%20Order/RO-1',
+      )
+    })
+
+    it('says why a record’s room did not open, with the way to the rooms', async () => {
+      answers.open_for_record = refused(
+        403,
+        'PermissionError',
+        'Esta orden ya tiene su sala y no estás en ella.',
+      )
+      await mountRoom('/salas/nueva?tipo=Repair%20Order&registro=RO-1')
+      await vi.waitFor(() =>
+        expect(root.textContent).toContain(
+          'Esta orden ya tiene su sala y no estás en ella.',
+        ),
+      )
+      expect(root.textContent).toContain('Ir a mis salas')
+      expect(reads()).toEqual([])
     })
   })
 })
