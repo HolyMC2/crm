@@ -228,6 +228,12 @@
               >{{ t.tienda }} {{ fmt(t.total) }}</span
             >
             <span class="block text-ink-gray-6">{{ ticketDetail(t) }}</span>
+            <span
+              v-if="problems[t.name]"
+              role="alert"
+              class="block text-ink-red-7"
+              >{{ problems[t.name] }}</span
+            >
           </span>
           <Button
             class="min-h-11 flex-none"
@@ -378,7 +384,7 @@ const props = defineProps({
 const emit = defineEmits(['reread'])
 const route = useRoute()
 // Por explicar's one write queue: a tap answers on screen and its write waits its turn
-const { run, writes, shown, painted } = inject(PAGE_WRITES)
+const { run, writes, shown, painted, sheetOpen } = inject(PAGE_WRITES)
 
 const hechos = reactive([])
 const problems = reactive({})
@@ -387,8 +393,9 @@ const problems = reactive({})
 const back = reactive(new Map())
 // an undone «solo» ticket stays in its list, saving, until the read that moves it
 const undoing = reactive(new Set())
-// an answer whose reply never came: name → {entry, problem, after, from, ticket, retry}.
-// Its receipt stays saving until a read from after its write says what the books kept.
+// an answer whose reply never came: name → {entry, problem, after, from, ticket, retry, then}.
+// Its receipt stays saving until a read from after its write says what the books kept;
+// kept, what follows the booking (the «registrar solos» rule) goes then.
 const unsure = new Map()
 // a sheet's answer the books refused: name → {form, aside, problem}, so the sheet
 // opens again on what was typed until the next answer for that ticket
@@ -500,7 +507,18 @@ watch(tickets, (now) => {
     if ((now?.[u.from] || []).some((t) => t.name === name)) {
       dropHecho(u.entry)
       comeBack(u.ticket, u.problem, u.retry)
-    } else u.entry.pending = false
+      continue
+    }
+    u.entry.pending = false
+    if (u.then)
+      run(({ company }) =>
+        u.then({
+          out: {},
+          company,
+          entries: new Map([[name, u.entry]]),
+          mine: scope,
+        }),
+      )
   }
 })
 
@@ -575,16 +593,14 @@ function hechoFields(kind, t, row = {}) {
   }
 }
 
-function addHecho(kind, t, out, at, extra = {}) {
-  const row = (out?.tickets || []).find((r) => r.ticket === t.name) || {}
-  const ticket = { ...t, cuenta: t.cuenta || row.cuenta }
+function addHecho(kind, t, at, extra = {}) {
   const entry = {
     key: `ticket-hecho-${++seq}`,
     at,
     ticket: t.name,
     // the row as it waited, for an undo that puts it back
     row: extra.row || t,
-    ...hechoFields(kind, ticket, row),
+    ...hechoFields(kind, t),
     busy: false,
     problem: '',
     pending: false,
@@ -639,7 +655,7 @@ function answer(list, how = {}) {
     from.set(t.name, listOf(t.name))
     entries.set(
       t.name,
-      addHecho(kind, shown(t), null, indexOf(t.name), {
+      addHecho(kind, shown(t), indexOf(t.name), {
         pending: true,
         row: waiting.value.find((w) => w.name === t.name) || t,
       }),
@@ -699,6 +715,7 @@ function answer(list, how = {}) {
             from: from.get(t.name),
             ticket: t,
             retry,
+            then,
           })
         return
       }
@@ -720,11 +737,7 @@ function comeBack(t, reason, retry) {
   problems[t.name] = reason
   if (!retry) return
   again.set(t.name, { ...retry.typed, problem: reason })
-  if (
-    !sheet.open &&
-    !settingsOpen.value &&
-    !document.querySelector('[data-ui-sheet][data-state="open"]')
-  )
+  if (!sheet.open && !settingsOpen.value && !sheetOpen())
     openTicket(retry.ticket)
 }
 

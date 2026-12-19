@@ -903,6 +903,7 @@ provide(PAGE_WRITES, {
   painted,
   shown: (key) => !writes.isHidden(key, painted.value),
   cash: { saving: cashSaving, done: cashDone, failed: cashFailed },
+  sheetOpen,
 })
 
 // After a run of taps: one read of the page and the balances. A write that

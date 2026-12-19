@@ -1582,6 +1582,87 @@ describe('tickets', () => {
           ),
         ).not.toBeNull()
       })
+
+      it('«Registrar solos» still saves when the booking’s reply is lost and the read says it was kept', async () => {
+        const mine = ticket({ sugerencia: PROPOSAL, ofrecer_solo: true })
+        let kept = false
+        let reads = 0
+        state.call.mockImplementation(async (method) => {
+          if (method.endsWith('por_explicar.estado')) {
+            reads++
+            return estado({ waiting: kept ? [] : [mine] })
+          }
+          if (method.endsWith('tickets.registrar'))
+            throw new TypeError('Failed to fetch')
+          if (method.endsWith('tickets.regla')) return { tienda: {} }
+          if (method.endsWith('.cuentas')) return { cards: [] }
+          throw new Error(method)
+        })
+        await mount()
+        const sheet = await openSheet(mine.name)
+        button('Cambiar', document.body).click()
+        await flush()
+        sheet.querySelector('[data-ticket-solos]').click()
+        await flush()
+        kept = true
+        host.querySelector('[data-ticket-guardar]').click()
+        await flush()
+        const reglas = () =>
+          state.call.mock.calls.filter(([m]) => m.endsWith('tickets.regla'))
+        // no reply yet: the rule waits for the read
+        expect(reglas()).toHaveLength(0)
+        await vi.waitFor(() => expect(reglas()).toHaveLength(1), {
+          timeout: 3000,
+        })
+        await flush()
+        expect(reglas()[0][1]).toEqual({
+          company: 'Mi Empresa',
+          tienda: 'OXXO',
+          solo: 1,
+          cuenta: 'Cafe - E',
+          caja: 'Caja Fuerte - E',
+          etiquetas: JSON.stringify(['Equipo de la tienda']),
+          pagina: 0,
+        })
+        expect(
+          host.querySelector('[data-tickets-oferta]').textContent,
+        ).toContain(
+          'Listo: los tickets de OXXO en efectivo se registran solos.',
+        )
+        expect(
+          host.querySelector(
+            '[data-por-explicar-hecho] [data-por-explicar-deshacer]',
+          ),
+        ).not.toBeNull()
+        expect(reads).toBeGreaterThanOrEqual(2)
+      })
+
+      it('a «Fue en efectivo» the books refuse keeps its reason on its row among those waiting for the bank', async () => {
+        const card = ticket({
+          forma_pago: 'Card',
+          estado: 'Waiting for the bank',
+          sugerencia: PROPOSAL,
+        })
+        const page = estado()
+        page.tickets.esperando_banco = [card]
+        state.call.mockImplementation(async (method) => {
+          if (method.endsWith('por_explicar.estado')) return page
+          if (method.endsWith('tickets.registrar'))
+            return {
+              tickets: [{ ticket: card.name, ok: false, error: REFUSED }],
+              ofrecer_solo: [],
+            }
+          throw new Error(method)
+        })
+        await mount()
+        button('Fue en efectivo').click()
+        await flush()
+        host.querySelector('[data-ticket-guardar]').click()
+        await flush()
+        expect(
+          host.querySelector('[data-tickets-banco]').textContent,
+        ).toContain(REFUSED)
+      })
     })
 
     it('asks a store for a ticket’s invoice once the data is confirmed, and asks to confirm it first', async () => {
