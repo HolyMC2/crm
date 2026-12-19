@@ -883,17 +883,41 @@ watch(
   { immediate: true },
 )
 
-/** One write of the screen, behind the others: a refusal puts the screen back (`undo`) and says why, with «Volver a intentar» (`again`). */
-function send(task, { undo = null, again = null, settle = true } = {}) {
+// The writes refused since the worker last tapped one: «Volver a intentar» sends
+// them all again, in order.
+let refused = []
+/** The worker taps a write: what the last refusal said goes. */
+function acted() {
+  refused = []
+  problem.value = null
+}
+function refuse(error, again) {
+  if (again) refused.push(again)
+  problem.value = {
+    ...problemOf(error),
+    again: refused.length ? tryAgain : null,
+  }
+}
+function tryAgain() {
+  const all = refused
+  acted()
+  for (const again of all) again()
+}
+
+/** One write of the screen, behind the others: a refusal puts the screen back (`undo`) and says why, with «Volver a intentar» (`again`); its reason stays until the next tap (`tap`: this write is one). */
+function send(
+  task,
+  { undo = null, again = null, settle = true, tap = true } = {},
+) {
+  if (tap) acted()
   if (settle) covered = true
   return writes.run(
     async () => {
-      problem.value = null
       try {
         return (await task()) ?? true
       } catch (error) {
         undo?.()
-        problem.value = { ...problemOf(error), again }
+        refuse(error, again)
         return null
       }
     },
@@ -990,6 +1014,7 @@ function setQty(entry, value) {
   if (!n) return strike(entry)
   typed[line.item] = n
   if (!line.in_draft) return
+  acted()
   // an added line saves its new quantity once the taps stop
   saves.later(line.item, async () => {
     const sent = typed[line.item]
@@ -1002,6 +1027,7 @@ function setQty(entry, value) {
             delete typed[line.item]
         },
         again: () => setQty(entry, sent),
+        tap: false,
       },
     )
     if (gone && !done && problem.value)
@@ -1147,6 +1173,7 @@ function toggleHidden() {
 function setLead(block, days) {
   const supplier = block.supplier
   leadTyped[supplier] = Math.max(0, Math.min(365, days))
+  acted()
   saves.later(`lead:${supplier}`, async () => {
     const sent = leadTyped[supplier]
     // behind the supplier's save in flight: the writes go one by one
@@ -1156,6 +1183,7 @@ function setLead(block, days) {
           delete leadTyped[supplier]
       },
       again: () => setLead(block, sent),
+      tap: false,
     })
     if (gone && !done && problem.value)
       toast.error(

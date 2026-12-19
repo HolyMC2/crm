@@ -191,8 +191,8 @@
             class="lucide-hourglass size-4 text-ink-gray-6"
             aria-hidden="true"
           />
-          <span :class="figure ? 'num tabular-nums' : ''">{{
-            pill.short || pill.label
+          <span :class="figure && !pill.short ? 'num tabular-nums' : ''">{{
+            pill.label
           }}</span>
         </span>
         <span

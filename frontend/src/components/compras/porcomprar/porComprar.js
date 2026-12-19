@@ -169,6 +169,12 @@ function servedQty(line) {
   return line.served_qty ?? (Number(line.in_draft?.qty) || 0)
 }
 
+/** A struck line brought back, as it was: in its supplier's draft again when it was there. */
+function broughtBack({ line, was }) {
+  if (!was?.inDraft || !was.supplier) return { ...line }
+  return { ...line, in_draft: { qty: was.qty }, placed_supplier: was.supplier }
+}
+
 /** The queue as blocks, one per supplier, from the server's lines (most urgent first) and what was picked, typed, placed and hidden on screen. `orders` names the drafts a tap's write made that no read lists yet. */
 export function blocksOf(
   queue,
@@ -189,7 +195,7 @@ export function blocksOf(
     (queue.lines || []).map((line) => [line.item, servedQty(line)]),
   )
   // A product hidden on this screen keeps its place until the next visit, struck
-  // through; one brought back shows as itself until a read lists it again.
+  // through; one brought back shows as it was until a read lists it again.
   const gone = new Map(struck.map((s) => [s.line.item, s]))
   const lines = (queue.lines || []).filter(
     (line) => !gone.has(line.item) || gone.get(line.item).shown,
@@ -201,7 +207,7 @@ export function blocksOf(
         struck: s,
       })
     else if (!lines.some((l) => l.item === s.line.item))
-      lines.splice(Math.min(s.rank, lines.length), 0, { ...s.line })
+      lines.splice(Math.min(s.rank, lines.length), 0, broughtBack(s))
   }
   const entries = lines.map((line, rank) => {
     const picked = line.in_draft
