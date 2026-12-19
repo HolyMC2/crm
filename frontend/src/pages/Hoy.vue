@@ -528,19 +528,21 @@
                       aria-hidden="true"
                     >
                       <span class="flex items-baseline gap-3">
-                        <span class="flex min-w-0 flex-1 items-center gap-1">
-                          <span
-                            :id="`hoy-grupo-${index}-nombre`"
-                            class="line-clamp-2 min-w-0 break-words text-md font-semibold leading-snug text-ink-gray-9"
-                            >{{ card.title }}</span
-                          >
-                          <span
-                            :class="[
-                              'lucide-chevron-down size-4 flex-none text-ink-gray-6 transition-transform motion-reduce:transition-none',
-                              openCards.has(card.key) ? 'rotate-180' : '',
-                            ]"
-                          />
-                        </span>
+                        <!-- The chevron rides on the name's last word, so a
+                             name that wraps at 305 px is never cut and the
+                             chevron never sits alone on a line. -->
+                        <span
+                          :id="`hoy-grupo-${index}-nombre`"
+                          class="min-w-0 flex-1 break-words text-md font-semibold leading-snug text-ink-gray-9"
+                          >{{ nameParts(card.title)[0]
+                          }}<span class="whitespace-nowrap"
+                            >{{ nameParts(card.title)[1]
+                            }}<span
+                              :class="[
+                                'lucide-chevron-down ml-1 inline-block size-4 align-middle text-ink-gray-6 transition-transform motion-reduce:transition-none',
+                                openCards.has(card.key) ? 'rotate-180' : '',
+                              ]" /></span
+                        ></span>
                         <span
                           :id="`hoy-grupo-${index}-cifra`"
                           class="num w-12 flex-none text-right text-lg font-semibold leading-snug text-ink-gray-9"
@@ -1152,6 +1154,13 @@ watch(company, (name) => (remembered.value = hoyPliegue.read(name)), {
 const openCards = computed(() =>
   continuarOpen(cards.value, remembered.value.open),
 )
+// A group's name and its last word apart: the last word and the chevron wrap
+// together.
+function nameParts(title) {
+  const text = String(title || '')
+  const tail = text.match(/\S*$/)[0]
+  return [text.slice(0, text.length - tail.length), tail]
+}
 function toggleCard(card) {
   remembered.value = hoyPliegue.write(company.value, {
     open: { [card.key]: !openCards.value.has(card.key) },
