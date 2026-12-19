@@ -53,8 +53,9 @@
     >
       <p>{{ problem.text }}</p>
       <Button
-        v-if="problem.retry"
-        variant="ghost"
+        v-if="problem.retry && unchanged"
+        class="min-h-11"
+        variant="subtle"
         label="Reintentar"
         data-aviso-reintentar
         @click="emit('retry')"
@@ -120,7 +121,7 @@ const TIPOS = [
   { value: 'Cargo', label: 'Salió dinero' },
   { value: 'Abono', label: 'Entró dinero' },
 ]
-const tipo = ref(props.draft?.tipo || props.aviso.tipo || '')
+const tipo = ref(props.draft?.tipo ?? (props.aviso.tipo || ''))
 const importe = ref(
   props.draft?.importe ??
     (Number(props.aviso.importe) ? String(props.aviso.importe) : ''),
@@ -128,6 +129,14 @@ const importe = ref(
 const cuenta = ref(
   props.draft?.bank_account ??
     (props.cuentas.length === 1 ? props.cuentas[0].value : ''),
+)
+// «Reintentar» sends what was sent: once the row holds something else, its own button sends that.
+const unchanged = computed(
+  () =>
+    !props.draft ||
+    (tipo.value === props.draft.tipo &&
+      importe.value === props.draft.importe &&
+      cuenta.value === props.draft.bank_account),
 )
 const word = computed(() => estadoWord(props.aviso.estado))
 const line = computed(() => avisoLine(props.aviso, props.currency))

@@ -106,7 +106,8 @@
               <p>{{ problems[item.key].text }}</p>
               <Button
                 v-if="problems[item.key].retry"
-                variant="ghost"
+                class="min-h-11"
+                variant="subtle"
                 label="Reintentar"
                 data-aviso-reintentar
                 @click="problems[item.key].retry()"
@@ -178,7 +179,8 @@
               <p>{{ problems[item.key].text }}</p>
               <Button
                 v-if="problems[item.key].retry"
-                variant="ghost"
+                class="min-h-11"
+                variant="subtle"
                 label="Reintentar"
                 data-aviso-reintentar
                 @click="problems[item.key].retry()"
@@ -382,8 +384,10 @@ const AvisoRecibo = defineComponent({
 defineProps({ pane: { type: Boolean, default: false } })
 // Taps close together share the one read after them.
 const SETTLE_MS = 800
-// The first «Quitar» asks; the second has this long to say yes.
+// The first «Quitar» asks; the second has this long to say yes, and a click
+// sooner than SURE_MS after the first (a double click) is not a yes.
 const ARMED_MS = 3000
+const SURE_MS = 350
 const LOST = 'No se pudo guardar.'
 const route = useRoute()
 const data = ref(null)
@@ -411,12 +415,13 @@ let epoch = 0
 let unmounted = false
 // what each decision did, kept where its row was: { key, name, group, at, doing, done, pending }
 const receipts = reactive([])
-// a row's refused or lost decision ({ text, retry, lost }) and the values it was sent with
+// a row's refused or lost decision ({ text, retry, lost, done }) and the values it was sent with
 const problems = reactive({})
 const drafts = reactive({})
 const armed = ref('')
+let armedAt = 0
 let disarmTimer = null
-let seq = 0
+let receiptSeq = 0
 
 const backTo = computed(() => ({
   name: 'Bancos',
@@ -551,8 +556,8 @@ function answerLost(error) {
 }
 
 // After a decision whose answer never came, or a retry the books refused: read
-// the page and say whether the books kept it. → whether it still waits, or null.
-async function reread(group, name, at) {
+// the page. → the read, or null when it got no answer either.
+async function reread(at) {
   const from = writes.readFrom()
   let result
   try {
@@ -562,14 +567,16 @@ async function reread(group, name, at) {
   }
   if (at !== epoch) return null
   paint(result, from)
-  return waiting(result, group, name)
+  return result
 }
 
 /**
  * One decision: its receipt takes the row's place now, its write queues behind
  * the others, and a refusal puts the row back as it was sent, with the reason.
- * `retry`: the same decision again after an answer that never came; the books
- * refuse a second decision on the same row, so a refusal then is read first.
+ * The answer may reword the receipt (`d.saved(answer)`). `retry`: a decision
+ * after one whose answer never came; the books refuse a second decision on the
+ * same row, so a refusal then is read first, and when the books kept the
+ * earlier one the receipt says what they hold (`d.kept(read)`).
  */
 function send(d, retry = false) {
   const key = keyOf(d.group, d.name)
@@ -579,7 +586,7 @@ function send(d, retry = false) {
   delete drafts[key]
   const index = itemsOf[d.group].value.findIndex((item) => item.key === key)
   receipts.push({
-    key: `recibo-${++seq}`,
+    key: `recibo-${++receiptSeq}`,
     name: d.name,
     group: d.group,
     at: Math.max(0, index),
@@ -593,17 +600,19 @@ function send(d, retry = false) {
   const at = epoch
   return writes.run(async () => {
     try {
-      await d.write(sentFor)
+      const answer = await d.write(sentFor)
       if (at !== epoch) return
+      receipt.done = d.saved?.(answer) || d.done
       receipt.pending = false
       writes.leaves(key)
     } catch (error) {
       if (at !== epoch) return
       const lost = answerLost(error)
-      const still = lost || retry ? await reread(d.group, d.name, at) : true
+      const read = lost || retry ? await reread(at) : null
       if (at !== epoch) return
-      if (still === false) {
-        // the books kept it: the receipt stays
+      if (read && !waiting(read, d.group, d.name)) {
+        // the books kept it: the receipt stays, in their words
+        receipt.done = d.kept?.(read) || d.done
         receipt.pending = false
         writes.leaves(key)
         return
@@ -612,7 +621,7 @@ function send(d, retry = false) {
       writes.show(key)
       if (d.draft) drafts[key] = d.draft
       problems[key] = lost
-        ? { text: LOST, lost: true, retry: () => send(d, true) }
+        ? { text: LOST, lost: true, done: d.done, retry: () => send(d, true) }
         : { text: errorText(error) }
     } finally {
       writes.pending.delete(key)
@@ -620,7 +629,7 @@ function send(d, retry = false) {
   })
 }
 
-// «Salió $480.00» from what the worker typed or the notice read.
+// «salió $480.00» from what the worker typed or the notice read.
 function moneyLine(tipo, importe) {
   const amount = Math.abs(Number(importe) || 0)
   if (!tipo || !amount) return ''
@@ -631,6 +640,11 @@ function accountName(bankAccount) {
     cuentasConAvisos.value.find((c) => c.value === bankAccount)?.label || ''
   )
 }
+// A notice the books already hold in an account: «Ya estaba en BBVA Débito: salió $480.00».
+function heldWords(row) {
+  const where = accountName(row.bank_account) || 'Bancos'
+  return `Ya estaba en ${where}: ${moneyLine(row.tipo, row.importe) || avisoLine(row)}`
+}
 // The receipt while the books save it and once they answer: «Registrando en
 // BBVA Débito: salió $480.00», then «Registrado en BBVA Débito: salió $480.00».
 function receiptWords(aviso, accion, values) {
@@ -639,6 +653,7 @@ function receiptWords(aviso, accion, values) {
     moneyLine(tipo, values.importe ?? aviso.importe) || avisoLine(aviso)
   const where = accountName(values.bank_account)
   const said = (doing, done, place = '') => ({
+    what,
     doing: `${doing}${place}: ${what}`,
     done: `${done}${place}: ${what}`,
   })
@@ -650,8 +665,27 @@ function receiptWords(aviso, accion, values) {
     case 'nuevo':
       return said('Registrando', 'Registrado', ' como nuevo')
     default:
-      return said('Descartando', 'Descartado')
+      return aviso.estado === 'Posible duplicado'
+        ? {
+            what,
+            doing: 'Descartando: ya está en Bancos',
+            done: 'Descartado: ya está en Bancos',
+          }
+        : said('Descartando', 'Descartado')
   }
+}
+const cents = (amount) => Math.round(Math.abs(Number(amount) || 0) * 100)
+// What a row's decision whose answer never came asked for: «Asignado a …», or ''.
+function lostDone(key) {
+  return problems[key]?.lost ? problems[key].done : ''
+}
+// The books hold the notice as this decision asked: same direction, amount and account.
+function heldAsAsked(row, values) {
+  return (
+    (!values.tipo || values.tipo === row.tipo) &&
+    (values.importe == null || cents(values.importe) === cents(row.importe)) &&
+    (!values.bank_account || values.bank_account === row.bank_account)
+  )
 }
 
 const AVISO_WRITES = {
@@ -664,31 +698,59 @@ const AVISO_WRITES = {
 function decide(aviso, accion, values = {}, typed = null) {
   const method = AVISO_WRITES[accion]
   if (!method) return
-  const key = keyOf('revisar', aviso.name)
+  const { what, ...words } = receiptWords(aviso, accion, values)
+  const before = lostDone(keyOf('revisar', aviso.name))
   send(
     {
       group: 'revisar',
       name: aviso.name,
-      ...receiptWords(aviso, accion, values),
+      ...words,
       draft: typed,
-      write: (company) =>
-        avisosApi(method, { company, aviso: aviso.name, ...values }),
+      write: (forCompany) =>
+        avisosApi(method, {
+          company: forCompany,
+          aviso: aviso.name,
+          ...values,
+        }),
+      // the same movement came by the other channel
+      saved: (answer) =>
+        answer?.estado === 'Ya estaba' ? heldWords(answer) : '',
+      // read after a lost answer: what the books hold may be another decision's
+      kept: (read) => {
+        const row = (read.recientes || []).find((r) => r.name === aviso.name)
+        if (!row) {
+          return before && before !== words.done && accion !== 'descartar'
+            ? `Ya estaba decidido: ${what}`
+            : ''
+        }
+        return row.estado === 'Ya estaba' ||
+          accion === 'descartar' ||
+          !heldAsAsked(row, values)
+          ? heldWords(row)
+          : ''
+      },
     },
-    !!problems[key]?.lost,
+    !!before,
   )
 }
 
 function responderPar(par, method) {
-  const yes = method === 'aceptar_par'
-  const key = keyOf('pares', par.name)
+  const amount = money(Math.abs(Number(par.importe) || 0))
+  const done = `Aviso de ${amount}: ${method === 'aceptar_par' ? 'es la fila del estado' : 'no es esa fila'}`
+  const before = lostDone(keyOf('pares', par.name))
   send(
     {
       group: 'pares',
       name: par.name,
-      done: `Aviso de ${money(Math.abs(Number(par.importe) || 0))}: ${yes ? 'es la fila del estado' : 'no es esa fila'}`,
-      write: (company) => parApi(method, company, par.name),
+      done,
+      write: (forCompany) => parApi(method, forCompany, par.name),
+      // the other answer after a lost one: the books may hold either
+      kept: () =>
+        before && before !== done
+          ? `Aviso de ${amount}: ya estaba decidido`
+          : '',
     },
-    !!problems[key]?.lost,
+    !!before,
   )
 }
 
@@ -699,29 +761,28 @@ function quitar(m) {
     arm(m.name)
     return
   }
+  if (Date.now() - armedAt < SURE_MS) return
   disarm()
-  const key = keyOf('mov', m.name)
-  const amount = Number(m.withdrawal) || Number(m.deposit)
+  const movement = `${Number(m.withdrawal) ? 'salió' : 'entró'} ${money(Number(m.withdrawal) || Number(m.deposit))}`
   send(
     {
       group: 'mov',
       name: m.name,
-      ...quitarWords(Number(m.withdrawal) ? 'salió' : 'entró', money(amount)),
-      write: (company) =>
-        avisosApi('quitar_movimiento', { company, bank_transaction: m.name }),
+      doing: `Quitando: ${movement}`,
+      done: `Quitado: ${movement}`,
+      write: (forCompany) =>
+        avisosApi('quitar_movimiento', {
+          company: forCompany,
+          bank_transaction: m.name,
+        }),
     },
-    !!problems[key]?.lost,
+    !!problems[keyOf('mov', m.name)]?.lost,
   )
-}
-function quitarWords(dir, amount) {
-  return {
-    doing: `Quitando: ${dir} ${amount}`,
-    done: `Quitado: ${dir} ${amount}`,
-  }
 }
 function arm(name) {
   disarm()
   armed.value = name
+  armedAt = Date.now()
   disarmTimer = setTimeout(disarm, ARMED_MS)
   document.addEventListener('pointerdown', otherTap, true)
 }

@@ -3,7 +3,8 @@
 // takes its row off and paints its receipt before the books answer; decisions
 // go one by one in tap order and one resumen read follows a run; a refusal
 // brings the row back as typed with the reason on it; an answer that never came
-// reads the page before it says anything; «Quitar» takes two taps.
+// reads the page before it says anything, and its «Reintentar» only sends what
+// the row still holds; «Quitar» takes two taps, never one double click.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -24,6 +25,16 @@ const CUENTAS = [
   {
     bank_account: 'BA-1',
     nombre: 'BBVA Débito',
+    avisos: true,
+    conexion: { enabled: 1, source: 'Avisos' },
+  },
+]
+// two accounts: the worker picks one
+const DOS_CUENTAS = [
+  ...CUENTAS,
+  {
+    bank_account: 'BA-2',
+    nombre: 'Santander Crédito',
     avisos: true,
     conexion: { enabled: 1, source: 'Avisos' },
   },
@@ -91,12 +102,18 @@ const refusal = (message) => ({
 /**
  * The books: resumen lists what nobody decided yet; `answer(method, args)` answers
  * a write (a message, a refusal response, or a throw for an answer that never came)
- * and `keep(method, args)` says whether the books kept it.
+ * and `keep(method, args)` says whether the books kept it; `recientes` is what
+ * they hold in an account; `cuentas` the accounts that receive notices.
  */
-function books(answer = async () => ({ ok: true }), keep = () => true) {
+function books(
+  answer = async () => ({ ok: true }),
+  keep = () => true,
+  cuentas = CUENTAS,
+) {
   const calls = []
   const flight = { now: 0, most: 0 }
   const decided = new Set()
+  const recientes = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url, init) => {
@@ -105,7 +122,7 @@ function books(answer = async () => ({ ok: true }), keep = () => true) {
       calls.push([method, args])
       let message
       if (method === 'resumen') {
-        const page = PAGE()
+        const page = { ...PAGE(), cuentas, recientes: [...recientes] }
         page.por_revisar = page.por_revisar.filter((a) => !decided.has(a.name))
         page.pares = page.pares.filter((p) => !decided.has(p.name))
         page.no_aparecen = page.no_aparecen.filter((m) => !decided.has(m.name))
@@ -140,6 +157,7 @@ function books(answer = async () => ({ ok: true }), keep = () => true) {
     calls,
     flight,
     decided,
+    recientes,
     of: (m) => calls.filter(([x]) => x === m),
     writes: () => calls.filter(([x]) => x !== 'resumen'),
   }
@@ -181,6 +199,12 @@ async function mountPage() {
     settle,
     row: (name) => q(`[data-aviso="${name}"]`),
     tap: (name, label) => byText(q(`[data-aviso="${name}"]`), label).click(),
+    pick: async (name, account) => {
+      const select = q(`[data-aviso="${name}"] select`)
+      select.value = account
+      select.dispatchEvent(new Event('change'))
+      await nextTick()
+    },
     par: (name) => q(`[data-avisos-par="${name}"]`),
     mov: () => q('[data-avisos-no-aparecen] li:not([data-avisos-recibo])'),
     quitar: () => q('[data-avisos-quitar]'),
@@ -293,7 +317,11 @@ describe('Avisos del banco at the tap', () => {
     expect(door.of('resumen').length - before).toBe(1)
     await vi.advanceTimersByTimeAsync(5000)
     expect(door.of('resumen').length - before).toBe(1)
-    expect(page.receipts().map((r) => r.name)).toEqual(['A-1', 'A-2', 'A-3'])
+    expect(page.receipts().map((r) => [r.name, r.text])).toEqual([
+      ['A-1', 'Descartado: Compraste $480.00 en FERRETERIA'],
+      ['A-2', 'Asignado a BBVA Débito: salió $480.00'],
+      ['A-3', 'Descartado: ya está en Bancos'],
+    ])
     expect(page.receipts().every((r) => !r.saving)).toBe(true)
   })
 
@@ -420,7 +448,43 @@ describe('Avisos del banco at the tap', () => {
     await page.settle()
     expect(page.row('A-2')).toBeNull()
     expect(page.el.querySelector('[data-aviso-problema]')).toBeNull()
-    expect(page.receipts()[0]).toMatchObject({ name: 'A-2', saving: false })
+    // the same decision: the books hold what was asked
+    expect(page.receipts()).toEqual([
+      {
+        name: 'A-2',
+        text: 'Asignado a BBVA Débito: salió $480.00',
+        saving: false,
+      },
+    ])
+  })
+
+  it('a pair answered the other way after a lost answer, refused because the first went through, says it was already decided', async () => {
+    let tries = 0
+    const door = books(
+      async () => {
+        tries += 1
+        if (tries === 1) throw new TypeError('Failed to fetch')
+        return refusal(
+          'Este aviso ya no tiene una fila del estado que confirmar.',
+        )
+      },
+      () => false,
+    )
+    const page = await mountPage()
+    page.par('P-1').querySelector('[data-avisos-par-si]').click()
+    await page.settle()
+    expect(page.problem(page.par('P-1'))).toBe('No se pudo guardar.')
+    door.decided.add('P-1')
+    page.par('P-1').querySelector('[data-avisos-par-no]').click()
+    await page.settle()
+    expect(page.el.querySelector('[data-aviso-problema]')).toBeNull()
+    expect(page.receipts()).toEqual([
+      {
+        name: 'P-1',
+        text: 'Aviso de $500.00: ya estaba decidido',
+        saving: false,
+      },
+    ])
   })
 
   it('«Sí, es esa» leaves at the tap; a refusal comes back on its own pair with the reason', async () => {
@@ -470,7 +534,7 @@ describe('Avisos del banco at the tap', () => {
     expect(page.quitar().textContent.trim()).toBe('Quitar')
 
     page.quitar().click()
-    await nextTick()
+    await vi.advanceTimersByTimeAsync(400)
     page.quitar().click()
     await nextTick()
     expect(page.mov()).toBeNull()
@@ -485,6 +549,117 @@ describe('Avisos del banco at the tap', () => {
     await vi.advanceTimersByTimeAsync(1000)
     expect(page.receipts()).toEqual([
       { name: 'M-1', text: 'Quitado: salió $120.00', saving: false },
+    ])
+  })
+
+  it('a double click on «Quitar» only asks', async () => {
+    const door = books()
+    const page = await mountPage()
+    vi.useFakeTimers()
+    page.quitar().click()
+    await vi.advanceTimersByTimeAsync(120)
+    page.quitar().click()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(page.quitar().textContent.trim()).toBe('¿Quitar?')
+    expect(page.receipts()).toEqual([])
+    expect(door.of('quitar_movimiento')).toEqual([])
+  })
+
+  it('after a lost answer, a row the worker changed sends what it holds: «Reintentar» goes', async () => {
+    let fail = true
+    const door = books(
+      async () => {
+        if (fail) throw new TypeError('Failed to fetch')
+        return { name: 'A-2', estado: 'Pendiente' }
+      },
+      () => false,
+      DOS_CUENTAS,
+    )
+    const page = await mountPage()
+    await page.pick('A-2', 'BA-1')
+    page.tap('A-2', 'Asignar')
+    await page.settle()
+    const back = () => page.row('A-2')
+    expect(page.problem(back())).toBe('No se pudo guardar.')
+    expect(back().querySelector('select').value).toBe('BA-1')
+    expect(back().querySelector('[data-aviso-reintentar]')).not.toBeNull()
+    await page.pick('A-2', 'BA-2')
+    expect(back().querySelector('[data-aviso-reintentar]')).toBeNull()
+    expect(page.problem(back())).toBe('No se pudo guardar.')
+    // back to what was sent: the same decision again
+    await page.pick('A-2', 'BA-1')
+    expect(back().querySelector('[data-aviso-reintentar]')).not.toBeNull()
+    await page.pick('A-2', 'BA-2')
+    fail = false
+    page.tap('A-2', 'Asignar')
+    await page.settle()
+    expect(door.of('asignar_aviso').map(([, a]) => a.bank_account)).toEqual([
+      'BA-1',
+      'BA-2',
+    ])
+    expect(page.receipts()).toEqual([
+      {
+        name: 'A-2',
+        text: 'Asignado a Santander Crédito: salió $480.00',
+        saving: false,
+      },
+    ])
+  })
+
+  it('a changed decision the books refuse because the lost one went through says what they hold', async () => {
+    let tries = 0
+    const door = books(
+      async () => {
+        tries += 1
+        if (tries === 1) throw new TypeError('Failed to fetch')
+        return refusal('Este aviso ya no espera una cuenta.')
+      },
+      () => false,
+      DOS_CUENTAS,
+    )
+    const page = await mountPage()
+    await page.pick('A-2', 'BA-1')
+    page.tap('A-2', 'Asignar')
+    await page.settle()
+    // the lost call reached the books after the read that showed it waiting
+    door.decided.add('A-2')
+    door.recientes.push(
+      aviso('A-2', { estado: 'Pendiente', bank_account: 'BA-1' }),
+    )
+    await page.pick('A-2', 'BA-2')
+    page.tap('A-2', 'Asignar')
+    await nextTick()
+    expect(page.receipts()[0].text).toBe(
+      'Asignando a Santander Crédito: salió $480.00',
+    )
+    await page.settle()
+    expect(page.el.querySelector('[data-aviso-problema]')).toBeNull()
+    expect(page.receipts()).toEqual([
+      {
+        name: 'A-2',
+        text: 'Ya estaba en BBVA Débito: salió $480.00',
+        saving: false,
+      },
+    ])
+  })
+
+  it('a notice the other channel already brought says so once the books answer', async () => {
+    books(async () => ({
+      name: 'A-2',
+      estado: 'Ya estaba',
+      tipo: 'Cargo',
+      importe: 480,
+      bank_account: 'BA-1',
+    }))
+    const page = await mountPage()
+    page.tap('A-2', 'Asignar')
+    await page.settle()
+    expect(page.receipts()).toEqual([
+      {
+        name: 'A-2',
+        text: 'Ya estaba en BBVA Débito: salió $480.00',
+        saving: false,
+      },
     ])
   })
 })
