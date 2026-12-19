@@ -3,6 +3,9 @@ import { moduleEnabled } from '@/vendor/muelle-shell/contracts'
 // (the person). They boot neutral, light no rail item and guard themselves.
 // Mi cuenta, Mi perfil and the owner's «Ajustes del negocio»: outside every module.
 export const ACCOUNT_PAGES = Object.freeze(['cuenta', 'perfil', 'negocio'])
+// The meta.app of a page that belongs to no module (the 404, the refusal):
+// it boots neutral, past the Ventas gate, and lights nothing on the rail.
+export const NO_MODULE = 'ninguno'
 /** Whether this person may open Mi cuenta (the shell boot's `account.cuenta`). */
 export function cuentaAllowed(boot) {
   return boot?.account?.cuenta === true
@@ -104,7 +107,7 @@ export function recoveryReady(module, boot) {
 }
 /** Whether the shell refuses the module a route belongs to, and the provider's reason. */
 export function moduleRefusal(route, key, { boot, error }) {
-  if (route?.meta?.recovery || key === 'ventas') return null
+  if (route?.meta?.recovery || !key || key === 'ventas') return null
   // The account pages guard themselves from the boot; a boot that never came
   // (a refusal or a failed first load) is still the shell's to explain.
   if (ACCOUNT_PAGES.includes(key)) return error && !boot ? refusal(error) : null

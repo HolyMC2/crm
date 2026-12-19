@@ -160,46 +160,20 @@
           class="min-h-0 flex-1 overflow-y-auto"
           :back="route.fullPath"
         />
-        <section
+        <RefusalPane
           v-else-if="blocked"
           v-show="!appShown"
-          role="alert"
-          class="mx-auto min-h-0 w-full max-w-xl flex-1 space-y-4 overflow-y-auto p-6"
-        >
-          <h1 class="text-xl font-semibold">
-            {{ __('We could not open {0}', [blockedLabel]) }}
-          </h1>
-          <p class="text-sm text-ink-gray-7">
-            {{ blocked.reason || blockedFallback }}
-          </p>
-          <p v-if="blocked.detail" class="text-xs text-ink-gray-5">
-            {{ __('Detail') }}: {{ blocked.detail }}
-          </p>
-          <div class="flex flex-wrap gap-2">
-            <Button
-              v-if="blocked.retry"
-              :label="blockedAsksAccess ? __('Retry permissions') : __('Retry')"
-              @click="reload"
-            />
-            <Button
-              v-if="blocked.resolve"
-              :label="blocked.resolve.label"
-              @click="router.push(blocked.resolve.route)"
-            />
-            <Button
-              v-if="blockedAsksAccess"
-              :label="__('Ask for access')"
-              @click="copyRequest"
-            />
-            <Button
-              v-if="landing"
-              :label="__('Go to {0}', [landing.label])"
-              @click="router.push(landing.to)"
-            />
-            <Button :label="__('Back')" @click="router.back()" />
-          </div>
-          <p v-if="copied" role="status" class="text-sm">{{ copied }}</p>
-        </section>
+          class="min-h-0 flex-1 overflow-y-auto"
+          :module="activeKey"
+          :label="blockedLabel"
+          :state="blockedState"
+          :reason="blocked.reason"
+          :detail="blocked.detail"
+          :asks-access="blockedAsksAccess"
+          :retry="blocked.retry ? retryBlocked : null"
+          :resolve="blocked.resolve"
+          :landing="landing"
+        />
         <main
           v-else
           v-show="!appShown"
@@ -404,7 +378,6 @@ import {
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useOnline } from '@vueuse/core'
-import { Button } from 'frappe-ui'
 import { isMobile } from '@/composables/breakpoint'
 import { keyboardOpen, watchKeyboard } from '@/composables/keyboard'
 import { mobileView } from '@/composables/mobileView'
@@ -495,6 +468,8 @@ const AssistantSheet = lazySheet(
   () => import('@/components/assistant/AssistantSheet.vue'),
 )
 const CameraSheet = lazySheet(loadCameraSheet)
+// A refused module's pane, with every module's words: loaded only when one is.
+const RefusalPane = lazySheet(() => import('./RefusalPane.vue'))
 const ScanSheet = lazySheet(loadScanSheet)
 
 const route = useRoute(),
@@ -525,8 +500,7 @@ const paletteOpen = ref(false),
   paletteMode = ref('all'),
   paletteText = ref(''),
   paletteFocus = ref(0),
-  moreOpen = ref(false),
-  copied = ref('')
+  moreOpen = ref(false)
 const activeKey = computed(() => moduleKeyFor(route))
 // One fact in one place: Mi cuenta says it itself, and on Hoy the trial card
 // already asks for «Activar».
@@ -584,19 +558,18 @@ const backTo = computed(() => {
   return activeModule.value?.to || true
 })
 // A module that failed to load is not a permission matter, unless the server
-// says it was: then asking for access and «Retry permissions» still apply.
+// says it was: then asking for access still applies.
 const blockedAsksAccess = computed(
   () => !blocked.value?.code || blocked.value.code === 'permission',
+)
+// The boot closes the module to this worker: a denial. A boot that could not
+// load (or a module that failed on the server) is a failure to open it.
+const blockedState = computed(() =>
+  blockedAsksAccess.value && !shellError.value ? 'denied' : 'error',
 )
 // The account pages are no module: they answer with their own title.
 const blockedLabel = computed(
   () => moduleMeta(activeKey.value)?.label || headerTitle.value || '',
-)
-const blockedFallback = computed(() =>
-  __(
-    'You do not have permission to see {0}. Ask your manager for access and try again.',
-    [blockedLabel.value],
-  ),
 )
 // Meanwhile the worker keeps working in the first module they do have.
 const landing = computed(() =>
@@ -678,105 +651,10 @@ watch(
   () => (headerHidden.value = false),
 )
 
-function reload() {
-  loadShell({ refresh: true }).catch(() => {})
-}
-// Access requests of the newer modules; the chain in copyRequest answers for the rest.
-const MODULE_REQUESTS = {
-  manual: () =>
-    __(
-      'I need to read the shop manual in Muelle (Manual de la tienda): please check that my user is an active team account.',
-    ),
-  encuestas: () =>
-    __(
-      'I need access to Encuestas: read permission for Quality Feedback in my company so I can follow up on unhappy customers.',
-    ),
-  documentos: () =>
-    __(
-      'I need access to Documentos in Muelle: read permission for the sales, purchase or payment documents I work with (for example Sales Invoice).',
-    ),
-  inventario: () =>
-    __(
-      'I need access to Inventario in Muelle: read permission for Stock Entry and Warehouse in my company.',
-    ),
-  cuenta: () =>
-    __(
-      'I need the «Mi Plan» permission in Muelle to see and pay the shop’s plan (My account).',
-      null,
-      'Cuenta',
-    ),
-  perfil: () =>
-    __(
-      'I need to open my profile in Muelle: please check that my user is an active team account.',
-      null,
-      'Perfil',
-    ),
-}
-async function copyText(text) {
-  try {
-    await navigator.clipboard.writeText(text)
-    copied.value = __('Request copied. Share it with your manager.')
-  } catch {
-    copied.value = text
-  }
-}
-async function copyRequest() {
-  const own = MODULE_REQUESTS[activeKey.value]
-  if (own) return copyText(own())
-  const text =
-    activeKey.value === 'agenda'
-      ? __(
-          'I need access to the Agenda in Muelle: read permission for Event as a staff account, so I can see and schedule my appointments.',
-        )
-      : activeKey.value === 'pendientes'
-        ? __(
-            'I need access to Pendientes: permission to read my ToDo (and Sales tasks, if I sell). Please review my user.',
-          )
-        : activeKey.value === 'cobranza'
-          ? __(
-              'I need access to Cobranza: read permission for Sales Invoice so I can follow what customers owe.',
-            )
-          : activeKey.value === 'gastos'
-            ? __(
-                'I need access to Gastos: read permission for Purchase Invoice so I can follow supplier bills and payments.',
-              )
-            : activeKey.value === 'resultados'
-              ? __(
-                  'I need access to Resultados in Muelle: read permission for the sales, cash or repair numbers of my shop.',
-                )
-              : activeKey.value === 'compras'
-                ? __(
-                    'I need access to Compras: read permission for Purchase Order so I can follow purchases.',
-                  )
-                : activeKey.value === 'productos'
-                  ? __(
-                      'I need access to Productos: read permission for Item so I can see prices and stock.',
-                    )
-                  : activeKey.value === 'garantias'
-                    ? __(
-                        'I need access to Garantías: read permission for Warranty Claim in my company so I can follow warranty and return cases.',
-                      )
-                    : activeKey.value === 'equipo'
-                      ? __(
-                          'I need access to Equipo: my puesto must be Dueño or Encargado so I can follow the team, its shifts and vacations.',
-                        )
-                      : activeKey.value === 'archivos'
-                        ? __(
-                            'I need access to Archivos in Muelle (documents of my company) to receive and classify receipts.',
-                          )
-                        : activeKey.value === 'avisos'
-                          ? __(
-                              'I need my Muelle user to be an active staff (System User) account to see my Avisos; I want to resume them after the change.',
-                            )
-                          : __(
-                              'I need access to Contactos and read permission on the native records to continue. Please check my create/edit permissions if I need to save data.',
-                            )
-  try {
-    await navigator.clipboard.writeText(text)
-    copied.value = __('Request copied. Share it with your manager.')
-  } catch {
-    copied.value = text
-  }
+// The blocked module's retry: true once a fresh boot opens it.
+async function retryBlocked() {
+  await loadShell({ refresh: true })
+  return !blocked.value
 }
 
 // ⌘K / ⌘G open the palette in that mode; in an open palette they switch the

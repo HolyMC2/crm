@@ -87,7 +87,7 @@ import { safeReturn } from '@/composables/useCompras'
 import { goToReturn } from '@/utils/atencion'
 import { inboxSpace, inboxSpaceQuery } from '@/utils/inboxSpaces'
 import { openInboxSettings } from '@/components/Inbox/inboxSettings'
-import PaneState from '@/components/shell/PaneState.vue'
+import PaneState from '@/components/ui/PaneState.vue'
 import { Segmented } from '@/components/ui'
 import LucideArrowLeft from '~icons/lucide/arrow-left'
 const phoneSpaces = [

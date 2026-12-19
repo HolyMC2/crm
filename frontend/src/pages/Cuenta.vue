@@ -55,30 +55,14 @@
           )
         "
       />
-      <EmptyState
+      <RefusalPane
         v-else-if="!allowed"
-        state="denied"
-        :title="__('The shop’s plan is for the owner', null, 'Cuenta')"
-        :message="
-          __(
-            'The shop owner and whoever holds the «Mi Plan» permission see it. Ask the owner for it, then retry.',
-            null,
-            'Cuenta',
-          )
-        "
-        :action="__('Retry', null, 'Cuenta')"
+        module="cuenta"
+        :label="__('My account')"
+        :retry="retryAccess"
+        :landing="landing"
         data-testid="cuenta-guardia"
-        @action="retryAccess"
-      >
-        <Button
-          class="min-h-11"
-          :label="__('Ask for access', null, 'Cuenta')"
-          @click="copyRequest"
-        />
-        <p v-if="copied" role="status" class="w-full text-sm text-ink-gray-7">
-          {{ copied }}
-        </p>
-      </EmptyState>
+      />
       <EmptyState
         v-else-if="door.loading.value && !door.boot.value"
         state="loading"
@@ -280,6 +264,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { Button } from 'frappe-ui'
 import { EmptyState, Segmented } from '@/components/ui'
 import CuentaResumen from '@/components/cuenta/CuentaResumen.vue'
+import RefusalPane from '@/components/shell/RefusalPane.vue'
 import { capable } from '@/components/cuenta/autoservicio'
 import { planView } from '@/components/cuenta/cuenta'
 import { createPagos } from '@/components/cuenta/pagos'
@@ -289,7 +274,11 @@ import {
 } from '@/components/cuenta/recarga'
 import { mutate, read, seam } from '@/components/cuenta/api'
 import { isMobile } from '@/composables/breakpoint'
-import { loadShell, shellBoot } from '@/composables/muelleShell'
+import {
+  firstModuleRoute,
+  loadShell,
+  shellBoot,
+} from '@/composables/muelleShell'
 import { usePullRefresh } from '@/composables/usePullRefresh'
 import { cuentaAllowed } from '@/utils/shellRoutes'
 
@@ -343,7 +332,6 @@ const route = useRoute()
 const router = useRouter()
 const phone = isMobile
 const scroller = ref(null)
-const copied = ref('')
 const mounted = reactive({ activar: false, recargar: false })
 // A «Comprar más espacio» tap waiting for Tienda's Almacenamiento, which
 // answers it once and hands it back (0), so a later visit opens nothing.
@@ -384,6 +372,8 @@ const available = computed(
     shellBoot.value.account?.available !== false,
 )
 const allowed = computed(() => cuentaAllowed(shellBoot.value))
+// Where a person the plan is closed to keeps working.
+const landing = computed(() => firstModuleRoute(shellBoot.value))
 const site = computed(() => door.boot.value?.site || null)
 // The tab track scrolls on a narrow phone and brings the chosen tab into
 // sight when its options change; the web font landing after that widens the
@@ -420,7 +410,7 @@ async function refresh() {
 }
 // A pull re-reads the plan, or the permission when the page is guarded.
 const { pull, refreshing } = usePullRefresh(scroller, () =>
-  allowed.value ? refresh() : retryAccess(),
+  allowed.value ? refresh() : retryAccess().catch(() => {}),
 )
 
 // Mi plan offers «Activar plan» only on a trial. A link (Hoy's card, the
@@ -556,25 +546,9 @@ watch(
   { immediate: true },
 )
 
+// The guard's «Reintentar»: true once a fresh boot lets this person in.
 async function retryAccess() {
-  copied.value = ''
-  await loadShell({ refresh: true }).catch(() => {})
-}
-async function copyRequest() {
-  const text = __(
-    'I need the «Mi Plan» permission in Muelle to see and pay the shop’s plan (My account).',
-    null,
-    'Cuenta',
-  )
-  try {
-    await navigator.clipboard.writeText(text)
-    copied.value = __(
-      'Request copied. Share it with the owner.',
-      null,
-      'Cuenta',
-    )
-  } catch {
-    copied.value = text
-  }
+  await loadShell({ refresh: true })
+  return allowed.value
 }
 </script>

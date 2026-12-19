@@ -62383,3 +62383,173 @@ msgstr "1 vencido"
 msgctxt "Proyecto"
 msgid "{0} overdue"
 msgstr "{0} vencidos"
+
+#: frontend/src/pages/InvalidPage.vue
+msgid "We could not find this page"
+msgstr "No encontramos esta página"
+
+#: frontend/src/composables/muelleShell.js
+msgid "We could not load your permissions. Retry, or ask your manager for access."
+msgstr "No pudimos cargar tus permisos. Reintenta o pide acceso al encargado."
+
+#: frontend/src/components/shell/RefusalPane.vue
+msgid "You do not have access to {0}"
+msgstr "No tienes acceso a {0}"
+
+#: frontend/src/components/shell/RefusalPane.vue
+msgid "We could not check your permissions. Retry once you are back online."
+msgstr "No pudimos revisar tus permisos. Reintenta cuando vuelva la conexión."
+
+#: frontend/src/components/shell/DesktopOnly.vue
+msgid "This section needs a wider screen."
+msgstr "Esta sección necesita una pantalla más ancha."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "Ask your manager to check your user."
+msgstr "Pide al encargado que revise tu usuario."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "I need access to {0} in Muelle. Please check my user."
+msgstr "Necesito acceso a {0} en Muelle. Revisa mi usuario, por favor."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "You still have no access to {0}. Share the request and retry once it is set."
+msgstr "Todavía no tienes acceso a {0}. Comparte la solicitud y reintenta cuando lo ajusten."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "The Agenda needs a staff account that may read events. Ask your manager to check your user."
+msgstr "La Agenda necesita una cuenta de personal con permiso para ver eventos. Pide al encargado que revise tu usuario."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "Archivos needs access to your company’s documents. Ask your manager to check your user."
+msgstr "Archivos necesita acceso a los documentos de tu empresa. Pide al encargado que revise tu usuario."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "Avisos is for active staff accounts. Ask your manager to make your user an active staff user."
+msgstr "Avisos es para cuentas de personal activas. Pide al encargado que convierta tu usuario en un usuario de personal activo."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "Your user is not a staff account yet. Share the request and retry once it is set."
+msgstr "Tu usuario todavía no es de personal. Comparte la solicitud y reintenta cuando lo ajusten."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "Bancos is for whoever keeps the books (the owner, the accounts manager or the accountant). Ask the owner to check your user."
+msgstr "Bancos es para quien lleva la contabilidad (el dueño, el encargado de contabilidad o el contador). Pide al dueño que revise tu usuario."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "I need access to Bancos in Muelle: read permission for my company’s bank accounts or general ledger."
+msgstr "Necesito acceso a Bancos en Muelle: permiso para ver las cuentas bancarias o el libro mayor de mi empresa."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "Cobranza needs permission to read sales invoices. Ask your manager to check your user."
+msgstr "Cobranza necesita permiso para ver las facturas de venta. Pide al encargado que revise tu usuario."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "Compras needs permission to read purchase orders. Ask your manager to check your user."
+msgstr "Compras necesita permiso para ver las órdenes de compra. Pide al encargado que revise tu usuario."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "Contactos needs permission to read contacts, customers or suppliers. Ask your manager to check your user."
+msgstr "Contactos necesita permiso para ver contactos, clientes o proveedores. Pide al encargado que revise tu usuario."
+
+#: frontend/src/utils/refusalCopy.js
+msgctxt "Cuenta"
+msgid "The owner and whoever holds the «Mi Plan» permission see it. Ask the owner for it."
+msgstr "Lo ven el dueño y quien tenga el permiso «Mi Plan». Pídeselo al dueño."
+
+#: frontend/src/utils/refusalCopy.js
+msgctxt "Cuenta"
+msgid "You still do not have the «Mi Plan» permission. Share the request and retry once it is set."
+msgstr "Todavía no tienes el permiso «Mi Plan». Comparte la solicitud y reintenta cuando lo ajusten."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "Documentos needs permission to read at least one kind of document (quotes, orders, invoices, purchases or payments). Ask your manager to check your user."
+msgstr "Documentos necesita permiso para ver al menos un tipo de documento (cotizaciones, pedidos, facturas, compras o pagos). Pide al encargado que revise tu usuario."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "Efectivo is for whoever keeps, carries or checks the shop’s cash. Ask your manager for access to the safe."
+msgstr "Efectivo es para quien cuida, lleva al banco o revisa el efectivo de la tienda. Pide al encargado acceso a la caja fuerte."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "I need access to Efectivo in Muelle: access to my shop’s safe (cash custody)."
+msgstr "Necesito acceso a Efectivo en Muelle: acceso a la caja fuerte de mi tienda (custodia de efectivo)."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "Encuestas needs permission to read customer feedback in your company. Ask the owner to check your user."
+msgstr "Encuestas necesita permiso para ver las respuestas de clientes de tu empresa. Pide al dueño que revise tu usuario."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "Equipo is for the owner and the managers."
+msgstr "Equipo es para el dueño y los encargados."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "Your puesto is not Dueño or Encargado yet. Share the request and retry once it is set."
+msgstr "Tu puesto todavía no es Dueño ni Encargado. Comparte la solicitud y reintenta cuando lo ajusten."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "Garantías needs permission to read warranty cases in your company. Ask your manager to check your user."
+msgstr "Garantías necesita permiso para ver los casos de garantía de tu empresa. Pide al encargado que revise tu usuario."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "Gastos needs permission to read supplier bills. Ask your manager to check your user."
+msgstr "Gastos necesita permiso para ver las facturas de proveedor. Pide al encargado que revise tu usuario."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "Servidor GSM is for whoever manages the suppliers and their costs. Ask the owner to check your user."
+msgstr "Servidor GSM es para quien administra los proveedores y sus costos. Pide al dueño que revise tu usuario."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "I need access to Servidor GSM in Muelle: permission to manage the suppliers’ services and their costs."
+msgstr "Necesito acceso a Servidor GSM en Muelle: permiso para administrar los servicios de proveedores y sus costos."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "Hoy is the start page of team accounts, and your user is not an active team account yet."
+msgstr "Hoy es la página de inicio de las cuentas del equipo, y tu usuario todavía no es una cuenta del equipo activa."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "I need to open Hoy in Muelle: please check that my user is an active team account."
+msgstr "Necesito abrir Hoy en Muelle: revisa que mi usuario sea una cuenta del equipo activa."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "Your user is not an active team account yet. Share the request and retry once it is set."
+msgstr "Tu usuario todavía no es una cuenta del equipo activa. Comparte la solicitud y reintenta cuando lo ajusten."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "Inmobiliaria needs permission to read units or one of its work lists. Ask an administrator to check your user."
+msgstr "Inmobiliaria necesita permiso para ver unidades o alguna de sus listas de trabajo. Pide a un administrador que revise tu usuario."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "I need access to Inmobiliaria in Muelle: read permission for units or my work lists."
+msgstr "Necesito acceso a Inmobiliaria en Muelle: permiso para ver unidades o mis listas de trabajo."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "Inventario needs permission to read stock movements or warehouses. Ask your manager to check your user."
+msgstr "Inventario necesita permiso para ver movimientos de inventario o almacenes. Pide al encargado que revise tu usuario."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "The shop manual is for team accounts. Ask the owner or your manager to check your user."
+msgstr "El manual de la tienda es para las cuentas del equipo. Pide al dueño o al encargado que revise tu usuario."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "Pendientes needs permission to read your to-dos or the sales tasks. Ventas is not needed."
+msgstr "Pendientes necesita permiso para ver tus pendientes o las tareas de ventas. No hace falta acceso a Ventas."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "Mi perfil is for active team accounts. Ask your manager to check your user."
+msgstr "Mi perfil es para las cuentas del equipo activas. Pide al encargado que revise tu usuario."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "Productos needs permission to read items. Ask your manager to check your user."
+msgstr "Productos necesita permiso para ver los artículos. Pide al encargado que revise tu usuario."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "Resultados is for whoever follows the sales, the cash or the repairs (sales, accounts or workshop managers). Ask your manager to check your user."
+msgstr "Resultados es para quien sigue las ventas, el efectivo o las reparaciones (encargados de ventas, de contabilidad o del taller). Pide al encargado que revise tu usuario."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "Deals and leads need access to Ventas. Your other modules stay open."
+msgstr "Para ver tratos y prospectos necesitas acceso a Ventas. Tus demás módulos siguen abiertos."
+
+#: frontend/src/utils/refusalCopy.js
+msgid "I need access to Ventas in Muelle: please check my sales role and my access to the module."
+msgstr "Necesito acceso a Ventas en Muelle: revisa mi rol de ventas y mi acceso al módulo."

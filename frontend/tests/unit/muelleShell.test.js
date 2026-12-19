@@ -116,6 +116,8 @@ import InmobiliariaCola from '@/pages/InmobiliariaCola.vue'
 import InmobiliariaDisponibilidad from '@/pages/InmobiliariaDisponibilidad.vue'
 import InmobiliariaFicha from '@/pages/InmobiliariaFicha.vue'
 import NotPermitted from '@/pages/NotPermitted.vue'
+import InvalidPage from '@/pages/InvalidPage.vue'
+import { NO_MODULE } from '@/utils/shellRoutes'
 import { showSettings } from '@/composables/settings'
 import {
   RAIL_SAVE_DELAY_MS,
@@ -385,7 +387,7 @@ describe('module registry', () => {
     )
     await mount('/agenda')
     const alert = await until(() => document.querySelector('[role="alert"]'))
-    expect(alert.textContent).toContain('We could not open Agenda')
+    expect(alert.textContent).toContain('You do not have access to Agenda')
     expect(alert.textContent).toContain('Tu cuenta no puede abrir la Agenda.')
     expect(alert.querySelector('p').textContent).not.toContain('Contactos')
     expect(document.body.textContent).not.toContain('Agenda page')
@@ -407,7 +409,7 @@ describe('module registry', () => {
     )
     await mount('/archivos')
     const alert = await until(() => document.querySelector('[role="alert"]'))
-    expect(alert.textContent).toContain('We could not open')
+    expect(alert.textContent).toContain('You do not have access to Archivos')
     expect(alert.textContent).toContain('Tu puesto no tiene acceso a Archivos.')
     // The reason never asks for Contactos; «Go to Contactos» is only where to keep working.
     expect(alert.querySelector('p').textContent).not.toContain('Contactos')
@@ -454,7 +456,6 @@ describe('module registry', () => {
       (b) => b.textContent,
     )
     expect(labels).toContain('Retry')
-    expect(labels).not.toContain('Retry permissions')
     expect(labels).not.toContain('Ask for access')
     const boots = () =>
       state.call.mock.calls.filter(
@@ -489,7 +490,7 @@ describe('module registry', () => {
       'Detail: PermissionError: Contactos Settings',
     )
     let labels = [...alert.querySelectorAll('button')].map((b) => b.textContent)
-    expect(labels).toContain('Retry permissions')
+    expect(labels).toContain('Retry')
     expect(labels).toContain('Ask for access')
     app.unmount()
     root.remove()
@@ -515,7 +516,6 @@ describe('module registry', () => {
     expect(alert.textContent).toContain('Esta tienda aún no tiene Contactos')
     labels = [...alert.querySelectorAll('button')].map((b) => b.textContent)
     expect(labels).not.toContain('Retry')
-    expect(labels).not.toContain('Retry permissions')
     expect(labels).not.toContain('Ask for access')
   })
 
@@ -1234,9 +1234,8 @@ describe('Compras in the shell', () => {
       }),
     )
     await mount('/compras')
-    const alert = root.querySelector('[role="alert"]')
-    // The test `__` leaves {0} unformatted; the label is the active module's.
-    expect(alert.textContent).toContain('We could not open')
+    const alert = await until(() => root.querySelector('[role="alert"]'))
+    expect(alert.textContent).toContain('You do not have access to Compras')
     expect(alert.textContent).toContain('Sin permiso de órdenes de compra.')
     // The reason never asks for Contactos; «Go to Contactos» is only where to keep working.
     expect(alert.querySelector('p').textContent).not.toContain('Contactos')
@@ -1343,8 +1342,8 @@ describe('Gastos in the shell', () => {
       }),
     )
     await mount('/gastos')
-    const alert = root.querySelector('[role="alert"]')
-    expect(alert.textContent).toContain('We could not open')
+    const alert = await until(() => root.querySelector('[role="alert"]'))
+    expect(alert.textContent).toContain('You do not have access to Gastos')
     expect(alert.textContent).toContain('Sin permiso de facturas de proveedor.')
     expect(alert.querySelector('p').textContent).not.toContain('Contactos')
   })
@@ -1831,7 +1830,7 @@ describe('Productos in the shell', () => {
       }),
     )
     await mount('/productos')
-    const alert = root.querySelector('[role="alert"]')
+    const alert = await until(() => root.querySelector('[role="alert"]'))
     expect(alert.textContent).toContain(
       'Pide permiso para consultar artículos.',
     )
@@ -2988,8 +2987,8 @@ describe('Avisos in the shell', () => {
     })
     state.mobile.value = false
     await mount('/avisos')
-    const alert = root.querySelector('[role="alert"]')
-    expect(alert.textContent).toContain('We could not open Avisos')
+    const alert = await until(() => root.querySelector('[role="alert"]'))
+    expect(alert.textContent).toContain('You do not have access to Avisos')
     expect(alert.textContent).toContain('Solo personal')
     // The reason never asks for Contactos; «Go to Contactos» is only where to keep working.
     expect(alert.querySelector('p').textContent).not.toContain('Contactos')
@@ -3029,7 +3028,7 @@ describe('Pendientes in the shell', () => {
     state.mobile.value = false
     await mount('/pendientes')
     const alert = await until(() => root.querySelector('[role="alert"]'))
-    expect(alert.textContent).toContain('We could not open Pendientes')
+    expect(alert.textContent).toContain('You do not have access to Pendientes')
     expect(alert.textContent).toContain(refusedPendientes.reason)
     expect(alert.textContent).not.toContain('Contactos page')
     const go = [...alert.querySelectorAll('button')].find(
@@ -4404,12 +4403,12 @@ describe('Inmobiliaria in the shell: every record screen opens, every state lead
       phone: true,
     })
     const ir = await until(() =>
-      [...root.querySelectorAll('button')].find(
-        (b) => b.textContent === 'Ir a Contactos',
+      [...root.querySelectorAll('button')].find((b) =>
+        b.textContent.startsWith('Go to'),
       ),
     )
-    expect(text()).toContain('Para abrir Inmobiliaria necesitas')
-    expect(text()).not.toContain('prospectos de ventas')
+    expect(text()).toContain('Inmobiliaria needs permission to read units')
+    expect(text()).not.toContain('Deals and leads')
     expect(router.currentRoute.value.path).toBe('/not-permitted')
     ir.click()
     await at('/contactos')
@@ -5161,6 +5160,79 @@ describe('Mi cuenta and Mi perfil from the shell', () => {
       await settle()
       expect(root.querySelector('[role="alert"]')).toBeNull()
     })
+})
+
+// A stale or mistyped link: the 404 of no module, with one tap back to work.
+describe('a link to nowhere', () => {
+  async function mountNowhere(path, modules) {
+    state.call.mockImplementation(async (method) => {
+      if (method === 'crm.api.shell.boot') return boot({ modules })
+      throw new Error(`unexpected ${method}`)
+    })
+    router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        {
+          path: '/hoy',
+          component: { render: () => h('p', 'Hoy page') },
+          meta: { app: 'hoy', title: 'Hoy' },
+        },
+        {
+          path: '/:invalidpath',
+          component: InvalidPage,
+          meta: { app: NO_MODULE, title: 'Page not found' },
+        },
+      ],
+    })
+    await router.push(path)
+    await router.isReady()
+    root = document.createElement('div')
+    document.body.append(root)
+    app = createApp({
+      render: () => h(MuelleShell, null, { default: () => h(RouterView) }),
+    })
+    app.config.globalProperties.__ = (text, args) =>
+      args ? text.replace(/{(\d+)}/g, (_, i) => args[i]) : text
+    app.use(router)
+    app.mount(root)
+  }
+
+  it('a worker without Ventas reads the 404 with their landing, no refusal, nothing lit', async () => {
+    state.mobile.value = false
+    await mountNowhere('/no-existe-esta-pagina', {
+      hoy: { key: 'hoy', enabled: true, capabilities: {} },
+      gastos: { key: 'gastos', enabled: true, capabilities: {} },
+    })
+    const page = await until(() =>
+      root.querySelector('[data-testid="invalid-page"]'),
+    )
+    expect(page.textContent).toContain('We could not find this page')
+    expect(root.querySelector('[data-testid="refusal"]')).toBeNull()
+    expect(root.textContent).not.toContain('Ventas')
+    const rail = await until(() => root.querySelector('nav[aria-label="Apps"]'))
+    expect(rail.querySelector('[aria-current="page"]')).toBeNull()
+    const go = await until(() =>
+      [...page.querySelectorAll('button')].find(
+        (b) => b.textContent.trim() === 'Go to Hoy',
+      ),
+    )
+    go.click()
+    await until(() => router.currentRoute.value.path === '/hoy')
+    expect(router.currentRoute.value.path).toBe('/hoy')
+  })
+
+  it('on a phone neither the bar nor Más lights for it', async () => {
+    state.mobile.value = true
+    await mountNowhere('/no-existe-esta-pagina', {
+      hoy: { key: 'hoy', enabled: true, capabilities: {} },
+      gastos: { key: 'gastos', enabled: true, capabilities: {} },
+    })
+    await until(() => root.querySelector('[data-testid="invalid-page"]'))
+    const nav = await until(() =>
+      root.querySelector('nav[aria-label="Main navigation"]'),
+    )
+    expect(nav.querySelector('[aria-current="page"]')).toBeNull()
+  })
 })
 
 describe('inline shell boot (window.muelle_shell_boot)', () => {

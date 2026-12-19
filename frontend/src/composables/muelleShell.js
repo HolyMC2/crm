@@ -10,7 +10,7 @@ import {
 } from '@/vendor/muelle-shell/contracts'
 import { installedSiblings, sortSiblings } from '@/composables/siblingApps'
 import { arrangeShell } from '@/utils/shellLayout'
-import { ACCOUNT_PAGES } from '@/utils/shellRoutes'
+import { ACCOUNT_PAGES, NO_MODULE } from '@/utils/shellRoutes'
 import { sessionBack, sessionEnded, sessionLost } from '@/utils/sessionGuard'
 
 // One boot call (crm.api.shell.boot → ShellBoot) for every shell route; the
@@ -176,7 +176,9 @@ export function loadShell({ refresh = false } = {}) {
       }
       shellError.value = errorText(
         error,
-        'No pudimos cargar tus permisos. Reintenta o pide acceso al encargado.',
+        __(
+          'We could not load your permissions. Retry, or ask your manager for access.',
+        ),
       )
       throw error
     })
@@ -250,7 +252,8 @@ export const unavailableModules = computed(() =>
 export function isNeutralModule(key) {
   return (
     key !== 'ventas' &&
-    (ACCOUNT_PAGES.includes(key) ||
+    (key === NO_MODULE ||
+      ACCOUNT_PAGES.includes(key) ||
       SHELL_MODULES.some((meta) => meta.key === key))
   )
 }
@@ -263,8 +266,9 @@ export function firstModuleRoute(boot, except = null) {
   return module ? { key: module.key, label: module.label, to: module.to } : null
 }
 
-/** The module owning a route: its meta.app or path, every other CRM page is Ventas. */
+/** The module owning a route: its meta.app or path, every other CRM page is Ventas; '' for a page of no module (the 404, the refusal). */
 export function moduleKeyFor(route) {
+  if (route?.meta?.app === NO_MODULE) return ''
   if (route?.meta?.app) return route.meta.app
   return moduleForPath(route?.path || '', hostedModules)?.key || 'ventas'
 }

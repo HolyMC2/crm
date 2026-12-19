@@ -100,7 +100,7 @@ import { isTypingTarget } from '@/vendor/muelle-shell/contracts'
 import { swipeBackHandlers } from '@/composables/swipeBack'
 import { call } from 'frappe-ui'
 import { dealPageState, loadDealPage } from '@/utils/recordPage'
-import PaneState from '@/components/shell/PaneState.vue'
+import PaneState from '@/components/ui/PaneState.vue'
 import {
   activeDeal,
   selectDeal,

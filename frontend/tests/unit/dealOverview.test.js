@@ -152,7 +152,7 @@ vi.mock('@/components/doco/inbox/DealWorkspace.vue', () => ({
   default: { template: '<div class="ws" />' },
 }))
 
-vi.mock('@/components/shell/PaneState.vue', () => ({
+vi.mock('@/components/ui/PaneState.vue', () => ({
   default: { template: '<div class="pane-state" />' },
 }))
 

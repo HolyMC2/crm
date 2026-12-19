@@ -194,13 +194,13 @@ describe('routeHomes', async () => {
 
   const { default: router } = await import('@/router')
 
-  const { hostedModules, moduleKeyFor } = await import(
+  const { hostedModules, isNeutralModule, moduleKeyFor } = await import(
     '@/composables/muelleShell'
   )
 
   const { moduleForPath } = await import('@/vendor/muelle-shell/contracts')
 
-  const { ACCOUNT_PAGES } = await import('@/utils/shellRoutes')
+  const { ACCOUNT_PAGES, NO_MODULE } = await import('@/utils/shellRoutes')
 
   const { routeGroup } = await import('@/composables/navModel')
 
@@ -215,7 +215,6 @@ describe('routeHomes', async () => {
   // Ventas is their home on purpose. A new route lands here only by choice.
   const VENTAS_WITHOUT_A_LIST = new Set([
     '/',
-    '/:invalidpath',
     '/notes',
     '/notes/view/:viewType?',
     '/scripts',
@@ -233,6 +232,7 @@ describe('routeHomes', async () => {
         .filter(
           (route) =>
             route.meta?.app &&
+            route.meta.app !== NO_MODULE &&
             !HOSTED.has(route.meta.app) &&
             !ACCOUNT.has(route.meta.app),
         )
@@ -282,6 +282,20 @@ describe('routeHomes', async () => {
           : []
       })
       expect(wrong).toEqual([])
+    })
+  })
+
+  describe('the pages of no module', () => {
+    it('the 404 and the refusal boot neutral and light nothing', () => {
+      const none = pages.filter((route) => route.meta?.app === NO_MODULE)
+      expect(none.map((route) => route.name).sort()).toEqual([
+        'Invalid Page',
+        'Not Permitted',
+      ])
+      for (const route of none) {
+        expect(isNeutralModule(route.meta.app)).toBe(true)
+        expect(moduleKeyFor({ path: route.path, meta: route.meta })).toBe('')
+      }
     })
   })
 
@@ -447,6 +461,35 @@ describe('routerSession', async () => {
         '/deals?view=kanban',
       )
       expect(fetch).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('a link to nowhere', () => {
+    const noVentas = {
+      user: { name: 'ana@example.test' },
+      modules: {
+        hoy: { key: 'hoy', enabled: true, capabilities: {} },
+        gastos: { key: 'gastos', enabled: true, capabilities: {} },
+      },
+    }
+
+    it('is the 404 for a worker without Ventas, never a Ventas refusal', async () => {
+      state.call.mockResolvedValue(noVentas)
+      await router.push('/no-existe-esta-pagina')
+      expect(router.currentRoute.value.name).toBe('Invalid Page')
+      expect(router.currentRoute.value.path).toBe('/no-existe-esta-pagina')
+      expect(state.call).not.toHaveBeenCalled()
+    })
+
+    it('at any depth, keeping its words', async () => {
+      state.call.mockResolvedValue(noVentas)
+      await router.push('/no-existe/esta-tampoco?x=1')
+      expect(router.currentRoute.value.name).toBe('Invalid Page')
+      expect(router.currentRoute.value.params.invalidpath).toBe(
+        'no-existe/esta-tampoco',
+      )
+      expect(router.currentRoute.value.query).toEqual({ x: '1' })
+      expect(state.call).not.toHaveBeenCalled()
     })
   })
 })

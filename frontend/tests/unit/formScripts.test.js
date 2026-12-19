@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { createApp, h, nextTick, ref } from 'vue'
-import PaneState from '@/components/shell/PaneState.vue'
+import PaneState from '@/components/ui/PaneState.vue'
 import Deal360 from '@/pages/Deal360.vue'
 
 const context = vi.hoisted(() => ({

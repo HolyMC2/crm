@@ -17,7 +17,11 @@ import {
   loadCapabilities,
 } from '@/utils/crmCapabilities'
 import { legacyDealRedirect, legacyVentasRoute } from '@/utils/ventasRoutes'
-import { legacyIdentityRoute, safeIntendedRoute } from '@/utils/shellRoutes'
+import {
+  NO_MODULE,
+  legacyIdentityRoute,
+  safeIntendedRoute,
+} from '@/utils/shellRoutes'
 import { sessionEnded } from '@/utils/sessionGuard'
 import { legacyTasksRoute } from '@/composables/usePendientesRoutes'
 import { prefetchHoy } from '@/utils/hoyPrefetch'
@@ -1874,16 +1878,19 @@ const routes = [
         },
       ]
     : []),
+  // A stale or mistyped link, and the refusal: no module's page, so neither
+  // asks for Ventas or lights a rail item. The 404 says it all on a phone
+  // without the bar's title saying it again.
   {
     path: '/:invalidpath',
     name: 'Invalid Page',
     component: () => import('@/pages/InvalidPage.vue'),
-    meta: { title: 'Page not found' },
+    meta: { app: NO_MODULE, title: 'Page not found', ownPhoneHeader: true },
   },
   {
     path: '/not-permitted',
     name: 'Not Permitted',
-    meta: { app: 'contactos', title: 'Permisos', recovery: true },
+    meta: { app: NO_MODULE, title: 'Permisos', recovery: true },
     component: () => import('@/pages/NotPermitted.vue'),
   },
 ]
@@ -1924,6 +1931,15 @@ router.beforeEach(async (to, from, next) => {
       }),
     )
   }
+  // A link to nowhere, at any depth, is the 404 and never a Ventas refusal
+  // ('/:invalidpath' takes one segment; a deeper one keeps its words, encoded).
+  if (!to.matched.length)
+    return next({
+      name: 'Invalid Page',
+      params: { invalidpath: to.path.slice(1) },
+      query: to.query,
+      hash: to.hash,
+    })
   if (isNeutralModule(to.meta.app)) {
     // Shell modules are separate capabilities; no sales stores/boot here.
     return next()
@@ -1971,8 +1987,6 @@ router.beforeEach(async (to, from, next) => {
     next(gateRoute(to))
   } else if (!isLoggedIn) {
     window.location.href = '/login?redirect-to=/crm'
-  } else if (to.matched.length === 0) {
-    next({ name: 'Invalid Page' })
   } else if (to.meta?.managerOnly && !isManager() && user !== 'Administrator') {
     // same gate as the server (Sales Manager / System Manager)
     next({ name: 'Not Permitted' })
