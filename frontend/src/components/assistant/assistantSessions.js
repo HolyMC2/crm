@@ -67,6 +67,8 @@ export const sessions = reactive({
   receipts: {},
   busy: false,
   error: '',
+  /** The row a refused tap put back (a conversation id or a proposal name): `error` shows under it. */
+  refused: '',
   /** What the last row action did, in one line («Copied.»). */
   notice: '',
   /** The last «Liquidar»: { closed, archived, open } until the next reset or its undo. */
@@ -82,6 +84,7 @@ function errorText(error) {
 
 async function guarded(work) {
   sessions.error = ''
+  sessions.refused = ''
   sessions.notice = ''
   try {
     return await work()
@@ -94,6 +97,7 @@ async function guarded(work) {
 export function showView(view) {
   sessions.view = view
   sessions.error = ''
+  sessions.refused = ''
   if (view === 'list') return loadConversations()
   if (view === 'open') return loadOpenWork()
   if (view === 'agenda') return loadAgenda()
@@ -286,6 +290,15 @@ function locate(id) {
   return null
 }
 
+/** The conversation a refused tap put back, when the list shows it: its reason goes under the row, else under the list. */
+export function refusedConversation() {
+  const id = sessions.error && sessions.refused
+  if (!id || sessions.results) return ''
+  const snoozed =
+    !sessions.showArchived && sessions.snoozed.some((row) => row.id === id)
+  return snoozed || sessions.list.some((row) => row.id === id) ? id : ''
+}
+
 /** `row` into `list` at `at`, or where the server would put it (snoozed: soonest first; the rest: newest first). */
 function placeRow(list, row, at = -1) {
   const rows = sessions[list].filter((r) => r.id !== row.id)
@@ -321,6 +334,7 @@ function rowWrite(
 ) {
   const id = args.conversation_id
   sessions.error = ''
+  sessions.refused = ''
   sessions.notice = ''
   const from = locate(id)
   const shown = from ? show(from.row) : null
@@ -348,6 +362,7 @@ function rowWrite(
       rowWrites.show(id)
       sessions.archivedCount -= count
       sessions.error = errorText(error)
+      sessions.refused = from ? id : ''
       return null
     }
   })
@@ -551,6 +566,14 @@ export function keepProposal(name) {
   sessions.proposals = next
 }
 
+/** The proposal a refused tap left in the tray: its reason goes under it. */
+export function refusedProposal() {
+  const name = sessions.error && sessions.refused
+  return name && sessions.work.proposals.some((p) => p.name === name)
+    ? name
+    : ''
+}
+
 /** The row out of the tray, its receipt on top → what puts both back. */
 function settleRow(name, row, text) {
   const at = sessions.work.proposals.findIndex((p) => p.name === name)
@@ -582,6 +605,7 @@ function settleRow(name, row, text) {
 
 function settle(name, state, method) {
   sessions.error = ''
+  sessions.refused = ''
   const row = sessions.work.proposals.find((p) => p.name === name)
   const declined = method === 'rechazar'
   // a decline changes nothing in the shop: it leaves the tray at the tap
@@ -596,6 +620,7 @@ function settle(name, state, method) {
     } catch (error) {
       putBack?.()
       sessions.error = errorText(error)
+      sessions.refused = row ? name : ''
       return null
     } finally {
       keepProposal(name)
@@ -622,6 +647,7 @@ export function _resetSessions() {
     receipts: {},
     busy: false,
     error: '',
+    refused: '',
     notice: '',
     settled: null,
   })

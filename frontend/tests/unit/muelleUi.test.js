@@ -2392,6 +2392,32 @@ describe('scrollWithin', () => {
       expect(page.scrollTo).not.toHaveBeenCalled()
     })
 
+    it('moves the list only as far as a refusal under its row needs, and not when it shows', () => {
+      const { page, list, message } = layout()
+      // 700 + 60 down, the list shows 100–300: its bottom at the list's bottom
+      expect(scrollWithin(message, { block: 'nearest' })).toBe(true)
+      expect(list.scrollTo).toHaveBeenCalledWith({
+        top: 560,
+        behavior: 'smooth',
+      })
+      expect(page.scrollTo).not.toHaveBeenCalled()
+      // above what the list shows: its top at the list's top
+      list.scrollTop = 800
+      list.scrollTo.mockClear()
+      message.getBoundingClientRect = () => ({ top: 200, height: 60 })
+      scrollWithin(message, { block: 'nearest' })
+      expect(list.scrollTo).toHaveBeenCalledWith({
+        top: 700,
+        behavior: 'smooth',
+      })
+      // already in view: nothing moves
+      list.scrollTop = 600
+      list.scrollTo.mockClear()
+      message.getBoundingClientRect = () => ({ top: 400, height: 60 })
+      expect(scrollWithin(message, { block: 'nearest' })).toBe(false)
+      expect(list.scrollTo).not.toHaveBeenCalled()
+    })
+
     it('leaves everything in place when the list has nothing to scroll', () => {
       const { page, list, message } = layout()
       Object.defineProperty(list, 'scrollHeight', { value: 200 })

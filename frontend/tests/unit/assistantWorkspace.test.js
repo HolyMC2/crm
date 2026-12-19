@@ -23,6 +23,7 @@ import {
   recordTarget,
   stepRows,
   waitingReason,
+  whenWords,
 } from '@/components/assistant/assistantAgenda'
 import {
   _resetCanvas,
@@ -41,6 +42,7 @@ import {
   _resetSessions,
   ACTIONS_API,
   applyProposal,
+  archiveConversation,
   continueConversation,
   CURRENT,
   groupConversations,
@@ -630,6 +632,15 @@ describe('assistantWorkspace', () => {
       )
       expect(q('[data-conversation="C1"]')).not.toBeNull()
       expect(sessions.error).toContain('Ya tienes 10 conversaciones fijadas')
+      // under the row it is about, not at the list's foot
+      expect(
+        q('[data-conversation="C1"] [role="alert"]').textContent,
+      ).toContain('Ya tienes 10 conversaciones fijadas')
+      expect(
+        q('[data-testid="assistant-sidebar"]').querySelectorAll(
+          '[role="alert"]',
+        ),
+      ).toHaveLength(1)
       app.unmount()
       restore()
     })
@@ -859,6 +870,13 @@ describe('assistantAgenda', () => {
       expect(fromPicker('2026-11-03T16:45')).toBe('2026-11-03 16:45')
     })
 
+    it("words a time as doco's agenda does (es_mx.when_es), so a moved row reads the same before and after its answer", () => {
+      expect(whenWords('2026-10-29 19:30', NOW)).toBe('hoy 29 oct, 19:30')
+      expect(whenWords('2026-10-30 09:00', NOW)).toBe('mañana 30 oct, 09:00')
+      expect(whenWords('2026-11-02 09:00', NOW)).toBe('lun 2 nov, 09:00')
+      expect(whenWords('', NOW)).toBe('')
+    })
+
     it('keeps waiting and put-off encargos apart, says what each waits for, and marks the current step', () => {
       const parked = { ...reabasto, encargo: 'ENC-0006', estado: 'Pospuesto' }
       const groups = groupEncargos([cobros, reabasto, parked], NOW)
@@ -948,6 +966,9 @@ describe('assistantAgenda', () => {
       expect(agenda.items.find((r) => r.encargo === 'ENC-0001').cuando).toBe(
         snoozed.hasta,
       )
+      // in doco's words for it, not another wording the answer replaces
+      expect(row().textContent).toContain(whenWords(snoozed.hasta))
+      expect(whenWords(snoozed.hasta)).toMatch(/^mañana \d+ \w+, 09:00$/)
 
       el.querySelector(
         '[data-encargo="ENC-0002"] [data-testid="encargo-done"]',
@@ -1026,6 +1047,20 @@ describe('assistantAgenda', () => {
       await flush()
       expect(el.querySelector('[data-encargo="ENC-0002"]')).not.toBeNull()
       expect(agenda.error).toContain('está cancelado')
+      // the reason is said under the row it is about, once
+      expect(
+        el.querySelector('[data-encargo="ENC-0002"] [role="alert"]')
+          .textContent,
+      ).toContain('está cancelado')
+      expect(el.querySelectorAll('[role="alert"]')).toHaveLength(1)
+      // the next tap clears it
+      el.querySelector(
+        '[data-encargo="ENC-0001"] [data-testid="encargo-snooze"]',
+      ).click()
+      await flush()
+      el.querySelector('[data-encargo="ENC-0001"] [data-pick="hora"]').click()
+      await flush()
+      expect(el.querySelector('[role="alert"]')).toBeNull()
     })
 
     it('shows the checklist and why it waits, and «Seguir» works it now', async () => {
@@ -2278,6 +2313,42 @@ describe('assistantSessions', () => {
       ])
     })
 
+    it('a refused row comes back with its reason under it; a refusal without a row says it under the list', async () => {
+      answers[`${API}.conversations`] = () => ({
+        conversations: [
+          { id: 'CONV-1', title: 'Compras AMOVIL', ended_at: '2026-10-27' },
+          { id: 'CONV-2', title: 'Corte de caja', ended_at: '2026-10-26' },
+        ],
+      })
+      await showView('list')
+      const { el, app } = await mount(AssistantConversations)
+      let refuse
+      answers[`${API}.conversation_archive`] = () =>
+        new Promise((resolve, reject) => (refuse = reject))
+      const archived = archiveConversation('CONV-2', true)
+      await flush()
+      expect(el.querySelector('[data-conversation="CONV-2"]')).toBeNull()
+      refuse(
+        Object.assign(new Error('Esa conversación ya no existe.'), {
+          status: 417,
+        }),
+      )
+      await archived
+      await flush()
+      expect(
+        el.querySelector('[data-conversation="CONV-2"] [role="alert"]')
+          .textContent,
+      ).toContain('ya no existe')
+      expect(el.querySelectorAll('[role="alert"]')).toHaveLength(1)
+      // a row the list no longer shows: the reason stays under the list
+      sessions.list = sessions.list.filter((r) => r.id !== 'CONV-2')
+      await flush()
+      const alerts = el.querySelectorAll('[role="alert"]')
+      expect(alerts).toHaveLength(1)
+      expect(alerts[0].closest('[data-conversation]')).toBeNull()
+      app.unmount()
+    })
+
     it('opens one read-only, and the live one is the chat', async () => {
       answers[`${API}.conversation`] = () => ({
         conversation: { id: 'CONV-1', title: 'Compras AMOVIL' },
@@ -2528,20 +2599,31 @@ describe('assistantSessions', () => {
       _resetSessions()
       work = { captures: [], proposals: [proposal], count: 1 }
       await showView('open')
-      const refused = rejectProposal(proposal.name)
+      const { el, app } = await mount(AssistantOpenWork)
+      el.querySelector(
+        `[data-accion="${proposal.name}"] [data-testid="accion-reject"]`,
+      ).click()
       expect(sessions.work.proposals).toEqual([])
       await flush()
+      expect(el.querySelector(`[data-accion="${proposal.name}"]`)).toBeNull()
       answerReject.reject(
         Object.assign(new Error('Esta acción ya no está en Propuesta.'), {
           status: 417,
         }),
       )
-      await refused
+      await flush()
       expect(sessions.work.proposals.map((p) => p.name)).toEqual([
         proposal.name,
       ])
       expect(sessions.receipts[proposal.name]).toBeUndefined()
       expect(sessions.error).toContain('ya no está en Propuesta')
+      // the reason is said under the proposal that came back, once
+      expect(
+        el.querySelector(`[data-accion="${proposal.name}"] [role="alert"]`)
+          .textContent,
+      ).toContain('ya no está en Propuesta')
+      expect(el.querySelectorAll('[role="alert"]')).toHaveLength(1)
+      app.unmount()
     })
 
     it('an applied proposal shows «Aplicando…» until the receipt, and the tray is read once after', async () => {

@@ -4,6 +4,7 @@
        stock and last price, and the article «Crear» would make, editable. Once
        answered it is one line saying what was done. -->
   <article
+    ref="view"
     class="decision-card rounded-7 border border-outline-gray-2 bg-surface-base"
     :aria-label="title"
     data-testid="decision-card"
@@ -30,7 +31,8 @@
         @click="open = !open"
       >
         <span
-          class="block break-words text-base text-ink-gray-9"
+          class="break-words text-base text-ink-gray-9"
+          :class="open ? 'block' : 'line-clamp-2'"
           data-testid="decision-result"
         >
           {{ result.text }}
@@ -470,10 +472,10 @@
 
       <p
         v-if="state.error"
-        ref="reason"
         role="alert"
         class="px-3 pt-2 text-sm text-ink-red-7"
         data-testid="decision-error"
+        data-reason
       >
         {{ state.error }}
       </p>
@@ -508,12 +510,11 @@
   </article>
 </template>
 <script setup>
-import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { call } from 'frappe-ui'
 import ComprasPicker from '@/components/compras/ComprasPicker.vue'
 import { prepareImage } from '@/components/ui/imageFiles'
 import { errorText } from '@/utils/errorText'
-import { scrollWithin } from '@/utils/scrollWithin'
 import {
   cardKey,
   choiceFor,
@@ -534,6 +535,7 @@ import {
   tap,
   uploadAssistantFile,
 } from './useAssistant'
+import { useReasonInView } from './useReasonInView'
 import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({ card: { type: Object, required: true } })
@@ -549,16 +551,8 @@ const serials = computed(() => serialsOf(props.card))
 const currency = computed(() => props.card.line?.currency || tenantCurrency())
 const state = computed(() => assistant.decisions[cardKey(props.card)] || {})
 const busy = computed(() => state.value.state === 'sending')
-// a refused answer opens the card again: its reason, under the choices, is read
-const reason = ref(null)
-watch(
-  () => state.value.error,
-  (text) =>
-    text &&
-    nextTick(
-      () => reason.value && scrollWithin(reason.value, { block: 'end' }),
-    ),
-)
+// a refused answer opens the card again: its reason, under the choices, in view
+const view = useReasonInView(() => state.value.error)
 const title = computed(() =>
   __('Question about «{0}»', [props.card.line?.text || props.card.subject]),
 )
@@ -597,7 +591,9 @@ function askedLine(action, value, name) {
   if (action === 'create') return draftName(value)
   if (action === 'new') return props.card.proposal?.name || ''
   if (action === 'skip') return ''
-  return name || String(value).trim()
+  // a searched article without a name: the card's subject, never its code
+  if (action === 'code') return name || ''
+  return String(value).trim()
 }
 
 function answer(action, value, name = '') {

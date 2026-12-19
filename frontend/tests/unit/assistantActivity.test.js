@@ -1733,6 +1733,29 @@ describe('decisionCards', () => {
       expect(
         el.querySelector('[data-testid="decision-open"]').getAttribute('href'),
       ).toBe('/productos/IPN001')
+      // doco's longer line keeps the asked line's height: two lines, a tap opens it
+      expect(line().className).toContain('line-clamp-2')
+      el.querySelector('[data-testid="decision-result-body"]').click()
+      await nextTick()
+      expect(line().className).not.toContain('line-clamp-2')
+    })
+
+    it('a searched article without a name reads as the line asked about, never its code', async () => {
+      assistant.loaded = true
+      const card = itemCard({ matches: [{ code: 'IPN007', name: '' }] })
+      assistant.messages = [{ id: 'm1', mid: 'm1', role: 'bot', card }]
+      mocks.call.mockImplementation((method) =>
+        method === `${API}.decision_apply`
+          ? new Promise(() => {})
+          : Promise.resolve({}),
+      )
+      const { el } = mount(AssistantLog, {})
+      await tick()
+      el.querySelector('[data-testid="decision-link"]').click()
+      await nextTick()
+      const line = el.querySelector('[data-testid="decision-result"]')
+      expect(line.textContent).toContain('CELULAR PRUEBA Z9')
+      expect(line.textContent).not.toContain('IPN007')
     })
 
     it('a refused answer opens the card again with the reason', async () => {

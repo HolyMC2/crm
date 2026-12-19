@@ -272,6 +272,16 @@ export async function loadHistory() {
     )
     assistant.messages = [...known, ...unsent]
     assistant.loaded = true
+    // the reply about a card still on «Aplicando…» came while the socket was away
+    const owed = assistant.owed
+    if (
+      owed &&
+      known.some(
+        (m) =>
+          m.role === 'bot' && m.mid && !owed.known.has(m.mid) && !isProgress(m),
+      )
+    )
+      settleOwed()
     // the latest turns' steps: a running turn's line and the answers' «Trabajó …»
     loadActivity(() => asked === generation)
   } catch (error) {
@@ -290,15 +300,15 @@ let silence = null
 function armWatchdog() {
   clearTimeout(silence)
   if (!assistant.thinking) return
-  silence = setTimeout(() => {
+  silence = setTimeout(async () => {
     assistant.thinking = false
     assistant.progress = ''
-    // no reply came: the card stops spinning and says what its tap was
-    settleOwed()
     assistant.error = __(
       'This is taking longer than usual. The answer will appear here when it is ready.',
     )
-    loadHistory()
+    await loadHistory()
+    // no reply came, in the socket or the history: the card stops spinning
+    settleOwed('silence')
   }, SILENCE_MS)
 }
 
@@ -598,13 +608,41 @@ function setCard(id, state) {
   assistant.cards = { ...assistant.cards, [id]: state }
 }
 
-/** The reply an owed card waited for arrived, or the wait ended: the card says what its tap was (`failed`: doco's receipt says the write did not apply). */
-function settleOwed(failed = false) {
+/** A card on «Aplicando…» until Muelle's reply about it. `lost`: the callback's answer never came back, so doco may or may not have the tap. `known`: the messages already on screen, so a history read can tell a new reply. */
+function owe(id, state, lost = false) {
+  settleOwed('next')
+  const known = new Set(assistant.messages.map((m) => m.mid).filter(Boolean))
+  assistant.owed = { id, state, lost, known }
+}
+
+/**
+ * The card that showed «Aplicando…» since its tap says what happened. `by`:
+ * 'reply' (Muelle's reply about it), 'failed' (that reply says the write did
+ * not apply), 'next' (doco took a later tap) or 'silence' (no reply came). An
+ * answer lost on the way that no reply settles reads not applied, with its
+ * buttons back: a tap again does nothing twice.
+ */
+function settleOwed(by = 'reply') {
   const owed = assistant.owed
   if (!owed) return
   assistant.owed = null
-  if (assistant.cards[owed.id] === 'sending')
-    setCard(owed.id, failed ? 'notApplied' : owed.state)
+  if (assistant.cards[owed.id] !== 'sending') return
+  if (by === 'failed') setCard(owed.id, 'notApplied')
+  else if (owed.lost && by !== 'reply') {
+    if (assistant.awaitingReceipt === owed.id) assistant.awaitingReceipt = null
+    setCard(owed.id, 'failed')
+  } else setCard(owed.id, owed.state)
+}
+
+// Muelle's replies no card on «Aplicando…» took (progress lines aside), and what
+// the last one said: a callback whose answer comes after the reply about it
+// settles at once.
+let replies = { free: 0, id: null, failed: false, linked: false }
+
+function statusOf(error) {
+  return Number(
+    error?.status || error?.httpStatus || error?.response?.status || 0,
+  )
 }
 
 /** A choice under a reply: the message closes at once with the option as its state (doco closes it too and tells every screen showing it); a refusal opens it again. */
@@ -615,39 +653,56 @@ export async function choose(message, choice) {
   return ok
 }
 
-/** A tap on a card or a choice: the same callback strings as the Desk. The card shows at the tap the state doco will answer, or «Aplicando…» while a tap that may move money or reach someone waits for Muelle's reply; the callback waits its turn on the queue, and a refusal brings the buttons back with the reason. */
+/** A tap on a card or a choice: the same callback strings as the Desk. The card shows at the tap the state doco will answer, or «Aplicando…» while a tap that may move money or reach someone waits for Muelle's reply; the callback waits its turn on the queue, and a refusal brings the buttons back with the reason. Answers true, false (refused) or null (the answer was lost: Muelle's reply settles the card). */
 export function tap(data, cardId = null, mid = null) {
   const approved = /:a$|^act:/.test(data)
   const answer = approved ? 'confirmed' : 'changed'
   const now = Boolean(cardId) && AT_THE_TAP.test(data)
+  const owed = Boolean(cardId) && !now
   if (cardId) setCard(cardId, now ? answer : 'sending')
   assistant.error = ''
   return writes.enqueue(async () => {
+    const seen = replies.free
     try {
       await call(`${ASSISTANT_API}.callback`, mid ? { data, mid } : { data })
-      if (cardId && !now) {
-        // an earlier card still waiting stops spinning: doco took its tap
-        settleOwed()
-        assistant.owed = { id: cardId, state: answer }
+    } catch (error) {
+      if (!owed || statusOf(error)) {
+        if (cardId) setCard(cardId, 'failed')
+        assistant.error = errorText(error)
+        return false
       }
-      if (cardId && approved) assistant.awaitingReceipt = cardId
+      // no answer came back: doco may have the tap, so the card keeps
+      // «Aplicando…» until Muelle's reply, and a silence reads not applied
+      owe(cardId, answer, true)
+      if (approved) assistant.awaitingReceipt = cardId
       assistant.thinking = true
       armWatchdog()
-      return true
-    } catch (error) {
-      if (cardId) setCard(cardId, 'failed')
-      assistant.error = errorText(error)
-      return false
+      return null
     }
+    if (replies.free > seen) {
+      // Muelle's reply came before this answer did: nothing left to wait for
+      if (owed) {
+        settleOwed('next')
+        setCard(cardId, replies.failed ? 'notApplied' : answer)
+      }
+      if (cardId && approved && !replies.failed) {
+        patchMessage(replies.id, { receiptOf: cardId })
+        if (!replies.linked) assistant.awaitingReceipt = cardId
+      }
+      return true
+    }
+    if (owed) owe(cardId, answer)
+    if (cardId && approved) assistant.awaitingReceipt = cardId
+    assistant.thinking = true
+    armWatchdog()
+    return true
   })
 }
 
 // No answer came back, or doco fell over: the same answer can go once more, and
 // doco answers a resent one with what the first one did. A 4xx is its reasoned «no».
 function answerLost(error) {
-  const status = Number(
-    error?.status || error?.httpStatus || error?.response?.status || 0,
-  )
+  const status = statusOf(error)
   return !(status >= 400 && status < 500)
 }
 
@@ -776,8 +831,17 @@ export function onMessage(payload) {
     assistant.progress = incoming.text
     assistant.thinking = true
   } else {
-    // the reply about a card that showed «Aplicando…» since its tap
-    settleOwed(payload.receipt === 'failed')
+    // the reply about a card that showed «Aplicando…» since its tap; with none
+    // waiting, it may be about a tap whose callback has not answered yet
+    if (assistant.owed)
+      settleOwed(payload.receipt === 'failed' ? 'failed' : 'reply')
+    else
+      replies = {
+        free: replies.free + 1,
+        id: incoming.id,
+        failed: payload.receipt === 'failed',
+        linked: Boolean(firstRecordLink(incoming.text)),
+      }
     assistant.progress = ''
     assistant.thinking = false
     assistant.error = ''
@@ -918,6 +982,7 @@ export function _resetAssistant() {
     loaded: false,
   })
   writes = useTapWrites()
+  replies = { free: 0, id: null, failed: false, linked: false }
   _resetAssistantDoor()
   _resetActivity()
   healed.clear()

@@ -8,7 +8,7 @@
 import { errorText as sentenceOf } from '@/utils/errorText'
 import { reactive } from 'vue'
 import { call } from 'frappe-ui'
-import { formatDateTime } from '@/utils/display'
+import { dayDiff, formatDate, formatTime } from '@/utils/display'
 import { useTapWrites } from '@/composables/useTapWrites'
 import { shellPathFor } from './assistantText'
 import { ASSISTANT_API } from './useAssistant'
@@ -25,6 +25,8 @@ export const agenda = reactive({
   /** the encargo whose bin was tapped once */
   confirming: null,
   error: '',
+  /** the encargo a refused tap put back: `error` shows under it */
+  refused: '',
 })
 
 function errorText(error) {
@@ -57,7 +59,10 @@ export async function loadAgenda({ quiet = false } = {}) {
       (row) => !writes.isHidden(row.encargo, from),
     )
     agenda.loaded = true
-    if (!quiet) agenda.error = ''
+    if (!quiet) {
+      agenda.error = ''
+      agenda.refused = ''
+    }
     if (writes.isFresh(from)) writes.release(from)
   } catch (error) {
     if (quiet) return
@@ -68,7 +73,10 @@ export async function loadAgenda({ quiet = false } = {}) {
       )
     )
       agenda.available = false
-    else agenda.error = errorText(error)
+    else {
+      agenda.error = errorText(error)
+      agenda.refused = ''
+    }
   }
 }
 
@@ -79,6 +87,20 @@ export function parseWhen(text) {
   )
   if (!m) return null
   return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5])
+}
+
+/** «YYYY-MM-DD HH:MM» as doco words an encargo's time (es_mx.when_es: «hoy 19 dic, 08:00», «mañana 20 dic, 09:00», «lun 21 dic, 09:00»): a row a tap moved reads the same before and after doco answers. */
+export function whenWords(text, now = new Date()) {
+  const date = parseWhen(text)
+  if (!date) return ''
+  // the day as doco writes it, without the year
+  const day = formatDate(date, { now: date, relative: false })
+  const diff = dayDiff(date, now)
+  const head =
+    diff === 0 || diff === 1
+      ? `${formatDate(date, { now })} ${day}`
+      : formatDate(date, { now: date, weekday: true, relative: false })
+  return `${head}, ${formatTime(date)}`
 }
 
 /** A Date → «YYYY-MM-DD HH:MM», the form encargos_bot reads. */
@@ -223,6 +245,12 @@ const CLOSED = ['Hecho', 'Cancelado']
 // what a change of plan clears on the row (encargos_bot.NO_WAIT)
 const NO_WAIT = { espera: '', pregunta: '', ultimo_error: '' }
 
+/** The encargo a refused tap put back, when the agenda shows it: its reason goes under the row, else under the agenda. */
+export function refusedEncargo() {
+  const name = agenda.error && agenda.refused
+  return name && agenda.items.some((r) => r.encargo === name) ? name : ''
+}
+
 function replaceRow(name, row) {
   agenda.items = agenda.items.map((r) => (r.encargo === name ? row : r))
 }
@@ -237,6 +265,7 @@ function act(row, accion, args = {}, show = () => undefined) {
   const name = row.encargo
   if (agenda.busy[name]) return null
   agenda.error = ''
+  agenda.refused = ''
   agenda.picking = null
   agenda.confirming = null
   const at = agenda.items.findIndex((r) => r.encargo === name)
@@ -268,6 +297,7 @@ function act(row, accion, args = {}, show = () => undefined) {
       }
       writes.show(name)
       agenda.error = errorText(error)
+      agenda.refused = before ? name : ''
       return null
     } finally {
       if (agenda.busy[name]) {
@@ -279,14 +309,14 @@ function act(row, accion, args = {}, show = () => undefined) {
   })
 }
 
-/** To `hasta` («YYYY-MM-DD HH:MM», site time): the row moves to its new time at once; doco's words for it follow. */
+/** To `hasta` («YYYY-MM-DD HH:MM», site time): the row moves to its new time at once, in doco's words for it. */
 export function snooze(row, hasta) {
   return act(row, 'posponer', { hasta }, (now) => ({
     ...now,
     ...NO_WAIT,
     estado: 'Programado',
     cuando: hasta,
-    cuando_es: formatDateTime(hasta),
+    cuando_es: whenWords(hasta),
   }))
 }
 
@@ -306,12 +336,13 @@ export function doneEncargo(row) {
 
 /** «Seguir»: the assistant works a waiting or stopped encargo now. */
 export function continueEncargo(row) {
+  const at = stamp(new Date())
   return act(row, 'seguir', {}, (now) => ({
     ...now,
     ...NO_WAIT,
     estado: 'Programado',
-    cuando: stamp(new Date()),
-    cuando_es: __('Now'),
+    cuando: at,
+    cuando_es: whenWords(at),
   }))
 }
 
@@ -330,6 +361,7 @@ export function _resetAgenda() {
     picking: null,
     confirming: null,
     error: '',
+    refused: '',
   })
   writes.reset()
   writes = agendaWrites()

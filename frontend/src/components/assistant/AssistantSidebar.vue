@@ -9,6 +9,7 @@
        show on hover or focus, and «⋯» unfolds the rest under it (resolve,
        snooze, rename, a new title, unread, copy, continue). -->
   <nav
+    ref="view"
     class="flex min-h-0 flex-1 flex-col"
     :aria-label="__('Conversations')"
     data-testid="assistant-sidebar"
@@ -319,6 +320,14 @@
                   @rename="startRename"
                 />
               </ExpandTransition>
+              <p
+                v-if="refused === row.id"
+                role="alert"
+                class="px-3 pb-2 text-sm text-ink-red-7"
+                data-reason
+              >
+                {{ sessions.error }}
+              </p>
             </li>
           </ul>
         </section>
@@ -336,7 +345,7 @@
           <li
             v-for="row in sessions.snoozed"
             :key="row.id"
-            class="flex items-center rounded-6 hover:bg-surface-gray-3"
+            class="flex flex-wrap items-center rounded-6 hover:bg-surface-gray-3"
             :data-conversation="row.id"
           >
             <button
@@ -361,14 +370,22 @@
             >
               <span class="lucide-undo-2 size-4" aria-hidden="true" />
             </button>
+            <p
+              v-if="refused === row.id"
+              role="alert"
+              class="w-full px-3 pb-2 text-sm text-ink-red-7"
+              data-reason
+            >
+              {{ sessions.error }}
+            </p>
           </li>
         </ul>
       </section>
       <p
-        v-if="sessions.error"
-        ref="reason"
+        v-if="sessions.error && !refused"
         role="alert"
         class="px-3 text-sm text-ink-red-7"
+        data-reason
       >
         {{ sessions.error }}
       </p>
@@ -400,7 +417,6 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { formatDateTime } from '@/utils/display'
-import { scrollWithin } from '@/utils/scrollWithin'
 import ExpandTransition from '@/components/ui/ExpandTransition.vue'
 import AssistantConversationActions from './AssistantConversationActions.vue'
 import { agenda, dueCount } from './assistantAgenda'
@@ -414,6 +430,7 @@ import {
   newConversation,
   openConversation,
   pinConversation,
+  refusedConversation,
   renameConversation,
   searchConversations,
   sessions,
@@ -422,6 +439,7 @@ import {
   toggleArchived,
 } from './assistantSessions'
 import { archiveRuleText } from './assistantArchive'
+import { useReasonInView } from './useReasonInView'
 
 const due = computed(() => dueCount(agenda.items))
 const agendaLabel = computed(() =>
@@ -456,16 +474,9 @@ watch(
   () => assistant.thinking,
   (thinking, was) => was && !thinking && loadConversations(),
 )
-// a refused row went back to its place: its reason is read under the list
-const reason = ref(null)
-watch(
-  () => sessions.error,
-  (text) =>
-    text &&
-    nextTick(
-      () => reason.value && scrollWithin(reason.value, { block: 'end' }),
-    ),
-)
+// a refused row went back to its place: its reason under it, in view
+const refused = computed(() => refusedConversation())
+const view = useReasonInView(() => sessions.error)
 
 function stamp(row) {
   const parts = [formatDateTime(row.ended_at || row.started_at)]

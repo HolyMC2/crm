@@ -4,6 +4,7 @@
        applied or declined here, re-planned as the worker now (doco
        herramientas.api), and its receipt stays on top. -->
   <div
+    ref="view"
     class="space-y-4 py-2"
     :class="
       docked ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4' : ''
@@ -146,11 +147,24 @@
               }}
             </button>
           </div>
+          <p
+            v-if="refused === row.name"
+            role="alert"
+            class="mt-2 text-sm text-ink-red-7"
+            data-reason
+          >
+            {{ sessions.error }}
+          </p>
         </li>
       </ul>
     </section>
 
-    <p v-if="sessions.error" role="alert" class="text-sm text-ink-red-7">
+    <p
+      v-if="sessions.error && !refused"
+      role="alert"
+      class="text-sm text-ink-red-7"
+      data-reason
+    >
       {{ sessions.error }}
     </p>
   </div>
@@ -166,9 +180,11 @@ import AssistantProse from './AssistantProse.vue'
 import {
   applyProposal,
   keepProposal,
+  refusedProposal,
   rejectProposal,
   sessions,
 } from './assistantSessions'
+import { useReasonInView } from './useReasonInView'
 
 defineProps({ docked: { type: Boolean, default: false } })
 defineEmits(['navigate'])
@@ -178,6 +194,9 @@ const route = useRoute()
 const receipts = computed(() =>
   Object.entries(sessions.receipts).map(([name, r]) => ({ name, ...r })),
 )
+// a refused tap left its proposal in the tray: the reason under it, in view
+const refused = computed(() => refusedProposal())
+const view = useReasonInView(() => sessions.error)
 
 function state(row) {
   return sessions.proposals[row.name] || ''

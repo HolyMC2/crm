@@ -40,6 +40,7 @@ import {
   removeAttachment,
   screenContext,
   send,
+  SILENCE_MS,
   tap,
   useAssistantContext,
 } from '@/components/assistant/useAssistant'
@@ -1108,6 +1109,111 @@ describe('assistant', () => {
         receipt: 'failed',
       })
       expect(assistant.cards['act:c123']).toBe('notApplied')
+    })
+
+    it('a money or send tap whose answer was lost keeps «Aplicando…» until Muelle says what happened', async () => {
+      await openAssistant()
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      const lost = () => Promise.reject(new Error('Failed to fetch'))
+      mocks.call.mockImplementation((method, args) =>
+        method === `${API}.callback` ? lost() : answer(method, args),
+      )
+      // no answer, no status: doco may have the tap, so nothing says refused
+      expect(await tap('agr:RUN-2:p1:a', 'agr:RUN-2:p1:a')).toBe(null)
+      expect(assistant.cards['agr:RUN-2:p1:a']).toBe('sending')
+      expect(assistant.error).toBe('')
+      onMessage({ chat_id: staff.chat_id, mid: 'l1', text: 'Aplicando…' })
+      expect(assistant.cards['agr:RUN-2:p1:a']).toBe('sending')
+      onMessage({ chat_id: staff.chat_id, mid: 'l2', text: 'Quedó ligado.' })
+      expect(assistant.cards['agr:RUN-2:p1:a']).toBe('confirmed')
+
+      // the reply came while the socket was away: the history read settles it
+      await tap('rda:a:M6', 'rda:a:M6')
+      mocks.call.mockImplementation((method, args) =>
+        method === `${API}.history`
+          ? Promise.resolve([
+              { kind: 'bot', mid: 'l3', message: '✅ «Ana Ruiz»: enviado.' },
+            ])
+          : answer(method, args),
+      )
+      await loadHistory()
+      expect(assistant.cards['rda:a:M6']).toBe('changed')
+
+      // nothing ever came: the buttons come back, a tap again does nothing twice
+      mocks.call.mockImplementation((method, args) =>
+        method === `${API}.callback` ? lost() : answer(method, args),
+      )
+      await tap('act:c124', 'act:c124')
+      expect(assistant.cards['act:c124']).toBe('sending')
+      await vi.advanceTimersByTimeAsync(SILENCE_MS)
+      expect(assistant.cards['act:c124']).toBe('failed')
+      expect(assistant.awaitingReceipt).toBe(null)
+      // a 4xx is doco's reasoned no: refused at once
+      mocks.call.mockImplementation((method, args) =>
+        method === `${API}.callback`
+          ? Promise.reject(
+              Object.assign(new Error('Esa propuesta ya no existe.'), {
+                status: 417,
+              }),
+            )
+          : answer(method, args),
+      )
+      expect(await tap('agr:RUN-3:p1:a', 'agr:RUN-3:p1:a')).toBe(false)
+      expect(assistant.cards['agr:RUN-3:p1:a']).toBe('failed')
+      vi.useRealTimers()
+    })
+
+    it("a reply that comes before the callback's own answer settles the card at once", async () => {
+      await openAssistant()
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      let answerCallback
+      mocks.call.mockImplementation((method, args) =>
+        method === `${API}.callback`
+          ? new Promise((resolve) => (answerCallback = resolve))
+          : answer(method, args),
+      )
+      const approved = tap('agr:RUN-4:p1:a', 'agr:RUN-4:p1:a')
+      await vi.waitFor(() => expect(answerCallback).toBeTypeOf('function'))
+      onMessage({
+        chat_id: staff.chat_id,
+        mid: 'q1',
+        text: '✅ Listo: [Seguimiento SEG-0009](/app/crm-task/SEG-0009)',
+      })
+      answerCallback({ ok: true })
+      expect(await approved).toBe(true)
+      expect(assistant.cards['agr:RUN-4:p1:a']).toBe('confirmed')
+      expect(assistant.messages.find((m) => m.mid === 'q1').receiptOf).toBe(
+        'agr:RUN-4:p1:a',
+      )
+      expect(assistant.awaitingReceipt).toBe(null)
+      // nothing left to wait for: no thinking line, no «taking longer»
+      expect(assistant.thinking).toBe(false)
+      await vi.advanceTimersByTimeAsync(SILENCE_MS)
+      expect(assistant.error).toBe('')
+
+      // a reply an earlier card on «Aplicando…» took is not this one's
+      answerCallback = null
+      const first = tap('rda:a:M7', 'rda:a:M7')
+      await vi.waitFor(() => expect(answerCallback).toBeTypeOf('function'))
+      answerCallback({ ok: true })
+      await first
+      expect(assistant.cards['rda:a:M7']).toBe('sending')
+      answerCallback = null
+      const second = tap('rda:p:M8', 'rda:p:M8')
+      await vi.waitFor(() => expect(answerCallback).toBeTypeOf('function'))
+      onMessage({ chat_id: staff.chat_id, mid: 'q2', text: '✅ Enviado.' })
+      expect(assistant.cards['rda:a:M7']).toBe('changed')
+      answerCallback({ ok: true })
+      await second
+      expect(assistant.cards['rda:p:M8']).toBe('sending')
+      expect(assistant.thinking).toBe(true)
+      onMessage({
+        chat_id: staff.chat_id,
+        mid: 'q3',
+        text: '📎 Pedí el comprobante.',
+      })
+      expect(assistant.cards['rda:p:M8']).toBe('changed')
+      vi.useRealTimers()
     })
 
     it('a refused tap brings its buttons back with the reason', async () => {

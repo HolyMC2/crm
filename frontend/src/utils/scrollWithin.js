@@ -18,11 +18,13 @@ export function scrollParent(el) {
 
 /**
  * @param {Element} el
- * @param {{ block?: 'start' | 'center' | 'end', behavior?: ScrollBehavior }} [options]
+ * @param {{ block?: 'start' | 'center' | 'end' | 'nearest', behavior?: ScrollBehavior }} [options]
  *   `end` puts the element's bottom at the list's bottom (a chat's latest
  *   message); `start` its top at the list's top, less its `scroll-margin-top`
  *   as scrollIntoView does (a section under a sticky bar); `center` its middle
- *   at the list's middle (a row another page sent the worker to).
+ *   at the list's middle (a row another page sent the worker to); `nearest`
+ *   moves the list only as far as it takes to show the element, and not at all
+ *   when it shows already (a refusal's line under the row it is about).
  * @returns {boolean} whether a list scrolled
  */
 export function scrollWithin(
@@ -41,6 +43,16 @@ export function scrollWithin(
     box.getBoundingClientRect().top -
     margin
   const height = el.getBoundingClientRect().height
+  if (block === 'nearest') {
+    const below = top + height - (box.scrollTop + box.clientHeight)
+    if (top >= box.scrollTop && below <= 0) return false
+    const to =
+      top < box.scrollTop || height > box.clientHeight
+        ? top
+        : top + height - box.clientHeight
+    box.scrollTo({ top: Math.max(0, to), behavior })
+    return true
+  }
   const target =
     block === 'end'
       ? top + height - box.clientHeight

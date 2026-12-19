@@ -7,6 +7,7 @@
        title has the width (Marco 2026-11-10: «too dense»); a desktop also shows
        pin and archive on hover. -->
   <div
+    ref="view"
     class="space-y-3 py-2"
     :class="
       docked ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4' : ''
@@ -317,6 +318,14 @@
                   @rename="startRename"
                 />
               </ExpandTransition>
+              <p
+                v-if="refused === row.id"
+                role="alert"
+                class="px-3 pb-2 text-sm text-ink-red-7"
+                data-reason
+              >
+                {{ sessions.error }}
+              </p>
             </li>
           </ul>
         </section>
@@ -331,7 +340,7 @@
             <li
               v-for="row in sessions.snoozed"
               :key="row.id"
-              class="flex items-center gap-1"
+              class="flex flex-wrap items-center gap-1"
               :data-conversation="row.id"
             >
               <button
@@ -355,6 +364,14 @@
               >
                 <span class="lucide-undo-2 size-4" aria-hidden="true" />
               </button>
+              <p
+                v-if="refused === row.id"
+                role="alert"
+                class="w-full pb-2 text-sm text-ink-red-7"
+                data-reason
+              >
+                {{ sessions.error }}
+              </p>
             </li>
           </ul>
         </section>
@@ -375,10 +392,10 @@
     </template>
 
     <p
-      v-if="sessions.error"
-      ref="reason"
+      v-if="sessions.error && !refused"
       role="alert"
       class="text-sm text-ink-red-7"
+      data-reason
     >
       {{ sessions.error }}
     </p>
@@ -392,9 +409,8 @@
   </div>
 </template>
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { formatDateTime } from '@/utils/display'
-import { scrollWithin } from '@/utils/scrollWithin'
 import ExpandTransition from '@/components/ui/ExpandTransition.vue'
 import AssistantConversationActions from './AssistantConversationActions.vue'
 import AssistantProse from './AssistantProse.vue'
@@ -406,6 +422,7 @@ import {
   groupConversations,
   openConversation,
   pinConversation,
+  refusedConversation,
   renameConversation,
   searchConversations,
   sessions,
@@ -415,6 +432,7 @@ import {
 } from './assistantSessions'
 import { agenda, dueCount } from './assistantAgenda'
 import { archiveRuleText } from './assistantArchive'
+import { useReasonInView } from './useReasonInView'
 
 defineProps({ docked: { type: Boolean, default: false } })
 defineEmits(['navigate'])
@@ -475,15 +493,12 @@ async function saveName(row) {
   if (title && title !== row.title) await renameConversation(row.id, title)
 }
 
-// a refused row went back to its place: its reason is read where it shows,
-// under the list, even when the list is longer than the screen
-const reason = ref(null)
-watch(
-  () => sessions.error,
-  (text) =>
-    text &&
-    nextTick(
-      () => reason.value && scrollWithin(reason.value, { block: 'end' }),
-    ),
+// a refused row went back to its place: its reason under it, in view (the
+// transcript shows no rows, so there the reason stays under the view)
+const refused = computed(() =>
+  sessions.view === 'transcript' && sessions.transcript
+    ? ''
+    : refusedConversation(),
 )
+const view = useReasonInView(() => sessions.error)
 </script>

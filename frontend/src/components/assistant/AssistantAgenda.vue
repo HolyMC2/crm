@@ -5,6 +5,7 @@
        with the bin and «Cancelar» where the bin was. An encargo with steps
        shows its checklist; a waiting one says what for, with «Seguir». -->
   <div
+    ref="view"
     class="space-y-4 py-2"
     :class="
       docked ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4' : ''
@@ -198,11 +199,24 @@
               </label>
             </div>
           </ExpandTransition>
+          <p
+            v-if="refused === row.encargo"
+            role="alert"
+            class="pt-1 text-sm text-ink-red-7"
+            data-reason
+          >
+            {{ agenda.error }}
+          </p>
         </li>
       </ul>
     </section>
 
-    <p v-if="agenda.error" role="alert" class="text-sm text-ink-red-7">
+    <p
+      v-if="agenda.error && !refused"
+      role="alert"
+      class="text-sm text-ink-red-7"
+      data-reason
+    >
       {{ agenda.error }}
     </p>
   </div>
@@ -221,17 +235,22 @@ import {
   parseWhen,
   quickPicks,
   recordTarget,
+  refusedEncargo,
   snooze,
   stamp,
   stepRows,
   togglePicks,
   waitingReason,
 } from './assistantAgenda'
+import { useReasonInView } from './useReasonInView'
 
 defineProps({ docked: { type: Boolean, default: false } })
 defineEmits(['navigate'])
 
 const groups = computed(() => groupEncargos(agenda.items))
+// a refused tap's row came back: its reason under it, in view
+const refused = computed(() => refusedEncargo())
+const view = useReasonInView(() => agenda.error)
 // the picks are worked out when they open, so «+1 h» is an hour from the tap
 const picks = computed(() => (agenda.picking ? quickPicks() : []))
 const minPick = computed(() =>
