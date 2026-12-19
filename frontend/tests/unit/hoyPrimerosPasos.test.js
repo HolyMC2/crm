@@ -205,9 +205,11 @@ describe('the Primeros pasos card on Hoy', () => {
 
   it('«Ver todo» opens the whole list on Hoy, never the Desk page', async () => {
     await mount()
-    const all = [...root.querySelectorAll('button')].find((b) =>
-      b.textContent.includes('See all'),
+    // The «›» beside the group's header, named for the list it opens.
+    const all = root.querySelector(
+      '[data-hoy-grupo="abordo.primeros_pasos"] [data-hoy-ver-todos]',
     )
+    expect(all.getAttribute('aria-label')).toBe('See all: Primeros pasos')
     all.click()
     expect(
       await until(() => root.querySelector('[data-hoja="PrimerosPasosSheet"]')),
