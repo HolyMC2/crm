@@ -1385,30 +1385,142 @@ describe('hoyLlego', () => {
       expect($('[data-count]').textContent).toBe('2')
     })
 
-    it('«Hacerlo» runs the card and reads it again', async () => {
-      state.call.mockResolvedValueOnce(ANSWER)
-      await mount()
-      state.call.mockResolvedValueOnce({ ok: true, message: 'Quedó ligado' })
+    // A tap answers on the card at once; each write's answer carries the cards, and nothing is read after it.
+    const reads = () =>
+      state.call.mock.calls.filter(([method]) => method === HOY_LLEGO_METHOD)
+        .length
+
+    it('«Mañana» takes the card off at the tap, and «Deshacer» brings it back', async () => {
       state.call.mockResolvedValueOnce({
         ...ANSWER,
-        tarjetas: ANSWER.tarjetas.slice(1),
+        volver: 'doco.docoutils.assistant.ronda.api.hoy_volver',
+        vuelve: '08:30',
       })
-      $('[data-hoy-llego-tarjeta="HLZ-1"] [data-hoy-llego-hacer]').click()
+      await mount()
+      let answer
+      state.call.mockReturnValueOnce(
+        new Promise((resolve) => (answer = resolve)),
+      )
+      $('[data-hoy-llego-tarjeta="HLZ-2"] [data-hoy-llego-manana]').click()
+      await nextTick()
+      expect($('[data-hoy-llego-tarjeta="HLZ-2"]')).toBeNull()
+      expect(state.call).toHaveBeenCalledWith(ANSWER.manana, { name: 'HLZ-2' })
+      const [said, options] = state.toast.mock.calls.at(-1)
+      expect(said).toBe('Tomorrow at 08:30 it comes back.')
+      answer({ ok: true, tarjetas: ANSWER.tarjetas.slice(0, 1) })
       await flush()
-      expect(state.call).toHaveBeenCalledWith(ANSWER.hacer, { name: 'HLZ-1' })
-      expect(state.toast).toHaveBeenCalledWith('Quedó ligado')
       expect($$('[data-hoy-llego-tarjeta]').length).toBe(1)
+      state.call.mockResolvedValueOnce({ ok: true, tarjetas: ANSWER.tarjetas })
+      options.action.onClick()
+      await nextTick()
+      expect($('[data-hoy-llego-tarjeta="HLZ-2"]')).not.toBeNull()
+      await flush()
+      expect(state.call).toHaveBeenLastCalledWith(
+        'doco.docoutils.assistant.ronda.api.hoy_volver',
+        { name: 'HLZ-2' },
+      )
+      expect($$('[data-hoy-llego-tarjeta]').length).toBe(2)
+      expect(reads()).toBe(1)
     })
 
-    it('«Mañana» puts it off; a refusal says why', async () => {
+    it('«Hacerlo» says «Doing it…» until the receipt, and the card leaves with it', async () => {
       state.call.mockResolvedValueOnce(ANSWER)
       await mount()
-      state.call.mockResolvedValueOnce({ ok: false, message: 'Ya no es tuyo' })
+      let receipt
+      state.call.mockReturnValueOnce(
+        new Promise((resolve) => (receipt = resolve)),
+      )
+      $('[data-hoy-llego-tarjeta="HLZ-1"] [data-hoy-llego-hacer]').click()
+      await flush()
+      const [method, args] = state.call.mock.calls.at(-1)
+      expect(method).toBe(ANSWER.hacer)
+      expect(args.name).toBe('HLZ-1')
+      expect(args.request_id).toBeTruthy()
+      // a card that can move money never shows done before the server says so
+      expect(
+        $('[data-hoy-llego-tarjeta="HLZ-1"] [data-hoy-llego-haciendo]')
+          .textContent,
+      ).toBe('Doing it…')
+      expect(
+        $('[data-hoy-llego-tarjeta="HLZ-1"] [data-hoy-llego-manana]'),
+      ).toBeNull()
+      expect(state.toast).not.toHaveBeenCalled()
+      // the other cards stay live
+      expect(
+        $('[data-hoy-llego-tarjeta="HLZ-2"] [data-hoy-llego-hacer]'),
+      ).not.toBeNull()
+      receipt({
+        ok: true,
+        message: 'Quedó ligado',
+        tarjetas: ANSWER.tarjetas.slice(1),
+      })
+      await flush()
+      expect(state.toast).toHaveBeenCalledWith('Quedó ligado')
+      expect($$('[data-hoy-llego-tarjeta]').length).toBe(1)
+      expect(reads()).toBe(1)
+    })
+
+    it("a refused «Mañana» brings the card back with the server's sentence", async () => {
       state.call.mockResolvedValueOnce(ANSWER)
+      await mount()
+      state.call.mockResolvedValueOnce({
+        ok: false,
+        message: 'Ya no es tuyo',
+        tarjetas: ANSWER.tarjetas,
+      })
       $('[data-hoy-llego-tarjeta="HLZ-2"] [data-hoy-llego-manana]').click()
       await flush()
       expect(state.call).toHaveBeenCalledWith(ANSWER.manana, { name: 'HLZ-2' })
-      expect(state.error).toHaveBeenCalledWith('Ya no es tuyo')
+      expect(
+        $('[data-hoy-llego-tarjeta="HLZ-2"] [data-hoy-llego-motivo]')
+          .textContent,
+      ).toContain('Ya no es tuyo')
+      expect(reads()).toBe(1)
+    })
+
+    it('a lost «Hacerlo» answer goes again as the same request, then waits for «Retry»', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      try {
+        state.call.mockResolvedValueOnce(ANSWER)
+        await mount()
+        const gone = Object.assign(new Error('Failed to fetch'), { status: 0 })
+        state.call.mockRejectedValueOnce(gone)
+        state.call.mockRejectedValueOnce(gone)
+        $('[data-hoy-llego-tarjeta="HLZ-1"] [data-hoy-llego-hacer]').click()
+        await flush()
+        await vi.advanceTimersByTimeAsync(1600)
+        await flush()
+        const sent = state.call.mock.calls
+          .filter(([method]) => method === ANSWER.hacer)
+          .map(([, args]) => args.request_id)
+        expect(sent.length).toBe(2)
+        expect(sent[1]).toBe(sent[0])
+        expect(
+          $('[data-hoy-llego-tarjeta="HLZ-1"] [data-hoy-llego-motivo]')
+            .textContent,
+        ).toContain('No answer came back.')
+        // the first run may still be going: the server says so and runs nothing
+        state.call.mockResolvedValueOnce({ ok: false, running: true })
+        state.call.mockResolvedValueOnce({
+          ok: true,
+          message: 'Quedó ligado',
+          tarjetas: ANSWER.tarjetas.slice(1),
+        })
+        $(
+          '[data-hoy-llego-tarjeta="HLZ-1"] [data-hoy-llego-reintentar]',
+        ).click()
+        await flush()
+        await vi.advanceTimersByTimeAsync(1600)
+        await flush()
+        const again = state.call.mock.calls
+          .filter(([method]) => method === ANSWER.hacer)
+          .map(([, args]) => args.request_id)
+        expect(new Set(again)).toEqual(new Set([sent[0]]))
+        expect(state.toast).toHaveBeenCalledWith('Quedó ligado')
+        expect($('[data-hoy-llego-tarjeta="HLZ-1"]')).toBeNull()
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it('a fresh load waits for the list of apps before it asks', async () => {
@@ -1454,7 +1566,7 @@ describe('hoyLlego', () => {
       expect($$('[data-hoy-llego-tarjeta]').length).toBe(2)
     })
 
-    it('an answered card tells the page to read Hoy again', async () => {
+    it('an answered card hands the page its cards, with no read of the day', async () => {
       host = document.createElement('div')
       document.body.appendChild(host)
       const changed = vi.fn()
@@ -1464,15 +1576,20 @@ describe('hoyLlego', () => {
       app.config.globalProperties.__ = (s) => s
       app.mount(host)
       await flush()
-      state.call.mockResolvedValueOnce({ ok: true, message: 'Quedó ligado' })
       state.call.mockResolvedValueOnce({
-        ...ANSWER,
+        ok: true,
+        message: 'Quedó ligado',
         tarjetas: ANSWER.tarjetas.slice(1),
       })
       $('[data-hoy-llego-tarjeta="HLZ-1"] [data-hoy-llego-hacer]').click()
       await flush()
       expect($$('[data-hoy-llego-tarjeta]').length).toBe(1)
       expect(changed).toHaveBeenCalledTimes(1)
+      expect(changed).toHaveBeenCalledWith({
+        section: 'llego',
+        rows: ANSWER.tarjetas.slice(1),
+      })
+      expect(reads()).toBe(0)
     })
 
     it('waits while pending is true and never fires an RPC when initial arrives', async () => {

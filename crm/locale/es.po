@@ -62734,3 +62734,10 @@ msgstr "No se pudo desarchivar la conversación."
 #: frontend/src/composables/inbox.js
 msgid "Could not convert the conversation."
 msgstr "No se pudo convertir la conversación."
+#: frontend/src/components/hoy/HoyLlego.vue
+msgid "Doing it…"
+msgstr "Haciéndolo…"
+
+#: frontend/src/components/hoy/HoyLlego.vue
+msgid "Tomorrow at {0} it comes back."
+msgstr "Mañana a las {0} vuelve."

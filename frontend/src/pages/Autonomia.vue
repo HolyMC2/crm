@@ -108,35 +108,59 @@
                   >
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                  <StatusChip v-bind="stateChip(row.estado)" />
+                  <!-- what was asked, until the server says how it went -->
+                  <StatusChip
+                    v-if="taps.asked.has(row.name)"
+                    :label="taps.asked.get(row.name)"
+                    tone="info"
+                    role="status"
+                  />
+                  <StatusChip v-else v-bind="stateChip(row.estado)" />
                   <span
                     class="text-sm text-[var(--muelle-on-surface-variant)]"
                     >{{ formatDay(row.creation) }}</span
                   >
-                  <span class="flex-1" />
-                  <Button
-                    v-if="rowActions(row).noLoHagas"
-                    class="min-h-11"
-                    label="No lo hagas"
-                    :loading="rowBusy === row.name"
-                    @click="rowCall('no_lo_hagas', row)"
-                  />
-                  <Button
-                    v-if="rowActions(row).deshacer"
-                    class="min-h-11"
-                    label="Deshacer"
-                    :loading="rowBusy === row.name"
-                    @click="rowCall('deshacer', row)"
-                  />
-                  <Button
-                    v-if="rowActions(row).estuvoMal"
-                    variant="ghost"
-                    class="min-h-11"
-                    label="Estuvo mal"
-                    :loading="rowBusy === row.name"
-                    @click="rowCall('estuvo_mal', row)"
-                  />
+                  <template v-if="!taps.asked.has(row.name)">
+                    <span class="flex-1" />
+                    <Button
+                      v-if="rowActions(row).noLoHagas"
+                      class="min-h-11"
+                      label="No lo hagas"
+                      @click="taps.tap('no_lo_hagas', row)"
+                    />
+                    <Button
+                      v-if="rowActions(row).deshacer"
+                      class="min-h-11"
+                      label="Deshacer"
+                      @click="taps.tap('deshacer', row)"
+                    />
+                    <Button
+                      v-if="rowActions(row).estuvoMal"
+                      variant="ghost"
+                      class="min-h-11"
+                      label="Estuvo mal"
+                      @click="taps.tap('estuvo_mal', row)"
+                    />
+                  </template>
                 </div>
+                <!-- Why the server refused the tap, or what an undo left. -->
+                <p
+                  v-if="taps.notes.has(row.name)"
+                  :role="
+                    taps.notes.get(row.name).tone === 'error'
+                      ? 'alert'
+                      : 'status'
+                  "
+                  class="text-sm"
+                  :class="
+                    taps.notes.get(row.name).tone === 'error'
+                      ? 'text-ink-red-7'
+                      : 'text-[var(--muelle-on-surface-variant)]'
+                  "
+                  data-autonomia-motivo
+                >
+                  {{ taps.notes.get(row.name).text }}
+                </p>
               </li>
             </ListGroup>
           </template>
@@ -499,6 +523,7 @@ import {
   signWays,
   stateChip,
 } from '@/components/autonomia/autonomia'
+import { useHechoSoloTaps } from '@/components/autonomia/hechoSoloTaps'
 
 const CAPS = [
   { field: 'tope_accion', label: 'Por acción' },
@@ -512,7 +537,6 @@ const problem = ref('')
 const busy = ref(false)
 const tab = ref('reglas')
 const done = ref([])
-const rowBusy = ref('')
 const form = ref(null)
 const pristine = ref('')
 const editOpen = ref(false)
@@ -579,7 +603,7 @@ async function load() {
       call(`${API}hecho_solo`, { dias: 7 }),
     ])
     page.value = state
-    done.value = hecho.rows || []
+    done.value = taps.merge(hecho.rows)
   } catch (error) {
     problem.value = errorText(error, 'No pude leer lo que Muelle hace solo.')
   }
@@ -756,21 +780,24 @@ async function removeRule() {
   }
 }
 
-const ROW_DONE = {
-  deshacer: 'Deshecho',
-  no_lo_hagas: 'No se hará',
-  estuvo_mal: 'Anotado: te lo vuelvo a preguntar',
-}
-async function rowCall(method, row) {
-  rowBusy.value = row.name
+// «Lo que hizo solo»: a tap answers on its row at once; the answer carries the
+// row, and one quiet read of the areas («N esta semana», a rule sent back to
+// Pregúntame) follows a run of taps.
+const taps = useHechoSoloTaps({
+  rows: done,
+  reread: load,
+  settle: readAreas,
+  receipt(method, got) {
+    // what the row cannot show: the rule went back to «Pregúntame»
+    if (method === 'estuvo_mal')
+      toast.success(got?.recibo || 'Anotado: te lo vuelvo a preguntar')
+  },
+})
+async function readAreas() {
   try {
-    const got = await call(`${API}${method}`, { accion: row.name })
-    toast.success(got?.recibo || ROW_DONE[method])
-    load()
-  } catch (error) {
-    toast.error(errorText(error, 'No se pudo.'))
-  } finally {
-    rowBusy.value = ''
+    page.value = await call(`${API}estado`)
+  } catch {
+    // the areas keep what they showed until the next read
   }
 }
 

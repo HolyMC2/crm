@@ -23,16 +23,32 @@
           <span class="block text-base text-ink-gray-9 [text-wrap:pretty]">{{
             row.resumen
           }}</span>
-          <span class="block text-sm text-[var(--muelle-on-surface-variant)]">{{
-            stateChip(row.estado).label
-          }}</span>
+          <span
+            class="block text-sm text-[var(--muelle-on-surface-variant)]"
+            :role="taps.asked.has(row.name) ? 'status' : undefined"
+            >{{ taps.asked.get(row.name) || stateChip(row.estado).label }}</span
+          >
+          <!-- Why the server refused the tap, or what an undo left. -->
+          <span
+            v-if="taps.notes.has(row.name)"
+            :role="
+              taps.notes.get(row.name).tone === 'error' ? 'alert' : 'status'
+            "
+            class="block text-sm"
+            :class="
+              taps.notes.get(row.name).tone === 'error'
+                ? 'text-ink-red-7'
+                : 'text-[var(--muelle-on-surface-variant)]'
+            "
+            data-hoy-hecho-motivo
+            >{{ taps.notes.get(row.name).text }}</span
+          >
         </span>
         <Button
-          v-if="row.no_lo_hagas || row.deshacer"
+          v-if="!taps.asked.has(row.name) && (row.no_lo_hagas || row.deshacer)"
           class="min-h-11 shrink-0"
           :label="row.no_lo_hagas ? 'No lo hagas' : 'Deshacer'"
-          :loading="busy === row.name"
-          @click="act(row)"
+          @click="taps.tap(row.no_lo_hagas ? 'no_lo_hagas' : 'deshacer', row)"
         />
       </li>
     </ul>
@@ -40,28 +56,39 @@
 </template>
 <script setup>
 import { onMounted, ref, watch } from 'vue'
-import { Button, call, toast } from 'frappe-ui'
+import { Button, call } from 'frappe-ui'
 import HoySection from '@/components/hoy/HoySection.vue'
 import { API, stateChip } from '@/components/autonomia/autonomia'
+import { useHechoSoloTaps } from '@/components/autonomia/hechoSoloTaps'
 import { hasApp, loadCapabilities } from '@/utils/crmCapabilities'
-import { errorText } from '@/utils/errorText'
 
 const props = defineProps({
   initial: { type: Object, default: undefined },
   pending: { type: Boolean, default: false },
 })
+// A tap's answer: `{ section, rows }` puts the block on the page's day as the
+// server left it, with no read of the day.
 const emit = defineEmits(['changed'])
 
 const rows = ref([])
-const busy = ref('')
 let loaded = false
+const shown = (list) => (list || []).filter((r) => r.estado !== 'Ensayo')
+
+const taps = useHechoSoloTaps({
+  rows,
+  changed(list) {
+    if (props.initial !== undefined)
+      emit('changed', { section: 'hecho_solo', rows: list })
+  },
+  reread: load,
+})
 
 watch(
   () => props.initial,
   (val) => {
     if (val !== undefined) {
       loaded = true
-      rows.value = (val?.rows || []).filter((r) => r.estado !== 'Ensayo')
+      rows.value = taps.merge(shown(val?.rows))
     }
   },
   { immediate: true },
@@ -73,7 +100,7 @@ async function load() {
   if (!hasApp('doco')) return
   try {
     const got = await call(`${API}hecho_solo`, { dias: 1 })
-    rows.value = (got?.rows || []).filter((r) => r.estado !== 'Ensayo')
+    rows.value = taps.merge(shown(got?.rows))
   } catch {
     // only the owner reads it: anyone else simply has no block
     rows.value = []
@@ -89,19 +116,4 @@ onMounted(() => {
   if (!props.pending && !loaded && props.initial === undefined) load()
 })
 defineExpose({ load })
-
-async function act(row) {
-  busy.value = row.name
-  try {
-    const method = row.no_lo_hagas ? 'no_lo_hagas' : 'deshacer'
-    const got = await call(`${API}${method}`, { accion: row.name })
-    toast.success(got?.recibo || (row.no_lo_hagas ? 'No se hará' : 'Deshecho'))
-    await load()
-    emit('changed')
-  } catch (error) {
-    toast.error(errorText(error, 'No se pudo.'))
-  } finally {
-    busy.value = ''
-  }
-}
 </script>
