@@ -1938,6 +1938,22 @@ describe('efectivoPagina', () => {
       expect(waitingRows()).toHaveLength(2)
     })
 
+    it('on a desk drops the two tracks while searching, so what it found is one centred list', async () => {
+      width(1280)
+      state4.call.mockResolvedValue(homeRead())
+      await mount(Efectivo)
+      const tracks = root.querySelector('[data-efectivo-pistas]')
+      expect(tracks.className).toContain('lg:grid')
+
+      await type('910')
+      expect(seals()).toEqual(['S-0001'])
+      expect(tracks.className).not.toContain('lg:grid')
+      expect(tracks.className).toContain('max-w-3xl')
+
+      await type('')
+      expect(tracks.className).toContain('lg:grid')
+    })
+
     it('lists several safes as rows that scope the page; one safe keeps its actions in the cash card', async () => {
       state4.call.mockResolvedValue(
         homeRead({
@@ -2194,6 +2210,30 @@ describe('efectivoPagina', () => {
       expect(root.querySelector('[data-efectivo-cajas-error]')).toBeNull()
       expect(all('[data-caja]')).toHaveLength(2)
     })
+
+    it('a live reload that fails keeps the listed cajas and retries the whole read', async () => {
+      state4.call.mockImplementation(async (method) =>
+        method.endsWith('list_stores') ? stores : registers,
+      )
+      await mount(EfectivoCajas)
+      state4.call.mockRejectedValueOnce(
+        Object.assign(new Error('call'), { messages: ['Sin conexión'] }),
+      )
+      await page.value.reload()
+      await nextTick()
+      const line = root.querySelector('[data-efectivo-cajas-error]')
+      expect(text(line)).toBe('Sin conexión Reintentar')
+      expect(
+        root.querySelector('[role="alert"]:not([data-efectivo-cajas-error])'),
+      ).toBeNull()
+      expect(all('[data-caja]')).toHaveLength(2)
+
+      line.querySelector('button').click()
+      await vi.waitFor(() =>
+        expect(root.querySelector('[data-efectivo-cajas-error]')).toBeNull(),
+      )
+      expect(all('[data-caja]')).toHaveLength(2)
+    })
   })
 })
 
@@ -2241,6 +2281,18 @@ describe('efectivoInicio', () => {
       expect(grouped[0]).not.toHaveProperty('count')
     })
 
+    it('leaves a group without a total when one of its bags has no amount', () => {
+      const unknown = {
+        ...safe,
+        bags: safe.bags.map((b) =>
+          b.name === 'B2' ? { ...b, amount: null } : b,
+        ),
+      }
+      const [group] = home.groupWaiting(home.waitingRows([unknown]))
+      expect(group).toMatchObject({ kind: 'bags', subtitle: '2 bolsas' })
+      expect(group.amount).toBe('')
+    })
+
     it('reads an authorization in the currency of the safe it names', () => {
       const usd = { ...safe, safe: 'SAFE-USD', currency: 'USD', waiting: [] }
       const [row] = home.waitingRows([{ ...safe, waiting: [] }, usd], {
@@ -2258,6 +2310,22 @@ describe('efectivoInicio', () => {
       expect(row.currency).toBe('USD')
       expect(row.amount).toContain('12.50')
       expect(row.amount).not.toBe('$12.50')
+
+      // Scoped to the peso safe, the dollar safe it names still gives the currency.
+      const [scoped] = home.waitingRows([{ ...safe, waiting: [] }], {
+        authorizations: [
+          {
+            name: 'A1',
+            event: 'cancel',
+            document_name: 'PE-1',
+            requested_by: 'jenni@x',
+            amount_minor: '1250',
+            legs: [{ account: 'Caja USD', safe: 'SAFE-USD' }],
+          },
+        ],
+        currencySafes: [{ ...safe, waiting: [] }, usd],
+      })
+      expect(scoped.currency).toBe('USD')
     })
   })
 

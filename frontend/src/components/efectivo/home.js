@@ -224,9 +224,8 @@ export function waitingLine(action, bag, people = {}) {
   return [turn, step].filter(Boolean).join(' · ')
 }
 
-/** The currency an authorization moves: its own, else the safe its legs name, else the shop's. */
+/** The currency an authorization moves: the safe its legs name, else the shop's. */
 export function authorizationCurrency(a, safes = []) {
-  if (a.currency) return a.currency
   const legs = a.legs || []
   return (
     safes.find((s) => legs.some((leg) => leg.safe && leg.safe === s.safe))
@@ -234,8 +233,11 @@ export function authorizationCurrency(a, safes = []) {
   )
 }
 
-/** Te toca: one row per step, oldest first, with what it is and the money it moves. Each row names its `kind` and what a tap acts on. */
-export function waitingRows(safes, { people = {}, authorizations = [] } = {}) {
+/** Te toca: one row per step, oldest first, with what it is and the money it moves. Each row names its `kind` and what a tap acts on. `currencySafes` are every safe the worker sees, for an authorization whose legs name a safe outside the scope. */
+export function waitingRows(
+  safes,
+  { people = {}, authorizations = [], currencySafes = safes } = {},
+) {
   const rows = []
   for (const safe of safes) {
     for (const w of safe.waiting || []) {
@@ -301,7 +303,7 @@ export function waitingRows(safes, { people = {}, authorizations = [] } = {}) {
     }
   }
   for (const a of authorizations) {
-    const currency = authorizationCurrency(a, safes)
+    const currency = authorizationCurrency(a, currencySafes)
     rows.push({
       key: `a:${a.name}`,
       kind: 'authorization',
@@ -355,7 +357,12 @@ export function groupWaiting(rows) {
       title: WAITING_LABELS[row.action],
       subtitle: bagsWord(bags.length),
       icon: row.icon,
-      amount: bags.every((b) => b.currency === currency)
+      amount: bags.every(
+        (b) =>
+          b.currency === currency &&
+          b.amount !== null &&
+          b.amount !== undefined,
+      )
         ? money(bagsTotal(bags), currency)
         : '',
       state,

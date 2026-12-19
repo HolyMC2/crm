@@ -107,7 +107,7 @@
           class="pb-2 pt-2"
           data-efectivo-cajas-chips
         />
-        <!-- A search or filter that failed keeps the list and says so. -->
+        <!-- A search, filter or reload that failed keeps the list and says so. -->
         <div
           v-if="listError"
           role="alert"
@@ -115,7 +115,7 @@
           data-efectivo-cajas-error
         >
           <p class="min-w-0 flex-1">{{ listError }}</p>
-          <Button label="Reintentar" @click="reloadCajas()" />
+          <Button label="Reintentar" @click="load()" />
         </div>
 
         <ul
@@ -396,6 +396,7 @@ async function loadCajas(after = null) {
   listed.value = true
   return true
 }
+/** The stores and their cajas; once the list is on screen, a failed reload (a live change, a retry) keeps it and says so on one line. */
 async function load() {
   loadError.value = ''
   try {
@@ -405,7 +406,8 @@ async function load() {
     if (stores.value.length) await loadCajas()
     listError.value = ''
   } catch (error) {
-    loadError.value = errorText(error)
+    if (listed.value) listError.value = errorText(error)
+    else loadError.value = errorText(error)
   }
 }
 async function more() {

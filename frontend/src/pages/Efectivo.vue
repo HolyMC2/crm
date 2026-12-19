@@ -103,9 +103,16 @@
         />
 
         <!-- Phone: one column in the order below (order-N). Desk: the cash and
-             the safes on the left, the work (Te toca, bags, traslados) on the right. -->
+             the safes on the left, the work (Te toca, bags, traslados) on the right.
+             A search hides the left track, so what it found is one centred list. -->
         <div
-          class="flex flex-col lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-x-6"
+          class="flex flex-col"
+          :class="
+            searching
+              ? 'mx-auto w-full max-w-3xl'
+              : 'lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-x-6'
+          "
+          data-efectivo-pistas
         >
           <div class="contents lg:block">
             <!-- Hero: the cash this worker answers for and where it sits. -->
@@ -712,6 +719,7 @@ const waiting = computed(() =>
   waitingRows(visibleSafes.value, {
     people: people.value,
     authorizations: data.value?.authorizations || [],
+    currencySafes: safes.value,
   }),
 )
 const tripCards = computed(() =>
