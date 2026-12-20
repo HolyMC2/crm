@@ -1825,11 +1825,34 @@ def _barra(doc, workflow):
 	if doc.doctype in PROPIOS:
 		return {**bar, "acciones": [], "motivo": _("Esto se decide en {0}.").format(PROPIOS[doc.doctype])}
 	mine = _mis_transiciones(doc, workflow)
-	reason = None
-	if not mine and state:
-		who = _decide_quien(workflow, state)
-		reason = _("Lo decide: {0}.").format(who) if who else None
-	return {**bar, "acciones": _acciones(mine), "motivo": reason}
+	acciones = _acciones(mine)
+	if acciones:
+		confirman, siguen = _despues(doc, workflow)
+		for a in acciones:
+			a["confirma"] = a["a"] in confirman
+			a["sigue"] = a["a"] in siguen
+			# when nothing follows for the caller, the line the answer's bar will show
+			a["motivo"] = None if a["sigue"] else _lo_decide(workflow, a["a"])
+	reason = _lo_decide(workflow, state) if not mine and state else None
+	return {**bar, "acciones": acciones, "motivo": reason}
+
+
+def _lo_decide(workflow, state):
+	who = _decide_quien(workflow, state)
+	return _("Lo decide: {0}.").format(who) if who else None
+
+
+def _despues(doc, workflow):
+	"""Before a step's answer: the states that confirm or cancel the document (it posts, and may stamp or send) and those that offer the caller another action (by role; a condition is only known after the step)."""
+	from frappe.model.workflow import has_approval_access
+
+	now = cstr(doc.docstatus or 0)
+	confirman = {s.state for s in workflow.states if cstr(s.doc_status or "0") != now}
+	roles, user = set(frappe.get_roles()), frappe.session.user
+	siguen = {
+		t.state for t in workflow.transitions if t.allowed in roles and has_approval_access(user, doc, t)
+	}
+	return confirman, siguen
 
 
 @frappe.whitelist()
@@ -1876,6 +1899,21 @@ def _aplicar(doctype, name, accion, desde=None):
 PASO_SEG = 3600
 
 
+def _eco(doc, workflow):
+	"""The new bar and the record's changed parts for a step's answer; when building them fails, none (the page reads them) and the step stands."""
+	from crm.api.documentos import record_parts
+
+	said = len(frappe.local.message_log)
+	try:
+		return {"barra": _barra(doc, workflow), "registro": record_parts(doc)}
+	except Exception as e:
+		if frappe.db.is_deadlocked(e):
+			raise  # the database rolled the step back with it
+		del frappe.local.message_log[said:]
+		frappe.log_error(title="crm: aplicar_transicion sin eco")
+		return {"barra": None, "registro": None}
+
+
 def _clave_paso(doctype, name, accion, request_id):
 	import hashlib
 
@@ -1890,8 +1928,6 @@ def aplicar_transicion(
 	doctype: str, name: str, accion: str, desde: str | None = None, request_id: str | None = None
 ) -> dict:
 	"""Apply one workflow action as the caller: the same `request_id` gets its first answer again, a state no longer `desde` is refused, and the answer carries the new bar and what the step changed on the record."""
-	from crm.api.documentos import record_parts
-
 	key = _clave_paso(doctype, name, accion, request_id)
 	if key:
 		answered = frappe.cache.get_value(key, user=frappe.session.user)
@@ -1899,12 +1935,7 @@ def aplicar_transicion(
 			return answered
 	doc, workflow = _aplicar(doctype, name, accion, desde)
 	state = doc.get(workflow.workflow_state_field)
-	answer = {
-		"estado": _(state) if state else None,
-		"mensaje": _listo(state),
-		"barra": _barra(doc, workflow),
-		"registro": record_parts(doc),
-	}
+	answer = {"estado": _(state) if state else None, "mensaje": _listo(state), **_eco(doc, workflow)}
 	if key:
 		user = frappe.session.user
 		# kept once the step is committed: a step rolled back answers nothing again

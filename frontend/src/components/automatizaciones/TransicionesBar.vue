@@ -3,8 +3,9 @@
        words, «Aprobar» filled and the rest tonal, one confirm sheet, the new
        state in Spanish. Nothing shows when the record has no workflow. A step
        answers at the tap: the sheet closes on the next state, whose actions
-       come with the server's bar (their row keeps its place meanwhile); a
-       refusal puts the state back with its reason. -->
+       come with the server's bar (their row keeps its place when some follow);
+       a step that confirms or cancels the document keeps its state until the
+       server says. A refusal puts the state back with its reason. -->
   <section
     v-if="data && (data.acciones.length || data.motivo || data.estado)"
     class="space-y-2"
@@ -16,7 +17,7 @@
       Estado: <span class="font-medium text-ink-gray-9">{{ data.estado }}</span>
     </p>
     <div
-      v-if="acciones.length || paso"
+      v-if="acciones.length || guarda"
       class="flex min-h-12 flex-wrap gap-2"
       data-transiciones-acciones
     >
@@ -45,9 +46,11 @@
 </template>
 <script setup>
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { toast } from 'frappe-ui'
 import ConfirmSheet from '@/components/documentos/ConfirmSheet.vue'
 import { useTapWrites } from '@/composables/useTapWrites'
+import { documentRoute } from '@/documentos/registry'
 import { BTN } from '@/documentos/tools'
 import { saidNo } from '@/utils/errorText'
 import {
@@ -82,6 +85,7 @@ const paso = shallowRef(null)
 // same action from the same state on the same record: { intento, request_id }.
 let otraVez = null
 const writes = useTapWrites()
+const router = useRouter()
 // The page left while a step was on its way: its answer still reaches the
 // worker, as a toast that names the record.
 let gone = false
@@ -90,6 +94,12 @@ onBeforeUnmount(() => {
 })
 
 const acciones = computed(() => ordenAcciones(data.value?.acciones || []))
+// The action row keeps its place while a step is on its way when more may
+// follow it, or when the step waits for the server to show its state.
+const guarda = computed(() => {
+  const opcion = paso.value?.opcion
+  return Boolean(opcion && (opcion.confirma || opcion.sigue !== false))
+})
 const copia = computed(() => copiaTransicion(elegida.value, props.title))
 
 async function leer(doctype, name) {
@@ -121,8 +131,18 @@ function cerrar() {
 // The record the step was tapped on is still the one on screen.
 const aqui = (step) =>
   !gone && step.doctype === props.doctype && step.name === props.name
-// Away from it (the page left, another record open) a sentence names it.
+// Away from it (the page left, another record open) a sentence names it,
+// and a failure offers the way back to it.
 const suyo = (step, sentence) => `«${step.titulo}»: ${sentence}`
+function fallaFuera(step, sentence) {
+  const to = documentRoute(step.doctype, step.name)
+  toast.error(
+    suyo(step, sentence),
+    to && router
+      ? { action: { label: 'Abrir', onClick: () => router.push(to) } }
+      : undefined,
+  )
+}
 const yaPaso = (estado) => `Este documento ya pasó a «${estado}».`
 
 function aplicar() {
@@ -152,17 +172,22 @@ function aplicar() {
   paso.value = step
   // a read still on its way paints nothing over the step
   seq++
-  // the old state's actions no longer apply; the next state's come with its answer
+  // the old state's actions no longer apply; the next state's come with its
+  // answer. A step that confirms or cancels the document posts it (and may
+  // stamp or send): its state shows when the server says so.
+  const muestra = !opcion.confirma
   data.value = {
     ...antes,
-    estado: opcion.siguiente || antes.estado,
-    clave: opcion.a ?? antes.clave,
+    estado: (muestra && opcion.siguiente) || antes.estado,
+    clave: muestra ? opcion.a ?? antes.clave : antes.clave,
     acciones: [],
-    motivo: null,
+    motivo: muestra && opcion.sigue === false ? opcion.motivo || null : null,
   }
   emit(
     'paso',
-    opcion.a ? { value: opcion.a, label: opcion.siguiente || opcion.a } : null,
+    muestra && opcion.a
+      ? { value: opcion.a, label: opcion.siguiente || opcion.a }
+      : null,
   )
   writes.run(() => enviar(step), { settle: false })
 }
@@ -219,7 +244,7 @@ function listo(step, answer) {
 
 async function rechazado(step, failure) {
   const sentence = errorText(failure)
-  if (!aqui(step)) return toast.error(suyo(step, sentence))
+  if (!aqui(step)) return fallaFuera(step, sentence)
   // the state moved under the step: what it is now, never the old copy
   if (failure?.exc_type === 'TimestampMismatchError') {
     toast.error(sentence)
@@ -250,9 +275,7 @@ async function perdido(step, failure) {
   if (!aqui(step)) {
     if (landed)
       return toast.success(`«${step.titulo}» quedó en «${now.estado}».`)
-    return toast.error(
-      suyo(step, moved ? yaPaso(now.estado) : errorText(failure)),
-    )
+    return fallaFuera(step, moved ? yaPaso(now.estado) : errorText(failure))
   }
   terminar(step)
   if (landed) {

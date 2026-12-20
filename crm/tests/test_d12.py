@@ -333,6 +333,17 @@ class TestAutomatizaciones(IntegrationTestCase):
 		self.assertEqual(
 			[(a["accion"], a["a"]) for a in bar["acciones"]], [("D12 Aprobar", "D12 Visto bueno")]
 		)
+		# «Aprobar» follows it, and nothing posts the note: the tap may show the next state
+		self.assertEqual([(a["sigue"], a["confirma"]) for a in bar["acciones"]], [(True, False)])
+		# a state with another docstatus confirms or cancels the document: its tap waits for the answer
+		paper = frappe._dict(
+			states=[
+				frappe._dict(state="Firmada", doc_status="1"),
+				frappe._dict(state="Leída", doc_status="0"),
+			],
+			transitions=[],
+		)
+		self.assertEqual(auto._despues(frappe._dict(docstatus=0), paper)[0], {"Firmada"})
 
 		request_id = "d12-paso-" + frappe.generate_hash(length=10)
 		step = ("Note", note.name, "D12 Aprobar")
@@ -340,6 +351,8 @@ class TestAutomatizaciones(IntegrationTestCase):
 		# the new bar and what the step changed, so the page reads neither again
 		self.assertEqual(answer["barra"]["clave"], "D12 Visto bueno")
 		self.assertEqual([a["a"] for a in answer["barra"]["acciones"]], ["D12 Aprobada"])
+		# the last step: nothing follows and nobody decides after it, the line its bar will show
+		self.assertEqual([(a["sigue"], a["motivo"]) for a in answer["barra"]["acciones"]], [(False, None)])
 		self.assertEqual(answer["registro"]["workflow_state"]["value"], "D12 Visto bueno")
 		self.assertEqual(answer["registro"]["doc"][field], "D12 Visto bueno")
 		self.assertEqual(answer["registro"]["doc"]["docstatus"], 0)
@@ -360,9 +373,13 @@ class TestAutomatizaciones(IntegrationTestCase):
 		with self.assertRaises(frappe.TimestampMismatchError):
 			auto.aplicar_transicion(*step, desde="D12 Pendiente", request_id=request_id + "-2")
 		self.assertEqual(frappe.db.get_value("Note", note.name, field), "D12 Visto bueno")
-		answer = auto.aplicar_transicion(*step, desde="D12 Visto bueno", request_id=request_id + "-3")
-		self.assertEqual(answer["barra"]["clave"], "D12 Aprobada")
-		self.assertEqual(answer["barra"]["acciones"], [])
+		# an answer whose bar cannot be built still leaves the step done: the page reads the bar
+		with patch.object(documentos, "record_parts", side_effect=frappe.ValidationError("eco")):
+			answer = auto.aplicar_transicion(*step, desde="D12 Visto bueno", request_id=request_id + "-3")
+		self.assertEqual((answer["barra"], answer["registro"]), (None, None))
+		self.assertEqual(answer["estado"], "D12 Aprobada")
+		self.assertEqual(frappe.db.get_value("Note", note.name, field), "D12 Aprobada")
+		self.assertEqual(auto.transiciones("Note", note.name)["acciones"], [])
 
 	def test_a_workflow_waiting_on_me_is_a_card_the_deck_decides(self):
 		datos = {

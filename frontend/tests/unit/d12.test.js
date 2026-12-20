@@ -143,7 +143,10 @@ vi.mock('frappe-ui', async (importOriginal) =>
         },
         toast: {
           success: (text) => bar.toasts.push(['success', text]),
-          error: (text) => bar.toasts.push(['error', text]),
+          error: (text, data) => {
+            bar.toasts.push(['error', text])
+            if (data?.action) bar.actions.push(data.action)
+          },
         },
       }),
     },
@@ -151,8 +154,15 @@ vi.mock('frappe-ui', async (importOriginal) =>
   ),
 )
 
-// The record's workflow bar: the server's answers per call and the toasts.
-const bar = vi.hoisted(() => ({ calls: [], toasts: [], reply: null }))
+// The record's workflow bar: the server's answers per call, the toasts, their
+// actions and where the router went.
+const bar = vi.hoisted(() => ({
+  calls: [],
+  toasts: [],
+  actions: [],
+  pushed: [],
+  reply: null,
+}))
 
 const calls2 = []
 // Correo's sheets in the browser: the server's answers, the toasts, the route
@@ -379,6 +389,9 @@ vi.mock('vue-router', async (importOriginal) =>
       automationWorkspace: () => ({
         useRoute: () => ({ query: state3.query, fullPath: '/automations' }),
         useRouter: () => ({ back: vi.fn(), replace: state3.replace }),
+      }),
+      'd12-transiciones': () => ({
+        useRouter: () => ({ push: (to) => bar.pushed.push(to) }),
       }),
     },
     importOriginal,
@@ -784,6 +797,8 @@ describe('d12-transiciones', async () => {
     root?.remove()
     bar.calls.length = 0
     bar.toasts.length = 0
+    bar.actions.length = 0
+    bar.pushed.length = 0
     vi.useRealTimers()
   })
   const flush = async () => {
@@ -857,6 +872,50 @@ describe('d12-transiciones', async () => {
     ])
     expect(sent('transiciones')).toHaveLength(1)
     expect(bar.toasts).toEqual([['success', 'Listo: quedó en «Aprobada».']])
+  })
+
+  const conAprobar = (extra) => ({
+    ...PENDIENTE,
+    acciones: PENDIENTE.acciones.map((accion) =>
+      accion.accion === 'Approve' ? { ...accion, ...extra } : accion,
+    ),
+  })
+
+  it('the last step: the row leaves at the tap for the line its answer shows', async () => {
+    let answer
+    const motivo = 'Lo decide: Gerencia de compras.'
+    await mount((method) =>
+      method === 'transiciones'
+        ? Promise.resolve(conAprobar({ sigue: false, motivo }))
+        : new Promise((resolve) => (answer = resolve)),
+    )
+    await confirmar()
+    expect(estado()).toContain('Aprobada')
+    expect(root.querySelector('[data-transiciones-acciones]')).toBeNull()
+    expect(root.textContent).toContain(motivo)
+    answer({ estado: 'Aprobada', barra: APROBADA, registro: REGISTRO })
+    await flush()
+    expect(root.querySelector('[data-transiciones-acciones]')).toBeNull()
+    expect(root.textContent).toContain(motivo)
+  })
+
+  it('a step that confirms the document keeps its state until the server says', async () => {
+    let answer
+    await mount((method) =>
+      method === 'transiciones'
+        ? Promise.resolve(conAprobar({ confirma: true, sigue: false }))
+        : new Promise((resolve) => (answer = resolve)),
+    )
+    await confirmar()
+    expect(sheet()).toBeNull()
+    expect(estado()).toContain('Pendiente')
+    expect(root.querySelector('[data-transicion]')).toBeNull()
+    expect(root.querySelector('[data-transiciones-acciones]')).not.toBeNull()
+    expect(events).toEqual([['paso', null]])
+    answer({ estado: 'Aprobada', barra: APROBADA, registro: REGISTRO })
+    await flush()
+    expect(estado()).toContain('Aprobada')
+    expect(events.at(-1)[0]).toBe('done')
   })
 
   it('a refusal puts the state back and reopens the sheet with the server’s sentence', async () => {
@@ -971,6 +1030,11 @@ describe('d12-transiciones', async () => {
     refuse(refusal('ValidationError', said))
     await flush()
     expect(bar.toasts).toEqual([['error', `«Pantallas»: ${said}`]])
+    // the toast offers the way back to the record
+    const [abrir] = bar.actions
+    expect(abrir.label).toBe('Abrir')
+    abrir.onClick()
+    expect(JSON.stringify(bar.pushed)).toContain('MAT-MR-1')
   })
 
   it('answers lost to the end after the page left: the bar read says nothing landed', async () => {
