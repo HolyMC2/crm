@@ -63274,3 +63274,23 @@ msgstr "El caso cambió: este paso ya no está disponible."
 #: crm/api/documentos.py
 msgid "Still on its way. Try again in a moment."
 msgstr "Todavía va en camino. Inténtalo de nuevo en un momento."
+
+#: crm/api/cartera.py
+msgid "Sign in with accountant permissions to view the client portfolio."
+msgstr "Inicia sesión con permisos de contador para ver la cartera de empresas."
+
+#: crm/api/cartera.py
+msgid "You need accountant permissions to view the client portfolio."
+msgstr "Necesitas permiso de contador para consultar la cartera de empresas."
+
+#: crm/api/cartera.py
+msgid "Choose a company to inspect."
+msgstr "Indica la empresa que deseas consultar."
+
+#: crm/api/cartera.py
+msgid "You do not have access to that company."
+msgstr "No tienes acceso a esa empresa."
+
+#: crm/api/cartera.py
+msgid "We could not find that company."
+msgstr "No encontramos esa empresa."

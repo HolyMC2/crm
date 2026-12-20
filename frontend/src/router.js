@@ -807,6 +807,16 @@ const routes = [
       ownPhoneHeader: true,
     },
   },
+  {
+    path: '/cartera',
+    name: 'CarteraDespacho',
+    component: () => import('@/pages/Cartera.vue'),
+    meta: {
+      app: 'bancos',
+      title: 'Cartera de empresas',
+      ownPhoneHeader: true,
+    },
+  },
   // Servidor GSM (contracts 0.20.0 module «gsm»): the GSM server's catalog;
   // dhru_connector's muelle_shell_modules hook enables it where the server runs.
   {
