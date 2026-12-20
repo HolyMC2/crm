@@ -954,6 +954,9 @@ class TestCuadreSite(IntegrationTestCase):
 			self.assertEqual(made["detail"]["movement"]["remaining"], 80.0)
 			with self.assertRaises(frappe.ValidationError):
 				bancos.crear_pago(charge, "Purchase Invoice", invoice, scope="near")
+			# confirming answers the reach the sheet asked for, not always the near one
+			confirmed = bancos.confirmar_pago(charge, made["name"], scope="month")
+			self.assertEqual((confirmed["scope"], confirmed["drafts"]), ("month", []))
 
 	def test_a_pair_from_another_account_is_refused(self):
 		answer = bancos_cuadre.ligar(

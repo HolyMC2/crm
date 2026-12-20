@@ -1551,7 +1551,7 @@ def crear_pago(bank_transaction: str, invoice_doctype: str, invoice: str, scope:
 		if _drafts_for(doc):
 			frappe.throw(_("Ya hay un cobro o pago en borrador para este movimiento: confírmalo o revísalo."))
 		if not any(row["name"] == invoice for row in _open_invoices(doc, remaining)):
-			frappe.throw(_("Esa factura ya no está abierta por este importe. Actualiza y revisa de nuevo."))
+			frappe.throw(_("Esa factura ya no está abierta por este importe."))
 		from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 
 		ledger = frappe.db.get_value("Bank Account", doc.bank_account, "account")
@@ -1568,7 +1568,7 @@ def crear_pago(bank_transaction: str, invoice_doctype: str, invoice: str, scope:
 
 
 @frappe.whitelist(methods=["POST"])
-def confirmar_pago(bank_transaction: str, payment_entry: str) -> dict:
+def confirmar_pago(bank_transaction: str, payment_entry: str, scope: str | None = None) -> dict:
 	"""Confirm (submit) the draft cobro/pago made here for this movement, then show its match."""
 	_require()
 
@@ -1582,11 +1582,11 @@ def confirmar_pago(bank_transaction: str, payment_entry: str) -> dict:
 			doc.name,
 		)
 		if pe.docstatus == 1 and same_movement:
-			return movimiento(doc.name)
+			return movimiento(doc.name, scope or "near")
 		if pe.docstatus != 0 or not same_movement:
 			frappe.throw(_("Ese cobro no es el borrador de este movimiento."))
 		pe.submit()
-		return movimiento(doc.name)
+		return movimiento(doc.name, scope or "near")
 
 	return _retry_on_conflict(_run)
 

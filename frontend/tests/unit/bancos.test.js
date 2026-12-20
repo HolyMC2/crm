@@ -1122,15 +1122,39 @@ describe('bancos', () => {
         ).toBe(false)
       })
 
+      it('a rounded invoice’s draft shows the movement’s amount, what the books write', async () => {
+        const answer = pending()
+        const rounded = { ...INVOICE, party: '', amount: 190.4 }
+        serve(
+          detail({ candidates: [], invoices: [rounded] }),
+          () => withDraft(),
+          {
+            crear_pago: () => answer.promise,
+          },
+        )
+        mount()
+        await flush()
+        host.querySelector('[data-bancos-crear-pago]').click()
+        await nextTick()
+        const card = host.querySelector('[data-bancos-draft]')
+        expect(card.textContent).toContain('$190.00')
+        expect(card.textContent).toContain('ACC-SINV-2026-00009')
+        expect(card.textContent).not.toContain('Sales Invoice')
+        answer.resolve({
+          doctype: 'Payment Entry',
+          name: DRAFT.name,
+          detail: withDraft(),
+        })
+        await flush()
+      })
+
       it('a refused draft reads the movement first, then says why with the invoice back', async () => {
         const read = pending()
         serve(withInvoice(), () => read.promise, {
           crear_pago: async () => {
             throw {
               exc_type: 'ValidationError',
-              messages: [
-                'Esa factura ya no está abierta por este importe. Actualiza y revisa de nuevo.',
-              ],
+              messages: ['Esa factura ya no está abierta por este importe.'],
             }
           },
         })
@@ -1193,6 +1217,16 @@ describe('bancos', () => {
         expect(card.textContent).toContain('Confirmando cobro…')
         expect(card.hasAttribute('data-bancos-guardando')).toBe(true)
         expect(host.querySelector('[data-bancos-matched]')).toBeNull()
+        // the card keeps its buttons in view, and a second tap sends nothing
+        const confirm = host.querySelector('[data-bancos-confirmar-pago]')
+        expect(confirm.parentElement.classList.contains('invisible')).toBe(
+          false,
+        )
+        confirm.click()
+        await nextTick()
+        expect(calls('confirmar_pago')).toHaveLength(1)
+        // the books answer the sheet's own reach
+        expect(calls('confirmar_pago')[0][1].scope).toBe('near')
         answer.resolve(detail({ candidates: [PAID] }))
         await flush()
         expect(host.querySelector('[data-bancos-draft]')).toBeNull()

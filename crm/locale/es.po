@@ -60054,8 +60054,8 @@ msgid "Ya hay un cobro o pago en borrador para este movimiento: confírmalo o re
 msgstr "Ya hay un cobro o pago en borrador para este movimiento: confírmalo o revísalo."
 
 #: crm/api/bancos.py
-msgid "Esa factura ya no está abierta por este importe. Actualiza y revisa de nuevo."
-msgstr "Esa factura ya no está abierta por este importe. Actualiza y revisa de nuevo."
+msgid "Esa factura ya no está abierta por este importe."
+msgstr "Esa factura ya no está abierta por este importe."
 
 #: crm/api/bancos.py
 msgid "Ese cobro no es el borrador de este movimiento."

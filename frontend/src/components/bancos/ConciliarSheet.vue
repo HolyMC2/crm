@@ -202,8 +202,8 @@
           <h3 class="text-sm font-semibold text-ink-gray-7">
             {{ suggested || others.length ? '¿No es ninguno?' : '¿No está?' }}
           </h3>
-          <!-- a draft made or confirmed at the tap says so, its buttons keeping their places
-               until the books answer -->
+          <!-- a draft made at the tap says so, its buttons keeping their places until the
+               books answer; one being confirmed spins its filled button -->
           <div
             v-for="draft in detail.drafts"
             :key="draft.name"
@@ -235,11 +235,7 @@
             </p>
             <div
               class="mt-2 flex flex-wrap gap-2"
-              :class="
-                draft.pending || draft.confirming || rereading
-                  ? 'invisible'
-                  : ''
-              "
+              :class="draft.pending || rereading ? 'invisible' : ''"
             >
               <Button
                 v-if="draft.can_submit || draft.pending"
@@ -545,14 +541,8 @@ function tapAnswer(name, before, shown) {
 // brings it into view.
 async function showReason() {
   await nextTick()
-  if (!problemEl.value) return
-  const still = globalThis.matchMedia?.(
-    '(prefers-reduced-motion: reduce)',
-  )?.matches
-  scrollWithin(problemEl.value, {
-    block: 'nearest',
-    behavior: still ? 'auto' : 'smooth',
-  })
+  if (problemEl.value)
+    scrollWithin(problemEl.value, { block: 'nearest', behavior: 'auto' })
 }
 
 function rowOf(d) {
@@ -740,7 +730,8 @@ async function deshacer() {
   if (!tap.painted) load(scope, { quiet: true, name })
 }
 
-// The sheet once the draft is saved: the invoice is its draft card, «Pago en borrador».
+// The sheet once the draft is saved: the invoice is its draft card, «Pago en borrador»,
+// for the movement's remaining, which is what the books write to the cent.
 function withDraft(d, invoice) {
   return {
     ...d,
@@ -750,8 +741,8 @@ function withDraft(d, invoice) {
         doctype: 'Payment Entry',
         name: `${invoice.doctype}:${invoice.name}`,
         word: invoice.doctype === 'Sales Invoice' ? 'Cobro' : 'Pago',
-        party: invoice.party,
-        amount: invoice.amount,
+        party: invoice.party || invoice.name,
+        amount: d.movement.remaining,
         pending: true,
       },
     ],
@@ -814,6 +805,7 @@ async function confirmarPago(draft) {
         await bancosApi('confirmar_pago', {
           bank_transaction: name,
           payment_entry: draft.name,
+          scope,
         }),
       )
     } catch (error) {
