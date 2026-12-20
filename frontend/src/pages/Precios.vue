@@ -869,7 +869,7 @@ const writes = useTapWrites()
 const savedAt = new Map()
 
 /** Keep the rows a read brought; `from` (writes.readFrom() when it started) skips a product saved since. */
-function remember(rows, from = writes.readFrom()) {
+function remember(rows, from) {
   for (const row of rows || []) {
     const code = row.item_code
     if (writes.pending.has(code) || (savedAt.get(code) ?? -1) > from) continue
@@ -1136,8 +1136,9 @@ async function restoreDrafts() {
   const kept = saved?.keep || []
   if (!entries.length && !kept.length) return
   const codes = [...new Set([...entries.map((draft) => draft.code), ...kept])]
+  const from = writes.readFrom()
   try {
-    remember((await fetchCodes(codes)).rows)
+    remember((await fetchCodes(codes)).rows, from)
   } catch {
     return
   }
@@ -1400,9 +1401,10 @@ async function onFile(event) {
   const lines = parsed.rows.slice(0, MAX_IMPORT)
   const codes = lines.map((line) => line.code)
   loading.value = true
+  const from = writes.readFrom()
   try {
     const fetched = await fetchCodes(codes)
-    remember(fetched.rows)
+    remember(fetched.rows, from)
     const result = importDrafts({ rows: lines }, known)
     for (const draft of result.drafts) onDraft(draft)
     const changed = [...new Set(result.drafts.map((draft) => draft.code))]
@@ -1561,11 +1563,8 @@ function save() {
   writes.run(
     async () => {
       try {
-        settle(await send({ request_id: id, price_list: list, ...body }), {
-          id,
-          list,
-          before,
-        })
+        const answer = await send({ request_id: id, price_list: list, ...body })
+        await settle(answer, { id, list, before })
       } catch (error) {
         if (outcomeUnknown(error)) lost = { id, key }
         refused(problemOf(error), { id, before })
@@ -1586,37 +1585,54 @@ async function send(args) {
     }
   }
 }
-function settle(answer, { id, list, before }) {
+function keepRow(code, row) {
+  known.set(code, { ...row, line: known.get(code)?.line ?? row.line })
+}
+async function settle(answer, { id, list, before }) {
   // the generation this save ends at: a read that started earlier is older
   const ended = writes.readFrom() + 1
   const rows = new Map((answer?.rows || []).map((row) => [row.item_code, row]))
   const failed = []
+  const unread = []
   for (const entry of answer?.results || []) {
     const code = entry.item
     savedAt.set(code, ended)
     results.set(code, entry)
     const row = rows.get(code)
-    if (entry.ok && row)
-      known.set(code, { ...row, line: known.get(code)?.line ?? row.line })
-    else if (!entry.ok && before.has(code)) {
+    if (entry.ok && row) keepRow(code, row)
+    else if (entry.ok) unread.push(code)
+    else if (before.has(code)) {
       putBack(code, before.get(code), entry.prices)
       failed.push(code)
     }
   }
+  // An answer without a saved product's row (a server that does not send
+  // them yet): read it now, inside the write, so its revision is the saved one.
+  if (unread.length)
+    try {
+      for (const row of (await fetchCodes(unread)).rows)
+        keepRow(row.item_code, row)
+    } catch {
+      // The row keeps the new price; the next read brings its revision.
+    }
   if (answer?.counts && list === activeList.value) {
     countsTicket++
     counts.value = answer.counts
   } else loadCounts()
+  // The sheet tells this save's answer only while it shows this save.
+  const told = reviewOpen.value && outcome.value?.id === id
   if (outcome.value?.id === id) outcome.value = { ...answer, id }
   if (!failed.length) return
-  const words =
-    failed.length === 1
-      ? '1 producto no se guardó'
-      : `${failed.length} productos no se guardaron`
+  const many = failed.length > 1
+  const words = many
+    ? `${failed.length} productos no se guardaron`
+    : '1 producto no se guardó'
   if (unmounted) {
     persistDrafts()
-    toast.error(`${words}. Tu precio sigue en Precios para revisarlo.`)
-  } else if (!reviewOpen.value)
+    toast.error(
+      `${words}. ${many ? 'Tus precios siguen en Precios para revisarlos.' : 'Tu precio sigue en Precios para revisarlo.'}`,
+    )
+  } else if (!told)
     notice.value = {
       tone: 'warning',
       text: `${words}.`,
@@ -1629,12 +1645,14 @@ function refused(problem, { id, before }) {
     putBack(code, was)
     results.delete(code)
   }
+  // The sheet says it when it shows this save, or the review it goes back to.
+  const told = reviewOpen.value && (!outcome.value || outcome.value.id === id)
   if (outcome.value?.id === id) outcome.value = null
   const words = `${problem.title}. ${problem.detail}`
   if (unmounted) {
     persistDrafts()
     toast.error(words)
-  } else if (reviewOpen.value) saveProblem.value = problem
+  } else if (told) saveProblem.value = problem
   else notice.value = { tone: 'warning', text: words }
 }
 async function showFailed() {

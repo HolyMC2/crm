@@ -2,6 +2,12 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-19 — Precios: a later save's sheet no longer hides an earlier refusal; nothing on a saving row takes a tap it ignores (lane precios-al-toque; not deployed)
+
+- **Why (the lane's review):** a refusal of an earlier «Guardar» that landed while the sheet showed a later save was told only on its row; «Sigue igual» and «Mantener margen» looked tappable on a saving row and did nothing; the toast after leaving said «Tu precio» for several products; a read started before a save could put the old row back after a draft restore or a CSV import; an answer without a saved product's row (a server not yet sending rows) left the old revision, so the next edit read as «Cambió en otro equipo».
+- **Change:** the over-the-list notice «N productos no se guardaron · Revisar los que faltan» shows whenever the sheet is not on that save; a whole refusal goes to the sheet only when it shows that save or the review, otherwise over the list. «Sigue igual» and «Mantener margen» are disabled while the row says «Guardando…». The toast says «Tus precios siguen en Precios para revisarlos» for more than one. Every read passes the moment it started to `remember()`. A saved product missing from the answer's rows is read once inside the write. The sheet's «Guardé…/Guardando…» line comes from a phrase table.
+- **Tests:** `preciosPage.test.js` › «Guardar» answers at the tap: the row's buttons disabled while saving, an earlier refusal over the list while the sheet shows a later save, a replay without rows read once for its product. They fail on the code before.
+
 ## 2026-12-19 — Precios: «Guardar» shows «Listo» and the new prices at the tap (lane precios-al-toque, with doco; not deployed)
 
 - **Why (Marco 2026-12-19: «are there any other action button that is slow? fix it»; acciones-lentas productos-compras-3):** in Precios › «Revisar y guardar», «Guardar» spun until `precios.save` answered, then the saved products were read again and every view's count after them, before the row showed its new price (168 ms to «Listo», 261 ms to the row on the lab line, 12 runs; a phone adds two round trips).

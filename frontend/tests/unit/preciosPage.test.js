@@ -327,6 +327,10 @@ describe('«Guardar» answers at the tap', () => {
     await flush()
   }
   const row = (code) => root.querySelector(`[data-precio-row="${code}"]`)
+  const rowButton = (code, label) =>
+    [...row(code).querySelectorAll('button')].find((b) =>
+      b.textContent.includes(label),
+    )
   const saves = () => calls.filter(([method]) => method === 'save')
 
   it('shows «Listo» and the new price before the server answers, and reads nothing after', async () => {
@@ -341,11 +345,15 @@ describe('«Guardar» answers at the tap', () => {
     expect(row('A').querySelector('[data-precio-guardando]')).not.toBeNull()
     expect(priceInput('A').value).toBe('')
     expect(root.querySelector('[data-precios-pendientes]')).toBeNull()
+    // Nothing on the row takes a tap it would ignore while it saves.
+    expect(rowButton('A', 'Sigue igual').disabled).toBe(true)
+    expect(rowButton('A', 'Mantener margen').disabled).toBe(true)
     release()
     await flush()
     expect(text()).toContain('Guardé el precio de 1 producto.')
     expect(row('A').querySelector('[data-precio-guardando]')).toBeNull()
     expect(row('A').textContent).toContain('Precio guardado.')
+    expect(rowButton('A', 'Sigue igual').disabled).toBe(false)
     // The save's answer carries the row and the counts: no read after it.
     expect(calls.slice(before).map(([method]) => method)).toEqual(['save'])
     expect(saves()[0][1].price_list).toBe(LIST)
@@ -405,6 +413,50 @@ describe('«Guardar» answers at the tap', () => {
     expect(row('A').textContent).toMatch(/Hoy \S*\$390\.00/)
     expect(priceInput('A').value).toBe('420')
     expect(text()).toContain('1 precio nuevo')
+  })
+
+  it('a refusal of an earlier save shows over the list while the sheet shows a later one', async () => {
+    let release
+    const gate = new Promise((resolve) => (release = resolve))
+    const answer = answers.save
+    answers.save = (args) =>
+      saves().length === 1
+        ? gate.then(() => ({
+            results: [
+              {
+                item: 'A',
+                ok: false,
+                kind: 'conflict',
+                reason: 'Otro equipo cambió este precio.',
+                prices: {
+                  [LIST]: cell({ rate: 390, revision: 'n'.repeat(64) }),
+                },
+              },
+            ],
+            saved: 0,
+            kept: 0,
+            failed: 1,
+            rows: [],
+            counts: { costo: 1, 'sin-precio': 0, recientes: 0 },
+          }))
+        : answer(args)
+    await mountAt('/productos/precios?desde=Purchase%20Receipt:MAT-PRE-7')
+    await saveA('420')
+    await type(priceInput('B'), '90')
+    button('Revisar y guardar').click()
+    await waitFor(() => button('Guardar 1 cambio'))
+    button('Guardar 1 cambio').click()
+    await flush()
+    expect(text()).toContain('Guardando el precio de 1 producto…')
+    release()
+    await flush()
+    // The sheet tells the later save; the earlier one's refusal is over the list.
+    expect(text()).toContain('Guardé el precio de 1 producto.')
+    expect(text()).toContain('1 producto no se guardó.')
+    button('Revisar los que faltan').click()
+    await flush()
+    expect(priceInput('A').value).toBe('420')
+    expect(row('A').textContent).toContain('Otro equipo cambió este precio.')
   })
 
   it('a refusal of the whole save puts the drafts back with its reason', async () => {
@@ -489,10 +541,18 @@ describe('«Guardar» answers at the tap', () => {
       counts: null,
       replayed: true,
     }
+    const before = calls.length
     button('Guardar 1 cambio').click()
     await flush()
     expect(saves()[3][1].request_id).toBe(saves()[0][1].request_id)
     expect(text()).toContain('Guardé el precio de 1 producto.')
+    // The replay brought no row for A: it is read once, so its revision is the saved one.
+    expect(
+      calls
+        .slice(before)
+        .filter(([method]) => method === 'rows')
+        .map(([, args]) => JSON.parse(args.items)),
+    ).toEqual([['A']])
   })
 })
 

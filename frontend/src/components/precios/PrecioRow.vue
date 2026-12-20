@@ -185,6 +185,7 @@
           type="button"
           class="press inline-flex min-h-9 items-center gap-1.5 rounded-full border border-outline-gray-2 px-3 text-sm text-ink-gray-8 hover:bg-surface-gray-1"
           :title="`El margen que tenía cuando pusiste el precio, con el costo nuevo`"
+          :disabled="!!result?.saving"
           @click="
             emit('draft', {
               code: row.item_code,
@@ -267,6 +268,7 @@
         type="button"
         :class="[chipClass(kept), 'press']"
         :aria-pressed="kept"
+        :disabled="!!result?.saving"
         title="Marca que revisaste el precio y lo dejas como está"
         @click="emit('keep', { code: row.item_code, value: !kept })"
       >

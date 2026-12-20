@@ -215,30 +215,38 @@ const saveLabel = computed(() => {
   return n === 1 ? 'Guardar 1 cambio' : `Guardar ${n} cambios`
 })
 // While the save is on its way the line says what is being saved; the
-// server's answer turns it into what it kept.
+// server's answer turns it into what it kept. Each phrase: [one, many].
+const DONE_PHRASES = {
+  saving: {
+    saved: [
+      'guardando el precio de 1 producto',
+      (n) => `guardando los precios de ${n} productos`,
+    ],
+    kept: [
+      'confirmando 1 que sigue igual',
+      (n) => `confirmando ${n} que siguen igual`,
+    ],
+  },
+  done: {
+    saved: [
+      'guardé el precio de 1 producto',
+      (n) => `guardé los precios de ${n} productos`,
+    ],
+    kept: [
+      'confirmé 1 que sigue igual',
+      (n) => `confirmé ${n} que siguen igual`,
+    ],
+  },
+}
 const doneLine = computed(() => {
   const o = props.outcome || {}
-  const bits = []
-  if (o.saved)
-    bits.push(
-      o.saving
-        ? o.saved === 1
-          ? 'guardando el precio de 1 producto'
-          : `guardando los precios de ${o.saved} productos`
-        : o.saved === 1
-          ? 'guardé el precio de 1 producto'
-          : `guardé los precios de ${o.saved} productos`,
-    )
-  if (o.kept)
-    bits.push(
-      o.saving
-        ? o.kept === 1
-          ? 'confirmando 1 que sigue igual'
-          : `confirmando ${o.kept} que siguen igual`
-        : o.kept === 1
-          ? 'confirmé 1 que sigue igual'
-          : `confirmé ${o.kept} que siguen igual`,
-    )
+  const phrases = DONE_PHRASES[o.saving ? 'saving' : 'done']
+  const bits = ['saved', 'kept']
+    .filter((part) => o[part])
+    .map((part) => {
+      const [one, many] = phrases[part]
+      return o[part] === 1 ? one : many(o[part])
+    })
   if (!bits.length) return 'No se guardó ningún cambio.'
   const text = bits.join(' y ')
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}${o.saving ? '…' : '.'}`
