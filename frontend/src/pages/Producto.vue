@@ -737,7 +737,14 @@
                       row.minimum ? row.warehouse : undefined
                     "
                   >
+                    <!-- A store still saving its minimum or aviso: the spinner
+                         takes the icon's place, so no line wraps anew. -->
+                    <Guardando
+                      v-if="taps.pending.has(`tienda:${row.warehouse}`)"
+                      class="mt-0.5"
+                    />
                     <span
+                      v-else
                       class="lucide-store mt-0.5 h-4 w-4 shrink-0 text-ink-gray-5"
                       aria-hidden="true"
                     />
@@ -756,12 +763,10 @@
                           row.label
                         }}</span>
                         <span
-                          class="flex items-center gap-1.5 text-sm tabular-nums text-ink-gray-7"
+                          class="block text-sm tabular-nums text-ink-gray-7"
                           data-minimos-line
-                          >{{ minimumLine(row.minimum)
-                          }}<Guardando
-                            v-if="taps.pending.has(`tienda:${row.warehouse}`)"
-                        /></span>
+                          >{{ minimumLine(row.minimum) }}</span
+                        >
                       </button>
                       <span v-else class="block font-medium text-ink-gray-9">{{
                         row.label
