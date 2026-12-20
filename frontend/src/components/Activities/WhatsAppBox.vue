@@ -104,14 +104,15 @@
     class="flex items-center px-3 pt-2 sm:px-10"
   >
     <span
-      class="relative inline-flex max-w-full flex-wrap items-center gap-2 overflow-hidden bg-surface-gray-2 py-1 pr-2.5 text-xs text-ink-gray-7"
-      :class="
+      class="relative inline-flex max-w-full items-center gap-2 overflow-hidden bg-surface-gray-2 py-1 pr-2.5 text-xs text-ink-gray-7"
+      :class="[
         picked?.thumb
           ? 'rounded-5 pl-1'
           : picked?.error
             ? 'rounded-5 pl-2.5'
-            : 'rounded-full pl-2.5'
-      "
+            : 'rounded-full pl-2.5',
+        picked?.error && 'flex-wrap',
+      ]"
       data-testid="pending-attach"
     >
       <img
@@ -122,21 +123,25 @@
         decoding="async"
         @error="picked.thumb = ''"
       />
-      <template v-else>📎</template>
+      <span
+        v-else
+        class="lucide-file size-4 flex-none text-ink-gray-5"
+        aria-hidden="true"
+      />
       <span v-if="picked?.error" class="min-w-0 flex-1 basis-48">
         <span class="font-semibold text-ink-red-6">{{
           __('Not uploaded.')
         }}</span>
         {{ picked.error }}
       </span>
-      <template v-else>
+      <span v-else class="min-w-0 flex-1">
         {{
           __('{0} — se envía con tu mensaje', [
             attachKindLabel(picked?.kind || whatsapp.content_type || 'image') ||
               attachKindLabel('document'),
           ])
         }}
-      </template>
+      </span>
       <!-- on a phone the reason takes the line and these go under it -->
       <span class="ml-auto flex items-center gap-2">
         <Button
@@ -164,10 +169,10 @@
         aria-valuemax="100"
         :aria-valuenow="Math.round(picked.progress * 100)"
         :aria-label="__('Subiendo archivo…')"
-        class="absolute inset-x-0 bottom-0 h-0.5 bg-surface-gray-3"
+        class="absolute inset-x-2 bottom-0.5 h-0.5 overflow-hidden rounded-full bg-surface-gray-4"
       >
         <span
-          class="block h-full bg-[var(--muelle-accent)]"
+          class="block h-full rounded-full bg-[var(--muelle-accent)]"
           :style="{
             width: `${Math.max(4, Math.round(picked.progress * 100))}%`,
           }"
@@ -1614,13 +1619,18 @@ async function sendPickedWithoutThread(item, args, sentContent) {
       sentContent,
     )
     if (item.local) URL.revokeObjectURL(item.local)
-  } catch {
-    if (picked.value) return item.local && URL.revokeObjectURL(item.local)
-    picked.value = item
+  } catch (error) {
     if (sentContent)
       content.value = content.value
         ? `${sentContent}\n${content.value}`
         : sentContent
+    // a newer file took its place over the box: the words come back, and why
+    if (picked.value) {
+      if (item.local) URL.revokeObjectURL(item.local)
+      toast.error(errorText(error, __('No se pudo subir el archivo')))
+      return
+    }
+    picked.value = item
   }
 }
 
@@ -1720,7 +1730,9 @@ function writeNote(kind, row, reference) {
   return noteWrites.enqueue(async () => {
     try {
       // after a lost answer the note may be saved already: look before saving again
-      const kept = row._lost && (await savedMeanwhile(kind, row, reference))
+      const kept =
+        row._lost &&
+        (await savedMeanwhile(kind, row, reference).catch(() => null))
       return kept || (await insertNote(kind, row, reference))
     } catch (error) {
       if (answerLost(error)) {
@@ -1764,32 +1776,38 @@ async function insertNote(kind, row, reference) {
   return commentRow(saved)
 }
 
-// After a lost answer: the record has this note or comment, by its words.
+// After a lost answer: the record has this note or comment, by its words. A comment
+// is looked for in the record's activities: anyone who reads the record reads them.
 async function savedMeanwhile(kind, row, reference) {
-  const note = kind === 'note'
+  if (kind === 'comment') {
+    const [versions] = await call('crm.api.activities.get_activities', {
+      name: reference.name,
+      doctype: reference.doctype,
+    })
+    const me = getUser()?.name
+    const saved = (versions || [])
+      .filter(
+        (v) =>
+          v.activity_type === 'comment' &&
+          v.content === row.content &&
+          (!me || v.owner === me),
+      )
+      .sort((a, b) => String(b.creation).localeCompare(String(a.creation)))[0]
+    return saved ? commentRow(saved) : null
+  }
   const [saved] = await call('frappe.client.get_list', {
-    doctype: note ? 'FCRM Note' : 'Comment',
-    filters: note
-      ? {
-          reference_doctype: reference.doctype,
-          reference_docname: reference.name,
-          title: row.title,
-          content: row.content,
-        }
-      : {
-          reference_doctype: reference.doctype,
-          reference_name: reference.name,
-          comment_type: 'Comment',
-          content: row.content,
-        },
-    fields: note
-      ? ['name', 'title', 'content', 'owner', 'modified', 'creation']
-      : ['name', 'content', 'owner', 'creation'],
+    doctype: 'FCRM Note',
+    filters: {
+      reference_doctype: reference.doctype,
+      reference_docname: reference.name,
+      title: row.title,
+      content: row.content,
+    },
+    fields: ['name', 'title', 'content', 'owner', 'modified', 'creation'],
     order_by: 'creation desc',
     limit_page_length: 1,
   })
-  if (!saved) return null
-  return note ? noteRow(saved) : commentRow(saved)
+  return saved ? noteRow(saved) : null
 }
 
 const noteRow = (d) => ({

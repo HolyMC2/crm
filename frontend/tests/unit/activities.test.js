@@ -10,6 +10,9 @@ const h = vi.hoisted(() => ({
   addon: null,
   whatsapp: null,
   manual: null,
+  area: null,
+  composer: null,
+  composerCalls: [],
 }))
 
 vi.mock('@/utils/crmCapabilities', () => ({ addonAvailable: h.addon }))
@@ -112,7 +115,11 @@ vi.mock('@/components/Activities/CallArea.vue', () => ({
 }))
 
 vi.mock('@/components/Activities/NoteArea.vue', () => ({
-  default: { inheritAttrs: false, template: '<span />' },
+  default: {
+    inheritAttrs: false,
+    props: ['note'],
+    template: '<span data-notes-tab-note>{{ note.title }}</span>',
+  },
 }))
 
 vi.mock('@/components/Activities/TaskArea.vue', () => ({
@@ -171,12 +178,39 @@ vi.mock('@/components/Activities/EventArea.vue', () => ({
   default: { inheritAttrs: false, template: '<span />' },
 }))
 
+// The thread shows its rows' words and state; the composer hands Activities its
+// note or comment (WhatsAppBox's «activity») and takes «Reintentar» / «Editar».
 vi.mock('@/components/Activities/WhatsAppArea.vue', () => ({
-  default: { inheritAttrs: false, template: '<span />' },
+  default: {
+    inheritAttrs: false,
+    props: ['messages', 'pinnedNotes'],
+    emits: ['retry', 'edit'],
+    setup(_, { emit }) {
+      h.area = {
+        retry: (row) => emit('retry', row),
+        edit: (row) => emit('edit', row),
+      }
+    },
+    template: `<div>
+      <p v-for="m in messages" :key="m.name" data-thread-row :data-name="m.name" :data-state="m._failed ? 'fallo' : m._pending ? 'guardando' : ''" v-html="m.content" />
+      <p v-for="n in pinnedNotes" :key="n.name" data-pinned-note :data-name="n.name" :data-state="n._failed ? 'fallo' : n._pending ? 'guardando' : ''">{{ n.title }}</p>
+    </div>`,
+  },
 }))
 
 vi.mock('@/components/Activities/WhatsAppBox.vue', () => ({
-  default: { inheritAttrs: false, template: '<span data-api-box />' },
+  default: {
+    inheritAttrs: false,
+    emits: ['activity'],
+    setup(_, { emit, expose }) {
+      h.composer = { activity: (change) => emit('activity', change) }
+      expose({
+        retryNote: (row) => h.composerCalls.push(['retry', row.name]),
+        editNote: (row) => h.composerCalls.push(['edit', row.name]),
+      })
+    },
+    template: '<span data-api-box />',
+  },
 }))
 
 vi.mock('@/components/Activities/WhatsAppManualBox.vue', () => ({
@@ -291,6 +325,7 @@ describe('activitiesStandalone', () => {
     h.resources = {}
     h.activityRows = []
     h.handlers = {}
+    h.composerCalls = []
     h.addon.value = false
     h.whatsapp.value = false
     h.manual.value = false
@@ -309,6 +344,7 @@ describe('activitiesStandalone', () => {
     whatsapp,
     title = 'Activity',
     doctype = 'CRM Deal',
+    moreTabs = [],
   ) {
     h.addon.value = addon
     h.whatsapp.value = whatsapp
@@ -322,13 +358,132 @@ describe('activitiesStandalone', () => {
     app = createApp(Activities, {
       doctype,
       docname: 'fictional-deal',
-      tabs: [{ name: title }],
+      tabs: [{ name: title }, ...moreTabs],
     })
     app.config.globalProperties.__ = globalThis.__
     app.config.warnHandler = () => {}
-    app.mount(container)
+    const vm = app.mount(container)
     await nextTick()
+    return vm
   }
+
+  describe('the composer’s note or comment on the WhatsApp thread', () => {
+    const refused = (reason) =>
+      Promise.reject(Object.assign(new Error(reason), { reason }))
+    const note = {
+      name: 'tmp-nota-1',
+      title: 'Llamar después de las 5',
+      content: '<div>Llamar después de las 5</div>',
+      owner: 'fictional@example.invalid',
+      creation: '2026-12-19 17:00:00',
+      modified: '2026-12-19 17:00:00',
+      _words: 'Llamar después de las 5',
+      _pending: true,
+    }
+    const comment = {
+      name: 'tmp-comentario-2',
+      activity_type: 'comment',
+      content: '<p>La pieza llega el lunes</p>',
+      owner: 'fictional@example.invalid',
+      creation: '2026-12-19 17:00:00',
+      _words: '<p>La pieza llega el lunes</p>',
+      _pending: true,
+    }
+    const threadRow = (name) =>
+      container.querySelector(`[data-thread-row][data-name="${name}"]`)
+    const pinned = (name) =>
+      container.querySelector(`[data-pinned-note][data-name="${name}"]`)
+    const settle = async () => {
+      for (let i = 0; i < 4; i++) await nextTick()
+    }
+
+    it('a refused note and a refused comment keep their words on the thread when the pane reads the activities again', async () => {
+      const vm = await mountActivities(false, true, 'WhatsApp', 'CRM Deal', [
+        { name: 'Notes' },
+      ])
+      const { options, resource } =
+        h.resources['crm.api.activities.get_activities']
+      h.composer.activity({
+        kind: 'note',
+        row: note,
+        saving: refused('No tienes permiso para crear notas.'),
+      })
+      h.composer.activity({
+        kind: 'comment',
+        row: comment,
+        saving: refused('No tienes permiso para comentar.'),
+      })
+      await settle()
+      expect(pinned('tmp-nota-1').dataset.state).toBe('fallo')
+      expect(threadRow('tmp-comentario-2').dataset.state).toBe('fallo')
+      // Resumen and back: the pane reads the activities again
+      vm.refresh()
+      resource.data = options.transform([
+        [],
+        [],
+        [{ ...note, name: 'NOTE-7', title: 'Factura pedida', _pending: false }],
+        [],
+        [],
+      ])
+      await settle()
+      expect(pinned('tmp-nota-1').textContent).toBe('Llamar después de las 5')
+      expect(pinned('tmp-nota-1').dataset.state).toBe('fallo')
+      expect(threadRow('tmp-comentario-2').textContent).toBe(
+        'La pieza llega el lunes',
+      )
+      expect(threadRow('tmp-comentario-2').dataset.state).toBe('fallo')
+      // «Reintentar» and «Editar» reach the composer with the row
+      h.area.retry({ name: 'tmp-comentario-2' })
+      h.area.edit({ name: 'tmp-nota-1' })
+      await settle()
+      expect(h.composerCalls).toEqual([
+        ['retry', 'tmp-comentario-2'],
+        ['edit', 'tmp-nota-1'],
+      ])
+      expect(pinned('tmp-nota-1')).toBeNull()
+      // the Notas tab lists saved notes only
+      vm.changeTabTo('notes')
+      await settle()
+      expect(
+        [...container.querySelectorAll('[data-notes-tab-note]')].map(
+          (n) => n.textContent,
+        ),
+      ).toEqual(['Factura pedida'])
+    })
+
+    it('a comment on its way outlives a read, and the saved row takes its place once', async () => {
+      await mountActivities(false, true, 'WhatsApp')
+      const { options, resource } =
+        h.resources['crm.api.activities.get_activities']
+      let answer
+      h.composer.activity({
+        kind: 'comment',
+        row: comment,
+        saving: new Promise((resolve) => (answer = resolve)),
+      })
+      await settle()
+      expect(threadRow('tmp-comentario-2').dataset.state).toBe('guardando')
+      resource.data = options.transform([[], [], [], [], []])
+      await settle()
+      expect(threadRow('tmp-comentario-2').dataset.state).toBe('guardando')
+      const saved = {
+        name: 'COM-1',
+        activity_type: 'comment',
+        content: '<p>La pieza llega el lunes</p>',
+        owner: 'fictional@example.invalid',
+        creation: '2026-12-19 17:00:01',
+        attachments: [],
+      }
+      answer(saved)
+      await settle()
+      expect(threadRow('tmp-comentario-2')).toBeNull()
+      expect(threadRow('COM-1').dataset.state).toBe('')
+      // the next read brings the same row: still one on the thread
+      resource.data = options.transform([[saved], [], [], [], []])
+      await settle()
+      expect(container.querySelectorAll('[data-thread-row]')).toHaveLength(1)
+    })
+  })
 
   describe('native Activities with optional messaging', () => {
     it.each(['CRM Lead', 'CRM Deal'])(

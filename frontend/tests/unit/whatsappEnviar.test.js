@@ -222,6 +222,7 @@ import {
   threadReadFailed,
   threadSeen,
 } from '@/composables/threadSends'
+import { toast } from 'frappe-ui'
 import WhatsAppArea from '@/components/Activities/WhatsAppArea.vue'
 import WhatsAppBox from '@/components/Activities/WhatsAppBox.vue'
 import CatalogPicker from '@/components/doco/inbox/CatalogPicker.vue'
@@ -932,6 +933,20 @@ describe('the composer’s files, notes and documents', () => {
         content_type: 'image',
       }),
     )
+    // the server's row takes the bubble's place, and the phone's picture is let go
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled()
+    threadSeen(
+      key,
+      [
+        row('WA-40', 'Así llegó el equipo.', {
+          attach: '/files/foto.jpg',
+          content_type: 'image',
+        }),
+      ],
+      Date.now(),
+    )
+    expect(pendingSends(key)).toEqual([])
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:foto')
   })
 
   it('a refused upload keeps the photo with why; «Retry» sends the same cut-down file again', async () => {
@@ -1053,6 +1068,88 @@ describe('the composer’s files, notes and documents', () => {
         }),
       }),
     )
+  })
+
+  it('a comment whose answer was lost is looked for in the record’s activities, which any worker of the record reads', async () => {
+    await mount()
+    api.call = vi.fn(async (method) => {
+      if (method === 'crm.api.comment.add_comment')
+        throw new TypeError('Failed to fetch')
+      return [
+        [
+          {
+            name: 'COM-9',
+            activity_type: 'comment',
+            content: '<p>Ya revisé la pantalla</p>',
+            owner: 'ana@example.test',
+            creation: '2026-12-19 17:00:00',
+          },
+        ],
+        [],
+        [],
+        [],
+        [],
+      ]
+    })
+    box.value.retryNote({
+      name: 'tmp-comentario-3',
+      activity_type: 'comment',
+      content: '<p>Ya revisé la pantalla</p>',
+      _words: '<p>Ya revisé la pantalla</p>',
+      _failed: true,
+    })
+    await expect(changes[0].saving).resolves.toMatchObject({ name: 'COM-9' })
+    expect(api.call).toHaveBeenCalledWith('crm.api.activities.get_activities', {
+      name: expect.any(String),
+      doctype: 'CRM Deal',
+    })
+    expect(api.call).not.toHaveBeenCalledWith(
+      'frappe.client.get_list',
+      expect.anything(),
+    )
+  })
+
+  it('«Retry» after a lost answer still saves when the look for it is refused', async () => {
+    await mount()
+    api.call = vi.fn(async (method) => {
+      if (method === 'frappe.client.get_list')
+        throw refusal('No tienes permiso para leer notas.', 403)
+      return {
+        name: 'NOTE-4',
+        title: 'Pieza el lunes',
+        content: '<div>Pieza el lunes</div>',
+      }
+    })
+    box.value.retryNote({
+      name: 'tmp-nota-4',
+      title: 'Pieza el lunes',
+      content: '<div>Pieza el lunes</div>',
+      _words: 'Pieza el lunes',
+      _failed: true,
+      _lost: true,
+    })
+    await expect(changes[0].saving).resolves.toMatchObject({ name: 'NOTE-4' })
+    expect(api.call).toHaveBeenCalledWith(
+      'frappe.client.insert',
+      expect.anything(),
+    )
+  })
+
+  it('without a thread, a photo whose upload failed after a newer pick gives its words back and says why', async () => {
+    await mount({ name: '', mobile_no: '521555' })
+    await camera()
+    await type('Así llegó el equipo.')
+    expect(root.querySelector('textarea').value).toBe('')
+    await camera(
+      new File(['q'.repeat(3000)], 'IMG_2042.jpg', { type: 'image/jpeg' }),
+    )
+    await flush()
+    xhrs[0].refuse('El archivo pesa demasiado.')
+    await flush()
+    expect(root.querySelector('textarea').value).toBe('Así llegó el equipo.')
+    expect(toast.error).toHaveBeenCalledWith('El archivo pesa demasiado.')
+    // the newer photo keeps its place over the box
+    expect(chip()).not.toBeNull()
   })
 
   it('«Retry» on a comment that was not saved saves the same words again', async () => {

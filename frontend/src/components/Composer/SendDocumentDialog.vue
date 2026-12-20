@@ -255,10 +255,14 @@
       <p
         v-if="refusal"
         ref="refusalLine"
-        class="mb-3 text-sm text-ink-red-6"
+        class="mb-3 text-sm text-ink-gray-7"
         role="alert"
         data-testid="document-refused"
       >
+        <!-- a lost answer may have gone out: no «No se envió.» for it -->
+        <span v-if="!refusalLost" class="font-semibold text-ink-red-6">{{
+          __('Not sent.')
+        }}</span>
         {{ refusal }}
       </p>
       <div class="flex items-center justify-end gap-2">
@@ -320,6 +324,7 @@ const captionDirty = ref(false)
 const preview = ref(null)
 const previewLoading = ref(false)
 const refusal = ref('')
+const refusalLost = ref(false)
 
 const docCommands = computed(() =>
   (cat.value?.commands || []).filter((c) => c.kind === 'document'),
@@ -538,13 +543,15 @@ async function submit() {
     emit('sent', { ...(res || {}), channel: payload.channel })
   } catch (e) {
     // no answer: it may have gone out, so it is never offered again as unsent
-    const reason = answerLost(e)
+    const lostAnswer = answerLost(e)
+    const reason = lostAnswer
       ? __(
           'Sin respuesta del servidor: revisa la conversación antes de enviarlo otra vez.',
         )
       : errorText(e, __('No se pudo enviar el documento'))
     if (gone || show.value) return toast.error(reason)
     refusal.value = reason
+    refusalLost.value = lostAnswer
     reopening = true
     show.value = true
   }

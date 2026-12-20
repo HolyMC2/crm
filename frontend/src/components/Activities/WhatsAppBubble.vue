@@ -27,6 +27,7 @@
         <LucideClock
           v-if="message._pending"
           class="size-3 text-ink-gray-4"
+          role="img"
           :aria-label="__('Guardando…')"
         />
         <Tooltip v-else-if="!message._failed" :text="fullTime">
@@ -44,7 +45,7 @@
         data-testid="save-failed"
       >
         <span class="min-w-0 flex-1 basis-48">
-          <span class="font-semibold text-ink-red-7">{{
+          <span class="font-semibold text-ink-red-6">{{
             __('Not saved.')
           }}</span>
           {{ message._reason }}

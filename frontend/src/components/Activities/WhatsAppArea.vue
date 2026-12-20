@@ -62,6 +62,7 @@
               <span
                 v-if="note._pending"
                 class="lucide-clock size-3 shrink-0 self-center text-ink-gray-5"
+                role="img"
                 :aria-label="__('Guardando…')"
               />
               <div
@@ -84,7 +85,7 @@
               data-testid="save-failed"
             >
               <span class="min-w-0 flex-1 basis-48">
-                <span class="font-semibold text-ink-red-7">{{
+                <span class="font-semibold text-ink-red-6">{{
                   __('Not saved.')
                 }}</span>
                 {{ note._reason }}

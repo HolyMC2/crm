@@ -109,10 +109,11 @@
       <p
         v-if="refusal"
         ref="refusalLine"
-        class="mb-3 text-sm text-ink-red-6"
+        class="mb-3 text-sm text-ink-gray-7"
         role="alert"
         data-testid="template-refused"
       >
+        <span class="font-semibold text-ink-red-6">{{ __('Not saved.') }}</span>
         {{ refusal }}
       </p>
       <div class="flex justify-end gap-2">

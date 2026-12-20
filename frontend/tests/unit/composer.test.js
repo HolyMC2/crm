@@ -376,9 +376,13 @@ describe('composerDialogs', () => {
     await settle()
     expect(open.value).toBe(true)
     expect(events.map((e) => e[0])).toEqual(['saving', 'refused'])
+    // the state in a short word, then why
     expect(
-      el.querySelector('[data-testid="template-refused"]').textContent,
-    ).toContain('Ya existe una plantilla con el atajo /horario.')
+      el
+        .querySelector('[data-testid="template-refused"]')
+        .textContent.replace(/\s+/g, ' ')
+        .trim(),
+    ).toBe('Not saved. Ya existe una plantilla con el atajo /horario.')
     expect(el.querySelector('input[type="text"]').value).toBe('Horario')
     expect(state4.toast.success).not.toHaveBeenCalled()
   })
@@ -457,8 +461,11 @@ describe('composerDialogs', () => {
     await settle()
     expect(open.value).toBe(true)
     expect(
-      el.querySelector('[data-testid="document-refused"]').textContent,
-    ).toContain('La ventana de 24 h de WhatsApp está cerrada.')
+      el
+        .querySelector('[data-testid="document-refused"]')
+        .textContent.replace(/\s+/g, ' ')
+        .trim(),
+    ).toBe('Not sent. La ventana de 24 h de WhatsApp está cerrada.')
     expect(el.querySelector('textarea').value).toBe('Hola, va tu cotización')
   })
 
@@ -471,9 +478,10 @@ describe('composerDialogs', () => {
     await settle()
     button('Enviar').click()
     await settle()
-    expect(
-      el.querySelector('[data-testid="document-refused"]').textContent,
-    ).toContain('revisa la conversación')
+    const said = el.querySelector('[data-testid="document-refused"]')
+    expect(said.textContent).toContain('revisa la conversación')
+    // it may have gone out: never «No se envió.»
+    expect(said.textContent).not.toContain('Not sent.')
   })
 
   it('a composer without a thread of its own sends as it is and says so when it went', async () => {

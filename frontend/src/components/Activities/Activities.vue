@@ -878,10 +878,23 @@ const filteredWhatsappMessages = computed(() => {
   })
 })
 
+// The composer's own notes and comments (WhatsAppBox) while they save and after a
+// refusal: kept apart from the activities, so a read never drops one and its words.
+// Only the thread and the pinned notes show them, never the Notas tab.
+const composerRows = ref([])
+const composerKind = (r) => (r.activity_type === 'comment' ? 'comment' : 'note')
+function composerExtra(kind, read) {
+  if (!composerRows.value.length) return []
+  const names = new Set(read.map((r) => r.name))
+  return composerRows.value.filter(
+    (r) => composerKind(r) === kind && !names.has(r.name),
+  )
+}
+
 // Internal comments (same as the Comments tab) rendered inline in the thread.
 const threadComments = computed(() => {
   const versions = all_activities.data?.versions || []
-  return versions
+  return [...versions, ...composerExtra('comment', versions)]
     .filter((a) => a.activity_type === 'comment')
     .map((c) => ({
       _kind: 'comment',
@@ -984,7 +997,8 @@ const pinnedLimit = computed(() => (isMobile.value ? 1 : 3))
 
 const visibleNotes = computed(() => {
   const notes = all_activities.data?.notes || []
-  return sortByModified(notes).filter(
+  // the composer's own first: on a tie of clocks it is the newest
+  return sortByModified([...composerExtra('note', notes), ...notes]).filter(
     (n) => !unpinnedNotes.value.includes(n.name),
   )
 })
@@ -1251,19 +1265,23 @@ function editSend(bubble) {
 }
 
 // The composer's note or comment (WhatsAppBox): on the thread at the tap, then the
-// saved row in its place, or kept with the reason when it was refused. With nothing
-// to show (a document sent by another channel) the activities are read again.
+// saved row in the activities in its place, or kept with the reason when it was
+// refused. With nothing to show (a document sent by another channel) the activities
+// are read again.
 function onComposerActivity(change) {
   if (!change?.saving) return all_activities.reload()
   const { kind } = change
   const row = pendingAtEnd(kind, change.row)
-  putComposerRow(kind, row.name, row)
+  putComposerRow(row.name, row)
   // a comment lands at the end of the thread; a note is pinned on top
   if (kind === 'comment') toOwnSend('guardando')
   change.saving.then(
-    (saved) => putComposerRow(kind, row.name, saved),
+    (saved) => {
+      putSavedRow(kind, saved)
+      putComposerRow(row.name, null)
+    },
     (error) => {
-      putComposerRow(kind, row.name, {
+      putComposerRow(row.name, {
         ...row,
         _pending: false,
         _failed: true,
@@ -1274,8 +1292,12 @@ function onComposerActivity(change) {
     },
   )
 }
-function putComposerRow(kind, name, row) {
-  // before the first read lands: its answer takes over, the saved row joins after
+function putComposerRow(name, row) {
+  const rest = composerRows.value.filter((r) => r.name !== name)
+  composerRows.value = row ? [...rest, row] : rest
+}
+// The saved row joins the activities until the next read brings it.
+function putSavedRow(kind, row) {
   const data = all_activities.data || {
     versions: [],
     calls: [],
@@ -1284,17 +1306,14 @@ function putComposerRow(kind, name, row) {
     attachments: [],
   }
   const key = kind === 'comment' ? 'versions' : 'notes'
-  // a read that came in meanwhile may hold the saved row already
-  const rest = (data[key] || []).filter(
-    (r) => r.name !== name && (!row || r.name !== row.name),
-  )
-  all_activities.data = { ...data, [key]: row ? [...rest, row] : rest }
+  // a read that came in meanwhile may hold it already
+  const rest = (data[key] || []).filter((r) => r.name !== row.name)
+  all_activities.data = { ...data, [key]: [...rest, row] }
 }
 // A pending row sorts after what is on screen, whatever clock the browser keeps.
 function pendingAtEnd(kind, row) {
   const field = kind === 'comment' ? 'creation' : 'modified'
-  const rows =
-    kind === 'comment' ? sortedThread.value : all_activities.data?.notes || []
+  const rows = kind === 'comment' ? sortedThread.value : visibleNotes.value
   const last = rows.reduce(
     (at, r) => (_tsMs(r[field]) > _tsMs(at) ? r[field] : at),
     row[field],
@@ -1304,10 +1323,7 @@ function pendingAtEnd(kind, row) {
 // «Reintentar» and «Editar» reach the composer for its own note or comment, the
 // conversation's sends for a message.
 function composerRow(item) {
-  const data = all_activities.data
-  return [...(data?.notes || []), ...(data?.versions || [])].find(
-    (r) => r.name === item?.name && r._failed,
-  )
+  return composerRows.value.find((r) => r.name === item?.name && r._failed)
 }
 function onRetry(item) {
   const row = composerRow(item)
@@ -1317,11 +1333,7 @@ function onRetry(item) {
 function onEdit(item) {
   const row = composerRow(item)
   if (!row) return editSend(item)
-  putComposerRow(
-    row.activity_type === 'comment' ? 'comment' : 'note',
-    row.name,
-    null,
-  )
+  putComposerRow(row.name, null)
   whatsappBox.value?.editNote?.(row)
 }
 // The send store reads this thread again when a send's answer needs it.
