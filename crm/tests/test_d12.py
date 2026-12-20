@@ -308,14 +308,16 @@ class TestAutomatizaciones(IntegrationTestCase):
 		return flujo
 
 	def test_a_step_on_the_record_answers_its_bar_and_never_advances_twice(self):
-		pasos = [("D12 Pendiente", "D12 Revisada"), ("D12 Revisada", "D12 Aprobada")]
+		# states of its own: a state outlives its test (the schema change commits) and the designer
+		# test counts «D12 Revisada» as new
+		pasos = [("D12 Pendiente", "D12 Visto bueno"), ("D12 Visto bueno", "D12 Aprobada")]
 		flujo = self._flujo_de_notas(
 			{
 				"doctype": "Note",
 				"nombre": "D12 notas en dos pasos",
 				"estados": [
 					{"nombre": n, "documento": "borrador", "edita": "System Manager"}
-					for n in ("D12 Pendiente", "D12 Revisada", "D12 Aprobada")
+					for n in ("D12 Pendiente", "D12 Visto bueno", "D12 Aprobada")
 				],
 				# «Aprobar» twice in a row: a retried step must not take the second one
 				"transiciones": [
@@ -328,29 +330,31 @@ class TestAutomatizaciones(IntegrationTestCase):
 		field = flujo.workflow_state_field
 		bar = auto.transiciones("Note", note.name)
 		self.assertEqual(bar["clave"], "D12 Pendiente")
-		self.assertEqual([(a["accion"], a["a"]) for a in bar["acciones"]], [("D12 Aprobar", "D12 Revisada")])
+		self.assertEqual(
+			[(a["accion"], a["a"]) for a in bar["acciones"]], [("D12 Aprobar", "D12 Visto bueno")]
+		)
 
 		request_id = "d12-paso-" + frappe.generate_hash(length=10)
 		step = ("Note", note.name, "D12 Aprobar")
 		answer = auto.aplicar_transicion(*step, desde="D12 Pendiente", request_id=request_id)
 		# the new bar and what the step changed, so the page reads neither again
-		self.assertEqual(answer["barra"]["clave"], "D12 Revisada")
+		self.assertEqual(answer["barra"]["clave"], "D12 Visto bueno")
 		self.assertEqual([a["a"] for a in answer["barra"]["acciones"]], ["D12 Aprobada"])
-		self.assertEqual(answer["registro"]["workflow_state"]["value"], "D12 Revisada")
-		self.assertEqual(answer["registro"]["doc"][field], "D12 Revisada")
+		self.assertEqual(answer["registro"]["workflow_state"]["value"], "D12 Visto bueno")
+		self.assertEqual(answer["registro"]["doc"][field], "D12 Visto bueno")
 		self.assertEqual(answer["registro"]["doc"]["docstatus"], 0)
 		self.assertTrue(answer["registro"]["actions"]["edit"]["allowed"])
 		frappe.db.after_commit.run()  # the answer is kept once the step commits
 
 		# a lost answer's resend gets the first answer, and the note stays one step on
 		again = auto.aplicar_transicion(*step, desde="D12 Pendiente", request_id=request_id)
-		self.assertEqual(again["barra"]["clave"], "D12 Revisada")
-		self.assertEqual(frappe.db.get_value("Note", note.name, field), "D12 Revisada")
+		self.assertEqual(again["barra"]["clave"], "D12 Visto bueno")
+		self.assertEqual(frappe.db.get_value("Note", note.name, field), "D12 Visto bueno")
 		# a tap shown in the old state is refused, though «Aprobar» is offered from here too
 		with self.assertRaises(frappe.TimestampMismatchError):
 			auto.aplicar_transicion(*step, desde="D12 Pendiente", request_id=request_id + "-2")
-		self.assertEqual(frappe.db.get_value("Note", note.name, field), "D12 Revisada")
-		answer = auto.aplicar_transicion(*step, desde="D12 Revisada", request_id=request_id + "-3")
+		self.assertEqual(frappe.db.get_value("Note", note.name, field), "D12 Visto bueno")
+		answer = auto.aplicar_transicion(*step, desde="D12 Visto bueno", request_id=request_id + "-3")
 		self.assertEqual(answer["barra"]["clave"], "D12 Aprobada")
 		self.assertEqual(answer["barra"]["acciones"], [])
 
