@@ -121,14 +121,17 @@ export function seedRecord({
   }
 }
 
+/** Today on this device (YYYY-MM-DD): the date ERPNext gives a new stock or accounting document. */
+export function seedToday() {
+  const now = new Date()
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 10)
+}
+
 // ERPNext dates a new stock or accounting document today unless its date is set by hand.
 function seedDate(doc) {
-  if (doc.posting_date && !Number(doc.set_posting_time)) {
-    const now = new Date()
-    return new Date(now.getTime() - now.getTimezoneOffset() * 60000)
-      .toISOString()
-      .slice(0, 10)
-  }
+  if (doc.posting_date && !Number(doc.set_posting_time)) return seedToday()
   return doc.posting_date || doc.transaction_date || ''
 }
 

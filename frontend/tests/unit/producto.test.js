@@ -912,10 +912,17 @@ describe('productoRecord', () => {
       expect(router.currentRoute.value.path).toMatch(
         /^\/inventario\/ajustes\/guardando-/,
       )
-      const { documentOnTheWay } = await import('@/documentos/enCamino')
-      const [line] = documentOnTheWay(router.currentRoute.value.params.name)
-        .items.rows
-      expect(line).toMatchObject({ qty: 5, current_qty: 4, stock_uom: 'Pieza' })
+      const { documentOnTheWay, seedToday } = await import(
+        '@/documentos/enCamino'
+      )
+      const standIn = documentOnTheWay(router.currentRoute.value.params.name)
+      // dated today, as ERPNext dates the ajuste; the line in the product's unit
+      expect(standIn.header.date).toBe(seedToday())
+      expect(standIn.items.rows[0]).toMatchObject({
+        qty: 5,
+        current_qty: 4,
+        stock_uom: 'Pieza',
+      })
       refuse()
       await vi.waitFor(() =>
         expect(router.currentRoute.value.path).toBe('/productos/ABIBMEX000130'),

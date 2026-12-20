@@ -185,6 +185,7 @@ import {
   openDocumentOnTheWay,
   opensOnTheWay,
   seedRecord,
+  seedToday,
 } from '@/documentos/enCamino'
 import { sendKept } from '@/documentos/escrituras'
 import { documentRoute, floorRoute } from '@/documentos/registry'
@@ -252,12 +253,20 @@ watch(
   open,
   (now) => {
     if (!now) return
-    // «Guardar borrador» opens the ajuste at the tap: its page and its
-    // profile load while the worker counts (an open sheet is a likely save).
+    // «Guardar borrador» opens the ajuste at the tap: its page, its profile
+    // and the panels it shows while saving («Cómo se hizo») load while the
+    // worker counts (an open sheet is a likely save).
     import('@/pages/DocumentosSplit.vue').catch(() => {})
     import('@/documentos/profiles')
       .then(({ loadProfile }) =>
         loadProfile({ doctype: 'Stock Reconciliation' }),
+      )
+      .then((own) =>
+        Promise.all(
+          (own?.panels || [])
+            .filter((panel) => panel.local)
+            .map((panel) => panel.load()),
+        ),
       )
       .catch(() => {})
     const kept = props.restore
@@ -338,6 +347,7 @@ function save() {
       doc: {
         purpose: 'Stock Reconciliation',
         set_warehouse: props.row.warehouse,
+        posting_date: seedToday(),
       },
       rows: [
         {
