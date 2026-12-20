@@ -114,7 +114,7 @@
             <ul class="pb-2">
               <li
                 v-for="line in group.lines"
-                :key="`${line.slot.warehouse}:${line.slot.item}:${line.hold?.name || 'sin'}`"
+                :key="lineKey(line)"
                 class="px-4 py-2"
                 data-piezas-linea
               >
@@ -230,28 +230,26 @@
                   <Button
                     class="min-h-11 sm:min-h-8"
                     label="Confirmar"
-                    :loading="busy === line.hold.pending_rows?.[0]"
-                    @click="confirm(line.hold)"
+                    @click="confirm(line)"
                   />
                   <Button
                     class="min-h-11 sm:min-h-8"
                     variant="ghost"
                     label="Quitar de la orden"
-                    :loading="busy === `x:${line.hold.pending_rows?.[0]}`"
-                    @click="undo(line.hold)"
+                    @click="undo(line)"
                   />
                 </div>
+                <p
+                  v-if="line.hold && refusals[lineKey(line)]"
+                  role="alert"
+                  class="mt-1 pl-[3.25rem] text-sm text-ink-red-7"
+                  data-piezas-rechazo
+                >
+                  {{ refusals[lineKey(line)] }}
+                </p>
               </li>
             </ul>
           </section>
-
-          <p
-            v-if="notice"
-            role="status"
-            class="px-4 py-3 text-sm text-ink-gray-7"
-          >
-            {{ notice }}
-          </p>
         </template>
       </div>
     </div>
@@ -305,6 +303,7 @@ import {
   defineAsyncComponent,
   onBeforeUnmount,
   onMounted,
+  reactive,
   ref,
   watch,
 } from 'vue'
@@ -317,7 +316,8 @@ import {
   Segmented,
   StatusChip,
 } from '@/components/ui'
-import { comprasApi, problemOf } from '@/composables/useCompras'
+import { comprasApi, outcomeUnknown, problemOf } from '@/composables/useCompras'
+import { useTapWrites } from '@/composables/useTapWrites'
 import { documentRoute } from '@/documentos/registry'
 import { tallerOrderHref } from '@/utils/repairOrders'
 import { errorText } from '@/utils/errorText'
@@ -355,8 +355,24 @@ const data = ref({ warehouses: [], slots: [], totals: null, can: {} })
 const loading = ref(false)
 const loaded = ref(false)
 const guard = ref(null)
-const notice = ref('')
-const busy = ref('')
+// Taps close together share the one read after them.
+const SETTLE_MS = 800
+// «Confirmar» and «Quitar de la orden» answer on the line at the tap: the part
+// row is confirmed or out of its order (`tapped`: row → what the tap did) over
+// every read that started before its write ended. The writes go one by one and
+// one quiet read follows a run of taps.
+const writes = useTapWrites({
+  settle: () => !gone && load({ quiet: true }),
+  settleMs: SETTLE_MS,
+})
+const tapped = reactive(new Map())
+// the write generation the list on screen was read at
+const painted = ref(0)
+// rows whose answer was lost: the first read from `after` says what was saved
+const unsure = new Map()
+// a line's refused tap: the reason, until its next tap or a full read
+const refusals = reactive({})
+let gone = false
 const search = ref(text(route.query.q))
 const searchOpen = ref(Boolean(search.value))
 const view = ref(VIEW_KEYS.includes(route.query.vista) ? route.query.vista : '')
@@ -375,7 +391,15 @@ const escaner = Array.isArray(globalThis.window?.installed_apps)
   ? globalThis.window.installed_apps.includes('scanner_kit')
   : false
 const can = computed(() => data.value.can || {})
-const slots = computed(() => data.value.slots || [])
+const taps = computed(() => {
+  const list = data.value.slots || []
+  const totals = data.value.totals
+  const done = new Map()
+  for (const [row, action] of tapped)
+    if (writes.isHidden(row, painted.value)) done.set(row, action)
+  return done.size ? withTaps(list, totals, done) : { slots: list, totals }
+})
+const slots = computed(() => taps.value.slots)
 const counts = computed(() => viewCounts(slots.value))
 const viewChips = computed(() =>
   VIEWS.map((v) => ({
@@ -387,7 +411,7 @@ const viewChips = computed(() =>
 const shown = computed(() => viewSlots(slots.value, view.value, search.value))
 const groups = computed(() => groupSlots(shown.value, grouping.value))
 const totals = computed(() =>
-  totalsLine(data.value.totals, slots.value[0]?.currency),
+  totalsLine(taps.value.totals, slots.value[0]?.currency),
 )
 const emptyTitle = computed(() => {
   if (search.value) return `Nada en el taller con «${search.value}»`
@@ -411,6 +435,57 @@ function lineText(group, line) {
       : [slot.warehouse_label]
   return [...bits, sinceText(hold.days)].filter(Boolean).join(' · ')
 }
+function lineKey(line) {
+  return `${line.slot.warehouse}:${line.slot.item}:${line.hold?.name || 'sin'}`
+}
+/** The slots as the taps in `done` (row → what the tap did) left them: a confirmed row leaves its order's «por confirmar», and an order that lost every row gives its units back to the orphans (with fewer rows left, the next read says how many). */
+function withTaps(list, totals, done) {
+  let freed = 0
+  const slots = list.map((slot) => {
+    const holds = []
+    let back = 0
+    let changed = false
+    for (const hold of slot.holds || []) {
+      const rows = hold.rows || []
+      if (!rows.some((row) => done.has(row))) {
+        holds.push(hold)
+        continue
+      }
+      changed = true
+      const left = rows.filter((row) => done.get(row) !== 'quitar')
+      if (!left.length) {
+        back += Number(hold.qty) || 0
+        continue
+      }
+      const pending = (hold.pending_rows || []).filter((row) => !done.has(row))
+      holds.push({
+        ...hold,
+        rows: left,
+        pending_rows: pending,
+        pending_confirm: pending.length > 0,
+      })
+    }
+    if (!changed) return slot
+    freed += back
+    const orphan = (Number(slot.orphan) || 0) + back
+    const costHidden = slot.rate === null || slot.rate === undefined
+    return {
+      ...slot,
+      holds,
+      orphan,
+      held: (Number(slot.held) || 0) - back,
+      orphan_value: costHidden ? null : Number(slot.rate) * orphan,
+      old: holds.some((hold) => hold.old),
+    }
+  })
+  return {
+    slots,
+    totals:
+      totals && freed
+        ? { ...totals, orphans: (Number(totals.orphans) || 0) + freed }
+        : totals,
+  }
+}
 function productRoute(item) {
   return { name: 'Producto', params: { item } }
 }
@@ -423,17 +498,28 @@ function groupLink(group) {
   return to ? { href: router.resolve(to).href } : null
 }
 
-async function load() {
+// quiet: the read after a run of taps, over what is on screen
+async function load({ quiet = false } = {}) {
   const mine = ++ticket
-  loading.value = true
-  guard.value = null
+  const from = writes.readFrom()
+  if (!quiet) {
+    loading.value = true
+    guard.value = null
+  }
   try {
     const out = await comprasApi(`${API}.piezas`, {})
     if (mine !== ticket) return
+    // a tap while it was read: the read after that run paints
+    if (quiet && !writes.isFresh(from)) return
     data.value = out || data.value
+    painted.value = from
     loaded.value = true
+    settleTaps(from)
+    if (!quiet) for (const key of Object.keys(refusals)) delete refusals[key]
   } catch (error) {
     if (mine !== ticket) return
+    lostRead(from)
+    if (quiet) return
     const p = problemOf(error)
     guard.value = {
       title:
@@ -472,7 +558,6 @@ function fix(slot, mode) {
 }
 function fixed({ message }) {
   toast.success(message)
-  notice.value = ''
   load()
 }
 const mermaOpen = ref(false)
@@ -495,38 +580,103 @@ function count(slot) {
   countPiece.value = slot
   countOpen.value = true
 }
-async function confirm(hold) {
-  const row = hold.pending_rows?.[0]
-  if (!row) return
-  busy.value = row
-  try {
-    await comprasApi(`${API}.confirmar`, { repair_order: hold.name, row })
-    toast.success(`Confirmada en ${hold.name}`)
-    await load()
-  } catch (error) {
-    notice.value = errorText(error, 'No se pudo confirmar.')
-  } finally {
-    busy.value = ''
+// A part row a technician has to confirm: «Confirmar» or «Quitar de la orden».
+const TAPS = {
+  confirmar: {
+    method: 'confirmar',
+    refused: 'No se pudo confirmar.',
+  },
+  quitar: {
+    method: 'quitar_de_orden',
+    refused: 'No se pudo quitar de la orden.',
+    saved: (name) => `Salió de ${name}: vuelve a estar sin orden`,
+  },
+}
+// a lost answer the read after the run found unsaved, or could not read at all
+const NOT_SAVED = 'No llegó la respuesta y no se guardó.'
+const UNKNOWN = 'Sin conexión: no se pudo saber si se guardó.'
+
+// Only a lost answer leaves the outcome open: no connection, or a server fault.
+// A 4xx is the server's reasoned «no».
+function answerLost(error) {
+  const status = Number(error?.status || 0)
+  return outcomeUnknown(error) || !(status >= 400 && status < 500)
+}
+function tapDone(row, action) {
+  return !(data.value.slots || []).some((slot) =>
+    (slot.holds || []).some((hold) =>
+      (action === 'quitar' ? hold.rows : hold.pending_rows)?.includes(row),
+    ),
+  )
+}
+/** A read from `from` landed: the taps it shows need no overlay, and each lost answer it covers is saved or back with why. */
+function settleTaps(from) {
+  writes.release(from)
+  for (const row of [...tapped.keys()])
+    if (!unsure.has(row) && !writes.isHidden(row, from)) tapped.delete(row)
+  for (const [row, lost] of [...unsure]) {
+    if (from < lost.after) continue
+    unsure.delete(row)
+    tapped.delete(row)
+    writes.show(row)
+    if (!tapDone(row, lost.action)) refusals[lost.key] = lost.reason
   }
 }
-async function undo(hold) {
-  const row = hold.pending_rows?.[0]
-  if (!row) return
-  busy.value = `x:${row}`
-  try {
-    await comprasApi(`${API}.quitar_de_orden`, {
-      repair_order: hold.name,
-      row,
-    })
-    toast.success(`Salió de ${hold.name}: vuelve a estar sin orden`)
-    await load()
-  } catch (error) {
-    notice.value = errorText(error, 'No se pudo quitar de la orden.')
-  } finally {
-    busy.value = ''
+/** A read from `from` failed: each lost answer it would have settled goes back, saying so. */
+function lostRead(from) {
+  for (const [row, lost] of [...unsure]) {
+    if (from < lost.after) continue
+    unsure.delete(row)
+    tapped.delete(row)
+    writes.show(row)
+    refusals[lost.key] = UNKNOWN
   }
+}
+function tap(line, action) {
+  const hold = line.hold
+  const row = hold.pending_rows?.[0]
+  if (!row || tapped.has(row)) return
+  const key = lineKey(line)
+  const words = TAPS[action]
+  delete refusals[key]
+  tapped.set(row, action)
+  writes.hide(row)
+  writes.run(async () => {
+    try {
+      await comprasApi(`${API}.${words.method}`, {
+        repair_order: hold.name,
+        row,
+      })
+      writes.leaves(row)
+      if (words.saved && !gone) toast.success(words.saved(hold.name))
+    } catch (error) {
+      const lost = answerLost(error)
+      if (lost && !gone) {
+        const reason = outcomeUnknown(error)
+          ? NOT_SAVED
+          : errorText(error, NOT_SAVED)
+        unsure.set(row, { key, action, reason, after: writes.readFrom() + 1 })
+        return
+      }
+      tapped.delete(row)
+      writes.show(row)
+      const reason = lost ? UNKNOWN : errorText(error, words.refused)
+      if (gone) toast.error(`${hold.name}: ${reason}`)
+      else refusals[key] = reason
+    }
+  })
+}
+function confirm(line) {
+  tap(line, 'confirmar')
+}
+function undo(line) {
+  tap(line, 'quitar')
 }
 
 onMounted(load)
-onBeforeUnmount(() => window.clearTimeout(timer))
+onBeforeUnmount(() => {
+  gone = true
+  writes.reset()
+  window.clearTimeout(timer)
+})
 </script>
