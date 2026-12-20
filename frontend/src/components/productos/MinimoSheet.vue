@@ -170,7 +170,6 @@ import {
   otherRulesLine,
   outcomeUnknown,
   problemOf,
-  productosApi,
   qty,
   reorderNumber,
   reorderPayload,
@@ -190,8 +189,8 @@ const props = defineProps({
   canEdit: { type: Boolean, default: false },
   /** Read-only: the label of «Pedir cambio» when the worker may ask for it. */
   requestLabel: { type: String, default: '' },
-  /** The page's write (args, row): its queue shows the store's new line at the tap and patches the record from the answer; without it, the call alone. */
-  send: { type: Function, default: null },
+  /** The page's write (args, row): its queue shows the store's new line at the tap and patches the record from the answer. */
+  send: { type: Function, required: true },
 })
 // The sheet closes at the tap. saved (the `save_reorder` answer: { item,
 // modified, reorder }). refresh: a refusal, which opens the sheet again as
@@ -374,9 +373,7 @@ async function submit(row) {
   confirming.value = false
   open.value = false
   try {
-    const result = await (props.send
-      ? props.send(args, row)
-      : productosApi('save_reorder', args))
+    const result = await props.send(args, row)
     if (rid === args.request_id) rid = null
     toast.success(
       row.level > 0

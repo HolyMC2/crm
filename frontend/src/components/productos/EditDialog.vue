@@ -165,7 +165,6 @@ import {
   editPayload,
   outcomeUnknown,
   problemOf,
-  productosApi,
   rebaseEdit,
   requestId,
 } from '@/composables/useProductos'
@@ -177,11 +176,11 @@ import LucidePlus from '~icons/lucide/plus'
 // closes at the tap; a refusal opens it again as typed, with the reason.
 const props = defineProps({
   item: { type: Object, required: true },
-  // The page's write (its queue paints the typed data at the tap and patches
-  // the record from the answer); without it, the call alone.
-  send: { type: Function, default: null },
+  // The page's write: its queue paints the typed data at the tap and patches
+  // the record from the answer.
+  send: { type: Function, required: true },
 })
-const emit = defineEmits(['saved', 'refresh', 'request'])
+const emit = defineEmits(['refresh', 'request'])
 const open = defineModel({ type: Boolean, default: false })
 const form = reactive(blank(props.item))
 const base = ref({ ...props.item })
@@ -290,12 +289,9 @@ async function save() {
   problem.value = null
   open.value = false
   try {
-    const result = await (props.send
-      ? props.send(args)
-      : productosApi('save_item', args))
+    await props.send(args)
     if (rid === args.request_id) rid = null
     compare.value = []
-    emit('saved', result)
   } catch (error) {
     problem.value = problemOf(error)
     if (!outcomeUnknown(error)) rid = null

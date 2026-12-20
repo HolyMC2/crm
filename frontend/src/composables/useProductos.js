@@ -615,6 +615,15 @@ export function minimumState(store) {
   }
 }
 
+/** A store's stock against a minimum, by Doco's rule (`_stock_state`): sin_minimo · faltan (none on hand) · bajo (projected under the minimum) · ok; null where the worker's stock read does not reach. */
+export function stockState(level, actual, projected) {
+  const minimum = reorderValue(level)
+  if (minimum <= 0) return 'sin_minimo'
+  if (actual === null || actual === undefined) return null
+  if (reorderValue(actual) <= 0) return 'faltan'
+  return reorderValue(projected) < minimum ? 'bajo' : 'ok'
+}
+
 /** The chip of the worker's own watch on the store, or null without one. */
 export function watchChip(watch) {
   const chip = watch ? WATCH_STATES[watch.status] : null

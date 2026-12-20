@@ -620,7 +620,6 @@ describe('dialogKeys', async () => {
 
     it('opens on the price, and Enter after 900 confirms it', async () => {
       const open = ref(false)
-      const saved = vi.fn()
       const host = document.createElement('div')
       document.body.append(host)
       const app = createApp({
@@ -632,7 +631,7 @@ describe('dialogKeys', async () => {
               rows,
               modelValue: open.value,
               'onUpdate:modelValue': (value) => (open.value = value),
-              onSaved: saved,
+              send: (args) => productosApi('change_price', args),
             })
         },
       })
@@ -664,7 +663,8 @@ describe('dialogKeys', async () => {
       expect(method).toBe('change_price')
       expect(args.item).toBe('MOD00526')
       expect(JSON.stringify(args)).toContain('900')
-      await vi.waitFor(() => expect(saved).toHaveBeenCalled())
+      // Sent, closed at the tap: the page's queue has the answer.
+      await vi.waitFor(() => expect(open.value).toBe(false))
       app.unmount()
       host.remove()
     })

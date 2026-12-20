@@ -212,7 +212,6 @@ import {
   priceMargin,
   pricePayload,
   problemOf,
-  productosApi,
   recentPrices,
   requestId,
 } from '@/composables/useProductos'
@@ -232,11 +231,11 @@ const props = defineProps({
   // so the worker prices against what the product cost and what it sold for.
   cost: { type: Object, default: null },
   history: { type: Array, default: () => [] },
-  // The page's write (its queue paints the new price at the tap and patches
-  // the record from the answer); without it, the call alone.
-  send: { type: Function, default: null },
+  // The page's write: its queue paints the new price at the tap and patches
+  // the record from the answer.
+  send: { type: Function, required: true },
 })
-const emit = defineEmits(['saved', 'refresh', 'request'])
+defineEmits(['refresh', 'request'])
 const open = defineModel({ type: Boolean, default: false })
 const drafts = reactive({})
 const acknowledged = reactive({})
@@ -347,14 +346,11 @@ async function save() {
   problem.value = null
   open.value = false
   try {
-    const result = await (props.send
-      ? props.send(args)
-      : productosApi('change_price', args))
+    await props.send(args)
     if (rid === args.request_id) {
       rid = null
       for (const key of Object.keys(drafts)) drafts[key] = ''
     }
-    emit('saved', result)
   } catch (error) {
     problem.value = problemOf(error)
     if (!outcomeUnknown(error)) rid = null

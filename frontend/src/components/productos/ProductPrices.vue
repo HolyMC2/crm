@@ -49,13 +49,7 @@
         <span
           class="flex items-center gap-1.5 whitespace-nowrap text-base font-semibold tabular-nums"
           :class="hasRate(row) ? 'text-ink-gray-9' : 'text-ink-gray-5'"
-          ><span
-            v-if="saving.includes(row.price_list)"
-            class="lucide-loader-circle size-4 animate-spin text-ink-gray-6 motion-reduce:animate-none"
-            role="img"
-            :aria-label="__('Saving…')"
-            data-guardando
-          />{{
+          ><Guardando v-if="saving.includes(row.price_list)" />{{
             hasRate(row)
               ? money(row.rate, row.currency)
               : __('No price', null, CTX)
@@ -72,6 +66,7 @@
 </template>
 <script setup>
 import { Badge } from 'frappe-ui'
+import Guardando from '@/components/productos/Guardando.vue'
 import {
   money,
   plain,

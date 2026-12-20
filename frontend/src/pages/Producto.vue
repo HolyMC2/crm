@@ -2082,6 +2082,7 @@ import { documentRoute } from '@/documentos/registry'
 import { EQUIPO_HINT, equipoDone } from '@/components/productos/equipo'
 import MovementRow from '@/components/inventario/MovementRow.vue'
 import ProductInsights from '@/components/productos/ProductInsights.vue'
+import Guardando from '@/components/productos/Guardando.vue'
 import ProductPrices from '@/components/productos/ProductPrices.vue'
 import ProductPlaces from '@/components/productos/ProductPlaces.vue'
 import {
@@ -2132,6 +2133,7 @@ import {
   scannerItemUrl,
   scannerMoveUrl,
   shellPath,
+  stockState,
   variantsLabel,
   visibleRows,
   watchChip,
@@ -2158,15 +2160,6 @@ const RecordMemoria = defineAsyncComponent(
 loadCapabilities()
 
 const props = defineProps({ item: { type: String, required: true } })
-// The quiet mark beside what a write is still saving.
-const Guardando = () =>
-  h('span', {
-    class:
-      'lucide-loader-circle size-4 shrink-0 animate-spin text-ink-gray-6 motion-reduce:animate-none',
-    role: 'img',
-    'aria-label': __('Saving…'),
-    'data-guardando': '',
-  })
 const route = useRoute()
 const router = useRouter()
 const boot = productosBoot
@@ -2836,7 +2829,7 @@ function scrollToStores() {
 }
 /** That store's minimum: the editor for who keeps the catalog, else who sets it. */
 async function openMinimum(warehouse, { avisame = false } = {}) {
-  if (busy(`tienda:${warehouse}`)) await afterSaving()
+  if (!(await afterWrites())) return
   if (!reorderStores.value.some((store) => store.warehouse === warehouse))
     return scrollToStores()
   minimo.warehouse = warehouse
@@ -2885,8 +2878,9 @@ function minimumSaved() {
   minimo.avisame = false
   if (back) afterSheets(() => openAvisame(back))
 }
-// «Mínimos por tienda»: the store's line shows the typed minimum at the tap
-// (Doco's suggestion and state come with the answer, never guessed here).
+// «Mínimos por tienda»: the store's line shows the typed minimum at the tap,
+// and its state by Doco's own rule from the stock on screen (Doco's
+// suggestion comes with the answer, never guessed here).
 function sendMinimum(args, row) {
   const wh = row.warehouse
   const store = storeOf(wh)
@@ -2901,11 +2895,16 @@ function sendMinimum(args, row) {
       reorder_level: row.level,
       reorder_qty: row.qty,
       suggested_qty: null,
-      state: row.level > 0 ? null : 'sin_minimo',
+      state: stockState(row.level, store.actual_qty, store.projected_qty),
     })
   return write(`tienda:${wh}`, () => productosApi('save_reorder', args), {
+    echo: true,
     apply: patchFrom,
-    undo: () => before && Object.assign(storeOf(wh) || {}, before),
+    undo: () => {
+      if (before) Object.assign(storeOf(wh) || {}, before)
+      // The sheet opens again on this store, with its reason.
+      minimo.warehouse = wh
+    },
     kept: (record) => {
       const now = record.reorder?.stores?.find((s) => s.warehouse === wh)
       return Boolean(
@@ -2928,6 +2927,8 @@ async function watchStore(store) {
   // The page's own copy (reactive): a newer tap replaces it.
   const mine = row.watch
   write(`tienda:${wh}`, () => avisameStock(product.value.name, wh), {
+    // No request id: a lost answer is settled by the record, never sent again.
+    resend: false,
     apply: (answer) => {
       const now = storeOf(wh)
       // Doco warned already (the store is under it): it waits for stock.
@@ -2957,7 +2958,7 @@ async function watchStore(store) {
       )
     },
     refused: (failure) => toast.error(errorText(failure)),
-  }).catch(() => {})
+  })
 }
 async function unwatchStore(store) {
   const wh = store.warehouse
@@ -2967,6 +2968,7 @@ async function unwatchStore(store) {
   if (!watch?.name) return
   row.watch = null
   write(`tienda:${wh}`, () => quitarAviso(watch.name), {
+    resend: false,
     apply: () => {},
     undo: () => {
       const now = storeOf(wh)
@@ -2977,7 +2979,7 @@ async function unwatchStore(store) {
     said: () => toast.success(__('Alert removed.', null, 'Productos')),
     refused: (failure) =>
       toast.error(errorText(failure, 'No se pudo quitar el aviso.')),
-  }).catch(() => {})
+  })
 }
 function change(row) {
   if (!row.old_rate || row.new_rate === null || row.new_rate === undefined)
@@ -3169,9 +3171,11 @@ let left = false
 onBeforeUnmount(() => (left = true))
 // A lost answer goes again as the same request (Doco answers what it did).
 const RESEND_MS = [1000, 3000]
-// A change announced this soon after a write here is that write's echo: the
-// live watch below runs at most every 10 s, so an echo can wait that long.
+// A change announced while a write of the product (its price, data or a
+// minimum) is saving, or this soon after, is that write's echo: the live
+// watch below runs at most every 10 s, so an echo can wait that long.
 const OWN_ECHO_MS = 12000
+let echoing = 0
 let lastWrite = 0
 
 const here = (item) => !left && props.item === item && Boolean(data.value)
@@ -3184,11 +3188,16 @@ function readAgain() {
   }, 0)
 }
 
-/** A write the tap already showed: `keys` are what it saves (a second tap on them waits for it, `afterSaving`); `apply` paints its answer and `said` speaks it; a refusal runs `undo` and `refused`, and rejects for the sheet that asked. A lost answer, sent again in vain, is settled by a fresh read of the record: `kept(record)` says whether Doco has it. */
-function write(keys, call, { apply, undo, kept, said, refused }) {
+/** A write the tap already showed: `keys` are what it saves (a second tap on them waits for it, `afterSaving`); `apply` paints its answer and `said` speaks it; a refusal runs `undo`, then `refused` speaks it, or the call rejects for the sheet that asked. A lost answer, sent again as the same request (`resend: false` for a call without one), is settled by a fresh read of the record: `kept(record)` says whether Doco has it. `echo`: the write changes the product, which the live watch announces. */
+function write(
+  keys,
+  call,
+  { apply, undo, kept, said, refused, resend: again = true, echo = false },
+) {
   const item = props.item
   const saving = [keys].flat()
   for (const key of saving) taps.pending.add(key)
+  if (echo) echoing++
   return taps.run(
     async () => {
       // The record as Doco has it replaced what the tap showed.
@@ -3196,7 +3205,7 @@ function write(keys, call, { apply, undo, kept, said, refused }) {
       try {
         let answer
         try {
-          answer = await resend(call)
+          answer = await (again ? resend(call) : call())
         } catch (error) {
           const fresh =
             outcomeUnknown(error) && here(item) ? await readNow(item) : null
@@ -3219,9 +3228,12 @@ function write(keys, call, { apply, undo, kept, said, refused }) {
           if (!reread) undo()
           refused?.(error)
         }
-        throw error
+        if (!refused) throw error
       } finally {
-        lastWrite = Date.now()
+        if (echo) {
+          echoing--
+          lastWrite = Date.now()
+        }
         for (const key of saving) taps.pending.delete(key)
         settled(item)
       }
@@ -3259,6 +3271,12 @@ function settled(item) {
 const busy = (...keys) => keys.some((key) => taps.pending.has(key))
 /** A tap on what is still saving (`busy`) waits for it and acts on Doco's answer; with nothing saving, a tap acts in its own frame. */
 const afterSaving = () => taps.enqueue(() => null)
+/** A dialog or sheet that saves the product opens once the writes still saving have answered, since each moves the version it sends; false when a refusal opened one again meanwhile, which stays the only one open. */
+async function afterWrites() {
+  if (!taps.queued) return true
+  await afterSaving()
+  return !(priceOpen.value || editOpen.value || minimo.open)
+}
 
 // A write's answer replaces the parts of the record it carries (its version
 // included): the price rows come with every save of the product, since their
@@ -3287,15 +3305,7 @@ function action(key) {
 }
 async function run(entry) {
   if (copy.value) return
-  const keys =
-    entry.key === 'price'
-      ? (data.value?.prices?.rows || []).map(
-          (row) => `precio:${row.price_list}`,
-        )
-      : entry.key === 'edit'
-        ? ['datos']
-        : []
-  if (busy(...keys)) await afterSaving()
+  if (['price', 'edit'].includes(entry.key) && !(await afterWrites())) return
   if (!entry.enabled && entry.resolve?.kind === 'request')
     return ask(entry.resolve.request, entry.reason)
   if (!entry.enabled) {
@@ -3351,7 +3361,8 @@ function ask(kind, reason = '', proposal = {}) {
     note: proposal.note || '',
   })
 }
-function openPrice() {
+async function openPrice() {
+  if (!(await afterWrites())) return
   focusList.value =
     typeof route.query.lista === 'string' ? route.query.lista : ''
   priceOpen.value = true
@@ -3388,6 +3399,7 @@ function sendPrice(args) {
     lists.map((list) => `precio:${list}`),
     () => productosApi('change_price', args),
     {
+      echo: true,
       apply: patchFrom,
       undo: () => paint(before),
       kept: (record) =>
@@ -3403,6 +3415,9 @@ function sendPrice(args) {
   )
 }
 function priceSaved(lists) {
+  // A variant with no price of its own shows the template's: the grid reads
+  // its rows again (the product record is not read).
+  if (isTemplate.value) variantGrid.value?.refresh()
   toast.success(__('Price saved'))
   notice.value = {
     priced: true,
@@ -3428,6 +3443,7 @@ function sendEdit(args) {
   // The page's own copy (reactive): an answer or a read replaces it.
   const painted = data.value.item
   return write('datos', () => productosApi('save_item', args), {
+    echo: true,
     apply: patchFrom,
     undo: () => {
       if (data.value?.item === painted) data.value.item = before
@@ -3623,7 +3639,7 @@ useLiveWatch(
     // minute check): its answer already painted it, so the page counts as read.
     if (
       (!batch || ['change', 'reconcile'].includes(batch.reason)) &&
-      (taps.queued || Date.now() - lastWrite < OWN_ECHO_MS)
+      (echoing || Date.now() - lastWrite < OWN_ECHO_MS)
     )
       return true
     if (!boot.value?.enabled || !readGate.admit(batch)) return

@@ -1269,8 +1269,11 @@ describe('productoRecord', () => {
         words(row('Bodega - D').querySelector('[data-minimos-line]')),
       ).toBe('On hand 0 · Minimum 2 · Order 5')
       expect(saving(row('Bodega - D'))).not.toBeNull()
-      // No state is claimed before Doco says it.
-      expect(row('Bodega - D').querySelector('[data-minimos-state]')).toBeNull()
+      // Its state by Doco's rule from the stock on screen: none on hand, so
+      // the chip keeps its place and the store's name does not wrap twice.
+      expect(
+        words(row('Bodega - D').querySelector('[data-minimos-state]')),
+      ).toBe('Without stock')
       const MODIFIED_NOW = '2026-10-08 10:05:00'
       saved.resolve({
         item: 'ABIBMEX000130',
@@ -1359,6 +1362,93 @@ describe('productoRecord', () => {
       )
       // The sheet's refresh reads the record again, never the copy the page
       // read seconds ago.
+      await flush()
+      expect(recordReads(calls)).toBe(reads + 1)
+    })
+
+    it('a store tapped while another’s minimum is saving opens after its answer; a refusal keeps the sheet on the store it names', async () => {
+      stocked()
+      const answer = deferred()
+      serve({ save_reorder: () => answer.promise })
+      await mountAt('/productos/ABIBMEX000130')
+      row('Centro - D').querySelector('[data-minimos-open]').click()
+      await vi.waitFor(() => expect(sheet()).not.toBeNull())
+      const level = document.querySelector('input[data-minimo-level]')
+      level.value = '8'
+      level.dispatchEvent(new Event('input'))
+      await flush()
+      document.querySelector('[data-minimo-save]').click()
+      await vi.waitFor(() => expect(sheet()).toBeNull())
+      // Norte waits: Centro's answer moves the product's version.
+      row('Norte - D').querySelector('[data-minimos-open]').click()
+      await flush()
+      expect(sheet()).toBeNull()
+      answer.resolve(
+        refused(
+          'TimestampMismatchError',
+          'Otro usuario cambió este artículo. Actualiza y compara; tus cambios siguen aquí.',
+        ),
+      )
+      await vi.waitFor(() => expect(sheet()).not.toBeNull())
+      await flush()
+      expect(document.querySelectorAll('[data-minimo-sheet]')).toHaveLength(1)
+      expect(words(document.querySelector('[role="dialog"]'))).toContain(
+        'Centro',
+      )
+      expect(words(document.querySelector('[role="dialog"]'))).not.toContain(
+        'Norte',
+      )
+      expect(document.querySelector('input[data-minimo-level]').value).toBe('8')
+    })
+
+    it('a lost «Avísame» answer is not sent again: the record says whether Doco has the aviso', async () => {
+      stocked()
+      // The gateway lost the answer: the outcome is not known.
+      const calls = serve({ avisame_stock: refused('', 'Bad Gateway', 502) })
+      await mountAt('/productos/ABIBMEX000130')
+      const reads = recordReads(calls)
+      // Doco kept it before the line dropped.
+      record.reorder.stores = record.reorder.stores.map((store) =>
+        store.warehouse === 'Norte - D'
+          ? { ...store, watch: { name: 'AV-9', status: 'activo' } }
+          : store,
+      )
+      vi.useFakeTimers()
+      try {
+        row('Norte - D').querySelector('[data-minimos-watch-on]').click()
+        await vi.advanceTimersByTimeAsync(4100)
+      } finally {
+        vi.useRealTimers()
+      }
+      await flush()
+      expect(
+        calls.filter(([method]) => method === 'avisame_stock'),
+      ).toHaveLength(1)
+      expect(recordReads(calls)).toBe(reads + 1)
+      expect(saving(row('Norte - D'))).toBeNull()
+      expect(
+        row('Norte - D').querySelector('[data-minimos-watch-off]'),
+      ).not.toBeNull()
+    })
+
+    it('a change announced right after an «Avísame» is someone else’s: the record is read', async () => {
+      const { hoyLive } = await import('@/composables/useHoy')
+      stocked()
+      const calls = serve({
+        avisame_stock: {
+          name: 'AV-2',
+          condition: 'Cuando baje de 4 en Norte',
+          status: 'Activo',
+          note: '',
+        },
+      })
+      await mountAt('/productos/ABIBMEX000130')
+      row('Norte - D').querySelector('[data-minimos-watch-on]').click()
+      await flush()
+      const reads = recordReads(calls)
+      // An aviso writes no product: this price is a teammate's.
+      hoyLive(null).notify({ doctype: 'Item Price', name: 'IP-0001' })
+      await new Promise((resolve) => setTimeout(resolve, 400))
       await flush()
       expect(recordReads(calls)).toBe(reads + 1)
     })
@@ -1956,6 +2046,93 @@ describe('productoRecord', () => {
       expect(
         calls.filter(([method]) => method === 'change_price')[1][1].expected,
       ).toEqual({ 'Standard Selling': 'r2' })
+    })
+
+    it('on a template, a saved price reads its variants again, never the product', async () => {
+      // A variant with no price of its own shows the template's.
+      record.variants = { count: 2, attributes: [] }
+      const calls = serveAll({
+        variant_list: { rows: [], has_more: false, total: 0 },
+        change_price: {
+          item: 'ABIBMEX000130',
+          updated: 1,
+          inserted: 0,
+          price_lists: ['Standard Selling'],
+          prices: priced(140, 'r2'),
+        },
+      })
+      await mountAt('/productos/ABIBMEX000130')
+      const variantReads = () =>
+        calls.filter(([method]) => method === 'variant_list').length
+      await vi.waitFor(() => expect(variantReads()).toBe(1))
+      const reads = recordReads(calls)
+      await typePrice('140')
+      button('Confirm price').click()
+      await flush()
+      expect(variantReads()).toBe(2)
+      expect(recordReads(calls)).toBe(reads)
+    })
+
+    it('«Editar datos» tapped while a price is saving opens on the version the price’s answer brings', async () => {
+      const price = deferred()
+      const calls = serveEdit({
+        change_price: () => price.promise,
+        save_item: (body) => ({
+          item: 'ABIBMEX000130',
+          modified: '2026-10-14 09:05:00',
+          header: {
+            ...record.item,
+            ...body.data,
+            modified: '2026-10-14 09:05:00',
+          },
+        }),
+      })
+      await mountAt('/productos/ABIBMEX000130')
+      await typePrice('140')
+      button('Confirm price').click()
+      await vi.waitFor(() => expect(dialog()).toBeNull())
+      root.querySelector('[data-action="edit"]').click()
+      await flush()
+      expect(dialog()).toBeNull()
+      price.resolve({
+        item: 'ABIBMEX000130',
+        updated: 1,
+        inserted: 0,
+        price_lists: ['Standard Selling'],
+        modified: '2026-10-14 09:00:00',
+        prices: priced(140, 'r2'),
+      })
+      await vi.waitFor(() => expect(dialog()).not.toBeNull())
+      const input = dialog().querySelector('input[type="text"]')
+      input.value = 'Recarga ABIB $150'
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      await nextTick()
+      button('Save').click()
+      await flush()
+      expect(calls.find(([method]) => method === 'save_item')[1].modified).toBe(
+        '2026-10-14 09:00:00',
+      )
+    })
+
+    it('a price refused while «Editar datos» waits opens the price again, and only it', async () => {
+      const price = deferred()
+      serveEdit({ change_price: () => price.promise })
+      await mountAt('/productos/ABIBMEX000130')
+      await typePrice('140')
+      button('Confirm price').click()
+      await vi.waitFor(() => expect(dialog()).toBeNull())
+      root.querySelector('[data-action="edit"]').click()
+      await flush()
+      price.resolve(
+        refused(
+          'TimestampMismatchError',
+          'El precio cambió en otro equipo. Actualiza y compara antes de guardar; lo que escribiste se queda aquí.',
+        ),
+      )
+      await vi.waitFor(() => expect(dialog()).not.toBeNull())
+      await flush()
+      expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1)
+      expect(dialog().querySelector('input[type="number"]').value).toBe('140')
     })
 
     it('a price answer moves the product’s version: the next edit sends it', async () => {
@@ -3313,6 +3490,7 @@ describe('productos', () => {
             ],
             cost: { last_cost: 60, currency: 'MXN' },
             modelValue: true,
+            send: async () => ({}),
           }),
       })
       app.config.globalProperties.__ = globalThis.__

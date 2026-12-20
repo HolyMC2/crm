@@ -89,6 +89,7 @@ import {
   minimumState,
   otherRules,
   otherRulesLine,
+  productosApi,
   projectionLine,
   purchaseRoute,
   reorderNumber,
@@ -373,6 +374,8 @@ function mount(props = {}) {
     modified: MODIFIED,
     canEdit: true,
     requestLabel: '',
+    // The page's write, as Producto sends it: here the call alone.
+    send: (args) => productosApi('save_reorder', args),
     ...props,
   })
   app = createApp({
