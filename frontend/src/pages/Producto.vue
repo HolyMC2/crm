@@ -10,7 +10,9 @@
       island
       :back="true"
       :back-label="backLabel"
-      :title="data ? product.item_name || product.name : ''"
+      :title="
+        data ? product.item_name || product.name : onTheWay?.item_name || ''
+      "
       :bell="isPhone"
       @back="onBack"
     >
@@ -2039,6 +2041,7 @@ import { Badge, Button, toast } from 'frappe-ui'
 import { AppBar, StatusChip } from '@/components/ui'
 import RecordIsland from '@/components/documentos/RecordIsland.vue'
 import RecordCopy from '@/components/shell/RecordCopy.vue'
+import { productOnTheWay } from '@/components/productos/enCamino'
 import { loadRecord, recordWritten } from '@/utils/recordPrefetch'
 import { useTapWrites } from '@/composables/useTapWrites'
 import RecordKit from '@/components/documentos/compras/RecordKit.vue'
@@ -2171,8 +2174,13 @@ const props = defineProps({ item: { type: String, required: true } })
 const route = useRoute()
 const router = useRouter()
 const boot = productosBoot
+// Opened at the tap of «Guardar producto» or a scan's «Agregar producto»
+// while Doco creates it: the typed name over the loading shape, nothing read
+// until the real product takes this key's place (components/productos/enCamino.js).
+const onTheWay = computed(() => productOnTheWay(props.item))
+let standIn = Boolean(onTheWay.value)
 const data = ref(null)
-const loading = ref(false)
+const loading = ref(standIn)
 const problem = ref(null)
 const guard = ref(null)
 const notice = ref(null)
@@ -2620,7 +2628,7 @@ const phonePills = computed(() => {
 })
 // The engine's «⋯» tools, Conexiones and Actividad of the Item.
 const kit = useRecordKit('Item', {
-  name: () => product.value.name || props.item,
+  name: () => product.value.name || (onTheWay.value ? '' : props.item),
   title: () => product.value.item_name || '',
   changed: () => load(),
   // «Registrar merma» and «Usar en la tienda» are also tools of the product,
@@ -3654,6 +3662,11 @@ watch(
     photoBroken.value = false
     salesAll.value = false
     unitsAll.value = false
+    // The stand-in became the real product: it opens as a visit would.
+    if (standIn) {
+      standIn = false
+      return opened()
+    }
     await load()
   },
 )
@@ -3689,7 +3702,10 @@ useLiveWatch(
   },
   { minIntervalMs: 10000 },
 )
-onMounted(async () => {
+onMounted(() => {
+  if (!standIn) opened()
+})
+async function opened() {
   await loadProductosBoot()
   if (!boot.value?.enabled) {
     guard.value = {
@@ -3704,5 +3720,5 @@ onMounted(async () => {
   await load()
   handleCreated()
   openRequested()
-})
+}
 </script>

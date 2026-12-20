@@ -8,7 +8,6 @@
     :open="sheetOpen"
     :title="title"
     layer="scan"
-    :dismissible="!altaBusy"
     @update:open="onSheetOpen"
     @closed="onClosed"
   >
@@ -129,8 +128,10 @@
         :doctype="scan.options.doctype || ''"
         form-id="shell-scan-alta"
         :hint="altaHint"
-        @created="onCreated"
-        @requested="onRequested"
+        :draft="scan.options.draft || null"
+        :refusal="scan.options.refusal || ''"
+        @create="onCreate"
+        @request="onRequest"
       />
     </div>
 
@@ -139,7 +140,6 @@
         <Button
           class="min-h-12 sm:min-h-8"
           :label="__('Scan another', null, CTX)"
-          :disabled="altaBusy"
           data-scan-again
           @click="again"
         />
@@ -154,7 +154,6 @@
               ? __('Add product', null, CTX)
               : __('Ask for it', null, CTX)
           "
-          :loading="altaBusy"
           :disabled="!altaReady"
           data-scan-alta-save
         />
@@ -173,10 +172,19 @@ import { useRoute, useRouter } from 'vue-router'
 import { Button, toast } from 'frappe-ui'
 import { BottomSheet, ListRow } from '@/components/ui'
 import { scanPickHref } from '@/composables/shellRail'
+import { openOnTheWay } from '@/components/productos/enCamino'
+import { sendUntilAnswered } from '@/composables/useTapWrites'
 import { errorText } from '@/documentos/api'
 import AltaForm from './AltaForm.vue'
-import { createdItem, looksLikeCode, resolveScan } from './escaneo'
-import { scan, scanClaim, settleScan } from './scanDoor'
+import {
+  answerLost,
+  createFromScan,
+  createdItem,
+  looksLikeCode,
+  requestAlta,
+  resolveScan,
+} from './escaneo'
+import { openScan, scan, scanClaim, settleScan } from './scanDoor'
 
 const BarcodeCamera = defineAsyncComponent(
   () => import('@/components/documentos/BarcodeCamera.vue'),
@@ -234,7 +242,6 @@ const altaHint = computed(() =>
 // The camera is a full-screen layer of its own: the sheet steps aside while
 // it reads (a modal sheet would cover it and hold the focus).
 const sheetOpen = computed(() => scan.open && !camera.value)
-const altaBusy = computed(() => Boolean(alta.value?.busy))
 const altaReady = computed(() => Boolean(alta.value?.ready))
 
 function reset() {
@@ -323,6 +330,9 @@ function apply(result, { scanned = false } = {}) {
   if (result?.prefill && (scanned || looksLikeCode(code.value))) {
     prefill.value = result.prefill
     phase.value = 'alta'
+    // A create opens the product at the tap: its page loads meanwhile.
+    if (result.prefill.can_create && !scan.options.onItem)
+      import('@/pages/Producto.vue').catch(() => {})
     return
   }
   problem.value = __('No product has the code «{0}».', [code.value], CTX)
@@ -338,19 +348,71 @@ function finish(item) {
   router.push({ path: `/productos/${encodeURIComponent(item.item_code)}` })
 }
 
-function onCreated(result) {
+// A create or a request answers at the tap: the sheet closes and the product
+// opens (or the document takes it once Doco answers); the write runs behind,
+// sent again as it was while its answer is lost. A refusal brings the form
+// back as typed with Doco's reason, unless another scan is open by then.
+const RESEND_MS = [1000, 3000]
+
+function sendAgain(call) {
+  return sendUntilAnswered(call, { lost: answerLost, waits: RESEND_MS })
+}
+
+/** The form again, as typed, with why it did not go. */
+function reopen(options, asked, draft, error) {
+  const reason = errorText(error)
+  if (scan.open) return toast.error(reason)
+  openScan({
+    ...options,
+    resolved: { kind: 'unknown', code: asked.barcode, prefill: asked },
+    draft,
+    refusal: reason,
+  })
+}
+
+function said(result) {
   const item = createdItem(result)
   toast.success(
     item.created
       ? __('{0} added to your catalog', [item.item_name], CTX)
       : __('{0} was already in your catalog', [item.item_name], CTX),
   )
-  finish(item)
+  return item
 }
 
-function onRequested() {
-  toast.success(__('Request sent', null, CTX))
+function onCreate({ args, draft }) {
+  const { onItem, doctype } = scan.options
+  const options = { onItem, doctype }
+  const asked = prefill.value
+  const send = () => sendAgain(() => createFromScan(args))
   settleScan(null)
+  if (onItem) {
+    send().then(
+      (result) => onItem(said(result)),
+      (error) => reopen(options, asked, draft, error),
+    )
+    return
+  }
+  openOnTheWay(router, {
+    seed: { item_name: args.item_name },
+    push: true,
+    create: () =>
+      send().then((result) => ({ ...result, name: said(result).item_code })),
+    refused: async (error, stayed) => {
+      if (stayed) await router.back()
+      reopen(options, asked, draft, error)
+    },
+  })
+}
+
+function onRequest({ note, draft }) {
+  const { onItem, doctype } = scan.options
+  const asked = prefill.value
+  settleScan(null)
+  sendAgain(() => requestAlta(asked.barcode, note)).then(
+    () => toast.success(__('Request sent', null, CTX)),
+    (error) => reopen({ onItem, doctype }, asked, draft, error),
+  )
 }
 
 function submitTyped() {

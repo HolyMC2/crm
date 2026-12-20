@@ -70,6 +70,8 @@ const state2 = vi.hoisted(() => ({
   photos: [],
   detalle: null,
   lista: null,
+  decidir: null,
+  proponer: null,
 }))
 
 vi.mock('vue-router', async () => {
@@ -107,11 +109,14 @@ vi.mock('@/composables/useAltas', async (importOriginal) => ({
     state2.calls.push([method, args])
     if (method === 'boot') return { photo_cap: 4, can_propose: true }
     if (method === 'ubicaciones') return { rows: [] }
-    if (method === 'proponer') return { name: 'ALTA-00001' }
+    if (method === 'proponer')
+      return state2.proponer ? state2.proponer(args) : { name: 'ALTA-00001' }
     if (method === 'detalle') return state2.detalle
     if (method === 'lista') return state2.lista || { rows: [] }
     if (method === 'decidir')
-      return { item: 'IPN1', item_name: 'Conector FPC', said: [] }
+      return state2.decidir
+        ? state2.decidir(args)
+        : { item: 'IPN1', item_name: 'Conector FPC', said: [] }
     return {}
   },
   sendAltaPhoto: async (alta, file) => {
@@ -634,6 +639,8 @@ describe('altas', () => {
   beforeEach(() => {
     state2.calls = []
     state2.photos = []
+    state2.decidir = null
+    state2.proponer = null
     globalThis.URL.createObjectURL = vi.fn(() => 'blob:foto')
     globalThis.URL.revokeObjectURL = vi.fn()
   })
@@ -683,6 +690,73 @@ describe('altas', () => {
       })
       expect(state2.photos).toEqual([['ALTA-00001', 'etiqueta.jpg']])
       expect(root.querySelector('[data-alta-enviada]')).not.toBeNull()
+    })
+
+    it('«Enviar» shows the registration on its way at the tap, then sent once Doco has it', async () => {
+      let answer
+      state2.proponer = () => new Promise((resolve) => (answer = resolve))
+      const root = await mount('AltaNueva')
+      type(root.querySelector('[data-alta-nombre]'), 'pin de carga a26')
+      await nextTick()
+      root.querySelector('form').dispatchEvent(new Event('submit'))
+      await nextTick()
+      const shown = root.querySelector('[data-alta-enviada]')
+      expect(shown.textContent).toContain('Sending…')
+      expect(shown.querySelector('[data-guardando]')).not.toBeNull()
+      expect(state2.calls.map(([m]) => m)).not.toContain('enviar')
+      answer({ name: 'ALTA-00001' })
+      await settle()
+      expect(root.querySelector('[data-alta-enviada]').textContent).toContain(
+        'Sent',
+      )
+      expect(root.querySelector('[data-guardando]')).toBeNull()
+      expect(state2.calls.map(([m]) => m).slice(-2)).toEqual([
+        'proponer',
+        'enviar',
+      ])
+    })
+
+    it('a refused registration comes back as typed with the reason; one refused while the next is typed waits above it', async () => {
+      const refused = (text) =>
+        Object.assign(new Error(text), { status: 417, messages: [text] })
+      let refuse
+      state2.proponer = () => new Promise((_, reject) => (refuse = reject))
+      const root = await mount('AltaNueva')
+      type(root.querySelector('[data-alta-nombre]'), 'pin de carga a26')
+      await nextTick()
+      root.querySelector('form').dispatchEvent(new Event('submit'))
+      await nextTick()
+      expect(root.querySelector('[data-alta-enviada]')).not.toBeNull()
+      refuse(refused('Ese lugar ya no existe. Elige otro.'))
+      await settle()
+      expect(root.querySelector('[data-alta-enviada]')).toBeNull()
+      expect(root.querySelector('[data-alta-nombre]').value).toBe(
+        'pin de carga a26',
+      )
+      expect(root.querySelector('[data-alta-problema]').textContent).toBe(
+        'Ese lugar ya no existe. Elige otro.',
+      )
+
+      // Sent again, then «Registrar otro» and a second one typed meanwhile.
+      root.querySelector('form').dispatchEvent(new Event('submit'))
+      await nextTick()
+      root.querySelector('[data-alta-otra]').click()
+      await nextTick()
+      type(root.querySelector('[data-alta-nombre]'), 'flux ycs')
+      await nextTick()
+      refuse(refused('Ese lugar ya no existe. Elige otro.'))
+      await settle()
+      expect(root.querySelector('[data-alta-nombre]').value).toBe('flux ycs')
+      const held = root.querySelector('[data-alta-no-salio]')
+      expect(held.textContent).toContain('«pin de carga a26» was not sent.')
+      held.querySelector('[data-alta-abrir-retenida]').click()
+      await nextTick()
+      expect(root.querySelector('[data-alta-nombre]').value).toBe(
+        'pin de carga a26',
+      )
+      expect(root.querySelector('[data-alta-no-salio]').textContent).toContain(
+        '«flux ycs» was not sent.',
+      )
     })
 
     it('the kinds and the place read as their labels, no line under them', async () => {
@@ -778,6 +852,130 @@ describe('altas', () => {
           codigo: '43009948',
         },
       })
+    })
+
+    async function openAndSend(root, kind, form) {
+      root.querySelector(`[data-alta-${kind}]`).click()
+      await settle()
+      document.querySelector(form).dispatchEvent(new Event('submit'))
+      await nextTick()
+    }
+
+    it('«Dar de alta» says what it is doing at the tap and that it is in only from the answer, reading nothing after', async () => {
+      state2.detalle = detalle()
+      let answer
+      state2.decidir = () => new Promise((resolve) => (answer = resolve))
+      const root = await mount('Alta', { name: 'ALTA-00001' })
+      await openAndSend(root, 'dar', '#alta-dar')
+      expect(document.querySelector('#alta-dar')).toBeNull()
+      expect(root.querySelector('[data-alta-acciones]')).toBeNull()
+      expect(root.querySelector('[data-alta-guardando]').textContent).toContain(
+        'Creating «Conector FPC de carga para Samsung A26»…',
+      )
+      // It posts stock: nothing says it is in before Doco does.
+      expect(root.textContent).toContain('To review')
+      expect(root.textContent).not.toContain('is in.')
+      answer({
+        alta: 'ALTA-00001',
+        estado: 'Dada de alta',
+        item: 'IPN1',
+        item_name: 'Conector FPC',
+        said: [],
+        decidido_por: 'Ana Ruiz',
+      })
+      await settle()
+      expect(root.querySelector('[data-alta-guardando]')).toBeNull()
+      expect(root.textContent).toContain('Created')
+      expect(root.textContent).toContain('Conector FPC is in.')
+      expect(root.querySelector('[data-alta-decision]').textContent).toContain(
+        'Decided by Ana Ruiz.',
+      )
+      expect(state2.calls.filter(([m]) => m === 'detalle')).toHaveLength(1)
+    })
+
+    it('«No» reads as not created at the tap, with the saving mark until Doco answers', async () => {
+      state2.detalle = detalle()
+      let answer
+      state2.decidir = () => new Promise((resolve) => (answer = resolve))
+      const root = await mount('Alta', { name: 'ALTA-00001' })
+      root.querySelector('[data-alta-no]').click()
+      await settle()
+      type(document.querySelector('[data-alta-motivo]'), 'Ya lo tenemos')
+      await nextTick()
+      document.querySelector('#alta-no').dispatchEvent(new Event('submit'))
+      await nextTick()
+      expect(root.textContent).toContain('Not created')
+      expect(root.querySelector('[data-alta-guardando]')).not.toBeNull()
+      answer({
+        alta: 'ALTA-00001',
+        estado: 'Rechazada',
+        motivo: 'Ya lo tenemos',
+        decidido_por: 'Ana Ruiz',
+      })
+      await settle()
+      expect(root.querySelector('[data-alta-guardando]')).toBeNull()
+      expect(root.querySelector('[data-alta-decision]').textContent).toContain(
+        'Decided by Ana Ruiz. Ya lo tenemos',
+      )
+    })
+
+    it('a refused «Dar de alta» takes the sentence back and reopens its sheet as typed, with the reason', async () => {
+      state2.detalle = detalle()
+      let refuse
+      state2.decidir = () => new Promise((_, reject) => (refuse = reject))
+      const root = await mount('Alta', { name: 'ALTA-00001' })
+      root.querySelector('[data-alta-dar]').click()
+      await settle()
+      type(document.querySelector('[data-alta-dar-nombre]'), 'Conector A26')
+      await nextTick()
+      document.querySelector('#alta-dar').dispatchEvent(new Event('submit'))
+      await nextTick()
+      expect(document.querySelector('#alta-dar')).toBeNull()
+      const why =
+        'Ya hay un producto con el código 43009948: usa «Es el mismo que…».'
+      refuse(Object.assign(new Error(why), { status: 417, messages: [why] }))
+      await settle()
+      expect(root.querySelector('[data-alta-guardando]')).toBeNull()
+      expect(root.querySelector('[data-alta-acciones]')).not.toBeNull()
+      expect(document.querySelector('[data-alta-dar-nombre]').value).toBe(
+        'Conector A26',
+      )
+      expect(document.querySelector('#alta-dar').textContent).toContain(why)
+    })
+
+    it('a lost answer goes again with the same request id, and the alta read says it went before anything reads as refused', async () => {
+      state2.detalle = detalle()
+      state2.decidir = () =>
+        Promise.reject(
+          Object.assign(new Error('offline'), {
+            offline: true,
+            messages: ['No connection.'],
+          }),
+        )
+      const root = await mount('Alta', { name: 'ALTA-00001' })
+      root.querySelector('[data-alta-dar]').click()
+      await settle()
+      vi.useFakeTimers()
+      try {
+        document.querySelector('#alta-dar').dispatchEvent(new Event('submit'))
+        state2.detalle = detalle({
+          estado: 'Dada de alta',
+          item: 'IPN1',
+          decidido_por: 'Ana Ruiz',
+        })
+        await vi.advanceTimersByTimeAsync(4500)
+      } finally {
+        vi.useRealTimers()
+      }
+      await settle()
+      const sent = state2.calls.filter(([m]) => m === 'decidir')
+      expect(sent).toHaveLength(3)
+      expect(new Set(sent.map(([, a]) => a.request_id)).size).toBe(1)
+      expect(root.querySelector('[data-alta-decision]').textContent).toContain(
+        'Decided by Ana Ruiz.',
+      )
+      expect(document.querySelector('#alta-dar')).toBeNull()
+      expect(root.textContent).not.toContain('No connection.')
     })
 
     it('who waits sees no way to decide, only who decides it', async () => {

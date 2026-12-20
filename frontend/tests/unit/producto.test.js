@@ -10,6 +10,7 @@ import {
 import { createApp, h, nextTick, ref } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import Producto from '@/pages/Producto.vue'
+import { openOnTheWay } from '@/components/productos/enCamino'
 import { productosBoot } from '@/composables/useProductos'
 import { shellBoot } from '@/composables/muelleShell'
 import '@/components/ui/MediaViewer.vue'
@@ -1687,6 +1688,30 @@ describe('productoRecord', () => {
       expect(words(root.querySelector('[data-minimos-empty]'))).toBe(
         'No stores in sight for this item.',
       )
+    })
+
+    it('a product on its way shows the typed name over its loading shape and reads nothing until it is created', async () => {
+      const router = await mountAt('/productos')
+      const held = {}
+      openOnTheWay(router, {
+        seed: { item_name: 'Recarga nueva' },
+        create: () => new Promise((resolve) => (held.resolve = resolve)),
+        query: { creado: '1' },
+      })
+      await flush()
+      expect(router.currentRoute.value.path).toMatch(/^\/productos\/nuevo-/)
+      expect(root.textContent).toContain('Recarga nueva')
+      expect(root.querySelector('[role="status"]')).not.toBeNull()
+      // nothing about a product that does not exist yet is read
+      expect(
+        fetch.mock.calls.filter(([url]) => /\.record$|photos$/.test(url)),
+      ).toEqual([])
+      held.resolve({ name: 'ABIBMEX000130' })
+      await vi.waitFor(() =>
+        expect(root.textContent).toContain('Recarga ABIB $130'),
+      )
+      expect(router.currentRoute.value.path).toBe('/productos/ABIBMEX000130')
+      expect(root.textContent).toContain('Product created.')
     })
 
     it('just created: «Poner mínimo» comes first; one store opens it, several lead to them', async () => {

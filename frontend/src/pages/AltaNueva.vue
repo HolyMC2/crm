@@ -21,14 +21,23 @@
         </h1>
       </header>
 
+      <!-- Shown at the tap: the registration says it is on its way until
+           Doco has it, and the next one can start meanwhile. -->
       <section
         v-if="sent"
         role="status"
         class="space-y-4 py-6"
         data-alta-enviada
       >
-        <p class="text-xl font-semibold text-ink-gray-9">
-          {{ __('Sent', null, CTX) }}
+        <p
+          class="flex items-center gap-2 text-xl font-semibold text-ink-gray-9"
+        >
+          <Guardando v-if="sent.state === 'sending'" />
+          {{
+            sent.state === 'sending'
+              ? __('Sending…', null, CTX)
+              : __('Sent', null, CTX)
+          }}
         </p>
         <p class="text-base text-ink-gray-7">
           {{
@@ -63,6 +72,25 @@
         novalidate
         @submit.prevent="send"
       >
+        <div
+          v-if="held"
+          role="alert"
+          class="flex flex-wrap items-center gap-x-3 rounded-6 bg-surface-red-1 px-3 py-2 text-sm text-ink-red-7"
+          data-alta-no-salio
+        >
+          <p class="min-w-0 flex-1">
+            {{ __('«{0}» was not sent.', [labelOf(held.draft)], CTX) }}
+            {{ held.reason }}
+          </p>
+          <button
+            type="button"
+            class="press min-h-11 font-medium underline underline-offset-2"
+            data-alta-abrir-retenida
+            @click="swap"
+          >
+            {{ __('Open it') }}
+          </button>
+        </div>
         <!-- Photos: square tiles, the dashed one is the camera. -->
         <section aria-labelledby="alta-fotos" class="space-y-2">
           <h2 id="alta-fotos" class="text-sm text-ink-gray-7">
@@ -298,14 +326,10 @@
           type="submit"
           form="alta-nueva"
           class="press min-h-11 w-full rounded-6 bg-[var(--muelle-accent)] px-4 text-base font-medium text-[var(--muelle-accent-ink)] disabled:opacity-50"
-          :disabled="!ready || sending"
+          :disabled="!ready"
           data-alta-enviar
         >
-          {{
-            sending
-              ? __('Sending…', null, CTX)
-              : __('Send to review', null, CTX)
-          }}
+          {{ __('Send to review', null, CTX) }}
         </button>
         <p v-if="!ready" class="text-sm text-ink-gray-6" data-alta-falta>
           {{ missing }}
@@ -318,6 +342,8 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { toast } from 'frappe-ui'
+import Guardando from '@/components/productos/Guardando.vue'
 import { AppBar } from '@/components/ui'
 import { isMobile as isPhone } from '@/composables/breakpoint'
 import {
@@ -328,6 +354,9 @@ import {
   sendAltaPhoto,
   tipos,
 } from '@/composables/useAltas'
+import { outcomeUnknown } from '@/composables/useCompras'
+import { sendUntilAnswered, useTapWrites } from '@/composables/useTapWrites'
+import { scrollWithin } from '@/utils/scrollWithin'
 
 const t = (...args) => __(...args)
 const tipoOptions = tipos(t)
@@ -337,12 +366,20 @@ const form = reactive(blank())
 const place = ref(null)
 const placeSearch = ref('')
 const places = ref([])
-const sending = ref(false)
-const sent = ref(false)
+// The registration on its way or gone: { draft, state: 'sending' | 'sent' }.
+const sent = ref(null)
+// One that did not go while the worker filled the next: { draft, reason }.
+const held = ref(null)
 const problem = ref('')
 let placeTimer = null
+let left = false
 // One id per registration, so a retry after a lost answer never makes two.
 let request = requestId()
+// Every registration's writes go one after the other, in the order sent.
+const taps = useTapWrites()
+// A lost answer goes again as the same request before it reads as failed.
+const RESEND_MS = [1000, 3000]
+const lost = { lost: outcomeUnknown, waits: RESEND_MS }
 
 function blank() {
   return { nombre: '', cantidad: 1, tipo: 'Para vender', codigo: '', notas: '' }
@@ -393,43 +430,130 @@ function choosePlace(option) {
   placeSearch.value = ''
 }
 
-async function send() {
-  if (!ready.value || sending.value) return
-  sending.value = true
-  problem.value = ''
-  try {
-    const { name } = await altasApi('proponer', {
-      request_id: request,
-      tipo: form.tipo,
-      cantidad: Number(form.cantidad),
-      nombre: form.nombre.trim(),
-      ubicacion: place.value?.name || '',
-      codigo: form.codigo.trim(),
-      notas: form.notas.trim(),
-    })
-    for (const [index, photo] of photos.value.entries()) {
-      if (!photo.sent) {
-        await sendAltaPhoto(name, photo.file, {
-          request: `${request}-foto-${index}`,
-        })
-        photo.sent = true
-      }
-    }
-    await altasApi('enviar', { alta: name })
-    sent.value = true
-  } catch (error) {
-    problem.value = problemOf(error).detail
-  } finally {
-    sending.value = false
+/** The form as typed: a registration owns its photos from here on. */
+function snapshot() {
+  return {
+    form: { ...form },
+    photos: photos.value,
+    place: place.value,
+    request,
+    name: '',
   }
 }
 
+function restore(draft) {
+  Object.assign(form, draft.form)
+  photos.value = draft.photos
+  place.value = draft.place
+  request = draft.request
+}
+
+function blankForm() {
+  return (
+    !photos.value.length &&
+    !form.nombre.trim() &&
+    !form.codigo.trim() &&
+    !form.notas.trim() &&
+    !place.value
+  )
+}
+
+function labelOf(draft) {
+  return draft.form.nombre.trim() || __('Something new', null, CTX)
+}
+
+/** The row, then each photo, then the hand-over; each step keeps its request id across resends. */
+async function deliver(draft) {
+  if (!draft.name) {
+    const answer = await sendUntilAnswered(
+      () =>
+        altasApi('proponer', {
+          request_id: draft.request,
+          tipo: draft.form.tipo,
+          cantidad: Number(draft.form.cantidad),
+          nombre: draft.form.nombre.trim(),
+          ubicacion: draft.place?.name || '',
+          codigo: draft.form.codigo.trim(),
+          notas: draft.form.notas.trim(),
+        }),
+      lost,
+    )
+    draft.name = answer.name
+  }
+  for (const [index, photo] of draft.photos.entries()) {
+    if (photo.sent) continue
+    await sendUntilAnswered(
+      () =>
+        sendAltaPhoto(draft.name, photo.file, {
+          request: `${draft.request}-foto-${index}`,
+        }),
+      lost,
+    )
+    photo.sent = true
+  }
+  await sendUntilAnswered(() => altasApi('enviar', { alta: draft.name }), lost)
+}
+
+function send() {
+  if (!ready.value) return
+  const entry = reactive({ draft: snapshot(), state: 'sending' })
+  problem.value = ''
+  sent.value = entry
+  taps.run(
+    async () => {
+      try {
+        await deliver(entry.draft)
+        entry.state = 'sent'
+        for (const photo of entry.draft.photos) URL.revokeObjectURL(photo.url)
+      } catch (error) {
+        cameBack(entry, problemOf(error).detail)
+      }
+    },
+    { settle: false },
+  )
+}
+
+/** It did not go: back in the form as typed when the worker is on it or on a blank one; else held above the next with «Abrir». */
+function cameBack(entry, reason) {
+  if (left) {
+    toast.error(
+      [__('«{0}» was not sent.', [labelOf(entry.draft)], CTX), reason].join(
+        ' ',
+      ),
+    )
+    return
+  }
+  if (sent.value === entry || (!sent.value && blankForm())) {
+    sent.value = null
+    restore(entry.draft)
+    problem.value = reason
+    // Its reason in sight above «Enviar», even on a small phone.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const line = document.querySelector('[data-alta-problema]')
+        if (line) scrollWithin(line, { block: 'nearest', behavior: 'auto' })
+      }),
+    )
+    return
+  }
+  held.value = { draft: entry.draft, reason }
+}
+
+/** The held registration takes the form; what was typed meanwhile is held in its place. */
+function swap() {
+  const took = held.value
+  if (!took) return
+  held.value = blankForm() ? null : { draft: snapshot(), reason: '' }
+  restore(took.draft)
+  problem.value = took.reason
+}
+
 function reset() {
-  for (const photo of photos.value) URL.revokeObjectURL(photo.url)
+  // The photos belong to the registration just sent: its delivery frees them.
   photos.value = []
   Object.assign(form, blank())
   place.value = null
-  sent.value = false
+  sent.value = null
   problem.value = ''
   request = requestId()
 }
@@ -444,8 +568,11 @@ onMounted(async () => {
   loadPlaces()
 })
 onBeforeUnmount(() => {
+  left = true
   clearTimeout(placeTimer)
-  for (const photo of photos.value) URL.revokeObjectURL(photo.url)
+  // A registration still on its way frees its own photos once delivered.
+  if (!sent.value)
+    for (const photo of photos.value) URL.revokeObjectURL(photo.url)
 })
 </script>
 

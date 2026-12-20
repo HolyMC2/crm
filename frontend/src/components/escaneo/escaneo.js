@@ -25,6 +25,12 @@ export function requestAlta(barcode, note = '') {
   })
 }
 
+/** A call whose answer never came (no connection, a gateway, a twin still saving): sent again as it was. */
+export function answerLost(error) {
+  const status = Number(error?.status ?? error?.response?.status)
+  return !status || [429, 502, 503, 504].includes(status)
+}
+
 /** The names a create form offers for a master (groups, units). */
 export async function masterNames(doctype, filters = {}) {
   const rows = await call('frappe.client.get_list', {

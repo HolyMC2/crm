@@ -26,7 +26,6 @@
         class="[&_input]:min-h-11 sm:[&_input]:min-h-8"
         :label="__('Name', null, CTX)"
         :placeholder="__('What it is called on the shelf', null, CTX)"
-        :disabled="busy"
         data-scan-alta-name
       />
       <div class="grid grid-cols-2 gap-3">
@@ -36,7 +35,6 @@
           class="min-w-0 [&_select]:min-h-11 sm:[&_select]:min-h-8"
           :label="__('Group', null, CTX)"
           :options="groupOptions"
-          :disabled="busy"
           data-scan-alta-group
         />
         <FormControl
@@ -45,7 +43,6 @@
           class="min-w-0 [&_select]:min-h-11 sm:[&_select]:min-h-8"
           :label="__('Unit', null, CTX)"
           :options="uomOptions"
-          :disabled="busy"
           data-scan-alta-uom
         />
         <FormControl
@@ -54,7 +51,6 @@
           inputmode="decimal"
           class="min-w-0 [&_input]:min-h-11 sm:[&_input]:min-h-8"
           :label="__('Sale price', null, CTX)"
-          :disabled="busy"
           data-scan-alta-selling
         />
         <FormControl
@@ -63,7 +59,6 @@
           inputmode="decimal"
           class="min-w-0 [&_input]:min-h-11 sm:[&_input]:min-h-8"
           :label="__('Cost', null, CTX)"
-          :disabled="busy"
           data-scan-alta-buying
         />
       </div>
@@ -97,7 +92,6 @@
         autocomplete="off"
         class="[&_input]:min-h-11 sm:[&_input]:min-h-8"
         :label="__('Note (optional)', null, CTX)"
-        :disabled="busy"
       />
     </form>
 
@@ -114,14 +108,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { FormControl } from 'frappe-ui'
-import { errorText } from '@/documentos/api'
-import {
-  createFromScan,
-  masterNames,
-  priceValue,
-  requestAlta,
-  suggestedName,
-} from './escaneo'
+import { masterNames, priceValue, suggestedName } from './escaneo'
 
 const CTX = 'Escaneo'
 const props = defineProps({
@@ -131,8 +118,13 @@ const props = defineProps({
   doctype: { type: String, default: '' },
   formId: { type: String, default: 'scan-alta' },
   hint: { type: String, default: '' },
+  // A create or request Doco refused, back as typed with its reason.
+  draft: { type: Object, default: null },
+  refusal: { type: String, default: '' },
 })
-const emit = defineEmits(['created', 'requested'])
+// The sheet sends at the tap: `create` with the create's arguments, `request`
+// with the note; each carries the fields as typed, to come back on a refusal.
+const emit = defineEmits(['create', 'request'])
 
 const SOURCES = {
   item: () => __('Already in your catalog', null, CTX),
@@ -146,14 +138,14 @@ const sourceLine = computed(() => {
 })
 const known = computed(() => suggestedName(props.prefill))
 
-const name = ref(known.value)
-const group = ref(props.prefill.item_group || '')
-const uom = ref(props.prefill.stock_uom || '')
-const selling = ref('')
-const buying = ref('')
-const note = ref('')
-const busy = ref(false)
-const problem = ref('')
+const typed = props.draft || {}
+const name = ref(typed.name ?? known.value)
+const group = ref(typed.group ?? (props.prefill.item_group || ''))
+const uom = ref(typed.uom ?? (props.prefill.stock_uom || ''))
+const selling = ref(typed.selling ?? '')
+const buying = ref(typed.buying ?? '')
+const note = ref(typed.note ?? '')
+const problem = ref(props.refusal)
 const groups = ref([])
 const uoms = ref([])
 
@@ -182,12 +174,22 @@ onMounted(async () => {
   }
 })
 
-async function create() {
-  if (busy.value || !ready.value) return
-  busy.value = true
+function fields() {
+  return {
+    name: name.value,
+    group: group.value,
+    uom: uom.value,
+    selling: selling.value,
+    buying: buying.value,
+    note: note.value,
+  }
+}
+
+function create() {
+  if (!ready.value) return
   problem.value = ''
-  try {
-    const result = await createFromScan({
+  emit('create', {
+    args: {
       barcode: props.prefill.barcode,
       item_name: name.value.trim(),
       item_group: group.value || null,
@@ -196,28 +198,15 @@ async function create() {
       selling_price: priceValue(selling.value),
       buying_price: priceValue(buying.value),
       ...(props.doctype ? { ctx: { doctype: props.doctype } } : {}),
-    })
-    emit('created', result)
-  } catch (error) {
-    problem.value = errorText(error)
-  } finally {
-    busy.value = false
-  }
+    },
+    draft: fields(),
+  })
 }
 
-async function request() {
-  if (busy.value) return
-  busy.value = true
+function request() {
   problem.value = ''
-  try {
-    await requestAlta(props.prefill.barcode, note.value.trim())
-    emit('requested')
-  } catch (error) {
-    problem.value = errorText(error)
-  } finally {
-    busy.value = false
-  }
+  emit('request', { note: note.value.trim(), draft: fields() })
 }
 
-defineExpose({ busy, ready, create, request })
+defineExpose({ ready, create, request })
 </script>

@@ -203,7 +203,6 @@
             variant="solid"
             type="submit"
             :label="__('Save product', null, 'Productos')"
-            :loading="saving"
           />
         </div>
       </footer>
@@ -221,9 +220,17 @@ import {
   watch,
 } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { Button, FormControl } from 'frappe-ui'
+import { Button, FormControl, toast } from 'frappe-ui'
 import Link from '@/components/Controls/Link.vue'
 import { ExpandTransition, PageHeader } from '@/components/ui'
+import {
+  keepRefusal,
+  openOnTheWay,
+  takeRefusal,
+} from '@/components/productos/enCamino'
+import { sendUntilAnswered } from '@/composables/useTapWrites'
+import { errorText } from '@/utils/errorText'
+import { scrollWithin } from '@/utils/scrollWithin'
 import {
   loadProductosBoot,
   money,
@@ -243,18 +250,26 @@ import {
 
 // Nuevo producto: the least needed to sell an item. One call creates the item
 // and its first price; a retry with the same request id creates nothing new.
+// «Guardar producto» opens the product at the tap while the call runs behind;
+// a refusal comes back here as typed, with Doco's reason.
+const FORM = 'producto-nuevo'
 const route = useRoute()
 const router = useRouter()
 const boot = productosBoot
-const form = reactive(newItemDraft(route.query))
-const showMore = ref(false)
+const cameBack = takeRefusal(FORM)
+const form = reactive(cameBack?.draft.form || newItemDraft(route.query))
+const showMore = ref(Boolean(cameBack?.draft.showMore))
 const problems = ref({})
-const problem = ref(null)
-const saving = ref(false)
+const problem = ref(cameBack ? creationProblem(cameBack.error) : null)
 const copied = ref('')
 const similar = ref([])
-let rid = null
-let sentKey = ''
+// An unknown outcome keeps its request id: the same product sent again
+// creates nothing new. A refusal frees it.
+let rid = cameBack && outcomeUnknown(cameBack.error) ? cameBack.draft.rid : null
+let sentKey = rid ? cameBack.draft.sentKey : ''
+let leaving = false
+// A lost answer goes again as the same request before anything reads as failed.
+const RESEND_MS = [1000, 3000]
 let lookupTimer = 0
 let lookupTicket = 0
 
@@ -336,36 +351,65 @@ function creationProblem(error) {
     : found
 }
 
-async function save() {
-  if (saving.value) return
+function save() {
+  if (leaving) return
   problem.value = null
   problems.value = newItemProblems(form)
   if (Object.keys(problems.value).length) return focusFirstProblem()
   const key = JSON.stringify(newItemPayload(form, '').data)
   if (!rid || key !== sentKey) rid = requestId()
   sentKey = key
-  saving.value = true
-  try {
-    // Before the create: a failed load must not follow a product already made.
-    const { completeTo, goTo, ownerReturn } = await returns()
-    const created = await productosApi('create_item', newItemPayload(form, rid))
-    const back = ownerReturn(route.query)
-    if (back)
-      return goTo(router, completeTo(back.to, 'Item', created.name), {
-        replace: true,
-      })
-    // The record opens with a notice and the next step, creating another.
-    router.replace({
-      name: 'Producto',
-      params: { item: created.name },
-      query: { creado: '1' },
+  leaving = true
+  const payload = newItemPayload(form, rid)
+  const draft = { form: { ...form }, rid, sentKey, showMore: showMore.value }
+  const query = { ...route.query }
+  const create = () =>
+    sendUntilAnswered(() => productosApi('create_item', payload), {
+      lost: outcomeUnknown,
+      waits: RESEND_MS,
     })
-  } catch (error) {
-    problem.value = creationProblem(error)
-    if (!outcomeUnknown(error)) rid = null
-  } finally {
-    saving.value = false
+  // Back here as typed, with the reason; elsewhere the reason in a toast.
+  const refused = (error, stayed) => {
+    if (!stayed)
+      return toast.error(
+        __(
+          '«{0}» was not created: {1}',
+          [payload.data.item_name, errorText(error)],
+          'Productos',
+        ),
+      )
+    keepRefusal(FORM, { draft, error })
+    return router.replace({ name: 'ProductoNuevo', query })
   }
+  const open = () =>
+    openOnTheWay(router, {
+      seed: { item_name: payload.data.item_name },
+      create,
+      query: { creado: '1' },
+      refused,
+    })
+  // The product opens at once with its name; its notice comes with it.
+  if (!query.return_to) return open()
+  saveAndReturn(create, refused, open)
+}
+
+/** Opened from Hoy's «Agregar producto»: back there at the tap, and the saved product's name follows the answer. */
+async function saveAndReturn(create, refused, open) {
+  const helpers = await returns().catch(() => null)
+  const back = helpers?.ownerReturn(route.query)
+  if (!back) return open()
+  const { completeTo, goTo } = helpers
+  const target = new URL(back.to, 'https://muelle.invalid').pathname.slice(4)
+  const there = () => router.currentRoute.value.path === target
+  await goTo(router, back.to, { replace: true })
+  let created
+  try {
+    created = await create()
+  } catch (error) {
+    return refused(error, there())
+  }
+  if (there())
+    goTo(router, completeTo(back.to, 'Item', created.name), { replace: true })
 }
 
 // Products that look alike, while the worker types. A hint, never a block: two
@@ -400,6 +444,19 @@ watch(
   { immediate: true },
 )
 
-onMounted(() => loadProductosBoot())
+onMounted(() => {
+  loadProductosBoot()
+  // The product's page and the way back load while the form is filled, so
+  // «Guardar producto» opens the product at the tap.
+  const idle = globalThis.requestIdleCallback || ((fn) => setTimeout(fn, 300))
+  idle(() => import('@/pages/Producto.vue').catch(() => {}))
+  if (route.query.return_to) returns().catch(() => {})
+  // Back from a refusal: its reason in sight above the buttons.
+  if (problem.value)
+    nextTick(() => {
+      const box = document.querySelector('[data-nuevo-error]')
+      if (box) scrollWithin(box, { block: 'nearest', behavior: 'auto' })
+    })
+})
 onBeforeUnmount(() => window.clearTimeout(lookupTimer))
 </script>

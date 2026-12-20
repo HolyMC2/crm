@@ -171,7 +171,11 @@ describe('escaneo', () => {
       routes: [
         { path: '/hoy', component: { render: () => null } },
         { path: '/productos', component: { render: () => null } },
-        { path: '/productos/:code', component: { render: () => null } },
+        {
+          path: '/productos/:item',
+          name: 'Producto',
+          component: { render: () => null },
+        },
       ],
     })
     await router.push('/hoy')
@@ -370,6 +374,71 @@ describe('escaneo', () => {
         expect.objectContaining({ item_code: 'AGUA-1L', created: true }),
       )
       expect(state.toasts).toEqual(['Agua Ciel 1 L added to your catalog'])
+    })
+
+    it('«Agregar producto» closes the sheet and opens the product at the tap; the real one follows the answer', async () => {
+      const held = {}
+      state.replies.create_item_from_scan = () =>
+        new Promise((resolve, reject) =>
+          Object.assign(held, { resolve, reject }),
+        )
+      openScan({
+        resolved: {
+          kind: 'unknown',
+          code: '750100',
+          prefill: {
+            barcode: '750100',
+            can_create: true,
+            suggested_name: 'Agua Ciel',
+            item_group: 'Bebidas',
+            stock_uom: 'Pieza',
+          },
+        },
+      })
+      await mount(ScanSheet)
+      submit('#shell-scan-alta')
+      await flush()
+      expect($('[data-scan-alta]')).toBeNull()
+      expect(router.currentRoute.value.path).toMatch(/^\/productos\/nuevo-/)
+      held.resolve({
+        item_code: 'AGUA-1L',
+        item_name: 'Agua Ciel',
+        created: true,
+      })
+      await flush()
+      expect(router.currentRoute.value.path).toBe('/productos/AGUA-1L')
+      expect(state.toasts).toEqual(['Agua Ciel added to your catalog'])
+    })
+
+    it('a refused create from a scan brings the form back as typed, with the reason', async () => {
+      const held = {}
+      state.replies.create_item_from_scan = () =>
+        new Promise((resolve, reject) =>
+          Object.assign(held, { resolve, reject }),
+        )
+      openScan({
+        resolved: {
+          kind: 'unknown',
+          code: '750100',
+          prefill: { barcode: '750100', can_create: true, stock_uom: 'Pieza' },
+        },
+      })
+      await mount(ScanSheet)
+      type('input[data-label="Name"]', 'Agua Ciel 600')
+      type('input[data-label="Sale price"]', '18')
+      submit('#shell-scan-alta')
+      await flush()
+      expect($('[data-scan-alta]')).toBeNull()
+      const why = 'No tienes permiso para dar de alta artículos.'
+      held.reject(
+        Object.assign(new Error(why), { status: 403, messages: [why] }),
+      )
+      await flush()
+      await flush()
+      expect(router.currentRoute.value.path).toBe('/hoy')
+      expect($('input[data-label="Name"]').value).toBe('Agua Ciel 600')
+      expect($('input[data-label="Sale price"]').value).toBe('18')
+      expect($('[data-scan-alta-problem]').textContent).toContain(why)
     })
 
     it('without the right to create, the worker asks for the product', async () => {

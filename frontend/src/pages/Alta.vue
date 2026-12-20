@@ -203,25 +203,39 @@
             </div>
           </section>
 
+          <!-- A decision shows at the tap with the saving mark; one that
+               posts stock («Dar de alta», «Sumar») says what it is doing
+               until Doco answers, and only the answer says it is in. -->
           <section
-            v-if="alta.estado !== 'Por revisar'"
+            v-if="deciding || alta.estado !== 'Por revisar'"
             class="space-y-1 text-base"
             data-alta-decision
           >
-            <p class="text-ink-gray-9">
-              {{
-                alta.decidido_por
-                  ? __('Decided by {0}.', [alta.decidido_por], CTX)
-                  : ''
-              }}
-              <template v-if="alta.motivo">{{ alta.motivo }}</template>
-            </p>
-            <RouterLink
-              v-if="alta.item"
-              :to="{ name: 'Producto', params: { item: alta.item } }"
-              class="press inline-flex min-h-11 items-center font-medium text-ink-gray-9 underline underline-offset-2"
-              >{{ __('Open the product', null, CTX) }}</RouterLink
+            <p
+              v-if="deciding"
+              role="status"
+              class="flex items-center gap-2 text-ink-gray-9"
+              data-alta-guardando
             >
+              <Guardando />
+              <span class="min-w-0">{{ deciding.sentence }}</span>
+            </p>
+            <template v-else>
+              <p class="text-ink-gray-9">
+                {{
+                  alta.decidido_por
+                    ? __('Decided by {0}.', [alta.decidido_por], CTX)
+                    : ''
+                }}
+                <template v-if="alta.motivo">{{ alta.motivo }}</template>
+              </p>
+              <RouterLink
+                v-if="alta.item"
+                :to="{ name: 'Producto', params: { item: alta.item } }"
+                class="press inline-flex min-h-11 items-center font-medium text-ink-gray-9 underline underline-offset-2"
+                >{{ __('Open the product', null, CTX) }}</RouterLink
+              >
+            </template>
           </section>
           <p
             v-else-if="!alta.can_decide"
@@ -244,7 +258,7 @@
     </div>
 
     <div
-      v-if="alta?.can_decide && alta.estado === 'Por revisar'"
+      v-if="alta?.can_decide && alta.estado === 'Por revisar' && !deciding"
       class="sticky bottom-0 border-t border-outline-gray-1 bg-surface-base px-4 py-3 sm:px-6"
       data-alta-acciones
     >
@@ -279,7 +293,6 @@
     <BottomSheet
       :open="sheet === 'alta'"
       :title="__('Create the product', null, CTX)"
-      :dismissible="!busy"
       @update:open="(value) => !value && closeSheet()"
     >
       <form id="alta-dar" class="space-y-4" @submit.prevent="decide('alta')">
@@ -362,7 +375,12 @@
             )
           }}
         </p>
-        <p v-if="problem" role="alert" class="text-sm text-ink-red-7">
+        <p
+          v-if="problem"
+          role="alert"
+          class="text-sm text-ink-red-7"
+          data-alta-rechazo
+        >
           {{ problem }}
         </p>
       </form>
@@ -370,7 +388,6 @@
         <button
           type="button"
           class="press min-h-11 rounded-6 px-4 text-base text-ink-gray-8"
-          :disabled="busy"
           @click="closeSheet"
         >
           {{ __('Cancel', null, CTX) }}
@@ -379,10 +396,10 @@
           type="submit"
           form="alta-dar"
           class="press min-h-11 flex-1 rounded-6 bg-[var(--muelle-accent)] px-4 text-base font-medium text-[var(--muelle-accent-ink)] disabled:opacity-50"
-          :disabled="busy || !datos.nombre || !datos.grupo"
+          :disabled="!datos.nombre || !datos.grupo"
           data-alta-dar-confirmar
         >
-          {{ busy ? __('Creating…', null, CTX) : __('Create it', null, CTX) }}
+          {{ __('Create it', null, CTX) }}
         </button>
       </template>
     </BottomSheet>
@@ -390,7 +407,6 @@
     <BottomSheet
       :open="sheet === 'sumar'"
       :title="__('It is the same as…', null, CTX)"
-      :dismissible="!busy"
       @update:open="(value) => !value && closeSheet()"
     >
       <form id="alta-sumar" class="space-y-4" @submit.prevent="decide('sumar')">
@@ -436,7 +452,12 @@
           :options="modos"
           :label="__('How the count goes', null, CTX)"
         />
-        <p v-if="problem" role="alert" class="text-sm text-ink-red-7">
+        <p
+          v-if="problem"
+          role="alert"
+          class="text-sm text-ink-red-7"
+          data-alta-rechazo
+        >
           {{ problem }}
         </p>
       </form>
@@ -444,7 +465,6 @@
         <button
           type="button"
           class="press min-h-11 rounded-6 px-4 text-base text-ink-gray-8"
-          :disabled="busy"
           @click="closeSheet"
         >
           {{ __('Cancel', null, CTX) }}
@@ -453,7 +473,7 @@
           type="submit"
           form="alta-sumar"
           class="press min-h-11 flex-1 rounded-6 bg-[var(--muelle-accent)] px-4 text-base font-medium text-[var(--muelle-accent-ink)] disabled:opacity-50"
-          :disabled="busy || !datos.item"
+          :disabled="!datos.item"
           data-alta-sumar-confirmar
         >
           {{ __('Add to the product', null, CTX) }}
@@ -464,7 +484,6 @@
     <BottomSheet
       :open="sheet === 'rechazar'"
       :title="__('Do not create it', null, CTX)"
-      :dismissible="!busy"
       @update:open="(value) => !value && closeSheet()"
     >
       <form id="alta-no" class="space-y-3" @submit.prevent="decide('rechazar')">
@@ -481,7 +500,12 @@
             data-alta-motivo
           />
         </label>
-        <p v-if="problem" role="alert" class="text-sm text-ink-red-7">
+        <p
+          v-if="problem"
+          role="alert"
+          class="text-sm text-ink-red-7"
+          data-alta-rechazo
+        >
           {{ problem }}
         </p>
       </form>
@@ -489,7 +513,6 @@
         <button
           type="button"
           class="press min-h-11 rounded-6 px-4 text-base text-ink-gray-8"
-          :disabled="busy"
           @click="closeSheet"
         >
           {{ __('Cancel', null, CTX) }}
@@ -498,7 +521,7 @@
           type="submit"
           form="alta-no"
           class="press min-h-11 flex-1 rounded-6 bg-surface-gray-3 px-4 text-base font-medium text-ink-gray-9 disabled:opacity-50"
-          :disabled="busy || !datos.motivo.trim()"
+          :disabled="!datos.motivo.trim()"
           data-alta-no-confirmar
         >
           {{ __('Do not create it', null, CTX) }}
@@ -526,6 +549,7 @@ import {
   ref,
 } from 'vue'
 import { RouterLink } from 'vue-router'
+import Guardando from '@/components/productos/Guardando.vue'
 import {
   AppBar,
   BottomSheet,
@@ -546,6 +570,9 @@ import {
   requestId,
   tipoLabel,
 } from '@/composables/useAltas'
+import { outcomeUnknown } from '@/composables/useCompras'
+import { sendUntilAnswered, useTapWrites } from '@/composables/useTapWrites'
+import { scrollWithin } from '@/utils/scrollWithin'
 
 const MediaViewer = defineAsyncComponent(
   () => import('@/components/ui/MediaViewer.vue'),
@@ -557,7 +584,8 @@ const loading = ref(false)
 const problem = ref('')
 const said = ref('')
 const sheet = ref('')
-const busy = ref(false)
+// The decision on its way: what the tap asked and the sentence shown meanwhile.
+const deciding = ref(null)
 const datos = reactive(blank())
 const productSearch = ref('')
 const found = ref([])
@@ -567,6 +595,11 @@ let searchTimer = null
 let pollTimer = null
 let polls = 0
 let request = requestId()
+// The decision goes in the page's write queue with its request id; its
+// answer carries what the page shows, so nothing is read after it.
+const taps = useTapWrites()
+// A lost answer goes again as the same request: Doco answers what it did.
+const RESEND_MS = [1000, 3000]
 
 const modos = computed(() => [
   {
@@ -632,7 +665,7 @@ function openSheet(kind) {
 }
 
 function closeSheet() {
-  if (!busy.value) sheet.value = ''
+  sheet.value = ''
 }
 
 function findProducts() {
@@ -652,54 +685,143 @@ function findProducts() {
   }, 250)
 }
 
-async function decide(accion) {
-  if (busy.value) return
-  busy.value = true
-  problem.value = ''
-  const payload =
-    accion === 'alta'
-      ? {
-          nombre: datos.nombre.trim(),
-          grupo: datos.grupo,
-          codigo: datos.codigo.trim(),
-          precio: datos.precio || 0,
-          costo: datos.costo || 0,
-        }
-      : accion === 'sumar'
-        ? { item: datos.item, modo: datos.modo }
-        : { motivo: datos.motivo.trim() }
-  try {
-    const answer = await altasApi('decidir', {
-      request_id: request,
-      alta: props.name,
-      accion,
-      datos: payload,
-    })
-    said.value =
-      accion === 'rechazar'
-        ? __('Not created. The person who found it was told why.', null, CTX)
-        : [
-            __(
-              '{0} is in. A pendiente to label it went to who found it.',
-              [answer.item_name],
-              CTX,
-            ),
-            ...(answer.said || []),
-          ].join(' ')
-    sheet.value = ''
-    await load()
-  } catch (error) {
-    problem.value = problemOf(error).detail
-  } finally {
-    busy.value = false
+function payloadOf(accion) {
+  if (accion === 'alta')
+    return {
+      nombre: datos.nombre.trim(),
+      grupo: datos.grupo,
+      codigo: datos.codigo.trim(),
+      precio: datos.precio || 0,
+      costo: datos.costo || 0,
+    }
+  if (accion === 'sumar') return { item: datos.item, modo: datos.modo }
+  return { motivo: datos.motivo.trim() }
+}
+
+/** What the page says while the decision saves. «Dar de alta» and «Sumar» put pieces in stock, so they say what they are doing; only the answer says it is in. */
+function savingSentence(accion, payload) {
+  if (accion === 'alta') return __('Creating «{0}»…', [payload.nombre], CTX)
+  if (accion === 'sumar') {
+    const product = productOptions.value.find((o) => o.item === payload.item)
+    return __(
+      'Adding {0} to «{1}»…',
+      [piezas(alta.value?.cantidad, t), product?.nombre || payload.item],
+      CTX,
+    )
   }
+  return __('Not created. The person who found it was told why.', null, CTX)
+}
+
+function decide(accion) {
+  if (deciding.value || !alta.value) return
+  const payload = payloadOf(accion)
+  const asked = {
+    accion,
+    payload,
+    request,
+    sheet: sheet.value,
+    datos: { ...datos },
+    before: alta.value,
+  }
+  problem.value = ''
+  said.value = ''
+  sheet.value = ''
+  deciding.value = { accion, sentence: savingSentence(accion, payload) }
+  // «No» moves no stock: it reads as not created at once.
+  if (accion === 'rechazar')
+    alta.value = { ...alta.value, estado: 'Rechazada', motivo: payload.motivo }
+  taps.run(
+    async () => {
+      try {
+        const answer = await sendUntilAnswered(
+          () =>
+            altasApi('decidir', {
+              request_id: asked.request,
+              alta: props.name,
+              accion,
+              datos: payload,
+            }),
+          { lost: outcomeUnknown, waits: RESEND_MS },
+        )
+        decided(asked, answer)
+      } catch (error) {
+        if (outcomeUnknown(error)) await settleLost(asked, error)
+        else putBack(asked, problemOf(error).detail)
+      }
+    },
+    { settle: false },
+  )
+}
+
+function decided(asked, answer) {
+  deciding.value = null
+  alta.value = {
+    ...alta.value,
+    estado: answer.estado,
+    item: answer.item || null,
+    motivo:
+      answer.motivo ??
+      (asked.accion === 'rechazar' ? asked.payload.motivo : null),
+    decidido_por: answer.decidido_por || alta.value.decidido_por,
+  }
+  said.value =
+    asked.accion === 'rechazar'
+      ? __('Not created. The person who found it was told why.', null, CTX)
+      : [
+          __(
+            '{0} is in. A pendiente to label it went to who found it.',
+            [answer.item_name],
+            CTX,
+          ),
+          ...(answer.said || []),
+        ].join(' ')
+}
+
+/** Refused: the alta as it was, and the sheet that asked, as typed, with Doco's reason. */
+function putBack(asked, reason) {
+  deciding.value = null
+  alta.value = asked.before
+  Object.assign(datos, asked.datos)
+  request = asked.request
+  problem.value = reason
+  sheet.value = asked.sheet
+  // Its reason in sight above the buttons, even on a small phone.
+  requestAnimationFrame(() => requestAnimationFrame(showReason))
+}
+
+function showReason() {
+  const line = [...document.querySelectorAll('[data-alta-rechazo]')].find(
+    (el) => el.offsetParent,
+  )
+  if (line) scrollWithin(line, { block: 'nearest', behavior: 'auto' })
+}
+
+/** Still no answer after the resends: the alta says whether the decision went before anything reads as refused. */
+async function settleLost(asked, error) {
+  try {
+    const fresh = await altasApi('detalle', { alta: props.name })
+    if (fresh.estado !== 'Por revisar') {
+      deciding.value = null
+      alta.value = fresh
+      return
+    }
+  } catch {
+    // unread: the reason below says the answer was lost
+  }
+  // Kept: a second tap sends the same request, which Doco answers once.
+  putBack(asked, problemOf(error).detail)
 }
 
 async function load() {
   loading.value = true
+  const from = taps.readFrom()
   try {
-    alta.value = await altasApi('detalle', { alta: props.name })
-    problem.value = ''
+    const fresh = await altasApi('detalle', { alta: props.name })
+    // A decision started or ended while this read ran: the screen is newer.
+    if (!alta.value || taps.isFresh(from)) {
+      alta.value = fresh
+      problem.value = ''
+    }
   } catch (error) {
     if (!alta.value) problem.value = problemOf(error).detail
   } finally {

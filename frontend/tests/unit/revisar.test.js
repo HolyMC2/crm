@@ -54,7 +54,7 @@ describe('revisar helpers', () => {
   })
 })
 
-const state = vi.hoisted(() => ({ calls: [], refuse: false }))
+const state = vi.hoisted(() => ({ calls: [], refuse: false, held: {} }))
 vi.mock('@/composables/useCompras', async (importOriginal) => {
   const actual = await importOriginal()
   const card = (name, titulo) => ({
@@ -72,7 +72,13 @@ vi.mock('@/composables/useCompras', async (importOriginal) => {
   return {
     ...actual,
     comprasApi: vi.fn(async (method, args) => {
-      state.calls.push([method.split('.').pop(), args])
+      const name = method.split('.').pop()
+      state.calls.push([name, args])
+      // a call the test answers itself, when it chooses
+      if (state.held[name])
+        return new Promise((resolve, reject) =>
+          state.held[name].push({ resolve, reject }),
+        )
       if (method.endsWith('.bootstrap'))
         return {
           trabajos: [
@@ -175,6 +181,7 @@ afterEach(() => {
   root?.remove()
   state.calls.length = 0
   state.refuse = false
+  state.held = {}
 })
 
 describe('the deck', () => {
@@ -211,6 +218,50 @@ describe('the deck', () => {
     expect(state.calls.filter(([m]) => m === 'decide').at(-1)[1]).toMatchObject(
       { name: 'p1', action: 'skip' },
     )
+  })
+
+  it('«Deshacer» brings a skipped card back at the tap, and the undo goes after its skip', async () => {
+    await mount()
+    state.held = { decide: [], undo: [] }
+    await click('revisar-saltar')
+    expect(card().textContent).toContain('Pantalla iPhone 11 JK')
+    await click('revisar-deshacer')
+    expect(card().textContent).toContain('Pantalla SM A05 ORI')
+    // the skip has not answered: the undo waits behind it
+    expect(state.calls.map(([m]) => m)).not.toContain('undo')
+    state.held.decide[0].resolve({
+      estado: 'Rechazada',
+      conteo: { total: 2, pendientes: 1 },
+    })
+    await settle()
+    const order = state.calls.map(([m]) => m)
+    expect(order.indexOf('undo')).toBeGreaterThan(order.indexOf('decide'))
+    expect(state.calls.find(([m]) => m === 'undo')[1]).toEqual({
+      name: 'p1',
+      lote: 'L1',
+    })
+    state.held.undo[0].resolve({
+      estado: 'Pendiente',
+      conteo: { total: 2, pendientes: 2 },
+    })
+    await settle()
+    expect(card().textContent).toContain('Pantalla SM A05 ORI')
+    expect(root.textContent).toContain('0 of 2 reviewed')
+  })
+
+  it('a refused undo takes the card back off the deck, with the reason', async () => {
+    await mount()
+    await click('revisar-saltar')
+    state.held = { undo: [] }
+    await click('revisar-deshacer')
+    expect(card().textContent).toContain('Pantalla SM A05 ORI')
+    const why = 'No puedes editar «Pantalla SM A05 ORI»; pídelo al dueño.'
+    state.held.undo[0].reject(
+      Object.assign(new Error(why), { messages: [why] }),
+    )
+    await settle()
+    expect(card().textContent).toContain('Pantalla iPhone 11 JK')
+    expect(root.textContent).toContain('pídelo al dueño')
   })
 
   it('the sure ones of a kind apply after a second tap', async () => {

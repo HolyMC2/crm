@@ -63212,3 +63212,23 @@ msgstr "Volver a intentar"
 msgctxt "EnLinea"
 msgid "Saving…"
 msgstr "Guardando…"
+
+#: frontend/src/pages/Alta.vue
+msgctxt "Altas"
+msgid "Creating «{0}»…"
+msgstr "Dando de alta «{0}»…"
+
+#: frontend/src/pages/Alta.vue
+msgctxt "Altas"
+msgid "Adding {0} to «{1}»…"
+msgstr "Sumando {0} a «{1}»…"
+
+#: frontend/src/pages/AltaNueva.vue
+msgctxt "Altas"
+msgid "«{0}» was not sent."
+msgstr "«{0}» no se envió."
+
+#: frontend/src/pages/ProductoNuevo.vue
+msgctxt "Productos"
+msgid "«{0}» was not created: {1}"
+msgstr "«{0}» no se dio de alta: {1}"

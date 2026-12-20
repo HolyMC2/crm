@@ -450,6 +450,7 @@ import {
 import { BottomSheet, EmptyState, Switch, chipClass } from '@/components/ui'
 import { useSwipeDeck } from '@/components/ui/swipe.js'
 import { comprasApi, problemOf } from '@/composables/useCompras'
+import { useTapWrites } from '@/composables/useTapWrites'
 import { BTN } from '@/documentos/tools'
 import {
   freshCards,
@@ -477,6 +478,10 @@ const data = ref({ trabajos: [], tarjetas: [], tipos: [], conteo: {} })
 const cards = ref([])
 const decided = new Set()
 const last = ref(null)
+// Every decision and undo goes in one queue, in the order of the swipes; each
+// card's decision on its way: { kind: 'apply' | 'skip', refused }.
+const taps = useTapWrites()
+const decisions = new Map()
 const confirming = ref('')
 const socket = getCurrentInstance()?.appContext.config.globalProperties.$socket
 
@@ -520,58 +525,86 @@ async function refill() {
 }
 
 // A swipe, a button or a key: the card flies out (kit swipe.js), then this runs.
-async function decide(action, value = null) {
+function decide(action, value = null) {
   const card = cards.value[0]
   if (!card || busy.value) return
   problem.value = ''
   confirming.value = ''
   decided.add(card.name)
-  // the card has left; the server follows
+  // the card has left and «Deshacer» can bring it back; the server follows
   cards.value = cards.value.slice(1)
-  try {
-    const got = await call('decide', {
-      name: card.name,
-      action: action === 'skip' ? 'skip' : 'apply',
-      value,
-      lote: data.value.lote || null,
-    })
-    data.value = { ...data.value, conteo: got.conteo }
-    last.value = card
-    if (got.estado === 'Caducada')
-      problem.value = __(
-        '«{0}» changed after the proposal; I left it as it is.',
-        [card.titulo],
-        'Revisar',
-      )
-  } catch (error) {
-    decided.delete(card.name)
-    cards.value = [card, ...cards.value]
-    problem.value = problemOf(error).detail
-  }
-  if (cards.value.length < REFILL) refill()
+  last.value = card
+  const kind = action === 'skip' ? 'skip' : 'apply'
+  const mine = { kind, refused: false }
+  decisions.set(card.name, mine)
+  const lote = data.value.lote || null
+  taps.run(
+    async () => {
+      try {
+        const got = await call('decide', {
+          name: card.name,
+          action: kind,
+          value,
+          lote,
+        })
+        data.value = { ...data.value, conteo: got.conteo }
+        if (got.estado === 'Caducada')
+          problem.value = __(
+            '«{0}» changed after the proposal; I left it as it is.',
+            [card.titulo],
+            'Revisar',
+          )
+      } catch (error) {
+        mine.refused = true
+        decided.delete(card.name)
+        cards.value = [card, ...cards.value.filter((c) => c.name !== card.name)]
+        if (last.value === card) last.value = null
+        problem.value = problemOf(error).detail
+      }
+      if (cards.value.length < REFILL) refill()
+    },
+    { settle: false },
+  )
 }
 
-async function undoLast() {
+// «Deshacer» answers at the tap: a skipped card is back on top at once (it
+// waits again); an applied change goes back to the value it replaced and its
+// card stays closed. The undo goes after the card's own decision.
+function undoLast() {
   const card = last.value
   if (!card || busy.value) return
-  busy.value = true
+  const mine = decisions.get(card.name)
+  const back = mine?.kind === 'skip'
+  const lote = data.value.lote || null
   problem.value = ''
-  try {
-    const got = await call('undo', {
-      name: card.name,
-      lote: data.value.lote || null,
-    })
-    data.value = { ...data.value, conteo: got.conteo }
-    if (got.estado === 'Pendiente' || got.estado === 'Deshecha') {
-      decided.delete(card.name)
-      if (got.estado === 'Pendiente') cards.value = [card, ...cards.value]
-    }
-    last.value = null
-  } catch (error) {
-    problem.value = problemOf(error).detail
-  } finally {
-    busy.value = false
+  last.value = null
+  const show = () => {
+    decided.delete(card.name)
+    cards.value = [card, ...cards.value.filter((c) => c.name !== card.name)]
   }
+  const hide = () => {
+    decided.add(card.name)
+    cards.value = cards.value.filter((c) => c.name !== card.name)
+  }
+  if (back) show()
+  taps.run(
+    async () => {
+      // its decision was refused: the card is already back and nothing went
+      if (mine?.refused) return
+      try {
+        const got = await call('undo', { name: card.name, lote })
+        data.value = { ...data.value, conteo: got.conteo }
+        if (got.estado === 'Pendiente') show()
+        else if (back) hide()
+      } catch (error) {
+        // Refused: the card leaves the deck again, with the reason.
+        if (back) hide()
+        if (!last.value) last.value = card
+        problem.value = problemOf(error).detail
+      }
+    },
+    { settle: false },
+  )
 }
 
 async function applySafe(kind) {
@@ -732,6 +765,7 @@ watch(
   (lote, before) => {
     if (lote !== before && lote !== data.value.lote) {
       decided.clear()
+      decisions.clear()
       last.value = null
       start()
     }
