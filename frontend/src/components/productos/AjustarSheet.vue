@@ -302,7 +302,7 @@ function pick(key) {
 }
 
 function save() {
-  if (!ready.value) return
+  if (!ready.value || !open.value) return
   const values = {
     purpose: 'Stock Reconciliation',
     set_warehouse: props.row.warehouse,

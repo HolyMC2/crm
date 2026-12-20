@@ -429,9 +429,12 @@ onBeforeUnmount(() => {
 })
 const showing = (t) =>
   !left && props.doctype === t.doctype && props.name === t.name
-const tappedAt = () => router?.currentRoute.value.fullPath || ''
-function refusedAway(where, e) {
-  toast.error(`${props.title || props.name}: ${errorText(e)}`, {
+const tappedAt = () => ({
+  where: router?.currentRoute.value.fullPath || '',
+  label: props.title || props.name,
+})
+function refusedAway({ where, label }, e) {
+  toast.error(`${label}: ${errorText(e)}`, {
     ...(where && {
       action: { label: 'Abrir', onClick: () => router.push(where) },
     }),
@@ -442,7 +445,7 @@ function send() {
   const typed = text.value
   if (!typed.trim()) return
   const t = target()
-  const where = tappedAt()
+  const origin = tappedAt()
   const rid = newRequestId()
   const event = {
     id: rid,
@@ -472,7 +475,7 @@ function send() {
         if (showing(t)) setActivity(activity)
       } catch (e) {
         drop()
-        if (!showing(t)) return refusedAway(where, e)
+        if (!showing(t)) return refusedAway(origin, e)
         error.value = errorText(e)
         // The words come back to the box, before anything written since.
         text.value = text.value.trim() ? `${typed}\n${text.value}` : typed
@@ -488,7 +491,7 @@ function send() {
 function change(method, ops, key, op, args) {
   if (ops.has(key)) return
   const t = target()
-  const where = tappedAt()
+  const origin = tappedAt()
   const rid = newRequestId()
   ops.set(key, op)
   chipError.value = ''
@@ -504,7 +507,7 @@ function change(method, ops, key, op, args) {
         ops.delete(key)
         setActivity(activity)
       } catch (e) {
-        if (!showing(t)) return refusedAway(where, e)
+        if (!showing(t)) return refusedAway(origin, e)
         ops.delete(key)
         chipError.value = errorText(e)
       }

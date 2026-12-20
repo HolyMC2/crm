@@ -1022,6 +1022,8 @@ function typed(rec, changes, rows) {
   }
 }
 function editAtTap({ values, changes, rows }) {
+  // A second tap on the leaving sheet: the first save is already on its way.
+  if (stepping.value) return
   const target = { doctype: doctype.value, name: name.value }
   const at = tappedAt()
   const before = record.value
