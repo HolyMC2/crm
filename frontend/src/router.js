@@ -859,6 +859,28 @@ const routes = [
       stableKey: true,
     },
   },
+  {
+    path: '/bancos/polizas',
+    name: 'Polizas',
+    component: () => import('@/pages/PolizasCierre.vue'),
+    meta: {
+      app: 'bancos',
+      title: 'Pólizas contables',
+      ownPhoneHeader: true,
+      stableKey: true,
+    },
+  },
+  {
+    path: '/bancos/cierre',
+    name: 'CierrePeriodo',
+    component: () => import('@/pages/PolizasCierre.vue'),
+    meta: {
+      app: 'bancos',
+      title: 'Cierre de período',
+      ownPhoneHeader: true,
+      stableKey: true,
+    },
+  },
   // Servidor GSM (contracts 0.20.0 module «gsm»): the GSM server's catalog;
   // dhru_connector's muelle_shell_modules hook enables it where the server runs.
   {
