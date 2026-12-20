@@ -3380,6 +3380,7 @@ function sendPrice(args) {
       apply: (answer) => {
         if (!answer?.prices) return (readOwed = true)
         data.value.prices = answer.prices
+        stamp(answer.modified)
         if (answer.price_history)
           data.value.price_history = answer.price_history
         if ('cost' in answer) data.value.cost = answer.cost

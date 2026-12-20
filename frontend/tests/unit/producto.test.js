@@ -1957,6 +1957,38 @@ describe('productoRecord', () => {
       ).toEqual({ 'Standard Selling': 'r2' })
     })
 
+    it('a price answer moves the product’s version: the next edit sends it', async () => {
+      const calls = serveEdit({
+        change_price: {
+          item: 'ABIBMEX000130',
+          updated: 1,
+          inserted: 0,
+          price_lists: ['Standard Selling'],
+          modified: '2026-10-14 09:00:00',
+          prices: priced(140, 'r2'),
+        },
+        save_item: (body) => ({
+          item: 'ABIBMEX000130',
+          modified: '2026-10-14 09:05:00',
+          header: {
+            ...record.item,
+            ...body.data,
+            modified: '2026-10-14 09:05:00',
+          },
+        }),
+      })
+      await mountAt('/productos/ABIBMEX000130')
+      await typePrice('140')
+      button('Confirm price').click()
+      await flush()
+      await typeName('Recarga ABIB $150')
+      button('Save').click()
+      await flush()
+      expect(calls.find(([method]) => method === 'save_item')[1].modified).toBe(
+        '2026-10-14 09:00:00',
+      )
+    })
+
     it('the change announced right after its own write reads nothing more', async () => {
       const { hoyLive } = await import('@/composables/useHoy')
       const calls = serveAll({
