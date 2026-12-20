@@ -169,7 +169,8 @@
         aria-valuemax="100"
         :aria-valuenow="Math.round(picked.progress * 100)"
         :aria-label="__('Subiendo archivo…')"
-        class="absolute inset-x-2 bottom-0.5 h-0.5 overflow-hidden rounded-full bg-surface-gray-4"
+        class="absolute right-3 h-0.5 overflow-hidden rounded-full bg-[var(--muelle-secondary-container)]"
+        :class="picked.thumb ? 'bottom-1 left-[52px]' : 'bottom-0.5 left-3'"
       >
         <span
           class="block h-full rounded-full bg-[var(--muelle-accent)]"
