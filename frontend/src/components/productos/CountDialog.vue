@@ -152,11 +152,11 @@
         <div v-if="sent" role="status" class="text-sm text-ink-green-7">
           <p>{{ sent.text }}</p>
           <p
-            v-for="row in sent.skipped"
-            :key="row.item"
+            v-for="(line, index) in sent.skipped"
+            :key="index"
             class="text-ink-gray-7"
           >
-            {{ __('{0}: {1}', [row.item, row.reason]) }}
+            {{ line }}
           </p>
         </div>
       </div>
@@ -184,10 +184,12 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Button, Dialog, FormControl } from 'frappe-ui'
 import {
+  nothingAsked,
   outcomeUnknown,
   problemOf,
   productosApi,
   requestId,
+  skippedLines,
   toastFailure,
 } from '@/composables/useProductos'
 
@@ -206,7 +208,7 @@ const props = defineProps({
   task: { type: Object, default: null },
   // The list name to offer for several products (the filter that found them).
   suggestedName: { type: String, default: '' },
-  // The page's write ({ kind, method, args, name, day, said }): with it the dialog
+  // The page's write ({ kind, method, args, name, day, said, titles }): with it the dialog
   // closes at the tap, the page says `said` and queues the call; a refusal
   // opens the dialog again as typed, with the reason. Without it the dialog
   // waits for Doco and says the answer itself.
@@ -363,9 +365,12 @@ function chosenName() {
   return people.find((p) => p.user === assignee.value)?.full_name || ''
 }
 
-/** The call the dialog sends, and what the page says at the tap. */
+/** The call the dialog sends, what the page says at the tap, and the products' names (`titles`) its answer's lines use. */
 function request() {
   const name = chosenName()
+  const titles = Object.fromEntries(
+    items.value.map((item) => [item.name, item.title]),
+  )
   if (props.task)
     return {
       kind: 'reassign',
@@ -394,6 +399,7 @@ function request() {
       said: name
         ? __('Asked of {0}.', [name])
         : __('Asked of the administrators.'),
+      titles,
     }
   const label = asList.value ? listName.value.trim() : ''
   return {
@@ -414,6 +420,7 @@ function request() {
     said: label
       ? __('List «{0}» asked of {1}.', [label, name])
       : __('Asked of {0}.', [name]),
+    titles,
   }
 }
 
@@ -441,11 +448,9 @@ function answerText(kind, result) {
   return __('Asked of {0}.', [result.assigned_to_name])
 }
 
-/** Doco's answer with its `kind`, its `text`, its `request_id`, a line per product it could not ask (`titles`: the products' names at the tap) and whether it `adds` to what the tap said. */
-function answered(asked, result, titles = productTitles()) {
-  const lines = (result.skipped || []).map((row) =>
-    __('{0}: {1}', [titles.get(row.item) || row.item, row.reason]),
-  )
+/** Doco's answer with its `kind`, its `text`, its `request_id`, a line per product it could not ask and whether it `adds` to what the tap said. */
+function answered(asked, result) {
+  const lines = skippedLines(result.skipped, asked.titles)
   return {
     ...result,
     kind: asked.kind,
@@ -459,17 +464,18 @@ function answered(asked, result, titles = productTitles()) {
   }
 }
 
-function productTitles() {
-  return new Map(items.value.map((item) => [item.name, item.title]))
-}
-
 async function submit() {
+  // A second tap while the dialog leaves sends nothing more.
+  if (props.send && !open.value) return
   const asked = request()
   problem.value = ''
   if (props.send) return sendAtTap(asked)
   sending.value = true
   try {
     const result = await productosApi(asked.method, asked.args)
+    // Nothing asked (each product skipped) reads as the refusal it is.
+    const refusal = nothingAsked(asked, result)
+    if (refusal) throw refusal
     const said = answered(asked, result)
     sent.value = { text: said.text, skipped: said.lines }
     emit('sent', said)
@@ -503,11 +509,13 @@ async function sendAtTap(asked) {
     options: options.value,
   }
   const task = props.task?.task || ''
-  const titles = productTitles()
   open.value = false
   try {
     const result = await props.send(asked)
-    if (result) emit('sent', answered(asked, result, titles))
+    // The page undoes a count that asked nothing; this says it never was.
+    const refusal = nothingAsked(asked, result)
+    if (refusal) throw refusal
+    if (result) emit('sent', answered(asked, result))
   } catch (error) {
     if (gone || open.value || !sameScope(task, asked)) {
       toastFailure(error, NOT_DONE[asked.kind]())

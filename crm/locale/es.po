@@ -63263,3 +63263,7 @@ msgstr "No se envió la solicitud"
 #: frontend/src/components/productos/CountDialog.vue
 msgid "Count not reassigned"
 msgstr "No se reasignó el conteo"
+
+#: frontend/src/composables/useProductos.js
+msgid "No product could be asked."
+msgstr "No se pudo pedir ningún producto."

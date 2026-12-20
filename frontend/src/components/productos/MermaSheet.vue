@@ -395,7 +395,8 @@ function pickLot(entry) {
 }
 
 async function save() {
-  if (!ready.value) return
+  // A second tap while the sheet leaves sends nothing more.
+  if (!ready.value || (props.send && !open.value)) return
   const payload = {
     item: props.item,
     warehouse: warehouse.value,

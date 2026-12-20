@@ -1090,6 +1090,7 @@ import {
   loadProductosBoot,
   money,
   normalizeView,
+  nothingAsked,
   outcomeUnknown,
   problemOf,
   productRoute,
@@ -1778,7 +1779,9 @@ const countName = computed(() =>
 // and the products asked leave the selection. The call waits in one ordered
 // queue; its answer says on each row who was asked (`requested`), and one
 // quiet read of the counts follows a run of requests, never the list. A
-// refusal puts the selection back and opens the dialog again as typed.
+// refusal (an answer that asked nothing is one) puts the selection back and
+// opens the dialog again as typed; the products it could not ask go back in
+// the selection they left.
 const taps = useTapWrites({
   settle: () => Promise.all([loadCounts(), loadSummary()]),
 })
@@ -1807,7 +1810,15 @@ function sendCount(asked) {
         () => productosApi(asked.method, asked.args),
         { lost: outcomeUnknown, waits: RESEND_MS },
       )
+      const refusal = nothingAsked(asked, answer)
+      if (refusal) throw refusal
       countPatched(asked, answer)
+      const skipped = new Set(
+        (answer.skipped || []).map(
+          (row) => `${row.item}|${asked.args.warehouse}`,
+        ),
+      )
+      addSelected(keys.filter((key) => skipped.has(key)))
       const made =
         asked.kind === 'reassign'
           ? [asked.args.task]
@@ -1902,19 +1913,13 @@ function countPatched(asked, answer) {
         (row.requested || []).filter((pending) => pending.task !== mine)
 }
 // Doco's answer in place of «Pedido a …» while that notice still shows, or
-// when it adds something; the products it could not ask go back in the
-// selection.
+// when it adds something.
 function countSent(result) {
   if (result.adds || notice.value?.request === result.request_id)
     notice.value = {
       text: [result.text, ...(result.lines || [])].join(' '),
       request: result.request_id,
     }
-  addSelected(
-    (result.skipped || []).map(
-      (row) => `${row.item}|${result.warehouse || ''}`,
-    ),
-  )
 }
 function dropSelected(keys) {
   if (!keys.length) return

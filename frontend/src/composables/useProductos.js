@@ -270,6 +270,25 @@ export function toastFailure(error, what = '') {
   else toast.error(problem.detail)
 }
 
+/** «{product}: {reason}» for each product a count request could not ask (`titles`: item → its name at the tap). */
+export function skippedLines(skipped, titles = {}) {
+  return (skipped || []).map((row) =>
+    tr('{0}: {1}', [titles[row.item] || row.item, row.reason]),
+  )
+}
+
+/** A count request (`asked`, kind «count») Doco answered without asking any product is a refusal: the error carries each product's reason, so the dialog and the page undo it as one. Null when something was asked (or a list count was made). */
+export function nothingAsked(asked, answer) {
+  if (asked?.kind !== 'count' || !answer || answer.label) return null
+  if (!Array.isArray(answer.done) || answer.done.length) return null
+  const lines = skippedLines(answer.skipped, asked.titles)
+  const said = lines.length ? lines : [tr('No product could be asked.')]
+  return Object.assign(new Error(said.join(' ')), {
+    messages: said,
+    exc_type: 'ValidationError',
+  })
+}
+
 /** How big a price change is, and whether it needs an explicit OK. */
 export function priceCheck(row, value) {
   const next = Number(value)

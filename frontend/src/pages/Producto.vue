@@ -2138,6 +2138,7 @@ import {
   minimumLine,
   minimumState,
   money,
+  nothingAsked,
   notifyPriceOpener,
   otherRulesLine,
   outcomeUnknown,
@@ -2525,14 +2526,34 @@ const STOCK_PARTS = [
   'actions',
   'reorder',
 ]
+// A store another write is still saving (not one of `own`) keeps the aviso
+// its tap showed when an answer replaces the minimums: that write's own
+// answer settles it. Returns what puts them back.
+function watchesTapped(answer, own = []) {
+  if (!answer?.reorder) return () => {}
+  const tapped = new Map(
+    (data.value.reorder?.stores || [])
+      .filter((store) => {
+        const key = savingKey(`tienda:${store.warehouse}`)
+        return taps.pending.has(key) && !own.includes(key)
+      })
+      .map((store) => [store.warehouse, store.watch]),
+  )
+  return () => {
+    for (const store of data.value.reorder?.stores || [])
+      if (tapped.has(store.warehouse)) store.watch = tapped.get(store.warehouse)
+  }
+}
 function stockFrom(answer) {
   if (!answer?.stock) {
     readOwed = true
     return
   }
   const record = data.value
+  const keepWatches = watchesTapped(answer)
   for (const part of STOCK_PARTS)
     if (answer[part] !== undefined) record[part] = answer[part]
+  keepWatches()
   for (const wh of new Set([...taking].map((entry) => entry.warehouse)))
     shiftStock(wh, -takingFrom(wh), { reorder: Boolean(answer.reorder) })
 }
@@ -3320,11 +3341,20 @@ function readAgain() {
   }, 0)
 }
 
-/** A write the tap already showed: `keys` are what it saves (a second tap on them waits for it, `afterSaving`); `apply(answer, keys)` paints its answer and `said` speaks it; a refusal runs `undo`, then `refused` speaks it, or the call rejects for the sheet that asked. A lost answer, sent again as the same request (`resend: false` for a call without one), is settled by a fresh read of the record: `kept(record)` says whether Doco has it. `echo`: the write changes the product, which the live watch announces. */
+/** A write the tap already showed: `keys` are what it saves (a second tap on them waits for it, `afterSaving`); `apply(answer, keys)` paints its answer and `said` speaks it; a refusal runs `undo`, then `refused` speaks it, or the call rejects for the sheet that asked. A lost answer, sent again as the same request (`resend: false` for a call without one), is settled by a fresh read of the record: `kept(record)` says whether Doco has it, and the call resolves with `keptAnswer(record)` (the record itself by default). `echo`: the write changes the product, which the live watch announces. */
 function write(
   keys,
   call,
-  { apply, undo, kept, said, refused, resend: again = true, echo = false },
+  {
+    apply,
+    undo,
+    kept,
+    said,
+    refused,
+    keptAnswer = (record) => record,
+    resend: again = true,
+    echo = false,
+  },
 ) {
   const item = props.item
   const saving = [keys].flat().map((key) => savingKey(key, item))
@@ -3347,7 +3377,7 @@ function write(
           }
           if (!fresh || !kept(fresh)) throw error
           said?.()
-          return fresh
+          return keptAnswer(fresh)
         }
         if (here(item)) {
           apply(answer, saving)
@@ -3421,24 +3451,14 @@ async function afterWrites() {
 // included): the price rows come with every save of the product, since their
 // revision follows the item's `modified`. An answer without them (an older
 // server) leaves the record to one read once nothing is saving.
-// A store another write is still saving keeps the aviso its tap showed: that
-// write's own answer settles it.
 const PARTS = ['prices', 'price_history', 'cost', 'actions', 'reorder']
 function patchFrom(answer, own = []) {
   const record = data.value
-  const tapped = new Map(
-    answer?.reorder
-      ? (record.reorder?.stores || [])
-          .map((store) => [store, savingKey(`tienda:${store.warehouse}`)])
-          .filter(([, key]) => taps.pending.has(key) && !own.includes(key))
-          .map(([store]) => [store.warehouse, store.watch])
-      : [],
-  )
+  const keepWatches = watchesTapped(answer, own)
   if (answer?.header) record.item = answer.header
   for (const part of PARTS)
     if (answer?.[part] !== undefined) record[part] = answer[part]
-  for (const store of record.reorder?.stores || [])
-    if (tapped.has(store.warehouse)) store.watch = tapped.get(store.warehouse)
+  keepWatches()
   // Pieces still leaving a store (a merma queued behind) stay out of it.
   if (answer?.reorder)
     for (const entry of taking)
@@ -3649,7 +3669,14 @@ function sendCount(asked) {
         }
       : null
   if (asking) storeRow().counts_pending = [...(before || []), asking]
-  return write(`conteo:${wh}`, () => productosApi(asked.method, asked.args), {
+  // An answer that asked nothing is a refusal: the line and the notice go.
+  const call = () =>
+    productosApi(asked.method, asked.args).then((answer) => {
+      const refusal = nothingAsked(asked, answer)
+      if (refusal) throw refusal
+      return answer
+    })
+  return write(`conteo:${wh}`, call, {
     apply: (answer) => {
       if (asked.kind !== 'count') return
       const row = storeRow()
@@ -3664,9 +3691,12 @@ function sendCount(asked) {
     },
     undo: () => {
       if (notice.value === shown) notice.value = null
+      // By its key: the record hands back its own copies of the lines.
       const row = storeRow()
-      if (asking && row?.counts_pending?.includes(asking))
-        row.counts_pending = row.counts_pending.filter((p) => p !== asking)
+      if (asking && row?.counts_pending)
+        row.counts_pending = row.counts_pending.filter(
+          (p) => p.task !== asking.task,
+        )
     },
     // A count asked of that person shows on the store's line.
     kept: (record) =>
@@ -3678,9 +3708,9 @@ function sendCount(asked) {
             [asked.args.assignee, asked.name].includes(p.assigned_to),
           ),
       ),
-  })
-    .then((answer) => (answer?.stock ? null : answer))
-    .catch(saidHere(item))
+    // Kept, read back: the store's line already says it; no answer to add.
+    keptAnswer: () => null,
+  }).catch(saidHere(item))
 }
 // Doco's answer in place of «Pedido a …» while that notice still shows, or
 // when it adds something (a list kept as it was, a product it could not ask).

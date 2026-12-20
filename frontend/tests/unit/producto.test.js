@@ -101,6 +101,7 @@ import PackDialog from '@/components/productos/PackDialog.vue'
 import LabelDialog from '@/components/productos/LabelDialog.vue'
 import { toast } from 'frappe-ui'
 import Productos from '@/pages/Productos.vue'
+import CountDialog from '@/components/productos/CountDialog.vue'
 import { pageShortcuts } from '@/composables/shellKeyboard'
 import { scan, settleScan } from '@/components/escaneo/scanDoor'
 import {
@@ -2954,8 +2955,49 @@ describe('productoRecord', () => {
       expect(dialog.textContent).toContain('Teresa')
       expect(dialog.querySelector('textarea').value).toBe('Revisa la vitrina')
       expect(root.textContent).not.toContain('Asked of Teresa.')
+      expect(store()).not.toContain('Count asked of')
       // Who can count is not read again.
       expect(calls.filter(([m]) => m === 'count_options')).toHaveLength(1)
+    })
+
+    it('a count Doco answers without asking the product is a refusal: the store loses the line and the dialog comes back with the product and the reason', async () => {
+      const answer = deferred()
+      serveAll({
+        count_options: options,
+        request_counts: () => answer.promise,
+      })
+      await mountAt('/productos/ABIBMEX000130')
+      await askCount()
+      expect(store()).toContain('Count asked of Teresa')
+      answer.resolve({
+        tasks: [],
+        done: [],
+        skipped: [
+          {
+            item: 'ABIBMEX000130',
+            reason: 'contó la última diferencia de este producto',
+          },
+        ],
+        warehouse: W,
+        assigned_to: 'teresa@x.test',
+        assigned_to_name: 'Teresa',
+        date: '2026-10-14',
+        requested: {},
+      })
+      await flush()
+      const dialog = await vi.waitFor(() => {
+        const open = document.querySelector(
+          '[role="dialog"][data-state="open"]',
+        )
+        expect(open).not.toBeNull()
+        return open
+      })
+      expect(dialog.querySelector('[role="alert"]').textContent).toContain(
+        'Recarga ABIB $130: contó la última diferencia de este producto',
+      )
+      expect(dialog.textContent).toContain('Teresa')
+      expect(store()).not.toContain('Count asked of')
+      expect(root.textContent).not.toContain('Asked of Teresa.')
     })
   })
 
@@ -5676,6 +5718,145 @@ describe('productosPage', () => {
         'IPN3',
       ])
       expect(root.textContent).not.toContain('Asked of Teresa.')
+    })
+
+    // Doco's answer when the products named in `skip` could not be asked.
+    const skipping =
+      (skip, reason = 'contó la última diferencia') =>
+      async (args) => {
+        const done = args.items.filter((item) => !skip.includes(item))
+        return {
+          tasks: done.length ? ['CC-1'] : [],
+          done,
+          skipped: args.items
+            .filter((item) => skip.includes(item))
+            .map((item) => ({ item, reason })),
+          warehouse: args.warehouse,
+          assigned_to: args.assignee,
+          assigned_to_name: 'Teresa',
+          date: '2026-10-14',
+          requested: Object.fromEntries(
+            done.map((item) => [
+              item,
+              [
+                {
+                  task: 'CC-1',
+                  assigned_to: args.assignee,
+                  assigned_to_name: 'Teresa',
+                  assigned_date: '2026-10-14',
+                },
+              ],
+            ]),
+          ),
+        }
+      }
+
+    it('a «Pedir conteo a…» Doco answers without asking any product is a refusal: no «Asked of», the dialog back with each product and its reason, the selection back', async () => {
+      replies.request_counts = skipping(['IPN1', 'IPN2'])
+      const router = await mountAt(
+        `/productos?vista=sin-cajon&tienda=${encodeURIComponent(W)}&sel=IPN1~IPN2`,
+      )
+      await askSelected()
+      expect(root.textContent).toContain('Asked of Teresa.')
+      await flush()
+      await vi.waitFor(() => expect(openDialog()).not.toBeNull())
+      const reason = openDialog().querySelector('[role="alert"]').textContent
+      expect(reason).toContain('Funda 1: contó la última diferencia')
+      expect(reason).toContain('Funda 2: contó la última diferencia')
+      expect(root.textContent).not.toContain('Asked of Teresa.')
+      expect(rowOf('IPN1')).not.toContain('Count asked of')
+      expect(router.currentRoute.value.query.sel).toBe('IPN1~IPN2')
+    })
+
+    it('a product the answer could not ask goes back into the selection it left, never into one it was not in', async () => {
+      replies.request_counts = skipping(['IPN2', 'IPN3'])
+      const router = await mountAt(
+        `/productos?vista=sin-cajon&tienda=${encodeURIComponent(W)}&sel=IPN1~IPN2`,
+      )
+      await askSelected()
+      await flush()
+      expect(openDialog()).toBeNull()
+      expect(router.currentRoute.value.query.sel).toBe('IPN2')
+      expect(root.textContent).toContain(
+        'Asked of Teresa. Funda 2: contó la última diferencia',
+      )
+      expect(rowOf('IPN1')).toContain('Count asked of Teresa')
+      expect(rowOf('IPN2')).not.toContain('Count asked of')
+      // A row's own «Ask for a count of…» was never in the selection.
+      ;[...root.querySelectorAll(`[data-key="IPN3|${W}"] button`)]
+        .find((b) => b.textContent.trim() === 'Ask for a count of…')
+        .click()
+      await flush()
+      await pickTeresa()
+      ;[...document.querySelectorAll('[role="dialog"] button')]
+        .find((b) => b.textContent.trim() === 'Ask for the count')
+        .click()
+      await flush()
+      await vi.waitFor(() => expect(openDialog()).not.toBeNull())
+      expect(openDialog().textContent).toContain(
+        'Funda 3: contó la última diferencia',
+      )
+      expect(router.currentRoute.value.query.sel).toBe('IPN2')
+    })
+
+    describe('the count dialog that waits for Doco (Piezas en el taller)', () => {
+      const sent = []
+      async function askWaiting() {
+        sent.length = 0
+        const open = ref(false)
+        root = document.createElement('div')
+        document.body.appendChild(root)
+        app = createApp({
+          render: () =>
+            h(CountDialog, {
+              modelValue: open.value,
+              'onUpdate:modelValue': (value) => (open.value = value),
+              groups: [
+                {
+                  warehouse: W,
+                  label: 'Centro',
+                  items: [
+                    { name: 'IPN1', title: 'Funda 1' },
+                    { name: 'IPN2', title: 'Funda 2' },
+                  ],
+                },
+              ],
+              store: W,
+              onSent: (result) => sent.push(result),
+            }),
+        })
+        app.config.globalProperties.__ = window.__
+        app.mount(root)
+        open.value = true
+        await flush()
+        await pickTeresa()
+        ;[...document.querySelectorAll('[role="dialog"] button')]
+          .find((b) => b.textContent.trim() === 'Ask for the count')
+          .click()
+        await flush()
+        return openDialog()
+      }
+
+      it('says each product it could not ask by its name and the reason', async () => {
+        replies.request_counts = skipping(['IPN2'])
+        const dialog = await askWaiting()
+        const said = dialog.querySelector('[role="status"]').textContent
+        expect(said).toContain('Asked of Teresa.')
+        expect(said).toContain('Funda 2: contó la última diferencia')
+        expect(dialog.textContent).not.toContain('{0}')
+        expect(sent).toHaveLength(1)
+      })
+
+      it('an answer that asked nothing stays in the dialog as its reason, never in green', async () => {
+        replies.request_counts = skipping(['IPN1', 'IPN2'])
+        const dialog = await askWaiting()
+        expect(dialog.querySelector('[role="status"]')).toBeNull()
+        expect(dialog.querySelector('[role="alert"]').textContent).toContain(
+          'Funda 1: contó la última diferencia',
+        )
+        expect(dialog.textContent).not.toContain('Asked of Teresa.')
+        expect(sent).toHaveLength(0)
+      })
     })
 
     it('a return from Escáner says what changed and re-counts', async () => {
