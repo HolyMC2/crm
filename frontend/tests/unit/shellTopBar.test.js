@@ -2,7 +2,15 @@
 // (shell/ShellWidgets.vue): the shop and a clock in the worker's language and
 // zone; the clock opens the agenda, the day's sales and the pendientes from
 // Hoy's one read, each a link that keeps the worker's way back.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import { createApp, nextTick, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
@@ -78,15 +86,26 @@ const flush = async () => {
   await nextTick()
 }
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] })
-  // 13:08 in Mazatlán.
-  vi.setSystemTime(new Date('2026-11-26T20:08:30Z'))
-  fixture.boot = ref({
+const shop = () =>
+  ref({
     company: 'Celulares Doco',
     locale: 'es-MX',
     time_zone: 'America/Mazatlan',
   })
+
+// The bar's first import compiles the whole shell (about 2 s alone, past the
+// 20 s test budget on a loaded full run): compile it once outside the tests,
+// then let each test evaluate it afresh as before.
+beforeAll(async () => {
+  fixture.boot = shop()
+  await import('@/components/shell/ShellTopBar.vue')
+  vi.resetModules()
+}, 120_000)
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  // 13:08 in Mazatlán.
+  vi.setSystemTime(new Date('2026-11-26T20:08:30Z'))
+  fixture.boot = shop()
   fixture.loadHoy = vi.fn(async () => day())
 })
 afterEach(() => {
