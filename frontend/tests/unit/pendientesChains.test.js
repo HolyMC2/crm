@@ -1284,7 +1284,9 @@ describe('huecosPorLigar', () => {
         accion: 'gasto',
       })
       expect(root.textContent).toContain('Gasto PINV-0009 en borrador')
-      expect(calls.filter(([m]) => m.endsWith('.gaps'))).toHaveLength(2)
+      // The gap it closed leaves at once; the queue is not read again.
+      expect(root.querySelector('[data-huecos-propuesta]')).toBeNull()
+      expect(calls.filter(([m]) => m.endsWith('.gaps'))).toHaveLength(1)
     })
 
     it('opens a held ZIP with the password typed in place, then forgets it', async () => {
