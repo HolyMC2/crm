@@ -338,8 +338,13 @@ const priorities = [
   { value: 'Medium', label: __('Medium', null, 'Pendientes') },
   { value: 'High', label: __('High') },
 ]
-// «Para»: the quick card starts on «Me»; coworkers load only when the row is opened.
-const assignee = ref(null)
+// «Para»: the quick card starts on «Me» (or on whom a refused save had); coworkers
+// load only when the row is opened.
+const assignee = ref(
+  props.draft.assignedTo
+    ? { user: props.draft.assignedTo, name: props.draft.assignedName || '' }
+    : null,
+)
 const people = ref([])
 const peopleOpen = ref(false)
 const peopleQuery = ref('')
@@ -384,8 +389,8 @@ const form = reactive({
   allDay: Boolean(props.draft.allDay),
   location: props.draft.location || props.context?.location || '',
   color: props.draft.color || '',
-  priority: 'Medium',
-  notes: '',
+  priority: props.draft.priority || 'Medium',
+  notes: props.draft.notes || '',
 })
 
 function times() {

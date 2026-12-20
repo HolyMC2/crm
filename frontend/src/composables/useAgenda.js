@@ -270,6 +270,8 @@ export function constraintActions(constraint) {
     all_day: ['edit'],
     permission: ['request_access'],
     not_found: ['refresh'],
+    // A pendiente someone saved first (its writer's conflict)
+    changed: ['refresh'],
     too_many_events: ['shorter_range'],
     invalid_range: ['pick_time'],
     // Citas en línea (doco.citas)
@@ -741,41 +743,12 @@ export const tasksAvailable = () =>
     .then((data) => Boolean(data?.enabled))
     .catch(() => false)
 
-export const completeTask = (event) =>
-  call(`${PENDIENTES}.complete`, {
-    doctype: event.task.doctype,
-    name: event.task.name,
-    modified: event.task.modified,
-    request_id: requestId(),
-  })
-export const reopenTask = (event) =>
-  call(`${PENDIENTES}.reopen`, {
-    doctype: event.task.doctype,
-    name: event.task.name,
-    modified: event.task.modified,
-    request_id: requestId(),
-  })
-export const rescheduleTask = (event, date) =>
-  call(`${PENDIENTES}.reschedule`, {
-    doctype: event.task.doctype,
-    name: event.task.name,
-    modified: event.task.modified,
-    date,
-    request_id: requestId(),
-  })
-/** A timed pendiente moved on the grid: its day and hour (or only its day, keeping the hour). */
-export const moveTaskTo = (event, { date, time }) =>
-  call(`${PENDIENTES}.update`, {
-    doctype: event.task.doctype,
-    name: String(event.task.name),
-    modified: event.task.modified,
-    values: time === undefined ? { date } : { date, time },
-    request_id: requestId(),
-  })
 // A task is one native task, through the same writer «Nuevo pendiente» and the
-// record pages use (doco.pendientes.api.create): on a Lead/Deal a CRM Task linked
-// to the record, anywhere else an ERPNext ToDo. Agenda never keeps its own copy.
-export const createTask = ({
+// record pages use (doco.pendientes.api.create, on the page's write queue): on a
+// Lead/Deal a CRM Task linked to the record, anywhere else an ERPNext ToDo.
+// Agenda never keeps its own copy.
+/** The quick card's pendiente as that writer takes it (its request id rides the queue). */
+export const taskArgs = ({
   title,
   date,
   time = '',
@@ -783,18 +756,16 @@ export const createTask = ({
   assignedTo = '',
   priority = 'Medium',
   notes = '',
-}) =>
-  call(`${PENDIENTES}.create`, {
-    description: title,
-    date,
-    time,
-    request_id: requestId(),
-    priority,
-    notes,
-    assigned_to: assignedTo,
-    reference_type: reference?.doctype || null,
-    reference_name: reference?.name || null,
-  })
+}) => ({
+  description: title,
+  date,
+  time,
+  priority,
+  notes,
+  assigned_to: assignedTo,
+  reference_type: reference?.doctype || null,
+  reference_name: reference?.name || null,
+})
 
 /** «Para»: the coworkers a task can go to; picked lazily by the quick card. */
 export const taskPeople = (search = '') =>
@@ -820,6 +791,15 @@ export function createRangeCache(limit = 24) {
       entries.delete(key)
       entries.set(key, { value, at: Date.now() })
       while (entries.size > limit) entries.delete(entries.keys().next().value)
+    },
+    /** Forgets the ranges that hold any of these instants (ms); the others stay. */
+    forget(instants) {
+      for (const key of [...entries.keys()]) {
+        const [, start, end] = key.split('|')
+        const from = Date.parse(start)
+        const to = Date.parse(end)
+        if (instants.some((at) => at >= from && at < to)) entries.delete(key)
+      }
     },
     clear() {
       entries.clear()

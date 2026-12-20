@@ -30,7 +30,7 @@ import { call } from 'frappe-ui'
 import DayPeek from '@/components/pendientes/DayPeek.vue'
 import { freeHours, peekItems } from '@/components/pendientes/dayPeek'
 import { isBar } from '@/components/agenda/agendaGrid'
-import { moveTaskTo, taskToEvent } from '@/composables/useAgenda'
+import { taskToEvent } from '@/composables/useAgenda'
 import PendienteRow from '@/components/pendientes/PendienteRow.vue'
 import PendientesBoard from '@/components/pendientes/PendientesBoard.vue'
 import CreateDialog from '@/components/pendientes/CreateDialog.vue'
@@ -800,23 +800,6 @@ describe('pendienteDayPeek', () => {
       const day = taskToEvent(row({ time: null }), MX)
       expect(day).toMatchObject({ allDay: true, timed: false, time: '' })
       expect(isBar(day)).toBe(true)
-    })
-
-    it('moves through the editor writer: day and hour, or only the day keeping the hour', async () => {
-      call.mockResolvedValue({})
-      const event = taskToEvent(row({ time: '10:30' }), MX)
-      await moveTaskTo(event, { date: '2026-10-21', time: '12:00' })
-      expect(call).toHaveBeenLastCalledWith(
-        'doco.pendientes.api.update',
-        expect.objectContaining({
-          doctype: 'ToDo',
-          name: '7',
-          modified: 'm1',
-          values: { date: '2026-10-21', time: '12:00' },
-        }),
-      )
-      await moveTaskTo(event, { date: '2026-10-22' })
-      expect(call.mock.calls.at(-1)[1].values).toEqual({ date: '2026-10-22' })
     })
   })
 })

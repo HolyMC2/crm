@@ -17,8 +17,8 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  createTask,
   resetAgendaMemoryForTests,
+  taskArgs,
   taskRoute,
 } from '@/composables/useAgenda'
 
@@ -32,8 +32,44 @@ vi.mock('frappe-ui', async (importOriginal) => ({
     calls.push([method, args])
     return Promise.resolve(handler(method, args))
   }),
-  toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
+  toast: Object.assign(vi.fn(), {
+    success: vi.fn(),
+    error: vi.fn(),
+    dismiss: vi.fn(),
+  }),
 }))
+
+// The pendiente writes go through fetch (usePendientes' pendientesApi): the same
+// handler answers them; a thrown { status, body } is the server's refusal.
+async function fetchAnswer(url, init) {
+  const method = String(url).split('/api/method/')[1]
+  const args = JSON.parse(init?.body || '{}')
+  calls.push([method, args])
+  try {
+    const message = await handler(method, args)
+    return { ok: true, status: 200, json: async () => ({ message }) }
+  } catch (error) {
+    return {
+      ok: false,
+      status: error?.status || 500,
+      json: async () => error?.body || {},
+    }
+  }
+}
+beforeEach(() => vi.stubGlobal('fetch', vi.fn(fetchAnswer)))
+
+// The Agenda's live watch, captured so a spec can hand it a batch.
+const live = { refetch: null }
+vi.mock('@/vendor/muelle-shell/live-sync/vue', async (importOriginal) => {
+  const real = await importOriginal()
+  return {
+    ...real,
+    useLiveWatch(hub, doctypes, refetch, options) {
+      if ([doctypes].flat().includes('ToDo')) live.refetch = refetch
+      return real.useLiveWatch(hub, doctypes, refetch, options)
+    },
+  }
+})
 
 // Agenda page walk with a mocked doco.agenda transport: week view, event card, desktop
 // drag-to-select (quick create) and drag-to-reschedule, soft-conflict recovery, the month
@@ -1409,6 +1445,432 @@ describe('agendaPage', () => {
       expect(document.body.textContent).toContain('Cambió.')
     })
   })
+
+  // Every tap answers on screen before its write: a pendiente through the shared
+  // pendiente actions (fila=0), events, citas and the forms on the same queue,
+  // with one quiet read of the range after a run of taps.
+  describe('Agenda answers at the tap', () => {
+    const todo = (name, extra = {}) => ({
+      doctype: 'ToDo',
+      name,
+      date: '2026-10-08',
+      description: `Pendiente ${name}`,
+      status: 'Open',
+      modified: `m-${name}`,
+      ...extra,
+    })
+    let rows
+    const tapButton = (label) =>
+      [...document.body.querySelectorAll('button')].find(
+        (b) =>
+          b.textContent.trim() === label ||
+          b.getAttribute('aria-label') === label,
+      )
+    const bar = (name) =>
+      root.querySelector(`.ag-bar[data-event-id="ToDo:${name}"]`)
+    // Reads of the week on screen (Monday 5 to Sunday 11 October).
+    const weekReads = () =>
+      calls.filter(
+        ([method, args]) =>
+          method === 'doco.pendientes.api.queue' &&
+          args.segment === 'mine' &&
+          args.date_from === '2026-10-05',
+      ).length
+    const conflict = () => ({
+      status: 417,
+      body: {
+        exc_type: 'TimestampMismatchError',
+        _server_messages: JSON.stringify([
+          JSON.stringify({
+            message:
+              'El pendiente cambió. Actualiza antes de volver a guardar.',
+          }),
+        ]),
+      },
+    })
+
+    beforeEach(() => {
+      rows = [todo('TD-1'), todo('TD-2', { time: '10:00' })]
+      const base = handler
+      handler = (method, args) => {
+        if (method === 'doco.pendientes.api.bootstrap') return { enabled: true }
+        if (method === 'doco.pendientes.api.queue')
+          return args.segment === 'mine'
+            ? { sections: { today: { rows } } }
+            : { rows: [] }
+        return base(method, args)
+      }
+    })
+
+    it('«Mark as done» and «Reopen» answer before their writes, which go one after the other', async () => {
+      const answers = []
+      const base = handler
+      handler = (method, args) =>
+        ['complete', 'reopen'].includes(method.split('.').pop()) &&
+        method.startsWith('doco.pendientes')
+          ? new Promise((resolve) =>
+              answers.push(() =>
+                resolve({
+                  row: {
+                    doctype: 'ToDo',
+                    name: 'TD-1',
+                    modified: `${args.modified}+`,
+                  },
+                }),
+              ),
+            )
+          : base(method, args)
+      await mountAt('/agenda?view=week&date=2026-10-07&event=tasks:ToDo:TD-1')
+      tapButton('Mark as done').click()
+      await nextTick()
+      // Done on the calendar and in the panel while the server has not answered.
+      expect(bar('TD-1').className).toContain('is-done')
+      expect(tapButton('Reopen')).toBeTruthy()
+      await flush()
+      expect(last('complete')).toMatchObject({
+        doctype: 'ToDo',
+        name: 'TD-1',
+        modified: 'm-TD-1',
+        fila: 0,
+      })
+      tapButton('Reopen').click()
+      await nextTick()
+      expect(bar('TD-1').className).not.toContain('is-done')
+      expect(tapButton('Mark as done')).toBeTruthy()
+      await flush()
+      // «Reabrir» waits for «Hecha» and goes with the version it left.
+      expect(last('reopen')).toBeUndefined()
+      answers.shift()()
+      await flush()
+      expect(last('reopen')).toMatchObject({
+        name: 'TD-1',
+        modified: 'm-TD-1+',
+        fila: 0,
+      })
+    })
+
+    it('a refused «Mark as done» puts the pendiente back with the reason in its panel', async () => {
+      let refuse
+      const base = handler
+      handler = (method, args) =>
+        method === 'doco.pendientes.api.complete'
+          ? new Promise(
+              (resolve, reject) => (refuse = () => reject(conflict())),
+            )
+          : base(method, args)
+      await mountAt('/agenda?view=week&date=2026-10-07&event=tasks:ToDo:TD-1')
+      tapButton('Mark as done').click()
+      await flush()
+      expect(bar('TD-1').className).toContain('is-done')
+      refuse()
+      await flush()
+      expect(bar('TD-1').className).not.toContain('is-done')
+      expect(tapButton('Mark as done')).toBeTruthy()
+      expect(document.body.textContent).toContain(
+        'El pendiente cambió. Actualiza antes de volver a guardar.',
+      )
+    })
+
+    it('a dragged pendiente stays where it landed while its move saves', async () => {
+      let answer
+      const base = handler
+      handler = (method, args) => {
+        if (method !== 'doco.pendientes.api.update') return base(method, args)
+        return new Promise((resolve) => {
+          answer = () => {
+            rows = [todo('TD-1'), todo('TD-2', { ...args.values })]
+            resolve({ row: { doctype: 'ToDo', name: 'TD-2', modified: 'm2' } })
+          }
+        })
+      }
+      grid()
+      await mountAt('/agenda?view=week&date=2026-10-07')
+      const chip = () =>
+        root.querySelector('.ag-event[data-event-id="ToDo:TD-2"]')
+      // 10:00 on Thursday (x = day 4 of 7, y = 10 h × 48 px), one hour later.
+      expect(chip().style.top).toBe('480px')
+      pointer('pointerdown', 350, 485, chip())
+      pointer('pointermove', 350, 533)
+      await nextTick()
+      pointer('pointerup', 350, 533)
+      await nextTick()
+      expect(chip().style.top).toBe('528px')
+      await flush()
+      expect(last('update')).toMatchObject({
+        name: 'TD-2',
+        values: { date: '2026-10-08', time: '11:00' },
+        fila: 0,
+      })
+      expect(chip().style.top).toBe('528px')
+      answer()
+      await flush()
+      expect(chip().style.top).toBe('528px')
+    })
+
+    it('a timed pendiente moved to another day of the month keeps its hour', async () => {
+      await mountAt('/agenda?view=month&date=2026-10-07')
+      const cell = (date) => root.querySelector(`[data-agenda-date="${date}"]`)
+      const chip = () =>
+        root.querySelector('.ag-month__item[data-event-id="ToDo:TD-2"]')
+      const week = (date) => cell(date).closest('.ag-month__week')
+      expect(week('2026-10-08').contains(chip())).toBe(true)
+      document.elementsFromPoint = (x) => [
+        cell(x < 50 ? '2026-10-08' : '2026-10-21'),
+      ]
+      pointer('pointerdown', 10, 10, chip())
+      pointer('pointermove', 80, 120)
+      await nextTick()
+      pointer('pointerup', 80, 120)
+      await nextTick()
+      // On its new day at once, before the editor's writer answers.
+      expect(week('2026-10-21').contains(chip())).toBe(true)
+      await flush()
+      expect(last('update')).toMatchObject({
+        doctype: 'ToDo',
+        name: 'TD-2',
+        values: { date: '2026-10-21' },
+        fila: 0,
+      })
+    })
+
+    it('a run of three taps reads the week once; its own echo reads nothing, a teammate’s change does', async () => {
+      await mountAt('/agenda?view=week&date=2026-10-07&event=tasks:ToDo:TD-1')
+      // The neighbours' prefetch settles first.
+      await new Promise((resolve) => setTimeout(resolve, 600))
+      await flush()
+      const before = weekReads()
+      const neighbours = calls.length
+      tapButton('Mark as done').click()
+      await flush()
+      tapButton('Reopen').click()
+      await flush()
+      tapButton('Mark as done').click()
+      await flush()
+      expect(
+        calls.filter(([method]) => method === 'doco.pendientes.api.complete'),
+      ).toHaveLength(2)
+      // The echo of this page's own write.
+      expect(
+        live.refetch({ names: ['TD-1'], full: false, reason: 'change' }),
+      ).toBe(true)
+      await flush()
+      expect(weekReads()).toBe(before)
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+      await flush()
+      expect(weekReads()).toBe(before + 1)
+      // Only the week the taps touched: the next and previous weeks stay kept.
+      expect(
+        calls
+          .slice(neighbours)
+          .filter(
+            ([method, args]) =>
+              method === 'doco.pendientes.api.queue' &&
+              args.date_from !== '2026-10-05',
+          ),
+      ).toHaveLength(0)
+      // A teammate's pendiente.
+      await new Promise((resolve) => setTimeout(resolve, 4100))
+      live.refetch({ names: ['TD-77'], full: false, reason: 'change' })
+      await flush()
+      expect(weekReads()).toBe(before + 2)
+    }, 15000)
+
+    describe('a cita', () => {
+      const cita = (extra = {}) => ({
+        name: 'APT-1',
+        folio: 'C-0001',
+        version: 'v1',
+        customer: 'Rosa Pérez',
+        state: 'scheduled',
+        actions: [
+          { id: 'arrived', label: 'Arrived' },
+          { id: 'no_show', label: 'Did not come' },
+          { id: 'cancel', label: 'Cancel appointment' },
+        ],
+        ...extra,
+      })
+      function withCita(answer) {
+        const base = handler
+        handler = (method, args) => {
+          if (method.endsWith('.query'))
+            return {
+              timeZone: TZ,
+              resources: [],
+              events: [
+                event('EV-C', '2026-10-07T16:00:00Z', '2026-10-07T17:00:00Z', {
+                  kind: 'cita',
+                  title: 'Cita de Rosa',
+                }),
+              ],
+            }
+          if (method.endsWith('.detail'))
+            return {
+              ...event('EV-C', '2026-10-07T16:00:00Z', '2026-10-07T17:00:00Z', {
+                kind: 'cita',
+              }),
+              attendees: [],
+              reminders: [],
+              cita: cita(),
+            }
+          if (method === 'doco.citas.api.arrived') return answer(args)
+          return base(method, args)
+        }
+      }
+
+      it('«Arrived» shows done at the tap and the server’s cita after', async () => {
+        let answer
+        withCita(() => new Promise((resolve) => (answer = resolve)))
+        await mountAt('/agenda?view=week&date=2026-10-07&event=Event:EV-C')
+        await flush()
+        tapButton('Arrived').click()
+        await nextTick()
+        expect(tapButton('Arrived')).toBeUndefined()
+        expect(
+          root.querySelector('.ag-event[data-event-id="EV-C"]').className,
+        ).toContain('is-done')
+        await flush()
+        expect(last('arrived')).toEqual({ name: 'APT-1', version: 'v1' })
+        answer(cita({ state: 'done', actions: [], outcome: 'Attended' }))
+        await flush()
+        expect(document.body.textContent).toContain('Attended')
+      })
+
+      it('a refused «Arrived» brings the cita back with the reason', async () => {
+        let refuse
+        withCita(
+          () =>
+            new Promise(
+              (resolve) =>
+                (refuse = () =>
+                  resolve({
+                    constraints: [
+                      {
+                        code: 'cita',
+                        message: 'La cita ya cambió.',
+                        severity: 'block',
+                      },
+                    ],
+                  })),
+            ),
+        )
+        await mountAt('/agenda?view=week&date=2026-10-07&event=Event:EV-C')
+        await flush()
+        tapButton('Arrived').click()
+        await flush()
+        expect(tapButton('Arrived')).toBeUndefined()
+        refuse()
+        await flush()
+        expect(tapButton('Arrived')).toBeTruthy()
+        expect(
+          root.querySelector('.ag-event[data-event-id="EV-C"]').className,
+        ).not.toContain('is-done')
+        expect(document.body.textContent).toContain('La cita ya cambió.')
+      })
+    })
+
+    it('a colour is picked at the tap', async () => {
+      let answer
+      const base = handler
+      handler = (method, args) =>
+        method === 'doco.agenda.api.update'
+          ? new Promise((resolve) => (answer = resolve))
+          : base(method, args)
+      await mountAt('/agenda?view=week&date=2026-10-07&event=Event:EV-1')
+      await flush()
+      const swatch = document.body.querySelector(
+        '[role="radiogroup"] [role="radio"]:not([aria-checked="true"])',
+      )
+      swatch.click()
+      await nextTick()
+      expect(swatch.getAttribute('aria-checked')).toBe('true')
+      answer(event('EV-1', '2026-10-07T16:00:00Z', '2026-10-07T17:00:00Z'))
+      await flush()
+    })
+
+    it('«Save» closes the event form at the tap; a refusal opens it again on what was typed', async () => {
+      let answer
+      const base = handler
+      handler = (method, args) =>
+        method === 'doco.agenda.api.create'
+          ? new Promise((resolve) => (answer = resolve))
+          : base(method, args)
+      // A new event starts at the next half hour: «now» is in the week on screen.
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-10-07T15:10:00Z'))
+      onTestFinished(() => vi.useRealTimers())
+      await mountAt('/agenda?view=week&date=2026-10-07')
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'c' }))
+      await flush()
+      const title = () =>
+        document.body.querySelector(
+          'input[placeholder="Call, visit, delivery…"]',
+        )
+      // The event form loads on first use.
+      await vi.waitFor(() => expect(title()).not.toBeNull())
+      title().value = 'Visita a Rosa'
+      title().dispatchEvent(new Event('input', { bubbles: true }))
+      document.body
+        .querySelector('form')
+        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      await nextTick()
+      // Closed and drawn, still saving.
+      expect(title()).toBeNull()
+      expect(
+        [...root.querySelectorAll('.is-pending')].map((row) => row.textContent),
+      ).toEqual([expect.stringContaining('Visita a Rosa')])
+      answer({
+        constraints: [
+          {
+            code: 'overlap',
+            message: 'Ya tienes algo a esa hora.',
+            severity: 'warn',
+          },
+        ],
+      })
+      await flush()
+      expect(root.querySelector('.is-pending')).toBeNull()
+      expect(title().value).toBe('Visita a Rosa')
+      expect(document.body.textContent).toContain('Ya tienes algo a esa hora.')
+    })
+
+    it('the quick «Task» is drawn at the tap and comes back as typed when refused', async () => {
+      let refuse
+      const base = handler
+      handler = (method, args) =>
+        method === 'doco.pendientes.api.create'
+          ? new Promise(
+              (resolve, reject) => (refuse = () => reject(conflict())),
+            )
+          : base(method, args)
+      await mountAt('/agenda?view=week&date=2026-10-07')
+      tapButton('Create').click()
+      await flush()
+      tapButton('Task').click()
+      await flush()
+      const title = () => document.body.querySelector('.ag-qc__title')
+      title().value = 'Comprar tóner'
+      title().dispatchEvent(new Event('input', { bubbles: true }))
+      tapButton('High').click()
+      await flush()
+      document.body
+        .querySelector('form.ag-qc')
+        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      await nextTick()
+      expect(title()).toBeNull()
+      expect(
+        [...root.querySelectorAll('.is-pending')].map((row) => row.textContent),
+      ).toEqual([expect.stringContaining('Comprar tóner')])
+      await flush()
+      refuse()
+      await flush()
+      expect(root.querySelector('.is-pending')).toBeNull()
+      expect(title().value).toBe('Comprar tóner')
+      expect(tapButton('High').getAttribute('aria-pressed')).toBe('true')
+      expect(document.body.textContent).toContain(
+        'El pendiente cambió. Actualiza antes de volver a guardar.',
+      )
+    })
+  })
 })
 
 // Agenda «Add a task»: the quick card writes the same native pendiente every other
@@ -1862,9 +2324,8 @@ describe('agendaTaskCreate', () => {
       )
     })
 
-    it('createTask defaults to a medium, unassigned, deadline-only pendiente', async () => {
-      await createTask({ title: 'Llamar', date: '2026-10-08' })
-      expect(last('create')).toMatchObject({
+    it('taskArgs defaults to a medium, unassigned, deadline-only pendiente', () => {
+      expect(taskArgs({ title: 'Llamar', date: '2026-10-08' })).toMatchObject({
         description: 'Llamar',
         date: '2026-10-08',
         priority: 'Medium',

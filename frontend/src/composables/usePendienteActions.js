@@ -218,8 +218,8 @@ export function usePendienteActions({
   // toast's «Deshacer» would undo nothing.
   const unsay = (id) => id != null && toast.dismiss?.(id)
 
-  /** «Hecho» in one tap, with Undo; a row already on its way stays as it is. */
-  function complete(row, { toastDone = true } = {}) {
+  /** «Hecho» in one tap, with Undo; a row already on its way stays as it is (`refused(reason, error)` takes a refusal instead of the toast). */
+  function complete(row, { toastDone = true, refused = null } = {}) {
     const key = rowKey(row)
     if (completing.has(key) || row.status !== 'Open' || row.pending) return
     const closed = { status: 'Closed', group: 'done' }
@@ -256,18 +256,18 @@ export function usePendienteActions({
         putBack?.()
       }
     }
-    return send(row, 'complete', {}, show)
+    return send(row, 'complete', {}, show, { refused })
   }
 
   /** Undo, or the check of a done row: back to its section. */
-  function reopen(row, { toastDone = true } = {}) {
+  function reopen(row, { toastDone = true, refused = null } = {}) {
     if (row.status === 'Open' && !row.cancelled) return
     const show = () => {
       slides.get(rowKey(row))?.()
       if (toastDone) toast.success(t('Pendiente reopened'))
       return replace(rowKey(row), opened(row))
     }
-    return send(row, 'reopen', {}, show)
+    return send(row, 'reopen', {}, show, { refused })
   }
 
   /** To another day at once, with Undo back to the day it had. */

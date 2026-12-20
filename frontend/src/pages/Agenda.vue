@@ -843,6 +843,13 @@ import { isMobile } from '@/composables/breakpoint'
 import { registerPageKeys } from '@/composables/shellKeyboard'
 import { DENSITIES, useAgendaPrefs } from '@/composables/useAgendaPrefs'
 import { createReadGate, hoyLive } from '@/composables/useHoy'
+import { useOwnEcho } from '@/composables/useHoyTaps'
+import {
+  answerLost,
+  pendienteToast,
+  usePendienteActions,
+} from '@/composables/usePendienteActions'
+import { tempRow } from '@/composables/usePendientes'
 import { useLiveWatch } from '@/vendor/muelle-shell/live-sync/vue'
 import { shiftCalendarDate } from '@/vendor/muelle-calendar/core'
 import {
@@ -858,10 +865,8 @@ import {
   agendaShortcuts,
   calendarKey,
   calendarLabel,
-  completeTask,
   connectGoogle,
   createEvent,
-  createTask,
   disconnectGoogle,
   errorText,
   eventDetail,
@@ -870,7 +875,6 @@ import {
   icsSubscription,
   loadAgendaBoot,
   moveEvent,
-  moveTaskTo,
   moveToDateTimes,
   parseEventKey,
   parseState,
@@ -879,11 +883,9 @@ import {
   readAgendaCopy,
   readRange,
   readResourceCache,
-  reopenTask,
   resourceCalendarKey,
   requestChange,
   requestId,
-  rescheduleTask,
   safeReturn,
   setStatus,
   shareLink,
@@ -893,7 +895,9 @@ import {
   step,
   syncGoogle,
   syncStatus,
+  taskArgs,
   taskRoute,
+  taskToEvent,
   today,
   updateEvent,
   usesHour12,
@@ -1543,10 +1547,13 @@ async function load({ quiet = false } = {}) {
     8000,
   )
   reads.start()
+  const from = writes.readFrom()
   let owed
   try {
     const result = await fetchRange(target)
     if (request !== sequence) return
+    // A tap since this read started: the read after its run paints the range.
+    if (quiet && !writes.isFresh(from)) return
     events.value = result.events
     problems.value = result.problems
     if (result.events.some((event) => calendarKey(event) === CITAS))
@@ -1665,6 +1672,8 @@ async function liveReload() {
   await load({ quiet: true })
   markFresh(before)
 }
+// The echo of this page's own write reads nothing: the read after its run brings it.
+const echo = useOwnEcho()
 useLiveWatch(
   hoyLive(socket),
   [
@@ -1675,8 +1684,119 @@ useLiveWatch(
     'Patient Appointment',
     'Repair Order',
   ],
-  (batch) => (reads.admit(batch) ? liveReload() : undefined),
+  (batch) => {
+    if (echo.isOwn(batch)) return true
+    return reads.admit(batch) ? liveReload() : undefined
+  },
 )
+
+// Every tap here (a pendiente's «Hecha» or its move, an event's status, place,
+// person or colour, a cita's outcome, the quick card, the event form) answers on
+// screen at once; its write waits for the one before it on this one queue, and
+// one quiet read of the range follows a run of taps.
+const actions = usePendienteActions({
+  locate: (key) => taskShown(key)?.task || null,
+  replace: replaceTask,
+  place: placeTask,
+  settle: settleRead,
+  today: () => todayDate.value,
+  slideMs: 0,
+})
+const writes = actions.writes
+// The days the run touched: only the kept ranges that hold one are read again.
+const touched = new Set()
+function touch(...instants) {
+  for (const at of instants) if (at) touched.add(Date.parse(at))
+}
+function touchDay(...dates) {
+  for (const date of dates)
+    if (date) touch(wallToInstant(date, '12:00', timeZone.value))
+}
+function settleRead() {
+  cache.forget([...touched, Date.parse(range.value.start)])
+  touched.clear()
+  return load({ quiet: true })
+}
+/** One write of a tap on the queue; `name` is the record whose live echo it skips. */
+function queue(name, task) {
+  echo.begin(name)
+  return writes.run(async () => {
+    try {
+      return await task()
+    } finally {
+      echo.end(name)
+    }
+  })
+}
+const recordName = (event) =>
+  String(event?.seriesId || event?.id || '').split('@')[0]
+// The event as it is on screen now: a write whose turn came sends the version
+// the write before it left.
+function latest(event) {
+  const shown = events.value.find((row) => eventKey(row) === eventKey(event))
+  return shown ? { ...event, version: shown.version } : event
+}
+const unreachable = (error) => [
+  { code: 'unavailable', message: errorText(error), severity: 'block' },
+]
+// A write refused after its tap: the reason in the event's own panel, or a
+// toast when the panel shows something else by then.
+function refuse(event, constraints) {
+  if (selectedEvent.value && eventKey(selectedEvent.value) === eventKey(event))
+    panelConstraints.value = constraints
+  else toast.error(constraints.map((row) => row.message).join(' '))
+}
+
+function taskShown(key) {
+  return (
+    events.value.find((row) => row.kind === 'task' && row.id === key) || null
+  )
+}
+// A pendiente drawn again from its row: the chip and, when open, its panel.
+function setTask(key, row) {
+  const next = taskToEvent(row, timeZone.value)
+  if (row.pending) Object.assign(next, { pending: true, draggable: false })
+  events.value = events.value.map((event) =>
+    event.kind === 'task' && event.id === key ? next : event,
+  )
+  if (selectedEvent.value?.kind === 'task' && selectedEvent.value.id === key)
+    selectedEvent.value = next
+}
+/** usePendienteActions' replace: the patch on screen → what puts it back. */
+function replaceTask(key, patch) {
+  const shown = taskShown(key)
+  if (!shown) return () => {}
+  const before = shown.task
+  touchDay(before.date, patch.date)
+  setTask(key, { ...before, ...patch })
+  const kept = Object.fromEntries(
+    Object.keys(patch).map((name) => [name, before[name]]),
+  )
+  return () => {
+    const now = taskShown(key)
+    if (now) setTask(key, { ...now.task, ...kept })
+  }
+}
+/** usePendienteActions' place: a new pendiente of mine drawn still saving → what takes the server's row in its place. */
+function placeTask(temp) {
+  if (!wantTasks.value || !temp.mine || !temp.date) return null
+  const event = {
+    ...taskToEvent(temp, timeZone.value),
+    pending: true,
+    draggable: false,
+  }
+  touchDay(temp.date)
+  events.value = [...events.value, event]
+  return (real) => {
+    const rows = events.value.filter((row) => row.id !== event.id)
+    events.value = real?.name
+      ? [
+          ...rows,
+          taskToEvent({ ...temp, ...real, pending: false }, timeZone.value),
+        ]
+      : rows
+  }
+}
 // A teammate's new event shows marked for a moment, as a new row does in the lists.
 let freshTimer = 0
 function markFresh(before) {
@@ -1718,6 +1838,8 @@ function closePanel() {
   if (state.value.event) setState({ event: '' })
 }
 let detailRequest = 0
+// The event the detail on screen belongs to.
+let detailKey = ''
 async function syncSelection() {
   const key = state.value.event
   if (!key) {
@@ -1725,6 +1847,7 @@ async function syncSelection() {
     detailLoading.value = false
     selectedEvent.value = null
     detail.value = null
+    detailKey = ''
     panelConstraints.value = []
     return
   }
@@ -1739,24 +1862,33 @@ async function syncSelection() {
       : null)
   if (!parsed || !canDetail(parsed.source)) {
     detail.value = null
+    detailKey = ''
     return
   }
-  // Never render one source's detail under another source's event while it loads.
-  detail.value = null
+  // Never render one source's detail under another source's event while it
+  // loads; the same event's detail stays on screen while it is read again.
+  const again = Boolean(detail.value) && detailKey === key
+  if (!again) detail.value = null
   const request = ++detailRequest
-  detailLoading.value = true
+  const from = writes.readFrom()
+  detailLoading.value = !again
   detailError.value = ''
   try {
     const data = await eventDetail(parsed.source, parsed.id)
     if (request !== detailRequest) return
+    // A tap on this event since the read started: the read after its run says.
+    if (again && !writes.isFresh(from)) return
     if (data?.constraints) {
       detailError.value = data.constraints[0].message
       return
     }
     detail.value = data
+    detailKey = key
     if (!selectedEvent.value) selectedEvent.value = data
   } catch (error) {
-    if (request === detailRequest) detailError.value = errorText(error)
+    // A read again that fails keeps what is on screen.
+    if (request === detailRequest && !again)
+      detailError.value = errorText(error)
   } finally {
     if (request === detailRequest) detailLoading.value = false
   }
@@ -1829,37 +1961,50 @@ function reassignable(event) {
     label: row.id === '__unassigned__' ? __('Unassigned') : row.title,
   }))
 }
-async function reassign(event, id) {
+// The event goes to the other person's calendar at the tap.
+function reassign(event, id) {
   const current = (event?.sourceResourceIds || event?.resourceIds || [])[0]
   if (!event || !id || id === current) return
-  busy.value = true
-  panelConstraints.value = []
-  try {
-    const result = await moveEvent(
-      { ...event, sourceResourceIds: [id], resourceIds: [id] },
-      { start: event.start, end: event.end },
-    )
-    if (result?.constraints) {
-      panelConstraints.value = result.constraints
-      return
-    }
-    invalidate()
-    await load({ quiet: true })
-    const name = reassignable(event).find((row) => row.id === id)?.label || id
-    toast.success(__('Assigned to {0}', [name]), {
-      action: {
-        label: __('Undo'),
-        onClick: () => reassign({ ...result, source: event.source }, current),
-      },
-      duration: 8000,
-    })
-  } catch (error) {
-    panelConstraints.value = [
-      { code: 'unavailable', message: errorText(error), severity: 'block' },
-    ]
-  } finally {
-    busy.value = false
+  const key = eventKey(event)
+  const before = {
+    sourceResourceIds: event.sourceResourceIds,
+    resourceIds: event.resourceIds,
   }
+  patchLocal(event, { sourceResourceIds: [id], resourceIds: [id] })
+  panelConstraints.value = []
+  touch(event.start)
+  return queue(recordName(event), async () => {
+    try {
+      const result = await moveEvent(
+        { ...latest(event), sourceResourceIds: [id], resourceIds: [id] },
+        { start: event.start, end: event.end },
+      )
+      if (result?.constraints) {
+        patchLocal(event, before)
+        return refuse(event, result.constraints)
+      }
+      if (eventKey(result) === key)
+        patchLocal(event, { version: result.version })
+      const name = reassignable(event).find((row) => row.id === id)?.label || id
+      toast.success(__('Assigned to {0}', [name]), {
+        action: {
+          label: __('Undo'),
+          onClick: () =>
+            reassign(
+              events.value.find((row) => eventKey(row) === key) || {
+                ...result,
+                source: event.source,
+              },
+              current,
+            ),
+        },
+        duration: 8000,
+      })
+    } catch (error) {
+      patchLocal(event, before)
+      refuse(event, unreachable(error))
+    }
+  })
 }
 
 const citaForm = ref(null)
@@ -1907,49 +2052,78 @@ function openCitaForm(initial = {}) {
     requestId: requestId(),
   })
 }
+// A booking tells the customer: the form waits for the server's yes, and the
+// read after it is the queue's one quiet read.
 async function saveCita(payload) {
   const current = citaForm.value
   if (!current) return
   busy.value = true
   try {
-    const result = await bookCita({ ...payload, requestId: current.requestId })
-    if (result?.constraints) return (current.constraints = result.constraints)
-    citaForm.value = null
-    await load()
-    if (result.event) setState({ event: `Event:${result.event}` })
-    toast.success(__('Appointment booked for {0}', [result.customer]))
-  } catch (error) {
-    current.constraints = [
-      { code: 'unavailable', message: errorText(error), severity: 'block' },
-    ]
+    await writes.run(async () => {
+      try {
+        const result = await bookCita({
+          ...payload,
+          requestId: current.requestId,
+        })
+        if (result?.constraints)
+          return (current.constraints = result.constraints)
+        if (result.start) touch(result.start)
+        if (citaForm.value === current) citaForm.value = null
+        if (result.event) setState({ event: `Event:${result.event}` })
+        toast.success(__('Appointment booked for {0}', [result.customer]))
+      } catch (error) {
+        current.constraints = unreachable(error)
+      }
+    })
   } finally {
     busy.value = false
   }
 }
-async function runCitaAction(id) {
+// What a cita's outcome shows at the tap: its state and the event's chip.
+const CITA_AFTER = {
+  arrived: { state: 'done', status: 'Done' },
+  no_show: { state: 'missed', status: 'Missed' },
+  cancel: { state: 'cancelled', status: 'Cancelled' },
+}
+// «Llegó», «No vino», «Cancelar cita» (after its own confirmation) show at the
+// tap; whatever the customer is told leaves only once the server takes it.
+function runCitaAction(id) {
   const cita = detail.value?.cita
-  if (!cita) return
-  busy.value = true
-  try {
-    const result = await citaAction(cita, id)
-    if (result?.constraints)
-      return (panelConstraints.value = result.constraints)
-    panelConstraints.value = []
-    detail.value = { ...detail.value, cita: result }
-    await load()
-    const messages = {
-      arrived: __('Marked as arrived'),
-      no_show: __('Marked as did not come'),
-      cancel: __('Appointment cancelled'),
-    }
-    toast.success(messages[id])
-  } catch (error) {
-    panelConstraints.value = [
-      { code: 'unavailable', message: errorText(error), severity: 'block' },
-    ]
-  } finally {
-    busy.value = false
+  const event = selectedEvent.value
+  const after = CITA_AFTER[id]
+  if (!cita || !event || !after) return
+  const before = { cita, status: event.status }
+  const showCita = (value) => {
+    if (detail.value?.cita?.name === cita.name)
+      detail.value = { ...detail.value, cita: value }
   }
+  showCita({ ...cita, state: after.state, actions: [] })
+  patchLocal(event, { status: after.status })
+  panelConstraints.value = []
+  touch(event.start)
+  const putBack = () => {
+    showCita(before.cita)
+    patchLocal(event, { status: before.status })
+  }
+  return queue(recordName(event), async () => {
+    try {
+      const result = await citaAction(cita, id)
+      if (result?.constraints) {
+        putBack()
+        return refuse(event, result.constraints)
+      }
+      showCita(result)
+      const messages = {
+        arrived: __('Marked as arrived'),
+        no_show: __('Marked as did not come'),
+        cancel: __('Appointment cancelled'),
+      }
+      toast.success(messages[id])
+    } catch (error) {
+      putBack()
+      refuse(event, unreachable(error))
+    }
+  })
 }
 // A search result: jump to its day and open its card.
 function openFound(row) {
@@ -2057,10 +2231,14 @@ async function openCitaFromQuery() {
     router.replace({ query: rest })
 }
 
-function patchLocal(event, times) {
+// The event as the tap leaves it, on the calendar and in its open panel.
+function patchLocal(event, patch) {
+  const key = eventKey(event)
   events.value = events.value.map((row) =>
-    eventKey(row) === eventKey(event) ? { ...row, ...times } : row,
+    eventKey(row) === key ? { ...row, ...patch } : row,
   )
+  if (selectedEvent.value && eventKey(selectedEvent.value) === key)
+    selectedEvent.value = { ...selectedEvent.value, ...patch }
 }
 const moveHint = computed(() =>
   moveGuard.value
@@ -2070,68 +2248,73 @@ const moveHint = computed(() =>
       ])
     : '',
 )
-async function doMove(
+// The event stays where it was dropped; a refusal puts it back with the reason.
+function doMove(
   event,
   times,
   { scope = 'single', confirm = 0, undo = false } = {},
 ) {
+  const key = eventKey(event)
   const previous = { start: event.start, end: event.end }
   patchLocal(event, times)
-  busy.value = true
-  try {
-    const result = event.allDay
-      ? await updateEvent(
+  touch(previous.start, times.start)
+  return queue(recordName(event), async () => {
+    const target = latest(event)
+    try {
+      const result = event.allDay
+        ? await updateEvent(
+            target,
+            { start: times.start, end: times.end, allDay: true },
+            confirm,
+          )
+        : await moveEvent(target, times, { scope, confirm })
+      if (result?.constraints) {
+        patchLocal(event, previous)
+        moveGuard.value = {
           event,
-          { start: times.start, end: times.end, allDay: true },
-          confirm,
-        )
-      : await moveEvent(event, times, { scope, confirm })
-    if (result?.constraints) {
-      patchLocal(event, previous)
-      moveGuard.value = { event, times, scope, constraints: result.constraints }
-      return
-    }
-    moveGuard.value = null
-    invalidate()
-    await load({ quiet: true })
-    if (
-      state.value.event === eventKey(event) &&
-      eventKey(result) !== eventKey(event)
-    )
-      setState({ event: eventKey(result) })
-    if (!undo)
-      toast.success(
-        __('Moved to {0}', [
-          formatWhen(result.start, timeZone.value, locale, hour12),
-        ]),
-        {
-          action: {
-            label: __('Undo'),
-            onClick: () =>
-              doMove({ ...result, source: event.source }, previous, {
-                scope,
-                confirm: 1,
-                undo: true,
-              }),
+          times,
+          scope,
+          constraints: result.constraints,
+        }
+        return
+      }
+      moveGuard.value = null
+      if (eventKey(result) === key)
+        patchLocal(event, { version: result.version })
+      else if (state.value.event === key) setState({ event: eventKey(result) })
+      if (!undo)
+        toast.success(
+          __('Moved to {0}', [
+            formatWhen(result.start, timeZone.value, locale, hour12),
+          ]),
+          {
+            action: {
+              label: __('Undo'),
+              onClick: () =>
+                doMove(
+                  events.value.find((row) => eventKey(row) === key) || {
+                    ...result,
+                    source: event.source,
+                  },
+                  previous,
+                  { scope, confirm: 1, undo: true },
+                ),
+            },
+            duration: 8000,
           },
-          duration: 8000,
-        },
-      )
-  } catch (error) {
-    patchLocal(event, previous)
-    moveGuard.value = {
-      event,
-      times,
-      scope,
-      constraints: [
-        { code: 'unavailable', message: errorText(error), severity: 'block' },
-      ],
+        )
+    } catch (error) {
+      patchLocal(event, previous)
+      moveGuard.value = {
+        event,
+        times,
+        scope,
+        constraints: unreachable(error),
+      }
     }
-  } finally {
-    busy.value = false
-  }
+  })
 }
-async function moveDays(event, delta) {
+function moveDays(event, delta) {
   if (event.kind === 'task')
     return moveTask(event, shiftCalendarDate(event.date, delta))
   if (event.allDay) {
@@ -2156,82 +2339,103 @@ async function moveDays(event, delta) {
   const times = moveToDateTimes(event, target, timeZone.value)
   if (times) return doMove(event, times)
 }
-// `to` is a day, or {date, minutes} from the grid; a timed pendiente keeps its hour
-// when only its day changes, and goes through the editor's writer (it saves the time).
-async function moveTask(event, to, { undo = false } = {}) {
-  const before = event.timed
-    ? {
-        date: event.date,
-        minutes: wallParts(event.start, timeZone.value).minutes,
-      }
-    : event.date
-  busy.value = true
-  try {
-    if (typeof to === 'string' && !event.timed) await rescheduleTask(event, to)
-    else
-      await moveTaskTo(
-        event,
-        typeof to === 'string'
-          ? { date: to }
-          : { date: to.date, time: clockText(to.minutes) },
-      )
-    invalidate()
-    await load({ quiet: true })
-    if (!undo)
-      toast.success(__('Task moved'), {
+// A pendiente's tap goes through the shared pendiente actions (fila=0, the
+// version chain, put back with the reason); its live echo reads nothing.
+function onTask(row, write) {
+  echo.begin(row.name)
+  return Promise.resolve(write()).finally(() => echo.end(row.name))
+}
+// `to` is a day, or {date, minutes} from the grid: the pendiente stays where it
+// landed. A timed pendiente keeps its hour when only its day changes and goes
+// through the editor's writer (it saves the time).
+function moveTask(event, to) {
+  const row = taskShown(event.id)?.task || event.task
+  if (!row) return
+  if (typeof to === 'string' && !event.timed)
+    return onTask(row, () => actions.reschedule(row, to))
+  const values =
+    typeof to === 'string'
+      ? { date: to }
+      : { date: to.date, time: clockText(to.minutes) }
+  return onTask(row, () => moveTimedTask(row, values))
+}
+function moveTimedTask(row, values, said = true) {
+  const key = `${row.doctype}:${row.name}`
+  const before = {
+    date: row.date,
+    time: String(row.time || '').slice(0, 5),
+  }
+  if (
+    values.date === before.date &&
+    (values.time ?? before.time) === before.time
+  )
+    return
+  const back = 'time' in values ? before : { date: before.date }
+  const shown = said
+    ? toast.success(__('Task moved'), {
         action: {
           label: __('Undo'),
           onClick: () => {
-            const fresh = events.value.find((row) => row.id === event.id)
-            if (fresh) moveTask(fresh, before, { undo: true })
+            const now = taskShown(key)?.task
+            if (now) onTask(now, () => moveTimedTask(now, back, false))
           },
         },
         duration: 8000,
       })
-  } catch (error) {
-    toast.error(errorText(error))
-  } finally {
-    busy.value = false
-  }
+    : null
+  return actions.edit(row, values, values, {
+    refused: (reason, error) => {
+      if (shown != null) toast.dismiss?.(shown)
+      pendienteToast(error, { reason, refresh: settleRead })
+    },
+  })
 }
-async function taskStatus(event, action) {
-  if (!event) return
-  busy.value = true
-  try {
-    if (action === 'complete') await completeTask(event)
-    else await reopenTask(event)
-    invalidate()
-    await load({ quiet: true })
-    toast.success(
-      action === 'complete' ? __('Marked as done') : __('Task reopened'),
-    )
-  } catch (error) {
-    toast.error(errorText(error))
-  } finally {
-    busy.value = false
-  }
-}
-async function recolor(event, hex) {
-  if (!event || event.kind === 'task' || event.source !== 'Event') return
-  busy.value = true
-  try {
-    const result = await updateEvent(event, { color: hex || '' })
-    if (result?.constraints) {
-      panelConstraints.value = result.constraints
-      return
-    }
-    invalidate()
-    await load({ quiet: true })
-    if (eventKey(result) !== state.value.event)
-      setState({ event: eventKey(result) })
-    else syncSelection()
-  } catch (error) {
+// «Marcar como hecha» / «Reabrir»: the panel answers at the tap; a refusal
+// puts the pendiente back with the reason in its panel.
+function taskStatus(event, action) {
+  const row = event?.task && (taskShown(event.id)?.task || event.task)
+  if (!row) return
+  panelConstraints.value = []
+  const refused = (reason, error) => {
+    if (selectedEvent.value?.id !== event.id)
+      return pendienteToast(error, { reason, refresh: settleRead })
     panelConstraints.value = [
-      { code: 'unavailable', message: errorText(error), severity: 'block' },
+      {
+        code: reason.kind === 'conflict' ? 'changed' : 'unavailable',
+        message: reason.detail || reason.title,
+        severity: 'block',
+      },
     ]
-  } finally {
-    busy.value = false
   }
+  return onTask(row, () =>
+    action === 'complete'
+      ? actions.complete(row, { refused })
+      : actions.reopen(row, { refused }),
+  )
+}
+// The swatch is picked at the tap.
+function recolor(event, hex) {
+  if (!event || event.kind === 'task' || event.source !== 'Event') return
+  const key = eventKey(event)
+  const before = event.color
+  patchLocal(event, { color: hex || '' })
+  panelConstraints.value = []
+  touch(event.start)
+  return queue(recordName(event), async () => {
+    try {
+      const result = await updateEvent(latest(event), { color: hex || '' })
+      if (result?.constraints) {
+        patchLocal(event, { color: before })
+        return refuse(event, result.constraints)
+      }
+      if (eventKey(result) === key)
+        patchLocal(event, { version: result.version })
+      else if (state.value.event === key) setState({ event: eventKey(result) })
+    } catch (error) {
+      patchLocal(event, { color: before })
+      refuse(event, unreachable(error))
+    }
+  })
 }
 
 async function guardAction(id) {
@@ -2307,59 +2511,50 @@ const STATUS_AFTER = {
   cancel: 'Cancelled',
   reopen: 'Scheduled',
 }
-async function changeStatus(event, action) {
+function changeStatus(event, action) {
+  const key = eventKey(event)
   const before = event.status
   patchLocal(event, { status: STATUS_AFTER[action] || before })
-  if (selectedEvent.value && eventKey(selectedEvent.value) === eventKey(event))
-    selectedEvent.value = {
-      ...selectedEvent.value,
-      status: STATUS_AFTER[action] || before,
+  panelConstraints.value = []
+  touch(event.start)
+  return queue(recordName(event), async () => {
+    try {
+      const result = await setStatus(latest(event), action)
+      if (result?.constraints) {
+        patchLocal(event, { status: before })
+        return refuse(event, result.constraints)
+      }
+      if (eventKey(result) === key)
+        patchLocal(event, { version: result.version })
+      if (action === 'cancel' && state.value.event === key) closePanel()
+      const messages = {
+        complete: __('Marked as done'),
+        cancel: __('Event cancelled'),
+        reopen: __('Event reopened'),
+      }
+      toast.success(messages[action], {
+        ...(action !== 'reopen'
+          ? {
+              action: {
+                label: __('Undo'),
+                onClick: () =>
+                  changeStatus(
+                    events.value.find((row) => eventKey(row) === key) || {
+                      ...result,
+                      source: event.source,
+                    },
+                    'reopen',
+                  ),
+              },
+            }
+          : {}),
+        duration: 8000,
+      })
+    } catch (error) {
+      patchLocal(event, { status: before })
+      refuse(event, unreachable(error))
     }
-  const revert = () => {
-    patchLocal(event, { status: before })
-    if (
-      selectedEvent.value &&
-      eventKey(selectedEvent.value) === eventKey(event)
-    )
-      selectedEvent.value = { ...selectedEvent.value, status: before }
-  }
-  busy.value = true
-  try {
-    const result = await setStatus(event, action)
-    if (result?.constraints) {
-      revert()
-      panelConstraints.value = result.constraints
-      return
-    }
-    panelConstraints.value = []
-    if (action === 'cancel') closePanel()
-    invalidate()
-    await load({ quiet: true })
-    const messages = {
-      complete: __('Marked as done'),
-      cancel: __('Event cancelled'),
-      reopen: __('Event reopened'),
-    }
-    toast.success(messages[action], {
-      ...(action !== 'reopen'
-        ? {
-            action: {
-              label: __('Undo'),
-              onClick: () =>
-                changeStatus({ ...result, source: event.source }, 'reopen'),
-            },
-          }
-        : {}),
-      duration: 8000,
-    })
-  } catch (error) {
-    revert()
-    panelConstraints.value = [
-      { code: 'unavailable', message: errorText(error), severity: 'block' },
-    ]
-  } finally {
-    busy.value = false
-  }
+  })
 }
 // After a visit or a call: the next one, a week later at the same time, with the same
 // person and record.
@@ -2454,74 +2649,57 @@ function createOnDay(date, rect = null) {
 function closeQuick() {
   quick.value = null
 }
-async function saveQuick(payload, confirm = 0) {
+// The quick card closes at the tap with the event or the pendiente drawn, still
+// saving; a refusal opens it again on what was typed, with the reason.
+function reopenQuick(current, constraints) {
+  if (quick.value && quick.value !== current)
+    return toast.error(constraints.map((row) => row.message).join(' '))
+  current.constraints = constraints
+  current.key = ++quickKey
+  quick.value = current
+}
+function saveQuick(payload, confirm = 0) {
   const current = quick.value
   if (!current) return
   current.last = payload
-  busy.value = true
-  try {
-    if (payload.kind === 'task') {
-      const result = await createTask({
-        title: payload.title,
-        date: payload.date,
-        time: payload.time,
-        reference: current.context?.reference,
-        assignedTo: payload.assignedTo,
-        priority: payload.priority,
-        notes: payload.notes,
-      })
-      quick.value = null
-      invalidate()
-      await load({ quiet: true })
-      toast.success(__('Task saved'), {
-        action: {
-          label: __('Open task'),
-          onClick: () =>
-            result?.row &&
-            router.push(taskRoute({ task: result.row }, agendaPath())),
-        },
-        duration: 6000,
-      })
-      return
-    }
-    // Optimistic: the card closes and the event is drawn at once; a refusal reopens
-    // the card with what was typed and the reason.
-    const pending = {
-      id: `pending-${current.requestId}`,
-      source: 'Event',
-      kind: 'event',
-      title: payload.title,
-      start: payload.start,
-      end: payload.end,
-      allDay: payload.allDay,
-      location: payload.location,
-      color: payload.color || undefined,
-      status: 'Scheduled',
-      timeZone: timeZone.value,
-      resourceIds: [],
-      draggable: false,
-      canEdit: false,
-      pending: true,
-    }
-    current.draft = {
-      ...current.draft,
-      title: payload.title,
-      location: payload.location,
-      color: payload.color,
-      start: payload.start,
-      end: payload.end,
-      allDay: payload.allDay,
-    }
-    const drop = () =>
-      (events.value = events.value.filter((row) => row.id !== pending.id))
-    const reopen = (constraints) => {
-      drop()
-      current.constraints = constraints
-      current.key = ++quickKey
-      quick.value = current
-    }
-    quick.value = null
-    events.value = [...events.value, pending]
+  current.draft = {
+    ...current.draft,
+    kind: payload.kind,
+    title: payload.title,
+    location: payload.location,
+    color: payload.color,
+    start: payload.start,
+    end: payload.end,
+    allDay: payload.allDay,
+    priority: payload.priority,
+    notes: payload.notes,
+    assignedTo: payload.assignedTo,
+    assignedName: payload.assignedName,
+  }
+  quick.value = null
+  if (payload.kind === 'task') return saveQuickTask(current, payload)
+  const pending = {
+    id: `pending-${current.requestId}`,
+    source: 'Event',
+    kind: 'event',
+    title: payload.title,
+    start: payload.start,
+    end: payload.end,
+    allDay: payload.allDay,
+    location: payload.location,
+    color: payload.color || undefined,
+    status: 'Scheduled',
+    timeZone: timeZone.value,
+    resourceIds: [],
+    draggable: false,
+    canEdit: false,
+    pending: true,
+  }
+  const drop = () =>
+    (events.value = events.value.filter((row) => row.id !== pending.id))
+  events.value = [...events.value, pending]
+  touch(payload.start)
+  return queue('', async () => {
     let result
     try {
       result = await createEvent('Event', {
@@ -2543,26 +2721,76 @@ async function saveQuick(payload, confirm = 0) {
         confirm,
       })
     } catch (error) {
-      return reopen([
-        { code: 'unavailable', message: errorText(error), severity: 'block' },
-      ])
+      drop()
+      return reopenQuick(current, unreachable(error))
     }
-    if (result?.constraints) return reopen(result.constraints)
+    if (result?.constraints) {
+      drop()
+      return reopenQuick(current, result.constraints)
+    }
     if (current.context?.fromRecord && returnTo.value) return returnDone(result)
-    invalidate()
-    await load({ quiet: true })
-    drop()
+    swapPending(pending.id, result)
     toast.success(__('Event saved'), {
       action: { label: __('Open'), onClick: () => select(result) },
       duration: 6000,
     })
-  } catch (error) {
-    current.constraints = [
-      { code: 'unavailable', message: errorText(error), severity: 'block' },
-    ]
-  } finally {
-    busy.value = false
-  }
+  })
+}
+// A saved event takes the place of the one drawn while it saved.
+function swapPending(id, result) {
+  const rows = events.value.filter((row) => row.id !== id)
+  events.value = result?.id ? [...rows, { source: 'Event', ...result }] : rows
+}
+function saveQuickTask(current, payload) {
+  const me = sessionUser()
+  const temp = tempRow(
+    {
+      doctype: 'ToDo',
+      description: payload.title,
+      date: payload.date,
+      time: payload.time || null,
+      priority: payload.priority,
+      mine: !payload.assignedTo || payload.assignedTo === me,
+    },
+    todayDate.value,
+  )
+  const args = taskArgs({
+    title: payload.title,
+    date: payload.date,
+    time: payload.time,
+    reference: current.context?.reference,
+    assignedTo: payload.assignedTo,
+    priority: payload.priority,
+    notes: payload.notes,
+  })
+  return actions
+    .create(args, temp, {
+      ticket: { id: current.requestId },
+      refused: (reason, error) => {
+        // Only a lost answer goes again as the same request.
+        if (!(error && answerLost(error, reason.kind)))
+          current.requestId = requestId()
+        reopenQuick(current, [
+          {
+            code: 'unavailable',
+            message: reason.detail || reason.title,
+            severity: 'block',
+          },
+        ])
+      },
+    })
+    .then((answer) => {
+      if (!answer) return
+      toast.success(__('Task saved'), {
+        action: {
+          label: __('Open task'),
+          onClick: () =>
+            answer.row &&
+            router.push(taskRoute({ task: answer.row }, agendaPath())),
+        },
+        duration: 6000,
+      })
+    })
 }
 function quickGuardAction(id) {
   const current = quick.value
@@ -2602,12 +2830,10 @@ function quickMore(payload) {
     ...(current?.context || {}),
   })
 }
-// A pendiente saved from the full sheet: the grid refreshes with the same task
-// (or none, when it went to a coworker), and its native record is one tap away.
+// A pendiente saved from the full sheet: drawn at the tap on the page's queue
+// (none when it went to a coworker), and its native record is one tap away.
 function afterTaskSheet(row) {
   taskSheet.value = null
-  invalidate()
-  load({ quiet: true })
   toast.success(__('Task saved'), {
     action: {
       label: __('Open task'),
@@ -2742,52 +2968,131 @@ function returnDone(result) {
   if (target.startsWith('/crm/')) router.push(target.slice(4))
   else window.location.assign(target)
 }
-async function saveForm(payload, confirm = 0) {
+// «Guardar» closes the form at the tap with the event drawn, still saving; a
+// refusal opens it again on what was typed, with the reason. A proposal to the
+// organizer waits for the server.
+function saveForm(payload, confirm = 0) {
   const current = form.value
   if (!current) return
   current.lastPayload = payload
-  busy.value = true
-  try {
-    let result
-    if (current.mode === 'propose') {
-      result = await requestChange(current.event, payload, payload.note)
-      if (result?.constraints) return (current.constraints = result.constraints)
-      form.value = null
-      toast.success(result.message)
-      return
-    }
-    const body = { ...payload }
-    if (
-      current.mode === 'create' &&
-      sync.value?.google?.connected &&
-      !prefs.syncGoogle
-    )
-      body.syncGoogle = false
-    result =
-      current.mode === 'edit'
-        ? await updateEvent(current.event, body, confirm)
+  if (current.mode === 'propose') return sendProposal(current, payload)
+  const editing = current.mode === 'edit'
+  const body = { ...payload }
+  if (!editing && sync.value?.google?.connected && !prefs.syncGoogle)
+    body.syncGoogle = false
+  current.typed = JSON.parse(JSON.stringify(eventFormRef.value?.form || null))
+  current.confirmDiscard = false
+  form.value = null
+  const drawn = editing
+    ? drawEdit(current.event, payload)
+    : drawNew(current, payload)
+  return queue(editing ? recordName(current.event) : '', async () => {
+    try {
+      const result = editing
+        ? await updateEvent(latest(current.event), body, confirm)
         : await createEvent('Event', {
             ...body,
             requestId: current.requestId,
             confirm,
           })
-    if (result?.constraints) {
-      current.constraints = result.constraints
-      return
+      if (result?.constraints) {
+        drawn.putBack()
+        return reopenForm(current, result.constraints)
+      }
+      drawn.saved(result)
+      if (!editing && returnTo.value) return returnDone(result)
+      toast.success(
+        editing ? __('Changes saved') : __('Event saved'),
+        editing
+          ? {}
+          : {
+              action: { label: __('Open'), onClick: () => select(result) },
+              duration: 6000,
+            },
+      )
+    } catch (error) {
+      drawn.putBack()
+      reopenForm(current, unreachable(error))
     }
-    form.value = null
-    invalidate()
-    await load({ quiet: true })
-    if (current.mode === 'create' && returnTo.value) return returnDone(result)
-    anchorRect.value = null
-    setState({ event: eventKey(result) })
-    toast.success(
-      current.mode === 'edit' ? __('Changes saved') : __('Event saved'),
-    )
+  })
+}
+// The edited event shows its new title, time and colour at once, greyed until saved.
+function drawEdit(event, payload) {
+  const key = eventKey(event)
+  const shown = events.value.find((row) => eventKey(row) === key) || event
+  const fields = ['title', 'start', 'end', 'allDay', 'location']
+  if ('color' in payload) fields.push('color')
+  const before = Object.fromEntries(fields.map((name) => [name, shown[name]]))
+  touch(shown.start, payload.start)
+  patchLocal(event, {
+    ...Object.fromEntries(fields.map((name) => [name, payload[name]])),
+    pending: true,
+  })
+  return {
+    putBack: () => patchLocal(event, { ...before, pending: false }),
+    saved: (result) => {
+      if (eventKey(result) === key)
+        patchLocal(event, { version: result.version, pending: false })
+      else {
+        patchLocal(event, { pending: false })
+        if (state.value.event === key) setState({ event: eventKey(result) })
+      }
+    },
+  }
+}
+// A new event is drawn where it goes, greyed until saved.
+function drawNew(current, payload) {
+  const id = `pending-${current.requestId}`
+  events.value = [
+    ...events.value,
+    {
+      id,
+      source: 'Event',
+      kind: 'event',
+      title: payload.title,
+      start: payload.start,
+      end: payload.end,
+      allDay: payload.allDay,
+      location: payload.location,
+      color: payload.color || undefined,
+      status: 'Scheduled',
+      timeZone: timeZone.value,
+      resourceIds: [],
+      draggable: false,
+      canEdit: false,
+      pending: true,
+    },
+  ]
+  touch(payload.start)
+  return {
+    putBack: () => swapPending(id, null),
+    saved: (result) => swapPending(id, result),
+  }
+}
+function reopenForm(current, constraints) {
+  if (form.value && form.value !== current)
+    return toast.error(constraints.map((row) => row.message).join(' '))
+  current.constraints = constraints
+  current.key = ++formKey
+  form.value = current
+}
+// A form opened again after a refusal takes back what was typed; the form keeps
+// its first values as the base, so an edit still sends only what changed.
+watch(eventFormRef, (view) => {
+  const typed = form.value?.typed
+  if (!view?.form || !typed) return
+  Object.assign(view.form, typed)
+  form.value.typed = null
+})
+async function sendProposal(current, payload) {
+  busy.value = true
+  try {
+    const result = await requestChange(current.event, payload, payload.note)
+    if (result?.constraints) return (current.constraints = result.constraints)
+    if (form.value === current) form.value = null
+    toast.success(result.message)
   } catch (error) {
-    current.constraints = [
-      { code: 'unavailable', message: errorText(error), severity: 'block' },
-    ]
+    current.constraints = unreachable(error)
   } finally {
     busy.value = false
   }

@@ -476,6 +476,7 @@ function barClasses(bar) {
     'is-before': bar.before,
     'is-after': bar.after,
     'is-draggable': Boolean(bar.event.draggable),
+    'is-pending': Boolean(bar.event.pending),
   }
 }
 const isResizable = (item) =>
@@ -1170,7 +1171,8 @@ defineExpose({ scrollToStart, rectOf })
     animation: none;
   }
 }
-.ag-event.is-pending {
+.ag-event.is-pending,
+.ag-bar.is-pending {
   /* Saved on this screen, on its way to the server: drawn at once, opened once it lands. */
   pointer-events: none;
   opacity: 0.72;
