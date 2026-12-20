@@ -70,21 +70,26 @@ export function readCachedHoy(scope, now = Date.now()) {
   return null
 }
 
-/** Saves the answer; this user's copies under older roles scopes are dead and go. */
-export function writeCachedHoy(scope, answer) {
+/** Saves `answer` under `prefix` + scope; this user's copies under older roles scopes are dead and go. */
+function saveForScope(prefix, scope, answer) {
   try {
-    const mine = keyOf(scope.slice(0, scope.lastIndexOf(':') + 1))
+    const key = prefix + scope
+    const mine = prefix + scope.slice(0, scope.lastIndexOf(':') + 1)
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const stored = localStorage.key(i)
-      if (stored?.startsWith(mine) && stored !== keyOf(scope))
+      if (stored?.startsWith(mine) && stored !== key)
         localStorage.removeItem(stored)
     }
-    const value = JSON.stringify({ at: Date.now(), answer })
-    if (!saveWithRoom(keyOf(scope), value))
-      localStorage.removeItem(keyOf(scope))
+    if (!saveWithRoom(key, JSON.stringify({ at: Date.now(), answer })))
+      localStorage.removeItem(key)
   } catch {
-    // Storage unavailable: the next visit waits for the read.
+    // Storage unavailable: the next visit or open waits for the read.
   }
+}
+
+/** Saves the answer for this scope. */
+export function writeCachedHoy(scope, answer) {
+  saveForScope(HOY_CACHE_PREFIX + VERSION, scope, answer)
 }
 
 // «Resumen de ayer»: the device keeps its last answer beside Hoy's copy, so the
@@ -117,19 +122,7 @@ export function readCachedSummary(scope, timeZone, now = Date.now()) {
   return null
 }
 
-/** Saves the summary; this user's copies under older roles scopes go. */
+/** Saves the summary for this scope. */
 export function writeCachedSummary(scope, answer) {
-  try {
-    const key = SUMMARY_PREFIX + scope
-    const mine = SUMMARY_PREFIX + scope.slice(0, scope.lastIndexOf(':') + 1)
-    for (let i = localStorage.length - 1; i >= 0; i--) {
-      const stored = localStorage.key(i)
-      if (stored?.startsWith(mine) && stored !== key)
-        localStorage.removeItem(stored)
-    }
-    if (!saveWithRoom(key, JSON.stringify({ at: Date.now(), answer })))
-      localStorage.removeItem(key)
-  } catch {
-    // Storage unavailable: the next open reads it.
-  }
+  saveForScope(SUMMARY_PREFIX, scope, answer)
 }

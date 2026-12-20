@@ -127,6 +127,12 @@ vi.mock('@/components/ui', async (importOriginal) =>
 
 const state2 = vi.hoisted(() => ({ call: vi.fn(), toast: vi.fn() }))
 
+// Where the handover sheet scrolls its body (jsdom lays nothing out).
+const scrolls = vi.hoisted(() => vi.fn())
+vi.mock('@/utils/scrollWithin', () => ({
+  scrollWithin: (...args) => scrolls(...args),
+}))
+
 // «Resumen de ayer» (crm.api.morning): yesterday's rows with their buttons,
 // and the owner's choice of whether it arrives each morning and at what hour.
 describe('morningSheet', () => {
@@ -408,6 +414,7 @@ describe('handoverSheet', () => {
     root?.remove()
     state2.call.mockReset()
     state2.toast.mockReset()
+    scrolls.mockReset()
     delete window.shell_scope
   })
 
@@ -491,6 +498,48 @@ describe('handoverSheet', () => {
         'Close the register before handing over.',
       )
       expect($('[data-handover-note]').value).toBe('Otra nota')
+    })
+
+    it('a refusal keeps the typed note in view, unfocused, and reads what is open again', async () => {
+      // Hoy's read of a moment ago would open the sheet with no read of its own.
+      state2.call.mockResolvedValueOnce(PREPARE)
+      await loadHoyHandover(currentScope())
+      state2.call.mockReset()
+      await mount(PREPARE, { open: false })
+      props.refused = {
+        note: 'Falta cobrar RO-00706',
+        problem: 'Close the register before handing over.',
+      }
+      props.open = true
+      await flush()
+      expect(state2.call).toHaveBeenCalledWith('crm.api.handover.prepare')
+      const note = $('[data-handover-note]')
+      expect(scrolls).toHaveBeenCalledWith(
+        note.closest('[data-kit-field]'),
+        expect.objectContaining({ block: 'nearest' }),
+      )
+      // The phone keyboard stays down.
+      expect(document.activeElement).not.toBe(note)
+    })
+
+    it('a refusal from a handover switched off since shows its off line, not the button', async () => {
+      state2.call.mockResolvedValueOnce(PREPARE)
+      await loadHoyHandover(currentScope())
+      state2.call.mockReset()
+      await mount({ ...PREPARE, enabled: false, sections: [] }, { open: false })
+      props.refused = {
+        note: 'Falta cobrar RO-00706',
+        problem: 'The shift handover is off in this shop.',
+      }
+      props.open = true
+      await flush()
+      expect($('[data-handover-off]').textContent).toContain(
+        'The shift handover is off in this shop.',
+      )
+      // Said once, by the off line, with the owner's switch under it.
+      expect($('[data-handover-problem]')).toBeNull()
+      expect($('[data-handover-give]')).toBeNull()
+      expect($('[data-handover-switch]')).toBeTruthy()
     })
 
     it('a handover on its way takes no second one', async () => {

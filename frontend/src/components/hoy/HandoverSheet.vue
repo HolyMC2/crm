@@ -8,7 +8,7 @@
     layer="entrega-turno"
     @update:open="(value) => !value && emit('close')"
   >
-    <div class="space-y-5 pb-2" data-handover-sheet>
+    <div ref="body" class="space-y-5 pb-2" data-handover-sheet>
       <!-- With the button pinned, a refusal shows beside it instead. -->
       <p
         v-if="problem && !state?.enabled"
@@ -130,11 +130,12 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { Button, call } from 'frappe-ui'
 import { BottomSheet, Field } from '@/components/ui'
 import AjustesSwitch from '@/components/ajustes/AjustesSwitch.vue'
 import { errorText } from '@/utils/errorText'
+import { scrollWithin } from '@/utils/scrollWithin'
 import { currentScope } from '@/composables/muelleShell'
 import {
   HANDOVER_FRESH_MS,
@@ -159,6 +160,7 @@ const state = ref(null)
 const problem = ref('')
 const busy = ref(false)
 const note = ref('')
+const body = ref(null)
 
 const lastText = computed(() => {
   const last = props.last === undefined ? state.value?.last : props.last
@@ -197,8 +199,9 @@ watch(
   (open) => {
     if (!open) return
     problem.value = props.refused?.problem || ''
-    if (props.refused) note.value = props.refused.note
-    read()
+    if (!props.refused) return read()
+    note.value = props.refused.note
+    showRefusal()
   },
   { immediate: true },
 )
@@ -209,8 +212,27 @@ watch(
     if (!refused || !props.open) return
     problem.value = refused.problem
     if (!note.value) note.value = refused.note
+    showRefusal()
   },
 )
+
+// A refusal keeps the note a second tap sends in view, unfocused so the
+// keyboard stays down, and reads what is open again: a handover switched off
+// since shows its off line instead of refusing every tap the same way.
+async function showRefusal() {
+  const reading = read({ again: true })
+  await noteIntoView('auto')
+  await reading
+  if (state.value?.enabled === false) problem.value = ''
+  else await noteIntoView('smooth')
+}
+async function noteIntoView(behavior) {
+  await nextTick()
+  const field = body.value
+    ?.querySelector('[data-handover-note]')
+    ?.closest('[data-kit-field]')
+  if (field) scrollWithin(field, { block: 'nearest', behavior })
+}
 
 // The sheet closes at the tap: Hoy saves the handover, and a refusal opens it
 // again as typed, with the reason beside the button.

@@ -53,7 +53,9 @@ import {
   readCachedHoy,
   shopDay,
   writeCachedHoy,
+  writeCachedSummary,
 } from '@/utils/hoyCache'
+import { currentScope } from '@/composables/muelleShell'
 import { createApp, h, nextTick, ref } from 'vue'
 import HoyLlego from '@/components/hoy/HoyLlego.vue'
 import { HOY_LLEGO_METHOD, hoyLlegoView } from '@/utils/hoyLlego'
@@ -4229,6 +4231,35 @@ describe('hoyPage', () => {
       expect(calls('crm.api.handover.prepare')).toHaveLength(1)
     })
 
+    it('with yesterday’s summary on the device, however old, Hoy leaves its read to the sheet', async () => {
+      const copy = summary()
+      const then = vi
+        .spyOn(Date, 'now')
+        .mockReturnValue(Date.now() - 60 * 60 * 1000)
+      writeCachedSummary(currentScope(), copy)
+      then.mockRestore()
+      serve({
+        'crm.api.hoy.page': turnoDay(
+          { last: LAST },
+          { resumen: { available: true } },
+        ),
+        'crm.api.hoy.continuar': { continuar: CONTINUAR },
+        'crm.api.morning.summary': summary,
+        'crm.api.handover.prepare': PREPARE,
+      })
+      await mount()
+      await vi.waitFor(() =>
+        expect(calls('crm.api.handover.prepare')).toHaveLength(1),
+      )
+      await new Promise((done) => setTimeout(done, 0))
+      expect(calls('crm.api.morning.summary')).toEqual([])
+      host.querySelector('[data-testid="hoy-ver-resumen"]').click()
+      await vi.waitFor(() =>
+        expect(host.querySelector('[data-morning="ventas"]')).toBeTruthy(),
+      )
+      expect(calls('crm.api.morning.summary')).toHaveLength(1)
+    })
+
     it('«Entregar turno» closes at the tap and the tile says it at once; its answer reads nothing more', async () => {
       const given = deferred()
       serve({
@@ -4397,6 +4428,38 @@ describe('hoyPage', () => {
         notice().querySelector('[data-testid="hoy-turno-problema"]')
           .textContent,
       ).toContain('Could not mark it as seen. Try again.')
+    })
+
+    it('a refused «Enterado» keeps its reason on its notice: a newer handover comes without it', async () => {
+      let reads = 0
+      const NEWER = { ...PENDING, name: 'H-2', note: 'Cerrar caja 2' }
+      serve({
+        'crm.api.hoy.page': () =>
+          turnoDay({ pending: ++reads === 1 ? PENDING : NEWER }),
+        'crm.api.hoy.continuar': { continuar: CONTINUAR },
+        'crm.api.handover.prepare': PREPARE,
+        'crm.api.handover.acknowledge': () =>
+          Promise.reject(
+            refusal('crm.api.handover.acknowledge', 417, 'Not now.'),
+          ),
+      })
+      await mount()
+      await vi.waitFor(() => expect(notice()).toBeTruthy())
+      host.querySelector('[data-testid="hoy-turno-enterado"]').click()
+      const reason = () =>
+        notice()?.querySelector('[data-testid="hoy-turno-problema"]')
+      await vi.waitFor(() =>
+        expect(reason()?.textContent).toContain('Not now.'),
+      )
+      watcher('CRM Shift Note').refetch({
+        reason: 'change',
+        full: false,
+        names: ['H-2'],
+      })
+      await vi.waitFor(() =>
+        expect(notice().textContent).toContain('Cerrar caja 2'),
+      )
+      expect(reason()).toBeNull()
     })
 
     it('a handover that no longer exists stays off', async () => {

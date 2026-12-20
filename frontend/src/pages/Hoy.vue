@@ -1084,7 +1084,6 @@ import {
   LIVE_DOCTYPES,
   RESYNC_FRESH_MS,
   SALES_DOCTYPES,
-  SUMMARY_IDLE_MS,
   accesos,
   agendaPlan,
   continuarCards,
@@ -1398,8 +1397,9 @@ function warmSheets() {
         () => (morningMounted.value = true),
         () => {},
       )
-      const kept = readCachedSummary(scope, timeZone.value)
-      if (!kept || Date.now() - kept.at >= SUMMARY_IDLE_MS)
+      // The sheet reads behind its copy on every open: Hoy reads the summary
+      // only when the device has no copy of yesterday's (the day's first visit).
+      if (!readCachedSummary(scope, timeZone.value))
         loadHoySummary((answer) => writeCachedSummary(scope, answer)).catch(
           () => {},
         )
@@ -1434,6 +1434,11 @@ const handover = computed(() => {
   const pending = data.value?.turno?.pending
   return pending && !acknowledged.has(pending.name) ? pending : null
 })
+// A refused «Enterado» keeps its reason on its own notice: a newer one comes without it.
+watch(
+  () => data.value?.turno?.pending?.name,
+  () => (turnoProblem.value = ''),
+)
 // The handover tile's one meta line: when the last one was given.
 const lastHandoverText = computed(() => {
   const when = (giving.value || data.value?.turno?.last)?.when
