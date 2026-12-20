@@ -119,12 +119,15 @@
             >
               {{ view.amount }}
             </p>
-            <!-- A new document on its way: its amount's place until the server says it. -->
+            <!-- A new document, or lines, on their way: the amount's place (its
+                 line box, so nothing moves) until the server says it. -->
             <p
-              v-else-if="standing"
-              class="skel h-9 w-40 rounded-4"
+              v-else-if="amountComing"
+              class="text-3xl leading-tight"
               aria-hidden="true"
-            />
+            >
+              <span class="skel block w-40 rounded-4">&nbsp;</span>
+            </p>
             <StageSteps v-if="stages" :stages="stages" class="py-2" />
             <p class="flex flex-wrap gap-x-3 text-base text-ink-gray-7">
               <span v-if="view.date">{{ view.date }}</span>
@@ -340,6 +343,7 @@
         :more-fields="profile.moreFields || null"
         :field-labels="profile.fieldLabels || null"
         :subtitle="scopeTitle"
+        at-tap
         :restore="editRefusal"
         @save="editAtTap"
       />
@@ -403,7 +407,7 @@ import ItemsCards from '@/components/documentos/ItemsCards.vue'
 import ToolsSheet from '@/components/documentos/ToolsSheet.vue'
 import RecordIsland from '@/components/documentos/RecordIsland.vue'
 import RecordCopy from '@/components/shell/RecordCopy.vue'
-import { loadRecord } from '@/utils/recordPrefetch'
+import { loadRecord, recordWritten } from '@/utils/recordPrefetch'
 import { provideSalaRecord } from '@/salas/record'
 import CashGuardFields from '@/components/documentos/CashGuardFields.vue'
 import ConfirmSheet from '@/components/documentos/ConfirmSheet.vue'
@@ -432,7 +436,7 @@ import { answerLost, sendKept } from '@/documentos/escrituras'
 import { useCashConfirm } from '@/documentos/useCashConfirm'
 import { newRequestId, useTapWrites } from '@/composables/useTapWrites'
 import { useRecordWhatsapp } from '@/documentos/recordWhatsapp'
-import { makeTarget } from '@/documentos/form'
+import { makeTarget, rowsAsTyped } from '@/documentos/form'
 import { loadProfile } from '@/documentos/profiles'
 import {
   documentRoute,
@@ -851,6 +855,8 @@ async function runStep(s) {
 }
 
 function doConfirm() {
+  // A second tap on the leaving sheet: the first one is already on its way.
+  if (stepping.value) return
   return runConfirm(
     async (kind) => {
       if (kind === 'delete') {
@@ -882,6 +888,11 @@ const PENDING_WORDS = {
   save: 'Guardando…',
 }
 const pendingWord = computed(() => PENDING_WORDS[stepping.value?.act] || '')
+// The amount waits for the server: a new document, or an edit that moved the
+// lines of a record that shows one.
+const amountComing = computed(
+  () => standing.value || !!stepping.value?.waitsAmount,
+)
 const DONE_WORDS = { submit: 'Confirmado', cancel: 'Cancelado' }
 // An answer that never came: the same tap on the same record sends the same id.
 let lostAct = null
@@ -899,6 +910,14 @@ function openTarget(target) {
       ),
   }
 }
+// The record memory (utils/recordPrefetch) keeps what a write answered, so a
+// revisit paints it, not the copy from before the write; with no answer the
+// page reads, and no read from before the write is handed back.
+function remember(at, recordName, registro) {
+  if (RECORD_ROUTES.includes(at.route))
+    recordWritten(at.route, { slug: at.slug, name: recordName }, registro)
+}
+const tappedAt = () => ({ route: route.name, slug: route.params.slug })
 async function readQuietly(target) {
   try {
     return await docApi('record', target)
@@ -920,6 +939,7 @@ function asked(rec, action) {
 
 function actAtTap(action) {
   const target = { doctype: doctype.value, name: name.value }
+  const at = tappedAt()
   const key = `${target.doctype}\n${target.name}\n${action}`
   const rid = lostAct?.key === key ? lostAct.rid : newRequestId()
   lostAct = null
@@ -949,6 +969,7 @@ function actAtTap(action) {
           return actRefused({ target, action, before, label, mine, error })
         }
       }
+      remember(at, target.name, answer?.registro || null)
       if (mine()) {
         stepping.value = null
         if (answer?.registro) record.value = answer.registro
@@ -985,28 +1006,34 @@ watch(editOpen, (open) => {
 function typed(rec, changes, rows) {
   const out = { ...rec, doc: { ...rec.doc, ...changes } }
   if (!rows) return out
-  const was = new Map((rec.items?.rows || []).map((row) => [row._idx, row]))
-  out.items = {
-    ...rec.items,
-    rows: rows.map((row, i) => {
-      const old = row._idx ? was.get(row._idx) : null
-      const same = old && old.qty === row.qty && old.rate === row.rate
-      return {
+  return {
+    ...out,
+    // The total follows the lines: it waits for the server too.
+    header: { ...rec.header, amount: undefined },
+    totals: {},
+    taxes: [],
+    items: {
+      ...rec.items,
+      rows: rowsAsTyped(rows, rec.items?.rows).map((row, i) => ({
         name: `typed-${i}`,
         ...row,
-        amount: same ? old.amount : undefined,
-      }
-    }),
+      })),
+    },
   }
-  return out
 }
 function editAtTap({ values, changes, rows }) {
   const target = { doctype: doctype.value, name: name.value }
+  const at = tappedAt()
   const before = record.value
   const rid = newRequestId()
   const label = scopeTitle.value
   editRefusal.value = null
-  stepping.value = { act: 'edit', before, rid }
+  stepping.value = {
+    act: 'edit',
+    before,
+    rid,
+    waitsAmount: !!rows && !!view.value?.amount,
+  }
   record.value = typed(before, changes, rows)
   const mine = () => stepping.value?.rid === rid
   let resent = false
@@ -1036,6 +1063,7 @@ function editAtTap({ values, changes, rows }) {
             ...(!showing(target) && { action: openTarget(target) }),
           })
       }
+      remember(at, target.name, answer?.registro || null)
       if (mine()) {
         stepping.value = null
         if (answer?.registro) record.value = answer.registro
@@ -1337,6 +1365,7 @@ async function load() {
     }
     profile.value = own
     record.value = loaded
+    if (ready) remember(tappedAt(), name.value, loaded)
     loadExtras()
   } catch (e) {
     if (mine !== seq) return

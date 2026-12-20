@@ -233,10 +233,12 @@ import {
   computed,
   defineAsyncComponent,
   nextTick,
+  onBeforeUnmount,
   reactive,
   ref,
   watch,
 } from 'vue'
+import { useRouter } from 'vue-router'
 import { toast } from 'frappe-ui'
 import ChipGroup from '@/components/ui/ChipGroup.vue'
 import { chipClass } from '@/components/ui/chipClass'
@@ -417,13 +419,30 @@ function grow() {
 }
 
 const target = () => ({ doctype: props.doctype, name: props.name })
-const showing = (t) => props.doctype === t.doctype && props.name === t.name
 const me = () => shellBoot.value?.user?.full_name || ''
+// A refusal after the worker left the record names it and opens it again
+// where the tap was.
+const router = useRouter()
+let left = false
+onBeforeUnmount(() => {
+  left = true
+})
+const showing = (t) =>
+  !left && props.doctype === t.doctype && props.name === t.name
+const tappedAt = () => router?.currentRoute.value.fullPath || ''
+function refusedAway(where, e) {
+  toast.error(`${props.title || props.name}: ${errorText(e)}`, {
+    ...(where && {
+      action: { label: 'Abrir', onClick: () => router.push(where) },
+    }),
+  })
+}
 
 function send() {
   const typed = text.value
   if (!typed.trim()) return
   const t = target()
+  const where = tappedAt()
   const rid = newRequestId()
   const event = {
     id: rid,
@@ -453,7 +472,7 @@ function send() {
         if (showing(t)) setActivity(activity)
       } catch (e) {
         drop()
-        if (!showing(t)) return toast.error(errorText(e))
+        if (!showing(t)) return refusedAway(where, e)
         error.value = errorText(e)
         // The words come back to the box, before anything written since.
         text.value = text.value.trim() ? `${typed}\n${text.value}` : typed
@@ -469,6 +488,7 @@ function send() {
 function change(method, ops, key, op, args) {
   if (ops.has(key)) return
   const t = target()
+  const where = tappedAt()
   const rid = newRequestId()
   ops.set(key, op)
   chipError.value = ''
@@ -484,7 +504,7 @@ function change(method, ops, key, op, args) {
         ops.delete(key)
         setActivity(activity)
       } catch (e) {
-        if (!showing(t)) return toast.error(errorText(e))
+        if (!showing(t)) return refusedAway(where, e)
         ops.delete(key)
         chipError.value = errorText(e)
       }

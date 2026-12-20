@@ -68,6 +68,17 @@ export function rowsChanged(before, after) {
   return JSON.stringify(a) !== JSON.stringify(b)
 }
 
+/** Lines as typed while the server saves them: a line keeps its amount only while it is the line it was in `before` (by `_idx`); a changed or new line shows none until the server says it. */
+export function rowsAsTyped(rows, before) {
+  const was = new Map((before || []).map((row) => [row._idx, row]))
+  const key = (row) => JSON.stringify(rowsForSave([row]))
+  return (rows || []).map((row) => {
+    const old = row._idx ? was.get(row._idx) : null
+    if (old && key(old) === key(row)) return { ...row, amount: old.amount }
+    return { ...row, amount: undefined, amount_difference: undefined }
+  })
+}
+
 // Query keys of /nuevo that are not field prefills.
 const RESERVED = new Set([
   'origen',

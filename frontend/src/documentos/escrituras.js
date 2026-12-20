@@ -8,10 +8,10 @@ import { docApi } from './api'
 // _replayed), so nothing is made or confirmed twice.
 export const RESEND_MS = [1500, 4000]
 
-/** No answer came (offline, a server fault) or the first send is still saving (429): the same request may go again. */
+/** No answer came (offline, a gateway that gave up) or the first send is still saving (429): the same request may go again. A server error (500) rolled the write back and says why: it is a refusal. */
 export function answerLost(error) {
   const status = httpStatus(error)
-  return !status || status >= 500 || status === 429
+  return !status || [429, 502, 503, 504].includes(status)
 }
 
 /** `docApi(method, args)` sent until it answers; `onLost` hears each answer that never came. */

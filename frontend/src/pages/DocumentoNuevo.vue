@@ -87,6 +87,7 @@ import {
   missingRequired,
   prefillFromQuery,
   relabel,
+  rowsAsTyped,
   rowsChanged,
   rowsForSave,
   sourceFromQuery,
@@ -316,7 +317,8 @@ function save() {
       label: kind.value,
       title: party.value ? draft.value.title : '',
       doc,
-      rows: form.value.items ? rows.value : [],
+      // a line whose quantity or price changed waits for its amount
+      rows: form.value.items ? rowsAsTyped(rows.value, startRows.value) : [],
       submittable: draft.value?.submittable,
       who: shellBoot.value?.user?.full_name || '',
     }),
@@ -340,9 +342,7 @@ async function saveAndGo(args, routeFor) {
       return goTo(
         router,
         completeTo(back.value.to, saved.doctype, saved.name),
-        {
-          replace: true,
-        },
+        { replace: true },
       )
     router.replace(routeFor(saved.name, saved))
   } catch (e) {

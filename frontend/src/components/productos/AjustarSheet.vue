@@ -201,6 +201,8 @@ const open = defineModel('open', { type: Boolean, default: false })
 const props = defineProps({
   item: { type: String, required: true },
   itemName: { type: String, default: '' },
+  // The product's stock unit, for the ajuste's line while it saves.
+  uom: { type: String, default: '' },
   // The Producto store row: { warehouse, label, actual_qty, reserved_qty }.
   row: { type: Object, default: null },
   // A save refused after the ajuste opened: { typed, reason, note, error, rid, sentKey }.
@@ -344,6 +346,7 @@ function save() {
           qty: counted.value,
           current_qty: original.value,
           quantity_difference: difference.value,
+          stock_uom: props.uom || undefined,
         },
       ],
       submittable: true,

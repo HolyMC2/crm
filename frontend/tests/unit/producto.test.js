@@ -840,6 +840,98 @@ describe('productoRecord', () => {
       )
     })
 
+    it('«Ajustar» refused while its ajuste opened at the tap: back on the product, the sheet as typed with the reason', async () => {
+      record.item.is_stock_item = 1
+      record.item.stock_uom = 'Pieza'
+      record.inventory.stock_adjust = true
+      record.stock = {
+        readable: true,
+        hidden: 0,
+        total: 4,
+        service: false,
+        rows: [
+          {
+            warehouse: 'Centro - D',
+            label: 'Centro',
+            actual_qty: 4,
+            reserved_qty: 0,
+            projected_qty: 4,
+            ordered_qty: 0,
+            reorder_level: null,
+            state: 'ok',
+            cajones: [],
+            last_counted: null,
+            counts_pending: [],
+            can_request_count: true,
+            negative: false,
+          },
+        ],
+      }
+      let refuse
+      const refused = new Promise((resolve) => (refuse = resolve))
+      fetch.mockImplementation(async (url) => {
+        const method = String(url).split('.').pop()
+        if (method === 'save') {
+          await refused
+          const body = JSON.stringify({
+            exc_type: 'ValidationError',
+            _server_messages: JSON.stringify([
+              JSON.stringify({ message: 'El almacén está cerrado.' }),
+            ]),
+          })
+          return { ok: false, status: 417, text: async () => body }
+        }
+        const message = method === 'record' ? record : null
+        return {
+          ok: !!message,
+          status: message ? 200 : 404,
+          json: async () => ({ message }),
+        }
+      })
+      const router = await mountAt('/productos/ABIBMEX000130')
+      // the ajuste's record page paints a stand-in while it saves
+      router.addRoute({
+        path: '/inventario/:slug/:name',
+        name: 'InventarioDocumento',
+        component: { render: () => null },
+      })
+      root.querySelector('[data-producto-ajustar]').click()
+      await vi.waitFor(() =>
+        expect(document.querySelector('[data-ajustar-sheet]')).not.toBeNull(),
+      )
+      document.querySelector('[data-ajustar-mas]').click()
+      await flush()
+      document.querySelector('[data-ajustar-motivo]').click()
+      await flush()
+      ;[...document.querySelectorAll('[role="radio"]')]
+        .find((el) => el.textContent.includes('Dañado'))
+        .click()
+      await flush()
+      document.querySelector('[data-ajustar-guardar]').click()
+      await flush()
+      expect(router.currentRoute.value.path).toMatch(
+        /^\/inventario\/ajustes\/guardando-/,
+      )
+      const { documentOnTheWay } = await import('@/documentos/enCamino')
+      const [line] = documentOnTheWay(router.currentRoute.value.params.name)
+        .items.rows
+      expect(line).toMatchObject({ qty: 5, current_qty: 4, stock_uom: 'Pieza' })
+      refuse()
+      await vi.waitFor(() =>
+        expect(router.currentRoute.value.path).toBe('/productos/ABIBMEX000130'),
+      )
+      await vi.waitFor(() =>
+        expect(
+          document.querySelector('[data-ui-sheet][data-state="open"]')
+            ?.textContent,
+        ).toContain('El almacén está cerrado.'),
+      )
+      expect(document.querySelector('[data-ajustar-qty]').value).toBe('5')
+      expect(
+        document.querySelector('[data-ajustar-motivo]').textContent,
+      ).toContain('Dañado')
+    })
+
     it('«Registrar merma» sits with the actions and on the store; it writes the pieces off and says what is left', async () => {
       record.item.is_stock_item = 1
       record.stock = {

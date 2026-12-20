@@ -2109,7 +2109,7 @@ def _replay_key(method, request_id, *parts):
 
 
 def _replayed(key):
-	"""The first answer of a repeated request id; while that request still runs, «still saving» and the page asks again."""
+	"""The first answer of a repeated request id; while that request still runs, «still on its way» and the page asks again."""
 	if not key:
 		return None
 	answered = frappe.cache.get_value(key, use_local_cache=False)
@@ -2117,7 +2117,7 @@ def _replayed(key):
 		return answered
 	claim = frappe.cache.make_key(f"{key}:claim")
 	if not frappe.cache.set(claim, 1, ex=CLAIM_SEC, nx=True):
-		frappe.throw(_("Still saving. Try again in a moment."), frappe.TooManyRequestsError)
+		frappe.throw(_("Still on its way. Try again in a moment."), frappe.TooManyRequestsError)
 	frappe.db.after_rollback.add(lambda: frappe.cache.delete(claim))
 	return None
 

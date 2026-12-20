@@ -10,6 +10,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { createPinia } from 'pinia'
+import { toast } from 'frappe-ui'
+import { resetRecordMemory } from '@/utils/recordCache'
+import '@/utils/recordLoaders'
+import { resetRecordPrefetch } from '@/utils/recordPrefetch'
 
 const api = vi.hoisted(() => ({ docApi: vi.fn() }))
 const cash = vi.hoisted(() => ({ status: vi.fn(), sign: vi.fn() }))
@@ -26,7 +30,8 @@ vi.mock('@/components/correo/correo', async (importOriginal) => ({
   ...(await importOriginal()),
   hilo: async () => ({ correos: [], puede_enviar: false }),
 }))
-// The form's fields are EditForm's own; here one line is enough.
+// The form's fields are EditForm's own; here one button raises the first
+// line's quantity, as its stepper does.
 vi.mock('@/components/documentos/EditForm.vue', () => ({
   __esModule: true,
   default: defineComponent({
@@ -34,7 +39,23 @@ vi.mock('@/components/documentos/EditForm.vue', () => ({
       changes: { type: Object, default: null },
       rows: { type: Array, default: null },
     },
-    setup: () => () => h('div', { 'data-testid': 'edit-form' }),
+    emits: ['update:rows', 'update:changes'],
+    setup:
+      (props, { emit }) =>
+      () =>
+        h('div', { 'data-testid': 'edit-form' }, [
+          h('button', {
+            type: 'button',
+            'data-testid': 'edit-form-more',
+            onClick: () =>
+              emit(
+                'update:rows',
+                props.rows.map((row, i) =>
+                  i ? row : { ...row, qty: Number(row.qty) + 1 },
+                ),
+              ),
+          }),
+        ]),
   }),
 }))
 
@@ -91,6 +112,12 @@ const refused = (message) =>
     messages: [message],
   })
 const lostAnswer = () => new TypeError('Failed to fetch')
+const serverFault = (message) =>
+  Object.assign(new Error(message), {
+    exc_type: 'ValidationError',
+    status: 500,
+    messages: [message],
+  })
 
 let app, root
 afterEach(() => {
@@ -102,6 +129,8 @@ afterEach(() => {
   cash.sign.mockReset()
   vi.useRealTimers()
   vi.restoreAllMocks()
+  resetRecordMemory()
+  resetRecordPrefetch()
 })
 
 const flush = async () => {
@@ -121,7 +150,8 @@ const deferred = () => {
 const calls = (method) => api.docApi.mock.calls.filter(([m]) => m === method)
 
 async function mount(path, docApi) {
-  api.docApi.mockImplementation(docApi)
+  // docApi answers a promise, as frappe-ui's call does
+  api.docApi.mockImplementation(async (...args) => docApi(...args))
   const page = { template: '<p>page</p>' }
   const router = createRouter({
     history: createMemoryHistory('/crm'),
@@ -242,6 +272,62 @@ describe('«Confirmar» on a document', () => {
     expect(chipText()).toContain('Confirmado')
   })
 
+  it('a second tap on the leaving sheet sends nothing more', async () => {
+    const act = deferred()
+    await mount(`/inventario/entradas/${ENTRY}`, (method) =>
+      method === 'record' ? recordOf(0) : method === 'act' ? act.promise : null,
+    )
+    ;(await waitFor('[data-testid="documentos-next-step"]')).click()
+    await flush()
+    const button = await waitFor('[data-testid="documentos-confirm"]')
+    button.click()
+    button.click()
+    await flush()
+    act.resolve({ name: ENTRY, docstatus: 1, registro: recordOf(1) })
+    await flush()
+    // the writes queue one behind the other: none waits behind the first
+    expect(calls('act')).toHaveLength(1)
+    expect(sheetOpen()).toBeNull()
+    expect(chipText()).toContain('Confirmado')
+  })
+
+  it('a server error is a refusal at once: nothing goes again', async () => {
+    await mount(`/inventario/entradas/${ENTRY}`, async (method) => {
+      if (method === 'record') return recordOf(0)
+      if (method === 'act') throw serverFault('No hay existencia de Funda.')
+      return null
+    })
+    await tapConfirm()
+    await flush()
+    expect(calls('act')).toHaveLength(1)
+    expect(chipText()).toContain('Borrador')
+    expect(sheetOpen()).not.toBeNull()
+    expect(document.body.textContent).toContain('No hay existencia de Funda.')
+  })
+
+  it('a record confirmed at the tap opens again confirmed while its read runs', async () => {
+    await mount(`/inventario/entradas/${ENTRY}`, (method) =>
+      method === 'record'
+        ? recordOf(0)
+        : method === 'act'
+          ? { name: ENTRY, docstatus: 1, registro: recordOf(1) }
+          : null,
+    )
+    await tapConfirm()
+    await flush()
+    expect(chipText()).toContain('Confirmado')
+    app.unmount()
+    root.remove()
+    const read = deferred()
+    await mount(`/inventario/entradas/${ENTRY}`, (method) =>
+      method === 'record' ? read.promise : null,
+    )
+    expect(chipText()).toContain('Confirmado')
+    expect(chipText()).not.toContain('Borrador')
+    read.resolve(recordOf(1))
+    await flush()
+  })
+
   it('a cash guard that asks for a signature keeps its sheet until it is signed', async () => {
     cash.status.mockResolvedValue({
       event: 'submit',
@@ -298,6 +384,50 @@ describe('«Cancelar» on a confirmed document', () => {
     act.resolve({ name: ENTRY, docstatus: 2, registro: recordOf(2) })
     await flush()
     expect(chipText()).toContain('Cancelado')
+  })
+})
+
+describe('«Editar › Guardar» on a draft', () => {
+  it('a raised quantity shows at the tap; its amount and the total wait for the answer', async () => {
+    const save = deferred()
+    await mount(
+      `/inventario/entradas/${ENTRY}`,
+      (method) =>
+        ({
+          record: recordOf(0),
+          form: { fields: [], items: { fieldname: 'items' } },
+          save: save.promise,
+        })[method] ?? null,
+    )
+    ;(await waitFor('[data-testid="documentos-edit"]')).click()
+    await flush()
+    ;(await waitFor('[data-testid="edit-form-more"]')).click()
+    await nextTick()
+    document.querySelector('[data-testid="documentos-edit-save"]').click()
+    await flush()
+    const hero = root.querySelector('[data-testid="documentos-hero"]')
+    expect(chipText()).toContain('Guardando…')
+    expect(
+      root.querySelector('[data-testid="documentos-item-cantidad"]')
+        .textContent,
+    ).toContain('3')
+    expect(root.querySelector('[data-testid="documentos-item-monto"]')).toBe(
+      null,
+    )
+    expect(hero.textContent).not.toContain('40')
+    expect(hero.querySelector('.skel')).not.toBeNull()
+    expect(calls('save')[0][1].values).toEqual({
+      items: [{ _idx: 1, qty: 3 }],
+    })
+    const saved = recordOf(0)
+    saved.items.rows[0] = { ...saved.items.rows[0], qty: 3, amount: 60 }
+    saved.header.amount = 60
+    save.resolve({ doctype: 'Stock Entry', name: ENTRY, registro: saved })
+    await flush()
+    expect(
+      root.querySelector('[data-testid="documentos-item-monto"]').textContent,
+    ).toContain('60')
+    expect(hero.querySelector('.skel')).toBeNull()
   })
 })
 
@@ -361,6 +491,45 @@ describe('«Guardar borrador» of a new document', () => {
     expect(calls('record')).toHaveLength(0)
   })
 
+  it('a line whose quantity was raised shows no amount until the answer says it', async () => {
+    const save = deferred()
+    const draft = {
+      ...DRAFT,
+      items: {
+        fieldname: 'items',
+        rows: [{ _idx: 1, item_code: 'FUNDA', qty: 2, amount: 40 }],
+      },
+    }
+    await mount(
+      NUEVO,
+      (method) => ({ form: FORM, draft, save: save.promise })[method] ?? null,
+    )
+    ;(await waitFor('[data-testid="edit-form-more"]')).click()
+    await nextTick()
+    root.querySelector('[data-testid="documentos-create"]').click()
+    await flush()
+    expect(chipText()).toContain('Guardando…')
+    expect(
+      root.querySelector('[data-testid="documentos-item-cantidad"]')
+        .textContent,
+    ).toContain('3')
+    expect(root.querySelector('[data-testid="documentos-item-monto"]')).toBe(
+      null,
+    )
+    const saved = recordOf(0, 'MAT-STE-1')
+    saved.items.rows[0] = { ...saved.items.rows[0], qty: 3, amount: 60 }
+    save.resolve({
+      doctype: 'Stock Entry',
+      name: 'MAT-STE-1',
+      docstatus: 0,
+      registro: saved,
+    })
+    await flush()
+    expect(
+      root.querySelector('[data-testid="documentos-item-monto"]').textContent,
+    ).toContain('60')
+  })
+
   it('a refusal comes back to the form as typed with the reason', async () => {
     const save = deferred()
     const router = await mount(NUEVO, (method) =>
@@ -401,7 +570,7 @@ describe('«Guardar borrador» of a new document', () => {
   })
 })
 
-async function mountActivity(docApi, props = {}) {
+async function mountActivity(docApi, props = {}, router = null) {
   api.docApi.mockImplementation(docApi)
   root = document.createElement('div')
   document.body.appendChild(root)
@@ -415,6 +584,7 @@ async function mountActivity(docApi, props = {}) {
       }),
   })
   app.use(createPinia())
+  if (router) app.use(router)
   app.config.globalProperties.__ = (text) => text
   app.mount(root)
   await flush()
@@ -518,6 +688,41 @@ describe('Actividad at the tap', () => {
     expect(document.body.textContent).toContain(
       'Ana no puede ver este documento.',
     )
+  })
+
+  it('a comment refused after the worker left names the record and opens it again', async () => {
+    const sent = deferred()
+    const said = vi.spyOn(toast, 'error')
+    const nowhere = { render: () => null }
+    const router = createRouter({
+      history: createMemoryHistory('/crm'),
+      routes: [
+        { path: '/inventario/entradas/:name', component: nowhere },
+        { path: '/hoy', component: nowhere },
+      ],
+    })
+    router.push(`/inventario/entradas/${ENTRY}`)
+    await router.isReady()
+    await mountActivity(
+      (method) => (method === 'comment' ? sent.promise : null),
+      { title: 'Entrada a Centro' },
+      router,
+    )
+    await typeComment('Revisa la factura')
+    app.unmount()
+    app = null
+    await router.push('/hoy')
+    sent.reject(refused('No puedes comentar aquí.'))
+    await flush()
+    expect(said).toHaveBeenCalledWith(
+      'Entrada a Centro: No puedes comentar aquí.',
+      expect.objectContaining({
+        action: expect.objectContaining({ label: 'Abrir' }),
+      }),
+    )
+    said.mock.calls.at(-1)[1].action.onClick()
+    await flush()
+    expect(router.currentRoute.value.path).toBe(`/inventario/entradas/${ENTRY}`)
   })
 
   it('a tag shows at the tap and leaves again when refused', async () => {

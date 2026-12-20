@@ -1958,6 +1958,7 @@
       v-model:open="ajustarOpen"
       :item="product.name"
       :item-name="product.item_name || product.name"
+      :uom="product.stock_uom || ''"
       :row="ajustarRow"
       :restore="ajustarKept"
       @saved="adjusted"

@@ -3482,6 +3482,64 @@ describe('gastosPages', () => {
       const send = document.body.querySelector('[data-testid="approval-send"]')
       expect(send.disabled).toBe(true)
     })
+
+    it('«Editar › Guardar» on a draft saves the bill, then reads it again', async () => {
+      answers.invoice = {
+        document: bill({ docstatus: 0, paid: 0, outstanding_amount: 0 }),
+        schedule: [],
+        orders: [],
+        payments: [],
+        assignments: [],
+        actions: [{ key: 'submit', allowed: true }],
+      }
+      answers.record = {
+        doctype: 'Purchase Invoice',
+        name: 'PI-1',
+        header: { docstatus: 0 },
+        items: { rows: [] },
+        actions: { edit: { allowed: true } },
+        doc: { name: 'PI-1', docstatus: 0, bill_no: 'F-77' },
+        modified: '2026-10-06 10:00:00',
+      }
+      answers.form = {
+        fields: [{ fieldname: 'bill_no', fieldtype: 'Data', label: 'Folio' }],
+        items: null,
+      }
+      answers.save = { doctype: 'Purchase Invoice', name: 'PI-1' }
+      await mountAt('/gastos/factura/PI-1')
+      // the record kit reads the record once the page painted
+      const edit = await vi.waitFor(() => {
+        const button = root.querySelector('[data-step="edit"]')
+        if (!button) throw new Error('no «Editar» yet')
+        return button
+      })
+      edit.click()
+      const field = await vi.waitFor(() => {
+        const input = document.body.querySelector('#doc-f-bill_no')
+        if (!input) throw new Error('no form yet')
+        return input
+      })
+      field.value = 'F-78'
+      field.dispatchEvent(new Event('input'))
+      await flush()
+      const reads = calls.filter(([m]) => m === 'record').length
+      document.body
+        .querySelector('[data-testid="documentos-edit-save"]')
+        .click()
+      await flush()
+      const saved = calls.filter(([m]) => m === 'save')
+      expect(saved).toHaveLength(1)
+      expect(saved[0][1]).toMatchObject({
+        doctype: 'Purchase Invoice',
+        name: 'PI-1',
+        modified: '2026-10-06 10:00:00',
+      })
+      expect(JSON.parse(saved[0][1].values)).toEqual({ bill_no: 'F-78' })
+      expect(calls.filter(([m]) => m === 'record').length).toBeGreaterThan(
+        reads,
+      )
+      expect(toast.success).toHaveBeenCalledWith('Draft saved')
+    })
   })
 
   describe('background registrations', () => {
