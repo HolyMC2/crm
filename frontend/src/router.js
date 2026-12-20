@@ -1225,6 +1225,16 @@ const routes = [
       ownPhoneHeader: true,
     },
   },
+  {
+    path: '/manufactura/piso',
+    name: 'ManufacturaPiso',
+    component: () => import('@/pages/ManufacturaPiso.vue'),
+    meta: {
+      app: 'inventario',
+      title: 'Piso de producción',
+      ownPhoneHeader: true,
+    },
+  },
   ...documentosRoutes('/inventario/:slug', 'InventarioLista', 'inventario'),
   // Inmobiliaria (INMO-SH): the real-estate app's homes, queues, board and
   // records. The pages draw what inmobiliaria.api.shell answers.
