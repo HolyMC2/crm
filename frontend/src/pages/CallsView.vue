@@ -15,10 +15,13 @@
         :label="__('Llamadas')"
       />
       <div ref="list" class="scb min-h-0 flex-1 overflow-y-auto pb-24">
+        <!-- the board is never the scroll anchor: when its read adds a line,
+             a scrolled list keeps the call it shows in place -->
         <CallsBoard
           v-model:days="days"
           v-model:focus="focus"
           class="px-4 pb-4 pt-1"
+          style="overflow-anchor: none"
           :board="board"
           :error="boardError"
           :can-set-up="canSetUp"
