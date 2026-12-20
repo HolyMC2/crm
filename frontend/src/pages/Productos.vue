@@ -1013,6 +1013,7 @@
       :store="store"
       :task="countDialog.task"
       :suggested-name="countName"
+      :send="sendCount"
       @sent="countSent"
     />
   </ModuleLayout>
@@ -1059,6 +1060,7 @@ import { registerPageShortcuts } from '@/composables/shellKeyboard'
 import { hoyLive } from '@/composables/useHoy'
 import { createListCache } from '@/utils/listCache'
 import { useLiveWatch } from '@/vendor/muelle-shell/live-sync/vue'
+import { sendUntilAnswered, useTapWrites } from '@/composables/useTapWrites'
 import {
   DAY_CHOICES,
   SELECTION_URL_MAX,
@@ -1088,6 +1090,7 @@ import {
   loadProductosBoot,
   money,
   normalizeView,
+  outcomeUnknown,
   problemOf,
   productRoute,
   productosApi,
@@ -1770,34 +1773,105 @@ const countName = computed(() =>
     .join(' · ')
     .slice(0, 140),
 )
-async function countSent(result) {
-  if (result.kind === 'reassign') {
-    notice.value = __('Count reassigned to {0}.', [result.assigned_to_name])
-  } else if (result.kind === 'count' && result.label) {
-    const next = new Set(selected.value)
-    for (const item of result.done || [])
-      next.delete(`${item}|${result.warehouse}`)
-    selected.value = next
-    saveSelection()
-    notice.value = __('List «{0}» asked of {1}.', [
-      result.label,
-      result.assigned_to_name,
-    ])
-  } else {
-    const done = result.kind === 'ask' ? result.items : result.done
-    const next = new Set(selected.value)
-    for (const item of done || []) next.delete(`${item}|${result.warehouse}`)
-    selected.value = next
-    saveSelection()
-    notice.value =
-      result.kind === 'ask'
-        ? __('Asked of {0}.', [result.assigned.join(', ')])
-        : __('Count of {0} product(s) asked of {1}.', [
-            (done || []).length,
-            result.assigned_to_name,
-          ])
+// «Pedir conteo a…» answers at the tap: the dialog closes with «Pedido a …»
+// and the products asked leave the selection. The call waits in one ordered
+// queue; its answer says on each row who was asked (`requested`), and one
+// quiet read of the counts follows a run of requests, never the list. A
+// refusal puts the selection back and opens the dialog again as typed.
+const taps = useTapWrites({
+  settle: () => Promise.all([loadCounts(), loadSummary()]),
+})
+// A lost answer goes again as the same request (Doco answers what it did).
+const RESEND_MS = [1000, 3000]
+// The live watch runs at most every 15 s: a count task announced while a
+// request is saving, or this soon after, is that request's echo.
+const OWN_ECHO_MS = 17000
+let counting = 0
+let lastCount = 0
+function sendCount(asked) {
+  const keys =
+    asked.kind === 'reassign'
+      ? []
+      : asked.args.items
+          .map((item) => `${item}|${asked.args.warehouse}`)
+          .filter((key) => selected.value.has(key))
+  dropSelected(keys)
+  notice.value = asked.said
+  counting++
+  return taps
+    .run(async () => {
+      const answer = await sendUntilAnswered(
+        () => productosApi(asked.method, asked.args),
+        { lost: outcomeUnknown, waits: RESEND_MS },
+      )
+      countPatched(asked, answer)
+      return answer
+    })
+    .catch((error) => {
+      addSelected(keys)
+      if (notice.value === asked.said) notice.value = ''
+      throw error
+    })
+    .finally(() => {
+      counting--
+      lastCount = Date.now()
+    })
+}
+// The rows the answer names say who was asked; an answer without them (an
+// older server) leaves the list to the read after the run.
+function countPatched(asked, answer) {
+  if (asked.kind === 'reassign') {
+    const name = answer.assigned_to_name
+    for (const row of rows.value) {
+      if (row.kind === 'task' && row.task === asked.args.task)
+        Object.assign(row, {
+          assigned_to: asked.args.assignee,
+          assigned_to_name: name,
+        })
+      for (const pending of row.requested || [])
+        if (pending.task === asked.args.task)
+          Object.assign(pending, {
+            assigned_to: asked.args.assignee,
+            assigned_to_name: name,
+          })
+    }
+    return
   }
-  await refreshAll({ fresh: true })
+  if (asked.kind !== 'count') return
+  if (!answer.requested) {
+    load({ quiet: true })
+    return
+  }
+  for (const row of rows.value)
+    if (
+      row.warehouse === answer.warehouse &&
+      answer.requested[row.name]?.length
+    )
+      row.requested = answer.requested[row.name]
+}
+// What the answer adds to «Pedido a …», and the products it could not ask
+// back in the selection.
+function countSent(result) {
+  notice.value = [result.text, ...(result.lines || [])].join(' ')
+  addSelected(
+    (result.skipped || []).map(
+      (row) => `${row.item}|${result.warehouse || ''}`,
+    ),
+  )
+}
+function dropSelected(keys) {
+  if (!keys.length) return
+  const next = new Set(selected.value)
+  for (const key of keys) next.delete(key)
+  selected.value = next
+  saveSelection()
+}
+function addSelected(keys) {
+  const next = new Set(selected.value)
+  for (const key of keys) if (next.size < 100) next.add(key)
+  if (next.size === selected.value.size) return
+  selected.value = next
+  saveSelection()
 }
 /** Leaving for the record or Escáner: remember the row, scroll and selection. */
 function leaveFor(row) {
@@ -2175,6 +2249,9 @@ watch(
   ],
   (now, before) => {
     if (route.name !== 'Productos' || !boot.value?.enabled) return
+    // Another part of the URL changed (the selection, the focused row): the
+    // list stays as it is.
+    if (before && now.every((value, i) => value === before[i])) return
     if (typeof route.query.q !== 'string' && search.value) search.value = ''
     paintCached()
     load()
@@ -2221,7 +2298,15 @@ const socket = getCurrentInstance()?.appContext.config.globalProperties.$socket
 useLiveWatch(
   hoyLive(socket),
   LIVE_DOCTYPES,
-  () => (inventory.value && boot.value?.enabled ? refreshAll() : null),
+  (batch) => {
+    // The echo of this page's own count request: its answer patched the rows.
+    if (
+      (!batch || ['change', 'reconcile'].includes(batch.reason)) &&
+      (counting || Date.now() - lastCount < OWN_ECHO_MS)
+    )
+      return true
+    return inventory.value && boot.value?.enabled ? refreshAll() : null
+  },
   { minIntervalMs: 15000 },
 )
 useLiveWatch(

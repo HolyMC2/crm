@@ -177,6 +177,7 @@
       </p>
       <p
         v-if="error"
+        ref="errorEl"
         role="alert"
         class="space-y-1 text-sm text-ink-red-7"
         data-merma-error
@@ -205,6 +206,7 @@ import { computed, ref, watch } from 'vue'
 import { Button, FormControl } from 'frappe-ui'
 import { BottomSheet, ChipGroup, ListRow } from '@/components/ui'
 import RadioDot from '@/components/documentos/RadioDot.vue'
+import { scrollWithin } from '@/utils/scrollWithin'
 import {
   outcomeUnknown,
   problemOf,
@@ -238,10 +240,15 @@ const props = defineProps({
   units: { type: Object, default: null },
   serial: { type: Boolean, default: false },
   lots: { type: Boolean, default: false },
+  // The page's write (args): with it the sheet closes at the tap and the page
+  // shows the store's stock leaving, «registrando», until Doco answers; a
+  // refusal opens the sheet again as typed, with the reason. Without it the
+  // sheet waits for Doco.
+  send: { type: Function, default: null },
 })
-// saved (Doco's answer: { entry, confirmed, qty, uom, store, left }): the
-// page says it and reloads. refresh: a refusal; the page reloads the record
-// so the sheet shows what is there now.
+// saved (Doco's answer: { entry, confirmed, qty, uom, store, left }, and the store's
+// parts of the record with `send`): the page says it. refresh: a refusal; the
+// page reads the record again so the sheet shows what is there now.
 const emit = defineEmits(['saved', 'refresh'])
 
 const qtyId = `merma-qty-${Math.random().toString(36).slice(2, 8)}`
@@ -254,10 +261,13 @@ const note = ref('')
 const saving = ref(false)
 const error = ref('')
 const errorTitle = ref('')
+const errorEl = ref(null)
 // The request id stays while the same merma is sent again after an unknown
 // outcome, so Doco answers with what it already did instead of doing it twice.
 let rid = null
 let sentKey = ''
+// Opened again by a refusal: what was typed and the reason stay.
+let reopening = false
 
 const stores = computed(() => mermaStores(props.rows))
 const storeOptions = computed(() =>
@@ -348,7 +358,9 @@ function start() {
 watch(
   open,
   (now) => {
-    if (now) start()
+    if (!now) return
+    if (reopening) reopening = false
+    else start()
   },
   { immediate: true },
 )
@@ -395,28 +407,59 @@ async function save() {
   const key = JSON.stringify(payload)
   if (!rid || key !== sentKey) rid = requestId()
   sentKey = key
-  saving.value = true
   error.value = ''
   errorTitle.value = ''
+  const args = mermaPayload({ ...payload, requestId: rid })
+  if (props.send) return saveAtTap(args)
+  saving.value = true
   try {
-    const result = await productosApi(
-      MERMA_METHOD,
-      mermaPayload({ ...payload, requestId: rid }),
-    )
+    const result = await productosApi(MERMA_METHOD, args)
     rid = null
     open.value = false
     emit('saved', result)
   } catch (failure) {
-    // Doco's words (more than there is, a serial that left), under «No
-    // sabemos si se guardó» when the answer never came; what was typed stays.
-    const said = problemOf(failure)
-    const unknown = outcomeUnknown(failure)
-    error.value = said.detail
-    errorTitle.value = unknown ? said.title : ''
-    if (!unknown) rid = null
+    said(failure)
     emit('refresh')
   } finally {
     saving.value = false
   }
+}
+
+// The sheet closes at the tap; the page shows the stock leaving and queues
+// the call. A refusal brings the sheet back as it was typed (nothing clears
+// it while closed), with Doco's reason.
+async function saveAtTap(args) {
+  const item = props.item
+  open.value = false
+  try {
+    const result = await props.send(args)
+    if (rid === args.request_id) rid = null
+    if (result) emit('saved', result)
+  } catch (failure) {
+    // Another product opened meanwhile, or the sheet again: the page said it.
+    if (props.item !== item || open.value) return
+    said(failure)
+    reopening = true
+    open.value = true
+    emit('refresh')
+    // Its reason in sight above the button, even on a small phone.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(
+        () =>
+          errorEl.value &&
+          scrollWithin(errorEl.value, { block: 'nearest', behavior: 'auto' }),
+      ),
+    )
+  }
+}
+
+// Doco's words (more than there is, a serial that left), under «No sabemos
+// si se guardó» when the answer never came; a lost answer keeps its request id.
+function said(failure) {
+  const problem = problemOf(failure)
+  const unknown = outcomeUnknown(failure)
+  error.value = problem.detail
+  errorTitle.value = unknown ? problem.title : ''
+  if (!unknown) rid = null
 }
 </script>

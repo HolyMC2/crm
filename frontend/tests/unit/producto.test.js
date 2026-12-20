@@ -2531,6 +2531,328 @@ describe('productoRecord', () => {
     })
   })
 
+  // «Registrar merma», «Usar en la tienda» and «Pedir conteo» answer at the
+  // tap: the sheet or dialog closes, the store shows what will be left
+  // («Registrando…») or the notice who was asked, and the answer patches the
+  // record; a refusal puts the store back and opens the sheet or dialog again.
+  describe('existencia al toque', () => {
+    const W = 'Centro - D'
+    const storeRow = (qty, extra = {}) => ({
+      warehouse: W,
+      label: 'Centro',
+      actual_qty: qty,
+      reserved_qty: 0,
+      projected_qty: qty,
+      ordered_qty: 0,
+      reorder_level: null,
+      state: 'sin_minimo',
+      cajones: [],
+      last_counted: null,
+      counts_pending: [],
+      can_request_count: true,
+      negative: false,
+      ...extra,
+    })
+    const stockOf = (qty, extra) => ({
+      readable: true,
+      hidden: 0,
+      total: qty,
+      service: false,
+      rows: [storeRow(qty, extra)],
+    })
+    const MERMA = {
+      key: 'merma',
+      label: 'Registrar merma',
+      enabled: true,
+      reason: null,
+      mode: 'confirm',
+      reasons: [{ key: 'danado', label: 'Dañado' }],
+    }
+    const EQUIPO = {
+      key: 'equipo',
+      label: 'Usar en la tienda',
+      enabled: true,
+      reason: null,
+      people: [],
+    }
+    const COUNT = { key: 'count', label: 'Pedir conteo', enabled: true }
+    const moved = {
+      id: 'sle-1',
+      warehouse: W,
+      store: 'Centro',
+      kind: 'salida',
+      verb: 'Merma',
+      qty: -1,
+      uom: 'Nos',
+      balance: 3,
+      date: '2026-10-14',
+      time: '09:00',
+      by: 'Ana',
+      voucher: { doctype: 'Stock Entry', name: 'MAT-STE-0009', readable: true },
+    }
+    beforeEach(() => {
+      record.item.is_stock_item = 1
+      record.stock = stockOf(4)
+      record.actions.push(MERMA, EQUIPO, COUNT)
+    })
+    const sheetOpen = (name) =>
+      document.querySelector(
+        `[data-ui-sheet][data-state="open"] [data-${name}-sheet]`,
+      )
+    const store = () =>
+      root
+        .querySelector('#existencias ul > li')
+        .textContent.replace(/\s+/g, ' ')
+    const hero = () =>
+      root
+        .querySelector('a[href="#existencias"]')
+        .textContent.replace(/\s+/g, ' ')
+    const registering = () => root.querySelector('[data-registrando]')
+    async function mermaOf(qty = 1) {
+      root.querySelector('[data-producto-merma]').click()
+      await vi.waitFor(() => expect(sheetOpen('merma')).not.toBeNull())
+      for (let n = 1; n < qty; n++)
+        document.querySelector('[data-merma-mas]').click()
+      await nextTick()
+      document.querySelector('[data-merma-guardar]').click()
+      await nextTick()
+    }
+    const mermaAnswer = (left) => ({
+      item: 'ABIBMEX000130',
+      entry: 'MAT-STE-0009',
+      confirmed: true,
+      qty: 4 - left,
+      uom: 'Nos',
+      warehouse: W,
+      store: 'Centro',
+      left,
+      stock: stockOf(left),
+      ledger: { readable: true, rows: [{ ...moved, qty: left - 4 }] },
+      actions: record.actions,
+    })
+
+    it('«Registrar merma» closes at the tap with what will be left, «Registering…» until the answer patches the store; no record read', async () => {
+      const { toast } = await import('frappe-ui')
+      toast.success.mockClear()
+      const answer = deferred()
+      const calls = serveAll({ register: () => answer.promise })
+      const router = await mountAt('/productos/ABIBMEX000130')
+      router.addRoute({
+        path: '/inventario/entradas/:name',
+        name: 'Entrada',
+        component: { render: () => null },
+      })
+      const reads = recordReads(calls)
+      await mermaOf(2)
+      // At the tap: the sheet leaves; the store and the hero read 2.
+      expect(sheetOpen('merma')).toBeNull()
+      expect(store()).toContain('2 pza')
+      expect(registering().textContent).toBe('Registering…')
+      expect(
+        saving(root.querySelector('a[href="#existencias"]')),
+      ).not.toBeNull()
+      expect(hero()).toContain('2')
+      const [, sent] = calls.find(([method]) => method === 'register')
+      expect(sent).toMatchObject({ warehouse: W, qty: 2, reason: 'danado' })
+      answer.resolve(mermaAnswer(2))
+      await flush()
+      expect(registering()).toBeNull()
+      expect(saving()).toBeNull()
+      expect(store()).toContain('2 pza')
+      expect(root.querySelector('#movimientos').textContent).toContain('Merma')
+      expect(toast.success).toHaveBeenCalledWith('Merma registrada')
+      const said = root.querySelector('[role="status"]')
+      expect(said.textContent).toContain(
+        'Merma registrada: 2 pzas menos en Centro.',
+      )
+      expect(said.querySelector('a').getAttribute('href')).toBe(
+        '/crm/inventario/entradas/MAT-STE-0009',
+      )
+      expect(recordReads(calls)).toBe(reads)
+    })
+
+    it('a refused merma puts the pieces back and opens the sheet again as typed, with the reason', async () => {
+      const answer = deferred()
+      serveAll({ register: () => answer.promise })
+      await mountAt('/productos/ABIBMEX000130')
+      await mermaOf(3)
+      expect(store()).toContain('1 pza')
+      answer.resolve(
+        refused('ValidationError', 'En Centro hay 2: no puedes dar de baja 3.'),
+      )
+      await flush()
+      await vi.waitFor(() => expect(sheetOpen('merma')).not.toBeNull())
+      expect(store()).toContain('4 pza')
+      expect(registering()).toBeNull()
+      expect(document.querySelector('[data-merma-qty]').value).toBe('3')
+      expect(
+        document.querySelector('[data-merma-error]').textContent,
+      ).toContain('En Centro hay 2: no puedes dar de baja 3.')
+    })
+
+    it('«Usar en la tienda» closes at the tap and the answer patches the store', async () => {
+      const { toast } = await import('frappe-ui')
+      toast.success.mockClear()
+      const answer = deferred()
+      const calls = serveAll({ register: () => answer.promise })
+      await mountAt('/productos/ABIBMEX000130')
+      const reads = recordReads(calls)
+      root.querySelector('[data-action="equipo"]').click()
+      await vi.waitFor(() => expect(sheetOpen('equipo')).not.toBeNull())
+      document.querySelector('[data-equipo-guardar]').click()
+      await nextTick()
+      expect(sheetOpen('equipo')).toBeNull()
+      expect(store()).toContain('3 pza')
+      expect(registering()).not.toBeNull()
+      answer.resolve({
+        item: 'ABIBMEX000130',
+        qty: 1,
+        uom: 'Nos',
+        warehouse: W,
+        store: 'Centro',
+        left: 3,
+        custodian: null,
+        assets: [{ asset: 'ACC-ASS-0001', serial: null }],
+        stock: stockOf(3),
+        ledger: { readable: true, rows: [] },
+        actions: record.actions,
+      })
+      await flush()
+      expect(registering()).toBeNull()
+      expect(store()).toContain('3 pza')
+      expect(toast.success).toHaveBeenCalledWith('Ya es equipo de la tienda')
+      expect(recordReads(calls)).toBe(reads)
+    })
+
+    async function askCount() {
+      root.querySelector('[data-action="count"]').click()
+      await flush()
+      const label = [...document.querySelectorAll('label')].find(
+        (l) => l.textContent.trim() === 'Who counts',
+      )
+      const trigger = document.getElementById(label.getAttribute('for'))
+      trigger.dispatchEvent(
+        new PointerEvent('pointerdown', {
+          bubbles: true,
+          button: 0,
+          pointerType: 'mouse',
+        }),
+      )
+      trigger.click()
+      await flush()
+      const option = [...document.querySelectorAll('[role="option"]')].find(
+        (o) => o.textContent.includes('Teresa'),
+      )
+      option.dispatchEvent(
+        new PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse' }),
+      )
+      option.click()
+      await flush()
+      const note = document.querySelector('[role="dialog"] textarea')
+      note.value = 'Revisa la vitrina'
+      note.dispatchEvent(new Event('input', { bubbles: true }))
+      await nextTick()
+      ;[...document.querySelectorAll('[role="dialog"] button')]
+        .find((b) => b.textContent.trim() === 'Ask for the count')
+        .click()
+      await nextTick()
+    }
+    const options = (args) => ({
+      mode: 'assign',
+      warehouse: args.warehouse,
+      items: args.items,
+      workers: [{ user: 'teresa@x.test', full_name: 'Teresa', conflicts: [] }],
+      excluded: [],
+      today: '2026-10-14',
+      max_date: '2026-11-13',
+    })
+
+    it('«Pedir conteo» closes at the tap with «Asked of …»; the answer says it on the store, with one read of who can count and none of the record', async () => {
+      const answer = deferred()
+      const calls = serveAll({
+        count_options: options,
+        request_counts: () => answer.promise,
+      })
+      await mountAt('/productos/ABIBMEX000130')
+      const reads = recordReads(calls)
+      await askCount()
+      expect(calls.filter(([m]) => m === 'count_options')).toHaveLength(1)
+      expect(document.querySelector('[role="dialog"]')?.dataset.state).not.toBe(
+        'open',
+      )
+      expect(root.querySelector('[role="status"]').textContent).toContain(
+        'Asked of Teresa.',
+      )
+      const [, sent] = calls.find(([m]) => m === 'request_counts')
+      expect(sent).toMatchObject({
+        warehouse: W,
+        items: ['ABIBMEX000130'],
+        assignee: 'teresa@x.test',
+        note: 'Revisa la vitrina',
+      })
+      answer.resolve({
+        tasks: ['CC-1'],
+        done: ['ABIBMEX000130'],
+        skipped: [],
+        warehouse: W,
+        assigned_to: 'teresa@x.test',
+        assigned_to_name: 'Teresa',
+        date: '2026-10-14',
+        requested: {
+          ABIBMEX000130: [
+            {
+              task: 'CC-1',
+              assigned_to: 'teresa@x.test',
+              assigned_to_name: 'Teresa',
+              assigned_date: '2026-10-14',
+            },
+          ],
+        },
+      })
+      await flush()
+      expect(store()).toContain('Count asked of Teresa · 2026-10-14')
+      expect(root.querySelector('[role="status"]').textContent).toContain(
+        'Asked of Teresa.',
+      )
+      expect(recordReads(calls)).toBe(reads)
+    })
+
+    it('a refused count opens the dialog again with the person and the note as typed, and the reason', async () => {
+      const answer = deferred()
+      const calls = serveAll({
+        count_options: options,
+        request_counts: () => answer.promise,
+      })
+      await mountAt('/productos/ABIBMEX000130')
+      await askCount()
+      expect(root.querySelector('[role="status"]').textContent).toContain(
+        'Asked of Teresa.',
+      )
+      answer.resolve(
+        refused(
+          'ValidationError',
+          'Ninguno de esos artículos se puede contar: ya no existen o no los puedes ver.',
+        ),
+      )
+      await flush()
+      const dialog = await vi.waitFor(() => {
+        const open = document.querySelector(
+          '[role="dialog"][data-state="open"]',
+        )
+        expect(open).not.toBeNull()
+        return open
+      })
+      expect(dialog.textContent).toContain(
+        'Ninguno de esos artículos se puede contar',
+      )
+      expect(dialog.textContent).toContain('Teresa')
+      expect(dialog.querySelector('textarea').value).toBe('Revisa la vitrina')
+      expect(root.textContent).not.toContain('Asked of Teresa.')
+      // Who can count is not read again.
+      expect(calls.filter(([m]) => m === 'count_options')).toHaveLength(1)
+    })
+  })
+
   describe('Dónde está', () => {
     const words = (el) => el?.textContent.replace(/\s+/g, ' ').trim()
     const bin = (n, path = ['Bodega', 'Anaquel C']) => ({
@@ -4875,8 +5197,13 @@ describe('productosPage', () => {
       new KeyboardEvent('keydown', { key, bubbles: true, ...extra }),
     )
 
+  // A test's own answers over `answers`: a value, a promise, or
+  // `{ refused: { status, data } }` as Doco refuses.
+  const replies = {}
+
   beforeEach(() => {
     calls.length = 0
+    for (const key of Object.keys(replies)) delete replies[key]
     productosBoot.value = null
     sessionStorage.clear()
     window.__ = globalThis.__
@@ -4886,11 +5213,19 @@ describe('productosPage', () => {
         const method = String(url).split('.').pop()
         const args = JSON.parse(init?.body || '{}')
         calls.push([method, args])
-        const answer = answers[method]
+        const answer = replies[method] || answers[method]
+        const reply = answer ? await answer(args) : null
+        if (reply?.refused)
+          return {
+            ok: false,
+            status: reply.refused.status,
+            json: async () => reply.refused.data,
+            text: async () => JSON.stringify(reply.refused.data),
+          }
         return {
           ok: Boolean(answer),
           status: answer ? 200 : 404,
-          json: async () => ({ message: answer ? answer(args) : null }),
+          json: async () => ({ message: reply }),
         }
       }),
     )
@@ -5033,20 +5368,8 @@ describe('productosPage', () => {
       expect(router.currentRoute.value.query.sel).toBeUndefined()
     })
 
-    it('«Pedir conteo a…» asks Escáner for the selected products of one store', async () => {
-      await mountAt(
-        `/productos?vista=sin-cajon&tienda=${encodeURIComponent(W)}&sel=IPN1~IPN2`,
-      )
-      const ask = [...root.querySelectorAll('button')].find(
-        (b) => b.textContent.trim() === 'Ask for a count of…',
-      )
-      ask.click()
-      await flush()
-      expect(last('count_options')).toEqual({
-        warehouse: W,
-        items: ['IPN1', 'IPN2'],
-      })
-      // «Who counts» is frappe-ui's select: open it and pick the counter.
+    // «Who counts» is frappe-ui's select: open it and pick the counter.
+    async function pickTeresa() {
       const label = [...document.querySelectorAll('label')].find(
         (l) => l.textContent.trim() === 'Who counts',
       )
@@ -5068,22 +5391,123 @@ describe('productosPage', () => {
       )
       option.click()
       await flush()
-      const send = [...document.querySelectorAll('button')].find(
-        (b) => b.textContent.trim() === 'Ask for the count',
-      )
-      send.click()
+    }
+    async function askSelected() {
+      ;[...root.querySelectorAll('button')]
+        .find((b) => b.textContent.trim() === 'Ask for a count of…')
+        .click()
       await flush()
+      await pickTeresa()
+      ;[...document.querySelectorAll('button')]
+        .find((b) => b.textContent.trim() === 'Ask for the count')
+        .click()
+      await nextTick()
+    }
+    const rowOf = (item) =>
+      root.querySelector(`[data-key="${item}|${W}"]`)?.textContent || ''
+    const openDialog = () =>
+      document.querySelector('[role="dialog"][data-state="open"]')
+
+    it('«Pedir conteo a…» closes at the tap with «Asked of …» and clears the selection; the answer says it on each row, and only the counts are read again', async () => {
+      let answer
+      replies.request_counts = (args) =>
+        new Promise((resolve) => {
+          answer = () =>
+            resolve({
+              tasks: ['CC-1'],
+              done: args.items,
+              skipped: [],
+              warehouse: args.warehouse,
+              assigned_to: args.assignee,
+              assigned_to_name: 'Teresa',
+              date: '2026-10-14',
+              requested: Object.fromEntries(
+                args.items.map((item) => [
+                  item,
+                  [
+                    {
+                      task: 'CC-1',
+                      assigned_to: args.assignee,
+                      assigned_to_name: 'Teresa',
+                      assigned_date: '2026-10-14',
+                    },
+                  ],
+                ]),
+              ),
+            })
+        })
+      const router = await mountAt(
+        `/productos?vista=sin-cajon&tienda=${encodeURIComponent(W)}&sel=IPN1~IPN2`,
+      )
+      ;[...root.querySelectorAll('button')]
+        .find((b) => b.textContent.trim() === 'Ask for a count of…')
+        .click()
+      await flush()
+      expect(last('count_options')).toEqual({
+        warehouse: W,
+        items: ['IPN1', 'IPN2'],
+      })
+      expect(called('count_options')).toHaveLength(1)
+      await pickTeresa()
+      const before = {
+        queue: called('queue').length,
+        counts: called('counts').length,
+      }
+      ;[...document.querySelectorAll('button')]
+        .find((b) => b.textContent.trim() === 'Ask for the count')
+        .click()
+      await nextTick()
+      // At the tap: the dialog leaves, the notice names Teresa, the selection is clear.
+      expect(openDialog()).toBeNull()
+      expect(root.textContent).toContain('Asked of Teresa.')
+      await flush()
+      expect(router.currentRoute.value.query.sel).toBeUndefined()
       expect(last('request_counts')).toMatchObject({
         warehouse: W,
         items: ['IPN1', 'IPN2'],
         assignee: 'teresa@x.test',
         date: '',
       })
-      expect(document.body.textContent).toContain(
-        'Count of 2 product(s) asked of Teresa',
+      answer()
+      await flush()
+      expect(rowOf('IPN1')).toContain('Count asked of Teresa · 2026-10-14')
+      expect(rowOf('IPN2')).toContain('Count asked of Teresa · 2026-10-14')
+      expect(rowOf('IPN3')).not.toContain('Count asked of')
+      // No list read; the counts once, after the run.
+      expect(called('queue')).toHaveLength(before.queue)
+      expect(called('counts')).toHaveLength(before.counts + 1)
+      expect(last('counts').fresh).toBe(0)
+    })
+
+    it('a refused «Pedir conteo a…» brings the selection back and opens the dialog again with the person and the reason', async () => {
+      replies.request_counts = async () => ({
+        refused: {
+          status: 417,
+          data: {
+            exc_type: 'ValidationError',
+            _server_messages: JSON.stringify([
+              JSON.stringify({
+                message:
+                  'Ninguno de esos artículos se puede contar: ya no existen o no los puedes ver.',
+              }),
+            ]),
+          },
+        },
+      })
+      const router = await mountAt(
+        `/productos?vista=sin-cajon&tienda=${encodeURIComponent(W)}&sel=IPN1~IPN2`,
       )
-      // Re-counted fresh, and the sent products leave the selection.
-      expect(last('counts').fresh).toBe(1)
+      await askSelected()
+      expect(root.textContent).toContain('Asked of Teresa.')
+      await flush()
+      await vi.waitFor(() => expect(openDialog()).not.toBeNull())
+      expect(openDialog().textContent).toContain(
+        'Ninguno de esos artículos se puede contar',
+      )
+      expect(openDialog().textContent).toContain('Teresa')
+      expect(router.currentRoute.value.query.sel).toBe('IPN1~IPN2')
+      expect(root.textContent).not.toContain('Asked of Teresa.')
+      expect(called('count_options')).toHaveLength(1)
     })
 
     it('a return from Escáner says what changed and re-counts', async () => {

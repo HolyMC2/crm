@@ -421,8 +421,9 @@
               <a
                 v-else
                 href="#existencias"
-                class="rounded-6 bg-surface-gray-1 px-4 py-3 ring-1 ring-outline-gray-1 hover:bg-surface-gray-2"
+                class="relative rounded-6 bg-surface-gray-1 px-4 py-3 ring-1 ring-outline-gray-1 hover:bg-surface-gray-2"
               >
+                <Guardando v-if="stockSaving" class="absolute right-3 top-3" />
                 <dt class="text-xs text-ink-gray-6">
                   {{ __('On hand', null, 'Productos') }}
                 </dt>
@@ -1153,9 +1154,17 @@
                           unitName(product.stock_uom)
                         }}</span>
                       </span>
+                      <!-- Pieces on their way out: the figure is what will
+                         be left, until Doco answers. -->
+                      <span
+                        v-if="isSaving(`existencia:${row.warehouse}`)"
+                        class="text-xs text-ink-gray-6"
+                        data-registrando
+                        >{{ __('Registering…') }}</span
+                      >
                       <!-- The store against its minimum, and the worker's own
                          watch there: words, colour only adds to them. -->
-                      <template v-if="row.minimum">
+                      <template v-else-if="row.minimum">
                         <Badge
                           v-if="row.chip"
                           :theme="row.chip.theme"
@@ -1940,6 +1949,7 @@
       v-model="countOpen"
       :groups="countGroups"
       :store="countStore"
+      :send="sendCount"
       @sent="counted"
     />
     <!-- «Ajustar existencia» (Shell D4): loaded on first open. -->
@@ -1964,6 +1974,7 @@
       :units="data.units || null"
       :serial="Boolean(product.has_serial_no)"
       :lots="Boolean(product.has_batch_no)"
+      :send="sendMerma"
       @saved="mermaSaved"
       @refresh="load({ quiet: true })"
     />
@@ -1988,6 +1999,7 @@
       :units="data.units || null"
       :serial="Boolean(product.has_serial_no)"
       :lots="Boolean(product.has_batch_no)"
+      :send="sendEquipo"
       @saved="equipoSaved"
       @refresh="load({ quiet: true })"
     />
@@ -2086,11 +2098,15 @@ const MinimoSheet = defineAsyncComponent(
 const ProductoBar = defineAsyncComponent(
   () => import('@/components/productos/ProductoBar.vue'),
 )
-import { mermaDone } from '@/components/productos/merma'
+import { MERMA_METHOD, mermaDone } from '@/components/productos/merma'
 import { mermaRows, wipRowLines } from '@/utils/piezasTaller'
 import { tallerOrderHref } from '@/utils/repairOrders'
 import { documentRoute } from '@/documentos/registry'
-import { EQUIPO_HINT, equipoDone } from '@/components/productos/equipo'
+import {
+  EQUIPO_HINT,
+  EQUIPO_METHOD,
+  equipoDone,
+} from '@/components/productos/equipo'
 import MovementRow from '@/components/inventario/MovementRow.vue'
 import ProductInsights from '@/components/productos/ProductInsights.vue'
 import Guardando from '@/components/productos/Guardando.vue'
@@ -2421,13 +2437,93 @@ function openMerma(row = null) {
   mermaMounted.value = true
   mermaOpen.value = true
 }
-async function mermaSaved(result) {
+// The merma's answer already painted the store: the page says it, with the
+// salida to open.
+function mermaSaved(result) {
   const said = mermaDone(result)
   toast.success(said.toast)
   const opens = documentLink('Stock Entry', result.entry)
   notice.value = { text: said.text, to: opens?.to, link: said.link }
-  await load()
 }
+// A merma waiting for someone to confirm it leaves the stock as it is.
+const sendMerma = (args) =>
+  sendStock(MERMA_METHOD, args, mermaAction.value?.mode === 'draft' ? 0 : 1)
+const sendEquipo = (args) => sendStock(EQUIPO_METHOD, args, 1)
+
+// «Registrar merma» and «Usar en la tienda»: the pieces leave the store at
+// the tap, «Registrando…» until Doco answers with the store's parts of the
+// record (`stock_parts`), so nothing is read again. A refusal puts them back.
+// The pieces still on their way out: another write's answer that carries the
+// stock or the minimums keeps them out.
+const taking = reactive(new Set())
+const round3 = (n) => Math.round(n * 1000) / 1000
+const takingFrom = (warehouse) =>
+  round3(
+    [...taking]
+      .filter((entry) => entry.warehouse === warehouse)
+      .reduce((sum, entry) => sum + entry.pieces, 0),
+  )
+function shiftRow(row, delta) {
+  if (!row || row.actual_qty === null || row.actual_qty === undefined) return
+  row.actual_qty = round3(row.actual_qty + delta)
+  row.projected_qty = round3((row.projected_qty || 0) + delta)
+  row.state = stockState(row.reorder_level, row.actual_qty, row.projected_qty)
+}
+function shiftStock(warehouse, delta, { reorder = true } = {}) {
+  const stock = data.value?.stock
+  if (!stock || !delta) return
+  const row = stock.rows?.find((r) => r.warehouse === warehouse)
+  shiftRow(row, delta)
+  if (row) row.negative = row.actual_qty < 0
+  if (reorder) shiftRow(storeOf(warehouse), delta)
+  stock.total = round3(
+    (stock.rows || []).reduce((sum, r) => sum + (Number(r.actual_qty) || 0), 0),
+  )
+}
+function sendStock(method, args, leaves) {
+  const wh = args.warehouse
+  const mine = {
+    warehouse: wh,
+    pieces: leaves * (args.serials?.length || Number(args.qty) || 0),
+  }
+  shiftStock(wh, -mine.pieces)
+  taking.add(mine)
+  const done = () => taking.delete(mine)
+  return write(`existencia:${wh}`, () => productosApi(method, args), {
+    echo: true,
+    apply: (answer) => {
+      done()
+      stockFrom(answer)
+    },
+    undo: () => {
+      if (done()) shiftStock(wh, mine.pieces)
+    },
+    // A lost answer is sent again with its request id; past that, the
+    // movements cannot tell this one from another, so the sheet comes back
+    // saying so over the record as Doco has it.
+    kept: () => false,
+  }).finally(done)
+}
+// The store's parts of the record from a stock write's answer; an answer
+// without them (an older server) leaves the record to one read once nothing
+// is saving.
+const STOCK_PARTS = ['stock', 'ledger', 'units', 'actions', 'reorder']
+function stockFrom(answer) {
+  if (!answer?.stock) {
+    readOwed = true
+    return
+  }
+  const record = data.value
+  for (const part of STOCK_PARTS)
+    if (answer[part] !== undefined) record[part] = answer[part]
+  for (const wh of new Set([...taking].map((entry) => entry.warehouse)))
+    shiftStock(wh, -takingFrom(wh), { reorder: Boolean(answer.reorder) })
+}
+const stockSaving = computed(() =>
+  (data.value?.stock?.rows || []).some((row) =>
+    isSaving(`existencia:${row.warehouse}`),
+  ),
+)
 
 // «Usar en la tienda»: pieces the shop keeps for its own work leave the stock
 // as its equipment (doco product_equipo), never rung up as a sale.
@@ -2438,7 +2534,7 @@ function openEquipo() {
   equipoMounted.value = true
   equipoOpen.value = true
 }
-async function equipoSaved(result) {
+function equipoSaved(result) {
   const said = equipoDone(result)
   toast.success(said.toast)
   const opens = said.asset ? documentLink('Asset', said.asset) : null
@@ -2447,7 +2543,6 @@ async function equipoSaved(result) {
     to: opens?.to,
     link: opens?.to ? said.link : '',
   }
-  await load()
 }
 
 function askCount(row) {
@@ -2793,7 +2888,11 @@ const storeRows = computed(() => {
 // Stores that hold none, expect none, keep no minimum, cajón or count:
 // folded under one line («Mínimos por tienda» lists every store in sight).
 const quietStores = computed(() =>
-  stockSeen.value ? storeRows.value.filter(quietStore) : [],
+  stockSeen.value
+    ? storeRows.value.filter(
+        (row) => quietStore(row) && !isSaving(`existencia:${row.warehouse}`),
+      )
+    : [],
 )
 const loudStores = computed(() =>
   storeRows.value.filter((row) => !quietStores.value.includes(row)),
@@ -3323,6 +3422,10 @@ function patchFrom(answer, own = []) {
     if (answer?.[part] !== undefined) record[part] = answer[part]
   for (const store of record.reorder?.stores || [])
     if (tapped.has(store.warehouse)) store.watch = tapped.get(store.warehouse)
+  // Pieces still leaving a store (a merma queued behind) stay out of it.
+  if (answer?.reorder)
+    for (const entry of taking)
+      shiftRow(storeOf(entry.warehouse), -entry.pieces)
   stamp(answer?.modified)
   if (!answer?.prices) readOwed = true
 }
@@ -3508,16 +3611,48 @@ function requested(result) {
     text: __('Asked of {0}.', [result.assigned.join(', ')]),
   }
 }
-async function counted(result) {
+// «Pedir conteo»: the dialog closes at the tap with «Pedido a …» here; the
+// answer names who was asked of this product in its store, so the store's
+// line says it without a read of the record.
+function sendCount(asked) {
+  const item = props.item
+  const wh = asked.args.warehouse
+  notice.value = { text: asked.said }
+  const shown = notice.value
+  return write(`conteo:${wh}`, () => productosApi(asked.method, asked.args), {
+    apply: (answer) => {
+      if (asked.kind !== 'count') return
+      const rows = answer.requested?.[item]
+      const row = data.value?.stock?.rows?.find((r) => r.warehouse === wh)
+      if (!rows) readOwed = true
+      else if (row)
+        row.counts_pending = rows.map((r) => ({
+          task: r.task,
+          assigned_to: r.assigned_to_name || r.assigned_to,
+          assigned_date: r.assigned_date,
+        }))
+    },
+    undo: () => {
+      if (notice.value === shown) notice.value = null
+    },
+    // A count asked of that person shows on the store's line.
+    kept: (record) =>
+      asked.kind === 'count' &&
+      Boolean(
+        record.stock?.rows
+          ?.find((r) => r.warehouse === wh)
+          ?.counts_pending?.some((p) =>
+            [asked.args.assignee, asked.name].includes(p.assigned_to),
+          ),
+      ),
+  }).then((answer) => (answer?.stock ? null : answer))
+}
+// What the answer adds to «Pedido a …» (a list kept as it was, a product that
+// could not be asked), said where the tap said it.
+function counted(result) {
   notice.value = {
-    text:
-      result.kind === 'ask'
-        ? __('Asked of {0}.', [result.assigned.join(', ')])
-        : __('Count asked of {0}. The stock changes after the review.', [
-            result.assigned_to_name,
-          ]),
+    text: [result.text, ...(result.lines || [])].join(' '),
   }
-  await load()
 }
 function purchaseRecord(row) {
   return row.doctype === 'Material Request'

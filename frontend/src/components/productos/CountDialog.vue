@@ -174,7 +174,7 @@
           :label="sendLabel"
           :loading="sending"
           :disabled="!canSend"
-          @click="send"
+          @click="submit"
         />
       </div>
     </template>
@@ -205,7 +205,13 @@ const props = defineProps({
   task: { type: Object, default: null },
   // The list name to offer for several products (the filter that found them).
   suggestedName: { type: String, default: '' },
+  // The page's write ({ kind, method, args, name, said }): with it the dialog
+  // closes at the tap, the page says `said` and queues the call; a refusal
+  // opens the dialog again as typed, with the reason. Without it the dialog
+  // waits for Doco and says the answer itself.
+  send: { type: Function, default: null },
 })
+// sent: Doco's answer with its `kind` and `text`, what the page says now.
 const emit = defineEmits(['sent'])
 const open = defineModel({ type: Boolean, default: false })
 const warehouse = ref('')
@@ -220,6 +226,8 @@ const repeat = ref('0')
 const problem = ref('')
 const sent = ref(null)
 let rid = requestId()
+// Opened again by a refusal: what was typed, the people read and the reason stay.
+let reopening = false
 
 const group = computed(() =>
   props.groups.find((g) => g.warehouse === warehouse.value),
@@ -291,21 +299,31 @@ function workerLabel(worker) {
 
 watch(open, (value) => {
   if (!value) return
+  if (reopening) {
+    reopening = false
+    return
+  }
   sent.value = null
   problem.value = ''
   listName.value = props.suggestedName || ''
   repeat.value = '0'
   rid = requestId()
   const preferred = props.task?.warehouse || props.store
-  warehouse.value = props.groups.some((g) => g.warehouse === preferred)
+  const next = props.groups.some((g) => g.warehouse === preferred)
     ? preferred
     : props.task?.warehouse ||
       (props.groups.length === 1 ? props.groups[0].warehouse : '')
-  if (warehouse.value) loadOptions()
-  else options.value = null
+  // A new store reads its people in the watch below; the same one, here.
+  if (next === warehouse.value) {
+    if (next) loadOptions()
+    else options.value = null
+  }
+  warehouse.value = next
 })
 watch(warehouse, (value, previous) => {
-  if (open.value && value && value !== previous) loadOptions()
+  if (!open.value || value === previous) return
+  if (value) loadOptions()
+  else options.value = null
 })
 
 async function loadOptions() {
@@ -333,82 +351,154 @@ async function loadOptions() {
   }
 }
 
-async function send() {
-  sending.value = true
-  problem.value = ''
-  try {
-    if (props.task) {
-      const result = await productosApi('reassign_count', {
+// The chosen person as the dialog lists them.
+function chosenName() {
+  const people =
+    options.value?.mode === 'ask'
+      ? options.value.managers || []
+      : options.value?.workers || []
+  return people.find((p) => p.user === assignee.value)?.full_name || ''
+}
+
+/** The call the dialog sends, and what the page says at the tap. */
+function request() {
+  const name = chosenName()
+  if (props.task)
+    return {
+      kind: 'reassign',
+      method: 'reassign_count',
+      name,
+      args: {
         request_id: rid,
         task: props.task.task,
         assignee: assignee.value,
-      })
-      sent.value = {
-        text: __('Count reassigned to {0}.', [result.assigned_to_name]),
-        skipped: [],
-      }
-      emit('sent', { ...result, kind: 'reassign' })
-    } else if (options.value.mode === 'ask') {
-      const result = await productosApi('ask_count', {
-        request_id: rid,
-        warehouse: warehouse.value,
-        items: items.value.map((item) => item.name),
-        assignee: assignee.value,
-        note: note.value,
-      })
-      sent.value = {
-        text: result.already
-          ? __(
-              '{0} already had a request for this store; your list was added to it.',
-              [result.assigned.join(', ')],
-            )
-          : __('Asked of {0}.', [result.assigned.join(', ')]),
-        skipped: result.skipped || [],
-      }
-      emit('sent', { ...result, kind: 'ask' })
-    } else {
-      const label = asList.value ? listName.value.trim() : ''
-      const result = await productosApi('request_counts', {
-        request_id: rid,
-        warehouse: warehouse.value,
-        items: items.value.map((item) => item.name),
-        assignee: assignee.value,
-        note: note.value,
-        date: day.value === options.value.today ? '' : day.value,
-        label,
-        repeat: label ? Number(repeat.value) : 0,
-      })
-      sent.value = {
-        text: result.label
-          ? result.existing
-            ? __(
-                '{0} already has the list «{1}» that day; it stays as it was.',
-                [result.assigned_to_name, result.label],
-              )
-            : __(
-                'List «{0}» asked of {1}: {2} product(s), in their Pendientes.',
-                [result.label, result.assigned_to_name, result.done.length],
-              )
-          : result.date === options.value.today
-            ? __('Count of {0} product(s) asked of {1} for today.', [
-                result.done.length,
-                result.assigned_to_name,
-              ])
-            : __('Count of {0} product(s) asked of {1} for {2}.', [
-                result.done.length,
-                result.assigned_to_name,
-                result.date,
-              ]),
-        skipped: result.skipped || [],
-      }
-      emit('sent', { ...result, kind: 'count' })
+      },
+      said: __('Count reassigned to {0}.', [name]),
     }
+  const products = items.value.map((item) => item.name)
+  if (options.value.mode === 'ask')
+    return {
+      kind: 'ask',
+      method: 'ask_count',
+      name,
+      args: {
+        request_id: rid,
+        warehouse: warehouse.value,
+        items: products,
+        assignee: assignee.value,
+        note: note.value,
+      },
+      said: name
+        ? __('Asked of {0}.', [name])
+        : __('Asked of the administrators.'),
+    }
+  const label = asList.value ? listName.value.trim() : ''
+  return {
+    kind: 'count',
+    method: 'request_counts',
+    name,
+    args: {
+      request_id: rid,
+      warehouse: warehouse.value,
+      items: products,
+      assignee: assignee.value,
+      note: note.value,
+      date: day.value === options.value.today ? '' : day.value,
+      label,
+      repeat: label ? Number(repeat.value) : 0,
+    },
+    said: label
+      ? __('List «{0}» asked of {1}.', [label, name])
+      : __('Asked of {0}.', [name]),
+  }
+}
+
+/** What Doco's answer says, in the words the tap used. */
+function answerText(kind, result) {
+  if (kind === 'reassign')
+    return __('Count reassigned to {0}.', [result.assigned_to_name])
+  if (kind === 'ask')
+    return result.already
+      ? __(
+          '{0} already had a request for this store; your list was added to it.',
+          [result.assigned.join(', ')],
+        )
+      : __('Asked of {0}.', [result.assigned.join(', ')])
+  if (result.label && result.existing)
+    return __('{0} already has the list «{1}» that day; it stays as it was.', [
+      result.assigned_to_name,
+      result.label,
+    ])
+  if (result.label)
+    return __('List «{0}» asked of {1}.', [
+      result.label,
+      result.assigned_to_name,
+    ])
+  return __('Asked of {0}.', [result.assigned_to_name])
+}
+
+/** Doco's answer with its `kind`, its `text` and a line per product it could not ask. */
+function answered(asked, result) {
+  const titles = new Map(items.value.map((item) => [item.name, item.title]))
+  return {
+    ...result,
+    kind: asked.kind,
+    text: answerText(asked.kind, result),
+    skipped: result.skipped || [],
+    lines: (result.skipped || []).map((row) =>
+      __('{0}: {1}', [titles.get(row.item) || row.item, row.reason]),
+    ),
+  }
+}
+
+async function submit() {
+  const asked = request()
+  problem.value = ''
+  if (props.send) return sendAtTap(asked)
+  sending.value = true
+  try {
+    const result = await productosApi(asked.method, asked.args)
+    const said = answered(asked, result)
+    sent.value = { text: said.text, skipped: said.lines }
+    emit('sent', said)
   } catch (error) {
     // The choice and the note stay; a lost answer keeps its request id.
     problem.value = problemOf(error).detail
     if (!outcomeUnknown(error)) rid = requestId()
   } finally {
     sending.value = false
+  }
+}
+
+// The dialog closes at the tap; the page says it and queues the call. A
+// refusal brings the dialog back with what was typed and Doco's reason.
+async function sendAtTap(asked) {
+  const typed = {
+    warehouse: warehouse.value,
+    assignee: assignee.value,
+    note: note.value,
+    day: day.value,
+    listName: listName.value,
+    repeat: repeat.value,
+  }
+  const scope = props.task?.task || typed.warehouse
+  open.value = false
+  try {
+    const result = await props.send(asked)
+    if (result) emit('sent', answered(asked, result))
+  } catch (error) {
+    // Another product or task opened meanwhile: the page said it already.
+    if ((props.task?.task || warehouse.value) !== scope || open.value) return
+    if (!outcomeUnknown(error)) rid = requestId()
+    reopening = true
+    warehouse.value = typed.warehouse
+    assignee.value = typed.assignee
+    note.value = typed.note
+    day.value = typed.day
+    listName.value = typed.listName
+    repeat.value = typed.repeat
+    problem.value = problemOf(error).detail
+    open.value = true
   }
 }
 </script>

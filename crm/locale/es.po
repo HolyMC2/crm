@@ -63247,3 +63247,7 @@ msgstr "No se dio de alta: {0}"
 msgctxt "Altas"
 msgid "«{0}» is still to review: {1}"
 msgstr "«{0}» sigue por revisar: {1}"
+
+#: frontend/src/components/productos/CountDialog.vue
+msgid "Asked of the administrators."
+msgstr "Pedido a los administradores."
