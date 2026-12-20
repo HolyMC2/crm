@@ -2,6 +2,12 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-20 — Record pages: leaving a Producto or Documento page within its first 200 ms no longer reads its «⋯» bundle (lane contacto-etiquetas-al-toque; not deployed)
+
+- **Why:** the record kit (`recordKit.js`) starts its «⋯» bundle read after the page paints (an idle callback, or 200 ms without one, as on Safari). A page left before then still sent `crm.api.documentos.record`, a read for a page nobody sees, and in `producto.test.js` it landed in the next case's calls, so «a product on its way … reads nothing until it is created» failed about one run in two under the full suite (it held this lane's land).
+- **Change:** the kit cancels that pending read when the page unmounts.
+- **Tests:** `recordKitTools.test.js`: a page left before its idle read, and one left within 200 ms without idle callbacks, read nothing (both fail without the change); `producto.test.js` passes 5 of 5 whole-file runs (2 of 4 before).
+
 ## 2026-12-20 — Contacto: a contact's tags change at «Guardar etiquetas», and its first tag shows (lane contacto-etiquetas-al-toque, with doco; not deployed)
 
 - **Why (Marco 2026-12-19: «are there any other action button that is slow? fix it»; acciones-lentas contactos-ventas-4):** the tag dialog stayed open with a spinner until `save_tags` answered, then `reload()` read the record, the boot, both pendiente lists, Actividad and the mail thread again (6 reads) before the chips changed. A first tag never showed at all (doco read `_user_tags` without its first entry; fixed in doco in this lane), so a worker who added one saw it vanish.

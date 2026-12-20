@@ -38,6 +38,7 @@ afterEach(() => {
   app?.unmount()
   root?.remove()
   delete globalThis.requestIdleCallback
+  delete globalThis.cancelIdleCallback
 })
 
 async function mountKit(options = {}, doctype = 'Item', name = 'IPN005415') {
@@ -67,6 +68,30 @@ async function mountKit(options = {}, doctype = 'Item', name = 'IPN005415') {
 const bundle = { doctype: 'Item', name: 'IPN005415', actions: {}, doc: {} }
 
 describe('«⋯» on a record page', () => {
+  it('a page left before its first read starts reads nothing', async () => {
+    const idle = new Map()
+    globalThis.requestIdleCallback = (fn) => {
+      idle.set(idle.size + 1, fn)
+      return idle.size
+    }
+    globalThis.cancelIdleCallback = (id) => idle.delete(id)
+    await mountKit()
+    app.unmount()
+    app = null
+    idle.forEach((fn) => fn())
+    await nextTick()
+    expect(calls).toEqual([])
+  })
+
+  it('without idle callbacks (Safari), a page left within its 200 ms reads nothing', async () => {
+    delete globalThis.requestIdleCallback
+    await mountKit()
+    app.unmount()
+    app = null
+    await new Promise((r) => setTimeout(r, 250))
+    expect(calls).toEqual([])
+  })
+
   it('loads the record again when the first try failed, then opens', async () => {
     answers.push(new Error('Tipo de documento X no encontrado'), bundle)
     const kit = await mountKit()

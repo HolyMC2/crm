@@ -5,7 +5,14 @@
 // record bundle after the page has painted (A2) and runs the same tools as
 // DocumentoRecord. One composable, two small components (head and body).
 import { errorText as sentenceOf } from '@/utils/errorText'
-import { computed, onMounted, ref, shallowRef, watch } from 'vue'
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'frappe-ui'
 import { isWide } from '@/composables/breakpoint'
@@ -330,11 +337,17 @@ export function useRecordKit(
   }
 
   // After the page painted: the bundle carries Conexiones (get_open_count), so
-  // it must never hold up the page's own first paint.
+  // it must never hold up the page's own first paint. A page left before then
+  // reads nothing.
+  let later = null
   onMounted(() => {
-    const later =
-      globalThis.requestIdleCallback || ((fn) => setTimeout(fn, 200))
-    later(() => load())
+    later = globalThis.requestIdleCallback
+      ? { id: globalThis.requestIdleCallback(() => load()), idle: true }
+      : { id: setTimeout(() => load(), 200) }
+  })
+  onBeforeUnmount(() => {
+    if (later?.idle) globalThis.cancelIdleCallback?.(later.id)
+    else if (later) clearTimeout(later.id)
   })
   watch(
     () => modified?.(),
