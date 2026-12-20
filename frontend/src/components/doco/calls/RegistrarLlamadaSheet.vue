@@ -9,7 +9,11 @@
     layer="llamada-registrar"
     @update:open="emit('update:open', $event)"
   >
-    <form class="space-y-4 pb-2" data-llamada-registrar @submit.prevent="save">
+    <form
+      class="space-y-4 pb-2 pt-0.5"
+      data-llamada-registrar
+      @submit.prevent="save"
+    >
       <div v-if="picked" class="flex items-center gap-1">
         <ListRow
           class="min-w-0 flex-1 rounded-6"

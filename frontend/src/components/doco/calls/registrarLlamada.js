@@ -4,7 +4,7 @@
 // never logs it twice. A refusal takes the row back and opens the sheet again
 // as typed, with the reason; a lost answer is settled by reading that one call.
 import { ref } from 'vue'
-import { call, toast } from 'frappe-ui'
+import { call } from 'frappe-ui'
 import { useTapWrites } from '@/composables/useTapWrites'
 import { errorText, saidNo } from '@/utils/errorText'
 
@@ -63,7 +63,7 @@ export function pendingRow(args, now = Date.now()) {
   }
 }
 
-/** The page's side: the rows logged here and the queue that saves them. `reload` is the one quiet read after a run. */
+/** The page's side: the rows logged here and the queue that saves them. `reload` is the one quiet read after a run; `onSaved` hears each call kept. */
 export function useRegistrarLlamada({ reload = null, onSaved = null } = {}) {
   const writes = useTapWrites({ settle: reload })
   // calls logged here that the list's last read did not bring yet
@@ -91,9 +91,9 @@ export function useRegistrarLlamada({ reload = null, onSaved = null } = {}) {
     }
   }
 
+  // The row is the receipt: no toast over the bar, where the next tap goes.
   function saved(row) {
     put({ ...row, pending: false })
-    toast.success(__('Llamada registrada'))
     onSaved?.(row)
   }
 

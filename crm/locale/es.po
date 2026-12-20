@@ -63086,7 +63086,7 @@ msgstr "Entrante o saliente"
 #: frontend/src/components/doco/calls/RegistrarLlamadaSheet.vue
 msgid "Cómo salió"
 msgstr "Cómo salió"
-#: frontend/src/components/doco/calls/registrarLlamada.js
+#: frontend/src/pages/CallLogs.vue
 msgid "Llamada registrada"
 msgstr "Llamada registrada"
 #: frontend/src/components/doco/calls/registrarLlamada.js

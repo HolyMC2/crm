@@ -76,7 +76,7 @@ import CallLogDetailModal from '@/components/Modals/CallLogDetailModal.vue'
 import { useRegistrarLlamada } from '@/components/doco/calls/registrarLlamada'
 import { getCallLogDetail } from '@/utils/callLog'
 import { useTelemetry } from '@framework/ui'
-import { createResource } from 'frappe-ui'
+import { createResource, toast } from 'frappe-ui'
 import { computed, defineAsyncComponent, ref, onMounted } from 'vue'
 import LucidePlus from '~icons/lucide/plus'
 
@@ -144,7 +144,11 @@ const registrarUsed = ref(false)
 const registrarOpen = ref(false)
 const registro = useRegistrarLlamada({
   reload: () => callLogs.value.reload?.(),
-  onSaved: () => capture('call_log_created'),
+  // this list shows the call only after its read: the toast says it is kept
+  onSaved: () => {
+    capture('call_log_created')
+    toast.success(__('Llamada registrada'))
+  },
 })
 function createCallLog() {
   registrarUsed.value = true

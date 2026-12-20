@@ -540,13 +540,13 @@ describe('registrarLlamada', () => {
       number: '669 111 2233',
       duration: 200,
     })
-    expect(toast.success).not.toHaveBeenCalled()
     answer()
     await flush()
     expect(host.querySelector('[data-row]').hasAttribute('data-pending')).toBe(
       false,
     )
-    expect(toast.success).toHaveBeenCalledWith('Llamada registrada')
+    // the row is the receipt: nothing covers the bar where the next tap goes
+    expect(toast.success).not.toHaveBeenCalled()
     await new Promise((r) => setTimeout(r, 5))
     expect(reads).toEqual(['list'])
   })
@@ -629,7 +629,7 @@ describe('registrarLlamada', () => {
     expect(host.querySelector('[data-row]').hasAttribute('data-pending')).toBe(
       false,
     )
-    expect(toast.success).toHaveBeenCalledWith('Llamada registrada')
+    expect(host.querySelector('[data-llamada-problema]')).toBeNull()
   })
 
   it('a lost answer the call was not kept for opens the sheet again', async () => {
