@@ -287,8 +287,10 @@ async function pickRecent(entry) {
       doctype: entry.doctype,
       name: entry.name,
     })
-    if (row?.phone && picked.value === person && !number.value.trim())
-      number.value = row.phone
+    const still =
+      picked.value?.doctype === person.doctype &&
+      picked.value?.name === person.name
+    if (row?.phone && still && !number.value.trim()) number.value = row.phone
   } catch {
     // the number stays to type
   }

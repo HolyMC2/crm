@@ -687,6 +687,36 @@ describe('registrarLlamada', () => {
     })
   })
 
+  it('a recent person brings their number with one read', async () => {
+    localStorage.setItem(
+      'muelle:llamadas-recent',
+      JSON.stringify([
+        {
+          doctype: 'CRM Deal',
+          name: 'D-1',
+          label: 'Pantalla Ana',
+          n: 1,
+          at: 1,
+        },
+      ]),
+    )
+    frappeCall.mockImplementation(async (method, args) => {
+      if (method === 'crm.api.calls.people' && args.name === 'D-1')
+        return [{ ...args, label: 'Pantalla Ana', phone: '6691112233' }]
+      return []
+    })
+    const { host } = await mount()
+    const bubble = [
+      ...host.querySelectorAll('[data-testid="recent-picks"] button'),
+    ].find((b) => b.textContent.includes('Pantalla Ana'))
+    bubble.click()
+    await flush()
+    expect(host.querySelector('[data-llamada-persona]').textContent).toContain(
+      'Trato',
+    )
+    expect(host.querySelector('[data-llamada-numero]').value).toBe('6691112233')
+  })
+
   it('reads a duration as minutes and seconds', () => {
     expect(parseDuration('3:20')).toBe(200)
     expect(parseDuration('3')).toBe(180)
