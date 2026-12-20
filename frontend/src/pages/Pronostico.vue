@@ -472,6 +472,7 @@ import {
 } from '@/components/ui'
 import { errorText, money } from '@/components/bancos/bancos'
 import { parseAmount } from '@/components/dinero/colchon'
+import { booksSaidNo } from '@/components/dinero/porExplicar'
 import {
   DIAS,
   barras,
@@ -526,11 +527,13 @@ const writes = useTapWrites({
 })
 // The horizon the next visit opens on, per company: the server's (`kept`), the
 // owner's last tap (`wanted`); one write at a time, the last tap wins. `writes`
-// counts them, so a read that began before one does not say what is kept.
+// counts them and `inflight` marks one on its way, so a read that began before
+// or during one does not say what is kept.
 const newHorizon = () => ({
   kept: null,
   wanted: null,
   queued: false,
+  inflight: false,
   writes: 0,
 })
 let horizon = newHorizon()
@@ -578,13 +581,8 @@ function shellPath(to) {
   return String(to || '').replace(/^\/crm/, '') || '/'
 }
 
-// The server said no (its sentence comes with it); without an answer it may have kept it.
-function refused(e) {
-  return (
-    typeof e?.exc_type === 'string' && e.exc_type !== 'TooManyRequestsError'
-  )
-}
-
+// `horizonWrites`: the horizon writes when the read began, null when one was on
+// its way or waiting then (the read cannot say what the server kept).
 function paint(answer, horizonWrites) {
   page.value = paginaDe(answer)
   shown.value ??= page.value.dias
@@ -593,14 +591,19 @@ function paint(answer, horizonWrites) {
   for (const w of unanswered.splice(0)) if (!w.kept(page.value)) w.say()
 }
 
-// A quiet read (after a run of answers) paints only when no write started or
-// ended since it began: that write's own run reads again.
+// A read the worker waits for (`waits`: a company's first, a horizon the page
+// lacks) shows the bar's loader; the first also a problem. The read after a run
+// of answers is silent, and paints only when no write started or ended since it
+// began: that write's own run reads again.
 let reads = 0
-async function load({ quiet = false } = {}) {
+let waited = 0
+async function load({ quiet = false, waits = !quiet } = {}) {
   const mine = ++reads
+  const seen = waits ? ++waited : 0
   const from = writes.readFrom()
-  const horizonWrites = horizon.writes
-  loading.value = true
+  const horizonWrites =
+    horizon.inflight || horizon.queued ? null : horizon.writes
+  if (seen) loading.value = true
   if (!quiet) error.value = ''
   try {
     const answer = await pronosticoApi('estado', {
@@ -610,9 +613,9 @@ async function load({ quiet = false } = {}) {
     if (mine !== reads || (quiet && !writes.isFresh(from))) return
     paint(answer, horizonWrites)
   } catch (e) {
-    if (mine === reads && !quiet) error.value = errorText(e)
+    if (!quiet && mine === reads) error.value = errorText(e)
   } finally {
-    if (mine === reads) loading.value = false
+    if (seen && seen === waited) loading.value = false
   }
 }
 
@@ -621,7 +624,7 @@ async function load({ quiet = false } = {}) {
 function pickDias(value) {
   shown.value = value
   const p = page.value
-  if (!p.cortes[value]) load({ quiet: true }) // a server that answers one horizon
+  if (!p.cortes[value]) load({ quiet: true, waits: true }) // a server that answers one horizon
   if (!p.can_edit) return
   const h = horizon
   h.wanted = value
@@ -632,6 +635,7 @@ function pickDias(value) {
     const want = h.wanted
     if (want === h.kept) return
     h.writes++
+    h.inflight = true
     try {
       await pronosticoApi('guardar', {
         company: p.company,
@@ -640,8 +644,10 @@ function pickDias(value) {
       })
       h.kept = want
     } catch (e) {
-      if (refused(e))
+      if (booksSaidNo(e))
         toast.error(`No se guardó «${want} días». ${errorText(e)}`)
+    } finally {
+      h.inflight = false
     }
   })
 }
@@ -657,7 +663,7 @@ function write(p, task, { undo, say, kept, settleMs = SETTLE_MS }) {
       } catch (e) {
         const text = errorText(e)
         const here = page.value?.company === p.company
-        if (!refused(e)) {
+        if (!booksSaidNo(e)) {
           if (here) unanswered.push({ kept, say: () => say(text) })
           return
         }

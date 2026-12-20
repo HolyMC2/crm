@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp, h, nextTick } from 'vue'
+import { createApp, h, nextTick, reactive } from 'vue'
 import {
   conMeta,
   fechasDelMes,
@@ -14,7 +14,7 @@ import Pronostico from '@/pages/Pronostico.vue'
 // composables/useTapWrites.js); the writes go without the forecast (pagina=0)
 // and one read of it follows a run of them.
 
-const state = vi.hoisted(() => ({ call: vi.fn(), query: {} }))
+const state = vi.hoisted(() => ({ call: vi.fn(), route: null }))
 vi.mock('frappe-ui', async () => ({
   call: (...args) => state.call(...args),
   toast: { success: vi.fn(), error: vi.fn() },
@@ -24,11 +24,14 @@ vi.mock('@/components/ui', async () => {
   const { h } = await import('vue')
   return {
     AppBar: {
-      props: ['title'],
+      props: ['title', 'loading'],
       setup:
         (p, { slots }) =>
         () =>
-          h('header', [h('h1', p.title), slots.actions?.()]),
+          h('header', { 'data-loading': p.loading || undefined }, [
+            h('h1', p.title),
+            slots.actions?.(),
+          ]),
     },
     BottomSheet: {
       props: ['open', 'title'],
@@ -60,7 +63,7 @@ vi.mock('vue-router', async () => {
         () =>
           h('a', attrs, slots.default?.()),
     },
-    useRoute: () => ({ query: state.query, params: {} }),
+    useRoute: () => state.route,
   }
 })
 
@@ -189,14 +192,21 @@ const flush = async () => {
 }
 
 describe('pronostico al toque', () => {
-  let host, app, writes, reads
-  // the server: estado answers a copy of `reads[0]` (the next one while there are more), writes wait in `writes`
+  let host, app, writes, reads, waiting
+  // the server: estado answers a copy of `reads[0]` (the next one while there are more),
+  // or waits in `waiting` once a test sets it; writes wait in `writes`
   beforeEach(() => {
     state.call.mockReset()
-    state.query = {}
+    state.route = reactive({ query: {}, params: {} })
     writes = []
     reads = [estado()]
+    waiting = null
     state.call.mockImplementation((method, args) => {
+      if (method === `${API}.estado` && waiting) {
+        const r = { args, ...held() }
+        waiting.push(r)
+        return r.promise
+      }
       if (method === `${API}.estado`)
         return Promise.resolve(
           structuredClone(reads.length > 1 ? reads.shift() : reads[0]),
@@ -417,6 +427,87 @@ describe('pronostico al toque', () => {
       recurrentes: true,
     })
     expect(writes[0].args.pagina).toBe(0)
+  })
+
+  it('the read after a run of answers is silent: no loader in the bar', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await mount()
+    waiting = []
+    // «No»: its write, then the read after the run
+    $('[data-pronostico-gasto-no="Renta - E"]').click()
+    await flush()
+    writes[0].answer({})
+    await flush()
+    await vi.advanceTimersByTimeAsync(500)
+    await flush()
+    expect(waiting.length).toBe(1)
+    expect($('[data-loading]')).toBeNull()
+    waiting[0].answer(estado())
+    await flush()
+    expect($('[data-loading]')).toBeNull()
+    // a new goal: its read follows at once, as silent
+    $('[data-pronostico-meta-editar]').click()
+    await flush()
+    const input = $('[data-pronostico-meta-sheet] input')
+    input.value = '120000'
+    input.dispatchEvent(new Event('input'))
+    await nextTick()
+    $('[data-pronostico-meta-guardar]').click()
+    await flush()
+    writes[1].answer({ meta: 120000 })
+    await flush()
+    await vi.advanceTimersByTimeAsync(10)
+    await flush()
+    expect(waiting.length).toBe(2)
+    expect($('[data-loading]')).toBeNull()
+    // it fails: no problem over the page either
+    waiting[1].fail(new TypeError('Failed to fetch'))
+    await flush()
+    expect($('[data-loading]')).toBeNull()
+    expect($('[data-pronostico-problema]')).toBeNull()
+    expect($('[data-pronostico-meta]').textContent).toContain(
+      'Meta $120,000.00',
+    )
+    // another company is a read the worker waits for: the bar shows it
+    state.route.query = { empresa: 'Otra Empresa' }
+    await flush()
+    expect($('[data-loading]')).not.toBeNull()
+    waiting[2].answer(estado({ company: 'Otra Empresa' }))
+    await flush()
+    expect($('[data-loading]')).toBeNull()
+  })
+
+  it('a read that began while the horizon was being saved does not say what is kept', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await mount()
+    waiting = []
+    $('[data-pronostico-meta-editar]').click()
+    await flush()
+    const input = $('[data-pronostico-meta-sheet] input')
+    input.value = '120000'
+    input.dispatchEvent(new Event('input'))
+    await nextTick()
+    $('[data-pronostico-meta-guardar]').click()
+    await flush()
+    segment(1).click()
+    await flush()
+    // the goal answers; the horizon goes and the goal's read starts beside it
+    writes[0].answer({ meta: 120000 })
+    await flush()
+    await vi.advanceTimersByTimeAsync(10)
+    await flush()
+    expect(JSON.parse(writes[1].args.cambios)).toEqual({ horizonte: 30 })
+    expect(waiting.length).toBe(1)
+    writes[1].answer({})
+    await flush()
+    // read before the horizon was saved: it still says 7
+    waiting[0].answer(estado())
+    await flush()
+    // 30 is kept, so 7 is a change to save
+    segment(0).click()
+    await flush()
+    expect(writes.length).toBe(3)
+    expect(JSON.parse(writes[2].args.cambios)).toEqual({ horizonte: 7 })
   })
 
   it('the expense sheet closes at the tap; unchanged it writes nothing', async () => {
