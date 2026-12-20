@@ -1873,23 +1873,6 @@ def _aplicar(doctype, name, accion, desde=None):
 	return frappe.get_doc(doctype, name), workflow
 
 
-def _registro(doc):
-	"""What a step changes on the record page: `crm.api.documentos.record` without its lines, totals and connections."""
-	from crm.api import documentos as docs
-
-	doc.apply_fieldlevel_read_permissions()
-	display = docs._display(doc.meta)
-	return {
-		"header": docs._header(doc, display),
-		"fields": docs._data_fields(doc, skip=docs._header_fields(display)),
-		"actions": docs._actions(doc),
-		"workflow_state": docs._workflow_state(doc),
-		"activity": docs._timeline(doc),
-		"modified": cstr(doc.modified),
-		"doc": doc.as_dict(no_default_fields=False, convert_dates_to_str=True),
-	}
-
-
 PASO_SEG = 3600
 
 
@@ -1907,6 +1890,8 @@ def aplicar_transicion(
 	doctype: str, name: str, accion: str, desde: str | None = None, request_id: str | None = None
 ) -> dict:
 	"""Apply one workflow action as the caller: the same `request_id` gets its first answer again, a state no longer `desde` is refused, and the answer carries the new bar and what the step changed on the record."""
+	from crm.api.documentos import record_parts
+
 	key = _clave_paso(doctype, name, accion, request_id)
 	if key:
 		answered = frappe.cache.get_value(key, user=frappe.session.user)
@@ -1918,7 +1903,7 @@ def aplicar_transicion(
 		"estado": _(state) if state else None,
 		"mensaje": _listo(state),
 		"barra": _barra(doc, workflow),
-		"registro": _registro(doc),
+		"registro": record_parts(doc),
 	}
 	if key:
 		user = frappe.session.user

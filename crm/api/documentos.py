@@ -2024,6 +2024,30 @@ def _workflow_state(doc):
 	return {"value": value, "label": _(value)} if value else None
 
 
+def _parts(doc):
+	display = _display(doc.meta)
+	return {
+		"header": _header(doc, display),
+		"fields": _data_fields(doc, skip=_header_fields(display)),
+		"actions": _actions(doc),
+		# Shell D12: the hero chip reads the workflow's state («Aprobada»), not the docstatus.
+		"workflow_state": _workflow_state(doc),
+		"activity": _timeline(doc),
+	}
+
+
+def record_parts(doc):
+	"""What a change on `doc` moves on its record page (header, Datos, actions, workflow state, Actividad, the read fields), as `record` shows them; None when the worker may not open these documents here."""
+	if not readable(doc.doctype):
+		return None
+	doc.apply_fieldlevel_read_permissions()
+	return {
+		**_parts(doc),
+		"modified": cstr(doc.modified),
+		"doc": doc.as_dict(no_default_fields=False, convert_dates_to_str=True),
+	}
+
+
 @frappe.whitelist()
 def record(doctype: str, name: str):
 	"""The record bundle: the document (read fields only), its header, items and totals, the actions this worker may take now, Datos, Conexiones and Actividad."""
@@ -2031,24 +2055,18 @@ def record(doctype: str, name: str):
 	doc = frappe.get_doc(doctype, name)
 	doc.check_permission("read")
 	doc.apply_fieldlevel_read_permissions()
-	display = _display(meta)
 	totals = {f: doc.get(f) for f in _TOTAL_FIELDS if meta.has_field(f) and doc.get(f) not in (None, "")}
 	return {
 		"doctype": doctype,
 		"name": doc.name,
 		"label": _(doctype),
 		"submittable": bool(meta.is_submittable),
-		"header": _header(doc, display),
 		"items": _items(doc),
 		"taxes": _taxes(doc),
 		"totals": totals,
-		"fields": _data_fields(doc, skip=_header_fields(display)),
-		"actions": _actions(doc),
-		# Shell D12: the record shows its approval steps only when a Workflow is active,
-		# and the hero chip reads the workflow's state («Aprobada»), not the docstatus.
+		# Shell D12: the record shows its approval steps only when a Workflow is active.
 		"workflow": bool(get_workflow_name(doctype)),
-		"workflow_state": _workflow_state(doc),
-		"activity": _timeline(doc),
+		**_parts(doc),
 		# Last: Frappe's link counter caps each later query of this request at 1 s.
 		"connections": _connections(doc),
 		"modified": cstr(doc.modified),

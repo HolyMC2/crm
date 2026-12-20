@@ -10,7 +10,7 @@ try:
 	from frappe.tests import IntegrationTestCase
 
 	from crm.api import automatizaciones as auto
-	from crm.api import correo, impresion, masivo, scripts
+	from crm.api import correo, documentos, impresion, masivo, scripts
 	from crm.tests.shop_region import shop_in
 
 	HAS_FRAPPE = True
@@ -344,6 +344,12 @@ class TestAutomatizaciones(IntegrationTestCase):
 		self.assertEqual(answer["registro"]["doc"][field], "D12 Visto bueno")
 		self.assertEqual(answer["registro"]["doc"]["docstatus"], 0)
 		self.assertTrue(answer["registro"]["actions"]["edit"]["allowed"])
+		# the same parts the record page reads, and none for a worker who may not open these here
+		bundle = documentos.record("Note", note.name)
+		for part in ("header", "fields", "actions", "workflow_state"):
+			self.assertEqual(answer["registro"][part], bundle[part])
+		with patch.object(documentos, "readable", return_value=False):
+			self.assertIsNone(documentos.record_parts(frappe.get_doc("Note", note.name)))
 		frappe.db.after_commit.run()  # the answer is kept once the step commits
 
 		# a lost answer's resend gets the first answer, and the note stays one step on
