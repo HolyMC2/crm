@@ -228,43 +228,75 @@
         <section class="mt-4" aria-label="Fotos">
           <div class="flex items-center px-4 pb-2">
             <label
-              v-if="photos.can_upload"
+              v-if="canAddPhoto"
               class="press inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full bg-[var(--muelle-secondary-container)] px-4 text-sm font-medium text-[var(--muelle-on-secondary-container)]"
             >
               <span class="lucide-camera size-5" aria-hidden="true" />
-              {{ uploading ? 'Subiendo…' : 'Agregar foto' }}
+              Agregar foto
               <input
                 type="file"
                 accept="image/*"
                 capture="environment"
                 class="sr-only"
-                :disabled="uploading"
                 @change="addPhoto"
               />
             </label>
           </div>
           <p
-            v-if="photoError"
+            v-if="photoRefused"
             role="alert"
-            class="mx-4 rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-7"
+            class="mx-4 mb-2 rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-7"
           >
-            {{ photoError }}
+            No se subió la foto: {{ photoRefused }}
           </p>
-          <div v-if="photos.photos.length" class="grid grid-cols-3 gap-2 px-4">
-            <a
-              v-for="p in photos.photos"
-              :key="p.name"
-              :href="p.file_url"
-              target="_blank"
-              rel="noopener"
+          <div v-if="photoTiles.length" class="grid grid-cols-3 gap-2 px-4">
+            <div
+              v-for="p in photoTiles"
+              :key="p.key"
+              class="relative"
+              :data-estado="p.state"
             >
+              <a v-if="p.href" :href="p.href" target="_blank" rel="noopener">
+                <img
+                  :src="p.src"
+                  alt="Foto de la bolsa"
+                  class="aspect-square w-full rounded-6 object-cover"
+                  loading="lazy"
+                />
+              </a>
               <img
-                :src="p.file_url"
+                v-else
+                :src="p.src"
                 alt="Foto de la bolsa"
                 class="aspect-square w-full rounded-6 object-cover"
-                loading="lazy"
+                :class="p.state === 'failed' && 'opacity-40'"
               />
-            </a>
+              <span
+                v-if="p.state === 'sending'"
+                class="ui-inverse pointer-events-none absolute inset-x-1.5 bottom-1.5 rounded-full px-2 py-0.5 text-center text-xs"
+                role="status"
+                >Subiendo…</span
+              >
+              <template v-else-if="p.state === 'failed'">
+                <button
+                  type="button"
+                  class="press absolute right-1 top-1 grid size-8 place-items-center rounded-full bg-surface-base text-ink-gray-8 shadow-sm"
+                  aria-label="Quitar"
+                  title="Quitar"
+                  @click="dropPhoto(name, p.tile)"
+                >
+                  <span class="lucide-x size-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  class="press absolute inset-x-1.5 bottom-1.5 min-h-8 rounded-full bg-surface-base px-2 text-xs font-semibold text-ink-gray-9 shadow-sm"
+                  data-efectivo-foto-reintentar
+                  @click="retryPhoto(name, p.tile)"
+                >
+                  Reintentar
+                </button>
+              </template>
+            </div>
           </div>
         </section>
         <div class="h-28 flex-none lg:h-12" aria-hidden="true" />
@@ -332,9 +364,16 @@ import {
   money,
   printEvidence,
   shiftSource,
-  uploadPhoto,
   who,
 } from '@/components/efectivo/efectivo'
+import {
+  bagTiles,
+  dropPhoto,
+  pickedPhoto,
+  retryPhoto,
+  sendPhoto,
+  showingBag,
+} from '@/components/efectivo/fotos'
 import {
   custodyWrites,
   markedBag,
@@ -366,8 +405,6 @@ const { step, marks, close, take, painted } = useCustodySteps({
   me: () => data.value?.me || '',
 })
 const photos = ref({ photos: [], can_upload: false })
-const uploading = ref(false)
-const photoError = ref('')
 const printing = ref(false)
 
 const bag = computed(() => markedBag(data.value?.bag || null, marks.values()))
@@ -527,23 +564,52 @@ async function loadPhotos() {
     photos.value = { photos: [], can_upload: false }
   }
 }
+// The bag's photos as read, then what this tab sent since: on its way, refused, or saved
+// (the server's answer) and not yet in a read. A sent photo keeps its copy on the device.
+const photoTiles = computed(() => {
+  const sent = bagTiles(props.name)
+  const byRow = new Map(sent.filter((t) => t.row).map((t) => [t.row.name, t]))
+  const listed = photos.value.photos || []
+  const known = new Set(listed.map((p) => p.name))
+  return [
+    ...listed.map((p) => ({
+      key: byRow.get(p.name)?.key || p.name,
+      src: byRow.get(p.name)?.local || p.file_url,
+      href: p.file_url,
+      state: 'saved',
+    })),
+    ...sent
+      .filter((t) => !(t.row && known.has(t.row.name)))
+      .map((t) => ({
+        key: t.key,
+        src: t.local,
+        href: t.row?.file_url || '',
+        state: t.state,
+        tile: t,
+      })),
+  ]
+})
+const canAddPhoto = computed(
+  () =>
+    photos.value.can_upload &&
+    photoTiles.value.filter((p) => p.state !== 'failed').length <
+      (photos.value.max_photos ?? Infinity),
+)
+const photoRefused = computed(
+  () =>
+    photoTiles.value.filter((p) => p.state === 'failed').at(-1)?.tile.error ||
+    '',
+)
+watch(
+  () => props.name,
+  (name, _was, onCleanup) => onCleanup(showingBag(name)),
+  { immediate: true },
+)
 function addPhoto(event) {
   const file = event.target.files?.[0]
-  if (!file) return
-  const reader = new FileReader()
-  reader.onload = async () => {
-    uploading.value = true
-    photoError.value = ''
-    try {
-      await uploadPhoto('POS Cash Bag', props.name, String(reader.result || ''))
-      await loadPhotos()
-    } catch (error) {
-      photoError.value = errorText(error)
-    } finally {
-      uploading.value = false
-    }
-  }
-  reader.readAsDataURL(file)
+  event.target.value = ''
+  if (file)
+    sendPhoto(props.name, pickedPhoto(file), { seal: bag.value?.seal || '' })
 }
 
 let sequence = 0

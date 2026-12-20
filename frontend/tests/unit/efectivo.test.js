@@ -449,6 +449,17 @@ const state4 = vi.hoisted(() => ({
   route: { query: {}, params: {} },
 }))
 
+// The kit's prepareImage as a spec sets it (the original elsewhere).
+const photoStub = vi.hoisted(() => ({ prepare: null }))
+vi.mock('@/components/ui/imageFiles', async (importOriginal) => {
+  const original = await importOriginal()
+  return {
+    ...original,
+    prepareImage: (...args) =>
+      (photoStub.prepare || original.prepareImage)(...args),
+  }
+})
+
 // The pages here read live changes through liveHub; a spec reloads by hand.
 const live = vi.hoisted(() => ({ options: [] }))
 vi.mock('@/composables/liveList', () => ({
@@ -2784,6 +2795,235 @@ describe('efectivoPagina', () => {
       await sealOne()
       expect(me()).toBe('karla@x')
     })
+  })
+
+  // A photo shows at the tap from its copy on the device, goes up cut to
+  // 2000 px behind the step it came with, and a refusal keeps it with «Reintentar».
+  describe('photos at the tap', () => {
+    const UPLOAD = /photos\.upload_photo$/
+    const COMMAND = /cash_custody\.(service|batch)\.command$/
+    const raw = () =>
+      new File(['camera bytes, megabytes of them'], 'IMG_0001.jpg', {
+        type: 'image/jpeg',
+      })
+    const light = () =>
+      new File(['light'], 'IMG_0001.jpg', { type: 'image/jpeg' })
+    let uploads
+    let commands
+    let listed
+    let named = 0
+    const refusal = (message) =>
+      Object.assign(new Error('x'), { status: 417, messages: [message] })
+    const tile = () =>
+      root.querySelector('section[aria-label="Fotos"] [data-estado]')
+    const photoReads = () =>
+      state4.call.mock.calls.filter(([m]) => m.endsWith('.list_photos'))
+
+    async function digestOf(file) {
+      const bytes = await crypto.subtle.digest(
+        'SHA-256',
+        await file.arrayBuffer(),
+      )
+      return [...new Uint8Array(bytes)]
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('')
+        .slice(0, 24)
+    }
+
+    function pick(input, file) {
+      Object.defineProperty(input, 'files', {
+        value: [file],
+        configurable: true,
+      })
+      input.dispatchEvent(new Event('change'))
+    }
+
+    beforeEach(() => {
+      uploads = []
+      commands = []
+      listed = []
+      URL.createObjectURL = vi.fn(() => 'blob:foto')
+      URL.revokeObjectURL = vi.fn()
+      photoStub.prepare = vi.fn(async () => light())
+      toast.error.mockClear()
+      state4.call.mockImplementation((method, args) => {
+        if (UPLOAD.test(method))
+          return new Promise((resolve, reject) =>
+            uploads.push({ args, resolve, reject }),
+          )
+        if (COMMAND.test(method))
+          return new Promise((resolve, reject) =>
+            commands.push({ args, resolve, reject }),
+          )
+        if (method.endsWith('.shell.home')) return Promise.resolve(homeRead())
+        if (method.endsWith('.shell.bag'))
+          return Promise.resolve({
+            bag: bag(args.name, 'S-0001', 'Unverified', 910, 'teresa@x'),
+            safe: safe(),
+            people,
+            counts: [],
+            events: [],
+            me: 'karla@x',
+          })
+        return Promise.resolve({
+          photos: listed,
+          can_upload: true,
+          max_photos: 6,
+        })
+      })
+    })
+    afterEach(async () => {
+      photoStub.prepare = null
+      await vi.waitFor(() => {
+        for (const c of [...uploads, ...commands]) c.resolve({})
+        expect(custodyWrites.queued).toBe(0)
+      })
+    })
+
+    /** A bag page of its own for each spec: what one sent stays with its bag. */
+    async function bagPage() {
+      named += 1
+      const name = `BAG-F${named}`
+      await mount(EfectivoBolsa, { name })
+      await vi.waitFor(() =>
+        expect(
+          root.querySelector('section[aria-label="Fotos"] input[type=file]'),
+        ).toBeTruthy(),
+      )
+      return name
+    }
+    const addPhoto = () =>
+      pick(
+        root.querySelector('section[aria-label="Fotos"] input[type=file]'),
+        raw(),
+      )
+
+    it('«Agregar foto» shows the photo at the tap and sends the light copy, not the camera file', async () => {
+      const name = await bagPage()
+      const reads = photoReads().length
+      addPhoto()
+      await nextTick()
+      // on screen before anything went up
+      expect(tile().dataset.estado).toBe('sending')
+      expect(tile().querySelector('img').getAttribute('src')).toBe('blob:foto')
+      expect(text(tile())).toBe('Subiendo…')
+      await vi.waitFor(() => expect(uploads).toHaveLength(1))
+      expect(photoStub.prepare).toHaveBeenCalledOnce()
+      expect(photoStub.prepare.mock.calls[0][0].name).toBe('IMG_0001.jpg')
+      expect(uploads[0].args.name).toBe(name)
+      expect(atob(uploads[0].args.content.split(',')[1])).toBe('light')
+
+      uploads[0].resolve({
+        name: 'F-1',
+        file_url: '/private/files/f-1.jpg',
+        file_name: 'f-1.jpg',
+      })
+      await vi.waitFor(() => expect(tile().dataset.estado).toBe('saved'))
+      // the answer is the list: no second read, the copy on the device stays
+      expect(photoReads()).toHaveLength(reads)
+      expect(tile().querySelector('a').getAttribute('href')).toBe(
+        '/private/files/f-1.jpg',
+      )
+      expect(tile().querySelector('img').getAttribute('src')).toBe('blob:foto')
+      expect(text(tile())).toBe('')
+    })
+
+    it('a refused photo stays with the reason and «Reintentar», which sends the same bytes', async () => {
+      await bagPage()
+      addPhoto()
+      await vi.waitFor(() => expect(uploads).toHaveLength(1))
+      uploads[0].reject(
+        refusal('La foto no llegó completa. Inténtalo de nuevo.'),
+      )
+      await vi.waitFor(() => expect(tile().dataset.estado).toBe('failed'))
+      expect(
+        text(root.querySelector('section[aria-label="Fotos"] [role="alert"]')),
+      ).toBe(
+        'No se subió la foto: La foto no llegó completa. Inténtalo de nuevo.',
+      )
+      // its own page says so: no toast on top
+      expect(toast.error).not.toHaveBeenCalled()
+
+      tile().querySelector('[data-efectivo-foto-reintentar]').click()
+      await vi.waitFor(() => expect(uploads).toHaveLength(2))
+      expect(uploads[1].args.content).toBe(uploads[0].args.content)
+      expect(photoStub.prepare).toHaveBeenCalledOnce()
+      expect(tile().dataset.estado).toBe('sending')
+      uploads[1].resolve({ name: 'F-2', file_url: '/private/files/f-2.jpg' })
+      await vi.waitFor(() => expect(tile().dataset.estado).toBe('saved'))
+      expect(
+        root.querySelector('section[aria-label="Fotos"] [role="alert"]'),
+      ).toBeNull()
+    })
+
+    it('a photo whose answer was lost is looked for in the bag before it is called refused', async () => {
+      await bagPage()
+      addPhoto()
+      await vi.waitFor(() => expect(uploads).toHaveLength(1))
+      const reads = photoReads().length
+      // the server kept it: its stored name carries its bytes' digest
+      listed = [
+        {
+          name: 'F-3',
+          file_url: '/private/files/f-3.jpg',
+          file_name: `cash-bag-x-${await digestOf(light())}.jpg`,
+        },
+      ]
+      uploads[0].reject(
+        Object.assign(new Error('Failed to fetch'), { status: 0 }),
+      )
+      await vi.waitFor(() => expect(tile().dataset.estado).toBe('saved'))
+      expect(photoReads()).toHaveLength(reads + 1)
+      expect(uploads).toHaveLength(1)
+      expect(tile().querySelector('[data-efectivo-foto-reintentar]')).toBeNull()
+    })
+
+    it('the seal photo shows at the pick and goes up after the seal; refused, the bag stays sealed and the toast offers «Reintentar»', async () => {
+      await mount(Efectivo)
+      root.querySelector('[data-fab]').click()
+      await vi.waitFor(() =>
+        expect(
+          root.querySelector('[data-sheet] [data-efectivo-confirm]'),
+        ).toBeTruthy(),
+      )
+      const sheet = root.querySelector('[data-sheet]')
+      sheet
+        .querySelector('[data-face] button[aria-label^="Una pieza más"]')
+        .click()
+      pick(sheet.querySelector('input[type=file]'), raw())
+      await nextTick()
+      expect(
+        sheet.querySelector('[data-efectivo-photo]').getAttribute('src'),
+      ).toBe('blob:foto')
+      await nextTick()
+      sheet.querySelector('[data-efectivo-confirm]').click()
+      await vi.waitFor(() => expect(commands).toHaveLength(1))
+      // nothing goes up before the seal is answered
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(uploads).toHaveLength(0)
+      commands[0].resolve({ bag: 'BAG-9', seal: 'S-0100', amount: 1000 })
+      await vi.waitFor(() => expect(uploads).toHaveLength(1))
+      expect(uploads[0].args.name).toBe('BAG-9')
+      expect(atob(uploads[0].args.content.split(',')[1])).toBe('light')
+      uploads[0].reject(
+        refusal('La foto no llegó completa. Inténtalo de nuevo.'),
+      )
+      await vi.waitFor(() => expect(toast.error).toHaveBeenCalledOnce())
+      const [message, options] = toast.error.mock.calls[0]
+      expect(message).toBe(
+        'No se subió la foto de S-0100: La foto no llegó completa. Inténtalo de nuevo.',
+      )
+      expect(seals()).toContain('S-0100')
+      expect(text(firstBagRow())).not.toContain('Sellando…')
+      // «Reintentar» sends it again to the same bag
+      expect(options.action.label).toBe('Reintentar')
+      options.action.onClick()
+      await vi.waitFor(() => expect(uploads).toHaveLength(2))
+      expect(uploads[1].args.content).toBe(uploads[0].args.content)
+      uploads[1].resolve({ name: 'F-4', file_url: '/private/files/f-4.jpg' })
+    })
+    const firstBagRow = () =>
+      root.querySelector('[data-efectivo-bags] [data-bag]')
   })
 
   describe('Cajas', () => {

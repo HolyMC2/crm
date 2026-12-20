@@ -22,10 +22,10 @@ import {
   oneInstruction,
   prepareTransfer,
   shiftLine,
-  uploadPhoto,
   who,
 } from './efectivo'
-import { custodyWrites, sentence } from './alToque'
+import { sentence } from './alToque'
+import { sendPhoto } from './fotos'
 import { docApi } from '@/documentos/api'
 import { tenantCurrency } from '@/utils/tenantFormat'
 
@@ -95,15 +95,6 @@ function onBags(action, safe, names) {
   }
 }
 
-/** Sent after the step's own instruction, in the same queue; the bag is sealed either way and a photo that fails is added again from the bag. */
-function attachLater(name, photo) {
-  if (!photo || !name) return
-  custodyWrites.run(
-    () => uploadPhoto('POS Cash Bag', name, photo).catch(() => null),
-    { settle: false },
-  )
-}
-
 export function sealBag(safe) {
   return {
     sheet: 'conteo',
@@ -163,7 +154,7 @@ export function sealBag(safe) {
         },
         id,
       )
-      attachLater(result?.bag, v.photo)
+      sendPhoto(result?.bag, v.photo, { seal: result?.seal })
       return { ...result, toast: `Bolsa ${result?.seal || ''} sellada` }
     }),
   }
@@ -199,7 +190,7 @@ export function verifyBag(bag, safe, people) {
         { bag: bag.name, count: v.count, note: v.note },
         id,
       )
-      attachLater(bag.name, v.photo)
+      sendPhoto(bag.name, v.photo, { seal: bag.seal })
       return {
         ...result,
         toast:

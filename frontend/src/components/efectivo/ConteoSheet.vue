@@ -149,9 +149,10 @@
         </label>
         <img
           v-if="photo"
-          :src="photo"
+          :src="photo.local"
           alt="Foto que se adjunta a la bolsa"
           class="size-11 rounded-4 object-cover"
+          data-efectivo-photo
         />
       </div>
     </div>
@@ -208,6 +209,7 @@ import {
   money,
   totalMinor,
 } from './efectivo'
+import { pickedPhoto } from './fotos'
 import { tenantCurrency } from '@/utils/tenantFormat'
 
 const props = defineProps({
@@ -239,7 +241,7 @@ const rows = ref({})
 const purpose = ref('Takings')
 const seal = ref('')
 const note = ref('')
-const photo = ref('')
+const photo = ref(null)
 const busy = ref(false)
 const error = ref('')
 const total = computed(() => totalMinor(rows.value))
@@ -305,7 +307,7 @@ watch(
     rows.value = { ...kept.rows }
     seal.value = kept.seal || ''
     note.value = kept.note || ''
-    photo.value = kept.photo || ''
+    photo.value = kept.photo || null
     error.value = props.kept?.problem || ''
     purpose.value = kept.purpose || 'Takings'
     source.value = kept.source || ''
@@ -319,12 +321,11 @@ function takeFallback() {
   emit('update:open', false)
 }
 
+// The photo shows at the pick; its light copy is cut while the worker counts.
 function pick(event) {
   const file = event.target.files?.[0]
-  if (!file) return
-  const reader = new FileReader()
-  reader.onload = () => (photo.value = String(reader.result || ''))
-  reader.readAsDataURL(file)
+  event.target.value = ''
+  if (file) photo.value = pickedPhoto(file)
 }
 
 async function confirm() {
