@@ -698,10 +698,12 @@ function recordHref(row) {
   return `/crm/garantias/${encodeURIComponent(row.name)}?${new URLSearchParams(query)}`
 }
 
+const isMine = (row) =>
+  (row?.assignees || []).some((person) => person.user === boot.value?.user)
+
 function rowActions(row) {
-  const mine = (row.assignees || []).some((a) => a.user === boot.value?.user)
   return [
-    !mine && {
+    !isMine(row) && {
       key: 'take',
       label: __('Take the case'),
       icon: 'user-check',
@@ -740,9 +742,6 @@ async function runVerb(action, row) {
   if (action === 'take') return take(row)
   if (action === 'review') return review(row)
 }
-
-const isMine = (row) =>
-  (row?.assignees || []).some((person) => person.user === boot.value?.user)
 
 /** «Tomar el caso»: the row names me at the tap; «Deshacer» once it is saved. */
 function take(row) {

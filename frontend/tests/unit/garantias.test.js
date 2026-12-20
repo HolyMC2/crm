@@ -1077,6 +1077,205 @@ describe('garantiasPower', () => {
         'Tu rol no puede mover este caso.',
       )
     })
+
+    it('the step row keeps its places while a step is on its way; the answer fills them in one change', async () => {
+      mountCase()
+      await flush()
+      const next = () => root.querySelector('[data-testid="garantia-next"]')
+      const place = (key) =>
+        [...next().children].indexOf(
+          root.querySelector(`[data-step="${key}"]`)?.parentElement,
+        )
+      const before = place('assign')
+      expect(before).toBeGreaterThan(0)
+      const more = [...next().children].indexOf(
+        root.querySelector('[data-testid="garantia-more"]'),
+      )
+      root.querySelector('[data-step="transition:Revisar"]').click()
+      await flush()
+      confirm().click()
+      await flush()
+      expect(place('assign')).toBe(before)
+      expect(
+        [...next().children].indexOf(
+          root.querySelector('[data-testid="garantia-more"]'),
+        ),
+      ).toBe(more)
+      expect(next().getAttribute('aria-busy')).toBe('true')
+      expect(root.querySelector('[data-step^="transition:"]')).toBeNull()
+      const empty = [...next().children].filter((spot) =>
+        spot.classList.contains('invisible'),
+      )
+      expect(empty).toHaveLength(2)
+      for (const spot of empty) expect(spot.hasAttribute('inert')).toBe(true)
+      write.resolve(
+        caseView({
+          state: 'En revisión',
+          transitions: [T('Resolver', 'Resuelta'), T('Cancelar', 'Cancelada')],
+        }),
+      )
+      await flush()
+      expect(next().getAttribute('aria-busy')).toBeNull()
+      expect(next().querySelector('.invisible')).toBeNull()
+      expect(
+        root.querySelector('[data-step="transition:Resolver"]'),
+      ).toBeTruthy()
+    })
+
+    it('«Enlazar devolución» tapped while a step saves goes after its answer, with the case it answered', async () => {
+      const RETURN = {
+        doctype: 'POS Invoice',
+        name: 'RET-1',
+        total: -150,
+        currency: 'MXN',
+      }
+      const withReturn = (extra = {}) =>
+        caseView({
+          repair: { available: false, hidden: true },
+          remedies: { refund: { available: true, returns: [RETURN] } },
+          ...extra,
+        })
+      state.api.mockImplementation(async (method) => {
+        if (method === 'get_claim') return withReturn()
+        if (method === 'transition') return write.promise
+        if (method === 'link_outcome')
+          return withReturn({
+            state: 'En revisión',
+            modified: '2026-12-01 10:00:09.000001',
+          })
+        return {}
+      })
+      mountCase()
+      await flush()
+      root.querySelector('[data-step="transition:Revisar"]').click()
+      await flush()
+      confirm().click()
+      await flush()
+      const link = root.querySelector('[data-step="return:RET-1"]')
+      link.click()
+      await flush()
+      expect(calls('link_outcome')).toEqual([])
+      expect(link.disabled).toBe(true)
+      write.resolve(
+        withReturn({
+          state: 'En revisión',
+          modified: '2026-12-01 10:00:05.000001',
+          transitions: [T('Resolver', 'Resuelta')],
+        }),
+      )
+      await flush()
+      expect(calls('link_outcome')).toEqual([
+        {
+          name: 'GAR-1',
+          outcome_doctype: 'POS Invoice',
+          outcome_name: 'RET-1',
+          modified: '2026-12-01 10:00:05.000001',
+        },
+      ])
+    })
+
+    it('a money step the answered case no longer offers is not sent', async () => {
+      const credit = () =>
+        [...root.querySelectorAll('button')].find((b) =>
+          b.textContent.includes('Supplier credited it'),
+        )
+      const withSupplier = (extra = {}) =>
+        caseView({
+          state: 'Con proveedor',
+          repair: { available: false, hidden: true },
+          supplier: { supplier: 'SUP-1', rma_parts: [], hint: null },
+          remedies: {
+            rma: { moved: 'STE-1', warehouse: 'RMA' },
+            supplier_return: {
+              available: true,
+              purchases: [{ name: 'PR-1', supplier_name: 'Prov' }],
+            },
+          },
+          transitions: [T('Respuesta del proveedor', 'En revisión')],
+          ...extra,
+        })
+      state.api.mockImplementation(async (method) => {
+        if (method === 'get_claim') return withSupplier()
+        if (method === 'transition') return write.promise
+        return {}
+      })
+      mountCase()
+      await flush()
+      const button = credit()
+      expect(button).toBeTruthy()
+      root
+        .querySelector('[data-step="transition:Respuesta del proveedor"]')
+        .click()
+      await flush()
+      confirm().click()
+      // the credit was tapped just before the sheet's step painted
+      button.click()
+      await flush()
+      // out of «Con proveedor» the supplier's credit leaves with the step
+      expect(credit()).toBeUndefined()
+      write.resolve(
+        withSupplier({
+          state: 'En revisión',
+          remedies: { rma: { moved: 'STE-1', warehouse: 'RMA' } },
+          transitions: [],
+        }),
+      )
+      await flush()
+      expect(calls('transition')).toHaveLength(1)
+      expect(calls('doco.garantias.sales.supplier_return')).toEqual([])
+    })
+
+    it('«Reembolso en caja» that waited for a refused step is not sent; the step says why', async () => {
+      state.api.mockImplementation(async (method) => {
+        if (method === 'get_claim')
+          return caseView({
+            repair: { available: false, hidden: true },
+            remedies: { refund: { available: true, returns: [] } },
+          })
+        if (method === 'transition') return write.promise
+        return {}
+      })
+      mountCase()
+      await flush()
+      root.querySelector('[data-step="transition:Revisar"]').click()
+      await flush()
+      confirm().click()
+      await flush()
+      root.querySelector('[data-step="refund"]').click()
+      await flush()
+      write.reject(REFUSED())
+      await flush()
+      expect(calls('doco.garantias.sales.start_refund')).toEqual([])
+      expect(chip()).toBe('New')
+      expect(confirm()).toBeTruthy()
+      expect(document.body.textContent).toContain(
+        'Tu rol no puede mover este caso.',
+      )
+      expect(root.querySelector('[data-step="refund"]').disabled).toBe(false)
+    })
+
+    it('a second tap on the closing sheet sends no second step', async () => {
+      mountCase()
+      await flush()
+      root.querySelector('[data-step="transition:Revisar"]').click()
+      await flush()
+      const button = confirm()
+      button.click()
+      button.click()
+      write.resolve(caseView({ state: 'En revisión', transitions: [] }))
+      await flush()
+      expect(calls('transition')).toHaveLength(1)
+    })
+
+    it('after a step, a teammate’s change to the case is read again', async () => {
+      await startReview()
+      write.resolve(caseView({ state: 'En revisión', transitions: [] }))
+      await flush()
+      expect(calls('get_claim')).toHaveLength(1)
+      state.hub.watches.at(-1).refetch({ full: false, names: ['GAR-1'] })
+      await flush()
+      expect(calls('get_claim')).toHaveLength(2)
+    })
   })
 
   describe('a hand-off brings its way back', () => {

@@ -28,6 +28,9 @@
               :tone="chipTone"
               data-testid="garantia-status"
             />
+            <span class="truncate text-sm leading-tight text-ink-gray-6">{{
+              [kindLabel(claim.kind), claim.name].filter(Boolean).join(' · ')
+            }}</span>
             <span
               v-if="writes.pending.size"
               class="lucide-loader-circle size-4 flex-none animate-spin text-ink-gray-6"
@@ -35,9 +38,6 @@
               :aria-label="__('Saving…')"
               data-testid="garantia-saving"
             />
-            <span class="truncate text-sm leading-tight text-ink-gray-6">{{
-              [kindLabel(claim.kind), claim.name].filter(Boolean).join(' · ')
-            }}</span>
           </span>
         </div>
       </template>
@@ -157,22 +157,27 @@
               />
             </p>
             <div
-              v-if="nextSteps.length"
+              v-if="rowSteps.length"
               class="flex flex-wrap items-start gap-2 pt-2"
+              :aria-busy="held ? 'true' : null"
               data-testid="garantia-next"
             >
               <div
                 v-for="step in shownSteps"
                 :key="step.key"
-                class="flex max-w-full flex-col gap-1"
+                :class="[
+                  'flex max-w-full flex-col gap-1',
+                  step.held && 'invisible',
+                ]"
+                :inert="step.held || null"
               >
                 <button
                   type="button"
                   :class="['press', step.filled ? BTN.filled : BTN.tonal]"
                   :disabled="busy && step.busy"
-                  :aria-describedby="step.detail?.id"
-                  :data-step="step.key"
-                  @click="step.run()"
+                  :aria-describedby="step.held ? null : step.detail?.id"
+                  :data-step="step.held ? null : step.key"
+                  @click="step.held || step.run()"
                 >
                   <span
                     :class="[
@@ -187,7 +192,7 @@
                 </button>
                 <p
                   v-if="step.detail"
-                  :id="step.detail.id"
+                  :id="step.held ? null : step.detail.id"
                   class="break-words px-2 text-sm text-ink-gray-6"
                 >
                   {{ step.detail.text }}
@@ -848,6 +853,7 @@ import {
   onMounted,
   reactive,
   ref,
+  shallowRef,
   watch,
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -950,12 +956,20 @@ const outcomeLinking = ref(false)
 const outcomeProblem = ref(null)
 const outcomeForm = reactive({ doctype: 'Repair Order', name: '' })
 let repairKey = requestId()
+const sheetOpen = () =>
+  assigning.value ||
+  notifying.value ||
+  repairing.value ||
+  transitioning.value ||
+  picking.value ||
+  outcomeLinking.value
 
 // A workflow step and «Tomar» answer at the tap: the case shows them at once
 // and the write queues behind the others; its answer (the case) replaces it,
 // and a refusal puts the case back with the reason. «Reparar», the refund,
 // «El proveedor acreditó» and the links stay server-first: they make a Taller
-// order, move money or stock, or leave the page.
+// order, move money or stock, or leave the page, so they wait for the steps on
+// their way and go with the case the server answered.
 const writes = useTapWrites()
 // The case as the server last answered it; the taps on their way show over it.
 let confirmed = null
@@ -981,6 +995,19 @@ function landTap(tap, view, error) {
 }
 // The case the tap was made on is still the one on screen.
 const here = (name) => !gone && props.name === name
+// Resolves once every write already in the page's queue has ended.
+const writesEnded = () => writes.enqueue(() => null)
+// Steps refused on this page: a server-first write that waited for a refused
+// step is not sent, so the refusal stays in sight.
+let refusedSteps = 0
+/** A server-first write goes after the steps on their way, with the case as the server last answered it; null (send nothing) when the page left, a step it waited for was refused, or that case no longer offers it. */
+async function afterSteps(offered) {
+  const refused = refusedSteps
+  await writesEnded()
+  const answered = confirmed
+  if (refusedSteps !== refused || !here(answered?.name)) return null
+  return offered(answered) ? answered : null
+}
 /** Away from the case, a refusal names it and offers the way back. */
 function refusedAway(name, found) {
   toast.error(__('{0}: {1}', [name, found.detail]), {
@@ -1157,17 +1184,33 @@ const nextSteps = computed(() => {
   return out.sort((x, y) => Number(!!y.filled) - Number(!!x.filled))
 })
 
+// While a step is on its way the row keeps its places: what the step took away
+// stays an empty spot, so nothing slides under the finger; the answer fills the
+// row in one change.
+const held = shallowRef(null)
+const rowSteps = computed(() => {
+  if (!held.value) return nextSteps.value
+  const live = new Map(nextSteps.value.map((step) => [step.key, step]))
+  const kept = held.value.map((step) =>
+    live.has(step.key)
+      ? { ...live.get(step.key), filled: step.filled }
+      : { ...step, held: true },
+  )
+  const keys = new Set(held.value.map((step) => step.key))
+  return [...kept, ...nextSteps.value.filter((step) => !keys.has(step.key))]
+})
+
 // A phone shows the lead and three more; «Más acciones» unfolds the rest
 // (the bolt always lists them all). A step tied to a return always shows.
 const STEPS_SHOWN = 4
 const allSteps = ref(false)
 const shownSteps = computed(() =>
   allSteps.value
-    ? nextSteps.value
-    : nextSteps.value.filter((step, i) => i < STEPS_SHOWN || step.detail),
+    ? rowSteps.value
+    : rowSteps.value.filter((step, i) => i < STEPS_SHOWN || step.detail),
 )
 const hiddenSteps = computed(
-  () => nextSteps.value.length - shownSteps.value.length || allSteps.value,
+  () => rowSteps.value.length - shownSteps.value.length || allSteps.value,
 )
 
 // ── the bolt: the hero's steps; «⋯» keeps print, share, mail and the rest ─
@@ -1276,8 +1319,10 @@ async function repair() {
   busy.value = true
   repairProblem.value = null
   try {
+    const c = await afterSteps((answered) => answered.repair?.available)
+    if (!c) return (repairing.value = false)
     const out = await garantiasApi('repair', {
-      name: claim.value.name,
+      name: c.name,
       kind: repairForm.kind,
       reason: repairForm.reason.trim(),
       client_uuid: repairKey,
@@ -1321,9 +1366,15 @@ async function startRefund() {
   busy.value = true
   problem.value = null
   try {
+    const c = await afterSteps(
+      (answered) =>
+        answered.remedies?.refund?.available &&
+        !answered.remedies.refund.returns?.length,
+    )
+    if (!c) return
     const out = await garantiasApi('doco.garantias.sales.start_refund', {
-      name: claim.value.name,
-      modified: claim.value.modified,
+      name: c.name,
+      modified: c.modified,
     })
     setClaim(out.claim)
     window.location.assign(out.url)
@@ -1352,10 +1403,14 @@ async function supplierReturn() {
   busy.value = true
   problem.value = null
   try {
+    const c = await afterSteps(
+      (answered) => answered.remedies?.supplier_return?.available,
+    )
+    if (!c) return
     const out = await garantiasApi('doco.garantias.sales.supplier_return', {
-      name: claim.value.name,
+      name: c.name,
       purchase_receipt: purchaseReceipt.value,
-      modified: claim.value.modified,
+      modified: c.modified,
     })
     setClaim(out.claim)
     toast.success(
@@ -1374,9 +1429,11 @@ async function moveToRma() {
   busy.value = true
   problem.value = null
   try {
+    const c = await afterSteps((answered) => answered.remedies?.rma?.available)
+    if (!c) return
     const out = await garantiasApi('doco.garantias.sales.move_to_rma', {
-      name: claim.value.name,
-      modified: claim.value.modified,
+      name: c.name,
+      modified: c.modified,
     })
     setClaim(out.claim)
     toast.success(__('Moved to RMA: {0}', [out.stock_entry]))
@@ -1392,12 +1449,16 @@ async function linkOutcome(doctype, name) {
   outcomeProblem.value = null
   problem.value = null
   try {
+    const c = await afterSteps(
+      (answered) => !CLOSED_STATES.includes(answered.state),
+    )
+    if (!c) return (outcomeLinking.value = false)
     setClaim(
       await garantiasApi('link_outcome', {
-        name: claim.value.name,
+        name: c.name,
         outcome_doctype: doctype,
         outcome_name: name,
-        modified: claim.value.modified,
+        modified: c.modified,
       }),
     )
     outcomeLinking.value = false
@@ -1423,7 +1484,7 @@ function closedRemedies(remedies) {
     : null
   return rma || back ? { rma, supplier_return: back } : null
 }
-/** The case as a step leaves it: the next state and none of the old state's steps (the next state's come with the answer); a closing step also takes the open case's remedies. */
+/** The case as a step leaves it: the next state and none of the old state's steps (the next state's come with the answer); a closing step also takes the open case's remedies, and a step out of «Con proveedor» the supplier's credit. */
 function stepShown(shown, step) {
   const { action, next_state } = step.transition
   const out = { ...shown, state: next_state || shown.state, transitions: [] }
@@ -1442,7 +1503,8 @@ function stepShown(shown, step) {
     }
     out.remedies = closedRemedies(shown.remedies)
     out.can_pick_source = false
-  }
+  } else if (out.state !== 'Con proveedor' && shown.remedies?.supplier_return)
+    out.remedies = { ...shown.remedies, supplier_return: null }
   return out
 }
 
@@ -1450,7 +1512,8 @@ function stepShown(shown, step) {
 function applyTransition() {
   const transition = pending.value
   const shown = claim.value
-  if (!transition || !shown) return
+  // a second tap on the sheet sliding out sends nothing
+  if (!transitioning.value || !transition || !shown) return
   const step = {
     name: shown.name,
     transition,
@@ -1466,6 +1529,16 @@ function applyTransition() {
   }
   transitionProblem.value = null
   transitioning.value = false
+  if (!held.value)
+    held.value = nextSteps.value.map(
+      ({ key, label, icon, filled, detail }) => ({
+        key,
+        label,
+        icon,
+        filled,
+        detail,
+      }),
+    )
   overlays.push(step)
   writes.pending.add(step)
   show()
@@ -1503,16 +1576,19 @@ async function sendStep(step) {
 
 function stepEnded(step, view, error) {
   writes.pending.delete(step)
+  if (![...writes.pending].some((tap) => tap.transition)) held.value = null
   const at = here(step.name)
   if (at) landTap(step, view, error)
   if (error) {
+    refusedSteps++
     const found = problemOf(error)
     if (!at) return refusedAway(step.name, found)
-    // Still offered: the sheet comes back as it was typed, with the reason.
+    // Still offered: the sheet comes back as it was typed, with the reason
+    // (over another open sheet, the page says it).
     const offered = (claim.value?.transitions || []).some(
       (t) => t.action === step.transition.action,
     )
-    if (!offered) return (problem.value = found)
+    if (!offered || sheetOpen()) return (problem.value = found)
     pending.value = step.transition
     details.value = step.note || ''
     supplier.value = step.supplier || ''
@@ -1535,6 +1611,7 @@ watch(
   () => {
     confirmed = null
     overlays.length = 0
+    held.value = null
     claim.value = null
     load()
   },
@@ -1619,15 +1696,7 @@ useLiveWatch(
   LIVE_DOCTYPES,
   (batch) => {
     if (!batch.full && !batch.names.includes(props.name)) return
-    const typing =
-      assigning.value ||
-      notifying.value ||
-      repairing.value ||
-      transitioning.value ||
-      pending.value ||
-      picking.value ||
-      outcomeLinking.value
-    if (typing || busy.value || problem.value || !claim.value) return
+    if (sheetOpen() || busy.value || problem.value || !claim.value) return
     // a write on its way answers the case itself
     if (writes.pending.size) return
     return load()
