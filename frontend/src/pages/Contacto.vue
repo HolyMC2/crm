@@ -837,6 +837,7 @@
       />
       <TagEditor
         v-if="tagsOpen"
+        :key="tagsRefusals"
         v-model="tagsOpen"
         :source="record"
         :tags="shownTags"
@@ -1439,12 +1440,14 @@ watch(record, (value) => {
 // «Guardar etiquetas» answers at the tap: the chips here and in Actividad change
 // and the dialog closes; Doco's answer patches the record in place (no read
 // after it), and a refusal brings the chips back and opens the dialog again
-// with what was typed and why.
+// with what was typed and why (over the tag dialog itself when it is open).
 const tagsRefused = ref(null)
+const tagsRefusals = ref(0)
 const tagTaps = useTagTaps({
   target: () => record.value,
   answered: tagsAnswered,
   refused: tagsRefusedHere,
+  away: (where) => recordWritten('Contacto', where),
 })
 const shownTags = computed(
   () => tagTaps.asked.value ?? record.value?.tags ?? [],
@@ -1471,6 +1474,7 @@ function tagsAnswered(answer) {
 }
 function tagsRefusedHere(refusal) {
   tagsRefused.value = refusal
+  tagsRefusals.value++
   tagsOpen.value = true
 }
 /** A save from «Más datos» updates the record in place (no reload, same scroll). */

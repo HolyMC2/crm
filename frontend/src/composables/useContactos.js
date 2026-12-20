@@ -301,9 +301,14 @@ export async function readDoneFollowups(source = {}) {
     more: pages.some((page) => page.has_more),
   }
 }
+/** Why Doco refused a tap, in the worker's words. */
+function refusalReason(error) {
+  const { kind, title } = recovery(error)
+  return errorText(error) || (kind === 'network' ? 'Sin conexión.' : title)
+}
 /** A refused tap: what stayed as it was, why, and `retry` only where trying again can help (no answer, or the server failed). */
 function tapRefusal(task, status, error, again) {
-  const { kind, title } = recovery(error)
+  const { kind } = recovery(error)
   const code = Number(error?.status || error?.httpStatus || 0)
   const what = taskWords(task)
   return {
@@ -311,7 +316,7 @@ function tapRefusal(task, status, error, again) {
       status === 'Closed'
         ? `«${what}» sigue pendiente`
         : `«${what}» no se reabrió`,
-    reason: errorText(error) || (kind === 'network' ? 'Sin conexión.' : title),
+    reason: refusalReason(error),
     retry: kind === 'network' || code >= 500 ? again : null,
   }
 }
@@ -535,10 +540,8 @@ export function useFollowupTaps({ key, settle = null, refused = null }) {
 
 /** A refused tag save the page cannot open its dialog for: said in a toast, with «Abrir» when `open` can. */
 function toastTagsRefused(error, open = null) {
-  const { kind, title } = recovery(error)
   toast.error('Las etiquetas no se guardaron', {
-    description:
-      errorText(error) || (kind === 'network' ? 'Sin conexión.' : title),
+    description: refusalReason(error),
     action: open ? { label: 'Abrir', onClick: open } : undefined,
   })
 }
@@ -548,12 +551,14 @@ function toastTagsRefused(error, open = null) {
  * newer of the version its dialog started from and the one the last answer
  * left, so a second save never meets the first as someone else's change. Each
  * answer goes to `answered(answer)` (the page patches its record; no read
- * follows). A refusal stops the writes queued after it and hands the page
- * `refused({ error, tags, base })` with the last tags asked for; with another
- * dialog up it is a toast with «Abrir», and once the page shows another record
- * or has gone, a toast alone.
+ * follows); an answer for a record the page no longer shows goes to
+ * `away(where)`, so the page's kept copy of that record is read afresh. A
+ * refusal stops the writes queued after it and hands the page
+ * `refused({ error, tags, base })` with the last tags asked for; with a dialog
+ * up it is a toast with «Abrir», and once the page shows another record or has
+ * gone, a toast alone.
  */
-export function useTagTaps({ target, answered, refused }) {
+export function useTagTaps({ target, answered, refused, away }) {
   const writes = useTapWrites()
   const asked = ref(null)
   let turn = 0
@@ -575,6 +580,7 @@ export function useTagTaps({ target, answered, refused }) {
     const mine = ++turn
     const at = epoch
     const where = sourceRef(toValue(target))
+    // Keyed at the tap: a write queued here may run after another record opened.
     const { id } = useRequestIds(`tags:${where.source}:${where.name}`)
     asked.value = tags
     latest = tags
@@ -592,7 +598,10 @@ export function useTagTaps({ target, answered, refused }) {
             payload,
             request_id: id(payload),
           })
-          if (!here(at)) return answer
+          if (!here(at)) {
+            away?.(where)
+            return answer
+          }
           if (answer?.modified) left = String(answer.modified)
           answered(answer)
           if (mine === turn) asked.value = null

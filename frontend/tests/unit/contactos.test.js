@@ -47,6 +47,12 @@ import {
   useRequestIds,
 } from '../../src/composables/useContactos.js'
 import {
+  prefetchRecord as warmRecord,
+  registerRecordLoader,
+  resetRecordPrefetch,
+} from '@/utils/recordPrefetch'
+import { resetRecordMemory } from '@/utils/recordCache'
+import {
   contactColumns,
   followupWhen,
   formatDay as formatDay2,
@@ -2013,14 +2019,15 @@ describe('contactosPendientes', () => {
           today: TODAY,
           configuration: {},
         }),
-        get_record: () => ({
+        // CONT-1 is the contact under test; any other is a second one with no tags.
+        get_record: ({ name = 'CONT-1' } = {}) => ({
           doctype: 'Contact',
-          name: 'CONT-1',
+          name,
           source: 'contact',
-          title: 'Ana López',
+          title: name === 'CONT-1' ? 'Ana López' : 'Luis Pérez',
           kind: 'person',
-          modified: stored.modified,
-          tags: [...stored.tags],
+          modified: name === 'CONT-1' ? stored.modified : 'w1',
+          tags: name === 'CONT-1' ? [...stored.tags] : [],
           capabilities: { write: true },
           fields: {},
           editor_meta: { fields: [] },
@@ -2069,6 +2076,11 @@ describe('contactosPendientes', () => {
       tasks = []
       stored = { tags: ['VIP'], modified: 'v1' }
       saves = []
+    })
+    afterEach(() => {
+      registerRecordLoader('Contacto', null)
+      resetRecordPrefetch()
+      resetRecordMemory()
     })
 
     it('«Guardar etiquetas» shows the chips and closes at the tap; the answer patches the record with no read after it', async () => {
@@ -2189,6 +2201,59 @@ describe('contactosPendientes', () => {
       await settle()
       expect(field().value).toBe('VIP, Mayoreo')
       expect(root.textContent).toContain('Este contacto está bloqueado.')
+    })
+
+    it('a refusal while the tag dialog is open again: «Abrir» shows it there, with what was sent and why', async () => {
+      const write = deferred()
+      tagServer(() =>
+        write.promise.then(() => {
+          throw refusal('Este contacto está bloqueado.')
+        }),
+      )
+      await mount('/contactos/contact/CONT-1')
+      await vi.waitFor(() => expect(chips()).toEqual(['VIP']))
+      await edit('Editar etiquetas', 'VIP, Mayoreo')
+      button('Editar etiquetas').click()
+      await settle()
+      field().value = 'VIP, Mayoreo, Fre'
+      field().dispatchEvent(new Event('input'))
+      await settle()
+      // The tag dialog itself is the one up (frappe-ui's Dialog has the role; the stub here has not).
+      const up = document.createElement('div')
+      up.setAttribute('role', 'dialog')
+      document.body.append(up)
+      write.resolve()
+      await vi.waitFor(() => expect(state.toast.error).toHaveBeenCalled())
+      up.remove()
+      expect(chips()).toEqual(['VIP'])
+      expect(root.textContent).not.toContain('Este contacto está bloqueado.')
+      state.toast.error.mock.calls[0][1].action.onClick()
+      await settle()
+      expect(field().value).toBe('VIP, Mayoreo')
+      expect(root.textContent).toContain('Este contacto está bloqueado.')
+    })
+
+    it('an answer that lands after another contact opened leaves no older read of this one for the way back', async () => {
+      // The route's record read as the SPA registers it (utils/recordLoaders.js).
+      registerRecordLoader('Contacto', {
+        id: (p) => (p.source && p.name ? `${p.source}/${p.name}` : null),
+        load: (p) =>
+          contactosApi('get_record', { source: p.source, name: p.name }),
+      })
+      const write = deferred()
+      tagServer((args) => write.promise.then(() => keep(args)))
+      await mount('/contactos/contact/CONT-1')
+      await vi.waitFor(() => expect(chips()).toEqual(['VIP']))
+      await edit('Editar etiquetas', 'VIP, Mayoreo')
+      await router.push('/contactos/contact/CONT-2')
+      await vi.waitFor(() => expect(root.textContent).toContain('Luis Pérez'))
+      // A finger on the way back starts CONT-1's read before Doco answers.
+      warmRecord('Contacto', { source: 'contact', name: 'CONT-1' })
+      await settle()
+      write.resolve()
+      await settle()
+      await router.push('/contactos/contact/CONT-1')
+      await vi.waitFor(() => expect(chips()).toEqual(['VIP', 'Mayoreo']))
     })
   })
 
