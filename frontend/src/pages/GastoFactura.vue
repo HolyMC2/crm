@@ -650,6 +650,7 @@
       :currency="doc.currency || ''"
       :can-request="!!pasos?.can_request_cfdi"
       :send="sendCfdi"
+      :settled="writesEnded"
       @update:open="(v) => !v && (sheet = '')"
       @request="sheet = 'request'"
     />
@@ -748,7 +749,6 @@ import { useTapWrites } from '@/composables/useTapWrites'
 import {
   LIVE_DOCTYPES,
   RECORD_KEYS,
-  RESEND_MS,
   answerElsewhere,
   bankLabel,
   bankUrl,
@@ -759,7 +759,6 @@ import {
   loadGastosBoot,
   markOwn,
   money,
-  outcomeUnknown,
   paidLabel,
   paidSince,
   paying,
@@ -768,6 +767,7 @@ import {
   problemOf,
   recordShortcuts,
   requestId,
+  resendLost,
   savingWord,
   statusLabel,
   undoNow,
@@ -1039,10 +1039,11 @@ function onBack(event) {
 }
 const askBanner = ref(null)
 // The bill's own decision, repeated in the phone bar of the ask banner.
+// «Pagar» waits for a payment or a return saving: either changes what is owed.
 const primaryAction = computed(() => {
   const allowed = (key) =>
     actions.value.some((action) => action.key === key && action.allowed)
-  if (allowed('pay') && !saving.value)
+  if (allowed('pay') && !saving.value && !returning.value)
     return {
       label: __('Pay', null, 'Gastos'),
       run: () => (payOpen.value = true),
@@ -1070,7 +1071,7 @@ const nextSteps = computed(() => {
           run: () => (reviewOpen.value = true),
         })
     } else if (action.key === 'pay' && action.allowed) {
-      if (!saving.value)
+      if (!saving.value && !returning.value)
         out.push({
           key: 'pay',
           label: __('Pay', null, 'Gastos'),
@@ -1112,6 +1113,8 @@ const doors = computed(() =>
   billDoors(pasos.value, fiscal.value)
     // A draft's lines open its edit sheet, once the record allows editing.
     .filter((door) => door.key !== 'lines' || canEdit.value)
+    // A return saving: the next one is offered from its answer's pieces.
+    .filter((door) => door.key !== 'return' || !returning.value)
     .map((door) => ({ ...door, run: () => openDoor(door.key) })),
 )
 function openDoor(key) {
@@ -1306,29 +1309,15 @@ function ask(action, reason) {
 }
 
 // One write of this bill in the page's queue: `call(rid)` asks the server and
-// a lost answer is asked again with the same request id (`resend: false` for
-// a write the server cannot replay). Resolves to { status: done, result } or
-// { status: refused | unknown, problem }.
+// a lost answer is asked again with the same request id, as a payment is
+// (`resend: false` for a write the server cannot replay).
 function send(rid, call, { resend = true } = {}) {
-  return writes.run(
-    async () => {
-      for (let attempt = 0; ; attempt++) {
-        try {
-          return { status: 'done', result: await call(rid) }
-        } catch (error) {
-          const unknown = outcomeUnknown(error)
-          if (!unknown || !resend || attempt >= RESEND_MS.length)
-            return {
-              status: unknown ? 'unknown' : 'refused',
-              problem: problemOf(error),
-            }
-          await new Promise((done) => setTimeout(done, RESEND_MS[attempt]))
-        }
-      }
-    },
-    { settle: false },
-  )
+  return writes.run(() => resendLost(() => call(rid), { resend }), {
+    settle: false,
+  })
 }
+// Resolves once every write already in the page's queue has ended.
+const writesEnded = () => writes.enqueue(() => null)
 let gone = false
 onBeforeUnmount(() => (gone = true))
 // The bill a write was for is still the one on screen.
@@ -1787,7 +1776,7 @@ async function openFromList() {
   if (route.query.accion === 'pagar') {
     await forgetQuery('accion')
     const pay = actions.value.find((a) => a.key === 'pay')
-    if (pay?.allowed && !saving.value) payOpen.value = true
+    if (pay?.allowed && !saving.value && !returning.value) payOpen.value = true
     return
   }
   if (route.query.accion !== 'registrar') return
@@ -1811,7 +1800,7 @@ function onKey(event) {
     back: () => goBack(),
     pay: () => {
       const pay = allowed('pay')
-      if (saving.value) return
+      if (saving.value || returning.value) return
       if (pay?.allowed) payOpen.value = true
       else if (pay?.fallback === 'release') releaseHold()
       else if (pay) ask(pay.fallback || 'pay', pay.reason)

@@ -413,30 +413,36 @@ export function paidSince(bill, from) {
   return paying.has(bill) || (savedAt.get(bill) ?? -1) > from
 }
 
-// One write in the queue: `send(attempt)` asks the server; an unknown outcome
-// is sent again (the caller keeps its request id) until RESEND_MS runs out.
+/** One write asked until it answers: a lost answer is asked again after RESEND_MS (the caller keeps its request id; `resend: false` for a write the server cannot replay); resolves to `{ status: done, result }` or `{ status: refused | unknown, error, problem }`. */
+export async function resendLost(send, { resend = true } = {}) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return { status: 'done', result: await send() }
+    } catch (error) {
+      const unknown = outcomeUnknown(error)
+      if (!unknown || !resend || attempt >= RESEND_MS.length)
+        return {
+          status: unknown ? 'unknown' : 'refused',
+          error,
+          problem: problemOf(error),
+        }
+      await wait(RESEND_MS[attempt])
+    }
+  }
+}
+
+// One payment in the queue, asked again while its answer is lost.
 function queueWrite(bill, shown, send) {
   paying.set(bill, shown)
   return payWrites.run(
     async () => {
       let status = 'unknown'
       try {
-        for (let attempt = 0; ; attempt++) {
-          try {
-            const result = await send()
-            status = 'done'
-            // What «Pagar» offered changed with it: read again before it opens.
-            forgetPayOptions(bill)
-            return { bill, status, result }
-          } catch (error) {
-            const unknown = outcomeUnknown(error)
-            if (!unknown || attempt >= RESEND_MS.length) {
-              status = unknown ? 'unknown' : 'refused'
-              return { bill, status, error, problem: problemOf(error) }
-            }
-            await wait(RESEND_MS[attempt])
-          }
-        }
+        const answer = await resendLost(send)
+        status = answer.status
+        // What «Pagar» offered changed with it: read again before it opens.
+        if (status === 'done') forgetPayOptions(bill)
+        return { bill, ...answer }
       } finally {
         if (status !== 'refused') noteSaved(bill)
         paying.delete(bill)

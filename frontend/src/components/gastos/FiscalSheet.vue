@@ -139,6 +139,8 @@ const props = defineProps({
   canRequest: { type: Boolean, default: false },
   // The page's write queue: `send(call)` resolves to { status, result, problem }.
   send: { type: Function, required: true },
+  // Resolves once the writes the page is saving for this bill have ended.
+  settled: { type: Function, required: true },
 })
 const emit = defineEmits(['update:open', 'request'])
 // The sheet as the server last answered it, and the writes still saving on top.
@@ -179,6 +181,8 @@ async function load(quiet = false) {
   loading.value = !quiet
   if (!quiet) problem.value = ''
   try {
+    // A link or a mark of this bill still saving: read the CFDI it leaves.
+    await props.settled()
     base.value = await fiscalApi('bill_options', { name: props.name })
   } catch (error) {
     if (!quiet) {

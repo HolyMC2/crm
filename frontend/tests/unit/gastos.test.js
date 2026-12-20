@@ -3426,6 +3426,65 @@ describe('gastosPages', () => {
       expect(fiscalRow().textContent).toContain('Missing CFDI')
     })
 
+    it('the CFDI sheet opened again while «Ligar» saves reads the CFDI once the link has answered', async () => {
+      answers.invoice = record()
+      answers.bill_options = {
+        applies: true,
+        ...FISCAL,
+        evidence: [],
+        candidates: [
+          { source: 'sat', ref: 'U-1', uuid: 'U-1', issuer: 'Renta Local' },
+        ],
+        can_attach: true,
+        can_link_sat: true,
+      }
+      const writes = hold('bill_link')
+      await mountAt('/gastos/factura/PI-1')
+      const openSheet = () =>
+        fiscalRow().querySelector('[data-fiscal-open]').click()
+      openSheet()
+      const link = await vi.waitFor(() => {
+        const found = document.body.querySelector(
+          '[data-fiscal-candidate] button',
+        )
+        expect(found).toBeTruthy()
+        return found
+      })
+      link.click()
+      await nextTick()
+      document.body
+        .querySelector('[role="dialog"] [aria-label="Close"]')
+        .click()
+      await flush()
+      expect(
+        document.body.querySelector('[data-testid="fiscal-sheet"]'),
+      ).toBeNull()
+      const options = count('bill_options')
+      openSheet()
+      await flush()
+      // The new sheet waits for the link: it never offers «Ligar» on that CFDI.
+      expect(count('bill_options')).toBe(options)
+      expect(document.body.querySelector('[data-fiscal-candidate]')).toBeNull()
+      answers.bill_options = {
+        ...answers.bill_options,
+        state: 'evidence',
+        evidence: [{ source: 'sat', ref: 'U-1', label: 'U-1', can_undo: true }],
+        candidates: [],
+      }
+      writes.answer('bill_link', {
+        ...answers.bill_options,
+        modified: '2026-10-06 10:00:00',
+      })
+      await flush()
+      await vi.waitFor(() => expect(count('bill_options')).toBe(options + 1))
+      await vi.waitFor(() =>
+        expect(
+          document.body.querySelector('[data-fiscal-evidence]')?.textContent,
+        ).toContain('U-1'),
+      )
+      expect(document.body.querySelector('[data-fiscal-candidate]')).toBeNull()
+    })
+
     const pick = async (input, name) => {
       const file = new File(['<cfdi:Comprobante/>'], name, { type: 'text/xml' })
       Object.defineProperty(input, 'files', {
@@ -3792,7 +3851,7 @@ describe('gastosPages', () => {
       expect(toast.error).toHaveBeenCalledWith('Esa persona no paga facturas.')
     })
 
-    it('«Devolver» reads «Devolviendo…» at the tap; «Deshacer» comes only with the answer', async () => {
+    it('«Devolver» reads «Devolviendo…» at the tap; «Pagar», «Devolver» and «Deshacer» come back only with the answer', async () => {
       answers.invoice = record()
       answers.return_options = {
         allowed: true,
@@ -3812,11 +3871,16 @@ describe('gastosPages', () => {
       const writes = hold('return_goods')
       await mountAt('/gastos/factura/PI-1')
       const reads = count('invoice')
+      const payStep = () =>
+        hero().querySelector('[data-testid="bill-next"] [data-step="pay"]')
+      const returnDoor = () =>
+        [...document.body.querySelectorAll('button, a')].find(
+          (b) => b.textContent.trim() === 'Return to the supplier',
+        )
+      expect(payStep()).toBeTruthy()
       root.querySelector('[data-testid="documentos-acciones"]').click()
       await flush()
-      ;[...document.body.querySelectorAll('button, a')]
-        .find((b) => b.textContent.trim() === 'Return to the supplier')
-        .click()
+      returnDoor().click()
       const qty = await vi.waitFor(() => {
         const found = document.body.querySelector('[data-return-line] input')
         expect(found).toBeTruthy()
@@ -3841,6 +3905,12 @@ describe('gastosPages', () => {
       expect(
         toast.success.mock.calls.some(([text]) => /Returned/.test(text)),
       ).toBe(false)
+      // A return changes what is owed: no «Pagar» on the old balance, and no
+      // second «Devolver» offering the pieces already going back.
+      expect(payStep()).toBeNull()
+      root.querySelector('[data-testid="documentos-acciones"]').click()
+      await flush()
+      expect(returnDoor()).toBeUndefined()
       writes.answer('return_goods', {
         name: 'PI-1',
         documents: [{ doctype: 'Purchase Invoice', name: 'PI-RET-1' }],
@@ -3851,6 +3921,8 @@ describe('gastosPages', () => {
       })
       await flush()
       expect(hero().textContent).not.toContain('Returning…')
+      expect(payStep()).toBeTruthy()
+      expect(returnDoor()).toBeTruthy()
       expect(toast.success).toHaveBeenCalledWith(
         'Returned: debit note PI-RET-1',
         expect.objectContaining({
