@@ -828,6 +828,16 @@ const routes = [
     },
   },
   {
+    path: '/bancos/fiscal-mx',
+    name: 'BancosFiscalMx',
+    component: () => import('@/pages/FiscalMx.vue'),
+    meta: {
+      app: 'bancos',
+      title: 'Cumplimiento fiscal MX',
+      ownPhoneHeader: true,
+    },
+  },
+  {
     path: '/cartera',
     name: 'CarteraDespacho',
     component: () => import('@/pages/Cartera.vue'),
