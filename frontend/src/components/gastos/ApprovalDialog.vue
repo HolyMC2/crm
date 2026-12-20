@@ -231,9 +231,10 @@ function send() {
   sendAsk(id, typed).then((answer) => {
     if (answer.status === 'done') {
       const result = answer.result
-      toast.success(sentLine(result, typed), { id: shown })
-      // Another record's page reads its own asks.
-      if (stillHere(typed)) emit('sent', result)
+      // Another record's page reads its own asks; the toast names the record.
+      const here = stillHere(typed)
+      toast.success(sentLine(result, typed, here ? '' : about), { id: shown })
+      if (here) emit('sent', result)
       return
     }
     toast.dismiss(shown)
@@ -281,10 +282,26 @@ function elsewhere(typed, about, answer) {
   })
 }
 
-function sentLine(result, typed) {
+// `about` names the record when the host has moved on to another one.
+function sentLine(result, typed, about = '') {
   const who = (result.assigned || []).join(', ')
+  const isClaim = typed.doctype === 'Expense Claim'
+  if (about && isClaim)
+    return result.created
+      ? __("{0}'s expense: request sent to {1}.", [about, who])
+      : __("{0}'s expense: {1} already has it in their pending list.", [
+          about,
+          who,
+        ])
+  if (about)
+    return result.created
+      ? __('Bill from {0}: request sent to {1}.', [about, who])
+      : __('Bill from {0}: {1} already has it in their pending list.', [
+          about,
+          who,
+        ])
   if (result.created) return __('Request sent to {0}.', [who])
-  return typed.doctype === 'Expense Claim'
+  return isClaim
     ? __('{0} already has this expense in their pending list.', [who])
     : __('{0} already has this bill in their pending list.', [who])
 }

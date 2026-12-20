@@ -206,15 +206,11 @@
             <div class="flex flex-wrap gap-2 pt-2" data-testid="bill-next">
               <!-- A payment, the registration, the release or a return saving:
                    where its step was, until the server says. -->
-              <span
+              <SavingPill
                 v-if="savingLabel"
-                role="status"
-                class="inline-flex min-h-12 items-center gap-2 rounded-full bg-surface-blue-1 px-5 text-base-medium text-ink-blue-9"
+                :label="savingLabel"
                 :data-bill-paying="saving ? '' : undefined"
-              >
-                <LucideLoaderCircle class="size-5 animate-spin" />
-                {{ savingLabel }}
-              </span>
+              />
               <button
                 v-if="registering"
                 type="button"
@@ -711,6 +707,7 @@ import { scrollWithin } from '@/utils/scrollWithin'
 import ApprovalDialog from '@/components/gastos/ApprovalDialog.vue'
 import RegistrationFix from '@/components/gastos/RegistrationFix.vue'
 import PayDialog from '@/components/gastos/PayDialog.vue'
+import SavingPill from '@/components/gastos/SavingPill.vue'
 import ApprovalAsk from '@/components/pendientes/ApprovalAsk.vue'
 import { shellBoot } from '@/composables/muelleShell'
 import { can } from '@/vendor/muelle-shell/contracts'
@@ -786,7 +783,6 @@ import { modeOfPaymentLabel } from '@/utils/modeOfPayment'
 import { keyAction } from '@/utils/powerList'
 import { formatDay } from '@/utils/contactos'
 import { displayName, formatQty } from '@/utils/display'
-import LucideLoaderCircle from '~icons/lucide/loader-circle'
 import { tenantCurrency } from '@/utils/tenantFormat'
 
 const EditSheet = defineAsyncComponent(

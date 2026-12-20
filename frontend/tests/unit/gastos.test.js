@@ -1535,6 +1535,9 @@ describe('gastosEmpleados', () => {
       })
       await flush()
       expect(hero().textContent).toContain('Expense approved')
+      expect(hero().querySelector('p[role="status"]').className).toContain(
+        'text-ink-green-8',
+      )
       expect(hero().textContent).toContain('Ask for it to be reimbursed')
       // «Siguiente» was read when the claim opened, never after the decision.
       expect(count('queue')).toBe(1)
@@ -1631,6 +1634,21 @@ describe('gastosEmpleados', () => {
         'Sin ticket',
       )
       expect(hero().textContent).not.toContain('Rejected · saving')
+      // Sent again and saved: a rejection settles in grey, never green.
+      sheet('decide-confirm').click()
+      await flush()
+      writes.answer('decide', {
+        ok: true,
+        code: 'rejected',
+        message: 'Expense rejected',
+        state: 'rejected',
+        actions: [],
+      })
+      await flush()
+      const line = hero().querySelector('p[role="status"]')
+      expect(line.textContent).toContain('Expense rejected')
+      expect(line.className).toContain('text-ink-gray-8')
+      expect(line.className).not.toContain('text-ink-green-8')
     })
 
     it('«Reembolsar» reads «Reembolsando…» until the payment answers, never paid before', async () => {
@@ -2119,9 +2137,10 @@ describe('gastosEmpleados', () => {
         assignments: [{ user: 'ana@example.test', full_name: 'Ana' }],
       })
       await flush()
-      expect(toast.success).toHaveBeenCalledWith('Request sent to Ana.', {
-        id: undefined,
-      })
+      expect(toast.success).toHaveBeenCalledWith(
+        "Juana Pérez's expense: request sent to Ana.",
+        { id: undefined },
+      )
       expect(hero().textContent).not.toContain('Waiting on')
       expect(approvalSheet()).toBeNull()
       expect(count('claim')).toBe(reads)
@@ -2256,6 +2275,178 @@ describe('gastosEmpleados', () => {
       expect(second.body.name).toBeFalsy()
       expect(second.body.request_id).not.toBe(first.body.request_id)
       expect(root.querySelectorAll('[data-claim-filing]')).toHaveLength(0)
+      // Two toasts, each naming its expense.
+      const toasts = toast.success.mock.calls
+        .map(([text]) => String(text))
+        .filter((text) => text.startsWith('Expense saved'))
+      expect(toasts).toHaveLength(2)
+      expect(toasts[0]).toMatch(/^Expense saved: Taxi \S*100\.00\. /)
+      expect(toasts[1]).toMatch(/^Expense saved: Taxi \S*55\.00\. /)
+    })
+
+    it('a claim opened again while its decision saves reads «Guardando…», never «no answer», and sends it once', async () => {
+      toApprove('HR-EXP-45', 'HR-EXP-46')
+      const writes = hold('decide')
+      const router = await mountAt(
+        `/gastos/gasto/HR-EXP-45${fromList('por-aprobar')}`,
+      )
+      await click('Approve')
+      answers.claim = record(
+        { name: 'HR-EXP-46', employee_name: 'Luis Gómez' },
+        [{ key: 'decide', allowed: true }],
+      )
+      await click('Next')
+      expect(router.currentRoute.value.params.name).toBe('HR-EXP-46')
+      answers.claim = record({ name: 'HR-EXP-45' }, [
+        { key: 'decide', allowed: true },
+      ])
+      await router.push(`/gastos/gasto/HR-EXP-45${fromList('por-aprobar')}`)
+      await flush()
+      expect(
+        root.querySelector('[data-testid="claim-pending-decision"]'),
+      ).toBeNull()
+      expect(chip().textContent).toContain('Saving…')
+      expect(hero().querySelector('[data-claim-saving]')).toBeTruthy()
+      expect(buttons()).not.toContain('Check result')
+      expect(writes.sent('decide')).toHaveLength(1)
+      answers.claim = record(
+        { name: 'HR-EXP-45', state: 'to_reimburse', docstatus: 1 },
+        [],
+      )
+      writes.answer('decide', {
+        ok: true,
+        code: 'approved',
+        message: 'Expense approved',
+        state: 'to_reimburse',
+        outstanding: 300,
+        actions: [],
+      })
+      await flush()
+      expect(chip().textContent).toContain('Approved · to reimburse')
+      expect(
+        root.querySelector('[data-testid="claim-pending-decision"]'),
+      ).toBeNull()
+      expect(writes.sent('decide')).toHaveLength(1)
+    })
+
+    // Every try of a write lost (503), the last after «Siguiente».
+    async function loseEveryTry(writes, method) {
+      vi.useFakeTimers()
+      for (const ms of [...RESEND_MS, 10]) {
+        writes.lose(method)
+        await vi.advanceTimersByTimeAsync(ms)
+      }
+      vi.useRealTimers()
+      await flush()
+    }
+
+    it('a payment whose answer is lost after «Siguiente» says there is no answer yet, never that it was not made', async () => {
+      toApprove('HR-EXP-47', 'HR-EXP-48')
+      answers.get_capabilities.claims = claimsOn({
+        decide: true,
+        reimburse: true,
+        chips: ['mios', 'por-aprobar'],
+      })
+      answers.decide = {
+        ok: true,
+        code: 'approved',
+        message: 'Expense approved',
+        state: 'to_reimburse',
+        outstanding: 300,
+        actions: [{ key: 'reimburse', label: 'Reimburse now' }],
+      }
+      answers.reimburse_options = reimburseOptions('HR-EXP-47')
+      const writes = hold('reimburse')
+      const router = await mountAt(
+        `/gastos/gasto/HR-EXP-47${fromList('por-aprobar')}`,
+      )
+      await click('Approve')
+      await click('Reimburse now')
+      sheet('reimburse-confirm').click()
+      await flush()
+      answers.claim = record(
+        { name: 'HR-EXP-48', employee_name: 'Luis Gómez' },
+        [{ key: 'decide', allowed: true }],
+      )
+      await click('Next')
+      expect(router.currentRoute.value.params.name).toBe('HR-EXP-48')
+      await loseEveryTry(writes, 'reimburse')
+      const tries = writes.sent('reimburse')
+      expect(tries).toHaveLength(RESEND_MS.length + 1)
+      expect(new Set(tries.map((t) => t.body.request_id)).size).toBe(1)
+      const texts = toast.error.mock.calls.map(([text]) => String(text))
+      expect(texts.some((t) => t.includes('was not reimbursed'))).toBe(false)
+      const [text, options] = toast.error.mock.calls.at(-1)
+      expect(text).toBe('No answer yet about the reimbursement to Juana Pérez.')
+      expect(options.action.label).toBe('Open expense')
+    })
+
+    it('a new expense with no answer while the next one is open names itself in the toast and says «Nuevo gasto» continues it', async () => {
+      answers.queue = {
+        chip: 'mios',
+        scope: null,
+        rows: [],
+        has_more: false,
+        counts: { mios: 0, capped: false, totals: [] },
+        guard: null,
+      }
+      answers.form_options = formOptions({ approver: 'ana@example.test' })
+      const writes = hold('save_claim')
+      const router = await mountAt(
+        '/gastos?segment=empleados&chip=mios&nuevo=1',
+      )
+      const body = sheet('claim-sheet')
+      body.querySelector('button[data-field="expense_type"]').click()
+      await flush()
+      ;[...document.body.querySelectorAll('[role="option"]')]
+        .find((b) => b.textContent.trim() === 'Taxi')
+        .click()
+      await flush()
+      const field = body.querySelector(
+        '[data-field="amount"] input, input[data-field="amount"]',
+      )
+      field.value = '100'
+      field.dispatchEvent(new Event('input'))
+      await flush()
+      sheet('claim-save').click()
+      await flush()
+      await router.push('/gastos?segment=empleados&chip=mios&nuevo=1')
+      await flush()
+      expect(sheet('claim-sheet')).toBeTruthy()
+      await loseEveryTry(writes, 'save_claim')
+      const [text] = toast.error.mock.calls.at(-1)
+      expect(text).toMatch(
+        /^No answer yet about Taxi \S*100\.00\. «New expense» continues it\.$/,
+      )
+    })
+
+    it('a decision whose answer is lost after «Siguiente» says there is no answer yet; its claim offers «Comprobar resultado»', async () => {
+      toApprove('HR-EXP-49', 'HR-EXP-50')
+      const writes = hold('decide')
+      const router = await mountAt(
+        `/gastos/gasto/HR-EXP-49${fromList('por-aprobar')}`,
+      )
+      await click('Approve')
+      answers.claim = record(
+        { name: 'HR-EXP-50', employee_name: 'Luis Gómez' },
+        [{ key: 'decide', allowed: true }],
+      )
+      await click('Next')
+      await loseEveryTry(writes, 'decide')
+      const [text, options] = toast.error.mock.calls.at(-1)
+      expect(text).toBe(
+        "No answer yet about the decision on Juana Pérez's expense.",
+      )
+      answers.claim = record({ name: 'HR-EXP-49' }, [
+        { key: 'decide', allowed: true },
+      ])
+      options.action.onClick()
+      await flush()
+      expect(router.currentRoute.value.params.name).toBe('HR-EXP-49')
+      expect(
+        root.querySelector('[data-testid="claim-pending-decision"]'),
+      ).toBeTruthy()
+      expect(buttons()).toContain('Check result')
     })
   })
 })

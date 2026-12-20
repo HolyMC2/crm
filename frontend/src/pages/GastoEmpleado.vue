@@ -115,7 +115,7 @@
               <p
                 role="status"
                 class="text-base-medium"
-                :class="done.pending ? 'text-ink-gray-8' : 'text-ink-green-8'"
+                :class="done.good ? 'text-ink-green-8' : 'text-ink-gray-8'"
               >
                 {{ done.message }}
               </p>
@@ -149,18 +149,11 @@
                 >
                   {{ __('Back to {0}', [back.label]) }}
                 </button>
-                <span
+                <SavingPill
                   v-if="writing && !done.pending"
-                  role="status"
-                  class="inline-flex min-h-12 items-center gap-2 rounded-full bg-surface-blue-1 px-5 text-base-medium text-ink-blue-9"
+                  :label="savingLabel(writing)"
                   data-claim-saving
-                >
-                  <span
-                    class="lucide-loader-circle size-5 animate-spin"
-                    aria-hidden="true"
-                  />
-                  {{ savingLabel(writing) }}
-                </span>
+                />
                 <template
                   v-for="action in writing ? [] : done.actions"
                   :key="action.key"
@@ -202,9 +195,10 @@
                 {{ advanceLine }}
               </p>
               <!-- A decision sent without an answer: it is checked, never
-                   replaced by another. -->
+                   replaced by another. While it still saves, «Guardando…»
+                   says so instead. -->
               <div
-                v-if="pendingDecide && canDecide"
+                v-if="pendingDecide && canDecide && writing?.kind !== 'decide'"
                 class="space-y-2 rounded-6 bg-surface-gray-2 p-3 text-base text-ink-gray-8"
                 role="status"
                 data-testid="claim-pending-decision"
@@ -239,18 +233,11 @@
               >
                 <!-- A reimbursement, a save or a send saving: where its step
                      was, until the server says. -->
-                <span
+                <SavingPill
                   v-if="writing"
-                  role="status"
-                  class="inline-flex min-h-12 items-center gap-2 rounded-full bg-surface-blue-1 px-5 text-base-medium text-ink-blue-9"
+                  :label="savingLabel(writing)"
                   data-claim-saving
-                >
-                  <span
-                    class="lucide-loader-circle size-5 animate-spin"
-                    aria-hidden="true"
-                  />
-                  {{ savingLabel(writing) }}
-                </span>
+                />
                 <button
                   v-for="(step, i) in writing ? [] : steps"
                   :key="step.key"
@@ -617,6 +604,7 @@ import ClaimGuard from '@/components/gastos/ClaimGuard.vue'
 import ClaimSheet from '@/components/gastos/ClaimSheet.vue'
 import DecideSheet from '@/components/gastos/DecideSheet.vue'
 import ReimburseDialog from '@/components/gastos/ReimburseDialog.vue'
+import SavingPill from '@/components/gastos/SavingPill.vue'
 import { ArchivosRegistroPanel } from '@/components/archivos'
 import PresupuestoChip from '@/components/presupuesto/PresupuestoChip.vue'
 import { shellBoot } from '@/composables/muelleShell'
@@ -1069,22 +1057,27 @@ async function decide(data, typed = null) {
   const result = answer.result
   if (answer.status === 'done' && result?.ok) {
     if (!here(name)) return
+    // Green for money approved; a rejection or a return settles in grey.
     done.value = {
       message: result.message,
       actions: result.actions || [],
       empty: __('Nothing to approve'),
+      good: operation.data.decision === 'approve',
     }
     patchState(result)
     return load()
   }
   markDone(name, false)
+  // A lost answer is not a refusal: the claim's «Comprobar resultado» asks.
   if (!here(name))
     return toldElsewhere(
       name,
-      __("The decision on {0}'s expense was not saved. {1}", [
-        who,
-        whyNot(answer),
-      ]),
+      answer.status === 'unknown'
+        ? __("No answer yet about the decision on {0}'s expense.", [who])
+        : __("The decision on {0}'s expense was not saved. {1}", [
+            who,
+            whyNot(answer),
+          ]),
     )
   done.value = null
   syncPending()
@@ -1146,13 +1139,16 @@ async function reimburse({ form, options, resumed = false }) {
       message: result.message,
       actions: [],
       empty: __('Nothing to reimburse'),
+      good: true,
     }
     return load()
   }
   if (!here(name))
     return toldElsewhere(
       name,
-      __('{0} was not reimbursed. {1}', [who, whyNot(answer)]),
+      answer.status === 'unknown'
+        ? __('No answer yet about the reimbursement to {0}.', [who])
+        : __('{0} was not reimbursed. {1}', [who, whyNot(answer)]),
     )
   reopen(
     'reimburse',

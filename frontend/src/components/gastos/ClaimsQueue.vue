@@ -508,9 +508,15 @@ function sent(result) {
   toast.success(result.message || __('Sent for approval'))
   load()
 }
-function saved(result) {
+// Each expense saved names itself, so two filed back to back read as two.
+function saved(result, shown) {
   toast.success(
-    __('Expense saved. Send it for approval when you have the photo.'),
+    shown?.type_label
+      ? __(
+          'Expense saved: {0} {1}. Send it for approval when you have the photo.',
+          [shown.type_label, money(shown.amount, shown.currency)],
+        )
+      : __('Expense saved. Send it for approval when you have the photo.'),
   )
   if (result) load()
 }

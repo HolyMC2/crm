@@ -62976,3 +62976,47 @@ msgstr "Aún no hay respuesta de la solicitud sobre la factura de {0}."
 #: frontend/src/components/gastos/ApprovalDialog.vue
 msgid "The request about the bill from {0} was not sent. {1}"
 msgstr "La solicitud sobre la factura de {0} no se envió. {1}"
+
+#: frontend/src/pages/GastoEmpleado.vue
+msgid "No answer yet about the decision on {0}'s expense."
+msgstr "Aún no hay respuesta de la decisión sobre el gasto de {0}."
+
+#: frontend/src/pages/GastoEmpleado.vue
+msgid "No answer yet about the reimbursement to {0}."
+msgstr "Aún no hay respuesta del reembolso a {0}."
+
+#: frontend/src/components/gastos/ApprovalDialog.vue
+msgid "{0}'s expense: request sent to {1}."
+msgstr "Gasto de {0}: solicitud enviada a {1}."
+
+#: frontend/src/components/gastos/ApprovalDialog.vue
+msgid "{0}'s expense: {1} already has it in their pending list."
+msgstr "Gasto de {0}: {1} ya lo tiene en sus pendientes."
+
+#: frontend/src/components/gastos/ApprovalDialog.vue
+msgid "Bill from {0}: request sent to {1}."
+msgstr "Factura de {0}: solicitud enviada a {1}."
+
+#: frontend/src/components/gastos/ApprovalDialog.vue
+msgid "Bill from {0}: {1} already has it in their pending list."
+msgstr "Factura de {0}: {1} ya la tiene en sus pendientes."
+
+#: frontend/src/components/gastos/ClaimSheet.vue
+msgid "No answer yet about {0}. «New expense» continues it."
+msgstr "Aún no hay respuesta sobre {0}. «Nuevo gasto» lo retoma."
+
+#: frontend/src/components/gastos/ClaimSheet.vue
+msgid "No answer yet about {0}."
+msgstr "Aún no hay respuesta sobre {0}."
+
+#: frontend/src/components/gastos/ClaimSheet.vue
+msgid "{0} was not sent for approval. {1}"
+msgstr "{0} no se envió a aprobar. {1}"
+
+#: frontend/src/components/gastos/ClaimSheet.vue
+msgid "{0} was not saved. {1}"
+msgstr "{0} no se guardó. {1}"
+
+#: frontend/src/components/gastos/ClaimsQueue.vue
+msgid "Expense saved: {0} {1}. Send it for approval when you have the photo."
+msgstr "Gasto guardado: {0} {1}. Envíalo a aprobar cuando tengas la foto."

@@ -502,7 +502,7 @@ function submit(sending) {
     const result = answer.result
     if (answer.status === 'done' && result?.ok) {
       if (gone) return toast.success(result.message)
-      return emit(sending ? 'sent' : 'saved', result)
+      return emit(sending ? 'sent' : 'saved', result, shown)
     }
     keepClaim(sent, {
       form: typed,
@@ -513,11 +513,26 @@ function submit(sending) {
     // Back as typed with why, unless the host moved on or another sheet is
     // open; a new expense then waits for the next «Nuevo gasto».
     if (gone || open.value || document.querySelector(OPEN_LAYER))
-      return toast.error(
-        answer.status === 'done' ? result?.message : answer.problem.detail,
-      )
+      return toast.error(notSent(answer, shown, sent.startsWith('new:')))
     reopening = sent.startsWith('new:') ? sent : ''
     open.value = true
   })
+}
+
+// A send the sheet cannot show again: the toast names the expense and says
+// why, or that its answer is still to come.
+function notSent(answer, shown, isNew) {
+  const what = `${shown.type_label} ${money(shown.amount, shown.currency)}`
+  if (answer.status === 'unknown')
+    return isNew
+      ? __('No answer yet about {0}. «New expense» continues it.', [what])
+      : __('No answer yet about {0}.', [what])
+  const why =
+    (answer.status === 'done'
+      ? answer.result?.message
+      : answer.problem?.detail) || ''
+  return shown.kind === 'send'
+    ? __('{0} was not sent for approval. {1}', [what, why])
+    : __('{0} was not saved. {1}', [what, why])
 }
 </script>
