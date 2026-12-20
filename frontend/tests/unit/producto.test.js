@@ -2690,6 +2690,36 @@ describe('productoRecord', () => {
       ).toContain('En Centro hay 2: no puedes dar de baja 3.')
     })
 
+    it('a merma whose answer is lost goes again as the same request; lost for good, the sheet comes back over the record as Doco has it, and sending again keeps the request', async () => {
+      const calls = serveAll({ register: OFFLINE })
+      await mountAt('/productos/ABIBMEX000130')
+      const reads = recordReads(calls)
+      vi.useFakeTimers()
+      try {
+        await mermaOf(2)
+        expect(registering()).not.toBeNull()
+        await vi.advanceTimersByTimeAsync(4100)
+      } finally {
+        vi.useRealTimers()
+      }
+      await vi.waitFor(() => expect(sheetOpen('merma')).not.toBeNull())
+      const sent = calls.filter(([method]) => method === 'register')
+      expect(sent).toHaveLength(3)
+      expect(new Set(sent.map(([, body]) => body.request_id)).size).toBe(1)
+      // The record as Doco has it (here, untouched), read once.
+      expect(recordReads(calls)).toBeGreaterThan(reads)
+      expect(store()).toContain('4 pza')
+      expect(registering()).toBeNull()
+      expect(
+        document.querySelector('[data-merma-error]').textContent,
+      ).toContain('We do not know if it was saved')
+      expect(document.querySelector('[data-merma-qty]').value).toBe('2')
+      document.querySelector('[data-merma-guardar]').click()
+      await flush()
+      const again = calls.filter(([method]) => method === 'register')
+      expect(again[3][1].request_id).toBe(sent[0][1].request_id)
+    })
+
     it('«Usar en la tienda» closes at the tap and the answer patches the store', async () => {
       const { toast } = await import('frappe-ui')
       toast.success.mockClear()

@@ -197,7 +197,7 @@
   </BottomSheet>
 </template>
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { Button, FormControl } from 'frappe-ui'
 import { BottomSheet, ChipGroup, ListRow } from '@/components/ui'
 import RadioDot from '@/components/documentos/RadioDot.vue'
@@ -403,10 +403,20 @@ async function save() {
 }
 
 // The sheet closes at the tap; the page shows the stock leaving and queues
-// the call. A refusal brings the sheet back as it was typed (nothing clears
-// it while closed), with Doco's reason.
+// the call. A refusal brings the sheet back as it was sent, with Doco's
+// reason; a lost answer keeps its request id, so sending it again as it was
+// never registers it twice.
 async function saveAtTap(args) {
   const item = props.item
+  const sent = {
+    warehouse: warehouse.value,
+    typed: typed.value,
+    picked: [...picked.value],
+    batch: batch.value,
+    custodian: custodian.value,
+    note: note.value,
+    key: sentKey,
+  }
   open.value = false
   try {
     const result = await props.send(args)
@@ -416,8 +426,19 @@ async function saveAtTap(args) {
     // Another product opened meanwhile, or the sheet again: the page said it.
     if (props.item !== item || open.value) return
     said(failure)
+    rid = outcomeUnknown(failure) ? args.request_id : null
+    sentKey = sent.key
     reopening = true
     open.value = true
+    // The store first: its own serial numbers and lots come back after it.
+    warehouse.value = sent.warehouse
+    nextTick(() => {
+      typed.value = sent.typed
+      picked.value = sent.picked
+      batch.value = sent.batch
+      custodian.value = sent.custodian
+      note.value = sent.note
+    })
     emit('refresh')
     // Its reason in sight above the button, even on a small phone.
     requestAnimationFrame(() =>
