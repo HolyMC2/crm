@@ -1,12 +1,12 @@
 <template>
   <!-- Editar a draft in a sheet (D1.2): the profile's fields (or the required
-       and list fields), the items, one «Guardar». Frappe validates on save;
-       its message shows here, and nothing the worker typed is lost. -->
+       and list fields), the items, one «Guardar». «Guardar» closes it at the
+       tap and the page saves behind; a refusal opens it again as typed with
+       Frappe's message (`restore`), so nothing the worker typed is lost. -->
   <BottomSheet
     :open="open"
     title="Editar borrador"
     :subtitle="subtitle"
-    :dismissible="!saving"
     @update:open="close"
   >
     <EmptyState v-if="loadError" state="error" :message="loadError" />
@@ -27,11 +27,11 @@
       <button
         type="button"
         :class="BTN.filled"
-        :disabled="saving || !form || !dirty"
+        :disabled="!form || !dirty"
         data-testid="documentos-edit-save"
         @click="save"
       >
-        {{ saving ? 'Guardando…' : 'Guardar' }}
+        Guardar
       </button>
     </template>
   </BottomSheet>
@@ -59,15 +59,17 @@ const props = defineProps({
   moreFields: { type: Array, default: null },
   fieldLabels: { type: Object, default: null },
   subtitle: { type: String, default: '' },
+  // A save refused behind the page: what was typed and why ({ changes, rows, error }).
+  restore: { type: Object, default: null },
 })
-const emit = defineEmits(['update:open', 'saved'])
+const emit = defineEmits(['update:open', 'save'])
 
 const form = ref(null)
 const changes = ref({})
 const rows = ref([])
-const saving = ref(false)
 const error = ref('')
 const loadError = ref('')
+let formOf = ''
 
 const startRows = computed(() => props.record.items?.rows || [])
 const dirty = computed(
@@ -80,10 +82,14 @@ watch(
   () => props.open,
   async (open) => {
     if (!open) return
-    error.value = ''
+    const kept = props.restore
+    error.value = kept?.error || ''
     loadError.value = ''
-    changes.value = {}
-    rows.value = startRows.value.map((r) => ({ ...r }))
+    changes.value = kept ? { ...kept.changes } : {}
+    rows.value = (kept?.rows || startRows.value).map((r) => ({ ...r }))
+    // The shape is the doctype's: a sheet opened again keeps the one it read.
+    if (form.value && formOf === props.record.doctype) return
+    formOf = props.record.doctype
     try {
       form.value = relabel(
         await docApi('form', {
@@ -103,10 +109,10 @@ watch(
 )
 
 function close(value) {
-  if (!saving.value) emit('update:open', value)
+  emit('update:open', value)
 }
 
-async function save() {
+function save() {
   const missing = missingRequired(
     form.value.fields,
     changes.value,
@@ -116,24 +122,15 @@ async function save() {
     error.value = `Falta: ${missing.join(', ')}.`
     return
   }
-  saving.value = true
   error.value = ''
   const values = { ...changes.value }
-  if (form.value.items && rowsChanged(startRows.value, rows.value))
-    values[form.value.items.fieldname] = rowsForSave(rows.value)
-  try {
-    await docApi('save', {
-      doctype: props.record.doctype,
-      name: props.record.name,
-      values,
-      modified: props.record.modified,
-    })
-    emit('saved')
-    emit('update:open', false)
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    saving.value = false
-  }
+  const moved = !!form.value.items && rowsChanged(startRows.value, rows.value)
+  if (moved) values[form.value.items.fieldname] = rowsForSave(rows.value)
+  emit('save', {
+    values,
+    changes: { ...changes.value },
+    rows: moved ? rows.value.map((r) => ({ ...r })) : null,
+  })
+  emit('update:open', false)
 }
 </script>

@@ -1,7 +1,9 @@
 <template>
   <!-- Compartir: send the record outside (the PDF or its link, through the
        phone's share sheet) or open it to a coworker who cannot see it yet
-       (Frappe's shares). Tapping a person shares or unshares at once. -->
+       (Frappe's shares). Tapping a person shares or unshares at once; with
+       `save` the page shows it at the tap and a spinner marks it until the
+       server answers. -->
   <BottomSheet
     :open="open"
     title="Compartir"
@@ -64,9 +66,17 @@
             :class="busy === person.user ? 'opacity-60' : ''"
             @click="toggle(person)"
           >
-            <template v-if="isShared(person.user)" #trailing>
+            <template
+              v-if="isShared(person.user) || pending.includes(person.user)"
+              #trailing
+            >
               <span
-                class="lucide-check size-5 text-ink-gray-8"
+                :class="
+                  pending.includes(person.user)
+                    ? 'lucide-loader-circle animate-spin'
+                    : 'lucide-check'
+                "
+                class="size-5 text-ink-gray-8"
                 aria-hidden="true"
               />
             </template>
@@ -80,8 +90,12 @@
         </li>
       </ul>
     </template>
-    <p v-if="error" role="alert" class="px-4 pb-3 text-base text-ink-red-7">
-      {{ error }}
+    <p
+      v-if="error || refusal"
+      role="alert"
+      class="px-4 pb-3 text-base text-ink-red-7"
+    >
+      {{ error || refusal }}
     </p>
   </BottomSheet>
 </template>
@@ -100,6 +114,11 @@ const props = defineProps({
   shared: { type: Array, default: () => [] },
   // the worker may share the record (activity.can.share)
   can: { type: Boolean, default: false },
+  // (person, 'add' | 'remove'): the page shows it at the tap and saves it behind
+  save: { type: Function, default: null },
+  // users whose change is still on its way, and why the last one was refused
+  pending: { type: Array, default: () => [] },
+  refusal: { type: String, default: '' },
 })
 const emit = defineEmits(['update:open', 'done'])
 const search = ref('')
@@ -161,6 +180,11 @@ watch(
 onBeforeUnmount(() => clearTimeout(timer))
 
 async function toggle(person) {
+  if (props.save) {
+    if (props.pending.includes(person.user)) return
+    error.value = ''
+    return props.save(person, isShared(person.user) ? 'remove' : 'add')
+  }
   if (busy.value) return
   busy.value = person.user
   error.value = ''

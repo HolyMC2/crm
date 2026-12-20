@@ -232,6 +232,13 @@ export default {
     }
   },
 
+  /** A new entry while it saves: ERPNext fetches the purpose from the type, and a standard type is named after its purpose. */
+  seed(doc) {
+    return MOVES[doc.stock_entry_type]
+      ? { ...doc, purpose: doc.stock_entry_type }
+      : doc
+  },
+
   /** Borrador · Confirmado (none once cancelled). */
   stages(record) {
     const h = record.header || {}

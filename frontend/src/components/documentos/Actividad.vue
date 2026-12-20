@@ -91,7 +91,12 @@
               >{{ event.snippet }}</span
             >
           </RouterLink>
-          <span class="text-sm text-ink-gray-6">{{ when(event.at) }}</span>
+          <!-- A write still on its way says so («Enviando…») where its time goes. -->
+          <span
+            class="text-sm text-ink-gray-6"
+            data-testid="documentos-event-when"
+            >{{ event.pending || when(event.at) }}</span
+          >
         </span>
       </li>
     </ol>

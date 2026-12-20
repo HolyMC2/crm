@@ -1,6 +1,8 @@
 <template>
   <!-- Asignar: who is on this document. Tap a coworker to add or remove them;
-       the change is saved at once (Frappe's assignments). -->
+       the change is saved at once (Frappe's assignments). With `save` the
+       page shows the change at the tap and saves it behind; a spinner marks
+       a person still on its way. -->
   <BottomSheet
     :open="open"
     title="Asignar"
@@ -20,8 +22,12 @@
         autocomplete="off"
       />
     </div>
-    <p v-if="error" role="alert" class="px-4 pb-2 text-base text-ink-red-7">
-      {{ error }}
+    <p
+      v-if="error || refusal"
+      role="alert"
+      class="px-4 pb-2 text-base text-ink-red-7"
+    >
+      {{ error || refusal }}
     </p>
     <ul class="pb-2" data-testid="documentos-people">
       <li v-for="person in shown" :key="person.user">
@@ -35,9 +41,17 @@
           :class="busy === person.user ? 'opacity-60' : ''"
           @click="toggle(person)"
         >
-          <template v-if="isAssigned(person.user)" #trailing>
+          <template
+            v-if="isAssigned(person.user) || pending.includes(person.user)"
+            #trailing
+          >
             <span
-              class="lucide-check size-5 text-ink-gray-8"
+              :class="
+                pending.includes(person.user)
+                  ? 'lucide-loader-circle animate-spin'
+                  : 'lucide-check'
+              "
+              class="size-5 text-ink-gray-8"
               aria-hidden="true"
             />
           </template>
@@ -64,6 +78,11 @@ const props = defineProps({
   subtitle: { type: String, default: '' },
   // [{ user, name }] already on the document
   assigned: { type: Array, default: () => [] },
+  // (person, 'add' | 'remove'): the page shows it at the tap and saves it behind
+  save: { type: Function, default: null },
+  // users whose change is still on its way, and why the last one was refused
+  pending: { type: Array, default: () => [] },
+  refusal: { type: String, default: '' },
 })
 const emit = defineEmits(['update:open', 'done'])
 const search = ref('')
@@ -111,6 +130,11 @@ watch(
 onBeforeUnmount(() => clearTimeout(timer))
 
 async function toggle(person) {
+  if (props.save) {
+    if (props.pending.includes(person.user)) return
+    error.value = ''
+    return props.save(person, isAssigned(person.user) ? 'remove' : 'add')
+  }
   if (busy.value) return
   busy.value = person.user
   error.value = ''

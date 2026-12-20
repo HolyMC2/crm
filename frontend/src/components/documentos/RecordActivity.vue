@@ -3,7 +3,9 @@
        it, its tags and shares as chips that also change them, a comment box,
        «Enviar por correo», and one timeline of events, comments and emails
        with a filter. Works on any readable doctype through crm.api.documentos;
-       pages mount it lazily. -->
+       pages mount it lazily. A comment, an assignee, a tag or a share shows
+       at the tap, marked until the server answers; a refusal takes it back
+       with the reason (a comment's words return to the box). -->
   <section
     class="flex flex-col gap-3"
     aria-labelledby="doc-record-activity"
@@ -27,7 +29,15 @@
         data-testid="record-activity-assign"
         @click="openSheet('assign')"
       >
-        <span class="lucide-user-plus size-4" aria-hidden="true" />
+        <span
+          :class="
+            assignOps.size
+              ? 'lucide-loader-circle animate-spin'
+              : 'lucide-user-plus'
+          "
+          class="size-4"
+          aria-hidden="true"
+        />
         {{ assignedLabel }}
       </button>
       <button
@@ -38,7 +48,15 @@
         :aria-label="`Etiqueta ${tag}: cambiar etiquetas`"
         @click="openSheet('tag')"
       >
-        <span class="lucide-tag size-4" aria-hidden="true" />
+        <span
+          :class="
+            tagOps.has(tag.toLowerCase())
+              ? 'lucide-loader-circle animate-spin'
+              : 'lucide-tag'
+          "
+          class="size-4"
+          aria-hidden="true"
+        />
         {{ tag }}
       </button>
       <button
@@ -60,10 +78,24 @@
         data-testid="record-activity-share"
         @click="openSheet('share')"
       >
-        <span class="lucide-users size-4" aria-hidden="true" />
+        <span
+          :class="
+            shareOps.size ? 'lucide-loader-circle animate-spin' : 'lucide-users'
+          "
+          class="size-4"
+          aria-hidden="true"
+        />
         {{ sharedLabel }}
       </button>
     </div>
+    <p
+      v-if="chipError && !sheet"
+      role="alert"
+      class="px-4 text-base text-ink-red-7"
+      data-testid="record-activity-chip-error"
+    >
+      {{ chipError }}
+    </p>
 
     <!-- The comment box: always open, one tap to write (Enter adds a line,
          Ctrl/⌘+Enter sends). -->
@@ -86,8 +118,8 @@
       <button
         type="submit"
         class="press flex size-11 flex-none items-center justify-center rounded-full bg-surface-gray-10 text-ink-base disabled:opacity-40"
-        :disabled="busy || !text.trim()"
-        :aria-label="busy ? 'Enviando comentario' : 'Comentar'"
+        :disabled="!text.trim()"
+        aria-label="Comentar"
         data-testid="record-activity-send"
       >
         <span class="lucide-send size-5" aria-hidden="true" />
@@ -154,8 +186,10 @@
       :name="name"
       :subtitle="title"
       :assigned="assigned"
+      :save="assignAtTap"
+      :pending="[...assignOps.keys()]"
+      :refusal="chipError"
       @update:open="closeSheet"
-      @done="setActivity"
     />
     <TagSheet
       v-if="sheet === 'tag'"
@@ -165,8 +199,10 @@
       :subtitle="title"
       :tags="tags"
       :can="!!can.tag"
+      :save="tagAtTap"
+      :pending="[...tagOps.keys()]"
+      :refusal="chipError"
       @update:open="closeSheet"
-      @done="setActivity"
     />
     <ShareSheet
       v-if="sheet === 'share'"
@@ -176,8 +212,10 @@
       :title="title"
       :shared="shared"
       :can="!!can.share"
+      :save="shareAtTap"
+      :pending="[...shareOps.keys()]"
+      :refusal="chipError"
       @update:open="closeSheet"
-      @done="setActivity"
     />
     <CorreoSheet
       v-if="correoMounted"
@@ -191,13 +229,25 @@
   </section>
 </template>
 <script setup>
-import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  reactive,
+  ref,
+  watch,
+} from 'vue'
+import { toast } from 'frappe-ui'
 import ChipGroup from '@/components/ui/ChipGroup.vue'
 import { chipClass } from '@/components/ui/chipClass'
 import Actividad from '@/components/documentos/Actividad.vue'
 import { docApi, errorText } from '@/documentos/api'
 import { BTN } from '@/documentos/tools'
 import { FILTERS, emailEvents, filterCounts } from '@/documentos/actividad'
+import { isStandIn } from '@/documentos/enCamino'
+import { sendKept } from '@/documentos/escrituras'
+import { newRequestId, useTapWrites } from '@/composables/useTapWrites'
+import { shellBoot } from '@/composables/muelleShell'
 import { hilo, senderName } from '@/components/correo/correo'
 import { tenantCurrency } from '@/utils/tenantFormat'
 
@@ -240,14 +290,38 @@ const correos = ref([])
 const canSendEmail = ref(false)
 const filter = ref('all')
 const text = ref('')
-const busy = ref(false)
 const error = ref('')
+const chipError = ref('')
 const field = ref(null)
 const sheet = ref('')
 const correoOpen = ref(false)
 const correoMounted = ref(false)
 
-const current = computed(() => own.value)
+// What was tapped and is still on its way, over the server's Actividad: new
+// comments first, and per person or tag whether it is being added or taken off.
+const writes = useTapWrites()
+const pendingComments = ref([])
+const assignOps = reactive(new Map())
+const tagOps = reactive(new Map())
+const shareOps = reactive(new Map())
+
+function overlay(list, ops, keyOf) {
+  const out = list.filter((x) => ops.get(keyOf(x))?.add !== false)
+  for (const [key, op] of ops)
+    if (op.add && !out.some((x) => keyOf(x) === key)) out.push(op.entry)
+  return out
+}
+const current = computed(() => {
+  const base = own.value
+  if (!base) return base
+  return {
+    ...base,
+    events: [...pendingComments.value, ...(base.events || [])],
+    assigned: overlay(base.assigned || [], assignOps, (a) => a.user),
+    tags: overlay(base.tags || [], tagOps, (t) => t.toLowerCase()),
+    shared: overlay(base.shared || [], shareOps, (s) => s.user),
+  }
+})
 const assigned = computed(() => current.value?.assigned || [])
 const tags = computed(() => current.value?.tags || [])
 const shared = computed(() => current.value?.shared || [])
@@ -316,11 +390,15 @@ watch(
   () => [props.doctype, props.name],
   () => {
     filter.value = 'all'
+    pendingComments.value = []
+    for (const ops of [assignOps, tagOps, shareOps]) ops.clear()
+    chipError.value = ''
     if (!props.activity) {
       own.value = null
       load()
     }
-    loadEmails()
+    // A new document still saving has no mail yet.
+    if (!isStandIn(props.name)) loadEmails()
   },
   { immediate: true },
 )
@@ -338,26 +416,113 @@ function grow() {
   el.style.height = `${el.scrollHeight}px`
 }
 
-async function send() {
-  if (!text.value.trim() || busy.value) return
-  busy.value = true
-  error.value = ''
-  try {
-    setActivity(
-      await docApi('comment', {
-        doctype: props.doctype,
-        name: props.name,
-        text: text.value,
-      }),
-    )
-    text.value = ''
-    filter.value = filter.value === 'comment' ? 'comment' : 'all'
-    nextTick(grow)
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    busy.value = false
+const target = () => ({ doctype: props.doctype, name: props.name })
+const showing = (t) => props.doctype === t.doctype && props.name === t.name
+const me = () => shellBoot.value?.user?.full_name || ''
+
+function send() {
+  const typed = text.value
+  if (!typed.trim()) return
+  const t = target()
+  const rid = newRequestId()
+  const event = {
+    id: rid,
+    kind: 'comment',
+    at: new Date().toISOString(),
+    who: me(),
+    text: typed.trim(),
+    pending: 'Enviando…',
   }
+  pendingComments.value = [event, ...pendingComments.value]
+  text.value = ''
+  error.value = ''
+  filter.value = filter.value === 'comment' ? 'comment' : 'all'
+  nextTick(grow)
+  const drop = () => {
+    pendingComments.value = pendingComments.value.filter((e) => e.id !== rid)
+  }
+  return writes.run(
+    async () => {
+      try {
+        const activity = await sendKept('comment', {
+          ...t,
+          text: typed,
+          request_id: rid,
+        })
+        drop()
+        if (showing(t)) setActivity(activity)
+      } catch (e) {
+        drop()
+        if (!showing(t)) return toast.error(errorText(e))
+        error.value = errorText(e)
+        // The words come back to the box, before anything written since.
+        text.value = text.value.trim() ? `${typed}\n${text.value}` : typed
+        nextTick(grow)
+      }
+    },
+    { settle: false },
+  )
+}
+
+// One write per tap, in order behind the others; a second tap on the same
+// person or tag waits for the first.
+function change(method, ops, key, op, args) {
+  if (ops.has(key)) return
+  const t = target()
+  const rid = newRequestId()
+  ops.set(key, op)
+  chipError.value = ''
+  return writes.run(
+    async () => {
+      try {
+        const activity = await sendKept(method, {
+          ...t,
+          ...args,
+          request_id: rid,
+        })
+        if (!showing(t)) return
+        ops.delete(key)
+        setActivity(activity)
+      } catch (e) {
+        if (!showing(t)) return toast.error(errorText(e))
+        ops.delete(key)
+        chipError.value = errorText(e)
+      }
+    },
+    { settle: false },
+  )
+}
+function assignAtTap(person, key) {
+  const user = person.user
+  return change(
+    'assign',
+    assignOps,
+    user,
+    { add: key === 'add', entry: { user, name: person.name } },
+    { [key]: [user] },
+  )
+}
+function tagAtTap(key, tag) {
+  return change(
+    'tag',
+    tagOps,
+    tag.toLowerCase(),
+    { add: key === 'add', entry: tag },
+    { [key]: [tag] },
+  )
+}
+function shareAtTap(person, key) {
+  const user = person.user
+  return change(
+    'share',
+    shareOps,
+    user,
+    {
+      add: key === 'add',
+      entry: { user, name: person.name, everyone: false, write: false },
+    },
+    { [key]: [user] },
+  )
 }
 
 function openSheet(key) {

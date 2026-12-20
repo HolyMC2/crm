@@ -1,8 +1,10 @@
 <template>
   <!-- /documentos/:slug/nuevo (Shell SPEC §6 DD2, D1.2): a new draft, blank
        or prefilled by ERPNext's mapper (?origen=…&desde=…&con=…), a copy
-       (?duplicar=) or an amendment (?modificar=). Saving creates the draft and
-       opens it; «Confirmar» is its next step there. -->
+       (?duplicar=) or an amendment (?modificar=). «Guardar borrador» opens
+       the record at the tap with what was typed while the draft saves behind
+       it (documentos/enCamino.js); «Confirmar» is its next step there. A
+       refusal comes back here as typed, with the reason. -->
   <div class="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden">
     <AppBar
       :back="backTo"
@@ -65,10 +67,21 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { call } from 'frappe-ui'
+import { call, toast } from 'frappe-ui'
 import { AppBar, EmptyState } from '@/components/ui'
 import EditForm from '@/components/documentos/EditForm.vue'
 import { docApi, errorText } from '@/documentos/api'
+import {
+  keepRefusal,
+  openDocumentOnTheWay,
+  opensOnTheWay,
+  seedRecord,
+  takeRefusal,
+} from '@/documentos/enCamino'
+import { sendKept } from '@/documentos/escrituras'
+import { newRequestId } from '@/composables/useTapWrites'
+import { shellBoot } from '@/composables/muelleShell'
+import { whenIdle } from '@/utils/idleWarm'
 import {
   itemFromQuery,
   missingRequired,
@@ -168,12 +181,36 @@ function onBack(event) {
   goTo(router, back.value.to)
 }
 
+// The request id of the draft being saved: a save sent again after a lost
+// answer keeps it while the form is the same, so the server answers the draft
+// it already made.
+let rid = ''
+let sentKey = ''
+
+// This form, however its address is spelled («%20» or «+»).
+const formKey = (at) => JSON.stringify([at.path, at.query])
+
 let seq = 0
 async function load() {
   if (!doctype.value) return
   const mine = ++seq
   loadError.value = ''
   denied.value = false
+  // A save refused after the record opened: the form as it was typed.
+  const kept = takeRefusal(formKey(route))
+  if (kept) {
+    profile.value = kept.profile
+    draft.value = kept.draft
+    startRows.value = kept.startRows
+    rows.value = kept.rows
+    changes.value = kept.changes
+    openMore.value = kept.openMore
+    error.value = kept.error
+    rid = kept.rid
+    sentKey = kept.sentKey
+    form.value = kept.form
+    return
+  }
   form.value = null
   try {
     const own = await loadProfile({
@@ -202,6 +239,8 @@ async function load() {
     if (wantedItem && shape.items && !rows.value.length)
       rows.value = [{ ...wantedItem, ...(await itemDetails(wantedItem)) }]
     form.value = shape
+    // «Guardar borrador» opens the record at the tap: its page is ready by then.
+    whenIdle(() => import('@/pages/DocumentosSplit.vue'))
   } catch (e) {
     if (mine !== seq) return
     denied.value = e?.exc_type === 'PermissionError'
@@ -211,7 +250,7 @@ async function load() {
   }
 }
 
-async function save() {
+function save() {
   const missing = missingRequired(
     form.value.fields,
     changes.value,
@@ -225,7 +264,7 @@ async function save() {
     )
     return
   }
-  saving.value = true
+  if (saving.value) return
   error.value = ''
   const values = { ...defaults.value, ...changes.value }
   if (
@@ -233,24 +272,79 @@ async function save() {
     (rowsChanged(startRows.value, rows.value) || !startRows.value.length)
   )
     values[form.value.items.fieldname] = rowsForSave(rows.value)
-  try {
-    const saved = await docApi('save', {
+  const key = JSON.stringify([values, source.value || null])
+  if (!rid || key !== sentKey) rid = newRequestId()
+  sentKey = key
+  const args = {
+    doctype: doctype.value,
+    values,
+    source: source.value || undefined,
+    request_id: rid,
+  }
+  const routeFor = (name, saved) =>
+    documentRoute(saved?.doctype || doctype.value, name, {
+      hint: saved?.slug_hint || values,
+    }) || floorRoute(saved?.doctype || doctype.value, name)
+  // Back to the queue that opened it (Gastos «Nueva factura»), or a record
+  // page that paints no stand-in: the draft's name is needed, so this waits.
+  // ?abrir=1 (Hoy's «Nueva venta») opens the record like any other.
+  if (
+    (back.value && route.query.abrir !== '1') ||
+    !opensOnTheWay(router, routeFor)
+  )
+    return saveAndGo(args, routeFor)
+  const formPath = route.fullPath
+  const formAt = formKey(route)
+  const kept = {
+    form: form.value,
+    profile: profile.value,
+    draft: draft.value,
+    startRows: startRows.value,
+    rows: rows.value.map((r) => ({ ...r })),
+    changes: { ...changes.value },
+    openMore: openMore.value,
+    rid,
+    sentKey,
+  }
+  // What the server fills from what was typed (a profile's `seed`: a stock
+  // entry's purpose from its type) so the record reads right while it saves.
+  const typedDoc = { ...startDoc.value, ...values }
+  const doc = profile.value?.seed ? profile.value.seed(typedDoc) : typedDoc
+  openDocumentOnTheWay(router, {
+    seed: seedRecord({
       doctype: doctype.value,
-      values,
-      source: source.value || undefined,
-    })
-    // ?abrir=1 (Hoy's «Nueva venta»): the draft still needs «Confirmar», so it
-    // opens on its record; the record's back arrow is the way back.
+      label: kind.value,
+      title: party.value ? draft.value.title : '',
+      doc,
+      rows: form.value.items ? rows.value : [],
+      submittable: draft.value?.submittable,
+      who: shellBoot.value?.user?.full_name || '',
+    }),
+    routeFor,
+    save: () => sendKept('save', args),
+    refused: (e, stayed) => {
+      keepRefusal(formAt, { ...kept, error: errorText(e) })
+      if (stayed) return router.replace(formPath)
+      toast.error(`${title.value}: ${errorText(e)}`, {
+        action: { label: 'Abrir', onClick: () => router.push(formPath) },
+      })
+    },
+  })
+}
+
+async function saveAndGo(args, routeFor) {
+  saving.value = true
+  try {
+    const saved = await sendKept('save', args)
     if (back.value && route.query.abrir !== '1')
       return goTo(
         router,
         completeTo(back.value.to, saved.doctype, saved.name),
-        { replace: true },
+        {
+          replace: true,
+        },
       )
-    const to =
-      documentRoute(saved.doctype, saved.name, { hint: saved.slug_hint }) ||
-      floorRoute(saved.doctype, saved.name)
-    router.replace(to)
+    router.replace(routeFor(saved.name, saved))
   } catch (e) {
     error.value = errorText(e)
   } finally {

@@ -1959,6 +1959,7 @@
       :item="product.name"
       :item-name="product.item_name || product.name"
       :row="ajustarRow"
+      :restore="ajustarKept"
       @saved="adjusted"
     />
     <!-- «Registrar merma»: loaded on first open. -->
@@ -2381,10 +2382,30 @@ function moveUrl(row) {
 }
 const ajustarOpen = ref(false)
 const ajustarRow = ref(null)
+const ajustarKept = ref(null)
 function askAdjust(row) {
+  ajustarKept.value = null
   ajustarRow.value = row
   ajustarOpen.value = true
 }
+// «Guardar borrador» opened the ajuste at the tap; a refusal brings the worker
+// back here and the sheet opens again as typed, with the reason.
+watch(
+  () => Boolean(data.value) && product.value.name,
+  async (item) => {
+    if (!item) return
+    const { takeRefusal } = await import('@/documentos/enCamino')
+    const { ajusteRefusalKey } = await import('@/components/productos/ajustar')
+    const kept = takeRefusal(ajusteRefusalKey(item))
+    if (!kept) return
+    const rows = data.value?.stock?.rows || []
+    ajustarKept.value = kept
+    ajustarRow.value =
+      rows.find((row) => row.warehouse === kept.row?.warehouse) || kept.row
+    ajustarOpen.value = true
+  },
+  { immediate: true },
+)
 function adjusted({ name }) {
   toast.success(
     'Borrador de ajuste guardado: confírmalo para cambiar la existencia',

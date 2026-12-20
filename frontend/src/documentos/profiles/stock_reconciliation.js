@@ -78,7 +78,8 @@ export default {
   ],
   defaultChip: '',
   sections: ['items', 'datos', 'conexiones', 'actividad', 'archivos'],
-  panels: [{ key: 'origen', at: 'hero', load: origen }],
+  // `local`: it reads only the record, so a new ajuste still saving shows it too.
+  panels: [{ key: 'origen', at: 'hero', load: origen, local: true }],
 
   row(row) {
     const state = confirmState(row)

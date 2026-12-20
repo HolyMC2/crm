@@ -1,5 +1,6 @@
 """Documentos: one engine for business documents in the Muelle shell (Shell Wave D, SPEC §6)."""
 
+import hashlib
 import json
 import re
 from html import unescape
@@ -2051,27 +2052,87 @@ def record_parts(doc):
 @frappe.whitelist()
 def record(doctype: str, name: str):
 	"""The record bundle: the document (read fields only), its header, items and totals, the actions this worker may take now, Datos, Conexiones and Actividad."""
-	meta = _require(doctype)
+	_require(doctype)
 	doc = frappe.get_doc(doctype, name)
 	doc.check_permission("read")
+	return _bundle(doc)
+
+
+def _bundle(doc):
+	meta = doc.meta
 	doc.apply_fieldlevel_read_permissions()
 	totals = {f: doc.get(f) for f in _TOTAL_FIELDS if meta.has_field(f) and doc.get(f) not in (None, "")}
 	return {
-		"doctype": doctype,
+		"doctype": doc.doctype,
 		"name": doc.name,
-		"label": _(doctype),
+		"label": _(doc.doctype),
 		"submittable": bool(meta.is_submittable),
 		"items": _items(doc),
 		"taxes": _taxes(doc),
 		"totals": totals,
 		# Shell D12: the record shows its approval steps only when a Workflow is active.
-		"workflow": bool(get_workflow_name(doctype)),
+		"workflow": bool(get_workflow_name(doc.doctype)),
 		**_parts(doc),
 		# Last: Frappe's link counter caps each later query of this request at 1 s.
 		"connections": _connections(doc),
 		"modified": cstr(doc.modified),
 		"doc": doc.as_dict(no_default_fields=False, convert_dates_to_str=True),
 	}
+
+
+def _echo(doctype, name):
+	"""The record as `record` answers it, for a write's answer; None when the worker may not read it or building it fails (the write stands and the page reads it)."""
+	said = len(frappe.local.message_log)
+	try:
+		doc = frappe.get_doc(doctype, name)
+		if not readable(doctype) or not frappe.has_permission(doctype, "read", doc=doc):
+			return None
+		return _bundle(doc)
+	except Exception as e:
+		if frappe.db.is_deadlocked(e):
+			raise  # the database rolled the write back with it
+		del frappe.local.message_log[said:]
+		frappe.log_error(title="crm: documentos sin eco", reference_doctype=doctype, reference_name=name)
+		return None
+
+
+# A write sent again with its request id (its answer was lost) gets its first answer back.
+REPLAY_SEC = 600
+CLAIM_SEC = 120
+
+
+def _replay_key(method, request_id, *parts):
+	if not cstr(request_id).strip():
+		return None
+	blob = json.dumps([frappe.session.user, method, *parts, cstr(request_id)[:80]], default=str)
+	return f"crm:documentos:{method}:{hashlib.sha256(blob.encode()).hexdigest()[:32]}"
+
+
+def _replayed(key):
+	"""The first answer of a repeated request id; while that request still runs, «still saving» and the page asks again."""
+	if not key:
+		return None
+	answered = frappe.cache.get_value(key, use_local_cache=False)
+	if answered:
+		return answered
+	claim = frappe.cache.make_key(f"{key}:claim")
+	if not frappe.cache.set(claim, 1, ex=CLAIM_SEC, nx=True):
+		frappe.throw(_("Still saving. Try again in a moment."), frappe.TooManyRequestsError)
+	frappe.db.after_rollback.add(lambda: frappe.cache.delete(claim))
+	return None
+
+
+def _kept(key, answer):
+	"""`answer`, kept for its request id once the write is committed (a write rolled back answers nothing again)."""
+	if key:
+		claim = frappe.cache.make_key(f"{key}:claim")
+
+		def keep():
+			frappe.cache.set_value(key, answer, expires_in_sec=REPLAY_SEC)
+			frappe.cache.delete(claim)
+
+		frappe.db.after_commit.add(keep)
+	return answer
 
 
 @frappe.whitelist()
@@ -2561,7 +2622,14 @@ def draft(doctype: str, source: str | dict | None = None):
 				for row in doc.get(table.fieldname) or []
 			],
 		}
-	return {"doctype": doctype, "doc": data, "items": items, "title": _row(doc, _display(meta))["title"]}
+	return {
+		"doctype": doctype,
+		"doc": data,
+		"items": items,
+		"title": _row(doc, _display(meta))["title"],
+		# the record a save opens at the tap offers «Confirmar» while it saves
+		"submittable": bool(meta.is_submittable),
+	}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -2572,9 +2640,14 @@ def save(
 	modified: str | None = None,
 	source: str | dict | None = None,
 	comment: str | None = None,
+	request_id: str | None = None,
 ):
-	"""Create (from `source`, see `_source_doc`) or update a draft with the worker's changes."""
+	"""Create (from `source`, see `_source_doc`) or update a draft with the worker's changes; the answer carries the record (`registro`), and the same `request_id` gets its first answer again."""
 	meta = _require(doctype)
+	key = _replay_key("save", request_id, doctype, name)
+	answered = _replayed(key)
+	if answered:
+		return answered
 	values = _parse(values, {}) or {}
 	if not isinstance(values, dict):
 		frappe.throw(_("The filters could not be read."), frappe.ValidationError)
@@ -2600,12 +2673,16 @@ def save(
 		doc.insert()
 	if cstr(comment).strip():
 		doc.add_comment("Comment", frappe.utils.escape_html(cstr(comment).strip()[:500]))
-	return {
-		"doctype": doctype,
-		"name": doc.name,
-		"docstatus": cint(doc.docstatus),
-		"slug_hint": _hint(doc, meta),
-	}
+	return _kept(
+		key,
+		{
+			"doctype": doctype,
+			"name": doc.name,
+			"docstatus": cint(doc.docstatus),
+			"slug_hint": _hint(doc, meta),
+			"registro": _echo(doctype, doc.name),
+		},
+	)
 
 
 def _hint(doc, meta):
@@ -2613,9 +2690,13 @@ def _hint(doc, meta):
 
 
 @frappe.whitelist(methods=["POST"])
-def act(doctype: str, name: str, action: str):
-	"""Confirm (submit), cancel or delete one document with the worker's own permissions."""
+def act(doctype: str, name: str, action: str, request_id: str | None = None):
+	"""Confirm (submit), cancel or delete one document with the worker's own permissions; a confirm or cancel answers the record (`registro`), and the same `request_id` gets its first answer again."""
 	_require(doctype)
+	key = _replay_key("act", request_id, doctype, name, action)
+	answered = _replayed(key)
+	if answered:
+		return answered
 	doc = frappe.get_doc(doctype, name)
 	allowed = _actions(doc)
 	if action not in ("submit", "cancel", "delete") or not allowed.get(action, {}).get("allowed"):
@@ -2629,8 +2710,10 @@ def act(doctype: str, name: str, action: str):
 		doc.cancel()
 	else:
 		frappe.delete_doc(doctype, name)
-		return {"deleted": True}
-	return {"name": doc.name, "docstatus": cint(doc.docstatus)}
+		return _kept(key, {"deleted": True})
+	return _kept(
+		key, {"name": doc.name, "docstatus": cint(doc.docstatus), "registro": _echo(doctype, doc.name)}
+	)
 
 
 @frappe.whitelist()
@@ -2691,18 +2774,22 @@ def people(search: str | None = None, limit: int | str = 20):
 
 
 @frappe.whitelist(methods=["POST"])
-def comment(doctype: str, name: str, text: str):
-	"""Comentar: a comment in the worker's own name; returns the refreshed Actividad."""
+def comment(doctype: str, name: str, text: str, request_id: str | None = None):
+	"""Comentar: a comment in the worker's own name; returns the refreshed Actividad (the same `request_id` gets its first answer again)."""
 	from frappe.desk.form.utils import add_comment
 	from frappe.utils import escape_html
 
 	_require(doctype)
+	key = _replay_key("comment", request_id, doctype, name)
+	answered = _replayed(key)
+	if answered:
+		return answered
 	text = cstr(text).strip()[:4000]
 	if not text:
 		frappe.throw(_("Write the comment first."), frappe.ValidationError)
 	user = frappe.session.user
 	add_comment(doctype, name, escape_html(text).replace("\n", "<br>"), user, get_fullname(user))
-	return _timeline(frappe.get_doc(doctype, name))
+	return _kept(key, _timeline(frappe.get_doc(doctype, name)))
 
 
 @frappe.whitelist(methods=["POST"])
@@ -2711,11 +2798,16 @@ def assign(
 	name: str,
 	add: str | list | None = None,
 	remove: str | list | None = None,
+	request_id: str | None = None,
 ):
-	"""Asignar: add or remove coworkers (Frappe's ToDo assignments, with its own checks)."""
+	"""Asignar: add or remove coworkers (Frappe's ToDo assignments, with its own checks); the same `request_id` gets its first answer again."""
 	from frappe.desk.form import assign_to
 
 	_require(doctype)
+	key = _replay_key("assign", request_id, doctype, name)
+	answered = _replayed(key)
+	if answered:
+		return answered
 	doc = frappe.get_doc(doctype, name)
 	doc.check_permission("read")
 	for user in [u for u in (_parse(remove, []) or []) if isinstance(u, str)][:20]:
@@ -2723,7 +2815,7 @@ def assign(
 	users = [u for u in (_parse(add, []) or []) if isinstance(u, str)][:20]
 	if users:
 		assign_to.add({"assign_to": users, "doctype": doctype, "name": name})
-	return _timeline(frappe.get_doc(doctype, name))
+	return _kept(key, _timeline(frappe.get_doc(doctype, name)))
 
 
 MAX_TAG_LEN = 40
@@ -2735,11 +2827,21 @@ def _clean_tag(tag):
 
 
 @frappe.whitelist(methods=["POST"])
-def tag(doctype: str, name: str, add: str | list | None = None, remove: str | list | None = None):
-	"""Etiquetar: add or remove the record's tags (Desk's `_user_tags`); needs write, like the bulk «Etiquetar»."""
+def tag(
+	doctype: str,
+	name: str,
+	add: str | list | None = None,
+	remove: str | list | None = None,
+	request_id: str | None = None,
+):
+	"""Etiquetar: add or remove the record's tags (Desk's `_user_tags`); needs write, like the bulk «Etiquetar»; the same `request_id` gets its first answer again."""
 	from frappe.desk.doctype.tag.tag import DocTags
 
 	_require(doctype)
+	key = _replay_key("tag", request_id, doctype, name)
+	answered = _replayed(key)
+	if answered:
+		return answered
 	doc = frappe.get_doc(doctype, name)
 	doc.check_permission("write")
 	tags = DocTags(doctype)
@@ -2752,7 +2854,7 @@ def tag(doctype: str, name: str, add: str | list | None = None, remove: str | li
 		if value and value.lower() not in current:
 			tags.add(doc.name, value)
 			current.add(value.lower())
-	return _timeline(frappe.get_doc(doctype, name))
+	return _kept(key, _timeline(frappe.get_doc(doctype, name)))
 
 
 @frappe.whitelist()
@@ -2781,12 +2883,17 @@ def share(
 	add: str | list | None = None,
 	remove: str | list | None = None,
 	write: int | str = 0,
+	request_id: str | None = None,
 ):
-	"""Compartir con…: give coworkers read (or read and write) access to this one record, or take it back."""
+	"""Compartir con…: give coworkers read (or read and write) access to this one record, or take it back; the same `request_id` gets its first answer again."""
 	from frappe.share import add_docshare, check_share_permission
 	from frappe.share import remove as remove_share
 
 	_require(doctype)
+	key = _replay_key("share", request_id, doctype, name)
+	answered = _replayed(key)
+	if answered:
+		return answered
 	doc = frappe.get_doc(doctype, name)
 	doc.check_permission("read")
 	removing = [u for u in (_parse(remove, []) or []) if isinstance(u, str) and u][:20]
@@ -2799,4 +2906,4 @@ def share(
 		if not frappe.db.exists("User", {"name": user, "enabled": 1}):
 			frappe.throw(_("That person is not on your team."), frappe.ValidationError)
 		add_docshare(doctype, doc.name, user=user, read=1, write=cint(write), notify=1)
-	return _timeline(frappe.get_doc(doctype, name))
+	return _kept(key, _timeline(frappe.get_doc(doctype, name)))

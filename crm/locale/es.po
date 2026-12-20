@@ -63270,3 +63270,7 @@ msgstr "No se pudo pedir ningún producto."
 #: frontend/src/pages/Garantia.vue
 msgid "The case changed: this step is not available now."
 msgstr "El caso cambió: este paso ya no está disponible."
+
+#: crm/api/documentos.py
+msgid "Still saving. Try again in a moment."
+msgstr "Todavía se está guardando. Inténtalo de nuevo en un momento."

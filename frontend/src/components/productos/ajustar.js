@@ -43,3 +43,8 @@ export function ajusteComment(reason, note) {
     .filter(Boolean)
     .join(' · ')
 }
+
+/** Where a refused «Ajustar» waits for its product to open the sheet again (documentos/enCamino.js keepRefusal). */
+export function ajusteRefusalKey(item) {
+  return `ajustar:${item}`
+}

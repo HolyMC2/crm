@@ -302,6 +302,49 @@ class TestDocumentosAccess(IntegrationTestCase):
 		self.assertTrue(documentos.act("Note", note.name, "delete")["deleted"])
 		self.assertFalse(frappe.db.exists("Note", note.name))
 
+	def test_a_resent_save_answers_the_draft_it_made_with_its_record(self):
+		frappe.set_user(self.email)
+		rid = frappe.generate_hash(length=12)
+		title = f"Nota con id {rid}"
+		first = documentos.save("Note", values={"title": title, "public": 1}, request_id=rid)
+		self.assertEqual(first["registro"]["name"], first["name"])
+		self.assertEqual(first["registro"]["doc"]["title"], title)
+		frappe.db.after_commit.run()  # what the request's commit runs
+		again = documentos.save("Note", values={"title": title, "public": 1}, request_id=rid)
+		self.assertEqual(again["name"], first["name"])
+		self.assertEqual(frappe.db.count("Note", {"title": title}), 1)
+		# another id is another draft
+		other = documentos.save("Note", values={"title": title, "public": 1}, request_id=f"{rid}-2")
+		self.assertNotEqual(other["name"], first["name"])
+
+	def test_a_resend_while_the_first_still_saves_is_told_to_wait(self):
+		frappe.set_user(self.email)
+		key = documentos._replay_key("save", frappe.generate_hash(length=12), "Note", None)
+		self.assertIsNone(documentos._replayed(key))
+		with self.assertRaises(frappe.TooManyRequestsError):
+			documentos._replayed(key)
+		frappe.db.after_rollback.run()  # a write rolled back answers nothing again
+		self.assertIsNone(documentos._replayed(key))
+		frappe.db.after_rollback.run()
+
+	def test_a_resent_comment_is_written_once(self):
+		frappe.set_user("Administrator")
+		note = frappe.get_doc({"doctype": "Note", "title": "Nota con un comentario", "public": 1}).insert()
+		frappe.set_user(self.email)
+		rid = frappe.generate_hash(length=12)
+		documentos.comment("Note", note.name, "Una sola vez", request_id=rid)
+		frappe.db.after_commit.run()
+		activity = documentos.comment("Note", note.name, "Una sola vez", request_id=rid)
+		said = [e for e in activity["events"] if e["kind"] == "comment" and e["text"] == "Una sola vez"]
+		self.assertEqual(len(said), 1)
+		self.assertEqual(
+			frappe.db.count(
+				"Comment",
+				{"reference_doctype": "Note", "reference_name": note.name, "comment_type": "Comment"},
+			),
+			1,
+		)
+
 	def test_typed_serials_go_on_a_draft_line_one_per_line(self):
 		class Child:
 			def has_field(self, fieldname):

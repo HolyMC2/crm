@@ -1,7 +1,9 @@
 <template>
   <!-- Etiquetas: the record's tags (Desk's own), removed with one tap, added
        by typing or from the ones this kind of document already uses. Saved at
-       once. A worker who cannot edit the record reads why. -->
+       once; with `save` the page shows it at the tap and a spinner marks it
+       until the server answers. A worker who cannot edit the record reads
+       why. -->
   <BottomSheet
     :open="open"
     title="Etiquetas"
@@ -18,12 +20,17 @@
         :key="tag"
         type="button"
         :class="chipClass(true)"
-        :disabled="!can || !!busy"
+        :disabled="!can || !!busy || pending.includes(tag.toLowerCase())"
         :aria-label="`Quitar la etiqueta ${tag}`"
         @click="remove(tag)"
       >
         {{ tag }}
-        <span v-if="can" class="lucide-x size-4" aria-hidden="true" />
+        <span
+          v-if="pending.includes(tag.toLowerCase())"
+          class="lucide-loader-circle size-4 animate-spin"
+          aria-hidden="true"
+        />
+        <span v-else-if="can" class="lucide-x size-4" aria-hidden="true" />
       </button>
     </div>
     <p v-else class="pb-3 text-base text-ink-gray-6">
@@ -81,8 +88,12 @@
         </div>
       </section>
     </template>
-    <p v-if="error" role="alert" class="pt-2 text-base text-ink-red-7">
-      {{ error }}
+    <p
+      v-if="error || refusal"
+      role="alert"
+      class="pt-2 text-base text-ink-red-7"
+    >
+      {{ error || refusal }}
     </p>
     <!-- The word is shared with the labels stuck on products: a record
          whose products get labels points there. -->
@@ -118,6 +129,11 @@ const props = defineProps({
   tags: { type: Array, default: () => [] },
   // the worker may write the record (activity.can.tag)
   can: { type: Boolean, default: false },
+  // ('add' | 'remove', tag): the page shows it at the tap and saves it behind
+  save: { type: Function, default: null },
+  // tags (lowercase) still on their way, and why the last one was refused
+  pending: { type: Array, default: () => [] },
+  refusal: { type: String, default: '' },
 })
 const emit = defineEmits(['update:open', 'done'])
 const draft = ref('')
@@ -167,6 +183,12 @@ onBeforeUnmount(() => clearTimeout(timer))
 
 async function change(key, tag) {
   const value = cleanTag(tag)
+  if (props.save) {
+    if (!value || props.pending.includes(value.toLowerCase())) return
+    error.value = ''
+    if (key === 'add') draft.value = ''
+    return props.save(key, value)
+  }
   if (!value || busy.value) return
   busy.value = value
   error.value = ''

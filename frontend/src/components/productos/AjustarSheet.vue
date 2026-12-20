@@ -3,7 +3,9 @@
        ext-shopify-ajuste-inventario.jpg): one store, a big stepper on what
        there is, «Original: N», the Motivo, then what is available after it.
        It saves a draft Stock Reconciliation through the documentos engine;
-       the stock changes only when the ajuste is confirmed. -->
+       the stock changes only when the ajuste is confirmed. «Guardar
+       borrador» opens the ajuste at the tap while it saves; a refusal brings
+       the sheet back as typed (`restore`). -->
   <BottomSheet
     v-model:open="open"
     title="Ajustar existencia"
@@ -172,11 +174,28 @@
 </template>
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { Button, FormControl } from 'frappe-ui'
+import { useRouter } from 'vue-router'
+import { Button, FormControl, toast } from 'frappe-ui'
 import { BottomSheet, ListRow } from '@/components/ui'
 import RadioDot from '@/components/documentos/RadioDot.vue'
-import { docApi, errorText } from '@/documentos/api'
-import { ajusteComment, AJUSTE_REASONS, parseQty } from './ajustar'
+import { errorText } from '@/documentos/api'
+import {
+  keepRefusal,
+  openDocumentOnTheWay,
+  opensOnTheWay,
+  seedRecord,
+} from '@/documentos/enCamino'
+import { sendKept } from '@/documentos/escrituras'
+import { documentRoute, floorRoute } from '@/documentos/registry'
+import { newRequestId } from '@/composables/useTapWrites'
+import { shellBoot } from '@/composables/muelleShell'
+import { whenIdle } from '@/utils/idleWarm'
+import {
+  ajusteComment,
+  AJUSTE_REASONS,
+  ajusteRefusalKey,
+  parseQty,
+} from './ajustar'
 import { tenantLocale } from '@/utils/tenantFormat'
 
 const open = defineModel('open', { type: Boolean, default: false })
@@ -185,8 +204,15 @@ const props = defineProps({
   itemName: { type: String, default: '' },
   // The Producto store row: { warehouse, label, actual_qty, reserved_qty }.
   row: { type: Object, default: null },
+  // A save refused after the ajuste opened: { typed, reason, note, error, rid, sentKey }.
+  restore: { type: Object, default: null },
 })
 const emit = defineEmits(['saved'])
+const router = useRouter()
+// The draft's request id: sent again with the same count after a lost answer,
+// the server answers the draft it already made.
+let rid = ''
+let sentKey = ''
 
 const REASONS = AJUSTE_REASONS
 const qtyId = `ajustar-qty-${Math.random().toString(36).slice(2, 8)}`
@@ -224,11 +250,16 @@ watch(
   open,
   (now) => {
     if (!now) return
-    typed.value = amount(original.value)
-    reason.value = 'correccion'
-    note.value = ''
+    // «Guardar borrador» opens the ajuste at the tap: its page is ready by then.
+    whenIdle(() => import('@/pages/DocumentosSplit.vue'))
+    const kept = props.restore
+    typed.value = kept ? kept.typed : amount(original.value)
+    reason.value = kept?.reason || 'correccion'
+    note.value = kept?.note || ''
     choosing.value = false
-    error.value = ''
+    error.value = kept?.error || ''
+    rid = kept?.rid || rid
+    sentKey = kept?.sentKey || sentKey
   },
   { immediate: true },
 )
@@ -253,26 +284,99 @@ function pick(key) {
   choosing.value = false
 }
 
-async function save() {
+function save() {
   if (!ready.value) return
+  const values = {
+    purpose: 'Stock Reconciliation',
+    set_warehouse: props.row.warehouse,
+    items: [
+      {
+        item_code: props.item,
+        warehouse: props.row.warehouse,
+        qty: counted.value,
+      },
+    ],
+  }
+  const comment = ajusteComment(reason.value, note.value)
+  const key = JSON.stringify([values, comment])
+  if (!rid || key !== sentKey) rid = newRequestId()
+  sentKey = key
+  const args = {
+    doctype: 'Stock Reconciliation',
+    values,
+    comment,
+    request_id: rid,
+  }
+  const routeFor = (name) =>
+    documentRoute('Stock Reconciliation', name) ||
+    floorRoute('Stock Reconciliation', name)
+  if (!opensOnTheWay(router, routeFor)) return saveAndEmit(args)
+  const kept = {
+    typed: typed.value,
+    reason: reason.value,
+    note: note.value,
+    row: props.row,
+    rid,
+    sentKey,
+  }
+  const item = props.item
+  const label = props.itemName || props.item
+  open.value = false
+  openDocumentOnTheWay(router, {
+    push: true,
+    seed: seedRecord({
+      doctype: 'Stock Reconciliation',
+      label: 'Ajuste',
+      doc: {
+        purpose: 'Stock Reconciliation',
+        set_warehouse: props.row.warehouse,
+      },
+      rows: [
+        {
+          item_code: item,
+          item_name: label,
+          warehouse: props.row.warehouse,
+          qty: counted.value,
+          current_qty: original.value,
+          quantity_difference: difference.value,
+        },
+      ],
+      submittable: true,
+      who: shellBoot.value?.user?.full_name || '',
+      events: comment
+        ? [
+            {
+              kind: 'comment',
+              at: new Date().toISOString(),
+              who: shellBoot.value?.user?.full_name || '',
+              text: comment,
+              pending: 'Guardando…',
+            },
+          ]
+        : [],
+    }),
+    routeFor,
+    save: () => sendKept('save', args),
+    // Back on the product, the sheet opens again as typed with the reason.
+    refused: (e, stayed) => {
+      keepRefusal(ajusteRefusalKey(item), { ...kept, error: errorText(e) })
+      if (stayed) return router.back()
+      toast.error(`${label}: ${errorText(e)}`, {
+        action: {
+          label: 'Abrir',
+          onClick: () => router.push({ name: 'Producto', params: { item } }),
+        },
+      })
+    },
+  })
+}
+
+// Without the record page that paints a stand-in, the sheet waits for the draft.
+async function saveAndEmit(args) {
   saving.value = true
   error.value = ''
   try {
-    const made = await docApi('save', {
-      doctype: 'Stock Reconciliation',
-      values: {
-        purpose: 'Stock Reconciliation',
-        set_warehouse: props.row.warehouse,
-        items: [
-          {
-            item_code: props.item,
-            warehouse: props.row.warehouse,
-            qty: counted.value,
-          },
-        ],
-      },
-      comment: ajusteComment(reason.value, note.value),
-    })
+    const made = await sendKept('save', args)
     open.value = false
     emit('saved', { name: made?.name, difference: difference.value })
   } catch (e) {

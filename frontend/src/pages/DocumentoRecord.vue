@@ -28,9 +28,16 @@
             >{{ view.title || entry?.label || 'Documento' }}</span
           >
           <span class="flex min-w-0 items-center gap-2 pt-0.5">
+            <!-- A confirm, a cancel or a save on its way says so until the server answers. -->
+            <StatusChip
+              v-if="pendingWord"
+              :label="pendingWord"
+              tone="neutral"
+              data-testid="documentos-pending"
+            />
             <!-- Shell D12: under a Workflow the chip is its state («Aprobada»). -->
             <StatusChip
-              v-if="record.workflow && record.workflow_state"
+              v-else-if="record.workflow && record.workflow_state"
               :status="record.workflow_state.value"
               :label="record.workflow_state.label"
               data-testid="documentos-workflow-state"
@@ -94,7 +101,7 @@
       <EmptyState v-else-if="!record" state="loading" title="Abriendo…" />
       <div
         v-else
-        :inert="copy || null"
+        :inert="copy || standing || null"
         class="documento-grid mx-auto grid w-full max-w-6xl gap-x-6"
         :class="{ 'documento-grid-pane': pane }"
       >
@@ -112,6 +119,12 @@
             >
               {{ view.amount }}
             </p>
+            <!-- A new document on its way: its amount's place until the server says it. -->
+            <p
+              v-else-if="standing"
+              class="skel h-9 w-40 rounded-4"
+              aria-hidden="true"
+            />
             <StageSteps v-if="stages" :stages="stages" class="py-2" />
             <p class="flex flex-wrap gap-x-3 text-base text-ink-gray-7">
               <span v-if="view.date">{{ view.date }}</span>
@@ -251,7 +264,7 @@
           />
           <component
             :is="recordPendientes"
-            v-if="recordPendientes && view"
+            v-if="recordPendientes && view && !standing"
             :reference-type="doctype"
             :reference-name="name"
             :reference-label="scopeTitle"
@@ -327,7 +340,8 @@
         :more-fields="profile.moreFields || null"
         :field-labels="profile.fieldLabels || null"
         :subtitle="scopeTitle"
-        @saved="saved('Borrador guardado')"
+        :restore="editRefusal"
+        @save="editAtTap"
       />
       <component
         :is="avisameSheet"
@@ -409,7 +423,14 @@ import {
 } from '@/vendor/muelle-shell/contracts'
 import { FOLLOW_UP, recordActionsFor } from '@/documentos/acciones'
 import { docApi, errorText } from '@/documentos/api'
+import {
+  documentOnTheWay,
+  isStandIn,
+  takeAnswered,
+} from '@/documentos/enCamino'
+import { answerLost, sendKept } from '@/documentos/escrituras'
 import { useCashConfirm } from '@/documentos/useCashConfirm'
+import { newRequestId, useTapWrites } from '@/composables/useTapWrites'
 import { useRecordWhatsapp } from '@/documentos/recordWhatsapp'
 import { makeTarget } from '@/documentos/form'
 import { loadProfile } from '@/documentos/profiles'
@@ -581,11 +602,22 @@ const backLabel = computed(() => {
 
 // ── next step and editing ──
 const canEdit = computed(() => !!record.value?.actions?.edit?.allowed)
-const stages = computed(() =>
-  record.value && profile.value?.stages
-    ? profile.value.stages(record.value) || null
-    : null,
-)
+const stages = computed(() => {
+  if (!record.value || !profile.value?.stages) return null
+  // A confirm on its way: the next stage is where the document goes, not done yet.
+  if (stepping.value?.act === 'submit')
+    return nextStage(profile.value.stages(stepping.value.before) || null)
+  return profile.value.stages(record.value) || null
+})
+function nextStage(list) {
+  const at = list ? list.findIndex((stage) => stage.current) : -1
+  if (at < 0 || at + 1 >= list.length) return list
+  return list.map((stage, i) => ({
+    ...stage,
+    done: stage.done || i <= at,
+    current: i === at + 1,
+  }))
+}
 // A step is offered only when the record allows it (a draft the worker may submit).
 function offered(s) {
   if (!s) return false
@@ -610,15 +642,19 @@ const altSteps = computed(() => {
 // under the hero (`at: 'hero'`) or at the top of the side column (`aside`).
 const panelCache = new Map()
 function panelsAt(at) {
-  return (profile.value?.panels || [])
-    .filter((p) => (p.at || 'aside') === at && p.load)
-    .filter((p) => !p.when || (record.value && p.when(record.value)))
-    .map((p) => {
-      const key = p.key || p.at
-      if (!panelCache.has(p.load))
-        panelCache.set(p.load, defineAsyncComponent(p.load))
-      return { key, component: panelCache.get(p.load) }
-    })
+  return (
+    (profile.value?.panels || [])
+      .filter((p) => (p.at || 'aside') === at && p.load)
+      // A stand-in has no record on the server yet: only a panel that reads the record itself.
+      .filter((p) => p.local || !standing.value)
+      .filter((p) => !p.when || (record.value && p.when(record.value)))
+      .map((p) => {
+        const key = p.key || p.at
+        if (!panelCache.has(p.load))
+          panelCache.set(p.load, defineAsyncComponent(p.load))
+        return { key, component: panelCache.get(p.load) }
+      })
+  )
 }
 const heroPanels = computed(() => (record.value ? panelsAt('hero') : []))
 const asidePanels = computed(() => (record.value ? panelsAt('aside') : []))
@@ -779,6 +815,8 @@ const {
   cashValues,
   ask: askCashConfirm,
   runConfirm,
+  sendAct,
+  reopen: reopenConfirm,
 } = useCashConfirm({
   doctype: () => doctype.value,
   name: () => name.value,
@@ -813,17 +851,200 @@ async function runStep(s) {
 }
 
 function doConfirm() {
-  return runConfirm(async (kind) => {
-    if (kind === 'delete') {
-      toast.success('Borrador eliminado')
-      return router.replace(
-        props.pane
-          ? { path: listTo.value.path, query: route.query }
-          : listTo.value,
-      )
-    }
-    await saved(kind === 'submit' ? 'Confirmado' : 'Cancelado')
+  return runConfirm(
+    async (kind) => {
+      if (kind === 'delete') {
+        toast.success('Borrador eliminado')
+        return router.replace(
+          props.pane
+            ? { path: listTo.value.path, query: route.query }
+            : listTo.value,
+        )
+      }
+      await saved(kind === 'submit' ? 'Confirmado' : 'Cancelado')
+    },
+    { atTap: actAtTap },
+  )
+}
+
+// ── writes that answer at the tap ──
+// «Confirmar», «Cancelar» and «Editar › Guardar» show what was asked at once
+// («Confirmando…», the next stage, the typed values) and go behind the screen
+// in one queue with a request id; the answer carries the record, so nothing
+// reads it again. A refusal puts the record back and opens its sheet with the
+// server's sentence; away from the record it says so in a toast.
+const writes = useTapWrites()
+const standing = computed(() => isStandIn(name.value))
+const PENDING_WORDS = {
+  submit: 'Confirmando…',
+  cancel: 'Cancelando…',
+  edit: 'Guardando…',
+  save: 'Guardando…',
+}
+const pendingWord = computed(() => PENDING_WORDS[stepping.value?.act] || '')
+const DONE_WORDS = { submit: 'Confirmado', cancel: 'Cancelado' }
+// An answer that never came: the same tap on the same record sends the same id.
+let lostAct = null
+
+function showing(target) {
+  return doctype.value === target.doctype && name.value === target.name
+}
+function openTarget(target) {
+  return {
+    label: 'Abrir',
+    onClick: () =>
+      router.push(
+        documentRoute(target.doctype, target.name) ||
+          floorRoute(target.doctype, target.name),
+      ),
+  }
+}
+async function readQuietly(target) {
+  try {
+    return await docApi('record', target)
+  } catch {
+    return null
+  }
+}
+
+/** What a confirm (1) or cancel (2) leaves: that docstatus, no actions until the answer brings them. */
+function asked(rec, action) {
+  const docstatus = action === 'submit' ? 1 : 2
+  return {
+    ...rec,
+    header: { ...rec.header, docstatus },
+    doc: { ...rec.doc, docstatus },
+    actions: {},
+  }
+}
+
+function actAtTap(action) {
+  const target = { doctype: doctype.value, name: name.value }
+  const key = `${target.doctype}\n${target.name}\n${action}`
+  const rid = lostAct?.key === key ? lostAct.rid : newRequestId()
+  lostAct = null
+  const before = record.value
+  const label = scopeTitle.value
+  stepping.value = { act: action, before, rid }
+  record.value = asked(before, action)
+  const mine = () => stepping.value?.rid === rid
+  let resent = false
+  return writes.run(
+    async () => {
+      let answer
+      try {
+        answer = await sendAct(target, action, {
+          requestId: rid,
+          onLost: () => (resent = true),
+        })
+      } catch (error) {
+        // No answer, or a resend refused: the record says whether it went through.
+        const now =
+          resent || answerLost(error) ? await readQuietly(target) : null
+        const wanted = action === 'submit' ? 1 : 2
+        if (Number(now?.header?.docstatus) === wanted)
+          answer = { registro: now }
+        else {
+          if (answerLost(error)) lostAct = { key, rid }
+          return actRefused({ target, action, before, label, mine, error })
+        }
+      }
+      if (mine()) {
+        stepping.value = null
+        if (answer?.registro) record.value = answer.registro
+        else await load()
+      } else if (showing(target)) {
+        if (answer?.registro) record.value = answer.registro
+      } else toast.success(`${DONE_WORDS[action]}: ${label}`)
+    },
+    { settle: false },
+  )
+}
+
+function actRefused({ target, action, before, label, mine, error }) {
+  const reason = errorText(error)
+  if (mine()) {
+    stepping.value = null
+    record.value = before
+    return reopenConfirm(action, reason, () => {
+      confirmOpen.value = true
+    })
+  }
+  toast.error(`${label}: ${reason}`, {
+    ...(!showing(target) && { action: openTarget(target) }),
   })
+}
+
+// «Editar › Guardar»: the sheet closes at the tap and the record shows what was
+// typed; a line whose quantity or price changed waits for its amount.
+const editRefusal = ref(null)
+// The refusal reopened the sheet once; closing it again lets it go.
+watch(editOpen, (open) => {
+  if (!open) editRefusal.value = null
+})
+function typed(rec, changes, rows) {
+  const out = { ...rec, doc: { ...rec.doc, ...changes } }
+  if (!rows) return out
+  const was = new Map((rec.items?.rows || []).map((row) => [row._idx, row]))
+  out.items = {
+    ...rec.items,
+    rows: rows.map((row, i) => {
+      const old = row._idx ? was.get(row._idx) : null
+      const same = old && old.qty === row.qty && old.rate === row.rate
+      return {
+        name: `typed-${i}`,
+        ...row,
+        amount: same ? old.amount : undefined,
+      }
+    }),
+  }
+  return out
+}
+function editAtTap({ values, changes, rows }) {
+  const target = { doctype: doctype.value, name: name.value }
+  const before = record.value
+  const rid = newRequestId()
+  const label = scopeTitle.value
+  editRefusal.value = null
+  stepping.value = { act: 'edit', before, rid }
+  record.value = typed(before, changes, rows)
+  const mine = () => stepping.value?.rid === rid
+  let resent = false
+  return writes.run(
+    async () => {
+      let answer
+      try {
+        answer = await sendKept(
+          'save',
+          { ...target, values, modified: before.modified, request_id: rid },
+          { onLost: () => (resent = true) },
+        )
+      } catch (error) {
+        // No answer: a record saved since the sheet opened is this save.
+        const now =
+          resent || answerLost(error) ? await readQuietly(target) : null
+        if (now?.modified && now.modified !== before.modified)
+          answer = { registro: now }
+        else if (mine()) {
+          stepping.value = null
+          record.value = before
+          editRefusal.value = { changes, rows, error: errorText(error) }
+          editOpen.value = true
+          return
+        } else
+          return toast.error(`${label}: ${errorText(error)}`, {
+            ...(!showing(target) && { action: openTarget(target) }),
+          })
+      }
+      if (mine()) {
+        stepping.value = null
+        if (answer?.registro) record.value = answer.registro
+        else await load()
+      } else if (showing(target) && answer?.registro)
+        record.value = answer.registro
+    },
+    { settle: false },
+  )
 }
 
 async function saved(message) {
@@ -917,7 +1138,10 @@ async function onTool(key) {
   }
   switch (key) {
     case 'assign':
-      assignOpen.value = true
+      // the activity block's sheet shows the person at the tap; the page's own
+      // sheet serves a record without Actividad
+      if (recordActivity.value) recordActivity.value.open('assign')
+      else assignOpen.value = true
       break
     case 'comment':
       // the comment box under Actividad when the record shows it, else the sheet
@@ -1062,7 +1286,7 @@ function overSheet() {
 
 // The assistant knows which record this is (D6: «Pregúntale sobre esta ficha»).
 useAssistantContext(() =>
-  record.value
+  record.value && !standing.value
     ? { doctype: doctype.value, name: name.value, title: view.value?.title }
     : null,
 )
@@ -1077,27 +1301,30 @@ async function load() {
   error.value = ''
   denied.value = false
   const profiled = loadProfile({ doctype: doctype.value, entry: entry.value })
+  // A new document's save answered with its record: no read.
+  const ready = takeAnswered(doctype.value, name.value)
   try {
     const [loaded, own] = await Promise.all([
-      loadRecord(
-        RECORD_ROUTES.includes(route.name) ? route.name : '',
-        { slug: route.params.slug, name: name.value },
-        {
-          read: () =>
-            docApi('record', { doctype: doctype.value, name: name.value }),
-          // The last copy while the read runs: its actions are off.
-          paint: (saved) =>
-            profiled.then(
-              (painted) => {
-                if (mine !== seq || record.value) return
-                profile.value = painted
-                record.value = saved
-                copy.value = true
-              },
-              () => {},
-            ),
-        },
-      ),
+      ready ||
+        loadRecord(
+          RECORD_ROUTES.includes(route.name) ? route.name : '',
+          { slug: route.params.slug, name: name.value },
+          {
+            read: () =>
+              docApi('record', { doctype: doctype.value, name: name.value }),
+            // The last copy while the read runs: its actions are off.
+            paint: (saved) =>
+              profiled.then(
+                (painted) => {
+                  if (mine !== seq || record.value) return
+                  profile.value = painted
+                  record.value = saved
+                  copy.value = true
+                },
+                () => {},
+              ),
+          },
+        ),
       profiled,
     ])
     if (mine !== seq) return
@@ -1128,11 +1355,32 @@ async function load() {
   }
 }
 
+// A stand-in (a new document still saving) paints what was typed; the saved
+// name replaces it when the server answers.
+function paintStandIn() {
+  const seed = documentOnTheWay(name.value)
+  if (!seed) return false
+  const mine = ++seq
+  loading.value = false
+  error.value = ''
+  loadProfile({ doctype: doctype.value, entry: entry.value }).then(
+    (own) => {
+      if (mine !== seq) return
+      profile.value = own
+      record.value = seed
+      stepping.value = { act: 'save' }
+    },
+    () => {},
+  )
+  return true
+}
+
 watch(
   () => [doctype.value, name.value],
   () => {
     record.value = null
     stepping.value = null
+    if (standing.value && paintStandIn()) return
     load()
   },
   { immediate: true },
