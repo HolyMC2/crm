@@ -324,7 +324,7 @@
   </section>
 </template>
 <script setup>
-import { onMounted, reactive, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Button, toast } from 'frappe-ui'
 import { BottomSheet, EmptyState, StatusChip, chipClass } from '@/components/ui'
@@ -344,11 +344,13 @@ const loading = ref(true)
 const failed = ref('')
 // A move, a refill or a count shows at the tap («Creando…», then «En Escáner»)
 // while its task is made behind the others; a refusal brings its button back
-// with the reason. The floor's own numbers do not change until it is scanned,
-// so nothing is read after it.
+// with the reason (a toast once the section has left). The floor's own numbers
+// do not change until it is scanned, so nothing is read after it.
 const made = reactive({})
 const refusals = reactive({})
 const writes = useTapWrites()
+let gone = false
+onBeforeUnmount(() => (gone = true))
 const data = ref({
   surplus: [],
   transfers: [],
@@ -407,16 +409,11 @@ function createMove(row, source, target) {
       try {
         await comprasApi(API + 'transfer_create', { source, target, lines })
         made[k] = 'done'
-        toast.success(
-          __(
-            'The pick to {0} is in Escáner; when it is scanned the transfer waits for you as a draft.',
-            [target],
-            'Niveles',
-          ),
-        )
       } catch (error) {
         delete made[k]
-        refusals[k] = problemOf(error).detail
+        const reason = problemOf(error).detail
+        if (gone) toast.error(__('{0}: {1}', [row.model, reason]))
+        else refusals[k] = reason
       }
     },
     { settle: false },
@@ -468,14 +465,11 @@ function createCount() {
           items: JSON.stringify(row.items || []),
         })
         made[k] = 'done'
-        toast.success(
-          __('Count of {0} created in Escáner.', [row.model], 'Niveles'),
-        )
       } catch (error) {
         delete made[k]
         const reason = problemOf(error).detail
-        if (countOpen.value) {
-          toast.error(reason)
+        if (gone || countOpen.value) {
+          toast.error(__('{0}: {1}', [row.model, reason]))
           return
         }
         await openCount(row)

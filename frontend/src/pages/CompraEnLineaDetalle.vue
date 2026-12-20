@@ -597,8 +597,12 @@ async function load({ quiet = false } = {}) {
     if (mine !== ticket || (quiet && !writes.isFresh(from))) return
     reading.value = got
     settled.value = true
-    Object.assign(form, formFrom(got))
-    form.lineas.forEach((l) => (l.nuevo = !l.articulo))
+    // the read after a card keeps what the worker filled in: a refused card
+    // reopens over the same form
+    if (!quiet) {
+      Object.assign(form, formFrom(got))
+      form.lineas.forEach((l) => (l.nuevo = !l.articulo))
+    }
   } catch (error) {
     if (mine !== ticket) return
     // the read after a card did not come: the last read stands
@@ -655,7 +659,16 @@ const stage = ref('')
 // «Guardando…» from the tap until the read after the card shows what it became
 const settled = ref(true)
 const undoProblem = ref('')
-const writes = useTapWrites({ settle: () => load({ quiet: true }) })
+const writes = useTapWrites({
+  settle: () => route.name === 'CompraEnLineaDetalle' && load({ quiet: true }),
+})
+// A card's answer for a purchase the worker has left: a refusal still says why
+// (with the purchase it was for); what went through shows when it is opened.
+function elsewhere(name, error) {
+  if (route.params.name === name) return false
+  if (error) toast.error(__('{0}: {1}', [name, problemOf(error).detail]))
+  return true
+}
 function apply() {
   const card = { ...sheet, lines: [...sheet.lines] }
   const name = route.params.name
@@ -668,11 +681,11 @@ function apply() {
   writes.run(async () => {
     try {
       const result = await applyUntilAnswered(card.tool, card.args, card.rid)
-      if (route.params.name !== name) return
+      if (elsewhere(name)) return
       stage.value = 'aplicada'
       done.value = result
     } catch (error) {
-      if (route.params.name !== name) return
+      if (elsewhere(name, error)) return
       stage.value = ''
       settled.value = true
       done.value = null
@@ -692,11 +705,11 @@ function undo() {
   writes.run(async () => {
     try {
       const result = await undoAction(applied.action)
-      if (route.params.name !== name) return
+      if (elsewhere(name)) return
       stage.value = ''
       done.value = { receipt: result.receipt }
     } catch (error) {
-      if (route.params.name !== name) return
+      if (elsewhere(name, error)) return
       stage.value = 'aplicada'
       settled.value = true
       undoProblem.value = problemOf(error).detail

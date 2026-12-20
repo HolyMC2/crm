@@ -153,11 +153,11 @@
   </section>
 </template>
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { Button, toast } from 'frappe-ui'
 import { EmptyState } from '@/components/ui'
-import { comprasApi, problemOf } from '@/composables/useCompras'
-import { useTapWrites } from '@/composables/useTapWrites'
+import { comprasApi, outcomeUnknown, problemOf } from '@/composables/useCompras'
+import { sendUntilAnswered, useTapWrites } from '@/composables/useTapWrites'
 import {
   applyPayload,
   mixText,
@@ -167,8 +167,9 @@ import {
 
 const props = defineProps({
   group: { type: String, default: '' },
+  // a prop, not an emit: «Usar»'s answer reaches the page after the section changed
+  onSaved: { type: Function, default: null },
 })
-const emit = defineEmits(['saved'])
 
 const API = 'doco.workspaces.niveles.'
 const CHANGE_CLASS = {
@@ -182,10 +183,16 @@ const CHANGE_CLASS = {
 
 // the suggestions read again once a run of «Usar» ends
 const SETTLE_MS = 1000
+// a level is saved by its scope, so «Usar» goes again while its answer is lost
+const LOST_WAITS = [1500, 3000, 6000]
 
 const loading = ref(true)
 const failed = ref('')
 const refused = ref('')
+// the suggestions a refusal names: it goes once a read shows them used
+let refusedKeys = []
+let gone = false
+onBeforeUnmount(() => (gone = true))
 const data = ref({ groups: [], rows: [], owner: false })
 const picked = ref([])
 // «Usar» shows at the tap: each used suggestion reads as the level it now is,
@@ -250,6 +257,7 @@ async function load({ quiet = false } = {}) {
     data.value = { groups: [], rows: [], owner: false, ...out }
     used.clear()
     const keys = choices.value.map(suggestionKey)
+    if (!refusedKeys.some((k) => keys.includes(k))) refused.value = ''
     // what changes is ticked; the owner unticks what they keep as it is
     picked.value = quiet ? picked.value.filter((k) => keys.includes(k)) : keys
   } catch (error) {
@@ -276,6 +284,7 @@ function apply() {
   if (!keys.length) return
   const rows = applyPayload(data.value.rows, new Set(keys))
   refused.value = ''
+  refusedKeys = []
   picked.value = picked.value.filter((k) => !keys.includes(k))
   for (const k of keys) {
     used.add(k)
@@ -283,13 +292,22 @@ function apply() {
   }
   writes.run(async () => {
     try {
-      const out = await comprasApi(API + 'suggestions_apply', { rows })
+      const out = await sendUntilAnswered(
+        () => comprasApi(API + 'suggestions_apply', { rows }),
+        { lost: outcomeUnknown, waits: LOST_WAITS },
+      )
       toast.success(__('{0} levels saved', [out.saved?.length || 0], 'Niveles'))
-      emit('saved', out)
+      props.onSaved?.(out)
     } catch (error) {
+      const reason = problemOf(error).detail
+      if (gone) {
+        toast.error(reason)
+        return
+      }
       for (const k of keys) used.delete(k)
       picked.value = [...new Set([...picked.value, ...keys])]
-      refused.value = problemOf(error).detail
+      refusedKeys = keys
+      refused.value = reason
     } finally {
       for (const k of keys) writes.pending.delete(k)
     }

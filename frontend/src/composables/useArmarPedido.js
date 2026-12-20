@@ -1,20 +1,18 @@
 import { reactive } from 'vue'
 import { toast } from 'frappe-ui'
-import {
-  comprasApi,
-  money,
-  outcomeUnknown,
-  problemOf,
-} from '@/composables/useCompras'
+import { comprasApi, money, problemOf } from '@/composables/useCompras'
 import { sendUntilAnswered } from '@/composables/useTapWrites'
 
 // Compras › Hoy «Armar pedido»: Surtido opens at the tap, marked «armando»,
-// while build_order makes the supplier's draft behind. build_order fills the
-// supplier's open draft when there is one, so asking again after a lost answer
-// makes no second order. A refusal waits for the supplier's row on Hoy.
+// while build_order makes the supplier's draft behind. It is asked again only
+// when the server never took it (429, 502, 503): a request that may still be
+// running (no connection, 504) could make a second draft before the first one
+// is saved, so its reason goes to the supplier's row and the owner's next tap
+// fills the draft it made. A refusal waits for the supplier's row on Hoy.
 
 const BUILD = 'doco.workspaces.compras_hoy.build_order'
 const LOST_WAITS = [1500, 3000, 6000]
+const notTaken = (error) => [429, 502, 503].includes(Number(error?.status))
 
 function tr(message, replace, context = null) {
   if (typeof window !== 'undefined' && typeof window.__ === 'function')
@@ -24,8 +22,8 @@ function tr(message, replace, context = null) {
   )
 }
 
-// supplier → { supplier, state: 'building' | 'built' | 'refused', pedido, problem, shown }
-// (`shown`: Surtido is open on it)
+// supplier → { supplier, state: 'building' | 'built' | 'refused', pedido, problem, shown, seen }
+// (`shown`: Surtido is open on it; `seen`: Hoy has brought its refusal to view)
 export const builds = reactive(new Map())
 // Hoy is open: its supplier rows show a refusal themselves.
 let hoyOpen = false
@@ -45,10 +43,11 @@ export function startBuild(supplier) {
     notes: [],
     problem: null,
     shown: false,
+    seen: false,
   })
   const entry = builds.get(supplier)
   entry.promise = sendUntilAnswered(() => comprasApi(BUILD, { supplier }), {
-    lost: outcomeUnknown,
+    lost: notTaken,
     waits: LOST_WAITS,
   }).then(
     (out) => {
@@ -83,8 +82,14 @@ export function builtFor(supplier) {
   if (builds.get(supplier)?.state === 'built') builds.delete(supplier)
 }
 
-/** The refusal Hoy shows on the supplier's row, until its next tap. */
+/** The refusal Hoy shows on the supplier's row, until its next tap or Hoy closes after showing it. */
 export function refusalFor(supplier) {
   const found = builds.get(supplier)
   return found?.state === 'refused' ? found.problem : null
+}
+
+/** Hoy closes: the refusals it brought to view are said. */
+export function forgetSeenRefusals() {
+  for (const [supplier, entry] of builds)
+    if (entry.state === 'refused' && entry.seen) builds.delete(supplier)
 }

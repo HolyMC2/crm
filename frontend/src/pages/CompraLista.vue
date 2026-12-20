@@ -2639,6 +2639,7 @@ function openPedido() {
 }
 function onSent() {
   pedidoOpen.value = false
+  pedidoProblem.value = ''
   toast.success(__('Order marked as sent', null, 'Lista'))
   load({ quiet: true })
 }
@@ -2648,6 +2649,10 @@ function onSent() {
 // A refusal opens the order sheet again with the reason.
 const sent = ref(null)
 const pedidoProblem = ref('')
+// a refused «Marcar como enviado» is said in the order sheet until it closes
+watch(pedidoOpen, (open) => {
+  if (!open) pedidoProblem.value = ''
+})
 function onMarked(mode) {
   const order = pedido.value?.pedido
   if (!order) return
@@ -2980,18 +2985,6 @@ async function readProducts() {
 
 const strip = computed(() => {
   if (!data.value) return null
-  if (sent.value)
-    return sent.value.saving
-      ? {
-          tone: 'neutral',
-          icon: 'lucide-loader-circle animate-spin',
-          text: __('Marking the order as sent…', null, 'Lista'),
-        }
-      : {
-          tone: 'neutral',
-          icon: 'lucide-check',
-          text: __('Order to {0} sent', [catalog.value.supplier_name], 'Lista'),
-        }
   const c = catalog.value
   const addPhotos = {
     key: 'photos',
@@ -3099,6 +3092,19 @@ const strip = computed(() => {
         run: estimateRead,
       },
     }
+  // the list's own states first: an order marked sent says so when none shows
+  if (sent.value)
+    return sent.value.saving
+      ? {
+          tone: 'neutral',
+          icon: 'lucide-loader-circle animate-spin',
+          text: __('Marking the order as sent…', null, 'Lista'),
+        }
+      : {
+          tone: 'neutral',
+          icon: 'lucide-check',
+          text: __('Order to {0} sent', [c.supplier_name], 'Lista'),
+        }
   return null
 })
 

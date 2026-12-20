@@ -107,7 +107,7 @@
         <NivelesSugerencias
           v-if="section === 'sugerencias'"
           :group="group"
-          @saved="levelsSaved"
+          :on-saved="levelsSaved"
         />
         <NivelesPiso
           v-else-if="section === 'piso'"
@@ -515,8 +515,8 @@ import {
   assistantOn,
   loadAssistant,
 } from '@/components/assistant/assistantDoor'
-import { comprasApi, problemOf } from '@/composables/useCompras'
-import { useTapWrites } from '@/composables/useTapWrites'
+import { comprasApi, outcomeUnknown, problemOf } from '@/composables/useCompras'
+import { sendUntilAnswered, useTapWrites } from '@/composables/useTapWrites'
 import {
   adoptedLevel,
   buyText,
@@ -785,10 +785,13 @@ function suggestModels(text) {
 }
 
 // «Guardar nivel»: the sheet closes and the level shows at the tap; level_save
-// answers with every level, so nothing is read after it. A refusal reopens the
-// sheet with what was typed and the reason.
+// answers with every level, so nothing is read after it. It saves by scope, so
+// it goes again while its answer is lost. A refusal reopens the sheet with what
+// was typed and the reason.
 const writes = useTapWrites()
+const LOST_WAITS = [1500, 3000, 6000]
 let saves = 0
+let gone = false
 function saveLevel() {
   if (!canSave.value) return
   const typed = { ...form, mix: form.mix.map((r) => ({ ...r })) }
@@ -813,7 +816,10 @@ function saveLevel() {
   writes.run(
     async () => {
       try {
-        const out = await call('level_save', payload)
+        const out = await sendUntilAnswered(() => call('level_save', payload), {
+          lost: outcomeUnknown,
+          waits: LOST_WAITS,
+        })
         saving.delete(key)
         data.value = { ...data.value, ...out }
         toast.success(__('Level saved', null, 'Niveles'))
@@ -826,10 +832,10 @@ function saveLevel() {
   )
 }
 
-/** A refused save: its sheet again, as typed, with the reason. */
+/** A refused save: its sheet again, as typed, with the reason (a toast naming the level when another sheet is open or the page has left). */
 function reopenLevel(typed, reason) {
-  if (sheetOpen.value) {
-    toast.error(reason)
+  if (gone || sheetOpen.value) {
+    toast.error(__('{0}: {1}', [typed.model || typed.item_group, reason]))
     return
   }
   Object.assign(form, typed)
@@ -906,6 +912,7 @@ function onBack(event) {
 
 onMounted(start)
 onBeforeUnmount(() => {
+  gone = true
   dropContext?.()
   clearTimeout(modelTimer)
 })

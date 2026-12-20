@@ -1343,6 +1343,104 @@ describe('comprasRegistros', () => {
         root.querySelector('[data-en-linea-estado]').textContent.trim(),
       ).toBe('To register')
     })
+
+    // a refusal answered 417 with this reason, once the test lets it go
+    function refuseApply(reason) {
+      const fetch = globalThis.fetch
+      const gate = {}
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url, init) => {
+          if (!String(url).endsWith('.apply')) return fetch(url, init)
+          calls.push(['apply', JSON.parse(init.body)])
+          await new Promise((resolve) => (gate.release = resolve))
+          return {
+            ok: false,
+            status: 417,
+            json: async () => ({
+              exc_type: 'ValidationError',
+              _server_messages: JSON.stringify([
+                JSON.stringify({ message: reason }),
+              ]),
+            }),
+          }
+        }),
+      )
+      return gate
+    }
+    const field = (label) =>
+      document.getElementById(
+        [...root.querySelectorAll('label')].find(
+          (l) => l.textContent.trim() === label,
+        ).htmlFor,
+      )
+    async function pick(label, option) {
+      field(label).dispatchEvent(new Event('focus'))
+      await flush()
+      ;[...document.querySelectorAll('[role="option"]')]
+        .find((o) => o.textContent.includes(option))
+        .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+      await flush()
+    }
+
+    it('a refused card keeps the store and the products the worker picked', async () => {
+      answers.purchase = ({ name }) => ({
+        ...purchase(name, 'Cable USB-C'),
+        articulos: [
+          {
+            nombre: 'Cable USB-C',
+            cantidad: 1,
+            precio: 250,
+            catalogo: { articulo: 'CAB-0', nombre: 'Cable genérico' },
+          },
+        ],
+      })
+      answers.preview = { lines: [{ n: 1, label: 'Cable USB-C, 1 pza' }] }
+      answers.warehouses = [{ value: 'WH-1', label: 'Centro' }]
+      answers.items = [{ value: 'CAB-1', label: 'Cable USB-C negro' }]
+      const gate = refuseApply('El almacén no recibe compras.')
+      await mountAt('/compras/en-linea/MP-1')
+      await pick('Arrives at', 'Centro')
+      await pick('Catalog item', 'Cable USB-C negro')
+      root.querySelector('[data-en-linea-revisar]').click()
+      await flush()
+      card().click()
+      await vi.waitFor(() => expect(card()).toBeNull())
+      gate.release()
+      await vi.waitFor(() => expect(card()).not.toBeNull())
+      // the read after the refused card has come
+      await vi.waitFor(() => expect(sent('purchase')).toHaveLength(2))
+      ;[...document.querySelectorAll('button')]
+        .find((b) => b.textContent.trim() === 'Cancel')
+        .click()
+      await flush()
+      expect(field('Arrives at').value).toBe('Centro')
+      expect(field('Catalog item').value).toBe('Cable USB-C negro')
+      root.querySelector('[data-en-linea-revisar]').click()
+      await flush()
+      expect(sent('preview')[1][1].args).toMatchObject({
+        almacen: 'WH-1',
+        lineas: [{ articulo: 'CAB-1' }],
+      })
+    })
+
+    it('a refusal after the worker left the purchase still says why', async () => {
+      toast.error.mockClear()
+      const gate = refuseApply('La compra ya está registrada.')
+      await review()
+      card().click()
+      await vi.waitFor(() => expect(card()).toBeNull())
+      await router.push('/compras/en-linea/MP-2')
+      await flush()
+      gate.release()
+      await vi.waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          'MP-1: La compra ya está registrada.',
+        ),
+      )
+      // the purchase on screen is the other one: no card of MP-1 over it
+      expect(card()).toBeNull()
+    })
   })
 
   describe('«Traer compras» at the tap', () => {
@@ -1411,6 +1509,58 @@ describe('comprasRegistros', () => {
       const [first, second] = sent('apply').map(([, a]) => a.request_id)
       // a refused pull is asked again as a new request
       expect(second).not.toBe(first)
+    })
+
+    it('a refusal is said once, wherever the worker is', async () => {
+      toast.error.mockClear()
+      let refuse
+      const fetch = globalThis.fetch
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url, init) => {
+          if (!String(url).endsWith('.apply')) return fetch(url, init)
+          calls.push(['apply', JSON.parse(init.body)])
+          await new Promise((resolve) => (refuse = resolve))
+          return {
+            ok: false,
+            status: 417,
+            json: async () => ({
+              exc_type: 'ValidationError',
+              _server_messages: JSON.stringify([
+                JSON.stringify({ message: 'Mercado Libre no está conectado.' }),
+              ]),
+            }),
+          }
+        }),
+      )
+      await pullNow()
+      await vi.waitFor(() => expect(bring()).toBeNull())
+      // the list closes before the answer: a toast says it
+      await router.push('/Compras')
+      await flush()
+      refuse()
+      await vi.waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          'Mercado Libre no está conectado.',
+        ),
+      )
+      await router.push('/compras/en-linea')
+      await flush()
+      expect(line()).toBeNull()
+    })
+
+    it('a refusal the list said leaves with it', async () => {
+      Object.assign(enLineaPull, {
+        state: 'rechazado',
+        problem: 'Mercado Libre no está conectado.',
+      })
+      await mountAt('/compras/en-linea')
+      expect(line().textContent).toContain('Mercado Libre no está conectado.')
+      await router.push('/Compras')
+      await flush()
+      await router.push('/compras/en-linea')
+      await flush()
+      expect(line()).toBeNull()
     })
   })
 

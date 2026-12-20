@@ -109,7 +109,8 @@ export function applyUntilAnswered(tool, args, rid) {
 
 // «Traer compras»: the sheet closes at the tap and the list says what it is
 // bringing while the card asks Mercado Libre behind; it outlives the page, so
-// coming back still shows it. state: '' | 'trayendo' | 'listo' | 'rechazado'.
+// coming back still shows it. A refusal is said once: on the list while it is
+// open, else as a toast. state: '' | 'trayendo' | 'listo' | 'rechazado'.
 export const pull = reactive({
   state: '',
   dias: 7,
@@ -143,8 +144,8 @@ export function startPull(dias, rid = requestId()) {
     },
     (error) => {
       if (run !== pull.runs) return null
-      pull.state = 'rechazado'
       pull.problem = problemOf(error).detail
+      pull.state = pull.shown ? 'rechazado' : ''
       if (!pull.shown) toast.error(pull.problem)
       return null
     },
@@ -156,6 +157,7 @@ export function retryPull() {
   return startPull(pull.dias)
 }
 
+/** A pull that ended (brought, or refused and said) leaves the list. */
 export function clearPull() {
   if (pull.state !== 'trayendo') pull.state = ''
 }

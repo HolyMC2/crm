@@ -631,6 +631,7 @@ import { whenIdle } from '@/utils/idleWarm'
 import { scrollWithin } from '@/utils/scrollWithin'
 import {
   builds,
+  forgetSeenRefusals,
   hoyShowing,
   refusalFor,
   startBuild,
@@ -658,24 +659,26 @@ async function load() {
     board.value = await comprasApi(API + 'board')
   } catch (error) {
     guard.value = problemOf(error).detail
-    return
   }
-  showRefusal()
 }
 
-// Back from Surtido after a refused «Armar pedido»: the board opens on that
-// supplier's row, which says why.
-async function showRefusal() {
-  const refused = (board.value?.suppliers || []).find((s) =>
-    refusalFor(s.supplier),
-  )
-  if (!refused) return
-  await nextTick()
-  const row = document.querySelector(
-    `[data-hoy-proveedor="${CSS.escape(refused.supplier)}"]`,
-  )
-  if (row) scrollWithin(row, { block: 'center', behavior: 'instant' })
-}
+// A refused «Armar pedido» (back from Surtido, or while the board is open):
+// the board scrolls once to that supplier's row, which says why.
+watch(
+  () =>
+    (board.value?.suppliers || []).find(
+      (s) => refusalFor(s.supplier) && !builds.get(s.supplier).seen,
+    )?.supplier,
+  async (supplier) => {
+    if (!supplier) return
+    builds.get(supplier).seen = true
+    await nextTick()
+    const row = document.querySelector(
+      `[data-hoy-proveedor="${CSS.escape(supplier)}"]`,
+    )
+    if (row) scrollWithin(row, { block: 'center', behavior: 'instant' })
+  },
+)
 
 const tiles = computed(() =>
   boardAlerts(board.value || {}).map((a) => {
@@ -788,7 +791,8 @@ function tonesMeta(g) {
 // Surtido opens at the tap, «armando», while build_order makes the draft behind;
 // a refusal comes back to the supplier's row here.
 function buildOrder(supplier) {
-  startBuild(supplier)
+  // Surtido is on its way: a draft made before it mounts still opens there
+  startBuild(supplier).shown = true
   router.push({ name: 'CompraSurtido', query: { armando: supplier } })
 }
 // the page «Armar pedido» opens is loaded while the owner reads the board
@@ -860,5 +864,8 @@ onMounted(() => {
   hoyShowing(true)
   load()
 })
-onBeforeUnmount(() => hoyShowing(false))
+onBeforeUnmount(() => {
+  hoyShowing(false)
+  forgetSeenRefusals()
+})
 </script>

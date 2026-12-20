@@ -1881,6 +1881,39 @@ describe('listaPagina', () => {
       )
       expect(strip()?.textContent || '').not.toContain('sent')
     })
+
+    it('the reason leaves with the order sheet', async () => {
+      answers.mark_sent = () => new Promise((_, reject) => (mark = reject))
+      await markSent()
+      await vi.waitFor(() => expect(order()).toBeNull())
+      mark(new Error('Falta el proveedor del pedido.'))
+      await vi.waitFor(() => expect(order()).not.toBeNull())
+      document.querySelector('[data-ui-sheet] [aria-label="Close"]').click()
+      await vi.waitFor(() => expect(order()).toBeNull())
+      ;[...root.querySelectorAll('button')]
+        .find((b) =>
+          ['Send the order', 'See the order'].includes(b.textContent.trim()),
+        )
+        .click()
+      await vi.waitFor(() => expect(order()).not.toBeNull())
+      expect(document.body.textContent).not.toContain(
+        'Falta el proveedor del pedido.',
+      )
+    })
+
+    it('the list’s own state shows over the order sent', async () => {
+      const waiting = answers.workbench
+      answers.workbench = (args) => {
+        const out = waiting(args)
+        return { ...out, catalog: { ...out.catalog, status: 'Error' } }
+      }
+      answers.mark_sent = () => ({ pedido: 'PED-1', status: 'Enviado' })
+      await markSent()
+      await vi.waitFor(() => expect(order()).toBeNull())
+      await settle()
+      expect(sent.filter(([name]) => name === 'mark_sent')).toHaveLength(1)
+      expect(strip().textContent).toContain('The list could not be read.')
+    })
   })
 
   it('never paints a late read of the list it left', async () => {

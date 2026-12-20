@@ -152,6 +152,7 @@
 import {
   computed,
   defineAsyncComponent,
+  onBeforeUnmount,
   onMounted,
   reactive,
   ref,
@@ -187,9 +188,12 @@ const data = ref({ rows: [], by_model: [], days: 90 })
 const decided = reactive(new Map())
 const refusals = reactive({})
 const writes = useTapWrites({
-  settle: () => load({ quiet: true }),
+  settle: () => !gone && load({ quiet: true }),
   settleMs: SETTLE_MS,
 })
+// the section left: a refusal still says why, as a toast
+let gone = false
+onBeforeUnmount(() => (gone = true))
 const split = computed(() =>
   splitDrafts(
     data.value.rows
@@ -244,9 +248,14 @@ function decide(row, action) {
           : __('Discarded', null, 'Niveles'),
       )
     } catch (error) {
+      const reason = problemOf(error).detail
+      if (gone) {
+        toast.error(__('{0}: {1}', [row.title, reason]))
+        return
+      }
       // refused: the draft is back where it was, saying why
       decided.delete(row.name)
-      refusals[row.name] = problemOf(error).detail
+      refusals[row.name] = reason
     }
   })
 }

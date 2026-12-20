@@ -238,7 +238,6 @@
               v-if="owner"
               type="button"
               class="press text-ink-gray-7 underline-offset-2 hover:underline"
-              :disabled="linking"
               @click="emit('link', line, null)"
             >
               {{ __('Unlink', null, 'Lista') }}
@@ -281,7 +280,6 @@
                 <button
                   type="button"
                   class="press flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-surface-gray-1"
-                  :disabled="linking"
                   @click="emit('link', line, it.item, it.item_name)"
                 >
                   <span class="min-w-0 flex-1 truncate">{{
@@ -446,7 +444,6 @@ const props = defineProps({
   currency: { type: String, default: tenantCurrency },
   supplier: { type: String, default: '' },
   photoBusy: { type: Boolean, default: false },
-  linking: { type: Boolean, default: false },
 })
 const emit = defineEmits([
   'update:open',

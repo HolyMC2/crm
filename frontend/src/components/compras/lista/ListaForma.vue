@@ -165,15 +165,9 @@
         type="submit"
         form="lista-forma"
         :class="['press', BTN.filled]"
-        :disabled="busy || !canSave"
+        :disabled="!canSave"
       >
-        <span
-          :class="[
-            busy ? 'lucide-loader-circle animate-spin' : 'lucide-check',
-            'size-5',
-          ]"
-          aria-hidden="true"
-        />
+        <span class="lucide-check size-5" aria-hidden="true" />
         {{
           line
             ? __('Save the correction', null, 'Lista')
@@ -211,7 +205,6 @@ const props = defineProps({
   versions: { type: Array, default: () => [] },
   /** A refused save's fields, as typed: the sheet opens on them again. */
   draft: { type: Object, default: null },
-  busy: { type: Boolean, default: false },
   problem: { type: String, default: '' },
 })
 const emit = defineEmits(['update:open', 'save'])

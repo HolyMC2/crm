@@ -396,6 +396,8 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   pulling.shown = false
+  // a refusal the list said goes with it
+  if (pulling.state === 'rechazado') clearPull()
   window.clearTimeout(timer)
 })
 </script>

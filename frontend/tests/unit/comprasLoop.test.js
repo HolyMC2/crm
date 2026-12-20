@@ -362,6 +362,9 @@ function button(text) {
 function calls(method) {
   return state.api.mock.calls.filter(([m]) => m.endsWith(method))
 }
+// a write whose answer never came (comprasApi's offline rejection)
+const lostAnswer = () =>
+  Object.assign(new Error('Sin conexión.'), { offline: true })
 
 beforeEach(() => {
   state.api.mockReset()
@@ -483,6 +486,73 @@ describe('Niveles › Sugerencias', () => {
       )
       expect(root.textContent).not.toContain('Saving…')
     })
+
+    it('a lost answer sends «Use» again, and nothing is refused', async () => {
+      let tries = 0
+      state.api.mockImplementation((method) => {
+        if (method.endsWith('.suggestions'))
+          return Promise.resolve(sugerencias())
+        return ++tries === 1
+          ? Promise.reject(lostAnswer())
+          : Promise.resolve({ saved: [], rows: [] })
+      })
+      await mount(NivelesSugerencias)
+      vi.useFakeTimers()
+      button('Use 3').click()
+      await tick()
+      expect(calls('.suggestions_apply')).toHaveLength(1)
+      await vi.advanceTimersByTimeAsync(1500)
+      expect(calls('.suggestions_apply')).toHaveLength(2)
+      expect(root.querySelector('[role=alert]')).toBeNull()
+    })
+
+    it('the reason goes once a read shows the levels in use', async () => {
+      const used = () => ({
+        ...sugerencias(),
+        rows: three.map((r) => ({
+          ...r,
+          change: 'igual',
+          current: { target_qty: r.target_qty, min_qty: r.min_qty },
+        })),
+      })
+      let saved = false
+      state.api.mockImplementation((method) => {
+        if (method.endsWith('.suggestions'))
+          return Promise.resolve(saved ? used() : sugerencias())
+        saved = true
+        return Promise.reject(lostAnswer())
+      })
+      await mount(NivelesSugerencias)
+      vi.useFakeTimers()
+      button('Use 3').click()
+      await vi.advanceTimersByTimeAsync(1500 + 3000 + 6000)
+      expect(root.querySelector('[role=alert]').textContent).toContain(
+        'Sin conexión.',
+      )
+      // the read after the run: the levels were saved after all
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(calls('.suggestions')).toHaveLength(2)
+      expect(root.querySelector('[role=alert]')).toBeNull()
+    })
+
+    it('a refusal after the section left is a toast', async () => {
+      let refuse
+      state.api.mockImplementation((method) =>
+        method.endsWith('.suggestions')
+          ? Promise.resolve(sugerencias())
+          : new Promise((_, reject) => (refuse = reject)),
+      )
+      await mount(NivelesSugerencias)
+      button('Use 3').click()
+      await nextTick()
+      app.unmount()
+      app = null
+      refuse(new Error('Solo el dueño cambia los niveles.'))
+      await flush()
+      expect(state.toast.error).toHaveBeenCalledWith(
+        'Solo el dueño cambia los niveles.',
+      )
+    })
   })
 
   it('tells a non-owner who uses them', async () => {
@@ -572,6 +642,28 @@ describe('Niveles › Perdidas at the tap', () => {
       'Esa venta perdida ya está confirmada.',
     )
   })
+
+  it('a refusal after the section left is a toast naming the draft', async () => {
+    let refuse
+    state.api.mockImplementation((method) =>
+      method.endsWith('.lost')
+        ? Promise.resolve(lost())
+        : new Promise((_, reject) => (refuse = reject)),
+    )
+    await mount(NivelesPerdidas)
+    button('Discard').click()
+    await nextTick()
+    app.unmount()
+    app = null
+    refuse(new Error('Esa venta perdida ya está confirmada.'))
+    await flush()
+    expect(state.toast.error).toHaveBeenCalledWith(
+      'Fundas · iPhone 12 · Rosa · 2: Esa venta perdida ya está confirmada.',
+    )
+    // the read after the run is not asked for a section that left
+    await new Promise((r) => setTimeout(r, 1100))
+    expect(calls('.lost')).toHaveLength(1)
+  })
 })
 
 describe('Niveles › Piso at the tap', () => {
@@ -612,6 +704,8 @@ describe('Niveles › Piso at the tap', () => {
     expect(moves().querySelector('[data-status]').textContent).toBe(
       'In Escáner',
     )
+    // the chip is the answer: no toast says it again
+    expect(state.toast.success).not.toHaveBeenCalled()
     expect(calls('.floor')).toHaveLength(1)
   })
 
@@ -631,6 +725,25 @@ describe('Niveles › Piso at the tap', () => {
     expect(button('Create transfer')).toBeTruthy()
     expect(moves().querySelector('[role=alert]').textContent).toBe(
       'Escáner no tiene la tienda Bodega.',
+    )
+  })
+
+  it('a move refused after the section left is a toast naming the model', async () => {
+    let refuse
+    state.api.mockImplementation((method) =>
+      method.endsWith('.floor')
+        ? Promise.resolve(floor())
+        : new Promise((_, reject) => (refuse = reject)),
+    )
+    await mount(NivelesPiso)
+    button('Create transfer').click()
+    await nextTick()
+    app.unmount()
+    app = null
+    refuse(new Error('Escáner no tiene la tienda Bodega.'))
+    await flush()
+    expect(state.toast.error).toHaveBeenCalledWith(
+      'iPhone 12: Escáner no tiene la tienda Bodega.',
     )
   })
 })
@@ -708,6 +821,54 @@ describe('Niveles › a level saved at the tap', () => {
       'Solo el dueño guarda niveles.',
     )
     expect(root.querySelector('[data-nivel-guardando]')).toBeNull()
+  })
+
+  it('a lost answer saves the level again; it stays «guardando» meanwhile', async () => {
+    let tries = 0
+    state.api.mockImplementation((method) => {
+      if (method.endsWith('.levels')) return Promise.resolve(levels())
+      if (method.endsWith('.level_save'))
+        return ++tries === 1
+          ? Promise.reject(lostAnswer())
+          : Promise.resolve({
+              name: 'NS-1',
+              ...levels({ ...level, target: 12 }),
+            })
+      return Promise.resolve([])
+    })
+    await mount(CompraNiveles)
+    vi.useFakeTimers()
+    try {
+      await save()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(sheet()).toBeNull()
+      expect(root.querySelector('[data-nivel-guardando]')).not.toBeNull()
+      await vi.advanceTimersByTimeAsync(1500)
+      expect(calls('.level_save')).toHaveLength(2)
+      expect(root.querySelector('[data-nivel-guardando]')).toBeNull()
+      expect(root.textContent).toContain('3 of 12')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a level refused after the page left is a toast naming it', async () => {
+    let refuse
+    state.api.mockImplementation((method) => {
+      if (method.endsWith('.levels')) return Promise.resolve(levels())
+      if (method.endsWith('.level_save'))
+        return new Promise((_, reject) => (refuse = reject))
+      return Promise.resolve([])
+    })
+    await mount(CompraNiveles)
+    await save()
+    app.unmount()
+    app = null
+    refuse(new Error('Solo el dueño guarda niveles.'))
+    await flush()
+    expect(state.toast.error).toHaveBeenCalledWith(
+      'iPhone 12: Solo el dueño guarda niveles.',
+    )
   })
 })
 
@@ -923,9 +1084,81 @@ describe('Compras › Hoy', () => {
     expect(builds.get('Accesorios').state).toBe('building')
     answer({ pedido: 'PED-0001', total: 450, budget: 450, notes: [] })
     await flush()
-    // nobody had Surtido open on it: the toast says the draft is made
+    // Surtido is on its way: the draft waits for it, with no toast
+    expect(builds.get('Accesorios').state).toBe('built')
+    expect(state.toast.success).not.toHaveBeenCalled()
+  })
+
+  it('a draft made after Surtido left is said by a toast', async () => {
+    builds.clear()
+    let answer
+    state.api.mockImplementation((method) =>
+      method.endsWith('.board')
+        ? Promise.resolve(board)
+        : new Promise((resolve) => (answer = resolve)),
+    )
+    await mount(CompraHoy)
+    button('Build the order').click()
+    // Surtido opened on it and left (its onBeforeUnmount)
+    builds.get('Accesorios').shown = false
+    answer({ pedido: 'PED-0001', total: 450, budget: 450, notes: [] })
+    await flush()
     expect(builds.has('Accesorios')).toBe(false)
     expect(state.toast.success.mock.calls[0][0]).toMatch(/^Draft order ready/)
+  })
+
+  describe('a build whose answer did not come', () => {
+    afterEach(() => vi.useRealTimers())
+    async function build(first) {
+      builds.clear()
+      let tries = 0
+      state.api.mockImplementation((method) => {
+        if (method.endsWith('.board')) return Promise.resolve(board)
+        return ++tries === 1
+          ? Promise.reject(first)
+          : Promise.resolve({ pedido: 'PED-0001', total: 450, notes: [] })
+      })
+      await mount(CompraHoy)
+      vi.useFakeTimers()
+      button('Build the order').click()
+      await vi.advanceTimersByTimeAsync(12000)
+    }
+
+    it('is asked again when the server never took it', async () => {
+      await build(Object.assign(new Error('Ocupado.'), { status: 503 }))
+      expect(calls('.build_order')).toHaveLength(2)
+      expect(builds.get('Accesorios').state).toBe('built')
+    })
+
+    it('is not asked again while it may still be making the draft', async () => {
+      await build(lostAnswer())
+      // a second ask could make a second draft: the row says why instead
+      expect(calls('.build_order')).toHaveLength(1)
+      const row = root.querySelector('[data-hoy-proveedor="Accesorios"]')
+      expect(row.querySelector('[role=alert]').textContent).toBe(
+        'Sin conexión.',
+      )
+    })
+  })
+
+  it('a refusal Hoy has shown goes when Hoy closes', async () => {
+    builds.clear()
+    state.api.mockImplementation((method) =>
+      method.endsWith('.board')
+        ? Promise.resolve(board)
+        : Promise.reject(new Error('El plan no tiene líneas.')),
+    )
+    await mount(CompraHoy)
+    button('Build the order').click()
+    await flush()
+    expect(builds.get('Accesorios').seen).toBe(true)
+    app.unmount()
+    app = null
+    expect(builds.has('Accesorios')).toBe(false)
+    // the next visit opens on a quiet board
+    await mount(CompraHoy)
+    const row = root.querySelector('[data-hoy-proveedor="Accesorios"]')
+    expect(row.querySelector('[role=alert]')).toBeNull()
   })
 
   it('a refused order comes back on its supplier’s row', async () => {
