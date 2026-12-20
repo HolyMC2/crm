@@ -691,6 +691,12 @@ describe('conversationControlStrip', () => {
           reason: 'Cliente de mi zona',
         }),
       )
+      // the reason typed for it is still there to confirm again
+      await vi.waitFor(() =>
+        expect(el.querySelector('input[placeholder="Motivo"]')?.value).toBe(
+          'Cliente de mi zona',
+        ),
+      )
     })
 
     const reads = () =>

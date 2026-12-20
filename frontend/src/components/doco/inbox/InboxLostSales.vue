@@ -72,9 +72,10 @@ const writes = useTapWrites()
 export const UNDO_MS = 4000
 // draft name → { send, cancel } of a decision still inside its window
 const waiting = new Map()
-// Leaving the app does not take a decision with it: what waits goes now.
+// Leaving the app does not take a decision with it: what waits goes now, as a
+// keepalive write.
 function sendWaiting() {
-  for (const { send } of [...waiting.values()]) send()
+  for (const { send } of [...waiting.values()]) send({ keepalive: true })
 }
 if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', sendWaiting)
@@ -92,7 +93,8 @@ import {
   watch,
 } from 'vue'
 import { Button, toast } from 'frappe-ui'
-import { comprasApi, outcomeUnknown, problemOf } from '@/composables/useCompras'
+import { comprasApi, problemOf } from '@/composables/useCompras'
+import { saidNo } from '@/utils/errorText'
 
 const LostSaleSheet = defineAsyncComponent(
   () => import('@/components/compras/LostSaleSheet.vue'),
@@ -137,19 +139,28 @@ async function load() {
   }
 }
 
-// The row leaves at the tap and the toast offers «Deshacer»; the decision goes
-// to the server when the toast does, in its turn, and nothing is read again.
+// The row leaves at the tap and the toast offers «Deshacer» while the decision
+// waits; it goes to the server in its turn, and nothing is read again.
 function decide(row, action) {
   if (waiting.has(row.name) || writes.pending.has(row.name)) return
   problem.value = ''
   writes.hide(row.name)
   const where = { reference_doctype: props.doctype, reference_name: props.name }
+  const text =
+    action === 'confirm'
+      ? __('Confirmed: it counts as demand', null, 'VentasPerdidas')
+      : __('Discarded', null, 'VentasPerdidas')
   let timer = null
-  const send = () => {
+  let said = null
+  let gone = false
+  const send = (opts) => {
     clearTimeout(timer)
     waiting.delete(row.name)
+    // a toast held open (hovered, the page hidden) no longer offers «Deshacer»
+    if (!gone)
+      toast.success(text, { id: said, action: undefined, duration: 2000 })
     writes.pending.add(row.name)
-    writes.run(() => write(row, action, where), { settle: false })
+    writes.run(() => write(row, action, where, opts), { settle: false })
   }
   const cancel = () => {
     if (waiting.get(row.name)?.send !== send) return
@@ -157,26 +168,24 @@ function decide(row, action) {
     waiting.delete(row.name)
     writes.show(row.name)
   }
-  timer = setTimeout(send, UNDO_MS)
+  timer = setTimeout(() => send(), UNDO_MS)
   waiting.set(row.name, { send, cancel })
-  toast.success(
-    action === 'confirm'
-      ? __('Confirmed: it counts as demand', null, 'VentasPerdidas')
-      : __('Discarded', null, 'VentasPerdidas'),
-    {
-      duration: UNDO_MS,
-      action: { label: __('Undo'), onClick: cancel },
-    },
-  )
+  const over = () => (gone = true)
+  said = toast.success(text, {
+    duration: UNDO_MS,
+    action: { label: __('Undo'), onClick: cancel },
+    onDismiss: over,
+    onAutoClose: over,
+  })
 }
 
-async function write(row, action, where) {
+async function write(row, action, where, opts) {
   try {
-    await comprasApi(API + action, { name: row.name })
+    await comprasApi(API + action, { name: row.name }, opts)
     writes.leaves(row.name)
   } catch (error) {
     // no answer: the conversation's drafts say whether it went
-    if (outcomeUnknown(error)) {
+    if (!saidNo(error)) {
       const rows = await comprasApi(API + 'drafts', where).catch(() => null)
       if (rows && !rows.some((r) => r.name === row.name)) {
         writes.leaves(row.name)

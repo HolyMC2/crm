@@ -72,7 +72,7 @@ import {
   controlView,
   needsReason,
 } from '@/utils/conversationControl'
-import { errorText } from '@/utils/errorText'
+import { errorText, saidNo } from '@/utils/errorText'
 import { afterThread } from '@/utils/threadGate'
 
 const props = defineProps({
@@ -136,14 +136,9 @@ function choose(action) {
   else apply(action)
 }
 
-// The server said no with a reason; no answer at all may have applied it.
-const saidNo = (error) =>
-  typeof error?.exc_type === 'string' &&
-  error.exc_type !== 'TooManyRequestsError'
-
 // The new owner shows at the tap, and the write carries the generation that
 // was on screen. A refusal (the conversation changed meanwhile) puts the strip
-// back as it was, with the server's sentence.
+// back as it was, with the server's sentence and the reason typed for it.
 function apply(action, why) {
   const before = control.value
   if (busy.value || !before?.name) return
@@ -181,7 +176,13 @@ function apply(action, why) {
           return
         }
       }
-      if (here()) control.value = before
+      if (here()) {
+        control.value = before
+        if (request.reason) {
+          reasonFor.value = action
+          reason.value = request.reason
+        }
+      }
       toast.error(
         errorText(
           error,

@@ -1135,20 +1135,32 @@ describe('d12-correo', async () => {
       expect(two.params.request_id).toBe(one.params.request_id)
     })
 
-    it('the mail page reads the reply’s draft with the mail, and «Responder» opens on it', async () => {
+    const readsMail = (mails) => {
+      const queue = [...mails]
       mail.route = { params: { name: 'MAIL-1' } }
       mail.reply = (method) =>
         Promise.resolve(
           method.endsWith('mensaje')
-            ? MAIL
+            ? queue.length > 1
+              ? queue.shift()
+              : queue[0]
             : method.endsWith('borrador')
               ? DRAFT
               : {},
         )
+    }
+
+    it('a mail that stays open reads the reply’s draft, and «Responder» opens on it; skimming reads none', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      cleanups.push(() => vi.useRealTimers())
+      readsMail([MAIL])
       const el = await mountIt(CorreoMensaje, {})
+      expect(said('borrador')).toEqual([])
+      await vi.advanceTimersByTimeAsync(400)
       expect(said('borrador').map((c) => c.params)).toEqual([
         { doctype: 'Sales Invoice', name: 'SINV-1' },
       ])
+      vi.useRealTimers()
       await tap(el, '[data-testid="correo-responder"]')
       await vi.waitFor(() =>
         expect(
@@ -1156,6 +1168,53 @@ describe('d12-correo', async () => {
         ).not.toBeNull(),
       )
       expect(said('borrador')).toHaveLength(1)
+    })
+
+    it('a finger on «Responder» reads the draft before the tap ends', async () => {
+      readsMail([MAIL])
+      const el = await mountIt(CorreoMensaje, {})
+      expect(said('borrador')).toEqual([])
+      el.querySelector('[data-testid="correo-responder"]').dispatchEvent(
+        new Event('pointerdown'),
+      )
+      expect(said('borrador')).toHaveLength(1)
+      await tap(el, '[data-testid="correo-responder"]')
+      await vi.waitFor(() =>
+        expect(
+          el.querySelector('[data-testid="correo-redactar"]'),
+        ).not.toBeNull(),
+      )
+      expect(said('borrador')).toHaveLength(1)
+    })
+
+    it('a reply that now goes to another record opens on that record’s draft', async () => {
+      const sent = later()
+      readsMail([
+        MAIL,
+        { ...MAIL, responder: { ...MAIL.responder, name: 'SINV-2' } },
+      ])
+      const reply = mail.reply
+      mail.reply = (method, params) =>
+        method.endsWith('enviar') ? sent.promise : reply(method, params)
+      const el = await mountIt(CorreoMensaje, {})
+      await tap(el, '[data-testid="correo-responder"]')
+      await vi.waitFor(() =>
+        expect(
+          el.querySelector('[data-testid="correo-redactar"]'),
+        ).not.toBeNull(),
+      )
+      await typeIn(el, '[data-testid="correo-cuerpo"]', 'Gracias')
+      await tap(el, '[data-testid="correo-revisar-btn"]')
+      await tap(el, '[data-testid="correo-enviar"]')
+      sent.resolve({ comunicacion: 'C-1', para: ['ana@x.mx'] })
+      await settle()
+      await tap(el, '[data-testid="correo-responder"]')
+      await vi.waitFor(() =>
+        expect(said('borrador').map((c) => c.params.name)).toEqual([
+          'SINV-1',
+          'SINV-2',
+        ]),
+      )
     })
 
     it('«Vincular» shows the card and closes at the tap; a refusal opens it again on the choice, with the reason', async () => {

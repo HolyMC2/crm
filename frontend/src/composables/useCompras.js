@@ -26,7 +26,7 @@ const SERVICE = 'doco.workspaces.purchasing'
 export const CTX = 'Compras'
 
 /** POST to the Compras service; a refusal keeps the server's message and type. */
-export async function comprasApi(method, args = {}) {
+export async function comprasApi(method, args = {}, { keepalive } = {}) {
   const path = method.includes('.') ? method : `${SERVICE}.${method}`
   const headers = {
     Accept: 'application/json',
@@ -41,6 +41,8 @@ export async function comprasApi(method, args = {}) {
       method: 'POST',
       headers,
       body: JSON.stringify(args),
+      // a write sent as the page goes away outlives it
+      ...(keepalive && { keepalive: true }),
     })
   } catch {
     const error = new Error(path)

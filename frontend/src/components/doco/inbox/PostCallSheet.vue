@@ -144,10 +144,10 @@
 </template>
 
 <script setup>
-import { ref, computed, nextTick, onBeforeUnmount } from 'vue'
-import { requestNextStep } from '@/composables/useNextStep'
+import { ref, computed, nextTick, onBeforeUnmount, watch } from 'vue'
+import { nextStepDialog, requestNextStep } from '@/composables/useNextStep'
 import { useTapWrites } from '@/composables/useTapWrites'
-import { errorText } from '@/utils/errorText'
+import { errorText, saidNo } from '@/utils/errorText'
 import { call, toast } from 'frappe-ui'
 import {
   OUTCOMES,
@@ -209,7 +209,31 @@ function close() {
 // just created one).
 function askNextStep(ended, created) {
   if (!created && ended?.reference_doctype === 'CRM Deal')
-    requestNextStep({ deal: ended.reference_name, reason: 'call' })
+    return requestNextStep({ deal: ended.reference_name, reason: 'call' })
+}
+
+// Resolves once «Próximo paso» is shut.
+function nextStepShut() {
+  if (!nextStepDialog.open) return Promise.resolve()
+  return new Promise((resolve) => {
+    const stop = watch(
+      () => nextStepDialog.open,
+      (open) => {
+        if (open) return
+        stop()
+        resolve()
+      },
+    )
+  })
+}
+
+// A refused outcome comes back as chosen, with why: after «Próximo paso» (asked
+// at the tap) is shut, so one sheet shows at a time.
+async function comeBack(ended, chosen, reason, asking) {
+  await asking
+  await nextStepShut()
+  if (alive && !visible.value) show(ended, { ...chosen, problem: reason })
+  else toast.error(reason)
 }
 
 function skip() {
@@ -217,11 +241,6 @@ function skip() {
   close()
   askNextStep(ended, false)
 }
-
-// The server said no with a reason; no answer at all (offline, a proxy error) may have saved.
-const saidNo = (error) =>
-  typeof error?.exc_type === 'string' &&
-  error.exc_type !== 'TooManyRequestsError'
 
 // Without an answer, the call log says whether the outcome was kept.
 async function keptOn(callLog, chosen) {
@@ -248,7 +267,7 @@ function save() {
     createTask: createTask.value,
   }
   close()
-  askNextStep(ended, chosen.createTask)
+  const asking = askNextStep(ended, chosen.createTask)
   return writes.run(
     async () => {
       try {
@@ -261,10 +280,12 @@ function save() {
         })
       } catch (e) {
         if (saidNo(e) || !(await keptOn(ended.call_log, chosen.outcome))) {
-          const reason = errorText(e, __('No se pudo guardar'))
-          if (alive && !visible.value)
-            show(ended, { ...chosen, problem: reason })
-          else toast.error(reason)
+          comeBack(
+            ended,
+            chosen,
+            errorText(e, __('No se pudo guardar')),
+            asking,
+          )
           return
         }
       }

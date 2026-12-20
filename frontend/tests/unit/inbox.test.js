@@ -40,6 +40,7 @@ import {
 } from '@/components/Settings/Inbox/ringNow'
 import { useStubs } from './helpers/mockSwitch.js'
 import PostCallSheet from '@/components/doco/inbox/PostCallSheet.vue'
+import { nextStepDialog } from '@/composables/useNextStep'
 
 const api = vi.hoisted(() => ({
   calls: [],
@@ -1455,6 +1456,7 @@ describe('postcall', () => {
       app?.unmount()
       el?.remove()
       app = el = null
+      nextStepDialog.open = false
       vi.resetAllMocks()
     })
 
@@ -1537,6 +1539,38 @@ describe('postcall', () => {
         dialog().querySelector('button[aria-pressed="true"]').textContent,
       ).toContain('Contestó')
       expect(postcall.toast.success).not.toHaveBeenCalled()
+    })
+
+    it('a refusal that lands while «Próximo paso» is open waits for it to shut, then comes back alone', async () => {
+      let asked = null
+      postcall.next.mockImplementation(
+        () => new Promise((resolve) => (asked = resolve)),
+      )
+      const write = pending()
+      await openSheet()
+      save()
+      await nextTick()
+      write().reject(
+        Object.assign(new Error('x'), {
+          exc_type: 'PermissionError',
+          messages: ['No tienes permiso para registrar esta llamada.'],
+        }),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(dialog()).toBeNull()
+      nextStepDialog.open = true
+      asked()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(dialog()).toBeNull()
+      nextStepDialog.open = false
+      await vi.waitFor(() => expect(dialog()).not.toBeNull())
+      expect(
+        dialog().querySelector('[data-postcall-problema]').textContent,
+      ).toContain('No tienes permiso para registrar esta llamada.')
+      expect(
+        dialog().querySelector('button[aria-pressed="true"]').textContent,
+      ).toContain('Contestó')
+      expect(postcall.toast.error).not.toHaveBeenCalled()
     })
 
     it('without an answer, the call log says it was kept before anything says no', async () => {

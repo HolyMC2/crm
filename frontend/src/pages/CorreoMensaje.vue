@@ -193,6 +193,8 @@
         type="button"
         :class="PILL"
         data-testid="correo-responder"
+        @pointerdown="warmReply"
+        @focus="warmReply"
         @click="openReply"
       >
         <svg
@@ -355,6 +357,7 @@ import {
   shortWhen,
   vincular,
 } from '@/components/correo/correo'
+import { saidNo } from '@/utils/errorText'
 import { tenantCurrency } from '@/utils/tenantFormat'
 
 const loadCorreoSheet = () => import('@/components/correo/CorreoSheet.vue')
@@ -383,7 +386,11 @@ const replyMounted = ref(false)
 // «Vincular» writes queue behind each other; the card shows each at its tap
 const links = useTapWrites()
 let alive = true
-onBeforeUnmount(() => (alive = false))
+let warmTimer = null
+onBeforeUnmount(() => {
+  alive = false
+  clearTimeout(warmTimer)
+})
 
 const docTo = computed(() => documentTo(m.value?.documento, shellBoot.value))
 const toLine = computed(() => {
@@ -429,28 +436,40 @@ function fit() {
 }
 
 // ── Responder ──
-// The reply's draft (who may send, the record's templates filled) is read with
-// the mail, and the sheet's code comes along, so «Responder» opens ready.
-let draftFor = ''
+// The reply's draft (who may send, the record's templates filled) is read once
+// the mail stays open, or as a finger lands on «Responder», and the sheet's code
+// comes along: «Responder» opens ready, and skimming mails reads nothing.
+const WARM_MS = 400
+let draftKey = ''
 let draft = null
-function readDraft(mail) {
+function replyKey(mail) {
   const to = mail?.responder
   if (!mail?.puede_responder || !to?.name || to.doctype === 'Communication')
-    return null
-  const read = borrador(to.doctype, to.name)
-  read.catch(() => {}) // the sheet shows a failure when it opens
-  loadCorreoSheet().catch(() => {})
-  return read
+    return ''
+  return `${to.doctype}:${to.name}`
 }
-const replyDraft = () => draft
+function warmReply() {
+  clearTimeout(warmTimer)
+  const key = replyKey(m.value)
+  if (!key || key === draftKey) return
+  draftKey = key
+  draft = borrador(m.value.responder.doctype, m.value.responder.name)
+  draft.catch(() => {}) // the sheet shows a failure when it opens
+  loadCorreoSheet().catch(() => {})
+}
+// the draft of the record the reply goes to now; none, and the sheet reads it
+const replyDraft = () =>
+  draftKey && draftKey === replyKey(m.value) ? draft : null
 
 function openReply() {
+  warmReply()
   replyMounted.value = true
   replyOpen.value = true
 }
 
 async function load() {
   if (!id.value) return
+  clearTimeout(warmTimer)
   loading.value = true
   error.value = ''
   const from = links.readFrom()
@@ -461,10 +480,8 @@ async function load() {
       !links.isFresh(from) && read && m.value?.name === read.name
         ? { ...read, documento: m.value.documento }
         : read
-    if (m.value?.name !== draftFor) {
-      draftFor = m.value?.name || ''
-      draft = readDraft(m.value)
-    }
+    if (replyKey(m.value) !== draftKey)
+      warmTimer = setTimeout(warmReply, WARM_MS)
     if (m.value && !m.value.leido && m.value.puede_marcar) {
       marcarLeido(m.value.name)
         .then(() => {
@@ -533,10 +550,6 @@ const searchDocs = useDebounceFn(async () => {
     if (mine === searchTicket) searching.value = false
   }
 }, 300)
-
-// The server said no with a reason; no answer at all may have linked it.
-const saidNo = (e) =>
-  typeof e?.exc_type === 'string' && e.exc_type !== 'TooManyRequestsError'
 
 // The record's card shows on top and the sheet closes at the tap; the link
 // saves behind it. A refusal puts the card back and opens the sheet again on

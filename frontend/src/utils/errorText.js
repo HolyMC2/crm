@@ -56,3 +56,11 @@ export function httpStatus(error) {
     error?.status || error?.httpStatus || error?.response?.status || 0,
   )
 }
+
+/** The server said no with a reason. No answer (offline, a proxy error) or «still saving» (429) may have kept the write. */
+export function saidNo(error) {
+  return (
+    typeof error?.exc_type === 'string' &&
+    error.exc_type !== 'TooManyRequestsError'
+  )
+}
