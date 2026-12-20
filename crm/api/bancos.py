@@ -1219,12 +1219,27 @@ def _owed_matches(row, remaining):
 
 
 def _open_invoices(doc, remaining):
-	"""Open invoices for exactly this amount (or a rounded invoice whose exact total it is): register their payment from here (a draft)."""
+	"""Open invoices for exactly this amount (or a rounded invoice whose exact total it is) in the movement's currency: register their payment from here (a draft)."""
 	if remaining <= 0 or not frappe.has_permission("Payment Entry", "create"):
 		return []
 	direction = "deposit" if flt(doc.deposit) > 0 else "withdrawal"
 	doctype = OPEN_INVOICE[direction]
 	if not frappe.has_permission(doctype, "read"):
+		return []
+	doc_currency = (
+		doc.currency
+		or (
+			frappe.get_cached_value(
+				"Account",
+				frappe.db.get_value("Bank Account", doc.bank_account, "account"),
+				"account_currency",
+			)
+			if doc.bank_account
+			else None
+		)
+		or company_currency(doc.company)
+	)
+	if not doc_currency:
 		return []
 	party = "customer_name" if doctype == "Sales Invoice" else "supplier_name"
 	rows = frappe.get_list(
@@ -1232,6 +1247,7 @@ def _open_invoices(doc, remaining):
 		filters={
 			"company": doc.company,
 			"docstatus": 1,
+			"currency": doc_currency,
 			"outstanding_amount": ["between", [remaining - ROUNDING - 0.005, remaining + ROUNDING + 0.005]],
 		},
 		fields=[
@@ -1241,6 +1257,7 @@ def _open_invoices(doc, remaining):
 			"posting_date",
 			"outstanding_amount",
 			"currency",
+			"party_account_currency",
 			"grand_total",
 			"rounded_total",
 			"rounding_adjustment",
@@ -1258,12 +1275,25 @@ def _open_invoices(doc, remaining):
 			"currency": row.currency,
 		}
 		for row in rows
-		if _owed_matches(row, remaining)
+		if row.currency == doc_currency
+		and (not row.get("party_account_currency") or row.party_account_currency == doc_currency)
+		and _owed_matches(row, remaining)
 	][:5]
 
 
 def _to_the_cent(pe, moved):
 	"""A payment of a rounded invoice moves what the bank moved, to the cent; the rounding goes to the company's round-off account, so the invoice ends paid and the payment matches the movement."""
+	comp_currency = company_currency(pe.company)
+	paid_from_currency = getattr(pe, "paid_from_account_currency", None)
+	paid_to_currency = getattr(pe, "paid_to_account_currency", None)
+	if (
+		not comp_currency
+		or not paid_from_currency
+		or not paid_to_currency
+		or paid_from_currency != paid_to_currency
+		or paid_from_currency != comp_currency
+	):
+		return
 	owed = flt(pe.paid_amount if pe.payment_type == "Pay" else pe.received_amount, 2)
 	diff = flt(moved - owed, 2)
 	if not diff or abs(diff) > ROUNDING:

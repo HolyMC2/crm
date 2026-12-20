@@ -1013,3 +1013,232 @@ class TestCuadreSite(IntegrationTestCase):
 		self.assertEqual(answer["ligados"], [])
 		self.assertTrue(answer["perdido"])
 		self.assertEqual([row["movimiento"] for row in answer["rechazados"]], [self.b1])
+
+	def test_open_invoices_enforces_exact_currency_equality(self):
+		"""BB-P0-5: _open_invoices never proposes a foreign-currency invoice for a company-currency movement."""
+		foreign = "USD" if self.currency != "USD" else "EUR"
+		if not frappe.db.exists("Currency", foreign):
+			frappe.get_doc({"doctype": "Currency", "currency_name": foreign, "enabled": 1}).insert(
+				ignore_permissions=True
+			)
+		elif not frappe.db.get_value("Currency", foreign, "enabled"):
+			frappe.db.set_value("Currency", foreign, "enabled", 1)
+
+		tag = uuid.uuid4().hex[:6]
+		parent_liab = frappe.db.get_value(
+			"Account", {"company": self.company, "is_group": 1, "root_type": "Liability"}, "name"
+		)
+		payable_fx = (
+			frappe.get_doc(
+				{
+					"doctype": "Account",
+					"account_name": f"Payable FX {tag}",
+					"parent_account": parent_liab,
+					"company": self.company,
+					"root_type": "Liability",
+					"account_type": "Payable",
+					"account_currency": foreign,
+				}
+			)
+			.insert(ignore_permissions=True)
+			.name
+		)
+		supplier_fx = (
+			frappe.get_doc(
+				{
+					"doctype": "Supplier",
+					"supplier_name": f"Prov FX {tag}",
+					"supplier_group": frappe.db.get_value("Supplier Group", {"is_group": 0}, "name"),
+					"default_currency": foreign,
+					"accounts": [{"company": self.company, "account": payable_fx}],
+				}
+			)
+			.insert(ignore_permissions=True)
+			.name
+		)
+		item = (
+			frappe.get_doc(
+				{
+					"doctype": "Item",
+					"item_code": f"FX-SERV-{tag}",
+					"item_name": f"FX servicio {tag}",
+					"is_stock_item": 0,
+					"item_group": frappe.db.get_value("Item Group", {"is_group": 0}, "name"),
+					"stock_uom": "Nos",
+				}
+			)
+			.insert(ignore_permissions=True)
+			.name
+		)
+		expense = frappe.get_cached_value(
+			"Company", self.company, "default_expense_account"
+		) or frappe.db.get_value(
+			"Account", {"company": self.company, "root_type": "Expense", "is_group": 0}, "name"
+		)
+		date = add_days(self.start, 3)
+		fx_inv = frappe.get_doc(
+			{
+				"doctype": "Purchase Invoice",
+				"company": self.company,
+				"supplier": supplier_fx,
+				"posting_date": date,
+				"set_posting_time": 1,
+				"currency": foreign,
+				"conversion_rate": 20.0,
+				"disable_rounded_total": 1,
+				"items": [{"item_code": item, "qty": 1, "rate": 123, "expense_account": expense}],
+			}
+		).insert(ignore_permissions=True)
+		fx_inv.submit()
+		mxn_inv = self._paid_purchase(date, 123, paid=False)
+
+		charge = frappe.get_doc("Bank Transaction", self._bt(date, -123, "CARGO PROVEEDOR"))
+		found = [row["name"] for row in bancos._open_invoices(charge, 123.0)]
+		self.assertNotIn(fx_inv.name, found)
+		self.assertIn(mxn_inv, found)
+
+	def test_to_the_cent_multi_currency_guard(self):
+		"""BB-P0-5: _to_the_cent never overwrites base_paid_amount/base_received_amount 1:1 on multi-currency PEs."""
+		foreign = "USD" if self.currency != "USD" else "EUR"
+
+		class _FakePE(frappe._dict):
+			def __init__(self, **kw):
+				super().__init__(**kw)
+				self.deductions = []
+
+			def append(self, field, row):
+				self.deductions.append(row)
+
+		# Case 1: paid_from != paid_to (MXN vs USD)
+		pe_cross = _FakePE(
+			company=self.company,
+			payment_type="Pay",
+			paid_from_account_currency=self.currency,
+			paid_to_account_currency=foreign,
+			paid_amount=100.0,
+			received_amount=5.0,
+			base_paid_amount=100.0,
+			base_received_amount=100.0,
+		)
+		bancos._to_the_cent(pe_cross, 100.4)
+		self.assertEqual(pe_cross.paid_amount, 100.0)
+		self.assertEqual(pe_cross.base_paid_amount, 100.0)
+		self.assertEqual(pe_cross.base_received_amount, 100.0)
+		self.assertEqual(pe_cross.deductions, [])
+
+		# Case 2: both foreign currency (USD == USD != company_currency MXN)
+		pe_foreign = _FakePE(
+			company=self.company,
+			payment_type="Pay",
+			paid_from_account_currency=foreign,
+			paid_to_account_currency=foreign,
+			paid_amount=100.0,
+			received_amount=100.0,
+			base_paid_amount=2000.0,
+			base_received_amount=2000.0,
+		)
+		bancos._to_the_cent(pe_foreign, 100.4)
+		self.assertEqual(pe_foreign.paid_amount, 100.0)
+		self.assertEqual(pe_foreign.base_paid_amount, 2000.0)
+		self.assertEqual(pe_foreign.base_received_amount, 2000.0)
+		self.assertEqual(pe_foreign.deductions, [])
+
+		# Case 3: single company currency (MXN == MXN == company_currency) -> allowed
+		pe_local = _FakePE(
+			company=self.company,
+			payment_type="Pay",
+			paid_from_account_currency=self.currency,
+			paid_to_account_currency=self.currency,
+			paid_amount=100.0,
+			received_amount=100.0,
+			base_paid_amount=100.0,
+			base_received_amount=100.0,
+		)
+		with patch.object(
+			frappe,
+			"get_cached_value",
+			side_effect=lambda dt, name, field, *a, **k: (
+				("Round Off - T", "Main - T")
+				if isinstance(field, list)
+				else (self.currency if field == "default_currency" else "Main - T")
+			),
+		):
+			bancos._to_the_cent(pe_local, 100.4)
+		self.assertEqual(pe_local.paid_amount, 100.4)
+		self.assertEqual(pe_local.base_paid_amount, 100.4)
+		self.assertEqual(len(pe_local.deductions), 1)
+		self.assertEqual(pe_local.deductions[0]["amount"], 0.4)
+
+	def test_book_since_keeps_partially_allocated_voucher_residual(self):
+		"""BB-P1-3: _book_since filters by residual (|GL| - SUM(allocated)) >= 0.005 instead of dropping partially allocated vouchers."""
+		date = add_days(self.start, 2)
+		# Deposit JE of +600 partially allocated by a 250 Bank Transaction -> residual +350
+		partial_dep_je = self._je(date, 600)
+		bt_part1 = self._bt(date, 250, "ABONO PARCIAL 1")
+		frappe.get_doc(
+			{
+				"doctype": "Bank Transaction Payments",
+				"parent": bt_part1,
+				"parenttype": "Bank Transaction",
+				"parentfield": "payment_entries",
+				"payment_document": "Journal Entry",
+				"payment_entry": partial_dep_je,
+				"allocated_amount": 250,
+			}
+		).db_insert()
+
+		# Withdrawal JE of -500 partially allocated by a 200 Bank Transaction -> residual -300
+		partial_wd_je = frappe.get_doc(
+			{
+				"doctype": "Journal Entry",
+				"voucher_type": "Journal Entry",
+				"company": self.company,
+				"posting_date": date,
+				"accounts": [
+					{"account": self.other, "debit_in_account_currency": 500},
+					{"account": self.ledger, "credit_in_account_currency": 500},
+				],
+			}
+		).insert()
+		partial_wd_je.submit()
+		bt_wd1 = self._bt(date, -200, "CARGO PARCIAL 1")
+		frappe.get_doc(
+			{
+				"doctype": "Bank Transaction Payments",
+				"parent": bt_wd1,
+				"parenttype": "Bank Transaction",
+				"parentfield": "payment_entries",
+				"payment_document": "Journal Entry",
+				"payment_entry": partial_wd_je.name,
+				"allocated_amount": 200,
+			}
+		).db_insert()
+
+		entries = {
+			row["name"]: row
+			for row in bancos_cuadre._book_since(self.ledger, self.bank_account, self.start, today())
+		}
+		self.assertIn(partial_dep_je, entries)
+		self.assertEqual(entries[partial_dep_je]["amount"], 350.0)
+		self.assertIn(partial_wd_je.name, entries)
+		self.assertEqual(entries[partial_wd_je.name]["amount"], -300.0)
+
+		# Once the remaining 350 is allocated, the voucher disappears from _book_since
+		bt_part2 = self._bt(date, 350, "ABONO PARCIAL 2")
+		frappe.get_doc(
+			{
+				"doctype": "Bank Transaction Payments",
+				"parent": bt_part2,
+				"parenttype": "Bank Transaction",
+				"parentfield": "payment_entries",
+				"payment_document": "Journal Entry",
+				"payment_entry": partial_dep_je,
+				"allocated_amount": 350,
+			}
+		).db_insert()
+		entries_after = {
+			row["name"]: row
+			for row in bancos_cuadre._book_since(self.ledger, self.bank_account, self.start, today())
+		}
+		self.assertNotIn(partial_dep_je, entries_after)
+		self.assertIn(partial_wd_je.name, entries_after)

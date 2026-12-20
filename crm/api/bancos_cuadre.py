@@ -73,14 +73,15 @@ def _before(bank_name, start):
 
 
 def _book_since(ledger, bank_name, start, to_date):
-	"""Book entries on the ledger since start, one per voucher, linked to no bank movement; «matchable» when the site's engine can propose it for a movement."""
-	linked = {
-		(doctype, name)
-		for doctype, name in frappe.db.sql(
-			"""SELECT btp.payment_document, btp.payment_entry
+	"""Book entries on the ledger since start, one per voucher, with unallocated residual >= 0.005; «matchable» when the site's engine can propose it for a movement."""
+	allocated = {
+		(doctype, name): flt(total, 2)
+		for doctype, name, total in frappe.db.sql(
+			"""SELECT btp.payment_document, btp.payment_entry, COALESCE(SUM(btp.allocated_amount), 0)
 			FROM `tabBank Transaction Payments` btp
 			JOIN `tabBank Transaction` bt ON bt.name = btp.parent
-			WHERE bt.bank_account = %s AND bt.docstatus = 1""",
+			WHERE bt.bank_account = %s AND bt.docstatus = 1
+			GROUP BY btp.payment_document, btp.payment_entry""",
 			(bank_name,),
 		)
 	}
@@ -96,23 +97,31 @@ def _book_since(ledger, bank_name, start, to_date):
 		(ledger, start, to_date),
 		as_dict=True,
 	)
-	rows = [row for row in rows if (row.voucher_type, row.voucher_no) not in linked]
+	remaining = []
+	for row in rows:
+		gl_amount = flt(row.amount)
+		alloc = flt(allocated.get((row.voucher_type, row.voucher_no), 0.0))
+		residual_abs = abs(gl_amount) - alloc
+		if residual_abs < 0.005:
+			continue
+		sign = 1 if gl_amount > 0 else -1
+		remaining.append({**row, "amount": flt(sign * residual_abs, 2)})
 	matchable = bancos._linkable(
 		ledger,
-		[(row.voucher_type, row.voucher_no, flt(row.amount, 2)) for row in rows],
+		[(row["voucher_type"], row["voucher_no"], row["amount"]) for row in remaining],
 		bancos._contador_module(),
 	)
 	return [
 		{
-			"doctype": row.voucher_type,
-			"name": row.voucher_no,
-			"date": str(row.date),
-			"amount": flt(row.amount, 2),
-			"matchable": (row.voucher_type, row.voucher_no) in matchable,
-			"party_type": row.party_type,
-			"party": row.party,
+			"doctype": row["voucher_type"],
+			"name": row["voucher_no"],
+			"date": str(row["date"]),
+			"amount": row["amount"],
+			"matchable": (row["voucher_type"], row["voucher_no"]) in matchable,
+			"party_type": row["party_type"],
+			"party": row["party"],
 		}
-		for row in rows
+		for row in remaining
 	]
 
 
