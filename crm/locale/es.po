@@ -62749,3 +62749,7 @@ msgstr "Apartando…"
 #: frontend/src/composables/inbox.js
 msgid "Telling the customer…"
 msgstr "Avisando al cliente…"
+
+#: frontend/src/composables/inbox.js
+msgid "It could not be undone."
+msgstr "No se pudo deshacer."

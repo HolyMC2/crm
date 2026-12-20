@@ -50,11 +50,12 @@
           {{ isHold(r) ? __('No apartar') : __('Descartar') }}
         </button>
         <button
+          v-if="ackApproveLabel(r)"
           class="rounded-5 px-2.5 py-1 text-[11px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
           :disabled="!((drafts[r.name] || '').trim() || r.cards?.length)"
           @click="approveAutoAck(r, drafts[r.name])"
         >
-          {{ approveLabel(r) }}
+          {{ ackApproveLabel(r) }}
         </button>
       </div>
     </div>
@@ -68,6 +69,7 @@ import ProductCards from '@/components/asistente/ProductCards.vue'
 import AgentActionSummary from '@/components/doco/inbox/AgentActionSummary.vue'
 import { isHold } from '@/components/doco/inbox/agentDraft'
 import {
+  ackApproveLabel,
   ackRefused,
   autoAckForConvo,
   approveAutoAck,
@@ -95,10 +97,4 @@ watch(
   },
   { immediate: true },
 )
-
-// A refused send offers to try again; otherwise the card's own decision.
-function approveLabel(r) {
-  if (ackRefused.get(r.name)?.kind === 'approve') return __('Retry')
-  return isHold(r) ? __('Apartar') : __('Aprobar y enviar')
-}
 </script>

@@ -113,12 +113,30 @@ const hold = (name) =>
     action: { kind: 'apartado', item: 'Funda', qty: 1, customer_name: 'Ana' },
   })
 const names = (rows) => (rows || []).map((r) => r.name)
-const failure = (status, message) =>
+const failure = (status, message, exc_type = 'ValidationError') =>
   Object.assign(new Error('failed'), {
     status,
-    exc_type: 'ValidationError',
+    exc_type,
     messages: [message],
   })
+const OPT_OUT =
+  'Destinatario excluido (baja explícita o consentimiento pendiente) para este canal.'
+// What the browser answers a keepalive request with (utils/postKeepalive.js reads it).
+const answering = (message, status = 200) =>
+  vi.fn(async () => ({
+    ok: status < 400,
+    status,
+    json: async () => (status < 400 ? { message } : message),
+  }))
+// The phone switches apps: the page is hidden.
+function hidePage() {
+  Object.defineProperty(document, 'visibilityState', {
+    configurable: true,
+    get: () => 'hidden',
+  })
+  document.dispatchEvent(new Event('visibilitychange'))
+  delete document.visibilityState
+}
 
 describe('acusesAlToque', () => {
   let inbox, frappe, res
@@ -153,7 +171,12 @@ describe('acusesAlToque', () => {
     state.calls.length = 0
     res[URL.list].submit.mockClear()
   })
-  afterEach(() => vi.useRealTimers())
+  afterEach(async () => {
+    // what a test left waiting out its window leaves inside that test
+    await vi.runOnlyPendingTimersAsync()
+    vi.useRealTimers()
+    delete globalThis.fetch
+  })
 
   describe('«Aprobar y enviar»', () => {
     it('the card leaves at the tap with «Enviando… · Deshacer» and nothing is sent inside the undo window', async () => {
@@ -216,10 +239,7 @@ describe('acusesAlToque', () => {
     it("a refusal brings the card back in its place with the server's reason; no toast covers it", async () => {
       server({
         '.approve': () => {
-          throw failure(
-            417,
-            'No enviado [opted_out]: el cliente pidió no recibir mensajes.',
-          )
+          throw failure(417, OPT_OUT, 'ReplyNotSendable')
         },
       })
       // no list is mounted here: the reason goes to the toast
@@ -229,12 +249,14 @@ describe('acusesAlToque', () => {
       expect(res[URL.count].data).toBe(2)
       expect(inbox.ackRefused.get('A')).toEqual({
         kind: 'approve',
-        reason: 'No enviado [opted_out]: el cliente pidió no recibir mensajes.',
+        reason: OPT_OUT,
+        final: true,
       })
-      expect(lastToast('error')[0]).toBe(
-        'No enviado [opted_out]: el cliente pidió no recibir mensajes.',
-      )
+      expect(lastToast('error')[0]).toBe(OPT_OUT)
       expect(sent('.approve')).toHaveLength(1)
+      // nothing reached the thread: the conversation's next ping is read
+      inbox.onThreadUpdate({ deal: 'D-1' })
+      expect(sent('.pending_count')).toHaveLength(1)
     })
 
     it('a lost answer is sent again with the same words; «ya salió» counts as done, not as a refusal', async () => {
@@ -281,10 +303,12 @@ describe('acusesAlToque', () => {
       expect(frappe.toast.error).not.toHaveBeenCalled()
     })
 
-    it('the page going away sends a waiting approve with keepalive instead of losing it', async () => {
-      globalThis.fetch = vi.fn(async () => ({ ok: true }))
+    it('a page hidden inside the window sends the waiting approve with keepalive, and its answer settles the toast and badge', async () => {
+      globalThis.fetch = answering({ ok: true, pending: 5 })
       inbox.approveAutoAck(acuse('A'), 'Gracias, Ana.')
-      window.dispatchEvent(new Event('pagehide'))
+      hidePage()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(globalThis.fetch).toHaveBeenCalledTimes(1)
       const [url, init] = globalThis.fetch.mock.calls[0]
       expect(url).toBe('/api/method/doco_marketing.api.auto_reply.approve')
       expect(init.keepalive).toBe(true)
@@ -292,9 +316,32 @@ describe('acusesAlToque', () => {
         name: 'A',
         body: 'Gracias, Ana.',
       })
+      expect(res[URL.count].data).toBe(5)
+      expect(lastToast('success')[0]).toBe('Acuse enviado')
       await vi.advanceTimersByTimeAsync(10000)
+      expect(globalThis.fetch).toHaveBeenCalledTimes(1)
       expect(sent('.approve')).toHaveLength(0)
-      delete globalThis.fetch
+    })
+
+    it("a keepalive approve the server refuses brings the card back with the server's reason", async () => {
+      globalThis.fetch = answering(
+        {
+          exc_type: 'ReplyNotSendable',
+          _server_messages: JSON.stringify([
+            JSON.stringify({ message: OPT_OUT }),
+          ]),
+        },
+        417,
+      )
+      inbox.approveAutoAck(acuse('A'), '')
+      window.dispatchEvent(new Event('pagehide'))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(names(res[URL.list].data)).toEqual(['A', 'B', 'H'])
+      expect(inbox.ackRefused.get('A')).toEqual({
+        kind: 'approve',
+        reason: OPT_OUT,
+        final: true,
+      })
     })
   })
 
@@ -362,6 +409,31 @@ describe('acusesAlToque', () => {
       await undone
     })
 
+    it('a restore whose answer never came offers it again from its toast', async () => {
+      let tries = 0
+      server({
+        '.discard': { ok: true, pending: 2 },
+        '.restore': () => {
+          if (++tries <= 3)
+            throw Object.assign(new Error('gateway'), { status: 502 })
+          return { ok: true, pending: 3 }
+        },
+      })
+      await inbox.discardAutoAck(acuse('A'))
+      lastToast('success')[1].action.onClick()
+      await vi.advanceTimersByTimeAsync(6000)
+      expect(names(res[URL.list].data)).toEqual(['B', 'H'])
+      const [text, options] = lastToast('error')
+      expect(text).toBe('No connection')
+      expect(options.action.label).toBe('Retry')
+      options.action.onClick()
+      expect(names(res[URL.list].data)).toEqual(['A', 'B', 'H'])
+      await vi.advanceTimersByTimeAsync(10)
+      expect(sent('.restore')).toHaveLength(4)
+      expect(names(res[URL.list].data)).toEqual(['A', 'B', 'H'])
+      expect(res[URL.count].data).toBe(3)
+    })
+
     it('a refused restore takes the card off again and says why', async () => {
       server({
         '.discard': { ok: true, pending: 2 },
@@ -373,9 +445,9 @@ describe('acusesAlToque', () => {
       lastToast('success')[1].action.onClick()
       await vi.advanceTimersByTimeAsync(10)
       expect(names(res[URL.list].data)).toEqual(['B', 'H'])
-      expect(lastToast('error')[0]).toBe(
-        'Esta respuesta ya no se puede recuperar.',
-      )
+      const [text, options] = lastToast('error')
+      expect(text).toBe('Esta respuesta ya no se puede recuperar.')
+      expect(options?.action).toBeUndefined()
     })
 
     it('a row the server cannot take back waits out the window, as a send does', async () => {
@@ -406,6 +478,24 @@ describe('acusesAlToque', () => {
       await vi.advanceTimersByTimeAsync(10)
       expect(pendingSends(key)).toHaveLength(0)
       expect(names(res[URL.convo].data)).toEqual(['A'])
+    })
+
+    it("hidden inside the window, the strip's keepalive answer settles its bubble and the chat's next send goes", async () => {
+      const { pendingSends, conversationKey, queueSends } = await import(
+        '@/composables/threadSends'
+      )
+      const key = conversationKey('CRM Deal', 'D-1')
+      globalThis.fetch = answering({ ok: true, pending: 1 })
+      inbox.approveAutoAck(acuse('A'), 'Gracias, Ana.')
+      hidePage()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(globalThis.fetch.mock.calls[0][1].keepalive).toBe(true)
+      expect(res[URL.count].data).toBe(1)
+      expect(pendingSends(key).map((b) => b._failed)).toEqual([false])
+      const next = vi.fn(async () => [{ ok: true }])
+      queueSends(key, [{ message: '¿Algo más?' }], next)
+      await vi.advanceTimersByTimeAsync(10)
+      expect(next).toHaveBeenCalledTimes(1)
     })
   })
 
@@ -458,6 +548,26 @@ describe('acusesAlToque', () => {
           (el) => el.dataset.acuse,
         ),
       ).toEqual(['A', 'B', 'H'])
+      app.unmount()
+    })
+
+    it('a refusal sending again cannot change leaves «Descartar» as the only step', async () => {
+      server({
+        '.approve': () => {
+          throw failure(417, OPT_OUT, 'ReplyNotSendable')
+        },
+      })
+      const { root, app } = await mountList()
+      button(card(root, 'A'), 'Aprobar y enviar').click()
+      await vi.advanceTimersByTimeAsync(inbox.ACK_UNDO_MS + 10)
+      await nextTick()
+      const back = card(root, 'A')
+      expect(back.querySelector('[data-acuse-motivo]').textContent.trim()).toBe(
+        OPT_OUT,
+      )
+      expect(button(back, 'Descartar')).toBeTruthy()
+      expect(button(back, 'Retry')).toBeUndefined()
+      expect(button(back, 'Aprobar y enviar')).toBeUndefined()
       app.unmount()
     })
   })

@@ -25,6 +25,7 @@ import { displayName, parseServerDate } from '@/utils/display'
 import { formatPhone } from '@/composables/crmFormat'
 import { appRouter } from '@/utils/appRouter'
 import { answerCache } from '@/utils/answerCache'
+import { postKeepalive } from '@/utils/postKeepalive'
 import { pageRead } from '@/utils/recordPage'
 import { conversationKey, queueSends } from '@/composables/threadSends'
 import { holdDone, isHold } from '@/components/doco/inbox/agentDraft'
@@ -973,22 +974,15 @@ function afterUndoWindow(name, go) {
     return true
   }
 }
-// The page going away does not take a decision with it: what waits out its window leaves now.
-if (typeof window !== 'undefined')
-  window.addEventListener('pagehide', () => {
-    for (const fire of [...ackWaiting.values()]) fire({ keepalive: true })
-  })
-async function postKeepalive(method, args) {
-  const headers = { 'Content-Type': 'application/json; charset=utf-8' }
-  const token = globalThis.window?.csrf_token
-  if (token && token !== '{{ csrf_token }}')
-    headers['X-Frappe-CSRF-Token'] = token
-  await fetch(`/api/method/${method}`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(args),
-    keepalive: true,
-    credentials: 'same-origin',
+// The page going away (hidden when a phone switches apps, or closed) does not take a
+// decision with it: what waits out its window leaves now, in its turn, as a keepalive write.
+function sendWaitingAcks() {
+  for (const fire of [...ackWaiting.values()]) fire({ keepalive: true })
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', sendWaitingAcks)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') sendWaitingAcks()
   })
 }
 /** One toast per tap: what was asked, then what came of it. Once the person closed it, only a problem shows again. */
@@ -1019,12 +1013,13 @@ function ackToast(words, { asked = true, undo = null } = {}) {
     close: () => toast.dismiss(id),
   }
 }
-/** The server said no (`reason`), or its answer never came: the card is back with why. */
+/** The server said no (`reason`; `final` when sending again gives the same answer), or its answer never came: the card is back with why. */
 function ackRefusedWith(name, kind, error, fallback, said) {
   const reason = answerLost(error)
     ? __('No connection')
     : errorText(error, fallback)
-  ackRefused.set(name, { kind, reason })
+  const final = error?.exc_type === 'ReplyNotSendable'
+  ackRefused.set(name, { kind, reason, final })
   if (ackOnScreen(name)) said.close()
   else said.problem(reason)
 }
@@ -1055,20 +1050,31 @@ function ackBubble(name, row, body) {
     settle([sent ? { ok: true } : { drop: true }])
   }
 }
-/** The conversation the acuse answers: its next thread ping is this tab's own send. */
+/** The conversation the acuse answers (read at the tap, while the strip still shows it): while its send is out, the conversation's next thread ping is this tab's own. */
 function ackEcho(row) {
   const deal =
     row.reference_name ||
     ((autoAckForConvo.data || []).some((r) => r.name === row.name)
       ? activeDeal.value
       : null)
-  if (deal) ackEchoes.set(deal, Date.now() + 15000)
+  return {
+    begin: () => deal && ackEchoes.set(deal, Date.now() + 15000),
+    // nothing of this tab's reaches the thread: the next ping is someone else's
+    end: () => deal && ackEchoes.delete(deal),
+  }
 }
 function ownAckEcho(payload) {
   const until = ackEchoes.get(payload?.deal)
   if (!until) return false
   ackEchoes.delete(payload.deal)
   return Date.now() < until
+}
+
+/** The card's send button: «Reintentar» after a refused send, none when sending again gives the same answer («Descartar» is what is left). */
+export function ackApproveLabel(row) {
+  const refused = ackRefused.get(row.name)
+  if (refused?.kind === 'approve') return refused.final ? '' : __('Retry')
+  return isHold(row) ? __('Apartar') : __('Aprobar y enviar')
 }
 
 /**
@@ -1084,6 +1090,7 @@ export function approveAutoAck(row, body) {
   const hold = isHold(row)
   ackRefused.delete(name)
   const bubble = ackBubble(name, row, body)
+  const echo = ackEcho(row)
   const leave = leaveAck(name)
   const asked = hold ? __('Placing the hold…') : __('Sending…')
   let cancel = () => false
@@ -1096,27 +1103,25 @@ export function approveAutoAck(row, body) {
     },
   })
   cancel = afterUndoWindow(name, ({ keepalive } = {}) => {
-    if (keepalive)
-      return postKeepalive('doco_marketing.api.auto_reply.approve', {
-        name,
-        body: body || undefined,
-      })
     said.asked(asked)
-    send()
+    send(keepalive)
   })
-  function send() {
-    ackEcho(row)
+  function send(keepalive = false) {
+    echo.begin()
     return ackWrites.run(
       async () => {
         try {
-          const out = await sendKept('doco_marketing.api.auto_reply.approve', {
-            name,
-            body: body || undefined,
-          })
+          const out = await sendKept(
+            'doco_marketing.api.auto_reply.approve',
+            { name, body: body || undefined },
+            { keepalive },
+          )
           leave.done()
           takeAckCount(out?.pending, ackWrites.readFrom() + 1)
           const elsewhere = out?.settled && !out.done
-          bubble(!elsewhere && out?.notified !== false)
+          const sent = !elsewhere && out?.notified !== false
+          bubble(sent)
+          if (!sent) echo.end()
           if (elsewhere) said.info(out.message)
           else if (hold) {
             const end = holdDone(out)
@@ -1127,6 +1132,7 @@ export function approveAutoAck(row, body) {
         } catch (error) {
           leave.back()
           bubble(false)
+          echo.end()
           ackRefusedWith(
             name,
             'approve',
@@ -1162,13 +1168,15 @@ export function discardAutoAck(row) {
     else if (hold)
       said.problem(__('No se pudo avisar al cliente, escríbele por el chat'))
   }
-  const write = (said) =>
+  const write = (said, keepalive = false) =>
     ackWrites.run(
       async () => {
         try {
-          const out = await sendKept('doco_marketing.api.auto_reply.discard', {
-            name,
-          })
+          const out = await sendKept(
+            'doco_marketing.api.auto_reply.discard',
+            { name },
+            { keepalive },
+          )
           answered(out, said)
           return out
         } catch (error) {
@@ -1200,16 +1208,14 @@ export function discardAutoAck(row) {
     },
   })
   cancel = afterUndoWindow(name, ({ keepalive } = {}) => {
-    if (keepalive)
-      return postKeepalive('doco_marketing.api.auto_reply.discard', { name })
     // the window is over: the toast keeps what was asked without «Deshacer»
     if (hold) said.asked(asked)
     else said.done(asked)
-    write(said)
+    write(said, keepalive)
   })
 }
 
-/** «Deshacer» on «Descartado»: the card is back at the tap and the restore queues behind the discard; a refusal takes it off again and says why. */
+/** «Deshacer» on «Descartado»: the card is back at the tap and the restore queues behind the discard; a refusal takes it off again and says why, a lost answer offers it again. */
 function restoreAutoAck(name, spots) {
   ackRefused.delete(name)
   const join = joinAck(name, spots)
@@ -1224,7 +1230,15 @@ function restoreAutoAck(name, spots) {
         return out
       } catch (error) {
         join.back()
-        toast.error(errorText(error, __('It could not be undone. Try again.')))
+        if (!answerLost(error))
+          toast.error(errorText(error, __('It could not be undone.')))
+        else
+          toast.error(__('No connection'), {
+            action: {
+              label: __('Retry'),
+              onClick: () => restoreAutoAck(name, spots),
+            },
+          })
         return null
       }
     },
@@ -1669,10 +1683,13 @@ function answerLost(error) {
     globalThis.navigator?.onLine === false
   )
 }
-async function sendKept(method, request) {
+/** `keepalive`: the page is going away, so each try is a request that outlives it. */
+async function sendKept(method, request, { keepalive = false } = {}) {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await call(method, request)
+      return await (keepalive
+        ? postKeepalive(method, request)
+        : call(method, request))
     } catch (error) {
       if (!answerLost(error) || attempt >= RESEND_MS.length) throw error
       await new Promise((resolve) => setTimeout(resolve, RESEND_MS[attempt]))
