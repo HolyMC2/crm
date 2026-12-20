@@ -1692,8 +1692,9 @@ function saveComment() {
   // commentHtml is editor HTML with proper <span class="mention" data-id>…
   // spans, so notify_mentions picks up @mentions and notifies them.
   const html = commentHtml.value
+  // the editor follows its content: clearing it costs no new editor, which held
+  // the comment off the screen for a frame
   commentHtml.value = ''
-  commentEditorKey.value++
   keepNote('comment', {
     name: `tmp-comentario-${Date.now().toString(36)}-${++notesMade}`,
     activity_type: 'comment',
