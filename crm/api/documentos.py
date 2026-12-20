@@ -2116,6 +2116,8 @@ def _replayed(key):
 	if answered:
 		return answered
 	claim = frappe.cache.make_key(f"{key}:claim")
+	# The claim is already site-prefixed by make_key; set_value has no nx, which the claim needs.
+	# nosemgrep: frappe-cache-breaks-multitenancy
 	if not frappe.cache.set(claim, 1, ex=CLAIM_SEC, nx=True):
 		frappe.throw(_("Still on its way. Try again in a moment."), frappe.TooManyRequestsError)
 	frappe.db.after_rollback.add(lambda: frappe.cache.delete(claim))
