@@ -45,6 +45,16 @@
         </button>
       </div>
 
+      <!-- why «Aprobar» or «Rechazar» did not go through: at the top, where the reopened sheet starts -->
+      <p
+        v-if="refusal"
+        role="alert"
+        class="border-b border-outline-gray-1 bg-surface-red-1 px-4 py-2.5 text-[12px] text-ink-red-8"
+        data-composer-motivo
+      >
+        {{ refusal }}
+      </p>
+
       <!-- publish outcome: live FB/IG post link(s) · scheduled-in-Meta badge · failure reason -->
       <div
         v-if="liveLinks.length || scheduledMeta.length || failedChannels.length"
@@ -484,17 +494,8 @@
           )
         }}</span>
       </div>
-      <p
-        v-if="refusal"
-        role="alert"
-        class="border-t border-outline-gray-1 px-4 pt-2.5 text-[12px] text-ink-red-7"
-        data-composer-motivo
-      >
-        {{ refusal }}
-      </p>
       <div
         class="flex flex-wrap items-center justify-end gap-2 border-t border-outline-gray-1 px-4 py-3"
-        :class="refusal ? 'border-t-0' : ''"
       >
         <button
           v-if="form.name && canCancel"

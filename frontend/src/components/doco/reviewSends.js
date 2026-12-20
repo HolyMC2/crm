@@ -153,7 +153,8 @@ export function decideReview(row, kind, { bodyParam = null } = {}) {
                 error,
                 sends ? __('No se pudo enviar') : __('La acción falló'),
               )
-          reviewRefused.set(name, { kind, reason })
+          // `revealed`: the card brings its reason into view once, when it comes back
+          reviewRefused.set(name, { kind, reason, revealed: false })
           if (onScreen(name)) said.close()
           else said.problem(reason)
           return null

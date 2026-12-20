@@ -154,6 +154,7 @@
     <!-- why the last decision did not go through, else why the send failed -->
     <div
       v-if="refused"
+      ref="motivo"
       role="alert"
       class="mx-3 mt-2 rounded-5 bg-surface-red-1 px-2.5 py-1.5 text-2xs text-ink-red-8"
       data-review-motivo
@@ -213,7 +214,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Avatar, call as frappeCall, toast } from 'frappe-ui'
 import { usersStore } from '@/stores/users'
@@ -229,6 +230,7 @@ import {
   relativeAge,
 } from '@/utils/reviewCardFormat'
 import { tallerOrderHref } from '@/utils/repairOrders'
+import { scrollWithin } from '@/utils/scrollWithin'
 import { looksLikeId, relativeTime } from '@/utils/display'
 import LucideWrench from '~icons/lucide/wrench'
 import LucideUser from '~icons/lucide/user'
@@ -445,6 +447,17 @@ const relTime = computed(
 
 // the server's «no» for this card's last decision (or the answer that never came)
 const refused = computed(() => reviewRefused.get(props.row.name) || null)
+// The card comes back in its place with the reason over its buttons: the list
+// brings them into view once (a long card at 305 px puts them under the bar).
+const motivo = ref(null)
+function reveal() {
+  const said = refused.value
+  if (!said || said.revealed || !motivo.value) return
+  said.revealed = true
+  scrollWithin(motivo.value, { block: 'center' })
+}
+onMounted(reveal)
+watch(refused, () => nextTick(reveal))
 
 function decide(kind) {
   disarm()
