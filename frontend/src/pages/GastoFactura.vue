@@ -48,6 +48,12 @@
           @pick="onBolt"
           @tools="kit.openTools()"
         />
+        <!-- Preparing: the island's place, so the bar keeps its rows when
+             the bill arrives. -->
+        <span v-else-if="preparing" class="flex gap-1" aria-hidden="true">
+          <span class="size-12" />
+          <span class="size-12" />
+        </span>
       </template>
     </AppBar>
 
@@ -81,7 +87,9 @@
                 <span class="invisible">{{
                   money(10000, seed?.currency || tenantCurrency())
                 }}</span>
-                <span class="skel absolute inset-x-0 inset-y-1 rounded-4" />
+                <span class="absolute inset-x-0 inset-y-1">
+                  <span class="skel block h-full rounded-4" />
+                </span>
               </span>
             </p>
             <p class="py-0.5 text-base">

@@ -3524,6 +3524,12 @@ describe('gastosPages', () => {
         { atTap: true },
       )
       expect(registrationOf('PI-7')).toMatchObject({ state: 'queued' })
+      // The tray (mounted by that entry) asks nothing before the quick checks
+      // answer: the server knows nothing of it yet.
+      watchRegistrations({})
+      await flush()
+      expect(fetch).toHaveBeenCalledTimes(1)
+      expect(registrationOf('PI-7')).toMatchObject({ state: 'queued' })
       answer({
         ok: false,
         status: 417,

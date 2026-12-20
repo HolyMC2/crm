@@ -36,6 +36,9 @@ function tr(message, replace) {
 
 // Same id on a retry after an unknown outcome: one registration, never two.
 const requests = new Map()
+// Bills shown «Registrando…» from the tap whose quick checks have not answered
+// in this page: the server knows nothing of them yet, so nobody asks it.
+const sending = new Set()
 
 /** Queue the bill's registration. `atTap`: the tray and the bill's row say «Registrando…» before the quick checks answer, and their refusal settles it there with the reason and «Resolver». */
 export function registerInBackground(doc, { atTap = false } = {}) {
@@ -62,7 +65,10 @@ async function queue(doc, method, args, { atTap = false } = {}) {
     message: '',
     fix: null,
   }
-  if (atTap) upsertRegistration(entry)
+  if (atTap) {
+    sending.add(name)
+    upsertRegistration(entry)
+  }
   let result
   try {
     result = await gastosApi(method, {
@@ -72,6 +78,7 @@ async function queue(doc, method, args, { atTap = false } = {}) {
       ...args,
     })
   } catch (error) {
+    sending.delete(name)
     const lost = outcomeUnknown(error)
     if (!lost) requests.delete(key)
     // Shown since the tap: a refusal settles it with why; a lost answer is
@@ -81,6 +88,7 @@ async function queue(doc, method, args, { atTap = false } = {}) {
       settle({ ...entry, state: 'failed', message: problemOf(error).detail })
     throw error
   }
+  sending.delete(name)
   requests.delete(key)
   upsertRegistration(entry)
   if (Number(result?.docstatus) === 1) settle({ ...entry, state: 'done' })
@@ -207,7 +215,9 @@ export function watchRegistrations({ socket, router: appRouter } = {}) {
 }
 
 function pending() {
-  return registrations.value.filter((row) => row.state === 'queued')
+  return registrations.value.filter(
+    (row) => row.state === 'queued' && !sending.has(row.name),
+  )
 }
 
 function ensurePolling() {
