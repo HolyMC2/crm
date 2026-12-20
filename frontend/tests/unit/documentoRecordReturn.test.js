@@ -211,6 +211,9 @@ describe('a Workflow step on the record', () => {
     expect(root.querySelector('[data-testid="documentos-edit"]').disabled).toBe(
       true,
     )
+    // saving shows as the bar's quiet spinner; the island takes no tap meanwhile
+    expect(root.querySelector('[role="status"]')).not.toBeNull()
+    expect(root.querySelector('[data-record-island]').inert).toBe(true)
     step.answer = {
       accion: 'Approve',
       estado: 'Aprobada',
@@ -223,6 +226,8 @@ describe('a Workflow step on the record', () => {
     await flush()
     expect(chip()).toContain('Aprobada')
     expect(root.querySelector('[data-testid="documentos-edit"]')).toBeNull()
+    expect(root.querySelector('[role="status"]')).toBeNull()
+    expect(root.querySelector('[data-record-island]').inert).toBe(false)
     expect(reads()).toBe(loads)
   })
 

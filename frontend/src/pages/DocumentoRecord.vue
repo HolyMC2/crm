@@ -17,7 +17,7 @@
       "
       :title="view?.title || entry?.label || 'Documento'"
       :bell="phone"
-      :loading="(loading || busy) && !!record"
+      :loading="(loading || busy || !!stepping) && !!record"
     >
       <!-- WhatsApp-style: the name, and under it the state and the number. -->
       <template v-if="view" #title>
@@ -50,7 +50,7 @@
       <template #actions>
         <RecordIsland
           v-if="record"
-          :inert="copy || null"
+          :inert="copy || !!stepping || null"
           :reach="record.header.reach || {}"
           :who="view?.title || ''"
           :mail="record.actions?.email || null"

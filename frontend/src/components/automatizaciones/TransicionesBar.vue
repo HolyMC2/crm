@@ -3,7 +3,8 @@
        words, «Aprobar» filled and the rest tonal, one confirm sheet, the new
        state in Spanish. Nothing shows when the record has no workflow. A step
        answers at the tap: the sheet closes on the next state, whose actions
-       come with the server's bar; a refusal puts the state back with its reason. -->
+       come with the server's bar (their row keeps its place meanwhile); a
+       refusal puts the state back with its reason. -->
   <section
     v-if="data && (data.acciones.length || data.motivo || data.estado)"
     class="space-y-2"
@@ -14,7 +15,11 @@
     <p v-if="data.estado" class="text-sm text-ink-gray-7">
       Estado: <span class="font-medium text-ink-gray-9">{{ data.estado }}</span>
     </p>
-    <div v-if="acciones.length" class="flex flex-wrap gap-2">
+    <div
+      v-if="acciones.length || paso"
+      class="flex min-h-12 flex-wrap gap-2"
+      data-transiciones-acciones
+    >
       <button
         v-for="accion in acciones"
         :key="accion.accion"
@@ -39,7 +44,7 @@
   </section>
 </template>
 <script setup>
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { toast } from 'frappe-ui'
 import ConfirmSheet from '@/components/documentos/ConfirmSheet.vue'
 import { useTapWrites } from '@/composables/useTapWrites'
@@ -70,12 +75,19 @@ const emit = defineEmits(['paso', 'done', 'refused'])
 const data = ref(null)
 const error = ref('')
 const elegida = ref(null)
-// The step on its way: { doctype, name, opcion, desde, request_id, antes }
-// (shallow: the write compares it with the step it holds).
+// The step on its way: { doctype, name, titulo, opcion, desde, intento,
+// request_id, antes } (shallow: the write compares it with the step it holds).
 const paso = shallowRef(null)
-// A step whose answer was lost keeps its request id for the next try.
+// A step whose answer was lost keeps its request id for the next try of the
+// same action from the same state on the same record: { intento, request_id }.
 let otraVez = null
 const writes = useTapWrites()
+// The page left while a step was on its way: its answer still reaches the
+// worker, as a toast that names the record.
+let gone = false
+onBeforeUnmount(() => {
+  gone = true
+})
 
 const acciones = computed(() => ordenAcciones(data.value?.acciones || []))
 const copia = computed(() => copiaTransicion(elegida.value, props.title))
@@ -106,24 +118,33 @@ function cerrar() {
   error.value = ''
 }
 
+// The record the step was tapped on is still the one on screen.
 const aqui = (step) =>
-  step.doctype === props.doctype && step.name === props.name
+  !gone && step.doctype === props.doctype && step.name === props.name
+// Away from it (the page left, another record open) a sentence names it.
+const suyo = (step, sentence) => `«${step.titulo}»: ${sentence}`
+const yaPaso = (estado) => `Este documento ya pasó a «${estado}».`
 
 function aplicar() {
   const opcion = elegida.value
   const antes = data.value
   if (!opcion || !antes || paso.value) return
   const desde = antes.clave ?? null
-  const again =
-    otraVez?.accion === opcion.accion && otraVez.desde === desde
-      ? otraVez.request_id
-      : null
+  const intento = JSON.stringify([
+    props.doctype,
+    props.name,
+    opcion.accion,
+    desde,
+  ])
+  const again = otraVez?.intento === intento ? otraVez.request_id : null
   otraVez = null
   const step = {
     doctype: props.doctype,
     name: props.name,
+    titulo: props.title || props.name,
     opcion,
     desde,
+    intento,
     request_id: again || writes.requestId(),
     antes,
   }
@@ -179,8 +200,13 @@ function terminar(step) {
 }
 
 function listo(step, answer) {
+  if (!aqui(step))
+    return toast.success(
+      answer?.estado
+        ? `«${step.titulo}» quedó en «${answer.estado}».`
+        : suyo(step, 'Listo.'),
+    )
   toast.success(answer?.mensaje || 'Listo.')
-  if (!aqui(step)) return
   terminar(step)
   if (answer?.barra) data.value = answer.barra
   else load()
@@ -193,7 +219,7 @@ function listo(step, answer) {
 
 async function rechazado(step, failure) {
   const sentence = errorText(failure)
-  if (!aqui(step)) return toast.error(sentence)
+  if (!aqui(step)) return toast.error(suyo(step, sentence))
   // the state moved under the step: what it is now, never the old copy
   if (failure?.exc_type === 'TimestampMismatchError') {
     toast.error(sentence)
@@ -212,13 +238,24 @@ async function rechazado(step, failure) {
 }
 
 // No answer came: the bar read again says whether the step landed before
-// anything is shown as refused.
+// anything is shown as refused, on the record or away from it.
 async function perdido(step, failure) {
-  const now = aqui(step) ? await leer(step.doctype, step.name) : null
-  if (!aqui(step)) return toast.error(errorText(failure))
-  terminar(step)
+  const now = await leer(step.doctype, step.name)
   const { opcion, desde } = step
-  if (now && opcion.a && now.clave === opcion.a && now.clave !== desde) {
+  const landed =
+    now && opcion.a && now.clave === opcion.a && now.clave !== desde
+  const moved = now && now.clave !== desde
+  if (!landed && !moved)
+    otraVez = { intento: step.intento, request_id: step.request_id }
+  if (!aqui(step)) {
+    if (landed)
+      return toast.success(`«${step.titulo}» quedó en «${now.estado}».`)
+    return toast.error(
+      suyo(step, moved ? yaPaso(now.estado) : errorText(failure)),
+    )
+  }
+  terminar(step)
+  if (landed) {
     data.value = now
     toast.success(`Listo: quedó en «${now.estado}».`)
     return emit('done', {
@@ -228,12 +265,11 @@ async function perdido(step, failure) {
     })
   }
   data.value = now || step.antes
-  if (now && now.clave !== desde) {
-    toast.error(`Este documento ya pasó a «${now.estado}».`)
+  if (moved) {
+    toast.error(yaPaso(now.estado))
     return emit('refused', { moved: true })
   }
   emit('refused', { moved: false })
-  otraVez = { accion: opcion.accion, desde, request_id: step.request_id }
   if (now && !now.acciones.some((a) => a.accion === opcion.accion))
     return toast.error(errorText(failure))
   elegida.value = opcion

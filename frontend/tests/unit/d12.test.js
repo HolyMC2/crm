@@ -829,6 +829,8 @@ describe('d12-transiciones', async () => {
     expect(sheet()).toBeNull()
     expect(estado()).toContain('Aprobada')
     expect(root.querySelector('[data-transicion]')).toBeNull()
+    // the row keeps its place until the answer says what comes next
+    expect(root.querySelector('[data-transiciones-acciones]')).not.toBeNull()
     expect(events).toEqual([['paso', { value: 'Approved', label: 'Aprobada' }]])
     const [[, args]] = sent('aplicar_transicion')
     expect(args).toMatchObject({
@@ -848,6 +850,7 @@ describe('d12-transiciones', async () => {
     await flush()
     expect(root.textContent).toContain('Lo decide: Gerencia de compras.')
     expect(root.querySelector('[data-transicion]')).toBeNull()
+    expect(root.querySelector('[data-transiciones-acciones]')).toBeNull()
     expect(events.at(-1)).toEqual([
       'done',
       { accion: 'Approve', estado: 'Aprobada', registro: REGISTRO },
@@ -946,6 +949,87 @@ describe('d12-transiciones', async () => {
     sheet().querySelector('[data-testid="documentos-confirm"]').click()
     await flush()
     expect(sent('aplicar_transicion').at(-1)[1].request_id).toBe(first)
+  })
+
+  // The chip says «Aprobada» at the tap, so the worker may leave before the
+  // server answers: what it says still reaches them, naming the record.
+  const leave = () => {
+    app.unmount()
+    app = null
+  }
+
+  it('a refusal after the page left still says why, naming the record', async () => {
+    const said = 'Ya no puedes hacer «Aprobar» en este documento.'
+    let refuse
+    await mount((method) =>
+      method === 'transiciones'
+        ? Promise.resolve(PENDIENTE)
+        : new Promise((_resolve, reject) => (refuse = reject)),
+    )
+    await confirmar()
+    leave()
+    refuse(refusal('ValidationError', said))
+    await flush()
+    expect(bar.toasts).toEqual([['error', `«Pantallas»: ${said}`]])
+  })
+
+  it('answers lost to the end after the page left: the bar read says nothing landed', async () => {
+    vi.useFakeTimers()
+    await mount((method) =>
+      method === 'transiciones'
+        ? Promise.resolve(PENDIENTE)
+        : Promise.reject(lost()),
+    )
+    await confirmar()
+    leave()
+    await vi.advanceTimersByTimeAsync(1500 + 4000)
+    await flush()
+    expect(sent('aplicar_transicion')).toHaveLength(3)
+    expect(sent('transiciones')).toHaveLength(2)
+    expect(bar.toasts).toEqual([
+      ['error', '«Pantallas»: Revisa tu conexión e inténtalo de nuevo.'],
+    ])
+  })
+
+  it('answers lost to the end after the page left: the bar read says the step landed', async () => {
+    vi.useFakeTimers()
+    let reads = 0
+    await mount((method) => {
+      if (method === 'aplicar_transicion') return Promise.reject(lost())
+      return Promise.resolve(reads++ ? APROBADA : PENDIENTE)
+    })
+    await confirmar()
+    leave()
+    await vi.advanceTimersByTimeAsync(1500 + 4000)
+    await flush()
+    expect(bar.toasts).toEqual([
+      ['success', '«Pantallas» quedó en «Aprobada».'],
+    ])
+  })
+
+  it('in the split, another record open: the refusal names the record it was for', async () => {
+    const said = 'Ya no puedes hacer «Aprobar» en este documento.'
+    let refuse
+    bar.reply = (method) =>
+      method === 'transiciones'
+        ? Promise.resolve(PENDIENTE)
+        : new Promise((_resolve, reject) => (refuse = reject))
+    const shown = reactive({ name: 'MAT-MR-1', title: 'Pantallas' })
+    root = document.createElement('div')
+    document.body.appendChild(root)
+    app = createApp({
+      render: () =>
+        h(TransicionesBar, { doctype: 'Material Request', ...shown }),
+    })
+    app.mount(root)
+    await flush()
+    await confirmar()
+    Object.assign(shown, { name: 'MAT-MR-2', title: 'Cables' })
+    await flush()
+    refuse(refusal('ValidationError', said))
+    await flush()
+    expect(sheet()).toBeNull()
+    expect(bar.toasts).toEqual([['error', `«Pantallas»: ${said}`]])
   })
 })
 
