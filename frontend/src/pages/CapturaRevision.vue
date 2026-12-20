@@ -1,5 +1,8 @@
 <template>
-  <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+  <div
+    ref="pageEl"
+    class="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
+  >
     <div class="mx-auto w-full max-w-4xl px-4 pb-28 pt-4 sm:px-6 sm:pb-10">
       <nav class="mb-3">
         <button
@@ -728,12 +731,12 @@
                 {{ __('Totals') }}
               </h2>
               <Badge
-                v-if="!saving"
+                v-if="!totalsSaving"
                 :theme="totals.verdict.theme"
                 :label="totals.verdict.label"
               />
             </div>
-            <dl class="space-y-1 text-sm" :aria-busy="saving">
+            <dl class="space-y-1 text-sm" :aria-busy="totalsSaving">
               <div
                 v-for="row in totals.rows"
                 :key="row.key"
@@ -759,8 +762,9 @@
                 </dd>
               </div>
               <div
-                v-if="!saving && totals.matches === false && totals.difference"
-                class="flex justify-between gap-3 text-ink-red-7"
+                v-if="totals.matches === false && totals.difference"
+                class="flex justify-between gap-3"
+                :class="totalsSaving ? 'text-ink-gray-6' : 'text-ink-red-7'"
               >
                 <dt>{{ __('Difference') }}</dt>
                 <dd class="tabular-nums">
@@ -962,6 +966,7 @@
 import {
   computed,
   defineAsyncComponent,
+  nextTick,
   onBeforeUnmount,
   reactive,
   ref,
@@ -975,6 +980,7 @@ import { money, qty as qtyText } from '@/composables/useCompras'
 import { useTapWrites } from '@/composables/useTapWrites'
 import { formatDate } from '@/utils/display'
 import { httpStatus } from '@/utils/errorText'
+import { scrollWithin } from '@/utils/scrollWithin'
 import {
   POLL_LIMIT_MS,
   POLL_MS,
@@ -1054,8 +1060,11 @@ const unsure = new Map()
 const newest = new Map()
 // «¿Ya se pagó?» answered and not kept yet: { choice, account }
 const asked = ref(null)
-// a tap is on screen before the books answer: the totals' verdict and the blockers wait
+// a tap is on screen before the books answer: the blockers wait
 const saving = ref(false)
+// that tap leaves out or restores a line or answers «¿Ya se pagó?»: the totals' verdict waits too
+const totalsSaving = ref(false)
+const pageEl = ref(null)
 
 const back = computed(() => capturaReturn(route.query))
 const backLabel = computed(() =>
@@ -1079,7 +1088,7 @@ const title = computed(
 const totals = computed(() => totalsSummary(review.value?.totals))
 // what the books worked out before a tap they have not answered yet
 const figureInk = computed(() =>
-  saving.value ? 'text-ink-gray-6' : 'text-ink-gray-9',
+  totalsSaving.value ? 'text-ink-gray-6' : 'text-ink-gray-9',
 )
 const settlement = computed(() =>
   settlementText(review.value?.settlement, (n) =>
@@ -1180,6 +1189,7 @@ function apply(data) {
   loadError.value = ''
   asked.value = null
   saving.value = false
+  totalsSaving.value = false
   syncPayForm(data)
   for (const line of data.lines || []) {
     if (line.state !== 'mapped') delete changing[line.idx]
@@ -1264,8 +1274,8 @@ function answerLost(error) {
   return !status || status === 429 || status >= 500
 }
 
-/** A line tap: `change` shows it on the review now and returns how to take it back; the write queues behind the others; `kept(review)` says whether a review has it, for a lost answer. */
-function tap(key, method, args, change, kept) {
+/** A line tap: `change` shows it on the review now and returns how to take it back; the write queues behind the others; `kept(review)` says whether a review has it, for a lost answer; `movesTotals` when the books' totals may change with it. */
+function tap(key, method, args, change, kept, movesTotals = false) {
   const mine = ticket
   const name = props.name
   const where = supplierTitle.value
@@ -1275,13 +1285,14 @@ function tap(key, method, args, change, kept) {
   delete refused[key]
   problem.value = ''
   saving.value = true
+  if (movesTotals) totalsSaving.value = true
   const undo = change()
   return taps.run(async () => {
     try {
       const data = await capturaApi(method, { name, ...args })
       if (mine === ticket) runAnswer = data
     } catch (error) {
-      if (!answerLost(error)) refuse(key, undo, error, mine, where)
+      if (!answerLost(error)) refuse(key, id, undo, error, mine, where)
       else if (mine === ticket) {
         runLost = true
         if (newest.get(key) === id)
@@ -1298,7 +1309,12 @@ function lostReason(error) {
     : capturaMessage(error)
 }
 
-function refuse(key, undo, error, mine, where) {
+function refuse(key, id, undo, error, mine, where) {
+  // a later tap on the same thing replaced this one: the books' answer to it speaks
+  if (newest.get(key) !== id) {
+    undo()
+    return
+  }
   const reason = capturaMessage(error)
   if (gone || mine !== ticket) {
     toast.error(
@@ -1431,6 +1447,7 @@ function dropLine(line, dropped) {
       return undo
     },
     (r) => (lineAt(r, idx)?.state === 'dropped') === dropped,
+    true,
   )
 }
 
@@ -1467,6 +1484,7 @@ function answerPayment(choice, account = null) {
       }
     },
     (r) => !(r.questions || []).some((q) => q.type === 'payment_confirmation'),
+    true,
   )
 }
 
@@ -1551,7 +1569,7 @@ async function createDraft() {
   // Typed payment details go first, so the draft is built from them.
   if (review.value?.payment && payDirty.value) {
     const saved = await act('set_payment', paymentArgs(), 'set_payment', landed)
-    if (!saved || !saved.can?.create_draft) return
+    if (!saved || !saved.can?.create_draft) return heldBack(landed)
   }
   const data = await act(
     'create_draft',
@@ -1562,6 +1580,15 @@ async function createDraft() {
   // Not created: the review now carries what is still missing (e.g. a
   // warehouse question); it is already on screen.
   if (data?.created) openDraft(data.created)
+  else heldBack(landed)
+}
+
+// A draft held back by a tap before it: its reason sits on what it changed, maybe off screen.
+async function heldBack(landed) {
+  if (landed()) return
+  await nextTick()
+  const reason = pageEl.value?.querySelector('[role="alert"]')
+  if (reason) scrollWithin(reason, { block: 'center' })
 }
 
 // The draft opens in the shell, never Desk: the engine names its page, a
@@ -1620,6 +1647,7 @@ watch(
     served = null
     asked.value = null
     saving.value = false
+    totalsSaving.value = false
     load()
   },
   { immediate: true },

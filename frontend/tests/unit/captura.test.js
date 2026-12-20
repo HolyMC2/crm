@@ -30,12 +30,17 @@ import {
   totalsSummary,
 } from '../../src/composables/useCaptura.js'
 import CapturaRevision from '@/pages/CapturaRevision.vue'
+import { scrollWithin } from '@/utils/scrollWithin'
 import { memoryRouter } from './helpers/memoryRouter.js'
 
 vi.mock('frappe-ui', async (importOriginal) => ({
   ...(await importOriginal()),
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
 }))
+vi.mock('@/utils/scrollWithin', async (importOriginal) => {
+  const real = await importOriginal()
+  return { ...real, scrollWithin: vi.fn(real.scrollWithin) }
+})
 
 const here = dirname(fileURLToPath(import.meta.url))
 const source = (path) => readFileSync(resolve(here, '../../src', path), 'utf8')
@@ -950,6 +955,7 @@ describe('review line taps answer at the tap', () => {
   let mounted = []
   beforeEach(() => {
     toast.error.mockClear()
+    scrollWithin.mockClear()
   })
   afterEach(() => {
     for (const [app, el] of mounted) {
@@ -1079,6 +1085,10 @@ describe('review line taps answer at the tap', () => {
       'No connection. Nothing was changed.',
     )
     expect(buttonOf(el, 'Create draft').disabled).toBe(false)
+    expect(scrollWithin).toHaveBeenCalledWith(
+      lineOf(el, 'LINE C').querySelector('[role="alert"]'),
+      { block: 'center' },
+    )
   })
 
   it('a draft waiting behind a lost tap the review kept is made', async () => {
@@ -1091,6 +1101,7 @@ describe('review line taps answer at the tap', () => {
     expect(server.waiting()).toEqual(['create_draft'])
     expect(lineOf(el, 'LINE C').textContent).toContain('Left out')
     expect(el.querySelector('[role="alert"]')).toBeNull()
+    expect(scrollWithin).not.toHaveBeenCalled()
   })
 
   it('two refusals on one line put back what the books sent', async () => {
@@ -1108,40 +1119,64 @@ describe('review line taps answer at the tap', () => {
     expect(server.calls).toEqual(['review', 'map_line', 'drop_line'])
   })
 
-  it('while a tap saves, the totals hold back their verdict and the blockers wait', async () => {
-    const blocked = {
-      can: {
-        edit: true,
-        create_draft: false,
-        create_item: false,
-        discard: true,
-        blockers: ['Assign or create the item of 2 line(s).'],
-      },
+  const blocked = {
+    can: {
+      edit: true,
+      create_draft: false,
+      create_item: false,
+      discard: true,
+      blockers: ['Assign or create the item of 2 line(s).'],
+    },
+  }
+  const totalsOf = (el) => el.querySelector('section[aria-label="Totals"]')
+  const blockersOf = (el) =>
+    el.querySelector('ul[aria-label="Before creating the draft"]')
+
+  it('while leaving out a line saves, the totals hold back their verdict and keep their rows', async () => {
+    const short = {
+      ...blocked,
+      totals: { lines: 30, document: 35, matches: false, currency: 'MXN' },
     }
-    const server = captureServer(review({}, blocked))
+    const server = captureServer(review({}, short))
     const { el } = await open(server)
-    const totals = () => el.querySelector('section[aria-label="Totals"]')
-    const blockers = () =>
-      el.querySelector('ul[aria-label="Before creating the draft"]')
-    expect(totals().textContent).toContain('Matches')
-    expect(blockers().getAttribute('aria-busy')).toBe('false')
+    expect(totalsOf(el).textContent).toContain('Does not match')
+    expect(blockersOf(el).getAttribute('aria-busy')).toBe('false')
     await tap(lineOf(el, 'LINE C'), 'Leave out')
-    expect(totals().textContent).not.toContain('Matches')
-    expect(totals().textContent).not.toContain('Does not match')
-    expect(totals().querySelector('dl').getAttribute('aria-busy')).toBe('true')
-    expect(blockers().getAttribute('aria-busy')).toBe('true')
+    expect(totalsOf(el).textContent).not.toContain('Matches')
+    expect(totalsOf(el).textContent).not.toContain('Does not match')
+    // the row stays, grey, so nothing below it moves
+    expect(totalsOf(el).textContent).toContain('Difference')
+    expect(totalsOf(el).querySelector('dl').getAttribute('aria-busy')).toBe(
+      'true',
+    )
+    expect(blockersOf(el).getAttribute('aria-busy')).toBe('true')
     await server.ok(
       review(
         { c: C_OUT },
         {
           ...blocked,
-          totals: { lines: 20, document: 30, matches: false, currency: 'MXN' },
+          totals: { lines: 20, document: 35, matches: false, currency: 'MXN' },
         },
       ),
     )
-    expect(totals().textContent).toContain('Does not match')
-    expect(totals().textContent).toContain('Difference')
-    expect(totals().querySelector('dl').getAttribute('aria-busy')).toBe('false')
+    expect(totalsOf(el).textContent).toContain('Does not match')
+    expect(totalsOf(el).textContent).toContain('Difference')
+    expect(totalsOf(el).querySelector('dl').getAttribute('aria-busy')).toBe(
+      'false',
+    )
+  })
+
+  it('an item tap leaves the totals as they are; only the blockers wait', async () => {
+    const server = captureServer(review({}, blocked))
+    const { el } = await open(server)
+    await tap(lineOf(el, 'LINE B'), 'Item B')
+    expect(totalsOf(el).textContent).toContain('Matches')
+    expect(totalsOf(el).querySelector('dl').getAttribute('aria-busy')).toBe(
+      'false',
+    )
+    expect(blockersOf(el).getAttribute('aria-busy')).toBe('true')
+    await server.ok(review({ b: B_MAPPED }, blocked))
+    expect(blockersOf(el).getAttribute('aria-busy')).toBe('false')
   })
 
   it('«¿Ya se pagó?» shows as asked until the books keep the answer', async () => {
@@ -1196,7 +1231,7 @@ describe('review line taps answer at the tap', () => {
     )
   })
 
-  it('no draft is made when a tap before it was refused', async () => {
+  it('no draft is made when a tap before it was refused, and its reason is brought into view', async () => {
     const server = captureServer(review())
     const { el } = await open(server)
     await tap(lineOf(el, 'LINE B'), 'Item B')
@@ -1206,6 +1241,26 @@ describe('review line taps answer at the tap', () => {
     expect(server.calls).not.toContain('create_draft')
     expect(lineOf(el, 'LINE B').textContent).toContain('no existe')
     expect(buttonOf(el, 'Create draft').disabled).toBe(false)
+    expect(scrollWithin).toHaveBeenCalledWith(
+      lineOf(el, 'LINE B').querySelector('[role="alert"]'),
+      { block: 'center' },
+    )
+  })
+
+  it('a refused tap a later one on the same line replaced says nothing and holds back no draft', async () => {
+    const server = captureServer(review())
+    const { el } = await open(server)
+    await tap(lineOf(el, 'LINE B'), 'Item B')
+    await tap(lineOf(el, 'LINE B'), 'Leave out')
+    await tap(el, 'Create draft')
+    await server.refuse('El artículo ITEM-B no existe o está deshabilitado.')
+    expect(lineOf(el, 'LINE B').textContent).toContain('Left out')
+    expect(lineOf(el, 'LINE B').querySelector('[role="alert"]')).toBeNull()
+    await server.ok(review({ b: line(1, 'LINE B', { state: 'dropped' }) }))
+    expect(lineOf(el, 'LINE B').textContent).toContain('Left out')
+    expect(el.querySelector('[role="alert"]')).toBeNull()
+    expect(server.waiting()).toEqual(['create_draft'])
+    expect(scrollWithin).not.toHaveBeenCalled()
   })
 
   it('a refusal after leaving the review says so in a toast', async () => {
