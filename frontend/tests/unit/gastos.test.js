@@ -85,6 +85,9 @@ import {
 import {
   REGISTRATION_CHANGED,
   REGISTRATION_EVENT,
+  billRefusals,
+  registerInBackground,
+  startBilling,
   watchRegistrations,
 } from '@/composables/useBillRegistrations'
 import { useStubs } from './helpers/mockSwitch.js'
@@ -2637,6 +2640,77 @@ describe('gastosPages', () => {
   })
 
   describe('the bill opened from Compras › Facturas', () => {
+    // start_bill holds its answer until the test releases it.
+    function holdStart() {
+      const answered = globalThis.fetch
+      let release
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((url, init) =>
+          String(url).endsWith('.start_bill')
+            ? new Promise((resolve) => {
+                release = () => resolve(answered(url, init))
+              })
+            : answered(url, init),
+        ),
+      )
+      return () => release()
+    }
+
+    it('«Facturar» opens the bill at the tap: «Preparando» with the supplier, then the draft from start_bill’s answer, read no second time', async () => {
+      const draftBill = {
+        document: bill({ docstatus: 0, paid: 0, outstanding_amount: 0 }),
+        schedule: [],
+        orders: [],
+        payments: [],
+        assignments: [],
+        actions: [{ key: 'submit', allowed: true }],
+      }
+      answers.start_bill = {
+        bill: 'PI-1',
+        order: 'PO-2',
+        reused: false,
+        invoice: draftBill,
+      }
+      const release = holdStart()
+      startBilling('PO-2', 'orden', {
+        party_label: 'Renta Local',
+        currency: 'MXN',
+      })
+      const router = await mountAt(
+        '/compras/factura/nueva?list=%2Fcompras%3Fsegment%3Dpor-facturar&desde=PO-2&de=orden',
+      )
+      expect(root.querySelector('[data-testid="bill-preparing"]')).toBeTruthy()
+      expect(
+        root.querySelector('[data-testid="bill-status"]').textContent,
+      ).toContain('Preparing')
+      expect(root.textContent).toContain('Renta Local')
+      release()
+      await flush()
+      expect(router.currentRoute.value.params.name).toBe('PI-1')
+      expect(router.currentRoute.value.query).toEqual({
+        list: '/compras?segment=por-facturar',
+      })
+      expect(root.querySelector('[data-testid="bill-preparing"]')).toBeNull()
+      expect(root.textContent).toContain('Review and register')
+      expect(calls.filter(([m]) => m === 'start_bill')).toHaveLength(1)
+      expect(calls.filter(([m]) => m === 'invoice')).toHaveLength(0)
+    })
+
+    it('a «Facturar» refused goes back to where it was tapped, which says why', async () => {
+      const router = await mountAt('/compras')
+      startBilling('PO-3', 'orden', { party_label: 'Renta Local' })
+      await router.push(
+        '/compras/factura/nueva?list=%2Fcompras&desde=PO-3&de=orden',
+      )
+      await flush()
+      await vi.waitFor(() =>
+        expect(router.currentRoute.value.path).toBe('/compras'),
+      )
+      expect(billRefusals.get('PO-3')?.problem.detail).toBeTruthy()
+      billRefusals.clear()
+    })
+
     const record = (fiscal, extra = {}) => ({
       document: bill({ ...extra, fiscal }),
       schedule: [],
@@ -3431,6 +3505,43 @@ describe('gastosPages', () => {
       expect(changed).toHaveBeenCalledTimes(1)
       expect(toast.success).toHaveBeenCalledTimes(1)
       expect(toast.success.mock.calls[0][0]).toContain('Renta Local')
+    })
+
+    it('«Registrar» from a list: «Registrando…» before the quick checks answer; their refusal settles it there with why', async () => {
+      let answer
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => new Promise((resolve) => (answer = resolve))),
+      )
+      const sent = registerInBackground(
+        {
+          name: 'PI-7',
+          party: 'Renta Local',
+          total: 500,
+          currency: 'MXN',
+          modified: '2026-10-06 10:00:00',
+        },
+        { atTap: true },
+      )
+      expect(registrationOf('PI-7')).toMatchObject({ state: 'queued' })
+      answer({
+        ok: false,
+        status: 417,
+        json: async () => ({
+          exc_type: 'ValidationError',
+          _server_messages: JSON.stringify([
+            JSON.stringify({ message: 'Accounting Period is closed' }),
+          ]),
+        }),
+      })
+      await expect(sent).rejects.toBeTruthy()
+      expect(registrationOf('PI-7')).toMatchObject({
+        state: 'failed',
+        message: 'Accounting Period is closed',
+      })
+      expect(toast.error.mock.calls[0][0]).toContain(
+        'Accounting Period is closed',
+      )
     })
 
     it('a refusal stays until dismissed, with the server sentence', async () => {

@@ -17,7 +17,7 @@
       :loading="loading && loaded"
       @back="onBack"
     >
-      <template v-if="loaded && !isNew && doc.name" #title>
+      <template v-if="loaded && (doc.name || writing)" #title>
         <div class="flex min-h-12 min-w-0 flex-col justify-center px-3">
           <span
             class="title-face line-clamp-2 break-words text-xl font-semibold leading-tight [text-wrap:balance]"
@@ -82,8 +82,13 @@
       >
         <div class="flex min-w-0 flex-col gap-5 pt-4">
           <!-- What was asked of me on this purchase (Pendientes «Por aprobar»).
-               Hidden while editing: the save bar owns the phone's bottom edge. -->
-          <div v-if="!isNew && doc.name && !editing" class="px-4 empty:hidden">
+               Hidden while editing: the save bar owns the phone's bottom edge;
+               it stays mounted, so a save reads its asks no second time. -->
+          <div
+            v-if="!isNew && doc.name"
+            v-show="!editing"
+            class="px-4 empty:hidden"
+          >
             <ApprovalAsk
               doctype="Purchase Order"
               :name="doc.name"
@@ -94,7 +99,9 @@
             >
               <template #primary>
                 <button
-                  v-if="primary?.allowed && primary.key === 'confirm'"
+                  v-if="
+                    primary?.allowed && primary.key === 'confirm' && !writing
+                  "
                   type="button"
                   :class="['press', BTN.filled]"
                   :disabled="busy"
@@ -316,21 +323,24 @@
           <!-- The hero: how much, when it arrives, how much arrived, and the
                one next step (filled) with the order's other doors (tonal). -->
           <section
-            v-if="!isNew && !editing"
+            v-if="viewing"
             class="flex flex-col gap-2 px-4"
             :aria-label="__('Purchase', null, 'Compras')"
             data-testid="orden-hero"
           >
+            <!-- While «Guardar» saves: the lines' total the device reckons,
+                 quiet until the server's (taxes and charges) replaces it. -->
             <p
-              class="num text-3xl font-semibold tabular-nums leading-tight text-ink-gray-9"
+              class="num text-3xl font-semibold tabular-nums leading-tight"
+              :class="
+                writing === 'save' ? 'text-ink-gray-6' : 'text-ink-gray-9'
+              "
+              :data-provisional="writing === 'save' ? '' : undefined"
+              data-testid="orden-total"
             >
               {{ money(doc.grand_total, doc.currency) }}
             </p>
-            <StageSteps
-              v-if="kit.stages.value"
-              :stages="kit.stages.value"
-              class="py-2"
-            />
+            <StageSteps v-if="stages" :stages="stages" class="py-2" />
             <p
               v-if="doc.schedule_date"
               class="text-base text-ink-gray-7"
@@ -344,7 +354,7 @@
               {{ summaryLine }}
             </p>
             <PresupuestoChip
-              v-if="budgetOn && doc.name"
+              v-if="budgetOn && doc.name && writing !== 'save'"
               doctype="Purchase Order"
               :name="doc.name"
               :version="doc.modified"
@@ -369,6 +379,13 @@
               >
             </p>
             <div class="flex flex-wrap gap-2 pt-2" data-testid="orden-next">
+              <!-- A save or a confirmation on its way: where its step was,
+                   until the server says; «Revisar y confirmar» waits for it. -->
+              <SavingPill
+                v-if="writingLabel"
+                :label="writingLabel"
+                data-orden-escribiendo
+              />
               <button
                 v-for="(step, i) in nextSteps"
                 :key="step.key"
@@ -768,11 +785,7 @@
 
           <!-- Lines of a saved purchase: ordered, received, in a draft
                receipt, missing; then the totals with their taxes. -->
-          <section
-            v-if="!isNew && !editing"
-            class="px-4"
-            aria-labelledby="orden-items"
-          >
+          <section v-if="viewing" class="px-4" aria-labelledby="orden-items">
             <h2
               id="orden-items"
               class="pb-1 text-base font-semibold text-ink-gray-9"
@@ -858,8 +871,10 @@
               {{ __('Show more items') }}
             </button>
           </section>
+          <!-- The engine's totals and Datos come back once its record reads
+               the order on screen: never a total from before a save. -->
           <DocTotals
-            v-if="!isNew && !editing && kit.record.value?.totals"
+            v-if="viewing && !kitStale && kit.record.value?.totals"
             :totals="kit.record.value.totals"
             :taxes="kit.record.value.taxes"
             :currency="doc.currency || tenantCurrency()"
@@ -867,11 +882,7 @@
           />
 
           <!-- The order's own data as rows; Datos lists the rest. -->
-          <section
-            v-if="!isNew && !editing"
-            class="px-4"
-            aria-labelledby="orden-datos"
-          >
+          <section v-if="viewing" class="px-4" aria-labelledby="orden-datos">
             <h2
               id="orden-datos"
               class="pb-1 text-base font-semibold text-ink-gray-9"
@@ -909,7 +920,7 @@
             </ul>
           </section>
           <DatosList
-            v-if="!isNew && !editing && kit.record.value?.fields?.length"
+            v-if="viewing && !kitStale && kit.record.value?.fields?.length"
             :fields="kit.record.value.fields"
             :hide="DATOS_SHOWN"
             :currency="doc.currency || tenantCurrency()"
@@ -1044,8 +1055,7 @@
     <ConfirmSheet
       v-model:open="reviewOpen"
       :copy="reviewCopy"
-      :busy="busy"
-      :error="reviewError"
+      :error="reviewError || confirmProblem"
       @confirm="confirm"
     />
 
@@ -1127,6 +1137,7 @@ import DatosList from '@/components/documentos/DatosList.vue'
 import DocTotals from '@/components/documentos/DocTotals.vue'
 import RecordIsland from '@/components/documentos/RecordIsland.vue'
 import BillAlmacen from '@/components/gastos/BillAlmacen.vue'
+import SavingPill from '@/components/gastos/SavingPill.vue'
 import PresupuestoChip from '@/components/presupuesto/PresupuestoChip.vue'
 import { isMobile } from '@/composables/breakpoint'
 import { etiquetasHref } from '@/composables/useEtiquetas'
@@ -1141,7 +1152,15 @@ import { hoyLive } from '@/composables/useHoy'
 import { isTypingTarget, moduleEnabled } from '@/vendor/muelle-shell/contracts'
 import { useLiveWatch } from '@/vendor/muelle-shell/live-sync/vue'
 import { keyAction } from '@/utils/powerList'
-import { orderBillsRoute } from '@/composables/useGastos'
+import { orderBillsRoute, resendLost } from '@/composables/useGastos'
+import {
+  NEW_BILL,
+  billRefusals,
+  newBillQuery,
+  startBilling,
+  takeBillRefusal,
+} from '@/composables/useBillRegistrations'
+import { useTapWrites } from '@/composables/useTapWrites'
 import { can } from '@/vendor/muelle-shell/contracts'
 import { formatDay } from '@/utils/contactos'
 import { dayDiff, formatQty, parseServerDate } from '@/utils/display'
@@ -1155,6 +1174,7 @@ import { shootProducts, whyNot } from '@/composables/useProductPhotos'
 import {
   CHANGE_ICONS,
   MISSING_LABELS,
+  ORDER_PICKS,
   RECORD_KEYS,
   billRoute,
   clearDraft,
@@ -1231,6 +1251,31 @@ const triedSave = ref(false)
 // A new purchase starts empty: no red until the user tries to save.
 const showMissing = computed(() => triedSave.value || !isNew.value)
 const reviewOpen = ref(false)
+// Why the last «Confirmar compra» did not go: the review opens again with it.
+const confirmProblem = ref('')
+watch(reviewOpen, (open) => {
+  if (!open) confirmProblem.value = ''
+})
+// «Guardar» and «Confirmar compra» answer at the tap: the write queues here and
+// `writing` says which one is on its way ('save' | 'confirm') until it answers.
+const writes = useTapWrites()
+const writing = ref('')
+// The order on screen as a record: the server's, or a new one's form while
+// its save answers.
+const viewing = computed(
+  () => !editing.value && (!isNew.value || Boolean(writing.value)),
+)
+const writingLabel = computed(() =>
+  writing.value === 'save'
+    ? __('Saving…')
+    : writing.value === 'confirm'
+      ? __('Confirming…')
+      : '',
+)
+// A write's own realtime echo, until a moment after its answer painted it.
+const OWN_MS = 4000
+let ownUntil = 0
+let gone = false
 const conflict = ref(null)
 const doneNotice = ref('')
 const draftNotice = ref('')
@@ -1290,6 +1335,32 @@ const kit = useRecordKit('Purchase Order', {
   title: () => doc.value.party || '',
   modified: () => doc.value.modified,
   changed: () => load(),
+})
+// From a save's tap until the engine's record reads the saved order: its
+// totals and Datos are the version before the save, so they wait.
+const kitStale = ref(false)
+function settleKit() {
+  const at = kit.record.value?.modified
+  if (kitStale.value && !writing.value && at && at >= doc.value.modified)
+    kitStale.value = false
+}
+watch(() => [kit.record.value?.modified, doc.value.modified], settleKit)
+// «Confirmar compra» moves the order to its next step at the tap; the engine's
+// stages take over once its record reads the confirmed order.
+const stages = computed(() => {
+  const all = kit.stages.value
+  const ahead =
+    writing.value === 'confirm' ||
+    (Number(doc.value.docstatus) === 1 &&
+      Number(kit.record.value?.header?.docstatus) === 0)
+  if (!all || !ahead) return all
+  const at = all.findIndex((stage) => stage.current)
+  if (at < 0 || at + 1 >= all.length) return all
+  return all.map((stage, i) => ({
+    ...stage,
+    done: stage.done || i <= at,
+    current: i === at + 1,
+  }))
 })
 // A delivery that should have arrived and has not: red, with the days.
 const lateDays = computed(() => {
@@ -1352,13 +1423,18 @@ const doneBill = ref('')
 const doneRule = ref(false)
 
 const title = computed(() => {
-  if (isNew.value) return __('New purchase')
+  if (isNew.value && !writing.value) return __('New purchase')
   return loaded.value
     ? doc.value.party || __('Supplier not visible')
     : __('Compras', null, 'Compras')
 })
-const kindLine = computed(() => __('Purchase order {0}', [doc.value.name]))
+const kindLine = computed(() =>
+  doc.value.name
+    ? __('Purchase order {0}', [doc.value.name])
+    : __('Purchase order'),
+)
 const chip = computed(() => {
+  if (writing.value) return { label: writingLabel.value, tone: 'info' }
   const label = statusLabel(doc.value)
   const docstatus = Number(doc.value.docstatus)
   if (docstatus === 0) return { label, tone: 'warning' }
@@ -1383,11 +1459,16 @@ const STEP_ICONS = {
   edit: 'lucide-pencil',
 }
 const canEdit = computed(
-  () => !!doc.value.can_write && Number(doc.value.docstatus) === 0,
+  () =>
+    !!doc.value.can_write &&
+    Number(doc.value.docstatus) === 0 &&
+    !writing.value,
 )
 const canPrint = computed(() => !!kit.record.value?.actions?.print?.allowed)
 const nextSteps = computed(() => {
   const out = []
+  // A save or a confirmation on its way: its pill holds the steps' place.
+  if (writing.value) return out
   const p = primary.value
   if (p?.allowed)
     out.push({
@@ -1567,11 +1648,17 @@ const facts = computed(() => {
       label: __('Shipping', null, 'Compras'),
       value: d.shipping_restricted
         ? __('a shipping rule you cannot see')
-        : `${d.shipping_rule_label || d.shipping_rule}, ${
-            Number(d.shipping_charge)
-              ? money(d.shipping_charge, d.currency)
-              : __('no charge')
-          }`,
+        : [
+            d.shipping_rule_label || d.shipping_rule,
+            // A rule picked in the save on its way: its charge comes with the answer.
+            d.shipping_charge === undefined
+              ? ''
+              : Number(d.shipping_charge)
+                ? money(d.shipping_charge, d.currency)
+                : __('no charge'),
+          ]
+            .filter(Boolean)
+            .join(', '),
     })
   const extra = Number(d.additional_discount_percentage) || 0
   if (extra || Number(d.discount_amount))
@@ -2013,18 +2100,8 @@ async function load() {
     // Never confirm or edit from an incomplete review: every row page is loaded.
     const payload = await loadWholeOrder(comprasApi, name)
     if (stale()) return
-    data.value = payload
-    rows.value = payload.rows
-    loaded.value = true
-    if (!editing.value) Object.assign(form, formFrom(payload))
+    paint(payload)
     offerDraft()
-    // A receipt confirmed since (Escáner, Desk) drops its refusal here.
-    for (const receipt of payload.receipts?.rows || [])
-      if (
-        Number(receipt.docstatus) === 1 &&
-        registrations.get(receipt.name)?.state === 'failed'
-      )
-        dismissRegistration(receipt.name)
   } catch (error) {
     if (stale()) return
     const p = problemOf(error)
@@ -2043,6 +2120,35 @@ async function load() {
 }
 function loadMoreRows() {
   load()
+}
+// The order as the server says it: a read, or a write's answer.
+function paint(payload) {
+  data.value = payload
+  rows.value = payload.rows
+  loaded.value = true
+  if (!editing.value) Object.assign(form, formFrom(payload))
+  // A receipt confirmed since (Escáner, Desk) drops its refusal here.
+  for (const receipt of payload.receipts?.rows || [])
+    if (
+      Number(receipt.docstatus) === 1 &&
+      registrations.get(receipt.name)?.state === 'failed'
+    )
+      dismissRegistration(receipt.name)
+}
+/** A write that answered with the order (`with_order`): painted as it is, nothing reads it again, and its realtime echo is this tab's. A long order reads only its other row pages. */
+function paintAnswer(order) {
+  ownUntil = Date.now() + OWN_MS
+  paint(order)
+  if (!order.rows_scope?.has_more) return
+  const name = order.document?.name
+  loadWholeOrder(
+    (method, args) =>
+      args.row_start ? comprasApi(method, args) : Promise.resolve(order),
+    name,
+  ).then(
+    (whole) => name === props.name && !editing.value && paint(whole),
+    () => {},
+  )
 }
 
 function offerDraft() {
@@ -2096,6 +2202,7 @@ watch(
 )
 
 function startEditing() {
+  if (writing.value) return
   Object.assign(form, formFrom(data.value))
   editing.value = true
 }
@@ -2186,7 +2293,6 @@ function retryLast() {
   if (!lastCall) return load()
   if (lastCall.kind === 'save') return save()
   if (lastCall.kind === 'confirm') return confirm()
-  if (lastCall.kind === 'bill') return startBill()
   if (['lines', 'details', 'status'].includes(lastCall.kind))
     return comprasApi(lastCall.method, {
       request_id: pending[lastCall.kind],
@@ -2201,8 +2307,77 @@ function retryLast() {
       .catch((error) => (problem.value = problemOf(error)))
 }
 
+// The editor's form as a plain copy: what a save sends and a refusal gives back.
+const typedCopy = () => JSON.parse(JSON.stringify(form))
+
+/** What the device reckons a typed order comes to: the server's last total moved by what the lines changed (a new order: its lines). Taxes and charges on the change come with the answer. */
+function typedTotal(typed, base) {
+  const lines = (rows) => rows.reduce((sum, line) => sum + (line || 0), 0)
+  const now = lines(typed.items.map(lineAmount))
+  const total = base.document?.grand_total
+  if (!base.document?.name || total === null || total === undefined) return now
+  return (
+    Number(total) +
+    now -
+    lines((base.rows || []).map((row) => Number(row.amount)))
+  )
+}
+
+/** The order as the editor typed it, shown from the tap of «Guardar» until save_order answers: the lines and the data as typed, the total the device reckons (typedTotal). */
+function typedOrder(typed, base) {
+  const document = base.document || {}
+  const more = Object.fromEntries(
+    Object.entries(moreValues(typed)).filter(
+      ([, value]) => value !== undefined,
+    ),
+  )
+  const labels = { ...(document.labels || {}) }
+  for (const key of ORDER_PICKS)
+    labels[key] = typed[`${key}_label`] || typed[key] || ''
+  return {
+    ...base,
+    document: {
+      ...document,
+      ...more,
+      name: document.name || '',
+      docstatus: 0,
+      party: typed.supplier_label || document.party || '',
+      supplier: typed.supplier,
+      company: typed.company,
+      schedule_date: typed.schedule_date,
+      set_warehouse: typed.set_warehouse,
+      taxes_and_charges_label: typed.taxes_label,
+      shipping_rule_label: typed.shipping_label,
+      shipping_charge:
+        typed.shipping_rule === typed.shipping_saved
+          ? typed.shipping_charge
+          : undefined,
+      labels,
+      grand_total: typedTotal(typed, base),
+      currency: typed.currency || document.currency,
+    },
+    rows: typed.items.map((line) => ({
+      name: line.name || `nueva:${line.key}`,
+      item_code: line.item_code,
+      item_name: line.item_label || line.item_code,
+      warehouse: line.warehouse || typed.set_warehouse,
+      material_request: line.material_request,
+      qty: Number(line.qty) || 0,
+      uom: line.uom,
+      stock_uom: line.uom,
+      amount: lineAmount(line) ?? undefined,
+      discount_percentage: Number(line.discount_percentage) || 0,
+      rules: ruleLocked(line, typed) ? line.rules : [],
+      tracked: line.tracked,
+    })),
+    rows_scope: { total: typed.items.length, has_more: false },
+  }
+}
+
+/** «Guardar cambios» / «Guardar compra»: the editor closes at the tap on the order as typed, «Guardando…» with its device total quiet and «Revisar y confirmar» held until save_order answers with the order, which is painted as is. Refused or never answered, the editor opens again as typed, with why; a conflict shows the order as it is now beside it. */
 async function save() {
   triedSave.value = true
+  if (writing.value) return
   // A creation already sent is re-asked as sent, whatever the form shows now.
   const resending = isNew.value && Boolean(pendingSave(draftKey.value))
   if (
@@ -2218,75 +2393,147 @@ async function save() {
     }
     return
   }
-  let result
-  try {
-    result = isNew.value
-      ? await createNew()
-      : await call('save', 'save_order', { data: orderPayload(form) })
-  } catch {
-    return
-  }
-  clearDraft(draftKey.value)
-  editing.value = false
+  problem.value = null
   conflict.value = null
-  toast.success(__('Purchase saved'))
-  if (result.resent)
-    toast.warning(
-      __(
-        'The purchase was saved as first sent; changes made afterwards were not included. Review it.',
-      ),
-    )
-  if (result.party_refreshed)
-    toast.warning(
-      __(
-        'New supplier: its currency, taxes and address were applied. Review prices before confirming.',
-      ),
-    )
-  if (isNew.value) {
-    await router.replace({
-      name: 'CompraOrden',
-      params: { name: result.name },
-      query: route.query,
-    })
+  lastCall = { kind: 'save' }
+  const typed = typedCopy()
+  const before = data.value
+  const name = props.name
+  const key = draftKey.value
+  const creating = isNew.value
+  data.value = typedOrder(typed, before)
+  rows.value = data.value.rows
+  editing.value = false
+  writing.value = 'save'
+  kitStale.value = true
+  const answer = await writes.run(
+    () =>
+      resendLost(() => (creating ? createNew(typed, key) : sendSave(typed))),
+    { settle: false },
+  )
+  if (!creating && answer.status !== 'unknown') pending.save = null
+  const here = !gone && props.name === name
+  if (here) writing.value = ''
+  if (answer.status === 'done') {
+    const result = answer.result
+    clearDraft(key)
+    toast.success(__('Purchase saved'))
+    if (result.resent)
+      toast.warning(
+        __(
+          'The purchase was saved as first sent; changes made afterwards were not included. Review it.',
+        ),
+      )
+    if (result.party_refreshed)
+      toast.warning(
+        __(
+          'New supplier: its currency, taxes and address were applied. Review prices before confirming.',
+        ),
+      )
+    if (!here) return
+    if (result.order) paintAnswer(result.order)
+    settleKit()
+    if (creating)
+      return router.replace({
+        name: 'CompraOrden',
+        params: { name: result.name },
+        query: route.query,
+      })
+    if (!result.order) load()
     return
   }
-  await load()
+  if (!here) return toast.error(answer.problem.detail)
+  kitStale.value = false
+  data.value = before
+  rows.value = before.rows || []
+  Object.assign(form, typed)
+  editing.value = true
+  problem.value = answer.problem
+  if (answer.problem.kind === 'conflict' && !creating) compare()
+}
+// One id per save; a lost answer is asked again with it.
+function sendSave(typed) {
+  pending.save ||= requestId()
+  return comprasApi('save_order', {
+    request_id: pending.save,
+    data: orderPayload(typed),
+    with_order: 1,
+  })
 }
 
 /** A new purchase is one stored operation until the server answers, so a lost answer plus a reload asks about the same purchase instead of making two. */
-async function createNew() {
-  busy.value = true
-  problem.value = null
-  lastCall = { kind: 'save' }
-  try {
-    return await createOrder(comprasApi, draftKey.value, form)
-  } catch (error) {
-    problem.value = problemOf(error)
-    throw error
-  } finally {
-    busy.value = false
-  }
+function createNew(typed, key) {
+  return createOrder(
+    (method, args) => comprasApi(method, { ...args, with_order: 1 }),
+    key,
+    typed,
+  )
 }
 
+/** «Confirmar compra»: the review closes at the tap and the order moves to «Por recibir», «Confirmando…» until confirm_order answers with the order (from Pendientes it goes back at the tap). A refusal puts the step back and opens the review again with the server's words; a lost answer is first settled by reading the order. */
 async function confirm() {
-  if (reviewError.value) return
-  try {
-    const result = await call('confirm', 'confirm_order', {
-      name: doc.value.name,
-      modified: doc.value.modified,
-    })
-    reviewOpen.value = false
+  if (reviewError.value || writing.value) return
+  const name = doc.value.name
+  const party = doc.value.party || name
+  const modified = doc.value.modified
+  confirmProblem.value = ''
+  reviewOpen.value = false
+  problem.value = null
+  lastCall = { kind: 'confirm' }
+  pending.confirm ||= requestId()
+  const rid = pending.confirm
+  writing.value = 'confirm'
+  // Opened from Pendientes «Por aprobar»: the decision is taken; back to the list.
+  const left = fromApprovals.value
+  if (left) goBack()
+  const answer = await writes.run(
+    () =>
+      resendLost(() =>
+        comprasApi('confirm_order', {
+          request_id: rid,
+          name,
+          modified,
+          with_order: 1,
+        }),
+      ),
+    { settle: false },
+  )
+  const here = () => !left && !gone && props.name === name
+  if (here()) writing.value = ''
+  let confirmed = answer.status === 'done'
+  if (answer.status === 'unknown' && here()) {
+    await load()
+    confirmed = here() && Number(doc.value.docstatus) === 1
+  }
+  if (confirmed || answer.status === 'refused') pending.confirm = null
+  if (confirmed) {
     toast.success(
-      result.already
+      answer.result?.already
         ? __('This purchase was already confirmed')
         : __('Purchase confirmed. It now waits in To receive.'),
     )
-    // Opened from Pendientes «Por aprobar»: the decision is taken; back to the list.
-    if (fromApprovals.value) return goBack()
-    await load()
-  } catch {
-    reviewOpen.value = false
+    if (here() && answer.result) {
+      if (answer.result.order) paintAnswer(answer.result.order)
+      else load()
+    }
+    return
   }
+  if (!here())
+    return toast.error(
+      answer.status === 'unknown'
+        ? __('Confirming {0} got no answer. Open it to check.', [party])
+        : answer.problem.detail,
+      {
+        action: {
+          label: __('Open purchase'),
+          onClick: () => router.push({ name: 'CompraOrden', params: { name } }),
+        },
+      },
+    )
+  confirmProblem.value = answer.problem.detail
+  reviewOpen.value = true
+  // Changed by someone meanwhile: the review shows the order as it is now.
+  if (answer.problem.kind === 'conflict') load()
 }
 
 /** «Recibir»: Recepción opens at the tap with this order's lines; start_receipt prepares the draft behind it and a refusal comes back here. */
@@ -2365,22 +2612,40 @@ function retryReceipt() {
   if (entry) retryRegistration(entry.name)
 }
 
-/** «Registrar factura del proveedor»: the draft bill in Gastos; registering it comes back here. */
-async function startBill() {
-  try {
-    const result = await call('bill', 'start_bill', { name: doc.value.name })
-    router.push(billRoute(result.bill, returnHere.value))
-  } catch {
-    /* problem shown, with «Ask for help» on a permission refusal */
-  }
+/** «Registrar factura del proveedor»: the bill opens at the tap in Gastos, «Preparando» while start_bill makes the draft behind it (a draft already started opens as it is). Registering it comes back here, and so does a refusal. */
+function startBill(action) {
+  problem.value = null
+  if (action?.bill) return router.push(billRoute(action.bill, returnHere.value))
+  const order = doc.value.name
+  startBilling(order, 'orden', {
+    party_label: title.value,
+    currency: doc.value.currency,
+  })
+  const to = billRoute(NEW_BILL, returnHere.value)
+  router.push({ ...to, query: { ...to.query, ...newBillQuery(order) } })
 }
+// «Facturar» was refused after the bill opened: the reason shows here.
+watch(
+  () => loaded.value && billRefusals.has(props.name),
+  (refused) => {
+    if (refused) problem.value = takeBillRefusal(props.name).problem
+  },
+)
+// The bill page is loaded while the order is read, so «Facturar» answers at once.
+watch(
+  () => (data.value.actions || []).some((a) => a.key === 'bill' && a.allowed),
+  (billing) => {
+    if (billing) whenIdle(() => import('@/pages/GastoFactura.vue'))
+  },
+)
 
 function runAction(action) {
+  if (writing.value) return
   if (action.key === 'confirm') {
     if (editing.value) return
     reviewOpen.value = true
   } else if (action.key === 'receive') receive()
-  else if (action.key === 'bill') startBill()
+  else if (action.key === 'bill') startBill(action)
   else if (action.key === 'edit') startEditing()
 }
 // Receiving without Escáner: when it is the blocked next step and the worker may
@@ -2642,7 +2907,12 @@ async function handleDone() {
 
 watch(
   () => props.name,
-  () => {
+  (name) => {
+    // A write still on its way answers for its own order only.
+    writing.value = ''
+    kitStale.value = false
+    // A new purchase took its name from its save's answer: painted already.
+    if (name && loaded.value && data.value.document?.name === name) return
     loaded.value = false
     editing.value = false
     allRows.value = false
@@ -2701,7 +2971,10 @@ onMounted(async () => {
   if (doneReceipts.value) receiptsConfirmed(doneReceipts.value)
   await openFromList()
 })
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+onBeforeUnmount(() => {
+  gone = true
+  window.removeEventListener('keydown', onKey)
+})
 
 // «Revisar y confirmar» handed over by the list (key O): opened once.
 async function openFromList() {
@@ -2728,6 +3001,8 @@ function onKey(event) {
   if (!action || isTypingTarget(event.target)) return
   event.preventDefault()
   if (action === 'back') return goBack()
+  // A save or a confirmation on its way: its pill says so; the steps wait.
+  if (writing.value) return
   const step = (data.value.actions || []).find((a) => a.key === action)
   if (!step)
     return toast.success(
@@ -2747,7 +3022,16 @@ const socket = getCurrentInstance()?.appContext.config.globalProperties.$socket
 useLiveWatch(
   hoyLive(socket),
   ['Purchase Order', 'Purchase Receipt', 'Purchase Invoice'],
-  () => {
+  (batch) => {
+    // This tab's own save or confirmation: its answer paints the order.
+    const own =
+      !!batch &&
+      !batch.full &&
+      batch.reason === 'change' &&
+      batch.names?.length > 0 &&
+      batch.names.every((name) => name === props.name)
+    if (own && (writing.value || Date.now() < ownUntil)) return true
+    if (writing.value) return
     // Never under the worker's hands: the editor and open dialogs keep their input.
     if (isNew.value || editing.value || busy.value || reviewOpen.value) return
     if (sheetOpen.value) return

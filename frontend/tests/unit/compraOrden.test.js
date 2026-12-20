@@ -551,6 +551,384 @@ describe('compraOrdenCambios', () => {
   })
 })
 
+// «Guardar cambios» and «Confirmar compra» answer at the tap: the editor or
+// the review closes, the order shows what was asked with «Guardando…» or
+// «Confirmando…», and the write's own answer (with_order) paints the order,
+// with no read after it. A refusal brings back what was typed, or the review,
+// with the server's words.
+describe('compraOrdenAlToque', () => {
+  const flush = async () => {
+    for (let i = 0; i < 6; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await nextTick()
+    }
+  }
+  const later = () => {
+    let resolve
+    const promise = new Promise((done) => (resolve = done))
+    return { promise, resolve }
+  }
+  const line = (extra = {}) => ({
+    name: 'r1',
+    item_code: 'FUNDA-A17',
+    item_name: 'Funda A17',
+    qty: 3,
+    uom: 'Pza',
+    stock_uom: 'Pza',
+    conversion_factor: 1,
+    rate: 100,
+    price_list_rate: 100,
+    discount_percentage: 0,
+    amount: 300,
+    warehouse: 'Tienda - T',
+    ...extra,
+  })
+  const CONFIRM = {
+    key: 'confirm',
+    label: 'Revisar y confirmar',
+    allowed: true,
+    primary: true,
+  }
+  const order = (extra = {}, rows = [line()], actions = [CONFIRM]) => ({
+    document: {
+      doctype: 'Purchase Order',
+      name: 'PO-7',
+      party: 'Perfeccel',
+      supplier: 'PERFECCEL',
+      company: 'Tienda',
+      schedule_date: '2026-12-24',
+      set_warehouse: 'Tienda - T',
+      docstatus: 0,
+      status: 'Draft',
+      grand_total: 348,
+      currency: 'MXN',
+      company_currency: 'MXN',
+      modified: '2026-12-19 10:00:00',
+      can_write: true,
+      labels: {},
+      restricted: [],
+      ...extra,
+    },
+    rows,
+    rows_scope: { total: rows.length, has_more: false },
+    receipts: { rows: [] },
+    bills: [],
+    actions,
+    changes: [],
+    followups: { rows: [] },
+  })
+  const confirmed = (extra = {}) =>
+    order(
+      {
+        docstatus: 1,
+        status: 'To Receive and Bill',
+        modified: '2026-12-19 10:09:00',
+        ...extra,
+      },
+      [line({ received_qty: 0, remaining_qty: 3 })],
+      [{ key: 'receive', label: 'Recibir', allowed: true, primary: true }],
+    )
+  const refusal = (said, exc = 'ValidationError') => ({
+    httpStatus: 417,
+    exc,
+    said,
+  })
+
+  let answers, calls, app, root, router
+
+  beforeEach(() => {
+    comprasBoot.value = null
+    calls = []
+    toast.success.mockClear()
+    toast.error.mockClear()
+    window.__ = (text, values) =>
+      String(text).replace(/{(\d+)}/g, (match, i) => values?.[i] ?? match)
+    answers = {
+      get_capabilities: {
+        enabled: true,
+        user: 'compras@example.test',
+        capabilities: { confirm: true, receive: true },
+        scanner: { ready: true },
+      },
+      order: order(),
+      companies: [],
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, init) => {
+        const method = String(url).split('.').pop()
+        const args = init?.body ? JSON.parse(init.body) : {}
+        calls.push([method, args])
+        const answer =
+          typeof answers[method] === 'function'
+            ? await answers[method](args)
+            : answers[method]
+        if (answer?.httpStatus)
+          return {
+            ok: false,
+            status: answer.httpStatus,
+            json: async () => ({
+              exc_type: answer.exc,
+              _server_messages: answer.said
+                ? JSON.stringify([JSON.stringify({ message: answer.said })])
+                : undefined,
+            }),
+          }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ message: answer ?? [] }),
+        }
+      }),
+    )
+  })
+
+  afterEach(() => {
+    app?.unmount()
+    root?.remove()
+    document.body.innerHTML = ''
+    sessionStorage.clear()
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  async function mountAt(path = '/compras/orden/PO-7') {
+    router = createRouter({
+      history: createMemoryHistory('/crm'),
+      routes: [
+        {
+          path: '/compras/orden/:name',
+          name: 'CompraOrden',
+          component: CompraOrden,
+          props: true,
+        },
+        {
+          path: '/pendientes',
+          name: 'Pendientes',
+          component: { render: () => null },
+        },
+        ...['Compras', 'CompraSolicitud', 'CompraRecepcion', 'Gastos'].map(
+          (name) => ({
+            path: `/${name}/:name?`,
+            name,
+            component: { render: () => null },
+          }),
+        ),
+      ],
+    })
+    router.push(path)
+    await router.isReady()
+    root = document.createElement('div')
+    document.body.appendChild(root)
+    app = createApp({ template: '<RouterView />' })
+    app.use(router)
+    app.config.globalProperties.__ = window.__
+    app.mount(root)
+    await flush()
+  }
+
+  const sent = (method) => calls.filter(([name]) => name === method)
+  const status = () =>
+    root.querySelector('[data-testid="orden-status"]').textContent.trim()
+  const step = (key) => root.querySelector(`[data-step="${key}"]`)
+
+  async function editQty(qty) {
+    step('edit').click()
+    await flush()
+    const input = root.querySelector('[data-compra-linea] input[type="number"]')
+    input.value = String(qty)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await flush()
+    root.querySelector('[data-testid="compra-guardar"]').click()
+    await flush()
+  }
+
+  // The review's «Confirmar compra» (ConfirmSheet), once its sheet is up.
+  const confirmButton = () =>
+    document.querySelector('[data-testid="documentos-confirm"]')
+  async function sheetUp() {
+    for (let i = 0; i < 20; i++) {
+      await flush()
+      if (confirmButton()) return confirmButton()
+    }
+    return null
+  }
+  async function review() {
+    step('confirm').click()
+    return sheetUp()
+  }
+
+  it('«Guardar cambios» closes the editor at the tap: the order as typed, «Saving…», its device total quiet and no review until save_order answers', async () => {
+    const saved = later()
+    answers.save_order = async () => {
+      await saved.promise
+      return {
+        name: 'PO-7',
+        docstatus: 0,
+        modified: '2026-12-19 10:05:00',
+        order: order({ grand_total: 464, modified: '2026-12-19 10:05:00' }, [
+          line({ qty: 4, amount: 400 }),
+        ]),
+      }
+    }
+    await mountAt()
+    const reads = sent('order').length
+    await editQty(4)
+    expect(root.querySelector('[data-testid="compra-guardar"]')).toBeNull()
+    expect(status()).toBe('Saving…')
+    expect(
+      root.querySelector('[data-orden-escribiendo]').textContent,
+    ).toContain('Saving…')
+    // No purchase is confirmed from a device total.
+    expect(step('confirm')).toBeNull()
+    const total = root.querySelector('[data-testid="orden-total"]')
+    expect(total.hasAttribute('data-provisional')).toBe(true)
+    // The last total moved by what the line changed: 348 + (400 − 300).
+    expect(total.textContent).toContain(money(448, 'MXN'))
+    expect(
+      root.querySelector('#orden-items').parentElement.textContent,
+    ).toContain('Funda A17')
+    saved.resolve()
+    await flush()
+    expect(sent('save_order')[0][1]).toMatchObject({
+      with_order: 1,
+      data: expect.objectContaining({ name: 'PO-7' }),
+    })
+    // The answer is the order: nothing reads it again.
+    expect(sent('order')).toHaveLength(reads)
+    expect(total.hasAttribute('data-provisional')).toBe(false)
+    expect(total.textContent).toContain(money(464, 'MXN'))
+    expect(status()).not.toBe('Saving…')
+    expect(step('confirm')).toBeTruthy()
+    expect(toast.success).toHaveBeenCalledWith('Purchase saved')
+  })
+
+  it('a refused save opens the editor again as typed, with the server’s words', async () => {
+    const said = later()
+    answers.save_order = async () => {
+      await said.promise
+      return refusal('El periodo de diciembre está cerrado.')
+    }
+    await mountAt()
+    await editQty(4)
+    // Closed at the tap; the refusal brings it back.
+    expect(root.querySelector('[data-testid="compra-guardar"]')).toBeNull()
+    said.resolve()
+    await flush()
+    expect(root.querySelector('[data-testid="compra-guardar"]')).toBeTruthy()
+    expect(
+      root.querySelector('[data-compra-linea] input[type="number"]').value,
+    ).toBe('4')
+    expect(root.querySelector('[role="alert"]').textContent).toContain(
+      'El periodo de diciembre está cerrado.',
+    )
+    expect(status()).not.toBe('Saving…')
+  })
+
+  it('a save refused because someone changed the order shows the compare beside what was typed', async () => {
+    answers.save_order = refusal(
+      'Otro usuario cambió esta compra.',
+      'TimestampMismatchError',
+    )
+    await mountAt()
+    answers.order = order({ modified: '2026-12-19 10:07:00' }, [
+      line({ qty: 5, amount: 500 }),
+    ])
+    await editQty(4)
+    const compare = root.querySelector('[aria-label="Compare versions"]')
+    expect(compare.textContent).toContain('FUNDA-A17×4')
+    expect(compare.textContent).toContain('FUNDA-A17×5')
+    expect(root.querySelector('[data-testid="compra-guardar"]')).toBeTruthy()
+  })
+
+  it('«Confirmar compra» closes the review at the tap, «Confirming…» until confirm_order answers with the order, read no second time', async () => {
+    const done = later()
+    answers.confirm_order = async () => {
+      await done.promise
+      return {
+        name: 'PO-7',
+        docstatus: 1,
+        modified: '2026-12-19 10:09:00',
+        order: confirmed(),
+      }
+    }
+    await mountAt()
+    const reads = sent('order').length
+    const confirmNow = await review()
+    confirmNow.click()
+    await flush()
+    expect(confirmButton()).toBeNull()
+    expect(status()).toBe('Confirming…')
+    expect(
+      root.querySelector('[data-orden-escribiendo]').textContent,
+    ).toContain('Confirming…')
+    expect(step('edit')).toBeNull()
+    done.resolve()
+    await flush()
+    expect(sent('confirm_order')[0][1]).toMatchObject({
+      name: 'PO-7',
+      modified: '2026-12-19 10:00:00',
+      with_order: 1,
+    })
+    expect(sent('order')).toHaveLength(reads)
+    expect(step('receive')).toBeTruthy()
+    expect(toast.success).toHaveBeenCalledWith(
+      'Purchase confirmed. It now waits in To receive.',
+    )
+  })
+
+  it('a refused confirmation puts the step back and opens the review again with the server’s words', async () => {
+    answers.confirm_order = refusal('Falta almacén destino para confirmar.')
+    await mountAt()
+    const confirmNow = await review()
+    confirmNow.click()
+    const again = await sheetUp()
+    expect(again.textContent).toContain('Confirm purchase')
+    expect(
+      document.querySelector('[role="dialog"] [role="alert"]').textContent,
+    ).toContain('Falta almacén destino para confirmar.')
+    expect(status()).not.toBe('Confirming…')
+    expect(step('confirm')).toBeTruthy()
+  })
+
+  it('a lost confirmation goes again with its request id, then the order read once says it was confirmed', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    answers.confirm_order = { httpStatus: 503 }
+    await mountAt()
+    const confirmNow = await review()
+    confirmNow.click()
+    answers.order = confirmed()
+    await vi.advanceTimersByTimeAsync(13000)
+    await flush()
+    const ids = sent('confirm_order').map(([, args]) => args.request_id)
+    expect(ids.length).toBeGreaterThan(1)
+    expect(new Set(ids).size).toBe(1)
+    expect(toast.success).toHaveBeenCalledWith(
+      'Purchase confirmed. It now waits in To receive.',
+    )
+    expect(confirmButton()).toBeNull()
+    expect(step('receive')).toBeTruthy()
+  })
+
+  it('from Pendientes «Por aprobar» it goes back at the tap; a refusal then says why in a toast that opens the purchase', async () => {
+    answers.confirm_order = refusal('No te toca confirmar esta compra.')
+    await mountAt(
+      '/compras/orden/PO-7?return_to=%2Fcrm%2Fpendientes%3Fvista%3Daprobar',
+    )
+    const confirmNow = await review()
+    confirmNow.click()
+    await flush()
+    expect(router.currentRoute.value.name).toBe('Pendientes')
+    await flush()
+    expect(toast.error).toHaveBeenCalledWith(
+      'No te toca confirmar esta compra.',
+      expect.objectContaining({
+        action: expect.objectContaining({ label: 'Open purchase' }),
+      }),
+    )
+  })
+})
+
 // Compras' record pages show one record at a time: a late read of the record
 // left never paints over the one open, the request's step says what it waits
 // for, and an online purchase registers for the shop and undoes.

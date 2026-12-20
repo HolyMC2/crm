@@ -63159,3 +63159,11 @@ msgstr "Este documento cambió mientras lo veías. Revísalo y vuelve a intentar
 msgctxt "Open a record"
 msgid "Open"
 msgstr "Abrir"
+#: frontend/src/pages/CompraOrden.vue
+msgid "Confirming {0} got no answer. Open it to check."
+msgstr "La confirmación de {0} no tuvo respuesta. Ábrela para comprobarla."
+
+#: frontend/src/pages/GastoFactura.vue
+msgctxt "Gastos"
+msgid "Preparing"
+msgstr "Preparando"

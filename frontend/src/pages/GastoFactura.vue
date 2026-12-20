@@ -16,7 +16,7 @@
       :loading="loading && loaded"
       @back="onBack"
     >
-      <template v-if="loaded" #title>
+      <template v-if="loaded || preparing" #title>
         <div class="flex min-h-12 min-w-0 flex-col justify-center px-3">
           <span
             class="title-face line-clamp-2 break-words text-xl font-semibold leading-tight [text-wrap:balance]"
@@ -61,6 +61,35 @@
         :action="__('Retry', null, 'Gastos')"
         @action="load"
       />
+      <!-- «Facturar» opened it at the tap: the draft is made behind it; the
+           amount's place waits under the kit's skeleton, so nothing moves. -->
+      <div
+        v-else-if="preparing && !loaded"
+        class="mx-auto grid w-full max-w-6xl gap-x-6 lg:grid-cols-[minmax(0,1fr)_22rem]"
+      >
+        <div class="flex min-w-0 flex-col gap-5 pt-4">
+          <section
+            class="flex flex-col gap-2 px-4"
+            role="status"
+            :aria-label="__('Preparing', null, 'Gastos')"
+            data-testid="bill-preparing"
+          >
+            <p
+              class="num text-3xl font-semibold tabular-nums leading-tight text-ink-gray-9"
+            >
+              <span class="relative inline-block">
+                <span class="invisible">{{
+                  money(10000, seed?.currency || tenantCurrency())
+                }}</span>
+                <span class="skel absolute inset-x-0 inset-y-1 rounded-4" />
+              </span>
+            </p>
+            <p class="py-0.5 text-base">
+              <span class="skel block h-5 w-2/3 rounded-4" />
+            </p>
+          </section>
+        </div>
+      </div>
       <EmptyState
         v-else-if="loading && !loaded"
         role="status"
@@ -739,9 +768,13 @@ import { BTN } from '@/documentos/tools'
 import { hoyLive } from '@/composables/useHoy'
 import { registrationOf } from '@/composables/gastosRegistrations'
 import {
+  NEW_BILL,
   REGISTRATION_CHANGED,
+  billedFor,
   fixAndRegister,
+  refuseBilling,
   registerInBackground,
+  startBilling,
 } from '@/composables/useBillRegistrations'
 import { useTapWrites } from '@/composables/useTapWrites'
 import {
@@ -757,6 +790,7 @@ import {
   loadGastosBoot,
   markOwn,
   money,
+  outcomeUnknown,
   paidLabel,
   paidSince,
   paying,
@@ -840,6 +874,10 @@ const notice = ref('')
 const reviewOpen = ref(false)
 const payOpen = ref(false)
 const approval = reactive({ open: false, action: '', reason: '' })
+// «Facturar» opened it at the tap: the draft is still being made (`seed`:
+// what the order or the list knew, its supplier and currency).
+const preparing = computed(() => props.name === NEW_BILL)
+const seed = ref(null)
 // The bill's own writes answer at the tap (the CFDI marks and sheet, register,
 // release, schedule, return): one queue, each settled from its own answer.
 const writes = useTapWrites()
@@ -873,7 +911,7 @@ const schedule = computed(() =>
 const sheet = ref('')
 // The engine's shared record parts (Shell SPEC §6 DD2/DD5): loaded after paint.
 const kit = useRecordKit('Purchase Invoice', {
-  name: () => props.name,
+  name: () => (preparing.value ? '' : props.name),
   title: () => doc.value.party || '',
   modified: () => doc.value.modified,
   changed: () => load(),
@@ -899,11 +937,12 @@ const bankAllowed = computed(() =>
   actions.value.some((a) => a.key === 'bank' && a.allowed),
 )
 // The bar: the supplier, then the state and «Factura de proveedor <folio>».
-const title = computed(() =>
-  loaded.value
-    ? doc.value.party || __('Supplier not visible')
-    : __('Gastos', null, 'Gastos'),
-)
+const title = computed(() => {
+  if (loaded.value) return doc.value.party || __('Supplier not visible')
+  if (preparing.value)
+    return seed.value?.party_label || __('Bill', null, 'Gastos')
+  return __('Gastos', null, 'Gastos')
+})
 // A CFDI's folio fiscal is a UUID: it is no number to read in the bar.
 const fiscalFolio = computed(() =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
@@ -933,6 +972,8 @@ const savingLabel = computed(() => {
 })
 // Colour means state: amber waits on someone here, red is overdue.
 const chip = computed(() => {
+  if (preparing.value && !loaded.value)
+    return { label: __('Preparing', null, 'Gastos'), tone: 'neutral' }
   if (saving.value || registering.value || releasing.value)
     return { label: savingLabel.value, tone: 'info' }
   const label = statusLabel(doc.value)
@@ -1245,6 +1286,7 @@ function paintBill(bill, ...own) {
   prefetchPay()
 }
 async function load() {
+  if (preparing.value) return prepare()
   loading.value = true
   guard.value = null
   const name = props.name
@@ -1277,6 +1319,52 @@ function refresh() {
   problem.value = null
   fiscalProblem.value = null
   load()
+}
+// The draft «Facturar» asked for, painted from its answer: the route takes its
+// name and nothing reads it again.
+let painted = ''
+let preparingFor = ''
+/** «Facturar» opened this page at the tap: the supplier shows at once and the draft is made behind it, then shown as the bill. A refusal goes back to where it was tapped, which says why; a lost answer says so here and «Reintentar» asks again with the same request. */
+function prepare() {
+  const source = typeof route.query.desde === 'string' ? route.query.desde : ''
+  if (!source) return goBack()
+  if (preparingFor === source) return
+  preparingFor = source
+  guard.value = null
+  const kind = route.query.de === 'recepcion' ? 'recepcion' : 'orden'
+  const started = startBilling(source, kind)
+  seed.value = started.seed || {}
+  const away = () => gone || props.name !== NEW_BILL
+  started.promise.then(
+    (result) => {
+      preparingFor = ''
+      billedFor(source)
+      if (away()) return
+      const query = { ...route.query }
+      delete query.desde
+      delete query.de
+      if (result.invoice) {
+        painted = result.bill
+        paint(result.invoice)
+        shownAt = paymentReadFrom()
+        loaded.value = true
+        loadAlmacen()
+        prefetchPay()
+      }
+      router.replace({ name: route.name, params: { name: result.bill }, query })
+    },
+    (error) => {
+      preparingFor = ''
+      if (outcomeUnknown(error)) {
+        if (!away()) guard.value = problemOf(error)
+        return
+      }
+      refuseBilling(source, problemOf(error))
+      if (away()) return
+      if (router.options.history.state?.back) router.back()
+      else goBack()
+    },
+  )
 }
 // A payment of this bill ended that no answer here painted (sent from a copy
 // of this page that has left, or never answered): the bill is read once more.
@@ -1832,6 +1920,8 @@ const thisBillOnly = (batch) =>
   batch.names?.length > 0 &&
   batch.names.every((name) => name === props.name)
 function quietLoad(batch) {
+  // Still being made: its answer paints it.
+  if (preparing.value) return true
   // This tab's own payment or write: its answer paints the bill.
   if (isOwnPaymentEcho(batch)) return true
   if (writes.queued && thisBillOnly(batch)) return true
@@ -1853,7 +1943,11 @@ useLiveWatch(hoyLive(socket), LIVE_DOCTYPES, quietLoad, {
 })
 watch(
   () => props.name,
-  () => {
+  (name) => {
+    // «nueva» became the draft's own name: its answer already painted it.
+    const was = painted
+    painted = ''
+    if (name && name === was) return
     loaded.value = false
     shownAt = -1
     almacen.value = null

@@ -1,3 +1,4 @@
+import { reactive } from 'vue'
 import { toast } from 'frappe-ui'
 import {
   gastosApi,
@@ -5,6 +6,7 @@ import {
   outcomeUnknown,
   problemOf,
   requestId,
+  resendLost,
 } from '@/composables/useGastos'
 import {
   dismissRegistration,
@@ -35,9 +37,9 @@ function tr(message, replace) {
 // Same id on a retry after an unknown outcome: one registration, never two.
 const requests = new Map()
 
-/** Queue the bill's registration. */
-export function registerInBackground(doc) {
-  return queue(doc, 'submit_bill', { background: 1 })
+/** Queue the bill's registration. `atTap`: the tray and the bill's row say «Registrando…» before the quick checks answer, and their refusal settles it there with the reason and «Resolver». */
+export function registerInBackground(doc, { atTap = false } = {}) {
+  return queue(doc, 'submit_bill', { background: 1 }, { atTap })
 }
 
 /** «Resolver»: apply the fix a refused registration named (activate the supplier, move the date out of a closed period), then register again. */
@@ -45,24 +47,11 @@ export function fixAndRegister(doc, fix, { postingDate = '' } = {}) {
   return queue(doc, 'fix_and_register', { fix, posting_date: postingDate })
 }
 
-async function queue(doc, method, args) {
+async function queue(doc, method, args, { atTap = false } = {}) {
   const name = doc.name
   const key = `${method}:${name}:${JSON.stringify(args)}`
   const request = requests.get(key) || requestId()
   requests.set(key, request)
-  let result
-  try {
-    result = await gastosApi(method, {
-      request_id: request,
-      name,
-      modified: doc.modified,
-      ...args,
-    })
-  } catch (error) {
-    if (!outcomeUnknown(error)) requests.delete(key)
-    throw error
-  }
-  requests.delete(key)
   const entry = {
     name,
     party: doc.party || name,
@@ -73,6 +62,26 @@ async function queue(doc, method, args) {
     message: '',
     fix: null,
   }
+  if (atTap) upsertRegistration(entry)
+  let result
+  try {
+    result = await gastosApi(method, {
+      request_id: request,
+      name,
+      modified: doc.modified,
+      ...args,
+    })
+  } catch (error) {
+    const lost = outcomeUnknown(error)
+    if (!lost) requests.delete(key)
+    // Shown since the tap: a refusal settles it with why; a lost answer is
+    // decided by the bill's registration state (none: it did not run).
+    if (atTap && lost) ensurePolling()
+    else if (atTap)
+      settle({ ...entry, state: 'failed', message: problemOf(error).detail })
+    throw error
+  }
+  requests.delete(key)
   upsertRegistration(entry)
   if (Number(result?.docstatus) === 1) settle({ ...entry, state: 'done' })
   else ensurePolling()
@@ -93,6 +102,83 @@ export function trackRegistrations(bills = []) {
       fix: null,
     })
   ensurePolling()
+}
+
+// «Facturar»: the bill opens at the tap in «Preparando» while its draft is
+// made behind it (start_bill for an order, start_receipt_bill for a receipt
+// without one; both continue the draft already started, so a resend makes no
+// second bill). A lost answer is asked again with the same request id; a
+// refusal goes back to where «Facturar» was tapped, which says why.
+export const NEW_BILL = 'nueva'
+const BILL_FROM = Object.freeze({
+  orden: 'doco.workspaces.purchasing.start_bill',
+  recepcion: 'doco.workspaces.compras_facturas.start_receipt_bill',
+})
+const billing = new Map()
+
+/** The bill route's query of a draft still on its way: where it comes from. */
+export function newBillQuery(source, kind = 'orden') {
+  return { desde: source, de: kind }
+}
+
+/** The draft bill of `source` (an order, or a receipt with `kind` «recepcion»), asked once: the bill page gets the same call; `fresh` starts again when the last one already answered. `seed` is what the page shows while it prepares (party_label, currency). */
+export function startBilling(
+  source,
+  kind = 'orden',
+  seed = null,
+  { fresh = false } = {},
+) {
+  const known = billing.get(source)
+  if (known?.promise && !(fresh && known.settled)) {
+    if (seed) known.seed = seed
+    return known
+  }
+  const entry = {
+    // Same id after a lost answer; a definite one frees it.
+    request: known?.promise === null ? known.request : requestId(),
+    seed: seed || known?.seed || null,
+    settled: false,
+    promise: null,
+  }
+  entry.promise = resendLost(() =>
+    gastosApi(BILL_FROM[kind] || BILL_FROM.orden, {
+      request_id: entry.request,
+      name: source,
+      ...(kind === 'recepcion' ? {} : { with_bill: 1 }),
+    }),
+  ).then((answer) => {
+    entry.settled = true
+    if (answer.status === 'done') return answer.result
+    if (answer.status === 'unknown') entry.promise = null
+    else billing.delete(source)
+    throw answer.error
+  })
+  // The bill page awaits it and says why it failed; a refusal that comes
+  // before the page is up is not an unhandled one.
+  entry.promise.catch(() => {})
+  billing.set(source, entry)
+  return entry
+}
+
+/** The page took its bill: the next «Facturar» asks again. */
+export function billedFor(source) {
+  billing.delete(source)
+}
+
+// Reactive: a refusal that arrives after the worker went back shows on the screen already open.
+export const billRefusals = reactive(new Map())
+
+/** The draft bill was refused: the page goes back and the list or the order shows why. */
+export function refuseBilling(source, problem) {
+  billing.delete(source)
+  billRefusals.set(source, { source, problem })
+}
+
+/** The refusal waiting for this order or receipt, once. */
+export function takeBillRefusal(source) {
+  const found = billRefusals.get(source) || null
+  if (found) billRefusals.delete(source)
+  return found
 }
 
 let router = null

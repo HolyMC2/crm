@@ -254,7 +254,8 @@ vi.mock('@/components/gastos/BulkPaySheet.vue', () => sheet('bulk-pay'))
 
 vi.mock('@/components/documentos/ConfirmSheet.vue', () => sheet('register'))
 
-vi.mock('@/composables/useBillRegistrations', () => ({
+vi.mock('@/composables/useBillRegistrations', async (importOriginal) => ({
+  ...(await importOriginal()),
   registerInBackground: (...args) => state.register(...args),
 }))
 
@@ -652,7 +653,9 @@ describe('comprasFacturas', () => {
       expect(pay.dataset.name).toBe('PINV-53')
     })
 
-    it('Registrar asks once and registers in the background', async () => {
+    it('Registrar asks once, closes at the tap and registers in the background', async () => {
+      // The quick checks have not answered yet: the sheet is gone anyway.
+      state.register.mockReturnValue(new Promise(() => {}))
       mount()
       await flush()
       pill('Purchase Invoice:PINV-77').click()
@@ -661,7 +664,54 @@ describe('comprasFacturas', () => {
       await flush()
       expect(state.register).toHaveBeenCalledWith(
         expect.objectContaining({ name: 'PINV-77' }),
+        { atTap: true },
       )
+      expect(root.querySelector('[data-sheet="register"]')).toBeNull()
+      // Nothing is read again for it: the row follows the registration.
+      expect(calls('queue')).toHaveLength(1)
+    })
+
+    it('a bill registering reads «Registering…» on its row; refused, why and «Resolve», which opens the bill', async () => {
+      const { upsertRegistration, dismissRegistration } = await import(
+        '@/composables/gastosRegistrations'
+      )
+      const entry = {
+        name: 'PINV-77',
+        party: 'Proveedor PINV-77',
+        total: 300,
+        currency: 'MXN',
+        startedAt: Date.now(),
+        state: 'queued',
+        message: '',
+        fix: null,
+      }
+      upsertRegistration(entry)
+      mount()
+      await flush()
+      const row = root.querySelector(
+        '[data-row-key="Purchase Invoice:PINV-77"]',
+      )
+      expect(row.textContent).toContain('Registering…')
+      expect(pill('Purchase Invoice:PINV-77')).toBeNull()
+      upsertRegistration({
+        ...entry,
+        state: 'failed',
+        message: 'El periodo de noviembre está cerrado.',
+      })
+      await flush()
+      expect(row.querySelector('[data-compras-registro]').textContent).toBe(
+        'El periodo de noviembre está cerrado.',
+      )
+      expect(pill('Purchase Invoice:PINV-77').textContent).toContain('Resolve')
+      pill('Purchase Invoice:PINV-77').click()
+      await flush()
+      expect(state.router.push).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'CompraFactura',
+          params: { name: 'PINV-77' },
+        }),
+      )
+      dismissRegistration('PINV-77')
     })
 
     it('a capture opens its review with the way back to this row', async () => {
@@ -679,7 +729,12 @@ describe('comprasFacturas', () => {
       })
     })
 
-    it('a receipt without an order gets its bill drafted and opened inside Compras', async () => {
+    it('a receipt without an order opens its bill at the tap, «Preparando» while it is drafted inside Compras', async () => {
+      state.api.mockImplementation(async (method) => {
+        if (method === 'queue') return QUEUE
+        // The draft is still being made when the bill opens.
+        return new Promise(() => {})
+      })
       mount()
       await flush()
       pill('Purchase Receipt:MAT-PRE-27').click()
@@ -689,9 +744,40 @@ describe('comprasFacturas', () => {
       ).toMatchObject({ name: 'MAT-PRE-27' })
       expect(state.router.push).toHaveBeenCalledWith({
         name: 'CompraFactura',
-        params: { name: 'PINV-90' },
-        query: { list: '/compras?segment=por-facturar&foco=MAT-PRE-27' },
+        params: { name: 'nueva' },
+        query: {
+          list: '/compras?segment=por-facturar&foco=MAT-PRE-27',
+          desde: 'MAT-PRE-27',
+          de: 'recepcion',
+        },
       })
+    })
+
+    it('a draft bill refused after its page opened comes back to its row; not the worker’s, it asks who can', async () => {
+      const { refuseBilling, billRefusals } = await import(
+        '@/composables/useBillRegistrations'
+      )
+      mount()
+      await flush()
+      refuseBilling('MAT-PRE-27', {
+        kind: 'error',
+        title: 'Could not finish',
+        detail: 'No queda nada por facturar de lo recibido.',
+      })
+      await flush()
+      const alert = root.querySelector('[role="alert"]')
+      expect(alert.textContent).toContain(
+        'No queda nada por facturar de lo recibido.',
+      )
+      expect(billRefusals.has('MAT-PRE-27')).toBe(false)
+      refuseBilling('MAT-PRE-27', {
+        kind: 'permission',
+        title: 'Not allowed',
+        detail:
+          'Registrar facturas de proveedor le toca a quien puede crearlas en Gastos.',
+      })
+      await flush()
+      expect(root.querySelector('[data-sheet="handoff"]')).toBeTruthy()
     })
 
     it('a stock bill starts its receiving in Escáner, coming back to this row', async () => {
@@ -1040,17 +1126,28 @@ describe('comprasPower', () => {
       refusals.clear()
     })
 
-    it('f registers the bill of what arrived, opened inside Compras; back lands on the same row', async () => {
+    it('f opens the bill of what arrived at the tap inside Compras, start_bill behind it; back lands on the same row', async () => {
+      state2.api.mockImplementation(async (method) => {
+        if (method === 'queue') return QUEUE
+        return new Promise(() => {})
+      })
       state2.route.query = { segment: 'por-facturar', foco: 'PO-2' }
       mount()
       await flush()
       press('f')
       await flush()
-      expect(calls('start_bill')[0]).toMatchObject({ name: 'PO-2' })
+      expect(calls('doco.workspaces.purchasing.start_bill')[0]).toMatchObject({
+        name: 'PO-2',
+        with_bill: 1,
+      })
       expect(state2.router.push).toHaveBeenCalledWith({
         name: 'CompraFactura',
-        params: { name: 'PINV-7' },
-        query: { list: '/compras?segment=por-facturar&foco=PO-2' },
+        params: { name: 'nueva' },
+        query: {
+          list: '/compras?segment=por-facturar&foco=PO-2',
+          desde: 'PO-2',
+          de: 'orden',
+        },
       })
     })
 
@@ -1060,7 +1157,7 @@ describe('comprasPower', () => {
       await flush()
       press('f')
       await flush()
-      expect(calls('start_bill')).toHaveLength(0)
+      expect(calls('doco.workspaces.purchasing.start_bill')).toHaveLength(0)
       expect(state2.toast.error).toHaveBeenCalledWith(
         'Nothing has arrived yet. Receive it first.',
         expect.objectContaining({

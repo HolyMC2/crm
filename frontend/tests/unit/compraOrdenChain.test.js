@@ -175,7 +175,12 @@ async function mountAt(path) {
 }
 
 describe('purchase order chain', () => {
-  it('offers the bill beside receiving; F makes it and Gastos returns to this order and its queue', async () => {
+  it('offers the bill beside receiving; F opens it at the tap while start_bill makes it, and Gastos returns to this order and its queue', async () => {
+    const made = later()
+    answers.start_bill = async () => {
+      await made.promise
+      return { bill: 'PINV-7', order: 'PO-2', reused: false }
+    }
     await mountAt(
       '/compras/orden/PO-2?list=%2Fcompras%3Fsegment%3Dpor-recibir%26foco%3DPO-2',
     )
@@ -192,14 +197,45 @@ describe('purchase order chain', () => {
     await flush()
     expect(calls.find(([m]) => m === 'start_bill')[1]).toMatchObject({
       name: 'PO-2',
+      with_bill: 1,
     })
+    // Before start_bill answers: the bill page prepares it from this order.
     expect(router.currentRoute.value.name).toBe('GastoFactura')
-    expect(router.currentRoute.value.params.name).toBe('PINV-7')
+    expect(router.currentRoute.value.params.name).toBe('nueva')
     expect(router.currentRoute.value.query).toEqual({
       return_to:
         '/crm/compras/orden/PO-2?list=%2Fcompras%3Fsegment%3Dpor-recibir%26foco%3DPO-2',
       return_label: 'Compras',
+      desde: 'PO-2',
+      de: 'orden',
     })
+    made.resolve()
+    await flush()
+    const { billedFor } = await import('@/composables/useBillRegistrations')
+    billedFor('PO-2')
+  })
+
+  it('«Continuar factura» opens the draft already started, with no call', async () => {
+    answers.order = order({}, [RECEIVE, { ...BILL, bill: 'PINV-3' }])
+    await mountAt('/compras/orden/PO-2')
+    press('f')
+    await flush()
+    expect(calls.some(([m]) => m === 'start_bill')).toBe(false)
+    expect(router.currentRoute.value.name).toBe('GastoFactura')
+    expect(router.currentRoute.value.params.name).toBe('PINV-3')
+  })
+
+  it('a «Facturar» refused after the bill opened says why on the order', async () => {
+    const { refuseBilling } = await import('@/composables/useBillRegistrations')
+    refuseBilling('PO-2', {
+      kind: 'error',
+      title: 'Could not finish',
+      detail: 'No queda nada por facturar de lo recibido.',
+    })
+    await mountAt('/compras/orden/PO-2')
+    expect(root.querySelector('[role="alert"]').textContent).toContain(
+      'No queda nada por facturar de lo recibido.',
+    )
   })
 
   it('back from Gastos paid in full says the bill is paid and links it', async () => {

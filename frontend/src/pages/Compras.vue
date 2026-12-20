@@ -495,9 +495,14 @@
                     }}</span>
                   </span>
                   <span
-                    class="break-words text-sm text-ink-gray-8"
+                    class="break-words text-sm"
+                    :class="
+                      registrationHere(row)?.state === 'failed'
+                        ? 'text-ink-red-7'
+                        : 'text-ink-gray-8'
+                    "
                     data-compras-paso
-                    >{{ row.next?.label || statusLabel(row) }}</span
+                    >{{ stepOf(row) }}</span
                   >
                   <span
                     class="whitespace-nowrap text-sm"
@@ -678,6 +683,12 @@
                         }}</span></template
                       >
                     </span>
+                    <span
+                      v-if="registrationHere(row)?.state === 'failed'"
+                      class="block break-words text-sm text-ink-red-7"
+                      data-compras-registro
+                      >{{ registrationHere(row).message }}</span
+                    >
                   </span>
                 </a>
                 <!-- The phone's lit step: one word in a tonal pill at the row's
@@ -878,7 +889,6 @@
       v-if="facturas"
       v-model:open="registerOpen"
       :copy="registerCopy"
-      :busy="registerBusy"
       @confirm="register"
     />
     <HandoffDialog
@@ -939,7 +949,15 @@ import PowerBulkBar from '@/components/power/PowerBulkBar.vue'
 import { openShortcutSheet } from '@/composables/shellKeyboard'
 import { usePowerList } from '@/composables/usePowerList'
 import { dueLabel, orderBillsRoute } from '@/composables/useGastos'
-import { registerInBackground } from '@/composables/useBillRegistrations'
+import {
+  NEW_BILL,
+  billRefusals,
+  newBillQuery,
+  registerInBackground,
+  startBilling,
+  takeBillRefusal,
+} from '@/composables/useBillRegistrations'
+import { registrationOf } from '@/composables/gastosRegistrations'
 import { offerUndo, runUndo } from '@/composables/powerUndo'
 import {
   loadBillWarehouse,
@@ -959,14 +977,12 @@ import {
   loadComprasBoot,
   money,
   normalizeSegment,
-  outcomeUnknown,
   parseDone,
   problemOf,
   progressLabel,
   queueShortcuts,
   queueState,
   recordRoute,
-  requestId,
   rowKey,
   rowStep,
   segmentLabel,
@@ -1001,7 +1017,6 @@ const handoff = reactive({
   reason: '',
 })
 // One request id per pending step: a retry after a lost answer reuses it.
-const pending = {}
 // The URL is the state: list, search and focused purchase.
 const state = computed(() => queueState(route.query))
 const caps = computed(() => boot.value?.capabilities || {})
@@ -1121,7 +1136,9 @@ function facturaLine(row) {
   return [
     folio ? `${kind} ${row.bill_no}` : kind,
     row.kind === 'factura' && Number(row.docstatus) === 0
-      ? __('Draft', null, 'Compras')
+      ? registrationHere(row)?.state === 'queued'
+        ? __('Registering…')
+        : __('Draft', null, 'Compras')
       : '',
     row.source !== kind ? row.source : '',
   ]
@@ -1166,8 +1183,26 @@ function selectChip(value) {
 const selectedBills = computed(() =>
   list.selectedRows.value.filter((row) => row.kind === 'factura'),
 )
+// A draft bill «Registrar» sent (here or from its page): «Registrando…» on its
+// row until it posts; refused, why and «Resolver», which opens the bill's fix.
+function registrationHere(row) {
+  return row.kind === 'factura' && Number(row.docstatus) === 0
+    ? registrationOf(row.name)
+    : null
+}
 function pillOf(row) {
+  const registration = registrationHere(row)?.state
+  if (registration === 'queued') return null
+  if (registration === 'failed')
+    return { verb: 'resolver', label: __('Resolve'), short: __('Resolve') }
   return stepPill(row, { bills: facturasCaps.value.bills })
+}
+// The desktop table's step column: the lit step, or where «Registrar» is.
+function stepOf(row) {
+  const registration = registrationHere(row)
+  if (registration?.state === 'queued') return __('Registering…')
+  if (registration?.state === 'failed') return registration.message
+  return row.next?.label || statusLabel(row)
 }
 
 const countText = (n) => (counts.value?.capped && n >= 500 ? '500+' : String(n))
@@ -1308,6 +1343,18 @@ const STEP_ICONS = {
 }
 function rowActions(row) {
   if (FACTURA_KINDS.includes(row.kind) || (facturas.value && row.next)) {
+    const registration = registrationHere(row)?.state
+    if (registration === 'queued') return []
+    if (registration === 'failed')
+      return [
+        {
+          key: 'resolver',
+          label: __('Resolve'),
+          icon: 'arrow-right',
+          hint: '',
+          step: true,
+        },
+      ]
     const next = row.next
     return next
       ? [
@@ -1404,35 +1451,6 @@ async function runVerb(action, row) {
   if (action === 'bill') return bill(row)
 }
 
-async function call(key, method, args, row) {
-  pending[key] ||= requestId()
-  busyRow.value = key
-  problem.value = null
-  try {
-    const result = await comprasApi(method, {
-      request_id: pending[key],
-      ...args,
-    })
-    delete pending[key]
-    return result
-  } catch (error) {
-    if (!outcomeUnknown(error)) delete pending[key]
-    const found = problemOf(error)
-    if (
-      found.kind === 'permission' &&
-      (method === 'start_bill' || method.endsWith('.start_receipt_bill'))
-    )
-      return explain(
-        { kind: 'handoff', action: 'bill', text: found.detail },
-        row,
-      )
-    problem.value = { ...found, row }
-    return null
-  } finally {
-    busyRow.value = ''
-  }
-}
-
 /** «Recibir»: Recepción opens at the tap while start_receipt prepares the draft behind it; a refusal comes back to this row. */
 async function receive(row) {
   problem.value = null
@@ -1445,17 +1463,15 @@ async function receive(row) {
   router.push(newReceiptRoute(row.name, listHref(list.returnQuery(row))))
 }
 
-/** «Registrar factura»: the order's draft bill, opened inside Compras; back returns here. */
-async function bill(row) {
-  const result = await call(
-    `bill:${row.name}`,
-    'start_bill',
-    { name: row.name },
-    row,
-  )
-  if (!result?.bill) return
-  await list.focusRow(row)
-  openBill(result.bill, row)
+/** «Registrar factura»: the bill opens at the tap inside Compras, «Preparando» while start_bill makes the order's draft behind it; a refusal comes back to this row. Back returns here. */
+function bill(row) {
+  problem.value = null
+  startBilling(row.name, 'orden', {
+    party_label: partyOf(row),
+    currency: row.currency,
+  })
+  list.focusRow(row)
+  openBill(NEW_BILL, row, newBillQuery(row.name, 'orden'))
 }
 
 function openBill(name, row, extra = {}) {
@@ -1472,7 +1488,6 @@ const bulkPayOpen = ref(false)
 const bulkRegisterOpen = ref(false)
 const registerRow = ref(null)
 const registerOpen = ref(false)
-const registerBusy = ref(false)
 const approval = reactive({
   open: false,
   name: '',
@@ -1495,7 +1510,7 @@ async function runStep(verb, row) {
   if (verb === 'open') return list.openRow(row)
   if (verb === 'facturar')
     return row.kind === 'recepcion' ? billReceipt(row) : runVerb('bill', row)
-  if (verb === 'revisar') return list.openRow(row)
+  if (verb === 'revisar' || verb === 'resolver') return list.openRow(row)
   if (verb === 'abrir_recepcion') return list.openRow(row)
   if (verb === 'registrar') {
     registerRow.value = row
@@ -1539,16 +1554,14 @@ function ask(row, action, reason) {
   })
 }
 
-/** Goods received without an order: their draft bill, opened inside Compras. */
-async function billReceipt(row) {
-  const result = await call(
-    `facturar:${row.name}`,
-    'doco.workspaces.compras_facturas.start_receipt_bill',
-    { name: row.name },
-    row,
-  )
-  if (!result?.bill) return
-  openBill(result.bill, row)
+/** Goods received without an order: their draft bill opens at the tap inside Compras, «Preparando» while it is made. */
+function billReceipt(row) {
+  problem.value = null
+  startBilling(row.name, 'recepcion', {
+    party_label: partyOf(row),
+    currency: row.currency,
+  })
+  openBill(NEW_BILL, row, newBillQuery(row.name, 'recepcion'))
 }
 
 /** «Verificar y acomodar» in Escáner: the same rows the bill's «En el almacén» shows, its first step or the receiving in progress; else why not. */
@@ -1594,21 +1607,13 @@ const registerCopy = computed(() => {
     back: __('Cancel', null, 'Gastos'),
   }
 })
-async function register() {
+/** «Registrar»: the sheet closes at the tap and the row reads «Registrando…» while the bill posts in the background; a refusal comes back on the row with why and «Resolver». */
+function register() {
   const row = registerRow.value
   if (!row) return
-  registerBusy.value = true
+  registerOpen.value = false
   problem.value = null
-  try {
-    await registerInBackground(row)
-    registerOpen.value = false
-    list.load({ quiet: true })
-  } catch (error) {
-    registerOpen.value = false
-    problem.value = { ...problemOf(error), row }
-  } finally {
-    registerBusy.value = false
-  }
+  registerInBackground(row, { atTap: true }).catch(() => {})
 }
 
 /** «Pagado · Deshacer» (the undo cancels the payment; only its author). */
@@ -1753,25 +1758,41 @@ function copyConfirmRequest() {
   )
 }
 
-// «Recibir» was refused after Recepción opened: the row says why. A refusal
-// for an order not in this list waits for its order page.
+// «Recibir» or «Facturar» was refused after its page opened: the row says
+// why. A refusal for an order not in this list waits for its order page.
 const listed = ref(false)
 watch(
-  () => [listed.value, refusals.size, list.rows.value],
+  () => [listed.value, refusals.size + billRefusals.size, list.rows.value],
   ([on, waiting]) => {
     if (!on || !waiting) return
     for (const row of list.rows.value) {
       const found = takeRefusal(row.name)
       if (found) problem.value = { ...found.problem, row }
+      const billed = takeBillRefusal(row.name)
+      // Not this worker's to register: who can, and «Pedir que la registren».
+      if (billed?.problem.kind === 'permission')
+        explain(
+          { kind: 'handoff', action: 'bill', text: billed.problem.detail },
+          row,
+        )
+      else if (billed) problem.value = { ...billed.problem, row }
     }
   },
 )
 
-// «Recibir» opens Recepción at the tap: its page is loaded while the queue waits.
+// «Recibir» opens Recepción and «Facturar» the bill at the tap: their page is
+// loaded while the queue waits.
 watch(
   () => state.value.segment === 'por-recibir' && caps.value.receive,
   (receiving) => {
     if (receiving) whenIdle(() => import('@/pages/CompraRecepcion.vue'))
+  },
+  { immediate: true },
+)
+watch(
+  () => facturas.value,
+  (billing) => {
+    if (billing) whenIdle(() => import('@/pages/GastoFactura.vue'))
   },
   { immediate: true },
 )
