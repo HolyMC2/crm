@@ -52,7 +52,7 @@
       </template>
     </AppBar>
 
-    <div class="min-h-0 flex-1 overflow-y-auto pb-28 sm:pb-10">
+    <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto pb-28 sm:pb-10">
       <EmptyState
         v-if="guard"
         role="alert"
@@ -1112,6 +1112,7 @@ import {
   defineAsyncComponent,
   getCurrentInstance,
   onBeforeUnmount,
+  nextTick,
   onMounted,
   reactive,
   ref,
@@ -1272,6 +1273,10 @@ const writingLabel = computed(() =>
       ? __('Confirming…')
       : '',
 )
+// The page's scroller: the order that replaces the editor (and the editor that
+// comes back with why) shows from its top, never at the editor's offset.
+const scroller = ref(null)
+const toTop = () => nextTick(() => scroller.value?.scrollTo?.({ top: 0 }))
 // A write's own realtime echo, until a moment after its answer painted it.
 const OWN_MS = 4000
 let ownUntil = 0
@@ -2406,6 +2411,7 @@ async function save() {
   editing.value = false
   writing.value = 'save'
   kitStale.value = true
+  toTop()
   const answer = await writes.run(
     () =>
       resendLost(() => (creating ? createNew(typed, key) : sendSave(typed))),
@@ -2449,6 +2455,7 @@ async function save() {
   Object.assign(form, typed)
   editing.value = true
   problem.value = answer.problem
+  toTop()
   if (answer.problem.kind === 'conflict' && !creating) compare()
 }
 // One id per save; a lost answer is asked again with it.

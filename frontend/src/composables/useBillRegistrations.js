@@ -303,7 +303,7 @@ function say(outcome) {
     .join(' · ')
   const open = onBill(outcome.name)
     ? undefined
-    : { label: tr('Open'), onClick: () => openBill(outcome.name) }
+    : { label: tr('Open bill'), onClick: () => openBill(outcome.name) }
   if (outcome.state === 'done')
     toast.success(tr('Bill registered: {0}. It is now in To pay.', [what]), {
       action: open,
