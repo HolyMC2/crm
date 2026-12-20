@@ -464,13 +464,13 @@
                 <span
                   v-if="fiscalProblem"
                   role="alert"
-                  class="flex basis-full flex-wrap items-center gap-x-2 pl-[3.25rem] text-sm text-ink-red-7"
+                  class="flex basis-full flex-col items-start pl-[3.25rem] text-sm text-ink-red-7"
                   data-fiscal-problem
                 >
                   <span class="break-words">{{ fiscalProblem.detail }}</span>
                   <button
                     type="button"
-                    :class="['press', BTN.text]"
+                    :class="['press -ml-4', BTN.text]"
                     @click="
                       fiscalProblem.kind === 'offline'
                         ? refresh()
@@ -1225,6 +1225,9 @@ let shownAt = -1
 // while one saves keeps the row as tapped; the last answer settles it.
 let fiscalServer = null
 let marksSaving = 0
+// Which bill the page shows (it moves with every other bill opened here): a
+// mark sent for an earlier showing counts for nothing now, even on the same bill.
+let billGen = 0
 function paint(found) {
   fiscalServer = found.document?.fiscal || null
   data.value =
@@ -1272,6 +1275,7 @@ async function load() {
 }
 function refresh() {
   problem.value = null
+  fiscalProblem.value = null
   load()
 }
 // A payment of this bill ended that no answer here painted (sent from a copy
@@ -1449,7 +1453,8 @@ function reopen(key, answer) {
     editOpen.value ||
     payOpen.value ||
     approval.open
-  if (busyElsewhere) toast.error(answer.problem.detail)
+  // Opened again before the answer: that sheet was read before the refusal.
+  if (busyElsewhere || sheet.value === key) toast.error(answer.problem.detail)
   else sheet.value = key
   if (answer.status === 'unknown') load()
 }
@@ -1585,6 +1590,7 @@ function showFiscal(fiscal, modified = '') {
 // several taps are saving). Refused, they go back and the row says why.
 async function markTicket(alcance, on) {
   const bill = props.name
+  const gen = billGen
   fiscalProblem.value = null
   showFiscal(marked(doc.value.fiscal, alcance, on))
   marksSaving++
@@ -1596,7 +1602,7 @@ async function markTicket(alcance, on) {
       valor: on ? 1 : 0,
     }),
   )
-  if (!here(bill))
+  if (!here(bill) || gen !== billGen)
     return answer.status === 'done' ? null : toast.error(answer.problem.detail)
   marksSaving--
   let modified = ''
@@ -1613,8 +1619,13 @@ async function markTicket(alcance, on) {
     fiscalProblem.value = answer.problem
     if (answer.status === 'unknown') load()
   }
-  if (!marksSaving) showFiscal(fiscalServer, modified)
-  else if (modified) showFiscal(doc.value.fiscal, modified)
+  if (marksSaving) {
+    if (modified) showFiscal(doc.value.fiscal, modified)
+    return
+  }
+  // The last answer is in: an earlier refusal no longer stands under the row.
+  if (answer.status === 'done') fiscalProblem.value = null
+  showFiscal(fiscalServer, modified)
 }
 // The CFDI sheet's writes (link, unlink, upload) in the same queue: the sheet
 // moves its row at the tap; the answer's options give the bill its CFDI state.
@@ -1863,6 +1874,7 @@ watch(
     kept.return = null
     releaseRequest = null
     marksSaving = 0
+    billGen++
     data.value = {}
     // Another bill in the same page (the next one, or «Abrir factura» from a
     // toast): its handoff in the address opens too.

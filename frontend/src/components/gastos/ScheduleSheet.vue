@@ -37,11 +37,17 @@
           :label="__('Note for who pays it')"
         />
       </template>
-      <p v-if="problem" role="alert" class="text-sm text-ink-red-7">
-        {{ problem }}
-      </p>
     </div>
     <template #actions>
+      <!-- in the foot, so a sheet that comes back refused shows why at once -->
+      <p
+        v-if="problem"
+        role="alert"
+        class="text-sm text-ink-red-7"
+        data-schedule-problem
+      >
+        {{ problem }}
+      </p>
       <button
         v-if="options?.schedule"
         type="button"

@@ -68,15 +68,18 @@
           v-model="reason"
           :label="__('Why they go back')"
         />
-        <p v-if="problem" role="alert" class="text-sm text-ink-red-7">
-          {{ problem }}
-        </p>
       </template>
-      <p v-else-if="problem" role="alert" class="text-sm text-ink-red-7">
-        {{ problem }}
-      </p>
     </div>
     <template #actions>
+      <!-- in the foot, so a sheet that comes back refused shows why at once -->
+      <p
+        v-if="problem"
+        role="alert"
+        class="text-sm text-ink-red-7"
+        data-return-problem
+      >
+        {{ problem }}
+      </p>
       <button
         type="button"
         :class="['press', BTN.text]"

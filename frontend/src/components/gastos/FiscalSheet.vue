@@ -75,7 +75,7 @@
                 :disabled="row.source === 'sat' && !options.can_link_sat"
                 @click="link(row)"
               >
-                {{ __('Link') }}
+                {{ __('Link', null, 'CFDI') }}
               </button>
             </li>
           </ul>
@@ -107,7 +107,7 @@
         {{ __('Ask the supplier') }}
       </button>
       <button
-        v-if="options?.can_attach && missing"
+        v-if="options?.can_attach && missing && !adding"
         type="button"
         :class="['press', BTN.filled]"
         data-fiscal-upload
@@ -138,16 +138,7 @@ const props = defineProps({
   // The person may ask the supplier for it (pedir_factura_al_proveedor).
   canRequest: { type: Boolean, default: false },
   // The page's write queue: `send(call)` resolves to { status, result, problem }.
-  send: {
-    type: Function,
-    default: async (call) => {
-      try {
-        return { status: 'done', result: await call() }
-      } catch (error) {
-        return { status: 'refused', problem: problemOf(error) }
-      }
-    },
-  },
+  send: { type: Function, required: true },
 })
 const emit = defineEmits(['update:open', 'request'])
 // The sheet as the server last answered it, and the writes still saving on top.
@@ -167,6 +158,10 @@ let uploads = 0
 
 const missing = computed(() =>
   ['missing', 'grace'].includes(options.value?.state),
+)
+// A CFDI linking or uploading: «Subir XML» goes as it will once that one lands.
+const adding = computed(() =>
+  (options.value?.evidence || []).some((row) => row.pending),
 )
 const stateText = computed(
   () =>

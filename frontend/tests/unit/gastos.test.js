@@ -3241,6 +3241,69 @@ describe('gastosPages', () => {
       expect(fiscalRow().textContent).toContain('Missing CFDI')
     })
 
+    it('a later mark that saves takes an earlier refusal off the row', async () => {
+      answers.invoice = record()
+      const writes = hold('sin_cfdi')
+      await mountAt('/gastos/factura/PI-1')
+      chip().click()
+      await nextTick()
+      chip().click()
+      await nextTick()
+      writes.refuse('sin_cfdi', 'Esta factura ya está cancelada.')
+      await flush()
+      expect(
+        fiscalRow().querySelector('[data-fiscal-problem]').textContent,
+      ).toContain('ya está cancelada')
+      await vi.waitFor(() => expect(writes.sent('sin_cfdi')).toHaveLength(2))
+      writes.answer('sin_cfdi', { fiscal: FISCAL })
+      await flush()
+      expect(fiscalRow().querySelector('[data-fiscal-problem]')).toBeNull()
+      expect(chip().getAttribute('aria-pressed')).toBe('false')
+    })
+
+    it('a mark sent before the page showed another bill leaves the row to later answers', async () => {
+      answers.invoice = record()
+      answers.bill_options = {
+        applies: true,
+        ...FISCAL,
+        evidence: [],
+        candidates: [{ source: 'sat', ref: 'U-1', uuid: 'U-1' }],
+        can_attach: true,
+        can_link_sat: true,
+      }
+      const writes = hold('sin_cfdi', 'bill_link')
+      const router = await mountAt('/gastos/factura/PI-1')
+      chip().click()
+      await nextTick()
+      // PI-2, then back to PI-1, before the mark answers.
+      await router.push('/gastos/factura/PI-2')
+      await flush()
+      await router.push('/gastos/factura/PI-1')
+      await flush()
+      writes.answer('sin_cfdi', {
+        fiscal: { ...FISCAL, state: 'ticket', bill_ticket: true },
+      })
+      await flush()
+      fiscalRow().querySelector('[data-fiscal-open]').click()
+      const link = await vi.waitFor(() => {
+        const found = document.body.querySelector(
+          '[data-fiscal-candidate] button',
+        )
+        expect(found).toBeTruthy()
+        return found
+      })
+      link.click()
+      await vi.waitFor(() => expect(writes.sent('bill_link')).toHaveLength(1))
+      writes.answer('bill_link', {
+        ...answers.bill_options,
+        state: 'evidence',
+        evidence: [{ source: 'sat', ref: 'U-1', label: 'U-1' }],
+        candidates: [],
+      })
+      await flush()
+      expect(fiscalRow().textContent).toContain('With CFDI')
+    })
+
     it('a lost mark is asked again with the same request id, pressed until it answers', async () => {
       answers.invoice = record()
       const writes = hold('sin_cfdi')
@@ -3296,13 +3359,17 @@ describe('gastosPages', () => {
         expect(found).toBeTruthy()
         return found
       })
+      expect(document.body.querySelector('[data-fiscal-upload]')).toBeTruthy()
+      expect(link.textContent.trim()).toBe('Link')
       link.click()
       await nextTick()
-      // At the tap: no longer a candidate, a linked row reading «Linking…».
+      // At the tap: no longer a candidate, a linked row reading «Linking…»,
+      // and no «Subir XML» for a second CFDI beside it.
       expect(document.body.querySelector('[data-fiscal-candidate]')).toBeNull()
       const row = document.body.querySelector('[data-fiscal-evidence]')
       expect(row.textContent).toContain('U-1')
       expect(row.textContent).toContain('Linking…')
+      expect(document.body.querySelector('[data-fiscal-upload]')).toBeNull()
       writes.answer('bill_link', {
         ...answers.bill_options,
         state: 'evidence',
@@ -3394,9 +3461,8 @@ describe('gastosPages', () => {
         return found
       })
       expect(row.textContent).toContain('F-77.xml')
-      expect(document.body.querySelector('[data-fiscal-upload]').disabled).toBe(
-        false,
-      )
+      // One CFDI on its way: no second «Subir XML» beside it.
+      expect(document.body.querySelector('[data-fiscal-upload]')).toBeNull()
       await vi.waitFor(() =>
         expect(writes.sent('bill_upload_xml')).toHaveLength(1),
       )
@@ -3413,6 +3479,114 @@ describe('gastosPages', () => {
       expect(linked[0].textContent).toContain('U-9.xml')
       expect(fiscalRow().textContent).toContain('With CFDI')
       expect(count('invoice')).toBe(reads)
+    })
+
+    it('a refused upload takes the file off and brings «Subir XML» back, with why', async () => {
+      answers.invoice = record()
+      answers.bill_options = {
+        applies: true,
+        ...FISCAL,
+        evidence: [],
+        candidates: [],
+        can_attach: true,
+        can_link_sat: true,
+      }
+      const writes = hold('bill_upload_xml')
+      await mountAt('/gastos/factura/PI-1')
+      fiscalRow().querySelector('[data-fiscal-open]').click()
+      const input = await vi.waitFor(() => {
+        const found = document.body.querySelector('[data-fiscal-file]')
+        expect(found).toBeTruthy()
+        return found
+      })
+      await pick(input, 'F-77.xml')
+      await vi.waitFor(() =>
+        expect(writes.sent('bill_upload_xml')).toHaveLength(1),
+      )
+      expect(document.body.querySelector('[data-fiscal-upload]')).toBeNull()
+      writes.refuse('bill_upload_xml', 'Ese XML es de otra factura.')
+      await flush()
+      expect(document.body.querySelector('[data-fiscal-evidence]')).toBeNull()
+      expect(document.body.querySelector('[data-fiscal-upload]')).toBeTruthy()
+      expect(
+        document.body.querySelector(
+          '[data-testid="fiscal-sheet"] [role="alert"]',
+        ).textContent,
+      ).toContain('Ese XML es de otra factura.')
+    })
+
+    // Gastos mounts the sheet under a `v-if`: closing it unmounts it.
+    async function xmlSheetUnderVif() {
+      const writes = hold('bills_for_xml', 'bill_upload_xml')
+      const blank = { render: () => null }
+      const router = createRouter({
+        history: createMemoryHistory('/crm'),
+        routes: [
+          { path: '/gastos', name: 'Gastos', component: blank },
+          {
+            path: '/gastos/factura/:name',
+            name: 'GastoFactura',
+            component: blank,
+          },
+          { path: '/archivos', name: 'Archivos', component: blank },
+        ],
+      })
+      router.push('/gastos')
+      await router.isReady()
+      const open = ref(true)
+      root = document.createElement('div')
+      document.body.appendChild(root)
+      app = createApp({
+        render: () =>
+          open.value
+            ? h(XmlForBillSheet, {
+                open: true,
+                'onUpdate:open': (value) => (open.value = value),
+              })
+            : null,
+      })
+      app.use(router)
+      app.config.globalProperties.__ = window.__
+      app.mount(root)
+      await flush()
+      await pick(document.body.querySelector('[data-xml-file]'), 'p.xml')
+      await vi.waitFor(() =>
+        expect(writes.sent('bills_for_xml')).toHaveLength(1),
+      )
+      writes.answer('bills_for_xml', {
+        card: { issuer: 'Renta Local SA', total: 1000, currency: 'MXN' },
+        bills: [
+          { name: 'PI-1', supplier: 'Renta Local', total: 1000 },
+          { name: 'PI-2', supplier: 'Renta Local', total: 1000 },
+        ],
+      })
+      await flush()
+      document.body.querySelector('[data-xml-bill] button').click()
+      await nextTick()
+      expect(writes.sent('bill_upload_xml')).toHaveLength(1)
+      // Closed while it uploads.
+      open.value = false
+      await flush()
+      expect(document.body.querySelector('[data-xml-bill]')).toBeNull()
+      return { writes, router }
+    }
+
+    it('the Gastos XML sheet closed while it uploads leaves the worker where they are', async () => {
+      const { writes, router } = await xmlSheetUnderVif()
+      writes.answer('bill_upload_xml', { applies: true, state: 'evidence' })
+      await flush()
+      expect(router.currentRoute.value.path).toBe('/gastos')
+      expect(toast.success).toHaveBeenCalledWith('XML attached to PI-1')
+    })
+
+    it('the Gastos XML sheet closed while it uploads says a refusal in a toast', async () => {
+      const { writes, router } = await xmlSheetUnderVif()
+      writes.refuse('bill_upload_xml', 'Ese CFDI ya es de la factura PI-9.')
+      await flush()
+      expect(router.currentRoute.value.path).toBe('/gastos')
+      expect(toast.error).toHaveBeenCalledWith(
+        'Ese CFDI ya es de la factura PI-9.',
+      )
     })
 
     it('Gastos «Subir CFDI»: the file reads at the tap, «Adjuntar» shows «Subiendo…» and the sheet waits on it', async () => {
@@ -3579,11 +3753,43 @@ describe('gastosPages', () => {
       await flush()
       await vi.waitFor(() => expect(sheet()).toBeTruthy())
       expect(sheet().querySelector('select').value).toBe('ana@example.test')
-      expect(sheet().querySelector('[role="alert"]').textContent).toContain(
-        'Esa persona no paga facturas',
-      )
+      // In the foot, above «Programar»: in view however long the form is.
+      const why = document.body.querySelector('[data-schedule-problem]')
+      expect(why.closest('[data-ui-sheet-actions]')).toBeTruthy()
+      expect(why.textContent).toContain('Esa persona no paga facturas')
       expect(root.querySelector('[data-testid="bill-schedule"]')).toBeNull()
       expect(count('invoice')).toBe(reads)
+    })
+
+    it('a refused plan while «Programar» is open again says why in a toast', async () => {
+      answers.invoice = record()
+      answers.schedule_options = {
+        schedule: null,
+        payers: [{ user: 'ana@example.test', full_name: 'Ana Pagos' }],
+        me: 'ana@example.test',
+        today: '2026-10-06',
+      }
+      const writes = hold('schedule_payment')
+      await mountAt('/gastos/factura/PI-1')
+      const openSchedule = async () => {
+        root.querySelector('[data-testid="documentos-acciones"]').click()
+        await flush()
+        ;[...document.body.querySelectorAll('button, a')]
+          .find((b) => b.textContent.trim() === 'Schedule payment')
+          .click()
+        await flush()
+        return vi.waitFor(() => {
+          const save = document.body.querySelector('[data-schedule-save]')
+          expect(save?.disabled).toBe(false)
+          return save
+        })
+      }
+      ;(await openSchedule()).click()
+      await nextTick()
+      await openSchedule()
+      writes.refuse('schedule_payment', 'Esa persona no paga facturas.')
+      await flush()
+      expect(toast.error).toHaveBeenCalledWith('Esa persona no paga facturas.')
     })
 
     it('«Devolver» reads «Devolviendo…» at the tap; «Deshacer» comes only with the answer', async () => {
@@ -3652,6 +3858,51 @@ describe('gastosPages', () => {
         }),
       )
       expect(count('invoice')).toBe(reads)
+    })
+
+    it('«Resolver» reads «Registrando…» at the tap; refused, the card comes back with why', async () => {
+      answers.invoice = record(
+        { docstatus: 0, paid: 0, outstanding_amount: 0 },
+        {
+          actions: [{ key: 'submit', allowed: true }],
+          registration: {
+            state: 'failed',
+            message: 'Supplier Renta Local is disabled',
+            fix: {
+              kind: 'supplier_disabled',
+              supplier: 'SUP-1',
+              supplier_name: 'Renta Local',
+              can_fix: true,
+            },
+          },
+        },
+      )
+      const writes = hold('fix_and_register')
+      await mountAt('/gastos/factura/PI-1')
+      const fix = () =>
+        [...root.querySelectorAll('button')].find(
+          (b) => b.textContent.trim() === 'Activate supplier and register',
+        )
+      fix().click()
+      await nextTick()
+      expect(writes.sent('fix_and_register')).toHaveLength(1)
+      expect(
+        root.querySelector('[data-testid="bill-status"]').textContent,
+      ).toBe('Registering…')
+      expect(fix()).toBeUndefined()
+      writes.refuse(
+        'fix_and_register',
+        'Activar proveedores le toca a quien lleva las compras.',
+        'PermissionError',
+      )
+      await flush()
+      expect(fix()).toBeTruthy()
+      expect(root.textContent).toContain(
+        'Activar proveedores le toca a quien lleva las compras.',
+      )
+      expect(
+        root.querySelector('[data-testid="bill-status"]').textContent,
+      ).not.toBe('Registering…')
     })
 
     it('«Registrar» reads «Registrando…» at the tap, before the server queues it', async () => {

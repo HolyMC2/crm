@@ -110,7 +110,7 @@
   </BottomSheet>
 </template>
 <script setup>
-import { ref, watch } from 'vue'
+import { onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
@@ -129,10 +129,15 @@ const attaching = ref('')
 const problem = ref('')
 let chosen = null
 let reads = 0
+// Closed or gone (Gastos mounts it under a `v-if`): an answer that comes later
+// moves no one and speaks in a toast.
+let closed = !props.open
+onBeforeUnmount(() => (closed = true))
 
 watch(
   () => props.open,
   (value) => {
+    closed = !value
     if (!value) return
     found.value = null
     problem.value = ''
@@ -170,12 +175,12 @@ async function attach(bill) {
     await fiscalApi('bill_upload_xml', { name: bill.name, ...chosen })
     toast.success(__('XML attached to {0}', [bill.name]))
     // Still here: on to the bill. Closed meanwhile: the toast says it.
-    if (!props.open) return
+    if (closed) return
     emit('update:open', false)
     router.push({ name: 'GastoFactura', params: { name: bill.name } })
   } catch (error) {
-    if (props.open) problem.value = problemOf(error).detail
-    else toast.error(problemOf(error).detail)
+    if (closed) toast.error(problemOf(error).detail)
+    else problem.value = problemOf(error).detail
   } finally {
     attaching.value = ''
   }

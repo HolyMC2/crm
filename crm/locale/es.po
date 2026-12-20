@@ -62905,3 +62905,8 @@ msgstr "Ligando…"
 #: frontend/src/components/gastos/XmlForBillSheet.vue
 msgid "Reading {0}…"
 msgstr "Leyendo {0}…"
+
+#: frontend/src/components/gastos/FiscalSheet.vue
+msgctxt "CFDI"
+msgid "Link"
+msgstr "Ligar"
