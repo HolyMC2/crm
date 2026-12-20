@@ -9,6 +9,15 @@
   >
     <div data-testid="claim-sheet">
       <div ref="panel" class="space-y-5" data-testid="claim-sheet-body">
+        <!-- First, so a sheet that comes back refused says why in view. -->
+        <ClaimGuard v-if="refusal" :guard="refusal" @action="onAction" />
+        <div
+          v-if="problem"
+          role="alert"
+          class="rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-7"
+        >
+          <strong>{{ problem.title }}.</strong> {{ problem.detail }}
+        </div>
         <p v-if="loading" role="status" class="text-sm text-ink-gray-6">
           {{ __('Loading…', null, 'Gastos') }}
         </p>
@@ -201,14 +210,6 @@
             </p>
           </template>
         </template>
-        <ClaimGuard v-if="refusal" :guard="refusal" @action="onAction" />
-        <div
-          v-if="problem"
-          role="alert"
-          class="rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-7"
-        >
-          <strong>{{ problem.title }}.</strong> {{ problem.detail }}
-        </div>
       </div>
     </div>
     <template v-if="canAct" #actions>
