@@ -146,19 +146,13 @@ function decide(row, action) {
   problem.value = ''
   writes.hide(row.name)
   const where = { reference_doctype: props.doctype, reference_name: props.name }
-  const text =
-    action === 'confirm'
-      ? __('Confirmed: it counts as demand', null, 'VentasPerdidas')
-      : __('Discarded', null, 'VentasPerdidas')
   let timer = null
   let said = null
-  let gone = false
   const send = (opts) => {
     clearTimeout(timer)
     waiting.delete(row.name)
-    // a toast held open (hovered, the page hidden) no longer offers «Deshacer»
-    if (!gone)
-      toast.success(text, { id: said, action: undefined, duration: 2000 })
+    // the toast and its «Deshacer» leave with the decision, also one held open
+    toast.dismiss(said)
     writes.pending.add(row.name)
     writes.run(() => write(row, action, where, opts), { settle: false })
   }
@@ -170,13 +164,15 @@ function decide(row, action) {
   }
   timer = setTimeout(() => send(), UNDO_MS)
   waiting.set(row.name, { send, cancel })
-  const over = () => (gone = true)
-  said = toast.success(text, {
-    duration: UNDO_MS,
-    action: { label: __('Undo'), onClick: cancel },
-    onDismiss: over,
-    onAutoClose: over,
-  })
+  said = toast.success(
+    action === 'confirm'
+      ? __('Confirmed: it counts as demand', null, 'VentasPerdidas')
+      : __('Discarded', null, 'VentasPerdidas'),
+    {
+      duration: UNDO_MS,
+      action: { label: __('Undo'), onClick: cancel },
+    },
+  )
 }
 
 async function write(row, action, where, opts) {

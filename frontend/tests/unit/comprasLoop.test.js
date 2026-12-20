@@ -43,7 +43,12 @@ vi.mock('@/composables/muelleShell', async () => {
 })
 vi.mock('frappe-ui', async () => {
   const { h } = await import('vue')
-  state.toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() }
+  state.toast = {
+    success: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(),
+    dismiss: vi.fn(),
+  }
   return {
     Button: {
       props: ['label', 'variant', 'loading', 'disabled'],
@@ -347,6 +352,7 @@ beforeEach(() => {
   state.api.mockReset()
   state.router.push.mockReset()
   state.toast.success.mockReset()
+  state.toast.dismiss.mockReset()
   state.boot.value = null
 })
 afterEach(() => {
@@ -496,20 +502,18 @@ describe('the chat’s «No lo tenía»', () => {
       expect(calls('ventas_perdidas.discard')).toHaveLength(0)
     })
 
-    it('«Deshacer» leaves the toast once the decision has gone', async () => {
+    it('the toast and its «Deshacer» leave with the decision', async () => {
       await withDraft('VP-10', async () => ({ status: 'Confirmada' }))
       state.toast.success.mockReturnValueOnce('toast-10')
       button('Confirm').click()
       await nextTick()
+      expect(state.toast.dismiss).not.toHaveBeenCalled()
       await vi.advanceTimersByTimeAsync(UNDO_MS)
       expect(calls('ventas_perdidas.confirm')).toHaveLength(1)
-      expect(state.toast.success).toHaveBeenLastCalledWith(
-        'Confirmed: it counts as demand',
-        expect.objectContaining({ id: 'toast-10', action: undefined }),
-      )
+      expect(state.toast.dismiss).toHaveBeenCalledWith('toast-10')
     })
 
-    it('leaving the page sends what waits at once, as a keepalive write, and «Deshacer» goes with it', async () => {
+    it('leaving the page sends what waits at once, as a keepalive write, and its toast goes', async () => {
       await withDraft('VP-11', async () => ({ status: 'Descartada' }))
       state.toast.success.mockReturnValueOnce('toast-11')
       button('Discard').click()
@@ -518,24 +522,7 @@ describe('the chat’s «No lo tenía»', () => {
       await nextTick()
       const [sent] = calls('ventas_perdidas.discard')
       expect(sent.slice(1)).toEqual([{ name: 'VP-11' }, { keepalive: true }])
-      expect(state.toast.success).toHaveBeenLastCalledWith(
-        'Discarded',
-        expect.objectContaining({ id: 'toast-11', action: undefined }),
-      )
-      // the toast's own «Deshacer», tapped late, takes nothing back
-      state.toast.success.mock.calls[0][1].action.onClick()
-      await nextTick()
-      expect(root.textContent).not.toContain('Funda VP-11')
-    })
-
-    it('a toast already closed is not shown again when the decision goes', async () => {
-      await withDraft('VP-12', async () => ({ status: 'Confirmada' }))
-      button('Confirm').click()
-      await nextTick()
-      state.toast.success.mock.calls[0][1].onDismiss()
-      await vi.advanceTimersByTimeAsync(UNDO_MS)
-      expect(calls('ventas_perdidas.confirm')).toHaveLength(1)
-      expect(state.toast.success).toHaveBeenCalledTimes(1)
+      expect(state.toast.dismiss).toHaveBeenCalledWith('toast-11')
     })
 
     it('a refusal brings it back with the reason', async () => {
