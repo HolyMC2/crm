@@ -43,6 +43,7 @@
       </div>
       <p
         v-if="problem"
+        ref="problemEl"
         role="alert"
         class="rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-7"
         data-bancos-problem
@@ -316,7 +317,16 @@
   </BottomSheet>
 </template>
 <script setup>
-import { computed, defineComponent, h, reactive, ref, toRaw, watch } from 'vue'
+import {
+  computed,
+  defineComponent,
+  h,
+  nextTick,
+  reactive,
+  ref,
+  toRaw,
+  watch,
+} from 'vue'
 import { useRouter } from 'vue-router'
 import { Button } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
@@ -324,6 +334,7 @@ import CapturarDocumentoButton from '@/components/captura/CapturarDocumentoButto
 import { shellBoot } from '@/composables/muelleShell'
 import { useTapWrites } from '@/composables/useTapWrites'
 import { formatDate } from '@/utils/display'
+import { scrollWithin } from '@/utils/scrollWithin'
 import {
   amountTone,
   bancosApi,
@@ -349,6 +360,7 @@ const loading = ref(false)
 const busy = reactive(new Set())
 const writes = useTapWrites()
 const problem = ref('')
+const problemEl = ref(null)
 let requestId = ''
 // the movement's last read with nothing matched: what «Deshacer» paints at the tap
 let unmatched = null
@@ -524,8 +536,23 @@ function tapAnswer(name, before, shown) {
     if (answer) paint(answer)
     else detail.value = before
     problem.value = reason
+    if (reason) showReason()
   }
   return tap
+}
+
+// A refusal's reason sits above the candidates: a sheet scrolled down to the tap
+// brings it into view.
+async function showReason() {
+  await nextTick()
+  if (!problemEl.value) return
+  const still = globalThis.matchMedia?.(
+    '(prefers-reduced-motion: reduce)',
+  )?.matches
+  scrollWithin(problemEl.value, {
+    block: 'nearest',
+    behavior: still ? 'auto' : 'smooth',
+  })
 }
 
 function rowOf(d) {
