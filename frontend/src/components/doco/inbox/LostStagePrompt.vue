@@ -43,12 +43,11 @@
       </div>
     </template>
     <template #actions>
-      <div class="flex items-center justify-between gap-2">
-        <div><ErrorMessage :message="error" /></div>
-        <div class="flex gap-2">
-          <Button :label="__('Cancel')" @click="onCancel" />
-          <Button variant="solid" :label="__('Save')" @click="save" />
-        </div>
+      <!-- why it did not go in, the width of the prompt, above its buttons -->
+      <ErrorMessage v-if="error" class="mb-3" :message="error" />
+      <div class="flex justify-end gap-2">
+        <Button :label="__('Cancel')" @click="onCancel" />
+        <Button variant="solid" :label="__('Save')" @click="save" />
       </div>
     </template>
   </Dialog>
