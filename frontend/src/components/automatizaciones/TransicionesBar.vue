@@ -2,8 +2,8 @@
   <!-- A record's workflow buttons (Shell D12, Frappe Workflow): the state in
        words, «Aprobar» filled and the rest tonal, one confirm sheet, the new
        state in Spanish. Nothing shows when the record has no workflow. A step
-       answers at the tap: the sheet closes on the next state and the buttons
-       wait for the server's bar; a refusal puts the state back with its reason. -->
+       answers at the tap: the sheet closes on the next state, whose actions
+       come with the server's bar; a refusal puts the state back with its reason. -->
   <section
     v-if="data && (data.acciones.length || data.motivo || data.estado)"
     class="space-y-2"
@@ -20,7 +20,6 @@
         :key="accion.accion"
         type="button"
         :class="accion.tono === 'filled' ? BTN.filled : BTN.tonal"
-        :disabled="Boolean(paso)"
         :data-transicion="accion.accion"
         @click="pedir(accion)"
       >
@@ -132,10 +131,13 @@ function aplicar() {
   paso.value = step
   // a read still on its way paints nothing over the step
   seq++
+  // the old state's actions no longer apply; the next state's come with its answer
   data.value = {
     ...antes,
     estado: opcion.siguiente || antes.estado,
     clave: opcion.a ?? antes.clave,
+    acciones: [],
+    motivo: null,
   }
   emit(
     'paso',

@@ -828,9 +828,7 @@ describe('d12-transiciones', async () => {
     await confirmar()
     expect(sheet()).toBeNull()
     expect(estado()).toContain('Aprobada')
-    expect(
-      [...root.querySelectorAll('[data-transicion]')].every((b) => b.disabled),
-    ).toBe(true)
+    expect(root.querySelector('[data-transicion]')).toBeNull()
     expect(events).toEqual([['paso', { value: 'Approved', label: 'Aprobada' }]])
     const [[, args]] = sent('aplicar_transicion')
     expect(args).toMatchObject({
@@ -870,9 +868,7 @@ describe('d12-transiciones', async () => {
     await flush()
     expect(estado()).toContain('Pendiente')
     expect(sheet().textContent).toContain(said)
-    expect(root.querySelector('[data-transicion="Approve"]').disabled).toBe(
-      false,
-    )
+    expect(root.querySelector('[data-transicion="Approve"]')).not.toBeNull()
     expect(events.at(-1)).toEqual(['refused', { moved: false }])
     expect(sent('aplicar_transicion')).toHaveLength(1)
   })
