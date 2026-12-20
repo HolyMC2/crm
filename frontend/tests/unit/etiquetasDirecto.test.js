@@ -14,7 +14,7 @@ import {
   printDirect,
   printsDirect,
 } from '@/composables/etiquetasDirecto'
-import { printHtml } from '@/composables/useEtiquetas'
+import { printHtml, printOpening } from '@/composables/useEtiquetas'
 
 const qz = vi.hoisted(() => ({
   websocket: {
@@ -252,6 +252,21 @@ describe('etiquetasImprimir', () => {
       expect(old.removed).toBe(true)
       expect(doc.frames).toHaveLength(1)
       expect(doc.frames[0].srcdoc).toContain('second')
+    })
+
+    it('a second tap while the print is still opening gets the same print, not a second dialog', async () => {
+      const doc = fakeDocument()
+      const first = printHtml('<html>first</html>', { doc })
+      expect(printOpening()).toBe(true)
+      const second = printHtml('<html>second</html>', { doc })
+      expect(second).toBe(first)
+      await vi.advanceTimersByTimeAsync(0)
+      await first
+
+      expect(doc.frames).toHaveLength(1)
+      expect(doc.frames[0].srcdoc).toContain('first')
+      expect(doc.frames[0].contentWindow.print).toHaveBeenCalledTimes(1)
+      expect(printOpening()).toBe(false)
     })
   })
 })

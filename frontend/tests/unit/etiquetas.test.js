@@ -891,32 +891,55 @@ describe('Etiquetas › prints at the tap', () => {
     expect(etq.printHtml).not.toHaveBeenCalledWith('A×1')
   })
 
-  it('a refused job shows beside the button with its reason, and «Volver a intentar» records it', async () => {
+  it('a refused job shows beside the button with its reason, and no retry that would meet the same refusal', async () => {
     answers.print_labels = () =>
       new Error('Esa medida ya no se imprime. Elige otra.')
     await mountAt('/productos/etiquetas?codigos=A')
     await settle()
     tap()
     await flush()
+    await vi.advanceTimersByTimeAsync(2000)
+    await flush()
     const result = root.querySelector('[data-etq-result]').textContent
     expect(result).toContain('No se guardó el trabajo')
     expect(result).toContain('Esa medida ya no se imprime. Elige otra.')
+    expect(button('Volver a intentar')).toBeFalsy()
     expect(button('Ver trabajo')).toBeFalsy()
     expect(button('Descargar etiquetas')).toBeFalsy()
-    const first = lastCall('print_labels')
-    answers.print_labels = () => ({ job: { ...JOB, name: 'LPJ-9' } })
-    button('Volver a intentar').click()
-    await flush()
-    // The same request again; the labels already printed are not printed twice.
-    expect(lastCall('print_labels')).toEqual(first)
+    // The server's «no» is not asked again, and the labels printed once.
+    expect(calls.filter(([m]) => m === 'print_labels')).toHaveLength(1)
     expect(etq.printHtml).toHaveBeenCalledTimes(1)
+    expect(calls.some(([m]) => m === 'mark')).toBe(false)
+  })
+
+  it('a lost answer goes again on its own with the same request_key', async () => {
+    let lost = true
+    answers.print_labels = () => {
+      if (lost) {
+        lost = false
+        throw new TypeError('Failed to fetch')
+      }
+      return { job: { ...JOB, name: 'LPJ-9' } }
+    }
+    await mountAt('/productos/etiquetas?codigos=A')
+    await settle()
+    tap()
+    await flush()
+    expect(root.querySelector('[data-etq-result]')).toBeFalsy()
+    await vi.advanceTimersByTimeAsync(1500)
+    await flush()
+    const keys = calls
+      .filter(([m]) => m === 'print_labels')
+      .map(([, a]) => a.request_key)
+    expect(keys).toHaveLength(2)
+    expect(keys[1]).toBe(keys[0])
     expect(lastCall('mark')).toMatchObject({ job: 'LPJ-9', outcome: 'printed' })
     expect(root.querySelector('[data-etq-result]').textContent).toContain(
       'Enviada a la impresora',
     )
   })
 
-  it('a lost answer is sent again with the same request_key', async () => {
+  it('an answer still lost after its resend offers «Volver a intentar» with the same request_key', async () => {
     let lost = true
     answers.print_labels = () => {
       if (lost) throw new TypeError('Failed to fetch')
@@ -926,9 +949,12 @@ describe('Etiquetas › prints at the tap', () => {
     await settle()
     tap()
     await flush()
-    expect(root.querySelector('[data-etq-result]').textContent).toContain(
-      'Sin conexión',
-    )
+    await vi.advanceTimersByTimeAsync(1500)
+    await flush()
+    const result = root.querySelector('[data-etq-result]').textContent
+    // The server may have recorded it: the chip does not say it did not.
+    expect(result).toContain('No se confirmó el trabajo')
+    expect(result).toContain('Sin conexión')
     const first = lastCall('print_labels').request_key
     lost = false
     button('Volver a intentar').click()
@@ -936,7 +962,8 @@ describe('Etiquetas › prints at the tap', () => {
     const keys = calls
       .filter(([m]) => m === 'print_labels')
       .map(([, a]) => a.request_key)
-    expect(keys).toEqual([first, first])
+    expect(keys).toEqual([first, first, first])
+    expect(etq.printHtml).toHaveBeenCalledTimes(1)
     expect(lastCall('mark')).toMatchObject({ job: 'LPJ-9', outcome: 'printed' })
   })
 

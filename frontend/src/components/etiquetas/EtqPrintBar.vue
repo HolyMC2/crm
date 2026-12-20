@@ -30,7 +30,7 @@
       <p>{{ body }}</p>
       <div class="flex flex-wrap gap-2">
         <Button
-          v-if="!result.ok"
+          v-if="!result.ok && result.unsaved !== 'refused'"
           variant="solid"
           class="press min-h-11"
           label="Volver a intentar"
@@ -128,7 +128,8 @@ const props = defineProps({
   busy: { type: String, default: '' },
   // How the last print went: { ok, reason?, job?, html?, printer?, pdf?: 'saved' | 'shared', unsaved? }
   // (`printer`: it went straight to that printer, with no dialog; `unsaved`:
-  // it printed, and the server refused its job).
+  // it printed and its job is not recorded: 'refused' by the server, whose
+  // reason says what to change, or 'lost' with no answer, to send again).
   result: { type: Object, default: null },
   // A phone shares the PDF; a computer saves it.
   share: { type: Boolean, default: false },
@@ -152,7 +153,11 @@ const heading = computed(() => {
   const result = props.result
   if (!result) return ''
   if (!result.ok)
-    return result.unsaved ? 'No se guardó el trabajo' : 'No se imprimió'
+    return result.unsaved === 'lost'
+      ? 'No se confirmó el trabajo'
+      : result.unsaved
+        ? 'No se guardó el trabajo'
+        : 'No se imprimió'
   if (result.pdf === 'shared') return 'PDF compartido'
   if (result.pdf) return 'PDF guardado'
   return 'Enviada a la impresora'

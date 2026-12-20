@@ -106,7 +106,11 @@ import { computed, ref, watch } from 'vue'
 import { Button, Dialog } from 'frappe-ui'
 import { useDebounceFn } from '@vueuse/core'
 import { CTX, problemOf, productosApi } from '@/composables/useProductos'
-import { etiquetasHref, printHtml } from '@/composables/useEtiquetas'
+import {
+  etiquetasHref,
+  printHtml,
+  printOpening,
+} from '@/composables/useEtiquetas'
 
 // «Imprimir etiqueta» in place: Mercado renders the label (its sizes, the
 // shop's price and barcode) and the browser prints it. Serialized and batched
@@ -218,10 +222,9 @@ const drawAhead = useDebounceFn(() => {
 }, 250)
 watch(choice, drawAhead)
 
-// A second tap while the print it started is still opening does nothing.
-let opening = false
 async function print() {
-  if (printing.value || opening) return
+  // A second tap while the print it started is still opening does nothing.
+  if (printing.value || printOpening()) return
   problem.value = ''
   try {
     localStorage.setItem(SIZE_KEY, size.value)
@@ -238,7 +241,6 @@ async function print() {
       html = pending?.key === key ? pending.html : (await draw(key)).html
       printing.value = false
     }
-    opening = true
     const outcome = await printHtml(html)
     if (!outcome.ok) problem.value = outcome.reason
   } catch (error) {
@@ -246,7 +248,6 @@ async function print() {
     else fail(error)
   } finally {
     printing.value = false
-    opening = false
   }
 }
 

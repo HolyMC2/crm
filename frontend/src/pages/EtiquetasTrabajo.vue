@@ -258,6 +258,7 @@ import {
   labelsText,
   pdfFile,
   printHtml,
+  printOpening,
   problemText as sayProblem,
   rowLine,
   rowPrice,
@@ -308,8 +309,6 @@ const sourceRoute = computed(() =>
 // The whole job as it prints, from its first read: «Volver a imprimir»
 // prints it at the tap (a quiet re-read keeps it; the labels do not change).
 let ahead = ''
-// A second tap while the print it started is still opening does nothing.
-let opening = false
 
 async function load({ quiet = false } = {}) {
   if (!quiet) {
@@ -332,14 +331,12 @@ async function load({ quiet = false } = {}) {
 }
 
 async function reprint() {
-  if (opening || busy.value) return
+  // A second tap while the print it started is still opening does nothing.
+  if (printOpening() || busy.value) return
   problemText.value = ''
   if (!ahead) return reprintFromServer()
-  opening = true
   lastHtml.value = ahead
-  const outcome = await printHtml(ahead)
-  opening = false
-  await mark(outcome)
+  await mark(await printHtml(ahead))
 }
 
 // Too big to draw ahead, or not drawn: the server draws it now.

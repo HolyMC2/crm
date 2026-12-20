@@ -25665,11 +25665,6 @@ msgctxt "Productos"
 msgid "This product cannot be labelled."
 msgstr "Este producto no se puede etiquetar."
 
-#: frontend/src/components/productos/LabelDialog.vue
-msgctxt "Productos"
-msgid "Allow pop-ups to print the label."
-msgstr "Permite las ventanas emergentes para imprimir la etiqueta."
-
 #: frontend/src/components/productos/PriceListsToggle.vue
 msgctxt "Productos"
 msgid "Prices shown"

@@ -589,6 +589,7 @@ import {
 import { documentRoute } from '@/documentos/registry'
 import {
   SOURCES,
+  answerLost,
   clampQty,
   cleanDesign,
   downloadHtml,
@@ -602,6 +603,7 @@ import {
   previewStale,
   printBlock,
   printHtml,
+  printOpening,
   PREVIEW_ROWS,
   printLabel,
   problemText,
@@ -1353,16 +1355,13 @@ function press(output, html = '') {
   return { args: printArgs(output), html, job: null, printed: null }
 }
 const writes = useTapWrites()
-// A second tap while the print it started is still opening does nothing.
-let opening = false
 function printHtmlNow(pressed) {
-  opening = true
   pressed.printed = printHtml(pressed.html)
-  pressed.printed.then(() => (opening = false))
 }
 
 function print() {
-  if (blocked.value || opening) return
+  // A second tap while the print it started is still opening does nothing.
+  if (blocked.value || printOpening()) return
   const html = !direct.value && ahead?.key === printKey() ? ahead.html : ''
   if (html) return printNow(press('none', html))
   return printFromServer(press(direct.value ? 'pdf' : 'html'))
@@ -1377,17 +1376,22 @@ function printNow(pressed) {
 }
 
 // Records the tap's job (once) and marks it with how the print went. A job
-// the server refuses shows beside the button with its reason and «Volver a
-// intentar», which sends the same request again.
+// the server refuses shows beside the button with its reason; one whose
+// answer is still lost after a resend also offers «Volver a intentar», which
+// sends the same request again.
 async function keep(pressed) {
   if (!pressed.job) {
     try {
-      pressed.job =
-        (await etiquetasApi('print_labels', pressed.args))?.job || null
+      pressed.job = await recordJob(pressed.args)
     } catch (error) {
       const outcome = await pressed.printed
       result.value = outcome.ok
-        ? { ok: false, unsaved: true, reason: problemText(error), pressed }
+        ? {
+            ok: false,
+            unsaved: answerLost(error) ? 'lost' : 'refused',
+            reason: problemText(error),
+            pressed,
+          }
         : { ok: false, reason: outcome.reason, html: pressed.html, pressed }
       return
     }
@@ -1396,6 +1400,19 @@ async function keep(pressed) {
     html: pressed.html,
     pressed,
   })
+}
+
+// A lost answer goes once more on its own, with the same request_key (the
+// server answers it with the job it made), after this wait.
+const RESEND_MS = 1500
+async function recordJob(args) {
+  try {
+    return (await etiquetasApi('print_labels', args))?.job || null
+  } catch (error) {
+    if (!answerLost(error)) throw error
+    await new Promise((resolve) => setTimeout(resolve, RESEND_MS))
+    return (await etiquetasApi('print_labels', args))?.job || null
+  }
 }
 
 // Nothing drawn for this list yet (it is still drawing, it is too big to draw

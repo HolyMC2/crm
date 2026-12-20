@@ -1,4 +1,4 @@
-import { errorText } from '@/utils/errorText'
+import { errorText, httpStatus } from '@/utils/errorText'
 import { comprasApi, outcomeUnknown, requestId } from '@/composables/useCompras'
 import { formatMoney, relativeTime } from '@/utils/display'
 import { SOURCE_DOCTYPES } from './etiquetasLink'
@@ -24,6 +24,12 @@ export {
 
 export function etiquetasApi(method, args = {}) {
   return comprasApi(`${SERVICE}.${method}`, args)
+}
+
+/** No answer came back (no connection, a server fault, too many calls): the same request may go again. A 4xx is the server's reasoned «no». */
+export function answerLost(error) {
+  const status = httpStatus(error)
+  return outcomeUnknown(error) || !status || status >= 500
 }
 
 /** The screen's sentence for a failed call, with what to do next. */
@@ -419,8 +425,26 @@ export function startFrom(query = {}) {
 
 const PRINT_FRAME = 'data-etq-print-frame'
 
+// The print still opening: a second tap meanwhile gets the same one.
+let opening = null
+
+/** Whether a print started here is still opening (a second tap then does nothing). */
+export function printOpening() {
+  return !!opening
+}
+
 /** Prints an HTML document from a hidden frame (no pop-up for a blocker to stop). */
 export function printHtml(html, { doc = globalThis.document } = {}) {
+  if (opening) return opening
+  const printing = framePrint(html, doc)
+  opening = printing
+  printing.then(() => {
+    if (opening === printing) opening = null
+  })
+  return printing
+}
+
+function framePrint(html, doc) {
   return new Promise((resolve) => {
     if (!doc?.body) {
       resolve({ ok: false, reason: 'Este navegador no puede imprimir.' })
