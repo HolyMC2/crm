@@ -63119,7 +63119,6 @@ msgstr "Pagando {0}…"
 msgid "Por entregar"
 msgstr "Por entregar"
 
-#: frontend/src/pages/EquipoPrenomina.vue
 #: frontend/src/components/equipo/AguinaldoSheet.vue
 msgid "Por entregar {0}"
 msgstr "Por entregar {0}"
@@ -63135,3 +63134,7 @@ msgstr "Revisar"
 #: frontend/src/components/equipo/AguinaldoCard.vue
 msgid "Dejando {0} listo para pagar…"
 msgstr "Dejando {0} listo para pagar…"
+
+#: frontend/src/components/equipo/AguinaldoCard.vue
+msgid "Dejando listo para pagar…"
+msgstr "Dejando listo para pagar…"

@@ -53,7 +53,11 @@ import {
 } from '@/composables/useEquipo'
 import { useStubs } from './helpers/mockSwitch.js'
 
-const state = vi.hoisted(() => ({ api: vi.fn(), phone: null }))
+const state = vi.hoisted(() => ({
+  api: vi.fn(),
+  phone: null,
+  pagarPhone: null,
+}))
 
 // The receipt and a refusal after leaving arrive as the shell's notice.
 vi.mock('frappe-ui', async (importOriginal) => ({
@@ -70,7 +74,8 @@ vi.mock('@/composables/breakpoint', async (importOriginal) =>
     {
       equipoPagar: async (importOriginal) => {
         const { ref } = await import('vue')
-        state.phone = ref(true)
+        // Its own handle: the later stubs take over state.phone.
+        state.pagarPhone = state.phone = ref(true)
         return { ...(await importOriginal()), isMobile: state.phone }
       },
       equipoAguinaldo: async (importOriginal) => {
@@ -638,6 +643,7 @@ describe('equipoPagar', () => {
       String(text).replace(/{(\d+)}/g, (m, i) => values?.[i] ?? m)
     state.api.mockReset()
     state.phone.value = true
+    state.pagarPhone.value = true
     toast.success.mockReset()
     toast.error.mockReset()
     toast.warning.mockReset()
@@ -857,6 +863,72 @@ describe('equipoPagar', () => {
       expect(q('prenomina-pagando')).toBeNull()
       expect(toast.success).toHaveBeenCalledTimes(1)
     })
+    it('a second tap on «Pagar» while the sheet slides away pays nothing more', async () => {
+      const answer = later()
+      const apply = vi.fn(() => answer.promise)
+      await mount({ apply })
+      await openSheet()
+      all('pagar-linea')[1].querySelector('[data-origen="Caja"]').click()
+      await flush()
+      await click('pagar-revisar')
+      q('pagar-confirmar').click()
+      q('pagar-confirmar').click()
+      await flush()
+      expect(apply).toHaveBeenCalledTimes(1)
+      expect(
+        persona('E1').querySelector('[data-testid="prenomina-pagando"]')
+          .textContent,
+      ).toMatch(/Pagando \$ ?1,600(\.00)?…/)
+      expect(
+        persona('E2').querySelector('[data-testid="prenomina-pagando"]')
+          .textContent,
+      ).toMatch(/Pagando \$ ?1,000(\.00)?…/)
+      answer.resolve(paidAnswer())
+      await flush()
+      expect(apply).toHaveBeenCalledTimes(1)
+      expect(q('pagar-aviso')).toBeNull()
+      expect(toast.warning).not.toHaveBeenCalled()
+      expect(toast.success).toHaveBeenCalledTimes(1)
+    })
+    it('on a desktop row «Pagando» stands where «Pagar» was; the page announces the payment once', async () => {
+      state.pagarPhone.value = false
+      const answer = later()
+      const apply = vi.fn(() => answer.promise)
+      await mount({ apply })
+      await payReviewed()
+      const fila = (employee) =>
+        document.querySelector(
+          `[data-testid="prenomina-fila"][data-employee="${employee}"]`,
+        )
+      const cell = fila('E1').querySelector(
+        '[data-testid="prenomina-le-falta"]',
+      )
+      expect(
+        cell.querySelector('[data-testid="prenomina-pagando"]').textContent,
+      ).toMatch(/Pagando \$\u00a0?1,600(\.00)?…/)
+      expect(
+        cell.querySelector('[data-testid="prenomina-pagar-persona"]'),
+      ).toBeNull()
+      expect(
+        [...root.querySelectorAll('[role="status"]')].filter((el) =>
+          el.textContent.includes('Pagando'),
+        ),
+      ).toHaveLength(1)
+      expect(q('prenomina-pagando-aviso').textContent).toMatch(
+        /Pagando \$ ?2,600(\.00)?…/,
+      )
+      answer.resolve(paidAnswer())
+      await flush()
+      expect(q('prenomina-pagando-aviso').textContent.trim()).toBe('')
+      // What waits at the register: its words above the amount.
+      const waits = fila('E2').querySelector(
+        '[data-testid="prenomina-por-entregar"]',
+      )
+      expect([...waits.children].map((el) => el.textContent)).toEqual([
+        'Por entregar',
+        expect.stringMatching(/^\$\u00a0?1,000(\.00)?$/),
+      ])
+    })
     it('the receipt is a notice with each line and patches the rows; nothing is read again', async () => {
       const apply = vi.fn(async () => paidAnswer())
       await mount({ apply })
@@ -1034,6 +1106,32 @@ describe('equipoPagar', () => {
         new Set(apply.mock.calls.map(([args]) => args.request_id)).size,
       ).toBe(1)
       expect(toast.success).toHaveBeenCalledTimes(1)
+    })
+    it('with no answer after the resends, a preview whose token moved reads the period instead of offering the payment again', async () => {
+      const lost = Object.assign(new Error('gateway'), { status: 504 })
+      const apply = vi.fn().mockRejectedValue(lost)
+      let paidNow = false
+      await mount({
+        apply,
+        pagar: () => (paidNow ? paidAnswer().preview : preview()),
+      })
+      const periodReads = () =>
+        state.api.mock.calls.filter(([m]) => m.endsWith('get_period')).length
+      const reads = periodReads()
+      await openSheet()
+      all('pagar-linea')[1].querySelector('[data-origen="Caja"]').click()
+      await flush()
+      await click('pagar-revisar')
+      paidNow = true
+      q('pagar-confirmar').click()
+      await flush()
+      expect(apply).toHaveBeenCalledTimes(4)
+      expect(q('pagar-hoja')).toBeNull()
+      expect(q('prenomina-pagando')).toBeNull()
+      expect(toast.error).not.toHaveBeenCalled()
+      expect(periodReads()).toBeGreaterThan(reads)
+      // The page holds doco's new preview: nothing left to pay.
+      expect(q('prenomina-pagar')).toBeNull()
     })
     it('a refusal after the worker left Prenómina is a notice with the way back', async () => {
       const answer = later()
@@ -1494,8 +1592,9 @@ describe('equipoAguinaldo', () => {
         token: 'tok',
       })
       expect(apply.mock.calls[0][0].request_id).toBeTruthy()
-      expect(q('aguinaldo-tarjeta-resumen').textContent).toMatch(
-        /Dejando \$ ?2,268(\.49)? listo para pagar…/,
+      // No amount to leave from doco: the card names none (never the gross).
+      expect(q('aguinaldo-tarjeta-resumen').textContent).toBe(
+        'Dejando listo para pagar…',
       )
       expect(toast.success).not.toHaveBeenCalled()
       answer({ personas: 1, importe: 2268.49 })
@@ -1505,6 +1604,40 @@ describe('equipoAguinaldo', () => {
       )
       expect(q('aguinaldo-tarjeta-resumen').textContent).not.toMatch(/Dejando/)
       expect(calls(AGUINALDO_PREVIEW).length).toBeGreaterThan(before)
+    })
+    it('the card names doco’s amount to leave at the register, not the gross', async () => {
+      let answer
+      const apply = vi.fn(() => new Promise((resolve) => (answer = resolve)))
+      await mount({ today: '2026-11-20', preview: pagar(), apply })
+      await openSheet()
+      q('aguinaldo-aplicar').click()
+      await flush()
+      expect(q('aguinaldo-tarjeta-resumen').textContent).toMatch(
+        /Dejando \$ ?1,268(\.49)? listo para pagar…/,
+      )
+      answer({ personas: 1, importe: 1268.49 })
+      await flush()
+    })
+    it('a refusal while the worker opened the sheet again shows in it', async () => {
+      const no = Object.assign(new Error('no'), {
+        status: 417,
+        messages: ['Activa «Caja».'],
+      })
+      let refuse
+      const apply = vi.fn(
+        () => new Promise((resolve, reject) => (refuse = () => reject(no))),
+      )
+      await mount({ today: '2026-11-20', preview: pagar(), apply })
+      await openSheet()
+      q('aguinaldo-aplicar').click()
+      await flush()
+      expect(q('aguinaldo-hoja')).toBeNull()
+      q('aguinaldo-tarjeta').click()
+      await flush()
+      expect(q('aguinaldo-problema')).toBeNull()
+      refuse()
+      await flush()
+      expect(q('aguinaldo-problema').textContent).toContain('Activa «Caja».')
     })
     it('a refusal brings the aguinaldo sheet back with the reason; the retry keeps the request id', async () => {
       const no = Object.assign(new Error('no'), {

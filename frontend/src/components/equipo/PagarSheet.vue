@@ -316,6 +316,8 @@ const bancos = ref([])
 let bancosAsked = false
 // What the page asked the next open to show (the lines as reviewed, the words).
 let reopening = null
+// Sent once: a second tap while the sheet slides away pays nothing more.
+let sent = false
 // The payment a retry repeats: the same token and lines go with the same request
 // id, so a payment doco kept while its answer was lost is not made twice; any
 // change makes it another payment.
@@ -331,6 +333,7 @@ watch(
   () => props.open,
   (value) => {
     if (!value) return
+    sent = false
     const kept = reopening
     reopening = null
     notice.value = kept?.notice || ''
@@ -435,7 +438,8 @@ function review() {
 // reading «Pagando» until doco's receipt.
 function apply() {
   const lineas = plan.value.lineas
-  if (!lineas.length) return
+  if (sent || !lineas.length) return
+  sent = true
   const key = JSON.stringify([props.preview.token, lineas])
   const id = again?.key === key ? again.id : requestId()
   again = null

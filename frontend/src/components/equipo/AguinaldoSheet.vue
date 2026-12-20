@@ -402,11 +402,9 @@ async function apply() {
     request_id: request,
   }
   const asked = props.preview
-  const totales = asked?.totales || {}
-  emit(
-    'saving',
-    Number(totales.por_dejar_importe ?? totales.falta ?? totales.importe ?? 0),
-  )
+  // Only doco's amount to leave: without it the card says no amount.
+  const monto = asked?.totales?.por_dejar_importe
+  emit('saving', { monto: typeof monto === 'number' ? monto : null })
   emit('update:open', false)
   const sent = await pagarEnviar(() => equipoApi(AGUINALDO_APPLY, args))
   saving.value = false
@@ -436,13 +434,19 @@ async function apply() {
   emit('applied', result)
 }
 
-/** The sheet comes back with why; once the page is gone, a notice says it. */
+/** The sheet comes back with why (or says it, when the worker opened it again meanwhile); once the page is gone, a notice says it. */
 function comeBack(said) {
   if (gone)
     return (said.problem ? toast.error : toast.warning)(
       said.problem || said.notice,
       { duration: 8000 },
     )
+  if (props.open) {
+    reopening = null
+    problem.value = said.problem || ''
+    notice.value = said.notice || ''
+    return
+  }
   reopening = said
   emit('update:open', true)
 }

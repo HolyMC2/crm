@@ -22,6 +22,18 @@ export function isOwnEcho(payload) {
   return true
 }
 
+/** A write sent again as it was while its answer is lost (`lost(error)`), after each of `waits` in turn; the answer, or the last error. */
+export async function sendUntilAnswered(send, { lost, waits }) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await send()
+    } catch (error) {
+      if (!lost(error) || attempt >= waits.length) throw error
+      await new Promise((resolve) => setTimeout(resolve, waits[attempt]))
+    }
+  }
+}
+
 const HIDDEN_KEPT = 500
 
 /** A tap answers on screen at once; its write queues behind the others, and one quiet read follows the run. */

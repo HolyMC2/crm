@@ -1,5 +1,6 @@
 import { shallowRef } from 'vue'
 import { comprasApi, outcomeUnknown, problemOf } from '@/composables/useCompras'
+import { sendUntilAnswered } from '@/composables/useTapWrites'
 import { money, numberMarks, typedAmount } from '@/utils/numberFormat'
 import { createModuleBoot } from '@/utils/moduleBoot'
 import { tenantLocale } from '@/utils/tenantFormat'
@@ -1035,22 +1036,20 @@ export function pagarReceipt(result, format = money) {
 // A lost answer of a money write is asked again with the same request id after
 // these waits (doco replays the request: the first receipt, never a second payment).
 export const RESEND_MS = Object.freeze([1000, 3000, 8000])
-const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** One money write asked until it answers: a lost answer (no connection, 502–504) is sent again as it was; `{ status: 'done', result }` or `{ status: 'refused' | 'unknown', error, problem }`. */
 export async function pagarEnviar(send, waits = RESEND_MS) {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return { status: 'done', result: await send() }
-    } catch (error) {
-      const unknown = outcomeUnknown(error)
-      if (!unknown || attempt >= waits.length)
-        return {
-          status: unknown ? 'unknown' : 'refused',
-          error,
-          problem: problemOf(error),
-        }
-      await pause(waits[attempt])
+  try {
+    const result = await sendUntilAnswered(send, {
+      lost: outcomeUnknown,
+      waits,
+    })
+    return { status: 'done', result }
+  } catch (error) {
+    return {
+      status: outcomeUnknown(error) ? 'unknown' : 'refused',
+      error,
+      problem: problemOf(error),
     }
   }
 }

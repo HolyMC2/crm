@@ -39,7 +39,11 @@
         class="block text-sm text-ink-gray-6"
         data-dejando
         data-testid="aguinaldo-tarjeta-resumen"
-        >{{ __('Dejando {0} listo para pagar…', [money(dejando)]) }}</span
+        >{{
+          dejando.monto === null
+            ? __('Dejando listo para pagar…')
+            : __('Dejando {0} listo para pagar…', [money(dejando.monto)])
+        }}</span
       >
       <span
         v-else
@@ -73,7 +77,7 @@
     @applied="load"
     @stale="onStale"
     @sueldo="onSueldo"
-    @saving="(amount) => (dejando = amount)"
+    @saving="(saving) => (dejando = saving)"
   />
 </template>
 <script setup>
@@ -106,7 +110,7 @@ const preview = ref(null)
 const open = ref(false)
 const opened = ref(false)
 watch(open, (value) => value && (opened.value = true))
-// What «Dejar listo para pagar» is leaving at the register while it saves.
+// While «Dejar listo para pagar» saves: { monto } it is leaving at the register (null: doco sent none).
 const dejando = ref(null)
 
 const canEdit = computed(() => Boolean(props.ajustes?.can_edit))

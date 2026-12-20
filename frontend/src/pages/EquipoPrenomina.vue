@@ -306,7 +306,6 @@
               </dl>
               <p
                 v-if="paying.has(row.employee)"
-                role="status"
                 class="flex min-h-11 w-full items-center justify-center rounded-8 bg-surface-gray-1 px-4 text-base font-medium text-ink-gray-7"
                 data-pagando
                 data-testid="prenomina-pagando"
@@ -526,22 +525,36 @@
                     {{ falta(row).text }}
                     <span
                       v-if="porEntregar(row)"
-                      class="block whitespace-nowrap text-xs font-normal text-ink-gray-6"
+                      class="block text-xs font-normal text-ink-gray-6"
                       data-testid="prenomina-por-entregar"
-                      >{{
-                        __('Por entregar {0}', [money(porEntregar(row))])
+                      ><span class="block whitespace-nowrap">{{
+                        __('Por entregar')
                       }}</span
+                      ><span class="block">{{
+                        unbroken(porEntregar(row))
+                      }}</span></span
                     >
+                    <!-- An unseen «Pagar» (a button's width: not condensed) holds the column as at rest; the words wrap inside it. -->
                     <span
                       v-if="paying.has(row.employee)"
-                      role="status"
-                      class="mt-1 inline-flex min-h-8 items-center whitespace-nowrap rounded-6 bg-surface-gray-1 px-3 text-sm font-medium text-ink-gray-7"
-                      data-pagando
-                      data-testid="prenomina-pagando"
-                      >{{
-                        __('Pagando {0}…', [money(paying.get(row.employee))])
-                      }}</span
+                      class="mt-1 inline-grid min-h-8 rounded-6 bg-surface-gray-1"
                     >
+                      <span
+                        aria-hidden="true"
+                        class="invisible col-start-1 row-start-1 px-3 text-sm font-medium [font-stretch:100%]"
+                        >{{ __('Pagar') }}</span
+                      >
+                      <span
+                        class="col-start-1 row-start-1 w-0 min-w-full self-center px-2 text-xs font-medium leading-4 text-ink-gray-7"
+                        data-pagando
+                        data-testid="prenomina-pagando"
+                        >{{
+                          __('Pagando {0}…', [
+                            unbroken(paying.get(row.employee)),
+                          ])
+                        }}</span
+                      >
+                    </span>
                     <button
                       v-else-if="
                         pagarPersonaShown(pagar, row.employee, answer?.period)
@@ -692,6 +705,14 @@
             </ul>
           </section>
 
+          <!-- The one announcement of a payment saving; the rows only show it. -->
+          <p
+            role="status"
+            class="sr-only"
+            data-testid="prenomina-pagando-aviso"
+          >
+            {{ paying.size ? __('Pagando {0}…', [money(payingTotal)]) : '' }}
+          </p>
           <!-- «Pagar lo que falta»: only when doco's pay preview offers it. -->
           <div
             v-if="paying.size || pagarShown(pagar, answer?.period)"
@@ -861,6 +882,8 @@ const FALTA_TONE = {
 function falta(row) {
   return faltaText(rowAmount(row, 'le_falta'))
 }
+/** An amount that never breaks across lines in a narrow column. */
+const unbroken = (value) => money(value).replace(/ /g, '\u00a0')
 /** The «porque» of each line behind «Le toca» (doco's `le_toca_lineas`). */
 function reasons(row) {
   return Array.isArray(row.le_toca_lineas)
@@ -988,6 +1011,7 @@ let gone = false
 onBeforeUnmount(() => (gone = true))
 
 function onPay(attempt) {
+  if (paying.size) return
   const montos = pagarMontos(attempt.lineas)
   for (const [employee, monto] of montos)
     paying.set(employee, (paying.get(employee) || 0) + monto)
@@ -996,7 +1020,7 @@ function onPay(attempt) {
   const back = route.fullPath
   payWrites.run(
     async () => {
-      const sent = await pagarEnviar(() =>
+      let sent = await pagarEnviar(() =>
         equipoApi(PAGAR_APPLY, {
           company: attempt.company,
           token: attempt.token,
@@ -1006,6 +1030,7 @@ function onPay(attempt) {
           with_preview: 1,
         }),
       )
+      if (sent.status === 'unknown') sent = await pagarMoved(sent, attempt)
       for (const [employee, monto] of montos) {
         const left = (paying.get(employee) || 0) - monto
         if (left > 0.005) paying.set(employee, left)
@@ -1017,8 +1042,30 @@ function onPay(attempt) {
   )
 }
 
+/** No answer after the resends: one read of the period's preview. A token that moved since the review means the payment was kept (or something else was written), so nothing comes back to pay again. */
+async function pagarMoved(sent, attempt) {
+  try {
+    const fresh = await equipoApi(PAGAR_PREVIEW, {
+      company: attempt.company,
+      period: attempt.period,
+    })
+    if (fresh?.token && fresh.token !== attempt.token)
+      return { status: 'moved', preview: fresh }
+  } catch {
+    // still no answer: the sheet comes back as reviewed
+  }
+  return sent
+}
+
 function settlePay(sent, attempt, { seen, back, montos }) {
   const here = !gone && answer.value?.period?.start === attempt.period
+  if (sent.status === 'moved') {
+    if (here) {
+      takePreview(sent.preview, seen, here)
+      load()
+    }
+    return
+  }
   // The sheet comes back with why; over another open sheet, or once the worker
   // left the period, a notice says it and its button brings the sheet back.
   const comeBack = (kind, said) => {
