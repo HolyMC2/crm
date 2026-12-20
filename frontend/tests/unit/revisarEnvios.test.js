@@ -340,7 +340,9 @@ describe('Mensajes por revisar', () => {
     const el = await open()
     api.answer = async (method) => {
       if (method.endsWith('.approve'))
-        throw refusal('El cliente pidió no recibir mensajes por este canal.')
+        throw refusal(
+          'No se pudo revisar si el cliente acepta mensajes; inténtalo en un momento.',
+        )
       return undefined
     }
     el.querySelector('[data-review-enviar]').click()
@@ -348,7 +350,7 @@ describe('Mensajes por revisar', () => {
     await settle()
     expect(cards(el)).toEqual(['rev-a', 'rev-b'])
     expect(el.querySelector('[data-review-motivo]').textContent.trim()).toBe(
-      'El cliente pidió no recibir mensajes por este canal.',
+      'No se pudo revisar si el cliente acepta mensajes; inténtalo en un momento.',
     )
     expect(el.querySelector('[data-review-enviar]').textContent.trim()).toBe(
       'Reintentar',
@@ -356,6 +358,111 @@ describe('Mensajes por revisar', () => {
     expect(chip(el)).toBe('Por enviar 2')
     // the card says it: no toast over the list
     expect(toasts.list.at(-1)).toMatchObject({ kind: 'dismiss' })
+  })
+
+  it('a refusal sending again cannot change leaves «No enviar» as the way on', async () => {
+    const el = await open()
+    api.answer = async (method, args) => {
+      if (method.endsWith('.approve'))
+        throw Object.assign(
+          refusal('El cliente pidió no recibir mensajes por este canal.'),
+          { exc_type: 'NotSendable' },
+        )
+      if (method.endsWith('.reject'))
+        return {
+          ...row(args.name),
+          status: 'Cancelado',
+          counts: { pendiente: 1, fallido: 0 },
+        }
+      return undefined
+    }
+    const card = () =>
+      [...el.querySelectorAll('.rounded-\\[10px\\]')].find((c) =>
+        c.textContent.includes('Mensaje rev-a'),
+      )
+    card().querySelector('[data-review-enviar]').click()
+    await vi.advanceTimersByTimeAsync(UNDO_MS)
+    await settle()
+    expect(
+      card().querySelector('[data-review-motivo]').textContent.trim(),
+    ).toBe('El cliente pidió no recibir mensajes por este canal.')
+    expect(card().querySelector('[data-review-enviar]')).toBeNull()
+    expect(card().querySelector('[data-review-variables]')).toBeNull()
+    const no = () => card().querySelector('[data-review-no-enviar]')
+    no().click()
+    await vi.advanceTimersByTimeAsync(400)
+    no().click()
+    await vi.advanceTimersByTimeAsync(UNDO_MS)
+    await settle()
+    expect(sent('.approve')).toHaveLength(1)
+    expect(sent('.reject')).toEqual([
+      ['doco_marketing.api.review_queue.reject', { name: 'rev-a' }],
+    ])
+    expect(card()).toBeUndefined()
+  })
+
+  async function editFirst(el, value) {
+    el.querySelector('[data-review-variables]').click()
+    await nextTick()
+    const field = el.querySelector('input[type="text"]')
+    field.value = value
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+  }
+
+  it('the edited values come back with the card after «Deshacer» and go with the next «Enviar»', async () => {
+    const el = await open()
+    api.answer = async (method, args) =>
+      method.endsWith('.approve')
+        ? { ...row(args.name), status: 'Enviado', counts: countsNow }
+        : undefined
+    await editFirst(el, 'Pablo')
+    el.querySelector('[data-review-enviar]').click()
+    await nextTick()
+    expect(cards(el)).toEqual(['rev-b'])
+    undoToast().opts.action.onClick()
+    await nextTick()
+    expect(cards(el)).toEqual(['rev-a', 'rev-b'])
+    expect(el.querySelector('input[type="text"]').value).toBe('Pablo')
+    await vi.advanceTimersByTimeAsync(UNDO_MS * 2)
+    expect(sent('.approve')).toEqual([])
+    el.querySelector('[data-review-enviar]').click()
+    await vi.advanceTimersByTimeAsync(UNDO_MS)
+    await settle()
+    expect(sent('.approve')).toEqual([
+      [
+        'doco_marketing.api.review_queue.approve',
+        { name: 'rev-a', body_param: { 1: 'Pablo' } },
+      ],
+    ])
+  })
+
+  it('the edited values come back with a refused card and go with «Reintentar»', async () => {
+    const el = await open()
+    let tries = 0
+    api.answer = async (method, args) => {
+      if (!method.endsWith('.approve')) return undefined
+      if (++tries === 1) throw refusal('Falta un valor del mensaje.')
+      return { ...row(args.name), status: 'Enviado', counts: countsNow }
+    }
+    await editFirst(el, 'Pablo')
+    el.querySelector('[data-review-enviar]').click()
+    await vi.advanceTimersByTimeAsync(UNDO_MS)
+    await settle()
+    expect(el.querySelector('[data-review-motivo]').textContent.trim()).toBe(
+      'Falta un valor del mensaje.',
+    )
+    expect(el.querySelector('input[type="text"]').value).toBe('Pablo')
+    const retry = el.querySelector('[data-review-enviar]')
+    expect(retry.textContent.trim()).toBe('Reintentar')
+    retry.click()
+    await vi.advanceTimersByTimeAsync(UNDO_MS)
+    await settle()
+    expect(sent('.approve').map(([, args]) => args)).toEqual([
+      { name: 'rev-a', body_param: { 1: 'Pablo' } },
+      { name: 'rev-a', body_param: { 1: 'Pablo' } },
+    ])
+    expect(cards(el)).toEqual(['rev-b'])
   })
 
   it('a lost answer goes again with the same arguments, and a send found already sent is done', async () => {

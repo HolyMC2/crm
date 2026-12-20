@@ -49,7 +49,7 @@
       <p
         v-if="refusal"
         role="alert"
-        class="border-b border-outline-gray-1 bg-surface-red-1 px-4 py-2.5 text-[12px] text-ink-red-8"
+        class="px-4 pt-3 text-sm text-ink-red-7"
         data-composer-motivo
       >
         {{ refusal }}

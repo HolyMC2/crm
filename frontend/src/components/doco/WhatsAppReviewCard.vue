@@ -104,7 +104,7 @@
           </template>
         </span>
         <button
-          v-if="canAct && row.status === 'Pendiente' && !onWay"
+          v-if="canAct && row.status === 'Pendiente' && !onWay && !final"
           type="button"
           class="shrink-0 text-2xs-semibold text-ink-blue-link hover:underline disabled:opacity-50"
           :disabled="varsLoading"
@@ -126,7 +126,7 @@
         v-html="whatsappHtml(row.preview)"
       />
       <div
-        v-if="editing && vars.length"
+        v-if="editing && vars.length && !final"
         class="flex flex-col gap-1.5 border-t border-outline-gray-1 px-2.5 py-2"
       >
         <div v-for="v in vars" :key="v.index" class="flex items-center gap-1.5">
@@ -147,6 +147,7 @@
             v-model="v.value"
             type="text"
             class="min-w-0 flex-1 rounded-4 border border-outline-gray-2 bg-surface-base px-1.5 py-0.5 text-[11.5px] text-ink-gray-8 focus:outline-none dark:bg-surface-gray-1"
+            @input="keepEdits"
           />
         </div>
       </div>
@@ -174,14 +175,15 @@
       </div>
 
       <!-- actions + the way into the record; a card kept in place while its
-         decision is on its way shows only that decision, without a tap -->
+         decision is on its way shows only that decision, without a tap; after
+         a refusal sending again cannot change, «No enviar» is the way on -->
       <div
         class="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5"
       >
         <div v-if="canAct" class="flex items-center gap-2">
           <button
-            v-if="row.status === 'Pendiente' && onWay !== 'Cancelado'"
-            class="rounded-6 px-3 py-1.5 text-[12px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-70"
+            v-if="row.status === 'Pendiente' && onWay !== 'Cancelado' && !final"
+            class="rounded-6 px-3 py-1.5 text-[12px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:cursor-default"
             :disabled="!!onWay"
             data-review-enviar
             @click="decide('approve')"
@@ -195,8 +197,8 @@
             }}
           </button>
           <button
-            v-if="row.status === 'Fallido' && onWay !== 'Cancelado'"
-            class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12px] font-semibold text-ink-gray-8 disabled:opacity-70"
+            v-if="row.status === 'Fallido' && onWay !== 'Cancelado' && !final"
+            class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12px] font-semibold text-ink-gray-8 disabled:cursor-default"
             :disabled="!!onWay"
             data-review-reintentar
             @click="decide('retry')"
@@ -239,7 +241,9 @@ import { usersStore } from '@/stores/users'
 import {
   decideReview,
   fieldChoices,
+  keepDraft,
   onItsWay,
+  reviewDraft,
   reviewRefused,
   warmFieldOptions,
 } from '@/components/doco/reviewSends'
@@ -344,56 +348,61 @@ function whatsappHtml(text) {
   return mark(html, '~', '~', 's')
 }
 
-const editing = ref(false)
+// The queue rows carry their values (and the field choices are read once per
+// visit), so the fields open at the tap; an older row without them is read first.
+// A card that comes back with values the reviewer edited («Deshacer», a refusal)
+// opens with them, so «Enviar» sends what was corrected.
+const draft = reviewDraft(props.row.name)
+const editing = ref(!!draft)
 const varsLoading = ref(false)
-const vars = ref([])
-const loadedOptions = ref([])
-const refDoctype = ref('')
-const refName = ref('')
-// the queue rows carry their values (and the field choices are read once per
-// visit), so the fields open at the tap; an older row without them is read first
-const fieldOptions = computed(() =>
-  props.row.variables ? fieldChoices(refDoctype.value) : loadedOptions.value,
-)
+const vars = ref(draft?.vars || [])
+const refDoctype = ref(draft?.doctype || '')
+const refName = ref(draft?.record || '')
+const fieldOptions = computed(() => fieldChoices(refDoctype.value))
+if (draft) warmFieldOptions([draft.doctype])
 
 async function toggleEdit() {
   if (editing.value) {
     editing.value = false
     return
   }
-  if (!vars.value.length && props.row.variables) {
-    vars.value = props.row.variables.map((v) => ({ ...v }))
-    refDoctype.value = props.row.reference_doctype || ''
-    refName.value = props.row.reference_name || ''
+  if (!vars.value.length) {
+    const data = props.row.variables ? props.row : await readVariables()
+    if (!data) return
+    vars.value = (data.variables || []).map((v) => ({ ...v }))
+    refDoctype.value = data.reference_doctype || ''
+    refName.value = data.reference_name || ''
     // read once per visit (the list already asked); a failed read asks again here
     warmFieldOptions([refDoctype.value])
-  } else if (!vars.value.length) {
-    varsLoading.value = true
-    try {
-      const data = await frappeCall(
-        'doco_marketing.api.review_queue.get_row_template_vars',
-        { name: props.row.name },
-      )
-      vars.value = (data?.variables || []).map((v) => ({ ...v }))
-      refDoctype.value = data?.reference_doctype || ''
-      refName.value = data?.reference_name || ''
-      if (refDoctype.value) {
-        loadedOptions.value =
-          (await frappeCall('crm.api.whatsapp.get_template_field_options', {
-            reference_doctype: refDoctype.value,
-          })) || []
-      }
-    } catch (e) {
-      toast.error(e?.messages?.[0] || __('No se pudieron cargar las variables'))
-      return
-    } finally {
-      varsLoading.value = false
-    }
   }
   editing.value = true
 }
 
+async function readVariables() {
+  varsLoading.value = true
+  try {
+    return await frappeCall(
+      'doco_marketing.api.review_queue.get_row_template_vars',
+      { name: props.row.name },
+    )
+  } catch (e) {
+    toast.error(e?.messages?.[0] || __('No se pudieron cargar las variables'))
+    return null
+  } finally {
+    varsLoading.value = false
+  }
+}
+
+function keepEdits() {
+  keepDraft(props.row.name, {
+    vars: vars.value,
+    doctype: refDoctype.value,
+    record: refName.value,
+  })
+}
+
 async function onFieldChange(v) {
+  keepEdits()
   if (!v.field || !refDoctype.value || !refName.value) return
   try {
     const r = await frappeCall('crm.api.whatsapp.resolve_field_value', {
@@ -467,6 +476,8 @@ const relTime = computed(
 
 // the server's «no» for this card's last decision (or the answer that never came)
 const refused = computed(() => reviewRefused.get(props.row.name) || null)
+// a «no» that sending again cannot change (the customer opted out)
+const final = computed(() => !!refused.value?.final)
 // kept in place while its decision is on its way: the status it is heading to
 const onWay = computed(() => onItsWay(props.row.name))
 // The card comes back in its place with the reason over its buttons: the list

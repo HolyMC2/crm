@@ -20,8 +20,13 @@ import {
 // the decision's new status («Todos») keeps the card in place while it is decided.
 
 export const reviewWrites = useTapWrites()
-// name → { kind, reason }: the card's decision the server refused or never answered
+// name → { kind, reason, final }: the card's decision the server refused or never
+// answered (`final` when sending again gives the same answer)
 export const reviewRefused = reactive(new Map())
+// name → { vars, doctype, record }: the values the reviewer edited on a card. A card
+// that leaves and comes back («Deshacer», a refusal) opens with them, so the next
+// «Enviar» sends what was corrected; kept until its decision is answered.
+const drafts = new Map()
 // name → { row, from }: the row as its decision's answer left it (write generation `from`)
 const answered = reactive(new Map())
 // name → the status the card had when it left (what a count read before may still count)
@@ -109,6 +114,16 @@ function onScreen(name) {
   return [...lists].some((has) => has(name))
 }
 
+/** The values the reviewer edited on this card and has not had answered yet, else null. */
+export function reviewDraft(name) {
+  return drafts.get(name) || null
+}
+
+/** Keep the card's edited values (the same objects the editor changes) until its decision is answered. */
+export function keepDraft(name, draft) {
+  drafts.set(name, draft)
+}
+
 /** Whether the card's decision is still on its way (waiting out its window or saving). */
 export function deciding(name) {
   return reviewWrites.hidden.get(name) === Infinity
@@ -177,7 +192,12 @@ export function decideReview(row, kind, { bodyParam = null } = {}) {
                 sends ? __('No se pudo enviar') : __('La acción falló'),
               )
           // `revealed`: the card brings its reason into view once, when it comes back
-          reviewRefused.set(name, { kind, reason, revealed: false })
+          reviewRefused.set(name, {
+            kind,
+            reason,
+            final: !lost && error?.exc_type === 'NotSendable',
+            revealed: false,
+          })
           if (onScreen(name)) said.close()
           else said.problem(reason)
           return null
@@ -196,6 +216,7 @@ function settled(name, kind, out, said) {
   const { counts: raw, ...row } = out || {}
   reviewWrites.leaves(name)
   heading.delete(name)
+  drafts.delete(name)
   takeCounts(raw, from)
   if (row.status) answered.set(name, { row, from })
   if (kind === 'reject') {
