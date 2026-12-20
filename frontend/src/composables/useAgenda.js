@@ -270,9 +270,10 @@ export function constraintActions(constraint) {
     all_day: ['edit'],
     permission: ['request_access'],
     not_found: ['refresh'],
-    // A pendiente someone saved first (its writer's conflict), or one its
-    // writer refused with a reason (no access, no longer there)
+    // A pendiente someone saved first (its writer's conflict), one its writer
+    // refused for lack of access (the reason stands alone), or another refusal
     changed: ['refresh'],
+    forbidden: [],
     refused: ['refresh'],
     too_many_events: ['shorter_range'],
     invalid_range: ['pick_time'],

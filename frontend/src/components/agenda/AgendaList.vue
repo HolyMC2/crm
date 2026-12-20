@@ -24,8 +24,7 @@
             class="flex min-h-16 w-full items-start gap-3 px-3 py-2.5 text-left hover:bg-surface-gray-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-outline-gray-4"
             :class="[
               isShift(event) ? 'bg-surface-gray-1' : '',
-              // Saved on this screen, on its way to the server.
-              event.pending ? 'is-pending pointer-events-none opacity-70' : '',
+              event.pending ? 'is-pending' : '',
             ]"
             :aria-current="selected === key(event) ? 'true' : undefined"
             :data-event-id="event.id"
@@ -201,3 +200,10 @@ function statusLabel(event) {
 }
 const statusTheme = (event) => (event.status === 'Done' ? 'green' : 'gray')
 </script>
+<style scoped>
+.is-pending {
+  /* Saved on this screen, on its way to the server: as in the grids. */
+  pointer-events: none;
+  opacity: 0.72;
+}
+</style>

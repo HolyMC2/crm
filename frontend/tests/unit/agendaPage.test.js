@@ -1576,6 +1576,41 @@ describe('agendaPage', () => {
       expect(tapButton('Mark as done').dataset.kitButton).toBe('subtle')
     })
 
+    it('a «Mark as done» refused for lack of access shows the reason alone', async () => {
+      let refuse
+      const base = handler
+      handler = (method, args) =>
+        method === 'doco.pendientes.api.complete'
+          ? new Promise(
+              (resolve, reject) =>
+                (refuse = () =>
+                  reject({
+                    status: 403,
+                    body: {
+                      exc_type: 'PermissionError',
+                      _server_messages: JSON.stringify([
+                        JSON.stringify({
+                          message: 'Solo quien lo tiene asignado lo cierra.',
+                        }),
+                      ]),
+                    },
+                  })),
+            )
+          : base(method, args)
+      await mountAt('/agenda?view=week&date=2026-10-07&event=tasks:ToDo:TD-1')
+      tapButton('Mark as done').click()
+      await flush()
+      refuse()
+      await flush()
+      expect(bar('TD-1').className).not.toContain('is-done')
+      expect(document.body.textContent).toContain(
+        'Solo quien lo tiene asignado lo cierra.',
+      )
+      // Reloading cannot grant access: no way out but «Dismiss».
+      expect(tapButton('Refresh agenda')).toBeUndefined()
+      expect(tapButton('Dismiss')).toBeTruthy()
+    })
+
     it('a lost answer to «Mark as done» offers «Retry» in a toast, which sends the same request', async () => {
       let online = false
       vi.stubGlobal(
@@ -2290,6 +2325,30 @@ describe('agendaTaskCreate', () => {
         [...document.body.querySelectorAll('button')].some(
           (b) => b.textContent.trim() === 'Priority: high',
         ),
+      ).toBe(true)
+    })
+    it('a pendiente saved from the sheet skips its own echo', async () => {
+      await mountAt('/agenda?view=week&date=2026-10-07')
+      await openTaskCard()
+      const title = document.body.querySelector('.ag-qc__title')
+      title.value = 'Enviar cotización'
+      title.dispatchEvent(new Event('input', { bubbles: true }))
+      buttonNamed('More options').click()
+      await flush()
+      await vi.waitFor(
+        () => expect(buttonNamed('Save pendiente')).toBeTruthy(),
+        {
+          timeout: 8000,
+        },
+      )
+      const saved = () =>
+        toast.success.mock.calls.filter(([words]) => words === 'Task saved')
+          .length
+      const before = saved()
+      buttonNamed('Save pendiente').click()
+      await vi.waitFor(() => expect(saved()).toBe(before + 1))
+      expect(
+        live.refetch({ names: ['TD-9'], full: false, reason: 'change' }),
       ).toBe(true)
     })
   })

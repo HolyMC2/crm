@@ -2411,7 +2411,7 @@ function taskStatus(event, action) {
       return false
     panelConstraints.value = [
       {
-        code: reason.kind === 'conflict' ? 'changed' : 'refused',
+        code: TASK_REFUSAL[reason.kind] || 'refused',
         message: reason.detail || reason.title,
         severity: 'block',
       },
@@ -2421,6 +2421,9 @@ function taskStatus(event, action) {
     ? actions.complete(row, { refused, said: __('Marked as done') })
     : actions.reopen(row, { refused })
 }
+// A pendiente's refusal in its panel: someone saved it first (reload), no
+// access (the reason alone: reloading cannot grant it), or another refusal.
+const TASK_REFUSAL = { conflict: 'changed', permission: 'forbidden' }
 // The swatch is picked at the tap.
 function recolor(event, hex) {
   if (!event || event.kind === 'task' || event.source !== 'Event') return
@@ -2843,6 +2846,7 @@ function quickMore(payload) {
 // A pendiente saved from the full sheet: drawn at the tap on the page's queue
 // (none when it went to a coworker), and its native record is one tap away.
 function afterTaskSheet(row) {
+  made(row?.name)
   taskSheet.value = null
   toast.success(__('Task saved'), {
     action: {
