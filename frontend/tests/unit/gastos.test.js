@@ -701,6 +701,11 @@ describe('gastosEmpleados', () => {
         scope: 'mine',
       })
       expect(await nextClaim(api, '/gastos?segment=por-pagar', 'X')).toBeNull()
+      // «Míos» waits on no step of the reader's: nothing is read for it.
+      expect(
+        await nextClaim(api, '/gastos?segment=empleados&chip=mios', 'X'),
+      ).toBeNull()
+      expect(api).toHaveBeenCalledTimes(1)
     })
 
     it('Pendientes opens bills and expenses in Gastos and comes back', () => {

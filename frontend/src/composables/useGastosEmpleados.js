@@ -218,6 +218,8 @@ export async function nextClaim(api, listPath, current) {
   const url = new URL(listPath, 'https://muelle.invalid')
   const params = Object.fromEntries(url.searchParams)
   if (params.segment !== 'empleados') return null
+  // A list with no claims waiting on a step (Míos, advances) has no next one.
+  if (params.chip && !WORK_STATES[params.chip]) return null
   try {
     const page = await api('queue', {
       chip: params.chip || '',
