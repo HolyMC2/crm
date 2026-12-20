@@ -2407,7 +2407,8 @@ describe('productoRecord', () => {
     })
 
     it('an answer lost for good: the record says what Doco kept, and «Check result» asks with the same request', async () => {
-      const calls = serveAll({ change_price: OFFLINE })
+      const replies = { change_price: OFFLINE }
+      const calls = serveAll(replies)
       await mountAt('/productos/ABIBMEX000130')
       const reads = recordReads(calls)
       await typePrice('140')
@@ -2430,6 +2431,8 @@ describe('productoRecord', () => {
         'We do not know if it was saved',
       )
       expect(dialog().querySelector('input[type="number"]').value).toBe('140')
+      // Doco answers this time: no resend outlives the test.
+      replies.change_price = refused('ValidationError', 'Ya cambió.')
       button('Check result').click()
       await flush()
       const again = calls.filter(([method]) => method === 'change_price')
@@ -2710,7 +2713,8 @@ describe('productoRecord', () => {
     })
 
     it('a merma whose answer is lost goes again as the same request; lost for good, the sheet comes back over the record as Doco has it, and sending again keeps the request', async () => {
-      const calls = serveAll({ register: OFFLINE })
+      const replies = { register: OFFLINE }
+      const calls = serveAll(replies)
       await mountAt('/productos/ABIBMEX000130')
       const reads = recordReads(calls)
       vi.useFakeTimers()
@@ -2733,6 +2737,8 @@ describe('productoRecord', () => {
         document.querySelector('[data-merma-error]').textContent,
       ).toContain('We do not know if it was saved')
       expect(document.querySelector('[data-merma-qty]').value).toBe('2')
+      // Doco answers this time: no resend outlives the test.
+      replies.register = refused('ValidationError', 'Ya se registró.')
       document.querySelector('[data-merma-guardar]').click()
       await flush()
       const again = calls.filter(([method]) => method === 'register')
@@ -2766,7 +2772,8 @@ describe('productoRecord', () => {
     it('a merma lost while the sheet is open again says so, and the same merma sent from that sheet goes as the same request', async () => {
       const { toast } = await import('frappe-ui')
       toast.error.mockClear()
-      const calls = serveAll({ register: OFFLINE })
+      const replies = { register: OFFLINE }
+      const calls = serveAll(replies)
       await mountAt('/productos/ABIBMEX000130')
       vi.useFakeTimers()
       try {
@@ -2788,6 +2795,8 @@ describe('productoRecord', () => {
       expect(sent).toHaveLength(3)
       document.querySelector('[data-merma-mas]').click()
       await nextTick()
+      // Doco answers this time: no resend outlives the test.
+      replies.register = refused('ValidationError', 'Ya se registró.')
       document.querySelector('[data-merma-guardar]').click()
       await flush()
       const again = calls.filter(([method]) => method === 'register')
