@@ -469,7 +469,11 @@ async function init() {
 // A refused send opens the dialog again as it was, with why.
 let reopening = false
 let gone = false
-onBeforeUnmount(() => (gone = true))
+onBeforeUnmount(() => {
+  gone = true
+  // a preview still waiting out its 200 ms reads nothing once the dialog is gone
+  clearTimeout(timer)
+})
 // the reason and its buttons in view on a short screen, where the dialog opens at its top
 const refusalLine = ref(null)
 watch(
