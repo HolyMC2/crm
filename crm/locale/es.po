@@ -63020,7 +63020,7 @@ msgstr "{0} no se guardó. {1}"
 #: frontend/src/components/gastos/ClaimsQueue.vue
 msgid "Expense saved: {0} {1}. Send it for approval when you have the photo."
 msgstr "Gasto guardado: {0} {1}. Envíalo a aprobar cuando tengas la foto."
-msgid "The discount goes from 0 to 100%."
+
 #: frontend/src/components/doco/inbox/QuoteEditor.vue
 msgid "El descuento va de 0 a 100 %."
 msgstr "El descuento va de 0 a 100 %."
