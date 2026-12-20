@@ -63107,3 +63107,7 @@ msgstr "No puedes registrar una llamada en este registro."
 #: crm/call_entry.py
 msgid "Call note"
 msgstr "Nota de llamada"
+
+#: crm/api/automatizaciones.py
+msgid "This document already moved to «{0}»."
+msgstr "Este documento ya pasó a «{0}»."

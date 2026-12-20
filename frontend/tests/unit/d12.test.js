@@ -135,10 +135,24 @@ vi.mock('frappe-ui', async (importOriginal) =>
         },
       }),
       automationWorkspace: () => ({ call: (...args) => state3.call(...args) }),
+      'd12-transiciones': () => ({
+        call: (url, args) => {
+          const method = url.split('.').pop()
+          bar.calls.push([method, args])
+          return bar.reply(method, args)
+        },
+        toast: {
+          success: (text) => bar.toasts.push(['success', text]),
+          error: (text) => bar.toasts.push(['error', text]),
+        },
+      }),
     },
     importOriginal,
   ),
 )
+
+// The record's workflow bar: the server's answers per call and the toasts.
+const bar = vi.hoisted(() => ({ calls: [], toasts: [], reply: null }))
 
 const calls2 = []
 // Correo's sheets in the browser: the server's answers, the toasts, the route
@@ -310,6 +324,24 @@ vi.mock('@/components/ui', async (importOriginal) =>
       automationWorkspace: async (importOriginal) => ({
         EmptyState: (await importOriginal()).EmptyState,
       }),
+      'd12-transiciones': async () => {
+        const { h } = await import('vue')
+        return {
+          BottomSheet: {
+            props: ['open', 'title'],
+            setup:
+              (props, { slots }) =>
+              () =>
+                props.open
+                  ? h('div', { role: 'dialog' }, [
+                      h('h2', props.title),
+                      slots.default?.(),
+                      slots.actions?.(),
+                    ])
+                  : null,
+          },
+        }
+      },
     },
     importOriginal,
   ),
@@ -693,6 +725,231 @@ describe('d12-automatizaciones', () => {
         'Otra vez',
       )
     })
+  })
+})
+
+// A record's workflow bar (TransicionesBar): a step answers at the tap. The
+// sheet closes on the next state, the write carries its request id and the
+// state it was shown in, and the server's answer is the new bar (no read
+// after it); a refusal puts the state back and says why.
+describe('d12-transiciones', async () => {
+  beforeAll(() => useStubs('d12-transiciones'))
+  const { default: TransicionesBar } = await import(
+    '@/components/automatizaciones/TransicionesBar.vue'
+  )
+  const PENDIENTE = {
+    flujo: 'Aprobación de requisiciones',
+    estado: 'Pendiente',
+    clave: 'Pending',
+    acciones: [
+      {
+        accion: 'Approve',
+        label: 'Aprobar',
+        siguiente: 'Aprobada',
+        a: 'Approved',
+        tono: 'filled',
+      },
+      {
+        accion: 'Reject',
+        label: 'Rechazar',
+        siguiente: 'Rechazada',
+        a: 'Rejected',
+        tono: 'danger',
+      },
+    ],
+    motivo: null,
+  }
+  const APROBADA = {
+    flujo: 'Aprobación de requisiciones',
+    estado: 'Aprobada',
+    clave: 'Approved',
+    acciones: [],
+    motivo: 'Lo decide: Gerencia de compras.',
+  }
+  const REGISTRO = {
+    workflow_state: { value: 'Approved', label: 'Aprobada' },
+    actions: { edit: { allowed: false } },
+  }
+  const refusal = (exc_type, message) =>
+    Object.assign(new Error(message), {
+      exc_type,
+      messages: [message],
+      status: 417,
+    })
+  const lost = () => Object.assign(new Error('Failed to fetch'), { status: 0 })
+
+  let app, root, events
+  afterEach(() => {
+    app?.unmount()
+    root?.remove()
+    bar.calls.length = 0
+    bar.toasts.length = 0
+    vi.useRealTimers()
+  })
+  const flush = async () => {
+    for (let i = 0; i < 6; i++) {
+      await Promise.resolve()
+      await nextTick()
+    }
+  }
+  async function mount(reply) {
+    events = []
+    bar.reply = reply
+    root = document.createElement('div')
+    document.body.appendChild(root)
+    const record = { doctype: 'Material Request', name: 'MAT-MR-1' }
+    app = createApp(TransicionesBar, {
+      ...record,
+      title: 'Pantallas',
+      onPaso: (value) => events.push(['paso', value]),
+      onDone: (value) => events.push(['done', value]),
+      onRefused: (value) => events.push(['refused', value]),
+    })
+    app.mount(root)
+    await flush()
+  }
+  const sent = (method) => bar.calls.filter(([m]) => m === method)
+  const estado = () => root.querySelector('[data-transiciones] p')?.textContent
+  const sheet = () => root.querySelector('[role="dialog"]')
+  async function confirmar(accion = 'Approve') {
+    root.querySelector(`[data-transicion="${accion}"]`).click()
+    await nextTick()
+    sheet().querySelector('[data-testid="documentos-confirm"]').click()
+    await nextTick()
+  }
+
+  it('shows the next state at the tap and reads nothing after the answer', async () => {
+    let answer
+    await mount((method) =>
+      method === 'transiciones'
+        ? Promise.resolve(PENDIENTE)
+        : new Promise((resolve) => (answer = resolve)),
+    )
+    await confirmar()
+    expect(sheet()).toBeNull()
+    expect(estado()).toContain('Aprobada')
+    expect(
+      [...root.querySelectorAll('[data-transicion]')].every((b) => b.disabled),
+    ).toBe(true)
+    expect(events).toEqual([['paso', { value: 'Approved', label: 'Aprobada' }]])
+    const [[, args]] = sent('aplicar_transicion')
+    expect(args).toMatchObject({
+      doctype: 'Material Request',
+      name: 'MAT-MR-1',
+      accion: 'Approve',
+      desde: 'Pending',
+    })
+    expect(args.request_id).toBeTruthy()
+
+    answer({
+      estado: 'Aprobada',
+      mensaje: 'Listo: quedó en «Aprobada».',
+      barra: APROBADA,
+      registro: REGISTRO,
+    })
+    await flush()
+    expect(root.textContent).toContain('Lo decide: Gerencia de compras.')
+    expect(root.querySelector('[data-transicion]')).toBeNull()
+    expect(events.at(-1)).toEqual([
+      'done',
+      { accion: 'Approve', estado: 'Aprobada', registro: REGISTRO },
+    ])
+    expect(sent('transiciones')).toHaveLength(1)
+    expect(bar.toasts).toEqual([['success', 'Listo: quedó en «Aprobada».']])
+  })
+
+  it('a refusal puts the state back and reopens the sheet with the server’s sentence', async () => {
+    const said = 'Ya no puedes hacer «Aprobar» en este documento.'
+    await mount((method) =>
+      method === 'transiciones'
+        ? Promise.resolve(PENDIENTE)
+        : Promise.reject(refusal('ValidationError', said)),
+    )
+    await confirmar()
+    expect(sheet()).toBeNull()
+    await flush()
+    expect(estado()).toContain('Pendiente')
+    expect(sheet().textContent).toContain(said)
+    expect(root.querySelector('[data-transicion="Approve"]').disabled).toBe(
+      false,
+    )
+    expect(events.at(-1)).toEqual(['refused', { moved: false }])
+    expect(sent('aplicar_transicion')).toHaveLength(1)
+  })
+
+  it('a state that moved under the step is read again, never put back', async () => {
+    const said = 'Este documento ya pasó a «Aprobada».'
+    let reads = 0
+    await mount((method) => {
+      if (method === 'aplicar_transicion')
+        return Promise.reject(refusal('TimestampMismatchError', said))
+      return Promise.resolve(reads++ ? APROBADA : PENDIENTE)
+    })
+    await confirmar()
+    await flush()
+    expect(sheet()).toBeNull()
+    expect(estado()).toContain('Aprobada')
+    expect(root.textContent).toContain('Lo decide: Gerencia de compras.')
+    expect(bar.toasts).toEqual([['error', said]])
+    expect(events.at(-1)).toEqual(['refused', { moved: true }])
+  })
+
+  it('a lost answer goes again with the same request and the state it was shown in', async () => {
+    vi.useFakeTimers()
+    let tries = 0
+    await mount((method) => {
+      if (method === 'transiciones') return Promise.resolve(PENDIENTE)
+      return tries++
+        ? Promise.resolve({ estado: 'Aprobada', barra: APROBADA })
+        : Promise.reject(lost())
+    })
+    await confirmar()
+    await flush()
+    expect(sent('aplicar_transicion')).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(1500)
+    await flush()
+    const [[, first], [, again]] = sent('aplicar_transicion')
+    expect(again).toEqual(first)
+    expect(estado()).toContain('Aprobada')
+    expect(events.at(-1)[0]).toBe('done')
+  })
+
+  it('answers lost to the end: the bar read again says the step landed', async () => {
+    vi.useFakeTimers()
+    let reads = 0
+    await mount((method) => {
+      if (method === 'aplicar_transicion') return Promise.reject(lost())
+      return Promise.resolve(reads++ ? APROBADA : PENDIENTE)
+    })
+    await confirmar()
+    await vi.advanceTimersByTimeAsync(1500 + 4000)
+    await flush()
+    expect(sent('aplicar_transicion')).toHaveLength(3)
+    expect(sheet()).toBeNull()
+    expect(estado()).toContain('Aprobada')
+    expect(events.at(-1)).toEqual([
+      'done',
+      { accion: 'Approve', estado: 'Aprobada', registro: null },
+    ])
+  })
+
+  it('answers lost to the end and nothing landed: the sheet says so and the next try keeps the request', async () => {
+    vi.useFakeTimers()
+    await mount((method) =>
+      method === 'transiciones'
+        ? Promise.resolve(PENDIENTE)
+        : Promise.reject(lost()),
+    )
+    await confirmar()
+    await vi.advanceTimersByTimeAsync(1500 + 4000)
+    await flush()
+    expect(estado()).toContain('Pendiente')
+    expect(sheet().textContent).toContain('Revisa tu conexión')
+    expect(events.at(-1)).toEqual(['refused', { moved: false }])
+    const first = sent('aplicar_transicion')[0][1].request_id
+    sheet().querySelector('[data-testid="documentos-confirm"]').click()
+    await flush()
+    expect(sent('aplicar_transicion').at(-1)[1].request_id).toBe(first)
   })
 })
 

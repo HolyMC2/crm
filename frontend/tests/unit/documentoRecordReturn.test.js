@@ -4,13 +4,16 @@
 // (return_to/return_label) and the capture it came from (`captura`). There
 // the arrow says «Volver a Gastos» and goes there, on a phone and in the
 // desktop split alike; a Workflow step taken on a captured draft keeps the
-// record open. Without return_to the arrow is the list's, as before.
+// record open. Without return_to the arrow is the list's, as before. A step
+// shows on the chip at the tap and the server's answer patches the record.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { createPinia } from 'pinia'
 
 const api = vi.hoisted(() => ({ docApi: vi.fn(), capturaApi: vi.fn() }))
+// What the stub bar's step answers (the server's `registro`, or none).
+const step = vi.hoisted(() => ({ answer: undefined }))
 vi.mock('@/documentos/api', async (importOriginal) => ({
   ...(await importOriginal()),
   docApi: (...args) => api.docApi(...args),
@@ -31,18 +34,23 @@ vi.mock('@/documentos/profiles', () => ({
     }),
   }),
 }))
-// A Workflow's steps: one button that reports a step done, as the real bar does.
+// A Workflow's steps: buttons that report what the real bar does (the state at
+// the tap, the server's answer, a refusal).
 vi.mock('@/components/automatizaciones/TransicionesBar.vue', () => ({
   __esModule: true,
   default: defineComponent({
-    emits: ['done'],
+    emits: ['paso', 'done', 'refused'],
     setup(_props, { emit }) {
+      const button = (testid, onClick) =>
+        h('button', { 'data-testid': testid, onClick }, testid)
       return () =>
-        h(
-          'button',
-          { 'data-testid': 'workflow-step', onClick: () => emit('done') },
-          'Aprobar',
-        )
+        h('div', [
+          button('workflow-tap', () =>
+            emit('paso', { value: 'Approved', label: 'Aprobada' }),
+          ),
+          button('workflow-step', () => emit('done', step.answer)),
+          button('workflow-refused', () => emit('refused', { moved: false })),
+        ])
     },
   }),
 }))
@@ -65,6 +73,7 @@ afterEach(() => {
   root?.remove()
   api.docApi.mockReset()
   api.capturaApi.mockReset()
+  step.answer = undefined
   vi.restoreAllMocks()
 })
 
@@ -177,6 +186,57 @@ describe('a captured draft opened on its Documentos record', () => {
       segment: 'approve',
       done: `Payment Entry:${PAGO}`,
     })
+  })
+})
+
+describe('a Workflow step on the record', () => {
+  const PENDING = {
+    ...RECORD,
+    workflow: true,
+    workflow_state: { value: 'Pending', label: 'Pendiente' },
+    actions: { edit: { allowed: true } },
+  }
+  const chip = () =>
+    root.querySelector('[data-testid="documentos-workflow-state"]').textContent
+  const reads = () =>
+    api.docApi.mock.calls.filter(([m]) => m === 'record').length
+
+  it('shows the next state at the tap and patches the record from the answer, reading nothing', async () => {
+    await mount(`/documentos/pagos/${PAGO}`, { record: PENDING })
+    const tap = await waitFor('[data-testid="workflow-tap"]')
+    const loads = reads()
+    tap.click()
+    await nextTick()
+    expect(chip()).toContain('Aprobada')
+    expect(root.querySelector('[data-testid="documentos-edit"]').disabled).toBe(
+      true,
+    )
+    step.answer = {
+      accion: 'Approve',
+      estado: 'Aprobada',
+      registro: {
+        workflow_state: { value: 'Approved', label: 'Aprobada' },
+        actions: { edit: { allowed: false } },
+      },
+    }
+    root.querySelector('[data-testid="workflow-step"]').click()
+    await flush()
+    expect(chip()).toContain('Aprobada')
+    expect(root.querySelector('[data-testid="documentos-edit"]')).toBeNull()
+    expect(reads()).toBe(loads)
+  })
+
+  it('a refused step puts the chip back and frees the record’s steps', async () => {
+    await mount(`/documentos/pagos/${PAGO}`, { record: PENDING })
+    const tap = await waitFor('[data-testid="workflow-tap"]')
+    tap.click()
+    await nextTick()
+    root.querySelector('[data-testid="workflow-refused"]').click()
+    await nextTick()
+    expect(chip()).toContain('Pendiente')
+    expect(root.querySelector('[data-testid="documentos-edit"]').disabled).toBe(
+      false,
+    )
   })
 })
 

@@ -1542,7 +1542,13 @@ def _acciones(transitions):
 			continue
 		seen.add(t.action)
 		out.append(
-			{"accion": t.action, "label": _(t.action), "siguiente": _(t.next_state), "tono": tono(t.action)}
+			{
+				"accion": t.action,
+				"label": _(t.action),
+				"siguiente": _(t.next_state),
+				"a": t.next_state,
+				"tono": tono(t.action),
+			}
 		)
 	if out and not any(a["tono"] == "filled" for a in out):
 		out[0]["tono"] = "filled"
@@ -1788,13 +1794,14 @@ def _huella(doc, state, mine):
 
 
 def flujo_act(ref, option, changes, note, request_id):
-	"""The deck's tap on a workflow card: the action behind the option, through `aplicar_transicion` as the caller (Frappe's own transition and self-approval rules)."""
+	"""The deck's tap on a workflow card: the action behind the option, through `_aplicar` as the caller (Frappe's own transition and self-approval rules)."""
 	doc = frappe.get_doc(ref.doctype, ref.name)
 	doc.check_permission("read")
 	workflow = _workflow(doc.doctype)
 	if not workflow or doc.doctype in PROPIOS:
 		frappe.throw(_("Este documento no pasa por aprobación."))
-	if getattr(ref, "pid", None) != _estado_id(doc.get(workflow.workflow_state_field)):
+	state = doc.get(workflow.workflow_state_field)
+	if getattr(ref, "pid", None) != _estado_id(state):
 		# the card was shown in another state: its options were that state's
 		frappe.throw(_("This document changed state; open the card again."))
 	opcion = next(
@@ -1802,13 +1809,27 @@ def flujo_act(ref, option, changes, note, request_id):
 	)
 	if not opcion:
 		frappe.throw(_("You can no longer do that on this document."))
-	hecho = aplicar_transicion(doc.doctype, doc.name, opcion.action)
-	return {"receipt": hecho["mensaje"]}
+	doc, workflow = _aplicar(doc.doctype, doc.name, opcion.action, desde=cstr(state))
+	return {"receipt": _listo(doc.get(workflow.workflow_state_field))}
 
 
 flujo_aprobaciones.label = "Documentos por aprobar"
 flujo_aprobaciones.key = "flujos"
 flujo_aprobaciones.act = flujo_act
+
+
+def _barra(doc, workflow):
+	"""The record's workflow bar: the state in words and as stored (`clave`), the caller's actions («Aprobar» first) and who decides when they have none."""
+	state = doc.get(workflow.workflow_state_field)
+	bar = {"flujo": workflow.name, "estado": _(state) if state else None, "clave": state or None}
+	if doc.doctype in PROPIOS:
+		return {**bar, "acciones": [], "motivo": _("Esto se decide en {0}.").format(PROPIOS[doc.doctype])}
+	mine = _mis_transiciones(doc, workflow)
+	reason = None
+	if not mine and state:
+		who = _decide_quien(workflow, state)
+		reason = _("Lo decide: {0}.").format(who) if who else None
+	return {**bar, "acciones": _acciones(mine), "motivo": reason}
 
 
 @frappe.whitelist()
@@ -1820,51 +1841,92 @@ def transiciones(doctype: str, name: str) -> dict:
 	doc.check_permission("read")
 	workflow = _workflow(doctype)
 	if not workflow:
-		return {"flujo": None, "estado": None, "acciones": [], "motivo": None}
-	state = doc.get(workflow.workflow_state_field)
-	if doctype in PROPIOS:
-		return {
-			"flujo": workflow.name,
-			"estado": _(state) if state else None,
-			"acciones": [],
-			"motivo": _("Esto se decide en {0}.").format(PROPIOS[doctype]),
-		}
-	mine = _mis_transiciones(doc, workflow)
-	reason = None
-	if not mine and state:
-		who = _decide_quien(workflow, state)
-		reason = _("Lo decide: {0}.").format(who) if who else None
-	return {
-		"flujo": workflow.name,
-		"estado": _(state) if state else None,
-		"acciones": _acciones(mine),
-		"motivo": reason,
-	}
+		return {"flujo": None, "estado": None, "clave": None, "acciones": [], "motivo": None}
+	return _barra(doc, workflow)
 
 
-@frappe.whitelist(methods=["POST"])
-def aplicar_transicion(doctype: str, name: str, accion: str) -> dict:
-	"""Apply one workflow action as the caller (Frappe's `apply_workflow`)."""
+def _listo(state):
+	return _("Listo: quedó en «{0}».").format(_(state)) if state else _("Listo.")
+
+
+def _aplicar(doctype, name, accion, desde=None):
+	"""One workflow step as the caller on the locked row: refused when the state is no longer `desde` (nothing advances twice) or the action is not the caller's; the document as the step left it."""
 	from frappe.model.workflow import apply_workflow
 
 	if not _exists(doctype):
 		frappe.throw(_("Ese tipo de documento no existe."))
 	if doctype in PROPIOS:
 		frappe.throw(_("Esto se decide en {0}.").format(PROPIOS[doctype]), frappe.PermissionError)
-	doc = frappe.get_doc(doctype, name)
+	doc = frappe.get_doc(doctype, name, for_update=True)
 	doc.check_permission("read")
 	workflow = _workflow(doctype)
 	if not workflow:
 		frappe.throw(_("Este documento no pasa por aprobación."))
+	state = cstr(doc.get(workflow.workflow_state_field))
+	if desde is not None and state != cstr(desde):
+		frappe.throw(
+			_("This document already moved to «{0}».").format(_(state)), frappe.TimestampMismatchError
+		)
 	if accion not in {t.action for t in _mis_transiciones(doc, workflow)}:
 		frappe.throw(_("Ya no puedes hacer «{0}» en este documento.").format(_(cstr(accion))))
 	apply_workflow(doc, accion)
-	doc = frappe.get_doc(doctype, name)
-	state = doc.get(workflow.workflow_state_field)
+	return frappe.get_doc(doctype, name), workflow
+
+
+def _registro(doc):
+	"""What a step changes on the record page: `crm.api.documentos.record` without its lines, totals and connections."""
+	from crm.api import documentos as docs
+
+	doc.apply_fieldlevel_read_permissions()
+	display = docs._display(doc.meta)
 	return {
-		"estado": _(state) if state else None,
-		"mensaje": _("Listo: quedó en «{0}».").format(_(state)) if state else _("Listo."),
+		"header": docs._header(doc, display),
+		"fields": docs._data_fields(doc, skip=docs._header_fields(display)),
+		"actions": docs._actions(doc),
+		"workflow_state": docs._workflow_state(doc),
+		"activity": docs._timeline(doc),
+		"modified": cstr(doc.modified),
+		"doc": doc.as_dict(no_default_fields=False, convert_dates_to_str=True),
 	}
+
+
+PASO_SEG = 3600
+
+
+def _clave_paso(doctype, name, accion, request_id):
+	import hashlib
+
+	if not request_id:
+		return None
+	blob = json.dumps([doctype, name, accion, cstr(request_id)[:80]])
+	return "crm:transicion:" + hashlib.sha256(blob.encode()).hexdigest()[:32]
+
+
+@frappe.whitelist(methods=["POST"])
+def aplicar_transicion(
+	doctype: str, name: str, accion: str, desde: str | None = None, request_id: str | None = None
+) -> dict:
+	"""Apply one workflow action as the caller: the same `request_id` gets its first answer again, a state no longer `desde` is refused, and the answer carries the new bar and what the step changed on the record."""
+	key = _clave_paso(doctype, name, accion, request_id)
+	if key:
+		answered = frappe.cache.get_value(key, user=frappe.session.user)
+		if answered:
+			return answered
+	doc, workflow = _aplicar(doctype, name, accion, desde)
+	state = doc.get(workflow.workflow_state_field)
+	answer = {
+		"estado": _(state) if state else None,
+		"mensaje": _listo(state),
+		"barra": _barra(doc, workflow),
+		"registro": _registro(doc),
+	}
+	if key:
+		user = frappe.session.user
+		# kept once the step is committed: a step rolled back answers nothing again
+		frappe.db.after_commit.add(
+			lambda: frappe.cache.set_value(key, answer, user=user, expires_in_sec=PASO_SEG)
+		)
+	return answer
 
 
 DOCSTATUS = {"borrador": "0", "confirmado": "1", "cancelado": "2"}

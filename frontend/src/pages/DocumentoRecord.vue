@@ -128,7 +128,7 @@
                 v-if="step"
                 type="button"
                 :class="BTN.filled"
-                :disabled="busy"
+                :disabled="busy || !!stepping"
                 data-testid="documentos-next-step"
                 @click="runStep(step)"
               >
@@ -144,7 +144,7 @@
                 :key="alt.label"
                 type="button"
                 :class="BTN.tonal"
-                :disabled="busy"
+                :disabled="busy || !!stepping"
                 data-testid="documentos-alt-step"
                 @click="runStep(alt)"
               >
@@ -159,6 +159,7 @@
                 v-if="canEdit"
                 type="button"
                 :class="BTN.tonal"
+                :disabled="!!stepping"
                 data-testid="documentos-edit"
                 @click="editOpen = true"
               >
@@ -173,7 +174,9 @@
               :name="name"
               :title="view?.title || ''"
               class="pt-2"
+              @paso="onWorkflowStep"
               @done="onWorkflowDone"
+              @refused="onWorkflowRefused"
             />
           </section>
           <component
@@ -734,7 +737,7 @@ const sheetTools = computed(() =>
   tools.value.filter((t) => !FOLLOW_UP.includes(t.key)),
 )
 function onBolt({ key }) {
-  if (copy.value) return
+  if (copy.value || stepping.value) return
   if (key === 'editar') editOpen.value = true
   else if (key.startsWith('paso:')) {
     const s = [step.value, ...altSteps.value].filter(Boolean)[
@@ -795,7 +798,7 @@ function ask(kind) {
 }
 
 async function runStep(s) {
-  if (copy.value) return
+  if (copy.value || stepping.value) return
   if (s.submit) return ask('submit')
   if (s.make) {
     const target = makeTarget(doctype.value, s.make)
@@ -828,15 +831,35 @@ async function saved(message) {
   await load()
 }
 
-// A Workflow step done: back to «Por aprobar» when the worker came from it. A
-// draft opened from its capture (`captura`) stays here: the page the capture
-// started on does not list it.
-async function onWorkflowDone() {
-  if (route.query.captura) return saved()
-  const { completeTo, goTo } = await import('@/composables/useAprobaciones')
-  const back = completeTo(route.query.return_to, doctype.value, name.value)
-  if (back) return goTo(router, back)
-  await saved()
+// A Workflow step shows at the tap: the chip takes the next state and the
+// record's own steps wait for the server, whose answer carries what the step
+// changed (no read of the record after it). A refusal puts the chip back; a
+// record that moved under the step is read again.
+const stepping = ref(null)
+function onWorkflowStep(next) {
+  if (!record.value) return
+  stepping.value = { before: record.value.workflow_state || null }
+  if (next) record.value = { ...record.value, workflow_state: next }
+}
+function onWorkflowRefused({ moved } = {}) {
+  const before = stepping.value?.before
+  stepping.value = null
+  if (moved) return saved()
+  if (record.value) record.value = { ...record.value, workflow_state: before }
+}
+// Then back to «Por aprobar» when the worker came from it. A draft opened from
+// its capture (`captura`) stays here: the page the capture started on does not
+// list it.
+async function onWorkflowDone(answer) {
+  stepping.value = null
+  const registro = answer?.registro
+  if (registro && record.value) record.value = { ...record.value, ...registro }
+  if (!route.query.captura) {
+    const { completeTo, goTo } = await import('@/composables/useAprobaciones')
+    const back = completeTo(route.query.return_to, doctype.value, name.value)
+    if (back) return goTo(router, back)
+  }
+  if (!registro) await saved()
 }
 
 function setActivity(activity) {
@@ -884,7 +907,7 @@ function onShared(result) {
 }
 
 async function onTool(key) {
-  if (copy.value) return
+  if (copy.value || stepping.value) return
   const nuevo = (query) => {
     const to = documentRoute(doctype.value, 'nuevo', { hint: record.value.doc })
     router.push({
@@ -1029,7 +1052,7 @@ useFormKeys({
   // Esc over a sheet closes the sheet only, never the record under it (the
   // sheet's own Esc runs too; its dialog is still in the DOM at this point).
   when: {
-    edit: () => canEdit.value && !copy.value && !overSheet(),
+    edit: () => canEdit.value && !copy.value && !stepping.value && !overSheet(),
     close: () => !overSheet(),
   },
 })
@@ -1109,6 +1132,7 @@ watch(
   () => [doctype.value, name.value],
   () => {
     record.value = null
+    stepping.value = null
     load()
   },
   { immediate: true },

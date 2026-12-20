@@ -294,6 +294,66 @@ class TestAutomatizaciones(IntegrationTestCase):
 		frappe.delete_doc("Workflow", name, force=True, ignore_missing=True)
 		frappe.db.commit()
 
+	def _flujo_de_notas(self, datos):
+		values, states, actions = auto.aprobacion_valores(datos)
+		for state in states:
+			frappe.get_doc({"doctype": "Workflow State", "workflow_state_name": state}).insert()
+		for action in actions:
+			frappe.get_doc({"doctype": "Workflow Action Master", "workflow_action_name": action}).insert()
+		flujo = frappe.new_doc("Workflow")
+		flujo.update(values)
+		# the workflow adds its state field to Note (a schema change commits): take it all back after
+		flujo.insert()
+		self.addCleanup(self._sin_flujo, flujo.name)
+		return flujo
+
+	def test_a_step_on_the_record_answers_its_bar_and_never_advances_twice(self):
+		pasos = [("D12 Pendiente", "D12 Revisada"), ("D12 Revisada", "D12 Aprobada")]
+		flujo = self._flujo_de_notas(
+			{
+				"doctype": "Note",
+				"nombre": "D12 notas en dos pasos",
+				"estados": [
+					{"nombre": n, "documento": "borrador", "edita": "System Manager"}
+					for n in ("D12 Pendiente", "D12 Revisada", "D12 Aprobada")
+				],
+				# «Aprobar» twice in a row: a retried step must not take the second one
+				"transiciones": [
+					{"de": de, "accion": "D12 Aprobar", "a": a, "rol": "System Manager"} for de, a in pasos
+				],
+			}
+		)
+		note = frappe.get_doc({"doctype": "Note", "title": "D12 nota en dos pasos"}).insert()
+		self.addCleanup(frappe.delete_doc, "Note", note.name, force=True, ignore_missing=True)
+		field = flujo.workflow_state_field
+		bar = auto.transiciones("Note", note.name)
+		self.assertEqual(bar["clave"], "D12 Pendiente")
+		self.assertEqual([(a["accion"], a["a"]) for a in bar["acciones"]], [("D12 Aprobar", "D12 Revisada")])
+
+		request_id = "d12-paso-" + frappe.generate_hash(length=10)
+		step = ("Note", note.name, "D12 Aprobar")
+		answer = auto.aplicar_transicion(*step, desde="D12 Pendiente", request_id=request_id)
+		# the new bar and what the step changed, so the page reads neither again
+		self.assertEqual(answer["barra"]["clave"], "D12 Revisada")
+		self.assertEqual([a["a"] for a in answer["barra"]["acciones"]], ["D12 Aprobada"])
+		self.assertEqual(answer["registro"]["workflow_state"]["value"], "D12 Revisada")
+		self.assertEqual(answer["registro"]["doc"][field], "D12 Revisada")
+		self.assertEqual(answer["registro"]["doc"]["docstatus"], 0)
+		self.assertTrue(answer["registro"]["actions"]["edit"]["allowed"])
+		frappe.db.after_commit.run()  # the answer is kept once the step commits
+
+		# a lost answer's resend gets the first answer, and the note stays one step on
+		again = auto.aplicar_transicion(*step, desde="D12 Pendiente", request_id=request_id)
+		self.assertEqual(again["barra"]["clave"], "D12 Revisada")
+		self.assertEqual(frappe.db.get_value("Note", note.name, field), "D12 Revisada")
+		# a tap shown in the old state is refused, though «Aprobar» is offered from here too
+		with self.assertRaises(frappe.TimestampMismatchError):
+			auto.aplicar_transicion(*step, desde="D12 Pendiente", request_id=request_id + "-2")
+		self.assertEqual(frappe.db.get_value("Note", note.name, field), "D12 Revisada")
+		answer = auto.aplicar_transicion(*step, desde="D12 Revisada", request_id=request_id + "-3")
+		self.assertEqual(answer["barra"]["clave"], "D12 Aprobada")
+		self.assertEqual(answer["barra"]["acciones"], [])
+
 	def test_a_workflow_waiting_on_me_is_a_card_the_deck_decides(self):
 		datos = {
 			"doctype": "Note",
@@ -318,16 +378,7 @@ class TestAutomatizaciones(IntegrationTestCase):
 				},
 			],
 		}
-		values, states, actions = auto.aprobacion_valores(datos)
-		for state in states:
-			frappe.get_doc({"doctype": "Workflow State", "workflow_state_name": state}).insert()
-		for action in actions:
-			frappe.get_doc({"doctype": "Workflow Action Master", "workflow_action_name": action}).insert()
-		flujo = frappe.new_doc("Workflow")
-		flujo.update(values)
-		# the workflow adds its state field to Note (a schema change commits): take it all back after
-		flujo.insert()
-		self.addCleanup(self._sin_flujo, flujo.name)
+		flujo = self._flujo_de_notas(datos)
 		note = frappe.get_doc({"doctype": "Note", "title": "D12 nota por decidir"}).insert()
 		self.addCleanup(frappe.delete_doc, "Note", note.name, force=True, ignore_missing=True)
 		state = note.get(flujo.workflow_state_field)
