@@ -1,5 +1,8 @@
+import { reactive, toRaw } from 'vue'
 import { errorText } from '@/utils/errorText'
 import { comprasApi, money, outcomeUnknown, requestId } from './useCompras'
+import { resendLost } from './useGastos'
+import { useTapWrites } from './useTapWrites'
 import { errorKind } from '@/utils/contactos'
 import { safeReturn } from '@/vendor/muelle-shell/contracts'
 
@@ -200,7 +203,16 @@ export function claimBack(query) {
   }
 }
 
-/** After a decision or a payment: the next claim of the same list still waiting, else null. */
+// Expenses decided or paid in full in this tab: «Siguiente» never opens one
+// again, even while the list still holds it.
+const doneHere = new Set()
+/** This expense left its list here (a decision, a full reimbursement), or came back (refused). */
+export function markDone(name, done = true) {
+  if (done) doneHere.add(name)
+  else doneHere.delete(name)
+}
+
+/** The next claim of the same list still waiting, else null; read when a claim opens, so «Siguiente» is ready at the tap. */
 export async function nextClaim(api, listPath, current) {
   if (!listPath) return null
   const url = new URL(listPath, 'https://muelle.invalid')
@@ -218,7 +230,10 @@ export async function nextClaim(api, listPath, current) {
     const waiting = WORK_STATES[page.chip] || []
     const row = page.rows.find(
       (r) =>
-        r.name !== current && r.doctype === CLAIM && waiting.includes(r.state),
+        r.name !== current &&
+        !doneHere.has(r.name) &&
+        r.doctype === CLAIM &&
+        waiting.includes(r.state),
     )
     return row?.name || null
   } catch {
@@ -336,8 +351,8 @@ export function sameDecision(data) {
     (pending?.sanctioned != null) === (data?.sanctioned != null)
 }
 
-/** One call per operation until the server answers. */
-export async function runOnce(api, method, key, data, { same } = {}) {
+/** The operation one tap sends, built once: the one still unconfirmed under `key` (its request id and payload), else a new one, stored before it is sent. Throws `pendingOther` when an unconfirmed one is of another kind (`same`). */
+export function claimOperation(key, data, { same } = {}) {
   const pending = pendingOperation(key)
   if (pending && same && !same(pending.data))
     throw Object.assign(
@@ -348,6 +363,11 @@ export async function runOnce(api, method, key, data, { same } = {}) {
     )
   const operation = pending || { request_id: requestId(), data }
   remember(key, operation)
+  return operation
+}
+
+/** Sends `operation` (every resend carries its request id); forgotten once the server answered, kept while the answer is unknown. */
+export async function sendOperation(api, method, key, operation) {
   try {
     const result = await api(method, {
       request_id: operation.request_id,
@@ -359,6 +379,117 @@ export async function runOnce(api, method, key, data, { same } = {}) {
     if (!outcomeUnknown(error)) forgetOperation(key)
     throw error
   }
+}
+
+/** One call per operation until the server answers. */
+export async function runOnce(api, method, key, data, options) {
+  return sendOperation(api, method, key, claimOperation(key, data, options))
+}
+
+// Every write on an employee's expense answers at the tap: the screen shows
+// what was asked, and the write queues here, one at a time in the order
+// tapped. The queue outlives the page, so «Siguiente» never waits for it.
+const claimWrites = useTapWrites()
+/** What each expense is saving in this tab: its name ('' for a new one) → { kind: decide | reimburse | send | save, … }. */
+export const claimSaving = reactive(new Map())
+
+/** A write asked until it answers: a lost answer is asked again with the same request id (`resend: false` for one the server cannot replay); `{ status: done, result }` or `{ status: refused | unknown, error, problem }` in the expense's words. A `{ ok: false }` result is the server's own refusal. */
+export async function askClaims(send, options) {
+  const answer = await resendLost(send, options)
+  return answer.status === 'done'
+    ? answer
+    : { ...answer, problem: claimProblem(answer.error) }
+}
+
+/** Queue one write of expense `name`, shown as `shown` while it saves; `task` resolves to askClaims' answer. */
+export function queueClaimWrite(name, shown, task) {
+  claimSaving.set(name, shown)
+  return claimWrites.run(
+    async () => {
+      try {
+        return await task()
+      } finally {
+        if (toRaw(claimSaving.get(name)) === shown) claimSaving.delete(name)
+      }
+    },
+    { settle: false },
+  )
+}
+
+/** «Pagando…»-style word an expense reads while one of its writes saves. */
+export function savingLabel(shown) {
+  if (!shown) return ''
+  if (shown.kind === 'reimburse') return tr('Reimbursing…')
+  if (shown.kind === 'send') return tr('Sending…')
+  return tr('Saving…')
+}
+
+/** The decision as the done card says it at the tap, before the server answers. */
+export function decidingLine(data) {
+  if (data?.decision === 'reject') return tr('Rejected · saving')
+  if (data?.decision === 'return')
+    return tr('Returned for a correction · saving')
+  return tr('Approved · saving')
+}
+
+// What a refused or unanswered send of the claim sheet kept (the typed form
+// with its photo, and how far the chain got): the sheet opens on it again.
+const keptClaims = new Map()
+/** Keep what the claim sheet opened for `key` ('' a new expense) had typed, and why it was not sent. */
+export function keepClaim(key, kept) {
+  keptClaims.set(key || 'new', kept)
+}
+/** What a refused send of this sheet kept, once; a new expense's kept send continues on the claim it saved. */
+export function takeKeptClaim(name) {
+  const key = name || 'new'
+  let kept = keptClaims.get(key)
+  if (!kept && name && keptClaims.get('new')?.progress?.claimName === name) {
+    kept = keptClaims.get('new')
+    keptClaims.delete('new')
+  }
+  keptClaims.delete(key)
+  return kept || null
+}
+
+/** «Guardar» or «Enviar a aprobar» of the claim sheet at the tap: the save, the photo and the send run one after the other in the queue. `progress` ({ claimName, modified, uploaded, photos }) moves on with each step, so a retry continues where it stopped; resolves to the last step's answer with its `step`. */
+export function sendClaim(
+  key,
+  { rows, approver, photo, upload, sending, progress, shown },
+) {
+  const saveKey = `save:${progress.claimName || 'new'}`
+  const saving = claimOperation(saveKey, {
+    name: progress.claimName,
+    modified: progress.modified,
+    rows,
+  })
+  return queueClaimWrite(key, shown, async () => {
+    const saved = await askClaims(() =>
+      sendOperation(claimsApi, 'save_claim', saveKey, saving),
+    )
+    if (saved.status !== 'done' || !saved.result?.ok)
+      return { ...saved, step: 'save' }
+    progress.claimName = saved.result.name
+    progress.modified = saved.result.modified
+    if (photo && !progress.uploaded) {
+      // A file is never uploaded twice: a lost answer is said, not resent.
+      const sent = await askClaims(() => upload(saved.result.name), {
+        resend: false,
+      })
+      if (sent.status !== 'done') return { ...sent, step: 'photo' }
+      progress.uploaded = true
+      progress.photos += 1
+    }
+    if (!sending) return { ...saved, step: 'save' }
+    const sendKey = `send:${saved.result.name}`
+    const operation = claimOperation(sendKey, {
+      name: saved.result.name,
+      approver,
+    })
+    const sent = await askClaims(() =>
+      sendOperation(claimsApi, 'send', sendKey, operation),
+    )
+    return { ...sent, step: 'send' }
+  })
 }
 
 /** Plain, actionable recovery for a failed call (the server's words kept). */

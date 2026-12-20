@@ -62924,3 +62924,35 @@ msgstr "¿Cuándo es el siguiente paso?"
 #: frontend/src/components/doco/inbox/LegacyConversationQueue.vue
 msgid "Could not refresh"
 msgstr "No se pudo actualizar"
+
+#: frontend/src/composables/useGastosEmpleados.js
+msgid "Reimbursing…"
+msgstr "Reembolsando…"
+
+#: frontend/src/composables/useGastosEmpleados.js
+msgid "Approved · saving"
+msgstr "Aprobado · guardando"
+
+#: frontend/src/composables/useGastosEmpleados.js
+msgid "Rejected · saving"
+msgstr "Rechazado · guardando"
+
+#: frontend/src/composables/useGastosEmpleados.js
+msgid "Returned for a correction · saving"
+msgstr "Devuelto para corregir · guardando"
+
+#: frontend/src/components/gastos/ApprovalDialog.vue
+msgid "Sent to {0} · saving"
+msgstr "Enviada a {0} · guardando"
+
+#: frontend/src/pages/GastoEmpleado.vue
+msgid "The decision on {0}'s expense was not saved. {1}"
+msgstr "La decisión sobre el gasto de {0} no se guardó. {1}"
+
+#: frontend/src/pages/GastoEmpleado.vue
+msgid "{0} was not reimbursed. {1}"
+msgstr "No se le reembolsó a {0}. {1}"
+
+#: frontend/src/pages/GastoEmpleado.vue
+msgid "Open expense"
+msgstr "Abrir gasto"

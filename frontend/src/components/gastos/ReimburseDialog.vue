@@ -120,7 +120,6 @@
         <Button
           v-if="options && !options.refusal && !options.needs_setup"
           variant="solid"
-          :loading="busy"
           data-testid="reimburse-confirm"
           :label="
             resumed ? __('Check result') : __('Reimburse', null, 'Gastos')
@@ -136,33 +135,32 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Button, Dialog, FormControl } from 'frappe-ui'
 import ClaimGuard from '@/components/gastos/ClaimGuard.vue'
 import PaymentDates from '@/components/gastos/PaymentDates.vue'
-import { booksFields } from '@/composables/useGastos'
 import {
   claimProblem,
   claimsApi,
   money,
-  outcomeUnknown,
   pendingOperation,
   reimburseMissing,
-  runOnce,
 } from '@/composables/useGastosEmpleados'
 
 // «Reembolsar»: HRMS maps the payment from the claim on the server; this form
 // picks the account (never a cash register's), the amount and the reference.
+// It closes at the tap and the page sends it (the claim reads «Reembolsando…»);
+// a refusal opens it again as typed (`kept`), with why.
 const props = defineProps({
   name: { type: String, required: true },
   employeeName: { type: String, default: '' },
+  // A refused or unanswered reimbursement: { form, options, refusal, problem }.
+  kept: { type: Object, default: null },
 })
-const emit = defineEmits(['reimbursed', 'ask'])
+const emit = defineEmits(['reimburse', 'ask'])
 const open = defineModel({ type: Boolean, default: false })
 const options = ref(null)
 const loading = ref(false)
-const busy = ref(false)
 const tried = ref(false)
 const problem = ref(null)
 const refusal = ref(null)
 const resumed = ref(false)
-let kept = null
 const form = reactive({
   account: '',
   amount: '',
@@ -203,11 +201,18 @@ const missingText = computed(() =>
 
 watch(open, async (value) => {
   if (!value) return
-  problem.value = null
-  refusal.value = null
   tried.value = false
   const pending = pendingOperation(key.value)
   resumed.value = Boolean(pending)
+  const kept = props.kept
+  refusal.value = kept?.refusal || null
+  problem.value = kept?.problem || null
+  if (kept?.options) {
+    // Back from a refusal: the form as typed, the payment still asked about.
+    options.value = kept.options
+    Object.assign(form, pending?.data || kept.form)
+    return
+  }
   loading.value = true
   try {
     options.value = await claimsApi('reimburse_options', { name: props.name })
@@ -217,13 +222,12 @@ watch(open, async (value) => {
     Object.assign(
       form,
       { posting_date: options.value.today, mode_of_payment: '' },
-      pending?.data ||
-        kept || {
-          account: preferred?.account || '',
-          amount: options.value.outstanding,
-          reference_no: '',
-          reference_date: options.value.today,
-        },
+      pending?.data || {
+        account: preferred?.account || '',
+        amount: options.value.outstanding,
+        reference_no: '',
+        reference_date: options.value.today,
+      },
     )
   } catch (error) {
     problem.value = claimProblem(error)
@@ -232,37 +236,13 @@ watch(open, async (value) => {
   }
 })
 
-async function reimburse() {
+// The page sends it: the dialog closes at the tap. A payment still unconfirmed
+// is asked about again with its own request id, never a second one.
+function reimburse() {
   tried.value = true
   if (!resumed.value && missing.value.length) return
-  busy.value = true
-  problem.value = null
-  refusal.value = null
-  try {
-    const result = await runOnce(claimsApi, 'reimburse', key.value, {
-      name: props.name,
-      account: form.account,
-      amount: Number(form.amount),
-      reference_no: String(form.reference_no || '').trim(),
-      reference_date: form.reference_date,
-      ...booksFields(form),
-    })
-    resumed.value = false
-    kept = null
-    if (!result.ok) {
-      // Paid meanwhile («Ya está pagado»): its payment and the way on.
-      refusal.value = result
-      return
-    }
-    open.value = false
-    emit('reimbursed', result)
-  } catch (error) {
-    resumed.value = outcomeUnknown(error)
-    if (!resumed.value) kept = { ...form }
-    problem.value = claimProblem(error)
-  } finally {
-    busy.value = false
-  }
+  emit('reimburse', { form: { ...form }, options: options.value })
+  open.value = false
 }
 
 // Paid in part meanwhile: the dialog stays, what is owed now replaces the amount;

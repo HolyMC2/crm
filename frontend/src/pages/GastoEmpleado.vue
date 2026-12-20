@@ -28,7 +28,7 @@
           >
           <span class="flex min-w-0 items-center gap-2 pt-0.5">
             <StatusChip
-              :label="stateLabel(doc)"
+              :label="chipLabel"
               :tone="chipTone"
               data-testid="claim-status"
             />
@@ -106,19 +106,46 @@
               :version="doc.modified"
             />
 
+            <!-- A decision shows here at the tap («Aprobado · guardando»),
+                 with «Siguiente» read when the claim opened; the server's
+                 answer settles the line and brings the steps after it. -->
             <template v-if="done">
-              <p role="status" class="text-base-medium text-ink-green-8">
+              <p
+                role="status"
+                class="text-base-medium"
+                :class="done.pending ? 'text-ink-gray-8' : 'text-ink-green-8'"
+              >
                 {{ done.message }}
               </p>
-              <p v-if="done.empty" class="text-base text-ink-gray-7">
+              <p
+                v-if="done.empty && !nextName && !nextReading"
+                class="text-base text-ink-gray-7"
+              >
                 {{ done.empty }}
               </p>
               <div class="flex flex-wrap gap-2 pt-2">
+                <button
+                  v-if="nextName || nextReading"
+                  type="button"
+                  :class="['press', BTN.filled]"
+                  data-testid="claim-next-button"
+                  @click="openNextOrBack"
+                >
+                  {{ __('Next', null, 'Gastos') }}
+                </button>
+                <button
+                  v-else
+                  type="button"
+                  :class="['press', BTN.tonal]"
+                  @click="goBack"
+                >
+                  {{ __('Back to {0}', [back.label]) }}
+                </button>
                 <template v-for="action in done.actions" :key="action.key">
                   <button
                     v-if="action.key === 'reimburse'"
                     type="button"
-                    :class="['press', BTN.filled]"
+                    :class="['press', BTN.tonal]"
                     @click="reimburseOpen = true"
                   >
                     <span class="lucide-hand-coins size-5" aria-hidden="true" />
@@ -135,28 +162,14 @@
                     {{ __('Ask for it to be reimbursed') }}
                   </button>
                 </template>
-                <button
-                  v-if="nextName"
-                  type="button"
-                  :class="['press', BTN.filled]"
-                  data-testid="claim-next-button"
-                  @click="openNext"
-                >
-                  {{ __('Next', null, 'Gastos') }}
-                </button>
-                <button
-                  v-else
-                  type="button"
-                  :class="['press', BTN.tonal]"
-                  @click="goBack"
-                >
-                  {{ __('Back to {0}', [back.label]) }}
-                </button>
               </div>
             </template>
             <template v-else>
-              <p class="break-words text-base text-ink-gray-8">
-                {{ explanation }}
+              <p
+                v-if="!writing || writingLine"
+                class="break-words text-base text-ink-gray-8"
+              >
+                {{ writingLine || explanation }}
               </p>
               <p
                 v-if="advanceLine"
@@ -184,18 +197,9 @@
                 <button
                   type="button"
                   :class="['press', BTN.filled]"
-                  :disabled="busy"
                   @click="checkPending"
                 >
-                  <span
-                    :class="[
-                      busy
-                        ? 'lucide-loader-circle animate-spin'
-                        : 'lucide-refresh-cw',
-                      'size-5',
-                    ]"
-                    aria-hidden="true"
-                  />
+                  <span class="lucide-refresh-cw size-5" aria-hidden="true" />
                   {{ __('Check result') }}
                 </button>
               </div>
@@ -207,35 +211,40 @@
                 {{ action.reason }}
               </p>
               <div
-                v-if="steps.length || deskOpen"
+                v-if="writing || steps.length || deskOpen"
                 class="flex flex-wrap gap-2 pt-2"
               >
+                <!-- A reimbursement, a save or a send saving: where its step
+                     was, until the server says. -->
+                <span
+                  v-if="writing"
+                  role="status"
+                  class="inline-flex min-h-12 items-center gap-2 rounded-full bg-surface-blue-1 px-5 text-base-medium text-ink-blue-9"
+                  data-claim-saving
+                >
+                  <span
+                    class="lucide-loader-circle size-5 animate-spin"
+                    aria-hidden="true"
+                  />
+                  {{ savingLabel(writing) }}
+                </span>
                 <button
-                  v-for="(step, i) in steps"
+                  v-for="(step, i) in writing ? [] : steps"
                   :key="step.key"
                   type="button"
                   :class="[
                     'press',
                     i === 0 && step.filled ? BTN.filled : BTN.tonal,
                   ]"
-                  :disabled="busy && step.busy"
                   :data-step="step.key"
                   :data-testid="step.testid"
                   @click="step.run()"
                 >
-                  <span
-                    :class="[
-                      busy && step.busy
-                        ? 'lucide-loader-circle animate-spin'
-                        : step.icon,
-                      'size-5',
-                    ]"
-                    aria-hidden="true"
-                  />
+                  <span :class="[step.icon, 'size-5']" aria-hidden="true" />
                   {{ step.label }}
                 </button>
                 <a
-                  v-if="deskOpen"
+                  v-if="deskOpen && !writing"
                   class="inline-flex min-h-11 items-center px-2 text-base text-ink-blue-link underline"
                   :href="`/app/expense-claim/${encodeURIComponent(doc.name)}`"
                   >{{ __('Open the full expense form') }}</a
@@ -537,14 +546,16 @@
       v-model="decideOpen"
       :claim="doc"
       :mode="decideMode"
-      @decided="decided"
+      :kept="kept.decide"
+      @decide="decide"
       @action="onAction"
     />
     <ReimburseDialog
       v-model="reimburseOpen"
       :name="props.name"
       :employee-name="doc.employee_name || ''"
-      @reimbursed="reimbursed"
+      :kept="kept.reimburse"
+      @reimburse="reimburse"
       @ask="() => ask('reimburse')"
     />
     <ApprovalDialog
@@ -553,12 +564,12 @@
       :name="props.name"
       :action="approval.action"
       :reason="approval.reason"
-      @sent="load"
+      @sent="onAsked"
     />
   </div>
 </template>
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'frappe-ui'
 import { AppBar, EmptyState, StatusChip } from '@/components/ui'
@@ -578,21 +589,28 @@ import { ArchivosRegistroPanel } from '@/components/archivos'
 import PresupuestoChip from '@/components/presupuesto/PresupuestoChip.vue'
 import { shellBoot } from '@/composables/muelleShell'
 import { can } from '@/vendor/muelle-shell/contracts'
-import { loadGastosBoot } from '@/composables/useGastos'
+import { booksFields, loadGastosBoot, owedAfter } from '@/composables/useGastos'
 import { useRecordPower } from '@/composables/useRecordPower'
 import { leaveTo } from '@/composables/leavePage'
 import {
   advanceText,
+  askClaims,
   claimBack,
+  claimOperation,
   claimProblem,
+  claimSaving,
   claimsApi,
+  decidingLine,
   forgetOperation,
+  markDone,
   money,
   nextClaim,
   owedTotal,
   pendingOperation,
-  runOnce,
+  queueClaimWrite,
   sameDecision,
+  savingLabel,
+  sendOperation,
   stateChipTone,
   stateLabel,
 } from '@/composables/useGastosEmpleados'
@@ -604,12 +622,15 @@ const phone = isMobile
 const data = ref({})
 const loading = ref(false)
 const loaded = ref(false)
-const busy = ref(false)
 const guard = ref(null)
 const problem = ref(null)
 const refusal = ref(null)
 const done = ref(null)
 const nextName = ref('')
+// «Siguiente» is read when the claim opens; true while that read runs.
+const nextReading = ref(false)
+let nextRead = null
+let nextFor = ''
 const zoom = ref(null)
 const sheetOpen = ref(false)
 const decideOpen = ref(false)
@@ -618,6 +639,14 @@ const reimburseOpen = ref(false)
 const approval = reactive({ open: false, action: '', reason: '' })
 const decideKey = computed(() => `decide:${props.name}`)
 const pendingDecide = ref(null)
+// A refused decision or reimbursement, as typed, for its sheet to open on.
+const kept = reactive({ decide: null, reimburse: null })
+let gone = false
+onBeforeUnmount(() => (gone = true))
+// The claim a write was for is still the one on screen.
+const here = (name) => !gone && props.name === name
+// A write of this claim saving: «Reembolsando…», «Enviando…», «Guardando…».
+const writing = computed(() => claimSaving.get(props.name) || null)
 
 const doc = computed(() => data.value.document || {})
 // The month's budget this expense draws from, for whoever reads the plan.
@@ -638,7 +667,20 @@ const title = computed(() =>
     : __('Gastos', null, 'Gastos'),
 )
 const kindLine = computed(() => __('Expense {0}', [doc.value.name]))
-const chipTone = computed(() => stateChipTone(doc.value))
+const chipLabel = computed(() =>
+  writing.value ? savingLabel(writing.value) : stateLabel(doc.value),
+)
+const chipTone = computed(() =>
+  writing.value ? 'info' : stateChipTone(doc.value),
+)
+// While a reimbursement saves: what it leaves owed, never «Pagado» before.
+const writingLine = computed(() => {
+  const shown = writing.value
+  if (shown?.kind !== 'reimburse') return ''
+  return shown.after > 0
+    ? __('{0} will be left', [money(shown.after, doc.value.currency)])
+    : __('Nothing will be left')
+})
 const backLabel = computed(() =>
   back.value.label === 'Gastos'
     ? __('Gastos', null, 'Gastos')
@@ -679,7 +721,6 @@ const steps = computed(() => {
           label: __('Approve', null, 'Gastos'),
           icon: 'lucide-check',
           filled: true,
-          busy: true,
           testid: 'claim-approve',
           run: approve,
         },
@@ -741,13 +782,16 @@ const steps = computed(() => {
 })
 
 // ── the bolt: the hero's steps; «⋯» keeps print, share, mail and the rest ─
+// While a write of the claim saves, the bolt offers no step either.
 const boltSteps = computed(() =>
-  steps.value.filter((step) => step.key !== 'edit'),
+  writing.value ? [] : steps.value.filter((step) => step.key !== 'edit'),
 )
 const boltGroups = computed(() =>
   recordActionsFor({
     steps: boltSteps.value,
-    canEdit: actions.value.some((a) => a.key === 'edit' && a.allowed),
+    canEdit:
+      !writing.value &&
+      actions.value.some((a) => a.key === 'edit' && a.allowed),
     tools: kit.tools.value,
   }),
 )
@@ -846,6 +890,7 @@ async function load() {
     data.value = await claimsApi('claim', { name: props.name })
     loaded.value = true
     syncPending()
+    readNext()
   } catch (error) {
     const p = claimProblem(error)
     if (!loaded.value || p.kind === 'permission') guard.value = p
@@ -858,6 +903,24 @@ function refresh() {
   problem.value = null
   refusal.value = null
   load()
+}
+
+// «Siguiente» is read once when a claim that can be decided or reimbursed
+// here opens, so the done card has it at the tap.
+function readNext() {
+  const name = props.name
+  const works = actions.value.some(
+    (a) => ['decide', 'reimburse'].includes(a.key) && a.allowed,
+  )
+  if (nextFor === name || !listPath.value || !works) return
+  nextFor = name
+  nextReading.value = true
+  const read = nextClaim(claimsApi, listPath.value, name).then((found) => {
+    if (props.name === name) nextName.value = found || ''
+    if (nextRead === read) nextReading.value = false
+    return found
+  })
+  nextRead = read
 }
 
 function ask(action, reason = '') {
@@ -891,7 +954,9 @@ function syncPending() {
   pendingDecide.value = pending
 }
 watch(decideOpen, (value) => {
-  if (!value) syncPending()
+  if (value) return
+  syncPending()
+  kept.decide = null
 })
 
 function decisionLabel(data) {
@@ -906,59 +971,187 @@ function decisionLabel(data) {
 
 // «Aprobar» is one tap; the other decisions ask for an amount or a reason.
 function approve() {
-  const data = {
+  return decide({
     name: props.name,
     decision: 'approve',
     modified: doc.value.modified,
     reason: '',
-  }
-  return submitDecision(data, sameDecision(data))
+  })
 }
 // «Comprobar resultado»: the pending decision itself, with its request id.
 function checkPending() {
-  return submitDecision(pendingDecide.value?.data)
+  return decide(pendingDecide.value?.data)
 }
-async function submitDecision(data, same) {
-  busy.value = true
+// Refusals the typed amount or reason can fix: the sheet opens again on them.
+const FIXABLE = new Set(['over_claimed', 'reason_required'])
+// A sheet or dialog of this page is open: a refusal waits on the page instead.
+const sheetsOpen = () =>
+  sheetOpen.value || decideOpen.value || reimburseOpen.value || approval.open
+
+// A decision answers at the tap: the done card shows it with «Siguiente», and
+// it queues with runOnce's request id (a retry after a lost answer asks about
+// the same decision). Refused, the claim comes back with why.
+async function decide(data, typed = null) {
+  const name = props.name
+  const key = `decide:${name}`
+  let operation
+  try {
+    operation = claimOperation(key, data, { same: sameDecision(data) })
+  } catch (error) {
+    if (!error?.pendingOther) throw error
+    return syncPending()
+  }
   problem.value = null
   refusal.value = null
-  try {
-    const result = await runOnce(claimsApi, 'decide', decideKey.value, data, {
-      same,
-    })
-    if (!result.ok) {
-      refusal.value = result
-      // Decided meanwhile: the record shows where it stands now, under the reason.
-      if (result.code === 'already_decided') await load()
-    } else await decided(result)
-  } catch (error) {
-    if (!error?.pendingOther) problem.value = claimProblem(error)
-  } finally {
-    busy.value = false
-    syncPending()
-  }
-}
-
-async function finish(result, emptyText) {
-  toast.success(result.message)
-  nextName.value =
-    (await nextClaim(claimsApi, listPath.value, props.name)) || ''
+  kept.decide = null
+  markDone(name)
   done.value = {
-    message: result.message,
-    actions: result.actions || [],
-    empty: nextName.value ? '' : emptyText,
+    pending: true,
+    message: decidingLine(operation.data),
+    actions: [],
+    empty: __('Nothing to approve'),
   }
-  await load()
-}
-function decided(result) {
-  return finish(result, __('Nothing to approve'))
-}
-function reimbursed(result) {
-  if (Number(result.outstanding) > 0) {
-    toast.success(result.message)
+  const who = doc.value.employee_name || ''
+  const answer = await queueClaimWrite(name, { kind: 'decide' }, () =>
+    askClaims(() => sendOperation(claimsApi, 'decide', key, operation)),
+  )
+  const result = answer.result
+  if (answer.status === 'done' && result?.ok) {
+    if (!here(name)) return
+    done.value = {
+      message: result.message,
+      actions: result.actions || [],
+      empty: __('Nothing to approve'),
+    }
+    patchState(result)
     return load()
   }
-  return finish({ ...result, actions: [] }, __('Nothing to reimburse'))
+  markDone(name, false)
+  if (!here(name))
+    return toldElsewhere(
+      name,
+      __("The decision on {0}'s expense was not saved. {1}", [
+        who,
+        whyNot(answer),
+      ]),
+    )
+  done.value = null
+  syncPending()
+  if (answer.status === 'done') {
+    // Decided meanwhile: the record shows where it stands now, under the reason.
+    if (result?.code === 'already_decided') {
+      refusal.value = result
+      return load()
+    }
+    if (typed && FIXABLE.has(result?.code))
+      return reopen('decide', typed, { refusal: result })
+    refusal.value = result
+    return
+  }
+  if (typed && answer.status === 'refused' && answer.problem.kind === 'error')
+    return reopen('decide', typed, { problem: answer.problem })
+  problem.value = answer.problem
+}
+
+// «Reembolsar» is a payment: «Reembolsando…» from the tap until the server
+// says, never «Pagado» before. It queues with runOnce's request id, so a
+// retry asks about the same payment and never pays twice.
+async function reimburse({ form, options }) {
+  const name = props.name
+  const key = `reimburse:${name}`
+  kept.reimburse = null
+  problem.value = null
+  refusal.value = null
+  const operation = claimOperation(key, {
+    name,
+    account: form.account,
+    amount: Number(form.amount),
+    reference_no: String(form.reference_no || '').trim(),
+    reference_date: form.reference_date,
+    ...booksFields(form),
+  })
+  const amount = Number(operation.data.amount)
+  const who = doc.value.employee_name || ''
+  const answer = await queueClaimWrite(
+    name,
+    { kind: 'reimburse', after: owedAfter(options?.outstanding, amount) },
+    () =>
+      askClaims(() => sendOperation(claimsApi, 'reimburse', key, operation)),
+  )
+  const result = answer.result
+  if (answer.status === 'done' && result?.ok) {
+    if (!here(name)) return toast.success(result.message)
+    patchState(result)
+    if (Number(result.outstanding) > 0) {
+      toast.success(result.message)
+      return load()
+    }
+    markDone(name)
+    done.value = {
+      message: result.message,
+      actions: [],
+      empty: __('Nothing to reimburse'),
+    }
+    return load()
+  }
+  if (!here(name))
+    return toldElsewhere(
+      name,
+      __('{0} was not reimbursed. {1}', [who, whyNot(answer)]),
+    )
+  reopen(
+    'reimburse',
+    { form, options },
+    answer.status === 'done'
+      ? { refusal: result }
+      : { problem: answer.problem },
+  )
+}
+
+// A refused decision or reimbursement opens its sheet again as typed, with
+// why; while another sheet is open, the page says why instead.
+function reopen(sheet, typed, why) {
+  if (sheetsOpen()) {
+    refusal.value = why.refusal || null
+    problem.value = why.problem || null
+    return
+  }
+  kept[sheet] = { ...typed, ...why }
+  if (sheet === 'decide') {
+    decideMode.value = typed.mode
+    decideOpen.value = true
+  } else reimburseOpen.value = true
+}
+watch(reimburseOpen, (value) => {
+  if (!value) kept.reimburse = null
+})
+
+const whyNot = (answer) =>
+  (answer.status === 'done'
+    ? answer.result?.message
+    : answer.problem?.detail) || ''
+// An answer that came after the page moved on: a toast with why, and the
+// claim one tap away.
+function toldElsewhere(name, message) {
+  toast.error(message, {
+    action: {
+      label: __('Open expense'),
+      onClick: () =>
+        router.push({
+          name: 'GastoEmpleado',
+          params: { name },
+          query: route.query,
+        }),
+    },
+  })
+}
+
+// The answer's state paints the chip at once; the claim's read follows.
+function patchState(result) {
+  const document = { ...doc.value }
+  for (const key of ['state', 'outstanding', 'approver', 'approver_name'])
+    if (result[key] !== undefined) document[key] = result[key]
+  data.value = { ...data.value, document }
 }
 function afterChange() {
   toast.success(__('Expense saved.'))
@@ -966,7 +1159,13 @@ function afterChange() {
 }
 function afterSend(result) {
   toast.success(result.message)
+  patchState(result)
   load()
+}
+// The ask's answer names who the claim now waits on: no read of the claim.
+function onAsked(result) {
+  if (!Array.isArray(result?.assignments)) return load()
+  data.value = { ...data.value, assignments: result.assignments }
 }
 
 function openNext() {
@@ -976,7 +1175,9 @@ function openNext() {
     query: route.query,
   })
 }
-function openNextOrBack() {
+// While «Siguiente» is still being read, the tap waits for it.
+async function openNextOrBack() {
+  if (!nextName.value && nextRead) await nextRead
   if (nextName.value) openNext()
   else goBack()
 }
@@ -991,7 +1192,8 @@ useRecordPower({
   back: () => goBack(),
   reload: load,
   idle: () =>
-    !busy.value &&
+    !writing.value &&
+    !done.value?.pending &&
     !sheetOpen.value &&
     !decideOpen.value &&
     !reimburseOpen.value &&
@@ -1005,6 +1207,11 @@ watch(
     loaded.value = false
     done.value = null
     nextName.value = ''
+    nextReading.value = false
+    nextRead = null
+    nextFor = ''
+    kept.decide = null
+    kept.reimburse = null
     refusal.value = null
     problem.value = null
     data.value = {}

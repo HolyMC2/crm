@@ -431,6 +431,20 @@ export async function resendLost(send, { resend = true } = {}) {
   }
 }
 
+// «Pedir aprobación» answers at the tap: the ask queues here, one at a time in
+// the order tapped, and outlives the sheet and the page that sent it.
+const askWrites = useTapWrites()
+/** One ask (`request_approval`) with the request id of the sheet that sent it, asked again with it while its answer is lost; resolves like resendLost. */
+export function sendAsk(rid, args) {
+  return askWrites.run(
+    () =>
+      resendLost(() =>
+        gastosApi('request_approval', { request_id: rid, ...args }),
+      ),
+    { settle: false },
+  )
+}
+
 // One payment in the queue, asked again while its answer is lost.
 function queueWrite(bill, shown, send) {
   paying.set(bill, shown)

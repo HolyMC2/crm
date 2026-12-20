@@ -65,9 +65,6 @@
       <p v-if="problem" role="alert" class="text-sm text-ink-red-7">
         {{ problem }}
       </p>
-      <p v-if="sent" role="status" class="text-sm text-ink-green-7">
-        {{ sent }}
-      </p>
     </div>
     <template #actions>
       <Button
@@ -76,12 +73,10 @@
         @click="open = false"
       />
       <Button
-        v-if="!sent"
         variant="solid"
         class="min-h-11 sm:min-h-8"
         data-testid="approval-send"
         :label="__('Send request')"
-        :loading="sending"
         :disabled="!reachable || (options.candidates.length && !assignee)"
         @click="send"
       />
@@ -89,13 +84,20 @@
   </PowerSheet>
 </template>
 <script setup>
-import { computed, ref, watch } from 'vue'
-import { Button, FormControl } from 'frappe-ui'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { Button, FormControl, toast } from 'frappe-ui'
 import PowerSheet from '@/components/power/PowerSheet.vue'
-import { gastosApi, problemOf, requestId } from '@/composables/useGastos'
+import {
+  gastosApi,
+  problemOf,
+  requestId,
+  sendAsk,
+} from '@/composables/useGastos'
 
 // «Pedir aprobación»: assign this exact bill to someone who can do the step
-// (or the administrators), deduplicated by the server.
+// (or the administrators), deduplicated by the server. It answers at the tap:
+// the sheet closes with «Enviada a …» and the ask queues; a refusal opens it
+// again with the person and the note kept, and why.
 const props = defineProps({
   name: { type: String, required: true },
   action: { type: String, default: '' },
@@ -103,16 +105,23 @@ const props = defineProps({
   // A supplier bill by default; «De empleados» asks about an Expense Claim.
   doctype: { type: String, default: 'Purchase Invoice' },
 })
+// `sent`: the server's answer, with the record's open asks (`assignments`).
 const emit = defineEmits(['sent'])
 const open = defineModel({ type: Boolean, default: false })
 const options = ref(null)
 const loading = ref(false)
-const sending = ref(false)
 const assignee = ref('')
 const note = ref('')
 const problem = ref('')
-const sent = ref('')
+// One request id per opening: a resend after a lost answer is the same ask.
 let rid = requestId()
+// A refused or unanswered ask, for the next opening: the record, who, the
+// note, why, the options read, and its request id while its answer is unknown.
+let kept = null
+// An unanswered ask opened again: sent as it was, it keeps its request id.
+let resend = null
+let gone = false
+onBeforeUnmount(() => (gone = true))
 
 const claim = computed(() => props.doctype === 'Expense Claim')
 // Someone other than the asker can receive it (a candidate or a named administrator).
@@ -138,54 +147,98 @@ const title = computed(() =>
       }[props.action] || __('Ask for approval'),
 )
 
+const askFor = () => ({
+  name: props.name,
+  action: props.action,
+  doctype: props.doctype,
+})
+const sameAsk = (a, b) =>
+  !!a &&
+  !!b &&
+  ['name', 'action', 'doctype', 'assignee', 'note'].every(
+    (key) => a[key] === b[key],
+  )
+
 watch(open, async (value) => {
   if (!value) return
+  const asked = askFor()
+  const back = kept && sameAsk({ ...kept.typed, ...asked }, kept.typed)
+  resend = back && kept.rid ? { rid: kept.rid, typed: kept.typed } : null
+  rid = requestId()
+  if (back) {
+    // Refused or never answered: as typed, with why.
+    options.value = kept.options
+    assignee.value = kept.typed.assignee
+    note.value = kept.typed.note
+    problem.value = kept.problem
+    kept = null
+    return
+  }
+  kept = null
   options.value = null
   assignee.value = ''
   note.value = props.action === 'review' ? props.reason : ''
   problem.value = ''
-  sent.value = ''
-  rid = requestId()
   loading.value = true
   try {
-    options.value = await gastosApi('approval_options', {
-      name: props.name,
-      action: props.action,
-      doctype: props.doctype,
-    })
+    options.value = await gastosApi('approval_options', asked)
   } catch (error) {
     problem.value = problemOf(error).detail
   } finally {
     loading.value = false
   }
 })
-async function send() {
-  sending.value = true
-  problem.value = ''
-  try {
-    const result = await gastosApi('request_approval', {
-      request_id: rid,
-      name: props.name,
-      action: props.action,
-      assignee: assignee.value,
-      note: note.value,
-      doctype: props.doctype,
-    })
-    sent.value = result.created
-      ? __('Request sent to {0}.', [result.assigned.join(', ')])
-      : claim.value
-        ? __('{0} already has this expense in their pending list.', [
-            result.assigned.join(', '),
-          ])
-        : __('{0} already has this bill in their pending list.', [
-            result.assigned.join(', '),
-          ])
-    emit('sent', result)
-  } catch (error) {
-    // Same request id on retry: a lost answer is not a second request.
-    problem.value = problemOf(error).detail
-  } finally {
-    sending.value = false
-  }
+
+// Who the ask goes to: the person chosen, or the administrators it falls back to.
+function recipients() {
+  if (options.value.candidates.length)
+    return (
+      options.value.candidates.find((c) => c.user === assignee.value)
+        ?.full_name || assignee.value
+    )
+  return (options.value.fallback_to || []).join(', ')
+}
+
+function send() {
+  if (!reachable.value || (options.value.candidates.length && !assignee.value))
+    return
+  const typed = { ...askFor(), assignee: assignee.value, note: note.value }
+  // An unanswered ask sent again as it was keeps its request id.
+  const id = resend && sameAsk(resend.typed, typed) ? resend.rid : rid
+  const read = options.value
+  const who = recipients()
+  resend = null
+  const shown = toast(__('Sent to {0} · saving', [who]))
+  open.value = false
+  sendAsk(id, typed).then((answer) => {
+    if (answer.status === 'done') {
+      const result = answer.result
+      toast.success(sentLine(result), { id: shown })
+      return emit('sent', result)
+    }
+    toast.dismiss(shown)
+    kept = {
+      typed,
+      options: read,
+      problem: answer.problem.detail,
+      rid: answer.status === 'unknown' ? id : null,
+    }
+    // Back as typed, unless the page moved on or another sheet is open.
+    if (
+      !gone &&
+      !open.value &&
+      !document.querySelector('[role="dialog"][data-state="open"]')
+    )
+      open.value = true
+    else toast.error(answer.problem.detail)
+  })
+}
+
+function sentLine(result) {
+  const who = (result.assigned || []).join(', ')
+  if (result.created) return __('Request sent to {0}.', [who])
+  return claim.value
+    ? __('{0} already has this expense in their pending list.', [who])
+    : __('{0} already has this bill in their pending list.', [who])
 }
 </script>

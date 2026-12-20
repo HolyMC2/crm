@@ -99,7 +99,9 @@
         </div>
 
         <EmptyState
-          v-if="(loading && !rows.length) || (!rows.length && !guard)"
+          v-if="
+            !filing && ((loading && !rows.length) || (!rows.length && !guard))
+          "
           :state="loading && !rows.length ? 'loading' : 'empty'"
           :title="
             loading && !rows.length ? __('Loading expenses…') : emptyTitle
@@ -111,6 +113,21 @@
           @action="update({ nuevo: '1' })"
         />
         <ul v-else class="divide-y divide-outline-gray-1">
+          <!-- A new expense sent from the sheet: «Enviando…» until its
+               answer, then the list's own row. -->
+          <li v-if="filing" data-claim-filing>
+            <ListRow
+              :avatar="claims.employee?.employee_name || ''"
+              :title="filing.type_label"
+              :subtitle="[filing.note, filing.date].filter(Boolean).join(' · ')"
+              :subtitle-lines="2"
+              :meta="money(filing.amount, filing.currency)"
+            >
+              <template #trailing>
+                <StatusChip :label="savingLabel(filing)" tone="info" />
+              </template>
+            </ListRow>
+          </li>
           <li v-for="row in rows" :key="`${row.doctype}:${row.name}`">
             <!-- An expense claim: its record. -->
             <ListRow
@@ -223,11 +240,13 @@ import {
   chipLabel,
   claimChips,
   claimProblem,
+  claimSaving,
   claimsApi,
   money,
   normalizeClaimChip,
   normalizeScope,
   rowAmount,
+  savingLabel,
   stateChipTone,
   stateLabel,
 } from '@/composables/useGastosEmpleados'
@@ -269,6 +288,10 @@ const askedChip = computed(() =>
 )
 // The server opens the first chip with work for me when the URL names none.
 const chip = computed(() => askedChip.value || answeredChip.value)
+// A new expense the sheet is saving or sending, shown on «Míos» until its answer.
+const filing = computed(() =>
+  chip.value === 'mios' ? claimSaving.get('') || null : null,
+)
 const scope = computed(
   () => normalizeScope(chip.value, route.query.scope) || answeredScope.value,
 )
@@ -477,19 +500,19 @@ function restoreScroll() {
   })
 }
 
+// A new expense closed at the tap: «Míos» shows it while it saves.
 function closeSheet() {
-  if (route.query.nuevo) update({ nuevo: '' })
+  const mine = claimSaving.has('') ? { chip: 'mios', scope: '' } : {}
+  if (route.query.nuevo || mine.chip) update({ nuevo: '', ...mine })
 }
 function sent(result) {
   toast.success(result.message || __('Sent for approval'))
-  update({ nuevo: '', chip: 'mios', scope: '' })
   load()
 }
 function saved(result) {
   toast.success(
     __('Expense saved. Send it for approval when you have the photo.'),
   )
-  update({ nuevo: '', chip: 'mios', scope: '' })
   if (result) load()
 }
 

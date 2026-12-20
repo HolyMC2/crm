@@ -636,12 +636,12 @@
         )
       "
     />
+    <!-- A row shows nothing of an ask: its answer needs no read of the list. -->
     <ApprovalDialog
       v-model="approval.open"
       :name="approval.name"
       :action="approval.action"
       :reason="approval.reason"
-      @sent="list.load({ quiet: true })"
     />
     <BulkPaySheet
       v-model="bulkOpen"

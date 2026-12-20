@@ -639,7 +639,7 @@
       :name="props.name"
       :action="approval.action"
       :reason="approval.reason"
-      @sent="load"
+      @sent="onAsked"
     />
     <!-- The bill's other steps, in place (workspaces/factura_compra). -->
     <FiscalSheet
@@ -1306,6 +1306,11 @@ function ask(action, reason) {
   approval.action = action
   approval.reason = reason || ''
   approval.open = true
+}
+// The ask's answer names who the bill now waits on: no read of the bill.
+function onAsked(result) {
+  if (!Array.isArray(result?.assignments)) return load()
+  data.value = { ...data.value, assignments: result.assignments }
 }
 
 // One write of this bill in the page's queue: `call(rid)` asks the server and

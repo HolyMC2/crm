@@ -94,11 +94,19 @@ vi.mock('frappe-ui', async (importOriginal) =>
     {
       gastosEmpleados: async (importOriginal) => ({
         ...(await importOriginal()),
-        toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
+        toast: Object.assign(vi.fn(), {
+          success: vi.fn(),
+          error: vi.fn(),
+          dismiss: vi.fn(),
+        }),
       }),
       gastosPages: async (importOriginal) => ({
         ...(await importOriginal()),
-        toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
+        toast: Object.assign(vi.fn(), {
+          success: vi.fn(),
+          error: vi.fn(),
+          dismiss: vi.fn(),
+        }),
       }),
       gastosPaymentDates: () => ({
         FormControl: {
@@ -1409,6 +1417,520 @@ describe('gastosEmpleados', () => {
           '[data-field="amount"] input, input[type="number"]',
         ).value,
       ).toBe('200')
+    })
+  })
+
+  // Aprobar, the decision sheet, Reembolsar, the claim sheet and «Pedir que lo
+  // reembolsen» answer at the tap; their writes queue with their request ids.
+  describe('employee expenses answer at the tap', () => {
+    let unanswered = []
+    afterEach(async () => {
+      vi.useRealTimers()
+      for (const resolve of unanswered)
+        resolve({ ok: false, status: 417, json: async () => ({}) })
+      unanswered = []
+      await flush()
+    })
+    // These writes wait for the test to answer them.
+    function hold(...methods) {
+      const held = []
+      const base = globalThis.fetch
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url, init) => {
+          const method = String(url).split('.').pop()
+          if (!methods.includes(method)) return base(url, init)
+          const body = JSON.parse(init.body)
+          calls.push([method, body])
+          return new Promise((resolve) => {
+            held.push({ method, body, resolve })
+            unanswered.push(resolve)
+          })
+        }),
+      )
+      const last = (method) => held.filter((h) => h.method === method).at(-1)
+      return {
+        sent: (method) => held.filter((h) => h.method === method),
+        answer: (method, message) =>
+          last(method).resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({ message }),
+          }),
+        refuse: (method, text, exc = 'ValidationError') =>
+          last(method).resolve({
+            ok: false,
+            status: exc === 'PermissionError' ? 403 : 417,
+            json: async () => ({
+              exc_type: exc,
+              _server_messages: JSON.stringify([
+                JSON.stringify({ message: text }),
+              ]),
+            }),
+          }),
+        lose: (method) =>
+          last(method).resolve({
+            ok: false,
+            status: 503,
+            json: async () => ({}),
+          }),
+      }
+    }
+    const count = (method) => calls.filter(([m]) => m === method).length
+    const hero = () => root.querySelector('[data-testid="claim-next"]')
+    const chip = () => root.querySelector('[data-testid="claim-status"]')
+    const sheet = (testid) =>
+      document.body.querySelector(
+        `[role="dialog"][data-state="open"] [data-testid="${testid}"]`,
+      )
+    const fromList = (chipName) =>
+      `?list=${encodeURIComponent(`/gastos?segment=empleados&chip=${chipName}`)}`
+    const toApprove = (name = 'HR-EXP-1', next = 'HR-EXP-2') => {
+      answers.get_capabilities.claims = claimsOn({
+        decide: true,
+        chips: ['mios', 'por-aprobar'],
+      })
+      answers.claim = record({ name }, [{ key: 'decide', allowed: true }])
+      answers.queue = {
+        chip: 'por-aprobar',
+        rows: [claim({ name }), claim({ name: next })],
+        has_more: false,
+        counts: { capped: false, totals: [] },
+        guard: null,
+      }
+    }
+    const typeReason = async (text) => {
+      const field = sheet('decide-sheet').querySelector('textarea')
+      field.value = text
+      field.dispatchEvent(new Event('input'))
+      await flush()
+    }
+
+    it('«Aprobar» shows the done card with «Siguiente» before the decision answers, read when the claim opened', async () => {
+      toApprove('HR-EXP-11', 'HR-EXP-12')
+      const writes = hold('decide')
+      const router = await mountAt(
+        `/gastos/gasto/HR-EXP-11${fromList('por-aprobar')}`,
+      )
+      expect(count('queue')).toBe(1)
+      await click('Approve')
+      expect(hero().textContent).toContain('Approved · saving')
+      expect(chip().textContent).toContain('Saving…')
+      expect(buttons()).toContain('Next')
+      expect(writes.sent('decide')).toHaveLength(1)
+      writes.answer('decide', {
+        ok: true,
+        code: 'approved',
+        message: 'Expense approved',
+        state: 'to_reimburse',
+        outstanding: 300,
+        actions: [
+          { key: 'ask_reimburse', label: 'Ask for it to be reimbursed' },
+        ],
+      })
+      await flush()
+      expect(hero().textContent).toContain('Expense approved')
+      expect(hero().textContent).toContain('Ask for it to be reimbursed')
+      // «Siguiente» was read when the claim opened, never after the decision.
+      expect(count('queue')).toBe(1)
+      await click('Next')
+      expect(router.currentRoute.value.params.name).toBe('HR-EXP-12')
+    })
+
+    it('«Aprobar» while the next claim is still read: «Siguiente» waits for it', async () => {
+      toApprove('HR-EXP-13', 'HR-EXP-14')
+      const writes = hold('decide', 'queue')
+      const router = await mountAt(
+        `/gastos/gasto/HR-EXP-13${fromList('por-aprobar')}`,
+      )
+      await click('Approve')
+      expect(buttons()).toContain('Next')
+      await click('Next')
+      expect(router.currentRoute.value.params.name).toBe('HR-EXP-13')
+      writes.answer('queue', answers.queue)
+      await flush()
+      expect(router.currentRoute.value.params.name).toBe('HR-EXP-14')
+    })
+
+    it('«Aprobar» refused because someone decided meanwhile: the card goes and the record shows what was saved', async () => {
+      toApprove('HR-EXP-15')
+      const writes = hold('decide')
+      await mountAt(`/gastos/gasto/HR-EXP-15${fromList('por-aprobar')}`)
+      const reads = count('claim')
+      await click('Approve')
+      expect(hero().textContent).toContain('Approved · saving')
+      answers.claim = record(
+        { name: 'HR-EXP-15', state: 'to_reimburse', docstatus: 1 },
+        [],
+      )
+      writes.answer('decide', {
+        ok: false,
+        code: 'already_decided',
+        message: 'Ana López already approved it.',
+        actions: [{ key: 'next', label: 'Next' }],
+      })
+      await flush()
+      expect(hero().textContent).not.toContain('Approved · saving')
+      expect(root.textContent).toContain('Ana López already approved it.')
+      expect(count('claim')).toBe(reads + 1)
+      expect(chip().textContent).toContain('Approved · to reimburse')
+    })
+
+    it('a decision whose answer is lost is asked again with the same request id', async () => {
+      toApprove('HR-EXP-16')
+      const writes = hold('decide')
+      await mountAt(`/gastos/gasto/HR-EXP-16${fromList('por-aprobar')}`)
+      await click('Approve')
+      vi.useFakeTimers()
+      writes.lose('decide')
+      await vi.advanceTimersByTimeAsync(RESEND_MS[0])
+      const [first, again] = writes.sent('decide')
+      expect(again.body.request_id).toBe(first.body.request_id)
+      expect(hero().textContent).toContain('Approved · saving')
+      writes.answer('decide', {
+        ok: true,
+        code: 'approved',
+        message: 'Expense approved',
+        state: 'to_reimburse',
+        outstanding: 300,
+        actions: [],
+      })
+      await vi.advanceTimersByTimeAsync(10)
+      expect(hero().textContent).toContain('Expense approved')
+    })
+
+    it('«Rechazar» closes its sheet at the tap; a refusal the reason can fix opens it again as typed', async () => {
+      toApprove('HR-EXP-17')
+      const writes = hold('decide')
+      await mountAt(`/gastos/gasto/HR-EXP-17${fromList('por-aprobar')}`)
+      await click('Reject')
+      await typeReason('Sin ticket')
+      sheet('decide-confirm').click()
+      await flush()
+      expect(sheet('decide-sheet')).toBeNull()
+      expect(hero().textContent).toContain('Rejected · saving')
+      expect(writes.sent('decide')[0].body).toMatchObject({
+        decision: 'reject',
+        reason: 'Sin ticket',
+      })
+      writes.answer('decide', {
+        ok: false,
+        code: 'reason_required',
+        message: 'Write why you reject it.',
+      })
+      await flush()
+      expect(sheet('decide-sheet').textContent).toContain(
+        'Write why you reject it.',
+      )
+      expect(sheet('decide-sheet').querySelector('textarea').value).toBe(
+        'Sin ticket',
+      )
+      expect(hero().textContent).not.toContain('Rejected · saving')
+    })
+
+    it('«Reembolsar» reads «Reembolsando…» until the payment answers, never paid before', async () => {
+      answers.get_capabilities.claims = claimsOn({
+        reimburse: true,
+        chips: ['mios', 'por-reembolsar'],
+      })
+      answers.claim = record(
+        {
+          name: 'HR-EXP-18',
+          state: 'to_reimburse',
+          docstatus: 1,
+          outstanding: 300,
+        },
+        [{ key: 'reimburse', allowed: true }],
+      )
+      answers.queue = {
+        chip: 'por-reembolsar',
+        rows: [claim({ name: 'HR-EXP-19', state: 'to_reimburse' })],
+        has_more: false,
+        counts: { capped: false, totals: [] },
+        guard: null,
+      }
+      answers.reimburse_options = {
+        name: 'HR-EXP-18',
+        outstanding: 300,
+        currency: 'MXN',
+        today: '2026-10-13',
+        accounts: [
+          { account: 'Caja - D', label: 'Caja', type: 'Cash', currency: 'MXN' },
+        ],
+        other_currency: [],
+        held_by_pos: [],
+        refusal: null,
+        can_pay: true,
+        needs_setup: false,
+      }
+      const writes = hold('reimburse')
+      await mountAt(`/gastos/gasto/HR-EXP-18${fromList('por-reembolsar')}`)
+      await click('Reimburse')
+      sheet('reimburse-confirm').click()
+      await flush()
+      expect(sheet('reimburse-dialog')).toBeNull()
+      expect(chip().textContent).toContain('Reimbursing…')
+      expect(hero().textContent).toContain('Reimbursing…')
+      expect(hero().textContent).toContain('Nothing will be left')
+      expect(root.textContent).not.toContain('Paid')
+      const [sent] = writes.sent('reimburse')
+      // A refusal opens the dialog again as typed, with why.
+      writes.refuse('reimburse', 'Esa cuenta no paga reembolsos.')
+      await flush()
+      expect(sheet('reimburse-dialog').textContent).toContain(
+        'Esa cuenta no paga reembolsos.',
+      )
+      expect(chip().textContent).not.toContain('Reimbursing…')
+      // Asked again: a new payment, its own request id; the answer settles it.
+      sheet('reimburse-confirm').click()
+      await flush()
+      const again = writes.sent('reimburse')[1]
+      expect(again.body.request_id).not.toBe(sent.body.request_id)
+      answers.claim = record(
+        { name: 'HR-EXP-18', state: 'paid', docstatus: 1, reimbursed: 300 },
+        [],
+      )
+      writes.answer('reimburse', {
+        ok: true,
+        code: 'reimbursed',
+        message: 'Reimbursed $300.00 to Juana Pérez',
+        state: 'paid',
+        outstanding: 0,
+      })
+      await flush()
+      expect(hero().textContent).toContain('Reimbursed $300.00 to Juana Pérez')
+      expect(buttons()).toContain('Next')
+    })
+
+    it('a reimbursement whose answer is lost is asked again with the same request id', async () => {
+      answers.get_capabilities.claims = claimsOn({ reimburse: true })
+      answers.claim = record(
+        {
+          name: 'HR-EXP-20',
+          state: 'to_reimburse',
+          docstatus: 1,
+          outstanding: 300,
+        },
+        [{ key: 'reimburse', allowed: true }],
+      )
+      answers.reimburse_options = {
+        name: 'HR-EXP-20',
+        outstanding: 300,
+        currency: 'MXN',
+        today: '2026-10-13',
+        accounts: [
+          { account: 'Caja - D', label: 'Caja', type: 'Cash', currency: 'MXN' },
+        ],
+        other_currency: [],
+        held_by_pos: [],
+        refusal: null,
+        can_pay: true,
+        needs_setup: false,
+      }
+      const writes = hold('reimburse')
+      await mountAt('/gastos/gasto/HR-EXP-20')
+      await click('Reimburse')
+      vi.useFakeTimers()
+      sheet('reimburse-confirm').click()
+      await vi.advanceTimersByTimeAsync(10)
+      writes.lose('reimburse')
+      await vi.advanceTimersByTimeAsync(RESEND_MS[0])
+      const [first, again] = writes.sent('reimburse')
+      expect(again.body.request_id).toBe(first.body.request_id)
+      expect(chip().textContent).toContain('Reimbursing…')
+    })
+
+    it('the claim sheet closes at «Enviar» and the claim reads «Enviando…» while it saves and sends', async () => {
+      answers.claim = record(
+        { name: 'HR-EXP-21', mine: true, state: 'draft', approver: '' },
+        [
+          { key: 'edit', allowed: true },
+          { key: 'send', allowed: true, resend: false },
+        ],
+      )
+      answers.form_options = formOptions({ approver: 'ana@example.test' })
+      const writes = hold('save_claim', 'send')
+      await mountAt('/gastos/gasto/HR-EXP-21')
+      await click('Send for approval')
+      await flush()
+      sheet('claim-send').click()
+      await flush()
+      expect(sheet('claim-sheet')).toBeNull()
+      expect(chip().textContent).toContain('Sending…')
+      expect(hero().textContent).toContain('Sending…')
+      writes.answer('save_claim', {
+        ok: true,
+        code: 'saved',
+        name: 'HR-EXP-21',
+        modified: '2026-10-13 11:00:00',
+      })
+      await flush()
+      expect(writes.sent('send')[0].body).toMatchObject({
+        name: 'HR-EXP-21',
+        approver: 'ana@example.test',
+      })
+      answers.claim = record(
+        { name: 'HR-EXP-21', mine: true, approver_name: 'Ana' },
+        [],
+      )
+      writes.answer('send', {
+        ok: true,
+        code: 'sent',
+        message: 'Sent to Ana',
+        name: 'HR-EXP-21',
+        state: 'to_approve',
+        approver_name: 'Ana',
+      })
+      await flush()
+      expect(toast.success).toHaveBeenCalledWith('Sent to Ana')
+      expect(chip().textContent).toContain('To approve · Ana')
+    })
+
+    it('a refused send opens the claim sheet again with the photo kept and why', async () => {
+      answers.claim = record(
+        { name: 'HR-EXP-22', mine: true, state: 'draft', approver: '' },
+        [
+          { key: 'edit', allowed: true },
+          { key: 'send', allowed: true, resend: false },
+        ],
+      )
+      answers.form_options = formOptions({ approver: 'ana@example.test' })
+      const writes = hold('save_claim')
+      await mountAt('/gastos/gasto/HR-EXP-22')
+      await click('Send for approval')
+      await flush()
+      const input = sheet('claim-sheet').querySelector('input[type="file"]')
+      const photo = new File(['x'], 'ticket-taxi.png', { type: 'image/png' })
+      Object.defineProperty(input, 'files', { value: [photo] })
+      input.dispatchEvent(new Event('change'))
+      await flush()
+      sheet('claim-send').click()
+      await flush()
+      expect(sheet('claim-sheet')).toBeNull()
+      writes.refuse('save_claim', 'Someone else changed this expense.')
+      await flush()
+      const back = sheet('claim-sheet')
+      expect(back.textContent).toContain('Someone else changed this expense.')
+      expect(back.textContent).toContain('ticket-taxi.png')
+      expect(chip().textContent).not.toContain('Sending…')
+    })
+
+    it('«Pedir que lo reembolsen» closes with «Enviada a …» and the claim takes the ask from the answer', async () => {
+      answers.claim = record(
+        {
+          name: 'HR-EXP-23',
+          state: 'to_reimburse',
+          docstatus: 1,
+          outstanding: 300,
+        },
+        [
+          {
+            key: 'reimburse',
+            allowed: false,
+            reason: 'Reimbursements are made by an accounts administrator.',
+            fallback: 'reimburse',
+          },
+        ],
+      )
+      answers.approval_options = {
+        candidates: [{ user: 'ana@example.test', full_name: 'Ana' }],
+        fallback: null,
+        fallback_to: [],
+      }
+      const writes = hold('request_approval')
+      await mountAt('/gastos/gasto/HR-EXP-23')
+      await click('Ask for it to be reimbursed')
+      const dialog = () =>
+        document.body.querySelector(
+          '[role="dialog"][data-state="open"] [data-power-sheet="approval"]',
+        )
+      dialog()
+        .querySelector('button[data-field="assignee"]')
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+      await flush()
+      const ana = [...document.body.querySelectorAll('[role="option"]')].find(
+        (b) => b.textContent.trim() === 'Ana',
+      )
+      ana.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      )
+      await flush()
+      const reads = count('claim')
+      document.body.querySelector('[data-testid="approval-send"]').click()
+      await flush()
+      expect(dialog()).toBeNull()
+      expect(toast).toHaveBeenCalledWith('Sent to Ana · saving')
+      const [first] = writes.sent('request_approval')
+      expect(first.body).toMatchObject({
+        name: 'HR-EXP-23',
+        action: 'reimburse',
+        assignee: 'ana@example.test',
+        doctype: 'Expense Claim',
+      })
+      writes.answer('request_approval', {
+        assigned: ['Ana'],
+        created: 1,
+        already: 0,
+        assignments: [{ user: 'ana@example.test', full_name: 'Ana' }],
+      })
+      await flush()
+      expect(toast.success).toHaveBeenCalledWith('Request sent to Ana.', {
+        id: undefined,
+      })
+      expect(hero().textContent).toContain('Waiting on: Ana')
+      expect(count('claim')).toBe(reads)
+    })
+
+    it('a refused ask opens the sheet again with the person and the note; a lost one resends the same request id', async () => {
+      answers.claim = record(
+        {
+          name: 'HR-EXP-24',
+          state: 'to_reimburse',
+          docstatus: 1,
+          outstanding: 300,
+        },
+        [
+          {
+            key: 'reimburse',
+            allowed: false,
+            reason: 'Reimbursements are made by an accounts administrator.',
+            fallback: 'reimburse',
+          },
+        ],
+      )
+      answers.approval_options = {
+        candidates: [],
+        fallback: 'administrator',
+        fallback_to: ['Marta Ruiz'],
+      }
+      const writes = hold('request_approval')
+      await mountAt('/gastos/gasto/HR-EXP-24')
+      await click('Ask for it to be reimbursed')
+      const note = () =>
+        document.body.querySelector(
+          '[role="dialog"][data-state="open"] [data-power-sheet="approval"] textarea',
+        )
+      note().value = 'Antes del viernes'
+      note().dispatchEvent(new Event('input'))
+      await flush()
+      vi.useFakeTimers()
+      document.body.querySelector('[data-testid="approval-send"]').click()
+      await vi.advanceTimersByTimeAsync(10)
+      expect(toast).toHaveBeenCalledWith('Sent to Marta Ruiz · saving')
+      writes.lose('request_approval')
+      await vi.advanceTimersByTimeAsync(RESEND_MS[0])
+      const [first, again] = writes.sent('request_approval')
+      expect(again.body.request_id).toBe(first.body.request_id)
+      writes.refuse(
+        'request_approval',
+        'Nobody who can do it can open this expense.',
+        'PermissionError',
+      )
+      await vi.advanceTimersByTimeAsync(10)
+      expect(note().value).toBe('Antes del viernes')
+      expect(document.body.textContent).toContain(
+        'Nobody who can do it can open this expense.',
+      )
     })
   })
 })
@@ -3817,6 +4339,55 @@ describe('gastosPages', () => {
       expect(why.closest('[data-ui-sheet-actions]')).toBeTruthy()
       expect(why.textContent).toContain('Esa persona no paga facturas')
       expect(root.querySelector('[data-testid="bill-schedule"]')).toBeNull()
+      expect(count('invoice')).toBe(reads)
+    })
+
+    it('«Pedir aprobación» closes with «Enviada a …»; the bill takes the ask from the answer, never read again', async () => {
+      answers.invoice = record(
+        {},
+        {
+          actions: [
+            {
+              key: 'pay',
+              allowed: false,
+              reason: 'Payments are made by an accounts administrator.',
+              fallback: 'pay',
+            },
+          ],
+        },
+      )
+      answers.approval_options = {
+        candidates: [],
+        fallback: 'administrator',
+        fallback_to: ['Marta Ruiz'],
+      }
+      const writes = hold('request_approval')
+      await mountAt('/gastos/factura/PI-1')
+      root
+        .querySelector('[data-testid="bill-next"] [data-step="ask:pay"]')
+        .click()
+      await flush()
+      const reads = count('invoice')
+      document.body.querySelector('[data-testid="approval-send"]').click()
+      await flush()
+      expect(toast).toHaveBeenCalledWith('Sent to Marta Ruiz · saving')
+      expect(
+        document.body.querySelector(
+          '[role="dialog"][data-state="open"] [data-power-sheet="approval"]',
+        ),
+      ).toBeNull()
+      writes.answer('request_approval', {
+        assigned: ['Marta Ruiz'],
+        created: 0,
+        already: 1,
+        assignments: [{ user: 'marta@example.test', full_name: 'Marta Ruiz' }],
+      })
+      await flush()
+      expect(toast.success).toHaveBeenCalledWith(
+        'Marta Ruiz already has this bill in their pending list.',
+        expect.anything(),
+      )
+      expect(hero().textContent).toContain('Waiting on: Marta Ruiz')
       expect(count('invoice')).toBe(reads)
     })
 

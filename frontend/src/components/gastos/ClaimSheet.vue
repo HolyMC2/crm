@@ -5,7 +5,6 @@
     :open="open"
     :title="name ? __('Your expense') : __('New expense')"
     :subtitle="employeeLine"
-    :dismissible="!busy"
     @update:open="(value) => (value ? (open = true) : close())"
   >
     <div data-testid="claim-sheet">
@@ -213,21 +212,16 @@
       </div>
     </div>
     <template v-if="canAct" #actions>
-      <span v-if="step" role="status" class="text-sm text-ink-gray-6">{{
-        step
-      }}</span>
       <Button
         class="min-h-11 w-full"
         variant="subtle"
         data-testid="claim-save"
         :label="__('Save as draft')"
-        :disabled="busy"
         @click="submit(false)"
       />
       <Button
         variant="solid"
         class="min-h-11 w-full"
-        :loading="busy"
         :disabled="Boolean(options.guard)"
         data-testid="claim-send"
         :label="__('Send for approval')"
@@ -237,8 +231,8 @@
   </BottomSheet>
 </template>
 <script setup>
-import { computed, nextTick, reactive, ref, watch } from 'vue'
-import { Button, FormControl } from 'frappe-ui'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { Button, FormControl, toast } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
 import ClaimGuard from '@/components/gastos/ClaimGuard.vue'
 import ClaimPicker from '@/components/gastos/ClaimPicker.vue'
@@ -252,16 +246,20 @@ import {
   claimTypeOptions,
   claimTypesToSetUp,
   claimsApi,
+  keepClaim,
   money,
   pendingOperation,
-  runOnce,
+  sendClaim,
+  takeKeptClaim,
 } from '@/composables/useGastosEmpleados'
 import LucideCamera from '~icons/lucide/camera'
 import LucideUpload from '~icons/lucide/upload'
 import LucideWallet from '~icons/lucide/wallet'
 
 // «Nuevo gasto» / «Enviar a aprobar»: save → photo → send, each replay-safe.
-// A failed step keeps the draft and what was typed, and names what is missing.
+// It closes at the tap and the host shows the expense «Enviando…» while the
+// steps run in the queue (claimSaving); a failed step opens it again as typed,
+// photo included, with why.
 const props = defineProps({
   name: { type: String, default: '' },
   // The record's own payload when editing (document, expenses, photos).
@@ -273,8 +271,6 @@ const panel = ref(null)
 const camera = ref(null)
 const options = ref(null)
 const loading = ref(false)
-const busy = ref(false)
-const step = ref('')
 const tried = ref(false)
 const refusal = ref(null)
 const problem = ref(null)
@@ -285,6 +281,8 @@ const claimName = ref('')
 const modified = ref('')
 const photos = ref(0)
 let opener = null
+let gone = false
+onBeforeUnmount(() => (gone = true))
 const form = reactive({
   expense_type: '',
   amount: '',
@@ -294,7 +292,6 @@ const form = reactive({
   photo: null,
 })
 
-const saveKey = computed(() => `save:${claimName.value || 'new'}`)
 const employeeLine = computed(() => {
   const employee = options.value?.employee
   return employee
@@ -355,26 +352,32 @@ watch(
     if (!value) return
     const mine = ++openSeq
     opener = document.activeElement
-    refusal.value = null
-    problem.value = null
     tried.value = false
-    uploaded.value = false
-    claimName.value = props.name
-    modified.value = props.claim?.document?.modified || ''
-    photos.value = props.claim?.photos?.length || 0
+    // A send that failed after the sheet closed: as typed, photo included.
+    const back = takeKeptClaim(props.name)
+    refusal.value = back?.refusal || null
+    problem.value = back?.problem || null
+    uploaded.value = back?.progress.uploaded || false
+    claimName.value = back?.progress.claimName || props.name
+    modified.value =
+      back?.progress.modified || props.claim?.document?.modified || ''
+    photos.value = back?.progress.photos ?? (props.claim?.photos?.length || 0)
     const line = props.claim?.expenses?.[0]
-    const pending = pendingOperation(`save:${props.name || 'new'}`)
-    resumed.value = Boolean(pending)
+    const pending = pendingOperation(`save:${claimName.value || 'new'}`)
+    resumed.value = Boolean(pending) && !back
     const kept = pending?.data?.rows?.[0]
-    Object.assign(form, {
-      expense_type: kept?.expense_type || line?.type || '',
-      amount: kept?.amount ?? line?.amount ?? '',
-      expense_date: kept?.expense_date || line?.date || '',
-      description: kept?.description ?? line?.description ?? '',
-      approver: props.claim?.document?.approver || '',
-      photo: null,
-    })
-    setPreview(null)
+    Object.assign(
+      form,
+      back?.form || {
+        expense_type: kept?.expense_type || line?.type || '',
+        amount: kept?.amount ?? line?.amount ?? '',
+        expense_date: kept?.expense_date || line?.date || '',
+        description: kept?.description ?? line?.description ?? '',
+        approver: props.claim?.document?.approver || '',
+        photo: null,
+      },
+    )
+    setPreview(form.photo)
     options.value = null
     loading.value = true
     try {
@@ -411,9 +414,7 @@ function pick(event) {
 }
 
 function close() {
-  if (busy.value) return
   open.value = false
-  setPreview(null)
   nextTick(() => opener?.focus?.())
 }
 
@@ -430,70 +431,80 @@ function onAction(action) {
   else if (action.key === 'next') close()
 }
 
-async function upload(name) {
+async function upload(name, file) {
   const handler = new FilesUploadHandler()
-  await handler.upload(form.photo, {
-    fileObj: form.photo,
-    private: true,
-    folder: 'Home/Attachments',
-    doctype: CLAIM,
-    docname: name,
-  })
+  try {
+    await handler.upload(file, {
+      fileObj: file,
+      private: true,
+      folder: 'Home/Attachments',
+      doctype: CLAIM,
+      docname: name,
+    })
+  } catch (error) {
+    // The uploader rejects with Frappe's text (e.g. a file too large) or nothing.
+    throw typeof error === 'string' ? { message: error } : error
+  }
 }
 
-async function submit(sending) {
-  if (busy.value || loading.value) return
+// «Guardar» or «Enviar a aprobar» at the tap: the sheet closes and the steps
+// run in the queue; refused, it opens again as typed with why.
+function submit(sending) {
+  if (loading.value) return
   tried.value = true
   refusal.value = null
   problem.value = null
   const blocking = claimMissing(form, { photos: photos.value, sending })
   if (blocking.length) return focusField(blocking[0])
-  busy.value = true
-  try {
-    step.value = __('Saving…')
-    const saved = await runOnce(claimsApi, 'save_claim', saveKey.value, {
-      name: claimName.value,
-      modified: modified.value,
-      rows: claimRows(form),
-    })
-    resumed.value = false
-    if (!saved.ok) {
-      refusal.value = saved
-      return
-    }
-    claimName.value = saved.name
-    modified.value = saved.modified
-    if (form.photo && !uploaded.value) {
-      step.value = __('Uploading the photo…')
-      await upload(saved.name)
-      uploaded.value = true
-      photos.value += 1
-    }
-    if (!sending) {
-      emit('saved', saved)
-      busy.value = false
-      return close()
-    }
-    step.value = __('Sending…')
-    const sent = await runOnce(claimsApi, 'send', `send:${saved.name}`, {
-      name: saved.name,
-      approver: form.approver,
-    })
-    if (!sent.ok) {
-      refusal.value = sent
-      return
-    }
-    emit('sent', sent)
-    busy.value = false
-    close()
-  } catch (error) {
-    // The uploader rejects with Frappe's text (e.g. a file too large) or nothing.
-    problem.value = claimProblem(
-      typeof error === 'string' ? { message: error } : error,
-    )
-  } finally {
-    busy.value = false
-    step.value = ''
+  const key = props.name
+  const typed = { ...form }
+  const progress = {
+    claimName: claimName.value,
+    modified: modified.value,
+    uploaded: uploaded.value,
+    photos: photos.value,
   }
+  const type = typeOptions.value.find((t) => t.value === typed.expense_type)
+  const shown = {
+    kind: sending ? 'send' : 'save',
+    type_label: type?.label || typed.expense_type,
+    amount: Number(typed.amount),
+    currency: options.value?.currency || '',
+    date: typed.expense_date,
+    note: String(typed.description || '').trim(),
+  }
+  const outcome = sendClaim(key, {
+    rows: claimRows(typed),
+    approver: typed.approver,
+    photo: typed.photo,
+    upload: (name) => upload(name, typed.photo),
+    sending,
+    progress,
+    shown,
+  })
+  close()
+  outcome.then((answer) => {
+    const result = answer.result
+    if (answer.status === 'done' && result?.ok) {
+      if (gone) return toast.success(result.message)
+      return emit(sending ? 'sent' : 'saved', result)
+    }
+    keepClaim(key, {
+      form: typed,
+      progress,
+      refusal: answer.status === 'done' ? result : null,
+      problem: answer.status === 'done' ? null : answer.problem,
+    })
+    // Back as typed with why, unless the host moved on or another sheet is open.
+    if (
+      gone ||
+      open.value ||
+      document.querySelector('[role="dialog"][data-state="open"]')
+    )
+      return toast.error(
+        answer.status === 'done' ? result?.message : answer.problem.detail,
+      )
+    open.value = true
+  })
 }
 </script>

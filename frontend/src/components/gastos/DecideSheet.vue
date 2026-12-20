@@ -4,7 +4,6 @@
   <BottomSheet
     :open="open"
     :title="title"
-    :dismissible="!busy"
     @update:open="(value) => (value ? (open = true) : close())"
   >
     <div class="space-y-4" data-testid="decide-sheet">
@@ -56,14 +55,12 @@
       <Button
         class="min-h-11 w-full"
         :label="__('Cancel', null, 'Gastos')"
-        :disabled="busy"
         @click="close"
       />
       <Button
         variant="solid"
         class="min-h-11 w-full"
         :theme="mode === 'reject' ? 'red' : 'gray'"
-        :loading="busy"
         data-testid="decide-confirm"
         :label="confirmLabel"
         @click="decide"
@@ -76,26 +73,22 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { Button, FormControl } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
 import ClaimGuard from '@/components/gastos/ClaimGuard.vue'
-import {
-  claimProblem,
-  claimsApi,
-  money,
-  pendingOperation,
-  runOnce,
-  sameDecision,
-} from '@/composables/useGastosEmpleados'
+import { money, pendingOperation } from '@/composables/useGastosEmpleados'
 
 // «Aprobar menos», «Rechazar» and «Pedir corrección» (a reason is required);
-// plain «Aprobar» is one tap on the record and never opens this sheet.
+// plain «Aprobar» is one tap on the record and never opens this sheet. It
+// closes at the tap and the page decides (the done card shows at once); a
+// refusal the typed values can fix opens it again as typed (`kept`), with why.
 const props = defineProps({
   claim: { type: Object, required: true },
   mode: { type: String, default: 'less' },
+  // A refused decision: { mode, amount, reason, refusal, problem }.
+  kept: { type: Object, default: null },
 })
-const emit = defineEmits(['decided', 'action'])
+const emit = defineEmits(['decide', 'action'])
 const open = defineModel({ type: Boolean, default: false })
 const amount = ref('')
 const reason = ref('')
-const busy = ref(false)
 const tried = ref(false)
 const refusal = ref(null)
 const problem = ref(null)
@@ -150,15 +143,16 @@ watch(open, async (value) => {
   opener = document.activeElement
   const pending = pendingOperation(key.value)
   resumed.value = Boolean(pending)
-  amount.value = pending?.data?.sanctioned ?? props.claim.claimed ?? ''
-  reason.value = pending?.data?.reason || ''
+  const kept = props.kept?.mode === props.mode ? props.kept : null
+  amount.value =
+    pending?.data?.sanctioned ?? kept?.amount ?? props.claim.claimed ?? ''
+  reason.value = pending?.data?.reason || kept?.reason || ''
   tried.value = false
-  refusal.value = null
-  problem.value = null
+  refusal.value = kept?.refusal || null
+  problem.value = kept?.problem || null
 })
 
 function close() {
-  if (busy.value) return
   open.value = false
   nextTick(() => opener?.focus?.())
 }
@@ -168,36 +162,23 @@ function onAction(action) {
   emit('action', action)
 }
 
-async function decide() {
+// The page sends it: the sheet closes at the tap. A different decision still
+// unconfirmed is never sent under this one (the page checks it first).
+function decide() {
   tried.value = true
   if (missing.value) return
-  busy.value = true
-  refusal.value = null
-  problem.value = null
-  try {
-    const data = {
-      name: props.claim.name,
-      decision: props.mode === 'less' ? 'approve' : props.mode,
-      modified: props.claim.modified,
-      reason: String(reason.value).trim(),
-    }
-    if (props.mode === 'less') data.sanctioned = Number(amount.value)
-    // A different decision still unconfirmed is never sent under this one.
-    const result = await runOnce(claimsApi, 'decide', key.value, data, {
-      same: sameDecision(data),
-    })
-    resumed.value = false
-    if (!result.ok) {
-      refusal.value = result
-      return
-    }
-    busy.value = false
-    open.value = false
-    emit('decided', result)
-  } catch (error) {
-    problem.value = claimProblem(error)
-  } finally {
-    busy.value = false
+  const data = {
+    name: props.claim.name,
+    decision: props.mode === 'less' ? 'approve' : props.mode,
+    modified: props.claim.modified,
+    reason: String(reason.value).trim(),
   }
+  if (props.mode === 'less') data.sanctioned = Number(amount.value)
+  emit('decide', data, {
+    mode: props.mode,
+    amount: amount.value,
+    reason: reason.value,
+  })
+  close()
 }
 </script>
