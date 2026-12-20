@@ -802,7 +802,7 @@ describe('review answers before the draft', () => {
     const page = source('pages/CapturaRevision.vue')
     expect(page).toContain('@click="answerPayment(option.value)"')
     expect(page).toContain("(value) => value && answerPayment('other', value)")
-    expect(page).toContain("tap('payment', 'answer_payment', args, () => {")
+    expect(page).toMatch(/tap\(\s*'payment',\s*'answer_payment',\s*args,/)
   })
 
   it('lets a chat capture it cannot draft be discarded, and says why', () => {
@@ -1046,20 +1046,102 @@ describe('review line taps answer at the tap', () => {
     expect(lineOf(el, 'LINE B').textContent).not.toContain('no existe')
   })
 
-  it('a lost answer is decided by reading the review after the run', async () => {
+  it('a lost answer the review lacks is told on its line; one it has says nothing', async () => {
     const server = captureServer(review())
     const { el } = await open(server)
     await tap(lineOf(el, 'LINE B'), 'Item B')
-    // the write never answered and was not kept: the read says so
+    // the write never answered and was not kept: the read says so, on that line
     await server.lose()
     expect(server.calls).toEqual(['review', 'map_line', 'review'])
     expect(lineOf(el, 'LINE B').textContent).toContain('Choose the item')
-    // kept after all: the read shows it, and nothing is refused
+    expect(
+      lineOf(el, 'LINE B').querySelector('[role="alert"]').textContent,
+    ).toContain('No connection. Nothing was changed.')
+    expect(lineOf(el, 'LINE C').querySelector('[role="alert"]')).toBeNull()
+    // kept after all: the read shows it, and nothing is said
     await tap(lineOf(el, 'LINE B'), 'Item B')
     server.state.review = review({ b: B_MAPPED })
     await server.lose()
     expect(lineOf(el, 'LINE B').textContent).toContain('Item assigned')
     expect(el.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('a draft waiting behind a lost tap the review lacks is not made', async () => {
+    const server = captureServer(review())
+    const { el } = await open(server)
+    await tap(lineOf(el, 'LINE C'), 'Leave out')
+    await tap(el, 'Create draft')
+    await server.lose()
+    expect(server.calls).toEqual(['review', 'drop_line', 'review'])
+    expect(server.waiting()).toEqual([])
+    expect(lineOf(el, 'LINE C').textContent).toContain('Choose the item')
+    expect(lineOf(el, 'LINE C').textContent).toContain(
+      'No connection. Nothing was changed.',
+    )
+    expect(buttonOf(el, 'Create draft').disabled).toBe(false)
+  })
+
+  it('a draft waiting behind a lost tap the review kept is made', async () => {
+    const server = captureServer(review())
+    const { el } = await open(server)
+    await tap(lineOf(el, 'LINE C'), 'Leave out')
+    await tap(el, 'Create draft')
+    server.state.review = review({ c: C_OUT })
+    await server.lose()
+    expect(server.waiting()).toEqual(['create_draft'])
+    expect(lineOf(el, 'LINE C').textContent).toContain('Left out')
+    expect(el.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('two refusals on one line put back what the books sent', async () => {
+    const server = captureServer(review())
+    const { el } = await open(server)
+    await tap(lineOf(el, 'LINE B'), 'Item B')
+    await tap(lineOf(el, 'LINE B'), 'Leave out')
+    await server.refuse('El artículo ITEM-B no existe o está deshabilitado.')
+    await server.refuse('Esta captura ya no se puede cambiar.')
+    expect(lineOf(el, 'LINE B').textContent).toContain('Choose the item')
+    expect(lineOf(el, 'LINE B').textContent).not.toContain('Item assigned')
+    expect(lineOf(el, 'LINE B').textContent).toContain(
+      'Esta captura ya no se puede cambiar.',
+    )
+    expect(server.calls).toEqual(['review', 'map_line', 'drop_line'])
+  })
+
+  it('while a tap saves, the totals hold back their verdict and the blockers wait', async () => {
+    const blocked = {
+      can: {
+        edit: true,
+        create_draft: false,
+        create_item: false,
+        discard: true,
+        blockers: ['Assign or create the item of 2 line(s).'],
+      },
+    }
+    const server = captureServer(review({}, blocked))
+    const { el } = await open(server)
+    const totals = () => el.querySelector('section[aria-label="Totals"]')
+    const blockers = () =>
+      el.querySelector('ul[aria-label="Before creating the draft"]')
+    expect(totals().textContent).toContain('Matches')
+    expect(blockers().getAttribute('aria-busy')).toBe('false')
+    await tap(lineOf(el, 'LINE C'), 'Leave out')
+    expect(totals().textContent).not.toContain('Matches')
+    expect(totals().textContent).not.toContain('Does not match')
+    expect(totals().querySelector('dl').getAttribute('aria-busy')).toBe('true')
+    expect(blockers().getAttribute('aria-busy')).toBe('true')
+    await server.ok(
+      review(
+        { c: C_OUT },
+        {
+          ...blocked,
+          totals: { lines: 20, document: 30, matches: false, currency: 'MXN' },
+        },
+      ),
+    )
+    expect(totals().textContent).toContain('Does not match')
+    expect(totals().textContent).toContain('Difference')
+    expect(totals().querySelector('dl').getAttribute('aria-busy')).toBe('false')
   })
 
   it('«¿Ya se pagó?» shows as asked until the books keep the answer', async () => {
@@ -1138,5 +1220,21 @@ describe('review line taps answer at the tap', () => {
     expect(toast.error).toHaveBeenCalledWith(
       'A change to the capture of Supplier One was not saved: El artículo ITEM-B no existe o está deshabilitado.',
     )
+  })
+
+  it('the toast names no supplier when the capture has none', async () => {
+    const server = captureServer(
+      review({}, { supplier: { name: null, title: null, read_as: '' } }),
+    )
+    const { el } = await open(server)
+    await tap(lineOf(el, 'LINE B'), 'Item B')
+    const [app, node] = mounted.pop()
+    app.unmount()
+    node.remove()
+    await server.refuse('El artículo ITEM-B no existe o está deshabilitado.')
+    expect(toast.error).toHaveBeenCalledWith(
+      'A change to a capture was not saved: El artículo ITEM-B no existe o está deshabilitado.',
+    )
+    expect(el.isConnected).toBe(false)
   })
 })

@@ -62833,3 +62833,8 @@ msgstr "No se guardó."
 msgctxt "Captura"
 msgid "A change to the capture of {0} was not saved: {1}"
 msgstr "No se guardó un cambio en la captura de {0}: {1}"
+
+#: frontend/src/pages/CapturaRevision.vue
+msgctxt "Captura"
+msgid "A change to a capture was not saved: {0}"
+msgstr "No se guardó un cambio en una captura: {0}"

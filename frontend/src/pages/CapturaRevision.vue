@@ -204,7 +204,7 @@
             <p
               v-if="refused.supplier"
               role="alert"
-              class="text-sm text-ink-red-6"
+              class="text-sm text-ink-red-7"
             >
               {{ refused.supplier }}
             </p>
@@ -377,7 +377,7 @@
                 <p
                   v-if="refused[`line:${line.idx}`]"
                   role="alert"
-                  class="text-sm text-ink-red-6"
+                  class="text-sm text-ink-red-7"
                 >
                   {{ refused[`line:${line.idx}`] }}
                 </p>
@@ -464,6 +464,17 @@
                       >· {{ priceFacts(line).sells.margin }}</span
                     >
                   </span>
+                </div>
+                <div
+                  v-else-if="
+                    line.state === 'mapped' &&
+                    line.prices_coming &&
+                    !changing[line.idx]
+                  "
+                  class="min-h-11 text-sm sm:min-h-0"
+                  aria-hidden="true"
+                >
+                  &nbsp;
                 </div>
 
                 <!-- Waiting (or changing): candidates, create, search. -->
@@ -696,7 +707,7 @@
             <p
               v-if="refused.warehouse"
               role="alert"
-              class="text-sm text-ink-red-6"
+              class="text-sm text-ink-red-7"
             >
               {{ refused.warehouse }}
             </p>
@@ -717,18 +728,19 @@
                 {{ __('Totals') }}
               </h2>
               <Badge
+                v-if="!saving"
                 :theme="totals.verdict.theme"
                 :label="totals.verdict.label"
               />
             </div>
-            <dl class="space-y-1 text-sm">
+            <dl class="space-y-1 text-sm" :aria-busy="saving">
               <div
                 v-for="row in totals.rows"
                 :key="row.key"
                 class="flex justify-between gap-3"
               >
                 <dt class="text-ink-gray-6">{{ row.label }}</dt>
-                <dd class="tabular-nums text-ink-gray-9">
+                <dd class="tabular-nums" :class="figureInk">
                   {{ money(row.amount, totals.currency) }}
                 </dd>
               </div>
@@ -736,18 +748,18 @@
                 class="flex justify-between gap-3 border-t border-outline-gray-1 pt-1"
               >
                 <dt class="text-ink-gray-6">{{ __('Sum') }}</dt>
-                <dd class="tabular-nums font-medium text-ink-gray-9">
+                <dd class="tabular-nums font-medium" :class="figureInk">
                   {{ money(totals.sum, totals.currency) }}
                 </dd>
               </div>
               <div v-if="totals.document" class="flex justify-between gap-3">
                 <dt class="text-ink-gray-6">{{ __('Document total') }}</dt>
-                <dd class="tabular-nums font-medium text-ink-gray-9">
+                <dd class="tabular-nums font-medium" :class="figureInk">
                   {{ money(totals.document, totals.currency) }}
                 </dd>
               </div>
               <div
-                v-if="totals.matches === false && totals.difference"
+                v-if="!saving && totals.matches === false && totals.difference"
                 class="flex justify-between gap-3 text-ink-red-7"
               >
                 <dt>{{ __('Difference') }}</dt>
@@ -760,7 +772,7 @@
                 class="flex justify-between gap-3"
               >
                 <dt class="text-ink-gray-6">{{ __('Draft total') }}</dt>
-                <dd class="tabular-nums font-medium text-ink-gray-9">
+                <dd class="tabular-nums font-medium" :class="figureInk">
                   {{ money(totals.draft, totals.draftCurrency) }}
                 </dd>
               </div>
@@ -771,7 +783,7 @@
                 data-testid="captura-settlement"
               >
                 <dt class="text-ink-gray-6">{{ __('Payment') }}</dt>
-                <dd class="text-right text-ink-gray-9">{{ settlement }}</dd>
+                <dd class="text-right" :class="figureInk">{{ settlement }}</dd>
               </div>
             </dl>
           </section>
@@ -844,7 +856,7 @@
                 <p
                   v-if="refused.payment"
                   role="alert"
-                  class="text-sm text-ink-red-6"
+                  class="text-sm text-ink-red-7"
                 >
                   {{ refused.payment }}
                 </p>
@@ -876,8 +888,10 @@
             </p>
             <ul
               v-if="review.can?.blockers?.length"
-              class="space-y-1 text-sm text-ink-gray-7"
+              class="space-y-1 text-sm"
+              :class="saving ? 'text-ink-gray-6' : 'text-ink-gray-7'"
               :aria-label="__('Before creating the draft')"
+              :aria-busy="saving"
             >
               <li
                 v-for="(blocker, i) in review.can.blockers"
@@ -885,7 +899,8 @@
                 class="flex gap-2"
               >
                 <LucideCircleAlert
-                  class="mt-0.5 h-4 w-4 shrink-0 text-ink-amber-9"
+                  class="mt-0.5 h-4 w-4 shrink-0"
+                  :class="saving ? 'text-ink-gray-6' : 'text-ink-amber-9'"
                 />
                 {{ blocker }}
               </li>
@@ -1024,13 +1039,23 @@ let ticket = 0
 const taps = useTapWrites({ settle: settleRun })
 let runAnswer = null
 let runLost = false
+let runRefused = false
 let settling = Promise.resolve()
 let refusals = 0
 let gone = false
+let tapSeq = 0
+// the last review the books sent, untouched by taps: a run of refusals ends on it
+let served = null
 // a refusal's reason, shown on what it refused: supplier, warehouse, payment, line:<idx>
 const refused = reactive({})
+// a lost answer the next review read decides: key → { reason, kept(review) }
+const unsure = new Map()
+// the newest tap on each key: an older tap's lost answer no longer speaks for it
+const newest = new Map()
 // «¿Ya se pagó?» answered and not kept yet: { choice, account }
 const asked = ref(null)
+// a tap is on screen before the books answer: the totals' verdict and the blockers wait
+const saving = ref(false)
 
 const back = computed(() => capturaReturn(route.query))
 const backLabel = computed(() =>
@@ -1040,15 +1065,22 @@ const backLabel = computed(() =>
 )
 const duplicate = computed(() => route.query.duplicate === '1')
 const status = computed(() => captureStatus(review.value))
-const title = computed(
+const supplierTitle = computed(
   () =>
     review.value?.supplier?.title ||
     review.value?.payment?.invoice?.supplier_name ||
     review.value?.supplier?.read_as ||
-    review.value?.doc_label ||
-    __('Capture document'),
+    '',
+)
+const title = computed(
+  () =>
+    supplierTitle.value || review.value?.doc_label || __('Capture document'),
 )
 const totals = computed(() => totalsSummary(review.value?.totals))
+// what the books worked out before a tap they have not answered yet
+const figureInk = computed(() =>
+  saving.value ? 'text-ink-gray-6' : 'text-ink-gray-9',
+)
 const settlement = computed(() =>
   settlementText(review.value?.settlement, (n) =>
     money(n, totals.value.currency),
@@ -1143,9 +1175,11 @@ function syncPayForm(data) {
 
 function apply(data) {
   if (!data) return
+  served = structuredClone(data)
   review.value = data
   loadError.value = ''
   asked.value = null
+  saving.value = false
   syncPayForm(data)
   for (const line of data.lines || []) {
     if (line.state !== 'mapped') delete changing[line.idx]
@@ -1230,13 +1264,17 @@ function answerLost(error) {
   return !status || status === 429 || status >= 500
 }
 
-/** A line tap: `change` shows it on the review now and returns how to take it back; the write queues behind the others. */
-function tap(key, method, args, change) {
+/** A line tap: `change` shows it on the review now and returns how to take it back; the write queues behind the others; `kept(review)` says whether a review has it, for a lost answer. */
+function tap(key, method, args, change, kept) {
   const mine = ticket
   const name = props.name
-  const where = title.value
+  const where = supplierTitle.value
+  const id = ++tapSeq
+  newest.set(key, id)
+  unsure.delete(key)
   delete refused[key]
   problem.value = ''
+  saving.value = true
   const undo = change()
   return taps.run(async () => {
     try {
@@ -1244,37 +1282,67 @@ function tap(key, method, args, change) {
       if (mine === ticket) runAnswer = data
     } catch (error) {
       if (!answerLost(error)) refuse(key, undo, error, mine, where)
-      else if (mine === ticket) runLost = true
+      else if (mine === ticket) {
+        runLost = true
+        if (newest.get(key) === id)
+          unsure.set(key, { reason: lostReason(error), kept })
+      }
     }
   })
+}
+
+// Said on what a lost answer changed when the review read after it lacks it.
+function lostReason(error) {
+  return error?.offline
+    ? __('No connection. Nothing was changed.')
+    : capturaMessage(error)
 }
 
 function refuse(key, undo, error, mine, where) {
   const reason = capturaMessage(error)
   if (gone || mine !== ticket) {
     toast.error(
-      __(
-        'A change to the capture of {0} was not saved: {1}',
-        [where, reason],
-        'Captura',
-      ),
+      where
+        ? __(
+            'A change to the capture of {0} was not saved: {1}',
+            [where, reason],
+            'Captura',
+          )
+        : __('A change to a capture was not saved: {0}', [reason], 'Captura'),
     )
     return
   }
   refusals++
+  runRefused = true
   undo()
   refused[key] = reason
 }
 
-// The run of taps ended: its newest answer is the review; a lost answer reads it.
+// The run of taps ended: its newest answer is the review; a lost answer reads
+// it; a run the books refused whole ends on the review they sent last.
 function settleRun() {
-  if (!runLost && !runAnswer) return settling
+  const restore = runRefused
+  runRefused = false
+  if (!runLost && !runAnswer) {
+    if (restore && served) apply(served)
+    return settling
+  }
   const lost = runLost
   const answer = runAnswer
   runLost = false
   runAnswer = null
   settling = lost ? readAfterRun() : Promise.resolve(apply(answer))
   return settling
+}
+
+/** A lost answer the review lacks is told on what it changed, and stops a draft waiting behind it; one it has says nothing. */
+function decide(data) {
+  for (const [key, { reason, kept }] of unsure) {
+    if (kept(data)) continue
+    refusals++
+    refused[key] = reason
+  }
+  unsure.clear()
 }
 
 async function readAfterRun() {
@@ -1285,7 +1353,10 @@ async function readAfterRun() {
     if (mine !== ticket) return
     // a newer tap is on screen: the read after its run decides
     if (!taps.isFresh(from)) runLost = true
-    else apply(data)
+    else {
+      apply(data)
+      decide(data)
+    }
   } catch (error) {
     if (mine !== ticket) return
     runLost = true
@@ -1298,6 +1369,10 @@ async function readAfterRun() {
 async function afterTaps() {
   await taps.enqueue(() => {})
   await settleRun()
+}
+
+function lineAt(data, idx) {
+  return (data?.lines || []).find((l) => l.idx === idx)
 }
 
 /** Patches one line of the review; the undo puts it back unless a later tap changed it again. */
@@ -1321,54 +1396,78 @@ function patchLine(idx, fields) {
 
 function setSupplier(option) {
   if (!option?.value) return
-  tap('supplier', 'set_supplier', { supplier: option.value }, () => {
-    const before = toRaw(review.value.supplier)
-    const patched = { ...before, name: option.value, title: option.label }
-    review.value.supplier = patched
-    return () => {
-      if (toRaw(review.value?.supplier) === patched)
-        review.value.supplier = before
-    }
-  })
+  tap(
+    'supplier',
+    'set_supplier',
+    { supplier: option.value },
+    () => {
+      const before = toRaw(review.value.supplier)
+      const patched = { ...before, name: option.value, title: option.label }
+      review.value.supplier = patched
+      return () => {
+        if (toRaw(review.value?.supplier) === patched)
+          review.value.supplier = before
+      }
+    },
+    (r) => r.supplier?.name === option.value,
+  )
 }
 
 function dropLine(line, dropped) {
   const idx = line.idx
   const state = line.candidates?.length ? 'ask' : 'new'
-  tap(`line:${idx}`, 'drop_line', { idx, dropped: dropped ? 1 : 0 }, () => {
-    const undo = patchLine(
-      idx,
-      dropped
-        ? { state: 'dropped', item_code: null, item_name: null }
-        : { state },
-    )
-    if (dropped) delete changing[idx]
-    return undo
-  })
+  tap(
+    `line:${idx}`,
+    'drop_line',
+    { idx, dropped: dropped ? 1 : 0 },
+    () => {
+      const undo = patchLine(
+        idx,
+        dropped
+          ? { state: 'dropped', item_code: null, item_name: null }
+          : { state },
+      )
+      if (dropped) delete changing[idx]
+      return undo
+    },
+    (r) => (lineAt(r, idx)?.state === 'dropped') === dropped,
+  )
 }
 
 function setWarehouse(value) {
   if (!value || !review.value?.warehouse) return
-  tap('warehouse', 'set_warehouse', { warehouse: value }, () => {
-    const before = toRaw(review.value.warehouse)
-    const patched = { ...before, value, reason: null }
-    review.value.warehouse = patched
-    return () => {
-      if (toRaw(review.value?.warehouse) === patched)
-        review.value.warehouse = before
-    }
-  })
+  tap(
+    'warehouse',
+    'set_warehouse',
+    { warehouse: value },
+    () => {
+      const before = toRaw(review.value.warehouse)
+      const patched = { ...before, value, reason: null }
+      review.value.warehouse = patched
+      return () => {
+        if (toRaw(review.value?.warehouse) === patched)
+          review.value.warehouse = before
+      }
+    },
+    (r) => r.warehouse?.value === value,
+  )
 }
 
 // Money: the answer shows as asked (its button spinning, the others off) until the books keep it.
 function answerPayment(choice, account = null) {
   const args = account ? { choice, account } : { choice }
-  tap('payment', 'answer_payment', args, () => {
-    asked.value = { choice, account }
-    return () => {
-      asked.value = null
-    }
-  })
+  tap(
+    'payment',
+    'answer_payment',
+    args,
+    () => {
+      asked.value = { choice, account }
+      return () => {
+        asked.value = null
+      }
+    },
+    (r) => !(r.questions || []).some((q) => q.type === 'payment_confirmation'),
+  )
 }
 
 // A mapped line being changed has no staged proposal: ask what a new item
@@ -1391,21 +1490,28 @@ async function startChange(line) {
 }
 
 // «Es este producto»: the line reads as assigned now; what it cost and sells
-// for come with the answer.
+// for come with the answer, into a slot kept for them so the lines below stay put.
 function mapLine(line, itemCode, itemName) {
   if (!itemCode) return
   const idx = line.idx
-  tap(`line:${idx}`, 'map_line', { idx, item_code: itemCode }, () => {
-    const undo = patchLine(idx, {
-      item_code: itemCode,
-      item_name: itemName || itemCode,
-      state: 'mapped',
-      paid: null,
-      selling: null,
-    })
-    changing[idx] = false
-    return undo
-  })
+  tap(
+    `line:${idx}`,
+    'map_line',
+    { idx, item_code: itemCode },
+    () => {
+      const undo = patchLine(idx, {
+        item_code: itemCode,
+        item_name: itemName || itemCode,
+        state: 'mapped',
+        paid: null,
+        selling: null,
+        prices_coming: true,
+      })
+      changing[idx] = false
+      return undo
+    },
+    (r) => lineAt(r, idx)?.item_code === itemCode,
+  )
 }
 
 async function createItem(line) {
@@ -1439,7 +1545,7 @@ function savePayment() {
 
 async function createDraft() {
   // The draft is built from what the worker sees: no line tap before it was
-  // refused or is still unknown.
+  // refused, lost and not kept, or is still unknown.
   const seen = refusals
   const landed = () => refusals === seen && !runLost
   // Typed payment details go first, so the draft is built from them.
@@ -1506,9 +1612,14 @@ watch(
     for (const key of Object.keys(drafts)) delete drafts[key]
     for (const key of Object.keys(refused)) delete refused[key]
     taps.reset()
+    unsure.clear()
+    newest.clear()
     runAnswer = null
     runLost = false
+    runRefused = false
+    served = null
     asked.value = null
+    saving.value = false
     load()
   },
   { immediate: true },
