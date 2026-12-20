@@ -1453,6 +1453,108 @@ describe('productoRecord', () => {
       expect(recordReads(calls)).toBe(reads + 1)
     })
 
+    it('a teammate’s change read while an «Avísame» starts and ends is read once more after it', async () => {
+      const { hoyLive } = await import('@/composables/useHoy')
+      stocked()
+      const calls = serve({
+        avisame_stock: {
+          name: 'AV-2',
+          condition: 'Cuando baje de 4 en Norte',
+          status: 'Activo',
+          note: '',
+        },
+      })
+      await mountAt('/productos/ABIBMEX000130')
+      const reads = recordReads(calls)
+      // A teammate raised Centro's minimum; the live watch reads the record.
+      const saved = record
+      const held = deferred()
+      record = held.promise
+      hoyLive(null).notify({ doctype: 'Item', name: 'ABIBMEX000130' })
+      await vi.waitFor(() => expect(recordReads(calls)).toBe(reads + 1))
+      record = saved
+      // The aviso starts and ends while that read runs.
+      row('Norte - D').querySelector('[data-minimos-watch-on]').click()
+      await flush()
+      expect(saving(row('Norte - D'))).toBeNull()
+      record.reorder.stores = record.reorder.stores.map((store) =>
+        store.warehouse === 'Centro - D'
+          ? { ...store, reorder_level: 7 }
+          : store.warehouse === 'Norte - D'
+            ? { ...store, watch: { name: 'AV-2', status: 'activo' } }
+            : store,
+      )
+      held.resolve(record)
+      await flush()
+      expect(recordReads(calls)).toBe(reads + 2)
+      expect(
+        words(row('Centro - D').querySelector('[data-minimos-line]')),
+      ).toBe('On hand 2 · Minimum 7 · Order 10')
+      expect(
+        row('Norte - D').querySelector('[data-minimos-watch-off]'),
+      ).not.toBeNull()
+    })
+
+    it('«Avísame» on a store while another’s minimum is saving stays on through that answer', async () => {
+      stocked()
+      const minimum = deferred()
+      const calls = serve({
+        save_reorder: () => minimum.promise,
+        avisame_stock: {
+          name: 'AV-2',
+          condition: 'Cuando baje de 4 en Norte',
+          status: 'Activo',
+          note: '',
+        },
+        quitar: { ok: true },
+      })
+      await mountAt('/productos/ABIBMEX000130')
+      const reads = recordReads(calls)
+      row('Centro - D').querySelector('[data-minimos-open]').click()
+      await vi.waitFor(() => expect(sheet()).not.toBeNull())
+      const level = document.querySelector('input[data-minimo-level]')
+      level.value = '8'
+      level.dispatchEvent(new Event('input'))
+      await flush()
+      document.querySelector('[data-minimo-save]').click()
+      await vi.waitFor(() => expect(sheet()).toBeNull())
+      row('Norte - D').querySelector('[data-minimos-watch-on]').click()
+      await flush()
+      expect(
+        row('Norte - D').querySelector('[data-minimos-watch-off]'),
+      ).not.toBeNull()
+      // Centro's answer was read before the aviso reached Doco.
+      minimum.resolve({
+        item: 'ABIBMEX000130',
+        modified: '2026-10-08 10:05:00',
+        prices: record.prices,
+        reorder: {
+          modified: '2026-10-08 10:05:00',
+          can_edit: true,
+          stores: stores().map((store) =>
+            store.warehouse === 'Centro - D'
+              ? { ...store, reorder_level: 8 }
+              : store,
+          ),
+        },
+      })
+      await flush()
+      expect(
+        words(row('Centro - D').querySelector('[data-minimos-line]')),
+      ).toBe('On hand 2 · Minimum 8 · Order 10')
+      expect(
+        row('Norte - D').querySelector('[data-minimos-watch-off]'),
+      ).not.toBeNull()
+      expect(saving(row('Norte - D'))).toBeNull()
+      // «Quitar aviso» removes the aviso the answer named.
+      row('Norte - D').querySelector('[data-minimos-watch-off]').click()
+      await flush()
+      expect(calls.find(([method]) => method === 'quitar')[1]).toEqual({
+        name: 'AV-2',
+      })
+      expect(recordReads(calls)).toBe(reads)
+    })
+
     it('a tap on a store opens its minimum; «Guardar» sends that row with the modified', async () => {
       stocked()
       const calls = serve({
@@ -2003,6 +2105,10 @@ describe('productoRecord', () => {
       expect(
         saving(root.querySelector('[data-producto-prices]')),
       ).not.toBeNull()
+      // The hero's spinner sits in its card's corner, never in the price line.
+      const hero = root.querySelector('a[href="#precios"]')
+      expect(hero.textContent).toContain('$140.00')
+      expect(saving(hero)?.parentElement).toBe(hero)
       await vi.waitFor(() => expect(dialog()).toBeNull())
       const [, sent] = calls.find(([method]) => method === 'change_price')
       expect(sent).toMatchObject({
@@ -2133,6 +2239,29 @@ describe('productoRecord', () => {
       await flush()
       expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1)
       expect(dialog().querySelector('input[type="number"]').value).toBe('140')
+    })
+
+    it('another product opened while a price is saving shows none of it, and its «Cambiar precio» opens at once', async () => {
+      const price = deferred()
+      serveAll({ change_price: () => price.promise })
+      const router = await mountAt('/productos/ABIBMEX000130')
+      await typePrice('140')
+      button('Confirm price').click()
+      await vi.waitFor(() => expect(dialog()).toBeNull())
+      expect(saving(root)).not.toBeNull()
+      await router.push('/productos/ABIBMEX000131')
+      await flush()
+      expect(saving(root)).toBeNull()
+      root.querySelector('[data-action="price"]').click()
+      await vi.waitFor(() => expect(dialog()).not.toBeNull())
+      price.resolve({
+        item: 'ABIBMEX000130',
+        updated: 1,
+        inserted: 0,
+        price_lists: ['Standard Selling'],
+        prices: priced(140, 'r2'),
+      })
+      await flush()
     })
 
     it('a price answer moves the product’s version: the next edit sends it', async () => {

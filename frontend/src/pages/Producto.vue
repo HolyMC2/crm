@@ -31,7 +31,7 @@
             <span class="truncate text-sm leading-tight text-ink-gray-6">{{
               kindLine
             }}</span>
-            <Guardando v-if="taps.pending.has('datos')" />
+            <Guardando v-if="isSaving('datos')" />
           </span>
         </div>
       </template>
@@ -349,8 +349,14 @@
             >
               <a
                 href="#precios"
-                class="rounded-6 bg-surface-gray-1 px-4 py-3 ring-1 ring-outline-gray-1 hover:bg-surface-gray-2"
+                class="relative rounded-6 bg-surface-gray-1 px-4 py-3 ring-1 ring-outline-gray-1 hover:bg-surface-gray-2"
               >
+                <!-- In the card's corner, so the price line is never wider
+                     while it saves. -->
+                <Guardando
+                  v-if="pricesSaving.includes(defaultPrice?.price_list)"
+                  class="absolute right-3 top-3"
+                />
                 <dt class="text-xs text-ink-gray-6">
                   {{
                     priceListLabel(defaultPrice?.price_list) ||
@@ -367,7 +373,7 @@
                 </dd>
                 <dd
                   v-else
-                  class="mt-0.5 flex items-center gap-2 text-2xl font-semibold tabular-nums text-ink-gray-9"
+                  class="mt-0.5 text-2xl font-semibold tabular-nums text-ink-gray-9"
                   :class="hasRate(defaultPrice) ? '' : 'text-ink-gray-5'"
                 >
                   {{
@@ -375,9 +381,6 @@
                       ? money(defaultPrice.rate, defaultPrice.currency)
                       : __('No price', null, 'Productos')
                   }}
-                  <Guardando
-                    v-if="pricesSaving.includes(defaultPrice?.price_list)"
-                  />
                 </dd>
                 <dd
                   v-if="hasRate(defaultPrice)"
@@ -740,7 +743,7 @@
                     <!-- A store still saving its minimum or aviso: the spinner
                          takes the icon's place, so no line wraps anew. -->
                     <Guardando
-                      v-if="taps.pending.has(`tienda:${row.warehouse}`)"
+                      v-if="isSaving(`tienda:${row.warehouse}`)"
                       class="mt-0.5"
                     />
                     <span
@@ -3136,14 +3139,14 @@ async function load({ quiet = false } = {}) {
     )
     if (item !== props.item) return
     // A write of this page started or ended while this read ran: the screen
-    // is newer than it. It is read again once no write is saving.
-    if (data.value && !copy.value && !taps.isFresh(from)) {
-      readOwed = true
-      return
+    // is newer than it. It is read again once no write is saving (below,
+    // when the write already ended).
+    if (data.value && !copy.value && !taps.isFresh(from)) readOwed = true
+    else {
+      data.value = fresh
+      copy.value = false
+      guard.value = null
     }
-    data.value = fresh
-    copy.value = false
-    guard.value = null
   } catch (error) {
     if (item !== props.item) return
     if (copy.value) data.value = null
@@ -3193,14 +3196,14 @@ function readAgain() {
   }, 0)
 }
 
-/** A write the tap already showed: `keys` are what it saves (a second tap on them waits for it, `afterSaving`); `apply` paints its answer and `said` speaks it; a refusal runs `undo`, then `refused` speaks it, or the call rejects for the sheet that asked. A lost answer, sent again as the same request (`resend: false` for a call without one), is settled by a fresh read of the record: `kept(record)` says whether Doco has it. `echo`: the write changes the product, which the live watch announces. */
+/** A write the tap already showed: `keys` are what it saves (a second tap on them waits for it, `afterSaving`); `apply(answer, keys)` paints its answer and `said` speaks it; a refusal runs `undo`, then `refused` speaks it, or the call rejects for the sheet that asked. A lost answer, sent again as the same request (`resend: false` for a call without one), is settled by a fresh read of the record: `kept(record)` says whether Doco has it. `echo`: the write changes the product, which the live watch announces. */
 function write(
   keys,
   call,
   { apply, undo, kept, said, refused, resend: again = true, echo = false },
 ) {
   const item = props.item
-  const saving = [keys].flat()
+  const saving = [keys].flat().map((key) => savingKey(key, item))
   for (const key of saving) taps.pending.add(key)
   if (echo) echoing++
   return taps.run(
@@ -3223,7 +3226,7 @@ function write(
           return fresh
         }
         if (here(item)) {
-          apply(answer)
+          apply(answer, saving)
           said?.(answer)
         }
         return answer
@@ -3268,17 +3271,24 @@ async function readNow(item) {
 // A write ended: no kept read of the record is handed back from before it,
 // and once nothing is saving a revisit paints what the page shows now.
 function settled(item) {
-  const idle = !taps.pending.size
+  const idle = !savingAny(item)
   recordWritten('Producto', { item }, idle && here(item) ? data.value : null)
   if (idle && readOwed && here(item)) readAgain()
 }
 
-const busy = (...keys) => keys.some((key) => taps.pending.has(key))
+// What a write is still saving, per product: the page is reused for the next
+// one, which shows none of it and opens its dialogs at once (the last
+// product's answer or refusal is a toast).
+const savingKey = (key, item = props.item) => `${item}:${key}`
+const isSaving = (key) => taps.pending.has(savingKey(key))
+const savingAny = (item = props.item) =>
+  [...taps.pending].some((key) => key.startsWith(savingKey('', item)))
+const busy = (...keys) => keys.some(isSaving)
 /** A tap on what is still saving (`busy`) waits for it and acts on Doco's answer; with nothing saving, a tap acts in its own frame. */
 const afterSaving = () => taps.enqueue(() => null)
 /** A dialog or sheet that saves the product opens once the writes still saving have answered, since each moves the version it sends; false when a refusal opened one again meanwhile, which stays the only one open. */
 async function afterWrites() {
-  if (!taps.queued) return true
+  if (!savingAny()) return true
   await afterSaving()
   return !(priceOpen.value || editOpen.value || minimo.open)
 }
@@ -3287,12 +3297,24 @@ async function afterWrites() {
 // included): the price rows come with every save of the product, since their
 // revision follows the item's `modified`. An answer without them (an older
 // server) leaves the record to one read once nothing is saving.
+// A store another write is still saving keeps the aviso its tap showed: that
+// write's own answer settles it.
 const PARTS = ['prices', 'price_history', 'cost', 'actions', 'reorder']
-function patchFrom(answer) {
+function patchFrom(answer, own = []) {
   const record = data.value
+  const tapped = new Map(
+    answer?.reorder
+      ? (record.reorder?.stores || [])
+          .map((store) => [store, savingKey(`tienda:${store.warehouse}`)])
+          .filter(([, key]) => taps.pending.has(key) && !own.includes(key))
+          .map(([store]) => [store.warehouse, store.watch])
+      : [],
+  )
   if (answer?.header) record.item = answer.header
   for (const part of PARTS)
     if (answer?.[part] !== undefined) record[part] = answer[part]
+  for (const store of record.reorder?.stores || [])
+    if (tapped.has(store.warehouse)) store.watch = tapped.get(store.warehouse)
   stamp(answer?.modified)
   if (!answer?.prices) readOwed = true
 }
@@ -3434,7 +3456,7 @@ function priceSaved(lists) {
 const pricesSaving = computed(() =>
   (data.value?.prices?.rows || [])
     .map((row) => row.price_list)
-    .filter((list) => taps.pending.has(`precio:${list}`)),
+    .filter((list) => isSaving(`precio:${list}`)),
 )
 // «Editar datos» › «Guardar»: the typed name, group, brand, description,
 // status and barcodes show at the tap; the answer is the saved product.
@@ -3621,6 +3643,8 @@ function handleCreated() {
 watch(
   () => props.item,
   async () => {
+    // A read owed to the last product: this one reads anew below.
+    readOwed = false
     data.value = null
     notice.value = null
     minimo.open = false
