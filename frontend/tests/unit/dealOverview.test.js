@@ -338,6 +338,34 @@ describe('dealOverview', () => {
       expect(ui.record.data.next_activity_at).toBe('2099-03-12 16:30:00')
     })
 
+    it('a late step moves to the day after the site’s today, not the phone’s', async () => {
+      let finish
+      mocks.snooze.mockImplementation(
+        () => new Promise((resolve) => (finish = resolve)),
+      )
+      vi.useFakeTimers({ toFake: ['Date'] })
+      // noon UTC on the 10th is already the 11th on a site at UTC+14
+      vi.setSystemTime(new Date('2099-03-10T12:00:00Z'))
+      const zone = window.timezone
+      window.timezone = { system: 'Pacific/Kiritimati' }
+      try {
+        const ui = await mount({
+          next_activity_task: 'TASK-9',
+          next_activity_title: 'Confirmar presupuesto',
+          next_activity_at: '2099-03-01 16:30:00',
+        })
+        press(ui, 'Snooze one day')
+        expect(ui.record.data.next_activity_at).toBe('2099-03-12 16:30:00')
+      } finally {
+        window.timezone = zone
+        vi.useRealTimers()
+        // the deal's write queue is shared: let the snooze end before the next test
+        await vi.waitFor(() => expect(finish).toBeTypeOf('function'))
+        finish({ task: 'TASK-9', at: '2099-03-12 16:30:00' })
+        await nextTick()
+      }
+    })
+
     it('a refused snooze puts the step back', async () => {
       mocks.snooze.mockResolvedValue(null)
       const ui = await mount({

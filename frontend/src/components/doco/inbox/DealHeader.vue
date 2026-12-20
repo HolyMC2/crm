@@ -1170,7 +1170,12 @@ function setTaskStatus(task, status, { said } = {}) {
       } catch (error) {
         if (done) doneHere.delete(task.name)
         else doneHere.add(task.name)
-        toast.error(errorText(error, __('No se pudo guardar.')), { id: said })
+        // the refusal replaces «Tarea hecha»: without its «Deshacer» or its long stay
+        toast.error(errorText(error, __('No se pudo guardar.')), {
+          id: said,
+          action: undefined,
+          duration: undefined,
+        })
         return
       }
       // every task read is done: one read shows the ones after them

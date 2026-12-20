@@ -441,11 +441,26 @@ function patchStep(step) {
   record.setData({ ...record.data, ...patch })
 }
 const pad = (n) => String(n).padStart(2, '0')
+// Today on the site's calendar, which the server snoozes by (the phone's may differ).
+function siteToday() {
+  try {
+    const [y, m, d] = new Intl.DateTimeFormat('en-CA', {
+      timeZone: globalThis.window?.timezone?.system || undefined,
+    })
+      .format(new Date())
+      .split('-')
+      .map(Number)
+    return new Date(y, m - 1, d)
+  } catch {
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    return today
+  }
+}
 // One day later, as the server moves it: from the step's day (today when it is
 // late), same hour; a step without a date or no step at all: tomorrow at 10:00.
 function dayLater(at) {
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
+  const today = siteToday()
   const [date = '', time = ''] = String(at || '').split(' ')
   const [y, m, d] = date.split('-').map(Number)
   const step = y ? new Date(y, m - 1, d) : today

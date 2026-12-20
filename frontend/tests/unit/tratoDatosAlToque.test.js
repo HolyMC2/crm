@@ -186,6 +186,8 @@ vi.mock('@/stores/statuses', () => ({
 const TEAM = vi.hoisted(() => [
   { name: 'ana@x.com', full_name: 'Ana Ruiz' },
   { name: 'beto@x.com', full_name: 'Beto Gil' },
+  // no full name: the users store falls back to the login
+  { name: 'carla.mendez@x.com', full_name: 'carla.mendez@x.com' },
 ])
 vi.mock('@/stores/users', () => ({
   usersStore: () => ({
@@ -637,6 +639,9 @@ describe('tratoDatosAlToque', () => {
       // who is on it already is not offered again
       expect(ui.option('Ana Ruiz')).toBeFalsy()
       expect(ui.option('Beto Gil')).toBeTruthy()
+      // a teammate without a full name reads as a name, not a login
+      expect(ui.option('Carla Mendez')).toBeTruthy()
+      expect(ui.option('carla.mendez@x.com')).toBeFalsy()
       ui.option('Beto Gil').click()
       await nextTick()
       expect(ui.avatars()).toEqual(['Ana Ruiz', 'Beto Gil'])
@@ -806,9 +811,14 @@ describe('tratoDatosAlToque', () => {
       fail(failure(403, 'No puedes cerrar esta tarea.'))
       await vi.advanceTimersByTimeAsync(0)
       expect(ui.el.textContent).toContain('Llamar')
+      // the refusal replaces «Tarea hecha» without its «Deshacer»
       expect(frappe.toast.error).toHaveBeenCalledWith(
         'No puedes cerrar esta tarea.',
-        expect.objectContaining({ id: expect.any(String) }),
+        expect.objectContaining({
+          id: expect.anything(),
+          action: undefined,
+          duration: undefined,
+        }),
       )
     })
 
@@ -827,6 +837,30 @@ describe('tratoDatosAlToque', () => {
         ['T-1', 'Done'],
         ['T-1', 'Todo'],
       ])
+    })
+
+    it('a refused «Deshacer» leaves the task done and its toast offers no «Deshacer»', async () => {
+      const ui = await mountHeader()
+      ui.button('Marcar hecho').click()
+      await vi.advanceTimersByTimeAsync(0)
+      const [, opts] = frappe.toast.success.mock.calls.at(-1)
+      state.behavior = async () => {
+        throw failure(403, 'No puedes abrir esta tarea.')
+      }
+      opts.action.onClick()
+      await nextTick()
+      expect(ui.el.textContent).toContain('Llamar')
+      await vi.advanceTimersByTimeAsync(0)
+      await nextTick()
+      expect(ui.el.textContent).not.toContain('Llamar')
+      expect(frappe.toast.error).toHaveBeenCalledWith(
+        'No puedes abrir esta tarea.',
+        expect.objectContaining({
+          id: expect.anything(),
+          action: undefined,
+          duration: undefined,
+        }),
+      )
     })
 
     it('«Deshacer» after the tasks were read again brings the task back with one read', async () => {

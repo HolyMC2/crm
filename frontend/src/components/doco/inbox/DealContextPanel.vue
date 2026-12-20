@@ -529,6 +529,7 @@ import { parseAssignees } from '@/utils'
 import { guardStatusChange } from '@/utils/statusGuard'
 import { repairReadyStage } from '@/utils/repairReadyStage'
 import { stageLabel } from '@/utils/stageLabel'
+import { displayName, personName } from '@/utils/display'
 import LucideChevronLeft from '~icons/lucide/chevron-left'
 import LucidePhone from '~icons/lucide/phone'
 import LucideMessageCircle from '~icons/lucide/message-circle'
@@ -949,7 +950,8 @@ const userOpts = computed(() =>
   (userStore.crmUsers || [])
     .filter((u) => !assignees.value.some((a) => a.name === u.name))
     .map((u) => ({
-      label: u.full_name || u.name,
+      // a teammate without a full name reads as a name, never a login
+      label: displayName(u, 'User', { fallback: personName(u.name) }),
       onClick: () => assignUser(u.name),
     })),
 )
