@@ -189,7 +189,6 @@
         <Button
           variant="solid"
           :label="__('Confirm price')"
-          :loading="saving"
           :disabled="!ready"
           @click="save"
         />
@@ -219,7 +218,8 @@ import { tenantCurrency } from '@/utils/tenantFormat'
 
 // «Cambiar precio»: the price owner's path through Productos. The worker sees
 // old → new per list and acknowledges large or multi-unit changes; a retry
-// after a lost answer reuses the same request id.
+// after a lost answer reuses the same request id. «Confirmar precio» closes at
+// the tap; a refusal opens it again as typed, with the server's reason.
 const props = defineProps({
   item: { type: String, required: true },
   rows: { type: Array, default: () => [] },
@@ -230,15 +230,19 @@ const props = defineProps({
   // so the worker prices against what the product cost and what it sold for.
   cost: { type: Object, default: null },
   history: { type: Array, default: () => [] },
+  // The page's write (its queue paints the new price at the tap and patches
+  // the record from the answer); without it, the call alone.
+  send: { type: Function, default: null },
 })
 const emit = defineEmits(['saved', 'refresh', 'request'])
 const open = defineModel({ type: Boolean, default: false })
 const drafts = reactive({})
 const acknowledged = reactive({})
-const saving = ref(false)
 const problem = ref(null)
 let rid = null
 let sentPayload = ''
+// Opened again by a refusal: what was typed and the reason stay.
+let reopening = false
 
 const checks = computed(() =>
   Object.fromEntries(
@@ -309,6 +313,10 @@ function proposal() {
 
 watch(open, (value) => {
   if (!value) return
+  if (reopening) {
+    reopening = false
+    return
+  }
   problem.value = null
   rid = null
   for (const key of Object.keys(acknowledged)) delete acknowledged[key]
@@ -316,37 +324,39 @@ watch(open, (value) => {
     if (!(row.price_list in drafts)) drafts[row.price_list] = ''
 })
 // The list refreshed (after «Actualizar y comparar»): keep what was written,
-// ask for the acknowledgements again against the new current price.
+// ask for the acknowledgements again against the new current price. A new
+// revision makes a new request; the same one (Doco did not keep a lost
+// change) asks again with the same id.
 watch(
   () => props.rows,
   () => {
     for (const key of Object.keys(acknowledged)) delete acknowledged[key]
-    rid = null
   },
 )
 
 async function save() {
+  if (!ready.value) return
   const body = JSON.stringify(payload.value)
   // Same action, same id: a retry after a lost answer is not a second change.
   if (!rid || body !== sentPayload) rid = requestId()
   sentPayload = body
-  saving.value = true
+  const args = { request_id: rid, item: props.item, ...payload.value }
   problem.value = null
+  open.value = false
   try {
-    const result = await productosApi('change_price', {
-      request_id: rid,
-      item: props.item,
-      ...payload.value,
-    })
-    rid = null
-    for (const key of Object.keys(drafts)) drafts[key] = ''
-    open.value = false
+    const result = await (props.send
+      ? props.send(args)
+      : productosApi('change_price', args))
+    if (rid === args.request_id) {
+      rid = null
+      for (const key of Object.keys(drafts)) drafts[key] = ''
+    }
     emit('saved', result)
   } catch (error) {
     problem.value = problemOf(error)
     if (!outcomeUnknown(error)) rid = null
-  } finally {
-    saving.value = false
+    reopening = true
+    open.value = true
   }
 }
 </script>

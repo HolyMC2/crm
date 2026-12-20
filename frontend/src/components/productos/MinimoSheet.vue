@@ -4,7 +4,7 @@
        words. Who keeps the catalog changes them here (only this store's row
        is sent; «Quitar mínimo» asks first); everyone else reads who sets them
        and may ask for the change. -->
-  <BottomSheet v-model:open="open" :title="storeName" :dismissible="!saving">
+  <BottomSheet v-model:open="open" :title="storeName">
     <div
       class="pt-1"
       :data-minimo-mode="canEdit ? 'edit' : 'read'"
@@ -69,7 +69,6 @@
             class="min-w-0 [&_input]:min-h-11 sm:[&_input]:min-h-7"
             :label="__('Minimum', null, CTX)"
             :error="problems.level || ''"
-            :disabled="saving"
             data-minimo-level
           />
           <FormControl
@@ -80,7 +79,6 @@
             :placeholder="orderPlaceholder"
             :label="__('Order', null, CTX)"
             :error="problems.qty || ''"
-            :disabled="saving"
             data-minimo-qty
           />
         </div>
@@ -124,7 +122,6 @@
           theme="red"
           class="min-h-11 w-full"
           :label="__('Remove minimum', null, CTX)"
-          :loading="saving"
           data-minimo-clear-confirm
           @click="clear"
         />
@@ -132,7 +129,6 @@
           ref="cancelButton"
           class="min-h-12 w-full"
           :label="__('Cancel')"
-          :disabled="saving"
           data-minimo-cancel
           @click="confirming = false"
         />
@@ -144,7 +140,6 @@
           theme="red"
           class="min-h-11 w-full"
           :label="__('Remove minimum', null, CTX)"
-          :disabled="saving"
           data-minimo-clear
           @click="askClear"
         />
@@ -153,7 +148,6 @@
           class="min-h-12 w-full"
           :label="__('Save', null, CTX)"
           :disabled="!ready"
-          :loading="saving"
           data-minimo-save
           @click="save"
         />
@@ -194,16 +188,18 @@ const props = defineProps({
   canEdit: { type: Boolean, default: false },
   /** Read-only: the label of «Pedir cambio» when the worker may ask for it. */
   requestLabel: { type: String, default: '' },
+  /** The page's write (args, row): its queue shows the store's new line at the tap and patches the record from the answer; without it, the call alone. */
+  send: { type: Function, default: null },
 })
-// saved (the `save_reorder` answer: { item, modified, reorder }): the page
-// shows it and reloads. refresh: a refusal; the page reloads the record so
-// a retry carries the item's new `modified`. request (store): «Pedir cambio».
+// The sheet closes at the tap. saved (the `save_reorder` answer: { item,
+// modified, reorder }). refresh: a refusal, which opens the sheet again as
+// typed; the page reloads the record so a retry carries the item's new
+// `modified`. request (store): «Pedir cambio».
 const emit = defineEmits(['saved', 'refresh', 'request'])
 
 const confirmId = `minimo-confirm-${Math.random().toString(36).slice(2, 8)}`
 const level = ref('')
 const amount = ref('')
-const saving = ref(false)
 // A failure: Doco's words, under a title when the outcome is not known.
 const error = ref('')
 const errorTitle = ref('')
@@ -215,6 +211,8 @@ const cancelButton = ref(null)
 let started = { level: '', qty: '' }
 let rid = null
 let sentKey = ''
+// Opened again by a refusal: what was typed and the reason stay.
+let reopening = false
 
 const storeName = computed(
   () => props.store?.label || props.store?.warehouse || '',
@@ -233,7 +231,9 @@ function start() {
 watch(
   open,
   (value) => {
-    if (value) start()
+    if (!value) return
+    if (reopening) reopening = false
+    else start()
   },
   { immediate: true },
 )
@@ -257,9 +257,7 @@ const change = computed(() =>
   minimumChange(props.store, { level: level.value, qty: amount.value }),
 )
 const hasMinimum = computed(() => Number(props.store?.reorder_level) > 0)
-const ready = computed(
-  () => props.canEdit && !saving.value && Boolean(change.value),
-)
+const ready = computed(() => props.canEdit && Boolean(change.value))
 
 // What the minimum does, as typed; the suggestion is Doco's (or what was
 // typed in «Pedir»), never worked out here. Only the worker's own «Avísame»
@@ -338,7 +336,7 @@ function save() {
   if (!ready.value || !row) return
   // An emptied «Mínimo» removes it: the same question as «Quitar mínimo».
   if (row.level === 0 && hasMinimum.value) return askClear()
-  return send(row)
+  return submit(row)
 }
 async function askClear() {
   error.value = ''
@@ -350,32 +348,33 @@ async function askClear() {
   button?.focus?.()
 }
 function clear() {
-  return send({ warehouse: props.store.warehouse, level: 0, qty: 0 })
+  return submit({ warehouse: props.store.warehouse, level: 0, qty: 0 })
 }
 
 // The request id stays while the same row is sent again after an unknown
 // outcome, so Doco answers with what it already did.
-async function send(row) {
+async function submit(row) {
   const modified = props.modified || null
   const key = JSON.stringify([props.item, modified, row])
   if (!rid || key !== sentKey) rid = requestId()
   sentKey = key
   const name = storeName.value
   const watched = Boolean(props.store?.watch)
-  saving.value = true
+  const args = reorderPayload({
+    item: props.item,
+    modified,
+    rows: [row],
+    requestId: rid,
+  })
   error.value = ''
   errorTitle.value = ''
+  confirming.value = false
+  open.value = false
   try {
-    const result = await productosApi(
-      'save_reorder',
-      reorderPayload({
-        item: props.item,
-        modified,
-        rows: [row],
-        requestId: rid,
-      }),
-    )
-    rid = null
+    const result = await (props.send
+      ? props.send(args, row)
+      : productosApi('save_reorder', args))
+    if (rid === args.request_id) rid = null
     toast.success(
       row.level > 0
         ? __('Done: the minimum of {0} is {1}.', [name, qty(row.level)], CTX)
@@ -386,8 +385,6 @@ async function send(row) {
             .filter(Boolean)
             .join(' '),
     )
-    confirming.value = false
-    open.value = false
     emit('saved', result)
   } catch (failure) {
     // Doco's words (a stale item, a refusal), under «No sabemos si se
@@ -397,9 +394,9 @@ async function send(row) {
     error.value = problem.detail
     errorTitle.value = unknown ? problem.title : ''
     if (!unknown) rid = null
+    reopening = !open.value
+    open.value = true
     emit('refresh')
-  } finally {
-    saving.value = false
   }
 }
 

@@ -31,6 +31,7 @@
             <span class="truncate text-sm leading-tight text-ink-gray-6">{{
               kindLine
             }}</span>
+            <Guardando v-if="taps.pending.has('datos')" />
           </span>
         </div>
       </template>
@@ -366,7 +367,7 @@
                 </dd>
                 <dd
                   v-else
-                  class="mt-0.5 text-2xl font-semibold tabular-nums text-ink-gray-9"
+                  class="mt-0.5 flex items-center gap-2 text-2xl font-semibold tabular-nums text-ink-gray-9"
                   :class="hasRate(defaultPrice) ? '' : 'text-ink-gray-5'"
                 >
                   {{
@@ -374,6 +375,9 @@
                       ? money(defaultPrice.rate, defaultPrice.currency)
                       : __('No price', null, 'Productos')
                   }}
+                  <Guardando
+                    v-if="pricesSaving.includes(defaultPrice?.price_list)"
+                  />
                 </dd>
                 <dd
                   v-if="hasRate(defaultPrice)"
@@ -614,6 +618,7 @@
                   v-else
                   :rows="data.prices.rows"
                   :today="boot?.today || ''"
+                  :saving="pricesSaving"
                 />
               </section>
 
@@ -751,10 +756,12 @@
                           row.label
                         }}</span>
                         <span
-                          class="block text-sm tabular-nums text-ink-gray-7"
+                          class="flex items-center gap-1.5 text-sm tabular-nums text-ink-gray-7"
                           data-minimos-line
-                          >{{ minimumLine(row.minimum) }}</span
-                        >
+                          >{{ minimumLine(row.minimum)
+                          }}<Guardando
+                            v-if="taps.pending.has(`tienda:${row.warehouse}`)"
+                        /></span>
                       </button>
                       <span v-else class="block font-medium text-ink-gray-9">{{
                         row.label
@@ -963,10 +970,6 @@
                           v-if="row.actions.includes('watch')"
                           class="min-h-11 sm:min-h-7"
                           :aria-label="`${__('Alert me', null, 'Productos')} · ${row.label}`"
-                          :loading="watchBusy === row.warehouse"
-                          :disabled="
-                            Boolean(watchBusy) && watchBusy !== row.warehouse
-                          "
                           data-minimos-watch-on
                           @click="watchStore(row.minimum)"
                         >
@@ -982,10 +985,6 @@
                           v-if="row.actions.includes('unwatch')"
                           class="min-h-11 sm:min-h-7"
                           :aria-label="`${__('Remove alert', null, 'Productos')} · ${row.label}`"
-                          :loading="watchBusy === row.warehouse"
-                          :disabled="
-                            Boolean(watchBusy) && watchBusy !== row.warehouse
-                          "
                           data-minimos-watch-off
                           @click="unwatchStore(row.minimum)"
                         >
@@ -1903,7 +1902,7 @@
       :requested-unit="unit.mismatch ? unit.requested : ''"
       :cost="data.cost || null"
       :history="history.readable ? history.rows : []"
-      @saved="priceSaved"
+      :send="sendPrice"
       @refresh="load"
       @request="(proposal) => askPrice(proposal)"
     />
@@ -1911,7 +1910,7 @@
       v-if="data"
       v-model="editOpen"
       :item="product"
-      @saved="edited"
+      :send="sendEdit"
       @refresh="load"
       @request="ask('data')"
     />
@@ -2007,6 +2006,7 @@
       :modified="reorderInfo?.modified || product.modified || ''"
       :can-edit="Boolean(reorderInfo?.can_edit)"
       :request-label="minimumRequestLabel"
+      :send="sendMinimum"
       @saved="minimumSaved"
       @refresh="load()"
       @request="askMinimum"
@@ -2020,6 +2020,7 @@ import {
   getCurrentInstance,
   h,
   nextTick,
+  onBeforeUnmount,
   onMounted,
   reactive,
   ref,
@@ -2030,7 +2031,8 @@ import { Badge, Button, toast } from 'frappe-ui'
 import { AppBar, StatusChip } from '@/components/ui'
 import RecordIsland from '@/components/documentos/RecordIsland.vue'
 import RecordCopy from '@/components/shell/RecordCopy.vue'
-import { loadRecord } from '@/utils/recordPrefetch'
+import { loadRecord, recordWritten } from '@/utils/recordPrefetch'
+import { useTapWrites } from '@/composables/useTapWrites'
 import RecordKit from '@/components/documentos/compras/RecordKit.vue'
 import { useRecordKit } from '@/components/documentos/compras/recordKit'
 import { recordActionsFor } from '@/documentos/acciones'
@@ -2109,6 +2111,7 @@ import {
   money,
   notifyPriceOpener,
   otherRulesLine,
+  outcomeUnknown,
   parseDone,
   photoOf,
   plain,
@@ -2155,6 +2158,15 @@ const RecordMemoria = defineAsyncComponent(
 loadCapabilities()
 
 const props = defineProps({ item: { type: String, required: true } })
+// The quiet mark beside what a write is still saving.
+const Guardando = () =>
+  h('span', {
+    class:
+      'lucide-loader-circle size-4 shrink-0 animate-spin text-ink-gray-6 motion-reduce:animate-none',
+    role: 'img',
+    'aria-label': __('Saving…'),
+    'data-guardando': '',
+  })
 const route = useRoute()
 const router = useRouter()
 const boot = productosBoot
@@ -2185,7 +2197,6 @@ const minimo = reactive({
   warehouse: '',
   avisame: false,
 })
-const watchBusy = ref('')
 const countStore = ref('')
 const focusList = ref('')
 const request = reactive({
@@ -2456,7 +2467,7 @@ const photos = useProductPhotos(() => product.value.name || props.item, {
     // The copies were of the picture that just stopped being the principal.
     if (item.image !== (image || null)) delete item.media
     item.image = image || null
-    if (modified) item.modified = modified
+    stamp(modified)
     photoBroken.value = false
   },
   say: (text) => toast.success(text),
@@ -2695,6 +2706,8 @@ const minimos = computed(
     !isTemplate.value,
 )
 const reorderStores = computed(() => reorderInfo.value?.stores || [])
+const storeOf = (warehouse) =>
+  data.value?.reorder?.stores?.find((store) => store.warehouse === warehouse)
 // The worker reads this product's stock (a stocked item, the Bin read, a
 // store assigned). Without it the section says why; «Mínimos por tienda»
 // still lists its stores.
@@ -2822,7 +2835,8 @@ function scrollToStores() {
     ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
 }
 /** That store's minimum: the editor for who keeps the catalog, else who sets it. */
-function openMinimum(warehouse, { avisame = false } = {}) {
+async function openMinimum(warehouse, { avisame = false } = {}) {
+  if (busy(`tienda:${warehouse}`)) await afterSaving()
   if (!reorderStores.value.some((store) => store.warehouse === warehouse))
     return scrollToStores()
   minimo.warehouse = warehouse
@@ -2865,51 +2879,109 @@ function askMinimum(store) {
   )
 }
 // A minimum set from «Avísame…» brings that sheet back on the store, for the
-// watch the worker came for.
-async function minimumSaved(result) {
-  if (result?.reorder && data.value) data.value.reorder = result.reorder
+// watch the worker came for (the record is already patched by its answer).
+function minimumSaved() {
   const back = minimo.avisame ? minimo.warehouse : ''
   minimo.avisame = false
   if (back) afterSheets(() => openAvisame(back))
-  await load()
+}
+// «Mínimos por tienda»: the store's line shows the typed minimum at the tap
+// (Doco's suggestion and state come with the answer, never guessed here).
+function sendMinimum(args, row) {
+  const wh = row.warehouse
+  const store = storeOf(wh)
+  const before = store && {
+    reorder_level: store.reorder_level,
+    reorder_qty: store.reorder_qty,
+    suggested_qty: store.suggested_qty,
+    state: store.state,
+  }
+  if (store)
+    Object.assign(store, {
+      reorder_level: row.level,
+      reorder_qty: row.qty,
+      suggested_qty: null,
+      state: row.level > 0 ? null : 'sin_minimo',
+    })
+  return write(`tienda:${wh}`, () => productosApi('save_reorder', args), {
+    apply: (answer) => {
+      if (!answer?.reorder) return (readOwed = true)
+      data.value.reorder = answer.reorder
+      stamp(answer.modified)
+    },
+    undo: () => before && Object.assign(storeOf(wh) || {}, before),
+    kept: (record) => {
+      const now = record.reorder?.stores?.find((s) => s.warehouse === wh)
+      return Boolean(
+        now &&
+          Number(now.reorder_level) === row.level &&
+          (row.level <= 0 || Number(now.reorder_qty) === row.qty),
+      )
+    },
+  })
 }
 // «Avísame» on a store with a minimum: the worker's own watch, which follows
-// that minimum; Doco warns at once when the store is already under it.
+// that minimum; Doco warns at once when the store is already under it. The
+// button turns at the tap; a refusal turns it back with Doco's words.
 async function watchStore(store) {
-  if (watchBusy.value) return
-  watchBusy.value = store.warehouse
-  try {
-    const row = await avisameStock(product.value.name, store.warehouse)
-    const condition = String(row?.condition || '')
-    toast.success(
-      row?.note ||
-        (condition
-          ? __(
-              'Done. I will let you know: {0}.',
-              [conditionInSentence(condition)],
-              'Productos',
-            )
-          : __('Alert on', null, 'Productos')),
-    )
-  } catch (failure) {
-    toast.error(errorText(failure))
-  } finally {
-    watchBusy.value = ''
-  }
-  await load()
+  const wh = store.warehouse
+  if (busy(`tienda:${wh}`)) await afterSaving()
+  const row = storeOf(wh)
+  if (!row || row.watch) return
+  row.watch = { name: '', status: 'activo' }
+  // The page's own copy (reactive): a newer tap replaces it.
+  const mine = row.watch
+  write(`tienda:${wh}`, () => avisameStock(product.value.name, wh), {
+    apply: (answer) => {
+      const now = storeOf(wh)
+      // Doco warned already (the store is under it): it waits for stock.
+      if (now?.watch === mine)
+        now.watch = {
+          name: answer.name,
+          status: answer.note ? 'disparado' : 'activo',
+        }
+    },
+    undo: () => {
+      const now = storeOf(wh)
+      if (now?.watch === mine) now.watch = null
+    },
+    kept: (record) =>
+      Boolean(record.reorder?.stores?.find((s) => s.warehouse === wh)?.watch),
+    said: (answer) => {
+      const condition = String(answer?.condition || '')
+      toast.success(
+        answer?.note ||
+          (condition
+            ? __(
+                'Done. I will let you know: {0}.',
+                [conditionInSentence(condition)],
+                'Productos',
+              )
+            : __('Alert on', null, 'Productos')),
+      )
+    },
+    refused: (failure) => toast.error(errorText(failure)),
+  }).catch(() => {})
 }
 async function unwatchStore(store) {
-  if (watchBusy.value || !store.watch?.name) return
-  watchBusy.value = store.warehouse
-  try {
-    await quitarAviso(store.watch.name)
-    toast.success(__('Alert removed.', null, 'Productos'))
-  } catch (failure) {
-    toast.error(errorText(failure, 'No se pudo quitar el aviso.'))
-  } finally {
-    watchBusy.value = ''
-  }
-  await load()
+  const wh = store.warehouse
+  if (busy(`tienda:${wh}`)) await afterSaving()
+  const row = storeOf(wh)
+  const watch = row?.watch
+  if (!watch?.name) return
+  row.watch = null
+  write(`tienda:${wh}`, () => quitarAviso(watch.name), {
+    apply: () => {},
+    undo: () => {
+      const now = storeOf(wh)
+      if (now && !now.watch) now.watch = watch
+    },
+    kept: (record) =>
+      !record.reorder?.stores?.find((s) => s.warehouse === wh)?.watch,
+    said: () => toast.success(__('Alert removed.', null, 'Productos')),
+    refused: (failure) =>
+      toast.error(errorText(failure, 'No se pudo quitar el aviso.')),
+  }).catch(() => {})
 }
 function change(row) {
   if (!row.old_rate || row.new_rate === null || row.new_rate === undefined)
@@ -3043,6 +3115,7 @@ async function load({ quiet = false } = {}) {
   loading.value = true
   if (!quiet) problem.value = null
   readGate.start()
+  const from = taps.readFrom()
   let owed
   try {
     const fresh = await loadRecord(
@@ -3059,6 +3132,12 @@ async function load({ quiet = false } = {}) {
       },
     )
     if (item !== props.item) return
+    // A write of this page started or ended while this read ran: the screen
+    // is newer than it. It is read again once no write is saving.
+    if (data.value && !copy.value && !taps.isFresh(from)) {
+      readOwed = true
+      return
+    }
     data.value = fresh
     copy.value = false
     guard.value = null
@@ -3081,13 +3160,127 @@ async function load({ quiet = false } = {}) {
     owed = readGate.end()
   }
   if (owed && item === props.item) load({ quiet: true })
+  else if (readOwed && !taps.queued) readAgain()
+}
+
+// Every write of this page waits in one ordered queue: it shows at the tap,
+// its own answer paints the record (no read of it follows), and a refusal
+// puts back what the tap showed, with the reason in the sheet that asked.
+const taps = useTapWrites()
+// A read that a write overtook, owed once the queue is idle.
+let readOwed = false
+let left = false
+onBeforeUnmount(() => (left = true))
+// A lost answer goes again as the same request (Doco answers what it did).
+const RESEND_MS = [1000, 3000]
+
+const here = (item) => !left && props.item === item && Boolean(data.value)
+
+function readAgain() {
+  setTimeout(() => {
+    if (taps.queued || !readOwed) return
+    readOwed = false
+    load({ quiet: true })
+  }, 0)
+}
+
+/** A write the tap already showed: `keys` are what it saves (a second tap on them waits for it, `afterSaving`); `apply` paints its answer and `said` speaks it; a refusal runs `undo` and `refused`, and rejects for the sheet that asked. A lost answer, sent again in vain, is settled by a fresh read of the record: `kept(record)` says whether Doco has it. */
+function write(keys, call, { apply, undo, kept, said, refused }) {
+  const item = props.item
+  const saving = [keys].flat()
+  for (const key of saving) taps.pending.add(key)
+  return taps.run(
+    async () => {
+      // The record as Doco has it replaced what the tap showed.
+      let reread = false
+      try {
+        let answer
+        try {
+          answer = await resend(call)
+        } catch (error) {
+          const fresh =
+            outcomeUnknown(error) && here(item) ? await readNow(item) : null
+          if (fresh && here(item)) {
+            data.value = fresh
+            reread = true
+          }
+          if (!fresh || !kept(fresh)) throw error
+          said?.()
+          return fresh
+        }
+        if (here(item)) {
+          apply(answer)
+          said?.(answer)
+        }
+        return answer
+      } catch (error) {
+        if (!here(item)) toast.error(errorText(error))
+        else {
+          if (!reread) undo()
+          refused?.(error)
+        }
+        throw error
+      } finally {
+        for (const key of saving) taps.pending.delete(key)
+        settled(item)
+      }
+    },
+    { settle: false },
+  )
+}
+
+async function resend(call) {
+  for (const pause of [...RESEND_MS, null])
+    try {
+      return await call()
+    } catch (error) {
+      if (pause === null || !outcomeUnknown(error)) throw error
+      await new Promise((resolve) => setTimeout(resolve, pause))
+    }
+}
+
+async function readNow(item) {
+  try {
+    return await productosApi('record', { item })
+  } catch {
+    return null
+  }
+}
+
+// A write ended: no kept read of the record is handed back from before it,
+// and once nothing is saving a revisit paints what the page shows now.
+function settled(item) {
+  const idle = !taps.pending.size
+  recordWritten('Producto', { item }, idle && here(item) ? data.value : null)
+  if (idle && readOwed && here(item)) readAgain()
+}
+
+const busy = (...keys) => keys.some((key) => taps.pending.has(key))
+/** A tap on what is still saving (`busy`) waits for it and acts on Doco's answer; with nothing saving, a tap acts in its own frame. */
+const afterSaving = () => taps.enqueue(() => null)
+
+// The item's version after a write: the next save of the product or of a
+// store's minimum compares against it.
+function stamp(modified) {
+  if (!modified || !data.value) return
+  data.value.item.modified = modified
+  if (data.value.reorder) data.value.reorder.modified = modified
 }
 
 function action(key) {
   return (data.value?.actions || []).find((a) => a.key === key)
 }
-function run(entry) {
+async function run(entry) {
   if (copy.value) return
+  const keys =
+    entry.key === 'price'
+      ? (data.value?.prices?.rows || []).map(
+          (row) => `precio:${row.price_list}`,
+        )
+      : entry.key === 'edit'
+        ? ['datos']
+        : []
+  if (busy(...keys)) await afterSaving()
   if (!entry.enabled && entry.resolve?.kind === 'request')
     return ask(entry.resolve.request, entry.reason)
   if (!entry.enabled) {
@@ -3160,21 +3353,101 @@ function askPrice(proposal) {
   ask('price', action('price')?.reason, proposal)
 }
 
-async function priceSaved(result) {
+// «Confirmar precio»: the new price shows in its rows at the tap; the answer
+// brings the rows with their revision, the history and the margin.
+function sendPrice(args) {
+  const rates = args.prices || {}
+  const lists = Object.keys(rates)
+  const shown = (data.value?.prices?.rows || []).filter(
+    (row) => row.price_list in rates,
+  )
+  const before = Object.fromEntries(
+    shown.map((row) => [row.price_list, row.rate]),
+  )
+  const paint = (values) => {
+    for (const row of data.value?.prices?.rows || [])
+      if (row.price_list in values) row.rate = values[row.price_list]
+  }
+  paint(rates)
+  return write(
+    lists.map((list) => `precio:${list}`),
+    () => productosApi('change_price', args),
+    {
+      apply: (answer) => {
+        if (!answer?.prices) return (readOwed = true)
+        data.value.prices = answer.prices
+        if (answer.price_history)
+          data.value.price_history = answer.price_history
+        if ('cost' in answer) data.value.cost = answer.cost
+        if (answer.actions) data.value.actions = answer.actions
+      },
+      undo: () => paint(before),
+      kept: (record) =>
+        lists.every((list) =>
+          (record.prices?.rows || []).some(
+            (row) =>
+              row.price_list === list &&
+              Number(row.rate) === Number(rates[list]),
+          ),
+        ),
+      said: () => priceSaved(lists),
+    },
+  )
+}
+function priceSaved(lists) {
   toast.success(__('Price saved'))
   notice.value = {
     priced: true,
     // The lists as the shop reads them («Precio de venta»), never their stored names.
-    text: __('New price saved in {0}.', [
-      result.price_lists.map(priceListLabel).join(', '),
-    ]),
+    text: __('New price saved in {0}.', [lists.map(priceListLabel).join(', ')]),
   }
   notifyPriceOpener(route.query, boot.value?.user, product.value.name)
-  await load()
 }
-async function edited() {
-  toast.success(__('Product saved'))
-  await load()
+const pricesSaving = computed(() =>
+  (data.value?.prices?.rows || [])
+    .map((row) => row.price_list)
+    .filter((list) => taps.pending.has(`precio:${list}`)),
+)
+// «Editar datos» › «Guardar»: the typed name, group, brand, description,
+// status and barcodes show at the tap; the answer is the saved product.
+function sendEdit(args) {
+  const typed = { ...args.data }
+  if ('disabled' in typed) typed.disabled = Number(typed.disabled)
+  // The group's path comes with the answer; until then, the group alone.
+  if ('item_group' in typed) typed.item_group_path = []
+  const before = data.value.item
+  data.value.item = { ...before, ...typed }
+  // The page's own copy (reactive): an answer or a read replaces it.
+  const painted = data.value.item
+  return write('datos', () => productosApi('save_item', args), {
+    apply: (answer) => {
+      if (!answer?.header) return (readOwed = true)
+      data.value.item = answer.header
+      stamp(answer.modified)
+      if (answer.actions) data.value.actions = answer.actions
+    },
+    undo: () => {
+      if (data.value?.item === painted) data.value.item = before
+    },
+    kept: (record) =>
+      Object.entries(args.data).every(([field, value]) =>
+        sameValue(field, record.item?.[field], value),
+      ),
+    said: () => toast.success(__('Product saved')),
+  })
+}
+function sameValue(field, saved, sent) {
+  if (field === 'barcodes')
+    return (
+      JSON.stringify((saved || []).map((row) => row.barcode)) ===
+      JSON.stringify((sent || []).map((row) => row.barcode))
+    )
+  if (field === 'disabled') return Number(saved || 0) === Number(sent || 0)
+  const words = (value) =>
+    String(value ?? '')
+      .replace(/\s+/g, ' ')
+      .trim()
+  return words(saved) === words(sent)
 }
 function requested(result) {
   notice.value = {

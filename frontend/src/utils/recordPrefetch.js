@@ -27,7 +27,9 @@ import {
 const loaders = new Map()
 // Reads in flight or just answered, per record key.
 const reads = new Map()
-// A read this young is the page's fresh answer: no second request.
+// A read this young is the page's fresh answer: no second request. It answers
+// one page load: the page's next load (after its own write, a refusal, a
+// refresh) reads again, so a copy from before a write is never handed back.
 export const READ_FRESH_MS = 10_000
 const MAX_READS = 40
 // Rows on screen warmed after a list settles, on a good line only.
@@ -54,7 +56,10 @@ function keyOf(route, params) {
 }
 
 function current(entry) {
-  return entry && (!entry.settled || Date.now() - entry.at < READ_FRESH_MS)
+  return (
+    entry &&
+    (!entry.settled || (!entry.taken && Date.now() - entry.at < READ_FRESH_MS))
+  )
 }
 
 function track(key, route, params, promise) {
@@ -114,8 +119,9 @@ export function loadRecord(route, params, { read, paint } = {}) {
   const known = reads.get(key)
   let settled = Boolean(known?.settled && current(known))
   const promise = current(known)
-    ? known.promise.catch(() => track(key, route, params, read()))
+    ? known.promise.catch(() => take(key, track(key, route, params, read())))
     : track(key, route, params, read())
+  take(key, promise)
   if (paint && !settled) {
     promise.then(
       () => (settled = true),
@@ -130,6 +136,28 @@ export function loadRecord(route, params, { read, paint } = {}) {
       })
   }
   return promise
+}
+
+// The page took this read: its next load asks the server again.
+function take(key, promise) {
+  const entry = reads.get(key)
+  if (entry) entry.taken = true
+  return promise
+}
+
+/** The page wrote its record and painted the answer: no load hands back a read from before the write, and a revisit paints `answer` (what the page shows now) while it reads. */
+export function recordWritten(route, params, answer = null) {
+  const key = keyOf(route, params)
+  if (!key) return
+  reads.delete(key)
+  if (answer == null) return
+  const loader = loaders.get(route)
+  const [doctype, name] = loader.doctype?.(params) || []
+  saveRecord(key, answer, {
+    doctype,
+    name,
+    persist: loader.persist !== false,
+  })
 }
 
 /** The record a link opens, when its route has a loader. */

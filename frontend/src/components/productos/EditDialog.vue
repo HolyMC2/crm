@@ -148,7 +148,6 @@
               ? __('Save mine')
               : __('Save', null, 'Productos')
           "
-          :loading="saving"
           :disabled="!changed || !form.item_name.trim()"
           @click="save"
         />
@@ -172,15 +171,18 @@ import LucideX from '~icons/lucide/x'
 import LucidePlus from '~icons/lucide/plus'
 
 // «Editar datos»: the native Item save as this worker. Over a newer version
-// only the worker's own edits are re-applied; everyone else's stay.
+// only the worker's own edits are re-applied; everyone else's stay. «Guardar»
+// closes at the tap; a refusal opens it again as typed, with the reason.
 const props = defineProps({
   item: { type: Object, required: true },
+  // The page's write (its queue paints the typed data at the tap and patches
+  // the record from the answer); without it, the call alone.
+  send: { type: Function, default: null },
 })
 const emit = defineEmits(['saved', 'refresh', 'request'])
 const open = defineModel({ type: Boolean, default: false })
 const form = reactive(blank(props.item))
 const base = ref({ ...props.item })
-const saving = ref(false)
 const problem = ref(null)
 const waitingRefresh = ref(false)
 const compare = ref([])
@@ -188,6 +190,8 @@ const choice = reactive({})
 let mineBeforeRefresh = {}
 let rid = null
 let sentPayload = ''
+// Opened again by a refusal: the form, its base and the reason stay.
+let reopening = false
 
 function blank(item) {
   return {
@@ -206,6 +210,10 @@ const changed = computed(() => Object.keys(payload.value).length > 0)
 
 watch(open, (value) => {
   if (!value) return
+  if (reopening) {
+    reopening = false
+    return
+  }
   Object.assign(form, blank(props.item))
   base.value = { ...props.item }
   problem.value = null
@@ -266,27 +274,30 @@ function refresh() {
   emit('refresh')
 }
 async function save() {
+  if (!changed.value || !form.item_name.trim()) return
   const body = JSON.stringify(payload.value)
   if (!rid || body !== sentPayload) rid = requestId()
   sentPayload = body
-  saving.value = true
+  const args = {
+    request_id: rid,
+    item: props.item.name,
+    modified: base.value.modified,
+    data: payload.value,
+  }
   problem.value = null
+  open.value = false
   try {
-    const result = await productosApi('save_item', {
-      request_id: rid,
-      item: props.item.name,
-      modified: base.value.modified,
-      data: payload.value,
-    })
-    rid = null
+    const result = await (props.send
+      ? props.send(args)
+      : productosApi('save_item', args))
+    if (rid === args.request_id) rid = null
     compare.value = []
-    open.value = false
     emit('saved', result)
   } catch (error) {
     problem.value = problemOf(error)
     if (!outcomeUnknown(error)) rid = null
-  } finally {
-    saving.value = false
+    reopening = true
+    open.value = true
   }
 }
 </script>

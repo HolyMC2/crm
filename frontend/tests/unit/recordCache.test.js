@@ -16,6 +16,7 @@ import {
   loadRecord,
   prefetchRecord,
   recordLoader,
+  recordWritten,
   registerRecordLoader,
   resetRecordPrefetch,
   watchRecordChanges,
@@ -264,6 +265,36 @@ describe('record reads (utils/recordPrefetch)', () => {
     expect(load).toHaveBeenCalledTimes(1)
     expect(read).not.toHaveBeenCalled()
     expect(fresh.price).toBe(12)
+  })
+
+  it('a read answers one page load: the next load, seconds later, asks again', async () => {
+    producto(() => Promise.resolve({}))
+    let price = 10
+    const read = vi.fn(() => Promise.resolve({ price, actions: [] }))
+    const first = await loadRecord('Producto', { item: 'TORNILLO' }, { read })
+    expect(first.price).toBe(10)
+    // The page wrote a new price and loads again: never the read from before.
+    price = 12
+    const again = await loadRecord('Producto', { item: 'TORNILLO' }, { read })
+    expect(read).toHaveBeenCalledTimes(2)
+    expect(again.price).toBe(12)
+  })
+
+  it('a write drops the kept read and a revisit paints what the page shows now', async () => {
+    const load = vi.fn(() => Promise.resolve({ price: 10, actions: [] }))
+    producto(load)
+    prefetchRecord('Producto', { item: 'TORNILLO' })
+    await settle()
+    recordWritten('Producto', { item: 'TORNILLO' }, { price: 12, actions: [] })
+    const painted = []
+    const read = vi.fn(() => Promise.resolve({ price: 12, actions: [] }))
+    await loadRecord(
+      'Producto',
+      { item: 'TORNILLO' },
+      { read, paint: (copy) => painted.push(copy.price) },
+    )
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(painted).toEqual([12])
   })
 
   it('a failed prefetch leaves the page its own read and error', async () => {
