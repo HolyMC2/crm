@@ -422,12 +422,25 @@ async function run(row, action, index) {
       note.value =
         (typeof result === 'string' ? result : result?.message) ||
         __('Done. The list is up to date.')
-      await load()
+      closeGap(row)
     } catch (error) {
       rowProblem.value = { key: row.key, state: problem(error) }
     } finally {
       busy.value = ''
     }
+  }
+}
+/** A step that closed its gap (a purchase, a link, an expense): the row leaves and its kind counts one less, with no read of the queue. */
+function closeGap(row) {
+  rows.value = rows.value.filter((r) => r.key !== row.key)
+  if (!data.value?.kinds) return
+  data.value = {
+    ...data.value,
+    kinds: data.value.kinds.map((k) =>
+      k.key === activeKind.value && !k.more
+        ? { ...k, count: Math.max(0, (k.count || 0) - 1) }
+        : k,
+    ),
   }
 }
 // The password travels in this one request and is never kept on screen.

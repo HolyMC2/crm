@@ -146,7 +146,7 @@ watch(
   () => [props.open, props.mode, props.folder?.name],
   () => {
     if (!props.open) return
-    title.value = props.mode === 'rename' ? props.folder?.title || '' : ''
+    title.value = props.mode === 'visibility' ? '' : props.folder?.title || ''
     visibility.value = props.folder?.visibility || 'Company'
     chosenRoles.value = [...(props.folder?.roles || [])]
     if (visibility.value === 'Roles') loadRoles()

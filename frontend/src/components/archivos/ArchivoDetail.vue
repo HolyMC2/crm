@@ -423,7 +423,6 @@
                 class="min-h-11 sm:min-h-0"
                 :label="__('Save details')"
                 :disabled="!dirty"
-                :loading="saving"
                 @click="save"
               />
               <Button
@@ -566,7 +565,6 @@
               variant="subtle"
               class="min-h-11 sm:min-h-0"
               :label="__('File without linking')"
-              :loading="busy === 'Archived'"
               @click="setStatus('Archived')"
             />
             <Button
@@ -574,7 +572,6 @@
               variant="subtle"
               class="min-h-11 sm:min-h-0"
               :label="__('Back to review')"
-              :loading="busy === 'Review'"
               @click="setStatus('Review')"
             />
             <!-- OCR through the company's Paperless connector (ARC-S4.7); it explains
@@ -637,7 +634,6 @@
           <Button
             variant="solid"
             :label="__('Link document')"
-            :loading="busy === 'link'"
             @click="confirmLink"
           />
         </div>
@@ -652,13 +648,14 @@
   </article>
 </template>
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { Badge, Button, Dialog, FormControl } from 'frappe-ui'
 import ArchivoGuard from './ArchivoGuard.vue'
 import ArchivoOcrAction from './ArchivoOcrAction.vue'
 import AssignReviewDialog from './AssignReviewDialog.vue'
 import CfdiCard from './CfdiCard.vue'
+import { archivoWrites, readOnce } from './archivoWrites'
 import {
   archivosApi,
   archivosHref,
@@ -688,6 +685,11 @@ const props = defineProps({
   target: { type: Object, default: null },
 })
 const emit = defineEmits(['close', 'done', 'updated', 'clear-target'])
+// The page's one queue of document writes: each answers on screen at the tap.
+const writes = archivoWrites()
+// Keyed by document: once gone, a late answer or refusal is the page's.
+let alive = true
+onBeforeUnmount(() => (alive = false))
 
 const FIELDS = [
   'title',
@@ -703,7 +705,6 @@ const doc = ref(null),
   form = reactive({}),
   baseline = ref({}),
   expected = ref(''),
-  saving = ref(false),
   formProblem = ref(null),
   conflict = ref(null),
   draftRestored = ref(false),
@@ -946,7 +947,10 @@ async function load() {
   formProblem.value = null
   actionProblem.value = null
   try {
-    const detail = await archivosApi('detail', { name: props.name })
+    // A write still saving (an «Undo», a refused one put back) is read with it.
+    await writes.idle(props.name)
+    const detail = await readOnce('detail', props.name)
+    if (!alive) return
     doc.value = detail
     expected.value = detail.modified
     resetForm(detail)
@@ -960,10 +964,35 @@ async function load() {
       }
     }
     loadSuggestions()
+    const refusal = writes.takeRefusal(props.name)
+    if (refusal) showRefusal(refusal)
   } catch (error) {
     loadProblem.value = problem(error)
   } finally {
     loading.value = false
+  }
+}
+/** A write refused after the worker had moved on, on the document just read again. */
+function showRefusal(refusal) {
+  const state = problem(refusal.error)
+  const conflicted =
+    state.code === 'conflict' || errorKind(refusal.error) === 'conflict'
+  if (refusal.kind === 'classify') {
+    Object.assign(form, refusal.values)
+    handleWriteError(refusal.error, formProblem)
+  } else if (refusal.kind === 'link') {
+    pending.value = refusal.item
+    linkProblem.value = conflicted ? changedWhileReviewing(state) : state
+    confirmOpen.value = true
+  } else actionProblem.value = conflicted ? { ...state, actions: [] } : state
+}
+function changedWhileReviewing(state) {
+  return {
+    ...state,
+    message: __(
+      'This document changed while you were reviewing it. Check it and confirm again.',
+    ),
+    actions: [],
   }
 }
 async function loadSuggestions() {
@@ -1004,35 +1033,60 @@ watch(manualOpen, (open) => {
         : props.boot.link_types?.[0] || ''
 })
 
-async function save() {
-  if (saving.value) return
-  saving.value = true
+/** «Guardar datos»: the form reads saved at the tap; the save queues behind the document's other writes. */
+function save() {
+  if (!dirty.value || !doc.value) return
   formProblem.value = null
+  const name = props.name
   const submitted = { ...form }
   const values = {}
   for (const k of FIELDS)
     if ((form[k] || '') !== (baseline.value[k] || '')) values[k] = form[k] || ''
-  try {
-    const detail = await archivosApi('classify', {
-      name: props.name,
-      values,
-      expected_modified: expected.value,
-    })
-    conflict.value = null
-    // Anything typed while the save was on its way stays on screen, unsaved.
-    const newer = Object.fromEntries(
-      FIELDS.filter((k) => form[k] !== submitted[k]).map((k) => [k, form[k]]),
+  const previous = baseline.value
+  baseline.value = { ...previous, ...valuesOf(submitted) }
+  writes
+    .send(
+      name,
+      'classify',
+      (expected_modified) => ({ values, expected_modified }),
+      {
+        shown: expected.value,
+        landed: (detail) =>
+          Object.keys(values).every(
+            (k) => String(detail[k] ?? '') === String(values[k]),
+          ),
+      },
     )
-    Object.assign(form, valuesOf(detail))
-    applyDetail(detail)
-    resetForm(detail)
-    Object.assign(form, newer)
-    loadSuggestions()
-  } catch (error) {
-    handleWriteError(error, formProblem)
-  } finally {
-    saving.value = false
-  }
+    .then(
+      (answer) => {
+        if (!alive) return
+        const detail = answer?.detail || answer
+        conflict.value = null
+        // Anything typed while the save was on its way stays on screen, unsaved.
+        const newer = Object.fromEntries(
+          FIELDS.filter((k) => form[k] !== submitted[k]).map((k) => [
+            k,
+            form[k],
+          ]),
+        )
+        Object.assign(form, valuesOf(detail))
+        applyDetail(detail)
+        resetForm(detail)
+        Object.assign(form, newer)
+        loadSuggestions()
+      },
+      (error) => {
+        if (!alive)
+          return writes.refuse(name, {
+            kind: 'classify',
+            values: submitted,
+            error,
+          })
+        baseline.value = previous
+        writeDraft()
+        handleWriteError(error, formProblem)
+      },
+    )
 }
 function handleWriteError(error, slot) {
   const state = problem(error)
@@ -1065,39 +1119,71 @@ function askLink(item) {
   linkProblem.value = null
   confirmOpen.value = true
 }
-async function confirmLink() {
-  busy.value = 'link'
+/** «Vincular» closes its confirm at the tap; the link queues behind the document's other writes. */
+function confirmLink() {
+  const item = pending.value
+  if (!item || !doc.value) return
+  const name = props.name
+  const same = (row) =>
+    row.reference_doctype === item.doctype && row.reference_name === item.name
+  const before = doc.value
   linkProblem.value = null
-  try {
-    const detail = await archivosApi('link', {
-      name: props.name,
-      reference_doctype: pending.value.doctype,
-      reference_name: pending.value.name,
-      expected_modified: expected.value,
-    })
-    confirmOpen.value = false
-    applyDetail(detail)
-    emit('done', {
-      name: props.name,
-      outcome: 'linked',
-      doctype: pending.value.doctype,
-      reference: pending.value.name,
-    })
-  } catch (error) {
-    const state = problem(error)
-    if (state.code === 'conflict') {
-      await load()
-      linkProblem.value = {
-        ...state,
-        message: __(
-          'This document changed while you were reviewing it. Check it and confirm again.',
-        ),
-        actions: [],
-      }
-    } else linkProblem.value = state
-  } finally {
-    busy.value = ''
+  confirmOpen.value = false
+  doc.value = {
+    ...before,
+    status: 'Linked',
+    links: before.links.some(same)
+      ? before.links
+      : [
+          ...before.links,
+          { reference_doctype: item.doctype, reference_name: item.name },
+        ],
   }
+  const write = writes.send(
+    name,
+    'link',
+    (expected_modified) => ({
+      reference_doctype: item.doctype,
+      reference_name: item.name,
+      expected_modified,
+      fila: 0,
+    }),
+    {
+      shown: expected.value,
+      landed: (detail) => (detail.links || []).some(same),
+    },
+  )
+  write.then(
+    (answer) => alive && saved(answer),
+    async (error) => {
+      if (!alive) return writes.refuse(name, { kind: 'link', item, error })
+      doc.value = { ...doc.value, status: before.status, links: before.links }
+      const state = problem(error)
+      pending.value = item
+      if (state.code === 'conflict' || errorKind(error) === 'conflict') {
+        await load()
+        linkProblem.value = changedWhileReviewing(state)
+      } else linkProblem.value = state
+      confirmOpen.value = true
+    },
+  )
+  emit('done', {
+    name,
+    outcome: 'linked',
+    doctype: item.doctype,
+    reference: item.name,
+    write,
+  })
+}
+/** A write's answer: the document's new status and version. */
+function saved(answer) {
+  doc.value = { ...doc.value, status: answer.status, modified: answer.modified }
+  expected.value = answer.modified
+  emit('updated', {
+    name: answer.name || props.name,
+    status: answer.status,
+    modified: answer.modified,
+  })
 }
 function onLinkGuard(action) {
   if (action.kind === 'retry') {
@@ -1105,23 +1191,28 @@ function onLinkGuard(action) {
     manualOpen.value = true
   }
 }
-async function setStatus(status) {
-  busy.value = status
+/** «Archivar sin vincular» and «Volver a revisar» show at the tap; the write queues behind the document's other writes. */
+function setStatus(status) {
+  if (!doc.value || doc.value.status === status) return
+  const name = props.name
+  const before = doc.value.status
   actionProblem.value = null
-  try {
-    const detail = await archivosApi('set_status', {
-      name: props.name,
-      status,
-      expected_modified: expected.value,
-    })
-    applyDetail(detail)
-    if (status === 'Archived')
-      emit('done', { name: props.name, outcome: 'archived' })
-  } catch (error) {
-    handleWriteError(error, actionProblem)
-  } finally {
-    busy.value = ''
-  }
+  doc.value = { ...doc.value, status }
+  const write = writes.send(
+    name,
+    'set_status',
+    (expected_modified) => ({ status, expected_modified, fila: 0 }),
+    { shown: expected.value, landed: (detail) => detail.status === status },
+  )
+  write.then(
+    (answer) => alive && saved(answer),
+    (error) => {
+      if (!alive) return writes.refuse(name, { kind: 'status', status, error })
+      doc.value = { ...doc.value, status: before }
+      handleWriteError(error, actionProblem)
+    },
+  )
+  if (status === 'Archived') emit('done', { name, outcome: 'archived', write })
 }
 async function clearReview() {
   busy.value = 'clear'

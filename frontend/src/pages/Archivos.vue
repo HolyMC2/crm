@@ -204,8 +204,8 @@
             @more="loadBrowse({ more: true })"
             @retry="loadBrowse()"
             @move="(items) => askMove(docNames(items))"
-            @trash="(items) => askTrash(docNames(items))"
-            @restore="(items) => doRestore(docNames(items))"
+            @trash="(items) => trashFiles(docNames(items))"
+            @restore="(items) => restoreFiles(docNames(items))"
             @download="download"
             @upload="openUpload"
             @new-folder="openNewFolder"
@@ -230,6 +230,9 @@
             :auto-rename="renameWanted === fileId"
             @close="patch({ file: undefined })"
             @changed="afterWrite"
+            @patched="onFilePatched"
+            @trash="(item) => trashFiles(docNames([item]))"
+            @restore="(item) => restoreFiles(docNames([item]))"
             @move="(item) => askMove(docNames([item]))"
             @classify="openInBandeja"
             @open-id="(id) => patch({ file: id })"
@@ -505,8 +508,17 @@
           class="min-h-0 min-w-0 flex-1 flex-col"
           :class="documentName ? 'flex' : 'hidden lg:flex'"
         >
+          <!-- «Crear compra»: the purchase being created, painted from the CFDI -->
+          <CompraCreando
+            v-if="documentName && creating"
+            :key="creating"
+            :uuid="creating"
+            @back="router.back()"
+            @missing="patch({ compra: undefined })"
+          />
           <ArchivoDetail
             v-if="documentName"
+            v-show="!creating"
             :key="documentName"
             :name="documentName"
             :boot="boot"
@@ -535,34 +547,15 @@
       :current="moveState.current"
       :blocked="moveState.blocked"
       :title="moveState.title"
-      :busy="moveState.busy"
-      :error-text="moveState.error"
       @choose="onMoveChosen"
     />
     <FolderDialog
       v-model:open="folderState.open"
       :mode="folderState.mode"
       :folder="folderState.folder"
-      :busy="folderState.busy"
       :error-text="folderState.error"
       @submit="onFolderSubmit"
     />
-    <Dialog v-model="confirmState.open" :title="confirmState.title" size="sm">
-      <template #default>
-        <p class="text-base text-ink-gray-7">{{ confirmState.body }}</p>
-      </template>
-      <template #actions>
-        <div class="flex justify-end gap-2">
-          <Button :label="__('Cancel')" @click="confirmState.open = false" />
-          <Button
-            variant="solid"
-            theme="red"
-            :label="confirmState.confirm"
-            @click="runConfirm"
-          />
-        </div>
-      </template>
-    </Dialog>
 
     <!-- A picture full screen; a swipe walks the pictures of the list. -->
     <MediaViewer
@@ -578,14 +571,16 @@
 import {
   computed,
   defineAsyncComponent,
+  onBeforeUnmount,
   onMounted,
+  provide,
   reactive,
   ref,
   watch,
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDebounceFn } from '@vueuse/core'
-import { Badge, Button, Dialog, FormControl, toast } from 'frappe-ui'
+import { Badge, Button, FormControl, toast } from 'frappe-ui'
 import ModuleLayout from '@/components/shell/ModuleLayout.vue'
 import { useListKeys } from '@/composables/pageKeys'
 import { useLiveList } from '@/composables/liveList'
@@ -603,6 +598,15 @@ import ArchivosRegistroPanel from '@/components/archivos/ArchivosRegistroPanel.v
 import FolderDialog from '@/components/archivos/FolderDialog.vue'
 import HuecosFiscales from '@/components/archivos/HuecosFiscales.vue'
 import MoveDialog from '@/components/archivos/MoveDialog.vue'
+import CompraCreando from '@/components/archivos/CompraCreando.vue'
+import {
+  ARCHIVO_WRITES,
+  CARD,
+  readAhead,
+  useArchivoWrites,
+} from '@/components/archivos/archivoWrites'
+import { useTapWrites } from '@/composables/useTapWrites'
+import { whenIdle } from '@/utils/idleWarm'
 import {
   BROWSE,
   MANAGE,
@@ -653,6 +657,8 @@ const browsing = computed(() => isBrowseView(view.value))
 const browseState = computed(() => parseBrowseState(route.query))
 const fileId = computed(() => (browsing.value ? browseState.value.file : ''))
 const documentName = computed(() => String(route.query.document || ''))
+// The CFDI whose purchase is being created («Creando la compra…»), by its UUID.
+const creating = computed(() => String(route.query.compra || ''))
 const target = computed(() => parseTarget(String(route.query.target || '')))
 const returnTo = computed(() => safeReturn(String(route.query.return_to || '')))
 const returnLabel = computed(() =>
@@ -807,6 +813,22 @@ const emptyState = computed(() => {
   }
 })
 
+// Por clasificar answers at the tap: a document's writes queue in order, each
+// with the version the one before it left; one quiet read follows a run.
+let pageAlive = true
+onBeforeUnmount(() => (pageAlive = false))
+const documentWrites = useArchivoWrites({
+  settle: () => loadList({ quiet: true }),
+  reopen: (name, refusal) => {
+    if (!pageAlive || route.name !== 'Archivos')
+      return toast.error(problem(refusal.error).message)
+    if (documentName.value !== name)
+      patch({ document: name, compra: undefined })
+  },
+})
+provide(ARCHIVO_WRITES, documentWrites)
+const writes = documentWrites.writes
+
 const STICKY = ['company', 'target', 'return_to', 'return_label']
 function patch(query) {
   const next = { ...route.query, ...query }
@@ -858,8 +880,10 @@ function openInBandeja(name) {
 // only for a page nobody requested yet (ifNew); every other caller reloads.
 let requestSeq = 0
 let listKey = ''
-async function loadList({ more = false, ifNew = false } = {}) {
+async function loadList({ more = false, ifNew = false, quiet = false } = {}) {
   if (!company.value || browsing.value || fiscalView.value) return
+  // The quiet read after a run of taps re-reads the first page only.
+  if (quiet && page.value > 1) return
   const params = {
     view: view.value,
     company: company.value,
@@ -870,18 +894,28 @@ async function loadList({ more = false, ifNew = false } = {}) {
   if (ifNew && key === listKey) return
   listKey = key
   const seq = ++requestSeq
-  listLoading.value = true
-  listProblem.value = null
+  const from = writes.readFrom()
+  if (!quiet) {
+    listLoading.value = true
+    listProblem.value = null
+  }
   try {
     const data = await archivosApi('queue', params)
     if (seq !== requestSeq) return
-    rows.value = more ? [...rows.value, ...data.documents] : data.documents
+    // A row a write is still taking off stays off; its counts stay as shown.
+    const documents = data.documents.filter(
+      (row) => !writes.isHidden(row.name, from),
+    )
+    rows.value = more ? [...rows.value, ...documents] : documents
     page.value = data.page
     hasMore.value = data.has_more
-    counts.value = data.counts
+    if (writes.isFresh(from)) {
+      counts.value = data.counts
+      writes.release(from)
+    } else if (!Object.keys(counts.value).length) counts.value = data.counts
   } catch (error) {
     listKey = ''
-    if (seq === requestSeq) listProblem.value = problem(error)
+    if (seq === requestSeq && !quiet) listProblem.value = problem(error)
   } finally {
     if (seq === requestSeq) listLoading.value = false
   }
@@ -894,8 +928,9 @@ watch(q, debouncedSearch)
 
 let browseSeq = 0
 let browseKey = ''
-async function loadBrowse({ more = false, ifNew = false } = {}) {
+async function loadBrowse({ more = false, ifNew = false, quiet = false } = {}) {
   if (!company.value || !browsing.value) return
+  if (quiet && browsePage.value > 1) return
   const state = browseState.value
   const params = {
     company: company.value,
@@ -913,18 +948,25 @@ async function loadBrowse({ more = false, ifNew = false } = {}) {
   if (ifNew && key === browseKey) return
   browseKey = key
   const seq = ++browseSeq
-  browseLoading.value = true
-  browseProblem.value = null
+  const from = fileWrites.readFrom()
+  if (!quiet) {
+    browseLoading.value = true
+    browseProblem.value = null
+  }
   try {
     const data = await archivosApi(`${BROWSE}.files`, params)
     if (seq !== browseSeq) return
+    data.items = (data.items || []).filter(
+      (item) => !fileWrites.isHidden(item.name, from),
+    )
+    if (fileWrites.isFresh(from)) fileWrites.release(from)
     if (more && browseData.value)
       data.items = [...(browseData.value.items || []), ...(data.items || [])]
     browseData.value = data
     browsePage.value = data.page || 1
   } catch (error) {
     browseKey = ''
-    if (seq === browseSeq) browseProblem.value = problem(error)
+    if (seq === browseSeq && !quiet) browseProblem.value = problem(error)
   } finally {
     if (seq === browseSeq) browseLoading.value = false
   }
@@ -961,20 +1003,43 @@ async function loadSummary({ force = false } = {}) {
   }
 }
 
+// A key, not an array: opening a document changes the route, not the list.
 watch(
-  () => [
-    view.value,
-    browseState.value.key,
-    browseState.value.q,
-    browseState.value.kind,
-    browseState.value.channel,
-    browseState.value.month,
-    browseState.value.sort,
-    company.value,
-  ],
+  () =>
+    JSON.stringify([
+      view.value,
+      browseState.value.key,
+      browseState.value.q,
+      browseState.value.kind,
+      browseState.value.channel,
+      browseState.value.month,
+      browseState.value.sort,
+      company.value,
+    ]),
   () => {
     if (browsing.value) loadBrowse()
     else loadList()
+  },
+)
+// The next document of the queue is read while the worker reads this one, so
+// «Archivar» or «Vincular» opens it whole.
+watch(
+  () => {
+    if (view.value !== 'por_clasificar' || !documentName.value) return ''
+    const next = rows.value.find(
+      (row) => row.name === nextAfter(rows.value, documentName.value),
+    )
+    return next && next.name !== documentName.value
+      ? `${next.name}\n${next.media_type || ''}`
+      : ''
+  },
+  (key) => {
+    if (!key) return
+    const [name, media] = key.split('\n')
+    whenIdle(() => {
+      readAhead('detail', name)
+      if (media === 'application/xml') readAhead(CARD, name)
+    })
   },
 )
 watch(company, () => {
@@ -1041,6 +1106,29 @@ function onUpdated(detail) {
   const index = rows.value.findIndex((r) => r.name === detail.name)
   if (index >= 0) rows.value[index] = { ...rows.value[index], ...detail }
 }
+/** «Por clasificar» counts one less (or one more, with -1 → +1) while the write saves. */
+function shiftCount(by) {
+  counts.value = {
+    ...counts.value,
+    por_clasificar: Math.max(0, (counts.value.por_clasificar || 0) + by),
+    archivo: Math.max(0, (counts.value.archivo || 0) - by),
+  }
+}
+/** A row a refused write or an «Undo» brings back, where it was. */
+function putBack(row, index) {
+  writes.show(row.name)
+  if (rows.value.some((r) => r.name === row.name)) return
+  const next = [...rows.value]
+  next.splice(Math.min(index, next.length), 0, row)
+  rows.value = next
+  shiftCount(+1)
+}
+function takeOff(name) {
+  writes.hide(name)
+  rows.value = rows.value.filter((r) => r.name !== name)
+  shiftCount(-1)
+}
+/** At the tap: the row leaves, the next document opens and the toast offers «Deshacer»; a refusal puts the row back. */
 function onDone(event) {
   lastDone.value = event
   // Record-origin work ends where it started, telling the caller what was done.
@@ -1054,25 +1142,58 @@ function onDone(event) {
     toast.success(
       __('Linked. Returning to {0}', [returnLabel.value || event.reference]),
     )
-    window.location.assign(
-      withDone(returnTo.value, event.doctype, event.reference),
+    // A page outside the SPA: it opens once the link is saved.
+    event.write?.then(
+      () =>
+        window.location.assign(
+          withDone(returnTo.value, event.doctype, event.reference),
+        ),
+      () => {},
     )
     return
   }
-  const next =
-    view.value === 'por_clasificar' ? nextAfter(rows.value, event.name) : ''
-  if (view.value === 'por_clasificar') {
-    rows.value = rows.value.filter((r) => r.name !== event.name)
-    counts.value = {
-      ...counts.value,
-      por_clasificar: Math.max(0, (counts.value.por_clasificar || 1) - 1),
-    }
-  }
-  toast.success(
+  const leaving = view.value === 'por_clasificar'
+  const index = rows.value.findIndex((r) => r.name === event.name)
+  const row = index >= 0 ? rows.value[index] : null
+  const next = leaving ? nextAfter(rows.value, event.name) : ''
+  if (leaving && row) takeOff(event.name)
+  const said = toast.success(
     event.outcome === 'linked' ? __('Linked') : __('Filed without linking'),
+    event.outcome === 'archived' && row
+      ? {
+          duration: 8000,
+          action: {
+            label: __('Undo'),
+            onClick: () => undoArchive(row, index),
+          },
+        }
+      : undefined,
   )
   patch({ document: next || undefined })
-  loadList()
+  event.write?.catch(() => {
+    if (said != null) toast.dismiss?.(said)
+    if (leaving && row) putBack(row, index)
+  })
+}
+/** «Deshacer» of «Archivar»: the row and its document come back at the tap; the write queues behind the first. */
+function undoArchive(row, index) {
+  const name = row.name
+  if (view.value === 'por_clasificar') putBack(row, index)
+  patch({ document: name, compra: undefined })
+  documentWrites
+    .send(
+      name,
+      'set_status',
+      (expected_modified) => ({ status: 'Review', expected_modified, fila: 0 }),
+      { shown: row.modified, landed: (detail) => detail.status === 'Review' },
+    )
+    .then(
+      (answer) => onUpdated(answer),
+      (error) => {
+        if (view.value === 'por_clasificar') takeOff(name)
+        toast.error(problem(error).message)
+      },
+    )
 }
 
 function docNames(items = []) {
@@ -1082,14 +1203,18 @@ function refresh() {
   if (browsing.value) loadBrowse()
   else loadList()
 }
-// A write (move, trash, share, new version) re-reads the open file too: the pane
-// must show where the file is now, not where it was.
+// Explorar answers at the tap too: a file leaves, moves or takes its new name at
+// once, trash and move offer «Deshacer», and one quiet read follows a run. The
+// counts are patched here; the tree is read again only when a folder changed.
+const fileWrites = useTapWrites({
+  settle: () => loadBrowse({ quiet: true }),
+  settleMs: 800,
+})
+// A new version or a promoted file re-reads the open file and the list.
 const previewVersion = ref(0)
 function afterWrite() {
   previewVersion.value++
   refresh()
-  loadFolders({ force: true })
-  loadSummary({ force: true })
 }
 // F2 opens the file and asks for its new name in one step.
 const renameWanted = ref('')
@@ -1105,6 +1230,95 @@ function download(items = []) {
     if (item.file_url) window.open(item.file_url, '_blank', 'noopener')
 }
 
+/** The list's own files by name (a selection, or the file open in the pane). */
+function listed(names) {
+  const items = browseData.value?.items || []
+  return names
+    .map((name) => items.find((item) => item.name === name))
+    .filter(Boolean)
+}
+/** Moves `by` files between the live count and the trash's, kind by kind. */
+function shiftSummary(items, by) {
+  if (!summary.value) return
+  const kinds = { ...(summary.value.kinds || {}) }
+  for (const item of items)
+    if (item.kind in kinds)
+      kinds[item.kind] = Math.max(0, kinds[item.kind] - by)
+  summary.value = {
+    ...summary.value,
+    kinds,
+    total: Math.max(0, (summary.value.total || 0) - by * items.length),
+    trash: Math.max(0, (summary.value.trash || 0) + by * items.length),
+  }
+}
+/** Files leave the list on screen → a function that puts them back where they were. */
+function leaveList(items) {
+  const names = new Set(items.map((item) => item.name))
+  const before = browseData.value?.items || []
+  const places = before
+    .map((item, index) => [item, index])
+    .filter(([item]) => names.has(item.name))
+  for (const name of names) fileWrites.hide(name)
+  if (browseData.value)
+    browseData.value = {
+      ...browseData.value,
+      items: before.filter((item) => !names.has(item.name)),
+    }
+  return () => {
+    for (const name of names) fileWrites.show(name)
+    if (!browseData.value) return
+    const now = [...(browseData.value.items || [])]
+    for (const [item, index] of places)
+      if (!now.some((row) => row.name === item.name))
+        now.splice(Math.min(index, now.length), 0, item)
+    browseData.value = { ...browseData.value, items: now }
+  }
+}
+/** Files take new values on screen → a function that puts the old ones back. */
+function patchFiles(items, values) {
+  const names = new Set(items.map((item) => item.name))
+  const old = new Map(
+    (browseData.value?.items || [])
+      .filter((item) => names.has(item.name))
+      .map((item) => [item.name, item]),
+  )
+  const swap = (pick) => {
+    if (!browseData.value) return
+    browseData.value = {
+      ...browseData.value,
+      items: (browseData.value.items || []).map((item) =>
+        names.has(item.name) ? pick(item) : item,
+      ),
+    }
+  }
+  swap((item) => ({ ...item, ...values }))
+  return () => swap((item) => old.get(item.name) || item)
+}
+/** A folder's count on screen goes up or down by `by`. */
+function shiftFolder(name, by) {
+  if (!name) return
+  folders.value = folders.value.map((folder) =>
+    folder.name === name
+      ? { ...folder, count: Math.max(0, (folder.count || 0) + by) }
+      : folder,
+  )
+}
+/** One file write in the queue; a refusal runs `putBack` and says why. */
+function fileWrite(names, method, args, { putBack, said = null } = {}) {
+  return fileWrites
+    .run(async () => {
+      const answer = await archivosApi(`${MANAGE}.${method}`, args)
+      for (const name of names) fileWrites.leaves(name)
+      return answer
+    })
+    .catch((error) => {
+      if (said != null) toast.dismiss?.(said)
+      putBack?.()
+      toast.error(problem(error).message)
+      throw error
+    })
+}
+
 const moveState = reactive({
   open: false,
   names: [],
@@ -1112,8 +1326,6 @@ const moveState = reactive({
   current: '',
   blocked: [],
   title: '',
-  busy: false,
-  error: '',
 })
 function askMove(names) {
   if (!names.length) return
@@ -1124,8 +1336,6 @@ function askMove(names) {
     current: openFolder.value,
     blocked: [],
     title: __('Move to…'),
-    busy: false,
-    error: '',
   })
 }
 function askMoveFolder(folder) {
@@ -1137,8 +1347,6 @@ function askMoveFolder(folder) {
     current: folder.parent_folder || '',
     blocked: [folder.name, ...inside],
     title: __('Move folder'),
-    busy: false,
-    error: '',
   })
 }
 /** Every folder below `name`, so a folder is never moved inside itself. */
@@ -1149,42 +1357,83 @@ function descendants(name) {
     )
     .map((folder) => folder.name)
 }
-async function onMoveChosen(folder) {
-  moveState.busy = true
-  moveState.error = ''
-  try {
-    if (moveState.folderName)
-      await archivosApi(`${MANAGE}.move_folder`, {
-        name: moveState.folderName,
-        parent_folder: folder || undefined,
-      })
-    else
-      await archivosApi(`${MANAGE}.move_documents`, {
-        names: moveState.names,
-        folder: folder || undefined,
-      })
-    moveState.open = false
-    toast.success(__('Moved'))
-    browser.value?.clearSelection?.()
-    afterWrite()
-  } catch (error) {
-    moveState.error = problem(error).message
-  } finally {
-    moveState.busy = false
-  }
+function onMoveChosen(folder) {
+  moveState.open = false
+  if (moveState.folderName) moveFolder(moveState.folderName, folder || '')
+  else moveFiles(moveState.names, folder || '')
 }
-async function onMoveTo({ folder, names }) {
-  try {
-    await archivosApi(`${MANAGE}.move_documents`, {
-      names,
-      folder: folder || undefined,
-    })
-    toast.success(__('Moved'))
-    browser.value?.clearSelection?.()
-    afterWrite()
-  } catch (error) {
-    toast.error(problem(error).message)
+function onMoveTo({ folder, names }) {
+  moveFiles(names, folder || '')
+}
+/** «Mover»: the files go at the tap (out of an open folder they leave), with «Deshacer». */
+function moveFiles(names, folder, { undo = false } = {}) {
+  const items = listed(names)
+  // where each file was, for «Deshacer»
+  const from = names.map((name) => ({
+    name,
+    folder: items.find((item) => item.name === name)?.folder || '',
+  }))
+  const title = folders.value.find((f) => f.name === folder)?.title || null
+  const leaves = view.value === 'carpeta' && openFolder.value !== folder
+  const putList = leaves
+    ? leaveList(items)
+    : patchFiles(items, { folder: folder || null, folder_title: title })
+  for (const { folder: was } of from) shiftFolder(was, -1)
+  shiftFolder(folder, names.length)
+  const putBack = () => {
+    putList()
+    for (const { folder: was } of from) shiftFolder(was, +1)
+    shiftFolder(folder, -names.length)
   }
+  browser.value?.clearSelection?.()
+  const said = toast.success(
+    __('Moved'),
+    undo
+      ? undefined
+      : {
+          duration: 8000,
+          action: { label: __('Undo'), onClick: () => moveBack(from) },
+        },
+  )
+  if (names.some((name) => 'doc:' + name === fileId.value)) previewSoon(names)
+  fileWrite(
+    names,
+    'move_documents',
+    { names, folder: folder || undefined },
+    { putBack, said },
+  ).catch(() => {})
+}
+/** «Deshacer» of «Mover»: each file goes back to the folder it came from. */
+function moveBack(from) {
+  const groups = new Map()
+  for (const { name, folder } of from)
+    groups.set(folder, [...(groups.get(folder) || []), name])
+  for (const [folder, names] of groups) moveFiles(names, folder, { undo: true })
+}
+// The open file's pane reads again once its move or rename is saved.
+function previewSoon(names) {
+  fileWrites
+    .run(async () => {})
+    .then(() => {
+      if (names.some((name) => 'doc:' + name === fileId.value))
+        previewVersion.value++
+    })
+}
+/** A folder moves in the tree at the tap; a refusal puts it back and says why. */
+function moveFolder(name, parent) {
+  const before = folders.value
+  folders.value = before.map((folder) =>
+    folder.name === name
+      ? { ...folder, parent_folder: parent || null }
+      : folder,
+  )
+  folderTask(
+    'move_folder',
+    { name, parent_folder: parent || undefined },
+    () => {
+      folders.value = before
+    },
+  )
 }
 
 const folderState = reactive({
@@ -1192,7 +1441,6 @@ const folderState = reactive({
   mode: 'create',
   folder: null,
   parent: '',
-  busy: false,
   error: '',
 })
 function openNewFolder(parent = '') {
@@ -1201,120 +1449,167 @@ function openNewFolder(parent = '') {
     mode: 'create',
     folder: null,
     parent: typeof parent === 'string' ? parent : '',
-    busy: false,
     error: '',
   })
 }
 function onFolderAction({ action, folder }) {
-  if (action === 'rename')
+  if (action === 'rename' || action === 'visibility')
     Object.assign(folderState, {
       open: true,
-      mode: 'rename',
+      mode: action,
       folder,
       parent: '',
-      busy: false,
-      error: '',
-    })
-  else if (action === 'visibility')
-    Object.assign(folderState, {
-      open: true,
-      mode: 'visibility',
-      folder,
-      parent: '',
-      busy: false,
       error: '',
     })
   else if (action === 'move') askMoveFolder(folder)
-  else if (action === 'trash')
-    folderWrite('trash_folder', { name: folder.name })
-  else if (action === 'restore')
-    folderWrite('restore_folder', { name: folder.name })
-}
-async function folderWrite(method, args) {
-  try {
-    await archivosApi(`${MANAGE}.${method}`, args)
-    toast.success(__('Done'))
-    afterWrite()
-  } catch (error) {
-    toast.error(problem(error).message)
+  else if (action === 'trash' || action === 'restore') {
+    const before = folders.value
+    const trashed = action === 'trash' ? new Date().toISOString() : null
+    folders.value = before.map((row) =>
+      row.name === folder.name ? { ...row, trashed_on: trashed } : row,
+    )
+    // What the folder held changes the counts in ways only the server knows.
+    folderTask(
+      `${action}_folder`,
+      { name: folder.name },
+      () => {
+        folders.value = before
+      },
+      { summary: true },
+    ).then(() => toast.success(__('Done')))
   }
 }
-async function onFolderSubmit({ mode, title, visibility, roles }) {
-  folderState.busy = true
-  folderState.error = ''
-  try {
-    if (mode === 'create')
-      await archivosApi(`${MANAGE}.create_folder`, {
-        company: company.value,
+/** One folder write in the file queue; the tree is read again after it, and a refusal runs `putBack`. */
+function folderTask(method, args, putBack, { summary: counts = false } = {}) {
+  return fileWrites
+    .run(() => archivosApi(`${MANAGE}.${method}`, args))
+    .then(
+      (answer) => {
+        loadFolders({ force: true })
+        if (counts) loadSummary({ force: true })
+        return answer
+      },
+      (error) => {
+        putBack()
+        toast.error(problem(error).message)
+        throw error
+      },
+    )
+    .catch(() => null)
+}
+/** «Crear carpeta», a new name, who sees it: the tree shows it at the tap; a refusal opens the dialog again with the reason. */
+function onFolderSubmit({ mode, title, visibility, roles }) {
+  const parent = folderState.parent
+  const folder = folderState.folder
+  folderState.open = false
+  const before = folders.value
+  const reopen = (error) =>
+    Object.assign(folderState, {
+      open: true,
+      mode,
+      folder: { ...(folder || {}), title, visibility, roles },
+      parent,
+      error: problem(error).message,
+    })
+  let method, args
+  if (mode === 'create') {
+    folders.value = [
+      ...before,
+      {
+        name: `nueva:${Date.now()}`,
         title,
-        parent_folder: folderState.parent || undefined,
+        parent_folder: parent || null,
         visibility,
-        roles,
-      })
-    else if (mode === 'rename')
-      await archivosApi(`${MANAGE}.rename_folder`, {
-        name: folderState.folder.name,
-        title,
-      })
-    else
-      await archivosApi(`${MANAGE}.set_folder_visibility`, {
-        name: folderState.folder.name,
-        visibility,
-        roles,
-      })
-    folderState.open = false
-    afterWrite()
-  } catch (error) {
-    folderState.error = problem(error).message
-  } finally {
-    folderState.busy = false
+        count: 0,
+      },
+    ]
+    method = 'create_folder'
+    args = {
+      company: company.value,
+      title,
+      parent_folder: parent || undefined,
+      visibility,
+      roles,
+    }
+  } else {
+    folders.value = before.map((row) =>
+      row.name === folder.name
+        ? mode === 'rename'
+          ? { ...row, title }
+          : { ...row, visibility, roles }
+        : row,
+    )
+    method = mode === 'rename' ? 'rename_folder' : 'set_folder_visibility'
+    args =
+      mode === 'rename'
+        ? { name: folder.name, title }
+        : { name: folder.name, visibility, roles }
   }
+  fileWrites
+    .run(() => archivosApi(`${MANAGE}.${method}`, args))
+    .then(
+      () => loadFolders({ force: true }),
+      (error) => {
+        folders.value = before
+        reopen(error)
+      },
+    )
 }
 
-const confirmState = reactive({
-  open: false,
-  title: '',
-  body: '',
-  confirm: '',
-  run: null,
-})
-function askTrash(names) {
+/** «Mandar a la papelera»: the files leave at the tap, with «Deshacer» instead of a question. */
+function trashFiles(names) {
+  const items = listed(names)
   if (!names.length) return
-  Object.assign(confirmState, {
-    open: true,
-    title: __('Send to the trash?'),
-    body: __('{0} files go to the trash. Nothing is deleted.', [names.length]),
-    confirm: __('Send to trash'),
-    run: () => doTrash(names),
+  const putList = leaveList(items)
+  shiftSummary(items, 1)
+  const putBack = () => {
+    putList()
+    shiftSummary(items, -1)
+  }
+  browser.value?.clearSelection?.()
+  if (names.some((name) => 'doc:' + name === fileId.value))
+    patch({ file: undefined })
+  const said = toast.success(__('Sent to the trash'), {
+    duration: 8000,
+    action: {
+      label: __('Undo'),
+      onClick: () => {
+        putBack()
+        fileWrite(names, 'restore_documents', { names }).catch(() => {
+          leaveList(items)
+          shiftSummary(items, 1)
+        })
+      },
+    },
   })
+  fileWrite(names, 'trash_documents', { names }, { putBack, said }).catch(
+    () => {},
+  )
 }
-function runConfirm() {
-  const action = confirmState.run
-  confirmState.open = false
-  action?.()
-}
-async function doTrash(names) {
-  try {
-    await archivosApi(`${MANAGE}.trash_documents`, { names })
-    toast.success(__('Sent to the trash'))
-    browser.value?.clearSelection?.()
-    if (names.some((name) => 'doc:' + name === fileId.value))
-      patch({ file: undefined })
-    afterWrite()
-  } catch (error) {
-    toast.error(problem(error).message)
-  }
-}
-async function doRestore(names) {
+/** «Restaurar»: out of the trash at the tap. */
+function restoreFiles(names) {
   if (!names.length) return
-  try {
-    await archivosApi(`${MANAGE}.restore_documents`, { names })
-    toast.success(__('Restored'))
-    browser.value?.clearSelection?.()
-    afterWrite()
-  } catch (error) {
-    toast.error(problem(error).message)
+  const items = listed(names)
+  const inTrash = view.value === 'papelera'
+  const putList = inTrash
+    ? leaveList(items)
+    : patchFiles(items, { trashed_on: null })
+  shiftSummary(items, -1)
+  const putBack = () => {
+    putList()
+    shiftSummary(items, 1)
   }
+  browser.value?.clearSelection?.()
+  if (!inTrash && names.some((name) => 'doc:' + name === fileId.value))
+    previewSoon(names)
+  const said = toast.success(__('Restored'))
+  fileWrite(names, 'restore_documents', { names }, { putBack, said }).catch(
+    () => {},
+  )
+}
+/** The pane renamed or shared its file: the list shows it at once. */
+function onFilePatched({ name, values }) {
+  patchFiles(listed([name]), values)
 }
 
 // A recovered permission reopens the record origin and the list, not just the boot.

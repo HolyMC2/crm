@@ -173,7 +173,7 @@
             class="min-h-11 sm:min-h-0"
             :label="__('Add supplier')"
             :loading="busy === 'supplier'"
-            @click="createSupplier()"
+            @click="createSupplier"
           />
           <ArchivoGuard
             v-else
@@ -489,7 +489,6 @@
                 variant="ghost"
                 class="min-h-11 sm:min-h-0"
                 :label="__('Undo')"
-                :loading="busy === 'undo:' + row.doctype + row.name"
                 @click="undoLink(row)"
             /></span>
             <Badge v-else-if="row.linked" theme="green" :label="__('Linked')" />
@@ -523,8 +522,7 @@
             class="min-h-11 sm:min-h-0"
             :label="__('Create purchase from this CFDI')"
             :disabled="!data.purchase.allowed"
-            :loading="busy === 'purchase'"
-            @click="createPurchase"
+            @click="createPurchase()"
           />
           <p
             v-if="!data.purchase.allowed && data.purchase.reason"
@@ -553,8 +551,7 @@
             variant="solid"
             class="min-h-11 sm:min-h-0"
             :label="__('Add supplier')"
-            :loading="busy === 'supplier'"
-            @click="createSupplier({ thenPurchase: true })"
+            @click="createPurchase({ supplier: true })"
           />
           <ArchivoGuard
             v-else
@@ -663,8 +660,11 @@
 </template>
 <script setup>
 import { computed, ref, useId, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { Badge, Button } from 'frappe-ui'
 import ArchivoGuard from './ArchivoGuard.vue'
+import { archivoWrites, readOnce } from './archivoWrites'
+import { compraFor, startPurchase, takePurchaseOutcome } from './compraCreando'
 import {
   archivosApi,
   archivosHref,
@@ -825,13 +825,14 @@ async function load() {
           reference_doctype: props.recordDoctype,
           reference_name: props.recordName,
         })
-      : await archivosApi(`${FISCAL}.card`, { name: props.name })
+      : await readOnce(`${FISCAL}.card`, props.name)
     if (mine !== seq) return
     data.value = result || { available: false }
     emit('loaded', {
       available: data.value.available !== false,
       source: data.value.source || '',
     })
+    showOutcome()
   } catch (error) {
     if (mine === seq) loadProblem.value = problem(error)
   } finally {
@@ -860,63 +861,71 @@ async function copyFolio(uuid) {
   }
 }
 
-async function createSupplier({ thenPurchase = false } = {}) {
-  lastAction = () => createSupplier({ thenPurchase })
+// The page's queue of the document's writes: «Deshacer» of a link waits for
+// them and carries the version the last one left.
+const writes = archivoWrites()
+const router = useRouter()
+
+/** «Agregar proveedor»: its answer carries the card the new supplier changes. */
+async function createSupplier() {
+  lastAction = createSupplier
   busy.value = 'supplier'
   supplierProblem.value = null
   purchaseProblem.value = null
   try {
-    await archivosApi(`${FISCAL}.create_supplier`, { name: props.name })
-    await load()
-    if (thenPurchase) await createPurchase()
+    const result = await archivosApi(`${FISCAL}.create_supplier`, {
+      name: props.name,
+    })
+    if (result?.card) data.value = result.card
+    else await load()
   } catch (error) {
-    ;(thenPurchase ? purchaseProblem : supplierProblem).value = problem(error)
+    supplierProblem.value = problem(error)
   } finally {
     if (busy.value === 'supplier') busy.value = ''
   }
 }
 
-async function createPurchase() {
-  if (!data.value) return
-  lastAction = createPurchase
-  busy.value = 'purchase'
-  purchaseProblem.value = null
-  try {
-    const result = await archivosApi(`${FISCAL}.create_purchase`, {
-      name: props.name,
-      expected_modified: data.value.modified,
-    })
-    onPurchase(result || {})
-  } catch (error) {
-    purchaseProblem.value = problem(error)
-  } finally {
-    if (busy.value === 'purchase') busy.value = ''
-  }
-}
-function onPurchase(result) {
-  // 'capture': the books capture review (one engine with «Capturar documento»)
-  // drafts the purchase and brings the worker back to this document.
-  if (['created', 'duplicate', 'capture'].includes(result.status)) {
-    step.value = null
-    if (result.detail) emit('changed', result.detail)
-    // Compras opens the purchase and brings the worker back here.
-    const open =
-      safeReturn(result.open_url || '') ||
-      (result.purchase_invoice ? purchaseHref(result.purchase_invoice) : '')
-    if (open) window.location.assign(open)
-    else load()
-    return
-  }
-  if (result.status === 'needs_supplier' || result.status === 'needs_items') {
-    step.value = result
-    return
-  }
+/**
+ * «Crear compra desde este CFDI»: the purchase page opens at the tap, painted
+ * from this card, while the create runs once for this CFDI. With `supplier`,
+ * the CFDI's issuer is added as a supplier first.
+ */
+function createPurchase({ supplier = false } = {}) {
+  const shown = data.value
+  const cfdi = shown?.card
+  if (!cfdi?.uuid) return
+  lastAction = () => createPurchase({ supplier })
   step.value = null
-  purchaseProblem.value = {
-    code: 'error',
-    message: __('We could not create the purchase. Try again in a moment.'),
-    actions: [{ label: __('Try again'), kind: 'retry' }],
-  }
+  purchaseProblem.value = null
+  startPurchase({
+    uuid: cfdi.uuid,
+    document: props.name,
+    draft: {
+      issuer: cfdi.emisor?.nombre || '',
+      rfc: cfdi.emisor?.rfc || '',
+      total: cfdi.total,
+      currency: cfdi.moneda,
+      lines: cfdi.conceptos || [],
+    },
+    expected: () => writes.latest(props.name, shown.modified),
+    before: writes.idle(props.name),
+    supplier,
+    fallback: (invoice) =>
+      invoice ? purchaseHref(invoice).replace(/^\/crm(?=\/)/, '') : '',
+    router,
+  })
+}
+// A purchase that stops while this card waits under its page comes back here.
+watch(
+  () => compraFor(card.value?.uuid)?.state,
+  (state) => (state === 'step' || state === 'refused') && showOutcome(),
+)
+/** What the purchase left for this document (a step it needs, or why it was refused). */
+function showOutcome() {
+  const outcome = takePurchaseOutcome(card.value?.uuid)
+  if (!outcome) return
+  if (outcome.state === 'step') step.value = outcome.result
+  else purchaseProblem.value = outcome.problem
 }
 
 async function learn(line, candidate) {
@@ -936,38 +945,66 @@ async function learn(line, candidate) {
     return
   }
   busy.value = ''
-  await createPurchase()
+  createPurchase()
 }
 
-async function undoLink(row) {
+/** «Deshacer» of an automatic link: the row lets go at the tap; a refusal brings it back with the reason. */
+function undoLink(row) {
   lastAction = () => undoLink(row)
-  busy.value = `undo:${row.doctype}${row.name}`
   undoProblem.value = null
-  try {
-    const detail = await archivosApi(`${FISCAL}.undo_link`, {
-      name: props.name,
-      reference_doctype: row.doctype,
-      reference_name: row.name,
-      expected_modified: data.value?.modified,
-    })
-    emit('changed', detail)
-    await load()
-  } catch (error) {
-    const state = problem(error)
-    if (state.code === 'conflict') {
-      // Someone changed the document: show the current state, then undo again.
-      await load()
-      undoProblem.value = {
-        ...state,
-        message: __(
-          'This document changed while you were looking at it. Check it and undo again.',
-        ),
-        actions: [],
-      }
-    } else undoProblem.value = state
-  } finally {
-    busy.value = ''
+  const same = (r) => r.doctype === row.doctype && r.name === row.name
+  const patchRow = (values) => {
+    if (!data.value) return
+    data.value = {
+      ...data.value,
+      records: data.value.records.map((r) =>
+        same(r) ? { ...r, ...values } : r,
+      ),
+    }
   }
+  patchRow({ linked: false, auto: false, can_undo: false })
+  writes
+    .send(
+      props.name,
+      `${FISCAL}.undo_link`,
+      (expected_modified) => ({
+        reference_doctype: row.doctype,
+        reference_name: row.name,
+        expected_modified,
+      }),
+      {
+        shown: data.value?.modified,
+        landed: (detail) =>
+          !(detail.links || []).some(
+            (r) =>
+              r.reference_doctype === row.doctype &&
+              r.reference_name === row.name,
+          ),
+      },
+    )
+    .then(
+      (answer) => {
+        const detail = answer?.detail || answer
+        if (data.value)
+          data.value = { ...data.value, modified: detail.modified }
+        if (detail?.links) emit('changed', detail)
+      },
+      async (error) => {
+        patchRow({ linked: row.linked, auto: row.auto, can_undo: row.can_undo })
+        const state = problem(error)
+        if (state.code === 'conflict') {
+          // Someone changed the document: show the current state, then undo again.
+          await load()
+          undoProblem.value = {
+            ...state,
+            message: __(
+              'This document changed while you were looking at it. Check it and undo again.',
+            ),
+            actions: [],
+          }
+        } else undoProblem.value = state
+      },
+    )
 }
 
 function onLoadGuard(action) {

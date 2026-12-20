@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import CfdiCard from '../../src/components/archivos/CfdiCard.vue'
 import HuecosFiscales from '../../src/components/archivos/HuecosFiscales.vue'
 import ArchivosRegistroPanel from '../../src/components/archivos/ArchivosRegistroPanel.vue'
@@ -131,15 +132,30 @@ function stubApi(routes) {
   return calls
 }
 
-let app, root
-function mount(component, props) {
+let app, root, router
+const blank = { render: () => null }
+// The card opens the purchase in the SPA: the document's route and the
+// purchase pages it can land on.
+async function mount(component, props) {
+  router = createRouter({
+    history: createMemoryHistory('/crm'),
+    routes: [
+      { path: '/archivos', name: 'Archivos', component: blank },
+      { path: '/gastos/factura/:name', name: 'GastoFactura', component: blank },
+      { path: '/gastos/captura/:name', name: 'GastoCaptura', component: blank },
+    ],
+  })
+  router.push('/archivos?document=DOC-1')
+  await router.isReady()
   root = document.createElement('div')
   document.body.append(root)
   app = createApp({ render: () => h(component, props) })
+  app.use(router)
   app.config.globalProperties.__ = globalThis.__
   app.mount(root)
   return settle()
 }
+const here = () => router.currentRoute.value
 function button(label) {
   return [...root.querySelectorAll('button')].find(
     (b) => b.textContent.trim() === label,
@@ -215,30 +231,44 @@ describe('CFDI card', () => {
     )
   })
 
-  it('«Crear compra» opens the purchase Compras created and reports the change', async () => {
-    const detail = { name: 'DOC-1', status: 'Linked' }
+  it('«Crear compra» opens «Creando la compra…» in the SPA at the tap, then the purchase in its place', async () => {
     const open =
       '/crm/gastos/factura/ACC-PINV-0009?return_to=%2Fcrm%2Farchivos%3Fdocument%3DDOC-1&return_label=Archivos'
+    let answer
     const calls = stubApi({
       '.card': cardResponse(),
-      '.create_purchase': {
-        status: 'created',
-        purchase_invoice: 'ACC-PINV-0009',
-        open_url: open,
-        detail,
-      },
+      '.create_purchase': () =>
+        new Promise((resolve) => {
+          answer = resolve
+        }),
     })
     const assign = vi.fn()
     vi.stubGlobal('location', { ...window.location, assign })
-    const changed = vi.fn()
-    await mount(CfdiCard, { name: 'DOC-1', onChanged: changed })
+    await mount(CfdiCard, { name: 'DOC-1' })
     await click(button('Create purchase from this CFDI'))
+    // The create is still on its way: the route already shows it, keyed by the CFDI.
+    expect(here().query).toEqual({ document: 'DOC-1', compra: UUID })
     expect(calls.find(([m]) => m.endsWith('.create_purchase'))).toEqual([
       `${FISCAL}.create_purchase`,
-      { name: 'DOC-1', expected_modified: '2026-10-15 10:00:00.000001' },
+      {
+        name: 'DOC-1',
+        expected_modified: '2026-10-15 10:00:00.000001',
+        fila: 0,
+      },
     ])
-    expect(assign).toHaveBeenCalledWith(open)
-    expect(changed).toHaveBeenCalledWith(detail)
+    answer({
+      status: 'created',
+      purchase_invoice: 'ACC-PINV-0009',
+      open_url: open,
+    })
+    await settle()
+    expect(here().path).toBe('/gastos/factura/ACC-PINV-0009')
+    expect(here().query.return_to).toBe('/crm/archivos?document=DOC-1')
+    expect(assign).not.toHaveBeenCalled()
+    // It replaced «Creando…»: back goes to the document.
+    router.back()
+    await settle()
+    expect(here().query).toEqual({ document: 'DOC-1' })
   })
 
   it('«Crear compra» opens the capture review (one engine with «Capturar documento»)', async () => {
@@ -250,14 +280,35 @@ describe('CFDI card', () => {
         status: 'capture',
         capture: 'CAP-0001',
         open_url: open,
-        detail: { name: 'DOC-1' },
       },
     })
-    const assign = vi.fn()
-    vi.stubGlobal('location', { ...window.location, assign })
     await mount(CfdiCard, { name: 'DOC-1' })
     await click(button('Create purchase from this CFDI'))
-    expect(assign).toHaveBeenCalledWith(open)
+    expect(here().path).toBe('/gastos/captura/CAP-0001')
+  })
+
+  it('a refused purchase goes back to the document with the reason', async () => {
+    stubApi({
+      '.card': cardResponse(),
+      '.create_purchase': {
+        __error: true,
+        status: 417,
+        body: {
+          exc_type: 'ValidationError',
+          guard: {
+            code: 'other_company',
+            message: 'Este CFDI está dirigido al RFC XAXX010101000.',
+            actions: [],
+          },
+        },
+      },
+    })
+    await mount(CfdiCard, { name: 'DOC-1' })
+    await click(button('Create purchase from this CFDI'))
+    expect(here().query).toEqual({ document: 'DOC-1' })
+    expect(root.textContent).toContain(
+      'Este CFDI está dirigido al RFC XAXX010101000.',
+    )
   })
 
   it('needs_items: choosing a candidate teaches the line, then retries the purchase', async () => {
@@ -284,15 +335,14 @@ describe('CFDI card', () => {
           status: 'created',
           purchase_invoice: 'ACC-PINV-0010',
           open_url: '/crm/gastos/factura/ACC-PINV-0010',
-          detail: { name: 'DOC-1' },
         },
       ],
       '.learn_cfdi_line': { item_code: 'PANT-12', supplier_part_no: 'P-1' },
     })
-    const assign = vi.fn()
-    vi.stubGlobal('location', { ...window.location, assign })
     await mount(CfdiCard, { name: 'DOC-1' })
     await click(button('Create purchase from this CFDI'))
+    // The step brings the worker back to the document, where it is answered.
+    expect(here().query).toEqual({ document: 'DOC-1' })
     expect(root.textContent).toContain('Pantalla iPhone 12')
     expect(root.textContent).toContain('Pantalla 12')
     const inventario = [...root.querySelectorAll('a')].find((a) =>
@@ -317,10 +367,10 @@ describe('CFDI card', () => {
     expect(methods.lastIndexOf(`${FISCAL}.create_purchase`)).toBeGreaterThan(
       methods.indexOf(learn[0]),
     )
-    expect(assign).toHaveBeenCalledWith('/crm/gastos/factura/ACC-PINV-0010')
+    expect(here().path).toBe('/gastos/factura/ACC-PINV-0010')
   })
 
-  it('needs_supplier: adds the supplier, then retries the purchase', async () => {
+  it('needs_supplier: adds the supplier, then the purchase, with no card read in between', async () => {
     const calls = stubApi({
       '.card': cardResponse({ party: null }),
       '.create_purchase': [
@@ -344,9 +394,34 @@ describe('CFDI card', () => {
       'card',
       'create_purchase',
       'create_supplier',
-      'card',
       'create_purchase',
     ])
+    expect(calls.find(([m]) => m.endsWith('.create_supplier'))[1]).toEqual({
+      name: 'DOC-1',
+      fila: 0,
+    })
+  })
+
+  it('«Agregar proveedor» on its own shows the card its answer carries', async () => {
+    const calls = stubApi({
+      '.card': cardResponse({
+        party: null,
+        party_missing: {
+          rfc: 'AAA010101AAA',
+          nombre: 'Refacciones del Norte',
+          can_create: true,
+        },
+      }),
+      '.create_supplier': {
+        supplier: 'REFNORTE',
+        created: true,
+        card: cardResponse(),
+      },
+    })
+    await mount(CfdiCard, { name: 'DOC-1' })
+    await click(button('Add supplier'))
+    expect(root.textContent).toContain('Supplier: Refacciones')
+    expect(calls.filter(([m]) => m.endsWith('.card'))).toHaveLength(1)
   })
 
   it('shows why a purchase cannot be created, or opens the existing one', async () => {
@@ -374,36 +449,58 @@ describe('CFDI card', () => {
     )
   })
 
-  it('an automatic link can be undone from the card', async () => {
-    const detail = { name: 'DOC-1', status: 'Review' }
+  it('an automatic link lets go at the tap and comes back with the reason when refused', async () => {
+    const detail = {
+      name: 'DOC-1',
+      status: 'Review',
+      modified: '2026-10-15 10:05:00.000001',
+      links: [],
+    }
+    const record = {
+      doctype: 'Purchase Invoice',
+      name: 'ACC-PINV-0003',
+      title: 'ACC-PINV-0003',
+      subtitle: 'Refacciones',
+      reason: 'Mismo folio fiscal',
+      linked: true,
+      auto: true,
+      can_undo: true,
+    }
+    let answer
     const calls = stubApi({
-      '.card': cardResponse({
-        records: [
-          {
-            doctype: 'Purchase Invoice',
-            name: 'ACC-PINV-0003',
-            title: 'ACC-PINV-0003',
-            subtitle: 'Refacciones',
-            reason: 'Mismo folio fiscal',
-            linked: true,
-            auto: true,
-            can_undo: true,
+      '.card': cardResponse({ records: [record] }),
+      '.undo_link': [
+        () =>
+          new Promise((resolve) => {
+            answer = resolve
+          }),
+        {
+          __error: true,
+          status: 403,
+          body: {
+            exc_type: 'PermissionError',
+            guard: {
+              code: 'target_permission',
+              message: 'Puedes ver ese registro, pero no modificarlo.',
+              actions: [],
+            },
           },
-        ],
-      }),
-      '.undo_link': detail,
+        },
+      ],
     })
     const changed = vi.fn()
     await mount(CfdiCard, { name: 'DOC-1', onChanged: changed })
     expect(root.textContent).toContain('Mismo folio fiscal')
     expect(root.textContent).toContain('Linked automatically')
-    const record = [...root.querySelectorAll('a')].find((a) =>
+    const link = [...root.querySelectorAll('a')].find((a) =>
       a.textContent.includes('ACC-PINV-0003'),
     )
-    expect(record.getAttribute('href')).toMatch(
+    expect(link.getAttribute('href')).toMatch(
       /^\/crm\/gastos\/factura\/ACC-PINV-0003\?return_to=/,
     )
     await click(button('Undo'))
+    // Before the answer: the row no longer reads linked.
+    expect(root.textContent).not.toContain('Linked automatically')
     expect(calls.find(([m]) => m.endsWith('.undo_link'))).toEqual([
       `${FISCAL}.undo_link`,
       {
@@ -413,8 +510,34 @@ describe('CFDI card', () => {
         expected_modified: '2026-10-15 10:00:00.000001',
       },
     ])
+    answer(detail)
+    await settle()
     expect(changed).toHaveBeenCalledWith(detail)
-    expect(calls.filter(([m]) => m.endsWith('.card'))).toHaveLength(2)
+    // The answer is the document: the card is not read again.
+    expect(calls.filter(([m]) => m.endsWith('.card'))).toHaveLength(1)
+    app.unmount()
+    root.remove()
+    stubApi({
+      '.card': cardResponse({ records: [record] }),
+      '.undo_link': {
+        __error: true,
+        status: 403,
+        body: {
+          exc_type: 'PermissionError',
+          guard: {
+            code: 'target_permission',
+            message: 'Puedes ver ese registro, pero no modificarlo.',
+            actions: [],
+          },
+        },
+      },
+    })
+    await mount(CfdiCard, { name: 'DOC-1' })
+    await click(button('Undo'))
+    expect(root.textContent).toContain('Linked automatically')
+    expect(root.textContent).toContain(
+      'Puedes ver ese registro, pero no modificarlo.',
+    )
   })
 
   it('a file that is not a CFDI shows only the reason', async () => {
@@ -640,7 +763,9 @@ describe('Huecos fiscales', () => {
       name: 'ACC-PINV-0001',
     })
     expect(root.textContent).toContain('Revisada.')
-    expect(calls.filter(([m]) => m.endsWith('.gaps'))).toHaveLength(2)
+    // The step closed the gap: its row leaves, with no read of the whole queue.
+    expect(root.textContent).not.toContain('Registrada hace 12 días sin CFDI.')
+    expect(calls.filter(([m]) => m.endsWith('.gaps'))).toHaveLength(1)
   })
 
   it('a kind change reloads and tells the host, with an empty state per kind', async () => {

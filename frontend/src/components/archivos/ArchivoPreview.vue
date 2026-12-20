@@ -169,7 +169,6 @@
           class="min-h-11 sm:min-h-0"
           :icon-left="LucideUsers"
           :label="__('Share with the company')"
-          :loading="busy === 'share'"
           @click="share"
         />
         <Button
@@ -190,16 +189,14 @@
           class="min-h-11 sm:min-h-0"
           :icon-left="LucideTrash2"
           :label="__('Send to trash')"
-          :loading="busy === 'trash'"
-          @click="trash"
+          @click="$emit('trash', item)"
         />
         <Button
           v-if="canManageItem(item) && item.trashed_on"
           class="min-h-11 sm:min-h-0"
           :icon-left="LucideRotateCcw"
           :label="__('Restore')"
-          :loading="busy === 'restore'"
-          @click="restore"
+          @click="$emit('restore', item)"
         />
         <Button
           v-if="isDocumentItem(item)"
@@ -234,7 +231,6 @@
           variant="solid"
           class="min-h-11 sm:min-h-0"
           :label="__('Save')"
-          :loading="busy === 'rename'"
           @click="saveRename"
         />
         <Button
@@ -351,6 +347,7 @@ import { computed, ref, watch } from 'vue'
 import { Badge, Button, FormControl, toast } from 'frappe-ui'
 import ArchivoGuard from '@/components/archivos/ArchivoGuard.vue'
 import CfdiCard from '@/components/archivos/CfdiCard.vue'
+import { archivoWrites } from '@/components/archivos/archivoWrites'
 import {
   ACCEPT,
   BROWSE,
@@ -407,6 +404,10 @@ const cfdi = ref(null)
 const emit = defineEmits([
   'close',
   'changed',
+  // a rename or a share, shown in the list at the tap: { name, values }
+  'patched',
+  'trash',
+  'restore',
   'move',
   'classify',
   'open-id',
@@ -525,61 +526,60 @@ async function run(kind, method, args, done) {
   }
 }
 
-/** The document's current `modified`, which every classify write must carry. */
-async function stamp(name) {
-  const detail = await archivosApi('detail', { name })
-  return detail?.modified
+// Renaming and sharing are classify writes: they queue with the document's
+// other writes, each with the version the one before it left, so a teammate's
+// change is refused instead of silently overwritten.
+const writes = archivoWrites()
+/** Shows `values` on the file at the tap and queues the classify; a refusal puts the old ones back and says why. */
+function classifyNow(values, said) {
+  const shown = item.value
+  if (!shown?.name) return
+  const name = shown.name
+  const old = Object.fromEntries(Object.keys(values).map((k) => [k, shown[k]]))
+  item.value = { ...shown, ...values }
+  emit('patched', { name, values })
+  actionProblem.value = null
+  toast.success(said)
+  writes
+    .send(
+      name,
+      'classify',
+      (expected_modified) => ({ values, expected_modified }),
+      {
+        shown: shown.modified,
+        landed: (detail) =>
+          Object.keys(values).every((k) => detail[k] === values[k]),
+      },
+    )
+    .then(
+      (answer) => {
+        const modified = answer?.detail?.modified || answer?.modified
+        if (modified && item.value?.name === name)
+          item.value = { ...item.value, modified }
+      },
+      (error) => {
+        if (item.value?.name === name) item.value = { ...item.value, ...old }
+        emit('patched', { name, values: old })
+        actionProblem.value = problem(error)
+      },
+    )
 }
 
 function startRename() {
   newTitle.value = item.value?.title || ''
   renaming.value = true
 }
-async function saveRename() {
-  const name = item.value?.name,
-    title = newTitle.value.trim()
-  if (!name || !title) return
-  busy.value = 'rename'
-  actionProblem.value = null
-  try {
-    // Renaming is a classify write: it needs the stamp the server last saw, so
-    // a teammate's change is refused instead of silently overwritten.
-    const expected = await stamp(name)
-    await archivosApi('classify', {
-      name,
-      values: { title },
-      expected_modified: expected,
-    })
-    renaming.value = false
-    toast.success(__('Renamed'))
-    await load()
-    emit('changed')
-  } catch (error) {
-    actionProblem.value = problem(error)
-  } finally {
-    busy.value = ''
-  }
+function saveRename() {
+  const title = newTitle.value.trim()
+  if (!item.value?.name || !title) return
+  renaming.value = false
+  if (title !== item.value.title) classifyNow({ title }, __('Renamed'))
 }
-async function share() {
-  const name = item.value?.name
-  if (!name) return
-  busy.value = 'share'
-  actionProblem.value = null
-  try {
-    const expected = await stamp(name)
-    await archivosApi('classify', {
-      name,
-      values: { visibility: 'Company' },
-      expected_modified: expected,
-    })
-    toast.success(__('Now everyone in the company can see it.'))
-    await load()
-    emit('changed')
-  } catch (error) {
-    actionProblem.value = problem(error)
-  } finally {
-    busy.value = ''
-  }
+function share() {
+  classifyNow(
+    { visibility: 'Company' },
+    __('Now everyone in the company can see it.'),
+  )
 }
 async function copyLink() {
   const link = fileLink(props.id, { view: props.view, key: props.currentKey })
@@ -593,28 +593,6 @@ async function copyLink() {
       actions: [{ label: __('Close'), kind: 'dismiss' }],
     }
   }
-}
-function trash() {
-  run(
-    'trash',
-    `${MANAGE}.trash_documents`,
-    { names: [item.value.name] },
-    () => {
-      toast.success(__('Sent to the trash'))
-      return load()
-    },
-  )
-}
-function restore() {
-  run(
-    'restore',
-    `${MANAGE}.restore_documents`,
-    { names: [item.value.name] },
-    () => {
-      toast.success(__('Restored'))
-      return load()
-    },
-  )
 }
 function promote() {
   run(

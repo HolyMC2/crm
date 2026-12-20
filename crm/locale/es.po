@@ -63138,3 +63138,14 @@ msgstr "Dejando {0} listo para pagar…"
 #: frontend/src/components/equipo/AguinaldoCard.vue
 msgid "Dejando listo para pagar…"
 msgstr "Dejando listo para pagar…"
+#: frontend/src/components/archivos/CompraCreando.vue
+msgid "Creating the purchase…"
+msgstr "Creando la compra…"
+
+#: frontend/src/components/archivos/compraCreando.js
+msgid "Purchase created"
+msgstr "Compra creada"
+
+#: frontend/src/components/archivos/compraCreando.js
+msgid "The purchase needs one more step"
+msgstr "A la compra le falta un paso"
