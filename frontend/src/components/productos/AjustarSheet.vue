@@ -155,11 +155,12 @@
         Se guarda como borrador de ajuste. La existencia cambia cuando lo
         confirmas.
       </p>
+    </div>
+    <template #actions>
+      <!-- By the button: a refusal brought back from the ajuste is in sight. -->
       <p v-if="error" role="alert" class="text-sm text-ink-red-7">
         {{ error }}
       </p>
-    </div>
-    <template #actions>
       <Button
         class="min-h-12 w-full"
         variant="solid"

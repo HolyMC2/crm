@@ -920,10 +920,12 @@ describe('productoRecord', () => {
       await vi.waitFor(() =>
         expect(router.currentRoute.value.path).toBe('/productos/ABIBMEX000130'),
       )
+      // the reason sits by «Guardar borrador», in sight
       await vi.waitFor(() =>
         expect(
-          document.querySelector('[data-ui-sheet][data-state="open"]')
-            ?.textContent,
+          document.querySelector(
+            '[data-ui-sheet][data-state="open"] [data-ui-sheet-actions] [role="alert"]',
+          )?.textContent,
         ).toContain('El almacén está cerrado.'),
       )
       expect(document.querySelector('[data-ajustar-qty]').value).toBe('5')
