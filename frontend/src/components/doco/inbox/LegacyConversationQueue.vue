@@ -378,13 +378,13 @@
         @toggle="toggleCleared"
       >
         <div
-          v-if="cleared.loading && !(cleared.data || []).length"
+          v-if="cleared.loading && !clearedWasRead()"
           class="px-2 py-3 text-center text-[12px] text-ink-gray-5"
         >
           {{ __('Cargando…') }}
         </div>
         <p
-          v-else-if="clearedFailed && !(cleared.data || []).length"
+          v-else-if="clearedFailed && !clearedWasRead()"
           role="alert"
           class="flex items-center justify-center gap-2 px-2 text-[12px] text-ink-red-7"
           data-limpiados-error
@@ -392,7 +392,7 @@
           {{ __('This could not be loaded') }}
           <Button
             variant="ghost"
-            class="min-h-11"
+            class="min-h-11 min-w-32"
             :label="__('Retry')"
             @click="readCleared"
           />
@@ -424,10 +424,11 @@
           :name="c.contact_name || ''"
           @click="openCleared(c)"
         />
-        <!-- a failed read keeps the rows it had and says so under them, so no row
-             moves; it stays while «Reintentar» reads -->
+        <!-- a failed re-read keeps what was read (rows or «Nada limpiado todavía») and
+             says so under it, so nothing moves; it stays while «Reintentar» reads, and
+             the button keeps its width while it spins -->
         <p
-          v-if="clearedFailed && (cleared.data || []).length"
+          v-if="clearedFailed && clearedWasRead()"
           role="status"
           class="flex items-center justify-center gap-2 px-2 text-[12px] text-ink-gray-6"
           data-limpiados-error
@@ -435,7 +436,7 @@
           {{ __('Could not refresh') }}
           <Button
             variant="ghost"
-            class="min-h-11"
+            class="min-h-11 min-w-32"
             :label="__('Retry')"
             :loading="cleared.loading"
             @click="readCleared"
@@ -1038,6 +1039,8 @@ import {
   clearedFailed,
   readCleared,
   toggleCleared,
+  ledgersShown,
+  queueRecordFilters,
   toggleArchived,
   commentPosts,
   commentCounts,
@@ -1052,13 +1055,6 @@ import {
   conversationTags,
   queueTag,
   setQueueTag,
-  queueDealStatus,
-  queueLeadStatus,
-  queueRepairStatus,
-  queueDealState,
-  queueLeadState,
-  queueDateFrom,
-  queueDateTo,
   queueHasMore,
   queueLoadingMore,
   loadMoreQueue,
@@ -1351,19 +1347,9 @@ const visibleUnassigned = computed(() => {
   )
 })
 
-const recordFilters = computed(() => ({
-  tag: queueTag.value,
-  dealStatus: queueDealStatus.value,
-  leadStatus: queueLeadStatus.value,
-  repairStatus: queueRepairStatus.value,
-  dealState: queueDealState.value,
-  leadState: queueLeadState.value,
-  dateFrom: queueDateFrom.value,
-  dateTo: queueDateTo.value,
-}))
 // Archivados, Limpiados and comments have no status either: the same rule.
 const unstatusedHidden = computed(() =>
-  filtersHideUnstatused(recordFilters.value),
+  filtersHideUnstatused(queueRecordFilters.value),
 )
 
 // The orphans the list actually shows above the deals: hidden on Comentarios
@@ -1374,7 +1360,7 @@ const unstatusedHidden = computed(() =>
 const shownUnassigned = computed(() =>
   inboxTab.value === 'comments' || inboxTab.value === 'snoozed'
     ? []
-    : orphansForFilters(visibleUnassigned.value, recordFilters.value),
+    : orphansForFilters(visibleUnassigned.value, queueRecordFilters.value),
 )
 
 // Archived orphans, same channel-scoping as the live list.
@@ -1387,14 +1373,11 @@ const visibleArchived = computed(() => {
   return archivedRows.value
 })
 
-// Limpiados and Archivados sit over the recency list only: not on Comentarios,
-// Por aprobar, Pospuestas or Por responder, and not under a record filter.
-const ledgersShown = computed(
-  () =>
-    !['comments', 'aprobar', 'snoozed'].includes(inboxTab.value) &&
-    !replying.value &&
-    !unstatusedHidden.value,
-)
+// Whether a «Limpiados» read ever answered: a list read empty stays «Nada limpiado
+// todavía» when a later read fails.
+function clearedWasRead() {
+  return !!cleared.fetched || (cleared.data || []).length > 0
+}
 // The comments are the list on their own tab, a group on Todos.
 const commentsShown = computed(
   () =>

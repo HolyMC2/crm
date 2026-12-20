@@ -31,6 +31,7 @@ import {
 import { formatLocaleDateTime } from '@/utils/tenantFormat'
 import { displayName, parseServerDate } from '@/utils/display'
 import { formatPhone } from '@/composables/crmFormat'
+import { filtersHideUnstatused } from '@/utils/inboxOrphans'
 import { appRouter } from '@/utils/appRouter'
 import { answerCache } from '@/utils/answerCache'
 import { postKeepalive } from '@/utils/postKeepalive'
@@ -173,9 +174,11 @@ export const archived = createResource({
 // «Limpiados»: conversations an operator cleaned out by hand (the × on the Responder
 // chip). The ledger answers "what did we mark as handled, and who did it" — the row
 // itself stays reachable; a newer inbound re-raises its flag and it comes back.
-// Read in an idle slot after each Bandeja load's first page, and after a resolve once
-// it has been read, so a tap on its header shows the rows at once and the folded
-// header counts them; each open reads it again behind them. A failed read keeps the
+// Each Bandeja load reads it once, in an idle slot after the queue's first page and
+// only while its group is on screen (ledgersShown), so a tap on its header shows the
+// rows at once and the folded header counts them; each open reads it again behind
+// them unless the copy is under CLEARED_FRESH_MS old with no resolve since. A resolve
+// reads nothing: its clear shows at the next load or open. A failed read keeps the
 // rows it had and the group says so until a read answers (clearedFailed).
 export const cleared = createResource({
   url: 'doco_marketing.api.inbox.get_cleared_conversations',
@@ -184,11 +187,30 @@ export const cleared = createResource({
 })
 export const showCleared = ref(false)
 export const clearedFailed = ref(false)
+const CLEARED_FRESH_MS = 30000
+let clearedWanted = false // this load's read waits for the group to show
+let clearedAt = 0 // when the read that answered last was asked
+let clearedChangedAt = 0 // when a resolve last added a clear
 export function readCleared() {
+  clearedWanted = false
+  const asked = Date.now()
   return cleared.submit({ limit: 50 }).then(
-    () => (clearedFailed.value = false),
+    () => {
+      clearedAt = asked
+      clearedFailed.value = false
+    },
     () => (clearedFailed.value = true),
   )
+}
+function clearedFresh() {
+  return (
+    !clearedFailed.value &&
+    clearedAt > clearedChangedAt &&
+    Date.now() - clearedAt < CLEARED_FRESH_MS
+  )
+}
+function clearedChanged() {
+  clearedChangedAt = Date.now()
 }
 let clearedDue = false
 function readClearedAtIdle() {
@@ -199,10 +221,14 @@ function readClearedAtIdle() {
     if (!cleared.loading) readCleared()
   })
 }
+function readClearedWhenShown() {
+  if (ledgersShown.value) readClearedAtIdle()
+  else clearedWanted = true
+}
 export function toggleCleared() {
   showCleared.value = !showCleared.value
   // a read in flight (the idle one) already brings the rows
-  if (showCleared.value && !cleared.loading) readCleared()
+  if (showCleared.value && !cleared.loading && !clearedFresh()) readCleared()
 }
 export const showArchived = ref(false) // is the Archivados section expanded
 export function reloadArchived() {
@@ -406,6 +432,18 @@ export const queueDateTo = ref('')
 // list can never promise.
 export const queueDealState = ref('')
 export const queueLeadState = ref('')
+// The record filters as the rows with no status (orphans, the ledgers, comments)
+// are judged by them (utils/inboxOrphans).
+export const queueRecordFilters = computed(() => ({
+  tag: queueTag.value,
+  dealStatus: queueDealStatus.value,
+  leadStatus: queueLeadStatus.value,
+  repairStatus: queueRepairStatus.value,
+  dealState: queueDealState.value,
+  leadState: queueLeadState.value,
+  dateFrom: queueDateFrom.value,
+  dateTo: queueDateTo.value,
+}))
 // «Medios sin atender»: only what holds a customer's file nobody could read or the
 // assistant handed to people, unanswered since.
 export const queueMedia = ref(false)
@@ -683,6 +721,19 @@ function fromPage(resource, method, args) {
 export const activeCommentPost = ref(null) // post_id of the open comment group (3rd middle-pane mode)
 // Omnichannel inbox tabs (Meta-style): which channel view the left pane shows.
 export const inboxTab = ref('all') // 'all' | 'whatsapp' | 'messenger' | 'comments'
+// Limpiados and Archivados sit over the recency list only: not on Comentarios,
+// Por aprobar, Pospuestas or Por responder, and not under a record filter.
+export const ledgersShown = computed(
+  () =>
+    !['comments', 'aprobar', 'snoozed', REPLY_TAB].includes(inboxTab.value) &&
+    !filtersHideUnstatused(queueRecordFilters.value),
+)
+// A load that found the group hidden reads «Limpiados» when the group shows.
+watch(ledgersShown, (shown) => {
+  if (!shown || !clearedWanted) return
+  clearedWanted = false
+  readClearedAtIdle()
+})
 export const commentStatus = ref('New') // 'New' | 'answered' | 'all' (Comentarios sub-filter)
 export const commentSearch = ref('') // Comentarios search (commenter name / text)
 // Editable contact/customer card for the active deal/lead (resolver names the
@@ -851,7 +902,7 @@ export async function sendCatalogItems(
 
 export function initInbox(opts = {}) {
   restoreQueueFilters() // before the first fetch, so page 1 already obeys them
-  reloadQueue().then(readClearedAtIdle)
+  reloadQueue().then(readClearedWhenShown)
   reloadUnassigned()
   reloadComments()
   commentCounts.fetch()
@@ -1910,7 +1961,7 @@ export function resolveConversation(doctype, name, opts = {}) {
       } catch (error) {
         if (answerLost(error) && (await resolvedMeanwhile(doctype, name))) {
           tapWrites.leaves(key)
-          if (cleared.data) readClearedAtIdle()
+          clearedChanged()
           return { ok: true, cleared: true, asked: false, replayed: true }
         }
         back()
@@ -1960,8 +2011,8 @@ export function resolveConversation(doctype, name, opts = {}) {
         return out
       }
       tapWrites.leaves(key)
+      clearedChanged() // the next open of «Limpiados» reads it again
       applyReplyCounts(out?.reply_queue)
-      if (cleared.data) readClearedAtIdle() // «Limpiados» counts the clear
       // Another question to this number got in first: the toast says why none goes out.
       if (said !== undefined && ask && !out?.asked && out?.notice?.message)
         toast.info(out.notice.message, { id: said })

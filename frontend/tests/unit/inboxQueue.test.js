@@ -737,6 +737,8 @@ describe('Bandeja queue: groups over the conversations', () => {
   it('reads Limpiados in an idle slot after the queue, so a tap shows its rows at once and the header counts them', async () => {
     const idle = []
     vi.stubGlobal('requestIdleCallback', (fn) => idle.push(fn))
+    let now = Date.now()
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
     try {
       const { inbox, el } = await mountQueue()
       const { __resources, __callState } = await import('frappe-ui')
@@ -745,20 +747,29 @@ describe('Bandeja queue: groups over the conversations', () => {
         read.data = clearedRows()
         return read.data
       })
+      const runIdle = () => idle.splice(0).forEach((fn) => fn())
       inbox.initInbox({ skipRestore: true })
       await vi.waitFor(() => expect(idle).toHaveLength(1))
       expect(read.submit).not.toHaveBeenCalled()
-      idle.splice(0).forEach((fn) => fn())
+      runIdle()
       expect(read.submit).toHaveBeenCalledWith({ limit: 50 })
       await vi.waitFor(() => expect(read.data).toHaveLength(1))
 
-      // the tap shows the rows it read, and reads again behind them
-      read.submit.mockImplementation(() => new Promise(() => {}))
+      // the tap shows the rows it just read, with no second read
       header(el, 'limpiados').click()
       await nextTick()
       expect(clearedTitles(el)).toEqual(['+52 669 123 4567'])
       expect(header(el, 'limpiados').textContent).toContain('1')
       expect(el.textContent).not.toContain('Cargando')
+      expect(read.submit).toHaveBeenCalledTimes(1)
+
+      // a copy older than 30 s is read again behind its rows
+      header(el, 'limpiados').click()
+      now += 31000
+      read.submit.mockImplementation(() => new Promise(() => {}))
+      header(el, 'limpiados').click()
+      await nextTick()
+      expect(clearedTitles(el)).toEqual(['+52 669 123 4567'])
       expect(read.submit).toHaveBeenCalledTimes(2)
 
       // a tap while a read is out waits for that read
@@ -767,23 +778,61 @@ describe('Bandeja queue: groups over the conversations', () => {
       header(el, 'limpiados').click()
       expect(read.submit).toHaveBeenCalledTimes(2)
       read.loading = false
+      read.submit.mockImplementation(async () => {
+        read.data = clearedRows()
+        return read.data
+      })
 
-      // the Bandeja opened again: what it read stays and is read again behind it
+      // a run of resolves reads nothing, with the group folded or open
+      header(el, 'limpiados').click()
       inbox.initInbox({ skipRestore: true })
       await vi.waitFor(() => expect(idle).toHaveLength(1))
-      idle.splice(0).forEach((fn) => fn())
+      runIdle()
       expect(read.submit).toHaveBeenCalledTimes(3)
+      await vi.waitFor(() => expect(read.data).toHaveLength(1))
+      __callState.behavior = async () => ({ ok: true })
+      for (const deal of ['D-1', 'D-2', 'D-3'])
+        await inbox.clearResponder('CRM Deal', deal)
+      await nextTick()
+      expect(idle).toHaveLength(0)
+      expect(read.submit).toHaveBeenCalledTimes(3)
+      // the next open reads the clears, though its copy is fresh
+      header(el, 'limpiados').click()
+      await nextTick()
+      expect(read.submit).toHaveBeenCalledTimes(4)
       expect(clearedTitles(el)).toEqual(['+52 669 123 4567'])
 
-      // a resolve here adds a clear: «Limpiados» is read again at idle
-      __callState.behavior = async () => ({ ok: true })
-      await inbox.clearResponder('CRM Deal', 'D-1')
-      await vi.waitFor(() => expect(idle).toHaveLength(1))
-      idle.splice(0).forEach((fn) => fn())
-      expect(read.submit).toHaveBeenCalledTimes(4)
+      // a load with the group off screen reads when the group shows
+      inbox.inboxTab.value = 'por-responder'
+      await nextTick()
+      expect(inbox.ledgersShown.value).toBe(false)
+      inbox.initInbox({ skipRestore: true })
+      await new Promise((resolve) => setTimeout(resolve, 0)) // the queue answered
+      expect(idle).toHaveLength(0)
+      inbox.inboxTab.value = 'all'
+      await nextTick()
+      expect(idle).toHaveLength(1)
+      runIdle()
+      expect(read.submit).toHaveBeenCalledTimes(5)
     } finally {
+      vi.restoreAllMocks()
       vi.unstubAllGlobals()
     }
+  })
+
+  it('shows Limpiados only over the recency list, never under a record filter', async () => {
+    const { inbox } = await freshInbox()
+    expect(inbox.ledgersShown.value).toBe(true)
+    for (const tab of ['comments', 'aprobar', 'snoozed', 'por-responder']) {
+      inbox.inboxTab.value = tab
+      expect(inbox.ledgersShown.value).toBe(false)
+    }
+    inbox.inboxTab.value = 'whatsapp'
+    expect(inbox.ledgersShown.value).toBe(true)
+    inbox.queueDealState.value = 'open'
+    expect(inbox.ledgersShown.value).toBe(true)
+    inbox.queueTag.value = 'mayoreo'
+    expect(inbox.ledgersShown.value).toBe(false)
   })
 
   it('a failed Limpiados read keeps its rows, says so, and «Reintentar» reads again', async () => {
@@ -832,6 +881,16 @@ describe('Bandeja queue: groups over the conversations', () => {
     )
     expect(alert().getAttribute('role')).toBe('alert')
     expect(el.textContent).not.toContain('Nada limpiado todavía')
+
+    // a list read empty stays «Nada limpiado todavía» when a later read fails
+    header(el, 'limpiados').click()
+    read.data = []
+    read.fetched = true
+    header(el, 'limpiados').click()
+    await vi.waitFor(() => expect(alert().getAttribute('role')).toBe('status'))
+    expect(el.textContent).toContain('Nada limpiado todavía')
+    expect(alert().textContent).toContain('Could not refresh')
+    expect(el.textContent).not.toContain('This could not be loaded')
   })
 
   it('folds only when two or more groups sit above the conversations', () => {
