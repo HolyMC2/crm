@@ -491,18 +491,21 @@
                     </span>
                     <span class="block truncate text-sm text-ink-gray-6">
                       {{
-                        [
-                          row.bill_no,
-                          // The due line already says «Vencida hace …».
-                          paying.has(row.name)
-                            ? payingLabel(row)
-                            : row.overdue && Number(row.docstatus) === 1
-                              ? ''
-                              : registeringHere(row)
-                                ? __('Registering…')
-                                : statusLabel(row),
-                          multiCompany ? row.company : '',
-                        ]
+                        // A payment saving leads the line: a long folio is
+                        // cut, the state never is.
+                        (paying.has(row.name)
+                          ? [payingLabel(row), row.bill_no]
+                          : [
+                              row.bill_no,
+                              // The due line already says «Vencida hace …».
+                              row.overdue && Number(row.docstatus) === 1
+                                ? ''
+                                : registeringHere(row)
+                                  ? __('Registering…')
+                                  : statusLabel(row),
+                            ]
+                        )
+                          .concat(multiCompany ? row.company : '')
                           .filter(Boolean)
                           .join(' · ')
                       }}
@@ -620,6 +623,7 @@
       v-model="payOpen"
       :name="sheetRow?.name || ''"
       :party="sheetRow?.party || ''"
+      :version="sheetRow?.modified || ''"
       @paying="onPaying"
       @release="sheetRow && list.openRow(sheetRow)"
       @review="(reason) => ask(sheetRow, 'review', reason)"
@@ -675,7 +679,7 @@ import PayDialog from '@/components/gastos/PayDialog.vue'
 import PowerAppBar from '@/components/power/PowerAppBar.vue'
 import PowerBulkBar from '@/components/power/PowerBulkBar.vue'
 import { openShortcutSheet } from '@/composables/shellKeyboard'
-import { offerUndo, runUndo } from '@/composables/powerUndo'
+import { offerUndo } from '@/composables/powerUndo'
 import { usePowerList } from '@/composables/usePowerList'
 import { hoyLive } from '@/composables/useHoy'
 import { useLiveWatch } from '@/vendor/muelle-shell/live-sync/vue'
@@ -700,8 +704,10 @@ import {
   normalizeSegment,
   paidLabel,
   paidMessage,
+  paidSince,
   partlyPaid,
   paying,
+  paymentReadFrom,
   payStep,
   prefetchPayOptions,
   problemOf,
@@ -710,7 +716,7 @@ import {
   rowAfterPayment,
   segmentLabel,
   statusLabel,
-  undoNow,
+  undoMany,
   visibleSegments,
 } from '@/composables/useGastos'
 import Icon from '@/components/Icon.vue'
@@ -785,15 +791,18 @@ const list = usePowerList({
   // The default segment waits for the boot; the URL names the saved list.
   cacheKey: (query) => [query.segment, query.chip, query.po].map(textParam),
   memoryKey: listMemoryKey,
-  fetch: ({ start, page_length }) =>
-    gastosApi('queue', {
+  fetch: async ({ start, page_length }) => {
+    const from = paymentReadFrom()
+    const page = await gastosApi('queue', {
       segment: state.value.segment,
       chip: state.value.chip,
       purchase_order: state.value.po,
       search: state.value.q.trim(),
       start,
       page_length,
-    }),
+    })
+    return keepAnswered(page, from)
+  },
   onPage: (page) => (counts.value = page.counts || null),
   problemOf,
   open: (row, extra) => router.push(recordRoute(row, extra)),
@@ -1093,6 +1102,18 @@ function patchRow(result) {
     rows.value = rows.value.filter((r) => r.name !== result.name)
   } else rows.value[index] = rowAfterPayment(row, result)
 }
+/** A page read that started before a payment here ended: those bills stay as the answer left them (and the counts as patched). */
+function keepAnswered(page, from) {
+  if (!page?.rows?.some((row) => paidSince(row.name, from))) return page
+  const shown = new Map(rows.value.map((row) => [row.name, row]))
+  const kept = []
+  for (const row of page.rows) {
+    if (!paidSince(row.name, from)) kept.push(row)
+    else if (shown.has(row.name)) kept.push(shown.get(row.name))
+    else if (!leftRows.has(row.name)) kept.push(row)
+  }
+  return { ...page, rows: kept, counts: counts.value || page.counts }
+}
 function putBack(names) {
   const next = [...rows.value]
   for (const name of names) {
@@ -1136,28 +1157,12 @@ function bulkDone(results) {
   else toast.success(message)
 }
 
-// «Deshacer»: the rows read «Deshaciendo…» at the tap; the list is read again
-// after it (the bills come back owed).
-async function undoPayments(payments) {
+// «Deshacer»: the rows read «Deshaciendo…» at the tap (every one at once; the
+// queue sends them in turn); the list is read again after it (the bills come
+// back owed).
+function undoPayments(payments) {
   putBack(payments.map((p) => p.name))
-  await runUndo(
-    // Every row reads «Deshaciendo…» at once; the queue sends them in turn.
-    async () => {
-      const undone = await Promise.allSettled(
-        payments.map((payment) => undoNow(gastosApi, payment)),
-      )
-      const refused = undone.find((outcome) => outcome.status === 'rejected')
-      if (refused) throw refused.reason
-    },
-    {
-      done:
-        payments.length === 1
-          ? __('Payment {0} cancelled', [payments[0].payment_entry])
-          : __('{0} payments cancelled', [payments.length]),
-      describe: (error) => problemOf(error).detail,
-      reload: () => list.load({ quiet: true }),
-    },
-  )
+  return undoMany(payments, { reload: () => list.load({ quiet: true }) })
 }
 
 function openFromResult(row) {
@@ -1225,18 +1230,27 @@ function copyPayRequest() {
   )
 }
 
-// «Pagar» opens filled: its options are read while the worker looks at the row.
+// «Pagar» opens filled: its options are read once the worker rests on a row
+// (not for each row j/k passes over), or selects bills to pay.
+const DWELL_MS = 400
+let dwell = 0
+function prefetchRow(name) {
+  const row = rows.value.find((r) => r.name === name)
+  if (row && payStep(row, caps.value).kind === 'pay')
+    prefetchPayOptions(row.name, row.modified)
+}
 watch(
-  () => list.focusedRow.value,
-  (row) => {
-    if (row && payStep(row, caps.value).kind === 'pay')
-      prefetchPayOptions(row.name, row.modified)
+  () => list.focusedRow.value?.name,
+  (name) => {
+    clearTimeout(dwell)
+    if (name) dwell = setTimeout(() => prefetchRow(name), DWELL_MS)
   },
 )
+onBeforeUnmount(() => clearTimeout(dwell))
 watch(
   () =>
-    caps.value.pay ? bulkPayPlan(list.selectedRows.value).payable[0] : null,
-  (row) => row && prefetchPayOptions(row.name, row.modified),
+    caps.value.pay ? bulkPayPlan(list.selectedRows.value).payable[0]?.name : '',
+  (name) => name && prefetchRow(name),
 )
 
 onMounted(async () => {

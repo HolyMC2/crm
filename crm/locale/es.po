@@ -62860,5 +62860,9 @@ msgid "{0} was not paid. {1}"
 msgstr "{0} no se pagó. {1}"
 
 #: frontend/src/composables/useGastos.js
-msgid "No answer yet about the payment of {0}. Open it to check the result."
-msgstr "Aún no hay respuesta del pago de {0}. Ábrela para comprobar el resultado."
+msgid "No answer yet about the payment of {0}."
+msgstr "Aún no hay respuesta del pago de {0}."
+
+#: frontend/src/composables/useGastos.js
+msgid "{0} of {1} payments cancelled. {2}"
+msgstr "{0} de {1} pagos cancelados. {2}"

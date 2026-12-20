@@ -4,9 +4,16 @@
   <PowerSheet v-model="open" kind="pay" :title="__('Pay {0}', [party || name])">
     <div class="space-y-4">
       <!-- first, so a sheet that comes back refused shows why at once -->
-      <p v-if="problem" role="alert" class="text-sm text-ink-red-7">
-        {{ problem.detail }}
-      </p>
+      <div v-if="problem" class="space-y-2">
+        <p role="alert" class="text-sm text-ink-red-7">
+          {{ problem.detail }}
+        </p>
+        <Button
+          v-if="problem.kind === 'permission'"
+          :label="__('Ask for a review')"
+          @click="askReview"
+        />
+      </div>
       <p v-if="loading" role="status" class="text-sm text-ink-gray-6">
         {{ __('Loading accounts…') }}
       </p>
@@ -80,6 +87,7 @@
                 </span>
                 <Button
                   :label="__('Pay with it')"
+                  :disabled="saving"
                   @click="payWithMovement(move)"
                 />
               </li>
@@ -110,7 +118,11 @@
                       .join(' · ')
                   }}</span>
                 </span>
-                <Button :label="__('Apply')" @click="applyCredit(credit)" />
+                <Button
+                  :label="__('Apply')"
+                  :disabled="saving"
+                  @click="applyCredit(credit)"
+                />
               </li>
             </ul>
           </section>
@@ -261,7 +273,7 @@
                       money(form.amount, options.currency),
                     ])
                   "
-                  :disabled="!(Number(form.amount) > 0)"
+                  :disabled="saving || !(Number(form.amount) > 0)"
                   @click="payFromSafe(safe)"
                 />
               </li>
@@ -310,7 +322,14 @@
         v-if="options && !options.needs_setup && !options.refusal"
         variant="solid"
         class="min-h-11 sm:min-h-8"
-        :label="resumed ? __('Check result') : __('Pay', null, 'Gastos')"
+        :disabled="saving"
+        :label="
+          saving
+            ? __('Paying…')
+            : resumed
+              ? __('Check result')
+              : __('Pay', null, 'Gastos')
+        "
         @click="pay"
       />
     </template>
@@ -324,13 +343,23 @@
   />
 </template>
 <script setup>
-import { computed, nextTick, reactive, ref, watch } from 'vue'
+import {
+  computed,
+  getCurrentInstance,
+  nextTick,
+  onBeforeUnmount,
+  reactive,
+  ref,
+  watch,
+} from 'vue'
+import { useRouter } from 'vue-router'
 import { Button, FormControl } from 'frappe-ui'
 import CapturarDocumentoButton from '@/components/captura/CapturarDocumentoButton.vue'
 import PowerSheet from '@/components/power/PowerSheet.vue'
 import PaymentDates from '@/components/gastos/PaymentDates.vue'
 import { allowedTargets, capturaBoot } from '@/composables/useCaptura'
 import {
+  answerElsewhere,
   bankSide,
   cachedPayOptions,
   gastosApi,
@@ -361,6 +390,8 @@ const props = defineProps({
   party: { type: String, default: '' },
   // The answer carries the bill as it now stands (the bill page paints from it).
   withBill: { type: Boolean, default: false },
+  // The bill's `modified`: options read for an older version are read again.
+  version: { type: String, default: '' },
 })
 const emit = defineEmits([
   'paying',
@@ -371,6 +402,13 @@ const emit = defineEmits([
   'review',
 ])
 const open = defineModel({ type: Boolean, default: false })
+const router = useRouter()
+// A page that follows `paying` shows the bill saving and says the answer; any
+// other page hears `paid` or `failed`, and once it has gone, a toast says it.
+const instance = getCurrentInstance()
+const followed = () => Boolean(instance?.vnode.props?.onPaying)
+let gone = false
+onBeforeUnmount(() => (gone = true))
 const options = ref(null)
 const loading = ref(false)
 const tried = ref(false)
@@ -390,6 +428,8 @@ const form = reactive({
 const account = computed(() =>
   options.value?.accounts?.find((a) => a.account === form.account),
 )
+// This bill's payment is still saving: a second one waits for its answer.
+const saving = computed(() => paying.has(props.name))
 const bank = computed(() => bankSide(form, options.value))
 const nearBalance = computed(() => roundingGap(form.amount, options.value))
 const otherCurrencyText = computed(() =>
@@ -451,11 +491,11 @@ watch(open, async (value) => {
   sent = false
   const pending = pendingPayment(name)
   resumed.value = Boolean(pending)
-  const cached = cachedPayOptions(name)
+  const cached = cachedPayOptions(name, props.version)
   if (cached) return fill(cached, kept, pending)
   loading.value = true
   try {
-    const found = await loadPayOptions(name)
+    const found = await loadPayOptions(name, props.version)
     if (open.value && props.name === name) fill(found, kept, pending)
   } catch (error) {
     problem.value = problemOf(error)
@@ -473,7 +513,7 @@ function shown(amount) {
 }
 function pay() {
   tried.value = true
-  if (sent || paying.has(props.name)) return
+  if (sent || saving.value) return
   if (!resumed.value && missing.value.length) return
   sent = true
   const outcome = sendPayment(gastosApi, props.name, form, {
@@ -486,16 +526,26 @@ function pay() {
 }
 function answered(outcome) {
   emit('paying', outcome)
-  outcome.then((answer) =>
-    answer.status === 'done'
-      ? emit('paid', answer.result)
-      : emit('failed', answer.problem),
-  )
+  const who = props.party || props.name
+  outcome.then((answer) => {
+    if (gone && !followed())
+      return answerElsewhere(answer, {
+        who,
+        open: (bill) =>
+          router.push({
+            name: 'GastoFactura',
+            params: { name: bill },
+            query: { accion: 'pagar' },
+          }),
+      })
+    if (answer.status === 'done') emit('paid', answer.result)
+    else emit('failed', answer.problem)
+  })
 }
 // The other ways to settle it, each one request id per tap (a retry after a
 // lost answer asks about the same one).
 function settle(key, run, shape, kind = 'pay', amount = form.amount) {
-  if (sent || paying.has(props.name)) return
+  if (sent || saving.value) return
   sent = true
   const outcome = sendSettle(props.name, key, run, {
     kind,
@@ -583,5 +633,9 @@ function handOff(next) {
 function askSetup() {
   open.value = false
   emit('setup')
+}
+function askReview() {
+  open.value = false
+  emit('review', problem.value.detail)
 }
 </script>

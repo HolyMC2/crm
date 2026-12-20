@@ -28,7 +28,10 @@ import {
   pendingPayment,
   queueQuery,
   RESEND_MS,
+  paidSince,
+  paymentReadFrom,
   sendPayment,
+  sendUndo,
   statusLabel,
 } from '../../src/composables/useGastos.js'
 import { readFileSync } from 'node:fs'
@@ -70,6 +73,7 @@ import {
 import { referenceTarget } from '@/composables/usePendientes'
 import { accesos } from '@/composables/useHoy'
 import GastoFactura from '@/pages/GastoFactura.vue'
+import PayDialog from '@/components/gastos/PayDialog.vue'
 import { toast } from 'frappe-ui'
 import {
   registrationOf,
@@ -267,6 +271,14 @@ describe('gastos', () => {
 
   describe('one payment per tap', () => {
     beforeEach(() => sessionStorage.clear())
+    // Storage full or blocked by policy: every write throws, nothing is kept.
+    const refusingStorage = () => ({
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('QuotaExceededError')
+      },
+      removeItem: () => {},
+    })
     const form = {
       account: 'Banco - X',
       amount: '400',
@@ -340,6 +352,98 @@ describe('gastos', () => {
       } finally {
         vi.useRealTimers()
       }
+    })
+    it("storage refused: the resends still carry the tap's one request id", async () => {
+      vi.useFakeTimers()
+      const storage = globalThis.sessionStorage
+      vi.stubGlobal('sessionStorage', refusingStorage())
+      try {
+        const offline = Object.assign(new Error('x'), { offline: true })
+        const api = vi
+          .fn()
+          .mockRejectedValueOnce(offline)
+          .mockRejectedValueOnce(offline)
+          .mockResolvedValueOnce({
+            name: 'PI-5',
+            payment_entry: 'PE-5',
+            outstanding_amount: 0,
+          })
+        const outcome = sendPayment(api, 'PI-5', form, { owed: 400 })
+        await vi.advanceTimersByTimeAsync(RESEND_MS[0] + RESEND_MS[1])
+        expect((await outcome).status).toBe('done')
+        const ids = api.mock.calls.map(([, args]) => args.request_id)
+        expect(ids).toHaveLength(3)
+        expect(new Set(ids).size).toBe(1)
+      } finally {
+        vi.stubGlobal('sessionStorage', storage)
+        vi.useRealTimers()
+      }
+    })
+    it('storage refused and still no answer: «Comprobar resultado» asks about the same payment', async () => {
+      vi.useFakeTimers()
+      const storage = globalThis.sessionStorage
+      vi.stubGlobal('sessionStorage', refusingStorage())
+      try {
+        const offline = Object.assign(new Error('x'), { offline: true })
+        const api = vi.fn().mockRejectedValue(offline)
+        const outcome = sendPayment(api, 'PI-6', form, { owed: 400 })
+        await vi.advanceTimersByTimeAsync(
+          RESEND_MS.reduce((sum, ms) => sum + ms, 0),
+        )
+        expect((await outcome).status).toBe('unknown')
+        expect(pendingPayment('PI-6').request_id).toBe(
+          api.mock.calls[0][1].request_id,
+        )
+      } finally {
+        vi.stubGlobal('sessionStorage', storage)
+        vi.useRealTimers()
+      }
+    })
+    it('«Deshacer» of a credit lost on the way is sent again with the same request id', async () => {
+      vi.useFakeTimers()
+      try {
+        const offline = Object.assign(new Error('x'), { offline: true })
+        const api = vi
+          .fn()
+          .mockRejectedValueOnce(offline)
+          .mockResolvedValueOnce({ name: 'PI-7' })
+        const answer = sendUndo(api, {
+          name: 'PI-7',
+          payment_entry: 'ACC-JV-1',
+          credit: { doctype: 'Journal Entry', voucher: 'ACC-JV-1' },
+        })
+        expect(paying.get('PI-7')).toEqual({ kind: 'undo' })
+        await vi.advanceTimersByTimeAsync(RESEND_MS[0])
+        expect((await answer).status).toBe('done')
+        expect(api).toHaveBeenCalledTimes(2)
+        const [first, second] = api.mock.calls
+        expect(first[0]).toBe('doco.workspaces.factura_compra.undo_credit')
+        expect(second[1].request_id).toBe(first[1].request_id)
+        // A second «Deshacer» of the same voucher is its own request.
+        api.mockResolvedValueOnce({ name: 'PI-7' })
+        await sendUndo(api, {
+          name: 'PI-7',
+          payment_entry: 'ACC-JV-1',
+          credit: { doctype: 'Journal Entry', voucher: 'ACC-JV-1' },
+        })
+        expect(api.mock.calls[2][1].request_id).not.toBe(first[1].request_id)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+    it('a read that started before a payment here ended misses it', async () => {
+      const api = vi.fn()
+      let answer
+      api.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+      const before = paymentReadFrom()
+      const outcome = sendPayment(api, 'PI-8', form, { owed: 1000 })
+      expect(paidSince('PI-8', before)).toBe(true)
+      expect(paidSince('PI-9', before)).toBe(false)
+      await vi.waitFor(() => expect(api).toHaveBeenCalled())
+      answer({ name: 'PI-8', payment_entry: 'PE-8', outstanding_amount: 600 })
+      await outcome
+      expect(paidSince('PI-8', before)).toBe(true)
+      expect(paidSince('PI-8', paymentReadFrom())).toBe(false)
     })
     it('still no answer: the payment stays pending for «Comprobar resultado»', async () => {
       vi.useFakeTimers()
@@ -2366,12 +2470,12 @@ describe('gastosPages', () => {
         held,
         answer: (i, message) =>
           held[i]({ ok: true, status: 200, json: async () => ({ message }) }),
-        refuse: (i, text) =>
+        refuse: (i, text, exc = 'ValidationError') =>
           held[i]({
             ok: false,
-            status: 417,
+            status: exc === 'PermissionError' ? 403 : 417,
             json: async () => ({
-              exc_type: 'ValidationError',
+              exc_type: exc,
               _server_messages: JSON.stringify([
                 JSON.stringify({ message: text }),
               ]),
@@ -2480,6 +2584,133 @@ describe('gastosPages', () => {
       ).toBeTruthy()
     })
 
+    it('a refusal the sheet cannot fix (permission) offers the ask beside the reason', async () => {
+      answers.invoice = owed()
+      answers.pay_options = OPTIONS
+      const pay = holdPay()
+      await mountAt('/gastos/factura/PI-1')
+      await openFilled()
+      await typeAndPay('250')
+      pay.refuse(
+        0,
+        'No puedes pagar facturas de esta empresa.',
+        'PermissionError',
+      )
+      await flush()
+      expect(amountField().value).toBe('250')
+      inDialog('Ask for a review').click()
+      await flush()
+      expect(amountField()).toBeNull()
+      expect(document.body.textContent).toContain(
+        'No puedes pagar facturas de esta empresa.',
+      )
+    })
+
+    it('on a page that does not follow «Pagando…» (Compras › Facturas) the sheet waits on the bill, and an answer after the page left still says why', async () => {
+      answers.pay_options = OPTIONS
+      const pay = holdPay()
+      const open = ref(false)
+      const shown = ref(true)
+      const onFailed = vi.fn()
+      const Host = {
+        setup: () => () =>
+          shown.value
+            ? h(PayDialog, {
+                modelValue: open.value,
+                'onUpdate:modelValue': (value) => (open.value = value),
+                name: 'PI-1',
+                party: 'Renta Local',
+                onPaid: vi.fn(),
+                onFailed,
+              })
+            : null,
+      }
+      const router = createRouter({
+        history: createMemoryHistory('/crm'),
+        routes: [
+          { path: '/compras', name: 'Compras', component: Host },
+          {
+            path: '/gastos/factura/:name',
+            name: 'GastoFactura',
+            component: GastoFactura,
+            props: true,
+          },
+        ],
+      })
+      router.push('/compras')
+      await router.isReady()
+      root = document.createElement('div')
+      document.body.appendChild(root)
+      app = createApp({ template: '<RouterView />' })
+      app.use(router)
+      app.config.globalProperties.__ = window.__
+      app.mount(root)
+      open.value = true
+      await vi.waitFor(() => expect(amountField()).toBeTruthy())
+      await typeAndPay('1000')
+      await vi.waitFor(() => expect(amountField()).toBeNull())
+      // Opened again while it saves: «Pagando…», and nothing more is sent.
+      open.value = true
+      await flush()
+      const busy = inDialog('Paying…')
+      expect(busy.disabled).toBe(true)
+      busy.click()
+      await flush()
+      expect(pay.held).toHaveLength(1)
+      open.value = false
+      shown.value = false
+      await flush()
+      pay.refuse(0, 'El periodo está cerrado.')
+      await flush()
+      expect(onFailed).not.toHaveBeenCalled()
+      const [text, options] = toast.error.mock.calls.at(-1)
+      expect(text).toBe('Renta Local was not paid. El periodo está cerrado.')
+      expect(options.action.label).toBe('Open bill')
+    })
+
+    it('on a narrow list a row saving reads «Pagando…» before its folio, so a long folio is cut and the state is not', async () => {
+      window.innerWidth = 800
+      window.dispatchEvent(new Event('resize'))
+      try {
+        answers.queue = {
+          rows: [
+            bill({
+              bill_no: '5A3C9E21-7B44-4D0A-9C1E-2F6B8D4A1E07',
+              paid: 0,
+              outstanding_amount: 1000,
+            }),
+          ],
+          has_more: false,
+          counts: {
+            'por-pagar': 1,
+            'por-registrar': 0,
+            vencidas: 0,
+            capped: false,
+            totals: [{ currency: 'MXN', amount: 1000 }],
+          },
+        }
+        await mountAt('/gastos')
+        const line = () =>
+          root
+            .querySelector('[data-row-key="PI-1"] span.block.truncate.text-sm')
+            .textContent.trim()
+        expect(line()).toBe('5A3C9E21-7B44-4D0A-9C1E-2F6B8D4A1E07 · To pay')
+        paying.set('PI-1', {
+          kind: 'pay',
+          amount: 1000,
+          currency: 'MXN',
+          after: 0,
+        })
+        await nextTick()
+        expect(line()).toBe('Paying… · 5A3C9E21-7B44-4D0A-9C1E-2F6B8D4A1E07')
+      } finally {
+        paying.delete('PI-1')
+        window.innerWidth = 1024
+        window.dispatchEvent(new Event('resize'))
+        await flush()
+      }
+    })
+
     it('a refusal after the page moved to another bill says why, with «Abrir factura»', async () => {
       answers.invoice = owed()
       answers.pay_options = OPTIONS
@@ -2504,6 +2735,68 @@ describe('gastosPages', () => {
         document.body.querySelector('[role="dialog"] [role="alert"]')
           .textContent,
       ).toContain('El periodo está cerrado.')
+    })
+
+    const twoOwed = () => ({
+      rows: [
+        bill({ name: 'PI-1', paid: 0, outstanding_amount: 1000 }),
+        bill({
+          name: 'PI-2',
+          bill_no: 'F-78',
+          paid: 0,
+          outstanding_amount: 500,
+        }),
+      ],
+      has_more: false,
+      counts: {
+        'por-pagar': 2,
+        'por-registrar': 0,
+        vencidas: 0,
+        capped: false,
+        totals: [{ currency: 'MXN', amount: 1500 }],
+      },
+    })
+    async function payBothFromList() {
+      const boxes = root.querySelectorAll(
+        '[role="listbox"] input[type="checkbox"]',
+      )
+      boxes[0].click()
+      boxes[1].click()
+      await flush()
+      ;[...root.querySelectorAll('[data-power-bulkbar] button')]
+        .find((b) => b.textContent.trim() === 'Pay')
+        .click()
+      await vi.waitFor(() => expect(inDialog('Pay 2 bills')).toBeTruthy())
+      inDialog('Pay 2 bills').click()
+      await flush()
+    }
+    const paidAnswer = (name, entry) => ({
+      name,
+      payment_entry: entry,
+      outstanding_amount: 0,
+      status: 'Paid',
+      currency: 'MXN',
+      can_cancel: true,
+    })
+
+    it('«Pagar N facturas» answered after the page left: one toast for the bills paid, one «Deshacer» over them', async () => {
+      answers.queue = twoOwed()
+      answers.pay_options = OPTIONS
+      const pay = holdPay()
+      const router = await mountAt('/gastos')
+      await payBothFromList()
+      await router.push('/gastos/factura/PI-9')
+      await flush()
+      pay.answer(0, paidAnswer('PI-1', 'PE-1'))
+      await flush()
+      pay.answer(1, paidAnswer('PI-2', 'PE-2'))
+      await flush()
+      const paidToasts = toast.success.mock.calls.filter(([text]) =>
+        /paid/.test(text),
+      )
+      expect(paidToasts).toHaveLength(1)
+      expect(paidToasts[0][0]).toBe('2 bills paid')
+      expect(paidToasts[0][1].action.label).toBe('Undo')
     })
 
     it('«Pagar N facturas» closes at the tap; the rows flip one by one as each answers', async () => {
@@ -2581,6 +2874,40 @@ describe('gastosPages', () => {
         expect.objectContaining({
           action: expect.objectContaining({ label: 'Undo' }),
         }),
+      )
+      // «Deshacer» over both: one cancelled, one refused; the toast says both.
+      const base = globalThis.fetch
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url, init) => {
+          if (!String(url).endsWith('.cancel_payment')) return base(url, init)
+          const args = JSON.parse(init.body)
+          calls.push(['cancel_payment', args])
+          return args.payment_entry === 'PE-1'
+            ? {
+                ok: true,
+                status: 200,
+                json: async () => ({ message: { cancelled: true } }),
+              }
+            : {
+                ok: false,
+                status: 417,
+                json: async () => ({
+                  exc_type: 'ValidationError',
+                  _server_messages: JSON.stringify([
+                    JSON.stringify({ message: 'Ya está conciliado.' }),
+                  ]),
+                }),
+              }
+        }),
+      )
+      toast.success.mock.calls
+        .find(([text]) => text === '2 bills paid')[1]
+        .action.onClick()
+      await flush()
+      expect(count('cancel_payment')).toBe(2)
+      expect(toast.error).toHaveBeenCalledWith(
+        '1 of 2 payments cancelled. Ya está conciliado.',
       )
     })
   })

@@ -202,36 +202,27 @@
               </div>
             </div>
             <div class="flex flex-wrap gap-2 pt-2" data-testid="bill-next">
-              <!-- A payment saving: where «Pagar» was, until the server says. -->
+              <!-- A payment or the registration saving: where its step was,
+                   until the server says. -->
               <span
-                v-if="saving"
+                v-if="saving || registering"
                 role="status"
                 class="inline-flex min-h-12 items-center gap-2 rounded-full bg-surface-blue-1 px-5 text-base-medium text-ink-blue-9"
-                data-bill-paying
+                :data-bill-paying="saving ? '' : undefined"
               >
                 <LucideLoaderCircle class="size-5 animate-spin" />
                 {{ savingLabel }}
               </span>
-              <template v-if="registering">
-                <span
-                  role="status"
-                  class="inline-flex min-h-12 items-center gap-2 rounded-full bg-surface-blue-1 px-5 text-base-medium text-ink-blue-9"
-                >
-                  <LucideLoaderCircle class="size-5 animate-spin" />
-                  {{ __('Registering…') }}
-                </span>
-                <button
-                  type="button"
-                  :class="['press', BTN.tonal]"
-                  @click="goBack()"
-                >
-                  {{
-                    back
-                      ? __('Back to {0}', [back.label])
-                      : __('Back to Gastos')
-                  }}
-                </button>
-              </template>
+              <button
+                v-if="registering"
+                type="button"
+                :class="['press', BTN.tonal]"
+                @click="goBack()"
+              >
+                {{
+                  back ? __('Back to {0}', [back.label]) : __('Back to Gastos')
+                }}
+              </button>
               <button
                 v-for="(step, i) in nextSteps"
                 :key="step.key"
@@ -239,6 +230,7 @@
                 :class="['press', i === 0 ? BTN.filled : BTN.tonal]"
                 :disabled="busy && step.key === 'release'"
                 :data-step="step.key"
+                @pointerdown="step.key === 'pay' && warmPay()"
                 @click="step.run()"
               >
                 <span :class="[step.icon, 'size-5']" aria-hidden="true" />
@@ -606,6 +598,7 @@
       v-model="payOpen"
       :name="props.name"
       :party="doc.party || ''"
+      :version="doc.modified || ''"
       with-bill
       @paying="onPaying"
       @release="releaseHold"
@@ -738,13 +731,16 @@ import {
   money,
   outcomeUnknown,
   paidLabel,
+  paidSince,
   paying,
+  paymentReadFrom,
   prefetchPayOptions,
   problemOf,
   recordShortcuts,
   requestId,
   statusLabel,
   undoNow,
+  warmPayOptions,
 } from '@/composables/useGastos'
 import {
   billDoors,
@@ -873,6 +869,7 @@ const kindLine = computed(() =>
 const saving = computed(() => paying.get(props.name) || null)
 const savingLabel = computed(() => {
   const kind = saving.value?.kind
+  if (!kind) return __('Registering…')
   if (kind === 'undo') return __('Undoing…')
   return kind === 'credit' ? __('Applying…') : __('Paying…')
 })
@@ -1159,8 +1156,13 @@ function mail() {
 async function load() {
   loading.value = true
   guard.value = null
+  const name = props.name
+  const from = paymentReadFrom()
   try {
-    data.value = await gastosApi('invoice', { name: props.name })
+    const found = await gastosApi('invoice', { name })
+    // Read before this bill's payment here ended: the answer painted it newer.
+    if (loaded.value && name === props.name && paidSince(name, from)) return
+    data.value = found
     loaded.value = true
     loadAlmacen()
     prefetchPay()
@@ -1176,10 +1178,14 @@ function refresh() {
   problem.value = null
   load()
 }
-// «Pagar» opens filled: its options are read once the bill is on screen.
+// «Pagar» opens filled: its options are read once the bill is on screen, and
+// after a payment as the finger lands on «Pagar».
+const payAllowed = () => actions.value.some((a) => a.key === 'pay' && a.allowed)
 function prefetchPay() {
-  if (actions.value.some((a) => a.key === 'pay' && a.allowed))
-    prefetchPayOptions(props.name, doc.value.modified)
+  if (payAllowed()) prefetchPayOptions(props.name, doc.value.modified)
+}
+function warmPay() {
+  if (payAllowed()) warmPayOptions(props.name, doc.value.modified)
 }
 
 function ask(action, reason) {
@@ -1283,10 +1289,7 @@ async function onPaying(outcome) {
     return
   }
   const result = answer.result
-  if (result.bill) {
-    data.value = result.bill
-    prefetchPay()
-  }
+  if (result.bill) data.value = result.bill
   offerPaymentUndo(result)
   if (Number(result.outstanding_amount) > 0) {
     notice.value = __('Saved. {0} still owed.', [

@@ -152,10 +152,13 @@
         v-if="!results.length && canRun"
         variant="solid"
         class="min-h-11 sm:min-h-8"
+        :disabled="!toPay.length"
         :label="
-          plan.payable.length === 1
-            ? __('Pay 1 bill')
-            : __('Pay {0} bills', [plan.payable.length])
+          !toPay.length
+            ? __('Paying…')
+            : toPay.length === 1
+              ? __('Pay 1 bill')
+              : __('Pay {0} bills', [toPay.length])
         "
         @click="run"
       />
@@ -170,7 +173,7 @@ import PowerResults from '@/components/power/PowerResults.vue'
 import PowerSheet from '@/components/power/PowerSheet.vue'
 import PaymentDates from '@/components/gastos/PaymentDates.vue'
 import {
-  answerElsewhere,
+  answersElsewhere,
   bulkAccounts,
   bulkPayMissing,
   bulkPayPlan,
@@ -209,7 +212,13 @@ const form = reactive({
   mode_of_payment: '',
 })
 
-const plan = computed(() => bulkPayPlan(props.rows))
+// The bills shown while the sheet leaves: the list's selection clears at the tap.
+const leaving = ref(null)
+const plan = computed(() => bulkPayPlan(leaving.value || props.rows))
+// A bill whose payment is still saving waits for its answer.
+const toPay = computed(() =>
+  plan.value.payable.filter((row) => !paying.has(row.name)),
+)
 // The bills of the run on screen and their currency: a retry pays those still
 // without a result, also once the list's selection is gone.
 const batch = ref(null)
@@ -282,6 +291,7 @@ watch(
     }
     results.value = []
     batch.value = null
+    leaving.value = null
     problem.value = ''
     tried.value = false
     options.value = null
@@ -359,16 +369,19 @@ async function run() {
     ),
   )
   const mine = ++runs
+  if (props.rows.length) leaving.value = props.rows
   emit('update:modelValue', false)
   emit('paying', outcomes)
   const answers = await Promise.all(outcomes)
   const fresh = answers.map((answer, i) => entryOf(rows[i], answer))
-  // The page left, or the sheet is open on another run by now: each bill not
-  // paid says why in a toast, with the bill one tap away.
+  // The page left, or the sheet is open on another run by now: one toast for
+  // the bills paid (once the page left), one per bill not paid with the bill
+  // one tap away.
   if (gone || mine !== runs || props.modelValue) {
-    answers.forEach((answer, i) => {
-      if (gone || answer.status !== 'done') elsewhere(answer, rows[i])
-    })
+    elsewhere(
+      gone ? answers : answers.filter((answer) => answer.status !== 'done'),
+      rows,
+    )
     if (!gone) emit('done', fresh)
     return
   }
@@ -381,9 +394,9 @@ async function run() {
   emit('done', fresh)
 }
 
-function elsewhere(answer, row) {
-  answerElsewhere(answer, {
-    who: row?.party || '',
+function elsewhere(answers, rows) {
+  answersElsewhere(answers, {
+    who: (bill) => rows.find((row) => row.name === bill)?.party || '',
     open: (bill) =>
       router.push({
         name: 'GastoFactura',

@@ -2,7 +2,7 @@ import { reactive } from 'vue'
 import { toast } from 'frappe-ui'
 import { errorText } from '@/utils/errorText'
 import { comprasApi, money, outcomeUnknown, requestId } from './useCompras'
-import { offerUndo, runUndo } from './powerUndo'
+import { offerUndo } from './powerUndo'
 import { useTapWrites } from './useTapWrites'
 import { claimsSegmentShown, defaultSegment } from './useGastosEmpleados'
 import { errorKind } from '@/utils/contactos'
@@ -245,25 +245,31 @@ export function problemOf(error) {
 }
 
 const PENDING_PREFIX = 'muelle:gastos:pending:'
+// Pending payments this page could not store (storage full or blocked): kept
+// here, so «Comprobar resultado» still asks about the same one until a reload.
+const pendingHere = new Map()
 /** A payment sent but not yet confirmed: its request id and exact payload are stored BEFORE dispatch, so a reload or retry asks about the same payment instead of paying twice. */
 export function pendingPayment(bill) {
   try {
     const value = JSON.parse(
       sessionStorage.getItem(PENDING_PREFIX + bill) || 'null',
     )
-    return value && value.request_id && value.data ? value : null
+    if (value && value.request_id && value.data) return value
   } catch {
-    return null
+    /* storage refused: the copy kept here */
   }
+  return pendingHere.get(bill) || null
 }
 function rememberPayment(bill, operation) {
   try {
     sessionStorage.setItem(PENDING_PREFIX + bill, JSON.stringify(operation))
+    pendingHere.delete(bill)
   } catch {
-    /* the in-memory id still covers retries in this page */
+    pendingHere.set(bill, operation)
   }
 }
 export function forgetPayment(bill) {
+  pendingHere.delete(bill)
   try {
     sessionStorage.removeItem(PENDING_PREFIX + bill)
   } catch {
@@ -297,22 +303,29 @@ export function roundingGap(amount, options) {
   return gap > 0 && gap <= slack ? gap : 0
 }
 
-/** «Pagar»: one operation per payment until the server answers; an unknown outcome keeps the request id so the retry replays instead of paying again. */
-export async function payBill(api, bill, form, extra = {}) {
-  const operation = pendingPayment(bill) || {
-    request_id: requestId(),
-    data: {
-      name: bill,
-      account: form.account,
-      amount: Number(form.amount),
-      reference_no: String(form.reference_no || '').trim(),
-      reference_date: form.reference_date,
-      exchange_rate: Number(form.exchange_rate) || 0,
-      ...booksFields(form),
-      // «Cerrar la diferencia»: only when the payer marked it.
-      ...(form.round_off ? { round_off: 1 } : {}),
-    },
-  }
+/** The payment a tap sends: the one this bill still has pending (sent, never answered), else a new request id with what was typed. */
+export function paymentOperation(bill, form) {
+  return (
+    pendingPayment(bill) || {
+      request_id: requestId(),
+      data: {
+        name: bill,
+        account: form.account,
+        amount: Number(form.amount),
+        reference_no: String(form.reference_no || '').trim(),
+        reference_date: form.reference_date,
+        exchange_rate: Number(form.exchange_rate) || 0,
+        ...booksFields(form),
+        // «Cerrar la diferencia»: only when the payer marked it.
+        ...(form.round_off ? { round_off: 1 } : {}),
+      },
+    }
+  )
+}
+
+/** «Pagar»: one operation per payment until the server answers; an unknown outcome keeps the request id so the retry replays instead of paying again. `operation` is the caller's, kept in memory across its resends. */
+export async function payBill(api, bill, form, extra = {}, operation = null) {
+  operation ||= paymentOperation(bill, form)
   rememberPayment(bill, operation)
   try {
     const result = await api('pay', {
@@ -355,26 +368,41 @@ export function keptPayment(bill) {
 }
 
 // Names this tab just paid (the bill, its payment): their realtime echo is not
-// read again, the answer already painted them.
+// read again for a moment after the answer, which already painted them.
 const ownNames = new Map()
-const OWN_MS = 15000
+const OWN_MS = 3000
 function markOwn(...names) {
   const until = Date.now() + OWN_MS
   for (const name of names) if (name) ownNames.set(name, until)
 }
-/** A live batch that only announces this tab's own payments. */
+const ownNow = (name, now) =>
+  (ownNames.get(name) || 0) > now ||
+  (paying.has(name) && paying.get(name).kind !== 'undo')
+/** A live batch that only announces this tab's own payments (saving, or answered in the last seconds). */
 export function isOwnPaymentEcho(batch) {
   if (!batch || batch.full || batch.reason !== 'change') return false
   const names = batch.names || []
   const now = Date.now()
-  return names.length > 0 && names.every((n) => (ownNames.get(n) || 0) > now)
+  return names.length > 0 && names.every((n) => ownNow(n, now))
+}
+
+// bill → the write generation its last payment (or undo) ended at: a read that
+// started before it shows the bill as it was.
+const savedAt = new Map()
+const SAVED_KEPT = 50
+/** The generation a read starting now carries (pass it to `paidSince`). */
+export function paymentReadFrom() {
+  return payWrites.readFrom()
+}
+/** A read that started at `from` misses this bill's payment: one is saving, or one ended since. */
+export function paidSince(bill, from) {
+  return paying.has(bill) || (savedAt.get(bill) ?? -1) > from
 }
 
 // One write in the queue: `send(attempt)` asks the server; an unknown outcome
 // is sent again (the caller keeps its request id) until RESEND_MS runs out.
 function queueWrite(bill, shown, send) {
   paying.set(bill, shown)
-  if (shown.kind !== 'undo') markOwn(bill)
   return payWrites.run(
     async () => {
       try {
@@ -398,6 +426,10 @@ function queueWrite(bill, shown, send) {
           }
         }
       } finally {
+        savedAt.delete(bill)
+        savedAt.set(bill, payWrites.readFrom() + 1)
+        if (savedAt.size > SAVED_KEPT)
+          savedAt.delete(savedAt.keys().next().value)
         paying.delete(bill)
       }
     },
@@ -408,11 +440,13 @@ function queueWrite(bill, shown, send) {
 /** «Pagar» at the tap: queued with the request id rememberPayment keeps; resolves to `{ bill, status: done | refused | unknown, result, problem }`. A refusal keeps what was typed for this bill. */
 export function sendPayment(api, bill, form, { owed, currency, extra } = {}) {
   const typed = { ...form }
-  const amount = Number(pendingPayment(bill)?.data?.amount ?? form.amount)
+  // Built once per tap: every resend carries this request id, stored or not.
+  const operation = paymentOperation(bill, typed)
+  const amount = Number(operation.data.amount)
   return queueWrite(
     bill,
     { kind: 'pay', amount, currency, after: owedAfter(owed, amount) },
-    () => payBill(api, bill, typed, extra),
+    () => payBill(api, bill, typed, extra, operation),
   ).then((answer) => keepTyped(answer, typed))
 }
 
@@ -436,9 +470,12 @@ export function sendSettle(bill, key, run, shown) {
   })
 }
 
-/** «Deshacer» at the tap: the bill reads «Deshaciendo…» until the server says. */
+/** «Deshacer» at the tap: the bill reads «Deshaciendo…» until the server says; one request id per tap, kept across its resends. */
 export function sendUndo(api, result) {
-  return queueWrite(result.name, { kind: 'undo' }, () => undoPaid(api, result))
+  const rid = requestId()
+  return queueWrite(result.name, { kind: 'undo' }, () =>
+    undoPaid(api, result, rid),
+  )
 }
 /** The same, for `runUndo`: its answer, or the server's refusal thrown. */
 export async function undoNow(api, result) {
@@ -463,23 +500,67 @@ export function answerElsewhere(answer, { who = '', open = null } = {}) {
     const result = answer.result
     const message = paidMessage(result)
     if (!result?.can_cancel) return toast.success(message)
-    return offerUndo(message, () =>
-      runUndo(() => undoNow(gastosApi, result), {
-        done: tr('Payment {0} cancelled', [result.payment_entry]),
-        describe: (error) => problemOf(error).detail,
-      }),
-    )
+    return offerUndo(message, () => undoMany([result]))
   }
   const name = who || answer.bill
   toast.error(
     answer.status === 'refused'
       ? tr('{0} was not paid. {1}', [name, answer.problem?.detail || ''])
-      : tr(
-          'No answer yet about the payment of {0}. Open it to check the result.',
-          [name],
-        ),
+      : tr('No answer yet about the payment of {0}.', [name]),
     { action: { label: tr('Open bill'), onClick: () => open?.(answer.bill) } },
   )
+}
+
+/** Several payments answered after their page moved on: one toast for those paid (one «Deshacer» over them), one per bill not paid. */
+export function answersElsewhere(
+  answers,
+  { who = () => '', open = null } = {},
+) {
+  const made = answers
+    .filter((answer) => answer.status === 'done')
+    .map((answer) => answer.result)
+  if (made.length === 1)
+    answerElsewhere({ status: 'done', result: made[0] }, { open })
+  else if (made.length) {
+    const message = tr('{0} bills paid', [made.length])
+    if (made.every((result) => result.can_cancel))
+      offerUndo(message, () => undoMany(made))
+    else toast.success(message)
+  }
+  for (const answer of answers)
+    if (answer.status !== 'done')
+      answerElsewhere(answer, { who: who(answer.bill), open })
+}
+
+/** «Deshacer» of one or more payments: each one is tried; the toast says how many were cancelled and, when one was not, why. */
+export async function undoMany(payments, { reload } = {}) {
+  try {
+    const undone = await Promise.allSettled(
+      payments.map((payment) => undoNow(gastosApi, payment)),
+    )
+    const refused = undone.filter((outcome) => outcome.status === 'rejected')
+    const cancelled = undone.length - refused.length
+    if (!refused.length)
+      toast.success(
+        payments.length === 1
+          ? tr('Payment {0} cancelled', [payments[0].payment_entry])
+          : tr('{0} payments cancelled', [payments.length]),
+      )
+    else {
+      const why = problemOf(refused[0].reason).detail
+      toast.error(
+        cancelled
+          ? tr('{0} of {1} payments cancelled. {2}', [
+              cancelled,
+              payments.length,
+              why,
+            ])
+          : why,
+      )
+    }
+  } finally {
+    await reload?.()
+  }
 }
 
 // «Pagar»'s options, read before the sheet opens (with the bill, or when its
@@ -509,9 +590,13 @@ export function loadPayOptions(bill, version = '') {
   )
   return promise
 }
-/** The options already read for this bill, or null. */
-export function cachedPayOptions(bill) {
-  return freshOptions(bill, '')?.value || null
+/** The options already read for this version of the bill, or null. */
+export function cachedPayOptions(bill, version = '') {
+  return freshOptions(bill, version)?.value || null
+}
+/** Read them now (a press on «Pagar»): the sheet opening a moment later reuses this read. */
+export function warmPayOptions(bill, version = '') {
+  if (bill) loadPayOptions(bill, version).catch(() => {})
 }
 /** Read them when the page is idle, so «Pagar» opens filled. */
 export function prefetchPayOptions(bill, version = '') {
@@ -715,11 +800,11 @@ export function cancelPayment(api, payment, movement = '') {
   })
 }
 
-/** «Deshacer» of what «Pagar» did: a payment, or the supplier's debit applied to the bill (taken off again). */
-export function undoPaid(api, result) {
+/** «Deshacer» of what «Pagar» did: a payment, or the supplier's debit applied to the bill (taken off again). `rid`: the tap's request id, the same on a resend. */
+export function undoPaid(api, result, rid = requestId()) {
   if (result?.credit)
     return api('doco.workspaces.factura_compra.undo_credit', {
-      request_id: requestId(),
+      request_id: rid,
       name: result.name,
       doctype: result.credit.doctype,
       voucher: result.credit.voucher,
