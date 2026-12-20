@@ -66,7 +66,11 @@
         v-else-if="loading && !loaded"
         role="status"
         state="loading"
-        :title="__('Loading purchase…')"
+        :title="
+          registeringReceipt
+            ? __('Registering the receipt…', null, 'Recepción')
+            : __('Loading purchase…')
+        "
       />
 
       <div

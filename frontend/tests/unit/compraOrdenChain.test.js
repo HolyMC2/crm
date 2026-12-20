@@ -294,8 +294,21 @@ describe('purchase order chain', () => {
     answers.order.receipts = {
       rows: [{ name: 'PR-1', docstatus: 0, posting_date: '2026-12-19' }],
     }
+    const reading = later()
+    const read = answers.order
+    answers.order = async () => {
+      await reading.promise
+      return read
+    }
     registerReceipt({ name: 'PR-1', order: 'PO-2' })
     await mountAt('/compras/orden/PO-2')
+    // While the order is read, its loading state already says it.
+    expect(root.querySelector('[role="status"]').textContent).toContain(
+      'Registering the receipt…',
+    )
+    reading.resolve()
+    await flush()
+    answers.order = read
     expect(
       root.querySelector('[data-testid="orden-registrando"]').textContent,
     ).toContain('Registering the receipt…')
