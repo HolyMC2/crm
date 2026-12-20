@@ -408,7 +408,6 @@ async function apply() {
   emit('update:open', false)
   const sent = await pagarEnviar(() => equipoApi(AGUINALDO_APPLY, args))
   saving.value = false
-  emit('saving', null)
   if (sent.status !== 'done')
     return comeBack({
       problem:
@@ -436,6 +435,7 @@ async function apply() {
 
 /** The sheet comes back with why (or says it, when the worker opened it again meanwhile); once the page is gone, a notice says it. */
 function comeBack(said) {
+  emit('saving', null)
   if (gone)
     return (said.problem ? toast.error : toast.warning)(
       said.problem || said.notice,

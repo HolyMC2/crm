@@ -74,7 +74,7 @@
     :preview="preview"
     :can-apply="canApply"
     :ajustes="ajustes"
-    @applied="load"
+    @applied="onApplied"
     @stale="onStale"
     @sueldo="onSueldo"
     @saving="(saving) => (dejando = saving)"
@@ -150,6 +150,12 @@ function owedLine(c) {
     return window.__('{0} por entregar en la caja', [money(c.porEntregar)])
   if (c.pagado > 0) return window.__('Ya se pagó {0}', [money(c.pagado)])
   return grossLine(c)
+}
+/** The receipt: «Dejando…» stays until the card has read what is left. */
+async function onApplied() {
+  const saved = dejando.value
+  await load()
+  if (dejando.value === saved) dejando.value = null
 }
 function onStale(next) {
   if (next && typeof next === 'object') {

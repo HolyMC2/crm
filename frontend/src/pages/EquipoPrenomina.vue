@@ -294,7 +294,7 @@
                   <dd
                     class="text-right font-semibold tabular-nums"
                     :class="
-                      paying.has(row.employee)
+                      payingOf(row.employee)
                         ? 'text-ink-gray-6'
                         : FALTA_TONE[falta(row).tone]
                     "
@@ -305,12 +305,12 @@
                 </template>
               </dl>
               <p
-                v-if="paying.has(row.employee)"
+                v-if="payingOf(row.employee)"
                 class="flex min-h-11 w-full items-center justify-center rounded-8 bg-surface-gray-1 px-4 text-base font-medium text-ink-gray-7"
                 data-pagando
                 data-testid="prenomina-pagando"
               >
-                {{ __('Pagando {0}…', [money(paying.get(row.employee))]) }}
+                {{ __('Pagando {0}…', [money(payingOf(row.employee))]) }}
               </p>
               <button
                 v-else-if="
@@ -516,7 +516,7 @@
                     v-if="owed"
                     class="p-3 text-right font-semibold tabular-nums"
                     :class="
-                      paying.has(row.employee)
+                      payingOf(row.employee)
                         ? 'text-ink-gray-6'
                         : FALTA_TONE[falta(row).tone] || 'text-ink-gray-9'
                     "
@@ -536,7 +536,7 @@
                     >
                     <!-- An unseen «Pagar» (a button's width: not condensed) holds the column as at rest; the words wrap inside it. -->
                     <span
-                      v-if="paying.has(row.employee)"
+                      v-if="payingOf(row.employee)"
                       class="mt-1 inline-grid min-h-8 rounded-6 bg-surface-gray-1"
                     >
                       <span
@@ -549,9 +549,7 @@
                         data-pagando
                         data-testid="prenomina-pagando"
                         >{{
-                          __('Pagando {0}…', [
-                            unbroken(paying.get(row.employee)),
-                          ])
+                          __('Pagando {0}…', [unbroken(payingOf(row.employee))])
                         }}</span
                       >
                     </span>
@@ -715,7 +713,7 @@
           </p>
           <!-- «Pagar lo que falta»: only when doco's pay preview offers it. -->
           <div
-            v-if="paying.size || pagarShown(pagar, answer?.period)"
+            v-if="payingHere || pagarShown(pagar, answer?.period)"
             class="sticky bottom-0 z-10 -mx-4 mt-4 border-t border-outline-gray-1 bg-surface-base px-4 pb-3 pt-2 sm:static sm:mx-0 sm:border-0 sm:px-0"
           >
             <Button
@@ -723,11 +721,12 @@
               size="lg"
               class="min-h-12 w-full sm:w-auto"
               :label="
-                paying.size
+                payingHere
                   ? __('Pagando {0}…', [money(payingTotal)])
                   : pagarButtonLabel(pagar)
               "
-              :loading="paying.size > 0"
+              :loading="payingHere"
+              :disabled="paying.size > 0 && !payingHere"
               data-testid="prenomina-pagar"
               @click="openPagar(null)"
             />
@@ -1004,6 +1003,15 @@ function porEntregar(row) {
 const payWrites = useTapWrites()
 /** employee → the amount saving for them. */
 const paying = reactive(new Map())
+// The period being paid: another week on screen shows its own rows, not «Pagando».
+const payingPeriod = ref(null)
+const payingHere = computed(
+  () => paying.size > 0 && answer.value?.period?.start === payingPeriod.value,
+)
+/** What a row of the period on screen is being paid now (0: nothing). */
+function payingOf(employee) {
+  return payingHere.value ? paying.get(employee) || 0 : 0
+}
 const payingTotal = computed(() =>
   [...paying.values()].reduce((acc, value) => acc + value, 0),
 )
@@ -1015,66 +1023,57 @@ function onPay(attempt) {
   const montos = pagarMontos(attempt.lineas)
   for (const [employee, monto] of montos)
     paying.set(employee, (paying.get(employee) || 0) + monto)
+  payingPeriod.value = attempt.period
   // What the page read before the tap: a read started since may predate the payment.
   const seen = { rows: asked, preview: pagarAsked }
   const back = route.fullPath
+  const release = () => {
+    for (const [employee, monto] of montos) {
+      const left = (paying.get(employee) || 0) - monto
+      if (left > 0.005) paying.set(employee, left)
+      else paying.delete(employee)
+    }
+  }
+  const send = () =>
+    equipoApi(PAGAR_APPLY, {
+      company: attempt.company,
+      token: attempt.token,
+      request_id: attempt.request_id,
+      lineas: attempt.lineas,
+      period: attempt.period,
+      with_preview: 1,
+    })
   payWrites.run(
     async () => {
-      let sent = await pagarEnviar(() =>
-        equipoApi(PAGAR_APPLY, {
-          company: attempt.company,
-          token: attempt.token,
-          request_id: attempt.request_id,
-          lineas: attempt.lineas,
-          period: attempt.period,
-          with_preview: 1,
-        }),
-      )
-      if (sent.status === 'unknown') sent = await pagarMoved(sent, attempt)
-      for (const [employee, monto] of montos) {
-        const left = (paying.get(employee) || 0) - monto
-        if (left > 0.005) paying.set(employee, left)
-        else paying.delete(employee)
-      }
-      settlePay(sent, attempt, { seen, back, montos })
+      let sent = await pagarEnviar(send)
+      // No answer after the resends: one last ask settles it. doco answers a
+      // request id it kept with its receipt before it looks at the token, and
+      // one it did not keep with the fresh preview, so nothing is guessed.
+      if (sent.status === 'unknown') sent = await pagarEnviar(send, [])
+      await settlePay(sent, attempt, { seen, back, montos, release })
     },
     { settle: false },
   )
 }
 
-/** No answer after the resends: one read of the period's preview. A token that moved since the review means the payment was kept (or something else was written), so nothing comes back to pay again. */
-async function pagarMoved(sent, attempt) {
-  try {
-    const fresh = await equipoApi(PAGAR_PREVIEW, {
-      company: attempt.company,
-      period: attempt.period,
-    })
-    if (fresh?.token && fresh.token !== attempt.token)
-      return { status: 'moved', preview: fresh }
-  } catch {
-    // still no answer: the sheet comes back as reviewed
-  }
-  return sent
-}
-
-function settlePay(sent, attempt, { seen, back, montos }) {
+async function settlePay(sent, attempt, { seen, back, montos, release }) {
   const here = !gone && answer.value?.period?.start === attempt.period
-  if (sent.status === 'moved') {
-    if (here) {
-      takePreview(sent.preview, seen, here)
-      load()
-    }
-    return
-  }
   // The sheet comes back with why; over another open sheet, or once the worker
-  // left the period, a notice says it and its button brings the sheet back.
+  // left the period, a notice says it and its button brings the sheet back
+  // once no other payment is saving.
   const comeBack = (kind, said) => {
+    release()
     if (here && !sueldoOpen.value && !aguinaldo.value?.sheetOpen)
       return attempt.reopen(said)
     toast[kind](said.problem || said.notice, {
       action: {
         label: window.__('Revisar'),
-        onClick: () => (here ? attempt.reopen(said) : router.push(back)),
+        onClick: () =>
+          here
+            ? payWrites.enqueue(() => {
+                if (!gone && !pagarOpen.value) attempt.reopen(said)
+              })
+            : router.push(back),
       },
       duration: 8000,
     })
@@ -1089,7 +1088,7 @@ function settlePay(sent, attempt, { seen, back, montos }) {
           : sent.problem.detail || sent.problem.title,
     })
   const result = sent.result
-  takePreview(result.preview, seen, here)
+  const previewRead = takePreview(result.preview, seen, here)
   if (pagarStale(result))
     return comeBack('warning', {
       notice:
@@ -1097,22 +1096,25 @@ function settlePay(sent, attempt, { seen, back, montos }) {
         window.__('Algo cambió desde la revisión. Revisa los pagos otra vez.'),
       fresh: true,
     })
-  if (here) {
-    const patched =
-      seen.rows === asked &&
-      pagarPatchRows(answer.value, result.preview, new Set(montos.keys()))
-    if (!patched) load()
-  }
+  // Rows the answer cannot patch are read again while they still say «Pagando».
+  const patched =
+    !here ||
+    (seen.rows === asked &&
+      pagarPatchRows(answer.value, result.preview, new Set(montos.keys())))
+  await Promise.all([previewRead, patched ? null : load()])
+  release()
   receiptNotice(result)
 }
 
 /** The preview the answer carries, unless a read started since the tap (then that one, read again). */
 function takePreview(next, seen, here) {
-  if (!here) return
+  if (!here) return null
   if (next && typeof next === 'object' && seen.preview === pagarAsked) {
     pagarAsked++
     pagar.value = next
-  } else loadPagar()
+    return null
+  }
+  return loadPagar()
 }
 
 /** The receipt as a notice of the shell: doco's words and each line, cash «por entregar». */

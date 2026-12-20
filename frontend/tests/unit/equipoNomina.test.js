@@ -111,7 +111,11 @@ vi.mock('@/composables/useEquipo', async (importOriginal) =>
           ...real,
           equipoApi: (...args) => state.api(...args),
           // A lost answer is asked again at once (RESEND_MS has its own case).
-          pagarEnviar: (send) => real.pagarEnviar(send, [0, 0, 0]),
+          pagarEnviar: (send, waits = [0, 0, 0]) =>
+            real.pagarEnviar(
+              send,
+              waits.map(() => 0),
+            ),
         }
       },
       equipoAguinaldo: async (importOriginal) => {
@@ -594,7 +598,7 @@ describe('equipoPagar', () => {
       if (method === PAGAR_APPLY) return apply?.(args)
       if (method.endsWith('aguinaldo_preview')) return null
       if (method === 'frappe.client.get_list') return []
-      return prenomina
+      return typeof prenomina === 'function' ? prenomina(args) : prenomina
     })
     const page = { render: () => h('p', 'page') }
     const router = createRouter({
@@ -1085,10 +1089,11 @@ describe('equipoPagar', () => {
       expect(q('prenomina-pagando')).toBeNull()
       expect(toast.success).toHaveBeenCalledTimes(1)
     })
-    it('with no answer after the resends the sheet comes back saying so, and the retry keeps the request id', async () => {
+    it('with no answer after the resends and one last ask the sheet comes back saying so, and the retry keeps the request id', async () => {
       const lost = Object.assign(new Error('gateway'), { status: 504 })
       const apply = vi
         .fn()
+        .mockRejectedValueOnce(lost)
         .mockRejectedValueOnce(lost)
         .mockRejectedValueOnce(lost)
         .mockRejectedValueOnce(lost)
@@ -1097,27 +1102,30 @@ describe('equipoPagar', () => {
       await mount({ apply })
       await payReviewed()
       await flush()
-      expect(apply).toHaveBeenCalledTimes(4)
+      expect(apply).toHaveBeenCalledTimes(5)
       expect(q('pagar-problema').textContent).toContain('no se duplica')
       expect(q('prenomina-pagando')).toBeNull()
       await click('pagar-confirmar')
-      expect(apply).toHaveBeenCalledTimes(5)
+      expect(apply).toHaveBeenCalledTimes(6)
       expect(
         new Set(apply.mock.calls.map(([args]) => args.request_id)).size,
       ).toBe(1)
       expect(toast.success).toHaveBeenCalledTimes(1)
     })
-    it('with no answer after the resends, a preview whose token moved reads the period instead of offering the payment again', async () => {
+    it('with no answer after the resends, the last ask brings doco’s receipt of a payment it kept, and nothing comes back to pay', async () => {
       const lost = Object.assign(new Error('gateway'), { status: 504 })
-      const apply = vi.fn().mockRejectedValue(lost)
+      const apply = vi
+        .fn()
+        .mockRejectedValueOnce(lost)
+        .mockRejectedValueOnce(lost)
+        .mockRejectedValueOnce(lost)
+        .mockRejectedValueOnce(lost)
+        .mockResolvedValueOnce(paidAnswer({ replay: true }))
       let paidNow = false
       await mount({
         apply,
         pagar: () => (paidNow ? paidAnswer().preview : preview()),
       })
-      const periodReads = () =>
-        state.api.mock.calls.filter(([m]) => m.endsWith('get_period')).length
-      const reads = periodReads()
       await openSheet()
       all('pagar-linea')[1].querySelector('[data-origen="Caja"]').click()
       await flush()
@@ -1125,13 +1133,146 @@ describe('equipoPagar', () => {
       paidNow = true
       q('pagar-confirmar').click()
       await flush()
-      expect(apply).toHaveBeenCalledTimes(4)
+      expect(apply).toHaveBeenCalledTimes(5)
+      expect(
+        new Set(apply.mock.calls.map(([args]) => args.request_id)).size,
+      ).toBe(1)
       expect(q('pagar-hoja')).toBeNull()
       expect(q('prenomina-pagando')).toBeNull()
       expect(toast.error).not.toHaveBeenCalled()
-      expect(periodReads()).toBeGreaterThan(reads)
-      // The page holds doco's new preview: nothing left to pay.
+      expect(toast.success).toHaveBeenCalledTimes(1)
+      const [message, options] = toast.success.mock.calls[0]
+      expect(message).toContain('Pagaste $1,600.00')
+      const notice = document.createElement('div')
+      createApp({ render: options.description }).mount(notice)
+      expect(notice.textContent).toMatch(
+        /Persona E2: \$ ?1,000(\.00)? por entregar/,
+      )
+      // The rows hold doco's answer: nothing left to pay.
       expect(q('prenomina-pagar')).toBeNull()
+    })
+    it('with no answer after the resends, a payment doco did not keep while someone else paid comes back on the fresh preview with doco’s notice', async () => {
+      const lost = Object.assign(new Error('gateway'), { status: 504 })
+      const fresh = preview({
+        token: 'tok-3',
+        lineas: [
+          {
+            employee: 'E2',
+            monto: 1000,
+            origen: 'Caja fuerte',
+            concepto: 'Sueldo',
+          },
+        ],
+      })
+      const apply = vi
+        .fn()
+        .mockRejectedValueOnce(lost)
+        .mockRejectedValueOnce(lost)
+        .mockRejectedValueOnce(lost)
+        .mockRejectedValueOnce(lost)
+        .mockResolvedValueOnce({
+          applied: false,
+          stale: true,
+          message: 'Algo cambió desde la revisión. Revisa los pagos otra vez.',
+          preview: fresh,
+        })
+      let movedNow = false
+      await mount({
+        apply,
+        pagar: () => (movedNow ? fresh : preview()),
+      })
+      await openSheet()
+      await click('pagar-revisar')
+      movedNow = true
+      q('pagar-confirmar').click()
+      await flush()
+      expect(apply).toHaveBeenCalledTimes(5)
+      expect(toast.success).not.toHaveBeenCalled()
+      expect(q('pagar-aviso').textContent).toContain('Algo cambió')
+      expect(all('pagar-linea').map((li) => li.dataset.employee)).toEqual([
+        'E2',
+      ])
+      expect(q('prenomina-pagando')).toBeNull()
+      expect(q('prenomina-pagar').textContent).toMatch(
+        /\$ ?1,000(\.00)? · 1 persona/,
+      )
+    })
+    it('a receipt the rows cannot take keeps them «Pagando» until the period is read again', async () => {
+      const apply = vi.fn(async () => paidAnswer({ preview: undefined }))
+      let reread = null
+      await mount({
+        apply,
+        prenomina: () => (reread ? reread.promise : PAID),
+      })
+      let answerRows
+      reread = { promise: new Promise((resolve) => (answerRows = resolve)) }
+      await payReviewed()
+      await flush()
+      expect(apply).toHaveBeenCalledTimes(1)
+      expect(all('prenomina-pagando')).toHaveLength(2)
+      expect(all('prenomina-pagar-persona')).toHaveLength(0)
+      answerRows({
+        ...PAID,
+        rows: [
+          row('E1', { pagado: 2400, pagos: [], le_toca: 2400, le_falta: 0 }),
+          row('E2', { pagado: 0, pagos: [], le_toca: 1000, le_falta: 1000 }),
+        ],
+      })
+      await flush()
+      expect(q('prenomina-pagando')).toBeNull()
+      expect(
+        persona('E1').querySelector('[data-testid="prenomina-pagado"]')
+          .textContent,
+      ).toMatch(/2,400/)
+      expect(toast.success).toHaveBeenCalledTimes(1)
+    })
+    it('another week on screen while a payment saves shows its own rows, not «Pagando»', async () => {
+      const answer = later()
+      const apply = vi.fn(() => answer.promise)
+      const NEXT = {
+        ...PAID,
+        period: {
+          ...PAID.period,
+          start: '2026-11-15',
+          end: '2026-11-21',
+          previous: '2026-11-08',
+          next: '2026-11-22',
+        },
+      }
+      await mount({
+        apply,
+        prenomina: (args) => (args?.start === '2026-11-15' ? NEXT : PAID),
+        pagar: (args) =>
+          args.period === '2026-11-15'
+            ? preview({
+                periodo: {
+                  inicio: '2026-11-15',
+                  fin: '2026-11-21',
+                  label: 'Semana del 15 al 21 nov',
+                },
+              })
+            : preview(),
+      })
+      await payReviewed()
+      expect(all('prenomina-pagando')).toHaveLength(2)
+      root.querySelector('[aria-label="Next period"]').click()
+      await flush()
+      expect(
+        state.api.mock.calls.some(
+          ([m, args]) =>
+            m.endsWith('get_period') && args.start === '2026-11-15',
+        ),
+      ).toBe(true)
+      expect(q('prenomina-pagando')).toBeNull()
+      expect(q('prenomina-pagar').textContent).not.toMatch(/Pagando/)
+      expect(q('prenomina-pagar').disabled).toBe(true)
+      root.querySelector('[aria-label="Previous period"]').click()
+      await flush()
+      expect(all('prenomina-pagando')).toHaveLength(2)
+      answer.resolve(paidAnswer())
+      await flush()
+      expect(q('prenomina-pagando')).toBeNull()
+      expect(toast.success).toHaveBeenCalledTimes(1)
     })
     it('a refusal after the worker left Prenómina is a notice with the way back', async () => {
       const answer = later()
@@ -1432,7 +1573,7 @@ describe('equipoAguinaldo', () => {
       if (method.endsWith('ajustes_get')) return ajustes
       if (method === AGUINALDO_PREVIEW) {
         if (preview instanceof Error) throw preview
-        return preview
+        return typeof preview === 'function' ? preview() : preview
       }
       if (method === AGUINALDO_APPLY) return apply?.(args)
       return PRENOMINA
@@ -1572,12 +1713,14 @@ describe('equipoAguinaldo', () => {
       expect(all('aguinaldo-fila')).toHaveLength(2)
       expect(q('aguinaldo-aplicar')).toBeNull()
     })
-    it('«Dejar listo para pagar» closes at the tap; the card says what it is leaving until the receipt, a notice', async () => {
+    it('«Dejar listo para pagar» closes at the tap; the card says what it is leaving until the receipt and the read after it, a notice', async () => {
       let answer
       const apply = vi.fn(() => new Promise((resolve) => (answer = resolve)))
+      const ready = { ...on({ available: true, message: null }), token: 'tok' }
+      let reread = null
       await mount({
         today: '2026-11-20',
-        preview: { ...on({ available: true, message: null }), token: 'tok' },
+        preview: () => (reread ? reread.promise : ready),
         apply,
       })
       await openSheet()
@@ -1597,13 +1740,21 @@ describe('equipoAguinaldo', () => {
         'Dejando listo para pagar…',
       )
       expect(toast.success).not.toHaveBeenCalled()
+      let leave
+      reread = { promise: new Promise((resolve) => (leave = resolve)) }
       answer({ personas: 1, importe: 2268.49 })
       await flush()
       expect(toast.success.mock.calls[0][0]).toMatch(
         /Quedó listo para pagar el aguinaldo de 1 persona por/,
       )
-      expect(q('aguinaldo-tarjeta-resumen').textContent).not.toMatch(/Dejando/)
+      // The old debt never shows again while the card reads what is left.
       expect(calls(AGUINALDO_PREVIEW).length).toBeGreaterThan(before)
+      expect(q('aguinaldo-tarjeta-resumen').textContent).toBe(
+        'Dejando listo para pagar…',
+      )
+      leave(ready)
+      await flush()
+      expect(q('aguinaldo-tarjeta-resumen').textContent).not.toMatch(/Dejando/)
     })
     it('the card names doco’s amount to leave at the register, not the gross', async () => {
       let answer
