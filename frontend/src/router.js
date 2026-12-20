@@ -798,6 +798,26 @@ const routes = [
     meta: { app: 'bancos', title: 'Tu dinero', ownPhoneHeader: true },
   },
   {
+    path: '/bancos/consolidacion',
+    name: 'BancosConsolidacion',
+    component: () => import('@/pages/ConsolidacionPresupuestos.vue'),
+    meta: {
+      app: 'bancos',
+      title: 'Consolidación financiera',
+      ownPhoneHeader: true,
+    },
+  },
+  {
+    path: '/bancos/presupuestos',
+    name: 'BancosPresupuestos',
+    component: () => import('@/pages/ConsolidacionPresupuestos.vue'),
+    meta: {
+      app: 'bancos',
+      title: 'Presupuestos',
+      ownPhoneHeader: true,
+    },
+  },
+  {
     path: '/bancos/balanza',
     name: 'Balanza',
     component: () => import('@/pages/Balanza.vue'),
