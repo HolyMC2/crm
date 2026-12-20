@@ -568,12 +568,17 @@ const canPhoto = computed(() => Boolean(doc.value?.can_photo))
 const preparing = computed(() => Boolean(doc.value?.preparing))
 // From the list «Recibir» knows no lines: the tally's numbers are still on their way.
 const unknown = computed(() => preparing.value && !lines.value.length)
-/** A value still on its way: its own text, unseen, on a grey block of its size. */
+/** A value still on its way: its own text, unseen, on a grey block no taller than the text (the line keeps its height). */
 const Ghost = (props, { slots }) =>
   props.on
-    ? h('span', { class: 'rounded-4 bg-surface-gray-2' }, [
-        h('span', { class: 'invisible' }, slots.default?.()),
-      ])
+    ? h(
+        'span',
+        {
+          class:
+            'inline-block min-w-8 rounded-4 bg-surface-gray-2 leading-none',
+        },
+        [h('span', { class: 'invisible' }, slots.default?.())],
+      )
     : slots.default?.()
 Ghost.props = ['on']
 const registration = computed(() => registrations.get(current.value) || null)
