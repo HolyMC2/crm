@@ -1208,24 +1208,55 @@ describe('contactosEditors', () => {
     })
   })
 
-  describe('TagEditor conflicts', () => {
-    it('shows both tag sets and can continue from the latest record', async () => {
-      api({
-        save_tags: () => {
-          throw conflictError()
+  describe('TagEditor', () => {
+    it('«Guardar etiquetas» hands the typed tags and where they started to the page, and closes', async () => {
+      api({})
+      const saved = [],
+        open = []
+      await mount(TagEditor, {
+        source: { doctype: 'Contact', name: 'CONT-1', modified: 'v1' },
+        tags: ['VIP'],
+        onSave: (event) => saved.push(event),
+        'onUpdate:modelValue': (value) => open.push(value),
+      })
+      await type(
+        '[data-label="Etiquetas separadas por coma"]',
+        'VIP, Frecuente, VIP',
+      )
+      await click('Guardar etiquetas')
+      expect(saved).toEqual([
+        {
+          tags: ['VIP', 'Frecuente'],
+          base: { modified: 'v1', tags: ['VIP'] },
         },
+      ])
+      expect(open).toEqual([false])
+      // Doco is the page's to call: the dialog sends nothing itself.
+      expect(state.call).not.toHaveBeenCalled()
+      expect(window.__MUELLE_HAS_DRAFT__).toBe(false)
+    })
+
+    it('a refused save opens with what was typed, compares and can continue from the latest record', async () => {
+      api({
         get_record: () => ({ ...contact('v2'), tags: ['VIP', 'Mayoreo'] }),
       })
       await mount(TagEditor, {
         source: { doctype: 'Contact', name: 'CONT-1', modified: 'v1' },
         tags: ['VIP'],
+        refused: {
+          error: callError(
+            'doco.contactos.api.save_tags',
+            417,
+            conflictError().body,
+          ),
+          tags: ['VIP', 'Frecuente'],
+          base: { modified: 'v1', tags: ['VIP'] },
+        },
       })
-      await type(
-        '[data-label="Etiquetas separadas por coma"]',
-        'VIP, Frecuente',
-      )
-      await click('Guardar etiquetas')
-      expect(root.textContent).toContain('Mayoreo')
+      expect(
+        root.querySelector('[data-label="Etiquetas separadas por coma"]').value,
+      ).toBe('VIP, Frecuente')
+      await vi.waitFor(() => expect(root.textContent).toContain('Mayoreo'))
       await click('Usar la versión actual')
       expect(
         root.querySelector('[data-label="Etiquetas separadas por coma"]').value,
@@ -1970,6 +2001,194 @@ describe('contactosPendientes', () => {
       await vi.waitFor(() => expect(writes).toHaveLength(1))
       await settle()
       expect(window.__MUELLE_HAS_DRAFT__).toBe(false)
+    })
+  })
+
+  describe('Contacto etiquetas', () => {
+    let stored, saves
+    function tagServer(save) {
+      server({
+        bootstrap: () => ({
+          capabilities: {},
+          today: TODAY,
+          configuration: {},
+        }),
+        get_record: () => ({
+          doctype: 'Contact',
+          name: 'CONT-1',
+          source: 'contact',
+          title: 'Ana López',
+          kind: 'person',
+          modified: stored.modified,
+          tags: [...stored.tags],
+          capabilities: { write: true },
+          fields: {},
+          editor_meta: { fields: [] },
+          refs: [],
+          relations: [],
+          addresses: [],
+          notes: { rows: [] },
+          followups: { rows: [] },
+        }),
+        list_followups: () => ({ rows: [], has_more: false }),
+        save_tags: (args) => {
+          saves.push(args)
+          return save(args)
+        },
+      })
+    }
+    // Doco's side of an accepted save: the tags and the version it left.
+    function keep({ payload }) {
+      stored = { tags: payload.tags, modified: `v${saves.length + 1}` }
+      return {
+        source: 'contact',
+        doctype: 'Contact',
+        name: 'CONT-1',
+        tags: payload.tags,
+        modified: stored.modified,
+        versions: { 'Contact:CONT-1': stored.modified },
+        replayed: false,
+      }
+    }
+    const chips = () =>
+      [...root.querySelectorAll('.c-tags span')].map((el) =>
+        el.textContent.trim(),
+      )
+    const field = () =>
+      root.querySelector('[data-label="Etiquetas separadas por coma"]')
+    async function edit(label, value) {
+      button(label).click()
+      await settle()
+      field().value = value
+      field().dispatchEvent(new Event('input'))
+      await settle()
+      button('Guardar etiquetas').click()
+      await settle()
+    }
+    beforeEach(() => {
+      tasks = []
+      stored = { tags: ['VIP'], modified: 'v1' }
+      saves = []
+    })
+
+    it('«Guardar etiquetas» shows the chips and closes at the tap; the answer patches the record with no read after it', async () => {
+      const write = deferred()
+      tagServer((args) => write.promise.then(() => keep(args)))
+      await mount('/contactos/contact/CONT-1')
+      await vi.waitFor(() => expect(chips()).toEqual(['VIP']))
+      const reads = calls('get_record').length
+      await edit('Editar etiquetas', 'VIP, Mayoreo')
+      // Doco has not answered yet: the screen already has.
+      expect(field()).toBeNull()
+      expect(chips()).toEqual(['VIP', 'Mayoreo'])
+      expect(saves[0].payload).toEqual({
+        source: 'contact',
+        name: 'CONT-1',
+        modified: 'v1',
+        tags: ['VIP', 'Mayoreo'],
+      })
+      write.resolve()
+      await settle()
+      expect(chips()).toEqual(['VIP', 'Mayoreo'])
+      expect(calls('get_record')).toHaveLength(reads)
+      // The next save starts from the version this one left.
+      await edit('Editar etiquetas', 'Mayoreo')
+      await vi.waitFor(() => expect(saves).toHaveLength(2))
+      expect(saves[1].payload).toMatchObject({
+        modified: 'v2',
+        tags: ['Mayoreo'],
+      })
+      await settle()
+      expect(chips()).toEqual(['Mayoreo'])
+    })
+
+    it('a contact without tags shows its first one at the tap', async () => {
+      stored = { tags: [], modified: 'v1' }
+      tagServer(keep)
+      await mount('/contactos/contact/CONT-1')
+      await vi.waitFor(() => expect(button('Añadir etiqueta')).toBeTruthy())
+      await edit('Añadir etiqueta', 'VIP')
+      expect(chips()).toEqual(['VIP'])
+      expect(button('Editar etiquetas')).toBeTruthy()
+    })
+
+    it('a second save before the first answers goes after it, with the version the first left', async () => {
+      const first = deferred()
+      tagServer((args) =>
+        saves.length === 1 ? first.promise.then(() => keep(args)) : keep(args),
+      )
+      await mount('/contactos/contact/CONT-1')
+      await vi.waitFor(() => expect(chips()).toEqual(['VIP']))
+      await edit('Editar etiquetas', 'VIP, Mayoreo')
+      button('Editar etiquetas').click()
+      await settle()
+      // The dialog opens on what the chips show, not on what Doco has so far.
+      expect(field().value).toBe('VIP, Mayoreo')
+      button('Cancelar').click()
+      await settle()
+      await edit('Editar etiquetas', 'VIP, Mayoreo, Frecuente')
+      expect(chips()).toEqual(['VIP', 'Mayoreo', 'Frecuente'])
+      expect(saves).toHaveLength(1)
+      first.resolve()
+      await vi.waitFor(() => expect(saves).toHaveLength(2))
+      expect(saves[1].payload).toMatchObject({
+        modified: 'v2',
+        tags: ['VIP', 'Mayoreo', 'Frecuente'],
+      })
+      await settle()
+      expect(chips()).toEqual(['VIP', 'Mayoreo', 'Frecuente'])
+    })
+
+    it('a refusal brings the chips back and opens the dialog with what was typed and why; «Reintentar» sends the same request', async () => {
+      let refuse = true
+      tagServer((args) => {
+        if (refuse) {
+          refuse = false
+          throw refusal('El servidor no respondió.', 503)
+        }
+        return keep(args)
+      })
+      await mount('/contactos/contact/CONT-1')
+      await vi.waitFor(() => expect(chips()).toEqual(['VIP']))
+      await edit('Editar etiquetas', 'VIP, Mayoreo')
+      await vi.waitFor(() =>
+        expect(root.textContent).toContain('El servidor no respondió.'),
+      )
+      expect(field().value).toBe('VIP, Mayoreo')
+      expect(chips()).toEqual(['VIP'])
+      button('Reintentar').click()
+      await vi.waitFor(() => expect(saves).toHaveLength(2))
+      expect(saves[1].request_id).toBe(saves[0].request_id)
+      await settle()
+      expect(field()).toBeNull()
+      expect(chips()).toEqual(['VIP', 'Mayoreo'])
+    })
+
+    it('with another dialog up, a refusal waits in a toast with «Abrir»', async () => {
+      const write = deferred()
+      tagServer(() =>
+        write.promise.then(() => {
+          throw refusal('Este contacto está bloqueado.')
+        }),
+      )
+      await mount('/contactos/contact/CONT-1')
+      await vi.waitFor(() => expect(chips()).toEqual(['VIP']))
+      await edit('Editar etiquetas', 'VIP, Mayoreo')
+      const other = document.createElement('div')
+      other.setAttribute('role', 'dialog')
+      document.body.append(other)
+      write.resolve()
+      await vi.waitFor(() => expect(state.toast.error).toHaveBeenCalled())
+      other.remove()
+      expect(chips()).toEqual(['VIP'])
+      expect(field()).toBeNull()
+      const [title, options] = state.toast.error.mock.calls[0]
+      expect(title).toBe('Las etiquetas no se guardaron')
+      expect(options.description).toContain('Este contacto está bloqueado.')
+      options.action.onClick()
+      await settle()
+      expect(field().value).toBe('VIP, Mayoreo')
+      expect(root.textContent).toContain('Este contacto está bloqueado.')
     })
   })
 

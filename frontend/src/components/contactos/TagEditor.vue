@@ -27,7 +27,6 @@
           <Button label="Cancelar" @click="open = false" /><Button
             label="Guardar etiquetas"
             variant="solid"
-            :loading="saving"
             :disabled="!!conflict"
             @click="save"
           />
@@ -35,7 +34,7 @@
   ></Dialog>
 </template>
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { contactosApi, useContactosDraft } from '@/composables/useContactos'
 import {
   errorKind,
@@ -49,8 +48,12 @@ const props = defineProps({
   modelValue: Boolean,
   source: { type: Object, required: true },
   tags: { type: Array, default: () => [] },
+  // A save Doco refused after the dialog closed: what was typed, from which version, and why.
+  refused: { type: Object, default: null },
 })
-const emit = defineEmits(['update:modelValue', 'saved'])
+// «Guardar etiquetas» hands the tags to the page and closes: the page shows
+// them at once and sends them (useTagTaps); a refusal opens this again.
+const emit = defineEmits(['update:modelValue', 'save'])
 const open = computed({
   get: () => props.modelValue,
   set: (v) => emit('update:modelValue', v),
@@ -63,7 +66,7 @@ const parse = (text) => [
       .filter(Boolean),
   ),
 ]
-const { draft, id, clear } = useContactosDraft(
+const { draft, clear } = useContactosDraft(
   `tags:${sourceRef(props.source).source}:${props.source.name}`,
   {
     text: props.tags.join(', '),
@@ -72,9 +75,16 @@ const { draft, id, clear } = useContactosDraft(
   },
 )
 const error = ref(null),
-  saving = ref(false),
   conflict = ref(null),
   latest = ref(null)
+if (props.refused) {
+  draft.value.text = props.refused.tags.join(', ')
+  draft.value.base = props.refused.base
+  error.value = props.refused.error
+}
+onMounted(() => {
+  if (props.refused && errorKind(props.refused.error) === 'conflict') compare()
+})
 const baseOf = (record) => ({
   modified: versionOf(record),
   tags: [...(record.tags || [])],
@@ -117,28 +127,15 @@ async function useLatest() {
     error.value = e
   }
 }
-async function save() {
+function save() {
   if (conflict.value) return
-  saving.value = true
-  error.value = null
-  try {
-    const payload = {
-      ...sourceRef(props.source),
-      modified: draft.value.base?.modified || props.source.modified,
-      tags: parse(draft.value.text),
-    }
-    const result = await contactosApi('save_tags', {
-      payload,
-      request_id: id(payload),
-    })
-    clear()
-    emit('saved', result)
-    open.value = false
-  } catch (e) {
-    error.value = e
-    if (errorKind(e) === 'conflict') await compare()
-  } finally {
-    saving.value = false
+  const base = draft.value.base || {
+    modified: props.source.modified,
+    tags: [...props.tags],
   }
+  const tags = parse(draft.value.text)
+  clear()
+  emit('save', { tags, base })
+  open.value = false
 }
 </script>

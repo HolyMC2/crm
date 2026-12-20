@@ -344,7 +344,7 @@
             Hay datos distintos entre los orígenes. Selecciona cada origen para
             revisar sus valores.
           </p>
-          <template v-if="(record.tags || []).length">
+          <template v-if="shownTags.length">
             <div class="c-section-heading">
               <h3>Etiquetas</h3>
               <Button
@@ -355,7 +355,7 @@
               />
             </div>
             <div class="c-tags">
-              <span v-for="tag in record.tags" :key="tag">{{ tag }}</span>
+              <span v-for="tag in shownTags" :key="tag">{{ tag }}</span>
             </div>
           </template>
           <Button
@@ -736,7 +736,7 @@
           <RecordActivity
             :doctype="SOURCE_TYPES[nativeRoute.source]"
             :name="record.name"
-            :activity="actividad"
+            :activity="actividadShown"
             :title="record.title || record.name"
             :files="false"
             noun="el contacto"
@@ -839,8 +839,9 @@
         v-if="tagsOpen"
         v-model="tagsOpen"
         :source="record"
-        :tags="record.tags || []"
-        @saved="reload"
+        :tags="shownTags"
+        :refused="tagsRefused"
+        @save="tagTaps.save"
       />
       <AddressEditor
         v-if="addressOpen"
@@ -950,7 +951,7 @@ import { initials } from '@/utils/display'
 import CapturarDocumentoButton from '@/components/captura/CapturarDocumentoButton.vue'
 import ContactosLayout from '@/components/contactos/ContactosLayout.vue'
 import RecordCopy from '@/components/shell/RecordCopy.vue'
-import { loadRecord } from '@/utils/recordPrefetch'
+import { loadRecord, recordWritten } from '@/utils/recordPrefetch'
 import IdentityEditor from '@/components/contactos/IdentityEditor.vue'
 import AddressEditor from '@/components/contactos/AddressEditor.vue'
 import FollowupEditor from '@/components/contactos/FollowupEditor.vue'
@@ -978,6 +979,7 @@ import {
   useContactosDraft,
   useFollowupTaps,
   useRequestIds,
+  useTagTaps,
 } from '@/composables/useContactos'
 import {
   contactoRoute,
@@ -1434,6 +1436,43 @@ watch(record, (value) => {
       .catch(() => {})
   })
 })
+// «Guardar etiquetas» answers at the tap: the chips here and in Actividad change
+// and the dialog closes; Doco's answer patches the record in place (no read
+// after it), and a refusal brings the chips back and opens the dialog again
+// with what was typed and why.
+const tagsRefused = ref(null)
+const tagTaps = useTagTaps({
+  target: () => record.value,
+  answered: tagsAnswered,
+  refused: tagsRefusedHere,
+})
+const shownTags = computed(
+  () => tagTaps.asked.value ?? record.value?.tags ?? [],
+)
+const actividadShown = computed(() =>
+  actividad.value && tagTaps.asked.value
+    ? { ...actividad.value, tags: tagTaps.asked.value }
+    : actividad.value,
+)
+watch(tagsOpen, (open) => {
+  if (!open) tagsRefused.value = null
+})
+function tagsAnswered(answer) {
+  const current = record.value
+  if (!current || !Array.isArray(answer?.tags) || answer.name !== current.name)
+    return
+  current.tags = answer.tags
+  if (answer.modified) current.modified = answer.modified
+  if (answer.versions)
+    current.versions = { ...current.versions, ...answer.versions }
+  if (actividad.value)
+    actividad.value = { ...actividad.value, tags: answer.tags }
+  recordWritten('Contacto', nativeRoute.value, current)
+}
+function tagsRefusedHere(refusal) {
+  tagsRefused.value = refusal
+  tagsOpen.value = true
+}
 /** A save from «Más datos» updates the record in place (no reload, same scroll). */
 function applySaved(result) {
   if (!result?.name || result.name !== record.value?.name) return reload()
@@ -1817,6 +1856,8 @@ watch(
     followupOpen.value = false
     relationOpen.value = false
     tagsOpen.value = false
+    tagsRefused.value = null
+    tagTaps.reset()
     roleOpen.value = false
     // Another record opened in place: its own page read (utils/recordPage).
     loadContactPage(nativeRoute.value)

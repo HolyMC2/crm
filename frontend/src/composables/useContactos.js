@@ -10,6 +10,7 @@ import {
 import { toast } from 'frappe-ui'
 import { loadContactPage, pageRead } from '@/utils/recordPage'
 import { useTapWrites } from '@/composables/useTapWrites'
+import { DIALOG } from '@/composables/dialogKeys'
 import { errorText } from '@/utils/errorText'
 import {
   callError,
@@ -530,4 +531,103 @@ export function useFollowupTaps({ key, settle = null, refused = null }) {
     reset,
     readFrom: () => writes.readFrom(),
   }
+}
+
+/** A refused tag save the page cannot open its dialog for: said in a toast, with «Abrir» when `open` can. */
+function toastTagsRefused(error, open = null) {
+  const { kind, title } = recovery(error)
+  toast.error('Las etiquetas no se guardaron', {
+    description:
+      errorText(error) || (kind === 'network' ? 'Sin conexión.' : title),
+    action: open ? { label: 'Abrir', onClick: open } : undefined,
+  })
+}
+/**
+ * «Guardar etiquetas» on a record: the chips show `asked` (the tags on their
+ * way) at the tap, and the write queues behind this record's others with the
+ * newer of the version its dialog started from and the one the last answer
+ * left, so a second save never meets the first as someone else's change. Each
+ * answer goes to `answered(answer)` (the page patches its record; no read
+ * follows). A refusal stops the writes queued after it and hands the page
+ * `refused({ error, tags, base })` with the last tags asked for; with another
+ * dialog up it is a toast with «Abrir», and once the page shows another record
+ * or has gone, a toast alone.
+ */
+export function useTagTaps({ target, answered, refused }) {
+  const writes = useTapWrites()
+  const asked = ref(null)
+  let turn = 0
+  // the version the last answer here left
+  let left = ''
+  // the first refusal of this run of taps, and the last tags asked for
+  let stopped = null
+  let latest = []
+  // another record on the page, or the page gone: answers and refusals stay away
+  let epoch = 0
+  let alive = !!getCurrentInstance()
+  if (alive)
+    onBeforeUnmount(() => {
+      alive = false
+    })
+  const here = (at) => at === epoch && alive
+
+  function save({ tags, base = {} }) {
+    const mine = ++turn
+    const at = epoch
+    const where = sourceRef(toValue(target))
+    const { id } = useRequestIds(`tags:${where.source}:${where.name}`)
+    asked.value = tags
+    latest = tags
+    return writes.run(
+      async () => {
+        try {
+          if (stopped && at === epoch) return null
+          const from = String(base.modified || '')
+          const payload = {
+            ...where,
+            modified: left > from ? left : from,
+            tags,
+          }
+          const answer = await contactosApi('save_tags', {
+            payload,
+            request_id: id(payload),
+          })
+          if (!here(at)) return answer
+          if (answer?.modified) left = String(answer.modified)
+          answered(answer)
+          if (mine === turn) asked.value = null
+          return answer
+        } catch (error) {
+          if (here(at)) stopped ??= { error, base }
+          else toastTagsRefused(error)
+          return null
+        } finally {
+          if (stopped && at === epoch && writes.queued <= 1) {
+            const refusal = { ...stopped, tags: latest }
+            stopped = null
+            asked.value = null
+            if (!alive) toastTagsRefused(refusal.error)
+            else if (globalThis.document?.querySelector(DIALOG))
+              toastTagsRefused(
+                refusal.error,
+                () => here(at) && refused(refusal),
+              )
+            else refused(refusal)
+          }
+        }
+      },
+      { settle: false },
+    )
+  }
+
+  /** Another record on the page: nothing asked for here, no version left; a refusal still waiting is said in a toast. */
+  function reset() {
+    epoch++
+    asked.value = null
+    left = ''
+    if (stopped) toastTagsRefused(stopped.error)
+    stopped = null
+  }
+
+  return { asked, save, reset }
 }
