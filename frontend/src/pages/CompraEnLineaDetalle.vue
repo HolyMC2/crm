@@ -32,7 +32,11 @@
         <template v-else>
           <section :aria-label="__('Purchase', null, 'EnLinea')">
             <div class="flex items-center gap-2">
-              <StatusChip :label="chip.label" :tone="chip.tone" />
+              <StatusChip
+                :label="settled ? chip.label : __('Saving…', null, 'EnLinea')"
+                :tone="settled ? chip.tone : 'neutral'"
+                data-en-linea-estado
+              />
               <span class="text-sm text-ink-gray-6">{{
                 reading.compra_mp
               }}</span>
@@ -386,15 +390,27 @@
             v-if="done"
             role="status"
             class="space-y-2 border-t border-outline-gray-1 pt-3"
+            data-en-linea-recibo
           >
-            <p class="whitespace-pre-line text-sm text-ink-gray-8">
+            <!-- applying: the card's lines as they go, until its receipt -->
+            <ul
+              v-if="stage === 'aplicando'"
+              class="space-y-1 text-sm text-ink-gray-8"
+            >
+              <li v-for="line in done.lines" :key="line.n">
+                {{ line.label }}
+              </li>
+            </ul>
+            <p v-else class="whitespace-pre-line text-sm text-ink-gray-8">
               {{ done.receipt }}
             </p>
+            <p v-if="undoProblem" role="alert" class="text-sm text-ink-red-7">
+              {{ undoProblem }}
+            </p>
             <button
-              v-if="done.action"
+              v-if="done.action && stage === 'aplicada'"
               type="button"
               :class="['press', BTN.text]"
-              :disabled="busy"
               data-en-linea-deshacer
               @click="undo"
             >
@@ -459,6 +475,7 @@
 import { computed, defineComponent, h, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { toast } from 'frappe-ui'
+import { useTapWrites } from '@/composables/useTapWrites'
 import {
   AppBar,
   BottomSheet,
@@ -477,7 +494,7 @@ import {
 } from '@/composables/useCompras'
 import {
   acceptableCount,
-  applyCard,
+  applyUntilAnswered,
   enLineaApi,
   formFrom,
   previewCard,
@@ -557,7 +574,10 @@ const title = computed(
 const chip = computed(() => stateChip(reading.value?.estado_compra))
 const toRegister = computed(
   () =>
-    reading.value?.estado_compra === 'por revisar' && !reading.value?.sin_leer,
+    reading.value?.estado_compra === 'por revisar' &&
+    !reading.value?.sin_leer &&
+    settled.value &&
+    stage.value !== 'aplicada',
 )
 const modes = computed(() => [
   { value: 'tienda', label: __('For the shop', null, 'EnLinea') },
@@ -567,17 +587,25 @@ const modes = computed(() => [
 
 // An answer for a purchase the page no longer shows paints nothing.
 let ticket = 0
-async function load() {
+// quiet: the read after a card applied or undone, over what is on screen
+async function load({ quiet = false } = {}) {
   const mine = ++ticket
-  guard.value = null
+  if (!quiet) guard.value = null
+  const from = writes.readFrom()
   try {
     const got = await enLineaApi('purchase', { name: route.params.name })
-    if (mine !== ticket) return
+    if (mine !== ticket || (quiet && !writes.isFresh(from))) return
     reading.value = got
+    settled.value = true
     Object.assign(form, formFrom(got))
     form.lineas.forEach((l) => (l.nuevo = !l.articulo))
   } catch (error) {
     if (mine !== ticket) return
+    // the read after a card did not come: the last read stands
+    if (quiet) {
+      settled.value = true
+      return
+    }
     const p = problemOf(error)
     guard.value = {
       title: __('Could not open the purchase', null, 'EnLinea'),
@@ -616,32 +644,64 @@ async function review(tool, args, verb) {
     busy.value = false
   }
 }
-async function apply() {
-  busy.value = true
-  try {
-    const result = await applyCard(sheet.tool, sheet.args, sheet.rid)
-    sheet.open = false
-    done.value = result
-    toast.success(__('Registered', null, 'EnLinea'))
-    await load()
-  } catch (error) {
-    sheet.problem = problemOf(error).detail
-  } finally {
-    busy.value = false
-  }
+// «Aplicar»: the sheet closes at the tap and the purchase shows the card's lines
+// «guardando» while the card is applied behind with its request id (a resend
+// after a lost answer answers the receipt it made). What the purchase became
+// (a bill, paid or not, an expense, set aside) shows only from the server: the
+// receipt, then one read of the purchase. A refusal opens the card again with
+// the reason. «Deshacer» goes the same way.
+const stage = ref('')
+// the purchase on screen is the server's since the last card: its chip says
+// «Guardando…» from the tap until the read after the card shows what it became
+const settled = ref(true)
+const undoProblem = ref('')
+const writes = useTapWrites({ settle: () => load({ quiet: true }) })
+function apply() {
+  const card = { ...sheet, lines: [...sheet.lines] }
+  const name = route.params.name
+  sheet.open = false
+  sheet.problem = ''
+  undoProblem.value = ''
+  stage.value = 'aplicando'
+  settled.value = false
+  done.value = { lines: card.lines.filter((l) => !l.error) }
+  writes.run(async () => {
+    try {
+      const result = await applyUntilAnswered(card.tool, card.args, card.rid)
+      if (route.params.name !== name) return
+      stage.value = 'aplicada'
+      done.value = result
+    } catch (error) {
+      if (route.params.name !== name) return
+      stage.value = ''
+      settled.value = true
+      done.value = null
+      Object.assign(sheet, card, {
+        open: true,
+        problem: problemOf(error).detail,
+      })
+    }
+  })
 }
-async function undo() {
-  busy.value = true
-  try {
-    const result = await undoAction(done.value.action)
-    toast.success(__('Undone', null, 'EnLinea'))
-    done.value = { receipt: result.receipt }
-    await load()
-  } catch (error) {
-    toast.error(problemOf(error).detail)
-  } finally {
-    busy.value = false
-  }
+function undo() {
+  const applied = done.value
+  const name = route.params.name
+  undoProblem.value = ''
+  stage.value = 'deshaciendo'
+  settled.value = false
+  writes.run(async () => {
+    try {
+      const result = await undoAction(applied.action)
+      if (route.params.name !== name) return
+      stage.value = ''
+      done.value = { receipt: result.receipt }
+    } catch (error) {
+      if (route.params.name !== name) return
+      stage.value = 'aplicada'
+      settled.value = true
+      undoProblem.value = problemOf(error).detail
+    }
+  })
 }
 
 // Another purchase opened on this page (a notice, the assistant) reads that
@@ -653,6 +713,9 @@ watch(
     if (was) {
       reading.value = null
       done.value = null
+      stage.value = ''
+      settled.value = true
+      undoProblem.value = ''
       sheet.open = false
     }
     load()

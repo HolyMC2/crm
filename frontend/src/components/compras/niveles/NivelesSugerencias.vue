@@ -11,7 +11,7 @@
       :title="__('Could not read the suggestions', null, 'Niveles')"
       :message="failed"
       :action="__('Retry', null, 'Compras')"
-      @action="load"
+      @action="load()"
     />
     <EmptyState
       v-else-if="loading"
@@ -52,7 +52,7 @@
         data-testid="niveles-sugerencias"
       >
         <li
-          v-for="row in data.rows"
+          v-for="row in rows"
           :key="suggestionKey(row)"
           class="flex items-start gap-3 px-3 py-2.5"
         >
@@ -73,7 +73,12 @@
               <span
                 class="flex-none rounded-full px-2 py-0.5 text-xs font-medium"
                 :class="CHANGE_CLASS[row.change] || CHANGE_CLASS.igual"
-                >{{ changeLabel(row.change) }}</span
+                :data-sugerencia-guardando="row.saving ? '' : undefined"
+                >{{
+                  row.saving
+                    ? __('Saving…', null, 'Niveles')
+                    : changeLabel(row.change)
+                }}</span
               >
             </span>
             <span class="block text-sm text-ink-gray-8">
@@ -110,6 +115,9 @@
           </span>
         </li>
       </ul>
+      <p v-if="refused" role="alert" class="mt-3 text-sm text-ink-red-7">
+        {{ refused }}
+      </p>
       <div
         v-if="data.owner && choices.length"
         class="mt-3 flex flex-wrap items-center justify-end gap-2"
@@ -128,7 +136,6 @@
           :label="__('Use {0}', [picked.length], 'Niveles')"
           class="min-h-11 sm:min-h-8"
           :disabled="!picked.length"
-          :loading="busy"
           data-testid="niveles-usar"
           @click="apply"
         />
@@ -146,10 +153,11 @@
   </section>
 </template>
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { Button, toast } from 'frappe-ui'
 import { EmptyState } from '@/components/ui'
 import { comprasApi, problemOf } from '@/composables/useCompras'
+import { useTapWrites } from '@/composables/useTapWrites'
 import {
   applyPayload,
   mixText,
@@ -172,15 +180,37 @@ const CHANGE_CLASS = {
   igual: 'bg-surface-gray-2 text-ink-gray-6',
 }
 
+// the suggestions read again once a run of «Usar» ends
+const SETTLE_MS = 1000
+
 const loading = ref(true)
 const failed = ref('')
-const busy = ref(false)
+const refused = ref('')
 const data = ref({ groups: [], rows: [], owner: false })
 const picked = ref([])
-const choices = computed(() => pickable(data.value.rows))
+// «Usar» shows at the tap: each used suggestion reads as the level it now is,
+// marked «guardando» while its write is on its way, until a read shows it.
+const used = reactive(new Set())
+const writes = useTapWrites({
+  settle: () => load({ quiet: true }),
+  settleMs: SETTLE_MS,
+})
+const rows = computed(() =>
+  data.value.rows.map((row) => {
+    const key = suggestionKey(row)
+    if (!used.has(key)) return row
+    return {
+      ...row,
+      change: 'igual',
+      current: { target_qty: row.target_qty, min_qty: row.min_qty },
+      saving: writes.pending.has(key),
+    }
+  }),
+)
+const choices = computed(() => pickable(rows.value))
 
 function canPick(row) {
-  return choices.value.includes(row)
+  return choices.value.some((r) => suggestionKey(r) === suggestionKey(row))
 }
 
 function changeLabel(change) {
@@ -204,20 +234,28 @@ function leadSource(g) {
   )
 }
 
-async function load() {
-  loading.value = true
-  failed.value = ''
+// quiet: the read after a run of «Usar», over what is on screen
+async function load({ quiet = false } = {}) {
+  if (!quiet) {
+    loading.value = true
+    failed.value = ''
+  }
+  const from = writes.readFrom()
   try {
     const out = await comprasApi(API + 'suggestions', {
       item_group: props.group || null,
     })
+    // a «Usar» tapped while it was read: the read after that run shows it
+    if (quiet && !writes.isFresh(from)) return
     data.value = { groups: [], rows: [], owner: false, ...out }
+    used.clear()
+    const keys = choices.value.map(suggestionKey)
     // what changes is ticked; the owner unticks what they keep as it is
-    picked.value = choices.value.map(suggestionKey)
+    picked.value = quiet ? picked.value.filter((k) => keys.includes(k)) : keys
   } catch (error) {
-    failed.value = problemOf(error).detail
+    if (!quiet) failed.value = problemOf(error).detail
   } finally {
-    loading.value = false
+    if (!quiet) loading.value = false
   }
 }
 
@@ -228,23 +266,39 @@ function toggleAll() {
       : choices.value.map(suggestionKey)
 }
 
-async function apply() {
-  if (!picked.value.length) return
-  busy.value = true
-  try {
-    const out = await comprasApi(API + 'suggestions_apply', {
-      rows: applyPayload(data.value.rows, new Set(picked.value)),
-    })
-    toast.success(__('{0} levels saved', [out.saved?.length || 0], 'Niveles'))
-    emit('saved', out)
-    await load()
-  } catch (error) {
-    toast.error(problemOf(error).detail)
-  } finally {
-    busy.value = false
+// «Usar»: the ticked suggestions read as their new levels at the tap and the
+// write goes behind the others; its answer carries every level for the page.
+// A refusal ticks them again, with the reason.
+function apply() {
+  const keys = picked.value.filter((k) =>
+    choices.value.some((r) => suggestionKey(r) === k),
+  )
+  if (!keys.length) return
+  const rows = applyPayload(data.value.rows, new Set(keys))
+  refused.value = ''
+  picked.value = picked.value.filter((k) => !keys.includes(k))
+  for (const k of keys) {
+    used.add(k)
+    writes.pending.add(k)
   }
+  writes.run(async () => {
+    try {
+      const out = await comprasApi(API + 'suggestions_apply', { rows })
+      toast.success(__('{0} levels saved', [out.saved?.length || 0], 'Niveles'))
+      emit('saved', out)
+    } catch (error) {
+      for (const k of keys) used.delete(k)
+      picked.value = [...new Set([...picked.value, ...keys])]
+      refused.value = problemOf(error).detail
+    } finally {
+      for (const k of keys) writes.pending.delete(k)
+    }
+  })
 }
 
-watch(() => props.group, load)
-onMounted(load)
+watch(
+  () => props.group,
+  () => load(),
+)
+onMounted(() => load())
 </script>

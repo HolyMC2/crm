@@ -1,8 +1,10 @@
 // The buying loop in the shell: the suggested levels the owner ticks and saves,
 // the floor's lines, the asks without stock and the bot's drafts the seller
 // confirms, the settings and budgets as the server takes them, the Compras ›
-// Hoy board (its tiles, «Armar pedido» opening the draft in Surtido), the chat's
-// «No lo tenía», and every string of these screens in es-MX.
+// Hoy board (its tiles, «Armar pedido» opening Surtido at the tap), the chat's
+// «No lo tenía», what answers at the tap (a level, «Usar», a lost sale's
+// decision, «Armar pedido») and what a refusal brings back, and every string of
+// these screens in es-MX.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
 import { readFileSync } from 'node:fs'
@@ -107,8 +109,18 @@ vi.mock('@/components/ui', async () => {
           `${p.label}: ${p.value} ${p.hint}`,
         ),
     },
+    Fab: { render: () => null },
+    Segmented: { render: () => null },
+    StatusChip: {
+      props: ['label'],
+      setup: (p) => () => h('span', { 'data-status': p.label }, p.label),
+    },
     chipClass: () => 'chip',
   }
+})
+vi.mock('@/components/assistant/assistantDoor', async () => {
+  const { ref } = await import('vue')
+  return { assistantOn: ref(false), loadAssistant: vi.fn() }
 })
 // loaded with defineAsyncComponent: the flag makes Vue take its default export
 vi.mock('@/components/compras/LostSaleSheet.vue', () => ({
@@ -147,10 +159,13 @@ import {
 } from '@/utils/comprasLoop'
 import NivelesSugerencias from '@/components/compras/niveles/NivelesSugerencias.vue'
 import NivelesPerdidas from '@/components/compras/niveles/NivelesPerdidas.vue'
+import NivelesPiso from '@/components/compras/niveles/NivelesPiso.vue'
 import InboxLostSales, {
   UNDO_MS,
 } from '@/components/doco/inbox/InboxLostSales.vue'
 import CompraHoy from '@/pages/CompraHoy.vue'
+import CompraNiveles from '@/pages/CompraNiveles.vue'
+import { builds } from '@/composables/useArmarPedido'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const ip12 = {
@@ -352,6 +367,7 @@ beforeEach(() => {
   state.api.mockReset()
   state.router.push.mockReset()
   state.toast.success.mockReset()
+  state.toast.error.mockReset()
   state.toast.dismiss.mockReset()
   state.boot.value = null
 })
@@ -387,6 +403,86 @@ describe('Niveles › Sugerencias', () => {
     await flush()
     const [[, args]] = calls('.suggestions_apply')
     expect(JSON.parse(args.rows).map((r) => r.model)).toEqual(['iPhone 12'])
+  })
+
+  describe('«Use» at the tap', () => {
+    const three = [
+      ip12,
+      { ...ip12, model: 'Moto G15', change: 'subir' },
+      { ...ip12, model: 'Redmi 13', change: 'bajar' },
+    ]
+    const sugerencias = () => ({
+      groups: [],
+      rows: three,
+      owner: true,
+    })
+    const boxes = () => [...root.querySelectorAll('input[type=checkbox]')]
+    const tick = async () => {
+      await vi.advanceTimersByTimeAsync(0)
+      await nextTick()
+    }
+    afterEach(() => vi.useRealTimers())
+
+    it('shows each used level at once and reads the list once after three taps', async () => {
+      const answers = []
+      state.api.mockImplementation((method) =>
+        method.endsWith('.suggestions')
+          ? Promise.resolve(sugerencias())
+          : new Promise((resolve) => answers.push(resolve)),
+      )
+      await mount(NivelesSugerencias)
+      vi.useFakeTimers()
+      const rowOf = (model) =>
+        [...root.querySelectorAll('li')].find((li) =>
+          li.textContent.includes(model),
+        )
+      const pick = (model, on) => {
+        const box = rowOf(model).querySelector('input[type=checkbox]')
+        box.checked = on
+        box.dispatchEvent(new Event('change'))
+      }
+      // each tick lets the checkbox's model catch up before the next one
+      pick('Moto G15', false)
+      await tick()
+      pick('Redmi 13', false)
+      await tick()
+      for (const model of ['iPhone 12', 'Moto G15', 'Redmi 13']) {
+        pick(model, true)
+        await tick()
+        button('Use 1').click()
+        await nextTick()
+        // the answer has not come: the row already reads as saved
+        expect(rowOf(model).querySelector('input[type=checkbox]')).toBeNull()
+        expect(rowOf(model).textContent).toContain('Saving…')
+      }
+      // one write at a time, behind each other
+      expect(calls('.suggestions_apply')).toHaveLength(1)
+      for (let i = 0; i < 3; i++) {
+        answers[i]({ saved: [{ name: `NS-${i}` }], rows: [] })
+        await tick()
+      }
+      expect(calls('.suggestions_apply')).toHaveLength(3)
+      expect(root.textContent).not.toContain('Saving…')
+      expect(calls('.suggestions')).toHaveLength(1)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(calls('.suggestions')).toHaveLength(2)
+    })
+
+    it('a refusal ticks them again and says why', async () => {
+      state.api.mockImplementation((method) =>
+        method.endsWith('.suggestions')
+          ? Promise.resolve(sugerencias())
+          : Promise.reject(new Error('Solo el dueño cambia los niveles.')),
+      )
+      await mount(NivelesSugerencias)
+      button('Use 3').click()
+      await flush()
+      expect(boxes().filter((b) => b.checked)).toHaveLength(3)
+      expect(root.querySelector('[role=alert]').textContent).toContain(
+        'Solo el dueño cambia los niveles.',
+      )
+      expect(root.textContent).not.toContain('Saving…')
+    })
   })
 
   it('tells a non-owner who uses them', async () => {
@@ -427,6 +523,191 @@ describe('Niveles › Perdidas', () => {
     button('Confirm').click()
     await flush()
     expect(calls('ventas_perdidas.confirm')[0][1]).toEqual({ name: 'VP-1' })
+  })
+})
+
+describe('Niveles › Perdidas at the tap', () => {
+  const lost = () => ({
+    rows: [
+      {
+        name: 'VP-1',
+        title: 'Fundas · iPhone 12 · Rosa · 2',
+        status: 'Borrador',
+        qty: 2,
+      },
+    ],
+    by_model: [],
+    days: 90,
+  })
+  const drafts = () => root.querySelector('[data-testid=perdidas-borradores]')
+
+  it('a confirmed draft leaves the drafts before its answer comes', async () => {
+    let answer
+    state.api.mockImplementation((method) =>
+      method.endsWith('.lost')
+        ? Promise.resolve(lost())
+        : new Promise((resolve) => (answer = resolve)),
+    )
+    await mount(NivelesPerdidas)
+    button('Confirm').click()
+    await nextTick()
+    expect(drafts()).toBeNull()
+    expect(root.textContent).toContain('Fundas · iPhone 12 · Rosa · 2')
+    answer({})
+    await flush()
+    expect(calls('ventas_perdidas.confirm')[0][1]).toEqual({ name: 'VP-1' })
+  })
+
+  it('a refused decision brings the draft back with the reason', async () => {
+    state.api.mockImplementation((method) =>
+      method.endsWith('.lost')
+        ? Promise.resolve(lost())
+        : Promise.reject(new Error('Esa venta perdida ya está confirmada.')),
+    )
+    await mount(NivelesPerdidas)
+    button('Discard').click()
+    await flush()
+    expect(drafts().textContent).toContain('Fundas · iPhone 12 · Rosa · 2')
+    expect(drafts().querySelector('[role=alert]').textContent).toBe(
+      'Esa venta perdida ya está confirmada.',
+    )
+  })
+})
+
+describe('Niveles › Piso at the tap', () => {
+  const floor = () => ({
+    surplus: [],
+    transfers: [
+      {
+        model: 'iPhone 12',
+        qty: 2,
+        source: 'Bodega',
+        target: 'Centro',
+        lines: [{ item: 'F12-N', qty: 2, colour: 'Negro' }],
+      },
+    ],
+    display: [],
+    counts: [],
+    exhibitions: [],
+    scanner: true,
+    owner: true,
+    surplus_days: 60,
+  })
+  const moves = () => root.querySelector('[data-testid=niveles-mover]')
+
+  it('a move reads «Creando…» at the tap, then «En Escáner»', async () => {
+    let answer
+    state.api.mockImplementation((method) =>
+      method.endsWith('.floor')
+        ? Promise.resolve(floor())
+        : new Promise((resolve) => (answer = resolve)),
+    )
+    await mount(NivelesPiso)
+    button('Create transfer').click()
+    await nextTick()
+    expect(moves().querySelector('[data-status]').textContent).toBe('Creating…')
+    expect(button('Create transfer')).toBeUndefined()
+    answer({ task: 'TASK-1' })
+    await flush()
+    expect(moves().querySelector('[data-status]').textContent).toBe(
+      'In Escáner',
+    )
+    expect(calls('.floor')).toHaveLength(1)
+  })
+
+  it('a refused move brings its button back with the reason', async () => {
+    let refuse
+    state.api.mockImplementation((method) =>
+      method.endsWith('.floor')
+        ? Promise.resolve(floor())
+        : new Promise((_, reject) => (refuse = reject)),
+    )
+    await mount(NivelesPiso)
+    button('Create transfer').click()
+    await nextTick()
+    expect(button('Create transfer')).toBeUndefined()
+    refuse(new Error('Escáner no tiene la tienda Bodega.'))
+    await flush()
+    expect(button('Create transfer')).toBeTruthy()
+    expect(moves().querySelector('[role=alert]').textContent).toBe(
+      'Escáner no tiene la tienda Bodega.',
+    )
+  })
+})
+
+describe('Niveles › a level saved at the tap', () => {
+  const level = {
+    level: 'NS-1',
+    model: 'iPhone 12',
+    level_model: 'iPhone 12',
+    item_group: 'Fundas',
+    have: 3,
+    on: 3,
+    incoming: 0,
+    target: 10,
+    min: 5,
+    need: 7,
+    mix: [],
+    tones: [],
+  }
+  const levels = (row = level) => ({
+    rows: [row],
+    erp: [],
+    tones: ['Oscuros', 'Vivos'],
+    colours: [],
+    groups: ['Fundas'],
+    can_edit: true,
+    owner: true,
+  })
+  const sheet = () => root.querySelector('[data-sheet]')
+  async function save() {
+    root.querySelector('[data-testid=niveles-list] button').click()
+    await nextTick()
+    sheet().querySelector('form').dispatchEvent(new Event('submit'))
+    await nextTick()
+  }
+
+  beforeEach(() => {
+    state.route.query = {}
+  })
+
+  it('the sheet closes and the level says it is saving until its answer', async () => {
+    let answer
+    state.api.mockImplementation((method) => {
+      if (method.endsWith('.levels')) return Promise.resolve(levels())
+      if (method.endsWith('.level_save'))
+        return new Promise((resolve) => (answer = resolve))
+      return Promise.resolve([])
+    })
+    await mount(CompraNiveles)
+    await save()
+    expect(sheet()).toBeNull()
+    expect(root.querySelector('[data-nivel-guardando]')).not.toBeNull()
+    answer({ name: 'NS-1', ...levels({ ...level, target: 12, need: 9 }) })
+    await flush()
+    expect(root.querySelector('[data-nivel-guardando]')).toBeNull()
+    expect(root.textContent).toContain('3 of 12')
+    expect(calls('.levels')).toHaveLength(1)
+  })
+
+  it('a refused level opens its sheet again with the reason', async () => {
+    let refuse
+    state.api.mockImplementation((method) => {
+      if (method.endsWith('.levels')) return Promise.resolve(levels())
+      if (method.endsWith('.level_save'))
+        return new Promise((_, reject) => (refuse = reject))
+      return Promise.resolve([])
+    })
+    await mount(CompraNiveles)
+    await save()
+    expect(sheet()).toBeNull()
+    refuse(new Error('Solo el dueño guarda niveles.'))
+    await flush()
+    expect(sheet().dataset.sheet).toBe('Change level')
+    expect(sheet().querySelector('[role=alert]').textContent).toContain(
+      'Solo el dueño guarda niveles.',
+    )
+    expect(root.querySelector('[data-nivel-guardando]')).toBeNull()
   })
 })
 
@@ -624,20 +905,45 @@ describe('Compras › Hoy', () => {
     ).toMatch(/250.* of .*1,000/)
   })
 
-  it('«Build the order» opens the draft in Surtido', async () => {
-    state.api.mockImplementation(async (method) =>
+  it('«Build the order» opens Surtido at the tap while the draft is built', async () => {
+    builds.clear()
+    let answer
+    state.api.mockImplementation((method) =>
       method.endsWith('.board')
-        ? board
-        : { pedido: 'PED-0001', total: 450, budget: 450, notes: [] },
+        ? Promise.resolve(board)
+        : new Promise((resolve) => (answer = resolve)),
+    )
+    await mount(CompraHoy)
+    button('Build the order').click()
+    expect(state.router.push).toHaveBeenCalledWith({
+      name: 'CompraSurtido',
+      query: { armando: 'Accesorios' },
+    })
+    expect(calls('.build_order')[0][1]).toEqual({ supplier: 'Accesorios' })
+    expect(builds.get('Accesorios').state).toBe('building')
+    answer({ pedido: 'PED-0001', total: 450, budget: 450, notes: [] })
+    await flush()
+    // nobody had Surtido open on it: the toast says the draft is made
+    expect(builds.has('Accesorios')).toBe(false)
+    expect(state.toast.success.mock.calls[0][0]).toMatch(/^Draft order ready/)
+  })
+
+  it('a refused order comes back on its supplier’s row', async () => {
+    builds.clear()
+    state.api.mockImplementation((method) =>
+      method.endsWith('.board')
+        ? Promise.resolve(board)
+        : Promise.reject(new Error('El plan no tiene líneas.')),
     )
     await mount(CompraHoy)
     button('Build the order').click()
     await flush()
-    expect(calls('.build_order')[0][1]).toEqual({ supplier: 'Accesorios' })
-    expect(state.router.push).toHaveBeenCalledWith({
-      name: 'CompraSurtido',
-      query: { pedido: 'PED-0001' },
-    })
+    const row = root.querySelector('[data-hoy-proveedor="Accesorios"]')
+    expect(row.querySelector('[role=alert]').textContent).toBe(
+      'El plan no tiene líneas.',
+    )
+    // Hoy says it on the row: no toast on top
+    expect(state.toast.error).not.toHaveBeenCalled()
   })
 })
 

@@ -107,7 +107,7 @@
         <NivelesSugerencias
           v-if="section === 'sugerencias'"
           :group="group"
-          @saved="load"
+          @saved="levelsSaved"
         />
         <NivelesPiso
           v-else-if="section === 'piso'"
@@ -145,11 +145,11 @@
             :aria-label="__('Stock levels', null, 'Niveles')"
             data-testid="niveles-list"
           >
-            <li v-for="row in shown" :key="row.level + row.model">
+            <li v-for="row in shown" :key="row.key || row.level + row.model">
               <button
                 type="button"
                 class="press flex min-h-14 w-full flex-col gap-1.5 px-3 py-2.5 text-left [@media(hover:hover)]:hover:bg-surface-gray-1 disabled:cursor-default"
-                :disabled="!data.can_edit"
+                :disabled="!data.can_edit || !row.level"
                 :aria-label="rowLabel(row)"
                 @click="openLevel(row)"
               >
@@ -158,7 +158,7 @@
                     row.model
                   }}</span>
                   <span class="num flex-none text-base tabular-nums">{{
-                    __('{0} of {1}', [row.have, row.target], 'Niveles')
+                    __('{0} of {1}', [row.have ?? '–', row.target], 'Niveles')
                   }}</span>
                 </span>
                 <span
@@ -180,15 +180,22 @@
                   <span v-if="row.incoming">{{
                     __('{0} coming', [row.incoming], 'Niveles')
                   }}</span>
-                  <span v-if="row.need" class="font-medium text-ink-gray-8">{{
-                    buyText(row)
-                      ? __(
-                          '{0} short: {1}',
-                          [row.need, buyText(row)],
-                          'Niveles',
-                        )
-                      : __('{0} short', [row.need], 'Niveles')
+                  <span v-if="row.saving" data-nivel-guardando>{{
+                    __('Saving…', null, 'Niveles')
                   }}</span>
+                  <span
+                    v-else-if="row.need"
+                    class="font-medium text-ink-gray-8"
+                    >{{
+                      buyText(row)
+                        ? __(
+                            '{0} short: {1}',
+                            [row.need, buyText(row)],
+                            'Niveles',
+                          )
+                        : __('{0} short', [row.need], 'Niveles')
+                    }}</span
+                  >
                   <span v-else>{{ restText(row) }}</span>
                 </span>
               </button>
@@ -428,7 +435,6 @@
             :label="__('Save level', null, 'Niveles')"
             class="min-h-11 sm:min-h-8"
             :disabled="!canSave"
-            :loading="busy === 'save'"
           />
         </div>
         <p v-if="!canSave && !busy" class="text-right text-xs text-ink-gray-5">
@@ -510,6 +516,7 @@ import {
   loadAssistant,
 } from '@/components/assistant/assistantDoor'
 import { comprasApi, problemOf } from '@/composables/useCompras'
+import { useTapWrites } from '@/composables/useTapWrites'
 import {
   adoptedLevel,
   buyText,
@@ -565,7 +572,18 @@ const data = ref({
 })
 const filter = ref('todos')
 
-const shown = computed(() => visibleLevels(data.value.rows, filter.value))
+// A saved level shows at the tap, marked «guardando», until level_save answers
+// with every level (key: the level's name, or a new one's own key).
+const saving = reactive(new Map())
+const rows = computed(() => {
+  let out = data.value.rows
+  for (const [key, { level, patch, row }] of saving)
+    out = level
+      ? out.map((r) => (r.level === level ? { ...r, ...patch } : r))
+      : [{ ...row, ...patch, key, level: '', have: null }, ...out]
+  return out
+})
+const shown = computed(() => visibleLevels(rows.value, filter.value))
 const erpShown = computed(() => visibleErp(data.value.erp, filter.value))
 const filters = computed(() => [
   {
@@ -646,7 +664,7 @@ function rowLabel(row) {
   const state = row.need
     ? __('{0} short', [row.need], 'Niveles')
     : restText(row)
-  return `${row.model}: ${__('{0} of {1}', [row.have, row.target], 'Niveles')}, ${state}`
+  return `${row.model}: ${__('{0} of {1}', [row.have ?? '–', row.target], 'Niveles')}, ${state}`
 }
 
 async function load() {
@@ -660,6 +678,11 @@ async function load() {
     ...out,
   }
   return out
+}
+
+/** «Usar» answered with every level: the page takes them as they are. */
+function levelsSaved(out) {
+  if (out?.rows) data.value = { ...data.value, ...out }
 }
 
 async function start() {
@@ -761,20 +784,58 @@ function suggestModels(text) {
   }, 250)
 }
 
-async function saveLevel() {
+// «Guardar nivel»: the sheet closes and the level shows at the tap; level_save
+// answers with every level, so nothing is read after it. A refusal reopens the
+// sheet with what was typed and the reason.
+const writes = useTapWrites()
+let saves = 0
+function saveLevel() {
   if (!canSave.value) return
-  busy.value = 'save'
+  const typed = { ...form, mix: form.mix.map((r) => ({ ...r })) }
+  const payload = levelPayload(typed)
+  const key = `${typed.name || 'nuevo'}:${++saves}`
+  saving.set(key, {
+    level: typed.name,
+    patch: {
+      target: payload.target_qty,
+      min: payload.min_qty || payload.target_qty,
+      mix: typed.mix,
+      saving: true,
+    },
+    row: {
+      item_group: typed.item_group,
+      model: typed.model || typed.item_group,
+      every: !typed.model,
+    },
+  })
   sheetProblem.value = ''
-  try {
-    const out = await call('level_save', levelPayload(form))
-    data.value = { ...data.value, ...out }
-    sheetOpen.value = false
-    toast.success(__('Level saved', null, 'Niveles'))
-  } catch (error) {
-    sheetProblem.value = problemOf(error).detail
-  } finally {
-    busy.value = ''
+  sheetOpen.value = false
+  writes.run(
+    async () => {
+      try {
+        const out = await call('level_save', payload)
+        saving.delete(key)
+        data.value = { ...data.value, ...out }
+        toast.success(__('Level saved', null, 'Niveles'))
+      } catch (error) {
+        saving.delete(key)
+        reopenLevel(typed, problemOf(error).detail)
+      }
+    },
+    { settle: false },
+  )
+}
+
+/** A refused save: its sheet again, as typed, with the reason. */
+function reopenLevel(typed, reason) {
+  if (sheetOpen.value) {
+    toast.error(reason)
+    return
   }
+  Object.assign(form, typed)
+  sheetProblem.value = reason
+  confirmDelete.value = false
+  sheetOpen.value = true
 }
 
 async function removeLevel() {

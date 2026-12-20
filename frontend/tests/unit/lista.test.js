@@ -1744,6 +1744,145 @@ describe('listaPagina', () => {
     await vi.waitFor(() => expect(options()).toEqual(['Global', 'Latin']))
   })
 
+  describe('a typed line at the tap', () => {
+    const form = () => document.querySelector('#lista-forma')
+    async function addLine(model) {
+      answers.workbench = () => ({ ...bench('CAT-A'), owner: true })
+      await mount('/compras/lista/CAT-A')
+      const bolt = () =>
+        root.querySelector('[data-testid="documentos-acciones"]')
+      await vi.waitFor(() => expect(bolt()).not.toBeNull())
+      bolt().click()
+      await vi.waitFor(() =>
+        expect(document.querySelector('[data-accion="add"]')).not.toBeNull(),
+      )
+      document.querySelector('[data-accion="add"]').click()
+      await vi.waitFor(() => expect(form()).not.toBeNull())
+      const type = (input, value) => {
+        input.value = value
+        input.dispatchEvent(new Event('input'))
+      }
+      type(form().querySelectorAll('input')[1], model)
+      type(form().querySelector('input[aria-label="Price"]'), '150')
+      await nextTick()
+      // the sheet's «Agregar la línea» submits this form
+      form().dispatchEvent(new Event('submit', { cancelable: true }))
+      await nextTick()
+    }
+
+    it('closes the sheet and shows the line before its answer', async () => {
+      let answer
+      answers.add_line_manual = () =>
+        new Promise((resolve) => (answer = resolve))
+      await addLine('G99')
+      await vi.waitFor(() => expect(form()).toBeNull())
+      // the whole list counts the typed line at once
+      expect(root.textContent).toContain('Whole list2')
+      answer({
+        line: {
+          ...LINE,
+          name: 'L-NEW',
+          model: 'G99',
+          price: 150,
+          candidates: [],
+          tags: [],
+        },
+        rows: {},
+      })
+      await settle()
+      expect(sent.filter(([name]) => name === 'add_line_manual')).toHaveLength(
+        1,
+      )
+      // its sheet opens on the saved line, for its quantity
+      await vi.waitFor(() => expect(document.body.textContent).toContain('G99'))
+    })
+
+    it('a refused line opens its sheet again as typed, with the reason', async () => {
+      let refuse
+      answers.add_line_manual = () =>
+        new Promise((_, reject) => (refuse = reject))
+      await addLine('G99')
+      await vi.waitFor(() => expect(form()).toBeNull())
+      refuse(new Error('That page belongs to another list; reload the page.'))
+      await vi.waitFor(() => expect(form()).not.toBeNull())
+      expect(form().querySelectorAll('input')[1].value).toBe('G99')
+      expect(form().querySelector('[role=alert]').textContent).toContain(
+        'That page belongs to another list; reload the page.',
+      )
+      expect(root.textContent).toContain('Whole list1')
+    })
+  })
+
+  describe('«Marcar como enviado» at the tap', () => {
+    const order = () =>
+      document.querySelector('[data-ui-sheet] [aria-label="Order rows"]')
+    const strip = () => root.querySelector('[data-lista-estado]')
+    let mark
+    beforeEach(() => {
+      answers.workbench = () => ({
+        ...bench('CAT-A'),
+        owner: true,
+        pedido: { pedido: 'PED-1', status: 'Borrador', total: 200 },
+      })
+      answers.available_send_modes = () => [
+        { mode: 'wa_me', label: 'WhatsApp', enabled: true },
+      ]
+      answers.render_text = () => 'Pedido'
+      answers.send = () => ({ text: 'Pedido', url: 'https://wa.me/1' })
+      answers.estado = () => ({ pedido: null, rows: {}, totals: {} })
+    })
+    async function markSent() {
+      await mount('/compras/lista/CAT-A')
+      const send = () =>
+        [...root.querySelectorAll('button')].find((b) =>
+          ['Send the order', 'See the order'].includes(b.textContent.trim()),
+        )
+      await vi.waitFor(() => expect(send()).toBeTruthy())
+      send().click()
+      const way = () =>
+        [...document.querySelectorAll('button')].find(
+          (b) => b.textContent.trim() === 'WhatsApp',
+        )
+      await vi.waitFor(() => expect(way()).toBeTruthy())
+      way().click()
+      const marked = () =>
+        [...document.querySelectorAll('button')].find(
+          (b) => b.textContent.trim() === 'Mark as sent' && !b.disabled,
+        )
+      await vi.waitFor(() => expect(marked()).toBeTruthy())
+      marked().click()
+      await nextTick()
+    }
+
+    it('closes the sheet and says the order went, reading only the order part', async () => {
+      answers.mark_sent = () => new Promise((resolve) => (mark = resolve))
+      await markSent()
+      await vi.waitFor(() => expect(order()).toBeNull())
+      expect(strip().textContent).toContain('Marking the order as sent…')
+      mark({ pedido: 'PED-1', status: 'Enviado' })
+      await vi.waitFor(() =>
+        expect(strip().textContent).toContain('Order to Gamma sent'),
+      )
+      expect(sent.filter(([name]) => name === 'mark_sent')).toEqual([
+        ['mark_sent', { pedido: 'PED-1', mode: 'wa_me' }],
+      ])
+      expect(sent.filter(([name]) => name === 'estado')).toHaveLength(1)
+      expect(sent.filter(([name]) => name === 'workbench')).toHaveLength(1)
+    })
+
+    it('a refusal opens the order again with the reason', async () => {
+      answers.mark_sent = () => new Promise((_, reject) => (mark = reject))
+      await markSent()
+      await vi.waitFor(() => expect(order()).toBeNull())
+      mark(new Error('Falta el proveedor del pedido.'))
+      await vi.waitFor(() => expect(order()).not.toBeNull())
+      expect(document.body.textContent).toContain(
+        'Falta el proveedor del pedido.',
+      )
+      expect(strip()?.textContent || '').not.toContain('sent')
+    })
+  })
+
   it('never paints a late read of the list it left', async () => {
     let answerA
     answers.workbench = ({ catalogo }) =>

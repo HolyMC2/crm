@@ -150,6 +150,7 @@
               v-for="s in board.suppliers"
               :key="s.supplier"
               class="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center"
+              :data-hoy-proveedor="s.supplier"
             >
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-base font-medium">{{
@@ -162,13 +163,18 @@
                     'ComprasHoy',
                   )
                 }}</span>
+                <span
+                  v-if="refusalFor(s.supplier)"
+                  role="alert"
+                  class="mt-1 block text-sm text-ink-red-7"
+                  >{{ refusalFor(s.supplier).detail }}</span
+                >
               </span>
               <Button
                 v-if="board.owner"
                 :label="__('Build the order', null, 'ComprasHoy')"
                 class="min-h-11 flex-none sm:min-h-8"
-                :loading="busy === 'order:' + s.supplier"
-                :disabled="!!busy"
+                :loading="builds.get(s.supplier)?.state === 'building'"
                 @click="buildOrder(s.supplier)"
               />
             </li>
@@ -606,7 +612,7 @@
   </div>
 </template>
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { Button, toast } from 'frappe-ui'
 import {
@@ -621,6 +627,14 @@ import { shellBoot } from '@/composables/muelleShell'
 import { comprasApi, money, problemOf } from '@/composables/useCompras'
 import { can } from '@/vendor/muelle-shell/contracts'
 import { formatDate } from '@/utils/display'
+import { whenIdle } from '@/utils/idleWarm'
+import { scrollWithin } from '@/utils/scrollWithin'
+import {
+  builds,
+  hoyShowing,
+  refusalFor,
+  startBuild,
+} from '@/composables/useArmarPedido'
 import {
   boardAlerts,
   budgetUse,
@@ -644,7 +658,23 @@ async function load() {
     board.value = await comprasApi(API + 'board')
   } catch (error) {
     guard.value = problemOf(error).detail
+    return
   }
+  showRefusal()
+}
+
+// Back from Surtido after a refused «Armar pedido»: the board opens on that
+// supplier's row, which says why.
+async function showRefusal() {
+  const refused = (board.value?.suppliers || []).find((s) =>
+    refusalFor(s.supplier),
+  )
+  if (!refused) return
+  await nextTick()
+  const row = document.querySelector(
+    `[data-hoy-proveedor="${CSS.escape(refused.supplier)}"]`,
+  )
+  if (row) scrollWithin(row, { block: 'center', behavior: 'instant' })
 }
 
 const tiles = computed(() =>
@@ -755,21 +785,19 @@ function tonesMeta(g) {
     .join(' · ')
 }
 
-async function buildOrder(supplier) {
-  busy.value = `order:${supplier}`
-  try {
-    const out = await comprasApi(API + 'build_order', { supplier })
-    for (const note of out.notes || []) toast.info(note)
-    toast.success(
-      __('Draft order ready: {0}', [money(out.total)], 'ComprasHoy'),
-    )
-    router.push({ name: 'CompraSurtido', query: { pedido: out.pedido } })
-  } catch (error) {
-    toast.error(problemOf(error).detail)
-  } finally {
-    busy.value = ''
-  }
+// Surtido opens at the tap, «armando», while build_order makes the draft behind;
+// a refusal comes back to the supplier's row here.
+function buildOrder(supplier) {
+  startBuild(supplier)
+  router.push({ name: 'CompraSurtido', query: { armando: supplier } })
 }
+// the page «Armar pedido» opens is loaded while the owner reads the board
+watch(
+  () => Boolean(board.value?.owner && board.value?.suppliers?.length),
+  (building) => {
+    if (building) whenIdle(() => import('@/pages/CompraSurtido.vue'))
+  },
+)
 
 // Gastos › Presupuesto owns the plan; this board only reads it.
 const budgetOn = computed(() => can(shellBoot.value, 'gastos', 'presupuesto'))
@@ -828,5 +856,9 @@ function onBack(event) {
   router.push({ name: 'Compras' })
 }
 
-onMounted(load)
+onMounted(() => {
+  hoyShowing(true)
+  load()
+})
+onBeforeUnmount(() => hoyShowing(false))
 </script>

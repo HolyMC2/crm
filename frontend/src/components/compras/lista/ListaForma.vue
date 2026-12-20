@@ -209,6 +209,8 @@ const props = defineProps({
   brands: { type: Array, default: () => [] },
   /** The versions this list's own lines use, for the field's suggestions. */
   versions: { type: Array, default: () => [] },
+  /** A refused save's fields, as typed: the sheet opens on them again. */
+  draft: { type: Object, default: null },
   busy: { type: Boolean, default: false },
   problem: { type: String, default: '' },
 })
@@ -222,8 +224,11 @@ const form = reactive(formOf(null))
 const tagsText = ref('')
 
 function reset() {
-  Object.assign(form, formOf(props.line))
-  tagsText.value = (props.line?.tags || []).join(', ')
+  const typed = props.draft || {}
+  Object.assign(form, formOf(props.line), typed, {
+    tiers: typed.tiers ? formOf(typed).tiers : formOf(props.line).tiers,
+  })
+  tagsText.value = (typed.tags || props.line?.tags || []).join(', ')
 }
 watch(
   () => [props.open, props.line?.name],

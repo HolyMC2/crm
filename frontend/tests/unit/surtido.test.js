@@ -33,6 +33,7 @@ import {
 import { createApp, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import CompraSurtido from '@/pages/CompraSurtido.vue'
+import { builds } from '@/composables/useArmarPedido'
 import { loadAssistant } from '@/components/assistant/assistantDoor'
 import { saveCart, savedCart } from '@/utils/surtidoShop'
 import { useStubs } from './helpers/mockSwitch.js'
@@ -608,7 +609,7 @@ describe('surtidoInicio', () => {
 describe('surtidoPage', () => {
   beforeAll(() => useStubs('surtidoPage'))
 
-  let app, root
+  let app, root, router
 
   const settle = async () => {
     for (let i = 0; i < 5; i++) {
@@ -618,12 +619,17 @@ describe('surtidoPage', () => {
   }
 
   async function mount(query = '') {
-    const router = createRouter({
+    router = createRouter({
       history: createMemoryHistory(),
       routes: [
         {
           path: '/compras',
           name: 'Compras',
+          component: { render: () => null },
+        },
+        {
+          path: '/compras/hoy',
+          name: 'CompraHoy',
           component: { render: () => null },
         },
         {
@@ -657,6 +663,45 @@ describe('surtidoPage', () => {
     app?.unmount()
     root?.remove()
     state2.calls.length = 0
+  })
+
+  describe('«Armar pedido» from Hoy', () => {
+    function building(supplier) {
+      const entry = { supplier, state: 'building', shown: false }
+      entry.promise = new Promise((resolve, reject) =>
+        Object.assign(entry, { resolve, reject }),
+      )
+      entry.promise.catch(() => {})
+      builds.set(supplier, entry)
+      return entry
+    }
+    afterEach(() => builds.clear())
+
+    it('opens at the tap saying it builds the order, then shows the draft', async () => {
+      window.__ = (text) => text
+      const entry = building('Perfeccel')
+      await mount('?armando=Perfeccel')
+      expect(
+        root.querySelector('[data-surtido-armando]').textContent,
+      ).toContain('Building the order for Perfeccel…')
+      expect(entry.shown).toBe(true)
+      entry.resolve({ pedido: 'PED-0009', total: 450, notes: [] })
+      await settle()
+      expect(
+        state2.calls.find(([method]) => method.endsWith('.pedido_state'))[1],
+      ).toEqual({ name: 'PED-0009' })
+      expect(root.querySelector('[data-surtido-armando]')).toBeNull()
+    })
+
+    it('a refused build goes back to Hoy, which says why', async () => {
+      window.__ = (text) => text
+      const entry = building('Perfeccel')
+      await mount('?armando=Perfeccel')
+      entry.reject(new Error('El plan no tiene líneas.'))
+      await settle()
+      expect(router.currentRoute.value.name).toBe('CompraHoy')
+      expect(root.querySelector('[data-surtido-armando]')).toBeNull()
+    })
   })
 
   describe('Surtido page', () => {

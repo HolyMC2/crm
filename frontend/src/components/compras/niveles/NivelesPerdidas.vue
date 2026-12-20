@@ -11,7 +11,7 @@
       :title="__('Could not read the lost sales', null, 'Niveles')"
       :message="failed"
       :action="__('Retry', null, 'Compras')"
-      @action="load"
+      @action="load()"
     />
     <EmptyState
       v-else-if="loading"
@@ -98,19 +98,23 @@
                 <span class="block text-xs text-ink-gray-6">{{
                   rowMeta(row)
                 }}</span>
+                <span
+                  v-if="refusals[row.name]"
+                  role="alert"
+                  class="mt-1 block text-sm text-ink-red-7"
+                  >{{ refusals[row.name] }}</span
+                >
               </span>
               <span class="flex flex-none gap-2">
                 <Button
                   :label="__('Discard', null, 'Niveles')"
                   class="min-h-11 sm:min-h-8"
-                  :loading="busy === row.name + ':discard'"
                   @click="decide(row, 'discard')"
                 />
                 <Button
                   variant="solid"
                   :label="__('Confirm', null, 'Niveles')"
                   class="min-h-11 sm:min-h-8"
-                  :loading="busy === row.name + ':confirm'"
                   @click="decide(row, 'confirm')"
                 />
               </span>
@@ -141,14 +145,22 @@
       </template>
     </template>
 
-    <LostSaleSheet v-model:open="sheetOpen" @recorded="load" />
+    <LostSaleSheet v-model:open="sheetOpen" @recorded="load()" />
   </section>
 </template>
 <script setup>
-import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onMounted,
+  reactive,
+  ref,
+  watch,
+} from 'vue'
 import { Button, toast } from 'frappe-ui'
 import { EmptyState } from '@/components/ui'
 import { comprasApi, problemOf } from '@/composables/useCompras'
+import { useTapWrites } from '@/composables/useTapWrites'
 import { formatDate } from '@/utils/display'
 import { splitDrafts, tonesText } from '@/utils/comprasLoop'
 import LucidePackageX from '~icons/lucide/package-x'
@@ -163,12 +175,32 @@ const props = defineProps({
 
 const API = 'doco.workspaces.niveles.'
 const LATEST = 30
+// the asks read again once a run of decisions ends
+const SETTLE_MS = 1000
+const CONFIRMED = 'Confirmada'
 const loading = ref(true)
 const failed = ref('')
-const busy = ref('')
 const sheetOpen = ref(false)
 const data = ref({ rows: [], by_model: [], days: 90 })
-const split = computed(() => splitDrafts(data.value.rows))
+// A decision shows at the tap: a confirmed draft joins the latest asks, a
+// discarded one leaves; one read follows a run of them.
+const decided = reactive(new Map())
+const refusals = reactive({})
+const writes = useTapWrites({
+  settle: () => load({ quiet: true }),
+  settleMs: SETTLE_MS,
+})
+const split = computed(() =>
+  splitDrafts(
+    data.value.rows
+      .filter((row) => decided.get(row.name) !== 'discard')
+      .map((row) =>
+        decided.get(row.name) === 'confirm'
+          ? { ...row, status: CONFIRMED }
+          : row,
+      ),
+  ),
+)
 
 function rowMeta(row) {
   return [row.channel, row.warehouse, formatDate(row.asked_on)]
@@ -176,40 +208,52 @@ function rowMeta(row) {
     .join(' · ')
 }
 
-async function load() {
-  loading.value = true
-  failed.value = ''
+// quiet: the read after a run of decisions, over what is on screen
+async function load({ quiet = false } = {}) {
+  if (!quiet) {
+    loading.value = true
+    failed.value = ''
+  }
+  const from = writes.readFrom()
   try {
     const out = await comprasApi(API + 'lost', {
       item_group: props.group || null,
     })
+    // a decision tapped while it was read: the read after that run shows it
+    if (quiet && !writes.isFresh(from)) return
     data.value = { rows: [], by_model: [], days: 90, ...out }
+    decided.clear()
   } catch (error) {
-    failed.value = problemOf(error).detail
+    if (!quiet) failed.value = problemOf(error).detail
   } finally {
-    loading.value = false
+    if (!quiet) loading.value = false
   }
 }
 
-async function decide(row, action) {
-  busy.value = `${row.name}:${action}`
-  try {
-    await comprasApi(`doco.workspaces.ventas_perdidas.${action}`, {
-      name: row.name,
-    })
-    toast.success(
-      action === 'confirm'
-        ? __('Confirmed: it counts as demand', null, 'Niveles')
-        : __('Discarded', null, 'Niveles'),
-    )
-    await load()
-  } catch (error) {
-    toast.error(problemOf(error).detail)
-  } finally {
-    busy.value = ''
-  }
+function decide(row, action) {
+  delete refusals[row.name]
+  decided.set(row.name, action)
+  writes.run(async () => {
+    try {
+      await comprasApi(`doco.workspaces.ventas_perdidas.${action}`, {
+        name: row.name,
+      })
+      toast.success(
+        action === 'confirm'
+          ? __('Confirmed: it counts as demand', null, 'Niveles')
+          : __('Discarded', null, 'Niveles'),
+      )
+    } catch (error) {
+      // refused: the draft is back where it was, saying why
+      decided.delete(row.name)
+      refusals[row.name] = problemOf(error).detail
+    }
+  })
 }
 
-watch(() => props.group, load)
-onMounted(load)
+watch(
+  () => props.group,
+  () => load(),
+)
+onMounted(() => load())
 </script>

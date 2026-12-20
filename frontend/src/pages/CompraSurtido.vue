@@ -55,7 +55,11 @@
         v-else-if="!ready"
         role="status"
         state="loading"
-        :title="__('Loading supplier lists…', null, 'Surtido')"
+        :title="
+          armando
+            ? __('Building the order for {0}…', [armando], 'Surtido')
+            : __('Loading supplier lists…', null, 'Surtido')
+        "
       />
 
       <div
@@ -486,7 +490,14 @@
 
         <!-- 3 · the supplier reply ------------------------------------------------ -->
         <section v-else :aria-label="steps[1].label">
-          <div v-if="!pedido" class="text-sm text-ink-gray-6">
+          <EmptyState
+            v-if="!pedido && armando"
+            role="status"
+            state="loading"
+            :title="__('Building the order for {0}…', [armando], 'Surtido')"
+            data-surtido-armando
+          />
+          <div v-else-if="!pedido" class="text-sm text-ink-gray-6">
             {{
               __(
                 'Approve a plan or open a recent order to see its reply.',
@@ -1469,6 +1480,7 @@ import {
   loadAssistant,
 } from '@/components/assistant/assistantDoor'
 import { comprasApi, money, problemOf, qty } from '@/composables/useCompras'
+import { builds, builtFor } from '@/composables/useArmarPedido'
 import { lineTone, pedidoTone, closeSpecs, readyRows } from '@/utils/surtido'
 import { sendEach, uploadCatalog, uploadPictures } from '@/utils/catalogUpload'
 import { LIST_ACCEPT, dropFiles } from '@/utils/listaPrecios'
@@ -2082,7 +2094,7 @@ async function start() {
   const q = route.query
   // Surtido opens on its start: a list opens only when the address names it.
   catalog.value = typeof q.catalogo === 'string' ? q.catalogo : ''
-  step.value = 'plan'
+  step.value = armando.value ? 'respuesta' : 'plan'
   ready.value = true
   if (typeof q.pedido === 'string' && q.pedido) await openPedido(q.pedido)
 }
@@ -2308,7 +2320,39 @@ function resetReply() {
   missingPick.value = {}
 }
 
+// «Armar pedido» from Hoy opens this page at the tap: the supplier's draft is
+// built behind and shows here when it is made; a refusal goes back to Hoy,
+// whose supplier row says why.
+const armando = ref('')
+watch(
+  () => route.query.armando,
+  (supplier) => {
+    const entry = typeof supplier === 'string' ? builds.get(supplier) : null
+    if (!entry?.promise) return
+    armando.value = supplier
+    step.value = 'respuesta'
+    entry.shown = true
+    entry.promise.then(
+      (out) => {
+        if (armando.value !== supplier) return
+        builtFor(supplier)
+        for (const note of out?.notes || []) toast.info(note)
+        router.replace({ query: { paso: 'respuesta', pedido: out.pedido } })
+      },
+      () => {
+        if (armando.value !== supplier) return
+        armando.value = ''
+        entry.shown = false
+        if (router.options.history.state?.back) router.back()
+        else router.replace({ name: 'CompraHoy' })
+      },
+    )
+  },
+  { immediate: true },
+)
+
 function showPedido(state) {
+  armando.value = ''
   pedido.value = state
   resetReply()
   step.value = 'respuesta'
@@ -2323,6 +2367,7 @@ async function openPedido(name) {
   lastRequest.value = ''
   const out = await run('pedido', () => call('pedido_state', { name }))
   if (out) showPedido(out)
+  else armando.value = ''
 }
 
 const act = (key, method, args, after) =>
@@ -2507,6 +2552,9 @@ watch(planId, (id) => {
 onBeforeUnmount(() => {
   dropContext?.()
   clearTimeout(poll)
+  // left while the draft was being built: its toast says how it went
+  const building = builds.get(armando.value)
+  if (building) building.shown = false
 })
 </script>
 <style scoped>

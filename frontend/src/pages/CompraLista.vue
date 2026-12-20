@@ -790,7 +790,7 @@
                   <td class="border-t border-outline-gray-1 py-1.5 text-center">
                     <ListaStepper
                       :qty="qtyOf(line)"
-                      :disabled="!canOrder"
+                      :disabled="!canOrder || line.pending"
                       :label="__('Quantity of {0}', [lineTitle(line)], 'Lista')"
                       @step="(d) => step(line.name, d)"
                       @set="(v) => setQty(line.name, v)"
@@ -971,7 +971,7 @@
                     <span class="flex flex-none flex-col items-end gap-0.5">
                       <ListaStepper
                         :qty="qtyOf(line)"
-                        :disabled="!canOrder"
+                        :disabled="!canOrder || line.pending"
                         large
                         :label="
                           __('Quantity of {0}', [lineTitle(line)], 'Lista')
@@ -1377,7 +1377,6 @@
       :currency="currentLine?.currency || currency"
       :supplier="catalog.supplier"
       :photo-busy="busy === 'photo'"
-      :linking="busy === 'link'"
       @step="(line, d) => step(line.name, d)"
       @set="(line, v) => setQty(line.name, v)"
       @edit="openForm"
@@ -1388,10 +1387,10 @@
       v-if="used.forma && data"
       v-model:open="formOpen"
       :line="formLine"
+      :draft="formDraft"
       :sections="sectionOptions.map((o) => o.value).filter(Boolean)"
       :brands="brands"
       :versions="versions"
-      :busy="busy === 'form'"
       :problem="formProblem"
       @save="saveForm"
     />
@@ -1419,6 +1418,7 @@
       :currency="currency"
       :owner="data.owner"
       :can-order="canOrder"
+      :problem="pedidoProblem"
       :supplier-name="catalog.supplier_name"
       @step="step"
       @set="setQty"
@@ -1426,6 +1426,7 @@
       @line="(name) => openLine(linesByName[name])"
       @list="openList"
       @sent="onSent"
+      @marked="onMarked"
     />
     <ListaRetiro
       v-if="used.retiro && data"
@@ -1492,7 +1493,13 @@ import { sessionStore } from '@/stores/session'
 import { usersStore } from '@/stores/users'
 import { useLiveWatch } from '@/vendor/muelle-shell/live-sync/vue'
 import { isMobile as phone } from '@/composables/breakpoint'
-import { comprasApi, money, problemOf } from '@/composables/useCompras'
+import {
+  comprasApi,
+  money,
+  outcomeUnknown,
+  problemOf,
+} from '@/composables/useCompras'
+import { sendUntilAnswered, useTapWrites } from '@/composables/useTapWrites'
 import { BTN } from '@/documentos/tools'
 import { formatDate } from '@/utils/display'
 import { saveSoon } from '@/utils/saveSoon'
@@ -1576,6 +1583,8 @@ const API = 'doco.workspaces.lista_precios.'
 const SOURCING = 'doco.workspaces.sourcing.'
 const EXPORT = '/api/method/doco.workspaces.lista_precios.export'
 const call = (method, args = {}) => comprasApi(API + method, args)
+const PEDIDO_API = 'doco.docoutils.books.catalogs.pedido.'
+const LOST_WAITS = [1500, 3000, 6000]
 const router = useRouter()
 
 // Page-local tones (no shared status module: Deals' chunk stays where it is).
@@ -2194,6 +2203,7 @@ function blankRow(lineName) {
 }
 function setQty(lineName, value) {
   if (!canOrder.value || !linesByName.value[lineName]) return
+  if (sent.value && !sent.value.saving) sent.value = null
   const qty = Math.max(0, Math.round(Number(value) || 0))
   const line = linesByName.value[lineName]
   const next = { ...rows.value }
@@ -2458,7 +2468,7 @@ const lineOpen = ref(false)
 const lineName = ref('')
 const currentLine = computed(() => linesByName.value[lineName.value] || null)
 function openLine(line) {
-  if (!line) return
+  if (!line || line.pending) return
   lineName.value = line.name
   used.linea = true
   lineOpen.value = true
@@ -2466,32 +2476,97 @@ function openLine(line) {
 const formOpen = ref(false)
 const formLine = ref(null)
 const formProblem = ref('')
-function openForm(line = null) {
+const formDraft = ref(null)
+function openForm(line = null, { draft = null, problem = '' } = {}) {
   formLine.value = line
-  formProblem.value = ''
+  formDraft.value = draft
+  formProblem.value = problem
   used.forma = true
   formOpen.value = true
 }
-async function saveForm(payload) {
-  formProblem.value = ''
-  busy.value = 'form'
-  try {
-    const out = formLine.value
-      ? await call('edit_line', { linea: formLine.value.name, fields: payload })
-      : await call('add_line_manual', { catalogo: props.name, fields: payload })
-    applyState(out)
-    formOpen.value = false
-    toast.success(
-      formLine.value
-        ? __('Correction saved', null, 'Lista')
-        : __('Line added', null, 'Lista'),
-    )
-    if (!formLine.value && out?.line) openLine(out.line)
-  } catch (error) {
-    formProblem.value = problemOf(error).detail
-  } finally {
-    busy.value = ''
+
+// A line's correction, a typed line and the product link show at the tap and
+// save behind each other; each answer carries the line and the order part, so
+// nothing is read after it. A refused correction or line opens its sheet again
+// as typed, with the reason.
+const writes = useTapWrites()
+let typedLines = 0
+/** The line as the worker typed it, over what it was. */
+function typedLine(before, fields) {
+  const tiers = fields.tiers || before?.tiers || []
+  return {
+    candidates: [],
+    ...before,
+    ...fields,
+    tags: fields.tags || before?.tags || [],
+    tiers,
+    price: fields.tiers
+      ? fields.tiers[0]?.price
+      : fields.price ?? before?.price,
   }
+}
+function dropLine(name) {
+  for (const s of data.value?.sections || []) {
+    const i = s.lines.findIndex((l) => l.name === name)
+    if (i >= 0) s.lines.splice(i, 1)
+  }
+}
+function saveForm(payload) {
+  const line = formLine.value
+  const catalogo = props.name
+  formOpen.value = false
+  formProblem.value = ''
+  const before = line ? linesByName.value[line.name] : null
+  const shown = line
+    ? typedLine(before, payload)
+    : {
+        ...typedLine({ currency: currency.value }, payload),
+        name: `nueva:${++typedLines}`,
+        section: payload.section || '',
+        pending: true,
+      }
+  mergeLine(shown)
+  writes.run(
+    async () => {
+      try {
+        const out = line
+          ? await call('edit_line', { linea: line.name, fields: payload })
+          : await call('add_line_manual', { catalogo, fields: payload })
+        if (gone || catalogo !== props.name) return
+        if (!line) dropLine(shown.name)
+        applyState(out)
+        toast.success(
+          line
+            ? __('Correction saved', null, 'Lista')
+            : __('Line added', null, 'Lista'),
+        )
+        // a typed line opens for its quantity, unless another sheet took the screen
+        if (!line && out?.line && !anySheetOpen()) openLine(out.line)
+      } catch (error) {
+        const reason = problemOf(error).detail
+        if (gone || catalogo !== props.name) {
+          toast.error(reason)
+          return
+        }
+        if (line) mergeLine(before)
+        else dropLine(shown.name)
+        if (formOpen.value) toast.error(reason)
+        else openForm(line, { draft: payload, problem: reason })
+      }
+    },
+    { settle: false },
+  )
+}
+function anySheetOpen() {
+  return (
+    lineOpen.value ||
+    formOpen.value ||
+    promosOpen.value ||
+    pedidoOpen.value ||
+    retiroOpen.value ||
+    tipoOpen.value ||
+    proveedorOpen.value
+  )
 }
 async function setPhoto(line, file) {
   const out = await run('photo', () =>
@@ -2502,18 +2577,34 @@ async function setPhoto(line, file) {
     toast.success(__('Photo saved', null, 'Lista'))
   }
 }
-async function linkItem(line, item) {
-  const out = await run('link', () =>
-    call('link_item', { linea: line.name, item }),
+function linkItem(line, item, itemName = '') {
+  const before = linesByName.value[line.name]
+  if (!before) return
+  const catalogo = props.name
+  mergeLine({
+    ...before,
+    item: item || null,
+    item_name: item ? itemName || item : '',
+    item_disabled: false,
+  })
+  writes.run(
+    async () => {
+      try {
+        const out = await call('link_item', { linea: line.name, item })
+        if (gone || catalogo !== props.name) return
+        applyState(out)
+        toast.success(
+          item
+            ? __('Linked to the product', null, 'Lista')
+            : __('Unlinked', null, 'Lista'),
+        )
+      } catch (error) {
+        if (!gone && catalogo === props.name) mergeLine(before)
+        toast.error(problemOf(error).detail)
+      }
+    },
+    { settle: false },
   )
-  if (out) {
-    applyState(out)
-    toast.success(
-      item
-        ? __('Linked to the product', null, 'Lista')
-        : __('Unlinked', null, 'Lista'),
-    )
-  }
 }
 const promosOpen = ref(false)
 function openPromos() {
@@ -2550,6 +2641,50 @@ function onSent() {
   pedidoOpen.value = false
   toast.success(__('Order marked as sent', null, 'Lista'))
   load({ quiet: true })
+}
+// «Marcar como enviado»: the order sheet closes at the tap and the page says the
+// order went; mark_sent records it behind (a resend answers the same), then
+// only the order part is read again (the draft is gone), not the whole list.
+// A refusal opens the order sheet again with the reason.
+const sent = ref(null)
+const pedidoProblem = ref('')
+function onMarked(mode) {
+  const order = pedido.value?.pedido
+  if (!order) return
+  const catalogo = props.name
+  pedidoProblem.value = ''
+  pedidoOpen.value = false
+  sent.value = { pedido: order, saving: true }
+  writes.run(
+    async () => {
+      try {
+        await sendUntilAnswered(
+          () => comprasApi(PEDIDO_API + 'mark_sent', { pedido: order, mode }),
+          { lost: outcomeUnknown, waits: LOST_WAITS },
+        )
+        if (gone || catalogo !== props.name) return
+        if (sent.value?.pedido === order) sent.value = { pedido: order }
+      } catch (error) {
+        const reason = problemOf(error).detail
+        if (gone || catalogo !== props.name) {
+          toast.error(reason)
+          return
+        }
+        if (sent.value?.pedido !== order) return
+        sent.value = null
+        pedidoProblem.value = reason
+        openPedido()
+        return
+      }
+      try {
+        const out = await call('estado', { catalogo })
+        if (!gone && catalogo === props.name) applyState(out)
+      } catch {
+        // the next order announcement or the hub's resync reads it again
+      }
+    },
+    { settle: false },
+  )
 }
 
 // Models the list no longer carries (after a receipt against this list's order).
@@ -2845,6 +2980,18 @@ async function readProducts() {
 
 const strip = computed(() => {
   if (!data.value) return null
+  if (sent.value)
+    return sent.value.saving
+      ? {
+          tone: 'neutral',
+          icon: 'lucide-loader-circle animate-spin',
+          text: __('Marking the order as sent…', null, 'Lista'),
+        }
+      : {
+          tone: 'neutral',
+          icon: 'lucide-check',
+          text: __('Order to {0} sent', [catalog.value.supplier_name], 'Lista'),
+        }
   const c = catalog.value
   const addPhotos = {
     key: 'photos',
@@ -3158,6 +3305,8 @@ watch(
     orderTotals.value = {}
     orderParts.value = { lists: {}, groups: [] }
     pedido.value = null
+    sent.value = null
+    pedidoProblem.value = ''
     readQuote.value = null
     clearFilters()
     view.value = 'pedido'

@@ -1,4 +1,12 @@
-import { comprasApi, requestId } from '@/composables/useCompras'
+import { reactive } from 'vue'
+import { toast } from 'frappe-ui'
+import {
+  comprasApi,
+  outcomeUnknown,
+  problemOf,
+  requestId,
+} from '@/composables/useCompras'
+import { sendUntilAnswered } from '@/composables/useTapWrites'
 
 // Compras › En línea: what the business bought through Mercado Pago and Mercado
 // Libre (mercadopago_connector brings each purchase in). The screen registers
@@ -87,6 +95,69 @@ export async function applyCard(tool, args, rid = requestId()) {
 }
 export async function undoAction(action) {
   return enLineaApi('undo', { action })
+}
+
+// A card applied with its request id goes again as it was while its answer is
+// lost: the server answers a repeated id with the receipt it made.
+const LOST_WAITS = [1500, 3000, 6000]
+export function applyUntilAnswered(tool, args, rid) {
+  return sendUntilAnswered(() => applyCard(tool, args, rid), {
+    lost: outcomeUnknown,
+    waits: LOST_WAITS,
+  })
+}
+
+// «Traer compras»: the sheet closes at the tap and the list says what it is
+// bringing while the card asks Mercado Libre behind; it outlives the page, so
+// coming back still shows it. state: '' | 'trayendo' | 'listo' | 'rechazado'.
+export const pull = reactive({
+  state: '',
+  dias: 7,
+  rid: '',
+  receipt: '',
+  problem: '',
+  runs: 0,
+  // the list is on screen: it says how the pull went itself
+  shown: false,
+})
+const PULL = 'traer_compras_mercado_libre'
+
+/** Bring the last `dias` days with this request id; one pull at a time. */
+export function startPull(dias, rid = requestId()) {
+  if (pull.state === 'trayendo') return null
+  const run = ++pull.runs
+  Object.assign(pull, {
+    state: 'trayendo',
+    dias,
+    rid,
+    receipt: '',
+    problem: '',
+  })
+  return applyUntilAnswered(PULL, { dias }, rid).then(
+    (result) => {
+      if (run !== pull.runs) return result
+      pull.state = 'listo'
+      pull.receipt = result?.receipt || ''
+      toast.success(pull.receipt || tr('Purchases brought in', null, 'EnLinea'))
+      return result
+    },
+    (error) => {
+      if (run !== pull.runs) return null
+      pull.state = 'rechazado'
+      pull.problem = problemOf(error).detail
+      if (!pull.shown) toast.error(pull.problem)
+      return null
+    },
+  )
+}
+
+/** «Volver a intentar» after a refusal: a new request, the same days. */
+export function retryPull() {
+  return startPull(pull.dias)
+}
+
+export function clearPull() {
+  if (pull.state !== 'trayendo') pull.state = ''
 }
 
 // A card line the server refused carries its reason.

@@ -69,12 +69,22 @@
             <span class="block text-xs text-ink-gray-6">{{
               linesText(move.lines)
             }}</span>
+            <span
+              v-if="refusals[key(move)]"
+              role="alert"
+              class="mt-1 block text-sm text-ink-red-7"
+              >{{ refusals[key(move)] }}</span
+            >
           </span>
+          <StatusChip
+            v-if="made[key(move)]"
+            class="flex-none self-start sm:self-center"
+            :label="madeLabel(key(move))"
+          />
           <Button
-            v-if="data.owner && data.scanner"
+            v-else-if="data.owner && data.scanner"
             :label="__('Create transfer', null, 'Niveles')"
             class="min-h-11 flex-none sm:min-h-8"
-            :loading="busy === key(move)"
             @click="createMove(move, move.source, move.target)"
           />
         </li>
@@ -140,12 +150,22 @@
                 )
               }}</span
             >
+            <span
+              v-if="refusals[key(wall)]"
+              role="alert"
+              class="mt-1 block text-sm text-ink-red-7"
+              >{{ refusals[key(wall)] }}</span
+            >
           </span>
+          <StatusChip
+            v-if="made[key(wall)]"
+            class="flex-none self-start sm:self-center"
+            :label="madeLabel(key(wall))"
+          />
           <Button
-            v-if="data.owner && data.scanner && wall.qty"
+            v-else-if="data.owner && data.scanner && wall.qty"
             :label="__('Create refill', null, 'Niveles')"
             class="min-h-11 flex-none sm:min-h-8"
-            :loading="busy === key(wall)"
             @click="createMove(wall, wall.backroom, wall.display)"
           />
         </li>
@@ -229,8 +249,13 @@
             }}</span>
             <span class="block text-xs text-ink-gray-6">{{ row.reason }}</span>
           </span>
+          <StatusChip
+            v-if="made[countKey(row)]"
+            class="flex-none self-start sm:self-center"
+            :label="madeLabel(countKey(row))"
+          />
           <Button
-            v-if="data.owner && data.scanner"
+            v-else-if="data.owner && data.scanner"
             :label="__('Count it', null, 'Niveles')"
             class="min-h-11 flex-none sm:min-h-8"
             @click="openCount(row)"
@@ -244,7 +269,6 @@
       v-model:open="countOpen"
       :title="__('Count {0}', [counting?.model || ''], 'Niveles')"
       :subtitle="counting?.warehouse || ''"
-      :dismissible="!busy"
     >
       <div class="space-y-3 pb-4">
         <p class="text-sm text-ink-gray-7">
@@ -286,7 +310,6 @@
             :label="__('Create count', null, 'Niveles')"
             class="min-h-11 sm:min-h-8"
             :disabled="!assignee"
-            :loading="busy === 'count'"
             @click="createCount"
           />
         </div>
@@ -301,11 +324,12 @@
   </section>
 </template>
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Button, toast } from 'frappe-ui'
-import { BottomSheet, EmptyState, chipClass } from '@/components/ui'
+import { BottomSheet, EmptyState, StatusChip, chipClass } from '@/components/ui'
 import { comprasApi, problemOf } from '@/composables/useCompras'
+import { useTapWrites } from '@/composables/useTapWrites'
 import { displayName, formatDate } from '@/utils/display'
 import { cajones, moveLines, pricesQuery } from '@/utils/comprasLoop'
 
@@ -318,7 +342,13 @@ const API = 'doco.workspaces.niveles.'
 const router = useRouter()
 const loading = ref(true)
 const failed = ref('')
-const busy = ref('')
+// A move, a refill or a count shows at the tap («Creando…», then «En Escáner»)
+// while its task is made behind the others; a refusal brings its button back
+// with the reason. The floor's own numbers do not change until it is scanned,
+// so nothing is read after it.
+const made = reactive({})
+const refusals = reactive({})
+const writes = useTapWrites()
 const data = ref({
   surplus: [],
   transfers: [],
@@ -332,6 +362,13 @@ const data = ref({
 
 const key = (row) =>
   [row.model, row.source || row.backroom, row.target || row.display].join('|')
+const countKey = (row) => ['contar', row.model, row.warehouse].join('|')
+
+function madeLabel(k) {
+  return made[k] === 'saving'
+    ? __('Creating…', null, 'Niveles')
+    : __('In Escáner', null, 'Niveles')
+}
 
 /** «2 Negro, 1 Rosa · cajones A-3, A-4». */
 function linesText(lines = []) {
@@ -359,26 +396,31 @@ async function load() {
   }
 }
 
-async function createMove(row, source, target) {
-  busy.value = key(row)
-  try {
-    await comprasApi(API + 'transfer_create', {
-      source,
-      target,
-      lines: moveLines(row.lines),
-    })
-    toast.success(
-      __(
-        'The pick to {0} is in Escáner; when it is scanned the transfer waits for you as a draft.',
-        [target],
-        'Niveles',
-      ),
-    )
-  } catch (error) {
-    toast.error(problemOf(error).detail)
-  } finally {
-    busy.value = ''
-  }
+function createMove(row, source, target) {
+  const k = key(row)
+  if (made[k]) return
+  delete refusals[k]
+  made[k] = 'saving'
+  const lines = moveLines(row.lines)
+  writes.run(
+    async () => {
+      try {
+        await comprasApi(API + 'transfer_create', { source, target, lines })
+        made[k] = 'done'
+        toast.success(
+          __(
+            'The pick to {0} is in Escáner; when it is scanned the transfer waits for you as a draft.',
+            [target],
+            'Niveles',
+          ),
+        )
+      } catch (error) {
+        delete made[k]
+        refusals[k] = problemOf(error).detail
+      }
+    },
+    { settle: false },
+  )
 }
 
 const countMounted = ref(false)
@@ -405,28 +447,44 @@ async function openCount(row) {
   }
 }
 
-async function createCount() {
+// «Crear conteo»: the sheet closes at the tap; a refusal opens it again with
+// the person chosen and the reason.
+function createCount() {
   const row = counting.value
-  if (!row || !assignee.value) return
-  busy.value = 'count'
+  const who = assignee.value
+  if (!row || !who) return
+  const k = countKey(row)
   countProblem.value = ''
-  try {
-    await comprasApi(API + 'count_create', {
-      item_group: row.item_group,
-      model: row.model,
-      warehouse: row.warehouse,
-      assignee: assignee.value,
-      items: JSON.stringify(row.items || []),
-    })
-    countOpen.value = false
-    toast.success(
-      __('Count of {0} created in Escáner.', [row.model], 'Niveles'),
-    )
-  } catch (error) {
-    countProblem.value = problemOf(error).detail
-  } finally {
-    busy.value = ''
-  }
+  countOpen.value = false
+  made[k] = 'saving'
+  writes.run(
+    async () => {
+      try {
+        await comprasApi(API + 'count_create', {
+          item_group: row.item_group,
+          model: row.model,
+          warehouse: row.warehouse,
+          assignee: who,
+          items: JSON.stringify(row.items || []),
+        })
+        made[k] = 'done'
+        toast.success(
+          __('Count of {0} created in Escáner.', [row.model], 'Niveles'),
+        )
+      } catch (error) {
+        delete made[k]
+        const reason = problemOf(error).detail
+        if (countOpen.value) {
+          toast.error(reason)
+          return
+        }
+        await openCount(row)
+        assignee.value = who
+        countProblem.value = reason
+      }
+    },
+    { settle: false },
+  )
 }
 
 watch(() => props.group, load)

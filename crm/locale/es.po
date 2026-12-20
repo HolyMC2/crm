@@ -63167,3 +63167,48 @@ msgstr "No hubo respuesta al confirmar la compra de {0}. Ábrela para comprobarl
 msgctxt "Gastos"
 msgid "Preparing"
 msgstr "Preparando"
+
+#: frontend/src/pages/CompraSurtido.vue
+msgctxt "Surtido"
+msgid "Building the order for {0}…"
+msgstr "Armando el pedido de {0}…"
+
+#: frontend/src/pages/CompraNiveles.vue
+msgctxt "Niveles"
+msgid "Saving…"
+msgstr "Guardando…"
+
+#: frontend/src/components/compras/niveles/NivelesPiso.vue
+msgctxt "Niveles"
+msgid "Creating…"
+msgstr "Creando…"
+
+#: frontend/src/components/compras/niveles/NivelesPiso.vue
+msgctxt "Niveles"
+msgid "In Escáner"
+msgstr "En Escáner"
+
+#: frontend/src/pages/CompraLista.vue
+msgctxt "Lista"
+msgid "Marking the order as sent…"
+msgstr "Marcando el pedido como enviado…"
+
+#: frontend/src/pages/CompraLista.vue
+msgctxt "Lista"
+msgid "Order to {0} sent"
+msgstr "Pedido a {0} enviado"
+
+#: frontend/src/pages/CompraEnLinea.vue
+msgctxt "EnLinea"
+msgid "Bringing purchases from the last {0} days"
+msgstr "Trayendo compras de los últimos {0} días"
+
+#: frontend/src/pages/CompraEnLinea.vue
+msgctxt "EnLinea"
+msgid "Try again"
+msgstr "Volver a intentar"
+
+#: frontend/src/pages/CompraEnLineaDetalle.vue
+msgctxt "EnLinea"
+msgid "Saving…"
+msgstr "Guardando…"

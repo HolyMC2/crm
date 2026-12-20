@@ -23,6 +23,42 @@
 
     <div class="min-h-0 flex-1 overflow-y-auto pb-28 sm:pb-10">
       <div class="mx-auto w-full max-w-3xl pt-2">
+        <div
+          v-if="!guard && pulling.state === 'trayendo'"
+          role="status"
+          class="flex min-h-12 items-center gap-3 px-4 py-2 text-base text-ink-gray-8"
+          data-en-linea-trayendo
+        >
+          <span
+            class="lucide-loader-circle size-5 flex-none animate-spin text-ink-gray-6"
+            aria-hidden="true"
+          />
+          {{
+            __(
+              'Bringing purchases from the last {0} days',
+              [pulling.dias],
+              'EnLinea',
+            )
+          }}
+        </div>
+        <div
+          v-else-if="!guard && pulling.state === 'rechazado'"
+          role="alert"
+          class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2"
+          data-en-linea-trayendo
+        >
+          <p class="min-w-0 flex-1 basis-48 text-sm text-ink-red-7">
+            {{ pulling.problem }}
+          </p>
+          <button
+            type="button"
+            :class="['press', BTN.text]"
+            data-en-linea-reintentar
+            @click="retryPull"
+          >
+            {{ __('Try again', null, 'EnLinea') }}
+          </button>
+        </div>
         <EmptyState
           v-if="guard"
           role="alert"
@@ -135,7 +171,7 @@
         <button
           type="button"
           :class="['press', BTN.filled]"
-          :disabled="pull.busy || Boolean(pull.problem)"
+          :disabled="pulling.state === 'trayendo' || Boolean(pull.problem)"
           data-en-linea-traer-ahora
           @click="runPull"
         >
@@ -148,7 +184,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { toast } from 'frappe-ui'
 import {
   AppBar,
   BottomSheet,
@@ -162,13 +197,16 @@ import { BTN } from '@/documentos/tools'
 import { money, problemOf, requestId } from '@/composables/useCompras'
 import {
   STATES,
-  applyCard,
+  clearPull,
   enLineaApi,
   lineError,
   normalizeState,
   previewCard,
+  pull as pulling,
   purchaseSubtitle,
   purchaseTitle,
+  retryPull,
+  startPull,
   stateChip,
   stateTitle,
 } from '@/composables/useComprasEnLinea'
@@ -191,7 +229,6 @@ const guard = ref(null)
 const pull = reactive({
   open: false,
   dias: 7,
-  busy: false,
   problem: '',
   rid: '',
 })
@@ -330,25 +367,35 @@ function setDays(d) {
   pull.rid = requestId()
   checkPull()
 }
-async function runPull() {
-  pull.busy = true
-  try {
-    const result = await applyCard(
-      'traer_compras_mercado_libre',
-      { dias: pull.dias },
-      pull.rid,
-    )
-    toast.success(result.receipt || __('Purchases brought in', null, 'EnLinea'))
-    pull.open = false
-    loaded.value = false
-    load()
-  } catch (error) {
-    pull.problem = problemOf(error).detail
-  } finally {
-    pull.busy = false
-  }
+// «Traer ahora»: the sheet closes at the tap and the list says what it brings
+// while the card runs behind with the sheet's request id; the purchases join
+// the list when it ends, and a refusal stays on that line with «Volver a intentar».
+function runPull() {
+  pull.open = false
+  startPull(pull.dias, pull.rid)
 }
+// the counts and the rows again once the pull has filed the purchases
+watch(
+  () => pulling.state,
+  async (state) => {
+    if (state !== 'listo') return
+    clearPull()
+    try {
+      if (await boot()) load()
+    } catch {
+      // the next visit reads them
+    }
+  },
+)
 
-onMounted(load)
-onBeforeUnmount(() => window.clearTimeout(timer))
+onMounted(() => {
+  pulling.shown = true
+  // a pull that ended while the list was away: this read has its purchases
+  if (pulling.state === 'listo') clearPull()
+  load()
+})
+onBeforeUnmount(() => {
+  pulling.shown = false
+  window.clearTimeout(timer)
+})
 </script>

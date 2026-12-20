@@ -407,11 +407,11 @@
             </li>
           </ul>
           <p
-            v-if="sendProblem"
+            v-if="sendProblem || problem"
             class="mt-2 text-sm text-ink-red-7"
             role="alert"
           >
-            {{ sendProblem }}
+            {{ sendProblem || problem }}
           </p>
         </template>
       </section>
@@ -453,6 +453,8 @@ const props = defineProps({
   groups: { type: Array, default: () => [] },
   /** The rows of the whole order, over every list. */
   orderLines: { type: Number, default: 0 },
+  /** Why the last «Marcar como enviado» was refused. */
+  problem: { type: String, default: '' },
 })
 const emit = defineEmits([
   'update:open',
@@ -462,6 +464,7 @@ const emit = defineEmits([
   'line',
   'list',
   'sent',
+  'marked',
 ])
 
 const PEDIDO = 'doco.docoutils.books.catalogs.pedido.'
@@ -649,20 +652,10 @@ async function choose(m) {
   }
 }
 
-async function markSent(m) {
-  sending.value = true
+// «Marcar como enviado»: the page records it behind and closes the sheet at the tap.
+function markSent(m) {
   sendProblem.value = ''
-  try {
-    await comprasApi(PEDIDO + 'mark_sent', {
-      pedido: props.pedido.pedido,
-      mode: m.mode,
-    })
-    emit('sent', m.mode)
-  } catch (error) {
-    sendProblem.value = problemOf(error).detail
-  } finally {
-    sending.value = false
-  }
+  emit('marked', m.mode)
 }
 
 async function doSend(m) {

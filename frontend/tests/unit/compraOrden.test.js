@@ -5,6 +5,8 @@ import { toast } from 'frappe-ui'
 import CompraOrden from '@/pages/CompraOrden.vue'
 import CompraSolicitud from '@/pages/CompraSolicitud.vue'
 import CompraEnLineaDetalle from '@/pages/CompraEnLineaDetalle.vue'
+import CompraEnLinea from '@/pages/CompraEnLinea.vue'
+import { pull as enLineaPull } from '@/composables/useComprasEnLinea'
 import OrdenMasDatos from '@/components/compras/OrdenMasDatos.vue'
 import {
   comprasBoot,
@@ -995,6 +997,11 @@ describe('comprasRegistros', () => {
           name: 'CompraEnLineaDetalle',
           component: CompraEnLineaDetalle,
         },
+        {
+          path: '/compras/en-linea',
+          name: 'EnLineaLista',
+          component: CompraEnLinea,
+        },
         ...[
           'Compras',
           'CompraRecepcion',
@@ -1228,6 +1235,183 @@ describe('comprasRegistros', () => {
     await flush()
     expect(sent('undo')[0][1]).toEqual({ action: 'ACT-1' })
     expect(root.textContent).toContain('Compra deshecha')
+  })
+
+  describe('an online purchase registered at the tap', () => {
+    const card = () => document.querySelector('[data-en-linea-aplicar]')
+    let registered = false
+    beforeEach(() => (registered = false))
+    async function review() {
+      answers.purchase = ({ name }) =>
+        purchase(
+          name,
+          'Cable USB-C',
+          registered ? { estado_compra: 'registrada' } : {},
+        )
+      answers.preview = { lines: [{ n: 1, label: 'Cable USB-C, 1 pza' }] }
+      await mountAt('/compras/en-linea/MP-1')
+      root.querySelector('[data-en-linea-revisar]').click()
+      await flush()
+    }
+
+    it('the card closes and the purchase says «guardando» until its receipt', async () => {
+      let answer
+      answers.apply = () => new Promise((resolve) => (answer = resolve))
+      await review()
+      card().click()
+      await nextTick()
+      await vi.waitFor(() => expect(card()).toBeNull())
+      expect(
+        root.querySelector('[data-en-linea-estado]').textContent.trim(),
+      ).toBe('Saving…')
+      expect(
+        root.querySelector('[data-en-linea-recibo]').textContent,
+      ).toContain('Cable USB-C, 1 pza')
+      expect(root.querySelector('[data-en-linea-tienda]')).toBeNull()
+      registered = true
+      answer({ receipt: 'Compra registrada', action: 'ACT-1' })
+      await flush()
+      expect(root.textContent).toContain('Compra registrada')
+      // what the purchase became comes from the server: one read after
+      expect(sent('purchase')).toHaveLength(2)
+      expect(
+        root.querySelector('[data-en-linea-estado]').textContent.trim(),
+      ).toBe('Registered')
+    })
+
+    it('a lost answer sends the card again with the same request id', async () => {
+      let lost = true
+      const fetch = globalThis.fetch
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url, init) => {
+          if (String(url).endsWith('.apply') && lost) {
+            lost = false
+            calls.push(['apply', JSON.parse(init.body)])
+            throw new TypeError('Failed to fetch')
+          }
+          return fetch(url, init)
+        }),
+      )
+      answers.apply = () => {
+        registered = true
+        return { receipt: 'Compra registrada', action: 'ACT-1' }
+      }
+      await review()
+      card().click()
+      await vi.waitFor(() => expect(sent('apply')).toHaveLength(2), {
+        timeout: 4000,
+      })
+      const [first, second] = sent('apply').map(([, a]) => a.request_id)
+      expect(second).toBe(first)
+      await vi.waitFor(() =>
+        expect(root.textContent).toContain('Compra registrada'),
+      )
+    })
+
+    it('a refusal opens the card again with the reason', async () => {
+      let refuse
+      const fetch = globalThis.fetch
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url, init) => {
+          if (!String(url).endsWith('.apply')) return fetch(url, init)
+          calls.push(['apply', JSON.parse(init.body)])
+          await new Promise((resolve) => (refuse = resolve))
+          return {
+            ok: false,
+            status: 417,
+            json: async () => ({
+              exc_type: 'ValidationError',
+              _server_messages: JSON.stringify([
+                JSON.stringify({ message: 'La compra ya está registrada.' }),
+              ]),
+            }),
+          }
+        }),
+      )
+      await review()
+      card().click()
+      await vi.waitFor(() => expect(card()).toBeNull())
+      refuse()
+      await vi.waitFor(() => expect(card()).not.toBeNull())
+      expect(document.body.textContent).toContain(
+        'La compra ya está registrada.',
+      )
+      expect(root.querySelector('[data-en-linea-tienda]')).not.toBeNull()
+      expect(
+        root.querySelector('[data-en-linea-estado]').textContent.trim(),
+      ).toBe('To register')
+    })
+  })
+
+  describe('«Traer compras» at the tap', () => {
+    const bring = () => document.querySelector('[data-en-linea-traer-ahora]')
+    const line = () => root.querySelector('[data-en-linea-trayendo]')
+    let release
+    beforeEach(() => {
+      Object.assign(enLineaPull, { state: '', problem: '', runs: 0 })
+      answers.bootstrap = { available: true, can_read: true, can_book: true }
+      answers.queue = { rows: [], has_more: false }
+      answers.preview = { lines: [{ n: 1, label: 'Traer 7 días' }] }
+    })
+    async function pullNow() {
+      await mountAt('/compras/en-linea')
+      document.querySelector('[data-en-linea-traer]').click()
+      await vi.waitFor(() => expect(bring()?.disabled).toBe(false))
+      bring().click()
+      await nextTick()
+    }
+
+    it('closes the sheet and says what it brings until it ends', async () => {
+      answers.apply = () => new Promise((resolve) => (release = resolve))
+      await pullNow()
+      await vi.waitFor(() => expect(bring()).toBeNull())
+      expect(line().textContent).toContain(
+        'Bringing purchases from the last 7 days',
+      )
+      answers.queue = {
+        rows: [{ compra: 'MP-9', monto: 120, concepto: 'Funda A05' }],
+        has_more: false,
+      }
+      release({ receipt: 'Se trajeron 1 compras.' })
+      await vi.waitFor(() => expect(root.textContent).toContain('Funda A05'))
+      expect(line()).toBeNull()
+      const [apply] = sent('apply')
+      expect(apply[1]).toMatchObject({ tool: 'traer_compras_mercado_libre' })
+    })
+
+    it('a refusal stays on that line with «Volver a intentar»', async () => {
+      const fetch = globalThis.fetch
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url, init) => {
+          if (!String(url).endsWith('.apply')) return fetch(url, init)
+          calls.push(['apply', JSON.parse(init.body)])
+          return {
+            ok: false,
+            status: 417,
+            json: async () => ({
+              exc_type: 'ValidationError',
+              _server_messages: JSON.stringify([
+                JSON.stringify({ message: 'Mercado Libre no está conectado.' }),
+              ]),
+            }),
+          }
+        }),
+      )
+      await pullNow()
+      await vi.waitFor(() =>
+        expect(line()?.textContent).toContain(
+          'Mercado Libre no está conectado.',
+        ),
+      )
+      line().querySelector('[data-en-linea-reintentar]').click()
+      await vi.waitFor(() => expect(sent('apply')).toHaveLength(2))
+      const [first, second] = sent('apply').map(([, a]) => a.request_id)
+      // a refused pull is asked again as a new request
+      expect(second).not.toBe(first)
+    })
   })
 
   it('another online purchase opened on the page reads that one', async () => {
