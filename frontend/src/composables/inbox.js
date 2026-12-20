@@ -3,7 +3,15 @@
 // 3-pane tree shares state without prop-drilling. Thin client over the B1 backend:
 // doco_marketing.api.inbox.* — itself a read layer over crm WhatsApp + Communication.
 import { errorText } from '@/utils/errorText'
-import { ref, reactive, watch, computed, onMounted, onBeforeUnmount } from 'vue'
+import {
+  ref,
+  reactive,
+  shallowRef,
+  watch,
+  computed,
+  onMounted,
+  onBeforeUnmount,
+} from 'vue'
 import { createResource, call, toast } from 'frappe-ui'
 import { guardStatusChange, setStatusSilent } from '@/utils/statusGuard'
 import { userScopedKey } from '@/utils/storageKeys'
@@ -217,6 +225,36 @@ const LIST_KEY = 'list:'
 const convKey = (doctype, name) => `${doctype || 'CRM Deal'}:${name}`
 const isRow = (doctype, name) => (row) =>
   row?.name === name && (row.ref_doctype || 'CRM Deal') === doctype
+
+// A deal's own writes (its stage, assignees, tags, next step) answer at the tap and run
+// one after another on that deal's queue; another deal never waits for them.
+const dealQueues = new Map()
+const DEAL_QUEUES_KEPT = 50
+export function dealWrites(doctype, name) {
+  const key = convKey(doctype, name)
+  let writes = dealQueues.get(key)
+  if (!writes) {
+    writes = useTapWrites()
+    dealQueues.set(key, writes)
+    if (dealQueues.size > DEAL_QUEUES_KEPT)
+      for (const [other, q] of dealQueues)
+        if (other !== key && !q.queued) {
+          dealQueues.delete(other)
+          break
+        }
+  }
+  return writes
+}
+// conversation → the stage the worker picked that the server has not answered yet: the
+// header, the data pane, the Resumen and the list row show it over what they read.
+export const stageShown = reactive(new Map())
+export function shownStage(doctype, name, status) {
+  const key = convKey(doctype, name)
+  return stageShown.has(key) ? stageShown.get(key) : status
+}
+// The last stage write the server answered ({ doctype, name, doc, at }): each pane takes
+// the answer's fields instead of reading the deal again.
+export const dealSaved = shallowRef(null)
 
 // «Por responder»: {count, overdue, mine, conversations} — every Deal/Lead conversation
 // in this user's scope still owed an answer, most overdue first, then soonest due
@@ -979,6 +1017,7 @@ function afterUndoWindow(name, go) {
 // decision with it: what waits out its window leaves now, in its turn, as a keepalive write.
 function sendWaitingAcks() {
   for (const fire of [...ackWaiting.values()]) fire({ keepalive: true })
+  sendWaitingStages()
 }
 if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', sendWaitingAcks)
@@ -1392,7 +1431,8 @@ function _rowKey(r) {
   return (r.ref_doctype || 'CRM Deal') + ':' + r.name
 }
 // A page read that started before a snooze or a resolve ended: the snoozed row stays
-// off the list and the resolved one keeps its chip cleared.
+// off the list and the resolved one keeps its chip cleared. A stage the worker picked
+// and the server has not answered yet stays on its row.
 function shownRows(rows, from) {
   return rows
     .filter((r) => !tapWrites.isHidden(LIST_KEY + _rowKey(r), from))
@@ -1401,6 +1441,12 @@ function shownRows(rows, from) {
         ? { ...r, unread: false, waiting_secs: null }
         : r,
     )
+    .map((r) => {
+      const key = _rowKey(r)
+      return stageShown.has(key) && stageShown.get(key) !== r.status
+        ? { ...r, status: stageShown.get(key) }
+        : r
+    })
 }
 
 let _searchTimer = null
@@ -2798,52 +2844,209 @@ function _patchQueueRow(doctype, name, patch) {
   }
 }
 
-// A stage change on a deal asks for the next dated step (not on Won/Lost:
-// the server answers open=false and nothing opens).
-function askNextStep() {
-  if (activeDealDoctype.value === 'CRM Deal' && activeDeal.value)
-    requestNextStep({ deal: activeDeal.value, reason: 'stage' })
+// A stage change on a deal asks for the next dated step once the server has it (not on
+// Won/Lost: the server answers open=false and nothing opens), while the deal is still open.
+function askNextStep(doctype, name) {
+  if (
+    doctype === 'CRM Deal' &&
+    activeDeal.value === name &&
+    activeDealDoctype.value === doctype
+  )
+    requestNextStep({ deal: name, reason: 'stage' })
 }
 
-export async function setStage(status) {
-  if (!activeDeal.value) return
-  // optimistic: the chip moves NOW; revert + toast if the server says no
-  const undo = _patchQueueRow(activeDealDoctype.value, activeDeal.value, {
+/** The Bandeja's conversation list read again (merged, debounced) while it is on screen; off the Bandeja nothing shows it. */
+export function reloadQueueOnBandeja() {
+  if (appRouter()?.currentRoute.value?.name === 'Inbox') scheduleQueueReload()
+}
+
+// A stage the worker picks shows at once (stageShown, the list row) and waits
+// STAGE_HOLD_MS before it is sent: entering a stage can message the customer (an
+// Active «stage_entered» campaign), so a quick correction sends only the last stage
+// picked, and back to where the deal was sends nothing. Writes run in order on the
+// deal's queue; a refused stage comes back with the server's reason and is never
+// sent again on its own.
+export const STAGE_HOLD_MS = 1500
+const stageSlots = new Map()
+
+function pickStage(doctype, name, status, opts = {}) {
+  if (!name || status == null) return
+  const key = convKey(doctype, name)
+  let slot = stageSlots.get(key)
+  if (!slot) {
+    const row = queueRows.value.find(isRow(doctype, name))
+    slot = {
+      doctype,
+      name,
+      // the stage the server has, as far as this tab knows
+      base: opts.from !== undefined ? opts.from : row?.status,
+      want: null,
+      timer: null,
+      queued: false,
+    }
+    stageSlots.set(key, slot)
+  }
+  slot.want = {
     status,
+    silent: !!opts.silent,
+    fields: opts.fields || null,
+    said: opts.said,
+  }
+  stageShown.set(key, status)
+  _patchQueueRow(doctype, name, { status })
+  clearTimeout(slot.timer)
+  slot.timer = setTimeout(() => sendStage(slot), STAGE_HOLD_MS)
+}
+
+function sendStage(slot, { keepalive = false } = {}) {
+  clearTimeout(slot.timer)
+  slot.timer = null
+  // a send already waiting in the queue takes the latest pick when it starts
+  if (slot.queued) return
+  slot.queued = true
+  dealWrites(slot.doctype, slot.name).run(() => writeStage(slot, keepalive), {
+    settle: false,
   })
-  try {
-    await call('frappe.client.set_value', {
-      doctype: activeDealDoctype.value,
-      name: activeDeal.value,
-      fieldname: 'status',
-      value: status,
+}
+
+// The page going away (hidden or closed) does not take a picked stage with it.
+function sendWaitingStages() {
+  for (const slot of stageSlots.values())
+    if (slot.timer) sendStage(slot, { keepalive: true })
+}
+
+function stageRequest({ doctype, name }, want, keepalive) {
+  if (want.silent && !keepalive)
+    return setStatusSilent(doctype, name, want.status)
+  if (want.silent)
+    return postKeepalive('doco_marketing.api.inbox.set_status', {
+      reference_doctype: doctype,
+      reference_name: name,
+      status: want.status,
+      silent: 1,
     })
-  } catch (e) {
-    undo?.()
-    toast.error(errorText(e, __('No se pudo cambiar el estado')))
+  return (keepalive ? postKeepalive : call)('frappe.client.set_value', {
+    doctype,
+    name,
+    fieldname: want.fields ? { status: want.status, ...want.fields } : 'status',
+    value: want.fields ? undefined : want.status,
+  })
+}
+
+// Nothing newer is picked or on its way.
+const stageIdle = (slot) => !slot.want && !slot.timer && !slot.queued
+
+function settleStage(slot) {
+  if (!stageIdle(slot)) return
+  const key = convKey(slot.doctype, slot.name)
+  stageShown.delete(key)
+  stageSlots.delete(key)
+  if (slot.base !== undefined)
+    _patchQueueRow(slot.doctype, slot.name, { status: slot.base })
+}
+
+async function writeStage(slot, keepalive) {
+  slot.queued = false
+  const want = slot.want
+  slot.want = null
+  if (!want) return null
+  // picked and picked back: the server already has it
+  if (want.status === slot.base && !want.fields) {
+    settleStage(slot)
+    return null
+  }
+  let doc
+  try {
+    const out = await stageRequest(slot, want, keepalive)
+    doc = { status: out?.status || want.status }
+    if (out?.modified) doc.modified = out.modified
+  } catch (error) {
+    // a lost answer: the deal read again says whether the stage went in
+    const now = answerLost(error) ? await stageOnServer(slot) : null
+    if (now?.status === want.status) doc = now
+    else {
+      if (now?.status) slot.base = now.status
+      refuseStage(slot, want, error)
+      settleStage(slot)
+      return null
+    }
+  }
+  slot.base = doc.status
+  if (want.fields) Object.assign(doc, want.fields)
+  dealSaved.value = {
+    doctype: slot.doctype,
+    name: slot.name,
+    doc,
+    at: Date.now(),
+  }
+  if (stageIdle(slot)) {
+    settleStage(slot)
+    reloadQueueOnBandeja()
+    askNextStep(slot.doctype, slot.name)
+  }
+  return doc
+}
+
+async function stageOnServer({ doctype, name }) {
+  try {
+    return await call('frappe.client.get_value', {
+      doctype,
+      filters: name,
+      fieldname: JSON.stringify(['status', 'modified']),
+    })
+  } catch {
+    return null
+  }
+}
+
+function refuseStage(slot, want, error) {
+  const reason = errorText(error, __('No se pudo cambiar el estado'))
+  const open =
+    activeDeal.value === slot.name && activeDealDoctype.value === slot.doctype
+  // the reason prompt comes back with what was typed and why it did not go in
+  if (want.fields && open && stageIdle(slot)) {
+    lostStagePrompt.value = {
+      status: want.status,
+      doctype: slot.doctype,
+      name: slot.name,
+      from: slot.base,
+      reason: want.fields.lost_reason,
+      notes: want.fields.lost_notes,
+      error: reason,
+    }
     return
   }
-  scheduleQueueReload()
-  askNextStep()
+  const said = typeof want.said === 'function' ? want.said() : want.said
+  toast.error(reason, {
+    id: said,
+    // the answer never came and the deal could not be read: the worker may send it again
+    action:
+      answerLost(error) && !want.fields
+        ? {
+            label: __('Retry'),
+            onClick: () =>
+              pickStage(slot.doctype, slot.name, want.status, {
+                silent: want.silent,
+              }),
+          }
+        : undefined,
+  })
+}
+
+/** The open deal's stage, at the tap (see pickStage); `from` is the stage on screen before the tap, `said` a toast a refusal replaces. */
+export function setStage(status, { from, said } = {}) {
+  pickStage(activeDealDoctype.value, activeDeal.value, status, { from, said })
 }
 
 // Silent stage change ("Cambiar SIN avisar"): the server suppresses campaign
 // auto-sends for this save — for stale orders closed late, so the customer
 // doesn't get a confusing months-later WhatsApp.
-export async function setStageSilent(status) {
-  if (!activeDeal.value) return
-  const undo = _patchQueueRow(activeDealDoctype.value, activeDeal.value, {
-    status,
+export function setStageSilent(status, { from, said } = {}) {
+  pickStage(activeDealDoctype.value, activeDeal.value, status, {
+    from,
+    said,
+    silent: true,
   })
-  try {
-    await setStatusSilent(activeDealDoctype.value, activeDeal.value, status)
-  } catch (e) {
-    undo?.()
-    toast.error(errorText(e, __('No se pudo cambiar el estado')))
-    return
-  }
-  scheduleQueueReload()
-  askNextStep()
 }
 
 // Lost-stage capture. A status whose type is 'Lost' (Deal: Cancelado/Abandonado;
@@ -2851,50 +3054,84 @@ export async function setStageSilent(status) {
 // throws on BOTH CRM Deal and CRM Lead — so a bare setStage(status) is rejected and the
 // inbox change silently no-ops. requestStage gates a Lost status behind a reason prompt;
 // commitLostStage writes status + reason + notes together so validation passes.
-export const lostStagePrompt = ref(null) // { status } while awaiting a reason, else null
+// { status, doctype, name, from, reason?, notes?, error? } while awaiting a reason, else null
+export const lostStagePrompt = ref(null)
 
-export async function requestStage(status, type) {
+export function requestStage(status, type, { from } = {}) {
   if (!activeDeal.value || status == null) return
   if (type === 'Lost') {
-    lostStagePrompt.value = { status }
+    lostStagePrompt.value = {
+      status,
+      doctype: activeDealDoctype.value,
+      name: activeDeal.value,
+      from,
+    }
     return
   }
   // Completado/Entregado can auto-send WhatsApp to the customer — explicit
   // confirm before committing (wrong-WABA misclick guard, utils/statusGuard),
   // with the silent escape for stale orders.
-  guardStatusChange(status, () => setStage(status), {
-    onSilent: () => setStageSilent(status),
+  guardStatusChange(status, () => setStage(status, { from }), {
+    onSilent: () => setStageSilent(status, { from }),
   })
 }
 
-export async function commitLostStage(reason, notes = '') {
+/** «Guardar» on the reason prompt: it closes at the tap and the stage goes with its reason (a refusal opens it again). */
+export function commitLostStage(reason, notes = '') {
   const p = lostStagePrompt.value
-  if (!p || !activeDeal.value) return
-  const undo = _patchQueueRow(activeDealDoctype.value, activeDeal.value, {
-    status: p.status,
-  })
-  try {
-    await call('frappe.client.set_value', {
-      doctype: activeDealDoctype.value,
-      name: activeDeal.value,
-      fieldname: {
-        status: p.status,
-        lost_reason: reason,
-        lost_notes: notes || '',
-      },
-    })
-  } catch (e) {
-    undo?.()
-    toast.error(errorText(e, __('No se pudo cambiar el estado')))
-    return
-  }
+  const name = p?.name || activeDeal.value
+  if (!p || !name) return
   lostStagePrompt.value = null
-  scheduleQueueReload()
-  loadThread()
+  pickStage(p.doctype || activeDealDoctype.value, name, p.status, {
+    from: p.from,
+    fields: { lost_reason: reason, lost_notes: notes || '' },
+  })
 }
 
 export function cancelLostStage() {
   lostStagePrompt.value = null
+}
+
+/**
+ * An etiqueta added to or taken off a deal or lead, at the tap: the list row shows it now
+ * and the write runs on the deal's queue. Resolves true once saved; false when refused,
+ * with the row put back and the reason told (the caller puts its own list back).
+ */
+export function tagConversation(doctype, name, tag, { add = true } = {}) {
+  const flip = (on) => {
+    const row = queueRows.value.find(isRow(doctype, name))
+    if (!row) return
+    const tags = (row.tags || []).filter((t) => t !== tag)
+    _patchQueueRow(doctype, name, { tags: on ? [...tags, tag] : tags })
+  }
+  flip(add)
+  return dealWrites(doctype, name).run(
+    async () => {
+      try {
+        await call(
+          add
+            ? 'doco_marketing.api.inbox.tag_conversation'
+            : 'doco_marketing.api.inbox.untag_conversation',
+          { doctype, name, tag },
+        )
+      } catch (error) {
+        flip(!add)
+        toast.error(
+          errorText(
+            error,
+            add ? __('No se pudo etiquetar') : __('No se pudo quitar'),
+          ),
+        )
+        return false
+      }
+      // a new etiqueta joins the suggestions without reading them again
+      const known = conversationTags.data
+      if (add && Array.isArray(known) && !known.includes(tag))
+        conversationTags.setData([...known, tag])
+      return true
+    },
+    { settle: false },
+  )
 }
 
 // Catch-up after a realtime gap (socket reconnect, tab back from a long hidden

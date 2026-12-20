@@ -71,7 +71,6 @@
               <button
                 v-if="doc.next_activity_task"
                 class="min-h-11 rounded-6 bg-surface-green-3 px-3 py-2 text-sm font-semibold text-ink-green-9 hover:bg-surface-green-2 disabled:opacity-50 sm:min-h-0"
-                :disabled="finishing"
                 :aria-keyshortcuts="'h'"
                 @click="completeTask"
               >
@@ -81,7 +80,6 @@
               <button
                 v-if="!closed"
                 class="min-h-11 rounded-6 bg-surface-gray-2 px-3 py-2 text-sm font-semibold text-ink-gray-8 hover:bg-surface-gray-3 disabled:opacity-50 sm:min-h-0"
-                :disabled="finishing"
                 :aria-keyshortcuts="'p'"
                 @click="snooze"
               >
@@ -90,7 +88,6 @@
               </button>
               <button
                 class="min-h-11 rounded-6 bg-surface-gray-10 px-3 py-2 text-sm font-semibold text-ink-base hover:bg-surface-gray-9 sm:min-h-0"
-                :disabled="finishing"
                 :aria-keyshortcuts="'n'"
                 @click="schedule"
               >
@@ -298,7 +295,7 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, watch } from 'vue'
 import { createResource } from 'frappe-ui'
 import { DEAL_OVERVIEW_FIELDS, pageRead } from '@/utils/recordPage'
 import { usersStore } from '@/stores/users'
@@ -308,7 +305,14 @@ import {
   openNextStep,
   snoozeNextStep,
 } from '@/composables/useNextStep'
-import { hasTaller, salesDocsEnabled, reloadQueue } from '@/composables/inbox'
+import {
+  hasTaller,
+  salesDocsEnabled,
+  dealSaved,
+  dealWrites,
+  reloadQueueOnBandeja,
+  shownStage,
+} from '@/composables/inbox'
 import { ensureSalesSummary, reloadSalesSummary } from '@/composables/salesDocs'
 import { dealRepairs, loadDealRepairs } from '@/composables/dealRepairs'
 import { formatMoney } from '@/composables/crmFormat'
@@ -358,7 +362,12 @@ const amounts = createResource({
   params: { names: [props.name] },
   onError: () => {},
 })
-const doc = computed(() => record.data || {})
+// a stage picked and not answered yet shows over what was read
+const doc = computed(() => {
+  const data = record.data || {}
+  const status = shownStage('CRM Deal', props.name, data.status)
+  return status === data.status ? data : { ...data, status }
+})
 // The deal in words, for the pendiente and project it hands off (never its ID alone).
 const dealLabel = computed(() => doc.value.deal_name || props.name)
 // The contract's value; before it answers (or if it cannot), the deal's own
@@ -380,7 +389,6 @@ const value = computed(() => {
 const closed = computed(() =>
   ['Won', 'Lost'].includes(stages.getDealStatus(doc.value.status)?.type),
 )
-const finishing = ref(false)
 function dateLabel(value) {
   return value
     ? new Date(value + 'T12:00:00').toLocaleDateString(tenantLocale(), {
@@ -418,19 +426,67 @@ function completeTask() {
   if (!doc.value.next_activity_task) return
   openNextStep({ deal: props.name, mode: 'complete' })
 }
-async function snooze() {
-  if (finishing.value) return
-  finishing.value = true
-  try {
-    await snoozeNextStep(props.name)
-  } finally {
-    finishing.value = false
-  }
+// The card's step as the server keeps it: the deal's next_activity_* fields.
+const STEP_FIELDS = {
+  next_activity_task: 'task',
+  next_activity_title: 'title',
+  next_activity_at: 'at',
+  next_activity_type: 'type',
 }
+function patchStep(step) {
+  if (!record.data) return
+  const patch = {}
+  for (const [field, key] of Object.entries(STEP_FIELDS))
+    patch[field] = step[key] || null
+  record.setData({ ...record.data, ...patch })
+}
+const pad = (n) => String(n).padStart(2, '0')
+// One day later, as the server moves it: from the step's day (today when it is
+// late), same hour; a step without a date or no step at all: tomorrow at 10:00.
+function dayLater(at) {
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const [date = '', time = ''] = String(at || '').split(' ')
+  const [y, m, d] = date.split('-').map(Number)
+  const step = y ? new Date(y, m - 1, d) : today
+  const base = step > today ? step : today
+  base.setDate(base.getDate() + 1)
+  const clock = at && time ? time.slice(0, 8) : '10:00:00'
+  return `${base.getFullYear()}-${pad(base.getMonth() + 1)}-${pad(base.getDate())} ${clock}`
+}
+// «Posponer» moves the step's date at the tap; the snooze runs on the deal's queue (its
+// toast offers «Deshacer») and a refusal puts the date back.
+function snooze() {
+  const before = { ...doc.value }
+  patchStep({
+    task: before.next_activity_task || 'new',
+    title: before.next_activity_title || __('Follow up'),
+    at: dayLater(before.next_activity_at),
+    type: before.next_activity_type || 'Task',
+  })
+  dealWrites('CRM Deal', props.name).run(
+    async () => {
+      if (await snoozeNextStep(props.name)) return
+      const back = {}
+      for (const [field, key] of Object.entries(STEP_FIELDS))
+        back[key] = before[field]
+      patchStep(back)
+    },
+    { settle: false },
+  )
+}
+// A saved step (the dialog, a snooze, the keys) answers with the deal's step: the card
+// takes it from the answer, no read of the deal after it.
 watch(nextStepChanged, (change) => {
   if (change?.deal !== props.name) return
-  record.fetch()
-  reloadQueue()
+  if (change.state) patchStep(change.state)
+  else record.fetch()
+  reloadQueueOnBandeja()
+})
+// A stage write answered: the card keeps it.
+watch(dealSaved, (saved) => {
+  if (saved?.doctype !== 'CRM Deal' || saved.name !== props.name) return
+  if (record.data) record.setData({ ...record.data, status: saved.doc.status })
 })
 function seed(resource, method, params) {
   resource.loading = true

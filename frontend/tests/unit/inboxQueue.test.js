@@ -214,6 +214,9 @@ describe('cold-start cache', () => {
 })
 
 describe('optimistic stage change (spec 3.7)', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
   it('patches the queue row immediately and keeps it on success', async () => {
     const { inbox, queue } = await freshInbox()
     queue.data = [row('D-1', { status: 'Abierto' })]
@@ -223,11 +226,12 @@ describe('optimistic stage change (spec 3.7)', () => {
     let resolveCall
     const { __callState } = await import('frappe-ui')
     __callState.behavior = () => new Promise((res) => (resolveCall = res))
-    const p = inbox.setStage('Ganado')
-    // BEFORE the server answers, the chip already moved
+    inbox.setStage('Ganado')
+    // BEFORE the write is even sent, the chip already moved
     expect(inbox.queueRows.value[0].status).toBe('Ganado')
-    resolveCall({})
-    await p
+    await vi.advanceTimersByTimeAsync(inbox.STAGE_HOLD_MS)
+    resolveCall({ status: 'Ganado' })
+    await vi.advanceTimersByTimeAsync(0)
     expect(inbox.queueRows.value[0].status).toBe('Ganado')
   })
 
@@ -241,13 +245,17 @@ describe('optimistic stage change (spec 3.7)', () => {
     __callState.behavior = async () => {
       throw new Error('validacion')
     }
-    await inbox.setStage('Ganado')
+    inbox.setStage('Ganado')
+    await vi.advanceTimersByTimeAsync(inbox.STAGE_HOLD_MS)
     expect(inbox.queueRows.value[0].status).toBe('Abierto')
     expect(toast.error).toHaveBeenCalled()
   })
 })
 
 describe('lost-stage capture (audit: untested path)', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
   it('commitLostStage writes status+reason+notes together and clears the prompt', async () => {
     const { inbox, queue } = await freshInbox()
     queue.data = [row('D-3', { status: 'Abierto' })]
@@ -258,7 +266,11 @@ describe('lost-stage capture (audit: untested path)', () => {
     const { __callState } = await import('frappe-ui')
     __callState.behavior = async (...a) => calls.push(a)
     inbox.lostStagePrompt.value = { status: 'Cancelado' }
-    await inbox.commitLostStage('No contestó', 'nota')
+    inbox.commitLostStage('No contestó', 'nota')
+    // the prompt closes and the chip moves at the tap
+    expect(inbox.lostStagePrompt.value).toBeNull()
+    expect(inbox.queueRows.value[0].status).toBe('Cancelado')
+    await vi.advanceTimersByTimeAsync(inbox.STAGE_HOLD_MS)
     const [url, params] = calls[0]
     expect(url).toBe('frappe.client.set_value')
     // the single fieldname-dict write is what makes validate_lost_reason pass
@@ -267,25 +279,31 @@ describe('lost-stage capture (audit: untested path)', () => {
       lost_reason: 'No contestó',
       lost_notes: 'nota',
     })
-    expect(inbox.lostStagePrompt.value).toBeNull()
     expect(inbox.queueRows.value[0].status).toBe('Cancelado')
   })
 
-  it('a rejected lost-stage write reverts the row and keeps the prompt open', async () => {
+  it('a rejected lost-stage write reverts the row and opens the prompt again with why', async () => {
     const { inbox, queue } = await freshInbox()
     queue.data = [row('D-4', { status: 'Abierto' })]
     await inbox.reloadQueue()
     inbox.activeDealDoctype.value = 'CRM Deal'
     inbox.activeDeal.value = 'D-4'
-    const { __callState, toast } = await import('frappe-ui')
+    const { __callState } = await import('frappe-ui')
     __callState.behavior = async () => {
-      throw new Error('lost_reason requerido')
+      throw Object.assign(new Error('x'), {
+        messages: ['lost_reason requerido'],
+      })
     }
     inbox.lostStagePrompt.value = { status: 'Cancelado' }
-    await inbox.commitLostStage('', '')
+    inbox.commitLostStage('Precio', 'caro')
+    await vi.advanceTimersByTimeAsync(inbox.STAGE_HOLD_MS)
     expect(inbox.queueRows.value[0].status).toBe('Abierto')
-    expect(inbox.lostStagePrompt.value).toEqual({ status: 'Cancelado' })
-    expect(toast.error).toHaveBeenCalled()
+    expect(inbox.lostStagePrompt.value).toMatchObject({
+      status: 'Cancelado',
+      reason: 'Precio',
+      notes: 'caro',
+      error: 'lost_reason requerido',
+    })
   })
 
   it('setStage on a deal outside the loaded pages is a safe no-patch (null undo)', async () => {
@@ -298,7 +316,9 @@ describe('lost-stage capture (audit: untested path)', () => {
     __callState.behavior = async () => {
       throw new Error('rechazado')
     }
-    await inbox.setStage('Ganado') // must not throw on the undo?.() null path
+    vi.useFakeTimers()
+    inbox.setStage('Ganado') // must not throw on the null-row path
+    await vi.advanceTimersByTimeAsync(inbox.STAGE_HOLD_MS)
     expect(inbox.queueRows.value.map((r) => r.name)).toEqual(['A'])
   })
 })

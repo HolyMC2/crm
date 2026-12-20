@@ -62910,3 +62910,10 @@ msgstr "Leyendo {0}…"
 msgctxt "CFDI"
 msgid "Link"
 msgstr "Ligar"
+#: frontend/src/components/doco/inbox/DealHeader.vue
+msgid "Task done"
+msgstr "Tarea hecha"
+
+#: frontend/src/components/doco/inbox/DealContextPanel.vue
+msgid "Could not assign."
+msgstr "No se pudo asignar."

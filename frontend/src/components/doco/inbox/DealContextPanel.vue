@@ -584,6 +584,10 @@ import {
   setStage,
   setStageSilent,
   requestStage,
+  shownStage,
+  dealSaved,
+  dealWrites,
+  tagConversation,
   mobileBack,
   openThreadSearch,
   initials,
@@ -594,7 +598,9 @@ import {
 } from '@/composables/inbox'
 
 const { dealStatuses } = statusesStore()
-const { crmUsers, isManager } = usersStore()
+// read off the store: a computed pulled out of a Pinia setup store is unwrapped once
+const userStore = usersStore()
+const { isManager } = userStore
 
 const { makeCall } = globalStore()
 
@@ -682,18 +688,48 @@ watch(
     }),
 )
 const row = computed(() => {
-  if (queueRow.value.deal) return queueRow.value
   const d = dealRes.data || {}
   const l = leadRes.data || {}
-  return {
-    deal: activeDeal.value,
-    status: d.status,
-    contact_name:
-      d.lead_name || d.first_name || l.lead_name || d.mobile_no || l.mobile_no,
-    mobile_no: d.mobile_no || l.mobile_no,
-    lead_score: l.lead_score ?? d.lead_score,
-    score_grade: l.score_grade ?? d.score_grade,
-  }
+  const base = queueRow.value.deal
+    ? queueRow.value
+    : {
+        deal: activeDeal.value,
+        status: d.status,
+        contact_name:
+          d.lead_name ||
+          d.first_name ||
+          l.lead_name ||
+          d.mobile_no ||
+          l.mobile_no,
+        mobile_no: d.mobile_no || l.mobile_no,
+        lead_score: l.lead_score ?? d.lead_score,
+        score_grade: l.score_grade ?? d.score_grade,
+      }
+  // a stage picked and not answered yet shows over what was read
+  const status = shownStage(
+    activeDealDoctype.value,
+    activeDeal.value,
+    base.status,
+  )
+  return status === base.status ? base : { ...base, status }
+})
+// A stage write answered: the pane takes its fields (the stage, the deal's new
+// «modified» for the next pipeline change) instead of reading the deal again.
+watch(dealSaved, (saved) => {
+  const data = dealRes.data
+  if (
+    !saved ||
+    !data ||
+    saved.name !== activeDeal.value ||
+    saved.doctype !== activeDealDoctype.value
+  )
+    return
+  const patch = {}
+  for (const [field, value] of Object.entries(saved.doc))
+    if (field in data) patch[field] = value
+  dealRes.setData({ ...data, ...patch })
+  // «Cambiar SIN avisar» answers without the deal's «modified»
+  if ('modified' in data && !saved.doc.modified) dealRes.reload()
 })
 const name = computed(() => row.value.contact_name || row.value.mobile_no || '')
 const grade = computed(() => row.value.score_grade)
@@ -883,30 +919,23 @@ const statusOpts = computed(() =>
       onClick: () => changeStatus(s.name, s.type),
     })),
 )
-async function changeStatus(status, type) {
+// The chip shows the new stage at the tap; the write follows on the deal's queue and
+// its answer patches the pane (no read after it). `said`: a toast a refusal replaces.
+function changeStatus(status, type, { said } = {}) {
   if (!activeDeal.value || status === row.value.status) return
+  const from = row.value.status
   // A Lost-type status needs a reason captured first (validate_lost_reason on Deal AND
   // Lead); requestStage opens the prompt and commitLostStage writes status + reason together.
   if (type === 'Lost') {
-    requestStage(status, type)
+    requestStage(status, type, { from })
     return
   }
   // Completado/Entregado auto-send WhatsApp — explicit confirm first (statusGuard),
   // with the silent escape for stale orders. Resolves 'changed'/'silent'/false so
   // macros can skip their success toast on cancel.
-  return guardStatusChange(
-    status,
-    async () => {
-      await setStage(status)
-      dealRes.reload()
-    },
-    {
-      onSilent: async () => {
-        await setStageSilent(status)
-        dealRes.reload()
-      },
-    },
-  )
+  return guardStatusChange(status, () => setStage(status, { from, said }), {
+    onSilent: () => setStageSilent(status, { from, said }),
+  })
 }
 
 const assignees = computed(() => {
@@ -917,27 +946,79 @@ const assignees = computed(() => {
   }
 })
 const userOpts = computed(() =>
-  (crmUsers.value || []).map((u) => ({
+  (userStore.crmUsers || []).map((u) => ({
     label: u.full_name || u.name,
     onClick: () => assignUser(u.name),
   })),
 )
-async function assignUser(user) {
-  if (assignees.value.some((a) => a.name === user)) return
-  await frappeCall('frappe.desk.form.assign_to.add', {
-    doctype: activeDealDoctype.value,
-    name: activeDeal.value,
-    assign_to: [user],
-  })
-  dealRes.reload()
+// Assignees and etiquetas change on screen at the tap; the writes run in order on the
+// deal's queue, and a refusal puts that one change back with the reason.
+function assignedNames() {
+  try {
+    return JSON.parse(dealRes.data?._assign || '[]')
+  } catch {
+    return []
+  }
 }
-async function removeAssignee(user) {
-  await frappeCall('crm.api.doc.remove_assignments', {
-    doctype: activeDealDoctype.value,
-    name: activeDeal.value,
-    assignees: JSON.stringify([user]),
-  })
-  dealRes.reload()
+// `deal` is the conversation the change belongs to: the pane may show another by then
+function patchDeal(deal, field, value) {
+  if (dealRes.data && deal === activeDeal.value)
+    dealRes.setData({ ...dealRes.data, [field]: value })
+}
+function setAssigned(deal, change) {
+  if (dealRes.data && deal === activeDeal.value)
+    patchDeal(deal, '_assign', JSON.stringify(change(assignedNames())))
+}
+const withUser = (user) => (list) =>
+  list.includes(user) ? list : [...list, user]
+const withoutUser = (user) => (list) => list.filter((u) => u !== user)
+
+function assignUser(user) {
+  if (!dealRes.data || assignees.value.some((a) => a.name === user)) return
+  const doctype = activeDealDoctype.value
+  const deal = activeDeal.value
+  setAssigned(deal, withUser(user))
+  const writes = dealWrites(doctype, deal)
+  writes.run(
+    async () => {
+      let out
+      try {
+        out = await frappeCall('frappe.desk.form.assign_to.add', {
+          doctype,
+          name: deal,
+          assign_to: [user],
+        })
+      } catch (error) {
+        setAssigned(deal, withoutUser(user))
+        toast.error(errorText(error, __('Could not assign.')))
+        return
+      }
+      // the answer lists who is assigned now (at most five), unless more is on its way
+      if (Array.isArray(out) && out.length < 5 && writes.queued <= 1)
+        setAssigned(deal, () => out.map((a) => a.owner))
+    },
+    { settle: false },
+  )
+}
+function removeAssignee(user) {
+  const doctype = activeDealDoctype.value
+  const deal = activeDeal.value
+  setAssigned(deal, withoutUser(user))
+  dealWrites(doctype, deal).run(
+    async () => {
+      try {
+        await frappeCall('crm.api.doc.remove_assignments', {
+          doctype,
+          name: deal,
+          assignees: JSON.stringify([user]),
+        })
+      } catch (error) {
+        setAssigned(deal, withUser(user))
+        toast.error(errorText(error, __('Could not remove.')))
+      }
+    },
+    { settle: false },
+  )
 }
 
 const tags = computed(() =>
@@ -953,25 +1034,30 @@ function startAddTag() {
   addingTag.value = true
   nextTick(() => tagInput.value?.focus())
 }
+function setTags(deal, change) {
+  patchDeal(deal, '_user_tags', change(tags.value).join(','))
+}
+const withTag = (tag) => (list) => (list.includes(tag) ? list : [...list, tag])
+const withoutTag = (tag) => (list) => list.filter((t) => t !== tag)
+// the shared etiqueta action (the header's dialog uses it too)
 async function addTag() {
-  const t = newTag.value.trim()
+  // as the server keeps it
+  const t = newTag.value.trim().slice(0, 60)
   newTag.value = ''
   addingTag.value = false
-  if (!t || tags.value.includes(t)) return
-  await frappeCall('frappe.desk.doctype.tag.tag.add_tag', {
-    tag: t,
-    dt: activeDealDoctype.value,
-    dn: activeDeal.value,
-  })
-  dealRes.reload()
+  if (!t || !dealRes.data || tags.value.includes(t)) return
+  const deal = activeDeal.value
+  setTags(deal, withTag(t))
+  if (!(await tagConversation(activeDealDoctype.value, deal, t)))
+    setTags(deal, withoutTag(t))
 }
 async function removeTag(t) {
-  await frappeCall('frappe.desk.doctype.tag.tag.remove_tag', {
-    tag: t,
-    dt: activeDealDoctype.value,
-    dn: activeDeal.value,
-  })
-  dealRes.reload()
+  const deal = activeDeal.value
+  setTags(deal, withoutTag(t))
+  if (
+    !(await tagConversation(activeDealDoctype.value, deal, t, { add: false }))
+  )
+    setTags(deal, withTag(t))
 }
 
 function openTemplate() {
@@ -980,6 +1066,8 @@ function openTemplate() {
     convoTemplateOpen.value = true
   })
 }
+// The macros answer at the tap (after the guard's confirm): the template review opens
+// while the stage write follows; a refusal replaces the toast with the reason.
 async function macroListo() {
   const ready = repairReadyStage(dealStatuses.data || [])
   if (!ready) {
@@ -990,37 +1078,23 @@ async function macroListo() {
     )
     return
   }
-  try {
-    const changed = await changeStatus(ready.name, ready.type)
-    if (changed === false) return
-  } catch (e) {
-    toast.error(
-      errorText(e, __('No se pudo actualizar la etapa de reparación.')),
-    )
-    return
-  }
+  let said
+  const changed = await changeStatus(ready.name, ready.type, {
+    said: () => said,
+  })
+  if (changed === false) return
   openTemplate()
-  toast.success(
+  said = toast.success(
     __('Estado actualizado: {0}. Revisa y envía la plantilla.', [ready.name]),
   )
 }
 async function macroCompletado() {
-  let confirmed
-  try {
-    confirmed = await changeStatus('Completado')
-  } catch (e) {
-    toast.error(
-      errorText(
-        e,
-        __(
-          'No se pudo marcar como completado — ¿existe el estado "Completado"?',
-        ),
-      ),
-    )
-    return
-  }
+  let said
+  const confirmed = await changeStatus('Completado', undefined, {
+    said: () => said,
+  })
   if (confirmed === false) return // user cancelled the WhatsApp-send guard
-  toast.success(__('Trato marcado como completado.'))
+  said = toast.success(__('Trato marcado como completado.'))
 }
 function macroPago() {
   openTemplate()

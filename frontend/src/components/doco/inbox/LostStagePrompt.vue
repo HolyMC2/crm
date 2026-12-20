@@ -5,6 +5,7 @@
   driven by the shared `lostStagePrompt` state (set by requestStage when a Lost-type
   status is picked) and commits status + reason + notes together via commitLostStage,
   so CRM Deal.validate_lost_reason passes instead of silently rejecting the change.
+  «Guardar» closes it at the tap; a refusal opens it again with what was typed and why.
 -->
 <template>
   <Dialog v-model="open" :title="__('Motivo de cancelación')" @close="onCancel">
@@ -46,12 +47,7 @@
         <div><ErrorMessage :message="error" /></div>
         <div class="flex gap-2">
           <Button :label="__('Cancel')" @click="onCancel" />
-          <Button
-            variant="solid"
-            :loading="saving"
-            :label="__('Save')"
-            @click="save"
-          />
+          <Button variant="solid" :label="__('Save')" @click="save" />
         </div>
       </div>
     </template>
@@ -59,7 +55,6 @@
 </template>
 
 <script setup>
-import { errorText } from '@/utils/errorText'
 import Link from '@/components/Controls/Link.vue'
 import { createDocument } from '@/composables/document'
 import { Dialog } from 'frappe-ui'
@@ -74,7 +69,6 @@ const linkRef = ref(null)
 const lostReason = ref('')
 const lostNotes = ref('')
 const error = ref('')
-const saving = ref(false)
 
 // The Dialog is open whenever a Lost stage is pending. Closing it (X / esc / Cancel)
 // routes through cancelLostStage so the stage is abandoned, not half-applied.
@@ -85,13 +79,12 @@ const open = computed({
   },
 })
 
-// Reset the fields each time a fresh prompt opens.
+// Each prompt opens empty, or (refused) with what was typed and the server's reason.
 watch(lostStagePrompt, (p) => {
   if (p) {
-    lostReason.value = ''
-    lostNotes.value = ''
-    error.value = ''
-    saving.value = false
+    lostReason.value = p.reason || ''
+    lostNotes.value = p.notes || ''
+    error.value = p.error || ''
   }
 })
 
@@ -99,7 +92,7 @@ function onCancel() {
   cancelLostStage()
 }
 
-async function save() {
+function save() {
   if (!lostReason.value) {
     error.value = __('Lost Reason is required')
     return
@@ -109,15 +102,7 @@ async function save() {
     return
   }
   error.value = ''
-  saving.value = true
-  try {
-    await commitLostStage(lostReason.value, lostNotes.value)
-  } catch (e) {
-    error.value = errorText(e, __('No se pudo guardar.'))
-    saving.value = false
-    return
-  }
-  saving.value = false
+  commitLostStage(lostReason.value, lostNotes.value)
 }
 
 function onCreate(value, close) {

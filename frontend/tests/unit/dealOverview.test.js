@@ -82,11 +82,23 @@ vi.mock('@/composables/useNextStep', async (importOriginal) =>
 vi.mock('@/composables/inbox', async (importOriginal) =>
   (await import('./helpers/mockSwitch.js')).switchable(
     {
-      dealOverview: () => ({
-        hasTaller: mocks.hasTaller,
-        salesDocsEnabled: { value: false },
-        reloadQueue: mocks.reload,
-      }),
+      dealOverview: async () => {
+        const { reactive, shallowRef } = await import('vue')
+        // the deal's writes run one after another, as on its queue
+        let tail = Promise.resolve()
+        return {
+          hasTaller: mocks.hasTaller,
+          salesDocsEnabled: { value: false },
+          reloadQueueOnBandeja: mocks.reload,
+          dealSaved: (mocks.saved = shallowRef(null)),
+          stageShown: (mocks.stageShown = reactive(new Map())),
+          shownStage: (doctype, name, status) =>
+            mocks.stageShown.get(`${doctype}:${name}`) ?? status,
+          dealWrites: () => ({
+            run: (task) => (tail = tail.then(task)),
+          }),
+        }
+      },
       deal360Context: () => {
         const activeDeal = ref(null)
         const mobileView = ref('list')
@@ -127,6 +139,17 @@ vi.mock('@/components/doco/NextActivityChip.vue', () => ({
 }))
 
 vi.mock('@/components/doco/inbox/DealConversations.vue', () => ({
+  default: { template: '<div />' },
+}))
+
+// the deal's pendientes and projects load after the card; a test that waits on a
+// queued write would otherwise see them load the whole shell
+vi.mock('@/components/pendientes/RecordPendientes.vue', () => ({
+  __esModule: true,
+  default: { template: '<div />' },
+}))
+vi.mock('@/components/proyectos/RecordProyectos.vue', () => ({
+  __esModule: true,
   default: { template: '<div />' },
 }))
 
@@ -192,6 +215,7 @@ describe('dealOverview', () => {
     const record = reactive({
       data: { deal_owner: 'ana@example.invalid', ...doc },
       fetch: vi.fn(),
+      setData: (data) => (record.data = data),
       loading: false,
     })
     mocks.repairs = repairs
@@ -274,14 +298,15 @@ describe('dealOverview', () => {
       expect(keys).toEqual(['p', 'n'])
     })
 
-    it('done asks for the next step; snooze runs once at a time', async () => {
-      let finish
+    it('done asks for the next step; snooze moves the date at the tap, one snooze after another', async () => {
+      const finish = []
       mocks.snooze.mockImplementation(
-        () => new Promise((resolve) => (finish = resolve)),
+        () => new Promise((resolve) => finish.push(resolve)),
       )
       const ui = await mount({
         next_activity_task: 'TASK-9',
         next_activity_title: 'Confirmar presupuesto',
+        next_activity_at: '2099-03-10 16:30:00',
       })
       press(ui, 'Marcar como hecha')
       expect(mocks.open).toHaveBeenCalledWith({
@@ -289,21 +314,58 @@ describe('dealOverview', () => {
         mode: 'complete',
       })
       press(ui, 'Snooze one day')
+      // the card moved before the server answered, the buttons stay live
+      expect(ui.record.data.next_activity_at).toBe('2099-03-11 16:30:00')
+      expect(ui.button('Snooze one day P')?.disabled ?? false).toBe(false)
       press(ui, 'Snooze one day')
+      expect(ui.record.data.next_activity_at).toBe('2099-03-12 16:30:00')
+      await Promise.resolve()
       expect(mocks.snooze).toHaveBeenCalledTimes(1)
       expect(mocks.snooze).toHaveBeenCalledWith('DEAL-42')
-      finish()
+      finish[0]({ task: 'TASK-9', at: '2099-03-11 16:30:00' })
+      await vi.waitFor(() => expect(mocks.snooze).toHaveBeenCalledTimes(2))
+      finish[1]({ task: 'TASK-9', at: '2099-03-12 16:30:00' })
     })
 
-    it('reloads the card and the queue when this deal’s step is saved anywhere', async () => {
+    it('a refused snooze puts the step back', async () => {
+      mocks.snooze.mockResolvedValue(null)
+      const ui = await mount({
+        next_activity_task: 'TASK-9',
+        next_activity_title: 'Confirmar presupuesto',
+        next_activity_at: '2099-03-10 16:30:00',
+      })
+      press(ui, 'Snooze one day')
+      expect(ui.record.data.next_activity_at).toBe('2099-03-11 16:30:00')
+      await vi.waitFor(() =>
+        expect(ui.record.data.next_activity_at).toBe('2099-03-10 16:30:00'),
+      )
+      expect(ui.record.data.next_activity_title).toBe('Confirmar presupuesto')
+    })
+
+    it('takes this deal’s saved step from the answer, with no read of the deal', async () => {
       const ui = await mount()
       ui.record.fetch.mockClear()
       mocks.changed.value = { deal: 'OTHER', state: {} }
       await nextTick()
-      expect(ui.record.fetch).not.toHaveBeenCalled()
-      mocks.changed.value = { deal: 'DEAL-42', state: {} }
+      expect(mocks.reload).not.toHaveBeenCalled()
+      mocks.changed.value = {
+        deal: 'DEAL-42',
+        state: {
+          task: 'TASK-3',
+          title: 'Llamar',
+          at: '2099-01-02 10:00:00',
+          type: 'Call',
+        },
+      }
       await nextTick()
-      expect(ui.record.fetch).toHaveBeenCalled()
+      expect(ui.record.fetch).not.toHaveBeenCalled()
+      expect(ui.record.data).toMatchObject({
+        next_activity_task: 'TASK-3',
+        next_activity_title: 'Llamar',
+        next_activity_at: '2099-01-02 10:00:00',
+      })
+      expect(ui.el.textContent).toContain('Llamar')
+      // the Bandeja's list follows only where it is on screen
       expect(mocks.reload).toHaveBeenCalled()
     })
   })
@@ -314,6 +376,24 @@ describe('dealOverview', () => {
       globalThis.__ = identity
       delete window.translated_doctypes
     })
+    it('shows a picked stage at the tap and keeps the saved one', async () => {
+      const ui = await mount({ status: 'Negociación' })
+      ui.record.fetch.mockClear()
+      mocks.stageShown.set('CRM Deal:DEAL-42', 'Cotizado')
+      await nextTick()
+      expect(ui.el.textContent).toContain('Cotizado')
+      mocks.saved.value = {
+        doctype: 'CRM Deal',
+        name: 'DEAL-42',
+        doc: { status: 'Cotizado' },
+      }
+      mocks.stageShown.delete('CRM Deal:DEAL-42')
+      await nextTick()
+      expect(ui.record.data.status).toBe('Cotizado')
+      expect(ui.el.textContent).toContain('Cotizado')
+      expect(ui.record.fetch).not.toHaveBeenCalled()
+    })
+
     it('names a standard stage in Spanish and a tenant stage as written', async () => {
       window.translated_doctypes = ['CRM Deal Status']
       globalThis.__ = (text) =>

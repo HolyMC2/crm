@@ -466,9 +466,11 @@ import {
   computed,
   inject,
   nextTick,
+  reactive,
   ref,
   watch,
 } from 'vue'
+import { errorText } from '@/utils/errorText'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Button,
@@ -519,6 +521,10 @@ import {
   resolveRequest,
   resolveRequested,
   requestStage,
+  shownStage,
+  dealSaved,
+  dealWrites,
+  tagConversation,
   openContext,
   openLedger,
   openThreadSearch,
@@ -527,7 +533,6 @@ import {
   initials,
   timeAgo,
   salesDocsEnabled,
-  reloadQueue,
   conversationTags,
   hasTaller,
 } from '@/composables/inbox'
@@ -677,20 +682,46 @@ watch(
 )
 const fetched = computed(() => fetchedFor.value === activeDeal.value)
 const row = computed(() => {
-  if (queueRow.value.deal) return queueRow.value
   const d = (fetched.value && dealFetch.data) || {}
   const l = (fetched.value && leadFetch.data) || {}
-  return {
-    deal: activeDeal.value,
-    status: d.status,
-    contact_name:
-      d.lead_name || d.first_name || l.lead_name || d.mobile_no || l.mobile_no,
-    mobile_no: d.mobile_no || l.mobile_no,
-    lead_score: l.lead_score ?? d.lead_score,
-    score_grade: l.score_grade ?? d.score_grade,
-    deal_owner: d.deal_owner,
-    ...replyRow.value,
-  }
+  const base = queueRow.value.deal
+    ? queueRow.value
+    : {
+        deal: activeDeal.value,
+        status: d.status,
+        contact_name:
+          d.lead_name ||
+          d.first_name ||
+          l.lead_name ||
+          d.mobile_no ||
+          l.mobile_no,
+        mobile_no: d.mobile_no || l.mobile_no,
+        lead_score: l.lead_score ?? d.lead_score,
+        score_grade: l.score_grade ?? d.score_grade,
+        deal_owner: d.deal_owner,
+        ...replyRow.value,
+      }
+  // a stage picked and not answered yet shows over what was read (off the
+  // Bandeja there is no list row to carry it)
+  const status = shownStage(
+    activeDealDoctype.value,
+    activeDeal.value,
+    base.status,
+  )
+  return status === base.status ? base : { ...base, status }
+})
+// A stage write answered: the header keeps its answer, no read of the deal after it.
+watch(dealSaved, (saved) => {
+  const data = dealFetch.data
+  if (
+    !saved ||
+    !data ||
+    !fetched.value ||
+    saved.name !== activeDeal.value ||
+    saved.doctype !== activeDealDoctype.value
+  )
+    return
+  dealFetch.setData({ ...data, status: saved.doc.status })
 })
 const name = computed(
   () =>
@@ -777,15 +808,16 @@ const repairChips = computed(() =>
 const stageOptions = computed(() =>
   visibleStages.value.map((s) => ({
     label: stageLabel(s.name, isDeal.value ? DEAL_STATUS : LEAD_STATUS),
-    onClick: () => requestStage(s.name, s.type),
+    onClick: () => changeStage(s.name),
   })),
 )
 
 // The stepper knows a status NAME only — resolve its type so requestStage can
 // still route a Lost pick into the reason prompt.
 function changeStage(status) {
+  if (status === row.value.status) return
   const s = visibleStages.value.find((x) => x.name === status)
-  requestStage(status, s?.type)
+  requestStage(status, s?.type, { from: row.value.status })
 }
 
 // WhatsApp 24h customer-service window (free-form until 24h after last inbound;
@@ -916,7 +948,7 @@ useRecordActions(() =>
   }),
 )
 
-// ── 🏷 etiquetas — optimistic local list; queue refresh reconciles ──
+// ── 🏷 etiquetas — the local list at the tap; the shared action saves it ──
 const showTagsDialog = ref(false)
 const newTag = ref('')
 const localTags = ref([])
@@ -935,37 +967,23 @@ function openTags() {
   showTagsDialog.value = true
 }
 async function addTag(tag) {
-  tag = (tag || '').trim()
+  // as the server keeps it
+  tag = (tag || '').trim().slice(0, 60)
   if (!tag || localTags.value.includes(tag)) return
   localTags.value.push(tag)
   newTag.value = ''
-  try {
-    await frappeCall('doco_marketing.api.inbox.tag_conversation', {
-      doctype: activeDealDoctype.value,
-      name: activeDeal.value,
-      tag,
-    })
-    conversationTags.fetch()
-    reloadQueue({ merge: true })
-  } catch (e) {
+  if (!(await tagConversation(activeDealDoctype.value, activeDeal.value, tag)))
     localTags.value = localTags.value.filter((t) => t !== tag)
-    toast.error(e.messages?.[0] || __('No se pudo etiquetar'))
-  }
 }
 async function removeTag(tag) {
   localTags.value = localTags.value.filter((t) => t !== tag)
-  try {
-    await frappeCall('doco_marketing.api.inbox.untag_conversation', {
-      doctype: activeDealDoctype.value,
-      name: activeDeal.value,
-      tag,
-    })
-    conversationTags.fetch()
-    reloadQueue({ merge: true })
-  } catch (e) {
-    localTags.value.push(tag)
-    toast.error(e.messages?.[0] || __('No se pudo quitar'))
-  }
+  const saved = await tagConversation(
+    activeDealDoctype.value,
+    activeDeal.value,
+    tag,
+    { add: false },
+  )
+  if (!saved && !localTags.value.includes(tag)) localTags.value.push(tag)
 }
 
 const isSnoozed = computed(() =>
@@ -1097,13 +1115,17 @@ const mobileMenu = computed(() => [
   },
 ])
 
-// next action: earliest open task on this deal
+// next action: earliest open task on this lead (the next ones wait in memory, so
+// «Marcar hecho» shows the following task at the tap)
+const TASKS_PAGE = 3
 const tasks = createListResource({
   doctype: 'CRM Task',
   fields: ['name', 'title', 'status', 'due_date', 'priority'],
   orderBy: 'due_date asc',
-  pageLength: 1,
+  pageLength: TASKS_PAGE,
 })
+// tasks marked done here whose write the list has not read back
+const doneHere = reactive(new Set())
 watch(
   activeDeal,
   (d) => {
@@ -1117,8 +1139,11 @@ watch(
   },
   { immediate: true },
 )
+const openTasks = computed(() =>
+  (tasks.data || []).filter((t) => !doneHere.has(t.name)),
+)
 const nextTask = computed(() => {
-  const t = tasks.data?.[0]
+  const t = openTasks.value[0]
   return t ? { name: t.name, title: t.title, due: t.due_date } : null
 })
 const dueLabel = computed(() => {
@@ -1127,16 +1152,45 @@ const dueLabel = computed(() => {
   return d.toLocaleDateString()
 })
 
-async function markDone() {
-  if (!nextTask.value) return
-  await frappeCall('frappe.client.set_value', {
-    doctype: 'CRM Task',
-    name: nextTask.value.name,
-    fieldname: 'status',
-    value: 'Done',
+// «Marcar hecho»: the task leaves at the tap with «Deshacer»; the write runs on the
+// lead's queue and a refusal brings the task back with the reason.
+function setTaskStatus(task, status, { said } = {}) {
+  const done = status === 'Done'
+  if (done) doneHere.add(task.name)
+  else doneHere.delete(task.name)
+  dealWrites(activeDealDoctype.value, activeDeal.value).run(
+    async () => {
+      try {
+        await frappeCall('frappe.client.set_value', {
+          doctype: 'CRM Task',
+          name: task.name,
+          fieldname: 'status',
+          value: status,
+        })
+      } catch (error) {
+        if (done) doneHere.delete(task.name)
+        else doneHere.add(task.name)
+        toast.error(errorText(error, __('No se pudo guardar.')), { id: said })
+        return
+      }
+      // every task read is done: one read shows the ones after them
+      if (done && !openTasks.value.length && tasks.data?.length >= TASKS_PAGE)
+        tasks.reload()
+    },
+    { settle: false },
+  )
+}
+function markDone() {
+  const task = openTasks.value[0]
+  if (!task) return
+  const said = toast.success(__('Task done'), {
+    duration: 8000,
+    action: {
+      label: __('Undo'),
+      onClick: () => setTaskStatus(task, task.status, { said }),
+    },
   })
-  toast.success(__('Tarea completada'))
-  tasks.reload()
+  setTaskStatus(task, 'Done', { said })
 }
 function reschedule() {
   // open the real wired CRM Task modal (date/assignee/priority/reminder) for editing

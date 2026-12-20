@@ -269,6 +269,12 @@ input[type='checkbox'].rounded-4 {
 .menu-content {
   z-index: 101;
 }
+/* A long menu (a whole team to assign) scrolls inside the room the screen has
+   beside its trigger instead of running past the screen's edge. */
+.menu-content[data-slot='content'] {
+  max-height: var(--reka-dropdown-menu-content-available-height);
+  overflow-y: auto;
+}
 /* On touch screens a menu row is a thumb target (44px, 15px text), like the
    WhatsApp ⋮ menu; mouse menus keep frappe-ui's compact rows. */
 @media (pointer: coarse) {
