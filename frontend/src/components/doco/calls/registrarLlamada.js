@@ -8,16 +8,9 @@ import { call } from 'frappe-ui'
 import { useTapWrites } from '@/composables/useTapWrites'
 import { errorText, saidNo } from '@/utils/errorText'
 
-export const DIRECTIONS = Object.freeze([
-  { value: 'Outgoing', label: 'Saliente' },
-  { value: 'Incoming', label: 'Entrante' },
-])
-
-export const OUTCOMES = Object.freeze([
-  { value: 'Completed', label: 'Contestada' },
-  { value: 'No Answer', label: 'Sin respuesta' },
-  { value: 'Busy', label: 'Ocupado' },
-])
+// The values crm.api.calls.log takes; the sheet words them.
+export const DIRECTIONS = Object.freeze(['Outgoing', 'Incoming'])
+export const OUTCOMES = Object.freeze(['Completed', 'No Answer', 'Busy'])
 
 const ROW_FIELDS = [
   'name',
@@ -128,5 +121,12 @@ export function useRegistrarLlamada({ reload = null, onSaved = null } = {}) {
     return [...local.value.filter((r) => !read.has(r.name) && keep(r)), ...rows]
   }
 
-  return { registrar, withLocal, local, writes }
+  /** A list read that brings a saved call carries it from then on: a call deleted or changed elsewhere later is not shown from here. */
+  function seen(rows) {
+    const read = new Set(rows.map((r) => r.name))
+    if (local.value.some((r) => !r.pending && read.has(r.name)))
+      local.value = local.value.filter((r) => r.pending || !read.has(r.name))
+  }
+
+  return { registrar, withLocal, seen, local, writes }
 }

@@ -14,7 +14,7 @@
         :deselectable="false"
         :label="__('Llamadas')"
       />
-      <div class="scb min-h-0 flex-1 overflow-y-auto pb-24">
+      <div ref="list" class="scb min-h-0 flex-1 overflow-y-auto pb-24">
         <CallsBoard
           v-model:days="days"
           v-model:focus="focus"
@@ -44,6 +44,7 @@
           :subtitle-tone="MISSED.includes(r.status) ? 'danger' : ''"
           :data-fresh="live.fresh.value.has(r.name) || undefined"
           :data-pending="r.pending || undefined"
+          :data-call="r.name"
           data-testid="call-row"
           @click="openCall(r)"
         >
@@ -128,7 +129,7 @@
       </div>
 
       <!-- rows -->
-      <div class="scb min-h-0 flex-1 overflow-y-auto">
+      <div ref="list" class="scb min-h-0 flex-1 overflow-y-auto">
         <div
           v-if="calls.loading && !rows.length"
           class="py-10 text-center text-sm text-ink-gray-5"
@@ -150,6 +151,7 @@
           :style="`grid-template-columns:${GRID};min-height:52px`"
           :data-fresh="live.fresh.value.has(r.name) || undefined"
           :data-pending="r.pending || undefined"
+          :data-call="r.name"
           data-testid="call-row"
           @click="openCall(r)"
         >
@@ -295,6 +297,7 @@ import {
 } from '@/components/ui'
 import { formatPhone } from '@/composables/crmFormat'
 import { statusLabel } from '@/utils/display'
+import { scrollWithin } from '@/utils/scrollWithin'
 import { call } from 'frappe-ui'
 
 // Direction, contact, when, how long, who was on shift, then what the
@@ -315,12 +318,28 @@ function logCall() {
   registrarOpen.value = true
 }
 const registro = useRegistrarLlamada({ reload: () => calls.reload() })
-function registrar(entry) {
-  const docname = entry.args.reference_docname
-  // the title the row will read, known at the tap: no read for it
-  if (docname && entry.label)
+// the list that scrolls: the new call comes into view when the board or a
+// scrolled list hides it, and nothing moves when it shows already
+const list = ref(null)
+async function registrar(entry) {
+  const { reference_doctype: doctype, reference_docname: docname } = entry.args
+  // the title the row will read, known at the tap: a contact's or a lead's
+  // name is the one the list reads; a deal's title is not (NAME_FIELDS)
+  if (
+    docname &&
+    entry.label &&
+    doctype !== 'CRM Deal' &&
+    !(docname in refNames.value)
+  )
     refNames.value = { ...refNames.value, [docname]: entry.label }
   registro.registrar(entry)
+  await nextTick()
+  const row = [...(list.value?.querySelectorAll('[data-call]') || [])].find(
+    (el) => el.dataset.call === entry.args.request_id,
+  )
+  if (!row) return
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+  scrollWithin(row, { block: 'nearest', behavior: still ? 'auto' : 'smooth' })
 }
 // Which calls the view shows: a call logged here joins the open tab's rows.
 function inView(r) {
@@ -404,6 +423,7 @@ const calls = createListResource({
 })
 const read = computed(() => calls.data || [])
 const rows = computed(() => registro.withLocal(read.value, inView))
+watch(read, registro.seen)
 // A call that comes in or a teammate logs shows at once, highlighted.
 const live = useLiveList('CRM Call Log', async () => {
   const before = rows.value.map((r) => r.name)

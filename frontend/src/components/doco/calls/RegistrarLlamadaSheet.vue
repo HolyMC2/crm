@@ -89,16 +89,16 @@
           :aria-label="group.label"
         >
           <button
-            v-for="o in group.options"
-            :key="o.value"
+            v-for="value in group.options"
+            :key="value"
             type="button"
             role="radio"
-            :class="chipClass(form[group.key] === o.value)"
-            :aria-checked="form[group.key] === o.value"
-            :data-llamada-chip="o.value"
-            @click="form[group.key] = o.value"
+            :class="chipClass(form[group.key] === value)"
+            :aria-checked="form[group.key] === value"
+            :data-llamada-chip="value"
+            @click="form[group.key] = value"
           >
-            {{ o.label }}
+            {{ group.word(value) }}
           </button>
         </div>
       </div>
@@ -169,7 +169,7 @@ import {
 import { useRecentPicks } from '@/composables/useRecentPicks'
 import { newRequestId } from '@/composables/useTapWrites'
 import { formatPhone } from '@/composables/crmFormat'
-import { kindLabel } from '@/utils/display'
+import { kindLabel, statusLabel } from '@/utils/display'
 import {
   DIRECTIONS,
   OUTCOMES,
@@ -182,9 +182,20 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:open', 'registrar'])
 
+// the list's own words for a call: its direction and statusLabel(…, 'call')
 const CHIPS = [
-  { key: 'direction', label: __('Entrante o saliente'), options: DIRECTIONS },
-  { key: 'outcome', label: __('Cómo salió'), options: OUTCOMES },
+  {
+    key: 'direction',
+    label: __('Entrante o saliente'),
+    options: DIRECTIONS,
+    word: (value) => (value === 'Outgoing' ? __('Saliente') : __('Entrante')),
+  },
+  {
+    key: 'outcome',
+    label: __('Cómo salió'),
+    options: OUTCOMES,
+    word: (value) => statusLabel(value, 'call'),
+  },
 ]
 
 const recent = useRecentPicks('muelle:llamadas-recent')
@@ -258,15 +269,15 @@ watch(query, (text) => {
 })
 async function look(q) {
   const mine = ++asked
-  let rows = []
+  let rows = null
   try {
     rows = (await call('crm.api.calls.people', { q })) || []
   } catch {
-    // nobody found: the number stays to type
+    // an unanswered search says nothing: «Sin coincidencias» is for an answer
   }
   if (mine !== asked) return
-  found.value = rows
-  searched.value = true
+  found.value = rows || []
+  searched.value = !!rows
 }
 
 function pick(person) {

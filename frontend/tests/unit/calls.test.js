@@ -32,6 +32,7 @@ import {
 } from '@/utils/cadenceScaffold'
 import { nextTouchLabel, touchLabel } from '@/utils/cadenceStatus'
 import { canSubmitNote, MAX_NOTE_LEN } from '@/utils/coachingFormat'
+import { scrollWithin } from '@/utils/scrollWithin'
 import {
   barPct,
   fmtLift,
@@ -78,11 +79,35 @@ vi.mock('@/composables/telephony', async () => {
   }
 })
 
-vi.mock('frappe-ui', () => ({
-  FormControl: { render: () => null },
-  call: vi.fn(),
-  toast: { success: vi.fn() },
+// the calls page's list of calls (CallsView): `rows` is what its read brings
+const callList = vi.hoisted(() => ({ rows: [] }))
+
+vi.mock('frappe-ui', async () => {
+  const { reactive } = await import('vue')
+  return {
+    FormControl: { render: () => null },
+    call: vi.fn(),
+    toast: { success: vi.fn() },
+    createListResource: () => {
+      const list = reactive({ data: [], loading: false, filters: {} })
+      // a read answers after the page has set up, as over the network
+      list.reload = async () => {
+        await Promise.resolve()
+        list.data = [...callList.rows]
+      }
+      return list
+    },
+  }
+})
+
+vi.mock('@/composables/liveList', () => ({
+  useLiveList: () => ({ fresh: { value: new Set() }, mark: () => {} }),
 }))
+
+vi.mock('@/utils/scrollWithin', async (importOriginal) => {
+  const real = await importOriginal()
+  return { ...real, scrollWithin: vi.fn() }
+})
 
 vi.mock('@/components/ui', async (importOriginal) => {
   const kit = await importOriginal()
@@ -723,6 +748,186 @@ describe('registrarLlamada', () => {
     expect(parseDuration('')).toBe(0)
     expect(parseDuration('3:75')).toBeNull()
     expect(parseDuration('tres')).toBeNull()
+  })
+
+  it('words the chips as the list words a call', async () => {
+    const { host } = await mount()
+    const chips = [...host.querySelectorAll('[data-llamada-chip]')].map((b) =>
+      b.textContent.trim(),
+    )
+    expect(chips).toEqual([
+      'Saliente',
+      'Entrante',
+      'Contestada',
+      'Sin respuesta',
+      'Ocupado',
+    ])
+  })
+
+  it('a search that did not answer says nothing; an empty answer says so', async () => {
+    let fails = true
+    frappeCall.mockImplementation(async (method) => {
+      if (method === 'crm.api.calls.people' && fails)
+        throw new TypeError('Failed to fetch')
+      return []
+    })
+    const { host } = await mount()
+    await type(host, '[data-llamada-buscar]', 'ana')
+    await new Promise((r) => setTimeout(r, 300))
+    await flush()
+    expect(host.textContent).not.toContain('Sin coincidencias')
+    fails = false
+    await type(host, '[data-llamada-buscar]', 'anab')
+    await new Promise((r) => setTimeout(r, 300))
+    await flush()
+    expect(host.textContent).toContain('Sin coincidencias')
+  })
+
+  it('a read that brings a saved call carries it from then on', async () => {
+    frappeCall.mockImplementation(async (method, args) =>
+      method === 'crm.api.calls.log' ? saved(args) : [],
+    )
+    let registro
+    const app = createApp(
+      defineComponent({
+        setup() {
+          registro = useRegistrarLlamada()
+          return () => null
+        },
+      }),
+    )
+    app.mount(document.createElement('div'))
+    cleanups.push(() => app.unmount())
+    const args = (request_id) => ({
+      request_id,
+      direction: 'Outgoing',
+      outcome: 'Completed',
+      number: '6691112233',
+      duration: 0,
+    })
+    await registro.registrar({ args: args('kept-0001'), reopen: () => {} })
+    registro.registrar({ args: args('wait-0002'), reopen: () => {} })
+    const names = (rows) => rows.map((r) => r.name)
+    expect(names(registro.withLocal([]))).toEqual(['wait-0002', 'kept-0001'])
+    // the list read brings the saved call: a later read without it (deleted
+    // elsewhere) no longer shows it; the one still saving stays
+    registro.seen([{ name: 'kept-0001' }, { name: 'wait-0002' }])
+    expect(names(registro.withLocal([]))).toEqual(['wait-0002'])
+  })
+
+  describe('on the calls page', () => {
+    const width = window.innerWidth
+    async function page(phone) {
+      window.innerWidth = phone ? 305 : 1280
+      window.dispatchEvent(new Event('resize'))
+      const { default: CallsView } = await import('@/pages/CallsView.vue')
+      const host = document.createElement('div')
+      document.body.append(host)
+      const app = createApp(CallsView)
+      app.config.globalProperties.__ = globalThis.__
+      app.mount(host)
+      cleanups.push(() => {
+        app.unmount()
+        host.remove()
+        callList.rows = []
+        window.innerWidth = width
+        window.dispatchEvent(new Event('resize'))
+      })
+      await flush()
+      return host
+    }
+    async function logCall(host) {
+      const door = [...host.querySelectorAll('button')].find(
+        (b) =>
+          b.getAttribute('aria-label') === 'Registrar llamada' ||
+          b.textContent.trim() === 'Registrar llamada',
+      )
+      door.click()
+      await vi.waitFor(() =>
+        expect(host.querySelector('[data-llamada-registrar]')).not.toBeNull(),
+      )
+    }
+    beforeEach(() => scrollWithin.mockClear())
+
+    it('brings the new call into view, still saving, when the board hides it', async () => {
+      frappeCall.mockImplementation((method) =>
+        method === 'crm.api.calls.log' ? new Promise(() => {}) : [],
+      )
+      callList.rows = [
+        {
+          name: 'CL-1',
+          type: 'Incoming',
+          status: 'Completed',
+          from: '6690001111',
+          start_time: '2026-12-19 10:00:00',
+        },
+      ]
+      const host = await page(true)
+      await logCall(host)
+      await type(host, '[data-llamada-numero]', '669 111 2233')
+      host.querySelector('[data-llamada-guardar]').click()
+      await flush()
+      const id = logs()[0][1].request_id
+      const [row, options] = scrollWithin.mock.calls[0]
+      expect(row.dataset.call).toBe(id)
+      expect(row.hasAttribute('data-pending')).toBe(true)
+      expect(row.textContent).toContain('Registrando…')
+      expect(options).toEqual({ block: 'nearest', behavior: 'smooth' })
+      const order = [...host.querySelectorAll('[data-call]')].map(
+        (el) => el.dataset.call,
+      )
+      expect(order).toEqual([id, 'CL-1'])
+    })
+
+    it('a call on a deal reads the name the list gives that deal', async () => {
+      localStorage.setItem(
+        'muelle:llamadas-recent',
+        JSON.stringify([
+          {
+            doctype: 'CRM Deal',
+            name: 'D-1',
+            label: 'Pantalla Ana',
+            n: 1,
+            at: 1,
+          },
+        ]),
+      )
+      callList.rows = [
+        {
+          name: 'CL-1',
+          type: 'Outgoing',
+          status: 'Completed',
+          to: '6691112233',
+          start_time: '2026-12-19 10:00:00',
+          reference_doctype: 'CRM Deal',
+          reference_docname: 'D-1',
+        },
+      ]
+      frappeCall.mockImplementation(async (method, args) => {
+        if (method === 'crm.api.calls.log') return new Promise(() => {})
+        if (method === 'crm.api.calls.people')
+          return [{ ...args, label: 'Pantalla Ana', phone: '6691112233' }]
+        if (method === 'frappe.client.get_list' && args.doctype === 'CRM Deal')
+          return [{ name: 'D-1', lead_name: 'Ana López' }]
+        return []
+      })
+      const host = await page(false)
+      await logCall(host)
+      const bubble = [
+        ...host.querySelectorAll('[data-testid="recent-picks"] button'),
+      ].find((b) => b.textContent.includes('Pantalla Ana'))
+      bubble.click()
+      await flush()
+      host.querySelector('[data-llamada-guardar]').click()
+      await flush()
+      const rows = [...host.querySelectorAll('[data-call]')]
+      expect(rows).toHaveLength(2)
+      for (const row of rows) {
+        expect(row.textContent).toContain('Ana López')
+        expect(row.textContent).not.toContain('Pantalla Ana')
+      }
+      expect(scrollWithin.mock.calls[0][0]).toBe(rows[0])
+    })
   })
 })
 
