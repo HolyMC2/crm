@@ -3169,8 +3169,9 @@ let left = false
 onBeforeUnmount(() => (left = true))
 // A lost answer goes again as the same request (Doco answers what it did).
 const RESEND_MS = [1000, 3000]
-// A change announced this soon after a write here is that write's echo.
-const OWN_ECHO_MS = 4000
+// A change announced this soon after a write here is that write's echo: the
+// live watch below runs at most every 10 s, so an echo can wait that long.
+const OWN_ECHO_MS = 12000
 let lastWrite = 0
 
 const here = (item) => !left && props.item === item && Boolean(data.value)
@@ -3618,12 +3619,13 @@ useLiveWatch(
   hoyLive(socket),
   ['Item', 'Item Price', 'Stock Ledger Entry'],
   (batch) => {
-    // The echo of this page's own write: its answer already painted it.
+    // The echo of this page's own write (announced, or found by the hub's
+    // minute check): its answer already painted it, so the page counts as read.
     if (
-      (!batch || batch.reason === 'change') &&
+      (!batch || ['change', 'reconcile'].includes(batch.reason)) &&
       (taps.queued || Date.now() - lastWrite < OWN_ECHO_MS)
     )
-      return
+      return true
     if (!boot.value?.enabled || !readGate.admit(batch)) return
     if (!data.value) return
     if (
