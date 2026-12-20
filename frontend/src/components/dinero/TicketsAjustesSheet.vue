@@ -506,9 +506,11 @@ function store(s) {
   s.solo = solo
   delete storeProblems[name]
   flipping++
+  // a later tap that the books kept has the last word: no reason under it
   const flipBack = (reason) => {
     const now = setup.value?.tiendas?.find((t) => t.name === name)
-    if (now && now.solo === solo) now.solo = solo ? 0 : 1
+    if (now?.solo !== solo) return
+    now.solo = solo ? 0 : 1
     storeProblems[name] = reason
     // the reason sits under the store, which may be at the sheet's edge
     nextTick(() =>

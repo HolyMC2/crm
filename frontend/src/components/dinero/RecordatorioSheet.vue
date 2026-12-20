@@ -227,10 +227,15 @@ function same(shown) {
 }
 
 function refused(typed, problem, here) {
-  if (!here || gone || queue.sheetOpen())
-    return toast.error(`Recordatorio: ${problem}`)
+  if (!here || gone) return toast.error(`Recordatorio: ${problem}`)
+  // open again meanwhile: the reason joins what the worker is choosing now
+  if (props.open) {
+    form.problem = problem
+    return
+  }
+  if (queue.sheetOpen()) return toast.error(`Recordatorio: ${problem}`)
   Object.assign(form, typed, { problem })
-  reopening = !props.open
+  reopening = true
   emit('update:open', true)
 }
 </script>

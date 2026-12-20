@@ -71,6 +71,7 @@
           <span
             v-for="t in group.tags"
             :key="t.label"
+            :ref="(el) => (chips[t.label] = el)"
             class="inline-flex min-h-8 items-center rounded-full bg-surface-gray-2 px-3 text-sm text-ink-gray-8"
             >{{ t.label }}</span
           >
@@ -134,7 +135,7 @@
 </template>
 
 <script setup>
-import { computed, inject, reactive, ref, watch } from 'vue'
+import { computed, inject, nextTick, reactive, ref, watch } from 'vue'
 import { Button, toast } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
 import { errorText } from '@/components/bancos/bancos'
@@ -143,6 +144,7 @@ import {
   PAGE_WRITES,
   porExplicarApi,
 } from '@/components/dinero/porExplicar'
+import { scrollWithin } from '@/utils/scrollWithin'
 
 const GROUP_WORDS = Object.freeze({
   Business: 'Del negocio',
@@ -161,6 +163,8 @@ const starter = ref([])
 const picked = ref([])
 const problem = ref('')
 const form = reactive({ label: '', grupo: 'Business', words: '' })
+// each tag's chip, to bring a new one into the sheet's view
+const chips = {}
 const EMPTY = Object.freeze({ label: '', grupo: 'Business', words: '' })
 
 const groups = computed(() =>
@@ -237,6 +241,14 @@ function create(tags) {
   picked.value = picked.value.filter((t) => !made.has(t))
   Object.assign(form, EMPTY)
   for (const t of added) saving.add(t.label)
+  // the new tag may land above the form, out of the sheet's view
+  if (added.length)
+    nextTick(() =>
+      scrollWithin(chips[added[0].label], {
+        block: 'nearest',
+        behavior: 'auto',
+      }),
+    )
   return queue.run(
     async ({ company, reread }) => {
       try {

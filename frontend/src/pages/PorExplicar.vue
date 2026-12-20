@@ -570,8 +570,8 @@ const hechos = reactive([])
 // a group an undo put back while the page on screen lacks it: id → {group, at, until}
 // (until: the write generation from which a read has it again)
 const back = reactive(new Map())
-// an undo whose answer and re-read were both lost: id → {entry, names, reason, after};
-// the first read from after its write says whether the books undid it
+// undos whose answer and re-read were both lost: key → {after, decide(page)};
+// the first read from after its write says what the books did
 const unsure = new Map()
 const problems = reactive({})
 const lists = reactive(Object.fromEntries(LISTS.map((k) => [k, emptyList()])))
@@ -710,8 +710,14 @@ const items = computed(() => {
       at: h.at,
       item: { key: h.key, hecho: withAccount(h) },
     })),
+    // answered again before a read, it shows as its new result only
     ...[...back.values()]
-      .filter((b) => !listed.has(b.group.id) && painted.value < b.until)
+      .filter(
+        (b) =>
+          !listed.has(b.group.id) &&
+          painted.value < b.until &&
+          !writes.isHidden(b.group.id, painted.value),
+      )
       .map((b) => ({ at: b.at, item: groupItem(b.group) })),
   ]
   for (const p of placed.sort((a, b) => a.at - b.at))
@@ -1171,11 +1177,17 @@ function undo(h) {
         if (left === null) {
           if (mine !== epoch || !g) return refuse(errorText(e))
           held = true
-          unsure.set(g.id, {
-            entry,
-            names: entry.booked || [],
-            reason: errorText(e),
+          const reason = errorText(e)
+          // its movements waiting again mean the books undid it; else the result comes back
+          unsure.set(`grupo:${g.id}`, {
             after: writes.readFrom() + 1,
+            decide: (page) => {
+              writes.pending.delete(g.id)
+              back.delete(g.id)
+              if (stillWaiting(page, entry.booked || []).length) return
+              entry.problem = reason
+              hechos.push(entry)
+            },
           })
         } else if (left.length) kept()
         else refuse(errorText(e))
@@ -1187,17 +1199,12 @@ function undo(h) {
   )
 }
 
-// A read from after an undo whose answer was lost: its movements waiting again
-// mean the books undid it; else its result comes back with the reason.
+// A read from after an undo whose answer was lost decides it.
 function settleUnsure(page, from) {
-  for (const [id, u] of unsure) {
+  for (const [key, u] of unsure) {
     if (from < u.after) continue
-    unsure.delete(id)
-    writes.pending.delete(id)
-    back.delete(id)
-    if (stillWaiting(page, u.names).length) continue
-    u.entry.problem = u.reason
-    hechos.push(u.entry)
+    unsure.delete(key)
+    u.decide(page)
   }
 }
 
@@ -1393,18 +1400,17 @@ function linkOrPay(rows, key) {
 // «Deshacer» of a list's links or payments: the rows say «Deshaciendo…» at the
 // tap and the list's line keeps what the books hold until they answer, since
 // cancelling a payment may ask the PAC; undone, the rows wait again in the list.
-// A refusal puts the rows and the undo back with the reason.
+// A refusal puts the rows back with the reason. A link or payment of the list
+// answered meanwhile keeps its result and its undo.
 function undoList(key) {
   const list = lists[key]
   if (list.busy || !list.canUndo) return
-  const before = {
-    done: list.done,
-    pairs: list.pairs,
-    canUndo: list.canUndo,
-    text: list.text,
-  }
   const pares = list.pairs
   const asked = new Set(pares.map((p) => p.movimiento))
+  // what each asked row said: a refusal, or a row the books kept, says it again
+  const was = new Map(
+    list.done.filter((d) => asked.has(d.row.name)).map((d) => [d.row.name, d]),
+  )
   const mine = epoch
   Object.assign(list, {
     busy: true,
@@ -1415,10 +1421,39 @@ function undoList(key) {
         : d,
     ),
   })
-  const restore = (reason) =>
-    Object.assign(list, { ...before, problem: reason })
+  // The books' answer, on the list as it stands now: the rows undone wait in
+  // the list again, the other asked rows say what they did before.
+  const answered = (undone, reason = '') => {
+    const waiting = data.value?.[key] || []
+    const listed = new Set(waiting.map((r) => r.name))
+    const returned = [...was.values()]
+      .filter((d) => undone.has(d.row.name) && !listed.has(d.row.name))
+      .map((d) => d.row)
+    if (data.value && returned.length)
+      data.value[key] = [...waiting, ...returned]
+    const pairs = list.pairs.filter((p) => !undone.has(p.movimiento))
+    Object.assign(list, {
+      done: list.done.flatMap((d) =>
+        !asked.has(d.row.name)
+          ? [d]
+          : undone.has(d.row.name)
+            ? []
+            : [was.get(d.row.name) || d],
+      ),
+      pairs,
+      canUndo: pairs.length > 0,
+      problem: reason,
+      busy: false,
+    })
+    if (undone.size)
+      list.text = 'Deshecho: esos movimientos vuelven a estar por explicar.'
+  }
+  // the asked rows waiting again were undone
+  const decide = (left, reason) =>
+    answered(new Set(left), left.length < asked.size ? reason : '')
   return run(
     async ({ company, reread }) => {
+      let reason
       try {
         const out = await porExplicarApi('deshacer_ligados', {
           company,
@@ -1426,41 +1461,25 @@ function undoList(key) {
           cancelar: list.cancel ? 1 : 0,
           pagina: 0,
         })
-        if (mine !== epoch) return
-        undoneRows(key, before, new Set(out?.undone || asked))
+        if (mine === epoch) answered(new Set(out?.undone || asked))
+        return
       } catch (e) {
         if (mine !== epoch) return
-        if (booksSaidNo(e)) return restore(errorText(e))
-        // no answer: a read says which rows the books undid
-        const left = await reread([...asked])
-        if (mine !== epoch) return
-        if (!left?.length) return restore(errorText(e))
-        undoneRows(key, before, new Set(left))
-        if (left.length < asked.size) list.problem = errorText(e)
-      } finally {
-        if (mine === epoch) list.busy = false
+        reason = errorText(e)
+        if (booksSaidNo(e)) return answered(new Set(), reason)
       }
+      // no answer: a read says which rows the books undid
+      const left = await reread([...asked])
+      if (mine !== epoch) return
+      if (left !== null) return decide(left, reason)
+      // that read was lost too: the rows keep «Deshaciendo…» until a read decides
+      unsure.set(`lista:${key}`, {
+        after: writes.readFrom() + 1,
+        decide: (page) => decide(stillWaiting(page, [...asked]), reason),
+      })
     },
     { settleMs: 0 },
   )
-}
-
-// The rows the books undid wait in the list again; the rest keep what they did.
-function undoneRows(key, before, undone) {
-  const list = lists[key]
-  const waiting = data.value?.[key] || []
-  const listed = new Set(waiting.map((r) => r.name))
-  const returned = before.done
-    .filter((d) => undone.has(d.row.name) && !listed.has(d.row.name))
-    .map((d) => d.row)
-  if (data.value && returned.length) data.value[key] = [...waiting, ...returned]
-  const pairs = before.pairs.filter((p) => !undone.has(p.movimiento))
-  Object.assign(list, {
-    done: before.done.filter((d) => !undone.has(d.row.name)),
-    pairs,
-    canUndo: pairs.length > 0,
-    text: 'Deshecho: esos movimientos vuelven a estar por explicar.',
-  })
 }
 
 // Another company: nothing of the one before stays on screen or waits to paint.

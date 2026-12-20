@@ -2749,7 +2749,7 @@ describe('porExplicar', () => {
         expect(
           host.querySelector('[data-por-explicar-grupo="ANTHROPIC"]'),
         ).toBeNull()
-        return () => page
+        return (next) => (page = next)
       }
       const group = () =>
         host.querySelector('[data-por-explicar-grupo="ANTHROPIC"]')
@@ -2843,6 +2843,50 @@ describe('porExplicar', () => {
         expect(
           host.querySelector('[data-por-explicar-hecho]').textContent,
         ).toContain('ANTHROPIC: 2 movimientos explicados')
+      })
+
+      it('answered again before the read after its undo, the group shows once: as its new result', async () => {
+        vi.useFakeTimers()
+        const setPage = await bookAnthropic({
+          answer: (undone) => {
+            undone()
+            return Promise.resolve({ undone: ['JV-1', 'JV-2'] })
+          },
+        })
+        button('Deshacer').click()
+        await flush()
+        // the books undid it; the read after the undo has not painted yet
+        expect(group()).not.toBeNull()
+        const base = state2.call.getMockImplementation()
+        let explained
+        state2.call.mockImplementation((method, args) =>
+          method.endsWith('.explicar')
+            ? new Promise((resolve) => (explained = resolve))
+            : base(method, args),
+        )
+        group().querySelector('[data-por-explicar-si]').click()
+        await flush()
+        const shown = () => ({
+          groups: host.querySelectorAll('[data-por-explicar-grupo="ANTHROPIC"]')
+            .length,
+          results: host.querySelectorAll('[data-por-explicar-hecho]').length,
+        })
+        expect(shown()).toEqual({ groups: 0, results: 1 })
+        setPage(estado([PETRO]))
+        explained(booked)
+        await flush()
+        // answered, still before a read: one result, with its undo
+        expect(shown()).toEqual({ groups: 0, results: 1 })
+        expect(
+          host.querySelector(
+            '[data-por-explicar-hecho] [data-por-explicar-deshacer]',
+          ),
+        ).not.toBeNull()
+        await settle()
+        expect(shown()).toEqual({ groups: 0, results: 1 })
+        expect(
+          state2.call.mock.calls.filter(([m]) => m.endsWith('.explicar')),
+        ).toHaveLength(2)
       })
     })
 
@@ -3657,6 +3701,40 @@ describe('porExplicar', () => {
       ).toContain('permiso para cambiar el plan de dinero')
     })
 
+    it('a reminder refused while its sheet is open again keeps what the worker is choosing, the reason in its foot', async () => {
+      let refuse
+      state2.call.mockImplementation(async (method) => {
+        if (method.endsWith('.estado')) return estado([])
+        if (method.endsWith('.recordatorio_guardar'))
+          return new Promise((resolve, reject) => (refuse = reject))
+        throw new Error(method)
+      })
+      await mount()
+      const checked = (selector) =>
+        host.querySelector(selector).getAttribute('aria-checked')
+      host.querySelector('[data-por-explicar-recordatorio]').click()
+      await flush()
+      host.querySelector('[data-recordatorio-hora="21"]').click()
+      host.querySelector('[data-recordatorio-guardar]').click()
+      await flush()
+      host.querySelector('[data-por-explicar-recordatorio]').click()
+      await flush()
+      host.querySelector('[data-recordatorio-cada="14"]').click()
+      await flush()
+      refuse(
+        refusal(
+          'Pídele a tu encargado permiso para cambiar el plan de dinero.',
+        ),
+      )
+      await flush()
+      expect(checked('[data-recordatorio-hora="21"]')).toBe('true')
+      expect(checked('[data-recordatorio-cada="14"]')).toBe('true')
+      expect(
+        host.querySelector('[data-sheet-actions] [data-recordatorio-problema]')
+          .textContent,
+      ).toContain('permiso para cambiar el plan de dinero')
+    })
+
     const YA = [
       {
         name: 'BT20',
@@ -3857,6 +3935,148 @@ describe('porExplicar', () => {
       expect(
         list().querySelector('[data-por-explicar-deshacer]'),
       ).not.toBeNull()
+    })
+
+    describe('a list’s undo touches only the rows it asked for', () => {
+      const BT23 = {
+        ...FACTURAS[0],
+        name: 'BT23',
+        description: 'PAPELERIA CENTRO',
+        amount: 120,
+        invoice: {
+          doctype: 'Purchase Invoice',
+          name: 'PINV-8',
+          party: 'Papelería Centro',
+        },
+      }
+      const list = () => host.querySelector('[data-lista-pareada="facturas"]')
+      const row = (name) =>
+        list().querySelector(`[data-lista-pareada-fila="${name}"]`)
+      const pay = () =>
+        list().querySelector('[data-lista-pareada-accion="facturas"]')
+      const undos = () =>
+        state2.call.mock.calls
+          .filter(([m]) => m.endsWith('.deshacer_ligados'))
+          .map(([, a]) => JSON.parse(a.pares).map((p) => p.name))
+      // BT22 paid with its «Deshacer»; a read brings BT23, paid too, and the
+      // batch of BT22 is undone while the books have not answered BT23's payment
+      const undoWhilePaying = async (undo) => {
+        vi.useFakeTimers()
+        let page = { ...estado([]), facturas: FACTURAS }
+        let paid
+        state2.call.mockImplementation(async (method, args) => {
+          if (method.endsWith('.estado')) return page
+          if (method.endsWith('.pagar')) {
+            const [p] = JSON.parse(args.pares)
+            if (p.movimiento === 'BT22')
+              return {
+                results: [{ name: 'BT22', ok: true, payment: 'PE-5' }],
+              }
+            return new Promise(
+              (resolve) =>
+                (paid = () =>
+                  resolve({
+                    results: [{ name: 'BT23', ok: true, payment: 'PE-6' }],
+                  })),
+            )
+          }
+          if (method.endsWith('.deshacer_ligados')) return undo()
+          if (method.endsWith('.cuentas')) return { cards: [] }
+          throw new Error(method)
+        })
+        await mount()
+        pay().click()
+        await flush()
+        page = { ...estado([]), facturas: [BT23] }
+        await settle()
+        pay().click()
+        await flush()
+        expect(row('BT23').textContent).toContain('Registrando el pago…')
+        button('Deshacer').click()
+        await nextTick()
+        expect(row('BT22').textContent).toContain('Deshaciendo…')
+        paid()
+        await flush()
+        await flush()
+      }
+
+      it('undone, the payment answered meanwhile keeps its result and its undo', async () => {
+        await undoWhilePaying(async () => ({ undone: ['BT22'] }))
+        expect(undos()).toEqual([['PE-5']])
+        expect(row('BT22').textContent).toContain(
+          'Pago de la factura de Gasolinera Sur',
+        )
+        expect(row('BT23').textContent).toContain('Pago registrado y ligado.')
+        expect(
+          row('BT23').querySelector('[data-lista-pareada-guardando]'),
+        ).toBeNull()
+        button('Deshacer').click()
+        await flush()
+        expect(undos()).toEqual([['PE-5'], ['PE-6']])
+      })
+
+      it('refused, both payments stand with the reason, under one undo', async () => {
+        await undoWhilePaying(async () => {
+          throw refusal('El SAT no aceptó cancelar el complemento de pago.')
+        })
+        expect(row('BT22').textContent).toContain('Pago registrado y ligado.')
+        expect(row('BT23').textContent).toContain('Pago registrado y ligado.')
+        expect(
+          list().querySelector('[data-lista-pareada-guardando]'),
+        ).toBeNull()
+        expect(list().textContent).toContain(
+          'El SAT no aceptó cancelar el complemento de pago.',
+        )
+        button('Deshacer').click()
+        await flush()
+        expect(undos()).toEqual([['PE-5'], ['PE-5', 'PE-6']])
+      })
+    })
+
+    it('a list’s undo whose answer and read were both lost says «Deshaciendo…» until a read says what the books did', async () => {
+      vi.useFakeTimers()
+      let page = { ...estado([]), facturas: FACTURAS }
+      let readLost = false
+      state2.call.mockImplementation(async (method) => {
+        if (method.endsWith('.estado')) {
+          if (readLost) {
+            readLost = false
+            throw lost()
+          }
+          return page
+        }
+        if (method.endsWith('.pagar'))
+          return { results: [{ name: 'BT22', ok: true, payment: 'PE-5' }] }
+        if (method.endsWith('.deshacer_ligados')) {
+          readLost = true
+          throw lost()
+        }
+        if (method.endsWith('.cuentas')) return { cards: [] }
+        throw new Error(method)
+      })
+      await mount()
+      const list = () => host.querySelector('[data-lista-pareada="facturas"]')
+      const row = () => list().querySelector('[data-lista-pareada-fila="BT22"]')
+      list().querySelector('[data-lista-pareada-accion="facturas"]').click()
+      await flush()
+      page = { ...estado([]), facturas: [] }
+      await settle()
+      button('Deshacer').click()
+      await flush()
+      await flush()
+      // nothing said before a read: neither «Deshecho» nor the payment with a reason
+      expect(row().textContent).toContain('Deshaciendo…')
+      expect(list().querySelector('[role="alert"]')).toBeNull()
+      // the books did undo it: the read after the run has it waiting again
+      page = { ...estado([]), facturas: FACTURAS }
+      await settle()
+      expect(row().textContent).toContain(
+        'Pago de la factura de Gasolinera Sur',
+      )
+      expect(list().textContent).toContain(
+        'Deshecho: esos movimientos vuelven a estar por explicar.',
+      )
+      expect(list().querySelector('[role="alert"]')).toBeNull()
     })
 
     it('shows a tap at once and keeps taking taps while the server saves them in order', async () => {
