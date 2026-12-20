@@ -10,8 +10,23 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
+# Fast-tier static checks, allowlists and CI self-tests under scripts/ci/ that never run inside
+# Docker or migrate; everything else under scripts/ci/ still triggers native/migration/shell jobs.
+STATIC_CI_PATHS = (
+	"scripts/ci/check_api_contracts.py",
+	"scripts/ci/check_po_duplicates.py",
+	"scripts/ci/check_server_translations.py",
+	"scripts/ci/check_slop.py",
+	"scripts/ci/check_whitelist_permissions.py",
+	"scripts/ci/gate.py",
+	"scripts/ci/server_translations_baseline.json",
+	"scripts/ci/test_check_slop.py",
+	"scripts/ci/test_ci.py",
+	"scripts/ci/whitelist_permissions.json",
+)
+
 # fnmatch's `*` also matches `/`, so "frontend/*" is the whole tree.
-FAST_PATH = ("frontend/*", "docs/*", "*.md", "crm/locale/*.pot")
+FAST_PATH = ("frontend/*", "docs/*", "*.md", "crm/locale/*.pot", *STATIC_CI_PATHS)
 LOCALE = "crm/locale/*.po"
 
 # Shell APIs and their tests, plus the CI that runs them (so a change to the job proves itself).
@@ -44,8 +59,64 @@ MIGRATION_PATHS = (
 MIGRATE_HOOKS = ("before_install", "after_install", "before_migrate", "after_migrate")
 
 
+def _is_type_checking_guard(node):
+	"""Return True for `if TYPE_CHECKING:` or `if typing.TYPE_CHECKING:` guards."""
+	if not isinstance(node, ast.If):
+		return False
+	test = node.test
+	return (isinstance(test, ast.Name) and test.id == "TYPE_CHECKING") or (
+		isinstance(test, ast.Attribute) and test.attr == "TYPE_CHECKING"
+	)
+
+
+def _is_whitelisted_method(node):
+	"""Return True for methods decorated with `@frappe.whitelist`."""
+	for dec in node.decorator_list:
+		func = dec.func if isinstance(dec, ast.Call) else dec
+		if isinstance(func, ast.Attribute) and func.attr == "whitelist":
+			return True
+		if isinstance(func, ast.Name) and func.id == "whitelist":
+			return True
+	return False
+
+
+def _dotted_attr(node):
+	"""Return dotted attribute chain for `a.b.c`, or None if non-name rooted."""
+	parts = []
+	cur = node
+	while isinstance(cur, ast.Attribute):
+		parts.append(cur.attr)
+		cur = cur.value
+	if isinstance(cur, ast.Name):
+		parts.append(cur.id)
+		return ".".join(reversed(parts))
+	return None
+
+
+def _walk_runtime(node):
+	"""Yield AST nodes executed at runtime, skipping `if TYPE_CHECKING:` and whitelisted class methods."""
+	stack = [node]
+	while stack:
+		cur = stack.pop()
+		if _is_type_checking_guard(cur):
+			stack.extend(cur.orelse)
+			continue
+		yield cur
+		if isinstance(cur, ast.ClassDef):
+			for child in cur.body:
+				if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef) and _is_whitelisted_method(
+					child
+				):
+					continue
+				stack.append(child)
+			stack.extend(cur.bases)
+			stack.extend(cur.decorator_list)
+		else:
+			stack.extend(ast.iter_child_nodes(cur))
+
+
 def migrate_modules(root=ROOT):
-	"""crm/… .py paths of the modules the install and migrate hooks name, and every crm module reachable from those hook functions (top-level imports plus the hook function's own call graph within its module)."""
+	"""Return crm/… .py paths reachable from install and migrate hooks."""
 	files = {}
 	for path in (root / "crm").rglob("*.py"):
 		parts = path.relative_to(root).with_suffix("").parts
@@ -59,47 +130,64 @@ def migrate_modules(root=ROOT):
 			parts.pop()
 		return None
 
-	def collect_imports(nodes):
-		found = []
-		for node in nodes:
-			if isinstance(node, ast.Import):
-				found += [alias.name for alias in node.names]
-			elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
-				found += [node.module, *(f"{node.module}.{alias.name}" for alias in node.names)]
-		return found
+	def resolve_import_node(node, current_mod):
+		results = []
+		if isinstance(node, ast.Import):
+			for alias in node.names:
+				if alias.name == "crm" or alias.name.startswith("crm."):
+					tmod = resolve(alias.name)
+					if tmod:
+						local = alias.asname or alias.name.split(".")[0]
+						results.append((local, tmod, ""))
+		elif isinstance(node, ast.ImportFrom):
+			if node.level:
+				pkg_parts = current_mod.split(".")
+				if files[current_mod].name != "__init__.py":
+					pkg_parts = pkg_parts[:-1]
+				if node.level > 1:
+					pkg_parts = pkg_parts[: -(node.level - 1)]
+				base = ".".join(pkg_parts + ([node.module] if node.module else []))
+			else:
+				base = node.module or ""
+			if not (base == "crm" or base.startswith("crm.")):
+				return results
+			for alias in node.names:
+				full = f"{base}.{alias.name}" if alias.name != "*" else base
+				tmod = resolve(full)
+				if tmod:
+					rem = full[len(tmod) + 1 :] if full.startswith(tmod + ".") else ""
+					attr = rem.split(".", 1)[0] if rem else ""
+					local = alias.asname or alias.name
+					results.append((local, tmod, attr))
+		return results
 
-	def top_level_nodes(tree):
+	def top_level_imports(tree):
 		out = []
 		for stmt in tree.body:
 			if isinstance(stmt, ast.Import | ast.ImportFrom):
 				out.append(stmt)
 			elif isinstance(stmt, ast.If | ast.Try | ast.With):
-				for sub in ast.walk(stmt):
+				for sub in _walk_runtime(stmt):
 					if isinstance(sub, ast.Import | ast.ImportFrom):
 						out.append(sub)
 		return out
 
-	def hook_nodes(tree, func_name):
-		funcs = {
-			node.name: node for node in tree.body if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
-		}
-		if not func_name or func_name not in funcs:
-			return list(ast.walk(tree))
-		# Follow top-level imports plus imports inside the hook function and same-module helpers it names.
-		nodes = top_level_nodes(tree)
-		visited = set()
-		queue = [func_name]
-		while queue:
-			fn = queue.pop()
-			if fn in visited or fn not in funcs:
-				continue
-			visited.add(fn)
-			for sub in ast.walk(funcs[fn]):
-				if isinstance(sub, ast.Import | ast.ImportFrom):
-					nodes.append(sub)
-				elif isinstance(sub, ast.Name) and sub.id in funcs and sub.id not in visited:
-					queue.append(sub.id)
-		return nodes
+	def top_level_defs(tree):
+		defs = {}
+		for stmt in tree.body:
+			if isinstance(stmt, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+				defs[stmt.name] = stmt
+			elif isinstance(stmt, ast.Assign):
+				for target in stmt.targets:
+					if isinstance(target, ast.Name):
+						defs[target.id] = stmt.value
+			elif (
+				isinstance(stmt, ast.AnnAssign)
+				and isinstance(stmt.target, ast.Name)
+				and stmt.value is not None
+			):
+				defs[stmt.target.id] = stmt.value
+		return defs
 
 	# The hooks' values, read as literals: a value that is not one raises, and the caller runs the suite.
 	raw_hooks = []
@@ -110,6 +198,13 @@ def migrate_modules(root=ROOT):
 				value = ast.literal_eval(node.value)
 				raw_hooks += [value] if isinstance(value, str) else list(value)
 
+	trees = {}
+
+	def get_tree(mod):
+		if mod not in trees:
+			trees[mod] = ast.parse(files[mod].read_text(encoding="utf-8"))
+		return trees[mod]
+
 	seen = set()
 	todo = []
 	for target in raw_hooks:
@@ -118,26 +213,86 @@ def migrate_modules(root=ROOT):
 			continue
 		suffix = target[len(mod) + 1 :] if target.startswith(mod + ".") else ""
 		func = suffix.split(".", 1)[0] if suffix else ""
-		todo.append((mod, func))
+		todo.append((mod, func, True))
 
 	while todo:
-		module, func = todo.pop()
-		key = (module, func)
+		module, sym, is_root = todo.pop()
+		key = (module, sym)
 		if module is None or key in seen:
 			continue
 		seen.add(key)
-		tree = ast.parse(files[module].read_text(encoding="utf-8"))
-		nodes = hook_nodes(tree, func) if func else top_level_nodes(tree)
-		for name in collect_imports(nodes):
-			if not name.startswith("crm."):
+		tree = get_tree(module)
+		top_bindings = {}
+		for imp in top_level_imports(tree):
+			for local, tmod, attr in resolve_import_node(imp, module):
+				top_bindings.setdefault(local, []).append((tmod, attr))
+
+		if not sym:
+			for bindings in top_bindings.values():
+				for tmod, attr in bindings:
+					if tmod != module and (tmod, attr) not in seen:
+						todo.append((tmod, attr, False))
+			continue
+
+		defs = top_level_defs(tree)
+		if sym not in defs:
+			if sym in top_bindings:
+				for tmod, attr in top_bindings[sym]:
+					if (tmod, attr) not in seen:
+						todo.append((tmod, attr, is_root))
 				continue
-			target_mod = resolve(name)
-			if target_mod is None or target_mod == module:
+			if is_root:
+				for sub in _walk_runtime(tree):
+					if isinstance(sub, ast.Import | ast.ImportFrom):
+						for _, tmod, attr in resolve_import_node(sub, module):
+							if tmod != module and (tmod, attr) not in seen:
+								todo.append((tmod, attr, False))
+			continue
+
+		visited_local = set()
+		queue = [sym]
+		while queue:
+			name = queue.pop()
+			if name in visited_local or name not in defs:
 				continue
-			rem = name[len(target_mod) + 1 :] if name.startswith(target_mod + ".") else ""
-			sub_fn = rem.split(".", 1)[0] if rem else ""
-			if (target_mod, sub_fn) not in seen:
-				todo.append((target_mod, sub_fn))
+			visited_local.add(name)
+			local_bindings = {}
+			runtime_nodes = list(_walk_runtime(defs[name]))
+			for sub in runtime_nodes:
+				if isinstance(sub, ast.Import | ast.ImportFrom):
+					for local, tmod, attr in resolve_import_node(sub, module):
+						local_bindings.setdefault(local, []).append((tmod, attr))
+						if tmod != module and (tmod, attr) not in seen:
+							todo.append((tmod, attr, False))
+			for sub in runtime_nodes:
+				if isinstance(sub, ast.Name):
+					if sub.id in defs and sub.id not in visited_local:
+						queue.append(sub.id)
+					if sub.id in top_bindings:
+						for tmod, attr in top_bindings[sub.id]:
+							if tmod != module and (tmod, attr) not in seen:
+								todo.append((tmod, attr, False))
+				elif isinstance(sub, ast.Attribute):
+					chain = _dotted_attr(sub)
+					if chain and chain.startswith("crm."):
+						tmod = resolve(chain)
+						if tmod and tmod != module:
+							rem = chain[len(tmod) + 1 :] if chain.startswith(tmod + ".") else ""
+							attr = rem.split(".", 1)[0] if rem else ""
+							if (tmod, attr) not in seen:
+								todo.append((tmod, attr, False))
+					elif isinstance(sub.value, ast.Name):
+						base_name = sub.value.id
+						for bindings in (local_bindings, top_bindings):
+							if base_name in bindings:
+								for tmod, attr in bindings[base_name]:
+									if not attr and tmod != module:
+										submod = resolve(f"{tmod}.{sub.attr}")
+										if submod and submod != tmod:
+											if (submod, "") not in seen:
+												todo.append((submod, "", False))
+										elif (tmod, sub.attr) not in seen:
+											todo.append((tmod, sub.attr, False))
 	return {files[module].relative_to(root).as_posix() for module, _ in seen}
 
 
@@ -145,7 +300,10 @@ def migration_suite(changes, server, reached):
 	"""Whether the Migration job runs the suite after the upgrade (see the module docstring)."""
 	if not server:
 		return False
-	return any(matches(path, MIGRATION_PATHS) or path in reached for path, _a, _d in changes)
+	return any(
+		(matches(path, MIGRATION_PATHS) and not matches(path, STATIC_CI_PATHS)) or path in reached
+		for path, _a, _d in changes
+	)
 
 
 def matches(path, patterns):
@@ -175,7 +333,11 @@ def classify(changes, marked=()):
 		if fnmatch.fnmatchcase(path, LOCALE) and deleted == 0:
 			continue
 		full.append(path)
-	shell = [path for path, _a, _d in changes if matches(path, SHELL_PATHS) or path in marked]
+	shell = [
+		path
+		for path, _a, _d in changes
+		if (matches(path, SHELL_PATHS) and not matches(path, STATIC_CI_PATHS)) or path in marked
+	]
 	server = bool(full)
 	reason = (
 		f"{len(full)} path(s) need Server and Migration, e.g. {full[0]}"

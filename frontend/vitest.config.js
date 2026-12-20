@@ -22,6 +22,7 @@ export default defineConfig({
   plugins: [kitControls(__dirname), vue(), vueJsx(), stubIcons, lucideSubset()],
   test: {
     globals: true,
+    pool: 'threads',
     environment: 'happy-dom',
     // Frames (the shell's app strip) stay blank instead of fetching their page.
     environmentOptions: {

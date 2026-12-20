@@ -141,7 +141,7 @@ echo "  scope: $(sed -n 's/^reason=//p' "$run/scope.out" 2>/dev/null)"
 
 need_front=true
 if [ "$want" != always ] && [ "$base" != "$sha" ]; then
-	if ! git diff --name-only "$base" "$sha" | grep -qE '^(frontend/|package\.json$|yarn\.lock$|scripts/ci/|\.github/workflows/frontend-tests\.yml$)'; then
+	if ! git diff --name-only "$base" "$sha" | grep -qE '^(frontend/|package\.json$|yarn\.lock$|scripts/ci/local\.sh$|\.github/workflows/frontend-tests\.yml$)'; then
 		need_front=false
 	fi
 fi
@@ -164,7 +164,11 @@ if [ "$need_front" = true ]; then
 		fi
 	else
 		t0=$SECONDS
-		cp -al "$nm_cache" "$fast/frontend/node_modules" 2>/dev/null || cp -a --reflink=auto "$nm_cache" "$fast/frontend/node_modules"
+		if [ "$(stat -c %d "$nm_cache" 2>/dev/null)" = "$(stat -c %d "$fast/frontend" 2>/dev/null)" ]; then
+			cp -al "$nm_cache" "$fast/frontend/node_modules"
+		else
+			cp -a --reflink=auto "$nm_cache" "$fast/frontend/node_modules"
+		fi
 		printf '  ok    %-20s %4ss\n' "yarn-install" "$((SECONDS - t0))"
 	fi
 fi

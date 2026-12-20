@@ -84,18 +84,99 @@ class ClassifyTests(unittest.TestCase):
 			"crm/install.py",
 			"crm/pipeline/services/configuration.py",
 			"scripts/ci/inside-container.sh",
+			"scripts/ci/migration-probe.py",
 		):
 			self.assertTrue(scope.migration_suite([(path, 1, 0)], True, reached), path)
-		for path in ("crm/api/hoy.py", "crm/tests/test_hoy_boot.py", "crm/locale/es.po"):
+		for path in (
+			"crm/api/hoy.py",
+			"crm/api/shell.py",
+			"crm/business_settings.py",
+			"crm/tests/test_hoy_boot.py",
+			"crm/locale/es.po",
+			"scripts/ci/whitelist_permissions.json",
+			"scripts/ci/server_translations_baseline.json",
+			"scripts/ci/check_slop.py",
+			"scripts/ci/test_ci.py",
+		):
 			self.assertFalse(scope.migration_suite([(path, 1, 1)], True, reached), path)
 		self.assertFalse(scope.migration_suite([("crm/hooks.py", 1, 0)], False, reached))
 
 	def test_this_checkout_reaches_the_migrate_hooks_and_what_they_import(self):
 		reached = scope.migrate_modules()
-		self.assertIn("crm/install.py", reached)
-		self.assertIn("crm/permissions/framework.py", reached)
-		self.assertNotIn("crm/hooks.py", reached)
-		self.assertLess(len(reached), 200)
+		for expected in (
+			"crm/install.py",
+			"crm/permissions/framework.py",
+			"crm/api/deal_queues.py",
+			"crm/api/list_tokens.py",
+			"crm/pipeline/services/configuration.py",
+			"crm/pipeline/services/migration.py",
+			"crm/shell_dictionary.py",
+		):
+			self.assertIn(expected, reached)
+		for unrelated in (
+			"crm/hooks.py",
+			"crm/api/shell.py",
+			"crm/business_settings.py",
+			"crm/api/doc.py",
+			"crm/api/documentos.py",
+			"crm/api/conversations.py",
+			"crm/demo/api.py",
+		):
+			self.assertNotIn(unrelated, reached)
+		self.assertLess(len(reached), 30)
+
+	def test_migrate_modules_follows_used_symbols_and_ignores_unused_top_level_imports(self):
+		with tempfile.TemporaryDirectory() as directory:
+			root = Path(directory)
+			(root / "crm/api").mkdir(parents=True)
+			(root / "crm/hooks.py").write_text('after_migrate = ["crm.api.hook.run"]\n', encoding="utf-8")
+			(root / "crm/api/hook.py").write_text(
+				"from typing import TYPE_CHECKING\n"
+				"from crm.api.unused import untouched\n"
+				"from crm.api.constants import USED_CONST\n"
+				"if TYPE_CHECKING:\n"
+				"\tfrom crm.api.type_only import OnlyType\n"
+				"LOCAL_DATA = [USED_CONST]\n"
+				"def run():\n"
+				"\tfrom crm.api.called import do_work\n"
+				"\treturn do_work(LOCAL_DATA)\n",
+				encoding="utf-8",
+			)
+			(root / "crm/api/unused.py").write_text("def untouched():\n\treturn 1\n", encoding="utf-8")
+			(root / "crm/api/type_only.py").write_text("class OnlyType:\n\tpass\n", encoding="utf-8")
+			(root / "crm/api/constants.py").write_text("USED_CONST = 'ok'\n", encoding="utf-8")
+			(root / "crm/api/called.py").write_text("def do_work(x):\n\treturn x\n", encoding="utf-8")
+			reached = scope.migrate_modules(root)
+			self.assertEqual(reached, {"crm/api/hook.py", "crm/api/constants.py", "crm/api/called.py"})
+
+	def test_static_ci_files_stay_on_fast_path_and_never_trigger_shell_or_migration_suite(self):
+		for path in (
+			"scripts/ci/whitelist_permissions.json",
+			"scripts/ci/server_translations_baseline.json",
+			"scripts/ci/check_slop.py",
+			"scripts/ci/test_ci.py",
+		):
+			with self.subTest(path=path):
+				self.assertEqual(scope.classify([(path, 1, 0)])[:2], (False, False))
+		server, shell, _ = scope.classify(
+			[
+				("crm/api/shell.py", 10, 0),
+				("crm/business_settings.py", 5, 0),
+				("scripts/ci/whitelist_permissions.json", 1, 0),
+			]
+		)
+		self.assertEqual((server, shell), (True, True))
+		self.assertFalse(
+			scope.migration_suite(
+				[
+					("crm/api/shell.py", 10, 0),
+					("crm/business_settings.py", 5, 0),
+					("scripts/ci/whitelist_permissions.json", 1, 0),
+				],
+				server,
+				scope.migrate_modules(),
+			)
+		)
 
 	def test_shell_api_paths_start_the_shell_job(self):
 		for path in (
@@ -718,7 +799,7 @@ class ShardRunTests(unittest.TestCase):
 		self.assertTrue(all(c["app"] == "crm" for c in calls))
 
 	def test_a_red_shard_fails_the_run(self):
-		code, calls, output = self.run_parent(red_site="crm-shard-2.localhost")
+		code, calls, _output = self.run_parent(red_site="crm-shard-2.localhost")
 		self.assertEqual(len(calls), 3)
 		self.assertIn("shard(s) 2 failed", str(code))
 

@@ -73,22 +73,29 @@ export function namesIn(dir) {
 // Vite plugin: `virtual:lucide-subset` exports the subset as its default string.
 export function lucideSubset({ sprite = SPRITE } = {}) {
   let root = process.cwd()
+  let cacheable = Boolean(process.env.VITEST)
+  let cachedCode = null
   return {
     name: 'lucide-subset',
     configResolved(config) {
       root = config.root
+      cacheable = Boolean(process.env.VITEST) || config.command === 'build'
+      cachedCode = null
     },
     resolveId(id) {
       if (id === VIRTUAL) return RESOLVED
     },
     load(id) {
       if (id !== RESOLVED) return
+      if (cacheable && cachedCode !== null) return cachedCode
       // The aliases name icons that arrive from data: they ride along.
       const names = namesIn(join(root, 'src'))
       for (const alias of Object.keys(LUCIDE_ALIASES)) names.add(alias)
       const ids = toSpriteIds(names)
       const { svg } = subsetSprite(readFileSync(sprite, 'utf8'), ids)
-      return `export default ${JSON.stringify(svg)}`
+      const code = `export default ${JSON.stringify(svg)}`
+      if (cacheable) cachedCode = code
+      return code
     },
   }
 }
