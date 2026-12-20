@@ -409,7 +409,7 @@
               <li
                 v-if="fiscal"
                 id="bill-fiscal"
-                class="flex min-h-14 items-center gap-3 py-2"
+                class="flex min-h-14 flex-wrap items-center gap-3 py-2"
                 data-testid="bill-fiscal"
               >
                 <span :class="ROW_ICON" aria-hidden="true">
@@ -450,30 +450,6 @@
                       {{ __('{0} never gives a CFDI', [doc.party]) }}
                     </button>
                   </span>
-                  <!-- A mark the server refused: back as it was, why, and the way on. -->
-                  <span
-                    v-if="fiscalProblem"
-                    role="alert"
-                    class="flex flex-wrap items-center gap-x-2 pt-1 text-sm text-ink-red-7"
-                    data-fiscal-problem
-                  >
-                    <span class="break-words">{{ fiscalProblem.detail }}</span>
-                    <button
-                      type="button"
-                      :class="['press', BTN.text]"
-                      @click="
-                        fiscalProblem.kind === 'offline'
-                          ? refresh()
-                          : ask('review', fiscalProblem.detail)
-                      "
-                    >
-                      {{
-                        fiscalProblem.kind === 'offline'
-                          ? fiscalProblem.action
-                          : __('Ask for a review')
-                      }}
-                    </button>
-                  </span>
                 </span>
                 <button
                   type="button"
@@ -483,6 +459,31 @@
                 >
                   {{ fiscalOpen ? __('Attach') : __('See') }}
                 </button>
+                <!-- A mark the server refused: back as it was, then why and the
+                     way on, under the row at the text's edge. -->
+                <span
+                  v-if="fiscalProblem"
+                  role="alert"
+                  class="flex basis-full flex-wrap items-center gap-x-2 pl-[3.25rem] text-sm text-ink-red-7"
+                  data-fiscal-problem
+                >
+                  <span class="break-words">{{ fiscalProblem.detail }}</span>
+                  <button
+                    type="button"
+                    :class="['press', BTN.text]"
+                    @click="
+                      fiscalProblem.kind === 'offline'
+                        ? refresh()
+                        : ask('review', fiscalProblem.detail)
+                    "
+                  >
+                    {{
+                      fiscalProblem.kind === 'offline'
+                        ? fiscalProblem.action
+                        : __('Ask for a review')
+                    }}
+                  </button>
+                </span>
               </li>
               <li
                 v-if="doc.bill_no"
