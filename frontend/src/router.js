@@ -1493,6 +1493,17 @@ const routes = [
     },
   },
   {
+    path: '/negocio/terminales',
+    name: 'NegocioTerminales',
+    component: () => import('@/pages/TerminalesPago.vue'),
+    meta: {
+      app: 'negocio',
+      title: 'Terminales de pago',
+      ownPhoneHeader: true,
+      listParent: 'AjustesNegocio',
+    },
+  },
+  {
     path: '/impresion',
     name: 'Impresion',
     component: () => import('@/pages/Impresion.vue'),
