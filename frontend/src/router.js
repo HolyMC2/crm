@@ -289,6 +289,16 @@ const routes = [
     },
   },
   {
+    path: '/proyectos/rentabilidad',
+    name: 'ProyectosRentabilidad',
+    component: () => import('@/pages/ProyectosRentabilidad.vue'),
+    meta: {
+      app: 'proyectos',
+      title: 'Proyectos y rentabilidad',
+      ownPhoneHeader: true,
+    },
+  },
+  {
     path: '/proyectos/:name',
     name: 'Proyecto',
     component: () => import('@/pages/Proyecto.vue'),
