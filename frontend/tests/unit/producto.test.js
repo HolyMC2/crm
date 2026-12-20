@@ -1275,6 +1275,7 @@ describe('productoRecord', () => {
       saved.resolve({
         item: 'ABIBMEX000130',
         modified: MODIFIED_NOW,
+        prices: record.prices,
         reorder: {
           modified: MODIFIED_NOW,
           can_edit: true,
@@ -2130,6 +2131,8 @@ describe('productoRecord', () => {
           item_name: 'Recarga ABIB $150',
           modified: '2026-10-14 09:00:00',
         },
+        // Their revision follows the product's version.
+        prices: priced(130, 'r1b'),
       })
       await flush()
       expect(saving(root)).toBeNull()
@@ -2143,6 +2146,14 @@ describe('productoRecord', () => {
       expect(
         calls.filter(([method]) => method === 'save_item')[1][1].modified,
       ).toBe('2026-10-14 09:00:00')
+      // A price's revision follows the product's version: the next change
+      // goes against the one the edit's answer brought.
+      await typePrice('140')
+      button('Confirm price').click()
+      await flush()
+      expect(
+        calls.find(([method]) => method === 'change_price')[1].expected,
+      ).toEqual({ 'Standard Selling': 'r1b' })
     })
 
     it('a refused edit puts the name back and opens the dialog again; «Refresh and compare» reads the product anew, seconds after the page did', async () => {

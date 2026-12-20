@@ -2904,11 +2904,7 @@ function sendMinimum(args, row) {
       state: row.level > 0 ? null : 'sin_minimo',
     })
   return write(`tienda:${wh}`, () => productosApi('save_reorder', args), {
-    apply: (answer) => {
-      if (!answer?.reorder) return (readOwed = true)
-      data.value.reorder = answer.reorder
-      stamp(answer.modified)
-    },
+    apply: patchFrom,
     undo: () => before && Object.assign(storeOf(wh) || {}, before),
     kept: (record) => {
       const now = record.reorder?.stores?.find((s) => s.warehouse === wh)
@@ -3263,6 +3259,20 @@ const busy = (...keys) => keys.some((key) => taps.pending.has(key))
 /** A tap on what is still saving (`busy`) waits for it and acts on Doco's answer; with nothing saving, a tap acts in its own frame. */
 const afterSaving = () => taps.enqueue(() => null)
 
+// A write's answer replaces the parts of the record it carries (its version
+// included): the price rows come with every save of the product, since their
+// revision follows the item's `modified`. An answer without them (an older
+// server) leaves the record to one read once nothing is saving.
+const PARTS = ['prices', 'price_history', 'cost', 'actions', 'reorder']
+function patchFrom(answer) {
+  const record = data.value
+  if (answer?.header) record.item = answer.header
+  for (const part of PARTS)
+    if (answer?.[part] !== undefined) record[part] = answer[part]
+  stamp(answer?.modified)
+  if (!answer?.prices) readOwed = true
+}
+
 // The item's version after a write: the next save of the product or of a
 // store's minimum compares against it.
 function stamp(modified) {
@@ -3377,15 +3387,7 @@ function sendPrice(args) {
     lists.map((list) => `precio:${list}`),
     () => productosApi('change_price', args),
     {
-      apply: (answer) => {
-        if (!answer?.prices) return (readOwed = true)
-        data.value.prices = answer.prices
-        stamp(answer.modified)
-        if (answer.price_history)
-          data.value.price_history = answer.price_history
-        if ('cost' in answer) data.value.cost = answer.cost
-        if (answer.actions) data.value.actions = answer.actions
-      },
+      apply: patchFrom,
       undo: () => paint(before),
       kept: (record) =>
         lists.every((list) =>
@@ -3425,12 +3427,7 @@ function sendEdit(args) {
   // The page's own copy (reactive): an answer or a read replaces it.
   const painted = data.value.item
   return write('datos', () => productosApi('save_item', args), {
-    apply: (answer) => {
-      if (!answer?.header) return (readOwed = true)
-      data.value.item = answer.header
-      stamp(answer.modified)
-      if (answer.actions) data.value.actions = answer.actions
-    },
+    apply: patchFrom,
     undo: () => {
       if (data.value?.item === painted) data.value.item = before
     },
