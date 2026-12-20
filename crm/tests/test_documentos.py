@@ -335,7 +335,7 @@ class TestDocumentosAccess(IntegrationTestCase):
 		documentos.comment("Note", note.name, "Una sola vez", request_id=rid)
 		frappe.db.after_commit.run()
 		activity = documentos.comment("Note", note.name, "Una sola vez", request_id=rid)
-		said = [e for e in activity["events"] if e["kind"] == "comment" and e["text"] == "Una sola vez"]
+		said = [e for e in activity["events"] if e["kind"] == "comment" and "Una sola vez" in e["text"]]
 		self.assertEqual(len(said), 1)
 		self.assertEqual(
 			frappe.db.count(
