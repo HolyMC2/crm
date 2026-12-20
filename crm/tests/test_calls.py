@@ -950,6 +950,10 @@ class TestLogByHand(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			self._log(request_id="no")
 
+	def test_the_number_is_kept_as_digits(self):
+		self._log(number="+52 (669) 111-2233")
+		self.assertEqual(frappe.db.get_value("CRM Call Log", self.request, "to"), "+526691112233")
+
 	def test_the_note_is_kept_on_the_call(self):
 		self._log(note="Pidió precio de pantalla")
 		note = frappe.db.get_value("CRM Call Log", self.request, "note")

@@ -32,8 +32,8 @@
       <template v-else>
         <Field
           v-model="query"
-          type="search"
           :label="__('Persona o trato')"
+          enterkeyhint="search"
           autocomplete="off"
           data-enter-keeps
           data-llamada-buscar

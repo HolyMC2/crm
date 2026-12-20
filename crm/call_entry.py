@@ -180,7 +180,8 @@ def log(
 		return _again(request_id)
 	if direction not in TYPES or outcome not in OUTCOMES:
 		frappe.throw(_("Choose whether the call came in or went out, and how it went."))
-	number = cstr(number).strip()[:40]
+	# what the worker typed, kept as the numbers Twilio writes: digits and a leading «+»
+	number = re.sub(r"(?!^\+)[^\d]", "", cstr(number).strip())[:20]
 	if len(_digits(number)) < 7:
 		frappe.throw(_("Write the number of the person you talked to."))
 	if reference_doctype or reference_docname:
