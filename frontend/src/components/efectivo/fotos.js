@@ -5,11 +5,13 @@
 import { reactive } from 'vue'
 import { toast } from 'frappe-ui'
 import { prepareImage } from '@/components/ui/imageFiles'
-import { answered, errorText, listPhotos, uploadPhoto } from './efectivo'
+import { answered, listPhotos, serverSentence, uploadPhoto } from './efectivo'
 import { custodyWrites } from './alToque'
 
 const BAG = 'POS Cash Bag'
 const LOST = 'Revisa tu conexión.'
+/** The longest a photo on its way holds the custody steps after it; then it goes on alone. */
+export const PHOTO_HOLD_MS = 10000
 
 function dataUrl(file) {
   return new Promise((resolve, reject) => {
@@ -81,23 +83,37 @@ async function keptRow(name, photo) {
   return listed.find((row) => (row.file_name || '').includes(digest)) || null
 }
 
+async function sending(name, tile) {
+  try {
+    return await uploadPhoto(BAG, name, await tile.photo.content())
+  } catch (error) {
+    if (answered(error)) throw error
+    const kept = await keptRow(name, tile.photo).catch(() => null)
+    if (kept) return kept
+    throw error
+  }
+}
+
+/** `sent`, or nothing once `ms` have gone by while it is still on its way. */
+function within(sent, ms) {
+  let timer
+  const waited = new Promise((resolve) => (timer = setTimeout(resolve, ms)))
+  return Promise.race([sent, waited]).finally(() => clearTimeout(timer))
+}
+
 function upload(name, tile) {
   tile.state = 'sending'
   tile.error = ''
+  let sent
   return custodyWrites
     .run(
-      async () => {
-        try {
-          return await uploadPhoto(BAG, name, await tile.photo.content())
-        } catch (error) {
-          if (answered(error)) throw error
-          const kept = await keptRow(name, tile.photo).catch(() => null)
-          if (kept) return kept
-          throw error
-        }
+      () => {
+        sent = sending(name, tile)
+        return within(sent, PHOTO_HOLD_MS)
       },
       { settle: false },
     )
+    .then(() => sent)
     .then(
       (row) => {
         tile.row = row
@@ -110,7 +126,7 @@ function upload(name, tile) {
       },
       (error) => {
         tile.state = 'failed'
-        tile.error = answered(error) ? errorText(error) : LOST
+        tile.error = (answered(error) && serverSentence(error)) || LOST
         if (onScreen.has(name)) return
         toast.error(
           `No se subió la foto de ${tile.seal || 'la bolsa'}: ${tile.error}`,

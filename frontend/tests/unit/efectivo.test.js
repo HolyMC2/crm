@@ -15,6 +15,7 @@ import ConteoSheet from '@/components/efectivo/ConteoSheet.vue'
 import PasoSheet from '@/components/efectivo/PasoSheet.vue'
 import StepHost from '@/components/efectivo/StepHost.vue'
 import { cashMap } from '@/components/efectivo/efectivo'
+import { PHOTO_HOLD_MS } from '@/components/efectivo/fotos'
 import * as home from '@/components/efectivo/home'
 import ViajeCard from '@/components/efectivo/ViajeCard.vue'
 import {
@@ -2936,11 +2937,24 @@ describe('efectivoPagina', () => {
         refusal('La foto no llegó completa. Inténtalo de nuevo.'),
       )
       await vi.waitFor(() => expect(tile().dataset.estado).toBe('failed'))
-      expect(
-        text(root.querySelector('section[aria-label="Fotos"] [role="alert"]')),
-      ).toBe(
+      const alert = root.querySelector(
+        'section[aria-label="Fotos"] [role="alert"]',
+      )
+      expect(text(alert)).toBe(
         'No se subió la foto: La foto no llegó completa. Inténtalo de nuevo.',
       )
+      // under the tiles: the reason coming or going never moves them
+      expect(
+        tile().compareDocumentPosition(alert) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      // the tile's two tools in one row, «Reintentar» first
+      const tools = tile().querySelector(
+        '[data-efectivo-foto-reintentar]',
+      ).parentElement
+      expect(
+        [...tools.children].map((b) => b.getAttribute('aria-label') || text(b)),
+      ).toEqual(['Reintentar', 'Quitar'])
       // its own page says so: no toast on top
       expect(toast.error).not.toHaveBeenCalled()
 
@@ -2954,6 +2968,45 @@ describe('efectivoPagina', () => {
       expect(
         root.querySelector('section[aria-label="Fotos"] [role="alert"]'),
       ).toBeNull()
+    })
+
+    it('a refusal with no sentence of its own reads «Revisa tu conexión.»', async () => {
+      await bagPage()
+      addPhoto()
+      await vi.waitFor(() => expect(uploads).toHaveLength(1))
+      uploads[0].reject(
+        Object.assign(
+          new Error(
+            'posawesome.posawesome.api.cash_custody.photos.upload_photo',
+          ),
+          { status: 413, messages: ['Internal Server Error'] },
+        ),
+      )
+      await vi.waitFor(() => expect(tile().dataset.estado).toBe('failed'))
+      expect(
+        text(root.querySelector('section[aria-label="Fotos"] [role="alert"]')),
+      ).toBe('No se subió la foto: Revisa tu conexión.')
+    })
+
+    it('a photo slow to go up holds the custody steps after it for a while, then goes on alone', async () => {
+      await bagPage()
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        addPhoto()
+        await vi.waitFor(() => expect(uploads).toHaveLength(1))
+        const after = vi.fn(async () => 'hecho')
+        const next = custodyWrites.run(after, { settle: false })
+        await vi.advanceTimersByTimeAsync(PHOTO_HOLD_MS / 2)
+        expect(after).not.toHaveBeenCalled()
+        await vi.advanceTimersByTimeAsync(PHOTO_HOLD_MS)
+        await expect(next).resolves.toBe('hecho')
+        // still on its way: its tile says so until the server answers
+        expect(tile().dataset.estado).toBe('sending')
+        uploads[0].resolve({ name: 'F-5', file_url: '/private/files/f-5.jpg' })
+        await vi.waitFor(() => expect(tile().dataset.estado).toBe('saved'))
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it('a photo whose answer was lost is looked for in the bag before it is called refused', async () => {
@@ -2993,11 +3046,13 @@ describe('efectivoPagina', () => {
       pick(sheet.querySelector('input[type=file]'), raw())
       await nextTick()
       expect(
-        sheet.querySelector('[data-efectivo-photo]').getAttribute('src'),
+        sheet.querySelector('[data-efectivo-foto]').getAttribute('src'),
       ).toBe('blob:foto')
       await nextTick()
       sheet.querySelector('[data-efectivo-confirm]').click()
       await vi.waitFor(() => expect(commands).toHaveLength(1))
+      // the step took the photo: its copy on the device stays for the upload
+      expect(URL.revokeObjectURL).not.toHaveBeenCalled()
       // nothing goes up before the seal is answered
       await new Promise((resolve) => setTimeout(resolve, 20))
       expect(uploads).toHaveLength(0)
@@ -3021,6 +3076,40 @@ describe('efectivoPagina', () => {
       await vi.waitFor(() => expect(uploads).toHaveLength(2))
       expect(uploads[1].args.content).toBe(uploads[0].args.content)
       uploads[1].resolve({ name: 'F-4', file_url: '/private/files/f-4.jpg' })
+    })
+
+    it('a seal photo picked again, or left in a sheet closed without sealing, lets go of its copy on the device', async () => {
+      let made = 0
+      URL.createObjectURL = vi.fn(() => `blob:foto-${++made}`)
+      const shown = shallowReactive({
+        step: sealBag(safe()),
+        take: async () => ({ taken: true }),
+      })
+      await mount(StepHost, shown)
+      await vi.waitFor(() =>
+        expect(
+          root.querySelector('[data-sheet] [data-efectivo-confirm]'),
+        ).toBeTruthy(),
+      )
+      const sheet = root.querySelector('[data-sheet]')
+      pick(sheet.querySelector('input[type=file]'), raw())
+      await nextTick()
+      pick(sheet.querySelector('input[type=file]'), raw())
+      await nextTick()
+      expect(
+        sheet.querySelector('[data-efectivo-foto]').getAttribute('src'),
+      ).toBe('blob:foto-2')
+      expect(URL.revokeObjectURL.mock.calls).toEqual([['blob:foto-1']])
+      // the sheet closes without «Sellar bolsa»
+      shown.step = null
+      await vi.waitFor(() =>
+        expect(URL.revokeObjectURL.mock.calls).toEqual([
+          ['blob:foto-1'],
+          ['blob:foto-2'],
+        ]),
+      )
+      expect(commands).toHaveLength(0)
+      expect(uploads).toHaveLength(0)
     })
     const firstBagRow = () =>
       root.querySelector('[data-efectivo-bags] [data-bag]')

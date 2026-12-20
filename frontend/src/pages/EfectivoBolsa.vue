@@ -242,13 +242,6 @@
               />
             </label>
           </div>
-          <p
-            v-if="photoRefused"
-            role="alert"
-            class="mx-4 mb-2 rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-7"
-          >
-            No se subió la foto: {{ photoRefused }}
-          </p>
           <div v-if="photoTiles.length" class="grid grid-cols-3 gap-2 px-4">
             <div
               v-for="p in photoTiles"
@@ -277,27 +270,38 @@
                 role="status"
                 >Subiendo…</span
               >
-              <template v-else-if="p.state === 'failed'">
+              <span
+                v-else-if="p.state === 'failed'"
+                class="absolute inset-x-1.5 bottom-1.5 flex gap-1"
+              >
                 <button
                   type="button"
-                  class="press absolute right-1 top-1 grid size-8 place-items-center rounded-full bg-surface-base text-ink-gray-8 shadow-sm"
+                  class="press min-h-8 flex-1 rounded-full bg-surface-base px-2 text-xs font-semibold text-ink-gray-9 shadow-sm"
+                  data-efectivo-foto-reintentar
+                  @click="retryPhoto(name, p.tile)"
+                >
+                  Reintentar
+                </button>
+                <button
+                  type="button"
+                  class="press grid size-8 flex-none place-items-center rounded-full bg-surface-base text-ink-gray-8 shadow-sm"
                   aria-label="Quitar"
                   title="Quitar"
                   @click="dropPhoto(name, p.tile)"
                 >
                   <span class="lucide-x size-4" aria-hidden="true" />
                 </button>
-                <button
-                  type="button"
-                  class="press absolute inset-x-1.5 bottom-1.5 min-h-8 rounded-full bg-surface-base px-2 text-xs font-semibold text-ink-gray-9 shadow-sm"
-                  data-efectivo-foto-reintentar
-                  @click="retryPhoto(name, p.tile)"
-                >
-                  Reintentar
-                </button>
-              </template>
+              </span>
             </div>
           </div>
+          <!-- Under the tiles: a refusal coming or going never moves them. -->
+          <p
+            v-if="photoRefused"
+            role="alert"
+            class="mx-4 mt-2 rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-7"
+          >
+            No se subió la foto: {{ photoRefused }}
+          </p>
         </section>
         <div class="h-28 flex-none lg:h-12" aria-hidden="true" />
       </template>

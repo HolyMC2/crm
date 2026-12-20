@@ -152,7 +152,7 @@
           :src="photo.local"
           alt="Foto que se adjunta a la bolsa"
           class="size-11 rounded-4 object-cover"
-          data-efectivo-photo
+          data-efectivo-foto
         />
       </div>
     </div>
@@ -299,10 +299,18 @@ async function loadSources() {
   }
 }
 
+// The photo a confirmed step took: it goes up with that step, the sheet lets go of the rest.
+let handed = null
+function letGo() {
+  if (photo.value && photo.value !== handed)
+    URL.revokeObjectURL(photo.value.local)
+}
+
 watch(
   () => props.open,
   (open) => {
-    if (!open) return
+    if (!open) return letGo()
+    handed = null
     const kept = props.kept?.values || {}
     rows.value = { ...kept.rows }
     seal.value = kept.seal || ''
@@ -325,7 +333,9 @@ function takeFallback() {
 function pick(event) {
   const file = event.target.files?.[0]
   event.target.value = ''
-  if (file) photo.value = pickedPhoto(file)
+  if (!file) return
+  letGo()
+  photo.value = pickedPhoto(file)
 }
 
 async function confirm() {
@@ -343,6 +353,7 @@ async function confirm() {
       photo: photo.value,
       source: source.value,
     })
+    handed = photo.value
     emit('done', result)
     emit('update:open', false)
   } catch (e) {

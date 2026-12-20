@@ -637,12 +637,20 @@ export function cashSegments(parts) {
   })
 }
 
-/** The worker's sentence for a failed call: the server's own message, never a traceback. */
-export function errorText(error) {
+/** The server's own sentence for a failed call, never a traceback; '' when it gave none (a bare 413 or 5xx). */
+export function serverSentence(error) {
   const message = sentenceOf(error)
   if (!message || /Traceback|Error \d{3}|^[A-Z][a-zA-Z]+Error/.test(message))
-    return 'Revisa tu conexión e inténtalo de nuevo. Si ya contaste el efectivo, no lo vuelvas a mover: reintenta y el sistema no lo registra dos veces.'
+    return ''
   return message
+}
+
+/** The worker's sentence for a failed custody call. */
+export function errorText(error) {
+  return (
+    serverSentence(error) ||
+    'Revisa tu conexión e inténtalo de nuevo. Si ya contaste el efectivo, no lo vuelvas a mover: reintenta y el sistema no lo registra dos veces.'
+  )
 }
 
 export const WAITING_LABELS = {
