@@ -305,10 +305,24 @@ const sourceRoute = computed(() =>
     : null,
 )
 
+// The whole job as it prints, from its first read: «Volver a imprimir»
+// prints it at the tap (a quiet re-read keeps it; the labels do not change).
+let ahead = ''
+// A second tap while the print it started is still opening does nothing.
+let opening = false
+
 async function load({ quiet = false } = {}) {
-  if (!quiet) problem.value = ''
+  if (!quiet) {
+    problem.value = ''
+    ahead = ''
+  }
   try {
-    job.value = await etiquetasApi('job', { name: props.name })
+    const answer = await etiquetasApi('job', {
+      name: props.name,
+      printable: quiet ? 0 : 1,
+    })
+    if (!quiet) ahead = answer?.print_html || ''
+    job.value = answer
   } catch (error) {
     if (quiet) return
     job.value = null
@@ -318,12 +332,33 @@ async function load({ quiet = false } = {}) {
 }
 
 async function reprint() {
-  busy.value = 'print'
+  if (opening || busy.value) return
   problemText.value = ''
+  if (!ahead) return reprintFromServer()
+  opening = true
+  lastHtml.value = ahead
+  const outcome = await printHtml(ahead)
+  opening = false
+  await mark(outcome)
+}
+
+// Too big to draw ahead, or not drawn: the server draws it now.
+async function reprintFromServer() {
+  busy.value = 'print'
   try {
     const answer = await etiquetasApi('reprint', { job: props.name })
     lastHtml.value = answer?.html || ''
-    const outcome = await printHtml(lastHtml.value)
+    await mark(await printHtml(lastHtml.value))
+  } catch (error) {
+    problemText.value = sayProblem(error)
+  } finally {
+    busy.value = ''
+  }
+}
+
+// The job learns how the print went.
+async function mark(outcome) {
+  try {
     const marked = await etiquetasApi('mark', {
       job: props.name,
       outcome: outcome.ok ? 'printed' : 'failed',
@@ -332,8 +367,6 @@ async function reprint() {
     job.value = { ...job.value, ...(marked?.job || {}) }
   } catch (error) {
     problemText.value = sayProblem(error)
-  } finally {
-    busy.value = ''
   }
 }
 

@@ -3690,7 +3690,17 @@ describe('productosPack', () => {
   })
 
   describe('Productos › etiquetas', () => {
-    it('prints one label per chosen serial number, with the product data', async () => {
+    const LABELS = 'mercado.api.labels.render_label_batch'
+    const drawnRows = () =>
+      JSON.parse(calls.filter(([m]) => m === LABELS).at(-1)?.[1].rows || '[]')
+    const printButton = () =>
+      [...document.querySelectorAll('button')].find(
+        (b) => b.textContent.trim() === 'Print',
+      )
+    // The hidden frame the browser prints from (useEtiquetas printHtml).
+    const printFrame = () =>
+      document.querySelector('iframe[data-etq-print-frame]')
+    beforeEach(() => {
       answers = {
         'mercado.api.labels.resolve_label_items': () => ({
           items: {
@@ -3702,24 +3712,15 @@ describe('productosPack', () => {
             },
           },
         }),
-        'mercado.api.labels.render_label_batch': () => ({
-          html: '<p>label</p>',
+        [LABELS]: (args) => ({
+          html: `<p>${JSON.parse(args.rows)
+            .map((r) => `${r.serial_no || r.item_code}×${r.qty}`)
+            .join(' ')}</p>`,
         }),
       }
-      const written = []
-      const tab = {
-        document: {
-          open: () => {},
-          write: (html) => written.push(html),
-          close: () => {},
-        },
-        close: vi.fn(),
-      }
-      vi.stubGlobal(
-        'open',
-        vi.fn(() => tab),
-      )
-      window.open = globalThis.open
+    })
+
+    it('prints one label per chosen serial number, with the product data', async () => {
       const open = ref(false)
       mount(LabelDialog, () => ({
         modelValue: open.value,
@@ -3733,16 +3734,8 @@ describe('productosPack', () => {
       const boxes = document.querySelectorAll('input[type="checkbox"]')
       expect(boxes).toHaveLength(2)
       boxes[1].click()
-      await flush()
-      const print = [...document.querySelectorAll('button')].find(
-        (b) => b.textContent.trim() === 'Print',
-      )
-      print.click()
-      await flush()
-      const call = calls.find(([method]) =>
-        method.endsWith('render_label_batch'),
-      )
-      expect(JSON.parse(call[1].rows)).toEqual([
+      await vi.waitFor(() => expect(drawnRows()).toHaveLength(1))
+      expect(drawnRows()).toEqual([
         {
           item_code: 'IPN1',
           item_name: 'Cel',
@@ -3752,8 +3745,36 @@ describe('productosPack', () => {
           qty: 1,
         },
       ])
-      expect(call[1].auto_print).toBe(1)
-      expect(written).toEqual(['<p>label</p>'])
+      printButton().click()
+      expect(printFrame().srcdoc).toContain('<p>SN-1×1</p>')
+    })
+
+    it('draws the labels while it is open, so «Print» prints them at the tap', async () => {
+      const open = ref(false)
+      mount(LabelDialog, () => ({
+        modelValue: open.value,
+        'onUpdate:modelValue': (value) => (open.value = value),
+        item: 'IPN1',
+      }))
+      open.value = true
+      await vi.waitFor(() => expect(drawnRows()).toHaveLength(1))
+      const copies = document.querySelector('input[type="number"]')
+      copies.value = '3'
+      copies.dispatchEvent(new Event('input'))
+      await vi.waitFor(() => expect(drawnRows()[0].qty).toBe(3))
+      await flush()
+      const asked = calls.length
+      printButton().click()
+      // No call at the tap: the frame already holds the three labels.
+      expect(printFrame().srcdoc).toContain('<p>IPN1×3</p>')
+      expect(calls).toHaveLength(asked)
+      expect(calls.filter(([m]) => m === LABELS).at(-1)[1].auto_print).toBe(
+        undefined,
+      )
+      // The product's data is read once per opening.
+      expect(
+        calls.filter(([m]) => m.endsWith('resolve_label_items')),
+      ).toHaveLength(1)
     })
   })
 })

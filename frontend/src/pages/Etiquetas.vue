@@ -579,6 +579,7 @@ import {
   isWide as wide,
 } from '@/composables/breakpoint'
 import { useRecentPicks } from '@/composables/useRecentPicks'
+import { useTapWrites } from '@/composables/useTapWrites'
 import {
   chooseLabelPrinter,
   labelPrinter,
@@ -1229,26 +1230,53 @@ const windowStart = computed(() =>
     : 0,
 )
 
+// The whole selection as it prints, drawn by the stage's read (its
+// print_html), and the selection it is of: «Imprimir» prints it at the tap.
+let ahead = null
+function printKey() {
+  return JSON.stringify([
+    layout.value,
+    isSize.value ? design.value : null,
+    rows.value,
+    title.value,
+    source.value?.doctype || '',
+    source.value?.name || '',
+  ])
+}
+
 let previewTicket = 0
 const drawPreview = useDebounceFn(async () => {
   if (!layout.value) {
     previewHtml.value = ''
     drawnKeys.value = null
     warnings.value = []
+    ahead = null
     recheckReveal()
     return
   }
   const mine = ++previewTicket
   const start = windowStart.value
   const drawn = rows.value.slice(start, start + PREVIEW_ROWS)
+  // A direct print sends the server's PDF: only the browser's dialog prints
+  // from the stage's drawing.
+  const printable = drawn.length > 0 && !direct.value
+  const key = printKey()
   previewing.value = true
   try {
     const answer = await etiquetasApi('preview', {
       layout: layout.value,
-      rows: drawn.length ? JSON.stringify(drawn) : null,
+      rows: drawn.length
+        ? JSON.stringify(printable ? rows.value : drawn)
+        : null,
+      start: printable ? start : 0,
+      printable: printable ? 1 : 0,
+      title: title.value,
+      source_doctype: source.value?.doctype || '',
+      source_name: source.value?.name || '',
       design: isSize.value ? JSON.stringify(design.value) : null,
     })
     if (mine !== previewTicket) return
+    ahead = answer?.print_html ? { key, html: answer.print_html } : null
     previewProblem.value = ''
     previewHtml.value = answer?.html || ''
     drawnKeys.value = drawn.map(rowKey)
@@ -1262,6 +1290,7 @@ const drawPreview = useDebounceFn(async () => {
     warnings.value = answer?.warnings || []
   } catch (error) {
     if (mine === previewTicket) {
+      ahead = null
       previewHtml.value = ''
       drawnKeys.value = null
       previewProblem.value = problemText(error)
@@ -1277,7 +1306,7 @@ const drawPreview = useDebounceFn(async () => {
 }, 250)
 // The stage says it is drawing from the change on, not from the request.
 watch(
-  [rows, layout, design, windowStart],
+  [rows, layout, design, windowStart, title, source],
   () => {
     if (layout.value) previewing.value = true
     drawPreview()
@@ -1317,16 +1346,77 @@ const direct = computed(() =>
   }),
 )
 
-async function print() {
-  if (blocked.value) return
+// One tap on «Imprimir»: what it asks the server (its request_key goes with
+// every resend, so a lost answer never makes a second job), the labels the
+// browser prints, and its job once recorded.
+function press(output, html = '') {
+  return { args: printArgs(output), html, job: null, printed: null }
+}
+const writes = useTapWrites()
+// A second tap while the print it started is still opening does nothing.
+let opening = false
+function printHtmlNow(pressed) {
+  opening = true
+  pressed.printed = printHtml(pressed.html)
+  pressed.printed.then(() => (opening = false))
+}
+
+function print() {
+  if (blocked.value || opening) return
+  const html = !direct.value && ahead?.key === printKey() ? ahead.html : ''
+  if (html) return printNow(press('none', html))
+  return printFromServer(press(direct.value ? 'pdf' : 'html'))
+}
+
+// The labels the stage's read drew print at the tap; the job is recorded
+// behind, in the page's write queue, and marked when the print ends.
+function printNow(pressed) {
+  result.value = null
+  printHtmlNow(pressed)
+  writes.run(() => keep(pressed), { settle: false })
+}
+
+// Records the tap's job (once) and marks it with how the print went. A job
+// the server refuses shows beside the button with its reason and «Volver a
+// intentar», which sends the same request again.
+async function keep(pressed) {
+  if (!pressed.job) {
+    try {
+      pressed.job =
+        (await etiquetasApi('print_labels', pressed.args))?.job || null
+    } catch (error) {
+      const outcome = await pressed.printed
+      result.value = outcome.ok
+        ? { ok: false, unsaved: true, reason: problemText(error), pressed }
+        : { ok: false, reason: outcome.reason, html: pressed.html, pressed }
+      return
+    }
+  }
+  await finish(pressed.job, await pressed.printed, {
+    html: pressed.html,
+    pressed,
+  })
+}
+
+// Nothing drawn for this list yet (it is still drawing, it is too big to draw
+// ahead, or it goes straight to the label printer): the server draws it now.
+async function printFromServer(pressed) {
   busy.value = 'print'
   result.value = null
   try {
-    if (direct.value)
-      await sendDirect(await etiquetasApi('print_labels', printArgs('pdf')))
-    else await send(await etiquetasApi('print_labels', printArgs('html')))
+    const answer = await etiquetasApi('print_labels', pressed.args)
+    pressed.job = answer?.job || null
+    if (pressed.args.output === 'pdf') await sendDirect(answer, pressed)
+    else {
+      pressed.html = answer?.html || ''
+      printHtmlNow(pressed)
+      await finish(pressed.job, await pressed.printed, {
+        html: pressed.html,
+        pressed,
+      })
+    }
   } catch (error) {
-    result.value = { ok: false, reason: problemText(error) }
+    result.value = { ok: false, reason: problemText(error), pressed }
   } finally {
     busy.value = ''
   }
@@ -1339,7 +1429,7 @@ async function send(answer) {
 }
 
 // Marks the job with what the print saw and shows it beside the button.
-async function finish(job, outcome, { html = '', printer = '' } = {}) {
+async function finish(job, outcome, { html = '', printer = '', pressed } = {}) {
   try {
     const marked = await etiquetasApi('mark', {
       job: job?.name,
@@ -1352,7 +1442,7 @@ async function finish(job, outcome, { html = '', printer = '' } = {}) {
   }
   result.value = outcome.ok
     ? { ok: true, job, printer }
-    : { ok: false, reason: outcome.reason, job, html, printer }
+    : { ok: false, reason: outcome.reason, job, html, printer, pressed }
   counts.value = {
     ...counts.value,
     today: (counts.value.today || 0) + 1,
@@ -1361,18 +1451,29 @@ async function finish(job, outcome, { html = '', printer = '' } = {}) {
 }
 
 // QZ sends the PDF to the printer with no dialog; the job learns how it went.
-async function sendDirect(answer) {
+async function sendDirect(answer, pressed) {
   const printer = labelPrinter.value
   const outcome = await printDirect(answer?.pdf || '', {
     printer,
     layout: currentLayout.value,
     title: answer?.job?.title,
   })
-  await finish(answer?.job, outcome, { printer })
+  await finish(answer?.job, outcome, { printer, pressed })
 }
 
 async function retry() {
-  if (!result.value?.job) return print()
+  const last = result.value
+  const pressed = last?.pressed
+  // The labels this tap printed, or tried to: again at the tap, same job.
+  if (pressed?.html && !last.printer) {
+    result.value = null
+    if (!last.unsaved) printHtmlNow(pressed)
+    writes.run(() => keep(pressed), { settle: false })
+    return
+  }
+  // Nothing printed and no job: the same request again.
+  if (pressed && !pressed.job) return printFromServer(pressed)
+  if (!last?.job) return print()
   const again = !!result.value.printer && direct.value
   busy.value = 'print'
   try {

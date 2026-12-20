@@ -126,8 +126,9 @@ const props = defineProps({
   blocked: { type: String, default: '' },
   // '' | 'print' | 'pdf'
   busy: { type: String, default: '' },
-  // How the last print went: { ok, reason?, job?, html?, printer?, pdf?: 'saved' | 'shared' }
-  // (`printer`: it went straight to that printer, with no dialog).
+  // How the last print went: { ok, reason?, job?, html?, printer?, pdf?: 'saved' | 'shared', unsaved? }
+  // (`printer`: it went straight to that printer, with no dialog; `unsaved`:
+  // it printed, and the server refused its job).
   result: { type: Object, default: null },
   // A phone shares the PDF; a computer saves it.
   share: { type: Boolean, default: false },
@@ -150,7 +151,8 @@ const emit = defineEmits([
 const heading = computed(() => {
   const result = props.result
   if (!result) return ''
-  if (!result.ok) return 'No se imprimió'
+  if (!result.ok)
+    return result.unsaved ? 'No se guardó el trabajo' : 'No se imprimió'
   if (result.pdf === 'shared') return 'PDF compartido'
   if (result.pdf) return 'PDF guardado'
   return 'Enviada a la impresora'

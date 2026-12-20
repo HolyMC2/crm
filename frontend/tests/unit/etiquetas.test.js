@@ -741,10 +741,18 @@ describe('Etiquetas › Imprimir', () => {
     expect(result).toContain('Este navegador no puede imprimir.')
     expect(button('Volver a intentar')).toBeTruthy()
     expect(button('Descargar etiquetas')).toBeTruthy()
+    // The same labels again at the tap, under the same job.
     button('Volver a intentar').click()
     await flush()
-    expect(calls.some(([m, a]) => m === 'reprint' && a.job === 'LPJ-9')).toBe(
-      true,
+    expect(etq.printHtml).toHaveBeenCalledTimes(2)
+    expect(etq.printHtml).toHaveBeenLastCalledWith(
+      '<html><body>labels</body></html>',
+    )
+    expect(calls.some(([m]) => m === 'reprint')).toBe(false)
+    expect(calls.filter(([m]) => m === 'print_labels')).toHaveLength(1)
+    expect(lastCall('mark')).toMatchObject({ job: 'LPJ-9', outcome: 'printed' })
+    expect(root.querySelector('[data-etq-result]').textContent).toContain(
+      'Enviada a la impresora',
     )
   })
 
@@ -793,6 +801,166 @@ describe('Etiquetas › Imprimir', () => {
     await mountAt('/productos/etiquetas')
     expect(text()).toContain('Aún no hay plantillas de etiqueta')
     expect(text()).toContain('Pide al encargado')
+  })
+})
+
+describe('Etiquetas › prints at the tap', () => {
+  // The stage's read draws the whole list as it prints (print_html): every
+  // row times its copies, of the list it was asked for.
+  const printed = (rows) => rows.map((r) => `${r.item_code}×${r.qty}`).join(' ')
+  // print_labels answers only when the test lets it.
+  let recorded
+  beforeEach(() => {
+    const preview = answers.preview
+    answers.preview = (args) => ({
+      ...preview(args),
+      ...(args.printable
+        ? { print_html: printed(JSON.parse(args.rows || '[]')) }
+        : {}),
+    })
+    recorded = []
+    answers.print_labels = () =>
+      new Promise((resolve) =>
+        recorded.push(() =>
+          resolve({
+            job: { ...JOB, name: 'LPJ-9', status: 'Rendered', label_count: 3 },
+          }),
+        ),
+      )
+  })
+  const tap = () => root.querySelector('[data-etq-print] button').click()
+
+  it('asks the stage for the whole list with its copies', async () => {
+    await mountAt('/productos/etiquetas?codigos=A,B')
+    root
+      .querySelector('[aria-label="Una copia más de Cargador rápido"]')
+      .click()
+    await settle()
+    const asked = lastCall('preview')
+    expect(asked).toMatchObject({ printable: 1, start: 0 })
+    expect(JSON.parse(asked.rows).map((r) => [r.item_code, r.qty])).toEqual([
+      ['A', 2],
+      ['B', 1],
+    ])
+  })
+
+  it('prints what the stage drew before print_labels answers, and records the job behind', async () => {
+    await mountAt('/productos/etiquetas?codigos=A,B')
+    root
+      .querySelector('[aria-label="Una copia más de Cargador rápido"]')
+      .click()
+    await settle()
+    tap()
+    expect(etq.printHtml).toHaveBeenCalledWith('A×2 B×1')
+    await flush()
+    // The button never waited on the server.
+    expect(root.querySelector('[data-etq-print] button').disabled).toBe(false)
+    const job = lastCall('print_labels')
+    expect(job.output).toBe('none')
+    expect(job.request_key).toBeTruthy()
+    expect(JSON.parse(job.rows).map((r) => [r.item_code, r.qty])).toEqual([
+      ['A', 2],
+      ['B', 1],
+    ])
+    expect(calls.some(([m]) => m === 'mark')).toBe(false)
+    recorded.shift()()
+    await flush()
+    expect(lastCall('mark')).toMatchObject({ job: 'LPJ-9', outcome: 'printed' })
+    expect(root.querySelector('[data-etq-result]').textContent).toContain(
+      'Enviada a la impresora',
+    )
+  })
+
+  it('a list changed after its drawing waits for the server to draw it', async () => {
+    answers.print_labels = () => ({
+      job: { ...JOB, name: 'LPJ-9', status: 'Rendered' },
+      html: '<html><body>labels</body></html>',
+    })
+    await mountAt('/productos/etiquetas?codigos=A')
+    await settle()
+    root
+      .querySelector('[aria-label="Una copia más de Cargador rápido"]')
+      .click()
+    await flush()
+    tap()
+    await flush()
+    expect(lastCall('print_labels').output).toBe('html')
+    expect(etq.printHtml).toHaveBeenCalledWith(
+      '<html><body>labels</body></html>',
+    )
+    expect(etq.printHtml).not.toHaveBeenCalledWith('A×1')
+  })
+
+  it('a refused job shows beside the button with its reason, and «Volver a intentar» records it', async () => {
+    answers.print_labels = () =>
+      new Error('Esa medida ya no se imprime. Elige otra.')
+    await mountAt('/productos/etiquetas?codigos=A')
+    await settle()
+    tap()
+    await flush()
+    const result = root.querySelector('[data-etq-result]').textContent
+    expect(result).toContain('No se guardó el trabajo')
+    expect(result).toContain('Esa medida ya no se imprime. Elige otra.')
+    expect(button('Ver trabajo')).toBeFalsy()
+    expect(button('Descargar etiquetas')).toBeFalsy()
+    const first = lastCall('print_labels')
+    answers.print_labels = () => ({ job: { ...JOB, name: 'LPJ-9' } })
+    button('Volver a intentar').click()
+    await flush()
+    // The same request again; the labels already printed are not printed twice.
+    expect(lastCall('print_labels')).toEqual(first)
+    expect(etq.printHtml).toHaveBeenCalledTimes(1)
+    expect(lastCall('mark')).toMatchObject({ job: 'LPJ-9', outcome: 'printed' })
+    expect(root.querySelector('[data-etq-result]').textContent).toContain(
+      'Enviada a la impresora',
+    )
+  })
+
+  it('a lost answer is sent again with the same request_key', async () => {
+    let lost = true
+    answers.print_labels = () => {
+      if (lost) throw new TypeError('Failed to fetch')
+      return { job: { ...JOB, name: 'LPJ-9' } }
+    }
+    await mountAt('/productos/etiquetas?codigos=A')
+    await settle()
+    tap()
+    await flush()
+    expect(root.querySelector('[data-etq-result]').textContent).toContain(
+      'Sin conexión',
+    )
+    const first = lastCall('print_labels').request_key
+    lost = false
+    button('Volver a intentar').click()
+    await flush()
+    const keys = calls
+      .filter(([m]) => m === 'print_labels')
+      .map(([, a]) => a.request_key)
+    expect(keys).toEqual([first, first])
+    expect(lastCall('mark')).toMatchObject({ job: 'LPJ-9', outcome: 'printed' })
+  })
+
+  it('a job opens its print at the tap from its own read', async () => {
+    answers.job = (args) => ({
+      ...JOB,
+      rows: [ROWS.A],
+      preview: '<html></html>',
+      problem: '',
+      can_reprint: true,
+      desk_url: '',
+      print_html: args.printable ? '<html>job whole</html>' : '',
+    })
+    answers.mark = () => new Promise(() => {})
+    await mountAt('/productos/etiquetas/trabajo/LPJ-2026-00013')
+    expect(lastCall('job')).toMatchObject({ printable: 1 })
+    button('Volver a imprimir').click()
+    expect(etq.printHtml).toHaveBeenCalledWith('<html>job whole</html>')
+    await flush()
+    expect(calls.some(([m]) => m === 'reprint')).toBe(false)
+    expect(lastCall('mark')).toMatchObject({
+      job: 'LPJ-2026-00013',
+      outcome: 'printed',
+    })
   })
 })
 

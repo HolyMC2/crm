@@ -104,12 +104,14 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { Button, Dialog } from 'frappe-ui'
+import { useDebounceFn } from '@vueuse/core'
 import { CTX, problemOf, productosApi } from '@/composables/useProductos'
-import { etiquetasHref } from '@/composables/useEtiquetas'
+import { etiquetasHref, printHtml } from '@/composables/useEtiquetas'
 
 // «Imprimir etiqueta» in place: Mercado renders the label (its sizes, the
 // shop's price and barcode) and the browser prints it. Serialized and batched
-// products print one label per unit on hand, chosen here.
+// products print one label per unit on hand, chosen here. The labels are
+// drawn while the dialog is open, so «Imprimir» opens the print at the tap.
 const props = defineProps({
   item: { type: String, required: true },
   hasSerial: { type: Boolean, default: false },
@@ -166,11 +168,15 @@ function loadUnits() {
   picked.value = unitRows.value.map((_, index) => index)
 }
 
+// The product's name, barcode and price, read once per opening.
+let base = null
 async function rowsToPrint() {
-  const answer = await productosApi(`${LABELS}.resolve_label_items`, {
-    codes: JSON.stringify([props.item]),
-  })
-  const base = answer?.items?.[props.item]
+  if (!base) {
+    const answer = await productosApi(`${LABELS}.resolve_label_items`, {
+      codes: JSON.stringify([props.item]),
+    })
+    base = answer?.items?.[props.item] || null
+  }
   if (!base) throw new Error(__('This product cannot be labelled.', null, CTX))
   if (units.value)
     return picked.value.map((index) => ({ ...base, ...unitRows.value[index] }))
@@ -178,41 +184,79 @@ async function rowsToPrint() {
   return [{ ...base, qty: count }]
 }
 
+// What is chosen now: the labels drawn for it print at the tap.
+const choice = computed(() =>
+  JSON.stringify([
+    size.value,
+    units.value ? [...picked.value].sort() : Number(copies.value) || 1,
+  ]),
+)
+async function draw(key) {
+  const rows = await rowsToPrint()
+  const answer = await productosApi(`${LABELS}.render_label_batch`, {
+    rows: JSON.stringify(rows),
+    source: `preset:${size.value}`,
+    mode: 'html',
+  })
+  return { key, html: answer?.html || '' }
+}
+// The labels for the choice on screen, drawn as it changes.
+let ahead = null
+let drawing = null
+const drawAhead = useDebounceFn(() => {
+  if (!open.value || (units.value && !picked.value.length)) return
+  const key = choice.value
+  drawing = draw(key)
+  drawing.then(
+    (drawn) => {
+      if (drawn.key === choice.value) ahead = drawn
+    },
+    () => {
+      // «Imprimir» asks again and says why.
+    },
+  )
+}, 250)
+watch(choice, drawAhead)
+
+// A second tap while the print it started is still opening does nothing.
+let opening = false
 async function print() {
-  // Opened inside the click, so a popup blocker lets the label through.
-  const tab = window.open('', '_blank')
-  printing.value = true
+  if (printing.value || opening) return
   problem.value = ''
   try {
     localStorage.setItem(SIZE_KEY, size.value)
   } catch {
     // Private mode: the size is just not remembered.
   }
+  const key = choice.value
+  let html = ahead?.key === key ? ahead.html : ''
   try {
-    const rows = await rowsToPrint()
-    const answer = await productosApi(`${LABELS}.render_label_batch`, {
-      rows: JSON.stringify(rows),
-      source: `preset:${size.value}`,
-      mode: 'html',
-      auto_print: 1,
-    })
-    if (!tab)
-      throw new Error(__('Allow pop-ups to print the label.', null, CTX))
-    tab.document.open()
-    tab.document.write(answer?.html || '')
-    tab.document.close()
+    if (!html) {
+      // Still drawing (or it failed): wait for it, or draw it now.
+      printing.value = true
+      const pending = await drawing?.catch(() => null)
+      html = pending?.key === key ? pending.html : (await draw(key)).html
+      printing.value = false
+    }
+    opening = true
+    const outcome = await printHtml(html)
+    if (!outcome.ok) problem.value = outcome.reason
   } catch (error) {
-    tab?.close()
     if (error instanceof Error && !error.messages) problem.value = error.message
     else fail(error)
   } finally {
     printing.value = false
+    opening = false
   }
 }
 
 watch(open, (value) => {
+  ahead = null
+  drawing = null
+  base = null
   if (!value) return
   problem.value = ''
   if (units.value) loadUnits()
+  drawAhead()
 })
 </script>
