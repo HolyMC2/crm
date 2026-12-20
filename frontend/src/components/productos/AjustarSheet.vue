@@ -189,7 +189,6 @@ import { sendKept } from '@/documentos/escrituras'
 import { documentRoute, floorRoute } from '@/documentos/registry'
 import { newRequestId } from '@/composables/useTapWrites'
 import { shellBoot } from '@/composables/muelleShell'
-import { whenIdle } from '@/utils/idleWarm'
 import {
   ajusteComment,
   AJUSTE_REASONS,
@@ -251,15 +250,13 @@ watch(
   (now) => {
     if (!now) return
     // «Guardar borrador» opens the ajuste at the tap: its page and its
-    // profile are ready by then.
-    whenIdle(() =>
-      Promise.all([
-        import('@/pages/DocumentosSplit.vue'),
-        import('@/documentos/profiles').then(({ loadProfile }) =>
-          loadProfile({ doctype: 'Stock Reconciliation' }),
-        ),
-      ]),
-    )
+    // profile load while the worker counts (an open sheet is a likely save).
+    import('@/pages/DocumentosSplit.vue').catch(() => {})
+    import('@/documentos/profiles')
+      .then(({ loadProfile }) =>
+        loadProfile({ doctype: 'Stock Reconciliation' }),
+      )
+      .catch(() => {})
     const kept = props.restore
     typed.value = kept ? kept.typed : amount(original.value)
     reason.value = kept?.reason || 'correccion'
