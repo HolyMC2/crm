@@ -242,7 +242,11 @@
               />
             </label>
           </div>
-          <div v-if="photoTiles.length" class="grid grid-cols-3 gap-2 px-4">
+          <!-- The kit gallery's tile size: never so narrow that a tile's tools spill out. -->
+          <div
+            v-if="photoTiles.length"
+            class="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2 px-4 md:grid-cols-[repeat(auto-fill,minmax(8rem,1fr))]"
+          >
             <div
               v-for="p in photoTiles"
               :key="p.key"
