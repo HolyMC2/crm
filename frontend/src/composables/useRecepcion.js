@@ -2,8 +2,16 @@
 // against the order. The same server Escáner uses (scanner_kit documents: the
 // code resolves there, a rescan replays by uuid), so nothing of the catalog is
 // downloaded and the order page opens it as a route, not a new app.
+import { reactive } from 'vue'
+import { toast } from 'frappe-ui'
 import { matchTokens } from '@/vendor/muelle-shell/contracts/search'
-import { comprasApi, requestId } from '@/composables/useCompras'
+import {
+  comprasApi,
+  outcomeUnknown,
+  problemOf,
+  receiptRoute,
+  requestId,
+} from '@/composables/useCompras'
 
 const NS = 'scanner_kit.api.documents'
 const CTX = 'Recepción'
@@ -35,6 +43,42 @@ export const scanCode = (name, code, { row = null, uuid = requestId() } = {}) =>
   })
 
 const num = (value) => Number(value) || 0
+
+/** The one order line a plain code counts on, answered on the device; null when only the server can tell (a lote or serie, another unit, two rows, not on the order, a code it does not know). */
+export function localLine(lines = [], code = '', codes = new Map()) {
+  const text = String(code || '').trim()
+  if (!text) return null
+  const named = (line) => {
+    const item = codes.get(line.item_code)
+    return (
+      Boolean(item) &&
+      (line.item_code === text ||
+        item.barcodes.some((entry) => entry.barcode === text))
+    )
+  }
+  const found = lines.filter(named)
+  if (found.length !== 1) return null
+  const [line] = found
+  const item = codes.get(line.item_code)
+  if (item.batch || item.serial || line.batch_no || line.serials?.length)
+    return null
+  if (owed(line) === null) return null
+  if (line.item_code === text) return line
+  const unit = item.barcodes.find((entry) => entry.barcode === text).uom
+  return unit && unit !== line.uom ? null : line
+}
+
+/** What doc_detail says of each line's item: its barcodes (with their unit) and whether it takes a lote or a serie. */
+export function learnCodes(codes, lines = []) {
+  for (const line of lines)
+    if (Array.isArray(line.barcodes))
+      codes.set(line.item_code, {
+        barcodes: line.barcodes,
+        batch: Boolean(line.has_batch_no),
+        serial: Boolean(line.has_serial_no),
+      })
+  return codes
+}
 
 /** What is still owed on the line before this receipt: ordered less earlier receipts. */
 export function owed(line) {
@@ -186,4 +230,215 @@ export function scanOutcome(result, code) {
     replay: Boolean(result.replay),
     counted: result.counted_from || null,
   }
+}
+
+// «Recibir»: Recepción opens at the tap and start_receipt prepares the draft
+// behind it (the order's open draft is reused, so a retry makes no second
+// receipt). The page shows the order from what was on screen until then.
+export const NEW_RECEIPT = 'nueva'
+const receiving = new Map()
+
+/** Recepción of an order whose receipt is still on its way. */
+export function newReceiptRoute(order, list = '') {
+  return receiptRoute(NEW_RECEIPT, order, list)
+}
+
+/** start_receipt for the order, once: a second caller (the page) gets the same call; `fresh` starts again when the last one already answered. */
+export function startReceiving(order, seed = null, { fresh = false } = {}) {
+  const known = receiving.get(order)
+  if (known?.promise && !(fresh && known.settled)) {
+    if (seed) known.seed = seed
+    return known
+  }
+  const entry = {
+    // Same id after a lost answer; a definite one frees it.
+    request: known?.promise === null ? known.request : requestId(),
+    seed: seed || known?.seed || null,
+    settled: false,
+    promise: null,
+  }
+  entry.promise = comprasApi('start_receipt', {
+    request_id: entry.request,
+    name: order,
+  }).then(
+    (result) => {
+      entry.settled = true
+      return result
+    },
+    (error) => {
+      entry.settled = true
+      if (outcomeUnknown(error)) entry.promise = null
+      else receiving.delete(order)
+      throw error
+    },
+  )
+  receiving.set(order, entry)
+  return entry
+}
+
+/** The page took its receipt: the next «Recibir» asks again. */
+export function receivedFor(order) {
+  receiving.delete(order)
+}
+
+const refusals = new Map()
+
+/** start_receipt refused: the page goes back and the list or the order shows why. */
+export function refuseReceiving(order, problem, row = null) {
+  receiving.delete(order)
+  refusals.set(order, { order, problem, row })
+}
+
+/** The refusal waiting for this order (or for any, from the list), once. */
+export function takeRefusal(order = '') {
+  const key = order || refusals.keys().next().value
+  const found = key ? refusals.get(key) : null
+  if (found) refusals.delete(key)
+  return found || null
+}
+
+/** What Recepción shows before the receipt arrives: the supplier, and from the order page its lines (ordered against received), keyed by their order row. */
+export function seededReceipt(seed = {}, order = '') {
+  return {
+    name: '',
+    preparing: true,
+    docstatus: 0,
+    party_label: seed?.party_label || '',
+    currency: seed?.currency || '',
+    grand_total: 0,
+    lines: (seed?.lines || []).map((line) => ({ ...line })),
+    purchase_order: order,
+  }
+}
+
+/** The order page's rows as the receipt's lines will be: what is left to receive, at what a draft already counted. */
+export function orderSeedLines(rows = [], order = '') {
+  return rows
+    .filter((row) => num(row.remaining_qty) > 0 || num(row.in_receipt_qty) > 0)
+    .map((row) => ({
+      row: `seed:${row.name}`,
+      source_row: row.name,
+      purchase_order: order,
+      item_code: row.item_code,
+      item_name: row.item_name,
+      qty: num(row.in_receipt_qty),
+      uom: row.uom,
+      stock_uom: row.stock_uom,
+      conversion_factor: num(row.conversion_factor) || 1,
+      ordered_qty: num(row.qty),
+      already_received: num(row.received_qty),
+    }))
+}
+
+// «Confirmar recepción»: the sheet closes at the tap and the order shows the
+// receipt «registrando» while submit_doc posts it behind (stock and GL).
+// submit_doc has no request id: after a lost answer or a refusal the
+// receipt's own docstatus says whether it posted, so nothing posts twice.
+export const registrations = reactive(new Map())
+// The app's router, from the pages that show a receipt or its order: an
+// outcome the screen shows in place needs no toast.
+let appRouter = null
+export function followRegistrations(router) {
+  appRouter = router || appRouter
+}
+const LOST_CHECKS = 5
+const LOST_WAIT_MS = 3000
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** Queue the receipt's confirmation behind `after` (the line writes still on their way). */
+export function registerReceipt({ name, order = '', after = null }) {
+  registrations.set(name, {
+    name,
+    order,
+    state: 'registering',
+    message: '',
+  })
+  run(name, after)
+  return registrations.get(name)
+}
+
+/** «Volver a intentar»: the receipt's docstatus first, then submit again. */
+export function retryRegistration(name) {
+  const entry = registrations.get(name)
+  if (!entry) return
+  entry.state = 'registering'
+  entry.message = ''
+  run(name, null, { check: true })
+}
+
+export function dismissRegistration(name) {
+  registrations.delete(name)
+}
+
+async function posted(name) {
+  try {
+    return Number((await loadReceipt(name))?.docstatus) === 1
+  } catch {
+    return false
+  }
+}
+
+async function run(name, after, { check = false } = {}) {
+  try {
+    if (after) await after
+  } catch (error) {
+    // A count that did not save: nothing is confirmed over numbers the worker did not see.
+    return settle(name, 'failed', said(error))
+  }
+  if (check && (await posted(name))) return settle(name, 'done')
+  try {
+    await confirmReceipt(name)
+    return settle(name, 'done')
+  } catch (error) {
+    if (await posted(name)) return settle(name, 'done')
+    if (outcomeUnknown(error))
+      for (let i = 0; i < LOST_CHECKS; i++) {
+        await wait(LOST_WAIT_MS)
+        if (await posted(name)) return settle(name, 'done')
+      }
+    return settle(name, 'failed', said(error))
+  }
+}
+
+function said(error) {
+  const found = problemOf(error)
+  return found.detail || found.title
+}
+
+function settle(name, state, message = '') {
+  const entry = registrations.get(name)
+  if (!entry) return
+  entry.state = state
+  entry.message = message
+  // The order or the receipt on screen shows it in place.
+  const router = appRouter
+  const route = router?.currentRoute?.value
+  const at = route?.params?.name
+  if (
+    (route?.name === 'CompraOrden' && entry.order && at === entry.order) ||
+    (route?.name === 'CompraRecepcion' && at === name)
+  )
+    return
+  if (state === 'done') {
+    dismissRegistration(name)
+    return toast.success(tr('Receipt {0} confirmed.', [name], CTX), {
+      action: entry.order
+        ? {
+            label: tr('Open purchase'),
+            onClick: () =>
+              router?.push({
+                name: 'CompraOrden',
+                params: { name: entry.order },
+              }),
+          }
+        : undefined,
+    })
+  }
+  toast.error(tr('Receipt {0} was not confirmed. {1}', [name, message], CTX), {
+    action: {
+      label: tr('Open receipt', null, CTX),
+      onClick: () => router?.push(receiptRoute(name, entry.order)),
+    },
+    duration: 12000,
+  })
 }

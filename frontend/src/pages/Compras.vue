@@ -892,7 +892,14 @@
   </ModuleLayout>
 </template>
 <script setup>
-import { computed, defineAsyncComponent, onMounted, reactive, ref } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onMounted,
+  reactive,
+  ref,
+  watch,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Button, Dropdown, toast } from 'frappe-ui'
 import { formatDay } from '@/utils/contactos'
@@ -961,11 +968,16 @@ import {
   requestId,
   rowKey,
   rowStep,
-  receiptRoute,
   segmentLabel,
   statusLabel,
   stepPill,
 } from '@/composables/useCompras'
+import {
+  newReceiptRoute,
+  startReceiving,
+  takeRefusal,
+} from '@/composables/useRecepcion'
+import { whenIdle } from '@/utils/idleWarm'
 import Icon from '@/components/Icon.vue'
 import LucideLayers from '~icons/lucide/layers'
 import LucidePlus from '~icons/lucide/plus'
@@ -1419,19 +1431,16 @@ async function call(key, method, args, row) {
   }
 }
 
-/** «Recibir»: the one draft receipt, counted in the shell's Recepción; back to the order. */
+/** «Recibir»: Recepción opens at the tap while start_receipt prepares the draft behind it; a refusal comes back to this row. */
 async function receive(row) {
-  const result = await call(
-    `receive:${row.name}`,
-    'start_receipt',
-    { name: row.name },
-    row,
+  problem.value = null
+  startReceiving(
+    row.name,
+    { party_label: partyOf(row), currency: row.currency, row },
+    { fresh: true },
   )
-  if (!result?.receipt) return
   await list.focusRow(row)
-  router.push(
-    receiptRoute(result.receipt, row.name, listHref(list.returnQuery(row))),
-  )
+  router.push(newReceiptRoute(row.name, listHref(list.returnQuery(row))))
 }
 
 /** «Registrar factura»: the order's draft bill, opened inside Compras; back returns here. */
@@ -1735,11 +1744,23 @@ function copyConfirmRequest() {
   )
 }
 
+// «Recibir» opens Recepción at the tap: its page is loaded while the queue waits.
+watch(
+  () => state.value.segment === 'por-recibir' && caps.value.receive,
+  (receiving) => {
+    if (receiving) whenIdle(() => import('@/pages/CompraRecepcion.vue'))
+  },
+  { immediate: true },
+)
+
 onMounted(async () => {
   await loadComprasBoot()
   if (!boot.value?.enabled) return
   handleDone()
-  list.load({ restore: true })
+  await list.load({ restore: true })
+  // «Recibir» was refused after Recepción opened: the row says why, as before.
+  const refused = takeRefusal()
+  if (refused) problem.value = { ...refused.problem, row: refused.row }
 })
 </script>
 <style scoped>

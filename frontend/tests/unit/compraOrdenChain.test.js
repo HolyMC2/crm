@@ -13,6 +13,12 @@ vi.mock('frappe-ui', async (importOriginal) => ({
 
 import CompraOrden from '@/pages/CompraOrden.vue'
 import { comprasBoot } from '@/composables/useCompras'
+import {
+  dismissRegistration,
+  refuseReceiving,
+  registerReceipt,
+  registrations,
+} from '@/composables/useRecepcion'
 
 const flush = async () => {
   for (let i = 0; i < 6; i++) {
@@ -86,11 +92,27 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (url, init) => {
       const method = String(url).split('.').pop()
-      calls.push([method, init?.body ? JSON.parse(init.body) : {}])
+      const args = init?.body ? JSON.parse(init.body) : {}
+      calls.push([method, args])
+      const answer =
+        typeof answers[method] === 'function'
+          ? await answers[method](args)
+          : answers[method]
+      if (answer?.httpStatus)
+        return {
+          ok: false,
+          status: answer.httpStatus,
+          json: async () => ({
+            exc_type: 'ValidationError',
+            _server_messages: JSON.stringify([
+              JSON.stringify({ message: answer.said }),
+            ]),
+          }),
+        }
       return {
         ok: true,
         status: 200,
-        json: async () => ({ message: answers[method] ?? [] }),
+        json: async () => ({ message: answer ?? [] }),
       }
     }),
   )
@@ -100,7 +122,15 @@ afterEach(() => {
   root?.remove()
   document.body.innerHTML = ''
   vi.unstubAllGlobals()
+  for (const name of [...registrations.keys()]) dismissRegistration(name)
 })
+
+// The server answers when the test says so.
+function later() {
+  let resolve
+  const promise = new Promise((done) => (resolve = done))
+  return { promise, resolve }
+}
 
 async function mountAt(path) {
   router = createRouter({
@@ -206,6 +236,100 @@ describe('purchase order chain', () => {
     expect(
       document.querySelector('[data-testid="documentos-confirm"]')?.textContent,
     ).toContain('Confirm purchase')
+  })
+
+  it('«Recibir» opens Recepción at the tap; start_receipt prepares the receipt behind it', async () => {
+    const started = later()
+    answers.start_receipt = async () => {
+      await started.promise
+      return { receipt: 'PR-1', order: 'PO-2' }
+    }
+    answers.order.rows = [
+      {
+        name: 'poi-1',
+        item_code: 'IT-1',
+        item_name: 'Pantalla',
+        qty: 3,
+        received_qty: 1,
+        remaining_qty: 2,
+        in_receipt_qty: 0,
+        uom: 'Nos',
+      },
+    ]
+    await mountAt('/compras/orden/PO-2?list=%2Fcompras%3Fforo%3DPO-2')
+    ;[...root.querySelectorAll('button')]
+      .find((b) => b.textContent.trim() === 'Recibir en Escáner')
+      .click()
+    await flush()
+    expect(router.currentRoute.value.name).toBe('CompraRecepcion')
+    expect(router.currentRoute.value.params.name).toBe('nueva')
+    expect(router.currentRoute.value.query).toEqual({
+      orden: 'PO-2',
+      list: '/compras?foro=PO-2',
+    })
+    expect(calls.find(([m]) => m === 'start_receipt')[1]).toMatchObject({
+      name: 'PO-2',
+    })
+    started.resolve()
+  })
+
+  it('a refused «Recibir» comes back here with the reason', async () => {
+    refuseReceiving('PO-2', {
+      kind: 'permission',
+      title: 'Not allowed',
+      detail: 'Escáner no está listo en esta tienda.',
+    })
+    await mountAt('/compras/orden/PO-2')
+    expect(root.querySelector('[role="alert"]').textContent).toContain(
+      'Escáner no está listo en esta tienda.',
+    )
+  })
+
+  it('a receipt confirmed from Recepción reads «registering» here until it posts, then says so', async () => {
+    const posting = later()
+    answers.submit_doc = async () => {
+      await posting.promise
+      return { name: 'PR-1', docstatus: 1 }
+    }
+    answers.order.receipts = {
+      rows: [{ name: 'PR-1', docstatus: 0, posting_date: '2026-12-19' }],
+    }
+    registerReceipt({ name: 'PR-1', order: 'PO-2' })
+    await mountAt('/compras/orden/PO-2')
+    expect(
+      root.querySelector('[data-testid="orden-registrando"]').textContent,
+    ).toContain('Registering the receipt…')
+    expect(root.textContent).toContain('registering')
+    const reads = calls.filter(([m]) => m === 'order').length
+    posting.resolve()
+    await flush()
+    expect(root.querySelector('[data-testid="orden-registrando"]')).toBeNull()
+    expect(root.textContent).toContain(
+      'Receipt PR-1 confirmed. Stock is updated; see what is still missing below.',
+    )
+    expect(calls.filter(([m]) => m === 'order').length).toBeGreaterThan(reads)
+    expect(registrations.has('PR-1')).toBe(false)
+  })
+
+  it('a refused receipt says why here and «Try again» sends it again', async () => {
+    let tries = 0
+    answers.submit_doc = () =>
+      ++tries === 1
+        ? { httpStatus: 417, said: 'La orden PO-2 ya no admite recepciones.' }
+        : { name: 'PR-1', docstatus: 1 }
+    answers.doc_detail = { name: 'PR-1', docstatus: 0, lines: [] }
+    registerReceipt({ name: 'PR-1', order: 'PO-2' })
+    await mountAt('/compras/orden/PO-2')
+    const refused = root.querySelector(
+      '[data-testid="orden-recepcion-rechazada"]',
+    )
+    expect(refused.textContent).toContain(
+      'The receipt was not confirmed. La orden PO-2 ya no admite recepciones.',
+    )
+    root.querySelector('[data-testid="orden-recepcion-reintentar"]').click()
+    await flush()
+    expect(calls.filter(([m]) => m === 'submit_doc')).toHaveLength(2)
+    expect(root.textContent).toContain('Receipt PR-1 confirmed.')
   })
 
   it('a step not available here says so instead of doing nothing', async () => {

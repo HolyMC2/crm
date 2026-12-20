@@ -28,12 +28,8 @@
           >
           <span class="flex min-w-0 items-center gap-2 pt-0.5">
             <StatusChip
-              :label="
-                draft
-                  ? __('To confirm', null, 'Recepción')
-                  : __('Confirmed', null, 'Recepción')
-              "
-              :tone="draft ? 'neutral' : 'success'"
+              :label="stateLabel"
+              :tone="draft || preparing || registering ? 'neutral' : 'success'"
               data-recepcion-estado
             />
             <span class="truncate text-sm leading-tight text-ink-gray-6">{{
@@ -42,7 +38,7 @@
           </span>
         </div>
       </template>
-      <template v-if="doc" #actions>
+      <template v-if="doc && current" #actions>
         <div class="flex items-center rounded-full bg-surface-gray-2">
           <a
             :href="escanerHref"
@@ -92,7 +88,15 @@
         <!-- The tally: first on a phone, the right column on a desk. -->
         <aside class="lg:col-start-2 lg:row-start-1">
           <div class="lg:sticky lg:top-4" data-recepcion-tally>
-            <p class="flex items-baseline gap-2">
+            <div
+              v-if="preparing && !lines.length"
+              class="flex flex-col gap-2 pb-1"
+              aria-hidden="true"
+            >
+              <span class="block h-12 w-24 rounded-4 bg-surface-gray-2" />
+              <span class="block h-5 w-40 rounded-4 bg-surface-gray-2" />
+            </div>
+            <p v-else class="flex items-baseline gap-2">
               <span
                 class="num title-face text-5xl font-semibold leading-none text-ink-gray-9"
                 >{{ qty(count.toward) }}</span
@@ -103,7 +107,12 @@
                 >{{ __('of {0}', [qty(count.expected)], 'Recepción') }}</span
               >
             </p>
-            <p class="pt-1 text-base text-ink-gray-7">{{ tallyLine }}</p>
+            <p
+              v-if="!preparing || lines.length"
+              class="pt-1 text-base text-ink-gray-7"
+            >
+              {{ tallyLine }}
+            </p>
             <div
               class="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-gray-2"
               role="progressbar"
@@ -123,25 +132,42 @@
             <dl class="mt-4 grid gap-1 text-base text-ink-gray-7">
               <div class="flex justify-between gap-2">
                 <dt>{{ __('Lines', null, 'Recepción') }}</dt>
-                <dd class="num">{{ lines.length }}</dd>
+                <dd v-if="!preparing || lines.length" class="num">
+                  {{ lines.length }}
+                </dd>
+                <dd
+                  v-else
+                  class="my-1 h-4 w-6 rounded-4 bg-surface-gray-2"
+                  aria-hidden="true"
+                />
               </div>
               <div class="flex justify-between gap-2">
                 <dt>{{ __('Total', null, 'Recepción') }}</dt>
-                <dd class="num">{{ money(doc.grand_total) }}</dd>
+                <dd v-if="!preparing" class="num">
+                  {{ money(doc.grand_total) }}
+                </dd>
+                <dd
+                  v-else
+                  class="my-1 h-4 w-16 rounded-4 bg-surface-gray-2"
+                  aria-hidden="true"
+                />
               </div>
             </dl>
             <!-- The record's one next step, in the hero. -->
-            <div v-if="draft" class="mt-4 grid">
+            <div v-if="draft || preparing" class="mt-4 grid">
               <button
                 type="button"
                 :class="['press w-full', BTN.filled]"
-                :disabled="!lines.length"
+                :disabled="!lines.length || preparing"
                 data-recepcion-confirmar
                 @click="confirmOpen = true"
               >
                 {{ __('Confirm receipt', null, 'Recepción') }}
               </button>
-              <p v-if="!lines.length" class="pt-2 text-sm text-ink-gray-6">
+              <p
+                v-if="!lines.length && !preparing"
+                class="pt-2 text-sm text-ink-gray-6"
+              >
                 {{ emptyReason }}
               </p>
             </div>
@@ -149,7 +175,11 @@
         </aside>
 
         <section class="flex min-w-0 flex-col gap-3 pt-5 lg:pt-0">
-          <form v-if="draft" class="relative" @submit.prevent="submitField">
+          <form
+            v-if="draft || preparing"
+            class="relative"
+            @submit.prevent="submitField"
+          >
             <span
               class="lucide-search pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-ink-gray-5"
               aria-hidden="true"
@@ -218,8 +248,13 @@
               data-recepcion-linea
             >
               <div class="flex items-start gap-3">
+                <span
+                  v-if="preparing"
+                  class="size-11 flex-none rounded-6 bg-surface-gray-2"
+                  aria-hidden="true"
+                />
                 <img
-                  v-if="linePhoto(line)"
+                  v-else-if="linePhoto(line)"
                   :src="linePhoto(line)"
                   alt=""
                   class="size-11 flex-none rounded-6 bg-surface-gray-2 object-cover"
@@ -274,7 +309,7 @@
                   >
                 </p>
                 <div
-                  v-if="draft"
+                  v-if="draft || preparing"
                   class="flex flex-none items-center rounded-full bg-surface-gray-2"
                   role="group"
                   :aria-label="
@@ -324,8 +359,23 @@
               </div>
             </li>
           </ul>
+          <ul
+            v-if="preparing && !lines.length"
+            class="flex flex-col gap-2"
+            aria-hidden="true"
+            data-recepcion-preparando
+          >
+            <li
+              v-for="n in 2"
+              :key="n"
+              class="flex items-center gap-3 rounded-7 border border-outline-gray-1 px-3 py-2.5"
+            >
+              <span class="size-11 flex-none rounded-6 bg-surface-gray-2" />
+              <span class="block h-4 flex-1 rounded-4 bg-surface-gray-2" />
+            </li>
+          </ul>
           <p
-            v-if="query && !shown.length"
+            v-if="query && !shown.length && !preparing"
             class="px-1 py-2 text-base text-ink-gray-6"
           >
             {{
@@ -337,7 +387,7 @@
             }}
           </p>
           <EmptyState
-            v-if="!lines.length && !query"
+            v-if="!lines.length && !query && !preparing"
             :title="__('Nothing counted yet', null, 'Recepción')"
             :message="emptyReason"
           />
@@ -378,9 +428,6 @@
             )
           }}
         </p>
-        <p v-if="confirmProblem" role="alert" class="text-ink-red-7">
-          {{ confirmProblem }}
-        </p>
       </div>
       <template #actions>
         <button
@@ -393,15 +440,10 @@
         <button
           type="button"
           :class="['press', BTN.filled]"
-          :disabled="confirming"
           data-recepcion-confirmar-final
           @click="confirm"
         >
-          {{
-            confirming
-              ? __('Confirming…', null, 'Recepción')
-              : __('Confirm receipt', null, 'Recepción')
-          }}
+          {{ __('Confirm receipt', null, 'Recepción') }}
         </button>
       </template>
     </BottomSheet>
@@ -460,22 +502,35 @@ import { AppBar, EmptyState, StatusChip, isMobile } from '@/components/ui'
 import { BTN } from '@/documentos/tools'
 import { formatMoney, formatQty } from '@/utils/display'
 import {
+  outcomeUnknown,
   problemOf,
+  receiptRoute,
   requestId,
   scannerReceiptUrl,
 } from '@/composables/useCompras'
 import {
-  confirmReceipt,
+  NEW_RECEIPT,
+  dismissRegistration,
   filterLines,
+  followRegistrations,
+  learnCodes,
   loadReceipt,
+  localLine,
   orderedLines,
   owed,
+  receivedFor,
+  refuseReceiving,
+  registerReceipt,
+  registrations,
   scanCode,
   scanOutcome,
+  seededReceipt,
   setLineQty,
+  startReceiving,
   tally,
 } from '@/composables/useRecepcion'
 import { tenantCurrency } from '@/utils/tenantFormat'
+import { whenIdle } from '@/utils/idleWarm'
 
 const BottomSheet = defineAsyncComponent(
   () => import('@/components/ui/BottomSheet.vue'),
@@ -487,6 +542,7 @@ const BarcodeCamera = defineAsyncComponent(
 const props = defineProps({ name: { type: String, required: true } })
 const route = useRoute()
 const router = useRouter()
+followRegistrations(router)
 const phone = isMobile
 
 const NOTICE = {
@@ -505,9 +561,20 @@ const flash = ref('')
 const camera = ref(false)
 const confirmOpen = ref(false)
 const confirmMounted = ref(false)
-const confirming = ref(false)
-const confirmProblem = ref('')
 const ambiguous = ref(null)
+// The receipt's own name: empty while «Recibir» prepares it from the order.
+const current = ref('')
+// Each line's item: its barcodes and whether it takes a lote or a serie
+// (doc_detail), so a plain code counts at the scan.
+const codes = new Map()
+// Order row → receipt row, for taps made on the order's lines before the receipt arrived.
+let rowBySource = new Map()
+// Order row → the quantity the worker set on it before the receipt arrived.
+const tapped = new Map()
+let gone = false
+let leaving = false
+// Resolves with the receipt's name once it is here (null when it was refused).
+let ready = Promise.resolve(null)
 const pending = ref(0)
 const syncing = computed(() => pending.value > 0)
 const canCamera = typeof window !== 'undefined' && 'BarcodeDetector' in window
@@ -516,7 +583,22 @@ let flashTimer = 0
 const shots = reactive({})
 const canPhoto = computed(() => Boolean(doc.value?.can_photo))
 
-const draft = computed(() => Number(doc.value?.docstatus) === 0)
+const preparing = computed(() => Boolean(doc.value?.preparing))
+const registration = computed(() => registrations.get(current.value) || null)
+const registering = computed(() => registration.value?.state === 'registering')
+const draft = computed(
+  () =>
+    !preparing.value &&
+    !registering.value &&
+    Number(doc.value?.docstatus) === 0,
+)
+const stateLabel = computed(() => {
+  if (preparing.value) return __('Preparing', null, 'Recepción')
+  if (registering.value) return __('Registering', null, 'Recepción')
+  return Number(doc.value?.docstatus) === 0
+    ? __('To confirm', null, 'Recepción')
+    : __('Confirmed', null, 'Recepción')
+})
 const lines = computed(() => doc.value?.lines || [])
 const count = computed(() => tally(lines.value))
 const shown = computed(() =>
@@ -537,7 +619,7 @@ const list = computed(() =>
   typeof route.query.list === 'string' ? route.query.list : '',
 )
 const escanerHref = computed(() =>
-  scannerReceiptUrl(props.name, order.value, list.value),
+  scannerReceiptUrl(current.value, order.value, list.value),
 )
 const tallyLine = computed(() => {
   const { missing, over, expected, complete } = count.value
@@ -626,18 +708,94 @@ function leave() {
 
 async function load() {
   guard.value = null
+  if (props.name === NEW_RECEIPT) return prepare()
+  const reading = loadReceipt(props.name)
+  ready = reading.then(
+    (fresh) => fresh.name,
+    () => null,
+  )
   try {
-    doc.value = await loadReceipt(props.name)
+    const fresh = await reading
+    current.value = fresh.name
+    learnCodes(codes, fresh.lines)
+    doc.value = fresh
+    if (registration.value?.state === 'failed') notice.value = refusedNotice()
     if (draft.value) nextTick(() => field.value?.focus({ preventScroll: true }))
   } catch (error) {
     guard.value = problemOf(error)
   }
 }
 
+/** «Recibir» opened this page at the tap: the order shows at once and start_receipt answers behind it; taps made meanwhile wait in the chain and go to their order rows. */
+function prepare() {
+  const orden = order.value
+  const started = startReceiving(orden)
+  doc.value = seededReceipt(started.seed, orden)
+  current.value = ''
+  nextTick(() => field.value?.focus({ preventScroll: true }))
+  tapped.clear()
+  const run = enqueue(async () => {
+    const { receipt } = await started.promise
+    const fresh = await loadReceipt(receipt)
+    rowBySource = new Map(
+      fresh.lines.map((line) => [line.source_row, line.row]),
+    )
+    // What the worker counted on the order's lines meanwhile is queued behind.
+    for (const line of fresh.lines)
+      if (tapped.has(line.source_row)) line.qty = tapped.get(line.source_row)
+    current.value = fresh.name
+    learnCodes(codes, fresh.lines)
+    doc.value = fresh
+    receivedFor(orden)
+    if (!gone) router.replace(receiptRoute(fresh.name, orden, list.value))
+    return fresh
+  })
+  ready = run.then(
+    (fresh) => fresh.name,
+    () => null,
+  )
+  run.catch((error) => {
+    const found = problemOf(error)
+    if (outcomeUnknown(error)) {
+      guard.value = found
+      return
+    }
+    if (gone) return
+    // Refused (Escáner not set up for the store, no permission): back where
+    // «Recibir» was tapped, which shows why.
+    refuseReceiving(orden, found, started.seed?.row || null)
+    if (router.options.history.state?.back) router.back()
+    else leave()
+  })
+  return run
+}
+
+function refusedNotice() {
+  return {
+    tone: 'error',
+    text: __(
+      'The receipt was not confirmed. {0}',
+      [registration.value?.message || ''],
+      'Recepción',
+    ),
+  }
+}
+
+/** The receipt row a line writes to: its own, or the one for its order row once the receipt is here. */
+function rowOf(line) {
+  return line.row.startsWith('seed:')
+    ? rowBySource.get(line.source_row) || ''
+    : line.row
+}
+
 // Every change reaches the server in the order it was made; the screen shows
 // the worker's numbers at once and takes the server's whole receipt once
 // nothing else is on its way.
 let chain = Promise.resolve()
+// Writes that failed, and the last failure: a confirmation queued behind a
+// write that failed is not sent.
+let failures = 0
+let lastFailure = null
 function enqueue(task) {
   pending.value += 1
   const run = chain.then(task).then((result) => {
@@ -645,7 +803,10 @@ function enqueue(task) {
     return result
   })
   chain = run
-    .catch(() => {})
+    .catch((error) => {
+      failures += 1
+      lastFailure = error
+    })
     .finally(() => {
       pending.value -= 1
     })
@@ -655,8 +816,9 @@ function enqueue(task) {
 function syncProblem(error) {
   const found = problemOf(error)
   notice.value = { tone: 'error', text: `${found.title}. ${found.detail}` }
+  if (!current.value) return
   // What is on screen may be ahead of the server: show the server's again.
-  loadReceipt(props.name)
+  loadReceipt(current.value)
     .then((fresh) => (doc.value = fresh))
     .catch(() => {})
 }
@@ -694,6 +856,7 @@ function setQty(line, value) {
   const next = Math.max(0, Math.round(value * 1000) / 1000)
   if (next === Number(line.qty)) return
   line.qty = next
+  if (line.row.startsWith('seed:')) tapped.set(line.source_row, next)
   show(line.row)
   notice.value =
     next === 0
@@ -706,7 +869,10 @@ function setQty(line, value) {
           ),
         }
       : lineNotice(line.row)
-  enqueue(() => setLineQty(props.name, line.row, next)).catch(syncProblem)
+  enqueue(() => {
+    const row = rowOf(line)
+    return row ? setLineQty(current.value, row, next) : null
+  }).catch(syncProblem)
 }
 
 function bump(line, delta) {
@@ -723,16 +889,55 @@ function typeQty(line, event) {
 }
 
 async function send(code, { row = null, uuid = requestId() } = {}) {
-  notice.value = {
+  const looking = {
     tone: 'neutral',
     text: __('Looking up «{0}»…', [code], 'Recepción'),
   }
+  // The receipt is still on its way: the code waits for it.
+  if (!current.value) {
+    notice.value = looking
+    if (!(await ready)) return
+  }
+  const here = row ? null : localLine(lines.value, code, codes)
+  if (here) return countHere(here, code, uuid)
+  notice.value = looking
   let result
   try {
-    result = await enqueue(() => scanCode(props.name, code, { row, uuid }))
+    result = await enqueue(() => scanCode(current.value, code, { row, uuid }))
   } catch (error) {
     return syncProblem(error)
   }
+  answer(result, code, uuid)
+}
+
+/** A plain code of one order line counts there at the scan; scan_add_line follows in the chain, and a refusal takes the piece back with the server's words. */
+async function countHere(line, code, uuid) {
+  line.qty = (Number(line.qty) || 0) + 1
+  show(line.row)
+  notice.value = lineNotice(line.row)
+  let result
+  try {
+    result = await enqueue(() => scanCode(current.value, code, { uuid }))
+  } catch (error) {
+    takeBack(line)
+    return syncProblem(error)
+  }
+  const outcome = scanOutcome(result, code)
+  if (
+    outcome.kind === 'applied' &&
+    (!outcome.row || outcome.row === rowOf(line))
+  )
+    return
+  takeBack(line)
+  answer(result, code, uuid)
+}
+
+/** The piece counted at the scan did not count on the server (a line the server replaced is no longer on screen). */
+function takeBack(line) {
+  line.qty = Math.max(0, (Number(line.qty) || 0) - 1)
+}
+
+function answer(result, code, uuid) {
   const outcome = scanOutcome(result, code)
   if (outcome.kind === 'applied') {
     notice.value = lineNotice(outcome.row) || {
@@ -785,48 +990,54 @@ function onCamera(code) {
 claimScans((code) => send(String(code)))
 
 watch(confirmOpen, (open) => {
-  if (open) {
-    confirmMounted.value = true
-    confirmProblem.value = ''
-  }
+  if (open) confirmMounted.value = true
 })
 
-async function confirm() {
-  if (confirming.value) return
-  confirming.value = true
-  confirmProblem.value = ''
-  try {
-    // What is still on its way goes first, so the confirmed numbers are these.
-    await chain
-    await confirmReceipt(props.name)
-    confirmOpen.value = false
-    if (!order.value)
-      return router.push(
-        list.value.startsWith('/compras') ? list.value : { name: 'Compras' },
-      )
-    router.push({
-      name: 'CompraOrden',
-      params: { name: order.value },
-      query: {
-        done: `Purchase Receipt:${props.name}`,
-        ...(list.value ? { list: list.value } : {}),
-      },
-    })
-  } catch (error) {
-    const found = problemOf(error)
-    confirmProblem.value = `${found.title}. ${found.detail}`
-  } finally {
-    confirming.value = false
-  }
+/** The sheet closes at the tap and the order shows the receipt «registrando»; it posts behind what is still on its way, so the confirmed numbers are these. */
+function confirm() {
+  const name = current.value
+  if (!name) return
+  const seen = failures
+  const after = chain.then(() => {
+    if (failures > seen) throw lastFailure
+  })
+  confirmOpen.value = false
+  notice.value = null
+  leaving = true
+  registerReceipt({ name, order: order.value, after })
+  leave()
 }
+
+// Back on a receipt whose confirmation settled: confirmed reads as such, a
+// refusal says why and the worker confirms again.
+watch(
+  () => registration.value?.state,
+  (state, was) => {
+    // Confirmed from here: the order page it went to says how it ended.
+    if (was !== 'registering' || leaving) return
+    if (state === 'failed') notice.value = refusedNotice()
+    if (state === 'done') {
+      dismissRegistration(current.value)
+      load()
+    }
+  },
+)
 
 watch(
   () => props.name,
-  () => {
+  (name) => {
+    // «nueva» became the receipt's own name: the page already holds it.
+    if (name && name === current.value) return
     doc.value = null
     load()
   },
   { immediate: true },
 )
-onBeforeUnmount(() => window.clearTimeout(flashTimer))
+// Confirming goes back to the order at the tap: its page is loaded meanwhile.
+whenIdle(() => import('@/pages/CompraOrden.vue'))
+
+onBeforeUnmount(() => {
+  gone = true
+  window.clearTimeout(flashTimer)
+})
 </script>

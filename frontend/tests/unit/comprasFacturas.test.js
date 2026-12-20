@@ -949,7 +949,14 @@ describe('comprasPower', () => {
       })
     })
 
-    it('r receives the focused order in the shell, with the way back to the order and this row', async () => {
+    it('r opens Recepción at the tap while start_receipt prepares the receipt, with the way back to the order and this row', async () => {
+      let answer
+      state2.api.mockImplementation(async (method) => {
+        if (method === 'queue') return QUEUE
+        if (method === 'start_receipt')
+          return new Promise((resolve) => (answer = resolve))
+        return null
+      })
       state2.route.query = { segment: 'por-recibir', foco: 'PO-3' }
       mount()
       await flush()
@@ -957,14 +964,37 @@ describe('comprasPower', () => {
       await flush()
       expect(calls('start_receipt')[0]).toMatchObject({ name: 'PO-3' })
       expect(assign).not.toHaveBeenCalled()
+      // Before start_receipt answers: Recepción prepares it from the order.
       expect(state2.router.push).toHaveBeenCalledWith({
         name: 'CompraRecepcion',
-        params: { name: 'PR-9' },
+        params: { name: 'nueva' },
         query: {
           orden: 'PO-3',
           list: '/compras?segment=por-recibir&foco=PO-3',
         },
       })
+      answer({ receipt: 'PR-9', order: 'PO-3' })
+    })
+
+    it('a «Recibir» refused after Recepción opened shows on this row with its reason', async () => {
+      const { refuseReceiving } = await import('@/composables/useRecepcion')
+      refuseReceiving(
+        'PO-3',
+        {
+          kind: 'permission',
+          title: 'Not allowed',
+          detail: 'Escáner no está listo en esta tienda.',
+        },
+        order('PO-3'),
+      )
+      state2.route.query = { segment: 'por-recibir' }
+      mount()
+      await flush()
+      const alert = root.querySelector('[role="alert"]')
+      expect(alert.textContent).toContain(
+        'Escáner no está listo en esta tienda.',
+      )
+      expect(alert.textContent).toContain('Open purchase')
     })
 
     it('f registers the bill of what arrived, opened inside Compras; back lands on the same row', async () => {

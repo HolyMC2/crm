@@ -2,10 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import {
+  dismissRegistration,
   filterLines,
+  learnCodes,
   lineState,
+  localLine,
+  orderSeedLines,
   orderedLines,
+  registrations,
+  retryRegistration,
   scanOutcome,
+  startReceiving,
+  takeRefusal,
   tally,
 } from '@/composables/useRecepcion'
 import { receiptRoute } from '@/composables/useCompras'
@@ -106,6 +114,79 @@ describe('recepcion', () => {
       })
     })
 
+    it('counts a plain code on the device only when one order line owns it in its own unit', () => {
+      const lines = [
+        line('a', { item_code: 'IT-a' }),
+        line('b', { item_code: 'IT-b' }),
+        line('c', { item_code: 'IT-c' }),
+        line('d', { item_code: 'IT-d' }),
+        line('e', { item_code: 'IT-e', ordered_qty: undefined }),
+      ]
+      const codes = learnCodes(new Map(), [
+        {
+          item_code: 'IT-a',
+          barcodes: [
+            { barcode: '750A', uom: 'Nos' },
+            { barcode: '750', uom: null },
+            { barcode: 'CAJA-A', uom: 'Caja' },
+          ],
+          has_batch_no: 0,
+          has_serial_no: 0,
+        },
+        { item_code: 'IT-b', barcodes: [], has_batch_no: 1 },
+        { item_code: 'IT-c', barcodes: [], has_serial_no: 1 },
+        { item_code: 'IT-d', barcodes: [{ barcode: 'IT-a', uom: null }] },
+        { item_code: 'IT-e', barcodes: [{ barcode: 'EXTRA' }] },
+      ])
+      const row = (code, list = lines) => localLine(list, code, codes)?.row
+      expect(row('750A')).toBe('a')
+      expect(row('750')).toBe('a')
+      // Another unit, a lote, a serie, a code on two lines, a line not on
+      // the order, a code nobody knows: the server answers those.
+      expect(row('CAJA-A')).toBeUndefined()
+      expect(row('IT-b')).toBeUndefined()
+      expect(row('IT-c')).toBeUndefined()
+      expect(row('IT-a')).toBeUndefined()
+      expect(row('EXTRA')).toBeUndefined()
+      expect(row('ZZZ')).toBeUndefined()
+      expect(row('750A', [...lines, line('f', { item_code: 'IT-a' })])).toBe(
+        undefined,
+      )
+      expect(row('IT-d')).toBe('d')
+      // No codes from the server (an older one): nothing counts on the device.
+      expect(localLine(lines, '750A', new Map())).toBeNull()
+    })
+
+    it('seeds the receipt from the order rows still to receive, keyed by their order row', () => {
+      expect(
+        orderSeedLines(
+          [
+            {
+              name: 'poi-1',
+              item_code: 'IT-a',
+              item_name: 'Pantalla',
+              qty: 3,
+              received_qty: 1,
+              remaining_qty: 2,
+              in_receipt_qty: 1,
+              uom: 'Nos',
+            },
+            { name: 'poi-2', qty: 1, received_qty: 1, remaining_qty: 0 },
+          ],
+          'PO-7',
+        ),
+      ).toEqual([
+        expect.objectContaining({
+          row: 'seed:poi-1',
+          source_row: 'poi-1',
+          purchase_order: 'PO-7',
+          qty: 1,
+          ordered_qty: 3,
+          already_received: 1,
+        }),
+      ])
+    })
+
     it('opens the receipt as a shell route that knows its order and queue', () => {
       expect(receiptRoute('PR-1', 'PO-7', '/compras?foco=PO-7')).toEqual({
         name: 'CompraRecepcion',
@@ -175,10 +256,22 @@ describe('recepcion', () => {
         const method = String(url).split('.').pop()
         const args = init?.body ? JSON.parse(init.body) : {}
         calls.push([method, args])
+        const answer = await answers[method]?.(args)
+        if (answer?.httpStatus)
+          return {
+            ok: false,
+            status: answer.httpStatus,
+            json: async () => ({
+              exc_type: 'ValidationError',
+              _server_messages: JSON.stringify(
+                answer.said ? [JSON.stringify({ message: answer.said })] : [],
+              ),
+            }),
+          }
         return {
           ok: true,
           status: 200,
-          json: async () => ({ message: answers[method]?.(args) ?? null }),
+          json: async () => ({ message: answer ?? null }),
         }
       }),
     )
@@ -190,9 +283,11 @@ describe('recepcion', () => {
     root?.remove()
     document.body.innerHTML = ''
     vi.unstubAllGlobals()
+    for (const name of [...registrations.keys()]) dismissRegistration(name)
+    while (takeRefusal());
   })
 
-  async function mountAt(path) {
+  async function mountAt(path, { from = '' } = {}) {
     router = createRouter({
       history: createMemoryHistory('/crm'),
       routes: [
@@ -214,6 +309,10 @@ describe('recepcion', () => {
         },
       ],
     })
+    if (from) {
+      router.push(from)
+      await router.isReady()
+    }
     router.push(path)
     await router.isReady()
     root = document.createElement('div')
@@ -234,6 +333,26 @@ describe('recepcion', () => {
     )
 
   const field = () => document.querySelector('[data-recepcion-campo]')
+
+  const qtyOf = (row) =>
+    document.querySelector(`[data-row="${row}"] input`)?.value
+
+  // The server answers when the test says so.
+  function later() {
+    let resolve
+    const promise = new Promise((done) => (resolve = done))
+    return { promise, resolve }
+  }
+
+  const coded = (extra = {}) => ({
+    barcodes: [
+      { barcode: '750A', uom: 'Nos' },
+      { barcode: 'CAJA-A', uom: 'Caja' },
+    ],
+    has_batch_no: 0,
+    has_serial_no: 0,
+    ...extra,
+  })
 
   async function typeAndEnter(value) {
     field().value = value
@@ -311,7 +430,12 @@ describe('recepcion', () => {
       expect(again).toMatchObject({ code: 'DUP', row: 'b', uuid: first.uuid })
     })
 
-    it('confirming adds the stock and goes back to the order with the notice', async () => {
+    it('confirming closes at the tap: the order shows the receipt registering until it posts', async () => {
+      const posting = later()
+      answers.submit_doc = async () => {
+        await posting.promise
+        return { ...payload(), docstatus: 1 }
+      }
       await mountAt(
         '/compras/recepcion/PR-1?orden=PO-7&list=%2Fcompras%3Ffoco%3DPO-7',
       )
@@ -326,16 +450,279 @@ describe('recepcion', () => {
       )
       document.querySelector('[data-recepcion-confirmar-final]').click()
       await flush()
+      expect(router.currentRoute.value.name).toBe('CompraOrden')
+      expect(router.currentRoute.value.params.name).toBe('PO-7')
+      expect(router.currentRoute.value.query).toEqual({
+        list: '/compras?foco=PO-7',
+      })
       expect(calls.find(([m]) => m === 'submit_doc')[1]).toMatchObject({
         kind: 'PR',
         name: 'PR-1',
       })
-      expect(router.currentRoute.value.name).toBe('CompraOrden')
-      expect(router.currentRoute.value.params.name).toBe('PO-7')
-      expect(router.currentRoute.value.query).toEqual({
-        done: 'Purchase Receipt:PR-1',
-        list: '/compras?foco=PO-7',
+      expect(registrations.get('PR-1')).toMatchObject({
+        order: 'PO-7',
+        state: 'registering',
       })
+      posting.resolve()
+      await flush()
+      expect(registrations.get('PR-1').state).toBe('done')
+    })
+
+    it('a confirmation whose answer was lost reads the receipt before anything else, so it never posts twice', async () => {
+      answers.submit_doc = () => ({ httpStatus: 502 })
+      answers.doc_detail = () => ({
+        ...payload(),
+        docstatus: calls.some(([m]) => m === 'submit_doc') ? 1 : 0,
+      })
+      await mountAt('/compras/recepcion/PR-1?orden=PO-7')
+      document.querySelector('[data-recepcion-confirmar]').click()
+      await vi.waitFor(() =>
+        expect(
+          document.querySelector('[data-recepcion-confirmar-final]'),
+        ).not.toBeNull(),
+      )
+      document.querySelector('[data-recepcion-confirmar-final]').click()
+      await flush()
+      expect(registrations.get('PR-1').state).toBe('done')
+      expect(calls.filter(([m]) => m === 'submit_doc')).toHaveLength(1)
+      const order = calls.map(([m]) => m)
+      expect(order.lastIndexOf('doc_detail')).toBeGreaterThan(
+        order.indexOf('submit_doc'),
+      )
+    })
+
+    it('a refused confirmation says why on the order; «Try again» reads the receipt first', async () => {
+      answers.submit_doc = () => ({
+        httpStatus: 417,
+        said: 'La orden PO-7 ya no admite recepciones.',
+      })
+      await mountAt('/compras/recepcion/PR-1?orden=PO-7')
+      document.querySelector('[data-recepcion-confirmar]').click()
+      await vi.waitFor(() =>
+        expect(
+          document.querySelector('[data-recepcion-confirmar-final]'),
+        ).not.toBeNull(),
+      )
+      document.querySelector('[data-recepcion-confirmar-final]').click()
+      await flush()
+      expect(registrations.get('PR-1')).toMatchObject({
+        state: 'failed',
+        message: 'La orden PO-7 ya no admite recepciones.',
+      })
+      // Someone confirmed it meanwhile: the retry finds it posted and sends nothing.
+      receipt.docstatus = 1
+      retryRegistration('PR-1')
+      await flush()
+      expect(registrations.get('PR-1').state).toBe('done')
+      expect(calls.filter(([m]) => m === 'submit_doc')).toHaveLength(1)
+    })
+
+    it('back on a refused receipt, the reason shows and it confirms again', async () => {
+      answers.submit_doc = () => ({
+        httpStatus: 417,
+        said: 'La orden PO-7 ya no admite recepciones.',
+      })
+      await mountAt('/compras/recepcion/PR-1?orden=PO-7')
+      document.querySelector('[data-recepcion-confirmar]').click()
+      await vi.waitFor(() =>
+        expect(
+          document.querySelector('[data-recepcion-confirmar-final]'),
+        ).not.toBeNull(),
+      )
+      document.querySelector('[data-recepcion-confirmar-final]').click()
+      await flush()
+      await router.push('/compras/recepcion/PR-1?orden=PO-7')
+      await flush()
+      expect(text('[data-recepcion-aviso]')).toBe(
+        'The receipt was not confirmed. La orden PO-7 ya no admite recepciones.',
+      )
+      expect(
+        document.querySelector('[data-recepcion-confirmar]'),
+      ).not.toBeNull()
+    })
+
+    it('a plain code counts on its line at the scan; scan_add_line answers behind it', async () => {
+      Object.assign(receipt.lines[0], coded())
+      const held = later()
+      const plain = answers.scan_add_line
+      answers.scan_add_line = async (args) => {
+        await held.promise
+        return plain({ ...args, code: '750' })
+      }
+      await mountAt('/compras/recepcion/PR-1?orden=PO-7')
+      await typeAndEnter('750A')
+      expect(qtyOf('a')).toBe('1')
+      expect(text('[data-recepcion-aviso]')).toBe('Pantalla Xiaomi 14T: 1 of 2')
+      expect(text('[data-recepcion-tally]')).toContain('2 of 3')
+      const scan = calls.find(([m]) => m === 'scan_add_line')[1]
+      expect(scan).toMatchObject({ name: 'PR-1', code: '750A', qty: 1 })
+      expect(scan.row).toBeUndefined()
+      held.resolve()
+      await flush()
+      expect(qtyOf('a')).toBe('1')
+    })
+
+    it('a code of another unit, a lote or a serie waits for the server', async () => {
+      Object.assign(receipt.lines[0], coded())
+      Object.assign(receipt.lines[1], coded({ barcodes: [], has_batch_no: 1 }))
+      const held = later()
+      answers.scan_add_line = async () => {
+        await held.promise
+        return {
+          ...payload(),
+          unit_mismatch: 'CAJA-A',
+          code_uom: 'Caja',
+          row_uom: 'Nos',
+        }
+      }
+      await mountAt('/compras/recepcion/PR-1?orden=PO-7')
+      await typeAndEnter('CAJA-A')
+      expect(qtyOf('a')).toBe('0')
+      expect(text('[data-recepcion-aviso]')).toBe('Looking up «CAJA-A»…')
+      await typeAndEnter('IT-b')
+      expect(qtyOf('b')).toBe('1')
+      expect(text('[data-recepcion-aviso]')).toBe('Looking up «IT-b»…')
+      held.resolve()
+      await flush()
+      expect(text('[data-recepcion-aviso]')).toContain(
+        'That label counts in Caja',
+      )
+    })
+
+    it('the server counting nothing takes the piece back with its words', async () => {
+      Object.assign(receipt.lines[0], coded())
+      const held = later()
+      answers.scan_add_line = async () => {
+        await held.promise
+        return { ...payload(), not_ordered: 'Pantalla Xiaomi 14T' }
+      }
+      await mountAt('/compras/recepcion/PR-1?orden=PO-7')
+      await typeAndEnter('750A')
+      expect(qtyOf('a')).toBe('1')
+      held.resolve()
+      await flush()
+      expect(qtyOf('a')).toBe('0')
+      expect(text('[data-recepcion-aviso]')).toBe(
+        'Pantalla Xiaomi 14T is not on this order. Nothing was added.',
+      )
+    })
+
+    it('an answer with no receipt (a code it does not know) takes the piece back too', async () => {
+      Object.assign(receipt.lines[0], coded())
+      const held = later()
+      answers.scan_add_line = async (args) => {
+        await held.promise
+        return { unknown_code: args.code }
+      }
+      // Another tap waits behind, so the answer is not the end of the run.
+      await mountAt('/compras/recepcion/PR-1?orden=PO-7')
+      await typeAndEnter('750A')
+      document
+        .querySelector('[data-row="b"] button[aria-label="One more"]')
+        .click()
+      await nextTick()
+      expect(qtyOf('a')).toBe('1')
+      held.resolve()
+      await flush()
+      expect(qtyOf('a')).toBe('0')
+      expect(qtyOf('b')).toBe('2')
+    })
+
+    it("«Recibir» opens Recepción at the tap with the order's lines; a tap made meanwhile goes to its order row", async () => {
+      receipt.lines[0].source_row = 'poi-a'
+      receipt.lines[1].source_row = 'poi-b'
+      const started = later()
+      answers.start_receipt = async () => {
+        await started.promise
+        return { receipt: 'PR-1', order: 'PO-7' }
+      }
+      startReceiving(
+        'PO-7',
+        {
+          party_label: 'Tecnomaxx',
+          lines: orderSeedLines(
+            [
+              {
+                name: 'poi-a',
+                item_code: 'IT-a',
+                item_name: 'Pantalla Xiaomi 14T',
+                qty: 2,
+                received_qty: 0,
+                remaining_qty: 2,
+                uom: 'Nos',
+              },
+            ],
+            'PO-7',
+          ),
+        },
+        { fresh: true },
+      )
+      await mountAt('/compras/recepcion/nueva?orden=PO-7')
+      expect(text('[data-appbar-title]')).toBe('Tecnomaxx')
+      expect(text('[data-recepcion-estado]')).toBe('Preparing')
+      expect(lineNames()).toEqual(['Pantalla Xiaomi 14T'])
+      document
+        .querySelector('[data-recepcion-linea] button[aria-label="One more"]')
+        .click()
+      await flush()
+      expect(qtyOf('seed:poi-a')).toBe('1')
+      expect(calls.filter(([m]) => m === 'set_line_qty')).toHaveLength(0)
+      started.resolve()
+      await flush()
+      expect(calls.find(([m]) => m === 'start_receipt')[1]).toMatchObject({
+        name: 'PO-7',
+      })
+      expect(calls.find(([m]) => m === 'set_line_qty')[1]).toMatchObject({
+        name: 'PR-1',
+        row: 'a',
+        qty: 1,
+      })
+      expect(router.currentRoute.value.params.name).toBe('PR-1')
+      expect(router.currentRoute.value.query).toEqual({ orden: 'PO-7' })
+      expect(text('[data-recepcion-estado]')).toBe('To confirm')
+      expect(qtyOf('a')).toBe('1')
+    })
+
+    it('a scan made while the receipt is on its way waits for it, then counts', async () => {
+      Object.assign(receipt.lines[0], coded())
+      const plain = answers.scan_add_line
+      answers.scan_add_line = (args) => plain({ ...args, code: '750' })
+      const started = later()
+      answers.start_receipt = async () => {
+        await started.promise
+        return { receipt: 'PR-1', order: 'PO-7' }
+      }
+      startReceiving('PO-7', { party_label: 'Tecnomaxx' }, { fresh: true })
+      await mountAt('/compras/recepcion/nueva?orden=PO-7')
+      expect(
+        document.querySelector('[data-recepcion-preparando]'),
+      ).not.toBeNull()
+      await typeAndEnter('750A')
+      expect(text('[data-recepcion-aviso]')).toBe('Looking up «750A»…')
+      started.resolve()
+      await flush()
+      expect(qtyOf('a')).toBe('1')
+      expect(calls.find(([m]) => m === 'scan_add_line')[1]).toMatchObject({
+        name: 'PR-1',
+        code: '750A',
+      })
+    })
+
+    it('a refused «Recibir» goes back to the order with the reason', async () => {
+      answers.start_receipt = () => ({
+        httpStatus: 403,
+        said: 'Escáner no está listo en esta tienda.',
+      })
+      startReceiving('PO-7', { party_label: 'Tecnomaxx' }, { fresh: true })
+      await mountAt('/compras/recepcion/nueva?orden=PO-7', {
+        from: '/compras/orden/PO-7',
+      })
+      await flush()
+      expect(router.currentRoute.value.name).toBe('CompraOrden')
+      expect(takeRefusal('PO-7').problem.detail).toBe(
+        'Escáner no está listo en esta tienda.',
+      )
+      expect(calls.some(([m]) => m === 'doc_detail')).toBe(false)
     })
 
     it('a confirmed receipt reads only', async () => {

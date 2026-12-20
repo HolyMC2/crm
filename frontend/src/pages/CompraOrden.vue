@@ -128,6 +128,45 @@
                 {{ __('Apply to this purchase') }}
               </button>
             </div>
+            <div
+              v-if="registeringReceipt"
+              role="status"
+              class="rounded-6 bg-surface-gray-2 p-3 text-base text-ink-gray-8"
+              data-testid="orden-registrando"
+            >
+              {{ __('Registering the receipt…', null, 'Recepción') }}
+            </div>
+            <div
+              v-if="refusedReceipt"
+              role="alert"
+              class="space-y-2 rounded-6 bg-surface-red-1 p-3 text-base text-ink-red-7"
+              data-testid="orden-recepcion-rechazada"
+            >
+              <p>
+                {{
+                  __(
+                    'The receipt was not confirmed. {0}',
+                    [refusedReceipt.message],
+                    'Recepción',
+                  )
+                }}
+              </p>
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <button
+                  type="button"
+                  :class="['press', BTN.tonal]"
+                  data-testid="orden-recepcion-reintentar"
+                  @click="retryReceipt"
+                >
+                  {{ __('Try again', null, 'Recepción') }}
+                </button>
+                <RouterLink
+                  class="min-h-11 py-2 text-ink-blue-link underline"
+                  :to="receiptRoute(refusedReceipt.name, doc.name, listQuery)"
+                  >{{ __('Open receipt', null, 'Recepción') }}</RouterLink
+                >
+              </div>
+            </div>
             <!-- Fotos de lo que llega: the receipt just confirmed brought
                  products without a photo; the camera walks them now. -->
             <div
@@ -1141,6 +1180,17 @@ import {
   receiptRoute,
   statusLabel,
 } from '@/composables/useCompras'
+import {
+  dismissRegistration,
+  followRegistrations,
+  newReceiptRoute,
+  orderSeedLines,
+  registrations,
+  retryRegistration,
+  startReceiving,
+  takeRefusal,
+} from '@/composables/useRecepcion'
+import { whenIdle } from '@/utils/idleWarm'
 import LucideTrash2 from '~icons/lucide/trash-2'
 import { tenantCurrency } from '@/utils/tenantFormat'
 
@@ -1719,7 +1769,9 @@ const almacenRows = computed(() => {
     subtitle: [
       Number(receipt.docstatus) === 1
         ? __('confirmed', null, 'Compras')
-        : __('draft, not stock yet'),
+        : registrations.get(receipt.name)?.state === 'registering'
+          ? __('registering', null, 'Recepción')
+          : __('draft, not stock yet'),
       formatDay(receipt.posting_date),
     ]
       .filter(Boolean)
@@ -1954,6 +2006,9 @@ async function load() {
     loaded.value = true
     if (!editing.value) Object.assign(form, formFrom(payload))
     offerDraft()
+    // «Recibir» was refused after Recepción opened: it says why here, as before.
+    const refused = takeRefusal(name)
+    if (refused) problem.value = refused.problem
   } catch (error) {
     if (stale()) return
     const p = problemOf(error)
@@ -2219,15 +2274,68 @@ async function confirm() {
   }
 }
 
-async function receive() {
-  try {
-    const result = await call('receive', 'start_receipt', {
-      name: doc.value.name,
-    })
-    router.push(receiptRoute(result.receipt, doc.value.name, listQuery.value))
-  } catch {
-    /* problem shown */
+/** «Recibir»: Recepción opens at the tap with this order's lines; start_receipt prepares the draft behind it and a refusal comes back here. */
+function receive() {
+  const order = doc.value.name
+  problem.value = null
+  startReceiving(
+    order,
+    {
+      party_label: title.value,
+      currency: doc.value.currency,
+      lines: orderSeedLines(rows.value, order),
+    },
+    { fresh: true },
+  )
+  router.push(newReceiptRoute(order, listQuery.value))
+}
+// Its page is loaded while the order is read, so the tap answers at once.
+watch(
+  () => primary.value?.key === 'receive' && primary.value.allowed,
+  (receiving) => {
+    if (receiving) whenIdle(() => import('@/pages/CompraRecepcion.vue'))
+  },
+)
+
+// «Confirmar recepción» came back here at the tap: the receipt registers
+// behind, and this page says so until the server answers.
+followRegistrations(router)
+const receipts = computed(() =>
+  [...registrations.values()].filter(
+    (entry) => entry.order && entry.order === props.name,
+  ),
+)
+const registeringReceipt = computed(
+  () => receipts.value.find((entry) => entry.state === 'registering') || null,
+)
+const refusedReceipt = computed(
+  () => receipts.value.find((entry) => entry.state === 'failed') || null,
+)
+const doneReceipts = computed(() =>
+  receipts.value
+    .filter((entry) => entry.state === 'done')
+    .map((entry) => entry.name)
+    .join(','),
+)
+watch(doneReceipts, (names) => {
+  if (names && loaded.value) receiptsConfirmed(names)
+})
+function receiptsConfirmed(names) {
+  for (const name of names.split(',')) {
+    dismissRegistration(name)
+    offerPhotos(name)
+    doneBill.value = ''
+    doneRule.value = false
+    doneNotice.value = __(
+      'Receipt {0} confirmed. Stock is updated; see what is still missing below.',
+      [name],
+    )
   }
+  load()
+}
+function retryReceipt() {
+  const entry = refusedReceipt.value
+  if (entry) retryRegistration(entry.name)
 }
 
 /** «Registrar factura del proveedor»: the draft bill in Gastos; registering it comes back here. */
@@ -2563,6 +2671,7 @@ onMounted(async () => {
       .catch(() => {})
   await handleDone()
   await load()
+  if (doneReceipts.value) receiptsConfirmed(doneReceipts.value)
   await openFromList()
 })
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey))

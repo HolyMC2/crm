@@ -62761,3 +62761,47 @@ msgstr "No se pudo actualizar el resumen. Vuelve a intentar."
 #: frontend/src/pages/Hoy.vue
 msgid "Could not mark it as seen. Try again."
 msgstr "No se pudo marcar como enterado. Vuelve a intentar."
+#: frontend/src/pages/CompraRecepcion.vue
+msgctxt "Recepción"
+msgid "Preparing"
+msgstr "Preparando"
+
+#: frontend/src/pages/CompraRecepcion.vue
+msgctxt "Recepción"
+msgid "Registering"
+msgstr "Registrando"
+
+#: frontend/src/pages/CompraRecepcion.vue
+msgctxt "Recepción"
+msgid "The receipt was not confirmed. {0}"
+msgstr "No se confirmó la recepción. {0}"
+
+#: frontend/src/pages/CompraOrden.vue
+msgctxt "Recepción"
+msgid "Registering the receipt…"
+msgstr "Registrando la recepción…"
+
+#: frontend/src/pages/CompraOrden.vue
+msgctxt "Recepción"
+msgid "Open receipt"
+msgstr "Abrir recepción"
+
+#: frontend/src/pages/CompraOrden.vue
+msgctxt "Recepción"
+msgid "Try again"
+msgstr "Volver a intentar"
+
+#: frontend/src/pages/CompraOrden.vue
+msgctxt "Recepción"
+msgid "registering"
+msgstr "registrando"
+
+#: frontend/src/composables/useRecepcion.js
+msgctxt "Recepción"
+msgid "Receipt {0} confirmed."
+msgstr "Recepción {0} confirmada."
+
+#: frontend/src/composables/useRecepcion.js
+msgctxt "Recepción"
+msgid "Receipt {0} was not confirmed. {1}"
+msgstr "No se confirmó la recepción {0}. {1}"
