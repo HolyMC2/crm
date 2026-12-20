@@ -129,6 +129,16 @@ const routes = [
     },
   },
   {
+    path: '/empezar',
+    name: 'EmpezarNegocio',
+    component: () => import('@/pages/Empezar.vue'),
+    meta: {
+      app: 'hoy',
+      title: 'Configurar tu negocio',
+      ownPhoneHeader: true,
+    },
+  },
+  {
     path: '/agenda',
     name: 'Agenda',
     component: () => import('@/pages/Agenda.vue'),
