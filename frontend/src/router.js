@@ -817,6 +817,28 @@ const routes = [
       ownPhoneHeader: true,
     },
   },
+  {
+    path: '/bancos/activos',
+    name: 'BancosActivos',
+    component: () => import('@/pages/ActivosMonedas.vue'),
+    meta: {
+      app: 'bancos',
+      title: 'Activos fijos',
+      ownPhoneHeader: true,
+      stableKey: true,
+    },
+  },
+  {
+    path: '/bancos/monedas',
+    name: 'BancosMonedas',
+    component: () => import('@/pages/ActivosMonedas.vue'),
+    meta: {
+      app: 'bancos',
+      title: 'Monedas y tipo de cambio',
+      ownPhoneHeader: true,
+      stableKey: true,
+    },
+  },
   // Servidor GSM (contracts 0.20.0 module «gsm»): the GSM server's catalog;
   // dhru_connector's muelle_shell_modules hook enables it where the server runs.
   {
