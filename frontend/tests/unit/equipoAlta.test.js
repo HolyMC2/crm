@@ -1178,7 +1178,7 @@ describe('altas', () => {
         `«Conector FPC de carga para Samsung A26» was not created: ${why}`,
       )
       expect(document.querySelector('#alta-dar')).toBeNull()
-      expect(action.label).toBe('Open')
+      expect(action.label).toBe('Open it')
       action.onClick()
       expect(useRouter().push).toHaveBeenCalledWith({
         name: 'Alta',

@@ -74,33 +74,35 @@
       >
         <!-- Registrations held above this one, each with its own «Abrir»:
              red when Doco refused it, neutral when only set aside. -->
-        <div
-          v-for="entry in held"
-          :key="entry.draft.request"
-          :role="entry.reason ? 'alert' : null"
-          class="flex flex-wrap items-center gap-x-3 rounded-6 px-3 py-2 text-sm"
-          :class="
-            entry.reason
-              ? 'bg-surface-red-1 text-ink-red-7'
-              : 'bg-surface-gray-2 text-ink-gray-8'
-          "
-          data-alta-no-salio
-        >
-          <p v-if="entry.reason" class="min-w-0 flex-1">
-            {{ __('«{0}» was not sent.', [labelOf(entry.draft)], CTX) }}
-            {{ entry.reason }}
-          </p>
-          <p v-else class="min-w-0 flex-1 truncate">
-            {{ labelOf(entry.draft) }}
-          </p>
-          <button
-            type="button"
-            class="press min-h-11 font-medium underline underline-offset-2"
-            data-alta-abrir-retenida
-            @click="swap(entry)"
+        <div v-if="held.length" class="space-y-2">
+          <div
+            v-for="entry in held"
+            :key="entry.draft.request"
+            :role="entry.reason ? 'alert' : null"
+            class="flex flex-wrap items-center gap-x-3 rounded-6 px-3 py-2 text-sm"
+            :class="
+              entry.reason
+                ? 'bg-surface-red-1 text-ink-red-7'
+                : 'bg-surface-gray-2 text-ink-gray-8'
+            "
+            data-alta-no-salio
           >
-            {{ __('Open it') }}
-          </button>
+            <p v-if="entry.reason" class="min-w-0 flex-1">
+              {{ __('«{0}» was not sent.', [labelOf(entry.draft)], CTX) }}
+              {{ entry.reason }}
+            </p>
+            <p v-else class="min-w-0 flex-1 truncate">
+              {{ labelOf(entry.draft) }}
+            </p>
+            <button
+              type="button"
+              class="press min-h-11 font-medium underline underline-offset-2"
+              data-alta-abrir-retenida
+              @click="swap(entry)"
+            >
+              {{ __('Open it') }}
+            </button>
+          </div>
         </div>
         <!-- Photos: square tiles, the dashed one is the camera. -->
         <section aria-labelledby="alta-fotos" class="space-y-2">

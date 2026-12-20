@@ -823,7 +823,7 @@ function putBack(asked, reason) {
           ),
       {
         action: {
-          label: __('Open'),
+          label: __('Open it'),
           onClick: () => router.push({ name: 'Alta', params: { name: alta } }),
         },
       },

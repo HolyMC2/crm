@@ -206,6 +206,7 @@ describe('a new product from Hoy', () => {
     const [said, { action }] = toast.error.mock.calls[0]
     expect(said).toBe(`«Coca 600» was not created: ${why}`)
     expect(router.currentRoute.value.path).toBe('/hoy')
+    expect(action.label).toBe('Open it')
     action.onClick()
     await until(() => root.querySelector('[data-nuevo-error]'))
     expect(router.currentRoute.value.path).toBe('/productos/nuevo')

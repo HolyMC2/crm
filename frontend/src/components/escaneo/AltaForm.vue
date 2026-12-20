@@ -97,6 +97,7 @@
 
     <p
       v-if="problem"
+      ref="problemLine"
       role="alert"
       class="text-sm text-ink-red-6"
       data-scan-alta-problem
@@ -108,6 +109,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { FormControl } from 'frappe-ui'
+import { scrollWithin } from '@/utils/scrollWithin'
 import { masterNames, priceValue, suggestedName } from './escaneo'
 
 const CTX = 'Escaneo'
@@ -146,6 +148,7 @@ const selling = ref(typed.selling ?? '')
 const buying = ref(typed.buying ?? '')
 const note = ref(typed.note ?? '')
 const problem = ref(props.refusal)
+const problemLine = ref(null)
 const groups = ref([])
 const uoms = ref([])
 
@@ -161,6 +164,17 @@ const ready = computed(() =>
 )
 
 onMounted(async () => {
+  // Back with Doco's reason: in sight above the sheet's buttons, even on a small phone.
+  if (problem.value)
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (problemLine.value)
+          scrollWithin(problemLine.value, {
+            block: 'nearest',
+            behavior: 'auto',
+          })
+      }),
+    )
   if (!props.prefill.can_create) return
   try {
     const [g, u] = await Promise.all([

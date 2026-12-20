@@ -380,7 +380,7 @@ function save() {
         ),
         {
           action: {
-            label: __('Open'),
+            label: __('Open it'),
             onClick: () => {
               keepRefusal(FORM, { draft, error })
               router.push({ name: 'ProductoNuevo', query })
