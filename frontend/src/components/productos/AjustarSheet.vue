@@ -250,8 +250,16 @@ watch(
   open,
   (now) => {
     if (!now) return
-    // «Guardar borrador» opens the ajuste at the tap: its page is ready by then.
-    whenIdle(() => import('@/pages/DocumentosSplit.vue'))
+    // «Guardar borrador» opens the ajuste at the tap: its page and its
+    // profile are ready by then.
+    whenIdle(() =>
+      Promise.all([
+        import('@/pages/DocumentosSplit.vue'),
+        import('@/documentos/profiles').then(({ loadProfile }) =>
+          loadProfile({ doctype: 'Stock Reconciliation' }),
+        ),
+      ]),
+    )
     const kept = props.restore
     typed.value = kept ? kept.typed : amount(original.value)
     reason.value = kept?.reason || 'correccion'

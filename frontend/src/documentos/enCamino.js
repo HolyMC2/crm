@@ -88,7 +88,7 @@ export function seedRecord({
       docstatus: 0,
       status: 'Draft',
       random_name: true,
-      date: doc.posting_date || doc.transaction_date || '',
+      date: seedDate(doc),
     },
     items: { rows: rows.map((row, i) => ({ name: `seed-${i}`, ...row })) },
     taxes: [],
@@ -119,6 +119,17 @@ export function seedRecord({
     },
     doc: { ...doc, doctype, docstatus: 0 },
   }
+}
+
+// ERPNext dates a new stock or accounting document today unless its date is set by hand.
+function seedDate(doc) {
+  if (doc.posting_date && !Number(doc.set_posting_time)) {
+    const now = new Date()
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+      .toISOString()
+      .slice(0, 10)
+  }
+  return doc.posting_date || doc.transaction_date || ''
 }
 
 function standIn() {
