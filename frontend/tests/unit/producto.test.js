@@ -1957,6 +1957,30 @@ describe('productoRecord', () => {
       ).toEqual({ 'Standard Selling': 'r2' })
     })
 
+    it('the change announced right after its own write reads nothing more', async () => {
+      const { hoyLive } = await import('@/composables/useHoy')
+      const calls = serveAll({
+        change_price: {
+          item: 'ABIBMEX000130',
+          updated: 1,
+          inserted: 0,
+          price_lists: ['Standard Selling'],
+          prices: priced(140, 'r2'),
+        },
+      })
+      await mountAt('/productos/ABIBMEX000130')
+      await typePrice('140')
+      button('Confirm price').click()
+      await flush()
+      const reads = recordReads(calls)
+      // The socket's echo of that price.
+      hoyLive(null).notify({ doctype: 'Item Price', name: 'IP-0001' })
+      await new Promise((resolve) => setTimeout(resolve, 400))
+      await flush()
+      expect(recordReads(calls)).toBe(reads)
+      expect(priceRow()).toContain('$140.00')
+    })
+
     it('a refused price puts the old one back and opens the dialog again as typed, with the reason', async () => {
       const answer = deferred()
       serveAll({ change_price: () => answer.promise })

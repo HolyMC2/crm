@@ -3173,6 +3173,9 @@ let left = false
 onBeforeUnmount(() => (left = true))
 // A lost answer goes again as the same request (Doco answers what it did).
 const RESEND_MS = [1000, 3000]
+// A change announced this soon after a write here is that write's echo.
+const OWN_ECHO_MS = 4000
+let lastWrite = 0
 
 const here = (item) => !left && props.item === item && Boolean(data.value)
 
@@ -3221,6 +3224,7 @@ function write(keys, call, { apply, undo, kept, said, refused }) {
         }
         throw error
       } finally {
+        lastWrite = Date.now()
         for (const key of saving) taps.pending.delete(key)
         settled(item)
       }
@@ -3616,6 +3620,12 @@ useLiveWatch(
   hoyLive(socket),
   ['Item', 'Item Price', 'Stock Ledger Entry'],
   (batch) => {
+    // The echo of this page's own write: its answer already painted it.
+    if (
+      (!batch || batch.reason === 'change') &&
+      (taps.queued || Date.now() - lastWrite < OWN_ECHO_MS)
+    )
+      return
     if (!boot.value?.enabled || !readGate.admit(batch)) return
     if (!data.value) return
     if (

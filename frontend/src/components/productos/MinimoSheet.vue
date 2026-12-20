@@ -94,6 +94,7 @@
       </template>
       <p
         v-if="error"
+        ref="errorEl"
         role="alert"
         class="mt-3 text-sm text-ink-red-7"
         data-minimo-error
@@ -159,6 +160,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { Button, FormControl, toast } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
+import { scrollWithin } from '@/utils/scrollWithin'
 import {
   CTX,
   minimumChange,
@@ -205,6 +207,7 @@ const error = ref('')
 const errorTitle = ref('')
 const confirming = ref(false)
 const cancelButton = ref(null)
+const errorEl = ref(null)
 // The texts the inputs started from: Doco's values when the sheet opened, or
 // the ones a reload brought. A reload replaces a field only while it still
 // shows them, so what the worker typed stays.
@@ -397,6 +400,14 @@ async function submit(row) {
     reopening = !open.value
     open.value = true
     emit('refresh')
+    // Its reason in sight above the buttons, even on a small phone.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(
+        () =>
+          errorEl.value &&
+          scrollWithin(errorEl.value, { block: 'nearest', behavior: 'auto' }),
+      ),
+    )
   }
 }
 

@@ -156,6 +156,7 @@
         </div>
         <div
           v-if="problem"
+          ref="problemEl"
           role="alert"
           class="rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-7"
         >
@@ -201,6 +202,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Button, Dialog, FormControl } from 'frappe-ui'
 import { priceListLabel } from '@/utils/priceList'
 import { formatDate, unitLabel } from '@/utils/display'
+import { scrollWithin } from '@/utils/scrollWithin'
 import {
   missingAcks,
   money,
@@ -239,6 +241,7 @@ const open = defineModel({ type: Boolean, default: false })
 const drafts = reactive({})
 const acknowledged = reactive({})
 const problem = ref(null)
+const problemEl = ref(null)
 let rid = null
 let sentPayload = ''
 // Opened again by a refusal: what was typed and the reason stay.
@@ -357,6 +360,17 @@ async function save() {
     if (!outcomeUnknown(error)) rid = null
     reopening = true
     open.value = true
+    showProblem()
   }
+}
+// Opened again by a refusal: its reason in sight, even on a small phone.
+function showProblem() {
+  requestAnimationFrame(() =>
+    requestAnimationFrame(
+      () =>
+        problemEl.value &&
+        scrollWithin(problemEl.value, { block: 'nearest', behavior: 'auto' }),
+    ),
+  )
 }
 </script>
