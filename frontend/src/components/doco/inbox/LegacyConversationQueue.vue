@@ -383,19 +383,19 @@
         >
           {{ __('Cargando…') }}
         </div>
-        <!-- a failed read keeps the rows it had, and says so -->
         <p
-          v-else-if="cleared.error"
+          v-else-if="clearedFailed && !(cleared.data || []).length"
           role="alert"
-          class="flex items-center justify-center gap-2 px-2 py-1 text-[12px] text-ink-red-7"
+          class="flex items-center justify-center gap-2 px-2 text-[12px] text-ink-red-7"
           data-limpiados-error
         >
-          {{
-            (cleared.data || []).length
-              ? __('Could not refresh')
-              : __('This could not be loaded')
-          }}
-          <Button variant="ghost" :label="__('Retry')" @click="readCleared" />
+          {{ __('This could not be loaded') }}
+          <Button
+            variant="ghost"
+            class="min-h-11"
+            :label="__('Retry')"
+            @click="readCleared"
+          />
         </p>
         <div
           v-else-if="!(cleared.data || []).length"
@@ -424,6 +424,23 @@
           :name="c.contact_name || ''"
           @click="openCleared(c)"
         />
+        <!-- a failed read keeps the rows it had and says so under them, so no row
+             moves; it stays while «Reintentar» reads -->
+        <p
+          v-if="clearedFailed && (cleared.data || []).length"
+          role="status"
+          class="flex items-center justify-center gap-2 px-2 text-[12px] text-ink-gray-6"
+          data-limpiados-error
+        >
+          {{ __('Could not refresh') }}
+          <Button
+            variant="ghost"
+            class="min-h-11"
+            :label="__('Retry')"
+            :loading="cleared.loading"
+            @click="readCleared"
+          />
+        </p>
       </QueueGroup>
 
       <!-- «Archivados»: orphans the operator closed but kept (no lead or deal worth
@@ -1018,6 +1035,7 @@ import {
   showArchived,
   cleared,
   showCleared,
+  clearedFailed,
   readCleared,
   toggleCleared,
   toggleArchived,

@@ -34,6 +34,7 @@ import { formatPhone } from '@/composables/crmFormat'
 import { appRouter } from '@/utils/appRouter'
 import { answerCache } from '@/utils/answerCache'
 import { postKeepalive } from '@/utils/postKeepalive'
+import { whenIdle } from '@/utils/idleWarm'
 import { pageRead } from '@/utils/recordPage'
 import { conversationKey, queueSends } from '@/composables/threadSends'
 import { holdDone, isHold } from '@/components/doco/inbox/agentDraft'
@@ -172,27 +173,36 @@ export const archived = createResource({
 // «Limpiados»: conversations an operator cleaned out by hand (the × on the Responder
 // chip). The ledger answers "what did we mark as handled, and who did it" — the row
 // itself stays reachable; a newer inbound re-raises its flag and it comes back.
-// Read once in an idle slot after the queue's first page, so a tap on its header
-// shows the rows at once; each open reads it again behind them. A failed read
-// keeps the rows it had and the group says so (cleared.error).
+// Read in an idle slot after each Bandeja load's first page, and after a resolve once
+// it has been read, so a tap on its header shows the rows at once and the folded
+// header counts them; each open reads it again behind them. A failed read keeps the
+// rows it had and the group says so until a read answers (clearedFailed).
 export const cleared = createResource({
   url: 'doco_marketing.api.inbox.get_cleared_conversations',
   params: { limit: 50 },
   auto: false,
 })
 export const showCleared = ref(false)
+export const clearedFailed = ref(false)
 export function readCleared() {
-  return cleared.submit({ limit: 50 }).catch(() => {})
+  return cleared.submit({ limit: 50 }).then(
+    () => (clearedFailed.value = false),
+    () => (clearedFailed.value = true),
+  )
 }
+let clearedDue = false
 function readClearedAtIdle() {
-  const later = globalThis.requestIdleCallback || ((fn) => setTimeout(fn, 200))
-  later(() => {
-    if (!cleared.data && !cleared.loading) readCleared()
+  if (clearedDue) return
+  clearedDue = true
+  whenIdle(() => {
+    clearedDue = false
+    if (!cleared.loading) readCleared()
   })
 }
 export function toggleCleared() {
   showCleared.value = !showCleared.value
-  if (showCleared.value) readCleared()
+  // a read in flight (the idle one) already brings the rows
+  if (showCleared.value && !cleared.loading) readCleared()
 }
 export const showArchived = ref(false) // is the Archivados section expanded
 export function reloadArchived() {
@@ -1900,6 +1910,7 @@ export function resolveConversation(doctype, name, opts = {}) {
       } catch (error) {
         if (answerLost(error) && (await resolvedMeanwhile(doctype, name))) {
           tapWrites.leaves(key)
+          if (cleared.data) readClearedAtIdle()
           return { ok: true, cleared: true, asked: false, replayed: true }
         }
         back()
@@ -1950,6 +1961,7 @@ export function resolveConversation(doctype, name, opts = {}) {
       }
       tapWrites.leaves(key)
       applyReplyCounts(out?.reply_queue)
+      if (cleared.data) readClearedAtIdle() // «Limpiados» counts the clear
       // Another question to this number got in first: the toast says why none goes out.
       if (said !== undefined && ask && !out?.asked && out?.notice?.message)
         toast.info(out.notice.message, { id: said })

@@ -6,11 +6,11 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 
 - **Why (Marco 2026-12-19: «are there any other action button that is slow? fix it»; acciones-lentas bandeja-34):** a tap on the Bandeja's «Limpiados» header opened the group on «Cargando…» and its rows came 2.4 s later (median of 6 runs on the lab mirror; 509 SQL on the server). A read that failed left «Nada limpiado todavía», which is not true.
 - **Change:**
-  - The Bandeja reads «Limpiados» once, in an idle slot after the queue's first page (`readClearedAtIdle` in `composables/inbox.js`), so its header already shows the count and a tap shows the rows at once; each open reads the list again behind the rows (`readCleared`). Opening the Bandeja again keeps what it read.
-  - A read that fails keeps the rows it had and says «No se pudo actualizar» with «Reintentar» above them; with nothing read yet it says «No se pudo cargar» instead of «Nada limpiado todavía».
+  - The Bandeja reads «Limpiados» in an idle slot after the queue's first page (`readClearedAtIdle` in `composables/inbox.js`, through `whenIdle`), so its header already shows the count and a tap shows the rows at once; each open reads the list again behind the rows (`readCleared`), unless a read is already out. Opening the Bandeja again keeps the rows and reads them again behind them, and so does a «Resolver» once the list was read, so the folded count follows the clears.
+  - A read that fails keeps the rows it had and says «No se pudo actualizar» with «Reintentar» in grey under them, so no row moves when the line comes or goes; with nothing read yet it says «No se pudo cargar» in red instead of «Nada limpiado todavía». «Reintentar» has a 44 px target.
   - Server: doco_marketing reads only the newest clears and their parents (same lane), so the read costs 67 SQL instead of 509.
 - **Numbers (lane preview on doco-mirror, 3 runs each, medians):** tap → first row 3,145 → 13 ms; with a 100 ms round trip 4,095 → 12 ms. Server read 2,265 → 117 ms (509 → 67 SQL), same five rows.
-- **Tests:** `inboxQueue.test.js`: Limpiados is read once in an idle slot after the queue and a tap shows the rows before its own read answers; a failed read keeps the rows with «Reintentar», and with nothing read says it could not load. Both fail on the code before this change.
+- **Tests:** `inboxQueue.test.js`: Limpiados is read in an idle slot after the queue, a tap shows the rows (and the header their count) before its own read answers, a tap during a read sends no second one, and a new Bandeja load and a resolve read it again at idle; a failed read keeps the rows with «Reintentar» under the last of them, the line stays while it reads again, and with nothing read it says it could not load. Both fail on the code before this change.
 
 ## 2026-12-20 — A deal's stage, assignees, etiquetas and next step answer at the tap (lane trato-datos-al-toque; not deployed)
 

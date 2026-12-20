@@ -734,12 +734,12 @@ describe('Bandeja queue: groups over the conversations', () => {
       ),
     ].map((title) => title.textContent)
 
-  it('reads Limpiados once in an idle slot after the queue, so a tap shows its rows at once', async () => {
+  it('reads Limpiados in an idle slot after the queue, so a tap shows its rows at once and the header counts them', async () => {
     const idle = []
     vi.stubGlobal('requestIdleCallback', (fn) => idle.push(fn))
     try {
       const { inbox, el } = await mountQueue()
-      const { __resources } = await import('frappe-ui')
+      const { __resources, __callState } = await import('frappe-ui')
       const read = __resources[CLEARED]
       read.submit.mockImplementation(async () => {
         read.data = clearedRows()
@@ -754,19 +754,33 @@ describe('Bandeja queue: groups over the conversations', () => {
 
       // the tap shows the rows it read, and reads again behind them
       read.submit.mockImplementation(() => new Promise(() => {}))
-      read.loading = true
       header(el, 'limpiados').click()
       await nextTick()
       expect(clearedTitles(el)).toEqual(['+52 669 123 4567'])
+      expect(header(el, 'limpiados').textContent).toContain('1')
       expect(el.textContent).not.toContain('Cargando')
       expect(read.submit).toHaveBeenCalledTimes(2)
 
-      // the Bandeja opened again: what it read stays, no second idle read
+      // a tap while a read is out waits for that read
+      header(el, 'limpiados').click()
+      read.loading = true
+      header(el, 'limpiados').click()
+      expect(read.submit).toHaveBeenCalledTimes(2)
       read.loading = false
+
+      // the Bandeja opened again: what it read stays and is read again behind it
       inbox.initInbox({ skipRestore: true })
       await vi.waitFor(() => expect(idle).toHaveLength(1))
       idle.splice(0).forEach((fn) => fn())
-      expect(read.submit).toHaveBeenCalledTimes(2)
+      expect(read.submit).toHaveBeenCalledTimes(3)
+      expect(clearedTitles(el)).toEqual(['+52 669 123 4567'])
+
+      // a resolve here adds a clear: «Limpiados» is read again at idle
+      __callState.behavior = async () => ({ ok: true })
+      await inbox.clearResponder('CRM Deal', 'D-1')
+      await vi.waitFor(() => expect(idle).toHaveLength(1))
+      idle.splice(0).forEach((fn) => fn())
+      expect(read.submit).toHaveBeenCalledTimes(4)
     } finally {
       vi.unstubAllGlobals()
     }
@@ -781,22 +795,42 @@ describe('Bandeja queue: groups over the conversations', () => {
       read.error = new Error('timeout')
       throw read.error
     })
-    header(el, 'limpiados').click()
-    await nextTick()
     const alert = () =>
       el.querySelector('[data-cola-grupo="limpiados"] [data-limpiados-error]')
+    header(el, 'limpiados').click()
+    await vi.waitFor(() => expect(alert()).not.toBeNull())
     expect(clearedTitles(el)).toEqual(['+52 669 123 4567'])
-    expect(alert().getAttribute('role')).toBe('alert')
+    expect(alert().getAttribute('role')).toBe('status')
     expect(alert().textContent).toContain('Could not refresh')
+    // under the rows it kept, so none of them moves when it comes or goes
+    const group = el.querySelector('[data-cola-grupo="limpiados"]')
+    const lastRow = [...group.querySelectorAll('[data-queue-row-title]')].at(-1)
+    expect(
+      lastRow.compareDocumentPosition(alert()) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+
+    // «Reintentar» reads again and the line stays while it reads
+    read.submit.mockImplementation(() => new Promise(() => {}))
     alert().querySelector('button').click()
     expect(read.submit).toHaveBeenCalledTimes(2)
+    read.loading = true
+    await nextTick()
+    expect(alert().textContent).toContain('Could not refresh')
+    read.loading = false
+    read.submit.mockImplementation(async () => {
+      read.error = new Error('timeout')
+      throw read.error
+    })
 
     // nothing read yet: it says it could not load, never «Nada limpiado todavía»
     header(el, 'limpiados').click()
     read.data = null
     header(el, 'limpiados').click()
-    await nextTick()
-    expect(alert().textContent).toContain('This could not be loaded')
+    await vi.waitFor(() =>
+      expect(alert().textContent).toContain('This could not be loaded'),
+    )
+    expect(alert().getAttribute('role')).toBe('alert')
     expect(el.textContent).not.toContain('Nada limpiado todavía')
   })
 
