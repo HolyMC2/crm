@@ -974,6 +974,7 @@ import {
 } from '@/composables/useCompras'
 import {
   newReceiptRoute,
+  refusals,
   startReceiving,
   takeRefusal,
 } from '@/composables/useRecepcion'
@@ -1744,6 +1745,17 @@ function copyConfirmRequest() {
   )
 }
 
+// «Recibir» was refused after Recepción opened: the row says why.
+const listed = ref(false)
+watch(
+  () => listed.value && refusals.size > 0,
+  (refused) => {
+    if (!refused) return
+    const { problem: found, row } = takeRefusal()
+    problem.value = { ...found, row }
+  },
+)
+
 // «Recibir» opens Recepción at the tap: its page is loaded while the queue waits.
 watch(
   () => state.value.segment === 'por-recibir' && caps.value.receive,
@@ -1758,9 +1770,7 @@ onMounted(async () => {
   if (!boot.value?.enabled) return
   handleDone()
   await list.load({ restore: true })
-  // «Recibir» was refused after Recepción opened: the row says why, as before.
-  const refused = takeRefusal()
-  if (refused) problem.value = { ...refused.problem, row: refused.row }
+  listed.value = true
 })
 </script>
 <style scoped>

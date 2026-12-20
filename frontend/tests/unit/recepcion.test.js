@@ -607,6 +607,97 @@ describe('recepcion', () => {
       )
     })
 
+    async function confirmNow() {
+      document.querySelector('[data-recepcion-confirmar]').click()
+      await vi.waitFor(() =>
+        expect(
+          document.querySelector('[data-recepcion-confirmar-final]'),
+        ).not.toBeNull(),
+      )
+      document.querySelector('[data-recepcion-confirmar-final]').click()
+      await flush()
+    }
+
+    it('a count that fails after «Confirmar recepción» stops it: nothing posts and the order gets the reason', async () => {
+      const held = later()
+      answers.set_line_qty = async () => {
+        await held.promise
+        return { httpStatus: 417, said: 'La recepción cambió en otro lado.' }
+      }
+      await mountAt('/compras/recepcion/PR-1?orden=PO-7')
+      document
+        .querySelector('[data-row="a"] button[aria-label="One more"]')
+        .click()
+      await nextTick()
+      await confirmNow()
+      expect(registrations.get('PR-1').state).toBe('registering')
+      held.resolve()
+      await flush()
+      expect(calls.some(([m]) => m === 'submit_doc')).toBe(false)
+      expect(registrations.get('PR-1')).toMatchObject({
+        state: 'failed',
+        message: 'La recepción cambió en otro lado.',
+      })
+    })
+
+    it('a code counted at the scan that the server does not count stops a confirmation tapped behind it', async () => {
+      Object.assign(receipt.lines[0], coded())
+      const held = later()
+      answers.scan_add_line = async () => {
+        await held.promise
+        return { ...payload(), not_ordered: 'Pantalla Xiaomi 14T' }
+      }
+      await mountAt('/compras/recepcion/PR-1?orden=PO-7')
+      await typeAndEnter('750A')
+      expect(qtyOf('a')).toBe('1')
+      await confirmNow()
+      held.resolve()
+      await flush()
+      expect(calls.some(([m]) => m === 'submit_doc')).toBe(false)
+      expect(registrations.get('PR-1')).toMatchObject({
+        state: 'failed',
+        message: 'Pantalla Xiaomi 14T is not on this order. Nothing was added.',
+      })
+    })
+
+    it('a code the server counts on its own line lets the confirmation behind it post', async () => {
+      Object.assign(receipt.lines[0], coded())
+      const held = later()
+      const plain = answers.scan_add_line
+      answers.scan_add_line = async (args) => {
+        await held.promise
+        return plain({ ...args, code: '750' })
+      }
+      await mountAt('/compras/recepcion/PR-1?orden=PO-7')
+      await typeAndEnter('750A')
+      await confirmNow()
+      expect(calls.some(([m]) => m === 'submit_doc')).toBe(false)
+      held.resolve()
+      await flush()
+      expect(calls.filter(([m]) => m === 'submit_doc')).toHaveLength(1)
+      expect(registrations.get('PR-1').state).toBe('done')
+    })
+
+    it('a code the server counts on another line stops the confirmation and says where it did not count', async () => {
+      Object.assign(receipt.lines[0], coded())
+      const held = later()
+      answers.scan_add_line = async () => {
+        await held.promise
+        receipt.lines[1].qty += 1
+        return { ...payload(), touched_row: 'b' }
+      }
+      await mountAt('/compras/recepcion/PR-1?orden=PO-7')
+      await typeAndEnter('750A')
+      await confirmNow()
+      held.resolve()
+      await flush()
+      expect(calls.some(([m]) => m === 'submit_doc')).toBe(false)
+      expect(registrations.get('PR-1')).toMatchObject({
+        state: 'failed',
+        message: '«750A» did not count on Pantalla Xiaomi 14T.',
+      })
+    })
+
     it('an answer with no receipt (a code it does not know) takes the piece back too', async () => {
       Object.assign(receipt.lines[0], coded())
       const held = later()
@@ -683,6 +774,56 @@ describe('recepcion', () => {
       expect(qtyOf('a')).toBe('1')
     })
 
+    it('a tap on an order row the receipt splits over two rows is not sent; the worker counts each one', async () => {
+      // One item in two lotes: two receipt rows for one order row.
+      receipt.lines[0].source_row = 'poi-a'
+      Object.assign(receipt.lines[1], {
+        source_row: 'poi-a',
+        item_code: receipt.lines[0].item_code,
+        item_name: 'Pantalla Xiaomi 14T',
+      })
+      const started = later()
+      answers.start_receipt = async () => {
+        await started.promise
+        return { receipt: 'PR-1', order: 'PO-7' }
+      }
+      startReceiving(
+        'PO-7',
+        {
+          party_label: 'Tecnomaxx',
+          lines: orderSeedLines(
+            [
+              {
+                name: 'poi-a',
+                item_code: 'IT-a',
+                item_name: 'Pantalla Xiaomi 14T',
+                qty: 3,
+                received_qty: 0,
+                remaining_qty: 3,
+                in_receipt_qty: 1,
+                uom: 'Nos',
+              },
+            ],
+            'PO-7',
+          ),
+        },
+        { fresh: true },
+      )
+      await mountAt('/compras/recepcion/nueva?orden=PO-7')
+      document
+        .querySelector('[data-recepcion-linea] button[aria-label="One more"]')
+        .click()
+      await flush()
+      expect(qtyOf('seed:poi-a')).toBe('2')
+      started.resolve()
+      await flush()
+      expect(calls.some(([m]) => m === 'set_line_qty')).toBe(false)
+      expect([qtyOf('a'), qtyOf('b')]).toEqual(['0', '1'])
+      expect(text('[data-recepcion-aviso]')).toBe(
+        'Pantalla Xiaomi 14T is on more than one line: count it on each.',
+      )
+    })
+
     it('a scan made while the receipt is on its way waits for it, then counts', async () => {
       Object.assign(receipt.lines[0], coded())
       const plain = answers.scan_add_line
@@ -697,6 +838,15 @@ describe('recepcion', () => {
       expect(
         document.querySelector('[data-recepcion-preparando]'),
       ).not.toBeNull()
+      // The tally holds its place with its own elements, its numbers unseen.
+      const tallyShape = () =>
+        [...document.querySelectorAll('[data-recepcion-tally] p, dd')].map(
+          (el) => el.className,
+        )
+      const preparingShape = tallyShape()
+      expect(
+        document.querySelectorAll('[data-recepcion-tally] .invisible'),
+      ).toHaveLength(4)
       await typeAndEnter('750A')
       expect(text('[data-recepcion-aviso]')).toBe('Looking up «750A»…')
       started.resolve()
@@ -706,6 +856,10 @@ describe('recepcion', () => {
         name: 'PR-1',
         code: '750A',
       })
+      expect(tallyShape()).toEqual(preparingShape)
+      expect(
+        document.querySelectorAll('[data-recepcion-tally] .invisible'),
+      ).toHaveLength(0)
     })
 
     it('a refused «Recibir» goes back to the order with the reason', async () => {
@@ -723,6 +877,27 @@ describe('recepcion', () => {
         'Escáner no está listo en esta tienda.',
       )
       expect(calls.some(([m]) => m === 'doc_detail')).toBe(false)
+    })
+
+    it('a «Recibir» refused after the worker left still leaves its reason for the order', async () => {
+      const refused = later()
+      answers.start_receipt = async () => {
+        await refused.promise
+        return {
+          httpStatus: 403,
+          said: 'Escáner no está listo en esta tienda.',
+        }
+      }
+      startReceiving('PO-7', { party_label: 'Tecnomaxx' }, { fresh: true })
+      await mountAt('/compras/recepcion/nueva?orden=PO-7')
+      await router.push('/compras')
+      await flush()
+      refused.resolve()
+      await flush()
+      expect(router.currentRoute.value.name).toBe('Compras')
+      expect(takeRefusal('PO-7').problem.detail).toBe(
+        'Escáner no está listo en esta tienda.',
+      )
     })
 
     it('a confirmed receipt reads only', async () => {

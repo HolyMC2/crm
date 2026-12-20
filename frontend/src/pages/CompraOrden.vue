@@ -165,6 +165,7 @@
                   {{ __('Try again', null, 'Recepción') }}
                 </button>
                 <RouterLink
+                  v-if="!(primary?.key === 'receive' && primary.allowed)"
                   class="min-h-11 py-2 text-ink-blue-link underline"
                   :to="receiptRoute(refusedReceipt.name, doc.name, listQuery)"
                   >{{ __('Open receipt', null, 'Recepción') }}</RouterLink
@@ -1189,6 +1190,7 @@ import {
   followRegistrations,
   newReceiptRoute,
   orderSeedLines,
+  refusals,
   registrations,
   retryRegistration,
   startReceiving,
@@ -2010,9 +2012,13 @@ async function load() {
     loaded.value = true
     if (!editing.value) Object.assign(form, formFrom(payload))
     offerDraft()
-    // «Recibir» was refused after Recepción opened: it says why here, as before.
-    const refused = takeRefusal(name)
-    if (refused) problem.value = refused.problem
+    // A receipt confirmed since (Escáner, Desk) drops its refusal here.
+    for (const receipt of payload.receipts?.rows || [])
+      if (
+        Number(receipt.docstatus) === 1 &&
+        registrations.get(receipt.name)?.state === 'failed'
+      )
+        dismissRegistration(receipt.name)
   } catch (error) {
     if (stale()) return
     const p = problemOf(error)
@@ -2174,7 +2180,6 @@ function retryLast() {
   if (!lastCall) return load()
   if (lastCall.kind === 'save') return save()
   if (lastCall.kind === 'confirm') return confirm()
-  if (lastCall.kind === 'receive') return receive()
   if (lastCall.kind === 'bill') return startBill()
   if (['lines', 'details', 'status'].includes(lastCall.kind))
     return comprasApi(lastCall.method, {
@@ -2298,6 +2303,14 @@ watch(
   () => primary.value?.key === 'receive' && primary.value.allowed,
   (receiving) => {
     if (receiving) whenIdle(() => import('@/pages/CompraRecepcion.vue'))
+  },
+)
+
+// «Recibir» was refused after Recepción opened: the reason shows here.
+watch(
+  () => loaded.value && refusals.has(props.name),
+  (refused) => {
+    if (refused) problem.value = takeRefusal(props.name).problem
   },
 )
 

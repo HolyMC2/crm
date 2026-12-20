@@ -339,10 +339,61 @@ describe('purchase order chain', () => {
     expect(refused.textContent).toContain(
       'The receipt was not confirmed. La orden PO-2 ya no admite recepciones.',
     )
+    // «Recibir» already opens that draft: no second way to it.
+    expect(refused.querySelector('a')).toBeNull()
     root.querySelector('[data-testid="orden-recepcion-reintentar"]').click()
     await flush()
     expect(calls.filter(([m]) => m === 'submit_doc')).toHaveLength(2)
     expect(root.textContent).toContain('Receipt PR-1 confirmed.')
+  })
+
+  it('a refused receipt on an order that takes no more receipts offers to open it', async () => {
+    answers.order = order({}, [BILL])
+    answers.submit_doc = {
+      httpStatus: 417,
+      said: 'La orden PO-2 ya no admite recepciones.',
+    }
+    answers.doc_detail = { name: 'PR-1', docstatus: 0, lines: [] }
+    registerReceipt({ name: 'PR-1', order: 'PO-2' })
+    await mountAt('/compras/orden/PO-2')
+    const link = root.querySelector(
+      '[data-testid="orden-recepcion-rechazada"] a',
+    )
+    expect(link.textContent).toBe('Open receipt')
+    expect(link.getAttribute('href')).toContain('PR-1')
+  })
+
+  it('a refused receipt confirmed since (Escáner, Desk) leaves the order', async () => {
+    answers.submit_doc = {
+      httpStatus: 417,
+      said: 'La orden PO-2 ya no admite recepciones.',
+    }
+    answers.doc_detail = { name: 'PR-1', docstatus: 0, lines: [] }
+    registerReceipt({ name: 'PR-1', order: 'PO-2' })
+    await flush()
+    expect(registrations.get('PR-1').state).toBe('failed')
+    answers.order.receipts = {
+      rows: [{ name: 'PR-1', docstatus: 1, posting_date: '2026-12-19' }],
+    }
+    await mountAt('/compras/orden/PO-2')
+    expect(
+      root.querySelector('[data-testid="orden-recepcion-rechazada"]'),
+    ).toBeNull()
+    expect(registrations.has('PR-1')).toBe(false)
+  })
+
+  it('a «Recibir» refused once the order is already open again shows its reason here', async () => {
+    await mountAt('/compras/orden/PO-2')
+    expect(root.querySelector('[role="alert"]')).toBeNull()
+    refuseReceiving('PO-2', {
+      kind: 'permission',
+      title: 'Not allowed',
+      detail: 'Escáner no está listo en esta tienda.',
+    })
+    await flush()
+    expect(root.querySelector('[role="alert"]').textContent).toContain(
+      'Escáner no está listo en esta tienda.',
+    )
   })
 
   it('a step not available here says so instead of doing nothing', async () => {

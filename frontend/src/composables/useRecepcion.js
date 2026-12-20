@@ -272,6 +272,9 @@ export function startReceiving(order, seed = null, { fresh = false } = {}) {
       throw error
     },
   )
+  // Recepción awaits it and says why it failed; a refusal that comes before
+  // the page is up is not an unhandled one.
+  entry.promise.catch(() => {})
   receiving.set(order, entry)
   return entry
 }
@@ -281,7 +284,8 @@ export function receivedFor(order) {
   receiving.delete(order)
 }
 
-const refusals = new Map()
+// Reactive: a refusal that arrives after the worker went back shows on the screen already open.
+export const refusals = reactive(new Map())
 
 /** start_receipt refused: the page goes back and the list or the order shows why. */
 export function refuseReceiving(order, problem, row = null) {
@@ -346,10 +350,16 @@ const LOST_WAIT_MS = 3000
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** Queue the receipt's confirmation behind `after` (the line writes still on their way). */
-export function registerReceipt({ name, order = '', after = null }) {
+export function registerReceipt({
+  name,
+  order = '',
+  party = '',
+  after = null,
+}) {
   registrations.set(name, {
     name,
     order,
+    party,
     state: 'registering',
     message: '',
   })
@@ -374,6 +384,7 @@ async function posted(name) {
   try {
     return Number((await loadReceipt(name))?.docstatus) === 1
   } catch {
+    // A read that fails is no sign of a post: the submit's own answer decides.
     return false
   }
 }
@@ -421,24 +432,34 @@ function settle(name, state, message = '') {
     return
   if (state === 'done') {
     dismissRegistration(name)
-    return toast.success(tr('Receipt {0} confirmed.', [name], CTX), {
-      action: entry.order
-        ? {
-            label: tr('Open purchase'),
-            onClick: () =>
-              router?.push({
-                name: 'CompraOrden',
-                params: { name: entry.order },
-              }),
-          }
-        : undefined,
-    })
+    return toast.success(
+      tr('Receipt from {0} confirmed.', [entry.party], CTX),
+      {
+        action: entry.order
+          ? {
+              label: tr('Open purchase'),
+              onClick: () =>
+                router?.push({
+                  name: 'CompraOrden',
+                  params: { name: entry.order },
+                }),
+            }
+          : undefined,
+      },
+    )
   }
-  toast.error(tr('Receipt {0} was not confirmed. {1}', [name, message], CTX), {
-    action: {
-      label: tr('Open receipt', null, CTX),
-      onClick: () => router?.push(receiptRoute(name, entry.order)),
+  toast.error(
+    tr(
+      'The receipt from {0} was not confirmed. {1}',
+      [entry.party, message],
+      CTX,
+    ),
+    {
+      action: {
+        label: tr('Open receipt', null, CTX),
+        onClick: () => router?.push(receiptRoute(name, entry.order)),
+      },
+      duration: 12000,
     },
-    duration: 12000,
-  })
+  )
 }

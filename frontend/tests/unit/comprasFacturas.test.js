@@ -997,6 +997,27 @@ describe('comprasPower', () => {
       expect(alert.textContent).toContain('Open purchase')
     })
 
+    it('a «Recibir» refused after the worker came back to the list shows on its row', async () => {
+      const { refuseReceiving } = await import('@/composables/useRecepcion')
+      state2.route.query = { segment: 'por-recibir' }
+      mount()
+      await flush()
+      expect(root.querySelector('[role="alert"]')).toBeNull()
+      refuseReceiving(
+        'PO-3',
+        {
+          kind: 'permission',
+          title: 'Not allowed',
+          detail: 'Escáner no está listo en esta tienda.',
+        },
+        order('PO-3'),
+      )
+      await flush()
+      expect(root.querySelector('[role="alert"]').textContent).toContain(
+        'Escáner no está listo en esta tienda.',
+      )
+    })
+
     it('f registers the bill of what arrived, opened inside Compras; back lands on the same row', async () => {
       state2.route.query = { segment: 'por-facturar', foco: 'PO-2' }
       mount()

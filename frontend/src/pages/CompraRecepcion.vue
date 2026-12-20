@@ -87,19 +87,13 @@
       >
         <!-- The tally: first on a phone, the right column on a desk. -->
         <aside class="lg:col-start-2 lg:row-start-1">
+          <!-- While «Recibir» prepares the receipt, the same elements hold
+               the place, so nothing moves when it arrives. -->
           <div class="lg:sticky lg:top-4" data-recepcion-tally>
-            <div
-              v-if="preparing && !lines.length"
-              class="flex flex-col gap-2 pb-1"
-              aria-hidden="true"
-            >
-              <span class="block h-12 w-24 rounded-4 bg-surface-gray-2" />
-              <span class="block h-5 w-40 rounded-4 bg-surface-gray-2" />
-            </div>
-            <p v-else class="flex items-baseline gap-2">
+            <p class="flex items-baseline gap-2">
               <span
                 class="num title-face text-5xl font-semibold leading-none text-ink-gray-9"
-                >{{ qty(count.toward) }}</span
+                ><Ghost :on="unknown">{{ qty(count.toward) }}</Ghost></span
               >{{ ' '
               }}<span
                 v-if="count.expected"
@@ -107,11 +101,8 @@
                 >{{ __('of {0}', [qty(count.expected)], 'Recepción') }}</span
               >
             </p>
-            <p
-              v-if="!preparing || lines.length"
-              class="pt-1 text-base text-ink-gray-7"
-            >
-              {{ tallyLine }}
+            <p class="pt-1 text-base text-ink-gray-7">
+              <Ghost :on="unknown">{{ tallyLine }}</Ghost>
             </p>
             <div
               class="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-gray-2"
@@ -132,25 +123,15 @@
             <dl class="mt-4 grid gap-1 text-base text-ink-gray-7">
               <div class="flex justify-between gap-2">
                 <dt>{{ __('Lines', null, 'Recepción') }}</dt>
-                <dd v-if="!preparing || lines.length" class="num">
-                  {{ lines.length }}
+                <dd class="num">
+                  <Ghost :on="unknown">{{ lines.length }}</Ghost>
                 </dd>
-                <dd
-                  v-else
-                  class="my-1 h-4 w-6 rounded-4 bg-surface-gray-2"
-                  aria-hidden="true"
-                />
               </div>
               <div class="flex justify-between gap-2">
                 <dt>{{ __('Total', null, 'Recepción') }}</dt>
-                <dd v-if="!preparing" class="num">
-                  {{ money(doc.grand_total) }}
+                <dd class="num">
+                  <Ghost :on="preparing">{{ money(doc.grand_total) }}</Ghost>
                 </dd>
-                <dd
-                  v-else
-                  class="my-1 h-4 w-16 rounded-4 bg-surface-gray-2"
-                  aria-hidden="true"
-                />
               </div>
             </dl>
             <!-- The record's one next step, in the hero. -->
@@ -486,6 +467,7 @@
 import {
   computed,
   defineAsyncComponent,
+  h,
   nextTick,
   onBeforeUnmount,
   reactive,
@@ -584,6 +566,16 @@ const shots = reactive({})
 const canPhoto = computed(() => Boolean(doc.value?.can_photo))
 
 const preparing = computed(() => Boolean(doc.value?.preparing))
+// From the list «Recibir» knows no lines: the tally's numbers are still on their way.
+const unknown = computed(() => preparing.value && !lines.value.length)
+/** A value still on its way: its own text, unseen, on a grey block of its size. */
+const Ghost = (props, { slots }) =>
+  props.on
+    ? h('span', { class: 'rounded-4 bg-surface-gray-2' }, [
+        h('span', { class: 'invisible' }, slots.default?.()),
+      ])
+    : slots.default?.()
+Ghost.props = ['on']
 const registration = computed(() => registrations.get(current.value) || null)
 const registering = computed(() => registration.value?.state === 'registering')
 const draft = computed(
@@ -708,7 +700,8 @@ function leave() {
 
 async function load() {
   guard.value = null
-  if (props.name === NEW_RECEIPT) return prepare()
+  // prepare() settles a refusal itself: nothing of it reaches this call.
+  if (props.name === NEW_RECEIPT) return void prepare()
   const reading = loadReceipt(props.name)
   ready = reading.then(
     (fresh) => fresh.name,
@@ -737,15 +730,36 @@ function prepare() {
   const run = enqueue(async () => {
     const { receipt } = await started.promise
     const fresh = await loadReceipt(receipt)
+    const rows = new Map()
+    for (const line of fresh.lines)
+      rows.set(line.source_row, [...(rows.get(line.source_row) || []), line])
+    // An order row split over several receipt rows (lotes) takes no tap made
+    // on its total: the worker counts it again on each one.
     rowBySource = new Map(
-      fresh.lines.map((line) => [line.source_row, line.row]),
+      [...rows]
+        .filter(([, on]) => on.length === 1)
+        .map(([s, [l]]) => [s, l.row]),
     )
     // What the worker counted on the order's lines meanwhile is queued behind.
-    for (const line of fresh.lines)
-      if (tapped.has(line.source_row)) line.qty = tapped.get(line.source_row)
+    let split = null
+    for (const line of fresh.lines) {
+      if (!tapped.has(line.source_row)) continue
+      if (rowBySource.has(line.source_row))
+        line.qty = tapped.get(line.source_row)
+      else split = line
+    }
     current.value = fresh.name
     learnCodes(codes, fresh.lines)
     doc.value = fresh
+    if (split)
+      notice.value = {
+        tone: 'warning',
+        text: __(
+          '{0} is on more than one line: count it on each.',
+          [split.item_name || split.item_code],
+          'Recepción',
+        ),
+      }
     receivedFor(orden)
     if (!gone) router.replace(receiptRoute(fresh.name, orden, list.value))
     return fresh
@@ -760,14 +774,13 @@ function prepare() {
       guard.value = found
       return
     }
-    if (gone) return
     // Refused (Escáner not set up for the store, no permission): back where
     // «Recibir» was tapped, which shows why.
     refuseReceiving(orden, found, started.seed?.row || null)
+    if (gone) return
     if (router.options.history.state?.back) router.back()
     else leave()
   })
-  return run
 }
 
 function refusedNotice() {
@@ -792,24 +805,23 @@ function rowOf(line) {
 // the worker's numbers at once and takes the server's whole receipt once
 // nothing else is on its way.
 let chain = Promise.resolve()
-// Writes that failed, and the last failure: a confirmation queued behind a
-// write that failed is not sent.
+// Counts the server did not take, and the last one's reason: a confirmation
+// queued behind one is not sent.
 let failures = 0
 let lastFailure = null
+function failed(error) {
+  failures += 1
+  lastFailure = error
+}
 function enqueue(task) {
   pending.value += 1
   const run = chain.then(task).then((result) => {
     if (result?.lines && pending.value === 1) doc.value = result
     return result
   })
-  chain = run
-    .catch((error) => {
-      failures += 1
-      lastFailure = error
-    })
-    .finally(() => {
-      pending.value -= 1
-    })
+  chain = run.catch(failed).finally(() => {
+    pending.value -= 1
+  })
   return run
 }
 
@@ -917,19 +929,37 @@ async function countHere(line, code, uuid) {
   notice.value = lineNotice(line.row)
   let result
   try {
-    result = await enqueue(() => scanCode(current.value, code, { uuid }))
+    result = await enqueue(async () => {
+      const answered = await scanCode(current.value, code, { uuid })
+      // Decided in the chain, so a confirmation already behind it stops.
+      if (!countedOn(line, answered, code))
+        failed(
+          new Error(
+            scanOutcome(answered, code).text ||
+              __(
+                '«{0}» did not count on {1}.',
+                [code, line.item_name || line.item_code],
+                'Recepción',
+              ),
+          ),
+        )
+      return answered
+    })
   } catch (error) {
     takeBack(line)
     return syncProblem(error)
   }
-  const outcome = scanOutcome(result, code)
-  if (
-    outcome.kind === 'applied' &&
-    (!outcome.row || outcome.row === rowOf(line))
-  )
-    return
+  if (countedOn(line, result, code)) return
   takeBack(line)
   answer(result, code, uuid)
+}
+
+/** The server counted the scan on the line the screen counted it on. */
+function countedOn(line, result, code) {
+  const outcome = scanOutcome(result, code)
+  return (
+    outcome.kind === 'applied' && (!outcome.row || outcome.row === rowOf(line))
+  )
 }
 
 /** The piece counted at the scan did not count on the server (a line the server replaced is no longer on screen). */
@@ -1004,7 +1034,12 @@ function confirm() {
   confirmOpen.value = false
   notice.value = null
   leaving = true
-  registerReceipt({ name, order: order.value, after })
+  registerReceipt({
+    name,
+    order: order.value,
+    party: doc.value?.party_label || doc.value?.party || '',
+    after,
+  })
   leave()
 }
 

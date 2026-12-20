@@ -62798,10 +62798,20 @@ msgstr "registrando"
 
 #: frontend/src/composables/useRecepcion.js
 msgctxt "Recepción"
-msgid "Receipt {0} confirmed."
-msgstr "Recepción {0} confirmada."
+msgid "Receipt from {0} confirmed."
+msgstr "Recepción de {0} confirmada."
 
 #: frontend/src/composables/useRecepcion.js
 msgctxt "Recepción"
-msgid "Receipt {0} was not confirmed. {1}"
-msgstr "No se confirmó la recepción {0}. {1}"
+msgid "The receipt from {0} was not confirmed. {1}"
+msgstr "No se confirmó la recepción de {0}. {1}"
+
+#: frontend/src/pages/CompraRecepcion.vue
+msgctxt "Recepción"
+msgid "«{0}» did not count on {1}."
+msgstr "«{0}» no se contó en {1}."
+
+#: frontend/src/pages/CompraRecepcion.vue
+msgctxt "Recepción"
+msgid "{0} is on more than one line: count it on each."
+msgstr "{0} está en más de una línea: cuéntalo en cada una."
