@@ -637,6 +637,7 @@
     <ApprovalDialog
       v-model="approval.open"
       :name="props.name"
+      :label="doc.party || ''"
       :action="approval.action"
       :reason="approval.reason"
       @sent="onAsked"

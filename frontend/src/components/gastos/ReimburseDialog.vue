@@ -237,11 +237,16 @@ watch(open, async (value) => {
 })
 
 // The page sends it: the dialog closes at the tap. A payment still unconfirmed
-// is asked about again with its own request id, never a second one.
+// is asked about again with its own request id, never a second one; `resumed`
+// tells the page this tap was «Comprobar resultado».
 function reimburse() {
   tried.value = true
   if (!resumed.value && missing.value.length) return
-  emit('reimburse', { form: { ...form }, options: options.value })
+  emit('reimburse', {
+    form: { ...form },
+    options: options.value,
+    resumed: resumed.value,
+  })
   open.value = false
 }
 

@@ -392,8 +392,21 @@ export async function runOnce(api, method, key, data, options) {
 // what was asked, and the write queues here, one at a time in the order
 // tapped. The queue outlives the page, so «Siguiente» never waits for it.
 const claimWrites = useTapWrites()
-/** What each expense is saving in this tab: its name ('' for a new one) → { kind: decide | reimburse | send | save, … }. */
+/** What each expense is saving in this tab: its name (`new:<id>` for a new one, see newClaimKey) → { kind: decide | reimburse | send | save, … }. */
 export const claimSaving = reactive(new Map())
+
+const NEW = 'new:'
+/** The key one opening of «Nuevo gasto» saves under, so two new expenses never share an operation. */
+export function newClaimKey() {
+  return `${NEW}${requestId()}`
+}
+/** The new expenses saving now, the latest first: «Míos» shows each until its answer. */
+export function newClaimsSaving() {
+  return [...claimSaving]
+    .filter(([key]) => key.startsWith(NEW))
+    .map(([key, shown]) => ({ key, ...shown }))
+    .reverse()
+}
 
 /** A write asked until it answers: a lost answer is asked again with the same request id (`resend: false` for one the server cannot replay); `{ status: done, result }` or `{ status: refused | unknown, error, problem }` in the expense's words. A `{ ok: false }` result is the server's own refusal. */
 export async function askClaims(send, options) {
@@ -437,28 +450,47 @@ export function decidingLine(data) {
 // What a refused or unanswered send of the claim sheet kept (the typed form
 // with its photo, and how far the chain got): the sheet opens on it again.
 const keptClaims = new Map()
-/** Keep what the claim sheet opened for `key` ('' a new expense) had typed, and why it was not sent. */
+/** Keep what the claim sheet opened for `key` (a claim's name, or a new expense's key) had typed, and why it was not sent. */
 export function keepClaim(key, kept) {
-  keptClaims.set(key || 'new', kept)
+  keptClaims.set(key, kept)
 }
-/** What a refused send of this sheet kept, once; a new expense's kept send continues on the claim it saved. */
-export function takeKeptClaim(name) {
-  const key = name || 'new'
-  let kept = keptClaims.get(key)
-  if (!kept && name && keptClaims.get('new')?.progress?.claimName === name) {
-    kept = keptClaims.get('new')
-    keptClaims.delete('new')
+/** What a refused send under `key` kept, once; a claim also takes a new expense's kept send that had saved it. */
+export function takeKeptClaim(key) {
+  let found = keptClaims.has(key) ? key : null
+  if (!found && !key.startsWith(NEW))
+    for (const [other, kept] of keptClaims)
+      if (other.startsWith(NEW) && kept.progress?.claimName === key) {
+        found = other
+        break
+      }
+  const kept = found ? keptClaims.get(found) : null
+  if (found) keptClaims.delete(found)
+  return kept
+}
+/** What a «Nuevo gasto» opening continues, as `{ key, kept }`: a new expense refused after its sheet closed, else one whose save went unanswered and is no longer in the queue (after a reload), else a new key. */
+export function resumeNewClaim() {
+  for (const key of keptClaims.keys())
+    if (key.startsWith(NEW)) return { key, kept: takeKeptClaim(key) }
+  try {
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const stored = sessionStorage.key(i) || ''
+      if (!stored.startsWith(`${PENDING_PREFIX}save:${NEW}`)) continue
+      const key = stored.slice(`${PENDING_PREFIX}save:`.length)
+      if (pendingOperation(`save:${key}`) && !claimSaving.has(key))
+        return { key }
+    }
+  } catch {
+    /* no storage: a new one */
   }
-  keptClaims.delete(key)
-  return kept || null
+  return { key: newClaimKey() }
 }
 
-/** «Guardar» or «Enviar a aprobar» of the claim sheet at the tap: the save, the photo and the send run one after the other in the queue. `progress` ({ claimName, modified, uploaded, photos }) moves on with each step, so a retry continues where it stopped; resolves to the last step's answer with its `step`. */
+/** «Guardar» or «Enviar a aprobar» of the claim sheet at the tap: the save, the photo and the send run one after the other in the queue. `key` is the claim's name or the opening's new-expense key; `progress` ({ claimName, modified, uploaded, photos }) moves on with each step, so a retry continues where it stopped; resolves to the last step's answer with its `step`. */
 export function sendClaim(
   key,
   { rows, approver, photo, upload, sending, progress, shown },
 ) {
-  const saveKey = `save:${progress.claimName || 'new'}`
+  const saveKey = `save:${progress.claimName || key}`
   const saving = claimOperation(saveKey, {
     name: progress.claimName,
     modified: progress.modified,

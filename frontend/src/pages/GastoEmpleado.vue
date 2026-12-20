@@ -108,7 +108,9 @@
 
             <!-- A decision shows here at the tap («Aprobado · guardando»),
                  with «Siguiente» read when the claim opened; the server's
-                 answer settles the line and brings the steps after it. -->
+                 answer settles the line and brings the steps after it. A
+                 reimbursement sent from here reads «Reembolsando…» in their
+                 place until it answers. -->
             <template v-if="done">
               <p
                 role="status"
@@ -116,6 +118,12 @@
                 :class="done.pending ? 'text-ink-gray-8' : 'text-ink-green-8'"
               >
                 {{ done.message }}
+              </p>
+              <p
+                v-if="writingLine"
+                class="break-words text-base text-ink-gray-8"
+              >
+                {{ writingLine }}
               </p>
               <p
                 v-if="done.empty && !nextName && !nextReading"
@@ -141,7 +149,22 @@
                 >
                   {{ __('Back to {0}', [back.label]) }}
                 </button>
-                <template v-for="action in done.actions" :key="action.key">
+                <span
+                  v-if="writing && !done.pending"
+                  role="status"
+                  class="inline-flex min-h-12 items-center gap-2 rounded-full bg-surface-blue-1 px-5 text-base-medium text-ink-blue-9"
+                  data-claim-saving
+                >
+                  <span
+                    class="lucide-loader-circle size-5 animate-spin"
+                    aria-hidden="true"
+                  />
+                  {{ savingLabel(writing) }}
+                </span>
+                <template
+                  v-for="action in writing ? [] : done.actions"
+                  :key="action.key"
+                >
                   <button
                     v-if="action.key === 'reimburse'"
                     type="button"
@@ -562,6 +585,7 @@
       v-model="approval.open"
       doctype="Expense Claim"
       :name="props.name"
+      :label="doc.employee_name || ''"
       :action="approval.action"
       :reason="approval.reason"
       @sent="onAsked"
@@ -569,7 +593,15 @@
   </div>
 </template>
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+  toRaw,
+  watch,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'frappe-ui'
 import { AppBar, EmptyState, StatusChip } from '@/components/ui'
@@ -647,6 +679,18 @@ onBeforeUnmount(() => (gone = true))
 const here = (name) => !gone && props.name === name
 // A write of this claim saving: «Reembolsando…», «Enviando…», «Guardando…».
 const writing = computed(() => claimSaving.get(props.name) || null)
+// A write sent before this page opened (it left and came back while it
+// saved): its answer goes to the page that sent it, so this one reads the
+// claim once it ends.
+let inherited = null
+const noteInherited = () =>
+  (inherited = toRaw(claimSaving.get(props.name)) || null)
+noteInherited()
+watch(writing, (now) => {
+  if (!inherited || toRaw(now) === inherited) return
+  inherited = null
+  if (loaded.value || loading.value) load()
+})
 
 const doc = computed(() => data.value.document || {})
 // The month's budget this expense draws from, for whoever reads the plan.
@@ -882,21 +926,27 @@ function fallbackLabel(action) {
   )
 }
 
+// Reads can overlap (a write ended, the realtime echo): the last one asked paints.
+let reads = 0
 async function load() {
+  const read = ++reads
   loading.value = true
   guard.value = null
   try {
     // In place: the same nodes stay, only what changed is redrawn.
-    data.value = await claimsApi('claim', { name: props.name })
+    const answer = await claimsApi('claim', { name: props.name })
+    if (read !== reads) return
+    data.value = answer
     loaded.value = true
     syncPending()
     readNext()
   } catch (error) {
+    if (read !== reads) return
     const p = claimProblem(error)
     if (!loaded.value || p.kind === 'permission') guard.value = p
     else problem.value = p
   } finally {
-    loading.value = false
+    if (read === reads) loading.value = false
   }
 }
 function refresh() {
@@ -989,8 +1039,9 @@ const sheetsOpen = () =>
   sheetOpen.value || decideOpen.value || reimburseOpen.value || approval.open
 
 // A decision answers at the tap: the done card shows it with «Siguiente», and
-// it queues with runOnce's request id (a retry after a lost answer asks about
-// the same decision). Refused, the claim comes back with why.
+// it queues with its request id (the operation claimOperation stored), so a
+// retry after a lost answer asks about the same decision. Refused, the claim
+// comes back with why.
 async function decide(data, typed = null) {
   const name = props.name
   const key = `decide:${name}`
@@ -1054,14 +1105,18 @@ async function decide(data, typed = null) {
 }
 
 // «Reembolsar» is a payment: «Reembolsando…» from the tap until the server
-// says, never «Pagado» before. It queues with runOnce's request id, so a
-// retry asks about the same payment and never pays twice.
-async function reimburse({ form, options }) {
+// says, never «Pagado» before. It queues with its request id (the operation
+// claimOperation stored), so a retry asks about the same payment and never
+// pays twice. «Comprobar resultado» only ever asks about that payment: once
+// it has answered, the claim shows what was saved and nothing is sent.
+async function reimburse({ form, options, resumed = false }) {
   const name = props.name
   const key = `reimburse:${name}`
   kept.reimburse = null
   problem.value = null
   refusal.value = null
+  if (resumed && !pendingOperation(key)) return load()
+  if (writing.value?.kind === 'reimburse') return
   const operation = claimOperation(key, {
     name,
     account: form.account,
@@ -1204,6 +1259,7 @@ useRecordPower({
 watch(
   () => props.name,
   () => {
+    noteInherited()
     loaded.value = false
     done.value = null
     nextName.value = ''

@@ -100,7 +100,8 @@
 
         <EmptyState
           v-if="
-            !filing && ((loading && !rows.length) || (!rows.length && !guard))
+            !filing.length &&
+            ((loading && !rows.length) || (!rows.length && !guard))
           "
           :state="loading && !rows.length ? 'loading' : 'empty'"
           :title="
@@ -113,18 +114,18 @@
           @action="update({ nuevo: '1' })"
         />
         <ul v-else class="divide-y divide-outline-gray-1">
-          <!-- A new expense sent from the sheet: «Enviando…» until its
+          <!-- Each new expense sent from the sheet: «Enviando…» until its
                answer, then the list's own row. -->
-          <li v-if="filing" data-claim-filing>
+          <li v-for="entry in filing" :key="entry.key" data-claim-filing>
             <ListRow
               :avatar="claims.employee?.employee_name || ''"
-              :title="filing.type_label"
-              :subtitle="[filing.note, filing.date].filter(Boolean).join(' · ')"
+              :title="entry.type_label"
+              :subtitle="[entry.note, entry.date].filter(Boolean).join(' · ')"
               :subtitle-lines="2"
-              :meta="money(filing.amount, filing.currency)"
+              :meta="money(entry.amount, entry.currency)"
             >
               <template #trailing>
-                <StatusChip :label="savingLabel(filing)" tone="info" />
+                <StatusChip :label="savingLabel(entry)" tone="info" />
               </template>
             </ListRow>
           </li>
@@ -240,9 +241,9 @@ import {
   chipLabel,
   claimChips,
   claimProblem,
-  claimSaving,
   claimsApi,
   money,
+  newClaimsSaving,
   normalizeClaimChip,
   normalizeScope,
   rowAmount,
@@ -288,10 +289,8 @@ const askedChip = computed(() =>
 )
 // The server opens the first chip with work for me when the URL names none.
 const chip = computed(() => askedChip.value || answeredChip.value)
-// A new expense the sheet is saving or sending, shown on «Míos» until its answer.
-const filing = computed(() =>
-  chip.value === 'mios' ? claimSaving.get('') || null : null,
-)
+// The new expenses the sheet is saving or sending, shown on «Míos» until each answers.
+const filing = computed(() => (chip.value === 'mios' ? newClaimsSaving() : []))
 const scope = computed(
   () => normalizeScope(chip.value, route.query.scope) || answeredScope.value,
 )
@@ -502,7 +501,7 @@ function restoreScroll() {
 
 // A new expense closed at the tap: «Míos» shows it while it saves.
 function closeSheet() {
-  const mine = claimSaving.has('') ? { chip: 'mios', scope: '' } : {}
+  const mine = newClaimsSaving().length ? { chip: 'mios', scope: '' } : {}
   if (route.query.nuevo || mine.chip) update({ nuevo: '', ...mine })
 }
 function sent(result) {

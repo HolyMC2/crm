@@ -62956,3 +62956,23 @@ msgstr "No se le reembolsó a {0}. {1}"
 #: frontend/src/pages/GastoEmpleado.vue
 msgid "Open expense"
 msgstr "Abrir gasto"
+
+#: frontend/src/components/gastos/ApprovalDialog.vue
+msgid "the administrators"
+msgstr "los administradores"
+
+#: frontend/src/components/gastos/ApprovalDialog.vue
+msgid "No answer yet about the request on {0}'s expense."
+msgstr "Aún no hay respuesta de la solicitud sobre el gasto de {0}."
+
+#: frontend/src/components/gastos/ApprovalDialog.vue
+msgid "The request about {0}'s expense was not sent. {1}"
+msgstr "La solicitud sobre el gasto de {0} no se envió. {1}"
+
+#: frontend/src/components/gastos/ApprovalDialog.vue
+msgid "No answer yet about the request on the bill from {0}."
+msgstr "Aún no hay respuesta de la solicitud sobre la factura de {0}."
+
+#: frontend/src/components/gastos/ApprovalDialog.vue
+msgid "The request about the bill from {0} was not sent. {1}"
+msgstr "La solicitud sobre la factura de {0} no se envió. {1}"

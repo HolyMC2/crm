@@ -238,18 +238,21 @@ import { BottomSheet } from '@/components/ui'
 import ClaimGuard from '@/components/gastos/ClaimGuard.vue'
 import ClaimPicker from '@/components/gastos/ClaimPicker.vue'
 import FilesUploadHandler from '@/components/FilesUploader/filesUploaderHandler'
+import { OPEN_LAYER } from '@/composables/shellKeyboard'
 import {
   CLAIM,
   claimApproverOptions,
   claimMissing,
   claimProblem,
   claimRows,
+  claimSaving,
   claimTypeOptions,
   claimTypesToSetUp,
   claimsApi,
   keepClaim,
   money,
   pendingOperation,
+  resumeNewClaim,
   sendClaim,
   takeKeptClaim,
 } from '@/composables/useGastosEmpleados'
@@ -346,6 +349,10 @@ const missingText = computed(() =>
   missing.value.map((key) => __(LABELS[key])).join(', '),
 )
 
+// What this opening saves under: the claim's name, or its own new-expense key.
+let key = ''
+// A refused send of a new expense opening the sheet again: its key.
+let reopening = ''
 let openSeq = 0
 watch(
   open,
@@ -355,7 +362,13 @@ watch(
     opener = document.activeElement
     tried.value = false
     // A send that failed after the sheet closed: as typed, photo included.
-    const back = takeKeptClaim(props.name)
+    const known = props.name || reopening
+    const resume = known
+      ? { key: known, kept: takeKeptClaim(known) }
+      : resumeNewClaim()
+    key = resume.key
+    const back = resume.kept || null
+    reopening = ''
     refusal.value = back?.refusal || null
     problem.value = back?.problem || null
     uploaded.value = back?.progress.uploaded || false
@@ -364,8 +377,9 @@ watch(
       back?.progress.modified || props.claim?.document?.modified || ''
     photos.value = back?.progress.photos ?? (props.claim?.photos?.length || 0)
     const line = props.claim?.expenses?.[0]
-    const pending = pendingOperation(`save:${claimName.value || 'new'}`)
-    resumed.value = Boolean(pending) && !back
+    // Only a save whose answer was lost and that is out of the queue is checked again.
+    const pending = pendingOperation(`save:${claimName.value || key}`)
+    resumed.value = Boolean(pending) && !back && !claimSaving.has(key)
     const kept = pending?.data?.rows?.[0]
     Object.assign(
       form,
@@ -457,7 +471,7 @@ function submit(sending) {
   problem.value = null
   const blocking = claimMissing(form, { photos: photos.value, sending })
   if (blocking.length) return focusField(blocking[0])
-  const key = props.name
+  const sent = key
   const typed = { ...form }
   const progress = {
     claimName: claimName.value,
@@ -474,7 +488,7 @@ function submit(sending) {
     date: typed.expense_date,
     note: String(typed.description || '').trim(),
   }
-  const outcome = sendClaim(key, {
+  const outcome = sendClaim(sent, {
     rows: claimRows(typed),
     approver: typed.approver,
     photo: typed.photo,
@@ -490,21 +504,19 @@ function submit(sending) {
       if (gone) return toast.success(result.message)
       return emit(sending ? 'sent' : 'saved', result)
     }
-    keepClaim(key, {
+    keepClaim(sent, {
       form: typed,
       progress,
       refusal: answer.status === 'done' ? result : null,
       problem: answer.status === 'done' ? null : answer.problem,
     })
-    // Back as typed with why, unless the host moved on or another sheet is open.
-    if (
-      gone ||
-      open.value ||
-      document.querySelector('[role="dialog"][data-state="open"]')
-    )
+    // Back as typed with why, unless the host moved on or another sheet is
+    // open; a new expense then waits for the next «Nuevo gasto».
+    if (gone || open.value || document.querySelector(OPEN_LAYER))
       return toast.error(
         answer.status === 'done' ? result?.message : answer.problem.detail,
       )
+    reopening = sent.startsWith('new:') ? sent : ''
     open.value = true
   })
 }

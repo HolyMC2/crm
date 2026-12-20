@@ -640,6 +640,7 @@
     <ApprovalDialog
       v-model="approval.open"
       :name="approval.name"
+      :label="approval.label"
       :action="approval.action"
       :reason="approval.reason"
     />
@@ -748,7 +749,13 @@ const copied = ref('')
 const sheetRow = ref(null)
 const payOpen = ref(false)
 const bulkOpen = ref(false)
-const approval = reactive({ open: false, name: '', action: '', reason: '' })
+const approval = reactive({
+  open: false,
+  name: '',
+  label: '',
+  action: '',
+  reason: '',
+})
 // The URL is the state: list, due-date chip, order, search and focused bill.
 const state = computed(() => queueState(route.query, boot.value))
 const caps = computed(() => boot.value?.capabilities || {})
@@ -1054,6 +1061,7 @@ function ask(row, action, reason) {
   Object.assign(approval, {
     open: true,
     name: row.name,
+    label: row.party || '',
     action,
     reason: reason || '',
   })

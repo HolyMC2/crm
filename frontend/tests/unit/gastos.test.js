@@ -1937,6 +1937,326 @@ describe('gastosEmpleados', () => {
         'Nobody who can do it can open this expense.',
       )
     })
+
+    // «Reembolsar ahora» from the done card and «Pedir que lo reembolsen»
+    // after «Siguiente»: each write stays with its own claim.
+    const reimburseOptions = (name, outstanding = 300) => ({
+      name,
+      outstanding,
+      currency: 'MXN',
+      today: '2026-10-13',
+      accounts: [
+        { account: 'Caja - D', label: 'Caja', type: 'Cash', currency: 'MXN' },
+      ],
+      other_currency: [],
+      held_by_pos: [],
+      refusal: null,
+      can_pay: true,
+      needs_setup: false,
+    })
+    const approvalSheet = () =>
+      document.body.querySelector(
+        '[role="dialog"][data-state="open"] [data-power-sheet="approval"]',
+      )
+    async function askAna() {
+      await click('Ask for it to be reimbursed')
+      approvalSheet()
+        .querySelector('button[data-field="assignee"]')
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+      await flush()
+      ;[...document.body.querySelectorAll('[role="option"]')]
+        .find((b) => b.textContent.trim() === 'Ana')
+        .dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+        )
+      await flush()
+      document.body.querySelector('[data-testid="approval-send"]').click()
+      await flush()
+    }
+
+    it('«Reembolsar ahora» from the done card reads «Reembolsando…» there and offers no second payment while it saves', async () => {
+      toApprove('HR-EXP-31', 'HR-EXP-32')
+      answers.get_capabilities.claims = claimsOn({
+        decide: true,
+        reimburse: true,
+        chips: ['mios', 'por-aprobar'],
+      })
+      answers.decide = {
+        ok: true,
+        code: 'approved',
+        message: 'Expense approved',
+        state: 'to_reimburse',
+        outstanding: 300,
+        actions: [{ key: 'reimburse', label: 'Reimburse now' }],
+      }
+      answers.reimburse_options = reimburseOptions('HR-EXP-31')
+      const writes = hold('reimburse')
+      await mountAt(`/gastos/gasto/HR-EXP-31${fromList('por-aprobar')}`)
+      await click('Approve')
+      await click('Reimburse now')
+      const amount = sheet('reimburse-dialog').querySelector(
+        'input[type="number"]',
+      )
+      amount.value = '200'
+      amount.dispatchEvent(new Event('input'))
+      await flush()
+      sheet('reimburse-confirm').click()
+      await flush()
+      expect(sheet('reimburse-dialog')).toBeNull()
+      expect(hero().textContent).toContain('Expense approved')
+      expect(hero().textContent).toContain('Reimbursing…')
+      expect(hero().textContent).toContain('will be left')
+      expect(buttons()).not.toContain('Reimburse now')
+      expect(buttons()).toContain('Next')
+      expect(writes.sent('reimburse')).toHaveLength(1)
+      expect(writes.sent('reimburse')[0].body.amount).toBe(200)
+      answers.claim = record(
+        {
+          name: 'HR-EXP-31',
+          state: 'partly_reimbursed',
+          docstatus: 1,
+          reimbursed: 200,
+          outstanding: 100,
+        },
+        [{ key: 'reimburse', allowed: true }],
+      )
+      writes.answer('reimburse', {
+        ok: true,
+        code: 'reimbursed',
+        message: 'Reimbursed $200.00 to Juana Pérez',
+        state: 'partly_reimbursed',
+        outstanding: 100,
+      })
+      await flush()
+      expect(hero().textContent).not.toContain('Reimbursing…')
+      expect(writes.sent('reimburse')).toHaveLength(1)
+    })
+
+    it('«Comprobar resultado» about a payment that answered meanwhile sends nothing and shows what was saved', async () => {
+      answers.get_capabilities.claims = claimsOn({ reimburse: true })
+      answers.claim = record(
+        {
+          name: 'HR-EXP-33',
+          state: 'to_reimburse',
+          docstatus: 1,
+          outstanding: 300,
+        },
+        [{ key: 'reimburse', allowed: true }],
+      )
+      answers.reimburse_options = reimburseOptions('HR-EXP-33')
+      const stored = 'muelle:gastos:claim:reimburse:HR-EXP-33'
+      sessionStorage.setItem(
+        stored,
+        JSON.stringify({
+          request_id: 'rid-pay',
+          data: {
+            name: 'HR-EXP-33',
+            account: 'Caja - D',
+            amount: 200,
+            reference_no: '',
+            reference_date: '2026-10-13',
+          },
+        }),
+      )
+      await mountAt('/gastos/gasto/HR-EXP-33')
+      await click('Reimburse')
+      expect(sheet('reimburse-confirm').textContent.trim()).toBe('Check result')
+      // Its answer came in through the queue that sent it.
+      sessionStorage.removeItem(stored)
+      answers.claim = record(
+        {
+          name: 'HR-EXP-33',
+          state: 'partly_reimbursed',
+          docstatus: 1,
+          reimbursed: 200,
+          outstanding: 100,
+        },
+        [{ key: 'reimburse', allowed: true }],
+      )
+      const reads = count('claim')
+      sheet('reimburse-confirm').click()
+      await flush()
+      expect(count('reimburse')).toBe(0)
+      expect(count('claim')).toBe(reads + 1)
+      expect(chip().textContent).toContain('Reimbursed')
+    })
+
+    it('an ask answered after «Siguiente» leaves the next claim alone', async () => {
+      toApprove('HR-EXP-41', 'HR-EXP-42')
+      answers.decide = {
+        ok: true,
+        code: 'approved',
+        message: 'Expense approved',
+        state: 'to_reimburse',
+        outstanding: 300,
+        actions: [
+          { key: 'ask_reimburse', label: 'Ask for it to be reimbursed' },
+        ],
+      }
+      answers.approval_options = {
+        candidates: [{ user: 'ana@example.test', full_name: 'Ana' }],
+        fallback: null,
+        fallback_to: [],
+      }
+      const writes = hold('request_approval')
+      const router = await mountAt(
+        `/gastos/gasto/HR-EXP-41${fromList('por-aprobar')}`,
+      )
+      await click('Approve')
+      await askAna()
+      expect(writes.sent('request_approval')[0].body.name).toBe('HR-EXP-41')
+      answers.claim = record(
+        { name: 'HR-EXP-42', employee_name: 'Luis Gómez' },
+        [{ key: 'decide', allowed: true }],
+      )
+      await click('Next')
+      expect(router.currentRoute.value.params.name).toBe('HR-EXP-42')
+      const reads = count('claim')
+      writes.answer('request_approval', {
+        assigned: ['Ana'],
+        created: 1,
+        already: 0,
+        assignments: [{ user: 'ana@example.test', full_name: 'Ana' }],
+      })
+      await flush()
+      expect(toast.success).toHaveBeenCalledWith('Request sent to Ana.', {
+        id: undefined,
+      })
+      expect(hero().textContent).not.toContain('Waiting on')
+      expect(approvalSheet()).toBeNull()
+      expect(count('claim')).toBe(reads)
+    })
+
+    it('an ask refused after «Siguiente» says why in a toast that opens its claim, where the sheet comes back as typed', async () => {
+      toApprove('HR-EXP-43', 'HR-EXP-44')
+      answers.decide = {
+        ok: true,
+        code: 'approved',
+        message: 'Expense approved',
+        state: 'to_reimburse',
+        outstanding: 300,
+        actions: [
+          { key: 'ask_reimburse', label: 'Ask for it to be reimbursed' },
+        ],
+      }
+      answers.approval_options = {
+        candidates: [{ user: 'ana@example.test', full_name: 'Ana' }],
+        fallback: null,
+        fallback_to: [],
+      }
+      const writes = hold('request_approval')
+      const router = await mountAt(
+        `/gastos/gasto/HR-EXP-43${fromList('por-aprobar')}`,
+      )
+      await click('Approve')
+      await askAna()
+      answers.claim = record(
+        { name: 'HR-EXP-44', employee_name: 'Luis Gómez' },
+        [{ key: 'decide', allowed: true }],
+      )
+      await click('Next')
+      writes.refuse(
+        'request_approval',
+        'Ana cannot open this expense.',
+        'PermissionError',
+      )
+      await flush()
+      expect(approvalSheet()).toBeNull()
+      const [text, options] = toast.error.mock.calls.at(-1)
+      expect(text).toBe(
+        "The request about Juana Pérez's expense was not sent. Ana cannot open this expense.",
+      )
+      expect(options.action.label).toBe('Open expense')
+      // Its claim, where the ask opens as it was typed, with why.
+      answers.claim = record(
+        {
+          name: 'HR-EXP-43',
+          state: 'to_reimburse',
+          docstatus: 1,
+          outstanding: 300,
+        },
+        [
+          {
+            key: 'reimburse',
+            allowed: false,
+            reason: 'Reimbursements are made by an accounts administrator.',
+            fallback: 'reimburse',
+          },
+        ],
+      )
+      options.action.onClick()
+      await flush()
+      expect(router.currentRoute.value.params.name).toBe('HR-EXP-43')
+      await click('Ask for it to be reimbursed')
+      expect(approvalSheet().textContent).toContain(
+        'Ana cannot open this expense.',
+      )
+      expect(
+        approvalSheet().querySelector('button[data-field="assignee"]')
+          .textContent,
+      ).toContain('Ana')
+    })
+
+    it('two new expenses filed back to back save as two, each with its own request id and row', async () => {
+      answers.queue = {
+        chip: 'mios',
+        scope: null,
+        rows: [],
+        has_more: false,
+        counts: { mios: 0, capped: false, totals: [] },
+        guard: null,
+      }
+      answers.form_options = formOptions({ approver: 'ana@example.test' })
+      const writes = hold('save_claim')
+      const router = await mountAt(
+        '/gastos?segment=empleados&chip=mios&nuevo=1',
+      )
+      async function file(amount) {
+        const body = sheet('claim-sheet')
+        expect(body.textContent).not.toContain('We did not hear back')
+        body.querySelector('button[data-field="expense_type"]').click()
+        await flush()
+        ;[...document.body.querySelectorAll('[role="option"]')]
+          .find((b) => b.textContent.trim() === 'Taxi')
+          .click()
+        await flush()
+        const field = body.querySelector(
+          '[data-field="amount"] input, input[data-field="amount"]',
+        )
+        expect(field.value).toBe('')
+        field.value = String(amount)
+        field.dispatchEvent(new Event('input'))
+        await flush()
+        sheet('claim-save').click()
+        await flush()
+      }
+      await file(100)
+      expect(sheet('claim-sheet')).toBeNull()
+      await router.push('/gastos?segment=empleados&chip=mios&nuevo=1')
+      await flush()
+      await file(55)
+      expect(root.querySelectorAll('[data-claim-filing]')).toHaveLength(2)
+      writes.answer('save_claim', {
+        ok: true,
+        code: 'saved',
+        name: 'HR-EXP-51',
+        modified: '2026-10-13 11:00:00',
+      })
+      await flush()
+      writes.answer('save_claim', {
+        ok: true,
+        code: 'saved',
+        name: 'HR-EXP-52',
+        modified: '2026-10-13 11:00:01',
+      })
+      await flush()
+      const [first, second] = writes.sent('save_claim')
+      expect(first.body.rows[0].amount).toBe(100)
+      expect(second.body.rows[0].amount).toBe(55)
+      expect(second.body.name).toBeFalsy()
+      expect(second.body.request_id).not.toBe(first.body.request_id)
+      expect(root.querySelectorAll('[data-claim-filing]')).toHaveLength(0)
+    })
   })
 })
 

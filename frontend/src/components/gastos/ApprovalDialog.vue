@@ -83,10 +83,19 @@
     </template>
   </PowerSheet>
 </template>
+<script>
+// A refused or unanswered ask, per record and step, for the next opening on
+// it (this page or a later one): who, the note, why, the options read, and
+// its request id while its answer is unknown.
+const keptAsks = new Map()
+const askKey = (ask) => `${ask.doctype}|${ask.name}|${ask.action}`
+</script>
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { Button, FormControl, toast } from 'frappe-ui'
 import PowerSheet from '@/components/power/PowerSheet.vue'
+import { OPEN_LAYER } from '@/composables/shellKeyboard'
 import {
   gastosApi,
   problemOf,
@@ -97,17 +106,22 @@ import {
 // «Pedir aprobación»: assign this exact bill to someone who can do the step
 // (or the administrators), deduplicated by the server. It answers at the tap:
 // the sheet closes with «Enviada a …» and the ask queues; a refusal opens it
-// again with the person and the note kept, and why.
+// again with the person and the note kept, and why. An answer about a record
+// the host no longer shows touches nothing on screen: a refusal is a toast
+// that names it and opens it.
 const props = defineProps({
   name: { type: String, required: true },
   action: { type: String, default: '' },
   reason: { type: String, default: '' },
   // A supplier bill by default; «De empleados» asks about an Expense Claim.
   doctype: { type: String, default: 'Purchase Invoice' },
+  // Whom the record is about (the supplier, the employee), for a toast after the host moved on.
+  label: { type: String, default: '' },
 })
 // `sent`: the server's answer, with the record's open asks (`assignments`).
 const emit = defineEmits(['sent'])
 const open = defineModel({ type: Boolean, default: false })
+const router = useRouter()
 const options = ref(null)
 const loading = ref(false)
 const assignee = ref('')
@@ -115,9 +129,6 @@ const note = ref('')
 const problem = ref('')
 // One request id per opening: a resend after a lost answer is the same ask.
 let rid = requestId()
-// A refused or unanswered ask, for the next opening: the record, who, the
-// note, why, the options read, and its request id while its answer is unknown.
-let kept = null
 // An unanswered ask opened again: sent as it was, it keeps its request id.
 let resend = null
 let gone = false
@@ -162,19 +173,18 @@ const sameAsk = (a, b) =>
 watch(open, async (value) => {
   if (!value) return
   const asked = askFor()
-  const back = kept && sameAsk({ ...kept.typed, ...asked }, kept.typed)
-  resend = back && kept.rid ? { rid: kept.rid, typed: kept.typed } : null
+  const back = keptAsks.get(askKey(asked))
+  keptAsks.delete(askKey(asked))
+  resend = back?.rid ? { rid: back.rid, typed: back.typed } : null
   rid = requestId()
   if (back) {
     // Refused or never answered: as typed, with why.
-    options.value = kept.options
-    assignee.value = kept.typed.assignee
-    note.value = kept.typed.note
-    problem.value = kept.problem
-    kept = null
+    options.value = back.options
+    assignee.value = back.typed.assignee
+    note.value = back.typed.note
+    problem.value = back.problem
     return
   }
-  kept = null
   options.value = null
   assignee.value = ''
   note.value = props.action === 'review' ? props.reason : ''
@@ -196,8 +206,15 @@ function recipients() {
       options.value.candidates.find((c) => c.user === assignee.value)
         ?.full_name || assignee.value
     )
-  return (options.value.fallback_to || []).join(', ')
+  return (
+    (options.value.fallback_to || []).join(', ') || __('the administrators')
+  )
 }
+
+// The host still shows the record (and the step) this ask was about.
+const stillHere = (typed) =>
+  !gone &&
+  ['name', 'action', 'doctype'].every((key) => typed[key] === props[key])
 
 function send() {
   if (!reachable.value || (options.value.candidates.length && !assignee.value))
@@ -207,37 +224,67 @@ function send() {
   const id = resend && sameAsk(resend.typed, typed) ? resend.rid : rid
   const read = options.value
   const who = recipients()
+  const about = props.label
   resend = null
   const shown = toast(__('Sent to {0} · saving', [who]))
   open.value = false
   sendAsk(id, typed).then((answer) => {
     if (answer.status === 'done') {
       const result = answer.result
-      toast.success(sentLine(result), { id: shown })
-      return emit('sent', result)
+      toast.success(sentLine(result, typed), { id: shown })
+      // Another record's page reads its own asks.
+      if (stillHere(typed)) emit('sent', result)
+      return
     }
     toast.dismiss(shown)
-    kept = {
+    keptAsks.set(askKey(typed), {
       typed,
       options: read,
       problem: answer.problem.detail,
       rid: answer.status === 'unknown' ? id : null,
-    }
+    })
     // Back as typed, unless the page moved on or another sheet is open.
-    if (
-      !gone &&
-      !open.value &&
-      !document.querySelector('[role="dialog"][data-state="open"]')
-    )
+    if (stillHere(typed) && !open.value && !document.querySelector(OPEN_LAYER))
       open.value = true
-    else toast.error(answer.problem.detail)
+    else if (stillHere(typed)) toast.error(answer.problem.detail)
+    else elsewhere(typed, about, answer)
   })
 }
 
-function sentLine(result) {
+// The ask was about a record the page no longer shows: why, and the record
+// one tap away (the sheet opens there as typed).
+function elsewhere(typed, about, answer) {
+  const isClaim = typed.doctype === 'Expense Claim'
+  const lost = answer.status === 'unknown'
+  const message = isClaim
+    ? lost
+      ? __("No answer yet about the request on {0}'s expense.", [about])
+      : __("The request about {0}'s expense was not sent. {1}", [
+          about,
+          answer.problem.detail,
+        ])
+    : lost
+      ? __('No answer yet about the request on the bill from {0}.', [about])
+      : __('The request about the bill from {0} was not sent. {1}', [
+          about,
+          answer.problem.detail,
+        ])
+  toast.error(message, {
+    action: {
+      label: isClaim ? __('Open expense') : __('Open bill'),
+      onClick: () =>
+        router.push({
+          name: isClaim ? 'GastoEmpleado' : 'GastoFactura',
+          params: { name: typed.name },
+        }),
+    },
+  })
+}
+
+function sentLine(result, typed) {
   const who = (result.assigned || []).join(', ')
   if (result.created) return __('Request sent to {0}.', [who])
-  return claim.value
+  return typed.doctype === 'Expense Claim'
     ? __('{0} already has this expense in their pending list.', [who])
     : __('{0} already has this bill in their pending list.', [who])
 }

@@ -869,6 +869,7 @@
       v-if="facturas"
       v-model="approval.open"
       :name="approval.name"
+      :label="approval.label"
       :action="approval.action"
       :reason="approval.reason"
       @sent="list.load({ quiet: true })"
@@ -1472,7 +1473,13 @@ const bulkRegisterOpen = ref(false)
 const registerRow = ref(null)
 const registerOpen = ref(false)
 const registerBusy = ref(false)
-const approval = reactive({ open: false, name: '', action: '', reason: '' })
+const approval = reactive({
+  open: false,
+  name: '',
+  label: '',
+  action: '',
+  reason: '',
+})
 
 function runPill(row) {
   const pill = pillOf(row)
@@ -1526,6 +1533,7 @@ function ask(row, action, reason) {
   Object.assign(approval, {
     open: true,
     name: row.name,
+    label: row.party || '',
     action,
     reason: reason || '',
   })
