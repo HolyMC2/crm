@@ -718,6 +718,88 @@ describe('Bandeja queue: groups over the conversations', () => {
     expect(lines).toEqual(['Sin asignar · Karla M.', 'Sin asignar'])
   })
 
+  const CLEARED = 'doco_marketing.api.inbox.get_cleared_conversations'
+  const clearedRows = () => [
+    {
+      unassigned: 1,
+      phone: '5216691234567',
+      cleared_by: 'karla@x.com',
+      cleared_at: ago(1),
+    },
+  ]
+  const clearedTitles = (el) =>
+    [
+      ...el.querySelectorAll(
+        '[data-cola-grupo="limpiados"] [data-queue-row-title]',
+      ),
+    ].map((title) => title.textContent)
+
+  it('reads Limpiados once in an idle slot after the queue, so a tap shows its rows at once', async () => {
+    const idle = []
+    vi.stubGlobal('requestIdleCallback', (fn) => idle.push(fn))
+    try {
+      const { inbox, el } = await mountQueue()
+      const { __resources } = await import('frappe-ui')
+      const read = __resources[CLEARED]
+      read.submit.mockImplementation(async () => {
+        read.data = clearedRows()
+        return read.data
+      })
+      inbox.initInbox({ skipRestore: true })
+      await vi.waitFor(() => expect(idle).toHaveLength(1))
+      expect(read.submit).not.toHaveBeenCalled()
+      idle.splice(0).forEach((fn) => fn())
+      expect(read.submit).toHaveBeenCalledWith({ limit: 50 })
+      await vi.waitFor(() => expect(read.data).toHaveLength(1))
+
+      // the tap shows the rows it read, and reads again behind them
+      read.submit.mockImplementation(() => new Promise(() => {}))
+      read.loading = true
+      header(el, 'limpiados').click()
+      await nextTick()
+      expect(clearedTitles(el)).toEqual(['+52 669 123 4567'])
+      expect(el.textContent).not.toContain('Cargando')
+      expect(read.submit).toHaveBeenCalledTimes(2)
+
+      // the Bandeja opened again: what it read stays, no second idle read
+      read.loading = false
+      inbox.initInbox({ skipRestore: true })
+      await vi.waitFor(() => expect(idle).toHaveLength(1))
+      idle.splice(0).forEach((fn) => fn())
+      expect(read.submit).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('a failed Limpiados read keeps its rows, says so, and «Reintentar» reads again', async () => {
+    const { el } = await mountQueue()
+    const { __resources } = await import('frappe-ui')
+    const read = __resources[CLEARED]
+    read.data = clearedRows()
+    read.submit.mockImplementation(async () => {
+      read.error = new Error('timeout')
+      throw read.error
+    })
+    header(el, 'limpiados').click()
+    await nextTick()
+    const alert = () =>
+      el.querySelector('[data-cola-grupo="limpiados"] [data-limpiados-error]')
+    expect(clearedTitles(el)).toEqual(['+52 669 123 4567'])
+    expect(alert().getAttribute('role')).toBe('alert')
+    expect(alert().textContent).toContain('Could not refresh')
+    alert().querySelector('button').click()
+    expect(read.submit).toHaveBeenCalledTimes(2)
+
+    // nothing read yet: it says it could not load, never «Nada limpiado todavía»
+    header(el, 'limpiados').click()
+    read.data = null
+    header(el, 'limpiados').click()
+    await nextTick()
+    expect(alert().textContent).toContain('This could not be loaded')
+    expect(el.textContent).not.toContain('Nada limpiado todavía')
+  })
+
   it('folds only when two or more groups sit above the conversations', () => {
     expect(groupOpen('unassigned', { shown: ['unassigned'] })).toBe(true)
     expect(groupOpen('unassigned', { shown: ['unassigned', 'cleared'] })).toBe(

@@ -2,6 +2,16 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-20 — «Limpiados» opens with its rows (lane limpiados-al-toque; not deployed)
+
+- **Why (Marco 2026-12-19: «are there any other action button that is slow? fix it»; acciones-lentas bandeja-34):** a tap on the Bandeja's «Limpiados» header opened the group on «Cargando…» and its rows came 2.4 s later (median of 6 runs on the lab mirror; 509 SQL on the server). A read that failed left «Nada limpiado todavía», which is not true.
+- **Change:**
+  - The Bandeja reads «Limpiados» once, in an idle slot after the queue's first page (`readClearedAtIdle` in `composables/inbox.js`), so its header already shows the count and a tap shows the rows at once; each open reads the list again behind the rows (`readCleared`). Opening the Bandeja again keeps what it read.
+  - A read that fails keeps the rows it had and says «No se pudo actualizar» with «Reintentar» above them; with nothing read yet it says «No se pudo cargar» instead of «Nada limpiado todavía».
+  - Server: doco_marketing reads only the newest clears and their parents (same lane), so the read costs 67 SQL instead of 509.
+- **Numbers (lane preview on doco-mirror, 3 runs each, medians):** tap → first row 3,145 → 13 ms; with a 100 ms round trip 4,095 → 12 ms. Server read 2,265 → 117 ms (509 → 67 SQL), same five rows.
+- **Tests:** `inboxQueue.test.js`: Limpiados is read once in an idle slot after the queue and a tap shows the rows before its own read answers; a failed read keeps the rows with «Reintentar», and with nothing read says it could not load. Both fail on the code before this change.
+
 ## 2026-12-20 — A deal's stage, assignees, etiquetas and next step answer at the tap (lane trato-datos-al-toque; not deployed)
 
 - **Why (Marco 2026-12-19: «are there any other action button that is slow? fix it»; acciones-lentas bandeja-18, -19, -21, -26, -28, contactos-ventas-12, -13):** on Deal 360 the header's stage stepper kept the old stage through the write, a 400 ms wait and a whole conversation-list read (682 ms median on the lane preview, 753 ms on the lab with a 100 ms round trip); «Estado» in Datos y contacto waited for the write and a read of the deal (114 ms, 224 ms at 100 ms RTT). Assign, etiquetas, a lead's «Marcar hecho», «Posponer» on the Resumen, the «Listo para entregar / Completado» macros and the lost-reason prompt's «Guardar» all waited for their write and a read, and a refused assign or etiqueta was an unhandled rejection with nothing on screen. The «Asignado» menu listed nobody (the pane read the team off the users store as a ref, which a Pinia setup store hands over unwrapped).

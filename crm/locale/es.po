@@ -62920,3 +62920,7 @@ msgstr "No se pudo asignar."
 #: frontend/src/components/doco/deals/NextStepDialog.vue
 msgid "When is the next step?"
 msgstr "¿Cuándo es el siguiente paso?"
+
+#: frontend/src/components/doco/inbox/LegacyConversationQueue.vue
+msgid "Could not refresh"
+msgstr "No se pudo actualizar"

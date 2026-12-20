@@ -172,15 +172,27 @@ export const archived = createResource({
 // «Limpiados»: conversations an operator cleaned out by hand (the × on the Responder
 // chip). The ledger answers "what did we mark as handled, and who did it" — the row
 // itself stays reachable; a newer inbound re-raises its flag and it comes back.
+// Read once in an idle slot after the queue's first page, so a tap on its header
+// shows the rows at once; each open reads it again behind them. A failed read
+// keeps the rows it had and the group says so (cleared.error).
 export const cleared = createResource({
   url: 'doco_marketing.api.inbox.get_cleared_conversations',
   params: { limit: 50 },
   auto: false,
 })
 export const showCleared = ref(false)
+export function readCleared() {
+  return cleared.submit({ limit: 50 }).catch(() => {})
+}
+function readClearedAtIdle() {
+  const later = globalThis.requestIdleCallback || ((fn) => setTimeout(fn, 200))
+  later(() => {
+    if (!cleared.data && !cleared.loading) readCleared()
+  })
+}
 export function toggleCleared() {
   showCleared.value = !showCleared.value
-  if (showCleared.value) cleared.submit({ limit: 50 })
+  if (showCleared.value) readCleared()
 }
 export const showArchived = ref(false) // is the Archivados section expanded
 export function reloadArchived() {
@@ -829,7 +841,7 @@ export async function sendCatalogItems(
 
 export function initInbox(opts = {}) {
   restoreQueueFilters() // before the first fetch, so page 1 already obeys them
-  reloadQueue()
+  reloadQueue().then(readClearedAtIdle)
   reloadUnassigned()
   reloadComments()
   commentCounts.fetch()

@@ -383,6 +383,20 @@
         >
           {{ __('Cargando…') }}
         </div>
+        <!-- a failed read keeps the rows it had, and says so -->
+        <p
+          v-else-if="cleared.error"
+          role="alert"
+          class="flex items-center justify-center gap-2 px-2 py-1 text-[12px] text-ink-red-7"
+          data-limpiados-error
+        >
+          {{
+            (cleared.data || []).length
+              ? __('Could not refresh')
+              : __('This could not be loaded')
+          }}
+          <Button variant="ghost" :label="__('Retry')" @click="readCleared" />
+        </p>
         <div
           v-else-if="!(cleared.data || []).length"
           class="px-2 py-3 text-center text-[12px] text-ink-gray-5"
@@ -1004,6 +1018,7 @@ import {
   showArchived,
   cleared,
   showCleared,
+  readCleared,
   toggleCleared,
   toggleArchived,
   commentPosts,
