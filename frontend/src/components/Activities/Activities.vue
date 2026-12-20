@@ -201,8 +201,8 @@
           @open-note="(n) => modalRef.showNote(n)"
           @unpin-note="unpinNote"
           @open-notes="() => changeTabTo('notes')"
-          @retry="retrySend"
-          @edit="editSend"
+          @retry="onRetry"
+          @edit="onEdit"
           @discard="discardSend"
         />
       </div>
@@ -636,7 +636,7 @@
       @scroll="scroll"
       @pick-template="(t) => openTemplateReview(t)"
       @open-templates="showWhatsappTemplates = true"
-      @activity="() => all_activities.reload()"
+      @activity="onComposerActivity"
       @catalog="onWaCatalog"
     />
     <WhatsAppManualBox
@@ -890,6 +890,10 @@ const threadComments = computed(() => {
       owner_name: getUser(c.owner)?.full_name || c.owner,
       content: c.content,
       creation: c.creation,
+      // one the composer is saving, or could not save (onComposerActivity)
+      _pending: c._pending,
+      _failed: c._failed,
+      _reason: c._reason,
     }))
 })
 
@@ -1244,6 +1248,81 @@ watch(
 function editSend(bubble) {
   discardSend(bubble)
   whatsappBox.value?.restore?.(bubble)
+}
+
+// The composer's note or comment (WhatsAppBox): on the thread at the tap, then the
+// saved row in its place, or kept with the reason when it was refused. With nothing
+// to show (a document sent by another channel) the activities are read again.
+function onComposerActivity(change) {
+  if (!change?.saving) return all_activities.reload()
+  const { kind } = change
+  const row = pendingAtEnd(kind, change.row)
+  putComposerRow(kind, row.name, row)
+  // a comment lands at the end of the thread; a note is pinned on top
+  if (kind === 'comment') toOwnSend('guardando')
+  change.saving.then(
+    (saved) => putComposerRow(kind, row.name, saved),
+    (error) => {
+      putComposerRow(kind, row.name, {
+        ...row,
+        _pending: false,
+        _failed: true,
+        _reason: error?.reason || '',
+        _lost: !!error?.lost,
+      })
+      if (kind === 'comment') toOwnSend('fallo')
+    },
+  )
+}
+function putComposerRow(kind, name, row) {
+  // before the first read lands: its answer takes over, the saved row joins after
+  const data = all_activities.data || {
+    versions: [],
+    calls: [],
+    notes: [],
+    tasks: [],
+    attachments: [],
+  }
+  const key = kind === 'comment' ? 'versions' : 'notes'
+  // a read that came in meanwhile may hold the saved row already
+  const rest = (data[key] || []).filter(
+    (r) => r.name !== name && (!row || r.name !== row.name),
+  )
+  all_activities.data = { ...data, [key]: row ? [...rest, row] : rest }
+}
+// A pending row sorts after what is on screen, whatever clock the browser keeps.
+function pendingAtEnd(kind, row) {
+  const field = kind === 'comment' ? 'creation' : 'modified'
+  const rows =
+    kind === 'comment' ? sortedThread.value : all_activities.data?.notes || []
+  const last = rows.reduce(
+    (at, r) => (_tsMs(r[field]) > _tsMs(at) ? r[field] : at),
+    row[field],
+  )
+  return { ...row, [field]: last }
+}
+// «Reintentar» and «Editar» reach the composer for its own note or comment, the
+// conversation's sends for a message.
+function composerRow(item) {
+  const data = all_activities.data
+  return [...(data?.notes || []), ...(data?.versions || [])].find(
+    (r) => r.name === item?.name && r._failed,
+  )
+}
+function onRetry(item) {
+  const row = composerRow(item)
+  if (row) return whatsappBox.value?.retryNote?.(row)
+  retrySend(item)
+}
+function onEdit(item) {
+  const row = composerRow(item)
+  if (!row) return editSend(item)
+  putComposerRow(
+    row.activity_type === 'comment' ? 'comment' : 'note',
+    row.name,
+    null,
+  )
+  whatsappBox.value?.editNote?.(row)
 }
 // The send store reads this thread again when a send's answer needs it.
 let stopReading = null

@@ -41,8 +41,8 @@ export function onThreadRead(key, read) {
   return () => readers.get(key)?.delete(read)
 }
 
-// The time the browser shows, as the thread's rows carry it (`YYYY-MM-DD HH:mm:ss`).
-function localNow() {
+/** The time the browser shows, as the thread's rows carry it (`YYYY-MM-DD HH:mm:ss`). */
+export function localNow() {
   const d = new Date()
   const p = (n) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
@@ -129,9 +129,8 @@ function runJob(key, bubbles, send) {
   })
 }
 
-// No answer at all (offline, a gateway timeout): the message may have gone out, so
-// the bubble waits for a read of the thread before it says anything.
-function lost(error) {
+/** No answer at all (offline, a gateway timeout): what was sent may be on the server, so nothing says it failed before a read. */
+export function lost(error) {
   const status = error?.status ?? error?.response?.status
   return !status || [502, 503, 504].includes(status)
 }

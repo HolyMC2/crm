@@ -11,6 +11,10 @@ const api = vi.hoisted(() => ({
   call: null,
   inbox: null,
   times: null,
+  commands: null,
+  sendDocument: null,
+  docSend: null,
+  prepare: null,
 }))
 
 vi.mock('frappe-ui', async () => {
@@ -49,7 +53,19 @@ vi.mock('frappe-ui', async () => {
     }),
     TextInput: passthrough('div'),
     Dialog: { render: () => null },
-    Button: passthrough('span'),
+    // a kit button the test can press («Reintentar» on a file that did not go up)
+    Button: defineComponent({
+      inheritAttrs: false,
+      props: { label: { type: String, default: '' } },
+      setup:
+        (props, { slots, attrs }) =>
+        () =>
+          h(
+            'button',
+            { onClick: attrs.onClick },
+            slots.default?.() ?? props.label,
+          ),
+    }),
     Tooltip: passthrough('span'),
     Dropdown: passthrough('span'),
     FileUploader: defineComponent({
@@ -130,15 +146,17 @@ vi.mock('@/composables/customerSignals', () => ({
 }))
 vi.mock('@/composables/composerCommands', async () => {
   const { reactive, ref } = await import('vue')
+  api.commands = { catalog: ref(null), enabled: ref(false) }
   return {
     renderTemplate: (t) => t,
+    sendDocument: (...args) => api.sendDocument(...args),
     useComposerCommands: () => ({
-      catalog: ref(null),
+      catalog: api.commands.catalog,
       catalogLoading: ref(false),
       loadCatalog: vi.fn(),
       docDialog: reactive({ open: false, doctype: '' }),
       saveDialog: reactive({ open: false, body: '' }),
-      enabled: ref(false),
+      enabled: api.commands.enabled,
       items: ref([]),
     }),
   }
@@ -162,14 +180,29 @@ vi.mock('@/composables/slashCommands', async () => {
   }
 })
 vi.mock('@/composables/salesDocs', () => ({ addItemsToQuotation: vi.fn() }))
+// the photo cut to 2000 px: counted, and a lighter file back
+vi.mock('@/components/ui/imageFiles', async (importOriginal) => {
+  const real = await importOriginal()
+  api.prepare = vi.fn(
+    async () => new File(['x'.repeat(10)], 'foto.jpg', { type: 'image/jpeg' }),
+  )
+  return { ...real, prepareImage: (...args) => api.prepare(...args) }
+})
 vi.mock('@/components/IconPicker.vue', () => ({
   default: { render: () => null },
 }))
 vi.mock('@/components/Composer/SlashCommandMenu.vue', () => ({
   default: { render: () => null },
 }))
+// the composer's way to send a document, as the dialog receives it
 vi.mock('@/components/Composer/SendDocumentDialog.vue', () => ({
-  default: { render: () => null },
+  default: {
+    props: ['send'],
+    setup(props) {
+      api.docSend = () => props.send
+      return () => null
+    },
+  },
 }))
 vi.mock('@/components/Composer/SaveTemplateDialog.vue', () => ({
   default: { render: () => null },
@@ -217,6 +250,51 @@ const row = (name, message, extra = {}) => ({
   creation: '2026-12-19 12:00:00',
   ...extra,
 })
+
+// The browser's uploads (upload_file goes by XMLHttpRequest for its progress):
+// each one waits until the test answers it.
+function fakeUploads() {
+  const sent = []
+  class FakeXHR {
+    constructor() {
+      this.upload = {}
+      this.headers = {}
+      sent.push(this)
+    }
+    open(method, url) {
+      this.url = url
+    }
+    setRequestHeader(key, value) {
+      this.headers[key] = value
+    }
+    send(body) {
+      this.body = body
+    }
+    abort() {
+      this.onabort?.()
+    }
+    progress(loaded, total) {
+      this.upload.onprogress?.({ lengthComputable: true, loaded, total })
+    }
+    answer(url) {
+      this.status = 200
+      this.responseText = JSON.stringify({ message: { file_url: url } })
+      this.onload()
+    }
+    refuse(message, status = 417) {
+      this.status = status
+      this.responseText = JSON.stringify({
+        _server_messages: JSON.stringify([JSON.stringify({ message })]),
+      })
+      this.onload()
+    }
+    fail() {
+      this.onerror()
+    }
+  }
+  vi.stubGlobal('XMLHttpRequest', FakeXHR)
+  return sent
+}
 
 beforeEach(() => {
   api.call = vi.fn()
@@ -514,6 +592,53 @@ describe('the thread', () => {
     expect(root.querySelector('[data-testid="send-failed"]')).toBeNull()
   })
 
+  it('a note on its way shows its clock and nothing to unpin; one not saved says why and offers «Retry» and «Edit»', async () => {
+    root = document.createElement('div')
+    document.body.append(root)
+    const asked = []
+    const note = (extra) => ({
+      name: 'tmp-nota-1',
+      title: 'Llamar después de las 5',
+      content: '<div>Llamar después de las 5</div>',
+      modified: '2026-12-19 17:00:00',
+      ...extra,
+    })
+    const pinned = ref([note({ _pending: true })])
+    app = createApp({
+      render: () =>
+        h(WhatsAppArea, {
+          messages: [],
+          pinnedNotes: pinned.value,
+          modelValue: { reload: vi.fn() },
+          onRetry: (n) => asked.push(['retry', n.name]),
+          onEdit: (n) => asked.push(['edit', n.name]),
+          onUnpinNote: (n) => asked.push(['unpin', n.name]),
+        }),
+    })
+    app.component('Badge', { render: () => null })
+    app.config.globalProperties.__ = globalThis.__
+    app.mount(root)
+    await flush()
+    const pins = () => root.querySelector('.wa-pins')
+    expect(pins().textContent).toContain('Llamar después de las 5')
+    expect(pins().querySelector('.lucide-clock')).not.toBeNull()
+    expect(pins().querySelector('button[title="Unpin"]')).toBeNull()
+    pinned.value = [
+      note({ _failed: true, _reason: 'No tienes permiso para crear notas.' }),
+    ]
+    await flush()
+    const failed = pins().querySelector('[data-testid="save-failed"]')
+    expect(failed.textContent).toContain('Not saved.')
+    expect(failed.textContent).toContain('No tienes permiso para crear notas.')
+    const [retry, edit] = failed.querySelectorAll('button')
+    retry.click()
+    edit.click()
+    expect(asked).toEqual([
+      ['retry', 'tmp-nota-1'],
+      ['edit', 'tmp-nota-1'],
+    ])
+  })
+
   it('a card the catalog no longer has offers only «Remove»', async () => {
     const key = newKey()
     queueSends(
@@ -639,22 +764,8 @@ describe('the composer', () => {
     })
     const urls = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:nota')
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-    let uploaded
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(
-        () =>
-          new Promise((resolve) => {
-            uploaded = () =>
-              resolve({
-                ok: true,
-                json: async () => ({
-                  message: { file_url: '/files/nota.m4a' },
-                }),
-              })
-          }),
-      ),
-    )
+    const xhrs = fakeUploads()
+    const uploaded = () => xhrs[0].answer('/files/nota.m4a')
     try {
       root = document.createElement('div')
       document.body.append(root)
@@ -711,6 +822,313 @@ describe('the composer', () => {
   })
 })
 
+describe('the composer’s files, notes and documents', () => {
+  let app
+  let root
+  let box
+  let changes
+  let xhrs
+  const reload = vi.fn()
+  async function mount(
+    doc = { name: `DEAL-F${++deals}`, mobile_no: '521555' },
+  ) {
+    xhrs = fakeUploads()
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:foto')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    changes = []
+    box = ref(null)
+    root = document.createElement('div')
+    document.body.append(root)
+    app = createApp({
+      render: () =>
+        h(WhatsAppBox, {
+          ref: box,
+          doctype: 'CRM Deal',
+          modelValue: doc,
+          whatsapp: reactive({ reload, attach: '', content_type: 'text' }),
+          reply: {},
+          onActivity: (change) => changes.push(change),
+        }),
+    })
+    app.config.globalProperties.__ = globalThis.__
+    app.mount(root)
+    await flush()
+    return conversationKey('CRM Deal', doc.name)
+  }
+  afterEach(() => {
+    app?.unmount()
+    root?.remove()
+    reload.mockClear()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    api.prepare.mockClear()
+    api.commands.enabled.value = false
+  })
+  const photo = () =>
+    new File(['p'.repeat(3000)], 'IMG_2041.jpg', { type: 'image/jpeg' })
+  async function camera(file = photo()) {
+    const input = root.querySelector('input[capture]')
+    Object.defineProperty(input, 'files', { value: [file], configurable: true })
+    input.dispatchEvent(new Event('change'))
+    await nextTick()
+  }
+  async function type(words, key = 'Enter') {
+    const area = root.querySelector('textarea')
+    area.value = words
+    area.dispatchEvent(new Event('input'))
+    await nextTick()
+    area.dispatchEvent(new KeyboardEvent('keydown', { key }))
+    await nextTick()
+    return area
+  }
+  const chip = () => root.querySelector('[data-testid="pending-attach"]')
+
+  it('a camera photo shows over the composer at the tap and goes up cut down, its progress a thin line', async () => {
+    await mount()
+    await camera()
+    // before anything went up: the photo itself and the line at its start
+    expect(chip().querySelector('img').getAttribute('src')).toBe('blob:foto')
+    expect(chip().querySelector('[role="progressbar"]')).not.toBeNull()
+    await flush()
+    expect(api.prepare).toHaveBeenCalledTimes(1)
+    const sent = xhrs[0].body.get('file')
+    expect(sent.name).toBe('foto.jpg')
+    expect(sent.size).toBe(10)
+    xhrs[0].progress(5, 10)
+    await nextTick()
+    expect(
+      chip()
+        .querySelector('[role="progressbar"]')
+        .getAttribute('aria-valuenow'),
+    ).toBe('50')
+    xhrs[0].answer('/files/foto.jpg')
+    await flush()
+    expect(chip().querySelector('[role="progressbar"]')).toBeNull()
+    expect(chip().querySelector('img')).not.toBeNull()
+  })
+
+  it('«Enviar» while the photo goes up puts it in the thread at once and sends it when the upload ends', async () => {
+    const key = await mount()
+    api.call = vi.fn(async () => 'WA-40')
+    await camera()
+    await type('Así llegó el equipo.')
+    const [bubble] = pendingSends(key)
+    expect(bubble).toMatchObject({
+      message: 'Así llegó el equipo.',
+      attach: 'blob:foto',
+      content_type: 'image',
+      _failed: false,
+    })
+    expect(chip()).toBeNull()
+    await flush()
+    expect(api.call).not.toHaveBeenCalled()
+    xhrs[0].answer('/files/foto.jpg')
+    await flush()
+    expect(api.call).toHaveBeenCalledWith(
+      SEND,
+      expect.objectContaining({
+        message: 'Así llegó el equipo.',
+        attach: '/files/foto.jpg',
+        content_type: 'image',
+      }),
+    )
+  })
+
+  it('a refused upload keeps the photo with why; «Retry» sends the same cut-down file again', async () => {
+    await mount()
+    await camera()
+    await flush()
+    xhrs[0].refuse('El archivo pesa demasiado.')
+    await flush()
+    expect(chip().textContent).toContain('Not uploaded.')
+    expect(chip().textContent).toContain('El archivo pesa demasiado.')
+    expect(chip().querySelector('img').getAttribute('src')).toBe('blob:foto')
+    const retry = [...chip().querySelectorAll('button')].find(
+      (b) => b.textContent.trim() === 'Retry',
+    )
+    retry.click()
+    await flush()
+    expect(xhrs).toHaveLength(2)
+    expect(xhrs[1].body.get('file').size).toBe(10)
+    expect(api.prepare).toHaveBeenCalledTimes(1)
+  })
+
+  it('a photo whose send waited on a refused upload stays in the thread with why', async () => {
+    const key = await mount()
+    await camera()
+    await type('¿Es esta?')
+    await flush()
+    xhrs[0].refuse('El archivo pesa demasiado.')
+    await flush()
+    const [bubble] = pendingSends(key)
+    expect(bubble).toMatchObject({
+      _failed: true,
+      _reason: 'El archivo pesa demasiado.',
+      attach: 'blob:foto',
+    })
+    expect(api.call).not.toHaveBeenCalled()
+  })
+
+  async function noteMode() {
+    ;[...root.querySelectorAll('button')]
+      .find((b) => b.textContent.includes('Private note'))
+      .click()
+    await nextTick()
+  }
+
+  it('a note is on the thread at the tap, the box is free, and the answer’s row takes its place', async () => {
+    await mount()
+    let answer
+    api.call = vi.fn(() => new Promise((resolve) => (answer = resolve)))
+    await noteMode()
+    const area = await type('Llamar después de las 5')
+    expect(area.value).toBe('')
+    expect(changes).toHaveLength(1)
+    expect(changes[0]).toMatchObject({
+      kind: 'note',
+      row: { title: 'Llamar después de las 5', _pending: true },
+    })
+    await flush()
+    expect(api.call).toHaveBeenCalledWith(
+      'frappe.client.insert',
+      expect.objectContaining({
+        doc: expect.objectContaining({
+          doctype: 'FCRM Note',
+          title: 'Llamar después de las 5',
+        }),
+      }),
+    )
+    answer({
+      name: 'NOTE-1',
+      title: 'Llamar después de las 5',
+      content: '<div>Llamar después de las 5</div>',
+      owner: 'ana@example.test',
+      modified: '2026-12-19 17:00:00',
+      creation: '2026-12-19 17:00:00',
+    })
+    await expect(changes[0].saving).resolves.toMatchObject({ name: 'NOTE-1' })
+    // the activities are not read again for it
+    expect(api.call).toHaveBeenCalledTimes(1)
+  })
+
+  it('a refused note says why and leaves the box alone; «Edit» puts its words back', async () => {
+    await mount()
+    api.call = vi.fn(async () => {
+      throw refusal('No tienes permiso para crear notas.', 403)
+    })
+    await noteMode()
+    const area = await type('Cliente pide factura')
+    await expect(changes[0].saving).rejects.toMatchObject({
+      reason: 'No tienes permiso para crear notas.',
+      lost: false,
+    })
+    expect(area.value).toBe('')
+    box.value.editNote({ ...changes[0].row, _failed: true })
+    await nextTick()
+    expect(root.querySelector('textarea').value).toBe('Cliente pide factura')
+  })
+
+  it('a note whose answer was lost is looked for on the record before it is called unsaved', async () => {
+    await mount()
+    api.call = vi.fn(async (method) => {
+      if (method === 'frappe.client.insert')
+        throw new TypeError('Failed to fetch')
+      return [
+        {
+          name: 'NOTE-9',
+          title: 'Pieza el lunes',
+          content: '<div>Pieza el lunes</div>',
+        },
+      ]
+    })
+    await noteMode()
+    await type('Pieza el lunes')
+    await expect(changes[0].saving).resolves.toMatchObject({ name: 'NOTE-9' })
+    expect(api.call).toHaveBeenCalledWith(
+      'frappe.client.get_list',
+      expect.objectContaining({
+        doctype: 'FCRM Note',
+        filters: expect.objectContaining({
+          content: '<div>Pieza el lunes</div>',
+        }),
+      }),
+    )
+  })
+
+  it('«Retry» on a comment that was not saved saves the same words again', async () => {
+    await mount()
+    api.call = vi.fn(async () => ({
+      name: 'COM-1',
+      content: '<p>Ya revisé la pantalla</p>',
+      owner: 'ana@example.test',
+      creation: '2026-12-19 17:00:00',
+    }))
+    box.value.retryNote({
+      name: 'tmp-comentario-1',
+      activity_type: 'comment',
+      content: '<p>Ya revisé la pantalla</p>',
+      _words: '<p>Ya revisé la pantalla</p>',
+      _failed: true,
+      _reason: 'Sin conexión',
+    })
+    expect(changes[0]).toMatchObject({
+      kind: 'comment',
+      row: { name: 'tmp-comentario-1', _pending: true, _failed: false },
+    })
+    await expect(changes[0].saving).resolves.toMatchObject({
+      name: 'COM-1',
+      activity_type: 'comment',
+    })
+    expect(api.call).toHaveBeenCalledWith('crm.api.comment.add_comment', {
+      reference_doctype: 'CRM Deal',
+      reference_name: expect.any(String),
+      content: '<p>Ya revisé la pantalla</p>',
+    })
+  })
+
+  it('«Enviar documento» on WhatsApp is a bubble at the tap; a refusal takes it away and gives the dialog why', async () => {
+    api.commands.enabled.value = true
+    const key = await mount()
+    const payload = {
+      referenceDoctype: 'CRM Deal',
+      referenceName: key.split('\u0000')[1],
+      doctype: 'Quotation',
+      docname: 'QTN-1',
+      channel: 'whatsapp',
+      to: '521555',
+      caption: 'Te comparto tu cotización',
+    }
+    let answer
+    api.sendDocument = vi.fn(
+      () => new Promise((resolve, reject) => (answer = { resolve, reject })),
+    )
+    const refused = api.docSend()(payload)
+    expect(pendingSends(key)).toHaveLength(1)
+    expect(pendingSends(key)[0]).toMatchObject({
+      content_type: 'document',
+      message: 'Te comparto tu cotización',
+    })
+    await flush()
+    answer.reject(refusal('La ventana de 24 h está cerrada.'))
+    await expect(refused).rejects.toMatchObject({
+      messages: ['La ventana de 24 h está cerrada.'],
+    })
+    await flush()
+    expect(pendingSends(key)).toEqual([])
+    const sent = api.docSend()(payload)
+    await flush()
+    answer.resolve({ sent: ['WA-DOC'], channel: 'whatsapp' })
+    await expect(sent).resolves.toMatchObject({ inThread: true })
+    await flush()
+    threadSeen(
+      key,
+      [row('WA-DOC', 'Hola', { content_type: 'document' })],
+      Date.now(),
+    )
+    expect(pendingSends(key)).toEqual([])
+  })
+})
+
 describe('a voice note right after another', () => {
   it('the mic tapped again while the last one is stopping records anew, and each note keeps its own sound', async () => {
     const recorders = []
@@ -747,10 +1165,7 @@ describe('a voice note right after another', () => {
       return `blob:${blobs.length}`
     })
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => new Promise(() => {})),
-    )
+    fakeUploads() // never answered: the uploads stay on their way
     const root = document.createElement('div')
     document.body.append(root)
     const app = createApp({
@@ -832,13 +1247,9 @@ describe('a voice note right after another', () => {
     })
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:nota')
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => ({
-        ok: true,
-        json: async () => ({ message: { file_url: '/files/nota.m4a' } }),
-      })),
-    )
+    const xhrs = fakeUploads()
+    const answerUploads = () =>
+      xhrs.filter((x) => !x.status).forEach((x) => x.answer('/files/nota.m4a'))
     api.call = vi.fn(async (_, args) => `WA-${args.content_type}`)
     const root = document.createElement('div')
     document.body.append(root)
@@ -868,6 +1279,8 @@ describe('a voice note right after another', () => {
       ;[...root.querySelectorAll('button')]
         .find((b) => b.textContent.trim() === 'Enviar')
         .click()
+      await flush()
+      answerUploads()
       await flush()
       const box = root.querySelector('textarea')
       box.value = 'Te la aparto'

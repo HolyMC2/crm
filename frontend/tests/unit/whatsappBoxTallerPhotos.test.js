@@ -321,16 +321,35 @@ describe('WhatsApp composer: a dropped file', () => {
   const MB = 1024 * 1024
   const zone = () => root.querySelector('[data-testid="composer-drop"]')
   const chip = () => root.querySelector('[data-testid="pending-attach"]')
-  let fetchSpy, toast
+  let uploads, toast
   beforeEach(async () => {
     ;({ toast } = await import('frappe-ui'))
     toast.error.mockReset()
     toast.success.mockReset()
-    fetchSpy = vi.fn(async () => ({
-      ok: true,
-      json: async () => ({ message: { file_url: '/files/cotizacion.pdf' } }),
-    }))
-    vi.stubGlobal('fetch', fetchSpy)
+    // upload_file goes by XMLHttpRequest (for its progress), answered at once
+    uploads = []
+    vi.stubGlobal(
+      'XMLHttpRequest',
+      class {
+        constructor() {
+          this.upload = {}
+        }
+        open(method, url) {
+          this.url = url
+        }
+        setRequestHeader() {}
+        abort() {}
+        send(body) {
+          this.body = body
+          uploads.push(this)
+          this.status = 200
+          this.responseText = JSON.stringify({
+            message: { file_url: '/files/cotizacion.pdf' },
+          })
+          setTimeout(() => this.onload(), 0)
+        }
+      },
+    )
   })
   afterEach(() => vi.unstubAllGlobals())
   function drop(files) {
@@ -349,12 +368,15 @@ describe('WhatsApp composer: a dropped file', () => {
   it('waits over the composer as the reply’s file, filed on the record', async () => {
     await mount()
     expect(drop([pdf()]).defaultPrevented).toBe(true)
+    // over the composer at the drop, before the upload answers
+    await nextTick()
+    expect(chip().textContent).toContain('Archivo adjunto')
+    expect(chip().querySelector('[role="progressbar"]')).not.toBeNull()
     await settle()
-    expect(fetchSpy).toHaveBeenCalledOnce()
-    const [url, init] = fetchSpy.mock.calls[0]
-    expect(url).toBe('/api/method/upload_file')
-    expect(init.body.get('doctype')).toBe('CRM Deal')
-    expect(init.body.get('docname')).toBe('DEAL-1')
+    expect(uploads).toHaveLength(1)
+    expect(uploads[0].url).toBe('/api/method/upload_file')
+    expect(uploads[0].body.get('doctype')).toBe('CRM Deal')
+    expect(uploads[0].body.get('docname')).toBe('DEAL-1')
     expect(chip().textContent).toContain('Archivo adjunto')
     expect(toast.success).not.toHaveBeenCalled()
   })
@@ -363,22 +385,38 @@ describe('WhatsApp composer: a dropped file', () => {
     await mount()
     drop([pdf(), pdf()])
     await settle()
-    expect(fetchSpy).toHaveBeenCalledOnce()
+    expect(uploads).toHaveLength(1)
     expect(toast.success).toHaveBeenCalledWith(
       'Va el primer archivo; manda los demás en otro mensaje.',
     )
   })
 
-  it('refuses a photo past WhatsApp’s limit before uploading it', async () => {
+  it('refuses a file past WhatsApp’s limit before uploading it', async () => {
     await mount()
+    drop([
+      new File([new Uint8Array(17 * MB)], 'video.mp4', { type: 'video/mp4' }),
+    ])
+    await settle()
+    expect(uploads).toHaveLength(0)
+    expect(toast.error).toHaveBeenCalledWith(
+      'WhatsApp acepta videos de hasta 16 MB; este pesa 17.0 MB.',
+    )
+    expect(chip()).toBeNull()
+  })
+
+  it('a photo still past the limit once cut down says why on its chip and never goes up', async () => {
+    await mount()
+    // this browser cannot read it, so it cannot be made lighter
     drop([
       new File([new Uint8Array(6 * MB)], 'foto.png', { type: 'image/png' }),
     ])
     await settle()
-    expect(fetchSpy).not.toHaveBeenCalled()
-    expect(toast.error).toHaveBeenCalledWith(
+    expect(uploads).toHaveLength(0)
+    expect(chip().textContent).toContain(
       'WhatsApp acepta fotos de hasta 5 MB; este pesa 6.0 MB.',
     )
-    expect(chip()).toBeNull()
+    expect(
+      [...chip().querySelectorAll('button')].map((b) => b.textContent.trim()),
+    ).not.toContain('Retry')
   })
 })

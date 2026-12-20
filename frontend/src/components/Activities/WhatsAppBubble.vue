@@ -6,7 +6,10 @@
   <!-- internal comment, inline in the thread -->
   <div
     v-if="message._kind === 'comment'"
-    class="my-3 flex justify-center px-3 sm:px-10"
+    class="activity my-3 flex justify-center px-3 sm:px-10"
+    :data-estado="
+      message._failed ? 'fallo' : message._pending ? 'guardando' : undefined
+    "
   >
     <div
       class="max-w-[88%] rounded-6 border border-blue-200 bg-surface-blue-1 px-3 py-2 dark:border-blue-900/40"
@@ -20,7 +23,13 @@
         <span class="text-sm font-medium text-ink-gray-8">
           {{ message.owner_name || message.owner }}
         </span>
-        <Tooltip :text="fullTime">
+        <!-- the composer is saving it: the clock until the server has it -->
+        <LucideClock
+          v-if="message._pending"
+          class="size-3 text-ink-gray-4"
+          :aria-label="__('Guardando…')"
+        />
+        <Tooltip v-else-if="!message._failed" :text="fullTime">
           <span class="text-2xs text-ink-gray-4">{{ shortTime }}</span>
         </Tooltip>
       </div>
@@ -28,6 +37,37 @@
         class="prose-f text-sm text-ink-gray-7"
         v-html="sanitizeHTML(message.content)"
       />
+      <!-- a comment that was not saved: why, and the way on -->
+      <div
+        v-if="message._failed"
+        class="mt-1 flex flex-wrap items-center gap-x-2 border-t border-outline-gray-1 pt-1 text-xs text-ink-gray-7"
+        data-testid="save-failed"
+      >
+        <span class="min-w-0 flex-1 basis-48">
+          <span class="font-semibold text-ink-red-7">{{
+            __('Not saved.')
+          }}</span>
+          {{ message._reason }}
+        </span>
+        <span class="-mr-1.5 ml-auto flex">
+          <Button
+            variant="ghost"
+            size="sm"
+            @mousedown.prevent
+            @click="emit('retry')"
+          >
+            {{ __('Retry') }}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            @mousedown.prevent
+            @click="emit('edit')"
+          >
+            {{ __('Edit') }}
+          </Button>
+        </span>
+      </div>
     </div>
   </div>
 

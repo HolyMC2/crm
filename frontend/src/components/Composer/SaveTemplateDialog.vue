@@ -105,12 +105,20 @@
       </div>
     </template>
     <template #actions>
+      <!-- the save came back refused: why, over the button that tries again -->
+      <p
+        v-if="refusal"
+        class="mb-3 text-sm text-ink-red-6"
+        role="alert"
+        data-testid="template-refused"
+      >
+        {{ refusal }}
+      </p>
       <div class="flex justify-end gap-2">
         <Button :label="__('Cancelar')" @click="show = false" />
         <Button
           variant="solid"
           :label="__('Guardar')"
-          :loading="saving"
           :disabled="!title.trim() || !text.trim()"
           @click="submit"
         />
@@ -120,10 +128,11 @@
 </template>
 
 <script setup>
-import { ref, watch, nextTick } from 'vue'
+import { ref, watch, nextTick, onBeforeUnmount } from 'vue'
 import { Dialog, Button, toast } from 'frappe-ui'
 import { slugify } from '@/composables/slashCommands'
 import { saveTemplate } from '@/composables/composerCommands'
+import { errorText } from '@/utils/errorText'
 
 const VARIABLES = [
   'cliente',
@@ -141,7 +150,9 @@ const VARIABLES = [
 const props = defineProps({
   body: { type: String, default: '' },
 })
-const emit = defineEmits(['saved'])
+// saving(row): the template as the «/» menu lists it, at the tap; saved(row, that
+// row) once the server has it; refused(that row) when it said no.
+const emit = defineEmits(['saving', 'saved', 'refused'])
 const show = defineModel({ type: Boolean, default: false })
 
 const inputClass =
@@ -168,7 +179,7 @@ const shortcutEdited = ref(false)
 const channel = ref('Any')
 const documentType = ref('')
 const text = ref('')
-const saving = ref(false)
+const refusal = ref('')
 const titleInput = ref(null)
 const bodyInput = ref(null)
 
@@ -176,10 +187,20 @@ watch(title, (t) => {
   if (!shortcutEdited.value) shortcut.value = slugify(t)
 })
 
+// A refused save opens the dialog again as it was, with why.
+let reopening = false
+let gone = false
+onBeforeUnmount(() => (gone = true))
+
 watch(
   show,
   (open) => {
     if (!open) return
+    if (reopening) {
+      reopening = false
+      return
+    }
+    refusal.value = ''
     title.value = ''
     shortcut.value = ''
     shortcutEdited.value = false
@@ -204,24 +225,41 @@ function insertVariable(v) {
   })
 }
 
+// The dialog closes at the tap and the template is in the «/» menu at once; the
+// save goes on behind it.
 async function submit() {
-  if (!title.value.trim() || !text.value.trim() || saving.value) return
-  saving.value = true
+  if (!title.value.trim() || !text.value.trim()) return
+  const row = {
+    title: title.value.trim(),
+    body: text.value,
+    channel: channel.value,
+    shortcut: slugify(shortcut.value) || undefined,
+    document_type: documentType.value || undefined,
+  }
+  const local = {
+    id: `tmp-plantilla-${Date.now().toString(36)}`,
+    kind: 'reply',
+    title: row.title,
+    shortcut: row.shortcut || '',
+    channel: row.channel,
+    document_type: row.document_type || '',
+    body: row.body,
+  }
+  refusal.value = ''
+  emit('saving', local)
+  show.value = false
   try {
-    const row = await saveTemplate({
-      title: title.value.trim(),
-      body: text.value,
-      channel: channel.value,
-      shortcut: slugify(shortcut.value) || undefined,
-      document_type: documentType.value || undefined,
-    })
+    const saved = await saveTemplate(row)
     toast.success(__('Plantilla guardada'))
-    emit('saved', row)
-    show.value = false
+    emit('saved', saved, local)
   } catch (e) {
-    toast.error(e?.messages?.[0] || __('No se pudo guardar la plantilla'))
-  } finally {
-    saving.value = false
+    emit('refused', local)
+    const reason = errorText(e, __('No se pudo guardar la plantilla'))
+    // gone with its conversation, or opened again for another one meanwhile
+    if (gone || show.value) return toast.error(reason)
+    refusal.value = reason
+    reopening = true
+    show.value = true
   }
 }
 </script>

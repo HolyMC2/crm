@@ -46,8 +46,9 @@
         >
           <LucideBookmark class="mt-0.5 size-4 shrink-0 text-ink-amber-9" />
           <div
-            class="min-w-0 flex-1 cursor-pointer"
-            @click="emit('openNote', note)"
+            class="min-w-0 flex-1"
+            :class="!unsaved(note) && 'cursor-pointer'"
+            @click="!unsaved(note) && emit('openNote', note)"
           >
             <!-- One title row (date at its end) and one line of content keep
                  three pins to about a quarter of the thread on desktop. -->
@@ -57,8 +58,14 @@
               >
                 {{ note.title }}
               </div>
+              <!-- a note the composer is saving: the clock until the server has it -->
+              <span
+                v-if="note._pending"
+                class="lucide-clock size-3 shrink-0 self-center text-ink-gray-5"
+                :aria-label="__('Guardando…')"
+              />
               <div
-                v-if="note.modified || note.creation"
+                v-else-if="!note._failed && (note.modified || note.creation)"
                 class="shrink-0 text-2xs text-ink-gray-5 max-sm:hidden"
                 :title="formatTimestampFull(note.modified || note.creation)"
               >
@@ -70,8 +77,38 @@
               class="prose-f line-clamp-1 text-xs text-ink-gray-6 max-sm:hidden"
               v-html="sanitizeHTML(note.content)"
             />
+            <!-- a note that was not saved: why, and the way on -->
+            <div
+              v-if="note._failed"
+              class="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-ink-gray-7"
+              data-testid="save-failed"
+            >
+              <span class="min-w-0 flex-1 basis-48">
+                <span class="font-semibold text-ink-red-7">{{
+                  __('Not saved.')
+                }}</span>
+                {{ note._reason }}
+              </span>
+              <span class="-mr-1.5 ml-auto flex">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  @click.stop="emit('retry', note)"
+                >
+                  {{ __('Retry') }}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  @click.stop="emit('edit', note)"
+                >
+                  {{ __('Edit') }}
+                </Button>
+              </span>
+            </div>
           </div>
           <button
+            v-if="!unsaved(note)"
             type="button"
             class="shrink-0 text-ink-gray-4 hover:text-ink-gray-7"
             :title="__('Unpin')"
@@ -113,6 +150,7 @@
 
 <script setup>
 import WhatsAppBubble from '@/components/Activities/WhatsAppBubble.vue'
+import { Button } from '@/components/ui'
 import { formatDateTime, formatTimestampFull, sanitizeHTML } from '@/utils'
 import { useTelemetry } from '@framework/ui'
 import { call, createResource, toast } from 'frappe-ui'
@@ -149,6 +187,9 @@ const emit = defineEmits([
 ])
 
 const list = defineModel({ type: Object })
+
+// a note the composer is saving or could not save: no note page to open, nothing to unpin
+const unsaved = (note) => !!(note._pending || note._failed)
 
 const headerInitials = computed(() => {
   const n = (props.contact?.name || props.contact?.phone || '?').trim()

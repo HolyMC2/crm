@@ -251,6 +251,15 @@
       </div>
     </template>
     <template #actions>
+      <!-- the send came back refused: why, over the button that tries again -->
+      <p
+        v-if="refusal"
+        class="mb-3 text-sm text-ink-red-6"
+        role="alert"
+        data-testid="document-refused"
+      >
+        {{ refusal }}
+      </p>
       <div class="flex items-center justify-end gap-2">
         <span class="mr-auto hidden text-xs text-ink-gray-4 sm:inline">{{
           __('Ctrl/⌘+Enter para enviar')
@@ -259,7 +268,6 @@
         <Button
           variant="solid"
           :label="__('Enviar')"
-          :loading="sending"
           :disabled="!canSend"
           @click="submit"
         />
@@ -269,10 +277,12 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { Dialog, Button, toast } from 'frappe-ui'
 import MemoryInput from '@/components/Composer/MemoryInput.vue'
 import { remember } from '@/composables/fieldMemory'
+import { lost as answerLost } from '@/composables/threadSends'
+import { errorText } from '@/utils/errorText'
 import {
   fetchCatalog,
   previewDocument,
@@ -286,6 +296,9 @@ const props = defineProps({
   doctype: { type: String, default: '' },
   channel: { type: String, default: 'whatsapp' },
   catalog: { type: Object, default: null },
+  // The composer's way to send (WhatsAppBox: a bubble in the thread at the tap); its
+  // answer carries `inThread` when the thread already shows the document.
+  send: { type: Function, default: null },
 })
 const emit = defineEmits(['sent'])
 const show = defineModel({ type: Boolean, default: false })
@@ -304,7 +317,7 @@ const caption = ref('')
 const captionDirty = ref(false)
 const preview = ref(null)
 const previewLoading = ref(false)
-const sending = ref(false)
+const refusal = ref('')
 
 const docCommands = computed(() =>
   (cat.value?.commands || []).filter((c) => c.kind === 'document'),
@@ -357,8 +370,7 @@ const canSend = computed(
     !!ch.value &&
     channelObj.value?.available !== false &&
     !windowClosed.value &&
-    (!needsRecipient.value || !!to.value.trim()) &&
-    !sending.value,
+    (!needsRecipient.value || !!to.value.trim()),
 )
 
 function firstAvailableDoctype() {
@@ -447,14 +459,32 @@ async function init() {
   loadPreview()
 }
 
-watch(show, (open) => open && init(), { immediate: true })
+// A refused send opens the dialog again as it was, with why.
+let reopening = false
+let gone = false
+onBeforeUnmount(() => (gone = true))
+
+watch(
+  show,
+  (open) => {
+    if (!open) return
+    if (reopening) {
+      reopening = false
+      return
+    }
+    refusal.value = ''
+    init()
+  },
+  { immediate: true },
+)
 watch([docname, ch], () => {
   if (show.value) loadPreview()
 })
 
+// The dialog closes at the tap; the composer shows the document going (or the
+// success toast says it went), and a refusal opens the dialog again with why.
 async function submit() {
   if (!canSend.value) return
-  sending.value = true
   const payload = {
     referenceDoctype: props.referenceDoctype,
     referenceName: props.referenceName,
@@ -465,41 +495,50 @@ async function submit() {
     caption: caption.value,
     subject: ch.value === 'email' ? subject.value.trim() : '',
   }
+  const memory = [
+    {
+      scope: `${payload.channel}.to`,
+      value: payload.to,
+      context: props.referenceName,
+    },
+    ...(payload.channel === 'email'
+      ? [
+          {
+            scope: 'email.subject',
+            value: payload.subject,
+            context: props.referenceName,
+          },
+        ]
+      : []),
+    // Only a caption the operator wrote is worth remembering.
+    ...(captionDirty.value
+      ? [
+          {
+            scope: `caption.${payload.doctype}`,
+            value: payload.caption,
+            context: props.referenceName,
+          },
+        ]
+      : []),
+  ]
+  refusal.value = ''
+  show.value = false
   try {
-    const res = await sendDocument(payload)
-    toast.success(__('Documento enviado'))
-    remember([
-      {
-        scope: `${payload.channel}.to`,
-        value: payload.to,
-        context: props.referenceName,
-      },
-      ...(payload.channel === 'email'
-        ? [
-            {
-              scope: 'email.subject',
-              value: payload.subject,
-              context: props.referenceName,
-            },
-          ]
-        : []),
-      // Only a caption the operator wrote is worth remembering.
-      ...(captionDirty.value
-        ? [
-            {
-              scope: `caption.${payload.doctype}`,
-              value: payload.caption,
-              context: props.referenceName,
-            },
-          ]
-        : []),
-    ])
+    const res = await (props.send ? props.send(payload) : sendDocument(payload))
+    if (!res?.inThread) toast.success(__('Documento enviado'))
+    remember(memory)
     emit('sent', { ...(res || {}), channel: payload.channel })
-    show.value = false
   } catch (e) {
-    toast.error(e?.messages?.[0] || __('No se pudo enviar el documento'))
-  } finally {
-    sending.value = false
+    // no answer: it may have gone out, so it is never offered again as unsent
+    const reason = answerLost(e)
+      ? __(
+          'Sin respuesta del servidor: revisa la conversación antes de enviarlo otra vez.',
+        )
+      : errorText(e, __('No se pudo enviar el documento'))
+    if (gone || show.value) return toast.error(reason)
+    refusal.value = reason
+    reopening = true
+    show.value = true
   }
 }
 </script>

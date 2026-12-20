@@ -62825,3 +62825,11 @@ msgstr "Un conteo se quedó sin respuesta. Revisa la recepción antes de confirm
 msgctxt "Recepción"
 msgid "{0} is not on this receipt: that count did not go in."
 msgstr "{0} no está en esta recepción: ese conteo no entró."
+#: frontend/src/components/Activities/WhatsAppBox.vue
+msgid "Not uploaded."
+msgstr "No se subió."
+
+#: frontend/src/components/Activities/WhatsAppArea.vue
+#: frontend/src/components/Activities/WhatsAppBubble.vue
+msgid "Not saved."
+msgstr "No se guardó."

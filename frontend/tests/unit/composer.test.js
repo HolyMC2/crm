@@ -34,6 +34,8 @@ import {
   triajeLine,
 } from '@/components/correo/correo'
 import EmailContent from '@/components/Activities/EmailContent.vue'
+import SaveTemplateDialog from '@/components/Composer/SaveTemplateDialog.vue'
+import SendDocumentDialog from '@/components/Composer/SendDocumentDialog.vue'
 import { gemoji } from 'gemoji'
 import { isEmoji } from '@/utils/emoji'
 import { useStubs } from './helpers/mockSwitch.js'
@@ -133,10 +135,30 @@ vi.mock('frappe-ui', async (importOriginal) =>
           })),
       }),
       chatReadingSettings: () => ({ call: (...args) => state3.call(...args) }),
+      composerDialogs: () => {
+        state4.toast = { success: vi.fn(), error: vi.fn() }
+        return {
+          call: (...args) => state4.call(...args),
+          toast: state4.toast,
+          Dialog: {
+            props: ['modelValue', 'title'],
+            template:
+              '<div v-if="modelValue" role="dialog"><slot /><slot name="actions" /></div>',
+          },
+          Button: {
+            props: ['label', 'disabled'],
+            emits: ['click'],
+            template:
+              '<button :disabled="disabled" @click="$emit(\'click\')">{{ label }}</button>',
+          },
+        }
+      },
     },
     importOriginal,
   ),
 )
+
+const state4 = vi.hoisted(() => ({ call: null, toast: null }))
 
 // Plain holder, set before each mount: the component reads it at setup.
 const h2 = vi.hoisted(() => ({ manual: { value: false } }))
@@ -270,6 +292,217 @@ describe('composerAttach', () => {
 
 // A composer mounts its editor core the first time it opens, keeps it afterwards,
 // and tells its caller when the TipTap instance is there.
+// «Guardar como plantilla» and «Enviar documento» close at the tap; the composer
+// shows what is going, and a refusal opens the dialog again as it was, with why.
+describe('composerDialogs', () => {
+  beforeAll(() => useStubs('composerDialogs'))
+  let app
+  let el
+  afterEach(() => {
+    app?.unmount()
+    el?.remove()
+    state4.toast.success.mockClear()
+    state4.toast.error.mockClear()
+  })
+  const refused = (message, status = 417) =>
+    Object.assign(new Error(message), { messages: [message], status })
+  const settle = async () => {
+    for (let i = 0; i < 4; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await nextTick()
+    }
+  }
+  function mount(component, props = {}) {
+    const open = ref(true)
+    const events = []
+    el = document.createElement('div')
+    document.body.append(el)
+    app = createApp({
+      render: () =>
+        h(component, {
+          modelValue: open.value,
+          'onUpdate:modelValue': (v) => (open.value = v),
+          onSaving: (row) => events.push(['saving', row]),
+          onSaved: (row, local) => events.push(['saved', row, local]),
+          onRefused: (local) => events.push(['refused', local]),
+          onSent: (res) => events.push(['sent', res]),
+          ...props,
+        }),
+    })
+    app.config.globalProperties.__ = globalThis.__
+    app.mount(el)
+    return { open, events }
+  }
+  const button = (label) =>
+    [...el.querySelectorAll('button')].find(
+      (b) => b.textContent.trim() === label,
+    )
+  async function fill(selector, value) {
+    const field = el.querySelector(selector)
+    field.value = value
+    field.dispatchEvent(new Event('input'))
+    await nextTick()
+  }
+
+  it('«Guardar como plantilla» closes at the tap with the template listed, and the saved row takes its place', async () => {
+    let answer
+    state4.call = vi.fn(() => new Promise((resolve) => (answer = resolve)))
+    const { open, events } = mount(SaveTemplateDialog, { body: '' })
+    await nextTick()
+    await fill('input[type="text"]', 'Horario')
+    await fill('textarea', 'Abrimos de 10 a 8.')
+    button('Guardar').click()
+    await nextTick()
+    expect(open.value).toBe(false)
+    expect(events[0]).toEqual([
+      'saving',
+      expect.objectContaining({ title: 'Horario', body: 'Abrimos de 10 a 8.' }),
+    ])
+    const saved = { id: 'CR-1', kind: 'reply', title: 'Horario' }
+    answer(saved)
+    await settle()
+    expect(events[1]).toEqual(['saved', saved, events[0][1]])
+  })
+
+  it('a refused template opens the dialog again as it was, with why', async () => {
+    state4.call = vi.fn(async () => {
+      throw refused('Ya existe una plantilla con el atajo /horario.')
+    })
+    const { open, events } = mount(SaveTemplateDialog, { body: '' })
+    await nextTick()
+    await fill('input[type="text"]', 'Horario')
+    await fill('textarea', 'Abrimos de 10 a 8.')
+    button('Guardar').click()
+    await settle()
+    expect(open.value).toBe(true)
+    expect(events.map((e) => e[0])).toEqual(['saving', 'refused'])
+    expect(
+      el.querySelector('[data-testid="template-refused"]').textContent,
+    ).toContain('Ya existe una plantilla con el atajo /horario.')
+    expect(el.querySelector('input[type="text"]').value).toBe('Horario')
+    expect(state4.toast.success).not.toHaveBeenCalled()
+  })
+
+  const CATALOG = {
+    commands: [
+      {
+        kind: 'document',
+        doctype: 'Quotation',
+        label: 'Cotización',
+        available: true,
+      },
+    ],
+    documents: {
+      Quotation: [{ name: 'QTN-1', title: 'QTN-1', date: '2026-12-01' }],
+    },
+    channels: [
+      {
+        value: 'whatsapp',
+        label: 'WhatsApp',
+        available: true,
+        recipients: ['521555'],
+        window_open: true,
+      },
+      {
+        value: 'email',
+        label: 'Correo',
+        available: true,
+        recipients: ['ana@example.test'],
+      },
+    ],
+  }
+  const documentProps = (extra = {}) => ({
+    referenceDoctype: 'CRM Deal',
+    referenceName: 'DEAL-1',
+    doctype: 'Quotation',
+    channel: 'whatsapp',
+    catalog: CATALOG,
+    ...extra,
+  })
+
+  it('«Enviar documento» closes at the tap and hands the send to the composer, which shows it in the thread', async () => {
+    state4.call = vi.fn(async () => null)
+    let answer
+    const send = vi.fn(() => new Promise((resolve) => (answer = resolve)))
+    const { open, events } = mount(SendDocumentDialog, documentProps({ send }))
+    await settle()
+    button('Enviar').click()
+    await nextTick()
+    expect(open.value).toBe(false)
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        docname: 'QTN-1',
+        channel: 'whatsapp',
+        to: '521555',
+      }),
+    )
+    answer({ sent: ['WA-DOC'], channel: 'whatsapp', inThread: true })
+    await settle()
+    // the bubble in the thread says it: no toast on top
+    expect(state4.toast.success).not.toHaveBeenCalled()
+    expect(events.at(-1)[0]).toBe('sent')
+  })
+
+  it('a refused document opens the dialog again as it was, with why', async () => {
+    state4.call = vi.fn(async () => null)
+    const send = vi.fn(async () => {
+      throw refused('La ventana de 24 h de WhatsApp está cerrada.')
+    })
+    const { open } = mount(SendDocumentDialog, documentProps({ send }))
+    await settle()
+    el.querySelector('textarea').value = 'Hola, va tu cotización'
+    el.querySelector('textarea').dispatchEvent(new Event('input'))
+    await nextTick()
+    button('Enviar').click()
+    await settle()
+    expect(open.value).toBe(true)
+    expect(
+      el.querySelector('[data-testid="document-refused"]').textContent,
+    ).toContain('La ventana de 24 h de WhatsApp está cerrada.')
+    expect(el.querySelector('textarea').value).toBe('Hola, va tu cotización')
+  })
+
+  it('a document whose answer was lost never reads as unsent', async () => {
+    state4.call = vi.fn(async () => null)
+    const send = vi.fn(async () => {
+      throw new TypeError('Failed to fetch')
+    })
+    mount(SendDocumentDialog, documentProps({ send }))
+    await settle()
+    button('Enviar').click()
+    await settle()
+    expect(
+      el.querySelector('[data-testid="document-refused"]').textContent,
+    ).toContain('revisa la conversación')
+  })
+
+  it('a composer without a thread of its own sends as it is and says so when it went', async () => {
+    state4.call = vi.fn(async (method) =>
+      method === 'doco_marketing.api.composer.send_document'
+        ? { sent: ['COM-1'], channel: 'email' }
+        : null,
+    )
+    const { open, events } = mount(
+      SendDocumentDialog,
+      documentProps({ channel: 'email' }),
+    )
+    await settle()
+    button('Enviar').click()
+    await nextTick()
+    expect(open.value).toBe(false)
+    await settle()
+    expect(state4.call).toHaveBeenCalledWith(
+      'doco_marketing.api.composer.send_document',
+      expect.objectContaining({ channel: 'email', to: 'ana@example.test' }),
+    )
+    expect(state4.toast.success).toHaveBeenCalled()
+    expect(events.at(-1)).toEqual([
+      'sent',
+      expect.objectContaining({ channel: 'email' }),
+    ])
+  })
+})
+
 describe('composerLazyEditor', () => {
   beforeAll(() => useStubs('composerLazyEditor'))
 

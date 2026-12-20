@@ -22,10 +22,9 @@ export function attachKind(file) {
   return 'document'
 }
 
-/** Why this file can't go in a reply, or '' when it can. */
-export function attachProblem(file) {
+/** Why this file can't go in a reply as `kind` (by its type when not said), or '' when it can. */
+export function attachProblem(file, kind = attachKind(file)) {
   if (!file || !(file.size > 0)) return __('El archivo está vacío.')
-  const kind = attachKind(file)
   if (file.size > ATTACH_LIMITS[kind])
     return __('WhatsApp acepta {0} de hasta {1} MB; este pesa {2} MB.', [
       attachKindLabel(kind, true),

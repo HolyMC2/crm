@@ -97,30 +97,55 @@
     </button>
   </div>
 
-  <!-- pending attach (catálogo photo etc.) — sent together with the edited text -->
+  <!-- pending attach (a picked file, a catálogo photo) — sent together with the edited text;
+       a picked photo shows at once and uploads behind, a thin line its progress -->
   <div
-    v-if="mode === 'reply' && (whatsapp.attach || attaching)"
+    v-if="mode === 'reply' && (picked || whatsapp.attach)"
     class="flex items-center px-3 pt-2 sm:px-10"
   >
     <span
-      v-if="attaching"
-      role="status"
-      class="inline-flex items-center gap-1.5 rounded-full bg-surface-gray-2 px-2.5 py-1 text-xs text-ink-gray-7"
-    >
-      📎 {{ __('Subiendo archivo…') }}
-    </span>
-    <span
-      v-else
-      class="inline-flex items-center gap-1.5 rounded-full bg-surface-gray-2 px-2.5 py-1 text-xs text-ink-gray-7"
+      class="relative inline-flex max-w-full items-center gap-2 overflow-hidden bg-surface-gray-2 py-1 pr-2.5 text-xs text-ink-gray-7"
+      :class="
+        picked?.thumb
+          ? 'rounded-5 pl-1'
+          : picked?.error
+            ? 'rounded-5 pl-2.5'
+            : 'rounded-full pl-2.5'
+      "
       data-testid="pending-attach"
     >
-      📎
-      {{
-        __('{0} — se envía con tu mensaje', [
-          attachKindLabel(whatsapp.content_type || 'image') ||
-            attachKindLabel('document'),
-        ])
-      }}
+      <img
+        v-if="picked?.thumb"
+        :src="picked.thumb"
+        alt=""
+        class="size-10 flex-none rounded-4 bg-surface-gray-4 object-cover"
+        decoding="async"
+        @error="picked.thumb = ''"
+      />
+      <template v-else>📎</template>
+      <span v-if="picked?.error" class="min-w-0">
+        <span class="font-semibold text-ink-red-6">{{
+          __('Not uploaded.')
+        }}</span>
+        {{ picked.error }}
+      </span>
+      <template v-else>
+        {{
+          __('{0} — se envía con tu mensaje', [
+            attachKindLabel(picked?.kind || whatsapp.content_type || 'image') ||
+              attachKindLabel('document'),
+          ])
+        }}
+      </template>
+      <Button
+        v-if="picked?.error && !picked.final"
+        variant="ghost"
+        size="sm"
+        @mousedown.prevent
+        @click="retryPicked"
+      >
+        {{ __('Retry') }}
+      </Button>
       <button
         type="button"
         class="press text-[13px] leading-none"
@@ -129,6 +154,22 @@
       >
         ✕
       </button>
+      <span
+        v-if="picked && !picked.url && !picked.error"
+        role="progressbar"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        :aria-valuenow="Math.round(picked.progress * 100)"
+        :aria-label="__('Subiendo archivo…')"
+        class="absolute inset-x-0 bottom-0 h-0.5"
+      >
+        <span
+          class="block h-full bg-[var(--muelle-accent)]"
+          :style="{
+            width: `${Math.max(4, Math.round(picked.progress * 100))}%`,
+          }"
+        />
+      </span>
     </span>
   </div>
 
@@ -199,18 +240,18 @@
       v-show="!recording"
       class="flex h-8 items-center gap-2"
     >
-      <FileUploader @success="(file) => uploadFile(file)">
-        <template #default="{ openFileSelector }">
-          <div class="flex items-center space-x-2">
-            <Dropdown :options="uploadOptions(openFileSelector)">
-              <span
-                class="lucide-plus size-4.5 cursor-pointer text-ink-gray-5"
-                aria-hidden="true"
-              />
-            </Dropdown>
-          </div>
-        </template>
-      </FileUploader>
+      <Dropdown :options="uploadOptions()">
+        <span
+          class="lucide-plus size-4.5 cursor-pointer text-ink-gray-5"
+          aria-hidden="true"
+        />
+      </Dropdown>
+      <input
+        ref="fileInput"
+        type="file"
+        class="hidden"
+        @change="onFilePicked"
+      />
       <!-- camera-direct (spec 1.3): capture="environment" opens the rear camera
            straight from the + menu — one tap photo of the equipo -->
       <input
@@ -436,13 +477,16 @@
     :doctype="docDialog.doctype"
     channel="whatsapp"
     :catalog="catalog"
+    :send="deliverDocument"
     @sent="onDocumentSent"
   />
   <SaveTemplateDialog
     v-if="commandsEnabled"
     v-model="saveDialog.open"
     :body="saveDialog.body"
-    @saved="() => loadCatalog({ fresh: true })"
+    @saving="(row) => putTemplate(row)"
+    @saved="(row, local) => putTemplate(row, local)"
+    @refused="(local) => putTemplate(null, local)"
   />
   <TallerPhotoSheet
     v-if="tallerPhotos.mounted"
@@ -473,6 +517,7 @@ import {
 import {
   useComposerCommands,
   renderTemplate,
+  sendDocument,
 } from '@/composables/composerCommands'
 import { sanitizeHTML } from '@/utils'
 import { useTelemetry } from '@framework/ui'
@@ -482,11 +527,12 @@ import {
   Textarea,
   TextInput,
   Dialog,
-  FileUploader,
   Dropdown,
   Button,
   toast,
 } from 'frappe-ui'
+import { mediaKind, prepareImage } from '@/components/ui/imageFiles'
+import { useTapWrites } from '@/composables/useTapWrites'
 import { TextEditor } from '@/components/Controls/lazyTextEditor'
 import { usersStore } from '@/stores/users'
 import { isMobile } from '@/composables/breakpoint'
@@ -501,6 +547,8 @@ import { addonAvailable } from '@/utils/crmCapabilities'
 import { enqueueOutbox } from '@/composables/outbox'
 import {
   conversationKey,
+  localNow,
+  lost as answerLost,
   queueSends,
   sendMessage,
   updateSend,
@@ -591,7 +639,7 @@ const fileType = ref('')
 const commentHtml = ref('')
 const commentEditorKey = ref(0)
 
-const { users: usersList } = usersStore()
+const { users: usersList, getUser } = usersStore()
 const users = computed(
   () =>
     usersList.data?.crmUsers
@@ -802,8 +850,79 @@ function onHoleFill({ key, value }) {
 }
 
 function onDocumentSent(res) {
+  if (res?.inThread) return
   if (res?.channel === 'whatsapp') whatsapp.value?.reload?.()
   else emit('activity')
+}
+
+// «Enviar documento» on WhatsApp: the dialog closes at the tap and the document is a
+// bubble in the thread, sent in the conversation's order. The answer names its row; a
+// refusal takes the bubble away and reopens the dialog with why (the promise rejects).
+// A lost answer keeps the bubble until a read of the thread, and «Reintentar» looks
+// in the thread before it sends again. Any other channel sends as it is.
+function deliverDocument(payload) {
+  const key = conversationKey(props.doctype, doc.value?.name)
+  if (payload.channel !== 'whatsapp' || !key) return sendDocument(payload)
+  const known = new Set((whatsapp.value.data || []).map((row) => row.name))
+  let tried = false
+  return new Promise((resolve, reject) => {
+    queueSends(
+      key,
+      [
+        {
+          message: payload.caption || '',
+          content_type: 'document',
+          to: payload.to,
+          match: { message: payload.caption || '' },
+        },
+      ],
+      async () => {
+        if (tried && (await documentInThread(known))) return [{ drop: true }]
+        tried = true
+        let res
+        try {
+          res = await sendDocument(payload)
+        } catch (error) {
+          if (answerLost(error)) throw error
+          reject(error)
+          return [{ drop: true }]
+        }
+        resolve({ ...(res || {}), inThread: true })
+        const id = res?.sent?.[0] || null
+        // its row came with the realtime echo before this answer
+        if (id && (whatsapp.value.data || []).some((row) => row.name === id))
+          return [{ drop: true }]
+        return [{ ok: true, serverId: id }]
+      },
+    )
+  })
+}
+
+// After a lost answer: a document this conversation did not have at the tap went out.
+async function documentInThread(known) {
+  const rows = await call('crm.api.whatsapp.get_whatsapp_messages', {
+    reference_doctype: props.doctype,
+    reference_name: doc.value.name,
+  })
+  const sent = (rows || []).some(
+    (row) =>
+      row.type === 'Outgoing' &&
+      row.content_type === 'document' &&
+      !known.has(row.name),
+  )
+  if (sent) whatsapp.value?.reload?.()
+  return sent
+}
+
+// «Guardar como plantilla»: the template is in the «/» menu at the tap, the saved row
+// takes its place, and a refusal takes it out (the dialog reopens with why).
+function putTemplate(row, local = null) {
+  const current = catalog.value
+  if (!current) return
+  const rest = (current.templates || []).filter(
+    (t) => t !== local && t.id !== local?.id && t.id !== row?.id,
+  )
+  catalog.value = { ...current, templates: row ? [...rest, row] : rest }
 }
 
 const showEditor = ref(false)
@@ -840,13 +959,6 @@ function saveQuickReplies() {
 
 function show() {
   nextTick(() => composerEl()?.focus())
-}
-
-function uploadFile(file) {
-  whatsapp.value.attach = file.file_url
-  whatsapp.value.content_type = fileType.value
-  sendWhatsAppMessage()
-  capture('whatsapp_upload_file')
 }
 
 // MediaRecorder → upload_file → the normal attach send path (content_type audio).
@@ -895,6 +1007,7 @@ function _teardownRec() {
 }
 
 function removeAttachment() {
+  if (picked.value) return dropPicked()
   whatsapp.value.attach = ''
   whatsapp.value.content_type = 'text'
 }
@@ -1011,51 +1124,198 @@ function queueVoice(key, recorded) {
   })
 }
 
-// camera-direct attach: the captured photo goes through the same
-// upload_file path as voice notes, then rides whatsapp.attach as a pending
+// camera-direct attach: the captured photo waits over the composer as a pending
 // image the agent can caption before sending (NOT auto-sent).
 const cameraInput = ref(null)
-// A file for the reply, filed on the record: its URL, or an error.
-async function uploadForReply(
+const fileInput = ref(null)
+// A file for the reply, filed on the record: its URL, or an error with the server's
+// words. `progress(0…1)` follows the bytes going up; `abort` receives the way to stop.
+function uploadForReply(
   f,
   fallbackName,
   record = { doctype: props.doctype, name: doc.value.name || '' },
+  { progress = null, abort = null } = {},
 ) {
   const fd = new FormData()
   fd.append('file', f, f.name || fallbackName)
   fd.append('is_private', '0')
   fd.append('doctype', record.doctype)
   fd.append('docname', record.name)
-  const r = await fetch('/api/method/upload_file', {
-    method: 'POST',
-    headers: { 'X-Frappe-CSRF-Token': window.csrf_token || '' },
-    body: fd,
-    credentials: 'include',
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', '/api/method/upload_file')
+    xhr.withCredentials = true
+    xhr.setRequestHeader('Accept', 'application/json')
+    xhr.setRequestHeader('X-Frappe-CSRF-Token', window.csrf_token || '')
+    if (progress)
+      xhr.upload.onprogress = (e) =>
+        e.lengthComputable && progress(e.loaded / e.total)
+    xhr.onload = () => {
+      let answer = null
+      try {
+        answer = JSON.parse(xhr.responseText)
+      } catch {
+        // a page instead of an answer (a proxy's error): the status says enough
+      }
+      const url = answer?.message?.file_url
+      if (xhr.status === 200 && url) return resolve(url)
+      // no words of its own: what the server said, else the caller's
+      reject(
+        Object.assign(new Error(), {
+          status: xhr.status,
+          messages: serverMessages(answer),
+        }),
+      )
+    }
+    // no answer at all: errorText gives the caller's words
+    xhr.onerror = () => reject(new TypeError('Failed to fetch'))
+    xhr.onabort = () =>
+      reject(Object.assign(new Error('aborted'), { aborted: true }))
+    abort?.(() => xhr.abort())
+    xhr.send(fd)
   })
-  const j = await r.json()
-  const url = j.message?.file_url
-  if (!r.ok || !url) throw new Error('upload failed')
-  return url
+}
+function serverMessages(answer) {
+  try {
+    return JSON.parse(answer?._server_messages || '[]').map(
+      (m) => JSON.parse(m).message,
+    )
+  } catch {
+    return []
+  }
 }
 
-async function onCameraCapture(ev) {
+// The file picked for the reply (the camera, «+», a drop or a paste) shows over the
+// composer at once and uploads behind, a photo cut to 2000 px first, one upload after
+// another. «Enviar» does not wait: the bubble shows the file and its send waits in
+// the conversation's order for the upload (queuePicked). A failed upload keeps the
+// file with why and «Reintentar».
+const picked = ref(null)
+const uploads = useTapWrites()
+
+function pickFile(file, kind = '') {
+  if (!file || recording.value) return null
+  const photo = mediaKind(file.name, file.type) === 'image'
+  // a photo is weighed by what travels, after it is cut down
+  const shrink = photo && (!kind || kind === 'image')
+  const problem =
+    shrink && file.size > 0 ? '' : attachProblem(file, kind || attachKind(file))
+  if (problem) {
+    toast.error(problem)
+    return null
+  }
+  dropPicked()
+  mode.value = 'reply'
+  const local = localUrl(file)
+  const item = reactive({
+    original: file,
+    file: shrink ? null : file,
+    name: file.name || `archivo-${Date.now()}`,
+    kind: kind || attachKind(file),
+    chosen: kind,
+    local,
+    thumb: photo ? local : '',
+    url: '',
+    progress: 0,
+    error: '',
+    final: false,
+    ready: null,
+    abort: null,
+    dropped: false,
+  })
+  picked.value = item
+  uploadPicked(item)
+  return item
+}
+
+function uploadPicked(item) {
+  const record = { doctype: props.doctype, name: doc.value.name || '' }
+  item.error = ''
+  item.final = false
+  item.progress = 0
+  item.ready = uploads.enqueue(async () => {
+    if (item.dropped)
+      throw Object.assign(new Error('dropped'), { aborted: true })
+    if (!item.file) {
+      // as WhatsApp sends a photo: a JPEG, a screenshot included
+      item.file = await prepareImage(item.original, { keepPng: false })
+      if (!item.chosen) item.kind = attachKind(item.file)
+    }
+    const problem = attachProblem(item.file, item.kind)
+    if (problem)
+      throw Object.assign(new Error(problem), {
+        messages: [problem],
+        final: true,
+      })
+    try {
+      item.url = await uploadForReply(item.file, item.name, record, {
+        progress: (p) => (item.progress = p),
+        abort: (stop) => (item.abort = stop),
+      })
+    } finally {
+      item.abort = null
+    }
+    return item.url
+  })
+  item.ready.catch((error) => {
+    if (error?.aborted) return
+    item.error = errorText(error, __('No se pudo subir el archivo'))
+    item.final = !!error?.final
+  })
+  return item.ready
+}
+
+// «Reintentar» on the chip: the same file up again (its outcome shows on the chip).
+function retryPicked() {
+  if (picked.value) uploadPicked(picked.value)
+}
+
+// ✕ on the chip, or a new file in its place: the upload stops and the picture is freed.
+function dropPicked() {
+  const item = picked.value
+  if (!item) return
+  picked.value = null
+  item.dropped = true
+  item.abort?.()
+  if (item.local) URL.revokeObjectURL(item.local)
+}
+
+// The file as a picture this page can show now ('' where the browser makes none).
+function localUrl(file) {
+  try {
+    return URL.createObjectURL(file)
+  } catch {
+    return ''
+  }
+}
+
+function onCameraCapture(ev) {
   const f = ev.target?.files?.[0]
   ev.target.value = '' // same photo twice must re-fire change
+  if (f && pickFile(f)) capture('whatsapp_camera_attach')
+}
+
+// «Subir…» in «+» sends as it always did, with what the box holds, now at the tap.
+function openPicker(kind, accept = '') {
+  fileType.value = kind
+  const input = fileInput.value
+  if (!input) return
+  input.accept = accept
+  input.click()
+}
+function onFilePicked(ev) {
+  const f = ev.target?.files?.[0]
+  ev.target.value = ''
   if (!f) return
-  try {
-    whatsapp.value.attach = await uploadForReply(f, `foto-${Date.now()}.jpg`)
-    whatsapp.value.content_type = 'image'
-    capture('whatsapp_camera_attach')
-  } catch {
-    toast.error(__('No se pudo subir la foto'))
-  }
+  if (!pickFile(f, fileType.value)) return
+  sendWhatsAppMessage()
+  capture('whatsapp_upload_file')
 }
 
 // A file dropped on the composer or pasted into it waits over the composer, like
 // the camera's photo, and goes out with the text. A file can only go to the
 // customer, so a note or a comment turns into the reply.
 const dropping = ref(false)
-const attaching = ref(false)
 let _dropLeave = null
 function carriesFiles(ev) {
   return [...(ev.dataTransfer?.types || [])].includes('Files')
@@ -1083,28 +1343,12 @@ function onPaste(ev) {
   ev.preventDefault()
   attachDropped(file, more, 'paste')
 }
-async function attachDropped(file, more, how) {
-  if (!file || attaching.value) return
-  const problem = attachProblem(file)
-  if (problem) return toast.error(problem)
-  mode.value = 'reply'
-  attaching.value = true
-  const kind = attachKind(file)
-  try {
-    const url = await uploadForReply(file, `archivo-${Date.now()}`)
-    whatsapp.value.attach = url
-    whatsapp.value.content_type = kind
-    if (more)
-      toast.success(
-        __('Va el primer archivo; manda los demás en otro mensaje.'),
-      )
-    nextTick(() => composerEl()?.focus())
-    capture(`whatsapp_${how}_attach`)
-  } catch {
-    toast.error(__('No se pudo subir el archivo'))
-  } finally {
-    attaching.value = false
-  }
+function attachDropped(file, more, how) {
+  if (!pickFile(file)) return
+  capture(`whatsapp_${how}_attach`)
+  if (more)
+    toast.success(__('Va el primer archivo; manda los demás en otro mensaje.'))
+  nextTick(() => composerEl()?.focus())
 }
 
 // composer draft handoff (catálogo / cobrar): apply once, then clear. The
@@ -1265,8 +1509,11 @@ function sendWhatsAppMessage() {
       ? lastCanned.value.label || ''
       : ''
   const sentContent = content.value
-  const sentAttach = whatsapp.value.attach || ''
-  const sentContentType = whatsapp.value.content_type || 'text'
+  const item = picked.value
+  const sentAttach = item ? '' : whatsapp.value.attach || ''
+  const sentContentType = item
+    ? item.kind
+    : whatsapp.value.content_type || 'text'
   const args = replyArgs({
     message: sentContent,
     attach: sentAttach,
@@ -1275,7 +1522,7 @@ function sendWhatsAppMessage() {
   })
   // Offline outbox: no link + TEXT-only send → queue it instead of failing.
   // Media sends need uploads, so they keep the normal error path.
-  if (!navigator.onLine && sentContent.trim() && !sentAttach) {
+  if (!navigator.onLine && sentContent.trim() && !sentAttach && !item) {
     enqueueOutbox(args)
     content.value = ''
     lastCanned.value = null
@@ -1289,11 +1536,17 @@ function sendWhatsAppMessage() {
   fileType.value = ''
   whatsapp.value.attach = ''
   whatsapp.value.content_type = 'text'
+  // the picked file goes with this message: the chip leaves, its upload goes on
+  picked.value = null
   // a new empty object would render the whole thread again
   if (reply.value?.name) reply.value = {}
-  if (!sentContent.trim() && !sentAttach) return
+  if (!sentContent.trim() && !sentAttach && !item) return
   const key = conversationKey(props.doctype, doc.value?.name)
-  if (!key) return sendWithoutThread(args, sentContent)
+  if (!key)
+    return item
+      ? sendPickedWithoutThread(item, args, sentContent)
+      : sendWithoutThread(args, sentContent)
+  if (item) return queuePicked(key, item, args)
   // The thread shows it now and the conversation's queue sends it; the server's
   // answer or the next read of the thread puts the bubble right (threadSends).
   queueSends(
@@ -1308,6 +1561,64 @@ function sendWhatsAppMessage() {
     ],
     async () => [await sendMessage(args)],
   )
+}
+
+// The picked file in the thread at the tap, its own picture on the bubble; the send
+// waits for the upload, and «Reintentar» uploads again when that is what failed.
+function queuePicked(key, item, args) {
+  const [bubble] = queueSends(
+    key,
+    [
+      {
+        message: args.message,
+        content_type: item.kind,
+        to: args.to,
+        match: { message: args.message || item.local, attach: item.local },
+      },
+    ],
+    async ([b]) => {
+      let url = item.url
+      if (!url) {
+        try {
+          url = await (item.error ? uploadPicked(item) : item.ready)
+        } catch (error) {
+          return [
+            {
+              reason: errorText(error, __('No se pudo subir el archivo')),
+              final: !!error?.final,
+            },
+          ]
+        }
+      }
+      b.content_type = item.kind
+      updateSend(b, { match: { message: args.message || url, attach: url } })
+      return [
+        await sendMessage({ ...args, attach: url, content_type: item.kind }),
+      ]
+    },
+  )
+  updateSend(bubble, { local: item.local })
+}
+
+// An unknown number's reply bar has no thread to show it in: the message goes when
+// the upload ends; a failed upload puts the file back over the box with why.
+async function sendPickedWithoutThread(item, args, sentContent) {
+  try {
+    const url =
+      item.url || (await (item.error ? uploadPicked(item) : item.ready))
+    sendWithoutThread(
+      { ...args, attach: url, content_type: item.kind },
+      sentContent,
+    )
+    if (item.local) URL.revokeObjectURL(item.local)
+  } catch {
+    if (picked.value) return item.local && URL.revokeObjectURL(item.local)
+    picked.value = item
+    if (sentContent)
+      content.value = content.value
+        ? `${sentContent}\n${content.value}`
+        : sentContent
+  }
 }
 
 // An unassigned number's reply bar has no thread of its own to show it in: send,
@@ -1350,65 +1661,182 @@ function toHTML(text) {
   return `<div>${escaped.replace(/\n/g, '<br>')}</div>`
 }
 
-async function saveNote() {
+// A note or a comment is on the thread at the tap and the box is free for the next
+// one; the saves go one after another, and the answer's row takes the pending one's
+// place (no read of the activities). A refusal keeps it there with why, «Reintentar»
+// and «Editar» (Activities routes them to retryNote / editNote): the box may hold a
+// reply to the customer by then, so the words never go back into it by themselves.
+const noteWrites = useTapWrites()
+let notesMade = 0
+
+function saveNote() {
   const text = content.value.trim()
-  const title = text.split('\n')[0].slice(0, 60) || __('Note')
-  try {
-    await call('frappe.client.insert', {
-      doc: {
-        doctype: 'FCRM Note',
-        title,
-        content: toHTML(text),
-        reference_doctype: props.doctype,
-        reference_docname: doc.value.name,
-      },
-    })
-    content.value = ''
-    emit('activity')
-    toast.success(__('Note added'))
-    capture('whatsapp_note_added')
-  } catch (e) {
-    toast.error(e.messages?.[0] || __('Failed to add note'))
-  }
+  const now = localNow()
+  content.value = ''
+  keepNote('note', {
+    name: `tmp-nota-${Date.now().toString(36)}-${++notesMade}`,
+    title: text.split('\n')[0].slice(0, 60) || __('Note'),
+    content: toHTML(text),
+    owner: getUser()?.name || '',
+    creation: now,
+    modified: now,
+    _words: text,
+  })
+  capture('whatsapp_note_added')
 }
 
-async function saveComment() {
+function saveComment() {
   // commentHtml is editor HTML with proper <span class="mention" data-id>…
   // spans, so notify_mentions picks up @mentions and notifies them.
   const html = commentHtml.value
-  try {
-    await call('crm.api.comment.add_comment', {
-      reference_doctype: props.doctype,
-      reference_name: doc.value.name,
-      content: html,
-    })
-    commentHtml.value = ''
-    commentEditorKey.value++
-    emit('activity')
-    toast.success(__('Comment added'))
-    capture('whatsapp_comment_added')
-  } catch (e) {
-    toast.error(e.messages?.[0] || __('Failed to add comment'))
-  }
+  commentHtml.value = ''
+  commentEditorKey.value++
+  keepNote('comment', {
+    name: `tmp-comentario-${Date.now().toString(36)}-${++notesMade}`,
+    activity_type: 'comment',
+    content: html,
+    owner: getUser()?.name || '',
+    creation: localNow(),
+    attachments: [],
+    _words: html,
+  })
+  capture('whatsapp_comment_added')
 }
 
-function uploadOptions(openFileSelector) {
+// The parent shows `row` now and `saving`'s answer after it: the saved row, or a
+// refusal carrying `reason`.
+function keepNote(kind, row) {
+  const reference = { doctype: props.doctype, name: doc.value.name }
+  const saving = writeNote(kind, row, reference)
+  saving.catch(() => {}) // the parent shows the refusal; none listening is no error
+  emit('activity', { kind, row: { ...row, _pending: true }, saving })
+}
+
+function writeNote(kind, row, reference) {
+  return noteWrites.enqueue(async () => {
+    try {
+      // after a lost answer the note may be saved already: look before saving again
+      const kept = row._lost && (await savedMeanwhile(kind, row, reference))
+      return kept || (await insertNote(kind, row, reference))
+    } catch (error) {
+      if (answerLost(error)) {
+        const kept = await savedMeanwhile(kind, row, reference).catch(
+          () => null,
+        )
+        if (kept) return kept
+      }
+      const reason = errorText(
+        error,
+        kind === 'note'
+          ? __('Failed to add note')
+          : __('Failed to add comment'),
+      )
+      throw Object.assign(new Error(reason), {
+        reason,
+        lost: answerLost(error),
+      })
+    }
+  })
+}
+
+async function insertNote(kind, row, reference) {
+  if (kind === 'note') {
+    const saved = await call('frappe.client.insert', {
+      doc: {
+        doctype: 'FCRM Note',
+        title: row.title,
+        content: row.content,
+        reference_doctype: reference.doctype,
+        reference_docname: reference.name,
+      },
+    })
+    return noteRow(saved)
+  }
+  const saved = await call('crm.api.comment.add_comment', {
+    reference_doctype: reference.doctype,
+    reference_name: reference.name,
+    content: row.content,
+  })
+  return commentRow(saved)
+}
+
+// After a lost answer: the record has this note or comment, by its words.
+async function savedMeanwhile(kind, row, reference) {
+  const note = kind === 'note'
+  const [saved] = await call('frappe.client.get_list', {
+    doctype: note ? 'FCRM Note' : 'Comment',
+    filters: note
+      ? {
+          reference_doctype: reference.doctype,
+          reference_docname: reference.name,
+          title: row.title,
+          content: row.content,
+        }
+      : {
+          reference_doctype: reference.doctype,
+          reference_name: reference.name,
+          comment_type: 'Comment',
+          content: row.content,
+        },
+    fields: note
+      ? ['name', 'title', 'content', 'owner', 'modified', 'creation']
+      : ['name', 'content', 'owner', 'creation'],
+    order_by: 'creation desc',
+    limit_page_length: 1,
+  })
+  if (!saved) return null
+  return note ? noteRow(saved) : commentRow(saved)
+}
+
+const noteRow = (d) => ({
+  name: d.name,
+  title: d.title,
+  content: d.content,
+  owner: d.owner,
+  modified: d.modified,
+  creation: d.creation,
+})
+const commentRow = (d) => ({
+  name: d.name,
+  activity_type: 'comment',
+  creation: d.creation,
+  owner: d.owner,
+  content: d.content,
+  attachments: [],
+})
+
+/** «Reintentar» on a note or a comment that was not saved: the same words again. */
+function retryNote(row) {
+  const kind = row.activity_type === 'comment' ? 'comment' : 'note'
+  keepNote(kind, { ...row, _failed: false, _reason: '' })
+}
+
+/** «Editar» on a note or a comment that was not saved: its words back in the box, ahead of a new draft. */
+function editNote(row) {
+  if (row.activity_type === 'comment') {
+    mode.value = 'comment'
+    commentHtml.value = commentEmpty.value
+      ? row._words
+      : `${row._words}${commentHtml.value}`
+    commentEditorKey.value++
+    return
+  }
+  mode.value = 'note'
+  content.value = content.value ? `${row._words}\n${content.value}` : row._words
+  show()
+}
+
+function uploadOptions() {
   return [
     {
       label: __('Upload Document'),
       icon: LucideFile,
-      onClick: () => {
-        fileType.value = 'document'
-        openFileSelector()
-      },
+      onClick: () => openPicker('document'),
     },
     {
       label: __('Upload Image'),
       icon: LucideImage,
-      onClick: () => {
-        fileType.value = 'image'
-        openFileSelector('image/*')
-      },
+      onClick: () => openPicker('image', 'image/*'),
     },
     {
       label: __('Tomar foto'),
@@ -1418,10 +1846,7 @@ function uploadOptions(openFileSelector) {
     {
       label: __('Upload Video'),
       icon: LucideVideo,
-      onClick: () => {
-        fileType.value = 'video'
-        openFileSelector('video/*')
-      },
+      onClick: () => openPicker('video', 'video/*'),
     },
     ...(tallerPhotosOn.value
       ? [
@@ -1488,8 +1913,12 @@ watch(reply, (value) => {
   }
 })
 
-// never leave the mic held open when the thread unmounts mid-recording
-onBeforeUnmount(cancelRecording)
+// never leave the mic held open when the thread unmounts mid-recording, nor a
+// picked file uploading for a draft that is gone
+onBeforeUnmount(() => {
+  cancelRecording()
+  dropPicked()
+})
 
-defineExpose({ show, restore })
+defineExpose({ show, restore, retryNote, editNote })
 </script>
