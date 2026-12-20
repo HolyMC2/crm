@@ -541,7 +541,7 @@ async function refill() {
     data.value = {
       ...data.value,
       ...next,
-      ...(moving.size ? {} : { conteo }),
+      ...(moving.size || !conteo ? {} : { conteo }),
       tarjetas: [],
     }
     cards.value = [
