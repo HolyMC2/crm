@@ -377,7 +377,7 @@ const props = defineProps({
   data: { type: Object, default: null },
   names: { type: Object, default: () => ({}) },
 })
-// changed: the page reads again (a store's switch, a mailbox's first week)
+// changed: the page reads again (a mailbox's first week, the invoicing data)
 const emit = defineEmits(['update:open', 'changed'])
 
 const setup = ref(null)

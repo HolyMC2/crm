@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createApp, h, nextTick, ref } from 'vue'
+import { scrollWithin } from '@/utils/scrollWithin'
 import PorComprarCola from '@/components/compras/porcomprar/PorComprarCola.vue'
 import {
   asksAgain,
@@ -436,6 +437,10 @@ const state3 = vi.hoisted(() => ({
 }))
 
 vi.mock('@/components/ui/imageFiles', () => ({ prepareImage: async (f) => f }))
+vi.mock('@/utils/scrollWithin', async (importOriginal) => {
+  const real = await importOriginal()
+  return { ...real, scrollWithin: vi.fn(real.scrollWithin) }
+})
 
 // Compras › Por comprar: the queue Muelle proposes (doco por_comprar), its
 // blocks per supplier (folded to one header row, remembered per device), the
@@ -2888,6 +2893,122 @@ describe('porExplicar', () => {
           state2.call.mock.calls.filter(([m]) => m.endsWith('.explicar')),
         ).toHaveLength(2)
       })
+
+      describe('two results of one group undone back to back', () => {
+        // BT1 booked while the month refused BT2, then BT2 booked: two results
+        const bookInTwo = async () => {
+          let page = estado([ANTHROPIC, PETRO])
+          let tries = 0
+          const undos = []
+          state2.call.mockImplementation(async (method) => {
+            if (method.endsWith('.estado')) return page
+            if (method.endsWith('.explicar')) {
+              tries += 1
+              if (tries === 1) {
+                page = estado([
+                  { ...ANTHROPIC, count: 1, rows: [ANTHROPIC.rows[1]] },
+                  PETRO,
+                ])
+                return {
+                  results: [
+                    { name: 'BT1', ok: true, journal: 'JV-1', twin: null },
+                    {
+                      name: 'BT2',
+                      ok: false,
+                      message: 'Este mes está cerrado.',
+                    },
+                  ],
+                  explained: 1,
+                }
+              }
+              page = estado([PETRO])
+              return {
+                results: [
+                  { name: 'BT2', ok: true, journal: 'JV-2', twin: null },
+                ],
+                explained: 1,
+              }
+            }
+            if (method.endsWith('.deshacer'))
+              return new Promise((resolve, reject) =>
+                undos.push({ resolve, reject }),
+              )
+            if (method.endsWith('.cuentas')) return { cards: [] }
+            throw new Error(method)
+          })
+          await mount()
+          group().querySelector('[data-por-explicar-si]').click()
+          await settle()
+          expect(group().textContent).toContain('Este mes está cerrado.')
+          group().querySelector('[data-por-explicar-si]').click()
+          await settle()
+          expect(group()).toBeNull()
+          const undoButton = () =>
+            host.querySelector(
+              '[data-por-explicar-hecho] [data-por-explicar-deshacer]',
+            )
+          expect(
+            host.querySelectorAll('[data-por-explicar-hecho]'),
+          ).toHaveLength(2)
+          undoButton().click()
+          await flush()
+          undoButton().click()
+          await flush()
+          expect(host.querySelector('[data-por-explicar-hecho]')).toBeNull()
+          expect(group()).not.toBeNull()
+          return { undos, setPage: (next) => (page = next) }
+        }
+        const explains = () =>
+          state2.call.mock.calls.filter(([m]) => m.endsWith('.explicar')).length
+
+        it('the first answered, the group still takes no answer until the second answers', async () => {
+          vi.useFakeTimers()
+          const { undos, setPage } = await bookInTwo()
+          undos[0].resolve({ undone: ['JV-1'] })
+          await flush()
+          expect(undos).toHaveLength(2)
+          // the second undo is on its way: «Sí, es eso» books nothing
+          group().querySelector('[data-por-explicar-si]').click()
+          await flush()
+          expect(group()).not.toBeNull()
+          expect(host.querySelector('[data-por-explicar-hecho]')).toBeNull()
+          setPage(estado([ANTHROPIC, PETRO]))
+          undos[1].resolve({ undone: ['JV-2'] })
+          await settle()
+          expect(explains()).toBe(2)
+          expect(group().textContent).toContain('2 movimientos')
+          // both answered: the group takes an answer again
+          group().querySelector('[data-por-explicar-si]').click()
+          await flush()
+          expect(explains()).toBe(3)
+        })
+
+        it('the first refused, the second kept: the first result comes back with the reason, the group stays', async () => {
+          vi.useFakeTimers()
+          const { undos, setPage } = await bookInTwo()
+          undos[0].reject(
+            refusal('Aquí solo se deshace lo que se explicó en Bancos.'),
+          )
+          await flush()
+          const hecho = host.querySelector('[data-por-explicar-hecho]')
+          expect(hecho.textContent).toContain(
+            'Aquí solo se deshace lo que se explicó en Bancos.',
+          )
+          expect(group()).not.toBeNull()
+          setPage(
+            estado([
+              { ...ANTHROPIC, count: 1, rows: [ANTHROPIC.rows[1]] },
+              PETRO,
+            ]),
+          )
+          undos[1].resolve({ undone: ['JV-2'] })
+          await settle()
+          expect(group()).not.toBeNull()
+          expect(
+            host.querySelectorAll('[data-por-explicar-hecho]'),
+          ).toHaveLength(1)
+        })
+      })
     })
 
     it('asks what it was, then which account, and books it', async () => {
@@ -4388,7 +4509,8 @@ describe('porExplicar', () => {
       ).toContain('Del negocio')
     })
 
-    it('a new tag shows in its kind at the tap; a refusal takes it off with the reason', async () => {
+    it('a new tag shows in its kind at the tap; a refusal takes it off with the reason, in view', async () => {
+      scrollWithin.mockClear()
       let created
       state2.call.mockImplementation(async (method) => {
         if (method.endsWith('.estado')) return { ...estado([]), etiquetas: [] }
@@ -4412,15 +4534,25 @@ describe('porExplicar', () => {
         )
       expect(chips()).toContain('Bodega')
       expect(host.querySelector('[data-etiqueta-nombre]').value).toBe('')
+      await nextTick()
+      // the new tag comes into the sheet's view with its kind's heading
+      const [section] = scrollWithin.mock.calls.at(-1)
+      expect(section.getAttribute('aria-label')).toBe('Del negocio')
       created.reject(
         refusal('Pídele a tu encargado permiso para crear etiquetas.'),
       )
       await flush()
       expect(chips()).not.toContain('Bodega')
       expect(host.querySelector('[data-etiqueta-nombre]').value).toBe('Bodega')
-      expect(sheet().textContent).toContain(
+      const alert = sheet().querySelector('[role="alert"]')
+      expect(alert.textContent).toContain(
         'Pídele a tu encargado permiso para crear etiquetas.',
       )
+      // the reason sits under the form: it comes into the sheet's view
+      expect(scrollWithin).toHaveBeenLastCalledWith(alert, {
+        block: 'nearest',
+        behavior: 'auto',
+      })
     })
 
     it('attaches a ticket to a movement and opens its review', async () => {

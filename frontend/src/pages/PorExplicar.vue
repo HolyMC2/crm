@@ -917,12 +917,16 @@ function run(task, options) {
   }, options)
 }
 // A sheet's own part of the page (the reminder, the tags) set at its tap and by
-// its answer: never on a company chosen since the tap.
+// its answer: never on a company chosen since the tap. `here()`: the tap's
+// company and page are still on screen.
 function part() {
   const at = epoch
-  return (fields) => {
-    if (at === epoch && data.value) Object.assign(data.value, fields)
-    return at === epoch && !unmounted
+  const here = () => at === epoch && !unmounted
+  return {
+    set: (fields) => {
+      if (here() && data.value) Object.assign(data.value, fields)
+    },
+    here,
   }
 }
 provide(PAGE_WRITES, {
@@ -1132,27 +1136,31 @@ function explain(g, kind, account, from = null, tags = [], nota = '') {
 
 // «Deshacer» puts the group back in its result's place at once; the group takes
 // no new answer until the books have undone it. A refusal brings the result
-// back with the reason and takes the group off again.
+// back with the reason and takes the group off again. Two results of one group
+// undone back to back: the later undo holds the group until its own answer.
 function undo(h) {
   const entry = hechos.find((x) => x.key === h.key)
   if (!entry || entry.pending || !entry.canUndo) return
   const g = entry.group
   const mine = epoch
+  // reactive: `back` hands out this same proxy, so the slot is known by identity
+  const slot = g && reactive({ group: g, at: entry.at, until: Infinity })
+  // no later undo of this group is on its way
+  const last = () => !back.has(g.id) || back.get(g.id) === slot
   dropHecho(entry)
   entry.problem = ''
   if (g) {
     delete problems[g.id]
     writes.show(g.id)
     writes.pending.add(g.id)
-    back.set(g.id, { group: g, at: entry.at, until: Infinity })
+    back.set(g.id, slot)
   }
   const kept = () => {
-    const put = g && back.get(g.id)
-    if (put) put.until = writes.readFrom() + 1
+    if (g && back.get(g.id) === slot) slot.until = writes.readFrom() + 1
   }
   const refuse = (reason) => {
     if (mine !== epoch) return
-    if (g) {
+    if (g && last()) {
       back.delete(g.id)
       writes.hide(g.id)
       writes.leaves(g.id)
@@ -1182,8 +1190,10 @@ function undo(h) {
           unsure.set(`grupo:${g.id}`, {
             after: writes.readFrom() + 1,
             decide: (page) => {
-              writes.pending.delete(g.id)
-              back.delete(g.id)
+              if (last()) {
+                writes.pending.delete(g.id)
+                back.delete(g.id)
+              }
               if (stillWaiting(page, entry.booked || []).length) return
               entry.problem = reason
               hechos.push(entry)
@@ -1192,7 +1202,7 @@ function undo(h) {
         } else if (left.length) kept()
         else refuse(errorText(e))
       } finally {
-        if (g && !held && mine === epoch) writes.pending.delete(g.id)
+        if (g && !held && mine === epoch && last()) writes.pending.delete(g.id)
       }
     },
     { settleMs: 0 },

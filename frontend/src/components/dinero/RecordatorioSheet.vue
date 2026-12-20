@@ -192,7 +192,7 @@ function save() {
     hour: typed.hour,
     every: typed.every,
   }
-  const set = queue.part()
+  const { set, here } = queue.part()
   set({ recordatorio: shown })
   return queue.run(
     async ({ company, reread }) => {
@@ -211,7 +211,7 @@ function save() {
         if (!booksSaidNo(e) && (await reread([])) !== null && same(shown))
           return
         if (mine(shown)) set({ recordatorio: before })
-        refused(typed, errorText(e), set({}))
+        refused(typed, errorText(e), here())
       }
     },
     { settle: false },

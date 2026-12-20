@@ -64,6 +64,7 @@
       <section
         v-for="group in groups"
         :key="group.key"
+        :ref="(el) => (sections[group.key] = el)"
         :aria-label="group.label"
       >
         <p class="text-sm font-medium text-ink-gray-7">{{ group.label }}</p>
@@ -71,7 +72,6 @@
           <span
             v-for="t in group.tags"
             :key="t.label"
-            :ref="(el) => (chips[t.label] = el)"
             class="inline-flex min-h-8 items-center rounded-full bg-surface-gray-2 px-3 text-sm text-ink-gray-8"
             >{{ t.label }}</span
           >
@@ -127,7 +127,13 @@
           @click="create([newTag()])"
         />
       </form>
-      <p v-if="problem" role="alert" class="text-sm text-ink-red-7">
+      <!-- pb-2: scrolled into view, the reason keeps a little room above the screen's edge -->
+      <p
+        v-if="problem"
+        ref="problemEl"
+        role="alert"
+        class="pb-2 text-sm text-ink-red-7"
+      >
         {{ problem }}
       </p>
     </div>
@@ -162,9 +168,10 @@ const queue = inject(PAGE_WRITES)
 const starter = ref([])
 const picked = ref([])
 const problem = ref('')
+const problemEl = ref(null)
 const form = reactive({ label: '', grupo: 'Business', words: '' })
-// each tag's chip, to bring a new one into the sheet's view
-const chips = {}
+// each kind's section, to bring a new tag into the sheet's view with its heading
+const sections = {}
 const EMPTY = Object.freeze({ label: '', grupo: 'Business', words: '' })
 
 const groups = computed(() =>
@@ -233,7 +240,7 @@ function create(tags) {
     picked: picked.value,
     form: { ...form },
   }
-  const set = queue.part()
+  const { set, here } = queue.part()
   set({
     etiquetas: [...(props.data?.etiquetas || []), ...added].sort(byLabel),
   })
@@ -242,13 +249,7 @@ function create(tags) {
   Object.assign(form, EMPTY)
   for (const t of added) saving.add(t.label)
   // the new tag may land above the form, out of the sheet's view
-  if (added.length)
-    nextTick(() =>
-      scrollWithin(chips[added[0].label], {
-        block: 'nearest',
-        behavior: 'auto',
-      }),
-    )
+  if (added.length) nextTick(() => show(sections[added[0].grupo]))
   return queue.run(
     async ({ company, reread }) => {
       try {
@@ -276,7 +277,7 @@ function create(tags) {
             (t) => !off.has(t.label),
           ),
         })
-        refused(before, errorText(e), set({}))
+        refused(before, errorText(e), here())
       }
     },
     { settle: false },
@@ -288,9 +289,15 @@ function kept(added) {
   return added.every((t) => now.has(t.label))
 }
 
+function show(el) {
+  scrollWithin(el, { block: 'nearest', behavior: 'auto' })
+}
+
 function refused(before, reason, here) {
   if (!here || !props.open) return toast.error(`Etiquetas: ${reason}`)
   problem.value = reason
+  // the reason sits under the form, which may reach past the sheet's fold
+  nextTick(() => show(problemEl.value))
   // what was tapped comes back as it was, unless the worker is typing another
   if (!form.label.trim()) Object.assign(form, before.form)
   const back = new Set(starter.value.map((t) => t.label))
