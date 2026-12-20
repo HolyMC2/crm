@@ -102,7 +102,11 @@ function upload(name, tile) {
       (row) => {
         tile.row = row
         tile.state = 'saved'
-        if (!onScreen.has(name)) forget(name, tile)
+        // the same photo picked twice: the server kept it once, one tile shows it
+        const twin = bagTiles(name).some(
+          (t) => t !== tile && t.row?.name === row?.name,
+        )
+        if (twin || !onScreen.has(name)) forget(name, tile)
       },
       (error) => {
         tile.state = 'failed'
@@ -141,7 +145,7 @@ export function sendPhoto(name, photo, { seal = '' } = {}) {
 
 /** «Reintentar»: the same bytes again. */
 export function retryPhoto(name, tile) {
-  if (tile.state !== 'failed') return null
+  if (tile.state !== 'failed' || !bagTiles(name).includes(tile)) return null
   return upload(name, tile)
 }
 
