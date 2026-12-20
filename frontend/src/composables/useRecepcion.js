@@ -288,17 +288,16 @@ export function receivedFor(order) {
 export const refusals = reactive(new Map())
 
 /** start_receipt refused: the page goes back and the list or the order shows why. */
-export function refuseReceiving(order, problem, row = null) {
+export function refuseReceiving(order, problem) {
   receiving.delete(order)
-  refusals.set(order, { order, problem, row })
+  refusals.set(order, { order, problem })
 }
 
-/** The refusal waiting for this order (or for any, from the list), once. */
-export function takeRefusal(order = '') {
-  const key = order || refusals.keys().next().value
-  const found = key ? refusals.get(key) : null
-  if (found) refusals.delete(key)
-  return found || null
+/** The refusal waiting for this order, once. */
+export function takeRefusal(order) {
+  const found = refusals.get(order) || null
+  if (found) refusals.delete(order)
+  return found
 }
 
 /** What Recepción shows before the receipt arrives: the supplier, and from the order page its lines (ordered against received), keyed by their order row. */
@@ -367,10 +366,10 @@ export function registerReceipt({
   return registrations.get(name)
 }
 
-/** «Volver a intentar»: the receipt's docstatus first, then submit again. */
+/** «Volver a intentar»: the receipt's docstatus first, then submit again. A confirmation held by a count that did not save is never sent from here: the worker counts again on the receipt. */
 export function retryRegistration(name) {
   const entry = registrations.get(name)
-  if (!entry) return
+  if (!entry || entry.recount) return
   entry.state = 'registering'
   entry.message = ''
   run(name, null, { check: true })
@@ -393,8 +392,16 @@ async function run(name, after, { check = false } = {}) {
   try {
     if (after) await after
   } catch (error) {
-    // A count that did not save: nothing is confirmed over numbers the worker did not see.
-    return settle(name, 'failed', said(error))
+    // A count that did not save: nothing is confirmed over numbers the worker
+    // did not see, so only the receipt, read again, confirms it.
+    const why = outcomeUnknown(error)
+      ? tr(
+          'A count got no answer. Check the receipt before confirming.',
+          null,
+          CTX,
+        )
+      : said(error)
+    return settle(name, 'failed', why, { recount: true })
   }
   if (check && (await posted(name))) return settle(name, 'done')
   try {
@@ -416,11 +423,12 @@ function said(error) {
   return found.detail || found.title
 }
 
-function settle(name, state, message = '') {
+function settle(name, state, message = '', { recount = false } = {}) {
   const entry = registrations.get(name)
   if (!entry) return
   entry.state = state
   entry.message = message
+  entry.recount = recount
   // The order or the receipt on screen shows it in place.
   const router = appRouter
   const route = router?.currentRoute?.value

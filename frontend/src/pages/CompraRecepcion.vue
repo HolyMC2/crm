@@ -231,7 +231,7 @@
               <div class="flex items-start gap-3">
                 <span
                   v-if="preparing"
-                  class="size-11 flex-none rounded-6 bg-surface-gray-2"
+                  class="skel size-11 flex-none rounded-6"
                   aria-hidden="true"
                 />
                 <img
@@ -351,8 +351,8 @@
               :key="n"
               class="flex items-center gap-3 rounded-7 border border-outline-gray-1 px-3 py-2.5"
             >
-              <span class="size-11 flex-none rounded-6 bg-surface-gray-2" />
-              <span class="block h-4 flex-1 rounded-4 bg-surface-gray-2" />
+              <span class="skel size-11 flex-none rounded-6" />
+              <span class="skel block h-4 flex-1 rounded-4" />
             </li>
           </ul>
           <p
@@ -568,17 +568,15 @@ const canPhoto = computed(() => Boolean(doc.value?.can_photo))
 const preparing = computed(() => Boolean(doc.value?.preparing))
 // From the list «Recibir» knows no lines: the tally's numbers are still on their way.
 const unknown = computed(() => preparing.value && !lines.value.length)
-/** A value still on its way: its own text, unseen, on a grey block no taller than the text (the line keeps its height). */
+/** A value still on its way: its own text, unseen, under the kit's skeleton block no taller than the text. The text keeps the line's baseline (.skel clips, which would move it), so nothing moves when the value arrives. */
 const Ghost = (props, { slots }) =>
   props.on
-    ? h(
-        'span',
-        {
-          class:
-            'inline-block min-w-8 rounded-4 bg-surface-gray-2 leading-none',
-        },
-        [h('span', { class: 'invisible' }, slots.default?.())],
-      )
+    ? h('span', { class: 'relative inline-block min-w-8 leading-none' }, [
+        h('span', { class: 'invisible' }, slots.default?.()),
+        h('span', { class: 'absolute inset-0' }, [
+          h('span', { class: 'skel block h-full rounded-4' }),
+        ]),
+      ])
     : slots.default?.()
 Ghost.props = ['on']
 const registration = computed(() => registrations.get(current.value) || null)
@@ -753,6 +751,10 @@ function prepare() {
         line.qty = tapped.get(line.source_row)
       else split = line
     }
+    // A tapped order row the receipt does not carry (another store's) took no count.
+    const absent = (doc.value?.lines || []).find(
+      (line) => tapped.has(line.source_row) && !rows.has(line.source_row),
+    )
     current.value = fresh.name
     learnCodes(codes, fresh.lines)
     doc.value = fresh
@@ -765,6 +767,17 @@ function prepare() {
           'Recepción',
         ),
       }
+    else if (absent)
+      notice.value = {
+        tone: 'warning',
+        text: __(
+          '{0} is not on this receipt: that count did not go in.',
+          [absent.item_name || absent.item_code],
+          'Recepción',
+        ),
+      }
+    else if (registration.value?.state === 'failed')
+      notice.value = refusedNotice()
     receivedFor(orden)
     if (!gone) router.replace(receiptRoute(fresh.name, orden, list.value))
     return fresh
@@ -781,7 +794,7 @@ function prepare() {
     }
     // Refused (Escáner not set up for the store, no permission): back where
     // «Recibir» was tapped, which shows why.
-    refuseReceiving(orden, found, started.seed?.row || null)
+    refuseReceiving(orden, found)
     if (gone) return
     if (router.options.history.state?.back) router.back()
     else leave()
@@ -1030,6 +1043,8 @@ watch(confirmOpen, (open) => {
 
 /** The sheet closes at the tap and the order shows the receipt «registrando»; it posts behind what is still on its way, so the confirmed numbers are these. */
 function confirm() {
+  // A second tap (or Ctrl+Enter) before the route changes sends nothing.
+  if (leaving) return
   const name = current.value
   if (!name) return
   const seen = failures

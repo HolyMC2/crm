@@ -1437,7 +1437,7 @@ async function receive(row) {
   problem.value = null
   startReceiving(
     row.name,
-    { party_label: partyOf(row), currency: row.currency, row },
+    { party_label: partyOf(row), currency: row.currency },
     { fresh: true },
   )
   await list.focusRow(row)
@@ -1745,14 +1745,17 @@ function copyConfirmRequest() {
   )
 }
 
-// «Recibir» was refused after Recepción opened: the row says why.
+// «Recibir» was refused after Recepción opened: the row says why. A refusal
+// for an order not in this list waits for its order page.
 const listed = ref(false)
 watch(
-  () => listed.value && refusals.size > 0,
-  (refused) => {
-    if (!refused) return
-    const { problem: found, row } = takeRefusal()
-    problem.value = { ...found, row }
+  () => [listed.value, refusals.size, list.rows.value],
+  ([on, waiting]) => {
+    if (!on || !waiting) return
+    for (const row of list.rows.value) {
+      const found = takeRefusal(row.name)
+      if (found) problem.value = { ...found.problem, row }
+    }
   },
 )
 

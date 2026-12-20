@@ -978,15 +978,11 @@ describe('comprasPower', () => {
 
     it('a «Recibir» refused after Recepción opened shows on this row with its reason', async () => {
       const { refuseReceiving } = await import('@/composables/useRecepcion')
-      refuseReceiving(
-        'PO-3',
-        {
-          kind: 'permission',
-          title: 'Not allowed',
-          detail: 'Escáner no está listo en esta tienda.',
-        },
-        order('PO-3'),
-      )
+      refuseReceiving('PO-3', {
+        kind: 'permission',
+        title: 'Not allowed',
+        detail: 'Escáner no está listo en esta tienda.',
+      })
       state2.route.query = { segment: 'por-recibir' }
       mount()
       await flush()
@@ -1003,19 +999,45 @@ describe('comprasPower', () => {
       mount()
       await flush()
       expect(root.querySelector('[role="alert"]')).toBeNull()
-      refuseReceiving(
-        'PO-3',
-        {
-          kind: 'permission',
-          title: 'Not allowed',
-          detail: 'Escáner no está listo en esta tienda.',
-        },
-        order('PO-3'),
-      )
+      refuseReceiving('PO-3', {
+        kind: 'permission',
+        title: 'Not allowed',
+        detail: 'Escáner no está listo en esta tienda.',
+      })
       await flush()
       expect(root.querySelector('[role="alert"]').textContent).toContain(
         'Escáner no está listo en esta tienda.',
       )
+    })
+
+    it('a refusal for an order not in this list waits for its order page; one for a listed order still shows', async () => {
+      const { refuseReceiving, refusals } = await import(
+        '@/composables/useRecepcion'
+      )
+      refuseReceiving('PO-404', {
+        kind: 'error',
+        title: 'Could not finish',
+        detail: 'La orden PO-404 está cerrada.',
+      })
+      state2.route.query = { segment: 'por-recibir' }
+      mount()
+      await flush()
+      expect(root.querySelector('[role="alert"]')).toBeNull()
+      expect(refusals.has('PO-404')).toBe(true)
+      refuseReceiving('PO-3', {
+        kind: 'permission',
+        title: 'Not allowed',
+        detail: 'Escáner no está listo en esta tienda.',
+      })
+      await flush()
+      const alert = root.querySelector('[role="alert"]')
+      expect(alert.textContent).toContain(
+        'Escáner no está listo en esta tienda.',
+      )
+      expect(alert.textContent).toContain('Open purchase')
+      expect(refusals.has('PO-3')).toBe(false)
+      expect(refusals.has('PO-404')).toBe(true)
+      refusals.clear()
     })
 
     it('f registers the bill of what arrived, opened inside Compras; back lands on the same row', async () => {

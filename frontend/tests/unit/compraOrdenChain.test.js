@@ -18,6 +18,7 @@ import {
   refuseReceiving,
   registerReceipt,
   registrations,
+  retryRegistration,
 } from '@/composables/useRecepcion'
 
 const flush = async () => {
@@ -361,6 +362,51 @@ describe('purchase order chain', () => {
     )
     expect(link.textContent).toBe('Open receipt')
     expect(link.getAttribute('href')).toContain('PR-1')
+  })
+
+  it('a confirmation held by a count that did not save offers no «Try again»; nothing here posts it', async () => {
+    answers.doc_detail = { name: 'PR-1', docstatus: 0, lines: [] }
+    registerReceipt({
+      name: 'PR-1',
+      order: 'PO-2',
+      after: Promise.reject(new Error('«750A» did not count on Pantalla.')),
+    })
+    await mountAt('/compras/orden/PO-2')
+    const refused = root.querySelector(
+      '[data-testid="orden-recepcion-rechazada"]',
+    )
+    expect(refused.textContent).toContain(
+      'The receipt was not confirmed. «750A» did not count on Pantalla.',
+    )
+    expect(
+      root.querySelector('[data-testid="orden-recepcion-reintentar"]'),
+    ).toBeNull()
+    // «Continuar recepción» opens the draft, read again: no second way to it.
+    expect(refused.querySelector('a')).toBeNull()
+    retryRegistration('PR-1')
+    await flush()
+    expect(calls.some(([m]) => m === 'submit_doc')).toBe(false)
+    expect(registrations.get('PR-1').state).toBe('failed')
+  })
+
+  it('a held confirmation on an order that takes no more receipts opens the receipt to count again', async () => {
+    answers.order = order({}, [BILL])
+    registerReceipt({
+      name: 'PR-1',
+      order: 'PO-2',
+      after: Promise.reject(new Error('«750A» did not count on Pantalla.')),
+    })
+    await mountAt('/compras/orden/PO-2')
+    const refused = root.querySelector(
+      '[data-testid="orden-recepcion-rechazada"]',
+    )
+    expect(
+      root.querySelector('[data-testid="orden-recepcion-reintentar"]'),
+    ).toBeNull()
+    const link = refused.querySelector('a')
+    expect(link.textContent).toBe('Open receipt')
+    expect(link.getAttribute('href')).toContain('PR-1')
+    expect(calls.some(([m]) => m === 'submit_doc')).toBe(false)
   })
 
   it('a refused receipt confirmed since (Escáner, Desk) leaves the order', async () => {

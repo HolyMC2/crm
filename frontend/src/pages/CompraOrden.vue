@@ -155,8 +155,14 @@
                   )
                 }}
               </p>
-              <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <!-- Held by a count that did not save: the receipt, read again,
+                   confirms it; nothing is sent again from here. -->
+              <div
+                v-if="!refusedReceipt.recount || !continuesReceipt"
+                class="flex flex-wrap items-center gap-x-4 gap-y-2"
+              >
                 <button
+                  v-if="!refusedReceipt.recount"
                   type="button"
                   :class="['press', BTN.tonal]"
                   data-testid="orden-recepcion-reintentar"
@@ -165,7 +171,7 @@
                   {{ __('Try again', null, 'Recepción') }}
                 </button>
                 <RouterLink
-                  v-if="!(primary?.key === 'receive' && primary.allowed)"
+                  v-if="!continuesReceipt"
                   class="min-h-11 py-2 text-ink-blue-link underline"
                   :to="receiptRoute(refusedReceipt.name, doc.name, listQuery)"
                   >{{ __('Open receipt', null, 'Recepción') }}</RouterLink
@@ -2327,6 +2333,10 @@ const registeringReceipt = computed(
 )
 const refusedReceipt = computed(
   () => receipts.value.find((entry) => entry.state === 'failed') || null,
+)
+// «Continuar recepción» already opens the draft: no second way to it.
+const continuesReceipt = computed(
+  () => primary.value?.key === 'receive' && Boolean(primary.value.allowed),
 )
 const doneReceipts = computed(() =>
   receipts.value

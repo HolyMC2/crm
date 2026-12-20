@@ -9,6 +9,8 @@ import {
   localLine,
   orderSeedLines,
   orderedLines,
+  refusals,
+  registerReceipt,
   registrations,
   retryRegistration,
   scanOutcome,
@@ -284,7 +286,7 @@ describe('recepcion', () => {
     document.body.innerHTML = ''
     vi.unstubAllGlobals()
     for (const name of [...registrations.keys()]) dismissRegistration(name)
-    while (takeRefusal());
+    refusals.clear()
   })
 
   async function mountAt(path, { from = '' } = {}) {
@@ -637,7 +639,52 @@ describe('recepcion', () => {
       expect(registrations.get('PR-1')).toMatchObject({
         state: 'failed',
         message: 'La recepción cambió en otro lado.',
+        recount: true,
       })
+      // «Try again» never posts it over the server's numbers: the receipt does.
+      retryRegistration('PR-1')
+      await flush()
+      expect(calls.some(([m]) => m === 'submit_doc')).toBe(false)
+      expect(registrations.get('PR-1').state).toBe('failed')
+    })
+
+    it('a count whose answer was lost after «Confirmar recepción» holds it and sends the worker to check the receipt', async () => {
+      Object.assign(receipt.lines[0], coded())
+      const held = later()
+      answers.scan_add_line = async () => {
+        await held.promise
+        return { httpStatus: 502 }
+      }
+      await mountAt('/compras/recepcion/PR-1?orden=PO-7')
+      await typeAndEnter('750A')
+      await confirmNow()
+      held.resolve()
+      await flush()
+      expect(calls.some(([m]) => m === 'submit_doc')).toBe(false)
+      expect(registrations.get('PR-1')).toMatchObject({
+        state: 'failed',
+        recount: true,
+        message: 'A count got no answer. Check the receipt before confirming.',
+      })
+      retryRegistration('PR-1')
+      await flush()
+      expect(calls.some(([m]) => m === 'submit_doc')).toBe(false)
+    })
+
+    it('a second tap on «Confirmar recepción» before the order opens sends nothing more', async () => {
+      await mountAt('/compras/recepcion/PR-1?orden=PO-7')
+      document.querySelector('[data-recepcion-confirmar]').click()
+      await vi.waitFor(() =>
+        expect(
+          document.querySelector('[data-recepcion-confirmar-final]'),
+        ).not.toBeNull(),
+      )
+      const final = document.querySelector('[data-recepcion-confirmar-final]')
+      final.click()
+      final.click()
+      await flush()
+      expect(calls.filter(([m]) => m === 'submit_doc')).toHaveLength(1)
+      expect(registrations.get('PR-1').state).toBe('done')
     })
 
     it('a code counted at the scan that the server does not count stops a confirmation tapped behind it', async () => {
@@ -822,6 +869,71 @@ describe('recepcion', () => {
       expect(text('[data-recepcion-aviso]')).toBe(
         'Pantalla Xiaomi 14T is on more than one line: count it on each.',
       )
+    })
+
+    it('a tap on an order row the receipt does not carry says that count did not go in', async () => {
+      receipt.lines[0].source_row = 'poi-a'
+      receipt.lines[1].source_row = 'poi-b'
+      const started = later()
+      answers.start_receipt = async () => {
+        await started.promise
+        return { receipt: 'PR-1', order: 'PO-7' }
+      }
+      startReceiving(
+        'PO-7',
+        {
+          party_label: 'Tecnomaxx',
+          // Another store's row: the receipt is made without it.
+          lines: orderSeedLines(
+            [
+              {
+                name: 'poi-z',
+                item_code: 'IT-z',
+                item_name: 'Batería Moto G24',
+                qty: 2,
+                received_qty: 0,
+                remaining_qty: 2,
+                uom: 'Nos',
+              },
+            ],
+            'PO-7',
+          ),
+        },
+        { fresh: true },
+      )
+      await mountAt('/compras/recepcion/nueva?orden=PO-7')
+      document
+        .querySelector('[data-recepcion-linea] button[aria-label="One more"]')
+        .click()
+      await flush()
+      expect(qtyOf('seed:poi-z')).toBe('1')
+      started.resolve()
+      await flush()
+      expect(calls.some(([m]) => m === 'set_line_qty')).toBe(false)
+      expect(lineNames()).not.toContain('Batería Moto G24')
+      expect(text('[data-recepcion-aviso]')).toBe(
+        'Batería Moto G24 is not on this receipt: that count did not go in.',
+      )
+    })
+
+    it('a confirmation held by a count, opened again through «Recibir», says why on the receipt', async () => {
+      receipt.lines[0].source_row = 'poi-a'
+      registerReceipt({
+        name: 'PR-1',
+        order: 'PO-7',
+        after: Promise.reject(new Error('«750A» did not count on Pantalla.')),
+      })
+      await flush()
+      expect(registrations.get('PR-1').recount).toBe(true)
+      answers.start_receipt = () => ({ receipt: 'PR-1', order: 'PO-7' })
+      startReceiving('PO-7', { party_label: 'Tecnomaxx' }, { fresh: true })
+      await mountAt('/compras/recepcion/nueva?orden=PO-7')
+      await flush()
+      expect(router.currentRoute.value.params.name).toBe('PR-1')
+      expect(text('[data-recepcion-aviso]')).toBe(
+        'The receipt was not confirmed. «750A» did not count on Pantalla.',
+      )
+      expect(calls.some(([m]) => m === 'submit_doc')).toBe(false)
     })
 
     it('a scan made while the receipt is on its way waits for it, then counts', async () => {

@@ -62815,3 +62815,13 @@ msgstr "«{0}» no se contó en {1}."
 msgctxt "Recepción"
 msgid "{0} is on more than one line: count it on each."
 msgstr "{0} está en más de una línea: cuéntalo en cada una."
+
+#: frontend/src/composables/useRecepcion.js
+msgctxt "Recepción"
+msgid "A count got no answer. Check the receipt before confirming."
+msgstr "Un conteo se quedó sin respuesta. Revisa la recepción antes de confirmarla."
+
+#: frontend/src/pages/CompraRecepcion.vue
+msgctxt "Recepción"
+msgid "{0} is not on this receipt: that count did not go in."
+msgstr "{0} no está en esta recepción: ese conteo no entró."
