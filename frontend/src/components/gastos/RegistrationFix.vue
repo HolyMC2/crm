@@ -1,6 +1,7 @@
 <template>
   <!-- A refused background registration: what blocked it, the one fix that
-       clears it (applied and registered in one step), or who can do it. -->
+       clears it (applied and registered in one step, by the page: the hero
+       reads «Registrando…» at the tap), or who can do it. -->
   <section
     role="alert"
     class="mt-3 overflow-hidden rounded-7 border border-outline-red-2 bg-surface-base"
@@ -48,7 +49,6 @@
           v-if="fixable && canFix"
           variant="solid"
           class="min-h-11 sm:min-h-8"
-          :loading="busy"
           :disabled="kind === 'closed_period' && !postingDate"
           :label="copy.fix"
           @click="applyFix"
@@ -82,8 +82,6 @@
 import { computed, ref, watch } from 'vue'
 import { Button } from 'frappe-ui'
 import DateField from '@/components/ui/DateField.vue'
-import { problemOf } from '@/composables/useGastos'
-import { fixAndRegister } from '@/composables/useBillRegistrations'
 import { formatDay } from '@/utils/contactos'
 import LucideCircleAlert from '~icons/lucide/circle-alert'
 
@@ -94,11 +92,11 @@ const props = defineProps({
   // {state: 'failed', message, fix: {kind, can_fix, …}}
   registration: { type: Object, required: true },
   desk: { type: Boolean, default: false },
+  // Why the page's last «Resolver» was refused.
+  problem: { type: String, default: '' },
 })
-const emit = defineEmits(['retry', 'ask', 'queued'])
+const emit = defineEmits(['retry', 'ask', 'fix'])
 
-const busy = ref(false)
-const problem = ref('')
 const fix = computed(() => props.registration.fix || { kind: 'other' })
 const kind = computed(() => fix.value.kind || 'other')
 const fixable = computed(() =>
@@ -175,18 +173,10 @@ function openForm() {
   )
 }
 
-async function applyFix() {
-  busy.value = true
-  problem.value = ''
-  try {
-    await fixAndRegister({ ...props.doc, name: props.name }, kind.value, {
-      postingDate: kind.value === 'closed_period' ? postingDate.value : '',
-    })
-    emit('queued')
-  } catch (error) {
-    problem.value = problemOf(error).detail
-  } finally {
-    busy.value = false
-  }
+function applyFix() {
+  emit('fix', {
+    kind: kind.value,
+    postingDate: kind.value === 'closed_period' ? postingDate.value : '',
+  })
 }
 </script>

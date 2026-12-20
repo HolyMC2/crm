@@ -1,13 +1,14 @@
 <template>
   <!-- The bill's CFDI in place: what gives it its CFDI (each with «Quitar»),
        the received CFDIs for its amount (one tap links), «Subir XML» (checked
-       against the bill on the server) and «Pedir al proveedor». -->
+       against the bill on the server) and «Pedir al proveedor». A link, a
+       removal or an upload moves its row at the tap; the server's answer
+       settles the sheet, and a refusal puts the row back with why. -->
   <BottomSheet
     :open="open"
     :title="__('CFDI of the bill')"
     :subtitle="party"
-    :dismissible="!busy"
-    @update:open="(v) => !busy && emit('update:open', v)"
+    @update:open="(v) => emit('update:open', v)"
   >
     <div class="space-y-4 pb-2" data-testid="fiscal-sheet">
       <p v-if="loading" role="status" class="text-base text-ink-gray-6">
@@ -27,15 +28,16 @@
                 <span class="break-all text-base text-ink-gray-9">{{
                   row.label
                 }}</span>
-                <span class="text-sm text-ink-gray-6">{{
-                  cfdiSource(row.source)
-                }}</span>
+                <span
+                  class="text-sm text-ink-gray-6"
+                  :role="row.pending ? 'status' : undefined"
+                  >{{ PENDING[row.pending] || cfdiSource(row.source) }}</span
+                >
               </span>
               <button
-                v-if="row.can_undo"
+                v-if="row.can_undo && !row.pending"
                 type="button"
                 :class="['press', BTN.text]"
-                :disabled="busy"
                 @click="unlink(row)"
               >
                 {{ __('Remove') }}
@@ -70,9 +72,7 @@
               <button
                 type="button"
                 :class="['press', BTN.tonal]"
-                :disabled="
-                  busy || (row.source === 'sat' && !options.can_link_sat)
-                "
+                :disabled="row.source === 'sat' && !options.can_link_sat"
                 @click="link(row)"
               >
                 {{ __('Link') }}
@@ -101,7 +101,6 @@
         v-if="canRequest"
         type="button"
         :class="['press', BTN.text]"
-        :disabled="busy"
         data-fiscal-request
         @click="emit('request')"
       >
@@ -111,7 +110,6 @@
         v-if="options?.can_attach && missing"
         type="button"
         :class="['press', BTN.filled]"
-        :disabled="busy"
         data-fiscal-upload
         @click="picker?.click()"
       >
@@ -121,7 +119,7 @@
   </BottomSheet>
 </template>
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { toast } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
 import { BTN } from '@/documentos/tools'
@@ -139,13 +137,33 @@ const props = defineProps({
   currency: { type: String, default: '' },
   // The person may ask the supplier for it (pedir_factura_al_proveedor).
   canRequest: { type: Boolean, default: false },
+  // The page's write queue: `send(call)` resolves to { status, result, problem }.
+  send: {
+    type: Function,
+    default: async (call) => {
+      try {
+        return { status: 'done', result: await call() }
+      } catch (error) {
+        return { status: 'refused', problem: problemOf(error) }
+      }
+    },
+  },
 })
-const emit = defineEmits(['update:open', 'changed', 'request'])
-const options = ref(null)
+const emit = defineEmits(['update:open', 'request'])
+// The sheet as the server last answered it, and the writes still saving on top.
+const base = ref(null)
+const edits = shallowRef([])
+const options = computed(() =>
+  base.value
+    ? edits.value.reduce((shown, edit) => edit.apply(shown), base.value)
+    : null,
+)
 const loading = ref(false)
-const busy = ref(false)
 const problem = ref('')
 const picker = ref(null)
+const PENDING = { link: __('Linking…'), upload: __('Uploading…') }
+const same = (a, b) => a.source === b.source && a.ref === b.ref
+let uploads = 0
 
 const missing = computed(() =>
   ['missing', 'grace'].includes(options.value?.state),
@@ -162,14 +180,16 @@ const stateText = computed(
     })[options.value?.state] || '',
 )
 
-async function load() {
-  loading.value = true
-  problem.value = ''
+async function load(quiet = false) {
+  loading.value = !quiet
+  if (!quiet) problem.value = ''
   try {
-    options.value = await fiscalApi('bill_options', { name: props.name })
+    base.value = await fiscalApi('bill_options', { name: props.name })
   } catch (error) {
-    options.value = null
-    problem.value = problemOf(error).detail
+    if (!quiet) {
+      base.value = null
+      problem.value = problemOf(error).detail
+    }
   } finally {
     loading.value = false
   }
@@ -180,24 +200,37 @@ watch(
   { immediate: true },
 )
 
-async function run(method, args, done) {
-  busy.value = true
+// One write: its row moves at once (`apply`); the answer's options settle the
+// sheet; a refusal takes the edit back and says why; a lost answer reads.
+async function run(method, args, done, apply) {
+  const edit = { apply }
+  edits.value = [...edits.value, edit]
   problem.value = ''
-  try {
-    options.value = await fiscalApi(method, { name: props.name, ...args })
+  const answer = await props.send(() =>
+    fiscalApi(method, { name: props.name, ...args }),
+  )
+  edits.value = edits.value.filter((e) => e !== edit)
+  if (answer.status === 'done') {
+    base.value = answer.result
     toast.success(done)
-    emit('changed')
-  } catch (error) {
-    problem.value = problemOf(error).detail
-  } finally {
-    busy.value = false
+    return
   }
+  problem.value = answer.problem.detail
+  if (answer.status === 'unknown') load(true)
 }
 function link(row) {
   return run(
     'bill_link',
     { source: row.source, ref: row.ref },
     __('CFDI {0} linked', [row.uuid]),
+    (shown) => ({
+      ...shown,
+      candidates: (shown.candidates || []).filter((c) => !same(c, row)),
+      evidence: [
+        ...(shown.evidence || []),
+        { source: row.source, ref: row.ref, label: row.uuid, pending: 'link' },
+      ],
+    }),
   )
 }
 function unlink(row) {
@@ -205,23 +238,38 @@ function unlink(row) {
     'bill_unlink',
     { source: row.source, ref: row.ref },
     __('CFDI removed from the bill'),
+    (shown) => ({
+      ...shown,
+      evidence: (shown.evidence || []).filter((e) => !same(e, row)),
+    }),
   )
 }
 async function upload(event) {
   const file = event.target.files?.[0]
   event.target.value = ''
   if (!file) return
+  const row = { source: 'upload', ref: String(++uploads), label: file.name }
+  const apply = (shown) => ({
+    ...shown,
+    evidence: [...(shown.evidence || []), { ...row, pending: 'upload' }],
+  })
+  // The file is a row at once while it is read and sent.
+  const reading = { apply }
+  edits.value = [...edits.value, reading]
   let content
   try {
     content = await fileBase64(file)
   } catch {
+    edits.value = edits.value.filter((e) => e !== reading)
     problem.value = __('That file could not be read. Choose it again.')
     return
   }
+  edits.value = edits.value.filter((e) => e !== reading)
   return run(
     'bill_upload_xml',
     { content, filename: file.name },
     __('XML attached to the bill'),
+    apply,
   )
 }
 </script>

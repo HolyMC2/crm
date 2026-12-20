@@ -1,13 +1,14 @@
 <template>
   <!-- «Devolver al proveedor»: what goes back from this bill, line by line (how
        many, or which serials), and why. ERPNext's own return of the bill is made
-       and read back: the debit note, what is left owed and in the store. -->
+       and read back: the debit note, what is left owed and in the store. It
+       closes at the tap (the page sends it); a refusal opens it again as
+       typed (`kept`), with why. -->
   <BottomSheet
     :open="open"
     :title="__('Return to the supplier')"
     :subtitle="party"
-    :dismissible="!busy"
-    @update:open="(v) => !busy && emit('update:open', v)"
+    @update:open="(v) => emit('update:open', v)"
   >
     <div class="space-y-4 pb-2" data-testid="return-sheet">
       <p v-if="loading" role="status" class="text-base text-ink-gray-6">
@@ -79,7 +80,6 @@
       <button
         type="button"
         :class="['press', BTN.text]"
-        :disabled="busy"
         @click="emit('update:open', false)"
       >
         {{ __('Cancel', null, 'Gastos') }}
@@ -88,7 +88,6 @@
         v-if="options?.allowed && options.lines.length"
         type="button"
         :class="['press', BTN.filled]"
-        :disabled="busy"
         data-return-send
         @click="send"
       >
@@ -102,7 +101,7 @@ import { reactive, ref, watch } from 'vue'
 import { BottomSheet, Field } from '@/components/ui'
 import { chipClass } from '@/components/ui/chipClass'
 import { BTN } from '@/documentos/tools'
-import { outcomeUnknown, problemOf, requestId } from '@/composables/useGastos'
+import { problemOf } from '@/composables/useGastos'
 import {
   facturaApi,
   returnLines,
@@ -113,15 +112,15 @@ const props = defineProps({
   open: { type: Boolean, default: false },
   name: { type: String, required: true },
   party: { type: String, default: '' },
+  // A refused return: { options, picks, reason, problem, rid } (rid while its answer is unknown).
+  kept: { type: Object, default: null },
 })
-const emit = defineEmits(['update:open', 'returned'])
+const emit = defineEmits(['update:open', 'send'])
 const options = ref(null)
 const loading = ref(false)
-const busy = ref(false)
 const problem = ref('')
 const reason = ref('')
 const picks = reactive({})
-let rid = null
 
 function picked(line, serial) {
   return (picks[line.row]?.serials || []).includes(serial)
@@ -132,20 +131,32 @@ function toggle(line, serial) {
   if (at >= 0) list.splice(at, 1)
   else list.push(serial)
 }
+function setPicks(from = {}) {
+  for (const key of Object.keys(picks)) delete picks[key]
+  for (const line of options.value?.lines || [])
+    picks[line.row] = {
+      qty: from[line.row]?.qty ?? '',
+      serials: [...(from[line.row]?.serials || [])],
+    }
+}
 
 watch(
   () => props.open,
   async (value) => {
     if (!value) return
-    loading.value = true
     problem.value = ''
+    if (props.kept) {
+      options.value = props.kept.options
+      setPicks(props.kept.picks)
+      reason.value = props.kept.reason || ''
+      problem.value = props.kept.problem || ''
+      return
+    }
+    loading.value = true
     reason.value = ''
-    rid = null
     try {
       options.value = await facturaApi('return_options', { name: props.name })
-      for (const key of Object.keys(picks)) delete picks[key]
-      for (const line of options.value.lines || [])
-        picks[line.row] = { qty: '', serials: [] }
+      setPicks()
     } catch (error) {
       options.value = null
       problem.value = problemOf(error).detail
@@ -156,26 +167,28 @@ watch(
   { immediate: true },
 )
 
-async function send() {
+// The page sends it: the sheet closes at the tap. The same return asked again
+// after a lost answer carries its request id, so it is booked once.
+function send() {
   problem.value = returnProblem(options.value.lines, picks)
   if (problem.value) return
-  busy.value = true
-  rid ||= requestId()
-  try {
-    const answer = await facturaApi('return_goods', {
-      request_id: rid,
-      name: props.name,
-      lines: returnLines(options.value.lines, picks),
+  const lines = returnLines(options.value.lines, picks)
+  const kept = props.kept
+  const same =
+    kept?.rid &&
+    kept.reason === reason.value &&
+    JSON.stringify(returnLines(kept.options.lines, kept.picks)) ===
+      JSON.stringify(lines)
+  emit('send', {
+    lines,
+    reason: reason.value,
+    typed: {
+      options: options.value,
+      picks: JSON.parse(JSON.stringify(picks)),
       reason: reason.value,
-    })
-    rid = null
-    emit('returned', answer)
-    emit('update:open', false)
-  } catch (error) {
-    if (!outcomeUnknown(error)) rid = null
-    problem.value = problemOf(error).detail
-  } finally {
-    busy.value = false
-  }
+    },
+    rid: same ? kept.rid : null,
+  })
+  emit('update:open', false)
 }
 </script>

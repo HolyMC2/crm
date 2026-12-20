@@ -1,13 +1,13 @@
 <template>
   <!-- «Programar pago»: the day it gets paid and who pays it. The payer gets
        the pendiente for that day; Compras › Facturas and the morning round
-       order the bill by it. -->
+       order the bill by it. It closes at the tap (the page saves it); a
+       refusal opens it again as typed (`kept`), with why. -->
   <BottomSheet
     :open="open"
     :title="__('Schedule payment')"
     :subtitle="party"
-    :dismissible="!busy"
-    @update:open="(v) => !busy && emit('update:open', v)"
+    @update:open="(v) => emit('update:open', v)"
   >
     <div class="space-y-4 pb-2" data-testid="schedule-sheet">
       <p v-if="loading" role="status" class="text-base text-ink-gray-6">
@@ -46,7 +46,6 @@
         v-if="options?.schedule"
         type="button"
         :class="['press', BTN.text]"
-        :disabled="busy"
         data-schedule-clear
         @click="save(true)"
       >
@@ -55,7 +54,7 @@
       <button
         type="button"
         :class="['press', BTN.filled]"
-        :disabled="busy || !form.date || !form.payer"
+        :disabled="!form.date || !form.payer"
         data-schedule-save
         @click="save(false)"
       >
@@ -66,32 +65,36 @@
 </template>
 <script setup>
 import { reactive, ref, watch } from 'vue'
-import { toast } from 'frappe-ui'
 import { BottomSheet, DateField, Field } from '@/components/ui'
 import { BTN } from '@/documentos/tools'
-import { outcomeUnknown, problemOf, requestId } from '@/composables/useGastos'
+import { problemOf } from '@/composables/useGastos'
 import { facturaApi } from '@/composables/useFacturaCompra'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
   name: { type: String, required: true },
   party: { type: String, default: '' },
+  // A refused save: { options, form, problem, rid } (rid while its answer is unknown).
+  kept: { type: Object, default: null },
 })
-const emit = defineEmits(['update:open', 'saved'])
+const emit = defineEmits(['update:open', 'save'])
 const options = ref(null)
 const loading = ref(false)
-const busy = ref(false)
 const problem = ref('')
 const form = reactive({ date: '', payer: '', note: '' })
-let rid = null
 
 watch(
   () => props.open,
   async (value) => {
     if (!value) return
-    loading.value = true
     problem.value = ''
-    rid = null
+    if (props.kept) {
+      options.value = props.kept.options
+      Object.assign(form, props.kept.form)
+      problem.value = props.kept.problem || ''
+      return
+    }
+    loading.value = true
     try {
       options.value = await facturaApi('schedule_options', { name: props.name })
       Object.assign(form, {
@@ -113,29 +116,23 @@ watch(
   { immediate: true },
 )
 
-async function save(clear) {
-  busy.value = true
-  problem.value = ''
-  rid ||= requestId()
-  try {
-    const answer = await facturaApi('schedule_payment', {
-      request_id: rid,
-      name: props.name,
-      date: clear ? '' : form.date,
-      payer: clear ? '' : form.payer,
-      note: clear ? '' : form.note,
-    })
-    rid = null
-    toast.success(
-      clear ? __('The payment plan was taken back') : __('Payment scheduled'),
-    )
-    emit('saved', answer)
-    emit('update:open', false)
-  } catch (error) {
-    if (!outcomeUnknown(error)) rid = null
-    problem.value = problemOf(error).detail
-  } finally {
-    busy.value = false
-  }
+// The page saves it: the sheet closes at the tap. The same plan asked again
+// after a lost answer carries its request id, so the server answers it once.
+function save(clear) {
+  const typed = { ...form }
+  const kept = props.kept
+  const same =
+    kept?.rid &&
+    ['date', 'payer', 'note'].every((key) => kept.form[key] === typed[key])
+  emit('save', {
+    clear,
+    form: typed,
+    options: options.value,
+    payerName:
+      options.value?.payers.find((p) => p.user === typed.payer)?.full_name ||
+      '',
+    rid: same && !clear ? kept.rid : null,
+  })
+  emit('update:open', false)
 }
 </script>

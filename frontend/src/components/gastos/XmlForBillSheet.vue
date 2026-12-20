@@ -2,12 +2,12 @@
   <!-- Gastos' «Subir CFDI del proveedor (XML)»: the same check as the bill's own
        CFDI step. The XML is read, the bills it fits and that still lack their
        CFDI are offered (one tap attaches it); with none, Archivos registers
-       the purchase from it. -->
+       the purchase from it. The file and the bill it goes to show at the tap
+       while the server reads or attaches it; the sheet stays usable. -->
   <BottomSheet
     :open="open"
     :title="__('Upload supplier CFDI (XML)')"
-    :dismissible="!busy"
-    @update:open="(v) => !busy && emit('update:open', v)"
+    @update:open="(v) => emit('update:open', v)"
   >
     <div class="space-y-4 pb-2" data-testid="xml-for-bill">
       <template v-if="found">
@@ -54,10 +54,16 @@
                   .join(' · ')
               }}</span>
             </span>
+            <span
+              v-if="attaching === bill.name"
+              role="status"
+              class="text-sm text-ink-gray-7"
+              >{{ __('Uploading…') }}</span
+            >
             <button
+              v-else-if="!attaching"
               type="button"
               :class="['press', BTN.tonal]"
-              :disabled="busy"
               @click="attach(bill)"
             >
               {{ __('Attach') }}
@@ -65,6 +71,9 @@
           </li>
         </ul>
       </template>
+      <p v-else-if="reading" role="status" class="text-base text-ink-gray-7">
+        {{ __('Reading {0}…', [reading]) }}
+      </p>
       <p v-else class="text-base text-ink-gray-7">
         {{ __('Choose the XML the supplier sent.') }}
       </p>
@@ -92,7 +101,7 @@
       <button
         type="button"
         :class="['press', found ? BTN.tonal : BTN.filled]"
-        :disabled="busy"
+        :disabled="!!attaching"
         @click="picker?.click()"
       >
         {{ found ? __('Choose another XML') : __('Choose the XML') }}
@@ -114,9 +123,12 @@ const emit = defineEmits(['update:open'])
 const router = useRouter()
 const picker = ref(null)
 const found = ref(null)
-const busy = ref(false)
+// The file being read, and the bill it is being attached to.
+const reading = ref('')
+const attaching = ref('')
 const problem = ref('')
 let chosen = null
+let reads = 0
 
 watch(
   () => props.open,
@@ -124,6 +136,7 @@ watch(
     if (!value) return
     found.value = null
     problem.value = ''
+    reading.value = ''
     chosen = null
   },
 )
@@ -132,30 +145,39 @@ async function read(event) {
   const file = event.target.files?.[0]
   event.target.value = ''
   if (!file) return
-  busy.value = true
+  const turn = ++reads
+  found.value = null
   problem.value = ''
+  reading.value = file.name
   try {
-    chosen = { content: await fileBase64(file), filename: file.name }
-    found.value = await fiscalApi('bills_for_xml', { content: chosen.content })
+    const content = await fileBase64(file)
+    const bills = await fiscalApi('bills_for_xml', { content })
+    // Another XML was chosen meanwhile: that one is shown.
+    if (turn !== reads) return
+    chosen = { content, filename: file.name }
+    found.value = bills
   } catch (error) {
-    found.value = null
+    if (turn !== reads) return
     problem.value = problemOf(error).detail
   } finally {
-    busy.value = false
+    if (turn === reads) reading.value = ''
   }
 }
 async function attach(bill) {
-  busy.value = true
+  attaching.value = bill.name
   problem.value = ''
   try {
     await fiscalApi('bill_upload_xml', { name: bill.name, ...chosen })
     toast.success(__('XML attached to {0}', [bill.name]))
+    // Still here: on to the bill. Closed meanwhile: the toast says it.
+    if (!props.open) return
     emit('update:open', false)
     router.push({ name: 'GastoFactura', params: { name: bill.name } })
   } catch (error) {
-    problem.value = problemOf(error).detail
+    if (props.open) problem.value = problemOf(error).detail
+    else toast.error(problemOf(error).detail)
   } finally {
-    busy.value = false
+    attaching.value = ''
   }
 }
 function toArchivos() {

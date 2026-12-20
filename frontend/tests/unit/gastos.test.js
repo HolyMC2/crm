@@ -41,6 +41,7 @@ import { createApp, h, nextTick, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import Gastos from '@/pages/Gastos.vue'
 import GastoEmpleado from '@/pages/GastoEmpleado.vue'
+import XmlForBillSheet from '@/components/gastos/XmlForBillSheet.vue'
 import {
   forgetPayOptions,
   gastosBoot,
@@ -1647,6 +1648,14 @@ describe('gastosPages', () => {
         can_link_sat: true,
       }
       answers.bill_link = { ...answers.bill_options, state: 'evidence' }
+      // The books mark it first: once linked the bill has its CFDI and no marks.
+      row.querySelector('[data-sin-cfdi="proveedor"]').click()
+      await flush()
+      expect(calls.find(([m]) => m === 'sin_cfdi')?.[1]).toMatchObject({
+        name: 'PI-1',
+        alcance: 'proveedor',
+        valor: 1,
+      })
       row.querySelector('[data-fiscal-open]').click()
       const link = await vi.waitFor(() => {
         const found = [
@@ -1662,13 +1671,7 @@ describe('gastosPages', () => {
         source: 'sat',
         ref: 'U-1',
       })
-      row.querySelector('[data-sin-cfdi="proveedor"]').click()
-      await flush()
-      expect(calls.find(([m]) => m === 'sin_cfdi')?.[1]).toMatchObject({
-        name: 'PI-1',
-        alcance: 'proveedor',
-        valor: 1,
-      })
+      expect(row.textContent).toContain('With CFDI')
       // Back returns to Facturas, not Gastos.
       expect(
         root.querySelector('[aria-label="Back to Compras"]'),
@@ -2060,23 +2063,29 @@ describe('gastosPages', () => {
         ],
       }
       answers.invoice = held
-      answers.release_hold = { name: 'PI-1', on_hold: false }
+      answers.release_hold = {
+        name: 'PI-1',
+        on_hold: false,
+        bill: {
+          ...held,
+          document: bill(),
+          actions: [{ key: 'pay', allowed: true }],
+        },
+      }
       await mountAt('/gastos/factura/PI-1')
       expect(root.textContent).toContain('retenida hasta el 11-10-2026')
       expect(root.textContent).toContain('On hold')
       const buttons = () => [...root.querySelectorAll('button')]
       expect(buttons().map((b) => b.textContent.trim())).not.toContain('Pay')
-      answers.invoice = {
-        ...held,
-        document: bill(),
-        actions: [{ key: 'pay', allowed: true }],
-      }
+      const reads = calls.filter(([m]) => m === 'invoice').length
       buttons()
         .find((b) => b.textContent.trim() === 'Release hold')
         .click()
       await flush()
       const release = calls.find(([m]) => m === 'release_hold')[1]
-      expect(release).toMatchObject({ name: 'PI-1' })
+      expect(release).toMatchObject({ name: 'PI-1', with_bill: 1 })
+      // The answer paints the released bill: no read of it.
+      expect(calls.filter(([m]) => m === 'invoice').length).toBe(reads)
       expect(release.request_id).toBeTruthy()
       expect(root.textContent).toContain('Hold released')
       expect(buttons().map((b) => b.textContent.trim())).toContain('Pay')
@@ -3075,6 +3084,610 @@ describe('gastosPages', () => {
       expect(toast.error).toHaveBeenCalledWith(
         '1 of 2 payments cancelled. Ya está conciliado.',
       )
+    })
+  })
+
+  describe("a bill's own writes answer at the tap", () => {
+    const FISCAL = {
+      state: 'missing',
+      bill_ticket: false,
+      supplier_ticket: false,
+      can_mark: true,
+    }
+    const record = (doc = {}, extra = {}) => ({
+      document: bill({ fiscal: FISCAL, ...doc }),
+      schedule: [],
+      orders: [],
+      payments: [],
+      assignments: [],
+      actions: [{ key: 'pay', allowed: true }],
+      pasos: {
+        steps: [],
+        next: null,
+        schedule: null,
+        can_schedule: true,
+        returns: true,
+        can_request_cfdi: false,
+      },
+      ...extra,
+    })
+    // The held writes wait for the test to answer them; whatever a test leaves
+    // held is refused after it, so the page's queue never stays blocked.
+    let unanswered = []
+    afterEach(async () => {
+      for (const resolve of unanswered)
+        resolve({ ok: false, status: 417, json: async () => ({}) })
+      unanswered = []
+      await flush()
+    })
+    function hold(...methods) {
+      const held = []
+      const base = globalThis.fetch
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url, init) => {
+          const method = String(url).split('.').pop()
+          if (!methods.includes(method)) return base(url, init)
+          const body = JSON.parse(init.body)
+          calls.push([method, body])
+          return new Promise((resolve) => {
+            held.push({ method, body, resolve })
+            unanswered.push(resolve)
+          })
+        }),
+      )
+      const last = (method) => held.filter((h) => h.method === method).at(-1)
+      return {
+        held,
+        sent: (method) => held.filter((h) => h.method === method),
+        answer: (method, message) =>
+          last(method).resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({ message }),
+          }),
+        refuse: (method, text, exc = 'ValidationError') =>
+          last(method).resolve({
+            ok: false,
+            status: exc === 'PermissionError' ? 403 : 417,
+            json: async () => ({
+              exc_type: exc,
+              _server_messages: JSON.stringify([
+                JSON.stringify({ message: text }),
+              ]),
+            }),
+          }),
+        lose: (method) =>
+          last(method).resolve({
+            ok: false,
+            status: 503,
+            json: async () => ({}),
+          }),
+      }
+    }
+    const count = (method) => calls.filter(([m]) => m === method).length
+    const chip = () => root.querySelector('[data-sin-cfdi="factura"]')
+    const fiscalRow = () => root.querySelector('[data-testid="bill-fiscal"]')
+    const hero = () => root.querySelector('[data-testid="bill-hero"]')
+    const inDialog = (label) =>
+      [...document.body.querySelectorAll('[role="dialog"] button')].find(
+        (b) => b.textContent.trim() === label,
+      )
+
+    it('«Llegó con ticket» flips at the tap and settles from the answer, with no read of the bill', async () => {
+      answers.invoice = record()
+      const writes = hold('sin_cfdi')
+      await mountAt('/gastos/factura/PI-1')
+      const reads = count('invoice')
+      chip().click()
+      await nextTick()
+      // Before the server answers: pressed, the line says why, nothing locked.
+      expect(writes.sent('sin_cfdi')).toHaveLength(1)
+      expect(chip().getAttribute('aria-pressed')).toBe('true')
+      expect(chip().disabled).toBe(false)
+      expect(fiscalRow().textContent).toContain('No CFDI: ticket')
+      expect(writes.sent('sin_cfdi')[0].body).toMatchObject({
+        name: 'PI-1',
+        alcance: 'factura',
+        valor: 1,
+      })
+      writes.answer('sin_cfdi', {
+        name: 'PI-1',
+        alcance: 'factura',
+        valor: 1,
+        fiscal: { ...FISCAL, state: 'ticket', bill_ticket: true },
+        modified: '2026-10-06 10:05:00',
+      })
+      await flush()
+      expect(chip().getAttribute('aria-pressed')).toBe('true')
+      expect(fiscalRow().textContent).toContain('No CFDI: ticket')
+      expect(count('invoice')).toBe(reads)
+      // Off again: the state the bill had without the mark, at the tap.
+      chip().click()
+      await nextTick()
+      expect(chip().getAttribute('aria-pressed')).toBe('false')
+      expect(fiscalRow().textContent).toContain('Missing CFDI')
+      expect(writes.sent('sin_cfdi')[1].body.request_id).not.toBe(
+        writes.sent('sin_cfdi')[0].body.request_id,
+      )
+    })
+
+    it('a refused mark goes back, and the CFDI row says why with the ask', async () => {
+      answers.invoice = record()
+      const writes = hold('sin_cfdi')
+      await mountAt('/gastos/factura/PI-1')
+      root.querySelector('[data-sin-cfdi="proveedor"]').click()
+      await nextTick()
+      expect(
+        root
+          .querySelector('[data-sin-cfdi="proveedor"]')
+          .getAttribute('aria-pressed'),
+      ).toBe('true')
+      expect(fiscalRow().textContent).toContain('The supplier gives no CFDI')
+      writes.refuse(
+        'sin_cfdi',
+        'Decir que un proveedor no da factura le toca al dueño.',
+        'PermissionError',
+      )
+      await flush()
+      expect(
+        root
+          .querySelector('[data-sin-cfdi="proveedor"]')
+          .getAttribute('aria-pressed'),
+      ).toBe('false')
+      const why = fiscalRow().querySelector('[data-fiscal-problem]')
+      expect(why.textContent).toContain('le toca al dueño')
+      expect(why.textContent).toContain('Ask for a review')
+      expect(fiscalRow().textContent).toContain('Missing CFDI')
+    })
+
+    it('a lost mark is asked again with the same request id, pressed until it answers', async () => {
+      answers.invoice = record()
+      const writes = hold('sin_cfdi')
+      await mountAt('/gastos/factura/PI-1')
+      vi.useFakeTimers()
+      try {
+        chip().click()
+        await vi.advanceTimersByTimeAsync(0)
+        writes.lose('sin_cfdi')
+        await vi.advanceTimersByTimeAsync(0)
+        expect(chip().getAttribute('aria-pressed')).toBe('true')
+        await vi.advanceTimersByTimeAsync(1000)
+        const [first, again] = writes.sent('sin_cfdi')
+        expect(again.body.request_id).toBe(first.body.request_id)
+        writes.answer('sin_cfdi', {
+          fiscal: { ...FISCAL, state: 'ticket', bill_ticket: true },
+        })
+        await vi.advanceTimersByTimeAsync(0)
+        expect(chip().getAttribute('aria-pressed')).toBe('true')
+        expect(fiscalRow().querySelector('[data-fiscal-problem]')).toBeNull()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('«Ligar» moves the CFDI at the tap; its answer gives the bill its CFDI with no read of the bill', async () => {
+      answers.invoice = record()
+      answers.bill_options = {
+        applies: true,
+        ...FISCAL,
+        evidence: [],
+        candidates: [
+          {
+            source: 'sat',
+            ref: 'U-1',
+            uuid: 'U-1',
+            issuer: 'Renta Local SA',
+            total: 1000,
+            date: '2026-10-01',
+          },
+        ],
+        can_attach: true,
+        can_link_sat: true,
+      }
+      const writes = hold('bill_link')
+      await mountAt('/gastos/factura/PI-1')
+      const reads = count('invoice')
+      fiscalRow().querySelector('[data-fiscal-open]').click()
+      const link = await vi.waitFor(() => {
+        const found = document.body.querySelector(
+          '[data-fiscal-candidate] button',
+        )
+        expect(found).toBeTruthy()
+        return found
+      })
+      link.click()
+      await nextTick()
+      // At the tap: no longer a candidate, a linked row reading «Linking…».
+      expect(document.body.querySelector('[data-fiscal-candidate]')).toBeNull()
+      const row = document.body.querySelector('[data-fiscal-evidence]')
+      expect(row.textContent).toContain('U-1')
+      expect(row.textContent).toContain('Linking…')
+      writes.answer('bill_link', {
+        ...answers.bill_options,
+        state: 'evidence',
+        evidence: [{ source: 'sat', ref: 'U-1', label: 'U-1', can_undo: true }],
+        candidates: [],
+        modified: '2026-10-06 10:00:00',
+      })
+      await flush()
+      const linked = document.body.querySelectorAll('[data-fiscal-evidence]')
+      expect(linked).toHaveLength(1)
+      expect(linked[0].textContent).not.toContain('Linking…')
+      expect(fiscalRow().textContent).toContain('With CFDI')
+      expect(count('invoice')).toBe(reads)
+    })
+
+    it('a refused link puts the CFDI back with why, in the sheet', async () => {
+      answers.invoice = record()
+      answers.bill_options = {
+        applies: true,
+        ...FISCAL,
+        evidence: [],
+        candidates: [
+          { source: 'sat', ref: 'U-1', uuid: 'U-1', issuer: 'Otro SA' },
+        ],
+        can_attach: true,
+        can_link_sat: true,
+      }
+      const writes = hold('bill_link')
+      await mountAt('/gastos/factura/PI-1')
+      fiscalRow().querySelector('[data-fiscal-open]').click()
+      const link = await vi.waitFor(() => {
+        const found = document.body.querySelector(
+          '[data-fiscal-candidate] button',
+        )
+        expect(found).toBeTruthy()
+        return found
+      })
+      link.click()
+      await nextTick()
+      expect(
+        document.body.querySelector('[data-fiscal-evidence]').textContent,
+      ).toContain('Linking…')
+      writes.refuse('bill_link', 'Lo emitió Otro SA, que no es Renta Local.')
+      await flush()
+      expect(
+        document.body.querySelector('[data-fiscal-candidate]').textContent,
+      ).toContain('Otro SA')
+      expect(document.body.querySelector('[data-fiscal-evidence]')).toBeNull()
+      expect(
+        document.body.querySelector(
+          '[data-testid="fiscal-sheet"] [role="alert"]',
+        ).textContent,
+      ).toContain('que no es Renta Local')
+      expect(fiscalRow().textContent).toContain('Missing CFDI')
+    })
+
+    const pick = async (input, name) => {
+      const file = new File(['<cfdi:Comprobante/>'], name, { type: 'text/xml' })
+      Object.defineProperty(input, 'files', {
+        value: [file],
+        configurable: true,
+      })
+      input.dispatchEvent(new Event('change'))
+    }
+
+    it('«Subir XML» shows the file at the tap as «Subiendo…» and the sheet stays usable', async () => {
+      answers.invoice = record()
+      answers.bill_options = {
+        applies: true,
+        ...FISCAL,
+        evidence: [],
+        candidates: [],
+        can_attach: true,
+        can_link_sat: true,
+      }
+      const writes = hold('bill_upload_xml')
+      await mountAt('/gastos/factura/PI-1')
+      const reads = count('invoice')
+      fiscalRow().querySelector('[data-fiscal-open]').click()
+      const input = await vi.waitFor(() => {
+        const found = document.body.querySelector('[data-fiscal-file]')
+        expect(found).toBeTruthy()
+        return found
+      })
+      await pick(input, 'F-77.xml')
+      const row = await vi.waitFor(() => {
+        const found = document.body.querySelector('[data-fiscal-evidence]')
+        expect(found?.textContent).toContain('Uploading…')
+        return found
+      })
+      expect(row.textContent).toContain('F-77.xml')
+      expect(document.body.querySelector('[data-fiscal-upload]').disabled).toBe(
+        false,
+      )
+      await vi.waitFor(() =>
+        expect(writes.sent('bill_upload_xml')).toHaveLength(1),
+      )
+      writes.answer('bill_upload_xml', {
+        ...answers.bill_options,
+        state: 'evidence',
+        evidence: [
+          { source: 'file', ref: 'F1', label: 'U-9.xml', can_undo: true },
+        ],
+      })
+      await flush()
+      const linked = document.body.querySelectorAll('[data-fiscal-evidence]')
+      expect(linked).toHaveLength(1)
+      expect(linked[0].textContent).toContain('U-9.xml')
+      expect(fiscalRow().textContent).toContain('With CFDI')
+      expect(count('invoice')).toBe(reads)
+    })
+
+    it('Gastos «Subir CFDI»: the file reads at the tap, «Adjuntar» shows «Subiendo…» and the sheet waits on it', async () => {
+      const writes = hold('bills_for_xml', 'bill_upload_xml')
+      const blank = { render: () => null }
+      const router = createRouter({
+        history: createMemoryHistory('/crm'),
+        routes: [
+          { path: '/gastos', name: 'Gastos', component: blank },
+          {
+            path: '/gastos/factura/:name',
+            name: 'GastoFactura',
+            component: blank,
+          },
+          { path: '/archivos', name: 'Archivos', component: blank },
+        ],
+      })
+      router.push('/gastos')
+      await router.isReady()
+      const open = ref(true)
+      root = document.createElement('div')
+      document.body.appendChild(root)
+      app = createApp({
+        render: () =>
+          h(XmlForBillSheet, {
+            open: open.value,
+            'onUpdate:open': (value) => (open.value = value),
+          }),
+      })
+      app.use(router)
+      app.config.globalProperties.__ = window.__
+      app.mount(root)
+      await flush()
+      const input = document.body.querySelector('[data-xml-file]')
+      await pick(input, 'proveedor.xml')
+      const sheet = () =>
+        document.body.querySelector('[data-testid="xml-for-bill"]')
+      await vi.waitFor(() =>
+        expect(sheet().textContent).toContain('Reading proveedor.xml…'),
+      )
+      await vi.waitFor(() =>
+        expect(writes.sent('bills_for_xml')).toHaveLength(1),
+      )
+      writes.answer('bills_for_xml', {
+        card: { issuer: 'Renta Local SA', total: 1000, currency: 'MXN' },
+        bills: [
+          {
+            name: 'PI-1',
+            supplier: 'Renta Local',
+            total: 1000,
+            currency: 'MXN',
+          },
+          {
+            name: 'PI-2',
+            supplier: 'Renta Local',
+            total: 1000,
+            currency: 'MXN',
+          },
+        ],
+      })
+      await flush()
+      const attach = [...sheet().querySelectorAll('[data-xml-bill] button')]
+      expect(attach).toHaveLength(2)
+      attach[0].click()
+      await nextTick()
+      // At the tap: this bill reads «Subiendo…», the other waits, the sheet stays.
+      const rows = sheet().querySelectorAll('[data-xml-bill]')
+      expect(rows[0].querySelector('[role="status"]').textContent).toContain(
+        'Uploading…',
+      )
+      expect(rows[1].querySelector('button')).toBeNull()
+      writes.answer('bill_upload_xml', { applies: true, state: 'evidence' })
+      await flush()
+      await vi.waitFor(() =>
+        expect(router.currentRoute.value.path).toBe('/gastos/factura/PI-1'),
+      )
+      expect(open.value).toBe(false)
+    })
+
+    it('«Liberar retención» reads «Liberando…» at the tap and offers «Pagar» only once it answers', async () => {
+      const held = record(
+        { on_hold: true },
+        {
+          actions: [
+            {
+              key: 'pay',
+              allowed: false,
+              reason: 'Esta factura está retenida.',
+              fallback: 'release',
+            },
+          ],
+        },
+      )
+      answers.invoice = held
+      const writes = hold('release_hold')
+      await mountAt('/gastos/factura/PI-1')
+      const reads = count('invoice')
+      root.querySelector('[data-step="release"]').click()
+      await nextTick()
+      expect(writes.sent('release_hold')[0].body).toMatchObject({
+        name: 'PI-1',
+        with_bill: 1,
+      })
+      expect(hero().querySelector('[role="status"]').textContent).toContain(
+        'Releasing…',
+      )
+      expect(root.querySelector('[data-step="release"]')).toBeNull()
+      expect(root.querySelector('[data-step="pay"]')).toBeNull()
+      writes.answer('release_hold', {
+        name: 'PI-1',
+        on_hold: false,
+        bill: record(),
+      })
+      await flush()
+      expect(hero().textContent).not.toContain('Releasing…')
+      expect(root.querySelector('[data-step="pay"]')).toBeTruthy()
+      expect(count('invoice')).toBe(reads)
+    })
+
+    it('«Programar» closes at the tap with the typed plan in the hero; refused, the sheet comes back as typed', async () => {
+      answers.invoice = record()
+      answers.schedule_options = {
+        schedule: null,
+        payers: [{ user: 'ana@example.test', full_name: 'Ana Pagos' }],
+        me: 'pagos@example.test',
+        today: '2026-10-06',
+      }
+      const writes = hold('schedule_payment')
+      await mountAt('/gastos/factura/PI-1')
+      const reads = count('invoice')
+      // the sheet opens from the bolt's step
+      root.querySelector('[data-testid="documentos-acciones"]').click()
+      await flush()
+      const door = [...document.body.querySelectorAll('button, a')].find(
+        (b) => b.textContent.trim() === 'Schedule payment',
+      )
+      door.click()
+      await flush()
+      const sheet = () =>
+        document.body.querySelector('[data-testid="schedule-sheet"]')
+      await vi.waitFor(() => expect(sheet()).toBeTruthy())
+      const payer = sheet().querySelector('select')
+      payer.value = 'ana@example.test'
+      payer.dispatchEvent(new Event('change'))
+      await nextTick()
+      document.body.querySelector('[data-schedule-save]').click()
+      await nextTick()
+      // At the tap: the sheet is gone and the hero names the day and the payer.
+      expect(sheet()).toBeNull()
+      expect(
+        root.querySelector('[data-testid="bill-schedule"]').textContent,
+      ).toContain('Ana Pagos pays it')
+      expect(writes.sent('schedule_payment')[0].body).toMatchObject({
+        name: 'PI-1',
+        date: '2026-10-06',
+        payer: 'ana@example.test',
+        with_bill: 1,
+      })
+      writes.refuse(
+        'schedule_payment',
+        'Esa persona no paga facturas; elige a alguien que sí.',
+        'PermissionError',
+      )
+      await flush()
+      await vi.waitFor(() => expect(sheet()).toBeTruthy())
+      expect(sheet().querySelector('select').value).toBe('ana@example.test')
+      expect(sheet().querySelector('[role="alert"]').textContent).toContain(
+        'Esa persona no paga facturas',
+      )
+      expect(root.querySelector('[data-testid="bill-schedule"]')).toBeNull()
+      expect(count('invoice')).toBe(reads)
+    })
+
+    it('«Devolver» reads «Devolviendo…» at the tap; «Deshacer» comes only with the answer', async () => {
+      answers.invoice = record()
+      answers.return_options = {
+        allowed: true,
+        reason: null,
+        lines: [
+          {
+            row: 'r1',
+            item: 'MICA',
+            item_name: 'Mica',
+            left: 2,
+            on_hand: 2,
+            serial: false,
+            serials: [],
+          },
+        ],
+      }
+      const writes = hold('return_goods')
+      await mountAt('/gastos/factura/PI-1')
+      const reads = count('invoice')
+      root.querySelector('[data-testid="documentos-acciones"]').click()
+      await flush()
+      ;[...document.body.querySelectorAll('button, a')]
+        .find((b) => b.textContent.trim() === 'Return to the supplier')
+        .click()
+      const qty = await vi.waitFor(() => {
+        const found = document.body.querySelector('[data-return-line] input')
+        expect(found).toBeTruthy()
+        return found
+      })
+      qty.value = '1'
+      qty.dispatchEvent(new Event('input'))
+      await nextTick()
+      document.body.querySelector('[data-return-send]').click()
+      await nextTick()
+      expect(
+        document.body.querySelector('[data-testid="return-sheet"]'),
+      ).toBeNull()
+      expect(hero().querySelector('[role="status"]').textContent).toContain(
+        'Returning…',
+      )
+      expect(writes.sent('return_goods')[0].body).toMatchObject({
+        name: 'PI-1',
+        lines: [{ row: 'r1', qty: 1, serials: [] }],
+        with_bill: 1,
+      })
+      expect(
+        toast.success.mock.calls.some(([text]) => /Returned/.test(text)),
+      ).toBe(false)
+      writes.answer('return_goods', {
+        name: 'PI-1',
+        documents: [{ doctype: 'Purchase Invoice', name: 'PI-RET-1' }],
+        debit_notes: ['PI-RET-1'],
+        outstanding_amount: 500,
+        lines: [],
+        bill: record({ outstanding_amount: 500 }),
+      })
+      await flush()
+      expect(hero().textContent).not.toContain('Returning…')
+      expect(toast.success).toHaveBeenCalledWith(
+        'Returned: debit note PI-RET-1',
+        expect.objectContaining({
+          action: expect.objectContaining({ label: 'Undo' }),
+        }),
+      )
+      expect(count('invoice')).toBe(reads)
+    })
+
+    it('«Registrar» reads «Registrando…» at the tap, before the server queues it', async () => {
+      answers.invoice = record(
+        { docstatus: 0, paid: 0, outstanding_amount: 0 },
+        { actions: [{ key: 'submit', allowed: true }] },
+      )
+      const writes = hold('submit_bill')
+      await mountAt('/gastos/factura/PI-1')
+      root.querySelector('[data-step="submit"]').click()
+      await flush()
+      inDialog('Register').click()
+      await nextTick()
+      expect(writes.sent('submit_bill')).toHaveLength(1)
+      await vi.waitFor(() =>
+        expect(
+          document.body.querySelector('[role="dialog"]')?.textContent || '',
+        ).not.toContain('Register this bill?'),
+      )
+      expect(
+        root.querySelector('[data-testid="bill-status"]').textContent,
+      ).toBe('Registering…')
+      expect(root.querySelector('[data-step="submit"]')).toBeNull()
+      writes.refuse(
+        'submit_bill',
+        'Otro usuario cambió esta compra.',
+        'TimestampMismatchError',
+      )
+      await flush()
+      expect(
+        root.querySelector('[data-testid="bill-status"]').textContent,
+      ).not.toBe('Registering…')
+      expect(hero().querySelector('[role="alert"]').textContent).toContain(
+        'Otro usuario cambió esta compra.',
+      )
+      expect(root.querySelector('[data-step="submit"]')).toBeTruthy()
     })
   })
 })

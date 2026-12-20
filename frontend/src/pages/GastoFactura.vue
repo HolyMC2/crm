@@ -126,11 +126,11 @@
               {{ stateLine }}
             </p>
             <p
-              v-if="pasos?.schedule"
+              v-if="schedule"
               class="break-words text-sm text-ink-gray-7"
               data-testid="bill-schedule"
             >
-              {{ scheduleLine(pasos.schedule, formatDay) }}
+              {{ scheduleLine(schedule, formatDay) }}
             </p>
             <PresupuestoChip
               v-if="budgetOn && doc.name"
@@ -146,6 +146,8 @@
               :doc="doc"
               :registration="registrationFailed"
               :desk="!!boot?.capabilities?.desk"
+              :problem="fixProblem"
+              @fix="fixRegistration"
               @retry="reviewOpen = true"
               @ask="(note) => ask('review', note)"
             />
@@ -202,10 +204,10 @@
               </div>
             </div>
             <div class="flex flex-wrap gap-2 pt-2" data-testid="bill-next">
-              <!-- A payment or the registration saving: where its step was,
-                   until the server says. -->
+              <!-- A payment, the registration, the release or a return saving:
+                   where its step was, until the server says. -->
               <span
-                v-if="saving || registering"
+                v-if="savingLabel"
                 role="status"
                 class="inline-flex min-h-12 items-center gap-2 rounded-full bg-surface-blue-1 px-5 text-base-medium text-ink-blue-9"
                 :data-bill-paying="saving ? '' : undefined"
@@ -228,7 +230,6 @@
                 :key="step.key"
                 type="button"
                 :class="['press', i === 0 ? BTN.filled : BTN.tonal]"
-                :disabled="busy && step.key === 'release'"
                 :data-step="step.key"
                 @pointerdown="step.key === 'pay' && warmPay()"
                 @click="step.run()"
@@ -433,7 +434,6 @@
                       type="button"
                       :class="chipClass(fiscal.bill_ticket)"
                       :aria-pressed="fiscal.bill_ticket"
-                      :disabled="busy"
                       data-sin-cfdi="factura"
                       @click="markTicket('factura', !fiscal.bill_ticket)"
                     >
@@ -444,11 +444,34 @@
                       type="button"
                       :class="chipClass(fiscal.supplier_ticket)"
                       :aria-pressed="fiscal.supplier_ticket"
-                      :disabled="busy"
                       data-sin-cfdi="proveedor"
                       @click="markTicket('proveedor', !fiscal.supplier_ticket)"
                     >
                       {{ __('{0} never gives a CFDI', [doc.party]) }}
+                    </button>
+                  </span>
+                  <!-- A mark the server refused: back as it was, why, and the way on. -->
+                  <span
+                    v-if="fiscalProblem"
+                    role="alert"
+                    class="flex flex-wrap items-center gap-x-2 pt-1 text-sm text-ink-red-7"
+                    data-fiscal-problem
+                  >
+                    <span class="break-words">{{ fiscalProblem.detail }}</span>
+                    <button
+                      type="button"
+                      :class="['press', BTN.text]"
+                      @click="
+                        fiscalProblem.kind === 'offline'
+                          ? refresh()
+                          : ask('review', fiscalProblem.detail)
+                      "
+                    >
+                      {{
+                        fiscalProblem.kind === 'offline'
+                          ? fiscalProblem.action
+                          : __('Ask for a review')
+                      }}
                     </button>
                   </span>
                 </span>
@@ -583,7 +606,6 @@
     <ConfirmSheet
       v-model:open="reviewOpen"
       :copy="registerCopy"
-      :busy="busy"
       @confirm="submitBill"
     />
     <EditSheet
@@ -626,8 +648,8 @@
       :party="doc.party || ''"
       :currency="doc.currency || ''"
       :can-request="!!pasos?.can_request_cfdi"
+      :send="sendCfdi"
       @update:open="(v) => !v && (sheet = '')"
-      @changed="load"
       @request="sheet = 'request'"
     />
     <RequestCfdiSheet
@@ -643,16 +665,18 @@
       :open="true"
       :name="props.name"
       :party="doc.party || ''"
+      :kept="kept.schedule"
       @update:open="(v) => !v && (sheet = '')"
-      @saved="load"
+      @save="saveSchedule"
     />
     <ReturnSheet
       v-if="sheet === 'return'"
       :open="true"
       :name="props.name"
       :party="doc.party || ''"
+      :kept="kept.return"
       @update:open="(v) => !v && (sheet = '')"
-      @returned="returned"
+      @send="sendReturn"
     />
     <OrdenReparaciones
       v-if="sheet === 'repair'"
@@ -716,11 +740,14 @@ import { hoyLive } from '@/composables/useHoy'
 import { registrationOf } from '@/composables/gastosRegistrations'
 import {
   REGISTRATION_CHANGED,
+  fixAndRegister,
   registerInBackground,
 } from '@/composables/useBillRegistrations'
+import { useTapWrites } from '@/composables/useTapWrites'
 import {
   LIVE_DOCTYPES,
   RECORD_KEYS,
+  RESEND_MS,
   answerElsewhere,
   bankLabel,
   bankUrl,
@@ -809,18 +836,41 @@ const ROW_ICON =
 const data = ref({})
 const loading = ref(false)
 const loaded = ref(false)
-const busy = ref(false)
 const problem = ref(null)
 const guard = ref(null)
 const notice = ref('')
 const reviewOpen = ref(false)
 const payOpen = ref(false)
 const approval = reactive({ open: false, action: '', reason: '' })
+// The bill's own writes answer at the tap (the CFDI marks and sheet, register,
+// release, schedule, return): one queue, each settled from its own answer.
+const writes = useTapWrites()
+// The bill each of them is saving for (a bill opened meanwhile never reads
+// it); `schedule` is { bill, schedule }: the typed plan, or null taken back.
+const doing = reactive({
+  register: '',
+  release: '',
+  return: '',
+  schedule: null,
+})
+const submitting = computed(() => doing.register === props.name)
+const releasing = computed(() => doing.release === props.name)
+const returning = computed(() => doing.return === props.name)
+// What a refused schedule or return had typed, and why: its sheet reopens on it.
+const kept = reactive({ schedule: null, return: null })
+const fixProblem = ref('')
+const fiscalProblem = ref(null)
 let releaseRequest = null
 
 const doc = computed(() => data.value.document || {})
 // The bill's steps beyond pay and register (payables.invoice().pasos).
 const pasos = computed(() => data.value.pasos || null)
+// The payment plan on screen: the one saving, else the bill's.
+const schedule = computed(() =>
+  doing.schedule?.bill === props.name
+    ? doing.schedule.schedule
+    : pasos.value?.schedule || null,
+)
 // The open step sheet: fiscal, request, schedule, return or repair.
 const sheet = ref('')
 // The engine's shared record parts (Shell SPEC §6 DD2/DD5): loaded after paint.
@@ -838,9 +888,14 @@ const registration = computed(() =>
     ? registrationOf(props.name) || data.value.registration || null
     : null,
 )
-const registering = computed(() => registration.value?.state === 'queued')
+// «Registrando…» from the tap: the server only queues it.
+const registering = computed(
+  () => submitting.value || registration.value?.state === 'queued',
+)
 const registrationFailed = computed(() =>
-  registration.value?.state === 'failed' ? registration.value : null,
+  !submitting.value && registration.value?.state === 'failed'
+    ? registration.value
+    : null,
 )
 const bankAllowed = computed(() =>
   actions.value.some((a) => a.key === 'bank' && a.allowed),
@@ -870,14 +925,19 @@ const kindLine = computed(() =>
 // A payment of this bill (or its undo) saving: «Pagando…» until it answers,
 // never «Pagada» before; the balance it leaves reads as pending.
 const saving = computed(() => paying.get(props.name) || null)
-const savingLabel = computed(() =>
-  saving.value ? savingWord(saving.value.kind) : __('Registering…'),
-)
+// What the hero reads while a write of the bill saves, until the server says.
+const savingLabel = computed(() => {
+  if (saving.value) return savingWord(saving.value.kind)
+  if (registering.value) return __('Registering…')
+  if (releasing.value) return __('Releasing…')
+  if (returning.value) return __('Returning…')
+  return ''
+})
 // Colour means state: amber waits on someone here, red is overdue.
 const chip = computed(() => {
-  if (saving.value) return { label: savingLabel.value, tone: 'info' }
-  const label = registering.value ? __('Registering…') : statusLabel(doc.value)
-  if (registering.value) return { label, tone: 'info' }
+  if (saving.value || registering.value || releasing.value)
+    return { label: savingLabel.value, tone: 'info' }
+  const label = statusLabel(doc.value)
   const docstatus = Number(doc.value.docstatus)
   if (docstatus === 0) return { label, tone: 'warning' }
   if (docstatus === 2) return { label, tone: 'neutral' }
@@ -1016,14 +1076,15 @@ const nextSteps = computed(() => {
           icon: 'lucide-wallet',
           run: () => (payOpen.value = true),
         })
-    } else if (action.fallback === 'release')
-      out.push({
-        key: 'release',
-        label: __('Release hold'),
-        icon: 'lucide-check',
-        run: releaseHold,
-      })
-    else if (action.fallback)
+    } else if (action.fallback === 'release') {
+      if (!releasing.value)
+        out.push({
+          key: 'release',
+          label: __('Release hold'),
+          icon: 'lucide-check',
+          run: releaseHold,
+        })
+    } else if (action.fallback)
       out.push({
         key: `ask:${action.key}`,
         label:
@@ -1035,9 +1096,12 @@ const nextSteps = computed(() => {
       })
   }
   // Nothing to pay or register: the step Compras › Facturas lit leads (the CFDI,
-  // a repair), filled.
+  // a repair), filled. The CFDI leads only while it is missing: a mark or a
+  // link here settles it before the next read of the bill.
   const lit = nextDoor(pasos.value)
-  const door = doors.value.find((d) => d.key === lit)
+  const door = doors.value.find(
+    (d) => d.key === lit && (lit !== 'fiscal' || fiscalOpen.value),
+  )
   if (door && !out.length) out.push(door)
   return out
 })
@@ -1156,6 +1220,26 @@ function mail() {
 // The payment generation the bill on screen covers: the read it came from, or
 // the answer that painted it here.
 let shownAt = -1
+// The CFDI row as the server last said, and the marks still saving: a read
+// while one saves keeps the row as tapped; the last answer settles it.
+let fiscalServer = null
+let marksSaving = 0
+function paint(found) {
+  fiscalServer = found.document?.fiscal || null
+  data.value =
+    marksSaving && found.document && doc.value.fiscal
+      ? { ...found, document: { ...found.document, fiscal: doc.value.fiscal } }
+      : found
+}
+// A write answered with the bill (`with_bill`): it paints it and nothing reads
+// it again; its realtime echo (the bill, `own` too) is this tab's.
+function paintBill(bill, ...own) {
+  if (!bill) return load()
+  paint(bill)
+  shownAt = paymentReadFrom()
+  markOwn(props.name, ...own)
+  prefetchPay()
+}
 async function load() {
   loading.value = true
   guard.value = null
@@ -1171,7 +1255,7 @@ async function load() {
       shownAt >= from
     )
       return catchUp()
-    data.value = found
+    paint(found)
     shownAt = from
     loaded.value = true
     loadAlmacen()
@@ -1216,48 +1300,162 @@ function ask(action, reason) {
   approval.open = true
 }
 
-// «Registrar»: the quick checks answer here, the posting runs in the
-// background (the tray says when it is done) and the worker moves on.
+// One write of this bill in the page's queue: `call(rid)` asks the server and
+// a lost answer is asked again with the same request id (`resend: false` for
+// a write the server cannot replay). Resolves to { status: done, result } or
+// { status: refused | unknown, problem }.
+function send(rid, call, { resend = true } = {}) {
+  return writes.run(
+    async () => {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          return { status: 'done', result: await call(rid) }
+        } catch (error) {
+          const unknown = outcomeUnknown(error)
+          if (!unknown || !resend || attempt >= RESEND_MS.length)
+            return {
+              status: unknown ? 'unknown' : 'refused',
+              problem: problemOf(error),
+            }
+          await new Promise((done) => setTimeout(done, RESEND_MS[attempt]))
+        }
+      }
+    },
+    { settle: false },
+  )
+}
+let gone = false
+onBeforeUnmount(() => (gone = true))
+// The bill a write was for is still the one on screen.
+const here = (bill) => !gone && props.name === bill
+// A write refused or never answered: the hero says why (a lost one reads the
+// bill as it stands); a page that moved on gets a toast.
+function refused(bill, answer) {
+  if (!here(bill)) return toast.error(answer.problem.detail)
+  problem.value = answer.problem
+  if (answer.status === 'unknown') load()
+}
+
+// The bill as a queued write sends it: its version is read when its turn
+// comes (a mark before it moves it), from the tap's copy if the page moved on.
+const asSent = (bill, typed) => (here(bill) ? doc.value : typed)
+
+// «Registrar»: «Registrando…» at the tap; the server only queues the posting
+// (the tray says when it is done) and the worker moves on.
 async function submitBill() {
-  busy.value = true
+  const bill = props.name
+  const typed = { ...doc.value }
+  reviewOpen.value = false
   problem.value = null
-  try {
-    await registerInBackground({ ...doc.value, name: props.name })
-    reviewOpen.value = false
-    // From a queue (Pendientes, Hoy): back to it, the next item is waiting.
-    if (backAfterDecision.value) return goBack()
-  } catch (error) {
-    reviewOpen.value = false
-    problem.value = problemOf(error)
-  } finally {
-    busy.value = false
-  }
+  doing.register = bill
+  const answer = await send(null, () =>
+    registerInBackground({ ...asSent(bill, typed), name: bill }),
+  )
+  if (doing.register === bill) doing.register = ''
+  if (answer.status !== 'done') return refused(bill, answer)
+  // From a queue (Pendientes, Hoy): back to it, the next item is waiting.
+  if (here(bill) && backAfterDecision.value) goBack()
+}
+// «Resolver» a refused registration: the fix and the registration in one
+// step, «Registrando…» at the tap; refused, the card comes back with why.
+async function fixRegistration({ kind, postingDate }) {
+  const bill = props.name
+  const typed = { ...doc.value }
+  fixProblem.value = ''
+  doing.register = bill
+  const answer = await send(null, () =>
+    fixAndRegister({ ...asSent(bill, typed), name: bill }, kind, {
+      postingDate,
+    }),
+  )
+  if (doing.register === bill) doing.register = ''
+  if (answer.status === 'done') return
+  if (!here(bill)) return toast.error(answer.problem.detail)
+  fixProblem.value = answer.problem.detail
+  if (answer.status === 'unknown') load()
 }
 // The outcome of this bill's registration: show the bill as it now stands.
 function onRegistration(event) {
-  if (event.detail?.name === props.name) load()
+  if (event.detail?.name !== props.name) return
+  fixProblem.value = ''
+  load()
 }
 
-// «Liberar retención»: the bill's own hold release; then «Pagar» is offered.
+// «Liberar retención»: «Liberando…» at the tap; «Pagar» is offered once it
+// answers (a held bill refuses a payment), from the bill the answer carries.
 async function releaseHold() {
-  busy.value = true
+  const bill = props.name
+  if (doing.release === bill) return
+  doing.release = bill
   problem.value = null
+  notice.value = ''
   releaseRequest ||= requestId()
-  try {
-    await gastosApi('release_hold', {
-      request_id: releaseRequest,
-      name: props.name,
-    })
-    releaseRequest = null
-    notice.value = __('Hold released. You can pay this bill now.')
-    await load()
-  } catch (error) {
-    if (!outcomeUnknown(error)) releaseRequest = null
-    problem.value = problemOf(error)
-  } finally {
-    busy.value = false
-  }
+  const answer = await send(releaseRequest, (rid) =>
+    gastosApi('release_hold', { request_id: rid, name: bill, with_bill: 1 }),
+  )
+  if (answer.status !== 'unknown') releaseRequest = null
+  if (doing.release === bill) doing.release = ''
+  if (answer.status !== 'done') return refused(bill, answer)
+  if (!here(bill)) return
+  notice.value = __('Hold released. You can pay this bill now.')
+  paintBill(answer.result.bill)
 }
+
+// «Programar»: the sheet closes at the tap and the hero reads the typed plan;
+// refused, the sheet comes back as typed, with why.
+async function saveSchedule({ clear, form, options, payerName, rid }) {
+  const bill = props.name
+  kept.schedule = null
+  doing.schedule = {
+    bill,
+    schedule: clear
+      ? null
+      : { date: form.date, payer: form.payer, payer_name: payerName },
+  }
+  const id = rid || requestId()
+  const answer = await send(id, (request) =>
+    facturaApi('schedule_payment', {
+      request_id: request,
+      name: bill,
+      date: clear ? '' : form.date,
+      payer: clear ? '' : form.payer,
+      note: clear ? '' : form.note,
+      with_bill: 1,
+    }),
+  )
+  if (doing.schedule?.bill === bill) doing.schedule = null
+  if (answer.status === 'done') {
+    toast.success(
+      clear ? __('The payment plan was taken back') : __('Payment scheduled'),
+    )
+    return here(bill) ? paintBill(answer.result.bill) : null
+  }
+  if (!here(bill)) return toast.error(answer.problem.detail)
+  kept.schedule = {
+    options,
+    form,
+    problem: answer.problem.detail,
+    rid: answer.status === 'unknown' ? id : null,
+  }
+  reopen('schedule', answer)
+}
+// A refused sheet comes back with what was typed and why; while another sheet
+// or dialog is open, a toast says why and the sheet keeps it for its next open.
+function reopen(key, answer) {
+  const busyElsewhere =
+    (sheet.value && sheet.value !== key) ||
+    reviewOpen.value ||
+    editOpen.value ||
+    payOpen.value ||
+    approval.open
+  if (busyElsewhere) toast.error(answer.problem.detail)
+  else sheet.value = key
+  if (answer.status === 'unknown') load()
+}
+watch(sheet, (now, was) => {
+  if (was === 'schedule' && now !== 'schedule') kept.schedule = null
+  if (was === 'return' && now !== 'return') kept.return = null
+})
 
 // «Deshacer» of the payment just made: ERPNext cancels it (its author only).
 function offerPaymentUndo(result) {
@@ -1284,8 +1482,6 @@ function offerPaymentUndo(result) {
 // Paid in full: the next bill of the same list opens (read while it saved).
 // Refused: the sheet reopens as typed, with the reason; if this page moved on,
 // a toast says why and opens the bill.
-let gone = false
-onBeforeUnmount(() => (gone = true))
 async function onPaying(outcome) {
   const bill = props.name
   const who = doc.value.party || bill
@@ -1318,7 +1514,7 @@ async function onPaying(outcome) {
   }
   const result = answer.result
   if (result.bill) {
-    data.value = result.bill
+    paint(result.bill)
     shownAt = paymentReadFrom()
     markOwn(bill, result.payment_entry)
   }
@@ -1363,26 +1559,89 @@ const fiscalLabel = computed(
         : __('Missing CFDI'),
     })[fiscal.value?.state] || __('Without CFDI'),
 )
-let ticketRequest = null
+/** The CFDI row after a mark, as the server will answer it: a mark makes it a ticket; with both off it is what it was without them (`unmarked`). */
+function marked(fiscal, alcance, on) {
+  const key = alcance === 'factura' ? 'bill_ticket' : 'supplier_ticket'
+  const { unmarked, ...rest } = { ...fiscal, [key]: on }
+  if (rest.state === 'evidence') return rest
+  if (rest.bill_ticket || rest.supplier_ticket)
+    return {
+      ...rest,
+      state: 'ticket',
+      unmarked: fiscal.state === 'ticket' ? unmarked : fiscal.state,
+    }
+  return { ...rest, state: unmarked || 'missing' }
+}
+function showFiscal(fiscal, modified = '') {
+  const document = data.value.document
+  if (!document) return
+  document.fiscal = fiscal
+  // A mark or a link moves the bill's version: its next save compares it.
+  if (modified) document.modified = modified
+}
+// «Llegó con ticket» / «{proveedor} nunca da CFDI»: the chip and the CFDI line
+// flip at the tap; the answer's `fiscal` settles them (the last one, when
+// several taps are saving). Refused, they go back and the row says why.
 async function markTicket(alcance, on) {
-  busy.value = true
-  problem.value = null
-  ticketRequest ||= requestId()
-  try {
-    await gastosApi('doco.workspaces.compras_facturas.sin_cfdi', {
-      request_id: ticketRequest,
-      name: props.name,
+  const bill = props.name
+  fiscalProblem.value = null
+  showFiscal(marked(doc.value.fiscal, alcance, on))
+  marksSaving++
+  const answer = await send(requestId(), (rid) =>
+    gastosApi('doco.workspaces.compras_facturas.sin_cfdi', {
+      request_id: rid,
+      name: bill,
       alcance,
       valor: on ? 1 : 0,
-    })
-    ticketRequest = null
-    await load()
-  } catch (error) {
-    if (!outcomeUnknown(error)) ticketRequest = null
-    problem.value = problemOf(error)
-  } finally {
-    busy.value = false
+    }),
+  )
+  if (!here(bill))
+    return answer.status === 'done' ? null : toast.error(answer.problem.detail)
+  marksSaving--
+  let modified = ''
+  if (answer.status === 'done') {
+    const fiscal = answer.result.fiscal
+    // An older server answers the state only: the tap stands for the rest.
+    fiscalServer =
+      fiscal && typeof fiscal === 'object'
+        ? fiscal
+        : marked(fiscalServer, alcance, on)
+    modified = answer.result.modified || ''
+    markOwn(bill)
+  } else {
+    fiscalProblem.value = answer.problem
+    if (answer.status === 'unknown') load()
   }
+  if (!marksSaving) showFiscal(fiscalServer, modified)
+  else if (modified) showFiscal(doc.value.fiscal, modified)
+}
+// The CFDI sheet's writes (link, unlink, upload) in the same queue: the sheet
+// moves its row at the tap; the answer's options give the bill its CFDI state.
+// They are not sent twice (an upload would attach twice): a lost one reads.
+function sendCfdi(call) {
+  const bill = props.name
+  return send(null, call, { resend: false }).then((answer) => {
+    if (!here(bill)) return answer
+    if (answer.status === 'done' && answer.result?.applies) {
+      const { state, bill_ticket, supplier_ticket, can_mark, unmarked } =
+        answer.result
+      fiscalServer = {
+        state,
+        bill_ticket,
+        supplier_ticket,
+        can_mark,
+        ...(unmarked ? { unmarked } : {}),
+      }
+      showFiscal(
+        marksSaving ? doc.value.fiscal : fiscalServer,
+        answer.result.modified || '',
+      )
+      markOwn(bill)
+    } else if (answer.status === 'unknown') load()
+    else if (answer.status === 'refused' && sheet.value !== 'fiscal')
+      toast.error(answer.problem.detail)
+    return answer
+  })
 }
 
 // A handoff in the address (`accion`, `seccion`) opens once: the address
@@ -1411,25 +1670,57 @@ async function openSection() {
   if (doors.value.some((d) => d.key === door)) sheet.value = door
 }
 
+// «Devolver»: the sheet closes at the tap and the hero reads «Devolviendo…»;
+// the debit note and its «Deshacer» come with the answer, which carries the
+// bill. Refused, the sheet comes back as typed, with why.
+async function sendReturn({ lines, reason, typed, rid }) {
+  const bill = props.name
+  kept.return = null
+  problem.value = null
+  doing.return = bill
+  const id = rid || requestId()
+  const answer = await send(id, (request) =>
+    facturaApi('return_goods', {
+      request_id: request,
+      name: bill,
+      lines,
+      reason,
+      with_bill: 1,
+    }),
+  )
+  if (doing.return === bill) doing.return = ''
+  if (answer.status === 'done') {
+    returned(bill, answer.result)
+    if (!here(bill)) return
+    loadAlmacen()
+    return paintBill(answer.result.bill, ...(answer.result.debit_notes || []))
+  }
+  if (!here(bill)) return toast.error(answer.problem.detail)
+  kept.return = {
+    ...typed,
+    problem: answer.problem.detail,
+    rid: answer.status === 'unknown' ? id : null,
+  }
+  reopen('return', answer)
+}
 // A return made here: the debit note, and «Deshacer» while it is fresh.
-function returned(answer) {
+function returned(bill, answer) {
   const notes = (answer?.debit_notes || []).join(', ')
   offerUndo(__('Returned: debit note {0}', [notes]), () =>
     runUndo(
       () =>
         facturaApi('cancel_return', {
           request_id: requestId(),
-          name: props.name,
+          name: bill,
           documents: answer.documents,
         }),
       {
         done: __('Return cancelled'),
         describe: (error) => problemOf(error).detail,
-        reload: load,
+        reload: () => (here(bill) ? load() : null),
       },
     ),
   )
-  load()
 }
 async function nextBill() {
   // Opened from a documentos list or Compras: back to that list, not Gastos' queue.
@@ -1530,12 +1821,20 @@ function onKey(event) {
 }
 
 const socket = getCurrentInstance()?.appContext.config.globalProperties.$socket
+// A live batch that names this bill only.
+const thisBillOnly = (batch) =>
+  !!batch &&
+  !batch.full &&
+  batch.reason === 'change' &&
+  batch.names?.length > 0 &&
+  batch.names.every((name) => name === props.name)
 function quietLoad(batch) {
-  // This tab's own payment: its answer already painted the bill.
+  // This tab's own payment or write: its answer paints the bill.
   if (isOwnPaymentEcho(batch)) return true
+  if (writes.queued && thisBillOnly(batch)) return true
   // Never under the worker's hands: an open form keeps what is typed.
   if (
-    busy.value ||
+    writes.queued ||
     saving.value ||
     payOpen.value ||
     reviewOpen.value ||
@@ -1557,6 +1856,12 @@ watch(
     almacen.value = null
     notice.value = ''
     problem.value = null
+    fiscalProblem.value = null
+    fixProblem.value = ''
+    kept.schedule = null
+    kept.return = null
+    releaseRequest = null
+    marksSaving = 0
     data.value = {}
     // Another bill in the same page (the next one, or «Abrir factura» from a
     // toast): its handoff in the address opens too.
