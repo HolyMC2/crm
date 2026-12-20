@@ -41,7 +41,7 @@ vi.mock('@/components/ui', async () => {
           p.open
             ? h('div', { 'data-sheet': p.title }, [
                 slots.default?.(),
-                slots.actions?.(),
+                h('footer', { 'data-sheet-actions': '' }, slots.actions?.()),
               ])
             : null,
     },
@@ -427,6 +427,21 @@ describe('pronostico al toque', () => {
       recurrentes: true,
     })
     expect(writes[0].args.pagina).toBe(0)
+    // refused: the sheet comes back as typed, the reason in its foot by «Guardar»
+    writes[0].fail(refusal('Solo el dueño cambia el pronóstico.'))
+    await flush()
+    expect($('[data-pronostico-fuente="nomina"]')).not.toBeNull()
+    expect(
+      $(
+        '[data-sheet="Ajustes del pronóstico"] [data-sheet-actions] [data-pronostico-ajustes-problema]',
+      ).textContent,
+    ).toContain('Solo el dueño cambia el pronóstico.')
+    expect(
+      $('[data-testid="pronostico-fuentes-nomina"]').getAttribute(
+        'aria-pressed',
+      ),
+    ).toBe('false')
+    expect($('[data-pronostico-guardar]').disabled).toBe(false)
   })
 
   it('the read after a run of answers is silent: no loader in the bar', async () => {
@@ -468,13 +483,20 @@ describe('pronostico al toque', () => {
     expect($('[data-pronostico-meta]').textContent).toContain(
       'Meta $120,000.00',
     )
-    // another company is a read the worker waits for: the bar shows it
+    // another company is a read the worker waits for: the bar shows it, the
+    // old horizon stays selected and the read asks for the company's own
+    segment(1).click()
+    await flush()
     state.route.query = { empresa: 'Otra Empresa' }
     await flush()
     expect($('[data-loading]')).not.toBeNull()
-    waiting[2].answer(estado({ company: 'Otra Empresa' }))
+    expect(segment(1).getAttribute('aria-checked')).toBe('true')
+    const other = waiting.at(-1)
+    expect(other.args.dias).toBeUndefined()
+    other.answer(estado({ company: 'Otra Empresa' }))
     await flush()
     expect($('[data-loading]')).toBeNull()
+    expect(segment(0).getAttribute('aria-checked')).toBe('true')
   })
 
   it('a read that began while the horizon was being saved does not say what is kept', async () => {
@@ -530,6 +552,17 @@ describe('pronostico al toque', () => {
     expect(JSON.parse(writes[0].args.cambios)).toEqual({
       gastos: [{ cuenta: 'Luz - E', estado: 'descartado' }],
     })
+    // refused: the row comes back and the sheet says why in its foot
+    writes[0].fail(refusal('Ese gasto no es una cuenta de Mi Empresa.'))
+    await flush()
+    expect($('[data-pronostico-gasto="Luz - E"]').textContent).not.toContain(
+      'No cuenta',
+    )
+    expect(
+      $(
+        '[data-sheet="Luz"] [data-sheet-actions] [data-pronostico-gasto-problema]',
+      ).textContent,
+    ).toContain('Ese gasto no es una cuenta de Mi Empresa.')
   })
 })
 

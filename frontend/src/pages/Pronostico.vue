@@ -356,11 +356,17 @@
           :options="fuenteOpciones"
           testid="pronostico-fuentes"
         />
-        <p v-if="prefs.problem" role="alert" class="text-sm text-ink-red-7">
-          {{ prefs.problem }}
-        </p>
       </div>
       <template #actions>
+        <!-- in the foot, so a sheet that comes back refused shows why at once -->
+        <p
+          v-if="prefs.problem"
+          role="alert"
+          class="text-sm text-ink-red-7"
+          data-pronostico-ajustes-problema
+        >
+          {{ prefs.problem }}
+        </p>
         <div class="flex gap-2">
           <Button
             class="min-h-11 flex-1"
@@ -433,11 +439,16 @@
           label="Día del mes"
           data-pronostico-gasto-dia
         />
-        <p v-if="cost.problem" role="alert" class="text-sm text-ink-red-7">
-          {{ cost.problem }}
-        </p>
       </div>
       <template #actions>
+        <p
+          v-if="cost.problem"
+          role="alert"
+          class="text-sm text-ink-red-7"
+          data-pronostico-gasto-problema
+        >
+          {{ cost.problem }}
+        </p>
         <div class="flex gap-2">
           <Button
             class="min-h-11 flex-1"
@@ -584,6 +595,8 @@ function shellPath(to) {
 // `horizonWrites`: the horizon writes when the read began, null when one was on
 // its way or waiting then (the read cannot say what the server kept).
 function paint(answer, horizonWrites) {
+  // another company opens on its own horizon; until then the old one stays selected
+  if (answer.company !== page.value?.company) shown.value = null
   page.value = paginaDe(answer)
   shown.value ??= page.value.dias
   if (horizonWrites === horizon.writes && !horizon.queued)
@@ -592,12 +605,13 @@ function paint(answer, horizonWrites) {
 }
 
 // A read the worker waits for (`waits`: a company's first, a horizon the page
-// lacks) shows the bar's loader; the first also a problem. The read after a run
-// of answers is silent, and paints only when no write started or ended since it
-// began: that write's own run reads again.
+// lacks) shows the bar's loader; the first also a problem, and asks for the
+// company's own horizon (`first`). The read after a run of answers is silent,
+// and paints only when no write started or ended since it began: that write's
+// own run reads again.
 let reads = 0
 let waited = 0
-async function load({ quiet = false, waits = !quiet } = {}) {
+async function load({ quiet = false, waits = !quiet, first = false } = {}) {
   const mine = ++reads
   const seen = waits ? ++waited : 0
   const from = writes.readFrom()
@@ -608,7 +622,7 @@ async function load({ quiet = false, waits = !quiet } = {}) {
   try {
     const answer = await pronosticoApi('estado', {
       company: route.query.empresa || undefined,
-      dias: shown.value || undefined,
+      dias: (!first && shown.value) || undefined,
     })
     if (mine !== reads || (quiet && !writes.isFresh(from))) return
     paint(answer, horizonWrites)
@@ -915,8 +929,7 @@ watch(
     writes.reset()
     unanswered.length = 0
     horizon = newHorizon()
-    shown.value = null
-    load()
+    load({ first: true })
   },
   { immediate: true },
 )
