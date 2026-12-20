@@ -87,7 +87,7 @@
                 <span class="invisible">{{
                   money(10000, seed?.currency || tenantCurrency())
                 }}</span>
-                <span class="absolute inset-x-0 inset-y-1">
+                <span class="absolute inset-0 py-1">
                   <span class="skel block h-full rounded-4" />
                 </span>
               </span>
