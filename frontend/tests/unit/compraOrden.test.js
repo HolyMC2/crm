@@ -1441,6 +1441,27 @@ describe('comprasRegistros', () => {
       // the purchase on screen is the other one: no card of MP-1 over it
       expect(card()).toBeNull()
     })
+
+    it('a card answered after another purchase opened leaves that purchase’s form alone', async () => {
+      let answerApply, answerSecond
+      answers.apply = () => new Promise((resolve) => (answerApply = resolve))
+      await review()
+      card().click()
+      await vi.waitFor(() => expect(card()).toBeNull())
+      answers.purchase = ({ name }) =>
+        name === 'MP-2' && !answerSecond
+          ? new Promise((resolve) => (answerSecond = resolve))
+          : purchase(name, name === 'MP-2' ? 'Funda A05' : 'Cable USB-C')
+      await router.push('/compras/en-linea/MP-2')
+      await flush()
+      answerApply({ receipt: 'Compra registrada', action: 'ACT-1' })
+      await flush()
+      answerSecond(purchase('MP-2', 'Funda A05'))
+      await flush()
+      const form = root.querySelector('[data-en-linea-tienda]')
+      expect(form.textContent).toContain('Funda A05')
+      expect(form.textContent).not.toContain('Cable USB-C')
+    })
   })
 
   describe('«Traer compras» at the tap', () => {

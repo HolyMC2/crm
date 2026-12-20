@@ -724,6 +724,9 @@ watch(
   (name, was) => {
     if (!name) return
     if (was) {
+      // a card of the last purchase asks no read of this one: its full read
+      // below brings this purchase's form
+      writes.reset()
       reading.value = null
       done.value = null
       stage.value = ''
