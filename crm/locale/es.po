@@ -62741,3 +62741,11 @@ msgstr "Haciéndolo…"
 #: frontend/src/components/hoy/HoyLlego.vue
 msgid "Tomorrow at {0} it comes back."
 msgstr "Mañana a las {0} vuelve."
+
+#: frontend/src/composables/inbox.js
+msgid "Placing the hold…"
+msgstr "Apartando…"
+
+#: frontend/src/composables/inbox.js
+msgid "Telling the customer…"
+msgstr "Avisando al cliente…"

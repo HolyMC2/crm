@@ -14,7 +14,12 @@
     >
       ⏳ {{ title }}
     </div>
-    <div v-for="r in rows" :key="r.name" class="mt-1.5 first:mt-0">
+    <div
+      v-for="r in rows"
+      :key="r.name"
+      class="mt-1.5 first:mt-0"
+      :data-acuse="r.name"
+    >
       <AgentActionSummary :row="r" />
       <textarea
         v-model="drafts[r.name]"
@@ -27,29 +32,29 @@
         compact
         :cards="productCards(r.cards)"
       />
+      <!-- a refused decision: the server's reason, the card as it was -->
+      <p
+        v-if="ackRefused.get(r.name)"
+        class="mb-1.5 text-xs text-ink-red-7"
+        role="alert"
+        data-acuse-motivo
+      >
+        {{ ackRefused.get(r.name).reason }}
+      </p>
       <!-- Manager-eyes policy: only managers act (server enforces _APPROVER_ROLES) -->
       <div v-if="canAct" class="flex items-center justify-end gap-1.5">
         <button
-          class="rounded-5 px-2 py-1 text-[11px] font-semibold text-ink-gray-6 hover:bg-surface-amber-2 disabled:opacity-50"
-          :disabled="busy[r.name]"
-          @click="onDiscard(r)"
+          class="rounded-5 px-2 py-1 text-[11px] font-semibold text-ink-gray-6 hover:bg-surface-amber-2"
+          @click="discardAutoAck(r)"
         >
           {{ isHold(r) ? __('No apartar') : __('Descartar') }}
         </button>
         <button
           class="rounded-5 px-2.5 py-1 text-[11px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
-          :disabled="
-            busy[r.name] || !((drafts[r.name] || '').trim() || r.cards?.length)
-          "
-          @click="onApprove(r)"
+          :disabled="!((drafts[r.name] || '').trim() || r.cards?.length)"
+          @click="approveAutoAck(r, drafts[r.name])"
         >
-          {{
-            busy[r.name]
-              ? '…'
-              : isHold(r)
-                ? __('Apartar')
-                : __('Aprobar y enviar')
-          }}
+          {{ approveLabel(r) }}
         </button>
       </div>
     </div>
@@ -60,13 +65,14 @@
 import { computed, reactive, watch } from 'vue'
 import { productCards } from '@/components/asistente/clientes'
 import ProductCards from '@/components/asistente/ProductCards.vue'
-import { toast } from 'frappe-ui'
 import AgentActionSummary from '@/components/doco/inbox/AgentActionSummary.vue'
-import { holdDone, isHold } from '@/components/doco/inbox/agentDraft'
+import { isHold } from '@/components/doco/inbox/agentDraft'
 import {
+  ackRefused,
   autoAckForConvo,
   approveAutoAck,
   discardAutoAck,
+  useAckCards,
 } from '@/composables/inbox'
 import { usersStore } from '@/stores/users'
 
@@ -79,7 +85,7 @@ const title = computed(() =>
     : __('Acuse automático por aprobar'),
 )
 const drafts = reactive({})
-const busy = reactive({})
+useAckCards('convo')
 
 watch(
   rows,
@@ -90,39 +96,9 @@ watch(
   { immediate: true },
 )
 
-async function onApprove(r) {
-  busy[r.name] = true
-  const hold = isHold(r)
-  try {
-    const out = await approveAutoAck(r.name, drafts[r.name])
-    delete drafts[r.name]
-    if (hold) {
-      const done = holdDone(out)
-      if (done.ok) toast.success(done.text)
-      else toast.error(done.text)
-    } else toast.success(__('Acuse enviado'))
-  } catch (e) {
-    toast.error(
-      e?.messages?.[0] ||
-        (hold ? __('No se pudo apartar') : __('No se pudo enviar el acuse')),
-    )
-  } finally {
-    busy[r.name] = false
-  }
-}
-
-async function onDiscard(r) {
-  busy[r.name] = true
-  try {
-    const out = await discardAutoAck(r.name)
-    delete drafts[r.name]
-    if (isHold(r) && out?.notified) toast.success(__('Le avisamos al cliente'))
-    else if (isHold(r))
-      toast.error(__('No se pudo avisar al cliente, escríbele por el chat'))
-  } catch (e) {
-    toast.error(e?.messages?.[0] || __('No se pudo descartar'))
-  } finally {
-    busy[r.name] = false
-  }
+// A refused send offers to try again; otherwise the card's own decision.
+function approveLabel(r) {
+  if (ackRefused.get(r.name)?.kind === 'approve') return __('Retry')
+  return isHold(r) ? __('Apartar') : __('Aprobar y enviar')
 }
 </script>

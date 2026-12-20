@@ -3,7 +3,7 @@
 // 3-pane tree shares state without prop-drilling. Thin client over the B1 backend:
 // doco_marketing.api.inbox.* — itself a read layer over crm WhatsApp + Communication.
 import { errorText } from '@/utils/errorText'
-import { ref, reactive, watch, computed } from 'vue'
+import { ref, reactive, watch, computed, onMounted, onBeforeUnmount } from 'vue'
 import { createResource, call, toast } from 'frappe-ui'
 import { guardStatusChange, setStatusSilent } from '@/utils/statusGuard'
 import { userScopedKey } from '@/utils/storageKeys'
@@ -26,6 +26,8 @@ import { formatPhone } from '@/composables/crmFormat'
 import { appRouter } from '@/utils/appRouter'
 import { answerCache } from '@/utils/answerCache'
 import { pageRead } from '@/utils/recordPage'
+import { conversationKey, queueSends } from '@/composables/threadSends'
+import { holdDone, isHold } from '@/components/doco/inbox/agentDraft'
 // inboxPanes reaches the panes only through here, so it rides this chunk
 // instead of splitting a file off every route that loads the inbox state.
 import { inboxPanes, ROOM_W } from '@/utils/inboxPanes'
@@ -207,6 +209,8 @@ export const channelCounts = createResource({
 const tapWrites = useTapWrites()
 // «Sin asignar»'s writes queue on their own (see «Sin asignar» at the tap below).
 const orphanWrites = useTapWrites()
+// «Por aprobar»'s too (see «Por aprobar» at the tap below).
+const ackWrites = useTapWrites()
 const REPLY_KEY = 'reply:'
 const LIST_KEY = 'list:'
 const convKey = (doctype, name) => `${doctype || 'CRM Deal'}:${name}`
@@ -301,7 +305,9 @@ export const autoAcks = createResource({
   url: 'doco_marketing.api.auto_reply.list_pending',
   params: { limit: 50 },
   auto: false,
+  transform: (rows) => acksShown('list', rows),
 })
+// Read through readAckCount, written by the decisions' answers (see «Por aprobar» at the tap).
 export const autoAckCount = createResource({
   url: 'doco_marketing.api.auto_reply.pending_count',
   auto: false,
@@ -581,6 +587,7 @@ export function setQueueTag(tag) {
 export const autoAckForConvo = createResource({
   url: 'doco_marketing.api.auto_reply.pending_for_ref',
   auto: false,
+  transform: (rows) => acksShown('convo', rows),
 })
 export function loadAutoAckForConvo(doctype, name) {
   if (!doctype || !name || !['CRM Deal', 'CRM Lead'].includes(doctype)) {
@@ -588,6 +595,7 @@ export function loadAutoAckForConvo(doctype, name) {
     return
   }
   const args = { reference_doctype: doctype, reference_name: name }
+  if (!autoAckForConvo.loading) ackLists.convo.from = ackWrites.readFrom()
   fromPage(
     autoAckForConvo,
     'doco_marketing.api.auto_reply.pending_for_ref',
@@ -606,7 +614,7 @@ function fromPage(resource, method, args) {
     )
       return
     if (hit) {
-      resource.data = hit.data
+      resource.setData(hit.data)
       resource.loading = false
     } else resource.submit(args)
   })
@@ -787,7 +795,7 @@ export function initInbox(opts = {}) {
   reloadComments()
   commentCounts.fetch()
   reloadCounts()
-  autoAckCount.fetch() // "por aprobar" badge — count only on init; the list loads on tab open
+  readAckCount() // "por aprobar" badge — count only on init; the list loads on tab open
   snoozedCount.fetch() // «Pospuestas» chip
   conversationTags.fetch() // 🏷 filter chips
   queueFilterOptions.fetch() // estado trato / lead / reparación (filter panel)
@@ -797,31 +805,431 @@ export function initInbox(opts = {}) {
 }
 
 export function reloadAutoAcks() {
-  autoAcks.fetch()
-  autoAckCount.fetch()
+  readAutoAcks()
+  readAckCount()
 }
-// Approve (and send) a drafted acuse, optionally with an edited body. This is the ONLY
-// path that messages the customer — it routes through the role-gated controller.
-// A hold request answers with the apartado it placed ({order, notified}).
-export async function approveAutoAck(name, body) {
-  const out = await call('doco_marketing.api.auto_reply.approve', {
-    name,
-    body: body || undefined,
+
+// «Por aprobar» at the tap. A decided acuse leaves its card (the list's and the open
+// conversation's strip) at the tap, the badge counts one less and a toast says what was
+// asked. What reaches a customer («Aprobar y enviar», «Apartar», «No apartar») and a discard
+// the server cannot take back wait ACK_UNDO_MS first: «Deshacer» inside that window takes
+// the tap back before anything leaves. Any other discard goes at once and «Deshacer»
+// restores it. Then each write waits its turn in ackWrites; its answer carries the count,
+// so nothing is read again, and a read that started before a write ended keeps what the
+// tap showed. A refusal brings the card back in its place with the server's reason.
+export const ACK_UNDO_MS = 4000
+const ACK_KEY = 'ack:'
+const ACK_CAME = 'ackcame:'
+// Each list: the write generation its last read started at, and the rows a restore brought back.
+const ackLists = {
+  list: { from: 0, came: new Map() },
+  convo: { from: 0, came: new Map() },
+}
+const ackResource = (where) => (where === 'list' ? autoAcks : autoAckForConvo)
+// name → { kind: 'approve' | 'discard', reason }: a refused tap, for its card
+export const ackRefused = reactive(new Map())
+// How many cards of each list are on screen (useAckCards).
+const ackCards = { list: 0, convo: 0 }
+// name → «send it now»: taps waiting out their undo window
+const ackWaiting = new Map()
+// conversation → until when its next thread ping is this tab's own acuse
+const ackEchoes = new Map()
+let ackCountRaw = null
+let ackCountFrom = -1
+
+export function readAutoAcks() {
+  // a read still out keeps the older generation, so its later answer is judged by it
+  if (!autoAcks.loading) ackLists.list.from = ackWrites.readFrom()
+  return autoAcks.fetch()
+}
+export function readAckCount() {
+  const from = ackWrites.readFrom()
+  return call('doco_marketing.api.auto_reply.pending_count').then(
+    (n) => takeAckCount(n, from),
+    () => {},
+  )
+}
+/** A count the server gave at write generation `from` (a read, or a decision's answer); an older one than shown is dropped. */
+function takeAckCount(n, from) {
+  if (typeof n !== 'number' || from < ackCountFrom) return
+  ackCountRaw = n
+  ackCountFrom = from
+  recount()
+}
+/** The badge: the server's count, less the taps it may still count and plus the restores it may not. */
+function recount() {
+  if (typeof ackCountRaw !== 'number') return
+  let n = ackCountRaw
+  for (const key of ackWrites.hidden.keys()) {
+    if (!ackWrites.isHidden(key, ackCountFrom)) continue
+    if (key.startsWith(ACK_CAME)) n++
+    else if (key.startsWith(ACK_KEY)) n--
+  }
+  autoAckCount.setData(Math.max(0, n))
+}
+/** A read of a list with what the taps changed and it may not have yet. */
+function acksShown(where, rows) {
+  if (!Array.isArray(rows)) return rows
+  const list = ackLists[where]
+  let out = rows.filter(
+    (row) => !ackWrites.isHidden(ACK_KEY + row.name, list.from),
+  )
+  for (const [name, kept] of list.came) {
+    if (!ackWrites.isHidden(ACK_CAME + name, list.from)) list.came.delete(name)
+    else if (!out.some((r) => r.name === name)) {
+      out = out.slice()
+      out.splice(Math.min(kept.at, out.length), 0, kept.row)
+    }
+  }
+  return out
+}
+/** The card leaves both lists and the badge at the tap: `done` inside its write, `back` puts it in its place again. */
+function leaveAck(name) {
+  const key = ACK_KEY + name
+  ackWrites.show(ACK_CAME + name)
+  ackWrites.hide(key)
+  const spots = []
+  for (const where of ['list', 'convo']) {
+    ackLists[where].came.delete(name)
+    const res = ackResource(where)
+    const rows = res.data || []
+    const at = rows.findIndex((r) => r.name === name)
+    if (at === -1) continue
+    spots.push({ where, at, row: rows[at] })
+    res.setData(rows.filter((_, i) => i !== at))
+  }
+  recount()
+  return {
+    spots,
+    done: () => ackWrites.leaves(key),
+    back: once(() => {
+      ackWrites.show(key)
+      for (const { where, at, row } of spots) {
+        const res = ackResource(where)
+        const now = res.data || []
+        if (now.some((r) => r.name === name)) continue
+        const next = now.slice()
+        next.splice(Math.min(at, next.length), 0, row)
+        res.setData(next)
+      }
+      recount()
+    }),
+  }
+}
+/** A restore brings the card back where it was at the tap: `done` inside its write, `back` takes it off again. */
+function joinAck(name, spots) {
+  const key = ACK_CAME + name
+  ackWrites.show(ACK_KEY + name)
+  ackWrites.hide(key)
+  for (const { where, at, row } of spots) {
+    ackLists[where].came.set(name, { at, row })
+    const res = ackResource(where)
+    if (res.data) res.setData(res.data)
+  }
+  recount()
+  return {
+    done: () => ackWrites.leaves(key),
+    back: once(() => {
+      ackWrites.show(key)
+      ackWrites.hide(ACK_KEY + name)
+      ackWrites.leaves(ACK_KEY + name)
+      for (const { where } of spots) {
+        ackLists[where].came.delete(name)
+        const res = ackResource(where)
+        if (res.data?.some((r) => r.name === name))
+          res.setData(res.data.filter((r) => r.name !== name))
+      }
+      recount()
+    }),
+  }
+}
+/** The lists' cards count themselves while mounted, so a refusal with a card to show it needs no toast. */
+export function useAckCards(where) {
+  onMounted(() => ackCards[where]++)
+  onBeforeUnmount(() => ackCards[where]--)
+}
+function ackOnScreen(name) {
+  return ['list', 'convo'].some(
+    (where) =>
+      ackCards[where] > 0 &&
+      (ackResource(where).data || []).some((r) => r.name === name),
+  )
+}
+/** «Deshacer» for `ACK_UNDO_MS`, then `go()`; returns «take it back», false once it left. */
+function afterUndoWindow(name, go) {
+  let timer = null
+  const fire = (opts) => {
+    if (ackWaiting.get(name) !== fire) return
+    clearTimeout(timer)
+    ackWaiting.delete(name)
+    go(opts)
+  }
+  ackWaiting.set(name, fire)
+  timer = setTimeout(fire, ACK_UNDO_MS)
+  return () => {
+    if (ackWaiting.get(name) !== fire) return false
+    clearTimeout(timer)
+    ackWaiting.delete(name)
+    return true
+  }
+}
+// The page going away does not take a decision with it: what waits out its window leaves now.
+if (typeof window !== 'undefined')
+  window.addEventListener('pagehide', () => {
+    for (const fire of [...ackWaiting.values()]) fire({ keepalive: true })
   })
-  reloadAutoAcks()
-  reloadQueue() // the sent reply clears the conversation's Responder chip
-  if (activeDeal.value)
-    loadAutoAckForConvo(activeDealDoctype.value, activeDeal.value)
-  if (activeDeal.value) loadThread() // the approved acuse now shows in the thread
-  return out
+async function postKeepalive(method, args) {
+  const headers = { 'Content-Type': 'application/json; charset=utf-8' }
+  const token = globalThis.window?.csrf_token
+  if (token && token !== '{{ csrf_token }}')
+    headers['X-Frappe-CSRF-Token'] = token
+  await fetch(`/api/method/${method}`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(args),
+    keepalive: true,
+    credentials: 'same-origin',
+  })
 }
-// A hold request is declined instead: the customer hears it ({notified}).
-export async function discardAutoAck(name) {
-  const out = await call('doco_marketing.api.auto_reply.discard', { name })
-  reloadAutoAcks()
-  if (activeDeal.value)
-    loadAutoAckForConvo(activeDealDoctype.value, activeDeal.value)
-  return out
+/** One toast per tap: what was asked, then what came of it. Once the person closed it, only a problem shows again. */
+function ackToast(words, { asked = true, undo = null } = {}) {
+  const state = { closed: false }
+  const opts = {
+    action: undo
+      ? {
+          label: __('Undo'),
+          onClick: () => {
+            // the window had just ended: the outcome still shows
+            if (!undo()) state.closed = false
+          },
+        }
+      : undefined,
+    onDismiss: () => (state.closed = true),
+  }
+  const id = asked
+    ? toast.loading(words, opts)
+    : toast.success(words, { ...opts, duration: 8000 })
+  const again = (kind, text, extra = {}) =>
+    toast[kind](text, { id, action: undefined, ...extra })
+  return {
+    asked: (text) => !state.closed && again('loading', text),
+    done: (text) => !state.closed && again('success', text, { duration: 4000 }),
+    info: (text) => again('info', text, { duration: 6000 }),
+    problem: (text) => again('error', text, { duration: 8000 }),
+    close: () => toast.dismiss(id),
+  }
+}
+/** The server said no (`reason`), or its answer never came: the card is back with why. */
+function ackRefusedWith(name, kind, error, fallback, said) {
+  const reason = answerLost(error)
+    ? __('No connection')
+    : errorText(error, fallback)
+  ackRefused.set(name, { kind, reason })
+  if (ackOnScreen(name)) said.close()
+  else said.problem(reason)
+}
+/** The acuse as a bubble in the open conversation's thread until the thread shows it (WhatsApp, from its strip). */
+function ackBubble(name, row, body) {
+  const strip = (autoAckForConvo.data || []).some((r) => r.name === name)
+  const text = (body || row.draft_body || '').trim()
+  const channel = String(row.channel || '').toLowerCase()
+  if (!strip || channel !== 'whatsapp' || !activeDeal.value || !text)
+    return () => {}
+  let settle = null
+  const outcome = new Promise((resolve) => (settle = resolve))
+  queueSends(
+    conversationKey(activeDealDoctype.value, activeDeal.value),
+    [
+      {
+        message: text,
+        to: row.to || '',
+        match: { message: text, attach: null },
+      },
+    ],
+    () => outcome,
+  )
+  let ended = false
+  return (sent) => {
+    if (ended) return
+    ended = true
+    settle([sent ? { ok: true } : { drop: true }])
+  }
+}
+/** The conversation the acuse answers: its next thread ping is this tab's own send. */
+function ackEcho(row) {
+  const deal =
+    row.reference_name ||
+    ((autoAckForConvo.data || []).some((r) => r.name === row.name)
+      ? activeDeal.value
+      : null)
+  if (deal) ackEchoes.set(deal, Date.now() + 15000)
+}
+function ownAckEcho(payload) {
+  const until = ackEchoes.get(payload?.deal)
+  if (!until) return false
+  ackEchoes.delete(payload.deal)
+  return Date.now() < until
+}
+
+/**
+ * «Aprobar y enviar» («Apartar» on a hold) at the tap: the card leaves, the strip's acuse
+ * shows in the thread and the toast reads «Enviando… · Deshacer». After the undo window the
+ * approve is sent (the only path that messages the customer, through the role-gated
+ * controller); its answer says how it ended. A refusal (the window closed, an opt-out, a
+ * failed send) brings the card back with the server's reason and «Reintentar». A resend is
+ * safe: the server answers a row that already went out instead of sending it twice.
+ */
+export function approveAutoAck(row, body) {
+  const name = row.name
+  const hold = isHold(row)
+  ackRefused.delete(name)
+  const bubble = ackBubble(name, row, body)
+  const leave = leaveAck(name)
+  const asked = hold ? __('Placing the hold…') : __('Sending…')
+  let cancel = () => false
+  const said = ackToast(asked, {
+    undo: () => {
+      if (!cancel()) return false
+      leave.back()
+      bubble(false)
+      return true
+    },
+  })
+  cancel = afterUndoWindow(name, ({ keepalive } = {}) => {
+    if (keepalive)
+      return postKeepalive('doco_marketing.api.auto_reply.approve', {
+        name,
+        body: body || undefined,
+      })
+    said.asked(asked)
+    send()
+  })
+  function send() {
+    ackEcho(row)
+    return ackWrites.run(
+      async () => {
+        try {
+          const out = await sendKept('doco_marketing.api.auto_reply.approve', {
+            name,
+            body: body || undefined,
+          })
+          leave.done()
+          takeAckCount(out?.pending, ackWrites.readFrom() + 1)
+          const elsewhere = out?.settled && !out.done
+          bubble(!elsewhere && out?.notified !== false)
+          if (elsewhere) said.info(out.message)
+          else if (hold) {
+            const end = holdDone(out)
+            if (end.ok) said.done(end.text)
+            else said.problem(end.text)
+          } else said.done(row.room ? __('Enviado') : __('Acuse enviado'))
+          return out
+        } catch (error) {
+          leave.back()
+          bubble(false)
+          ackRefusedWith(
+            name,
+            'approve',
+            error,
+            hold ? __('No se pudo apartar') : __('No se pudo enviar el acuse'),
+            said,
+          )
+          return null
+        }
+      },
+      { settle: false },
+    )
+  }
+}
+
+/**
+ * «Descartar» («No apartar» on a hold) at the tap: the card leaves with «Descartado ·
+ * Deshacer». A discard the server can take back is sent at once and «Deshacer» restores it;
+ * «No apartar» (it tells the customer) and a row whose app cannot hear it come back wait
+ * out the undo window instead. A refusal brings the card back with the server's reason.
+ */
+export function discardAutoAck(row) {
+  const name = row.name
+  const hold = isHold(row)
+  ackRefused.delete(name)
+  const leave = leaveAck(name)
+  const fallback = __('No se pudo descartar')
+  const answered = (out, said) => {
+    leave.done()
+    takeAckCount(out?.pending, ackWrites.readFrom() + 1)
+    if (out?.settled && !out.done) said.info(out.message)
+    else if (hold && out?.notified) said.done(__('Le avisamos al cliente'))
+    else if (hold)
+      said.problem(__('No se pudo avisar al cliente, escríbele por el chat'))
+  }
+  const write = (said) =>
+    ackWrites.run(
+      async () => {
+        try {
+          const out = await sendKept('doco_marketing.api.auto_reply.discard', {
+            name,
+          })
+          answered(out, said)
+          return out
+        } catch (error) {
+          leave.back()
+          ackRefusedWith(name, 'discard', error, fallback, said)
+          return null
+        }
+      },
+      { settle: false },
+    )
+  if (row.restorable && !hold) {
+    const said = ackToast(__('Dismissed'), {
+      asked: false,
+      undo: () => {
+        restoreAutoAck(name, leave.spots)
+        return true
+      },
+    })
+    return write(said)
+  }
+  const asked = hold ? __('Telling the customer…') : __('Dismissed')
+  let cancel = () => false
+  const said = ackToast(asked, {
+    asked: hold,
+    undo: () => {
+      if (!cancel()) return false
+      leave.back()
+      return true
+    },
+  })
+  cancel = afterUndoWindow(name, ({ keepalive } = {}) => {
+    if (keepalive)
+      return postKeepalive('doco_marketing.api.auto_reply.discard', { name })
+    // the window is over: the toast keeps what was asked without «Deshacer»
+    if (hold) said.asked(asked)
+    else said.done(asked)
+    write(said)
+  })
+}
+
+/** «Deshacer» on «Descartado»: the card is back at the tap and the restore queues behind the discard; a refusal takes it off again and says why. */
+function restoreAutoAck(name, spots) {
+  ackRefused.delete(name)
+  const join = joinAck(name, spots)
+  return ackWrites.run(
+    async () => {
+      try {
+        const out = await sendKept('doco_marketing.api.auto_reply.restore', {
+          name,
+        })
+        join.done()
+        takeAckCount(out?.pending, ackWrites.readFrom() + 1)
+        return out
+      } catch (error) {
+        join.back()
+        toast.error(errorText(error, __('It could not be undone. Try again.')))
+        return null
+      }
+    },
+    { settle: false },
+  )
 }
 
 // Opening a Contact / Deal-360 page is a real route nav, so App.vue's
@@ -2480,7 +2888,7 @@ export function catchUpInbox() {
   if (activeDeal.value) loadThread()
   else if (activeUnassigned.value) reloadUnassignedThread()
   reloadCounts()
-  autoAckCount.reload()
+  readAckCount()
   commentCounts.reload()
 }
 
@@ -2498,10 +2906,13 @@ export function onThreadUpdate(payload) {
   scheduleQueueReload() // debounced merge — bursts + the whatsapp_message reload coalesce
   // A new message may flip a conversation's channel and changes who is owed an answer.
   scheduleCountsReload()
-  autoAckCount.reload() // a reply may resolve a pending draft; an inbound may add one
-  // ...and while the review list is on screen it must drop rows the server just
-  // auto-discarded (deal Completado / repair Entregado close-out), not only the badge.
-  if (inboxTab.value === 'aprobar') autoAcks.reload()
+  // A reply may resolve a pending draft and an inbound may add one; while the review list
+  // is on screen it drops rows the server just auto-discarded (deal Completado / repair
+  // Entregado close-out), not only the badge. An acuse this tab sent answered both already.
+  if (!ownAckEcho(payload)) {
+    readAckCount()
+    if (inboxTab.value === 'aprobar') readAutoAcks()
+  }
   snoozedCount.fetch() // snooze set/cleared elsewhere (or a cron wake) moves the chip
 }
 
