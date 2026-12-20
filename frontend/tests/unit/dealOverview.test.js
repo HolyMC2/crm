@@ -322,9 +322,20 @@ describe('dealOverview', () => {
       await Promise.resolve()
       expect(mocks.snooze).toHaveBeenCalledTimes(1)
       expect(mocks.snooze).toHaveBeenCalledWith('DEAL-42')
-      finish[0]({ task: 'TASK-9', at: '2099-03-11 16:30:00' })
+      // each snooze announces its answer before it returns, as useNextStep does
+      const answer = (i, at) => {
+        const step = { task: 'TASK-9', title: 'Confirmar presupuesto', at }
+        mocks.changed.value = { deal: 'DEAL-42', state: step }
+        finish[i](step)
+      }
+      answer(0, '2099-03-11 16:30:00')
+      await nextTick()
+      // the first answer does not step the card back while the second is on its way
+      expect(ui.record.data.next_activity_at).toBe('2099-03-12 16:30:00')
       await vi.waitFor(() => expect(mocks.snooze).toHaveBeenCalledTimes(2))
-      finish[1]({ task: 'TASK-9', at: '2099-03-12 16:30:00' })
+      answer(1, '2099-03-12 16:30:00')
+      await nextTick()
+      expect(ui.record.data.next_activity_at).toBe('2099-03-12 16:30:00')
     })
 
     it('a refused snooze puts the step back', async () => {

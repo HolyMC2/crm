@@ -349,6 +349,70 @@ describe('tratoDatosAlToque', () => {
       ])
     })
 
+    it('a stage picked while the last one waits behind an etiqueta is sent once, after its own hold, and then asks for the next step', async () => {
+      const { requestNextStep } = await import('@/composables/useNextStep')
+      requestNextStep.mockClear()
+      let tagged
+      state.behavior = (method, args) =>
+        method === 'doco_marketing.api.inbox.tag_conversation'
+          ? new Promise((resolve) => (tagged = resolve))
+          : Promise.resolve({ status: args.value })
+      inbox.setStage('Cotizado', { from: 'Negociación' })
+      inbox.tagConversation('CRM Deal', DEAL, 'garantía')
+      // Cotizado's hold ends while the etiqueta is saving: its send waits in the queue
+      await vi.advanceTimersByTimeAsync(inbox.STAGE_HOLD_MS)
+      inbox.setStage('Ganado', { from: 'Cotizado' })
+      tagged({})
+      await vi.advanceTimersByTimeAsync(0)
+      expect(sent('frappe.client.set_value')).toHaveLength(0)
+      expect(inbox.shownStage('CRM Deal', DEAL, 'Negociación')).toBe('Ganado')
+      await vi.advanceTimersByTimeAsync(inbox.STAGE_HOLD_MS)
+      expect(sent('frappe.client.set_value').map(([, a]) => a.value)).toEqual([
+        'Ganado',
+      ])
+      expect(inbox.stageShown.size).toBe(0)
+      expect(requestNextStep).toHaveBeenCalledTimes(1)
+      expect(requestNextStep).toHaveBeenCalledWith({
+        deal: DEAL,
+        reason: 'stage',
+      })
+    })
+
+    it('a saved stage leaves the list row as it is: the open header reads nothing more', async () => {
+      inbox.queueRows.value = [
+        {
+          name: DEAL,
+          deal: DEAL,
+          ref_doctype: 'CRM Deal',
+          status: 'Negociación',
+        },
+      ]
+      state.behavior = async (method, args) => ({ status: args.value })
+      inbox.setStage('Cotizado', { from: 'Negociación' })
+      const picked = inbox.queueRows.value[0]
+      expect(picked.status).toBe('Cotizado')
+      await vi.advanceTimersByTimeAsync(inbox.STAGE_HOLD_MS)
+      expect(sent('frappe.client.set_value')).toHaveLength(1)
+      expect(inbox.queueRows.value[0]).toBe(picked)
+    })
+
+    it('a refused stage puts the list row back', async () => {
+      inbox.queueRows.value = [
+        {
+          name: DEAL,
+          deal: DEAL,
+          ref_doctype: 'CRM Deal',
+          status: 'Negociación',
+        },
+      ]
+      state.behavior = async () => {
+        throw failure(403, 'No tienes permiso para cambiar la etapa.')
+      }
+      inbox.setStage('Cotizado', { from: 'Negociación' })
+      await vi.advanceTimersByTimeAsync(inbox.STAGE_HOLD_MS)
+      expect(inbox.queueRows.value[0].status).toBe('Negociación')
+    })
+
     it('a refused stage comes back with the server’s reason and is never sent again', async () => {
       state.behavior = async () => {
         throw failure(403, 'No tienes permiso para cambiar la etapa.')
@@ -410,6 +474,25 @@ describe('tratoDatosAlToque', () => {
       expect(url).toBe('/api/method/frappe.client.set_value')
       expect(init.keepalive).toBe(true)
       vi.unstubAllGlobals()
+    })
+
+    it('«Cambiar SIN avisar» waits out the hold too, and leaves silent with the page', async () => {
+      const { setStatusSilent } = await import('@/utils/statusGuard')
+      setStatusSilent.mockResolvedValue({ status: 'Completado' })
+      inbox.setStageSilent('Completado', { from: 'Negociación' })
+      expect(inbox.shownStage('CRM Deal', DEAL, 'Negociación')).toBe(
+        'Completado',
+      )
+      expect(setStatusSilent).not.toHaveBeenCalled()
+      window.dispatchEvent(new Event('pagehide'))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(setStatusSilent).toHaveBeenCalledWith(
+        'CRM Deal',
+        DEAL,
+        'Completado',
+        { keepalive: true },
+      )
+      expect(sent('frappe.client.set_value')).toHaveLength(0)
     })
 
     it('the reason prompt closes at the tap; a refusal opens it again with what was typed and why', async () => {
@@ -551,10 +634,13 @@ describe('tratoDatosAlToque', () => {
       let answer
       state.behavior = () => new Promise((resolve) => (answer = resolve))
       const ui = await mountPane()
+      // who is on it already is not offered again
+      expect(ui.option('Ana Ruiz')).toBeFalsy()
       expect(ui.option('Beto Gil')).toBeTruthy()
       ui.option('Beto Gil').click()
       await nextTick()
       expect(ui.avatars()).toEqual(['Ana Ruiz', 'Beto Gil'])
+      expect(ui.option('Beto Gil')).toBeFalsy()
       await vi.advanceTimersByTimeAsync(0)
       answer([{ owner: 'ana@x.com' }, { owner: 'beto@x.com' }])
       await vi.advanceTimersByTimeAsync(0)
@@ -616,7 +702,19 @@ describe('tratoDatosAlToque', () => {
       expect(sent('doco_marketing.api.inbox.tag_conversation')).toHaveLength(1)
     })
 
-    it('«Listo para entregar» opens the template review at the tap and the stage write follows', async () => {
+    it('«Listo para entregar» opens the template review at the tap, names the stage as the chip does, and the stage write follows', async () => {
+      // the stored stage is drawn through its catalog entry, here a tenant's wording
+      const identity = globalThis.__
+      window.translated_doctypes = ['CRM Deal Status']
+      globalThis.__ = (msg, args) =>
+        identity(
+          msg === 'Listo para Entregar' ? 'Listo para recoger' : msg,
+          args,
+        )
+      cleanup.push(() => {
+        globalThis.__ = identity
+        delete window.translated_doctypes
+      })
       let answer
       state.behavior = () => new Promise((resolve) => (answer = resolve))
       const ui = await mountPane()
@@ -625,12 +723,17 @@ describe('tratoDatosAlToque', () => {
       )
       listo.click()
       await vi.advanceTimersByTimeAsync(0)
-      expect(ui.estado()).toBe('Listo para Entregar')
+      expect(ui.estado()).toBe('Listo para recoger')
+      expect(frappe.toast.success).toHaveBeenCalledWith(
+        'Estado actualizado: Listo para recoger. Revisa y envía la plantilla.',
+      )
       expect(inbox.activeTab.value).toBe('conversation')
       expect(inbox.convoTemplateOpen.value).toBe(true)
       expect(sent('frappe.client.set_value')).toHaveLength(0)
       await vi.advanceTimersByTimeAsync(inbox.STAGE_HOLD_MS)
-      expect(sent('frappe.client.set_value')).toHaveLength(1)
+      expect(sent('frappe.client.set_value')[0][1].value).toBe(
+        'Listo para Entregar',
+      )
       answer({ status: 'Listo para Entregar' })
     })
   })
@@ -718,6 +821,32 @@ describe('tratoDatosAlToque', () => {
       await nextTick()
       expect(ui.el.textContent).toContain('Llamar')
       await vi.advanceTimersByTimeAsync(0)
+      expect(
+        sent('frappe.client.set_value').map(([, a]) => [a.name, a.value]),
+      ).toEqual([
+        ['T-1', 'Done'],
+        ['T-1', 'Todo'],
+      ])
+    })
+
+    it('«Deshacer» after the tasks were read again brings the task back with one read', async () => {
+      const ui = await mountHeader()
+      ui.button('Marcar hecho').click()
+      await vi.advanceTimersByTimeAsync(0)
+      const [, opts] = frappe.toast.success.mock.calls.at(-1)
+      // the worker went to another lead and back: the read no longer has the task
+      const all = state.lists['CRM Task']
+      state.lists['CRM Task'] = all.slice(1)
+      inbox.activeDeal.value = 'CRM-LEAD-2'
+      await nextTick()
+      inbox.activeDeal.value = DEAL
+      await vi.advanceTimersByTimeAsync(0)
+      expect(ui.el.textContent).not.toContain('Llamar')
+      state.lists['CRM Task'] = all
+      opts.action.onClick()
+      await vi.advanceTimersByTimeAsync(0)
+      await nextTick()
+      expect(ui.el.textContent).toContain('Llamar')
       expect(
         sent('frappe.client.set_value').map(([, a]) => [a.name, a.value]),
       ).toEqual([

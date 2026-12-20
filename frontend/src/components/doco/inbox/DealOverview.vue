@@ -70,7 +70,7 @@
             <div class="flex flex-wrap gap-2">
               <button
                 v-if="doc.next_activity_task"
-                class="min-h-11 rounded-6 bg-surface-green-3 px-3 py-2 text-sm font-semibold text-ink-green-9 hover:bg-surface-green-2 disabled:opacity-50 sm:min-h-0"
+                class="min-h-11 rounded-6 bg-surface-green-3 px-3 py-2 text-sm font-semibold text-ink-green-9 hover:bg-surface-green-2 sm:min-h-0"
                 :aria-keyshortcuts="'h'"
                 @click="completeTask"
               >
@@ -79,7 +79,7 @@
               </button>
               <button
                 v-if="!closed"
-                class="min-h-11 rounded-6 bg-surface-gray-2 px-3 py-2 text-sm font-semibold text-ink-gray-8 hover:bg-surface-gray-3 disabled:opacity-50 sm:min-h-0"
+                class="min-h-11 rounded-6 bg-surface-gray-2 px-3 py-2 text-sm font-semibold text-ink-gray-8 hover:bg-surface-gray-3 sm:min-h-0"
                 :aria-keyshortcuts="'p'"
                 @click="snooze"
               >
@@ -456,6 +456,7 @@ function dayLater(at) {
 }
 // «Posponer» moves the step's date at the tap; the snooze runs on the deal's queue (its
 // toast offers «Deshacer») and a refusal puts the date back.
+let snoozing = 0
 function snooze() {
   const before = { ...doc.value }
   patchStep({
@@ -464,9 +465,14 @@ function snooze() {
     at: dayLater(before.next_activity_at),
     type: before.next_activity_type || 'Task',
   })
+  snoozing++
   dealWrites('CRM Deal', props.name).run(
     async () => {
-      if (await snoozeNextStep(props.name)) return
+      try {
+        if (await snoozeNextStep(props.name)) return
+      } finally {
+        snoozing--
+      }
       const back = {}
       for (const [field, key] of Object.entries(STEP_FIELDS))
         back[key] = before[field]
@@ -476,9 +482,11 @@ function snooze() {
   )
 }
 // A saved step (the dialog, a snooze, the keys) answers with the deal's step: the card
-// takes it from the answer, no read of the deal after it.
+// takes it from the answer, no read of the deal after it. Of snoozes tapped in a row only
+// the last answer moves the card, so it never steps back to an earlier day.
 watch(nextStepChanged, (change) => {
   if (change?.deal !== props.name) return
+  if (change.state && snoozing > 1) return
   if (change.state) patchStep(change.state)
   else record.fetch()
   reloadQueueOnBandeja()

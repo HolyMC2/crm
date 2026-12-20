@@ -946,10 +946,12 @@ const assignees = computed(() => {
   }
 })
 const userOpts = computed(() =>
-  (userStore.crmUsers || []).map((u) => ({
-    label: u.full_name || u.name,
-    onClick: () => assignUser(u.name),
-  })),
+  (userStore.crmUsers || [])
+    .filter((u) => !assignees.value.some((a) => a.name === u.name))
+    .map((u) => ({
+      label: u.full_name || u.name,
+      onClick: () => assignUser(u.name),
+    })),
 )
 // Assignees and etiquetas change on screen at the tap; the writes run in order on the
 // deal's queue, and a refusal puts that one change back with the reason.
@@ -1085,7 +1087,9 @@ async function macroListo() {
   if (changed === false) return
   openTemplate()
   said = toast.success(
-    __('Estado actualizado: {0}. Revisa y envía la plantilla.', [ready.name]),
+    __('Estado actualizado: {0}. Revisa y envía la plantilla.', [
+      stageLabel(ready.name),
+    ]),
   )
 }
 async function macroCompletado() {

@@ -1176,6 +1176,9 @@ function setTaskStatus(task, status, { said } = {}) {
       // every task read is done: one read shows the ones after them
       if (done && !openTasks.value.length && tasks.data?.length >= TASKS_PAGE)
         tasks.reload()
+      // undone after the tasks were read again: only a read brings it back
+      else if (!done && !(tasks.data || []).some((t) => t.name === task.name))
+        tasks.reload()
     },
     { settle: false },
   )

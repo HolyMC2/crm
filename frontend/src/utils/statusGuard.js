@@ -1,5 +1,6 @@
 import { call } from 'frappe-ui'
 import { createDialog } from '@/utils/dialogs'
+import { postKeepalive } from '@/utils/postKeepalive'
 import { stageLabel } from '@/utils/stageLabel'
 
 // Statuses whose ENTRY can auto-send WhatsApp to the customer (taller tracker
@@ -26,13 +27,22 @@ export function isGuardedStatus(status) {
   )
 }
 
-export function setStatusSilent(referenceDoctype, referenceName, status) {
-  return call('doco_marketing.api.inbox.set_status', {
-    reference_doctype: referenceDoctype,
-    reference_name: referenceName,
-    status,
-    silent: 1,
-  })
+/** `keepalive`: sent as the page goes away (hidden or closed), the request outlives it. */
+export function setStatusSilent(
+  referenceDoctype,
+  referenceName,
+  status,
+  { keepalive = false } = {},
+) {
+  return (keepalive ? postKeepalive : call)(
+    'doco_marketing.api.inbox.set_status',
+    {
+      reference_doctype: referenceDoctype,
+      reference_name: referenceName,
+      status,
+      silent: 1,
+    },
+  )
 }
 
 // Wrap a status change: guarded statuses get an explicit dialog with TWO ways

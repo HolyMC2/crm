@@ -2916,15 +2916,8 @@ function sendWaitingStages() {
 }
 
 function stageRequest({ doctype, name }, want, keepalive) {
-  if (want.silent && !keepalive)
-    return setStatusSilent(doctype, name, want.status)
   if (want.silent)
-    return postKeepalive('doco_marketing.api.inbox.set_status', {
-      reference_doctype: doctype,
-      reference_name: name,
-      status: want.status,
-      silent: 1,
-    })
+    return setStatusSilent(doctype, name, want.status, { keepalive })
   return (keepalive ? postKeepalive : call)('frappe.client.set_value', {
     doctype,
     name,
@@ -2941,15 +2934,22 @@ function settleStage(slot) {
   const key = convKey(slot.doctype, slot.name)
   stageShown.delete(key)
   stageSlots.delete(key)
-  if (slot.base !== undefined)
+  // only a row that differs: a new row object makes the open header read the deal again
+  const row = queueRows.value.find(isRow(slot.doctype, slot.name))
+  if (slot.base !== undefined && row && row.status !== slot.base)
     _patchQueueRow(slot.doctype, slot.name, { status: slot.base })
 }
 
 async function writeStage(slot, keepalive) {
   slot.queued = false
+  // a newer pick is still waiting out its hold: its own send takes it
+  if (slot.timer) return null
   const want = slot.want
   slot.want = null
-  if (!want) return null
+  if (!want) {
+    settleStage(slot)
+    return null
+  }
   // picked and picked back: the server already has it
   if (want.status === slot.base && !want.fields) {
     settleStage(slot)
