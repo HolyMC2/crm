@@ -543,6 +543,7 @@
 import {
   computed,
   defineAsyncComponent,
+  nextTick,
   onBeforeUnmount,
   onMounted,
   reactive,
@@ -727,6 +728,11 @@ function decide(accion) {
   said.value = ''
   sheet.value = ''
   deciding.value = { accion, sentence: savingSentence(accion, payload) }
+  // The sentence in sight where the buttons were, even on a small phone.
+  nextTick(() => {
+    const line = document.querySelector('[data-alta-guardando]')
+    if (line) scrollWithin(line, { block: 'nearest', behavior: 'auto' })
+  })
   // «No» moves no stock: it reads as not created at once.
   if (accion === 'rechazar')
     alta.value = { ...alta.value, estado: 'Rechazada', motivo: payload.motivo }
