@@ -626,6 +626,7 @@
       :is-manager="isManager"
       :channels="channels"
       @reload="cal.reload()"
+      @decided="paintPost"
     />
 
     <!-- sucursales / onboarding modal (D6, manager) -->
@@ -786,6 +787,7 @@ const {
   agendaDays,
   visibleDrafts,
   reschedulePost,
+  paintPost,
   seasonByDay,
   filterKinds,
   filterStatuses,

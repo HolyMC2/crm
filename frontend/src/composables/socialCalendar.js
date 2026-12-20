@@ -575,6 +575,14 @@ export function useSocialCalendar() {
     }
   }
 
+  /** A decision on a post painted in place (the composer's tap, then the server's answer): its fields over the calendar's copy, with no read. */
+  function paintPost(post) {
+    if (!post?.name || !cal.data) return
+    for (const list of ['scheduled', 'drafts', 'mine'])
+      for (const row of cal.data[list] || [])
+        if (row.name === post.name) Object.assign(row, post)
+  }
+
   return {
     // view + range
     calView,
@@ -596,6 +604,7 @@ export function useSocialCalendar() {
     agendaDays,
     visibleDrafts,
     reschedulePost,
+    paintPost,
     seasonByDay,
     // filters
     filterKinds,

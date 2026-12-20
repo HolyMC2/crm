@@ -62866,3 +62866,27 @@ msgstr "Aún no hay respuesta del pago de {0}."
 #: frontend/src/composables/useGastos.js
 msgid "{0} of {1} payments cancelled. {2}"
 msgstr "{0} de {1} pagos cancelados. {2}"
+
+#: frontend/src/components/doco/reviewSends.js
+msgid "No se pudo enviar"
+msgstr "No se pudo enviar"
+
+#: frontend/src/components/doco/reviewSends.js
+msgid "Ya se había enviado."
+msgstr "Ya se había enviado."
+
+#: frontend/src/components/doco/reviewSends.js
+msgid "Ya se había cancelado."
+msgstr "Ya se había cancelado."
+
+#: frontend/src/components/doco/WhatsAppReviewCard.vue
+msgid "No enviar"
+msgstr "No enviar"
+
+#: frontend/src/components/doco/WhatsAppReviewCard.vue
+msgid "¿No enviar?"
+msgstr "¿No enviar?"
+
+#: frontend/src/components/doco/social/SocialComposer.vue
+msgid "Aprobando…"
+msgstr "Aprobando…"

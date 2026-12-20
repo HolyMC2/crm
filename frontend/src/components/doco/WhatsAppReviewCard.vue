@@ -7,9 +7,9 @@
   `showContext=false`, by the in-conversation strip (ConversationReviewStrip.vue)
   where the surrounding page already is the customer.
 
-  Acts via doco_marketing.api.review_queue.{approve,reject,retry}, which return the
-  row's fresh state; we emit `changed` so the parent reloads the surrounding list
-  or thread (an approved row becomes a real WhatsApp Message).
+  Its decisions go through reviewSends.js: the card leaves its lists at the tap
+  with «Deshacer», and the write follows after the undo window. `decided` tells the
+  parent at the tap.
 -->
 <template>
   <div class="rounded-[10px] border border-outline-gray-2 bg-surface-base">
@@ -107,6 +107,7 @@
           type="button"
           class="shrink-0 text-2xs-semibold text-ink-blue-link hover:underline disabled:opacity-50"
           :disabled="varsLoading"
+          data-review-variables
           @click="toggleEdit"
         >
           {{
@@ -150,9 +151,17 @@
       </div>
     </div>
 
-    <!-- failure reason -->
+    <!-- why the last decision did not go through, else why the send failed -->
     <div
-      v-if="row.status === 'Fallido' && row.error"
+      v-if="refused"
+      role="alert"
+      class="mx-3 mt-2 rounded-5 bg-surface-red-1 px-2.5 py-1.5 text-2xs text-ink-red-8"
+      data-review-motivo
+    >
+      {{ refused.reason }}
+    </div>
+    <div
+      v-else-if="row.status === 'Fallido' && row.error"
       class="mx-3 mt-2 rounded-5 bg-surface-red-1 px-2.5 py-1.5 text-2xs text-ink-red-8"
     >
       {{ shortError }}
@@ -166,26 +175,30 @@
       <div v-if="canAct" class="flex items-center gap-2">
         <button
           v-if="row.status === 'Pendiente'"
-          class="rounded-6 px-3 py-1.5 text-[12px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
-          :disabled="!!busy"
-          @click="act('approve')"
+          class="rounded-6 px-3 py-1.5 text-[12px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
+          data-review-enviar
+          @click="decide('approve')"
         >
-          {{ busy === 'approve' ? __('Enviando…') : __('Enviar') }}
+          {{ refused?.kind === 'approve' ? __('Reintentar') : __('Enviar') }}
         </button>
         <button
           v-if="row.status === 'Fallido'"
-          class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12px] font-semibold text-ink-gray-8 disabled:opacity-50"
-          :disabled="!!busy"
-          @click="act('retry')"
+          class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12px] font-semibold text-ink-gray-8"
+          data-review-reintentar
+          @click="decide('retry')"
         >
-          {{ busy === 'retry' ? __('Reintentando…') : __('Reintentar') }}
+          {{ __('Reintentar') }}
         </button>
+        <!-- a decline the server cannot take back: the first tap asks, the second
+             (within a few seconds) declines -->
         <button
-          class="rounded-6 px-3 py-1.5 text-[12px] font-semibold text-ink-red-8 hover:bg-surface-red-1 disabled:opacity-50"
-          :disabled="!!busy"
-          @click="act('reject')"
+          class="rounded-6 px-3 py-1.5 text-[12px] font-semibold text-ink-red-8"
+          :class="armed ? 'bg-surface-red-1' : 'hover:bg-surface-red-1'"
+          data-review-no-enviar
+          :data-review-no-enviar-armado="armed ? '' : undefined"
+          @click="noEnviar"
         >
-          {{ __('Cancelar') }}
+          {{ armed ? __('¿No enviar?') : __('No enviar') }}
         </button>
       </div>
       <span v-else />
@@ -200,10 +213,15 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Avatar, call as frappeCall, toast } from 'frappe-ui'
 import { usersStore } from '@/stores/users'
+import {
+  decideReview,
+  reviewRefused,
+  templateFieldOptions,
+} from '@/components/doco/reviewSends'
 import {
   aboutLine,
   displayPhone,
@@ -223,11 +241,9 @@ const props = defineProps({
   // the list is already filtered to this status: the chip would repeat it
   hideStatus: { type: Boolean, default: false },
 })
-const emit = defineEmits(['changed'])
+const emit = defineEmits(['decided'])
 
 const { isManager } = usersStore()
-
-const busy = ref('')
 
 const ctx = computed(() => props.row.context || {})
 const customerName = computed(() => ctx.value.customer_name || '')
@@ -309,16 +325,27 @@ function whatsappHtml(text) {
 const editing = ref(false)
 const varsLoading = ref(false)
 const vars = ref([])
-const fieldOptions = ref([])
+const loadedOptions = ref([])
 const refDoctype = ref('')
 const refName = ref('')
+// the queue rows carry their values (and the field choices are read once per
+// visit), so the fields open at the tap; an older row without them is read first
+const fieldOptions = computed(() =>
+  props.row.variables
+    ? templateFieldOptions(refDoctype.value)
+    : loadedOptions.value,
+)
 
 async function toggleEdit() {
   if (editing.value) {
     editing.value = false
     return
   }
-  if (!vars.value.length) {
+  if (!vars.value.length && props.row.variables) {
+    vars.value = props.row.variables.map((v) => ({ ...v }))
+    refDoctype.value = props.row.reference_doctype || ''
+    refName.value = props.row.reference_name || ''
+  } else if (!vars.value.length) {
     varsLoading.value = true
     try {
       const data = await frappeCall(
@@ -329,7 +356,7 @@ async function toggleEdit() {
       refDoctype.value = data?.reference_doctype || ''
       refName.value = data?.reference_name || ''
       if (refDoctype.value) {
-        fieldOptions.value =
+        loadedOptions.value =
           (await frappeCall('crm.api.whatsapp.get_template_field_options', {
             reference_doctype: refDoctype.value,
           })) || []
@@ -416,32 +443,49 @@ const relTime = computed(
     relativeAge(props.row.creation, Date.now(), { now: __('ahora') }),
 )
 
-async function act(kind) {
-  if (busy.value) return
-  busy.value = kind
-  try {
-    const params = { name: props.row.name }
-    // carry the reviewer's edited variable values on approve
-    if (kind === 'approve' && editing.value && vars.value.length) {
-      params.body_param = Object.fromEntries(
-        vars.value.map((v) => [String(v.index), v.value ?? '']),
-      )
-    }
-    await frappeCall(`doco_marketing.api.review_queue.${kind}`, params)
-    toast.success(
-      {
-        approve: __('Mensaje enviado'),
-        retry: __('Reintentado'),
-        reject: __('Cancelado'),
-      }[kind],
-    )
-    // parent (page / strip) reloads the list on `changed`, which drops this row
-    // out of the Pendiente/Fallido view if its status moved.
-    emit('changed', { kind, name: props.row.name })
-  } catch (e) {
-    toast.error(e?.messages?.[0] || __('La acción falló'))
-  } finally {
-    busy.value = ''
-  }
+// the server's «no» for this card's last decision (or the answer that never came)
+const refused = computed(() => reviewRefused.get(props.row.name) || null)
+
+function decide(kind) {
+  disarm()
+  // carry the reviewer's edited variable values on approve
+  const bodyParam =
+    kind === 'approve' && editing.value && vars.value.length
+      ? Object.fromEntries(
+          vars.value.map((v) => [String(v.index), v.value ?? '']),
+        )
+      : null
+  decideReview(props.row, kind, { bodyParam })
+  emit('decided', { kind, name: props.row.name })
 }
+
+// «No enviar» cannot be taken back on the server: the first tap asks («¿No
+// enviar?»), the second within a few seconds declines; a second tap sooner than
+// SURE_MS (a double click) is not a yes, and any other tap forgets it.
+const ARMED_MS = 3000
+const SURE_MS = 350
+const armed = ref(false)
+let armedAt = 0
+let disarmTimer = null
+function noEnviar() {
+  if (!armed.value) {
+    armed.value = true
+    armedAt = Date.now()
+    disarmTimer = setTimeout(disarm, ARMED_MS)
+    document.addEventListener('pointerdown', otherTap, true)
+    return
+  }
+  if (Date.now() - armedAt < SURE_MS) return
+  decide('reject')
+}
+function disarm() {
+  armed.value = false
+  clearTimeout(disarmTimer)
+  disarmTimer = null
+  document.removeEventListener('pointerdown', otherTap, true)
+}
+function otherTap(event) {
+  if (!event.target?.closest?.('[data-review-no-enviar-armado]')) disarm()
+}
+onBeforeUnmount(disarm)
 </script>

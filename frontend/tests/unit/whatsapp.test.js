@@ -26,6 +26,7 @@ import {
   windowNotice,
 } from '../../src/utils/messengerOrigin.js'
 import { useStubs } from './helpers/mockSwitch.js'
+import { UNDO_MS } from '@/utils/undoWindow'
 
 const api = vi.hoisted(() => ({ calls: [], behavior: async () => ({}) }))
 
@@ -47,7 +48,13 @@ vi.mock('frappe-ui', async (importOriginal) =>
           api.calls.push(args)
           return api.behavior(...args)
         },
-        toast: { success() {}, error() {} },
+        toast: {
+          success() {},
+          error() {},
+          info() {},
+          loading() {},
+          dismiss() {},
+        },
       }),
       whatsappChannelMode: () => ({
         createResource: (options) => {
@@ -200,7 +207,7 @@ describe('whatsappReviewCard', () => {
       expect(
         [...el.querySelectorAll('button')].map((b) => b.textContent.trim()),
       ).toEqual(
-        expect.arrayContaining(['Editar variables', 'Enviar', 'Cancelar']),
+        expect.arrayContaining(['Editar variables', 'Enviar', 'No enviar']),
       )
     })
 
@@ -287,7 +294,8 @@ describe('whatsappReviewCard', () => {
       expect(hidden.textContent).not.toContain('Pendiente')
     })
 
-    it('sends the edited variables with the approval and emits changed', async () => {
+    it('reads the variables of a row that carries none, and sends the edited ones after the undo window', async () => {
+      vi.useFakeTimers()
       api.behavior = async (method) => {
         if (method.endsWith('get_row_template_vars')) {
           return {
@@ -317,10 +325,10 @@ describe('whatsappReviewCard', () => {
       buttons()
         .find((b) => b.textContent.trim() === 'Enviar')
         .click()
-      await Promise.resolve()
-      await nextTick()
-      await Promise.resolve()
+      expect(api.calls.find(([m]) => m.endsWith('.approve'))).toBeUndefined()
+      await vi.advanceTimersByTimeAsync(UNDO_MS)
       const approve = api.calls.find(([m]) => m.endsWith('.approve'))
+      vi.useRealTimers()
       expect(approve[1]).toEqual({
         name: 'hh59vh33oi',
         body_param: { 1: 'Pablo' },

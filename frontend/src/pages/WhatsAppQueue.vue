@@ -40,7 +40,7 @@
         v-if="!isMobile"
         class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12.5px] font-semibold text-ink-gray-7"
         :disabled="queue.loading"
-        @click="queue.reload()"
+        @click="read()"
       >
         {{ queue.loading ? __('Cargando…') : __('Actualizar') }}
       </button>
@@ -124,7 +124,7 @@
           :key="row.name"
           :row="row"
           :hide-status="row.status === status"
-          @changed="onChanged"
+          @decided="acted = true"
         />
       </div>
     </div>
@@ -137,6 +137,15 @@ import { createResource } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { completeTo, goTo, ownerReturn } from '@/composables/useAprobaciones'
+import {
+  countsNow,
+  listRead,
+  readCounts,
+  reviewWrites,
+  shownRows,
+  useReviewList,
+  warmFieldOptions,
+} from '@/components/doco/reviewSends'
 import { Fab, FilterChips } from '@/components/ui'
 import { isMobile } from '@/composables/breakpoint'
 import LucideArrowLeft from '~icons/lucide/arrow-left'
@@ -159,24 +168,44 @@ const currentLabel = computed(() =>
 )
 // Opened from Pendientes «Por aprobar» (or Hoy): the way back, validated.
 const back = computed(() => ownerReturn(route.query))
-// Something was sent or cancelled here: the list re-reads and says so.
+// Something was sent or cancelled here: the way back says so.
 const acted = ref(false)
 
+// The write generation the list's read started at (a decided card stays off a
+// list read before its write ended), and the one on screen.
+let readingFrom = reviewWrites.readFrom()
+const shownFrom = ref(readingFrom)
 const queue = createResource({
   url: 'doco_marketing.api.review_queue.get_queue',
   makeParams: () => ({ status: status.value, limit: 100 }),
   auto: true,
+  onSuccess(rows) {
+    shownFrom.value = readingFrom
+    listRead(readingFrom)
+    // the rows carry their values; the field choices come once, behind the list
+    warmFieldOptions(
+      (rows || []).filter((r) => r.variables).map((r) => r.reference_doctype),
+    )
+  },
 })
-const rows = computed(() => queue.data || [])
+function read() {
+  readingFrom = reviewWrites.readFrom()
+  queue.reload()
+  readCounts()
+}
+// a sent card shows again where its new state belongs (all, or the history)
+const keeps = (s) =>
+  status.value === 'Todos' || status.value.split(',').includes(s)
+const rows = computed(() => shownRows(queue.data, shownFrom.value, keeps))
+useReviewList((name) => rows.value.some((r) => r.name === name))
 
-// pending / failed badges (toolbar + filter pills) — independent of the active filter
-const pendingRes = createResource({
-  url: 'doco_marketing.api.review_queue.counts',
-  auto: true,
-})
-const pendingCount = computed(() => pendingRes.data?.pendiente || 0)
+// pending / failed badges (toolbar + filter pills) — independent of the active
+// filter; a decided card counts one less at the tap
+readCounts()
+const counts = computed(countsNow)
+const pendingCount = computed(() => counts.value.pendiente)
 function badgeCount(filterValue) {
-  const c = pendingRes.data || {}
+  const c = counts.value
   return { Pendiente: c.pendiente, Fallido: c.fallido }[filterValue] || 0
 }
 // Phone chips: three in plain words, counts where they matter. Sent and
@@ -196,13 +225,10 @@ const phoneChips = computed(() => [
   { value: HISTORY, label: __('Historial') },
 ])
 
-watch(status, () => queue.reload())
-
-function onChanged() {
-  acted.value = true
+watch(status, () => {
+  readingFrom = reviewWrites.readFrom()
   queue.reload()
-  pendingRes.reload()
-}
+})
 
 function goBack() {
   if (!back.value) return

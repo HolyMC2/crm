@@ -6,7 +6,8 @@
   tiles + reorder + upload + alt text), VariantsPanel (manager AI caption variants) and
   SuggestTimeButton (best-time picker). The page opens it imperatively via the exposed
   openNew(day) / openEdit(post); it emits `reload` when a mutation should refresh the
-  calendar. Read-layer data (shops, channels) comes in as props.
+  calendar, and `decided` with the post's fields when «Aprobar» or «Rechazar» paints
+  it in place. Read-layer data (shops, channels) comes in as props.
 -->
 <template>
   <!-- frappe-ui carries overlay/Esc/focus/scroll-lock; the markup inside is ours.
@@ -483,8 +484,17 @@
           )
         }}</span>
       </div>
+      <p
+        v-if="refusal"
+        role="alert"
+        class="border-t border-outline-gray-1 px-4 pt-2.5 text-[12px] text-ink-red-7"
+        data-composer-motivo
+      >
+        {{ refusal }}
+      </p>
       <div
         class="flex flex-wrap items-center justify-end gap-2 border-t border-outline-gray-1 px-4 py-3"
+        :class="refusal ? 'border-t-0' : ''"
       >
         <button
           v-if="form.name && canCancel"
@@ -498,6 +508,7 @@
           v-if="isPending && canApprove && !form.manual_publish"
           class="press min-h-10 rounded-6 bg-surface-gray-10 px-3 text-[12.5px] font-semibold text-ink-base"
           :disabled="busy"
+          data-composer-aprobar
           @click="approvePost"
         >
           {{ __('Aprobar') }}
@@ -506,6 +517,7 @@
           v-if="isPending && canApprove"
           class="press min-h-10 rounded-6 border border-outline-gray-2 px-3 text-[12.5px] font-semibold text-ink-red-7"
           :disabled="busy"
+          data-composer-rechazar
           @click="rejectPost"
         >
           {{ __('Rechazar') }}
@@ -596,6 +608,9 @@ import {
   STATUS_LABEL,
 } from '@/composables/socialCalendar'
 import { tenantLocale } from '@/utils/tenantFormat'
+import { useTapWrites } from '@/composables/useTapWrites'
+import { errorText } from '@/utils/errorText'
+import { afterUndo, answerLost, callKept, tapToast } from '@/utils/undoWindow'
 
 const props = defineProps({
   shop: { type: String, default: '' },
@@ -603,7 +618,7 @@ const props = defineProps({
   isManager: { type: Boolean, default: false },
   channels: { type: Array, default: () => [] },
 })
-const emit = defineEmits(['reload'])
+const emit = defineEmits(['reload', 'decided'])
 
 const shopLabel = (name) =>
   props.shopOptions.find((s) => s.name === name)?.shop_name || name
@@ -808,20 +823,15 @@ const primaryPermalink = computed(
     '',
 )
 
-async function approvePost() {
-  busy.value = true
-  try {
-    await frappeCall('doco_marketing.api.social.approve', {
-      name: form.value.name,
-    })
-    toast.success(__('Aprobado y programado'))
-    showComposer.value = false
-    emit('reload')
-  } catch (e) {
-    toast.error(e?.messages?.[0] || __('No se pudo aprobar'))
-  } finally {
-    busy.value = false
-  }
+// «Aprobar» arms the publish and «Rechazar» has no way back on the server: the
+// composer closes at the tap, the calendar paints the post as asked, and the
+// write waits out the undo window behind the toast's «Deshacer». Its answer is
+// the post as the calendar shows it (nothing is read again); a refusal paints it
+// back and reopens the composer on what it showed, with the reason.
+const writes = useTapWrites()
+const refusal = ref('')
+function approvePost() {
+  decidePost('approve')
 }
 
 function rejectPost() {
@@ -832,26 +842,83 @@ function rejectPost() {
     placeholder: __('Motivo…'),
     confirmLabel: __('Rechazar'),
     theme: 'red',
-    onConfirm: async (reason) => {
-      busy.value = true
-      try {
-        await frappeCall('doco_marketing.api.social.reject', {
-          name: form.value.name,
-          reason,
-        })
-        toast.success(__('Rechazado'))
-        showComposer.value = false
-        emit('reload')
-      } catch (e) {
-        toast.error(e?.messages?.[0] || __('No se pudo rechazar'))
-      } finally {
-        busy.value = false
-      }
-    },
+    onConfirm: (reason) => decidePost('reject', reason),
   })
 }
 
+function decidePost(kind, reason = '') {
+  const name = form.value.name
+  if (!name || writes.pending.has(name)) return
+  const kept = form.value
+  const before = { name, status: kept.status }
+  const approve = kind === 'approve'
+  refusal.value = ''
+  showComposer.value = false
+  emit('decided', { name, status: approve ? 'Scheduled' : 'Cancelado' })
+  const asked = approve ? __('Aprobando…') : __('Rechazado')
+  let cancel = () => false
+  const said = tapToast(asked, {
+    asked: approve,
+    undo: () => {
+      if (!cancel()) return false
+      emit('decided', before)
+      return true
+    },
+  })
+  cancel = afterUndo(({ keepalive } = {}) => {
+    // the window is over: the toast keeps what was asked, without «Deshacer»
+    if (approve) said.asked(asked)
+    else said.done(asked)
+    writes.pending.add(name)
+    writes.run(
+      async () => {
+        try {
+          const post = await callKept(
+            `doco_marketing.api.social.${kind}`,
+            approve ? { name } : { name, reason },
+            { keepalive },
+          )
+          if (post?.name) emit('decided', post)
+          if (approve) said.done(__('Aprobado y programado'))
+        } catch (error) {
+          emit('decided', before)
+          refused(
+            name,
+            kept,
+            answerLost(error)
+              ? __('No connection')
+              : errorText(
+                  error,
+                  approve
+                    ? __('No se pudo aprobar')
+                    : __('No se pudo rechazar'),
+                ),
+            said,
+          )
+        } finally {
+          writes.pending.delete(name)
+        }
+      },
+      { settle: false },
+    )
+  })
+}
+
+// The composer comes back on the post as it showed it, with why; open on
+// another post now, it stays there and the toast says it.
+function refused(name, kept, why, said) {
+  if (showComposer.value && form.value.name !== name) {
+    said.problem(why)
+    return
+  }
+  if (!showComposer.value) form.value = kept
+  refusal.value = why
+  showComposer.value = true
+  said.close()
+}
+
 function openNew(day) {
+  refusal.value = ''
   form.value = blankForm()
   form.value.first_comment = '' // not in blankForm (shared, B1-owned) — seed the key here
   // default the new post's branch to the toolbar selection, else the user's first shop
@@ -862,6 +929,7 @@ function openNew(day) {
 
 async function openEdit(p) {
   aiFeedback.value = ''
+  refusal.value = ''
   const doc = await frappeCall('doco_marketing.api.social.get_post', {
     name: p.name,
   })
