@@ -119,8 +119,7 @@ const failure = (status, message, exc_type = 'ValidationError') =>
     exc_type,
     messages: [message],
   })
-const OPT_OUT =
-  'Destinatario excluido (baja explícita o consentimiento pendiente) para este canal.'
+const OPT_OUT = 'El cliente pidió no recibir mensajes por este canal.'
 // What the browser answers a keepalive request with (utils/postKeepalive.js reads it).
 const answering = (message, status = 200) =>
   vi.fn(async () => ({

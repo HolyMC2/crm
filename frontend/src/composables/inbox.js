@@ -847,6 +847,7 @@ export function readAckCount() {
   const from = ackWrites.readFrom()
   return call('doco_marketing.api.auto_reply.pending_count').then(
     (n) => takeAckCount(n, from),
+    // a failed read keeps the badge's last count; the next ping reads it again
     () => {},
   )
 }
