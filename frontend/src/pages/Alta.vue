@@ -554,7 +554,7 @@ import {
   reactive,
   ref,
 } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import { toast } from 'frappe-ui'
 import Guardando from '@/components/productos/Guardando.vue'
 import {
@@ -585,6 +585,7 @@ const MediaViewer = defineAsyncComponent(
   () => import('@/components/ui/MediaViewer.vue'),
 )
 const props = defineProps({ name: { type: String, required: true } })
+const router = useRouter()
 const t = (...args) => __(...args)
 const alta = ref(null)
 const loading = ref(false)
@@ -807,6 +808,7 @@ function decided(asked, answer) {
 /** Refused: the alta as it was, and the sheet that asked, as typed, with Doco's reason; a worker already on the next one reads it in a toast. */
 function putBack(asked, reason) {
   if (left) {
+    const alta = props.name
     toast.error(
       asked.accion === 'alta'
         ? __(
@@ -819,6 +821,12 @@ function putBack(asked, reason) {
             [altaTitle(asked.before, t), reason],
             CTX,
           ),
+      {
+        action: {
+          label: __('Open'),
+          onClick: () => router.push({ name: 'Alta', params: { name: alta } }),
+        },
+      },
     )
     return
   }

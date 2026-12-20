@@ -72,6 +72,7 @@ const state2 = vi.hoisted(() => ({
   lista: null,
   decidir: null,
   proponer: null,
+  enviar: null,
 }))
 
 vi.mock('vue-router', async () => {
@@ -113,6 +114,7 @@ vi.mock('@/composables/useAltas', async (importOriginal) => ({
       return state2.proponer ? state2.proponer(args) : { name: 'ALTA-00001' }
     if (method === 'detalle') return state2.detalle
     if (method === 'lista') return state2.lista || { rows: [] }
+    if (method === 'enviar') return state2.enviar ? state2.enviar(args) : {}
     if (method === 'decidir')
       return state2.decidir
         ? state2.decidir(args)
@@ -641,6 +643,7 @@ describe('altas', () => {
     state2.photos = []
     state2.decidir = null
     state2.proponer = null
+    state2.enviar = null
     globalThis.URL.createObjectURL = vi.fn(() => 'blob:foto')
     globalThis.URL.revokeObjectURL = vi.fn()
   })
@@ -742,6 +745,10 @@ describe('altas', () => {
       expect(root.querySelector('[data-alta-problema]').textContent).toBe(
         'Ese lugar ya no existe. Elige otro.',
       )
+      // in the sticky footer, right above «Enviar», never under it
+      expect(
+        root.querySelector('[data-alta-problema]').nextElementSibling,
+      ).toBe(root.querySelector('[data-alta-enviar]'))
 
       // Sent again, then «Registrar otro» and a second one typed meanwhile.
       root.querySelector('form').dispatchEvent(new Event('submit'))
@@ -766,6 +773,86 @@ describe('altas', () => {
       expect(aside.textContent).not.toContain('was not sent')
       expect(aside.getAttribute('role')).toBeNull()
       expect(aside.className).toContain('bg-surface-gray-2')
+    })
+
+    it('two refused while a third is typed are both kept, and each opens as typed', async () => {
+      const refused = (text) =>
+        Object.assign(new Error(text), { status: 417, messages: [text] })
+      const refusals = []
+      state2.proponer = () => new Promise((_, reject) => refusals.push(reject))
+      const root = await mount('AltaNueva')
+      const name = () => root.querySelector('[data-alta-nombre]')
+      const lines = () => [...root.querySelectorAll('[data-alta-no-salio]')]
+      for (const typed of ['pin de carga a26', 'flex g32']) {
+        type(name(), typed)
+        await nextTick()
+        root.querySelector('form').dispatchEvent(new Event('submit'))
+        await nextTick()
+        root.querySelector('[data-alta-otra]').click()
+        await nextTick()
+      }
+      type(name(), 'mica 9h')
+      await nextTick()
+      refusals.shift()(refused('Ese cajón ya no existe.'))
+      await settle()
+      refusals.shift()(refused('Falta la foto de la etiqueta.'))
+      await settle()
+      expect(name().value).toBe('mica 9h')
+      expect(lines().map((line) => line.textContent)).toEqual([
+        expect.stringContaining('«pin de carga a26» was not sent.'),
+        expect.stringContaining('«flex g32» was not sent.'),
+      ])
+      expect(lines()[1].textContent).toContain('Falta la foto de la etiqueta.')
+
+      lines()[0].querySelector('[data-alta-abrir-retenida]').click()
+      await nextTick()
+      expect(name().value).toBe('pin de carga a26')
+      expect(root.querySelector('[data-alta-problema]').textContent).toBe(
+        'Ese cajón ya no existe.',
+      )
+      expect(lines().map((line) => line.textContent.trim())).toEqual([
+        expect.stringContaining('«flex g32» was not sent.'),
+        expect.stringContaining('mica 9h'),
+      ])
+
+      lines()[0].querySelector('[data-alta-abrir-retenida]').click()
+      await nextTick()
+      expect(name().value).toBe('flex g32')
+      // the one just left keeps its reason; the typed one stays neutral
+      expect(lines().map((line) => line.textContent)).toEqual([
+        expect.stringContaining('mica 9h'),
+        expect.stringContaining('Ese cajón ya no existe.'),
+      ])
+      expect(lines()[0].getAttribute('role')).toBeNull()
+      expect(lines()[1].getAttribute('role')).toBe('alert')
+    })
+
+    it('a registration whose row was made goes on with the photos and the hand-over when sent again', async () => {
+      const refused = (text) =>
+        Object.assign(new Error(text), { status: 417, messages: [text] })
+      let handOvers = 0
+      state2.enviar = () => {
+        handOvers += 1
+        if (handOvers === 1)
+          throw refused('No se pudo avisar. Intenta otra vez.')
+        return {}
+      }
+      const root = await mount('AltaNueva')
+      type(root.querySelector('[data-alta-nombre]'), 'pin de carga a26')
+      await nextTick()
+      root.querySelector('form').dispatchEvent(new Event('submit'))
+      await settle()
+      expect(root.querySelector('[data-alta-problema]').textContent).toBe(
+        'No se pudo avisar. Intenta otra vez.',
+      )
+      root.querySelector('form').dispatchEvent(new Event('submit'))
+      await settle()
+      const methods = state2.calls.map(([m]) => m)
+      expect(methods.filter((m) => m === 'proponer')).toHaveLength(1)
+      expect(methods.filter((m) => m === 'enviar')).toHaveLength(2)
+      expect(root.querySelector('[data-alta-enviada]').textContent).toContain(
+        'Sent',
+      )
     })
 
     it('the kinds and the place read as their labels, no line under them', async () => {
@@ -1070,9 +1157,11 @@ describe('altas', () => {
       )
     })
 
-    it('a decision refused after the worker left says why in a toast', async () => {
+    it('a decision refused after the worker left says why in a toast that opens the alta', async () => {
       const { toast } = await import('frappe-ui')
+      const { useRouter } = await import('vue-router')
       toast.error.mockClear()
+      useRouter().push.mockClear()
       state2.detalle = detalle()
       let refuse
       state2.decidir = () => new Promise((_, reject) => (refuse = reject))
@@ -1084,10 +1173,17 @@ describe('altas', () => {
       const why = 'Ese grupo ya no existe. Elige otro.'
       refuse(Object.assign(new Error(why), { status: 417, messages: [why] }))
       await settle()
-      expect(toast.error).toHaveBeenCalledWith(
+      const [said, { action }] = toast.error.mock.calls.at(-1)
+      expect(said).toBe(
         `«Conector FPC de carga para Samsung A26» was not created: ${why}`,
       )
       expect(document.querySelector('#alta-dar')).toBeNull()
+      expect(action.label).toBe('Open')
+      action.onClick()
+      expect(useRouter().push).toHaveBeenCalledWith({
+        name: 'Alta',
+        params: { name: 'ALTA-00001' },
+      })
     })
 
     it('who waits sees no way to decide, only who decides it', async () => {

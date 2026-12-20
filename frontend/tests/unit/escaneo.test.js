@@ -8,7 +8,7 @@ import {
   it,
   vi,
 } from 'vitest'
-import { createApp, h, nextTick } from 'vue'
+import { createApp, h, nextTick, watch } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import ScanSheet from '@/components/escaneo/ScanSheet.vue'
 import ItemsEditor from '@/components/documentos/ItemsEditor.vue'
@@ -424,6 +424,18 @@ describe('escaneo', () => {
         },
       })
       await mount(ScanSheet)
+      // A browser's back lands later, on its popstate: a sheet opened before
+      // it would go with the product page it leaves.
+      const back = router.back
+      router.back = () => void setTimeout(back, 30)
+      let reopenedOn = null
+      const stop = watch(
+        () => scan.open,
+        (open) => {
+          if (open) reopenedOn = router.currentRoute.value.path
+        },
+        { flush: 'sync' },
+      )
       type('input[data-label="Name"]', 'Agua Ciel 600')
       type('input[data-label="Sale price"]', '18')
       submit('#shell-scan-alta')
@@ -433,8 +445,10 @@ describe('escaneo', () => {
       held.reject(
         Object.assign(new Error(why), { status: 403, messages: [why] }),
       )
+      await new Promise((resolve) => setTimeout(resolve, 60))
       await flush()
-      await flush()
+      stop()
+      expect(reopenedOn).toBe('/hoy')
       expect(router.currentRoute.value.path).toBe('/hoy')
       expect($('input[data-label="Name"]').value).toBe('Agua Ciel 600')
       expect($('input[data-label="Sale price"]').value).toBe('18')
@@ -513,6 +527,45 @@ describe('escaneo', () => {
       })
       expect(router.currentRoute.value.path).toBe('/productos/AGUA-600')
       expect($('[data-scan-alta]')).toBeNull()
+      expect(state.toasts).toEqual(['Agua Ciel 600 added to your catalog'])
+    })
+
+    it('a create answered only on its resend reads as added, not as already in the catalog', async () => {
+      let sends = 0
+      state.replies.create_item_from_scan = () => {
+        sends += 1
+        return sends === 1
+          ? Promise.reject(
+              Object.assign(new Error('Gateway Timeout'), {
+                status: 504,
+                messages: ['Gateway Timeout'],
+              }),
+            )
+          : Promise.resolve({
+              item_code: 'AGUA-600',
+              item_name: 'Agua Ciel 600',
+              created: false,
+            })
+      }
+      openScan({
+        resolved: {
+          kind: 'unknown',
+          code: '750100',
+          prefill: { barcode: '750100', can_create: true, stock_uom: 'Pieza' },
+        },
+      })
+      await mount(ScanSheet)
+      type('input[data-label="Name"]', 'Agua Ciel 600')
+      vi.useFakeTimers()
+      try {
+        submit('#shell-scan-alta')
+        await vi.advanceTimersByTimeAsync(1500)
+      } finally {
+        vi.useRealTimers()
+      }
+      await flush()
+      expect(sends).toBe(2)
+      expect(router.currentRoute.value.path).toBe('/productos/AGUA-600')
       expect(state.toasts).toEqual(['Agua Ciel 600 added to your catalog'])
     })
 

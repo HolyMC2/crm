@@ -368,7 +368,8 @@ function save() {
       lost: outcomeUnknown,
       waits: RESEND_MS,
     })
-  // Back here as typed, with the reason; elsewhere the reason in a toast.
+  // Back here as typed, with the reason; elsewhere the reason in a toast
+  // whose «Abrir» brings the form back as typed.
   const refused = (error, stayed) => {
     if (!stayed)
       return toast.error(
@@ -377,6 +378,15 @@ function save() {
           [payload.data.item_name, errorText(error)],
           'Productos',
         ),
+        {
+          action: {
+            label: __('Open'),
+            onClick: () => {
+              keepRefusal(FORM, { draft, error })
+              router.push({ name: 'ProductoNuevo', query })
+            },
+          },
+        },
       )
     keepRefusal(FORM, { draft, error })
     return router.replace({ name: 'ProductoNuevo', query })

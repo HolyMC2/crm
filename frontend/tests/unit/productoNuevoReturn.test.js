@@ -16,6 +16,10 @@ vi.mock('@/composables/useProductos', async (importOriginal) => {
     productosApi: (...args) => state.api(...args),
   }
 })
+vi.mock('frappe-ui', async (importOriginal) => ({
+  ...(await importOriginal()),
+  toast: { error: vi.fn(), success: vi.fn() },
+}))
 vi.mock('@/components/Controls/Link.vue', async () => {
   const { h } = await import('vue')
   return {
@@ -34,6 +38,7 @@ vi.mock('@/components/Controls/Link.vue', async () => {
   }
 })
 
+import { toast } from 'frappe-ui'
 import ProductoNuevo from '@/pages/ProductoNuevo.vue'
 import { productOnTheWay } from '@/components/productos/enCamino'
 
@@ -181,6 +186,32 @@ describe('a new product from Hoy', () => {
       'Coca 600',
     )
     expect(root.querySelector('[data-field="rate"] input').value).toBe('22')
+    expect(root.querySelector('[data-nuevo-error]').textContent).toContain(why)
+  })
+
+  it('a create refused after the worker left says why in a toast whose «Abrir» brings the form back as typed', async () => {
+    const router = await mount('/productos/nuevo')
+    const created = holdCreate()
+    toast.error.mockClear()
+    fill()
+    await flush()
+    root.querySelector('form').dispatchEvent(new Event('submit'))
+    await until(() => router.currentRoute.value.path !== '/productos/nuevo')
+    await router.push('/hoy')
+    const why = 'Ya hay un producto con el código 7501.'
+    created.reject(
+      Object.assign(new Error(why), { status: 417, messages: [why] }),
+    )
+    await until(() => toast.error.mock.calls.length)
+    const [said, { action }] = toast.error.mock.calls[0]
+    expect(said).toBe(`«Coca 600» was not created: ${why}`)
+    expect(router.currentRoute.value.path).toBe('/hoy')
+    action.onClick()
+    await until(() => root.querySelector('[data-nuevo-error]'))
+    expect(router.currentRoute.value.path).toBe('/productos/nuevo')
+    expect(root.querySelector('[data-field="item_name"] input').value).toBe(
+      'Coca 600',
+    )
     expect(root.querySelector('[data-nuevo-error]').textContent).toContain(why)
   })
 

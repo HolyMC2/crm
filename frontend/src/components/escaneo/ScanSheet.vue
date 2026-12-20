@@ -391,14 +391,17 @@ function said(result) {
   return item
 }
 
-/** The create, sent again while its answer is lost. Refused after a resend: the first may have made it meanwhile (the code is taken), so the code is read before it reads as refused. */
+/** The create, sent again while its answer is lost. The code was unknown when scanned, so a product it finds after a resend is the one this tap made; refused after a resend, the code is read before it reads as refused. */
 async function createOnce(args) {
   let sends = 0
   try {
-    return await sendAgain(() => {
+    const result = await sendAgain(() => {
       sends += 1
       return createFromScan(args)
     })
+    return sends > 1 && result?.created === false
+      ? { ...result, created: true }
+      : result
   } catch (error) {
     if (sends < 2) throw error
     const found = await resolveScan(args.barcode, args.ctx?.doctype).catch(
@@ -433,9 +436,24 @@ function onCreate({ args, draft }) {
     create: () =>
       send().then((result) => ({ ...result, name: said(result).item_code })),
     refused: async (error, stayed) => {
-      if (stayed) await router.back()
+      if (stayed && !scan.open) await backLanded()
       reopen(options, asked, draft, error)
     },
+  })
+}
+
+/** Back to the page that asked, resolved once the router is there: a sheet opened before the pop lands would go with the page it leaves. */
+function backLanded() {
+  return new Promise((landed) => {
+    const done = () => {
+      clearTimeout(late)
+      off()
+      landed()
+    }
+    const off = router.afterEach(done)
+    // A back that never navigates must not keep the form away.
+    const late = setTimeout(done, 1500)
+    router.back()
   })
 }
 

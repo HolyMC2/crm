@@ -72,31 +72,32 @@
         novalidate
         @submit.prevent="send"
       >
-        <!-- A registration held above this one: red when Doco refused it,
-             neutral when it is only a draft set aside. -->
+        <!-- Registrations held above this one, each with its own «Abrir»:
+             red when Doco refused it, neutral when only set aside. -->
         <div
-          v-if="held"
-          :role="held.reason ? 'alert' : null"
+          v-for="entry in held"
+          :key="entry.draft.request"
+          :role="entry.reason ? 'alert' : null"
           class="flex flex-wrap items-center gap-x-3 rounded-6 px-3 py-2 text-sm"
           :class="
-            held.reason
+            entry.reason
               ? 'bg-surface-red-1 text-ink-red-7'
               : 'bg-surface-gray-2 text-ink-gray-8'
           "
           data-alta-no-salio
         >
-          <p v-if="held.reason" class="min-w-0 flex-1">
-            {{ __('«{0}» was not sent.', [labelOf(held.draft)], CTX) }}
-            {{ held.reason }}
+          <p v-if="entry.reason" class="min-w-0 flex-1">
+            {{ __('«{0}» was not sent.', [labelOf(entry.draft)], CTX) }}
+            {{ entry.reason }}
           </p>
           <p v-else class="min-w-0 flex-1 truncate">
-            {{ labelOf(held.draft) }}
+            {{ labelOf(entry.draft) }}
           </p>
           <button
             type="button"
             class="press min-h-11 font-medium underline underline-offset-2"
             data-alta-abrir-retenida
-            @click="swap"
+            @click="swap(entry)"
           >
             {{ __('Open it') }}
           </button>
@@ -315,15 +316,6 @@
             class="alta-campo alta-area w-full py-2"
           />
         </label>
-
-        <p
-          v-if="problem"
-          role="alert"
-          class="text-sm text-ink-red-7"
-          data-alta-problema
-        >
-          {{ problem }}
-        </p>
       </form>
     </div>
 
@@ -332,6 +324,15 @@
       class="sticky bottom-0 border-t border-outline-gray-1 bg-surface-base px-4 py-3 sm:px-6"
     >
       <div class="mx-auto flex w-full max-w-xl flex-col gap-1">
+        <!-- Why the last one did not go, in sight right above «Enviar». -->
+        <p
+          v-if="problem"
+          role="alert"
+          class="text-sm text-ink-red-7"
+          data-alta-problema
+        >
+          {{ problem }}
+        </p>
         <button
           type="submit"
           form="alta-nueva"
@@ -366,7 +367,6 @@ import {
 } from '@/composables/useAltas'
 import { outcomeUnknown } from '@/composables/useCompras'
 import { sendUntilAnswered, useTapWrites } from '@/composables/useTapWrites'
-import { scrollWithin } from '@/utils/scrollWithin'
 
 const t = (...args) => __(...args)
 const tipoOptions = tipos(t)
@@ -378,13 +378,16 @@ const placeSearch = ref('')
 const places = ref([])
 // The registration on its way or gone: { draft, state: 'sending' | 'sent' }.
 const sent = ref(null)
-// One that did not go while the worker filled the next: { draft, reason }.
-const held = ref(null)
+// Those that did not go while the worker filled the next, and drafts set
+// aside to open one of them: [{ draft, reason }], reason '' when set aside.
+const held = ref([])
 const problem = ref('')
 let placeTimer = null
 let left = false
 // One id per registration, so a retry after a lost answer never makes two.
 let request = requestId()
+// Its row once Doco made it: a resend goes on with the photos and the hand-over.
+let made = ''
 // Every registration's writes go one after the other, in the order sent.
 const taps = useTapWrites()
 // A lost answer goes again as the same request before it reads as failed.
@@ -447,7 +450,7 @@ function snapshot() {
     photos: photos.value,
     place: place.value,
     request,
-    name: '',
+    name: made,
   }
 }
 
@@ -456,6 +459,7 @@ function restore(draft) {
   photos.value = draft.photos
   place.value = draft.place
   request = draft.request
+  made = draft.name || ''
 }
 
 function blankForm() {
@@ -544,23 +548,16 @@ function cameBack(entry, reason) {
     sent.value = null
     restore(entry.draft)
     problem.value = reason
-    // Its reason in sight above «Enviar», even on a small phone.
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        const line = document.querySelector('[data-alta-problema]')
-        if (line) scrollWithin(line, { block: 'nearest', behavior: 'auto' })
-      }),
-    )
     return
   }
-  held.value = { draft: entry.draft, reason }
+  held.value.push({ draft: entry.draft, reason })
 }
 
-/** The held registration takes the form; what was typed meanwhile is held in its place. */
-function swap() {
-  const took = held.value
-  if (!took) return
-  held.value = blankForm() ? null : { draft: snapshot(), reason: '' }
+/** The held registration tapped takes the form; what was typed meanwhile is held in its place, with its reason if Doco refused it. */
+function swap(took) {
+  const kept = held.value.filter((entry) => entry !== took)
+  if (!blankForm()) kept.push({ draft: snapshot(), reason: problem.value })
+  held.value = kept
   restore(took.draft)
   problem.value = took.reason
 }
@@ -573,6 +570,7 @@ function reset() {
   sent.value = null
   problem.value = ''
   request = requestId()
+  made = ''
 }
 
 onMounted(async () => {
@@ -590,6 +588,8 @@ onBeforeUnmount(() => {
   // A registration still on its way frees its own photos once delivered.
   if (!sent.value)
     for (const photo of photos.value) URL.revokeObjectURL(photo.url)
+  for (const entry of held.value)
+    for (const photo of entry.draft.photos) URL.revokeObjectURL(photo.url)
 })
 </script>
 
