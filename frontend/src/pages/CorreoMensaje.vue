@@ -380,6 +380,8 @@ const frame = ref(null)
 const replyOpen = ref(false)
 // mounted on the first «Responder» and kept: a refused send opens it again
 const replyMounted = ref(false)
+// «Vincular» writes queue behind each other; the card shows each at its tap
+const links = useTapWrites()
 let alive = true
 onBeforeUnmount(() => (alive = false))
 
@@ -451,8 +453,14 @@ async function load() {
   if (!id.value) return
   loading.value = true
   error.value = ''
+  const from = links.readFrom()
   try {
-    m.value = await mensaje(id.value)
+    const read = await mensaje(id.value)
+    // a read that crossed a link keeps the card its tap painted
+    m.value =
+      !links.isFresh(from) && read && m.value?.name === read.name
+        ? { ...read, documento: m.value.documento }
+        : read
     if (m.value?.name !== draftFor) {
       draftFor = m.value?.name || ''
       draft = readDraft(m.value)
@@ -482,8 +490,6 @@ const found = ref([])
 const searching = ref(false)
 const linkChoice = ref(null)
 const linkError = ref('')
-// links queue behind each other; the card shows each one at its tap
-const links = useTapWrites()
 
 function openLink() {
   linkChoice.value = null
@@ -537,7 +543,7 @@ const saidNo = (e) =>
 // the same choice, with the reason.
 function doLink() {
   const choice = linkChoice.value
-  if (!choice || !m.value) return
+  if (!choice || !m.value || !linkOpen.value) return
   const name = m.value.name
   const before = m.value.documento
   const paint = (documento) => {
