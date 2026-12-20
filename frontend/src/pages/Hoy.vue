@@ -1079,7 +1079,7 @@ import { hojaOf } from '@/components/primeros/primerosPasos'
 import { currentScope, shellBoot } from '@/composables/muelleShell'
 import {
   FRESH_READ_DOCTYPES,
-  HANDOVER_FRESH_MS,
+  HANDOVER_IDLE_MS,
   HOY_HOME,
   LIVE_DOCTYPES,
   RESYNC_FRESH_MS,
@@ -1408,7 +1408,7 @@ function warmSheets() {
         () => {},
       )
       const kept = keptHandover(scope)
-      if (!kept || Date.now() - kept.at >= HANDOVER_FRESH_MS)
+      if (!kept || Date.now() - kept.at >= HANDOVER_IDLE_MS)
         loadHoyHandover(scope).catch(() => {})
     }
   })

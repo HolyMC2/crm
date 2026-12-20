@@ -97,8 +97,12 @@ export function loadHoyAvisos() {
 // is on screen, and an open sheet shares a read still on its way.
 // «Resumen de ayer» changes once a day: younger than this, a copy is not read again.
 export const SUMMARY_FRESH_MS = 15 * 60 * 1000
-// «Entregar turno» lists work that moves with the worker's own taps.
+// «Entregar turno» lists work that moves with the worker's own taps: an open
+// sheet reads again behind a copy older than this.
 export const HANDOVER_FRESH_MS = 30 * 1000
+// Hoy reads it at idle only when its copy is older than this: most visits to
+// Hoy never hand over, and an open sheet reads behind it anyway.
+export const HANDOVER_IDLE_MS = 10 * 60 * 1000
 let summaryRead = null
 let handoverRead = null
 let handoverKept = null

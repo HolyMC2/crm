@@ -4203,6 +4203,28 @@ describe('hoyPage', () => {
       expect(calls('crm.api.handover.prepare')).toHaveLength(1)
     })
 
+    it('a return to Hoy within ten minutes reads the handover sheet no more', async () => {
+      serve({
+        'crm.api.hoy.page': turnoDay({ last: LAST }),
+        'crm.api.hoy.continuar': { continuar: CONTINUAR },
+        'crm.api.handover.prepare': PREPARE,
+      })
+      await mount()
+      await vi.waitFor(() =>
+        expect(calls('crm.api.handover.prepare')).toHaveLength(1),
+      )
+      app.unmount()
+      host.remove()
+      await mount()
+      await vi.waitFor(() =>
+        expect(
+          host.querySelector('[data-testid="hoy-entregar-turno"]'),
+        ).toBeTruthy(),
+      )
+      await new Promise((done) => setTimeout(done, 400))
+      expect(calls('crm.api.handover.prepare')).toHaveLength(1)
+    })
+
     it('«Entregar turno» closes at the tap and the tile says it at once; its answer reads nothing more', async () => {
       const given = deferred()
       serve({
