@@ -1311,6 +1311,17 @@ const routes = [
     },
   },
   {
+    path: '/negocio/integraciones',
+    name: 'NegocioIntegraciones',
+    component: () => import('@/pages/IntegracionesApi.vue'),
+    meta: {
+      app: 'avisos',
+      title: 'Integraciones',
+      ownPhoneHeader: true,
+      listParent: 'AjustesNegocio',
+    },
+  },
+  {
     // «App de tus clientes»: what each shop's customers see in their account
     // on the online store (doco.docoutils.storefront_customer_app_admin). Its
     // doors: a doco row in «Ajustes del negocio», Fidelidad, Tu tienda en línea.
