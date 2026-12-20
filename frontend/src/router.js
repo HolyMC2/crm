@@ -927,6 +927,17 @@ const routes = [
     meta: { app: 'equipo', title: 'Equipo', listParent: 'Equipo' },
   },
   {
+    path: '/equipo/asistencia',
+    name: 'EquipoAsistencia',
+    component: () => import('@/pages/Asistencia.vue'),
+    meta: {
+      app: 'equipo',
+      title: 'Asistencia',
+      listParent: 'Equipo',
+      ownPhoneHeader: true,
+    },
+  },
+  {
     path: '/equipo/prenomina',
     name: 'EquipoPrenomina',
     component: () => import('@/pages/EquipoPrenomina.vue'),
