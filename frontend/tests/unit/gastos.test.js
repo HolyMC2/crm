@@ -74,6 +74,7 @@ import { referenceTarget } from '@/composables/usePendientes'
 import { accesos } from '@/composables/useHoy'
 import GastoFactura from '@/pages/GastoFactura.vue'
 import PayDialog from '@/components/gastos/PayDialog.vue'
+import { listKey, readCachedList } from '@/utils/listCache'
 import { toast } from 'frappe-ui'
 import {
   registrationOf,
@@ -2579,9 +2580,91 @@ describe('gastosPages', () => {
         '[role="dialog"] [role="alert"]',
       )
       expect(reason.textContent).toContain('El periodo está cerrado.')
+      // Any refusal a person can resolve offers the ask beside its reason.
+      expect(inDialog('Ask for a review')).toBeTruthy()
       expect(
         root.querySelector('[data-testid="bill-next"] [data-step="pay"]'),
       ).toBeTruthy()
+    })
+
+    it('«Aplicar» refused reopens the sheet with the reason and the ask', async () => {
+      answers.invoice = owed()
+      answers.pay_options = {
+        ...OPTIONS,
+        a_favor: [
+          {
+            doctype: 'Payment Entry',
+            name: 'ACC-PAY-ANT01',
+            amount: 500,
+            label: 'Anticipo',
+            date: '2026-10-01',
+          },
+        ],
+      }
+      const base = globalThis.fetch
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url, init) => {
+          if (!String(url).endsWith('.apply_credit')) return base(url, init)
+          calls.push(['apply_credit', JSON.parse(init.body)])
+          return {
+            ok: false,
+            status: 417,
+            json: async () => ({
+              exc_type: 'ValidationError',
+              _server_messages: JSON.stringify([
+                JSON.stringify({
+                  message: 'Ese anticipo ya se aplicó a otra factura.',
+                }),
+              ]),
+            }),
+          }
+        }),
+      )
+      await mountAt('/gastos/factura/PI-1')
+      await openFilled()
+      inDialog('Apply').click()
+      await flush()
+      expect(count('apply_credit')).toBe(1)
+      await vi.waitFor(() =>
+        expect(
+          document.body.querySelector('[role="dialog"] [role="alert"]')
+            ?.textContent,
+        ).toContain('Ese anticipo ya se aplicó a otra factura.'),
+      )
+      expect(inDialog('Ask for a review')).toBeTruthy()
+      expect(root.querySelector('[data-bill-paying]')).toBeNull()
+    })
+
+    it('a bill opened again while its payment saves shows the answer once it ends, after one more read', async () => {
+      answers.invoice = owed()
+      answers.pay_options = OPTIONS
+      // Sent from a copy of the bill page that has left since.
+      let answer
+      const api = vi.fn(() => new Promise((resolve) => (answer = resolve)))
+      const outcome = sendPayment(
+        api,
+        'PI-1',
+        { account: 'Caja - X', amount: '400', reference_date: '2026-10-06' },
+        { owed: 1000, currency: 'MXN' },
+      )
+      await mountAt('/gastos/factura/PI-1')
+      const hero = () => root.querySelector('[data-testid="bill-hero"]')
+      expect(hero().textContent).toContain('$600.00 will be left')
+      const reads = count('invoice')
+      answers.invoice = owed({ paid: 400, outstanding_amount: 600 })
+      await vi.waitFor(() => expect(api).toHaveBeenCalled())
+      answer({
+        name: 'PI-1',
+        payment_entry: 'PE-1',
+        outstanding_amount: 600,
+        status: 'Partly Paid',
+        currency: 'MXN',
+      })
+      expect((await outcome).status).toBe('done')
+      await flush()
+      expect(count('invoice')).toBe(reads + 1)
+      expect(hero().textContent).toContain('Paid $400.00 of $1,000.00')
     })
 
     it('a refusal the sheet cannot fix (permission) offers the ask beside the reason', async () => {
@@ -2666,6 +2749,51 @@ describe('gastosPages', () => {
       const [text, options] = toast.error.mock.calls.at(-1)
       expect(text).toBe('Renta Local was not paid. El periodo está cerrado.')
       expect(options.action.label).toBe('Open bill')
+    })
+
+    it('on a page that does not follow «Pagando…», a sheet opened again while it saves says why when it is refused', async () => {
+      answers.pay_options = OPTIONS
+      const pay = holdPay()
+      const open = ref(false)
+      const onFailed = vi.fn()
+      const Host = {
+        setup: () => () =>
+          h(PayDialog, {
+            modelValue: open.value,
+            'onUpdate:modelValue': (value) => (open.value = value),
+            name: 'PI-1',
+            party: 'Renta Local',
+            onPaid: vi.fn(),
+            onFailed,
+          }),
+      }
+      root = document.createElement('div')
+      document.body.appendChild(root)
+      app = createApp(Host)
+      app.config.globalProperties.__ = window.__
+      app.use(
+        createRouter({
+          history: createMemoryHistory('/crm'),
+          routes: [{ path: '/', component: Host }],
+        }),
+      )
+      app.mount(root)
+      open.value = true
+      await vi.waitFor(() => expect(amountField()).toBeTruthy())
+      await typeAndPay('300')
+      await vi.waitFor(() => expect(amountField()).toBeNull())
+      open.value = true
+      await flush()
+      expect(inDialog('Paying…').disabled).toBe(true)
+      pay.refuse(0, 'El periodo está cerrado.')
+      await flush()
+      expect(onFailed).toHaveBeenCalled()
+      expect(
+        document.body.querySelector('[role="dialog"] [role="alert"]')
+          .textContent,
+      ).toContain('El periodo está cerrado.')
+      expect(amountField().value).toBe('300')
+      expect(inDialog('Pay').disabled).toBe(false)
     })
 
     it('on a narrow list a row saving reads «Pagando…» before its folio, so a long folio is cut and the state is not', async () => {
@@ -2779,6 +2907,38 @@ describe('gastosPages', () => {
       can_cancel: true,
     })
 
+    it('the list opened again while a payment saves reads it once it ends; the row this page did not paint is not kept', async () => {
+      answers.queue = twoOwed()
+      let answer
+      const api = vi.fn(() => new Promise((resolve) => (answer = resolve)))
+      const outcome = sendPayment(
+        api,
+        'PI-1',
+        { account: 'Caja - X', amount: '1000', reference_date: '2026-10-06' },
+        { owed: 1000, currency: 'MXN' },
+      )
+      await mountAt('/gastos')
+      expect(root.querySelector('[data-row-key="PI-1"]')).toBeTruthy()
+      const reads = count('queue')
+      const after = twoOwed()
+      answers.queue = {
+        ...after,
+        rows: after.rows.slice(1),
+        counts: {
+          ...after.counts,
+          'por-pagar': 1,
+          totals: [{ currency: 'MXN', amount: 500 }],
+        },
+      }
+      await vi.waitFor(() => expect(api).toHaveBeenCalled())
+      answer(paidAnswer('PI-1', 'PE-1'))
+      expect((await outcome).status).toBe('done')
+      await flush()
+      expect(count('queue')).toBe(reads + 1)
+      expect(root.querySelector('[data-row-key="PI-1"]')).toBeNull()
+      expect(root.querySelector('[data-row-key="PI-2"]')).toBeTruthy()
+    })
+
     it('«Pagar N facturas» answered after the page left: one toast for the bills paid, one «Deshacer» over them', async () => {
       answers.queue = twoOwed()
       answers.pay_options = OPTIONS
@@ -2853,6 +3013,12 @@ describe('gastosPages', () => {
       await flush()
       expect(state('PI-1')).toBeUndefined()
       expect(state('PI-2')).toBe('Paying…')
+      // Coming back to the list paints it without the bill just paid.
+      expect(
+        readCachedList(listKey('gastos', ['', '', '']))?.rows.map(
+          (row) => row.name,
+        ),
+      ).toEqual(['PI-2'])
       expect(pay.held).toHaveLength(2)
       const ids = calls
         .filter(([m]) => m === 'pay')

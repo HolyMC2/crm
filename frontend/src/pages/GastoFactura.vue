@@ -600,6 +600,7 @@
       :party="doc.party || ''"
       :version="doc.modified || ''"
       with-bill
+      follows
       @paying="onPaying"
       @release="releaseHold"
       @review="(reason) => ask('review', reason)"
@@ -728,6 +729,7 @@ import {
   gastosBoot,
   isOwnPaymentEcho,
   loadGastosBoot,
+  markOwn,
   money,
   outcomeUnknown,
   paidLabel,
@@ -738,6 +740,7 @@ import {
   problemOf,
   recordShortcuts,
   requestId,
+  savingWord,
   statusLabel,
   undoNow,
   warmPayOptions,
@@ -867,12 +870,9 @@ const kindLine = computed(() =>
 // A payment of this bill (or its undo) saving: «Pagando…» until it answers,
 // never «Pagada» before; the balance it leaves reads as pending.
 const saving = computed(() => paying.get(props.name) || null)
-const savingLabel = computed(() => {
-  const kind = saving.value?.kind
-  if (!kind) return __('Registering…')
-  if (kind === 'undo') return __('Undoing…')
-  return kind === 'credit' ? __('Applying…') : __('Paying…')
-})
+const savingLabel = computed(() =>
+  saving.value ? savingWord(saving.value.kind) : __('Registering…'),
+)
 // Colour means state: amber waits on someone here, red is overdue.
 const chip = computed(() => {
   if (saving.value) return { label: savingLabel.value, tone: 'info' }
@@ -1153,6 +1153,9 @@ function mail() {
   else toast.error(action?.reason || __('This bill cannot be sent by email.'))
 }
 
+// The payment generation the bill on screen covers: the read it came from, or
+// the answer that painted it here.
+let shownAt = -1
 async function load() {
   loading.value = true
   guard.value = null
@@ -1160,12 +1163,20 @@ async function load() {
   const from = paymentReadFrom()
   try {
     const found = await gastosApi('invoice', { name })
-    // Read before this bill's payment here ended: the answer painted it newer.
-    if (loaded.value && name === props.name && paidSince(name, from)) return
+    // Read before this bill's payment ended, and the copy on screen is newer.
+    if (
+      loaded.value &&
+      name === props.name &&
+      paidSince(name, from) &&
+      shownAt >= from
+    )
+      return catchUp()
     data.value = found
+    shownAt = from
     loaded.value = true
     loadAlmacen()
     prefetchPay()
+    catchUp()
   } catch (error) {
     const p = problemOf(error)
     if (!loaded.value || p.kind === 'permission') guard.value = p
@@ -1178,6 +1189,17 @@ function refresh() {
   problem.value = null
   load()
 }
+// A payment of this bill ended that no answer here painted (sent from a copy
+// of this page that has left, or never answered): the bill is read once more.
+// It waits for the answer's own handler, which paints the bill it sent.
+function catchUp() {
+  setTimeout(() => {
+    const name = props.name
+    if (gone || loading.value || paying.has(name)) return
+    if (paidSince(name, shownAt)) load()
+  })
+}
+watch(saving, (now, was) => was && !now && catchUp())
 // «Pagar» opens filled: its options are read once the bill is on screen, and
 // after a payment as the finger lands on «Pagar».
 const payAllowed = () => actions.value.some((a) => a.key === 'pay' && a.allowed)
@@ -1285,11 +1307,21 @@ async function onPaying(outcome) {
         }),
     })
   if (answer.status !== 'done') {
+    // Another sheet is open by now: the reason, and «Pagar» one tap away.
+    if (reviewOpen.value || editOpen.value || approval.open || sheet.value)
+      return answerElsewhere(answer, {
+        who,
+        open: () => (payOpen.value = true),
+      })
     payOpen.value = true
     return
   }
   const result = answer.result
-  if (result.bill) data.value = result.bill
+  if (result.bill) {
+    data.value = result.bill
+    shownAt = paymentReadFrom()
+    markOwn(bill, result.payment_entry)
+  }
   offerPaymentUndo(result)
   if (Number(result.outstanding_amount) > 0) {
     notice.value = __('Saved. {0} still owed.', [
@@ -1521,6 +1553,7 @@ watch(
   () => props.name,
   () => {
     loaded.value = false
+    shownAt = -1
     almacen.value = null
     notice.value = ''
     problem.value = null

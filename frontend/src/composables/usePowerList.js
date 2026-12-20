@@ -11,7 +11,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { isMobile } from '@/composables/breakpoint'
 import { appleKeys, registerPageKeys } from '@/composables/shellKeyboard'
 import { hoyLive } from '@/composables/useHoy'
-import { createListCache } from '@/utils/listCache'
+import { createListCache, writeCachedList } from '@/utils/listCache'
 import { isTypingTarget } from '@/vendor/muelle-shell/contracts'
 import { useLiveWatch } from '@/vendor/muelle-shell/live-sync/vue'
 import {
@@ -178,6 +178,17 @@ export function usePowerList(options) {
     if (!enabled() || paused() || route.name !== options.routeName) return
     if (loading.value) liveDue = true
     else load({ quiet: true })
+  }
+
+  /** The rows on screen become the list's saved copy (a write's answer patched them); `extra`: what the page keeps with them, such as its counts. */
+  function remember(extra = {}) {
+    const at = cache.key()
+    if (at)
+      writeCachedList(at, {
+        rows: rows.value,
+        has_more: hasMore.value,
+        ...extra,
+      })
   }
 
   /** Shows the list's last answer; true while a copy of it is on screen. */
@@ -414,6 +425,7 @@ export function usePowerList(options) {
     selectedRows,
     selecting,
     load,
+    remember,
     navigate,
     focusRow,
     openRow,

@@ -367,13 +367,22 @@ export function keptPayment(bill) {
   return { form: kept.form, problem }
 }
 
-// Names this tab just paid (the bill, its payment): their realtime echo is not
-// read again for a moment after the answer, which already painted them.
+/** «Pagando…», «Aplicando…» or «Deshaciendo…»: what a bill saving here reads. */
+export function savingWord(kind) {
+  if (kind === 'undo') return tr('Undoing…')
+  return kind === 'credit' ? tr('Applying…') : tr('Paying…')
+}
+
+// Names whose payment's answer a page painted (the bill, its payment): their
+// realtime echo is not read again for a moment. A copy the answer did not
+// paint still reads it.
 const ownNames = new Map()
 const OWN_MS = 3000
-function markOwn(...names) {
-  const until = Date.now() + OWN_MS
-  for (const name of names) if (name) ownNames.set(name, until)
+/** A page painted this payment's answer: its echo is skipped for a moment. */
+export function markOwn(...names) {
+  const now = Date.now()
+  for (const [name, until] of ownNames) if (until <= now) ownNames.delete(name)
+  for (const name of names) if (name) ownNames.set(name, now + OWN_MS)
 }
 const ownNow = (name, now) =>
   (ownNames.get(name) || 0) > now ||
@@ -387,9 +396,14 @@ export function isOwnPaymentEcho(batch) {
 }
 
 // bill → the write generation its last payment (or undo) ended at: a read that
-// started before it shows the bill as it was.
+// started before it shows the bill as it was. A refusal changed nothing.
 const savedAt = new Map()
 const SAVED_KEPT = 50
+function noteSaved(bill) {
+  savedAt.delete(bill)
+  savedAt.set(bill, payWrites.readFrom() + 1)
+  if (savedAt.size > SAVED_KEPT) savedAt.delete(savedAt.keys().next().value)
+}
 /** The generation a read starting now carries (pass it to `paidSince`). */
 export function paymentReadFrom() {
   return payWrites.readFrom()
@@ -405,31 +419,26 @@ function queueWrite(bill, shown, send) {
   paying.set(bill, shown)
   return payWrites.run(
     async () => {
+      let status = 'unknown'
       try {
         for (let attempt = 0; ; attempt++) {
           try {
             const result = await send()
-            if (shown.kind !== 'undo') markOwn(bill, result?.payment_entry)
+            status = 'done'
             // What «Pagar» offered changed with it: read again before it opens.
             forgetPayOptions(bill)
-            return { bill, status: 'done', result }
+            return { bill, status, result }
           } catch (error) {
             const unknown = outcomeUnknown(error)
-            if (!unknown || attempt >= RESEND_MS.length)
-              return {
-                bill,
-                status: unknown ? 'unknown' : 'refused',
-                error,
-                problem: problemOf(error),
-              }
+            if (!unknown || attempt >= RESEND_MS.length) {
+              status = unknown ? 'unknown' : 'refused'
+              return { bill, status, error, problem: problemOf(error) }
+            }
             await wait(RESEND_MS[attempt])
           }
         }
       } finally {
-        savedAt.delete(bill)
-        savedAt.set(bill, payWrites.readFrom() + 1)
-        if (savedAt.size > SAVED_KEPT)
-          savedAt.delete(savedAt.keys().next().value)
+        if (status !== 'refused') noteSaved(bill)
         paying.delete(bill)
       }
     },
@@ -459,13 +468,19 @@ function keepTyped(answer, form) {
 // The other ways to settle a bill (a bank line, a credit, the safe): one request
 // id per way and bill, kept while the answer is unknown.
 const settleIds = new Map()
-/** «Pagar con este», «Aplicar», «Pagar desde la caja fuerte» at the tap: `run(requestId)` asks the server. */
+/** «Pagar con este», «Aplicar», «Pagar desde la caja fuerte» at the tap: `run(requestId)` asks the server. A refusal or a lost answer reopens the sheet with why (what was typed for «Pagar» stays). */
 export function sendSettle(bill, key, run, shown) {
   const id = `${bill}\u0000${key}`
   if (!settleIds.has(id)) settleIds.set(id, requestId())
   const rid = settleIds.get(id)
   return queueWrite(bill, shown, () => run(rid)).then((answer) => {
     if (answer.status !== 'unknown') settleIds.delete(id)
+    if (answer.status === 'done') keptPayments.delete(bill)
+    else
+      keptPayments.set(bill, {
+        form: keptPayments.get(bill)?.form ?? null,
+        problem: answer.problem,
+      })
     return answer
   })
 }

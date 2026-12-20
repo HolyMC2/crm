@@ -624,6 +624,7 @@
       :name="sheetRow?.name || ''"
       :party="sheetRow?.party || ''"
       :version="sheetRow?.modified || ''"
+      follows
       @paying="onPaying"
       @release="sheetRow && list.openRow(sheetRow)"
       @review="(reason) => ask(sheetRow, 'review', reason)"
@@ -700,6 +701,7 @@ import {
   listHref,
   listMemoryKey,
   loadGastosBoot,
+  markOwn,
   money,
   normalizeSegment,
   paidLabel,
@@ -714,6 +716,7 @@ import {
   queueShortcuts,
   queueState,
   rowAfterPayment,
+  savingWord,
   segmentLabel,
   statusLabel,
   undoMany,
@@ -857,11 +860,7 @@ function stateCell(row) {
   return statusLabel({ ...row, overdue: false })
 }
 // A payment saving here: «Pagando…» and what it leaves owing, marked pending.
-function payingLabel(row) {
-  const kind = paying.get(row.name)?.kind
-  if (kind === 'undo') return __('Undoing…')
-  return kind === 'credit' ? __('Applying…') : __('Paying…')
-}
+const payingLabel = (row) => savingWord(paying.get(row.name)?.kind)
 function balanceOf(row) {
   const saving = paying.get(row.name)
   return saving && saving.kind !== 'undo'
@@ -1090,7 +1089,10 @@ async function onPaying(outcome) {
 
 // Rows a payment took out of Por pagar: «Deshacer» puts them back at the tap.
 const leftRows = new Map()
-/** The row as the answer leaves it: Por pagar lists what is owed, so a bill paid in full leaves it. */
+// bill → the payment generation an answer painted its row at, here.
+const paintedAt = new Map()
+const PAINTED_KEPT = 50
+/** The row as the answer leaves it: Por pagar lists what is owed, so a bill paid in full leaves it. The list's saved copy keeps it too. */
 function patchRow(result) {
   const index = rows.value.findIndex((r) => r.name === result?.name)
   if (index < 0) return
@@ -1101,7 +1103,19 @@ function patchRow(result) {
     leftRows.set(row.name, { row, index })
     rows.value = rows.value.filter((r) => r.name !== result.name)
   } else rows.value[index] = rowAfterPayment(row, result)
+  paintedAt.delete(row.name)
+  paintedAt.set(row.name, paymentReadFrom())
+  if (paintedAt.size > PAINTED_KEPT)
+    paintedAt.delete(paintedAt.keys().next().value)
+  markOwn(row.name, result.payment_entry)
+  list.remember({ counts: counts.value })
 }
+// A row on screen misses a payment of its bill: one saving, or one ended
+// since an answer here painted it.
+const missesPayment = (name) => paidSince(name, paintedAt.get(name) ?? -1)
+// Rows a read kept as shown while their payment saved: once it ends, a row no
+// answer here painted (a bill page sent it, then left) is read again.
+const behind = new Set()
 /** A page read that started before a payment here ended: those bills stay as the answer left them (and the counts as patched). */
 function keepAnswered(page, from) {
   if (!page?.rows?.some((row) => paidSince(row.name, from))) return page
@@ -1109,11 +1123,32 @@ function keepAnswered(page, from) {
   const kept = []
   for (const row of page.rows) {
     if (!paidSince(row.name, from)) kept.push(row)
-    else if (shown.has(row.name)) kept.push(shown.get(row.name))
-    else if (!leftRows.has(row.name)) kept.push(row)
+    else {
+      if (missesPayment(row.name)) behind.add(row.name)
+      if (shown.has(row.name)) kept.push(shown.get(row.name))
+      else if (!leftRows.has(row.name)) kept.push(row)
+    }
   }
+  catchUp()
   return { ...page, rows: kept, counts: counts.value || page.counts }
 }
+// After the answers' own handlers, which patch the rows they sent.
+let catchUpTimer = 0
+function catchUp() {
+  if (!behind.size || catchUpTimer) return
+  catchUpTimer = setTimeout(() => {
+    catchUpTimer = 0
+    let read = false
+    for (const name of behind) {
+      if (paying.has(name)) continue
+      behind.delete(name)
+      read ||= missesPayment(name)
+    }
+    if (read && !gone && boot.value?.enabled && billSegment.value)
+      list.load({ quiet: true })
+  })
+}
+watch(paying, catchUp)
 function putBack(names) {
   const next = [...rows.value]
   for (const name of names) {
@@ -1123,6 +1158,7 @@ function putBack(names) {
       next.splice(Math.min(left.index, next.length), 0, left.row)
   }
   rows.value = next
+  list.remember({ counts: counts.value })
 }
 
 /** «Pagado · Deshacer» (the undo cancels the payment; only its author). */

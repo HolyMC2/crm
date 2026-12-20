@@ -8,8 +8,10 @@
         <p role="alert" class="text-sm text-ink-red-7">
           {{ problem.detail }}
         </p>
+        <!-- Offline asks again with «Comprobar resultado»; a conflict reads
+             the bill again. Any other refusal has a person to ask. -->
         <Button
-          v-if="problem.kind === 'permission'"
+          v-if="!['offline', 'conflict'].includes(problem.kind)"
           :label="__('Ask for a review')"
           @click="askReview"
         />
@@ -343,15 +345,7 @@
   />
 </template>
 <script setup>
-import {
-  computed,
-  getCurrentInstance,
-  nextTick,
-  onBeforeUnmount,
-  reactive,
-  ref,
-  watch,
-} from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Button, FormControl } from 'frappe-ui'
 import CapturarDocumentoButton from '@/components/captura/CapturarDocumentoButton.vue'
@@ -392,6 +386,9 @@ const props = defineProps({
   withBill: { type: Boolean, default: false },
   // The bill's `modified`: options read for an older version are read again.
   version: { type: String, default: '' },
+  // The page follows `paying` (shows the bill saving, says the answer, also
+  // once it has left); any other page hears `paid` or `failed`.
+  follows: { type: Boolean, default: false },
 })
 const emit = defineEmits([
   'paying',
@@ -403,10 +400,7 @@ const emit = defineEmits([
 ])
 const open = defineModel({ type: Boolean, default: false })
 const router = useRouter()
-// A page that follows `paying` shows the bill saving and says the answer; any
-// other page hears `paid` or `failed`, and once it has gone, a toast says it.
-const instance = getCurrentInstance()
-const followed = () => Boolean(instance?.vnode.props?.onPaying)
+// A page that does not follow `paying` and has gone: a toast says the answer.
 let gone = false
 onBeforeUnmount(() => (gone = true))
 const options = ref(null)
@@ -528,7 +522,7 @@ function answered(outcome) {
   emit('paying', outcome)
   const who = props.party || props.name
   outcome.then((answer) => {
-    if (gone && !followed())
+    if (gone && !props.follows)
       return answerElsewhere(answer, {
         who,
         open: (bill) =>
@@ -538,9 +532,19 @@ function answered(outcome) {
             query: { accion: 'pagar' },
           }),
       })
-    if (answer.status === 'done') emit('paid', answer.result)
-    else emit('failed', answer.problem)
+    if (answer.status === 'done') return emit('paid', answer.result)
+    // Opened again on this bill while it saved: the reason shows here.
+    if (open.value && props.name === answer.bill) showKept(answer.bill)
+    emit('failed', answer.problem)
   })
+}
+// What a tap that was not paid kept for this bill: why, and what was typed.
+function showKept(bill) {
+  const kept = keptPayment(bill)
+  if (!kept) return
+  problem.value = kept.problem
+  if (kept.form) Object.assign(form, kept.form)
+  resumed.value = Boolean(pendingPayment(bill))
 }
 // The other ways to settle it, each one request id per tap (a retry after a
 // lost answer asks about the same one).
