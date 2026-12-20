@@ -37,6 +37,7 @@ import {
 import { pageShortcuts } from '@/composables/shellKeyboard'
 import { KEYMAP, RESERVED_COMBOS } from '@/vendor/muelle-shell/contracts'
 import Garantias from '@/pages/Garantias.vue'
+import Garantia from '@/pages/Garantia.vue'
 
 const state = vi.hoisted(() => ({
   api: vi.fn(),
@@ -73,7 +74,7 @@ vi.mock('vue-router', async () => {
 vi.mock('@/composables/breakpoint', async () => {
   const { ref } = await import('vue')
   state.mobile = ref(false)
-  return { isMobile: state.mobile }
+  return { isMobile: state.mobile, isWide: ref(true) }
 })
 
 vi.mock('@/composables/useHoy', () => ({
@@ -103,6 +104,7 @@ vi.mock('frappe-ui', async () => {
     Dialog: { render: () => null },
     FeatherIcon: { render: () => null },
     FormControl: { render: () => null },
+    call: vi.fn(),
     toast: state.toast,
   }
 })
@@ -139,6 +141,13 @@ function sheet(name) {
 }
 
 vi.mock('@/components/garantias/BulkAssignSheet.vue', () => sheet('bulk'))
+// The case page's dialogs and side blocks read nothing here.
+vi.mock('@/components/garantias/NoticeDialog.vue', () => sheet('notice'))
+vi.mock('@/components/garantias/SourceDialog.vue', () => sheet('source'))
+vi.mock('@/components/compras/ComprasPicker.vue', () => sheet('picker'))
+vi.mock('@/components/pendientes/RecordPendientes.vue', () =>
+  sheet('pendientes'),
+)
 
 vi.mock('@/components/garantias/AssignDialog.vue', () => ({
   default: {
@@ -545,13 +554,15 @@ describe('garantiasPower', () => {
       })
       const [message, options] = state.toast.success.mock.calls.at(-1)
       expect(message).toBe('Case GAR-1 is yours')
+      // The take's answer is the case: the queue is not read again.
+      expect(calls('queue')).toHaveLength(1)
       options.action.onClick()
       await flush()
       expect(calls('unassign')[0]).toEqual({
         name: 'GAR-1',
         user: 'ana@example.test',
       })
-      expect(calls('queue').length).toBeGreaterThanOrEqual(3)
+      expect(calls('queue')).toHaveLength(2)
       // Already mine: says so, assigns nothing.
       state.route.query = { foco: 'GAR-2' }
       await flush()
@@ -696,6 +707,374 @@ describe('garantiasPower', () => {
       await flush()
       expect(root.querySelector('[data-appbar-active]')?.textContent).toContain(
         'Mine',
+      )
+    })
+  })
+
+  describe('row «Tomar» and «Revisar» answer at the tap', () => {
+    const deferred = () => {
+      const out = {}
+      out.promise = new Promise((resolve, reject) =>
+        Object.assign(out, { resolve, reject }),
+      )
+      return out
+    }
+    const ANA = { user: 'ana@example.test', full_name: 'Ana' }
+    const view = (extra = {}) => ({
+      name: 'GAR-1',
+      state: 'Nueva',
+      assignees: [],
+      remedy: null,
+      outcome: null,
+      sla: null,
+      ...extra,
+    })
+    const meta = () =>
+      root.querySelector('[data-row-key="GAR-1"] [data-garantias-meta]')
+        ?.textContent || ''
+    const chipCount = (label) =>
+      [...root.querySelectorAll('[data-garantias-chips] button')]
+        .find((b) => b.textContent.includes(label))
+        ?.textContent.replace(label, '')
+        .trim()
+    const rowButton = (label) =>
+      [...root.querySelectorAll('[data-row-actions] button')].find((b) =>
+        b.textContent.startsWith(label),
+      )
+    let write
+    beforeEach(() => {
+      write = deferred()
+      state.api.mockImplementation(async (method) =>
+        method === 'queue'
+          ? QUEUE
+          : ['assign', 'transition'].includes(method)
+            ? write.promise
+            : {},
+      )
+      state.route.query = { foco: 'GAR-1' }
+    })
+
+    it('«Tomar» names me on the row at the tap and moves the counts; its answer is the case, no queue read', async () => {
+      mount()
+      await flush()
+      expect(meta()).toContain('Unassigned')
+      expect(chipCount('Unassigned')).toBe('1')
+      rowButton('Take the case').click()
+      await flush()
+      expect(meta()).toContain('Ana')
+      expect(meta()).not.toContain('Unassigned')
+      expect(chipCount('Unassigned')).toBe('0')
+      expect(state.toast.success).not.toHaveBeenCalled()
+      write.resolve(view({ assignees: [ANA] }))
+      await flush()
+      expect(meta()).toContain('Ana')
+      expect(state.toast.success.mock.calls.at(-1)[0]).toBe(
+        'Case GAR-1 is yours',
+      )
+      expect(calls('queue')).toHaveLength(1)
+    })
+
+    it('«Revisar» takes the row out of «Nuevas» at the tap; the answer keeps it out, no queue read', async () => {
+      mount()
+      await flush()
+      rowButton('Start the review').click()
+      await flush()
+      expect(root.querySelector('[data-row-key="GAR-1"]')).toBeNull()
+      expect(chipCount('Unassigned')).toBe('0')
+      expect(chipCount('Overdue')).toBe('2')
+      expect(calls('transition')[0]).toMatchObject({
+        name: 'GAR-1',
+        action: 'Revisar',
+      })
+      write.resolve(view({ state: 'En revisión' }))
+      await flush()
+      expect(root.querySelector('[data-row-key="GAR-1"]')).toBeNull()
+      expect(state.toast.success.mock.calls.at(-1)[0]).toBe(
+        'Case GAR-1 is in review',
+      )
+      expect(calls('queue')).toHaveLength(1)
+    })
+
+    it('a refused «Revisar» puts the row back where it was, with the reason', async () => {
+      mount()
+      await flush()
+      rowButton('Start the review').click()
+      await flush()
+      expect(root.querySelector('[data-row-key="GAR-1"]')).toBeNull()
+      write.reject(
+        Object.assign(new Error('transition'), {
+          exc_type: 'ValidationError',
+          status: 417,
+          messages: ['Tu rol no puede mover este caso.'],
+        }),
+      )
+      await flush()
+      const rowsNow = [...root.querySelectorAll('[data-row-key]')].map(
+        (row) => row.dataset.rowKey,
+      )
+      expect(rowsNow).toEqual(['GAR-1', 'GAR-2'])
+      expect(meta()).toContain('Unassigned')
+      expect(chipCount('Unassigned')).toBe('1')
+      expect(root.querySelector('[role="alert"]').textContent).toContain(
+        'Tu rol no puede mover este caso.',
+      )
+      expect(state.toast.success).not.toHaveBeenCalled()
+    })
+
+    it('a lost answer reads the case before saying anything: a take that landed stays', async () => {
+      mount()
+      await flush()
+      state.api.mockImplementation(async (method) => {
+        if (method === 'queue') return QUEUE
+        if (method === 'get_claim') return view({ assignees: [ANA] })
+        if (method === 'assign')
+          throw Object.assign(new Error('assign'), { offline: true })
+        return {}
+      })
+      rowButton('Take the case').click()
+      await flush()
+      expect(calls('get_claim')).toEqual([{ name: 'GAR-1' }])
+      expect(meta()).toContain('Ana')
+      expect(root.querySelector('[role="alert"]')).toBeNull()
+      expect(state.toast.success.mock.calls.at(-1)[0]).toBe(
+        'Case GAR-1 is yours',
+      )
+    })
+
+    it('a queue read that started before the take ended keeps the row as the tap left it', async () => {
+      mount()
+      await flush()
+      rowButton('Take the case').click()
+      await flush()
+      // a teammate's change reads the queue while the take is on its way
+      state.hub.watches.at(-1).refetch({ full: true, reason: 'change' })
+      await flush()
+      expect(calls('queue')).toHaveLength(2)
+      expect(meta()).toContain('Ana')
+      expect(chipCount('Unassigned')).toBe('0')
+      write.resolve(view({ assignees: [ANA] }))
+      await flush()
+      expect(meta()).toContain('Ana')
+    })
+  })
+
+  describe('a case step and «Tomar» answer at the tap', () => {
+    const deferred = () => {
+      const out = {}
+      out.promise = new Promise((resolve, reject) =>
+        Object.assign(out, { resolve, reject }),
+      )
+      return out
+    }
+    const ANA = { user: 'ana@example.test', full_name: 'Ana' }
+    const T = (action, next_state) => ({
+      action,
+      next_state,
+      needs_details: false,
+      needs_note: false,
+    })
+    const caseView = (extra = {}) => ({
+      name: 'GAR-1',
+      modified: '2026-12-01 10:00:00.000001',
+      state: 'Nueva',
+      kind: 'Garantía',
+      customer: 'C-1',
+      customer_name: 'Cliente GAR-1',
+      complaint: 'No carga',
+      complaint_date: '2026-12-01',
+      item_name: 'Cargador',
+      company: 'Tienda',
+      against: null,
+      outcome: null,
+      remedy: null,
+      policy: null,
+      resolution_details: '',
+      sla: null,
+      assignees: [],
+      timeline: [],
+      can_write: true,
+      transitions: [T('Revisar', 'En revisión'), T('Cancelar', 'Cancelada')],
+      actions_note: null,
+      repair: { available: true, warranty_eligible: true },
+      supplier: { supplier: null, rma_parts: [], hint: null },
+      remedies: null,
+      return_review: null,
+      can_pick_source: false,
+      last_send: null,
+      ...extra,
+    })
+    const REFUSED = () =>
+      Object.assign(new Error('transition'), {
+        exc_type: 'ValidationError',
+        status: 417,
+        messages: ['Tu rol no puede mover este caso.'],
+      })
+    const chip = () =>
+      root.querySelector('[data-testid="garantia-status"]')?.textContent.trim()
+    const confirm = () =>
+      document.querySelector('[data-testid="garantia-transition-confirm"]')
+    const spinning = () =>
+      Boolean(root.querySelector('[data-testid="garantia-saving"]'))
+    let write
+    function mountCase() {
+      root = document.createElement('div')
+      document.body.appendChild(root)
+      app = createApp({ render: () => h(Garantia, { name: 'GAR-1' }) })
+      app.config.globalProperties.__ = globalThis.__
+      app.mount(root)
+    }
+    async function startReview() {
+      mountCase()
+      await flush()
+      root.querySelector('[data-step="transition:Revisar"]').click()
+      await flush()
+      confirm().click()
+      await flush()
+    }
+    beforeEach(() => {
+      write = deferred()
+      state.route.name = 'Garantia'
+      state.api.mockImplementation(async (method) => {
+        if (method === 'get_claim') return caseView()
+        if (['assign', 'transition', 'repair'].includes(method))
+          return write.promise
+        return {}
+      })
+    })
+
+    it('«Revisar» closes its sheet and moves the case at the tap; the answer replaces the case with no read', async () => {
+      await startReview()
+      expect(confirm()).toBeNull()
+      expect(chip()).toBe('In review')
+      // the old state's steps leave; the next state's come with the answer
+      expect(root.querySelector('[data-step^="transition:"]')).toBeNull()
+      expect(spinning()).toBe(true)
+      expect(calls('transition')[0]).toMatchObject({
+        name: 'GAR-1',
+        action: 'Revisar',
+        modified: '2026-12-01 10:00:00.000001',
+      })
+      write.resolve(
+        caseView({
+          state: 'En revisión',
+          transitions: [T('Resolver', 'Resuelta')],
+        }),
+      )
+      await flush()
+      expect(chip()).toBe('In review')
+      expect(
+        root.querySelector('[data-step="transition:Resolver"]'),
+      ).toBeTruthy()
+      expect(spinning()).toBe(false)
+      expect(calls('get_claim')).toHaveLength(1)
+    })
+
+    it('a refused step puts the case back and opens its sheet again with the reason', async () => {
+      await startReview()
+      expect(chip()).toBe('In review')
+      write.reject(REFUSED())
+      await flush()
+      expect(chip()).toBe('New')
+      expect(
+        root.querySelector('[data-step="transition:Revisar"]'),
+      ).toBeTruthy()
+      expect(confirm()).toBeTruthy()
+      expect(document.body.textContent).toContain(
+        'Tu rol no puede mover este caso.',
+      )
+    })
+
+    it('a lost answer reads the case first: a step that landed stays, with no refusal', async () => {
+      state.api.mockImplementation(async (method) => {
+        if (method === 'get_claim')
+          return calls('transition').length
+            ? caseView({ state: 'En revisión', transitions: [] })
+            : caseView()
+        if (method === 'transition')
+          throw Object.assign(new Error('transition'), { offline: true })
+        return {}
+      })
+      await startReview()
+      expect(calls('get_claim')).toHaveLength(2)
+      expect(chip()).toBe('In review')
+      expect(confirm()).toBeNull()
+      expect(root.querySelector('[role="alert"]')).toBeNull()
+    })
+
+    it('a step refused after the worker left names the case and offers to open it', async () => {
+      await startReview()
+      app.unmount()
+      app = null
+      write.reject(REFUSED())
+      await flush()
+      expect(state.toast.error).toHaveBeenCalledWith(
+        'GAR-1: Tu rol no puede mover este caso.',
+        expect.objectContaining({
+          action: expect.objectContaining({ label: 'Open case' }),
+        }),
+      )
+    })
+
+    it('«Tomar» (T) names me on the case at the tap; «Deshacer» once it is saved', async () => {
+      mountCase()
+      await flush()
+      const assigned = () => root.querySelector('aside button').textContent
+      expect(assigned()).toContain('Nobody yet')
+      press('t')
+      await flush()
+      expect(assigned()).toContain('Ana')
+      expect(spinning()).toBe(true)
+      expect(state.toast.success).not.toHaveBeenCalled()
+      write.resolve(caseView({ assignees: [ANA] }))
+      await flush()
+      expect(assigned()).toContain('Ana')
+      expect(spinning()).toBe(false)
+      expect(state.toast.success.mock.calls.at(-1)[0]).toBe(
+        'Case GAR-1 is yours',
+      )
+      expect(calls('get_claim')).toHaveLength(1)
+    })
+
+    it('a refused «Tomar» takes my name off again with the reason', async () => {
+      mountCase()
+      await flush()
+      press('t')
+      await flush()
+      expect(root.querySelector('aside button').textContent).toContain('Ana')
+      write.reject(
+        Object.assign(new Error('assign'), {
+          exc_type: 'PermissionError',
+          status: 403,
+          messages: ['Ana no puede atender este caso.'],
+        }),
+      )
+      await flush()
+      expect(root.querySelector('aside button').textContent).toContain(
+        'Nobody yet',
+      )
+      expect(root.querySelector('[role="alert"]').textContent).toContain(
+        'Ana no puede atender este caso.',
+      )
+    })
+
+    it('«Reparar» still waits for the server: the sheet stays open and the case as it was', async () => {
+      mountCase()
+      await flush()
+      root.querySelector('[data-step="repair"]').click()
+      await flush()
+      const receive = [
+        ...document.querySelectorAll('[data-ui-sheet] button'),
+      ].find((b) => b.textContent.includes('Receive in Taller'))
+      receive.click()
+      await flush()
+      expect(calls('repair')).toHaveLength(1)
+      expect(receive.disabled).toBe(true)
+      expect(chip()).toBe('New')
+      write.reject(REFUSED())
+      await flush()
+      expect(receive.disabled).toBe(false)
+      expect(document.body.textContent).toContain(
+        'Tu rol no puede mover este caso.',
       )
     })
   })

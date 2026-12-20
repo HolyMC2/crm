@@ -365,7 +365,6 @@
                 variant="ghost"
                 :label="`${action.label} · ${action.hint}`"
                 :aria-keyshortcuts="action.hint"
-                :loading="busyRow === row.name"
                 @click="runVerb(action.key, row)"
               >
                 <template #prefix>
@@ -421,9 +420,13 @@
   </ModuleLayout>
 </template>
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Button, FormControl, toast } from 'frappe-ui'
+import { shellBoot } from '@/composables/muelleShell'
+import { useTapWrites } from '@/composables/useTapWrites'
+import { personName } from '@/utils/display'
+import { saidNo } from '@/utils/errorText'
 import { FilterChips } from '@/components/ui'
 import ModuleLayout from '@/components/shell/ModuleLayout.vue'
 import AssignDialog from '@/components/garantias/AssignDialog.vue'
@@ -490,9 +493,11 @@ const prefill = ref({})
 const sheetRow = ref(null)
 const assignOpen = ref(false)
 const bulkOpen = ref(false)
-const busyRow = ref('')
 // The URL is the state: list, attention chip, kind, mine, search and focused case.
 const state = computed(() => queueState(route.query))
+// «Tomar» and «Revisar» on a row: one ordered queue of writes, each answered
+// by the case itself, so the queue is never read again after them.
+const writes = useTapWrites()
 
 const list = usePowerList({
   name: 'garantias',
@@ -502,8 +507,9 @@ const list = usePowerList({
     return [s.segment, s.chip, s.kind, s.mine, s.q]
   },
   memoryKey: listMemoryKey,
-  fetch: ({ start, page_length }) =>
-    garantiasApi('queue', {
+  fetch: async ({ start, page_length }) => {
+    const from = writes.readFrom()
+    const page = await garantiasApi('queue', {
       segment: state.value.segment,
       kind: state.value.kind,
       mine: state.value.mine ? 1 : 0,
@@ -511,7 +517,9 @@ const list = usePowerList({
       q: state.value.q.trim(),
       start,
       page_length,
-    }),
+    })
+    return keepTapped(page, from)
+  },
   onPage: (page) => {
     counts.value = page.counts || {}
     attention.value = page.attention || null
@@ -733,45 +741,245 @@ async function runVerb(action, row) {
   if (action === 'review') return review(row)
 }
 
-/** «Tomar el caso»: assigned to me, with «Deshacer». */
-async function take(row) {
+const isMine = (row) =>
+  (row?.assignees || []).some((person) => person.user === boot.value?.user)
+
+/** «Tomar el caso»: the row names me at the tap; «Deshacer» once it is saved. */
+function take(row) {
   const me = boot.value?.user
-  busyRow.value = row.name
-  problem.value = null
-  try {
-    await garantiasApi('assign', { name: row.name, user: me })
-    offerUndo(__('Case {0} is yours', [row.name]), () =>
-      runUndo(() => garantiasApi('unassign', { name: row.name, user: me }), {
-        done: __('Case {0} put back', [row.name]),
-        describe: (error) => problemOf(error).detail,
-        reload: () => list.load({ quiet: true }),
+  const full_name = shellBoot.value?.user?.full_name || personName(me)
+  tapRow(row, {
+    patch: (shown) =>
+      isMine(shown)
+        ? shown
+        : {
+            ...shown,
+            assignees: [...(shown.assignees || []), { user: me, full_name }],
+          },
+    send: () => garantiasApi('assign', { name: row.name, user: me }),
+    landed: isMine,
+    done: () =>
+      offerUndo(__('Case {0} is yours', [row.name]), () =>
+        runUndo(() => garantiasApi('unassign', { name: row.name, user: me }), {
+          done: __('Case {0} put back', [row.name]),
+          describe: (error) => problemOf(error).detail,
+          reload: () => list.load({ quiet: true }),
+        }),
+      ),
+  })
+}
+
+/** «Revisar»: the Workflow's own first step (the server says who may), in review at the tap. */
+function review(row) {
+  tapRow(row, {
+    patch: (shown) => ({
+      ...shown,
+      state: 'En revisión',
+      next: shown.remedy ? 'follow_remedy' : 'decide',
+    }),
+    send: () =>
+      garantiasApi('transition', {
+        name: row.name,
+        action: 'Revisar',
+        modified: row.modified || null,
       }),
-    )
-    list.load({ quiet: true })
-  } catch (error) {
-    problem.value = { ...problemOf(error), row }
-  } finally {
-    busyRow.value = ''
+    landed: (view) => view.state === 'En revisión',
+    done: () => toast.success(__('Case {0} is in review', [row.name])),
+  })
+}
+
+// case → { base: the row as the server last answered it, taps: the patches
+// still on their way, at: the write generation from which a queue read has
+// them, scope: the kind and search it was tapped under, index: where it was }
+const tapped = new Map()
+const shownRow = (entry) =>
+  entry.taps.reduce((row, tap) => tap.patch(row), entry.base)
+const scopeKey = () => JSON.stringify([state.value.kind, state.value.q])
+let gone = false
+onBeforeUnmount(() => (gone = true))
+
+/** A row's step at the tap: `patch` shows it, `send` writes it behind the others, `landed(view)` reads a lost answer's case, `done()` once it is saved. */
+function tapRow(row, { patch, send, landed, done }) {
+  const entry = tapped.get(row.name) || {
+    base: row,
+    taps: [],
+    scope: scopeKey(),
+  }
+  const tap = { patch }
+  const before = shownRow(entry)
+  entry.taps.push(tap)
+  entry.at = Infinity
+  tapped.set(row.name, entry)
+  problem.value = null
+  paint(entry, before, shownRow(entry))
+  writes.run(
+    async () => {
+      let view
+      try {
+        view = await send()
+      } catch (error) {
+        // No answer: the case read again says whether it landed before anything says it failed.
+        const now = saidNo(error)
+          ? null
+          : await garantiasApi('get_claim', { name: row.name }).catch(
+              () => null,
+            )
+        if (!now || !landed(now)) return settle(entry, tap, now, error)
+        view = now
+      }
+      settle(entry, tap, view)
+      done()
+    },
+    { settle: false },
+  )
+}
+
+/** A tap's write ended: the row takes the answer, or goes back with the reason. */
+function settle(entry, tap, view, error = null) {
+  const before = shownRow(entry)
+  if (view?.state) entry.base = rowFromView(entry.base, view)
+  else if (!error) entry.base = tap.patch(entry.base)
+  entry.taps = entry.taps.filter((t) => t !== tap)
+  if (!entry.taps.length) entry.at = writes.readFrom() + 1
+  const name = entry.base.name
+  if (!gone) paint(entry, before, shownRow(entry))
+  if (!error) return
+  const found = problemOf(error)
+  if (!gone) return (problem.value = { ...found, row: shownRow(entry) })
+  toast.error(__('{0}: {1}', [name, found.detail]), {
+    action: {
+      label: __('Open case'),
+      onClick: () => router.push(recordRoute(name)),
+    },
+  })
+}
+
+/** The queue row from a write's answer (the case), as doco's queue would read it. */
+function rowFromView(row, view) {
+  let next = null
+  if (view.state === 'Nueva') next = 'review'
+  else if (view.state === 'Con proveedor') next = 'supplier_answer'
+  else if (view.state === 'En revisión')
+    next = view.outcome ? 'resolve' : view.remedy ? 'follow_remedy' : 'decide'
+  return {
+    ...row,
+    state: view.state,
+    assignees: view.assignees || [],
+    remedy: view.remedy || null,
+    due: view.sla ? view.sla.due : row.due,
+    next,
   }
 }
 
-/** «Revisar»: the Workflow's own first step (the server says who may). */
-async function review(row) {
-  busyRow.value = row.name
-  problem.value = null
-  try {
-    await garantiasApi('transition', {
-      name: row.name,
-      action: 'Revisar',
-      modified: row.modified || null,
-    })
-    toast.success(__('Case {0} is in review', [row.name]))
-    list.load({ quiet: true })
-  } catch (error) {
-    problem.value = { ...problemOf(error), row }
-  } finally {
-    busyRow.value = ''
+// What each list holds, as doco's queue filters it.
+const OPEN_STATES = ['Nueva', 'En revisión', 'Con proveedor']
+const SEGMENT_STATES = {
+  'mis-casos': OPEN_STATES,
+  nuevas: ['Nueva'],
+  'en-revision': ['En revisión'],
+  'con-proveedor': ['Con proveedor'],
+  cerradas: ['Resuelta', 'Cancelada'],
+}
+function inQueue(row, states, { chip = '', mine = false } = {}) {
+  if (!states.includes(row.state)) return false
+  if (mine && !isMine(row)) return false
+  if (chip === 'sin-asignar') return !row.assignees?.length
+  if (chip === 'vencidas') return dueTheme(row.due) === 'red'
+  return true
+}
+function inList(row) {
+  const s = state.value
+  return inQueue(row, SEGMENT_STATES[s.segment] || [], {
+    chip: s.segment === 'cerradas' ? '' : s.chip,
+    mine: Boolean(s.mine) || s.segment === 'mis-casos',
+  })
+}
+/** The segment and attention counts once a row of this list went from `before` to `after` (a capped count stays). */
+function recount(tally, before, after) {
+  const s = state.value
+  const counts = { ...tally.counts }
+  const attention = { ...tally.attention }
+  const move = (bag, key, was, is) => {
+    if (was === is || typeof bag[key] !== 'number') return
+    if (bag[key] >= countCap.value) return
+    bag[key] = Math.max(0, bag[key] + (is ? 1 : -1))
   }
+  for (const [key, states] of Object.entries(SEGMENT_STATES)) {
+    const mine = Boolean(s.mine) || key === 'mis-casos'
+    move(
+      counts,
+      key,
+      inQueue(before, states, { mine }),
+      inQueue(after, states, { mine }),
+    )
+  }
+  const states =
+    SEGMENT_STATES[s.segment === 'cerradas' ? 'mis-casos' : s.segment] || []
+  const mine = Boolean(s.mine) || s.segment === 'mis-casos'
+  for (const chip of ['vencidas', 'sin-asignar'])
+    move(
+      attention,
+      chip,
+      inQueue(before, states, { chip, mine }),
+      inQueue(after, states, { chip, mine }),
+    )
+  return { counts, attention }
+}
+
+/** Paint a row's change: it takes its place, leaves this list, or comes back where it was; the counts follow. */
+function paint(entry, before, after) {
+  const here = entry.scope === scopeKey()
+  if (here) {
+    const tally = recount(
+      { counts: counts.value, attention: attention.value || {} },
+      before,
+      after,
+    )
+    counts.value = tally.counts
+    attention.value = tally.attention
+  }
+  const next = [...rows.value]
+  const index = next.findIndex((row) => row.name === after.name)
+  if (index >= 0 && inList(after)) next[index] = after
+  else if (index >= 0) {
+    next.splice(index, 1)
+    entry.index = index
+    if (list.selected.value.has(after.name))
+      list.selected.value = new Set(
+        [...list.selected.value].filter((name) => name !== after.name),
+      )
+  } else if (here && entry.index !== undefined && inList(after))
+    next.splice(Math.min(entry.index, next.length), 0, after)
+  rows.value = next
+  list.remember({
+    counts: counts.value,
+    attention: attention.value,
+    sla: slaTracked.value,
+    count_cap: countCap.value,
+  })
+}
+
+/** A queue read that started before a tap's write ended shows that row as the tap left it. */
+function keepTapped(page, from) {
+  if (writes.isFresh(from)) {
+    tapped.clear()
+    return page
+  }
+  for (const [name, entry] of tapped) if (entry.at <= from) tapped.delete(name)
+  if (!page?.rows?.some((row) => tapped.has(row.name))) return page
+  let tally = { counts: page.counts || {}, attention: page.attention || {} }
+  const rowsKept = []
+  for (const row of page.rows) {
+    const entry = tapped.get(row.name)
+    if (!entry) {
+      rowsKept.push(row)
+      continue
+    }
+    const after = shownRow(entry)
+    tally = recount(tally, row, after)
+    if (inList(after)) rowsKept.push(after)
+  }
+  return { ...page, rows: rowsKept, ...tally }
 }
 
 function assigned() {

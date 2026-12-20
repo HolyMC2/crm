@@ -28,6 +28,13 @@
               :tone="chipTone"
               data-testid="garantia-status"
             />
+            <span
+              v-if="writes.pending.size"
+              class="lucide-loader-circle size-4 flex-none animate-spin text-ink-gray-6"
+              role="status"
+              :aria-label="__('Saving…')"
+              data-testid="garantia-saving"
+            />
             <span class="truncate text-sm leading-tight text-ink-gray-6">{{
               [kindLabel(claim.kind), claim.name].filter(Boolean).join(' · ')
             }}</span>
@@ -816,14 +823,14 @@
       v-if="claim"
       v-model="picking"
       :claim="claim"
-      @changed="(view) => (claim = view)"
+      @changed="setClaim"
     />
     <AssignDialog
       v-if="claim"
       v-model="assigning"
       :claim="claim.name"
       :assignees="claim.assignees"
-      @changed="(view) => (claim = view)"
+      @changed="setClaim"
     />
     <NoticeDialog
       v-if="claim"
@@ -864,9 +871,14 @@ import { hoyLive } from '@/composables/useHoy'
 import { isTypingTarget } from '@/vendor/muelle-shell/contracts'
 import { useLiveWatch } from '@/vendor/muelle-shell/live-sync/vue'
 import RecordPendientes from '@/components/pendientes/RecordPendientes.vue'
+import { shellBoot } from '@/composables/muelleShell'
+import { useTapWrites } from '@/composables/useTapWrites'
+import { personName } from '@/utils/display'
+import { saidNo } from '@/utils/errorText'
 import { keyAction } from '@/utils/powerList'
 import {
   LIVE_DOCTYPES,
+  NOTE_ACTIONS,
   RECORD_KEYS,
   actionLabel,
   dueLabel,
@@ -879,6 +891,7 @@ import {
   outcomeUnknown,
   primaryAction,
   problemOf,
+  recordRoute,
   recordShortcuts,
   remedyLabel,
   requestId,
@@ -937,6 +950,46 @@ const outcomeLinking = ref(false)
 const outcomeProblem = ref(null)
 const outcomeForm = reactive({ doctype: 'Repair Order', name: '' })
 let repairKey = requestId()
+
+// A workflow step and «Tomar» answer at the tap: the case shows them at once
+// and the write queues behind the others; its answer (the case) replaces it,
+// and a refusal puts the case back with the reason. «Reparar», the refund,
+// «El proveedor acreditó» and the links stay server-first: they make a Taller
+// order, move money or stock, or leave the page.
+const writes = useTapWrites()
+// The case as the server last answered it; the taps on their way show over it.
+let confirmed = null
+const overlays = []
+let gone = false
+function show() {
+  claim.value = confirmed
+    ? overlays.reduce((shown, tap) => tap.patch(shown), confirmed)
+    : null
+}
+/** A server answer is the case; the taps still on their way stay on top. */
+function setClaim(view) {
+  confirmed = view
+  show()
+}
+/** A tap's write ended on the case on screen: its answer is the case; an answer without one keeps what the tap showed. */
+function landTap(tap, view, error) {
+  const index = overlays.indexOf(tap)
+  if (index >= 0) overlays.splice(index, 1)
+  if (view?.name) return setClaim(view)
+  if (!error && confirmed) confirmed = tap.patch(confirmed)
+  show()
+}
+// The case the tap was made on is still the one on screen.
+const here = (name) => !gone && props.name === name
+/** Away from the case, a refusal names it and offers the way back. */
+function refusedAway(name, found) {
+  toast.error(__('{0}: {1}', [name, found.detail]), {
+    action: {
+      label: __('Open case'),
+      onClick: () => router.push(recordRoute(name)),
+    },
+  })
+}
 
 // The engine's «⋯» tools, «Creado desde», Conexiones and Actividad.
 const kit = useRecordKit('Warranty Claim', {
@@ -1176,8 +1229,11 @@ const transitionHint = computed(() => {
 /** Reads the case; false when it could not (the guard or the problem says why). */
 async function load() {
   problem.value = null
+  const from = writes.readFrom()
   try {
-    claim.value = await garantiasApi('get_claim', { name: props.name })
+    const view = await garantiasApi('get_claim', { name: props.name })
+    // A write that ended while this read ran answered the case itself.
+    if (!confirmed || writes.readFrom() === from) setClaim(view)
     guard.value = null
     return true
   } catch (error) {
@@ -1226,7 +1282,7 @@ async function repair() {
       reason: repairForm.reason.trim(),
       client_uuid: repairKey,
     })
-    claim.value = out.claim
+    setClaim(out.claim)
     repairing.value = false
     toast.success(__('Received in Taller as {0}', [out.repair_order]))
     openTaller(out.repair_order)
@@ -1269,7 +1325,7 @@ async function startRefund() {
       name: claim.value.name,
       modified: claim.value.modified,
     })
-    claim.value = out.claim
+    setClaim(out.claim)
     window.location.assign(out.url)
   } catch (error) {
     problem.value = problemOf(error)
@@ -1301,7 +1357,7 @@ async function supplierReturn() {
       purchase_receipt: purchaseReceipt.value,
       modified: claim.value.modified,
     })
-    claim.value = out.claim
+    setClaim(out.claim)
     toast.success(
       out.debit_note
         ? __('Draft debit note {0} prepared.', [out.debit_note])
@@ -1322,7 +1378,7 @@ async function moveToRma() {
       name: claim.value.name,
       modified: claim.value.modified,
     })
-    claim.value = out.claim
+    setClaim(out.claim)
     toast.success(__('Moved to RMA: {0}', [out.stock_entry]))
   } catch (error) {
     problem.value = problemOf(error)
@@ -1336,12 +1392,14 @@ async function linkOutcome(doctype, name) {
   outcomeProblem.value = null
   problem.value = null
   try {
-    claim.value = await garantiasApi('link_outcome', {
-      name: claim.value.name,
-      outcome_doctype: doctype,
-      outcome_name: name,
-      modified: claim.value.modified,
-    })
+    setClaim(
+      await garantiasApi('link_outcome', {
+        name: claim.value.name,
+        outcome_doctype: doctype,
+        outcome_name: name,
+        modified: claim.value.modified,
+      }),
+    )
     outcomeLinking.value = false
     toast.success(__('{0} linked as the outcome', [name]))
   } catch (error) {
@@ -1351,40 +1409,132 @@ async function linkOutcome(doctype, name) {
     busy.value = false
   }
 }
-async function applyTransition() {
-  busy.value = true
-  transitionProblem.value = null
-  try {
-    const view = await garantiasApi('transition', {
-      name: claim.value.name,
-      action: pending.value.action,
-      resolution_details: details.value.trim() || null,
-      modified: claim.value.modified,
-      supplier:
-        pending.value.action === 'Enviar a proveedor'
-          ? supplier.value || null
-          : null,
-    })
-    claim.value = view
-    transitioning.value = false
-    if (['Resuelta', 'Cancelada'].includes(view.state)) {
-      toast.success(
-        view.state === 'Resuelta'
-          ? __('Case {0} resolved', [view.name])
-          : __('Case {0} cancelled', [view.name]),
-      )
-      goBack()
-    }
-  } catch (error) {
-    transitionProblem.value = problemOf(error)
-  } finally {
-    busy.value = false
+const CLOSED_STATES = ['Resuelta', 'Cancelada']
+/** What a closed case keeps of its remedies: where the unit went, no forms. */
+function closedRemedies(remedies) {
+  const rma = remedies?.rma?.moved
+    ? { moved: remedies.rma.moved, warehouse: remedies.rma.warehouse }
+    : null
+  const back = remedies?.supplier_return?.done
+    ? {
+        done: remedies.supplier_return.done,
+        debit_note: remedies.supplier_return.debit_note,
+      }
+    : null
+  return rma || back ? { rma, supplier_return: back } : null
+}
+/** The case as a step leaves it: the next state and none of the old state's steps (the next state's come with the answer); a closing step also takes the open case's remedies. */
+function stepShown(shown, step) {
+  const { action, next_state } = step.transition
+  const out = { ...shown, state: next_state || shown.state, transitions: [] }
+  if (step.note && !NOTE_ACTIONS.includes(action))
+    out.resolution_details = step.note
+  if (action === 'Enviar a proveedor') {
+    out.remedy = 'Proveedor'
+    if (step.supplier)
+      out.supplier = { ...shown.supplier, supplier: step.supplier }
   }
+  if (CLOSED_STATES.includes(out.state)) {
+    out.repair = {
+      available: false,
+      ...(shown.repair?.open && { open: shown.repair.open }),
+      ...(shown.repair?.hidden && { hidden: true }),
+    }
+    out.remedies = closedRemedies(shown.remedies)
+    out.can_pick_source = false
+  }
+  return out
+}
+
+/** The sheet's step: the case moves at the tap, the write queues, its answer replaces the case. */
+function applyTransition() {
+  const transition = pending.value
+  const shown = claim.value
+  if (!transition || !shown) return
+  const step = {
+    name: shown.name,
+    transition,
+    from: shown.state,
+    modified: shown.modified,
+    note: details.value.trim() || null,
+    supplier:
+      transition.action === 'Enviar a proveedor'
+        ? supplier.value || null
+        : null,
+    supplierLabel: supplierLabel.value,
+    patch: (c) => stepShown(c, step),
+  }
+  transitionProblem.value = null
+  transitioning.value = false
+  overlays.push(step)
+  writes.pending.add(step)
+  show()
+  writes.run(() => sendStep(step), { settle: false })
+}
+
+async function sendStep(step) {
+  let view = null
+  let error = null
+  try {
+    view = await garantiasApi('transition', {
+      name: step.name,
+      action: step.transition.action,
+      resolution_details: step.note,
+      modified:
+        here(step.name) && confirmed ? confirmed.modified : step.modified,
+      supplier: step.supplier,
+    })
+  } catch (failure) {
+    error = failure
+    // No answer: the case read again says whether the step landed before anything says it failed.
+    if (!saidNo(failure)) {
+      view = await garantiasApi('get_claim', { name: step.name }).catch(
+        () => null,
+      )
+      if (
+        view?.state === step.transition.next_state &&
+        view.state !== step.from
+      )
+        error = null
+    }
+  }
+  stepEnded(step, view, error)
+}
+
+function stepEnded(step, view, error) {
+  writes.pending.delete(step)
+  const at = here(step.name)
+  if (at) landTap(step, view, error)
+  if (error) {
+    const found = problemOf(error)
+    if (!at) return refusedAway(step.name, found)
+    // Still offered: the sheet comes back as it was typed, with the reason.
+    const offered = (claim.value?.transitions || []).some(
+      (t) => t.action === step.transition.action,
+    )
+    if (!offered) return (problem.value = found)
+    pending.value = step.transition
+    details.value = step.note || ''
+    supplier.value = step.supplier || ''
+    supplierLabel.value = step.supplierLabel
+    transitionProblem.value = found
+    transitioning.value = true
+    return
+  }
+  if (!CLOSED_STATES.includes(view.state)) return
+  toast.success(
+    view.state === 'Resuelta'
+      ? __('Case {0} resolved', [view.name])
+      : __('Case {0} cancelled', [view.name]),
+  )
+  if (at) goBack()
 }
 
 watch(
   () => props.name,
   () => {
+    confirmed = null
+    overlays.length = 0
     claim.value = null
     load()
   },
@@ -1401,28 +1551,62 @@ function onKey(event) {
   if (action === 'take') return takeCase()
 }
 
-/** «Tomar el caso»: assigned to me, with «Deshacer». */
-async function takeCase() {
+/** «Tomar el caso»: the case names me at the tap; «Deshacer» once it is saved. */
+function takeCase() {
   const me = garantiasBoot.value?.user
   if (!me || !claim.value) return
-  if ((claim.value.assignees || []).some((a) => a.user === me))
-    return toast.success(__('This case is already yours.'))
+  const mine = (c) => (c?.assignees || []).some((a) => a.user === me)
+  if (mine(claim.value)) return toast.success(__('This case is already yours.'))
   const name = claim.value.name
-  try {
-    claim.value = await garantiasApi('assign', { name, user: me })
-    offerUndo(__('Case {0} is yours', [name]), () =>
-      runUndo(
-        async () =>
-          (claim.value = await garantiasApi('unassign', { name, user: me })),
-        {
-          done: __('Case {0} put back', [name]),
-          describe: (error) => problemOf(error).detail,
-        },
-      ),
-    )
-  } catch (error) {
-    problem.value = problemOf(error)
+  const person = {
+    user: me,
+    full_name: shellBoot.value?.user?.full_name || personName(me),
   }
+  const tap = {
+    patch: (c) =>
+      mine(c) ? c : { ...c, assignees: [...(c.assignees || []), person] },
+  }
+  problem.value = null
+  overlays.push(tap)
+  writes.pending.add(tap)
+  show()
+  writes.run(
+    async () => {
+      let view = null
+      let error = null
+      try {
+        view = await garantiasApi('assign', { name, user: me })
+      } catch (failure) {
+        error = failure
+        // No answer: the case read again says whether it is mine before anything says it failed.
+        if (!saidNo(failure)) {
+          view = await garantiasApi('get_claim', { name }).catch(() => null)
+          if (mine(view)) error = null
+        }
+      }
+      writes.pending.delete(tap)
+      const at = here(name)
+      if (at) landTap(tap, view, error)
+      if (error) {
+        if (at) problem.value = problemOf(error)
+        else refusedAway(name, problemOf(error))
+        return
+      }
+      offerUndo(__('Case {0} is yours', [name]), () =>
+        runUndo(
+          async () => {
+            const back = await garantiasApi('unassign', { name, user: me })
+            if (here(name)) setClaim(back)
+          },
+          {
+            done: __('Case {0} put back', [name]),
+            describe: (failure) => problemOf(failure).detail,
+          },
+        ),
+      )
+    },
+    { settle: false },
+  )
 }
 
 // A change to this case made elsewhere reads it again; another case's change
@@ -1444,11 +1628,16 @@ useLiveWatch(
       picking.value ||
       outcomeLinking.value
     if (typing || busy.value || problem.value || !claim.value) return
+    // a write on its way answers the case itself
+    if (writes.pending.size) return
     return load()
   },
   { minIntervalMs: 3000 },
 )
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+onBeforeUnmount(() => {
+  gone = true
+  window.removeEventListener('keydown', onKey)
+})
 
 onMounted(async () => {
   window.addEventListener('keydown', onKey)
