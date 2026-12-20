@@ -278,23 +278,48 @@
                 >
                   {{ conceptoLabel(pago.concepto) }}: {{ pagoLine(pago) }}
                 </dd>
+                <template v-if="porEntregar(row)">
+                  <dt class="text-ink-gray-7">{{ __('Por entregar') }}</dt>
+                  <dd
+                    class="text-right tabular-nums text-ink-gray-9"
+                    data-testid="prenomina-por-entregar"
+                  >
+                    {{ money(porEntregar(row)) }}
+                  </dd>
+                </template>
                 <template v-if="rowAmount(row, 'le_falta') !== null">
                   <dt class="font-medium text-ink-gray-8">
                     {{ __('Le falta') }}
                   </dt>
                   <dd
                     class="text-right font-semibold tabular-nums"
-                    :class="FALTA_TONE[falta(row).tone]"
+                    :class="
+                      paying.has(row.employee)
+                        ? 'text-ink-gray-6'
+                        : FALTA_TONE[falta(row).tone]
+                    "
                     data-testid="prenomina-le-falta"
                   >
                     {{ falta(row).text }}
                   </dd>
                 </template>
               </dl>
+              <p
+                v-if="paying.has(row.employee)"
+                role="status"
+                class="flex min-h-11 w-full items-center justify-center rounded-8 bg-surface-gray-1 px-4 text-base font-medium text-ink-gray-7"
+                data-pagando
+                data-testid="prenomina-pagando"
+              >
+                {{ __('Pagando {0}…', [money(paying.get(row.employee))]) }}
+              </p>
               <button
-                v-if="pagarPersonaShown(pagar, row.employee, answer?.period)"
+                v-else-if="
+                  pagarPersonaShown(pagar, row.employee, answer?.period)
+                "
                 type="button"
-                class="press flex min-h-11 w-full items-center justify-center rounded-8 bg-surface-gray-2 px-4 text-base font-medium text-ink-gray-9 hover:bg-surface-gray-3"
+                class="press flex min-h-11 w-full items-center justify-center rounded-8 bg-surface-gray-2 px-4 text-base font-medium text-ink-gray-9 hover:bg-surface-gray-3 disabled:text-ink-gray-5"
+                :disabled="paying.size > 0"
                 data-testid="prenomina-pagar-persona"
                 @click="openPagar(row.employee)"
               >
@@ -491,16 +516,39 @@
                   <td
                     v-if="owed"
                     class="p-3 text-right font-semibold tabular-nums"
-                    :class="FALTA_TONE[falta(row).tone] || 'text-ink-gray-9'"
+                    :class="
+                      paying.has(row.employee)
+                        ? 'text-ink-gray-6'
+                        : FALTA_TONE[falta(row).tone] || 'text-ink-gray-9'
+                    "
                     data-testid="prenomina-le-falta"
                   >
                     {{ falta(row).text }}
+                    <span
+                      v-if="porEntregar(row)"
+                      class="block whitespace-nowrap text-xs font-normal text-ink-gray-6"
+                      data-testid="prenomina-por-entregar"
+                      >{{
+                        __('Por entregar {0}', [money(porEntregar(row))])
+                      }}</span
+                    >
+                    <span
+                      v-if="paying.has(row.employee)"
+                      role="status"
+                      class="mt-1 inline-flex min-h-8 items-center whitespace-nowrap rounded-6 bg-surface-gray-1 px-3 text-sm font-medium text-ink-gray-7"
+                      data-pagando
+                      data-testid="prenomina-pagando"
+                      >{{
+                        __('Pagando {0}…', [money(paying.get(row.employee))])
+                      }}</span
+                    >
                     <button
-                      v-if="
+                      v-else-if="
                         pagarPersonaShown(pagar, row.employee, answer?.period)
                       "
                       type="button"
-                      class="press mt-1 inline-flex min-h-8 items-center rounded-6 bg-surface-gray-2 px-3 text-sm font-medium text-ink-gray-9 hover:bg-surface-gray-3"
+                      class="press mt-1 inline-flex min-h-8 items-center rounded-6 bg-surface-gray-2 px-3 text-sm font-medium text-ink-gray-9 hover:bg-surface-gray-3 disabled:text-ink-gray-5"
+                      :disabled="paying.size > 0"
                       data-testid="prenomina-pagar-persona"
                       @click="openPagar(row.employee)"
                     >
@@ -646,14 +694,19 @@
 
           <!-- «Pagar lo que falta»: only when doco's pay preview offers it. -->
           <div
-            v-if="pagarShown(pagar, answer?.period)"
+            v-if="paying.size || pagarShown(pagar, answer?.period)"
             class="sticky bottom-0 z-10 -mx-4 mt-4 border-t border-outline-gray-1 bg-surface-base px-4 pb-3 pt-2 sm:static sm:mx-0 sm:border-0 sm:px-0"
           >
             <Button
               variant="solid"
               size="lg"
               class="min-h-12 w-full sm:w-auto"
-              :label="pagarButtonLabel(pagar)"
+              :label="
+                paying.size
+                  ? __('Pagando {0}…', [money(payingTotal)])
+                  : pagarButtonLabel(pagar)
+              "
+              :loading="paying.size > 0"
               data-testid="prenomina-pagar"
               @click="openPagar(null)"
             />
@@ -666,8 +719,7 @@
       v-model:open="pagarOpen"
       :preview="pagar"
       :employee="pagarFor"
-      @applied="onPaid"
-      @stale="onPagarStale"
+      @pay="onPay"
     />
     <SueldoSheet
       v-if="sueldoFor"
@@ -681,18 +733,35 @@
   </div>
 </template>
 <script setup>
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  h,
+  onBeforeUnmount,
+  reactive,
+  ref,
+  watch,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Button } from 'frappe-ui'
+import { Button, toast } from 'frappe-ui'
 import { Segmented } from '@/components/ui'
 import { isMobile as isPhone } from '@/composables/breakpoint'
+import { useTapWrites } from '@/composables/useTapWrites'
 import {
   PRENOMINA,
   AJUSTES_GET,
+  PAGAR_APPLY,
   PAGAR_PREVIEW,
   pagarButtonLabel,
+  pagarEnviar,
+  pagarMontos,
+  pagarPatchRows,
   pagarPersonaShown,
+  pagarPorEntregar,
+  pagarReceipt,
+  pagarSamePeriod,
   pagarShown,
+  pagarStale,
   COMO_PAGO_ROUTE,
   advancesText,
   daysText,
@@ -893,19 +962,133 @@ async function loadPagar() {
 }
 watch([ajustes, () => answer.value?.period?.start], loadPagar)
 function openPagar(employee) {
+  if (paying.size) return
   pagarFor.value = employee
   pagarOpened.value = true
   pagarOpen.value = true
 }
-function onPagarStale(next) {
-  if (next && typeof next === 'object') {
+/** What waits at the register for a row, as doco's pay preview of the period on screen says. */
+function porEntregar(row) {
+  return pagarSamePeriod(pagar.value, answer.value?.period)
+    ? pagarPorEntregar(pagar.value, row.employee)
+    : 0
+}
+
+// «Pagar» answers at the tap: the sheet closes, each person in the plan reads
+// «Pagando $X» and the payment queues; doco's answer carries the preview it
+// leaves, so the rows are patched from it and nothing is read again. «Por
+// entregar» comes only from that answer, never from the payment still saving.
+const payWrites = useTapWrites()
+/** employee → the amount saving for them. */
+const paying = reactive(new Map())
+const payingTotal = computed(() =>
+  [...paying.values()].reduce((acc, value) => acc + value, 0),
+)
+let gone = false
+onBeforeUnmount(() => (gone = true))
+
+function onPay(attempt) {
+  const montos = pagarMontos(attempt.lineas)
+  for (const [employee, monto] of montos)
+    paying.set(employee, (paying.get(employee) || 0) + monto)
+  // What the page read before the tap: a read started since may predate the payment.
+  const seen = { rows: asked, preview: pagarAsked }
+  const back = route.fullPath
+  payWrites.run(
+    async () => {
+      const sent = await pagarEnviar(() =>
+        equipoApi(PAGAR_APPLY, {
+          company: attempt.company,
+          token: attempt.token,
+          request_id: attempt.request_id,
+          lineas: attempt.lineas,
+          period: attempt.period,
+          with_preview: 1,
+        }),
+      )
+      for (const [employee, monto] of montos) {
+        const left = (paying.get(employee) || 0) - monto
+        if (left > 0.005) paying.set(employee, left)
+        else paying.delete(employee)
+      }
+      settlePay(sent, attempt, { seen, back, montos })
+    },
+    { settle: false },
+  )
+}
+
+function settlePay(sent, attempt, { seen, back, montos }) {
+  const here = !gone && answer.value?.period?.start === attempt.period
+  // The sheet comes back with why; over another open sheet, or once the worker
+  // left the period, a notice says it and its button brings the sheet back.
+  const comeBack = (kind, said) => {
+    if (here && !sueldoOpen.value && !aguinaldo.value?.sheetOpen)
+      return attempt.reopen(said)
+    toast[kind](said.problem || said.notice, {
+      action: {
+        label: window.__('Revisar'),
+        onClick: () => (here ? attempt.reopen(said) : router.push(back)),
+      },
+      duration: 8000,
+    })
+  }
+  if (sent.status !== 'done')
+    return comeBack('error', {
+      problem:
+        sent.status === 'unknown'
+          ? window.__(
+              'No supimos si se pagó. Vuelve a intentar: no se duplica.',
+            )
+          : sent.problem.detail || sent.problem.title,
+    })
+  const result = sent.result
+  takePreview(result.preview, seen, here)
+  if (pagarStale(result))
+    return comeBack('warning', {
+      notice:
+        result.message ||
+        window.__('Algo cambió desde la revisión. Revisa los pagos otra vez.'),
+      fresh: true,
+    })
+  if (here) {
+    const patched =
+      seen.rows === asked &&
+      pagarPatchRows(answer.value, result.preview, new Set(montos.keys()))
+    if (!patched) load()
+  }
+  receiptNotice(result)
+}
+
+/** The preview the answer carries, unless a read started since the tap (then that one, read again). */
+function takePreview(next, seen, here) {
+  if (!here) return
+  if (next && typeof next === 'object' && seen.preview === pagarAsked) {
     pagarAsked++
     pagar.value = next
   } else loadPagar()
 }
-function onPaid() {
-  load()
-  loadPagar()
+
+/** The receipt as a notice of the shell: doco's words and each line, cash «por entregar». */
+function receiptNotice(result) {
+  const receipt = pagarReceipt(result)
+  if (!receipt) return
+  const lines = [...receipt.pagados, ...receipt.porEntregar].map((fila) => {
+    const who = fila.employee_name || fila.employee
+    return fila.estado === 'Por entregar'
+      ? window.__('{0}: {1} por entregar', [who, money(fila.monto)])
+      : `${who}: ${money(fila.monto)}`
+  })
+  toast.success(receipt.message, {
+    description: lines.length
+      ? () =>
+          h(
+            'span',
+            { class: 'block', 'data-testid': 'prenomina-recibo' },
+            lines.map((line) => h('span', { class: 'block' }, line)),
+          )
+      : undefined,
+    duration: 8000,
+  })
 }
 
 // «¿Cuánto gana?» on a row: where the person's company has Muelle calculate or

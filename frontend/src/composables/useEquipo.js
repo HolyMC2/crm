@@ -1,5 +1,5 @@
 import { shallowRef } from 'vue'
-import { comprasApi } from '@/composables/useCompras'
+import { comprasApi, outcomeUnknown, problemOf } from '@/composables/useCompras'
 import { money, numberMarks, typedAmount } from '@/utils/numberFormat'
 import { createModuleBoot } from '@/utils/moduleBoot'
 import { tenantLocale } from '@/utils/tenantFormat'
@@ -1030,6 +1030,77 @@ export function pagarReceipt(result, format = money) {
     porEntregar,
     deMas: Array.isArray(result.de_mas) ? result.de_mas : [],
   }
+}
+
+// A lost answer of a money write is asked again with the same request id after
+// these waits (doco replays the request: the first receipt, never a second payment).
+export const RESEND_MS = Object.freeze([1000, 3000, 8000])
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** One money write asked until it answers: a lost answer (no connection, 502–504) is sent again as it was; `{ status: 'done', result }` or `{ status: 'refused' | 'unknown', error, problem }`. */
+export async function pagarEnviar(send, waits = RESEND_MS) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return { status: 'done', result: await send() }
+    } catch (error) {
+      const unknown = outcomeUnknown(error)
+      if (!unknown || attempt >= waits.length)
+        return {
+          status: unknown ? 'unknown' : 'refused',
+          error,
+          problem: problemOf(error),
+        }
+      await pause(waits[attempt])
+    }
+  }
+}
+
+/** What each person in a reviewed plan is being paid: employee → amount, to the cent. */
+export function pagarMontos(lineas) {
+  const out = new Map()
+  for (const linea of lineas || [])
+    out.set(linea.employee, (out.get(linea.employee) || 0) + cents(linea.monto))
+  for (const [employee, value] of out) out.set(employee, value / 100)
+  return out
+}
+
+/** What waits at the register for a person, from doco's pay preview (never from a payment still saving). */
+export function pagarPorEntregar(preview, employee) {
+  const fila = (preview?.filas || []).find((f) => f.employee === employee)
+  return isAmount(fila?.por_entregar) && fila.por_entregar > 0
+    ? fila.por_entregar
+    : 0
+}
+
+/** Prenómina's rows of the people paid, as the preview apply answered reads them: «Ya se le dio», its payments and «Le falta», and the totals with them. False when the preview does not carry them (the page reads instead). */
+export function pagarPatchRows(answer, preview, employees) {
+  const filas = new Map((preview?.filas || []).map((f) => [f.employee, f]))
+  const rows = answer?.rows || []
+  if (!rows.length || ![...employees].every((e) => filas.has(e))) return false
+  for (const row of rows) {
+    if (!employees.has(row.employee)) continue
+    const fila = filas.get(row.employee)
+    row.pagado = fila.pagado
+    row.pagos = (fila.pagos || [])
+      .filter((pago) => (pago.estado || 'Pagado') === 'Pagado')
+      .map(({ name, fecha, concepto, origen, monto }) => ({
+        name,
+        fecha,
+        concepto,
+        origen,
+        monto,
+      }))
+    if ('le_falta' in row) row.le_falta = fila.le_falta
+  }
+  const totals = answer.totals || (answer.totals = {})
+  totals.pagado = rows.reduce((acc, row) => acc + cents(row.pagado), 0) / 100
+  if (isAmount(totals.le_falta))
+    totals.le_falta =
+      rows.reduce(
+        (acc, row) => acc + Math.max(cents(rowAmount(row, 'le_falta')), 0),
+        0,
+      ) / 100
+  return true
 }
 
 /** The company's bank accounts for «Transferencia», by their name in the chart; an empty list when the reader cannot see them, so the setup's bank stays. */

@@ -3,7 +3,6 @@
     :open="open"
     :title="title"
     :subtitle="preview?.periodo?.label || ''"
-    :dismissible="step !== 'revisar' || !saving"
     @update:open="(value) => emit('update:open', value)"
   >
     <div class="space-y-4 pb-2" data-testid="pagar-hoja">
@@ -24,74 +23,8 @@
         {{ problem }}
       </p>
 
-      <!-- The receipt: what was booked, and what waits at the register. -->
-      <template v-if="step === 'listo' && receipt">
-        <p
-          role="status"
-          class="rounded-6 bg-surface-green-1 p-3 text-sm text-ink-green-8"
-          data-testid="pagar-recibo"
-        >
-          {{ receipt.message }}
-        </p>
-        <section
-          v-if="receipt.pagados.length"
-          data-testid="pagar-recibo-pagados"
-        >
-          <h3 class="mb-1 text-sm font-medium text-ink-gray-7">
-            {{ __('Quedó pagado') }}
-          </h3>
-          <ul class="divide-y divide-outline-gray-1">
-            <li
-              v-for="fila in receipt.pagados"
-              :key="fila.name"
-              class="flex items-start gap-3 py-2 text-sm"
-            >
-              <span class="min-w-0 flex-1">
-                <span class="block font-medium text-ink-gray-9">{{
-                  fila.employee_name || fila.employee
-                }}</span>
-                <span class="block text-ink-gray-6"
-                  >{{ conceptoLabel(fila.concepto) }},
-                  {{ origenLabel(fila.origen) }}</span
-                >
-              </span>
-              <span class="flex-none tabular-nums text-ink-gray-9">{{
-                money(fila.monto)
-              }}</span>
-            </li>
-          </ul>
-        </section>
-        <section
-          v-if="receipt.porEntregar.length"
-          data-testid="pagar-recibo-caja"
-        >
-          <h3 class="mb-1 text-sm font-medium text-ink-gray-7">
-            {{ __('Para entregar en la caja') }}
-          </h3>
-          <ul class="divide-y divide-outline-gray-1">
-            <li
-              v-for="fila in receipt.porEntregar"
-              :key="fila.name"
-              class="flex items-start gap-3 py-2 text-sm"
-            >
-              <span class="min-w-0 flex-1">
-                <span class="block font-medium text-ink-gray-9">{{
-                  fila.employee_name || fila.employee
-                }}</span>
-                <span class="block text-ink-gray-6">{{
-                  conceptoLabel(fila.concepto)
-                }}</span>
-              </span>
-              <span class="flex-none tabular-nums text-ink-gray-9">{{
-                money(fila.monto)
-              }}</span>
-            </li>
-          </ul>
-        </section>
-      </template>
-
       <!-- The review: every line as it will be booked, before the one tap. -->
-      <template v-else-if="step === 'revisar'">
+      <template v-if="step === 'revisar'">
         <dl
           class="grid grid-cols-2 gap-x-4 gap-y-2"
           data-testid="pagar-totales"
@@ -315,20 +248,10 @@
     </div>
 
     <template #actions>
-      <template v-if="step === 'listo'">
-        <Button
-          variant="solid"
-          class="min-h-11 w-full"
-          :label="__('Listo')"
-          data-testid="pagar-cerrar"
-          @click="emit('update:open', false)"
-        />
-      </template>
-      <div v-else-if="step === 'revisar'" class="flex w-full gap-2">
+      <div v-if="step === 'revisar'" class="flex w-full gap-2">
         <Button
           class="min-h-11 flex-none"
           :label="__('Cambiar')"
-          :disabled="saving"
           data-testid="pagar-cambiar"
           @click="step = 'editar'"
         />
@@ -336,7 +259,6 @@
           variant="solid"
           class="min-h-11 flex-1"
           :label="__('Pagar {0}', [money(resumen.total)])"
-          :loading="saving"
           data-testid="pagar-confirmar"
           @click="apply"
         />
@@ -357,22 +279,15 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Button } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
 import {
-  PAGAR_APPLY,
   conceptoLabel,
-  equipoApi,
-  origenLabel,
-  outcomeUnknown,
   pagarBancos,
   pagarDraft,
   pagarMonto,
   pagarOrigenLabel,
   pagarPlan,
-  pagarReceipt,
   pagarRemove,
   pagarResumen,
   pagarSplit,
-  pagarStale,
-  problemOf,
   requestId,
 } from '@/composables/useEquipo'
 import { money } from '@/utils/numberFormat'
@@ -384,50 +299,50 @@ const props = defineProps({
   /** One person's «Pagar» from their row; null pays the whole team. */
   employee: { type: String, default: null },
 })
-const emit = defineEmits(['update:open', 'applied', 'stale'])
+const emit = defineEmits(['update:open', 'pay'])
 
 const FIELD =
   'h-11 w-full rounded-6 border-0 bg-surface-gray-2 px-3 text-base text-ink-gray-9 focus:ring-2 focus:ring-outline-gray-3'
 
 const step = ref('editar')
 const lines = ref([])
-const saving = ref(false)
 const tried = ref(false)
+// Why the page brought the sheet back: a refusal or a lost answer.
 const problem = ref('')
 // A stale review: doco wrote nothing and sent the fresh preview.
 const notice = ref('')
-const receipt = ref(null)
 const why = reactive({})
 const bancos = ref([])
 let bancosAsked = false
-// One request id per reviewed set of lines: a retry after a lost answer replays
-// it and doco returns the first receipt instead of paying twice.
-let request = null
+// What the page asked the next open to show (the lines as reviewed, the words).
+let reopening = null
+// The payment a retry repeats: the same token and lines go with the same request
+// id, so a payment doco kept while its answer was lost is not made twice; any
+// change makes it another payment.
+let again = null
 
 function reset() {
   lines.value = pagarDraft(props.preview, props.employee)
   step.value = 'editar'
   tried.value = false
-  request = null
   for (const key of Object.keys(why)) delete why[key]
 }
 watch(
   () => props.open,
   (value) => {
     if (!value) return
-    notice.value = problem.value = ''
-    receipt.value = null
-    reset()
+    const kept = reopening
+    reopening = null
+    notice.value = kept?.notice || ''
+    problem.value = kept?.problem || ''
+    if (!kept?.lines) return reset()
+    lines.value = kept.lines
+    step.value = 'revisar'
+    tried.value = true
   },
   { immediate: true },
 )
-watch(
-  () => props.preview,
-  () => {
-    if (step.value !== 'listo') reset()
-  },
-)
-watch(lines, () => (request = null), { deep: true })
+watch(() => props.preview, reset)
 
 const filas = computed(
   () => new Map((props.preview?.filas || []).map((f) => [f.employee, f])),
@@ -440,7 +355,6 @@ const draftTotal = computed(() =>
     .reduce((acc, line) => acc + (pagarMonto(line.monto) || 0), 0),
 )
 const title = computed(() => {
-  if (step.value === 'listo') return window.__('Pago hecho')
   if (step.value === 'revisar') return window.__('Revisa antes de pagar')
   const fila = props.employee && filas.value.get(props.employee)
   return fila
@@ -517,40 +431,37 @@ function review() {
   step.value = 'revisar'
 }
 
-async function apply() {
-  if (saving.value || !plan.value.lineas.length) return
-  saving.value = true
-  problem.value = notice.value = ''
-  request ??= requestId()
-  try {
-    const result = await equipoApi(PAGAR_APPLY, {
-      company: props.preview.company,
-      token: props.preview.token,
-      request_id: request,
-      lineas: plan.value.lineas,
-      period: props.preview.periodo?.inicio || null,
-    })
-    if (pagarStale(result)) {
-      request = null
-      emit('stale', result.preview || null)
-      // Set after the fresh preview resets the lines, so the notice stays.
-      notice.value =
-        result.message ||
-        window.__('Algo cambió desde la revisión. Revisa los pagos otra vez.')
-      step.value = 'editar'
-      return
-    }
-    request = null
-    receipt.value = pagarReceipt(result)
-    step.value = 'listo'
-    emit('applied', result)
-  } catch (error) {
-    const found = problemOf(error)
-    problem.value = outcomeUnknown(error)
-      ? window.__('No supimos si se pagó. Vuelve a intentar: no se duplica.')
-      : found.detail || found.title
-  } finally {
-    saving.value = false
+// «Pagar» answers at the tap: the sheet closes and the page pays, each person
+// reading «Pagando» until doco's receipt.
+function apply() {
+  const lineas = plan.value.lineas
+  if (!lineas.length) return
+  const key = JSON.stringify([props.preview.token, lineas])
+  const id = again?.key === key ? again.id : requestId()
+  again = null
+  const typed = { key, id, lines: lines.value.map((line) => ({ ...line })) }
+  emit('pay', {
+    company: props.preview.company,
+    token: props.preview.token,
+    request_id: id,
+    lineas,
+    period: props.preview.periodo?.inicio || null,
+    reopen: (said) => reopen(typed, said),
+  })
+  emit('update:open', false)
+}
+
+/** The page brings the sheet back: on the lines as reviewed with why (a refusal, a lost answer), or on the fresh preview with doco's notice (`fresh`, a stale review). */
+function reopen(
+  typed,
+  { problem: reason = '', notice: told = '', fresh = false },
+) {
+  reopening = {
+    problem: reason,
+    notice: told,
+    lines: fresh ? null : typed.lines,
   }
+  again = fresh ? null : typed
+  emit('update:open', true)
 }
 </script>

@@ -63111,3 +63111,27 @@ msgstr "Nota de llamada"
 #: crm/api/automatizaciones.py
 msgid "This document already moved to «{0}»."
 msgstr "Este documento ya pasó a «{0}»."
+#: frontend/src/pages/EquipoPrenomina.vue
+msgid "Pagando {0}…"
+msgstr "Pagando {0}…"
+
+#: frontend/src/pages/EquipoPrenomina.vue
+msgid "Por entregar"
+msgstr "Por entregar"
+
+#: frontend/src/pages/EquipoPrenomina.vue
+#: frontend/src/components/equipo/AguinaldoSheet.vue
+msgid "Por entregar {0}"
+msgstr "Por entregar {0}"
+
+#: frontend/src/pages/EquipoPrenomina.vue
+msgid "{0}: {1} por entregar"
+msgstr "{0}: {1} por entregar"
+
+#: frontend/src/pages/EquipoPrenomina.vue
+msgid "Revisar"
+msgstr "Revisar"
+
+#: frontend/src/components/equipo/AguinaldoCard.vue
+msgid "Dejando {0} listo para pagar…"
+msgstr "Dejando {0} listo para pagar…"

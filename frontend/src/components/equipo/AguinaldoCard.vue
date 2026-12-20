@@ -34,6 +34,15 @@
         __('Aguinaldo {0}', [card.year])
       }}</span>
       <span
+        v-if="dejando !== null"
+        role="status"
+        class="block text-sm text-ink-gray-6"
+        data-dejando
+        data-testid="aguinaldo-tarjeta-resumen"
+        >{{ __('Dejando {0} listo para pagar…', [money(dejando)]) }}</span
+      >
+      <span
+        v-else
         class="block text-sm text-ink-gray-6"
         data-testid="aguinaldo-tarjeta-resumen"
         >{{ summaryLine }}</span
@@ -64,6 +73,7 @@
     @applied="load"
     @stale="onStale"
     @sueldo="onSueldo"
+    @saving="(amount) => (dejando = amount)"
   />
 </template>
 <script setup>
@@ -96,6 +106,8 @@ const preview = ref(null)
 const open = ref(false)
 const opened = ref(false)
 watch(open, (value) => value && (opened.value = true))
+// What «Dejar listo para pagar» is leaving at the register while it saves.
+const dejando = ref(null)
 
 const canEdit = computed(() => Boolean(props.ajustes?.can_edit))
 const card = computed(() =>
@@ -160,5 +172,5 @@ async function load() {
   }
 }
 load()
-defineExpose({ load })
+defineExpose({ load, sheetOpen: open })
 </script>

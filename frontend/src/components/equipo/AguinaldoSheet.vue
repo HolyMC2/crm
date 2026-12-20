@@ -35,14 +35,6 @@
         {{ sueldoSaid }}
       </p>
       <p
-        v-if="receipt"
-        role="status"
-        class="rounded-6 bg-surface-green-1 p-3 text-sm text-ink-green-8"
-        data-testid="aguinaldo-recibo"
-      >
-        {{ receipt }}
-      </p>
-      <p
         v-if="problem"
         role="alert"
         class="rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-7"
@@ -235,7 +227,7 @@
         </button>
       </div>
       <Button
-        v-else-if="canApply && !receipt"
+        v-else-if="canApply"
         variant="solid"
         class="min-h-11 w-full"
         :label="__('Dejar listo para pagar')"
@@ -254,8 +246,8 @@
   </BottomSheet>
 </template>
 <script setup>
-import { computed, ref, watch } from 'vue'
-import { Button } from 'frappe-ui'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { Button, toast } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
 import { BTN } from '@/documentos/tools'
 import SueldoForm from '@/components/equipo/SueldoForm.vue'
@@ -267,8 +259,7 @@ import {
   aguinaldoStale,
   dayLabel,
   equipoApi,
-  outcomeUnknown,
-  problemOf,
+  pagarEnviar,
   requestId,
   sueldoShown,
 } from '@/composables/useEquipo'
@@ -281,7 +272,13 @@ const props = defineProps({
   /** doco.nomina ajustes_get's answer: «¿Cuánto gana?» and its defaults. */
   ajustes: { type: Object, default: null },
 })
-const emit = defineEmits(['update:open', 'applied', 'stale', 'sueldo'])
+const emit = defineEmits([
+  'update:open',
+  'applied',
+  'stale',
+  'sueldo',
+  'saving',
+])
 
 // «¿Cuánto gana?» on a row whose pay is missing: the person whose form is open.
 // Only for people still on the team; set_sueldo refuses anyone who left.
@@ -306,13 +303,16 @@ function onSueldoSaved(answer) {
 }
 
 const saving = ref(false)
-const receipt = ref('')
 const problem = ref('')
 // A stale review: doco wrote nothing and sent the fresh preview.
 const notice = ref('')
 // One request id per attempt at the same preview: a retry after a lost answer
 // replays it, and doco returns the first result instead of a second set.
 let request = null
+// What the next open shows: why the sheet came back.
+let reopening = null
+let gone = false
+onBeforeUnmount(() => (gone = true))
 watch(
   () => props.preview,
   () => {
@@ -323,7 +323,13 @@ watch(
 watch(
   () => props.open,
   (value) => {
-    if (value) receipt.value = notice.value = sueldoSaid.value = ''
+    if (value) {
+      const kept = reopening
+      reopening = null
+      notice.value = kept?.notice || ''
+      problem.value = kept?.problem || ''
+      sueldoSaid.value = ''
+    }
     sueldoDe.value = null
   },
 )
@@ -383,37 +389,61 @@ function pagos(fila) {
   return parts.join(' · ')
 }
 
+// «Dejar listo para pagar» answers at the tap: the sheet closes, the card reads
+// «Dejando … listo para pagar» and the receipt arrives as a notice.
 async function apply() {
   if (!props.canApply || saving.value) return
   saving.value = true
-  problem.value = notice.value = ''
   request ??= requestId()
-  try {
-    const result = await equipoApi(AGUINALDO_APPLY, {
-      company: props.preview.company,
-      year: props.preview.year,
-      token: props.preview.token,
-      request_id: request,
+  const args = {
+    company: props.preview.company,
+    year: props.preview.year,
+    token: props.preview.token,
+    request_id: request,
+  }
+  const asked = props.preview
+  const totales = asked?.totales || {}
+  emit(
+    'saving',
+    Number(totales.por_dejar_importe ?? totales.falta ?? totales.importe ?? 0),
+  )
+  emit('update:open', false)
+  const sent = await pagarEnviar(() => equipoApi(AGUINALDO_APPLY, args))
+  saving.value = false
+  emit('saving', null)
+  if (sent.status !== 'done')
+    return comeBack({
+      problem:
+        sent.status === 'unknown'
+          ? window.__(
+              'No supimos si se guardó. Vuelve a intentar: no se duplica.',
+            )
+          : sent.problem.detail || sent.problem.title,
     })
-    request = null
-    if (aguinaldoStale(result)) {
-      notice.value =
+  const result = sent.result
+  request = null
+  if (aguinaldoStale(result)) {
+    emit('stale', result.preview || null)
+    return comeBack({
+      notice:
         result.message ||
         window.__(
           'Algo cambió desde la revisión. Revisa el aguinaldo otra vez.',
-        )
-      emit('stale', result.preview || null)
-      return
-    }
-    receipt.value = aguinaldoReceipt(result, props.preview)
-    emit('applied', result)
-  } catch (error) {
-    const found = problemOf(error)
-    problem.value = outcomeUnknown(error)
-      ? window.__('No supimos si se guardó. Vuelve a intentar: no se duplica.')
-      : found.detail || found.title
-  } finally {
-    saving.value = false
+        ),
+    })
   }
+  toast.success(aguinaldoReceipt(result, asked), { duration: 8000 })
+  emit('applied', result)
+}
+
+/** The sheet comes back with why; once the page is gone, a notice says it. */
+function comeBack(said) {
+  if (gone)
+    return (said.problem ? toast.error : toast.warning)(
+      said.problem || said.notice,
+      { duration: 8000 },
+    )
+  reopening = said
+  emit('update:open', true)
 }
 </script>
