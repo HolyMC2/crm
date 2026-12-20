@@ -56,7 +56,6 @@
               : `Crear ${picked.length} etiquetas`
           "
           :disabled="!picked.length"
-          :loading="busy"
           data-etiquetas-crear-sugeridas
           @click="create(starter.filter((t) => picked.includes(t.label)))"
         />
@@ -123,7 +122,6 @@
           class="min-h-11"
           label="Agregar"
           :disabled="!form.label.trim()"
-          :loading="busy"
           data-etiqueta-agregar
           @click="create([newTag()])"
         />
@@ -137,10 +135,14 @@
 
 <script setup>
 import { computed, inject, reactive, ref, watch } from 'vue'
-import { Button } from 'frappe-ui'
+import { Button, toast } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
 import { errorText } from '@/components/bancos/bancos'
-import { PAGE_WRITES, porExplicarApi } from '@/components/dinero/porExplicar'
+import {
+  booksSaidNo,
+  PAGE_WRITES,
+  porExplicarApi,
+} from '@/components/dinero/porExplicar'
 
 const GROUP_WORDS = Object.freeze({
   Business: 'Del negocio',
@@ -157,9 +159,9 @@ const queue = inject(PAGE_WRITES)
 
 const starter = ref([])
 const picked = ref([])
-const busy = ref(false)
 const problem = ref('')
 const form = reactive({ label: '', grupo: 'Business', words: '' })
+const EMPTY = Object.freeze({ label: '', grupo: 'Business', words: '' })
 
 const groups = computed(() =>
   Object.entries(GROUP_WORDS)
@@ -176,7 +178,7 @@ watch(
   async (open) => {
     if (!open) return
     problem.value = ''
-    Object.assign(form, { label: '', grupo: 'Business', words: '' })
+    Object.assign(form, EMPTY)
     try {
       starter.value = await porExplicarApi('etiquetas_sugeridas', {
         company: props.data?.company,
@@ -207,31 +209,83 @@ function newTag() {
   }
 }
 
-// The answer is the page, painted as read when this write started: no read after it.
+const byLabel = (a, b) =>
+  a.label.localeCompare(b.label, undefined, { sensitivity: 'base' })
+// tags tapped whose answer has not come: a catalog answered meanwhile keeps them
+const saving = new Set()
+
+// The tags show in their kind at the tap and the form is ready for the next;
+// the books follow. A refusal takes them off again, with the reason.
 function create(tags) {
-  if (busy.value || !tags.length || !tags[0].label) return
-  busy.value = true
+  if (!tags.length || !tags[0].label) return
   problem.value = ''
+  const had = new Set((props.data?.etiquetas || []).map((t) => t.label))
+  const added = tags
+    .filter((t) => !had.has(t.label))
+    .map((t) => ({ label: t.label, grupo: t.grupo }))
+  const made = new Set(tags.map((t) => t.label))
+  const before = {
+    starter: starter.value,
+    picked: picked.value,
+    form: { ...form },
+  }
+  const set = queue.part()
+  set({
+    etiquetas: [...(props.data?.etiquetas || []), ...added].sort(byLabel),
+  })
+  starter.value = starter.value.filter((t) => !made.has(t.label))
+  picked.value = picked.value.filter((t) => !made.has(t))
+  Object.assign(form, EMPTY)
+  for (const t of added) saving.add(t.label)
   return queue.run(
-    async ({ company, paint }) => {
+    async ({ company, reread }) => {
       try {
-        paint(
-          await porExplicarApi('etiquetas_crear', {
-            company,
-            etiquetas_nuevas: tags,
-          }),
-        )
-        const made = new Set(tags.map((t) => t.label))
-        starter.value = starter.value.filter((t) => !made.has(t.label))
-        picked.value = picked.value.filter((t) => !made.has(t))
-        Object.assign(form, { label: '', grupo: 'Business', words: '' })
+        const out = await porExplicarApi('etiquetas_crear', {
+          company,
+          etiquetas_nuevas: tags,
+          pagina: 0,
+        })
+        for (const t of added) saving.delete(t.label)
+        if (Array.isArray(out?.etiquetas)) {
+          const listed = new Set(out.etiquetas.map((t) => t.label))
+          const waiting = (props.data?.etiquetas || []).filter(
+            (t) => saving.has(t.label) && !listed.has(t.label),
+          )
+          set({ etiquetas: [...out.etiquetas, ...waiting].sort(byLabel) })
+        }
       } catch (e) {
-        problem.value = errorText(e)
-      } finally {
-        busy.value = false
+        for (const t of added) saving.delete(t.label)
+        // no answer: a read of the page says whether the books kept them
+        if (!booksSaidNo(e) && (await reread([])) !== null && kept(added))
+          return
+        const off = new Set(added.map((t) => t.label))
+        set({
+          etiquetas: (props.data?.etiquetas || []).filter(
+            (t) => !off.has(t.label),
+          ),
+        })
+        refused(before, errorText(e), set({}))
       }
     },
     { settle: false },
   )
+}
+
+function kept(added) {
+  const now = new Set((props.data?.etiquetas || []).map((t) => t.label))
+  return added.every((t) => now.has(t.label))
+}
+
+function refused(before, reason, here) {
+  if (!here || !props.open) return toast.error(`Etiquetas: ${reason}`)
+  problem.value = reason
+  // what was tapped comes back as it was, unless the worker is typing another
+  if (!form.label.trim()) Object.assign(form, before.form)
+  const back = new Set(starter.value.map((t) => t.label))
+  starter.value = [
+    ...starter.value,
+    ...before.starter.filter((t) => !back.has(t.label)),
+  ]
+  picked.value = [...new Set([...picked.value, ...before.picked])]
 }
 </script>

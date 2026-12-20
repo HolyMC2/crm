@@ -156,7 +156,7 @@
                 role="switch"
                 class="press flex min-h-12 w-full items-center gap-3 py-1 text-left"
                 :aria-checked="Boolean(s.solo)"
-                :disabled="busy === s.name || (!s.solo && !s.cuenta)"
+                :disabled="!s.solo && !s.cuenta"
                 :data-tickets-tienda="s.tienda"
                 @click="store(s)"
               >
@@ -183,6 +183,15 @@
                   />
                 </span>
               </button>
+              <p
+                v-if="storeProblems[s.name]"
+                :ref="(el) => (problemEls[s.name] = el)"
+                role="alert"
+                class="pb-2 text-sm text-ink-red-7"
+                :data-tickets-tienda-problema="s.tienda"
+              >
+                {{ storeProblems[s.name] }}
+              </p>
             </li>
           </ul>
         </section>
@@ -354,11 +363,13 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, inject, nextTick, reactive, ref, watch } from 'vue'
 import { Button } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
 import { errorText } from '@/components/bancos/bancos'
+import { booksSaidNo, PAGE_WRITES } from '@/components/dinero/porExplicar'
 import { ticketsApi } from '@/components/dinero/tickets'
+import { scrollWithin } from '@/utils/scrollWithin'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -373,6 +384,13 @@ const setup = ref(null)
 const problem = ref('')
 const busy = ref('')
 const queued = ref('')
+// Por explicar's one write queue: a store's switch waits its turn there
+const queue = inject(PAGE_WRITES)
+// a store's switch the books refused: store → the reason, under it
+const storeProblems = reactive({})
+const problemEls = {}
+// store switches still on their way: a settings answer paints only after the last
+let flipping = 0
 const cash = computed(() => props.data?.efectivo || [])
 
 // the business's invoicing data (doco books/facturar_tickets.receptor), as on the constancia
@@ -478,23 +496,49 @@ async function mailbox(b) {
   }
 }
 
-async function store(s) {
-  if (busy.value) return
-  busy.value = s.name
-  problem.value = ''
-  try {
-    await ticketsApi('regla', {
-      company: props.data.company,
-      tienda: s.tienda,
-      solo: s.solo ? 0 : 1,
-    })
-    setup.value = await ticketsApi('ajustes', { company: props.data.company })
-    emit('changed')
-  } catch (e) {
-    problem.value = errorText(e)
-  } finally {
-    busy.value = ''
+// The switch flips at the tap; one call writes the store's rule and answers the
+// sheet, and the page reads once after the run. A refusal flips it back, with
+// the reason under the store.
+function store(s) {
+  if (!s.solo && !s.cuenta) return
+  const name = s.name
+  const solo = s.solo ? 0 : 1
+  s.solo = solo
+  delete storeProblems[name]
+  flipping++
+  const flipBack = (reason) => {
+    const now = setup.value?.tiendas?.find((t) => t.name === name)
+    if (now && now.solo === solo) now.solo = solo ? 0 : 1
+    storeProblems[name] = reason
+    // the reason sits under the store, which may be at the sheet's edge
+    nextTick(() =>
+      scrollWithin(problemEls[name], { block: 'nearest', behavior: 'auto' }),
+    )
   }
+  return queue.run(async ({ company }) => {
+    try {
+      const out = await ticketsApi('regla', {
+        company,
+        tienda: s.tienda,
+        solo,
+        pagina: 0,
+        con_ajustes: 1,
+      })
+      if (flipping === 1 && out?.ajustes?.company === props.data?.company)
+        setup.value = out.ajustes
+    } catch (e) {
+      // no answer: the settings, read again, say what the books kept
+      const now = booksSaidNo(e)
+        ? null
+        : await ticketsApi('ajustes', { company }).catch(() => null)
+      const kept = now?.tiendas?.find((t) => t.name === name)
+      if (!kept || kept.solo !== solo) flipBack(errorText(e))
+      if (kept && flipping === 1 && now.company === props.data?.company)
+        setup.value = now
+    } finally {
+      flipping--
+    }
+  })
 }
 
 async function save(change) {

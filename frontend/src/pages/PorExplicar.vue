@@ -520,6 +520,7 @@ import {
   accountNames,
   accountState,
   accountsFor,
+  booksSaidNo,
   countText,
   effectLines,
   groupKey,
@@ -566,6 +567,12 @@ let quietUntil = 0
 const open = reactive(new Set())
 // what each tap did, kept where the worker tapped (groups) or in its list
 const hechos = reactive([])
+// a group an undo put back while the page on screen lacks it: id → {group, at, until}
+// (until: the write generation from which a read has it again)
+const back = reactive(new Map())
+// an undo whose answer and re-read were both lost: id → {entry, names, reason, after};
+// the first read from after its write says whether the books undid it
+const unsure = new Map()
 const problems = reactive({})
 const lists = reactive(Object.fromEntries(LISTS.map((k) => [k, emptyList()])))
 // The cash receipt: what the books last answered, the saves still on their way
@@ -684,21 +691,31 @@ const sheetAction = computed(() => {
   return n === 1 ? 'Explicar 1 movimiento' : `Explicar ${n} movimientos`
 })
 
-// The groups as shown: each tap's result sits where its group was.
+// The groups as shown: each tap's result sits where its group was, and a group
+// an undo brought back sits where its result was.
 const items = computed(() => {
   // a card charge its purchase ticket explains comes with the ticket store's answer
   const bought = data.value?.tickets?.por_movimiento || {}
-  const list = (data.value?.groups || [])
-    .filter((g) => !writes.isHidden(g.id, painted.value))
-    .map((g) => {
-      const fromTicket = ticketGuess(g, bought, data.value?.choices)
-      return { key: g.id, group: fromTicket ? { ...g, guess: fromTicket } : g }
-    })
-  for (const h of [...hechos].sort((a, b) => a.at - b.at))
-    list.splice(Math.min(h.at, list.length), 0, {
-      key: h.key,
-      hecho: withAccount(h),
-    })
+  const groupItem = (g) => {
+    const fromTicket = ticketGuess(g, bought, data.value?.choices)
+    return { key: g.id, group: fromTicket ? { ...g, guess: fromTicket } : g }
+  }
+  const shown = (data.value?.groups || []).filter(
+    (g) => !writes.isHidden(g.id, painted.value),
+  )
+  const listed = new Set(shown.map((g) => g.id))
+  const list = shown.map(groupItem)
+  const placed = [
+    ...hechos.map((h) => ({
+      at: h.at,
+      item: { key: h.key, hecho: withAccount(h) },
+    })),
+    ...[...back.values()]
+      .filter((b) => !listed.has(b.group.id) && painted.value < b.until)
+      .map((b) => ({ at: b.at, item: groupItem(b.group) })),
+  ]
+  for (const p of placed.sort((a, b) => a.at - b.at))
+    list.splice(Math.min(p.at, list.length), 0, p.item)
   return list
 })
 
@@ -792,18 +809,14 @@ async function refreshCards(company = data.value?.company) {
 }
 
 // A page on screen, read when `from` writes had ended: a group a tap took off
-// stays off until a read newer than its write, an undone result leaves with the
-// read that brings its group back, and an open «¿Qué fue?» follows its group.
-const undone = new Map()
+// stays off until a read newer than its write, a group an undo put back stays
+// until a read that has it, and an open «¿Qué fue?» follows its group.
 function paint(page, from = writes.readFrom()) {
   data.value = page
   painted.value = from
   writes.release(from)
-  for (const [entry, at] of undone)
-    if (at <= from) {
-      dropHecho(entry)
-      undone.delete(entry)
-    }
+  for (const [id, b] of back) if (b.until <= from) back.delete(id)
+  settleUnsure(page, from)
   followSheet()
 }
 
@@ -897,6 +910,15 @@ function run(task, options) {
     }
   }, options)
 }
+// A sheet's own part of the page (the reminder, the tags) set at its tap and by
+// its answer: never on a company chosen since the tap.
+function part() {
+  const at = epoch
+  return (fields) => {
+    if (at === epoch && data.value) Object.assign(data.value, fields)
+    return at === epoch && !unmounted
+  }
+}
 provide(PAGE_WRITES, {
   run,
   writes,
@@ -904,6 +926,7 @@ provide(PAGE_WRITES, {
   shown: (key) => !writes.isHidden(key, painted.value),
   cash: { saving: cashSaving, done: cashDone, failed: cashFailed },
   sheetOpen,
+  part,
 })
 
 // After a run of taps: one read of the page and the balances. A write that
@@ -969,7 +992,6 @@ function addHecho(g, at, okNames, journals, note = '', extra = {}) {
     key: `hecho-${++seq}`,
     at,
     ...hechoFields(g, okNames, journals, note),
-    busy: false,
     problem: '',
     pending: false,
     ...extra,
@@ -1022,6 +1044,7 @@ function explain(g, kind, account, from = null, tags = [], nota = '') {
   // the result takes the group's place now; a problem brings the group back
   const entry = addHecho(answered, at, new Set(sent), [], '', {
     pending: true,
+    group: g,
   })
   writes.hide(g.id)
   if (from) from.open = false
@@ -1053,7 +1076,7 @@ function explain(g, kind, account, from = null, tags = [], nota = '') {
               ? `${countText(gone.length)} ya estaba${gone.length === 1 ? '' : 'n'} explicado${gone.length === 1 ? '' : 's'}.`
               : '',
           ),
-          { pending: false },
+          { pending: false, booked: sent.filter((n) => ok.has(n)) },
         )
       else if (gone.length)
         Object.assign(
@@ -1101,30 +1124,81 @@ function explain(g, kind, account, from = null, tags = [], nota = '') {
   })
 }
 
+// «Deshacer» puts the group back in its result's place at once; the group takes
+// no new answer until the books have undone it. A refusal brings the result
+// back with the reason and takes the group off again.
 function undo(h) {
-  if (h.busy) return
   const entry = hechos.find((x) => x.key === h.key)
-  if (!entry || entry.busy || entry.pending) return
-  entry.busy = true
+  if (!entry || entry.pending || !entry.canUndo) return
+  const g = entry.group
+  const mine = epoch
+  dropHecho(entry)
   entry.problem = ''
-  // the group comes back with the read after it: no wait for more taps
+  if (g) {
+    delete problems[g.id]
+    writes.show(g.id)
+    writes.pending.add(g.id)
+    back.set(g.id, { group: g, at: entry.at, until: Infinity })
+  }
+  const kept = () => {
+    const put = g && back.get(g.id)
+    if (put) put.until = writes.readFrom() + 1
+  }
+  const refuse = (reason) => {
+    if (mine !== epoch) return
+    if (g) {
+      back.delete(g.id)
+      writes.hide(g.id)
+      writes.leaves(g.id)
+    }
+    entry.problem = reason
+    hechos.push(entry)
+  }
   return run(
-    async ({ company }) => {
+    async ({ company, reread }) => {
+      let held = false
       try {
         await porExplicarApi('deshacer', {
           company,
           polizas: entry.journals,
           pagina: 0,
         })
-        // it leaves with the read that brings its group back
-        undone.set(entry, writes.readFrom() + 1)
+        kept()
       } catch (e) {
-        entry.problem = errorText(e)
-        entry.busy = false
+        if (booksSaidNo(e)) return refuse(errorText(e))
+        // no answer: a read says whether the books undid it
+        const left = await reread(entry.booked || [])
+        if (left === null) {
+          if (mine !== epoch || !g) return refuse(errorText(e))
+          held = true
+          unsure.set(g.id, {
+            entry,
+            names: entry.booked || [],
+            reason: errorText(e),
+            after: writes.readFrom() + 1,
+          })
+        } else if (left.length) kept()
+        else refuse(errorText(e))
+      } finally {
+        if (g && !held && mine === epoch) writes.pending.delete(g.id)
       }
     },
     { settleMs: 0 },
   )
+}
+
+// A read from after an undo whose answer was lost: its movements waiting again
+// mean the books undid it; else its result comes back with the reason.
+function settleUnsure(page, from) {
+  for (const [id, u] of unsure) {
+    if (from < u.after) continue
+    unsure.delete(id)
+    writes.pending.delete(id)
+    back.delete(id)
+    if (stillWaiting(page, u.names).length) continue
+    u.entry.problem = u.reason
+    hechos.push(u.entry)
+  }
 }
 
 // «Gasté en efectivo» and «Contar caja» answer at the tap with what the worker
@@ -1316,41 +1390,85 @@ function linkOrPay(rows, key) {
   })
 }
 
+// «Deshacer» of a list's links or payments: the rows say «Deshaciendo…» at the
+// tap and the list's line keeps what the books hold until they answer, since
+// cancelling a payment may ask the PAC; undone, the rows wait again in the list.
+// A refusal puts the rows and the undo back with the reason.
 function undoList(key) {
   const list = lists[key]
-  if (list.busy) return
-  list.busy = true
-  list.problem = ''
-  // the rows come back with the read after it: no wait for more taps
+  if (list.busy || !list.canUndo) return
+  const before = {
+    done: list.done,
+    pairs: list.pairs,
+    canUndo: list.canUndo,
+    text: list.text,
+  }
+  const pares = list.pairs
+  const asked = new Set(pares.map((p) => p.movimiento))
+  const mine = epoch
+  Object.assign(list, {
+    busy: true,
+    problem: '',
+    done: list.done.map((d) =>
+      asked.has(d.row.name)
+        ? { row: d.row, note: 'Deshaciendo…', pending: true }
+        : d,
+    ),
+  })
+  const restore = (reason) =>
+    Object.assign(list, { ...before, problem: reason })
   return run(
-    async ({ company }) => {
+    async ({ company, reread }) => {
       try {
-        await porExplicarApi('deshacer_ligados', {
+        const out = await porExplicarApi('deshacer_ligados', {
           company,
-          pares: list.pairs,
+          pares,
           cancelar: list.cancel ? 1 : 0,
           pagina: 0,
         })
-        const back = new Set(list.pairs.map((p) => p.movimiento))
-        Object.assign(list, emptyList(), {
-          done: list.done.filter((d) => !back.has(d.row.name)),
-          text: 'Deshecho: esos movimientos vuelven a estar por explicar.',
-        })
+        if (mine !== epoch) return
+        undoneRows(key, before, new Set(out?.undone || asked))
       } catch (e) {
-        list.problem = errorText(e)
+        if (mine !== epoch) return
+        if (booksSaidNo(e)) return restore(errorText(e))
+        // no answer: a read says which rows the books undid
+        const left = await reread([...asked])
+        if (mine !== epoch) return
+        if (!left?.length) return restore(errorText(e))
+        undoneRows(key, before, new Set(left))
+        if (left.length < asked.size) list.problem = errorText(e)
       } finally {
-        list.busy = false
+        if (mine === epoch) list.busy = false
       }
     },
     { settleMs: 0 },
   )
 }
 
+// The rows the books undid wait in the list again; the rest keep what they did.
+function undoneRows(key, before, undone) {
+  const list = lists[key]
+  const waiting = data.value?.[key] || []
+  const listed = new Set(waiting.map((r) => r.name))
+  const returned = before.done
+    .filter((d) => undone.has(d.row.name) && !listed.has(d.row.name))
+    .map((d) => d.row)
+  if (data.value && returned.length) data.value[key] = [...waiting, ...returned]
+  const pairs = before.pairs.filter((p) => !undone.has(p.movimiento))
+  Object.assign(list, {
+    done: before.done.filter((d) => !undone.has(d.row.name)),
+    pairs,
+    canUndo: pairs.length > 0,
+    text: 'Deshecho: esos movimientos vuelven a estar por explicar.',
+  })
+}
+
 // Another company: nothing of the one before stays on screen or waits to paint.
 function reset() {
   epoch++
   writes.reset()
-  undone.clear()
+  back.clear()
+  unsure.clear()
   open.clear()
   hechos.splice(0)
   for (const k of Object.keys(problems)) delete problems[k]

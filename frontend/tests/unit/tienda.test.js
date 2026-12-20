@@ -1987,6 +1987,77 @@ describe('tickets', () => {
       expect(sheet.textContent).toContain('Pide «quiero ticket digital».')
     })
 
+    it('a store’s switch flips at the tap with one call; a refusal flips it back with the reason under the store', async () => {
+      const setup = (solo) => ({
+        company: 'Mi Empresa',
+        can_edit: true,
+        buzones: [],
+        caja: 'Caja Fuerte - E',
+        solo_conocidas: 0,
+        avisar: 0,
+        proponer: 0,
+        tiendas: [
+          {
+            name: 'R-1',
+            tienda: 'OXXO',
+            cuenta: 'Café y comida - E',
+            caja: 'Caja Fuerte - E',
+            solo,
+          },
+        ],
+        como_activar: [],
+      })
+      let rule
+      state.call.mockImplementation(async (method) => {
+        if (method.endsWith('por_explicar.estado'))
+          return estado({ buzones: 0 })
+        if (method.endsWith('tickets.ajustes')) return setup(0)
+        if (method.endsWith('tickets.regla'))
+          return new Promise((resolve, reject) => (rule = { resolve, reject }))
+        throw new Error(method)
+      })
+      await mount()
+      button('Leer tickets de mi correo').click()
+      await flush()
+      const store = () => host.querySelector('[data-tickets-tienda="OXXO"]')
+      const calls = (name) =>
+        state.call.mock.calls.filter(([m]) => m.endsWith(name))
+      const settingsReads = calls('tickets.ajustes').length
+      store().click()
+      await nextTick()
+      expect(store().getAttribute('aria-checked')).toBe('true')
+      expect(store().disabled).toBe(false)
+      await flush()
+      expect(calls('tickets.regla')[0][1]).toEqual({
+        company: 'Mi Empresa',
+        tienda: 'OXXO',
+        solo: 1,
+        pagina: 0,
+        con_ajustes: 1,
+      })
+      rule.resolve({ tienda: {}, ajustes: setup(1) })
+      await flush()
+      // the rule answers the sheet: no second read of the settings
+      expect(calls('tickets.ajustes')).toHaveLength(settingsReads)
+      expect(store().getAttribute('aria-checked')).toBe('true')
+      // turned off again, and the books refuse
+      store().click()
+      await nextTick()
+      expect(store().getAttribute('aria-checked')).toBe('false')
+      await flush()
+      rule.reject(
+        Object.assign(new Error('x'), {
+          exc_type: 'ValidationError',
+          messages: ['Esa tienda ya no está en tus libros.'],
+        }),
+      )
+      await flush()
+      expect(store().getAttribute('aria-checked')).toBe('true')
+      expect(
+        host.querySelector('[data-tickets-tienda-problema="OXXO"]').textContent,
+      ).toContain('Esa tienda ya no está en tus libros.')
+    })
+
     it('keeps the invoicing data the owner confirms in the tickets settings', async () => {
       const setup = (factura) => ({
         company: 'Mi Empresa',

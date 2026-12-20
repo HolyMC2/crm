@@ -93,11 +93,17 @@
           </button>
         </div>
       </div>
-      <p v-if="form.problem" role="alert" class="text-sm text-ink-red-7">
-        {{ form.problem }}
-      </p>
     </div>
     <template #actions>
+      <!-- in the foot, so a sheet that comes back refused shows why at once -->
+      <p
+        v-if="form.problem"
+        role="alert"
+        class="text-sm text-ink-red-7"
+        data-recordatorio-problema
+      >
+        {{ form.problem }}
+      </p>
       <div class="flex gap-2">
         <Button
           class="min-h-11 flex-1"
@@ -108,7 +114,6 @@
           class="min-h-11 flex-1"
           variant="solid"
           label="Guardar"
-          :loading="form.busy"
           data-recordatorio-guardar
           @click="save()"
         />
@@ -118,13 +123,14 @@
 </template>
 
 <script setup>
-import { inject, reactive, watch } from 'vue'
-import { Button } from 'frappe-ui'
+import { inject, onBeforeUnmount, reactive, toRaw, watch } from 'vue'
+import { Button, toast } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
 import { errorText } from '@/components/bancos/bancos'
 import {
   COUNT_EVERY,
   REMIND_HOURS,
+  booksSaidNo,
   everyText,
   hourText,
   PAGE_WRITES,
@@ -142,50 +148,89 @@ const form = reactive({
   on: true,
   hour: 20,
   every: 7,
-  busy: false,
   problem: '',
 })
+
+// a refused save opens the sheet again on what was typed, with the reason
+let reopening = false
+let gone = false
+onBeforeUnmount(() => (gone = true))
+
+// what the page holds now, in the form's terms
+function stored() {
+  const r = props.data?.recordatorio || {}
+  return {
+    on: Boolean(r.remind ?? 1),
+    hour: Number(r.hour ?? 20),
+    every: Number(r.every ?? 7),
+  }
+}
 
 watch(
   () => props.open,
   (open) => {
     if (!open) return
-    const r = props.data?.recordatorio || {}
-    Object.assign(form, {
-      on: Boolean(r.remind ?? 1),
-      hour: Number(r.hour ?? 20),
-      every: Number(r.every ?? 7),
-      busy: false,
-      problem: '',
-    })
+    if (reopening) {
+      reopening = false
+      return
+    }
+    Object.assign(form, stored(), { problem: '' })
   },
   { immediate: true },
 )
 
-// The answer is the page, painted as read when this write started: no read after it.
+// The bell shows the choice and the sheet closes at the tap; the books follow.
+// Nothing changed: it closes and saves nothing.
 function save() {
-  if (form.busy) return
-  form.busy = true
-  form.problem = ''
+  const typed = { on: form.on, hour: form.hour, every: form.every }
+  const was = stored()
+  emit('update:open', false)
+  if (Object.keys(typed).every((k) => typed[k] === was[k])) return
+  const before = props.data?.recordatorio
+  const shown = {
+    remind: typed.on ? 1 : 0,
+    hour: typed.hour,
+    every: typed.every,
+  }
+  const set = queue.part()
+  set({ recordatorio: shown })
   return queue.run(
-    async ({ company, paint }) => {
+    async ({ company, reread }) => {
       try {
-        paint(
-          await porExplicarApi('recordatorio_guardar', {
-            company,
-            activo: form.on ? 1 : 0,
-            hora: form.hour,
-            contar_cada: form.every,
-          }),
-        )
-        emit('update:open', false)
+        const out = await porExplicarApi('recordatorio_guardar', {
+          company,
+          activo: shown.remind,
+          hora: shown.hour,
+          contar_cada: shown.every,
+          pagina: 0,
+        })
+        if (mine(shown) && out?.recordatorio)
+          set({ recordatorio: out.recordatorio })
       } catch (e) {
-        form.problem = errorText(e)
-      } finally {
-        form.busy = false
+        // no answer: a read of the page says whether the books kept it
+        if (!booksSaidNo(e) && (await reread([])) !== null && same(shown))
+          return
+        if (mine(shown)) set({ recordatorio: before })
+        refused(typed, errorText(e), set({}))
       }
     },
     { settle: false },
   )
+}
+
+// the bell still shows this save's choice (no later save replaced it)
+const mine = (shown) => toRaw(props.data?.recordatorio) === shown
+
+function same(shown) {
+  const r = props.data?.recordatorio || {}
+  return ['remind', 'hour', 'every'].every((k) => Number(r[k]) === shown[k])
+}
+
+function refused(typed, problem, here) {
+  if (!here || gone || queue.sheetOpen())
+    return toast.error(`Recordatorio: ${problem}`)
+  Object.assign(form, typed, { problem })
+  reopening = !props.open
+  emit('update:open', true)
 }
 </script>

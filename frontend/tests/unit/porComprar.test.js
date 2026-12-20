@@ -2719,6 +2719,133 @@ describe('porExplicar', () => {
       expect(host.querySelector('[data-por-explicar-hecho]')).toBeNull()
     })
 
+    describe('a group’s undo answers at the tap', () => {
+      const booked = {
+        results: [
+          { name: 'BT1', ok: true, journal: 'JV-1', twin: null },
+          { name: 'BT2', ok: true, journal: 'JV-2', twin: null },
+        ],
+        explained: 2,
+      }
+      // ANTHROPIC booked and its page read again: only PETROPLAZAS waits
+      const bookAnthropic = async (undo) => {
+        let page = estado([ANTHROPIC, PETRO])
+        state2.call.mockImplementation(async (method, args) => {
+          if (method.endsWith('.estado')) return page
+          if (method.endsWith('.explicar')) {
+            if (JSON.parse(args.movimientos).includes('BT7'))
+              return undo.again()
+            page = estado([PETRO])
+            return booked
+          }
+          if (method.endsWith('.deshacer'))
+            return undo.answer(() => (page = estado([ANTHROPIC, PETRO])))
+          if (method.endsWith('.cuentas')) return { cards: [] }
+          throw new Error(method)
+        })
+        await mount()
+        button('Sí, es eso').click()
+        await settle()
+        expect(
+          host.querySelector('[data-por-explicar-grupo="ANTHROPIC"]'),
+        ).toBeNull()
+        return () => page
+      }
+      const group = () =>
+        host.querySelector('[data-por-explicar-grupo="ANTHROPIC"]')
+
+      it('brings the group back in its place at once, and the group takes no answer until the books answer', async () => {
+        vi.useFakeTimers()
+        let answered
+        await bookAnthropic({
+          answer: (undone) =>
+            new Promise((resolve) => {
+              answered = () => {
+                undone()
+                resolve({ undone: ['JV-1', 'JV-2'] })
+              }
+            }),
+        })
+        const reads = () =>
+          state2.call.mock.calls.filter(([m]) => m.endsWith('.estado')).length
+        const before = reads()
+        button('Deshacer').click()
+        await nextTick()
+        // the group is where its result was, in the same frame
+        expect(host.querySelector('[data-por-explicar-hecho]')).toBeNull()
+        expect(
+          host.querySelector('[data-por-explicar-grupos] li').contains(group()),
+        ).toBe(true)
+        // until the books answer, «Sí, es eso» books nothing
+        group().querySelector('[data-por-explicar-si]').click()
+        await flush()
+        expect(
+          state2.call.mock.calls.filter(([m]) => m.endsWith('.explicar')),
+        ).toHaveLength(1)
+        answered()
+        await settle()
+        // one read of the page after the undo, and the group stays
+        expect(reads()).toBe(before + 1)
+        expect(group()).not.toBeNull()
+        expect(host.querySelector('[data-por-explicar-hecho]')).toBeNull()
+      })
+
+      it('a refused undo brings the result back with the reason and takes the group off again', async () => {
+        vi.useFakeTimers()
+        let refuse
+        await bookAnthropic({
+          answer: () => new Promise((resolve, reject) => (refuse = reject)),
+        })
+        button('Deshacer').click()
+        await nextTick()
+        expect(group()).not.toBeNull()
+        refuse(refusal('Aquí solo se deshace lo que se explicó en Bancos.'))
+        await flush()
+        expect(group()).toBeNull()
+        const hecho = host.querySelector('[data-por-explicar-hecho]')
+        expect(hecho.textContent).toContain(
+          'ANTHROPIC: 2 movimientos explicados',
+        )
+        expect(hecho.textContent).toContain(
+          'Aquí solo se deshace lo que se explicó en Bancos.',
+        )
+        expect(
+          hecho.querySelector('[data-por-explicar-deshacer]'),
+        ).not.toBeNull()
+        await settle()
+        expect(group()).toBeNull()
+      })
+
+      it('an undo whose answer was lost is decided by a read: undone, the group stays; kept, the result comes back', async () => {
+        vi.useFakeTimers()
+        let undid = true
+        await bookAnthropic({
+          answer: (undone) => {
+            if (undid) undone()
+            return Promise.reject(lost())
+          },
+        })
+        button('Deshacer').click()
+        await flush()
+        await settle()
+        expect(group()).not.toBeNull()
+        expect(host.querySelector('[data-por-explicar-hecho]')).toBeNull()
+        expect(group().textContent).not.toContain('conexión')
+        // booked again, and this time the books kept it
+        undid = false
+        state2.call.mockClear()
+        button('Sí, es eso').click()
+        await settle()
+        button('Deshacer').click()
+        await flush()
+        await settle()
+        expect(group()).toBeNull()
+        expect(
+          host.querySelector('[data-por-explicar-hecho]').textContent,
+        ).toContain('ANTHROPIC: 2 movimientos explicados')
+      })
+    })
+
     it('asks what it was, then which account, and books it', async () => {
       vi.useFakeTimers()
       let page = estado([PETRO])
@@ -3310,10 +3437,9 @@ describe('porExplicar', () => {
       expect(host.querySelector('[data-por-explicar-recibo]')).toBeNull()
     })
 
-    it('one queue for the page: a sheet’s write waits its turn, and its page never brings back a group a later tap took', async () => {
+    it('one queue for the page: a sheet’s write waits its turn, and its answer never brings back a group a later tap took', async () => {
       let explained
       let reminded
-      const pages = []
       state2.call.mockImplementation(async (method, args) => {
         if (method.endsWith('.estado')) return estado([ANTHROPIC, PETRO])
         if (method.endsWith('.explicar')) {
@@ -3333,6 +3459,8 @@ describe('porExplicar', () => {
       button('Sí, es eso').click()
       await flush()
       host.querySelector('[data-por-explicar-recordatorio]').click()
+      await flush()
+      host.querySelector('[data-recordatorio-hora="21"]').click()
       await flush()
       host.querySelector('[data-recordatorio-guardar]').click()
       await flush()
@@ -3358,9 +3486,8 @@ describe('porExplicar', () => {
       await flush()
       host.querySelector('[data-por-explicar-guardar]').click()
       await flush()
-      // the reminder's page was read before PETROPLAZAS' write: it still lists it
-      pages.push(estado([PETRO]))
-      reminded({ ...pages[0], recordatorio: { remind: 1, hour: 21, every: 7 } })
+      // the reminder answers its own part, never a page from before PETROPLAZAS' write
+      reminded({ recordatorio: { remind: 1, hour: 21, every: 7 } })
       await flush()
       expect(
         host.querySelector('[data-por-explicar-grupo="ANTHROPIC"]'),
@@ -3438,19 +3565,20 @@ describe('porExplicar', () => {
 
     it('saves the reminder from the bell', async () => {
       vi.useFakeTimers()
+      let answer
       state2.call.mockImplementation(async (method) => {
         if (method.endsWith('.estado')) return estado([])
         if (method.endsWith('.recordatorio_guardar'))
-          return {
-            ...estado([]),
-            recordatorio: { remind: 1, hour: 21, every: 14 },
-          }
+          return new Promise((resolve) => (answer = resolve))
         throw new Error(method)
       })
       await mount()
+      const bell = () =>
+        host.querySelector('[data-por-explicar-recordatorio] span').className
+      expect(bell()).toContain('lucide-alarm-clock ')
       host.querySelector('[data-por-explicar-recordatorio]').click()
       await flush()
-      host.querySelector('[data-recordatorio-hora="21"]').click()
+      host.querySelector('[data-recordatorio-activo]').click()
       host.querySelector('[data-recordatorio-cada="14"]').click()
       await flush()
       const reads = () =>
@@ -3458,13 +3586,75 @@ describe('porExplicar', () => {
       const before = reads()
       host.querySelector('[data-recordatorio-guardar]').click()
       await flush()
+      // the sheet closes and the bell shows the choice at the tap
+      expect(host.querySelector('[data-recordatorio]')).toBeNull()
+      expect(bell()).toContain('lucide-alarm-clock-off')
       const [, args] = state2.call.mock.calls.find(([m]) =>
         m.endsWith('.recordatorio_guardar'),
       )
-      expect(args).toMatchObject({ activo: 1, hora: 21, contar_cada: 14 })
-      // its answer is the page: no read of the page after it
+      expect(args).toMatchObject({
+        activo: 0,
+        hora: 20,
+        contar_cada: 14,
+        pagina: 0,
+      })
+      answer({ recordatorio: { remind: 0, hour: 20, every: 14 } })
+      // its answer is the settings: no read of the page after it
       await settle()
       expect(reads()).toBe(before)
+      expect(bell()).toContain('lucide-alarm-clock-off')
+    })
+
+    it('a reminder that did not change closes and saves nothing', async () => {
+      state2.call.mockImplementation(async (method) => {
+        if (method.endsWith('.estado'))
+          return {
+            ...estado([]),
+            recordatorio: { remind: 1, hour: 21, every: 7 },
+          }
+        throw new Error(method)
+      })
+      await mount()
+      host.querySelector('[data-por-explicar-recordatorio]').click()
+      await flush()
+      host.querySelector('[data-recordatorio-hora="21"]').click()
+      host.querySelector('[data-recordatorio-guardar]').click()
+      await flush()
+      expect(host.querySelector('[data-recordatorio]')).toBeNull()
+      expect(
+        state2.call.mock.calls.filter(([m]) =>
+          m.endsWith('.recordatorio_guardar'),
+        ),
+      ).toHaveLength(0)
+    })
+
+    it('a refused reminder puts the bell back and reopens the sheet as chosen, the reason in its foot', async () => {
+      state2.call.mockImplementation(async (method) => {
+        if (method.endsWith('.estado')) return estado([])
+        if (method.endsWith('.recordatorio_guardar'))
+          throw refusal(
+            'Pídele a tu encargado permiso para cambiar el plan de dinero.',
+          )
+        throw new Error(method)
+      })
+      await mount()
+      host.querySelector('[data-por-explicar-recordatorio]').click()
+      await flush()
+      host.querySelector('[data-recordatorio-activo]').click()
+      host.querySelector('[data-recordatorio-guardar]').click()
+      await flush()
+      expect(
+        host.querySelector('[data-por-explicar-recordatorio] span').className,
+      ).toContain('lucide-alarm-clock ')
+      expect(
+        host
+          .querySelector('[data-recordatorio-activo]')
+          .getAttribute('aria-checked'),
+      ).toBe('false')
+      expect(
+        host.querySelector('[data-sheet-actions] [data-recordatorio-problema]')
+          .textContent,
+      ).toContain('permiso para cambiar el plan de dinero')
     })
 
     const YA = [
@@ -3587,6 +3777,86 @@ describe('porExplicar', () => {
         { movimiento: 'BT22', doctype: 'Payment Entry', name: 'PE-5' },
       ])
       expect(undo[1].cancelar).toBe(1)
+    })
+
+    it('a payment’s undo says «Deshaciendo…» until the books answer, then its row waits again', async () => {
+      let undone
+      state2.call.mockImplementation(async (method) => {
+        if (method.endsWith('.estado'))
+          return { ...estado([]), facturas: FACTURAS }
+        if (method.endsWith('.pagar'))
+          return {
+            results: [{ name: 'BT22', ok: true, payment: 'PE-5' }],
+            explained: 1,
+          }
+        if (method.endsWith('.deshacer_ligados'))
+          return new Promise((resolve) => (undone = resolve))
+        if (method.endsWith('.cuentas')) return { cards: [] }
+        throw new Error(method)
+      })
+      await mount()
+      const list = () => host.querySelector('[data-lista-pareada="facturas"]')
+      host.querySelector('[data-lista-pareada-accion="facturas"]').click()
+      await flush()
+      expect(list().textContent).toContain('Pago registrado y ligado.')
+      button('Deshacer').click()
+      await nextTick()
+      // the PAC may be asked to cancel it: the row says so, never «Deshecho» first
+      const row = list().querySelector('[data-lista-pareada-fila="BT22"]')
+      expect(row.textContent).toContain('Deshaciendo…')
+      expect(row.querySelector('[data-lista-pareada-guardando]')).not.toBeNull()
+      expect(list().textContent).not.toContain('Deshecho')
+      expect(list().querySelector('[data-por-explicar-deshacer]')).toBeNull()
+      const [, args] = state2.call.mock.calls.find(([m]) =>
+        m.endsWith('.deshacer_ligados'),
+      )
+      expect(args.pagina).toBe(0)
+      undone({ undone: ['BT22'] })
+      await flush()
+      expect(list().textContent).toContain(
+        'Deshecho: esos movimientos vuelven a estar por explicar.',
+      )
+      expect(list().textContent).toContain(
+        'Pago de la factura de Gasolinera Sur',
+      )
+      expect(
+        list().querySelector('[data-lista-pareada-accion="facturas"]'),
+      ).not.toBeNull()
+      expect(button('Deshacer')).toBeUndefined()
+    })
+
+    it('a payment’s undo the PAC refuses puts the row and the undo back with the reason', async () => {
+      let refuse
+      state2.call.mockImplementation(async (method) => {
+        if (method.endsWith('.estado'))
+          return { ...estado([]), facturas: FACTURAS }
+        if (method.endsWith('.pagar'))
+          return {
+            results: [{ name: 'BT22', ok: true, payment: 'PE-5' }],
+            explained: 1,
+          }
+        if (method.endsWith('.deshacer_ligados'))
+          return new Promise((resolve, reject) => (refuse = reject))
+        if (method.endsWith('.cuentas')) return { cards: [] }
+        throw new Error(method)
+      })
+      await mount()
+      const list = () => host.querySelector('[data-lista-pareada="facturas"]')
+      host.querySelector('[data-lista-pareada-accion="facturas"]').click()
+      await flush()
+      button('Deshacer').click()
+      await nextTick()
+      expect(list().textContent).toContain('Deshaciendo…')
+      refuse(refusal('El SAT no aceptó cancelar el complemento de pago.'))
+      await flush()
+      expect(list().textContent).toContain('Pago registrado y ligado.')
+      expect(list().textContent).toContain(
+        'El SAT no aceptó cancelar el complemento de pago.',
+      )
+      expect(list().textContent).not.toContain('Deshecho')
+      expect(
+        list().querySelector('[data-por-explicar-deshacer]'),
+      ).not.toBeNull()
     })
 
     it('shows a tap at once and keeps taking taps while the server saves them in order', async () => {
@@ -3892,9 +4162,45 @@ describe('porExplicar', () => {
       expect(JSON.parse(args.etiquetas_nuevas).map((t) => t.label)).toEqual([
         'Taller',
       ])
+      expect(args.pagina).toBe(0)
       expect(
         host.querySelector('[data-etiquetas-sheet]').textContent,
       ).toContain('Del negocio')
+    })
+
+    it('a new tag shows in its kind at the tap; a refusal takes it off with the reason', async () => {
+      let created
+      state2.call.mockImplementation(async (method) => {
+        if (method.endsWith('.estado')) return { ...estado([]), etiquetas: [] }
+        if (method.endsWith('.etiquetas_sugeridas')) return []
+        if (method.endsWith('.etiquetas_crear'))
+          return new Promise(
+            (resolve, reject) => (created = { resolve, reject }),
+          )
+        throw new Error(method)
+      })
+      await mount()
+      host.querySelector('[data-por-explicar-etiquetas]').click()
+      await flush()
+      await type('[data-etiqueta-nombre]', 'Bodega')
+      host.querySelector('[data-etiqueta-agregar]').click()
+      await nextTick()
+      const sheet = () => host.querySelector('[data-etiquetas-sheet]')
+      const chips = () =>
+        [...sheet().querySelectorAll('section span')].map((c) =>
+          c.textContent.trim(),
+        )
+      expect(chips()).toContain('Bodega')
+      expect(host.querySelector('[data-etiqueta-nombre]').value).toBe('')
+      created.reject(
+        refusal('Pídele a tu encargado permiso para crear etiquetas.'),
+      )
+      await flush()
+      expect(chips()).not.toContain('Bodega')
+      expect(host.querySelector('[data-etiqueta-nombre]').value).toBe('Bodega')
+      expect(sheet().textContent).toContain(
+        'Pídele a tu encargado permiso para crear etiquetas.',
+      )
     })
 
     it('attaches a ticket to a movement and opens its review', async () => {

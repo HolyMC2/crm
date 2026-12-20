@@ -111,14 +111,15 @@
         :data-lista-pareada-accion="kind"
         @click="emit('act', actionable)"
       />
+      <!-- while the books undo it, the rows say so and its place is kept -->
       <Button
         v-if="result.canUndo"
         class="min-h-11"
+        :class="result.busy ? 'invisible' : ''"
         variant="subtle"
         label="Deshacer"
-        :loading="result.busy"
         :disabled="result.busy"
-        data-por-explicar-deshacer
+        :data-por-explicar-deshacer="result.busy ? undefined : ''"
         @click="emit('undo')"
       />
     </div>

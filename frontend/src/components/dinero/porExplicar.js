@@ -16,12 +16,13 @@ export function porExplicarApi(method, args = {}) {
 
 /**
  * The page's one write queue, provided by PorExplicar to its tickets and sheets:
- * { run(task, opts), writes, painted, shown(key), cash, sheetOpen() }. `task({ company, paint, reread })`
+ * { run(task, opts), writes, painted, shown(key), cash, sheetOpen(), part() }. `task({ company, paint, reread })`
  * gets the company of its tap; `paint(page)` draws a page an answer carries as
  * read when the write started. `cash.saving/done/failed` take a cash save's receipt,
  * answer and refusal: the page's own, so an answer that lands after the sheet or the
  * page has gone still reaches the worker. `sheetOpen()`: a sheet is on screen, so nothing
- * pops over it.
+ * pops over it. `part()` at a tap → `set(fields)`, which puts fields on the page as long as
+ * it shows the company of that tap, and says whether it still does.
  */
 export const PAGE_WRITES = Symbol('porExplicarWrites')
 

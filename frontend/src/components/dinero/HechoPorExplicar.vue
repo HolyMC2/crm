@@ -44,7 +44,6 @@
       :class="item.pending ? 'invisible' : ''"
       variant="subtle"
       label="Deshacer"
-      :loading="item.busy"
       :data-por-explicar-deshacer="item.pending ? undefined : ''"
       @click="emit('undo')"
     />
@@ -55,7 +54,7 @@
 import { Button } from 'frappe-ui'
 
 defineProps({
-  /** {title, lines[], canUndo, busy, problem, pending} */
+  /** {title, lines[], canUndo, problem, pending} */
   item: { type: Object, required: true },
 })
 const emit = defineEmits(['undo'])
